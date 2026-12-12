@@ -367,12 +367,12 @@
     ]
   },
   "graph": {
-    "modules": 1984,
-    "edges": 5388,
+    "modules": 1993,
+    "edges": 5416,
     "edge_kinds": {
-      "dispatch": 316,
+      "dispatch": 324,
       "dynamic": 7,
-      "import": 4317,
+      "import": 4337,
       "shell": 24,
       "string": 720,
       "type_checking": 4
@@ -441,7 +441,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1983,
+    "reachable": 1992,
     "unreachable": 1,
     "reachable_pct": 99.9
   },

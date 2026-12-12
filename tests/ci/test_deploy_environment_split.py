@@ -167,7 +167,7 @@ def test_landing_decision_runs_from_the_trusted_base_commit(jobs):
     steps = jobs["ai-evaluate-and-approve"]["steps"]
     setup = [s for s in steps if (s.get("with") or {}).get("path") == "_verifier-base"]
     assert setup, "the decision must be evaluated by the base commit's policy"
-    assert "pull_request.base.sha" in str((setup[0].get("with") or {}).get("ref"))
+    assert "outputs.pr_base_sha" in str((setup[0].get("with") or {}).get("ref"))
 
 
 def test_advisor_is_wired_downgrade_only(jobs):

@@ -75,14 +75,20 @@ except (ImportError, ModuleNotFoundError):
 
 _DEV_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
 
-_env_origins = [
-    o.strip()
-    for o in os.getenv("CORS_ORIGINS", "").split(",")
-    if o.strip() and o.strip() != "*"
-]
-ALLOWED_ORIGINS = list(
-    dict.fromkeys([*_env_origins, *_BRAIN_ORIGIN_FLOOR, *_DEV_ORIGINS])
-)
+# বাংলা (#2199): নিচের রেজোলিউশনটা এখন একটা নামকরা ফাংশন (`resolve_brain_origins`) —
+# আগে টেস্ট `exec(src[start:end])` দিয়ে মডিউলের টুকরো চালাত, যেটা semgrep-এর
+# `supremeai-no-raw-eval` রুল ভাঙে (Tier-1 লাল)। সোর্স এক্সিকিউট না করে ফাংশনটা
+# ইমপোর্ট করে কল করা হয় — একই লজিক, কোনো exec নেই।
+
+
+def resolve_brain_origins(env_value: str | None = None) -> list[str]:
+    """CORS allow_origins: env ADDs origins, the shared floor can never be evicted."""
+    raw = os.getenv("CORS_ORIGINS", "") if env_value is None else env_value
+    env_origins = [o.strip() for o in raw.split(",") if o.strip() and o.strip() != "*"]
+    return list(dict.fromkeys([*env_origins, *_BRAIN_ORIGIN_FLOOR, *_DEV_ORIGINS]))
+
+
+ALLOWED_ORIGINS = resolve_brain_origins()
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,

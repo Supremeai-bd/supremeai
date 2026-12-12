@@ -36,6 +36,11 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 from urllib.parse import quote
 
+try:
+    from pr_ci_runs import pr_runs, runs_path, tested_base as pr_ci_tested_base
+except ImportError:  # pragma: no cover - package import path
+    from .pr_ci_runs import pr_runs, runs_path, tested_base as pr_ci_tested_base
+
 Api = Callable[[str], Any]
 
 VERIFY_JOB = "PR Verification"
@@ -47,7 +52,7 @@ MAX_PR_FILES = 100
 MAX_MAIN_FILES = 150
 MAX_CONTENT_READS = 200
 MAX_RUNS_SCANNED = 10
-#: বাংলা (governance fix C, ২০২৬-১২-০৭): supremeai-public-এর হুবহু কপি — মনোরেপোর কোনো কোড/PR battery এটা চালায়
+#: বাংলা (governance fix C, ২০২৬-১২-১২): supremeai-public-এর হুবহু কপি — মনোরেপোর কোনো কোড/PR battery এটা চালায়
 #: না (পাবলিক রিপোর নিজস্ব CI আগেই যাচাই করেছে)। শুধু এই ফোল্ডার ছোঁয়া PR-এ Heavy battery + CodeQL অর্থহীন খরচ।
 MIRROR_PREFIX = "public-mirror/"
 
@@ -282,9 +287,9 @@ def _fully_verified(jobs: list[dict]) -> bool:
 
 def verified_runs(repo: str, branch: str, head_sha: str, api: Api):
     """বাংলা: একই branch-এর অন্য head-এর সম্পূর্ণ-যাচাইকৃত run, নতুন থেকে পুরনো (সর্বোচ্চ MAX_RUNS_SCANNED)।"""
-    runs = api(f"repos/{repo}/actions/workflows/unified-pipeline.yml/runs?branch={quote(branch, safe='')}"
-               f"&event=pull_request&status=completed&per_page={MAX_RUNS_SCANNED}")
-    for run in (runs.get("workflow_runs") or [])[:MAX_RUNS_SCANNED] if isinstance(runs, dict) else []:
+    # বাংলা (#2220 ধাপ ৪খ): PR CI = dispatch (`PR CI #`) বা পুরনো pull_request run — `pr_ci_runs` সংজ্ঞা
+    runs = api(runs_path(repo, branch=branch, status="completed", per_page=MAX_RUNS_SCANNED))
+    for run in pr_runs(runs)[:MAX_RUNS_SCANNED]:
         if run.get("head_sha") == head_sha or run.get("conclusion") != "success":
             continue
         jobs = api(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100")
@@ -359,18 +364,19 @@ def decide(repo: str, number: int, head_sha: str, base_sha: str, *, api: Api) ->
 
 
 def _tested_base(repo: str, number: int, head_sha: str, api: Api) -> str:
-    """বাংলা: এই head-এর সর্বশেষ সফল `PR Verification` যে base-এর বিপরীতে চলেছিল (run-এর pull_requests থেকে)।"""
-    runs = api(f"repos/{repo}/actions/workflows/unified-pipeline.yml/runs?head_sha={head_sha}"
-               f"&event=pull_request&status=completed&per_page={MAX_RUNS_SCANNED}")
-    for run in (runs.get("workflow_runs") or [])[:MAX_RUNS_SCANNED] if isinstance(runs, dict) else []:
-        if run.get("head_sha") != head_sha:
-            continue
+    """বাংলা: এই head-এর সর্বশেষ সফল `PR Verification` যে base-এর বিপরীতে চলেছিল।
+
+    pull_request run-এ payload-এর `pull_requests`; PR-mode dispatch run-এ সেটা খালি, তাই resolve-tier-এ
+    `pr_run_context`-এর `PR CI context … base=<sha>` notice (merge commit-এর প্রথম parent) — `pr_ci_runs.tested_base`।
+    """
+    runs = api(runs_path(repo, head_sha=head_sha, status="completed", per_page=MAX_RUNS_SCANNED))
+    for run in pr_runs(runs, None, head_sha)[:MAX_RUNS_SCANNED]:  # বাংলা: অন্য PR-এর run = base অজানা, বাদ নয়
         jobs = (api(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100") or {}).get("jobs") or []
         if not any(j.get("name") == VERIFY_JOB and j.get("conclusion") == "success" for j in jobs):
             continue
-        for item in run.get("pull_requests") or []:
-            if int(item.get("number") or 0) == number and (item.get("base") or {}).get("sha"):
-                return str(item["base"]["sha"])
+        base = pr_ci_tested_base(repo, run, jobs, number, api=api)
+        if base:
+            return base
         raise Unproven("tested_base_unknown")  # বাংলা: সবুজ run আছে কিন্তু base অজানা — অনুমান নয়
     raise Unproven("no_verified_run_for_head")
 

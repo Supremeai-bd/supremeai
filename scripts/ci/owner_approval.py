@@ -2,9 +2,9 @@
 """Owner-approval lane: out-of-queue hold, single bundle PR, release on owner Approve (#1420).
 
 বাংলা মন্তব্য — পুরো প্রবাহ:
-  0. `precheck` (PR আসামাত্র): একই admin SSOT — কিন্তু আর early hold নয় (মালিকের নিয়ম, ২০২৬-১২-০৭):
-     admin PR-ও আগে full CI + 🤖 AI review পায়, তারপর landing OWNER_REVIEW দিলে hold। শুধু একই head
-     আগেই hold-এ থাকলে (review হয়ে গেছে, owner-এর অপেক্ষা) hold থাকে; নতুন commit এলে পুরনো hold সরে।
+  0. `precheck` (PR আসামাত্র, মালিকের নিয়ম ২০২৬-১২-১২ / #2220): একই admin SSOT — admin লাগলে আর
+     Approve না থাকলে শুরুতেই hold (শুধু সস্তা যাচাই: admin? merge conflict?), তারপর 🤖 AI review;
+     heavy CI নয়। Approve-এর পর queue-তে ফিরে Rank-1 হলে একবারই full CI। নতুন commit = নতুন hold-মন্তব্য।
   1. trusted-base guard OWNER_REVIEW দিলে `hold`: PR-এ `hold:owner-review`
      লেবেল (queue:needs-fix-এর মতো queue-এর বাইরে, rank নেই — বাকি queue চলে),
      কেন admin লাগবে তার তালিকা একটি মন্তব্যে, তারপর `bundle`।
@@ -31,8 +31,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from label_github_io import canonical_labels as _canonical_labels, name_variants as _name_variants  # noqa: E402
 from typing import Any, Callable
 from urllib.parse import quote
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import tiny_brain_pr_guard as guard
 
@@ -89,11 +87,14 @@ def _upsert_comment(repo: str, number: int, marker: str, body: str, api: Gh) -> 
         api("-X", "POST", f"repos/{repo}/issues/{number}/comments", payload={"body": body})
 
 
-def hold_comment(reasons: list[str], approvers: set[str], *, early: bool = False, head_sha: str = "") -> str:
+def hold_comment(reasons: list[str], approvers: set[str], *, early: bool = False, head_sha: str = "",
+                 conflict: bool = False) -> str:
     lines = "\n".join(f"- `{reason}`" for reason in reasons) or "- (advisor hold — বিস্তারিত run summary-তে)"
     names = ", ".join(f"@{name}" for name in sorted(approvers)) or "(config/owner_approvers.json খালি)"
     # বাংলা: early = PR আসামাত্র (full CI-র আগে) hold; Approve-এর পর queue-তে ফিরে Rank-1 হলে একবার full CI।
-    status = ("Full CI এখনো চালানো হয়নি — Approve-এর পর Rank-1 হলে একবারই চলবে, সবুজ হলে merge।"
+    status = ("Full CI এখনো চালানো হয়নি — 🤖 **AI PR Review** কমেন্টটি পড়ে Approve অথবা Close; Approve-এর পর "
+              "Rank-1 হলে একবারই full CI চলবে, সবুজ হলে merge।"
+              + ("\n\n⚠️ main-এর সাথে **merge conflict** আছে — author মেটালে তবেই merge হবে।" if conflict else "")
               if early else "CI সবুজ। 🤖 **AI PR Review** কমেন্টটি (এই PR-এ) পড়ে সিদ্ধান্ত নিন — Approve অথবা Close।")
     head = f"{HOLD_HEAD_PREFIX}{head_sha} -->\n" if head_sha else ""
     return (f"{HOLD_MARKER}\n{head}### 🔐 Admin approval দরকার — PR queue-এর বাইরে রাখা হলো\n\n"
@@ -121,7 +122,7 @@ def _delete_label(api: Gh, repo: str, number: int, label: str) -> None:
 
 
 def hold(repo: str, number: int, reasons: list[str], *, api: Gh = gh, folder: Callable[..., str] | None = None,
-         early: bool = False, do_bundle: bool = True) -> dict:
+         early: bool = False, do_bundle: bool = True, conflict: bool = False) -> dict:
     pr = api(f"repos/{repo}/pulls/{number}")
     if pr.get("state") != "open":
         return {"held": False, "reason": "pr_not_open"}
@@ -144,7 +145,7 @@ def hold(repo: str, number: int, reasons: list[str], *, api: Gh = gh, folder: Ca
     author = str((pr.get("user") or {}).get("login") or "").lower()
     head_sha = str((pr.get("head") or {}).get("sha") or "")
     _upsert_comment(repo, number, HOLD_MARKER,
-                    hold_comment(reasons, allowed - {author}, early=early, head_sha=head_sha), api)
+                    hold_comment(reasons, allowed - {author}, early=early, head_sha=head_sha, conflict=conflict), api)
     return {"held": True, "bundle": bundle(repo, api=api, folder=folder) if do_bundle else None}
 
 
@@ -161,8 +162,8 @@ def _current_approver(repo: str, number: int, pr: dict, api: Gh) -> str | None:
 
 
 def held_for_head(repo: str, number: int, head_sha: str, api: Gh) -> bool:
-    """বাংলা: সর্বশেষ hold-মন্তব্য কি ঠিক এই head-এর জন্য? হ্যাঁ = CI+review হয়ে গেছে, owner-এর অপেক্ষা —
-    hold রাখো (একই head-এ rerun-এ hold সরালে queue ↔ hold লুপ হতো)। পুরনো/marker-হীন মন্তব্য = না।"""
+    """বাংলা: সর্বশেষ hold-মন্তব্য কি ঠিক এই head-এর জন্য? হ্যাঁ = owner-এর অপেক্ষা, আবার লেখা নয়
+    (একই head-এ rerun-এ মন্তব্য/লেবেল churn নয়)। পুরনো/marker-হীন মন্তব্য = না।"""
     comments = api(f"repos/{repo}/issues/{number}/comments?per_page=100") or []
     holds = [str(c.get("body") or "") for c in comments if HOLD_MARKER in str(c.get("body") or "")]
     return bool(head_sha) and bool(holds) and f"{HOLD_HEAD_PREFIX}{head_sha} -->" in holds[-1]
@@ -171,11 +172,9 @@ def held_for_head(repo: str, number: int, head_sha: str, api: Gh) -> bool:
 def precheck(repo: str, number: int, *, api: Gh = gh) -> dict:
     """বাংলা: PR আসামাত্র (full CI-র আগে) admin লাগবে কি না — শুধু GitHub API-র diff, PR code চলে না।
 
-    সিদ্ধান্ত landing guard-এর একই SSOT (`guard.admin_reasons` + unverified bridge) থেকে। admin লাগলে
-    এবং এই পরিবর্তনে allowlisted owner-এর Approve না থাকলে → early hold (queue-এর বাইরে)। আর admin না
-    লাগলে (যেমন author admin-path বাদ দিয়েছে) পুরনো hold লেবেল সরে — PR queue-তে ফেরে।
-    bundle এখানে নয় (PR context-এ push-যোগ্য PAT নেই) — main-push auto-update বা landing-hold করে।
-    চূড়ান্ত কর্তৃপক্ষ landing-এর trusted guard; precheck evidence/write failure-ও fail-closed।
+    landing guard-এর একই SSOT (`guard.admin_reasons` + unverified bridge)। admin লাগলে আর Approve না থাকলে
+    → early hold (queue-এর বাইরে, heavy CI নয়; workflow শুধু 🤖 AI review চালায়)। admin না লাগলে পুরনো hold
+    সরে। চূড়ান্ত কর্তৃপক্ষ landing-এর trusted guard; evidence/write failure fail-closed।
     """
     pr = api(f"repos/{repo}/pulls/{number}")
     if pr.get("state") != "open":
@@ -205,13 +204,14 @@ def precheck(repo: str, number: int, *, api: Gh = gh) -> dict:
                 "বর্তমান admin-sensitive পরিবর্তন আগের owner-অনুমোদিত source-এর সাথে মিলেছে "
                 "(প্রযোজ্য diff/blob provenance যাচাই হয়েছে) — আবার Approve নয়; নতুন commit-এ পুনর্যাচাই হবে।"), api)
         return {"admin": True, "held": False, "approved_by": approver}
-    if _has(pr, NEEDS_OWNER_REVIEW):
-        if held_for_head(repo, number, head_sha, api):
-            return {"admin": True, "held": True, "reasons": reasons, "reason": "awaiting_owner_review_same_head"}
-        # বাংলা: নতুন commit — আগের review/hold বাসি; CI + AI review আবার চলুক, শেষে landing আবার hold দেবে।
-        _delete_label(api, repo, number, NEEDS_OWNER_REVIEW)
-    # বাংলা (মালিকের নিয়ম): শুরুতে hold নয় — full CI + AI review আগে; landing guard OWNER_REVIEW দিলে তখন hold।
-    return {"admin": True, "held": False, "reasons": reasons, "reason": "hold_after_ci_and_review"}
+    if _has(pr, NEEDS_OWNER_REVIEW) and held_for_head(repo, number, head_sha, api):
+        return {"admin": True, "held": True, "reasons": reasons, "reason": "awaiting_owner_review_same_head"}
+    # বাংলা (মালিকের নিয়ম ২০২৬-১২-১২, #2220 — ১২-০৭-এর নিয়ম উল্টানো): শুরুতেই hold; full CI শুধু Approve-এর পরে।
+    # নতুন commit-এ লেবেল থাকে, মন্তব্য নতুন head-এ হালনাগাদ। bundle এখানে নয় (PR context-এ push PAT নেই)।
+    done = hold(repo, number, reasons, api=api, early=True, do_bundle=False, conflict=pr.get("mergeable") is False)
+    if not done.get("held"):  # বাংলা: hold-এর মুহূর্তে PR বন্ধ/Approve — তখন queue-র স্বাভাবিক পথ
+        return {"admin": True, "held": False, "reasons": reasons, "reason": done.get("reason")}
+    return {"admin": True, "held": True, "reasons": reasons, "reason": "early_hold"}
 
 
 def bundle_candidates(repo: str, api: Gh) -> list[dict]:

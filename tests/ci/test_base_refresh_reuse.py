@@ -233,10 +233,10 @@ class Api:
         if endpoint == f"repos/{REPO}/pulls/7":
             return self.pr
         if "/actions/workflows/unified-pipeline.yml/runs?" in endpoint:
-            assert "branch=feature%2Fx" in endpoint and "event=pull_request" in endpoint
-            other = [{"id": 3, "head_sha": OTHER, "conclusion": "success"}] if self.other else []
-            return {"workflow_runs": [{"id": 1, "head_sha": HEAD, "conclusion": "success"}, *other,
-                                      {"id": 2, "head_sha": SRC, "conclusion": "success"}]}
+            assert "branch=feature%2Fx" in endpoint and "event=" not in endpoint
+            other = [{"id": 3, "event": "pull_request", "head_sha": OTHER, "conclusion": "success"}] if self.other else []
+            return {"workflow_runs": [{"id": 1, "event": "pull_request", "head_sha": HEAD, "conclusion": "success"}, *other,
+                                      {"id": 2, "event": "pull_request", "head_sha": SRC, "conclusion": "success"}]}
         if endpoint.startswith(f"repos/{REPO}/actions/runs/3/jobs"):
             return {"jobs": FULL_JOBS}  # বাংলা: একই branch-এ আগের অন্য PR (#2057→#2062) — patch আলাদা
         if endpoint.startswith(f"repos/{REPO}/actions/runs/2/jobs"):
@@ -378,7 +378,7 @@ class WakeApi:
             self.writes.append((args[1], args[2], payload))
             return {}
         if "/runs?head_sha=" in args[0]:
-            return {"workflow_runs": [{"id": 41, "status": "completed", "conclusion": "success"}]}
+            return {"workflow_runs": [{"id": 41, "event": "pull_request", "head_sha": HEAD, "status": "completed", "conclusion": "success"}]}
         return {"jobs": self.jobs}
 
 
@@ -433,7 +433,7 @@ def jobs():
 def test_reuse_gate_runs_only_for_eligible_synchronize_and_skips_only_heavy_and_codeql(jobs):
     resolve = jobs["resolve-execution-tier"]
     step = next(s for s in resolve["steps"] if s.get("id") == "base-refresh")
-    assert "github.event.action == 'synchronize'" in step["if"]
+    assert "steps.pr-ctx.outputs.pr_action == 'synchronize'" in step["if"]
     assert "steps.queue-check.outputs.eligible == 'true'" in step["if"]
     assert "recovery_mode != 'true'" in step["if"]
     assert "base_refresh_reuse.py" in step["run"] and "|| echo 'reuse_mode=false'" in step["run"]
@@ -516,7 +516,7 @@ def test_decide_mixed_or_unprovable_mirror_pr_is_not_mirror_only(files, changed)
 
 def test_reuse_gate_also_tries_mirror_branches_on_their_first_run(jobs):
     step = next(s for s in jobs["resolve-execution-tier"]["steps"] if s.get("id") == "base-refresh")
-    assert "startsWith(github.event.pull_request.head.ref, 'mirror/')" in step["if"]
+    assert "startsWith(steps.pr-ctx.outputs.pr_head_ref, 'mirror/')" in step["if"]
     fast = jobs["fast-gate"]["steps"]
     mirror = next(s for s in fast if s.get("name") == "Mirror-content tests (reuse lane)")
     assert mirror["if"] == "needs.resolve-execution-tier.outputs.reuse_mode == 'true'"

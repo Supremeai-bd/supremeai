@@ -138,7 +138,11 @@ jobs:
 
   regenerate-architecture-gap-baseline:
     name: Architecture gap report (artifact only)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # বাংলা (#2220 ধাপ ০): আগে প্রতি main push-এ (~০.৩ runner-মিনিট) — অথচ `architecture-gap-<sha>` artifact
+    # কোনো job/script পড়ে না (grep-মাপা)। দৈনিক একটি SHA-বাঁধা রিপোর্টই যথেষ্ট; manual dispatch-এও চলে।
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.rollback_service == 'none'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -148,11 +152,6 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Fail fast on merge conflicts
-        if: github.event_name == 'pull_request'
-        uses: ./.github/actions/pr-merge-conflict-check
-        with:
-          pr-number: ${{ github.event.pull_request.number }}
       - uses: ./.github/actions/enforce-lf
       - uses: ./.github/actions/python-setup
         with:

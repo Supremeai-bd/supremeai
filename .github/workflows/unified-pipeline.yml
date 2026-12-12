@@ -11,10 +11,13 @@ name: SupremeAI Unified CI/CD Pipeline
 #    - Smoke-check only authoritative configured targets
 # =============================================================================
 
+# বাংলা (#2220 ধাপ ৪খ): `pull_request` trigger নেই — প্রতিটি PR event-এ পুরো pipeline (৩০টি job-এর বেশিরভাগ
+# skipped) আর চলে না। PR-এর CI = PR branch-এ PR-mode `workflow_dispatch` (`pr_number` + `pr_head_sha`), যা queue
+# (`pr-queue-events.yml` dispatcher, wake/rank-2/approval পথ) শুধু Rank-1, Rank-2 pre-run বা admin-hold PR-এর জন্য চালায়।
+# run-name `PR CI #<n> · <head>` = `scripts/ci/pr_ci_runs.py`-এর একক সংজ্ঞা (wake/reuse/landing/superseded সবাই পড়ে)।
+run-name: "${{ inputs.pr_number && format('PR CI #{0} · {1}', inputs.pr_number, inputs.pr_head_sha) || github.event.head_commit.message || github.workflow }}"
+
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
     # বাংলা (#1373): housekeeping/docs-only push নয়; governance ও mirror transport বাদ নয়।
@@ -83,6 +86,16 @@ on:
         required: false
         default: ""
         type: string
+      pr_number:
+        description: "PR mode (#2220 phase 4) — queue controller dispatches the Rank-1 PR's branch; empty = normal run"
+        required: false
+        default: ""
+        type: string
+      pr_head_sha:
+        description: "PR mode — expected PR head SHA (must equal the dispatched branch head)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -91,11 +104,11 @@ permissions:
 concurrency:
   # বাংলা: rollback dispatch নিজস্ব group-এ (আগের `deploy-rollback`-এর মতো) — চলমান main push রানের
   # পেছনে অপেক্ষা করে না, আর pending push রানকে cancel-ও করে না।
-  group: unified-pipeline-${{ github.event.pull_request.number || (github.event_name == 'workflow_dispatch' && inputs.rollback_service != 'none' && 'rollback') || github.ref }}
+  group: unified-pipeline-${{ inputs.pr_number || (github.event_name == 'workflow_dispatch' && inputs.rollback_service != 'none' && 'rollback') || github.ref }}
   # বাংলা (P5, মাপা): আগে শুধু draft-এ cancel — ১০০ run-এ ১৬ বার নতুন push বাসি run শেষ হওয়া পর্যন্ত pending ছিল
   # (৫৬–২৬৩s, median ~৮৫s)। এখন PR-এর নতুন head পুরনো run বাতিল করে সাথে সাথে শুরু। নিরাপদ: merge
   # `--match-head-commit` (বাসি head কখনো merge নয়), recovery R1 superseded-cancelled run এড়িয়ে আগেরটি দেখে।
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ (inputs.pr_number || '') != '' }}
 
 # =============================================================================
 # ENVIRONMENT RULE — read before adding `environment:` to any job
@@ -148,9 +161,11 @@ jobs:
       # trusted-main helper-ই চলে; code/actions write বা approval bypass নয়।
       pull-requests: write
       issues: write
+      # বাংলা (#2220): main push-এ verified-tree artifact খোঁজা (read-only)।
+      actions: read
     name: "Tier 1: 4-Level Runner Hierarchy Preflight (<10s)"
     # বাংলা: rollback dispatch-এ preflight skip — ফলে সব gate/deploy job-ও skip (needs chain)।
-    if: (github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
+    if: (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     outputs:
@@ -160,13 +175,40 @@ jobs:
       recovery_mode: ${{ steps.recovery-gate.outputs.recovery_mode }}
       recovery_jobs: ${{ steps.recovery-gate.outputs.recovery_jobs }}
       reuse_mode: ${{ steps.base-refresh.outputs.reuse_mode }}
+      deploy_config_changed: ${{ steps.deploy-paths.outputs.changed || 'true' }}
+      verified_tree: ${{ steps.verified-tree.outputs.verified_tree || 'false' }}
+      # বাংলা (#2220 ধাপ ১): admin PR শুরুতেই hold — তখন শুধু 🤖 AI review চলে, heavy CI নয়।
+      admin_held: ${{ steps.admin-precheck.outputs.held || 'false' }}
+      # বাংলা (#2220 ধাপ ৪খ): normalized PR context — PR CI এখন শুধু PR-mode dispatch (`pr-queue-events`)।
+      is_pr: ${{ steps.pr-ctx.outputs.is_pr }}
+      pr_number: ${{ steps.pr-ctx.outputs.pr_number }}
+      pr_head_sha: ${{ steps.pr-ctx.outputs.pr_head_sha }}
+      pr_base_sha: ${{ steps.pr-ctx.outputs.pr_base_sha }}
+      pr_head_ref: ${{ steps.pr-ctx.outputs.pr_head_ref }}
+      pr_base_ref: ${{ steps.pr-ctx.outputs.pr_base_ref }}
+      pr_same_repo: ${{ steps.pr-ctx.outputs.pr_same_repo }}
+      pr_draft: ${{ steps.pr-ctx.outputs.pr_draft }}
+      pr_labels: ${{ steps.pr-ctx.outputs.pr_labels }}
+      pr_action: ${{ steps.pr-ctx.outputs.pr_action }}
+      tested_sha: ${{ steps.pr-ctx.outputs.tested_sha }}
     steps:
       # Use privileged runner-list access only for trusted main verification,
       # not for a pull request or release planning.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ github.event_name == 'pull_request' && 'main' || github.sha }}
+          ref: ${{ inputs.pr_number && 'main' || github.sha }}
           persist-credentials: false
+      # বাংলা (#2220 ধাপ ৪খ): PR context-এর একক উৎস — PR-mode `workflow_dispatch` (`pull_request` trigger আর নেই;
+      # queue শুধু Rank-1 head, Rank-2 pre-run ও admin-hold-এর জন্য PR branch-এ চালায়; live head/ref/mergeable যাচাই, অমিলে লাল)।
+      # সব job `needs.resolve-execution-tier.outputs.pr_*`/`is_pr`/`tested_sha` পড়ে, আর event payload নয়।
+      - name: Tier 1 — PR run context (PR CI dispatch; fail-closed)
+        id: pr-ctx
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_PR_NUMBER: ${{ inputs.pr_number || '' }}
+          INPUT_PR_HEAD_SHA: ${{ inputs.pr_head_sha || '' }}
+        run: |
+          python3 scripts/ci/pr_run_context.py
       - uses: ./.github/actions/python-setup
         with:
           checkout: false
@@ -189,26 +231,26 @@ jobs:
         # বাংলা: পুরনো head-এর rerun / বন্ধ PR-এর run / নতুন head-এর run থাকা অবস্থায় বাসি run — Heavy/CodeQL-এর
         # আগেই cancel; বাসি rerun নতুন head-এর run বাতিল করে থাকলে সেটিকে ফিরিয়ে আনে। trusted main-এর script;
         # fail-open (ত্রুটিতে কিছুই নয়)। rollout-সেতু: main-এ script না থাকলে skip।
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: steps.pr-ctx.outputs.is_pr == 'true' && steps.pr-ctx.outputs.pr_same_repo == 'true'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          RUN_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ steps.pr-ctx.outputs.pr_number }}
+          RUN_HEAD_SHA: ${{ steps.pr-ctx.outputs.pr_head_sha }}
         run: |
           if [ -f scripts/ci/superseded_run_guard.py ]; then
             python3 scripts/ci/superseded_run_guard.py --pr "$PR_NUMBER" --head-sha "$RUN_HEAD_SHA" --run-id "$GITHUB_RUN_ID"
           fi
       - name: Tier 1 — Admin-approval precheck (API diff only, no PR code)
         id: admin-precheck
-        # বাংলা: PR আসামাত্র landing guard-এর একই admin SSOT দিয়ে যাচাই — কিন্তু শুরুতে আর hold নয়
-        # (মালিকের নিয়ম ২০২৬-১২-০৭): admin PR-ও full CI + 🤖 AI review পায়, তারপর landing OWNER_REVIEW
-        # দিলে `owner-review-hold` hold করে। held=true শুধু যখন ঠিক এই head আগেই review-শেষে hold-এ
-        # (owner-এর অপেক্ষা); নতুন commit-এ পুরনো hold সরে। ব্যর্থতায় fail-closed (landing guard চূড়ান্ত)।
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+        # বাংলা (মালিকের নিয়ম ২০২৬-১২-১২, #2220 — ১২-০৭-এর নিয়ম উল্টানো): PR আসামাত্র landing guard-এর একই
+        # admin SSOT। admin লাগলে আর Approve না থাকলে শুরুতেই hold (held=true → queue-check eligible=false →
+        # heavy CI/CodeQL নয়); শুধু সস্তা যাচাই (admin? merge conflict?) + 🤖 AI review। Approve-এর পর queue-তে
+        # ফিরে Rank-1 হলে একবারই full CI। ব্যর্থতায় fail-closed (landing guard চূড়ান্ত)।
+        if: steps.pr-ctx.outputs.is_pr == 'true' && steps.pr-ctx.outputs.pr_same_repo == 'true' && github.actor != 'dependabot[bot]'
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ steps.pr-ctx.outputs.pr_number }}
         run: |
           if ! grep -q '"precheck"' scripts/ci/owner_approval.py 2>/dev/null; then
             echo 'held=false' >> "$GITHUB_OUTPUT"  # বাংলা: rollout-সেতু — trusted main-এ এখনো precheck নেই
@@ -217,13 +259,13 @@ jobs:
           python3 scripts/ci/owner_approval.py precheck --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"
       - name: Tier 1 — Failed-Job-First Recovery Gate (hold:ci-failed PRs)
         id: recovery-gate
-        if: github.event_name == 'pull_request' && github.event.action == 'synchronize'
+        if: steps.pr-ctx.outputs.is_pr == 'true' && (steps.pr-ctx.outputs.pr_action == 'synchronize' || steps.pr-ctx.outputs.pr_action == 'dispatch')
         env:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || github.token }}
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REF: ${{ steps.pr-ctx.outputs.pr_head_ref }}
           # বাংলা (R3): payload label শুধু fallback — rerun-এ বাসি থাকে; script PR_NUMBER দিয়ে live label পড়ে।
-          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_LABELS: ${{ steps.pr-ctx.outputs.pr_labels }}
+          PR_NUMBER: ${{ steps.pr-ctx.outputs.pr_number }}
         run: |
           if [ ! -f "scripts/ci/pr_recovery_gate.py" ]; then
             echo 'recovery_mode=false' >> "$GITHUB_OUTPUT"
@@ -233,15 +275,15 @@ jobs:
           python3 scripts/ci/pr_recovery_gate.py
       - name: Tier 1 — Live PR rank check and automatic rank labels
         id: queue-check
-        if: github.event_name == 'pull_request'
+        if: steps.pr-ctx.outputs.is_pr == 'true'
         env:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          CAN_LABEL: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
+          PR_NUMBER: ${{ steps.pr-ctx.outputs.pr_number }}
+          CAN_LABEL: ${{ steps.pr-ctx.outputs.pr_same_repo == 'true' && github.actor != 'dependabot[bot]' }}
           ADMIN_HELD: ${{ steps.admin-precheck.outputs.held }}
           RECOVERY_MODE: ${{ steps.recovery-gate.outputs.recovery_mode }}
           RECOVERY_JOBS: ${{ steps.recovery-gate.outputs.recovery_jobs }}
-          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_ACTION: ${{ steps.pr-ctx.outputs.pr_action }}
           QUEUE_PARALLEL_CI: ${{ vars.QUEUE_PARALLEL_CI || 'on' }}
         run: |
           if [ "$ADMIN_HELD" = true ]; then
@@ -280,8 +322,9 @@ jobs:
             fi
           fi
           rc=0
-          # বাংলা (#2046): Rank-1 নয় এমন সুস্থ PR-ও full CI পায় (exit 3) — merge শুধু Rank 1-এ (Rank-1 Landing
-          # Gate)। kill switch: repo variable QUEUE_PARALLEL_CI=off → আগের rank-1-only WAITING আচরণ।
+          # বাংলা (#2046 → #2220 ধাপ ৩): শুধু Rank-2 (সুস্থ Rank-1-এর পরের সুস্থ PR) আগেভাগে full CI পায় (exit 3) —
+          # merge শুধু Rank 1-এ (Rank-1 Landing Gate); Rank-1 land করলে disjoint হলে base-refresh reuse (সস্তা gate)।
+          # kill switch: repo variable QUEUE_PARALLEL_CI=off → আগের rank-1-only WAITING আচরণ।
           parallel_args=()
           if [ "${QUEUE_PARALLEL_CI:-on}" != off ] && grep -q -- '--parallel-ci' scripts/ci/sync_pr_queue_labels.py; then
             parallel_args=(--parallel-ci)
@@ -299,8 +342,8 @@ jobs:
             0) echo 'eligible=true' >> "$GITHUB_OUTPUT" ;;
             3)
               echo 'eligible=true' >> "$GITHUB_OUTPUT"
-              printf '%s\n' '## PR queue: PARALLEL CI — merge waits for Rank 1' \
-                "Full CI runs now so problems surface early; the Rank-1 Landing Gate holds the merge (no red) until this PR is Rank 1, then the branch is updated and it lands." >> "$GITHUB_STEP_SUMMARY"
+              printf '%s\n' '## PR queue: PARALLEL CI (Rank-2 pre-run) — merge waits for Rank 1' \
+                "This PR is next after Rank 1, so its full CI runs now. The Rank-1 Landing Gate holds the merge (no red) until it is Rank 1; then the branch is updated and, if main's change is disjoint, only the cheap gates re-run before it lands." >> "$GITHUB_STEP_SUMMARY"
               ;;
             1)
               echo 'eligible=false' >> "$GITHUB_OUTPUT"
@@ -321,14 +364,14 @@ jobs:
         # বাংলা (governance fix C): mirror-bot PR (`mirror/*` branch) প্রথম run-এও — trusted `decide()` শুধু তখনই
         # reuse দেয় যখন PR-এর প্রতিটি path `public-mirror/`-এ (branch নাম কেবল চেষ্টা করার সংকেত, প্রমাণ নয়)।
         if: >-
-          github.event_name == 'pull_request' &&
-          (github.event.action == 'synchronize' || startsWith(github.event.pull_request.head.ref, 'mirror/')) &&
+          steps.pr-ctx.outputs.is_pr == 'true' &&
+          ((steps.pr-ctx.outputs.pr_action == 'synchronize' || steps.pr-ctx.outputs.pr_action == 'dispatch') || startsWith(steps.pr-ctx.outputs.pr_head_ref, 'mirror/')) &&
           steps.queue-check.outputs.eligible == 'true' && steps.recovery-gate.outputs.recovery_mode != 'true'
         env:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_NUMBER: ${{ steps.pr-ctx.outputs.pr_number }}
+          HEAD_SHA: ${{ steps.pr-ctx.outputs.pr_head_sha }}
+          BASE_SHA: ${{ steps.pr-ctx.outputs.pr_base_sha }}
         run: |
           if [ ! -f scripts/ci/base_refresh_reuse.py ]; then
             echo 'reuse_mode=false' >> "$GITHUB_OUTPUT"  # বাংলা: rollout-সেতু — trusted main-এ এখনো নেই
@@ -336,6 +379,38 @@ jobs:
           fi
           python3 scripts/ci/base_refresh_reuse.py --pr "$PR_NUMBER" --head-sha "$HEAD_SHA" --base-sha "$BASE_SHA" \
             || echo 'reuse_mode=false' >> "$GITHUB_OUTPUT"
+      # বাংলা (#2220 ধাপ ০): deploy-config SSOT/derived ফাইল বা render.yaml PR ছুঁয়েছে কি না — না ছুঁলে PR-এ
+      # `Sync deployment config check` job-ই চলে না (live Render drift PR-এর কোড নয়; main push/nightly ধরে)।
+      # শুধু API-র ফাইল তালিকা (PR কোড চলে না); তালিকা আনতে ব্যর্থ হলে fail-open `changed=true`।
+      - name: Tier 1 — Deploy-config paths touched? (API file list only)
+        id: deploy-paths
+        if: steps.pr-ctx.outputs.is_pr == 'true' && steps.queue-check.outputs.eligible == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.pr-ctx.outputs.pr_number }}
+        run: |
+          pattern='^(config/service_registry\.yaml|render\.yaml|api-schemas/generated/public_endpoints\.json|infrastructure/mcp-control-plane/src/lib/env\.ts|infrastructure/mcp-control-plane/src/diagnostics/service_manifest\.ts|infrastructure/cloudflare-render-keepwarm/worker\.js|scripts/ci/(sync_deployment_config|check_render_config_drift)\.py|\.github/workflows/(_ci-ops-sync|unified-pipeline)\.yml)$'
+          if ! files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" --jq '.[].filename'); then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if printf '%s\n' "$files" | grep -qE "$pattern"; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+          fi
+      # বাংলা (#2220): main push-এর tree ঠিক সেই tree কি না যা Rank-1 PR-এ পুরো CI-তে সবুজ হয়ে land করেছে
+      # (`merge-verified-pr`-এর `verified-tree-<tree>` artifact)। হ্যাঁ → push-এ fatal/syntax-gov/edge/guardian
+      # আবার নয়; না/অজানা → সব gate চলে আর deploy তাদের ফল মানে (fail-closed)।
+      - name: Tier 1 — Verified-tree proof (main push skips re-verifying the tested tree)
+        id: verified-tree
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f scripts/ci/verified_tree_proof.py ]; then
+            echo 'verified_tree=false' >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          python3 scripts/ci/verified_tree_proof.py --tree "$(git rev-parse 'HEAD^{tree}')"
       - name: Check 4-Level Execution Hierarchy
         id: runner-check
         env:
@@ -362,6 +437,8 @@ jobs:
     with:
       queue_eligible: ${{ needs.resolve-execution-tier.outputs.queue_eligible }}
       rollback_service: ${{ inputs.rollback_service || '' }}
+      deploy_config_changed: ${{ needs.resolve-execution-tier.outputs.deploy_config_changed }}
+      is_pr: ${{ needs.resolve-execution-tier.outputs.is_pr }}
     secrets: inherit
 
   # =========================================================================
@@ -371,7 +448,9 @@ jobs:
   # These cloud jobs run ONLY when local is offline/unavailable.
   # =========================================================================
   guardian-preflight:
-    if: github.event_name != 'pull_request' || needs.resolve-execution-tier.outputs.queue_eligible == 'true'
+    # বাংলা (#2220): প্রতিটি step PR run-এ বাঁধা — push-এ কিছুই করে না, তবু edge/governance-এর needs-এ থাকায়
+    # অপ্রমাণিত push-এ চলে (implicit success()-এর জন্য)। verified-tree push-এ skip → edge/governance-ও skip।
+    if: (github.event_name != 'push' || needs.resolve-execution-tier.outputs.verified_tree != 'true') && (needs.resolve-execution-tier.outputs.is_pr != 'true' || needs.resolve-execution-tier.outputs.queue_eligible == 'true')
     name: "Tier 1: Guardian review & semantic preflight"
     needs: [resolve-execution-tier]
     runs-on: ubuntu-24.04
@@ -380,24 +459,27 @@ jobs:
       contents: read
       pull-requests: read
       issues: read
+    # বাংলা (#2220): নতুন LLM-অনুমোদনের PR-own-diff ছাপ — `semantic-cache-record` তা PR-মন্তব্যে রাখে (এই job read-only)।
+    outputs:
+      semantic_cache_fp: ${{ steps.semantic-gate.outputs.semantic_cache_fp }}
     steps:
       # This runs before any candidate checkout or code executes in this job.
       # The verifier reads PR data via the API from the exact trusted base.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        if: github.event_name == 'pull_request'
+        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
           path: _verifier-base
           persist-credentials: false
       - name: Guardian eligibility report before expensive verification
-        if: github.event_name == 'pull_request'
+        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
         working-directory: _verifier-base
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          EXPECTED_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          TESTED_MERGE_SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ needs.resolve-execution-tier.outputs.pr_number }}
+          EXPECTED_HEAD_SHA: ${{ needs.resolve-execution-tier.outputs.pr_head_sha }}
+          EXPECTED_BASE_SHA: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
+          TESTED_MERGE_SHA: ${{ needs.resolve-execution-tier.outputs.tested_sha }}
         run: |
           python3 - <<'PYCODE'
           import json, os, subprocess, sys
@@ -450,38 +532,38 @@ jobs:
       # মাইনর); venv সরাসরি interpreter path দেয় — output নাম আগের মতোই `python-path`,
       # তাই নিচের TG_PYTHON consumers অক্ষত।
       - id: test-guard-python
-        if: github.event_name == 'pull_request'
+        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/tg-python"
           echo "python-path=$RUNNER_TEMP/tg-python/bin/python" >> "$GITHUB_OUTPUT"
       - name: Test Guard — no test deletion or new skip/xfail (constitution test_guard_gate)
-        if: github.event_name == 'pull_request'
+        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
         working-directory: _verifier-base
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ needs.resolve-execution-tier.outputs.pr_number }}
           PYTHONPATH: .github/scripts
           TG_PYTHON: ${{ steps.test-guard-python.outputs.python-path }}
         run: |
           "$TG_PYTHON" -m pip install --disable-pip-version-check --quiet pyyaml
           "$TG_PYTHON" .github/scripts/constitution/gates.py test_guard --pr "$PR_NUMBER"
       - name: Predecessor Gate — group merge order (constitution predecessor_gate)
-        if: github.event_name == 'pull_request'
+        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
         working-directory: _verifier-base
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ needs.resolve-execution-tier.outputs.pr_number }}
           PYTHONPATH: .github/scripts
           TG_PYTHON: ${{ steps.test-guard-python.outputs.python-path }}
         run: |
           "$TG_PYTHON" .github/scripts/constitution/gates.py predecessor --pr "$PR_NUMBER"
       - name: Advisory gates — Test Evidence + Discovery disclosure (warn-only)
-        if: github.event_name == 'pull_request'
+        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
         working-directory: _verifier-base
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ needs.resolve-execution-tier.outputs.pr_number }}
           PYTHONPATH: .github/scripts
           TG_PYTHON: ${{ steps.test-guard-python.outputs.python-path }}
           # warn mode: gate_result emits ::warning and exits 0 — reviewer hint, never a merge blocker.
@@ -490,7 +572,7 @@ jobs:
           "$TG_PYTHON" .github/scripts/constitution/gates.py verification --pr "$PR_NUMBER"
           "$TG_PYTHON" .github/scripts/constitution/gates.py discovery --pr "$PR_NUMBER"
       - name: Load active LLM keys from Infisical
-        if: github.event_name == 'pull_request'
+        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
         continue-on-error: true
         uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d
         with:
@@ -501,7 +583,7 @@ jobs:
           secret-path: /
           export-type: env
       - name: Map Infisical key aliases into the gate pool format
-        if: github.event_name == 'pull_request'
+        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
         # Runs before any head checkout, so the logic is inline (self-contained):
         # it reads the Infisical-exported env and rewrites documented vault key
         # aliases into the unified LLM_PROVIDER_KEYS JSON the trusted-base gate
@@ -576,7 +658,7 @@ jobs:
 
 
       - name: Verify AI decision records (Rule 13 - database, trash or admin)
-        if: github.event_name == 'pull_request'
+        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -585,10 +667,11 @@ jobs:
           SUPABASE_URL: ${{ env.SUPABASE_URL || secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ env.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_ROLE_KEY }}
         working-directory: _verifier-base
-        run: python3 scripts/ci/verify_decision_records.py --pr "${{ github.event.pull_request.number }}"
+        run: python3 scripts/ci/verify_decision_records.py --pr "${{ needs.resolve-execution-tier.outputs.pr_number }}"
 
       - name: AI Semantic PR Verification Gate (High-Risk Enforcement)
-        if: github.event_name == 'pull_request'
+        id: semantic-gate
+        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # External diff transfer is disabled by default for privacy/cost.
@@ -599,17 +682,55 @@ jobs:
           GROQ_API_KEY: ${{ env.GROQ_API_KEY || secrets.GROQ_API_KEY }}
           OPENAI_API_KEY: ${{ env.OPENAI_API_KEY || secrets.OPENAI_API_KEY }}
         working-directory: _verifier-base
-        run: python3 scripts/ci/ai_semantic_pr_verifier.py --pr "${{ github.event.pull_request.number }}"
+        run: python3 scripts/ci/ai_semantic_pr_verifier.py --pr "${{ needs.resolve-execution-tier.outputs.pr_number }}"
+
+  semantic-cache-record:
+    # বাংলা (#2220 ধাপ ১): semantic verifier নতুন করে LLM-অনুমোদন দিলে তার PR-own-diff ছাপ PR-মন্তব্যে
+    # (github-actions[bot]) — পরের রানে (main merge/rebase, একই patch) LLM আবার নয়। guardian read-only থাকে
+    # (vault secret সেখানে); এখানে secret নেই, PR-কোড নেই, শুধু issue-comment লেখা। advisory: ব্যর্থতা gate নয়।
+    name: "Record semantic verdict cache"
+    needs: [resolve-execution-tier, guardian-preflight]
+    if: >-
+      needs.resolve-execution-tier.outputs.is_pr == 'true' && needs.guardian-preflight.result == 'success' &&
+      needs.guardian-preflight.outputs.semantic_cache_fp != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    continue-on-error: true
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
+          path: _verifier-base
+          sparse-checkout: scripts/ci/semantic_verdict_cache.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Store approved verdict fingerprint
+        working-directory: _verifier-base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ needs.resolve-execution-tier.outputs.pr_number }}
+          CACHE_FP: ${{ needs.guardian-preflight.outputs.semantic_cache_fp }}
+        run: |
+          if [ ! -f scripts/ci/semantic_verdict_cache.py ]; then
+            echo "::notice::Trusted base predates semantic_verdict_cache.py (first rollout)."
+            exit 0
+          fi
+          python3 scripts/ci/semantic_verdict_cache.py store --pr "$PR_NUMBER" --fp "$CACHE_FP"
 
 
   fatal-gate:
-    # বাংলা (governance fix A, ২০২৬-১২-০৭): এই সস্তা (~২-৩ মিনিট, LLM/secret ছাড়া) প্রথম ঢেউ এখন প্রতিটি PR push-এ
+    # বাংলা (governance fix A, ২০২৬-১২-১২): এই সস্তা (~২-৩ মিনিট, LLM/secret ছাড়া) প্রথম ঢেউ এখন প্রতিটি PR push-এ
     # চলে — Rank-1 না হলেও। আগে WAITING PR-এ কোনো আসল check চলত না (৮৮-এর ৫৮টি skipped), syntax/budget ভুল ধরা
     # পড়ত শুধু Rank-1 হওয়ার পর। ভারী battery, guardian-এর semantic LLM preflight ও landing আগের মতো শুধু Rank-1-এ
     # (guardian-preflight এখনো queue_eligible-এ বাঁধা, তাই fast-gate/runtime/CodeQL/governance WAITING-এ skip থাকে)।
     # WAITING-এর সংকেত অপরিবর্তিত: `PR Verification` skipped (queue_eligible != 'false')।
     name: "Tier 1: Cheap fatal syntax & workflow checks"
     needs: [resolve-execution-tier]
+    # বাংলা (#2220): main push-এ শুধু তখনই, যখন tree-টি PR-এ পরীক্ষিত নয় (verified-tree proof)।
+    if: github.event_name != 'push' || needs.resolve-execution-tier.outputs.verified_tree != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:
@@ -618,13 +739,14 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: ${{ needs.resolve-execution-tier.outputs.tested_sha || github.sha }}
           fetch-depth: 0 # বাংলা: new-code budget-এর merge-base আর guard path-filter-এর `origin/main...HEAD`
           persist-credentials: false
       - name: Fail fast on merge conflicts
-        if: github.event_name == 'pull_request'
+        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
         uses: ./.github/actions/pr-merge-conflict-check
         with:
-          pr-number: ${{ github.event.pull_request.number }}
+          pr-number: ${{ needs.resolve-execution-tier.outputs.pr_number }}
       - uses: ./.github/actions/enforce-lf
       - uses: ./.github/actions/python-setup
         with:
@@ -651,21 +773,21 @@ jobs:
         # বাংলা (২০২৬-১২-০৯): queue-র Rank-1 wake PR branch-এ workflow_dispatch চালায় — আগে তখন budget
         # চলতই না, তাই 336-লাইনের নতুন ফাইল (#2002) সবুজ দেখাত। PR branch-এর dispatch-এ base = default branch।
         # base ref না পেলে guard exit 2 (fail-closed); push-এ (base নেই) skip।
-        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch))
+        if: needs.resolve-execution-tier.outputs.is_pr == 'true' || (github.event_name == 'workflow_dispatch' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch))
         env:
-          GITHUB_BASE_REF: ${{ github.base_ref || github.event.repository.default_branch }}
+          GITHUB_BASE_REF: ${{ needs.resolve-execution-tier.outputs.pr_base_ref || github.event.repository.default_branch }}
         # বাংলা (#2034, P4): overage আর লাল নয় — trusted landing decision একই SSOT নীতিতে আবার মেপে PR-কে
         # admin approval hold-এ রাখে; admin AI review পড়ে Approve দিলে merge। base ref না পেলে এখনো exit 2।
         run: python scripts/ci/new_code_budget_guard.py --check --hold-on-overage
       - name: Obvious-failure guards (architecture gaps, silent exceptions, guard inventory, SARIF perms)
         env:
-          GITHUB_BASE_REF: ${{ github.base_ref || github.event.repository.default_branch }}
+          GITHUB_BASE_REF: ${{ needs.resolve-execution-tier.outputs.pr_base_ref || github.event.repository.default_branch }}
         run: python scripts/ci/run_all_guards.py --fast --early only --jobs 4
 
   fast-gate:
     name: "Tier 1: Fast Safety Gate (<30s, cloud fallback)"
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
-    if: (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',fast-gate,'))
+    if: (needs.resolve-execution-tier.outputs.is_pr == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',fast-gate,'))
     permissions:
       contents: read
     runs-on: ubuntu-24.04
@@ -673,6 +795,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: ${{ needs.resolve-execution-tier.outputs.tested_sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/enforce-lf
@@ -688,9 +811,9 @@ jobs:
 
       # বাংলা (#1786): শুধু Rank-1 hosted PR lane; আলাদা workflow/full-tree scan নয়।
       - name: Enforce Semgrep invariants on changed Python files
-        if: github.event_name == 'pull_request'
+        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
         env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_BASE_SHA: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
         run: |
           set -euo pipefail
           # বাংলা: Semgrep-এর dependency app lock/resolver-এ মেশে না।
@@ -704,9 +827,9 @@ jobs:
       # বদলালে (model bump) gateway/model_churn_candidates/-এ মাপা candidate artifact আর ledger-এ
       # পুরোনো মডেলের baseline লাগবে — না থাকলে বা budget ভাঙলে PR আটকায়। stdlib-only, network নেই।
       - name: Model-bump token-churn gate (model_registry.json slot changes)
-        if: github.event_name == 'pull_request'
+        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
         env:
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_BASE_SHA: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
         run: python gateway/model_churn_gate.py --diff-check --base-ref "$PR_BASE_SHA"
 
       - name: Critical Security & Architecture Guards Suite
@@ -730,7 +853,7 @@ jobs:
   runtime-readiness:
     name: "Tier 1: Runtime Readiness & Boundaries (<30s, cloud fallback)"
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
-    if: (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',runtime-readiness,'))
+    if: (needs.resolve-execution-tier.outputs.is_pr == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',runtime-readiness,'))
     permissions:
       contents: read
       issues: read
@@ -740,6 +863,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: ${{ needs.resolve-execution-tier.outputs.tested_sha || github.sha }}
           fetch-depth: 0
 
       - uses: ./.github/actions/python-setup
@@ -775,8 +899,8 @@ jobs:
       - name: Resolve duplicate-guard base commit
         id: dup-base
         run: |
-          git fetch origin ${{ github.base_ref || 'main' }}:refs/remotes/origin/${{ github.base_ref || 'main' }} --depth=50
-          echo "sha=$(git rev-parse "origin/${{ github.base_ref || 'main' }}")" >> "$GITHUB_OUTPUT"
+          git fetch origin ${{ needs.resolve-execution-tier.outputs.pr_base_ref || 'main' }}:refs/remotes/origin/${{ needs.resolve-execution-tier.outputs.pr_base_ref || 'main' }} --depth=50
+          echo "sha=$(git rev-parse "origin/${{ needs.resolve-execution-tier.outputs.pr_base_ref || 'main' }}")" >> "$GITHUB_OUTPUT"
       - name: Restore duplicate-guard baseline cache
         id: dup-cache
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
@@ -789,7 +913,7 @@ jobs:
           BASELINE_CACHE_DIR: ${{ runner.temp }}/jscpd-baseline
         run: |
           rc=0
-          python scripts/ci/detect_new_duplicates.py --base-ref "origin/${{ github.base_ref || 'main' }}" --max-new 0 \
+          python scripts/ci/detect_new_duplicates.py --base-ref "origin/${{ needs.resolve-execution-tier.outputs.pr_base_ref || 'main' }}" --max-new 0 \
             --baseline-cache-dir "$BASELINE_CACHE_DIR" || rc=$?
           if compgen -G "$BASELINE_CACHE_DIR/baseline-*.json" > /dev/null; then echo 'stored=true' >> "$GITHUB_OUTPUT"; fi
           exit "$rc"
@@ -876,9 +1000,9 @@ jobs:
       - name: Tier 1 — Anti-Duplication Regression Guard
         shell: powershell
         run: |
-          git fetch origin ${{ github.base_ref || 'main' }}:refs/remotes/origin/${{ github.base_ref || 'main' }} --depth=50
+          git fetch origin ${{ needs.resolve-execution-tier.outputs.pr_base_ref || 'main' }}:refs/remotes/origin/${{ needs.resolve-execution-tier.outputs.pr_base_ref || 'main' }} --depth=50
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python scripts/ci/detect_new_duplicates.py --base-ref "origin/${{ github.base_ref || 'main' }}" --max-new 0
+          python scripts/ci/detect_new_duplicates.py --base-ref "origin/${{ needs.resolve-execution-tier.outputs.pr_base_ref || 'main' }}" --max-new 0
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       # বাংলা মন্তব্য (2026-11-24): Graphify AST blast-radius + circular-import guard।
@@ -888,13 +1012,13 @@ jobs:
       #   2) নতুন circular import ধরা পড়লে gate fail করে।
       # stdlib AST fallback ব্যবহার হয় (runner-এ graphify CLI নেই) — CI-safe।
       - name: Tier 1 — Graphify Blast-Radius & Circular-Import Guard
-        if: github.event_name == 'pull_request'
+        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
         shell: pwsh
         run: |
-          git fetch origin ${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }} --depth=50
+          git fetch origin ${{ needs.resolve-execution-tier.outputs.pr_base_ref }}:refs/remotes/origin/${{ needs.resolve-execution-tier.outputs.pr_base_ref }} --depth=50
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $changed = git diff --name-only "origin/$($env:BASE_REF)"...HEAD | Where-Object { $_ -match '\.(py|ts|tsx)$' } | Select-Object -First 20
-          $env:BASE_REF = "${{ github.base_ref }}"
+          $env:BASE_REF = "${{ needs.resolve-execution-tier.outputs.pr_base_ref }}"
           if (-not $changed) { Write-Host 'No code files changed — graph guard skipped'; exit 0 }
           $files = $changed -join ' '
           Write-Host "Touched files: $files"
@@ -959,7 +1083,7 @@ jobs:
         env:
           MCP_TOWER_ATTESTATION_URL: ${{ vars.MCP_TOWER_ATTESTATION_URL }}
           MCP_TOWER_AUTH_TOKEN: ${{ secrets.MCP_TOWER_AUTH_TOKEN }}
-          EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_SHA: ${{ needs.resolve-execution-tier.outputs.tested_sha }}
           CI_RESULT: ${{ job.status }}
           RUNNER_TARGET: "local-self-hosted"
         run: |
@@ -1005,7 +1129,7 @@ jobs:
       # The trigger has a Render credential; only the CI payload targets github.sha.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          ref: ${{ needs.resolve-execution-tier.outputs.pr_base_sha || github.sha }}
           persist-credentials: false
 
       - name: Trigger Render CI Runner Service
@@ -1016,7 +1140,7 @@ jobs:
           RENDER_WAIT: "1"
           RENDER_WAIT_TIMEOUT_SECONDS: "900"
           REQUIRE_EXPECTED_SHA: "1"
-          EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_SHA: ${{ needs.resolve-execution-tier.outputs.tested_sha }}
         run: |
           echo "Triggering Render CI Runner for heavy test battery..."
           python scripts/ci/render_trigger_deploy.py
@@ -1026,7 +1150,7 @@ jobs:
         env:
           MCP_TOWER_ATTESTATION_URL: ${{ vars.MCP_TOWER_ATTESTATION_URL }}
           MCP_TOWER_AUTH_TOKEN: ${{ secrets.MCP_TOWER_AUTH_TOKEN }}
-          EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_SHA: ${{ needs.resolve-execution-tier.outputs.tested_sha }}
           CI_RESULT: ${{ job.status }}
           RUNNER_TARGET: "render-ci-runner"
         run: |
@@ -1038,7 +1162,7 @@ jobs:
     name: "Tier 2: Heavy Test Battery (GitHub Ubuntu - Priority 3)"
     # বাংলা: fatal-gate ও guardian-preflight পাস করামাত্রই fast-gate, runtime-readiness ও
     # syntax-and-governance-gate-এর সাথে সমান্তরালে শুরু হয় (~54s সাশ্রয়); verify-pr সবগুলোর পাস চায়।
-    if: always() && !cancelled() && needs.fatal-gate.result == 'success' && needs.guardian-preflight.result == 'success' && (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-render-backend' || (needs.resolve-execution-tier.outputs.execution_tier == 'render-ci-runner' && needs.render-heavy-gate-render-ci.result == 'failure' && needs.render-heavy-gate-render-ci.outputs.fallback_allowed == 'true')) && (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',render-heavy-gate-fallback,')) && needs.resolve-execution-tier.outputs.reuse_mode != 'true'
+    if: always() && !cancelled() && needs.fatal-gate.result == 'success' && needs.guardian-preflight.result == 'success' && (needs.resolve-execution-tier.outputs.is_pr == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-render-backend' || (needs.resolve-execution-tier.outputs.execution_tier == 'render-ci-runner' && needs.render-heavy-gate-render-ci.result == 'failure' && needs.render-heavy-gate-render-ci.outputs.fallback_allowed == 'true')) && (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',render-heavy-gate-fallback,')) && needs.resolve-execution-tier.outputs.reuse_mode != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight, render-heavy-gate-render-ci]
@@ -1054,21 +1178,29 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: ${{ needs.resolve-execution-tier.outputs.tested_sha || github.sha }}
           persist-credentials: false
           fetch-depth: 2 # বাংলা: tested merge-এর base parent changed-only diff-এর জন্য যথেষ্ট।
       - uses: ./.github/actions/enforce-lf
 
+      # বাংলা (#2220): pip cache বাদ — নিচে uv নিজেই সমান্তরালে wheel নামায় (cache restore-এর খরচও নেই)।
       - uses: ./.github/actions/python-setup
         with:
           checkout: false
-          cache: pip
-          cache-dependency-path: |
-            core/requirements.lock
-            gateway/requirements.lock
 
+      # বাংলা (#2220): এই install প্রতি shard-এ ~৩০s (মাপা ০.৫১–০.৫৩ মিনিট, battery critical path-এ)। uv (pinned
+      # 0.13.9 — lock compile-এ আগে থেকেই ব্যবহৃত) একই lock + একই extras cold ~৫s-এ বসায় (মাপা)। একই pinned
+      # সংস্করণ, তাই টেস্ট-পরিবেশ অপরিবর্তিত; uv কোনো কারণে ব্যর্থ হলে আগের pip পথই চলে (fail-safe)।
       - name: Install dependencies
         run: |
-          python -m pip install -r core/requirements.lock -r gateway/requirements.lock ruff pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock pytest-xdist aiosqlite fakeredis "mcp>=1.28.1,<2"
+          heavy_deps=(ruff pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock pytest-xdist aiosqlite fakeredis "mcp>=1.28.1,<2")
+          if python -m pip install -q 'uv==0.13.9' \
+             && uv pip install --system -r core/requirements.lock -r gateway/requirements.lock "${heavy_deps[@]}"; then
+            echo "dependencies installed with uv"
+          else
+            echo "::warning::uv install failed — falling back to pip"
+            python -m pip install -r core/requirements.lock -r gateway/requirements.lock "${heavy_deps[@]}"
+          fi
 
       # বাংলা (Task 9 Phase 6, issue #1872): advisory fast-preflight (পরীক্ষামূলক) —
       # গ্রাফ-নির্বাচিত টেস্ট ≤৩০s budget-এ আগে; পূর্ণ ব্যাটারিই কর্তৃপক্ষ।
@@ -1077,7 +1209,7 @@ jobs:
         if: matrix.shard == 'guards'
         continue-on-error: true
         run: |
-          python scripts/ci/advisory_fast_preflight.py --changed-since "origin/${{ github.base_ref || 'main' }}" \
+          python scripts/ci/advisory_fast_preflight.py --changed-since "origin/${{ needs.resolve-execution-tier.outputs.pr_base_ref || 'main' }}" \
             --budget 30 --write-report /tmp/preflight-report.json
 
       # বাংলা (#2139, মাপা: run 48688624477 attempt 1 **ও** 2 দুবারই ৯০০s-এ cancelled):
@@ -1088,12 +1220,16 @@ jobs:
       # দেয়াল job-ceiling-এর **ভেতরে** নামায়: soft deadline-এ faulthandler ডাম্প
       # (আসল টেস্টের নাম), hard deadline-এ SIGKILL, আর /tmp/pr-battery-status.json
       # লেখে। বাজেট ৪৮০s — স্বাভাবিক রান মাপা ৯১–২২৫s, তাই নিরাপদ।
+      # বাংলা (#2220, মাপা ~৪০ run): ব্যাটারি ধীর নয় (৯৩–১৬৫s), কিন্তু ~১০% run-এ সেশন ঝুলে ৪৫৩s পর্যন্ত
+      # বসে থাকত, আর অপরাধীর নাম শুধু job log-এ। `--stall-seconds 150`: কোনো টেস্ট-ইভেন্ট ছাড়া ১৫০s
+      # (প্রতি-টেস্ট --timeout=90-এর উপরে; স্বাভাবিক রানে সর্বোচ্চ নীরবতা মাপা ~২৮s) হলেই ডাম্প + থামানো,
+      # আর `::error` annotation-এ চলমান টেস্টের নাম। কোনো টেস্ট বাদ/skip নয় — শুধু hang দ্রুত ধরা পড়ে।
       - name: Run Full Unit & Component Guard Battery
         if: matrix.shard == 'battery'
         run: |
           echo "Running the isolated GitHub Ubuntu verification battery (Priority 3)..."
           python scripts/ci/run_pytest_budgeted.py \
-            --budget-seconds 480 \
+            --budget-seconds 480 --stall-seconds 150 \
             --status-json /tmp/pr-battery-status.json \
             --coverage-json /tmp/pr-coverage.json -- \
             "@config/ci/pr-battery.args" -n auto --dist worksteal \
@@ -1141,11 +1277,11 @@ jobs:
       # বাংলা: advisory similarity স্ক্যানটি PR-এর critical path-এ ~৬৮ সেকেন্ড নিত কিন্তু merge আটকাত না;
       # তাই এটি শুধু nightly schedule ও manual workflow_dispatch-এ চালানো হচ্ছে (শূন্য regression)।
       - name: Advisory Python similarity evidence
-        if: matrix.shard == 'guards' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        if: matrix.shard == 'guards' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.pr_number))
         continue-on-error: true
         run: python scripts/ci/detect_new_duplicates.py --scope similarity --report-dir similarity-pr
       - name: Upload similarity advisory
-        if: always() && matrix.shard == 'guards' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        if: always() && matrix.shard == 'guards' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.pr_number))
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: similarity-pr
@@ -1154,11 +1290,11 @@ jobs:
           if-no-files-found: warn
 
       - name: Publish CI Attestation to MCP Tower
-        if: ${{ !cancelled() && matrix.shard == 'battery' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+        if: ${{ !cancelled() && matrix.shard == 'battery' && github.ref == 'refs/heads/main' && needs.resolve-execution-tier.outputs.is_pr != 'true' }}
         env:
           MCP_TOWER_ATTESTATION_URL: ${{ vars.MCP_TOWER_ATTESTATION_URL }}
           MCP_TOWER_AUTH_TOKEN: ${{ secrets.MCP_TOWER_AUTH_TOKEN }}
-          EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_SHA: ${{ needs.resolve-execution-tier.outputs.tested_sha }}
           CI_RESULT: ${{ job.status }}
           RUNNER_TARGET: "github-ubuntu-render-backend"
         run: |
@@ -1168,13 +1304,14 @@ jobs:
 
   render-heavy-gate-emergency:
     name: "Tier 2: Heavy Test Battery (GitHub Ubuntu Emergency - Priority 4)"
-    if: (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-emergency'
+    if: (needs.resolve-execution-tier.outputs.is_pr == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-emergency'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: [resolve-execution-tier, fast-gate, runtime-readiness, syntax-and-governance-gate]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: ${{ needs.resolve-execution-tier.outputs.tested_sha || github.sha }}
           persist-credentials: false
       - uses: ./.github/actions/enforce-lf
 
@@ -1196,7 +1333,7 @@ jobs:
           # বাংলা (#2139): এই লেনে coverage নেই, তাই job-ceiling ১৫ মিনিটেই একমাত্র
           # দেয়াল — deadline-guard সেটির ভেতরে রেখে হ্যাং-এর আসল টেস্টের নাম পাই।
           python scripts/ci/run_pytest_budgeted.py \
-            --budget-seconds 480 \
+            --budget-seconds 480 --stall-seconds 150 \
             --status-json /tmp/pr-battery-status.json -- \
             "@config/ci/pr-battery.args"
 
@@ -1208,11 +1345,11 @@ jobs:
           python scripts/ci/contract_fuzz_guard.py --check --max-time 30
 
       - name: Publish CI Attestation to MCP Tower
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.resolve-execution-tier.outputs.is_pr != 'true' }}
         env:
           MCP_TOWER_ATTESTATION_URL: ${{ vars.MCP_TOWER_ATTESTATION_URL }}
           MCP_TOWER_AUTH_TOKEN: ${{ secrets.MCP_TOWER_AUTH_TOKEN }}
-          EXPECTED_SHA: ${{ github.sha }}
+          EXPECTED_SHA: ${{ needs.resolve-execution-tier.outputs.tested_sha }}
           CI_RESULT: ${{ job.status }}
           RUNNER_TARGET: "github-ubuntu-emergency"
         run: |
@@ -1230,7 +1367,7 @@ jobs:
     # বাংলা (#2197 follow-up, ২০২৬-১২-১২): শুধু queue_eligible (Rank-1) রানে। WAITING রানে fatal-gate ছাড়া
     # সব skip — বাতিল করার মতো কিছুই চলে না; আগে এখানে runner + token pool + pip খরচ করে শুধু আসল
     # `failure`-কে `cancelled` বানাত (recovery-র কাছে আসল লাল লুকাত)। WAITING-এর লেবেল queue controller-এর sync দেয়।
-    if: always() && github.event_name == 'pull_request' && needs.resolve-execution-tier.outputs.queue_eligible == 'true' && contains(join(needs.*.result, ','), 'failure')
+    if: always() && needs.resolve-execution-tier.outputs.is_pr == 'true' && needs.resolve-execution-tier.outputs.queue_eligible == 'true' && contains(join(needs.*.result, ','), 'failure')
     needs: [resolve-execution-tier, guardian-preflight, fatal-gate, fast-gate, runtime-readiness, syntax-and-governance-gate, edge-gateway-gate]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -1279,8 +1416,8 @@ jobs:
     # বাংলা (২০২৬-১২-১০, #2040): আগে শুধু Heavy/CodeQL লাল হলে resync — `PR Verification` বা `PR Landing
     # Decision` লাল হলে PR পরের main push পর্যন্ত Rank 1-এ আটকে থাকত, পুরো queue থামত। এখন যেকোনো
     # required verdict লাল হলেই live resync; needs-fix হবে কিনা সেই সিদ্ধান্ত queue SSOT-এর (stale-base ছাড়)।
-    if: always() && github.event_name == 'pull_request' && contains(join(needs.*.result, ','), 'failure')
-    needs: [codeql, render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback, render-heavy-gate-emergency, local-failure-cloud-rerun,
+    if: always() && needs.resolve-execution-tier.outputs.is_pr == 'true' && contains(join(needs.*.result, ','), 'failure')
+    needs: [resolve-execution-tier, codeql, render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback, render-heavy-gate-emergency, local-failure-cloud-rerun,
             verify-pr, ai-evaluate-and-approve]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -1318,7 +1455,7 @@ jobs:
 
   recovery-restore-rank:
     name: "Restore Queue Rank after Failed-Job Recovery"
-    if: ${{ always() && github.event_name == 'pull_request' && needs.resolve-execution-tier.outputs.recovery_mode == 'true' && !contains(join(needs.*.result, ','), 'failure') && !contains(join(needs.*.result, ','), 'cancelled') }}
+    if: ${{ always() && needs.resolve-execution-tier.outputs.is_pr == 'true' && needs.resolve-execution-tier.outputs.recovery_mode == 'true' && !contains(join(needs.*.result, ','), 'failure') && !contains(join(needs.*.result, ','), 'cancelled') }}
     # বাংলা (R2): guardian-preflight/fatal-gate-ও recovery job হতে পারে — verify-কে তাদের ফল দেখতে হবে।
     needs: [resolve-execution-tier, guardian-preflight, fatal-gate, fast-gate, syntax-and-governance-gate, edge-gateway-gate, codeql, runtime-readiness, render-heavy-gate-fallback]
     runs-on: ubuntu-24.04
@@ -1350,7 +1487,7 @@ jobs:
       - name: Release hold:ci-failed and restore queue rank
         env:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ needs.resolve-execution-tier.outputs.pr_number }}
           NEEDS_JSON: ${{ toJSON(needs) }}
           RECOVERY_JOBS: ${{ needs.resolve-execution-tier.outputs.recovery_jobs }}
         run: |
@@ -1379,7 +1516,7 @@ jobs:
     # প্রতিটি recovery-run সবুজ হলেও ক্রমাগত লাল। recovery-mode-এ
     # recovery-restore-rank-ই একমাত্র বিচারক (pr_recovery_gate.py verify:
     # "skipped ≠ পাস")।
-    if: ${{ always() && !cancelled() && github.event_name == 'pull_request' && needs.resolve-execution-tier.outputs.recovery_mode != 'true' && needs.resolve-execution-tier.outputs.queue_eligible != 'false' }}
+    if: ${{ always() && !cancelled() && needs.resolve-execution-tier.outputs.is_pr == 'true' && needs.resolve-execution-tier.outputs.recovery_mode != 'true' && needs.resolve-execution-tier.outputs.queue_eligible != 'false' }}
     needs: [guardian-preflight, fatal-gate, codeql, resolve-execution-tier, fast-gate, runtime-readiness, render-heavy-gate-fallback, syntax-and-governance-gate, edge-gateway-gate]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -1416,11 +1553,11 @@ jobs:
   ai-evaluate-and-approve:
     name: "PR Landing Decision"
     if: >-
-      always() && !cancelled() && github.event_name == 'pull_request' &&
+      always() && !cancelled() && needs.resolve-execution-tier.outputs.is_pr == 'true' &&
       needs.verify-pr.result == 'success' &&
-      github.event.pull_request.draft == false &&
-      github.event.pull_request.base.ref == 'main' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      needs.resolve-execution-tier.outputs.pr_draft == 'false' &&
+      needs.resolve-execution-tier.outputs.pr_base_ref == 'main' &&
+      needs.resolve-execution-tier.outputs.pr_same_repo == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     needs:
@@ -1449,7 +1586,7 @@ jobs:
       # Python policy it is being evaluated against.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
           path: _verifier-base
           persist-credentials: false
       - name: Decide whether the tested PR can land
@@ -1457,10 +1594,10 @@ jobs:
         working-directory: _verifier-base
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          EXPECTED_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          TESTED_MERGE_SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ needs.resolve-execution-tier.outputs.pr_number }}
+          EXPECTED_HEAD_SHA: ${{ needs.resolve-execution-tier.outputs.pr_head_sha }}
+          EXPECTED_BASE_SHA: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
+          TESTED_MERGE_SHA: ${{ needs.resolve-execution-tier.outputs.tested_sha }}
           PR_GATE_RESULTS: ${{ toJSON(needs) }}
         run: |
           python3 - <<'PY'
@@ -1560,9 +1697,9 @@ jobs:
       needs.ai-evaluate-and-approve.outputs.decision == 'OWNER_REVIEW'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # বাংলা: hold শুধু AI review তৈরি হওয়ার পর — admin hold-মন্তব্যের সাথেই review পান (review skip/ফেল হলেও
-    # hold হয়: if-এ `!cancelled()` আছে, ai-pr-review-এর ফলের ওপর নির্ভর নয়)।
-    needs: [ai-evaluate-and-approve, ai-pr-review]
+    # বাংলা (#2220): সাধারণ admin PR এখন precheck-এই early hold পায় (তখন এই রানে landing পর্যন্ত যায় না); এই job
+    # শুধু fallback — full CI-র পরে trusted guard OWNER_REVIEW দিলে (যেমন advisor hold)। review skip হলেও hold হয়।
+    needs: [resolve-execution-tier, ai-evaluate-and-approve, ai-pr-review]
     concurrency:
       group: owner-review-bundle
       cancel-in-progress: false
@@ -1576,7 +1713,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
           path: _verifier-base
           persist-credentials: false
       - name: Select healthiest GitHub token from 4-way pool
@@ -1599,7 +1736,7 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
           # বাংলা: bundle push-এ CI চালাতে PAT লাগে (GITHUB_TOKEN push CI trigger করে না)।
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ needs.resolve-execution-tier.outputs.pr_number }}
           HOLD_REASON: ${{ needs.ai-evaluate-and-approve.outputs.reason }}
           ADMIN_REASONS: ${{ needs.ai-evaluate-and-approve.outputs.admin_reasons }}
           FALLBACK_GH_TOKEN: ${{ github.token }}
@@ -1628,7 +1765,7 @@ jobs:
     runs-on: ubuntu-24.04
     # বাংলা (owner, ২০২৬-১২-১১): AI উপকার <৪০ → `hold:needs-fix` (ai_value_hold.py)। landing AI review-এর পরে, যাতে
     # Rank-1 low-value PR label পড়ার আগেই merge না হয় (race)। review skip/ফেল হলেও `always()` তাই landing আটকায় না।
-    needs: [ai-evaluate-and-approve, ai-pr-review]
+    needs: [resolve-execution-tier, ai-evaluate-and-approve, ai-pr-review]
     timeout-minutes: 5
     permissions:
       contents: read
@@ -1638,7 +1775,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
           path: _verifier-base
           persist-credentials: false
       - name: Live PR queue Rank-1 check (hold, never fail, when not Rank 1)
@@ -1646,7 +1783,7 @@ jobs:
         shell: bash
         working-directory: _verifier-base
         env:
-          PR_NUM: ${{ github.event.pull_request.number }}
+          PR_NUM: ${{ needs.resolve-execution-tier.outputs.pr_number }}
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 -m pip install -q 'PyYAML==6.0.3'
@@ -1670,7 +1807,7 @@ jobs:
       needs.ai-evaluate-and-approve.outputs.decision == 'AUTO_MERGE' &&
       needs.rank-landing-gate.outputs.rank1 == 'true'
     runs-on: ubuntu-24.04
-    needs: [ai-evaluate-and-approve, rank-landing-gate]
+    needs: [resolve-execution-tier, ai-evaluate-and-approve, rank-landing-gate]
     timeout-minutes: 5
     # Serialize our own landings so one cannot move main during another's recheck.
     concurrency:
@@ -1691,7 +1828,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
           path: _verifier-base
           persist-credentials: false
       - name: Select healthiest GitHub token from 4-way pool
@@ -1731,7 +1868,7 @@ jobs:
         if: needs.ai-evaluate-and-approve.outputs.reason == 'owner_approved'
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUM: ${{ github.event.pull_request.number }}
+          PR_NUM: ${{ needs.resolve-execution-tier.outputs.pr_number }}
         # বাংলা (#2185, মাপা ২০২৬-১২-১১): checkout ডিফল্ট workspace-এ নয়, `path:
         # _verifier-base`-এ গেছে; এই step-এ `working-directory` না থাকায়
         # `scripts/ci/apply_label.py` রুট থেকে খোঁজা হচ্ছিল ⇒ python `exit 2`
@@ -1755,7 +1892,7 @@ jobs:
         shell: bash
         working-directory: _verifier-base
         env:
-          PR_NUM: ${{ github.event.pull_request.number }}
+          PR_NUM: ${{ needs.resolve-execution-tier.outputs.pr_number }}
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 -m pip install -q 'PyYAML==6.0.3'
@@ -1768,15 +1905,44 @@ jobs:
             *) exit "$rc" ;;
           esac
 
+      # বাংলা (#2220): পরীক্ষিত merge commit (`github.sha`)-এর tree — সব gate এই tree-তেই সবুজ। merge-এর **আগে**
+      # artifact আপলোড, যাতে main push-এর preflight দৌড়ে হেরে অকারণে gate আবার না চালায়। recheck ব্যর্থ হলেও
+      # দাবিটা সত্যই থাকে ("এই tree পুরো CI পাস করেছে"); main-এ এই tree না এলে artifact কখনো মিলবে না।
+      - name: Resolve the tested merge tree
+        id: tested-tree
+        if: steps.rank-recheck.outputs.held != 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED_MERGE_SHA: ${{ needs.resolve-execution-tier.outputs.tested_sha }}
+          PR_NUMBER: ${{ needs.resolve-execution-tier.outputs.pr_number }}
+          EXPECTED_HEAD_SHA: ${{ needs.resolve-execution-tier.outputs.pr_head_sha }}
+          EXPECTED_BASE_SHA: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
+        run: |
+          tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$TESTED_MERGE_SHA" --jq .tree.sha)
+          printf '%s' "$tree" | grep -qE '^[0-9a-f]{40}$'
+          printf '{"pr": %s, "tested_merge_sha": "%s", "head_sha": "%s", "base_sha": "%s", "tree": "%s"}\n' \
+            "$PR_NUMBER" "$TESTED_MERGE_SHA" "$EXPECTED_HEAD_SHA" "$EXPECTED_BASE_SHA" "$tree" > "$RUNNER_TEMP/verified-tree.json"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+      - name: Record the verified tree for the main push
+        if: steps.rank-recheck.outputs.held != 'true' && steps.tested-tree.outputs.tree != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: verified-tree-${{ steps.tested-tree.outputs.tree }}
+          path: ${{ runner.temp }}/verified-tree.json
+          retention-days: 3
+          if-no-files-found: ignore
+
       - name: Recheck the candidate and squash merge
         if: steps.rank-recheck.outputs.held != 'true'
         shell: bash
         working-directory: _verifier-base
         env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          EXPECTED_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          TESTED_MERGE_SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ needs.resolve-execution-tier.outputs.pr_number }}
+          EXPECTED_HEAD_SHA: ${{ needs.resolve-execution-tier.outputs.pr_head_sha }}
+          EXPECTED_BASE_SHA: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
+          TESTED_MERGE_SHA: ${{ needs.resolve-execution-tier.outputs.tested_sha }}
         run: |
           PR_STATE=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state --jq .state || true)
           if [ "$PR_STATE" = "MERGED" ]; then
@@ -1822,7 +1988,7 @@ jobs:
   codeql:
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
     name: "Analyze (${{ matrix.language }})"
-    if: (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',codeql,')) && needs.resolve-execution-tier.outputs.reuse_mode != 'true'
+    if: (needs.resolve-execution-tier.outputs.is_pr == 'true' || github.event_name == 'workflow_dispatch') && (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',codeql,')) && needs.resolve-execution-tier.outputs.reuse_mode != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -1837,12 +2003,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: ${{ needs.resolve-execution-tier.outputs.tested_sha || github.sha }}
           fetch-depth: 0
       - name: Check if language files changed
         id: lang_filter
         env:
           EVENT: ${{ github.event_name }}
-          PR_BASE: ${{ github.base_ref }}
+          PR_BASE: ${{ needs.resolve-execution-tier.outputs.pr_base_ref }}
           REF: ${{ github.ref }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
@@ -1908,9 +2075,11 @@ jobs:
     # সারাংশ করার মতো কোনো job নেই, তাই এই job-ও নয়। Rank-1/main/nightly-তে আগের মতোই।
     # বাংলা (P5): superseded (নতুন push-এ বাতিল, কোনো failure নেই) run-এ summary নয় — নতুন run-ই রিপোর্ট করবে।
     # fail-fast cancel-এ কোনো job লাল থাকে, তাই সেখানে summary চলেই (ঠিক সেটাই দরকারি)।
-    if: always() && (!cancelled() || contains(needs.*.result, 'failure')) && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && (github.event_name != 'pull_request' || needs.resolve-execution-tier.outputs.queue_eligible == 'true')
+    # বাংলা (#2220 ধাপ ০): PR ও main push-এ শুধু কোনো job লাল হলে — সবুজ run-এ (মাপা ~০.৫ runner-মিনিট/run)
+    # সারাংশ কেউ পড়ে না। schedule/dispatch-এ আগের মতো সবসময় (দৈনিক warning ছবি)।
+    if: always() && (!cancelled() || contains(needs.*.result, 'failure')) && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && (needs.resolve-execution-tier.outputs.is_pr != 'true' || needs.resolve-execution-tier.outputs.queue_eligible == 'true') && ((needs.resolve-execution-tier.outputs.is_pr != 'true' && github.event_name != 'push') || contains(needs.*.result, 'failure'))
     continue-on-error: true
-    needs: [resolve-execution-tier, ci-ops-sync, guardian-preflight, fatal-gate, fast-gate, runtime-readiness,
+    needs: [resolve-execution-tier, ci-ops-sync, guardian-preflight, semantic-cache-record, fatal-gate, fast-gate, runtime-readiness,
             render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback,
             render-heavy-gate-emergency, local-failure-cloud-rerun, cancel-on-tier1-fail,
             sync-needs-fix-on-heavy-fail, verify-pr, ai-evaluate-and-approve, owner-review-hold,
@@ -1944,9 +2113,14 @@ jobs:
   # =========================================================================
   cd-deploy:
     name: "CD Deploy Mesh"
+    # বাংলা (#2220): আগে `always()` এই তিন gate-এর ফল কখনো দেখত না — লাল হলেও deploy হতো, শুধু ~১.৩ মিনিট দেরি।
+    # এখন: verified-tree push-এ gate-গুলো skipped → সাথে সাথে deploy; অপ্রমাণিত tree-তে gate চলে এবং
+    # কোনোটি লাল হলে deploy নয়। (মাপা: শেষ ১৫টি main push-এ তিনটিই ১৫/১৫ সবুজ — আজকের deploy আটকায় না।)
     needs: [resolve-execution-tier, fatal-gate, syntax-and-governance-gate, edge-gateway-gate]
     if: >-
       always() && github.ref == 'refs/heads/main' &&
+      needs.fatal-gate.result != 'failure' && needs.syntax-and-governance-gate.result != 'failure' &&
+      needs.edge-gateway-gate.result != 'failure' &&
       (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') &&
       (github.event_name == 'push' ||
        (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push') ||
@@ -1971,6 +2145,7 @@ jobs:
   edge-gateway-gate:
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
     name: "Tier 1: Edge-Gateway TS Gate (typecheck + vitest)"
+    # বাংলা (#2220): verified-tree main push-এ fatal/guardian skip → implicit success() এই gate-ও skip করে।
     if: needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',edge-gateway-gate,')
     # Issue #996 P0.1: private TS bundle এতদিন কোনো CI লেনেই চলত না —
     # এখন PR-ও main-push-ও typecheck+test পাস ছাড়া যাবে না।
@@ -1980,15 +2155,12 @@ jobs:
       contents: read
       pull-requests: read
     steps:
+      # বাংলা (#2220 ধাপ ০): merge-conflict চেক এখানে দ্বিতীয়বার ছিল — `fatal-gate` (এই job-এর needs) আগেই করে।
+      # পুরো history (fetch-depth: 0) শুধু typecheck/vitest-এ লাগে না।
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          fetch-depth: 0
+          ref: ${{ needs.resolve-execution-tier.outputs.tested_sha || github.sha }}
           persist-credentials: false
-      - name: Fail fast on merge conflicts
-        if: github.event_name == 'pull_request'
-        uses: ./.github/actions/pr-merge-conflict-check
-        with:
-          pr-number: ${{ github.event.pull_request.number }}
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '24'
@@ -2004,6 +2176,7 @@ jobs:
   syntax-and-governance-gate:
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
     name: "Tier 1: Scoped governance & contracts"
+    # বাংলা (#2220): verified-tree main push-এ fatal/guardian skip → implicit success() এই gate-ও skip করে।
     if: needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',syntax-and-governance-gate,')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -2013,6 +2186,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: ${{ needs.resolve-execution-tier.outputs.tested_sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -2021,9 +2195,9 @@ jobs:
           checkout: false
 
       - name: Planner branches may not land PRs (lesson 2026-09-27)
-        if: github.event_name == 'pull_request'
+        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
         env:
-          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REF: ${{ needs.resolve-execution-tier.outputs.pr_head_ref }}
         run: |
           case "$HEAD_REF" in
             planner-*|planner/*)
@@ -2085,7 +2259,7 @@ jobs:
       # বাংলা (governance fix L): Owner Action Queue (#966) lint PR-এর কোড নয়, live issue body পড়ে — তাই প্রতি
       # PR-এ নয়; nightly `_nightly-hygiene.yml` → stale-mutex-এ দিনে একবার।
       - name: Detect runtime dependency changes
-        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        if: needs.resolve-execution-tier.outputs.is_pr == 'true' || github.event_name == 'push'
         id: runtime-locks
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         with:
@@ -2123,7 +2297,7 @@ jobs:
       - name: Manifest parity (lock ↔ pyproject ↔ imports) + no lock downgrades
         run: |
           set -euo pipefail
-          base="origin/${{ github.base_ref || 'main' }}"
+          base="origin/${{ needs.resolve-execution-tier.outputs.pr_base_ref || 'main' }}"
           if git show "$base:core/requirements.lock" > "$RUNNER_TEMP/previous.lock" 2>/dev/null; then
             export MANIFEST_PARITY_PREVIOUS_LOCK="$RUNNER_TEMP/previous.lock"
             echo "comparing against $base:core/requirements.lock"
@@ -2168,7 +2342,7 @@ jobs:
             'These are fixtures; real watchdog warnings remain Actions annotations.' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Detect Tower contract changes
-        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        if: needs.resolve-execution-tier.outputs.is_pr == 'true' || github.event_name == 'push'
         id: tower
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         with:
@@ -2258,13 +2432,14 @@ jobs:
   # =========================================================================
   ai-pr-review:
     name: "AI PR Review (advisory)"
-    # বাংলা: CI-র পরে — review-এ CI ফল থাকে (ফেল হলে fix না close, পাস হলে approve-পরামর্শ)। শুধু যে রানে
-    # CI সত্যিই চলেছে (queue_eligible); WAITING রানে LLM খরচ নয়। verify-pr skip (recovery) হলেও চলে।
-    needs: [resolve-execution-tier, verify-pr]
+    # বাংলা (মালিকের নিয়ম ২০২৬-১২-১২, #2220 ধাপ ১): শুধু admin লাগা PR-এ, আর শুরুতেই — precheck early hold
+    # দিলে (admin_held) সঙ্গে সঙ্গে; heavy CI-র অপেক্ষা নয় (তা Approve-এর পরে)। non-admin PR-এ LLM খরচ নেই।
+    # একই PR-diff-এ আবার LLM নয় (ai_pr_review-এর diff fingerprint cache)।
+    needs: [resolve-execution-tier]
     if: >-
-      !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.draft == false &&
-      github.event.pull_request.head.repo.full_name == github.repository && vars.AI_PR_REVIEW != 'off' &&
-      needs.resolve-execution-tier.outputs.queue_eligible == 'true'
+      !cancelled() && needs.resolve-execution-tier.outputs.is_pr == 'true' && needs.resolve-execution-tier.outputs.pr_draft == 'false' &&
+      needs.resolve-execution-tier.outputs.pr_same_repo == 'true' && vars.AI_PR_REVIEW != 'off' &&
+      needs.resolve-execution-tier.outputs.admin_held == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     permissions:
@@ -2278,7 +2453,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         continue-on-error: true
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
           path: _review-base
           fetch-depth: 300
           persist-credentials: false
@@ -2297,9 +2472,9 @@ jobs:
         working-directory: _review-base
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ needs.resolve-execution-tier.outputs.pr_number }}
           CI_RUN_ID: ${{ github.run_id }}
-          CI_VERIFY_RESULT: ${{ needs.verify-pr.result }}
+          CI_VERIFY_RESULT: early
           GEMINI_API_KEY: ${{ env.GEMINI_API_KEY || secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ env.GROQ_API_KEY || secrets.GROQ_API_KEY }}
           OPENAI_API_KEY: ${{ env.OPENAI_API_KEY || secrets.OPENAI_API_KEY }}
