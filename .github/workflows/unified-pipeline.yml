@@ -11,10 +11,13 @@ name: SupremeAI Unified CI/CD Pipeline
 #    - Smoke-check only authoritative configured targets
 # =============================================================================
 
+# বাংলা (#2220 ধাপ ৪খ): `pull_request` trigger নেই — প্রতিটি PR event-এ পুরো pipeline (৩০টি job-এর বেশিরভাগ
+# skipped) আর চলে না। PR-এর CI = PR branch-এ PR-mode `workflow_dispatch` (`pr_number` + `pr_head_sha`), যা queue
+# (`pr-queue-events.yml` dispatcher, wake/rank-2/approval পথ) শুধু Rank-1, Rank-2 pre-run বা admin-hold PR-এর জন্য চালায়।
+# run-name `PR CI #<n> · <head>` = `scripts/ci/pr_ci_runs.py`-এর একক সংজ্ঞা (wake/reuse/landing/superseded সবাই পড়ে)।
+run-name: "${{ inputs.pr_number && format('PR CI #{0} · {1}', inputs.pr_number, inputs.pr_head_sha) || github.event.head_commit.message || github.workflow }}"
+
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
     # বাংলা (#1373): housekeeping/docs-only push নয়; governance ও mirror transport বাদ নয়।
@@ -101,11 +104,11 @@ permissions:
 concurrency:
   # বাংলা: rollback dispatch নিজস্ব group-এ (আগের `deploy-rollback`-এর মতো) — চলমান main push রানের
   # পেছনে অপেক্ষা করে না, আর pending push রানকে cancel-ও করে না।
-  group: unified-pipeline-${{ github.event.pull_request.number || inputs.pr_number || (github.event_name == 'workflow_dispatch' && inputs.rollback_service != 'none' && 'rollback') || github.ref }}
+  group: unified-pipeline-${{ inputs.pr_number || (github.event_name == 'workflow_dispatch' && inputs.rollback_service != 'none' && 'rollback') || github.ref }}
   # বাংলা (P5, মাপা): আগে শুধু draft-এ cancel — ১০০ run-এ ১৬ বার নতুন push বাসি run শেষ হওয়া পর্যন্ত pending ছিল
   # (৫৬–২৬৩s, median ~৮৫s)। এখন PR-এর নতুন head পুরনো run বাতিল করে সাথে সাথে শুরু। নিরাপদ: merge
   # `--match-head-commit` (বাসি head কখনো merge নয়), recovery R1 superseded-cancelled run এড়িয়ে আগেরটি দেখে।
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || (inputs.pr_number || '') != '' }}
+  cancel-in-progress: ${{ (inputs.pr_number || '') != '' }}
 
 # =============================================================================
 # ENVIRONMENT RULE — read before adding `environment:` to any job
@@ -162,7 +165,7 @@ jobs:
       actions: read
     name: "Tier 1: 4-Level Runner Hierarchy Preflight (<10s)"
     # বাংলা: rollback dispatch-এ preflight skip — ফলে সব gate/deploy job-ও skip (needs chain)।
-    if: (github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
+    if: (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     outputs:
@@ -176,7 +179,7 @@ jobs:
       verified_tree: ${{ steps.verified-tree.outputs.verified_tree || 'false' }}
       # বাংলা (#2220 ধাপ ১): admin PR শুরুতেই hold — তখন শুধু 🤖 AI review চলে, heavy CI নয়।
       admin_held: ${{ steps.admin-precheck.outputs.held || 'false' }}
-      # বাংলা (#2220 ধাপ ৪): normalized PR context — pull_request ও Rank-1 dispatch দুই পথেই একই।
+      # বাংলা (#2220 ধাপ ৪খ): normalized PR context — PR CI এখন শুধু PR-mode dispatch (`pr-queue-events`)।
       is_pr: ${{ steps.pr-ctx.outputs.is_pr }}
       pr_number: ${{ steps.pr-ctx.outputs.pr_number }}
       pr_head_sha: ${{ steps.pr-ctx.outputs.pr_head_sha }}
@@ -193,36 +196,19 @@ jobs:
       # not for a pull request or release planning.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ (github.event_name == 'pull_request' || inputs.pr_number) && 'main' || github.sha }}
+          ref: ${{ inputs.pr_number && 'main' || github.sha }}
           persist-credentials: false
-      # বাংলা (#2220 ধাপ ৪): PR context-এর একক উৎস — `pull_request` payload বা PR-mode `workflow_dispatch`
-      # (queue controller শুধু Rank-1 head-এর জন্য PR branch-এ চালায়; live head/ref/mergeable যাচাই, অমিলে লাল)।
+      # বাংলা (#2220 ধাপ ৪খ): PR context-এর একক উৎস — PR-mode `workflow_dispatch` (`pull_request` trigger আর নেই;
+      # queue শুধু Rank-1 head, Rank-2 pre-run ও admin-hold-এর জন্য PR branch-এ চালায়; live head/ref/mergeable যাচাই, অমিলে লাল)।
       # সব job `needs.resolve-execution-tier.outputs.pr_*`/`is_pr`/`tested_sha` পড়ে, আর event payload নয়।
-      - name: Tier 1 — PR run context (pull_request or Rank-1 dispatch; fail-closed)
+      - name: Tier 1 — PR run context (PR CI dispatch; fail-closed)
         id: pr-ctx
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_PR_NUMBER: ${{ inputs.pr_number || '' }}
           INPUT_PR_HEAD_SHA: ${{ inputs.pr_head_sha || '' }}
         run: |
-          if [ -f scripts/ci/pr_run_context.py ]; then
-            python3 scripts/ci/pr_run_context.py
-            exit $?
-          fi
-          # বাংলা: rollout-সেতু — trusted main-এ script এখনো নেই: শুধু pull_request payload; PR-mode dispatch লাল।
-          if [ -n "$INPUT_PR_NUMBER" ]; then
-            echo "::error::PR-mode dispatch needs scripts/ci/pr_run_context.py on main."; exit 1
-          fi
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            jq -r --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" '.pull_request as $p |
-              "is_pr=true", "pr_number=\($p.number)", "pr_head_sha=\($p.head.sha)", "pr_base_sha=\($p.base.sha)",
-              "pr_head_ref=\($p.head.ref)", "pr_base_ref=\($p.base.ref)",
-              "pr_same_repo=\(($p.head.repo.full_name // "" | ascii_downcase) == ($repo | ascii_downcase))",
-              "pr_draft=\($p.draft)", "pr_labels=\([$p.labels[]?.name] | join(","))", "pr_action=\(.action)",
-              "tested_sha=\($sha)"' "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"
-          else
-            printf 'is_pr=false\npr_same_repo=false\npr_draft=false\ntested_sha=%s\n' "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-          fi
+          python3 scripts/ci/pr_run_context.py
       - uses: ./.github/actions/python-setup
         with:
           checkout: false
@@ -462,7 +448,7 @@ jobs:
   # These cloud jobs run ONLY when local is offline/unavailable.
   # =========================================================================
   guardian-preflight:
-    # বাংলা (#2220): প্রতিটি step `pull_request`-এ বাঁধা — push-এ কিছুই করে না, তবু edge/governance-এর needs-এ থাকায়
+    # বাংলা (#2220): প্রতিটি step PR run-এ বাঁধা — push-এ কিছুই করে না, তবু edge/governance-এর needs-এ থাকায়
     # অপ্রমাণিত push-এ চলে (implicit success()-এর জন্য)। verified-tree push-এ skip → edge/governance-ও skip।
     if: (github.event_name != 'push' || needs.resolve-execution-tier.outputs.verified_tree != 'true') && (needs.resolve-execution-tier.outputs.is_pr != 'true' || needs.resolve-execution-tier.outputs.queue_eligible == 'true')
     name: "Tier 1: Guardian review & semantic preflight"
@@ -736,7 +722,7 @@ jobs:
 
 
   fatal-gate:
-    # বাংলা (governance fix A, ২০২৬-১২-০৭): এই সস্তা (~২-৩ মিনিট, LLM/secret ছাড়া) প্রথম ঢেউ এখন প্রতিটি PR push-এ
+    # বাংলা (governance fix A, ২০২৬-১২-১২): এই সস্তা (~২-৩ মিনিট, LLM/secret ছাড়া) প্রথম ঢেউ এখন প্রতিটি PR push-এ
     # চলে — Rank-1 না হলেও। আগে WAITING PR-এ কোনো আসল check চলত না (৮৮-এর ৫৮টি skipped), syntax/budget ভুল ধরা
     # পড়ত শুধু Rank-1 হওয়ার পর। ভারী battery, guardian-এর semantic LLM preflight ও landing আগের মতো শুধু Rank-1-এ
     # (guardian-preflight এখনো queue_eligible-এ বাঁধা, তাই fast-gate/runtime/CodeQL/governance WAITING-এ skip থাকে)।
@@ -1234,12 +1220,16 @@ jobs:
       # দেয়াল job-ceiling-এর **ভেতরে** নামায়: soft deadline-এ faulthandler ডাম্প
       # (আসল টেস্টের নাম), hard deadline-এ SIGKILL, আর /tmp/pr-battery-status.json
       # লেখে। বাজেট ৪৮০s — স্বাভাবিক রান মাপা ৯১–২২৫s, তাই নিরাপদ।
+      # বাংলা (#2220, মাপা ~৪০ run): ব্যাটারি ধীর নয় (৯৩–১৬৫s), কিন্তু ~১০% run-এ সেশন ঝুলে ৪৫৩s পর্যন্ত
+      # বসে থাকত, আর অপরাধীর নাম শুধু job log-এ। `--stall-seconds 150`: কোনো টেস্ট-ইভেন্ট ছাড়া ১৫০s
+      # (প্রতি-টেস্ট --timeout=90-এর উপরে; স্বাভাবিক রানে সর্বোচ্চ নীরবতা মাপা ~২৮s) হলেই ডাম্প + থামানো,
+      # আর `::error` annotation-এ চলমান টেস্টের নাম। কোনো টেস্ট বাদ/skip নয় — শুধু hang দ্রুত ধরা পড়ে।
       - name: Run Full Unit & Component Guard Battery
         if: matrix.shard == 'battery'
         run: |
           echo "Running the isolated GitHub Ubuntu verification battery (Priority 3)..."
           python scripts/ci/run_pytest_budgeted.py \
-            --budget-seconds 480 \
+            --budget-seconds 480 --stall-seconds 150 \
             --status-json /tmp/pr-battery-status.json \
             --coverage-json /tmp/pr-coverage.json -- \
             "@config/ci/pr-battery.args" -n auto --dist worksteal \
@@ -1343,7 +1333,7 @@ jobs:
           # বাংলা (#2139): এই লেনে coverage নেই, তাই job-ceiling ১৫ মিনিটেই একমাত্র
           # দেয়াল — deadline-guard সেটির ভেতরে রেখে হ্যাং-এর আসল টেস্টের নাম পাই।
           python scripts/ci/run_pytest_budgeted.py \
-            --budget-seconds 480 \
+            --budget-seconds 480 --stall-seconds 150 \
             --status-json /tmp/pr-battery-status.json -- \
             "@config/ci/pr-battery.args"
 

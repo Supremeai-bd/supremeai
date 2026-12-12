@@ -24,6 +24,11 @@ import sys
 import time
 from typing import Any, Callable
 
+try:
+    from pr_ci_runs import context_notice
+except ImportError:  # pragma: no cover - package import path
+    from .pr_ci_runs import context_notice
+
 Api = Callable[[str], Any]
 FIELDS = ("is_pr", "pr_number", "pr_head_sha", "pr_base_sha", "pr_head_ref", "pr_base_ref", "pr_same_repo",
           "pr_draft", "pr_labels", "pr_action", "tested_sha")
@@ -55,14 +60,30 @@ def not_pr(github_sha: str) -> dict[str, str]:
             "tested_sha": github_sha}
 
 
+def failed_any(checks: dict[str, bool]) -> bool:
+    return not all(checks.values())
+
+
+def _merge_parents_current(repo: str, pr: dict, api: Api) -> bool:
+    """বাংলা: test merge commit-এর parent হুবহু [বর্তমান base, বর্তমান head] কি না (landing একই commit মেলায়)।"""
+    merge = str(pr.get("merge_commit_sha") or "")
+    if not SHA.fullmatch(merge):
+        return False
+    commit = api(f"repos/{repo}/commits/{merge}") or {}
+    parents = [str(p.get("sha") or "") for p in commit.get("parents") or [] if isinstance(p, dict)]
+    return parents == [(pr.get("base") or {}).get("sha"), (pr.get("head") or {}).get("sha")]
+
+
 def dispatch_context(repo: str, number: str, head_sha: str, github_sha: str, github_ref: str, *, api: Api,
-                     sleep: Callable[[float], None] = time.sleep, polls: int = 5) -> dict[str, str]:
+                     sleep: Callable[[float], None] | None = None, polls: int = 5) -> dict[str, str]:
     """বাংলা: PR-mode dispatch-এর live প্রমাণ — কোনো অমিলে ContextError (run লাল, অনুমান নয়)।"""
     if not number.isdigit() or not SHA.fullmatch(head_sha):
         raise ContextError("pr_number/pr_head_sha invalid")
     pr = api(f"repos/{repo}/pulls/{number}")
+    sleep = sleep or time.sleep
     for _ in range(polls):
-        if pr.get("mergeable") is not None:
+        # বাংলা: GitHub merge commit async হিসাব করে — mergeable অজানা বা merge commit পুরনো base-এর হলে অপেক্ষা
+        if pr.get("mergeable") is not None and _merge_parents_current(repo, pr, api):
             break
         sleep(2)
         pr = api(f"repos/{repo}/pulls/{number}")
@@ -76,6 +97,8 @@ def dispatch_context(repo: str, number: str, head_sha: str, github_sha: str, git
         "not_same_repo": str((head.get("repo") or {}).get("full_name") or "").lower() == repo.lower(),
         "not_mergeable": pr.get("mergeable") is True and bool(SHA.fullmatch(str(pr.get("merge_commit_sha") or ""))),
     }
+    if not failed_any(checks):
+        checks["merge_commit_stale"] = _merge_parents_current(repo, pr, api)
     failed = [name for name, ok in checks.items() if not ok]
     if failed:
         raise ContextError(",".join(failed))
@@ -110,6 +133,9 @@ def main() -> int:
         for key in FIELDS:
             value = ctx[key].replace("\n", " ")
             fh.write(f"{key}={value}\n")
+    if ctx["pr_action"] == "dispatch":
+        # বাংলা (#2220 ধাপ ৪খ): dispatch run-এর `pull_requests` খালি — reuse/drain এই notice থেকেই tested base পড়ে
+        print(context_notice(ctx["pr_number"], ctx["pr_head_sha"], ctx["pr_base_sha"], ctx["tested_sha"]))
     print(json.dumps({k: ctx[k] for k in ("is_pr", "pr_number", "pr_action", "tested_sha")}))
     return 0
 

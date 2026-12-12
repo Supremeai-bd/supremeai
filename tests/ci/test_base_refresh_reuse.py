@@ -233,10 +233,10 @@ class Api:
         if endpoint == f"repos/{REPO}/pulls/7":
             return self.pr
         if "/actions/workflows/unified-pipeline.yml/runs?" in endpoint:
-            assert "branch=feature%2Fx" in endpoint and "event=pull_request" in endpoint
-            other = [{"id": 3, "head_sha": OTHER, "conclusion": "success"}] if self.other else []
-            return {"workflow_runs": [{"id": 1, "head_sha": HEAD, "conclusion": "success"}, *other,
-                                      {"id": 2, "head_sha": SRC, "conclusion": "success"}]}
+            assert "branch=feature%2Fx" in endpoint and "event=" not in endpoint
+            other = [{"id": 3, "event": "pull_request", "head_sha": OTHER, "conclusion": "success"}] if self.other else []
+            return {"workflow_runs": [{"id": 1, "event": "pull_request", "head_sha": HEAD, "conclusion": "success"}, *other,
+                                      {"id": 2, "event": "pull_request", "head_sha": SRC, "conclusion": "success"}]}
         if endpoint.startswith(f"repos/{REPO}/actions/runs/3/jobs"):
             return {"jobs": FULL_JOBS}  # বাংলা: একই branch-এ আগের অন্য PR (#2057→#2062) — patch আলাদা
         if endpoint.startswith(f"repos/{REPO}/actions/runs/2/jobs"):
@@ -378,7 +378,7 @@ class WakeApi:
             self.writes.append((args[1], args[2], payload))
             return {}
         if "/runs?head_sha=" in args[0]:
-            return {"workflow_runs": [{"id": 41, "status": "completed", "conclusion": "success"}]}
+            return {"workflow_runs": [{"id": 41, "event": "pull_request", "head_sha": HEAD, "status": "completed", "conclusion": "success"}]}
         return {"jobs": self.jobs}
 
 

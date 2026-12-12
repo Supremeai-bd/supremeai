@@ -498,10 +498,12 @@ def test_required_ci_and_candidate_bindings_are_from_this_run(jobs):
 
 def test_drafts_skip_landing_but_ready_for_review_runs_it(jobs):
     assert "needs.resolve-execution-tier.outputs.pr_draft == 'false'" in jobs["ai-evaluate-and-approve"]["if"]
-    path = ROOT / ".github/workflows/unified-pipeline.yml"
+    # বাংলা (#2220 ধাপ ৪খ): PR CI এখন PR-mode dispatch — `ready_for_review` dispatcher-এর trigger (draft = dispatch নয়)
+    path = ROOT / ".github/workflows/pr-queue-events.yml"
     # PyYAML SafeLoader treats the workflow key `on` as the boolean True.
-    events = yaml.safe_load(path.read_text(encoding="utf-8"))[True]
-    assert "ready_for_review" in events["pull_request"]["types"]
+    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert "ready_for_review" in workflow[True]["pull_request"]["types"]
+    assert "!github.event.pull_request.draft" in workflow["jobs"]["pr-ci-dispatch"]["if"]
 
 
 def test_workflow_has_one_merge_path_and_out_of_queue_owner_hold(jobs):

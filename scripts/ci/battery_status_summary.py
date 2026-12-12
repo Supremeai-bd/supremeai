@@ -23,6 +23,11 @@ HALT_EXPLAIN = {
         "finish; the faulthandler dump earlier in this job names the test that was "
         "running (this is a hang, not a coverage regression)"
     ),
+    "stall-abort": (
+        "no test made progress for longer than the stall limit (well above the "
+        "per-test --timeout), so the battery was stopped early instead of waiting out "
+        "its budget — a hang pytest-timeout could not interrupt; `where` below names it"
+    ),
     "hard-kill": (
         "the battery ignored SIGABRT and had to be SIGKILLed at its budget — a test "
         "is blocked in a way pytest-timeout could not interrupt"
@@ -44,7 +49,7 @@ def summarize(status_path: str | Path) -> list[str]:
         return [f"(budget-guard status unreadable: {exc})"]
 
     lines = ["budget-guard status:"]
-    for key in ("outcome", "pytest_exit", "elapsed_seconds", "halted_by"):
+    for key in ("outcome", "pytest_exit", "elapsed_seconds", "halted_by", "where"):
         lines.append(f"  {key}={status.get(key)}")
     outcome = status.get("outcome")
     if outcome in HALT_EXPLAIN:

@@ -28,6 +28,11 @@ JOB_NAME_MAP: tuple[tuple[str, str], ...] = (
 )
 
 
+try:
+    from pr_ci_runs import pr_runs
+except ImportError:  # pragma: no cover - package import path
+    from .pr_ci_runs import pr_runs
+
 MAX_RUNS_SCANNED = 10
 
 
@@ -64,9 +69,10 @@ def resolve_recovery_jobs(
         # failure → পুরো run (নিরাপদ দিক); superseded-cancelled (কোনো failure নেই) → এর আগের run।
         runs_resp = api(
             f"repos/{repo}/actions/workflows/unified-pipeline.yml/runs"
-            f"?branch={branch}&event=pull_request&status=completed&per_page={MAX_RUNS_SCANNED}"
+            f"?branch={branch}&status=completed&per_page={MAX_RUNS_SCANNED}"
         )
-        for run in (runs_resp.get("workflow_runs") or [])[:MAX_RUNS_SCANNED]:
+        # বাংলা (#2220 ধাপ ৪খ): PR CI = dispatch (`PR CI #`) বা পুরনো pull_request run — `pr_ci_runs` সংজ্ঞা
+        for run in pr_runs(runs_resp)[:MAX_RUNS_SCANNED]:
             conclusion = run.get("conclusion")
             if conclusion and conclusion not in ("failure", "cancelled", "timed_out"):
                 return {"recovery_mode": False, "failed_jobs": []}

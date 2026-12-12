@@ -74,7 +74,7 @@ def test_effective_head_is_unchanged_by_the_refactor():
 
 
 PR = {"state": "open", "draft": False, "head": {"sha": "a" * 40}}
-DONE = {"id": 41, "status": "completed", "conclusion": "success"}
+DONE = {"id": 41, "event": "pull_request", "head_sha": "a" * 40, "status": "completed", "conclusion": "success"}
 
 
 def _job(conclusion):
@@ -85,7 +85,7 @@ def _job(conclusion):
     (PR, DONE, _job("skipped"), 0, "rerun"),
     (PR, DONE, _job("skipped"), 3, "update_branch"),
     (PR, None, [], 2, "update_branch"),
-    (PR, None, [], 0, "skip:no_run"),
+    (PR, None, [], 0, "dispatch"),  # বাংলা (#2220 ধাপ ৪খ): WAITING run আর হয় না
     (PR, {"id": 41, "status": "in_progress"}, [], 0, "skip:running"),
     (PR, DONE, _job("success"), 3, "skip:already_verified"),
     (PR, DONE, _job("failure"), 0, "skip:ci_red"),

@@ -45,7 +45,8 @@ class FakeApi:
             return {"object": {"sha": MAIN}}
         if "/actions/workflows/" in endpoint:
             status = (self.runs.get("statuses") or ["completed"])[0]
-            return {"workflow_runs": [{"id": 7, "status": status}]} if self.runs else {"workflow_runs": []}
+            return ({"workflow_runs": [{"id": 7, "event": "pull_request", "head_sha": "5" * 40, "status": status}]}
+                    if self.runs else {"workflow_runs": []})
         if endpoint == f"repos/{REPO}/actions/runs/7":
             statuses = self.runs.get("statuses") or ["completed"]
             if len(statuses) > 1:
@@ -333,7 +334,7 @@ def test_precheck_has_only_metadata_write_permission_on_trusted_base():
     # বাংলা (#2220): `actions: read` — main push-এ verified-tree artifact পড়া (read-only; write নয়)।
     assert job["permissions"] == {"contents": "read", "pull-requests": "write", "issues": "write", "actions": "read"}
     checkout = job["steps"][0]
-    assert checkout["with"]["ref"] == "${{ (github.event_name == 'pull_request' || inputs.pr_number) && 'main' || github.sha }}"
+    assert checkout["with"]["ref"] == "${{ inputs.pr_number && 'main' || github.sha }}"
     step = next(s for s in job["steps"] if s.get("id") == "admin-precheck")
     assert "pr_same_repo == 'true'" in step["if"]
     assert step["env"]["GH_TOKEN"] == "${{ github.token }}"
