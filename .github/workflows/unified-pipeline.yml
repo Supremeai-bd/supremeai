@@ -1661,15 +1661,16 @@ jobs:
       group: unified-main-landing
       cancel-in-progress: false
     permissions:
-      contents: write      # বাংলা (#2185, মাপা ২০২৬-১২-১১): আসল বাগটা permission নয়, working-directory ছিল —
+      contents: write
+      pull-requests: write
+      # বাংলা (#2185, মাপা ২০২৬-১২-১১): আসল বাগটা permission নয়, working-directory ছিল —
       # `Release the owner-review hold` step-এ সেটা বাদ থাকায় python `exit 2` পেয়েছিল
       # (ফাইল নেই), তাই "Merge Verified PR" লাল হয়ে PR-এ hold:ci-failed বসাত।
-      # `issues: write` এখানে রাখা হয়েছে কারণ #2110-এর canonical writer-এর প্রতিটি
-      # sibling call-site (resolve-execution-tier, owner-review-hold, recovery-*) দুটোই
-      # ঘোষণা করে; #2142-তে মাপা হয়েছিল শুধু `issues: write`-তেই fallback token 403 পায়।
+      # `issues: write` এখানে আছে কারণ #2110-এর canonical writer-এর প্রতিটি sibling
+      # call-site (resolve-execution-tier, owner-review-hold, recovery-*) দুটোই ঘোষণা
+      # করে, আর #2142-তে মাপা হয়েছিল শুধু `issues: write`-এ fallback token 403 পায়।
       # দৃশ্যমান অসঙ্গতি (মাপা, খোলা): owner-hold গার্ড এই scope-যোগকে admin-critical
       # ধরে owner approval চায়, অথচ writer-এর জন্য scope-টা আগেই দরকার ছিল।
-      pull-requests: write
       issues: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
