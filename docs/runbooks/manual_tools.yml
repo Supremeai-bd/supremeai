@@ -79,6 +79,17 @@ tools:
     when: রেপো clone করার পর একবার।
     command: python scripts/setup_git_hooks.py
     help_safe: false
+  # বাংলা: লাইভ-প্রিভিউ ও ডেমো-গ্যালারি হাতে দেখার একমাত্র রুট। এটা কোনো
+  # workflow/সার্ভিস রেজিস্ট্রি থেকে ইমপোর্ট হয় না (dev-only, প্রোডাকশনে
+  # রেজিস্টারই হয় না) — তাই guardian-এ "unreachable" দেখাচ্ছিল, যদিও টুলটি
+  # জীবন্ত ও দরকারি। এই তালিকাই তার entrypoint-প্রমাণ।
+  - path: scripts/dev/live_preview_server.py
+    category: dev-setup
+    purpose: লাইভ-প্রিভিউ ল্যাব (`/preview-lab`) + ডেমো-গ্যালারি লোকালি চালায় (sandbox/split-screen চোখে দেখতে)।
+    when: প্রিভিউ/স্টুডিও/ডেমো-টেমপ্লেট বদলানোর পর ব্রাউজারে যাচাই করতে।
+    command: python scripts/dev/live_preview_server.py --port 8010
+    requires: uvicorn, fastapi; UMD ডিরেক্টরি (SUPREMEAI_PREVIEW_UMD_DIR) অফলাইন টেস্টে
+    help_safe: true
   - path: scripts/pre_push_hook.py
     category: dev-setup
     purpose: ইনস্টল করা pre_push_shared.sh-এর Python অংশ (staged .py py_compile)।
@@ -205,12 +216,12 @@ tools:
     help_safe: true
 
   # ── codemod ─────────────────────────────────────────────────────────────
-  - path: scripts/fixes/fix_sync_supabase_await.py
+  - path: scripts/quality/script_health_auditor.py
     category: codemod
-    purpose: AST-ভিত্তিক safe codemod — sync Supabase client-এ ভুল `await` সরায়।
-    when: একই bug আবার দেখা দিলে (এখন 0 rewrite)।
-    command: python scripts/fixes/fix_sync_supabase_await.py
-    help_safe: false
+    purpose: স্ক্রিপ্ট-পুলের স্বয়ংক্রিয় স্বাস্থ্য-অডিট ও বয়লারপ্লেট র‍্যাচেট (smart_common)।
+    when: নতুন স্ক্রিপ্ট যোগ/রিফ্যাক্টর বা র‍্যাচেট যাচাইয়ে।
+    command: python scripts/quality/script_health_auditor.py --check
+    help_safe: true
   - path: scripts/ci/plan_duplicate_refactors.py
     category: codemod
     purpose: duplication রিপোর্ট থেকে refactor প্ল্যান তৈরি।
@@ -306,4 +317,10 @@ tools:
     when: main-এ কমিট/PR ল্যান্ডের পরে satellite রিপোগুলো হাতে সিঙ্ক করতে হলে।
     command: python scripts/ci/federation_satellite_sync.py
     requires: satellite repo credentials
+    help_safe: true
+  - path: scripts/eval/vector_store_spike.py
+    category: knowledge
+    purpose: Vector store latency/recall spike benchmark (sqlite-vec vs qdrant vs pgvector).
+    when: Vector store evaluation or benchmarking.
+    command: python scripts/eval/vector_store_spike.py --help
     help_safe: true

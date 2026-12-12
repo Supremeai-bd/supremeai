@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 import service.frontend_compat as fc
+from service.release_info import COMMIT_ENV_KEYS
 
 
 @pytest.fixture
@@ -26,6 +27,10 @@ def client(monkeypatch):
     ],
 )
 def test_overview_commit_provenance(client, monkeypatch, render, git, supreme, expected, missing):
+    # CI sets GITHUB_SHA (another COMMIT_ENV_KEYS member) — clear the whole SSOT
+    # set so only the parametrized values decide (#2148: red only inside Actions).
+    for key in COMMIT_ENV_KEYS:
+        monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("RENDER_GIT_COMMIT", render)
     monkeypatch.setenv("GIT_COMMIT", git)
     monkeypatch.setenv("SUPREME_COMMIT_SHA", supreme)

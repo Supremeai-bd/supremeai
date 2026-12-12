@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+import sys
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import pytest
 
 from scripts.ops import daily_key_verifier
+sys.path.insert(0, str(Path(__file__).resolve().parent / "ci"))  # nightly_ops_support
+from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
 
 
 @pytest.mark.asyncio
@@ -191,13 +195,13 @@ async def test_failed_quota_refresh_never_overwrites_quota():
 
 
 def test_daily_sweep_is_consolidated_and_installs_required_imports():
-    import yaml
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     assert not (root / ".github/workflows/daily-key-health.yml").exists()
-    workflow = yaml.safe_load((root / ".github/workflows/ops-maintenance.yml").read_text(encoding="utf-8"))
+    workflow = nightly_workflow()
     job = workflow["jobs"]["daily-key-health-sweep"]
-    assert "0 21 * * *" in job["if"]
+    assert "github.event_name == 'schedule'" in job["if"]
+    assert "0 21 * * *" not in job["if"]
     assert "inputs.run_all == true" in job["if"]
     steps = job["steps"]
     install = next(s["run"] for s in steps if s.get("name") == "Install pinned verifier dependencies")

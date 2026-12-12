@@ -29,6 +29,10 @@ from core.monitoring.logging_config import logger
 from core.services.honesty.curriculum import load_curriculum, prompt_block
 from core.services.knowledge.recall import recall_insights, render_insights
 
+# বাংলা (2026-12-09 reuse): refine-করা skill templates/guardsও research
+# prompt-এ যায় — shared builder, task-matched ("deep_research"), fail-honest।
+from core.learning.skill_template_writer import render_learned_knowledge_block
+
 _HONESTY = load_curriculum()
 
 
@@ -38,13 +42,23 @@ def _honesty_block() -> str:
 
 
 async def _knowledge_block(query: str) -> str:
-    """সিস্টেমের নিজের অতীত সমাধান (promoted records) — সৎ: না মিললে খালি。"""
+    """সিস্টেমের নিজের অতীত সমাধান (promoted records) + refine-করা learned
+    knowledge (skill templates/guards) — সৎ: না মিললে খালি।"""
+    parts: list[str] = []
     try:
         insights = await recall_insights(query[:400])
+        block = render_insights(insights)
+        if block:
+            parts.append(block)
     except Exception as exc:
         logger.warning(f"[research] knowledge recall failed (honest skip): {exc}")
-        return ""
-    return render_insights(insights)
+    try:
+        learned = render_learned_knowledge_block("deep_research")
+        if learned:
+            parts.append(learned)
+    except Exception as exc:
+        logger.warning(f"[research] learned-knowledge inject skipped (honest): {exc}")
+    return "\n\n".join(parts)
 from database.supabase_client import db as supabase_db
 
 router = APIRouter(
@@ -709,15 +723,17 @@ async def deep_research_stream(
 
             async def run_and_yield():
                 nonlocal done_event
-                report, steps, sources = await _run_research_pipeline(
-                    query=payload.query,
-                    user_id=user_id,
-                    max_steps=payload.max_steps,
-                    on_step=on_step,
-                    session_id=session_id,
-                )
-                done_event = True
-                return report, steps, sources
+                # বাংলা (P0-৬): exception হলেও finally-তে done_event=True, নইলে SSE ঝুলে থাকত।
+                try:
+                    return await _run_research_pipeline(
+                        query=payload.query,
+                        user_id=user_id,
+                        max_steps=payload.max_steps,
+                        on_step=on_step,
+                        session_id=session_id,
+                    )
+                finally:
+                    done_event = True
 
             # Start pipeline as a task
             pipeline_task = asyncio.create_task(run_and_yield())
@@ -725,7 +741,9 @@ async def deep_research_stream(
             # Process step queue as results come in
             while not done_event or step_queue:
                 if await request.is_disconnected():
+                    # বাংলা (P0-৬): cancel-এর পরে সংক্ষিপ্ত অপেক্ষা, যাতে ব্যাকগ্রাউন্ড টাস্ক লিক না হয়।
                     pipeline_task.cancel()
+                    await asyncio.wait({pipeline_task}, timeout=1.0)
                     return
 
                 if step_queue:
@@ -747,6 +765,8 @@ async def deep_research_stream(
                 report, steps, sources = await pipeline_task
             except Exception as exc:
                 logger.error(f"Pipeline task failed: {exc}")
+                # বাংলা (P0-৬): ব্যর্থ সেশন history-তে "running" না রেখে "failed" লেখা।
+                _save_session(session_id, user_id, payload.query, None, 0, 0, "failed")
                 error_event = {"type": "error", "content": str(exc)}
                 yield f"data: {json.dumps(error_event)}\n\n"
                 yield "data: [DONE]\n\n"

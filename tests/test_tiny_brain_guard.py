@@ -12,6 +12,8 @@ import pytest
 import yaml
 
 from scripts.ci import tiny_brain_pr_guard as guard
+sys.path.insert(0, str(Path(__file__).resolve().parent / "ci"))  # nightly_ops_support
+from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
 
 REPO = "Supremeai-bd/supremeai"
 HEAD, BASE, MERGE, OTHER = (char * 40 for char in "abcd")
@@ -295,10 +297,18 @@ def test_owner_approval_also_releases_an_advisor_hold_on_routine_scope(snapshot)
     assert result["reason"] == "owner_approved" and result["admin_reasons"] == []
 
 
-def test_approver_allowlist_excludes_the_agent_account():
+def test_approver_allowlist_has_only_the_pr_author_exception():
+    # Owner decision 2026-12-09: the only exclusion is the PR author (enforced in code);
+    # there is no separate never-approver list any more.
     allowed, never = guard.load_owner_approvers()
-    assert AGENT not in allowed and AGENT in never
-    assert {"saifulhaqueniloy", "itnjel", "njelmedia", "supremeaibd", "ziaulhaquezia01"} == allowed
+    assert never == set()
+    assert {"saifulhaqueniloy", "itnjel", "njelmedia", "paykaribazaronline", "supremeaibd", "ziaulhaquezia01"} == allowed
+
+
+def test_allowlisted_reviewer_counts_on_someone_elses_pr_but_never_on_their_own(snapshot):
+    snapshot["user"] = {"login": "SaifulHaqueNiloy"}
+    assert decide(snapshot, [{"filename": PROTECTED}], reviews=[_review(AGENT)])["reason"] == "owner_approved"
+    assert decide(snapshot, [{"filename": PROTECTED}], reviews=[_review("SaifulHaqueNiloy")])["decision"] == "OWNER_REVIEW"
 
 
 @pytest.mark.parametrize("path", ["", "../docs/a.md", "/docs/a.md", "docs//a.md", "docs/./a.md", "docs\\a.md", "docs/a\nmalicious.md"])
@@ -504,7 +514,10 @@ def test_workflow_has_one_merge_path_and_out_of_queue_owner_hold(jobs):
     assert "decision == 'OWNER_REVIEW'" in hold["if"] and "!=" not in hold["if"]
     assert "owner_approval.py hold" in hold["steps"][-1]["run"]
     merge = jobs["merge-verified-pr"]
-    assert merge["needs"] == ["ai-evaluate-and-approve"]
+    # বাংলা (#2046): parallel CI-তে non-Rank-1 PR-ও landing পর্যন্ত যায় — merge শুধু live Rank-1 gate সবুজ হলে।
+    assert merge["needs"] == ["ai-evaluate-and-approve", "rank-landing-gate"]
+    assert "needs.rank-landing-gate.outputs.rank1 == 'true'" in merge["if"]
+    assert jobs["rank-landing-gate"]["outputs"]["rank1"] == "${{ steps.rank.outputs.rank1 }}"
     assert "needs.ai-evaluate-and-approve.result == 'success'" in merge["if"]
     assert "decision == 'AUTO_MERGE'" in merge["if"] and "OWNER_REVIEW" not in merge["if"]
     assert "admin_reasons" in jobs["ai-evaluate-and-approve"]["outputs"]
@@ -525,7 +538,10 @@ def test_workflow_has_one_merge_path_and_out_of_queue_owner_hold(jobs):
 ])
 def test_hosted_pr_verdict_requires_success_on_the_tested_lane(jobs, failed_result, tier, expected):
     job = jobs["verify-pr"]
-    assert job["if"] == "${{ always() && !cancelled() && github.event_name == 'pull_request' && needs.resolve-execution-tier.outputs.queue_eligible != 'false' }}"
+    # বাংলা (#recovery-liveness): recovery-mode-এ verify-pr স্কিপ হয় —
+    # ইচ্ছাকৃতভাবে skip হওয়া গেটের success দাবি করে রান লাল হওয়া বন্ধ
+    # (সেই ক্ষেত্রে recovery-restore-rank-ই একমাত্র বিচারক)।
+    assert job["if"] == "${{ always() && !cancelled() && github.event_name == 'pull_request' && needs.resolve-execution-tier.outputs.recovery_mode != 'true' && needs.resolve-execution-tier.outputs.queue_eligible != 'false' }}"
     assert job["permissions"] == {}
     outcomes = {name: {"result": "success"} for name in job["needs"]}
     outcomes["render-heavy-gate-fallback"]["result"] = failed_result
@@ -705,6 +721,31 @@ def test_ordinary_code_stays_routine(snapshot, path):
     assert decide(snapshot, [{"filename": path}])["decision"] == "AUTO_MERGE"
 
 
+@pytest.mark.parametrize("tier", ["local-self-hosted", "render-ci-runner", "github-ubuntu-render-backend"])
+def test_null_outputs_from_tojson_needs_never_crash_the_guard(tier):
+    """বাংলা (২০২৬-১২-১০, হোস্টেড প্রমাণ): `toJSON(needs)`-এ যে job-গুলো `outputs:` ঘোষণা করে না,
+    তাদের `outputs` আসে **null** — `{}` নয়। গার্ড `.get("outputs", {})` করত, তাই `None` ফিরে
+    `None.get(...)` → AttributeError → broad except → `candidate_or_ci_evidence_unavailable`।
+    ফলে নিরপরাধ PR-ও ল্যান্ড হতে পারত না, আর আসল কারণটাও লুকিয়ে যেত।
+
+    এখানে ঠিক সেই আকৃতিটাই দেওয়া হয়: সব job success, শুধু output-শূন্য job-গুলো null।
+    """
+    evidence = job_results(tier)
+    for job, entry in evidence.items():
+        if "outputs" not in entry:
+            entry["outputs"] = None
+    assert guard.ci_block_reason(evidence, MERGE) is None
+
+
+def test_missing_resolve_job_is_named_not_swallowed():
+    """বাংলা: job অনুপস্থিত থাকলে কারণটা নাম নিয়ে আসবে — generic "evidence unavailable" নয়।"""
+    evidence = job_results()
+    evidence[guard.RESOLVE]["outputs"] = {}
+    assert guard.ci_block_reason(evidence, MERGE) == "unknown_execution_tier"
+    evidence[guard.RESOLVE] = None
+    assert guard.ci_block_reason(evidence, MERGE) == "ci_not_success:resolve-execution-tier"
+
+
 @pytest.mark.parametrize("eval_result", ["skipped", "failure", "cancelled", None])
 def test_pr_landing_does_not_require_nightly_golden_eval(eval_result):
     """বাংলা (#1889): G-GoldenEval এখন nightly ops-maintenance-এ; PR landing-এ বাধ্যতামূলক নয়।"""
@@ -721,7 +762,7 @@ def test_pr_eval_policy_is_atomic_across_verification_landing_and_live_gate(jobs
     for job in ("verify-pr", "ai-evaluate-and-approve"):
         assert "golden-eval-harness" not in jobs[job]["needs"]
         assert "golden-eval-gate" not in jobs[job]["needs"]
-    ops_jobs = yaml.safe_load((ROOT / ".github/workflows/ops-maintenance.yml").read_text(encoding="utf-8"))["jobs"]
+    ops_jobs = nightly_workflow()["jobs"]
     assert "golden-eval-harness" in ops_jobs
     assert "golden-eval-gate" in ops_jobs
 

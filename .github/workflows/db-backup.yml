@@ -37,9 +37,9 @@ jobs:
           persist-credentials: false
 
       - name: Setup Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        uses: ./.github/actions/python-setup
         with:
-          python-version: "3.11"
+          checkout: false
 
       # Supabase prod is PostgreSQL 17; pg_dump must be >= the server major.
       - name: Install postgresql-client-17 (PGDG)

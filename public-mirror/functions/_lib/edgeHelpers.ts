@@ -3,6 +3,7 @@ import {
   DEFAULT_MCP_TOWER_ORIGIN as CANONICAL_MCP_TOWER_ORIGIN,
 } from '../../src/config/platformEndpoints';
 import { isPrivateOrReservedIpLiteral } from '../../src/shared/ipClassifier';
+import { stripSensitiveHeadersOnCrossOriginRedirect } from '../../src/shared/redirectRequestHeaders';
 
 export { isPrivateOrReservedIpLiteral };
 
@@ -36,41 +37,52 @@ export function extractNonGuestBearer(request: Request): string | null {
   return bearer;
 }
 
-const HOP_BY_HOP_REQUEST_HEADERS = new Set([
-  'host',
-  'connection',
-  'keep-alive',
-  'transfer-encoding',
-  'upgrade',
-  'content-length',
-  'origin',
-  'referer',
-  'cf-connecting-ip',
-  'cf-ipcountry',
-  'cf-ray',
-  'cf-visitor',
-  'x-forwarded-proto',
-  'x-real-ip',
+// à¦¬à¦¾à¦‚à¦²à¦¾ à¦®à¦¨à§à¦¤à¦¬à§à¦¯ (#810): seam-à¦…à¦¨à§à¦®à§‹à¦¦à¦¿à¦¤ à¦¹à§‡à¦¡à¦¾à¦°-à¦¤à¦¾à¦²à¦¿à¦•à¦¾ â€” `config/edge-backend-seam-contract.json`-à¦à¦°
+// `hops.edge_to_gateway.forward_allowlist`-à¦‡ à¦à¦•à¦®à¦¾à¦¤à§à¦° à¦¸à¦¤à§à¦¯-à¦¸à§‚à¦¤à§à¦° (à¦ªà§à¦°à¦¾à¦‡à¦­à§‡à¦Ÿ à¦à¦œ
+// `infrastructure/edge-gateway/src/lib/edgeRuntime.ts`-à¦à¦° FORWARDED_REQUEST_HEADERS-à¦à¦° à¦ªà¦¾à¦¬à¦²à¦¿à¦• à¦®à¦¿à¦°à¦°)à¥¤
+// à¦†à¦—à§‡à¦° denylist-à¦®à¦¡à§‡à¦²à§‡ à¦•à§à¦²à¦¾à¦¯à¦¼à§‡à¦¨à§à¦Ÿ-à¦¦à¦¾à¦¬à¦¿à¦•à§ƒà¦¤ à¦¯à§‡à¦•à§‹à¦¨à§‹ X-*-à¦¹à§‡à¦¡à¦¾à¦° (à¦¯à§‡à¦®à¦¨ `x-evil-header`) à¦“ edge-à¦¯à¦¾à¦šà¦¾à¦‡à¦•à§ƒà¦¤
+// `x-turnstile-token` upstream-à¦ à¦²à¦¿à¦• à¦•à¦°à¦¤, à¦†à¦° `x-forwarded-for` à¦šà§‡à¦‡à¦¨ à¦…à¦¬à¦¿à¦•à§ƒà¦¤ à¦¯à§‡à¦¤ â€” à¦à¦–à¦¨ à¦•à§‡à¦¬à¦²
+// à¦®à§à¦¯à¦¾à¦Ÿà§à¦°à¦¿à¦•à§à¦¸-à¦…à¦¨à§à¦®à§‹à¦¦à¦¿à¦¤ à¦¸à¦¾à¦°à¦«à§‡à¦¸ à¦¯à¦¾à¦¯à¦¼, à¦¬à¦¾à¦•à¦¿ à¦¸à¦¬ à¦à¦œ-à¦à¦‡ à¦¥à§‡à¦®à§‡ à¦¯à¦¾à¦¯à¦¼à¥¤ à¦Ÿà§‡à¦¸à§à¦Ÿ: functions/_lib/seamContract.test.tsà¥¤
+const SEAM_UPSTREAM_ALLOWLIST = [
+  'accept',
+  'accept-language',
+  'authorization',
+  'cache-control',
+  'content-type',
+  'cookie',
+  'last-event-id',
   'user-agent',
-  'sec-fetch-dest',
-  'sec-fetch-mode',
-  'sec-fetch-site',
-  'sec-fetch-user',
-]);
+  'x-admin-token',
+  'x-request-id',
+  'x-supremeai-key',
+] as const;
 
 /**
- * Build sanitized server-to-server headers for Cloudflare -> Render upstream calls.
- * Strips browser fingerprint headers (`sec-ch-ua*`, `sec-fetch-*`, Chrome User-Agent)
- * so upstream Cloudflare WAF does not trigger false Bot Management 403 challenges.
+ * Build sanitized server-to-server headers for Cloudflare Pages -> edge gateway / Render core calls.
+ *
+ * à¦¬à¦¾à¦‚à¦²à¦¾ à¦®à¦¨à§à¦¤à¦¬à§à¦¯ (#810): à¦à¦‡ à¦«à¦¾à¦‚à¦¶à¦¨à¦‡ à¦ªà¦¾à¦¬à¦²à¦¿à¦• Pages relay-à¦à¦° edge_to_gateway seamà¥¤ à¦®à§à¦¯à¦¾à¦Ÿà§à¦°à¦¿à¦•à§à¦¸ à¦šà§à¦•à§à¦¤à¦¿:
+ * (à§§) à¦•à§‡à¦¬à¦² allowlist-à¦¹à§‡à¦¡à¦¾à¦° à¦¯à¦¾à¦¯à¦¼ â€” à¦¡à§‡à¦¨à¦¿/à¦¸à§à¦Ÿà§à¦°à¦¿à¦ª-à¦¶à§à¦°à§‡à¦¨à¦¿à¦° à¦•à¦¿à¦›à§à¦‡ à¦«à¦¾à¦‚à¦¶à¦¨-à¦²à§‡à¦­à§‡à¦²à§‡à¦° à¦¬à¦¾à¦‡à¦°à§‡ à¦¯à¦¾à¦¯à¦¼ à¦¨à¦¾;
+ * (à§¨) `X-Forwarded-For` à¦¸à§à¦Ÿà§à¦¯à¦¾à¦®à§à¦ª = `cf-connecting-ip`, à¦¨à¦¾ à¦¥à¦¾à¦•à¦²à§‡ à¦•à§à¦²à¦¾à¦¯à¦¼à§‡à¦¨à§à¦Ÿ XFF-à¦à¦° à¦ªà§à¦°à¦¥à¦® à¦¹à¦ª â€”
+ * à¦•à§à¦²à¦¾à¦¯à¦¼à§‡à¦¨à§à¦Ÿ-à¦¦à¦¾à¦¬à¦¿à¦•à§ƒà¦¤ à¦šà§‡à¦‡à¦¨ à¦•à¦–à¦¨à§‹à¦‡ à¦…à¦¬à¦¿à¦•à§ƒà¦¤ upstream-à¦ à¦¯à¦¾à¦¯à¦¼ à¦¨à¦¾ (gateway-à¦à¦° "LAST hop of
+ * x-forwarded-for" doctrine-à¦à¦° à¦¸à§à¦ªà§à¦«à¦¿à¦‚-à¦­à§‡à¦•à§à¦Ÿà¦° à¦à¦–à¦¾à¦¨à§‡à¦‡ à¦¬à¦¨à§à¦§; à¦ªà§à¦°à¦¾à¦‡à¦­à§‡à¦Ÿ à¦à¦œ edgeRuntime.ts:164-165
+ * à¦ à¦¿à¦• à¦à¦­à¦¾à¦¬à§‡à¦‡ à¦¸à§à¦Ÿà§à¦¯à¦¾à¦®à§à¦ª à¦•à¦°à§‡); (à§©) Forwarded-Host/Proto à¦¸à§à¦Ÿà§à¦¯à¦¾à¦®à§à¦ª à¦¸à¦¬à¦¸à¦®à¦¯à¦¼ incoming URL à¦¥à§‡à¦•à§‡ â€”
+ * à¦•à§à¦²à¦¾à¦¯à¦¼à§‡à¦¨à§à¦Ÿ-à¦¦à¦¾à¦¬à¦¿ à¦•à¦–à¦¨à§‹ à¦¨à¦¯à¦¼à¥¤
+ *
+ * Exception (à¦ªà¦¾à¦¬à¦²à¦¿à¦•-à¦¨à¦¿à¦°à§à¦¦à¦¿à¦·à§à¦Ÿ, WAF-bot-management): à¦•à§à¦²à¦¾à¦¯à¦¼à§‡à¦¨à§à¦Ÿ User-Agent à¦¹à§à¦¬à¦¹à§ à¦¯à¦¾à¦¯à¦¼ à¦¨à¦¾ â€”
+ * à¦¨à¦¿à¦°à§à¦¦à¦¿à¦·à§à¦Ÿ proxy UA à¦¸à§à¦Ÿà§à¦¯à¦¾à¦®à§à¦ª à¦¹à¦¯à¦¼, à¦¨à¦‡à¦²à§‡ upstream Cloudflare WAF à¦¬à§à¦°à¦¾à¦‰à¦œà¦¾à¦°-à¦«à¦¿à¦™à§à¦—à¦¾à¦°à¦ªà§à¦°à¦¿à¦¨à§à¦Ÿà§‡
+ * à¦®à¦¿à¦¥à§à¦¯à¦¾ 403 à¦šà§à¦¯à¦¾à¦²à§‡à¦žà§à¦œ à¦¦à§‡à¦¯à¦¼à¥¤ à¦®à§à¦¯à¦¾à¦Ÿà§à¦°à¦¿à¦•à§à¦¸à§‡à¦° user-agent à¦¸à¦¾à¦°à¦«à§‡à¦¸ à¦¤à¦¾à¦‡ edge-à¦¸à§à¦Ÿà§à¦¯à¦¾à¦®à§à¦ªà¦¡ à¦«à¦°à§à¦®à§‡à¦‡
+ * à¦ªà§à¦°à¦¯à¦¼à§‹à¦— à¦¹à¦¯à¦¼ (à¦•à§à¦²à¦¾à¦¯à¦¼à§‡à¦¨à§à¦Ÿ-à¦•à§à¦²à§‡à¦‡à¦®à¦¯à§‹à¦—à§à¦¯ à¦¨à¦¯à¦¼)à¥¤
  */
 export function buildUpstreamForwardHeaders(request: Request, incomingUrl: URL): Headers {
   const forwarded = new Headers();
-  request.headers.forEach((value, key) => {
-    const lower = key.toLowerCase();
-    if (!HOP_BY_HOP_REQUEST_HEADERS.has(lower) && !lower.startsWith('sec-ch-ua')) {
-      forwarded.set(key, value);
-    }
-  });
+  for (const name of SEAM_UPSTREAM_ALLOWLIST) {
+    const val = request.headers.get(name);
+    if (val) forwarded.set(name, val);
+  }
+  // à¦¬à¦¾à¦‚à¦²à¦¾ à¦®à¦¨à§à¦¤à¦¬à§à¦¯: à¦¸à§à¦Ÿà§à¦¯à¦¾à¦®à§à¦ª-à¦¶à§à¦°à§‡à¦¨à¦¿ â€” cf-connecting-ip à¦…à¦—à§à¦°à¦¾à¦§à¦¿à¦•à¦¾à¦°, à¦¨à¦‡à¦²à§‡ à¦¶à§à¦§à§ à¦ªà§à¦°à¦¥à¦® à¦¹à¦ª (à¦²à§à¦ª-à¦¹à¦¾à¦°à§à¦¡à§‡à¦¨à¦¿à¦‚)à¥¤
+  const clientIp =
+    request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for');
+  if (clientIp) forwarded.set('X-Forwarded-For', clientIp.split(',')[0].trim());
   forwarded.set('User-Agent', 'SupremeAI-Pages-Proxy/1.0');
   forwarded.set('X-Forwarded-Host', incomingUrl.host);
   forwarded.set('X-Forwarded-Proto', incomingUrl.protocol.replace(':', ''));
@@ -524,46 +536,12 @@ export async function fetchWithTimeout(
   }
 }
 
-const SENSITIVE_REDIRECT_HEADERS = new Set([
-  'cookie',
-  'authorization',
-  'x-supremeai-key',
-  'x-vault-cookie',
-  'origin',
-  'referer',
-  'proxy-authorization',
-  'x-api-key',
-  'x-admin-token',
-  'x-admin-stepup-token',
-]);
-
-/**
- * Audit 2026-11-24 (item 1.2): when a redirect crosses origins, session
- * credentials must NOT follow. Vault cookies, bearer tokens, and any
- * token-ish header are stripped before re-fetching the new origin.
- */
-function stripSensitiveHeadersOnCrossOriginRedirect(
-  init: RequestInit,
-  fromOrigin: string,
-  toOrigin: string
-): RequestInit {
-  if (!init.headers || fromOrigin === toOrigin) return init;
-  const source =
-    init.headers instanceof Headers ? init.headers : new Headers(init.headers as HeadersInit);
-  const cleaned = new Headers();
-  source.forEach((value, key) => {
-    const lower = key.toLowerCase();
-    if (SENSITIVE_REDIRECT_HEADERS.has(lower) || lower.includes('token')) return;
-    cleaned.set(key, value);
-  });
-  return { ...init, headers: cleaned };
-}
-
 export async function safeEdgeFetch(
   initialUrl: string | URL,
   init: RequestInit = {},
   timeoutMs: number = 10000,
-  maxRedirects: number = 5
+  maxRedirects: number = 5,
+  beforeRequest?: (target: URL) => Promise<void>
 ): Promise<Response> {
   let currentUrl = typeof initialUrl === 'string' ? new URL(initialUrl) : initialUrl;
   let currentInit: RequestInit = { ...init, redirect: 'manual' };
@@ -575,6 +553,7 @@ export async function safeEdgeFetch(
     if (isRestrictedEdgeHost(currentUrl.hostname)) {
       throw new Error('Access to private network or metadata addresses is restricted.');
     }
+    await beforeRequest?.(currentUrl);
 
     const res = await fetchWithTimeout(currentUrl.toString(), currentInit, timeoutMs);
     if (

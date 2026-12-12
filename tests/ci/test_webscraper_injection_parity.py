@@ -249,3 +249,70 @@ def test_the_browser_agent_pair_keeps_the_same_class_contract():
     # No method may rely on a logger API the embedded surface's logger lacks
     # (the old logger.success AttributeError class).
     assert ".success(" not in a, "BrowserAgent calls an API core.monitoring's logger does not implement"
+
+
+def _bound_names(tree: ast.AST) -> set[str]:
+    """Every name bound anywhere in the module — imports (including inside
+    ``try/except ImportError`` fallback chains), assignments, function args,
+    loop/with/except targets. This is the module's real vocabulary."""
+    bound: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            bound |= {alias.asname or alias.name.split(".")[0] for alias in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            bound |= {alias.asname or alias.name for alias in node.names}
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            bound.add(node.name)
+            if not isinstance(node, ast.ClassDef):
+                args = node.args
+                for arg in [*args.posonlyargs, *args.args, *args.kwonlyargs]:
+                    bound.add(arg.arg)
+                for extra in (args.vararg, args.kwarg):
+                    if extra is not None:
+                        bound.add(extra.arg)
+        elif isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    bound.add(target.id)
+                elif isinstance(target, ast.Tuple):
+                    bound |= {n.id for n in target.elts if isinstance(n, ast.Name)}
+        elif isinstance(node, (ast.AnnAssign, ast.AugAssign)):
+            if isinstance(node.target, ast.Name):
+                bound.add(node.target.id)
+        elif isinstance(node, (ast.For, ast.AsyncFor)):
+            if isinstance(node.target, ast.Name):
+                bound.add(node.target.id)
+        elif isinstance(node, (ast.With, ast.AsyncWith)):
+            for item in node.items:
+                if isinstance(item.optional_vars, ast.Name):
+                    bound.add(item.optional_vars.id)
+        elif isinstance(node, ast.ExceptHandler) and node.name:
+            bound.add(node.name)
+        elif isinstance(node, ast.NamedExpr) and isinstance(node.target, ast.Name):
+            bound.add(node.target.id)
+    return bound
+
+
+@pytest.mark.tier1
+@pytest.mark.parametrize("rel", BROWSER_AGENT_PAIR)
+def test_every_browser_agent_can_resolve_the_names_its_class_body_calls(rel):
+    """Byte-identical bodies can still be broken: the names a method calls must be
+    resolvable *in that module*.
+
+    This is how the pair drifted into a real bug (#1998). The standalone copy got
+    the HITL pause seam *and* its imports; the embedded copy — substituted for it
+    by the import-fallback chain in ``browser/main.py`` — got neither, so the first
+    ``pause_for_user`` step on the embedded surface raised ``NameError``. Text
+    equality alone passes happily on a copy that never imported the seam.
+    """
+    import builtins
+
+    tree = ast.parse(_source(rel))
+    cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "BrowserAgent")
+    called = {
+        node.func.id
+        for node in ast.walk(cls)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+    }
+    missing = sorted(called - _bound_names(tree) - set(dir(builtins)))
+    assert not missing, f"{rel}: BrowserAgent calls names this module never defines: {missing}"

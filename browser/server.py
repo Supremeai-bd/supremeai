@@ -18,33 +18,34 @@ to guess which one they got.
 from __future__ import annotations
 
 import asyncio
-import base64
-import gzip
+import contextlib
 import hmac
 import json
 import logging
 import os
-import pathlib
-import random
 import re
-import sys
 import time
 from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
-
-import httpx
+from urllib.parse import urlparse
 
 try:
     from browser.surface_controls import (
         EngineConcurrencyLimiter,
+        EngineHealthTracker,
+        SingleFlight,
         TenantSemanticCache,
         TenantSessionAffinity,
+        cache_ttl_for,
         score_response_quality,
     )
 except ImportError:
     from surface_controls import (  # type: ignore[no-redef]
         EngineConcurrencyLimiter,
+        EngineHealthTracker,
+        SingleFlight,
         TenantSemanticCache,
         TenantSessionAffinity,
+        cache_ttl_for,
         score_response_quality,
     )
 from fastapi import FastAPI, HTTPException, Request
@@ -55,7 +56,23 @@ from pydantic import BaseModel, field_validator
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("supremeai-cookie-relay")
 
-app = FastAPI(title="SupremeAI Gemini Web Cookie Relay", version="2.0.0")
+@contextlib.asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    """বাংলা (#2148): `@app.on_event("startup")` FastAPI-তে deprecated — root
+    `pytest.ini`-এর `error` শৃঙ্খলা একে **আমাদের নিজের** কোডেই ধরেছে (mixed-path
+    CI step লাল, import-এই). আচরণ অপরিবর্তিত: শুধু Infisical prefetch একবার চালু হয়।
+    """
+    logger.info("Initializing Infisical cookie prefetch on startup...")
+    try:
+        await relay_engine.fetch_cookies_from_infisical()
+    except Exception as exc:
+        logger.warning(f"Startup Infisical prefetch notice: {exc}")
+    yield
+
+
+app = FastAPI(
+    title="SupremeAI Gemini Web Cookie Relay", version="2.0.0", lifespan=_lifespan
+)
 
 _DEFAULT_BROWSER_ORIGINS = [
     "https://supremeai.live",
@@ -103,408 +120,29 @@ class ChatRequest(BaseModel):
     model: Optional[str] = "gemini-web-relay"
     messages: List[ChatMessage] = []
     stream: Optional[bool] = False
+    # OpenAI-সামঞ্জস্যপূর্ণ caller id — S2 affinity ও S6 cache-এর tenant/session
+    # কী হিসেবে ব্যবহৃত (না থাকলে নিষ্ক্রিয়; আচরণ অপরিবর্তিত)।
+    user: Optional[str] = None
 
 
-class GeminiCookieEngine:
-    def __init__(self) -> None:
-        self._snl: Optional[str] = None
-        self._bl: str = "boq_gemini-web-uiserver_20261022.00_p0"
-        self._token_expiry: float = 0
-        self._cookies: Dict[str, str] = {}
-        self._infisical_cookies: Dict[str, str] = {}
-        self._infisical_expiry: float = 0
-        self._infisical_ttl: float = 3600.0
-        self._proxy_list: List[str] = []
-        self._proxy_idx: int = 0
-        self._proxy_expiry: float = 0
+try:
+    from browser.duck_relay_engine import DuckAiEngine
+    from browser.duck_relay_tiers import iter_duck_deltas  # noqa: F401  (re-exported)
+    from browser.gemini_cookie_engine import GeminiCookieEngine
+except ImportError:  # flat layout (Docker image copies browser/*.py to /app)
+    from duck_relay_engine import DuckAiEngine  # type: ignore[no-redef]
+    from duck_relay_tiers import iter_duck_deltas  # type: ignore[no-redef]  # noqa: F401
+    from gemini_cookie_engine import GeminiCookieEngine  # type: ignore[no-redef]
 
-    async def get_proxy(self) -> Optional[str]:
-        direct_proxy = os.getenv("HTTPS_PROXY") or os.getenv("HTTP_PROXY") or os.getenv("ROTATING_PROXY_URL")
-        if direct_proxy:
-            return direct_proxy
 
-        webshare_key = os.getenv("WEBSHARE_API_KEY")
-        if not webshare_key:
-            return None
-
-        now = time.time()
-        if not self._proxy_list or now > self._proxy_expiry:
-            try:
-                async with httpx.AsyncClient(timeout=10.0) as pc:
-                    res = await pc.get(
-                        "https://proxy.webshare.io/api/v2/proxy/list/?mode=direct&page=1&page_size=25",
-                        headers={"Authorization": f"Token {webshare_key}"},
-                    )
-                    if res.status_code == 200:
-                        data = res.json()
-                        results = data.get("results", [])
-                        proxies = []
-                        for p in results:
-                            u, pw, ip, port = p.get("username"), p.get("password"), p.get("proxy_address"), p.get("port")
-                            if u and pw and ip and port:
-                                proxies.append(f"http://{u}:{pw}@{ip}:{port}")
-                        if proxies:
-                            self._proxy_list = proxies
-                            self._proxy_expiry = now + 3600.0
-                            logger.info(f"Loaded {len(proxies)} Webshare rotating proxies")
-            except Exception as e:
-                logger.warning(f"Failed to fetch Webshare proxy list: {e}")
-
-        if not self._proxy_list:
-            return None
-
-        proxy = self._proxy_list[self._proxy_idx % len(self._proxy_list)]
-        self._proxy_idx += 1
-        return proxy
-
-    def get_cookies(self) -> Dict[str, str]:
-        # Prefer Infisical cached cookies if fresh (TTL 1h)
-        if self._infisical_cookies and time.time() < self._infisical_expiry:
-            self._cookies = self._infisical_cookies
-            return self._cookies
-
-        if self._cookies:
-            return self._cookies
-
-        # 1. Environment variables
-        c: Dict[str, str] = {}
-        for key in ("1PSID", "3PSID", "SID", "1PSIDTS", "3PSIDTS", "1PSIDCC", "3PSIDCC"):
-            val = os.environ.get(f"SUPREMEAI_GEMINI_{key}", "")
-            if val:
-                c[f"__Secure-{key}" if "PSID" in key else key] = val
-        if c:
-            self._cookies = c
-            return self._cookies
-
-        # 2. Local encrypted vault fallback (~/.supremeai_vault)
-        try:
-            vault_path = pathlib.Path.home() / ".supremeai_vault" / "ai_fleet_cookies.enc.json"
-            if vault_path.exists():
-                ghost_tower_dir = str(pathlib.Path(__file__).resolve().parent / "ghost_tower")
-                if ghost_tower_dir not in sys.path:
-                    sys.path.insert(0, ghost_tower_dir)
-                from credential_vault import CredentialVault
-
-                vault = CredentialVault()
-                cookie_list = json.loads(vault.decrypt(vault_path.read_text("utf-8")))
-                for cookie in cookie_list:
-                    if "google" in cookie.get("domain", ""):
-                        name = cookie.get("name")
-                        if name in (
-                            "__Secure-1PSID",
-                            "__Secure-3PSID",
-                            "SID",
-                            "__Secure-1PSIDTS",
-                            "__Secure-3PSIDTS",
-                            "__Secure-1PSIDCC",
-                            "__Secure-3PSIDCC",
-                        ):
-                            c[name] = cookie.get("value")
-                self._cookies = c
-        except Exception as exc:
-            logger.warning(f"Could not read cookies from local vault: {exc}")
-
-        return self._cookies
-
-    async def fetch_cookies_from_infisical(self) -> Dict[str, str]:
-        """Dynamically fetch Gemini cookies from Infisical Vault (in-memory, TTL 1h)."""
-        now = time.time()
-        if self._infisical_cookies and now < self._infisical_expiry:
-            self._cookies = self._infisical_cookies
-            return self._infisical_cookies
-
-        client_id = os.getenv("INFISICAL_CLIENT_ID")
-        client_secret = os.getenv("INFISICAL_CLIENT_SECRET")
-        workspace_id = os.getenv("INFISICAL_WORKSPACE_ID") or os.getenv("INFISICAL_PROJECT_ID")
-        if not client_id or not client_secret or not workspace_id:
-            return self.get_cookies()
-
-        environment = os.getenv("INFISICAL_ENV", "prod").strip() or "prod"
-        base_url = os.getenv("INFISICAL_API_URL", "https://app.infisical.com").rstrip("/")
-        secret_name = os.getenv("INFISICAL_GEMINI_COOKIES_SECRET", "SUPREMEAI_GEMINI_COOKIES").strip() or "SUPREMEAI_GEMINI_COOKIES"
-
-        old_cookies = dict(self._infisical_cookies)
-        try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                login_resp = await client.post(
-                    f"{base_url}/api/v1/auth/universal-auth/login",
-                    json={"clientId": client_id, "clientSecret": client_secret},
-                )
-                login_resp.raise_for_status()
-                token = login_resp.json().get("accessToken")
-                if not token:
-                    raise ValueError("Infisical auth did not return accessToken")
-
-                url = f"{base_url}/api/v3/secrets/raw/{secret_name}"
-                params = {"workspaceId": workspace_id, "environment": environment, "secretPath": "/"}
-                resp = await client.get(url, params=params, headers={"Authorization": f"Bearer {token}"})
-                resp.raise_for_status()
-                data = resp.json()
-
-                raw_value = None
-                if isinstance(data, dict):
-                    if isinstance(data.get("secret"), dict):
-                        raw_value = data["secret"].get("secretValue")
-                    elif isinstance(data.get("secrets"), list) and data["secrets"]:
-                        raw_value = data["secrets"][0].get("secretValue")
-                    else:
-                        raw_value = data.get("secretValue")
-                if not raw_value:
-                    raise ValueError("Infisical secret value is empty")
-
-                cookies = self._parse_infisical_cookie_value(str(raw_value))
-                if not cookies:
-                    raise ValueError("No Gemini cookies parsed from Infisical secret")
-
-                # Reset token cache if cookies changed
-                if cookies != old_cookies:
-                    self._snl = None
-                    self._token_expiry = 0
-
-                self._infisical_cookies = cookies
-                self._infisical_expiry = time.time() + self._infisical_ttl
-                self._cookies = cookies
-                logger.info(f"Fetched {len(cookies)} Gemini cookies from Infisical (TTL {int(self._infisical_ttl)}s)")
-                return cookies
-        except Exception as exc:
-            logger.warning(f"Could not fetch cookies from Infisical: {exc}")
-            return self.get_cookies()
-
-    def _parse_infisical_cookie_value(self, raw: str) -> Dict[str, str]:
-        text = raw.strip()
-        # Try gzip/base64 compressed payload
-        try:
-            decoded = base64.b64decode(text, validate=True)
-            try:
-                text = gzip.decompress(decoded).decode("utf-8")
-            except Exception:
-                try:
-                    text = decoded.decode("utf-8")
-                except Exception as dec_exc:
-                    import logging
-                    logging.getLogger(__name__).debug("UTF-8 decode failed (%s)", type(dec_exc).__name__)
-        except Exception as b64_exc:
-            import logging
-            logging.getLogger(__name__).debug("Base64/gzip decode skipped (%s)", type(b64_exc).__name__)
-
-        # Try JSON
-        try:
-            data = json.loads(text)
-        except Exception:
-            cookies: Dict[str, str] = {}
-            for part in text.split(";"):
-                if "=" in part:
-                    k, v = part.strip().split("=", 1)
-                    cookies[k.strip()] = v.strip()
-            known = {"__Secure-1PSID", "__Secure-3PSID", "SID", "__Secure-1PSIDTS", "__Secure-3PSIDTS", "__Secure-1PSIDCC", "__Secure-3PSIDCC"}
-            filtered = {k: v for k, v in cookies.items() if k in known}
-            return filtered if filtered else cookies
-
-        cookies = {}
-        if isinstance(data, dict):
-            if isinstance(data.get("cookies"), list):
-                data = data["cookies"]
-            else:
-                mapping: Dict[str, str] = {}
-                for k, v in data.items():
-                    if isinstance(v, str):
-                        mapping[k] = v
-                if mapping:
-                    normalized: Dict[str, str] = {}
-                    for k, v in mapping.items():
-                        name = k
-                        if k in ("1PSID", "3PSID", "SID", "1PSIDTS", "3PSIDTS", "1PSIDCC", "3PSIDCC"):
-                            name = f"__Secure-{k}" if "PSID" in k else k
-                        normalized[name] = v
-                    return normalized
-        if isinstance(data, list):
-            for cookie in data:
-                if not isinstance(cookie, dict):
-                    continue
-                name = cookie.get("name")
-                value = cookie.get("value")
-                domain = str(cookie.get("domain", ""))
-                if name and value and ("google" in domain.lower() or str(name).startswith("__Secure-") or name == "SID"):
-                    cookies[str(name)] = str(value)
-
-        known = {"__Secure-1PSID", "__Secure-3PSID", "SID", "__Secure-1PSIDTS", "__Secure-3PSIDTS", "__Secure-1PSIDCC", "__Secure-3PSIDCC"}
-        filtered = {k: v for k, v in cookies.items() if k in known}
-        return filtered if filtered else cookies
-
-    async def _ensure_tokens(self, client: httpx.AsyncClient) -> tuple[str, str]:
-        now = time.time()
-        if self._snl and now < self._token_expiry:
-            return self._snl, self._bl
-
-        if os.getenv("INFISICAL_CLIENT_ID") and os.getenv("INFISICAL_CLIENT_SECRET"):
-            cookies = await self.fetch_cookies_from_infisical()
-        else:
-            cookies = self.get_cookies()
-        if not cookies:
-            raise ValueError("No Gemini cookies configured (missing env vars and local vault)")
-
-        headers = {
-            "User-Agent": (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-            ),
-            "Accept-Language": "en-US,en;q=0.9",
-        }
-        resp = await client.get(
-            "https://gemini.google.com/app", headers=headers, cookies=cookies, follow_redirects=True
-        )
-        if "accounts.google.com" in str(resp.url):
-            raise PermissionError("Gemini cookies expired or redirected to Google Login")
-
-        snl_match = re.search(r'"SNlM0e":"([^"]+)"', resp.text)
-        if not snl_match:
-            raise RuntimeError("Could not find SNlM0e session token on gemini.google.com/app")
-
-        self._snl = snl_match.group(1)
-        bl_match = re.search(r'"cfb2h":"([^"]+)"', resp.text)
-        if bl_match:
-            self._bl = bl_match.group(1)
-        self._token_expiry = now + 3600  # Cache token for 1 hour
-        logger.info(f"Refreshed Gemini SNlM0e session token (bl={self._bl})")
-        return self._snl, self._bl
-
-    def _extract_reply_text(self, raw_text: str) -> str:
-        best_text = ""
-        lines = raw_text.splitlines()
-        for line in lines:
-            line_s = line.strip()
-            if not line_s or line_s == ")]}'" or line_s.isdigit():
-                continue
-            try:
-                data = json.loads(line_s)
-                for item in data:
-                    if isinstance(item, list) and len(item) > 2 and item[0] == "wrb.fr":
-                        payload = json.loads(item[2])
-                        if len(payload) > 4 and payload[4]:
-                            cand0 = payload[4][0]
-                            if len(cand0) > 1 and cand0[1]:
-                                part0 = cand0[1][0]
-                                if isinstance(part0, str) and len(part0) > len(best_text):
-                                    best_text = part0
-            except Exception:
-                continue
-        return best_text.strip()
-
-    async def ask(self, prompt: str) -> str:
-        if os.getenv("INFISICAL_CLIENT_ID") and os.getenv("INFISICAL_CLIENT_SECRET"):
-            cookies = await self.fetch_cookies_from_infisical()
-        else:
-            cookies = self.get_cookies()
-        if not cookies:
-            raise HTTPException(status_code=503, detail="No Gemini cookies configured")
-
-        proxy = await self.get_proxy()
-        client_kwargs = {"timeout": 10.0}
-        if proxy:
-            client_kwargs["proxy"] = proxy
-
-        async with httpx.AsyncClient(**client_kwargs) as client:
-            try:
-                snl, bl = await self._ensure_tokens(client)
-            except PermissionError as exc:
-                self._infisical_cookies = {}
-                self._infisical_expiry = 0
-                self._cookies = {}
-                fallback_reply = await self._try_api_fallback(prompt)
-                if fallback_reply:
-                    return fallback_reply
-                raise HTTPException(status_code=502, detail=str(exc))
-            except Exception as exc:
-                fallback_reply = await self._try_api_fallback(prompt)
-                if fallback_reply:
-                    return fallback_reply
-                raise HTTPException(status_code=502, detail=f"Token initialization error: {exc}")
-
-            reqid = int(time.time() * 1000) % 1000000
-            post_url = (
-                f"https://gemini.google.com/_/BardChatUi/data/assistant.lamda.BardFrontendService/StreamGenerate"
-                f"?bl={bl}&_reqid={reqid}&rt=c"
-            )
-
-            message_struct = [
-                [prompt, 0, None, None, None, None, 0],
-                ["en"],
-                ["", "", ""],
-                None,
-                None,
-                None,
-                [1],
-                0,
-                [],
-                [],
-                1,
-                0,
-            ]
-            req_payload = [None, json.dumps(message_struct)]
-            post_headers = {
-                "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-                "Origin": "https://gemini.google.com",
-                "Referer": "https://gemini.google.com/app",
-                "User-Agent": (
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-                ),
-            }
-            post_data = {
-                "f.req": json.dumps(req_payload),
-                "at": snl,
-            }
-
-            try:
-                resp = await client.post(post_url, headers=post_headers, cookies=cookies, data=post_data)
-            except httpx.HTTPError as exc:
-                fallback_reply = await self._try_api_fallback(prompt)
-                if fallback_reply:
-                    return fallback_reply
-                raise HTTPException(status_code=502, detail=f"Gemini upstream error: {exc}")
-
-            if resp.status_code != 200:
-                fallback_reply = await self._try_api_fallback(prompt)
-                if fallback_reply:
-                    return fallback_reply
-                raise HTTPException(status_code=502, detail=f"Gemini returned HTTP {resp.status_code}")
-
-            reply = self._extract_reply_text(resp.text)
-            if not reply:
-                fallback_reply = await self._try_api_fallback(prompt)
-                if fallback_reply:
-                    return fallback_reply
-                raise HTTPException(status_code=502, detail="Failed to extract chat text from Gemini stream")
-            return reply
-
-    async def _try_api_fallback(self, prompt: str) -> Optional[str]:
-        if os.getenv("ALLOW_EXTERNAL_FALLBACK", "").strip().lower() in ("0", "false", "no"):
-            return None
-        api_key = os.getenv("GEMINI_API_KEY", "").strip() or os.getenv("GOOGLE_API_KEY", "").strip()
-        if not api_key:
-            return None
-        logger.info("Attempting Gemini API Key fallback response...")
-        try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
-                payload = {"contents": [{"parts": [{"text": prompt}]}]}
-                r = await client.post(url, json=payload)
-                if r.status_code == 200:
-                    data = r.json()
-                    cands = data.get("candidates", [])
-                    if cands and "content" in cands[0]:
-                        parts = cands[0]["content"].get("parts", [])
-                        if parts and "text" in parts[0]:
-                            text = parts[0]["text"].strip()
-                            logger.info(f"Gemini API fallback succeeded ({len(text)} chars)")
-                            return text
-        except Exception as exc:
-            logger.warning(f"Gemini API fallback error: {exc}")
-        return None
-
+try:
+    from browser.relay_surface_flow import EngineStream, _limited_engine_deltas, sse_completion
+except ImportError:  # flat layout (Docker image copies browser/*.py to /app)
+    from relay_surface_flow import EngineStream, _limited_engine_deltas, sse_completion  # type: ignore[no-redef]
 
 relay_engine = GeminiCookieEngine()
 _engine_latency: dict[str, float] = {"duck": 500.0, "gemini": 1500.0}
+_engine_health = EngineHealthTracker()
 
 # ── Session evidence ────────────────────────────────────────────────────────
 # Whether a stored cookie still works can only be learned by using it, so this
@@ -527,6 +165,7 @@ def note_session(engine: str, state: str, detail: str = "") -> None:
     else:
         entry["consecutive_failures"] = int(entry.get("consecutive_failures", 0)) + 1
     entry.update(state=state, detail=(detail or "")[:200], updated_at=time.time())
+    _engine_health.record(engine, state == "OK")
 
 
 def classify_failure(exc: BaseException) -> tuple[str, str]:
@@ -604,392 +243,35 @@ def session_snapshot() -> dict[str, dict]:
     return snapshot
 
 
-async def iter_duck_deltas(lines: Any) -> AsyncIterator[str]:
-    """Duck.ai SSE lines → text deltas.
-
-    Kept pure and module-level so the frame format can be tested without a
-    socket, a token, or an upstream. `data: [DONE]` ends the stream; anything
-    that is not a `message` frame (vqd metadata, action frames, keep-alive
-    comments) is skipped, exactly as the old whole-body parser skipped it.
-    """
-    async for raw in lines:
-        line = str(raw).strip()
-        if not line.startswith("data:"):
-            continue
-        data = line[5:].strip()
-        if data == "[DONE]":
-            return
-        try:
-            parsed = json.loads(data)
-        except ValueError:
-            continue
-        message = parsed.get("message") if isinstance(parsed, dict) else None
-        if message:
-            yield str(message)
-
-
-# --- shared pooled HTTP client ---------------------------------------------
-# Every chat request used to open a brand-new httpx.AsyncClient
-# (`async with httpx.AsyncClient(timeout=25.0)`), paying DNS + TCP + TLS before
-# a single byte of the answer moved. On a free-tier box over a cold connection
-# that is 50-200 ms of pure setup on the request's critical path, per request.
-# One module-level pool keeps connections alive across requests (the gateway's
-# stealth forwarder already does this; the relay was the one place that did not).
-#
-# The client is created lazily and never closed on the request path; the
-# process owns it for its lifetime, which is the intended semantics for a
-# keep-alive pool.
-_RELAY_CLIENT: Optional[httpx.AsyncClient] = None
-
-
-def _get_relay_client() -> httpx.AsyncClient:
-    """Return the process-wide pooled client (lazily created)."""
-    global _RELAY_CLIENT
-    if _RELAY_CLIENT is None or _RELAY_CLIENT.is_closed:
-        _RELAY_CLIENT = httpx.AsyncClient(
-            timeout=25.0,
-            limits=httpx.Limits(max_keepalive_connections=20, max_connections=100),
-            follow_redirects=True,
-        )
-    return _RELAY_CLIENT
-
-
-# Hedge policy: how long to let the preferred engine run alone before starting
-# the backup. Below this, the answer arrives and the backup never happens — so
-# the common fast case costs exactly ONE upstream request (no quota doubling).
-# 0 disables the feature entirely (restores strictly serial behaviour).
-RELAY_HEDGE_AFTER_S = float(os.getenv("SUPREMEAI_RELAY_HEDGE_AFTER_S", "1.2"))
-
-
-class DuckAiEngine:
-    """Lightweight Pure-HTTP $0 Web AI Relay (Duck.ai + Zero-Auth Pollinations OpenAI fallback).
-
-    Designed strictly for Render 512MB Free Tier (~25MB total RAM):
-    - NEVER spawns Playwright or headless Chromium on the chat path.
-    - Tier 1 ($0): Duck.ai HTTP SSE stream with fast 6s timeout.
-    - Tier 2 ($0): Zero-auth OpenAI-compatible HTTP relay (text.pollinations.ai/openai)
-      when datacenter IPs are rate-limited by Duck.ai (~1.5-3s response).
-    """
-
-    MODEL_ALIASES: Dict[str, str] = {
-        "duck": "gpt-4o-mini",
-        "duck-ai": "gpt-4o-mini",
-        "duck-gpt": "gpt-4o-mini",
-        "duck-gpt-4o-mini": "gpt-4o-mini",
-        "duck-claude": "claude-3-haiku-20240307",
-        "duck-claude-haiku": "claude-3-haiku-20240307",
-        "duck-llama": "meta-llama/Llama-3.3-70B-Instruct-Turbo",
-        "duck-llama-70b": "meta-llama/Llama-3.3-70B-Instruct-Turbo",
-        "duck-mixtral": "mistralai/Mixtral-8x7B-Instruct-v0.1",
-    }
-
-    def __init__(self) -> None:
-        self._vqd_token: Optional[str] = None
-        self._vqd_expiry: float = 0.0
-
-    def resolve_model(self, model_name: Optional[str]) -> str:
-        if not model_name:
-            return "gpt-4o-mini"
-        cleaned = model_name.strip().lower()
-        return self.MODEL_ALIASES.get(
-            cleaned,
-            cleaned
-            if "gpt-" in cleaned or "claude-" in cleaned or "llama" in cleaned or "mixtral" in cleaned
-            else "gpt-4o-mini",
-        )
-
-    async def _fetch_vqd_token(self, client: httpx.AsyncClient) -> Optional[str]:
-        """Fetch fresh vqd session token from duckduckgo status endpoint (fast 4s timeout)."""
-        now = time.time()
-        if self._vqd_token and now < self._vqd_expiry:
-            return self._vqd_token
-
-        headers = {
-            "User-Agent": (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-            ),
-            "x-vqd-accept": "1",
-            "Referer": "https://duck.ai/",
-            "Origin": "https://duck.ai",
-        }
-        try:
-            resp = await client.get("https://duckduckgo.com/duckchat/v1/status", headers=headers, timeout=4.0)
-            token = resp.headers.get("x-vqd-4")
-            if token:
-                self._vqd_token = token
-                self._vqd_expiry = now + 600.0  # 10 min cache
-                return token
-        except Exception as exc:
-            logger.warning(f"[DuckAI] Failed to fetch vqd token via HTTP: {exc}")
-
-        return None
-
-    async def _ask_zero_auth_http_relay(self, client: httpx.AsyncClient, prompt: str) -> Optional[str]:
-        """Zero-credential, pure-HTTP OpenAI-compatible $0 relay fallback (~1-2s latency, 0 extra RAM)."""
-        relay_url = os.getenv("FREE_HTTP_AI_RELAY_URL", "https://text.pollinations.ai/openai").strip()
-        if not relay_url:
-            return None
-        stealth_headers = {
-            "Content-Type": "application/json",
-            "User-Agent": (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-            ),
-            "Accept": "application/json, text/event-stream, */*",
-            "Accept-Language": "en-US,en;q=0.9,bn;q=0.8",
-            "sec-ch-ua": '"Chromium";v="124", "Google Chrome";v="124", "Not-A.Brand";v="99"',
-            "sec-ch-ua-mobile": "?0",
-            "sec-ch-ua-platform": '"Windows"',
-            "sec-fetch-dest": "empty",
-            "sec-fetch-mode": "cors",
-            "sec-fetch-site": "cross-site",
-        }
-        try:
-            resp = await client.post(
-                relay_url,
-                json={
-                    "model": "openai",
-                    "messages": [{"role": "user", "content": prompt}],
-                },
-                headers=stealth_headers,
-                timeout=6.0,
-            )
-            if resp.status_code == 200:
-                try:
-                    data = resp.json()
-                    choices = data.get("choices") or []
-                    if choices and isinstance(choices[0], dict):
-                        msg = choices[0].get("message") or {}
-                        content = str(msg.get("content") or "").strip()
-                        if content:
-                            return content
-                except Exception:
-                    text = resp.text.strip()
-                    if text:
-                        return text
-        except Exception as exc:
-            logger.warning(f"[FreeHTTPRelay] Zero-auth HTTP relay failed: {exc}")
-        return None
-
-    def _duck_headers(self, token: str) -> Dict[str, str]:
-        return {
-            "User-Agent": (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-            ),
-            "Content-Type": "application/json",
-            "Accept": "text/event-stream",
-            "Referer": "https://duck.ai/",
-            "Origin": "https://duck.ai",
-            "sec-ch-ua": '"Chromium";v="124", "Google Chrome";v="124", "Not-A.Brand";v="99"',
-            "sec-ch-ua-mobile": "?0",
-            "sec-ch-ua-platform": '"Windows"',
-            "sec-fetch-dest": "empty",
-            "sec-fetch-mode": "cors",
-            "sec-fetch-site": "same-site",
-            "x-vqd-4": token,
-        }
-
-    async def ask(self, prompt: str, model: Optional[str] = None) -> str:
-        """Whole answer (the non-streaming contract)."""
-        parts = [delta async for delta in self.ask_stream(prompt, model=model)]
-        if not parts:
-            raise HTTPException(
-                status_code=502, detail="Stealth HTTP relay encountered upstream challenge or timeout"
-            )
-        return "".join(parts)
-
-    async def ask_stream(self, prompt: str, model: Optional[str] = None) -> AsyncIterator[str]:
-        """The answer in the order it arrives, tier by tier.
-
-        Tier 1 (zero-auth HTTP relay) answers whole, so it yields once. Tier 2
-        (Duck.ai) is an SSE upstream and yields per frame — that is the only tier
-        where anything is genuinely incremental, so the caller labels each answer
-        with what it actually got instead of advertising token streaming for a
-        single-shot body.
-
-        Nothing about the upstream request changed: same jitter, same headers,
-        same payload, same 10s timeout. Only the *reading* of the response is
-        incremental, which is why the ban-risk posture is untouched.
-        """
-        await asyncio.sleep(random.uniform(0.05, 0.15))
-        client = _get_relay_client()
-        async for delta in self._run_tiers(client, prompt, model):
-            yield delta
-
-    async def _run_tiers(
-        self, client: httpx.AsyncClient, prompt: str, model: Optional[str]
-    ) -> AsyncIterator[str]:
-        """Emit from the first engine that produces an answer, hedging on slowness.
-
-        WHY (the latency this fixes)
-        ----------------------------
-        The tiers used to run strictly one after another: a *successful* but slow
-        Tier 1 (up to its 6 s timeout) was always paid in full before Tier 2 was
-        even attempted, and a *failing* Tier 1 had to finish timing out before
-        Duck.ai started. Measured effect: a one-word reply could spend multiple
-        seconds inside a single non-streaming HTTP call.
-
-        WHAT CHANGED (and what deliberately did not)
-        --------------------------------------------
-        Tier 1 is still tried alone first, and it is still tried with identical
-        headers, payload and timeout. The only new behaviour: if it has not
-        answered within ``RELAY_HEDGE_AFTER_S``, Tier 2 starts *concurrently* and
-        whichever produces output first wins; the loser is cancelled.
-
-        That is a hedged request, not speculation: in the normal (fast) case
-        exactly one upstream request is made, so free-tier quota and the
-        "human cadence" ban-risk posture are unchanged. Only a request that was
-        already going to be slow pays for two attempts.
-
-        Commit-at-byte-one is preserved: the first yielded delta decides the
-        winner and the other tier is collapsed, so two answers can never splice.
-        """
-        hedge_after = RELAY_HEDGE_AFTER_S
-
-        # Fast path: let the cheapest tier answer on its own. No hedge, no tasks.
-        if hedge_after <= 0:
-            free_reply = await self._ask_zero_auth_http_relay(client, prompt)
-            if free_reply:
-                yield free_reply
-                return
-            async for delta in self._duck_tier(client, prompt, model):
-                yield delta
-            return
-
-        free_task = asyncio.ensure_future(self._ask_zero_auth_http_relay(client, prompt))
-        duck_task: Optional[asyncio.Task] = None
-        try:
-            done, _ = await asyncio.wait({free_task}, timeout=hedge_after)
-            if done:
-                free_reply = free_task.result()
-                if free_reply:
-                    yield free_reply
-                    return
-                # Tier 1 answered quickly with nothing usable: go straight to
-                # Tier 2 rather than waiting out a timer.
-                async for delta in self._duck_tier(client, prompt, model):
-                    yield delta
-                return
-
-            # Tier 1 is slow (not failed -- just slow). Hedge it.
-            logger.info(
-                "[relay] tier-1 exceeded %.2fs without an answer; hedging with duck", hedge_after
-            )
-            duck_task = asyncio.ensure_future(self._first_delta_probe(client, prompt, model))
-            pending = {duck_task}
-            first: Optional[str] = None
-            while pending:
-                done, pending = await asyncio.wait(
-                    pending | ({free_task} if not free_task.done() else set()),
-                    return_when=asyncio.FIRST_COMPLETED,
-                )
-                if free_task in done:
-                    free_reply = free_task.result()
-                    if free_reply:
-                        first = free_reply
-                        break
-                if duck_task in done:
-                    first = duck_task.result()
-                    if first:
-                        break
-
-            if not first:
-                raise HTTPException(
-                    status_code=502,
-                    detail="Stealth HTTP relay encountered upstream challenge or timeout",
-                )
-            yield first
-            return
-        finally:
-            # Cancel everything still in flight so a losing tier never keeps
-            # running (quota + socket hygiene), and never propagate a cancel
-            # into the ASGI response.
-            for task in (free_task, duck_task):
-                if task is not None and not task.done():
-                    task.cancel()
-            for task in (free_task, duck_task):
-                if task is not None and not task.done():
-                    try:
-                        await task
-                    except (asyncio.CancelledError, Exception) as task_exc:  # noqa: BLE001
-                        import logging
-                        logging.getLogger(__name__).debug("Cancelled probe task cleanup (%s)", type(task_exc).__name__)
-
-    async def _first_delta_probe(
-        self, client: httpx.AsyncClient, prompt: str, model: Optional[str]
-    ) -> Optional[str]:
-        """Return the first delta from the Duck tier, or None if it yields nothing.
-
-        A one-element lookahead lets the hedge decide a winner without committing
-        to (or splicing) a whole second answer.
-        """
-        try:
-            async for delta in self._duck_tier(client, prompt, model):
-                return delta
-        except HTTPException:
-            return None
-        return None
-
-    async def _duck_tier(
-        self, client: httpx.AsyncClient, prompt: str, model: Optional[str]
-    ) -> AsyncIterator[str]:
-        """Tier 2 — Duck.ai SSE. Unchanged behaviour, factored out for hedging."""
-        token = await self._fetch_vqd_token(client)
-        if not token:
-            raise HTTPException(
-                status_code=502, detail="Stealth HTTP relay encountered upstream challenge or timeout"
-            )
-
-        target_model = self.resolve_model(model)
-        payload = {"model": target_model, "messages": [{"role": "user", "content": prompt}]}
-        emitted = 0
-        try:
-            async with client.stream(
-                "POST",
-                "https://duckduckgo.com/duckchat/v1/chat",
-                headers=self._duck_headers(token),
-                json=payload,
-                timeout=10.0,
-            ) as resp:
-                if resp.status_code != 200:
-                    logger.warning(f"[DuckAI] HTTP chat returned status {resp.status_code}")
-                    raise HTTPException(
-                        status_code=502,
-                        detail=f"Duck.ai chat returned status {resp.status_code}",
-                    )
-                new_token = resp.headers.get("x-vqd-4")
-                if new_token:
-                    self._vqd_token = new_token
-                    self._vqd_expiry = time.time() + 600.0
-                async for delta in iter_duck_deltas(resp.aiter_lines()):
-                    emitted += 1
-                    yield delta
-        except HTTPException:
-            raise
-        except Exception as exc:
-            logger.warning(f"[DuckAI] HTTP chat request failed: {exc}")
-            raise HTTPException(
-                status_code=502, detail="Duck.ai chat stream failed before completion"
-            ) from exc
-
-        if not emitted:
-            raise HTTPException(
-                status_code=502, detail="Stealth HTTP relay encountered upstream challenge or timeout"
-            )
-
-
 duck_engine = DuckAiEngine()
 
 
-@app.on_event("startup")
-async def on_startup():
-    logger.info("Initializing Infisical cookie prefetch on startup...")
-    try:
-        await relay_engine.fetch_cookies_from_infisical()
-    except Exception as exc:
-        logger.warning(f"Startup Infisical prefetch notice: {exc}")
+# ── surface_controls wiring (#teach): আগে শুধু import ছিল — এখন আসল
+# request-path-এ সংযুক্ত। উদ্দেশ্য (owner লক্ষ্য): ফ্রি খরচে বেশি লিমিট,
+# দ্রুত রেসপন্স।
+#   S1 _concurrency_limiter — প্রতি ইঞ্জিনে সমান্তরাল সীমা (free surface
+#      অতিরিক্ত চাপে ব্যান/ব্যাহত হওয়া রোধ)।
+#   S2 _session_affinity — একই session একই ইঞ্জিনে (warm cookies/tokens)।
+#   S6 _answer_cache — পুনরাবৃত্ত প্রশ্নের উত্তর ক্যাশ থেকে: ০ আপস্ট্রিম
+#      কল, তাৎক্ষণিক। শুধু ভালো উত্তর ক্যাশ হয়।
+#   S8 score_response_quality — refusal/রেট-লিমিট টেক্সট পরিবেশন নয়;
+#      পরবর্তী ইঞ্জিন (session cooldown নয় — অনুমান স্বাস্থ্যকর surface
+#      ঠান্ডা করবে না)।
+_concurrency_limiter = EngineConcurrencyLimiter()
+_session_affinity = TenantSessionAffinity()
+_answer_cache = TenantSemanticCache(sliding_refresh=True)
+_single_flight = SingleFlight()
+_QUALITY_FLOOR = 0.5
+
+
+def _affinity_order(order: List[str], user: Optional[str]) -> List[str]:
+    """S2: পরিচিত session-এর ইঞ্জিন আগে; না থাকলে latency-ক্রম (fastest first)।"""
+    if not user:
+        return order
+    preferred = _session_affinity.get("default", user)
+    if preferred and preferred in order:
+        return [preferred] + [name for name in order if name != preferred]
+    return order
 
 
 @app.get("/health")
@@ -1087,7 +369,7 @@ def set_engine_disabled(engine_name: str, disabled: bool, reason: str = "") -> D
 def available_engines() -> List[str]:
     """Engines that may serve right now, fastest first. Empty means "none"."""
     candidates = [name for name in ("duck", "gemini") if not engine_disabled(name)]
-    return sorted(candidates, key=lambda name: _engine_latency.get(name, 9999.0))
+    return sorted(candidates, key=lambda name: (_session_state.get(name, {}).get("state") in ("EXPIRED", "CHALLENGED"), _engine_latency.get(name, 9999.0) / max(_engine_health.pass_rate(name), 0.05)))  # সুস্থ আগে: হার্ড-ফেইল শেষে, তারপর latency/সাফল্য-হার (মসৃণ)
 
 
 @app.get("/admin/engines")
@@ -1320,43 +602,6 @@ def engine_brand(engine_name: str) -> Tuple[str, str, str]:
     return "gemini-web", "ge", "SupremeAI w.ge Turbo"
 
 
-class EngineStream:
-    """Run one engine's delta iterator in a task and hand out deltas via a queue.
-
-    The queue is not decoration. Waiting on an async generator's `__anext__` with
-    `asyncio.wait_for` *cancels the generator* when the timeout fires, so a
-    keep-alive implemented that way would kill the very request it was trying to
-    keep alive. Here the engine runs independently and the writer only ever waits
-    on the queue, so a silent engine costs a comment frame and nothing else.
-    """
-
-    def __init__(self, deltas: AsyncIterator[str]) -> None:
-        self._queue: asyncio.Queue = asyncio.Queue()
-        self._task = asyncio.create_task(self._pump(deltas))
-
-    async def _pump(self, deltas: AsyncIterator[str]) -> None:
-        try:
-            async for delta in deltas:
-                await self._queue.put(("delta", delta))
-            await self._queue.put(("done", None))
-        except asyncio.CancelledError:
-            raise
-        except Exception as exc:  # noqa: BLE001 - reported as an SSE error frame
-            await self._queue.put(("error", exc))
-
-    async def next(self, timeout: float) -> Tuple[str, Any]:
-        return await asyncio.wait_for(self._queue.get(), timeout=timeout)
-
-    async def aclose(self) -> None:
-        if not self._task.done():
-            self._task.cancel()
-        try:
-            await self._task
-        except (asyncio.CancelledError, Exception) as close_exc:  # noqa: B014 - CancelledError is BaseException
-            import logging
-            logging.getLogger(__name__).debug("Stream task close (%s)", type(close_exc).__name__)
-
-
 async def engine_deltas(engine_name: str, prompt: str, req_model: str) -> AsyncIterator[str]:
     """One engine's text, with its session outcome recorded exactly once.
 
@@ -1385,109 +630,6 @@ async def engine_deltas(engine_name: str, prompt: str, req_model: str) -> AsyncI
         note_session(engine_name, "OK")
 
 
-async def sse_completion(prompt: str, req_model: str) -> AsyncIterator[str]:
-    """Relay one completion as SSE frames, fastest engine first, commit at byte one.
-
-    Fallback stays where it was: only *before* the first delta. Once a byte has
-    been sent, switching engines would splice two answers together, so a
-    mid-stream failure is reported as an error frame instead.
-    """
-    chunk_id = "chatcmpl-stealth-relay-" + os.urandom(6).hex()
-    order = available_engines()
-    if not order:
-        yield sse_frame(
-            {
-                "error": {
-                    "message": "every relay engine is switched off by the operator",
-                    "type": "operator_disabled",
-                }
-            }
-        )
-        yield "data: [DONE]\n\n"
-        return
-    last_exc: Optional[Exception] = None
-
-    for engine_name in order:
-        served_model, engine_code, engine_label = engine_brand(engine_name)
-        pump = EngineStream(engine_deltas(engine_name, prompt, req_model))
-        committed = False
-        deltas = 0
-        try:
-            while True:
-                try:
-                    kind, value = await pump.next(STREAM_HEARTBEAT_S)
-                except asyncio.TimeoutError:
-                    yield sse_comment("waiting")
-                    continue
-                if kind == "delta":
-                    committed = True
-                    deltas += 1
-                    meta = None
-                    if deltas == 1:
-                        meta = {
-                            "channel": "w",
-                            "engine": engine_code,
-                            "tier": "Turbo",
-                            "label": engine_label,
-                            "stream": "sse",
-                        }
-                    yield sse_frame(
-                        completion_chunk(
-                            chunk_id,
-                            model=served_model,
-                            content=value,
-                            role="assistant" if deltas == 1 else None,
-                            meta=meta,
-                        )
-                    )
-                elif kind == "done":
-                    yield sse_frame(
-                        completion_chunk(
-                            chunk_id,
-                            model=served_model,
-                            finish_reason="stop",
-                            meta={
-                                "channel": "w",
-                                "engine": engine_code,
-                                "tier": "Turbo",
-                                "label": engine_label,
-                                "delivery": "incremental" if deltas > 1 else "buffered",
-                                "deltas": deltas,
-                            },
-                        )
-                    )
-                    yield "data: [DONE]\n\n"
-                    return
-                else:  # error
-                    last_exc = value
-                    if committed:
-                        logger.warning(f"{engine_name} failed mid-stream: {value}")
-                        yield sse_frame(
-                            {
-                                "error": {
-                                    "message": "relay engine failed mid-stream",
-                                    "type": "upstream_error",
-                                }
-                            }
-                        )
-                        yield "data: [DONE]\n\n"
-                        return
-                    logger.warning(f"{engine_name} produced no first delta ({value}); trying next")
-                    break
-        finally:
-            await pump.aclose()
-
-    yield sse_frame(
-        {
-            "error": {
-                "message": f"relay engines unavailable: {last_exc}",
-                "type": "upstream_error",
-            }
-        }
-    )
-    yield "data: [DONE]\n\n"
-
-
 @app.post("/v1/chat/completions")
 async def chat_completions(req: ChatRequest, request: Request) -> Response:
     _verify_stealth_secret(request)
@@ -1504,7 +646,7 @@ async def chat_completions(req: ChatRequest, request: Request) -> Response:
         # from collecting the whole stream and handing it over at the end, which
         # would silently undo the point of this branch.
         return StreamingResponse(
-            sse_completion(prompt.strip(), req_model),
+            sse_completion(prompt.strip(), req_model, user=(req.user or "")),
             media_type="text/event-stream",
             headers={
                 "Cache-Control": "no-cache",
@@ -1517,8 +659,38 @@ async def chat_completions(req: ChatRequest, request: Request) -> Response:
     engine_code = "dk"
     engine_label = "SupremeAI w.dk Turbo"
 
+    tenant_id = (req.user or "").strip() or "default"
+    cache_prompt = prompt.strip()
+
+    # S6: ক্যাশ হিট — ইঞ্জিন ছোঁয়াই হয়নি: ০ খরচ, তাৎক্ষণিক।
+    cached_reply = _answer_cache.get(tenant_id, req_model, cache_prompt)
+    sf_key = _answer_cache.make_key(tenant_id, req_model, cache_prompt)  # S6+: সমসাময়িক প্রশ্নে লিডার join
+    if (sf_fut := None if cached_reply else _single_flight.join(sf_key)) is not None:
+        if (res := await asyncio.wait_for(asyncio.shield(sf_fut), timeout=60.0))[1] and res[0]:
+            _answer_cache.set(tenant_id, req_model, cache_prompt, res[0])
+            cached_reply = res[0]
+    if cached_reply:
+        return JSONResponse(
+            {
+                "id": "chatcmpl-stealth-relay-" + os.urandom(6).hex(),
+                "object": "chat.completion",
+                "created": int(time.time()),
+                "model": "supremeai-cache",
+                "supremeai_engine": "c",
+                "supremeai": {"channel": "w", "engine": "c", "tier": "Cache", "label": "surface cache"},
+                "choices": [
+                    {
+                        "index": 0,
+                        "message": {"role": "assistant", "content": cached_reply},
+                        "finish_reason": "stop",
+                    }
+                ],
+                "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+            }
+        )
+
     # Latency-aware engine selection (fastest first), switch-aware, with fallback.
-    engine_order = available_engines()
+    engine_order = _affinity_order(available_engines(), (req.user or "").strip() or None)
     if not engine_order:
         # 503, not 502: nothing upstream failed, the operator turned everything
         # off. The gateway must not treat that as an engine injury.
@@ -1526,27 +698,55 @@ async def chat_completions(req: ChatRequest, request: Request) -> Response:
             status_code=503, detail="every relay engine is switched off by the operator"
         )
     last_exc = None
-    for engine_name in engine_order:
-        try:
-            start = time.time()
-            if engine_name == "duck":
-                reply = await duck_engine.ask(prompt.strip(), model=req_model)
-            else:
-                reply = await relay_engine.ask(prompt.strip())
-            served_model, engine_code, engine_label = engine_brand(engine_name)
-            latency = (time.time() - start) * 1000.0
-            _engine_latency[engine_name] = (_engine_latency.get(engine_name, latency) * 0.7) + (latency * 0.3)
-            note_session(engine_name, "OK")
-            last_exc = None
-            break
-        except Exception as exc:
-            last_exc = exc
-            state, detail = classify_failure(exc)
-            note_session(engine_name, state, detail)
-            logger.warning(f"{engine_name} relay failed ({state}: {exc}); trying next engine...")
-            continue
-    if last_exc is not None:
+    soft_reply: Optional[str] = None
+    soft_brand = (served_model, engine_code, engine_label)
+    final_reply: Optional[str] = None
+    sf_fut = _single_flight.begin(sf_key)
+    try:
+        for engine_name in engine_order:
+            try:
+                start = time.time()
+                async with _concurrency_limiter.acquire(engine_name):  # S1
+                    if engine_name == "duck":
+                        reply = await duck_engine.ask(cache_prompt, model=req_model)
+                    else:
+                        reply = await relay_engine.ask(cache_prompt)
+                latency = (time.time() - start) * 1000.0
+                _engine_latency[engine_name] = (_engine_latency.get(engine_name, latency) * 0.7) + (latency * 0.3)
+                note_session(engine_name, "OK")
+                last_exc = None
+                # S8: refusal/রেট-লিমিট টেক্সট পরিবেশন নয় — পরবর্তী ইঞ্জিন চেষ্টা
+                # (লিমিট-সুরক্ষা)। session cooldown নয় — অনুমান স্বাস্থ্যকর
+                # surface ঠান্ডা করবে না (classify_failure-এর একই মতবাদ)।
+                if score_response_quality(reply) < _QUALITY_FLOOR:
+                    logger.warning(f"{engine_name} low-quality/refusal reply; trying next engine")
+                    soft_reply, soft_brand = reply, engine_brand(engine_name)
+                    continue
+                final_reply = reply
+                _single_flight.resolve(sf_key, sf_fut, reply, True)
+                served_model, engine_code, engine_label = engine_brand(engine_name)
+                # S6 + S2: ভালো উত্তর ক্যাশ ও affinity-তে — ফ্রি + দ্রুত পুনরাবৃত্তি।
+                _answer_cache.set(tenant_id, req_model, cache_prompt, reply, ttl_s=cache_ttl_for(cache_prompt))
+                if (req.user or "").strip():
+                    _session_affinity.set("default", (req.user or "").strip(), engine_name)
+                break
+            except Exception as exc:
+                last_exc = exc
+                state, detail = classify_failure(exc)
+                note_session(engine_name, state, detail)
+                logger.warning(f"{engine_name} relay failed ({state}: {exc}); trying next engine...")
+                continue
+
+    finally:
+        _single_flight.resolve(sf_key, sf_fut, None, False)  # লিডার শেষ — ফলোয়ার মুক্ত (idempotent)
+
+    if final_reply is None and soft_reply is not None:
+        # শেষ আশ্রয়: সৎ আপস্ট্রিম উত্তর (refusal হলেও) — কিন্তু uncached।
+        final_reply = soft_reply
+        served_model, engine_code, engine_label = soft_brand
+    if final_reply is None:
         raise HTTPException(status_code=502, detail=f"Stealth relay fallback failed: {last_exc}")
+    reply = final_reply
 
     return JSONResponse(
         {

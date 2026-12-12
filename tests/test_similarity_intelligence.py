@@ -4,6 +4,7 @@ import ast
 import itertools
 import json
 import random
+import sys
 from collections import Counter
 from types import SimpleNamespace
 
@@ -308,7 +309,12 @@ def test_workflows_reuse_existing_lanes_without_turning_similarity_into_gate():
         ("unified-pipeline.yml", "Advisory Python similarity evidence", False),
         ("ops-maintenance.yml", "Full similarity advisory", False),
     ]:
-        jobs = yaml.safe_load((root / ".github/workflows" / filename).read_text())["jobs"]
+        if filename == "ops-maintenance.yml":  # বাংলা: umbrella + `_nightly-*.yml` — কার্যকর flattened রূপ
+            sys.path.insert(0, str(root / "tests" / "ci"))
+            from nightly_ops_support import nightly_jobs
+            jobs = nightly_jobs()
+        else:
+            jobs = yaml.safe_load((root / ".github/workflows" / filename).read_text())["jobs"]
         matches = [step for job in jobs.values() for step in job.get("steps", [])
                    if step.get("name") == step_name]
         assert len(matches) == 1
@@ -377,7 +383,8 @@ def test_measured_similarity_cost_stays_out_of_tier1_and_has_own_base_parent():
     heavy = jobs["render-heavy-gate-fallback"]["steps"]
     step = next(s for s in heavy if s.get("name") == "Advisory Python similarity evidence")
     assert "--scope similarity" in step["run"]
-    assert step["if"] == "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'"
+    assert step["if"] == ("matrix.shard == 'guards' && "
+                          "(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')")
     checkout = next(s for s in heavy if s.get("uses", "").startswith("actions/checkout@"))
     assert checkout["with"]["fetch-depth"] >= 2
 

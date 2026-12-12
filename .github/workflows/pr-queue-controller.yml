@@ -1,5 +1,5 @@
 # বাংলা মন্তব্য (#1420 / Living Protocol #8 & #16): একক PR Queue Controller পাইপলাইন —
-# Owner Approval, Rank-1 WAITING Wake, এবং `queue:rank-1` Labeled Wake সব একসাথে
+# Owner Approval ও Rank-1 WAITING Wake (labeled wake ও base retarget: pr-queue-events.yml) একসাথে
 # `pr-queue-refresh` সিরিয়াল লকের অধীনে চলে, যাতে কোনো রেস কন্ডিশন না হয়।
 #
 # এটি শুধু trigger — কর্তৃপক্ষ নয়। merge হবে কি না সেটি trusted-base tiny_brain_pr_guard.py
@@ -15,8 +15,8 @@ on:
     # বাংলা (#996): workflow_run display-name exact match; canonical নাম regression-এ বাঁধা।
     workflows: ["SupremeAI Unified CI/CD Pipeline"]
     types: [completed]
-  pull_request:
-    types: [labeled]
+  # বাংলা (governance fix B): pull_request labeled/edited job-গুলো pr-queue-events.yml-এ — প্রতি label event-এ
+  # এই ফাইলের সব job PR-এ skipped check হয়ে জমত।
 
 permissions: {}
 
@@ -27,11 +27,18 @@ jobs:
       github.event_name == 'pull_request_review' &&
       github.event.review.state == 'approved' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      (contains(github.event.pull_request.labels.*.name, 'hold:owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:rank-1'))
+      (contains(github.event.pull_request.labels.*.name, 'hold:owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:needs-owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:rank-1') || contains(github.event.pull_request.labels.*.name, 'hold:ci-failed') || contains(github.event.pull_request.labels.*.name, 'queue:ci-failed') || contains(github.event.pull_request.labels.*.name, 'ai:low-value'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # বাংলা (approval-loss fix, ২০২৬-১২-১১): GitHub একটি concurrency group-এ মাত্র একটি pending job রাখে — নতুনটা এলে
+    # পুরোনো pending বাতিল (cancel-in-progress: false হলেও)। আগে এই job `pr-queue-refresh`-এ ছিল, তাই অন্য queue job
+    # এলে Approve-এর রান নীরবে বাতিল হতো, hold থেকে যেত (#2087)। hold সরানো queue-state লেখে না (শুধু এই PR-এর
+    # label + comment), তাই global lock লাগে না: per-PR group (skip-safe রূপ — শর্ত == নিজের `if:`)। Rank-1 wake +
+    # rank-label ফেরানো নিচের `queue-sync-after-approval` job-এ, lock-এর ভেতরে।
     concurrency:
-      group: pr-queue-refresh
+      group: >-
+        ${{ (github.event_name == 'pull_request_review' && github.event.review.state == 'approved' && github.event.pull_request.head.repo.full_name == github.repository && (contains(github.event.pull_request.labels.*.name, 'hold:owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:needs-owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:rank-1') || contains(github.event.pull_request.labels.*.name, 'hold:ci-failed') || contains(github.event.pull_request.labels.*.name, 'queue:ci-failed') || contains(github.event.pull_request.labels.*.name, 'ai:low-value'))) && format('owner-approval-{0}', github.event.pull_request.number) ||
+        format('owner-approval-idle-{0}-{1}-release-owner-hold', github.run_id, github.run_attempt) }}
       cancel-in-progress: false
     permissions:
       contents: read
@@ -66,26 +73,90 @@ jobs:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           REVIEWER: ${{ github.event.review.user.login }}
-        run: python3 scripts/ci/owner_approval.py approved --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"
+        # বাংলা: rollout-সেতু — trusted main-এ `--no-wake` না থাকলে আগের আচরণ (approved নিজেই wake করে)।
+        run: |
+          wake_args=()
+          if grep -q -- '--no-wake' scripts/ci/owner_approval.py; then
+            wake_args=(--no-wake)
+          fi
+          python3 scripts/ci/owner_approval.py approved --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" "${wake_args[@]}"
+
+  queue-sync-after-approval:
+    name: "Wake Rank-1 and restore queue ranks after approval"
+    # বাংলা (approval-loss fix): queue-state লেখা (Rank-1 wake, rank label) — তাই `pr-queue-refresh` lock। এই job
+    # বাতিল/প্রতিস্থাপিত হলেও কিছু হারায় না: hold আগেই উঠেছে, পরের যেকোনো queue sync rank ফেরায়। release job
+    # ব্যর্থ হলেও (ক্ষণস্থায়ী API) চলে — `reconcile` verified approval থাকা held PR-এর hold আবার চেষ্টা করে ছাড়ায়।
+    needs: [release-owner-hold]
+    if: always() && (needs.release-owner-hold.result == 'success' || needs.release-owner-hold.result == 'failure')
+    # বাংলা (২০২৬-১২-১১ root cause): concurrency-তে status function (`always()` …) অবৈধ — GitHub পুরো ফাইলকে
+    # "workflow file issue" বলে বাতিল করছিল (#2125 থেকে প্রতিটি রান ০ job-এ ব্যর্থ: Approve-release, Rank-1 wake,
+    # labeled wake সব বন্ধ)। তাই group-এ শুধু `if:`-এর status-function ছাড়া অংশ (needs-শর্তই যথেষ্ট)।
+    concurrency:
+      group: >-
+        ${{ (needs.release-owner-hold.result == 'success' || needs.release-owner-hold.result == 'failure') && 'pr-queue-refresh' ||
+        format('pr-queue-refresh-idle-{0}-{1}-queue-sync-after-approval', github.run_id, github.run_attempt) }}
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      actions: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
+      - name: Install queue parser
+        run: python3 -m pip install 'PyYAML==6.0.3'
+      - name: Reconcile lost approvals and wake Rank-1
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+        # বাংলা: rollout-সেতু — trusted main-এ reconcile না থাকলে release job আগের মতোই নিজে wake করেছে।
+        run: |
+          if grep -q '"reconcile"' scripts/ci/owner_approval.py; then
+            python3 scripts/ci/owner_approval.py reconcile --wake --repo "$GITHUB_REPOSITORY" || echo "::warning::owner reconcile skipped"
+          fi
       - name: Restore queue rank labels
-        # বাংলা (PR অটোমেশন ধাপ ৩): hold সরার পর PR সাথে সাথে queue-তে ফেরে (queue:rank-N) —
-        # পরের PR/main-push sync-এর অপেক্ষা নয়। approved() শুধু hold সরায়; rank ফেরানো এই step-এর কাজ।
+        # বাংলা (PR অটোমেশন ধাপ ৩): hold সরার পর PR সাথে সাথে queue-তে ফেরে (queue:rank-N) — পরের PR/main-push
+        # sync-এর অপেক্ষা নয়।
         env:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
         run: python3 scripts/ci/sync_pr_queue_labels.py --live-queue || true
 
   wake-rank1-if-skipped:
-    name: "Wake Rank-1 PR if WAITING run just completed"
+    name: "Wake Rank-1 PR if WAITING or cancelled run just completed"
     if: >-
       github.event_name == 'workflow_run' &&
       github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'cancelled') &&
       github.event.workflow_run.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     # বাংলা: main-push/nightly-এর একই mutation lock; parallel fold নয়।
+    # বাংলা: GitHub job-level concurrency `if:`-এর আগে মূল্যায়ন করে আর group-এ মাত্র একটি pending রাখে —
+    # skip-হতে-যাওয়া job-ও pending main-push refresh বাতিল করত (৩/৬০ রান)। তাই lock শুধু তখনই, যখন এই
+    # job-এর নিজের `if:` সত্য (হুবহু একই শর্ত; tests/ci/test_queue_lock_skip_safety.py); নইলে একক idle group।
     concurrency:
-      group: pr-queue-refresh
+      group: >-
+        ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'cancelled') && github.event.workflow_run.run_attempt == 1) && 'pr-queue-refresh' ||
+        format('pr-queue-refresh-idle-{0}-{1}-wake-rank1-if-skipped', github.run_id, github.run_attempt) }}
       cancel-in-progress: false
     permissions:
       contents: read
@@ -100,6 +171,7 @@ jobs:
           CAN_CONSOLIDATE: ${{ secrets.SELF_HEAL_PAT != '' || secrets.SYNC_PAT != '' }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           REPO: ${{ github.repository }}
         run: |
@@ -116,15 +188,71 @@ jobs:
             exit 0
           fi
           pv_conc=$(gh run view "$RUN_ID" --repo "$REPO" --json jobs --jq '.jobs[] | select(.name == "PR Verification") | .conclusion' 2>/dev/null || true)
-          if [ "$pv_conc" != "skipped" ]; then
+          # বাংলা (মালিকের নিয়ম, ২০২৬-১২-১০): full CI সবুজ, landing সবুজ, কিন্তু merge skipped — hold-এর আগেই
+          # Approve এসে hold হয়নি, বা gate-এর সময় Rank-1 ছিল না। এখন live Rank-1 (hold-মুক্ত) হলে full rerun নয়,
+          # শুধু landing job (+dependents) — approval/Rank আবার পড়ে merge। attempt-1-only, তাই loop নয়।
+          if [ "$pv_conc" = "success" ]; then
+            r1_sha=$(gh pr list --repo "$REPO" --state open --label "queue:rank-1" --limit 1 --json headRefOid,labels --jq '.[0] | select(all(.labels[]?; .name != "hold:owner-review" and .name != "queue:needs-owner-review" and .name != "hold:ci-failed" and .name != "queue:ci-failed")) | .headRefOid' 2>/dev/null || true)
+            landing_job=$(gh run view "$RUN_ID" --repo "$REPO" --json jobs --jq '([.jobs[] | select(.name == "Merge Verified PR" and .conclusion == "skipped")] | length) as $held | .jobs[] | select($held == 1 and .name == "PR Landing Decision" and .conclusion == "success") | .databaseId' 2>/dev/null || true)
+            if [ -n "$r1_sha" ] && [ "$r1_sha" = "$HEAD_SHA" ] && [[ "$landing_job" =~ ^[0-9]+$ ]]; then
+              gh api -X POST "repos/$REPO/actions/jobs/$landing_job/rerun" --silent
+              echo "Rank-1 PR (head=$HEAD_SHA) already green: reran only landing job $landing_job."
+              exit 0
+            fi
+          fi
+          if [ "$pv_conc" != "skipped" ] && [ "${RUN_CONCLUSION:-}" != "cancelled" ]; then
             echo "PR Verification conclusion=$pv_conc — nothing to wake."
             exit 0
           fi
-          r1_sha=$(gh pr list --repo "$REPO" --state open --label "queue:rank-1" --limit 1 --json headRefOid,labels --jq '.[0] | select(all(.labels[]?; .name != "hold:owner-review" and .name != "hold:ci-failed")) | .headRefOid' 2>/dev/null || true)
+          # বাংলা মন্তব্য: Fail-Fast cancel (আসল failed job আছে) কখনো অটো-rerun নয় — শুধু 0-failure concurrency cancel-ই self-heal।
+          if [ "${RUN_CONCLUSION:-}" = "cancelled" ]; then
+            failed_jobs=$(gh run view "$RUN_ID" --repo "$REPO" --json jobs --jq '[.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out")] | length' 2>/dev/null || echo "1")
+            if [ "${failed_jobs:-1}" != "0" ]; then
+              echo "Cancelled run $RUN_ID had $failed_jobs failed job(s) (Fail-Fast) — not auto-rerunning."
+              exit 0
+            fi
+          fi
+          r1_sha=$(gh pr list --repo "$REPO" --state open --label "queue:rank-1" --limit 1 --json headRefOid,labels --jq '.[0] | select(all(.labels[]?; .name != "hold:owner-review" and .name != "queue:needs-owner-review" and .name != "hold:ci-failed" and .name != "queue:ci-failed")) | .headRefOid' 2>/dev/null || true)
           if [ -n "$r1_sha" ] && [ "$r1_sha" = "$HEAD_SHA" ]; then
+            # বাংলা (২০২৬-১২-১০): পুরনো run-এর rerun পুরনো base-এই চলে — main সরে গেলে guardian `pr_base_changed`
+            # নিশ্চিত লাল (সব job নষ্ট)। তখন update-branch: নতুন head-এ নতুন run (disjoint হলে base-refresh reuse)।
+            r1_state=$(gh pr list --repo "$REPO" --state open --label "queue:rank-1" --limit 1 --json number,mergeStateStatus --jq '.[0] | "\(.number) \(.mergeStateStatus)"' 2>/dev/null || true)
+            if [ "${r1_state#* }" = "BEHIND" ] && [[ "${r1_state%% *}" =~ ^[1-9][0-9]*$ ]]; then
+              gh api -X PUT "repos/$REPO/pulls/${r1_state%% *}/update-branch" -f expected_head_sha="$HEAD_SHA" --silent
+              echo "Rank-1 PR #${r1_state%% *} is behind main: updated the branch instead of re-running a stale run."
+              exit 0
+            fi
             gh run rerun "$RUN_ID" --repo "$REPO"
             echo "Woke Rank-1 PR (head=$HEAD_SHA): reran skipped run $RUN_ID."
             exit 0
+          fi
+          # বাংলা মন্তব্য (#1860 wake-vacuum fix): বর্তমান live queue:rank-1 PR যদি অন্য PR-এর
+          # আগেই শেষ হওয়া WAITING/skipped বা 0-failure cancelled রানে (attempt=1) আটকে থাকে, তবে তাকেও এখানেই জাগাও।
+          if [ -n "$r1_sha" ] && [ "$r1_sha" != "$HEAD_SHA" ]; then
+            r1_run=$(gh api "repos/$REPO/actions/workflows/unified-pipeline.yml/runs?head_sha=$r1_sha&event=pull_request&per_page=1" --jq '.workflow_runs[0] | select(.status == "completed" and (.conclusion == "success" or .conclusion == "cancelled") and .run_attempt == 1) | "\(.id) \(.conclusion)"' 2>/dev/null || true)
+            r1_run_id="${r1_run%% *}"
+            r1_run_conc="${r1_run#* }"
+            if [[ "$r1_run_id" =~ ^[0-9]+$ ]]; then
+              should_wake=0
+              if [ "$r1_run_conc" = "success" ]; then
+                r1_pv=$(gh run view "$r1_run_id" --repo "$REPO" --json jobs --jq '.jobs[] | select(.name == "PR Verification") | .conclusion' 2>/dev/null || true)
+                [ "$r1_pv" = "skipped" ] && should_wake=1
+              elif [ "$r1_run_conc" = "cancelled" ]; then
+                r1_fails=$(gh run view "$r1_run_id" --repo "$REPO" --json jobs --jq '[.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out")] | length' 2>/dev/null || echo "1")
+                [ "${r1_fails:-1}" = "0" ] && should_wake=1
+              fi
+              if [ "$should_wake" = "1" ]; then
+                r1_state=$(gh pr list --repo "$REPO" --state open --label "queue:rank-1" --limit 1 --json number,mergeStateStatus --jq '.[0] | "\(.number) \(.mergeStateStatus)"' 2>/dev/null || true)
+                if [ "${r1_state#* }" = "BEHIND" ] && [[ "${r1_state%% *}" =~ ^[1-9][0-9]*$ ]]; then
+                  gh api -X PUT "repos/$REPO/pulls/${r1_state%% *}/update-branch" -f expected_head_sha="$r1_sha" --silent
+                  echo "Wake-vacuum: Rank-1 PR #${r1_state%% *} is behind main — updated branch."
+                else
+                  gh run rerun "$r1_run_id" --repo "$REPO"
+                  echo "Wake-vacuum: woke Rank-1 PR (head=$r1_sha) by rerunning $r1_run_conc run $r1_run_id."
+                fi
+                exit 0
+              fi
+            fi
           fi
           # বাংলা: preflight চলাকালে follower CI pending থাকে; completed WAITING run-এর পরে retry।
           # Fork/stale/held/non-main PR event privileged queue mutation শুরু করতে পারবে না।
@@ -178,59 +306,12 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
 
-  wake-rank1-on-labeled:
-    name: "Wake PR immediately when queue:rank-1 is labeled"
-    if: >-
-      github.event_name == 'pull_request' &&
-      github.event.label.name == 'queue:rank-1' &&
-      !contains(github.event.pull_request.labels.*.name, 'hold:ci-failed') &&
-      !github.event.pull_request.draft &&
-      github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    concurrency:
-      group: pr-queue-refresh
-      cancel-in-progress: false
-    permissions:
-      contents: read
-      actions: write
-      pull-requests: read
-    steps:
-      - name: Rerun or dispatch unified-pipeline for newly ranked-1 PR
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
-        run: |
-          set -euo pipefail
-          RUNS_JSON=$(gh api "repos/$REPO/actions/workflows/unified-pipeline.yml/runs?head_sha=$HEAD_SHA&per_page=5")
-          ACTIVE=$(echo "$RUNS_JSON" | jq '[.workflow_runs[]? | select(.status != "completed")] | length')
-          if [ "$ACTIVE" -gt 0 ]; then
-            echo "unified-pipeline already running for PR #$PR_NUMBER ($HEAD_SHA)."
-            exit 0
-          fi
-          RUN_ID=$(echo "$RUNS_JSON" | jq -r '.workflow_runs[0].id // empty')
-          RUN_CONC=$(echo "$RUNS_JSON" | jq -r '.workflow_runs[0].conclusion // empty')
-          if [ -n "$RUN_ID" ] && [ "$RUN_CONC" = "failure" ]; then
-            echo "Latest run $RUN_ID on $HEAD_SHA failed; refusing auto-rerun without new commit or admin approval."
-            exit 0
-          fi
-          if [ -n "$RUN_ID" ]; then
-            echo "Waking completed/WAITING run $RUN_ID for PR #$PR_NUMBER..."
-            gh run rerun "$RUN_ID" --repo "$REPO"
-          else
-            echo "No unified-pipeline run on $HEAD_SHA; dispatching for $HEAD_REF..."
-            gh workflow run unified-pipeline.yml --repo "$REPO" --ref "$HEAD_REF"
-          fi
-
   warning-summary:
     name: "Summarize Workflow Warnings"
     # বাংলা মন্তব্য (#1493): read-only observer; কোনো deploy/maintenance gate নয়।
     if: always()
     continue-on-error: true
-    needs: [release-owner-hold, wake-rank1-if-skipped, wake-rank1-on-labeled]
+    needs: [release-owner-hold, queue-sync-after-approval, wake-rank1-if-skipped]
     # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
     runs-on: ubuntu-24.04
     timeout-minutes: 5

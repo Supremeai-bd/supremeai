@@ -55,7 +55,8 @@ assert.ok(listClients("tenant_two").some((c) => c.id === guestA.id));
 // বাংলা মন্তব্য: ৬-স্তর রোল ল্যাডার, র‍্যাঙ্ক-ভিত্তিক roleAllows, এবং
 // named_ রেকর্ডের স্থায়িত্ব — সব এখানে যাচাই করা হয়।
 import { roleRank, ROLE_RANK } from "./src/policy/auth.context.js";
-import { changeClientRole, roleAllows } from "./src/policy/client-registry.js";
+import { changeClientName, changeClientRole, getStableClientByName, roleAllows } from "./src/policy/client-registry.js";
+import { provisionSlot } from "./src/policy/slot-verification.js";
 import { RequestContextStore } from "./src/policy/auth.context.js";
 import { assertRepoReadAccess, repoAccessFor } from "./src/tools/github.tools.js";
 
@@ -187,3 +188,18 @@ assert.equal(getClient(live.client.id, { strict: true }), undefined, "strict mus
 // Absent ids are absent in both modes — the `??` fallback is what used to hide this.
 assert.equal(getClient("no-such-client"), undefined);
 assert.equal(getClient("no-such-client", { strict: true }), undefined);
+
+// Stable named identities are exact, persistent registry records; roles and
+// names are mutable only through the registered slot record, never guest rows.
+const stable = provisionSlot({ name: "arena-1", role: "agent" });
+assert.equal(getStableClientByName("arena-1")?.id, stable.slot.id);
+assert.equal(getStableClientByName("Arena-1"), undefined, "lookup is case-sensitive exact match");
+assert.equal(getStableClientByName("unregistered"), undefined);
+assert.throws(() => provisionSlot({ name: "arena-1", role: "viewer" }), /already registered|already exists/i);
+assert.equal(changeClientRole(stable.slot.id, "viewer")?.role, "viewer");
+assert.equal(getStableClientByName("arena-1")?.role, "viewer");
+assert.equal(changeClientName(stable.slot.id, "arena-prod")?.name, "arena-prod");
+assert.equal(getStableClientByName("arena-1"), undefined);
+assert.equal(getStableClientByName("arena-prod")?.id, stable.slot.id);
+assert.throws(() => changeClientName(stable.slot.id, "bad/name"), /must match/);
+assert.equal(getStableClientByName("arena-prod")?.role, "viewer", "renaming preserves assigned role");

@@ -208,9 +208,11 @@ def test_phase3_dockerfile_hygiene_and_post_merge_release_attestation_wiring() -
         gw_nested_docker = gw_nested.read_text(encoding="utf-8")
         assert "|| pip install" not in gw_nested_docker
 
-    # 3. unified-pipeline.yml must pass the release URL resolved for the exact service ID
+    # 3. unified-pipeline.yml (via reusable _cd-deploy.yml) must pass the release URL resolved for the exact service ID
     unified_wf = (REPO_ROOT / ".github" / "workflows" / "unified-pipeline.yml").read_text(encoding="utf-8")
-    assert "RELEASE_URL: ${{ steps.deploy.outputs.release_url }}" in unified_wf
+    deploy_wf = (REPO_ROOT / ".github" / "workflows" / "_cd-deploy.yml").read_text(encoding="utf-8")
+    assert "uses: ./.github/workflows/_cd-deploy.yml" in unified_wf
+    assert "RELEASE_URL: ${{ steps.deploy.outputs.release_url }}" in deploy_wf
     assert "python scripts/ops/wiring_atlas.py --check" in unified_wf
 
     # 4. render_canary.py must parse both quoted JSON and CLI-stripped unquoted RENDER_CANARY_URLS_JSON

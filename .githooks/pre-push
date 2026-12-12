@@ -32,6 +32,34 @@ if printf '%s %s' "$REMOTE_NAME" "$REMOTE_URL" | grep -qi 'supremeai-public'; th
     exit 1
 fi
 
+# --- 0a. Push-history guard: force-push ও stale tree (feature ব্রাঞ্চ) ------
+# বাংলা মন্তব্য (#2080): `main`-এ non-fast-forward আটকানো ছিল, কিন্তু **feature
+# ব্রাঞ্চে কিছুই ছিল না**। ২০২৬-১২-১০-এ ঠিক এই ফাঁক দিয়েই দুর্ঘটনা ঘটে:
+#   git reset --soft origin/main → commit → push --force
+# ফলে অন্য এজেন্টের কাজ revert হয়ে যায়, আর git-এর চোখে সেটা বৈধ fast-forward
+# মনে হয় (নীরব ক্ষতি)। এই গার্ড stdin-এর রেফ পড়ে দুটোই ধরে:
+#   (১) remote_sha কি local_sha-এর ancestor? 아니면 force-push।
+#   (২) origin/main কি local_sha-এর ancestor? 아니면 stale tree (revert ঝুঁকি)।
+# বাইপাস: ALLOW_NON_FF=1 / ALLOW_STALE=1 / SKIP_PUSH_HISTORY_GUARD=1।
+# `main`/`master` এখানে দেখা হয় না — ওটা উপরের protected check-এর দায়িত্ব।
+if [ "${SKIP_PUSH_HISTORY_GUARD:-0}" != "1" ]; then
+    HISTORY_FLAGS=""
+    [ "${ALLOW_NON_FF:-0}" = "1" ] && HISTORY_FLAGS="$HISTORY_FLAGS --allow-non-ff"
+    [ "${ALLOW_STALE:-0}" = "1" ] && HISTORY_FLAGS="$HISTORY_FLAGS --allow-stale"
+    if ! command -v python3 >/dev/null 2>&1; then
+        echo "BLOCKED: python3 নেই — push-history guard চালানো যাচ্ছে না (fail-closed)।" >&2
+        echo "   সচেতন বাইপাস: SKIP_PUSH_HISTORY_GUARD=1 git push" >&2
+        exit 1
+    fi
+    # shellcheck disable=SC2086 -- intentional word splitting of the optional flags
+    if ! python3 scripts/ci/push_history_guard.py $HISTORY_FLAGS; then
+        echo "BLOCKED (#2080): ইতিহাস-ধ্বংস (force-push বা stale tree) — কিছুই push হয়নি।" >&2
+        exit 1
+    fi
+else
+    echo "⚠️ SKIP_PUSH_HISTORY_GUARD=1 — push-history গার্ড এড়ানো হলো (সচেতন সিদ্ধান্ত)।"
+fi
+
 # --- 0b. Opt-in auto-rebase on origin/main (Issue #996 P0.4) -----------------
 # বাংলা মন্তব্য: SUPREMEAI_AUTOREBASE=1 হলে push-এর আগে সর্বশেষ main-এ rebase —
 # conflict হলে fail-closed (push ব্লক)। DEFAULT OFF: Rule-7 persistent issue-

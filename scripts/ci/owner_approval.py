@@ -2,15 +2,17 @@
 """Owner-approval lane: out-of-queue hold, single bundle PR, release on owner Approve (#1420).
 
 বাংলা মন্তব্য — পুরো প্রবাহ:
-  0. `precheck` (PR আসামাত্র, full CI-র আগে): একই admin SSOT; লাগলে early hold।
+  0. `precheck` (PR আসামাত্র): একই admin SSOT — কিন্তু আর early hold নয় (মালিকের নিয়ম, ২০২৬-১২-০৭):
+     admin PR-ও আগে full CI + 🤖 AI review পায়, তারপর landing OWNER_REVIEW দিলে hold। শুধু একই head
+     আগেই hold-এ থাকলে (review হয়ে গেছে, owner-এর অপেক্ষা) hold থাকে; নতুন commit এলে পুরনো hold সরে।
   1. trusted-base guard OWNER_REVIEW দিলে `hold`: PR-এ `hold:owner-review`
      লেবেল (queue:needs-fix-এর মতো queue-এর বাইরে, rank নেই — বাকি queue চলে),
      কেন admin লাগবে তার তালিকা একটি মন্তব্যে, তারপর `bundle`।
   2. `bundle`: একাধিক অপেক্ষমাণ admin PR থাকলে সবচেয়ে পুরনোটায় বাকিগুলো fold
      (pr_queue_consolidation.fold_branch) → একটিই PR, একবার Approve।
   3. org owner PR-এর "Approve" বাটন চাপলে pr-queue-controller.yml → `approved`:
-     approver allowlist-এ আছে কি না দেখে লেবেল সরায় ও landing আবার চালায় (main সরে গেলে
-     নিজে update নয় — Rank-1 waker; শুধু Rank-1 PR-ই update হয়)।
+     approver allowlist-এ আছে কি না দেখে লেবেল সরায়; rerun নিজে নয় — Rank-1 waker: PR আসল Rank-1
+     হলেই update (base পুরোনো) বা শুধু landing (base বর্তমান), নইলে Rank 1-এর অপেক্ষা।
      merge-এর চূড়ান্ত কর্তৃপক্ষ তবুও trusted-base guard (owner_approval যাচাই)।
 এই স্ক্রিপ্ট কখনো merge করে না।
 """
@@ -23,6 +25,10 @@ import os
 import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
+
+# বাংলা (#2049): retired `queue:needs-fix` আর ক্যানন `hold:needs-fix` — SSOT থেকে একই অক্ষ।
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from label_github_io import canonical_labels as _canonical_labels, name_variants as _name_variants  # noqa: E402
 from typing import Any, Callable
 from urllib.parse import quote
 
@@ -43,18 +49,35 @@ else:
 NEEDS_OWNER_REVIEW = "hold:owner-review"
 CONSOLIDATED = "queue:consolidated"
 HOLD_MARKER = "<!-- owner-approval-hold -->"
+HOLD_HEAD_PREFIX = "<!-- owner-approval-hold-head:"
 CONFLICT_MARKER = "<!-- owner-bundle-conflict -->"
 PROVENANCE_MARKER = "<!-- owner-approval-provenance -->"
 # বাংলা: এগুলো থাকলে bundle-এ নেওয়া হয় না (নিজস্ব সমস্যা আগে মিটুক)।
-SKIP_LABELS = {"queue:needs-fix", "hold:ci-failed", "hold:needs-fix", "queue:blocked", "hold:fold-conflict", "queue:no-consolidate"}
+SKIP_LABELS = set(_canonical_labels(
+    "queue:needs-fix", "hold:ci-failed", "hold:needs-fix", "queue:blocked",
+    "hold:fold-conflict", "queue:no-consolidate",
+))
 LANDING_JOB = "PR Landing Decision"
+OWNER_HOLD_JOB = "Owner Review Hold (out of queue)"
+CI_FAILED = "hold:ci-failed"
 MAX_FOLDS = 5
 
 Gh = Callable[..., Any]
 
 
 def _labels(pr: dict) -> set[str]:
+    """PR-এর লেবেল — ফিল্ডে থাকা প্রতিটি নাম হুবহু।
+
+    বাংলা: এখানে canonicalize করি **না**, ইচ্ছাকৃত। যে প্রশ্নগুলো এই সেট দিয়ে
+    জিজ্ঞেস করা হয় ("hold আছে কি?"), তার উত্তর দিতে হবে ফিল্ডের সত্য দিয়ে —
+    নাম বদলে দিলে "না" বলে বসত, যদিও লেবেলটা PR-এ আছে।
+    """
     return {str(item.get("name")) for item in pr.get("labels") or [] if isinstance(item, dict)}
+
+
+def _has(pr: dict, label: str) -> bool:
+    """বাংলা: **যেকোনো** নামে থাকলেই সত্য — ক্যানন হোক বা retired ভাইব্রেট।"""
+    return bool(_labels(pr) & set(_name_variants(label)))
 
 
 def _upsert_comment(repo: str, number: int, marker: str, body: str, api: Gh) -> None:
@@ -66,13 +89,14 @@ def _upsert_comment(repo: str, number: int, marker: str, body: str, api: Gh) -> 
         api("-X", "POST", f"repos/{repo}/issues/{number}/comments", payload={"body": body})
 
 
-def hold_comment(reasons: list[str], approvers: set[str], *, early: bool = False) -> str:
+def hold_comment(reasons: list[str], approvers: set[str], *, early: bool = False, head_sha: str = "") -> str:
     lines = "\n".join(f"- `{reason}`" for reason in reasons) or "- (advisor hold — বিস্তারিত run summary-তে)"
     names = ", ".join(f"@{name}" for name in sorted(approvers)) or "(config/owner_approvers.json খালি)"
     # বাংলা: early = PR আসামাত্র (full CI-র আগে) hold; Approve-এর পর queue-তে ফিরে Rank-1 হলে একবার full CI।
     status = ("Full CI এখনো চালানো হয়নি — Approve-এর পর Rank-1 হলে একবারই চলবে, সবুজ হলে merge।"
-              if early else "CI সবুজ।")
-    return (f"{HOLD_MARKER}\n### 🔐 Admin approval দরকার — PR queue-এর বাইরে রাখা হলো\n\n"
+              if early else "CI সবুজ। 🤖 **AI PR Review** কমেন্টটি (এই PR-এ) পড়ে সিদ্ধান্ত নিন — Approve অথবা Close।")
+    head = f"{HOLD_HEAD_PREFIX}{head_sha} -->\n" if head_sha else ""
+    return (f"{HOLD_MARKER}\n{head}### 🔐 Admin approval দরকার — PR queue-এর বাইরে রাখা হলো\n\n"
             f"{status} এই পরিবর্তনগুলো admin-critical (#1420 নীতি):\n{lines}\n\n"
             f"**করণীয়:** নিচের যেকোনো org owner PR-এর **Files changed → Review changes → Approve** চাপুন: {names}\n"
             "Approve-এর পর PR নিজে থেকেই queue-তে ফিরে merge হবে। অনুমোদিত admin-sensitive পরিবর্তন একই থাকলে আবার Approve লাগবে না; নতুন sensitive পরিবর্তনে লাগবে।\n"
@@ -80,12 +104,20 @@ def hold_comment(reasons: list[str], approvers: set[str], *, early: bool = False
 
 
 def _delete_label(api: Gh, repo: str, number: int, label: str) -> None:
-    """Delete a PR label idempotently: ignore 404 (already absent), re-raise real errors."""
-    try:
-        api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{quote(label, safe='')}")
-    except GitHubAPIError as exc:
-        if "status=404" not in str(exc):
-            raise
+    """PR থেকে লেবেল মোছা — **তার সব নামসহ**, 404 উপেক্ষা করে, আসল এরর আবার তোলে।
+
+    বাংলা: শুধু ক্যানন নাম মোছা যথেষ্ট নয়। ফিল্ডে যদি পুরনো নাম
+    (`queue:needs-owner-review`) বসে থাকে, তবে নতুন commit-এ hold সরানোর পরও সেটা
+    থেকে যায় — আর landing guard তখনো "hold আছে" দেখে, বা আরও খারাপ: লেবেল-তালিকা
+    থেকে পরের বার কেউ আবার পুরনো নামটাই বেছে নেয় (#2049)। তাই একই অর্থের প্রতিটি
+    নাম একসাথে সাফ করি।
+    """
+    for variant in _name_variants(label):
+        try:
+            api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{quote(variant, safe='')}")
+        except GitHubAPIError as exc:
+            if "status=404" not in str(exc):
+                raise
 
 
 def hold(repo: str, number: int, reasons: list[str], *, api: Gh = gh, folder: Callable[..., str] | None = None,
@@ -93,16 +125,47 @@ def hold(repo: str, number: int, reasons: list[str], *, api: Gh = gh, folder: Ca
     pr = api(f"repos/{repo}/pulls/{number}")
     if pr.get("state") != "open":
         return {"held": False, "reason": "pr_not_open"}
+    approver = _current_approver(repo, number, pr, api)
+    if approver:
+        # বাংলা (মালিকের নিয়ম, ২০২৬-১২-১০): landing-এর পরে কিন্তু hold-এর আগে Approve এসে গেলে আবার hold নয় —
+        # একই/অনুমোদিত admin-sensitive পরিবর্তনে approval বহাল। run শেষে completion-wake শুধু landing আবার
+        # চালায় (approval এবার পড়ে AUTO_MERGE); নতুন sensitive পরিবর্তন থাকলে guard approver দেয় না → hold।
+        print(f"::notice::#{number} already approved by {approver} — no owner hold; landing re-runs at Rank 1.")
+        return {"held": False, "reason": "already_approved", "approved_by": approver}
     # বাংলা (#996): owner-hold আগে লিখি; publication failure কখনো অদৃশ্য held-success নয়।
     # API writes required; rank cleanup ব্যর্থ হলেও hold-label থাকায় queue fail-closed থাকে।
-    if NEEDS_OWNER_REVIEW not in _labels(pr):
+    if not _has(pr, NEEDS_OWNER_REVIEW):
         api("-X", "POST", f"repos/{repo}/issues/{number}/labels", payload={"labels": [NEEDS_OWNER_REVIEW]})
     for label in _labels(pr):
         if label.startswith("queue:rank-"):
             _delete_label(api, repo, number, label)
     allowed, _ = guard.load_owner_approvers()
-    _upsert_comment(repo, number, HOLD_MARKER, hold_comment(reasons, allowed, early=early), api)
+    # বাংলা: PR author নিজের PR Approve করতে পারে না — তাকে "করণীয়" তালিকায় রাখা বিভ্রান্তিকর।
+    author = str((pr.get("user") or {}).get("login") or "").lower()
+    head_sha = str((pr.get("head") or {}).get("sha") or "")
+    _upsert_comment(repo, number, HOLD_MARKER,
+                    hold_comment(reasons, allowed - {author}, early=early, head_sha=head_sha), api)
     return {"held": True, "bundle": bundle(repo, api=api, folder=folder) if do_bundle else None}
+
+
+def _current_approver(repo: str, number: int, pr: dict, api: Gh) -> str | None:
+    """বাংলা: বর্তমান head-এ trusted guard-এর verified owner approval (provenance-সহ) — না পেলে/প্রমাণ
+    অনুপলব্ধ হলে None (fail-closed: তখন hold-ই হয়)।"""
+    try:
+        head_sha, base_sha = pr["head"]["sha"], pr["base"]["sha"]
+        files = guard._changed_files(f"repos/{repo}/pulls/{number}", pr.get("changed_files"), api)
+        return guard.owner_approval(pr, files, repo=repo, head_sha=head_sha, base_sha=base_sha, api=api) or None
+    except Exception as exc:  # noqa: BLE001 - any evidence failure means "not approved", never a bypass
+        print(f"::notice::approval evidence unavailable for #{number} ({type(exc).__name__}); holding.")
+        return None
+
+
+def held_for_head(repo: str, number: int, head_sha: str, api: Gh) -> bool:
+    """বাংলা: সর্বশেষ hold-মন্তব্য কি ঠিক এই head-এর জন্য? হ্যাঁ = CI+review হয়ে গেছে, owner-এর অপেক্ষা —
+    hold রাখো (একই head-এ rerun-এ hold সরালে queue ↔ hold লুপ হতো)। পুরনো/marker-হীন মন্তব্য = না।"""
+    comments = api(f"repos/{repo}/issues/{number}/comments?per_page=100") or []
+    holds = [str(c.get("body") or "") for c in comments if HOLD_MARKER in str(c.get("body") or "")]
+    return bool(head_sha) and bool(holds) and f"{HOLD_HEAD_PREFIX}{head_sha} -->" in holds[-1]
 
 
 def precheck(repo: str, number: int, *, api: Gh = gh) -> dict:
@@ -123,7 +186,7 @@ def precheck(repo: str, number: int, *, api: Gh = gh) -> dict:
     if guard.is_unverified_bridge_pr(pr):
         reasons.append("bridge_submitter_unverified")
     if not reasons:
-        if NEEDS_OWNER_REVIEW in _labels(pr):
+        if _has(pr, NEEDS_OWNER_REVIEW):
             _delete_label(api, repo, number, NEEDS_OWNER_REVIEW)
         return {"admin": False, "held": False}
     approver = guard.owner_approval(pr, files, repo=repo, head_sha=head_sha, base_sha=base_sha, api=api)
@@ -133,7 +196,7 @@ def precheck(repo: str, number: int, *, api: Gh = gh) -> dict:
                 or (current.get("base") or {}).get("sha") != base_sha or current.get("state") != "open"):
             raise RuntimeError("approval_candidate_changed")
         # বাংলা: একই-PR পুরোনো verified approval হলেও stale owner label সরাতে হবে।
-        if NEEDS_OWNER_REVIEW in _labels(pr):
+        if _has(pr, NEEDS_OWNER_REVIEW):
             _delete_label(api, repo, number, NEEDS_OWNER_REVIEW)
         if " via " in approver:
             # বাংলা: public বা bundle-source verified approval-এর provenance স্পষ্ট রাখি।
@@ -142,8 +205,13 @@ def precheck(repo: str, number: int, *, api: Gh = gh) -> dict:
                 "বর্তমান admin-sensitive পরিবর্তন আগের owner-অনুমোদিত source-এর সাথে মিলেছে "
                 "(প্রযোজ্য diff/blob provenance যাচাই হয়েছে) — আবার Approve নয়; নতুন commit-এ পুনর্যাচাই হবে।"), api)
         return {"admin": True, "held": False, "approved_by": approver}
-    result = hold(repo, number, reasons, api=api, early=True, do_bundle=False)
-    return {"admin": True, "held": bool(result.get("held")), "reasons": reasons}
+    if _has(pr, NEEDS_OWNER_REVIEW):
+        if held_for_head(repo, number, head_sha, api):
+            return {"admin": True, "held": True, "reasons": reasons, "reason": "awaiting_owner_review_same_head"}
+        # বাংলা: নতুন commit — আগের review/hold বাসি; CI + AI review আবার চলুক, শেষে landing আবার hold দেবে।
+        _delete_label(api, repo, number, NEEDS_OWNER_REVIEW)
+    # বাংলা (মালিকের নিয়ম): শুরুতে hold নয় — full CI + AI review আগে; landing guard OWNER_REVIEW দিলে তখন hold।
+    return {"admin": True, "held": False, "reasons": reasons, "reason": "hold_after_ci_and_review"}
 
 
 def bundle_candidates(repo: str, api: Gh) -> list[dict]:
@@ -200,7 +268,19 @@ def bundle(repo: str, *, api: Gh = gh, folder: Callable[..., str] | None = None,
         if result in {"merged", "noop"}:
             labels = sorted((_labels(pr) - {NEEDS_OWNER_REVIEW}) | {CONSOLIDATED})
             labels = [label for label in labels if not label.startswith("queue:rank-")]
-            api("-X", "PUT", f"repos/{repo}/issues/{number}/labels", payload={"labels": labels}, check=False)
+            # বাংলা (#2110): আগে `check=False` — লেবেল সেট করতে না পারলে (403) PR
+            # বন্ধ হয়ে যেত অথচ `hold:owner-review`/rank লেবেল থেকে যেত, আর কেউ
+            # জানত না। এখন ব্যর্থতা তুলি; fold-লুপের অন্য follower-রা চলবে
+            # (`report["error"]`-এ ওই PR-এর নাম থাকবে), নীরব অর্ধেক-অবস্থা নয়।
+            try:
+                api("-X", "PUT", f"repos/{repo}/issues/{number}/labels",
+                    payload={"labels": labels})
+            except GitHubAPIError as exc:
+                print(f"::warning::#{number} folded into #{host['number']} but its labels "
+                      f"could not be set ({exc}) — owner-review hold may linger.",
+                      file=sys.stderr)
+                report["error"].append(number)
+                continue
             api("-X", "POST", f"repos/{repo}/issues/{number}/comments", check=False, payload={
                 "body": f"🔀 Admin-approval bundle: এই PR #{host['number']}-এ fold হলো — সেখানে একবার Approve-ই যথেষ্ট।"})
             api("-X", "PATCH", f"repos/{repo}/pulls/{number}", payload={"state": "closed"}, check=False)
@@ -220,21 +300,6 @@ def bundle(repo: str, *, api: Gh = gh, folder: Callable[..., str] | None = None,
     return report
 
 
-def _rerun_landing(repo: str, head_sha: str, api: Gh) -> bool:
-    runs = api(f"repos/{repo}/actions/workflows/unified-pipeline.yml/runs?head_sha={head_sha}&event=pull_request&per_page=5",
-               check=False) or {}
-    for run in runs.get("workflow_runs") or []:
-        jobs = api(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100", check=False) or {}
-        for job in jobs.get("jobs") or []:
-            if job.get("name") == LANDING_JOB and job.get("status") == "completed":
-                if job.get("conclusion") == "skipped":
-                    # বাংলা: early hold-এর হালকা (WAITING) run — landing একা rerun করলে আবার skip হয়;
-                    # পুরো run rerun → live queue-check: Rank-1 হলে full CI, নইলে WAITING (পরে auto-wake)।
-                    return api("-X", "POST", f"repos/{repo}/actions/runs/{run['id']}/rerun", check=False) is not None
-                return api("-X", "POST", f"repos/{repo}/actions/jobs/{job['id']}/rerun", check=False) is not None
-    return False
-
-
 def _wake_rank1(repo: str) -> bool:
     """বাংলা: trusted main-এর Rank-1 waker — approved PR যদি এখন Rank-1 হয় তবেই update/rerun হয়;
     নইলে কিছু নয় (নিজের পালায় queue-advance / main-push auto-update জাগাবে)।"""
@@ -247,8 +312,28 @@ def _wake_rank1(repo: str) -> bool:
     return done.returncode == 0
 
 
+def _only_hold_publication_failed(repo: str, pr: dict, api: Gh) -> bool:
+    """বাংলা: বর্তমান head-এ একমাত্র লাল check `Owner Review Hold` আর landing সবুজ — অর্থাৎ CI pass, শুধু hold
+    লেখা ব্যর্থ। প্রমাণ না পেলে False (fail-closed)।"""
+    sha = str((pr.get("head") or {}).get("sha") or "")
+    data = api(f"repos/{repo}/commits/{sha}/check-runs?per_page=100", check=False) if sha else None
+    runs = [r for r in (data or {}).get("check_runs") or [] if isinstance(r, dict)]
+    failed = {r.get("name") for r in runs if r.get("conclusion") in {"failure", "timed_out", "cancelled", "action_required"}}
+    landed = any(r.get("name") == LANDING_JOB and r.get("conclusion") == "success" for r in runs)
+    return bool(runs) and landed and failed == {OWNER_HOLD_JOB}
+
+
+def _no_wake(_repo: str) -> bool:
+    """বাংলা: wake এই job-এ নয় — পরের queue-sync job (lock-এর ভেতরে) করে।"""
+    return False
+
+
 def approved(repo: str, number: int, reviewer: str, *, api: Gh = gh,
-             waker: Callable[[str], bool] = _wake_rank1) -> dict:
+             waker: Callable[[str], bool] = _wake_rank1, wake: bool = True) -> dict:
+    # বাংলা (approval-loss fix): `wake=False` — release job শুধু hold সরায় (per-PR group, global lock-এর বাইরে);
+    # Rank-1 wake + rank-label ফেরানো আলাদা `queue-sync-after-approval` job-এ, `pr-queue-refresh` lock-এর ভেতরে।
+    if not wake:
+        waker = _no_wake
     allowed, never = guard.load_owner_approvers()
     pr = api(f"repos/{repo}/pulls/{number}")
     login = reviewer.lower()
@@ -256,31 +341,72 @@ def approved(repo: str, number: int, reviewer: str, *, api: Gh = gh,
     if login not in allowed or login in never or login == author:
         print(f"::notice::{reviewer} is not an allowlisted org owner for this PR; approval ignored.")
         return {"released": False, "reason": "not_an_owner_approver"}
-    if pr.get("state") != "open" or NEEDS_OWNER_REVIEW not in _labels(pr):
+    if pr.get("state") != "open":
         return {"released": False, "reason": "no_owner_hold"}
+    if not _has(pr, NEEDS_OWNER_REVIEW):
+        if CI_FAILED in _labels(pr) and _only_hold_publication_failed(repo, pr, api):
+            # বাংলা (#2057): hold job নিজেই ব্যর্থ (label/comment লেখা হয়নি) → sync `hold:ci-failed` দিল, আর
+            # Approve কিছুই ছাড়াতে পারত না। CI-র বাকি সব সবুজ, তাই owner-এর Approve এই ব্যর্থতাকেও ছাড়ায়।
+            _delete_label(api, repo, number, CI_FAILED)
+            action = "queue_sync" if not wake else ("wake_rank1" if waker(repo) else "await_queue")
+            api("-X", "POST", f"repos/{repo}/issues/{number}/comments", check=False, payload={
+                "body": f"✅ @{reviewer} (org owner) Approve করেছেন — owner-hold publication ব্যর্থ হয়েছিল (CI বাকি সব সবুজ); "
+                        f"hold:ci-failed উঠল, PR queue-তে ফিরল (`{action}`)।"})
+            return {"released": True, "action": action, "reason": "hold_publication_failed"}
+        if not _drop_ai_value_hold(repo, number, pr, api):
+            return {"released": False, "reason": "no_owner_hold"}
+        action = "queue_sync" if not wake else ("wake_rank1" if waker(repo) else "await_queue")
+        api("-X", "POST", f"repos/{repo}/issues/{number}/comments", check=False, payload={
+            "body": f"✅ @{reviewer} (org owner) Approve করেছেন — AI low-value hold উঠল, PR queue-তে ফিরল (`{action}`)।"})
+        return {"released": True, "action": action, "reason": "ai_low_value_override"}
     _delete_label(api, repo, number, NEEDS_OWNER_REVIEW)
-    main_sha = (api(f"repos/{repo}/git/ref/heads/main").get("object") or {}).get("sha")
-    head_sha = pr["head"]["sha"]
-    if pr["base"]["sha"] != main_sha or pr.get("mergeable_state") == "behind":
-        # বাংলা (মালিকের নিয়ম, ২০২৬-১২-০৩): শুধু Rank-1 PR update হয়। তাই এখানে সরাসরি update-branch নয় —
-        # Rank-1 waker চালাই: এই PR এখন Rank-1 হলে সেটাই update করে (full CI), নইলে PR নিজের পালার অপেক্ষায়।
-        action = "wake_rank1" if waker(repo) else "await_queue"
-    else:
-        action = "rerun_landing" if _rerun_landing(repo, head_sha, api) else "await_next_ci"
+    _drop_ai_value_hold(repo, number, pr, api)  # বাংলা: একই Approve দুই hold-ই ছাড়ে
+    # বাংলা (মালিকের নিয়ম, ২০২৬-১২-১০): CI pass করা PR approval বা rank-এর অপেক্ষায় থাকলে Rank 1 না হওয়া পর্যন্ত
+    # কোনো rerun নয়। তাই এখানে সরাসরি rerun/update নয় — শুধু Rank-1 waker: এই PR এখন আসল Rank-1 হলে
+    # base পুরোনো → update-branch (full CI), base বর্তমান → শুধু landing job; Rank-1 না হলে কিছুই নয়, পরে
+    # `queue:rank-1` label পেলে labeled-wake (queue_landing_hold) শুধু landing চালায়।
+    action = "queue_sync" if not wake else ("wake_rank1" if waker(repo) else "await_queue")
     api("-X", "POST", f"repos/{repo}/issues/{number}/comments", check=False, payload={
         "body": f"✅ @{reviewer} (org owner) Approve করেছেন — admin hold উঠল, PR queue-তে ফিরল (`{action}`)।"})
     return {"released": True, "action": action}
 
 
+def _drop_ai_value_hold(repo: str, number: int, pr: dict, api: Gh) -> bool:
+    """বাংলা (owner, ১২-১১): AI উপকার <৪০-এর hold — owner Approve = override (একই diff-এ AI আর দেয় না)।
+
+    শুধু মার্কার `ai:low-value` থাকলে (= AI-র দেওয়া) `hold:needs-fix` সরে; মানুষের দেওয়া hold অক্ষত।
+    """
+    try:
+        from . import ai_value_hold as value_hold
+    except ImportError:
+        import ai_value_hold as value_hold  # type: ignore[no-redef]
+    if value_hold.MARKER_LABEL not in _labels(pr):
+        return False
+    _delete_label(api, repo, number, value_hold.MARKER_LABEL)
+    _delete_label(api, repo, number, value_hold.LABEL)
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["hold", "bundle", "approved", "precheck"])
+    parser.add_argument("command", choices=["hold", "bundle", "approved", "precheck", "reconcile"])
     parser.add_argument("--repo", default=os.getenv("GITHUB_REPOSITORY", guard.REPO))
     parser.add_argument("--pr", type=int)
     parser.add_argument("--reviewer", default=os.getenv("REVIEWER", ""))
+    parser.add_argument("--no-bundle", action="store_true", help="hold only (fallback-token retry: no bundle push)")
+    parser.add_argument("--no-wake", action="store_true",
+                        help="approved: release only; the locked queue-sync job wakes Rank-1")
+    parser.add_argument("--wake", action="store_true", help="reconcile: always run the Rank-1 waker")
     args = parser.parse_args(argv)
     if args.command == "bundle":
         print(json.dumps(bundle(args.repo)))
+        return 0
+    if args.command == "reconcile":
+        try:  # বাংলা: আলাদা module (source-size budget); lazy import — চক্র নয়
+            from .owner_approval_reconcile import reconcile
+        except ImportError:
+            from owner_approval_reconcile import reconcile  # type: ignore[no-redef]
+        print(json.dumps(reconcile(args.repo, wake=args.wake)))
         return 0
     if not args.pr:
         parser.error("--pr is required")
@@ -307,9 +433,16 @@ def main(argv: list[str] | None = None) -> int:
             reasons = []
         if not reasons and os.getenv("HOLD_REASON") and os.getenv("HOLD_REASON") != "owner_approval_required":
             reasons = [os.environ["HOLD_REASON"]]
-        print(json.dumps(hold(args.repo, args.pr, [str(r) for r in reasons])))
+        try:
+            result = hold(args.repo, args.pr, [str(r) for r in reasons], do_bundle=not args.no_bundle)
+        except Exception as exc:  # noqa: BLE001 - surfaced as an annotation, still fail-closed (exit 1)
+            # বাংলা (#2057/#2055): আগে traceback শুধু job log-এ — annotation-এ শুধু "exit code 1", কারণ অদৃশ্য।
+            # এখন operation+HTTP status annotation-এ (token/response নয়); workflow fallback token-এ একবার চেষ্টা করে।
+            print(f"::error::Owner hold publication failed ({type(exc).__name__}: {exc}); PR not labelled.")
+            return 1
+        print(json.dumps(result))
         return 0
-    print(json.dumps(approved(args.repo, args.pr, args.reviewer)))
+    print(json.dumps(approved(args.repo, args.pr, args.reviewer, wake=not args.no_wake)))
     return 0
 
 

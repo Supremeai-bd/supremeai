@@ -6,10 +6,13 @@ import os
 import subprocess
 from pathlib import Path
 
+import sys
 import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tests" / "ci"))  # nightly_ops_support
+from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
 
 
 @pytest.mark.parametrize('mode,all_targets,expected', [
@@ -60,7 +63,7 @@ def test_full_audit_root_resolves_to_repository():
 
 
 def test_customer_e2e_fails_closed_when_surface_or_credentials_missing():
-    workflow = yaml.safe_load((ROOT / '.github/workflows/ops-maintenance.yml').read_text())
+    workflow = nightly_workflow()
     steps = workflow['jobs']['e2e-customer']['steps']
     surface = next(s for s in steps if s.get('name') == 'Require customer E2E test surface')
     assert 'qa/playwright.config.qa.ts' in surface['run'] and 'exit 1' in surface['run']
@@ -72,7 +75,7 @@ def test_customer_e2e_fails_closed_when_surface_or_credentials_missing():
 
 
 def test_roster_preserves_process_exit_and_surfaces_failures():
-    workflow = yaml.safe_load((ROOT / '.github/workflows/ops-maintenance.yml').read_text())
+    workflow = nightly_workflow()
     steps = next(job['steps'] for job in workflow['jobs'].values() if any(s.get('name') == 'Run every guard' for s in job.get('steps', [])))
     run = next(s['run'] for s in steps if s.get('name') == 'Run every guard')
     assert 'roster_rc=$?' in run and '[ "$roster_rc" -ne 0 ]' in run
@@ -80,7 +83,7 @@ def test_roster_preserves_process_exit_and_surfaces_failures():
 
 
 def test_dependency_scan_uses_studio_package_manager_not_a_hardcoded_version():
-    workflow = yaml.safe_load((ROOT / '.github/workflows/ops-maintenance.yml').read_text())
+    workflow = nightly_workflow()
     steps = workflow['jobs']['dependency-scan']['steps']
     setup = next(step for step in steps if step.get('uses', '').startswith('pnpm/action-setup@'))
     assert setup['if'] == "steps.check_studio.outputs.present == 'true'"

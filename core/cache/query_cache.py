@@ -20,7 +20,7 @@ import hashlib
 import json
 import warnings
 from collections.abc import Awaitable, Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import wraps
 from typing import Any
 
@@ -200,7 +200,7 @@ class QueryCache:
 
             data = {
                 "result": result,
-                "cached_at": datetime.utcnow().isoformat(),
+                "cached_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
                 "ttl": ttl,
                 "metadata": metadata or {},
             }
@@ -333,7 +333,7 @@ def get_cache() -> QueryCache:
         _global_cache = QueryCache(redis_url=redis_url, enabled=enabled)
     warnings.warn(
         "core.cache.query_cache প্রোডাকশনে ব্যবহার-বিরত (0 consumer, #1487) — "
-        "core.intelligent_cache.get_cache() ব্যবহার করুন",
+        "core.cache.intelligent_cache.get_cache() ব্যবহার করুন",
         DeprecationWarning,
         stacklevel=2,
     )

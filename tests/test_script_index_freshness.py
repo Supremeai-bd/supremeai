@@ -90,7 +90,8 @@ class TestScriptIndexFreshness(unittest.TestCase):
                 timeout=120,
             )
             self.assertEqual(
-                r.returncode, 0,
+                r.returncode,
+                0,
                 "untracked stray poisoned the inventory — generator must be "
                 f"tracked-only:\n{r.stdout}\n{r.stderr}",
             )
@@ -139,7 +140,9 @@ class TestScriptIndexFreshness(unittest.TestCase):
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
                 ok, errs = dpg.run_step1_syntax(None)
-            self.assertTrue(ok, f"Step 1 must warn-only on stale index, got errors: {errs[:5]}")
+            self.assertTrue(
+                ok, f"Step 1 must warn-only on stale index, got errors: {errs[:5]}"
+            )
             self.assertFalse(
                 any("STALE" in e for e in errs),
                 f"expected no STALE blocker error, got: {errs[:5]}",
@@ -147,6 +150,14 @@ class TestScriptIndexFreshness(unittest.TestCase):
             out = buf.getvalue()
             self.assertIn("WARN:", out)
             self.assertIn("STALE", out)
+            # অডিট ২০২৬-১২-০৯: আগের হিন্টটি ("PR শাখায় index commit করবেন না") ভুল
+            # ছিল — `run_all_guards.py` প্রতিটি PR-এ `--check` চালায়, তাই নতুন
+            # স্ক্রিপ্টে index পুরনো থাকলে গার্ড সবসময় লাল হত, আর "commit করো না"
+            # পরামর্শটি সেই লাল ঠিক করার কোনো পথই দিত না। এখন হিন্টটি regenerate +
+            # commit-ই বলে, আর `--check-committed`-কে আলাদা (main/HEAD-ভিত্তিক)
+            # স্তর হিসেবে চিহ্নিত করে।
+            self.assertIn("Regenerate and commit scripts/ops/_INDEX.md", out)
+            self.assertNotIn("do NOT commit", out)
         finally:
             INDEX.write_text(original, encoding="utf-8")
 
@@ -158,9 +169,37 @@ class TestScriptIndexFreshness(unittest.TestCase):
         finally:
             sys.path.pop(0)
         ok, errs = dpg.run_step1_syntax([PREFLIGHT])
-        self.assertTrue(ok, f"self-test fixture path must stay deterministic: {errs[:5]}")
+        self.assertTrue(
+            ok, f"self-test fixture path must stay deterministic: {errs[:5]}"
+        )
+
+    def _guard_against_workspace_clobber(self, test_name: str) -> None:
+        """committed-layer টেস্টগুলো মূল checkout-এ index লিখে ফেলে — সেটি আটকাও।
+
+        বাংলা (অডিট ২০২৬-১২-০৯): এই টেস্টগুলো `--shared` ক্লোনে চলে ঠিকই, কিন্তু
+        compose/regen ধাপে ডিফল্ট আউটপুট-পাথ ব্যবহার হলে **আসল repo-র**
+        `scripts/ops/_INDEX.md` timestamp বদলে যায় → পুরো স্যুট রানের পরে ট্রি
+        নোংরা, আর পরের `--check` মিথ্যা-লাল। এখন clobber ধরা পড়লে স্পষ্ট বার্তা।
+        """
+        import hashlib
+
+        digest = hashlib.sha256(INDEX.read_bytes()).hexdigest()
+        self.addCleanup(self._assert_index_unchanged, digest, test_name)
+
+    def _assert_index_unchanged(self, digest: str, test_name: str) -> None:
+        import hashlib
+
+        now = hashlib.sha256(INDEX.read_bytes()).hexdigest()
+        self.assertEqual(
+            now,
+            digest,
+            f"{test_name} rewrote the real checkout's {INDEX} — it must operate on the clone only",
+        )
 
     def test_check_committed_gate_passes_on_fresh_repo(self):
+        self._guard_against_workspace_clobber(
+            "test_check_committed_gate_passes_on_fresh_repo"
+        )
         """#4471: --check-committed exits 0 when HEAD's index matches the regen."""
         r = subprocess.run(
             [sys.executable, str(GENERATOR), "--check-committed"],
@@ -172,7 +211,8 @@ class TestScriptIndexFreshness(unittest.TestCase):
             timeout=120,
         )
         self.assertEqual(
-            r.returncode, 0,
+            r.returncode,
+            0,
             f"committed index stale — regenerate and commit it:\n{r.stdout}\n{r.stderr}",
         )
 
@@ -186,6 +226,9 @@ class TestScriptIndexFreshness(unittest.TestCase):
         )
 
     def test_committed_gate_fails_closed_on_stale_head(self):
+        self._guard_against_workspace_clobber(
+            "test_committed_gate_fails_closed_on_stale_head"
+        )
         """#4471 class-kill pin: a stale COMMITTED index must fail --check-committed.
 
         The ordering hole (regen-first CI step mutates the runner's workspace
@@ -234,16 +277,27 @@ class TestScriptIndexFreshness(unittest.TestCase):
                 errors="replace",
                 timeout=120,
             )
-            self.assertEqual(fresh.returncode, 0,
-                             f"clone baseline must be green: {fresh.stdout}\n{fresh.stderr}")
+            self.assertEqual(
+                fresh.returncode,
+                0,
+                f"clone baseline must be green: {fresh.stdout}\n{fresh.stderr}",
+            )
             original = index_in_clone.read_text(encoding="utf-8")
             index_in_clone.write_text(
                 original + "\n<!-- #4471 test tamper: stale-at-HEAD marker -->\n",
                 encoding="utf-8",
             )
             commit = subprocess.run(
-                ["git", "-c", "user.name=gate-pin", "-c", "user.email=gate-pin@test",
-                 "commit", "-aqm", "#4471 pin: stale committed index"],
+                [
+                    "git",
+                    "-c",
+                    "user.name=gate-pin",
+                    "-c",
+                    "user.email=gate-pin@test",
+                    "commit",
+                    "-aqm",
+                    "#4471 pin: stale committed index",
+                ],
                 cwd=clone,
                 capture_output=True,
                 text=True,
@@ -251,7 +305,9 @@ class TestScriptIndexFreshness(unittest.TestCase):
                 errors="replace",
                 timeout=120,
             )
-            self.assertEqual(commit.returncode, 0, f"commit failed: {commit.stderr[:300]}")
+            self.assertEqual(
+                commit.returncode, 0, f"commit failed: {commit.stderr[:300]}"
+            )
             stale = subprocess.run(
                 [sys.executable, str(gen_in_clone), "--check-committed"],
                 cwd=clone,
@@ -262,11 +318,13 @@ class TestScriptIndexFreshness(unittest.TestCase):
                 timeout=120,
             )
             self.assertEqual(
-                stale.returncode, 1,
+                stale.returncode,
+                1,
                 "--check-committed passed despite a stale committed index at HEAD "
                 f"(ordering hole reopened):\n{stale.stdout}\n{stale.stderr}",
             )
             self.assertIn("STALE", stale.stdout + stale.stderr)
+            self.assertIn("Regenerate and commit scripts/ops/_INDEX.md", stale.stdout)
 
     def test_check_fails_closed_on_stale_hand_refs(self):
         """Prune-wave residue class (2026-11-02): a hand block referencing a
@@ -298,7 +356,8 @@ class TestScriptIndexFreshness(unittest.TestCase):
                 timeout=120,
             )
             self.assertEqual(
-                r.returncode, 1,
+                r.returncode,
+                1,
                 "--check passed despite a hand block referencing a pruned path "
                 f"(fail-closed class reopened):\n{r.stdout}\n{r.stderr}",
             )
@@ -329,7 +388,8 @@ class TestScriptIndexFreshness(unittest.TestCase):
                 timeout=180,
             )
             self.assertEqual(
-                r.returncode, 0,
+                r.returncode,
+                0,
                 f"regen mode must not fail on stale hand refs: {r.stdout}\n{r.stderr}",
             )
             self.assertIn("STALE HAND SECTION", r.stderr)

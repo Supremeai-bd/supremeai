@@ -100,10 +100,37 @@ GUARDS: list[list[str]] = [
     # Architecture reachability from live entrypoints (import-graph, not a list).
     ["python", "scripts/ci/architecture_gap_guardian.py", "--self-test"],
     ["python", "scripts/ci/architecture_gap_guardian.py", "--check"],
+    # অডিট ২০২৬-১২-০৯ (P0-১): তিন ম্যানিফেস্টের সমতা + অঘোষিত আমদানির র্যাচেট।
+    # প্রোডাকশন ইমেজ শুধু core/requirements.lock ইনস্টল করে; pyproject-এ ঘোষিত
+    # ৪৫টি ডিপ সেখানে না থাকায় ইমেজে ফিচার হারিয়েছিল (৩টি রাউটার নীরবে ড্রপ)।
+    # এই গার্ড ফাঁকটা আর বাড়তে দেবে না — ঋণ কেবল কমতে পারে।
+    ["python", "scripts/ci/manifest_parity_guard.py", "--self-test"],
+    ["python", "scripts/ci/manifest_parity_guard.py", "--check"],
+    # বাংলা (#2049): এক SSOT (`config/labels.yml`) — generated ফাইল পুরনো হলে বা guard
+    # নিজে ভুল হলে এখানেই ধরা পড়বে। লাইভ `--check` আলাদা লেনে (নেটওয়ার্ক লাগে),
+    # nightly reconciliation-এ; এখানে hermetic দুটোই।
+    ["python", "scripts/ci/generate_label_policy.py", "--check"],
+    ["python", "scripts/ci/label_invariant_guard.py", "--self-test"],
+    ["python", "scripts/ci/label_migrate.py", "--self-test"],
+    # বাংলা (#2049): "অবাস্তব লেবেল" ধরার আসল পরীক্ষা — ঘোষিত কিন্তু কোথাও অব্যবহৃত
+    # লেবেল থাকলে ফেল। নেটওয়ার্ক লাগে না (লাইভ-গণনা টেস্টে বাদ)।
+    ["python", "scripts/ci/label_usage_audit.py", "--unused"],
+    # বাংলা (#2049): "ক্যানন পড়ো, retired ভুলে যাও" — hold-শর্তে দুই নামই থাকতেই হবে।
+    ["python", "scripts/ci/label_read_completeness_guard.py", "--check"],
+    # বাংলা (#2080): committed `core/openapi.json` কোডের চেয়ে পিছিয়ে পড়লে ধরা পড়বে।
+    # আগে `validate_openapi.py` কোথাও CI-তে চলত না, তাই ২৭৭টি operation নিখোঁজ ছিল।
+    ["python", "scripts/ci/openapi_spec_parity_guard.py", "--self-test"],
+    ["python", "scripts/ci/openapi_spec_parity_guard.py", "--check"],
+    ["python", "scripts/ci/hoppscotch_parity_guard.py", "--check"],
     ["python", "scripts/ci/radar_index_freshness_guard.py", "--check"],
     ["python", "scripts/ci/verdict_plane_age_guard.py", "--self-test"],
     ["python", "scripts/agents/check_loop_contract_parity.py"],
     ["python", "scripts/ci/test_parity_guard.py"],
+    # Self-adapting meta-audit engine (2026-12): audits the auditors —
+    # discovers orphan tests / stale inventories from the live tree and
+    # gates CI on dead-test imports (stale paths surface as ::warning
+    # advisories). ~9 s, stdlib-only, --check is flag-classified fast.
+    ["python", "scripts/lib/codebase_introspect.py", "--check"],
     ["python", "scripts/ci/skill_conformance_guard.py", "--self-test"],
     ["python", "scripts/ci/skill_conformance_guard.py", "--check"],
     ["python", "scripts/ci/ghost_host_guard.py", "--self-test"],
@@ -204,6 +231,14 @@ GUARDS: list[list[str]] = [
     # roster never ran it (82 pre-existing hosts made a hard gate red). Now a
     # shrink-only per-file ratchet — new production hosts fail, cleanups pass.
     ["python", "scripts/ci/check_hardcoded_deployment_config.py", "--check"],
+    # বাংলা (#2080): feature ব্রাঞ্চে force-push ও stale-tree কমিট আটকায়। রোস্টারে
+    # শুধু `--self-test` — আসল রায় চলে **hook থেকে** (git stdin-এ রেফ দেয়);
+    # CI-তে push হয় না, তাই ওখানে stdin খালি = নিরাপদ skip (fail-closed নয়, কারণ
+    # যাচাই করার কিছুই নেই)। ফাঁকটা ছিল এই: main protected ছিল, feature নয়।
+    ["python", "scripts/ci/push_history_guard.py", "--self-test"],
+    # বাংলা (#2110): workflow-এর একমাত্র লেবেল-লেখক — নিজের চুক্তি (404=সফল,
+    # 403=লাল, `add`-এ optional নেই) offline self-test-এ প্রমাণ করে।
+    ["python", "scripts/ci/apply_label.py", "self-test"],
     ["python", "scripts/ci/check_frontend_secrets.py", "--check"],
     ["python", "scripts/ci/check_gateway_bypass.py", "--check"],
     ["python", "scripts/ci/check_import_budget.py", "--check"],
@@ -237,6 +272,10 @@ GUARDS: list[list[str]] = [
     ["python", "scripts/ci/mirror_drift_guard.py", "--self-test"],
     ["python", "scripts/ci/mirror_drift_guard.py", "--strict"],
     ["python", "scripts/ci/build_secret_registry.py", "--check"],
+    # B2 (#2074): the shim inventory runs on synthetic fixtures only (read-only,
+    # no repo state) — it proves the refcount detectors still fire before anyone
+    # trusts a "0 refs, safe to delete" number again.
+    ["python", "scripts/ci/b2_shim_inventory.py", "--self-test"],
     ["python", "scripts/ci/migration_contract.py", "--check"],
     ["python", "scripts/ci/pii_redaction_gap_probe.py", "--check"],
     ["python", "scripts/ci/schema_contract.py", "--check"],
@@ -257,6 +296,22 @@ GUARDS: list[list[str]] = [
     # the Tier-1 job installs requirements-dev.txt; `--allow-missing-engine` is
     # deliberately NOT passed here (fail-closed: no engine => exit 2, not green).
     ["python", "scripts/ci/import_contract_guard.py", "--check"],
+    # Audit 2026-12-09 (P1-5): the same module is imported under several names
+    # (`core.database.x` / `database.x`), and 187+ try-blocks swallow the failure
+    # with `except Exception` — so a broken short-name import shows up as a
+    # silently degraded feature, never an error. The baseline ratchets the
+    # current inventory; any NEW offender fails.
+    ["python", "scripts/ci/import_namespace_guard.py", "--check"],
+    # EPIC PY-R1 (#2180) / ধাপ a (#2181): বিন্যাসের shrink-only ratchet। নতুন ফ্ল্যাট
+    # মডিউল, নতুন duplicate basename বা নতুন `sys.path` মিউটেশন baseline-এর বেশি হলে
+    # লাল — আর `docs/architecture/MODULE_MAP.md` বাসি/হাতে-বদলালে লাল।
+    ["python", "scripts/ci/module_layout_guard.py", "--self-test"],
+    ["python", "scripts/ci/module_layout_guard.py", "--check"],
+    # Audit 2026-12-09 (P0-2): the test suite ran on Python 3.11 while the
+    # production image was python:3.12-slim — 36 CI jobs on a different
+    # interpreter than the thing that ships. Drift here is silent in both
+    # directions (false green on 3.12-only breakage, false red on 3.11).
+    ["python", "scripts/ci/runtime_version_guard.py"],
     ["python", "scripts/ci/line_budget_guard.py", "--self-test"],
     # Audit 2026-12-07 (Batch 4): file budgets cover KNOWN hotspots; this covers
     # code being ADDED right now. Self-test in the roster (hermetic fixtures);
@@ -316,6 +371,13 @@ FAST_SUFFIXES = (
 )
 
 
+#: Roster entries whose fail-closed variant already runs as a dedicated PR-gate
+#: step (unified-pipeline runtime-readiness) — skipped in the PR lane only.
+PR_GATE_DEDICATED = (
+    ["python", "scripts/ci/detect_new_duplicates.py", "--allow-missing-engine"],
+)
+
+
 def is_fast(cmd: list[str]) -> bool:
     """A roster entry is fast when it only runs a self-test or a read-only check.
 
@@ -349,6 +411,17 @@ def is_emergency(cmd: list[str]) -> bool:
     return True
 
 
+def is_pr_lane(env) -> bool:
+    """PR-এর CI: pull_request, অথবা queue-র Rank-1 wake যা PR branch-এ workflow_dispatch চালায়।
+
+    বাংলা (২০২৬-১২-০৯ root cause): আগে শুধু pull_request-এ index-check বাদ ছিল; dispatch-এ চলত, তাই
+    লেখকরা _INDEX.md regenerate করে commit করত — header-এর timestamp/count প্রতিটি PR-কে অন্য সবার সাথে
+    conflict করাত (#1999/#2001/#2002 একসাথে hold:merge-conflict)। main/schedule-এ check অক্ষত।
+    """
+    event = env.get("GITHUB_EVENT_NAME", "")
+    return event == "pull_request" or (event == "workflow_dispatch" and env.get("GITHUB_REF", "") != "refs/heads/main")
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
 
@@ -375,6 +448,8 @@ def main(argv: list[str] | None = None) -> int:
         help="number of parallel processes to run guards (default 1 for sequential)",
     )
     parser.add_argument("--list", action="store_true", help="print the selected commands")
+    parser.add_argument("--early", choices=("only", "skip"), default=None,
+                        help="CI split: only/skip run_guards.EARLY_CHECKS (fatal-gate runs them first)")
     parser.add_argument(
         "--no-path-filter",
         action="store_true",
@@ -415,9 +490,19 @@ def main(argv: list[str] | None = None) -> int:
         selected = GUARDS
         label = "full roster"
 
-    if os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
+    if is_pr_lane(os.environ):
         # বাংলা: PR-এ _INDEX.md ছোঁয়া বন্ধ — মার্জের পর main/ops-এ অটো-রিজেনারেট হয়।
         selected = [c for c in selected if "scripts/ops/generate_script_index.py" not in c]
+        # বাংলা (P3): PR-এ jscpd দু'বার চলত (~২৫–৪০s করে) — এই local-lane entry আর runtime-readiness-এর
+        # fail-closed "Anti-Duplication Regression Guard" step। PR gate সেই step-ই (engine না থাকলে লাল,
+        # loud-skip নয়), তাই PR lane-এ এখানে আর নয়; local/pre-push/nightly lane অপরিবর্তিত।
+        selected = [c for c in selected if c not in PR_GATE_DEDICATED]
+
+    if args.early:
+        import run_guards as _rg_early
+
+        selected = _rg_early.split_early(selected, args.early)
+        label += f" [early {args.early}]"
 
     if args.list:
         for cmd in selected:
@@ -478,6 +563,9 @@ def main(argv: list[str] | None = None) -> int:
         print("\nFAILED:")
         for name in failures:
             print(f"  - {name}")
+            if os.environ.get("GITHUB_ACTIONS") == "true":
+                # বাংলা: annotation-এ কোন guard লাল — log ছাড়াই দেখা যায় (self-heal/AI review/মানুষ সবাই পড়ে)।
+                print(f"::error title=Guard failed::{name}")
     return 1 if failed else 0
 
 

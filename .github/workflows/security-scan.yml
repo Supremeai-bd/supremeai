@@ -1,0 +1,134 @@
+name: Security Scan (Trivy + OSV-Scanner)
+
+# বাংলা (#1989): এই রিপোতে CodeQL ছাড়া dependency-CVE / secret / Dockerfile
+# স্ক্যান ছিল না — এটি সেই ফাঁক বন্ধ করে। Design constraints (issue-এর নিজের
+# নির্দেশ):
+#   * আলাদা lightweight path-filtered workflow — unified-pipeline-এর fast-gate
+#     রোস্টারে ঢোকানো হয়নি (কম ঝুঁকি)।
+#   * Adjacent ratchets ইতিমধ্যে চলে: py/js/npm_dep_cve_guard (run_all_guards,
+#     #1969/#1913) + bandit/zizmor — এটি তাদের ডুপ্লিকেট নয়; এখানে Trivy-এর
+#     fs/repo (lockfile+Dockerfile+secret, git-history) ও OSV-Scanner-এর
+#     lockfile স্তর যোগ হয়।
+#   * ব্লক শুধু HIGH/CRITICAL (`--severity HIGH,CRITICAL --exit-code 1`) —
+#     LOW/MEDIUM ব্লক করে না (নাহলে প্রথম চালানোতেই বাতিল হতো)।
+#   * Trivy DB cache (CI-সময়ের অস্থায়ী ক্যাশ — "no huge database" মতবাদের
+#     সাথে সংঘাতহীন)।
+#   * Protected path: `.github/**` admin lane (#1643) — এই ফাইলটি PR দিয়ে
+#     admin merge করবেন; সরাসরি push নয়।
+# Zizmor-profile neutrality (#1776): প্রতিটি `uses:` SHA-pinned, checkout-এ
+# credential-persist বন্ধ (artipacked), top-level permissions ন্যূনতম
+# (contents: read), কোনো `run:` স্টেপ নেই (template-injection সাইট শূন্য),
+# প্রতিটি runner job explicit `timeout-minutes` (pipeline_timeout_guard #3386)।
+
+on:
+  pull_request:
+    paths:
+      - "**/requirements*.txt"
+      - "**/requirements*.lock"
+      - "**/requirements-dev.txt"
+      - "**/package-lock.json"
+      - "**/Dockerfile"
+      - "**/Dockerfile.*"
+      - ".github/workflows/security-scan.yml"
+  schedule:
+    # Tue 21:00 UTC = Wed 03:00 Asia/Dhaka (owner convention: schedules at BD 3 AM)
+    - cron: "0 21 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  trivy:
+    # hierarchy-exception: zero-credential hosted scan — no production secrets,
+    # no local application test battery (mirrors codeql-weekly's exception note).
+    name: Trivy (deps + Dockerfile + secrets)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout full history (git-history secret scan)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Trivy fs scan — lockfiles, requirements, Dockerfiles (block HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          format: table
+          cache: true
+      - name: Trivy repo scan — git-history secrets (block HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: repo
+          scan-ref: .
+          scanners: secret
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          format: table
+          cache: true
+
+  osv-pr:
+    # PR variant: শুধু এই PR-এ নতুন এন্ট্রি ব্লক করে (base..head diff) —
+    # পুরনো baseline ফাঁক নতুন PR-এ বাধা হয় না।
+    # upload-sarif: false — fork-PR-তে read-only token হওয়ায় SARIF upload
+    # ব্যর্থ হয়ে false-red দিত — blocking `fail-on-vuln` যথেষ্ট।
+    name: OSV-Scanner (PR — new vulns only)
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      security-events: write
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+    with:
+      upload-sarif: false
+      fail-on-vuln: true
+
+  osv-full:
+    # schedule/dispatch: পুরো lockfile tree full scan → Security > Code Scanning।
+    name: OSV-Scanner (full — schedule/dispatch)
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      # SARIF upload to Code Scanning
+      security-events: write
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+    with:
+      upload-sarif: true
+      fail-on-vuln: true
+
+  warning-summary:
+    # বাংলা: প্রতিটি workflow-এর বাধ্য observer job (test_workflow_annotation_summary
+    # contract) — always(), non-blocking, read-only, terminal; production job
+    # কখনো এটিকে needs করে না। ঠিক codeql-weekly-এর মতোই।
+    name: "Summarize Workflow Warnings"
+    if: always()
+    continue-on-error: true
+    needs: [trivy, osv-pr, osv-full]
+    # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    steps:
+      - name: Checkout trusted default branch
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Summarize source run annotations and log indicators
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ github.run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
+          SOURCE_HEAD_SHA: ${{ github.sha }}
+        run: python3 scripts/ci/workflow_annotation_summary.py

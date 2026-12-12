@@ -23,9 +23,10 @@ def _pr(number, labels=(), *, author="paykaribazaronline", base=MAIN, draft=Fals
 
 
 class FakeApi:
-    def __init__(self, prs, runs=None):
+    def __init__(self, prs, runs=None, comments=None):
         self.prs = {p["number"]: p for p in prs}
         self.runs = runs or {}
+        self.comments = comments or []
         self.calls: list[tuple] = []
 
     def __call__(self, *args, payload=None, check=True):
@@ -39,11 +40,17 @@ class FakeApi:
         if endpoint.startswith(f"repos/{REPO}/pulls/"):
             return self.prs[int(endpoint.rsplit("/", 1)[-1])]
         if endpoint.endswith("/comments?per_page=100"):
-            return []
+            return self.comments
         if endpoint == f"repos/{REPO}/git/ref/heads/main":
             return {"object": {"sha": MAIN}}
         if "/actions/workflows/" in endpoint:
-            return {"workflow_runs": [{"id": 7}]} if self.runs else {"workflow_runs": []}
+            status = (self.runs.get("statuses") or ["completed"])[0]
+            return {"workflow_runs": [{"id": 7, "status": status}]} if self.runs else {"workflow_runs": []}
+        if endpoint == f"repos/{REPO}/actions/runs/7":
+            statuses = self.runs.get("statuses") or ["completed"]
+            if len(statuses) > 1:
+                statuses.pop(0)
+            return {"id": 7, "status": statuses[0]}
         if endpoint.endswith("/jobs?per_page=100"):
             return {"jobs": self.runs.get("jobs", [])}
         raise AssertionError(endpoint)
@@ -60,7 +67,14 @@ def test_hold_labels_out_of_queue_drops_rank_and_explains():
     assert (f"repos/{REPO}/issues/5/labels/queue%3Arank-1", None) in api.writes("DELETE")
     body = next(p["body"] for path, p in api.writes("POST") if path.endswith("/comments"))
     assert "render.yaml: deploy" in body and "@SaifulHaqueNiloy".lower() in body.lower()
-    assert "@paykaribazaronline" not in body
+    assert "@paykaribazaronline" not in body  # the PR author is never asked to approve their own PR
+
+
+def test_hold_comment_never_asks_the_pr_author_to_approve():
+    api = FakeApi([_pr(5, [], author="SaifulHaqueNiloy")])
+    oa.hold(REPO, 5, ["render.yaml: deploy"], api=api, folder=lambda *a: "merged", do_bundle=False)
+    body = next(p["body"] for path, p in api.writes("POST") if path.endswith("/comments"))
+    assert "@saifulhaqueniloy" not in body.lower() and "@paykaribazaronline" in body and "@njelmedia" in body
 
 
 def test_several_admin_prs_fold_into_the_oldest_one():
@@ -90,12 +104,43 @@ def test_fold_conflict_keeps_the_pr_open_for_its_own_approval():
     assert not [p for _, p in api.writes("PATCH") if p == {"state": "closed"}]
 
 
-def test_owner_approval_releases_hold_and_reruns_landing():
+VERIFIED = {"id": 70, "name": "PR Verification", "status": "completed", "conclusion": "success"}
+
+
+def test_owner_approval_releases_hold_and_never_reruns_itself_only_wakes_rank1():
+    """বাংলা (মালিকের নিয়ম, ২০২৬-১২-১০): pass করা PR approval/rank-এর অপেক্ষায় — Rank 1 না হওয়া পর্যন্ত rerun নয়।
+    approve নিজে কোনো job/run rerun করে না; শুধু Rank-1 waker (আসল Rank-1 হলেই landing/update)।"""
+    woke: list[str] = []
     api = FakeApi([_pr(5, [oa.NEEDS_OWNER_REVIEW])],
-                  runs={"jobs": [{"id": 77, "name": oa.LANDING_JOB, "status": "completed"}]})
-    assert oa.approved(REPO, 5, "ziaulhaquezia01", api=api) == {"released": True, "action": "rerun_landing"}
+                  runs={"jobs": [VERIFIED, {"id": 77, "name": oa.LANDING_JOB, "status": "completed",
+                                            "conclusion": "success"}]})
+    result = oa.approved(REPO, 5, "ziaulhaquezia01", api=api, waker=lambda r: woke.append(r) or True)
+    assert result == {"released": True, "action": "wake_rank1"} and woke == [REPO]
     assert (f"repos/{REPO}/issues/5/labels/hold%3Aowner-review", None) in api.writes("DELETE")
-    assert (f"repos/{REPO}/actions/jobs/77/rerun", None) in api.writes("POST")
+    assert not [path for path, _ in api.writes("POST") if path.endswith("/rerun")]
+    assert not api.writes("PUT")
+
+
+@pytest.mark.parametrize("jobs,plan", [
+    ([VERIFIED, {"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "success"}], ("job", 9)),
+    ([VERIFIED, {"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "failure"}], ("job", 9)),
+    ([VERIFIED, {"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "skipped"}], ("run", None)),
+    ([dict(VERIFIED, conclusion="skipped"),
+      {"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "skipped"}], ("run", None)),
+    ([dict(VERIFIED, conclusion="failure"),
+      {"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "skipped"}], ("none", None)),
+    ([dict(VERIFIED, conclusion="cancelled"),
+      {"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "skipped"}], ("none", None)),
+    ([VERIFIED, {"id": 9, "name": oa.LANDING_JOB, "status": "in_progress", "conclusion": None}], ("none", None)),
+    ([dict(VERIFIED, status="in_progress"),
+      {"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "success"}], ("none", None)),
+    ([VERIFIED], ("none", None)),
+    ([{"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "success"}], ("none", None)),
+])
+def test_landing_rerun_plan_reruns_full_ci_only_when_it_never_ran(jobs, plan):
+    from scripts.ci.queue_landing_hold import landing_rerun_plan
+
+    assert landing_rerun_plan(jobs) == plan
 
 
 def test_owner_approval_on_a_stale_base_never_updates_directly_only_wakes_rank1():
@@ -110,12 +155,18 @@ def test_owner_approval_on_a_stale_base_never_updates_directly_only_wakes_rank1(
     assert not api.writes("PUT")
 
 
-def test_agent_author_or_unknown_reviewers_never_release():
-    for reviewer, author in (("paykaribazaronline", "someone"), ("random-user", "paykaribazaronline"),
-                             ("itnjel", "itnjel")):
+def test_author_or_unknown_reviewers_never_release():
+    # The only exclusion is the PR author (owner decision 2026-12-09) — plus anyone outside the allowlist.
+    for reviewer, author in (("paykaribazaronline", "paykaribazaronline"), ("random-user", "paykaribazaronline"),
+                             ("itnjel", "itnjel"), ("SaifulHaqueNiloy", "SaifulHaqueNiloy")):
         api = FakeApi([_pr(5, [oa.NEEDS_OWNER_REVIEW], author=author)])
         assert oa.approved(REPO, 5, reviewer, api=api)["released"] is False
         assert not api.writes("DELETE")
+
+
+def test_allowlisted_reviewer_releases_someone_elses_pr():
+    api = FakeApi([_pr(5, [oa.NEEDS_OWNER_REVIEW], author="SaifulHaqueNiloy")])
+    assert oa.approved(REPO, 5, "paykaribazaronline", api=api, waker=lambda r: True)["released"] is True
 
 
 def test_approval_workflow_runs_main_script_only_for_held_prs():
@@ -138,14 +189,47 @@ def _precheck_api(monkeypatch, pr, reasons, approver=None):
     return FakeApi([pr])
 
 
-def test_precheck_holds_admin_pr_early_without_bundling(monkeypatch):
+def test_precheck_never_holds_before_ci_and_review(monkeypatch):
+    """বাংলা (মালিকের নিয়ম ২০২৬-১২-০৭): admin PR-ও আগে full CI + AI review পায় — শুরুতে hold/comment নয়।"""
     api = _precheck_api(monkeypatch, _pr(5, ["queue:rank-2"]), ["render.yaml: deploy"])
     result = oa.precheck(REPO, 5, api=api)
-    assert result["held"] is True and result["admin"] is True
-    assert (f"repos/{REPO}/issues/5/labels", {"labels": [oa.NEEDS_OWNER_REVIEW]}) in api.writes("POST")
-    body = next(p["body"] for path, p in api.writes("POST") if path.endswith("/comments"))
-    assert "Full CI এখনো চালানো হয়নি" in body and "CI সবুজ" not in body
+    assert result["held"] is False and result["admin"] is True
+    assert result["reason"] == "hold_after_ci_and_review" and result["reasons"] == ["render.yaml: deploy"]
+    assert not api.writes("POST") and not api.writes("DELETE")
     assert not any("/issues?" in str(args[0]) for args, _ in api.calls)  # bundle নয়
+
+
+def test_precheck_keeps_the_hold_for_the_same_reviewed_head(monkeypatch):
+    """একই head আগেই CI+review শেষে hold-এ: rerun-এ hold সরালে queue ↔ hold লুপ হতো।"""
+    pr = _pr(5, [oa.NEEDS_OWNER_REVIEW])
+    api = _precheck_api(monkeypatch, pr, ["render.yaml: deploy"])
+    api.comments = [{"body": oa.hold_comment(["x"], {"itnjel"}, head_sha=pr["head"]["sha"])}]
+    result = oa.precheck(REPO, 5, api=api)
+    assert result["held"] is True and result["reason"] == "awaiting_owner_review_same_head"
+    assert not api.writes("DELETE") and not api.writes("POST")
+
+
+@pytest.mark.parametrize("comment", ["other_head", "legacy_no_head", "none"])
+def test_new_commit_releases_a_stale_hold_so_ci_and_review_run_again(monkeypatch, comment):
+    pr = _pr(5, [oa.NEEDS_OWNER_REVIEW])
+    api = _precheck_api(monkeypatch, pr, ["render.yaml: deploy"])
+    api.comments = {"other_head": [{"body": oa.hold_comment(["x"], set(), head_sha="f" * 40)}],
+                    "legacy_no_head": [{"body": oa.hold_comment(["x"], set())}],
+                    "none": []}[comment]
+    result = oa.precheck(REPO, 5, api=api)
+    assert result["held"] is False
+    assert (f"repos/{REPO}/issues/5/labels/hold%3Aowner-review", None) in api.writes("DELETE")
+    assert not api.writes("POST")
+
+
+def test_landing_hold_records_its_head_and_points_to_the_ai_review():
+    api = FakeApi([_pr(5, ["queue:rank-1"])])
+    oa.hold(REPO, 5, ["render.yaml: deploy"], api=api, do_bundle=False)
+    body = next(p["body"] for path, p in api.writes("POST") if path.endswith("/comments"))
+    assert f"{oa.HOLD_HEAD_PREFIX}{_pr(5)['head']['sha']} -->" in body
+    assert "CI সবুজ" in body and "AI PR Review" in body and "Approve অথবা Close" in body
+    assert oa.held_for_head(REPO, 5, _pr(5)["head"]["sha"], FakeApi([], comments=[{"body": body}]))
+    assert not oa.held_for_head(REPO, 5, "", FakeApi([], comments=[{"body": body}]))
 
 
 def test_precheck_releases_stale_hold_and_respects_existing_approval(monkeypatch):
@@ -156,12 +240,12 @@ def test_precheck_releases_stale_hold_and_respects_existing_approval(monkeypatch
     assert oa.precheck(REPO, 6, api=api)["held"] is False and not api.writes("POST")
 
 
-def test_approval_of_an_early_held_pr_reruns_the_whole_waiting_run():
+def test_approval_of_an_early_held_pr_still_never_reruns_directly():
     api = FakeApi([_pr(5, [oa.NEEDS_OWNER_REVIEW])],
-                  runs={"jobs": [{"id": 77, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "skipped"}]})
-    assert oa.approved(REPO, 5, "itnjel", api=api)["action"] == "rerun_landing"
-    assert (f"repos/{REPO}/actions/runs/7/rerun", None) in api.writes("POST")
-    assert (f"repos/{REPO}/actions/jobs/77/rerun", None) not in api.writes("POST")
+                  runs={"jobs": [dict(VERIFIED, conclusion="skipped"),
+                                 {"id": 77, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "skipped"}]})
+    assert oa.approved(REPO, 5, "itnjel", api=api, waker=lambda r: False)["action"] == "await_queue"
+    assert not [path for path, _ in api.writes("POST") if path.endswith("/rerun")]
 
 
 def test_precheck_provenance_approval_releases_hold_and_says_who(monkeypatch):
@@ -294,7 +378,12 @@ def test_precheck_releases_same_pr_verified_approval_not_only_public_provenance(
     api = _precheck_api(monkeypatch, _pr(8, [oa.NEEDS_OWNER_REVIEW, "hold:needs-fix"]),
                         ["render.yaml: deploy"], approver="itnjel")
     assert oa.precheck(REPO, 8, api=api) == {"admin": True, "held": False, "approved_by": "itnjel"}
-    assert api.writes("DELETE") == [(f"repos/{REPO}/issues/8/labels/hold%3Aowner-review", None)]
+    # বাংলা (#2049): hold সরানোর সময় তার **সব নাম** সাফ হয় — ক্যানন আগে, তারপর retired
+    # ভাইব্রেট। নইলে ফিল্ডে বসে থাকা পুরনো নাম পরের রানে আবার hold হয়ে ফিরে আসত।
+    assert api.writes("DELETE") == [
+        (f"repos/{REPO}/issues/8/labels/hold%3Aowner-review", None),
+        (f"repos/{REPO}/issues/8/labels/queue%3Aneeds-owner-review", None),
+    ]
     assert not api.writes("POST")
 
 
@@ -320,7 +409,12 @@ def test_existing_main_push_bundle_path_recovers_even_a_single_approved_hold(mon
     report = oa.bundle(REPO, api=api, waker=lambda r: wakes.append(r) or True,
                        folder=lambda *args: pytest.fail("verified hold recovery-তে fold নয়"))
     assert report == {"folded": [], "conflict": [], "error": [], "released": [8]}
-    assert api.writes("DELETE") == [(f"repos/{REPO}/issues/8/labels/hold%3Aowner-review", None)]
+    # বাংলা (#2049): hold সরানোর সময় তার **সব নাম** সাফ হয় — ক্যানন আগে, তারপর retired
+    # ভাইব্রেট। নইলে ফিল্ডে বসে থাকা পুরনো নাম পরের রানে আবার hold হয়ে ফিরে আসত।
+    assert api.writes("DELETE") == [
+        (f"repos/{REPO}/issues/8/labels/hold%3Aowner-review", None),
+        (f"repos/{REPO}/issues/8/labels/queue%3Aneeds-owner-review", None),
+    ]
     assert wakes == [REPO]
     assert not api.writes("PUT")
 
@@ -391,3 +485,11 @@ def test_same_pr_smart_scoped_approval_survives_main_merge_and_non_sensitive_edi
         api=fake_api, approvers=({"saifulhaqueniloy"}, set()),
     )
     assert approver == "saifulhaqueniloy via Supremeai-bd/supremeai#42"
+
+
+def test_only_the_newest_hold_comment_decides_the_held_head():
+    head = _pr(5)["head"]["sha"]
+    older = {"body": oa.hold_comment(["x"], set(), head_sha=head)}
+    newer = {"body": oa.hold_comment(["x"], set(), head_sha="e" * 40)}
+    assert not oa.held_for_head(REPO, 5, head, FakeApi([], comments=[older, newer]))
+    assert oa.held_for_head(REPO, 5, head, FakeApi([], comments=[newer, older, {"body": "unrelated"}]))

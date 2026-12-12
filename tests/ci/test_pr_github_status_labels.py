@@ -40,19 +40,21 @@ def test_derive_github_status_labels_reflects_live_github_state():
     assert plan["set"][("supremeai", 10)] == ["queue:needs-update", "queue:rank-1"]
 
 
-def test_wake_falls_back_to_workflow_dispatch_when_rerun_fails(monkeypatch):
+def test_wake_never_dispatches_an_unlandable_run_when_rerun_fails(monkeypatch):
+    """বাংলা (#2024): rerun ব্যর্থ হলে আগে workflow_dispatch হতো — dispatch run land করে না, আর সেটিই পরে
+    সর্বশেষ run হয়ে প্রতিটি wake-কে নিষ্ফল rerun-এ আটকাত। এখন শুধু pull_request run, নইলে পরের wake।"""
     import json, subprocess
     q = _load("sync_pr_queue_labels")
     entries = [{"repo": "supremeai", "pr": 7}]
     monkeypatch.setattr(q, "_pr_live_meta", lambda repo, pr: (set(), "MERGEABLE", False))
     monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: json.dumps({
         "headRefOid": "f" * 40,
-        "headRefName": "pr/3-guard-hygiene",
         "isDraft": False,
         "mergeStateStatus": "CLEAN",
         "statusCheckRollup": [{"name": "PR Verification", "status": "COMPLETED", "conclusion": "SKIPPED"}],
     }))
-    monkeypatch.setattr(q, "_gh", lambda args: json.dumps({"workflow_runs": [{"id": 48123133363}]}))
+    queries: list[list[str]] = []
+    monkeypatch.setattr(q, "_gh", lambda args: queries.append(args) or json.dumps({"workflow_runs": [{"id": 48123133363}]}))
     calls: list[list[str]] = []
 
     def fake_call(cmd, **kw):
@@ -62,11 +64,9 @@ def test_wake_falls_back_to_workflow_dispatch_when_rerun_fails(monkeypatch):
         return 0
 
     monkeypatch.setattr(subprocess, "check_call", fake_call)
-    assert q.wake_waiting_eligible_prs(entries, "supremeai") == [7]
-    assert calls == [
-        ["gh", "run", "rerun", "48123133363", "--repo", "Supremeai-bd/supremeai"],
-        ["gh", "workflow", "run", "unified-pipeline.yml", "--repo", "Supremeai-bd/supremeai", "--ref", "pr/3-guard-hygiene"],
-    ]
+    assert q.wake_waiting_eligible_prs(entries, "supremeai") == []
+    assert calls == [["gh", "run", "rerun", "48123133363", "--repo", "Supremeai-bd/supremeai"]]
+    assert len(queries) == 1 and "&event=pull_request&" in queries[0][1]
 
 
 def test_idle_queue_promotes_mergeable_held_pr_but_keeps_owner_review_and_conflicts_held():
@@ -145,3 +145,38 @@ def test_pr_size_label_does_not_displace_other_labels():
         "deletions": 100,
     })
     assert labels == {"queue:needs-update", "hold:owner-review"}
+
+
+def test_advisory_observer_failure_never_marks_a_pr_ci_failed():
+    # #2001 (2026-12-09): the read-only `continue-on-error` warning summary went red and a green PR
+    # was thrown out of the queue as hold:ci-failed. A real failure next to it must still count.
+    g = _load("pr_github_status_labels")
+    observer = {"name": "Summarize Workflow Warnings", "status": "COMPLETED", "conclusion": "FAILURE"}
+    real = {"name": "Tier 1: Scoped governance & contracts", "status": "COMPLETED", "conclusion": "FAILURE"}
+    assert g.derive_github_status_labels({"statusCheckRollup": [observer]}) == set()
+    assert g.derive_github_status_labels({"statusCheckRollup": [observer, real]}) == {"hold:ci-failed"}
+    assert g.gating_checks([observer, real, "junk", None]) == [real]
+    r = _load("pr_queue_recheck_policy")
+    state = {"mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN", "statusCheckRollup": [observer]}
+    assert r.last_failed_check(state) is None and r.can_reenter_rank_after_fix(state, ["hold:ci-failed"])
+    assert r.last_failed_check({**state, "statusCheckRollup": [observer, real]}) == real["name"]
+    c = _load("pr_queue_consolidation")
+    ok = {"name": "PR Verification", "status": "COMPLETED", "conclusion": "SUCCESS"}
+    assert c.ci_state([observer, ok]) == "ok"
+    assert c.ci_state([observer]) == "unknown"  # an observer alone is never evidence of green
+    assert c.ci_state([observer, real]) == "failed"
+
+
+def test_advisory_check_names_match_the_continue_on_error_jobs_in_workflows():
+    # Drift guard: only jobs that really are `continue-on-error: true` may be ignored, and every such
+    # job that reports on PRs must be listed — otherwise its red would hold PRs again.
+    import yaml
+
+    g = _load("pr_github_status_labels")
+    names = set()
+    for wf_path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        wf = yaml.safe_load(wf_path.read_text(encoding="utf-8")) or {}
+        for job_id, job in (wf.get("jobs") or {}).items():
+            if isinstance(job, dict) and job.get("continue-on-error") is True:
+                names.add(str(job.get("name") or job_id))
+    assert names and set(g.ADVISORY_CHECK_NAMES) == names

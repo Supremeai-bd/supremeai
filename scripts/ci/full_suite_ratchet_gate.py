@@ -9,7 +9,9 @@
 - baseline-এর বাইরে নতুন ফেইল → BLOCK — নতুন stale assertion লাল main-এ যাবে না
   (issue #2893-এর মূল উদ্দেশ্য: "merge → red → fix" চক্র বন্ধ)।
 - baseline-ভুক্ত অথচ আর ফেইল করছে না → advisory WARNING (র্যাচেট-নামার সুযোগ; ব্লক নয় —
-  কারণ এটি অগ্রগতি, শাস্তি নয়)।
+  কারণ এটি অগ্রগতি, শাস্তি নয়)। `--prune-stale` দিলে ওই এন্ট্রিগুলো baseline ফাইল থেকে
+  সত্যিই মুছে যায় (অডিট 2026-12-09: ১৫২টির ১৪৯টিই স্টেল হয়ে পড়েছিল, কারণ prune করার
+  কোনো পথই ছিল না — ঋণ কখনো কমত না, আর আসল নতুন রিগ্রেশন তালিকায় হারিয়ে যেত)।
 
 fail-closed নীতি (কোনো silent-swallow নয়):
 - pytest rc {0,1}-এর বাইরে (2=usage, 3=internal, 4=file-not-found, 5=no-collected) → BLOCK
@@ -74,6 +76,26 @@ def load_baseline(path: Path) -> set[str]:
             continue
         entries.add(line)
     return entries
+
+
+def _prune_stale_entries(path: Path, stale: set[str]) -> None:
+    """baseline ফাইল থেকে `stale` এন্ট্রিগুলো মুছে লেখে — বাকি সব (বিশেষত `_meta`) অক্ষত।
+
+    বাংলা: ফরম্যাট-সংরক্ষণই মূল লক্ষ্য — `_meta`-র ইতিহাস/নোট আর অ-স্টেল এন্ট্রির ক্রম
+    হুবহু থাকে, তাই prune করলে diff-এ শুধু মুছে যাওয়া লাইনগুলোই দেখা যায়। ফাইল না থাকলে
+    বা ভাঙা হলে `ValueError` — caller fail-closed রাখে।
+    """
+    if not path.is_file():
+        raise ValueError(f"prune করা যায় না — baseline ফাইল নেই: {path}")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("known_red"), list):
+        raise ValueError("baseline-এ {known_red: [...]} অবজেক্ট প্রত্যাশিত")
+    kept = [e for e in data["known_red"] if str(e).strip() not in stale]
+    data["known_red"] = kept
+    path.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
 
 
 # ── Task 9 Phase 3 (issue #1872): flaky vs regression শ্রেণিবিন্যাস ─────────
@@ -173,6 +195,12 @@ def main(argv: list[str] | None = None) -> int:
         "--write-flaky-report",
         default=None,
         help="শ্রেণিবিন্যাসের JSON রিপোর্ট (flaky_confirmed/regression) এখানে লেখো",
+    )
+    parser.add_argument(
+        "--prune-stale",
+        action="store_true",
+        help="baseline-ভুক্ত কিন্তু আর ফেইল করে না এমন এন্ট্রি baseline ফাইল থেকে মুছে দাও "
+        "(ঋণ আসলে কমুক; ডিফল্টে শুধু WARNING)। --baseline-এর ফাইলই লেখা হয়।",
     )
     args = parser.parse_args(argv)
 
@@ -275,16 +303,30 @@ def main(argv: list[str] | None = None) -> int:
         print("   নতুন লাল known-red ঋণে মিশবে না — কারণ খুঁজে ঠিক করুন (skip/delete নয়):")
         for node in regressions:
             print(f"   {node}")
+        # বাংলা: check-run annotation-এ নাম — log/artifact না খুলেই (API/UI) কোন test লাল তা দেখা যায়।
+        for node in regressions[:20]:
+            print(f"::error title=Nightly new red test::{node}")
         return 1
 
     if stale:
-        print(
-            f"⚠️ WARNING: baseline-ভুক্ত {len(stale)}টি এন্ট্রি এখন আর ফেইল করে না —"
-            " র্যাচেট-নামার সুযোগ (advisory, ব্লক নয়):"
-        )
-        for node in sorted(stale):
-            print(f"   {node}")
-        print("   config/ci/full-suite-baseline.json থেকে এগুলো সরিয়ে ঋণ কমান।")
+        if args.prune_stale:
+            _prune_stale_entries(Path(args.baseline), stale)
+            print(
+                f"🧹 প্রুন: baseline থেকে {len(stale)}টি স্টেল এন্ট্রি মুছে ফেলা হলো "
+                f"({args.baseline}) — এখন ঋণ {len(baseline) - len(stale)}টি।"
+            )
+        else:
+            print(
+                f"⚠️ WARNING: baseline-ভুক্ত {len(stale)}টি এন্ট্রি এখন আর ফেইল করে না —"
+                " র্যাচেট-নামার সুযোগ (advisory, ব্লক নয়):"
+            )
+            for node in sorted(stale):
+                print(f"   {node}")
+            print("   config/ci/full-suite-baseline.json থেকে এগুলো সরিয়ে ঋণ কমান।")
+            print(
+                "   অথবা এই কমান্ডটি `--prune-stale` দিয়ে চালান — তখন নিজেই মুছে দেবে "
+                "(অডিট 2026-12-09: ১৫২টির ১৪৯টি স্টেল ছিল, এই পথ না থাকায় ঋণ কখনো কমেনি)।"
+            )
 
     if all_green:
         print("✅ র্যাচেট গেট: পূর্ণ suite সবুজ — কোনো ফেইল নেই।")

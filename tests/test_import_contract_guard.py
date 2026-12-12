@@ -39,9 +39,13 @@ def test_missing_engine_fails_closed_without_the_opt_in() -> None:
     refuse to report success. Exit 2 (not 1) matters: it says "I could not
     check", which a CI lane can treat differently from "contracts are broken".
     """
+    # বাংলা (অডিট ২০২৬-১২-০৯): প্রোবটি আগে শুধু `PATH` দেখত, অথচ গার্ড নিজেই
+    # `sys.executable`-এর পাশেও খোঁজে (`_engine`-এর দ্বিতীয় পথ)। ফলে venv-এ
+    # ইঞ্জিন ইনস্টল থাকলেও টেস্ট ভাবত "নেই" → False failure। এখন দুটোই দেখি।
     import shutil
 
-    if shutil.which("lint-imports"):
+    sibling = Path(sys.executable).parent / "lint-imports"
+    if shutil.which("lint-imports") or sibling.is_file():
         import pytest
 
         pytest.skip("engine is installed here; the missing-engine path is unreachable")
@@ -51,8 +55,13 @@ def test_missing_engine_fails_closed_without_the_opt_in() -> None:
 
 
 def test_allow_missing_engine_opts_out_explicitly() -> None:
-    """Local runs can opt out, but only by saying so out loud."""
-    result = _run("--check", "--allow-missing-engine")
+    """Local runs can opt out, but only by saying so out loud.
+
+    বাংলা (#2148): আগে ``--check`` সহ ডাকা হত — অথচ গার্ড ইচ্ছাকৃতভাবে CI-পথে
+    (``--check``) opt-out মানে না (fail-closed, exit 2)। ইঞ্জিন-ছাড়া nightly env-এ
+    তাই টেস্টটি লাল হত; লোকাল-পথ মানে ``--check`` ছাড়া।
+    """
+    result = _run("--allow-missing-engine")
     assert result.returncode == 0, (result.stdout + result.stderr)[-2000:]
 
 

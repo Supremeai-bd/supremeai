@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import json
-
 from fastapi import Depends, FastAPI
 
 from core.api import register_router
 from core.api.deps import get_current_user_token
+from core.api.router_drop_registry import record_router_drops
 from core.config import settings
 from core.monitoring.logging_config import logger
+
+router_drops: dict | None = None
 
 # Unified declarative registry of all routers.
 # Format: {"path": str, "prefix": str, "is_admin": bool, "is_critical": bool}
@@ -18,6 +20,10 @@ ALL_ROUTERS = [
     # ---- Core & User Routes ----
     # Phase 1: formerly orphaned feature routes are now centrally registered.
     {"path": "api.routes.artifacts", "prefix": "", "is_critical": False},
+    # REAL-PREVIEW (2026-12-09): কোড-উত্তর শুধু ফাইল-লিস্ট নয় — চালু করা যায়।
+    # Artifact-এর zipped ফাইল-সেট → in-process bundle → /api/v1/preview/p/{id}
+    # (capability token) ও /studio (mini-IDE)। ইউজার-কোড সার্ভারে রান হয় না।
+    {"path": "api.routes.live_preview", "prefix": "", "is_critical": False},
     {"path": "api.routes.kernel_dispatch", "prefix": "", "is_critical": True},
     {"path": "api.routes.task_gateway", "prefix": "", "is_critical": True},
     {"path": "api.routes.browser", "prefix": "", "is_critical": False},
@@ -194,9 +200,10 @@ ALL_ROUTERS = [
         "is_critical": False,
     },
     # Mount-hygiene (2026-09-15): the api.routes.codeflow entry used to sit
-    # here, but codeflow.py is a legacy re-export shim that re-exports the SAME
-    # router object as api.routes.code_dependency_graph (registry entry above)
-    # — mounting both double-registered every /api/codeflow route.
+    # here — it re-exported the SAME router object as
+    # api.routes.code_dependency_graph (registry entry above), so mounting both
+    # double-registered every /api/codeflow route. B2 (#2074): that shim is now
+    # deleted; the canonical module and this single mount are the whole story.
     {"path": "api.routes.feedback", "prefix": "", "is_critical": False},
     {
         "path": "tools.media.multilingual_tts",
@@ -289,8 +296,8 @@ ALL_ROUTERS = [
     {"path": "api.routes.public_config", "prefix": "/api", "is_critical": False},
     {"path": "api.routes.preferences", "prefix": "/api", "is_critical": False},
     {"path": "api.routes.simulator_admin", "prefix": "", "is_admin": True, "is_critical": False},
-    # site_actions re-exports browser_action_registry's admin-gated router;
-    # the canonical entry above already mounts the same endpoints.
+    # B2 (#2074): the site_actions re-export is gone — browser_action_registry's
+    # admin-gated router (entry above) is the only mount of these endpoints.
     {
         "path": "api.routes.hitl_admin",
         "prefix": "/api/v1/hitl",
@@ -604,6 +611,8 @@ def register_all_routers(app: FastAPI) -> None:
     }
     logger.info(f"router_registration={json.dumps(app.state.router_registration)}")
     logger.info(f"Router registration complete: mounted={mounted}/{registered} registry entries")
+    global router_drops
+    router_drops = record_router_drops(app)
     if failed:
         logger.warning(
             f"Router registration FAILURES ({len(failed)}): "

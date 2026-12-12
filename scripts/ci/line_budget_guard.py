@@ -32,7 +32,9 @@ BUDGETS: dict[str, int] = {
     # 4868 -> 3333: Batch 5 moved the chat-completion engine (37 defs, 1,556
     # lines) into gateway/service/chat_completion.py. The shrink-only ratchet
     # requires the ceiling to follow it down.
-    "gateway/service/app.py": 3323,
+    # 3323 -> 1971: 11 route groups moved verbatim into gateway/service/*_routes.py
+    # (APIRouter, included at the original position; app names read via route_seam).
+    "gateway/service/app.py": 1970,
     # The engine's new home, budgeted from day one. Still a hotspot, so it gets
     # a ceiling rather than a free pass: it may not grow past the size it was
     # extracted at.
@@ -45,14 +47,27 @@ BUDGETS: dict[str, int] = {
     "core/config_specs_data.py": 70,
     # #1919 frontend_compat স্প্লিটের পর বাজেটও নেমেছে (2278 → 1641 — ratchet);
     # edge-shadowed জাল control-plane স্টাব মোছার পর আবার নামল (1641 → 1336)।
-    "gateway/service/frontend_compat.py": 1336,
+    # #2079 (D2 split): ১১টি domain router gateway/service/compat/*-এ গেল;
+    # ফ্যাসাড এখন কেবল spine + ordered transplant (1336 → 361 — ratchet down)।
+    "gateway/service/frontend_compat.py": 361,
     # ── 2026-12-09: বর্তমান প্রকৃত বাল্কার (মাপা লাইন-সংখ্যা, shrink-only ratchet) ──
     # continuous_agent_loop retired ও bridge.tools.ts রিস্ট্রাকচারের পর নতুন
     # শীর্ষ-বাল্কারগুলো বাজেটে নেওয়া হলো (tests/test_maintainability_guards.py-র
     # hotspot-চুক্তি সহ)।
-    "scripts/ci/architecture_gap_guardian.py": 2103,
-    "core/database/supabase_client.py": 1902,
-    "infrastructure/mcp-control-plane/src/http_server.ts": 1773,
+    # 2103 -> 2139: #1969 cycle-fix added a net +36 — TYPE_CHECKING edge kind
+    # (collection + kind filter), the stdlib-alias guard in resolve_module, and
+    # their audit comments. Deliberate ceiling raise, not drift: all three are
+    # audit logic that must live next to the extractor it changes.
+    "scripts/ci/architecture_gap_guardian.py": 2139,
+    # বাংলা: DDL (supabase_ddl_*.py), retry wrapper (supabase_retry.py) ও repository mixin
+    # (supabase_*_store.py) আলাদা হওয়ার পর 1902 → 495 (ratchet); একই try/except ব্লক supabase_query_helpers.py-তে একীভূত।
+    "core/database/supabase_client.py": 495,
+    # বাংলা: route বডি src/http/*_routes.ts-এ (auth/CORS gate + /sse·/messages·/mcp session
+    # টেবিল এখানেই) — 1773 → 862 (shrink-only ratchet)।
+    # #2091: caller-resolution/auth প্রিমিটিভ src/http/auth.ts-এ সরানোর পর 862 → 827।
+    # #2074 B2 (2026-12-11): admin-gate + step-up resolution src/http/admin_step_up.ts-এ
+    # সরানোর পর, ও name-only denial helper src/http/common.ts-এ — এখন 806 (ratchet down)।
+    "infrastructure/mcp-control-plane/src/http_server.ts": 806,
 }
 
 def check_budgets() -> list[str]:

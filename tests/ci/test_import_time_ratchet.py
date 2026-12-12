@@ -12,6 +12,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from nightly_ops_support import nightly_text  # noqa: E402 — split nightly workflow loader
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "ci" / "import_time_ratchet.py"
@@ -111,5 +112,5 @@ def test_ratchet_is_wired_in_heavy_battery_and_nightly() -> None:
     raw = OPS.read_text(encoding="utf-8")
     assert "import_time_ratchet.py" in raw, "heavy battery-তে import-time র‍্যাচেট ধাপ থাকতে হবে"
     assert raw.count("import_time_ratchet.py --self-test") >= 1
-    nightly = (ROOT / ".github" / "workflows" / "ops-maintenance.yml").read_text(encoding="utf-8")
+    nightly = nightly_text()
     assert "import_time_ratchet.py" in nightly, "nightly full-suite-ratchet-এও র‍্যাচেট চলতে হবে"

@@ -24,7 +24,11 @@ __all__ = ["SettingsFieldsMixin", "parse_origin_list"]
 
 class SettingsFieldsMixin:
 
-    encryption_key: SecretStr = Field(default=SecretStr("dGVzdF9mZXJuZXRfa2V5XzMyX2J5dGVzX2xvbmdfMTIzNDU="), validation_alias=AliasChoices("ENCRYPTION_KEY", "SECRET_KEY"))
+    # বাংলা মন্তব্য (prod-audit P1-5): আগে default ছিল সবার জানা public test-Fernet-key —
+    # env unset থাকলে production-ও ওই key নিয়েই boot করত (validator শুধু truthiness দেখত)।
+    # এখন default খালি; production/staging-এ খালি বা ওই known literal হলে fail-fast
+    # (core/config_validator.py critical-infrastructure চেক)।
+    encryption_key: SecretStr = Field(default=SecretStr(""), validation_alias=AliasChoices("ENCRYPTION_KEY", "SECRET_KEY"))
     supabase_database_url: SecretStr | None = Field(default=None, validation_alias=AliasChoices("SUPABASE_DATABASE_URL", "DATABASE_URL"))
     supabase_db_ca_cert: SecretStr | None = Field(
         default=None, validation_alias="SUPABASE_DB_CA_CERT"
@@ -506,7 +510,7 @@ class SettingsFieldsMixin:
             "/api/v1/health",
             "/api/v1/health/",
             # AUDIT FIX (final-test): the liveness/readiness probes are exposed
-            # by core/health_routes.py as /live and /ready under BOTH the
+            # by core/api/routes/health_routes.py as /live and /ready under BOTH the
             # /api/v1/health and /health prefixes. The previous entries
             # (/api/v1/live, /api/v1/ready) never existed, so k8s-style probes
             # against those paths fell through to the auth middleware (401).
@@ -529,6 +533,16 @@ class SettingsFieldsMixin:
             # AUD-2.1: "/api/v1/markdown" removed from public paths — the markdown
             # export/search surface now requires authentication (router-level guard).
             "/api/config/public",
+            # REAL-PREVIEW (2026-12-09): লাইভ-প্রিভিউ সাপোর্ট পাথ।
+            #   • ``/api/v1/preview/p`` — capability-token রেন্ডার/স্টুডিও/zip;
+            #     iframe Authorization হেডার পাঠাতে পারে না, তাই auth exempt।
+            #     নিরাপত্তা token-এ (128-bit, TTL, no-store) ও CSP ``sandbox``-এ।
+            #   • ``/demo`` (ডেমো গ্যালারি) — read-only, কোনো ইউজার-ডেটা নেই।
+            # ⚠️ ইচ্ছাকৃতভাবে *কেবল এই দুটো* exempt — ``/api/v1/preview`` (list/
+            # delete) ও ``/api/v1/preview/from-artifact`` JWT-গেটেডই থাকে
+            # (auth-বিহীন কেউ অন্যের প্রিভিউ তালিকা/মুছে ফেলতে পারবে না)।
+            "/api/v1/preview/p",
+            "/api/v1/preview/demo",
             # বাংলা মন্তব্য (ROOT-CAUSE FIX): "/api/task/stream" ও
             # "/api/preferences/default/stream" আগে এখানে (public paths) ছিল,
             # অথচ দুটো রুটই router/route-level dependencies=[Depends(get_current_user_token)]

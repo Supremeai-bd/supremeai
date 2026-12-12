@@ -3,7 +3,7 @@
 
 import pytest
 
-from core.retry_handler import retry_handler, retry_with_budget
+from core.resilience.retry_handler import retry_handler, retry_with_budget
 
 
 def test_sync_success_first_try():

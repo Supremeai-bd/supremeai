@@ -4,12 +4,14 @@ import {
   clientCredentialId,
   clientMatchesToken,
   defaultClientScopes,
+  effectiveClientScopes,
   getClient,
   isRegistryNetworkBacked,
   lastStoreVerificationAt,
   refreshRegistryFromStore,
   registerClient,
   reinstateClient,
+  resolveClientByName,
   revokeClient,
   rotateClient,
   suspendClient,
@@ -20,6 +22,7 @@ import {
 import type { UserRole } from "./auth.context.js";
 import { roleRank } from "./auth.context.js";
 import { autoRegisterGuestClient, isValidClientName, namedClientFromUrl } from "./auto-register.js";
+import { decideNameOnlyAuth, isSimpleNameAuthEnabled } from "../lib/simple_name_auth.js";
 import { recordSlotAudit } from "./slot-audit.js";
 import { verifyTotpWithReplayProtection } from "./totp.js";
 import { getAdminTotpSecret } from "./step_up.js";
@@ -46,6 +49,7 @@ import { getAdminTotpSecret } from "./step_up.js";
 
 /** URL path that carries the slot name (`/agents/<slot>/sse|mcp`). */
 const AGENTS_PATH_RE = /^\/agents\/([^/]+)\/(sse|mcp)$/;
+const NAMED_MCP_PATH_RE = /^\/mcp\/([^/]+)$/;
 
 export type SlotStatus = ExternalClient["status"];
 
@@ -84,6 +88,13 @@ export interface SlotSession {
   credentialId?: string;
   /** Why an unauthenticated fallback was applied (audit context). */
   fallbackReason?: SlotDenialReason | "anonymous";
+  /**
+   * Simple name-only auth (owner directive 2026-12-11): a name that verified
+   * against the registry DB but whose record was not usable (unknown name,
+   * pending/suspended, privileged-without-credential). The HTTP layer turns
+   * this into a 401/403 + `simple_auth_denied` before any MCP session exists.
+   */
+  authDenial?: { code: "unknown_name" | "inactive_name" | "ambiguous_name" | "credential_required"; status?: string; role?: UserRole };
   tenantId: string;
 }
 
@@ -108,6 +119,10 @@ export function slotNameFromRequest(rawUrl: string | undefined | null): string |
   const agentsMatch = AGENTS_PATH_RE.exec(path);
   if (agentsMatch && isValidClientName(agentsMatch[1] ?? "")) {
     return agentsMatch[1] as string;
+  }
+  const namedMcpMatch = NAMED_MCP_PATH_RE.exec(path);
+  if (namedMcpMatch && isValidClientName(namedMcpMatch[1] ?? "")) {
+    return namedMcpMatch[1] as string;
   }
   const named = namedClientFromUrl(rawUrl);
   return named ? named.name : null;
@@ -277,7 +292,120 @@ export async function assertSlotAuthorization(
   }
 
   recordSlotAudit({ slotId, credentialId: clientCredentialId(slotId), role: slot.role, operation, tool: context?.tool, outcome: "allowed", clientIp: context?.clientIp, tenantId: slot.tenantId });
-  return { allowed: true, role: slot.role, scopes: slot.scopes, slot, source };
+  // Effective (never empty) scopes: a DB row carrying only `name` + `role`
+  // yields the role's canonical set, so the live tool gate judges the ROLE —
+  // exactly the owner's "name + role is enough" contract.
+  return { allowed: true, role: slot.role, scopes: effectiveClientScopes(slot), slot, source };
+}
+
+/** Anonymous request that DID present a name (`?client=` / `/mcp/<n>` / `/agents/<n>/…`). */
+async function resolveAnonymousSession(
+  req: IncomingMessage,
+  base: { client?: ExternalClient; role: UserRole | null; tenantId: string; protocol?: ClientProtocol },
+  clientIp: string,
+  protocol: ClientProtocol,
+): Promise<SlotSession> {
+  const name = slotNameFromRequest(req.url) as string;
+  const credential = slotCredentialFromRequest(req);
+  // Simple name-only auth resolves the record by NAME (admin-created clients get
+  // `client_<hex>` ids, so `slot_<name>`/`named_<name>` alone is not enough);
+  // everything else keeps the historical id-based resolution.
+  const nameAuth = isSimpleNameAuthEnabled();
+  const byName = nameAuth && !credential ? resolveClientByName(name) : {};
+  const slotId = byName.record?.id ?? slotIdFromName(name);
+  const slot = byName.record ?? getClient(slotId);
+
+  if (slot && credential && clientMatchesToken(slotId, credential)) {
+    // Credential matches — evaluate live status too (pending/suspended/
+    // revoked/expired all deny; the URL alone never authenticates).
+    const verdict = await assertSlotAuthorization(slotId, clientCredentialId(slotId), { operation: "connect", clientIp });
+    if (verdict.allowed && verdict.slot) {
+      return {
+        client: verdict.slot,
+        role: verdict.role ?? "viewer",
+        authenticated: true,
+        scopes: verdict.scopes ?? [],
+        slotId,
+        slotVerified: true,
+        credentialId: clientCredentialId(slotId),
+        tenantId: verdict.slot.tenantId,
+      };
+    }
+    return viewerFallback(req, base.tenantId, protocol, verdict.reason ?? "slot-credential-mismatch", clientIp, slotId);
+  }
+
+  // No / invalid credential: simple name-only auth (owner directive
+  // 2026-12-11) checks the DB record for this exact name. An ACTIVE record
+  // whose role is viewer/agent IS the authentication — no token needed
+  // (viewer/agent দিয়ে repo/tool কাজ চলে; admin/supremeadmin কখনো নয়)।
+  // name DB-তে না থাকলে 401 (নীরব viewer-fallback নয়)।
+  if (!credential && nameAuth) {
+    // Only DURABLE records decide (byName.record) — `slot` may be an
+    // auto-created `named_*` observability row, which must never authenticate.
+    const decision = byName.ambiguous ? ({ kind: "ambiguous" } as const) : decideNameOnlyAuth(byName.record);
+    if (decision.kind === "grant") {
+      recordSlotAudit({
+        slotId,
+        role: decision.role,
+        operation: "connect",
+        outcome: "allowed",
+        reason: undefined,
+        clientIp,
+        tenantId: decision.client.tenantId,
+      });
+      return {
+        // (registry record typed loosely in the pure policy module)
+        client: decision.client as ExternalClient,
+        role: decision.role,
+        authenticated: true,
+        // Owner directive "name + role is enough": a row inserted straight into
+        // the DB may carry no scopes — then the role's canonical scope set
+        // applies (never an empty set that would deny every tool as if the
+        // role were too low).
+        scopes: effectiveClientScopes(decision.client),
+        slotId,
+        slotVerified: true,
+        // Python-hub rows can carry a NULL tenant_id. `?? "tenant_default"`
+        // previously fell through to `undefined` (a real string field typed as
+        // string), which made tenant-scoped tools list NOTHING for a perfectly
+        // authenticated agent. Normalise once, here, like every other reader.
+        tenantId: decision.client.tenantId ?? base.tenantId ?? "tenant_default",
+      };
+    }
+    if (decision.kind === "ambiguous") {
+      // দুটো আলাদা আসল রেকর্ড একই নামে — কোনটা হবে অনুমান নয়, 401।
+      return {
+        ...viewerFallback(req, base.tenantId, protocol, "slot-unknown", clientIp),
+        authDenial: { code: "ambiguous_name" },
+      };
+    }
+    if (decision.kind !== "not-found") {
+      recordSlotAudit({
+        slotId,
+        role: decision.client.role,
+        operation: "connect",
+        outcome: "denied",
+        reason: decision.kind === "deny" ? `name-${decision.status}` : "name-privileged-needs-credential",
+        clientIp,
+        tenantId: decision.client.tenantId,
+      });
+      return {
+        ...viewerFallback(req, base.tenantId, protocol, "slot-credential-missing", clientIp, slotId),
+        authDenial:
+          decision.kind === "deny"
+            ? { code: "inactive_name", status: decision.status, role: decision.client.role }
+            : { code: "credential_required", role: decision.role },
+      };
+    }
+    // Unknown name — reject (owner decision) instead of downgrading silently.
+    return {
+      ...viewerFallback(req, base.tenantId, protocol, "slot-unknown", clientIp, slotId),
+      authDenial: { code: "unknown_name" },
+    };
+  }
+
+  const reason: SlotDenialReason = !credential ? "slot-credential-missing" : slot ? "slot-credential-mismatch" : "slot-unknown";
+  return viewerFallback(req, base.tenantId, protocol, reason, clientIp, slotId);
 }
 
 /**
@@ -285,11 +413,13 @@ export async function assertSlotAuthorization(
  *
  *  • A resolved Bearer credential (env key or registry client token) keeps
  *    full existing behavior — it IS a verified credential.
- *  • A slot URL WITHOUT a verified credential degrades to the strict
- *    `viewer` fallback (never the slot's stored role): the URL is identity,
- *    never authentication (security correction #2 in the issue).
- *  • Anonymous callers still get an observability record (dashboard
- *    visibility, #1767/#2588 behavior) — with `viewer` role only.
+ *  • A named URL WITHOUT a verified credential: simple name-only auth (owner
+ *    directive 2026-12-11) applies IFF the registry row for that exact name is
+ *    `active` and its role is viewer/agent — then the row IS the credential.
+ *    A privileged row, an inactive row, or an unknown name yields `authDenial`
+ *    (HTTP 401/403 at the transport door), never a silent role.
+ *  • Anonymous callers (no name at all) still get an observability record
+ *    (dashboard visibility, #1767/#2588 behavior) — with `viewer` role only.
  */
 export async function resolveSlotSession(
   req: IncomingMessage,
@@ -317,8 +447,10 @@ export async function resolveSlotSession(
       role: base.role ?? "viewer",
       authenticated: true,
       // Env-key callers (no registry record) get the role's default scopes —
-      // registry clients carry their live scopes from the operational store.
-      scopes: base.client?.scopes ?? defaultClientScopes(base.role ?? "viewer"),
+      // registry clients carry their live scopes. A hand-inserted row stores `[]`
+      // (not nullish!), so the credentialed door must use the SAME effective-scope
+      // rule as the name-only door — else the two doors disagree on authority.
+      scopes: base.client ? effectiveClientScopes(base.client) : defaultClientScopes(base.role ?? "viewer"),
       slotId: base.client?.id,
       slotVerified: Boolean(base.client),
       credentialId,
@@ -326,37 +458,10 @@ export async function resolveSlotSession(
     };
   }
 
-  // Path B — anonymous: a slot name may still be presented in the URL.
-  const name = slotNameFromRequest(req.url);
-  if (name) {
-    const slotId = slotIdFromName(name);
-    const credential = slotCredentialFromRequest(req);
-    const slot = getClient(slotId);
-
-    if (slot && credential && clientMatchesToken(slotId, credential)) {
-      // Credential matches — evaluate live status too (pending/suspended/
-      // revoked/expired all deny; the URL alone never authenticates).
-      const verdict = await assertSlotAuthorization(slotId, clientCredentialId(slotId), { operation: "connect", clientIp });
-      if (verdict.allowed && verdict.slot) {
-        return {
-          client: verdict.slot,
-          role: verdict.role ?? "viewer",
-          authenticated: true,
-          scopes: verdict.scopes ?? [],
-          slotId,
-          slotVerified: true,
-          credentialId: clientCredentialId(slotId),
-          tenantId: verdict.slot.tenantId,
-        };
-      }
-      return viewerFallback(req, base.tenantId, protocol, verdict.reason ?? "slot-credential-mismatch", clientIp, slotId);
-    }
-
-    // No / invalid credential: strict fallback. The named observability
-    // record is preserved for the dashboard, but its stored role is NEVER
-    // adopted for an unverified caller (this was the URL-hijack hole).
-    const reason: SlotDenialReason = !credential ? "slot-credential-missing" : slot ? "slot-credential-mismatch" : "slot-unknown";
-    return viewerFallback(req, base.tenantId, protocol, reason, clientIp, slotId);
+  // Path B — anonymous: a name in the URL may authorize by itself (simple
+  // name-only auth, owner directive 2026-12-11) or fall back fail-closed.
+  if (slotNameFromRequest(req.url)) {
+    return resolveAnonymousSession(req, base, clientIp, protocol);
   }
 
   // Fully anonymous, no slot name — read-only observability guest (#1767).

@@ -5,6 +5,7 @@ import copy
 import importlib.util
 from pathlib import Path
 import unittest
+from nightly_ops_support import nightly_text  # noqa: E402 — split nightly workflow loader
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("issue_lifecycle", ROOT / "infrastructure/mcp-control-plane/sidecars/issue_lifecycle.py")
@@ -345,7 +346,7 @@ class ReferenceAndTransportTests(unittest.TestCase):
 
 class WiringTests(unittest.TestCase):
     def test_workflow_replaces_24h_script_and_uses_trusted_checkout(self):
-        text = (ROOT / ".github/workflows/ops-maintenance.yml").read_text()
+        text = nightly_text()
         arm = text.split("  stale-mutex:\n", 1)[1].split("  live-smoke:\n", 1)[0]
         self.assertIn("sidecars/issue_lifecycle.py --apply", arm)
         self.assertIn("ref: refs/heads/main", arm)

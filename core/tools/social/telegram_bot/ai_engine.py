@@ -50,7 +50,7 @@ class AIEngineMixin:
                     if any(k in text.lower() for k in ["code", "function", "script", "fix", "bug"])
                     else "general"
                 )
-                loop = asyncio.get_event_loop()
+                loop = asyncio.get_running_loop()
                 result = await loop.run_in_executor(
                     None, lambda: self.processor.execute_task(text, task_type)
                 )

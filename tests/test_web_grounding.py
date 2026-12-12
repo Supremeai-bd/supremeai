@@ -32,6 +32,11 @@ cc = _load("cc_under_test", "gateway/service/context_compiler.py")
         ("একটা গল্প শোনাও", False),
         ("hello", False),
         ("how r are", False),
+        ("how r u", False),
+        ("what r u doing", False),
+        ("how r u able to compute the gdp of bangladesh", True),
+        ("history of bangladesh", True),
+        ("short stories for kids", False),
         ("একটা গল্প বলো বাচ্চাদের জন্য", False),
     ],
 )

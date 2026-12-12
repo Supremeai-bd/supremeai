@@ -1,9 +1,10 @@
 """Chat-path server-side tool loop (CAPABILITY_REALITY_MATRIX §4.1).
 
-বাংলা: ``execute_tools: true`` opt-in-এ গেটওয়ে নিজে সীমিত ReAct-চক্র চালায় —
-allowlisted R0 সার্ভার-টুল (web_search/open_url) ছাড়া কিছুই চলে না, বাজেট
-শেষে ``finish_reason: "tool_calls"`` অক্ষত থাকে, আর ``execute_tools`` ছাড়া
-রিকোয়েস্টের আচরণ অপরিবর্তিত। tool_calls passthrough-ও এখানেই পিন হয়।
+বাংলা: ``execute_tools: true`` opt-in-এ (``tools`` ঐচ্ছিক — সার্ভার
+openai_tool_schemas() ভরে) অথবা auto-mode-এ (গভীর জ্ঞান-প্রশ্ন, kill-switch
+``SUPREMEAI_AUTO_TOOLS=0``) গেটওয়ে নিজে সীমিত ReAct-চক্র চালায় — allowlisted
+R0 সার্ভার-টুল (web_search/open_url) ছাড়া কিছুই চলে না, বাজেট শেষে
+``finish_reason: "tool_calls"`` অক্ষত থাকে। tool_calls passthrough-ও এখানেই পিন হয়।
 """
 from __future__ import annotations
 
@@ -271,8 +272,45 @@ def test_route_stream_wraps_final_answer_as_sse(monkeypatch):
     assert seen[1].get("stream") is False  # লুপ অভ্যন্তরীণভাবে non-stream
 
 
-def test_route_without_tools_key_skips_loop(monkeypatch):
-    """execute_tools আছে কিন্তু tools নেই → loop নয়, স্বাভাবিক পথ (503 seam)।"""
+def test_route_execute_tools_without_tools_fills_server_specs(monkeypatch):
+    """wiring fix (#teach): execute_tools আছে, tools নেই → সার্ভার
+    openai_tool_schemas() দিয়ে ভরে loop চলে (client schema পাঠাতে বাধ্য নয়)।"""
+    scripted = [
+        _tool_response("call_1", "web_search", json.dumps({"query": "x"})),
+        _text_response("done"),
+    ]
+    client, seen = _client_and_fake(monkeypatch, scripted)
+    body = {
+        "model": "supremeai-api",
+        "messages": [{"role": "user", "content": "weather in dhaka?"}],
+        "execute_tools": True,
+    }
+    response = client.post("/v1/chat/completions", json=body, headers={"X-SupremeAI-Key": "k"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["choices"][0]["message"]["content"] == "done"
+    assert data["tool_loop"]["executed"] == ["web_search"]
+    tool_names = [t["function"]["name"] for t in seen[0].get("tools", [])]
+    assert "web_search" in tool_names and "open_url" in tool_names
+
+
+def test_auto_tool_loop_for_deep_knowledge_question(monkeypatch):
+    """auto-mode (#teach): গভীর জ্ঞান-প্রশ্নে execute_tools ছাড়াই loop চলে —
+    মডেল নিজেই web_search/open_url দিয়ে পৃষ্ঠা খুলতে/তথ্য আনতে পারে।"""
+    scripted = [_text_response("answer straight")]
+    client, seen = _client_and_fake(monkeypatch, scripted)
+    body = {
+        "model": "supremeai-api",
+        "messages": [{"role": "user", "content": "who invented the telephone?"}],
+    }
+    response = client.post("/v1/chat/completions", json=body, headers={"X-SupremeAI-Key": "k"})
+    assert response.status_code == 200
+    assert response.json()["choices"][0]["message"]["content"] == "answer straight"
+    # loop-এর upstream কল নিরাপদ ফ্ল্যাগে গেছে
+    assert seen[0].get("_tool_iteration") is True
+
+
+def test_auto_tool_loop_kill_switch_and_greeting_skip(monkeypatch):
     edge = importlib.import_module("gateway.service.app")
     client = TestClient(edge.app)
     monkeypatch.setattr(edge, "_verify_client_auth", lambda *args, **kwargs: True)
@@ -284,7 +322,13 @@ def test_route_without_tools_key_skips_loop(monkeypatch):
 
     monkeypatch.setattr(edge, "_run_server_tool_loop", fake_loop)
     monkeypatch.setattr(edge, "compile_chat_context", None)
-    body = {"model": "supremeai-api", "messages": [{"role": "user", "content": "hi"}], "execute_tools": True}
-    response = client.post("/v1/chat/completions", json=body, headers={"X-SupremeAI-Key": "k"})
-    assert response.status_code == 503  # compile seam unavailable — loop চলেনি
+    headers = {"X-SupremeAI-Key": "k"}
+    # kill-switch: factual প্রশ্ন হলেও loop নয়
+    monkeypatch.setenv("SUPREMEAI_AUTO_TOOLS", "0")
+    body = {"model": "supremeai-api", "messages": [{"role": "user", "content": "who is napoleon?"}]}
+    assert client.post("/v1/chat/completions", json=body, headers=headers).status_code == 503
+    # greeting/chat → auto নয় (kill-switch খোলা থাকলেও)
+    monkeypatch.delenv("SUPREMEAI_AUTO_TOOLS", raising=False)
+    body = {"model": "supremeai-api", "messages": [{"role": "user", "content": "hello!"}]}
+    assert client.post("/v1/chat/completions", json=body, headers=headers).status_code == 503
     assert loop.called == 0

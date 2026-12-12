@@ -12,6 +12,9 @@ import pytest
 CI = Path(__file__).resolve().parents[2] / "scripts" / "ci"
 sys.path.insert(0, str(CI))
 import pr_queue_consolidation as pqc
+from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
+from queue_lock_support import active_lock  # noqa: E402
+from workflow_split_support import unified_workflow  # noqa: E402 — unified umbrella + _ci-*.yml অংশ (একই রান)
 
 _spec = importlib.util.spec_from_file_location("sync_pr_queue_labels_for_fold", CI / "sync_pr_queue_labels.py")
 labels_mod = importlib.util.module_from_spec(_spec)
@@ -65,7 +68,7 @@ def test_consolidate_closes_on_success_and_holds_on_conflict(monkeypatch):
     assert report == {"folded": ["supremeai#3→#2"], "conflict": ["supremeai#4→#2"], "error": []}
     put = {path: payload["labels"] for method, path, payload in calls if method == "PUT"}
     assert put["repos/Supremeai-bd/supremeai/issues/3/labels"] == ["bug", "queue:consolidated"]
-    assert put["repos/Supremeai-bd/supremeai/issues/4/labels"] == ["hold:fold-conflict", "queue:needs-fix"]
+    assert put["repos/Supremeai-bd/supremeai/issues/4/labels"] == ["hold:fold-conflict", "hold:needs-fix"]  # #2049 ক্যানন
     assert ("PATCH", "repos/Supremeai-bd/supremeai/pulls/3", {"state": "closed"}) in calls
     assert not any(path.endswith("pulls/4") for _, path, _ in calls)  # conflict → কখনো বন্ধ নয়
 
@@ -73,7 +76,7 @@ def test_consolidate_closes_on_success_and_holds_on_conflict(monkeypatch):
 def test_label_plan_drops_rank_for_fold_conflict_marker():
     entries = _entries(1, 2, 3)
     plan = labels_mod.build_label_plan(entries, {
-        ("supremeai", 3): ["hold:fold-conflict", "queue:needs-fix"],
+        ("supremeai", 3): ["hold:fold-conflict", "hold:needs-fix"],
         ("supremeai", 2): [],
     })
     assert ("supremeai", 3) not in plan["set"]  # already exact: needs-fix + marker, no rank
@@ -125,11 +128,11 @@ def test_ci_state_classifies_rollup():
 
 
 def test_failed_hosts_are_skipped_under_owner_rolling_bundle_policy():
-    """বাংলা: নতুন owner policy পুরোনো red-host rule supersede করে; failed host নয়।"""
+    """বাংলা: লাল/অ-সবুজ host নয় (owner lane নীতি ২০২৬-১২-১১ — pending host-ও নয়, #2129 ঘটনা)।"""
     meta = {1: _meta(), 2: _meta(ci="failed"), 3: _meta(ci="pending"), 4: _meta(), 5: _meta(ci="failed"),
             6: _meta(), 7: _meta(ci="stale")}
-    # বাংলা: 2 failed বাদ; 3 eligible pending host, 4/6 green follower; 5/7 বাদ।
-    assert pqc.plan_consolidation(_entries(1, 2, 3, 4, 5, 6, 7), "supremeai", meta) == [(3, 4), (3, 6)]
+    # বাংলা: 2/5 failed, 3 pending, 7 stale বাদ; প্রথম সবুজ 4 host, 6 follower।
+    assert pqc.plan_consolidation(_entries(1, 2, 3, 4, 5, 6, 7), "supremeai", meta) == [(4, 6)]
     meta = {1: _meta(), 2: _meta(), 3: _meta(ci="pending"), 4: _meta(ci="failed")}
     assert pqc.plan_consolidation(_entries(1, 2, 3, 4), "supremeai", meta) == []
 
@@ -212,11 +215,9 @@ def test_nightly_retries_consolidation_from_live_queue_with_shared_lock():
     """বাংলা (#1369): push-এ pending follower nightly-তে নতুন main push ছাড়াই ফের চেষ্টা পায়।"""
     import shlex
 
-    import yaml
 
-    workflows = CI.parents[1] / ".github" / "workflows"
-    ops = yaml.safe_load((workflows / "ops-maintenance.yml").read_text())
-    unified = yaml.safe_load((workflows / "unified-pipeline.yml").read_text())
+    ops = nightly_workflow()
+    unified = unified_workflow()
     job = ops["jobs"]["pr-queue-rank-sync"]
     assert "github.event_name == 'schedule'" in job["if"]
     commands = [shlex.split(s["run"]) for s in job["steps"]
@@ -225,7 +226,8 @@ def test_nightly_retries_consolidation_from_live_queue_with_shared_lock():
     assert {"--live-queue", "--consolidate"} <= set(commands[0])
     assert "--dry-run" not in commands[0]
     # বাংলা: push/nightly একই branch-এ একসঙ্গে fold বা labels লিখবে না।
-    assert job["concurrency"] == unified["jobs"]["auto-update-open-prs"]["concurrency"]
+    assert active_lock("pr-queue-rank-sync", job) == active_lock(
+        "auto-update-open-prs", unified["jobs"]["auto-update-open-prs"]) == ("pr-queue-refresh", False)
     checkout = next(s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@"))
     assert checkout["with"]["ref"] == "main"
     assert checkout["with"]["persist-credentials"] is False
@@ -556,25 +558,38 @@ def test_real_git_overflow_rollover_and_repeat_are_idempotent(bundle_remote, mon
 def test_fix_push_resets_system_fold_hold_but_not_approval_or_manual_hold(tmp_path, action, can_label, should_clear):
     import os
 
-    import yaml
 
-    workflow = yaml.safe_load((CI.parents[1] / ".github/workflows/unified-pipeline.yml").read_text())
+    workflow = unified_workflow()
     script = next(s["run"] for job in workflow["jobs"].values() for s in job.get("steps", [])
                   if 'if [ "${EVENT_ACTION:-}" = "synchronize" ]' in s.get("run", ""))
     start = script.index('if [ "${EVENT_ACTION:-}" = "synchronize" ]')
     reset = script[start:script.index("\nfi", start) + 3]
+    # বাংলা (#2075/C1): fix-push hold-মোছার একমাত্র লেখক এখন canonical script — workflow-তে
+    # inline `gh pr edit --remove-label` আর নেই (এক স্টেট, দুই লেখক ছিল)। তাই stub করতে হয়
+    # `gh` নয়, `python3`-কে: আর্গুমেন্ট থেকে PR/repo পড়ে ওই একই canonical call যাচাই করি।
+    shim = tmp_path / "python3"
+    shim.write_text(
+        "#!/usr/bin/env bash\n"
+        'printf "%s\\n" "$@" > "$OUTPUT"\n'
+        "exit 0\n",
+        encoding="utf-8",
+    )
+    shim.chmod(0o755)
     output = tmp_path / "gh-args"
-    result = subprocess.run(["bash", "-c", 'gh() { printf "%s\\n" "$@" > "$OUTPUT"; }; ' + reset],
+    result = subprocess.run(["bash", "-c", reset],
                             check=False, env={**os.environ, "EVENT_ACTION": action, "CAN_LABEL": can_label,
-                                 "PR_NUMBER": "123", "GITHUB_REPOSITORY": "fixture/repo", "OUTPUT": str(output)},
+                                 "PR_NUMBER": "123", "GITHUB_REPOSITORY": "fixture/repo", "OUTPUT": str(output),
+                                 "PATH": f"{tmp_path}:{os.environ['PATH']}"},
                             capture_output=True, text=True)
     assert result.returncode == 0
     assert output.exists() is should_clear
     if should_clear:
         args = output.read_text().splitlines()
-        removed = {args[i + 1] for i, value in enumerate(args) if value == "--remove-label"}
-        assert removed == {"queue:needs-fix", "hold:ci-failed", "hold:merge-conflict", "hold:fold-conflict"}
-        assert "hold:owner-review" not in removed and "hold:needs-fix" not in removed
+        # canonical single-writer call: script + flag + PR + repo
+        assert "scripts/ci/sync_pr_queue_labels.py" in args
+        assert "--clear-recovery-labels" in args
+        assert args[args.index("--clear-recovery-labels") + 1] == "123"
+        assert args[args.index("--repo") + 1] == "repo"  # ${GITHUB_REPOSITORY#*/} — owner বাদ
 
 
 @pytest.mark.parametrize("attack_path", ["scripts/ops/generate_script_index.py", "scripts/lib/__init__.py",

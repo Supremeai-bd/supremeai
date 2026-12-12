@@ -4,6 +4,8 @@ Internet Monitor API Routes
 API endpoints for the Internet Monitor Agent that tracks updates and system capabilities.
 """
 
+from datetime import UTC
+
 from fastapi import APIRouter, Depends, HTTPException
 
 from agents.internet_monitor_agent import (
@@ -146,7 +148,7 @@ async def get_monitor_status(current_user=Depends(get_current_admin)):
                 "initialized": is_initialized,
                 "name": internet_monitor_agent.name,
                 "check_interval": internet_monitor_agent.check_interval,
-                "timestamp": __import__("datetime").datetime.utcnow().isoformat(),
+                "timestamp": __import__("datetime").datetime.now(UTC).replace(tzinfo=None).isoformat(),
             },
         }
     except Exception as e:

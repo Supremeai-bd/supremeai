@@ -23,6 +23,15 @@ _REFUSAL_MARKERS: tuple[str, ...] = (
     "cloudflare",
     "captcha",
     "rate limit exceeded",
+    # বাংলা (#teach): নির্দিষ্ট দীর্ঘ বাক্যাংশ রাখা হয়েছে — ছোট শব্দ
+    # (যেমন শুধু "পারব না") সাধারণ উত্তরেও আসতে পারে, তাই সেগুলো নয়।
+    "i cannot assist",
+    "i can't assist",
+    "i cannot help with",
+    "unable to fulfill",
+    "আমি এই অনুরোধ পূরণ করতে পারব না",
+    "আমি সাহায্য করতে পারব না",
+    "আমি তথ্য প্রদান করতে পারব না",
 )
 
 
@@ -111,12 +120,24 @@ class TenantSessionAffinity:
 
 
 class TenantSemanticCache:
-    """S6 + S4: Tenant-isolated TTL response cache."""
+    """S6 + S4: Tenant-isolated TTL response cache.
 
-    def __init__(self, ttl_s: float = 300.0, max_entries: int = 1024) -> None:
+    ``sliding_refresh=True`` (#teach): হট এন্ট্রির TTL প্রতি hit-এ রিফ্রেশ হয় —
+    বারবার জিজ্ঞাসিত ভালো উত্তর টিকে থাকে (বেশি ক্যাশ-হিট ⇒ কম কোটা)।
+    ক্যাপ: ``max_ttl_multiple`` × ttl — স্ট্রিম/খবরের মতো প্রশ্নে সর্বোচ্চ
+    ততক্ষণ স্টেল থাকতে পারে (ডিফল্ট 3×3০০s = ১৫ মিনিট)। ডিফল্ট off —
+    hard-expiry চুক্তি (tests/test_web_surfaces_controls.py) অক্ষত থাকে।
+    """
+
+    def __init__(self, ttl_s: float = 300.0, max_entries: int = 1024, *,
+                 sliding_refresh: bool = False, max_ttl_multiple: float = 3.0,
+                 ttl_overrides: dict[str, float] | None = None) -> None:
         self._ttl_s = ttl_s
         self._max_entries = max_entries
-        self._entries: OrderedDict[str, tuple[str, float]] = OrderedDict()
+        self._sliding = sliding_refresh
+        self._max_multiple = max_ttl_multiple
+        self._ttl_overrides = dict(ttl_overrides or {})
+        self._entries: OrderedDict[str, tuple[str, float, float, float]] = OrderedDict()
 
     @staticmethod
     def make_key(tenant_id: str, model: str, prompt: str) -> str:
@@ -129,23 +150,136 @@ class TenantSemanticCache:
         item = self._entries.get(key)
         if item is None:
             return None
-        value, expires_at = item
+        value, expires_at, created_at, entry_ttl = item
         ts = time.monotonic() if now is None else now
         if ts >= expires_at:
             self._entries.pop(key, None)
             return None
+        if self._sliding:
+            # হট এন্ট্রি টিকে থাকে — কিন্তু created_at + entry_ttl×multiple-এ হার্ড ক্যাপ।
+            expires_at = min(ts + entry_ttl, created_at + entry_ttl * self._max_multiple)
+            self._entries[key] = (value, expires_at, created_at, entry_ttl)
         self._entries.move_to_end(key)
         return value
 
-    def set(self, tenant_id: str, model: str, prompt: str, response: str, *, now: float | None = None) -> None:
+    def set(self, tenant_id: str, model: str, prompt: str, response: str, *,
+            now: float | None = None, ttl_s: float | None = None) -> None:
         if not response:
             return
         key = self.make_key(tenant_id, model, prompt)
         ts = time.monotonic() if now is None else now
-        self._entries[key] = (response, ts + self._ttl_s)
+        entry_ttl = ttl_s or self._ttl_overrides.get(model or "", self._ttl_s)
+        self._entries[key] = (response, ts + entry_ttl, ts, entry_ttl)
         self._entries.move_to_end(key)
         while len(self._entries) > self._max_entries:
             self._entries.popitem(last=False)
+
+
+_FRESH_MARKERS: tuple[str, ...] = (
+    "খবর", "দাম", "আবহাওয়া", "আজকের", "এখনের", "লাইভ", "কত দাম",
+    "news", "today", "latest", "breaking", "current price", "stock",
+    "weather", "khobor", "dam koto",
+)
+
+
+def cache_ttl_for(prompt: str, *, default_s: float = 300.0, fresh_s: float = 60.0) -> float:
+    """প্রম্পট-স্থিরতা অনুযায়ী TTL স্তর: সদ্য/খবরের মতো প্রশ্নে ছোট TTL।
+
+    ভুল-মিলের দিক নিরাপদ: মার্কার পেলে শুধু TTL **ছোট** হয় (বেশি তাজা
+    থাকে) — কখনো বড় নয়, তাই স্ট্যাল-ঝুঁকি বাড়ে না। সাবস্ট্রিং-মিল;
+    ছোট শব্দের মিথ্যা মিল সহ্যযোগ্য (ফল নিরাপদ দিকেই)।
+    """
+    lowered = (prompt or "").lower()
+    if any(marker in lowered for marker in _FRESH_MARKERS):
+        return fresh_s
+    return default_s
+
+
+class SingleFlight:
+    """S6+: একই (tenant, model, prompt)-এর সমসাময়িক কলে একটিই আপস্ট্রিম চলে —
+    বাকিরা লিডারের ফল ভাগ করে নেয় (ফ্রি-টিয়ার কোটা বাঁচে, ফলোয়ার দ্রুত উত্তর পায়)।
+
+    ক্যাশ-মতবাদ অনুযায়ী শুধু ভালো উত্তর শেয়ার হয় (ok=True); লিডার
+    ব্যর্থ/refusal হলে ফলোয়ার নিজের ইঞ্জিন-লুপে যায়, কিছুই জমে না।
+
+    SSE fan-out (#teach): লিডার প্রতিটি ডেল্টা publish() করে — subscribe()
+    করা জয়েনাররা রিপ্লে + লাইভ ডেল্টা পায় (একই আপস্ট্রিম, বহু দর্শক)।
+    """
+
+    def __init__(self) -> None:
+        self._inflight: dict[str, asyncio.Future] = {}
+        self._shares: dict[str, dict] = {}
+
+    def join(self, key: str) -> asyncio.Future | None:
+        """চলমান লিডার থাকলে তার future, না থাকলে None।"""
+        return self._inflight.get(key)
+
+    def begin(self, key: str) -> asyncio.Future:
+        """লিডার হিসেবে future শুরু — একই কী-র পরের কল join করবে।"""
+        fut: asyncio.Future = asyncio.get_running_loop().create_future()
+        self._inflight[key] = fut
+        self._shares[key] = {"replay": [], "subs": []}
+        return fut
+
+    def resolve(self, key: str, fut: asyncio.Future, value: str | None, ok: bool, *,
+                clean: bool | None = None) -> None:
+        """ফল ঘোষণা (idempotent — finally থেকে নিরাপদে ডাকা যায়)।
+
+        ``clean`` স্ট্রিম-শেষের ধরন: True = পরিষ্কার done (soft উত্তরসহ),
+        False = মাঝপথে ব্যর্থ। ডিফল্টে ok-এর সাথে মেলে।
+        """
+        if self._inflight.get(key) is fut:
+            self._inflight.pop(key, None)
+        if not fut.done():
+            fut.set_result((value, ok))
+        share = self._shares.pop(key, None)
+        if share is not None:
+            for queue in share["subs"]:
+                queue.put_nowait(("end", ok if clean is None else clean))
+
+    def publish(self, key: str, text: str, model: str = "supremeai-relay", meta: dict | None = None) -> None:
+        """লিডারের একটি ডেল্টা — রিপ্লেতে জমে, লাইভ সাবস্ক্রাইবারে যায়।"""
+        share = self._shares.get(key)
+        if share is None:
+            return
+        item = ("delta", text, model, meta)
+        share["replay"].append(item)
+        for queue in share["subs"]:
+            queue.put_nowait(item)
+
+    def subscribe(self, key: str):
+        """চলমান স্ট্রিমে যোগ: (রিপ্লে-কপি, লাইভ কিউ); না থাকলে None।"""
+        share = self._shares.get(key)
+        if share is None:
+            return None
+        queue: asyncio.Queue = asyncio.Queue()
+        share["subs"].append(queue)
+        return list(share["replay"]), queue
+
+
+class EngineHealthTracker:
+    """ইঞ্জিন সাফল্য-হার (EWMA) — অর্ডারিং-কী-তে latency/rate অনুপাত দেয়।
+
+    ডিজাইন-মতবাদ: একটি সফল কলই স্বাস্থ্যের প্রমাণ ("a guess must not cool a
+    healthy surface") — তাই ok-তে হার পূর্ণ 1.0 ফিরে; প্রতিটি ব্যর্থতা হারকে
+    ``decay`` দিয়ে গুণ করে ধীরে নামায় (ডিফল্ট 0.3)। স্ট্রিক-গণনার বদলে
+    মসৃণ হার — ব্যর্থতা বাড়লে ইঞ্জিন পরে যায়, সফল হলে সঙ্গে সঙ্গে আগে।
+    """
+
+    def __init__(self, decay: float = 0.3) -> None:
+        self._decay = decay
+        self._rates: dict[str, float] = {}
+
+    def record(self, engine: str, ok: bool) -> None:
+        if not engine:
+            return
+        if ok:
+            self._rates[engine] = 1.0
+        else:
+            self._rates[engine] = self._rates.get(engine, 1.0) * self._decay
+
+    def pass_rate(self, engine: str) -> float:
+        return self._rates.get(engine, 1.0)
 
 
 def score_response_quality(text: str, *, min_chars: int = 8) -> float:

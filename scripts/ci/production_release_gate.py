@@ -54,6 +54,13 @@ class CapabilitySpec:
     verification_method: str
     evidence_location: str
     recovery_playbook: str
+    # v2 SELF-ADAPTING EVIDENCE CHECK: when True, the gate verifies the
+    # evidence/test file actually exists on the tree at evaluation time; if
+    # the recorded path moved, a stem-based discovery heals the reference
+    # automatically (report shows the resolved path) — only a genuinely
+    # vanished capability fails.  Defaults False so synthetic/self-test
+    # specs stay valid in throwaway roots.
+    verify_evidence: bool = False
 
 
 @dataclass(frozen=True)
@@ -66,6 +73,12 @@ class CapabilityEvaluation:
     evidence_location: str
     recovery_playbook: str
     detail: str
+    # v2: resolved evidence path when the recorded one moved (self-healing);
+    # "" when no healing was needed.  evidence_ok is False only when the
+    # spec opted into evidence verification and the capability's evidence
+    # cannot be found anywhere on the tree.
+    evidence_resolved: str = ""
+    evidence_ok: bool = True
 
     def is_passing(self) -> bool:
         return bool(
@@ -74,6 +87,7 @@ class CapabilityEvaluation:
             and self.verification_method.strip()
             and self.evidence_location.strip()
             and self.recovery_playbook.strip()
+            and self.evidence_ok
         )
 
 
@@ -83,9 +97,10 @@ DEFAULT_CAPABILITIES: tuple[CapabilitySpec, ...] = (
         title="Upstash 5-Account Redis REST Failover Pool",
         target_path="core/config_fields.py",
         required_markers=("upstash_redis_rest_pool", "upstash_redis_rest_pool_enabled"),
-        verification_method="pytest core/tests/config/test_upstash_pool_config.py",
-        evidence_location="core/tests/config/test_upstash_pool_config.py",
+        verification_method="pytest core/tests/core/test_upstash_pool_config.py -q",
+        evidence_location="core/tests/core/test_upstash_pool_config.py",
         recovery_playbook="Verify UPSTASH_REDIS_REST_URL.._5 and TOKEN.._5 in Infisical/Render env and re-run pool config test.",
+        verify_evidence=True,
     ),
     CapabilitySpec(
         capability_id="cloudflare-keepwarm-health",
@@ -117,11 +132,37 @@ DEFAULT_CAPABILITIES: tuple[CapabilitySpec, ...] = (
 )
 
 
+def _resolve_evidence(root: Path, spec: CapabilitySpec) -> tuple[str, bool]:
+    """Dynamically resolve the spec's evidence path against the live tree.
+
+    Returns (resolved_path_or_original, ok).  When the recorded path exists
+    it is returned unchanged.  When it does not, a stem-based discovery over
+    the known test roots heals the reference automatically — a moved or
+    renamed test keeps the gate green and the report cites the new path,
+    instead of the gate validating a phantom location.  Only a genuinely
+    vanished capability returns ok=False.
+    """
+    recorded = (root / spec.evidence_location).resolve()
+    if recorded.exists():
+        return spec.evidence_location, True
+    # heal: search the test roots for a file with the same stem
+    stem = Path(spec.evidence_location).stem
+    search_roots = [r for r in (root / "core" / "tests", root / "gateway" / "tests",
+                                 root / "tests", root / "browser" / "tests") if r.is_dir()]
+    for base in search_roots:
+        for cand in base.rglob(f"{stem}.*"):
+            if cand.is_file():
+                return cand.relative_to(root).as_posix(), True
+    return spec.evidence_location, False
+
+
 def evaluate_capability(spec: CapabilitySpec, root: Path = REPO_ROOT) -> CapabilityEvaluation:
     full_path = root / spec.target_path
     exists = full_path.is_file()
     works = False
     detail = "OK"
+    evidence_resolved = ""
+    evidence_ok = True
 
     if not exists:
         detail = f"Missing target file: {spec.target_path}"
@@ -139,6 +180,12 @@ def evaluate_capability(spec: CapabilitySpec, root: Path = REPO_ROOT) -> Capabil
         except Exception as exc:
             detail = f"Verification error on {spec.target_path}: {exc}"
 
+    if spec.verify_evidence:
+        evidence_resolved, evidence_ok = _resolve_evidence(root, spec)
+        if not evidence_ok:
+            note = f"evidence vanished: {spec.evidence_location} (no stem match on tree)"
+            detail = f"{detail}; {note}" if detail != "OK" else note
+
     return CapabilityEvaluation(
         capability_id=spec.capability_id,
         title=spec.title,
@@ -148,6 +195,8 @@ def evaluate_capability(spec: CapabilitySpec, root: Path = REPO_ROOT) -> Capabil
         evidence_location=spec.evidence_location,
         recovery_playbook=spec.recovery_playbook,
         detail=detail,
+        evidence_resolved=evidence_resolved,
+        evidence_ok=evidence_ok,
     )
 
 

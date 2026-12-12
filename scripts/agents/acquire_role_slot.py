@@ -44,9 +44,9 @@ if sys.stdout.encoding != "utf-8":
         import logging
         logging.getLogger(__name__).debug("Suppressed exception (%s)", type(exc).__name__)
 
-ROOT_DIR = Path(__file__).resolve().parents[2]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
+__import__("sys").path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1])); from lib.smart_common import ROOT as ROOT_DIR  # noqa: E402,E702 - smart_common বুটস্ট্র্যাপ
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
+from claim_order import claim_queue  # noqa: E402 - SSOT claim order (#2049 step E)
 
 VALID_ROLES = ("planner", "coder", "pr-helper", "ci", "platform")
 
@@ -383,44 +383,13 @@ def find_next_unclaimed_issue(role: Optional[str] = None, repo_dir: Path = ROOT_
         logger.warning(f"Could not query GitHub issues for auto-discovery: {e}")
         return None
 
-    claimable = []
-    for i in issues:
-        lbls = [l.get("name", "") if isinstance(l, dict) else str(l) for l in i.get("labels", [])]
-        # Skip in-progress, has-pr, and ledger issues
-        if "status:in-progress" in lbls or "has-pr" in lbls or "type:ledger" in lbls:
-            continue
-        # If role specified, match explicit handoff or generic pool
-        if role:
-            handoffs = [l for l in lbls if l.startswith("handoff:")]
-            if handoffs and f"handoff:{role}" not in handoffs:
-                continue
-        claimable.append((i, lbls))
-
-    if not claimable:
+    # বাংলা (#2049 E): claim-যোগ্যতা ও ক্রম একটাই SSOT থেকে — আগে এখানে শুধু dead `status:in-progress`
+    # দেখা হতো, তাই `status:claimed` ইস্যুও "খালি" ধরে নতুন slot তাতেই বসত (দুই এজেন্ট, এক ইস্যু)।
+    queue = claim_queue(issues, role)
+    if not queue:
         return None
-
-    def priority_sort_key(item):
-        i, lbls = item
-        num = i["number"]
-        created = i.get("createdAt", "")
-        if "P0-critical" in lbls:
-            return (0, 0, created, num)
-        if "group:step-2" in lbls:
-            seq_m = [re.search(r"seq:(\d+)", l) for l in lbls if re.search(r"seq:(\d+)", l)]
-            seq_num = int(seq_m[0].group(1)) if seq_m else 99
-            return (1, seq_num, created, num)
-        if "P1-high" in lbls:
-            return (2, 0, created, num)
-        if "group:step-3" in lbls:
-            seq_m = [re.search(r"seq:(\d+)", l) for l in lbls if re.search(r"seq:(\d+)", l)]
-            seq_num = int(seq_m[0].group(1)) if seq_m else 99
-            return (3, seq_num, created, num)
-        if "P2-medium" in lbls:
-            return (4, 0, created, num)
-        return (5, 0, created, num)
-
-    claimable.sort(key=priority_sort_key)
-    top_issue, top_lbls = claimable[0]
+    top_issue = queue[0]
+    top_lbls = [lb.get("name", "") if isinstance(lb, dict) else str(lb) for lb in top_issue.get("labels", [])]
     return {
         "number": top_issue["number"],
         "title": top_issue.get("title", ""),

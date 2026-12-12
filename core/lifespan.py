@@ -12,7 +12,7 @@ Dependencies:
 - `loguru`: For structured and informative logging throughout the application lifecycle.
 - `core.services`: Provides global service instances, including the shared HTTP client.
 - `core.config`: Accesses application-wide configuration settings.
-- `core.config_cache`: Manages the system's dynamic configuration cache.
+- `core.cache.config_cache`: Manages the system's dynamic configuration cache.
 - `core.messaging.event_bus`: Facilitates internal error reporting and event emission.
 - `core.maintenance_pipeline`: Manages background monitoring and health checks for the system.
 - `core.orchestration.orchestrator`: Initializes and manages the core AI orchestration engine.
@@ -40,7 +40,7 @@ from core.config import settings
 from core.messaging.event_bus import ErrorContext, ErrorEvent, error_event_bus
 from core.monitoring.logging_config import logger
 from core.orchestration.periodic_task_scheduler import Orchestrator
-from core.reliability_controller import ReliabilityController
+from core.resilience.reliability_controller import ReliabilityController
 from core.startup_validator import StartupValidator
 from core.monitoring.metrics_collector import metrics_collector
 from core.utils.http_client import set_shared_client

@@ -1,0 +1,403 @@
+name: "🔧 Nightly Ops — Registries & auto-regen (reusable)"
+
+# বাংলা: `ops-maintenance.yml` (🔧 Nightly Ops & Maintenance) থেকে আলাদা করা অংশ (`workflow_call`)।
+# রেজিস্ট্রি ও auto-regen — tracker freshness, guard registry, rate-limit inventory, memory census, agent-rule proposals, PR queue rank sync, script index / .env.example / docs auto-PR, golden eval।
+# এখানে নিজে কোনো trigger নেই — শুধু `ops-maintenance.yml`-এর `nightly-registries` job এটাকে ডাকে, তাই সব
+# job আগের মতোই একই Nightly Ops রানে চলে। Job body অপরিবর্তিত; শুধু workflow_call-এর বাধ্যতামূলক বদল:
+# এই অংশের কোনো job resolve-execution-tier-এর উপর নির্ভর করে না (caller-এরও needs নেই)।
+# dispatch toggles (run_* boolean আর arms) একই নামে caller থেকে input হিসেবে আসে।
+
+on:
+  workflow_call:
+    inputs:
+      arms:
+        description: "নির্বাচিত dispatch arm IDs (যেমন db-schema-contract,ai-safety,free-tier-watch,zero-cost-capacity-probe,ecosystem-scout); খালি মানে কোনো arm নয়"
+        required: false
+        type: string
+        default: ""
+      run_all:
+        description: "Run ALL jobs at once (manual full sweep)"
+        required: false
+        type: boolean
+        default: false
+
+# Least privilege: caller job এর উপরের সীমা ঠিক করে; job-গুলো নিজের override রাখে (আগের মতোই)।
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  tracker-freshness:
+    name: Tracker Freshness Check
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',tracker-freshness,')))
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/python-setup
+        with:
+          checkout: false
+      - name: Run tracker freshness check
+        run: python3 scripts/ci/tracker_freshness.py
+
+  run-guards-registry-check:
+    name: Guard Inventory Wiring Check
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',run-guards-registry-check,')))
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/python-setup
+        with:
+          checkout: false
+      - name: Load fast guard registry
+        run: python3 scripts/ci/run_guards.py --tier fast --list
+      - name: Verify guard inventory wiring
+        run: python3 scripts/ci/guard_inventory.py --check
+
+  rate-limit-inventory:
+    name: Rate Limit Inventory (B4)
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',rate-limit-inventory,')))
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/python-setup
+        with:
+          checkout: false
+      - name: Run rate limit inventory
+        run: python3 scripts/ops/rate_limit_inventory.py
+
+  memory-backend-census:
+    name: Memory Backend Census (B5)
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',memory-backend-census,')))
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/python-setup
+        with:
+          checkout: false
+      - name: Run memory backend census
+        run: python3 scripts/ops/memory_backend_census.py
+
+  apply-agent-rule-proposals:
+    name: Apply admin rule proposals from Supabase (Auto-PR)
+    # বাংলা মন্তব্য: admin dashboard -> agent_rule_updates (proposed) -> rules.yml edit + auto-PR।
+    # প্রতি proposal একটি PR; advisory - কোনো proposal না থাকলে clean exit।
+    if: >-
+      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',apply-agent-rule-proposals,')))
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/python-setup
+        with:
+          checkout: false
+      - name: Install PyYAML
+        run: python3 -c 'import yaml' || python3 -m pip install 'PyYAML==6.0.3'
+      - name: Apply pending rule proposals
+        if: env.GH_TOKEN != ''
+        run: python3 scripts/ci/apply_agent_rule_proposals.py --create-pr
+
+  pr-queue-rank-sync:
+    name: "PR queue rank label sync (admin approval visibility)"
+    if: >-
+      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',pr-queue-rank-sync,')))
+    runs-on: ubuntu-latest
+    # বাংলা: push-এ pending follower nightly-তে retry; একই branch-এ দুই fold একসঙ্গে নয়।
+    # বাংলা: GitHub job-level concurrency `if:`-এর আগে মূল্যায়ন করে আর group-এ মাত্র একটি pending রাখে —
+    # skip-হতে-যাওয়া job-ও pending main-push refresh বাতিল করত (৩/৬০ রান)। তাই lock শুধু তখনই, যখন এই
+    # job-এর নিজের `if:` সত্য (হুবহু একই শর্ত; tests/ci/test_queue_lock_skip_safety.py); নইলে একক idle group।
+    concurrency:
+      group: >-
+        ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',pr-queue-rank-sync,')))) && 'pr-queue-refresh' ||
+        format('pr-queue-refresh-idle-{0}-{1}-pr-queue-rank-sync', github.run_id, github.run_attempt) }}
+      cancel-in-progress: false
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: ./.github/actions/python-setup
+        with:
+          checkout: false
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
+      - name: Install queue parser
+        run: python3 -m pip install 'PyYAML==6.0.3'
+      - name: Sync rank labels from the priority queue (rank_visibility_labels policy)
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
+        run: |
+          # বাংলা (#1860): PR-ইভেন্টে শুধু লেবেল/স্ট্যাটাস সিঙ্ক — --consolidate ছাড়া লোকাল
+          # YAML লেখা হয় না, তাই নিচের Auto-PR ধাপের git diff পরিষ্কার থেকে প্রতি ইভেন্টে
+          # নতুন reconcile PR বানানোর লুপ বন্ধ। nightly/dispatch আগের মতোই --consolidate
+          # (rank-3+ fold + স্থায়ী YAML snapshot Auto-PR) চালায়।
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            python3 scripts/ci/sync_pr_queue_labels.py --live-queue
+          else
+            python3 scripts/ci/sync_pr_queue_labels.py --live-queue --consolidate
+          fi
+      - name: Auto-PR reconciled queue (live open PRs — stale-rank elimination)
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet config/pr_pipeline_queue.yaml; then
+            echo "Queue already reconciled — nothing to do."
+            exit 0
+          fi
+          BR="chore/pr-queue-reconcile-$(date -u +%Y%m%d%H%M)"
+          git config user.name "supremeai-bot"
+          git config user.email "bot@supremeai.local"
+          git checkout -b "$BR"
+          git add config/pr_pipeline_queue.yaml
+          git commit -m "chore(queue): auto-reconcile ranks from live open PRs"
+          gh auth setup-git
+          git push origin "$BR"
+          gh pr create --base main --head "$BR" --title "chore: auto-reconcile PR queue from live open PRs" --body "বন্ধ/মার্জড এন্ট্রি বাদ; manual order অক্ষত রেখে নতুন PR শেষে sequential rank পায়।" || echo "::warning::auto-PR skipped (branch/PR may exist)"
+
+  script-index-auto-regen:
+    name: "Auto-regenerate script index (auto-PR on staleness)"
+    if: >-
+      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',script-index-auto-regen,')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
+      - uses: ./.github/actions/python-setup
+        with:
+          checkout: false
+      - name: Regenerate the script index and open an auto-PR when stale
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+        run: |
+          set -euo pipefail
+          python3 scripts/ops/generate_script_index.py
+          if git diff --quiet scripts/ops/_INDEX.md; then
+            echo "Script index already in sync — nothing to do."
+            exit 0
+          fi
+          BR="chore/script-index-regen-$(date -u +%Y%m%d%H%M)"
+          git config user.name "supremeai-bot"
+          git config user.email "bot@supremeai.local"
+          git checkout -b "$BR"
+          git add scripts/ops/_INDEX.md
+          git commit -m "chore(scripts): regenerate script index (auto)"
+          git push origin "$BR"
+          gh pr create --base main --head "$BR" --title "chore: regenerate script index (auto)" --body "Auto-generated by script-index-auto-regen (ops-maintenance). Tier-1 STALE gate যেন খোলা PR আটকে না রাখে।" || echo "::warning::auto-PR create skipped (branch/PR may already exist)"
+
+  env-example-auto-sync:
+    name: "Auto-sync Infisical key names to .env.example (auto-PR)"
+    if: >-
+      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',env-example-auto-sync,')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
+      - uses: ./.github/actions/python-setup
+        with:
+          checkout: false
+      - name: Sync Infisical key names (placeholders only) and open auto-PR on diff
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/generate_env_example.py --sync-infisical
+          python3 scripts/ci/generate_env_example.py --check
+          if git diff --quiet .env.example; then
+            echo ".env.example already in sync with Infisical and CONFIG_SPECS — nothing to do."
+            exit 0
+          fi
+          BR="chore/env-example-sync-$(date -u +%Y%m%d%H%M)"
+          git config user.name "supremeai-bot"
+          git config user.email "bot@supremeai.local"
+          git checkout -b "$BR"
+          git add .env.example
+          git commit -m "chore(env): sync Infisical key names to .env.example (auto)"
+          git push origin "$BR"
+          gh pr create --base main --head "$BR" --title "chore(env): sync Infisical key names to .env.example (auto)" --body "Auto-generated by env-example-auto-sync (ops-maintenance). Adds missing Infisical key names as empty placeholders only (no secret values)." || echo "::warning::auto-PR create skipped (branch/PR may already exist)"
+
+  docs-auto-regen:
+    name: "Auto-regenerate AGENTS.md and generated docs (auto-PR)"
+    if: >-
+      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',docs-auto-regen,')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
+      - uses: ./.github/actions/python-setup
+        with:
+          checkout: false
+      - name: Regenerate AGENTS.md and generated docs, open auto-PR on diff
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+        run: |
+          set -euo pipefail
+          pip install --quiet pyyaml
+          python3 scripts/ci/generate_agents_md.py
+          python3 scripts/ops/generate_doc_inventory.py
+          python3 scripts/ci/generate_module_capability_matrix.py
+          python3 scripts/ci/generate_domain_dependency_graph.py
+          if git diff --quiet AGENTS.md docs/ && [ -z "$(git status --porcelain AGENTS.md docs/)" ]; then
+            echo "AGENTS.md and generated docs already in sync — nothing to do."
+            exit 0
+          fi
+          BR="chore/docs-auto-regen-$(date -u +%Y%m%d%H%M)"
+          git config user.name "supremeai-bot"
+          git config user.email "bot@supremeai.local"
+          git checkout -b "$BR"
+          git add AGENTS.md docs/
+          git commit -m "chore(docs): auto-regenerate AGENTS.md and generated docs"
+          git push origin "$BR"
+          gh pr create --base main --head "$BR" --title "chore(docs): auto-regenerate AGENTS.md and generated docs" --body "Auto-generated by docs-auto-regen (ops-maintenance). Keeps AGENTS.md, DOCUMENTATION_MASTER_INDEX.md, module_capability_matrix.json, and domain_dependency_graph in sync." || echo "::warning::auto-PR create skipped (branch/PR may already exist)"
+
+  golden-eval-harness:
+    name: "G-GoldenEval harness — scorer self-test + fixture mechanics (#1362)"
+    if: >-
+      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',golden-eval,')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/enforce-lf
+      - name: Scorer self-test (must stay deterministic)
+        run: python evals/golden/run_eval.py --self-test
+      - name: Fixture mechanics run (calibration subset, honest coverage label)
+        run: python evals/golden/run_eval.py
+
+  golden-eval-gate:
+    name: "G-GoldenEval — 90% quality regression gate (#1362)"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    needs: [golden-eval-harness]
+    if: ${{ !cancelled() && needs.golden-eval-harness.result == 'success' }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Live golden eval (90% quality threshold; infra outage = warning)
+        env:
+          SUPREME_EVAL_ENDPOINT: ${{ secrets.SUPREME_EVAL_ENDPOINT }}
+          SUPREME_EVAL_TOKEN: ${{ secrets.SUPREME_EVAL_TOKEN }}
+          SUPREME_EVAL_EMAIL: ${{ secrets.SUPREME_EVAL_EMAIL }}
+          SUPREME_EVAL_PASSWORD: ${{ secrets.SUPREME_EVAL_PASSWORD }}
+        run: |
+          not_measured() {
+            echo "::warning title=Live golden eval NOT measured::$1"
+            echo "### ⚠️ Live golden eval: NOT MEASURED — $1" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+          if [ -z "$SUPREME_EVAL_ENDPOINT" ]; then
+            not_measured "SUPREME_EVAL_ENDPOINT is not configured (https://<core-api>/api/chat/get_completion)."
+          fi
+          if [ -z "$SUPREME_EVAL_TOKEN" ] && { [ -z "$SUPREME_EVAL_EMAIL" ] || [ -z "$SUPREME_EVAL_PASSWORD" ]; }; then
+            not_measured "no eval credentials (set SUPREME_EVAL_EMAIL + SUPREME_EVAL_PASSWORD)."
+          fi
+          if ! grep -q "GOLDEN_EVAL_VERDICT=NOT_MEASURED" evals/golden/run_eval.py; then
+            not_measured "base-branch run_eval.py predates live auth support."
+          fi
+          set +e
+          python evals/golden/run_eval.py --provider http --min-accuracy 0.90 --summary-md "$GITHUB_STEP_SUMMARY" 2> eval_stderr.txt
+          rc=$?
+          set -e
+          cat eval_stderr.txt >&2
+          if [ "$rc" -eq 3 ]; then
+            reason=$(grep -m1 '^NOT MEASURED:' eval_stderr.txt | sed 's/^NOT MEASURED: //' | tr -d '\r' | cut -c1-200 || true)
+            not_measured "eval infrastructure unavailable: ${reason:-see log (login / endpoint / 5xx)}."
+          fi
+          if [ "$rc" -eq 2 ]; then
+            reason=$(grep -m1 '^exit 2:' eval_stderr.txt | sed 's/^exit 2: //' | tr -d '\r' | cut -c1-200 || true)
+            echo "::error title=Live golden eval config error::${reason:-see log}"
+          fi
+          exit "$rc"

@@ -7,3 +7,9 @@ extend-select = ["S102"]
 "examples/**" = ["BLE001", "S110", "TRY004", "UP031", "UP035", "UP006", "UP045"]
 "tests/**" = ["DTZ001", "SIM117", "UP035", "UP006", "UP045"]
 "gateway/**" = ["UP031", "UP035", "UP006", "UP045"]
+# E1 split (#2081): gateway/service/chat_completion.py became a package. These
+# are verbatim the violations the pre-split file already carried (CI's ruff is
+# changed-files-scoped, so it never saw them); the function bodies are
+# byte-identical by acceptance and cannot be edited to fix them. F401 covers
+# the facade's intentional re-export surface (seam + app import paths).
+"gateway/service/chat_completion/**" = ["BLE001", "UP041", "SIM102", "S112", "F401", "RUF100"]

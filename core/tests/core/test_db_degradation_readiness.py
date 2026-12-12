@@ -1,6 +1,6 @@
 """P1 — DB degradation policy wired into BOTH readiness endpoints.
 
-core/health_policy.py is the single source of truth (used by
+core/health/health_policy.py is the single source of truth (used by
 core/app_builder.py for the canonical /health/ready criticality and, since
 this change, by api/routes/health.py /ready). Policy:
 
@@ -20,8 +20,8 @@ import pytest
 from fastapi import Response
 
 import api.routes.health as legacy_health
-import core.health_routes as hr
-from core.health_routes import HealthCheck
+import core.api.routes.health_routes as hr
+from core.api.routes.health_routes import HealthCheck
 
 
 def _checks(*checks: HealthCheck):
@@ -41,7 +41,7 @@ def _mem_check(healthy: bool) -> HealthCheck:
 
 
 # ---------------------------------------------------------------------------
-# Canonical /health/ready (core/health_routes.readiness_probe)
+# Canonical /health/ready (core/api/routes/health_routes.readiness_probe)
 # ---------------------------------------------------------------------------
 
 
@@ -209,7 +209,7 @@ class TestLegacyReadyEndpointRolePolicy:
 
 class TestPolicyCrossCheck:
     def test_policy_matches_endpoint_expectations(self):
-        from core.health_policy import db_failure_readiness, is_critical_db_check
+        from core.health.health_policy import db_failure_readiness, is_critical_db_check
 
         assert db_failure_readiness("core", "production", True)[0] is False
         assert db_failure_readiness("core", "staging", True)[0] is False

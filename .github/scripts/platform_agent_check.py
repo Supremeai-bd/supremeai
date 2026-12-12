@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""platform-agent (agent-11) scheduled sweep — nightly (nightly-ops.yml `0 21 * * *`).
+"""platform-agent (agent-11) scheduled sweep — daily (ops-maintenance.yml UTC `0 21 * * 0-5` / BDT Sunday `0 21 * * 6`).
 
 Rules: AGENTS.md — the Single Door SSOT (`রোল: watcher`; #2841, #1526).
 Probes every connected 3rd-party platform with its REAL API keys (pulled from
@@ -386,7 +386,7 @@ def probe_ai_providers(sec: dict) -> None:
     if firecrawl:
         # The credit-usage endpoint only accepts GET (POST → HTTP 405).
         status, body, _ = http(
-            "GET", "https://api.firecrawl.dev/v1/team/credit-usage",
+            "GET", "https://api.firecrawl.dev/v2/team/credit-usage",
             headers={"Authorization": f"Bearer {firecrawl}"},
         )
         record("firecrawl", "credit usage", status == 200, f"HTTP {status}: {body[:140]}" if status != 200 else f"HTTP {status}")

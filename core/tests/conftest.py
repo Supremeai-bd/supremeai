@@ -27,6 +27,13 @@ import os
 # (import-order নিরপেক্ষ; core.app import হওয়ার আগেই কার্যকর)।
 os.environ.setdefault("ALLOW_TEST_AUTH_BYPASS", "true")
 
+# বাংলা মন্তব্য (prod-audit P1-5): production default থেকে public test-key সরানোর পর
+# test-env নিজের explicit key দেয় — Settings construction-এর আগেই setdefault (import-order
+# নিরপেক্ষ), যাতে teldrive/credential-store জাতীয় consumer test-এ Fernet পায়।
+# এটি শুধুই pytest-env key; production/staging-এ এই মানও (known-literal চেকের বাইরে হলেও)
+# Infisical থেকে আসল key ব্যবহার করতে হবে।
+os.environ.setdefault("ENCRYPTION_KEY", "FalNfKbTDxppwclB9uXPLT2-e_bOPRI8nAtfGSx3a8s=")
+
 # বাংলা (#1342 root-fix, ধাপ ২): dual-import identity — missions রাউটার
 # `from api.dependencies import get_current_user_token` আর principal fixture
 # `core.api.dependencies.get_current_user_token` — submodule instance ভিন্ন হলে
@@ -94,10 +101,10 @@ import pytest as _pytest
 
 
 def _health_registry_guard():
-    hr = _sys.modules.get("core.health_routes")
+    hr = _sys.modules.get("core.api.routes.health_routes")
     saved = list(hr._checks) if hr is not None else []
     yield
-    hr = _sys.modules.get("core.health_routes")
+    hr = _sys.modules.get("core.api.routes.health_routes")
     if hr is not None:
         hr._checks[:] = saved
         hr.reset_health_cache()
@@ -106,7 +113,7 @@ def _health_registry_guard():
 @_pytest.fixture(autouse=True)
 def _isolate_health_check_registry():
     """বাংলা (#1580): app lifespan প্রতিবার `register_check("database"/"memory")` গ্লোবাল
-    `core.health_routes._checks`-এ যোগ করে। আগের কোনো টেস্ট lifespan চালালে সেই চেক (CI-তে
+    `core.api.routes.health_routes._checks`-এ যোগ করে। আগের কোনো টেস্ট lifespan চালালে সেই চেক (CI-তে
     DB নেই → ব্যর্থ) পরের lifespan-হীন `TestClient(app)` টেস্টে leak করে /health-কে 503
     বানাত (অর্ডার-নির্ভর red)। প্রতিটি টেস্টের পর রেজিস্ট্রি আগের অবস্থায় ফেরানো ও TTL
     cache খালি করা হয় — শুধু মডিউল ইতিমধ্যে লোড থাকলে (অতিরিক্ত import খরচ নেই)।"""

@@ -47,7 +47,7 @@ CPU Impact: <2% when active, idle ~0%
 import asyncio
 import hmac
 import json
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, WebSocket
@@ -128,7 +128,7 @@ class CISummaryModel(BaseModel):
     """Complete CI Summary model (matches v2 output format)"""
 
     version: str = "2.0"
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC).replace(tzinfo=None))
     repository: str = ""
 
     # Run info
@@ -239,7 +239,7 @@ async def _broadcast_to_websockets(event_type: str, data: dict[str, Any]):
             "channel": f"ci.{event_type}",
             "type": f"ci_{event_type}",
             "data": data,
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         }
     )
 
@@ -422,7 +422,7 @@ async def get_trend_analysis(
         return {"available": False, "reason": "Need at least 3 completed builds for trend analysis"}
 
     # Filter by date range
-    cutoff = datetime.utcnow() - timedelta(days=days)
+    cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days)
     recent = [
         h
         for h in _ci_history
@@ -619,7 +619,7 @@ async def ci_dashboard_websocket(websocket: WebSocket, token: str = Query(...)):
                 "available_runs": len(_ci_history),
                 "latest_run": _ci_history[0] if _ci_history else None,
             },
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         }
         await websocket.send_json(welcome_data)
 
@@ -635,7 +635,7 @@ async def ci_dashboard_websocket(websocket: WebSocket, token: str = Query(...)):
                 # Handle ping/pong
                 if message.get("type") == "ping":
                     await websocket.send_json(
-                        {"type": "pong", "timestamp": datetime.utcnow().isoformat()}
+                        {"type": "pong", "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat()}
                     )
 
                 # Handle channel subscription
@@ -645,7 +645,7 @@ async def ci_dashboard_websocket(websocket: WebSocket, token: str = Query(...)):
                         {
                             "type": "subscribed",
                             "channels": channels,
-                            "timestamp": datetime.utcnow().isoformat(),
+                            "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
                         }
                     )
 
@@ -681,7 +681,7 @@ async def health_check():
         "stored_summaries": len(_ci_summaries_store),
         "history_entries": len(_ci_history),
         "websocket_clients": len(_ws_connections),
-        "timestamp": datetime.utcnow().isoformat(),
+        "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
     }
 
 
@@ -702,7 +702,7 @@ async def clear_cache(
 
     global _ci_history
 
-    cutoff = datetime.utcnow() - timedelta(days=older_than_days)
+    cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=older_than_days)
     before_count = len(_ci_history)
 
     # Remove old entries

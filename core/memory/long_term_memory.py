@@ -21,7 +21,7 @@ async def _run_embed(embed_fn, text: str) -> list[float]:
     Wrapping it via run_in_executor prevents it from blocking the event loop
     while still keeping the async interface clean.
     """
-    loop = asyncio.get_event_loop()
+    loop = asyncio.get_running_loop()
     return await loop.run_in_executor(None, embed_fn, text)
 
 

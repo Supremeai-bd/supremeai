@@ -131,18 +131,94 @@ await check("verified credential authenticates and adopts the LIVE role", async 
   assert.equal(session.credentialId, clientCredentialId(authSlotId));
 });
 
-await check("URL ALONE (no credential) -> fail-closed viewer role (#1032)", async () => {
+// Owner directive 2026-12-11 — SIMPLE name-only auth: an ACTIVE registry row
+// whose role is viewer/agent IS the authentication (no token). admin and above
+// are still credential/TOTP-gated, unknown names are rejected outright.
+await check("URL + ACTIVE name/role (no credential) authorizes with the DB role (simple auth)", async () => {
   const session = await resolveSlotSession(fakeReq("/mcp?client=auth-slot"), { role: null, tenantId: "tenant_default" });
-  assert.equal(session.authenticated, false);
-  assert.equal(session.role, "viewer", "uncredentialed URL caller is restricted to viewer role");
-  assert.equal(session.slotVerified, false);
-  assert.equal(session.fallbackReason, "slot-credential-missing");
+  assert.equal(session.authenticated, true, "the DB row is the credential");
+  assert.equal(session.role, "agent", "the stored role applies");
+  assert.equal(session.slotVerified, true);
+  assert.equal(session.slotId, authSlotId);
+  assert.equal(session.authDenial, undefined);
 });
 
-await check("/agents/<slot>/sse URL without credential -> fail-closed viewer fallback (#1032)", async () => {
-  const session = await resolveSlotSession(fakeReq("/agents/auth-slot/sse"), { role: null, tenantId: "tenant_default" });
-  assert.equal(session.role, "viewer");
+await check("simple auth: an ACTIVE row with NO scopes gets the role's canonical scopes", async () => {
+  // Owner flow = insert `name` + `role` only; an empty scope list must not
+  // silently deny every tool as though the role were insufficient.
+  const created = registerClient("role-only-agent", "agent", []);
+  approveClient(created.client.id);
+  const session = await resolveSlotSession(fakeReq("/mcp?client=role-only-agent"), { role: null, tenantId: "tenant_default" });
+  assert.equal(session.authenticated, true);
+  assert.equal(session.role, "agent");
+  assert.ok(session.scopes.includes("tools:execute"), "role-default scopes apply when the row has none");
+});
+
+await check("simple auth works on /agents/<slot>/sse and /mcp/<slot> alike", async () => {
+  for (const url of ["/agents/auth-slot/sse", "/mcp/auth-slot", "/mcp?client=auth-slot"]) {
+    const session = await resolveSlotSession(fakeReq(url), { role: null, tenantId: "tenant_default" });
+    assert.equal(session.authenticated, true, `${url} should authorize by name`);
+    assert.equal(session.role, "agent", `${url} adopts the stored role`);
+  }
+});
+
+await check("simple auth covers admin-created clients (client_<hex> id, plain name)", async () => {
+  const created = registerClient("plain-cursor", "agent");
+  assert.ok(created.client.id.startsWith("client_"), "admin-created clients get generated ids");
+  const pending = await resolveSlotSession(fakeReq("/mcp?client=plain-cursor"), { role: null, tenantId: "tenant_default" });
+  assert.equal(pending.authDenial?.code, "inactive_name", "pending rows are denied until activated");
+  approveClient(created.client.id);
+  const active = await resolveSlotSession(fakeReq("/mcp?client=plain-cursor"), { role: null, tenantId: "tenant_default" });
+  assert.equal(active.authDenial, undefined);
+  assert.equal(active.authenticated, true);
+  assert.equal(active.role, "agent");
+  assert.equal(active.client?.id, created.client.id, "the name resolved to the durable client record");
+});
+
+await check("simple auth: unknown name is REJECTED (no silent viewer downgrade)", async () => {
+  const session = await resolveSlotSession(fakeReq("/mcp?client=never-registered"), { role: null, tenantId: "tenant_default" });
+  assert.equal(session.authDenial?.code, "unknown_name");
   assert.equal(session.authenticated, false);
+});
+
+await check("simple auth: an unknown name never resolves to an auto-created guest row", async () => {
+  // The pre-existing named-guest lane must not become an authentication lane.
+  const first = await resolveSlotSession(fakeReq("/mcp?client=rare-new-agent"), { role: null, tenantId: "tenant_default" });
+  assert.equal(first.authDenial?.code, "unknown_name");
+  const second = await resolveSlotSession(fakeReq("/mcp?client=rare-new-agent"), { role: null, tenantId: "tenant_default" });
+  assert.equal(second.authDenial?.code, "unknown_name", "retrying does not launder a guest row into identity");
+});
+
+await check("simple auth NEVER grants admin/supremeadmin by name alone", async () => {
+  const asAdmin = provisionSlot({ name: "name-only-admin", role: "admin" });
+  approveSlot(asAdmin.slot.id);
+  const denied = await resolveSlotSession(fakeReq("/mcp?client=name-only-admin"), { role: null, tenantId: "tenant_default" });
+  assert.equal(denied.authDenial?.code, "credential_required");
+  assert.notEqual(denied.role, "admin");
+  assert.equal(denied.authenticated, false);
+  // ...but the slot credential still works exactly as before.
+  const verified = await resolveSlotSession(fakeReq("/mcp?client=name-only-admin", { slotToken: asAdmin.credential }), { role: null, tenantId: "tenant_default" });
+  assert.equal(verified.role, "admin");
+  assert.equal(verified.authenticated, true);
+});
+
+await check("MCP_SIMPLE_AUTH=false restores strict token-only auth (#1032 behaviour)", async () => {
+  process.env.MCP_SIMPLE_AUTH = "false";
+  try {
+    const session = await resolveSlotSession(fakeReq("/mcp?client=auth-slot"), { role: null, tenantId: "tenant_default" });
+    assert.equal(session.authenticated, false);
+    assert.equal(session.role, "viewer");
+    assert.equal(session.fallbackReason, "slot-credential-missing");
+    assert.equal(session.authDenial, undefined);
+  } finally {
+    delete process.env.MCP_SIMPLE_AUTH;
+  }
+});
+
+await check("guest/observability rows (named_*, guest_*) never authorize by name", async () => {
+  // Any anonymous visitor can create these rows — they must not become identity.
+  const session = await resolveSlotSession(fakeReq("/mcp?client=drive-by-guest"), { role: null, tenantId: "tenant_default" });
+  assert.equal(session.authDenial?.code, "unknown_name", "an auto-created guest row must not authenticate");
 });
 
 await check("wrong credential -> fail-closed viewer fallback (#1032)", async () => {
@@ -295,7 +371,10 @@ await check("audit trail records slot + credential fingerprint + role + tool + o
   const { slot, credential } = provisionSlot({ name: "audit-slot", role: "agent" });
   approveSlot(slot.id);
   await resolveSlotSession(fakeReq("/mcp?client=audit-slot", { slotToken: credential }), { role: null, tenantId: "tenant_default" });
-  await resolveSlotSession(fakeReq("/mcp?client=audit-slot"), { role: null, tenantId: "tenant_default" }); // denied: url-only
+  // Simple auth (owner directive 2026-12-11): the name alone now GRANTS the
+  // durable row's role — audited as an allowed connect, exactly like a token.
+  const byNameSession = await resolveSlotSession(fakeReq("/mcp?client=audit-slot"), { role: null, tenantId: "tenant_default" });
+  assert.equal(byNameSession.authenticated, true);
   await withSlotContext({ slotId: slot.id, credentialId: clientCredentialId(slot.id), role: "agent", scopes: ["tools:execute"] }, async () => {
     await toolAccessErrorAsync("system_summary");
   });
@@ -306,11 +385,14 @@ await check("audit trail records slot + credential fingerprint + role + tool + o
   });
 
   const events = readSlotAudit({ slotId: slot.id });
-  assert.ok(events.length >= 5, `expected >=5 audit rows, got ${events.length}`);
+  assert.ok(events.length >= 4, `expected >=4 audit rows, got ${events.length}`);
   const serialized = JSON.stringify(events);
   assert.ok(!serialized.includes(credential), "the raw credential must NEVER appear in the audit trail");
   assert.ok(events.some((e) => e.outcome === "allowed" && e.operation === "connect" && e.role === "agent"));
-  assert.ok(events.some((e) => e.outcome === "denied" && e.reason === "slot-credential-missing"));
+  assert.ok(
+    events.some((e) => e.outcome === "allowed" && e.operation === "connect" && e.role === "agent" && e.credentialId === undefined),
+    "name-only (tokenless) connect is audited as allowed",
+  );
   assert.ok(events.some((e) => e.outcome === "allowed" && e.operation === "tool-call" && e.tool === "system_summary"));
   assert.ok(events.some((e) => e.outcome === "denied" && e.reason === "slot-suspended"));
   for (const event of events) {
@@ -332,6 +414,8 @@ await check("slot name parsing: ?client=, /agents/<slot>/sse|mcp, sanitization",
   assert.equal(slotNameFromRequest("/mcp?client=abc"), "abc");
   assert.equal(slotNameFromRequest("/agents/abc/sse"), "abc");
   assert.equal(slotNameFromRequest("/agents/abc/mcp"), "abc");
+  assert.equal(slotNameFromRequest("/mcp/arena-1"), "arena-1");
+  assert.equal(slotNameFromRequest("/mcp/../evil"), null);
   assert.equal(slotNameFromRequest("/agents/../evil/sse"), null, "path separators never parse as a slot name");
   assert.equal(slotNameFromRequest("/mcp?client=../evil"), null);
   assert.equal(slotNameFromRequest("/mcp"), null);

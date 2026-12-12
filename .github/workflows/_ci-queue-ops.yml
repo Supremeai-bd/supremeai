@@ -1,0 +1,296 @@
+# বাংলা: SupremeAI Unified CI/CD Pipeline — PR queue ops (main-push PR queue refresh (Rank-1 update, recovery, consolidation) and Rank-1 queue advance)।
+# `unified-pipeline.yml` থেকে হুবহু সরানো job (on: workflow_call) — একই রানে চলে, নিজস্ব trigger নেই।
+# dispatch input একই নামে caller থেকে আসে (choice → string; non-dispatch event-এ '' — null-এর মতোই তুলনা)।
+
+name: "PR queue ops"
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  auto-update-open-prs:
+    name: Auto-Update Open PRs on Main Push
+    runs-on: ubuntu-latest
+    # বাংলা (PR অটোমেশন ধাপ ৪): docs-only merge-এ push.paths ফিল্টারে workflow চলে না —
+    # Rank-1 BEHIND আটকে থাকত। nightly schedule-এও queue refresh হয় (সর্বোচ্চ ২৪ ঘণ্টা দেরি)।
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push')
+    # বাংলা: GitHub job-level concurrency `if:`-এর আগে মূল্যায়ন করে আর group-এ মাত্র একটি pending রাখে —
+    # skip-হতে-যাওয়া job-ও pending main-push refresh বাতিল করত (৩/৬০ রান)। তাই lock শুধু তখনই, যখন এই
+    # job-এর নিজের `if:` সত্য (হুবহু একই শর্ত; tests/ci/test_queue_lock_skip_safety.py); নইলে একক idle group।
+    concurrency:
+      group: >-
+        ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push')) && 'pr-queue-refresh' ||
+        format('pr-queue-refresh-idle-{0}-{1}-auto-update-open-prs', github.run_id, github.run_attempt) }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
+      - uses: ./.github/actions/enforce-lf
+      - name: Install queue parser
+        run: python3 -m pip install 'PyYAML==6.0.3'
+      - name: Update only selected Rank-1 PR branch with latest main
+        # বাংলা (P5, মাপা): আগে heal+recovery+sync+bundle (~২৫s)-এর পরে update — অথচ target live queue থেকে আসে,
+        # label-এর উপর নির্ভর করে না। এখন প্রথমেই update, তাই পরের Rank-1-এর CI ~২৫s আগে শুরু।
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          # বাংলা (#1373): selector ও live rank-1 উভয় মিলতে হবে; নিচের PR-এ fallback নয়।
+          # বাংলা: CI চলাকালীন main এগোনোয় Guardian `pr_base_changed`-এ লাল হওয়া (BEHIND) PR-ও এখানে
+          # update হয় — --next-pr এটাকে stale ধরে, failed নয় (আগে বাদ পড়ে rank-1 deadlock হতো, PR #1476)।
+          set -uo pipefail
+          updated=0; failed=0; processed=0
+          next=$(python3 scripts/ci/sync_pr_queue_labels.py --live-queue --next-pr 2>/dev/null || true)
+          # বাংলা (P5): label sync-এর আগে চলে, তাই পুরোনো queue:rank-1 label-এ ভরসা নয় — শুধু live `--next-pr`
+          # target PR-টিই পড়া হয় (অন্য কোনো PR তালিকাতেই আসে না, তাই নিচু rank-এ fallback অসম্ভব)।
+          pr_json='[]'
+          target_num="${next##*#}"
+          if [ "${next%#*}" = "${REPO#*/}" ] || [ "${next%#*}" = "$REPO" ]; then
+            if [[ "$target_num" =~ ^[0-9]+$ ]]; then
+              pr_json=$(gh pr view "$target_num" --repo "$REPO" \
+                --json number,headRefOid,mergeable,mergeStateStatus,isDraft,state 2>/dev/null \
+                | python3 -c 'import json, sys; p = json.load(sys.stdin); print(json.dumps([p] if p.get("state") == "OPEN" else []))' \
+                2>/dev/null || echo '[]')
+            fi
+          fi
+          ordered=$(printf '%s' "$pr_json" | python3 -c '
+          import json, os, subprocess, sys
+          try:
+              prs = json.load(sys.stdin)
+          except Exception:
+              prs = []
+          repo = os.environ.get("REPO", "Supremeai-bd/supremeai")
+          nxt = sys.argv[1] if len(sys.argv) > 1 else ""
+          try:
+              target_repo, number = nxt.rsplit("#", 1)
+              target = int(number) if target_repo.removeprefix("Supremeai-bd/") == repo.removeprefix("Supremeai-bd/") else None
+          except (ValueError, TypeError):
+              target = None
+          def is_behind(p):
+              if p.get("isDraft") or p.get("mergeable") == "CONFLICTING":
+                  return False
+              if p.get("mergeStateStatus") == "BEHIND":
+                  return True
+              sha = p.get("headRefOid") or ""
+              if not sha:
+                  return False
+              try:
+                  ahead = subprocess.check_output(["gh", "api", f"repos/{repo}/compare/{sha}...main", "--jq", ".ahead_by"], text=True, timeout=10).strip()
+                  return int(ahead or "0") > 0
+              except Exception:
+                  return False
+          for p in prs:
+              if p.get("number") == target and is_behind(p):
+                  print(p["number"])
+                  break
+          ' "$next")
+          if [ -z "$ordered" ]; then
+            echo "Auto-update: এই repo-তে নির্বাচিত BEHIND Rank-1 PR নেই — তবুও Rank-1 আটকে থাকলে rerun চেক করা হচ্ছে।"
+          fi
+          for pr_num in $ordered; do
+            ok=0
+            for attempt in 1 2 3; do
+              if gh pr update-branch "$pr_num" --repo "$REPO" >/dev/null 2>&1; then
+                ok=1; break
+              fi
+              echo "Auto-update: PR #$pr_num update-branch attempt $attempt ব্যর্থ — 5s backoff।"
+              sleep 5
+            done
+            if [ "$ok" -eq 1 ]; then
+              echo "Auto-update: PR #$pr_num আপডেট হয়েছে (CI re-run হবে)।"
+              updated=$((updated + 1))
+            else
+              echo "::warning::Auto-update: PR #$pr_num আপডেট ব্যর্থ (৩বার) — ম্যানুয়াল হস্তক্ষেপ দরকার হতে পারে।"
+              failed=$((failed + 1))
+            fi
+            processed=$((processed + 1))
+          done
+          echo "Auto-update সারসংক্ষেপ: updated=$updated failed=$failed processed=$processed"
+      - name: Heal generated-file-only merge conflicts (main's copy; real conflicts untouched)
+        # বাংলা (২০২৬-১২-০৯): _INDEX.md-এর timestamp/count header-এ একসাথে বহু PR conflict করত।
+        # শুধু git চলে, PR-এর কোড নয়; অন্য কোনো ফাইলে conflict থাকলে কিছুই push হয় না। ব্যর্থতা queue থামায় না।
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+        run: python3 scripts/ci/heal_generated_conflicts.py --repo "$GITHUB_REPOSITORY" || echo "::warning::generated-conflict heal skipped"
+      - name: Bounded recovery for held/conflicted PRs (conflict recheck + max-1 failed-job rerun)
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+        run: python3 scripts/ci/bounded_pr_recovery.py --repo "$GITHUB_REPOSITORY" --max-reruns-per-sha 1 --max-batch 2 || echo "::warning::bounded PR recovery skipped"
+      - name: Reconcile PR queue, sync queue:rank-N labels & auto-consolidate Rank 3+ into Rank 2
+        # বাংলা: Rank 3+ fold; follower drain নিষ্ক্রিয়, কনফ্লিক্টে queue:needs-fix।
+        uses: ./.github/actions/sync-pr-queue
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+      # বাংলা (#996): reconciliation প্রতি live selector-এ হয়; main-এ direct push নয়।
+      # স্থায়ী manual-order snapshot existing ops-maintenance/pr-queue-rank-sync Auto-PR-এ যায়।
+      # একই pr-queue-refresh concurrency দুই lane-এ অক্ষত; auth রেখে push-gate এড়ানো নয়।
+      - name: Release owner holds whose approval event was lost
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          # বাংলা (approval-loss fix): Approve-এর রান বাতিল/ব্যর্থ হলে owner-কে আবার Approve করতে হতো। প্রতি main
+          # push/schedule-এ বর্তমান head-এ verified approval থাকা সব held PR-এর hold সরাও (fail-closed; merge নয়)।
+          python3 scripts/ci/owner_approval.py reconcile --repo "$GITHUB_REPOSITORY" || echo "::warning::owner reconcile skipped"
+      - name: Bundle pending admin-approval PRs into one (early holds)
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          # বাংলা: PR আসামাত্র early hold হওয়া admin PR-গুলো PR context-এ bundle হয় না (push-যোগ্য PAT নেই) —
+          # এখানে trusted main থেকে একটিতে fold, তাই owner একবারই Approve করেন। ব্যর্থতা queue থামায় না।
+          python3 scripts/ci/owner_approval.py bundle --repo "$GITHUB_REPOSITORY" || echo "::warning::owner bundle skipped"
+      - name: Recover typed CI holds on stale branches (after label sync)
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          # বাংলা (#996): typed CI hold-এর stale branch recovery; manual/owner hold ও gate অক্ষত।
+          # পুরোনো label-only rerun নয়: wrong workflow/পুরোনো base আর retry হবে না।
+          python3 scripts/ci/sync_pr_queue_labels.py --recover-stale-ci --repo "${REPO#*/}"
+
+  self-heal-plan:
+    # বাংলা (#2094 স্তর-২ phase ১, #2190-এর সংশোধন): `hold:ci-failed` PR-এর `.env.example` drift-এর জন্য
+    # PR-এর generator চালায় (PR-এর config_classification.py import হয় = PR কোড চলে) — তাই এই job-এ কোনো
+    # secret নেই, token শুধু read-only github.token। push আলাদা VM-এ `self-heal-apply` করে।
+    name: "Self-heal plan (secret-free .env.example regeneration)"
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Plan deterministic fixes (PR code runs only in a scrubbed sandbox)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci/deterministic_pr_fixer.py plan --repo "$GITHUB_REPOSITORY" --fixes self-heal-fixes.json || echo "[]" > self-heal-fixes.json
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: self-heal-fixes
+          path: self-heal-fixes.json
+          retention-days: 1
+          if-no-files-found: ignore
+
+  self-heal-apply:
+    # বাংলা (#2094 স্তর-২ phase ২ + স্তর-৩): PR কোড কখনো চলে না। স্তর-২ — live head/cap আবার যাচাই করে
+    # শুধু `.env.example` push (পরিষ্কার clone, hooks বন্ধ)। স্তর-৩ — AI শুধু patch-প্রস্তাব কমেন্ট করে
+    # (push নয়; fork/draft নয়; প্রতি PR মোট ২)। ব্যর্থতা queue থামায় না।
+    name: "Self-heal apply (.env.example push + AI fix suggestions)"
+    needs: [self-heal-plan]
+    if: always() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: self-heal-apply
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: self-heal-fixes
+      - name: "Self-Heal Layer 2: push regenerated .env.example (max 2 per PR)"
+        env:
+          # বাংলা: App/PAT token — GITHUB_TOKEN-এর push নতুন CI চালায় না।
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+        run: python3 scripts/ci/deterministic_pr_fixer.py apply --repo "$GITHUB_REPOSITORY" --fixes self-heal-fixes.json || echo "::warning::deterministic fix skipped"
+      - name: "Self-Heal Layer 3: AI fix suggestion comment (no push, max 2 per PR)"
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+          LLM_PROVIDER_KEYS: ${{ secrets.LLM_PROVIDER_KEYS }}
+          SUPREMEAI_API_KEY: ${{ secrets.SUPREMEAI_API_KEY }}
+        run: python3 scripts/ci/bounded_ai_fixer.py --repo "$GITHUB_REPOSITORY" || echo "::warning::AI fix suggestion skipped"
+
+  queue-advance:
+    # বাংলা: rank-1-only full CI-র পরিপূরক — Rank-1 PR land না করে থামলে (লাল CI, conflict, admin hold,
+    # বা Rank-1 থাকা PR এখন WAITING) পরের Rank-1 আগে শুধু হালকা run পেয়েছিল; তাকে এখনই full CI-তে জাগাও
+    # (BEHIND → REST update-branch, নইলে WAITING run rerun)। main push ছাড়াই queue এগোয়। শুধু trusted
+    # main-এর queue script চলে (PR code নয়); update-push-এ CI চালাতে PAT লাগে। idempotent: head চলমান
+    # বা আগেই full CI পেয়ে থাকলে কিছুই করে না।
+    name: "Queue advance (wake the next Rank-1)"
+    needs: [auto-update-open-prs]
+    if: >-
+      always() && (github.event_name == 'push' || github.event_name == 'schedule') &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    concurrency:
+      group: pr-queue-advance
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
+      - name: Wake the next Rank-1 PR into full CI
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+        run: |
+          python3 -m pip install 'PyYAML==6.0.3'
+          python3 scripts/ci/sync_pr_queue_labels.py --live-queue --wake-waiting --repo "$GITHUB_REPOSITORY"

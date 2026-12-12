@@ -1,8 +1,9 @@
 import asyncio
 import os
+import time
 
 from core.monitoring.logging_config import logger
-from core.resilience.circuit_breaker import CircuitBreakerState
+from core.resilience.states import CircuitBreakerState
 
 try:
     import redis.asyncio as aioredis
@@ -25,7 +26,10 @@ class CircuitBreaker:
 
     def record_failure(self):
         self.failures += 1
-        self.last_failure_time = asyncio.get_event_loop().time()
+        # বাংলা (অডিট ২০২৬-১২-০৯, P1-২): `asyncio.get_running_loop()` sync পথে
+        # ৩.১৪-এ RuntimeError দেয় (\"There is no current event loop\")। সার্কিট-
+        # ব্রেকারের দরকার শুধু একঘেয়ে ঘড়ি — `time.monotonic()` ঠিক সেটাই, লুপ ছাড়াই।
+        self.last_failure_time = time.monotonic()
         if self.failures >= self.failure_threshold:
             self.state = CircuitBreakerState.OPEN
             logger.warning("Redis Circuit Breaker OPENED due to multiple failures")
@@ -40,7 +44,7 @@ class CircuitBreaker:
         if self.state == CircuitBreakerState.CLOSED:
             return True
         if self.state == CircuitBreakerState.OPEN:
-            if asyncio.get_event_loop().time() - self.last_failure_time > self.recovery_timeout:
+            if time.monotonic() - self.last_failure_time > self.recovery_timeout:
                 self.state = CircuitBreakerState.HALF_OPEN
                 return True
             return False

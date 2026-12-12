@@ -95,6 +95,13 @@ def cron_next(expr: str, after: dt.datetime) -> dt.datetime:
     raise ValueError(f"cron_next: no fire within 500d for {expr!r}")
 
 
+def _iso(value: object) -> dt.datetime | None:
+    try:
+        return dt.datetime.fromisoformat(str(value).replace("Z", "+00:00")) if value else None
+    except ValueError:
+        return None
+
+
 # ────────────────────────────── GitHub API ──────────────────────────────
 def api(method: str, path: str, token: str, body: dict | None = None) -> tuple[int, dict | list]:
     req = urllib.request.Request(
@@ -204,9 +211,13 @@ def main() -> int:
 
         dead = False
         next_due = None
+        # বাংলা (#2148 nightly): কখনো schedule-run না হলে ভিত্তি = workflow নিবন্ধনের সময়, `now-400d` নয়। আগে
+        # ১২-০৯ (বুধ) তৈরি সাপ্তাহিক-মঙ্গলবার `security-scan.yml`-এর "due" দাঁড়াত ২০২৫-১১-১১ → মিথ্যা DEAD →
+        # disable/enable + dispatch, ব্যর্থ হলে watchdog লাল। নিবন্ধনের পরে প্রথম slot-ই প্রথম পাওনা।
+        registered = _iso(wf.get("created_at"))
         for cron in crons:
             try:
-                base = last_dt or (now - dt.timedelta(days=400))
+                base = last_dt or registered or (now - dt.timedelta(days=400))
                 due = cron_next(cron, base)
             except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
                 continue

@@ -515,6 +515,10 @@ def check_bandwidth_and_polling_guard(root: Path | None = None) -> bool:
     http_server_path = base / "infrastructure" / "mcp-control-plane" / "src" / "http_server.ts"
     if http_server_path.exists():
         http_content = http_server_path.read_text(encoding="utf-8", errors="replace")
+        # বাংলা মন্তব্য: JSON writer (writeJson + gzipSync) src/http/common.ts-এ সরেছে — দুটো একসাথে দেখি।
+        json_writer_path = http_server_path.parent / "http" / "common.ts"
+        if json_writer_path.exists():
+            http_content += "\n" + json_writer_path.read_text(encoding="utf-8", errors="replace")
         if "gzipSync" not in http_content or "Content-Encoding" not in http_content:
             print("  🔴 BLOCKED: HTTP gzip compression missing in http_server.ts!")
             print("  Ensure gzipSync and Content-Encoding headers are wired for JSON responses.")
