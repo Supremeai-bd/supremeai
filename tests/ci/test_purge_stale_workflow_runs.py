@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -144,9 +145,10 @@ def test_single_janitor_covers_both_repos_without_duplicate_backup():
     assert job["concurrency"] == {"group": "ci-log-cleanup-${{ matrix.repo }}", "cancel-in-progress": False}
     assert "github.ref == 'refs/heads/main'" in job["if"]
     assert "github.event_name == 'schedule'" in job["if"]
-    assert "github.event_name == 'push'" in job["if"]
-    # বাংলা (#2220 ধাপ ০): PR noise lane বাদ — PR-এ কোনো cleanup job নয় (Rank-1 PR প্রতি ~০.৮ runner-মিনিট);
-    # main push-এর immediate mode-ও একই relay noise মোছে (`select_noise`), তাই noise জমে না।
+    # বাংলা (#2220 অডিট): main push lane বাদ — push-প্রতি ~২০০s শুধু বারবার স্ক্যান (eligible ০–৩)। nightly full
+    # mode একাই retention সামলায়, আর relay noise-এর জন্য `--noise-max 400` (relay ~৭০/দিন)।
+    assert "github.event_name == 'push'" not in job["if"]
+    # বাংলা (#2220 ধাপ ০): PR noise lane বাদ — PR-এ কোনো cleanup job নয় (Rank-1 PR প্রতি ~০.৮ runner-মিনিট)।
     assert "pull_request" not in job["if"]
     assert not any("--noise-only" in s.get("run", "") for s in job["steps"])
     step = next(s for s in job["steps"] if "purge_stale_workflow_runs.py" in s.get("run", ""))
@@ -156,7 +158,8 @@ def test_single_janitor_covers_both_repos_without_duplicate_backup():
         "${{ matrix.repo == github.repository && github.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}")
     assert 'test -n "$GH_TOKEN"' in step["run"]
     assert "--archive none" not in step["run"]
-    assert '--max-deletions 50' in step["run"]
+    assert '--max-deletions 50' in step["run"] and "--mode full" in step["run"]
+    assert int(re.search(r"--noise-max (\d+)", step["run"]).group(1)) >= 300, "nightly-only noise lane needs headroom"
     backup = next(s for s in job["steps"] if "git_history_backup.py" in s.get("run", ""))
     assert "matrix.repo == github.repository" in backup["if"]
     assert "github.event_name == 'schedule'" in backup["if"]
