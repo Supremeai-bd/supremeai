@@ -28,6 +28,11 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
 
+try:
+    from pr_ci_runs import pr_runs, runs_path
+except ImportError:  # pragma: no cover - package import path
+    from .pr_ci_runs import pr_runs, runs_path
+
 Api = Callable[..., Any]
 #: বাংলা: আমাদের rerun group-এ ঢোকামাত্র নতুন head-এর run বাতিল হয় — সেই সময়-জানালার বাইরে বাতিল run
 #: (যেমন Tier-1 fail-fast নিজেই cancel করেছিল) কখনো ফিরিয়ে আনা নয়।
@@ -56,10 +61,9 @@ def decide(repo: str, pr: int, run_head: str, run_id: int, *, api: Api) -> dict:
     live_head = str((live.get("head") or {}).get("sha") or "")
     if not live_head or live_head == run_head:
         return {"action": "keep", "reason": "current_head"}
-    runs = api(f"repos/{repo}/actions/workflows/unified-pipeline.yml/runs?head_sha={live_head}"
-               "&event=pull_request&per_page=5")
-    current = [r for r in (runs or {}).get("workflow_runs") or []
-               if r.get("head_sha") == live_head and int(r.get("id") or 0) != run_id]
+    runs = api(runs_path(repo, head_sha=live_head))
+    # বাংলা (#2220 ধাপ ৪খ): শুধু PR CI run (dispatch `PR CI #` বা পুরনো pull_request) — `pr_ci_runs` সংজ্ঞা
+    current = [r for r in pr_runs(runs, pr, live_head) if int(r.get("id") or 0) != run_id]
     if not current:
         return {"action": "keep", "reason": "live_head_has_no_run", "live_head": live_head}
     newest = current[0]

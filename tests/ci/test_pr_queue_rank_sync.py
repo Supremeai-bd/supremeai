@@ -512,7 +512,7 @@ def test_wake_waiting_reruns_skipped_verification_for_newly_eligible_pr(monkeypa
             ],
         }),
     )
-    monkeypatch.setattr(m, "_gh", lambda args: json.dumps({"workflow_runs": [{"id": 998877}]}))
+    monkeypatch.setattr(m, "_gh", lambda args: json.dumps({"workflow_runs": [{"id": 998877, "event": "pull_request", "head_sha": "abc1234"}]}))
     reruns: list[list[str]] = []
     monkeypatch.setattr(subprocess, "check_call", lambda cmd, **kw: reruns.append(cmd) or 0)
     woken = m.wake_waiting_eligible_prs(entries, "supremeai", dry=False)
@@ -841,7 +841,7 @@ def _wake_fixture(monkeypatch, m, state, checks):
     monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: (set(), "MERGEABLE", False))
     monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: json.dumps(
         {"headRefOid": "f" * 40, "isDraft": False, "mergeStateStatus": state, "statusCheckRollup": checks}))
-    monkeypatch.setattr(m, "_gh", lambda args: json.dumps({"workflow_runs": [{"id": 4242}]}))
+    monkeypatch.setattr(m, "_gh", lambda args: json.dumps({"workflow_runs": [{"id": 4242, "event": "pull_request", "head_sha": "f" * 40}]}))
     calls: list[list[str]] = []
     monkeypatch.setattr(subprocess, "check_call", lambda cmd, **kw: calls.append(cmd) or 0)
     return calls
@@ -875,8 +875,9 @@ def test_wake_is_idempotent_for_running_or_already_verified_heads(monkeypatch):
         assert m.wake_waiting_eligible_prs(entries, "supremeai") == [] and calls == []
 
 
-def test_wake_warns_instead_of_dispatching_when_rank1_has_no_pull_request_run(monkeypatch, capsys):
-    """বাংলা (#2024): pull_request run ছাড়া কিছুই land করে না — dispatch করলে সবুজ-কিন্তু-অচল run জমত।"""
+def test_wake_dispatches_when_rank1_has_no_pr_ci_run(monkeypatch):
+    """বাংলা (#2220 ধাপ ৪খ): `pull_request` trigger নেই — non-Rank-1 head আর WAITING run পায় না। Rank-1 হলে
+    head-এ কোনো PR CI run না থাকলে PR-mode dispatch (live head যাচাইসহ; `pr_ci_runs.dispatch_pr_ci`)।"""
     import json, subprocess
     m = _load_module()
     entries = [{"repo": "supremeai", "pr": 7}]
@@ -890,25 +891,36 @@ def test_wake_warns_instead_of_dispatching_when_rank1_has_no_pull_request_run(mo
             "statusCheckRollup": checks,
         }))
         queries: list[list[str]] = []
-        monkeypatch.setattr(m, "_gh", lambda args: queries.append(args) or json.dumps({"workflow_runs": []}))
+        manual = {"id": 1, "event": "workflow_dispatch", "display_title": "manual", "head_sha": "f" * 40}
+        monkeypatch.setattr(m, "_gh", lambda args: queries.append(args) or json.dumps({"workflow_runs": [manual]}))
         calls: list[list[str]] = []
         monkeypatch.setattr(subprocess, "check_call", lambda cmd, **kw: calls.append(cmd) or 0)
+        dispatched: list[tuple] = []
+        monkeypatch.setattr(m, "_owner_api", lambda: "API")
+        monkeypatch.setattr(m, "dispatch_pr_ci", lambda repo, number, **kw: dispatched.append((repo, number, kw))
+                            or "dispatched")
+        assert m.wake_waiting_eligible_prs(entries, "supremeai") == [7]
+        assert calls == [] and "event=" not in queries[0][1]
+        assert dispatched == [("Supremeai-bd/supremeai", 7, {"api": "API", "expected_head": "f" * 40, "dry": False})]
+        monkeypatch.setattr(m, "dispatch_pr_ci", lambda repo, number, **kw: "skip:head_moved")
         assert m.wake_waiting_eligible_prs(entries, "supremeai") == []
-        assert calls == []
-        assert "&event=pull_request&" in queries[0][1]
-        assert "pull_request CI run নেই" in capsys.readouterr().err
 
 
-def test_wake_reruns_only_pull_request_runs(monkeypatch):
-    """বাংলা: query-ই pull_request-এ সীমিত — নতুন workflow_dispatch run (হাতে চালানো) runs[0] হতে পারে না।"""
+def test_wake_reruns_only_pr_ci_runs(monkeypatch):
+    """বাংলা: query-তে event filter নেই, তাই client-side `pr_ci_runs` — হাতে-চালানো dispatch run runs[0] হলেও
+    rerun হয় PR CI run (pull_request বা `PR CI #<n> · <head>` dispatch)।"""
+    import json
     m = _load_module()
     calls = _wake_fixture(monkeypatch, m, "CLEAN", HELD)
     queries: list[list[str]] = []
-    original = m._gh
-    monkeypatch.setattr(m, "_gh", lambda args: queries.append(args) or original(args))
+    manual = {"id": 1, "event": "workflow_dispatch", "display_title": "manual", "head_sha": "f" * 40}
+    other_pr = {"id": 2, "event": "workflow_dispatch", "display_title": "PR CI #8 · " + "f" * 40, "head_sha": "f" * 40}
+    ours = {"id": 4242, "event": "workflow_dispatch", "display_title": "PR CI #7 · " + "f" * 40, "head_sha": "f" * 40}
+    monkeypatch.setattr(m, "_gh", lambda args: queries.append(args)
+                        or json.dumps({"workflow_runs": [manual, other_pr, ours]}))
     assert m.wake_waiting_eligible_prs([{"repo": "supremeai", "pr": 7}], "supremeai") == [7]
     assert queries == [["api", "repos/Supremeai-bd/supremeai/actions/workflows/unified-pipeline.yml/runs"
-                        "?head_sha=" + "f" * 40 + "&event=pull_request&per_page=5"]]
+                        "?head_sha=" + "f" * 40 + "&per_page=10"]]
     assert calls == [["gh", "run", "rerun", "4242", "--repo", "Supremeai-bd/supremeai"]]
 
 

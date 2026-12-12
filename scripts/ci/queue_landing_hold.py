@@ -25,6 +25,11 @@ LANDING_GATE_CHECK = "Rank-1 Landing Gate"
 LANDING_JOB = "PR Landing Decision"
 VERIFY_JOB = "PR Verification"
 OWNER_HOLD_CHECK = "Owner Review Hold (out of queue)"
+try:
+    from pr_ci_runs import dispatch_pr_ci, pr_runs, runs_path
+except ImportError:  # pragma: no cover - package import path
+    from .pr_ci_runs import dispatch_pr_ci, pr_runs, runs_path
+
 Api = Callable[..., Any]
 
 
@@ -104,18 +109,20 @@ def _landing_finished(repo: str, run_id: Any, api: Api) -> bool:
 def wake_landing(repo: str, head_sha: str, *, api: Api, wait_s: float = 0, poll_s: float = 10,
                  sleep: Callable[[float], None] | None = None, clock: Callable[[], float] | None = None,
                  refuse_failed: bool = False, base_current: bool = True, pr_number: int | None = None) -> str:
-    """একই head-এর সর্বশেষ pull_request unified run জাগাও → action string (কখনো merge নয়)।
+    """একই head-এর সর্বশেষ PR CI run (dispatch বা pull_request) জাগাও — না থাকলে dispatch → action string (কখনো merge নয়)।
 
     বাংলা: run চলমান থাকলে GitHub job rerun প্রত্যাখ্যান করে (owner hold-এর পরে warning-summary তখনো
     চলে — #2050-এ approve এই কারণেই `await_next_ci`-তে পড়ে কিছুই করেনি)। তাই `wait_s` পর্যন্ত শেষ হওয়ার
     অপেক্ষা। base বর্তমান না হলে landing-only rerun-এর মানে নেই (landing `pr_base_changed` দেবে) — তখন
     আগের মতোই পুরো run (Rank-1 waker নতুন base-এ update করবে)।
     """
-    runs = api(f"repos/{repo}/actions/workflows/unified-pipeline.yml/runs?head_sha={head_sha}"
-               "&event=pull_request&per_page=5", check=False) or {}
-    run = next(iter(runs.get("workflow_runs") or []), None)
+    found = pr_runs(api(runs_path(repo, head_sha=head_sha), check=False), pr_number, head_sha)
+    run = found[0] if found else None
     if not run:
-        return "no_run"
+        # বাংলা (#2220 ধাপ ৪খ): non-Rank-1 head আর WAITING run পায় না — Rank-1 label-এর মুহূর্তেই dispatch
+        if pr_number is None:
+            return "no_run"
+        return dispatch_pr_ci(repo, pr_number, api=api, expected_head=head_sha)
     sleep, clock = sleep or time.sleep, clock or time.monotonic
     deadline = clock() + wait_s
     if run.get("status") != "completed" and not _landing_finished(repo, run["id"], api):
@@ -180,9 +187,9 @@ def main(argv: list[str] | None = None) -> int:
     action = wake_landing(args.repo, args.head_sha, api=owner_api, refuse_failed=True, base_current=base_current,
                           wait_s=TRAILING_JOBS_WAIT_S, pr_number=args.pr)
     print(json.dumps({"pr": args.pr, "action": action, "base_current": base_current}))
-    if action == "no_run":
-        print(f"::warning::No pull_request unified-pipeline run on {args.head_sha} for PR #{args.pr} — "
-              "a dispatch run cannot land; push a commit or reopen the PR.")
+    if action in {"no_run", "dispatch_refused"} or action.startswith("skip:"):
+        print(f"::warning::No PR CI run on {args.head_sha} for PR #{args.pr} and dispatch was not possible "
+              f"({action}) — the next queue wake retries.")
     return 0
 
 

@@ -24,6 +24,11 @@ HEAD, BASE, MERGE = "a" * 40, "b" * 40, "c" * 40
 WORKFLOW = ROOT / ".github" / "workflows" / "unified-pipeline.yml"
 
 
+@pytest.fixture(autouse=True)
+def _no_real_sleep(monkeypatch):
+    monkeypatch.setattr(ctx.time, "sleep", lambda seconds: None)  # বাংলা: merge-commit polling offline-এ তাৎক্ষণিক
+
+
 def _pr(**over):
     pr = {"number": 7, "state": "open", "draft": False, "mergeable": True, "merge_commit_sha": MERGE,
           "head": {"sha": HEAD, "ref": "feat/x", "repo": {"full_name": REPO}},
@@ -42,10 +47,16 @@ def test_pull_request_payload_is_used_verbatim(tmp_path):
                    "pr_labels": "queue:rank-1,x", "pr_action": "synchronize", "tested_sha": MERGE}
 
 
-def _dispatch(pr, *, number="7", head=HEAD, sha=HEAD, ref="refs/heads/feat/x"):
+def _live(pr, parents=(BASE, HEAD)):
+    """বাংলা (#2220 ধাপ ৪খ): fake API — PR + test merge commit-এর parent (landing একই [base, head] মেলায়)।"""
+    commit = {"parents": [{"sha": sha} for sha in parents]}
+    return lambda path: commit if f"/commits/{MERGE}" in path else pr
+
+
+def _dispatch(pr, *, number="7", head=HEAD, sha=HEAD, ref="refs/heads/feat/x", parents=(BASE, HEAD)):
     return ctx.resolve({"GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REPOSITORY": REPO, "GITHUB_SHA": sha,
                         "GITHUB_REF": ref, "INPUT_PR_NUMBER": number, "INPUT_PR_HEAD_SHA": head},
-                       api=lambda path: pr)
+                       api=_live(pr, parents))
 
 
 def test_dispatch_tests_the_live_merge_commit():
@@ -63,6 +74,9 @@ def test_dispatch_tests_the_live_merge_commit():
     (_pr(head={"sha": HEAD, "ref": "feat/x", "repo": {"full_name": "fork/supremeai"}}), {}, "not_same_repo"),
     (_pr(mergeable=False), {}, "not_mergeable"),
     (_pr(merge_commit_sha=None), {}, "not_mergeable"),
+    # বাংলা: GitHub merge commit এখনো পুরনো base-এ (main সরেছে) — polling শেষেও বাসি হলে লাল, পুরনো tree test নয়
+    (_pr(), {"parents": ("d" * 40, HEAD)}, "merge_commit_stale"),
+    (_pr(), {"parents": (BASE,)}, "merge_commit_stale"),
 ])
 def test_dispatch_mismatch_fails_closed(pr, kwargs, reason):
     with pytest.raises(ctx.ContextError, match=reason):
@@ -91,14 +105,16 @@ def test_non_pr_runs(event):
 
 def test_main_writes_every_field(tmp_path, monkeypatch, capsys):
     out = tmp_path / "out"
-    monkeypatch.setattr(ctx, "_gh_api", lambda path: _pr())
+    monkeypatch.setattr(ctx, "_gh_api", _live(_pr()))
     for key, value in {"GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REPOSITORY": REPO, "GITHUB_SHA": HEAD,
                        "GITHUB_REF": "refs/heads/feat/x", "INPUT_PR_NUMBER": "7", "INPUT_PR_HEAD_SHA": HEAD,
                        "GITHUB_OUTPUT": str(out)}.items():
         monkeypatch.setenv(key, value)
     assert ctx.main() == 0
     assert [line.split("=", 1)[0] for line in out.read_text().splitlines()] == list(ctx.FIELDS)
-    monkeypatch.setattr(ctx, "_gh_api", lambda path: _pr(state="closed"))
+    # বাংলা: dispatch run-এর `pull_requests` খালি — tested base এই notice থেকে (`pr_ci_runs.tested_base`)
+    assert f"::notice title=PR CI context::pr=7 head={HEAD} base={BASE} merge={MERGE}" in capsys.readouterr().out
+    monkeypatch.setattr(ctx, "_gh_api", _live(_pr(state="closed")))
     assert ctx.main() == 1 and "::error::PR run context unverified" in capsys.readouterr().out
 
 
@@ -112,8 +128,8 @@ def test_workflow_jobs_read_only_the_normalized_context():
     steps = tier["steps"]
     ids = [s.get("id") for s in steps]
     assert ids.index("pr-ctx") < min(i for i, s in enumerate(steps) if "steps.pr-ctx" in json.dumps(s))
-    # বাংলা: PR mode (দুই carrier-এই) trusted main checkout — PR code privileged job-এ নয়
-    assert "(github.event_name == 'pull_request' || inputs.pr_number) && 'main'" in json.dumps(steps[0])
+    # বাংলা: PR mode (PR-mode dispatch) trusted main checkout — PR code privileged job-এ নয়
+    assert steps[0]["with"]["ref"] == "${{ inputs.pr_number && 'main' || github.sha }}"
     inputs = wf[True]["workflow_dispatch"]["inputs"]
     assert inputs["pr_number"]["default"] == "" and inputs["pr_head_sha"]["default"] == ""
     for name, job in wf["jobs"].items():

@@ -33,7 +33,7 @@ def _api(*, main_files=(), pr_files=("core/a.py",), base=TESTED, verify="success
     def api(endpoint):
         if "/runs?head_sha=" in endpoint:
             pulls = [{"number": 5, "base": {"sha": base}}] if prs is None else prs
-            return {"workflow_runs": [{"id": 9, "head_sha": HEAD, "pull_requests": pulls}]}
+            return {"workflow_runs": [{"id": 9, "event": "pull_request", "head_sha": HEAD, "pull_requests": pulls}]}
         if endpoint.endswith("/runs/9/jobs?per_page=100"):
             return {"jobs": [{"name": "PR Verification", "conclusion": verify}]}
         if f"/compare/{MAIN}...{HEAD}" in endpoint:

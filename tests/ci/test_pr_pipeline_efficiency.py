@@ -506,8 +506,11 @@ def test_main_push_ignores_housekeeping_but_keeps_governance_and_mirror():
     assert triggers["push"]["paths"] == [
         "**", "!**/*.md", "!config/pr_pipeline_queue.yaml", "!scripts/ops/_INDEX.md",
         "**/AGENTS.md", ".github/**", "public-mirror/**"]
-    assert "paths" not in triggers["pull_request"]
-    assert "paths-ignore" not in triggers["pull_request"]
+    # বাংলা (#2220 ধাপ ৪খ): PR coverage = PR-mode dispatch (path filter অসম্ভব) + dispatcher-এর PR event-এ filter নেই
+    assert "pull_request" not in triggers and {"pr_number", "pr_head_sha"} <= set(triggers["workflow_dispatch"]["inputs"])
+    events = yaml.safe_load((WORKFLOW.parent / "pr-queue-events.yml").read_text())
+    pr_trigger = events.get("on", events.get(True))["pull_request"]
+    assert "paths" not in pr_trigger and "paths-ignore" not in pr_trigger and "synchronize" in pr_trigger["types"]
     assert triggers["repository_dispatch"]["types"] == ["public-main-push"]
 
 
