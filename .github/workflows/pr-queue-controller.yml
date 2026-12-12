@@ -306,12 +306,49 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
 
+  triage-failed-run:
+    name: "Triage failed PR run (infra rerun once / Bangla summary)"
+    # বাংলা (#2220 ধাপ ২): লাল PR run শেষ হওয়ামাত্র কারণ বাছাই — infra হলে একবার `--failed` rerun (একই
+    # bounded-ci-rerun marker, তাই main-push recovery দ্বিতীয়বার নয়), কোডের লাল হলে বাংলা সারাংশ (কোন টেস্ট/assert)।
+    # attempt ≤২: rerun-এর পরেও লাল হলে সারাংশ আসে, তৃতীয়বার কিছু নয়। trusted main-এর script, PR-কোড চলে না।
+    # queue-state লেখে না (শুধু এই PR-এর মন্তব্য + rerun) — তাই queue lock লাগে না।
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt <= 2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    permissions:
+      contents: read
+      actions: write
+      checks: read
+      issues: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+      - name: Triage the failed run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+        run: |
+          if [ ! -f scripts/ci/ci_failure_triage.py ]; then
+            echo "::notice::Trusted main predates ci_failure_triage.py (first rollout)."
+            exit 0
+          fi
+          python3 scripts/ci/ci_failure_triage.py --run-id "$RUN_ID" --pr "${PR_NUMBER:-}" --head-sha "$HEAD_SHA"
+
   warning-summary:
     name: "Summarize Workflow Warnings"
     # বাংলা মন্তব্য (#1493): read-only observer; কোনো deploy/maintenance gate নয়।
     if: always()
     continue-on-error: true
-    needs: [release-owner-hold, queue-sync-after-approval, wake-rank1-if-skipped]
+    needs: [release-owner-hold, queue-sync-after-approval, wake-rank1-if-skipped, triage-failed-run]
     # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
