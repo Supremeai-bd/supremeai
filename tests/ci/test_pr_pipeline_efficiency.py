@@ -69,6 +69,9 @@ def test_semantic_review_is_early_trusted_and_not_duplicated():
     assert "verify_decision_records.py --pr" not in commands("runtime-readiness")
     assert "guardian-preflight" in JOBS["cancel-on-tier1-fail"]["needs"]
     assert "gh run cancel" in commands("cancel-on-tier1-fail")
+    # বাংলা (#2197 follow-up): WAITING রানে বাতিল করার মতো কিছু চলে না — fail-fast শুধু Rank-1 রানে।
+    assert "resolve-execution-tier" in JOBS["cancel-on-tier1-fail"]["needs"]
+    assert "queue_eligible == 'true'" in JOBS["cancel-on-tier1-fail"]["if"]
 
 
 def test_codeql_is_mandatory_in_aggregate_and_landing_policy():

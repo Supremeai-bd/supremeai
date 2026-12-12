@@ -1227,8 +1227,11 @@ jobs:
   # =========================================================================
   cancel-on-tier1-fail:
     name: "Fail-Fast: Cancel Run on Tier 1 Failure"
-    if: always() && github.event_name == 'pull_request' && contains(join(needs.*.result, ','), 'failure')
-    needs: [guardian-preflight, fatal-gate, fast-gate, runtime-readiness, syntax-and-governance-gate, edge-gateway-gate]
+    # বাংলা (#2197 follow-up, ২০২৬-১২-১২): শুধু queue_eligible (Rank-1) রানে। WAITING রানে fatal-gate ছাড়া
+    # সব skip — বাতিল করার মতো কিছুই চলে না; আগে এখানে runner + token pool + pip খরচ করে শুধু আসল
+    # `failure`-কে `cancelled` বানাত (recovery-র কাছে আসল লাল লুকাত)। WAITING-এর লেবেল queue controller-এর sync দেয়।
+    if: always() && github.event_name == 'pull_request' && needs.resolve-execution-tier.outputs.queue_eligible == 'true' && contains(join(needs.*.result, ','), 'failure')
+    needs: [resolve-execution-tier, guardian-preflight, fatal-gate, fast-gate, runtime-readiness, syntax-and-governance-gate, edge-gateway-gate]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:

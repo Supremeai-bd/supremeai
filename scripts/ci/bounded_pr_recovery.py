@@ -106,6 +106,9 @@ def plan_recovery(
             and conclusion == "cancelled"
             and run_id
             and mergeable not in ("CONFLICTING",)
+            # বাংলা (#2197 follow-up): fail-fast-এ বাতিল run-ও `cancelled` — সেখানে আসল লাল job থাকে; rerun আবার
+            # লাল হবে, তাই সেই সীমিত rerun নষ্ট নয়। শুধু কোনো job `failure` নয় এমন (সত্যিকারের বাধাপ্রাপ্ত) run জাগাও।
+            and not latest_run.get("failed_jobs")
         ):
             used = parse_rerun_count(list(pr.get("comments") or []), head_sha)
             if used < max_reruns_per_sha:
@@ -244,13 +247,14 @@ def _fetch_held_prs(repo: str) -> list[dict[str, Any]]:
                     "status": runs[0].get("status"),
                     "conclusion": runs[0].get("conclusion"),
                 }
-                if latest_run["conclusion"] == "failure":
+                if latest_run["conclusion"] in ("failure", "cancelled"):
                     view = _gh_json(["run", "view", str(latest_run["id"]), "--repo", repo, "--json", "jobs"])
                     jobs = (view or {}).get("jobs") or []
                     latest_run["failed_jobs"] = [str(j.get("name") or "") for j in jobs
                                                  if j.get("conclusion") == "failure"]
-                    latest_run["infra"] = infra_failure(jobs, lambda j: _gh_json(
-                        ["api", f"repos/{repo}/check-runs/{j['databaseId']}/annotations?per_page=50"]))
+                    if latest_run["conclusion"] == "failure":
+                        latest_run["infra"] = infra_failure(jobs, lambda j: _gh_json(
+                            ["api", f"repos/{repo}/check-runs/{j['databaseId']}/annotations?per_page=50"]))
         enriched.append(
             {
                 "number": item["number"],

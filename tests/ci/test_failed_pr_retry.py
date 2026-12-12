@@ -67,10 +67,23 @@ def test_registry_that_names_the_pr_file_is_a_reason():
 
 
 def test_reuse_keeps_the_shared_rule_by_default():
+    """বাংলা: `shared_rule` ফ্ল্যাগের চুক্তি — default-এ shared path FULL, বন্ধ করলে আর নয়।
+
+    (#2094 C) fixture path এখন গেট-কোর (`scripts/ci/x_guard.py`), কারণ prefix সংকুচিত
+    হওয়ার পর সাধারণ `scripts/ci/x.py` আর shared নয় — এই টেস্টটি ফ্ল্যাগের আচরণ যাচাই করে,
+    কোনো নির্দিষ্ট নামের শ্রেণিবিন্যাস নয়।
+    """
+    files = [{"filename": "scripts/ci/x_guard.py", "status": "modified"}]
+    pr = [{"filename": "core/a.py", "status": "modified"}]
+    assert fr.reuse.classify(pr, files, {"core/a.py": "", "scripts/ci/x_guard.py": ""})[0] is False
+    assert fr.reuse.classify(pr, files, {"core/a.py": "", "scripts/ci/x_guard.py": ""}, shared_rule=False)[0] is True
+
+
+def test_non_gate_script_no_longer_trips_the_shared_rule():
+    """বাংলা (#2094 C): গেট-কোর নয় এমন স্ক্রিপ্ট default নিয়মে আর shared নয়।"""
     files = [{"filename": "scripts/ci/x.py", "status": "modified"}]
     pr = [{"filename": "core/a.py", "status": "modified"}]
-    assert fr.reuse.classify(pr, files, {"core/a.py": "", "scripts/ci/x.py": ""})[0] is False
-    assert fr.reuse.classify(pr, files, {"core/a.py": "", "scripts/ci/x.py": ""}, shared_rule=False)[0] is True
+    assert fr.reuse.classify(pr, files, {"core/a.py": "", "scripts/ci/x.py": ""})[0] is True
 
 
 def test_stale_ci_recovery_skips_update_without_a_reason(monkeypatch):
