@@ -85,8 +85,8 @@ DEFAULT_PREDECESSOR_POLICY = {
     },
     "hold_label": "hold:needs-fix",
     "group_branch_prefix": "group/",
-    # বাংলা (#1580 rules-reorg ধাপ ২): বর্তমান queue `hold:needs-fix` মানে না (sync_pr_queue_labels.HOLD_LABELS)
-    # — তাই rules.yml-এ false: predecessor খোলা থাকলে লেবেল থাকুক বা না থাকুক BLOCK।
+    # বাংলা (#1580; fix D সংশোধিত): queue `hold:needs-fix` মানে (sync_pr_queue_labels.HOLD_LABELS), কিন্তু লেবেল
+    # সরানো-যোগ্য — তাই rules.yml-এ false: predecessor খোলা থাকলে লেবেল থাকুক বা না থাকুক BLOCK।
     "hold_satisfies_gate": True,
     "api_unavailable": "advisory",
 }
@@ -111,7 +111,7 @@ DEFAULT_CLAIM_POLICY = {
 
 # Discovery Gate policy defaults (#2528 — Charter Rule #7 enforcement)
 DEFAULT_DISCOVERY_POLICY = {
-    "undisclosed_discovery": "block",  # block | warn — মার্কার আছে, রেফারেন্স নেই
+    "undisclosed_discovery": "warn",  # block | warn — মার্কার আছে, রেফারেন্স নেই (rules.yml-এর সাথে এক)
 }
 
 # বাংলা মন্তব্য (#2745, 99.99/0.01 আইন): সংবেদনশীল ইস্যুর (gate:admin-approval)
@@ -1149,7 +1149,7 @@ def check_predecessor_hold(
     hold_label = policy.get("hold_label", "hold:needs-fix")
     if pred_unmerged:
         if not policy.get("hold_satisfies_gate", True):
-            # বাংলা: queue `hold:needs-fix` মানে না — লেবেল দিয়ে নয়, predecessor শেষ হওয়া পর্যন্ত merge BLOCK।
+            # বাংলা: লেবেল (সরানো-যোগ্য) দিয়ে নয়, predecessor শেষ হওয়া পর্যন্ত merge BLOCK।
             return False, f"predecessor group '{pred}' not yet merged to main — wait until it lands"
         if has_hold_label:
             return True, f"predecessor group '{pred}' in-flight; PR correctly held by '{hold_label}'"
