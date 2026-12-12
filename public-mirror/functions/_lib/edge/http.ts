@@ -22,11 +22,7 @@ export function resolveEdgeGatewayOrigin(env?: Record<string, string | undefined
   return (env?.SUPREMEAI_EDGE_GATEWAY_URL || '').trim().replace(/\/+$/, '');
 }
 
-export function isSafeGitHubRepoSlug(repo: string): boolean {
-  const trimmed = String(repo || '').trim();
-  if (!trimmed || trimmed.includes('..')) return false;
-  return /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(trimmed);
-}
+export { isSafeGitHubRepoSlug } from '../../../src/shared/githubRepoSlug';
 
 export function validateEdgeGitLabHost(
   rawHost: string | null | undefined,
