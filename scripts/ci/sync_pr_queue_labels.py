@@ -946,7 +946,8 @@ def wake_waiting_eligible_prs(
     """বাংলা: rank-1-only full CI — নতুন head শুধু হালকা (WAITING) run পেয়েছিল; এখন তাকে জাগাও।
 
     head BEHIND হলে REST update-branch (PAT push → নতুন synchronize → নতুন base-এ full CI), নইলে
-    head SHA-র সর্বশেষ pull_request-event unified run পুরো rerun (live queue-check এবার eligible দেবে)। head-এর কোনো
+    head SHA-র সর্বশেষ PR CI run (`pr_ci_runs`: `PR CI #` dispatch বা পুরনো pull_request run) পুরো rerun (live
+    queue-check এবার eligible দেবে); run-ই না থাকলে PR-mode dispatch। head-এর কোনো
     check চলমান থাকলে বা আগেই full CI পেয়ে থাকলে কিছু নয় (idempotent)। read-only token-এ (PR context)
     দুটোই নীরবে ব্যর্থ হয় — তাই trusted PAT job (queue-advance / main-push auto-update / nightly) চালায়।
     """

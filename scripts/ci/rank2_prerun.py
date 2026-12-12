@@ -5,7 +5,8 @@
 এখন queue-advance (main push → নতুন Rank-1-এর full CI শুরুর মুহূর্ত) Rank-2-কেও জাগায়:
 
   * Rank-2-এর head main-এর পেছনে → REST update-branch (PAT push → নতুন synchronize run, বর্তমান main-এ);
-  * নইলে head-এর সর্বশেষ WAITING `pull_request` run পুরো rerun (live queue-check এবার PARALLEL দেয়)।
+  * নইলে head-এর সর্বশেষ WAITING PR CI run (`pr_ci_runs` সংজ্ঞা: `PR CI #` dispatch বা পুরনো `pull_request` run) পুরো
+    rerun (live queue-check এবার PARALLEL দেয়); run-ই না থাকলে PR-mode dispatch।
 
 Rank-2-এর merge তখনো শুধু Rank 1-এ (Rank-1 Landing Gate) — এখানে কোনো merge নেই। Rank-1 land করলে main-push
 auto-update Rank-2-এর branch update করে; `base_refresh_reuse.decide()` PR-এর diff হুবহু এক আর Δmain disjoint

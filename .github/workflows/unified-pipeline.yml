@@ -198,8 +198,8 @@ jobs:
         with:
           ref: ${{ inputs.pr_number && 'main' || github.sha }}
           persist-credentials: false
-      # বাংলা (#2220 ধাপ ৪): PR context-এর একক উৎস — `pull_request` payload বা PR-mode `workflow_dispatch`
-      # (queue controller শুধু Rank-1 head-এর জন্য PR branch-এ চালায়; live head/ref/mergeable যাচাই, অমিলে লাল)।
+      # বাংলা (#2220 ধাপ ৪খ): PR context-এর একক উৎস — PR-mode `workflow_dispatch` (`pull_request` trigger আর নেই;
+      # queue শুধু Rank-1 head, Rank-2 pre-run ও admin-hold-এর জন্য PR branch-এ চালায়; live head/ref/mergeable যাচাই, অমিলে লাল)।
       # সব job `needs.resolve-execution-tier.outputs.pr_*`/`is_pr`/`tested_sha` পড়ে, আর event payload নয়।
       - name: Tier 1 — PR run context (PR CI dispatch; fail-closed)
         id: pr-ctx
