@@ -5,14 +5,8 @@ import { fetchWithTimeout, resolveUnifiedApiKey, resolveUpstreamOrigin } from '.
 import type { UpstreamSessionVerification } from './session';
 import { verifyUpstreamSession } from './session';
 
-export function extractNonGuestBearer(request: Request): string | null {
-  const raw = (request.headers.get('Authorization') || '').trim();
-  const bearer = raw.startsWith('Bearer ') ? raw.slice(7).trim() : '';
-  if (!bearer || bearer.startsWith('tok_guest_') || bearer.startsWith('sk-supreme-guest')) {
-    return null;
-  }
-  return bearer;
-}
+import { BASE32_ALPHABET, encodeBase32Bytes } from '../../../src/shared/base32';
+export { extractNonGuestBearer } from '../bearer';
 
 export function timingSafeEqualStrings(a: string, b: string): boolean {
   const enc = new TextEncoder();
@@ -82,26 +76,10 @@ export async function mintOrExtractAuthHeaders(
 }
 
 // --- WebCrypto RFC 6238 TOTP Helpers ---
-const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-
 export function generateEdgeBase32Secret(byteLength: number = 20): string {
   const bytes = new Uint8Array(byteLength);
   crypto.getRandomValues(bytes);
-  let bits = 0;
-  let value = 0;
-  let output = '';
-  for (let i = 0; i < bytes.length; i++) {
-    value = (value << 8) | bytes[i];
-    bits += 8;
-    while (bits >= 5) {
-      output += BASE32_ALPHABET[(value >>> (bits - 5)) & 31];
-      bits -= 5;
-    }
-  }
-  if (bits > 0) {
-    output += BASE32_ALPHABET[(value << (5 - bits)) & 31];
-  }
-  return output;
+  return encodeBase32Bytes(bytes);
 }
 
 export function decodeBase32ToBytes(input: string): Uint8Array {
