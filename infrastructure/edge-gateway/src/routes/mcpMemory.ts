@@ -12,7 +12,7 @@
 
 import { Hono } from 'hono';
 import { resolveUpstreamOrigin, verifyUpstreamSession } from '../lib/edgeRuntime';
-import { resolveSupabaseAdmin } from '../lib/edgeRuntime';
+import { buildSupabaseEdgeHeaders, resolveSupabaseAdmin } from '../lib/edgeRuntime';
 import {
   MAX_MEMORY_CHARS,
   mapMemory,
@@ -101,13 +101,10 @@ async function sbFetch(
 ): Promise<{ ok: boolean; status: number; data: unknown }> {
   const cfg = resolveSupabaseAdmin(env);
   if (!cfg) return { ok: false, status: 503, data: null };
-  const headers: Record<string, string> = {
-    apikey: cfg.key,
-    Authorization: `Bearer ${cfg.key}`,
+  const headers = buildSupabaseEdgeHeaders(cfg.key, {
     Accept: 'application/json',
-  };
-  if (init.body !== undefined) headers['Content-Type'] = 'application/json';
-  if (init.prefer) headers['Prefer'] = init.prefer;
+    ...(init.prefer ? { Prefer: init.prefer } : {}),
+  });
   try {
     const res = await fetchImpl(`${cfg.url}/rest/v1/${path}`, {
       method: init.method || 'GET',

@@ -13,7 +13,7 @@
  */
 
 import { jsonEdgeResponse } from './edgeRuntime';
-import { fetchWithTimeout } from './edgeRuntime';
+import { buildSupabaseEdgeHeaders, fetchWithTimeout } from './edgeRuntime';
 import { resolveSupabaseAdmin } from './adminRealData';
 
 type Env = Record<string, string | undefined> | undefined;
@@ -125,12 +125,7 @@ async function supabaseAuth(
     `${cfg.url}/auth/v1${path}`,
     {
       method: init.method || 'GET',
-      headers: {
-        apikey: cfg.key,
-        Authorization: `Bearer ${cfg.key}`,
-        Accept: 'application/json',
-        ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      },
+      headers: buildSupabaseEdgeHeaders(cfg.key, { Accept: 'application/json' }),
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
     },
     TIMEOUT_MS,
