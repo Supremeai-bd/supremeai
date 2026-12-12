@@ -91,13 +91,13 @@ try:
     from pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
     from queue_landing_hold import rerun_held_landing
     from rank2_prerun import _owner_api, prerun_rank2
-    from pr_ci_runs import dispatch_pr_ci, pr_runs, runs_path
+    from pr_ci_runs import dispatch_check_rows, dispatch_pr_ci, pr_runs, runs_path
 except ImportError:
     from scripts.ci.pr_github_status_labels import ci_failure_state, derive_github_status_labels, gating_checks
     from scripts.ci.pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
     from scripts.ci.queue_landing_hold import rerun_held_landing
     from scripts.ci.rank2_prerun import _owner_api, prerun_rank2
-    from scripts.ci.pr_ci_runs import dispatch_pr_ci, pr_runs, runs_path
+    from scripts.ci.pr_ci_runs import dispatch_check_rows, dispatch_pr_ci, pr_runs, runs_path
 
 
 def desired_labels(entry: dict, position: int) -> set[str]:
@@ -493,6 +493,21 @@ def _touches_protected_surface(files: set[str]) -> bool:
     return False
 
 
+def _with_dispatch_jobs(repo: str, pr_num: int, info: dict) -> dict:
+    """বাংলা (#2220 ধাপ ৪খ-এর ফাঁক): PR CI এখন dispatch run, যার job rollup-এ আসে না — head-এর সেই run-এর
+    job-গুলো rollup-এ জুড়ি (`pr_ci_runs.dispatch_check_rows`)। পড়া না গেলে rollup অপরিবর্তিত (আগের আচরণ)।"""
+    sha = str(info.get("headRefOid") or "") if isinstance(info, dict) else ""
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        return info
+    try:
+        rows = dispatch_check_rows(f"Supremeai-bd/{repo}", int(pr_num), sha,
+                                   api=lambda endpoint, **_: json.loads(_gh(["api", endpoint]) or "null"))
+    except Exception as exc:  # বাংলা: শুধু দৃশ্যমানতার সংযোজন — ব্যর্থ হলে GitHub-এর rollup-ই থাকে
+        print(f"::warning::{repo}#{pr_num}: PR CI dispatch jobs পড়া গেল না ({type(exc).__name__})", file=sys.stderr)
+        return info
+    return {**info, "statusCheckRollup": [*(info.get("statusCheckRollup") or []), *rows]}
+
+
 def _pr_live_meta(repo: str, pr_num: int) -> tuple[set[str] | None, str, bool]:
     """Fetch changed file paths, mergeable state, and completed CI failure state for a PR."""
     files: set[str] | None = None
@@ -504,13 +519,13 @@ def _pr_live_meta(repo: str, pr_num: int) -> tuple[set[str] | None, str, bool]:
                 [
                     "gh", "pr", "view", str(pr_num),
                     "--repo", f"Supremeai-bd/{repo}",
-                    "--json", "files,mergeable,statusCheckRollup",
+                    "--json", "files,headRefOid,mergeable,statusCheckRollup",
                 ],
                 text=True,
                 stderr=subprocess.DEVNULL,
                 timeout=30,  # বাংলা: বড় (bundle) PR-এর files json-এ ১৫s প্রায়ই ছাড়িয়ে যেত → অজানা অবস্থা
             )
-            data = json.loads(out)
+            data = _with_dispatch_jobs(repo, pr_num, json.loads(out))
             files = {f["path"] for f in (data.get("files") or []) if "path" in f}
             mergeable = str(data.get("mergeable") or "")
             # বাংলা (#2089 deadlock): queue-meta check (rank preflight / PR Verification)
@@ -538,9 +553,10 @@ def _stale_base_only(repo: str, pr_num: int) -> bool:
     try:
         data = json.loads(subprocess.check_output(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "pr", "view", str(pr_num), "--repo", f"Supremeai-bd/{repo}",
-             "--json", "mergeStateStatus,statusCheckRollup"],
+             "--json", "headRefOid,mergeStateStatus,statusCheckRollup"],
             text=True, stderr=subprocess.DEVNULL, timeout=15,
         ))
+        data = _with_dispatch_jobs(repo, pr_num, data)
     except Exception:
         return False  # বাংলা: প্রমাণ না পেলে আগের মতোই failed (fail-closed)
     failed = {
@@ -616,7 +632,7 @@ def _live_ci_recovery_state(repo: str, pr_num: int) -> str:
             "pr", "view", str(pr_num), "--repo", f"Supremeai-bd/{repo}",
             "--json", "headRefOid,isDraft,mergeable,statusCheckRollup",
         ]))
-        state = ci_recovery_state(data)
+        state = ci_recovery_state(_with_dispatch_jobs(repo, pr_num, data))
         if state == "unknown":
             return state
         head = _gh([
@@ -881,7 +897,7 @@ def drain_follower_prs(
                 stderr=subprocess.DEVNULL,
                 timeout=15,
             )
-            info = json.loads(raw)
+            info = _with_dispatch_jobs(repo, pr_num, json.loads(raw))
         except Exception as exc:
             print(f"::warning::Follower drain যাচাই ব্যর্থ ({repo}#{pr_num}: {exc})", file=sys.stderr)
             continue
@@ -961,7 +977,7 @@ def wake_waiting_eligible_prs(
              "--json", "headRefOid,isDraft,mergeStateStatus,statusCheckRollup"],
             text=True, stderr=subprocess.DEVNULL, timeout=15,
         )
-        info = json.loads(raw)
+        info = _with_dispatch_jobs(repo, pr_num, json.loads(raw))
         sha = str(info.get("headRefOid") or "")
         checks = [c for c in (info.get("statusCheckRollup") or []) if isinstance(c, dict)]
         if info.get("isDraft") or not sha:

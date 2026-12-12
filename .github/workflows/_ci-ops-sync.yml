@@ -35,9 +35,11 @@ permissions:
 jobs:
   service-health:
     name: Production liveness report (advisory; API + MCP Tower)
+    # বাংলা (#2220 অডিট): main push থেকে বাদ — advisory, কোনো job এর ফল পড়ে না; push-এর deploy নিজেই
+    # cd-deploy-তে যাচাই হয়, আর nightly Ops-এর Live Production Smoke পূর্ণ রিপোর্ট দেয়। nightly/dispatch-এ থাকল।
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
       (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
     runs-on: ubuntu-24.04
     timeout-minutes: 4
@@ -110,10 +112,13 @@ jobs:
     # সব attempt+manifest TelDrive receipt-এর পরে মুছবে।
     # বাংলা (#2220 ধাপ ০): PR "noise lane" বাদ — প্রতি Rank-1 PR-এ ২টি job (~০.৮ runner-মিনিট) শুধু relay
     # noise মুছত, অথচ main push/nightly-র immediate/full mode-ও একই noise (select_noise) মুছে দেয়।
-    # main push lane থাকছে: push-প্রতি ≤২৫ (aged batch) মোছাই retention-এর গতি; nightly-র ৫০-সীমা একা পারবে না।
+    # বাংলা (#2220 অডিট, মাপা): main push lane-ও বাদ। প্রতি push-এ দুই repo-তে ~২০০s (মোট ~৭ runner-মিনিট),
+    # অথচ annotation-এ মাপা: scanned ৩৮৩–৫৩২, eligible ০–৩ — সময়ের প্রায় সবটাই একই run-তালিকা বারবার স্ক্যান।
+    # nightly full mode (scanned ~১৩০০, ১২০–২৪০s) eligible ০–৪ পায়, তাই retention-এর গতি কখনো সীমা নয়;
+    # relay noise (~৭০/দিন) nightly-র `--noise-max 400`-এ ধরে যায়। nightly/dispatch-এ থাকল।
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'schedule' ||
+      (github.event_name == 'schedule' ||
        (github.event_name == 'workflow_dispatch' && inputs.rollback_service == 'none'))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -165,10 +170,9 @@ jobs:
           # বাংলা: GITHUB_TOKEN অন্য repo-তে write পারে না; public leg-এ বিদ্যমান PAT চাই।
           GH_TOKEN: ${{ matrix.repo == github.repository && github.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
           GH_REPO: ${{ matrix.repo }}
-          MODE: ${{ github.event_name == 'push' && 'immediate' || 'full' }}
         run: |
           test -n "$GH_TOKEN" || { echo "::error::Cross-repo log cleanup token missing; কোনো log মুছবে না।"; exit 1; }
-          python scripts/ci/purge_stale_workflow_runs.py --mode "$MODE" --max-deletions 50
+          python scripts/ci/purge_stale_workflow_runs.py --mode full --max-deletions 50 --noise-max 400
       - name: Weekly full-history git bundle (supremeai + supremeai-public) → TelDrive
         if: matrix.repo == github.repository && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
