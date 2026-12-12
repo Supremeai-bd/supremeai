@@ -46,7 +46,7 @@ def _warn_degraded_once() -> None:
 
 
 # Issue #441: one-time LOUD boot warning for the degraded self-learning memory
-# stack. Mirrors the "🚨 BOOT-TIME WARNING" style of core/config_validation.py
+# stack. Mirrors the "🚨 BOOT-TIME WARNING" style of core/configuration/config_validation.py
 # (merged PR #716 pattern): the fail-closed policy above is correct, but the
 # degraded state must be visible at boot, not discovered from missing data.
 _low_memory_boot_warned = False

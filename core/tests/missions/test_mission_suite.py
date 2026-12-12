@@ -167,7 +167,7 @@ class TestMissionAdminSurface:
 # ---------------------------------------------------------------------------
 class TestMissionConfigHonesty:
     def test_missing_required_var_is_error(self, monkeypatch):
-        from core.config_validation import build_config_validation_report
+        from core.configuration.config_validation import build_config_validation_report
 
         # Issue #567 (BE-16): canonical name is SUPREMEAI_JWT_SECRET.
         monkeypatch.delenv("SUPREMEAI_JWT_SECRET", raising=False)
@@ -187,7 +187,7 @@ class TestMissionConfigHonesty:
 
     def test_ok_environment_passes(self, monkeypatch):
         """বাংলা: সঠিকভাবে কনফিগার করা env-এ রিপোর্ট সবুজ হওয়াই চুক্তি।"""
-        from core.config_validation import build_config_validation_report
+        from core.configuration.config_validation import build_config_validation_report
 
         # Issue #567 (BE-16): canonical SUPREMEAI_JWT_SECRET satisfies the
         # report; the deprecated JWT_SECRET alias must not leak in from the

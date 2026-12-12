@@ -24,7 +24,7 @@ Deterministic task DAG planner, agent finite state machine (FSM), role arbiter, 
 
 ## core/ — যাচাইকৃত সতর্কতা (ইস্যু #1052 ধাপ ১, #1421 থেকে)
 
-> নিচের **Module map**-এ `core/`-এর রুটের ১৫১টি `.py` ফাইলের প্রতিটি সাব-সিস্টেম অনুযায়ী আছে
+> নিচের **Module map**-এ `core/`-এর রুটের ১৪০টি `.py` ফাইলের প্রতিটি সাব-সিস্টেম অনুযায়ী আছে
 
 > (`tests/ci/test_core_flat_ratchet.py` দিয়ে বাধ্যতামূলক)। প্রকৃত ফাইল স্থানান্তর/রিফ্যাক্টর (ধাপ ২–৪)
 > ইচ্ছাকৃতভাবে করা হয়নি — ইস্যু #1052-এর নিজস্ব সতর্কতা অনুযায়ী এটি ঝুঁকিপূর্ণ এবং আলাদাভাবে করা উচিত।
@@ -40,7 +40,7 @@ Deterministic task DAG planner, agent finite state machine (FSM), role arbiter, 
 
 ## Module map (`core/*.py`, #1052)
 
-`core/` keeps 151 modules flat at its root. This map groups them by subsystem so a
+`core/` keeps 140 modules flat at its root. This map groups them by subsystem so a
 
 module can be found without scrolling the whole directory. It is enforced by
 `tests/ci/test_core_flat_ratchet.py`:
@@ -50,7 +50,7 @@ module can be found without scrolling the whole directory. It is enforced by
 
 | Subsystem | Root modules | Sub-packages to prefer for new code |
 |---|---|---|
-| Configuration & flags | `config.py`, `config_classification.py`, `config_specs_data.py`, `config_control_plane.py`, `config_fields.py`, `config_parsers.py`, `config_proxy.py`, `config_registry.py`, `config_validation.py`, `config_validator.py`, `operational_configs.py`, `constants.py`, `feature_flags.py`, `feature_flag_service.py`, `ld_client.py`, `deployment_fallback_defaults.py`, `logging_config.py` | `core/config/` (data files), `core/cache/` (`cache/config_cache.py`) |
+| Configuration & flags | `config.py`, `config_registry.py`, `feature_flags.py`, `feature_flag_service.py`, `ld_client.py`, `logging_config.py` | `core/config/` (data files), `core/cache/` (`cache/config_cache.py`), `core/configuration/` (config_* + parsers/validation/proxy/constants/operational_configs) |
 | App bootstrap & lifecycle | `__init__.py`, `main.py`, `app.py`, `app_builder.py`, `lifespan.py`, `shutdown.py`, `startup_validator.py`, `selfcheck.py`, `factory.py`, `base.py`, `exceptions.py`, `service_container.py`, `service_registry.py`, `bg_tasks.py`, `worker.py`, `worker_service.py`, `in_process_dispatcher.py`, `scheduled_task_sweep.py`, `release_info.py`, `version.py`, `conftest.py` | `core/api/` |
 | Database & state | `db.py`, `db_ssl.py`, `db_schema_gate.py`, `neon_repository.py`, `state_store.py`, `schema_exporter.py`, `schema_validator.py`, `presence_registry.py`, `connection_registry.py` | `core/database/` |
 | Security, policy & sandboxing | `secret_policy.py`, `secret_utils.py`, `action_policy.py`, `effective_policy.py`, `execution_policy.py`, `task_policy.py`, `mcp_policy.py`, `mcp_policy_schema_generated.py`, `url_policy.py`, `upload_validator.py`, `ip_blocklist_manager.py`, `firebase_auth.py`, `otp_router.py`, `ast_security_scanner.py`, `container_auditor.py`, `microvm_sandbox.py`, `autonoguard_engine.py`, `immune_system.py`, `sentinel_agent.py`, `enum_guard.py`, `admin_god.py`, `universal_rules.py`, `rules_mutator.py`, `api_key_vault.py`, `web_learning_policy.py` | `core/security/` |

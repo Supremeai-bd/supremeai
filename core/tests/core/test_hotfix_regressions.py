@@ -11,8 +11,8 @@ import pytest
 # boot/`/config/validation-report` রিপোর্টে "error" হিসেবে ধরা পড়ে। test এখন সেই আসল চুক্তি
 # assert করে, এবং os.environ সরাসরি না বদলে monkeypatch দিয়ে (আগে ENV লিক হতো)।
 def test_supabase_service_role_key_prod_check(monkeypatch):
-    from core.config_classification import ConfigClass, get_config_spec
-    from core.config_validation import build_config_validation_report
+    from core.configuration.config_classification import ConfigClass, get_config_spec
+    from core.configuration.config_validation import build_config_validation_report
 
     spec = get_config_spec("SUPABASE_SERVICE_ROLE_KEY")
     assert spec is not None

@@ -5,7 +5,7 @@ registry-floor অংশ এখানে; ম্যাট্রিক্স-doc-
 ``test_env_evidence_matrix_doc.py``-তে (deploy-docs আর্টিফ্যাক্ট গেট সহ —
 ``core/tests/conftest.py`` collection-gate)।
 
-এই টেস্ট নিশ্চিত করে যে canonical registry (`core/config_classification.py`)
+এই টেস্ট নিশ্চিত করে যে canonical registry (`core/configuration/config_classification.py`)
 হঠাৎ ছোট হয়ে গেলে (guard-voiding) টেস্ট ফেইল করবে।
 """
 
@@ -16,8 +16,8 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-# বাংলা (M17 repair): backend/ লেআউট আর নেই — registry এখন core/config_classification.py।
-REGISTRY = REPO_ROOT / "core" / "config_classification.py"
+# বাংলা (M17 repair): backend/ লেআউট আর নেই — registry এখন core/configuration/config_classification.py।
+REGISTRY = REPO_ROOT / "core" / "configuration" / "config_classification.py"  # #2199: moved
 
 # Guard-voiding floor: the registry must stay at least this large. If the
 # owner intentionally slims the registry, bump these floors in the same PR.

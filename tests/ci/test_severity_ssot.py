@@ -85,7 +85,7 @@ def test_order_of_an_unknown_value_is_not_a_real_rank():
 
 @pytest.mark.tier1
 @pytest.mark.parametrize("rel", [
-    "core/config_validator.py",
+    "core/configuration/config_validator.py",  # #2199: moved
     "core/pyerrorfix/core/issue.py",
     "core/services/auto_healer.py",
 ])

@@ -14,7 +14,7 @@ class TestFallbackDefaultsContract:
     def test_no_hardcoded_deployment_hostname(self):
         import inspect
 
-        from core import deployment_fallback_defaults as dfd
+        from core.configuration import deployment_fallback_defaults as dfd  # #2199: moved
 
         src = inspect.getsource(dfd)
         # Doctrine: no https://<host> literals in the fallback module.
@@ -24,7 +24,7 @@ class TestFallbackDefaultsContract:
     def test_backend_default_follows_env_chain(self, monkeypatch):
         import importlib
 
-        from core import deployment_fallback_defaults as dfd
+        from core.configuration import deployment_fallback_defaults as dfd  # #2199: moved
 
         monkeypatch.setenv("SUPREMEAI_USER_BACKEND_URL", "https://env-a.example")
         monkeypatch.setenv("USER_BACKEND_URL", "https://env-b.example")

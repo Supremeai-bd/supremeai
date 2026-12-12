@@ -178,7 +178,7 @@ EXCEPTION_SPECS: list[tuple[str, str, tuple[str, ...] | None]] = [
     ("scripts/ci/hollow_read_guard.py", _DOC_EXAMPLE, None),
     ("scripts/ci/tenant_negative_battery.py", _DOC_EXAMPLE, None),
     # PROJECT-DERIVED hosting domains, the same sanctioned class as
-    # core/config_validation.py's ALLOWED_HOSTS: `f"https://{project}.web.app"`
+    # core/configuration/config_validation.py's ALLOWED_HOSTS: `f"https://{project}.web.app"`
     # builds a per-project hostname from a config value. There is no pinned
     # production host here to go stale, which is what the policy exists to
     # prevent.
@@ -188,9 +188,9 @@ EXCEPTION_SPECS: list[tuple[str, str, tuple[str, ...] | None]] = [
     # "{RENDER_SERVICE_NAME}.onrender.com". The bare-apex fallback this policy
     # exists to prevent was deliberately REMOVED there (fail-closed instead);
     # the f-string suffix plus its explanatory comment are the intended design.
-    ("core/config_validation.py", r"\.onrender\.com", None),
+    ("core/configuration/config_validation.py", r"\.onrender\.com", None),  # #2199: moved
     # Pydantic Field() docstring examples — illustrative only, not a runtime default.
-    ("core/config_validator.py", r"examples=", None),
+    ("core/configuration/config_validator.py", r"examples=", None),  # #2199: moved
     # FE-05 (Issue #522): the CSP moved from an index.html <meta> tag to the
     # authoritative response-header locations (vercel.json + frontend/nginx.conf).
     # Its allow-list uses wildcard host patterns (e.g. https://*.web.app),
@@ -231,7 +231,7 @@ EXCEPTION_SPECS: list[tuple[str, str, tuple[str, ...] | None]] = [
     # (The gateway/middleware/ duplicate is gone — the module now lives only in
     # core/middleware/, and the stale path meant this rule applied to nothing.)
     (
-        "core/config_fields.py",
+        "core/configuration/config_fields.py",  # #2199: moved with the config family
         r"supremeai-a\.web\.app|supremeai-lac\.vercel\.app|supremeai-studio\.vercel\.app",
         None,
     ),
@@ -274,7 +274,7 @@ def resolve_exceptions(root: Path) -> tuple[list[tuple[str, str]], list[str]]:
         # even though this repository has always kept its package at `core/`.
         # Resolving through repo_paths means a sanctioned exception keeps
         # applying instead of silently lapsing — which is what happened to
-        # core/config_validation.py: its anchor said backend/, so the guard
+        # core/configuration/config_validation.py: its anchor said backend/, so the guard
         # reported the deliberately sanctioned ALLOWED_HOSTS derivation as a
         # violation. A lapsed exception is worse than none, because it reports
         # the exact code the policy was written to permit.

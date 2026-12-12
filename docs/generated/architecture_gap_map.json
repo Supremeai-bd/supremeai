@@ -52,6 +52,7 @@
       "core.client.supreme-node.",
       "core.clients.",
       "core.competitive_kit.",
+      "core.configuration.",
       "core.context_engine.",
       "core.contracts.",
       "core.database.",
@@ -366,14 +367,14 @@
     ]
   },
   "graph": {
-    "modules": 1983,
-    "edges": 5389,
+    "modules": 1984,
+    "edges": 5383,
     "edge_kinds": {
       "dispatch": 316,
       "dynamic": 7,
-      "import": 4317,
+      "import": 4315,
       "shell": 24,
-      "string": 721,
+      "string": 717,
       "type_checking": 4
     }
   },
@@ -440,13 +441,13 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1982,
+    "reachable": 1983,
     "unreachable": 1,
     "reachable_pct": 99.9
   },
   "cycles": {
     "count": 15,
-    "modules": 128,
+    "modules": 124,
     "components": [
       {
         "size": 20,
@@ -538,22 +539,6 @@
         ]
       },
       {
-        "size": 11,
-        "members": [
-          "core.config",
-          "core.config_fields",
-          "core.config_validation",
-          "core.config_validator",
-          "core.errors.error_bus",
-          "core.messaging.event_bus",
-          "core.middleware.cors_policy",
-          "core.monitoring.logging",
-          "core.monitoring.logging_config",
-          "core.persistence.pooled_pg",
-          "core.security.secret_vault"
-        ]
-      },
-      {
         "size": 9,
         "members": [
           "scripts.ci.bandit_sast_guard",
@@ -565,6 +550,18 @@
           "scripts.ci.run_all_guards",
           "scripts.ci.run_guards",
           "scripts.ci.wiring_integrity_guard"
+        ]
+      },
+      {
+        "size": 7,
+        "members": [
+          "core.config",
+          "core.errors.error_bus",
+          "core.messaging.event_bus",
+          "core.monitoring.logging",
+          "core.monitoring.logging_config",
+          "core.persistence.pooled_pg",
+          "core.security.secret_vault"
         ]
       },
       {
@@ -792,7 +789,7 @@
     "core.client.supreme-node.daemon",
     "core.competitive_kit.__main__",
     "core.config_registry",
-    "core.constants",
+    "core.configuration.constants",
     "core.container_auditor",
     "core.context_synthesizer",
     "core.contracts.control_runtime",

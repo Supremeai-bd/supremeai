@@ -46,7 +46,7 @@ services:
       # নিচের কোনোটি Infisical-এ না থাকলে gateway boot crash-loop করবে, অথচ আগে blueprint-এ
       # এগুলো declare-ই ছিল না (fresh deploy/DR-এ অদৃশ্য failure)। Live-এ Infisical inject
       # করায় চলে; blueprint-এ declare করা থাকলে missing key dashboard থেকেই বোঝা যাবে।
-      # উৎস: core/config_validator.py validate_all + validate_production_completeness,
+      # উৎস: core/configuration/config_validator.py validate_all + validate_production_completeness,
       # gateway/service/keygen.py (SUPREMEAI_MASTER_KEY/API_KEY_SIGNING_SECRET),
       # gateway/service/studio_data.py (SUPABASE_SERVICE_ROLE_KEY)।
       - key: SUPREMEAI_ADMIN_SECRET

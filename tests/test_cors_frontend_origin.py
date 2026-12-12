@@ -111,14 +111,14 @@ def test_config_fields_floor_is_not_a_hand_copy():
     'kept in sync with cors_policy.py'. It had drifted by three origins. The
     Field must now derive from the policy module, so drift is impossible."""
     sys.path.insert(0, str(REPO_ROOT))
-    from core.config_fields import _DEFAULT_USER_CORS_FLOOR
+    from core.configuration.config_fields import _DEFAULT_USER_CORS_FLOOR
     from core.middleware.cors_policy import DEFAULT_USER_ALLOWED_ORIGINS
 
     assert list(_DEFAULT_USER_CORS_FLOOR) == list(DEFAULT_USER_ALLOWED_ORIGINS), (
         "config_fields and cors_policy disagree on the user-origin floor"
     )
 
-    src = (REPO_ROOT / "core" / "config_fields.py").read_text(encoding="utf-8")
+    src = (REPO_ROOT / "core" / "configuration" / "config_fields.py").read_text(encoding="utf-8")
     assert "default=list(_DEFAULT_USER_CORS_FLOOR)" in src, (
         "user_cors_origins no longer derives its default from the policy module"
     )

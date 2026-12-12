@@ -16,7 +16,7 @@ or removed in CONFIG_SPECS fails loudly here at import time instead of
 silently drifting.
 
 Usage:
-    from core.config_validator import validate_config, ConfigValidationResult
+    from core.configuration.config_validator import validate_config, ConfigValidationResult
 
     result = validate_config()
     if not result.is_valid:
@@ -46,8 +46,8 @@ from pydantic import (
 
 # Issue #542 (BE-10): unify the JWT secret floor with the other validators.
 # Issue #1260 (Wave 3.4): CONFIG_SCHEMA derives from the canonical CONFIG_SPECS.
-from core.config_classification import get_config_spec
-from core.config_parsers import parse_origin_list
+from core.configuration.config_classification import get_config_spec
+from core.configuration.config_parsers import parse_origin_list
 from core.monitoring.logging_config import logger
 from core.secret_policy import (
     JWT_SECRET_DEPRECATED_ENV,

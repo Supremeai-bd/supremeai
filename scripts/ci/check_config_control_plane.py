@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from core.config_control_plane import ALIAS_TO_CANONICAL, BY_NAME
+from core.configuration.config_control_plane import ALIAS_TO_CANONICAL, BY_NAME
 
 PATTERNS = (
     re.compile(r"os\.getenv\(\s*['\"]([A-Z][A-Z0-9_]*)['\"]"),
@@ -61,7 +61,7 @@ ENDPOINT_RUNTIME_ROOTS = ("core", "gateway")
 # canonical readers — the only files allowed to read these vars directly.
 ENDPOINT_ENV_READERS = frozenset({
     "core/config.py",
-    "core/config_fields.py",
+    "core/configuration/config_fields.py",
     "core/utils/environment.py",
     "gateway/service/supabase_settings.py",
 })

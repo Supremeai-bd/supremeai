@@ -17,7 +17,7 @@ from unittest import mock
 def test_scraper_resolution_defaults_empty():
     """When no scraper URL is set, the fallback should be empty or safe."""
     with mock.patch.dict(os.environ, {}, clear=True):
-        from core.deployment_fallback_defaults import SCRAPER_URL_DEFAULT
+        from core.configuration.deployment_fallback_defaults import SCRAPER_URL_DEFAULT
 
         # Defaults must be a string without hardcoded third-party hosts
         assert isinstance(SCRAPER_URL_DEFAULT, str)

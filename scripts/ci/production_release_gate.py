@@ -95,7 +95,7 @@ DEFAULT_CAPABILITIES: tuple[CapabilitySpec, ...] = (
     CapabilitySpec(
         capability_id="upstash-redis-pool",
         title="Upstash 5-Account Redis REST Failover Pool",
-        target_path="core/config_fields.py",
+        target_path="core/configuration/config_fields.py",  # #2199: moved
         required_markers=("upstash_redis_rest_pool", "upstash_redis_rest_pool_enabled"),
         verification_method="pytest core/tests/core/test_upstash_pool_config.py -q",
         evidence_location="core/tests/core/test_upstash_pool_config.py",
