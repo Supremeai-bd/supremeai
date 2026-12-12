@@ -121,3 +121,65 @@ describe('releaseGateVerdict', () => {
     expect(body.releaseGateVerdict).toBe('DEGRADED');
   });
 });
+
+describe('control-plane service-health: honest probe metrics (#2230 A13)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function serviceHealth() {
+    const app = createEdgeGatewayApp({ fetch: offlineFetch });
+    const res = await app.request(
+      'https://edge.supremeai.bd/api/admin/control-plane/service-health',
+      { headers: { 'X-Admin-Token': env.ADMIN_KEY } },
+      env
+    );
+    return {
+      status: res.status,
+      body: (await res.json()) as { snapshot: { services: Array<Record<string, unknown>> } },
+    };
+  }
+
+  it('প্রোবের CPU/মেমরি null — বানানো সংখ্যা নয়; ২xx healthy, ৫xx degraded', async () => {
+    // বাংলা মন্তব্য: প্রোব global fetch ব্যবহার করে — হার্মেটিক রাখতে সেটিও স্টাব করা।
+    const probeFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      return url.endsWith('/health')
+        ? new Response('{}', { status: 200 })
+        : new Response('{}', { status: 503 });
+    });
+    vi.stubGlobal('fetch', probeFetch);
+
+    const { status, body } = await serviceHealth();
+    expect(status).toBe(200);
+    const services = body.snapshot.services;
+    expect(services).toHaveLength(3);
+    for (const svc of services) {
+      expect(svc.cpuPercent).toBeNull();
+      expect(svc.memoryMb).toBeNull();
+      expect(svc.memoryPercent).toBeNull();
+      const history = svc.history as Array<Record<string, unknown>>;
+      expect(history[0].cpuPercent).toBeNull();
+      expect(history[0].memoryMb).toBeNull();
+    }
+    expect(services.map((s) => s.status)).toEqual(['healthy', 'healthy', 'degraded']);
+    expect(services.map((s) => s.httpStatus)).toEqual([200, 200, 503]);
+    expect(services.map((s) => s.consecutiveFailures)).toEqual([0, 0, 1]);
+    expect(services[0].errorMessage).toBeUndefined();
+  });
+
+  it('নেটওয়ার্ক এররে সব সার্ভিস unreachable + errorMessage, মেট্রিক null', async () => {
+    vi.stubGlobal('fetch', offlineFetch);
+
+    const { status, body } = await serviceHealth();
+    expect(status).toBe(200);
+    for (const svc of body.snapshot.services) {
+      expect(svc.status).toBe('unreachable');
+      expect(svc.httpStatus).toBe(0);
+      expect(String(svc.errorMessage)).toContain('network disabled in unit test');
+      expect(svc.cpuPercent).toBeNull();
+      expect(svc.memoryMb).toBeNull();
+      expect(svc.memoryPercent).toBeNull();
+    }
+  });
+});
