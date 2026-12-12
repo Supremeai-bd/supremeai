@@ -1,0 +1,22 @@
+{
+ "103": [
+  {
+   "createdAt": "2026-11-01T00:05:00Z",
+   "body": "<!-- atomic-claim:issue=103,agent=alpha,ts=2026-11-01T00:05:00Z -->\nclaim"
+  }
+ ],
+ "104": [
+  {
+   "createdAt": "2026-11-01T00:05:00Z",
+   "body": "<!-- atomic-claim:issue=104,agent=alpha,ts=2026-11-01T00:05:00Z -->\nclaim"
+  },
+  {
+   "createdAt": "2026-11-01T00:12:00Z",
+   "body": "Claim expired at 2026-11-01T00:30:00Z"
+  },
+  {
+   "createdAt": "2026-11-01T00:20:00Z",
+   "body": "<!-- atomic-claim:issue=104,agent=beta,ts=2026-11-01T00:05:00Z -->\nre-claim"
+  }
+ ]
+}
