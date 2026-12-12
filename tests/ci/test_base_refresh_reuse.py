@@ -398,3 +398,37 @@ def test_completion_waker_updates_a_behind_rank1_instead_of_rerunning_a_stale_ru
     subprocess.run(["bash", "-euo", "pipefail", "-c", script], env=env, check=True, capture_output=True, text=True,
                    timeout=10)
     assert log.read_text().split("\n")[:-1] == expected
+
+
+def _mirror(n: int = 2, **extra) -> list[dict]:
+    return [f(f"public-mirror/docs/p{i}.md", **extra) for i in range(n)]
+
+
+def test_decide_mirror_only_pr_needs_no_previous_run():
+    """বাংলা (governance fix C): শুধু `public-mirror/` ছোঁয়া PR — Heavy/CodeQL skip; আগের সবুজ run লাগে না।"""
+    api = Api(pr_files=_mirror(reuse.MAX_PR_FILES + 5), main_files=[])
+    assert reuse.decide(REPO, 7, HEAD, BASE, api=api) == {
+        "reuse": True, "reason": "mirror_only", "files": reuse.MAX_PR_FILES + 5}
+    assert not any("/actions/" in call for call in api.calls)
+
+
+@pytest.mark.parametrize("files,changed", [
+    (_mirror() + [f("core/learning/planner.py")], None),                       # একটি বাইরের path
+    ([f("public-mirror/a.md", previous="core/a.py")], None),          # বাইরে থেকে rename
+    (_mirror(3), 5),                                                           # কাটা তালিকা
+    ([], 0),                                                                   # খালি PR
+])
+def test_decide_mixed_or_unprovable_mirror_pr_is_not_mirror_only(files, changed):
+    api = Api(pr_files=files, main_files=[])
+    if changed is not None:
+        api.pr["changed_files"] = changed
+    assert reuse.decide(REPO, 7, HEAD, BASE, api=api)["reason"] != "mirror_only"
+
+
+def test_reuse_gate_also_tries_mirror_branches_on_their_first_run(jobs):
+    step = next(s for s in jobs["resolve-execution-tier"]["steps"] if s.get("id") == "base-refresh")
+    assert "startsWith(github.event.pull_request.head.ref, 'mirror/')" in step["if"]
+    fast = jobs["fast-gate"]["steps"]
+    mirror = next(s for s in fast if s.get("name") == "Mirror-content tests (reuse lane)")
+    assert mirror["if"] == "needs.resolve-execution-tier.outputs.reuse_mode == 'true'"
+    assert "tests/test_guard_mirror.py" in mirror["run"]

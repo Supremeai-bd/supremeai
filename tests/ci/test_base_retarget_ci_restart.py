@@ -17,7 +17,8 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-WORKFLOW = ROOT / ".github" / "workflows" / "pr-queue-controller.yml"
+WORKFLOW = ROOT / ".github" / "workflows" / "pr-queue-events.yml"
+CONTROLLER = ROOT / ".github" / "workflows" / "pr-queue-controller.yml"
 HEAD = "a" * 40
 
 FAKE_GH = """
@@ -83,12 +84,14 @@ def test_plain_title_edits_run_nothing_else():
     workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
     assert workflow[True]["pull_request"]["types"] == ["labeled", "edited"]
     jobs = workflow["jobs"]
+    # বাংলা (governance fix B): PR-event workflow-এ শুধু ২টি job — প্রতি label event-এ PR-এ ২টি check, ৬টি নয়।
+    assert set(jobs) == {"wake-rank1-on-labeled", "ci-after-base-retarget"}
     assert "github.event.label.name == 'queue:rank-1'" in jobs["wake-rank1-on-labeled"]["if"]
-    assert "pull_request_review" in jobs["release-owner-hold"]["if"]
-    assert "workflow_run" in jobs["wake-rank1-if-skipped"]["if"]
-    summary = jobs["warning-summary"]
-    assert "github.event.action != 'edited'" in summary["if"] and "ci-after-base-retarget" in summary["needs"]
-    assert json.dumps(summary["if"]).startswith('"always() && ')
+    controller = yaml.safe_load(CONTROLLER.read_text(encoding="utf-8"))
+    assert "pull_request" not in controller[True]
+    assert "pull_request_review" in controller["jobs"]["release-owner-hold"]["if"]
+    assert "workflow_run" in controller["jobs"]["wake-rank1-if-skipped"]["if"]
+    assert json.dumps(controller["jobs"]["warning-summary"]["if"]).startswith('"always()')
 
 
 COMPLETION_FAKE = """
@@ -116,7 +119,7 @@ log.write('UNEXPECTED ' + ' '.join(a) + '\\n')
 def _completion(tmp_path, jobs, rank_sha=HEAD):
     # বাংলা: jq GitHub runner-এ preinstalled; না থাকলে লাল (skip নয় — test_guard_gate নতুন skip নিষেধ করে)।
     assert shutil.which("jq"), "jq is required: the workflow's own jq filter is what this test exercises"
-    job = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]["wake-rank1-if-skipped"]
+    job = yaml.safe_load(CONTROLLER.read_text(encoding="utf-8"))["jobs"]["wake-rank1-if-skipped"]
     fake = tmp_path / "gh"
     fake.write_text("#!" + sys.executable + "\n" + COMPLETION_FAKE)
     fake.chmod(0o755)
