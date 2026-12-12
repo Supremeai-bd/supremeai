@@ -1328,7 +1328,10 @@ class TestRenderPreflight:
         assert seen[-1] == ("web", "role-key")
 
         # no role key → falls back to RENDER_API_KEY (unset → "")
+        # বাংলা মন্তব্য (prod-audit P1-8): machine env-এ আসল RENDER_API_KEY থাকলে
+        # fallback-টা সেটাই পড়ে test ভাঙত — isolation-এর জন্য দুটোই সরান।
         monkeypatch.delenv("RENDER_API_KEY_WEB")
+        monkeypatch.delenv("RENDER_API_KEY", raising=False)
         resp = client.post("/api/admin/render/accounts/db/recheck", json={"force": False})
         assert resp.status_code == 200
         assert seen[-1] == ("db", "")
