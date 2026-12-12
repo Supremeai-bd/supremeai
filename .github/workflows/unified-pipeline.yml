@@ -164,6 +164,8 @@ jobs:
       reuse_mode: ${{ steps.base-refresh.outputs.reuse_mode }}
       deploy_config_changed: ${{ steps.deploy-paths.outputs.changed || 'true' }}
       verified_tree: ${{ steps.verified-tree.outputs.verified_tree || 'false' }}
+      # বাংলা (#2220 ধাপ ১): admin PR শুরুতেই hold — তখন শুধু 🤖 AI review চলে, heavy CI নয়।
+      admin_held: ${{ steps.admin-precheck.outputs.held || 'false' }}
     steps:
       # Use privileged runner-list access only for trusted main verification,
       # not for a pull request or release planning.
@@ -205,10 +207,10 @@ jobs:
           fi
       - name: Tier 1 — Admin-approval precheck (API diff only, no PR code)
         id: admin-precheck
-        # বাংলা: PR আসামাত্র landing guard-এর একই admin SSOT দিয়ে যাচাই — কিন্তু শুরুতে আর hold নয়
-        # (মালিকের নিয়ম ২০২৬-১২-০৭): admin PR-ও full CI + 🤖 AI review পায়, তারপর landing OWNER_REVIEW
-        # দিলে `owner-review-hold` hold করে। held=true শুধু যখন ঠিক এই head আগেই review-শেষে hold-এ
-        # (owner-এর অপেক্ষা); নতুন commit-এ পুরনো hold সরে। ব্যর্থতায় fail-closed (landing guard চূড়ান্ত)।
+        # বাংলা (মালিকের নিয়ম ২০২৬-১২-১২, #2220 — ১২-০৭-এর নিয়ম উল্টানো): PR আসামাত্র landing guard-এর একই
+        # admin SSOT। admin লাগলে আর Approve না থাকলে শুরুতেই hold (held=true → queue-check eligible=false →
+        # heavy CI/CodeQL নয়); শুধু সস্তা যাচাই (admin? merge conflict?) + 🤖 AI review। Approve-এর পর queue-তে
+        # ফিরে Rank-1 হলে একবারই full CI। ব্যর্থতায় fail-closed (landing guard চূড়ান্ত)।
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1608,8 +1610,8 @@ jobs:
       needs.ai-evaluate-and-approve.outputs.decision == 'OWNER_REVIEW'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # বাংলা: hold শুধু AI review তৈরি হওয়ার পর — admin hold-মন্তব্যের সাথেই review পান (review skip/ফেল হলেও
-    # hold হয়: if-এ `!cancelled()` আছে, ai-pr-review-এর ফলের ওপর নির্ভর নয়)।
+    # বাংলা (#2220): সাধারণ admin PR এখন precheck-এই early hold পায় (তখন এই রানে landing পর্যন্ত যায় না); এই job
+    # শুধু fallback — full CI-র পরে trusted guard OWNER_REVIEW দিলে (যেমন advisor hold)। review skip হলেও hold হয়।
     needs: [ai-evaluate-and-approve, ai-pr-review]
     concurrency:
       group: owner-review-bundle
@@ -2340,13 +2342,14 @@ jobs:
   # =========================================================================
   ai-pr-review:
     name: "AI PR Review (advisory)"
-    # বাংলা: CI-র পরে — review-এ CI ফল থাকে (ফেল হলে fix না close, পাস হলে approve-পরামর্শ)। শুধু যে রানে
-    # CI সত্যিই চলেছে (queue_eligible); WAITING রানে LLM খরচ নয়। verify-pr skip (recovery) হলেও চলে।
-    needs: [resolve-execution-tier, verify-pr]
+    # বাংলা (মালিকের নিয়ম ২০২৬-১২-১২, #2220 ধাপ ১): শুধু admin লাগা PR-এ, আর শুরুতেই — precheck early hold
+    # দিলে (admin_held) সঙ্গে সঙ্গে; heavy CI-র অপেক্ষা নয় (তা Approve-এর পরে)। non-admin PR-এ LLM খরচ নেই।
+    # একই PR-diff-এ আবার LLM নয় (ai_pr_review-এর diff fingerprint cache)।
+    needs: [resolve-execution-tier]
     if: >-
       !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.draft == false &&
       github.event.pull_request.head.repo.full_name == github.repository && vars.AI_PR_REVIEW != 'off' &&
-      needs.resolve-execution-tier.outputs.queue_eligible == 'true'
+      needs.resolve-execution-tier.outputs.admin_held == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     permissions:
@@ -2381,7 +2384,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           CI_RUN_ID: ${{ github.run_id }}
-          CI_VERIFY_RESULT: ${{ needs.verify-pr.result }}
+          CI_VERIFY_RESULT: early
           GEMINI_API_KEY: ${{ env.GEMINI_API_KEY || secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ env.GROQ_API_KEY || secrets.GROQ_API_KEY }}
           OPENAI_API_KEY: ${{ env.OPENAI_API_KEY || secrets.OPENAI_API_KEY }}
