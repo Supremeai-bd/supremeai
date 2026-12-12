@@ -118,6 +118,9 @@ callers (production import scan; tests excluded). The suite asserts this mapping
   - `core/adaptive_engine/source_governance.py`
   - `core/adaptive_engine/task_engine.py`
   - `core/connection_registry.py`
+  - `core/ecosystem/standalone_admin.py`
+  - `core/ecosystem/standalone_deps.py`
+  - `core/ecosystem/standalone_public.py`
   - `core/ecosystem/standalone_app.py`
   - `core/ecosystem/users.py`
 

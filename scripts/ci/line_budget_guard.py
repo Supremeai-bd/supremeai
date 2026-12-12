@@ -47,7 +47,9 @@ BUDGETS: dict[str, int] = {
     "core/config_specs_data.py": 70,
     # #1919 frontend_compat স্প্লিটের পর বাজেটও নেমেছে (2278 → 1641 — ratchet);
     # edge-shadowed জাল control-plane স্টাব মোছার পর আবার নামল (1641 → 1336)।
-    "gateway/service/frontend_compat.py": 1336,
+    # #2079 (D2 split): ১১টি domain router gateway/service/compat/*-এ গেল;
+    # ফ্যাসাড এখন কেবল spine + ordered transplant (1336 → 361 — ratchet down)।
+    "gateway/service/frontend_compat.py": 361,
     # ── 2026-12-09: বর্তমান প্রকৃত বাল্কার (মাপা লাইন-সংখ্যা, shrink-only ratchet) ──
     # continuous_agent_loop retired ও bridge.tools.ts রিস্ট্রাকচারের পর নতুন
     # শীর্ষ-বাল্কারগুলো বাজেটে নেওয়া হলো (tests/test_maintainability_guards.py-র
