@@ -27,6 +27,7 @@ from core.health.uptime_tracker import (
     get_uptime_summary,
     record_check,
 )
+from core.errors.error_handler import safe_error_response
 from core.http_client import get_shared_async_client
 from core.messaging.event_bus import ErrorEvent, error_event_bus
 
@@ -398,12 +399,17 @@ async def check_single_service(config: dict) -> ServiceHealth:
             critical=config.get("critical", False),
         )
     except Exception as e:
+        # বাংলা (CodeQL py/stack-trace-exposure, একই শ্রেণি): `str(e)` এখানেও হুবহু
+        # ফেরত যেত — এন্ডপয়েন্ট থেকে JSON-এ। Status page admin/public-দুটোতেই
+        # খোলা থাকতে পারে, তাই একই নীতি: টাইপ-নাম + trace_id, বিস্তারিত শুধু লগে।
+        public = safe_error_response(e, public_message="Service check failed.",
+                                     context=f"health:{config['name']}")
         return ServiceHealth(
             name=config["name"],
             display_name=config["display_name"],
             status="unhealthy",
             response_time_ms=(datetime.now() - start_time).total_seconds() * 1000,
-            error=str(e)[:200],
+            error=f"{type(e).__name__} (trace_id={public['trace_id']})",
             last_check=datetime.now(UTC).replace(tzinfo=None),
             url=config["url"],
             critical=config.get("critical", False),
@@ -643,9 +649,14 @@ async def test_specific_service(service_url: str = Query(...)):
             "body_preview": response.text[:500] if response.text else None,
         }
     except Exception as e:
+        # বাংলা মন্তব্য (CodeQL py/stack-trace-exposure, #646): আগে `str(e)` হুবহু
+        # ক্লায়েন্টকে ফেরত যেত — httpx-এর এরে ভেতরের host/port/path (এমনকি
+        # redirect টার্গেট) ফাঁস করতে পারে। এখন পূর্ণ ট্রেসবিহীন টাইপ-নাম + trace_id
+        # দেওয়া হয়, বিস্তারিত শুধু সার্ভার লগে যায়।
+        public = safe_error_response(e, public_message="Service probe failed.", context="test-service")
         return {
             "success": False,
             "url": service_url,
-            "error": str(e),
+            "error": f"{type(e).__name__}: service probe failed (trace_id={public['trace_id']})",
             "response_time_ms": round((datetime.now() - start_time).total_seconds() * 1000, 2),
         }

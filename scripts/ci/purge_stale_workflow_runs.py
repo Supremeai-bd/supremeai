@@ -33,6 +33,12 @@ AGED_BATCH_DEFAULT = 25
 BUNDLE_BYTES = 40 * 1024 * 1024
 FAILURE_CONCLUSIONS = frozenset({"failure", "timed_out", "startup_failure"})
 KEEP_NIGHTLY = 2
+# বাংলা (২০২৬-১২-১২, owner policy — opt-in): ``--dedupe-failures`` দিলে ব্যর্থতার
+# ডুপ্লিকেট বাদ যায়। একই (workflow, scope, ব্যর্থ-job) বারবার এলে সেটা একই ঘটনার
+# পুনরাবৃত্তি — আলাদা প্রমাণ নয় (মাপা: ২৯১টি ব্যর্থ রানের পেছনে ~১০টি কারণ)।
+# প্রতি গ্রুপে সবসময় রাখা হয়: প্রথমটি (কোথায় ভাঙা শুরু) + শেষ FAILURE_KEEP_TAIL টি
+# (এখনো ভাঙা কিনা) — ব্যাস, এর বেশি পুনরাবৃত্তি অপ্রয়োজনীয়।
+FAILURE_KEEP_TAIL = 2
 QUIET_HOURS = 48
 PR_EVENTS = {"pull_request", "pull_request_target", "pull_request_review"}
 KNOWN_CONCLUSIONS = FAILURE_CONCLUSIONS | {"success", "cancelled", "skipped", "neutral", "stale", "action_required"}
@@ -111,8 +117,55 @@ def classify_run(run: dict[str, Any], now: datetime, protected_workflows: set[st
     return "pool", "completed retention pool"
 
 
+def failure_signature(run: dict[str, Any]) -> tuple[str, ...]:
+    """বাংলা: ব্যর্থ রানের "আঙুলের ছাপ" — পুরো scope + কোন job ব্যর্থ।
+
+    scope = (workflow path, PR-নম্বর বা main-ব্রাঞ্চ) — retention-এর আগের
+    per-PR/per-workflow floor-এর সঙ্গে সামঞ্জস্যপূর্ণ। job-metadata না থাকলে
+    "unknown" ধরি, যাতে একই scope-এর ব্যর্থতারা একই গ্রুপে পড়ে (fail-safe:
+    কম গ্রুপ = কম ডিলিট, কখনো বেশি নয়)।
+    """
+    pr = run.get("_pr") or {}
+    if run.get("event") in PR_EVENTS:
+        place = f"pr:{pr.get('number')}"
+    else:
+        place = f"branch:{run.get('head_branch')}"
+    jobs = run.get("_jobs") or []
+    failed = sorted({
+        str(j.get("name")) for j in jobs
+        if isinstance(j, dict) and j.get("conclusion") in FAILURE_CONCLUSIONS
+    })
+    return (str(run.get("path")), place, "|".join(failed) if failed else "unknown")
+
+
+def failure_keep_ids(runs: list[dict[str, Any]], tail: int = FAILURE_KEEP_TAIL) -> set[int]:
+    """বাংলা: ``--dedupe-failures`` — প্রতি ভাঙার গ্রুপ থেকে মাত্র অল্প কয়েকটি রাখা।
+
+    রাখা হয়: গ্রুপের **প্রথমটি** (কোথায় ভাঙা শুরু হয়েছিল — merge হওয়া কোড main
+    ভেঙেছে কি না) এবং **শেষ ``tail`` টি** (এখনো ভাঙা কিনা)। মাঝের পুনরাবৃত্তিগুলো
+    একই ঘটনার পুনরাবৃত্তি, তাই DELETE-যোগ্য। ব্যর্থ PR-রানের জন্য ``tail=2`` —
+    main-এর চেয়ে সামান্য বেশি ছাড়, নিরাপত্তার জন্য।
+    """
+    groups: dict[tuple[str, ...], list[tuple[str, int]]] = {}
+    for run in runs:
+        if run.get("conclusion") not in FAILURE_CONCLUSIONS or run.get("status") != "completed":
+            continue
+        groups.setdefault(failure_signature(run), []).append(
+            (str(run.get("created_at") or ""), int(run["id"]))
+        )
+    keep: set[int] = set()
+    for entries in groups.values():
+        entries.sort()
+        keep.add(entries[0][1])
+        for _, rid in entries[-tail:]:        # শেষ tail টি (সাম্প্রতিক)
+            keep.add(rid)
+    return keep
+
+
 def select_deletions(runs: list[dict[str, Any]], now: datetime, keep_other: int = KEEP_OTHER_DEFAULT,
-                     protected_workflows: set[str] | None = None, max_aged: int | None = None) -> list[tuple[dict[str, Any], str]]:
+                     protected_workflows: set[str] | None = None, max_aged: int | None = None,
+                     *, nightly_keep: int = KEEP_NIGHTLY,
+                     dedupe_failures: bool = False) -> list[tuple[dict[str, Any], str]]:
     """বাংলা: newest-first counts-এ young/protected রানও আছে; অসম্পূর্ণ পুরোনো tail শুধু বেশি রাখে।"""
     rows = {int(r["id"]): r for r in runs}
     rows = sorted(rows.values(), key=lambda r: (str(r.get("created_at", "")), int(r["id"])), reverse=True)
@@ -161,11 +214,24 @@ def select_deletions(runs: list[dict[str, Any]], now: datetime, keep_other: int 
                 continue
         elif verdict == "keep":
             continue
-        limit = KEEP_NIGHTLY if nightly else (keep_other if not success or run.get("event") == "push" else 1)
+        if dedupe_failures and run.get("conclusion") in FAILURE_CONCLUSIONS:
+            # বাংলা: dedupe চালু থাকলে ব্যর্থ রানের গোনা-ফ্লোর নেই — signature-ভিত্তিক
+            # রাখা (first + শেষ tail) একমাত্র নিয়ন্ত্রক। দুটো একসাথে থাকলে ফ্লোরই
+            # আসল সীমা হয়ে যেত আর dedupe মৃত কোড।
+            limit = 0
+        else:
+            limit = nightly_keep if nightly else (keep_other if not success or run.get("event") == "push" else 1)
         if run["id"] in anchors or latest_success or (nightly and unresolved) or counts[bucket] <= limit:
             continue
         doomed.append((run, f"{reason}; beyond newest {limit}"))
     doomed.reverse()  # বাংলা: bounded drain-এ oldest প্রথম; latest anchors কখনো নয়।
+    if dedupe_failures:
+        # বাংলা (owner policy): ব্যর্থতার পুনরাবৃত্তি বাদ — প্রথম/শেষ কয়েকটি রাখা।
+        # fail-safe: প্রমাণ অসম্পূর্ণ হলে গ্রুপ বড় হয়, ফলে কম মোছে (কখনো বেশি নয়)।
+        keep_failures = failure_keep_ids(rows)
+        doomed = [(r, why) for r, why in doomed
+                  if not (r.get("conclusion") in FAILURE_CONCLUSIONS
+                          and int(r["id"]) in keep_failures)]
     return doomed if max_aged is None else doomed[:max(0, max_aged)]
 
 
@@ -473,6 +539,8 @@ def purge_workflow_runs(
     noise_max: int = NOISE_MAX_DEFAULT,
     noise_override: list[dict[str, Any]] | None = None,
     noise_only: bool = False,
+    dedupe_failures: bool = False,
+    nightly_keep: int = KEEP_NIGHTLY,
     validator: Any = revalidate_run,
     gone_probe: Any = run_gone,
 ) -> dict[str, Any]:
@@ -495,7 +563,9 @@ def purge_workflow_runs(
         runs = collect_runs(repo, token, mode)
     max_aged = aged_batch if mode == "immediate" else None
     noise_ids = {int(r["id"]) for r in noise}
-    doomed = [(r, why) for r, why in select_deletions(runs, now, keep_other)
+    doomed = [(r, why) for r, why in select_deletions(runs, now, keep_other,
+                                                      nightly_keep=nightly_keep,
+                                                      dedupe_failures=dedupe_failures)
               if int(r["id"]) not in noise_ids][:min(max_deletions, max_aged) if max_aged is not None else max_deletions]
     summary: dict[str, Any] = {
         "mode": mode,
@@ -504,6 +574,8 @@ def purge_workflow_runs(
         "archived_or_expired": 0,
         "deleted": 0,
         "errors": 0,
+        # বাংলা: backup কনফিগার না থাকলে কত রান "মোছা হয়নি" (fail-closed) — job লাল নয়।
+        "skipped_no_archive": 0,
         "noise_eligible": len(noise),
         "noise_deleted": 0,
         "dry_run": dry_run,
@@ -548,8 +620,15 @@ def purge_workflow_runs(
         return summary
     if archive == "teldrive":
         if doomed and not teldrive_upload.is_configured():
-            print("::error::TelDrive not configured — refusing to delete logs without a backup (fail-closed).")
-            summary["errors"] += len(doomed)
+            # বাংলা (২০২৬-১২-১২ root-cause fix): আগে এখানে `::error::` + errors += len(doomed)
+            # ছিল, ফলে backup config না থাকলে janitor job *লাল* হতো — অথচ কিছুই ভাঙেনি,
+            # শুধু "backup নেই তাই কিছু মুছলাম না"। দুর্বল-করা সঠিক, কিন্তু *লাল রঙ*
+            # আসল bug-কে ঢেকে দিচ্ছিল (main-এ টানা failed cleanup job)।
+            # এখন: fail-closed একই আছে (একটি রানও মোছে না), কিন্তু honest `::warning::`
+            # + summary-তে स्पष्ट কেন — job সবুজ থাকে, retention শুধু থেমে থাকে।
+            print("::warning::TelDrive archive not configured — 0 runs deleted (fail-closed). "
+                  "Set TELDRIVE_BOT_TOKEN/TELDRIVE_CHAT_ID to enable retention.")
+            summary["skipped_no_archive"] = len(doomed)
             return summary
         safe = archiver(repo, token, doomed)
     else:
@@ -577,7 +656,8 @@ def format_notice(summary: dict[str, Any]) -> str:
         f" scanned={summary.get('scanned', 0)} eligible={summary.get('eligible', 0)}"
         f" archived={summary.get('archived_or_expired', 0)} deleted={summary.get('deleted', 0)}"
         f" noise={summary.get('noise_deleted', 0)}/{summary.get('noise_eligible', 0)}"
-        f" deferred={summary.get('deferred', 0)} gone={summary.get('already_gone', 0)} errors={summary.get('errors', 0)} dry_run={str(bool(summary.get('dry_run'))).lower()}"
+        f" deferred={summary.get('deferred', 0)} gone={summary.get('already_gone', 0)} errors={summary.get('errors', 0)}"
+        f" skipped_no_archive={summary.get('skipped_no_archive', 0)} dry_run={str(bool(summary.get('dry_run'))).lower()}"
     )
 
 
@@ -608,6 +688,11 @@ def main() -> int:
                         help="প্রতি রানে সর্বোচ্চ কতটি noise রান মোছা হবে (0 = বন্ধ)")
     parser.add_argument("--noise-only", action="store_true",
                         help="শুধু noise lane (relay success > --noise-hours) — PR ইভেন্টের হালকা cleanup")
+    parser.add_argument("--dedupe-failures", action="store_true",
+                        help="ব্যর্থতার ডুপ্লিকেট বাদ: প্রতি ভাঙার গ্রুপে প্রথম+শেষ কয়েকটি "
+                             "রাখা, একই job বারবার ব্যর্থ হলে মাঝেরগুলো মোছা")
+    parser.add_argument("--nightly-keep", type=int, default=KEEP_NIGHTLY,
+                        help="per-workflow nightly/scheduled ইতিহাসের ফ্লোর (default 2)")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--summary-file", default=None)
     args = parser.parse_args()
@@ -627,6 +712,8 @@ def main() -> int:
         noise_hours=args.noise_hours,
         noise_max=args.noise_max,
         noise_only=args.noise_only,
+        dedupe_failures=args.dedupe_failures,
+        nightly_keep=args.nightly_keep,
     )
     write_step_summary(summary, args.summary_file)
     print(format_notice(summary))

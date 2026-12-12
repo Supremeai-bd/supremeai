@@ -44,7 +44,22 @@ def _env(*names: str) -> str:
 
 
 def is_configured() -> bool:
-    return bool(_env("TELDRIVE_BOT_TOKEN", "TELEGRAM_BOT_TOKEN") and _env("TELDRIVE_CHAT_ID", "TELEGRAM_CHAT_ID"))
+    """বাংলা: আর্কাইভ লেখা সম্ভব কি না — *এবং* এনক্রিপশন কী থাকলে লাইব্রেরিও লাগবে।
+
+    আগে শুধু token+chat_id দেখা হতো, ফলে `TELDRIVE_ENCRYPTION_KEY` সেট থাকলেও
+    `cryptography` ইনস্টল না থাকলে janitor "configured" ভেবে এগোত, তারপর
+    `maybe_encrypt` ব্যর্থ হয়ে fail-closed-এ আটকে যেত — কিন্তু ততক্ষণে স্ক্যানের
+    পুরো খরচ হয়ে গেছে। এখন এখানেই আগেভাগে ধরা পড়ে।
+    """
+    if not (_env("TELDRIVE_BOT_TOKEN", "TELEGRAM_BOT_TOKEN")
+            and _env("TELDRIVE_CHAT_ID", "TELEGRAM_CHAT_ID")):
+        return False
+    if _env("TELDRIVE_ENCRYPTION_KEY"):
+        try:
+            import cryptography.fernet  # noqa: F401 — উপস্থিতি যাচাই
+        except ImportError:
+            return False
+    return True
 
 
 def maybe_encrypt(data: bytes) -> tuple[bytes, str]:

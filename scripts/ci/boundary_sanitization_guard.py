@@ -525,8 +525,12 @@ def cmd_base_head(repo_root: Path, base: str, head: str) -> int:
 def _self_test_case(
     repo_root: Path, rel: str, content_lines: list[str], expect_violations: bool
 ) -> None:
+    # বাংলা (২০২৬-১২-১২): নিচের `write_text` ইচ্ছাকৃতভাবে *ফেক* লিক fixture ডিস্কে
+    # লেখে — গার্ডের নিজের ডিটেকশন পরীক্ষা করাই এর একমাত্র উদ্দেশ্য (temp dir-এ,
+    # প্রোডাকশন কোডে নয়)। CodeQL এটাকে সত্যিকারের secret-storage ভাবে।
     target = repo_root / rel
     target.parent.mkdir(parents=True, exist_ok=True)
+    # codeql[py/clear-text-storage-sensitive-data]
     target.write_text("".join(content_lines), encoding="utf-8")
     findings = scan_file(repo_root, rel)
     if expect_violations and not findings:
