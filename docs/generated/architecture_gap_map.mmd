@@ -40,6 +40,7 @@ flowchart TD
         @__github/workflows/db-backup__yml["@.github/workflows/db-backup.yml"]
         @__github/workflows/ops-maintenance__yml["@.github/workflows/ops-maintenance.yml"]
         @__github/workflows/pr-queue-controller__yml["@.github/workflows/pr-queue-controller.yml"]
+        @__github/workflows/pr-queue-events__yml["@.github/workflows/pr-queue-events.yml"]
         @__github/workflows/security-scan__yml["@.github/workflows/security-scan.yml"]
         @__github/workflows/unified-pipeline__yml["@.github/workflows/unified-pipeline.yml"]
         @__pre-commit-config__yaml["@.pre-commit-config.yaml"]
@@ -224,6 +225,7 @@ flowchart TD
         core__ld_client["core.ld_client · 1 modules"]
         core__learning["core.learning · 13 modules"]
         core__lifespan["core.lifespan · 1 modules"]
+        core__limits["core.limits · 2 modules"]
         core__llm["core.llm · 28 modules"]
         core__localization["core.localization · 3 modules"]
         core__logging_config["core.logging_config · 1 modules"]
@@ -251,7 +253,7 @@ flowchart TD
         core__observability["core.observability · 11 modules"]
         core__operational_configs["core.operational_configs · 1 modules"]
         core__optimization["core.optimization · 3 modules"]
-        core__orchestration["core.orchestration · 11 modules"]
+        core__orchestration["core.orchestration · 12 modules"]
         core__otp_router["core.otp_router · 1 modules"]
         core__output_validator["core.output_validator · 1 modules"]
         core__p2p["core.p2p · 1 modules"]
@@ -268,7 +270,6 @@ flowchart TD
         core__pyerrorfix["core.pyerrorfix · 35 modules"]
         core__rag["core.rag · 3 modules"]
         core__rate_limit["core.rate_limit · 1 modules"]
-        core__rate_limit_quota["core.rate_limit_quota · 1 modules"]
         core__release_info["core.release_info · 1 modules"]
         core__repo_manager["core.repo_manager · 1 modules"]
         core__request_context["core.request_context · 1 modules"]
@@ -303,7 +304,6 @@ flowchart TD
         core__social_growth["core.social_growth · 1 modules"]
         core__startup["core.startup · 5 modules"]
         core__startup_validator["core.startup_validator · 1 modules"]
-        core__state_machine["core.state_machine · 1 modules"]
         core__state_store["core.state_store · 1 modules"]
         core__storage["core.storage · 6 modules"]
         core__swarm_pubsub["core.swarm_pubsub · 1 modules"]
@@ -351,7 +351,7 @@ flowchart TD
         gateway__rate_limit["gateway.rate_limit · 1 modules"]
         gateway__sanitization["gateway.sanitization · 1 modules"]
         gateway__scripts["gateway.scripts · 1 modules"]
-        gateway__service["gateway.service · 78 modules"]
+        gateway__service["gateway.service · 88 modules"]
         gateway__services["gateway.services · 1 modules"]
         gateway__stealth_webhook["gateway.stealth_webhook · 1 modules"]
         gateway__tool_pruner["gateway.tool_pruner · 1 modules"]
@@ -428,6 +428,7 @@ flowchart TD
     @__github/workflows/db-backup__yml --> @__github/workflows/db-backup
     @__github/workflows/ops-maintenance__yml --> @__github/workflows/ops-maintenance
     @__github/workflows/pr-queue-controller__yml --> @__github/workflows/pr-queue-controller
+    @__github/workflows/pr-queue-events__yml --> @__github/workflows/pr-queue-events
     @__github/workflows/security-scan__yml --> @__github/workflows/security-scan
     @__github/workflows/unified-pipeline__yml --> @__github/workflows/unified-pipeline
     @__pre-commit-config__yaml --> @__pre-commit-config
@@ -489,6 +490,7 @@ flowchart TD
     class @__github/workflows/db-backup__yml live;
     class @__github/workflows/ops-maintenance__yml live;
     class @__github/workflows/pr-queue-controller__yml live;
+    class @__github/workflows/pr-queue-events__yml live;
     class @__github/workflows/security-scan__yml live;
     class @__github/workflows/unified-pipeline__yml live;
     class @__pre-commit-config__yaml live;
@@ -670,6 +672,7 @@ flowchart TD
     class core__ld_client live;
     class core__learning live;
     class core__lifespan live;
+    class core__limits live;
     class core__llm live;
     class core__localization live;
     class core__logging_config live;
@@ -714,7 +717,6 @@ flowchart TD
     class core__pyerrorfix live;
     class core__rag live;
     class core__rate_limit live;
-    class core__rate_limit_quota live;
     class core__release_info live;
     class core__repo_manager live;
     class core__request_context live;
@@ -749,7 +751,6 @@ flowchart TD
     class core__social_growth live;
     class core__startup live;
     class core__startup_validator live;
-    class core__state_machine live;
     class core__state_store live;
     class core__storage live;
     class core__swarm_pubsub live;
