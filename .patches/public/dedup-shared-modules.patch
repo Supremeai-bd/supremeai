@@ -1,0 +1,171 @@
+diff --git a/src/server/mcpHealthCollector.ts b/src/server/mcpHealthCollector.ts
+index ca1f984..b274569 100644
+--- a/src/server/mcpHealthCollector.ts
++++ b/src/server/mcpHealthCollector.ts
+@@ -1,4 +1,5 @@
+ import os from 'os';
++import { findLastSseJsonFrame } from '../shared/sseFrames';
+ import { performance } from 'perf_hooks';
+ import type {
+   DataProvenance,
+@@ -268,19 +269,7 @@ function parseSseOrJson(raw: string): unknown {
+   if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+     return JSON.parse(trimmed);
+   }
+-  const dataLines = trimmed
+-    .split(/\r?\n/)
+-    .filter((l) => l.startsWith('data:'))
+-    .map((l) => l.slice(5).trim())
+-    .filter(Boolean);
+-  for (let i = dataLines.length - 1; i >= 0; i--) {
+-    try {
+-      return JSON.parse(dataLines[i]);
+-    } catch {
+-      // ignore non-json frame
+-    }
+-  }
+-  return null;
++  return findLastSseJsonFrame(trimmed);
+ }
+ 
+ /** Fetches JSON (or the last SSE `data:` frame). `T` documents the expected optional-field shape. */
+diff --git a/src/server/totp.ts b/src/server/totp.ts
+index 7be7638..634aefd 100644
+--- a/src/server/totp.ts
++++ b/src/server/totp.ts
+@@ -1,26 +1,9 @@
+ import crypto from 'crypto';
+ 
+-const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
++import { BASE32_ALPHABET, encodeBase32Bytes } from '../shared/base32';
+ 
+ export function encodeBase32(buffer: Buffer): string {
+-  let bits = 0;
+-  let value = 0;
+-  let output = '';
+-
+-  for (let i = 0; i < buffer.length; i++) {
+-    value = (value << 8) | buffer[i];
+-    bits += 8;
+-    while (bits >= 5) {
+-      output += BASE32_ALPHABET[(value >>> (bits - 5)) & 31];
+-      bits -= 5;
+-    }
+-  }
+-
+-  if (bits > 0) {
+-    output += BASE32_ALPHABET[(value << (5 - bits)) & 31];
+-  }
+-
+-  return output;
++  return encodeBase32Bytes(buffer);
+ }
+ 
+ export function decodeBase32(input: string): Buffer {
+diff --git a/src/shared/base32.ts b/src/shared/base32.ts
+new file mode 100644
+index 0000000..0634772
+--- /dev/null
++++ b/src/shared/base32.ts
+@@ -0,0 +1,24 @@
++// বাংলা মন্তব্য: RFC 4648 base32 alphabet ও encode core — src/server/totp.ts ও
++// functions/_lib/edge/auth.ts উভয়ের একমাত্র উৎস (#2238, #2230 Phase 0 dedup)।
++// decode ইচ্ছাকৃতভাবে আলাদা: server strict (invalid char-এ throw) বনাম edge lenient
++// (skip) — সেই parity সিদ্ধান্ত #2226-A8/Phase 2-এর আওতায়, এখানে নয়।
++
++export const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
++
++export function encodeBase32Bytes(bytes: ArrayLike<number>): string {
++  let bits = 0;
++  let value = 0;
++  let output = '';
++  for (let i = 0; i < bytes.length; i++) {
++    value = (value << 8) | bytes[i];
++    bits += 8;
++    while (bits >= 5) {
++      output += BASE32_ALPHABET[(value >>> (bits - 5)) & 31];
++      bits -= 5;
++    }
++  }
++  if (bits > 0) {
++    output += BASE32_ALPHABET[(value << (5 - bits)) & 31];
++  }
++  return output;
++}
+diff --git a/src/shared/githubRepoSlug.ts b/src/shared/githubRepoSlug.ts
+new file mode 100644
+index 0000000..b203e6a
+--- /dev/null
++++ b/src/shared/githubRepoSlug.ts
+@@ -0,0 +1,8 @@
++// বাংলা মন্তব্য: GitHub repo slug যাচাই — src/shared/serverSecurity.ts ও
++// functions/_lib/edge/http.ts উভয়ের একমাত্র উৎস (#2238, #2230 Phase 0 dedup)।
++
++export function isSafeGitHubRepoSlug(repo: string): boolean {
++  const trimmed = String(repo || '').trim();
++  if (!trimmed || trimmed.includes('..')) return false;
++  return /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(trimmed);
++}
+diff --git a/src/shared/serverSecurity.ts b/src/shared/serverSecurity.ts
+index bad6fa0..f2e4211 100644
+--- a/src/shared/serverSecurity.ts
++++ b/src/shared/serverSecurity.ts
+@@ -127,10 +127,7 @@ export function parseCookieHeader(cookieHeader?: string): Record<string, string>
+       entries.set(key, val);
+     }
+   }
+-  return Object.assign(
+-    Object.create(null) as Record<string, string>,
+-    Object.fromEntries(entries)
+-  );
++  return Object.assign(Object.create(null) as Record<string, string>, Object.fromEntries(entries));
+ }
+ 
+ export function isProtectedWorkspaceFile(targetRel: string): boolean {
+@@ -325,9 +322,7 @@ export function validateGitLabHost(
+ ): { ok: true; host: string } | { ok: false; error: string } {
+   const defaultHost = 'https://gitlab.com';
+   const normalizedConfigured = stripTrailingSlashes((configuredHost || '').trim());
+-  const candidate = stripTrailingSlashes(
+-    (rawHost || normalizedConfigured || defaultHost).trim()
+-  );
++  const candidate = stripTrailingSlashes((rawHost || normalizedConfigured || defaultHost).trim());
+ 
+   let parsed: URL;
+   try {
+@@ -364,8 +359,4 @@ export function validateGitLabHost(
+   return { ok: true, host: parsed.origin };
+ }
+ 
+-export function isSafeGitHubRepoSlug(repo: string): boolean {
+-  const trimmed = String(repo || '').trim();
+-  if (!trimmed || trimmed.includes('..')) return false;
+-  return /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(trimmed);
+-}
++export { isSafeGitHubRepoSlug } from './githubRepoSlug';
+diff --git a/src/shared/sseFrames.ts b/src/shared/sseFrames.ts
+new file mode 100644
+index 0000000..c9e1905
+--- /dev/null
++++ b/src/shared/sseFrames.ts
+@@ -0,0 +1,20 @@
++// বাংলা মন্তব্য: SSE `data:` ফ্রেম স্ক্যানের একমাত্র উৎস — edge MCP client
++// (functions/_lib/edge/mcp.ts) ও server health collector (src/server/mcpHealthCollector.ts)
++// উভয় এখান থেকে import করে (#2238, #2230 Phase 0 dedup)। সরাসরি JSON ব্রাঞ্চের
++// try/catch-vs-throw সিদ্ধান্ত কলারের দায়িত্বে; এখানে শুধু শেষ বৈধ `data:` ফ্রেম ফেরত।
++
++export function findLastSseJsonFrame(trimmed: string): unknown {
++  const dataLines = trimmed
++    .split(/\r?\n/)
++    .filter((l) => l.startsWith('data:'))
++    .map((l) => l.slice(5).trim())
++    .filter(Boolean);
++  for (let i = dataLines.length - 1; i >= 0; i--) {
++    try {
++      return JSON.parse(dataLines[i]);
++    } catch {
++      // continue checking prior frames
++    }
++  }
++  return null;
++}

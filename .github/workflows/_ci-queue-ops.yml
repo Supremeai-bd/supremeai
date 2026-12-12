@@ -113,8 +113,17 @@ jobs:
           for pr_num in $ordered; do
             ok=0
             for attempt in 1 2 3; do
+              old_head=$(printf '%s' "$pr_json" | python3 -c 'import json, sys; print(json.load(sys.stdin)[0]["headRefOid"])' 2>/dev/null || true)
               if gh pr update-branch "$pr_num" --repo "$REPO" >/dev/null 2>&1; then
-                ok=1; break
+                ok=1
+                # বাংলা (২০২৬-১২-১২, #2236): bot-এর update push-এ synchronize CI আসে না (PR Queue Events
+                # `action_required`) — Rank 1 কারণ ছাড়াই CI-হীন বসে থাকত। নতুন head-এ নিজেই PR CI dispatch;
+                # চলমান পুরনো run concurrency-তে বাতিল (বাসি head-এর merge আর `pr_head_changed`-এ লাল নয়)।
+                if [[ "$old_head" =~ ^[0-9a-f]{40}$ ]]; then
+                  python3 scripts/ci/pr_ci_runs.py --repo "$REPO" --after-update "$pr_num" --old-head "$old_head" \
+                    || echo "::warning::Auto-update: PR #$pr_num-এর নতুন head-এ CI dispatch ব্যর্থ — পরের wake আবার চেষ্টা করবে।"
+                fi
+                break
               fi
               echo "Auto-update: PR #$pr_num update-branch attempt $attempt ব্যর্থ — 5s backoff।"
               sleep 5
