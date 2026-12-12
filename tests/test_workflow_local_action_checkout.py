@@ -65,7 +65,7 @@ def test_landing_jobs_load_action_from_trusted_base():
         steps = workflow["jobs"][job_id]["steps"]
         checkout = next(s for s in steps if s.get("uses", "").startswith("actions/checkout@"))
         assert checkout["with"] == {
-            "ref": "${{ github.event.pull_request.base.sha }}",
+            "ref": "${{ needs.resolve-execution-tier.outputs.pr_base_sha }}",
             "path": "_verifier-base",
             "persist-credentials": False,
         }

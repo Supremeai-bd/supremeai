@@ -172,11 +172,11 @@ def test_workflow_job_is_advisory_trusted_base_and_not_required():
     env = job["steps"][-1]["env"]
     assert env["CI_RUN_ID"] == "${{ github.run_id }}" and env["CI_VERIFY_RESULT"] == "early"
     assert "!cancelled()" in job["if"]
-    assert "head.repo.full_name == github.repository" in job["if"] and "AI_PR_REVIEW != 'off'" in job["if"]
+    assert "pr_same_repo == 'true'" in job["if"] and "AI_PR_REVIEW != 'off'" in job["if"]
     assert job["permissions"] == {"contents": "read", "pull-requests": "write", "issues": "write",
                                   "actions": "read", "checks": "read"}
     checkout = job["steps"][0]
-    assert checkout["with"]["ref"] == "${{ github.event.pull_request.base.sha }}"
+    assert checkout["with"]["ref"] == "${{ needs.resolve-execution-tier.outputs.pr_base_sha }}"
     assert checkout["with"]["persist-credentials"] is False
     assert all(step.get("continue-on-error") is True for step in job["steps"])
     hold = jobs["owner-review-hold"]

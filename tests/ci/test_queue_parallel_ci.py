@@ -167,14 +167,14 @@ def test_pipeline_wiring_parallel_ci_and_rank1_landing_gate():
     assert gate["name"] == LANDING_GATE_CHECK
     assert "concurrency" not in gate  # বাংলা: অপেক্ষমাণ PR landing group-এ ঢুকে Rank-1-এর pending cancel করবে না
     # বাংলা: AI review-এর পরে (low-value hold race), কিন্তু শুধু ai-evaluate-and-approve-এর ফলেই চলে
-    assert gate["needs"] == ["ai-evaluate-and-approve", "ai-pr-review"] and "ai-pr-review" not in gate["if"] and gate["if"] == jobs["merge-verified-pr"]["if"].rsplit(" &&", 1)[0]
+    assert gate["needs"] == ["resolve-execution-tier", "ai-evaluate-and-approve", "ai-pr-review"] and "ai-pr-review" not in gate["if"] and gate["if"] == jobs["merge-verified-pr"]["if"].rsplit(" &&", 1)[0]
     assert gate["permissions"] == {"contents": "read", "pull-requests": "read"}
     step = next(s for s in gate["steps"] if s.get("id") == "rank")
     assert step["working-directory"] == "_verifier-base" and "--check-pr" in step["run"]
     assert "1|3)" in step["run"] and "rank1=false" in step["run"] and 'exit "$rc"' in step["run"]
 
     merge = jobs["merge-verified-pr"]
-    assert merge["needs"] == ["ai-evaluate-and-approve", "rank-landing-gate"]
+    assert merge["needs"] == ["resolve-execution-tier", "ai-evaluate-and-approve", "rank-landing-gate"]
     assert merge["if"].endswith("needs.rank-landing-gate.outputs.rank1 == 'true'")
     assert merge["concurrency"]["group"] == "unified-main-landing"
     steps = merge["steps"]
