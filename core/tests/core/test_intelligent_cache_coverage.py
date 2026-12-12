@@ -1,11 +1,11 @@
-"""Coverage tests for core/intelligent_cache.py (IntelligentCache)."""
+"""Coverage tests for core/cache/intelligent_cache.py (IntelligentCache)."""
 
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-import core.intelligent_cache as ic
-from core.intelligent_cache import (
+import core.cache.intelligent_cache as ic
+from core.cache.intelligent_cache import (
     CacheConfig,
     CacheStats,
     IntelligentCache,
@@ -76,7 +76,7 @@ def test_initialize_redis_success(monkeypatch, redis_client):
     # বাংলা মন্তব্য (#1089): বর্তমান initializer-এর আসল client factory-ই mock করি।
     monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
     with patch(
-        "core.intelligent_cache.redis.from_url", return_value=redis_client
+        "core.cache.intelligent_cache.redis.from_url", return_value=redis_client
     ):
         cache = IntelligentCache(config=CacheConfig(enabled=True))
         assert cache._redis_client is redis_client
@@ -85,14 +85,14 @@ def test_initialize_redis_success(monkeypatch, redis_client):
 def test_initialize_redis_failure(monkeypatch):
     # বাংলা মন্তব্য: Redis connection ব্যর্থ হলে local fallback অক্ষত থাকতে হবে।
     monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
-    with patch("core.intelligent_cache.redis.from_url", side_effect=ConnectionError("unavailable")):
+    with patch("core.cache.intelligent_cache.redis.from_url", side_effect=ConnectionError("unavailable")):
         cache = IntelligentCache(config=CacheConfig(enabled=True))
     assert cache._redis_client is None
 
 
 def test_circuit_breaker_open_then_expires(cache, monkeypatch):
 
-    monkeypatch.setattr("core.intelligent_cache.time.time", lambda: 1000.0)
+    monkeypatch.setattr("core.cache.intelligent_cache.time.time", lambda: 1000.0)
     cache._circuit_breaker_open = True
     cache._circuit_breaker_until = 999.0  # expired
     assert cache._check_circuit_breaker() is True
@@ -101,14 +101,14 @@ def test_circuit_breaker_open_then_expires(cache, monkeypatch):
 
 def test_circuit_breaker_still_open(cache, monkeypatch):
 
-    monkeypatch.setattr("core.intelligent_cache.time.time", lambda: 1000.0)
+    monkeypatch.setattr("core.cache.intelligent_cache.time.time", lambda: 1000.0)
     cache._circuit_breaker_open = True
     cache._circuit_breaker_until = 2000.0
     assert cache._check_circuit_breaker() is False
 
 
 def test_open_circuit_breaker_sets_deadline(cache, monkeypatch):
-    monkeypatch.setattr("core.intelligent_cache.time.time", lambda: 1000.0)
+    monkeypatch.setattr("core.cache.intelligent_cache.time.time", lambda: 1000.0)
     cache._open_circuit_breaker()
     assert cache._circuit_breaker_open is True
     assert cache._circuit_breaker_until == 1030

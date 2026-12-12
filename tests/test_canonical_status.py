@@ -298,7 +298,7 @@ def test_compression_strategies_are_collision_free_and_keep_the_stricter_choice(
     import pathlib as _pathlib
 
     src = (_pathlib.Path(__file__).resolve().parents[1]
-           / "core" / "intelligent_cache_bridge.py").read_text(encoding="utf-8")
+           / "core" / "cache" / "intelligent_cache_bridge.py").read_text(encoding="utf-8")
     tree = _ast.parse(src)
     mapping = None
     for node in _ast.walk(tree):

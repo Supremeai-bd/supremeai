@@ -1,4 +1,4 @@
-"""Coverage tests for core/retry_handler.py (sync + async retry, jitter, callbacks, retry_with_budget)."""
+"""Coverage tests for core/resilience/retry_handler.py (sync + async retry, jitter, callbacks, retry_with_budget)."""
 
 from unittest.mock import AsyncMock
 

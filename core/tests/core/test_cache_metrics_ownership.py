@@ -24,9 +24,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 import core.cache.multi_layer_cache as mlc
-import core.intelligent_cache as ic
+import core.cache.intelligent_cache as ic
 from core.cache.multi_layer_cache import MultiLayerCache
-from core.intelligent_cache import CacheConfig, CacheTier, IntelligentCache
+from core.cache.intelligent_cache import CacheConfig, CacheTier, IntelligentCache
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BRIDGE_ISSUE = 1487
@@ -209,7 +209,7 @@ def test_semantic_cache_keeps_no_independent_counters():
     src = (REPO_ROOT / "core/cache/semantic_cache.py").read_text(encoding="utf-8")
     assert "self.stats" not in src
     assert 'stats["hits"]' not in src and "hits +=" not in src
-    fac = (REPO_ROOT / "core/intelligent_cache.py").read_text(encoding="utf-8")
+    fac = (REPO_ROOT / "core/cache/intelligent_cache.py").read_text(encoding="utf-8")
     assert "self.stats.hits += 1" in fac  # semantic hit-ও facade-এই গোনা হয়
 
 
