@@ -36,6 +36,11 @@ def test_retarget_and_new_heads_run_only_the_trusted_main_dispatcher():
     assert "scripts/ci/pr_ci_dispatch.py" in step["run"] and "--head-sha \"$HEAD_SHA\"" in step["run"]
     assert step["env"]["GH_TOKEN"] == "${{ github.token }}"  # বাংলা: workflow_dispatch GITHUB_TOKEN-এও চলে
     assert "${{" not in step["run"]  # বাংলা: expression শুধু env-এ (template injection নয়)
+    # বাংলা: rollout-সেতু — trusted main-এ dispatcher না থাকলে সরাসরি PR-mode dispatch (PR branch, pinned head)
+    bridge = step["run"].split("python3 -m pip", 1)[0]
+    assert "[ ! -f scripts/ci/pr_ci_dispatch.py ]" in bridge and "exit 0" in bridge
+    assert '--ref "$HEAD_REF"' in bridge and '-f pr_number="$PR_NUMBER" -f pr_head_sha="$HEAD_SHA"' in bridge
+    assert step["env"]["HEAD_REF"] == "${{ github.event.pull_request.head.ref }}"
 
 
 @pytest.mark.parametrize("clause", [

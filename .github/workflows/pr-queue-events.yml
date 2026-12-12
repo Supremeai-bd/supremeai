@@ -94,7 +94,15 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           EVENT_ACTION: ${{ github.event.action }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
           QUEUE_PARALLEL_CI: ${{ vars.QUEUE_PARALLEL_CI || 'on' }}
         run: |
+          if [ ! -f scripts/ci/pr_ci_dispatch.py ]; then
+            # বাংলা: rollout-সেতু — trusted main-এ এখনো dispatcher নেই (৪খ-এর নিজের PR)। সরাসরি PR-mode dispatch;
+            # main-এর ৪ক resolve-tier dispatch run-এ একই admin precheck/queue-check করে (WAITING হলে heavy নয়)।
+            gh workflow run unified-pipeline.yml --repo "$REPO" --ref "$HEAD_REF" \
+              -f pr_number="$PR_NUMBER" -f pr_head_sha="$HEAD_SHA"
+            exit 0
+          fi
           python3 -m pip install -q 'PyYAML==6.0.3'
           python3 scripts/ci/pr_ci_dispatch.py --repo "$REPO" --pr "$PR_NUMBER" --head-sha "$HEAD_SHA" --action "$EVENT_ACTION"
