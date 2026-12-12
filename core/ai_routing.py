@@ -62,7 +62,7 @@ def _load_json() -> dict[str, dict[str, str]]:
         from pathlib import Path
 
         path = Path(__file__).resolve().parent / "ai_routing.json"
-        from core.operational_configs import load_json_dict  # noqa: PLC0415
+        from core.configuration.operational_configs import load_json_dict  # noqa: PLC0415
 
         return load_json_dict(path)
     except (OSError, json.JSONDecodeError):

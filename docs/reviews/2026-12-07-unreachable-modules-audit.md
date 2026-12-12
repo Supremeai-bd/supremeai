@@ -166,7 +166,7 @@
 | scripts.ci.contract_fuzz_guard + ci.openapi_breaking_guard | `scripts/testing/api_contract_validator.py` | 1,074 |
 | scripts.quality.self_audit_scan | `scripts/devops/generate_modular_audits.py`, `scripts/devops/run_local_audit.py` | 1,063 |
 | scripts.ci.architecture_gap_guardian + ops.wiring_atlas | `scripts/ops/audit_isolated_components.py`, `scripts/ops/audit_isolated_modules_and_capabilities.py`, `scripts/ops/audit_module_wiring.py`, `scripts/ops/audit_underutilized_capabilities.py` | 1,054 |
-| scripts.ci.validate_config_registry + core.config_validator | `scripts/devops/config/cli.py`, `scripts/devops/config/models.py`, `scripts/devops/config/rules.py`, `scripts/devops/config/validators.py` | 1,044 |
+| scripts.ci.validate_config_registry + core.configuration.config_validator | `scripts/devops/config/cli.py`, `scripts/devops/config/models.py`, `scripts/devops/config/rules.py`, `scripts/devops/config/validators.py` | 1,044 |
 | Makefile targets | `scripts/supremeai_toolkit/__main__.py`, `scripts/supremeai_toolkit/cli.py`, `scripts/supremeai_toolkit/harvest.py`, `scripts/supremeai_toolkit/reusability_audit.py`, `scripts/supremeai_toolkit/standalone_check.py` | 1,044 |
 | scripts.ci.bump_candidate_probe + ci.py_dep_cve_guard | `scripts/advanced_analysis/dependency_freshness_radar.py` | 1,019 |
 | scripts.ci.architecture_gap_guardian + security.find_dead_code | `scripts/advanced_analysis/dead_code_verified_finder.py` | 1,016 |
@@ -607,10 +607,10 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | 283 | ~~`scripts/devops/apply_tier_patch.py`~~ ✂️ | 272 | 🔴 মুছুন | test tier patch — এককালীন | — |  | 3 |
 | 284 | ~~`scripts/devops/check_render_status.py`~~ ✂️ | 32 | 🟠 ডুপ্লিকেট | ছোট Render API one-liner (DRY Phase 2) | scripts.lib.render_client + ci.render_trigger_deploy | ✅ |  |
 | 285 | ~~`scripts/devops/cloud_watchman.py`~~ ✂️ | 457 | 🟠 ডুপ্লিকেট | multicloud quota watchman | core.agents.devops.multicloud_quota_monitor + monitoring.free_tier_watch |  | 1 |
-| 286 | ~~`scripts/devops/config/cli.py`~~ ✂️ | 60 | 🟠 ডুপ্লিকেট | পুরনো env config validator package | scripts.ci.validate_config_registry + core.config_validator |  |  |
-| 287 | ~~`scripts/devops/config/models.py`~~ ✂️ | 75 | 🟠 ডুপ্লিকেট | পুরনো env config validator package | scripts.ci.validate_config_registry + core.config_validator | ✅ |  |
-| 288 | ~~`scripts/devops/config/rules.py`~~ ✂️ | 77 | 🟠 ডুপ্লিকেট | পুরনো env config validator package | scripts.ci.validate_config_registry + core.config_validator |  |  |
-| 289 | ~~`scripts/devops/config/validators.py`~~ ✂️ | 832 | 🟠 ডুপ্লিকেট | পুরনো env config validator package | scripts.ci.validate_config_registry + core.config_validator |  | 2 |
+| 286 | ~~`scripts/devops/config/cli.py`~~ ✂️ | 60 | 🟠 ডুপ্লিকেট | পুরনো env config validator package | scripts.ci.validate_config_registry + core.configuration.config_validator |  |  |
+| 287 | ~~`scripts/devops/config/models.py`~~ ✂️ | 75 | 🟠 ডুপ্লিকেট | পুরনো env config validator package | scripts.ci.validate_config_registry + core.configuration.config_validator | ✅ |  |
+| 288 | ~~`scripts/devops/config/rules.py`~~ ✂️ | 77 | 🟠 ডুপ্লিকেট | পুরনো env config validator package | scripts.ci.validate_config_registry + core.configuration.config_validator |  |  |
+| 289 | ~~`scripts/devops/config/validators.py`~~ ✂️ | 832 | 🟠 ডুপ্লিকেট | পুরনো env config validator package | scripts.ci.validate_config_registry + core.configuration.config_validator |  | 2 |
 | 290 | ~~`scripts/devops/devops_ai_scribe.py`~~ ✂️ | 613 | 🔴 মুছুন | AI scribe historian — কেউ চালায় না | — |  | 4 |
 | 291 | ~~`scripts/devops/devops_security_scan.py`~~ ✂️ | 584 | 🟠 ডুপ্লিকেট | fast secret scan | scripts.ci.master_secret_shield + gitleaks |  | 3 |
 | 292 | ~~`scripts/devops/generate_modular_audits.py`~~ ✂️ | 946 | 🟠 ডুপ্লিকেট | modular audit generator | scripts.quality.self_audit_scan |  | 29 |
@@ -1423,10 +1423,10 @@ Mirror registry হালনাগাদ: `scripts/ci/mirror_registry.json` থ�
 | `scripts/deploy/render_suspension_guard.py` | 138 | DUP | scripts.ci.deploy_preflight_guard |
 | `scripts/deploy/update_render_env2.py` | 37 | DEL | — |
 | `scripts/deploy/update_render_image.py` | 35 | DUP | scripts.lib.render_client + ci.render_trigger_deploy |
-| `scripts/devops/config/cli.py` | 60 | DUP | scripts.ci.validate_config_registry + core.config_validator |
-| `scripts/devops/config/models.py` | 75 | DUP | scripts.ci.validate_config_registry + core.config_validator |
-| `scripts/devops/config/rules.py` | 77 | DUP | scripts.ci.validate_config_registry + core.config_validator |
-| `scripts/devops/config/validators.py` | 832 | DUP | scripts.ci.validate_config_registry + core.config_validator |
+| `scripts/devops/config/cli.py` | 60 | DUP | scripts.ci.validate_config_registry + core.configuration.config_validator |
+| `scripts/devops/config/models.py` | 75 | DUP | scripts.ci.validate_config_registry + core.configuration.config_validator |
+| `scripts/devops/config/rules.py` | 77 | DUP | scripts.ci.validate_config_registry + core.configuration.config_validator |
+| `scripts/devops/config/validators.py` | 832 | DUP | scripts.ci.validate_config_registry + core.configuration.config_validator |
 | `scripts/monitoring/capacity_planner.py` | 759 | DUP | scripts.monitoring.free_tier_watch + ops.redis_quota_monitor + ops.master_health_check |
 | `scripts/ops/audit_underutilized_capabilities.py` | 217 | DUP | scripts.ci.architecture_gap_guardian + ops.wiring_atlas |
 | `scripts/ops/checkpoint_update.py` | 154 | DUP | scripts.ci.tracker_freshness |

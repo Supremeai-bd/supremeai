@@ -85,7 +85,7 @@ app = FastAPI(
 #   * একই resolver app_builder.py ও /config/validation-report-ও ব্যবহার করে।
 import os as _os
 
-from core.config_parsers import parse_origin_list
+from core.configuration.config_parsers import parse_origin_list
 from core.middleware.cors_policy import resolve_admin_cors_origins as _resolve_admin_cors_origins
 from core.middleware.cors_policy import resolve_user_cors_origins as _resolve_user_cors_origins
 

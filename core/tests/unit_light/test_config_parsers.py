@@ -6,7 +6,7 @@ plus strip-filter semantics and the tuple/frozenset wrappers used by
 """
 
 
-from core.config_parsers import parse_origin_list
+from core.configuration.config_parsers import parse_origin_list
 
 
 class TestParseOriginList:
@@ -82,6 +82,6 @@ class TestMigratedCallers:
 
     def test_config_fields_reexport_identity(self):
         """Historical import path keeps returning the same function object."""
-        from core.config_fields import parse_origin_list as via_config_fields
+        from core.configuration.config_fields import parse_origin_list as via_config_fields
 
         assert via_config_fields is parse_origin_list

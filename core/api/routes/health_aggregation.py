@@ -17,7 +17,7 @@ from sqlalchemy import text
 
 from api.dependencies import get_current_admin
 from brain.model_registry import ModelRegistry
-from core.deployment_fallback_defaults import (
+from core.configuration.deployment_fallback_defaults import (
     ADMIN_URL_DEFAULT,
     BACKEND_URL_DEFAULT,
     SCRAPER_URL_DEFAULT,

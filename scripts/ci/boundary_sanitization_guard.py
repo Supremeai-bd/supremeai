@@ -154,6 +154,9 @@ APPROVED_SUBTREES = {
         "app_builder.py",
         "config",
         "config.py",
+        # #2199: the config family moved into this package (registry entry is required
+        # or the guard fail-closes on every file inside it)
+        "configuration",
         "conftest.py",
         "db.py",
         "alembic_migrations",

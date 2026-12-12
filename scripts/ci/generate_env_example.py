@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Generate ``.env.example`` from the canonical CONFIG_SPECS registry (issue #1260).
 
-Single source of truth: ``backend/core/config_classification.py::CONFIG_SPECS``.
+Single source of truth: ``core/configuration/config_classification.py::CONFIG_SPECS``
+(located via ``config_classification_locator`` — never hardcode the path).
 
 Wave 3.4 (ENV registry 3→1): the env template used to be hand-maintained and
 drifted away from the canonical registry (66 template keys unclassified,
@@ -52,7 +53,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # validate_config_registry.py / check_config_contract.py already share this
 # locator; this call site was the last copy of the stale literal.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from config_classification_locator import config_spec_path  # noqa: E402
+from config_classification_locator import config_spec_path, repo_root  # noqa: E402
 
 CLASSIFICATION = config_spec_path()
 ENV_EXAMPLE = ROOT / ".env.example"
@@ -69,9 +70,12 @@ BANNER = re.compile(
 )  # structural section banners ("# ── X ──", "# ===")
 PLACEHOLDER_DESC = re.compile(r"^Auto-classified by CI drift remediation")
 
-CANONICAL_BANNER = """\
+# #2199: the banner used to hardcode ``backend/core/config_classification.py`` — a path
+# that has not existed since the backend/ flattening and again after the config family
+# moved to core/configuration/. Derive it from the shared locator so it cannot rot again.
+CANONICAL_BANNER = f"""\
 # =============================================================================
-# CANONICAL SECTION — generated from backend/core/config_classification.py::CONFIG_SPECS
+# CANONICAL SECTION — generated from {CLASSIFICATION.relative_to(ROOT).as_posix()}::CONFIG_SPECS
 # (issue #1260, Wave 3.4: ENV registry 3→1). Do not hand-edit key order here.
 # Regenerate with: python3 scripts/ci/generate_env_example.py
 # Verify with:     python3 scripts/ci/generate_env_example.py --check
@@ -98,12 +102,14 @@ def load_registry():
     """Load the metadata-only registry as a real Python module (see
     scripts/ci/validate_config_registry.py for the sys.modules rationale)."""
     module_name = "supremeai_config_classification"
-    # The metadata table lives in core/config_specs_data.py since the split, so
-    # config_classification.py does `from core.config_specs_data import ...`.
+    # The metadata table lives in core/configuration/config_specs_data.py since the split, so
+    # config_classification.py does `from core.configuration.config_specs_data import ...`.
     # Loading the file by path alone does not make `core` importable -- put the
     # repo root on sys.path first, or the load fails with
     # "ModuleNotFoundError: No module named 'core'".
-    _root = str(CLASSIFICATION.parent.parent)
+    # #2199: the module now lives in core/configuration/, so `parent.parent` is
+    # no longer the repo root — ask the locator instead of guessing depth.
+    _root = str(repo_root())
     if _root not in sys.path:
         sys.path.insert(0, _root)
     spec = importlib.util.spec_from_file_location(module_name, CLASSIFICATION)
