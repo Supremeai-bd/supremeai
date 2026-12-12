@@ -58,7 +58,7 @@ class DynamicConfigProxy:
                 self._expiry = utc_now() + timedelta(minutes=1)
             else:
                 # Source defaults from centralized config_cache instead of hardcoded dummy data
-                from core.config_cache import config_cache
+                from core.cache.config_cache import config_cache
 
                 self._cache = {
                     "DEFAULT_CODE_SMELL_THRESHOLDS": config_cache.get(
