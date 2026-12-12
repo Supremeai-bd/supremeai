@@ -45,7 +45,10 @@ describe('browser-token — method & auth gates', () => {
   it('rejects non-POST with 405 before any upstream call', async () => {
     const fetchMock = vi.fn();
     const res = await onRequest(
-      { request: new Request('https://studio.supremeai.example/api/workspace/browser-token'), env: makeEnv() },
+      {
+        request: new Request('https://studio.supremeai.example/api/workspace/browser-token'),
+        env: makeEnv(),
+      },
       fetchMock as unknown as typeof fetch
     );
     expect(res.status).toBe(405);
@@ -76,14 +79,20 @@ describe('browser-token — method & auth gates', () => {
     const noSecret = await onRequest(
       {
         request: post({ session_id: SESSION }),
-        env: makeEnv({ SUPREMEAI_MASTER_KEY: undefined, API_KEY_SIGNING_SECRET: undefined }),
+        env: makeEnv({
+          SUPREMEAI_MASTER_KEY: undefined,
+          API_KEY_SIGNING_SECRET: undefined,
+        }),
       },
       vi.fn() as unknown as typeof fetch
     );
     expect(noSecret.status).toBe(500);
 
     const noWs = await onRequest(
-      { request: post({ session_id: SESSION }), env: makeEnv({ BROWSER_LIVE_WS_URL: undefined }) },
+      {
+        request: post({ session_id: SESSION }),
+        env: makeEnv({ BROWSER_LIVE_WS_URL: undefined }),
+      },
       vi.fn() as unknown as typeof fetch
     );
     expect(noWs.status).toBe(500);
@@ -100,7 +109,9 @@ describe('browser-token — ownership + issuance', () => {
     expect(res.status).toBe(401);
     expect(fetchMock).toHaveBeenCalledWith(
       `${CORE}/api/browser/automation/sessions`,
-      expect.objectContaining({ headers: { Authorization: 'Bearer tok_user_session' } })
+      expect.objectContaining({
+        headers: { Authorization: 'Bearer tok_user_session' },
+      })
     );
   });
 
