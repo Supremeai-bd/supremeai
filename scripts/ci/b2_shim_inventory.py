@@ -28,8 +28,10 @@ import argparse
 import ast
 import json
 import re
+import subprocess  # nosec B404 - list-argv git reads for provenance stamp only
 import sys
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -48,6 +50,38 @@ SELF_DECLARING = re.compile(
     r"deprecated\s+shim|shim\s*:)",
     re.IGNORECASE,
 )
+
+
+def _provenance(root: Path | None = None) -> dict:
+    """#2120: SHA provenance + execution-time freshness stamp.
+
+    একটি inventory-র সংখ্যা তখনই ভরসাযোগ্য যখন প্রমাণ থাকে কোন commit/tree-এ
+    মাপা হলো এবং কখন মাপা হলো — পুরনো inventory কখনোই deletion decision
+    নিতে পারবে না। Best-effort: git না থাকলেও টুল ক্র্যাশ করবে না, ঘাটতি স্পষ্ট
+    থাকবে (null ফিল্ড)। subprocess-ই শেষ — মডিউল আগের মতোই third-party
+    import-free (AST + text scan doctrine)।
+    """
+    prov: dict = {"head_sha": None, "head_ref": None,
+                  "executed_at_utc": None, "tree_dirty": None}
+    prov["executed_at_utc"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    cwd = str(root or REPO)
+    try:
+        head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True,
+                              text=True, check=False, cwd=cwd, timeout=10)  # nosec B603,B404
+        if head.returncode == 0:
+            prov["head_sha"] = head.stdout.strip() or None
+        ref = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"],
+                             capture_output=True, text=True, check=False,
+                             cwd=cwd, timeout=10)  # nosec B603,B404
+        if ref.returncode == 0:
+            prov["head_ref"] = ref.stdout.strip() or None
+        dirty = subprocess.run(["git", "status", "--porcelain"], capture_output=True,
+                               text=True, check=False, cwd=cwd, timeout=10)  # nosec B603,B404
+        if dirty.returncode == 0:
+            prov["tree_dirty"] = bool(dirty.stdout.strip())
+    except Exception:
+        pass  # provenance হলো best-effort মেটাডেটা — measurement নিজে ব্যর্থ হবে না
+    return prov
 
 
 def rel(path: Path) -> str:
@@ -261,9 +295,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.max_refs is not None:
         shims = [s for s in shims if s.refs <= args.max_refs]
 
+    # #2120: প্রতিটি রান তার নিজের SHA provenance + execution-time freshness
+    # বহন করবে। JSON stdout shape অপরিবর্তিত (bare list — existing consumer
+    # pin) — provenance যায় stderr-এ (machine-readable, আলাদা স্ট্রিম)।
+    provenance = _provenance()
     if args.json:
+        print(json.dumps(provenance), file=sys.stderr)
         print(json.dumps([s.as_dict() for s in shims], indent=2))
     else:
+        print(f"PROVENANCE {json.dumps(provenance, ensure_ascii=False)}")
         buckets: dict[str, int] = {}
         for s in shims:
             key = "0 refs" if s.refs == 0 else "1 ref" if s.refs == 1 else "2 refs" if s.refs == 2 else ">2 refs"
