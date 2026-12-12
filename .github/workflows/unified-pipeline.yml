@@ -286,8 +286,9 @@ jobs:
             fi
           fi
           rc=0
-          # বাংলা (#2046): Rank-1 নয় এমন সুস্থ PR-ও full CI পায় (exit 3) — merge শুধু Rank 1-এ (Rank-1 Landing
-          # Gate)। kill switch: repo variable QUEUE_PARALLEL_CI=off → আগের rank-1-only WAITING আচরণ।
+          # বাংলা (#2046 → #2220 ধাপ ৩): শুধু Rank-2 (সুস্থ Rank-1-এর পরের সুস্থ PR) আগেভাগে full CI পায় (exit 3) —
+          # merge শুধু Rank 1-এ (Rank-1 Landing Gate); Rank-1 land করলে disjoint হলে base-refresh reuse (সস্তা gate)।
+          # kill switch: repo variable QUEUE_PARALLEL_CI=off → আগের rank-1-only WAITING আচরণ।
           parallel_args=()
           if [ "${QUEUE_PARALLEL_CI:-on}" != off ] && grep -q -- '--parallel-ci' scripts/ci/sync_pr_queue_labels.py; then
             parallel_args=(--parallel-ci)
@@ -305,8 +306,8 @@ jobs:
             0) echo 'eligible=true' >> "$GITHUB_OUTPUT" ;;
             3)
               echo 'eligible=true' >> "$GITHUB_OUTPUT"
-              printf '%s\n' '## PR queue: PARALLEL CI — merge waits for Rank 1' \
-                "Full CI runs now so problems surface early; the Rank-1 Landing Gate holds the merge (no red) until this PR is Rank 1, then the branch is updated and it lands." >> "$GITHUB_STEP_SUMMARY"
+              printf '%s\n' '## PR queue: PARALLEL CI (Rank-2 pre-run) — merge waits for Rank 1' \
+                "This PR is next after Rank 1, so its full CI runs now. The Rank-1 Landing Gate holds the merge (no red) until it is Rank 1; then the branch is updated and, if main's change is disjoint, only the cheap gates re-run before it lands." >> "$GITHUB_STEP_SUMMARY"
               ;;
             1)
               echo 'eligible=false' >> "$GITHUB_OUTPUT"
