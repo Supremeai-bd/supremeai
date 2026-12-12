@@ -208,11 +208,13 @@ def main() -> int:
             # থাকলে অটো-হিল হবে না, কিন্তু অন্তত কারণটা স্পষ্ট থাকবে ও পুনরায় চেষ্টা হবে।
             if status in {"update_failed", "build_failed", "canceled", "pre_deploy_failed"}:
                 try:
-                    triggered = client.trigger_deploy(commit_id=expected)
-                    deploy_id = (triggered.get("id") or triggered.get("deploy", {}).get("id")
-                                 or "triggered")
+                    # বাংলা (CodeQL py/clear-text-logging, লাইন ২৯২/২৯৫/২৯৭): Render
+                    # API-র রেসপন্স (`deploy_id`) tainted — সেটা সরাসরি print/`detail`-এ
+                    # গেলে লগ-ইনজেকশন/তথ্য-ফাঁসের ঝুঁকি। এখানে দরকারই নেই: expected SHA
+                    # (লোকাল git থেকে) আর স্ট্যাটাস-নামই যথেষ্ট প্রমাণ।
+                    client.trigger_deploy(commit_id=expected)
                     row["status"] = "redeploy_triggered"
-                    row["detail"] += f" → auto-redeploy pinned to {expected[:8]}: {deploy_id}"
+                    row["detail"] += f" → auto-redeploy pinned to {expected[:8]}"
                 except Exception as exc:  # noqa: BLE001 — ব্যর্থতা এখানে সৎ blocking
                     row["detail"] += f" (auto-redeploy failed: {type(exc).__name__})"
         elif not live_commit or not re.fullmatch(r"[0-9a-f]{40}", str(live_commit)):
@@ -230,10 +232,9 @@ def main() -> int:
             row["status"] = "drift"
             row["detail"] = f"live {live_commit[:8]} != path-expected {expected[:8]}"
             try:
-                triggered = client.trigger_deploy(commit_id=expected)
-                deploy_id = triggered.get("id") or triggered.get("deploy", {}).get("id") or "triggered"
+                client.trigger_deploy(commit_id=expected)
                 row["status"] = "redeploy_triggered"
-                row["detail"] += f" (auto-redeploy pinned to {expected[:8]}: {deploy_id})"
+                row["detail"] += f" (auto-redeploy pinned to {expected[:8]})"
             except Exception as trig_exc:
                 row["detail"] += f" (auto-redeploy failed: {trig_exc})"
         rows.append(row)
