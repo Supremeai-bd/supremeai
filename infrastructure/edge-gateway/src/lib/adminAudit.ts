@@ -7,7 +7,7 @@
  * বডি কখনো লগ হয় না (তাতে API key/পাসকি থাকতে পারে)। অডিট লিখতে না পারলেও আসল
  * অ্যাকশন আটকায় না — তবে ব্যর্থতা console-এ জোরে লগ হয়।
  */
-import { jsonEdgeResponse, type PagesContext } from './edgeRuntime';
+import { buildSupabaseEdgeHeaders, jsonEdgeResponse, type PagesContext } from './edgeRuntime';
 import { resolveSupabaseAdmin } from './edgeRuntime';
 import { resolveToolAccessConnection } from './adminToolAccess';
 
@@ -90,12 +90,7 @@ export async function recordAdminAudit(
   try {
     const res = await fetchImpl(`${cfg.url}/rest/v1/audit_logs`, {
       method: 'POST',
-      headers: {
-        apikey: cfg.key,
-        Authorization: `Bearer ${cfg.key}`,
-        'Content-Type': 'application/json',
-        Prefer: 'return=minimal',
-      },
+      headers: buildSupabaseEdgeHeaders(cfg.key, { Prefer: 'return=minimal' }),
       body: JSON.stringify(buildAuditRow(entry)),
       signal: controller.signal,
     });
@@ -235,7 +230,7 @@ export async function handleAdminAuditLogRoute(
     `&action_type=eq.${ADMIN_AUDIT_ACTION_TYPE}&order=created_at.desc&limit=${limit}`;
   try {
     const res = await fetchImpl(`${cfg.url}/rest/v1/audit_logs?${query}`, {
-      headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}`, Accept: 'application/json' },
+      headers: buildSupabaseEdgeHeaders(cfg.key, { Accept: 'application/json' }),
     });
     if (!res.ok) {
       return jsonEdgeResponse(

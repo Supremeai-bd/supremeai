@@ -11,6 +11,7 @@
 
 import { Hono } from 'hono';
 import {
+  buildSupabaseEdgeHeaders,
   resolveUpstreamOrigin,
   timingSafeEqualStrings,
   verifyUpstreamSession,
@@ -371,11 +372,7 @@ async function listStoredPasskeysForOwner(
   const res = await fetchImpl(
     `${cfg.url}/rest/v1/user_passkeys?select=credential_id,user_id,role,public_key_spki,counter,device_name,created_at,last_used_at,revoked&revoked=eq.false&user_id=in.(${encodeURIComponent(inFilter)})&order=created_at.desc`,
     {
-      headers: {
-        apikey: cfg.key,
-        Authorization: `Bearer ${cfg.key}`,
-        Accept: 'application/json',
-      },
+      headers: buildSupabaseEdgeHeaders(cfg.key, { Accept: 'application/json' }),
     }
   );
   if (!res.ok) return [];
@@ -396,11 +393,7 @@ async function getStoredPasskeyByCredentialId(
   const res = await fetchImpl(
     `${cfg.url}/rest/v1/user_passkeys?select=credential_id,user_id,role,public_key_spki,counter,device_name,created_at,last_used_at,revoked&credential_id=eq.${encodeURIComponent(credentialId)}&revoked=eq.false&limit=1`,
     {
-      headers: {
-        apikey: cfg.key,
-        Authorization: `Bearer ${cfg.key}`,
-        Accept: 'application/json',
-      },
+      headers: buildSupabaseEdgeHeaders(cfg.key, { Accept: 'application/json' }),
     }
   );
   if (!res.ok) return null;
@@ -425,12 +418,9 @@ async function savePasskeyRow(
   }
   const res = await fetchImpl(`${cfg.url}/rest/v1/user_passkeys?on_conflict=credential_id`, {
     method: 'POST',
-    headers: {
-      apikey: cfg.key,
-      Authorization: `Bearer ${cfg.key}`,
-      'Content-Type': 'application/json',
+    headers: buildSupabaseEdgeHeaders(cfg.key, {
       Prefer: 'resolution=merge-duplicates,return=representation',
-    },
+    }),
     body: JSON.stringify(row),
   });
   return res.ok;
@@ -673,16 +663,11 @@ export function createPasskeyRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
       .join(',');
     const res = await fetchImpl(
       `${cfg.url}/rest/v1/user_passkeys?credential_id=eq.${encodeURIComponent(credentialId)}&user_id=in.(${encodeURIComponent(inOwners)})`,
-      {
-        method: 'PATCH',
-        headers: {
-          apikey: cfg.key,
-          Authorization: `Bearer ${cfg.key}`,
-          'Content-Type': 'application/json',
-          Prefer: 'return=representation',
-        },
-        body: JSON.stringify({ revoked: true }),
-      }
+        {
+          method: 'PATCH',
+          headers: buildSupabaseEdgeHeaders(cfg.key, { Prefer: 'return=representation' }),
+          body: JSON.stringify({ revoked: true }),
+        }
     );
     if (!res.ok) {
       return c.json({ detail: 'Failed to revoke passkey.' }, 502);
@@ -707,11 +692,7 @@ export function createPasskeyRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
           const userRes = await fetchImpl(
             `${cfg.url}/rest/v1/users?select=id&email=eq.${encodeURIComponent(cleanEmail)}&limit=1`,
             {
-              headers: {
-                apikey: cfg.key,
-                Authorization: `Bearer ${cfg.key}`,
-                Accept: 'application/json',
-              },
+              headers: buildSupabaseEdgeHeaders(cfg.key, { Accept: 'application/json' }),
             }
           );
           if (userRes.ok) {

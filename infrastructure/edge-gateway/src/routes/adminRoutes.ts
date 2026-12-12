@@ -1,6 +1,7 @@
 import {
   PagesContext,
   applyCorsHeaders,
+  buildSupabaseEdgeHeaders,
   handleCorsPreflight,
   jsonEdgeResponse,
   resolveUpstreamOrigin,
@@ -262,11 +263,7 @@ async function handleAdminRequest(
       try {
         const rpcRes = await fetchImpl(`${supa.url}/rest/v1/rpc/admin_get_schema_parity`, {
           method: 'POST',
-          headers: {
-            apikey: supa.key,
-            Authorization: `Bearer ${supa.key}`,
-            'Content-Type': 'application/json',
-          },
+          headers: buildSupabaseEdgeHeaders(supa.key),
           body: '{}',
         });
         if (rpcRes.ok) {
