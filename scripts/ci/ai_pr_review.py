@@ -49,7 +49,7 @@ RECOMMENDATIONS = ("MERGE", "REVIEW", "CHANGES", "CLOSE")
 STRICTNESS = {name: rank for rank, name in enumerate(RECOMMENDATIONS)}
 DEFAULT_POLICY: dict[str, Any] = {
     "enabled": True,
-    "max_diff_chars": 60000,
+    "max_diff_chars": 100000,  # বাংলা (fix F): PR diff সীমা (Living Protocol 9) — rules.yml-এর সাথে এক
     "max_body_chars": 3000,
     "max_files_listed": 150,
     "max_llm_attempts": 8,
