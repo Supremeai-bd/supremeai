@@ -7387,11 +7387,12 @@ index 0000000..6835bfe
 +}
 diff --git a/src/components/workspace/browser/BrowserVaultDrawer.tsx b/src/components/workspace/browser/BrowserVaultDrawer.tsx
 new file mode 100644
-index 0000000..5adf5f9
+index 0000000..20f4873
 --- /dev/null
 +++ b/src/components/workspace/browser/BrowserVaultDrawer.tsx
-@@ -0,0 +1,292 @@
-+import { Plus, X, ShieldCheck, KeyRound, Trash2, Download, Upload, Cookie } from 'lucide-react';
+@@ -0,0 +1,271 @@
++import { Plus, X, ShieldCheck, KeyRound, Download, Upload, Cookie } from 'lucide-react';
++import { BrowserVaultEntryRow } from './BrowserVaultEntryRow';
 +import { extractVaultDomain } from '../../../services/browserVaultService';
 +import type { useBrowserTabController } from '../tabKit/useBrowserTabController';
 +type BrowserCtl = ReturnType<typeof useBrowserTabController>;
@@ -7584,21 +7585,17 @@ index 0000000..5adf5f9
 +                      browserUrl && extractVaultDomain(browserUrl) === entry.domain
 +                    );
 +                    return (
-+                      <div
++                      <BrowserVaultEntryRow
 +                        key={entry.id}
-+                        className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs"
-+                      >
-+                        <div className="min-w-0 flex-1 flex items-center gap-2">
-+                          <KeyRound className="w-3.5 h-3.5 text-cyan-500 shrink-0" />
-+                          <span className="font-mono text-[11px] font-semibold text-slate-800 dark:text-slate-100 truncate">
-+                            {entry.domain}
-+                          </span>
++                        icon={<KeyRound className="w-3.5 h-3.5 text-cyan-500 shrink-0" />}
++                        domain={entry.domain}
++                        detail={
 +                          <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
 +                            {entry.usernameHint}
 +                          </span>
-+                        </div>
-+                        <div className="flex items-center gap-1 shrink-0">
-+                          {isCurrentSite && (
++                        }
++                        action={
++                          isCurrentSite ? (
 +                            <button
 +                              type="button"
 +                              onClick={() => handleAutofillCredentials(entry.id)}
@@ -7606,18 +7603,11 @@ index 0000000..5adf5f9
 +                            >
 +                              {t.wsAutofillBtn}
 +                            </button>
-+                          )}
-+                          <button
-+                            type="button"
-+                            onClick={() => handleDeleteVaultEntry(entry.id)}
-+                            title={t.wsVaultRemoveCredBtn}
-+                            aria-label={t.wsVaultRemoveCredBtn}
-+                            className="p-1 rounded-md text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
-+                          >
-+                            <Trash2 className="w-3.5 h-3.5" />
-+                          </button>
-+                        </div>
-+                      </div>
++                          ) : null
++                        }
++                        onDelete={() => handleDeleteVaultEntry(entry.id)}
++                        deleteLabel={t.wsVaultRemoveCredBtn}
++                      />
 +                    );
 +                  })}
 +                </div>
@@ -7636,20 +7626,16 @@ index 0000000..5adf5f9
 +                  {savedCookieSessions.map((entry) => {
 +                    const isSessionBound = browserActiveVaultId === entry.id;
 +                    return (
-+                      <div
++                      <BrowserVaultEntryRow
 +                        key={entry.id}
-+                        className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs"
-+                      >
-+                        <div className="min-w-0 flex-1 flex items-center gap-2">
-+                          <Cookie className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-+                          <span className="font-mono text-[11px] font-semibold text-slate-800 dark:text-slate-100 truncate">
-+                            {entry.domain}
-+                          </span>
++                        icon={<Cookie className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
++                        domain={entry.domain}
++                        detail={
 +                          <span className="font-mono text-[10px] text-slate-400 tabular-nums">
 +                            {entry.cookieCount ?? 1} cookies
 +                          </span>
-+                        </div>
-+                        <div className="flex items-center gap-1 shrink-0">
++                        }
++                        action={
 +                          <button
 +                            type="button"
 +                            onClick={() => handleToggleSessionBinding(entry)}
@@ -7661,17 +7647,10 @@ index 0000000..5adf5f9
 +                          >
 +                            {isSessionBound ? t.wsVaultActiveSessionBadge : t.wsVaultApplySession}
 +                          </button>
-+                          <button
-+                            type="button"
-+                            onClick={() => handleDeleteVaultEntry(entry.id)}
-+                            title={t.wsVaultRemoveCredBtn}
-+                            aria-label={t.wsVaultRemoveCredBtn}
-+                            className="p-1 rounded-md text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
-+                          >
-+                            <Trash2 className="w-3.5 h-3.5" />
-+                          </button>
-+                        </div>
-+                      </div>
++                        }
++                        onDelete={() => handleDeleteVaultEntry(entry.id)}
++                        deleteLabel={t.wsVaultRemoveCredBtn}
++                      />
 +                    );
 +                  })}
 +                </div>
@@ -7681,6 +7660,56 @@ index 0000000..5adf5f9
 +        </div>
 +      )}
 +    </>
++  );
++}
+diff --git a/src/components/workspace/browser/BrowserVaultEntryRow.tsx b/src/components/workspace/browser/BrowserVaultEntryRow.tsx
+new file mode 100644
+index 0000000..c078496
+--- /dev/null
++++ b/src/components/workspace/browser/BrowserVaultEntryRow.tsx
+@@ -0,0 +1,44 @@
++import type { ReactNode } from 'react';
++import { Trash2 } from 'lucide-react';
++
++type BrowserVaultEntryRowProps = {
++  icon: ReactNode;
++  domain: string;
++  detail: ReactNode;
++  action: ReactNode;
++  onDelete: () => void;
++  deleteLabel: string;
++};
++
++export function BrowserVaultEntryRow({
++  icon,
++  domain,
++  detail,
++  action,
++  onDelete,
++  deleteLabel,
++}: BrowserVaultEntryRowProps) {
++  return (
++    <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs">
++      <div className="min-w-0 flex-1 flex items-center gap-2">
++        {icon}
++        <span className="font-mono text-[11px] font-semibold text-slate-800 dark:text-slate-100 truncate">
++          {domain}
++        </span>
++        {detail}
++      </div>
++      <div className="flex items-center gap-1 shrink-0">
++        {action}
++        <button
++          type="button"
++          onClick={onDelete}
++          title={deleteLabel}
++          aria-label={deleteLabel}
++          className="p-1 rounded-md text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
++        >
++          <Trash2 className="w-3.5 h-3.5" />
++        </button>
++      </div>
++    </div>
 +  );
 +}
 diff --git a/src/components/workspace/browser/BrowserViewport.tsx b/src/components/workspace/browser/BrowserViewport.tsx
@@ -8812,11 +8841,14 @@ index 0000000..a289ee5
 +}
 diff --git a/src/components/workspace/graph/GraphBuilder.tsx b/src/components/workspace/graph/GraphBuilder.tsx
 new file mode 100644
-index 0000000..74d2f72
+index 0000000..355ea3d
 --- /dev/null
 +++ b/src/components/workspace/graph/GraphBuilder.tsx
-@@ -0,0 +1,153 @@
-+import { ArrowRight, X } from 'lucide-react';
+@@ -0,0 +1,144 @@
++import { ArrowRight } from 'lucide-react';
++import { GraphBuilderActions } from './GraphBuilderActions';
++import { GraphBuilderTextInput } from './GraphBuilderTextInput';
++import { GraphBuilderNodeSelect } from './GraphBuilderNodeSelect';
 +import type { useGraphTabModel } from '../tabKit/useGraphTabModel';
 +type GraphCtl = ReturnType<typeof useGraphTabModel>;
 +
@@ -8851,35 +8883,31 @@ index 0000000..74d2f72
 +          onSubmit={handleAddNode}
 +          className="px-3 py-2 border-b border-slate-800 bg-slate-900/95 flex flex-wrap items-center gap-2 text-xs"
 +        >
-+          <input
-+            type="text"
-+            value={newNodeLabel}
-+            onChange={(e) => setNewNodeLabel(e.target.value)}
-+            placeholder={t.wsGraphNodeLabelPlaceholder}
-+            autoFocus
-+            className="flex-1 min-w-[150px] max-w-xs bg-slate-950 border border-slate-700 rounded px-2.5 py-1 text-xs text-white outline-none focus:border-cyan-500"
++          {[
++            {
++              value: newNodeLabel,
++              onChange: setNewNodeLabel,
++              placeholder: t.wsGraphNodeLabelPlaceholder,
++              className:
++                'flex-1 min-w-[150px] max-w-xs bg-slate-950 border border-slate-700 rounded px-2.5 py-1 text-xs text-white outline-none focus:border-cyan-500',
++              autoFocus: true,
++            },
++            {
++              value: newNodeCategory,
++              onChange: setNewNodeCategory,
++              placeholder: t.wsGraphCategoryPlaceholder,
++              className:
++                'w-36 bg-slate-950 border border-slate-700 rounded px-2.5 py-1 text-xs text-white outline-none focus:border-cyan-500',
++              autoFocus: false,
++            },
++          ].map((field) => (
++            <GraphBuilderTextInput key={field.placeholder} {...field} />
++          ))}
++          <GraphBuilderActions
++            addLabel={t.addBtn}
++            cancelLabel={t.cancelBtn}
++            onClose={() => setActivePanel('none')}
 +          />
-+          <input
-+            type="text"
-+            value={newNodeCategory}
-+            onChange={(e) => setNewNodeCategory(e.target.value)}
-+            placeholder={t.wsGraphCategoryPlaceholder}
-+            className="w-36 bg-slate-950 border border-slate-700 rounded px-2.5 py-1 text-xs text-white outline-none focus:border-cyan-500"
-+          />
-+          <button
-+            type="submit"
-+            className="px-3 py-1 rounded bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold cursor-pointer"
-+          >
-+            {t.addBtn}
-+          </button>
-+          <button
-+            type="button"
-+            onClick={() => setActivePanel('none')}
-+            className="p-1 text-slate-400 hover:text-slate-200 cursor-pointer"
-+            aria-label={t.cancelBtn}
-+          >
-+            <X className="w-3.5 h-3.5" />
-+          </button>
 +        </form>
 +      )}
 +
@@ -8888,18 +8916,20 @@ index 0000000..74d2f72
 +          onSubmit={handleAddEdge}
 +          className="px-3 py-2 border-b border-slate-800 bg-slate-900/95 flex flex-wrap items-center gap-2 text-xs"
 +        >
-+          <select
-+            value={edgeSourceId}
-+            onChange={(e) => setEdgeSourceId(e.target.value)}
-+            aria-label={t.wsGraphEdgeSource}
-+            className="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-slate-100"
-+          >
-+            {customGraph.nodes.map((n) => (
-+              <option key={n.id} value={n.id}>
-+                {n.data.label}
-+              </option>
-+            ))}
-+          </select>
++          {[
++            {
++              value: edgeSourceId,
++              onChange: setEdgeSourceId,
++              ariaLabel: t.wsGraphEdgeSource,
++            },
++            {
++              value: edgeTargetId,
++              onChange: setEdgeTargetId,
++              ariaLabel: t.wsGraphEdgeTarget,
++            },
++          ].map((field) => (
++            <GraphBuilderNodeSelect key={field.ariaLabel} nodes={customGraph.nodes} {...field} />
++          ))}
 +          <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
 +          <select
 +            value={edgeTargetId}
@@ -8913,27 +8943,17 @@ index 0000000..74d2f72
 +              </option>
 +            ))}
 +          </select>
-+          <input
-+            type="text"
++          <GraphBuilderTextInput
 +            value={edgeLabel}
-+            onChange={(e) => setEdgeLabel(e.target.value)}
++            onChange={setEdgeLabel}
 +            placeholder={t.wsGraphEdgeLabelPlaceholder}
 +            className="w-40 bg-slate-950 border border-slate-700 rounded px-2.5 py-1 text-xs text-white outline-none focus:border-cyan-500"
 +          />
-+          <button
-+            type="submit"
-+            className="px-3 py-1 rounded bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold cursor-pointer"
-+          >
-+            {t.addBtn}
-+          </button>
-+          <button
-+            type="button"
-+            onClick={() => setActivePanel('none')}
-+            className="p-1 text-slate-400 hover:text-slate-200 cursor-pointer"
-+            aria-label={t.cancelBtn}
-+          >
-+            <X className="w-3.5 h-3.5" />
-+          </button>
++          <GraphBuilderActions
++            addLabel={t.addBtn}
++            cancelLabel={t.cancelBtn}
++            onClose={() => setActivePanel('none')}
++          />
 +        </form>
 +      )}
 +
@@ -8967,6 +8987,108 @@ index 0000000..74d2f72
 +        </form>
 +      )}
 +    </>
++  );
++}
+diff --git a/src/components/workspace/graph/GraphBuilderActions.tsx b/src/components/workspace/graph/GraphBuilderActions.tsx
+new file mode 100644
+index 0000000..f5a6978
+--- /dev/null
++++ b/src/components/workspace/graph/GraphBuilderActions.tsx
+@@ -0,0 +1,28 @@
++import { X } from 'lucide-react';
++
++type GraphBuilderActionsProps = {
++  addLabel: string;
++  cancelLabel: string;
++  onClose: () => void;
++};
++
++export function GraphBuilderActions({ addLabel, cancelLabel, onClose }: GraphBuilderActionsProps) {
++  return (
++    <>
++      <button
++        type="submit"
++        className="px-3 py-1 rounded bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold cursor-pointer"
++      >
++        {addLabel}
++      </button>
++      <button
++        type="button"
++        onClick={onClose}
++        className="p-1 text-slate-400 hover:text-slate-200 cursor-pointer"
++        aria-label={cancelLabel}
++      >
++        <X className="w-3.5 h-3.5" />
++      </button>
++    </>
++  );
++}
+diff --git a/src/components/workspace/graph/GraphBuilderNodeSelect.tsx b/src/components/workspace/graph/GraphBuilderNodeSelect.tsx
+new file mode 100644
+index 0000000..ac48a3d
+--- /dev/null
++++ b/src/components/workspace/graph/GraphBuilderNodeSelect.tsx
+@@ -0,0 +1,30 @@
++import type { GraphNode } from '../../../services/graphService';
++
++type GraphBuilderNodeSelectProps = {
++  nodes: GraphNode[];
++  value: string;
++  onChange: (value: string) => void;
++  ariaLabel: string;
++};
++
++export function GraphBuilderNodeSelect({
++  nodes,
++  value,
++  onChange,
++  ariaLabel,
++}: GraphBuilderNodeSelectProps) {
++  return (
++    <select
++      value={value}
++      onChange={(event) => onChange(event.target.value)}
++      aria-label={ariaLabel}
++      className="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs text-slate-100"
++    >
++      {nodes.map((node) => (
++        <option key={node.id} value={node.id}>
++          {node.data.label}
++        </option>
++      ))}
++    </select>
++  );
++}
+diff --git a/src/components/workspace/graph/GraphBuilderTextInput.tsx b/src/components/workspace/graph/GraphBuilderTextInput.tsx
+new file mode 100644
+index 0000000..f8eac78
+--- /dev/null
++++ b/src/components/workspace/graph/GraphBuilderTextInput.tsx
+@@ -0,0 +1,26 @@
++type GraphBuilderTextInputProps = {
++  value: string;
++  onChange: (value: string) => void;
++  placeholder: string;
++  className: string;
++  autoFocus?: boolean;
++};
++
++export function GraphBuilderTextInput({
++  value,
++  onChange,
++  placeholder,
++  className,
++  autoFocus = false,
++}: GraphBuilderTextInputProps) {
++  return (
++    <input
++      type="text"
++      value={value}
++      onChange={(event) => onChange(event.target.value)}
++      placeholder={placeholder}
++      autoFocus={autoFocus}
++      className={className}
++    />
 +  );
 +}
 diff --git a/src/components/workspace/graph/GraphCanvas.tsx b/src/components/workspace/graph/GraphCanvas.tsx
@@ -9547,10 +9669,10 @@ index 0000000..97369ae
 +}
 diff --git a/src/components/workspace/preview/PreviewBody.tsx b/src/components/workspace/preview/PreviewBody.tsx
 new file mode 100644
-index 0000000..17d757d
+index 0000000..b71e5c7
 --- /dev/null
 +++ b/src/components/workspace/preview/PreviewBody.tsx
-@@ -0,0 +1,398 @@
+@@ -0,0 +1,381 @@
 +import {
 +  Monitor,
 +  ExternalLink,
@@ -9573,6 +9695,7 @@ index 0000000..17d757d
 +
 +export function PreviewBody({ ctl }: { ctl: PreviewCtl }) {
 +  const {
++    handlePreviewFrameLoad,
 +    previewCode,
 +    previewLang,
 +    viewportDevice,
@@ -9898,16 +10021,7 @@ index 0000000..17d757d
 +                key={previewRefreshKey}
 +                title="SupremeAI Mobile Preview Sandbox"
 +                srcDoc={srcDoc}
-+                onLoad={() => {
-+                  iframeRef.current?.contentWindow?.postMessage(
-+                    {
-+                      channel: 'supremeai-preview-host',
-+                      type: 'set-inspector',
-+                      enabled: inspectorActive,
-+                    },
-+                    '*'
-+                  );
-+                }}
++                onLoad={handlePreviewFrameLoad}
 +                sandbox="allow-scripts allow-forms allow-modals"
 +                className="w-full h-full border-0"
 +              />
@@ -9919,16 +10033,7 @@ index 0000000..17d757d
 +                key={previewRefreshKey}
 +                title="SupremeAI Live Preview Sandbox"
 +                srcDoc={srcDoc}
-+                onLoad={() => {
-+                  iframeRef.current?.contentWindow?.postMessage(
-+                    {
-+                      channel: 'supremeai-preview-host',
-+                      type: 'set-inspector',
-+                      enabled: inspectorActive,
-+                    },
-+                    '*'
-+                  );
-+                }}
++                onLoad={handlePreviewFrameLoad}
 +                sandbox="allow-scripts allow-forms allow-modals"
 +                className="w-full h-full border-0"
 +              />
@@ -10873,11 +10978,12 @@ index 0000000..35bd0b0
 +}
 diff --git a/src/components/workspace/tabKit/codeScratchpad.ts b/src/components/workspace/tabKit/codeScratchpad.ts
 new file mode 100644
-index 0000000..b22a34b
+index 0000000..f51c840
 --- /dev/null
 +++ b/src/components/workspace/tabKit/codeScratchpad.ts
-@@ -0,0 +1,256 @@
+@@ -0,0 +1,247 @@
 +import { safeStorage } from '../../../utils/safeStorage';
++import { loadStoredArray } from './storage';
 +
 +export interface LocalScratchpadFile {
 +  id: string;
@@ -10992,21 +11098,11 @@ index 0000000..b22a34b
 +}
 +
 +export function loadLocalScratchpadFiles(): LocalScratchpadFile[] {
-+  try {
-+    const raw = safeStorage.getItem(CODE_SCRATCHPAD_STORAGE_KEY);
-+    if (!raw) return [];
-+    const parsed = JSON.parse(raw);
-+    if (!Array.isArray(parsed)) return [];
-+    return parsed.filter(
-+      (f): f is LocalScratchpadFile =>
-+        Boolean(f) &&
-+        typeof f.id === 'string' &&
-+        typeof f.name === 'string' &&
-+        typeof f.content === 'string'
-+    );
-+  } catch {
-+    return [];
-+  }
++  return loadStoredArray<LocalScratchpadFile>(CODE_SCRATCHPAD_STORAGE_KEY, [
++    'id',
++    'name',
++    'content',
++  ]);
 +}
 +
 +export function createLocalScratchpadFile(
@@ -11661,11 +11757,12 @@ index 0000000..aadf50f
 +}
 diff --git a/src/components/workspace/tabKit/sandboxRuntime.ts b/src/components/workspace/tabKit/sandboxRuntime.ts
 new file mode 100644
-index 0000000..cb6fd79
+index 0000000..cfe36f2
 --- /dev/null
 +++ b/src/components/workspace/tabKit/sandboxRuntime.ts
-@@ -0,0 +1,426 @@
+@@ -0,0 +1,413 @@
 +import { safeStorage } from '../../../utils/safeStorage';
++import { loadStoredArray } from './storage';
 +import { applyRuntimeCspNonceToHtml, transpileForPreview } from '../../../utils/cspPreviewCompiler';
 +import { transformCodeForBrowserPreview } from '../../../utils/previewCodeTransform';
 +import { EXTERNAL_URLS } from '../../../config/externalUrls';
@@ -11692,21 +11789,7 @@ index 0000000..cb6fd79
 +export const SANDBOX_TIMEOUT_MS = 4500;
 +
 +export function loadSavedSandboxSnippets(): SavedSandboxSnippet[] {
-+  try {
-+    const raw = safeStorage.getItem(SANDBOX_SNIPPETS_STORAGE_KEY);
-+    if (!raw) return [];
-+    const parsed = JSON.parse(raw);
-+    if (!Array.isArray(parsed)) return [];
-+    return parsed.filter(
-+      (s): s is SavedSandboxSnippet =>
-+        Boolean(s) &&
-+        typeof s.id === 'string' &&
-+        typeof s.name === 'string' &&
-+        typeof s.code === 'string'
-+    );
-+  } catch {
-+    return [];
-+  }
++  return loadStoredArray<SavedSandboxSnippet>(SANDBOX_SNIPPETS_STORAGE_KEY, ['id', 'name', 'code']);
 +}
 +
 +export function saveSandboxSnippet(
@@ -12091,12 +12174,38 @@ index 0000000..cb6fd79
 +</body>
 +</html>`;
 +}
+diff --git a/src/components/workspace/tabKit/storage.ts b/src/components/workspace/tabKit/storage.ts
+new file mode 100644
+index 0000000..408461a
+--- /dev/null
++++ b/src/components/workspace/tabKit/storage.ts
+@@ -0,0 +1,20 @@
++import { safeStorage } from '../../../utils/safeStorage';
++
++export function loadStoredArray<T>(key: string, requiredStringKeys: readonly string[]): T[] {
++  try {
++    const raw = safeStorage.getItem(key);
++    if (!raw) return [];
++    const parsed: unknown = JSON.parse(raw);
++    if (!Array.isArray(parsed)) return [];
++    return parsed.filter(
++      (value): value is Record<string, unknown> =>
++        Boolean(value) &&
++        typeof value === 'object' &&
++        requiredStringKeys.every(
++          (key) => typeof (value as Record<string, unknown>)[key] === 'string'
++        )
++    ) as T[];
++  } catch {
++    return [];
++  }
++}
 diff --git a/src/components/workspace/tabKit/useBrowserTabController.ts b/src/components/workspace/tabKit/useBrowserTabController.ts
 new file mode 100644
-index 0000000..4faf59e
+index 0000000..eab9aca
 --- /dev/null
 +++ b/src/components/workspace/tabKit/useBrowserTabController.ts
-@@ -0,0 +1,792 @@
+@@ -0,0 +1,749 @@
 +import React, { useState, useEffect, useRef } from 'react';
 +import { useWorkspaceStore } from '../../../stores/useWorkspaceStore';
 +import { toast } from '../../../stores/useToastStore';
@@ -12135,40 +12244,28 @@ index 0000000..4faf59e
 +} from './browserBookmarks';
 +
 +export function useBrowserTabController() {
++  const browserWorkspaceState = useWorkspaceStore();
 +  const {
-+    browserTabs,
 +    activeBrowserTabId,
 +    browserUrl,
 +    browserTitle,
 +    browserStatus,
 +    browserHtml,
-+    browserError,
-+    browserLatencyMs,
 +    browserStatusCode,
 +    browserTextPreview,
 +    browserHistoryStack,
 +    browserHistoryIndex,
 +    browserCapturedCookies,
 +    browserActiveVaultId,
-+    browserViewportDevice,
-+    mobileOrientation,
 +    useHomeTunnel,
-+    createBrowserTab,
-+    switchBrowserTab,
-+    closeBrowserTab,
 +    navigateBrowser,
 +    submitBrowserForm,
 +    executeBrowserProxyRpc,
 +    executeBrowserProxyStream,
-+    browserBack,
-+    browserForward,
 +    refreshBrowser,
-+    resetBrowserHome,
 +    setBrowserActiveVaultId,
-+    setBrowserViewportDevice,
-+    toggleMobileOrientation,
 +    setUseHomeTunnel,
-+  } = useWorkspaceStore();
++  } = browserWorkspaceState;
 +
 +  const { t } = useI18n();
 +  const [urlInput, setUrlInput] = useState(browserUrl);
@@ -12770,38 +12867,7 @@ index 0000000..4faf59e
 +  };
 +
 +  return {
-+    browserTabs,
-+    activeBrowserTabId,
-+    browserUrl,
-+    browserTitle,
-+    browserStatus,
-+    browserHtml,
-+    browserError,
-+    browserLatencyMs,
-+    browserStatusCode,
-+    browserTextPreview,
-+    browserHistoryStack,
-+    browserHistoryIndex,
-+    browserCapturedCookies,
-+    browserActiveVaultId,
-+    browserViewportDevice,
-+    mobileOrientation,
-+    useHomeTunnel,
-+    createBrowserTab,
-+    switchBrowserTab,
-+    closeBrowserTab,
-+    navigateBrowser,
-+    submitBrowserForm,
-+    executeBrowserProxyRpc,
-+    executeBrowserProxyStream,
-+    browserBack,
-+    browserForward,
-+    refreshBrowser,
-+    resetBrowserHome,
-+    setBrowserActiveVaultId,
-+    setBrowserViewportDevice,
-+    toggleMobileOrientation,
-+    setUseHomeTunnel,
++    ...browserWorkspaceState,
 +    t,
 +    urlInput,
 +    setUrlInput,
@@ -13902,10 +13968,10 @@ index 0000000..62f7b08
 +}
 diff --git a/src/components/workspace/tabKit/usePreviewRenderer.ts b/src/components/workspace/tabKit/usePreviewRenderer.ts
 new file mode 100644
-index 0000000..63959e9
+index 0000000..52685b8
 --- /dev/null
 +++ b/src/components/workspace/tabKit/usePreviewRenderer.ts
-@@ -0,0 +1,426 @@
+@@ -0,0 +1,438 @@
 +import { useMemo, useState, useRef, useEffect } from 'react';
 +import { useWorkspaceStore } from '../../../stores/useWorkspaceStore';
 +import { useChatStore } from '../../../stores/useChatStore';
@@ -14255,7 +14321,19 @@ index 0000000..63959e9
 +    });
 +  };
 +
++  const handlePreviewFrameLoad = () => {
++    iframeRef.current?.contentWindow?.postMessage(
++      {
++        channel: 'supremeai-preview-host',
++        type: 'set-inspector',
++        enabled: inspectorActive,
++      },
++      '*'
++    );
++  };
++
 +  return {
++    handlePreviewFrameLoad,
 +    previewCode,
 +    previewLang,
 +    previewTitle,
