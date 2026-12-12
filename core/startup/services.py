@@ -3,7 +3,7 @@ import os
 
 from core.cache.redis_manager import redis_manager
 from core.config import settings
-from core.config_cache import config_cache
+from core.cache.config_cache import config_cache
 from core.maintenance_pipeline import maintenance_pipeline
 from core.messaging.event_bus import ErrorContext, ErrorEvent, error_event_bus
 from core.monitoring.logging_config import logger
@@ -144,7 +144,7 @@ async def initialize_independent_services(app):
                     context={"fallback": "DEFAULT_CONFIGS"},
                 )
             )
-            from core.config_cache import DEFAULT_CONFIGS
+            from core.cache.config_cache import DEFAULT_CONFIGS
 
             config_cache._cache = dict(DEFAULT_CONFIGS)
 
