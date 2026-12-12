@@ -919,7 +919,7 @@ def test_pipeline_wires_admin_precheck_queue_advance_and_bundle():
     assert ids.index("admin-precheck") < ids.index("queue-check")
     pre = steps[ids.index("admin-precheck")]
     assert pre["env"]["GH_TOKEN"] == "${{ github.token }}" and "owner_approval.py precheck" in pre["run"]
-    assert "head.repo.full_name == github.repository" in pre["if"]
+    assert "pr_same_repo == 'true'" in pre["if"]
     check = steps[ids.index("queue-check")]
     assert check["env"]["ADMIN_HELD"] == "${{ steps.admin-precheck.outputs.held }}"
     assert check["run"].index("ADMIN_HELD") < check["run"].index("--check-pr")
@@ -1055,8 +1055,8 @@ def test_queue_check_passes_event_action_through_env_not_shell_interpolation():
 
     jobs = unified_jobs()
     step = next(s for s in jobs["resolve-execution-tier"]["steps"] if s.get("id") == "queue-check")
-    assert step["if"] == "github.event_name == 'pull_request'"
-    assert step["env"]["EVENT_ACTION"] == "${{ github.event.action }}"
+    assert step["if"] == "steps.pr-ctx.outputs.is_pr == 'true'"
+    assert step["env"]["EVENT_ACTION"] == "${{ steps.pr-ctx.outputs.pr_action }}"
     assert "${{" not in step["run"]
     assert '[ "${EVENT_ACTION:-}" = "synchronize" ] && [ "$CAN_LABEL" = true ]' in step["run"]
     # বাংলা (#2075/C1): cleanup এখন canonical script-এর flag; inline label-mutation নেই।

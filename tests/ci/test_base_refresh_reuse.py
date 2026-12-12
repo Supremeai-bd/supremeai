@@ -433,7 +433,7 @@ def jobs():
 def test_reuse_gate_runs_only_for_eligible_synchronize_and_skips_only_heavy_and_codeql(jobs):
     resolve = jobs["resolve-execution-tier"]
     step = next(s for s in resolve["steps"] if s.get("id") == "base-refresh")
-    assert "github.event.action == 'synchronize'" in step["if"]
+    assert "steps.pr-ctx.outputs.pr_action == 'synchronize'" in step["if"]
     assert "steps.queue-check.outputs.eligible == 'true'" in step["if"]
     assert "recovery_mode != 'true'" in step["if"]
     assert "base_refresh_reuse.py" in step["run"] and "|| echo 'reuse_mode=false'" in step["run"]
@@ -516,7 +516,7 @@ def test_decide_mixed_or_unprovable_mirror_pr_is_not_mirror_only(files, changed)
 
 def test_reuse_gate_also_tries_mirror_branches_on_their_first_run(jobs):
     step = next(s for s in jobs["resolve-execution-tier"]["steps"] if s.get("id") == "base-refresh")
-    assert "startsWith(github.event.pull_request.head.ref, 'mirror/')" in step["if"]
+    assert "startsWith(steps.pr-ctx.outputs.pr_head_ref, 'mirror/')" in step["if"]
     fast = jobs["fast-gate"]["steps"]
     mirror = next(s for s in fast if s.get("name") == "Mirror-content tests (reuse lane)")
     assert mirror["if"] == "needs.resolve-execution-tier.outputs.reuse_mode == 'true'"

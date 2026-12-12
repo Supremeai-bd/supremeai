@@ -103,7 +103,7 @@ def test_guard_runs_in_resolve_execution_tier_before_heavy_with_a_rollout_bridge
     idx = next(i for i, n in enumerate(names) if "Cancel a superseded run" in n)
     step = steps[idx]
     assert idx < names.index("Tier 1 — Admin-approval precheck (API diff only, no PR code)")
-    assert step["continue-on-error"] is True and "pull_request" in step["if"]
+    assert step["continue-on-error"] is True and "is_pr == 'true'" in step["if"]
     assert "[ -f scripts/ci/superseded_run_guard.py ]" in step["run"] and "$GITHUB_RUN_ID" in step["run"]
     assert "resolve-execution-tier" in jobs["render-heavy-gate-fallback"]["needs"]
 

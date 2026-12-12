@@ -105,4 +105,4 @@ def test_landing_records_the_tested_tree_before_merging():
     assert upload["with"]["name"] == "verified-tree-${{ steps.tested-tree.outputs.tree }}"
     assert upload.get("continue-on-error") is True  # বাংলা: প্রমাণ না থাকলে push-এ gate চলে — merge আটকায় না
     resolve = steps[names.index("Resolve the tested merge tree")]
-    assert resolve["env"]["TESTED_MERGE_SHA"] == "${{ github.sha }}"
+    assert resolve["env"]["TESTED_MERGE_SHA"] == "${{ needs.resolve-execution-tier.outputs.tested_sha }}"
