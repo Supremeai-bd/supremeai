@@ -164,6 +164,8 @@ jobs:
       reuse_mode: ${{ steps.base-refresh.outputs.reuse_mode }}
       deploy_config_changed: ${{ steps.deploy-paths.outputs.changed || 'true' }}
       verified_tree: ${{ steps.verified-tree.outputs.verified_tree || 'false' }}
+      # বাংলা (#2220 ধাপ ১): admin PR শুরুতেই hold — তখন শুধু 🤖 AI review চলে, heavy CI নয়।
+      admin_held: ${{ steps.admin-precheck.outputs.held || 'false' }}
     steps:
       # Use privileged runner-list access only for trusted main verification,
       # not for a pull request or release planning.
@@ -205,10 +207,10 @@ jobs:
           fi
       - name: Tier 1 — Admin-approval precheck (API diff only, no PR code)
         id: admin-precheck
-        # বাংলা: PR আসামাত্র landing guard-এর একই admin SSOT দিয়ে যাচাই — কিন্তু শুরুতে আর hold নয়
-        # (মালিকের নিয়ম ২০২৬-১২-০৭): admin PR-ও full CI + 🤖 AI review পায়, তারপর landing OWNER_REVIEW
-        # দিলে `owner-review-hold` hold করে। held=true শুধু যখন ঠিক এই head আগেই review-শেষে hold-এ
-        # (owner-এর অপেক্ষা); নতুন commit-এ পুরনো hold সরে। ব্যর্থতায় fail-closed (landing guard চূড়ান্ত)।
+        # বাংলা (মালিকের নিয়ম ২০২৬-১২-১২, #2220 — ১২-০৭-এর নিয়ম উল্টানো): PR আসামাত্র landing guard-এর একই
+        # admin SSOT। admin লাগলে আর Approve না থাকলে শুরুতেই hold (held=true → queue-check eligible=false →
+        # heavy CI/CodeQL নয়); শুধু সস্তা যাচাই (admin? merge conflict?) + 🤖 AI review। Approve-এর পর queue-তে
+        # ফিরে Rank-1 হলে একবারই full CI। ব্যর্থতায় fail-closed (landing guard চূড়ান্ত)।
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -419,6 +421,9 @@ jobs:
       contents: read
       pull-requests: read
       issues: read
+    # বাংলা (#2220): নতুন LLM-অনুমোদনের PR-own-diff ছাপ — `semantic-cache-record` তা PR-মন্তব্যে রাখে (এই job read-only)।
+    outputs:
+      semantic_cache_fp: ${{ steps.semantic-gate.outputs.semantic_cache_fp }}
     steps:
       # This runs before any candidate checkout or code executes in this job.
       # The verifier reads PR data via the API from the exact trusted base.
@@ -627,6 +632,7 @@ jobs:
         run: python3 scripts/ci/verify_decision_records.py --pr "${{ github.event.pull_request.number }}"
 
       - name: AI Semantic PR Verification Gate (High-Risk Enforcement)
+        id: semantic-gate
         if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -639,6 +645,42 @@ jobs:
           OPENAI_API_KEY: ${{ env.OPENAI_API_KEY || secrets.OPENAI_API_KEY }}
         working-directory: _verifier-base
         run: python3 scripts/ci/ai_semantic_pr_verifier.py --pr "${{ github.event.pull_request.number }}"
+
+  semantic-cache-record:
+    # বাংলা (#2220 ধাপ ১): semantic verifier নতুন করে LLM-অনুমোদন দিলে তার PR-own-diff ছাপ PR-মন্তব্যে
+    # (github-actions[bot]) — পরের রানে (main merge/rebase, একই patch) LLM আবার নয়। guardian read-only থাকে
+    # (vault secret সেখানে); এখানে secret নেই, PR-কোড নেই, শুধু issue-comment লেখা। advisory: ব্যর্থতা gate নয়।
+    name: "Record semantic verdict cache"
+    needs: [guardian-preflight]
+    if: >-
+      github.event_name == 'pull_request' && needs.guardian-preflight.result == 'success' &&
+      needs.guardian-preflight.outputs.semantic_cache_fp != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    continue-on-error: true
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: _verifier-base
+          sparse-checkout: scripts/ci/semantic_verdict_cache.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Store approved verdict fingerprint
+        working-directory: _verifier-base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CACHE_FP: ${{ needs.guardian-preflight.outputs.semantic_cache_fp }}
+        run: |
+          if [ ! -f scripts/ci/semantic_verdict_cache.py ]; then
+            echo "::notice::Trusted base predates semantic_verdict_cache.py (first rollout)."
+            exit 0
+          fi
+          python3 scripts/ci/semantic_verdict_cache.py store --pr "$PR_NUMBER" --fp "$CACHE_FP"
 
 
   fatal-gate:
@@ -1608,8 +1650,8 @@ jobs:
       needs.ai-evaluate-and-approve.outputs.decision == 'OWNER_REVIEW'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # বাংলা: hold শুধু AI review তৈরি হওয়ার পর — admin hold-মন্তব্যের সাথেই review পান (review skip/ফেল হলেও
-    # hold হয়: if-এ `!cancelled()` আছে, ai-pr-review-এর ফলের ওপর নির্ভর নয়)।
+    # বাংলা (#2220): সাধারণ admin PR এখন precheck-এই early hold পায় (তখন এই রানে landing পর্যন্ত যায় না); এই job
+    # শুধু fallback — full CI-র পরে trusted guard OWNER_REVIEW দিলে (যেমন advisor hold)। review skip হলেও hold হয়।
     needs: [ai-evaluate-and-approve, ai-pr-review]
     concurrency:
       group: owner-review-bundle
@@ -1989,7 +2031,7 @@ jobs:
     # সারাংশ কেউ পড়ে না। schedule/dispatch-এ আগের মতো সবসময় (দৈনিক warning ছবি)।
     if: always() && (!cancelled() || contains(needs.*.result, 'failure')) && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && (github.event_name != 'pull_request' || needs.resolve-execution-tier.outputs.queue_eligible == 'true') && ((github.event_name != 'pull_request' && github.event_name != 'push') || contains(needs.*.result, 'failure'))
     continue-on-error: true
-    needs: [resolve-execution-tier, ci-ops-sync, guardian-preflight, fatal-gate, fast-gate, runtime-readiness,
+    needs: [resolve-execution-tier, ci-ops-sync, guardian-preflight, semantic-cache-record, fatal-gate, fast-gate, runtime-readiness,
             render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback,
             render-heavy-gate-emergency, local-failure-cloud-rerun, cancel-on-tier1-fail,
             sync-needs-fix-on-heavy-fail, verify-pr, ai-evaluate-and-approve, owner-review-hold,
@@ -2340,13 +2382,14 @@ jobs:
   # =========================================================================
   ai-pr-review:
     name: "AI PR Review (advisory)"
-    # বাংলা: CI-র পরে — review-এ CI ফল থাকে (ফেল হলে fix না close, পাস হলে approve-পরামর্শ)। শুধু যে রানে
-    # CI সত্যিই চলেছে (queue_eligible); WAITING রানে LLM খরচ নয়। verify-pr skip (recovery) হলেও চলে।
-    needs: [resolve-execution-tier, verify-pr]
+    # বাংলা (মালিকের নিয়ম ২০২৬-১২-১২, #2220 ধাপ ১): শুধু admin লাগা PR-এ, আর শুরুতেই — precheck early hold
+    # দিলে (admin_held) সঙ্গে সঙ্গে; heavy CI-র অপেক্ষা নয় (তা Approve-এর পরে)। non-admin PR-এ LLM খরচ নেই।
+    # একই PR-diff-এ আবার LLM নয় (ai_pr_review-এর diff fingerprint cache)।
+    needs: [resolve-execution-tier]
     if: >-
       !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.draft == false &&
       github.event.pull_request.head.repo.full_name == github.repository && vars.AI_PR_REVIEW != 'off' &&
-      needs.resolve-execution-tier.outputs.queue_eligible == 'true'
+      needs.resolve-execution-tier.outputs.admin_held == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     permissions:
@@ -2381,7 +2424,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           CI_RUN_ID: ${{ github.run_id }}
-          CI_VERIFY_RESULT: ${{ needs.verify-pr.result }}
+          CI_VERIFY_RESULT: early
           GEMINI_API_KEY: ${{ env.GEMINI_API_KEY || secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ env.GROQ_API_KEY || secrets.GROQ_API_KEY }}
           OPENAI_API_KEY: ${{ env.OPENAI_API_KEY || secrets.OPENAI_API_KEY }}
