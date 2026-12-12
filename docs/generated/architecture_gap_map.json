@@ -166,7 +166,6 @@
       "core.tests.brain.",
       "core.tests.byoc.",
       "core.tests.chaos.",
-      "core.tests.ci.pr_helper.",
       "core.tests.context_engine.",
       "core.tests.contracts.",
       "core.tests.core.",
@@ -367,12 +366,12 @@
     ]
   },
   "graph": {
-    "modules": 1982,
-    "edges": 5388,
+    "modules": 1983,
+    "edges": 5389,
     "edge_kinds": {
       "dispatch": 316,
       "dynamic": 7,
-      "import": 4316,
+      "import": 4317,
       "shell": 24,
       "string": 721,
       "type_checking": 4
@@ -441,7 +440,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1981,
+    "reachable": 1982,
     "unreachable": 1,
     "reachable_pct": 99.9
   },

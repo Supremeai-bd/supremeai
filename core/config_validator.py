@@ -873,7 +873,13 @@ class SettingsValidationMixin:
                 critical_infrastructure.append("SUPABASE_URL")
             if not getattr(self, "supabase_key", None):
                 critical_infrastructure.append("SUPABASE_KEY")
-            if not getattr(self, "encryption_key", None):
+            # বাংলা মন্তব্য (prod-audit P1-5): SecretStr object খালি হলেও truthy — আসল মান
+            # মেপে দেখতে হবে; সবার জানা পুরনো public test-key-ও production-এ reject।
+            _enc_raw = getattr(self, "encryption_key", None)
+            _enc_val = (
+                _enc_raw.get_secret_value() if hasattr(_enc_raw, "get_secret_value") else (_enc_raw or "")
+            )
+            if not _enc_val or _enc_val == "dGVzdF9mZXJuZXRfa2V5XzMyX2J5dGVzX2xvbmdfMTIzNDU=":
                 critical_infrastructure.append("ENCRYPTION_KEY")
             if critical_infrastructure:
                 logger.critical(
@@ -885,7 +891,14 @@ class SettingsValidationMixin:
                 )
         elif self.env not in {"test"}:
             missing: list[str] = []
-            if not getattr(self, "encryption_key", None):
+            # বাংলা মন্তব্য (prod-audit P1-5): SecretStr("") truthy — আসল মান ধরে warning দিন।
+            _enc_local = getattr(self, "encryption_key", None)
+            _enc_local_val = (
+                _enc_local.get_secret_value()
+                if hasattr(_enc_local, "get_secret_value")
+                else (_enc_local or "")
+            )
+            if not _enc_local_val or _enc_local_val == "dGVzdF9mZXJuZXRfa2V5XzMyX2J5dGVzX2xvbmdfMTIzNDU=":
                 missing.append("ENCRYPTION_KEY")
             if missing:
                 logger.warning(
