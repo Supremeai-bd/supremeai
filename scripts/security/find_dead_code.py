@@ -20,7 +20,6 @@ python scripts/quality/find_dead_code.py
 import json
 import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
 # --- কনফিগারেশন ---
@@ -47,34 +46,33 @@ EXCLUDE_PATTERNS = [
     "*/alembic/*", # Alembic মাইগ্রেশন ফাইলগুলো সাধারণত সরাসরি কল করা হয় না
 ]
 
+def _load_collect_provenance():
+    """Shared provenance impl loader (#2120) — no sys.path mutation."""
+    try:
+        from scripts.ci.inventory_provenance import collect_provenance
+        return collect_provenance
+    except ModuleNotFoundError:
+        import importlib.util as _ilu
+        _p = Path(__file__).resolve().parents[1] / "ci" / "inventory_provenance.py"
+        _s = _ilu.spec_from_file_location("inventory_provenance", _p)
+        if _s is None or _s.loader is None:
+            raise
+        _m = _ilu.module_from_spec(_s)
+        _s.loader.exec_module(_m)
+        return _m.collect_provenance
+
+
+collect_provenance = _load_collect_provenance()
+
+
 def _provenance(root: Path | None = None) -> dict:
     """#2120: SHA provenance + execution-time freshness stamp (best-effort)।
 
     vulture চলার আগেই প্রিন্ট হয় — vulture ইনস্টল না থাকলেও প্রমাণ থাকে
     কোন commit/tree-এ, কখন স্ক্যান চেষ্টা হলো। git না থাকলে null ফিল্ড,
-    কোনো ক্র্যাশ নেই।
+    কোনো ক্র্যাশ নেই। Shared impl: scripts/ci/inventory_provenance.py
     """
-    prov: dict = {"head_sha": None, "head_ref": None,
-                  "executed_at_utc": None, "tree_dirty": None}
-    prov["executed_at_utc"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    cwd = str(root or PROJECT_ROOT)
-    try:
-        head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True,
-                              text=True, check=False, cwd=cwd, timeout=10)  # nosec B603,B404
-        if head.returncode == 0:
-            prov["head_sha"] = head.stdout.strip() or None
-        ref = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"],
-                             capture_output=True, text=True, check=False,
-                             cwd=cwd, timeout=10)  # nosec B603,B404
-        if ref.returncode == 0:
-            prov["head_ref"] = ref.stdout.strip() or None
-        dirty = subprocess.run(["git", "status", "--porcelain"], capture_output=True,
-                               text=True, check=False, cwd=cwd, timeout=10)  # nosec B603,B404
-        if dirty.returncode == 0:
-            prov["tree_dirty"] = bool(dirty.stdout.strip())
-    except (OSError, subprocess.SubprocessError):
-        pass
-    return prov
+    return collect_provenance(root or PROJECT_ROOT)
 
 
 def main():
