@@ -1108,16 +1108,14 @@ jobs:
       # 0.13.9 — lock compile-এ আগে থেকেই ব্যবহৃত) একই lock + একই extras cold ~৫s-এ বসায় (মাপা)। একই pinned
       # সংস্করণ, তাই টেস্ট-পরিবেশ অপরিবর্তিত; uv কোনো কারণে ব্যর্থ হলে আগের pip পথই চলে (fail-safe)।
       - name: Install dependencies
-        env:
-          HEAVY_DEPS: ruff pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock pytest-xdist aiosqlite fakeredis mcp>=1.28.1,<2
         run: |
-          # shellcheck disable=SC2086 # বাংলা: HEAVY_DEPS ইচ্ছাকৃতভাবে শব্দে ভাঙা
+          heavy_deps=(ruff pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock pytest-xdist aiosqlite fakeredis "mcp>=1.28.1,<2")
           if python -m pip install -q 'uv==0.13.9' \
-             && uv pip install --system -r core/requirements.lock -r gateway/requirements.lock $HEAVY_DEPS; then
+             && uv pip install --system -r core/requirements.lock -r gateway/requirements.lock "${heavy_deps[@]}"; then
             echo "dependencies installed with uv"
           else
             echo "::warning::uv install failed — falling back to pip"
-            python -m pip install -r core/requirements.lock -r gateway/requirements.lock $HEAVY_DEPS
+            python -m pip install -r core/requirements.lock -r gateway/requirements.lock "${heavy_deps[@]}"
           fi
 
       # বাংলা (Task 9 Phase 6, issue #1872): advisory fast-preflight (পরীক্ষামূলক) —
