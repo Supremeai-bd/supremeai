@@ -106,7 +106,12 @@ def test_purge_refuses_without_teldrive_and_deletes_only_archived(monkeypatch):
     deleted: list[int] = []
     runs = [_run(i, "cancelled", age_h=72 + i) for i in range(1, 13)]
     blocked = _purge("o/r", "t", runs_override=runs, deleter=lambda *_: deleted.append(1))
-    assert blocked["errors"] == 2 and deleted == []
+    # বাংলা (২০২৬-১২-১২ root-cause fix): fail-closed অপরিবর্তিত — একটি রানও মোছে না।
+    # কিন্তু backup-অনুপস্থিতি এখন *job লাল* করে না; সেটি `skipped_no_archive`-এ
+    # আলাদা করে রিপোর্ট হয় (নাহলে janitor-এর নিজের লাল রঙ আসল bug ঢেকে দেয়)।
+    assert deleted == []
+    assert blocked["errors"] == 0, "backup নেই মানে bug নয় — job লাল হওয়া উচিত নয়"
+    assert blocked["skipped_no_archive"] == 2
 
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "x")
     monkeypatch.setenv("TELEGRAM_CHAT_ID", "y")

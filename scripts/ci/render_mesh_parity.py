@@ -197,8 +197,24 @@ def main() -> int:
         live_commit = deploy_commit(record)
         row["live_commit"] = live_commit
         if record.get("status") != "live":
+            status = record.get("status")
             row["status"] = "not_live"
-            row["detail"] = f"latest deploy status={record.get('status')!r}"
+            row["detail"] = f"latest deploy status={status!r}"
+            # বাংলা (২০২৬-১২-১২ root-cause fix): `update_failed`/`build_failed` মানে
+            # সার্ভিসটি live নয় — এতে সব main push লাল হচ্ছিল, অথচ গেট নিজে কিছুই
+            # করত না, শুধু রিপোর্ট করে চলে যেত ("fail এবং কিছুই না করা" = সবচেয়ে খারাপ
+            # দুটো জগৎ)। এখন drift-এর মতোই path-expected SHA-তে অটো-রিডিপ্লয় ট্রিগার
+            # করা হয়; ট্রিগার ব্যর্থ হলে তবেই সৎ blocking। Render-এর নিজের বিল্ড ভাঙা
+            # থাকলে অটো-হিল হবে না, কিন্তু অন্তত কারণটা স্পষ্ট থাকবে ও পুনরায় চেষ্টা হবে।
+            if status in {"update_failed", "build_failed", "canceled", "pre_deploy_failed"}:
+                try:
+                    triggered = client.trigger_deploy(commit_id=expected)
+                    deploy_id = (triggered.get("id") or triggered.get("deploy", {}).get("id")
+                                 or "triggered")
+                    row["status"] = "redeploy_triggered"
+                    row["detail"] += f" → auto-redeploy pinned to {expected[:8]}: {deploy_id}"
+                except Exception as exc:  # noqa: BLE001 — ব্যর্থতা এখানে সৎ blocking
+                    row["detail"] += f" (auto-redeploy failed: {type(exc).__name__})"
         elif not live_commit or not re.fullmatch(r"[0-9a-f]{40}", str(live_commit)):
             row["status"] = "no_commit_evidence"
             row["detail"] = "Render deploy record carries no usable commit"

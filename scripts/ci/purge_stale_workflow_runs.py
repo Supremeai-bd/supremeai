@@ -574,6 +574,8 @@ def purge_workflow_runs(
         "archived_or_expired": 0,
         "deleted": 0,
         "errors": 0,
+        # বাংলা: backup কনফিগার না থাকলে কত রান "মোছা হয়নি" (fail-closed) — job লাল নয়।
+        "skipped_no_archive": 0,
         "noise_eligible": len(noise),
         "noise_deleted": 0,
         "dry_run": dry_run,
@@ -618,8 +620,15 @@ def purge_workflow_runs(
         return summary
     if archive == "teldrive":
         if doomed and not teldrive_upload.is_configured():
-            print("::error::TelDrive not configured — refusing to delete logs without a backup (fail-closed).")
-            summary["errors"] += len(doomed)
+            # বাংলা (২০২৬-১২-১২ root-cause fix): আগে এখানে `::error::` + errors += len(doomed)
+            # ছিল, ফলে backup config না থাকলে janitor job *লাল* হতো — অথচ কিছুই ভাঙেনি,
+            # শুধু "backup নেই তাই কিছু মুছলাম না"। দুর্বল-করা সঠিক, কিন্তু *লাল রঙ*
+            # আসল bug-কে ঢেকে দিচ্ছিল (main-এ টানা failed cleanup job)।
+            # এখন: fail-closed একই আছে (একটি রানও মোছে না), কিন্তু honest `::warning::`
+            # + summary-তে स्पष्ट কেন — job সবুজ থাকে, retention শুধু থেমে থাকে।
+            print("::warning::TelDrive archive not configured — 0 runs deleted (fail-closed). "
+                  "Set TELDRIVE_BOT_TOKEN/TELDRIVE_CHAT_ID to enable retention.")
+            summary["skipped_no_archive"] = len(doomed)
             return summary
         safe = archiver(repo, token, doomed)
     else:
@@ -647,7 +656,8 @@ def format_notice(summary: dict[str, Any]) -> str:
         f" scanned={summary.get('scanned', 0)} eligible={summary.get('eligible', 0)}"
         f" archived={summary.get('archived_or_expired', 0)} deleted={summary.get('deleted', 0)}"
         f" noise={summary.get('noise_deleted', 0)}/{summary.get('noise_eligible', 0)}"
-        f" deferred={summary.get('deferred', 0)} gone={summary.get('already_gone', 0)} errors={summary.get('errors', 0)} dry_run={str(bool(summary.get('dry_run'))).lower()}"
+        f" deferred={summary.get('deferred', 0)} gone={summary.get('already_gone', 0)} errors={summary.get('errors', 0)}"
+        f" skipped_no_archive={summary.get('skipped_no_archive', 0)} dry_run={str(bool(summary.get('dry_run'))).lower()}"
     )
 
 

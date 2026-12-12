@@ -163,6 +163,75 @@ def test_main_blocking_when_redeploy_trigger_fails(monkeypatch, capsys):
     assert code_fail_open == 0
 
 
+def _failed_deploy_setup(monkeypatch, trigger_side_effect=None):
+    """বাংলা: `core` সার্ভিসের সর্বশেষ ডিপ্লয় live নয় (update_failed) — দৈনন্দিন ঘটনা।"""
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.delenv("MESH_PARITY_FAIL_OPEN", raising=False)
+    monkeypatch.setenv("RENDER_API_SERVICE_ID", "srv-12345")
+    monkeypatch.setenv("RENDER_API_KEY", "rnd_test_key")
+
+    sha_expected = "a" * 40
+    mocks = {}
+    with patch("scripts.ci.render_mesh_parity.load_render_services") as ms, \
+            patch("scripts.ci.render_mesh_parity.path_expected_commit", return_value=sha_expected), \
+            patch("scripts.ci.render_mesh_parity.RenderClient") as mc, \
+            patch("scripts.ci.render_mesh_parity.latest_live",
+                  return_value=({"status": "update_failed"}, "")), \
+            patch("scripts.ci.render_mesh_parity.subprocess.run") as mr:
+        ms.return_value = [{
+            "name": "core",
+            "canonical_service_id_env": "RENDER_API_SERVICE_ID",
+            "canonical_api_key_env": "RENDER_API_KEY",
+            "watch_paths": ["core/*"],
+            "exclude_paths": [],
+        }]
+        mock_proc = Mock()
+        mock_proc.stdout = "c" * 40 + "\n"
+        mock_proc.returncode = 0
+        mr.return_value = mock_proc
+
+        client_instance = Mock()
+        if trigger_side_effect is not None:
+            client_instance.trigger_deploy.side_effect = trigger_side_effect
+        else:
+            client_instance.trigger_deploy.return_value = {"id": "dep-retry"}
+        mc.return_value = client_instance
+        mocks["client"] = client_instance
+
+        code = render_mesh_parity.main()
+    return code, sha_expected, mocks
+
+
+def test_main_failed_deploy_triggers_redeploy_not_blocking(monkeypatch, capsys):
+    # বাংলা (২০২৬-১২-১২ root-cause fix): আগে `update_failed` হলে গেট শুধু
+    # `not_live` রিপোর্ট করে চলে যেত — কিছুই করত না, অথচ main লাল হয়ে থাকত।
+    # এখন drift-এর মতোই path-expected SHA-তে অটো-রিডিপ্লয় হয় এবং সফল হলে gate
+    # আর blocking নয়।
+    code, sha_expected, mocks = _failed_deploy_setup(monkeypatch)
+    assert code == 0
+    mocks["client"].trigger_deploy.assert_called_once_with(commit_id=sha_expected)
+
+    data = json.loads(capsys.readouterr().out)
+    assert data["blocking"] == 0
+    assert data["rows"][0]["status"] == "redeploy_triggered"
+    assert "update_failed" in data["rows"][0]["detail"]
+    assert "auto-redeploy" in data["rows"][0]["detail"]
+
+
+def test_main_failed_deploy_redeploy_trigger_failure_stays_blocking(monkeypatch, capsys):
+    # বাংলা: অটো-রিডিপ্লয়ও ব্যর্থ হলে সৎ blocking (fail-closed) — নাহলে ভাঙা
+    # সার্ভিস চুপচাপ "সবুজ" দেখাত।
+    code, _sha, mocks = _failed_deploy_setup(
+        monkeypatch, trigger_side_effect=RuntimeError("render api down"))
+    assert code == 1
+    mocks["client"].trigger_deploy.assert_called_once()
+
+    data = json.loads(capsys.readouterr().out)
+    assert data["blocking"] == 1
+    assert data["rows"][0]["status"] == "not_live"
+    assert "auto-redeploy failed" in data["rows"][0]["detail"]
+
+
 def test_main_ci_runner_auxiliary_skipped(monkeypatch, capsys):
     # বাংলা মন্তব্য: ci-runner সার্ভিস সাসপেন্ডেড হওয়ায় অটো-ডেপ্লয় থেকে বাদ থাকে (plan_render_deploys.py:69)
     # তাই প্যারিটি গেটে এটি ড্রিফ্ট তৈরি না করে সরাসরি skipped হিসেবে গণ্য হবে
