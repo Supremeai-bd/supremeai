@@ -18,10 +18,8 @@ import logging
 import os
 import re
 import socket
-import sys
 import time
 import uuid
-from collections import deque
 from contextlib import suppress
 from datetime import datetime, timezone
 from pathlib import Path
@@ -45,6 +43,7 @@ from .providers.adapters import (
     stream_chat_completion_events,
 )
 from .telegram_webhook import telegram_router
+from .logging_ring import RingBufferLogHandler
 
 # Application module initialization, not OS process creation: a prefork preload
 # shares this timestamp with its workers. Elapsed time uses a monotonic clock.
@@ -289,56 +288,6 @@ from .chat_completion import (  # noqa: E402
     _forward_agent_request,
     _fetch_untrusted_web_contexts,
 )
-
-
-# ── LiveLogs Ring Buffer (Admin Console Server-Side Log Streaming) ───────────
-
-class RingBufferLogHandler(logging.Handler):
-    """In-memory thread-safe ring buffer capturing recent logs for Admin LiveLogs & SSE."""
-
-    def __init__(self, maxlen: int = 1000):
-        super().__init__()
-        self.buffer: deque = deque(maxlen=maxlen)
-        self.subscribers: set = set()
-        # বাংলা মন্তব্য (prod-audit P1-10): interpreter shutdown-এ module global (os) None
-        # হয়ে যায় — আগের emit() teardown-এ AttributeError spam করত ও exit ঢেকে দিত।
-        # Bound `os.urandom` reference instance-এ ধরে রাখা হয়, teardown-এও টিকে থাকে।
-        self._urandom = os.urandom
-
-    def emit(self, record: logging.LogRecord):
-        try:
-            msg = self.format(record)
-            entry = {
-                "id": f"log-{int(record.created * 1000)}-{self._urandom(2).hex()}",
-                "timestamp": datetime.fromtimestamp(record.created, tz=timezone.utc).isoformat(),
-                "time": record.created,
-                "level": record.levelname,
-                "name": record.name,
-                "message": msg,
-            }
-            self.buffer.append(entry)
-
-            # Broadcast to live SSE subscribers
-            if self.subscribers:
-                for q in list(self.subscribers):
-                    try:
-                        q.put_nowait(entry)
-                    except Exception:
-                        self.subscribers.discard(q)
-        except Exception:
-            # বাংলা মন্তব্য (prod-audit P1-10): shutdown চলাকালে handleError নিজেই
-            # (module globals None থাকায়) দ্বিতীয় exception ছোঁড়ে — চুপচাপ বাদ দিন।
-            if not sys.is_finalizing():
-                self.handleError(record)
-
-    def get_logs(self, limit: int = 100, level: Optional[str] = None, search: Optional[str] = None) -> list:
-        items = list(self.buffer)
-        if level:
-            items = [item for item in items if item["level"].upper() == level.upper()]
-        if search:
-            s = search.lower()
-            items = [item for item in items if s in item["message"].lower() or s in item["name"].lower()]
-        return items[-limit:]
 
 
 # বাংলা: engine মডিউলে সরলেও app.py-র নিজের লগিং চালু রাখতে হবে — এই
