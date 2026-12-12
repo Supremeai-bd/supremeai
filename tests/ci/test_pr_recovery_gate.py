@@ -21,7 +21,7 @@ def pytest_fail():
 def test_failed_pr_maps_only_previously_failed_jobs():
     def fake_api(url: str):
         if "runs?" in url:
-            return {"workflow_runs": [{"id": 777}]}
+            return {"workflow_runs": [{"id": 777, "event": "pull_request"}]}
         if "/jobs?" in url:
             return {
                 "jobs": [
@@ -44,7 +44,7 @@ def test_failed_pr_maps_only_previously_failed_jobs():
 def test_fail_safe_when_no_mapped_failed_jobs():
     def fake_api(url: str):
         if "runs?" in url:
-            return {"workflow_runs": [{"id": 888}]}
+            return {"workflow_runs": [{"id": 888, "event": "pull_request"}]}
         return {"jobs": [{"name": "Unknown Custom Job", "conclusion": "failure"}]}
 
     res = pr_recovery_gate.resolve_recovery_jobs(
@@ -95,7 +95,7 @@ def _runs_api(runs: list[dict], jobs_by_run: dict[int, list[dict]], calls: list[
         if calls is not None:
             calls.append(url)
         if "/runs?" in url:
-            return {"workflow_runs": runs}
+            return {"workflow_runs": [{"event": "pull_request", **run} for run in runs]}
         run_id = int(url.split("/runs/")[1].split("/")[0])
         return {"jobs": jobs_by_run.get(run_id, [])}
     return fake_api
@@ -110,7 +110,8 @@ def test_fail_fast_cancelled_run_still_yields_its_failed_jobs():
                     calls)
     res = pr_recovery_gate.resolve_recovery_jobs("o/r", "feat/x", {"hold:ci-failed"}, api=api)
     assert res == {"recovery_mode": True, "failed_jobs": ["runtime-readiness"]}
-    assert "status=completed" in calls[0] and "event=pull_request" in calls[0] and "status=failure" not in calls[0]
+    # বাংলা (#2220 ধাপ ৪খ): event filter client-side (`pr_ci_runs`) — dispatch PR run-ও দেখা যায়
+    assert "status=completed" in calls[0] and "event=" not in calls[0] and "status=failure" not in calls[0]
 
 
 def test_superseded_cancelled_run_without_failures_falls_back_to_the_previous_run():

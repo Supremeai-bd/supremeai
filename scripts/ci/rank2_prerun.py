@@ -18,6 +18,11 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
+try:
+    from pr_ci_runs import dispatch_pr_ci, pr_runs, runs_path
+except ImportError:  # pragma: no cover - package import path
+    from .pr_ci_runs import dispatch_pr_ci, pr_runs, runs_path
+
 Api = Callable[..., Any]
 
 VERIFY_JOB = "PR Verification"
@@ -48,7 +53,7 @@ def prerun_plan(pr: dict, run: dict | None, jobs: list[dict], behind_by: Any) ->
         return "skip:evidence_unavailable"
     if behind_by > 0:
         return "update_branch"  # বাংলা: পুরনো base-এর run-এর rerun guardian `pr_base_changed`-এ লাল হতো
-    return "rerun" if run is not None else "skip:no_run"
+    return "rerun" if run is not None else "dispatch"  # বাংলা (#2220 ধাপ ৪খ): WAITING run আর হয় না
 
 
 def prerun_rank2(repo: str, number: int, *, api: Api | None = None, dry: bool = False) -> str:
@@ -59,9 +64,8 @@ def prerun_rank2(repo: str, number: int, *, api: Api | None = None, dry: bool = 
         head = str((pr.get("head") or {}).get("sha") or "")
         if not head:
             return "skip:evidence_unavailable"
-        runs = api(f"repos/{repo}/actions/workflows/unified-pipeline.yml/runs?head_sha={head}"
-                   "&event=pull_request&per_page=5", check=False) or {}
-        run = next(iter(runs.get("workflow_runs") or []), None)
+        found = pr_runs(api(runs_path(repo, head_sha=head), check=False), number, head)
+        run = found[0] if found else None
         jobs = []
         if run is not None:
             jobs = (api(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100", check=False) or {}).get("jobs") or []
@@ -71,6 +75,8 @@ def prerun_rank2(repo: str, number: int, *, api: Api | None = None, dry: bool = 
             return f"dry:{plan}"
         if plan.startswith("skip:"):
             return plan
+        if plan == "dispatch":
+            return dispatch_pr_ci(repo, number, api=api, expected_head=head)
         if plan == "update_branch":
             done = api("-X", "PUT", f"repos/{repo}/pulls/{number}/update-branch", check=False,
                        payload={"expected_head_sha": head})

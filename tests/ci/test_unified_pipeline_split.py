@@ -43,7 +43,8 @@ def test_umbrella_is_the_only_trigger_and_every_part_is_called_exactly_once():
     assert called == on_disk and len(set(called)) == len(called) >= 1
     for path in PARTS.values():
         assert list(_load(path)[True]) == ["workflow_call"], f"{path.name} must not have its own triggers"
-    assert {"pull_request", "push", "schedule", "workflow_dispatch"} <= set(UMB[True])
+    assert {"push", "schedule", "workflow_dispatch"} <= set(UMB[True])
+    assert "pull_request" not in UMB[True]  # বাংলা (#2220 ধাপ ৪খ): PR CI = PR-mode dispatch (pr-queue-events)
 
 
 @pytest.mark.parametrize("caller_id", sorted(CALLERS))

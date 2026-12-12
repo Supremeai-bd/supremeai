@@ -90,12 +90,14 @@ try:
     from pr_github_status_labels import ci_failure_state, derive_github_status_labels, gating_checks
     from pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
     from queue_landing_hold import rerun_held_landing
-    from rank2_prerun import prerun_rank2
+    from rank2_prerun import _owner_api, prerun_rank2
+    from pr_ci_runs import dispatch_pr_ci, pr_runs, runs_path
 except ImportError:
     from scripts.ci.pr_github_status_labels import ci_failure_state, derive_github_status_labels, gating_checks
     from scripts.ci.pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
     from scripts.ci.queue_landing_hold import rerun_held_landing
-    from scripts.ci.rank2_prerun import prerun_rank2
+    from scripts.ci.rank2_prerun import _owner_api, prerun_rank2
+    from scripts.ci.pr_ci_runs import dispatch_pr_ci, pr_runs, runs_path
 
 
 def desired_labels(entry: dict, position: int) -> set[str]:
@@ -988,17 +990,14 @@ def wake_waiting_eligible_prs(
                 )
             print(f"::notice::Auto-wake: Rank-1 PR {repo}#{pr_num} main-এর সাথে update — নতুন base-এ full CI চলবে।")
             return [pr_num]
-        # বাংলা: শুধু pull_request-event run land করে (verify-pr/ai-evaluate `event_name == 'pull_request'`)।
-        # আগে event-নির্বিশেষে runs[0] rerun ও শেষে workflow_dispatch হতো — dispatch run কখনো merge করে না,
-        # আর সেটিই পরে runs[0] হয়ে প্রতিটি wake-কে নিষ্ফল rerun-এ আটকাত (#2024)। তাই dispatch কখনো নয়।
-        runs_raw = _gh(["api", f"repos/Supremeai-bd/{repo}/actions/workflows/unified-pipeline.yml/runs"
-                        f"?head_sha={sha}&event=pull_request&per_page=5"])
-        runs = json.loads(runs_raw).get("workflow_runs") or []
+        # বাংলা (#2220 ধাপ ৪খ): PR CI = PR-mode dispatch run (`PR CI #<n>`) বা পুরনো pull_request run — একই সংজ্ঞা
+        # (`pr_ci_runs`)। head-এ run-ই না থাকলে (non-Rank-1 আর WAITING run পায় না) এখন সরাসরি dispatch।
+        runs = pr_runs(json.loads(_gh(["api", runs_path(f"Supremeai-bd/{repo}", head_sha=sha)])), pr_num, sha)
         run_id = runs[0].get("id") if runs else None
         if not run_id:
-            print(f"::warning::Auto-wake: Rank-1 PR {repo}#{pr_num} head-এ pull_request CI run নেই — dispatch "
-                  "run land করতে পারে না; নতুন commit বা PR reopen দরকার।", file=sys.stderr)
-            return []
+            action = dispatch_pr_ci(f"Supremeai-bd/{repo}", pr_num, api=_owner_api(), expected_head=sha, dry=dry)
+            print(f"::notice::Auto-wake: Rank-1 PR {repo}#{pr_num} head-এ CI run নেই — {action}।")
+            return [pr_num] if action in {"dispatched", "dry:dispatch"} else []
         try:
             if not dry:
                 subprocess.check_call(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input

@@ -26,6 +26,11 @@ from pathlib import Path
 from typing import Any, Callable
 
 Api = Callable[[str], Any]
+try:
+    from pr_ci_runs import is_pr_run
+except ImportError:  # pragma: no cover - package import path
+    from .pr_ci_runs import is_pr_run
+
 PREFIX = "verified-tree-"
 WORKFLOW_PATH = ".github/workflows/unified-pipeline.yml"
 _SHA = re.compile(r"[0-9a-f]{40}")
@@ -57,7 +62,8 @@ def decide(repo: str, tree_sha: str, *, api: Api) -> dict:
         detail = api(f"repos/{repo}/actions/runs/{int(run['id'])}")
         if not isinstance(detail, dict):
             continue
-        if detail.get("path") != WORKFLOW_PATH or detail.get("event") != "pull_request":
+        # বাংলা (#2220 ধাপ ৪খ): PR CI = PR-mode dispatch run (`PR CI #<n> · <head>`) বা পুরনো pull_request run
+        if detail.get("path") != WORKFLOW_PATH or not is_pr_run(detail):
             continue
         return {"verified": True, "reason": "tested_tree_landed", "run_id": int(run["id"]),
                 "head_sha": str(run.get("head_sha") or "")}
