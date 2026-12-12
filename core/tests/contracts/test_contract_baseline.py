@@ -3,7 +3,7 @@
 বাংলা: এই suite চারটা পাবলিক কন্ট্রাক্টের **বর্তমান আচরণ** pin করে রাখে —
 সিস্টেমের ভেতরে যা আছে সেটাই সত্য (Wave Master Plan §2, CP02 + CP06):
 
-1. **CORS origin contract** — ``core.config_parsers.parse_origin_list``
+1. **CORS origin contract** — ``core.configuration.config_parsers.parse_origin_list``
    (canonical parser) + ``core.security.origin_validator._load_origins``
    (env → trusted-origins fail-closed contract, #1201-এ পুনরুদ্ধারকৃত)।
 2. **JWT contract** — ``api.routes.auth`` token issuance + ``core.security``
@@ -33,7 +33,7 @@ from typing import Any
 
 import core.config
 import pytest
-from core.config_parsers import parse_origin_list
+from core.configuration.config_parsers import parse_origin_list
 from core.security.origin_validator import _load_origins
 
 # ── 1. CORS origin contract ──────────────────────────────────────────────────

@@ -2,7 +2,7 @@
 """Contract tests for the configuration engine (issue #2767).
 
 বাংলা মন্তব্য: এই ফাইলটি `backend/core/config.py` এবং
-`backend/core/config_validation.py`-এর চুক্তিগত আচরণ যাচাই করে:
+`backend/core/configuration/config_validation.py`-এর চুক্তিগত আচরণ যাচাই করে:
 
   1. Required env var missing → fail-fast (startup crash / ValueError)
   2. Optional env var with default — no crash if unset
@@ -277,7 +277,7 @@ class TestConfigValidationInvalidValue:
         build_config_validation_report called, Then report contains an error
         for SUPABASE_URL (FORMAT_PATTERNS['supabase_url'] regex mismatch)।
         Boundary: regex must match https?://*.supabase.(co|com) shape।"""
-        from core.config_validation import build_config_validation_report
+        from core.configuration.config_validation import build_config_validation_report
 
         monkeypatch.setenv("ENV", "test")
         # বাংলা: SUPABASE_URL format check boot-time report-এ চলে (not field_validator)।
@@ -292,7 +292,7 @@ class TestConfigValidationInvalidValue:
     def test_valid_supabase_url_format_accepted(self, mock_secret_vault, monkeypatch):
         """Given SUPABASE_URL='https://test.supabase.co', When report built,
         Then SUPABASE_URL check is 'ok' (format valid)।"""
-        from core.config_validation import build_config_validation_report
+        from core.configuration.config_validation import build_config_validation_report
 
         monkeypatch.setenv("ENV", "test")
         monkeypatch.setenv("SUPABASE_URL", "https://test.supabase.co")
@@ -303,7 +303,7 @@ class TestConfigValidationInvalidValue:
     def test_invalid_redis_url_format_rejected(self, mock_secret_vault, monkeypatch):
         """Given REDIS_URL='invalid-redis', When report built, Then REDIS_URL
         check is 'error' (FORMAT_PATTERNS['redis_url'] mismatch)।"""
-        from core.config_validation import build_config_validation_report
+        from core.configuration.config_validation import build_config_validation_report
 
         monkeypatch.setenv("ENV", "test")
         monkeypatch.setenv("REDIS_URL", "invalid-redis")
@@ -316,7 +316,7 @@ class TestConfigValidationInvalidValue:
     def test_valid_redis_url_accepted(self, mock_secret_vault, monkeypatch):
         """Given REDIS_URL='redis://localhost:6379', When report built,
         Then REDIS_URL check is 'ok' (format valid)।"""
-        from core.config_validation import build_config_validation_report
+        from core.configuration.config_validation import build_config_validation_report
 
         monkeypatch.setenv("ENV", "test")
         monkeypatch.setenv("REDIS_URL", "redis://localhost:6379")
@@ -327,7 +327,7 @@ class TestConfigValidationInvalidValue:
     def test_missing_required_var_marks_error_in_report(self, mock_secret_vault, monkeypatch):
         """Given SUPABASE_URL unset, When report built, Then SUPABASE_URL
         check is 'error' (required var missing)।"""
-        from core.config_validation import build_config_validation_report
+        from core.configuration.config_validation import build_config_validation_report
 
         monkeypatch.setenv("ENV", "test")
         monkeypatch.delenv("SUPABASE_URL", raising=False)
@@ -562,31 +562,31 @@ class TestBooleanFlagParsing:
 
     def test_validate_boolean_flags_true_string(self):
         """Given 'true', When validate_boolean_flags, Then True।"""
-        from core.config_validation import SettingsValidationMixin
+        from core.configuration.config_validation import SettingsValidationMixin
 
         assert SettingsValidationMixin.validate_boolean_flags("true") is True
 
     def test_validate_boolean_flags_yes_string(self):
         """Given 'yes', When validate_boolean_flags, Then True।"""
-        from core.config_validation import SettingsValidationMixin
+        from core.configuration.config_validation import SettingsValidationMixin
 
         assert SettingsValidationMixin.validate_boolean_flags("yes") is True
 
     def test_validate_boolean_flags_one_string(self):
         """Given '1', When validate_boolean_flags, Then True।"""
-        from core.config_validation import SettingsValidationMixin
+        from core.configuration.config_validation import SettingsValidationMixin
 
         assert SettingsValidationMixin.validate_boolean_flags("1") is True
 
     def test_validate_boolean_flags_false_string(self):
         """Given 'false', When validate_boolean_flags, Then False।"""
-        from core.config_validation import SettingsValidationMixin
+        from core.configuration.config_validation import SettingsValidationMixin
 
         assert SettingsValidationMixin.validate_boolean_flags("false") is False
 
     def test_validate_boolean_flags_actual_bool_passthrough(self):
         """Given True (bool), When validate_boolean_flags, Then True — passthrough।"""
-        from core.config_validation import SettingsValidationMixin
+        from core.configuration.config_validation import SettingsValidationMixin
 
         assert SettingsValidationMixin.validate_boolean_flags(True) is True
         assert SettingsValidationMixin.validate_boolean_flags(False) is False
@@ -594,13 +594,13 @@ class TestBooleanFlagParsing:
     def test_validate_boolean_flags_unknown_string_returns_false(self):
         """Given 'maybe' (unknown), When validate_boolean_flags, Then False —
         fail-closed on unknown truthiness।"""
-        from core.config_validation import SettingsValidationMixin
+        from core.configuration.config_validation import SettingsValidationMixin
 
         assert SettingsValidationMixin.validate_boolean_flags("maybe") is False
 
     def test_validate_boolean_flags_zero_returns_false(self):
         """Given '0', When validate_boolean_flags, Then False।"""
-        from core.config_validation import SettingsValidationMixin
+        from core.configuration.config_validation import SettingsValidationMixin
 
         assert SettingsValidationMixin.validate_boolean_flags("0") is False
 
@@ -616,7 +616,7 @@ class TestJwtSecretValidation:
     def test_jwt_secret_known_insecure_default_rejected(self):
         """Given JWT secret='change-me-in-production', When set_jwt_secret called,
         Then ValueError — known insecure defaults never accepted।"""
-        from core.config_validation import SettingsValidationMixin
+        from core.configuration.config_validation import SettingsValidationMixin
 
         with pytest.raises(ValueError, match="known insecure default"):
             SettingsValidationMixin.set_jwt_secret("change-me-in-production")
@@ -624,7 +624,7 @@ class TestJwtSecretValidation:
     def test_jwt_secret_short_in_production_rejected(self):
         """Given env=production + JWT secret='short' (< 64 bytes), When
         set_jwt_secret, Then ValueError — prod-এ >= 64 bytes বাধ্যতামূলক।"""
-        from core.config_validation import SettingsValidationMixin
+        from core.configuration.config_validation import SettingsValidationMixin
 
         info = type("Info", (), {"data": {"env": "production"}})()
         with pytest.raises(ValueError, match="at least 64 bytes"):
@@ -633,7 +633,7 @@ class TestJwtSecretValidation:
     def test_jwt_secret_empty_in_production_rejected(self):
         """Given env=production + JWT secret='', When set_jwt_secret,
         Then ValueError — prod-এ empty JWT নিষিদ্ধ।"""
-        from core.config_validation import SettingsValidationMixin
+        from core.configuration.config_validation import SettingsValidationMixin
 
         info = type("Info", (), {"data": {"env": "production"}})()
         with pytest.raises(ValueError, match="cannot be empty"):
@@ -642,7 +642,7 @@ class TestJwtSecretValidation:
     def test_jwt_secret_empty_in_dev_generates_random(self):
         """Given env=local + JWT secret='', When set_jwt_secret,
         Then random 64+ byte secret generated (safe for dev)।"""
-        from core.config_validation import SettingsValidationMixin
+        from core.configuration.config_validation import SettingsValidationMixin
 
         info = type("Info", (), {"data": {"env": "local"}})()
         result = SettingsValidationMixin.set_jwt_secret("", info=info)
@@ -652,7 +652,7 @@ class TestJwtSecretValidation:
     def test_jwt_secret_valid_production_secret_accepted(self):
         """Given env=production + JWT secret (>= 64 bytes strong), When
         set_jwt_secret, Then secret returned as-is।"""
-        from core.config_validation import SettingsValidationMixin
+        from core.configuration.config_validation import SettingsValidationMixin
 
         strong_secret = "x" * 80  # 80 chars — well above 64
         info = type("Info", (), {"data": {"env": "production"}})()
@@ -662,7 +662,7 @@ class TestJwtSecretValidation:
     def test_jwt_secret_insecure_default_secret_rejected(self):
         """Given JWT secret='secret' (one of INSECURE_DEFAULTS), When
         set_jwt_secret, Then ValueError — 'secret' never allowed।"""
-        from core.config_validation import SettingsValidationMixin
+        from core.configuration.config_validation import SettingsValidationMixin
 
         with pytest.raises(ValueError, match="known insecure default"):
             SettingsValidationMixin.set_jwt_secret("secret")
@@ -670,7 +670,7 @@ class TestJwtSecretValidation:
     def test_jwt_secret_insecure_default_changeme_rejected(self):
         """Given JWT secret='changeme', When set_jwt_secret,
         Then ValueError।"""
-        from core.config_validation import SettingsValidationMixin
+        from core.configuration.config_validation import SettingsValidationMixin
 
         with pytest.raises(ValueError):
             SettingsValidationMixin.set_jwt_secret("changeme")
@@ -686,14 +686,14 @@ class TestCorsOriginsParsing:
 
     def test_parse_cors_origins_helper_empty_returns_empty(self):
         """Given '', When parse_cors_origins_helper, Then [] — boundary।"""
-        from core.config_validation import SettingsValidationMixin
+        from core.configuration.config_validation import SettingsValidationMixin
 
         assert SettingsValidationMixin.parse_cors_origins_helper("") == []
 
     def test_parse_cors_origins_helper_json_list(self):
         """Given JSON list string, When parse_cors_origins_helper,
         Then parsed list returned।"""
-        from core.config_validation import SettingsValidationMixin
+        from core.configuration.config_validation import SettingsValidationMixin
 
         result = SettingsValidationMixin.parse_cors_origins_helper(
             '["https://a.com", "https://b.com"]'
@@ -703,7 +703,7 @@ class TestCorsOriginsParsing:
     def test_parse_cors_origins_helper_comma_separated(self):
         """Given comma-separated string, When parse_cors_origins_helper,
         Then list of stripped origins returned।"""
-        from core.config_validation import SettingsValidationMixin
+        from core.configuration.config_validation import SettingsValidationMixin
 
         result = SettingsValidationMixin.parse_cors_origins_helper("https://a.com, https://b.com")
         assert result == ["https://a.com", "https://b.com"]
@@ -711,7 +711,7 @@ class TestCorsOriginsParsing:
     def test_validate_cors_origins_helper_strips_localhost_in_production(self):
         """Given ['http://127.0.0.1:3000', 'https://a.com'] in production,
         When validate_cors_origins_helper, Then only 'https://a.com' returned।"""
-        from core.config_validation import SettingsValidationMixin
+        from core.configuration.config_validation import SettingsValidationMixin
 
         origins = ["http://127.0.0.1:3000", "https://a.com"]
         info = type("Info", (), {"data": {"env": "production"}})()
@@ -721,7 +721,7 @@ class TestCorsOriginsParsing:
     def test_validate_cors_origins_helper_keeps_localhost_in_dev(self):
         """Given ['http://127.0.0.1:3000'] in dev, When validate_cors_origins_helper,
         Then localhost preserved — dev allows localhost।"""
-        from core.config_validation import SettingsValidationMixin
+        from core.configuration.config_validation import SettingsValidationMixin
 
         origins = ["http://127.0.0.1:3000"]
         info = type("Info", (), {"data": {"env": "local"}})()
@@ -740,14 +740,14 @@ class TestPlatformApexHostsSecurity:
     def test_platform_apex_hosts_is_frozenset(self):
         """Given config_validation module, When PLATFORM_APEX_HOSTS inspected,
         Then frozenset — immutable security policy।"""
-        from core.config_validation import PLATFORM_APEX_HOSTS
+        from core.configuration.config_validation import PLATFORM_APEX_HOSTS
 
         assert isinstance(PLATFORM_APEX_HOSTS, frozenset)
 
     def test_known_platforms_in_blocklist(self):
         """Given PLATFORM_APEX_HOSTS, When checked, Then includes onrender.com,
         vercel.app, netlify.app, herokuapp.com — bare platform apex forbidden।"""
-        from core.config_validation import PLATFORM_APEX_HOSTS
+        from core.configuration.config_validation import PLATFORM_APEX_HOSTS
 
         for apex in ("onrender.com", "vercel.app", "netlify.app", "herokuapp.com"):
             assert apex in PLATFORM_APEX_HOSTS, apex
@@ -755,7 +755,7 @@ class TestPlatformApexHostsSecurity:
     def test_platform_apex_hosts_not_empty(self):
         """Given PLATFORM_APEX_HOSTS, When checked, Then non-empty — at least 5
         platforms blocked (boundary)।"""
-        from core.config_validation import PLATFORM_APEX_HOSTS
+        from core.configuration.config_validation import PLATFORM_APEX_HOSTS
 
         assert len(PLATFORM_APEX_HOSTS) >= 5
 

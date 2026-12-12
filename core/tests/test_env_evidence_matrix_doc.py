@@ -27,7 +27,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MATRIX = REPO_ROOT / "docs" / "deployment" / "ENV_EVIDENCE_MATRIX.md"
-# বাংলা (M17 repair): backend/ লেআউট আর নেই — registry এখন core/config_classification.py।
+# বাংলা (M17 repair): backend/ লেআউট আর নেই — registry এখন core/configuration/config_classification.py।
 REGISTRY = REPO_ROOT / "core" / "config_classification.py"
 
 # Verification vocabulary locked by the matrix header (§ verification levels).

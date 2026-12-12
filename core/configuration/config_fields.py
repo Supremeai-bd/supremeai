@@ -8,11 +8,11 @@ from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import NoDecode
 
 # Roadmap 1.4 (issue #1173): the single origin/list parser now lives in the
-# dependency-free leaf module `core.config_parsers`; re-exported here so the
-# historical `from core.config_fields import parse_origin_list` path keeps
+# dependency-free leaf module `core.configuration.config_parsers`; re-exported here so the
+# historical `from core.configuration.config_fields import parse_origin_list` path keeps
 # working. Middleware (cors_policy) imports the leaf directly — it must stay
 # pydantic-free, and this module deliberately pulls in pydantic.
-from core.config_parsers import parse_origin_list
+from core.configuration.config_parsers import parse_origin_list
 
 #: The user-origin floor, owned by cors_policy.py. Imported lazily-safe: that
 #: module is dependency-free by design, so this import cannot create a cycle or

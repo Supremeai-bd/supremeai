@@ -1,4 +1,4 @@
-"""Full-coverage tests for core/config_validator.py (Task 7-d).
+"""Full-coverage tests for core/configuration/config_validator.py (Task 7-d).
 
 Covers every VarType branch of _validate_var, the JWT_SECRET alias fallback,
 the settings-object fallback (including SecretStr and failure paths),
@@ -14,8 +14,8 @@ from unittest.mock import patch
 import pytest
 from pydantic import SecretStr
 
-import core.config_validator as cv
-from core.config_validator import (
+import core.configuration.config_validator as cv
+from core.configuration.config_validator import (
     CONFIG_SCHEMA,
     ConfigValidationResult,
     Severity,

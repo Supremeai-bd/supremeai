@@ -1,14 +1,14 @@
 """#1086 CONFIG MERGE contract tests — one engine, one verdict.
 
-core/config_validation.py এখন re-export shim; প্রতিটি legacy নাম
-core/config_validator.py-র সাথে object-identical, এবং Pydantic রিপোর্ট
+core/configuration/config_validation.py এখন re-export shim; প্রতিটি legacy নাম
+core/configuration/config_validator.py-র সাথে object-identical, এবং Pydantic রিপোর্ট
 schema-driven ইঞ্জিনের রায়ও বহন করে (negative-env parity প্রমাণ)।
 """
 from __future__ import annotations
 
-import core.config_validation as shim
-import core.config_validator as engine
-from core.config_validator import validate_config
+import core.configuration.config_validation as shim
+import core.configuration.config_validator as engine
+from core.configuration.config_validator import validate_config
 
 from core.secret_policy import JWT_SECRET_ENV
 

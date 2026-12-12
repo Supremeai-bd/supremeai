@@ -8,7 +8,7 @@ build_config_validation_report) এখন স্কিমা-চালিত ই
 অপরিবর্তিত থাকে; পরবর্তী রিলিজে মুছে ফেলার প্রার্থী (মডিউল-র্যাচেট ১০ → ৯)।
 """
 
-from core.config_validator import (  # noqa: F401 — re-export contract (#1086)
+from core.configuration.config_validator import (  # noqa: F401 — re-export contract (#1086)
     PLATFORM_APEX_HOSTS,
     ConfigCheck,
     ConfigValidationReport,

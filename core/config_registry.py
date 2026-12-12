@@ -24,15 +24,15 @@ Contract (machine-checked by ``tests/test_config_registry.py``):
   ``secrets_registry_gaps()`` let CI and ``scripts/ci/generate_env_example.py``
   keep ``secrets_registry.yaml`` in sync with the SSOT's secret class.
 
-Related docs: ``backend/core/config_classification.py`` (SSOT data),
-``backend/core/config_validator.py`` (derived schema view),
+Related docs: ``backend/core/configuration/config_classification.py`` (SSOT data),
+``backend/core/configuration/config_validator.py`` (derived schema view),
 ``backend/core/config.py`` (Settings — separate concern, do not merge),
 ``scripts/ci/generate_env_example.py`` (template + secrets-registry generator).
 """
 
 from __future__ import annotations
 
-from core.config_classification import (
+from core.configuration.config_classification import (
     ALIAS_TO_CANONICAL,
     BY_NAME,
     CONFIG_SPECS,
@@ -43,7 +43,7 @@ from core.config_classification import (
     canonical_name,
     get_config_spec,
 )
-from core.config_validator import CONFIG_SCHEMA, VarDefinition
+from core.configuration.config_validator import CONFIG_SCHEMA, VarDefinition
 
 __all__ = [
     "ALIAS_TO_CANONICAL",

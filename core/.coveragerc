@@ -40,7 +40,7 @@ exclude_lines =
     @abstractproperty
 
 omit =
-    core/constants.py
+    core/configuration/constants.py
     core/base.py
     core/logging_config.py
     core/exceptions.py

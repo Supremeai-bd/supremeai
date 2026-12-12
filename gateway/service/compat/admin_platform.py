@@ -73,7 +73,7 @@ def _core(module: str) -> Any:
 @router.get("/api/admin/operational-configs", dependencies=[Depends(_fc.require_github_admin)])
 async def fe_admin_operational_configs():
     """Read the full operational-config SSOT (timeouts/ttl/schedules/retry)."""
-    return {"configs": _core("core.operational_configs").all_configs()}
+    return {"configs": _core("core.configuration.operational_configs").all_configs()}
 
 
 @router.post("/api/admin/operational-configs/set", dependencies=[Depends(_fc.require_github_admin)])
@@ -83,7 +83,7 @@ async def fe_admin_operational_config_set(request: Request):
     category = body.get("category")
     key = body.get("key")
     value = body.get("value")
-    ops = _core("core.operational_configs")
+    ops = _core("core.configuration.operational_configs")
     try:
         # বাংলা মন্তব্য: category/key যাচাই + টাইপ-সঠিক মান (bool/ঋণাত্মক/int-key-এ ভগ্নাংশ → 422)।
         coerced = ops.coerce_override(str(category), str(key), value)

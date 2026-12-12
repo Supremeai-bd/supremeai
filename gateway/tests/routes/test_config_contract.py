@@ -67,7 +67,7 @@ class TestConfigValidationReportContract(unittest.TestCase):
     def test_report_is_honest_about_missing_secret(self):
         import os
 
-        from core.config_validation import build_config_validation_report
+        from core.configuration.config_validation import build_config_validation_report
 
         # Issue #567 (BE-16): canonical name is SUPREMEAI_JWT_SECRET; the
         # JWT_SECRET alias is cleared too so the report must flag the
@@ -81,7 +81,7 @@ class TestConfigValidationReportContract(unittest.TestCase):
     def test_deprecated_jwt_alias_is_warning_not_error(self):
         import os
 
-        from core.config_validation import build_config_validation_report
+        from core.configuration.config_validation import build_config_validation_report
 
         # Issue #567 (BE-16): operators still on the legacy JWT_SECRET name
         # get a deprecation warning, not a false "missing required var" error.
@@ -99,7 +99,7 @@ class TestConfigValidationReportContract(unittest.TestCase):
         self.assertTrue(alias_checks, "expected a deprecation warning for the JWT_SECRET alias")
 
     def test_every_error_has_fix_suggestion(self):
-        from core.config_validation import build_config_validation_report
+        from core.configuration.config_validation import build_config_validation_report
 
         report = build_config_validation_report(env="test")
         for err in report.errors:
@@ -109,7 +109,7 @@ class TestConfigValidationReportContract(unittest.TestCase):
             )
 
     def test_report_fields_shape(self):
-        from core.config_validation import build_config_validation_report
+        from core.configuration.config_validation import build_config_validation_report
 
         report = build_config_validation_report(env="test")
         data = report.model_dump()
@@ -120,7 +120,7 @@ class TestConfigValidationReportContract(unittest.TestCase):
     def test_bad_redis_format_is_error(self):
         import os
 
-        from core.config_validation import build_config_validation_report
+        from core.configuration.config_validation import build_config_validation_report
 
         with patch.dict(os.environ, {"REDIS_URL": "not-a-redis-url"}, clear=False):
             report = build_config_validation_report(env="test")

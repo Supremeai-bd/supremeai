@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Locate the canonical configuration-classification source.
 
-`core/config_classification.py` is the metadata SSOT that
+`core/configuration/config_classification.py` is the metadata SSOT that
 `scripts/ci/validate_config_registry.py` and `scripts/ci/check_config_contract.py`
 both validate against. Before the monorepo flattening it lived at
 `backend/core/config_classification.py`, and both guards kept the old path
@@ -22,11 +22,19 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # Newest layout first; the legacy path is kept so an older checkout (or a
 # vendored copy) still resolves rather than exploding.
+# #2199: the config family moved into core/configuration/; the old core/ root is
+# kept so a checkout older than that move still resolves instead of exploding.
 CANDIDATES = (
+    REPO_ROOT / "core" / "configuration",
     REPO_ROOT / "core",
     REPO_ROOT / "backend" / "core",
 )
 SPEC_FILENAME = "config_classification.py"
+
+
+def repo_root(root: Path | None = None) -> Path:
+    """রিপো রুট — caller যেন `parent.parent` দিয়ে গভীরতা অনুমান না করে (#2199)।"""
+    return Path(root) if root is not None else REPO_ROOT
 
 
 def config_dir(root: Path | None = None) -> Path:
@@ -36,7 +44,9 @@ def config_dir(root: Path | None = None) -> Path:
     """
     base = Path(root) if root is not None else REPO_ROOT
     candidates = (
-        (base / "core", base / "backend" / "core") if root is not None else CANDIDATES
+        (base / "core" / "configuration", base / "core", base / "backend" / "core")
+        if root is not None
+        else CANDIDATES
     )
     for candidate in candidates:
         if (candidate / SPEC_FILENAME).is_file():

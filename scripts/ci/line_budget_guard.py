@@ -41,10 +41,11 @@ BUDGETS: dict[str, int] = {
     "gateway/service/chat_completion.py": 1815,
     # 3342 -> 44: the 3,276-line metadata table moved out. The shrink-only
     # ratchet requires the ceiling to follow it down exactly.
-    "core/config_classification.py": 44,
+    # #2199: config family moved to core/configuration/ (paths follow, ceilings same)
+    "core/configuration/config_classification.py": 44,
     # The table's new home, budgeted from day one so it cannot grow back into
     # the module it was extracted from.
-    "core/config_specs_data.py": 70,
+    "core/configuration/config_specs_data.py": 70,
     # #1919 frontend_compat স্প্লিটের পর বাজেটও নেমেছে (2278 → 1641 — ratchet);
     # edge-shadowed জাল control-plane স্টাব মোছার পর আবার নামল (1641 → 1336)।
     # #2079 (D2 split): ১১টি domain router gateway/service/compat/*-এ গেল;

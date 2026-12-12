@@ -17,7 +17,7 @@ import logging
 import os
 from collections.abc import Iterable
 
-from core.config_parsers import parse_origin_list
+from core.configuration.config_parsers import parse_origin_list
 
 # বাংলা (#1743): stdlib logging — dependency-free নীতি অটুট; শুধু debug-স্তরে কারণ রাখা।
 _logger = logging.getLogger(__name__)
@@ -48,7 +48,7 @@ def _vault_origin_env(env_var: str) -> str:
 def _load_origins(env_var: str, default: tuple[str, ...]) -> tuple[str, ...]:
     # Roadmap 1.4 (issue #1173): canonical single parser — JSON-array বা
     # comma-separated যেভাবেই operator লিখুক, একই stripped/filtered ফলাফল।
-    # core.config_parsers শুধু json/typing import করে, তাই এই মডিউলের
+    # core.configuration.config_parsers শুধু json/typing import করে, তাই এই মডিউলের
     # "dependency-free (no pydantic)" নীতি অটুট।
     # Issues #1483/#1484/#1455: os.getenv → vault-cache fallback যোগ হলো।
     val = os.getenv(env_var) or _vault_origin_env(env_var)

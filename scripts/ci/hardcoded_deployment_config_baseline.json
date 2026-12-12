@@ -3,7 +3,7 @@
   "total": 82,
   "files": {
     "api-schemas/generated/public_endpoints.json": 1,
-    "core/config_validator.py": 2,
+    "core/configuration/config_validator.py": 2,
     "examples/gateway_client.py": 1,
     "examples/mcp-client-py/client.py": 1,
     "examples/sdk-client-py/client.py": 1,

@@ -3,7 +3,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from core.config_proxy import DynamicConfigProxy
+from core.configuration.config_proxy import DynamicConfigProxy
 
 
 @pytest.fixture

@@ -2,7 +2,7 @@
 
 Audit session (2026-08-30) found two silent dead-route defects:
 
-1. ``core/deployment_fallback_defaults.py`` exported only ``BACKEND_URL_DEFAULT``,
+1. ``core/configuration/deployment_fallback_defaults.py`` exported only ``BACKEND_URL_DEFAULT``,
    but ``api/routes/health_aggregation.py`` (registered in ``ALL_ROUTERS``) and
    ``api/routes/service_topology.py`` both imported the nonexistent
    ``ADMIN_URL_DEFAULT`` / ``SCRAPER_URL_DEFAULT`` → ImportError at boot →
@@ -25,14 +25,14 @@ import pytest
 
 class TestDeploymentFallbackDefaults:
     def test_admin_url_default_exported(self):
-        from core.deployment_fallback_defaults import ADMIN_URL_DEFAULT  # noqa: F401
+        from core.configuration.deployment_fallback_defaults import ADMIN_URL_DEFAULT  # noqa: F401
 
     def test_scraper_url_default_exported(self):
-        from core.deployment_fallback_defaults import SCRAPER_URL_DEFAULT  # noqa: F401
+        from core.configuration.deployment_fallback_defaults import SCRAPER_URL_DEFAULT  # noqa: F401
 
     def test_defaults_are_strings_no_hardcoded_host(self):
         """Policy: no hardcoded deployment hostnames (CI checker enforced)."""
-        from core.deployment_fallback_defaults import (
+        from core.configuration.deployment_fallback_defaults import (
             ADMIN_URL_DEFAULT,
             BACKEND_URL_DEFAULT,
             SCRAPER_URL_DEFAULT,

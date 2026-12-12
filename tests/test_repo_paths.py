@@ -102,9 +102,11 @@ class TestResolution:
         assert "core/api" in rels, "the segment-for-segment reading must be offered"
 
     def test_backend_prefix_is_dropped_not_nested(self):
-        found = resolve("backend/core/config_validation.py")
+        # #2199: config_validation.py moved under core/configuration/, so this asserts
+        # the same rule (backend/ prefix dropped, not nested) against a core/ root file.
+        found = resolve("backend/core/config.py")
         assert found is not None
-        assert found.relative_to(REPO_ROOT).as_posix() == "core/config_validation.py"
+        assert found.relative_to(REPO_ROOT).as_posix() == "core/config.py"
 
     def test_alias_resolves_real_subpath(self):
         assert resolve("backend/api/routes") is not None

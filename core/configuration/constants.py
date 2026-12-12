@@ -2,7 +2,7 @@
 Refactored constants using DynamicConfigProxy
 """
 
-from core.config_proxy import DynamicConfigProxy
+from core.configuration.config_proxy import DynamicConfigProxy
 
 
 async def get_default_code_smell_thresholds(proxy: DynamicConfigProxy) -> dict:
