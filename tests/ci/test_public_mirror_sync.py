@@ -459,3 +459,24 @@ def test_conflict_recorded_by_a_pull_still_blocks_the_next_push(tmp_path, merged
     assert "held-path: packages/contracts/app.ts" in _message(private)
     assert _push(private, public) == "in-sync (held 1)"
     assert (public / "packages" / "contracts" / "app.ts").read_text() == "export const a = 'public';\n"
+
+
+def test_pull_batching_defers_only_a_new_pr_inside_the_window():
+    """বাংলা (governance fix C): শেষ merge-এর ৬ ঘণ্টার মধ্যে নতুন mirror PR নয়; খোলা PR/অজানা সময় = defer নয়।"""
+    from datetime import UTC, datetime
+    now = datetime(2026, 12, 7, 12, 0, tzinfo=UTC)
+    assert pms.batch_deferral("", "2026-12-07T09:00:00Z", 6, now).startswith("deferred: last mirror PR merged 3.0h")
+    assert pms.batch_deferral("", "2026-12-07T05:00:00Z", 6, now) == ""      # window পেরিয়েছে
+    assert pms.batch_deferral("2201\n", "2026-12-07T11:00:00Z", 6, now) == ""  # খোলা PR — update চলবে
+    assert pms.batch_deferral("", "", 6, now) == ""                           # আগে কখনো merge হয়নি
+    assert pms.batch_deferral("", "not-a-date", 6, now) == ""                 # অপার্স্য = sync হারায় না
+    assert pms.batch_deferral("", "2026-12-07T11:00:00Z", 0, now) == ""       # batching বন্ধ
+    assert pms.batch_deferral("", "2026-12-07T13:00:00Z", 6, now) == ""       # ভবিষ্যতের ঘড়ি-বিচ্যুতি
+
+
+def test_mirror_job_batches_dispatch_pulls_and_sweeps_nightly():
+    workflow = unified_text()
+    job = workflow.split("\n  public-mirror-sync:", 1)[1].split("\n  sync-cross-repo-patches:", 1)[0]
+    assert "github.event_name == 'schedule'" in job
+    assert "BATCH_HOURS: ${{ github.event_name == 'repository_dispatch' && '6' || '0' }}" in job
+    assert '--batch-hours "$BATCH_HOURS"' in job
