@@ -6,7 +6,7 @@ WHY THIS MODULE EXISTS (Issues #1096, #1097, #1102)
 
       HealthStatus  — 5 definitions, 4 different vocabularies
           worker_service.py          Literal["ready","degraded","not_ready"]
-          health_routes.py           healthy / degraded / unhealthy
+          api/routes/health_routes.py healthy / degraded / unhealthy
           health_check.py            healthy / degraded / unhealthy / unknown
           health_model.py            HEALTHY / DEGRADED / WARNING / CRITICAL
                                      / UNKNOWN / MAINTENANCE   (UPPERCASE)

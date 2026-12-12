@@ -751,7 +751,7 @@
     {"file":"core/health/health_probes.py","line":155,"type":"except-no-log","severity":"low"},
     {"file":"core/health/health_probes.py","line":215,"type":"except-no-log","severity":"low"},
     {"file":"core/health/health_probes.py","line":232,"type":"except-no-log","severity":"low"},
-    {"file":"core/health_routes.py","line":157,"type":"except-no-log","severity":"low"},
+    {"file":"core/api/routes/health_routes.py","line":157,"type":"except-no-log","severity":"low"},
     {"file":"core/in_process_dispatcher.py","line":19,"type":"except-no-log","severity":"low"},
     {"file":"core/integration_layer.py","line":19,"type":"except-no-log","severity":"low"},
     {"file":"core/integration_layer.py","line":23,"type":"except-no-log","severity":"low"},

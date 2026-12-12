@@ -103,7 +103,7 @@ def test_fake_sha_fallback_eradicated_from_source():
 @pytest.mark.parametrize(
     "relpath",
     [
-        "core/health_routes.py",
+        "core/api/routes/health_routes.py",  # #2199: routes live with the other route modules
         "core/worker_service.py",
         "core/services/brain/main.py",
         "gateway/service/app.py",
@@ -116,7 +116,7 @@ def test_every_release_surface_delegates_to_ssot(relpath):
 
 def test_health_routes_release_route_uses_ssot_payload(monkeypatch):
     monkeypatch.setenv("RENDER_GIT_COMMIT", "a" * 40)
-    health_routes = importlib.import_module("core.health_routes")
+    health_routes = importlib.import_module("core.api.routes.health_routes")
     import asyncio
 
     payload = asyncio.run(health_routes.release_info())
