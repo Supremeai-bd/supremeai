@@ -421,6 +421,9 @@ jobs:
       contents: read
       pull-requests: read
       issues: read
+    # বাংলা (#2220): নতুন LLM-অনুমোদনের PR-own-diff ছাপ — `semantic-cache-record` তা PR-মন্তব্যে রাখে (এই job read-only)।
+    outputs:
+      semantic_cache_fp: ${{ steps.semantic-gate.outputs.semantic_cache_fp }}
     steps:
       # This runs before any candidate checkout or code executes in this job.
       # The verifier reads PR data via the API from the exact trusted base.
@@ -629,6 +632,7 @@ jobs:
         run: python3 scripts/ci/verify_decision_records.py --pr "${{ github.event.pull_request.number }}"
 
       - name: AI Semantic PR Verification Gate (High-Risk Enforcement)
+        id: semantic-gate
         if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -641,6 +645,42 @@ jobs:
           OPENAI_API_KEY: ${{ env.OPENAI_API_KEY || secrets.OPENAI_API_KEY }}
         working-directory: _verifier-base
         run: python3 scripts/ci/ai_semantic_pr_verifier.py --pr "${{ github.event.pull_request.number }}"
+
+  semantic-cache-record:
+    # বাংলা (#2220 ধাপ ১): semantic verifier নতুন করে LLM-অনুমোদন দিলে তার PR-own-diff ছাপ PR-মন্তব্যে
+    # (github-actions[bot]) — পরের রানে (main merge/rebase, একই patch) LLM আবার নয়। guardian read-only থাকে
+    # (vault secret সেখানে); এখানে secret নেই, PR-কোড নেই, শুধু issue-comment লেখা। advisory: ব্যর্থতা gate নয়।
+    name: "Record semantic verdict cache"
+    needs: [guardian-preflight]
+    if: >-
+      github.event_name == 'pull_request' && needs.guardian-preflight.result == 'success' &&
+      needs.guardian-preflight.outputs.semantic_cache_fp != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    continue-on-error: true
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: _verifier-base
+          sparse-checkout: scripts/ci/semantic_verdict_cache.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Store approved verdict fingerprint
+        working-directory: _verifier-base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CACHE_FP: ${{ needs.guardian-preflight.outputs.semantic_cache_fp }}
+        run: |
+          if [ ! -f scripts/ci/semantic_verdict_cache.py ]; then
+            echo "::notice::Trusted base predates semantic_verdict_cache.py (first rollout)."
+            exit 0
+          fi
+          python3 scripts/ci/semantic_verdict_cache.py store --pr "$PR_NUMBER" --fp "$CACHE_FP"
 
 
   fatal-gate:
@@ -1991,7 +2031,7 @@ jobs:
     # সারাংশ কেউ পড়ে না। schedule/dispatch-এ আগের মতো সবসময় (দৈনিক warning ছবি)।
     if: always() && (!cancelled() || contains(needs.*.result, 'failure')) && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && (github.event_name != 'pull_request' || needs.resolve-execution-tier.outputs.queue_eligible == 'true') && ((github.event_name != 'pull_request' && github.event_name != 'push') || contains(needs.*.result, 'failure'))
     continue-on-error: true
-    needs: [resolve-execution-tier, ci-ops-sync, guardian-preflight, fatal-gate, fast-gate, runtime-readiness,
+    needs: [resolve-execution-tier, ci-ops-sync, guardian-preflight, semantic-cache-record, fatal-gate, fast-gate, runtime-readiness,
             render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback,
             render-heavy-gate-emergency, local-failure-cloud-rerun, cancel-on-tier1-fail,
             sync-needs-fix-on-heavy-fail, verify-pr, ai-evaluate-and-approve, owner-review-hold,
