@@ -34,7 +34,11 @@ def test_retarget_and_new_heads_run_only_the_trusted_main_dispatcher():
     assert checkout["uses"].startswith("actions/checkout@") and checkout["with"] == {
         "ref": "main", "persist-credentials": False}
     assert "scripts/ci/pr_ci_dispatch.py" in step["run"] and "--head-sha \"$HEAD_SHA\"" in step["run"]
-    assert step["env"]["GH_TOKEN"] == "${{ github.token }}"  # বাংলা: workflow_dispatch GITHUB_TOKEN-এও চলে
+    # বাংলা (২০২৬-১২-১২): PAT আগে — GITHUB_TOKEN-এর dispatch run শেষে `workflow_run` হয় না (controller মৃত ছিল);
+    # PAT না থাকলে (Dependabot ইত্যাদি) GITHUB_TOKEN-এও dispatch চলে।
+    assert step["env"]["GH_TOKEN"] == "${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}"
+    assert step["env"]["BEFORE_SHA"] == "${{ github.event.before }}"
+    assert '"${before_args[@]}"' in step["run"] and "grep -q -- '\"--before\"' scripts/ci/pr_ci_dispatch.py" in step["run"]
     assert "${{" not in step["run"]  # বাংলা: expression শুধু env-এ (template injection নয়)
     # বাংলা: rollout-সেতু — trusted main-এ dispatcher না থাকলে সরাসরি PR-mode dispatch (PR branch, pinned head)
     bridge = step["run"].split("python3 -m pip", 1)[0]
