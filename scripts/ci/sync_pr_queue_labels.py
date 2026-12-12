@@ -90,10 +90,12 @@ try:
     from pr_github_status_labels import ci_failure_state, derive_github_status_labels, gating_checks
     from pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
     from queue_landing_hold import rerun_held_landing
+    from rank2_prerun import prerun_rank2
 except ImportError:
     from scripts.ci.pr_github_status_labels import ci_failure_state, derive_github_status_labels, gating_checks
     from scripts.ci.pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
     from scripts.ci.queue_landing_hold import rerun_held_landing
+    from scripts.ci.rank2_prerun import prerun_rank2
 
 
 def desired_labels(entry: dict, position: int) -> set[str]:
@@ -687,6 +689,46 @@ def quarantine_conflicting_entries(
     return {"quarantined": quarantined, "released": released}
 
 
+def _queue_heads(
+    entries: list[dict[str, Any]],
+    repo: str,
+    pr_labels: dict[tuple[str, int], list[str]] | None,
+    meta_cache: dict[tuple[str, int], tuple[set[str] | None, str, bool]] | None,
+    limit: int,
+) -> tuple[list[dict[str, Any]], bool]:
+    """বাংলা: queue-ক্রমে প্রথম `limit`টি সুস্থ এন্ট্রি (open, hold/conflict/লাল-CI-মুক্ত) + `blocked` পেরোনো হলো কি না।"""
+    heads: list[dict[str, Any]] = []
+    for entry in entries:
+        st = entry.get("status", "open")
+        if st == "blocked":
+            return heads, True
+        if st != "open" or entry["repo"] != repo or entry.get("draft"):
+            continue
+        key = (entry["repo"], int(entry["pr"]))
+        if set((pr_labels or {}).get(key, ())) & HEAD_HOLD_LABELS:
+            continue
+        _, mergeable, ci_failed = _cached_live_meta(key[0], key[1], meta_cache)
+        if ci_failed and _stale_base_only(key[0], key[1]):
+            ci_failed = False
+        if mergeable == "CONFLICTING" or ci_failed:
+            continue
+        heads.append(entry)
+        if len(heads) >= limit:
+            break
+    return heads, False
+
+
+def rank2_head(
+    entries: list[dict[str, Any]],
+    repo: str,
+    pr_labels: dict[tuple[str, int], list[str]] | None = None,
+    meta_cache: dict[tuple[str, int], tuple[set[str] | None, str, bool]] | None = None,
+) -> dict[str, Any] | None:
+    """বাংলা (#2220 ধাপ ৩): সুস্থ Rank-1-এর ঠিক পরের সুস্থ PR — একমাত্র যে আগেভাগে full CI পায়।"""
+    heads, blocked = _queue_heads(entries, repo, pr_labels, meta_cache, 2)
+    return heads[1] if not blocked and len(heads) == 2 else None
+
+
 def effective_head(
     entries: list[dict[str, Any]],
     repo: str,
@@ -700,21 +742,11 @@ def effective_head(
     queue থামে (None)। live meta না পেলে এন্ট্রি বাদ নয় (শুধু ইতিবাচক প্রমাণে বাদ) — ফলে অজানা
     অবস্থায় head পিছলে নিচের PR-এ যায় না।
     """
-    for entry in entries:
-        st = entry.get("status", "open")
-        if st == "blocked":
-            return None
-        if st != "open" or entry["repo"] != repo or entry.get("draft"):
-            continue
-        key = (entry["repo"], int(entry["pr"]))
-        if set((pr_labels or {}).get(key, ())) & HEAD_HOLD_LABELS:
-            continue
-        _, mergeable, ci_failed = _cached_live_meta(key[0], key[1], meta_cache)
-        if ci_failed and _stale_base_only(key[0], key[1]):
-            ci_failed = False
-        if mergeable == "CONFLICTING" or ci_failed:
-            continue
-        return entry
+    heads, blocked = _queue_heads(entries, repo, pr_labels, meta_cache, 1)
+    if blocked:
+        return None
+    if heads:
+        return heads[0]
     # বাংলা (GAP-11 fix): YAML-এ এন্ট্রি নেই কিন্তু PR-টিতে queue:rank-1 লাবেল আছে →
     # YAML স্টেল হলে এই fallback প্রাথমিক Rank-1 ফেরত দেয়, পুরো queue হাঁটা থামে না।
     if pr_labels:
@@ -737,7 +769,10 @@ def parallel_ci_allowed(
     pr_labels: dict[tuple[str, int], list[str]] | None = None,
     meta_cache: dict[tuple[str, int], tuple[set[str] | None, str, bool]] | None = None,
 ) -> bool:
-    """বাংলা (#2046): Rank-1 নয় কিন্তু নিজে সুস্থ PR আগেভাগে full CI পায়; merge শুধু Rank 1-এ (landing gate)।
+    """বাংলা (#2046 → #2220 ধাপ ৩): শুধু Rank-2 (সুস্থ Rank-1-এর পরের সুস্থ PR) আগেভাগে full CI পায়; merge শুধু Rank 1-এ।
+
+    আগে সব সুস্থ PR পেত — main সরলেই সেগুলো আবার চলত (অপচয়)। Rank-1 merge হলে Rank-2-এর branch update →
+    `base_refresh_reuse.decide()` disjoint দেখলে Heavy/CodeQL-এর প্রমাণ বহাল, শুধু সস্তা gate, তারপর landing।
 
     open, draft নয়, কোনো hold/needs-fix লেবেল নেই, conflict নেই, current head-এ আসল লাল CI নেই;
     queue `blocked` হলে কেউ নয়। অজানা mergeable (GitHub এখনো হিসাব করছে) বাধা নয় — CI-ই ধরবে।
@@ -749,10 +784,8 @@ def parallel_ci_allowed(
         return False
     if set((pr_labels or {}).get((repo, pr_num), ())) & HOLD_LABELS:
         return False
-    _, mergeable, ci_failed = _cached_live_meta(repo, pr_num, meta_cache)
-    if ci_failed and _stale_base_only(repo, pr_num):
-        ci_failed = False
-    return mergeable != "CONFLICTING" and not ci_failed
+    nxt = rank2_head(entries, repo, pr_labels, meta_cache)
+    return bool(nxt) and int(nxt["pr"]) == pr_num
 
 
 def _disjoint_parallel_allowed(
@@ -1238,6 +1271,10 @@ def main() -> int:
     if args.wake_waiting:
         repo = args.repo.removeprefix("Supremeai-bd/")
         wake_waiting_eligible_prs(entries, repo, dry=dry, pr_labels=pr_labels)
+        # বাংলা (#2220 ধাপ ৩): নতুন Rank-1-এর full CI-র সাথেই Rank-2-এর pre-run (trusted PAT job-এই)।
+        nxt = rank2_head(entries, repo, pr_labels)
+        if nxt:
+            print(f"::notice::Rank-2 pre-run {repo}#{nxt['pr']}: {prerun_rank2(f'Supremeai-bd/{repo}', int(nxt['pr']), dry=dry)}")
         return 0
     verdict = 0
     if args.check_pr is not None:

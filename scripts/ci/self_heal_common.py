@@ -28,6 +28,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+import ci_failure_evidence as evidence  # বাংলা: script-mode sibling import (scripts/ci import-পথের প্রথমে)
+
 BOT_NAME = "github-actions[bot]"
 BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
 _SAFE_ENV_KEYS = ("PATH", "LANG", "LC_ALL", "PYTHONIOENCODING", "SYSTEMROOT")
@@ -85,9 +87,11 @@ def _attach_failure(repo: str, pr: dict[str, Any]) -> None:
         notes = gh_json(["api", f"repos/{repo}/check-runs/{job['id']}/annotations?per_page=50"]) or []
         for note in notes[:20]:
             message = str((note or {}).get("message") or "")[:600]
-            if message and (note or {}).get("annotation_level") == "failure":
+            if message and (note or {}).get("annotation_level") == "failure" and not evidence.NOISE_RE.match(message):
                 pr["evidence"].append({"job": str(job.get("name") or ""), "path": str(note.get("path") or ""),
                                        "message": message})
+        # বাংলা (#2220 ধাপ ২): annotation-এ সাধারণত শুধু "exit code 1" — আসল টেস্ট/assert/ফাইল log-এ।
+        pr["evidence"] += evidence.job_evidence(repo, job, evidence.gh_runner)
 
 
 def auth_args(token: str) -> list[str]:
