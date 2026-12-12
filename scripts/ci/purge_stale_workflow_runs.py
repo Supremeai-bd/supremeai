@@ -48,6 +48,7 @@ DEFAULT_PROTECTED_WORKFLOWS: set[str] = {
 NOISE_WORKFLOWS: frozenset[str] = frozenset({
     "cross-repo-issue-sync.yml",
     "pr-queue-controller.yml",
+    "pr-queue-events.yml",
 })
 NOISE_HOURS_DEFAULT = 1
 NOISE_MAX_DEFAULT = 100

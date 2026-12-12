@@ -26,6 +26,7 @@ writer/importer must be classified here. Scan date: 2026-12-10 (`origin/main@210
   - `scripts/ci/owner_approval.py`
   - `scripts/ci/ai_value_hold.py`
   - `.github/workflows/pr-queue-controller.yml`
+  - `.github/workflows/pr-queue-events.yml` (labeled wake / base retarget relay)
   - `.github/workflows/unified-pipeline.yml`
 - **Low-level I/O:** `scripts/ci/label_github_io.py` (raw GitHub label calls).
 
