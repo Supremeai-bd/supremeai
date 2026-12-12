@@ -1984,6 +1984,18 @@ jobs:
             subject_args=(--subject "$pr_title (#$PR_NUMBER)")
           fi
           gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch --match-head-commit "$EXPECTED_HEAD_SHA" "${subject_args[@]}" 2>&1 | tee -a "${{ runner.temp }}/recheck-output.log"
+          # বাংলা (#2220 অডিট, #2231-এ দেখা): `--auto` GitHub-এর শর্ত (যেমন নতুন push-এ dismiss হওয়া required
+          # review) বাকি থাকলে merge না করে শুধু auto-merge চালু করে, আর job সবুজ দেখায় — যেন merge হয়েছে।
+          # job সবুজই থাকে (auto-merge সত্যিই চালু; লাল করলে hold:ci-failed-এ যেত), কিন্তু এখন স্পষ্ট বলে।
+          sleep 5
+          landed=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state,mergeStateStatus,reviewDecision \
+            --jq '"\(.state) merge_state=\(.mergeStateStatus) review=\(.reviewDecision)"' || echo "UNKNOWN")
+          if [ "${landed%% *}" = "MERGED" ]; then
+            echo "::notice title=Merged::PR #$PR_NUMBER merged."
+          else
+            echo "::warning title=Not merged yet::PR #$PR_NUMBER is NOT merged — auto-merge is armed but GitHub still blocks it ($landed). It merges by itself once that requirement is met (e.g. a required review dismissed by a new push)."
+            echo "### ⏳ PR #$PR_NUMBER not merged yet — auto-merge armed, GitHub blocks: \`$landed\`" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   codeql:
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
