@@ -1,6 +1,7 @@
 // বাংলা মন্তব্য (#2114): MCP Tower JSON-RPC 2.0 client (Edge Web Standards) —
 // origin resolver, session cache ও stale-session re-initialize সহ।
 import { fetchWithTimeout, resolveUnifiedApiKey } from './http';
+import { findLastSseJsonFrame } from '../../../src/shared/sseFrames';
 
 import { DEFAULT_MCP_TOWER_ORIGIN } from './response';
 
@@ -40,19 +41,7 @@ function parseMcpSseOrJson(raw: string): McpJsonRpcEnvelope | null {
       return null;
     }
   }
-  const dataLines = trimmed
-    .split(/\r?\n/)
-    .filter((l) => l.startsWith('data:'))
-    .map((l) => l.slice(5).trim())
-    .filter(Boolean);
-  for (let i = dataLines.length - 1; i >= 0; i--) {
-    try {
-      return JSON.parse(dataLines[i]);
-    } catch {
-      // continue checking prior frames
-    }
-  }
-  return null;
+  return findLastSseJsonFrame(trimmed) as McpJsonRpcEnvelope | null;
 }
 
 const MCP_EDGE_SESSION_TTL_MS = 10 * 60 * 1000;
