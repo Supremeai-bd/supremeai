@@ -6,7 +6,6 @@
 - [core/mcp_client.py](../../core/mcp_client.py)
 - [core/brain/mcp_client.py](../../core/brain/mcp_client.py)
 - [core/api/routes/mcp_tower.py](../../core/api/routes/mcp_tower.py)
-- [core/external_agents/channels/mcp_channel.py](../../core/external_agents/channels/mcp_channel.py)
 - [core/mcp_policy.py](../../core/mcp_policy.py)
 - [core/mcp_allowlist.py](../../core/mcp_allowlist.py)
 - [tests/specs/tower/tool_consolidation_reference.py](../../tests/specs/tower/tool_consolidation_reference.py)
@@ -42,7 +41,6 @@ C2["MCPClient (spawned)<br/>core/brain/mcp_client.py"]
 end
 subgraph "Bridge Surface"
 R1["/api/mcp-tower/*<br/>core/api/routes/mcp_tower.py"]
-W1["McpChannelServer<br/>core/external_agents/channels/mcp_channel.py"]
 end
 subgraph "Policy & Safety"
 P1["PolicyEngine<br/>core/mcp_policy.py"]
@@ -55,7 +53,6 @@ end
 C1 --> T1
 C2 --> E1
 R1 --> T1
-W1 --> |"JSON-RPC 2.0"| E1
 C2 --> A1
 C1 --> P1
 ```
@@ -64,7 +61,6 @@ C1 --> P1
 - [core/mcp_client.py:128-231](../../core/mcp_client.py#L128-L231)
 - [core/brain/mcp_client.py:23-162](../../core/brain/mcp_client.py#L23-L162)
 - [core/api/routes/mcp_tower.py:31-117](../../core/api/routes/mcp_tower.py#L31-L117)
-- [core/external_agents/channels/mcp_channel.py:188-251](../../core/external_agents/channels/mcp_channel.py#L188-L251)
 - [core/mcp_policy.py:121-218](../../core/mcp_policy.py#L121-L218)
 - [core/mcp_allowlist.py:216-237](../../core/mcp_allowlist.py#L216-L237)
 
@@ -75,7 +71,6 @@ C1 --> P1
 - ControlTowerClient: Connects to the MCP Control Tower using Streamable HTTP or SSE; wraps session lifecycle and tool calls; logs runs via observe_run.
 - MCPClient (spawned): Manages subprocess-based MCP servers, enforces per-server allowlists at call time, and handles idle cleanup.
 - MCP Tower Proxy (/api/mcp-tower): Proxies browser requests to the Tower, initializes sessions, parses SSE/JSON, maps service telemetry, and streams health updates.
-- McpChannelServer: Implements JSON-RPC 2.0 for worker tools (file inspect, git diff, test run, memory search).
 - PolicyEngine and RiskEngine: Map tool names to provider/action risk levels and decide ALLOW vs REQUIRE_APPROVAL vs DENY.
 - MCPAllowlist: Whitelists servers and their allowed tools; used by spawned MCPClient at runtime.
 
@@ -93,7 +88,6 @@ The bridge composes multiple layers:
 - Client layer: ControlTowerClient and spawned MCPClient
 - Transport layer: Streamable HTTP, SSE, stdio, and JSON-RPC 2.0 over pipes
 - Policy layer: RiskEngine + PolicyEngine and MCPAllowlist
-- Server layer: McpChannelServer exposing worker tools
 - Tower proxy: /api/mcp-tower routes bridging browser to Tower
 
 ```mermaid
@@ -204,37 +198,6 @@ Router-->>FE : {services}
 **Section sources**
 - [core/api/routes/mcp_tower.py:31-117](../../core/api/routes/mcp_tower.py#L31-L117)
 
-### McpChannelServer (Worker Tools)
-- Implements JSON-RPC 2.0 methods: initialize, tools/list, tools/call.
-- Exposes worker tools: file_inspect, git_diff, test_run, memory_search.
-- Guards file paths against traversal and scopes git/test operations.
-
-```mermaid
-classDiagram
-class McpChannelServer {
--SupremeAiWorkerTools tools
--dict _handlers
-+handle_request(request) dict
--_on_initialize(params) dict
--_on_tools_list(params) dict
--_on_tools_call(params) dict
-}
-class SupremeAiWorkerTools {
-+file_inspect(path, max_bytes) dict
-+git_diff(base, pathspec) dict
-+test_run(targets, collect_only, timeout) dict
-+memory_search(query, top_k) dict
-}
-McpChannelServer --> SupremeAiWorkerTools : "uses"
-```
-
-**Diagram sources**
-- [core/external_agents/channels/mcp_channel.py:51-184](../../core/external_agents/channels/mcp_channel.py#L51-L184)
-- [core/external_agents/channels/mcp_channel.py:188-251](../../core/external_agents/channels/mcp_channel.py#L188-L251)
-
-**Section sources**
-- [core/external_agents/channels/mcp_channel.py:188-251](../../core/external_agents/channels/mcp_channel.py#L188-L251)
-
 ### Policy Engine and Risk Engine
 - Maps tool names to provider/action pairs and evaluates risk levels (R0–R6).
 - Decides ALLOW vs REQUIRE_APPROVAL vs DENY based on risk level.
@@ -284,7 +247,6 @@ SecondOk --> |No| FailClosed["Raise last error (fail-closed)"]
 - ControlTowerClient depends on the official MCP SDK transports and httpx for Streamable HTTP fallback.
 - Spawned MCPClient depends on MCPAllowlist for runtime enforcement.
 - /api/mcp-tower routes depend on httpx and environment configuration for Tower URL/token.
-- McpChannelServer depends on repository-scoped filesystem access and optional memory backend.
 - PolicyEngine/RiskEngine provide centralized governance for tool execution decisions.
 
 ```mermaid
@@ -294,8 +256,6 @@ MCTC --> HTTPX["httpx"]
 SMCP["Spawned MCPClient"] --> ALLOW["MCPAllowlist"]
 ROUTE["/api/mcp-tower"] --> HTTPX
 ROUTE --> TOWER["MCP Control Tower"]
-CHAN["McpChannelServer"] --> FS["Repo FS"]
-CHAN --> MEM["Memory backend (optional)"]
 POL["PolicyEngine/RiskEngine"] --> TOOLS["Tool → Provider/Action map"]
 ```
 
@@ -303,14 +263,12 @@ POL["PolicyEngine/RiskEngine"] --> TOOLS["Tool → Provider/Action map"]
 - [core/mcp_client.py:128-231](../../core/mcp_client.py#L128-L231)
 - [core/brain/mcp_client.py:23-162](../../core/brain/mcp_client.py#L23-L162)
 - [core/api/routes/mcp_tower.py:31-117](../../core/api/routes/mcp_tower.py#L31-L117)
-- [core/external_agents/channels/mcp_channel.py:188-251](../../core/external_agents/channels/mcp_channel.py#L188-L251)
 - [core/mcp_policy.py:121-218](../../core/mcp_policy.py#L121-L218)
 
 **Section sources**
 - [core/mcp_client.py:128-231](../../core/mcp_client.py#L128-L231)
 - [core/brain/mcp_client.py:23-162](../../core/brain/mcp_client.py#L23-L162)
 - [core/api/routes/mcp_tower.py:31-117](../../core/api/routes/mcp_tower.py#L31-L117)
-- [core/external_agents/channels/mcp_channel.py:188-251](../../core/external_agents/channels/mcp_channel.py#L188-L251)
 - [core/mcp_policy.py:121-218](../../core/mcp_policy.py#L121-L218)
 
 ## Performance Considerations

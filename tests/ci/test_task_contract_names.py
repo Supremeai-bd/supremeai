@@ -84,8 +84,6 @@ def test_external_agent_providers_use_the_renamed_work_order():
     declaration. (The gateway/agents/external_agents copies were deleted as
     dead duplicates of core/external_agents.)"""
     checks = {
-        "core/external_agents/providers/chatgpt.py": "ExternalAgentWorkOrder",
-        "core/external_agents/providers/zai.py": "ExternalAgentWorkOrder",
         "core/external_agents/control/state_manager.py": "ExternalAgentWorkOrder",
         "core/external_agents/control/job_api.py": "ExternalAgentWorkOrder",
     }

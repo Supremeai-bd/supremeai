@@ -40,8 +40,8 @@ def test_health_endpoint_degraded_status(client, monkeypatch):
     # The old approach patched core.app.settings (module no longer exposes it);
     # degraded is now computed by _compute_overall from registered checks —
     # a failing NON-critical check yields overall "degraded" (503 body says so).
-    import core.health_routes as hr
-    from core.health_routes import HealthCheck
+    import core.api.routes.health_routes as hr
+    from core.api.routes.health_routes import HealthCheck
 
     monkeypatch.setattr(
         hr,

@@ -50,7 +50,7 @@ class Alert:
     source: str
     title: str
     message: str
-    timestamp: datetime = field(default_factory=datetime.utcnow)
+    timestamp: datetime = field(default_factory=lambda: datetime.now(UTC).replace(tzinfo=None))
     metadata: dict[str, Any] = field(default_factory=dict)
     resolved: bool = False
     resolved_at: datetime | None = None
@@ -73,7 +73,7 @@ class RequestMetrics:
     tokens_used: int = 0
     estimated_cost_usd: float = 0.0
     error: str | None = None
-    timestamp: datetime = field(default_factory=datetime.utcnow)
+    timestamp: datetime = field(default_factory=lambda: datetime.now(UTC).replace(tzinfo=None))
 
 
 @dataclass
@@ -88,7 +88,7 @@ class SystemHealth:
     avg_response_time_ms: float
     cache_stats: dict[str, Any]
     active_alerts: int
-    last_check: datetime = field(default_factory=datetime.utcnow)
+    last_check: datetime = field(default_factory=lambda: datetime.now(UTC).replace(tzinfo=None))
 
 
 class MetricsCollector:

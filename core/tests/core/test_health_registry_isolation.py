@@ -1,6 +1,6 @@
 """#1580: health-check registry must not leak across tests.
 
-বাংলা: app lifespan গ্লোবাল `core.health_routes._checks`-এ "database"/"memory" চেক যোগ করে।
+বাংলা: app lifespan গ্লোবাল `core.api.routes.health_routes._checks`-এ "database"/"memory" চেক যোগ করে।
 core/tests/conftest.py-এর autouse `_isolate_health_check_registry` প্রতিটি টেস্টের পর
 রেজিস্ট্রি ফিরিয়ে দেয়; না দিলে পরের lifespan-হীন `TestClient(app)` টেস্ট সেই চেক উত্তরাধিকার
 সূত্রে পায় এবং CI-তে (DB নেই) /health 503 হয় — full-suite-এ অর্ডার-নির্ভর red।
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-import core.health_routes as hr
+import core.api.routes.health_routes as hr
 from core.app import app
 
 

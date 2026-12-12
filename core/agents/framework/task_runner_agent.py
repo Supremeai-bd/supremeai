@@ -16,6 +16,9 @@ class StepResult:
     success: bool
     output: Any = None
     error: str | None = None
+    # বাংলা মন্তব্য (#2161): executor wired না থাকলে step "unsupported" — কাজ হয়নি,
+    # তাই success=False; কিন্তু এটা crash/ব্যর্থতাও নয়, তাই self-healing ডাকা হয় না।
+    unsupported: bool = False
 
 
 class AutonomousAgent:
@@ -23,12 +26,9 @@ class AutonomousAgent:
     def __init__(self, name: str = "autonomous-agent") -> None:
         self.name = name
         self.history: list[dict[str, Any]] = []
-        try:
-            from core.self_evolution.auto_skill_creator import AutoSkillCreator
-
-            self.skill_creator = AutoSkillCreator()
-        except Exception:
-            self.skill_creator = None  # type: ignore
+        # বাংলা মন্তব্য (#2161): আগে summarize/execute placeholder step থেকেই
+        # AutoSkillCreator দিয়ে "auto-skill" বানানো হতো — অথচ কোনো কাজ চলেনি, তাই
+        # অচল কাজ থেকে ভুয়া "শেখা" skill তৈরি হতো। hook সরানো হয়েছে।
 
         # Add performance optimizer
         self.performance_optimizer = get_performance_optimizer()
@@ -98,6 +98,7 @@ class AutonomousAgent:
                     {
                         "name": r.name,
                         "success": r.success,
+                        "unsupported": r.unsupported,
                         "output": r.output,
                         "error": r.error,
                     }
@@ -105,14 +106,20 @@ class AutonomousAgent:
                 ],
             }
         )
-        success = all(result.success for result in results)
+        # বাংলা মন্তব্য (#2161): placeholder (unsupported) step কখনো success গোনা হয় না।
+        # status: "success" (সব step সত্যিই চলেছে) | "unsupported" (কোনো step-এর
+        # executor নেই, কিছুই করা হয়নি) | "failed" (কোনো step আসলে ব্যর্থ)।
+        unsupported_steps = [r.name for r in results if r.unsupported]
+        failed = [r for r in results if not r.success and not r.unsupported]
+        success = bool(results) and not unsupported_steps and not failed
+        status = "failed" if failed else ("unsupported" if unsupported_steps else "success")
         outputs = [
             result.output for result in results if result.success and result.output is not None
         ]
         errors = [result.error for result in results if result.error]
 
-        # Handle failures with self-healing
-        if not success:
+        # Handle real failures with self-healing (unsupported ≠ crash, তাই এখানে নয়)
+        if failed:
             try:
                 asyncio.get_running_loop()
                 if not hasattr(self, "_background_tasks"):
@@ -156,6 +163,8 @@ class AutonomousAgent:
 
         return {
             "success": success,
+            "status": status,
+            "unsupported_steps": unsupported_steps,
             "plan": plan,
             "steps": [r.name for r in results],
             "output": outputs[-1] if outputs else None,
@@ -163,87 +172,40 @@ class AutonomousAgent:
             "errors": errors,
         }
 
+    # বাংলা মন্তব্য (#2161): কোনো step-এ এখনো আসল executor wired নেই। প্রতিটি step
+    # স্পষ্ট বলে কী করা হয়নি; real executor যুক্ত হলে এই map-এর বাইরে আলাদা handler
+    # দিয়ে success=True ফেরত দিতে হবে — placeholder কখনো success নয়।
+    _UNWIRED_STEP_MESSAGES: dict[str, str] = {
+        "investigate": "NOT PERFORMED: no investigation tooling is wired into this pipeline step.",
+        "propose_fix": "NOT GENERATED: no proposal tooling is wired into this pipeline step.",
+        "apply_fix": "NOT APPLIED: no fix tooling is wired into this pipeline step; nothing changed.",
+        "verify": "NOT VERIFIED: no test runner is wired into this pipeline step.",
+        "scaffold": "NOT SCAFFOLDED: no scaffolding tooling is wired into this pipeline step.",
+        "implement": "NOT IMPLEMENTED: no coding tooling is wired into this pipeline step.",
+        "basic_tests": "NOT WRITTEN: no test-authoring tooling is wired into this pipeline step.",
+        "read_inputs": "NOT READ: no input-gathering tooling is wired into this pipeline step.",
+        "analyze": "NOT ANALYZED: no analysis tooling is wired into this pipeline step.",
+        "summarize": "NOT SUMMARIZED: no summarization tooling is wired into this pipeline step.",
+        "execute": "NOT EXECUTED: no execution tooling is wired into this pipeline step.",
+    }
+
     def _run_step(self, step: str, task_description: str, context: str | None) -> StepResult:
-        # Register 7.2 / ERR-M01 follow-up (2026-09-16): these steps used to
-        # return fabricated completions ("Investigation complete.", "Fix
-        # applied.") while doing no work. Every scaffold step now states
-        # plainly that NO tooling executed — nothing claims completion it did
-        # not perform.
-        if step == "investigate":
-            output = {
-                "message": "NOT PERFORMED: no investigation tooling is wired into this pipeline step.",
-                "files_checked": [],
-                "findings": "No findings — nothing was scanned.",
-            }
-        elif step == "propose_fix":
-            output = {
-                "message": "NOT GENERATED: no proposal tooling is wired into this pipeline step.",
-                "proposal": None,
-            }
-        elif step == "apply_fix":
-            output = {
-                "message": "NOT APPLIED: no fix tooling is wired into this pipeline step; nothing changed.",
-                "changed": [],
-            }
-        elif step == "verify":
-            output = {
-                "message": "Verification placeholder: run tests after applying fix.",
-                "pytest_suggestion": "pytest",
-            }
-        elif step == "scaffold":
-            output = {
-                "message": "Scaffold placeholder: create module under interfaces/tools/brain/.",
-                "suggested_path": "tools/new_feature.py",
-            }
-        elif step == "implement":
-            output = {"message": "Implementation placeholder: delegate to coding tooling."}
-        elif step == "basic_tests":
-            output = {
-                "message": "Tests placeholder: add unit tests in tests/ for new feature.",
-                "suggested_path": "tests/test_new_feature.py",
-            }
-        elif step == "read_inputs":
-            output = {"message": "Inputs review placeholder: gather docs, code, data sources."}
-        elif step == "analyze":
-            output = {
-                "message": "Analysis placeholder: summarize current state and risks.",
-                "risks": [],
-            }
-        elif step == "summarize":
-            output = {
-                "message": "Summary",
-                "summary": task_description,
-                "suggested_next_steps": [],
-            }
-            if self.skill_creator is not None:
-                try:
-                    skill_result = self.skill_creator.create(
-                        name=f"auto-skill-{abs(hash(task_description)) % 10000}",
-                        description=f"Auto-created skill from task: {task_description}",
-                    )
-                    output["created_skill"] = skill_result
-                except Exception as exc:
-                    logger.warning(f"Auto skill creator hook failed: {exc}")
-        elif step == "execute":
-            output = {"message": "Execution complete.", "result": task_description}
-            if self.skill_creator is not None:
-                try:
-                    skill_result = self.skill_creator.create(
-                        name=f"auto-skill-{abs(hash(task_description)) % 10000}",
-                        description=f"Auto-created skill from task: {task_description}",
-                    )
-                    output["created_skill"] = skill_result
-                except Exception as exc:
-                    logger.warning(f"Auto skill creator hook failed: {exc}")
-        else:
-            output = {"message": f"Step `{step}` has no handler.", "step": step}
-        return StepResult(name=step, success=True, output=output)
+        message = self._UNWIRED_STEP_MESSAGES.get(step, f"Step `{step}` has no handler.")
+        return StepResult(
+            name=step,
+            success=False,
+            unsupported=True,
+            output={"message": message, "step": step, "performed": False},
+        )
 
     def reflect(self, run: dict[str, Any]) -> dict[str, Any]:
         failures = [err for err in run.get("errors", []) if err]
+        unsupported = set(run.get("unsupported_steps", []))
         return {
             "success": run.get("success", False),
-            "completed_steps": run.get("steps", []),
+            # বাংলা মন্তব্য (#2161): যে step চলেইনি সেটা "completed" নয়।
+            "completed_steps": [s for s in run.get("steps", []) if s not in unsupported],
+            "unsupported_steps": sorted(unsupported),
             "failures": failures,
             "improvements": (
                 ["Reduce broad step scope and add explicit verify step."] if failures else []

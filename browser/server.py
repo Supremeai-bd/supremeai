@@ -18,6 +18,7 @@ to guess which one they got.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hmac
 import json
 import logging
@@ -55,7 +56,23 @@ from pydantic import BaseModel, field_validator
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("supremeai-cookie-relay")
 
-app = FastAPI(title="SupremeAI Gemini Web Cookie Relay", version="2.0.0")
+@contextlib.asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    """বাংলা (#2148): `@app.on_event("startup")` FastAPI-তে deprecated — root
+    `pytest.ini`-এর `error` শৃঙ্খলা একে **আমাদের নিজের** কোডেই ধরেছে (mixed-path
+    CI step লাল, import-এই). আচরণ অপরিবর্তিত: শুধু Infisical prefetch একবার চালু হয়।
+    """
+    logger.info("Initializing Infisical cookie prefetch on startup...")
+    try:
+        await relay_engine.fetch_cookies_from_infisical()
+    except Exception as exc:
+        logger.warning(f"Startup Infisical prefetch notice: {exc}")
+    yield
+
+
+app = FastAPI(
+    title="SupremeAI Gemini Web Cookie Relay", version="2.0.0", lifespan=_lifespan
+)
 
 _DEFAULT_BROWSER_ORIGINS = [
     "https://supremeai.live",
@@ -255,15 +272,6 @@ def _affinity_order(order: List[str], user: Optional[str]) -> List[str]:
     if preferred and preferred in order:
         return [preferred] + [name for name in order if name != preferred]
     return order
-
-
-@app.on_event("startup")
-async def on_startup():
-    logger.info("Initializing Infisical cookie prefetch on startup...")
-    try:
-        await relay_engine.fetch_cookies_from_infisical()
-    except Exception as exc:
-        logger.warning(f"Startup Infisical prefetch notice: {exc}")
 
 
 @app.get("/health")

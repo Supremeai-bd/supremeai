@@ -293,6 +293,7 @@ def is_known_threat(url: str | None) -> bool:
                     return True
         return False
     except Exception:  # noqa: BLE001 — advisory: never break the caller
+        logger.debug("[threat_feed] membership check failed (fail-open)", exc_info=True)
         return False
 
 

@@ -131,7 +131,8 @@ WATCH_PATHS: dict[str, tuple[str, ...]] = {
     "hollow_read_guard.py": ("core/", "gateway/", "scripts/"),
     "runner_hierarchy_guard.py": (".github/workflows/",),
     "sprawl_guard.py": ("core/", "gateway/", "scripts/", "studio/"),
-    "build_secret_registry.py": ("core/", "gateway/", "scripts/"),
+    # বাংলা (#2197 follow-up): build_secret_registry এখন registry-র প্রতিটি path (.github/, studio/, tests/ …)
+    # আছে কিনা দেখে — ফাইল-মোছা যেকোনো জায়গায় হতে পারে, আর চেকটা সস্তা; তাই watch-path নেই = সবসময় চলে।
     "schema_contract.py": ("core/", "gateway/"),
     "pii_redaction_gap_probe.py": ("core/", "gateway/"),
     "annotations_census_guard.py": ("core/", "gateway/", "scripts/"),

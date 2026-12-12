@@ -89,7 +89,7 @@ def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
 
         from core.browser_session_manager import shutdown_browser_sessions
         from core.config_validator import print_config_summary, validate_config
-        from core.health_routes import register_check, set_liveness
+        from core.api.routes.health_routes import register_check, set_liveness
         from core.utils.platform_detect import DETECTED_PLATFORM, auto_set_platform_env
 
         if os.getenv("OPENAPI_GENERATION", "false").lower() == "true":
@@ -165,11 +165,11 @@ def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
                     logger.debug(f"Supabase REST health fallback check failed: {rest_exc}")
                 logger.warning(f"Database health check failed: {exc}")
                 # বাংলা (P1 — role-aware DB degradation policy):
-                # একক সোর্স অব ট্রুথ core/health_policy.py::db_failure_readiness —
+                # একক সোর্স অব ট্রুথ core/health/health_policy.py::db_failure_readiness —
                 #   core (prod/stage): DB ফেল = NOT READY (degradation flag উপেক্ষিত)
                 #   core (dev/local):  flag দিলে dev convenience-এর জন্য allowed
                 #   worker/scraper/mcp: সব এনভে degradation allowed
-                from core.health_policy import db_failure_readiness
+                from core.health.health_policy import db_failure_readiness
 
                 role = os.getenv("SUPREMEAI_SERVICE_ROLE", "core")
                 degradation_requested = (
@@ -195,7 +195,7 @@ def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
 
         # In standalone scraper/worker roles, DB is not a critical gating check
         # বাংলা: criticality সিদ্ধান্তও একক পলিসি মডিউল থেকে (P1 consistency)
-        from core.health_policy import is_critical_db_check
+        from core.health.health_policy import is_critical_db_check
 
         register_check(
             "database",
@@ -507,7 +507,7 @@ def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
             return collector.export_prometheus()
 
     # 🔬 Evolution v3.0: Register health endpoints
-    from core.health_routes import router as health_router
+    from core.api.routes.health_routes import router as health_router
 
     # বাংলা (P0 — canonical health contract):
     # ক্যানোনিক্যাল প্রোডাকশন পাথ হলো /health, /health/live, /health/ready —
@@ -554,7 +554,7 @@ def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
     # verifier can distinguish VERIFIED from STALE/UNKNOWN. No secrets.
     @app.get("/release")
     async def release() -> dict[str, Any]:
-        from core.health_routes import release_info
+        from core.api.routes.health_routes import release_info
 
         return await release_info()
 

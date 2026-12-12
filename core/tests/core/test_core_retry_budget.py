@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from core.retry_budget import RetryBudget, global_retry_budget
+from core.resilience.retry_budget import RetryBudget, global_retry_budget
 
 
 async def test_consume_with_available_tokens():

@@ -80,7 +80,13 @@ const calls: { host: string; command: string }[] = [];
       reply = { status: 200, body: { result: "OK" } };
       break;
     case "GET":
-      reply = { status: 200, body: { result: payload[1]?.includes("registry") ? JSON.stringify([{ id: "client-1", roles: ["agent"], scopes: ["mcp:call"] }]) : "stored-value" } };
+      reply = { status: 200, body: { result: payload[1]?.includes("registry") ? JSON.stringify([{
+        // Owner audit 2026-12-11: hydration now requires an ADDRESSABLE row
+        // (id + name) instead of casting anything; this fixture models a real one.
+        id: "client-1", name: "quota-client", tenant_id: "tenant_default", provider: "generic",
+        protocol: "streamable-http", role: "agent", scopes: ["mcp:call"], status: "active",
+        created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-02T00:00:00Z", token_hash: "h",
+      }]) : "stored-value" } };
       break;
     default:
       reply = { status: 200, body: { result: null } };

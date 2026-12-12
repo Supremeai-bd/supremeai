@@ -68,6 +68,7 @@ HEAVY_JOBS = {
 GATE_PATHS = {
     ".github/codeowners",
     ".github/workflows/pr-queue-controller.yml",
+    ".github/workflows/pr-queue-events.yml",  # বাংলা: labeled-wake/base-retarget relay (controller থেকে আলাদা)।
     ".github/actions/sync-pr-queue/action.yml",  # বাংলা: privileged queue mutation-এর shared execution।
     "config/owner_approvers.json",
     # বাংলা: trusted CI-র package initializer/bootstrap বদলালেও import-কোড বদলায়।

@@ -140,22 +140,17 @@ def test_single_janitor_covers_both_repos_without_duplicate_backup():
         "Supremeai-bd/supremeai", "Supremeai-bd/supremeai-public"]
     assert job["strategy"]["fail-fast"] is False
     assert job["permissions"] == {"actions": "write", "contents": "read", "pull-requests": "read"}
-    # বাংলা: main/nightly lane per-repo writer lock অক্ষত; শুধু PR noise lane প্রতি রানে আলাদা group।
-    assert job["concurrency"] == {
-        "group": "ci-log-cleanup-${{ matrix.repo }}"
-                 "${{ github.event_name == 'pull_request' && format('-pr-{0}', github.run_id) || '' }}",
-        "cancel-in-progress": False}
+    # বাংলা: main/nightly lane per-repo writer lock অক্ষত।
+    assert job["concurrency"] == {"group": "ci-log-cleanup-${{ matrix.repo }}", "cancel-in-progress": False}
     assert "github.ref == 'refs/heads/main'" in job["if"]
     assert "github.event_name == 'schedule'" in job["if"]
-    # বাংলা (মালিকের সিদ্ধান্ত — hourly cron নয়, PR-এ হালকা lane): PR-এ পূর্ণ janitor (archive/delete,
-    # bundle) কখনো নয়; শুধু base-এর script দিয়ে non-blocking `--noise-only`।
+    assert "github.event_name == 'push'" in job["if"]
+    # বাংলা (#2220 ধাপ ০): PR noise lane বাদ — PR-এ কোনো cleanup job নয় (Rank-1 PR প্রতি ~০.৮ runner-মিনিট);
+    # main push-এর immediate mode-ও একই relay noise মোছে (`select_noise`), তাই noise জমে না।
+    assert "pull_request" not in job["if"]
+    assert not any("--noise-only" in s.get("run", "") for s in job["steps"])
     step = next(s for s in job["steps"] if "purge_stale_workflow_runs.py" in s.get("run", ""))
-    assert step["if"] == "github.event_name != 'pull_request'"
-    pr_step = next(s for s in job["steps"] if "--noise-only" in s.get("run", ""))
-    assert pr_step["if"] == "github.event_name == 'pull_request'" and pr_step["continue-on-error"] is True
-    assert "--archive none" in pr_step["run"] and "--mode" not in pr_step["run"]
-    assert "pull_request.base.sha" in job["steps"][0]["with"]["ref"]
-    assert "head.repo.full_name == github.repository" in job["if"]
+    assert "if" not in step and "ref" not in (job["steps"][0].get("with") or {})
     assert step["env"]["GH_REPO"] == "${{ matrix.repo }}"
     assert step["env"]["GH_TOKEN"] == (
         "${{ matrix.repo == github.repository && github.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}")

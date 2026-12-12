@@ -9,7 +9,7 @@ from typing import Any
 
 from core.monitoring.logging_config import logger
 
-from .retry_handler import retry_handler, retry_with_budget
+from core.resilience.retry_handler import retry_handler, retry_with_budget
 
 
 # Example: Database operation retry

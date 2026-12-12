@@ -81,7 +81,6 @@ function __req(rawId) {
 }
 """
 
-_IMPORT_COUNTER = [0]
 
 
 

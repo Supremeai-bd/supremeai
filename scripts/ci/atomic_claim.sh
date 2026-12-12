@@ -378,14 +378,12 @@ if [ "$CREATE_BRANCH" = "true" ] && [ -n "${BRANCH_NAME:-}" ]; then
   fi
 fi
 
-# GAP-DUPLICATE-01: The agent MUST add 'has-pr' label to the issue immediately
-# after gh pr create succeeds. This is NOT done here (we haven't created the PR yet),
-# but scripts/ci/open_pr.sh (or the agent's next step) MUST call:
-#   gh issue edit $ISSUE_NUMBER --add-label 'has-pr'
-# Agents: see Rule #24 in AGENTS.md. FAILURE TO DO SO causes duplicate PRs.
-echo "📌 REMINDER (GAP-DUPLICATE-01): After 'gh pr create', immediately run:"
-echo "   gh issue edit $ISSUE_NUMBER --add-label 'has-pr'"
-echo "   This MUST happen before any other agent's next_claimable.sh run."
+# GAP-DUPLICATE-01: 'has-pr' is now set automatically by the issue lifecycle reconciler
+# (infrastructure/mcp-control-plane/sidecars/issue_lifecycle.py — Tower watchdog + nightly
+# hygiene) once an open PR links the issue with `Refs #N` (AGENTS.md Living Protocol 3).
+# The claim (status:claimed) already blocks a second claimant; labelling by hand is optional.
+echo "📌 REMINDER (GAP-DUPLICATE-01): PR body-তে 'Refs #$ISSUE_NUMBER' দাও — has-pr লেবেল reconciler নিজেই বসাবে"
+echo "   (চাইলে সাথে সাথে: gh issue edit $ISSUE_NUMBER --add-label 'has-pr')"
 
 # ─── STEP 5: AUTO-SYNC WORKSPACE (Zero Drift Protection) ─────────────────
 echo "🔄 Auto-syncing workspace with latest origin/main..."

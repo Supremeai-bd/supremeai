@@ -4,7 +4,7 @@
 role-specific degradation allowed; dev/local core-এ flag দিলে convenience।
 """
 
-from core.health_policy import db_failure_readiness, is_critical_db_check
+from core.health.health_policy import db_failure_readiness, is_critical_db_check
 
 # ---------------------------------------------------------------------------
 # core role (and unset) — the strict contract

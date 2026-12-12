@@ -86,3 +86,38 @@ def test_busy_workflow_is_neither_rearmed_nor_dispatched(run_watchdog, busy):
     assert rc == 0
     assert not any(method in {"POST", "PUT"} for method, _, _ in calls)
     assert "comp=skipped(already-queued-or-running)" in output.out
+
+
+def test_never_scheduled_new_workflow_is_not_dead_before_its_first_slot(monkeypatch, capsys):
+    """বাংলা (#2148): ১২-০৯ (বুধ) তৈরি সাপ্তাহিক-মঙ্গলবার workflow — প্রথম মঙ্গলবারের আগে DEAD নয় (আগে `now-400d`
+    ভিত্তিতে due=২০২৫ → মিথ্যা DEAD → disable/enable/dispatch, ব্যর্থ হলে nightly watchdog লাল)।"""
+    import datetime as dt
+
+    monkeypatch.setenv("GH_TOKEN", "t")
+    monkeypatch.setenv("GH_REPO", "owner/repo")
+    monkeypatch.setattr(sys, "argv", ["schedule_watchdog.py"])
+    now = dt.datetime.now(dt.timezone.utc)
+    created = (now - dt.timedelta(hours=1)).isoformat().replace("+00:00", "Z")
+    slot = now + dt.timedelta(hours=2)  # বাংলা: নিবন্ধনের পরের প্রথম slot ভবিষ্যতে — সপ্তাহের দিন-নিরপেক্ষ, স্থির
+    cron = f"{slot.minute} {slot.hour} * * {(slot.weekday() + 1) % 7}"
+    weekly = base64.b64encode(f"on:\n  schedule:\n    - cron: '{cron}'\n  workflow_dispatch:\n".encode()).decode()
+    writes = []
+
+    def fake_api(method, path, token, body=None):
+        if method != "GET":
+            writes.append(path)
+            return 204, {}
+        if path == "/repos/owner/repo":
+            return 200, {"default_branch": "main"}
+        if path.endswith("/contents/.github/workflows"):
+            return 200, [{"path": ".github/workflows/weekly.yml"}]
+        if path.endswith("/actions/workflows?per_page=100"):
+            return 200, {"workflows": [{"id": 7, "path": ".github/workflows/weekly.yml", "created_at": created}]}
+        if path.endswith("/contents/.github/workflows/weekly.yml"):
+            return 200, {"content": weekly}
+        return 200, {"workflow_runs": []}  # বাংলা: কখনো schedule-run হয়নি, অন্য run-ও নেই
+
+    monkeypatch.setattr(watchdog, "api", fake_api)
+    assert watchdog.main() == 0
+    out = capsys.readouterr().out
+    assert "DEAD" not in out and writes == [], out

@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fastapi import HTTPException
 
-from core.rate_limit_quota import DailyQuotaLimiter
+from core.limits.rate_limit_quota import DailyQuotaLimiter
 from core.security.api_key_limiter import enforce_api_key_rate_limit
 
 

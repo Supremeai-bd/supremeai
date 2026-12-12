@@ -221,7 +221,8 @@ def _is_reusable_only(path: Path) -> bool:
     return isinstance(triggers, dict) and set(triggers.keys()) == {"workflow_call"}
 
 
-HIGH_FREQUENCY_RELAYS = {"cross-repo-issue-sync.yml"}
+# বাংলা (governance fix B): pr-queue-events প্রতিটি queue:rank-N label বদলে চলে — reporter মানে PR-এ বাড়তি check।
+HIGH_FREQUENCY_RELAYS = {"cross-repo-issue-sync.yml", "pr-queue-events.yml"}
 ALL_WORKFLOWS = sorted((Path(__file__).resolve().parents[2] / ".github/workflows").glob("*.yml"))
 WORKFLOWS = [
     p for p in ALL_WORKFLOWS if p.name not in HIGH_FREQUENCY_RELAYS and not _is_reusable_only(p)

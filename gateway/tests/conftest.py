@@ -8,6 +8,11 @@ from pathlib import Path
 # কাজ করত — ফলে টেস্ট একা চালালে 401, সবার সাথে চালালে pass (order-নির্ভর)। এখন conftest-এই।
 os.environ.setdefault("ALLOW_TEST_AUTH_BYPASS", "true")
 
+# বাংলা মন্তব্য (prod-audit P1-5): ENCRYPTION_KEY-এর production default থেকে public test-key
+# সরানো হয়েছে; gateway test-env-এও explicit test-only key দিন (core/conftest-এর একই প্যাটার্ন)।
+# এটি না থাকলে byoc router-এর encryption init ব্যর্থ হয়ে পুরো router mount skip হয় (404)।
+os.environ.setdefault("ENCRYPTION_KEY", "FalNfKbTDxppwclB9uXPLT2-e_bOPRI8nAtfGSx3a8s=")
+
 _gw = Path(__file__).resolve().parent.parent
 _repo = _gw.parent
 _core = _repo / "core"

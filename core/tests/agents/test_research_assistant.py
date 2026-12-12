@@ -86,7 +86,9 @@ def test_search_rejects_empty_query() -> None:
 def test_search_hits_live_arxiv() -> None:
     """Live arXiv round trip (skipped in CI without network)."""
     try:
-        results = ResearchAssistant().search("attention is all you need", max_results=2)
+        results = ResearchAssistant().search(
+            "attention is all you need", source="arxiv", max_results=2
+        )
     except ResearchSourceError:
         pytest.skip("arXiv unreachable from this environment")
     assert isinstance(results, list)

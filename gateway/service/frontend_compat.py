@@ -4,29 +4,37 @@ These keep the admin dashboard fully functional against the gateway backend
 instead of 404. Implementations are minimal but real (in-memory stores + live
 health/config/mcp data). Replace in-memory stores with persistent backends
 when available.
+
+B2 #2079 — this module is now a **facade** over ``gateway/service/compat/*``:
+the 102 routes moved verbatim into eleven domain modules, which are imported
+here in their original order and transplanted onto ``router`` **as the same
+route objects**. So ``router.routes`` is byte-identical to before the split
+(paths, methods, dependencies, endpoint identity), and the 8 importers plus the
+guard tests need no change.
+
+বাংলা মন্তব্য (seam চুক্তি): ফ্যাসাডই এখনো **একমাত্র** রক্ষিত global-এর ঘর —
+``_pending_hitl``, ``_hitl_subscribers``, ``_gh``, ``_SUPERADMIN_KEY``,
+``_verify_admin_token``, ``require_github_admin``, ``_require_uid``, ``storage`` …।
+domain মডিউলগুলো এগুলো প্রতিটি পড়ায় ``compat/seam.py``-র lazy ``_fc`` proxy দিয়ে
+**call-time**-এ এখান থেকেই পড়ে; তাই ``monkeypatch.setattr(frontend_compat, …)``
+(Build-এর HITL/admin-guard/user-store টেস্ট) আগের মতোই কাজ করে।
 """
+
 from __future__ import annotations
 
 import asyncio
-import hashlib
-import hmac
-import importlib
 import json
-import logging
 import os
-import secrets
 import time
 import urllib.error
 import urllib.request
-import uuid
-from datetime import datetime, timezone
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
-from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel
+from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi.responses import JSONResponse
 
 router = APIRouter()
+
 
 try:
     from . import storage
@@ -161,18 +169,6 @@ async def require_github_admin(
     )
 
 
-def _broadcast_hitl(event_name: str, data: dict[str, Any]) -> None:
-    msg = f"event: {event_name}\ndata: {json.dumps(data)}\n\n"
-    dead = []
-    for q in list(_hitl_subscribers):
-        try:
-            q.put_nowait(msg)
-        except Exception:
-            dead.append(q)
-    for q in dead:
-        _hitl_subscribers.discard(q)
-
-
 def _ok(payload: Any = None, status: int = 200) -> JSONResponse:
     if payload is None:
         payload = {"status": "ok"}
@@ -183,1154 +179,183 @@ def _now() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
-# ---- hitl (frontend expects these on gateway) ----
-class HitlRegisterPayload(BaseModel):
-    id: str
-    action_name: str
-    command: Optional[str] = None
-    module: Optional[str] = None
-    severity: str = "high"
-    context: Optional[dict[str, Any]] = None
-    created_at: Optional[str] = None
-    status: str = "pending"
-
-
-@router.post("/api/v1/hitl/register", dependencies=[Depends(require_github_admin)])
-async def fe_hitl_register(payload: HitlRegisterPayload):
-    record = {
-        "id": payload.id,
-        "action_name": payload.action_name,
-        "command": payload.command,
-        "module": payload.module,
-        "severity": payload.severity,
-        "context": payload.context or {},
-        "created_at": payload.created_at or _now(),
-        "status": "pending",
-    }
-    if payload.id in _pending_hitl:
-        raise HTTPException(status_code=409, detail="HITL record already exists")
-    _pending_hitl[payload.id] = record
-    _broadcast_hitl("hitl", record)
-    return {"status": "ok", "record": record}
-
-
-@router.get("/api/v1/hitl/pending", dependencies=[Depends(require_github_admin)])
-async def fe_hitl_pending():
-    # Frontend hitlService.ts expects a list of pending records
-    return [r for r in _pending_hitl.values() if r.get("status") == "pending"]
-
-
-def _fetch_pending_environment_ids(run_id: str | int) -> list[int]:
-    status, payload = _gh("GET", f"/repos/{_GH_REPO}/actions/runs/{run_id}/pending_deployments")
-    if status != 200 or not isinstance(payload, list):
-        raise HTTPException(status_code=502, detail="Could not verify pending deployment environments")
-    ids: list[int] = []
-    for item in payload:
-        target = item.get("environment") if isinstance(item, dict) else None
-        env_id = target.get("id") if isinstance(target, dict) else None
-        if isinstance(env_id, bool) or not isinstance(env_id, int) or env_id <= 0:
-            raise HTTPException(status_code=502, detail="Invalid pending deployment environments response")
-        ids.append(env_id)
-    return ids
-
-
-def _decide_github_deployment(run_id: str | int, state: str, comment: str) -> dict[str, Any] | None:
-    env_ids = _fetch_pending_environment_ids(run_id)
-    if not env_ids:
-        return None
-    status, res = _gh(
-        "POST",
-        f"/repos/{_GH_REPO}/actions/runs/{run_id}/pending_deployments",
-        {
-            "environment_ids": env_ids,
-            "state": state,
-            "comment": comment,
-        },
-    )
-    return {"status": status, "response": res}
-
-
-def _submit_github_pr_review(pr_number: int | str, event: str, body: str) -> dict[str, Any]:
-    status, res = _gh("POST", f"/repos/{_GH_REPO}/pulls/{pr_number}/reviews", {"event": event, "body": body})
-    return {"status": status, "response": res}
-
-
-def _resolve_hitl(rid: str, decision: str, reason: str = "Rejected by administrator") -> dict[str, Any]:
-    """Resolve only a known pending record; never report an unverified side effect as success.
-
-    The store is process-local, so ambiguous upstream outcomes must be reconciled
-    manually rather than retried automatically. Multi-target actions are rejected
-    before any side effect because they cannot be committed atomically.
-    """
-    if decision not in ("approved", "rejected"):
-        raise HTTPException(status_code=400, detail="Invalid HITL decision")
-    record = _pending_hitl.get(rid)
-    if record is None:
-        raise HTTPException(status_code=404, detail="HITL record not found")
-    if record.get("status") != "pending":
-        raise HTTPException(status_code=409, detail="HITL record is not pending")
-    ctx = record.get("context")
-    if ctx is None:
-        ctx = {}
-    if not isinstance(ctx, dict):
-        raise HTTPException(status_code=422, detail="Invalid HITL context")
-    if ctx.get("run_id") and ctx.get("pr_number"):
-        raise HTTPException(status_code=422, detail="Multiple GitHub targets require separate HITL records")
-    for target in ("run_id", "pr_number"):
-        value = ctx.get(target)
-        if value is not None and (isinstance(value, bool) or not str(value).isascii() or not str(value).isdigit() or int(value) <= 0):
-            raise HTTPException(status_code=422, detail="Invalid GitHub target identifier")
-
-    gh_results: dict[str, Any] = {}
-    result = None
-    key = ""
-    try:
-        if ctx.get("run_id"):
-            key = "deployment_approval" if decision == "approved" else "deployment_rejection"
-            # GET failures/no pending environments have no mutation to reconcile.
-            result = _decide_github_deployment(ctx["run_id"], decision, f"{decision.capitalize()} by administrator")
-            if result is None:
-                raise HTTPException(status_code=409, detail="No pending deployment environments found")
-        elif ctx.get("pr_number"):
-            key = "pr_review"
-            event = "APPROVE" if decision == "approved" else "REQUEST_CHANGES"
-            comment = "Approved by administrator" if decision == "approved" else f"Rejected by administrator: {reason}"
-            result = _submit_github_pr_review(ctx["pr_number"], event, comment)
-    except HTTPException:
-        raise
-    except Exception:
-        record["status"] = "indeterminate"
-        raise HTTPException(status_code=502, detail="GitHub action outcome unverified; reconcile manually") from None
-
-    if result is not None:
-        status_code = result.get("status") if isinstance(result, dict) else None
-        if not isinstance(status_code, int) or not 200 <= status_code < 300:
-            # A network failure or error response cannot establish whether the
-            # mutation happened. Block retries until an operator reconciles it.
-            record["status"] = "indeterminate"
-            raise HTTPException(status_code=502, detail="GitHub action outcome unverified; reconcile manually")
-        gh_results[key] = result
-
-    record["status"] = decision
-    record["resolved_at"] = _now()
-    if decision == "rejected":
-        record["reject_reason"] = reason
-    _broadcast_hitl("hitl_resolved", {"id": rid, "status": decision})
-    message = f"HITL record {decision}"
-    if not gh_results:
-        message += "; no external action was performed"
-    return {"id": rid, "status": decision, "message": message, "github": gh_results}
-
-
-@router.post("/api/v1/hitl/approve/{rid}", dependencies=[Depends(require_github_admin)])
-async def fe_hitl_approve(rid: str, request: Request = None):
-    return _resolve_hitl(rid, "approved")
-
-
-@router.post("/api/v1/hitl/reject/{rid}", dependencies=[Depends(require_github_admin)])
-async def fe_hitl_reject(rid: str, request: Request = None):
-    reason = "Rejected by administrator"
-    if request is not None:  # Request is a Mapping — truthiness means len(scope), not presence
-        raw = await request.body()
-        if raw:
-            try:
-                body = json.loads(raw)
-            except (ValueError, UnicodeDecodeError):
-                raise HTTPException(status_code=400, detail="Invalid JSON body")
-            if not isinstance(body, dict):
-                raise HTTPException(status_code=400, detail="JSON body must be an object")
-            if body.get("reason"):
-                reason = str(body["reason"])
-    return _resolve_hitl(rid, "rejected", reason)
-
-
-@router.post("/api/v1/hitl/sse-ticket", dependencies=[Depends(require_github_admin)])
-async def fe_hitl_sse_ticket():
-    """Issue a short-lived, one-time ticket for the HITL SSE stream.
-
-    EventSource cannot send custom headers, so the admin proves identity on
-    this normal (header-authenticated) request and receives a ticket that is
-    then passed as a query parameter to ``/api/v1/stream/hitl``.
-    """
-    now = time.time()
-    # Prune expired tickets.
-    for t in [k for k, v in _hitl_sse_tickets.items() if v < now]:
-        _hitl_sse_tickets.pop(t, None)
-    ticket = secrets.token_urlsafe(32)
-    _hitl_sse_tickets[ticket] = now + 60.0
-    return {"ticket": ticket}
-
-
-@router.get("/api/v1/stream/hitl")
-async def fe_stream_hitl(ticket: Optional[str] = Query(None)):
-    now = time.time()
-    expiry = _hitl_sse_tickets.pop(ticket or "", 0.0)
-    if not expiry or expiry < now:
-        raise HTTPException(status_code=403, detail="Invalid or expired SSE ticket")
-    async def gen():
-        q: asyncio.Queue = asyncio.Queue()
-        _hitl_subscribers.add(q)
-        try:
-            yield "event: connected\ndata: {\"status\":\"connected\"}\n\n"
-            for r in list(_pending_hitl.values()):
-                if r.get("status") == "pending":
-                    yield f"event: hitl\ndata: {json.dumps(r)}\n\n"
-            while True:
-                try:
-                    msg = await asyncio.wait_for(q.get(), timeout=20.0)
-                    yield msg
-                except asyncio.TimeoutError:
-                    yield ": keep-alive\n\n"
-        finally:
-            _hitl_subscribers.discard(q)
-
-    return StreamingResponse(
-        gen(),
-        media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "Connection": "keep-alive"},
-    )
-@router.get("/api/health")
-async def fe_health():
-    return {"status": "ok", "service": "supremeai-api", "app": "SupremeAI Studio"}
-
-
-@router.get("/api/platform/config")
-async def fe_platform_config():
-    try:
-        from . import studio_data
-    except ImportError:
-        from gateway.service import studio_data  # type: ignore[no-redef]
-    config, _, _ = await studio_data.platform_state()
-    return config
-
-
-@router.post("/api/mcp-tower/reboot", dependencies=[Depends(require_github_admin)])
-async def fe_mcp_reboot():
-    raise HTTPException(status_code=503, detail="Remote service reboot is not configured on this gateway.")
-
-
-@router.post("/api/mcp-tower/reboot-all", dependencies=[Depends(require_github_admin)])
-async def fe_mcp_reboot_all():
-    raise HTTPException(status_code=503, detail="Remote service reboot is not configured on this gateway.")
-
-
-# ---- chat ----
-def _not_on_this_service(feature: str) -> HTTPException:
-    """এক শেয়ার্ড সৎ-501: আগে এই রুটগুলো কাজ না করেই {"status":"ok"}/খালি ডেটা দিত (জাল সাফল্য)।"""
-    return HTTPException(status_code=501, detail=f"{feature} is not implemented on this service.")
-
-
-@router.post("/api/chat")
-async def fe_chat(request: Request):  # আসল চ্যাট /v1/chat/completions-এ; আগে খালি text + "ok" দিত
-    raise _not_on_this_service("Chat (use /v1/chat/completions)")
-
-
-@router.post("/api/chat/title")
-async def fe_chat_title(request: Request):
-    body = await request.json()
-    msgs = body.get("messages", [])
-    text = ""
-    if msgs:
-        text = str(msgs[-1].get("content", ""))[:40]
-    return {"title": text or "New Chat"}
-
-
-# ---- customers ----
-@router.get("/api/customers", dependencies=[Depends(require_github_admin)])
-async def fe_customers_list():
-    try:
-        from . import studio_data
-    except ImportError:
-        from gateway.service import studio_data  # type: ignore[no-redef]
-    return {"customers": await studio_data.customers()}
-
-
-@router.get("/api/customers/{cid}", dependencies=[Depends(require_github_admin)])
-async def fe_customer_get(cid: str):
-    try:
-        from . import studio_data
-    except ImportError:
-        from gateway.service import studio_data  # type: ignore[no-redef]
-    rows = await studio_data.customers(cid)
-    if not rows:
-        return JSONResponse(status_code=404, content={"error": "not found"})
-    return {"customer": rows[0]}
-
-
-@router.post("/api/customers", dependencies=[Depends(require_github_admin)])
-async def fe_customer_create(request: Request):
-    try:
-        from . import studio_data
-    except ImportError:
-        from gateway.service import studio_data  # type: ignore[no-redef]
-    body = await request.json()
-    fields = studio_data.CustomerFields.model_validate(body)
-    return {"customer": await studio_data.create_customer(fields)}
-
-
-@router.patch("/api/customers/{cid}", dependencies=[Depends(require_github_admin)])
-async def fe_customer_update(cid: str, request: Request):
-    try:
-        from . import studio_data
-    except ImportError:
-        from gateway.service import studio_data  # type: ignore[no-redef]
-    body = await request.json()
-    return {"customer": await studio_data.update_customer(cid, body)}
-
-
-@router.put("/api/customers/{cid}", dependencies=[Depends(require_github_admin)])
-async def fe_customer_put(cid: str, request: Request):
-    return await fe_customer_update(cid, request)
-
-
-@router.delete("/api/customers/{cid}", dependencies=[Depends(require_github_admin)])
-async def fe_customer_delete(cid: str):
-    try:
-        from . import studio_data
-    except ImportError:
-        from gateway.service import studio_data  # type: ignore[no-redef]
-    await studio_data.delete_customer(cid)
-    return {"status": "ok"}
-
-
-@router.post("/api/admin/customers", dependencies=[Depends(require_github_admin)])
-async def fe_admin_customers_create(request: Request):
-    return await fe_customer_create(request)
-
-
-@router.get("/api/admin/customers", dependencies=[Depends(require_github_admin)])
-async def fe_admin_customers_list():
-    return await fe_customers_list()
-
-
 def _require_uid(request: Request) -> str:
     return resolve_user_id(request, require_registered=False)
 
 
-# ---- knowledge ----
-@router.get("/api/user/knowledge")
-async def fe_knowledge_list(request: Request):
-    uid = _require_uid(request)
-    return {"documents": _user_store_call(storage.list_user_store, "user_knowledge", uid)}
-
-
-@router.post("/api/user/knowledge")
-async def fe_knowledge_add(request: Request):
-    uid = _require_uid(request)
-    body = await request.json()
-    did = f"d_{uuid.uuid4().hex[:8]}"
-    rec = {**body, "id": did, "created": _now()}
-    _user_store_call(storage.save_user_store_record, "user_knowledge", uid, did, rec)
-    return {"document": rec}
-
-
-@router.delete("/api/user/knowledge/{did}")
-async def fe_knowledge_delete(did: str, request: Request):
-    uid = _require_uid(request)
-    _user_store_call(storage.delete_user_store_record, "user_knowledge", uid, did)
-    return {"status": "ok"}
-
-
-@router.post("/api/v1/knowledge/seed")
-async def fe_knowledge_seed(request: Request):
-    uid = _require_uid(request)
-    body = await request.json()
-    items = body if isinstance(body, list) else [body]
-    records = []
-    for it in items:
-        if not isinstance(it, dict):
-            raise HTTPException(status_code=422, detail="Invalid knowledge record")
-        did = it.get("id") or f"d_{uuid.uuid4().hex[:8]}"
-        if not isinstance(did, str):
-            raise HTTPException(status_code=422, detail="Invalid knowledge record id")
-        records.append((did, {**it, "id": did, "created": _now()}))
-    _user_store_call(storage.save_user_store_records, "user_knowledge", uid, records)
-    return {"status": "ok", "count": len(items)}
-
-
-@router.post("/api/v1/knowledge/ask-scribe")
-async def fe_ask_scribe(request: Request):
-    raise _not_on_this_service("Knowledge scribe")
-
-
-@router.get("/api/v1/graph/skills")
-async def fe_graph_skills():
-    raise _not_on_this_service("Skill graph")
-
-
-@router.get("/api/v1/graph/path")
-async def fe_graph_path(start_skill: str = "", end_skill: str = ""):
-    return {"path": [], "start": start_skill, "end": end_skill}
-
-
-# ---- webhooks ----
-@router.get("/api/user/webhooks")
-async def fe_webhooks_list(request: Request):
-    uid = _require_uid(request)
-    return {"webhooks": _user_store_call(storage.list_user_store, "user_webhooks", uid)}
-
-
-@router.post("/api/user/webhooks")
-async def fe_webhook_create(request: Request):
-    uid = _require_uid(request)
-    body = await request.json()
-    wid = f"w_{uuid.uuid4().hex[:8]}"
-    rec = {**body, "id": wid, "created": _now()}
-    _user_store_call(storage.save_user_store_record, "user_webhooks", uid, wid, rec)
-    return {"webhook": rec}
-
-
-@router.delete("/api/user/webhooks/{wid}")
-async def fe_webhook_delete(wid: str, request: Request):
-    uid = _require_uid(request)
-    _user_store_call(storage.delete_user_store_record, "user_webhooks", uid, wid)
-    return {"status": "ok"}
-
-
-@router.post("/api/user/webhooks/{wid}/test")
-async def fe_webhook_test(wid: str, request: Request):
-    _require_uid(request)
-    raise HTTPException(status_code=503, detail="Webhook delivery testing is not configured on this gateway.")
-
-
-# ---- api keys ----
-@router.get("/api/api-keys")
-async def fe_apikeys_list(request: Request):
-    uid = _require_uid(request)
-    return {"keys": _user_store_call(storage.list_user_store, "user_api_keys", uid)}
-
-
-@router.post("/api/api-keys/create")
-async def fe_apikey_create(request: Request):
-    uid = _require_uid(request)
-    body = await request.json()
-    kid = f"k_{uuid.uuid4().hex[:8]}"
-    rec = {**body, "id": kid, "key": f"sk-{uuid.uuid4().hex}", "created": _now()}
-    _user_store_call(storage.save_user_store_record, "user_api_keys", uid, kid, rec)
-    return {"key": rec}
-
-
-# ---- billing ----
-@router.get("/api/billing/wallet")
-async def fe_billing_wallet(request: Request):
-    try:
-        from . import studio_data
-    except ImportError:
-        from gateway.service import studio_data  # type: ignore[no-redef]
-    uid = studio_data.account_id(request)
-    return await studio_data.wallet(uid)
-
-
-@router.get("/api/billing/summary")
-async def fe_billing_summary(request: Request):
-    try:
-        from . import studio_data
-    except ImportError:
-        from gateway.service import studio_data  # type: ignore[no-redef]
-    uid = studio_data.account_id(request)
-    w = await studio_data.wallet(uid)
-    return {"wallet": w, "status": "ok"}
-
-
-@router.get("/api/billing/history")
-async def fe_billing_history(request: Request):
-    try:
-        from . import studio_data
-    except ImportError:
-        from gateway.service import studio_data  # type: ignore[no-redef]
-    uid = studio_data.account_id(request)
-    return await studio_data.invoices(uid)
-
-
-@router.post("/api/billing/add-funds")
-async def fe_billing_add_funds(request: Request):
-    try:
-        from . import studio_data
-    except ImportError:
-        from gateway.service import studio_data  # type: ignore[no-redef]
-    studio_data.account_id(request)
-    raise HTTPException(
-        status_code=503,
-        detail="Payment checkout is not configured on this gateway.",
-    )
-
-
-# ---- research/share ----
-@router.post("/api/research/deep")
-async def fe_research_deep():
-    raise HTTPException(status_code=503, detail="Deep research is not configured on this gateway.")
-
-
-@router.get("/api/research/history")
-async def fe_research_history():
-    return []
-
-
-@router.get("/api/research/{rid}")
-async def fe_research_get(rid: str):
-    raise HTTPException(status_code=404, detail="Research session not found.")
-
-
-@router.post("/api/share/generate")
-async def fe_share_generate():
-    raise HTTPException(status_code=503, detail="Conversation sharing is not configured on this gateway.")
-
-
-@router.get("/api/share/{sid}")
-async def fe_share_get(sid: str):
-    raise HTTPException(status_code=404, detail="Shared conversation not found.")
-
-
-# ---- browser automation ----
-@router.post("/api/browser/automation/sessions")
-async def fe_browser_session():
-    raise HTTPException(status_code=503, detail="Browser automation is not configured on this gateway.")
-
-
-@router.post("/api/browser/automation/actions")
-async def fe_browser_action():
-    raise HTTPException(status_code=503, detail="Browser automation is not configured on this gateway.")
-
-
-@router.post("/api/browser/automation/pause")
-async def fe_browser_pause():
-    raise HTTPException(status_code=503, detail="Browser automation is not configured on this gateway.")
-
-
-@router.post("/api/browser/automation/resume")
-async def fe_browser_resume():
-    raise HTTPException(status_code=503, detail="Browser automation is not configured on this gateway.")
-
-
-@router.get("/api/workspace/browser-proxy")
-async def fe_browser_proxy():
-    raise HTTPException(status_code=503, detail="Browser proxy is not configured on this gateway.")
-
-
-@router.post("/api/workspace/terminal")
-async def fe_terminal():
-    raise HTTPException(status_code=503, detail="Workspace terminal is not configured on this gateway.")
-
-
-@router.get("/api/agent-swarm/stream")
-async def fe_agent_swarm_stream():
-    raise _not_on_this_service("Agent swarm stream")
-
-
-# ---- avatar/tts/transcribe ----
-@router.post("/api/avatar/analyze-face")
-async def fe_avatar_analyze(request: Request):
-    raise _not_on_this_service("Face analysis")
-
-
-# Speech (TTS + STT) lives in frontend_compat_speech; registered here so the
-# route order is exactly what it was before the split.
-try:
-    from .frontend_compat_speech import fe_transcribe, fe_tts_edge
-except ImportError:
-    try:
-        from gateway.service.frontend_compat_speech import fe_transcribe, fe_tts_edge  # type: ignore[no-redef]
-    except ImportError:
-        from service.frontend_compat_speech import fe_transcribe, fe_tts_edge  # type: ignore[no-redef]
-
-router.post("/api/tts/edge")(fe_tts_edge)
-router.post("/api/tts")(fe_tts_edge)
-router.post("/api/transcribe")(fe_transcribe)
-
-
-# ---- llm gateway ----
-@router.get("/api/llm-gateway/latency")
-async def fe_llm_latency():  # আসল লাইভ প্রোব edge-এ (edgeUtilityRoutes); এখানে খালি তালিকা + "ok" দিত
-    raise _not_on_this_service("LLM gateway latency")
-
-
-# ---- admin: auth/config/overview ----
-@router.post("/api/admin/auth/verify")
-async def fe_admin_auth_verify(request: Request):
-    body = await request.json()
-    passkey = str(body.get("passkey") or "").strip()
-    # বাংলা (নিরাপত্তা): আগে হার্ডকোড "admin" ও "njel.com.bd"-ও verified:true পেত — যে কেউ জানলেই পাস।
-    # এখন শুধু কনফিগার করা গোপন কী, constant-time তুলনা; কিছু কনফিগার না থাকলে সৎ 503 (edge-এর মতো)।
-    expected_keys = [
-        k for k in (
-            os.getenv("ADMIN_PASSKEY", "").strip(),
-            os.getenv("SUPREMEAI_ADMIN_LOGIN_PASSWORD", "").strip(),
-            os.getenv("MCP_ADMIN_KEY", "").strip(),
-        ) if k
-    ]
-    if not expected_keys:
-        raise HTTPException(status_code=503, detail="Admin access is not configured on this service.")
-    verified = bool(passkey) and any(
-        hmac.compare_digest(passkey.encode(), key.encode()) for key in expected_keys
-    )
-    return {"verified": verified, "status": "ok"}
-
-
-@router.get("/api/admin/config", dependencies=[Depends(require_github_admin)])
-async def fe_admin_config():
-    raise _not_on_this_service("Admin config")
-
-
-@router.get("/api/admin/overview", dependencies=[Depends(require_github_admin)])
-async def fe_admin_overview():
-    raise _not_on_this_service("Admin overview")
-
-
-@router.get("/api/admin/audit", dependencies=[Depends(require_github_admin)])
-async def fe_admin_audit():  # আসল অডিট edge-এ (Supabase audit_logs); এখানে খালি-কিন্তু-লাইভ ছিল
-    raise _not_on_this_service("Admin audit log")
-
-
-@router.get("/api/admin/security", dependencies=[Depends(require_github_admin)])
-async def fe_admin_security():
-    raise _not_on_this_service("Blocked-IP list")
-
-
-@router.post("/api/admin/security/block-ip", dependencies=[Depends(require_github_admin)])
-async def fe_admin_block_ip(request: Request):  # আগে কিছু ব্লক না করেই 200 — জাল সাফল্য
-    raise _not_on_this_service("Blocking an IP")
-
-
-@router.get("/api/admin/swarm", dependencies=[Depends(require_github_admin)])
-async def fe_admin_swarm():
-    raise _not_on_this_service("Agent swarm workers")
-
-
-@router.get("/api/admin/queue", dependencies=[Depends(require_github_admin)])
-async def fe_admin_queue():
-    raise _not_on_this_service("Task queue")
-
-
-@router.delete("/api/admin/queue/completed", dependencies=[Depends(require_github_admin)])
-async def fe_admin_queue_clear():
-    raise _not_on_this_service("Clearing completed queue jobs")
-
-
-@router.post("/api/admin/queue/flush-dlq", dependencies=[Depends(require_github_admin)])
-async def fe_admin_queue_flush():
-    raise _not_on_this_service("Flushing the dead-letter queue")
-
-
-@router.get("/api/admin/providers", dependencies=[Depends(require_github_admin)])
-async def fe_admin_providers():  # আসল তালিকা edge-এর ভল্ট থেকে
-    raise _not_on_this_service("Provider list")
-
-
-@router.post("/api/admin/providers", dependencies=[Depends(require_github_admin)])
-async def fe_admin_providers_create(request: Request):
-    raise _not_on_this_service("Creating providers")
-
-
-@router.post("/api/admin/providers/priority", dependencies=[Depends(require_github_admin)])
-async def fe_admin_providers_priority(request: Request):
-    raise _not_on_this_service("Provider priority")
-
-
-@router.post("/api/admin/providers/probe", dependencies=[Depends(require_github_admin)])
-async def fe_admin_providers_probe(request: Request):
-    raise _not_on_this_service("Provider probe")
-
-
-@router.post("/api/admin/providers/probe-all", dependencies=[Depends(require_github_admin)])
-async def fe_admin_providers_probe_all():
-    # বাংলা: আগে কিছু প্রোব না করেই ৪টি প্রোভাইডার "active" + বানানো latency (42/55/28/85ms) দিত।
-    # আসল ব্যাচ-প্রোব edge-এ (adminRealDataRoutes, ভল্টের কী দিয়ে)।
-    raise _not_on_this_service("Provider probe-all")
-
-
-# ---- Personal MCP Gateway & Client Token Management ----
-_mcp_tenants: dict[str, dict[str, Any]] = {}
-_mcp_clients: dict[str, list[dict[str, Any]]] = {}
-
-
-@router.get("/api/v1/mcp/gateway")
-async def fe_mcp_gateway(request: Request):
-    """Returns caller's vanity slug, gateway URL, and tenant stats."""
-    auth_header = request.headers.get("Authorization", "")
-    user_id = "default_user"
-    if auth_header.startswith("Bearer "):
-        user_id = hashlib.sha256(auth_header.encode()).hexdigest()[:16]
-
-    tenant = _mcp_tenants.get(
-        user_id,
-        {
-            "slug": None,
-            "gateway_url": None,
-            "id": f"tenant_{user_id}",
-            "plan": "enterprise",
-            "status": "active",
-            "max_clients": 10,
-            "active_clients": len(_mcp_clients.get(user_id, [])),
-        },
-    )
-    return {
-        "slug": tenant.get("slug"),
-        "gateway_url": tenant.get("gateway_url"),
-        "tenant": tenant,
-    }
-
-
-@router.post("/api/v1/mcp/slug/claim")
-async def fe_mcp_slug_claim(request: Request):
-    """Claim a vanity slug for personal MCP gateway."""
-    body = {}
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
-    slug = str(body.get("slug", "")).strip().lower()
-    if not slug:
-        raise HTTPException(status_code=400, detail="Slug cannot be empty.")
-
-    auth_header = request.headers.get("Authorization", "")
-    user_id = "default_user"
-    if auth_header.startswith("Bearer "):
-        user_id = hashlib.sha256(auth_header.encode()).hexdigest()[:16]
-
-    gw_url = f"https://{slug}.mcp.supremeai.ai/mcp"
-    tenant = {
-        "slug": slug,
-        "gateway_url": gw_url,
-        "id": f"tenant_{user_id}",
-        "plan": "enterprise",
-        "status": "active",
-        "max_clients": 10,
-        "active_clients": len(_mcp_clients.get(user_id, [])),
-    }
-    _mcp_tenants[user_id] = tenant
-    return {
-        "status": "ok",
-        "slug": slug,
-        "gateway_url": gw_url,
-        "detail": "Personal MCP vanity slug claimed.",
-    }
-
-
-@router.get("/api/v1/mcp/clients")
-async def fe_mcp_clients_list(request: Request):
-    """Lists registered MCP clients for the user."""
-    auth_header = request.headers.get("Authorization", "")
-    user_id = "default_user"
-    if auth_header.startswith("Bearer "):
-        user_id = hashlib.sha256(auth_header.encode()).hexdigest()[:16]
-
-    return {"clients": _mcp_clients.get(user_id, [])}
-
-
-@router.post("/api/v1/mcp/clients")
-async def fe_mcp_clients_create(request: Request):
-    """Registers an AI client (Claude Desktop, Cursor, VS Code) and returns a one-time token."""
-    body = {}
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
-
-    name = str(body.get("name", "Claude Desktop")).strip()
-    provider = str(body.get("provider", "claude-desktop")).strip()
-    role = str(body.get("role", "agent")).strip()
-
-    auth_header = request.headers.get("Authorization", "")
-    user_id = "default_user"
-    if auth_header.startswith("Bearer "):
-        user_id = hashlib.sha256(auth_header.encode()).hexdigest()[:16]
-
-    client_id = f"mcp_{uuid.uuid4().hex[:12]}"
-    raw_token = f"sk-mcp-personal-{secrets.token_urlsafe(32)}"
-    token_prefix = raw_token[:12]
-
-    client_item = {
-        "id": client_id,
-        "name": name,
-        "provider": provider,
-        "role": role,
-        "token_prefix": token_prefix,
-        "status": "active",
-        "created_at": datetime.now(timezone.utc).isoformat(),
-    }
-
-    if user_id not in _mcp_clients:
-        _mcp_clients[user_id] = []
-    _mcp_clients[user_id].append(client_item)
-
-    return {
-        "status": "created",
-        "token": raw_token,
-        "client": client_item,
-    }
-
-
-@router.delete("/api/v1/mcp/clients/{client_id}")
-async def fe_mcp_clients_delete(client_id: str, request: Request):
-    """Soft-revokes or removes an MCP client."""
-    auth_header = request.headers.get("Authorization", "")
-    user_id = "default_user"
-    if auth_header.startswith("Bearer "):
-        user_id = hashlib.sha256(auth_header.encode()).hexdigest()[:16]
-
-    if user_id in _mcp_clients:
-        _mcp_clients[user_id] = [c for c in _mcp_clients[user_id] if c["id"] != client_id]
-
-    return {"status": "revoked", "id": client_id}
-
-
-@router.post("/api/v1/mcp/clients/{client_id}/rotate")
-async def fe_mcp_clients_rotate(client_id: str, request: Request):
-    """Rotates the one-time token for an MCP client."""
-    raw_token = f"sk-mcp-personal-{secrets.token_urlsafe(32)}"
-    return {
-        "status": "rotated",
-        "token": raw_token,
-        "token_prefix": raw_token[:12],
-    }
-
-
-@router.get("/api/admin/feature-flags", dependencies=[Depends(require_github_admin)])
-async def fe_admin_feature_flags():
-    try:
-        from . import studio_data
-    except ImportError:
-        from gateway.service import studio_data  # type: ignore[no-redef]
-    config, _, _ = await studio_data.platform_state()
-    return {"flags": config["featureFlags"]}
-
-
-@router.post("/api/admin/feature-flags", dependencies=[Depends(require_github_admin)])
-async def fe_admin_feature_flags_set(request: Request):
-    try:
-        from . import studio_data
-    except ImportError:
-        from gateway.service import studio_data  # type: ignore[no-redef]
-    body = await request.json()
-    config = await studio_data.change_platform(flag=body)
-    return {"flags": config["featureFlags"]}
-
-
-@router.get("/api/admin/infisical/vault-keys", dependencies=[Depends(require_github_admin)])
-async def fe_admin_vault_keys():
-    raise _not_on_this_service("Vault key listing (runs on the edge gateway)")
-
-
-@router.post("/api/admin/infisical/sync", dependencies=[Depends(require_github_admin)])
-async def fe_admin_infisical_sync():
-    raise _not_on_this_service("Vault sync (runs on the edge gateway)")
-
-
-def _core(module: str) -> Any:
-    try:  # core-only admin surface: gateway ইমেজে core নেই → সৎ 503, ModuleNotFoundError-500 নয়
-        return importlib.import_module(module)
-    except ImportError:
-        raise HTTPException(status_code=503, detail="This admin surface needs the core service; unavailable on the gateway.")
-
-
-# ── Phase 3: Operational Config admin endpoints (SSOT read/write) ─────────
-@router.get("/api/admin/operational-configs", dependencies=[Depends(require_github_admin)])
-async def fe_admin_operational_configs():
-    """Read the full operational-config SSOT (timeouts/ttl/schedules/retry)."""
-    return {"configs": _core("core.operational_configs").all_configs()}
-
-
-@router.post("/api/admin/operational-configs/set", dependencies=[Depends(require_github_admin)])
-async def fe_admin_operational_config_set(request: Request):
-    """Update one operational-config value (admin-only, validated)."""
-    body = await request.json()
-    category = body.get("category")
-    key = body.get("key")
-    value = body.get("value")
-    ops = _core("core.operational_configs")
-    try:
-        # বাংলা মন্তব্য: category/key যাচাই + টাইপ-সঠিক মান (bool/ঋণাত্মক/int-key-এ ভগ্নাংশ → 422)।
-        coerced = ops.coerce_override(str(category), str(key), value)
-    except ValueError as exc:
-        # বাংলা মন্তব্য: override validation-এর আসল বার্তা লগে; body-তে ফিক্সড contract (CWE-209, issue #1840)।
-        logging.getLogger("supremeai.gateway.compat").warning("ops override rejected: %s", exc)
-        raise HTTPException(status_code=422, detail="Invalid operational config override")
-    # Runtime override for this process only (resets on restart; not shared across instances).
-    os.environ[f"OPS_{str(key).upper()}"] = str(coerced)
-    ops.invalidate_cache()
-    return {"category": category, "key": key, "value": ops.get_config(category, key), "updated": True}
-
-
-@router.get("/api/admin/api-key-vault/status", dependencies=[Depends(require_github_admin)])
-async def fe_admin_api_key_vault_status():
-    """Vault health — which providers have keys (no secrets, fail-closed)."""
-    return {"status": _core("core.api_key_vault").get_vault().status()}
-
-
-@router.get("/api/admin/web-learning-policy", dependencies=[Depends(require_github_admin)])
-async def fe_admin_web_learning_policy():
-    """Web-learning allow/blocklist SSOT (patterns, no secrets)."""
-    pol = _core("core.web_learning_policy").get_policy()
-    return {"allow": pol.allow, "block": pol.block, "strict": pol.strict}
-
-
-@router.get("/api/admin/ai-routing", dependencies=[Depends(require_github_admin)])
-async def fe_admin_ai_routing():
-    """AI routing SSOT — task → provider/model/fallback."""
-    rt = _core("core.ai_routing")
-    return {"tasks": (tasks := rt.list_tasks()), "routing": [rt.route(t).to_dict() for t in tasks]}
-
-
-@router.get("/api/admin/models/policy", dependencies=[Depends(require_github_admin)])
-async def fe_admin_models_policy():
-    try:
-        from . import studio_data
-    except ImportError:
-        from gateway.service import studio_data  # type: ignore[no-redef]
-    config, _, _ = await studio_data.platform_state()
-    return {"policy": config["modelPolicies"], "status": "ok"}
-
-
-# ---- control-plane safety mode (persisted, frontend-compatible) ----
-# The frontend Control Center only understands these three postures
-# (see src/types/controlCenter.ts). The POST body uses `safetyMode`; the
-# response exposes both `safetyMode` and legacy `mode` for compatibility.
-_SAFETY_MODES = ("read-only", "dry-run-hitl", "operator-override")
-_DEFAULT_SAFETY_MODE = "dry-run-hitl"
-
-
-def _get_safety_mode() -> str:
-    mode = storage.get_setting("control_plane_safety_mode", _DEFAULT_SAFETY_MODE)
-    return mode if mode in _SAFETY_MODES else _DEFAULT_SAFETY_MODE
-
-
-def _set_safety_mode(mode: str) -> str:
-    if mode not in _SAFETY_MODES:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Invalid safety mode. Allowed: {', '.join(_SAFETY_MODES)}",
-        )
-    storage.set_setting("control_plane_safety_mode", mode)
-    return mode
-
-
-@router.get("/api/admin/control-plane/overview", dependencies=[Depends(require_github_admin)])
-async def cp_overview():
-    pending_count = len([t for t in _pending_hitl.values() if t.get("status") == "pending"])
-    now_iso = datetime.now(timezone.utc).isoformat()
-    # বাংলা মন্তব্য (#1046 root-fix): জাল হার্ডকোড SHA-ফলব্যাক নয় — SSOT-র সৎ রেজোলিউশন
-    # (অজানা হলে খালি)। gateway ইমেজে core নেই, তাই gateway-মিরর (আগে এখানে 500 হত)।
-    from .release_info import resolve_commit
-
-    git_sha = resolve_commit()
-    return {
-        "status": "ok",
-        "safetyMode": _get_safety_mode(),
-        "mcpEndpoint": "/api/mcp-tower",
-        "backendGateway": "/api/v1",
-        "pendingHitlCount": pending_count,
-        # বাংলা: takeover/bridge-এর কোনো উৎস নেই — জাল 0 নয়, সৎ null (UI আগের মান রাখে)।
-        "activeTakeoversCount": None,
-        "unclaimedBridgeCount": None,
-        "latestGithubCommit": {
-            # বাংলা মন্তব্য (#1580): অজানা হলে খালি স্ট্রিং নয় — সৎ marker "unknown" ও স্পষ্ট
-            # `provenanceMissing` flag, যাতে UI জাল/খালি SHA-কে আসল ভেবে না দেখায়।
-            "sha": git_sha[:7] or "unknown",
-            "provenanceMissing": not git_sha,
-            "message": "SupremeAI Production Gateway Release",
-            "author": "SupremeAI",
-            "date": now_iso,
-            "provenance": "live-gateway",
-        },
-        # বাংলা মন্তব্য: কোনো diagnose আসলে চলেনি — জাল "healthy" নয়, সৎ null (UI আগের মান রাখে)।
-        "latestDiagnose": None,
-        "data": {},
-    }
-
-
-@router.get("/api/admin/control-plane/safety-mode", dependencies=[Depends(require_github_admin)])
-async def cp_safety_mode():
-    mode = _get_safety_mode()
-    return {"safetyMode": mode, "mode": mode, "status": "ok"}
-
-
-@router.post("/api/admin/control-plane/safety-mode", dependencies=[Depends(require_github_admin)])
-async def cp_safety_mode_set(request: Request):
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
-    requested = body.get("safetyMode") or body.get("mode")
-    if requested not in _SAFETY_MODES:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Invalid safety mode. Allowed: {', '.join(_SAFETY_MODES)}",
-        )
-    mode = _set_safety_mode(requested)
-    return {"success": True, "safetyMode": mode, "mode": mode, "status": "ok"}
-
-
-@router.get("/api/admin/control-plane/hitl", dependencies=[Depends(require_github_admin)])
-async def cp_hitl():
-    items = list(_pending_hitl.values())
-    return {"items": items, "tickets": items, "status": "ok"}
-
-
-@router.post("/api/admin/control-plane/hitl/{hid}/resolve", dependencies=[Depends(require_github_admin)])
-async def cp_hitl_resolve(hid: str, request: Request):
-    try:
-        body = await request.json()
-    except (ValueError, UnicodeDecodeError):
-        raise HTTPException(status_code=400, detail="Invalid JSON body")
-    if not isinstance(body, dict) or body.get("decision") not in ("approved", "rejected"):
-        raise HTTPException(status_code=400, detail="Explicit approved or rejected decision required")
-    if body["decision"] == "approved":
-        return await fe_hitl_approve(hid, request)
-    return await fe_hitl_reject(hid, request)
-
-
-@router.post("/api/auth/verify-2fa")
-async def fe_verify_2fa(request: Request):
-    try:
-        body = await request.json()
-    except ValueError:
-        body = {}
-    if not isinstance(body, dict):
-        return JSONResponse(status_code=400, content={"verified": False, "error": "Expected a JSON object"})
-    method = body.get("method", "totp")
-    # বাংলা মন্তব্য (#1650): অজানা/biometric method-কে valid TOTP দিয়েও downgrade নয়।
-    if method != "totp":
-        return JSONResponse(
-            status_code=501 if method == "biometric" else 400,
-            content={"verified": False, "error": "Biometric verification is not supported on this endpoint. Use the dedicated passkey flow." if method == "biometric" else "Unsupported verification method"},
-        )
-
-    try:
-        from .admin_auth import check_totp
-    except ImportError:
-        try:
-            from service.admin_auth import check_totp
-        except ImportError:
-            from gateway.service.admin_auth import check_totp
-
-    code = str(body.get("token") or body.get("otp") or "").strip()
-    secret = (
-        os.getenv("SUPREMEAI_ADMIN_TOTP_SECRET")
-        or os.getenv("ADMIN_TOTP_SECRET")
-    )
-    if not secret:
-        return JSONResponse(
-            status_code=503,
-            content={"verified": False, "error": "Two-factor verification secret is not configured on gateway."}
-        )
-    if not code or not check_totp(code, secret):
-        return JSONResponse(
-            status_code=401,
-            content={"verified": False, "error": "Invalid 2-Step Verification code. Please enter the current 6-digit Authenticator code."}
-        )
-    now_ms = int(time.time() * 1000)
-    trusted_until = (now_ms + (7 * 86400 * 1000)) if body.get("trustFor7Days") else None
-    return {
-        "verified": True,
-        "status": "ok",
-        "trustedUntil": trusted_until,
-        "message": "TOTP verified successfully",
-    }
-
-
-@router.get("/api/mock")
-async def fe_mock():
-    return {"status": "mock", "data": {}}
-
-
-_projects_store = {}
-
-
-@router.get("/api/v1/projects")
-async def fe_projects_list(request: Request):
-    uid = _require_uid(request)
-    return {"projects": _user_store_call(storage.list_user_store, "user_projects", uid)}
-
-
-@router.post("/api/v1/projects")
-async def fe_projects_create(request: Request):
-    uid = _require_uid(request)
-    body = await request.json()
-    pid = f"p_{uuid.uuid4().hex[:8]}"
-    rec = {**body, "id": pid, "created": _now()}
-    _user_store_call(storage.save_user_store_record, "user_projects", uid, pid, rec)
-    return {"project": rec}
-
-
-@router.delete("/api/v1/projects/{pid}")
-async def fe_projects_delete(pid: str, request: Request):
-    uid = _require_uid(request)
-    _user_store_call(storage.delete_user_store_record, "user_projects", uid, pid)
-    return {"status": "ok"}
-
-
-@router.get("/api/admin/github/runs", dependencies=[Depends(require_github_admin)])
-async def gh_runs():
-    status, data = _gh("GET", f"/repos/{_GH_REPO}/actions/runs?per_page=10")
-    runs = []
-    for r in (data.get("workflow_runs") if isinstance(data, dict) else []) or []:
-        runs.append({
-            "id": r.get("id"),
-            "name": r.get("name"),
-            "status": r.get("status"),
-            "conclusion": r.get("conclusion"),
-            "html_url": r.get("html_url"),
-            "created_at": r.get("created_at"),
-            "head_branch": r.get("head_branch"),
-        })
-    return {"runs": runs, "status_code": status, "token_configured": bool(_GH_TOKEN)}
-
-
-@router.post("/api/admin/github/runs/{run_id}/rerun", dependencies=[Depends(require_github_admin)])
-async def gh_rerun(run_id: str):
-    status, data = _gh("POST", f"/repos/{_GH_REPO}/actions/runs/{run_id}/rerun-failed-jobs")
-    return {"run_id": run_id, "status_code": status, "result": data}
-
-
-@router.post("/api/admin/github/runs/{run_id}/cancel", dependencies=[Depends(require_github_admin)])
-async def gh_cancel(run_id: str):
-    status, data = _gh("POST", f"/repos/{_GH_REPO}/actions/runs/{run_id}/cancel")
-    return {"run_id": run_id, "status_code": status, "result": data}
-
-
-@router.post("/api/admin/github/workflows/{workflow_id}/dispatch", dependencies=[Depends(require_github_admin)])
-async def gh_dispatch(workflow_id: str, request: Request):
-    body = await request.json()
-    payload = {"ref": body.get("ref", "main")}
-    status, data = _gh("POST", f"/repos/{_GH_REPO}/actions/workflows/{workflow_id}/dispatches", payload)
-    return {"workflow_id": workflow_id, "status_code": status, "result": data}
-
-
-@router.get("/api/admin/github/pulls", dependencies=[Depends(require_github_admin)])
-async def gh_pulls():
-    status, data = _gh("GET", f"/repos/{_GH_REPO}/pulls?state=open&per_page=20")
-    pulls = []
-    if isinstance(data, list):
-        for p in data:
-            pulls.append({
-                "number": p.get("number"),
-                "title": p.get("title"),
-                "head": p.get("head", {}).get("ref"),
-                "base": p.get("base", {}).get("ref"),
-                "html_url": p.get("html_url"),
-                "user": p.get("user", {}).get("login"),
-            })
-    return {"pulls": pulls, "status_code": status, "token_configured": bool(_GH_TOKEN)}
-
-
-@router.post("/api/admin/github/pulls/{pr_number}/approve", dependencies=[Depends(require_github_admin)])
-async def gh_approve(pr_number: str, request: Request):
-    body = await request.json() if False else {}
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
-    payload = {"event": "APPROVE", "body": body.get("body", "Approved via SupremeAI admin dashboard")}
-    status, data = _gh("POST", f"/repos/{_GH_REPO}/pulls/{pr_number}/reviews", payload)
-    return {"pr": pr_number, "status_code": status, "result": data}
-
-
-@router.post("/api/admin/github/pulls/{pr_number}/merge", dependencies=[Depends(require_github_admin)])
-async def gh_merge(pr_number: str, request: Request):
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
-    payload = {"merge_method": body.get("merge_method", "squash")}
-    status, data = _gh("PUT", f"/repos/{_GH_REPO}/pulls/{pr_number}/merge", payload)
-    return {"pr": pr_number, "status_code": status, "result": data}
+from .compat import (  # domain modules, imported for their route objects
+    account,
+    admin_console,
+    admin_platform,
+    chat,
+    control_plane,
+    customers,
+    github,
+    hitl,
+    mcp_gateway,
+    platform,
+    workspace,
+)
+from .compat.account import (  # noqa: F401 — facade re-export
+    _projects_store,
+    fe_mock,
+    fe_projects_create,
+    fe_projects_delete,
+    fe_projects_list,
+    fe_verify_2fa,
+)
+from .compat.admin_console import (  # noqa: F401 — facade re-export
+    fe_admin_audit,
+    fe_admin_auth_verify,
+    fe_admin_block_ip,
+    fe_admin_config,
+    fe_admin_overview,
+    fe_admin_providers,
+    fe_admin_providers_create,
+    fe_admin_providers_priority,
+    fe_admin_providers_probe,
+    fe_admin_providers_probe_all,
+    fe_admin_queue,
+    fe_admin_queue_clear,
+    fe_admin_queue_flush,
+    fe_admin_security,
+    fe_admin_swarm,
+)
+from .compat.admin_platform import (  # noqa: F401 — facade re-export
+    _core,
+    fe_admin_ai_routing,
+    fe_admin_api_key_vault_status,
+    fe_admin_feature_flags,
+    fe_admin_feature_flags_set,
+    fe_admin_infisical_sync,
+    fe_admin_models_policy,
+    fe_admin_operational_config_set,
+    fe_admin_operational_configs,
+    fe_admin_vault_keys,
+    fe_admin_web_learning_policy,
+)
+from .compat.chat import (  # noqa: F401 — facade re-export
+    fe_chat,
+    fe_chat_title,
+)
+from .compat.control_plane import (  # noqa: F401 — facade re-export
+    _DEFAULT_SAFETY_MODE,
+    _SAFETY_MODES,
+    _get_safety_mode,
+    _set_safety_mode,
+    cp_hitl,
+    cp_hitl_resolve,
+    cp_overview,
+    cp_safety_mode,
+    cp_safety_mode_set,
+)
+from .compat.customers import (  # noqa: F401 — facade re-export
+    fe_admin_customers_create,
+    fe_admin_customers_list,
+    fe_customer_create,
+    fe_customer_delete,
+    fe_customer_get,
+    fe_customer_put,
+    fe_customer_update,
+    fe_customers_list,
+)
+from .compat.github import (  # noqa: F401 — facade re-export
+    gh_approve,
+    gh_cancel,
+    gh_dispatch,
+    gh_merge,
+    gh_pulls,
+    gh_rerun,
+    gh_runs,
+)
+from .compat.hitl import (  # noqa: F401 — facade re-export
+    HitlRegisterPayload,
+    _broadcast_hitl,
+    _decide_github_deployment,
+    _fetch_pending_environment_ids,
+    _resolve_hitl,
+    _submit_github_pr_review,
+    fe_hitl_approve,
+    fe_hitl_pending,
+    fe_hitl_register,
+    fe_hitl_reject,
+    fe_hitl_sse_ticket,
+    fe_stream_hitl,
+)
+from .compat.mcp_gateway import (  # noqa: F401 — facade re-export
+    _mcp_clients,
+    _mcp_tenants,
+    fe_mcp_clients_create,
+    fe_mcp_clients_delete,
+    fe_mcp_clients_list,
+    fe_mcp_clients_rotate,
+    fe_mcp_gateway,
+    fe_mcp_slug_claim,
+)
+from .compat.platform import (  # noqa: F401 — facade re-export
+    fe_health,
+    fe_mcp_reboot,
+    fe_mcp_reboot_all,
+    fe_platform_config,
+)
+from .compat.workspace import (  # noqa: F401 — facade re-export
+    _not_on_this_service,
+    fe_agent_swarm_stream,
+    fe_apikey_create,
+    fe_apikeys_list,
+    fe_ask_scribe,
+    fe_avatar_analyze,
+    fe_billing_add_funds,
+    fe_billing_history,
+    fe_billing_summary,
+    fe_billing_wallet,
+    fe_browser_action,
+    fe_browser_pause,
+    fe_browser_proxy,
+    fe_browser_resume,
+    fe_browser_session,
+    fe_graph_path,
+    fe_graph_skills,
+    fe_knowledge_add,
+    fe_knowledge_delete,
+    fe_knowledge_list,
+    fe_knowledge_seed,
+    fe_llm_latency,
+    fe_research_deep,
+    fe_research_get,
+    fe_research_history,
+    fe_share_generate,
+    fe_share_get,
+    fe_terminal,
+    fe_webhook_create,
+    fe_webhook_delete,
+    fe_webhook_test,
+    fe_webhooks_list,
+)
+
+# বাংলা মন্তব্য: speech রুটগুলো #1919 থেকেই \`frontend_compat_speech\`-এ;
+# ওই মডিউল সরাসরি import করে route object-ই transplant করা হয় (একই ক্রম),
+# আর #2074-এর চুক্তি মেনে নামগুলো ফ্যাসাডেও re-export করা থাকে।
+from .frontend_compat_speech import (  # noqa: F401 — facade re-export
+    fe_transcribe,
+    fe_tts_edge,
+)
+
+# বাংলা মন্তব্য: route object-গুলো **মূল ক্রমেই** এখানে transplant হয় —
+# include_router() (fastapi ≥0.141) lazy marker যোগ করে, তাই ordered
+# route-table অপরিবর্তিত রাখতে সরাসরি references বসানো হয়।
+for _domain in (
+    hitl,
+    platform,
+    chat,
+    customers,
+    workspace,
+    admin_console,
+    mcp_gateway,
+    admin_platform,
+    control_plane,
+    account,
+    github,
+):
+    router.routes.extend(_domain.router.routes)
+del _domain

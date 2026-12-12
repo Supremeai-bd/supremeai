@@ -47,6 +47,10 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from core.utils.api_key_resolver import iter_numbered_keys, UNIFIED_TOKEN_ENV, unified_llm_route
+try:
+    from . import semantic_verdict_cache as verdict_cache
+except ImportError:  # বাংলা: সরাসরি-রানে sys.path[0] = scripts/ci
+    import semantic_verdict_cache as verdict_cache  # type: ignore[no-redef]
 
 HIGH_RISK_PATTERNS = [
     r"^core/security/.*",
@@ -822,8 +826,19 @@ def main() -> int:
 
     print("\n🔍 Extracting diff for semantic audit...")
     diff = get_diff_text(risky_files, pr_number=str(args.pr) if args.pr else None)
+    # বাংলা (#2220): PR-এর নিজের diff আগের অনুমোদিত রায়ের সাথে হুবহু এক (শুধু main merge/rebase) → LLM নয়।
+    repo = os.getenv("GITHUB_REPOSITORY", "")
+    cache_fp = (verdict_cache.fingerprint(diff, risky_files, PROMPT_VERSION)
+                if args.pr and _REPO_RE.fullmatch(repo) and "diff --git " in diff else "")
+    if cache_fp and verdict_cache.lookup(repo, str(args.pr), cache_fp, run_cmd):
+        print("♻️ [AI-VERIFIER] Same PR-own diff as an earlier approved verdict (prompt unchanged) — no LLM call.")
+        return 0
     verdict = run_semantic_verification(risky_files, diff, title=f"PR #{args.pr or 'Local'}")
 
+    # বাংলা (#2220): নিচের summary/reasons LLM-উৎস (PR diff দিয়ে প্রভাবিত) — workflow command (`::set-output`
+    # ইত্যাদি) জাল করে cache-output বসাতে না পারে, তাই এই অংশে command বন্ধ।
+    stop_token = os.urandom(12).hex()
+    print(f"::stop-commands::{stop_token}")
     print("───────────────────────────────────────────────────────────────────────")
     print(f"Verdict: {'✅ APPROVED' if verdict.get('approved') else '❌ REJECTED'}")
     print(f"Confidence: {verdict.get('confidence')}")
@@ -838,6 +853,7 @@ def main() -> int:
         for r in verdict.get("reasons", []):
             print(f"   - {r}")
     print("───────────────────────────────────────────────────────────────────────")
+    print(f"::{stop_token}::")
 
     if not verdict.get("approved"):
         if args.dry_run:
@@ -853,6 +869,10 @@ def main() -> int:
         return 1
 
     print("✅ [AI-VERIFIER] High-risk semantic verification successfully PASSED.")
+    if cache_fp and not args.dry_run and os.getenv("GITHUB_OUTPUT"):
+        # বাংলা: এই job read-only (vault secret থাকে) — মন্তব্য লেখে আলাদা `semantic-cache-record` job।
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+            fh.write(f"semantic_cache_fp={cache_fp}\n")
     return 0
 
 

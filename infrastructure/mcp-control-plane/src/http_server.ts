@@ -32,7 +32,7 @@ import { RequestContextStore, type UserRole } from "./policy/auth.context.js";
 import { hasActiveStepUp, isStepUpEnforced, verifyStepUpCode } from "./policy/step_up.js";
 import { recordSlotAudit } from "./policy/slot-audit.js";
 import { deriveWatchdog, recordWatchdogAlarm } from "./health/watchdog.js";
-import { defaultClientScopes, getClient, getStableClientByName, initClientRegistry, resolveClient, roleAllows, scopeAllows, type ExternalClient } from "./policy/client-registry.js";
+import { defaultClientScopes, effectiveClientScopes, getClient, initClientRegistry, resolveClient, roleAllows, scopeAllows, type ExternalClient } from "./policy/client-registry.js";
 import { extractClientInfoName, recordPresence, registerIoredis } from "./registry/mcp_presence.js";
 import { createBuiltinManifest } from "./registry/mcp.contracts.js";
 import { autoRegisterGuestClient, clientIpFor, isValidClientName } from "./policy/auto-register.js";
@@ -43,6 +43,7 @@ import {
 } from "./policy/slot-verification.js";
 import { attachDiscoveryFilter } from "./policy/tool-visibility.js";
 import { pickPressureEvictionSessionId } from "./lib/session_admission.js";
+import { isSimpleNameAuthEnabled } from "./lib/simple_name_auth.js";
 import { resolveSessionPrincipal, SESSION_FALLBACK_ROLE } from "./lib/session_principal.js";
 import { verifyApprovalLink } from "./policy/approvals/signing.js";
 import { registerFederatedCiWatcher } from "./events/federated_ci_watcher.js";
@@ -61,10 +62,13 @@ import {
 // বাংলা মন্তব্য: route বডিগুলো src/http/*.ts-এ (line-budget hotspot ভাঙা); caller-resolution ও
 // auth/step-up/CORS gate এখনো এই ফাইলেই, সব handler-এর আগে চলে। src/http/ পুরোটাই
 // tiny_brain_pr_guard SECRET_PREFIXES-এ — তাই সরানো route-ও মানুষের রিভিউ ছাড়া বদলায় না।
-import { MAX_REQUEST_BYTES, requestPath, setRequestAcceptsGzip, writeJson, type RouteContext } from "./http/common.js";
+import { isMcpInitializeRequest, MAX_REQUEST_BYTES, requestPath, setRequestAcceptsGzip, startHealthWatchdog, writeJson, writeNameAuthDenial, type RouteContext } from "./http/common.js";
 import { handleHealthLiveRoutes, handleHealthOpsRoutes } from "./http/health_routes.js";
 import { handleCiAttestationRoutes } from "./http/ci_routes.js";
 import { handleClientRoutes } from "./http/client_routes.js";
+import { handleAuthGuideRoutes } from "./http/auth_guide_routes.js";
+import { hasPresentedCredential, resolveNamedAgentPath, withClientParam } from "./http/named_agent_path.js";
+import { adminGateDenial, isAdminOnlyRoute, isAdminTierRoute, presentedStepUpSatisfiesGate, readPresentedStepUp, stepUpPrincipalFor } from "./http/admin_step_up.js";
 import { handleTenantRoutes } from "./http/tenant_routes.js";
 import { handleTaskRoutes } from "./http/task_routes.js";
 import { handleGeminiRoutes } from "./http/gemini_routes.js";
@@ -141,46 +145,8 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
   // Never hold the process open just for the reaper — Render spin-down must
   // stay possible; the timer dies with the event loop.
 
-  // #2710 watchdog increment (#2673 remedy pt.2): >10min without ANY sweep
-  // completion (scheduled or manual) is the #2665 live-but-empty class
-  // signature — alarm on the RISING EDGE only, re-arm on the next completion.
-  // Anti-false-clear: a one-off manual sweep re-stamps the completion clock
-  // and buys exactly one staleness window of silence; it cannot permanently
-  // silence this alarm. The alarm is also mirrored into the durable health
-  // history (__watchdog__ rows) so post-mortems survive restarts.
-  const healthWatchdogBootedAtMs = Date.now();
-  let healthWatchdogAlarmActive = false;
-  const healthWatchdogTimer = setInterval(() => {
-    void (async () => {
-      try {
-        const { globalHealthCache } = await import("./health/snapshot.js");
-        const view = deriveWatchdog(
-          Date.now(),
-          healthWatchdogBootedAtMs,
-          globalHealthCache.getLastCompletedSweepMs(),
-          globalHealthCache.getSweepCompletions(),
-        );
-        if (view.alarmDue && !healthWatchdogAlarmActive) {
-          healthWatchdogAlarmActive = true;
-          console.error(
-            `[HealthWatchdog] no sweep completion in >10min (completions=${view.sweepCompletions}, lastCompletedSweepAt=${String(view.lastCompletedSweepAt)}) — live-but-empty class #2665: registry is stale, not verified-healthy`,
-          );
-          await recordWatchdogAlarm(view);
-        } else if (!view.stale) {
-          // Fresh completion landed — re-arm so the NEXT gap re-alarms.
-          healthWatchdogAlarmActive = false;
-        }
-      } catch (err) { console.error(err instanceof Error ? err.name : "error"); }
-    })();
-  }, 60_000);
-  if (typeof healthWatchdogTimer.unref === "function") healthWatchdogTimer.unref();
-
-  /** True when the parsed JSON-RPC body is an `initialize` request (or batch containing one). */
-  function isMcpInitializeRequest(body: unknown): boolean {
-    if (!body) return false;
-    if (Array.isArray(body)) return body.some((m) => m && typeof m === "object" && (m as { method?: unknown }).method === "initialize");
-    return typeof body === "object" && (body as { method?: unknown }).method === "initialize";
-  }
+  // #2710 watchdog increment (#2673 remedy pt.2) — extracted to http/common.ts.
+  const healthWatchdogBootedAtMs = startHealthWatchdog(deriveWatchdog, recordWatchdogAlarm);
 
   const httpServer = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     setRequestAcceptsGzip(/\bgzip\b/i.test(String(req.headers["accept-encoding"] ?? "")));
@@ -201,13 +167,10 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
         writeJson(res, 400, { error: "Invalid agent identity name" });
         return;
       }
-      const identity = getStableClientByName(decodedName);
-      if (!identity) {
-        writeJson(res, 404, { error: "Agent identity is not registered" });
-        return;
-      }
-      namedMcpIdentity = decodedName;
-      namedMcpRecord = identity;
+      const path = resolveNamedAgentPath(decodedName, req);
+      if (!path.ok) { writeJson(res, path.status, path.body); return; }
+      namedMcpIdentity = path.identity;
+      namedMcpRecord = path.record;
       const incoming = new URL(url, `http://${req.headers.host || "localhost"}`);
       incoming.pathname = "/mcp";
       req.url = incoming.pathname + incoming.search;
@@ -216,7 +179,10 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
     const caller = resolveCaller(req);
     const role = caller.role;
     let client = caller.client;
-    if (namedMcpIdentity && client?.id !== namedMcpRecord?.id) {
+    // `/mcp/<name>` + simple auth: the name IS the identity; a presented
+    // credential must belong to that exact record (see http/named_agent_path.ts).
+    const nameOnlyNamedPath = Boolean(namedMcpIdentity) && !hasPresentedCredential(req) && isSimpleNameAuthEnabled();
+    if (namedMcpIdentity && !nameOnlyNamedPath && client?.id !== namedMcpRecord?.id) {
       writeJson(res, role ? 403 : 401, {
         error: "Use the credential issued for this exact registered agent identity",
         code: "agent_identity_mismatch",
@@ -226,17 +192,16 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
     let tenantId = caller.tenantId;
     const isGlobalAdmin = caller.isGlobalAdmin;
 
-    // বাংলা মন্তব্য (#1135 ফেজ ২): TOTP step-up — হেডারে বৈধ ৬-ডিজিট কোড এলে
-    // এখনই grant জারি (verify + replay-guard); একই রিকোয়েস্টের পরবর্তী
-    // privileged tool-কল এই grant-ই কভার করে। অবৈধ কোড = নীরব-অগ্রাহ্য নয়,
-    // grant নেই — capabilityDenial পরে fail-closed deny করবে।
-    // Audit fix 2026-12-07: env admin key (MCP_ADMIN_KEY) holder-এরও step-up
-    // principal দরকার — নাহলে admin-only route-গুলোর নতুন gate কখনো পাসই করত না।
-    const stepUpPrincipal = client?.id ?? (isGlobalAdmin ? "env-admin-key" : undefined);
-    if (stepUpPrincipal) {
-      const stepUpCode = String(req.headers["x-mcp-step-up"] ?? "").trim();
-      if (stepUpCode) void verifyStepUpCode(stepUpPrincipal, stepUpCode);
-    }
+    // TOTP step-up: a valid code issues the grant now (verify + replay guard).
+    const presented = readPresentedStepUp(req.headers as Record<string, unknown>);
+    const { stepUp: presentedStepUp, totp: presentedTotp } = presented;
+    const stepUpPrincipal = stepUpPrincipalFor({
+      clientId: client?.id,
+      isGlobalAdmin,
+      presented,
+      verify: verifyStepUpCode,
+    });
+    if (stepUpPrincipal && presentedStepUp) void verifyStepUpCode(stepUpPrincipal, presentedStepUp);
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "no-referrer");
 
@@ -305,11 +270,8 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
     // ২. অ্যাডমিন রুটসমূহ (/approve, /approvals, /clients, /autonomy/kill): এগুলো জীবনঘাতী বা সংবেদনশীল 
     //    অপারেশন। এগুলো কঠোরভাবে শুধুমাত্র ভ্যালিড MCP_API_KEY বা MCP_ADMIN_KEY দ্বারা সুরক্ষিত।
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    // #698: admin-only routes must PREFIX-match consistently with the handlers
-    // below, so suffix paths (/approvals/list, /autonomy/killswitch,
-    // /approveXYZ, …) can never slip past the gate. The handlers themselves
-    // re-check the caller role (defense in depth).
-    const adminOnlyRoute = pathname.startsWith("/approve") || pathname.startsWith("/approvals") || pathname.startsWith("/clients") || pathname.startsWith("/agent-identities") || pathname.startsWith("/autonomy/kill") || pathname.startsWith("/tenants");
+    // #698: admin-only routes prefix-match (see http/admin_step_up.ts).
+    const adminOnlyRoute = isAdminOnlyRoute(pathname);
 
     // Browser 1-click approval links: an HMAC signature bound to the request id,
     // the decision and an expiry — never a permanent credential in the URL.
@@ -324,9 +286,16 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
       } catch (err) { console.error(err instanceof Error ? err.name : "error"); }
     }
 
-    if (env.nodeEnv === "production" && adminOnlyRoute && !env.mcpApiKey && !env.mcpAdminKey) {
-      res.writeHead(503, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ error: "MCP_API_KEY is required in production" }));
+    // Owner directive 2026-12-11: a TOTP-only operator must still reach the
+    // registry, else "name + role in the DB" has no door. See http/admin_step_up.ts.
+    const stepUpSatisfiesAdminGate = presentedStepUpSatisfiesGate(presented, isStepUpEnforced());
+    const gateDenial = adminGateDenial({
+      nodeEnv: env.nodeEnv, adminOnlyRoute, hasApiKey: Boolean(env.mcpApiKey),
+      hasAdminKey: Boolean(env.mcpAdminKey), stepUpSatisfiesGate: stepUpSatisfiesAdminGate,
+    });
+    if (gateDenial) {
+      res.writeHead(gateDenial.status, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(gateDenial.body));
       return;
     }
 
@@ -335,7 +304,11 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
       req.headers["x-tenant-id"] && req.headers["x-tenant-admin-token"] &&
       verifyTenantAdminToken(String(req.headers["x-tenant-id"]), String(req.headers["x-tenant-admin-token"]))
     );
-    const canAccessProtectedRoute = role === "admin" || (pathname.startsWith("/clients") && (isTenantAdminByHeader || isGlobalAdmin));
+    // `/clients` is the owner's provisioning surface — a verified TOTP counts.
+    const adminTierRoute = isAdminTierRoute(pathname);
+    const canAccessProtectedRoute =
+      role === "admin" ||
+      (adminTierRoute && (isTenantAdminByHeader || isGlobalAdmin || stepUpSatisfiesAdminGate));
 
     // ── #1135 ফেজ ২ + audit fix 2026-12-07: privileged admin action-এ ২য় স্তর ──
     // admin/supremeadmin authority দিয়ে tenant তৈরি, kill-switch বা অ্যাপ্রুভাল
@@ -394,6 +367,9 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
 
     if (await handleHealthOpsRoutes(routeCtx)) return;
 
+    // `GET /auth` publishes the whole name-auth contract + live working names.
+    if (await handleAuthGuideRoutes(routeCtx)) return;
+
     if (await handleClientRoutes(routeCtx)) return;
 
     if (await handleTenantRoutes(routeCtx)) return;
@@ -421,6 +397,8 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
       // `viewer` fallback applies (an observability record is still created
       // so the dashboard sees the connected AI).
       const session = await resolveSlotSession(req, { client, role, tenantId, protocol: "sse" });
+      // Name-only auth denial: refuse the stream before any MCP session exists.
+      if (session.authDenial && writeNameAuthDenial(res, pathname, session.authDenial)) return;
       const effectiveClient = session.client;
       // #3297 auto-presence: SSE connect — interactive client সংযুক্ত হলো;
       // presence key লিখে রাখি (fire-and-forget)।
@@ -482,7 +460,7 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
         // এখন global admin শুধুই env-key holder (resolveCaller-এ সিদ্ধান্ত, MCP_ADMIN_KEY);
         // registry admin = তার নিজের tenant-এর admin। tenantId "*" আর কখনো নীরবে দেওয়া হয় না।
         const effectiveGlobalAdmin = isGlobalAdmin;
-        await RequestContextStore.run({ role: activeRole, accessMode, authenticated, tenantBound: Boolean(effectiveClient?.id), clientId: effectiveClient?.id, scopes, toolProfile: effectiveClient?.toolProfile, isGlobalAdmin: effectiveGlobalAdmin, tenantId: effectiveGlobalAdmin ? "*" : tenantId, slotId: session.slotId, slotVerified: session.slotVerified, credentialId: session.credentialId }, async () => {
+        await RequestContextStore.run({ role: activeRole, accessMode, authenticated, tenantBound: Boolean(effectiveClient?.id), clientId: effectiveClient?.id, scopes, toolProfile: effectiveClient?.toolProfile, isGlobalAdmin: effectiveGlobalAdmin, tenantId: effectiveGlobalAdmin ? "*" : (session.tenantId || tenantId), slotId: session.slotId, slotVerified: session.slotVerified, credentialId: session.credentialId }, async () => {
           await sseServer.connect(sseTransport);
         });
       } catch (err) {
@@ -571,7 +549,7 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
       const activeRole = role ?? SESSION_FALLBACK_ROLE;
       const authenticated = role !== null;
       const accessMode = accessModeFor(activeRole, authenticated);
-      const scopes = client?.scopes ?? defaultClientScopes(activeRole);
+      const scopes = client ? effectiveClientScopes(client) : defaultClientScopes(activeRole);
       const requiredRole = accessMode === "admin" ? "admin" : accessMode === "agent" ? "agent" : "viewer";
       if (!roleAllows(activeRole, requiredRole)) {
         writeJson(res, 403, { error: "Forbidden: client role cannot access MCP tools", code: "protected_capability" });
@@ -673,7 +651,7 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
           const sessionRole = principal.role;
           const sessionAuthenticated = principal.authenticated;
           const sessionAccessMode = accessModeFor(sessionRole, sessionAuthenticated);
-          const sessionScopes = slotScopes ?? refreshedClient?.scopes ?? defaultClientScopes(sessionRole);
+          const sessionScopes = slotScopes ?? (refreshedClient ? effectiveClientScopes(refreshedClient) : defaultClientScopes(sessionRole));
           const effectiveGlobalAdmin = principal.isGlobalAdmin;
           await RequestContextStore.run({ role: sessionRole, accessMode: sessionAccessMode, authenticated: sessionAuthenticated, tenantBound: Boolean(refreshedClient?.id || entry.slot), clientId: refreshedClient?.id ?? entry.slot?.slotId, scopes: sessionScopes, toolProfile: refreshedClient?.toolProfile, isGlobalAdmin: effectiveGlobalAdmin, tenantId: effectiveGlobalAdmin ? "*" : tenantId, slotId: entry.slot?.slotId, slotVerified: Boolean(entry.slot), credentialId: entry.slot?.credentialId }, async () => {
             await entry.transport.handleRequest(req, res, parsedBody);
@@ -728,10 +706,11 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
         // Zero-manual-registration hook (#2588): a tokenless client — Gemini
         // Spark, xAI Grok, ANY AI — is auto-registered in the database on its
         // very first handshake, with protocol, client id, IP and timestamps.
-        // #48 Verified Slot Architecture: a `?client=<slot>` / `/agents/<slot>/`
-        // URL only adopts the slot's stored role when a credential verifies
-        // live; otherwise the strict viewer fallback applies.
+        // `/mcp/<name>` → the SAME `?client=` resolver (one rule, never two
+        // drifting paths). Must run AFTER /agents/ normalization owns `req.url`.
+        if (namedMcpIdentity && !hasPresentedCredential(req)) req.url = withClientParam(req.url, namedMcpIdentity);
         const session = await resolveSlotSession(req, { client, role, tenantId, protocol: "streamable-http" });
+        if (session.authDenial && writeNameAuthDenial(res, pathname, session.authDenial)) return;
         if (namedMcpIdentity) {
           const expectedId = namedMcpRecord?.id;
           if (!session.slotVerified || session.slotId !== expectedId) {
@@ -792,7 +771,7 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
         // শাখা সরানো হয়েছে — shared setUp/POST path-এর নিজস্ব (আরও কঠোর) principal নিয়মে।
         // registry-admin কখনো tenant_id="*" পাবে না (tenant isolation)।
         const effectiveGlobalAdmin = isGlobalAdmin;
-        await RequestContextStore.run({ role: initRole, accessMode: initAccessMode, authenticated: initAuthenticated, tenantBound: Boolean(effectiveClient?.id), clientId: effectiveClient?.id, scopes: initScopes, toolProfile: effectiveClient?.toolProfile, isGlobalAdmin: effectiveGlobalAdmin, tenantId: effectiveGlobalAdmin ? "*" : tenantId, slotId: session.slotId, slotVerified: session.slotVerified, credentialId: session.credentialId }, async () => {
+        await RequestContextStore.run({ role: initRole, accessMode: initAccessMode, authenticated: initAuthenticated, tenantBound: Boolean(effectiveClient?.id), clientId: effectiveClient?.id, scopes: initScopes, toolProfile: effectiveClient?.toolProfile, isGlobalAdmin: effectiveGlobalAdmin, tenantId: effectiveGlobalAdmin ? "*" : (session.tenantId || tenantId), slotId: session.slotId, slotVerified: session.slotVerified, credentialId: session.credentialId }, async () => {
           await httpTransport.handleRequest(req, res, parsedBody);
         });
         // The SDK assigns the session id DURING the initialize handshake; only

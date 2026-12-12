@@ -319,7 +319,7 @@ tools:
     requires: satellite repo credentials
     help_safe: true
   - path: scripts/eval/vector_store_spike.py
-    category: eval
+    category: knowledge
     purpose: Vector store latency/recall spike benchmark (sqlite-vec vs qdrant vs pgvector).
     when: Vector store evaluation or benchmarking.
     command: python scripts/eval/vector_store_spike.py --help

@@ -57,6 +57,18 @@ def test_evaluator_idle_is_not_stale_but_unknown_still_fails_closed():
     assert [f["type"] for f in wd.evaluate(unknown, NOW)] == ["stale_ci_evaluator"]
 
 
+def test_evaluator_liveness_counts_only_pr_ci_runs():
+    """বাংলা (#2220 ধাপ ৪খ): push/হাতে-চালানো dispatch run PR evaluator-এর প্রমাণ নয়; PR-mode dispatch হ্যাঁ।"""
+    runs = {"workflow_runs": [{"event": "push", "created_at": _iso(NOW)},
+                              {"event": "workflow_dispatch", "display_title": "manual", "created_at": _iso(NOW - 1)},
+                              {"event": "workflow_dispatch", "display_title": "PR CI #7 · " + "a" * 40,
+                               "created_at": _iso(NOW - 2)},
+                              {"event": "pull_request", "created_at": _iso(NOW - 3)}]}
+    assert wd._first_run_epoch(wd._pr_ci_only(runs)) == NOW - 2
+    assert wd._first_run_epoch(wd._pr_ci_only({"workflow_runs": runs["workflow_runs"][:2]})) is None
+    assert wd._pr_ci_only(None) is None
+
+
 def test_first_run_epoch_is_fail_closed_on_bad_payloads():
     assert wd._first_run_epoch(_runs(NOW)) == NOW
     for bad in (None, {}, {"workflow_runs": []}, {"workflow_runs": [{"created_at": "nope"}]}, [], "x"):
@@ -72,10 +84,11 @@ def test_collect_reads_live_api_only(monkeypatch):
             return _runs(NOW - 10 * H)
         if endpoint.startswith("actions/workflows/ops-maintenance.yml/"):
             return _runs(None)  # never succeeded → unknown
-        if endpoint.startswith(f"actions/workflows/{wd.EVALUATOR_WORKFLOW}/") and "status=success" in endpoint:
-            return _runs(NOW - H)
         if endpoint.startswith(f"actions/workflows/{wd.EVALUATOR_WORKFLOW}/"):
-            return _runs(NOW - H / 2)
+            assert "event=" not in endpoint  # বাংলা (#2220 ধাপ ৪খ): PR CI client-side (`_pr_ci_only`)
+            epoch = NOW - H if "status=success" in endpoint else NOW - H / 2
+            return {"workflow_runs": [{"event": "push", "created_at": _iso(NOW)},
+                                      {"event": "pull_request", "created_at": _iso(epoch)}]}
         if endpoint.startswith("issues?"):
             return []
         raise AssertionError(f"unexpected endpoint {endpoint}")

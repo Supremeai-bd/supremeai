@@ -1,19 +1,19 @@
 {
   "_comment": "অডিট ২০২৬-১২-০৯ (P1-৫) — short-name sibling imports ও নীরব try-ব্লকের বর্তমান সংখ্যা। বাড়লে scripts/ci/import_namespace_guard.py --check ব্যর্থ হয়; কমালে --update দিয়ে বেসলাইন নামাতে হয় (ratchet)।",
   "siblings": {
-    "adaptive_engine": 74,
+    "adaptive_engine": 76,
     "admin": 3,
     "agents": 21,
-    "api": 462,
-    "brain": 97,
-    "database": 129,
-    "memory": 18,
+    "api": 456,
+    "brain": 82,
+    "database": 123,
+    "memory": 17,
     "middleware": 27,
-    "models": 109,
-    "monitoring": 7,
+    "models": 108,
+    "monitoring": 6,
     "security": 8,
-    "services": 90,
-    "tools": 81,
+    "services": 88,
+    "tools": 75,
     "utils": 31
   },
   "per_file": {
@@ -69,10 +69,6 @@
     },
     "core/adaptive_engine/resource_registry.py": {
       "adaptive_engine": 1
-    },
-    "core/adaptive_engine/self_improving_agent.py": {
-      "adaptive_engine": 1,
-      "monitoring": 1
     },
     "core/adaptive_engine/source_governance.py": {
       "adaptive_engine": 1
@@ -233,7 +229,7 @@
     },
     "core/api/routes/agent_tasks.py": {
       "api": 1,
-      "brain": 2
+      "brain": 1
     },
     "core/api/routes/agent_tools.py": {
       "api": 1
@@ -320,9 +316,6 @@
     "core/api/routes/cloud_mesh.py": {
       "api": 1
     },
-    "core/api/routes/codeflow.py": {
-      "api": 1
-    },
     "core/api/routes/cognitive.py": {
       "api": 1,
       "brain": 2
@@ -382,9 +375,6 @@
       "services": 1,
       "tools": 1
     },
-    "core/api/routes/dock_actions.py": {
-      "api": 1
-    },
     "core/api/routes/dock_integrations.py": {
       "api": 1,
       "database": 1,
@@ -433,9 +423,6 @@
     "core/api/routes/graph.py": {
       "api": 1,
       "tools": 1
-    },
-    "core/api/routes/healing.py": {
-      "api": 1
     },
     "core/api/routes/healing_stats.py": {
       "api": 1,
@@ -541,9 +528,6 @@
     "core/api/routes/merge_learning.py": {
       "models": 1
     },
-    "core/api/routes/meta_ai.py": {
-      "api": 1
-    },
     "core/api/routes/missions.py": {
       "api": 2,
       "database": 1
@@ -621,9 +605,6 @@
     "core/api/routes/simulator_admin.py": {
       "api": 2
     },
-    "core/api/routes/site_actions.py": {
-      "api": 1
-    },
     "core/api/routes/skills.py": {
       "api": 1
     },
@@ -674,9 +655,6 @@
       "api": 1,
       "database": 1,
       "tools": 2
-    },
-    "core/api/routes/tier_s_routes.py": {
-      "api": 1
     },
     "core/api/routes/tools_ops.py": {
       "api": 1,
@@ -735,9 +713,6 @@
       "database": 3,
       "models": 3
     },
-    "core/brain/causal/root_cause.py": {
-      "brain": 2
-    },
     "core/brain/cognitive_router.py": {
       "brain": 1
     },
@@ -768,9 +743,6 @@
     "core/connection_registry.py": {
       "adaptive_engine": 1
     },
-    "core/database/connection_manager.py": {
-      "database": 4
-    },
     "core/database/control_plane_client.py": {
       "database": 1
     },
@@ -789,26 +761,26 @@
     "core/ecosystem/seed_ecosystem.py": {
       "adaptive_engine": 2
     },
+    "core/ecosystem/standalone_admin.py": {
+      "adaptive_engine": 2
+    },
+    "core/ecosystem/standalone_admin_gov.py": {
+      "adaptive_engine": 1
+    },
     "core/ecosystem/standalone_app.py": {
-      "adaptive_engine": 3
+      "adaptive_engine": 1
+    },
+    "core/ecosystem/standalone_deps.py": {
+      "adaptive_engine": 1
+    },
+    "core/ecosystem/standalone_public.py": {
+      "adaptive_engine": 1
     },
     "core/ecosystem/users.py": {
       "adaptive_engine": 1
     },
-    "core/engine/memory_middleware.py": {
-      "services": 1
-    },
     "core/engine/vector_db.py": {
       "services": 2
-    },
-    "core/external_agents/channels/mcp_channel.py": {
-      "memory": 1
-    },
-    "core/external_agents/providers/chatgpt.py": {
-      "brain": 1
-    },
-    "core/external_agents/providers/gemini.py": {
-      "brain": 1
     },
     "core/factual_verifier.py": {
       "tools": 1
@@ -983,9 +955,6 @@
     "core/orchestration/trio_pipeline.py": {
       "agents": 1
     },
-    "core/pipelines/code_to_db_sync.py": {
-      "database": 2
-    },
     "core/pipelines/synthetic_data_pipeline.py": {
       "memory": 1
     },
@@ -998,7 +967,7 @@
     "core/resilience/auto_remediation.py": {
       "utils": 1
     },
-    "core/retry_budget.py": {
+    "core/resilience/retry_budget.py": {
       "services": 1
     },
     "core/runs/graph_job_runner.py": {
@@ -1054,9 +1023,6 @@
     "core/services/contacts/hitl_bridge.py": {
       "services": 1
     },
-    "core/services/customer_service.py": {
-      "models": 1
-    },
     "core/services/diagram_parser_service.py": {
       "brain": 1,
       "services": 1
@@ -1076,9 +1042,6 @@
     },
     "core/services/render_account_service.py": {
       "database": 1
-    },
-    "core/services/rider_tracker.py": {
-      "services": 1
     },
     "core/services/scraper/browser_agent.py": {
       "security": 1,
@@ -1121,9 +1084,6 @@
     },
     "core/tests/adaptive_engine/test_supabase_vector_backend.py": {
       "adaptive_engine": 2
-    },
-    "core/tests/agents/test_agent_departments.py": {
-      "brain": 1
     },
     "core/tests/agents/test_autonomous_agent.py": {
       "brain": 1
@@ -1290,7 +1250,6 @@
     },
     "core/tools/api_gateway.py": {
       "api": 1,
-      "brain": 1,
       "middleware": 1,
       "tools": 1
     },
@@ -1302,9 +1261,6 @@
       "tools": 1
     },
     "core/tools/browser/browser_stealth.py": {
-      "tools": 1
-    },
-    "core/tools/browser/mcp_tools.py": {
       "tools": 1
     },
     "core/tools/browser/playwright_browser_agent.py": {
@@ -1353,9 +1309,6 @@
     "core/tools/comment_thread_ai.py": {
       "brain": 1
     },
-    "core/tools/creative/creative_agents_registry.py": {
-      "tools": 4
-    },
     "core/tools/devops/auto_coverage_improver.py": {
       "tools": 2
     },
@@ -1364,9 +1317,6 @@
     },
     "core/tools/devops/gitlab_agent.py": {
       "models": 1
-    },
-    "core/tools/freebuff_client.py": {
-      "tools": 1
     },
     "core/tools/headless_agent_registry.py": {
       "tools": 1
@@ -1408,9 +1358,6 @@
       "brain": 1,
       "database": 2
     },
-    "core/tools/localization/bangla_ai_connector.py": {
-      "brain": 1
-    },
     "core/tools/localization/bengali_ocr_converter.py": {
       "tools": 1
     },
@@ -1435,9 +1382,6 @@
       "utils": 1
     },
     "core/tools/media/music_generator.py": {
-      "brain": 1
-    },
-    "core/tools/media/presentation_generator.py": {
       "brain": 1
     },
     "core/tools/media/threed_model_generator.py": {
@@ -1667,9 +1611,6 @@
       "api": 3,
       "database": 1
     },
-    "gateway/tests/test_api_router.py": {
-      "brain": 6
-    },
     "gateway/tests/test_auth_routes.py": {
       "api": 1
     },
@@ -1856,11 +1797,8 @@
     "core/api/routes/webhooks_ai.py": 1,
     "core/api/routes/websocket_voice.py": 1,
     "core/automation/execution_recorder.py": 3,
-    "core/database/connection_manager.py": 1,
     "core/decision_engine.py": 2,
-    "core/engine/memory_middleware.py": 1,
     "core/engine/vector_db.py": 2,
-    "core/external_agents/channels/mcp_channel.py": 1,
     "core/factual_verifier.py": 1,
     "core/feature_flag_service.py": 1,
     "core/feature_flags.py": 1,
@@ -1916,11 +1854,9 @@
     "core/tools/learning/domain_adapter.py": 1,
     "core/tools/learning/model_trainer.py": 2,
     "core/tools/learning/rlhf_pipeline.py": 3,
-    "core/tools/localization/bangla_ai_connector.py": 1,
     "core/tools/localization/bengali_ocr_converter.py": 1,
     "core/tools/mcp/mcp_server.py": 1,
     "core/tools/media/music_generator.py": 1,
-    "core/tools/media/presentation_generator.py": 1,
     "core/tools/media/threed_model_generator.py": 1,
     "core/tools/meta_architect.py": 2,
     "core/tools/multi_model_knowledge_distiller.py": 1,

@@ -8,7 +8,7 @@
 import { isLadderRole, ROLE_LADDER, type LadderRole } from "../policy/roles.js";
 import { recordSlotAudit } from "../policy/slot-audit.js";
 import { withTimestamp } from "../lib/timestamps.js";
-import { approveClient, changeClientName, changeClientProfile, changeClientProvider, changeClientRole, clientCredentialId, defaultClientScopes, getClient, listClients, registerClient, revokeClient, rotateClient, SLOT_ID_PREFIX } from "../policy/client-registry.js";
+import { approveClient, reinstateClient, changeClientName, changeClientProfile, changeClientProvider, changeClientRole, clientCredentialId, defaultClientScopes, getClient, listClients, registerClient, revokeClient, rotateClient, SLOT_ID_PREFIX } from "../policy/client-registry.js";
 import { provisionSlot } from "../policy/slot-verification.js";
 import { clientIpFor } from "../policy/auto-register.js";
 import { isValidToolProfile } from "../policy/tool-visibility.js";
@@ -181,6 +181,18 @@ export async function handleClientRoutes(ctx: RouteContext): Promise<boolean> {
               tenantId: isGlobalAdmin ? client.tenantId : tenantId,
             });
           }
+        } else if (input.status) {
+          // Owner directive 2026-12-11: rows that pre-date simple name-only auth
+          // sit in `pending` and would 401 as `simple_auth_inactive_name`. Allow
+          // an explicit activate/reactivate so the owner can fix them in place
+          // (revocation stays terminal — revoke is its own DELETE lane).
+          if (input.status !== "active") throw new Error("status can only be set to 'active' here (use DELETE to revoke)");
+          const alreadyActive = listClients(scope).find((entry) => entry.id === id && entry.status === "active");
+          client = reinstateClient(id, scope) ?? approveClient(id, scope) ?? alreadyActive;
+          if (client) {
+            recordSlotAudit({ slotId: id, credentialId: clientCredentialId(id), role: client.role, operation: "admin",
+              tool: "PATCH /clients (status)", outcome: "allowed", clientIp: clientIpFor(req), tenantId: isGlobalAdmin ? client.tenantId : tenantId });
+          }
         } else if (input.provider) {
           client = changeClientProvider(id, String(input.provider), scope);
         } else if ("toolProfile" in input) {
@@ -190,7 +202,7 @@ export async function handleClientRoutes(ctx: RouteContext): Promise<boolean> {
           }
           client = changeClientProfile(id, input.toolProfile ?? null, scope);
         } else {
-          throw new Error("Provide 'role', 'provider' or 'toolProfile' to update");
+          throw new Error("Provide 'role', 'status', 'provider' or 'toolProfile' to update");
         }
         if (!client) throw new Error("Client not found or inactive");
         res.writeHead(200, { "Content-Type": "application/json" });

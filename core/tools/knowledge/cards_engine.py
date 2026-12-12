@@ -258,7 +258,7 @@ def _build_engine_cards_4() -> list[tuple[int, ToolKnowledgeCard]]:
                 inputs=["watch_path: str", "poll_interval: int (seconds)"],
                 outputs=["Continuous monitoring with triggered repair pipelines"],
                 chain_before=[],
-                chain_after=["orchestrator.master_cognitive_orchestrator"],
+                chain_after=["orchestrator.cognitive_pipeline_dispatcher"],
                 cli_example="python tools/autonomy/self_heal_loop.py --watch logs/ --interval 60",
                 confidence_weight=0.90,
                 cost_tokens="zero",

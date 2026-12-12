@@ -8,7 +8,7 @@ singletons. No threads/loops are started by this module; tests are pure.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -108,7 +108,7 @@ class TestMetricsCollector:
 
     def test_get_recent_requests_sorted_and_filtered(self, collector):
         old = _metric(request_id="old")
-        old.timestamp = datetime.utcnow() - timedelta(minutes=10)
+        old.timestamp = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=10)
         new = _metric(request_id="new")
         collector._requests = [old, new]
         recent = collector.get_recent_requests(limit=10)
@@ -146,7 +146,7 @@ class TestMetricsCollector:
 
     def test_cleanup_old_metrics(self, collector):
         old = _metric(request_id="old")
-        old.timestamp = datetime.utcnow() - timedelta(minutes=30)
+        old.timestamp = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=30)
         collector._requests = [old, _metric(request_id="new")]
         collector.cleanup_old_metrics()
         assert [r.request_id for r in collector._requests] == ["new"]
@@ -267,11 +267,11 @@ class TestBudgetMonitor:
         bm = BudgetMonitor(daily_budget_usd=10.0)
         bm._daily_spend = 9.0
         bm._alerts_sent.add("budget_exceeded")
-        bm._reset_time = datetime.utcnow() - timedelta(seconds=1)
+        bm._reset_time = datetime.now(UTC).replace(tzinfo=None) - timedelta(seconds=1)
         bm._check_reset()
         assert bm._daily_spend == 0.0
         assert bm._alerts_sent == set()
-        assert bm._reset_time > datetime.utcnow()
+        assert bm._reset_time > datetime.now(UTC).replace(tzinfo=None)
 
     def test_get_status(self, collector, monkeypatch):
         monkeypatch.setattr(mon, "_collector", collector)

@@ -14,7 +14,7 @@ class EmailAgent:
     গ্যাপ ফিক্স (Anti-Silent-Failure): আগে এই ক্লাসের connect_gmail_oauth()/connect_imap()
     সবসময় True রিটার্ন করত এবং কোনো ক্রেডেনশিয়াল আসলে যাচাই বা সংরক্ষণ করত না। receive_otp()
     সবসময় একটি হার্ডকোড করা fake OTP ("849301") রিটার্ন করত — /integrations/email/gmail এবং
-    /integrations/email/imap পাবলিক রাউট (api/routes/email.py) থেকে সরাসরি এক্সপোজড থাকায়
+    /integrations/email/imap পাবলিক ইমেইল রাউট থেকে সরাসরি এক্সপোজড থাকায়
     ইউজার মনে করতেন তাদের ইমেইল সত্যিই কানেক্টেড, অথচ backend কিছুই করত না।
 
     এখন: IMAP-এর জন্য প্রকৃত imaplib কানেকশন যাচাই + এনক্রিপ্টেড ক্রেডেনশিয়াল সংরক্ষণ
@@ -30,7 +30,7 @@ class EmailAgent:
         # Issue #1845 fix: SecureCredentialStore এখন LAZY — প্রথম ব্যবহারের সময়
         # তৈরি হয় (api/routes/browser/_credentials.py-র factory প্যাটার্নের মতো,
         # যেটা এই মডিউলের docstring নিজেই নিজের প্যাটার্ন হিসেবে দাবি করে)। আগে
-        # __init__-এই তৈরি হতো, কিন্তু এই অবজেক্ট api/routes/email.py-তে module-level
+        # __init__-এই তৈরি হতো, কিন্তু এই অবজেক্ট পাবলিক ইমেইল রাউট-এ module-level
         # singleton — import করার মুহূর্তে env-এ encryption key এখনো থাকে না
         # (CI/test fixture পরে সেট করে; প্রোডাকশনে vault bootstrap পরে লোড হয়)।
         # ফলে fail-closed (#1570) store চিরকালের জন্য disabled হয়ে যেত এবং

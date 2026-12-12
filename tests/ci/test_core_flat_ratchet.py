@@ -23,7 +23,21 @@ MAP_HEADING = "## Module map"
 # ১৬১ → ১৬২ (#1883): নতুন সাব-সিস্টেম নয় — ৩,৩৪২-লাইনের config_classification.py
 # ভেঙে config_specs_data.py (টেবিল) আলাদা হয়েছে; পাথটা test_config_specs_data_split.py
 # আর তিনটি CI loader-এ pin করা। core/config/ প্যাকেজে সরালে এটা আবার ১৬১ করুন।
-CEILING = 162
+# ১৬২ → ১৬১ (#2149): competitive_kit.py root থেকে সরে গেছে (kit module split);
+# core/README.md map থেকেও সরানো হয়েছে — প্রতিটি রুট-মডিউল ঠিক একবার map-এ।
+# ১৬১ → ১৫৮ (#2199, R1-b প্রথম batch): retry_handler.py, retry_budget.py,
+# reliability_controller.py root থেকে সরে core/resilience/ প্যাকেজে গেছে
+# (import-path একই commit-এ ঠিক করা; পুরোনো path আর import হয় না)।
+# ১৫৮ → ১৫৫ (#2199, R1-b batch 2): enum_guard → core/security/,
+# rate_limit_quota → core/limits/ (নতুন, ইচ্ছাকৃত), state_machine → core/agents/।
+# ১৫৮ → ১৫৬ (#2199, R1-b batch 2): rate_limit_quota → core/limits/,
+# state_machine → core/orchestration/। `enum_guard.py` রুটেই রাখা হয়েছে —
+# `core/security/` tiny_brain_pr_guard-এ SECRET_PREFIX (মানুষ-রিভিউয়ের দরজা);
+# একটা নাম-পরিবর্তনমাত্র সরানোর জন্য সেই বাজেট খরচ করা ঠিক নয়। সতর্কতা: এই সংখ্যা `core/*.py`
+# **সব** ফাইল গোনে (155), আর module_layout_guard-এর flat সংখ্যা `__init__`/`conftest`
+# বাদ দেয় (153)। একই শব্দ "flat", দুই measure — গুলিয়ে ফেলা যাবে না (মাপা ভুলে
+# একবার 153 বসানো হয়েছিল, test_core_root_never_grows তা ধরেছে)।
+CEILING = 151
 
 
 def _root_modules() -> set[str]:
@@ -66,5 +80,7 @@ def test_every_root_module_is_mapped_exactly_once() -> None:
 def test_ratchet_is_not_vacuous() -> None:
     # বাংলা: glob ভুল পাথে চললে ০ ফাইল → সবুজ; তা ঠেকাতে পরিচিত মডিউল থাকা বাধ্যতামূলক।
     root = _root_modules()
-    assert {"config.py", "main.py", "state_machine.py"} <= root
+    # বাংলা (#2199): নমুনা তিনটি long-lived রুট-মডিউল — `state_machine.py` আর রুটে নেই
+    # (batch 2-এ core/agents/-এ), তাই নমুনাও বাস্তবতার সাথে বদলেছে; নিয়ম শিথিল নয়।
+    assert {"config.py", "main.py", "db.py"} <= root
     assert len(_mapped_modules()) == len(root)

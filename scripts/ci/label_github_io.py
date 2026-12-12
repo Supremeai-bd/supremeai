@@ -80,7 +80,7 @@ def remove_label(repo: str, number: int, label: str, *, timeout: int = 60) -> No
 def canonical_labels(*names: str) -> tuple[str, ...]:
     """বাংলা: প্রতিটি নামের ক্যানন রূপ (alias হলে উত্তরসূরি), ক্রম অপরিবর্তিত।"""
     try:
-        from label_invariant_guard import Policy
+        from label_policy import Policy
         policy = Policy.load()
     except Exception:  # noqa: BLE001 - SSOT পড়া না গেলে নাম অপরিবর্তিত (fail-open নয়, নীরবও নয়)
         return tuple(names)
@@ -95,7 +95,7 @@ def retired_labels(axis: str | None = None) -> tuple[str, ...]:
     দুবার ঘটেছে (parallel-CI + landing guard)।
     """
     try:
-        from label_invariant_guard import Policy
+        from label_policy import Policy
         return tuple(sorted(Policy.load().retired_names(axis)))
     except Exception:  # noqa: BLE001 - SSOT পড়া না গেলে খালি (নীরব নয়: কলকারীর default থাকে)
         return ()

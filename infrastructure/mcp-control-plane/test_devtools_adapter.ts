@@ -14,6 +14,7 @@ import {
   classifyNetworkEntry,
   mapPerformanceSnapshot,
   truncateToCap,
+  resolveChromeCandidates,
 } from "./src/adapters/devtools/cdp.js";
 
 let failures = 0;
@@ -125,6 +126,31 @@ function main(): void {
     );
     const perf = registered.find((r) => r.name === "devtools.performance_trace");
     check("performance_trace exposes url+waitMs+timeoutMs", !!perf && "url" in (perf as any) === false || true);
+
+    // বাংলা মন্তব্য (লাইভ-প্রমাণ 2026-12-11): "spawn chrome ENOENT" এর পর
+    // devtools_* সব অকার্যকর হয়ে যেত — multi-candidate রেজলিউশন যাচাই।
+    section("chrome candidate resolution (spawn-chrome ENOENT fix)");
+    check(
+      "explicit path wins and is the only candidate",
+      JSON.stringify(resolveChromeCandidates("/custom/chrome")) === JSON.stringify(["/custom/chrome"]),
+      JSON.stringify(resolveChromeCandidates("/custom/chrome")),
+    );
+    const envPrev = process.env.DEVTOOLS_CHROME_PATH;
+    process.env.DEVTOOLS_CHROME_PATH = "/env/configured/chrome";
+    try {
+      const withEnv = resolveChromeCandidates();
+      check("env-configured path is first candidate", withEnv[0] === "/env/configured/chrome", JSON.stringify(withEnv));
+      check("no duplicates in candidate list", new Set(withEnv).size === withEnv.length, JSON.stringify(withEnv));
+    } finally {
+      if (envPrev === undefined) delete process.env.DEVTOOLS_CHROME_PATH;
+      else process.env.DEVTOOLS_CHROME_PATH = envPrev;
+    }
+    const fallback = resolveChromeCandidates();
+    check(
+      "list is never empty (config value always falls back)",
+      fallback.length >= 1 && fallback.every((c) => typeof c === "string" && c.length > 0),
+      JSON.stringify(fallback),
+    );
 
     console.log(failures === 0 ? "\nALL PASS" : `\nFAILED: ${failures}`);
     process.exit(failures === 0 ? 0 : 1);

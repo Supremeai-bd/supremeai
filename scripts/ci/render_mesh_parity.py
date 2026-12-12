@@ -172,7 +172,9 @@ def main() -> int:
             continue
         if not expected:
             row["status"] = "expected_unknown"
-            row["detail"] = f"no commit matching watch_paths in last {LOG_DEPTH}"
+            # বাংলা মন্তব্য (#1502): squash-এর পর history ছোট হয়ে গেলে path-expected
+            # নির্ণয় অসম্ভব — এটা রানটাইম ত্রুটি নয়; নিচে non-blocking UNKNOWN গণ্য হয়।
+            row["detail"] = f"no commit matching watch_paths in last {LOG_DEPTH} (short history — UNKNOWN, not FAIL)"
             rows.append(row)
             continue
 
@@ -221,11 +223,15 @@ def main() -> int:
         rows.append(row)
 
     # redeploy_triggered = drift ছিল কিন্তু auto-redeploy সফলভাবে ট্রিগার হয়েছে —
-    # সেটা blocking নয় (mismatch → redeploy, gate fail নয়)। বাকি সব অ-verified
-    # অবস্থা (drift-যার retrigger ব্যর্থ, api_error, no_credential, …) blocking।
-    non_blocking = ("verified", "skipped", "redeploy_triggered")
+    # সেটা blocking নয় (mismatch → redeploy, gate fail নয়)।
+    # বাংলা মন্তব্য (#1502): expected_unknown = ছোট history-তে (squash/rebase-পরে
+    # `git log --max-count=300` watch_paths-ম্যাচ কমে যাওয়া) expected নির্ণয়ই
+    # অসম্ভব — এটা রানটাইম drift নয়, তাই FAIL নয়, UNKNOWN গণ্য হবে। সত্যি
+    # drift/api_error আগের মতই blocking (fail-closed অক্ষত)।
+    non_blocking = ("verified", "skipped", "redeploy_triggered", "expected_unknown")
     blocking = [r for r in rows if r["status"] not in non_blocking]
     redeployed = [r for r in rows if r["status"] == "redeploy_triggered"]
+    unknown_expected = [r for r in rows if r["status"] == "expected_unknown"]
     summary_lines = [
         "### Render mesh parity gate",
         "",
@@ -249,6 +255,13 @@ def main() -> int:
             f"- **AUTO-REDEPLOY**: {len(redeployed)} service(s) were behind their "
             "path-expected commit; a deploy was triggered (pinned to the expected "
             "SHA). Re-run this gate after they go live to confirm parity."
+        )
+    if unknown_expected:
+        # বাংলা মন্তব্য (#1502): UNKNOWN-ও স্বচ্ছ থাকবে — লুকানো হবে না, শুধু gate লাল করবে না।
+        summary_lines.append(
+            f"- **UNKNOWN (non-blocking)**: {len(unknown_expected)} service(s) had no commit "
+            f"matching watch_paths in the last {LOG_DEPTH} commits (short history after "
+            "squash) — expected SHA undeterminable; treat as UNKNOWN, not FAIL (#1502)."
         )
     if blocking:
         summary_lines.append(

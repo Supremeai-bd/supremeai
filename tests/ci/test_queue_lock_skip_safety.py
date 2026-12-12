@@ -37,7 +37,7 @@ def test_every_known_queue_writer_still_takes_the_lock():
         # বাংলা (approval-loss fix): hold-release per-PR group-এ; queue লেখা (wake/rank) এই job-এ, lock-এর ভেতরে।
         "pr-queue-controller.yml:queue-sync-after-approval",
         "pr-queue-controller.yml:wake-rank1-if-skipped",
-        "pr-queue-controller.yml:wake-rank1-on-labeled",
+        "pr-queue-events.yml:wake-rank1-on-labeled",
     } <= names
     assert any(n.split(":")[0] in nightly and n.endswith(":pr-queue-rank-sync") for n in names)
 

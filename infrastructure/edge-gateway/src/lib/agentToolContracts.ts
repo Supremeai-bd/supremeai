@@ -90,6 +90,21 @@ export const AGENT_COMPLETION_HONESTY_RULE =
   'Status honesty: open_virtual_browser and update_workspace_project are QUEUED for the user\'s client — they are not verified executions. ' +
   'Never describe them as completed; say they were queued and should be verified in the Workspace.';
 
+/**
+ * বাংলা মন্তব্য: #2162 (Step-1.1) — MCP টার্গেট হোস্ট ট্রাস্ট নিয়ম (SSOT)।
+ * উভয় রানটাইমের সিস্টেম-প্রম্পটে এই নিয়ম যায় এবং `mcpHostPolicy.ts`-এর
+ * allowlist প্রয়োগও এই কনস্ট্যান্ট থেকেই চলে — কোথাও দুই সত্য-সূত্র নয়।
+ */
+export const DEFAULT_TRUSTED_MCP_SUFFIXES: readonly string[] = ['.mcp.supremeai.ai'];
+
+/** বাংলা মন্তব্য: ডিপ্লয়মেন্ট-লেভেল অতিরিক্ত allowlist এই env ভ্যারিয়েবলে দেওয়া হয় (কমা-বিভাজিত)। */
+export const MCP_HOST_ALLOWLIST_ENV = 'SUPREMEAI_TRUSTED_MCP_HOSTS';
+
+export const AGENT_MCP_TRUST_RULE =
+  'invoke_mcp_tool accepts only registered/trusted MCP hosts: the user Personal MCP Gateway (*.mcp.supremeai.ai) ' +
+  'or hosts allowlisted by the deployment (SUPREMEAI_TRUSTED_MCP_HOSTS). Arbitrary public endpoints are rejected. ' +
+  'Never fabricate or guess MCP server hostnames; if no trusted host fits the task, say so instead of calling an unregistered endpoint.';
+
 export interface AgentPendingVerification {
   /** What the client still has to do / verify, e.g. "Virtual Browser navigation queued for https://…". */
   item: string;

@@ -262,8 +262,13 @@ Return ONLY a JSON object (no markdown blocks, no text around it) with the follo
     @classmethod
     async def extract_context(cls, pref: Any) -> dict[str, Any]:
         """Extract structured context from a preference update payload."""
-        if hasattr(pref, "dict"):
-            data = pref.dict(exclude_none=True)
+        # বাংলা (nightly ratchet #2148): Pydantic v2-তে `.dict()` deprecated
+        # (v3-এ মুছে যাবে, `error`-filter-এ লাল) — তাই আগে `model_dump()`।
+        # পুরনো/তৃতীয়-পক্ষ অবজেক্টে `.dict()` fallback লাগে না: main (#2158)-এ
+        # একই পথ `.dict()` ছাড়াই ঠিক হয়েছে, আর প্যারিটি টেস্ট `.dict()`-কে
+        # contract-drift ধরত। pydantic নয় এমন payload-এ নিচের `dict`/`else` পথ আছে।
+        if hasattr(pref, "model_dump"):
+            data = pref.model_dump(exclude_none=True)
         elif isinstance(pref, dict):
             data = pref
         else:

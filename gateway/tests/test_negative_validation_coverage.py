@@ -33,6 +33,12 @@ class TestMissingRequiredFields:
         for route in post_routes[:5]:  # test first 5 POST routes
             if "/webhook" in route.path or "/health" in route.path:
                 continue  # skip webhooks/health (different contract)
+            # বাংলা মন্তব্য (prod-audit P1-8): /api/browser/automation/* route গুলোর body
+            # contract ইচ্ছাকৃতভাবে all-optional/no-body (sessions: default label;
+            # pause: কোনো body-ই নেই) — খালি body ওখানে বৈধ, 422 আশা করা ভুল
+            # (core/tests/routes/test_browser_automation_contract.py দিয়ে যাচাইকৃত)।
+            if route.path.startswith("/api/browser/automation/"):
+                continue
             response = client.post(route.path, json={})
             assert response.status_code in (
                 status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -70,10 +76,17 @@ class TestMissingRequiredFields:
 class TestMalformedAuthHeaders:
     """#3270: malformed Authorization headers → 401/403 (not 500)।"""
 
-    def test_malformed_bearer_token(self):
+    def test_malformed_bearer_token(self, monkeypatch):
         from fastapi.testclient import TestClient
 
         from core.app_builder import create_app
+        from core.config import settings
+
+        # বাংলা মন্তব্য (prod-audit P1-8): test-env-এ ALLOW_TEST_AUTH_BYPASS=true থাকায়
+        # invalid token-ও bypass-admin হয়ে যায় (middleware + dep দুই স্তরেই) — সেটাই
+        # opt-in test সুবিধা। Malformed-token rejection যাচাই করতে এই test-এ bypass
+        # বন্ধ করুন (production-এ is_bypass_allowed hardcoded False, core/config.py)।
+        monkeypatch.setattr(settings, "allow_test_auth_bypass", False)
 
         app = create_app()
         client = TestClient(app, raise_server_exceptions=False)

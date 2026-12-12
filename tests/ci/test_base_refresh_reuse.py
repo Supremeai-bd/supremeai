@@ -65,6 +65,95 @@ def test_shared_or_core_change_in_main_needs_full_ci(path):
     assert not reused and reason == f"shared:{path}"
 
 
+# ── #2094 C: SHARED_PREFIXES narrowed to gate-core ──────────────────────────────────────────
+
+
+@pytest.mark.parametrize("path", [
+    "scripts/ci/base_refresh_reuse.py", "scripts/ci/run_all_guards.py", "scripts/ci/gh_transport.py",
+    "scripts/ci/landing_decision_compose.py", "scripts/ci/pr_recovery_gate.py",
+    "scripts/ci/tiny_brain_pr_guard.py", "scripts/ci/line_budget_guard.py",
+    "scripts/ci/architecture_gap_guardian.py", "scripts/ci/deploy_preflight_gate.py",
+    "scripts/ci/check_dockerfile_security.py", "scripts/ci/detect_new_duplicates.py",
+    "scripts/ci/audit_something.py",
+])
+def test_gate_core_in_scripts_ci_stays_global(path):
+    """বাংলা: গেট-কোর স্ক্রিপ্টের বদল কখনোই disjoint নয় — প্রমাণ সবসময় FULL।"""
+    reused, reason = reuse.classify([f("core/learning/planner.py")], [f(path)], {})
+    assert not reused and reason == f"shared:{path}"
+
+
+@pytest.mark.parametrize("path", [
+    "config/owner_approvers.json", "config/labels.yml", "config/pr_pipeline_queue.yaml",
+    "config/service_registry.yaml", "config/openapi_parity_baseline.json",
+    "config/ci/pr-battery.args", "config/ci/full-suite-baseline.json",
+])
+def test_guard_read_config_stays_global(path):
+    """বাংলা: গার্ড/CI নিজে যে config পড়ে, তার বদলও কখনো disjoint নয়।"""
+    reused, reason = reuse.classify([f("core/learning/planner.py")], [f(path)], {})
+    assert not reused and reason == f"shared:{path}"
+
+
+@pytest.mark.parametrize("path", [
+    "scripts/ci/issue_lifecycle_categories.py", "scripts/ci/b2_shim_inventory.py",
+    "scripts/ci/apply_label.py", "scripts/ci/label_policy.py",
+])
+def test_non_gate_script_in_ci_is_judged_by_import_and_reference(path):
+    """বাংলা (#2094 C): গেট-কোর নয় এমন স্ক্রিপ্ট আর স্বয়ংক্রিয়ভাবে global নয়।
+
+    PR নিজের কাজ চালিয়ে যায়; Δmain-এর এই ফাইল import/reference ছাড়া disjoint।
+    """
+    pr = [f("core/learning/planner.py")]
+    contents = {"core/learning/planner.py": "import json\n", path: "X = 1\n"}
+    assert reuse.classify(pr, [f(path)], contents) == (True, "disjoint")
+
+
+@pytest.mark.parametrize("path", ["config/web_surfaces.yaml", "config/free_tier_policy.json"])
+def test_non_guard_config_is_judged_by_reference(path):
+    """বাংলা (#2094 C): গার্ড-পঠিত নয় এমন config reference ছাড়া আর FULL করায় না।"""
+    pr = [f("core/learning/planner.py")]
+    contents = {"core/learning/planner.py": "import json\n", path: "a: 1\n"}
+    assert reuse.classify(pr, [f(path)], contents) == (True, "disjoint")
+
+
+def test_non_guard_config_referenced_by_pr_still_needs_full_ci():
+    """বাংলা: narrowing-এর পরেও fail-closed অটুট — PR-এর লেখায় config-এর নাম থাকলে FULL।"""
+    pr, main = [f("core/learning/planner.py")], [f("config/web_surfaces.yaml")]
+    contents = {
+        "core/learning/planner.py": "SURFACES = 'config/web_surfaces.yaml'\n",
+        "config/web_surfaces.yaml": "a: 1\n",
+    }
+    reused, reason = reuse.classify(pr, main, contents)
+    assert not reused and reason == "reference:pr:core/learning/planner.py->web_surfaces.yaml"
+
+
+def test_non_gate_script_imported_by_pr_still_needs_full_ci():
+    """বাংলা: গেট-কোর নয় এমন স্ক্রিপ্ট Δmain-এ বদলালেও, PR সেটি import করলে FULL।"""
+    pr, main = [f("core/learning/planner.py")], [f("scripts/ci/label_policy.py")]
+    contents = {
+        "core/learning/planner.py": "from scripts.ci import label_policy\n",
+        "scripts/ci/label_policy.py": "X = 1\n",
+    }
+    reused, reason = reuse.classify(pr, main, contents)
+    assert not reused and reason.startswith("import:pr:core/learning/planner.py:")
+
+
+def test_narrowed_prefixes_are_not_widened_by_accident():
+    """বাংলা: mutation-kill — কেউ `scripts/ci/` বা `config/` পুরোটা ফিরিয়ে দিলে এখানে ধরা পড়বে।"""
+    assert not reuse.is_shared("scripts/ci/issue_lifecycle_categories.py")
+    assert not reuse.is_shared("config/web_surfaces.yaml")
+    assert reuse.is_shared("scripts/ci/line_budget_guard.py")
+    assert reuse.is_shared("config/ci/module_layout_baseline.json")
+    assert "scripts/ci/" not in reuse.SHARED_PREFIXES
+    assert "config/" not in reuse.SHARED_PREFIXES
+    assert ".github/" in reuse.SHARED_PREFIXES and "scripts/lib/" in reuse.SHARED_PREFIXES
+
+
+def test_shared_basenames_still_global_after_narrowing():
+    """বাংলা: narrowing শুধু prefix দুটোকে ছুঁয়েছে — basename নিয়ম (manifest/lock/Dockerfile) অটুট।"""
+    for name in ("requirements.txt", "pyproject.toml", "Dockerfile.api", "conftest.py", "package-lock.json"):
+        assert reuse.is_shared(f"web/{name}"), name
+
+
 @pytest.mark.parametrize("pr_source", [
     "from core.billing.invoice import total\n",   # absolute
     "from billing.invoice import total\n",        # PYTHONPATH core/ root
@@ -144,10 +233,10 @@ class Api:
         if endpoint == f"repos/{REPO}/pulls/7":
             return self.pr
         if "/actions/workflows/unified-pipeline.yml/runs?" in endpoint:
-            assert "branch=feature%2Fx" in endpoint and "event=pull_request" in endpoint
-            other = [{"id": 3, "head_sha": OTHER, "conclusion": "success"}] if self.other else []
-            return {"workflow_runs": [{"id": 1, "head_sha": HEAD, "conclusion": "success"}, *other,
-                                      {"id": 2, "head_sha": SRC, "conclusion": "success"}]}
+            assert "branch=feature%2Fx" in endpoint and "event=" not in endpoint
+            other = [{"id": 3, "event": "pull_request", "head_sha": OTHER, "conclusion": "success"}] if self.other else []
+            return {"workflow_runs": [{"id": 1, "event": "pull_request", "head_sha": HEAD, "conclusion": "success"}, *other,
+                                      {"id": 2, "event": "pull_request", "head_sha": SRC, "conclusion": "success"}]}
         if endpoint.startswith(f"repos/{REPO}/actions/runs/3/jobs"):
             return {"jobs": FULL_JOBS}  # বাংলা: একই branch-এ আগের অন্য PR (#2057→#2062) — patch আলাদা
         if endpoint.startswith(f"repos/{REPO}/actions/runs/2/jobs"):
@@ -289,7 +378,7 @@ class WakeApi:
             self.writes.append((args[1], args[2], payload))
             return {}
         if "/runs?head_sha=" in args[0]:
-            return {"workflow_runs": [{"id": 41, "status": "completed", "conclusion": "success"}]}
+            return {"workflow_runs": [{"id": 41, "event": "pull_request", "head_sha": HEAD, "status": "completed", "conclusion": "success"}]}
         return {"jobs": self.jobs}
 
 
@@ -344,7 +433,7 @@ def jobs():
 def test_reuse_gate_runs_only_for_eligible_synchronize_and_skips_only_heavy_and_codeql(jobs):
     resolve = jobs["resolve-execution-tier"]
     step = next(s for s in resolve["steps"] if s.get("id") == "base-refresh")
-    assert "github.event.action == 'synchronize'" in step["if"]
+    assert "steps.pr-ctx.outputs.pr_action == 'synchronize'" in step["if"]
     assert "steps.queue-check.outputs.eligible == 'true'" in step["if"]
     assert "recovery_mode != 'true'" in step["if"]
     assert "base_refresh_reuse.py" in step["run"] and "|| echo 'reuse_mode=false'" in step["run"]
@@ -398,3 +487,37 @@ def test_completion_waker_updates_a_behind_rank1_instead_of_rerunning_a_stale_ru
     subprocess.run(["bash", "-euo", "pipefail", "-c", script], env=env, check=True, capture_output=True, text=True,
                    timeout=10)
     assert log.read_text().split("\n")[:-1] == expected
+
+
+def _mirror(n: int = 2, **extra) -> list[dict]:
+    return [f(f"public-mirror/docs/p{i}.md", **extra) for i in range(n)]
+
+
+def test_decide_mirror_only_pr_needs_no_previous_run():
+    """বাংলা (governance fix C): শুধু `public-mirror/` ছোঁয়া PR — Heavy/CodeQL skip; আগের সবুজ run লাগে না।"""
+    api = Api(pr_files=_mirror(reuse.MAX_PR_FILES + 5), main_files=[])
+    assert reuse.decide(REPO, 7, HEAD, BASE, api=api) == {
+        "reuse": True, "reason": "mirror_only", "files": reuse.MAX_PR_FILES + 5}
+    assert not any("/actions/" in call for call in api.calls)
+
+
+@pytest.mark.parametrize("files,changed", [
+    (_mirror() + [f("core/learning/planner.py")], None),                       # একটি বাইরের path
+    ([f("public-mirror/a.md", previous="core/a.py")], None),          # বাইরে থেকে rename
+    (_mirror(3), 5),                                                           # কাটা তালিকা
+    ([], 0),                                                                   # খালি PR
+])
+def test_decide_mixed_or_unprovable_mirror_pr_is_not_mirror_only(files, changed):
+    api = Api(pr_files=files, main_files=[])
+    if changed is not None:
+        api.pr["changed_files"] = changed
+    assert reuse.decide(REPO, 7, HEAD, BASE, api=api)["reason"] != "mirror_only"
+
+
+def test_reuse_gate_also_tries_mirror_branches_on_their_first_run(jobs):
+    step = next(s for s in jobs["resolve-execution-tier"]["steps"] if s.get("id") == "base-refresh")
+    assert "startsWith(steps.pr-ctx.outputs.pr_head_ref, 'mirror/')" in step["if"]
+    fast = jobs["fast-gate"]["steps"]
+    mirror = next(s for s in fast if s.get("name") == "Mirror-content tests (reuse lane)")
+    assert mirror["if"] == "needs.resolve-execution-tier.outputs.reuse_mode == 'true'"
+    assert "tests/test_guard_mirror.py" in mirror["run"]

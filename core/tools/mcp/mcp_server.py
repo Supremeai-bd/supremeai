@@ -16,20 +16,10 @@ from tools.graph_service import GraphService
 # বাংলা মন্তব্য: নলেজ গ্রাফের জন্য একটি অফিসিয়াল MCP সার্ভার ইনিশিয়ালাইজ করা হচ্ছে
 app = Server("supremeai-knowledge-graph")
 
-# Compatibility shims for FastMCP decorators on low-level Server
-if not hasattr(app, "list_tools"):
-    def _list_tools_decorator():
-        def decorator(fn):
-            return fn
-        return decorator
-    app.list_tools = _list_tools_decorator  # type: ignore[attr-defined]
-
-if not hasattr(app, "call_tool"):
-    def _call_tool_decorator():
-        def decorator(fn):
-            return fn
-        return decorator
-    app.call_tool = _call_tool_decorator  # type: ignore[attr-defined]
+# বাংলা মন্তব্য (prod-audit P1-9): আগের no-op decorator shim সরানো হলো — নতুন SDK-তে
+# (mcp>=1.30) Server-এ list_tools/call_tool নেই, shim handler-কে registered না করেই
+# ছেড়ে দিত (client list_tools পেত না)। এখন handler গুলো plain function থাকে, আর
+# main()-এর আগে SDK অনুযায়ী আসল registration হয় (নিচে দেখুন)।
 
 graph_service = GraphService()
 
@@ -54,7 +44,6 @@ def _check_policy(name: str) -> dict[str, Any] | None:
     }
 
 
-@app.list_tools()
 async def handle_list_tools() -> list[types.Tool]:
     """বাংলা মন্তব্য: এআই এজেন্টের কাছে এভেইলেবল গ্রাফ টুলসগুলোর তালিকা প্রকাশ করবে।"""
     return [
@@ -357,7 +346,6 @@ async def _audit_chain_append(
         )
 
 
-@app.call_tool()
 async def handle_call_tool(name: str, arguments: dict | None) -> list[types.TextContent]:
     """বাংলা মন্তব্য: এআই এজেন্টের রিকোয়েস্ট অনুযায়ী নির্দিষ্ট গ্রাফ কোয়েরি এক্সিকিউট করে কনটেক্সট রিটার্ন করবে।"""
     if not arguments:
@@ -666,6 +654,29 @@ async def handle_call_tool(name: str, arguments: dict | None) -> list[types.Text
             args_hash=_args_hash,
             result_status=_result_status,
         )
+
+
+# বাংলা মন্তব্য (prod-audit P1-9): SDK অনুযায়ী handler registration — পুরনো SDK হলে
+# decorator পথ, নতুন SDK (mcp>=1.30) হলে add_request_handler পথ (memory server-এর মতোই)।
+if hasattr(app, "list_tools") and hasattr(app, "call_tool"):
+    app.list_tools()(handle_list_tools)
+    app.call_tool()(handle_call_tool)
+else:
+
+    async def _handle_list_tools(*_args, **_kwargs):
+        return types.ListToolsResult(tools=await handle_list_tools())
+
+    async def _handle_call_tool(*args, **kwargs):
+        request = args[0] if args else kwargs.get("request")
+        params = getattr(request, "params", None)
+        tool_name = getattr(params, "name", "") if params is not None else ""
+        tool_args = (getattr(params, "arguments", None) or {}) if params is not None else {}
+        content = await handle_call_tool(tool_name, tool_args)
+        return types.CallToolResult(content=content)
+
+    # add_request_handler(method, params_type, handler) — SDK 1.30+ signature
+    app.add_request_handler("tools/list", types.ListToolsRequest, _handle_list_tools)
+    app.add_request_handler("tools/call", types.CallToolRequest, _handle_call_tool)
 
 
 async def main():

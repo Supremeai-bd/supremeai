@@ -478,6 +478,19 @@ def test_ring_log_handler_discards_failed_subscriber_without_recursion(monkeypat
     assert len(handler.buffer) == 1
 
 
+def test_ring_log_handler_teardown_guard(monkeypatch):
+    import logging
+    import sys
+
+    handler = edge.RingBufferLogHandler()
+    handler.handleError = Mock()
+    handler._urandom = Mock(side_effect=RuntimeError("os gone"))
+    monkeypatch.setattr(sys, "is_finalizing", lambda: True)
+    handler.emit(logging.LogRecord("fixture", logging.INFO, __file__, 1, "shutdown", (), None))
+    handler.handleError.assert_not_called()
+    assert len(handler.buffer) == 0
+
+
 def test_missing_sanitizer_rejects_non_streaming_response(gateway, monkeypatch):
     client, upstream = gateway
     upstream.return_value = httpx.Response(200, json={"choices": [{"message": {"content": "unsafe fixture"}}]})

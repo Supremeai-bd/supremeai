@@ -40,7 +40,7 @@ from ...prompt_handler import (
     normalize_prompt,  # Fixed import path - using relative import
 )
 from ..interfaces import ExecutionMode
-from .context import InferenceContext
+from .context import InferenceContext, context_from_legacy_user_id
 from .errors import GatewayError
 from .registry import _provider_key_pool, _resolve_litellm_target
 from .spend_meter import settle_gateway_spend
@@ -102,6 +102,14 @@ class CompletionMixin:
         import asyncio
 
         self._ensure_litellm_ready()
+
+        # বাংলা মন্তব্য (#2163): swarm skill/role-গুলো `user_id=` kwarg পাঠায় — আগে
+        # এটা **kwargs হয়ে provider adapter-এ চলে যেত আর CostGuard-এ কোনো tenant
+        # বাঁধা হত না (অদৃশ্য খরচ)। এখন kwarg সরিয়ে tenant-aware InferenceContext
+        # বানাই, যাতে নিচের একই attribution + pre-flight budget পথ চলে।
+        context = context_from_legacy_user_id(
+            kwargs.pop("user_id", None), context, tenant_id, task_type, stream, tier
+        )
 
         # বাংলা মন্তব্য: context এলে সেটিই একক-সত্যের উৎস — attribution-যাচাই
         # ব্যর্থ হলে fail-closed লাউড এরর (নীরব অজানা-টেন্যান্ট খরচ নিষিদ্ধ)।

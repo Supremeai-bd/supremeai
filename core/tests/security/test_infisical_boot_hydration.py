@@ -140,7 +140,7 @@ def test_loader_import_by_path_does_not_build_settings():
 def test_release_reports_hydration_counts_only(monkeypatch):
     import asyncio
 
-    from core import health_routes
+    from core.api.routes import health_routes  # #2199: routes moved with their siblings
 
     fake = type(sys)("_supremeai_boot_hydration")
     fake.LAST_HYDRATION = {"status": "ok", "loaded": 9, "filled": 2, "provider_keys": 7}

@@ -1,4 +1,6 @@
-# backend/tests/orchestration/test_master_cognitive_orchestrator.py
+# Tests for orchestrator.master_cognitive_orchestrator — the re-export shim was
+# retired in B2 (#2074); the canonical implementation it pointed at is
+# orchestrator/cognitive_pipeline_dispatcher.py.
 """Tests for SupremeAI Master Cognitive Orchestrator."""
 
 import pytest

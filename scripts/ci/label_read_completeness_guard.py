@@ -103,7 +103,14 @@ def find_writes_of_retired(policy: Policy, workflows: Path = WORKFLOWS) -> list[
 
 
 def run_self_test(policy: Policy) -> int:
-    """বাংলা: নেটওয়ার্ক ছাড়া গার্ডের নিজের যুক্তি প্রমাণ।"""
+    """বাংলা: নেটওয়ার্ক ছাড়া গার্ডের নিজের যুক্তি প্রমাণ।
+
+    label-writer-scan: self-test-builder — (#2110) এই ফাংশনের ভেতরে একটি নকল
+    workflow লেখা হয়, যাতে `--add-label` **detection** যাচাই করা যায়; এখানে
+    কোনো আসল লেবেল লেখা হয় না। ownership-table scan এই ঘোষণা পড়ে নিজেই যাচাই
+    করে যে detection-প্যাটার্ন শুধু এই ফাংশনের ভেতরেই আছে (বাইরে থাকলে দাবিটা
+    ব্যর্থ হয়ে ফাইলটি আবার violation হিসেবে ধরা পড়বে)।
+    """
     import tempfile
 
     failures: list[str] = []

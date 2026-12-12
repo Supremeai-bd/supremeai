@@ -22,11 +22,6 @@ from core.services.preview.resolve import (
     _resolve_module,
     _strip_query,
 )
-from core.services.preview.runtime import (  # noqa: F401 — back-compat re-export
-    _IMPORT_COUNTER,
-    _RUNTIME_PRELUDE,
-    _module_link_code,
-)
 from core.services.preview.typescript import _strip_ts_types
 
 
@@ -97,6 +92,10 @@ def _link_module(code: str) -> str:
 def _module_spec(spec: str) -> str:
     """``/src/App`` → ``./src/App`` — যাতে __req একে external না ভাবে।"""
     return "." + spec if spec.startswith("/") else spec
+
+
+#: ইমপোর্ট-ভ্যারিয়েবল নামের কাউন্টার (linking-এর নিজের; runtime-এ কেউ ব্যবহার করে না)
+_IMPORT_COUNTER: list[int] = [0]
 
 
 def _bind_import(clause: str, spec: str) -> str:

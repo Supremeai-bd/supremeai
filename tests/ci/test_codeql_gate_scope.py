@@ -78,6 +78,6 @@ def test_new_code_budget_also_runs_on_the_queue_pr_branch_dispatch():
     assert job["steps"][0]["with"]["fetch-depth"] == 0  # merge-base চাই; না পেলে guard exit 2
     step = next(s for s in job["steps"] if s.get("name", "").startswith("New-code budget"))
     cond = step["if"]
-    assert "github.event_name == 'pull_request'" in cond
+    assert "needs.resolve-execution-tier.outputs.is_pr == 'true'" in cond
     assert "workflow_dispatch" in cond and "github.event.repository.default_branch" in cond  # not on main itself
-    assert step["env"]["GITHUB_BASE_REF"] == "${{ github.base_ref || github.event.repository.default_branch }}"
+    assert step["env"]["GITHUB_BASE_REF"] == "${{ needs.resolve-execution-tier.outputs.pr_base_ref || github.event.repository.default_branch }}"

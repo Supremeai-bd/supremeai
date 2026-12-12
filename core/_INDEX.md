@@ -34,7 +34,7 @@
 ## Infrastructure & Resilience
 | File | কী করে |
 |---|---|
-| `retry_handler.py` | API failover and backoff strategies |
+| `resilience/retry_handler.py` | API failover and backoff strategies |
 | `health_check.py` | `/health` API logic and dependency status |
 | `database/` | SQLAlchemy setup and session management |
 | `cache/` | Redis caching logic |

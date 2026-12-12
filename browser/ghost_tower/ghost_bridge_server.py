@@ -8,6 +8,8 @@ Includes a built-in modern Web Chat interface at http://localhost:8788/
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
 import os
 import sys
@@ -31,7 +33,24 @@ logging.basicConfig(
 )
 logger = logging.getLogger("ghost_tower.bridge")
 
-app = FastAPI(title="SupremeAI Ghost Tower Live Gemini Web Scraper", version="2.0.0")
+# বাংলা (#2148): deprecated `@app.on_event` বাদ — `lifespan`-এ একই আচরণ, তবে
+# root `pytest.ini`-এর `error` শৃঙ্খলায় import-স্তরেই আর ব্যর্থ হয় না।
+@contextlib.asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    logger.info("Initializing Live Gemini Web Scraper Engine on startup...")
+    _task = asyncio.create_task(engine.initialize())
+    _BG_TASKS.add(_task)
+    _task.add_done_callback(_BG_TASKS.discard)
+    yield
+    logger.info("Shutting down Gemini Web Engine...")
+    await engine.close()
+
+
+app = FastAPI(
+    title="SupremeAI Ghost Tower Live Gemini Web Scraper",
+    version="2.0.0",
+    lifespan=_lifespan,
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -43,23 +62,6 @@ app.add_middleware(
 
 # Initialize the Gemini Web Engine (headless=False so user can see and log in once if needed)
 engine = GeminiWebEngine(headless=False)
-
-
-@app.on_event("startup")
-async def on_startup():
-    logger.info("Initializing Live Gemini Web Scraper Engine on startup...")
-    # Initialize in background so server boots immediately
-    import asyncio
-
-    _t = asyncio.create_task(engine.initialize())
-    _BG_TASKS.add(_t)
-    _t.add_done_callback(_BG_TASKS.discard)
-
-
-@app.on_event("shutdown")
-async def on_shutdown():
-    logger.info("Shutting down Gemini Web Engine...")
-    await engine.close()
 
 
 @app.get("/health")

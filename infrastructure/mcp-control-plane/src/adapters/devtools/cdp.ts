@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { mkdtempSync, rmSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -256,7 +256,67 @@ export type ChromeHandle = {
 
 /** Spawn a throwaway headless Chrome and wait for its DevTools endpoint. */
 export async function launchChrome(timeoutMs: number, chromePath?: string): Promise<ChromeHandle> {
-  const bin = chromePath ?? env.devtools.chromePath;
+  // বাংলা মন্তব্য (লাইভ-প্রমাণ 2026-12-11): রানটাইমে "spawn chrome ENOENT" — tower
+  // কনটেইনারে Chrome বাইনারি বিভিন্ন নামে/পাথে থাকতে পারে (google-chrome,
+  // chromium, /usr/bin/chromium …), কিন্তু আগে কেবল একটাই ক্যান্ডিডেট চেষ্টা হত,
+  // তাই devtools_* টুলগুলো পুরোপুরি অকার্যকর হয়ে পড়ত। এখন ক্যান্ডিডেট তালিকা
+  // ক্রমান্বয়ে চেষ্টা করা হয়: স্পষ্ট কনফিগ (param/env) সবার আগে, তারপর PATH-এ
+  // যেসব কমন নাম আসলেই খুঁজে পাওয়া যায়। সব ব্যর্থ হলে আগের structured
+  // degradation envelope ই (failureEnvelope-এর ENOENT hint) বজায় থাকে।
+  const candidates = resolveChromeCandidates(chromePath);
+  let lastFatal: Error | null = null;
+
+  for (const bin of candidates) {
+    try {
+      return await launchSingleChrome(bin, timeoutMs);
+    } catch (err) {
+      lastFatal = err instanceof Error ? err : new Error(String(err));
+      // পরের ক্যান্ডিডেট শুধু তখনই বোঝা যায় যখন এই বাইনারিটাই অনুপস্থিত/অচল —
+      // ENOENT বা exited-immediately; DevTools-endpoint timeout হলে Chrome তো
+      // চলেছে, পরের ক্যান্ডিডেটে চেষ্টা পুনরাবৃত্তি মাত্র — তাই সেখানেই থামি।
+      if (!/ENOENT|exited immediately/i.test(lastFatal.message)) throw lastFatal;
+    }
+  }
+  throw lastFatal ?? new Error(`no usable Chrome candidate found (tried: ${candidates.join(", ")})`);
+}
+
+/**
+ * বাংলা মন্তব্য: ক্যান্ডিডেট তালিকা — স্পষ্ট কনফিগ আগে, তারপর `which` দিয়ে
+ * যাচাই করা কমন বাইনারি-নাম/পাথ। ডুপ্লিকেট বাদ; একটাও না পেলে মূল কনফিগ-মানই
+ * ফেরত (আগের ত্রুটি-বার্তা অর্থবহ থাকে)। (export: test_devtools_adapter.ts)
+ */
+export function resolveChromeCandidates(explicit?: string): string[] {
+  // বাংলা মন্তব্য: কলার স্পষ্ট পাথ দিলে সেটাই একমাত্র ক্যান্ডিডেট — env/PATH
+  // অনুমান ঢুকিয়ে চুপচাপ অন্য বাইনারি ব্যবহার করা হবে না।
+  if (explicit) return [explicit];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const push = (p?: string) => {
+    if (p && !seen.has(p)) { seen.add(p); out.push(p); }
+  };
+  push(env.devtools.chromePath);
+  for (const name of ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome"]) {
+    const resolved = whichBinary(name);
+    if (resolved) push(resolved);
+  }
+  for (const p of ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable"]) {
+    if (existsSync(p)) push(p);
+  }
+  if (out.length === 0) push(env.devtools.chromePath);
+  return out;
+}
+
+/** বাংলা মন্তব্য: PATH-এ বাইনারি আছে কি না সস্তা `which` চেক — না পেলে null। */
+function whichBinary(name: string): string | null {
+  try {
+    const res = spawnSync("which", [name], { encoding: "utf8", timeout: 3000 });
+    if (res.status === 0 && res.stdout && res.stdout.trim()) return res.stdout.trim();
+  } catch (err) { console.error(err instanceof Error ? err.name : "error"); }
+  return null;
+}
+
+/** বাংলা মন্তব্য: আগের এক-বাইনারি launchChrome লজিক — এক ক্যান্ডিডেটের সম্পূর্ণ চেষ্টা। */
+async function launchSingleChrome(bin: string, timeoutMs: number): Promise<ChromeHandle> {
   const userDataDir = mkdtempSync(join(tmpdir(), "cdp-audit-"));
   // Port 0 lets the kernel pick a free port; Chrome publishes the real one
   // in <userDataDir>/DevToolsActivePort.

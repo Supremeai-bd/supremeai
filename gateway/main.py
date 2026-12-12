@@ -673,10 +673,12 @@ def create_app(
     app.include_router(admin_auth_router)
 
     # ---- Frontend compatibility endpoints (admin dashboard full coverage) ----
+    # B2 (#2074): `gateway/frontend_compat.py` was a star-import shim of this very
+    # module — import the canonical module directly (identical router object).
     try:
-        from .frontend_compat import router as fe_compat_router
+        from .service.frontend_compat import router as fe_compat_router
     except (ImportError, ModuleNotFoundError):
-        from frontend_compat import router as fe_compat_router
+        from service.frontend_compat import router as fe_compat_router
     app.include_router(fe_compat_router)
 
     # ---- health (no auth, OpenAPI security: []) ----

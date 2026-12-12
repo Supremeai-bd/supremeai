@@ -200,9 +200,10 @@ ALL_ROUTERS = [
         "is_critical": False,
     },
     # Mount-hygiene (2026-09-15): the api.routes.codeflow entry used to sit
-    # here, but codeflow.py is a legacy re-export shim that re-exports the SAME
-    # router object as api.routes.code_dependency_graph (registry entry above)
-    # — mounting both double-registered every /api/codeflow route.
+    # here — it re-exported the SAME router object as
+    # api.routes.code_dependency_graph (registry entry above), so mounting both
+    # double-registered every /api/codeflow route. B2 (#2074): that shim is now
+    # deleted; the canonical module and this single mount are the whole story.
     {"path": "api.routes.feedback", "prefix": "", "is_critical": False},
     {
         "path": "tools.media.multilingual_tts",
@@ -295,8 +296,8 @@ ALL_ROUTERS = [
     {"path": "api.routes.public_config", "prefix": "/api", "is_critical": False},
     {"path": "api.routes.preferences", "prefix": "/api", "is_critical": False},
     {"path": "api.routes.simulator_admin", "prefix": "", "is_admin": True, "is_critical": False},
-    # site_actions re-exports browser_action_registry's admin-gated router;
-    # the canonical entry above already mounts the same endpoints.
+    # B2 (#2074): the site_actions re-export is gone — browser_action_registry's
+    # admin-gated router (entry above) is the only mount of these endpoints.
     {
         "path": "api.routes.hitl_admin",
         "prefix": "/api/v1/hitl",

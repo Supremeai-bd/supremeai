@@ -1,12 +1,11 @@
 {
   "_doc": "Silent-exception ratchet ceiling (Issue #1051). Counts may only go down. Regenerate with `python scripts/ci/silent_exception_ratchet.py --update-baseline` in a reviewed PR.",
-  "total": 8,
+  "total": 7,
   "sites": {
     ".github/scripts/constitution/freshness_gate.py": 1,
     ".github/scripts/constitution/rules/base.py": 3,
     ".github/scripts/constitution/rules/rel001_no_silent_failure.py": 1,
     ".github/scripts/constitution/rules/sec002_no_secret_hardcoding.py": 1,
-    ".github/scripts/pr_helper/ai_fix_generator.py": 1,
     "core/examples/sample_buggy.py": 1
   }
 }

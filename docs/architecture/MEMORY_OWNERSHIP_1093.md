@@ -14,7 +14,7 @@
 | `core/memory/sqlite_store.py` | ১১৮ | billing cost_auditor, supabase_store fallback | **KEEP** — local/fallback ব্যাকএন্ড |
 | `core/unified_memory.py` | ২৯৮ | syncguard_agent, unified_memory_api, browser _health | **KEEP** — facade API (নিচে) |
 | `core/memory_manager.py` | ২৬১ | startup/agents, self_evolution_agent | **KEEP** — free-tier budget/middleware (নিচে) |
-| `core/memory/long_term_memory.py` | ১৭২ | reasoning_orchestrator, mcp_channel, playwright_agent | **KEEP** — embed-backed store (নিচে) |
+| `core/memory/long_term_memory.py` | ১৭২ | reasoning_orchestrator, playwright_agent | **KEEP** — embed-backed store (নিচে) |
 | `core/memory/ssot_adapter.py` | ২২৫ | memory_service, supabase_store | **KEEP** — SSOT dual-write (নিচে) |
 | `core/memory/context_tiers.py` | ৬৬৭ | **০ prod** (নিজস্ব spec-test ছাড়া) | **designed-not-wired** — নিচে |
 

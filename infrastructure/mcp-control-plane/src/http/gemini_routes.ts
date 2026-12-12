@@ -9,12 +9,12 @@ import { SERVER_NAME, SERVER_VERSION } from "../lib/env.js";
 import { consumeMcpRateLimit } from "../lib/mcp_rate_limit.js";
 import { RequestContextStore } from "../policy/auth.context.js";
 import { withTimestamp } from "../lib/timestamps.js";
-import { defaultClientScopes } from "../policy/client-registry.js";
+import { defaultClientScopes, effectiveClientScopes } from "../policy/client-registry.js";
 import { clientIpFor } from "../policy/auto-register.js";
 import { executeGeminiFunctionCall, geminiAdapterInfo, listGeminiTools } from "../adapters/gemini/gemini.adapter.js";
 import { accessModeFor } from "../policy/mcp-access.js";
 import { resolveSlotSession } from "../policy/slot-verification.js";
-import { type RouteContext, writeJson, MAX_REQUEST_BYTES } from "./common.js";
+import { type RouteContext, writeJson, writeNameAuthDenial, MAX_REQUEST_BYTES } from "./common.js";
 
 export async function handleGeminiRoutes(ctx: RouteContext): Promise<boolean> {
   const { req, res, pathname, role, client, tenantId, isGlobalAdmin, serverFactory } = ctx;
@@ -42,13 +42,19 @@ export async function handleGeminiRoutes(ctx: RouteContext): Promise<boolean> {
     // never authenticates on its own; without a verifying credential the
     // strict viewer fallback applies.
     const geminiSession = await resolveSlotSession(req, { client, role, tenantId, protocol: "custom" });
+    // Simple name-only auth (owner directive 2026-12-11): same door rule as
+    // /mcp + /sse — unknown / inactive / privileged-by-name never silently
+    // degrades into a weaker identity.
+    if (geminiSession.authDenial && writeNameAuthDenial(res, pathname, geminiSession.authDenial)) return true;
     const geminiClient = geminiSession.client;
     const geminiRole = geminiSession.role;
     const geminiAuthenticated = geminiSession.authenticated;
     const geminiAccessMode = accessModeFor(geminiRole, geminiAuthenticated);
-    const geminiScopes = geminiSession.scopes.length > 0 ? geminiSession.scopes : defaultClientScopes(geminiRole);
+    const geminiScopes = geminiSession.scopes.length > 0
+      ? geminiSession.scopes
+      : (geminiClient ? effectiveClientScopes(geminiClient) : defaultClientScopes(geminiRole));
     const geminiEffectiveGlobalAdmin = isGlobalAdmin || (geminiAuthenticated && geminiRole === "admin");
-    const geminiRequestContext = { role: geminiRole, accessMode: geminiAccessMode, authenticated: geminiAuthenticated, tenantBound: Boolean(geminiClient?.id), clientId: geminiClient?.id, scopes: geminiScopes, toolProfile: geminiClient?.toolProfile, isGlobalAdmin: geminiEffectiveGlobalAdmin, tenantId: geminiEffectiveGlobalAdmin ? "*" : tenantId, slotId: geminiSession.slotId, slotVerified: geminiSession.slotVerified, credentialId: geminiSession.credentialId };
+    const geminiRequestContext = { role: geminiRole, accessMode: geminiAccessMode, authenticated: geminiAuthenticated, tenantBound: Boolean(geminiClient?.id), clientId: geminiClient?.id, scopes: geminiScopes, toolProfile: geminiClient?.toolProfile, isGlobalAdmin: geminiEffectiveGlobalAdmin, tenantId: geminiEffectiveGlobalAdmin ? "*" : (geminiSession.tenantId || tenantId), slotId: geminiSession.slotId, slotVerified: geminiSession.slotVerified, credentialId: geminiSession.credentialId };
     const geminiAdapterContext = { serverName: SERVER_NAME, serverVersion: SERVER_VERSION, serverFactory };
 
     // ── GET /gemini — adapter info manifest ──

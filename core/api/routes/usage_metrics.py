@@ -58,7 +58,7 @@ async def upsert_usage_metric(
     if not db.client:
         raise HTTPException(status_code=503, detail="Database not configured")
     try:
-        data = payload.dict()
+        data = payload.model_dump()
         data["tenant_id"] = user["tenant_id"]
         res = await asyncio.to_thread(
             lambda: db.client.table("usage_metrics").upsert(data).execute()

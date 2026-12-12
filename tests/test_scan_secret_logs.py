@@ -254,7 +254,8 @@ class TestShieldSharedContract(unittest.TestCase):
         with contextlib.redirect_stdout(buf):
             rc = shield.main(["--self-test"])
         self.assertEqual(rc, 0)
-        self.assertIn("ALL PASS (13/13", buf.getvalue())
+        # বাংলা মন্তব্য: dd9ef560 (#1289) থেকে self-test কেস ১৪ — contract সেই সংখ্যা লক করে
+        self.assertIn("ALL PASS (14/14", buf.getvalue())
 
     def test_shield_honors_gitleaks_allow_annotation(self):
         flagged = "logger.info(f'Logged in with OTP: {current_otp}'"

@@ -128,7 +128,7 @@ class CISummaryModel(BaseModel):
     """Complete CI Summary model (matches v2 output format)"""
 
     version: str = "2.0"
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC).replace(tzinfo=None))
     repository: str = ""
 
     # Run info

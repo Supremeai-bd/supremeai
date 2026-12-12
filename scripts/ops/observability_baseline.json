@@ -48,7 +48,6 @@
     "backend/pyerrorfix/cli.py:97 - Unsafe `print()` statement in backend logic",
     "backend/pyerrorfix/cli.py:98 - Unsafe `print()` statement in backend logic",
     "backend/scout/crawler.py:65 - Masked success exception handler (`except Exception: return True` without logging)",
-    "backend/scout/robots.py:84 - Masked success exception handler (`except Exception: return True` without logging)",
-    "backend/tools/localization/bangla_ai_connector.py:34 - Masked success exception handler (`except Exception: return True` without logging)"
+    "backend/scout/robots.py:84 - Masked success exception handler (`except Exception: return True` without logging)"
   ]
 }

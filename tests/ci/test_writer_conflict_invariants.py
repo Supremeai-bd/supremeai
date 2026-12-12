@@ -97,6 +97,41 @@ _LABEL_MUTATION_PATTERNS = tuple(
     )
 )
 
+#: বাংলা (#2110): একমাত্র অনুমোদিত লেবেল-লেখক। এর **বাইরে** কোনো writer = violation।
+#: এতদিন এই তালিকা ছিল শুধু detection — এখন এটাই invariant।
+CANONICAL_LABEL_WRITER = "scripts/ci/apply_label.py"
+
+
+def _is_self_test_builder(path: Path) -> bool:
+    """একটি ফাইল কি self-test-এর **আগে** fixture লিখছে (অর্থাৎ mutation নকল করছে)?
+
+    বাংলা: `label_read_completeness_guard.py` নিজের self-test-এ একটা নকল workflow
+    লেখে (`run: gh pr edit 1 --add-label "retired"`) — সেটা লেবেল লেখে না, লিখতে
+    পারত কি না তা **মাপে**। আগে detector একে composer হিসেবে ধরে ownership table-এ
+    classify করতে বাধ্য করত; সবাই তখন ওই ফাইলে *একটা* ব্যাখ্যা-লাইন রাখত। এখন
+    ফাইল নিজেই দাবি করে `# label-writer-scan: self-test-builder`, আর ভুল-দাবি
+    (mutation মূল কোডে আছে) ধরার জন্য নিচের চেক আছে।
+    """
+    try:
+        text = path.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return False
+    if "label-writer-scan: self-test-builder" not in text:
+        return False
+    # বাংলা: দাবিটা শুধু তখনই সত্য যদি ফাইলটি **আসলে কিছু লিখতে পারে** — কোনো
+    # `subprocess`/HTTP ক্লায়েন্ট নেই = কোনো mutation-surface নেই (যেমন detector
+    # যেটা শুধু workflow-টেক্সট পড়ে আর তার ডিটেকশন-প্যাটার্নে `--add-label` লেখা
+    # আছে)। এটাই "নকল লেখা" আর "লেখার ক্ষমতা" আলাদা করার কাঁটাচামচ।
+    if not re.search(r"^\s*(import|from)\s+(subprocess|requests|httpx|urllib)", text, re.MULTILINE):
+        return True
+    # বাংলা: দাবিটা সৎ কি না — mutation-প্যাটার্ন শুধু self-test ফাংশনের ভেতরে থাকতে হবে।
+    # নাম ভিন্ন হতে পারে (`self_test`, `run_self_test`, `_self_test`), তাই shape-এ মিলাই।
+    marker = re.search(r"^def \w*self_test\w*\(", text, re.MULTILINE)
+    if not marker:
+        return False
+    before = text[: marker.start()]
+    return not any(c.search(before) for c in _LABEL_MUTATION_PATTERNS)
+
 
 def _label_mutators() -> set[str]:
     """Tight mutation-signal scan (guards/fixtures classify, কিন্তু লুকানো যায় না)।"""
@@ -111,6 +146,8 @@ def _label_mutators() -> set[str]:
                 continue
             s = p.relative_to(ROOT).as_posix()
             if any(k in s for k in skip):
+                continue
+            if _is_self_test_builder(p):
                 continue
             try:
                 text = p.read_text(encoding="utf-8", errors="ignore")
@@ -133,6 +170,76 @@ def test_label_mutators_are_classified_in_ownership_table():
         "label writer পাওয়া গেছে যা ownership table-এ classified নয়: "
         f"{unclassified}"
     )
+
+
+def test_workflows_never_mutate_labels_inline():
+    """#2110: `.github/workflows/*.yml`-এ raw লেবেল লেখা = দুই writer, নীরব ব্যর্থতা।
+
+    মাপা ক্ষতি (PR #2143, step `Release the owner-review hold…`):
+        `gh api -X DELETE .../labels/hold:owner-review || true` → 403, step সবুজ,
+    লেবেল থেকে গেল; "Owner Review Hold" আলাদা ইনলাইন POST-এ 403 খেয়ে PR-এ
+    `hold:ci-failed` বসাল — অর্থাৎ লেবেল-বাগ "CI ব্যর্থ" নাম নিল। একটাই পথ
+    (`scripts/ci/apply_label.py`) এবং শূন্য `|| true` — এটাই চুক্তি।
+    """
+    offenders: list[str] = []
+    for wf in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        text = wf.read_text(encoding="utf-8", errors="ignore")
+        for pattern in _LABEL_MUTATION_PATTERNS:
+            for match in pattern.finditer(text):
+                line = text[: match.start()].count("\n") + 1
+                offenders.append(f"{wf.name}:{line}: {match.group(0)}")
+    assert not offenders, (
+        "workflow-এ ইনলাইন লেবেল লেখা (#2110 bypass) — "
+        f"`python3 scripts/ci/apply_label.py` ব্যবহার করুন: {offenders}"
+    )
+
+
+_SILENT_FAILURE = re.compile(r"\|\|\s*true|2>\s*/dev/null\s*(;|$|\|)")
+
+#: বাংলা (#2110): যে লেভেলে *নীরব* ব্যর্থতা মানেই ভুল লেবেল-অবস্থা। এখানে ডিফল্ট
+#: `check=False` থাকলে বুঝতে হবে call-site তাতে সম্মত (আগেই fail-closed করছে বা
+#: স্কিপ-ই কাঙ্ক্ষিত), নাহলে সেটা invariant ভাঙে।
+_LABEL_WRITER_FILES = (
+    "scripts/ci/owner_approval.py",
+    "scripts/ci/sync_pr_queue_labels.py",
+    "scripts/ci/label_github_io.py",
+    "scripts/ci/apply_label.py",
+)
+
+
+def test_label_writes_never_fail_silently():
+    """#2110: `|| true`/`2>/dev/null`/ব্যাখ্যাহীন `check=False` = লেবেল-বাগ লুকানো।
+
+    মাপা (PR #2143): hold-release ধাপ 403 খেয়ে `|| true`-তে সবুজ, লেবেল থেকে
+    গেল, পরে অন্যখানে `hold:ci-failed` — অর্থাৎ "লেবেল লেখা যায়নি" আসলে
+    "CI fail" নামে বেরিয়েছে। এই টেস্টেই সেই শ্রেণিটি লক থাকবে।
+    """
+    offenders: list[str] = []
+    for rel in _LABEL_WRITER_FILES:
+        path = ROOT / rel
+        assert path.is_file(), f"{rel} নেই — তালিকা বাসি"
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        for line_no, line in enumerate(text.splitlines(), start=1):
+            if line.lstrip().startswith("#"):
+                continue
+            if not _LABEL_MUTATION_PATTERNS[0].search(line) and "labels" not in line:
+                continue
+            if _SILENT_FAILURE.search(line):
+                offenders.append(f"{rel}:{line_no}: {line.strip()[:90]}")
+    assert not offenders, (
+        "লেবেল-লেখায় নীরব ব্যর্থতা (#2110): "
+        f"`|| true`/`2>/dev/null` সরান, ব্যর্থতা লাল হোক — {offenders}"
+    )
+
+
+def test_the_canonical_label_writer_exists_and_self_tests():
+    """একমাত্র writer থাকলে তার নিজের চুক্তি-পরীক্ষাও থাকতে হবে (offline)।"""
+    writer = ROOT / CANONICAL_LABEL_WRITER
+    assert writer.is_file(), f"{CANONICAL_LABEL_WRITER} নেই — #2110-এর একমাত্র পথ"
+    result = subprocess.run(  # nosec B603 - static pytest-run argv
+        [sys.executable, str(writer), "self-test"], capture_output=True, text=True, timeout=60
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_every_path_in_the_table_exists():

@@ -19,7 +19,9 @@ Provides:
 - POST /api/v1/agents/execute: autonomous agent task execution.
   - ``auto_execute=true``  → full execution, offloaded to a worker thread
     (ERR-H08 fix: ``AutonomousAgent.execute`` is synchronous and used to
-    block the event loop for the whole run).
+    block the event loop for the whole run). #2161: while the runner's steps
+    have no wired executors the status is ``unsupported`` (plan returned,
+    nothing executed) — never ``success``.
   - ``auto_execute=false`` → honest PLAN-ONLY response (the field used to
     be declared but never read — the route pretended to support a mode it
     did not implement). No steps are run in this mode.
@@ -65,6 +67,35 @@ def _render_plan(plan: dict) -> str:
     return "\n".join(lines)
 
 
+def _execution_response(task_id: str, exec_res: dict) -> AgentTaskResponse:
+    """বাংলা মন্তব্য (#2161): execution ফলাফল → সৎ response।
+
+    - ``success`` কেবল তখনই, যখন runner নিজে success=True বলেছে।
+    - ``unsupported`` — কোনো step-এর executor wired নেই; কিছুই চালানো হয়নি, তাই
+      plan ফেরত দিই (plan_only-এর সমতুল্য), কখনো "completed" বলি না।
+    - ``failed`` — বার্তায় কখনো "completed successfully" থাকবে না।
+    """
+    succeeded = exec_res.get("success") is True
+    status = exec_res.get("status") or ("success" if succeeded else "failed")
+    if status == "success" and succeeded:
+        output = exec_res.get("output")
+        return AgentTaskResponse(
+            status="success", result=str(output) if output else f"Task {task_id} completed."
+        )
+    if status == "unsupported":
+        steps = ", ".join(exec_res.get("unsupported_steps") or []) or "unknown"
+        return AgentTaskResponse(
+            status="unsupported",
+            result=(
+                f"Task {task_id} was NOT executed: no executor is wired for step(s): {steps}.\n"
+                + _render_plan(exec_res.get("plan") or {})
+            ),
+        )
+    errors = [str(e) for e in exec_res.get("errors") or [] if e]
+    detail = "; ".join(errors)[:500] if errors else "no step reported a result"
+    return AgentTaskResponse(status="failed", result=f"Task {task_id} failed: {detail}")
+
+
 @router.post("/execute", response_model=AgentTaskResponse)
 @with_error_bus("execute_agent_task")
 async def execute_agent_task(
@@ -107,11 +138,7 @@ async def execute_agent_task(
         # runner). Calling it inline blocked the event loop for the entire
         # run — now offloaded to the threadpool.
         exec_res = await run_in_threadpool(agent.execute, payload.prompt)
-        response_text = exec_res.get("output") or f"Task {payload.task_id} completed successfully."
-
-        return AgentTaskResponse(
-            status="success" if exec_res.get("success") else "failed", result=response_text
-        )
+        return _execution_response(payload.task_id, exec_res)
 
     except Exception as exc:
         # Route expected/unexpected errors to the ErrorBus and return safe HTTP response

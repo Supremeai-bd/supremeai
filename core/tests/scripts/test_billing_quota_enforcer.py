@@ -6,6 +6,7 @@ import sys
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+from types import ModuleType
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -94,7 +95,19 @@ class TestQuotaEnforcerContextManager:
 
     @pytest.mark.asyncio
     async def test_aenter_with_firestore(self):
-        with patch.dict(os.environ, {"GOOGLE_CLOUD_PROJECT": "test-project"}):
+        # বাংলা (nightly ratchet #2148): `patch("google.cloud.firestore.Client")` শুধু
+        # `google.cloud`-এর অ্যাট্রিবিউট খোঁজে — সাবমডিউল `firestore` তখনো import হয়নি,
+        # তাই `ModuleNotFoundError`/AttributeError। আর এই env-এ `google.cloud` নামে যেটা
+        # import হয় সেটা `google-cloud-*` namespace নাও হতে পারে। তাই sys.modules-এ
+        # আগে থেকে একটা সত্যিকারের মডিউল-জোড়া বসাই (network ছোঁয়া হয় না)।
+        google = ModuleType("google")
+        cloud = ModuleType("google.cloud")
+        firestore = MagicMock(name="google.cloud.firestore")
+        cloud.firestore = firestore
+        google.cloud = cloud
+        with patch.dict(os.environ, {"GOOGLE_CLOUD_PROJECT": "test-project"}), \
+                patch.dict(sys.modules, {"google": google, "google.cloud": cloud,
+                                         "google.cloud.firestore": firestore}):
             with patch("google.cloud.firestore.Client") as mock_client:
                 mock_instance = MagicMock()
                 mock_client.return_value = mock_instance

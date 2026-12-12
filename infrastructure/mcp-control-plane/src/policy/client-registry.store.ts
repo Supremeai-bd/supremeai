@@ -3,6 +3,7 @@ import { dirname } from "node:path";
 import { RedisQuotaExhaustedError, responseIndicatesQuotaExhaustion, runWithAccountChain, type RedisAccountConfig, buildAccountChain } from "../lib/redis_chain.js";
 import { getSupabaseConfig, supabaseHeaders } from "../adapters/supabase/index.js";
 import { canonicalRole } from "./roles.js";
+import { randomBytes } from "node:crypto";
 
 export interface PersistedClientRecord {
   id: string;
@@ -87,6 +88,10 @@ export class JsonFileClientRegistryStore implements ClientRegistryStore {
 const REGISTRY_CADENCE = { stable: 5_000, volatile: 300_000, timeout: 10_000, retry: 30_000, retryMax: 300_000 };
 
 abstract class NetworkRegistrySnapshot {
+  /** null = hydration not attempted yet; false = attempted and failed. */
+  protected hydrationVerified: boolean | null = null;
+  private dryRunWarned = false;
+
   protected snapshot: PersistedClientRecord[] = [];
   protected lastStableJson = "";
   protected abstract scheduleFlush(delayMs: number): void;
@@ -113,8 +118,100 @@ abstract class NetworkRegistrySnapshot {
     const stable = stableJson(this.snapshot);
     const changed = stable !== this.lastStableJson;
     if (changed) this.lastStableJson = stable;
+    // #48 Invariant 5 (owner audit 2026-12-11): if hydration never verified the
+    // operational store, the in-memory map is NOT authoritative. Flushing it
+    // would overwrite the real registry (a restart with a missing Upstash env
+    // would wipe every registered name on the next mutation) — so dry-run until
+    // a loadAsync succeeds. Also stop the retry loop that would otherwise tick
+    // forever with a "flush partial failure" every few seconds.
+    if (this.hydrationVerified === false) {
+      if (!this.dryRunWarned) {
+        this.dryRunWarned = true;
+        console.error("[client-registry] flush SKIPPED — store was never verified at boot; the in-memory snapshot is authoritative for this process only.");
+      }
+      return;
+    }
     this.scheduleFlush(changed ? REGISTRY_CADENCE.stable : REGISTRY_CADENCE.volatile);
   }
+}
+
+/**
+ * Owner-inserted rows must be USABLE (owner directive 2026-12-11: "same client
+ * name + role in the database is enough"). A hand-written row very often leaves
+ * `provider` / `protocol` / `token_hash` NULL — the old hydration rejected the
+ * WHOLE table for that (`invalid client registry field: provider`), so every
+ * real name became "unknown" and simple auth stopped working for everybody.
+ *
+ * Two-tier contract, still fail-closed where it matters:
+ *   • IDENTITY fields (`id`, `name`) must be non-empty strings — without them
+ *     the row cannot be addressed at all, so the table is unverifiable.
+ *   • GOVERNANCE fields (`role`, `status`) must be valid — a typo'd/unknown
+ *     value denies that row via `decideNameOnlyAuth` (never coerces to a
+ *     privileged role).
+ *   • Everything else is read LENIENTLY: missing provider/protocol/token_hash
+ *     get honest defaults, missing scopes `[]` (role defaults then apply).
+ *   • Malformed TYPE (`scopes: [42]`, `role: {admin:true}`) is left to
+ *     `rowToRecord`, which still rejects the table (never a silent coercion).
+ */
+export interface RegistryHydration {
+  records: PersistedClientRecord[];
+  /** Identity rows dropped because they are not addressable (id/name missing). */
+  dropped: number;
+  /** Rows kept but marked `pending` because their role/status was unrecognised. */
+  quarantined: number;
+}
+
+export function parseRegistryRows(rows: unknown[]): RegistryHydration {
+  const records: PersistedClientRecord[] = [];
+  let dropped = 0;
+  let quarantined = 0;
+  for (const row of rows) {
+    if (!row || typeof row !== "object" || Array.isArray(row)) { dropped += 1; continue; }
+    const source = row as Record<string, unknown>;
+    const id = typeof source.id === "string" ? source.id.trim() : "";
+    const name = typeof source.name === "string" ? source.name.trim() : "";
+    if (!id || !name) { dropped += 1; continue; }
+    // Unrecognised ROLE cannot be judged: quarantine the row as `pending` (visible
+    // on the dashboard, denied at auth) instead of rejecting the whole table.
+    // A privileged typo can therefore never be coerced upward.
+    const canonical = canonicalRole(typeof source.role === "string" ? source.role : "");
+    const role = canonical ?? "viewer";
+    let status = typeof source.status === "string" ? source.status.trim() : "";
+    if (!["pending", "active", "suspended", "revoked", "expired"].includes(status)) {
+      status = "pending";
+      quarantined += 1;
+    }
+    const record = rowToRecord({
+      ...source,
+      // Owner rows created by hand never carry a credential hash; a per-row
+      // random placeholder keeps `token_hash` UNIQUE across rows (the real DB
+      // constraint) because it is the only column the upsert refreshes.
+      token_hash: typeof source.token_hash === "string" && source.token_hash.trim()
+        ? source.token_hash
+        : `unset_${id}_${randomBytes(8).toString("hex")}`,
+      // Unknown provider is a DASHBOARD LABEL, not authority — "unknown" is honest
+      // and keeps the row usable. (rowToRecord still rejects empty strings.)
+      provider: typeof source.provider === "string" && source.provider.trim() ? source.provider : "unknown",
+      protocol: typeof source.protocol === "string" && source.protocol.trim() ? source.protocol : "streamable-http",
+      scopes: Array.isArray(source.scopes) ? source.scopes : [],
+      status,
+      name,
+      role,
+      // Audit timestamps carry no authority — a row without them (e.g. inserted
+      // through a lane that skipped the column defaults) is stamped at hydration
+      // instead of rejecting the table.
+      created_at: typeof source.created_at === "string" && source.created_at ? source.created_at : new Date().toISOString(),
+      updated_at: typeof source.updated_at === "string" && source.updated_at ? source.updated_at : new Date().toISOString(),
+    });
+    // An unrecognised role cannot be judged — keep the row VISIBLE but inactive
+    // (dashboard shows it; auth denies it) instead of rejecting the table.
+    if (canonical === null) { record.status = "pending"; quarantined += 1; }
+    records.push(record);
+  }
+  if (dropped > 0 || quarantined > 0) {
+    console.error(`[client-registry] hydration tolerated ${dropped} unaddressable row(s) (dropped) and ${quarantined} unrecognised role/status row(s) (marked pending)`);
+  }
+  return { records, dropped, quarantined };
 }
 
 class RegistryFlushRetry {
@@ -187,11 +284,13 @@ export class UpstashClientRegistryStore extends NetworkRegistrySnapshot implemen
       const { value } = await runWithAccountChain(
         async (account) => {
           const result = await this.restCall(account, ["GET", this.key]);
-          if (result == null) return [] as PersistedClientRecord[]; // reachable account, fresh registry — nothing stored yet
+          if (result == null) { this.hydrationVerified = true; return [] as PersistedClientRecord[]; } // reachable account, fresh registry — nothing stored yet
           const parsed: unknown = JSON.parse(String(result));
           if (!Array.isArray(parsed)) throw new Error("stored registry is not an array");
-          this.snapshot = parsed as PersistedClientRecord[];
+          const hydration = parseRegistryRows(parsed);
+          this.snapshot = hydration.records;
           this.lastStableJson = stableJson(this.snapshot);
+          this.hydrationVerified = true;
           return this.load();
         },
         {
@@ -212,6 +311,7 @@ export class UpstashClientRegistryStore extends NetworkRegistrySnapshot implemen
           ? err.message
           : String(err);
       console.error(`[client-registry] hydration failed (${reason})`);
+      this.hydrationVerified = false;
       throw new Error(`Client registry store unverifiable: ${reason}`);
     }
   }
@@ -257,6 +357,20 @@ export class UpstashClientRegistryStore extends NetworkRegistrySnapshot implemen
     }
   }
 
+}
+
+/**
+ * Tenant normalisation for hydrated rows (owner audit 2026-12-11). A manually
+ * inserted Supabase row frequently has `tenant_id` NULL; such a row authenticates
+ * fine but is invisible in every tenant listing (incl. `GET /clients`, where the
+ * owner needs it to PATCH the row active). `StoredClient.tenantId` is a required
+ * string, so the record is defaulted once, exactly like `registerClient` does.
+ */
+export function normaliseTenant<T extends { tenantId?: string }>(record: T, fallback = "tenant_default"): T & { tenantId: string } {
+  if (typeof record.tenantId !== "string" || !record.tenantId) {
+    return { ...record, tenantId: fallback };
+  }
+  return record as T & { tenantId: string };
 }
 
 /** lastSeenAt is volatile (bumped on every authenticated resolve) — excluded from change detection. */
@@ -311,25 +425,34 @@ export class SupabaseClientRegistryStore extends NetworkRegistrySnapshot impleme
         if (!res.ok) throw new Error(`PostgREST returned HTTP ${res.status}`);
         const parsed: unknown = await res.json();
         if (!Array.isArray(parsed)) throw new Error("stored registry is not an array");
-        for (const row of parsed) {
-          const record = rowToRecord(row);
+        // Owner-inserted rows: tolerate missing provider/protocol/token_hash and
+        // quarantine unknown role/status instead of rejecting the whole table
+        // (a single NULL column used to make EVERY name "unknown").
+        const hydration = parseRegistryRows(parsed);
+        for (const record of hydration.records) {
           if (ids.has(record.id)) throw new Error("duplicate client id in registry pages");
           ids.add(record.id);
           records.push(record);
         }
+        // Completeness is judged on the RAW page (addressable + dropped rows),
+        // never on the kept count — a dropped row must not look like a short
+        // final page (that would silently accept a truncated registry).
         const count = /\/(\d+)$/.exec(res.headers.get("content-range") || "");
         const total = count ? Number(count[1]) : null;
-        if (total !== null ? records.length >= total : parsed.length < pageSize) { complete = true; break; }
+        const rawSeen = offset + parsed.length;
+        if (total !== null ? rawSeen >= total : parsed.length < pageSize) { complete = true; break; }
         if (parsed.length === 0) throw new Error("incomplete client registry page");
       }
       if (!complete) throw new Error("client registry pagination limit exceeded");
       this.snapshot = records;
       this.persistedIds = new Set(records.map((record) => record.id));
       this.lastStableJson = stableJson(this.snapshot);
+      this.hydrationVerified = true;
       return this.load();
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       console.error(`[client-registry] supabase hydration failed (${reason})`);
+      this.hydrationVerified = false;
       throw new Error(`Client registry store unverifiable: ${reason}`);
     }
   }

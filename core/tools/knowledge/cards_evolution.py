@@ -469,7 +469,7 @@ def _build_evolution_cards_5() -> list[tuple[int, ToolKnowledgeCard]]:
                 ],
                 chain_before=[],
                 chain_after=[
-                    "orchestrator.master_cognitive_orchestrator",
+                    "orchestrator.cognitive_pipeline_dispatcher",
                     "evolution.fitness_engine",
                 ],
                 cli_example="from core.evolution.skill_graph import EvolutionSkillGraph; path = EvolutionSkillGraph().find_path(from_skill, to_skill)",

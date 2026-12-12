@@ -260,7 +260,7 @@ async def handle_intent(transcript: str, websocket: WebSocket, start_time: float
         try:
             await asyncio.to_thread(
                 db.client.table("voice_interactions")
-                .insert(log_entry.dict(exclude_none=True))
+                .insert(log_entry.model_dump(exclude_none=True))
                 .execute
             )
         except Exception as db_err:

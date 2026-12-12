@@ -4,7 +4,7 @@
 Enforces:
 1. REQUIRED_TABLES registry in core/db_schema_gate.py contains automation_executions,
    ai_memory, and task_checkpoints.
-2. Readiness route exists in core/health_routes.py.
+2. Readiness route exists in core/api/routes/health_routes.py.
 3. No secret values are printed or exposed.
 """
 
@@ -39,7 +39,10 @@ def main() -> int:
                 errors.append(f"db_schema_gate.py missing required table '{table}'")
 
     # 2. Check health routes readiness probe
-    health_routes_path = REPO_ROOT / "core" / "health_routes.py"
+    # #2199: health routes live with the other route modules (core/api/routes/)
+    health_routes_path = REPO_ROOT / "core" / "api" / "routes" / "health_routes.py"
+    if not health_routes_path.is_file():
+        health_routes_path = REPO_ROOT / "core" / "health_routes.py"
     if not health_routes_path.is_file():
         errors.append(f"Missing health routes: {health_routes_path}")
     else:

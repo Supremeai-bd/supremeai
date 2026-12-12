@@ -55,7 +55,7 @@ def test_guardian_and_fatal_are_parallel_before_expensive_jobs():
 def test_semantic_review_is_early_trusted_and_not_duplicated():
     early = JOBS["guardian-preflight"]
     checkout = early["steps"][0]
-    assert checkout["with"]["ref"] == "${{ github.event.pull_request.base.sha }}"
+    assert checkout["with"]["ref"] == "${{ needs.resolve-execution-tier.outputs.pr_base_sha }}"
     assert checkout["with"]["persist-credentials"] is False
     assert all(value == "read" for value in early["permissions"].values())
     names = [s.get("name", "") for s in early["steps"]]
@@ -69,6 +69,9 @@ def test_semantic_review_is_early_trusted_and_not_duplicated():
     assert "verify_decision_records.py --pr" not in commands("runtime-readiness")
     assert "guardian-preflight" in JOBS["cancel-on-tier1-fail"]["needs"]
     assert "gh run cancel" in commands("cancel-on-tier1-fail")
+    # বাংলা (#2197 follow-up): WAITING রানে বাতিল করার মতো কিছু চলে না — fail-fast শুধু Rank-1 রানে।
+    assert "resolve-execution-tier" in JOBS["cancel-on-tier1-fail"]["needs"]
+    assert "queue_eligible == 'true'" in JOBS["cancel-on-tier1-fail"]["if"]
 
 
 def test_codeql_is_mandatory_in_aggregate_and_landing_policy():
@@ -298,8 +301,12 @@ if '--check-pr' in args:
     else:
         assert output.read_text().strip() == f"eligible={eligible}"
         if eligible == "false": assert "WAITING — not verified" in summary.read_text()
-    for name in ("guardian-preflight", "fatal-gate"):
-        assert "outputs.queue_eligible == 'true'" in JOBS[name]["if"]
+    assert "outputs.queue_eligible == 'true'" in JOBS["guardian-preflight"]["if"]
+    # বাংলা (governance fix A): সস্তা fatal-gate প্রতিটি PR-এ চলে; ভারী job-গুলো guardian-এর মাধ্যমে Rank-1-এ বাঁধা।
+    # বাংলা (#2220): একমাত্র `if` = verified-tree main push-এ skip; PR-এ (WAITING-সহ) সবসময় চলে।
+    assert JOBS["fatal-gate"].get("if", "github.event_name != 'push'").startswith("github.event_name != 'push' ||")
+    for name in ("fast-gate", "runtime-readiness", "codeql", "edge-gateway-gate", "syntax-and-governance-gate"):
+        assert "guardian-preflight" in JOBS[name]["needs"] and "always()" not in str(JOBS[name].get("if", "")), name
     assert "outputs.queue_eligible != 'false'" in JOBS["verify-pr"]["if"]
     assert "needs.verify-pr.result == 'success'" in JOBS["ai-evaluate-and-approve"]["if"]
 
@@ -499,8 +506,11 @@ def test_main_push_ignores_housekeeping_but_keeps_governance_and_mirror():
     assert triggers["push"]["paths"] == [
         "**", "!**/*.md", "!config/pr_pipeline_queue.yaml", "!scripts/ops/_INDEX.md",
         "**/AGENTS.md", ".github/**", "public-mirror/**"]
-    assert "paths" not in triggers["pull_request"]
-    assert "paths-ignore" not in triggers["pull_request"]
+    # বাংলা (#2220 ধাপ ৪খ): PR coverage = PR-mode dispatch (path filter অসম্ভব) + dispatcher-এর PR event-এ filter নেই
+    assert "pull_request" not in triggers and {"pr_number", "pr_head_sha"} <= set(triggers["workflow_dispatch"]["inputs"])
+    events = yaml.safe_load((WORKFLOW.parent / "pr-queue-events.yml").read_text())
+    pr_trigger = events.get("on", events.get(True))["pull_request"]
+    assert "paths" not in pr_trigger and "paths-ignore" not in pr_trigger and "synchronize" in pr_trigger["types"]
     assert triggers["repository_dispatch"]["types"] == ["public-main-push"]
 
 
@@ -634,9 +644,14 @@ def test_waiting_pr_run_is_triage_only():
         if name == "resolve-execution-tier":
             continue
         assert cond and "pull_request" not in cond, f"{name}: root job WAITING PR run-এ চলতে পারে"
-    for name in ("warning-summary", "sync-deployment-config-check", "cleanup-pipeline-logs"):
+    for name in ("warning-summary",):
         assert gate in " ".join(str(JOBS[name]["if"]).split()), name
         assert "resolve-execution-tier" in JOBS[name]["needs"], name
+    # বাংলা (#2220 ধাপ ০): drift check reusable workflow-এ queue_eligible input-এ বাঁধা (তার ওপর deploy-config path);
+    # cleanup PR-এ আর কখনো নয়।
+    drift = " ".join(str(JOBS["sync-deployment-config-check"]["if"]).split())
+    assert "queue_eligible == 'true'" in drift and "deploy_config_changed != 'false'" in drift
+    assert "pull_request" not in str(JOBS["cleanup-pipeline-logs"]["if"])
     # বাংলা: main push/nightly-তে preflight-এর ফল নির্বিশেষে cleanup ও drift check চলে
     assert str(JOBS["cleanup-pipeline-logs"]["if"]).lstrip().startswith("!cancelled()")
     assert str(JOBS["sync-deployment-config-check"]["if"]).startswith("!cancelled()")

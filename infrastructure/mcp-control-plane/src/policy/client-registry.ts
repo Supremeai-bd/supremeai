@@ -3,7 +3,8 @@ import { env } from "../lib/env.js";
 import type { UserRole } from "./auth.context.js";
 import { roleRank } from "./auth.context.js";
 import { isValidToolProfile, type ToolProfile } from "./tool-visibility.js";
-import { createClientRegistryStore, type ClientRegistryStore, type PersistedClientRecord } from "./client-registry.store.js";
+import { createClientRegistryStore, normaliseTenant, type ClientRegistryStore, type PersistedClientRecord } from "./client-registry.store.js";
+export { effectiveClientScopes } from "./client-scopes.js";
 
 export type ClientRole = UserRole;
 export const DEFAULT_GUEST_ROLE: ClientRole = "viewer";
@@ -64,7 +65,9 @@ export async function initClientRegistry(): Promise<{ backend: string; loaded: n
   try {
     const records = typeof registryStore.loadAsync === "function" ? await registryStore.loadAsync() : registryStore.load();
     clients.clear();
-    for (const record of records) clients.set(record.id, record as StoredClient);
+    // NULL tenant_id rows are normalised — else the owner cannot even see/PATCH
+    // the name he inserted by hand.
+    for (const record of records) clients.set(record.id, normaliseTenant(record as StoredClient));
     loaded = records.length;
   } catch (err) {
     console.error(`[client-registry] hydration FAILED (${err instanceof Error ? err.message : String(err)}) — continuing with current snapshot`);
@@ -507,6 +510,27 @@ export function getClient(id: string, opts: { strict?: boolean } = {}): External
 }
 
 /**
+ * Exact-name lookup for name-only auth. Only DURABLE records count: a stable
+ * `slot_<name>` identity or an admin-created client whose name matches exactly.
+ * `named_`/`guest_` rows are auto-created by ANY visitor, so they are dashboard
+ * visibility — never identity proof. Multiple matches → `ambiguous` (caller 401s).
+ */
+export function resolveClientByName(name: string): { record?: ExternalClient; ambiguous?: boolean } {
+  const durable = [...clients.values()].filter(
+    (candidate) =>
+      !candidate.id.startsWith("guest_") &&
+      !candidate.id.startsWith("named_") &&
+      (candidate.name === name || candidate.id === `slot_${name}`),
+  );
+  if (durable.length === 0) return {};
+  if (durable.length > 1) {
+    // Two real records share this name → no safe choice (fail-closed 401).
+    return { ambiguous: true };
+  }
+  return { record: sanitize(durable[0]!) };
+}
+
+/**
  * Dynamic auto-registration for no-auth AI clients (#1767).
  * When an external AI connects via No Auth, this creates or reuses an active guest record
  * in the database registry so it can be viewed and upgraded dynamically by admins.
@@ -610,3 +634,4 @@ export function getOrCreateGuestClient(
   persist();
   return sanitize(client);
 }
+

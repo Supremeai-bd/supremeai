@@ -2,7 +2,7 @@
 
 বাংলা মন্তব্য: এই ফাইলটি আর Pinecone-এর উপর নির্ভর করে না।
 এটি core/services.py-তে থাকা shared `experience_db` singleton-এর একটি adapter,
-যে একই instance crew_departments.py, auto_skill_creator.py এবং task.py ব্যবহার করে।
+যে একই instance swarm_agent_roles.py, auto_skill_creator.py এবং task.py ব্যবহার করে।
 ফলে সমস্ত agent এখন সত্যিকারের একটিই memory pool শেয়ার করে।
 Pinecone-shaped interface (save_experience, find_similar_experiences) অক্ষত রাখা হয়েছে
 যাতে কোনো caller ভাঙে না।

@@ -153,7 +153,7 @@ class KiloReviewer:
     """Stage 2: Code Reviewer using Kilo Code.
 
     Delegates to the existing ``GuardianAgent`` and ``ReflectionAgent``
-    from ``crew_departments.py`` which implement Kilo Code's rule-based
+    from ``swarm_agent_roles.py`` which implement Kilo Code's rule-based
     review logic. Falls back to the ``kilocode`` CLI / local rules.
     """
 
@@ -178,7 +178,7 @@ class KiloReviewer:
 
         # Strategy 1: Backend GuardianAgent + ReflectionAgent
         try:
-            from core.orchestration.crew_departments import (
+            from core.orchestration.swarm_agent_roles import (
                 GuardianAgent,
                 ReflectionAgent,
             )
