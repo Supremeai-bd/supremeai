@@ -25,6 +25,7 @@ Deterministic task DAG planner, agent finite state machine (FSM), role arbiter, 
 ## core/ — যাচাইকৃত সতর্কতা (ইস্যু #1052 ধাপ ১, #1421 থেকে)
 
 > নিচের **Module map**-এ `core/`-এর রুটের ১৫১টি `.py` ফাইলের প্রতিটি সাব-সিস্টেম অনুযায়ী আছে
+
 > (`tests/ci/test_core_flat_ratchet.py` দিয়ে বাধ্যতামূলক)। প্রকৃত ফাইল স্থানান্তর/রিফ্যাক্টর (ধাপ ২–৪)
 > ইচ্ছাকৃতভাবে করা হয়নি — ইস্যু #1052-এর নিজস্ব সতর্কতা অনুযায়ী এটি ঝুঁকিপূর্ণ এবং আলাদাভাবে করা উচিত।
 > মার্জ/মুছে ফেলার আগে এই যাচাইকৃত নোটগুলো পড়ুন:
@@ -40,6 +41,7 @@ Deterministic task DAG planner, agent finite state machine (FSM), role arbiter, 
 ## Module map (`core/*.py`, #1052)
 
 `core/` keeps 151 modules flat at its root. This map groups them by subsystem so a
+
 module can be found without scrolling the whole directory. It is enforced by
 `tests/ci/test_core_flat_ratchet.py`:
 
@@ -58,5 +60,6 @@ module can be found without scrolling the whole directory. It is enforced by
 | Intent, prompting & LLM I/O | `intent.py`, `intent_router.py`, `intent_router_v2.py`, `ai_routing.py`, `language_router.py`, `prompt_enhancement_engine.py`, `prompt_handler.py`, `advanced_reasoning.py`, `context_synthesizer.py`, `output_validator.py`, `factual_verifier.py`, `generation_monitor.py` | `core/llm/` |
 | Rate limits, retries & cost | `provider_rate_limiter.py`, `rate_limit.py`, `resilience/retry_budget.py`, `resilience/retry_handler.py`, `cost_guard.py` | `core/limits/` (`limits/rate_limit_quota.py`) |
 | Memory, knowledge & search | `memory_manager.py`, `unified_memory.py`, `knowledge_base.py`, `knowledge_contract.py`, `knowledge_facade.py`, `embeddings.py`, `search.py`, `code_indexer.py`, `markdown_indexer.py`, `user_profiler.py` | `core/memory/`, `core/cache/` (`cache/intelligent_cache*.py`) |
+
 | Health, observability & reliability | `health_check.py`, `_monitoring_legacy.py`, `resilience/reliability_controller.py`, `degraded_mode.py`, `failure_fingerprint.py`, `intelligent_silent_catcher.py`, `request_context.py`, `self_benchmark.py`, `performance_enhancer.py`, `adaptive_optimizer.py`, `maintenance_pipeline.py` | `core/monitoring/`, `core/health/` (`health/health_policy.py`), `core/api/routes/` (`api/routes/health_routes.py`) |
 | Self-improvement & product features | `evolution_module.py`, `feedback_loop.py`, `social_growth.py`, `natural_file_presenter.py`, `repo_manager.py`, `code_validator.py`, `analyze_coverage.py` | `core/self_evolution/` |

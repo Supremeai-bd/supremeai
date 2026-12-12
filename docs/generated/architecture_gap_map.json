@@ -368,13 +368,13 @@
   },
   "graph": {
     "modules": 1982,
-    "edges": 5387,
+    "edges": 5388,
     "edge_kinds": {
       "dispatch": 316,
       "dynamic": 7,
       "import": 4316,
       "shell": 24,
-      "string": 720,
+      "string": 721,
       "type_checking": 4
     }
   },
@@ -828,7 +828,6 @@
     "core.language_router",
     "core.learning.dedup",
     "core.learning.experience",
-    "core.limits.rate_limit_quota",
     "core.llm.distributed_budget",
     "core.llm.model_router",
     "core.llm.model_specs",
