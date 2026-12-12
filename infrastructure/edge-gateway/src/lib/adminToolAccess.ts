@@ -1,4 +1,4 @@
-import { jsonEdgeResponse } from "./edgeRuntime";
+import { buildSupabaseEdgeHeaders, jsonEdgeResponse } from "./edgeRuntime";
 import type { AdminAuditContext } from "./adminAudit";
 
 type Env = Record<string, string | undefined> | undefined;
@@ -151,12 +151,9 @@ export async function handleAdminToolAccessRoute(
   ): Promise<unknown[]> => {
     const res = await fetchImpl(`${cfg.url}/rest/v1/${query}`, {
       ...init,
-      headers: {
-        apikey: cfg.key,
-        Authorization: `Bearer ${cfg.key}`,
-        "Content-Type": "application/json",
+      headers: buildSupabaseEdgeHeaders(cfg.key, {
         Prefer: "resolution=merge-duplicates,return=representation",
-      },
+      }),
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) throw new Error("control-plane-request-failed");
