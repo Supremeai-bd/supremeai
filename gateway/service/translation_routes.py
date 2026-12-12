@@ -100,6 +100,39 @@ async def dynamic_ai_translate(req: TranslationRequest) -> dict[str, Any]:
                 }
         except Exception as exc:
             logger.debug(f"[translation_bridge] redis read skipped: {exc}")
+    else:
+        # বাংলা মন্তব্য (prod-audit P2): REDIS_URL (plain redis://) production-এ set নেই —
+        # gateway আসলে UPSTASH_REDIS_REST_* (HTTPS REST) ব্যবহার করে, যা আগে এখানে পড়াই
+        # হতো না, ফলে translation cache কখনো hit করত না। cache.py-এর tier তালিকার একই
+        # env জোড়া REST GET দিয়ে পড়ুন (redis.asyncio থাকলেও Upstash REST URL-এ চলে না)।
+        _upstash_key = f"jit_trans:{target}:{clean_key}"
+        for _tier in (1, 2, 3, 4, 5):
+            _suffix = "" if _tier == 1 else ("SECONDARY_" if _tier == 2 else "TERTIARY_" if _tier == 3 else "QUATERNARY_" if _tier == 4 else "QUINARY_")
+            _rest_url = (os.getenv(f"UPSTASH_REDIS_{_suffix}REST_URL") or "").strip().rstrip("/")
+            _rest_token = (os.getenv(f"UPSTASH_REDIS_{_suffix}REST_TOKEN") or "").strip()
+            if not _rest_url.startswith("http") or len(_rest_token) < 8:
+                continue
+            try:
+                import httpx as _httpx
+
+                async with _httpx.AsyncClient(timeout=1.5) as _client:
+                    _resp = await _client.get(
+                        f"{_rest_url}/get/{_upstash_key}",
+                        headers={"Authorization": f"Bearer {_rest_token}"},
+                    )
+                _cached = (_resp.json() or {}).get("result") if _resp.status_code == 200 else None
+            except Exception as _exc:  # noqa: BLE001 — cache miss-ই নিরাপদ fallback
+                logger.debug(f"[translation_bridge] upstash read skipped: {_exc}")
+                _cached = None
+            if _cached:
+                _put_local_translation(cache_tuple, _cached)
+                return {
+                    "translation": _cached,
+                    "cached": True,
+                    "target_lang": target,
+                    "source": "upstash",
+                }
+            break
 
     translated: Optional[str] = None
     try:

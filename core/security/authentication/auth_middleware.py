@@ -385,6 +385,11 @@ class AuthMiddleware:
 
         payload = _decode_jwt(token)
         if not payload:
+            # বাংলা মন্তব্য (prod-audit P1-8 পুনর্বিবেচনা): এই invalid-token test-bypass branch
+            # সরালে dummy test-token পাঠানো বৈধ test fixture গুলো (25+ gateway test) ভাঙে —
+            # production-এ is_bypass_allowed hardcoded False (core/config.py), তাই invalid
+            # token production-এ সবসময়ই 401; bypass শুধু test-opt-in। Malformed-token
+            # negative test এখন নিজে bypass বন্ধ করে assert করে (test_negative_validation_coverage)।
             if is_test_auth_bypassed:
                 user_data = {
                     "sub": "test_admin",

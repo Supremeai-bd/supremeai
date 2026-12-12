@@ -17,6 +17,11 @@ import pytest
 # production-এ is_bypass_allowed hardcoded False থাকে।
 os.environ.setdefault("ALLOW_TEST_AUTH_BYPASS", "true")
 
+# বাংলা মন্তব্য (prod-audit P1-5): ENCRYPTION_KEY-এর production default থেকে public test-key
+# সরানো হয়েছে — test-env-এ explicit test-only key দিন, ঠিক এখানে (নিচের
+# _alias_core_package import-এর আগেই settings singleton তৈরি হয় বলে এটাই সবচেয়ে আগের জায়গা)।
+os.environ.setdefault("ENCRYPTION_KEY", "FalNfKbTDxppwclB9uXPLT2-e_bOPRI8nAtfGSx3a8s=")
+
 _CORE_DIR = Path(__file__).resolve().parent
 _REPO_ROOT = _CORE_DIR.parent
 for _p in (str(_CORE_DIR), str(_REPO_ROOT)):
