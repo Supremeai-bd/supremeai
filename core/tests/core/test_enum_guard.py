@@ -2,7 +2,7 @@ import enum
 
 import pytest
 
-from core.enum_guard import EnumGuard, EnumGuardError
+from core.security.enum_guard import EnumGuard, EnumGuardError
 
 
 class MockStatus(enum.Enum):

@@ -79,6 +79,7 @@
       "core.intelligence.",
       "core.kernel.",
       "core.learning.",
+      "core.limits.",
       "core.llm.",
       "core.llm.llm_gateway.",
       "core.llm.providers.",
@@ -255,6 +256,7 @@
       "gateway.middleware.",
       "gateway.scripts.",
       "gateway.service.",
+      "gateway.service.chat_completion.",
       "gateway.service.compat.",
       "gateway.service.providers.",
       "gateway.services.",
@@ -365,12 +367,12 @@
     ]
   },
   "graph": {
-    "modules": 1971,
-    "edges": 5361,
+    "modules": 1982,
+    "edges": 5386,
     "edge_kinds": {
-      "dispatch": 315,
+      "dispatch": 316,
       "dynamic": 7,
-      "import": 4292,
+      "import": 4316,
       "shell": 24,
       "string": 719,
       "type_checking": 4
@@ -411,6 +413,7 @@
       "@.github/workflows/db-backup.yml",
       "@.github/workflows/ops-maintenance.yml",
       "@.github/workflows/pr-queue-controller.yml",
+      "@.github/workflows/pr-queue-events.yml",
       "@.github/workflows/security-scan.yml",
       "@.github/workflows/unified-pipeline.yml",
       "@.pre-commit-config.yaml",
@@ -438,13 +441,13 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1970,
+    "reachable": 1981,
     "unreachable": 1,
     "reachable_pct": 99.9
   },
   "cycles": {
-    "count": 14,
-    "modules": 123,
+    "count": 15,
+    "modules": 128,
     "components": [
       {
         "size": 20,
@@ -597,6 +600,16 @@
           "core.tools.social.telegram_bot.admin_handlers",
           "core.tools.social.telegram_bot.handler",
           "core.tools.social.telegram_bot.router"
+        ]
+      },
+      {
+        "size": 5,
+        "members": [
+          "gateway.service.chat_completion",
+          "gateway.service.chat_completion.core",
+          "gateway.service.chat_completion.forward",
+          "gateway.service.chat_completion.routing",
+          "gateway.service.chat_completion.tool_loop"
         ]
       },
       {
@@ -800,7 +813,6 @@
     "core.engine.cost_optimizer",
     "core.engine.vector_db",
     "core.engine.worker_node",
-    "core.enum_guard",
     "core.errors.error_handler",
     "core.evaluation.swe_benchmark.ci_gate",
     "core.exceptions",
@@ -815,6 +827,7 @@
     "core.language_router",
     "core.learning.dedup",
     "core.learning.experience",
+    "core.limits.rate_limit_quota",
     "core.llm.distributed_budget",
     "core.llm.model_router",
     "core.llm.model_specs",
@@ -841,6 +854,7 @@
     "core.models.target_platform_credential",
     "core.monitoring.metrics",
     "core.orchestration.contracts",
+    "core.orchestration.state_machine",
     "core.output_validator",
     "core.p2p.credit_system",
     "core.pipelines.synthetic_data_pipeline",
@@ -867,6 +881,7 @@
     "core.scripts.sync_knowledge",
     "core.security.audit.compliance_bot",
     "core.security.audit.security_auditor",
+    "core.security.enum_guard",
     "core.security.injections.sql_prevention",
     "core.security.protection.prompt_firewall",
     "core.security.rate_limiter",
@@ -901,7 +916,6 @@
     "core.skills.sandbox.executor",
     "core.skills.schema",
     "core.skills.skill_dispatcher",
-    "core.state_machine",
     "core.storage.service",
     "core.testing.hitl_fake_store",
     "core.testing.research_pipeline_capture",
