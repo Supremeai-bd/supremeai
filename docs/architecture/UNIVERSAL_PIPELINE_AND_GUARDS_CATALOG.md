@@ -49,8 +49,6 @@ flowchart TD
 * **Constitutional System Gates:**
   - `template_gate.py`: PR body reflection evidence & closes issue verification.
   - `freshness_gate.py`: Anti-stale base check.
-  - `bengali_check.py`: Bengali architectural comment checker.
-  - `arch_preservation_gate.py`: Ensures architectural invariants remain intact.
   - `generate_agents_md.py --check`: AGENTS.md single door constitution guard.
   - `audit_suite.py --pr`: Overall PR compliance audit.
   - `sprawl_guard.py --pr`: Detects unauthorized repository sprawl.
@@ -66,7 +64,6 @@ flowchart TD
   - `knip_ratchet_gate.py`: Dead frontend dependency detection.
   - `verify_frontend_build_contract.py`: Studio bundle contract check.
 * **Full Backend Suite Ratchet:** `full_suite_ratchet_gate.py` (prevents regression in test counts).
-* **Auto-Close Ghost PRs:** `auto_close_on_failure.py` (closes invalid agent claims).
 
 ---
 
