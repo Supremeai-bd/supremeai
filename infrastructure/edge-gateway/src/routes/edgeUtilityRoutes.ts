@@ -15,6 +15,7 @@ import {
   resolveUpstreamOrigin,
   safeEdgeFetch,
 } from '../lib/edgeRuntime';
+import { HEALTH_DEGRADED_LATENCY_MS, probeHealthEndpoint } from '../lib/healthProbe';
 import type { ApiDeps, ApiEnv } from '../types';
 
 interface ProbeSummary {
@@ -23,28 +24,20 @@ interface ProbeSummary {
   httpStatus: number;
 }
 
+// বাংলা মন্তব্য (#2230 A13): একক probe helper + একক threshold (আগে এখানে ২২০০ ms ছিল)।
 async function probeNode(fetchImpl: typeof fetch, url: string): Promise<ProbeSummary> {
-  const started = Date.now();
-  try {
-    const res = await fetchWithTimeout(
-      url,
-      { method: 'GET', headers: { Accept: 'application/json' } },
-      5000,
-      fetchImpl
-    );
-    const latencyMs = Date.now() - started;
-    return {
-      status: res.ok ? (latencyMs > 2200 ? 'degraded' : 'online') : 'degraded',
-      latencyMs,
-      httpStatus: res.status,
-    };
-  } catch {
-    return {
-      status: 'offline',
-      latencyMs: Date.now() - started,
-      httpStatus: 0,
-    };
-  }
+  const result = await probeHealthEndpoint(url, fetchImpl);
+  return {
+    status: !result.reachable
+      ? 'offline'
+      : result.ok
+        ? result.latencyMs > HEALTH_DEGRADED_LATENCY_MS
+          ? 'degraded'
+          : 'online'
+        : 'degraded',
+    latencyMs: result.latencyMs,
+    httpStatus: result.httpStatus,
+  };
 }
 
 export function createEdgeUtilityRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {

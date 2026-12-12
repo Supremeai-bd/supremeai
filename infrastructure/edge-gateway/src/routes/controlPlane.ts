@@ -5,7 +5,6 @@ import {
   resolveUpstreamOrigin,
   resolveMcpRpcUrl,
   resolveMcpTowerOrigin,
-  fetchWithTimeout,
   callMcpTowerRpc,
   authorizeAdminRequest,
 } from '../lib/edgeRuntime';
@@ -27,6 +26,7 @@ import {
 } from '../lib/githubPullActions';
 import { withAdminAudit, type AdminAuditContext } from '../lib/adminAudit';
 import { countPendingHitl, handleHitlViaGateway } from '../lib/controlPlaneHitl';
+import { HEALTH_DEGRADED_LATENCY_MS, probeHealthEndpoint } from '../lib/healthProbe';
 
 async function fetchGithubHead(
   env?: Record<string, string | undefined>,
@@ -41,60 +41,43 @@ async function probeServiceMesh(origin: string, env?: Record<string, string | un
 
   // বাংলা মন্তব্য: ControlCenterHealthMonitorView এবং McpHealthMonitorSnapshot-এর পূর্ণাঙ্গ কন্ট্রাক্ট অনুযায়ী হেলথ অবজেক্ট তৈরি করা হচ্ছে।
   const probe = async (id: string, name: string, provider: string, url: string) => {
-    const start = Date.now();
     const nowIso = new Date().toISOString();
-    try {
-      const res = await fetchWithTimeout(url, { method: 'GET' }, 5000);
-      const latencyMs = Date.now() - start;
-      const status = res.ok ? (latencyMs > 2500 ? 'degraded' : 'healthy') : 'degraded';
-      return {
-        id,
-        name,
-        displayName: name,
-        provider,
-        category: id === 'api' ? 'core' : id === 'mcp-tower' ? 'ai' : 'integration',
-        endpoint: url,
-        url,
-        status,
-        rawStatus: status,
-        source: 'http-probe',
-        httpStatus: res.status,
-        latencyMs,
-        p95LatencyMs: latencyMs,
-        cpuPercent: 5,
-        memoryMb: 192,
-        memoryPercent: 19,
-        consecutiveFailures: res.ok ? 0 : 1,
-        checkedAt: nowIso,
-        lastChecked: nowIso,
-        history: [{ ts: new Date().toLocaleTimeString(), latencyMs, cpuPercent: 5, memoryMb: 192, status }],
-      };
-    } catch (err: unknown) {
-      const latencyMs = Date.now() - start;
-      return {
-        id,
-        name,
-        displayName: name,
-        provider,
-        category: id === 'api' ? 'core' : id === 'mcp-tower' ? 'ai' : 'integration',
-        endpoint: url,
-        url,
-        status: 'unreachable',
-        rawStatus: 'unreachable',
-        source: 'http-probe',
-        httpStatus: 0,
-        latencyMs,
-        p95LatencyMs: latencyMs,
-        cpuPercent: 0,
-        memoryMb: 0,
-        memoryPercent: 0,
-        consecutiveFailures: 1,
-        errorMessage: err instanceof Error ? err.message : 'Probe unreachable',
-        checkedAt: nowIso,
-        lastChecked: nowIso,
-        history: [{ ts: new Date().toLocaleTimeString(), latencyMs, cpuPercent: 0, memoryMb: 0, status: 'unreachable' }],
-      };
-    }
+    const result = await probeHealthEndpoint(url);
+    const latencyMs = result.latencyMs;
+    const status = !result.reachable
+      ? 'unreachable'
+      : result.ok
+        ? latencyMs > HEALTH_DEGRADED_LATENCY_MS
+          ? 'degraded'
+          : 'healthy'
+        : 'degraded';
+    return {
+      id,
+      name,
+      displayName: name,
+      provider,
+      category: id === 'api' ? 'core' : id === 'mcp-tower' ? 'ai' : 'integration',
+      endpoint: url,
+      url,
+      status,
+      rawStatus: status,
+      source: 'http-probe',
+      httpStatus: result.httpStatus,
+      latencyMs,
+      p95LatencyMs: latencyMs,
+      // বাংলা মন্তব্য (#2230 A13): রিমোট সার্ভিসের CPU/মেমরি এজ থেকে মাপা যায় না — আগে বানানো সংখ্যা
+      // (5%, 192 MB, 19%) দেখাত; এখন সৎভাবে null (ক্লায়েন্ট `— (remote)` দেখায়)।
+      cpuPercent: null,
+      memoryMb: null,
+      memoryPercent: null,
+      consecutiveFailures: result.ok ? 0 : 1,
+      ...(result.error ? { errorMessage: result.error } : {}),
+      checkedAt: nowIso,
+      lastChecked: nowIso,
+      history: [
+        { ts: new Date().toLocaleTimeString(), latencyMs, cpuPercent: null, memoryMb: null, status },
+      ],
+    };
   };
 
   const services = await Promise.all([

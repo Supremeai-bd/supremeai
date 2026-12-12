@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import {
+  buildSupabaseEdgeHeaders,
   isRestrictedEdgeHost,
   resolveSupabaseAdmin,
   resolveUpstreamOrigin,
@@ -30,14 +31,10 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// বাংলা মন্তব্য (#2230 A5): নিজস্ব হেডার-নির্মাতা সরিয়ে একক helper-কে delegate — এখানে শুধু
+// রুটের Accept ডিফল্টটুকু যোগ হয়; opaque কী-র সিদ্ধান্ত (`Authorization` দেওয়া হবে কি না) এক জায়গায়।
 function sbHeaders(key: string, extra?: Record<string, string>): Record<string, string> {
-  return {
-    apikey: key,
-    Authorization: `Bearer ${key}`,
-    Accept: 'application/json',
-    'Content-Type': 'application/json',
-    ...(extra || {}),
-  };
+  return buildSupabaseEdgeHeaders(key, { Accept: 'application/json', ...(extra || {}) });
 }
 
 /**

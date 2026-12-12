@@ -20,7 +20,12 @@
  *          { severity, source, title, body?, dedupeKey? }
  */
 
-import { isRestrictedEdgeHost, jsonEdgeResponse, timingSafeEqualStrings } from './edgeRuntime';
+import {
+  buildSupabaseEdgeHeaders,
+  isRestrictedEdgeHost,
+  jsonEdgeResponse,
+  timingSafeEqualStrings,
+} from './edgeRuntime';
 import { resolveSupabaseAdmin } from './adminRealData';
 import { resolveCoreServiceToken } from './coreAdminBridge';
 
@@ -215,13 +220,10 @@ async function db(
   fetchImpl: typeof fetch
 ): Promise<{ ok: boolean; status: number; data: unknown }> {
   const cfg = resolveSupabaseAdmin(env)!;
-  const headers: Record<string, string> = {
-    apikey: cfg.key,
-    Authorization: `Bearer ${cfg.key}`,
+  const headers = buildSupabaseEdgeHeaders(cfg.key, {
     Accept: 'application/json',
-  };
-  if (init.body !== undefined) headers['Content-Type'] = 'application/json';
-  if (init.prefer) headers['Prefer'] = init.prefer;
+    ...(init.prefer ? { Prefer: init.prefer } : {}),
+  });
   const res = await timedFetch(fetchImpl, `${cfg.url}/rest/v1/${path}`, {
     method: init.method || 'GET',
     headers,
