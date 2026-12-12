@@ -368,13 +368,13 @@
   },
   "graph": {
     "modules": 1982,
-    "edges": 5386,
+    "edges": 5387,
     "edge_kinds": {
       "dispatch": 316,
       "dynamic": 7,
       "import": 4316,
       "shell": 24,
-      "string": 719,
+      "string": 720,
       "type_checking": 4
     }
   },

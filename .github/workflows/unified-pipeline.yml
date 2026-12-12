@@ -2079,11 +2079,8 @@ jobs:
           python scripts/ci/import_time_ratchet.py --self-test
           python scripts/ci/contract_fuzz_guard.py --self-test
 
-      - name: Owner Action Queue lint (issue 966 - unique ids, admin-only done)
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python scripts/ci/owner_action_queue_guard.py --self-test && python scripts/ci/owner_action_queue_guard.py --check
+      # বাংলা (governance fix L): Owner Action Queue (#966) lint PR-এর কোড নয়, live issue body পড়ে — তাই প্রতি
+      # PR-এ নয়; nightly `_nightly-hygiene.yml` → stale-mutex-এ দিনে একবার।
       - name: Detect runtime dependency changes
         if: github.event_name == 'pull_request' || github.event_name == 'push'
         id: runtime-locks
