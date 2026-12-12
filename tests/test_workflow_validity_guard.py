@@ -206,3 +206,32 @@ class TestDuplicateKeys:
         action = ("runs:\n  using: composite\n  steps:\n    - run: e\n      shell: bash\n"
                   "      shell: bash\n")
         assert "duplicate key 'shell'" in validate_composite("<a>", action)[0]
+
+
+class TestReusablePermissions:
+    """Rule 12 (#2193 first push): callee asking `checks: read` the caller never granted → startup_failure."""
+
+    CALLER = ("on: push\njobs:\n  ops:\n    uses: ./.github/workflows/_ops.yml\n"
+              "    permissions:\n      contents: write\n      pull-requests: write\n")
+
+    @staticmethod
+    def _callee(perms: str) -> str:
+        return f"on: workflow_call\njobs:\n  a:\n    runs-on: x\n    permissions:\n{perms}    steps:\n      - run: e\n"
+
+    def _check(self, callee_perms: str, caller: str | None = None) -> list[str]:
+        from workflow_validity_guard import check_reusable_permissions
+        return check_reusable_permissions({".github/workflows/ci.yml": caller or self.CALLER,
+                                           ".github/workflows/_ops.yml": self._callee(callee_perms)})
+
+    def test_scope_beyond_caller_grant_is_rejected(self):
+        problems = self._check("      contents: read\n      checks: read\n")
+        assert len(problems) == 1 and "checks: read" in problems[0] and "startup_failure" in problems[0]
+
+    def test_write_beyond_read_grant_is_rejected_and_subset_is_accepted(self):
+        caller = self.CALLER.replace("contents: write", "contents: read")
+        assert self._check("      contents: write\n", caller)
+        assert self._check("      contents: read\n      pull-requests: write\n") == []
+
+    def test_callers_without_explicit_grant_are_not_judged(self):
+        caller = "on: push\njobs:\n  ops:\n    uses: ./.github/workflows/_ops.yml\n"
+        assert self._check("      checks: write\n", caller) == []

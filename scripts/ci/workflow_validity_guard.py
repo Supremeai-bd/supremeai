@@ -24,6 +24,9 @@ Rules
     able to find it: when a job checks out ONLY into a sub-path
     (`actions/checkout` with `path:`), the step needs a `working-directory`
     (step, job or workflow default) or an explicit `cd`.
+12. (`--check`, cross-file) A local reusable workflow must not request more
+    `permissions` than its caller job grants. GitHub rejects the caller run
+    as `startup_failure` with zero jobs, so no check ever reports it.
 
 Why rule 11 exists
 ------------------
@@ -268,6 +271,47 @@ def validate(path: str, text: str) -> list[str]:
     return problems
 
 
+_RANK = {"none": 0, "read": 1, "write": 2}
+
+
+def _grants(block) -> dict | None:
+    """বাংলা: permissions block → {scope: rank}; `read-all`/`write-all` সব scope-এ; অন্য কিছু হলে None।"""
+    if isinstance(block, str) and block in ("read-all", "write-all"):
+        return {scope: _RANK[block[:-4]] for scope in VALID_SCOPES}
+    if isinstance(block, dict):
+        return {scope: _RANK.get(str(level), 0) for scope, level in block.items()}
+    return None
+
+
+def check_reusable_permissions(files: dict[str, str]) -> list[str]:
+    """Rule 12: `{"<.github/workflows/x.yml>": text}` — caller job-এর grant ছাড়িয়ে callee চাইলে problem।"""
+    problems: list[str] = []
+    docs = {}
+    for path, text in files.items():
+        try:
+            docs[path] = _load(text)
+        except yaml.YAMLError:
+            continue  # বাংলা: parse error per-file validate()-এই রিপোর্ট হয়
+    for path, doc in docs.items():
+        for name, job in ((doc or {}).get("jobs") or {}).items() if isinstance(doc, dict) else ():
+            uses = str(job.get("uses") or "") if isinstance(job, dict) else ""
+            granted = _grants(job.get("permissions", doc.get("permissions"))) if uses.startswith("./") else None
+            callee = docs.get(uses[2:]) if granted is not None else None
+            if not isinstance(callee, dict):
+                continue
+            blocks = [("workflow", callee.get("permissions"))] + [
+                (f"job {cj!r}", cjob.get("permissions"))
+                for cj, cjob in (callee.get("jobs") or {}).items() if isinstance(cjob, dict)]
+            for where, block in blocks:
+                for scope, rank in (_grants(block) or {}).items():
+                    if rank > granted.get(scope, 0):
+                        problems.append(
+                            f"{path}: job {name!r} calls {uses} whose {where} requests {scope}: "
+                            f"{block[scope] if isinstance(block, dict) else block} beyond the caller's grant — "
+                            "GitHub rejects the whole run (startup_failure, zero jobs)")
+    return problems
+
+
 def validate_composite(path: str, text: str) -> list[str]:
     """বাংলা: composite run-step-এ shell না থাকলে GitHub action-ই লোড করে না।"""
     try:
@@ -369,6 +413,14 @@ def main(argv: list[str]) -> int:
             problems.extend(validator(str(path), path.read_text(encoding="utf-8")))
         except OSError as exc:
             problems.append(f"{path}: cannot read: {exc}")
+
+    root = Path(__file__).resolve().parents[2]
+    workflows = {}
+    for path in targets:
+        if path.parent.name == "workflows" and path.is_file():
+            rel = path.resolve().relative_to(root).as_posix() if path.resolve().is_relative_to(root) else path.name
+            workflows[rel] = path.read_text(encoding="utf-8")
+    problems.extend(check_reusable_permissions(workflows))
 
     if problems:
         print(f"FAIL: {len(problems)} problem(s)")
