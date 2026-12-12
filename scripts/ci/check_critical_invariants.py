@@ -59,7 +59,9 @@ INVARIANTS: list[tuple[str, list[str], str]] = [
         "Production readiness schema gate — required-table registry",
     ),
     (
-        "core/health_policy.py",
+        # #2199 (R1-b batch 3): health_policy → core/health/ — marker-ও একই commit-এ
+        # সরল, কারণ ভঙ্গুর পথটা ফাইল নিজেই নয়, `db_failure_readiness` চিহ্নটা।
+        "core/health/health_policy.py",
         ["db_failure_readiness"],
         "Role-aware DB degradation policy (fail-closed on core in production)",
     ),

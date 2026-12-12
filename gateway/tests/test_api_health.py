@@ -16,7 +16,7 @@ class TestHealthEndpoint:
     @pytest.mark.unit
     async def test_health_returns_200_when_healthy(self, client):
         """Health endpoint returns 200 when all checks pass."""
-        from core.health_routes import HealthCheck, HealthResult, HealthStatus, _checks
+        from core.api.routes.health_routes import HealthCheck, HealthResult, HealthStatus, _checks
 
         dummy_check = HealthCheck(name="database", check_fn=lambda: True, critical=True)
         _checks.append(dummy_check)
@@ -24,10 +24,10 @@ class TestHealthEndpoint:
             # #468 TTL cache: a previous test's healthy outcome may still be
             # inside the 10s window — reset so the simulated failure runs the
             # real check path (failures are NEVER cached, see contract test).
-            from core.health_routes import reset_health_cache
+            from core.api.routes.health_routes import reset_health_cache
 
             reset_health_cache()
-            with patch("core.health_routes._run_check") as mock_check:
+            with patch("core.api.routes.health_routes._run_check") as mock_check:
                 mock_result = HealthResult(
                     name="database",
                     status=HealthStatus.HEALTHY,
@@ -52,7 +52,7 @@ class TestHealthEndpoint:
     # unhealthy outcomes are never cached.
     @pytest.fixture(autouse=True)
     def _reset_health_ttl_cache(self):
-        from core.health_routes import reset_health_cache
+        from core.api.routes.health_routes import reset_health_cache
 
         reset_health_cache()
         yield
@@ -61,7 +61,7 @@ class TestHealthEndpoint:
     @pytest.mark.unit
     async def test_health_returns_503_when_unhealthy(self, client):
         """Health endpoint returns 503 when critical check fails."""
-        from core.health_routes import HealthCheck, HealthResult, HealthStatus, _checks
+        from core.api.routes.health_routes import HealthCheck, HealthResult, HealthStatus, _checks
 
         # বাংলা মন্তব্য: httpx ASGITransport টেস্ট ক্লায়েন্ট lifespan startup
         # ট্রিগার করে না, তাই _checks registry খালি থাকে এবং mock করা
@@ -74,10 +74,10 @@ class TestHealthEndpoint:
             # TTL-উইন্ডোতে থাকতে পারে — রিসেট ছাড়া এই টেস্ট ক্যাশ-হিট (200,
             # cache_hit=true) পাবে এবং সত্য 503-পথ কখনোই চলবে না। 200-টেস্টের
             # মতোই টেস্ট-শুরুতেই রিসেট — কেবল finally-তে নয়।
-            from core.health_routes import reset_health_cache
+            from core.api.routes.health_routes import reset_health_cache
 
             reset_health_cache()
-            with patch("core.health_routes._run_check") as mock_check:
+            with patch("core.api.routes.health_routes._run_check") as mock_check:
                 mock_result = HealthResult(
                     name="database",
                     status=HealthStatus.UNHEALTHY,
@@ -97,7 +97,7 @@ class TestHealthEndpoint:
                 assert data["cache_hit"] is False
         finally:
             _checks.remove(dummy_check)
-            from core.health_routes import reset_health_cache as _rh
+            from core.api.routes.health_routes import reset_health_cache as _rh
 
             _rh()
 

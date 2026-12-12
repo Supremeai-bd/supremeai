@@ -7,7 +7,7 @@
 (২) rollback workflow-এর service-choice-এ runtime-সার্ভিস (core/brain) না-থাকায়
     পাইপলাইনের অটো-রোলব্যাক dispatch প্রতিবার invalid-choice-এ নীরব-ফেইল করত।
 সেই-সাথে release-attestation SSOT-প্রতিশ্রুতি (#1050/#1060) রক্ষায়
-core/health_routes.py-র inline env-চেইন-ফেরতও নিষিদ্ধ।
+core/api/routes/health_routes.py-র inline env-চেইন-ফেরতও নিষিদ্ধ।
 """
 
 from pathlib import Path
@@ -20,7 +20,8 @@ from workflow_split_support import unified_jobs  # noqa: E402 — unified umbrel
 DEPLOY = ROOT / ".github" / "workflows" / "_cd-deploy.yml"
 # বাংলা: rollback lane এখন reusable `_cd-rollback.yml` (`unified-pipeline.yml` → `cd-rollback` দিয়ে কল হয়)।
 ROLLBACK = ROOT / ".github" / "workflows" / "_cd-rollback.yml"
-HEALTH = ROOT / "core" / "health_routes.py"
+# #2199: health routes moved to core/api/routes/ with the other route modules
+HEALTH = ROOT / "core" / "api" / "routes" / "health_routes.py"
 
 
 def _load(path: Path) -> dict:

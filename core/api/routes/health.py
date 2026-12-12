@@ -229,7 +229,7 @@ async def deep_health_check(response: Response):
 async def readiness_check():
     """Kubernetes-style readiness probe.
 
-    Role-aware per the P1 DB degradation policy (``core/health_policy.py``,
+    Role-aware per the P1 DB degradation policy (``core/health/health_policy.py``,
     the same single source of truth ``core/app_builder.py`` uses for the
     canonical ``/health/ready``):
 
@@ -282,7 +282,7 @@ async def readiness_check():
             env = str(getattr(_settings, "env", "") or os.getenv("ENV", ""))
         except Exception:  # circular-import safety / very early boot
             env = os.getenv("ENV", "")
-        from core.health_policy import db_failure_readiness
+        from core.health.health_policy import db_failure_readiness
 
         serve_ready, reason = db_failure_readiness(role, env, degradation_requested)
         if not serve_ready:
