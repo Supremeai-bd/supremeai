@@ -123,6 +123,47 @@ def wake_pr_ci(repo: str, number: int, head_sha: str, *, api: Api, dry: bool = F
     return "rerun_full" if done is not None else "rerun_refused"
 
 
+VERIFY_JOB = "PR Verification"
+
+
+def green_pr_ci(repo: str, number: int, head_sha: str, *, api: Api) -> bool:
+    """বাংলা (২০২৬-১২-১২, owner: "fix না হওয়া PR আবার auto rank-এ আসে"): `hold:ci-failed` ছাড়ার একমাত্র প্রমাণ —
+    **এই head-এর** সর্বশেষ PR CI run সম্পূর্ণ, সবুজ, আর তার `PR Verification` job success।
+
+    আগে hold-এর স্মৃতি ছিল শুধু বর্তমান head-এর rollup: bot update-branch (merge main) নতুন head বানালে সেখানে কোনো
+    লাল check নেই (queue-event check-গুলো সবুজ) → fix ছাড়াই PR "সুস্থ" → rank → full CI → আবার লাল। CI-ই না চলা,
+    light-lane/AI-review-only run (Verification skipped) বা পড়া-ব্যর্থতা = প্রমাণ নেই (False)।"""
+    run = latest_pr_run(repo, head_sha, api=api, number=number)
+    if not run or run.get("status") != "completed" or run.get("conclusion") != "success":
+        return False
+    jobs = (api(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100") or {}).get("jobs") or []
+    return any(isinstance(j, dict) and j.get("name") == VERIFY_JOB and j.get("conclusion") == "success" for j in jobs)
+
+
+def dispatch_after_update(repo: str, number: int, old_head: str, *, api: Api, sleep: Callable[[float], None],
+                          polls: int = 8) -> str:
+    """বাংলা (২০২৬-১২-১২ মাপা, #2236): queue Rank-1 branch update করলে (update-branch) নতুন head-এ CI নিশ্চিত করো।
+
+    GITHUB_TOKEN-এর push কোনো workflow চালায় না, আর github-actions[bot]-এর synchronize-এ `PR Queue Events`
+    `action_required`-এ আটকে যায় — #2236-এর সবুজ run-এর মাঝখানে update হয়ে নতুন head-এ কোনো CI-ই হয়নি, PR
+    কারণ ছাড়াই Rank 1-এ বসে ছিল। এখন updater নিজেই নতুন head দেখামাত্র (head বদলের অপেক্ষা, সর্বোচ্চ `polls`)
+    PR-mode dispatch করে; সেই head-এ আগে থেকেই PR CI run থাকলে কিছু নয় (দ্বিগুণ নয়)। একই PR-এর পুরনো run
+    workflow concurrency-তে (`cancel-in-progress`) বাতিল হয় — বাসি head-এর merge job আর লাল হয় না।"""
+    head = ""
+    for attempt in range(max(1, polls)):
+        pr = api(f"repos/{repo}/pulls/{number}", check=False) or {}
+        head = str((pr.get("head") or {}).get("sha") or "")
+        if head and head != old_head:
+            break
+        if attempt + 1 < polls:
+            sleep(3)
+    if not head or head == old_head:
+        return "skip:head_unchanged"
+    if latest_pr_run(repo, head, api=api, number=number) is not None:
+        return "skip:already_running"
+    return dispatch_pr_ci(repo, number, api=api, expected_head=head)
+
+
 def context_notice(number: str, head: str, base: str, merge: str) -> str:
     return f"::notice title={CONTEXT_TITLE}::pr={number} head={head} base={base} merge={merge}"
 
@@ -142,3 +183,23 @@ def tested_base(repo: str, run: dict, jobs: list[dict], number: int, *, api: Api
         if match and int(match.group(1)) == number and match.group(2) == run.get("head_sha"):
             return match.group(3)
     return None
+
+
+def main(argv: list[str] | None = None) -> int:
+    """বাংলা: `--after-update <pr> --old-head <sha>` — workflow-এর update-branch step-এর পরে।"""
+    import argparse
+    import time
+
+    parser = argparse.ArgumentParser(description="Ensure PR CI on the new head after a queue branch update")
+    parser.add_argument("--repo", required=True)
+    parser.add_argument("--after-update", type=int, required=True, dest="pr")
+    parser.add_argument("--old-head", required=True)
+    args = parser.parse_args(argv)
+    from gh_transport import owner_api
+
+    print(f"PR #{args.pr} after update: {dispatch_after_update(args.repo, args.pr, args.old_head, api=owner_api, sleep=time.sleep)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

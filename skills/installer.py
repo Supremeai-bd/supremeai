@@ -10,10 +10,11 @@ from .registry import SkillRegistry
 _SKILL_NAME_PATTERN = re.compile(r"^[a-zA-Z0-9_-]+$")
 
 # P0 (Task 9-c2): runtime `pip install` allowlist. Dynamic skills may only pull
-# the dependencies actually used by the bundled skills/dynamic/* package
-# (httpx + beautifulsoup4/bs4 by web_scraper.py, pandas declared by the
-# marketplace seed for csv_exporter). Anything else is REJECTED — untrusted
-# dependency names must never be piped into a shell/pip unchecked.
+# the dependencies declared by the marketplace seeds (httpx + beautifulsoup4/bs4
+# for the web_scraper seed, pandas for csv_exporter). Anything else is REJECTED —
+# untrusted dependency names must never be piped into a shell/pip unchecked.
+# বাংলা মন্তব্য (#2230 A2): bundled skills/dynamic/* এখন stdlib-only — SSRF-অরক্ষিত
+# web_scraper.py কাটা হয়েছে, তাই httpx/bs4 আর বান্ডেলড প্যাকেজের নির্ভরতা নয়।
 ALLOWED_SKILL_DEPENDENCIES = frozenset(
     {
         "httpx",

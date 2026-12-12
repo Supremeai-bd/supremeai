@@ -17,10 +17,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess  # nosec B404 - static argv to trusted-main scripts only
 import sys
 from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import quote
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -57,8 +59,31 @@ def recovery_mode(repo: str, number: int, *, api: Any) -> bool:
     return bool(resolve_recovery_jobs(repo, branch, labels, api=api).get("recovery_mode"))
 
 
+def base_sync_only(repo: str, number: int, before: str, head_sha: str, *, api: Any) -> bool:
+    """বাংলা (২০২৬-১২-১২, owner: "fix না হওয়া PR আবার auto rank-এ আসে"): এই push কি শুধু base-sync?
+
+    update-branch/heal/"Update branch" বোতাম = merge commit, যার প্রথম parent আগের head (`before`) আর বাকি
+    parent-রা base branch-এরই অংশ — PR-এর নিজের কোড বদলায়নি। #2233/#2225-এ ঠিক এটাই হয়েছিল: bot merge-main
+    push-এর synchronize-এ hold:ci-failed মুছে লাল PR আবার rank পেল। অজানা/পড়া-ব্যর্থতা = False (আগের আচরণ:
+    author push ধরে hold সাফ) — নাহলে আসল fix push-এর PR চিরকাল আটকে যেত।"""
+    if not re.fullmatch(r"[0-9a-f]{40}", before or "") or not re.fullmatch(r"[0-9a-f]{40}", head_sha or ""):
+        return False
+    commit = api(f"repos/{repo}/commits/{head_sha}", check=False) or {}
+    parents = [str(p.get("sha") or "") for p in commit.get("parents") or [] if isinstance(p, dict)]
+    if len(parents) < 2 or parents[0] != before:
+        return False
+    base = str(((api(f"repos/{repo}/pulls/{number}", check=False) or {}).get("base") or {}).get("ref") or "")
+    if not base:
+        return False
+    for sha in parents[1:]:
+        cmp = api(f"repos/{repo}/compare/{sha}...{quote(base, safe='')}", check=False) or {}
+        if cmp.get("status") not in {"identical", "ahead"}:  # বাংলা: base ⊇ parent নয় = অন্য কিছু merge হয়েছে
+            return False
+    return True
+
+
 def triage(repo: str, number: int, head_sha: str, action: str, *, api: Any, precheck: Callable[..., dict],
-           parallel: bool = True, run: Runner = _run, dry: bool = False) -> dict:
+           parallel: bool = True, run: Runner = _run, dry: bool = False, before: str = "") -> dict:
     try:
         held = bool(precheck(repo, number).get("held"))
     except Exception as exc:
@@ -71,8 +96,11 @@ def triage(repo: str, number: int, head_sha: str, action: str, *, api: Any, prec
     else:
         if action == "synchronize":
             # বাংলা (PR অটোমেশন ধাপ ২): fix push-এ পুরোনো recovery hold সরে — আগে resolve-tier করত
+            # বাংলা (২০২৬-১২-১২): base-sync push (update-branch) fix নয় — শুধু conflict hold পুনর্যাচাই পায়,
+            # hold:ci-failed/needs-fix থাকে (fix ছাড়া লাল PR rank-এ ফেরে না)।
+            conflict_only = base_sync_only(repo, number, before, head_sha, api=api)
             run([sys.executable, str(HERE / "sync_pr_queue_labels.py"), "--clear-recovery-labels", str(number),
-                 "--repo", repo.split("/", 1)[-1]])
+                 "--repo", repo.split("/", 1)[-1], *(["--conflict-only"] if conflict_only else [])])
         verdict = queue_verdict(repo, number, parallel=parallel, run=run)
         reason = {0: "rank1", 3: "rank2_prerun", 1: "waiting"}.get(verdict, "error")
     if reason in {"waiting", "error"}:
@@ -87,13 +115,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pr", type=int, required=True)
     parser.add_argument("--head-sha", required=True)
     parser.add_argument("--action", default="")
+    parser.add_argument("--before", default="", help="synchronize-এর আগের head (base-sync শনাক্তকরণ)")
     args = parser.parse_args(argv)
     from gh_transport import owner_api
     from owner_approval import precheck
 
     parallel = os.environ.get("QUEUE_PARALLEL_CI", "on") != "off"
     result = triage(args.repo, args.pr, args.head_sha, args.action, api=owner_api, precheck=precheck,
-                    parallel=parallel)
+                    parallel=parallel, before=args.before)
     print(json.dumps(result))
     if result["action"] == "error":
         print(f"::error::PR #{args.pr}: queue evidence unavailable (verdict {result['verdict']}) — no CI dispatched.")
