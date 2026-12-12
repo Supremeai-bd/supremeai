@@ -1220,12 +1220,16 @@ jobs:
       # দেয়াল job-ceiling-এর **ভেতরে** নামায়: soft deadline-এ faulthandler ডাম্প
       # (আসল টেস্টের নাম), hard deadline-এ SIGKILL, আর /tmp/pr-battery-status.json
       # লেখে। বাজেট ৪৮০s — স্বাভাবিক রান মাপা ৯১–২২৫s, তাই নিরাপদ।
+      # বাংলা (#2220, মাপা ~৪০ run): ব্যাটারি ধীর নয় (৯৩–১৬৫s), কিন্তু ~১০% run-এ সেশন ঝুলে ৪৫৩s পর্যন্ত
+      # বসে থাকত, আর অপরাধীর নাম শুধু job log-এ। `--stall-seconds 150`: কোনো টেস্ট-ইভেন্ট ছাড়া ১৫০s
+      # (প্রতি-টেস্ট --timeout=90-এর উপরে; স্বাভাবিক রানে সর্বোচ্চ নীরবতা মাপা ~২৮s) হলেই ডাম্প + থামানো,
+      # আর `::error` annotation-এ চলমান টেস্টের নাম। কোনো টেস্ট বাদ/skip নয় — শুধু hang দ্রুত ধরা পড়ে।
       - name: Run Full Unit & Component Guard Battery
         if: matrix.shard == 'battery'
         run: |
           echo "Running the isolated GitHub Ubuntu verification battery (Priority 3)..."
           python scripts/ci/run_pytest_budgeted.py \
-            --budget-seconds 480 \
+            --budget-seconds 480 --stall-seconds 150 \
             --status-json /tmp/pr-battery-status.json \
             --coverage-json /tmp/pr-coverage.json -- \
             "@config/ci/pr-battery.args" -n auto --dist worksteal \
@@ -1329,7 +1333,7 @@ jobs:
           # বাংলা (#2139): এই লেনে coverage নেই, তাই job-ceiling ১৫ মিনিটেই একমাত্র
           # দেয়াল — deadline-guard সেটির ভেতরে রেখে হ্যাং-এর আসল টেস্টের নাম পাই।
           python scripts/ci/run_pytest_budgeted.py \
-            --budget-seconds 480 \
+            --budget-seconds 480 --stall-seconds 150 \
             --status-json /tmp/pr-battery-status.json -- \
             "@config/ci/pr-battery.args"
 

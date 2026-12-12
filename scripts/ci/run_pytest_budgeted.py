@@ -30,6 +30,12 @@ signal আর `pytest`-এর exit code একে মিশিয়ে দে�
         --status-json /tmp/pr-battery-status.json --coverage-json /tmp/pr-coverage.json \
         -- "@config/ci/pr-battery.args" -n auto --dist worksteal --cov=core ...
 
+৪. **stall** (`--stall-seconds`, #2220): `pytest_progress_beacon` plugin প্রতিটি
+   টেস্ট-ইভেন্টে একটা ফাইল ছোঁয়। এতক্ষণ কোনো ইভেন্ট না এলে (প্রতি-টেস্ট
+   `--timeout`-এর চেয়ে বেশি — তাই স্বাভাবিক রানে অসম্ভব) বাজেটের বাকি অপেক্ষা না
+   করেই ডাম্প + থামায় (outcome `stall-abort`), আর `::error` annotation-এ লেখে কোন
+   টেস্ট চলছিল / সব শেষ হয়ে teardown-এ আটকে কি না — job log পড়া না গেলেও কারণ দেখা যায়।
+
 Exit codes: pytest-এর নিজের কোড; deadline-এ থামালে 75 (EX_TEMPFAIL — "পরিবেশ,
 আসল টেস্ট-ব্যর্থতা নয়"), hard-kill-এ 76।
 """
@@ -47,8 +53,12 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+from pytest_progress_beacon import ENV_VAR as BEACON_ENV
+from pytest_progress_beacon import describe, read_beacon
+
 EXIT_DEADLINE_ABORT = 75  # sysexits.h EX_TEMPFAIL — "Retry later; not a test failure"
 EXIT_HARD_KILL = 76  # EX_PROTOCOL — "the process refused to end"
+BEACON_PLUGIN = "scripts.ci.pytest_progress_beacon"
 
 DEFAULT_STATUS_JSON = "/tmp/pr-battery-status.json"  # nosec B108 - এই পথটাই coverage-গেট পড়ে; র‍্যাপার ডেটা নয়
 
@@ -119,6 +129,13 @@ def main(argv: list[str] | None = None) -> int:
         help="এই ফাইল থাকা উচিত; অনুপস্থিত হলে status-এ coverage_written=false",
     )
     parser.add_argument(
+        "--stall-seconds",
+        type=float,
+        default=0.0,
+        help="এতক্ষণ কোনো টেস্ট-অগ্রগতি না হলে বাজেটের অপেক্ষা ছাড়াই ডাম্প+থামাও; "
+        "0 = বন্ধ। প্রতি-টেস্ট --timeout-এর চেয়ে বড় হতে হবে (#2220)",
+    )
+    parser.add_argument(
         "pytest_args",
         nargs=argparse.REMAINDER,
         help="`--` এর পরের সব pytest আর্গুমেন্ট অপরিবর্তিত পাস হয়",
@@ -140,6 +157,7 @@ def main(argv: list[str] | None = None) -> int:
         "pytest_exit": None,
         "coverage_json": args.coverage_json or None,
         "coverage_written": None,
+        "stall_seconds": args.stall_seconds or None,
         "command": [sys.executable, "-m", "pytest", *pytest_args],
     }
 
@@ -155,6 +173,19 @@ def main(argv: list[str] | None = None) -> int:
         flush=True,
     )
 
+    # বাংলা (#2220): stall-detector — beacon-plugin প্রতিটি টেস্ট-ইভেন্টে একটা ফাইল
+    # ছোঁয়; mtime না বদলালে অগ্রগতি থেমে আছে। প্রতি-টেস্ট --timeout (thread method)
+    # কাজ করলে worker নিজেই মরে আর ইভেন্ট আসে, তাই timeout-এর চেয়ে লম্বা নীরবতা
+    # = এমন hang যা pytest-timeout ধরতে পারেনি (GIL-আটকা C কল, teardown/worker-exit)।
+    env = dict(os.environ)
+    beacon_path = ""
+    if args.stall_seconds > 0:
+        beacon_path = args.status_json + ".beacon"
+        Path(beacon_path).unlink(missing_ok=True)
+        env[BEACON_ENV] = beacon_path
+        pytest_args = ["-p", BEACON_PLUGIN, *pytest_args]
+        status["command"] = [sys.executable, "-m", "pytest", *pytest_args]
+
     launcher = [sys.executable, "-m", "pytest", *pytest_args]
     # বাংলা: pytest শেষ হলে ওর exit code শেষ লাইনে — hard-kill-এর পরেও যেন আসল
     # কোড (0/1/2/5) হারিয়ে না যায়; 75/76 শুধু "আমরা থামিয়েছি" বোঝায়।
@@ -166,9 +197,15 @@ def main(argv: list[str] | None = None) -> int:
     proc = subprocess.Popen(  # nosec B603 - sh শুধু exit code রেকর্ড করে; args shlex.quote করা
         ["/bin/sh", "-c", shell] if pytest_args else launcher,
         start_new_session=True,  # নিজের process group → একই সাথে worker-দেরও signal
+        env=env,
     )
     pgid = os.getpgid(proc.pid)
     soft_sent = False
+    halt_reason: str | None = None
+    hard_at = plan.hard
+    last_progress = started
+    beacon_mtime: int | None = None
+    max_gap = 0.0  # বাংলা: সবচেয়ে লম্বা নীরবতা — stall-সীমা ক্যালিব্রেট করার মাপ
     outcome = "clean"
     exit_code: int | None = None
 
@@ -178,17 +215,40 @@ def main(argv: list[str] | None = None) -> int:
             if rc is not None:
                 exit_code = rc
                 break
-            elapsed = time.monotonic() - started
-            if not soft_sent and plan.soft is not None and elapsed >= plan.soft:
+            now = time.monotonic()
+            elapsed = now - started
+            if beacon_path:
+                try:
+                    mtime: int | None = os.stat(beacon_path).st_mtime_ns
+                except OSError:
+                    mtime = None
+                if mtime != beacon_mtime:
+                    max_gap = max(max_gap, now - last_progress)
+                    beacon_mtime, last_progress = mtime, now
+            over_budget = plan.soft is not None and elapsed >= plan.soft
+            stalled = args.stall_seconds > 0 and now - last_progress >= args.stall_seconds
+            if not soft_sent and (over_budget or stalled):
                 soft_sent = True
-                print(
-                    f"\n::warning::budget-guard: {elapsed:.0f}s এ সেশন এখনো শেষ নয় "
-                    f"(স্বাভাবিক রান ৯১–২২৫s) — faulthandler ডাম্প নিচ্ছি; "
-                    f"নিচের traceback-এ যে টেস্ট দেখা যাবে সেটাই অপরাধী।",
-                    flush=True,
-                )
+                halt_reason = "deadline" if over_budget else "stall"
+                where = describe(read_beacon(beacon_path)) if beacon_path else "(no progress beacon)"
+                if halt_reason == "stall":
+                    # বাংলা: ডাম্পের পর শুধু grace — বাকি বাজেট আর পোড়াই না
+                    hard_at = min(plan.hard, elapsed + plan.grace)
+                    print(
+                        f"\n::error title=Battery stalled::budget-guard: {now - last_progress:.0f}s ধরে "
+                        f"কোনো টেস্ট-অগ্রগতি নেই (elapsed {elapsed:.0f}s, stall-সীমা "
+                        f"{args.stall_seconds:.0f}s) — faulthandler ডাম্প নিয়ে থামাচ্ছি। {where}",
+                        flush=True,
+                    )
+                else:
+                    print(
+                        f"\n::error title=Battery over budget::budget-guard: {elapsed:.0f}s এ সেশন "
+                        f"এখনো শেষ নয় (স্বাভাবিক রান ৯১–২২৫s) — faulthandler ডাম্প নিচ্ছি; "
+                        f"নিচের traceback-এ যে টেস্ট দেখা যাবে সেটাই অপরাধী। {where}",
+                        flush=True,
+                    )
                 _send(pgid, signal.SIGABRT)
-            if elapsed >= plan.hard:
+            if elapsed >= hard_at:
                 outcome = "hard-kill" if soft_sent else "deadline-abort"
                 # বাংলা: hard deadline = pytest নিজে শেষ হতে পারেনি (দুর্বল assertion
                 # নয়), তাই exit code 75/76-ই রাখি — ১ হলে ল্যান্ডিং-লজিক একে
@@ -233,7 +293,7 @@ def main(argv: list[str] | None = None) -> int:
         exit_code = observed
     if exit_code is not None and exit_code < 0:
         # signal-এ মৃত্যু (যেমন আমাদেরই পাঠানো SIGABRT): pytest-কোডে রূপান্তর
-        outcome = "deadline-abort"
+        outcome = "stall-abort" if halt_reason == "stall" else "deadline-abort"
         exit_code = EXIT_DEADLINE_ABORT
     if exit_code is not None and exit_code != EXIT_DEADLINE_ABORT:
         # বাংলা: pytest নিজে শেষ করেছে → সৎ (সবুজ বা লাল) ফল। আমরা থামিয়েছি
@@ -247,8 +307,14 @@ def main(argv: list[str] | None = None) -> int:
             "pytest_exit": exit_code,
             "elapsed_seconds": round(elapsed, 1),
             "finished_at": _now(),
+            "halt_reason": halt_reason,
         }
     )
+    if beacon_path:
+        status["max_progress_gap_seconds"] = round(max(max_gap, time.monotonic() - last_progress), 1)
+        status["progress"] = read_beacon(beacon_path)
+        if halt_reason:
+            status["where"] = describe(status["progress"])
     if args.coverage_json:
         status["coverage_written"] = Path(args.coverage_json).is_file()
     _write_status(args.status_json, status)
@@ -256,7 +322,8 @@ def main(argv: list[str] | None = None) -> int:
     if outcome != "clean":
         print(
             f"\nbudget-guard: outcome={outcome} elapsed={elapsed:.0f}s "
-            f"exit={exit_code} status={args.status_json}",
+            f"exit={exit_code} status={args.status_json}"
+            + (f" · {status['where']}" if status.get("where") else ""),
             flush=True,
         )
     return int(exit_code if exit_code is not None else EXIT_HARD_KILL)
