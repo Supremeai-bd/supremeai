@@ -1,7 +1,7 @@
 /**
- * বাংলা মন্তব্য: অটোনোমাস এজেন্টের নতুন ফ্রন্টি\u09dfার টুলসমূহের একক উৎস (Single Source of Logic)।
+ * বাংলা মন্তব্য: অটোনোমাস এজেন্টের নতুন ফ্রন্টিয়ার টুলসমূহের একক উৎস (Single Source of Logic)।
  * Cloudflare Pages Edge (`functions/api/agent/execute.ts`) এবং Node Studio (`src/server/routes/agentExecute.ts`)
- * উভ\u09df রানটাইম হুবহু এই একই ইমপ্লিমেন্টেশন ব্যবহার করে — কোনো কোড ডুপ্লিকেশন নেই।
+ * উভয় রানটাইম হুবহু এই একই ইমপ্লিমেন্টেশন ব্যবহার করে — কোনো কোড ডুপ্লিকেশন নেই।
  */
 
 import { isProtectedWorkspaceFile } from './edgeRuntime';
@@ -325,7 +325,7 @@ export function executeGenerateImageTool(params: ImageToolParams): Record<string
 }
 
 /**
- * 4. `save_user_memory` — দীর্ঘমে\u09dfাদী ক্রস-সেশন ইউজার প্রেফারেন্স ও ফ্যাক্ট সংরক্ষণ।
+ * 4. `save_user_memory` — দীর্ঘমেয়াদী ক্রস-সেশন ইউজার প্রেফারেন্স ও ফ্যাক্ট সংরক্ষণ।
  */
 export function executeSaveUserMemoryTool(params: {
   actions: AgentToolAction[];
@@ -365,7 +365,7 @@ export function executeSaveUserMemoryTool(params: {
 
 /**
  * 5. `invoke_mcp_tool` — SSRF-সুরক্ষিত Personal MCP Gateway / বাহ্যিক MCP সার্ভার ব্রিজ।
- * রিড-ওনলি কল সরাসরি চলে; রাইট/বাহ্যিক অ্যাকশনের জন্য `TaskApprovalCard` HITL অনুমোদন চা\u09df।
+ * রিড-ওনলি কল সরাসরি চলে; রাইট/বাহ্যিক অ্যাকশনের জন্য `TaskApprovalCard` HITL অনুমোদন চায়।
  */
 export async function executeInvokeMcpTool(params: {
   actions: AgentToolAction[];
