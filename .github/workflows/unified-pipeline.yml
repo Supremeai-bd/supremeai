@@ -318,8 +318,11 @@ jobs:
       # সন্দেহ/প্রমাণ-ঘাটতি = full CI। landing guard একই প্রমাণ স্বাধীনভাবে আবার যাচাই করে (trusted main)।
       - name: Tier 1 — Base-refresh reuse gate (path-aware; full CI unless provably disjoint)
         id: base-refresh
+        # বাংলা (governance fix C): mirror-bot PR (`mirror/*` branch) প্রথম run-এও — trusted `decide()` শুধু তখনই
+        # reuse দেয় যখন PR-এর প্রতিটি path `public-mirror/`-এ (branch নাম কেবল চেষ্টা করার সংকেত, প্রমাণ নয়)।
         if: >-
-          github.event_name == 'pull_request' && github.event.action == 'synchronize' &&
+          github.event_name == 'pull_request' &&
+          (github.event.action == 'synchronize' || startsWith(github.event.pull_request.head.ref, 'mirror/')) &&
           steps.queue-check.outputs.eligible == 'true' && steps.recovery-gate.outputs.recovery_mode != 'true'
         env:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || github.token }}
@@ -600,7 +603,11 @@ jobs:
 
 
   fatal-gate:
-    if: github.event_name != 'pull_request' || needs.resolve-execution-tier.outputs.queue_eligible == 'true'
+    # বাংলা (governance fix A, ২০২৬-১২-০৭): এই সস্তা (~২-৩ মিনিট, LLM/secret ছাড়া) প্রথম ঢেউ এখন প্রতিটি PR push-এ
+    # চলে — Rank-1 না হলেও। আগে WAITING PR-এ কোনো আসল check চলত না (৮৮-এর ৫৮টি skipped), syntax/budget ভুল ধরা
+    # পড়ত শুধু Rank-1 হওয়ার পর। ভারী battery, guardian-এর semantic LLM preflight ও landing আগের মতো শুধু Rank-1-এ
+    # (guardian-preflight এখনো queue_eligible-এ বাঁধা, তাই fast-gate/runtime/CodeQL/governance WAITING-এ skip থাকে)।
+    # WAITING-এর সংকেত অপরিবর্তিত: `PR Verification` skipped (queue_eligible != 'false')।
     name: "Tier 1: Cheap fatal syntax & workflow checks"
     needs: [resolve-execution-tier]
     runs-on: ubuntu-24.04
@@ -708,6 +715,12 @@ jobs:
           # বাংলা মন্তব্য: একই basename-এর test modules আলাদা pytest process-এ চালাই।
           pytest -q scripts/ci/test_apply_cross_repo_patch.py tests/test_render_trigger_deploy_contract.py
           python scripts/ops/wiring_atlas.py --check
+
+      # বাংলা (governance fix C): reuse/mirror lane-এ Heavy battery skipped — `public-mirror/`-এর বিষয়বস্তু পড়া
+      # সস্তা test-গুলো (LFS-নিষেধ, tool-name drift, sync নিয়ম) এখানে চলে।
+      - name: Mirror-content tests (reuse lane)
+        if: needs.resolve-execution-tier.outputs.reuse_mode == 'true'
+        run: pytest -q tests/test_guard_mirror.py tests/test_tower_tool_name_drift.py tests/ci/test_public_mirror_sync.py
 
       # Core and Gateway changes can break satellite contracts without touching
       # vscode/. This check is read-only; there is no in-tree extension to build.
@@ -1663,15 +1676,14 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-      # বাংলা (#2110 → ধাপ ২, মাপা ২০২৬-১২-১১ PR #2185): নিচের "Release the owner-review
-      # hold" ধাপে `apply_label.py remove` যে API-তে লেখে সেটি GitHub-এ "issues"
-      # scope-এর অধীন (প্রতিটি GitHub REST পাথে `/issues/` সেগমেন্ট আছে), অথচ এই জবে
-      # `issues: write` ছিল না ⇒ 403 ⇒ step লাল ⇒ "Merge Verified PR" লাল ⇒ PR-এ
-      # `hold:ci-failed`। (পাথটা এখানে হুবহু লিখছি না — #2110-এর invariant টেস্ট
-      # workflow-এ ওই পাঠ দেখলেই inline writer ভাবে, আর সেটাই সঠিক নীতি।)
-      # অর্থাৎ ঠিক যে 403-টাকে #2110 দৃশ্যমান করল, সেটাই পরের জবে রয়ে গিয়েছিল।
-      # অন্য যে জবগুলোতে একই writer কাজ করে (recovery-restore-rank, owner-review-hold)
-      # সেখানে `issues: write` আছে — এখানেই শুধু বাদ পড়েছিল।
+      # বাংলা (#2185, মাপা ২০২৬-১২-১১): আসল বাগটা permission নয়, working-directory ছিল —
+      # `Release the owner-review hold` step-এ সেটা বাদ থাকায় python `exit 2` পেয়েছিল
+      # (ফাইল নেই), তাই "Merge Verified PR" লাল হয়ে PR-এ hold:ci-failed বসাত।
+      # `issues: write` এখানে আছে কারণ #2110-এর canonical writer-এর প্রতিটি sibling
+      # call-site (resolve-execution-tier, owner-review-hold, recovery-*) দুটোই ঘোষণা
+      # করে, আর #2142-তে মাপা হয়েছিল শুধু `issues: write`-এ fallback token 403 পায়।
+      # দৃশ্যমান অসঙ্গতি (মাপা, খোলা): owner-hold গার্ড এই scope-যোগকে admin-critical
+      # ধরে owner approval চায়, অথচ writer-এর জন্য scope-টা আগেই দরকার ছিল।
       issues: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5

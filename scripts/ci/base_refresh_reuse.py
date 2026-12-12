@@ -47,6 +47,9 @@ MAX_PR_FILES = 100
 MAX_MAIN_FILES = 150
 MAX_CONTENT_READS = 200
 MAX_RUNS_SCANNED = 10
+#: বাংলা (governance fix C, ২০২৬-১২-০৭): supremeai-public-এর হুবহু কপি — মনোরেপোর কোনো কোড/PR battery এটা চালায়
+#: না (পাবলিক রিপোর নিজস্ব CI আগেই যাচাই করেছে)। শুধু এই ফোল্ডার ছোঁয়া PR-এ Heavy battery + CodeQL অর্থহীন খরচ।
+MIRROR_PREFIX = "public-mirror/"
 
 #: বাংলা: Δmain এগুলো ছুঁলে PR-এর পরীক্ষা পুরনো ধরা হয় — dependency/runtime, CI-guard কোড, test infra, config।
 SHARED_PREFIXES = (
@@ -245,15 +248,29 @@ def _content(repo: str, path: str, ref: str, api: Api) -> str | None:
         return ""  # বাংলা: binary — import/reference বহন করে না; path-overlap আগেই যাচাই হয়েছে
 
 
+def mirror_only(files: list[dict], changed_files: int) -> bool:
+    """বাংলা: PR-এর *প্রতিটি* path (rename-এর পুরনো নামসহ) `public-mirror/`-এর ভেতরে, আর compare-এর তালিকা
+    PR-এর `changed_files`-এর সমান (কাটা তালিকা দিয়ে কখনো প্রমাণ নয়)। খালি PR mirror নয়।"""
+    return bool(files) and len(files) == changed_files and all(p.startswith(MIRROR_PREFIX) for p in _paths(files))
+
+
 def decide(repo: str, number: int, head_sha: str, base_sha: str, *, api: Api) -> dict:
     """বাংলা: {"reuse": bool, "reason": str, ...}। যেকোনো প্রমাণ-ঘাটতি = reuse False।"""
     try:
         pr = api(f"repos/{repo}/pulls/{number}")
         if (pr.get("head") or {}).get("sha") != head_sha or (pr.get("base") or {}).get("sha") != base_sha:
             return {"reuse": False, "reason": "candidate_not_current"}
-        if not isinstance(pr.get("changed_files"), int) or pr["changed_files"] > MAX_PR_FILES:
+        changed = pr.get("changed_files")
+        pr_now: list[dict] | None = None
+        if isinstance(changed, int) and 0 < changed < COMPARE_FILE_CAP:
+            # বাংলা (fix C): mirror-only PR — আগের সবুজ run লাগে না; landing guard একই প্রমাণ আবার নেয়।
+            pr_now = _compare(repo, base_sha, head_sha, api)
+            if mirror_only(pr_now, changed):
+                return {"reuse": True, "reason": "mirror_only", "files": changed}
+        if not isinstance(changed, int) or changed > MAX_PR_FILES:
             return {"reuse": False, "reason": "pr_too_large_to_prove"}
-        pr_now = _compare(repo, base_sha, head_sha, api)
+        if pr_now is None:
+            pr_now = _compare(repo, base_sha, head_sha, api)
         now = patch_print(pr_now)
         source, seen = None, False
         # বাংলা: branch পুনঃব্যবহৃত হতে পারে (#2057 → #2062 একই branch) — সবচেয়ে নতুন সবুজ run নয়, বরং

@@ -298,8 +298,11 @@ if '--check-pr' in args:
     else:
         assert output.read_text().strip() == f"eligible={eligible}"
         if eligible == "false": assert "WAITING — not verified" in summary.read_text()
-    for name in ("guardian-preflight", "fatal-gate"):
-        assert "outputs.queue_eligible == 'true'" in JOBS[name]["if"]
+    assert "outputs.queue_eligible == 'true'" in JOBS["guardian-preflight"]["if"]
+    # বাংলা (governance fix A): সস্তা fatal-gate প্রতিটি PR-এ চলে; ভারী job-গুলো guardian-এর মাধ্যমে Rank-1-এ বাঁধা।
+    assert "if" not in JOBS["fatal-gate"]
+    for name in ("fast-gate", "runtime-readiness", "codeql", "edge-gateway-gate", "syntax-and-governance-gate"):
+        assert "guardian-preflight" in JOBS[name]["needs"] and "always()" not in str(JOBS[name].get("if", "")), name
     assert "outputs.queue_eligible != 'false'" in JOBS["verify-pr"]["if"]
     assert "needs.verify-pr.result == 'success'" in JOBS["ai-evaluate-and-approve"]["if"]
 
