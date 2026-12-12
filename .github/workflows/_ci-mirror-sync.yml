@@ -172,9 +172,11 @@ jobs:
     name: "🧠 Collective AI Knowledge Exchange (PR & Cross-AI Sync)"
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # বাংলা (#2220 অডিট): main push থেকে বাদ — push-এ এটা merged PR-এর knowledge শুধু `--dry-run` যাচাই করত
+    # ("nothing is stored, reviewed, or approved"); merge-এর পরে লাল হলেও কেউ কিছু করত না, প্রতি push-এ ~২০s।
+    # স্পষ্ট input দিয়ে manual dispatch-এ যাচাই আগের মতোই।
     if: >-
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'workflow_dispatch' && (inputs.ai_knowledge_json != '' || inputs.ai_knowledge_issue != ''))
+      github.event_name == 'workflow_dispatch' && (inputs.ai_knowledge_json != '' || inputs.ai_knowledge_issue != '')
     permissions:
       contents: read
       issues: read
