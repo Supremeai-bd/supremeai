@@ -10,12 +10,16 @@ importer) কাটার সময় তিনটি জিনিস প্র
 ৩. `core/skills/__init__.py`-এর alias-এর কারণে `skills.dynamic.X` import ক্রমভেদে
    `core/skills/dynamic/X.py` (shim) অথবা root `skills/dynamic/X.py`-এ যায়; shim-এ
    `from … import *` নিজেকেই import করে বলে `run` থাকে না — entrypoint ভাঙে।
+৪. একই বাগ `core/skills/**`-এর আরও তিনটি anchor shim-এ ছিল (`marketplace`,
+   `sandbox/executor`, `registry/package_manager`): `core.skills` আগে ইমপোর্ট হলে
+   shim-এ কোনো public নাম থাকত না।
 
-এই গার্ড তিনটি শর্ত পিন করে: (ক) প্রতিটি `module:callable` entrypoint-এর মডিউল
+এই গার্ড চারটি শর্ত পিন করে: (ক) প্রতিটি `module:callable` entrypoint-এর মডিউল
 ডিস্কে থাকতে হবে, (খ) `skills/dynamic/**`-এর যে মডিউল HTTP ক্লায়েন্ট আমদানি করে
 তাকে `is_safe_url` / `is_safe_url_resolved` / `_is_safe_to_fetch` গেট উল্লেখ
 করতে হবে, (গ) ডিস্কে থাকা প্রতিটি candidate মডিউলে callable-টি top-level-এ থাকতে
-হবে। ফাইল-নাম ধাঁচের entrypoint (`core_doc_summarizer.py`) এই গার্ডের বাইরে।
+হবে, (ঘ) `core/skills/**`-এর কোনো ফাইল নিজের canonical ডটেড নামে absolute import
+করতে পারবে না। ফাইল-নাম ধাঁচের entrypoint (`core_doc_summarizer.py`) এই গার্ডের বাইরে।
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 MANIFESTS = ROOT / "core" / "skills" / "manifests"
 DYNAMIC_SKILLS = ROOT / "skills" / "dynamic"
+CORE_SKILLS = ROOT / "core" / "skills"
 
 # বাংলা: যেসব মডিউল নাম আউটবাউন্ড HTTP রিকোয়েস্ট করতে পারে।
 _HTTP_CLIENTS = frozenset({"httpx", "requests", "aiohttp", "urllib", "urllib3", "pycurl"})
@@ -131,4 +136,35 @@ def test_dynamic_skills_with_http_client_use_ssrf_gate() -> None:
     assert not offenders, (
         "SSRF গেট ছাড়া আউটবাউন্ড HTTP ব্যবহারকারী ডায়নামিক স্কিল: "
         f"{offenders} — `is_safe_url` + resolved-IP যাচাই যোগ করুন"
+    )
+
+
+def test_no_self_import_under_core_skills() -> None:
+    """`core/skills/**`-এর কোনো ফাইল নিজের canonical নামে absolute import করতে পারবে না।
+
+    বাংলা: `skills` ও `core.skills` একই প্যাকেজ-অবজেক্ট, তাই `core/skills/a/b.py`-এ
+    `from skills.a.b import *` (বা `import skills.a.b`) নিজেকেই import করে — `core.skills`
+    আগে ইমপোর্ট হলে shim-এ কোনো public নাম থাকে না, root `skills` আগে হলে থাকে।
+    canonical ফাইল পথ ধরে লোড করতে হবে (`_load_root_skill_module`)।
+    """
+    offenders: list[str] = []
+    for path in sorted(CORE_SKILLS.rglob("*.py")):
+        canonical = "skills." + "/".join(
+            path.relative_to(CORE_SKILLS).with_suffix("").parts
+        )
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            self_import = (
+                isinstance(node, ast.ImportFrom)
+                and node.level == 0
+                and node.module == canonical
+            ) or (
+                isinstance(node, ast.Import)
+                and any(alias.name == canonical for alias in node.names)
+            )
+            if self_import:
+                offenders.append(f"{path.relative_to(ROOT)}:{node.lineno}")
+    assert not offenders, (
+        "নিজেকে import করা shim (import ক্রমভেদে ভাঙে): "
+        f"{offenders} — `_load_root_skill_module` দিয়ে canonical ফাইল লোড করুন"
     )
