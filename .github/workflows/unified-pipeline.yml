@@ -2329,7 +2329,7 @@ jobs:
             render-heavy-gate-emergency, local-failure-cloud-rerun, cancel-on-tier1-fail,
             sync-needs-fix-on-heavy-fail, verify-pr, ai-evaluate-and-approve, owner-review-hold,
             rank-landing-gate, merge-verified-pr, required-checks-bridge, ci-queue-ops, ai-pr-review, recovery-restore-rank, codeql, cd-deploy, cd-rollback,
-            edge-gateway-gate, syntax-and-governance-gate, ci-mirror-sync]
+            edge-gateway-gate, syntax-and-governance-gate, ci-mirror-sync, sle-receipt]
     # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
