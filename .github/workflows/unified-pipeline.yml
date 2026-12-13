@@ -2681,9 +2681,7 @@ jobs:
   ci-queue-ops:
     name: "CI · PR queue ops"
     # বাংলা: main-push PR queue refresh (Rank-1 update, recovery, consolidation) and Rank-1 queue advance — `_ci-queue-ops.yml`-এ (reusable, একই রান)।
-    # Main-only: queue housekeeping after merge/main events; PR verification runs separately.
-    if: needs.resolve-execution-tier.outputs.is_pr != 'true'
-    needs: [resolve-execution-tier]
+    # Internal jobs already gate to push-main/schedule/repo_dispatch (never PR CI workflow_dispatch).
     uses: ./.github/workflows/_ci-queue-ops.yml
     permissions:
       contents: write
