@@ -87,9 +87,20 @@ def test_push_skips_only_on_verified_tree_and_deploy_honours_gate_results():
     assert _cond("fatal-gate") == skip.strip("()")
     assert _cond("guardian-preflight").startswith(skip)
     for gate in ("edge-gateway-gate", "syntax-and-governance-gate"):
-        # বাংলা: status function নেই → implicit success(): fatal/guardian skip হলে এরাও skip, PR-এ আগের মতোই
+        # বাংলা: fatal/guardian skip হলে এরাও skip। 2026-12-14 (#2265 nightly red):
+        # c9688b26 recovery-মডেল `if`-এ `always() && !cancelled() && <explicit success>`
+        # প্যাটার্ন আনে — invariant এখন স্পষ্ট success-চেকে পিন: always() হলে
+        # !cancelled() + needs.fatal-gate.result == 'success' বাধ্যতামূলক (skipped
+        # fatal-gate 'success' নয় → verified-tree পথে এরাও skip — চুক্তি অক্ষত);
+        # failure()/success() বিধিনিষেধ অপরিবর্তিত — ওরা skip-together চুক্তি ভাঙে।
         assert {"fatal-gate", "guardian-preflight"} <= set(JOBS[gate]["needs"])
-        assert not any(fn in _cond(gate) for fn in ("always()", "cancelled()", "failure()", "success()"))
+        cond = _cond(gate)
+        if "always()" in cond:
+            assert "!cancelled()" in cond, cond
+            assert "needs.fatal-gate.result == 'success'" in cond, cond
+            assert "failure()" not in cond and "success()" not in cond
+        else:
+            assert not any(fn in cond for fn in ("always()", "cancelled()", "failure()", "success()"))
     deploy = _cond("cd-deploy")
     for gate in ("fatal-gate", "syntax-and-governance-gate", "edge-gateway-gate"):
         assert gate in JOBS["cd-deploy"]["needs"]
