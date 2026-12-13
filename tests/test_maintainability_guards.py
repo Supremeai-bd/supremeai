@@ -136,10 +136,12 @@ def test_line_budget_covers_the_real_hotspots() -> None:
         # ও bridge.tools.ts (রিস্ট্রাকচার) আর নেই; #1919 frontend_compat স্প্লিটের
         # পর বর্তমান প্রকৃত শীর্ষ-বাল্কার (wc -l, ট্র্যাকড, টেস্ট/পাবলিক-মিরর/
         # মাইগ্রেশন বাদ) অনুযায়ী পিন।
+        # 2026-12-14 (#2265): chat_completion flat-ফাইল #2202 (E1)-এ প্যাকেজে গেছে —
+        # আসল hotspot এখন প্যাকেজের engine module core.py (মাপা 1,118 L)।
         "gateway/service/app.py",
         "scripts/ci/architecture_gap_guardian.py",
         "core/database/supabase_client.py",
-        "gateway/service/chat_completion.py",
+        "gateway/service/chat_completion/core.py",
         "infrastructure/mcp-control-plane/src/http_server.ts",
     }
     assert hotspots.issubset(set(lbg.BUDGETS)), "a real hotspot lost its shrink-only budget"
