@@ -2323,7 +2323,7 @@ jobs:
           case "$vis" in public|private) ;; *) vis=private ;; esac
           extra=()
           if python3 scripts/ci/sle_ledger.py --help 2>&1 | grep -q -- '--run-id'; then
-            extra+=(--run-id "${GITHUB_RUN_ID}" --pr-number "${PR_NUMBER:-}" --is-pr "${IS_PR:-}" --queue-eligible "${QUEUE_ELIGIBLE:-}" --head-sha "${GITHUB_SHA}")
+            extra+=(--run-id "${GITHUB_RUN_ID}" --run-attempt "${GITHUB_RUN_ATTEMPT}" --pr-number "${PR_NUMBER:-}" --is-pr "${IS_PR:-}" --queue-eligible "${QUEUE_ELIGIBLE:-}" --head-sha "${GITHUB_SHA}")
           fi
           python3 scripts/ci/sle_ledger.py \
             --jobs-json /tmp/sle_jobs.json \
