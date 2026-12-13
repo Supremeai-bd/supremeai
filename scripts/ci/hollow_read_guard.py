@@ -484,9 +484,19 @@ def run_live_probe(fetch, owner: str = "Supremeai-bd", repo: str = "supremeai") 
 
     hollow = [f for f in findings if f.get("verdict") == "HOLLOW"]
     auth_gated = [f for f in findings if f.get("verdict") == "AUTH_GATED"]
-    # HOLLOW stays the only red verdict. AUTH_GATED is an honest configuration
-    # state (2026-11 RBAC rollout): visible, loud, but not a false hollow.
-    verdict = "HOLLOW_DETECTED" if hollow else ("AUTH_GATED" if auth_gated else "CLEAN")
+    unreadable = [f for f in findings if f.get("verdict") == "UNREADABLE"]
+    # বাংলা (২০২৬-১২-১২, আসল বাগ): আগে HOLLOW না থাকলেই verdict=CLEAN হতো — এমনকি
+    # যখন *সব* plane UNREADABLE (Tower-এ পৌঁছানোই যায়নি, যেমন SSE কানেকশন কাটা বা
+    # টোকেন ছাড়া)। ফল: গার্ড সবুজ দেখাত অথচ কিছুই যাচাই হয়নি — ঠিক যে "মিথ্যে
+    # সবুজ" ধরতে এই গার্ড বানানো, সেটাই নিজে করছিল।
+    # এখন: কোনো plane পড়া যায়নি ⇒ UNREADABLE verdict (লাউড, কিন্তু red নয় — কারণ
+    # নেটওয়ার্ক/RBAC config, কোড-ত্রুটি নয়)। HOLLOW-ই একমাত্র red থাকল, AUTH_GATED
+    # আগের মতোই সৎ config-অবস্থা।
+    all_unreadable = findings and not hollow and not auth_gated and len(unreadable) == len(findings)
+    verdict = ("HOLLOW_DETECTED" if hollow
+               else "UNREADABLE" if all_unreadable
+               else "AUTH_GATED" if auth_gated
+               else "CLEAN")
     return {
         "guard": GUARD,
         "lineage": LINEAGE,
@@ -495,6 +505,7 @@ def run_live_probe(fetch, owner: str = "Supremeai-bd", repo: str = "supremeai") 
         "findings": findings,
         "hollowCount": len(hollow),
         "authGatedCount": len(auth_gated),
+        "unreadableCount": len(unreadable),
     }
 
 
@@ -520,6 +531,14 @@ def main(argv: list | None = None) -> int:
     if evidence["verdict"] == "HOLLOW_DETECTED":
         print(f"HOLLOW READ GUARD: {evidence['hollowCount']} hollow signature(s) detected "
               f"(fail-loud, #2704 shape) — planes lie in success shape; evidence JSON attached",
+              file=sys.stderr)
+    if evidence["verdict"] == "UNREADABLE":
+        # বাংলা: কোনো প্লেন পড়াই যায়নি — "সবুজ" দাবি করা মিথ্যা হবে। red নয় (কোড
+        # ত্রুটি নয়), কিন্তু চোখে পড়ার মতো সৎ সতর্কবার্তা + কারণ।
+        print("::warning::Hollow-read guard: no plane could be read "
+              f"({evidence['unreadableCount']}/{len(evidence['findings'])} UNREADABLE — "
+              "Tower unreachable or token missing). NOT verified; nightly stays green "
+              "but this proves nothing. Owner action: check MCP_TOWER_TOKEN / tower reachability.",
               file=sys.stderr)
     if evidence.get("authGatedCount"):
         print("::warning::Hollow-read guard: "
