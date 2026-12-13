@@ -1169,6 +1169,16 @@
     },
     {
       "capability_signals": [
+        "capability"
+      ],
+      "classification": "dormant_or_dynamic",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "core/agents/framework/capability_receipts.py"
+    },
+    {
+      "capability_signals": [
+        "capability",
         "execute"
       ],
       "classification": "dormant_or_dynamic",
@@ -2229,6 +2239,7 @@
     },
     {
       "capability_signals": [
+        "capability",
         "execute"
       ],
       "classification": "dormant_or_dynamic",
@@ -7824,6 +7835,13 @@
       "path": "core/observability/correlation_bridge.py"
     },
     {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "core/observability/genai_attrs.py"
+    },
+    {
       "capability_signals": [
         "health"
       ],
@@ -9567,6 +9585,15 @@
       "entrypoints": [],
       "kind": "py",
       "path": "core/security/codegen_gate.py"
+    },
+    {
+      "capability_signals": [
+        "mcp"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "core/security/contract_loader.py"
     },
     {
       "capability_signals": [],
@@ -16662,7 +16689,9 @@
       "path": "core/tests/tools/test_knowledge_base_indexer.py"
     },
     {
-      "capability_signals": [],
+      "capability_signals": [
+        "dispatch"
+      ],
       "classification": "test",
       "entrypoints": [],
       "kind": "py",
@@ -19566,6 +19595,7 @@
     },
     {
       "capability_signals": [
+        "capability",
         "execute"
       ],
       "classification": "human_review",
@@ -22098,6 +22128,29 @@
     },
     {
       "capability_signals": [
+        "browser",
+        "capability",
+        "execute",
+        "memory"
+      ],
+      "classification": "dormant_or_dynamic",
+      "entrypoints": [],
+      "kind": "ts",
+      "path": "infrastructure/edge-gateway/src/lib/agentCapabilityReceipts.test.ts"
+    },
+    {
+      "capability_signals": [
+        "capability",
+        "execute"
+      ],
+      "classification": "dormant_or_dynamic",
+      "entrypoints": [],
+      "kind": "ts",
+      "path": "infrastructure/edge-gateway/src/lib/agentCapabilityReceipts.ts"
+    },
+    {
+      "capability_signals": [
+        "capability",
         "execute",
         "mcp",
         "memory",
@@ -22107,6 +22160,15 @@
       "entrypoints": [],
       "kind": "ts",
       "path": "infrastructure/edge-gateway/src/lib/agentLocalTools.ts"
+    },
+    {
+      "capability_signals": [
+        "memory"
+      ],
+      "classification": "dormant_or_dynamic",
+      "entrypoints": [],
+      "kind": "ts",
+      "path": "infrastructure/edge-gateway/src/lib/agentRateLimit.ts"
     },
     {
       "capability_signals": [
@@ -22336,6 +22398,7 @@
     {
       "capability_signals": [
         "browser",
+        "capability",
         "dispatch",
         "execute",
         "health",
@@ -22413,7 +22476,17 @@
     },
     {
       "capability_signals": [
+        "execute"
+      ],
+      "classification": "dormant_or_dynamic",
+      "entrypoints": [],
+      "kind": "ts",
+      "path": "infrastructure/edge-gateway/src/routes/agentExecute.test.ts"
+    },
+    {
+      "capability_signals": [
         "browser",
+        "capability",
         "execute",
         "health",
         "mcp",
@@ -23500,6 +23573,7 @@
       "capability_signals": [
         "dispatch",
         "mcp",
+        "memory",
         "register"
       ],
       "classification": "adapter",
@@ -25731,6 +25805,7 @@
         "capability",
         "execute",
         "mcp",
+        "memory",
         "register"
       ],
       "classification": "adapter",
@@ -26940,6 +27015,22 @@
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
+      "path": "scripts/ci/ci_auto_fix_plan.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "scripts/ci/ci_failure_classifier.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
       "path": "scripts/ci/ci_failure_evidence.py"
     },
     {
@@ -27013,6 +27104,15 @@
       "entrypoints": [],
       "kind": "py",
       "path": "scripts/ci/code_diff_scope.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "scripts/ci/codeql_scope.py"
     },
     {
       "capability_signals": [],
@@ -28180,7 +28280,9 @@
       "path": "scripts/ci/pr_ci_runs.py"
     },
     {
-      "capability_signals": [],
+      "capability_signals": [
+        "dispatch"
+      ],
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
@@ -28906,6 +29008,17 @@
       ],
       "kind": "py",
       "path": "scripts/ci/skill_plane_parity_guard.py"
+    },
+    {
+      "capability_signals": [
+        "execute"
+      ],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "scripts/ci/sle_ledger.py"
     },
     {
       "capability_signals": [],
@@ -30137,5 +30250,5 @@
   ],
   "schema_version": "2.0",
   "source": "main",
-  "source_file_count": 3306
+  "source_file_count": 3317
 }

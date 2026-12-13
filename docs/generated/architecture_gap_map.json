@@ -305,6 +305,7 @@
       "tests.ci.",
       "tests.fixtures.",
       "tests.lib.",
+      "tests.ops.",
       "tests.security.",
       "tests.specs.ci.",
       "tests.specs.tower.",
@@ -368,12 +369,12 @@
     ]
   },
   "graph": {
-    "modules": 1997,
-    "edges": 5432,
+    "modules": 2001,
+    "edges": 5435,
     "edge_kinds": {
-      "dispatch": 327,
+      "dispatch": 323,
       "dynamic": 7,
-      "import": 4341,
+      "import": 4348,
       "shell": 24,
       "string": 729,
       "type_checking": 4
@@ -442,13 +443,13 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1996,
+    "reachable": 2000,
     "unreachable": 1,
-    "reachable_pct": 99.9
+    "reachable_pct": 100.0
   },
   "cycles": {
-    "count": 15,
-    "modules": 136,
+    "count": 16,
+    "modules": 138,
     "components": [
       {
         "size": 20,
@@ -657,6 +658,13 @@
       {
         "size": 2,
         "members": [
+          "scripts.ci.ci_auto_fix_plan",
+          "scripts.ci.ci_failure_classifier"
+        ]
+      },
+      {
+        "size": 2,
+        "members": [
           "scripts.ci.sprawl_guard",
           "scripts.lib.auto_adaptive"
         ]
@@ -673,55 +681,29 @@
       "browser.ghost_tower.multi_ai_sso_runner -> playwright.async_api",
       "browser.ghost_tower.sync_cookies_to_infisical -> playwright.async_api",
       "core.adaptive_engine.experience_db -> chromadb",
-      "core.adaptive_engine.experience_db -> qdrant_client",
-      "core.adaptive_engine.experience_db -> qdrant_client.models",
       "core.adaptive_engine.experience_db -> sentence_transformers",
       "core.agents.live.vision_agent -> easyocr",
-      "core.api.routes.admin_auth -> jwt",
-      "core.api.routes.admin_dashboard.endpoints_impersonate -> jwt",
-      "core.api.routes.auth -> jwt",
       "core.api.routes.browser._crown_jewel -> playwright.sync_api",
-      "core.api.routes.events -> sse_starlette.sse",
-      "core.api.routes.github -> firebase_admin",
-      "core.api.routes.metrics -> prometheus_client",
-      "core.api.routes.preferences -> sse_starlette.sse",
-      "core.api.routes.session_stream -> sse_starlette.sse",
-      "core.api.routes.sso -> jwt",
-      "core.api.routes.studio_compat -> jwt",
-      "core.api.routes.websocket_hitl -> jwt",
-      "core.api.routes.websocket_voice -> jwt",
-      "core.config -> pydantic_settings",
-      "core.configuration.config_fields -> pydantic_settings",
-      "core.ecosystem.standalone_user -> sse_starlette.sse",
       "core.embeddings -> sentence_transformers",
       "core.errors.error_remediation -> sentence_transformers",
-      "core.examples.sample_buggy -> jwt",
       "core.factual_verifier -> sympy",
-      "core.health.health_monitor -> prometheus_client",
       "core.integration_layer -> adapters.business_adapter",
       "core.integration_layer -> adapters.dev_adapter",
       "core.integration_layer -> adapters.ux_adapter",
-      "core.intelligent_silent_catcher -> sentry_sdk",
       "core.ld_client -> ldai",
       "core.ld_client -> ldclient.context",
-      "core.main -> sentry_sdk",
       "core.mcp_adapters.adapters.playwright_bolt -> playwright.sync_api",
       "core.memory.supabase_store -> sentence_transformers",
       "core.messaging.nats_messaging -> nats",
       "core.messaging.nats_messaging -> nats.errors",
       "core.messaging.nats_messaging -> nats.js.errors",
       "core.models.ai_memory -> pgvector.sqlalchemy",
-      "core.observability.telemetry -> opentelemetry.exporter.otlp.proto.http.trace_exporter",
       "core.scripts.import_knowledge_base -> psycopg2",
       "core.scripts.migrate_files_to_db -> psycopg2",
       "core.search -> duckduckgo_search",
-      "core.security.authentication.auth_middleware -> jwt",
-      "core.security.protection.honeypot -> firebase_admin",
-      "core.security.secret_vault -> infisical_client",
       "core.self_evolution.adversarial_defense.defense_system -> cv2",
       "core.self_evolution.neural_symbolic.integration -> sympy",
       "core.self_evolution.neural_symbolic.integration -> sympy.parsing.sympy_parser",
-      "core.storage.asset_manager -> firebase_admin",
       "core.task_queue.task_queue_enhanced -> celery",
       "core.tools.billing.cost_auditor -> matplotlib.pyplot",
       "core.tools.code.cot_reasoner -> sympy",
@@ -738,21 +720,17 @@
       "core.tools.media.voice -> torch",
       "core.tools.media.voice -> whisper",
       "core.tools.security_tools.multi_account_rotator -> playwright.async_api",
-      "core.tools.sso_integrator -> jwt",
       "core.web_ai_session_bridge -> curl_cffi.requests",
       "core.web_ai_session_bridge -> rookiepy",
-      "gateway.metrics_exporter -> prometheus_client",
       "gateway.service.frontend_compat_speech -> edge_tts",
       "scripts.agents.gh_label_ensure -> issue_label_policy",
       "scripts.ci.contract_fuzz_guard -> schemathesis",
       "scripts.ci.contract_fuzz_guard -> schemathesis.engine",
       "scripts.ci.pii_redaction_gap_probe -> presidio_analyzer",
-      "scripts.eval.vector_store_spike -> qdrant_client",
-      "scripts.eval.vector_store_spike -> qdrant_client.models",
       "scripts.eval.vector_store_spike -> sqlite_vec",
       "scripts.ops.master_health_check -> psycopg2"
     ],
-    "unverified_count": 84,
+    "unverified_count": 54,
     "unverified_is_environment_dependent": true,
     "string_hints": [
       "core.circles.centers.browser_center -> browser.session.close",
