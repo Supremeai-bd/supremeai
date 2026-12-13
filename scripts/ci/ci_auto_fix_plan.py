@@ -1,10 +1,19 @@
+#!/usr/bin/env python3
 """Plan safe CI auto-fixes from a failure classification.
 
 Fail-closed: only allowlisted actions are emitted.
 """
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass
+from pathlib import Path
+
+try:
+    import _repo_bootstrap  # noqa: F401  — repo-root import path SSOT (direct-run lane)
+except ModuleNotFoundError:  # package-import lane
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import _repo_bootstrap  # noqa: F401
 
 from scripts.ci.ci_failure_classifier import Classification
 
