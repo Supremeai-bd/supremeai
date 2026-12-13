@@ -368,12 +368,12 @@
     ]
   },
   "graph": {
-    "modules": 1998,
-    "edges": 5430,
+    "modules": 1999,
+    "edges": 5432,
     "edge_kinds": {
       "dispatch": 323,
       "dynamic": 7,
-      "import": 4345,
+      "import": 4347,
       "shell": 24,
       "string": 727,
       "type_checking": 4
@@ -442,13 +442,13 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1997,
+    "reachable": 1998,
     "unreachable": 1,
     "reachable_pct": 99.9
   },
   "cycles": {
-    "count": 15,
-    "modules": 128,
+    "count": 16,
+    "modules": 130,
     "components": [
       {
         "size": 20,
@@ -644,6 +644,13 @@
         "members": [
           "core.database.control_plane_client",
           "core.database.supabase_client"
+        ]
+      },
+      {
+        "size": 2,
+        "members": [
+          "scripts.ci.ci_auto_fix_plan",
+          "scripts.ci.ci_failure_classifier"
         ]
       },
       {

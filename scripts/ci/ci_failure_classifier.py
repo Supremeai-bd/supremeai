@@ -50,8 +50,10 @@ def classify_failure_text(text: str) -> Classification:
 def collect_run_failure_text(repo: str, run_id: str) -> str:
     """Best-effort: collect failed job/step names + annotations for a run."""
     import json
+    import logging
     import subprocess
 
+    log = logging.getLogger(__name__)
     parts: list[str] = []
     try:
         raw = subprocess.check_output(
@@ -66,6 +68,7 @@ def collect_run_failure_text(repo: str, run_id: str) -> str:
             try:
                 data = json.loads(chunk)
             except Exception:
+                log.debug("ci_failure_classifier: skip non-json jobs chunk", exc_info=True)
                 continue
             for job in (data.get("jobs") or []):
                 if job.get("conclusion") != "failure":
@@ -85,9 +88,9 @@ def collect_run_failure_text(repo: str, run_id: str) -> str:
                         )
                         parts.append(ann)
                     except Exception:
-                        pass
+                        log.debug("ci_failure_classifier: annotation fetch failed for check %s", check_id, exc_info=True)
     except Exception:
-        pass
+        log.debug("ci_failure_classifier: failed to collect run failure text", exc_info=True)
     return "\n".join(p for p in parts if p)
 
 
@@ -101,6 +104,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--text-file", default="", help="Path to file containing failure text")
     p.add_argument("--repo", default="", help="GitHub repo (owner/name) for --run-id mode")
     p.add_argument("--run-id", default="", help="Collect failure text from this Actions run")
+    p.add_argument("--run-attempt", type=int, default=1, help="Run attempt (only first attempt auto-rerun)")
+    p.add_argument("--emit-plan", action="store_true", help="Include allowlisted auto-fix plan")
     args = p.parse_args(argv)
     text = args.text
     if args.text_file:
@@ -110,7 +115,15 @@ def main(argv: list[str] | None = None) -> int:
     if not text:
         text = sys.stdin.read() if not sys.stdin.isatty() else ""
     c = classify_failure_text(text)
-    print(json.dumps({"kind": c.kind, "reason": c.reason, "confidence": c.confidence}))
+    out = {"kind": c.kind, "reason": c.reason, "confidence": c.confidence}
+    if args.emit_plan:
+        try:
+            from scripts.ci.ci_auto_fix_plan import plan_for
+        except Exception:
+            from ci_auto_fix_plan import plan_for  # type: ignore
+        plan = plan_for(c, run_attempt=args.run_attempt)
+        out["plan"] = {"action": plan.action, "reason": plan.reason, "allowed": plan.allowed}
+    print(json.dumps(out))
     return 0
 
 
