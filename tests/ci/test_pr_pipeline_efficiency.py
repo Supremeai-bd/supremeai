@@ -644,7 +644,7 @@ def test_stale_base_refresh_lives_in_trusted_main_push_not_pr_context():
 def test_waiting_pr_run_is_triage_only():
     """বাংলা (shortest WAITING run): Rank-1 নয় এমন PR-এ শুধু preflight triage (conflict + admin) চলে।
     preflight ছাড়া কোনো root job (needs নেই) PR-এ চলতে পারবে না; আগে WAITING run-এ cleanup×2,
-    drift check ও warning summary মিলে ৫টি job চলত — এখন ওই ৩টি job queue_eligible-এ বাঁধা।"""
+    drift check ও warning summary মিলে ৫টি job চলত — এখন housekeeping/warning/SLE PR-এ মূলত main-only।"""
     gate = "needs.resolve-execution-tier.outputs.queue_eligible == 'true'"
     roots = [name for name, job in JOBS.items() if not job.get("needs")]
     for name in roots:
@@ -653,16 +653,21 @@ def test_waiting_pr_run_is_triage_only():
             continue
         assert cond and "pull_request" not in cond, f"{name}: root job WAITING PR run-এ চলতে পারে"
     for name in ("warning-summary",):
-        assert gate in " ".join(str(JOBS[name]["if"]).split()), name
+        cond = " ".join(str(JOBS[name]["if"]).split())
+        # main-only now (PRs already have verification gates); must not run on PRs
+        assert "is_pr != 'true'" in cond, name
         assert "resolve-execution-tier" in JOBS[name]["needs"], name
     # বাংলা (#2220 ধাপ ০): drift check reusable workflow-এ queue_eligible input-এ বাঁধা (তার ওপর deploy-config path);
-    # cleanup PR-এ আর কখনো নয়।
+    # cleanup PR-এ আর কখনো নয়। Main-only caller gate also keeps them off PR runs.
     drift = " ".join(str(JOBS["sync-deployment-config-check"]["if"]).split())
     assert "queue_eligible == 'true'" in drift and "deploy_config_changed != 'false'" in drift
-    assert "pull_request" not in str(JOBS["cleanup-pipeline-logs"]["if"])
+    assert "is_pr != 'true'" in drift
+    cleanup_if = " ".join(str(JOBS["cleanup-pipeline-logs"]["if"]).split())
+    assert "pull_request" not in cleanup_if
+    assert "is_pr != 'true'" in cleanup_if
     # বাংলা: main push/nightly-তে preflight-এর ফল নির্বিশেষে cleanup ও drift check চলে
-    assert str(JOBS["cleanup-pipeline-logs"]["if"]).lstrip().startswith("!cancelled()")
-    assert str(JOBS["sync-deployment-config-check"]["if"]).startswith("!cancelled()")
+    assert "refs/heads/main" in cleanup_if and "!cancelled()" in cleanup_if
+    assert "!cancelled()" in drift
 
 
 def test_live_golden_eval_runs_in_nightly_ops():
