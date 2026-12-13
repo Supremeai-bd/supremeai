@@ -408,3 +408,18 @@ def test_unrecognized_deploy_status_is_not_echoed(monkeypatch, capsys):
     assert payload not in out, "অজানা status হুবহু আউটপুটে যাবে না"
     assert "unrecognized" in out, "নিরাপদ প্রতিস্থাপন দেখানো উচিত"
     assert render_mesh_parity.DEPLOY_STATUS_ALLOWLIST, "allowlist থাকা বাঞ্ছনীয়"
+
+
+def test_safe_token_strips_control_chars_and_caps_length():
+    """বাংলা: API থেকে আসা মান লগে বসানোর আগে একক sanitizer দিয়ে যায় —
+    HTML/স্ক্রিপ্ট, নিউলাইন (লগ-ইনজেকশন), আর অতিদীর্ঘ মান আটকায়।"""
+    from scripts.ci.render_mesh_parity import safe_token
+
+    assert safe_token("</script><img src=x>") == "/scriptimg src=x"
+    assert "\n" not in safe_token("a\nb")
+    assert len(safe_token("a" * 500)) == 60, "ডিফল্ট সীমা ৬০"
+    assert safe_token("") == "n/a"
+    assert safe_token(None) == "n/a"
+    # আসল SHA-রূপ অটুট থাকে (স্যানিটাইজে নষ্ট হয় না)
+    sha = "a" * 40
+    assert safe_token(sha) == sha

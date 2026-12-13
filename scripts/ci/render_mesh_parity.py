@@ -122,6 +122,21 @@ def is_ancestor(older: str, newer: str) -> bool:
     return out.returncode == 0
 
 
+def safe_token(value: object, *, limit: int = 60) -> str:
+    """বাংলা (CodeQL py/clear-text-logging-sensitive-data): Render API থেকে আসা
+    যেকোনো মান লগে/step-summary-তে বসানোর আগে এক জায়গা দিয়ে যায়।
+
+    কেবল *subset* অনুমোদিত (ASCII অক্ষর, অঙ্ক, স্পেস, `_-.:/=()[]`), সর্বোচ্চ
+    ``limit`` অক্ষর। অনুমোদিত-নয় অক্ষর বাদ; খালি হলে "n/a"। এতে response body,
+    নিউলাইন, HTML/স্ক্রিপ্ট ট্যাগ বা টোকেন-অংশ লগে ঢুকতে পারে না।
+    """
+    if value is None:
+        return "n/a"
+    allowed = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-.:/=()[]")
+    cleaned = "".join(ch for ch in str(value) if ch in allowed).strip()
+    return (cleaned[:limit] or "n/a")
+
+
 def latest_live(client: RenderClient, svc_id: str) -> tuple[dict | None, str]:
     last_error = ""
     for attempt in range(API_RETRIES):
@@ -275,11 +290,11 @@ def main() -> int:
     for r in rows:
         summary_lines.append(
             "| {service} | {status} | {live} | {expected} | {detail} |".format(
-                service=r["service"],
-                status=r["status"],
-                live=(r["live_commit"] or "—")[:8],
-                expected=(r["expected_commit"] or "—")[:8],
-                detail=r["detail"],
+                service=safe_token(r["service"], limit=40),
+                status=safe_token(r["status"], limit=30),
+                live=safe_token((r.get("live_commit") or "—"), limit=8),
+                expected=safe_token((r.get("expected_commit") or "—"), limit=8),
+                detail=safe_token(r.get("detail"), limit=120),
             )
         )
     summary_lines.append("")
@@ -310,9 +325,12 @@ def main() -> int:
     print(json.dumps({"head": head, "rows": rows, "blocking": len(blocking),
                       "redeploy_triggered": len(redeployed)}, indent=2))
     for r in blocking:
-        print(f"::error::Mesh parity {r['status']} — {r['service']} ({r['detail']})", file=sys.stderr)
+        print(f"::error::Mesh parity {safe_token(r['status'], limit=30)} — "
+              f"{safe_token(r['service'], limit=40)} ({safe_token(r.get('detail'), limit=120)})",
+              file=sys.stderr)
     for r in redeployed:
-        print(f"::notice::Mesh parity auto-redeploy — {r['service']} ({r['detail']})", file=sys.stderr)
+        print(f"::notice::Mesh parity auto-redeploy — {safe_token(r['service'], limit=40)} "
+              f"({safe_token(r.get('detail'), limit=120)})", file=sys.stderr)
     if not blocking:
         if redeployed:
             print(
