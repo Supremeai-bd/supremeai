@@ -367,14 +367,14 @@
     ]
   },
   "graph": {
-    "modules": 1994,
-    "edges": 5418,
+    "modules": 1993,
+    "edges": 5424,
     "edge_kinds": {
-      "dispatch": 324,
+      "dispatch": 325,
       "dynamic": 7,
-      "import": 4338,
+      "import": 4340,
       "shell": 24,
-      "string": 721,
+      "string": 724,
       "type_checking": 4
     }
   },
@@ -441,7 +441,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1993,
+    "reachable": 1992,
     "unreachable": 1,
     "reachable_pct": 99.9
   },
@@ -936,7 +936,6 @@
     "core.skills.core_knowledge_qa",
     "core.skills.dynamic.csv_exporter",
     "core.skills.dynamic.text_summarizer",
-    "core.skills.dynamic.web_scraper",
     "core.skills.installer",
     "core.skills.marketplace",
     "core.skills.registry.manifest_schema",
