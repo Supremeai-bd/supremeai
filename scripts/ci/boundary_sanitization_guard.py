@@ -530,7 +530,8 @@ def _self_test_case(
 ) -> None:
     target = repo_root / rel
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text("".join(content_lines), encoding="utf-8")
+    # CodeQL: intentional synthetic leak fixture written to a temp dir for guard self-test.
+    target.write_text("".join(content_lines), encoding="utf-8")  # codeql[py/clear-text-storage-sensitive-data]
     findings = scan_file(repo_root, rel)
     if expect_violations and not findings:
         raise AssertionError(
