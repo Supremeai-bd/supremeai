@@ -35,6 +35,7 @@ flowchart TD
         @__github/workflows/_nightly-monitors__yml["@.github/workflows/_nightly-monitors.yml"]
         @__github/workflows/_nightly-registries__yml["@.github/workflows/_nightly-registries.yml"]
         @__github/workflows/_nightly-tests__yml["@.github/workflows/_nightly-tests.yml"]
+        @__github/workflows/ci-metrics-report__yml["@.github/workflows/ci-metrics-report.yml"]
         @__github/workflows/codeql-weekly__yml["@.github/workflows/codeql-weekly.yml"]
         @__github/workflows/cross-repo-issue-sync__yml["@.github/workflows/cross-repo-issue-sync.yml"]
         @__github/workflows/db-backup__yml["@.github/workflows/db-backup.yml"]
@@ -346,7 +347,7 @@ flowchart TD
         scripts__audit["scripts.audit · 3 modules"]
         scripts__backup["scripts.backup · 4 modules"]
         scripts__billing["scripts.billing · 2 modules"]
-        scripts__ci["scripts.ci · 280 modules"]
+        scripts__ci["scripts.ci · 282 modules"]
         scripts__db["scripts.db · 3 modules"]
         scripts__deploy["scripts.deploy · 4 modules"]
         scripts__dev["scripts.dev · 1 modules"]
@@ -408,6 +409,7 @@ flowchart TD
     @__github/workflows/_nightly-monitors__yml --> @__github/workflows/_nightly-monitors
     @__github/workflows/_nightly-registries__yml --> @__github/workflows/_nightly-registries
     @__github/workflows/_nightly-tests__yml --> @__github/workflows/_nightly-tests
+    @__github/workflows/ci-metrics-report__yml --> @__github/workflows/ci-metrics-report
     @__github/workflows/codeql-weekly__yml --> @__github/workflows/codeql-weekly
     @__github/workflows/cross-repo-issue-sync__yml --> @__github/workflows/cross-repo-issue-sync
     @__github/workflows/db-backup__yml --> @__github/workflows/db-backup
@@ -470,6 +472,7 @@ flowchart TD
     class @__github/workflows/_nightly-monitors__yml live;
     class @__github/workflows/_nightly-registries__yml live;
     class @__github/workflows/_nightly-tests__yml live;
+    class @__github/workflows/ci-metrics-report__yml live;
     class @__github/workflows/codeql-weekly__yml live;
     class @__github/workflows/cross-repo-issue-sync__yml live;
     class @__github/workflows/db-backup__yml live;

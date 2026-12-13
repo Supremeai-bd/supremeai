@@ -368,14 +368,14 @@
     ]
   },
   "graph": {
-    "modules": 1999,
-    "edges": 5432,
+    "modules": 2001,
+    "edges": 5440,
     "edge_kinds": {
-      "dispatch": 323,
+      "dispatch": 325,
       "dynamic": 7,
-      "import": 4347,
+      "import": 4349,
       "shell": 24,
-      "string": 727,
+      "string": 731,
       "type_checking": 4
     }
   },
@@ -409,6 +409,7 @@
       "@.github/workflows/_nightly-monitors.yml",
       "@.github/workflows/_nightly-registries.yml",
       "@.github/workflows/_nightly-tests.yml",
+      "@.github/workflows/ci-metrics-report.yml",
       "@.github/workflows/codeql-weekly.yml",
       "@.github/workflows/cross-repo-issue-sync.yml",
       "@.github/workflows/db-backup.yml",
@@ -442,9 +443,9 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1998,
+    "reachable": 2000,
     "unreachable": 1,
-    "reachable_pct": 99.9
+    "reachable_pct": 100.0
   },
   "cycles": {
     "count": 16,

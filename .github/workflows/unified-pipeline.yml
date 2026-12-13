@@ -1521,16 +1521,21 @@ jobs:
           echo "rerun=false" >> "$GITHUB_OUTPUT"
           [ -f scripts/ci/ci_failure_classifier.py ] || exit 0
           [ "${RUN_ATTEMPT:-1}" = "1" ] || exit 0
-          cls=$(python3 scripts/ci/ci_failure_classifier.py --repo "$GITHUB_REPOSITORY" --run-id "$RUN_ID" 2>/dev/null || echo '{"kind":"no_action","reason":"classifier_error"}')
+          cls=$(python3 scripts/ci/ci_failure_classifier.py --repo "$GITHUB_REPOSITORY" --run-id "$RUN_ID" --run-attempt "${RUN_ATTEMPT:-1}" --emit-plan 2>/dev/null || echo '{"kind":"no_action","reason":"classifier_error","plan":{"action":"none","allowed":false}}')
           echo "classifier=$cls"
-          kind=$(python3 -c "import json,sys; print(json.loads(sys.argv[1]).get('kind','no_action'))" "$cls" 2>/dev/null || echo no_action)
-          if [ "$kind" = "rerun_once" ]; then
-            echo "::notice::Infra/stall failure classified as rerun_once — rerunning failed jobs once (attempt ${RUN_ATTEMPT})."
+          kind=$(python3 -c "import json,sys; d=json.loads(sys.argv[1]); print(d.get('kind','no_action'))" "$cls" 2>/dev/null || echo no_action)
+          allowed=$(python3 -c "import json,sys; d=json.loads(sys.argv[1]); p=d.get('plan') or {}; print('true' if p.get('allowed') else ('true' if d.get('kind')=='rerun_once' else 'false'))" "$cls" 2>/dev/null || echo false)
+          action=$(python3 -c "import json,sys; d=json.loads(sys.argv[1]); p=d.get('plan') or {}; print(p.get('action') or ('rerun_failed_jobs' if d.get('kind')=='rerun_once' else 'none'))" "$cls" 2>/dev/null || echo none)
+          reason=$(python3 -c "import json,sys; d=json.loads(sys.argv[1]); print(d.get('reason',''))" "$cls" 2>/dev/null || echo '')
+          if [ "$kind" = "rerun_once" ] && [ "$allowed" = "true" ] && [ "$action" = "rerun_failed_jobs" ]; then
+            echo "::notice::Infra/stall failure classified as rerun_once ($reason) — rerunning failed jobs once (attempt ${RUN_ATTEMPT})."
             if gh run rerun "$RUN_ID" --repo "$GITHUB_REPOSITORY" --failed >/tmp/rerun.out 2>&1; then
               echo "rerun=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
             echo "::warning::Auto-rerun requested but rerun command failed; falling back to needs-fix sync."
+          else
+            echo "No allowlisted auto-fix: kind=$kind reason=$reason action=$action allowed=$allowed"
           fi
       - name: Sync queue:needs-fix label on CI failure
         if: steps.auto-rerun.outputs.rerun != 'true'
@@ -2037,12 +2042,31 @@ jobs:
           EXPECTED_BASE_SHA: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
           TESTED_MERGE_SHA: ${{ needs.resolve-execution-tier.outputs.tested_sha }}
         run: |
-          PR_STATE=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state --jq .state || true)
+          PR_META=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state,isDraft,mergeStateStatus,headRefOid --jq '[.state, (.isDraft|tostring), .mergeStateStatus, .headRefOid] | @tsv' || true)
+          PR_STATE=$(printf '%s' "$PR_META" | awk -F'\t' '{print $1}')
+          PR_DRAFT=$(printf '%s' "$PR_META" | awk -F'\t' '{print $2}')
+          MERGE_STATE=$(printf '%s' "$PR_META" | awk -F'\t' '{print $3}')
+          PR_HEAD_NOW=$(printf '%s' "$PR_META" | awk -F'\t' '{print $4}')
           if [ "$PR_STATE" = "MERGED" ]; then
             echo "PR #$PR_NUMBER already merged; skipping."
             exit 0
           fi
-          MERGE_STATE=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json mergeStateStatus --jq .mergeStateStatus || true)
+          if [ "$PR_STATE" = "CLOSED" ]; then
+            echo "::notice::PR #$PR_NUMBER is closed (not merged); skipping auto-merge."
+            exit 0
+          fi
+          if [ "$PR_DRAFT" = "true" ]; then
+            echo "::notice::PR #$PR_NUMBER is draft; skipping auto-merge until ready for review."
+            exit 0
+          fi
+          if [ -n "$PR_HEAD_NOW" ] && [ -n "$EXPECTED_HEAD_SHA" ] && [ "$PR_HEAD_NOW" != "$EXPECTED_HEAD_SHA" ]; then
+            echo "::notice::PR #$PR_NUMBER head changed ($PR_HEAD_NOW != $EXPECTED_HEAD_SHA); skipping stale merge attempt."
+            exit 0
+          fi
+          if [ "$MERGE_STATE" = "DIRTY" ]; then
+            echo "::notice::PR #$PR_NUMBER has merge conflicts (DIRTY); skipping auto-merge (not a CI failure)."
+            exit 0
+          fi
           if [ "$MERGE_STATE" = "BEHIND" ]; then
             echo "PR #$PR_NUMBER is BEHIND base branch; updating branch so CI re-runs cleanly."
             gh pr update-branch "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"

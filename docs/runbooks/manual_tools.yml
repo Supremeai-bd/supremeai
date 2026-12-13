@@ -324,3 +324,15 @@ tools:
     when: Vector store evaluation or benchmarking.
     command: python scripts/eval/vector_store_spike.py --help
     help_safe: true
+  - path: scripts/ci/ci_metrics_report.py
+    category: ops
+    purpose: "#2278 merged-PR CI metrics report (TTFG/reruns/false-green/actions-minutes)."
+    when: After PR merges or during CI waste audit.
+    command: python scripts/ci/ci_metrics_report.py --input metrics_input.json
+    help_safe: true
+  - path: scripts/ci/ci_basic_autofix.py
+    category: ops
+    purpose: "Fail-closed deterministic CI auto-fix (allowlisted generated-file refresh only)."
+    when: Known stale generated baseline/map guard failure; dry-run first.
+    command: python scripts/ci/ci_basic_autofix.py --action module_layout_guard
+    help_safe: true
