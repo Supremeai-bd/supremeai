@@ -98,3 +98,21 @@ def test_test_guard_watches_the_ratchet_baseline():
     assert "config/ci/full-suite-baseline.json" in (policy.get("ratchet_baselines") or [])
     assert (ROOT / "config" / "ci" / "full-suite-baseline.json").is_file()
     assert policy.get("lowered_thresholds") == "block"
+
+def test_test_guard_allows_deleted_test_when_source_deleted_too():
+    """Source deleted => test deletion is legitimate cleanup; source still present => block."""
+    import sys
+    sys.path.insert(0, str(ROOT / ".github/scripts"))
+    from constitution.gates import evaluate_test_guard, DEFAULT_TEST_GUARD_POLICY
+
+    files = [
+        {"filename": "core/tests/engine/test_smart_router.py", "status": "removed", "patch": "-def test_x():\n-  pass\n"},
+        {"filename": "core/engine/smart_router.py", "status": "removed"},
+    ]
+    ok, msg = evaluate_test_guard(files, DEFAULT_TEST_GUARD_POLICY)
+    assert ok, msg
+
+    bad = [{"filename": "core/tests/engine/test_smart_router.py", "status": "removed", "patch": "-def test_x():\n-  pass\n"}]
+    ok2, msg2 = evaluate_test_guard(bad, DEFAULT_TEST_GUARD_POLICY)
+    assert not ok2
+    assert "test file(s) deleted" in msg2
