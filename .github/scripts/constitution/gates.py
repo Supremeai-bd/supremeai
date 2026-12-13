@@ -739,6 +739,20 @@ def _removed_test_file(f: dict) -> bool:
     return bool(TEST_PATH_RE.search(fn)) and bool(_PY_TEST_DEF_RE.search(patch))
 
 
+def _source_deleted_with_test(test_path: str, files: list) -> bool:
+    """বাংলা: test_X.py ডিলিট হলে X.py (source) একই PR-এ ডিলিট হলে এটি বৈধ cleanup — coverage loss নয়।"""
+    name = Path(str(test_path)).name
+    m = re.match(r"test_(.+)\.py$", name)
+    if not m:
+        return False
+    source_name = m.group(1) + ".py"
+    for f in files:
+        fn = str(f.get("filename") or "")
+        if f.get("status") == "removed" and not TEST_PATH_RE.search(fn) and Path(fn).name == source_name:
+            return True
+    return False
+
+
 def evaluate_test_guard(files: list, policy: dict) -> tuple[bool, str]:
     """Test Guard-এর বিশুদ্ধ (offline) সিদ্ধান্ত — (pass?, কারণ)।
 
@@ -757,7 +771,8 @@ def evaluate_test_guard(files: list, policy: dict) -> tuple[bool, str]:
         if _is_mirror_path(fn):
             continue
         if f.get("status") == "removed" and _removed_test_file(f) and not _allowed(fn, allow_deleted):
-            deleted.append(fn)
+            if not _source_deleted_with_test(fn, files):
+                deleted.append(fn)
         elif (f.get("status") == "renamed" and prev and TEST_PATH_RE.search(prev)
               and not TEST_PATH_RE.search(fn) and not _allowed(prev, allow_deleted)):
             deleted.append(f"{prev} -> {fn}")
