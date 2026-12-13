@@ -2088,12 +2088,19 @@ jobs:
             case "$2" in
               success) state=success ;;
               failure) state=failure ;;
-              cancelled) state=error ;;
+              # বাংলা: cancelled = superseded/interrupted run, not a verification failure.
+              # pending রাখি যাতে পুরোনো cancelled-run-এর ভুল error status মুছে যায়;
+              # merge তবু ব্লকই থাকে যতক্ষণ না সত্যিকারের success আসে।
+              cancelled) state=pending; desc="PR CI dispatch run: $2 (superseded/interrupted)" ;;
+              # বাংলা: skipped (light/admin-hold/waiting run) = যাচাই হয়নি। pending রিপোর্ট করি
+              # যাতে stale error মুছে যায়; absent/pending কোনোভাবেই merge দেয় না।
+              skipped) state=pending; desc="PR CI dispatch run: $2 (not evaluated in this light run)" ;;
               *) echo "$1: $2 — not reported (an absent required check never allows a merge)"; return 0 ;;
             esac
+            : "${desc:=PR CI dispatch run: $2}"
             for attempt in 1 2 3; do
               if gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state="$state" -f context="$1" \
-                  -f target_url="$RUN_URL" -f description="PR CI dispatch run: $2" > /dev/null; then
+                  -f target_url="$RUN_URL" -f description="$desc" > /dev/null; then
                 echo "$1 -> $state"; return 0
               fi
               sleep $((attempt * 3))
