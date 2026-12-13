@@ -2262,6 +2262,57 @@ jobs:
           fi
           exit "$rc"
 
+  sle-receipt:
+    name: "SLE Receipt (measurement)"
+    # বাংলা: per-run/job SLE ledger receipt (measurement only). Required check নয়, merge/path প্রভাব নেই।
+    if: always() && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
+    continue-on-error: true
+    needs: [resolve-execution-tier]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout trusted base (SLE script)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: scripts/ci/sle_ledger.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Build SLE receipt (best-effort)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO_VISIBILITY: ${{ github.event.repository.visibility }}
+        run: |
+          mkdir -p ci-reports
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" --paginate \
+            --jq '.jobs[]' | jq -s '{jobs: .}' > /tmp/sle_jobs.json || echo '{"jobs":[]}' > /tmp/sle_jobs.json
+          vis="${REPO_VISIBILITY:-private}"
+          case "$vis" in public|private) ;; *) vis=private ;; esac
+          python3 scripts/ci/sle_ledger.py \
+            --jobs-json /tmp/sle_jobs.json \
+            --repo-visibility "$vis" \
+            --out ci-reports/sle-receipt.json || true
+          {
+            echo "### SLE receipt (measurement)"
+            if [ -f ci-reports/sle-receipt.json ]; then
+              python3 -c "import json; d=json.load(open('ci-reports/sle-receipt.json')); s=d['summary']; print('- jobs=%s executed=%s billable_min=%s total_sle=%s unknown_sku=%s' % (s['jobs_total'],s['jobs_executed'],s['billable_minutes_total'],s['sle_total'],s['has_unknown_sku']))" || true
+            else
+              echo '- receipt not generated (best-effort)'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload SLE receipt
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v4.6.0
+        with:
+          name: sle-receipt-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ci-reports/sle-receipt.json
+          if-no-files-found: ignore
+          retention-days: 14
+
   warning-summary:
     name: "Summarize Workflow Warnings"
     # বাংলা মন্তব্য (#1493): read-only observer; কোনো deploy/maintenance gate নয়।
@@ -2278,7 +2329,7 @@ jobs:
             render-heavy-gate-emergency, local-failure-cloud-rerun, cancel-on-tier1-fail,
             sync-needs-fix-on-heavy-fail, verify-pr, ai-evaluate-and-approve, owner-review-hold,
             rank-landing-gate, merge-verified-pr, required-checks-bridge, ci-queue-ops, ai-pr-review, recovery-restore-rank, codeql, cd-deploy, cd-rollback,
-            edge-gateway-gate, syntax-and-governance-gate, ci-mirror-sync]
+            edge-gateway-gate, syntax-and-governance-gate, ci-mirror-sync, sle-receipt]
     # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
