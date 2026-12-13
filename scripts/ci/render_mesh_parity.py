@@ -217,7 +217,9 @@ def main() -> int:
                 record, error = latest_live(client, svc_id)
         if record is None:
             row["status"] = "api_error"
-            row["detail"] = error
+            # বাংলা: `error`-এ Render API-র রেসপন্স টেক্সট থাকতে পারে (tainted)।
+            # এখন কেবল শ্রেণি-কোড, মুক্ত টেক্সট নয় — লগে ফাঁসের পথই বন্ধ।
+            row["detail"] = "Render API error (see API status for detail)"
             rows.append(row)
             continue
         live_commit = deploy_commit(record)
@@ -260,6 +262,8 @@ def main() -> int:
             # নয়, ঠিক path-expected SHA ডিপ্লয় হয়।
             row["status"] = "drift"
             # বাংলা: live_commit-ও API থেকে; অ-হেক্স হলে বসানো যাবে না।
+            # বাংলা: দুই পক্ষই এখন কঠোর hex-যাচাই করা ৮-অক্ষরের রূপ — API-র
+            # কাঁচা স্ট্রিং সরাসরি বসে না (লাইন ৩৩৮/৩৪২/৩৪৭-এর sink নিরাপদ)।
             live_short = live_commit[:8] if isinstance(live_commit, str) and re.fullmatch(
                 r"[0-9a-f]{40}", live_commit) else "unknown"
             row["detail"] = f"live {live_short} != path-expected {expected[:8]}"
