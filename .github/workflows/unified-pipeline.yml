@@ -1487,6 +1487,7 @@ jobs:
     timeout-minutes: 2
     permissions:
       contents: read
+      actions: write
       pull-requests: write
       issues: write
     steps:
@@ -1510,7 +1511,32 @@ jobs:
           app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
           pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
           fallback_token: ${{ github.token }}
+      - name: Auto-rerun once for known infra stall (fail-closed)
+        id: auto-rerun
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          echo "rerun=false" >> "$GITHUB_OUTPUT"
+          [ -f scripts/ci/ci_failure_classifier.py ] || exit 0
+          [ "${RUN_ATTEMPT:-1}" = "1" ] || exit 0
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/jobs?per_page=100" --paginate --jq '.jobs[] | select(.conclusion=="failure") | [.name, (.steps[]? | select(.conclusion=="failure") | .name)] | @tsv' > /tmp/failed_jobs.txt 2>/dev/null || exit 0
+          [ -s /tmp/failed_jobs.txt ] || exit 0
+          text=$(cat /tmp/failed_jobs.txt)
+          cls=$(python3 scripts/ci/ci_failure_classifier.py --text "$text" 2>/dev/null || echo '{"kind":"no_action","reason":"classifier_error"}')
+          echo "classifier=$cls"
+          kind=$(python3 -c "import json,sys; print(json.loads(sys.argv[1]).get('kind','no_action'))" "$cls" 2>/dev/null || echo no_action)
+          if [ "$kind" = "rerun_once" ]; then
+            echo "::notice::Infra/stall failure classified as rerun_once — rerunning failed jobs once (attempt ${RUN_ATTEMPT})."
+            if gh run rerun "$RUN_ID" --repo "$GITHUB_REPOSITORY" --failed >/tmp/rerun.out 2>&1; then
+              echo "rerun=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::warning::Auto-rerun requested but rerun command failed; falling back to needs-fix sync."
+          fi
       - name: Sync queue:needs-fix label on CI failure
+        if: steps.auto-rerun.outputs.rerun != 'true'
         env:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
         run: |

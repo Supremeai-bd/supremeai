@@ -45,3 +45,26 @@ def classify_failure_text(text: str) -> Classification:
         if needle in hay:
             return Classification(kind="rerun_once", reason=reason, confidence="high")
     return Classification(kind="no_action", reason="unknown_failure", confidence="low")
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    import json
+    import sys
+
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--text", default="", help="Failure text to classify")
+    p.add_argument("--text-file", default="", help="Path to file containing failure text")
+    args = p.parse_args(argv)
+    text = args.text
+    if args.text_file:
+        text = open(args.text_file, encoding="utf-8", errors="replace").read()
+    if not text:
+        text = sys.stdin.read() if not sys.stdin.isatty() else ""
+    c = classify_failure_text(text)
+    print(json.dumps({"kind": c.kind, "reason": c.reason, "confidence": c.confidence}))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+
