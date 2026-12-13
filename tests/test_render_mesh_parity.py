@@ -177,6 +177,47 @@ def test_api_error_row_survives_without_commit_keys(monkeypatch, capsys):
     assert set(data["rows"][0]) <= {"service", "service_id", "status", "detail"}
 
 
+def test_api_key_env_label_never_echoes_registry_string():
+    # বাংলা (২০২৬-১২-১২): আসল CodeQL উৎস ছিল `spec["canonical_api_key_env"]`
+    # (registry YAML)। তাই ওই মান আর কখনো সরাসরি মেসেজে বসবে না — শুধু
+    # অনুমোদিত ধ্রুবক নাম, নাহলে সাধারণ বাক্যাংশ।
+    assert render_mesh_parity.api_key_env_label(
+        {"canonical_api_key_env": "RENDER_API_KEY"}) == "RENDER_API_KEY"
+    injected = {"canonical_api_key_env": "RENDER_API_KEY</script><img src=x>"}
+    assert render_mesh_parity.api_key_env_label(injected) == "configured env var"
+    assert render_mesh_parity.api_key_env_label({}) == "configured env var"
+    assert render_mesh_parity.api_key_env_label({"canonical_api_key_env": 42}) == "configured env var"
+
+
+def test_missing_credential_row_does_not_leak_registry_value(monkeypatch, capsys):
+    # বাংলা: লেবেল-ফাংশন ঠিক থাকলেও row-এ কাঁচা মান ঢুকলে লাভ নেই — এন্ড-টু-এন্ড যাচাই।
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.delenv("RENDER_API_KEY", raising=False)
+    monkeypatch.delenv("RENDER_MCP_API_KEY", raising=False)
+    monkeypatch.delenv("RENDER_API_SERVICE_ID", raising=False)
+    evil = "RENDER_API_KEY\n::error::forged"
+    with patch("scripts.ci.render_mesh_parity.load_render_services") as ms, \
+            patch("scripts.ci.render_mesh_parity.path_expected_commit", return_value="a" * 40), \
+            patch("scripts.ci.render_mesh_parity.subprocess.run") as mr:
+        ms.return_value = [{
+            "name": "api",
+            "canonical_service_id_env": "RENDER_API_SERVICE_ID",
+            "canonical_api_key_env": evil,
+            "watch_paths": ["gateway/*"],
+            "exclude_paths": [],
+        }]
+        monkeypatch.setenv("RENDER_API_SERVICE_ID", "srv-1")
+        mr.return_value = Mock(returncode=0, stdout="c" * 40 + "\n")
+        code = render_mesh_parity.main()
+    # বাংলা: `no_credential` blocking — credential নেই মানে যাচাই করা যায়নি,
+    # তাই exit 1 (fail-closed)। এখানে লক্ষ্য ফাঁস নয়, সেটাই দৃঢ়ভাবে আছে।
+    assert code == 1
+    data = json.loads(capsys.readouterr().out)
+    assert data["rows"][0]["status"] == "no_credential"
+    assert "forged" not in json.dumps(data)
+    assert "configured env var" in data["rows"][0]["detail"]
+
+
 def test_safe_sha_rejects_non_hex():
     assert render_mesh_parity.safe_sha("b" * 40) == "b" * 8
     assert render_mesh_parity.safe_sha("</script>") == "—"

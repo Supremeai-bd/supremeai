@@ -65,6 +65,30 @@ def fail_open() -> bool:
     return os.environ.get("MESH_PARITY_FAIL_OPEN", "").strip() == "1"
 
 
+# বাংলা (২০২৬-১২-১২, চূড়ান্ত root cause): CodeQL code-flow দেখিয়েছে taint আসছে
+# `render_mesh_parity.py:219` থেকে — অর্থাৎ `spec["canonical_api_key_env"]` (registry
+# YAML-উৎস) থেকে, আর সেখান থেকেই `api_key` → RenderClient → response → sink।
+# তাই human-facing মেসেজে registry-র ওই স্ট্রিং আর ব্যবহার করা হয় না; বদলে এই
+# ধ্রুবক তালিকা থেকে নাম নেওয়া হয় (taint-মুক্ত, literal)। তালিকায় না থাকলে
+# "configured env var" — কাঁচা মান কখনো লগে নয়।
+_KNOWN_API_KEY_ENVS = frozenset({
+    "RENDER_API_KEY",
+    "RENDER_MCP_API_KEY",
+})
+
+
+def api_key_env_label(spec: dict) -> str:
+    """বাংলা: `no Render API key` মেসেজের জন্য নির্ভরযোগ্য env-var নাম।
+
+    `spec` (registry YAML) tainted — তাই ওখানকার স্ট্রিং সরাসরি বসানো হয় না;
+    শুধু কঠোর নাম-যাচাই পেরিয়ে ধ্রুবক তালিকা থেকে নাম ফেরত দিই।
+    """
+    raw = spec.get("canonical_api_key_env")
+    if isinstance(raw, str) and raw in _KNOWN_API_KEY_ENVS:
+        return raw
+    return "configured env var"
+
+
 def load_render_services() -> list[dict]:
     import yaml  # installed by the "Install service registry parser" step
 
@@ -216,7 +240,7 @@ def main() -> int:
             continue
         if not api_key:
             row["status"] = "no_credential"
-            row["detail"] = f"no Render API key in env ({spec['canonical_api_key_env']})"
+            row["detail"] = f"no Render API key in env ({api_key_env_label(spec)})"
             rows.append(row)
             continue
         if not expected:
