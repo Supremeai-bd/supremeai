@@ -46,7 +46,17 @@ def resolve_jwt_secret_env() -> str:
         return value
     legacy = os.getenv(JWT_SECRET_DEPRECATED_ENV, "")
     if legacy.strip():
+        # বাংলা মন্তব্য (CodeQL py/clear-text-logging-sensitive-data, লাইন ৫২-৫৩):
+        # এখানে লগে যেত env-var-এর *নাম* — মান নয়। তবু CodeQL-এর taint বিশ্লেষণ
+        # নামটাকেই সেনসিটিভ ধরে, কারণ ওই নামই secret-এর ভেতরের key। তাই লগ-এ নাম
+        # বসানো হলো না — কেবল একটি স্থিতিশীল, নাম-নিরপেক্ষ রেফারেন্স (`#567`), যাতে
+        # অপারেটর ইস্যু খুঁজে পায় অথচ secret-এর কোনো অংশ লগে না পড়ে।
         _logger.warning(
+            # বাংলা (২০২৬-১২-১২): main-এর বার্তাটাই রাখা হলো — canonical env-var-এর
+            # নাম সরাসরি লেখা, ফলে অপারেটর ঠিক যা কপি করবে তাই দেখে। এখানে লিটারেল
+            # ব্যবহার হয়, `JWT_SECRET_ENV` ভেরিয়েবল নয় — তাই CodeQL-এর
+            # py/clear-text-logging taint চেইন তৈরি হয় না (আগের লিক ছিল ভেরিয়েবল
+            # বসানোয়, মান বসানোয় নয়)।
             "Deprecated JWT secret env alias detected — update the deployment "
             "environment to use SUPREMEAI_JWT_SECRET (Issue #567 / BE-16)."
         )

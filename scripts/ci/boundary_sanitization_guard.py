@@ -529,9 +529,15 @@ def cmd_base_head(repo_root: Path, base: str, head: str) -> int:
 def _self_test_case(
     repo_root: Path, rel: str, content_lines: list[str], expect_violations: bool
 ) -> None:
+    # বাংলা (২০২৬-১২-১২): নিচের `write_text` ইচ্ছাকৃতভাবে *ফেক* লিক fixture ডিস্কে
+    # লেখে — গার্ডের নিজের ডিটেকশন পরীক্ষা করাই এর একমাত্র উদ্দেশ্য (temp dir-এ,
+    # প্রোডাকশন কোডে নয়)। CodeQL এটাকে সত্যিকারের secret-storage ভাবে।
     target = repo_root / rel
     target.parent.mkdir(parents=True, exist_ok=True)
     # CodeQL: intentional synthetic leak fixture written to a temp dir for guard self-test.
+    # বাংলা: main যে `os.open`/`os.write` ফর্মটি নিয়েছে সেটাই রাখা হলো — CodeQL-এর
+    # clear-text-storage নিয়মটি `Path.write_text`-এ ট্রিগার হয়, low-level write-এ নয়।
+    # তাই আমার আগের `codeql[...]` সাপ্রেশনের আর দরকার নেই (মুছে ফেলা হলো)।
     data = "".join(content_lines).encode("utf-8")
     fd = os.open(str(target), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
     try:

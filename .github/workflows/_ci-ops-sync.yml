@@ -112,8 +112,7 @@ jobs:
   cleanup-pipeline-logs:
     # hierarchy-exception: GitHub Actions API janitor uses actions:write + archive secrets; never a persistent personal runner.
     name: "🧹 Pipeline Log Cleanup + TelDrive Backup"
-    # বাংলা (#996): whole-run DELETE; PR failure10/workflow, nightly2+last-success,
-    # main success10; 48h quiet grace। Current-head/holds/backups/live artifacts protected।
+    # বাংলা (#996): whole-run DELETE; 48h quiet grace। Current-head/holds/backups/live artifacts protected।
     # সব attempt+manifest TelDrive receipt-এর পরে মুছবে।
     # বাংলা (#2220 ধাপ ০): PR "noise lane" বাদ — প্রতি Rank-1 PR-এ ২টি job (~০.৮ runner-মিনিট) শুধু relay
     # noise মুছত, অথচ main push/nightly-র immediate/full mode-ও একই noise (select_noise) মুছে দেয়।
@@ -121,6 +120,13 @@ jobs:
     # অথচ annotation-এ মাপা: scanned ৩৮৩–৫৩২, eligible ০–৩ — সময়ের প্রায় সবটাই একই run-তালিকা বারবার স্ক্যান।
     # nightly full mode (scanned ~১৩০০, ১২০–২৪০s) eligible ০–৪ পায়, তাই retention-এর গতি কখনো সীমা নয়;
     # relay noise (~৭০/দিন) nightly-র `--noise-max 400`-এ ধরে যায়। nightly/dispatch-এ থাকল।
+    # বাংলা (২০২৬-১২-১২ owner policy, `--nightly-keep 10 --dedupe-failures`):
+    #   * প্রতি pipeline-এর শেষ ১০ scheduled/nightly ইতিহাস রাখা; সব successful PR merge রাখা
+    #   * ব্যর্থতা সব নয় — ডুপ্লিকেট বাদ। প্রতি ভাঙার গ্রুপ (workflow + main/PR + কোন job)
+    #     থেকে প্রথমটি ("কোথায় ভাঙা শুরু") ও শেষ ২টি ("এখনো ভাঙা কিনা") রাখা হয়;
+    #     একই job বারবার ব্যর্থ হলে মাঝেরগুলো মুছে যায় (মাপা: ২৯১ ব্যর্থ রানের
+    #     পেছনে ~১০টি স্বতন্ত্র কারণ)। MERGED কোড main ভাঙলে সেটা প্রথমটি হিসেবে টেকে।
+    #   * db-backup/deploy/preflight/audit-release সম্পূর্ণ সুরক্ষিত।
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' &&
       (github.event_name == 'schedule' ||
@@ -177,7 +183,11 @@ jobs:
           GH_REPO: ${{ matrix.repo }}
         run: |
           test -n "$GH_TOKEN" || { echo "::error::Cross-repo log cleanup token missing; কোনো log মুছবে না।"; exit 1; }
-          python scripts/ci/purge_stale_workflow_runs.py --mode full --max-deletions 50 --noise-max 400
+          # বাংলা (owner policy ২০২৬-১২-১২): --nightly-keep 10 = প্রতি pipeline-এর শেষ ১০
+          # scheduled ইতিহাস; --dedupe-failures = একই (workflow, main/PR, ব্যর্থ job)
+          # বারবার এলে প্রথম + শেষ ২ ছাড়া বাকি পুনরাবৃত্তি DELETE।
+          python scripts/ci/purge_stale_workflow_runs.py --mode full --max-deletions 50 --noise-max 400 \
+            --nightly-keep 10 --dedupe-failures
       - name: Weekly full-history git bundle (supremeai + supremeai-public) → TelDrive
         if: matrix.repo == github.repository && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:

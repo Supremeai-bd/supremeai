@@ -90,6 +90,10 @@ def landing_rerun_plan(jobs: list[dict[str, Any]]) -> tuple[str, int | None]:
     """
     by_name = {str(j.get("name") or ""): j for j in jobs if isinstance(j, dict)}
     landing, verify = by_name.get(LANDING_JOB), by_name.get(VERIFY_JOB) or {}
+    # বাংলা: admin-held light run-এ PR Verification job তৈরি-ই হয় না (queue_eligible=false); approval-এর পরে
+    # এটাকে "CI লাল" ধরে বসে থাকলে PR ঝুলে থাকে। verification না থাকলে full run দরকার।
+    if not verify:
+        return "run", None
     if not landing or landing.get("status") != "completed" or verify.get("status", "completed") != "completed":
         return "none", None
     verdict, landed = verify.get("conclusion"), landing.get("conclusion")
