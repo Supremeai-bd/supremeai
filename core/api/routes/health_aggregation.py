@@ -17,7 +17,7 @@ from sqlalchemy import text
 
 from api.dependencies import get_current_admin
 from brain.model_registry import ModelRegistry
-from core.deployment_fallback_defaults import (
+from core.configuration.deployment_fallback_defaults import (
     ADMIN_URL_DEFAULT,
     BACKEND_URL_DEFAULT,
     SCRAPER_URL_DEFAULT,
@@ -650,13 +650,13 @@ async def test_specific_service(service_url: str = Query(...)):
         }
     except Exception as e:
         # বাংলা মন্তব্য (CodeQL py/stack-trace-exposure, #646): আগে `str(e)` হুবহু
-        # ক্লায়েন্টকে ফেরত যেত — httpx-এর এরে ভেতরের host/port/path (এমনকি
-        # redirect টার্গেট) ফাঁস করতে পারে। এখন পূর্ণ ট্রেসবিহীন টাইপ-নাম + trace_id
-        # দেওয়া হয়, বিস্তারিত শুধু সার্ভার লগে যায়।
+        # ক্লায়েন্টকে ফেরত যেত — httpx-এর এরে ভেতরের host/port/path ফাঁস করতে পারে।
+        # main আলাদাভাবে জেনেরিক বার্তা দিয়ে এটি সারিয়েছে; এখানে সেটির সঙ্গে
+        # trace_id যোগ করা হলো (একই সুরক্ষা, কিন্তু ইনসিডেন্ট ট্রেস করা যায়)।
         public = safe_error_response(e, public_message="Service probe failed.", context="test-service")
         return {
             "success": False,
             "url": service_url,
-            "error": f"{type(e).__name__}: service probe failed (trace_id={public['trace_id']})",
+            "error": f"Service test request failed (trace_id={public['trace_id']})",
             "response_time_ms": round((datetime.now() - start_time).total_seconds() * 1000, 2),
         }

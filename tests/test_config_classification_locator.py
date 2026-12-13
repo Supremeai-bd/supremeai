@@ -25,7 +25,10 @@ def test_resolves_the_live_source():
     path = locator.config_spec_path()
     assert path.is_file()
     assert path.name == "config_classification.py"
-    assert path.parent.name == "core"
+    # #2199: the config family moved from core/ into the core/configuration/ package,
+    # so assert "lives under core/" instead of the old flat core/ parent.
+    assert path.parent.name in {"core", "configuration"}
+    assert "core" in path.relative_to(locator.REPO_ROOT).parts
 
 
 def test_repo_root_matches_the_git_root():

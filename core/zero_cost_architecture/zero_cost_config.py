@@ -123,7 +123,7 @@ class ZeroCostConfig(BaseModel):
     # --- Global Settings ---
     SELF_HEALING_ENABLED: bool = Field(
         # Issue #1830: the documented/validated key is SELF_HEALING_ENABLED
-        # (.env.example + core/config_validator.py) but the field only read
+        # (.env.example + core/configuration/config_validator.py) but the field only read
         # SELF_HEALING — the documented key had no effect. Canonical name
         # first, legacy name as backward-compat fallback.
         default_factory=lambda: (

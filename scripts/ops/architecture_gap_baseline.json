@@ -100,9 +100,9 @@
         "size": 11,
         "members": [
           "core.config",
-          "core.config_fields",
-          "core.config_validation",
-          "core.config_validator",
+          "core.configuration.config_fields",
+          "core.configuration.config_validation",
+          "core.configuration.config_validator",
           "core.errors.error_bus",
           "core.messaging.event_bus",
           "core.middleware.cors_policy",
@@ -292,9 +292,9 @@
     {
       "members": [
         "core.config",
-        "core.config_fields",
-        "core.config_validation",
-        "core.config_validator",
+        "core.configuration.config_fields",
+        "core.configuration.config_validation",
+        "core.configuration.config_validator",
         "core.errors.error_bus",
         "core.messaging.event_bus",
         "core.middleware.cors_policy",

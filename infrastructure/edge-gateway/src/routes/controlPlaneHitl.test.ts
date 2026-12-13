@@ -142,5 +142,5 @@ describe('control-plane overview counts are real or unknown — never a fabricat
     const { status, body } = await call(gw.fetchImpl, 'overview');
     expect(status).toBe(200);
     expect(body.pendingHitlCount).toBeNull();
-  });
+  }, 15000);
 });

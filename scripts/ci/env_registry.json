@@ -24,7 +24,7 @@
     "file_count": 2,
     "files": [
       "core/api/routes/ecosystem_admin.py",
-      "core/config_classification.py"
+      "core/configuration/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -35,7 +35,7 @@
     "canonical": "AIDER_API_KEY",
     "file_count": 2,
     "files": [
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/mcp_allowlist.py"
     ],
     "in_vault": true,
@@ -61,7 +61,7 @@
     "file_count": 3,
     "files": [
       ".env.example",
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/security/__init__.py"
     ],
     "in_vault": true,
@@ -108,7 +108,7 @@
     "canonical": "BENGALI_CHARS_PER_TOKEN",
     "file_count": 2,
     "files": [
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/i18n/bengali_text.py"
     ],
     "in_vault": true,
@@ -296,7 +296,7 @@
     "canonical": "CLINE_API_KEY",
     "file_count": 2,
     "files": [
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/mcp_allowlist.py"
     ],
     "in_vault": true,
@@ -332,7 +332,7 @@
     "canonical": "CLOUDFLARE_DNS_API_TOKEN",
     "file_count": 1,
     "files": [
-      "core/config_classification.py"
+      "core/configuration/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -344,7 +344,7 @@
     "file_count": 3,
     "files": [
       ".env.example",
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "infrastructure/mcp-control-plane/src/registry/account.registry.ts"
     ],
     "in_vault": true,
@@ -357,7 +357,7 @@
     "file_count": 3,
     "files": [
       ".env.example",
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "infrastructure/mcp-control-plane/src/registry/account.registry.ts"
     ],
     "in_vault": true,
@@ -370,7 +370,7 @@
     "file_count": 3,
     "files": [
       ".env.example",
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "infrastructure/mcp-control-plane/src/registry/account.registry.ts"
     ],
     "in_vault": true,
@@ -383,7 +383,7 @@
     "file_count": 3,
     "files": [
       ".env.example",
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "infrastructure/mcp-control-plane/src/registry/account.registry.ts"
     ],
     "in_vault": true,
@@ -396,7 +396,7 @@
     "file_count": 3,
     "files": [
       ".env.example",
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "infrastructure/mcp-control-plane/src/registry/account.registry.ts"
     ],
     "in_vault": true,
@@ -420,7 +420,7 @@
     "file_count": 2,
     "files": [
       ".env.example",
-      "core/config_classification.py"
+      "core/configuration/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -431,7 +431,7 @@
     "canonical": "CODEIUM_API_KEY",
     "file_count": 2,
     "files": [
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/mcp_allowlist.py"
     ],
     "in_vault": true,
@@ -444,7 +444,7 @@
     "file_count": 3,
     "files": [
       "core/brain/model_router.py",
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/security/secret_vault.py"
     ],
     "in_vault": true,
@@ -456,7 +456,7 @@
     "canonical": "CONTINUE_API_KEY",
     "file_count": 2,
     "files": [
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/mcp_allowlist.py"
     ],
     "in_vault": true,
@@ -480,7 +480,7 @@
     "canonical": "DASHBOARD_API_KEY",
     "file_count": 1,
     "files": [
-      "core/config_classification.py"
+      "core/configuration/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -603,7 +603,7 @@
     "canonical": "ECOSYSTEM_JWT_SECRET",
     "file_count": 2,
     "files": [
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/ecosystem/users.py"
     ],
     "in_vault": true,
@@ -616,7 +616,7 @@
     "file_count": 3,
     "files": [
       "core/api/routes/capabilities.py",
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/services/voice_service.py"
     ],
     "in_vault": true,
@@ -663,7 +663,7 @@
     "canonical": "GCP_ACCESS_TOKEN",
     "file_count": 1,
     "files": [
-      "core/config_classification.py"
+      "core/configuration/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -730,7 +730,7 @@
     "canonical": "GITHUB_API_TOKEN",
     "file_count": 3,
     "files": [
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "infrastructure/mcp-control-plane/src/adapters/github/external.ts",
       "infrastructure/mcp-control-plane/src/lib/env.ts"
     ],
@@ -1073,7 +1073,7 @@
     "canonical": "HF_TOKEN",
     "file_count": 2,
     "files": [
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "gateway/dynamic_llm_router.py"
     ],
     "in_vault": true,
@@ -1087,7 +1087,7 @@
     "files": [
       ".env.example",
       "core/brain/model_router.py",
-      "core/config_classification.py"
+      "core/configuration/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -1098,7 +1098,7 @@
     "canonical": "HUGGINGFACE_TOKEN",
     "file_count": 1,
     "files": [
-      "core/config_classification.py"
+      "core/configuration/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -1132,7 +1132,7 @@
     "canonical": "INFISICAL_TOKEN",
     "file_count": 1,
     "files": [
-      "core/config_classification.py"
+      "core/configuration/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -1154,7 +1154,7 @@
     "canonical": "INTERNAL_API_KEY",
     "file_count": 2,
     "files": [
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/worker_service.py"
     ],
     "in_vault": true,
@@ -1213,8 +1213,8 @@
     "file_count": 3,
     "files": [
       ".env.example",
-      "core/config_classification.py",
-      "core/config_validation.py"
+      "core/configuration/config_classification.py",
+      "core/configuration/config_validation.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -1260,7 +1260,7 @@
     "canonical": "LANGSMITH_API_KEY",
     "file_count": 3,
     "files": [
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/decision_engine.py",
       "core/tests/core/test_coverage_gaps.py"
     ],
@@ -1285,7 +1285,7 @@
     "canonical": "LITELLM_API_KEY",
     "file_count": 1,
     "files": [
-      "core/config_classification.py"
+      "core/configuration/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -1296,8 +1296,8 @@
     "canonical": "LLM_COST_PER_TOKEN",
     "file_count": 2,
     "files": [
-      "core/config_classification.py",
-      "core/config_fields.py"
+      "core/configuration/config_classification.py",
+      "core/configuration/config_fields.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -1431,7 +1431,7 @@
     "canonical": "MISSION_CONTROL_API_TOKEN",
     "file_count": 1,
     "files": [
-      "core/config_classification.py"
+      "core/configuration/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -1523,7 +1523,7 @@
     "canonical": "NATS_TOKEN",
     "file_count": 1,
     "files": [
-      "core/config_classification.py"
+      "core/configuration/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -1546,7 +1546,7 @@
     "canonical": "NETLIFY_API_KEY",
     "file_count": 1,
     "files": [
-      "core/config_classification.py"
+      "core/configuration/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -1578,7 +1578,7 @@
     "file_count": 3,
     "files": [
       "core/brain/model_router.py",
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/security/secret_vault.py"
     ],
     "in_vault": true,
@@ -1591,7 +1591,7 @@
     "file_count": 3,
     "files": [
       "core/brain/model_router.py",
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/llm/llm_gateway/registry.py"
     ],
     "in_vault": true,
@@ -1617,7 +1617,7 @@
     "file_count": 3,
     "files": [
       ".env.example",
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/mcp_allowlist.py"
     ],
     "in_vault": true,
@@ -1666,7 +1666,7 @@
     "canonical": "ORACLE_CLOUD_API_KEY",
     "file_count": 3,
     "files": [
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/tests/core/test_mcp_servers_integration.py",
       "core/tools/mcp/mcp_cloud_deploy.py"
     ],
@@ -1722,7 +1722,7 @@
     "canonical": "PLANDEX_API_KEY",
     "file_count": 2,
     "files": [
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/mcp_allowlist.py"
     ],
     "in_vault": true,
@@ -1734,7 +1734,7 @@
     "canonical": "POSTHOG_API_KEY",
     "file_count": 2,
     "files": [
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/observability/posthog_client.py"
     ],
     "in_vault": true,
@@ -1758,7 +1758,7 @@
     "canonical": "PYTHAGORA_API_KEY",
     "file_count": 2,
     "files": [
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/mcp_allowlist.py"
     ],
     "in_vault": true,
@@ -1784,7 +1784,7 @@
     "files": [
       ".env.example",
       "core/api/routes/kaggle.py",
-      "core/config_classification.py"
+      "core/configuration/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -1795,7 +1795,7 @@
     "canonical": "RAILWAY_TOKEN",
     "file_count": 3,
     "files": [
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/tests/core/test_mcp_servers_integration.py",
       "core/tools/mcp/mcp_cloud_deploy.py"
     ],
@@ -1831,7 +1831,7 @@
     "file_count": 2,
     "files": [
       ".env.example",
-      "core/config_classification.py"
+      "core/configuration/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2167,7 +2167,7 @@
     "canonical": "RENDER_PREFLIGHT_TOKEN",
     "file_count": 1,
     "files": [
-      "core/config_classification.py"
+      "core/configuration/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2333,7 +2333,7 @@
     "canonical": "SAFETY_API_KEY",
     "file_count": 2,
     "files": [
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "scripts/ops/security/auto_vulnerability_scanner.py"
     ],
     "in_vault": true,
@@ -2379,7 +2379,7 @@
     "canonical": "SENDGRID_API_KEY",
     "file_count": 1,
     "files": [
-      "core/config_classification.py"
+      "core/configuration/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2390,7 +2390,7 @@
     "canonical": "SENTRY_AUTH_TOKEN",
     "file_count": 2,
     "files": [
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/tools/mcp/mcp_observability.py"
     ],
     "in_vault": true,
@@ -2411,7 +2411,7 @@
     "canonical": "SLACK_BOT_TOKEN",
     "file_count": 2,
     "files": [
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/mcp_allowlist.py"
     ],
     "in_vault": true,
@@ -2542,8 +2542,8 @@
     "file_count": 3,
     "files": [
       ".env.example",
-      "core/config_classification.py",
-      "core/config_fields.py"
+      "core/configuration/config_classification.py",
+      "core/configuration/config_fields.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2589,8 +2589,8 @@
     "canonical": "SUPREMEAI_ADMIN_SECRET",
     "file_count": 2,
     "files": [
-      "core/config_classification.py",
-      "core/config_fields.py"
+      "core/configuration/config_classification.py",
+      "core/configuration/config_fields.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2685,7 +2685,7 @@
     "canonical": "SUPREMEAI_SOLVER_API_KEY",
     "file_count": 2,
     "files": [
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/tools/solution_synthesizer/tools/solution_synthesizer.py"
     ],
     "in_vault": true,
@@ -2907,7 +2907,7 @@
     "file_count": 3,
     "files": [
       "core/brain/model_router.py",
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/llm/llm_gateway/registry.py"
     ],
     "in_vault": true,
@@ -2965,7 +2965,7 @@
     "canonical": "TWILIO_AUTH_TOKEN",
     "file_count": 1,
     "files": [
-      "core/config_classification.py"
+      "core/configuration/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -3043,7 +3043,7 @@
     "file_count": 2,
     "files": [
       ".env.example",
-      "core/config_classification.py"
+      "core/configuration/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -3078,7 +3078,7 @@
     "canonical": "UPSTASH_REDIS_TOKEN",
     "file_count": 2,
     "files": [
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/tests/core/test_zero_cost_phase1_queue.py"
     ],
     "in_vault": true,
@@ -3144,7 +3144,7 @@
     "file_count": 3,
     "files": [
       "core/brain/model_router.py",
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/security/secret_vault.py"
     ],
     "in_vault": true,
@@ -3190,7 +3190,7 @@
     "file_count": 2,
     "files": [
       "core/agents/devops/multicloud_quota_monitor.py",
-      "core/config_classification.py"
+      "core/configuration/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -3215,7 +3215,7 @@
     "file_count": 3,
     "files": [
       ".env.example",
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "docs/specs/001-dynamic-production-configuration/contracts/config-contract.md"
     ],
     "in_vault": true,
@@ -3245,7 +3245,7 @@
     "canonical": "VITE_UPSTASH_REDIS_REST_TOKEN",
     "file_count": 1,
     "files": [
-      "core/config_classification.py"
+      "core/configuration/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -3304,7 +3304,7 @@
     "file_count": 3,
     "files": [
       ".env.production.example",
-      "core/config_classification.py",
+      "core/configuration/config_classification.py",
       "core/worker_service.py"
     ],
     "in_vault": true,
