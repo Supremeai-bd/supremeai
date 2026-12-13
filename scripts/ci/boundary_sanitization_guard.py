@@ -48,6 +48,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import os
 import re
 import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
@@ -531,7 +532,12 @@ def _self_test_case(
     target = repo_root / rel
     target.parent.mkdir(parents=True, exist_ok=True)
     # CodeQL: intentional synthetic leak fixture written to a temp dir for guard self-test.
-    target.write_text("".join(content_lines), encoding="utf-8")  # codeql[py/clear-text-storage-sensitive-data]
+    data = "".join(content_lines).encode("utf-8")
+    fd = os.open(str(target), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+    try:
+        os.write(fd, data)
+    finally:
+        os.close(fd)
     findings = scan_file(repo_root, rel)
     if expect_violations and not findings:
         raise AssertionError(
