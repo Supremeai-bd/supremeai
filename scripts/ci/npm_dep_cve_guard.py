@@ -136,15 +136,24 @@ EXIT_PASS = 0
 EXIT_DRIFT = 1
 EXIT_USAGE = 2
 
-OSV_QUERYBATCH = "https://api.osv.dev/v1/querybatch"
-OSV_CHUNK = 250
-OSV_TIMEOUT = 120
-OSV_RETRIES = 3
+# বাংলা মন্তব্য (#2226 D5): OSV-হেল্পার ও retry/timeout মান এখন cve_guard_common-এ (একক উৎস)।
+from cve_guard_common import (  # noqa: E402 - scripts/ci on sys.path when run/imported as a guard
+    OSV_CHUNK,
+    OSV_QUERYBATCH,
+    OSV_RETRIES,
+    OSV_TIMEOUT,
+    evidence as _common_evidence,
+    git_head,
+    load_baseline_at,
+    query_osv_batch_at,
+    subprocess_run,
+)
+
 ECOSYSTEM = "npm"
 
 
 def _evidence(msg: str) -> None:
-    print(f"{GUARD_TAG} {msg}")
+    _common_evidence(GUARD_TAG, msg)
 
 
 def load_lock_pairs(lock_path: Path) -> tuple[list[tuple[str, str]], dict]:
@@ -197,55 +206,10 @@ def query_osv_batch(
 ) -> dict[tuple[str, str], list[str]]:
     """One querybatch POST per OSV_CHUNK pairs; returns pair -> advisory ids.
 
-    Raises RuntimeError after OSV_RETRIES failed attempts on any chunk —
-    the honest-skip decision lives in evaluate().
+    Raises RuntimeError after OSV_RETRIES failed attempts on any chunk — the
+    honest-skip decision lives in evaluate(). (#2226 D5: যুক্তি common-এ।)
     """
-    queries = [
-        {"package": {"name": name, "ecosystem": ECOSYSTEM}, "version": version}
-        for name, version in pairs
-    ]
-    found: dict[tuple[str, str], list[str]] = {}
-    for start in range(0, len(queries), OSV_CHUNK):
-        batch = queries[start:start + OSV_CHUNK]
-        body = json.dumps({"queries": batch}).encode("utf-8")
-        response: dict = {}
-        last_error: Exception | None = None
-        for attempt in range(OSV_RETRIES):
-            try:
-                req = urllib.request.Request(
-                    endpoint,
-                    data=body,
-                    headers={"Content-Type": "application/json"},
-                    method="POST",
-                )
-                with urllib.request.urlopen(req, timeout=OSV_TIMEOUT) as resp:  # nosec B310 — OSV https endpoint is a pinned module constant, zero-credential read (#2081 audit)
-                    response = json.loads(resp.read().decode("utf-8"))
-                last_error = None
-                break
-            except Exception as exc:  # retried below, evidence kept
-                last_error = exc
-                if attempt < OSV_RETRIES - 1:
-                    time.sleep(2 * (attempt + 1))
-        if last_error is not None:
-            raise RuntimeError(
-                f"OSV querybatch unreachable after {OSV_RETRIES} attempt(s): {last_error}"
-            )
-        results = response.get("results")
-        if not isinstance(results, list) or len(results) != len(batch):
-            raise ValueError(
-                f"OSV querybatch response malformed: expected {len(batch)} results"
-            )
-        for query, result in zip(batch, results):
-            vulns = (result or {}).get("vulns") or []
-            if not vulns:
-                continue
-            key = (query["package"]["name"], query["version"])
-            ids = sorted({str(v.get("id")) for v in vulns if v.get("id")})
-            if ids:
-                found[key] = ids
-        if start + OSV_CHUNK < len(queries):
-            time.sleep(1.0)
-    return found
+    return query_osv_batch_at(pairs, endpoint, ECOSYSTEM)
 
 
 def compare(
@@ -275,23 +239,6 @@ def compare(
                 {"pair": pair, "resolved_ids": gone, "remaining": remaining}
             )
     return drift, improvements
-
-
-def git_head(repo_root: Path) -> str:
-    try:
-        out = subprocess_run(
-            ["git", "log", "-1", "--format=%h %ad", "--date=short"], cwd=repo_root
-        )
-        return out.strip() or "unknown"
-    except Exception as exc:  # provenance is best-effort, recorded as evidence
-        return f"unknown (git probe failed: {exc.__class__.__name__})"
-
-
-def subprocess_run(cmd: list[str], cwd: Path) -> str:
-    proc = subprocess.run(  # nosec B603 — list-argv, no shell, pinned git invocation (#2081 audit)
-        cmd, cwd=cwd, capture_output=True, text=True, timeout=30, check=False
-    )
-    return proc.stdout
 
 
 def build_baseline_report(repo_root: Path) -> dict:
@@ -342,22 +289,11 @@ def build_baseline_report(repo_root: Path) -> dict:
 
 
 def load_baseline(repo_root: Path) -> tuple[dict[str, list[str]], dict]:
-    """Load the versioned baseline. Unreadable baseline is fail-closed drift."""
-    path = repo_root / BASELINE_PATH
-    if not path.is_file():
-        raise FileNotFoundError(
-            f"baseline missing: {BASELINE_PATH} (run --baseline to create)"
-        )
-    data = json.loads(path.read_text(encoding="utf-8"))
-    findings = data.get("findings")
-    if not isinstance(findings, dict):
-        raise ValueError("baseline malformed: 'findings' must be an object")
-    clean: dict[str, list[str]] = {}
-    for pair, ids in findings.items():
-        if not isinstance(pair, str) or not isinstance(ids, list):
-            raise ValueError("baseline malformed: findings must be pair -> id list")
-        clean[pair] = [str(i) for i in ids]
-    return clean, data.get("meta", {})
+    """Load the versioned baseline. Unreadable baseline is fail-closed drift.
+
+    (#2226 D5: যুক্তি load_baseline_at-এ, BASELINE_PATH এখানে।)
+    """
+    return load_baseline_at(repo_root, BASELINE_PATH)
 
 
 def evaluate(repo_root: Path, files: list[str] | None = None) -> tuple[int, list[dict], list[dict], list[str]]:

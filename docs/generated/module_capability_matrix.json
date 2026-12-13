@@ -6713,15 +6713,6 @@
       "path": "core/llm/llm_gateway/gateway.py"
     },
     {
-      "capability_signals": [
-        "memory"
-      ],
-      "classification": "human_review",
-      "entrypoints": [],
-      "kind": "py",
-      "path": "core/llm/llm_gateway/http_client.py"
-    },
-    {
       "capability_signals": [],
       "classification": "human_review",
       "entrypoints": [],
@@ -10679,8 +10670,7 @@
     },
     {
       "capability_signals": [
-        "browser",
-        "execute"
+        "browser"
       ],
       "classification": "dormant_or_dynamic",
       "entrypoints": [],
@@ -15526,7 +15516,9 @@
       "path": "core/tests/security/test_tool_policy_gateway.py"
     },
     {
-      "capability_signals": [],
+      "capability_signals": [
+        "browser"
+      ],
       "classification": "test",
       "entrypoints": [],
       "kind": "py",
@@ -16935,7 +16927,9 @@
       "path": "core/tests/unit_light/__init__.py"
     },
     {
-      "capability_signals": [],
+      "capability_signals": [
+        "browser"
+      ],
       "classification": "test",
       "entrypoints": [],
       "kind": "py",
@@ -20158,7 +20152,9 @@
       "path": "gateway/service/ttl_cache.py"
     },
     {
-      "capability_signals": [],
+      "capability_signals": [
+        "mcp"
+      ],
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
@@ -30089,5 +30085,5 @@
   ],
   "schema_version": "2.0",
   "source": "main",
-  "source_file_count": 3302
+  "source_file_count": 3301
 }

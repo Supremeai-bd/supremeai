@@ -4,6 +4,9 @@ import {
   resolveMcpTowerToken,
 } from "./sharedTypes";
 import { isPrivateOrReservedIpLiteral } from "./ipClassifier";
+// বাংলা মন্তব্য (#2226 A4/A7): CORS origin/header ম্যাট্রিক্স ও restricted-host
+// নাম/suffix এখন canonical contract থেকে (public ও Python রানটাইম একই JSON পড়ে)।
+import networkPolicy from "../../../../public-mirror/packages/contracts/network-policy.json";
 export { isPrivateOrReservedIpLiteral };
 
 export interface PagesContext {
@@ -21,14 +24,14 @@ export interface PagesContext {
 export const DEFAULT_UPSTREAM_ORIGIN = 'https://supremeai-api-ulw0.onrender.com';
 export const FALLBACK_UPSTREAM_ORIGIN = 'https://supremeai-primary-node-5xso.onrender.com';
 
-const DEFAULT_ALLOWED_EDGE_ORIGINS = [
-  'https://supremeai-studio.pages.dev',
-  'https://supremeai.studio',
-  'https://app.supremeai.bd',
-  'https://tauri.localhost',
-  'http://tauri.localhost',
-  'tauri://localhost',
-];
+const DEFAULT_ALLOWED_EDGE_ORIGINS: readonly string[] = networkPolicy.cors.allowedOrigins;
+
+const CORS_ORIGIN_PREFIXES: readonly string[] = networkPolicy.cors.originPrefixes;
+const CORS_LOCAL_HTTP_HOSTS: readonly string[] = networkPolicy.cors.localHttpHosts;
+const CORS_LOCAL_HTTP_SUFFIXES: readonly string[] = networkPolicy.cors.localHttpSuffixes;
+const CORS_TRUSTED_SUFFIXES: readonly string[] = networkPolicy.cors.trustedSuffixes;
+const RESTRICTED_HOST_NAMES: readonly string[] = networkPolicy.trustedHost.restrictedNames;
+const RESTRICTED_HOST_SUFFIXES: readonly string[] = networkPolicy.trustedHost.restrictedSuffixes;
 
 const FORWARDED_REQUEST_HEADERS = [
   'accept',
@@ -114,7 +117,7 @@ export function isAllowedEdgeOrigin(
   if (!clean) return true;
   if (clean === incomingOrigin) return true;
   if (DEFAULT_ALLOWED_EDGE_ORIGINS.includes(clean)) return true;
-  if (clean.startsWith('vscode-webview://')) return true;
+  if (CORS_ORIGIN_PREFIXES.some((prefix) => clean.startsWith(prefix))) return true;
 
   const extra = (env?.ALLOWED_ORIGINS || '')
     .split(',')
@@ -127,14 +130,12 @@ export function isAllowedEdgeOrigin(
     const host = parsed.hostname.toLowerCase();
     if (
       (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
-      (host === 'localhost' || host === '127.0.0.1')
+      (CORS_LOCAL_HTTP_HOSTS.includes(host) ||
+        CORS_LOCAL_HTTP_SUFFIXES.some((suffix) => host.endsWith(suffix)))
     ) {
       return true;
     }
-    if (
-      parsed.protocol === 'https:' &&
-      (host.endsWith('.supremeai-studio.pages.dev') || host.endsWith('.supremeai.studio'))
-    ) {
+    if (parsed.protocol === 'https:' && CORS_TRUSTED_SUFFIXES.some((suffix) => host.endsWith(suffix))) {
       return true;
     }
   } catch (err) {
@@ -155,15 +156,9 @@ export function applyCorsHeaders(
   const effectiveOrigin = cleanOrigin || baseOrigin;
 
   headers.set('Vary', 'Origin');
-  headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-  headers.set(
-    'Access-Control-Allow-Headers',
-    'Content-Type, Authorization, X-SupremeAI-Key, X-Admin-Token, Accept, Cache-Control, X-Vault-Cookie, X-Turnstile-Token'
-  );
-  headers.set(
-    'Access-Control-Expose-Headers',
-    'X-SupremeAI-Provider, X-SupremeAI-Slot, X-SupremeAI-Tier, X-SupremeAI-Cache'
-  );
+  headers.set('Access-Control-Allow-Methods', networkPolicy.cors.allowedMethods);
+  headers.set('Access-Control-Allow-Headers', networkPolicy.cors.allowedHeaders.join(', '));
+  headers.set('Access-Control-Expose-Headers', networkPolicy.cors.exposedHeaders.join(', '));
 
   if (effectiveOrigin && isAllowedEdgeOrigin(cleanOrigin, baseOrigin, env)) {
     headers.set('Access-Control-Allow-Origin', effectiveOrigin);
@@ -627,7 +622,7 @@ export function handleCorsPreflight(
 ): Response {
   const incomingUrl = new URL(request.url);
   const requestOrigin = request.headers.get("Origin");
-  const headers = new Headers({ "Access-Control-Max-Age": "86400" });
+  const headers = new Headers({ "Access-Control-Max-Age": String(networkPolicy.cors.maxAgeSeconds) });
   applyCorsHeaders(headers, requestOrigin, incomingUrl.origin, env);
   applySecurityHeaders(headers);
   return new Response(null, { status: 204, headers });
@@ -640,12 +635,8 @@ export function isRestrictedEdgeHost(hostname: string): boolean {
     .replace(/\.$/, "");
   if (!host) return true;
   if (
-    host === "localhost" ||
-    host === "metadata.google.internal" ||
-    host === "metadata" ||
-    host.endsWith(".local") ||
-    host.endsWith(".internal") ||
-    host.endsWith(".localhost")
+    RESTRICTED_HOST_NAMES.includes(host) ||
+    RESTRICTED_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix))
   ) {
     return true;
   }

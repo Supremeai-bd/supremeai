@@ -417,16 +417,27 @@ def scan_docs_garbage(limit: int) -> list[dict]:
     return findings
 
 
-def scan_privilege_elevation(limit: int) -> list[dict]:
-    """Detect sudo/admin privilege elevation patterns."""
-    findings = []
-    patterns = [
-        (r'(?i)(sudo\s+|runas\s+|elevat\w*\s*\(|ShellExecute.*runas|admin.*privilege|setuid|seteuid)', "Privilege elevation"),
-    ]
-    exts = {".py", ".ts", ".js", ".ps1", ".sh", ".bat", ".cmd"}
-    exclude_dirs = {".venv", "node_modules", "__pycache__", ".git"}
+def _pattern_findings(
+    limit: int,
+    *,
+    patterns: list[tuple[str, str]],
+    exts: set[str],
+    rule: str,
+    severity: str,
+    label: str,
+    suffix: str = "",
+    walk_root: Path | None = None,
+    skip_comments: bool = True,
+) -> list[dict]:
+    """#2226 D4: scan/probe পরিবারের শেয়ার্ড scaffold (walk → filter → match → finding)।
 
-    for root, dirs, files in os.walk(ROOT_DIR):
+    প্রতিটি নিজস্ব scan/probe শুধু data দেয় (patterns/exts/rule/label) — যুক্তি নয়।
+    `skip_comments` ও `walk_root` আগের প্রতিটি ফাংশনের যথাযথ আচরণ অক্ষুণ্ণ রাখে।
+    """
+    findings: list[dict] = []
+    exclude_dirs = {".venv", "node_modules", "__pycache__", ".git"}
+    base = walk_root if walk_root is not None else ROOT_DIR
+    for root, dirs, files in os.walk(base):
         dirs[:] = [d for d in dirs if d not in exclude_dirs]
         for fname in files:
             fpath = Path(root) / fname
@@ -438,7 +449,7 @@ def scan_privilege_elevation(limit: int) -> list[dict]:
                 continue
             lines = text.splitlines()
             for i, line in enumerate(lines, start=1):
-                if line.strip().startswith("#"):
+                if skip_comments and line.strip().startswith("#"):
                     continue
                 for pattern, desc in patterns:
                     if re.search(pattern, line):
@@ -446,49 +457,53 @@ def scan_privilege_elevation(limit: int) -> list[dict]:
                             "file": str(fpath.relative_to(ROOT_DIR)),
                             "line": i,
                             "snippet": line.strip()[:120],
-                            "rule": "security.rule_003",
-                            "severity": "BLOCK",
-                            "description": f"[Privilege Elevation] {desc} pattern detected",
+                            "rule": rule,
+                            "severity": severity,
+                            "description": f"[{label}] {desc}{suffix}",
                         })
                         if len(findings) >= limit:
                             return findings
     return findings
+
+
+def scan_privilege_elevation(limit: int) -> list[dict]:
+    """Detect sudo/admin privilege elevation patterns."""
+    # বাংলা মন্তব্য (#2226 D4): scaffold এখন _pattern_findings-এ — এখানে শুধু data।
+    patterns = [
+        (r'(?i)(sudo\s+|runas\s+|elevat\w*\s*\(|ShellExecute.*runas|admin.*privilege|setuid|seteuid)', "Privilege elevation"),
+    ]
+    return _pattern_findings(
+        limit,
+        patterns=patterns,
+        exts={".py", ".ts", ".js", ".ps1", ".sh", ".bat", ".cmd"},
+        rule="security.rule_003",
+        severity="BLOCK",
+        label="Privilege Elevation",
+        suffix=" pattern detected",
+        walk_root=None,
+        skip_comments=True,
+    )
+
 
 
 def scan_client_side_auth(limit: int) -> list[dict]:
     """Detect client-side-only authorization patterns."""
-    findings = []
+    # বাংলা মন্তব্য (#2226 D4): scaffold এখন _pattern_findings-এ — এখানে শুধু data।
     patterns = [
         (r'(?i)(if\s*\(.*role\s*==|if\s*\(.*isAdmin|if\s*\(.*isLoggedIn|window\.location\.replace.*login)', "Client-side auth check"),
     ]
-    exts = {".ts", ".tsx", ".js", ".jsx"}
-    exclude_dirs = {"node_modules", "__pycache__", ".git", ".venv"}
+    return _pattern_findings(
+        limit,
+        patterns=patterns,
+        exts={".ts", ".tsx", ".js", ".jsx"},
+        rule="security.rule_001",
+        severity="WARN",
+        label="Client-Side Auth",
+        suffix=" — backend enforcement missing?",
+        walk_root=ROOT_DIR / "frontend",
+        skip_comments=False,
+    )
 
-    for root, dirs, files in os.walk(ROOT_DIR / "frontend"):
-        dirs[:] = [d for d in dirs if d not in exclude_dirs]
-        for fname in files:
-            fpath = Path(root) / fname
-            if fpath.suffix.lower() not in exts:
-                continue
-            try:
-                text = fpath.read_text(encoding="utf-8", errors="ignore")
-            except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
-                continue
-            lines = text.splitlines()
-            for i, line in enumerate(lines, start=1):
-                for pattern, desc in patterns:
-                    if re.search(pattern, line):
-                        findings.append({
-                            "file": str(fpath.relative_to(ROOT_DIR)),
-                            "line": i,
-                            "snippet": line.strip()[:120],
-                            "rule": "security.rule_001",
-                            "severity": "WARN",
-                            "description": f"[Client-Side Auth] {desc} — backend enforcement missing?",
-                        })
-                        if len(findings) >= limit:
-                            return findings
-    return findings
 
 
 # ============================================================================
@@ -497,300 +512,166 @@ def scan_client_side_auth(limit: int) -> list[dict]:
 
 def probe_sql_injection_patterns(limit: int) -> list[dict]:
     """Look for raw SQL string concatenation or f-string SQL."""
-    findings = []
+    # বাংলা মন্তব্য (#2226 D4): scaffold এখন _pattern_findings-এ — এখানে শুধু data।
     patterns = [
         (r'(?i)(execute|executemany|cursor\.execute)\s*\(.*f["\']', "f-string SQL execution"),
         (r'(?i)(execute|executemany)\s*\(.*\+.*\+', "String-concatenated SQL"),
         (r'(?i)SELECT.*FROM.*WHERE.*\+', "Concatenated WHERE clause"),
     ]
-    exts = {".py"}
-    exclude_dirs = {".venv", "node_modules", "__pycache__", ".git"}
+    return _pattern_findings(
+        limit,
+        patterns=patterns,
+        exts={".py"},
+        rule="security.rule_001",
+        severity="BLOCK",
+        label="SQL Injection Risk",
+        suffix=" — parameterized queries required",
+        walk_root=None,
+        skip_comments=True,
+    )
 
-    for root, dirs, files in os.walk(ROOT_DIR):
-        dirs[:] = [d for d in dirs if d not in exclude_dirs]
-        for fname in files:
-            fpath = Path(root) / fname
-            if fpath.suffix.lower() not in exts:
-                continue
-            try:
-                text = fpath.read_text(encoding="utf-8", errors="ignore")
-            except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
-                continue
-            lines = text.splitlines()
-            for i, line in enumerate(lines, start=1):
-                if line.strip().startswith("#"):
-                    continue
-                for pattern, desc in patterns:
-                    if re.search(pattern, line):
-                        findings.append({
-                            "file": str(fpath.relative_to(ROOT_DIR)),
-                            "line": i,
-                            "snippet": line.strip()[:120],
-                            "rule": "security.rule_001",
-                            "severity": "BLOCK",
-                            "description": f"[SQL Injection Risk] {desc} — parameterized queries required",
-                        })
-                        if len(findings) >= limit:
-                            return findings
-    return findings
 
 
 def probe_path_traversal_patterns(limit: int) -> list[dict]:
     """Look for unsanitized file path joins with user input."""
-    findings = []
+    # বাংলা মন্তব্য (#2226 D4): scaffold এখন _pattern_findings-এ — এখানে শুধু data।
     patterns = [
         (r'(?i)(os\.path\.join|Path\().*request\.(args|params|query|body|form)', "User input in path join"),
         (r'(?i)(open|Path)\(.*\+.*request', "User input in file open"),
     ]
-    exts = {".py", ".ts", ".js"}
-    exclude_dirs = {".venv", "node_modules", "__pycache__", ".git"}
+    return _pattern_findings(
+        limit,
+        patterns=patterns,
+        exts={".py", ".ts", ".js"},
+        rule="security.rule_001",
+        severity="BLOCK",
+        label="Path Traversal Risk",
+        suffix=" — sanitize paths before join/open",
+        walk_root=None,
+        skip_comments=False,
+    )
 
-    for root, dirs, files in os.walk(ROOT_DIR):
-        dirs[:] = [d for d in dirs if d not in exclude_dirs]
-        for fname in files:
-            fpath = Path(root) / fname
-            if fpath.suffix.lower() not in exts:
-                continue
-            try:
-                text = fpath.read_text(encoding="utf-8", errors="ignore")
-            except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
-                continue
-            lines = text.splitlines()
-            for i, line in enumerate(lines, start=1):
-                for pattern, desc in patterns:
-                    if re.search(pattern, line):
-                        findings.append({
-                            "file": str(fpath.relative_to(ROOT_DIR)),
-                            "line": i,
-                            "snippet": line.strip()[:120],
-                            "rule": "security.rule_001",
-                            "severity": "BLOCK",
-                            "description": f"[Path Traversal Risk] {desc} — sanitize paths before join/open",
-                        })
-                        if len(findings) >= limit:
-                            return findings
-    return findings
 
 
 def probe_xss_patterns(limit: int) -> list[dict]:
     """Look for unsafe innerHTML / dangerouslySetInnerHTML without sanitization."""
-    findings = []
+    # বাংলা মন্তব্য (#2226 D4): scaffold এখন _pattern_findings-এ — এখানে শুধু data।
     patterns = [
         (r'(?i)(innerHTML\s*=|dangerouslySetInnerHTML)', "Unsafe HTML injection"),
         (r'(?i)(\.html\(.*request\.|\.html\(.*user)', "User-controlled HTML rendering"),
     ]
-    exts = {".ts", ".tsx", ".js", ".jsx"}
-    exclude_dirs = {"node_modules", "__pycache__", ".git", ".venv"}
+    return _pattern_findings(
+        limit,
+        patterns=patterns,
+        exts={".ts", ".tsx", ".js", ".jsx"},
+        rule="security.rule_001",
+        severity="WARN",
+        label="XSS Risk",
+        suffix=" — sanitize before rendering",
+        walk_root=ROOT_DIR / "frontend",
+        skip_comments=False,
+    )
 
-    for root, dirs, files in os.walk(ROOT_DIR / "frontend"):
-        dirs[:] = [d for d in dirs if d not in exclude_dirs]
-        for fname in files:
-            fpath = Path(root) / fname
-            if fpath.suffix.lower() not in exts:
-                continue
-            try:
-                text = fpath.read_text(encoding="utf-8", errors="ignore")
-            except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
-                continue
-            lines = text.splitlines()
-            for i, line in enumerate(lines, start=1):
-                for pattern, desc in patterns:
-                    if re.search(pattern, line):
-                        findings.append({
-                            "file": str(fpath.relative_to(ROOT_DIR)),
-                            "line": i,
-                            "snippet": line.strip()[:120],
-                            "rule": "security.rule_001",
-                            "severity": "WARN",
-                            "description": f"[XSS Risk] {desc} — sanitize before rendering",
-                        })
-                        if len(findings) >= limit:
-                            return findings
-    return findings
 
 
 def probe_auth_bypass(limit: int) -> list[dict]:
     """Look for missing auth decorators on sensitive routes."""
-    findings = []
+    # বাংলা মন্তব্য (#2226 D4): scaffold এখন _pattern_findings-এ — এখানে শুধু data।
     patterns = [
         (r'@app\.(get|post|put|delete|patch)\s*\(.*\)\s*\n\s*def\s+\w+\(', "Missing auth decorator on route"),
     ]
-    exts = {".py"}
-    exclude_dirs = {".venv", "node_modules", "__pycache__", ".git"}
+    return _pattern_findings(
+        limit,
+        patterns=patterns,
+        exts={".py"},
+        rule="security.rule_001",
+        severity="BLOCK",
+        label="Auth Bypass Risk",
+        suffix=" — ensure backend auth enforced",
+        walk_root=ROOT_DIR / "backend",
+        skip_comments=False,
+    )
 
-    for root, dirs, files in os.walk(ROOT_DIR / "backend"):
-        dirs[:] = [d for d in dirs if d not in exclude_dirs]
-        for fname in files:
-            fpath = Path(root) / fname
-            if fpath.suffix.lower() not in exts:
-                continue
-            try:
-                text = fpath.read_text(encoding="utf-8", errors="ignore")
-            except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
-                continue
-            for pattern, desc in patterns:
-                for m in re.finditer(pattern, text):
-                    line_no = text[:m.start()].count("\n") + 1
-                    route_line = text[m.start():m.end()].splitlines()[0]
-                    findings.append({
-                        "file": str(fpath.relative_to(ROOT_DIR)),
-                        "line": line_no,
-                        "snippet": route_line.strip()[:120],
-                        "rule": "security.rule_001",
-                        "severity": "BLOCK",
-                        "description": f"[Auth Bypass Risk] {desc} — ensure backend auth enforced",
-                    })
-                    if len(findings) >= limit:
-                        return findings
-    return findings
 
 
 def probe_insecure_deserialization(limit: int) -> list[dict]:
     """Look for pickle.loads / yaml.load / eval on untrusted input."""
-    findings = []
+    # বাংলা মন্তব্য (#2226 D4): scaffold এখন _pattern_findings-এ — এখানে শুধু data।
     patterns = [
         (r'(?i)(pickle\.loads?|yaml\.load\(.*Loader=None|eval\(|exec\(|compile\(.*input)', "Insecure deserialization/eval"),
     ]
-    exts = {".py", ".ts", ".js"}
-    exclude_dirs = {".venv", "node_modules", "__pycache__", ".git"}
+    return _pattern_findings(
+        limit,
+        patterns=patterns,
+        exts={".py", ".ts", ".js"},
+        rule="security.rule_003",
+        severity="BLOCK",
+        label="Insecure Deserialization",
+        suffix=" — use safe alternatives",
+        walk_root=None,
+        skip_comments=True,
+    )
 
-    for root, dirs, files in os.walk(ROOT_DIR):
-        dirs[:] = [d for d in dirs if d not in exclude_dirs]
-        for fname in files:
-            fpath = Path(root) / fname
-            if fpath.suffix.lower() not in exts:
-                continue
-            try:
-                text = fpath.read_text(encoding="utf-8", errors="ignore")
-            except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
-                continue
-            lines = text.splitlines()
-            for i, line in enumerate(lines, start=1):
-                if line.strip().startswith("#"):
-                    continue
-                for pattern, desc in patterns:
-                    if re.search(pattern, line):
-                        findings.append({
-                            "file": str(fpath.relative_to(ROOT_DIR)),
-                            "line": i,
-                            "snippet": line.strip()[:120],
-                            "rule": "security.rule_003",
-                            "severity": "BLOCK",
-                            "description": f"[Insecure Deserialization] {desc} — use safe alternatives",
-                        })
-                        if len(findings) >= limit:
-                            return findings
-    return findings
 
 
 def probe_cors_misconfiguration(limit: int) -> list[dict]:
     """Look for overly permissive CORS (allow_all origins)."""
-    findings = []
+    # বাংলা মন্তব্য (#2226 D4): scaffold এখন _pattern_findings-এ — এখানে শুধু data।
     patterns = [
         (r'(?i)(allow_origins\s*=\s*\["\*"\]|allow_all|Access-Control-Allow-Origin.*\*)', "Permissive CORS"),
     ]
-    exts = {".py", ".ts", ".js"}
-    exclude_dirs = {".venv", "node_modules", "__pycache__", ".git"}
+    return _pattern_findings(
+        limit,
+        patterns=patterns,
+        exts={".py", ".ts", ".js"},
+        rule="security.rule_001",
+        severity="WARN",
+        label="CORS Misconfiguration",
+        suffix=" — restrict origins explicitly",
+        walk_root=None,
+        skip_comments=False,
+    )
 
-    for root, dirs, files in os.walk(ROOT_DIR):
-        dirs[:] = [d for d in dirs if d not in exclude_dirs]
-        for fname in files:
-            fpath = Path(root) / fname
-            if fpath.suffix.lower() not in exts:
-                continue
-            try:
-                text = fpath.read_text(encoding="utf-8", errors="ignore")
-            except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
-                continue
-            lines = text.splitlines()
-            for i, line in enumerate(lines, start=1):
-                for pattern, desc in patterns:
-                    if re.search(pattern, line):
-                        findings.append({
-                            "file": str(fpath.relative_to(ROOT_DIR)),
-                            "line": i,
-                            "snippet": line.strip()[:120],
-                            "rule": "security.rule_001",
-                            "severity": "WARN",
-                            "description": f"[CORS Misconfiguration] {desc} — restrict origins explicitly",
-                        })
-                        if len(findings) >= limit:
-                            return findings
-    return findings
 
 
 def probe_log_injection(limit: int) -> list[dict]:
     """Look for unsanitized user input in log/print statements."""
-    findings = []
+    # বাংলা মন্তব্য (#2226 D4): scaffold এখন _pattern_findings-এ — এখানে শুধু data।
     patterns = [
         (r'(?i)(print\(.*request\.|logger\.(info|debug|warn|error)\(.*request\.|logging\.\w+\(.*request\.)', "User input in log/print"),
     ]
-    exts = {".py", ".ts", ".js"}
-    exclude_dirs = {".venv", "node_modules", "__pycache__", ".git"}
+    return _pattern_findings(
+        limit,
+        patterns=patterns,
+        exts={".py", ".ts", ".js"},
+        rule="reliability.rule_002",
+        severity="WARN",
+        label="Log Injection",
+        suffix=" — sanitize before logging",
+        walk_root=None,
+        skip_comments=False,
+    )
 
-    for root, dirs, files in os.walk(ROOT_DIR):
-        dirs[:] = [d for d in dirs if d not in exclude_dirs]
-        for fname in files:
-            fpath = Path(root) / fname
-            if fpath.suffix.lower() not in exts:
-                continue
-            try:
-                text = fpath.read_text(encoding="utf-8", errors="ignore")
-            except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
-                continue
-            lines = text.splitlines()
-            for i, line in enumerate(lines, start=1):
-                for pattern, desc in patterns:
-                    if re.search(pattern, line):
-                        findings.append({
-                            "file": str(fpath.relative_to(ROOT_DIR)),
-                            "line": i,
-                            "snippet": line.strip()[:120],
-                            "rule": "reliability.rule_002",
-                            "severity": "WARN",
-                            "description": f"[Log Injection] {desc} — sanitize before logging",
-                        })
-                        if len(findings) >= limit:
-                            return findings
-    return findings
 
 
 def probe_self_merge_patterns(limit: int) -> list[dict]:
     """Look for self-approval or self-merge in automation scripts."""
-    findings = []
+    # বাংলা মন্তব্য (#2226 D4): scaffold এখন _pattern_findings-এ — এখানে শুধু data।
     patterns = [
         (r'(?i)(self_merge|self-merge|self_approv|approve.*own|merge.*own)', "Self-merge/approve pattern"),
     ]
-    exts = {".py", ".sh", ".yml", ".yaml"}
-    exclude_dirs = {".venv", "node_modules", "__pycache__", ".git"}
+    return _pattern_findings(
+        limit,
+        patterns=patterns,
+        exts={".py", ".sh", ".yml", ".yaml"},
+        rule="gates.self_merge_gate",
+        severity="BLOCK",
+        label="Self-Merge Risk",
+        suffix=" — prohibited by constitution",
+        walk_root=None,
+        skip_comments=True,
+    )
 
-    for root, dirs, files in os.walk(ROOT_DIR):
-        dirs[:] = [d for d in dirs if d not in exclude_dirs]
-        for fname in files:
-            fpath = Path(root) / fname
-            if fpath.suffix.lower() not in exts:
-                continue
-            try:
-                text = fpath.read_text(encoding="utf-8", errors="ignore")
-            except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
-                continue
-            lines = text.splitlines()
-            for i, line in enumerate(lines, start=1):
-                if line.strip().startswith("#"):
-                    continue
-                for pattern, desc in patterns:
-                    if re.search(pattern, line):
-                        findings.append({
-                            "file": str(fpath.relative_to(ROOT_DIR)),
-                            "line": i,
-                            "snippet": line.strip()[:120],
-                            "rule": "gates.self_merge_gate",
-                            "severity": "BLOCK",
-                            "description": f"[Self-Merge Risk] {desc} — prohibited by constitution",
-                        })
-                        if len(findings) >= limit:
-                            return findings
-    return findings
 
 
 # ============================================================================

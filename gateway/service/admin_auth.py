@@ -289,8 +289,60 @@ def issue_admin_jwt(
     return f"{header_b64}.{payload_b64}.{sig_b64}"
 
 
+def _admin_jti_revoked(jti: str) -> bool:
+    """বাংলা মন্তব্য (#2230 A12): core-এর canonical revocation তালিকা sync প্রসেস থেকে যাচাই।
+
+    core `/logout` (`core.security.revoke_token`) `jwt:blacklist:{jti}` কী-তে লেখে —
+    gateway ও core একই Redis ভাগ করে, তাই এটাই দুই রিয়েলমের এক-ই সত্যের উৎস
+    (async পাথে `core.security.is_token_revoked` সেই একই কী পড়ে)। sync কনটেক্সটে
+    await না করা যায় বলে এখানে ছোট sync redis probe — env-aware policy অনুরূপ:
+    prod/staging + admin: fail-closed (probe ব্যর্থ = revoked), dev/test: fail-open
+    + loud log (core V5.1 নীতির অনুরূপ)।
+    """
+    # বাংলা মন্তব্য (#2230 A12): env policy SSOT = core.config.settings.env (async
+    # is_token_revoked ঠিক এটাই পড়ে) — pytest settings.env="test" থাকে, তাই টেস্টে
+    # fail-open; os.environ fallback শুধু settings না পারলে।
+    try:
+        from core.config import settings as _settings
+
+        env_name = str(getattr(_settings, "env", "") or "").strip().lower()
+    except Exception:
+        env_name = os.environ.get("ENV", "").strip().lower()
+    is_prod = env_name in {"production", "prod", "staging"}
+    try:
+        try:
+            from core.security import BLACKLIST_PREFIX
+        except Exception:  # pragma: no cover - core না থাকলে পরিচিত namespace
+            BLACKLIST_PREFIX = "jwt:blacklist:"
+        url = (os.environ.get("REDIS_URL") or "").strip()
+        if not url or url.startswith("memory://"):
+            if is_prod:
+                logger.warning("[FailClosed] REDIS_URL unavailable — admin JWT jti=%s rejected", jti[:8])
+                return True
+            logger.error("[FailOpen-dev/test] REDIS_URL unavailable — revocation probe skipped (jti=%s)", jti[:8])
+            return False
+        import redis as redis_sync
+
+        with redis_sync.from_url(url, socket_timeout=1.0, connect_timeout=1.0) as client:
+            return bool(client.exists(f"{BLACKLIST_PREFIX}{jti}"))
+    except Exception as exc:
+        if is_prod:
+            logger.warning("[FailClosed] revocation probe failed for jti=%s: %s", jti[:8], exc)
+            return True
+        logger.error("[FailOpen-dev/test] revocation probe error (jti=%s): %s", jti[:8], exc)
+        return False
+
+
 def verify_admin_jwt(token: str) -> dict[str, Any]:
-    """Verify an HS256 JWT and return its payload if valid."""
+    """Verify an HS256 JWT and return its payload if valid.
+
+    বাংলা মন্তব্য (#2230 A12): আন্তঃ-রিয়েলম নীতি এখন স্পষ্ট ও fail-closed —
+    - শুধু gateway-realm টোকেন (iss/aud উপস্থিত ও মিলিয়ে); core-realm টোকেন
+      (core.security.JWT_ISSUER/AUDIENCE, settings.jwt_secret) এখানে গৃহীত হয় না;
+    - `jti` বাধ্যতামূলক (core `require` তালিকার সমতুল্য);
+    - প্রতিটি টোকেনের jti core-এর canonical revocation তালিকায় যাচাই হয়
+      (`_admin_jti_revoked` → `jwt:blacklist:{jti}`) — ইস্যু-কৃত jti এখন যাচাই হয়।
+    """
     parts = token.strip().split(".")
     if len(parts) != 3:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Malformed JWT token")
@@ -318,11 +370,24 @@ def verify_admin_jwt(token: str) -> dict[str, Any]:
     if expiry <= now:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token has expired")
 
-    # Optional iss/aud validation (fail-closed when present).
-    if payload.get("iss") is not None and payload.get("iss") != "supremeai-gateway":
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token issuer")
-    if payload.get("aud") is not None and payload.get("aud") != "supremeai-admin":
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token audience")
+    # বাংলা মন্তব্য (#2230 A12): explicit cross-realm policy —
+    # - `trusted_browser` পরিবার: gateway-internal (iss/aud ছাড়া, ঐতিহ্যগতভাবে),
+    #   জীবনচক্র আলাদা (DB হ্যাশ টেবিল) — এটাকে ছাড়া হয়;
+    # - বাকি সব (access/admin): iss/aud বাধ্যতামূলক ও মিলিয়ে নিতে হবে —
+    #   core-realm টোকেন (core.security.JWT_ISSUER/AUDIENCE) এখানে গৃহীত হয় না।
+    if payload.get("type") != "trusted_browser":
+        if payload.get("iss") != "supremeai-gateway":
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token issuer")
+        if payload.get("aud") != "supremeai-admin":
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token audience")
+
+    # বাংলা মন্তব্য (#2230 A12): jti বাধ্যতামূলক + core-এর canonical revocation
+    # তালিকায় যাচাই (shared list — logout পর টোকেন আর কাজ করবে না)।
+    jti = payload.get("jti")
+    if not isinstance(jti, str) or not jti:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token jti required")
+    if _admin_jti_revoked(jti):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token has been revoked.")
 
     return payload
 
