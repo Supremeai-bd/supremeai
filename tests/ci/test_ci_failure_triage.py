@@ -131,4 +131,4 @@ def test_triage_job_is_bounded_trusted_and_lock_free():
     checkout = job["steps"][0]["with"]
     assert checkout["ref"] == "main" and checkout["persist-credentials"] is False
     assert "concurrency" not in job and "secrets." not in json.dumps(job)
-    assert "triage-failed-run" in jobs["warning-summary"]["needs"]
+    assert "warning-summary" not in jobs  # high-frequency controller: no standalone summary job (L1)

@@ -80,7 +80,8 @@ def test_plain_title_edits_run_nothing_else():
     assert "pull_request" not in controller[True]
     assert "pull_request_review" in controller["jobs"]["release-owner-hold"]["if"]
     assert "workflow_run" in controller["jobs"]["wake-rank1-if-skipped"]["if"]
-    assert json.dumps(controller["jobs"]["warning-summary"]["if"]).startswith('"always()')
+    # বাংলা: high-frequency controller-এ standalone warning-summary নেই (Step 2 consolidation; runbook L1).
+    assert "warning-summary" not in controller["jobs"]
 
 
 COMPLETION_FAKE = """
