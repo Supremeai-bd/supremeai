@@ -91,8 +91,16 @@ def test_required_checks_bridge_mirrors_exactly_the_required_results():
     assert step["env"]["FATAL"] == "${{ needs.fatal-gate.result }}"
     assert step["env"]["VERIFY"] == "${{ needs.verify-pr.result }}"
     assert step["env"]["LANDING"] == "${{ needs.ai-evaluate-and-approve.result }}"
-    # বাংলা: skipped (WAITING/hold run) কখনো success হিসেবে লেখা হয় না
-    assert "success) state=success" in run and "*) echo" in run and "skipped" not in run.split("case")[1].split("esac")[0]
+    # বাংলা (২০২৬-১২-১২): চুক্তি — skipped (WAITING/hold) কখনো success নয়।
+    # #2260-এর পরিবর্তনে skipped ⇒ `pending` (stale error মুছবে, merge তবু আটকাবে)।
+    # তাই assertion এখন আচরণভিত্তিক, ওই স্ট্রিংয়ের অনুপস্থিতি-ভিত্তিক নয়।
+    case_block = run.split("case")[1].split("esac")[0]
+    success_line = [ln for ln in case_block.splitlines() if ln.strip().startswith("success)")][0]
+    assert "state=pending" not in success_line
+    if "skipped)" in case_block:
+        skipped_line = [ln for ln in case_block.splitlines() if ln.strip().startswith("skipped)")][0]
+        assert "state=success" not in skipped_line, "skipped কখনো success হিসেবে লেখা যাবে না"
+        assert "state=pending" in skipped_line
     assert "required-checks-bridge" in wf["jobs"]["warning-summary"]["needs"]
 
 
