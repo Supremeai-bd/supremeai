@@ -9,7 +9,11 @@ import json
 from core.tools.knowledge.card_builder import build_knowledge_cards
 
 EXPECTED_CARD_COUNT = 52
-EXPECTED_CARD_PAYLOAD_SHA256 = "484e6edba3ee25f190f6064faaba43a8f2dc46f98bd046dc6d5893ff112f8f91"
+# বাংলা (2026-12-14, #2265 nightly red): B1 batch-7 hard-cut (#2184)-এ card ডেটা বৈধভাবে
+# বদলেছিল — master_cognitive_orchestrator → cognitive_pipeline_dispatcher পুনঃনির্দেশ ও
+# crew_departments → swarm_agent_roles বিনিময় — কিন্তু characterization pin হালনাগাদ হয়নি
+# (484e6e = 90f4ce7a যুগের মাপা)। মাপা বর্তমান payload এখন পিন (count 52 অপরিবর্তিত)।
+EXPECTED_CARD_PAYLOAD_SHA256 = "55e66cdbb0106e539800cdf9e4b0b3496ad41c92862ad56a5515a7b0274129b2"
 
 
 def _payload(cards: list[object]) -> str:

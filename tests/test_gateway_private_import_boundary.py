@@ -119,10 +119,17 @@ def _scan_forbidden_imports(
 
 def _find_private_core_imports(path: Path) -> list[str]:
     """Return human-readable violations for private core imports in one file."""
+    # বাংলা (2026-12-14, #2265 nightly red): relative ImportFrom (level != 0) সবসময়
+    # gateway প্যাকেজ-সাবট্রির ভিতরেই resolve করে — `from .core import _x`
+    # (gateway/service/chat_completion/, #2202 লেআউট) প্যাকেজের নিজের engine মডিউল,
+    # top-level `core` প্যাকেজ নয়; gateway থেকে বাইরে বের হওয়ার মতো যথেষ্ট dot দিলে
+    # Python import-time-এই "beyond top-level package" বলে ব্যর্থ করে। তাই relative
+    # আমদানি এই one-directional (gateway→core-private) সীমানার বাইরে — ignore সঠিক।
     return _scan_forbidden_imports(
         path,
         is_forbidden=lambda m: m.startswith(PRIVATE_PREFIX),
         check_core_private_attr=True,
+        ignore_relative=True,
     )
 
 

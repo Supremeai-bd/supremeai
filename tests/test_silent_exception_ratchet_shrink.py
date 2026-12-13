@@ -1,8 +1,9 @@
 """tests/test_silent_exception_ratchet_shrink.py — shrink contract (#1486).
 
 silent_exception_ratchet কেবল নামানো যায়, বাড়ানো নয়। এই টেস্ট পিন করে:
-  1. baseline ceiling = 8 (gateway_client এন্ট্রি বাদ — ফিক্সড; sample_buggy documented
-     teaching fixture হিসেবে জীবিত);
+  1. baseline ceiling = 7 (gateway_client এন্ট্রি বাদ — ফিক্সড; sample_buggy documented
+     teaching fixture হিসেবে জীবিত); ইতিহাস: 9→8 (#1486) → 7 (2026-12-13-এর আগে আরও
+     একটি silent site সত্যিই ফিক্স হয়েছিল — ratchet --check PASS ceiling 7);
   2. examples/gateway_client.py নিজেই শূন্য silent site — উদাহরণ ভালো practice শেখাবে;
   3. ratchet --check ও silent_failure_guard --check উভয়ই PASS।
 """
@@ -28,9 +29,11 @@ def _load_ratchet():
     return m
 
 
-def test_baseline_ceiling_is_8_without_gateway_entry():
+def test_baseline_ceiling_is_7_without_gateway_entry():
     data = json.loads(BASELINE.read_text(encoding="utf-8"))
-    assert data["total"] == 8, f"ceiling কেবল নামতে পারে (9→8); এখন {data['total']}"
+    # বাংলা: ceiling কেবল নামতে পারে — 9→8 (#1486) → 7 (silent_exception_ratchet.py --check
+    # PASS এবং baseline ফাইল total=7); টেস্ট-পিন পুরোনো 8-এ আটকে থাকায় nightly লাল হচ্ছিল (#2265)।
+    assert data["total"] == 7, f"ceiling কেবল নামতে পারে (9→8→7); এখন {data['total']}"
     assert "examples/gateway_client.py" not in data["sites"], (
         "gateway_client ফিক্সড — এন্ট্রি ফিরে এলে silent example পুনরায় চালু হলো"
     )
