@@ -31,10 +31,17 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # (relative_path, [required substrings], why-it-is-critical)
 INVARIANTS: list[tuple[str, list[str], str]] = [
     # ── Atomic Upstash sliding-window rate limiter (issue #460/#476) ──────
+    # বাংলা (#2230 C7-L1, 2026-12-13): canonical Lua script এখন `core/rate_limiting/window.py`-এ
+    # (middleware কেবল alias+call করে) — invariant নতুন অবস্থানে সরানো হলো, নিয়ম একই থাকল।
+    (
+        "core/rate_limiting/window.py",
+        ["ZREMRANGEBYSCORE", "ZCARD", "ZADD", "EXPIRE"],
+        "Atomic Lua sliding-window (cleanup+count+add must stay in ONE script; canonical home since #2230 C7-L1)",
+    ),
     (
         "core/middleware/rate_limiter.py",
-        ["ZREMRANGEBYSCORE", "ZCARD", "ZADD", "EXPIRE"],
-        "Atomic Lua sliding-window (cleanup+count+add must stay in ONE script)",
+        ["_SLIDING_WINDOW_LUA", "SLIDING_WINDOW_LUA"],
+        "middleware canonical Lua wiring (delegates to core.rate_limiting — #2230 C7-L1)",
     ),
     (
         "gateway/rate_limit.py",

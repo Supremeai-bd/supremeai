@@ -1,10 +1,10 @@
 import ipaddress
-import json
 import logging
 import os
 import socket
-from pathlib import Path
 from urllib.parse import urlparse
+
+from core.security.contract_loader import load_contract_json
 
 logger = logging.getLogger(__name__)
 
@@ -20,15 +20,7 @@ def load_network_policy() -> dict:
     """
     global _NETWORK_POLICY_CACHE
     if _NETWORK_POLICY_CACHE is None:
-        spec_path = (
-            Path(__file__).resolve().parents[2]
-            / "public-mirror"
-            / "packages"
-            / "contracts"
-            / "network-policy.json"
-        )
-        with spec_path.open(encoding="utf-8") as fh:
-            _NETWORK_POLICY_CACHE = json.load(fh)
+        _NETWORK_POLICY_CACHE = load_contract_json("network-policy.json")
     return _NETWORK_POLICY_CACHE
 
 

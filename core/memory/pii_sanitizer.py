@@ -8,9 +8,9 @@ container-এ repo files পায় না, তাই সে একই pattern
 Edge (`userMemories.ts`) একই JSON import করে একই নীতি প্রয়োগ করে।
 """
 
-import json
 import re
-from pathlib import Path
+
+from core.security.contract_loader import load_contract_json
 
 _POLICY_CACHE: dict | None = None
 _COMPILED_CACHE: list[tuple[re.Pattern[str], str]] | None = None
@@ -20,15 +20,7 @@ def load_pii_policy() -> dict:
     """Contract JSON লোড করে cache সহ ফেরত দেয় (প্রথম কলে একবার I/O)।"""
     global _POLICY_CACHE
     if _POLICY_CACHE is None:
-        spec_path = (
-            Path(__file__).resolve().parents[2]
-            / "public-mirror"
-            / "packages"
-            / "contracts"
-            / "pii-policy.json"
-        )
-        with spec_path.open(encoding="utf-8") as fh:
-            _POLICY_CACHE = json.load(fh)
+        _POLICY_CACHE = load_contract_json("pii-policy.json")
     return _POLICY_CACHE
 
 
