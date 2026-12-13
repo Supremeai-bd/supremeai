@@ -317,6 +317,24 @@ def test_guard_accepts_skipped_heavy_and_codeql_only_when_reuse_is_reproven():
     assert guard.ci_block_reason(hosted_results(), MERGE, lambda: False) == "reuse_evidence_invalid"
     assert guard.ci_block_reason(hosted_results(), MERGE) == "reuse_evidence_invalid"
 
+def test_guard_accepts_scope_skipped_codeql_when_no_languages_changed():
+    """verify-pr accepts codeql skipped when codeql_languages == [] (no Python/JS changed).
+    The landing guard must match: only explicit "[]" is accepted (fail-closed); no reuse proof."""
+    results = hosted_results(reuse_mode="false", codeql="skipped", heavy="success")
+    results[guard.RESOLVE]["outputs"]["codeql_languages"] = "[]"
+    assert guard.ci_block_reason(results, MERGE) is None
+
+    missing = hosted_results(reuse_mode="false", codeql="skipped", heavy="success")
+    assert guard.ci_block_reason(missing, MERGE) == "ci_not_success:codeql"
+
+    not_empty = hosted_results(reuse_mode="false", codeql="skipped", heavy="success")
+    not_empty[guard.RESOLVE]["outputs"]["codeql_languages"] = "[\"python\"]"
+    assert guard.ci_block_reason(not_empty, MERGE) == "ci_not_success:codeql"
+
+    malformed = hosted_results(reuse_mode="false", codeql="skipped", heavy="success")
+    malformed[guard.RESOLVE]["outputs"]["codeql_languages"] = "[]oops"
+    assert guard.ci_block_reason(malformed, MERGE) == "ci_not_success:codeql"
+
 
 def test_guard_evaluate_reproves_reuse_with_its_own_api(monkeypatch):
     """বাংলা: আসল evaluate() — workflow-এর reuse_mode দাবি trusted decide() দিয়ে আবার প্রমাণ হয়।"""
