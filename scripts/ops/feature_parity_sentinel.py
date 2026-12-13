@@ -63,7 +63,13 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 BACKEND_DIR = ROOT / "core"
-FRONTEND_DIR = ROOT / "studio"
+# বাংলা (#2277-A5): আগে FRONTEND_DIR হার্ডকোড করা ছিল ROOT/"studio" — কিন্তু এই
+# রেপোতে studio/ আছে-ই না (মাপা: `.tsx` ফাইল = ০)। ফলে fe_files() সবসময় খালি
+# হত, api_calls শূন্য হত, আর সব mounted route "orphan-endpoint" হয়ে **ফাঁপা**
+# 780-এন্ট্রির baseline তৈরি করত (607টি orphan) — অর্থাৎ গেটটি দীর্ঘদিন ধরে
+# কিছুই মাপছিল না, অথচ "clean" দেখাচ্ছিল। এখন পাথটি env-নিয়ন্ত্রিত এবং
+# অনুপস্থিতি **স্পষ্ট NOT_MEASURED** — নীরব "সব ঠিক" নয়।
+FRONTEND_DIR = Path(os.environ.get("FE_PARITY_ROOT") or (ROOT / "studio"))
 DEFAULT_BASELINE = ROOT / "scripts" / "ops" / "feature_parity_baseline.json"
 ROUTERS_REGISTRY = BACKEND_DIR / "api" / "routers.py"
 
@@ -103,10 +109,32 @@ NON_API_SUFFIXES = (
 )
 FE_SRC = FRONTEND_DIR / "src"
 
+# 이러한 ক্যাটাগরিগুলো frontend scan-এর উপর নির্ভরশীল — UI না-থাকলে এদের ফলাফল
+# অর্থহীন, তাই এদের `clean` ভাবা যাবে না।
+FRONTEND_DEPENDENT = {
+    "orphan-endpoint",
+    "missing-backend-route",
+    "ghost-ui",
+    "dead-nav-link",
+}
+# exit 3 = "মাপা হয়নি" (2=usage error, 1=new blocker থেকে আলাদা) — CI-তে eyeball-যোগ্য।
+EXIT_NOT_MEASURED = 3
+
 
 # ---------------------------------------------------------------------------
 # Generic helpers
 # ---------------------------------------------------------------------------
+
+
+def rel_path(f: Path) -> str:
+    """Repo-relative display path; falls back to the absolute path when the file
+    lives outside ROOT (e.g. ``FE_PARITY_ROOT`` pointing at a sibling checkout of
+    the real frontend). আগে সরাসরি ``relative_to(ROOT)`` ছিল — সেটা ওই ব্যবহারে
+    ValueError-এ ক্র্যাশ করত (মাপা: sibling checkout-এ frontend scan চালালেই)."""
+    try:
+        return str(f.relative_to(ROOT))
+    except ValueError:
+        return str(f)
 
 
 def iter_files(base: Path, suffixes: tuple[str, ...], ignore_dirs: set[str]) -> list[Path]:
@@ -288,7 +316,7 @@ def scan_backend(files: list[Path]):
                 if target_module:
                     mount_calls.append(
                         {
-                            "file": str(f.relative_to(ROOT)),
+                            "file": rel_path(f),
                             "line": node.lineno,
                             "module": target_module,
                             "prefix": prefix,
@@ -385,7 +413,7 @@ def scan_frontend(files: list[Path]):
                     {
                         "path": raw,
                         "norm": normalize_path(raw),
-                        "file": str(f.relative_to(ROOT)),
+                        "file": rel_path(f),
                         "line": line_of(text, m.start()),
                     }
                 )
@@ -396,7 +424,7 @@ def scan_frontend(files: list[Path]):
                     {
                         "target": raw,
                         "norm": normalize_path(raw),
-                        "file": str(f.relative_to(ROOT)),
+                        "file": rel_path(f),
                         "line": line_of(text, m.start()),
                     }
                 )
@@ -427,7 +455,7 @@ def detect_ghost_ui(files: list[Path], import_lines: dict[Path, list[str]]) -> l
             r"""["'/]""" + re.escape(name) + """["']""", import_blob
         ) or re.search(r"\b" + re.escape(name) + r"\b", jsx_blob)
         if not referenced:
-            ghosts.append({"file": str(f.relative_to(ROOT)), "component": name})
+            ghosts.append({"file": rel_path(f), "component": name})
     return ghosts
 
 
@@ -770,7 +798,28 @@ def main(argv: list[str] | None = None) -> int:
         f"{len(nav_links)} | route paths: {len(route_paths)}"
     )
 
+    # বাংলা (#2277-A5): frontend scan শূন্য মানে "drift নেই" নয় — "মাপা হয়নি"।
+    # আগে এই অবস্থাতেই গেট সবুজ হয়ে যেত (মাপা: `.tsx` = ০, তবু baseline-এ 607টি
+    # orphan-endpoint "accepted debt" হয়ে জমে আছে)। এখন স্পষ্ট করে জানাই এবং
+    # সেই ভিত্তিহীন findings baseline-এ লেখা বন্ধ করি।
+    measurement = "measured" if fe else "not_measured"
+    if not fe:
+        print(
+            "::error::feature-parity NOT MEASURED — no frontend source files under "
+            f"{FE_SRC} (set FE_PARITY_ROOT to the real UI tree, e.g. the public "
+            "frontend checkout). Findings that depend on frontend scan are "
+            "unavailable; treating this as 'clean' would be a false green.",
+            file=sys.stderr,
+        )
+
     if args.update_baseline:
+        if not fe:
+            print(
+                "::error::refusing to write a baseline from a not-measured scan — "
+                "it would freeze 'no UI => every endpoint is an orphan' as debt.",
+                file=sys.stderr,
+            )
+            return EXIT_NOT_MEASURED
         save_baseline(args.baseline, findings)
         return 0
 
@@ -790,6 +839,20 @@ def main(argv: list[str] | None = None) -> int:
         blockers = [f for f in new if SEVERITY_ORDER[f["severity"]] >= SEVERITY_ORDER[fail_on]]
     exit_code = 1 if blockers else 0
 
+    # বাংলা (#2277-A5): not-measured রিপোর্টে frontend-নির্ভর findings কে
+    # "নতুন সমস্যা" বলে দেখানো হয় না — সেগুলো অজানা, ভুল নয়। কিন্তু exit 3
+    # (1 নয়) দিই, যাতে CI-তে স্পষ্ট বোঝা যায় "গেট চলেনি", "গেট পাস" নয়।
+    if not fe:
+        exit_code = EXIT_NOT_MEASURED
+        hidden = [f for f in new if f["category"] in FRONTEND_DEPENDENT]
+        if hidden:
+            print(
+                f"::notice::{len(hidden)} frontend-dependent finding(s) withheld "
+                f"(category in {sorted(FRONTEND_DEPENDENT)}) — frontend scan was "
+                "not measured, so they are unknown rather than new.",
+                file=sys.stderr,
+            )
+
     print(human_report(findings, known, new, resolved, len(mounted_routes), len(api_calls)))
 
     # বাংলা নোট: --baseline যখন relative পাথ হিসেবে আসে (যেমন scheduled-deep-audit
@@ -803,7 +866,21 @@ def main(argv: list[str] | None = None) -> int:
         baseline_display = str(args.baseline)
     baseline_meta = {"path": baseline_display}
     report = {
-        "schema_version": "1.0",
+        "schema_version": "1.1",  # (#2277-A5) + measurement honesty block
+        # বাংলা (#2277-A5): গ্রাহক যেন কখনো "0 findings" কে "কিছু নেই" না ভাবে।
+        "measurement": {
+            "frontend": measurement,
+            "frontend_root": str(FRONTEND_DIR),
+            "frontend_src": str(FE_SRC),
+            "frontend_files_scanned": len(fe),
+            "frontend_dependent_categories": sorted(FRONTEND_DEPENDENT),
+            "note": (
+                "frontend scan ran over the UI tree"
+                if measurement == "measured"
+                else "no frontend sources — frontend-dependent categories are "
+                "UNKNOWN, not clean"
+            ),
+        },
         "stats": {
             "backend_modules_with_routes": len(routes_by_module),
             "mounted_routes": len(mounted_routes),
