@@ -4068,13 +4068,6 @@
       "path": "core/brain/economic_optimizer.py"
     },
     {
-      "capability_signals": [],
-      "classification": "canonical",
-      "entrypoints": [],
-      "kind": "py",
-      "path": "core/brain/expert_router.py"
-    },
-    {
       "capability_signals": [
         "execute",
         "health"
@@ -4128,15 +4121,6 @@
       "entrypoints": [],
       "kind": "py",
       "path": "core/brain/parallel_cloud_router.py"
-    },
-    {
-      "capability_signals": [
-        "health"
-      ],
-      "classification": "canonical",
-      "entrypoints": [],
-      "kind": "py",
-      "path": "core/brain/performance_aware_router.py"
     },
     {
       "capability_signals": [
@@ -5536,13 +5520,6 @@
       "entrypoints": [],
       "kind": "py",
       "path": "core/engine/self_reflection.py"
-    },
-    {
-      "capability_signals": [],
-      "classification": "canonical",
-      "entrypoints": [],
-      "kind": "py",
-      "path": "core/engine/smart_router.py"
     },
     {
       "capability_signals": [],
@@ -14518,13 +14495,6 @@
       "classification": "test",
       "entrypoints": [],
       "kind": "py",
-      "path": "core/tests/engine/test_smart_router.py"
-    },
-    {
-      "capability_signals": [],
-      "classification": "test",
-      "entrypoints": [],
-      "kind": "py",
       "path": "core/tests/engine/test_tree_of_thought.py"
     },
     {
@@ -15719,13 +15689,6 @@
       "path": "core/tests/services/test_escrow_service.py"
     },
     {
-      "capability_signals": [],
-      "classification": "test",
-      "entrypoints": [],
-      "kind": "py",
-      "path": "core/tests/services/test_expert_router.py"
-    },
-    {
       "capability_signals": [
         "execute",
         "health"
@@ -15944,15 +15907,6 @@
       "entrypoints": [],
       "kind": "py",
       "path": "core/tests/services/test_otp_router.py"
-    },
-    {
-      "capability_signals": [
-        "health"
-      ],
-      "classification": "test",
-      "entrypoints": [],
-      "kind": "py",
-      "path": "core/tests/services/test_performance_aware_router.py"
     },
     {
       "capability_signals": [
@@ -29208,6 +29162,15 @@
       "path": "scripts/ci/verified_tree_proof.py"
     },
     {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "scripts/ci/verify_ci_parity_twins.py"
+    },
+    {
       "capability_signals": [
         "browser",
         "memory"
@@ -30174,5 +30137,5 @@
   ],
   "schema_version": "2.0",
   "source": "main",
-  "source_file_count": 3311
+  "source_file_count": 3306
 }

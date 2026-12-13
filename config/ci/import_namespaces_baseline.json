@@ -5,16 +5,16 @@
     "admin": 3,
     "agents": 21,
     "api": 456,
-    "brain": 82,
+    "brain": 79,
     "database": 123,
     "memory": 17,
     "middleware": 27,
     "models": 108,
     "monitoring": 6,
-    "security": 8,
-    "services": 88,
+    "security": 6,
+    "services": 85,
     "tools": 75,
-    "utils": 31
+    "utils": 30
   },
   "per_file": {
     "browser/autonomous_browser.py": {
@@ -716,9 +716,6 @@
     "core/brain/cognitive_router.py": {
       "brain": 1
     },
-    "core/brain/performance_aware_router.py": {
-      "brain": 1
-    },
     "core/cache/semantic_cache.py": {
       "adaptive_engine": 1
     },
@@ -1001,9 +998,6 @@
     "core/security/audit/compliance_bot.py": {
       "services": 2
     },
-    "core/security/authentication/rbac.py": {
-      "utils": 1
-    },
     "core/security/intelligence/guardian_ai.py": {
       "services": 1
     },
@@ -1043,17 +1037,9 @@
     "core/services/render_account_service.py": {
       "database": 1
     },
-    "core/services/scraper/browser_agent.py": {
-      "security": 1,
-      "services": 2
-    },
     "core/services/scraper/main.py": {
       "security": 1,
       "services": 3
-    },
-    "core/services/scraper/web_scraper.py": {
-      "security": 1,
-      "services": 1
     },
     "core/services/storage/cloud_storage.py": {
       "utils": 1
@@ -1196,14 +1182,8 @@
       "api": 6,
       "database": 2
     },
-    "core/tests/services/test_expert_router.py": {
-      "brain": 1
-    },
     "core/tests/services/test_model_router_unit.py": {
       "brain": 2
-    },
-    "core/tests/services/test_performance_aware_router.py": {
-      "brain": 1
     },
     "core/tests/services/test_phase3_intelligence.py": {
       "adaptive_engine": 1
@@ -1821,15 +1801,12 @@
     "core/scripts/migrate_files_to_db.py": 1,
     "core/scripts/seed_tools_registry.py": 1,
     "core/security/audit/compliance_bot.py": 1,
-    "core/security/authentication/rbac.py": 1,
     "core/security/intelligence/guardian_ai.py": 1,
     "core/services/auto_healer.py": 1,
     "core/services/contacts/hitl_bridge.py": 1,
     "core/services/email/email_service.py": 1,
     "core/services/internet_monitor_service.py": 1,
-    "core/services/scraper/browser_agent.py": 2,
     "core/services/scraper/main.py": 1,
-    "core/services/scraper/web_scraper.py": 1,
     "core/skills/core_knowledge_qa.py": 1,
     "core/skills/registry.py": 2,
     "core/startup/services.py": 1,
