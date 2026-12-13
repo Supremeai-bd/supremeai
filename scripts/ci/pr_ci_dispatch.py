@@ -95,7 +95,7 @@ def base_sync_only(repo: str, number: int, before: str, head_sha: str, *, api: A
 
 
 def triage(repo: str, number: int, head_sha: str, action: str, *, api: Any, precheck: Callable[..., dict],
-           parallel: bool = True, run: Runner = _run, dry: bool = False, before: str = "") -> dict:
+           parallel: bool = False, run: Runner = _run, dry: bool = False, before: str = "") -> dict:
     # বাংলা: নতুন PR open হলে অন্য কোনো open PR-এর queue:rank-* থাকলে কোনো CI dispatch/workflow action নয়।
     if action == "opened":
         blocker = other_ranked_pr_exists(repo, number, api=api)
@@ -147,7 +147,7 @@ def main(argv: list[str] | None = None) -> int:
     from gh_transport import owner_api
     from owner_approval import precheck
 
-    parallel = os.environ.get("QUEUE_PARALLEL_CI", "on") != "off"
+    parallel = os.environ.get("QUEUE_PARALLEL_CI", "off") == "on"  # default off: full CI only at Rank-1 (runtime-saving)
     result = triage(args.repo, args.pr, args.head_sha, args.action, api=owner_api, precheck=precheck,
                     parallel=parallel, before=args.before)
     print(json.dumps(result))
