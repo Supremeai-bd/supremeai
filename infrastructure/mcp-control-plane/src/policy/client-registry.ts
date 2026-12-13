@@ -451,16 +451,6 @@ export function __setRegistryStoreForTests(store: ClientRegistryStore): void {
   registryStore = store;
 }
 
-/**
- * Test-only: refresh staleness window (১৫ সেকেন্ড) রিসেট করে test-কে বাধ্য করে
- * সত্যিকারের store read চালাতে (permanent-sync suite, #2256)। Production path-এ
- * কখনো ডাকবেন না।
- */
-export function __resetRegistryRefreshForTests(): void {
-  lastStoreVerificationAtMs = 0;
-  lastRefreshResult = null;
-}
-
 // #110: 6-tier scope matrix. Viewer tiers get read-only scope sets; the
 // repo tiers additionally carry repo-read scopes that the GitHub tools
 // middleware (github.tools.ts assertRepoReadAccess) enforces against the
