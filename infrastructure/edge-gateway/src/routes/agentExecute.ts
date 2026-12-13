@@ -16,6 +16,7 @@ import {
   wrapUntrustedWebContent,
 } from '../lib/agentToolContracts';
 import { isTrustedMcpHost, parseTrustedMcpHosts } from '../lib/mcpHostPolicy';
+import { checkAgentExecutionRateLimit } from '../lib/agentRateLimit';
 import { isProtectedWorkspaceFile } from '../lib/edgeRuntime';
 import {
   executeEditWorkspaceFileTool,
@@ -272,6 +273,68 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
     return jsonEdgeResponse({ error: 'prompt is required.' }, 400, request, undefined, env);
   }
 
+  // বাংলা মন্তব্য (#2164): চুক্তির কনস্ট্যান্ট (agentToolContracts.ts / studio-runtime-spec.json)
+  // এখন server-side-এ বাধ্যতামূলক। অতিরিক্ত ইনপুট আগে চুপচাপ কেটে ফেলা হতো (`.slice(0, 20)`,
+  // `.slice(-4)`) — এখন স্পষ্ট 413 দেওয়া হয়, যাতে ক্লায়েন্ট চুক্তির বাইরে গেলে তা দৃশ্যমান হয়।
+  if (rawPrompt.length > AGENT_TOOL_LIMITS.MAX_PROMPT_CHARS) {
+    return jsonEdgeResponse(
+      { error: `prompt exceeds the ${AGENT_TOOL_LIMITS.MAX_PROMPT_CHARS}-character limit.` },
+      413,
+      request,
+      undefined,
+      env
+    );
+  }
+
+  const rawWorkspaceFiles = Array.isArray(body.workspaceFiles) ? body.workspaceFiles : [];
+  if (rawWorkspaceFiles.length > AGENT_TOOL_LIMITS.MAX_WORKSPACE_FILES) {
+    return jsonEdgeResponse(
+      { error: `workspaceFiles exceeds the ${AGENT_TOOL_LIMITS.MAX_WORKSPACE_FILES}-file limit.` },
+      413,
+      request,
+      undefined,
+      env
+    );
+  }
+  const virtualFiles: WorkspaceFileInput[] = rawWorkspaceFiles.filter(
+    (f): f is WorkspaceFileInput =>
+      Boolean(f) &&
+      typeof (f as WorkspaceFileInput).path === 'string' &&
+      typeof (f as WorkspaceFileInput).content === 'string'
+  );
+  const oversizedFile = virtualFiles.find(
+    (f) => f.content.length > AGENT_TOOL_LIMITS.MAX_WORKSPACE_FILE_CHARS
+  );
+  if (oversizedFile) {
+    return jsonEdgeResponse(
+      {
+        error: `workspace file "${oversizedFile.path}" exceeds the ${AGENT_TOOL_LIMITS.MAX_WORKSPACE_FILE_CHARS}-character limit.`,
+      },
+      413,
+      request,
+      undefined,
+      env
+    );
+  }
+
+  const rawRecentTurns = Array.isArray(body.recentTurns) ? body.recentTurns : [];
+  if (rawRecentTurns.length > AGENT_TOOL_LIMITS.MAX_RECENT_TURNS) {
+    return jsonEdgeResponse(
+      { error: `recentTurns exceeds the ${AGENT_TOOL_LIMITS.MAX_RECENT_TURNS}-turn limit.` },
+      413,
+      request,
+      undefined,
+      env
+    );
+  }
+  const recentContext = rawRecentTurns
+    .map(
+      (t: { role?: unknown; content?: unknown }) =>
+        `${String(t?.role || 'user')}: ${String(t?.content || '').slice(0, AGENT_TOOL_LIMITS.MAX_RECENT_TURN_CHARS)}`
+    )
+    .join('\n');
+  const languageHint = typeof body.language === 'string' ? body.language : 'en';
+
   const geminiKey = env?.GEMINI_API_KEY?.trim();
   if (!geminiKey || geminiKey === 'MY_GEMINI_API_KEY') {
     return jsonEdgeResponse(
@@ -283,27 +346,23 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
     );
   }
 
-  const virtualFiles: WorkspaceFileInput[] = Array.isArray(body.workspaceFiles)
-    ? body.workspaceFiles
-        .filter(
-          (f): f is WorkspaceFileInput =>
-            Boolean(f) &&
-            typeof (f as WorkspaceFileInput).path === 'string' &&
-            typeof (f as WorkspaceFileInput).content === 'string'
-        )
-        .slice(0, 20)
-    : [];
-
-  const recentContext = Array.isArray(body.recentTurns)
-    ? body.recentTurns
-        .slice(-4)
-        .map(
-          (t: { role?: unknown; content?: unknown }) =>
-            `${String(t?.role || 'user')}: ${String(t?.content || '').slice(0, 260)}`
-        )
-        .join('\n')
-    : '';
-  const languageHint = typeof body.language === 'string' ? body.language : 'en';
+  // বাংলা মন্তব্য (#2164): per-identity rate limit (চুক্তি: AGENT_EXECUTIONS_PER_5MIN = ১০)।
+  // পরিচয় = JWT-যাচাইকৃত user_id, না থাকলে email; দুটোই না থাকলে 'unknown' বাকেট।
+  // শুধু সত্যিকারের এক্সিকিউশন বাজেট খরচ করে — 401/413 ও no_gemini_key fallback নয়।
+  const rateDecision = checkAgentExecutionRateLimit(session.user_id || session.email || 'unknown');
+  if (!rateDecision.allowed) {
+    return jsonEdgeResponse(
+      {
+        error: `Rate limit exceeded: at most ${rateDecision.limit} agent executions per ${
+          rateDecision.windowMs / 60000
+        } minutes per identity.`,
+      },
+      429,
+      request,
+      { 'Retry-After': String(rateDecision.retryAfterSeconds) },
+      env
+    );
+  }
 
   const contents: Array<{ role: string; parts: GeminiRestPart[] }> = [
     {
