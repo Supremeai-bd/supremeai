@@ -311,6 +311,13 @@ async function resolveAnonymousSession(
   // `client_<hex>` ids, so `slot_<name>`/`named_<name>` alone is not enough);
   // everything else keeps the historical id-based resolution.
   const nameAuth = isSimpleNameAuthEnabled();
+  // বাংলা মন্তব্য (#2256 permanent sync): name-only door (`?client=`/`/mcp/<n>`/`/agents/<n>`)
+  // এখন store-ও পড়ে — DB-তে insert করা row/role change boot-এর পরেও এই request-এই দেখা
+  // যাবে (১৫-সেকেন্ড staleness window; local store = no-op)। Best-effort: store failure-এ
+  // memory fallback (#610 guest pinned); privileged path আগের মতোই fail-closed (Invariant 5)।
+  if (nameAuth && !credential) {
+    await refreshRegistryFromStore();
+  }
   const byName = nameAuth && !credential ? resolveClientByName(name) : {};
   const slotId = byName.record?.id ?? slotIdFromName(name);
   const slot = byName.record ?? getClient(slotId);

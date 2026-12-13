@@ -12,7 +12,7 @@
  *     (not a downstream transport error);
  *   • with a credential present the store-backed identity wins, exactly as before.
  */
-import { getStableClientByName, resolveClientByName, type ExternalClient } from "../policy/client-registry.js";
+import { getStableClientByName, refreshRegistryFromStore, resolveClientByName, type ExternalClient } from "../policy/client-registry.js";
 import { isSimpleNameAuthEnabled } from "../lib/simple_name_auth.js";
 
 /**
@@ -33,8 +33,19 @@ export type NamedPathResolution =
   | { ok: true; identity: string; record: ExternalClient; nameOnly: boolean }
   | { ok: false; status: number; body: Record<string, unknown> };
 
-export function resolveNamedAgentPath(name: string, req: { headers: Record<string, unknown> }): NamedPathResolution {
+export async function resolveNamedAgentPath(
+  name: string,
+  req: { headers: Record<string, unknown> },
+): Promise<NamedPathResolution> {
   const nameOnly = isSimpleNameAuthEnabled() && !hasPresentedCredential(req);
+  // বাংলা মন্তব্য (#2256 permanent sync): DB-তে নাম/role যোগ করলে boot-ছাড়াও কাজ করবে —
+  // name-only door আগে store-backed refresh (১৫-সেকেন্ড staleness window; local store =
+  // no-op) ডাকে, তারপর memory resolve করে। store অচল হলে memory fallback চলবে
+  // (#610 guest-behaviour-এর সাথে সামঞ্জস্য); privileged checks আগের মতোই
+  // fail-closed থাকে (Invariant 5)।
+  if (nameOnly) {
+    await refreshRegistryFromStore();
+  }
   const durable = nameOnly ? resolveClientByName(name).record : undefined;
   if (nameOnly && !durable) {
     return {
