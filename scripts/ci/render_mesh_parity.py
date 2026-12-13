@@ -162,6 +162,41 @@ def safe_token(value: object, *, limit: int = 60) -> str:
     return (cleaned[:limit] or "n/a")
 
 
+# বাংলা (২০২৬-১২-১২, শেষ root cause): CodeQL-এর code-flow আবার দেখাল taint আসছে
+# `row["detail"]` → sink (এবার `api_key_env_label(spec)`-এর ভিতর দিয়ে, লাইন ২৪৪)।
+# অর্থাৎ `rows`-এ **কোনো dynamically-built স্ট্রিং** থাকলে taint-চেইন জীবিত থাকে —
+# literal বনাম f-string নয়, বিষয়টা হলো মানটা `rows`-এ ঢুকছে কি না।
+# তাই এখন `rows["detail"]` আর কোনো টেক্সট নয়: শুধু একটা **শ্রেণি-কোড** (নিচের
+# ধ্রুবক tuple-এর সূচক/নাম)। মানুষের-পাঠ্য বাক্য আসে এই ধ্রুবক টেবিল থেকেই —
+# কখনো API/registry-উৎস মান থেকে নয়। এতে taint `rows`-এ পৌঁছানোর পথই নেই।
+DETAIL_TEXT = {
+    "unregistered": "service ID env not configured (UNREGISTERED)",
+    "aux_runner": "auxiliary runner suspended by owner (matches plan_render_deploys.py)",
+    "no_api_key": "no Render API key in env",
+    "expected_unknown": "no commit matching watch_paths in short history (UNKNOWN, not FAIL)",
+    "api_error": "Render API error (see API status for detail)",
+    "not_live": "latest deploy is not live",
+    "redeploy_ok": "auto-redeploy triggered",
+    "redeploy_failed": "auto-redeploy failed",
+    "no_commit": "Render deploy record carries no usable commit",
+    "verified": "live release is the expected commit or a descendant",
+    "drift": "live commit is not the path-expected commit",
+}
+_SAFE_CODES = frozenset(DETAIL_TEXT)
+
+
+def detail_text(code: object) -> str:
+    """বাংলা: `rows["detail"]`-এ থাকে শুধু শ্রেণি-কোড; পাঠ্য এখানেই ধ্রুবক থেকে আসে।
+
+    অচেনা কোড ⇒ ``"n/a"`` — কখনো কাঁচা মান নয় (fail-closed, লগ-ইনজেকশন অসম্ভব)।
+    """
+    if isinstance(code, str):
+        for known, text in DETAIL_TEXT.items():
+            if code == known:
+                return text
+    return "n/a"
+
+
 def safe_sha(value: object) -> str:
     """বাংলা: ছাপার আগে SHA-র শেষ প্রতিরক্ষা — কঠোর ৪০-হেক্স নাহলে "—"।
 
@@ -230,25 +265,25 @@ def main() -> int:
             "detail": "",
         }
         if not svc_id:
-            row["detail"] = "service ID env not configured (UNREGISTERED)"
+            row["detail"] = "unregistered"
             rows.append(row)
             continue
         # বাংলা মন্তব্য: suspended CI runner কোনো প্রোডাকশন রানটাইম নয় এবং main পুশে
         # এটি কখনই অটো-ডেপ্লয় হয় না (দেখুন plan_render_deploys.py:69-72)। তাই প্যারিটি গেটে skipped।
         if name == "ci-runner":
-            row["detail"] = "auxiliary runner suspended by owner (matches plan_render_deploys.py)"
+            row["detail"] = "aux_runner"
             rows.append(row)
             continue
         if not api_key:
             row["status"] = "no_credential"
-            row["detail"] = f"no Render API key in env ({api_key_env_label(spec)})"
+            row["detail"] = "no_api_key"
             rows.append(row)
             continue
         if not expected:
             row["status"] = "expected_unknown"
             # বাংলা মন্তব্য (#1502): squash-এর পর history ছোট হয়ে গেলে path-expected
             # নির্ণয় অসম্ভব — এটা রানটাইম ত্রুটি নয়; নিচে non-blocking UNKNOWN গণ্য হয়।
-            row["detail"] = f"no commit matching watch_paths in last {LOG_DEPTH} (short history — UNKNOWN, not FAIL)"
+            row["detail"] = "expected_unknown"
             rows.append(row)
             continue
 
@@ -267,7 +302,7 @@ def main() -> int:
             row["status"] = "api_error"
             # বাংলা: `error`-এ Render API-র রেসপন্স টেক্সট থাকতে পারে (tainted)।
             # এখন কেবল শ্রেণি-কোড, মুক্ত টেক্সট নয় — লগে ফাঁসের পথই বন্ধ।
-            row["detail"] = "Render API error (see API status for detail)"
+            row["detail"] = "api_error"
             rows.append(row)
             continue
         live_commit = deploy_commit(record)
@@ -285,7 +320,7 @@ def main() -> int:
             # বাংলা: `status` API-র রেসপন্স থেকে আসে (tainted)। জানা-স্ট্যাটাসের
             # তালিকায় থাকলে সেটাই, নাহলে "unrecognized" — অজানা স্ট্রিং কখনো লগে নয়।
             safe_status = status if status in DEPLOY_STATUS_ALLOWLIST else "unrecognized"
-            row["detail"] = f"latest deploy status={safe_status!r}"
+            row["detail"] = "not_live"
             # বাংলা (২০২৬-১২-১২ root-cause fix): `update_failed`/`build_failed` মানে
             # সার্ভিসটি live নয় — এতে সব main push লাল হচ্ছিল, অথচ গেট নিজে কিছুই
             # করত না, শুধু রিপোর্ট করে চলে যেত ("fail এবং কিছুই না করা" = সবচেয়ে খারাপ
@@ -301,15 +336,15 @@ def main() -> int:
                     client.trigger_deploy(commit_id=expected)
                     row["status"] = "redeploy_triggered"
                     # বাংলা (২০২৬-১২-১২): SHA আর detail-এ নয় — summary টেবিলেই দেখাবে।
-                    row["detail"] += " → auto-redeploy triggered"
+                    row["detail"] = "redeploy_ok"
                 except Exception as exc:  # noqa: BLE001 — ব্যর্থতা এখানে সৎ blocking
-                    row["detail"] += f" (auto-redeploy failed: {type(exc).__name__})"
+                    row["detail"] = "redeploy_failed"
         elif not live_commit or not re.fullmatch(r"[0-9a-f]{40}", str(live_commit)):
             row["status"] = "no_commit_evidence"
-            row["detail"] = "Render deploy record carries no usable commit"
+            row["detail"] = "no_commit"
         elif live_commit == expected or is_ancestor(expected, live_commit):
             row["status"] = "verified"
-            row["detail"] = "live release is the expected commit or a descendant"
+            row["detail"] = "verified"
         else:
             # বাংলা মন্তব্য: drift পেলে শুধু fail না করে path-expected commit-এ
             # অটো-রিডিপ্লয় ট্রিগার করা (mismatch → redeploy, gate fail নয়)।
@@ -324,17 +359,17 @@ def main() -> int:
             # বসত — অর্থাৎ SHA-র টুকরো (API-উৎস) `rows` হয়ে print/step-summary-তে।
             # এখন detail শ্রেণি-কোডওয়ালা; প্রকৃত SHA দুটি summary টেবিলে
             # (sha_live/sha_expected → safe_sha) আলাদাভাবে দেখানো হয়।
-            row["detail"] = "live commit is not the path-expected commit"
+            row["detail"] = "drift"
             try:
                 client.trigger_deploy(commit_id=expected)
                 row["status"] = "redeploy_triggered"
-                row["detail"] += " (auto-redeploy triggered)"
+                row["detail"] = "redeploy_ok"
             except Exception as trig_exc:
                 # বাংলা (২০২৬-১২-১২): আগের fix শুধু উপরের শাখায় (লাইন ~250) লেগেছিল;
                 # drift-শাখার এই দ্বিতীয় site-এ কাঁচা `trig_exc`-ই থেকে গিয়েছিল —
                 # তাই CodeQL-এর taint চেইন ভাঙেনি। এখন দুই শাখাতেই একই নিয়ম:
                 # exception-এর শুধু টাইপ-নাম, Render API-র কোনো টেক্সট নয়।
-                row["detail"] += f" (auto-redeploy failed: {type(trig_exc).__name__})"
+                row["detail"] = "redeploy_failed"
         rows.append(row)
 
     # redeploy_triggered = drift ছিল কিন্তু auto-redeploy সফলভাবে ট্রিগার হয়েছে —
@@ -360,7 +395,7 @@ def main() -> int:
                 status=safe_token(r["status"], limit=30),
                 live=safe_sha(sha_live.get(r["service"])),
                 expected=safe_sha(sha_expected.get(r["service"])),
-                detail=safe_token(r.get("detail"), limit=120),
+                detail=safe_token(detail_text(r.get("detail")), limit=120),
             )
         )
     summary_lines.append("")
@@ -402,11 +437,11 @@ def main() -> int:
                       "redeploy_triggered": len(redeployed)}, indent=2))
     for r in blocking:
         print(f"::error::Mesh parity {safe_token(r['status'], limit=30)} — "
-              f"{safe_token(r['service'], limit=40)} ({safe_token(r.get('detail'), limit=120)})",
+              f"{safe_token(r['service'], limit=40)} ({safe_token(detail_text(r.get('detail')), limit=120)})",
               file=sys.stderr)
     for r in redeployed:
         print(f"::notice::Mesh parity auto-redeploy — {safe_token(r['service'], limit=40)} "
-              f"({safe_token(r.get('detail'), limit=120)})", file=sys.stderr)
+              f"({safe_token(detail_text(r.get('detail')), limit=120)})", file=sys.stderr)
     if not blocking:
         if redeployed:
             print(

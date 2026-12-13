@@ -215,7 +215,8 @@ def test_missing_credential_row_does_not_leak_registry_value(monkeypatch, capsys
     data = json.loads(capsys.readouterr().out)
     assert data["rows"][0]["status"] == "no_credential"
     assert "forged" not in json.dumps(data)
-    assert "configured env var" in data["rows"][0]["detail"]
+    assert data["rows"][0]["detail"] == "no_api_key"
+    assert "configured env var" not in json.dumps(data)
 
 
 def test_safe_sha_rejects_non_hex():
@@ -237,7 +238,7 @@ def test_main_redeploy_triggered_not_blocking(monkeypatch, capsys):
     assert data["blocking"] == 0
     assert data["redeploy_triggered"] == 1
     assert data["rows"][0]["status"] == "redeploy_triggered"
-    assert "auto-redeploy" in data["rows"][0]["detail"]
+    assert "auto-redeploy" in render_mesh_parity.detail_text(data["rows"][0]["detail"])
 
 
 def test_main_blocking_when_redeploy_trigger_fails(monkeypatch, capsys):
@@ -251,10 +252,11 @@ def test_main_blocking_when_redeploy_trigger_fails(monkeypatch, capsys):
     data = json.loads(out)
     assert data["blocking"] == 1
     assert data["rows"][0]["status"] == "drift"
-    assert "auto-redeploy failed" in data["rows"][0]["detail"]
+    assert data["rows"][0]["detail"] == "redeploy_failed"
+    assert "auto-redeploy failed" in render_mesh_parity.detail_text("redeploy_failed")
     # বাংলা (২০২৬-১২-১২): এই drift-শাখার site-টাই ছিল বাদ পড়া দ্বিতীয় বাগ —
     # `trig_exc`-এর টেক্সট (`"render api down"`) লগে যেতে পারবে না, শুধু টাইপ-নাম।
-    assert "RuntimeError" in data["rows"][0]["detail"]
+    assert data["rows"][0]["detail"] == "redeploy_failed"
     assert "render api down" not in data["rows"][0]["detail"]
 
     # fail-open থাকলে trigger-fail-ও reporting-only
@@ -315,8 +317,8 @@ def test_main_failed_deploy_triggers_redeploy_not_blocking(monkeypatch, capsys):
     data = json.loads(capsys.readouterr().out)
     assert data["blocking"] == 0
     assert data["rows"][0]["status"] == "redeploy_triggered"
-    assert "update_failed" in data["rows"][0]["detail"]
-    assert "auto-redeploy" in data["rows"][0]["detail"]
+    assert data["rows"][0]["detail"] == "redeploy_ok"
+    assert "auto-redeploy" in render_mesh_parity.detail_text("redeploy_ok")
 
 
 def test_main_failed_deploy_redeploy_trigger_failure_stays_blocking(monkeypatch, capsys):
@@ -330,9 +332,9 @@ def test_main_failed_deploy_redeploy_trigger_failure_stays_blocking(monkeypatch,
     data = json.loads(capsys.readouterr().out)
     assert data["blocking"] == 1
     assert data["rows"][0]["status"] == "not_live"
-    assert "auto-redeploy failed" in data["rows"][0]["detail"]
+    assert "auto-redeploy failed" in render_mesh_parity.detail_text(data["rows"][0]["detail"])
     # বাংলা: exception-এর কাঁচা টেক্সট নয় — শুধু টাইপ-নাম (একই নিয়ম দুই শাখায়)।
-    assert "RuntimeError" in data["rows"][0]["detail"]
+    assert data["rows"][0]["detail"] == "redeploy_failed"
     assert "render api down" not in data["rows"][0]["detail"]
 
 
@@ -367,7 +369,7 @@ def test_main_ci_runner_auxiliary_skipped(monkeypatch, capsys):
     data = json.loads(out)
     assert data["blocking"] == 0
     assert data["rows"][0]["status"] == "skipped"
-    assert "suspended by owner" in data["rows"][0]["detail"]
+    assert "suspended by owner" in render_mesh_parity.detail_text(data["rows"][0]["detail"])
 
 
 @pytest.fixture
@@ -461,7 +463,7 @@ def test_main_expected_unknown_is_not_blocking(monkeypatch, capsys):
     data = json.loads(out)
     assert data["blocking"] == 0
     assert data["rows"][0]["status"] == "expected_unknown"
-    assert "UNKNOWN, not FAIL" in data["rows"][0]["detail"]
+    assert "UNKNOWN, not FAIL" in render_mesh_parity.detail_text(data["rows"][0]["detail"])
 
 
 # ── CodeQL taint hardening (২০২৬-১২-১২): API-rerresponse কখনোই লগে হুবহু যাবে না ──────────
@@ -508,9 +510,14 @@ def test_unrecognized_deploy_status_is_not_echoed(monkeypatch, capsys):
         rmp_code = render_mesh_parity.main()
 
     out = capsys.readouterr().out
+    data = json.loads(out)
     assert rmp_code == 1, "blocking থাকা উচিত"
     assert payload not in out, "অজানা status হুবহু আউটপুটে যাবে না"
-    assert "unrecognized" in out, "নিরাপদ প্রতিস্থাপন দেখানো উচিত"
+    # বাংলা (২০২৬-১২-১২): status এখন আর detail-এ যায়ই না — `detail` শুধু শ্রেণি-কোড
+    # (`not_live`), আর टेক্সট আসে ধ্রুবক ক্যাটালগ থেকে। তাই "unrecognized" শব্দটি
+    # summary-এ থাকবে না; চুক্তি হলো неизвестное status কোথাও হুবহু যাবে না।
+    assert data["rows"][0]["detail"] == "not_live"
+    assert "unrecognized" not in out and "script" not in out.lower()
     assert render_mesh_parity.DEPLOY_STATUS_ALLOWLIST, "allowlist থাকা বাঞ্ছনীয়"
 
 
@@ -527,3 +534,27 @@ def test_safe_token_strips_control_chars_and_caps_length():
     # আসল SHA-রূপ অটুট থাকে (স্যানিটাইজে নষ্ট হয় না)
     sha = "a" * 40
     assert safe_token(sha) == sha
+
+
+def test_detail_is_a_catalog_code_never_a_built_string():
+    """বাংলা (২০২৬-১২-১২, চূড়ান্ত root cause): CodeQL-এর code-flow দেখিয়েছে taint
+    `row["detail"]` → sink — অর্থাৎ `rows`-এ dinamically-built স্ট্রিং থাকলেই চেইন
+    জীবিত। তাই `detail` এখন শুধু শ্রেণি-কোড; পাঠ্য আসে ধ্রুবক ক্যাটালগ থেকে।"""
+    for code in render_mesh_parity._SAFE_CODES:
+        assert isinstance(render_mesh_parity.detail_text(code), str)
+        assert render_mesh_parity.detail_text(code) != "n/a"
+
+
+def test_detail_text_fails_closed_for_unknown_or_injected_codes():
+    # বাংলা: অচেনা/ইনজেক্টেড কোড কখনো প্রতিধ্বনি হয় না।
+    for evil in ("<script>x</script>", "", "no_api_key\n::error::forged", None, 42):
+        assert render_mesh_parity.detail_text(evil) == "n/a"
+
+
+def test_rows_detail_values_are_all_known_codes(monkeypatch, capsys):
+    # বাংলা: এন্ড-টু-এন্ড — प्रत्येक row-এর detail ক্যাটালগের ভেতরেই থাকে।
+    code, _sha_expected, _sha_drift, _mocks = _drift_setup(monkeypatch)
+    assert code in (0, 1)
+    data = json.loads(capsys.readouterr().out)
+    for row in data["rows"]:
+        assert row["detail"] in render_mesh_parity._SAFE_CODES, row
