@@ -92,7 +92,17 @@ def triage(repo: str, number: int, head_sha: str, action: str, *, api: Any, prec
     if held:
         reason = "admin_hold"  # বাংলা: dispatched run শুধু 🤖 AI review চালায় (resolve-tier একই hold দেখে)
     elif action == "synchronize" and recovery_mode(repo, number, api=api):
-        reason = "recovery"
+        # বাংলা: base-sync push (update-branch) fix নয় — শুধু conflict hold পুনর্যাচাই পায়, hold:ci-failed/needs-fix থাকে।
+        # কিন্তু আসল fix push-এ recovery-mode deadlock হতে পারে (guardian-preflight skip → selected job skip → hold থাকে)।
+        # তাই base-sync ছাড়া fix push-এ recovery label সাফ করে সাধারণ full queue-path-এ ফিরি।
+        conflict_only = base_sync_only(repo, number, before, head_sha, api=api)
+        if conflict_only:
+            reason = "recovery"
+        else:
+            run([sys.executable, str(HERE / "sync_pr_queue_labels.py"), "--clear-recovery-labels", str(number),
+                 "--repo", repo.split("/", 1)[-1]])
+            verdict = queue_verdict(repo, number, parallel=parallel, run=run)
+            reason = {0: "rank1", 3: "rank2_prerun", 1: "waiting"}.get(verdict, "error")
     else:
         if action == "synchronize":
             # বাংলা (PR অটোমেশন ধাপ ২): fix push-এ পুরোনো recovery hold সরে — আগে resolve-tier করত

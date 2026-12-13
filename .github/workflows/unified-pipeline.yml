@@ -450,7 +450,9 @@ jobs:
   guardian-preflight:
     # বাংলা (#2220): প্রতিটি step PR run-এ বাঁধা — push-এ কিছুই করে না, তবু edge/governance-এর needs-এ থাকায়
     # অপ্রমাণিত push-এ চলে (implicit success()-এর জন্য)। verified-tree push-এ skip → edge/governance-ও skip।
-    if: (github.event_name != 'push' || needs.resolve-execution-tier.outputs.verified_tree != 'true') && (needs.resolve-execution-tier.outputs.is_pr != 'true' || needs.resolve-execution-tier.outputs.queue_eligible == 'true')
+    # বাংলা (recovery deadlock): recovery-mode-এ queue_eligible ভুলবশত false হলেও guardian চলবে — নইলে edge-gateway/
+    # codeql/governance (যারা guardian-preflight-এর needs) skip হয়ে recovery কখনো শেষ হয় না (hold:ci-failed আটকে থাকে)।
+    if: (github.event_name != 'push' || needs.resolve-execution-tier.outputs.verified_tree != 'true') && (needs.resolve-execution-tier.outputs.is_pr != 'true' || needs.resolve-execution-tier.outputs.queue_eligible == 'true' || needs.resolve-execution-tier.outputs.recovery_mode == 'true')
     name: "Tier 1: Guardian review & semantic preflight"
     needs: [resolve-execution-tier]
     runs-on: ubuntu-24.04
@@ -799,7 +801,16 @@ jobs:
   fast-gate:
     name: "Tier 1: Fast Safety Gate (<30s, cloud fallback)"
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
-    if: (needs.resolve-execution-tier.outputs.is_pr == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',fast-gate,'))
+    # বাংলা (recovery deadlock): guardian-preflight skip হলেও recovery-set-এ থাকলে চলবে; always() না থাকলে skipped need job-টিকেও skip করে।
+    if: >-
+      always() && !cancelled() &&
+      needs.resolve-execution-tier.result == 'success' &&
+      needs.fatal-gate.result == 'success' &&
+      (needs.resolve-execution-tier.outputs.is_pr == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      needs.resolve-execution-tier.outputs.is_local_online != 'true' &&
+      (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',fast-gate,')) &&
+      (needs.guardian-preflight.result == 'success'
+        || (needs.resolve-execution-tier.outputs.recovery_mode == 'true' && needs.guardian-preflight.result == 'skipped'))
     permissions:
       contents: read
     runs-on: ubuntu-24.04
@@ -865,7 +876,16 @@ jobs:
   runtime-readiness:
     name: "Tier 1: Runtime Readiness & Boundaries (<30s, cloud fallback)"
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
-    if: (needs.resolve-execution-tier.outputs.is_pr == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',runtime-readiness,'))
+    # বাংলা (recovery deadlock): guardian-preflight skip হলেও recovery-set-এ থাকলে চলবে; always() না থাকলে skipped need job-টিকেও skip করে।
+    if: >-
+      always() && !cancelled() &&
+      needs.resolve-execution-tier.result == 'success' &&
+      needs.fatal-gate.result == 'success' &&
+      (needs.resolve-execution-tier.outputs.is_pr == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      needs.resolve-execution-tier.outputs.is_local_online != 'true' &&
+      (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',runtime-readiness,')) &&
+      (needs.guardian-preflight.result == 'success'
+        || (needs.resolve-execution-tier.outputs.recovery_mode == 'true' && needs.guardian-preflight.result == 'skipped'))
     permissions:
       contents: read
       issues: read
@@ -1174,7 +1194,16 @@ jobs:
     name: "Tier 2: Heavy Test Battery (GitHub Ubuntu - Priority 3)"
     # বাংলা: fatal-gate ও guardian-preflight পাস করামাত্রই fast-gate, runtime-readiness ও
     # syntax-and-governance-gate-এর সাথে সমান্তরালে শুরু হয় (~54s সাশ্রয়); verify-pr সবগুলোর পাস চায়।
-    if: always() && !cancelled() && needs.fatal-gate.result == 'success' && needs.guardian-preflight.result == 'success' && (needs.resolve-execution-tier.outputs.is_pr == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-render-backend' || (needs.resolve-execution-tier.outputs.execution_tier == 'render-ci-runner' && needs.render-heavy-gate-render-ci.result == 'failure' && needs.render-heavy-gate-render-ci.outputs.fallback_allowed == 'true')) && (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',render-heavy-gate-fallback,')) && needs.resolve-execution-tier.outputs.reuse_mode != 'true'
+    # বাংলা (recovery deadlock): recovery-mode-এ guardian-preflight skip হলেও এই job recovery-set-এ থাকলে চলবে।
+    if: >-
+      always() && !cancelled() &&
+      needs.fatal-gate.result == 'success' &&
+      (needs.guardian-preflight.result == 'success' || (needs.resolve-execution-tier.outputs.recovery_mode == 'true' && needs.guardian-preflight.result == 'skipped')) &&
+      (needs.resolve-execution-tier.outputs.is_pr == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      needs.resolve-execution-tier.outputs.is_local_online != 'true' &&
+      (needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-render-backend' || (needs.resolve-execution-tier.outputs.execution_tier == 'render-ci-runner' && needs.render-heavy-gate-render-ci.result == 'failure' && needs.render-heavy-gate-render-ci.outputs.fallback_allowed == 'true')) &&
+      (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',render-heavy-gate-fallback,')) &&
+      needs.resolve-execution-tier.outputs.reuse_mode != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight, render-heavy-gate-render-ci]
@@ -2060,7 +2089,16 @@ jobs:
   codeql:
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
     name: "Analyze (${{ matrix.language }})"
-    if: (needs.resolve-execution-tier.outputs.is_pr == 'true' || github.event_name == 'workflow_dispatch') && (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',codeql,')) && needs.resolve-execution-tier.outputs.reuse_mode != 'true'
+    # বাংলা (recovery deadlock): guardian-preflight skip হলেও recovery-set-এ codeql থাকলে চলবে (always() + explicit need result)।
+    if: >-
+      always() && !cancelled() &&
+      needs.resolve-execution-tier.result == 'success' &&
+      needs.fatal-gate.result == 'success' &&
+      (needs.resolve-execution-tier.outputs.is_pr == 'true' || github.event_name == 'workflow_dispatch') &&
+      (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',codeql,')) &&
+      needs.resolve-execution-tier.outputs.reuse_mode != 'true' &&
+      (needs.guardian-preflight.result == 'success'
+        || (needs.resolve-execution-tier.outputs.recovery_mode == 'true' && needs.guardian-preflight.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -2218,7 +2256,16 @@ jobs:
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
     name: "Tier 1: Edge-Gateway TS Gate (typecheck + vitest)"
     # বাংলা (#2220): verified-tree main push-এ fatal/guardian skip → implicit success() এই gate-ও skip করে।
-    if: needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',edge-gateway-gate,')
+    # বাংলা (recovery deadlock): recovery-mode-এ guardian-preflight skip হলেও এই job recovery-set-এ থাকলে চলবে;
+    # always() ছাড়া skipped need পুরো job-কে নীরবে skip করে দেয় → hold:ci-failed কখনো ছাড়ে না।
+    if: >-
+      always() && !cancelled() &&
+      needs.resolve-execution-tier.result == 'success' &&
+      needs.fatal-gate.result == 'success' &&
+      (needs.resolve-execution-tier.outputs.recovery_mode != 'true'
+        || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',edge-gateway-gate,')) &&
+      (needs.guardian-preflight.result == 'success'
+        || (needs.resolve-execution-tier.outputs.recovery_mode == 'true' && needs.guardian-preflight.result == 'skipped'))
     # Issue #996 P0.1: private TS bundle এতদিন কোনো CI লেনেই চলত না —
     # এখন PR-ও main-push-ও typecheck+test পাস ছাড়া যাবে না।
     runs-on: ubuntu-24.04
@@ -2249,7 +2296,15 @@ jobs:
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
     name: "Tier 1: Scoped governance & contracts"
     # বাংলা (#2220): verified-tree main push-এ fatal/guardian skip → implicit success() এই gate-ও skip করে।
-    if: needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',syntax-and-governance-gate,')
+    # বাংলা (recovery deadlock): guardian-preflight skip হলেও recovery-set-এ থাকলে চলবে (always() + explicit need result)।
+    if: >-
+      always() && !cancelled() &&
+      needs.resolve-execution-tier.result == 'success' &&
+      needs.fatal-gate.result == 'success' &&
+      (needs.resolve-execution-tier.outputs.recovery_mode != 'true'
+        || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',syntax-and-governance-gate,')) &&
+      (needs.guardian-preflight.result == 'success'
+        || (needs.resolve-execution-tier.outputs.recovery_mode == 'true' && needs.guardian-preflight.result == 'skipped'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
