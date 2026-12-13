@@ -27,26 +27,11 @@ security = HTTPBearer(auto_error=False)
 
 _BOUNDED_CACHE_MAX = int(os.getenv("RATE_LIMIT_FALLBACK_MAX_KEYS", 2000))
 
-try:
-    import cachetools
+# বাংলা মন্তব্য (#2226 C7 L1): bounded-TTL fallback cache নির্মাণ এখন একক উৎস
+# core.rate_limiting.make_bounded_cache (RUNTIME-002 সুরক্ষা অক্ষুণ্ণ)।
+from core.rate_limiting import make_bounded_cache as _make_bounded_cache  # noqa: E402
 
-    fallback_cache: dict = cachetools.TTLCache(maxsize=_BOUNDED_CACHE_MAX, ttl=3600)
-except ImportError:
-    # RUNTIME-002 FIX: Use bounded OrderedDict instead of unbounded dict.
-    # Previously: plain dict grew without limit → OOM if cachetools missing.
-    from collections import OrderedDict
-
-    _BoundedCache = OrderedDict()
-
-    class _BoundedDict(OrderedDict):
-        """Bounded dict that evicts oldest entries when max size is reached."""
-
-        def __setitem__(self, key, value):
-            super().__setitem__(key, value)
-            if len(self) > _BOUNDED_CACHE_MAX:
-                self.popitem(last=False)
-
-    fallback_cache = _BoundedDict()
+fallback_cache: dict = _make_bounded_cache(_BOUNDED_CACHE_MAX, 3600)
 
 
 class RateLimiter:

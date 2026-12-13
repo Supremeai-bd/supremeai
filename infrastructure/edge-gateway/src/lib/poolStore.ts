@@ -9,7 +9,7 @@
  */
 
 import { POOL_PROVIDER_MANIFESTS } from './poolProvidersManifest';
-import { buildSupabaseEdgeHeaders } from './edgeRuntime';
+import { fetchWithTimeout, buildSupabaseEdgeHeaders } from './edgeRuntime';
 
 export const POOL_MAX_ACTIVE_KEYS = 10;
 export const POOL_DAILY_SUBMISSION_CAP = 5;
@@ -181,16 +181,13 @@ export async function validatePoolKeyUpstream(
   const build = PROVIDER_PROBE_URLS[provider];
   if (!build) return true;
   const { url, headers } = build(rawKey.trim());
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetchImpl(url, { method: 'GET', headers, signal: controller.signal });
+    // বাংলা মন্তব্য (#2226 B1): SSOT fetchWithTimeout।
+    const res = await fetchWithTimeout(url, { method: 'GET', headers }, timeoutMs, fetchImpl);
     return res.status === 200;
   } catch (err) {
     console.warn('[edge-gateway] pool key verify failed:', err);
     return false;
-  } finally {
-    clearTimeout(timer);
   }
 }
 

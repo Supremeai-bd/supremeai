@@ -172,6 +172,10 @@ def _supabase_rpc(function: str, payload: dict[str, Any]) -> Any | None:
         return None
 
 
+# বাংলা মন্তব্য (#2226 A9): এই patterns canonical contract
+# `packages/contracts/pii-policy.json`-এর সমতুল্য। Sidecar image-এ repo files
+# থাকে না (Dockerfile শুধু sidecars/ কপি করে), তাই inline রাখতে হয় —
+# `tests/test_pii_policy_parity.py` contract-এর সাথে মিলিয়ে দেখে (drift = CI red)।
 _PII_EMAIL = _re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 _PII_PHONE = _re.compile(r"(?<!\d)(?:\+?\d[\d\s().-]{7,}\d)(?!\d)")
 _PII_CARD = _re.compile(r"(?<!\d)(?:\d[ -]?){13,16}(?!\d)")

@@ -48,6 +48,9 @@ const {
   resolveClient,
 } = await import("./src/policy/client-registry.js");
 const { JsonFileClientRegistryStore, UpstashClientRegistryStore } = await import("./src/policy/client-registry.store.js");
+const { resolveNamedAgentPath } = await import("./src/http/named_agent_path.js");
+type ClientRegistryStore = import("./src/policy/client-registry.store.js").ClientRegistryStore;
+type PersistedClientRecord = import("./src/policy/client-registry.store.js").PersistedClientRecord;
 
 function fakeReq(
   url: string,
@@ -348,6 +351,66 @@ await check("unverified named guest (?client=...) is NOT subjected to fail-close
   } finally {
     delete process.env.UPSTASH_REDIS_REST_URL;
     delete process.env.UPSTASH_REDIS_REST_TOKEN;
+    __setRegistryStoreForTests(new JsonFileClientRegistryStore(process.env.MCP_CLIENT_REGISTRY_FILE!));
+  }
+});
+
+// ── Permanent sync: DB-তে নাম/role যোগ করলেই role-wise access (#2256) ───────
+// ক্রম-শর্ত: outage-check আগে (window=0 → সত্যিকারের failed store read; failure window
+// সেট করে না), store-only-check পরে (এখনও window=0 → সত্যিকারের refresh)। কোনো
+// test-only hook ছাড়াই দুটোই deterministic।
+await check("store outage: a name already known in memory still resolves (best-effort sync, #610-aligned)", async () => {
+  const failingStore = {
+    backend: "file",
+    load: () => [],
+    loadAsync: async () => {
+      throw new Error("operational store unreachable (test)");
+    },
+    save: () => undefined,
+  } as unknown as ClientRegistryStore;
+  __setRegistryStoreForTests(failingStore);
+  try {
+    // plain-cursor আগের check-এ approve করা active agent — memory-তে আছে; store এখন অচল।
+    const session = await resolveSlotSession(fakeReq("/mcp?client=plain-cursor"), { role: null, tenantId: "tenant_default" });
+    assert.equal(session.role, "agent", "memory fallback must keep a known name working during a store outage");
+    const named = await resolveNamedAgentPath("plain-cursor", { headers: {} });
+    assert.equal(named.ok, true, "named door must fall back to memory too");
+  } finally {
+    __setRegistryStoreForTests(new JsonFileClientRegistryStore(process.env.MCP_CLIENT_REGISTRY_FILE!));
+  }
+});
+
+await check("store-only row (inserted after boot) grants name-only access with role scopes (#2256)", async () => {
+  const storeOnlyRow: PersistedClientRecord = {
+    id: "client_arena_sync",
+    tenantId: "tenant_default",
+    name: "arena-sync",
+    provider: "unknown",
+    protocol: "streamable-http",
+    role: "agent",
+    scopes: [],
+    createdAt: "2026-12-13T20:00:00.000Z",
+    updatedAt: "2026-12-13T20:00:00.000Z",
+    status: "active",
+    tokenHash: "unset_arena_sync",
+  };
+  const storeOnly = {
+    backend: "file",
+    load: () => [storeOnlyRow],
+    loadAsync: async () => [storeOnlyRow],
+    save: () => undefined,
+  } as unknown as ClientRegistryStore;
+  __setRegistryStoreForTests(storeOnly);
+  try {
+    const session = await resolveSlotSession(fakeReq("/mcp?client=arena-sync"), { role: null, tenantId: "tenant_default" });
+    assert.equal(session.authenticated, true, "DB-only row must authenticate after the store refresh");
+    assert.equal(session.role, "agent", "the row's role must apply");
+    assert.ok((session.scopes ?? []).length > 0, "role-canonical scopes must apply when the row carries none");
+    assert.equal(session.tenantId, "tenant_default", "hand-inserted tenant must survive");
+    // একই row `/mcp/<name>` স্থিতিশীল door দিয়েও resolve হবে (দুই door একই resolver)।
+    const named = await resolveNamedAgentPath("arena-sync", { headers: {} });
+    assert.equal(named.ok, true, "/mcp/<name> door must resolve the same DB-only row");
+  } finally {
     __setRegistryStoreForTests(new JsonFileClientRegistryStore(process.env.MCP_CLIENT_REGISTRY_FILE!));
   }
 });

@@ -305,6 +305,10 @@ GUARDS: list[list[str]] = [
     # silently degraded feature, never an error. The baseline ratchets the
     # current inventory; any NEW offender fails.
     ["python", "scripts/ci/import_namespace_guard.py", "--check"],
+    # বাংলা (#2226 A3 · #2230 P1): CI parity-twin গার্ডের প্রাইভেট পার্শ্ব — exact-twin
+    # ঘোষিত digest-এর সাথে মিলতে হবে; directional-twin-এর ইচ্ছাকৃত পার্থক্য
+    # config/ci/ci-parity-twins.private.json sidecar-এ রেকর্ডড (drift = লাল)।
+    ["python", "scripts/ci/verify_ci_parity_twins.py"],
     # EPIC PY-R1 (#2180) / ধাপ a (#2181): বিন্যাসের shrink-only ratchet। নতুন ফ্ল্যাট
     # মডিউল, নতুন duplicate basename বা নতুন `sys.path` মিউটেশন baseline-এর বেশি হলে
     # লাল — আর `docs/architecture/MODULE_MAP.md` বাসি/হাতে-বদলালে লাল।

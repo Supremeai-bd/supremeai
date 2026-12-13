@@ -21,6 +21,7 @@
  */
 
 import {
+  fetchWithTimeout,
   buildSupabaseEdgeHeaders,
   isRestrictedEdgeHost,
   jsonEdgeResponse,
@@ -151,15 +152,12 @@ async function timedFetch(
   url: string,
   init: RequestInit
 ): Promise<Response | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  // বাংলা মন্তব্য (#2226 B1): হাতে-লেখা AbortController বাদ — SSOT fetchWithTimeout।
   try {
-    return await fetchImpl(url, { redirect: 'manual', ...init, signal: controller.signal });
+    return await fetchWithTimeout(url, { redirect: 'manual', ...init }, TIMEOUT_MS, fetchImpl);
   } catch (err) {
     console.warn('[edge-gateway] alert fetch failed:', err);
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 

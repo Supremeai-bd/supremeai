@@ -429,7 +429,7 @@ def test_tenant_login_uses_app_metadata_and_ignores_user_metadata(client, monkey
         assert tenant_id == "tenant-1"
         return {"tenant_id": tenant_id, "org_name": "Tenant One"}
 
-    monkeypatch.setattr(auth, "_supabase_password_login", fake_login)
+    monkeypatch.setattr(auth, "_supabase_email_login", fake_login)
     monkeypatch.setattr(auth, "_tenant_record", fake_tenant)
     response = client.post(
         "/api/admin/tenant-login",
@@ -457,7 +457,7 @@ def test_tenant_login_rejects_user_metadata_only_role_or_tenant(client, monkeypa
             "user_metadata": {"role": "tenant_admin", "tenant_id": "tenant-1"},
         }
 
-    monkeypatch.setattr(auth, "_supabase_password_login", fake_login)
+    monkeypatch.setattr(auth, "_supabase_email_login", fake_login)
     response = client.post(
         "/api/admin/tenant-login",
         json={"email": "user@example.com", "password": "password"},
@@ -479,7 +479,7 @@ def test_tenant_login_rejects_mismatched_tenant_row(client, monkeypatch):
     async def mismatched_tenant(tenant_id):
         return {"tenant_id": "tenant-other"}
 
-    monkeypatch.setattr(auth, "_supabase_password_login", fake_login)
+    monkeypatch.setattr(auth, "_supabase_email_login", fake_login)
     monkeypatch.setattr(auth, "_tenant_record", mismatched_tenant)
     response = client.post(
         "/api/admin/tenant-login",
@@ -624,7 +624,7 @@ def test_supabase_mfa_challenge_is_not_bypassed(monkeypatch):
 
     monkeypatch.setattr(httpx, "AsyncClient", lambda **_kwargs: FakeClient())
     with pytest.raises(HTTPException) as exc_info:
-        asyncio.run(auth._supabase_password_login("manager@example.com", "password"))
+        asyncio.run(auth._supabase_email_login("manager@example.com", "password"))
     assert exc_info.value.status_code == 403
 
 

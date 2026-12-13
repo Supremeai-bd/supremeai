@@ -18,6 +18,23 @@
 
 import { jsonEdgeResponse, type UpstreamSessionVerification } from './edgeRuntime';
 import { resolveSupabaseAdmin } from './edgeRuntime';
+// বাংলা মন্তব্য (#2226 A9): PII নীতি এখন canonical contract `pii-policy.json` থেকে —
+// Python লেখকদের (ssot_adapter/sidecar) সাথে একই নীতি, একই testVectors।
+import piiPolicy from '../../../../public-mirror/packages/contracts/pii-policy.json';
+
+const PII_PATTERNS: Array<[RegExp, string]> = piiPolicy.applyOrder.map((key) => [
+  new RegExp(piiPolicy.patterns[key as keyof typeof piiPolicy.patterns], 'g'),
+  piiPolicy.placeholders[key as keyof typeof piiPolicy.placeholders],
+]);
+
+/** বাংলা মন্তব্য (#2226 A9): contract-অনুযায়ী PII redaction (Python `strip_pii`-এর সমতুল্য)। */
+export function stripMemoryPii(text: string): string {
+  let out = text;
+  for (const [pattern, placeholder] of PII_PATTERNS) {
+    out = out.replace(new RegExp(pattern.source, 'g'), placeholder);
+  }
+  return out;
+}
 
 type Env = Record<string, string | undefined> | undefined;
 
@@ -179,7 +196,7 @@ export async function handleUserMemoriesRequest(
       let skipped = 0;
       for (const raw of items) {
         const item = asRecord(raw);
-        const content = String(item.content ?? '').trim();
+        const content = stripMemoryPii(String(item.content ?? '').trim());
         if (!content || content.length > MAX_MEMORY_CHARS) {
           skipped++;
           continue;
@@ -258,7 +275,7 @@ export async function handleUserMemoriesRequest(
     const body = asRecord(await request.json().catch(() => null));
     const patch: Record<string, unknown> = {};
     if (body.content !== undefined) {
-      const content = String(body.content ?? '').trim();
+      const content = stripMemoryPii(String(body.content ?? '').trim());
       if (!content || content.length > MAX_MEMORY_CHARS) {
         return fail(400, `A memory must be 1–${MAX_MEMORY_CHARS} characters.`);
       }

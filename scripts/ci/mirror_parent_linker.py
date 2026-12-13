@@ -93,6 +93,9 @@ def link_mirror_to_parent(
 
     labels = _gh_labels(parent_issue, repo, runner)
     if "has-pr" not in labels:
+        # বাংলা মন্তব্য (#2226 F4): canonical has-pr writer = issue_lifecycle reconciler,
+        # কিন্তু সেটি শুধু PR-এর `Refs #N` issue-তে লেখে — parent সরাসরি Refs-এ না থাকায়
+        # parent-guard লেবেল এখানেই বসে (একমাত্র ইচ্ছাকৃত exception, scope ভিন্ন: parent)।
         runner(["gh", "issue", "edit", str(parent_issue), "--repo", repo, "--add-label", "has-pr"])
         label_added = True
 

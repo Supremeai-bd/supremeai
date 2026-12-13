@@ -8,6 +8,8 @@ import sys as _sys
 import time
 
 from core.cache.redis_manager import redis_manager
+from core.rate_limiting import SLIDING_WINDOW_LUA as _CANONICAL_SLIDING_WINDOW_LUA
+from core.rate_limiting import SlidingWindowHits
 from core.config import settings
 from core.monitoring.logging_config import logger
 
@@ -34,63 +36,27 @@ def _warn_fallback_throttled(message: str) -> None:
 
 
 class InMemoryFallbackLimiter:
-    """Sliding-window rate limiter scoped per API key prefix as a fallback when Redis is down."""
+    """Sliding-window rate limiter scoped per API key prefix as a fallback when Redis is down.
 
-    # Audit B-11 fix (2026-09-17): keys of clients that stop calling were
-    # never deleted (only the CURRENT key got pruned) — slow growth during
-    # Redis outages. A bounded sweep now evicts expired keys once the map
-    # grows past the cap.
-    _MAX_KEYS = 1000
+    বাংলা মন্তব্য (#2226 C7 L1): যুক্তি এখন `core.rate_limiting.SlidingWindowHits`-এ
+    (একটিমাত্র উৎস); `_hits` আগের মতোই লাইভ dict (tenant-fallback টেস্ট সেটি clear করে)।
+    Audit B-11 sweep ও cleanup কোরে অন্তর্ভুক্ত।
+    """
+
+    _MAX_KEYS = SlidingWindowHits._MAX_KEYS
 
     def __init__(self, burst: int = 20, window: float = 60.0) -> None:
         self.burst = burst
         self.window = window
         self._hits: dict[str, list[float]] = {}
-
-    def _sweep_expired(self, now: float) -> None:
-        if len(self._hits) <= self._MAX_KEYS:
-            return
-        expired = [k for k, ts in self._hits.items() if not ts or now - ts[-1] >= self.window]
-        for k in expired:
-            self._hits.pop(k, None)
-
-    def _cleanup(self, key: str, now: float) -> None:
-        # বাংলা মন্তব্ব্য: মেমোরি লিক এড়াতে যদি কোনো কী-তে নতুন কোনো হিট না থাকে, তবে ডিকশনারি থেকে কী-টি ডিলিট করা হচ্ছে।
-        if key in self._hits:
-            self._hits[key] = [t for t in self._hits[key] if now - t < self.window]
-            if not self._hits[key]:
-                del self._hits[key]
+        self._core = SlidingWindowHits(window=window, store=self._hits)
 
     def is_allowed(self, key: str, limit: int = 6) -> bool:
-        now = time.time()
-        self._cleanup(key, now)
-        self._sweep_expired(now)
-        hits = self._hits.setdefault(key, [])
-        if len(hits) >= limit:
-            return False
-        hits.append(now)
-        return True
+        return self._core.is_allowed(key, limit)
 
 
-_SLIDING_WINDOW_LUA = """
-local key = KEYS[1]
-local now = tonumber(ARGV[1])
-local window = tonumber(ARGV[2])
-local limit = tonumber(ARGV[3])
-local member = ARGV[4]
-
-local clear_before = now - window
-redis.call('ZREMRANGEBYSCORE', key, 0, clear_before)
-local current_requests = redis.call('ZCARD', key)
-
-if current_requests < limit then
-    redis.call('ZADD', key, now, member)
-    redis.call('EXPIRE', key, math.ceil(window))
-    return {1, current_requests + 1}
-else
-    return {0, current_requests}
-end
-"""
+# বাংলা মন্তব্য (#2226 C7 L1): script-এর একমাত্র উৎস এখন core.rate_limiting; নাম অক্ষুণ্ণ।
+_SLIDING_WINDOW_LUA = _CANONICAL_SLIDING_WINDOW_LUA
 
 
 class AsyncRateLimiter:

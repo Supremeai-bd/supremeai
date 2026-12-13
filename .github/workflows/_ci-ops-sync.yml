@@ -90,6 +90,11 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [sync-deployment-config-check]
     runs-on: ubuntu-latest
+    # বাংলা মন্তব্য (#2226 F1): public-auto-pr গ্রুপ — public-mirror-sync ও
+    # sync-cross-repo-patches-এর সাথে একটাই সারি (এক push-এ একাধিক PR নয়)।
+    concurrency:
+      group: public-auto-pr
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: ./.github/actions/python-setup

@@ -674,6 +674,13 @@ test_guard_policy:
     - core/tests/ci/pr_helper/test_ai_fix_generator.py         # I: .github/scripts/pr_helper/*
     - core/tests/ci/pr_helper/test_intelligent_decision.py     # I: .github/scripts/pr_helper/*
     - .github/scripts/constitution/tests/test_auto_close_on_failure.py  # J: constitution/auto_close_on_failure.py
+    # বাংলা (#2073 C1 burial, ইউজার-অনুমোদিত 2026-12-13): তিনটি মৃত রাউটারের
+    # নিজস্ব characterization test — module+test একসাথে দাফন (decision record:
+    # issue #2073 comment-7664822962, restoring SHA c99afe4)। প্রতিটি ফাইলের
+    # flat-import zero-prod-ref fresh-verify করা;13 tests live ছিল, দাফন সম্পন্ন।
+    - core/tests/engine/test_smart_router.py          # C1: core/engine/smart_router.py
+    - core/tests/services/test_expert_router.py       # C1: core/brain/expert_router.py
+    - core/tests/services/test_performance_aware_router.py  # C1: core/brain/performance_aware_router.py
   # বাংলা (#1580 rules-reorg): skip/xfail স্ট্রিং যেখানে টেস্ট-ডেটা (ডিটেক্টরের নিজের টেস্ট) — আসল skip নয়।
   # এই তালিকা protected path-এ (rules.yml) — যোগ করতে owner approval লাগে।
   allow_skip_marker_paths:

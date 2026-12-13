@@ -7,7 +7,7 @@
  * বডি কখনো লগ হয় না (তাতে API key/পাসকি থাকতে পারে)। অডিট লিখতে না পারলেও আসল
  * অ্যাকশন আটকায় না — তবে ব্যর্থতা console-এ জোরে লগ হয়।
  */
-import { buildSupabaseEdgeHeaders, jsonEdgeResponse, type PagesContext } from './edgeRuntime';
+import { fetchWithTimeout, buildSupabaseEdgeHeaders, jsonEdgeResponse, type PagesContext } from './edgeRuntime';
 import { resolveSupabaseAdmin } from './edgeRuntime';
 import { resolveToolAccessConnection } from './adminToolAccess';
 
@@ -85,15 +85,18 @@ export async function recordAdminAudit(
     console.error('[admin-audit] Supabase service credentials missing; audit row NOT written.');
     return false;
   }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), AUDIT_WRITE_TIMEOUT_MS);
   try {
-    const res = await fetchImpl(`${cfg.url}/rest/v1/audit_logs`, {
-      method: 'POST',
-      headers: buildSupabaseEdgeHeaders(cfg.key, { Prefer: 'return=minimal' }),
-      body: JSON.stringify(buildAuditRow(entry)),
-      signal: controller.signal,
-    });
+    // বাংলা মন্তব্য (#2226 B1): SSOT fetchWithTimeout (হাতে-লেখা controller বাদ)।
+    const res = await fetchWithTimeout(
+      `${cfg.url}/rest/v1/audit_logs`,
+      {
+        method: 'POST',
+        headers: buildSupabaseEdgeHeaders(cfg.key, { Prefer: 'return=minimal' }),
+        body: JSON.stringify(buildAuditRow(entry)),
+      },
+      AUDIT_WRITE_TIMEOUT_MS,
+      fetchImpl
+    );
     if (!res.ok) {
       console.error(`[admin-audit] write failed with HTTP ${res.status}`);
       return false;
@@ -102,8 +105,6 @@ export async function recordAdminAudit(
   } catch (err) {
     console.error('[admin-audit] write threw', err instanceof Error ? err.message : err);
     return false;
-  } finally {
-    clearTimeout(timer);
   }
 }
 

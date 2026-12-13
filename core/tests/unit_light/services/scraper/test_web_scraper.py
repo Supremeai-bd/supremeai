@@ -4,11 +4,13 @@ import httpx
 from core.services.scraper.web_scraper import WebScraper
 
 # বাংলা মন্তব্য (#1580): patch target test-এর import করা `core.services.*` module-এ (আগে dual-copy, mock পৌঁছাত না)।
+# বাংলা মন্তব্য (#2226 D3): canonical body এখন `browser/web_scraper.py`-তে (core copy
+# = re-export shim), তাই patch targetও canonical module-এ — আচরণ-অ্যাসার্ট অপরিবর্তিত।
 
 
 def test_fetch_page_blocks_ssrf():
     scraper = WebScraper()
-    with patch("core.services.scraper.web_scraper.is_safe_url", return_value=False):
+    with patch("browser.web_scraper.is_safe_url", return_value=False):
         result = scraper.fetch_page("http://127.0.0.1:8080/secret")  # is_local()
     assert result["success"] is False
     assert "SSRF" in result["error"]
@@ -18,9 +20,9 @@ def test_fetch_page_blocks_ssrf():
 def test_fetch_page_blocks_unsafe_resolved_ip():
     """Issue #511: the resolved-IP gate must run before the first request."""
     with (
-        patch("core.services.scraper.web_scraper.is_safe_url", return_value=True),
-        patch("core.services.scraper.web_scraper.is_safe_url_resolved", return_value=False),
-        patch("core.services.scraper.web_scraper.httpx.get") as mock_get,
+        patch("browser.web_scraper.is_safe_url", return_value=True),
+        patch("browser.web_scraper.is_safe_url_resolved", return_value=False),
+        patch("browser.web_scraper.httpx.get") as mock_get,
     ):
         result = WebScraper().fetch_page("http://rebinding.example/")
 
@@ -48,11 +50,11 @@ def test_fetch_page_blocks_redirect_to_internal_target():
 
     with (
         patch(
-            "core.services.scraper.web_scraper.is_safe_url",
+            "browser.web_scraper.is_safe_url",
             side_effect=lambda u: "169.254" not in u,
         ),
-        patch("core.services.scraper.web_scraper.is_safe_url_resolved", return_value=True),
-        patch("core.services.scraper.web_scraper.httpx.get", side_effect=fake_get),
+        patch("browser.web_scraper.is_safe_url_resolved", return_value=True),
+        patch("browser.web_scraper.httpx.get", side_effect=fake_get),
     ):
         result = WebScraper().fetch_page("http://attacker.example/redir")
 
@@ -74,9 +76,9 @@ def test_fetch_page_parses_html_successfully():
             return None
 
     with (
-        patch("core.services.scraper.web_scraper.is_safe_url", return_value=True),
-        patch("core.services.scraper.web_scraper.is_safe_url_resolved", return_value=True),
-        patch("core.services.scraper.web_scraper.httpx.get", return_value=_FakeResponse()),
+        patch("browser.web_scraper.is_safe_url", return_value=True),
+        patch("browser.web_scraper.is_safe_url_resolved", return_value=True),
+        patch("browser.web_scraper.httpx.get", return_value=_FakeResponse()),
     ):
         result = WebScraper().fetch_page("https://example.com")
 
@@ -89,10 +91,10 @@ def test_fetch_page_parses_html_successfully():
 
 def test_fetch_page_handles_request_error():
     with (
-        patch("core.services.scraper.web_scraper.is_safe_url", return_value=True),
-        patch("core.services.scraper.web_scraper.is_safe_url_resolved", return_value=True),
+        patch("browser.web_scraper.is_safe_url", return_value=True),
+        patch("browser.web_scraper.is_safe_url_resolved", return_value=True),
         patch(
-            "core.services.scraper.web_scraper.httpx.get",
+            "browser.web_scraper.httpx.get",
             side_effect=httpx.RequestError("connection refused"),
         ),
     ):

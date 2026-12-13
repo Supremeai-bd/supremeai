@@ -127,7 +127,10 @@ async def verify_autonomous_agent_token(
 
 def get_current_user_token(request: Request) -> dict:
     # 1. Check context injected by AuthMiddleware
-    user = getattr(request.state, "user", None)
+    # বাংলা মন্তব্য (#2230 A14): annotation `Request` রাখতে হবে (FastAPI DI
+    # `Request | None` গ্রহণ করে না); রানটাইমে request=None tolerate হয় —
+    # rbac mirror থেকে delegate করার জন্য। আগের Request-পাথের আচরণ অপরিবর্তিত।
+    user = getattr(getattr(request, "state", None), "user", None) if request is not None else None
     if user:
         return user
 
@@ -142,6 +145,13 @@ def get_current_user_token(request: Request) -> dict:
         import os
 
         admin_email = os.getenv("ADMIN_EMAIL", "test_admin@supremeai.com")
+        # বাংলা মন্তব্য (#2230 A14): আগে rbac-mirror এই bypass-টা আলাদা করে
+        # warning লগ করত — এখন একটাই canonical gate, তাই লগও এখানেই।
+        logger.warning(
+            "Test-auth bypass ACTIVE for %s (ALLOW_TEST_AUTH_BYPASS=true) — "
+            "never enable outside test/CI environments",
+            admin_email,
+        )
         return {
             "sub": admin_email,
             "role": "admin",

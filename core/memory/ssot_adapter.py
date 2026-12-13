@@ -16,15 +16,15 @@ Contracts (mirror of sidecar `save_memory` — infrastructure/.../mcp_server.py)
 
 from __future__ import annotations
 
-import re
 import uuid
 from typing import Any
 
+from core.memory.pii_sanitizer import strip_pii as _strip_pii_from_contract
 from core.monitoring.logging_config import logger
 
-_PII_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-_PII_PHONE = re.compile(r"(?<!\d)(?:\+?\d[\d\s().-]{7,}\d)(?!\d)")
-_PII_CARD = re.compile(r"(?<!\d)(?:\d[ -]?){13,16}(?!\d)")
+# বাংলা মন্তব্য (#2226 A9): patterns এখন canonical contract-এ (pii-policy.json);
+# core/memory/pii_sanitizer.py সেটি পড়ে compile করে — এখানে আর দ্বিতীয় সত্য-সূত্র নয়।
+
 
 _ALLOWED_KINDS = frozenset(
     {"fact", "decision", "task", "preference", "contact", "doc_chunk"}
@@ -45,10 +45,7 @@ _TASK_TYPE_KIND = {
 
 def strip_pii(text: str) -> str:
     """Best-effort PII redaction before SSOT insert (training/PII policy)."""
-    out = _PII_EMAIL.sub("[EMAIL]", text)
-    out = _PII_PHONE.sub("[PHONE]", out)
-    out = _PII_CARD.sub("[CARD]", out)
-    return out
+    return _strip_pii_from_contract(text)
 
 
 def tenant_owner_id(tenant_id: str) -> str:

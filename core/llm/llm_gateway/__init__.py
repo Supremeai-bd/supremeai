@@ -18,7 +18,7 @@
 #   completion.py      — the main acompletion fallback loop
 #   streaming.py       — streaming completion fallback loop
 #   gateway.py         — LLMGateway class assembly (mixins) + properties
-#   http_client.py     — shared httpx pool + zero-leak SSE relay
+#   (http_client.py removed #2226 C6: ০ importer — httpx pool এখন core/http_client.py SSOT)
 import asyncio
 import contextlib
 import json
@@ -61,7 +61,6 @@ from ..interfaces import ExecutionMode
 from ..providers import CloudProviderAdapter, OllamaLocalAdapter
 from .completion import CompletionMixin
 from .gateway import LLMGateway
-from .http_client import get_http_client, shutdown_http_client, stream_llm_response
 from .litellm_runtime import LitellmSetupMixin
 from .registry import (
     _MODEL_KEY_MAP,

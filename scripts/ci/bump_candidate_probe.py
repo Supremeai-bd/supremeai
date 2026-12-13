@@ -91,6 +91,9 @@ def _load_npm_guard():
     guard_path = REPO_ROOT / GUARD_REL
     if not guard_path.is_file():
         raise FileNotFoundError(f"SSOT guard module missing: {GUARD_REL}")
+    # বাংলা মন্তব্য (#2226 D5): guard-এর `import cve_guard_common` চলবে spec-load-এও।
+    if str(REPO_ROOT / "scripts" / "ci") not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
     spec = importlib.util.spec_from_file_location("_npm_dep_cve_guard_ssot", guard_path)
     if spec is None or spec.loader is None:
         raise ImportError(f"cannot load SSOT guard module: {GUARD_REL}")
@@ -105,6 +108,8 @@ def _load_py_guard():
     guard_path = REPO_ROOT / PY_GUARD_REL
     if not guard_path.is_file():
         raise FileNotFoundError(f"SSOT py guard module missing: {PY_GUARD_REL}")
+    if str(REPO_ROOT / "scripts" / "ci") not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
     spec = importlib.util.spec_from_file_location("_py_dep_cve_guard_ssot", guard_path)
     if spec is None or spec.loader is None:
         raise ImportError(f"cannot load SSOT py guard module: {PY_GUARD_REL}")

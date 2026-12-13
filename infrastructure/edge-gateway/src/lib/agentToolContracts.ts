@@ -95,7 +95,12 @@ export const AGENT_COMPLETION_HONESTY_RULE =
  * উভয় রানটাইমের সিস্টেম-প্রম্পটে এই নিয়ম যায় এবং `mcpHostPolicy.ts`-এর
  * allowlist প্রয়োগও এই কনস্ট্যান্ট থেকেই চলে — কোথাও দুই সত্য-সূত্র নয়।
  */
-export const DEFAULT_TRUSTED_MCP_SUFFIXES: readonly string[] = ['.mcp.supremeai.ai'];
+// বাংলা মন্তব্য (#2226 A4): trusted-host suffixes এখন canonical contract
+// `packages/contracts/network-policy.json` থেকে — কোনো hardcode সত্য-সূত্র নয়।
+import networkPolicy from '../../../../public-mirror/packages/contracts/network-policy.json';
+
+export const DEFAULT_TRUSTED_MCP_SUFFIXES: readonly string[] =
+  networkPolicy.trustedHost.defaultSuffixes;
 
 /** বাংলা মন্তব্য: ডিপ্লয়মেন্ট-লেভেল অতিরিক্ত allowlist এই env ভ্যারিয়েবলে দেওয়া হয় (কমা-বিভাজিত)। */
 export const MCP_HOST_ALLOWLIST_ENV = 'SUPREMEAI_TRUSTED_MCP_HOSTS';

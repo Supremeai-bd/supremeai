@@ -114,6 +114,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+# বাংলা মন্তব্য (#2226 D5): load_baseline/_evidence-এর যুক্তি এখন cve_guard_common-এ।
+from cve_guard_common import evidence as _common_evidence, load_baseline_at  # noqa: E402
+
 import tomllib
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -161,7 +164,7 @@ SKIP_DIRS = frozenset(
 
 
 def _evidence(msg: str) -> None:
-    print(f"{GUARD_TAG} {msg}")
+    _common_evidence(GUARD_TAG, msg)
 
 
 def discover_manifests(repo_root: Path) -> list[str]:
@@ -429,22 +432,11 @@ def compare(
 
 
 def load_baseline(repo_root: Path) -> tuple[dict[str, list[str]], dict]:
-    """Load the versioned baseline. Unreadable baseline is fail-closed drift."""
-    path = repo_root / BASELINE_PATH
-    if not path.is_file():
-        raise FileNotFoundError(
-            f"baseline missing: {BASELINE_PATH} (run --baseline to create)"
-        )
-    data = json.loads(path.read_text(encoding="utf-8"))
-    findings = data.get("findings")
-    if not isinstance(findings, dict):
-        raise ValueError("baseline malformed: 'findings' must be an object")
-    clean: dict[str, list[str]] = {}
-    for pair, ids in findings.items():
-        if not isinstance(pair, str) or not isinstance(ids, list):
-            raise ValueError("baseline malformed: findings must be pair -> id list")
-        clean[pair] = [str(i) for i in ids]
-    return clean, data.get("meta", {})
+    """Load the versioned baseline. Unreadable baseline is fail-closed drift.
+
+    (#2226 D5: যুক্তি load_baseline_at-এ, BASELINE_PATH এখানে।)
+    """
+    return load_baseline_at(repo_root, BASELINE_PATH)
 
 
 def build_baseline_report(repo_root: Path) -> dict:

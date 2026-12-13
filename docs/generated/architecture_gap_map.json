@@ -110,6 +110,7 @@
       "core.pyerrorfix.detectors.",
       "core.pyerrorfix.fixers.",
       "core.rag.",
+      "core.rate_limiting.",
       "core.resilience.",
       "core.routing.",
       "core.runner.",
@@ -368,14 +369,14 @@
     ]
   },
   "graph": {
-    "modules": 2001,
-    "edges": 5440,
+    "modules": 2003,
+    "edges": 5442,
     "edge_kinds": {
       "dispatch": 325,
       "dynamic": 7,
       "import": 4349,
       "shell": 24,
-      "string": 731,
+      "string": 733,
       "type_checking": 4
     }
   },
@@ -443,13 +444,13 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2000,
+    "reachable": 2002,
     "unreachable": 1,
     "reachable_pct": 100.0
   },
   "cycles": {
     "count": 16,
-    "modules": 130,
+    "modules": 138,
     "components": [
       {
         "size": 20,
@@ -557,6 +558,21 @@
         ]
       },
       {
+        "size": 10,
+        "members": [
+          "core.database.control_plane_client",
+          "core.database.supabase_client",
+          "core.database.supabase_learning_store",
+          "core.database.supabase_metrics_store",
+          "core.database.supabase_ops_store",
+          "core.database.supabase_retry",
+          "core.optimization.optimized_redis_client",
+          "core.resilience.retry_budget",
+          "core.resilience.retry_handler",
+          "core.services.config_service"
+        ]
+      },
+      {
         "size": 9,
         "members": [
           "scripts.ci.bandit_sast_guard",
@@ -638,13 +654,6 @@
           "core.evolution.artifact_integrity",
           "core.evolution.change_proposal",
           "core.security.governance_policy"
-        ]
-      },
-      {
-        "size": 2,
-        "members": [
-          "core.database.control_plane_client",
-          "core.database.supabase_client"
         ]
       },
       {
@@ -809,8 +818,6 @@
     "core.api.routes.websocket_hitl",
     "core.api.routes.workspace_feature_routes",
     "core.api_key_vault",
-    "core.brain.expert_router",
-    "core.brain.performance_aware_router",
     "core.cache.intelligent_cache_bridge",
     "core.cache.query_cache",
     "core.circles.execution",

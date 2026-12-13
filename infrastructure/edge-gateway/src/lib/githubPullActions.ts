@@ -15,7 +15,7 @@ import {
   type GitHubFailedJobSummary,
   type GitHubRunAnnotation,
 } from './githubPipelineMetrics';
-import { isSafeGitHubRepoSlug, jsonEdgeResponse } from './edgeRuntime';
+import { fetchWithTimeout, isSafeGitHubRepoSlug, jsonEdgeResponse } from './edgeRuntime';
 
 type Env = Record<string, string | undefined> | undefined;
 
@@ -74,10 +74,10 @@ async function ghFetchRaw(
   url: string,
   init: { method?: string; token?: string; body?: unknown; timeoutMs?: number } = {}
 ): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), init.timeoutMs ?? TIMEOUT_MS);
-  try {
-    return await fetchImpl(url, {
+  // বাংলা মন্তব্য (#2226 B1): SSOT fetchWithTimeout।
+  return fetchWithTimeout(
+    url,
+    {
       method: init.method || 'GET',
       headers: {
         Accept: 'application/vnd.github+json',
@@ -86,11 +86,10 @@ async function ghFetchRaw(
         ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       },
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
-      signal: controller.signal,
-    });
-  } finally {
-    clearTimeout(timer);
-  }
+    },
+    init.timeoutMs ?? TIMEOUT_MS,
+    fetchImpl
+  );
 }
 
 /**
@@ -184,16 +183,13 @@ export async function fetchPlatformDeployments(
   const coreToken = resolveGitHubRepoToken(env, GITHUB_MONOREPO_SLUG, 'read');
 
   const fetchJson = async (url: string, headers: Record<string, string>) => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4500);
+    // বাংলা মন্তব্য (#2226 B1): SSOT fetchWithTimeout (৪৫০০ ms মান অপরিবর্তিত)।
     try {
-      const r = await fetchImpl(url, { headers, signal: controller.signal });
+      const r = await fetchWithTimeout(url, { headers }, 4500, fetchImpl);
       return r.ok ? await r.json().catch(() => null) : null;
     } catch (err) {
       console.warn('[edge-gateway] github fetch failed:', err);
       return null;
-    } finally {
-      clearTimeout(timer);
     }
   };
 
