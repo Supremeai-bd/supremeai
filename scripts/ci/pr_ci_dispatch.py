@@ -71,6 +71,20 @@ def other_ranked_pr_exists(repo: str, number: int, *, api: Any) -> int | None:
     return None
 
 
+def merge_conflict_with_main(repo: str, number: int, *, api: Any) -> bool | None:
+    """Fast PR-open check: True=conflict with base/main, False=clean, None=unknown (GitHub not computed)."""
+    pr = api(f"repos/{repo}/pulls/{number}", check=False) or {}
+    if not isinstance(pr, dict):
+        return None
+    mergeable = pr.get("mergeable")
+    state = str(pr.get("mergeable_state") or "").lower()
+    if mergeable is False or state == "dirty":
+        return True
+    if mergeable is True and state not in {"unknown", ""}:
+        return False
+    return None
+
+
 def base_sync_only(repo: str, number: int, before: str, head_sha: str, *, api: Any) -> bool:
     """বাংলা (২০২৬-১২-১২, owner: "fix না হওয়া PR আবার auto rank-এ আসে"): এই push কি শুধু base-sync?
 
@@ -96,15 +110,19 @@ def base_sync_only(repo: str, number: int, before: str, head_sha: str, *, api: A
 
 def triage(repo: str, number: int, head_sha: str, action: str, *, api: Any, precheck: Callable[..., dict],
            parallel: bool = False, run: Runner = _run, dry: bool = False, before: str = "") -> dict:
-    # বাংলা: নতুন PR open হলে অন্য কোনো open PR-এর queue:rank-* থাকলে কোনো CI dispatch/workflow action নয়।
+    # বাংলা: নতুন PR open হলে দ্রুত চেক (2-3s): main/base conflict + admin approval।
+    # clean হলে queue-তে rank পাবে (rank-1 না থাকলে rank-2 base), full CI rank-1 এ একবারই চলবে।
+    conflict_main: bool | None = None
     if action == "opened":
-        blocker = other_ranked_pr_exists(repo, number, api=api)
-        if blocker is not None:
-            return {"pr": number, "held": None, "verdict": None, "reason": "blocked_by_ranked_pr", "action": "blocked", "blocker": blocker}
+        # Fast 2-3s open checks: conflict with main/base, admin-approval need.
+        conflict_main = merge_conflict_with_main(repo, number, api=api)
     try:
         held = bool(precheck(repo, number).get("held"))
     except Exception as exc:
         return {"pr": number, "held": None, "verdict": None, "action": "error", "detail": type(exc).__name__}
+    if action == "opened" and conflict_main is True:
+        # Main/base conflict is a hard block; do not dispatch CI until resolved.
+        return {"pr": number, "held": held, "verdict": None, "reason": "merge_conflict_with_main", "action": "blocked", "conflict_main": True}
     verdict: int | None = None
     if held:
         reason = "admin_hold"  # বাংলা: dispatched run শুধু 🤖 AI review চালায় (resolve-tier একই hold দেখে)

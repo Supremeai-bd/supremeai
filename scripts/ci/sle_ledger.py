@@ -110,9 +110,9 @@ def job_receipt(job: dict[str, Any], *, repo_visibility: str = "private") -> dic
     }
 
 
-def summarize(jobs: list[dict[str, Any]], *, repo_visibility: str = "private") -> dict[str, Any]:
+def summarize(jobs: list[dict[str, Any]], *, repo_visibility: str = "private", meta: dict[str, Any] | None = None) -> dict[str, Any]:
     receipts = [job_receipt(j, repo_visibility=repo_visibility) for j in jobs]
-    return {
+    out: dict[str, Any] = {
         "repo_visibility": repo_visibility,
         "job_count": len(receipts),
         "executed_jobs": sum(1 for r in receipts if r["executed"]),
@@ -123,6 +123,9 @@ def summarize(jobs: list[dict[str, Any]], *, repo_visibility: str = "private") -
         "unclassified_jobs": [r["name"] for r in receipts if r["unclassified_private_hosted"]],
         "jobs": receipts,
     }
+    if meta:
+        out["meta"] = {k: v for k, v in meta.items() if v not in (None, "")}
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -130,12 +133,24 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--jobs-json", help="Path to JSON file containing jobs array or {jobs:[...]}.")
     p.add_argument("--repo-visibility", default="private", choices=["private", "public"])
     p.add_argument("--out", help="Optional output JSON path.")
+    p.add_argument("--run-id", default="")
+    p.add_argument("--pr-number", default="")
+    p.add_argument("--is-pr", default="")
+    p.add_argument("--queue-eligible", default="")
+    p.add_argument("--head-sha", default="")
     args = p.parse_args(argv)
     raw = json.load(open(args.jobs_json, encoding="utf-8"))
     jobs = raw.get("jobs") if isinstance(raw, dict) else raw
     if not isinstance(jobs, list):
         raise SystemExit("jobs-json must be a JSON array or an object with 'jobs'")
-    report = summarize(jobs, repo_visibility=args.repo_visibility)
+    meta = {
+        "run_id": args.run_id,
+        "pr_number": args.pr_number,
+        "is_pr": args.is_pr,
+        "queue_eligible": args.queue_eligible,
+        "head_sha": args.head_sha,
+    }
+    report = summarize(jobs, repo_visibility=args.repo_visibility, meta=meta)
     text = json.dumps(report, indent=2, ensure_ascii=False)
     if args.out:
         open(args.out, "w", encoding="utf-8").write(text + "\n")
