@@ -52,6 +52,12 @@ else:
 
 REGISTRY = Path(__file__).resolve().parents[2] / "config" / "service_registry.yaml"
 LOG_DEPTH = 300  # commits scanned per service for the path-expected SHA
+# বাংলা: Render deploy-এর জানা স্ট্যাটাসগুলোই লগে যাবে — API-র অজানা স্ট্রিং নয়
+# (taint: response body → print)। অজানা হলে "unrecognized"।
+DEPLOY_STATUS_ALLOWLIST = frozenset({
+    "live", "created", "build_in_progress", "update_in_progress", "pre_deploy_in_progress",
+    "deactivated", "build_failed", "update_failed", "canceled", "pre_deploy_failed",
+})
 API_RETRIES = 2
 
 
@@ -123,7 +129,12 @@ def latest_live(client: RenderClient, svc_id: str) -> tuple[dict | None, str]:
             record = deploy_record(client.get_latest_deploy(svc_id))
             return record, ""
         except (RenderApiError, OSError, ValueError) as exc:  # noqa: PERF203
-            last_error = f"{type(exc).__name__}: {exc}"
+            # বাংলা (CodeQL py/clear-text-logging-sensitive-data, লাইন ২৯৩/২৯৬/২৯৮):
+            # আগে `{exc}` বসানো হতো — অর্থাৎ Render API-র রেসপন্স টেক্সট সরাসরি
+            # `detail`-এ, তারপর print/step-summary-তে। ওখানে response body, host,
+            # এমনকি টোকেন-অংশও থাকতে পারে। এখন শুধু exception-এর *টাইপ-নাম* রাখি
+            # (কোন শ্রেণির ব্যর্থতা বোঝার জন্য যথেষ্ট, ফাঁসের ঝুঁকি শূন্য)।
+            last_error = f"{type(exc).__name__}: Render API request failed"
             if attempt + 1 < API_RETRIES:
                 time.sleep(5)
     return None, last_error
@@ -199,7 +210,10 @@ def main() -> int:
         if record.get("status") != "live":
             status = record.get("status")
             row["status"] = "not_live"
-            row["detail"] = f"latest deploy status={status!r}"
+            # বাংলা: `status` API-র রেসপন্স থেকে আসে (tainted)। জানা-স্ট্যাটাসের
+            # তালিকায় থাকলে সেটাই, নাহলে "unrecognized" — অজানা স্ট্রিং কখনো লগে নয়।
+            safe_status = status if status in DEPLOY_STATUS_ALLOWLIST else "unrecognized"
+            row["detail"] = f"latest deploy status={safe_status!r}"
             # বাংলা (২০২৬-১২-১২ root-cause fix): `update_failed`/`build_failed` মানে
             # সার্ভিসটি live নয় — এতে সব main push লাল হচ্ছিল, অথচ গেট নিজে কিছুই
             # করত না, শুধু রিপোর্ট করে চলে যেত ("fail এবং কিছুই না করা" = সবচেয়ে খারাপ
@@ -230,7 +244,10 @@ def main() -> int:
             # সৎ drift → blocking (fail-closed)। commit_id দেওয়া যেন branch-HEAD
             # নয়, ঠিক path-expected SHA ডিপ্লয় হয়।
             row["status"] = "drift"
-            row["detail"] = f"live {live_commit[:8]} != path-expected {expected[:8]}"
+            # বাংলা: live_commit-ও API থেকে; অ-হেক্স হলে বসানো যাবে না।
+            live_short = live_commit[:8] if isinstance(live_commit, str) and re.fullmatch(
+                r"[0-9a-f]{40}", live_commit) else "unknown"
+            row["detail"] = f"live {live_short} != path-expected {expected[:8]}"
             try:
                 client.trigger_deploy(commit_id=expected)
                 row["status"] = "redeploy_triggered"

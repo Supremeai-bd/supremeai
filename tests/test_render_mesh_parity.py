@@ -358,3 +358,53 @@ def test_main_expected_unknown_is_not_blocking(monkeypatch, capsys):
     assert data["blocking"] == 0
     assert data["rows"][0]["status"] == "expected_unknown"
     assert "UNKNOWN, not FAIL" in data["rows"][0]["detail"]
+
+
+# ── CodeQL taint hardening (২০২৬-১২-১২): API-rerresponse কখনোই লগে হুবহু যাবে না ──────────
+
+
+def test_api_error_detail_never_carries_api_response_text(monkeypatch):
+    """বাংলা: `latest_live`-এর ব্যর্থতা `str(exc)` হিসেবে লগে যেত — API রেসপন্সের
+    ভেতরের টেক্সট (host/টোকেন-অংশসহ) ফাঁস হতে পারত। এখন শুধু টাইপ-নাম।"""
+    from scripts.ci import render_mesh_parity as rmp
+
+    # বাংলা: `latest_live` শুধু RenderApiError/OSError/ValueError গিলে ফেলে —
+    # তাই টেস্টেও সেই শ্রেণি ব্যবহার করি (অন্য exception caller-এর কাছে যাওয়াই সঠিক)।
+    class Boom(render_mesh_parity.RenderApiError):
+        pass
+
+    class FakeClient:
+        def get_latest_deploy(self, _svc_id):
+            raise Boom("secret-token=abc123 host=internal.render.internal")
+
+    record, error = rmp.latest_live(FakeClient(), "srv-1")
+    assert record is None
+    assert "secret-token" not in error, "API মেসেজের টেক্সট লগে যাবে না"
+    assert "internal.render.internal" not in error, "ভেতরের host ফাঁস হবে না"
+    assert "Boom" in error, "কোন শ্রেণির ব্যর্থতা — সেটুকু থাকা উচিত"
+
+
+def test_unrecognized_deploy_status_is_not_echoed(monkeypatch, capsys):
+    """বাংলা: API থেকে আসা অজানা status স্ট্রিং step-summary/print-এ হুবহু যাবে না।"""
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.setenv("RENDER_API_SERVICE_ID", "srv-1")
+    monkeypatch.setenv("RENDER_API_KEY", "rnd_x")
+    payload = "</script><img src=x>"      # প্রতিবেশী-ইনজেকশনের প্রচেষ্টা
+
+    with patch("scripts.ci.render_mesh_parity.load_render_services") as ms, \
+            patch("scripts.ci.render_mesh_parity.path_expected_commit", return_value="a" * 40), \
+            patch("scripts.ci.render_mesh_parity.RenderClient"), \
+            patch("scripts.ci.render_mesh_parity.latest_live",
+                  return_value=({"status": payload}, "")), \
+            patch("scripts.ci.render_mesh_parity.subprocess.run") as mr:
+        ms.return_value = [{"name": "core", "canonical_service_id_env": "RENDER_API_SERVICE_ID",
+                            "canonical_api_key_env": "RENDER_API_KEY",
+                            "watch_paths": ["core/*"], "exclude_paths": []}]
+        mr.return_value = Mock(returncode=0, stdout="c" * 40 + "\n")
+        rmp_code = render_mesh_parity.main()
+
+    out = capsys.readouterr().out
+    assert rmp_code == 1, "blocking থাকা উচিত"
+    assert payload not in out, "অজানা status হুবহু আউটপুটে যাবে না"
+    assert "unrecognized" in out, "নিরাপদ প্রতিস্থাপন দেখানো উচিত"
+    assert render_mesh_parity.DEPLOY_STATUS_ALLOWLIST, "allowlist থাকা বাঞ্ছনীয়"
