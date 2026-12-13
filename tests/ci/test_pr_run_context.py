@@ -47,22 +47,53 @@ def test_pull_request_payload_is_used_verbatim(tmp_path):
                    "pr_labels": "queue:rank-1,x", "pr_action": "synchronize", "tested_sha": MERGE}
 
 
-def _live(pr, parents=(BASE, HEAD)):
-    """বাংলা (#2220 ধাপ ৪খ): fake API — PR + test merge commit-এর parent (landing একই [base, head] মেলায়)।"""
+def _live(pr, parents=(BASE, HEAD), live_base=BASE):
+    """বাংলা: fake API — PR, base branch-এর live ref, আর test merge commit-এর parent।
+
+    ২০২৬-১২-১২: `_merge_parents_current` এখন live base ref পড়ে (`base.sha` নয়),
+    কারণ landing live main tip-এ merge করে আর GitHub-এর `base.sha` পুরোনো
+    merge-base-ই থেকে যায় (#2235-এ প্রমাণিত)।
+    """
     commit = {"parents": [{"sha": sha} for sha in parents]}
-    return lambda path: commit if f"/commits/{MERGE}" in path else pr
+    ref = {"object": {"sha": live_base}}
+
+    def api(path):
+        if f"/commits/{MERGE}" in path:
+            return commit
+        if path.endswith("/git/ref/heads/main"):
+            return ref
+        return pr
+    return api
 
 
-def _dispatch(pr, *, number="7", head=HEAD, sha=HEAD, ref="refs/heads/feat/x", parents=(BASE, HEAD)):
+def _dispatch(pr, *, number="7", head=HEAD, sha=HEAD, ref="refs/heads/feat/x", parents=(BASE, HEAD),
+              live_base=BASE):
     return ctx.resolve({"GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REPOSITORY": REPO, "GITHUB_SHA": sha,
                         "GITHUB_REF": ref, "INPUT_PR_NUMBER": number, "INPUT_PR_HEAD_SHA": head},
-                       api=_live(pr, parents))
+                       api=_live(pr, parents, live_base))
 
 
 def test_dispatch_tests_the_live_merge_commit():
     out = _dispatch(_pr())
     assert out["is_pr"] == "true" and out["pr_action"] == "dispatch" and out["tested_sha"] == MERGE
     assert out["pr_head_sha"] == HEAD and out["pr_base_sha"] == BASE and out["pr_number"] == "7"
+
+
+def test_stale_pr_base_sha_does_not_block_a_current_merge_commit():
+    """বাংলা (২০২৬-১২-১২, #2235): GitHub-এর `base.sha` পুরোনো merge-base, কিন্তু
+    merge commit ইতিমধ্যেই **live main tip**-এর উপর তৈরি — আগের কোড `base.sha`
+    ধরায় প্রতিটি dispatch `merge_commit_stale`-এ মরত (PR কখনো CI চালাতে পারত না)।"""
+    live_main = "d" * 40
+    pr = _pr(base={"sha": BASE, "ref": "main"})  # base.sha = পুরোনো merge-base
+    out = _dispatch(pr, parents=(live_main, HEAD), live_base=live_main)
+    assert out["tested_sha"] == MERGE
+
+
+def test_merge_commit_on_an_older_base_still_fails_closed():
+    # বাংলা: সুরক্ষা-নেট অটুট — merge commit সত্যিই পুরোনো main-এ হলে লাল।
+    live_main = "d" * 40
+    with pytest.raises(ctx.ContextError, match="merge_commit_stale"):
+        _dispatch(_pr(), parents=(BASE, HEAD), live_base=live_main)
 
 
 @pytest.mark.parametrize(("pr", "kwargs", "reason"), [
