@@ -155,6 +155,10 @@ def test_main_blocking_when_redeploy_trigger_fails(monkeypatch, capsys):
     assert data["blocking"] == 1
     assert data["rows"][0]["status"] == "drift"
     assert "auto-redeploy failed" in data["rows"][0]["detail"]
+    # বাংলা (২০২৬-১২-১২): এই drift-শাখার site-টাই ছিল বাদ পড়া দ্বিতীয় বাগ —
+    # `trig_exc`-এর টেক্সট (`"render api down"`) লগে যেতে পারবে না, শুধু টাইপ-নাম।
+    assert "RuntimeError" in data["rows"][0]["detail"]
+    assert "render api down" not in data["rows"][0]["detail"]
 
     # fail-open থাকলে trigger-fail-ও reporting-only
     code_fail_open, *_ = _drift_setup(
@@ -230,6 +234,9 @@ def test_main_failed_deploy_redeploy_trigger_failure_stays_blocking(monkeypatch,
     assert data["blocking"] == 1
     assert data["rows"][0]["status"] == "not_live"
     assert "auto-redeploy failed" in data["rows"][0]["detail"]
+    # বাংলা: exception-এর কাঁচা টেক্সট নয় — শুধু টাইপ-নাম (একই নিয়ম দুই শাখায়)।
+    assert "RuntimeError" in data["rows"][0]["detail"]
+    assert "render api down" not in data["rows"][0]["detail"]
 
 
 def test_main_ci_runner_auxiliary_skipped(monkeypatch, capsys):

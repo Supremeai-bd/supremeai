@@ -223,6 +223,12 @@ def main() -> int:
             rows.append(row)
             continue
         live_commit = deploy_commit(record)
+        # বাংলা (২০২৬-১২-১২): `live_commit` সরাসরি Render API-র রেসপন্স থেকে আসে।
+        # আগে কাঁচাই `row`-এ বসত — ফলে লাইন ৩৪২-এর `json.dumps(rows)` ও SUMMARY
+        # টেবিলে tainted স্ট্রিং পৌঁছাত। এখন গঠনগতভাবে: কঠোর ৪০-হেক্স না হলে
+        # সেটা commit-ই নয়, তাই `rows`-এও "unknown" ছাড়া কিছু যায় না।
+        live_commit = live_commit if isinstance(live_commit, str) and re.fullmatch(
+            r"[0-9a-f]{40}", live_commit) else "unknown"
         row["live_commit"] = live_commit
         if record.get("status") != "live":
             status = record.get("status")
@@ -272,7 +278,11 @@ def main() -> int:
                 row["status"] = "redeploy_triggered"
                 row["detail"] += f" (auto-redeploy pinned to {expected[:8]})"
             except Exception as trig_exc:
-                row["detail"] += f" (auto-redeploy failed: {trig_exc})"
+                # বাংলা (২০২৬-১২-১২): আগের fix শুধু উপরের শাখায় (লাইন ~250) লেগেছিল;
+                # drift-শাখার এই দ্বিতীয় site-এ কাঁচা `trig_exc`-ই থেকে গিয়েছিল —
+                # তাই CodeQL-এর taint চেইন ভাঙেনি। এখন দুই শাখাতেই একই নিয়ম:
+                # exception-এর শুধু টাইপ-নাম, Render API-র কোনো টেক্সট নয়।
+                row["detail"] += f" (auto-redeploy failed: {type(trig_exc).__name__})"
         rows.append(row)
 
     # redeploy_triggered = drift ছিল কিন্তু auto-redeploy সফলভাবে ট্রিগার হয়েছে —
