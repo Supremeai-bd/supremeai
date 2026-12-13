@@ -21,6 +21,10 @@ try:
 except ImportError:
     OTEL_AVAILABLE = False
 
+# বাংলা মন্তব্য: GenAI semconv attribute mapping layer (issue #2255) —
+# বাউন্ডেড allowlist-বহির্ভূত key এখানেই drop হয়; semconv লিটারাল কেবল genai_attrs.py-তে।
+from core.observability.genai_attrs import map_genai_attributes
+
 _logger = logging.getLogger(__name__)
 
 _tracer: Any | None = None
@@ -111,7 +115,9 @@ def trace_agent_step(step_name: str, attributes: dict[str, Any] | None = None):
     try:
         tracer = get_tracer()
         if tracer is not None:
-            span_context = tracer.start_as_current_span(step_name, attributes=attributes or {})
+            # বাংলা মন্তব্য: attributes কেবল semconv allowlist দিয়ে যায় (issue #2255) —
+            # mapping None-কে {} বানায়, তাই বিদ্যমান `attributes or {}` চুক্তি অপরিবর্তিত।
+            span_context = tracer.start_as_current_span(step_name, attributes=map_genai_attributes(attributes))
             span = span_context.__enter__()
     except Exception as error:
         _warn_telemetry_failure("agent span entry", type(error).__name__)
@@ -217,7 +223,8 @@ def trace_span(name, attributes=None, kind=None, **kwargs):
                 if tracer is None or not OTEL_AVAILABLE:
                     self._span = _NoOpSpan()
                     return self._span
-                span_context = tracer.start_as_current_span(name, attributes=attributes or {})
+                # বাংলা মন্তব্য: attributes কেবল semconv allowlist দিয়ে যায় (issue #2255)।
+                span_context = tracer.start_as_current_span(name, attributes=map_genai_attributes(attributes))
                 self._span = span_context.__enter__()
                 # বাংলা: সফল enter ছাড়া context-এ exit চালানো যাবে না।
                 self._otel_span = span_context
