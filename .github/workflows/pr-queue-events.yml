@@ -99,7 +99,7 @@ jobs:
           EVENT_ACTION: ${{ github.event.action }}
           BEFORE_SHA: ${{ github.event.before }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          QUEUE_PARALLEL_CI: ${{ vars.QUEUE_PARALLEL_CI || 'on' }}
+          QUEUE_PARALLEL_CI: ${{ vars.QUEUE_PARALLEL_CI || 'off' }}
         run: |
           if [ ! -f scripts/ci/pr_ci_dispatch.py ]; then
             # বাংলা: rollout-সেতু — trusted main-এ এখনো dispatcher নেই (৪খ-এর নিজের PR)। সরাসরি PR-mode dispatch;

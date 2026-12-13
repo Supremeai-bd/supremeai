@@ -156,8 +156,9 @@ def test_pipeline_wiring_parallel_ci_and_rank1_landing_gate():
     jobs = unified_jobs()
     check = next(s for s in jobs["resolve-execution-tier"]["steps"] if s.get("id") == "queue-check")
     run = check["run"]
-    assert check["env"]["QUEUE_PARALLEL_CI"] == "${{ vars.QUEUE_PARALLEL_CI || 'on' }}"
-    assert "--parallel-ci" in run and '"${QUEUE_PARALLEL_CI:-on}" != off' in run
+    # Runtime-saving default: non-rank-1 PRs wait for rank-1 (no parallel full CI) unless explicitly opted in.
+    assert check["env"]["QUEUE_PARALLEL_CI"] == "${{ vars.QUEUE_PARALLEL_CI || 'off' }}"
+    assert "--parallel-ci" in run and '"${QUEUE_PARALLEL_CI:-off}" = on' in run
     three = run[run.index("\n  3)"):run.index("\n  1)")]
     assert "eligible=true" in three and "PARALLEL CI" in three
 

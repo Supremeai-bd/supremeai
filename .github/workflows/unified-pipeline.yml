@@ -286,12 +286,13 @@ jobs:
           RECOVERY_MODE: ${{ steps.recovery-gate.outputs.recovery_mode }}
           RECOVERY_JOBS: ${{ steps.recovery-gate.outputs.recovery_jobs }}
           EVENT_ACTION: ${{ steps.pr-ctx.outputs.pr_action }}
-          QUEUE_PARALLEL_CI: ${{ vars.QUEUE_PARALLEL_CI || 'on' }}
+          QUEUE_PARALLEL_CI: ${{ vars.QUEUE_PARALLEL_CI || 'off' }}
         run: |
           if [ "$ADMIN_HELD" = true ]; then
             echo 'eligible=false' >> "$GITHUB_OUTPUT"
             printf '%s\n' '## PR queue: OUT OF QUEUE — admin approval needed' \
               "Owner Approve-এর পর PR queue-তে ফিরবে; Rank-1 হলে একবার full CI। এখন কোনো heavy test নয়।" >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice::PR CI not run: admin approval required (hold). This run is intentionally light; full CI runs after approval when Rank-1."
             exit 0
           fi
           if [ "${RECOVERY_MODE:-false}" = "true" ]; then
@@ -324,11 +325,11 @@ jobs:
             fi
           fi
           rc=0
-          # বাংলা (#2046 → #2220 ধাপ ৩): শুধু Rank-2 (সুস্থ Rank-1-এর পরের সুস্থ PR) আগেভাগে full CI পায় (exit 3) —
+          # বাংলা (#2046 → #2220 ধাপ ৩): runtime-save default — non-rank-1 PR full CI পায় না; Rank-1 হলে একবারই full CI।
           # merge শুধু Rank 1-এ (Rank-1 Landing Gate); Rank-1 land করলে disjoint হলে base-refresh reuse (সস্তা gate)।
-          # kill switch: repo variable QUEUE_PARALLEL_CI=off → আগের rank-1-only WAITING আচরণ।
+          # opt-in: repo variable QUEUE_PARALLEL_CI=on → Rank-2 আগেভাগে full CI পায় (exit 3, বেশি runtime)।
           parallel_args=()
-          if [ "${QUEUE_PARALLEL_CI:-on}" != off ] && grep -q -- '--parallel-ci' scripts/ci/sync_pr_queue_labels.py; then
+          if [ "${QUEUE_PARALLEL_CI:-off}" = on ] && grep -q -- '--parallel-ci' scripts/ci/sync_pr_queue_labels.py; then
             parallel_args=(--parallel-ci)
           fi
           if grep -q -- '--sync-after-check' scripts/ci/sync_pr_queue_labels.py; then
@@ -351,6 +352,7 @@ jobs:
               echo 'eligible=false' >> "$GITHUB_OUTPUT"
               printf '%s\n' '## PR queue: WAITING — not verified' \
                 "PR is not Rank 1 yet. Conflict/admin checked; full CI runs automatically once it reaches Rank 1." >> "$GITHUB_STEP_SUMMARY"
+              echo "::notice::PR CI not run: PR is WAITING (not Rank-1). This run is intentionally light; full CI runs once at Rank-1."
               ;;
             *)
               echo "::error::PR queue evidence unavailable (exit ${rc}) — no tests or merge approval granted."
@@ -445,8 +447,9 @@ jobs:
   ci-ops-sync:
     name: "CI · Ops sync & housekeeping"
     # বাংলা: main/nightly ops: production liveness, deployment-config SSOT drift, public endpoint sync, log cleanup — `_ci-ops-sync.yml`-এ (reusable, একই রান)।
+    # Main-only: PR has its own verification gates; ops sync/housekeeping runs post-merge/schedule.
     needs: [resolve-execution-tier]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.resolve-execution-tier.result == 'success' && needs.resolve-execution-tier.outputs.is_pr != 'true' }}
     uses: ./.github/workflows/_ci-ops-sync.yml
     permissions:
       contents: read
@@ -2100,7 +2103,7 @@ jobs:
               cancelled) state=pending; desc="PR CI dispatch run: $2 (superseded/interrupted)" ;;
               # বাংলা: skipped (light/admin-hold/waiting run) = যাচাই হয়নি। pending রিপোর্ট করি
               # যাতে stale error মুছে যায়; absent/pending কোনোভাবেই merge দেয় না।
-              skipped) state=pending; desc="PR CI dispatch run: $2 (not evaluated in this light run)" ;;
+              skipped) state=pending; desc="Not verified ($2): waiting/not-rank-1 or held — full CI runs at rank-1" ;;
               *) echo "$1: $2 — not reported (an absent required check never allows a merge)"; return 0 ;;
             esac
             : "${desc:=PR CI dispatch run: $2}"
@@ -2265,7 +2268,8 @@ jobs:
   sle-receipt:
     name: "SLE Receipt (measurement)"
     # বাংলা: per-run/job SLE ledger receipt (measurement only). Required check নয়, merge/path প্রভাব নেই।
-    if: always() && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
+    # Main/schedule only: PR already has full verification gates; avoid per-PR runtime/noise.
+    if: always() && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && needs.resolve-execution-tier.result == 'success' && needs.resolve-execution-tier.result == 'success' && needs.resolve-execution-tier.outputs.is_pr != 'true'
     continue-on-error: true
     needs: [resolve-execution-tier]
     runs-on: ubuntu-24.04
@@ -2661,6 +2665,9 @@ jobs:
   ci-mirror-sync:
     name: "CI · Mirror & cross-repo sync"
     # বাংলা: public mirror, cross-repo patch Auto-PR, architecture gap report, collective AI knowledge exchange — `_ci-mirror-sync.yml`-এ (reusable, একই রান)।
+    # Main-only: PR has its own verification gates; mirror/sync housekeeping runs post-merge.
+    if: needs.resolve-execution-tier.result == 'success' && needs.resolve-execution-tier.outputs.is_pr != 'true'
+    needs: [resolve-execution-tier]
     uses: ./.github/workflows/_ci-mirror-sync.yml
     permissions:
       contents: read
@@ -2676,6 +2683,7 @@ jobs:
   ci-queue-ops:
     name: "CI · PR queue ops"
     # বাংলা: main-push PR queue refresh (Rank-1 update, recovery, consolidation) and Rank-1 queue advance — `_ci-queue-ops.yml`-এ (reusable, একই রান)।
+    # Internal jobs already gate to push-main/schedule/repo_dispatch (never PR CI workflow_dispatch).
     uses: ./.github/workflows/_ci-queue-ops.yml
     permissions:
       contents: write

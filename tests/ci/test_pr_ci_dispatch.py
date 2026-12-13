@@ -68,10 +68,19 @@ def _recovery(monkeypatch):
     return calls
 
 
-@pytest.mark.parametrize(("verdict", "reason"), [(0, "rank1"), (3, "rank2_prerun")])
-def test_rank1_and_rank2_get_a_pr_mode_dispatch(verdict, reason):
-    result, api, run = _triage(verdict=verdict)
-    assert result == {"pr": 7, "held": False, "verdict": verdict, "reason": reason, "action": "dispatched"}
+def test_rank1_gets_pr_mode_dispatch_by_default_runtime_saving():
+    result, api, run = _triage(verdict=0)
+    assert result == {"pr": 7, "held": False, "verdict": 0, "reason": "rank1", "action": "dispatched"}
+    assert api.writes == [(f"repos/{REPO}/actions/workflows/unified-pipeline.yml/dispatches",
+                           {"ref": "feature/x", "inputs": {"pr_number": "7", "pr_head_sha": HEAD}})]
+    # Default: no parallel pre-run for rank-2 (runtime-saving); only rank-1 gets full CI.
+    assert run.cmds[-1] == ["--live-queue", "--labels-repo", "supremeai", "--consolidate",
+                            "--check-pr", "7", "--repo", "supremeai", "--sync-after-check"]
+
+
+def test_rank2_prerun_dispatches_only_when_parallel_opted_in():
+    result, api, run = _triage(verdict=3, parallel=True)
+    assert result == {"pr": 7, "held": False, "verdict": 3, "reason": "rank2_prerun", "action": "dispatched"}
     assert api.writes == [(f"repos/{REPO}/actions/workflows/unified-pipeline.yml/dispatches",
                            {"ref": "feature/x", "inputs": {"pr_number": "7", "pr_head_sha": HEAD}})]
     assert run.cmds[-1] == ["--live-queue", "--labels-repo", "supremeai", "--parallel-ci", "--consolidate",
