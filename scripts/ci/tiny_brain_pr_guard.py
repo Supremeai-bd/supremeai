@@ -243,6 +243,11 @@ def ci_block_reason(needs: dict | None, merge_sha: str,
     def result(job: str) -> str | None:
         value = raw_result(job)
         claimed = (needs.get(RESOLVE) or {}).get("outputs") if isinstance(needs.get(RESOLVE), dict) else None
+        # বাংলা (CodeQL scope-skip): codeql_languages == [] মানে PR-এ Python/JS source বদলায়নি —
+        # verify-pr-এর মতোই intentional scope-skip গ্রহণযোগ্য; unknown/missing fail-closed (reuse নয়)।
+        if (value == "skipped" and job == "codeql" and isinstance(claimed, dict)
+                and str(claimed.get("codeql_languages", "")).strip() == "[]"):
+            return "success"
         if (value == "skipped" and job in REUSABLE_JOBS and isinstance(claimed, dict)
                 and claimed.get("reuse_mode") == "true"
                 and claimed.get("execution_tier") == "github-ubuntu-render-backend"):
