@@ -26,24 +26,32 @@ async def _run_server_tool_loop(request: Request, body: dict[str, Any], x_suprem
     """
     try:
         from gateway.service.chat_tool_loop import (
+            capability_receipts_summary,
             completion_to_sse_chunks,
             run_server_tool_loop,
         )
     except ImportError:  # pragma: no cover - flat layout fallback
         from service.chat_tool_loop import (  # type: ignore[no-redef]
+            capability_receipts_summary,
             completion_to_sse_chunks,
             run_server_tool_loop,
         )
 
     wants_stream = bool(body.get("stream"))
+    # বাংলা মন্তব্য (#2165): প্রতিটি টুল-কলের সত্য-রসিদ আলাদা শীর্ষ-স্তরের কী-তে যায়;
+    # `tool_loop` মেটাডেটার আকৃতি অপরিবর্তিত থাকে (পুরনো কন্ট্রাক্ট অক্ষুণ্ণ)।
+    receipt_sink: list[dict[str, Any]] = []
     final_response, loop_info = await run_server_tool_loop(
-        body, lambda b: _seam('_tool_loop_upstream')(request, b, x_supremeai_key)
+        body,
+        lambda b: _seam('_tool_loop_upstream')(request, b, x_supremeai_key),
+        receipt_sink=receipt_sink,
     )
 
     # সততা-মেটাডেটা সব ফরমে যোগ: dict সরাসরি; response object হলে পুনর্গঠন।
     if isinstance(final_response, dict):
         final_body = dict(final_response)
         final_body["tool_loop"] = loop_info
+        final_body["capability_receipts"] = capability_receipts_summary(receipt_sink)
     else:
         try:
             parsed = json.loads(final_response.body)
@@ -51,6 +59,7 @@ async def _run_server_tool_loop(request: Request, body: dict[str, Any], x_suprem
         except Exception:  # noqa: BLE001 - ম্যালফর্মড রেসপন্সেও সৎ টার্মিনাল
             final_body = {}
         final_body["tool_loop"] = loop_info
+        final_body["capability_receipts"] = capability_receipts_summary(receipt_sink)
 
     if not wants_stream:
         if isinstance(final_response, dict):
