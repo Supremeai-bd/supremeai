@@ -66,26 +66,27 @@ def fail_open() -> bool:
 
 
 # বাংলা (২০২৬-১২-১২, চূড়ান্ত root cause): CodeQL code-flow দেখিয়েছে taint আসছে
-# `render_mesh_parity.py:219` থেকে — অর্থাৎ `spec["canonical_api_key_env"]` (registry
-# YAML-উৎস) থেকে, আর সেখান থেকেই `api_key` → RenderClient → response → sink।
-# তাই human-facing মেসেজে registry-র ওই স্ট্রিং আর ব্যবহার করা হয় না; বদলে এই
-# ধ্রুবক তালিকা থেকে নাম নেওয়া হয় (taint-মুক্ত, literal)। তালিকায় না থাকলে
-# "configured env var" — কাঁচা মান কখনো লগে নয়।
-_KNOWN_API_KEY_ENVS = frozenset({
-    "RENDER_API_KEY",
-    "RENDER_MCP_API_KEY",
-})
+# `spec["canonical_api_key_env"]` (registry YAML-উৎস) থেকে — সেখান থেকেই
+# `api_key` → RenderClient → response → sink। তাই human-facing মেসেজে registry-র
+# ওই স্ট্রিং আর ব্যবহার করা হয় না (নিচে `api_key_env_label`)।
+# বাংলা: ধ্রুবক তালিকা থেকে নাম ফেরানোর একমাত্র পথ — `in`-যাচাই করে ভেরিয়েবলের
+# মান নয়, তালিকার **নিজের** এলিমেন্ট ফেরত দিই। এতে registry YAML-এর স্ট্রিং
+# কোনো অবস্থাতেই রিটার্ন-ভ্যালুতে প্রবেশ করে না (CodeQL-এর দ্বিতীয় উৎসও বন্ধ)।
+_API_KEY_ENV_LABELS = ("RENDER_API_KEY", "RENDER_MCP_API_KEY")
 
 
 def api_key_env_label(spec: dict) -> str:
     """বাংলা: `no Render API key` মেসেজের জন্য নির্ভরযোগ্য env-var নাম।
 
-    `spec` (registry YAML) tainted — তাই ওখানকার স্ট্রিং সরাসরি বসানো হয় না;
-    শুধু কঠোর নাম-যাচাই পেরিয়ে ধ্রুবক তালিকা থেকে নাম ফেরত দিই।
+    `spec` (registry YAML) tainted — তাই ওখানকার স্ট্রিং সরাসরি বসানো হয় না।
+    শুধু "এই নামটি অনুমোদিত তালিকায় আছে কি না" প্রশ্নটি করা হয়, আর রিটার্ন
+    আসে ধ্রুবক tuple থেকে। taint-চেইন এখানেই শেষ।
     """
     raw = spec.get("canonical_api_key_env")
-    if isinstance(raw, str) and raw in _KNOWN_API_KEY_ENVS:
-        return raw
+    if isinstance(raw, str):
+        for label in _API_KEY_ENV_LABELS:
+            if raw == label:
+                return label
     return "configured env var"
 
 
