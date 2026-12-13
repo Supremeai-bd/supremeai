@@ -284,7 +284,7 @@ def issue_admin_jwt(
     signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
 
     secret = get_jwt_secret().encode("utf-8")
-    sig = hmac.new(secret, signing_input, hashlib.sha256).digest()
+    sig = hmac.new(secret, signing_input, "sha256").digest()
     sig_b64 = _b64url_encode(sig)
     return f"{header_b64}.{payload_b64}.{sig_b64}"
 
@@ -317,9 +317,9 @@ def _admin_jti_revoked(jti: str) -> bool:
         url = (os.environ.get("REDIS_URL") or "").strip()
         if not url or url.startswith("memory://"):
             if is_prod:
-                logger.warning("[FailClosed] REDIS_URL unavailable — admin JWT jti=%s rejected", jti[:8])
+                logger.warning("[FailClosed] REDIS_URL unavailable — admin JWT rejected (revocation check impossible)")
                 return True
-            logger.error("[FailOpen-dev/test] REDIS_URL unavailable — revocation probe skipped (jti=%s)", jti[:8])
+            logger.error("[FailOpen-dev/test] REDIS_URL unavailable — revocation probe skipped")
             return False
         import redis as redis_sync
 
@@ -327,9 +327,9 @@ def _admin_jti_revoked(jti: str) -> bool:
             return bool(client.exists(f"{BLACKLIST_PREFIX}{jti}"))
     except Exception as exc:
         if is_prod:
-            logger.warning("[FailClosed] revocation probe failed for jti=%s: %s", jti[:8], exc)
+            logger.warning("[FailClosed] revocation probe failed: %s", exc)
             return True
-        logger.error("[FailOpen-dev/test] revocation probe error (jti=%s): %s", jti[:8], exc)
+        logger.error("[FailOpen-dev/test] revocation probe error: %s", exc)
         return False
 
 
@@ -350,7 +350,7 @@ def verify_admin_jwt(token: str) -> dict[str, Any]:
     header_b64, payload_b64, sig_b64 = parts
     signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
     secret = get_jwt_secret().encode("utf-8")
-    expected_sig = hmac.new(secret, signing_input, hashlib.sha256).digest()
+    expected_sig = hmac.new(secret, signing_input, "sha256").digest()
     provided_sig = _b64url_decode(sig_b64)
 
     if not hmac.compare_digest(expected_sig, provided_sig):
@@ -463,7 +463,7 @@ def issue_trusted_browser_token(
     signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
 
     secret = get_jwt_secret().encode("utf-8")
-    sig = hmac.new(secret, signing_input, hashlib.sha256).digest()
+    sig = hmac.new(secret, signing_input, "sha256").digest()
     sig_b64 = _b64url_encode(sig)
     token = f"{header_b64}.{payload_b64}.{sig_b64}"
 
