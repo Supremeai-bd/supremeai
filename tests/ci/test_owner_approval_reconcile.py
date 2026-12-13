@@ -106,7 +106,7 @@ def test_queue_sync_runs_after_release_inside_the_lock_and_reconciles():
     runs = " ".join(step.get("run", "") for step in sync["steps"])
     assert "owner_approval.py reconcile --wake" in runs and "sync_pr_queue_labels.py --live-queue" in runs
     assert "gh pr merge" not in runs and sync["steps"][0]["with"]["ref"] == "main"
-    assert "queue-sync-after-approval" in jobs["warning-summary"]["needs"]
+    assert "warning-summary" not in jobs  # high-frequency controller: no standalone summary job (L1)
 
 
 def test_main_push_ops_reconcile_lost_approvals_before_bundling():
