@@ -292,6 +292,7 @@ jobs:
             echo 'eligible=false' >> "$GITHUB_OUTPUT"
             printf '%s\n' '## PR queue: OUT OF QUEUE — admin approval needed' \
               "Owner Approve-এর পর PR queue-তে ফিরবে; Rank-1 হলে একবার full CI। এখন কোনো heavy test নয়।" >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice::PR CI not run: admin approval required (hold). This run is intentionally light; full CI runs after approval when Rank-1."
             exit 0
           fi
           if [ "${RECOVERY_MODE:-false}" = "true" ]; then
@@ -351,6 +352,7 @@ jobs:
               echo 'eligible=false' >> "$GITHUB_OUTPUT"
               printf '%s\n' '## PR queue: WAITING — not verified' \
                 "PR is not Rank 1 yet. Conflict/admin checked; full CI runs automatically once it reaches Rank 1." >> "$GITHUB_STEP_SUMMARY"
+              echo "::notice::PR CI not run: PR is WAITING (not Rank-1). This run is intentionally light; full CI runs once at Rank-1."
               ;;
             *)
               echo "::error::PR queue evidence unavailable (exit ${rc}) — no tests or merge approval granted."
@@ -2101,7 +2103,7 @@ jobs:
               cancelled) state=pending; desc="PR CI dispatch run: $2 (superseded/interrupted)" ;;
               # বাংলা: skipped (light/admin-hold/waiting run) = যাচাই হয়নি। pending রিপোর্ট করি
               # যাতে stale error মুছে যায়; absent/pending কোনোভাবেই merge দেয় না।
-              skipped) state=pending; desc="PR CI dispatch run: $2 (not evaluated in this light run)" ;;
+              skipped) state=pending; desc="Not verified ($2): waiting/not-rank-1 or held — full CI runs at rank-1" ;;
               *) echo "$1: $2 — not reported (an absent required check never allows a merge)"; return 0 ;;
             esac
             : "${desc:=PR CI dispatch run: $2}"
