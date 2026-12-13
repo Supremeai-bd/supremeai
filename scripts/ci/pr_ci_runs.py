@@ -103,6 +103,10 @@ def dispatch_pr_ci(repo: str, number: int, *, api: Api, expected_head: str | Non
         return "skip:fork"  # বাংলা: fork branch-এ dispatch অসম্ভব; queue-ও শুধু একই-repo PR land করে
     if not re.fullmatch(r"[0-9a-f]{40}", sha) or not ref or (expected_head and expected_head != sha):
         return "skip:head_moved"
+    # বাংলা (dedupe): একই PR+head-এর run ইতিমধ্যে queued/in_progress থাকলে দ্বিতীয় dispatch নয় (repeat-run waste কম)।
+    existing = pr_runs(api(runs_path(repo, head_sha=sha), check=False), number, sha)
+    if any(str(r.get("status") or "") in {"queued", "in_progress", "pending", "waiting", "requested"} for r in existing):
+        return "skip:already_running"
     if dry:
         return "dry:dispatch"
     done = api("-X", "POST", f"repos/{repo}/actions/workflows/{WORKFLOW}/dispatches", check=False,

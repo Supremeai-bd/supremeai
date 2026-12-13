@@ -111,6 +111,19 @@ def test_refused_dispatch_is_reported_not_hidden():
     assert runs.dispatch_pr_ci(REPO, 7, api=Api(refuse=True)) == "dispatch_refused"
 
 
+@pytest.mark.parametrize("status", ["in_progress", "queued", "pending", "waiting", "requested"])
+def test_dispatch_skips_when_same_head_run_is_already_active(status):
+    api = Api(workflow_runs=[_dispatch_run(status=status)])
+    assert runs.dispatch_pr_ci(REPO, 7, api=api, expected_head=HEAD) == "skip:already_running"
+    assert api.writes == []
+
+
+def test_dispatch_allows_when_same_head_run_is_completed():
+    api = Api(workflow_runs=[_dispatch_run(status="completed", conclusion="failure")])
+    assert runs.dispatch_pr_ci(REPO, 7, api=api, expected_head=HEAD) == "dispatched"
+    assert len(api.writes) == 1
+
+
 @pytest.mark.parametrize(("workflow_runs", "expected", "writes"), [
     ([], "dispatched", 1),
     ([_dispatch_run(status="in_progress")], "running", 0),

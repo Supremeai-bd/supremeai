@@ -59,6 +59,18 @@ def recovery_mode(repo: str, number: int, *, api: Any) -> bool:
     return bool(resolve_recovery_jobs(repo, branch, labels, api=api).get("recovery_mode"))
 
 
+def other_ranked_pr_exists(repo: str, number: int, *, api: Any) -> int | None:
+    """বাংলা: নতুন PR open হলে — অন্য কোনো open PR-এর queue:rank-* থাকলে সেই PR নম্বর ফেরত।"""
+    pulls = api(f"repos/{repo}/pulls?state=open&per_page=100", check=False) or []
+    for pr in pulls if isinstance(pulls, list) else []:
+        if not isinstance(pr, dict) or int(pr.get("number") or 0) == number:
+            continue
+        for item in pr.get("labels") or []:
+            if str(item.get("name") or "").startswith("queue:rank-"):
+                return int(pr.get("number") or 0)
+    return None
+
+
 def base_sync_only(repo: str, number: int, before: str, head_sha: str, *, api: Any) -> bool:
     """বাংলা (২০২৬-১২-১২, owner: "fix না হওয়া PR আবার auto rank-এ আসে"): এই push কি শুধু base-sync?
 
@@ -84,6 +96,11 @@ def base_sync_only(repo: str, number: int, before: str, head_sha: str, *, api: A
 
 def triage(repo: str, number: int, head_sha: str, action: str, *, api: Any, precheck: Callable[..., dict],
            parallel: bool = True, run: Runner = _run, dry: bool = False, before: str = "") -> dict:
+    # বাংলা: নতুন PR open হলে অন্য কোনো open PR-এর queue:rank-* থাকলে কোনো CI dispatch/workflow action নয়।
+    if action == "opened":
+        blocker = other_ranked_pr_exists(repo, number, api=api)
+        if blocker is not None:
+            return {"pr": number, "held": None, "verdict": None, "reason": "blocked_by_ranked_pr", "action": "blocked", "blocker": blocker}
     try:
         held = bool(precheck(repo, number).get("held"))
     except Exception as exc:
