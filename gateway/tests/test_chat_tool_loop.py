@@ -332,3 +332,69 @@ def test_auto_tool_loop_kill_switch_and_greeting_skip(monkeypatch):
     body = {"model": "supremeai-api", "messages": [{"role": "user", "content": "hello!"}]}
     assert client.post("/v1/chat/completions", json=body, headers=headers).status_code == 503
     assert loop.called == 0
+
+
+# --------------------------------------------------------------------------- #
+# Studio normal chat (/api/v1/stream/chat) — auto-tools on/off (#2166 AC-2)
+# --------------------------------------------------------------------------- #
+def test_studio_stream_chat_auto_tools_on_runs_loop(monkeypatch):
+    """Studio সাধারণ চ্যাটও একই ইঞ্জিন: factual প্রশ্নে auto-mode-এ loop চলে।
+
+    বাংলা (#2166): আগে ডকে লেখা ছিল Studio normal chat কখনো Gateway tool loop
+    চালায় না — এই টেস্ট সেই ভুল ধারণা পিন করে: auto-mode default on।
+    """
+    scripted = [_text_response("answer via tools")]
+    client, seen = _client_and_fake(monkeypatch, scripted)
+    monkeypatch.delenv("SUPREMEAI_AUTO_TOOLS", raising=False)
+    response = client.post(
+        "/api/v1/stream/chat",
+        json={"message": "who invented the telephone?"},
+        headers={"X-SupremeAI-Key": "k"},
+    )
+    assert response.status_code == 200
+    assert len(seen) == 1
+    # লুপের upstream কল নিরাপদ ফ্ল্যাগে, non-stream ও execute_tools বন্ধ অবস্থায় যায়
+    assert seen[0].get("_tool_iteration") is True
+    assert seen[0].get("stream") is False
+    assert seen[0].get("execute_tools") is False
+    text = response.text
+    assert '"content": "answer via tools"' in text or '"content":"answer via tools"' in text
+    assert text.rstrip().endswith("data: [DONE]")
+
+
+def test_studio_stream_chat_auto_tools_off_skips_loop(monkeypatch):
+    """kill-switch (``SUPREMEAI_AUTO_TOOLS=0``): Studio চ্যাটে loop চলে না।"""
+    edge = importlib.import_module("gateway.service.app")
+    client = TestClient(edge.app)
+    monkeypatch.setattr(edge, "_verify_client_auth", lambda *args, **kwargs: True)
+    loop = type("Recorder", (), {"called": 0})()
+
+    async def fake_loop(*args, **kwargs):
+        loop.called += 1
+        raise AssertionError("loop must not run")
+
+    monkeypatch.setattr(edge, "_run_server_tool_loop", fake_loop)
+    monkeypatch.setattr(edge, "compile_chat_context", None)
+    monkeypatch.setenv("SUPREMEAI_AUTO_TOOLS", "0")
+    response = client.post(
+        "/api/v1/stream/chat",
+        json={"message": "who invented the telephone?"},
+        headers={"X-SupremeAI-Key": "k"},
+    )
+    # সাধারণ চ্যাট পথে পৌঁছেছে (test env-এ context compiler নেই → সৎ 503), loop নয়
+    assert response.status_code == 503
+    assert loop.called == 0
+
+
+def test_studio_stream_chat_explicit_execute_tools_survives_kill_switch(monkeypatch):
+    """kill-switch চালু থাকলেও client-এর স্পষ্ট ``execute_tools: true`` loop চালায়।"""
+    scripted = [_text_response("explicit answer")]
+    client, seen = _client_and_fake(monkeypatch, scripted)
+    monkeypatch.setenv("SUPREMEAI_AUTO_TOOLS", "0")
+    response = client.post(
+        "/api/v1/stream/chat",
+        json={"message": "hello!", "execute_tools": True},
+        headers={"X-SupremeAI-Key": "k"},
+    )
+    assert response.status_code == 200
+    assert len(seen) == 1 and seen[0].get("_tool_iteration") is True

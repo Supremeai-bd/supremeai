@@ -162,6 +162,12 @@ def should_run_tool_loop(body: dict[str, Any]) -> bool:
       গভীর জ্ঞান-প্রশ্ন (``web_grounding.classify_query == 'factual'``) হলে —
       মডেল নিজেই web_search/open_url দিয়ে পৃষ্ঠা খুলতে/তথ্য আনতে পারে।
     greeting/chat/সৃজনশীল অনুরোধ কখনো auto হয় না।
+
+    বাংলা মন্তব্য (#2166): Studio-র সাধারণ চ্যাট (``/api/v1/stream/chat`` alias,
+    ``gateway/service/openai_parity_routes.py``) একই ``_execute_chat_completion``
+    ইঞ্জিনে যায় — তাই auto-mode সেখানেও প্রযোজ্য; "Studio normal chat কখনো
+    tool loop চালায় না" ধারণাটি ভুল। on/off আচরণ
+    ``gateway/tests/test_chat_tool_loop.py``-এর Studio regression test-এ পিন করা।
     """
     if os.getenv("SUPREMEAI_AUTO_TOOLS", "1").strip().lower() in {"0", "false", "off"}:
         return bool(body.get("execute_tools"))
