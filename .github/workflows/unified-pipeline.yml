@@ -191,6 +191,8 @@ jobs:
       pr_labels: ${{ steps.pr-ctx.outputs.pr_labels }}
       pr_action: ${{ steps.pr-ctx.outputs.pr_action }}
       tested_sha: ${{ steps.pr-ctx.outputs.tested_sha }}
+      # বাংলা: CodeQL language scope (fail-closed unknown => both languages)
+      codeql_languages: ${{ steps.codeql-scope.outputs.codeql_languages || '["javascript-typescript","python"]' }}
     steps:
       # Use privileged runner-list access only for trusted main verification,
       # not for a pull request or release planning.
@@ -411,6 +413,22 @@ jobs:
             echo 'verified_tree=false' >> "$GITHUB_OUTPUT"; exit 0
           fi
           python3 scripts/ci/verified_tree_proof.py --tree "$(git rev-parse 'HEAD^{tree}')"
+      - name: Tier 1 — CodeQL language scope (fail-closed; unknown => both)
+        id: codeql-scope
+        if: steps.pr-ctx.outputs.is_pr == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.pr-ctx.outputs.pr_number }}
+        run: |
+          if [ ! -f scripts/ci/codeql_scope.py ]; then
+            echo 'codeql_languages=["javascript-typescript","python"]' >> "$GITHUB_OUTPUT"
+            echo 'codeql_scope_reason=script_missing_fail_closed' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python3 scripts/ci/codeql_scope.py --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" || {
+            echo 'codeql_languages=["javascript-typescript","python"]' >> "$GITHUB_OUTPUT"
+            echo 'codeql_scope_reason=error_fail_closed' >> "$GITHUB_OUTPUT"
+          }
       - name: Check 4-Level Execution Hierarchy
         id: runner-check
         env:
@@ -777,6 +795,8 @@ jobs:
         run: ruff check --isolated --select BLE001,S110,S102 scripts/ci/check_opportunistic_audit.py scripts/ci/resolve_execution_tier.py
       - name: Compile-check every deploy-critical Python path
         run: python -m compileall -q gateway core browser scripts
+      - name: SLE ledger script sanity (measurement only)
+        run: python3 scripts/ci/sle_ledger.py --help >/dev/null
       - name: Validate GitHub workflow semantics
         run: python scripts/ci/workflow_validity_guard.py --check
       # বাংলা (PR run-data 2026-12-10): ১০০ PR রানে Tier-1 ব্যর্থতার ২২টি governance roster-এ — replay-তে
@@ -2068,12 +2088,19 @@ jobs:
             case "$2" in
               success) state=success ;;
               failure) state=failure ;;
-              cancelled) state=error ;;
+              # বাংলা: cancelled = superseded/interrupted run, not a verification failure.
+              # pending রাখি যাতে পুরোনো cancelled-run-এর ভুল error status মুছে যায়;
+              # merge তবু ব্লকই থাকে যতক্ষণ না সত্যিকারের success আসে।
+              cancelled) state=pending; desc="PR CI dispatch run: $2 (superseded/interrupted)" ;;
+              # বাংলা: skipped (light/admin-hold/waiting run) = যাচাই হয়নি। pending রিপোর্ট করি
+              # যাতে stale error মুছে যায়; absent/pending কোনোভাবেই merge দেয় না।
+              skipped) state=pending; desc="PR CI dispatch run: $2 (not evaluated in this light run)" ;;
               *) echo "$1: $2 — not reported (an absent required check never allows a merge)"; return 0 ;;
             esac
+            : "${desc:=PR CI dispatch run: $2}"
             for attempt in 1 2 3; do
               if gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state="$state" -f context="$1" \
-                  -f target_url="$RUN_URL" -f description="PR CI dispatch run: $2" > /dev/null; then
+                  -f target_url="$RUN_URL" -f description="$desc" > /dev/null; then
                 echo "$1 -> $state"; return 0
               fi
               sleep $((attempt * 3))
@@ -2090,6 +2117,7 @@ jobs:
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
     name: "Analyze (${{ matrix.language }})"
     # বাংলা (recovery deadlock): guardian-preflight skip হলেও recovery-set-এ codeql থাকলে চলবে (always() + explicit need result)।
+    # বাংলা (CodeQL scope): PR-এ changed-language অনুযায়ী matrix; অজানা/ত্রুটি => দুই ভাষাই (fail-closed)।
     if: >-
       always() && !cancelled() &&
       needs.resolve-execution-tier.result == 'success' &&
@@ -2097,6 +2125,7 @@ jobs:
       (needs.resolve-execution-tier.outputs.is_pr == 'true' || github.event_name == 'workflow_dispatch') &&
       (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',codeql,')) &&
       needs.resolve-execution-tier.outputs.reuse_mode != 'true' &&
+      (needs.resolve-execution-tier.outputs.codeql_languages != '[]' || needs.resolve-execution-tier.outputs.recovery_mode == 'true') &&
       (needs.guardian-preflight.result == 'success'
         || (needs.resolve-execution-tier.outputs.recovery_mode == 'true' && needs.guardian-preflight.result == 'skipped'))
     runs-on: ubuntu-latest
@@ -2108,7 +2137,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: ['javascript-typescript', 'python']
+        language: ${{ fromJSON(needs.resolve-execution-tier.outputs.codeql_languages || '["javascript-typescript","python"]') }}
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5

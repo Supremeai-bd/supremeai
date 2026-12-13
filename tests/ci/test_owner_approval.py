@@ -135,8 +135,12 @@ def test_owner_approval_releases_hold_and_never_reruns_itself_only_wakes_rank1()
     ([VERIFIED, {"id": 9, "name": oa.LANDING_JOB, "status": "in_progress", "conclusion": None}], ("none", None)),
     ([dict(VERIFIED, status="in_progress"),
       {"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "success"}], ("none", None)),
+    # verify আছে কিন্তু landing নেই — অসম্পূর্ণ/অচেনা অবস্থা; অন্ধ rerun নয়
     ([VERIFIED], ("none", None)),
-    ([{"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "success"}], ("none", None)),
+    # landing আছে কিন্তু verify নেই (ভাঙা/আংশিক run) — verification হয়নি, তাই full run দরকার
+    ([{"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "success"}], ("run", None)),
+    # admin-held light run: verify/landing দুটোই তৈরি হয়নি — approval-এর পর full CI দরকার
+    ([], ("run", None)),
 ])
 def test_landing_rerun_plan_reruns_full_ci_only_when_it_never_ran(jobs, plan):
     from scripts.ci.queue_landing_hold import landing_rerun_plan
