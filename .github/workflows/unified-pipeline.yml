@@ -519,6 +519,18 @@ jobs:
               with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as out:
                   out.write("## Guardian preflight — not merge approval\n\n```json\n" + rendered + "\n```\n")
           if report["decision"] != "READY_FOR_CHECKS":
+              if report["reason"] == "pr_base_changed":
+                  print("::notice::PR base changed before heavy CI; updating branch so CI re-runs on the new base (not a CI failure).")
+                  upd = subprocess.run(
+                      ["gh", "pr", "update-branch", str(number), "--repo", repo],
+                      capture_output=True, text=True,
+                  )
+                  if upd.returncode != 0:
+                      print("::warning::update-branch failed (auto-update refresh/main-push will retry): "
+                            + (upd.stderr or upd.stdout or "").strip()[:300])
+                  # Exit 0: base drift is not a code failure. The branch update triggers a
+                  # fresh dispatch which supersedes this stale run via PR-mode concurrency.
+                  raise SystemExit(0)
               raise SystemExit("Guardian blocked before heavy CI: " + report["reason"])
           PYCODE
       # বাংলা (#1580 rules-reorg, owner 2026-12-04): constitution gates.test_guard_gate — টেস্ট-ফাইল ডিলিট
