@@ -2165,6 +2165,32 @@ jobs:
         with:
           category: "/language:${{ matrix.language }}"
           output: sarif-results
+      - name: CodeQL suppression audit (diagnostic only, never fails)
+        # বাংলা (২০২৬-১২-১২): ছয় রাউন্ড ধরে in-source suppression কাজ করছিল না — কারণ
+        # অনুমান করা হচ্ছিল, মাপা হচ্ছিল না। এই ধাপটি CodeQL যে SARIF *সত্যিই* তৈরি
+        # করে তার ভেতরটা দেখায়: কোন rule-এ কত result, আর কতগুলোতে `suppressions`
+        # আছে। রিপোর্ট একমাত্র তখনই ব্যবহারযোগ্য — বাস্তব তথ্য দিয়ে।
+        continue-on-error: true
+        run: |
+          python3 - <<'PY' || true
+          import collections, glob, json, os
+          rows = []
+          for f in sorted(glob.glob("sarif-results/**/*.sarif", recursive=True)) or sorted(glob.glob("sarif-results/*.sarif")):
+              try:
+                  doc = json.load(open(f, encoding="utf-8"))
+              except Exception as exc:
+                  rows.append(f"{f}: unreadable ({type(exc).__name__})"); continue
+              for run in doc.get("runs", []):
+                  res = run.get("results", [])
+                  supp = sum(1 for r in res if r.get("suppressions"))
+                  rules = collections.Counter(str(r.get("ruleId")) for r in res)
+                  rows.append(f"{f}: results={len(res)} suppressed={supp} rules={dict(rules)}")
+                  for r in res[:5]:
+                      rows.append(f"   level={r.get('level')} suppressions={r.get('suppressions')} rule={r.get('ruleId')}")
+          print("=== CodeQL suppression audit ===")
+          print("\n".join(rows) or "no SARIF found")
+          PY
+
       - name: Fail closed on HIGH or CRITICAL CodeQL findings
         if: steps.lang_filter.outputs.should_run == 'true'
         env:
