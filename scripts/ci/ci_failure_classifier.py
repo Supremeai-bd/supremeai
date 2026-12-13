@@ -1,0 +1,47 @@
+"""Classify CI failures for safe auto-rerun decisions.
+
+Rule-based and fail-closed: unknown/ambiguous failures => no_action.
+Only narrow, infrastructure-like failures are eligible for one rerun.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Classification:
+    kind: str  # rerun_once | no_action
+    reason: str
+    confidence: str  # high | medium | low
+
+
+# High-confidence infra/stall patterns safe for a single rerun.
+RERUN_ONCE_PATTERNS: tuple[tuple[str, str], ...] = (
+    ("budget-guard", "stall_budget_guard"),
+    ("no test progress", "stall_no_progress"),
+    ("runner has received a shutdown signal", "runner_shutdown"),
+    ("startup_failure", "runner_startup_failure"),
+)
+
+# Real failures that must not be auto-rerun.
+BLOCK_PATTERNS: tuple[tuple[str, str], ...] = (
+    ("failed tests/", "test_failure"),
+    ("assertionerror", "assertion_failure"),
+    ("traceback (most recent call last)", "code_error"),
+    ("codeql", "codeql_finding"),
+    ("security", "security_failure"),
+    ("permission denied", "permission_error"),
+)
+
+
+def classify_failure_text(text: str) -> Classification:
+    hay = str(text or "").lower()
+    if not hay.strip():
+        return Classification(kind="no_action", reason="empty_failure_text", confidence="low")
+    for needle, reason in BLOCK_PATTERNS:
+        if needle in hay:
+            return Classification(kind="no_action", reason=reason, confidence="high")
+    for needle, reason in RERUN_ONCE_PATTERNS:
+        if needle in hay:
+            return Classification(kind="rerun_once", reason=reason, confidence="high")
+    return Classification(kind="no_action", reason="unknown_failure", confidence="low")
