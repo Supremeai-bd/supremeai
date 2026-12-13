@@ -62,10 +62,21 @@ def test_fatal_gate_runs_the_early_checks_and_governance_skips_them():
 
 
 def test_skipping_in_governance_is_sound():
-    # বাংলা: governance-এর `if`-এ status function নেই → implicit success() → fatal-gate এই রানেই পাস করেছে।
+    # বাংলা: governance কখনো fatal-gate ব্যর্থ/বাদ রানে চলবে না।
+    # 2026-12-14 (#2265 nightly red): c9688b26 recovery-মডেল `if`-এ
+    # `always() && !cancelled() && <explicit success>` প্যাটার্ন আনে — soundness invariant
+    # এখন স্পষ্ট success-চেকে পিন: always() থাকলে অবশ্যই !cancelled() ও
+    # needs.fatal-gate.result == 'success' থাকবে (fatal-gate ব্যর্থ হলে/skipped হলে
+    # governance চলবে না — skipped ≠ success); বিশুদ্ধ implicit-success রূপ হলে
+    # কোনো status function-ই নয় (আগের চুক্তি)।
     gov = JOBS["syntax-and-governance-gate"]
     assert "fatal-gate" in gov["needs"]
-    assert not any(fn in str(gov.get("if", "")) for fn in STATUS_FUNCS), gov.get("if")
+    cond = str(gov.get("if", ""))
+    if "always()" in cond:
+        assert "!cancelled()" in cond, cond
+        assert "needs.fatal-gate.result == 'success'" in cond, cond
+    else:
+        assert not any(fn in cond for fn in STATUS_FUNCS), cond
     assert "if" not in next(s for s in JOBS["fatal-gate"]["steps"] if "--early only" in str(s.get("run", "")))
 
 
