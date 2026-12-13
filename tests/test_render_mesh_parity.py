@@ -80,9 +80,11 @@ def test_main_skipped_when_no_service_ids(monkeypatch, capsys):
     assert all(r["status"] == "skipped" for r in data["rows"])
 
 
-def _drift_setup(monkeypatch, trigger_side_effect=None, fail_open=False):
+def _drift_setup(monkeypatch, trigger_side_effect=None, fail_open=False, summary_path=None):
     """Shared drift scenario: live != path-expected. Returns (code, expected, drift, mocks)."""
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    if summary_path is not None:
+        monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary_path))
     monkeypatch.delenv("MESH_PARITY_FAIL_OPEN", raising=False)
     if fail_open:
         monkeypatch.setenv("MESH_PARITY_FAIL_OPEN", "1")
@@ -126,6 +128,60 @@ def _drift_setup(monkeypatch, trigger_side_effect=None, fail_open=False):
 
         code = render_mesh_parity.main()
     return code, sha_expected, sha_drift, mocks
+
+
+def test_summary_table_shows_both_shas(monkeypatch, tmp_path):
+    # বাংলা (২০২৬-১২-১২): SHA-গুলো `rows` থেকে সরানো হয়েছে (taint চেইন ভাঙতে),
+    # কিন্তু মানুষকে তথ্য দিতে হবে — summary টেবিলে দুটোই ৮-অক্ষরে দেখাবে।
+    summary = tmp_path / "summary.md"
+    code, sha_expected, sha_drift, _mocks = _drift_setup(monkeypatch, summary_path=summary)
+    assert code == 0
+    table = summary.read_text(encoding="utf-8")
+    assert sha_expected[:8] in table, "path-expected SHA টেবিলে থাকতে হবে"
+    assert sha_drift[:8] in table, "live SHA টেবিলে থাকতে হবে"
+
+
+def test_rows_never_carry_api_sourced_commit_values(monkeypatch, capsys):
+    # বাংলা (২০২৬-১২-১২, মূল চুক্তি): `rows` হলো একমাত্র গঠন যা অপরিবর্তিত
+    # `json.dumps` আর summary টেবিলে যায়। সেখানে কোনো commit/SHA ফিল্ড থাকলে
+    # CodeQL-এর taint চেইন API → rows → print অক্ষত থাকে। তাই `rows`-এ
+    # `live_commit`/`expected_commit`/`sha` ধরনের চাবি থাকাই যাবে না।
+    code, _sha_expected, _sha_drift, _mocks = _drift_setup(monkeypatch)
+    assert code in (0, 1)
+    data = json.loads(capsys.readouterr().out)
+    for row in data["rows"]:
+        assert set(row) <= {"service", "service_id", "status", "detail"}, row
+
+
+def test_api_error_row_survives_without_commit_keys(monkeypatch, capsys):
+    # বাংলা: API ব্যর্থতােও row-এ commit-সদৃশ কিছু থাকবে না।
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.setenv("RENDER_API_SERVICE_ID", "srv-12345")
+    monkeypatch.setenv("RENDER_API_KEY", "rnd_test_key")
+    with patch("scripts.ci.render_mesh_parity.load_render_services") as ms, \
+            patch("scripts.ci.render_mesh_parity.path_expected_commit", return_value="a" * 40), \
+            patch("scripts.ci.render_mesh_parity.RenderClient"), \
+            patch("scripts.ci.render_mesh_parity.latest_live", return_value=(None, "Boom: render said no")), \
+            patch("scripts.ci.render_mesh_parity.subprocess.run") as mr:
+        ms.return_value = [{
+            "name": "api",
+            "canonical_service_id_env": "RENDER_API_SERVICE_ID",
+            "canonical_api_key_env": "RENDER_API_KEY",
+            "watch_paths": ["gateway/*"],
+            "exclude_paths": [],
+        }]
+        mr.return_value = Mock(returncode=0, stdout="c" * 40 + "\n")
+        assert render_mesh_parity.main() == 1
+    data = json.loads(capsys.readouterr().out)
+    assert data["rows"][0]["status"] == "api_error"
+    assert set(data["rows"][0]) <= {"service", "service_id", "status", "detail"}
+
+
+def test_safe_sha_rejects_non_hex():
+    assert render_mesh_parity.safe_sha("b" * 40) == "b" * 8
+    assert render_mesh_parity.safe_sha("</script>") == "—"
+    assert render_mesh_parity.safe_sha(None) == "—"
+    assert render_mesh_parity.safe_sha("Z" * 40) == "—"
 
 
 def test_main_redeploy_triggered_not_blocking(monkeypatch, capsys):

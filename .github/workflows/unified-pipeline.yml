@@ -2170,7 +2170,10 @@ jobs:
         # কারণ অনুমান করা হচ্ছিল, মাপা হচ্ছিল না। এই ধাপ প্রতিটি blocking result-এর
         # **পুরো** message + code-flow (source → sink) ছাপে, যাতে taint আসলে কোথা
         # থেকে আসছে তা জানা যায়।
-        continue-on-error: true
+        # বাংলা: `continue-on-error` ইচ্ছাকৃতভাবে বাদ — `test_pr_pipeline_efficiency`
+        # guard নিশ্চিত করে codeql job-এর কোনো step-এ ওটা না থাকে (CodeQL কখনো
+        # optional নয়)। নিচের `|| true` আর প্রতিটি খোঁজ try/except-এ মোড়া, তাই
+        # ধাপটি তবুও কখনো লাল হয় না।
         run: |
           python3 - <<'PY' || true
           import glob, json

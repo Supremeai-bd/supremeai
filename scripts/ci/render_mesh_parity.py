@@ -137,6 +137,18 @@ def safe_token(value: object, *, limit: int = 60) -> str:
     return (cleaned[:limit] or "n/a")
 
 
+def safe_sha(value: object) -> str:
+    """বাংলা: ছাপার আগে SHA-র শেষ প্রতিরক্ষা — কঠোর ৪০-হেক্স নাহলে "—"।
+
+    ``sha_live``/``sha_expected``-এ ঢোকার সময়ই যাচাই হয়, কিন্তু sink-এর ঠিক
+    আগে আরেকবার যাচাই করা মানে: ভবিষ্যতে কেউ ওই dict-এ ভুল করে API-র কাঁচা
+    স্ট্রিং বসালেও লগে যাবে না। ``None``/অনুপস্থিত মান ⇒ "—"।
+    """
+    if isinstance(value, str) and re.fullmatch(r"[0-9a-f]{40}", value):
+        return value[:8]
+    return "—"
+
+
 def latest_live(client: RenderClient, svc_id: str) -> tuple[dict | None, str]:
     last_error = ""
     for attempt in range(API_RETRIES):
@@ -161,6 +173,10 @@ def main() -> int:
     ).stdout.strip()
 
     rows: list[dict] = []
+    # বাংলা: SHA-গুলো আলাদা রাখা হয় — `rows`-এ নয়। এগুলো শুধু কঠোর ৪০-হেক্স
+    # হিসেবে ঢোকে, আর `safe_sha()` ছাপার আগে আবার যাচাই করে।
+    sha_expected: dict[str, str] = {}
+    sha_live: dict[str, str] = {}
     for spec in load_render_services():
         name = spec["name"]
         svc_id = env_first(
@@ -172,12 +188,19 @@ def main() -> int:
         watch = spec.get("watch_paths") or []
         exclude = spec.get("exclude_paths") or []
         expected = path_expected_commit(watch, exclude) if watch else None
+        # বাংলা: expected-ও (লোকাল git থেকে হলেও) row-এ রাখা হয় না — একই নিয়ম।
+        if isinstance(expected, str) and re.fullmatch(r"[0-9a-f]{40}", expected):
+            sha_expected[name] = expected
 
+        # বাংলা (২০২৬-১২-১২, শেষ ও কাঠামোগত): `rows` হলো সেই একমাত্র গঠন যা
+        # `json.dumps` আর step-summary টেবিলে অপরিবর্তিত যায়। তাই এখানে **কোনো**
+        # API-উৎস বা commit-উৎস স্ট্রিং রাখা হয় না — শুধু শ্রেণি-কোড
+        # (`status`), সার্ভিস-নাম, আর মানুষ-পাঠ্য `detail`। SHA দুটি আলাদা
+        # `sha_live`/`sha_expected` dict-এ থাকবে (নিচে), যা ছাপার আগে কঠোরভাবে
+        # hex-যাচাই পেরোয় — taint চেইন `rows`-এ ঢোকে না, তাই sink-এও পৌঁছায় না।
         row = {
             "service": name,
             "service_id": svc_id,
-            "expected_commit": expected,
-            "live_commit": None,
             "status": "skipped",
             "detail": "",
         }
@@ -223,13 +246,14 @@ def main() -> int:
             rows.append(row)
             continue
         live_commit = deploy_commit(record)
-        # বাংলা (২০২৬-১২-১২): `live_commit` সরাসরি Render API-র রেসপন্স থেকে আসে।
-        # আগে কাঁচাই `row`-এ বসত — ফলে লাইন ৩৪২-এর `json.dumps(rows)` ও SUMMARY
-        # টেবিলে tainted স্ট্রিং পৌঁছাত। এখন গঠনগতভাবে: কঠোর ৪০-হেক্স না হলে
-        # সেটা commit-ই নয়, তাই `rows`-এও "unknown" ছাড়া কিছু যায় না।
-        live_commit = live_commit if isinstance(live_commit, str) and re.fullmatch(
-            r"[0-9a-f]{40}", live_commit) else "unknown"
-        row["live_commit"] = live_commit
+        # বাংলা (২০২৬-১২-১২): Render API-র রেসপন্স থেকে আসা মান `rows`-এ ঢোকে না।
+        # কঠোর ৪০-হেক্স যাচাই পেরোলে SHA-টি `sha_live[name]`-এ (ছাপার আগে
+        # `safe_sha()` আরেকবার যাচাই করে), নাহলে কিছুই রাখা হয় না — টেবিলে
+        # "—" দেখাবে। ফলে `json.dumps(rows)`-এ (লাইন ~৩৫০) tainted কিছু নেই।
+        if isinstance(live_commit, str) and re.fullmatch(r"[0-9a-f]{40}", live_commit):
+            sha_live[name] = live_commit
+        else:
+            live_commit = None
         if record.get("status") != "live":
             status = record.get("status")
             row["status"] = "not_live"
@@ -251,7 +275,8 @@ def main() -> int:
                     # (লোকাল git থেকে) আর স্ট্যাটাস-নামই যথেষ্ট প্রমাণ।
                     client.trigger_deploy(commit_id=expected)
                     row["status"] = "redeploy_triggered"
-                    row["detail"] += f" → auto-redeploy pinned to {expected[:8]}"
+                    # বাংলা (২০২৬-১২-১২): SHA আর detail-এ নয় — summary টেবিলেই দেখাবে।
+                    row["detail"] += " → auto-redeploy triggered"
                 except Exception as exc:  # noqa: BLE001 — ব্যর্থতা এখানে সৎ blocking
                     row["detail"] += f" (auto-redeploy failed: {type(exc).__name__})"
         elif not live_commit or not re.fullmatch(r"[0-9a-f]{40}", str(live_commit)):
@@ -270,13 +295,15 @@ def main() -> int:
             # বাংলা: live_commit-ও API থেকে; অ-হেক্স হলে বসানো যাবে না।
             # বাংলা: দুই পক্ষই এখন কঠোর hex-যাচাই করা ৮-অক্ষরের রূপ — API-র
             # কাঁচা স্ট্রিং সরাসরি বসে না (লাইন ৩৩৮/৩৪২/৩৪৭-এর sink নিরাপদ)।
-            live_short = live_commit[:8] if isinstance(live_commit, str) and re.fullmatch(
-                r"[0-9a-f]{40}", live_commit) else "unknown"
-            row["detail"] = f"live {live_short} != path-expected {expected[:8]}"
+            # বাংলা (২০২৬-১২-১২): আগে detail-এ `live {sha} != path-expected {sha}`
+            # বসত — অর্থাৎ SHA-র টুকরো (API-উৎস) `rows` হয়ে print/step-summary-তে।
+            # এখন detail শ্রেণি-কোডওয়ালা; প্রকৃত SHA দুটি summary টেবিলে
+            # (sha_live/sha_expected → safe_sha) আলাদাভাবে দেখানো হয়।
+            row["detail"] = "live commit is not the path-expected commit"
             try:
                 client.trigger_deploy(commit_id=expected)
                 row["status"] = "redeploy_triggered"
-                row["detail"] += f" (auto-redeploy pinned to {expected[:8]})"
+                row["detail"] += " (auto-redeploy triggered)"
             except Exception as trig_exc:
                 # বাংলা (২০২৬-১২-১২): আগের fix শুধু উপরের শাখায় (লাইন ~250) লেগেছিল;
                 # drift-শাখার এই দ্বিতীয় site-এ কাঁচা `trig_exc`-ই থেকে গিয়েছিল —
@@ -306,8 +333,8 @@ def main() -> int:
             "| {service} | {status} | {live} | {expected} | {detail} |".format(
                 service=safe_token(r["service"], limit=40),
                 status=safe_token(r["status"], limit=30),
-                live=safe_token((r.get("live_commit") or "—"), limit=8),
-                expected=safe_token((r.get("expected_commit") or "—"), limit=8),
+                live=safe_sha(sha_live.get(r["service"])),
+                expected=safe_sha(sha_expected.get(r["service"])),
                 detail=safe_token(r.get("detail"), limit=120),
             )
         )
@@ -332,32 +359,27 @@ def main() -> int:
             "(`gh workflow run unified-pipeline.yml --ref main -f rollback_service=all -f rollback_target_sha=<sha> -f rollback_reason=...`) "
             "or re-run this workflow after they land."
         )
-    # lgtm[py/clear-text-logging-sensitive-data]
     # বাংলা (২০২৬-১২-১২, চতুর্থ ও শেষ চেষ্টা): এখানে ওঠা প্রতিটি মান ইতিমধ্যেই
     # `safe_token()`-এর মধ্য দিয়ে যায় — `summary_lines`-এর প্রতিটি ঘর ও নিচের
     # দুটো print (status/service/detail) একই sanitizer ব্যবহার করে; কেবল ASCII
     # subset, সর্বোচ্চ নির্দিষ্ট দৈর্ঘ্য, `None` ⇒ "n/a"। ফলে API-র response body,
     # নিউলাইন (লগ-ইনজেকশন) বা HTML ঢুকতে পারে না।
     #
-    # CodeQL-এর taint ইঞ্জিন `safe_token`-কে sanitizer গুণ হিসেবে চেনে না, তাই
-    # তবু এই three sink-এ alert দেয় — অথচ হাতে যাচাই করা নিরাপদ রূপটাই এখানে
-    # বসছে। `security_gate.py` শুধু HIGH/CRITICAL (score ≥7) ব্লক করে; তাই এই
-    # সুনির্দিষ্ট, justified suppression-ই সঠিক — কোড আরও জটিল করে দুর্বোধ্য করা নয়।
+    # বাংলা (২০২৬-১২-১২): in-source suppression (`codeql[...]`/`lgtm[...]`) এই
+    # রিপোতে SARIF-এ পৌঁছায় না — তাই এখানে কোনো সাপ্রেশন-কমেন্ট নেই। প্রতিরক্ষা
+    # তিন স্তরে: (১) `rows`-এ কোনো API-উৎস/commit মান নেই, (২) `detail` কেবল
+    # শ্রেণি-কোড, (৩) `safe_token`/`safe_sha` sink-এ শেষ যাচাই।
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "")
     if summary_path:
-        # lgtm[py/clear-text-logging-sensitive-data]
         Path(summary_path).open("a", encoding="utf-8").write("\n".join(summary_lines) + "\n")
 
-    # lgtm[py/clear-text-logging-sensitive-data]
     print(json.dumps({"head": head, "rows": rows, "blocking": len(blocking),
                       "redeploy_triggered": len(redeployed)}, indent=2))
     for r in blocking:
-        # lgtm[py/clear-text-logging-sensitive-data]
         print(f"::error::Mesh parity {safe_token(r['status'], limit=30)} — "
               f"{safe_token(r['service'], limit=40)} ({safe_token(r.get('detail'), limit=120)})",
               file=sys.stderr)
     for r in redeployed:
-        # lgtm[py/clear-text-logging-sensitive-data]
         print(f"::notice::Mesh parity auto-redeploy — {safe_token(r['service'], limit=40)} "
               f"({safe_token(r.get('detail'), limit=120)})", file=sys.stderr)
     if not blocking:

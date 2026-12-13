@@ -1,8 +1,16 @@
-"""বাংলা: `security_gate.py` SARIF-এর `suppressions` ফিল্ড মানে কি না।
+"""বাংলা: `security_gate.py` SARIF-এর `suppressions` ফিল্ড **উপেক্ষা করে** — ইচ্ছাকৃত।
 
-CodeQL `codeql[rule-id]` কমেন্ট পেলে finding-টিকে `suppressions`-এ রেখে দেয়।
-গেট যদি ওই ফিল্ড না পড়ে, তবে ডেভেলপার ভাবেন "সাপ্রেশন দিয়েছি" অথচ সব alert
-ফিরে আসে — ঠিক এই বিভ্রান্তিই ২০২৬-১২-১২-তে চার রাউন্ড নষ্ট করেছিল।
+২০২৬-১২-১২-তে গেটকে suppressions মানানো হয়েছিল, তারপর প্রত্যাহার করা হয়েছে।
+দুটি কারণ:
+
+১. এই রিপোতে in-source suppression (`codeql[...]`, `lgtm[...]`) SARIF-এ পৌঁছায়ই
+   না — তাই ওই কোড কখনো কার্যকর ছিল না।
+২. যদি কখনো পৌঁছাত, তবে একটিমাত্র out-of-scope suppression গেটের *সব* HIGH
+   finding নীরব করে দিত। নিরাপত্তা গেট fail-open হওয়া চলবে না।
+
+তাই চুক্তি এখন স্পষ্ট: SARIF-এ suppression থাকুক বা না থাকুক, HIGH (level=error
+বা security-severity ≥ 7) finding সবসময় block করে। এই টেস্টগুলো সেই চুক্তি
+পাহারা দেয়, যাতে ভবিষ্যতে কেউ আবার "নীরব" চালু না করে ফেলে।
 """
 
 from __future__ import annotations
@@ -56,30 +64,34 @@ def test_unsuppressed_high_finding_still_blocks(tmp_path):
 
 
 @pytest.mark.parametrize("kind", ["inSource", "external", "false-positive"])
-def test_suppressed_finding_is_not_blocking(tmp_path, kind):
-    # বাংলা: যেকোনো স্বীকৃত suppression kind finding-টি বাদ দেয়।
+def test_suppressed_high_finding_still_blocks(tmp_path, kind):
+    # বাংলা: SARIF-এর suppression কোনোভাবেই গেটকে নীরব করতে পারবে না।
     code, report = _evaluate_sarif(
         _write(tmp_path, _sarif(suppressions=[{"kind": kind, "justification": "reviewed"}]))
     )
-    assert code == 0, "সাপ্রেশন দেওয়া finding আর block করবে না"
-    assert report["blocking_findings"] == []
+    assert code == 1, "সাপ্রেশন থাকলেও HIGH finding block করবে (fail-closed)"
+    assert len(report["blocking_findings"]) == 1
 
 
-def test_empty_suppressions_list_does_not_suppress(tmp_path):
-    # বাংলা: খালি তালিকা মানে সাপ্রেশন নেই — fail-closed।
+def test_empty_suppressions_list_behaves_like_absent(tmp_path):
     code, report = _evaluate_sarif(_write(tmp_path, _sarif(suppressions=[])))
     assert code == 1 and len(report["blocking_findings"]) == 1
 
 
-def test_suppression_without_kind_fails_closed(tmp_path):
-    # বাংলা: `kind` ছাড়া এন্ট্রি অস্পষ্ট — নিরাপদে block করাই সঠিক।
+def test_suppression_without_kind_still_blocks(tmp_path):
     code, report = _evaluate_sarif(
         _write(tmp_path, _sarif(suppressions=[{"justification": "trust me"}]))
     )
     assert code == 1 and len(report["blocking_findings"]) == 1
 
 
-def test_low_severity_finding_never_blocks_regardless_of_suppression(tmp_path):
-    # বাংলা: severity < 7 গেট কখনোই block করে না — সাপ্রেশন থাকা-না-থাকা অপ্রাসঙ্গিক।
+def test_low_severity_finding_never_blocks(tmp_path):
+    # বাংলা: severity < 7 আর level=warning — গেট কখনোই block করে না।
     code, _ = _evaluate_sarif(_write(tmp_path, _sarif(level="warning", severity="5.0")))
     assert code == 0
+
+
+def test_warning_level_with_high_score_blocks(tmp_path):
+    # বাংলা: level=warning হলেও score ≥ 7 হলে block — স্কোরই প্রাধান্য পায়।
+    code, report = _evaluate_sarif(_write(tmp_path, _sarif(level="warning", severity="7.5")))
+    assert code == 1 and len(report["blocking_findings"]) == 1
