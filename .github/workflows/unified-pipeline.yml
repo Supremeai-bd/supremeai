@@ -2194,18 +2194,67 @@ jobs:
         with:
           category: "/language:${{ matrix.language }}"
           output: sarif-results
+      - name: CodeQL SARIF audit (diagnostic only, never fails)
+        # বাংলা (২০২৬-১২-১২): সাত রাউন্ড ধরে finding-এর লাইন নম্বর শুধু শিফট হচ্ছিল —
+        # কারণ অনুমান করা হচ্ছিল, মাপা হচ্ছিল না। এই ধাপ প্রতিটি blocking result-এর
+        # **পুরো** message + code-flow (source → sink) ছাপে, যাতে taint আসলে কোথা
+        # থেকে আসছে তা জানা যায়।
+        # বাংলা: `continue-on-error` ইচ্ছাকৃতভাবে বাদ — `test_pr_pipeline_efficiency`
+        # guard নিশ্চিত করে codeql job-এর কোনো step-এ ওটা না থাকে (CodeQL কখনো
+        # optional নয়)। নিচের `|| true` আর প্রতিটি খোঁজ try/except-এ মোড়া, তাই
+        # ধাপটি তবুও কখনো লাল হয় না।
+        run: |
+          python3 - <<'PY' || true
+          import glob, json
+          out = []
+          for f in sorted(glob.glob("sarif-results/**/*.sarif", recursive=True)) or sorted(glob.glob("sarif-results/*.sarif")):
+              try:
+                  doc = json.load(open(f, encoding="utf-8"))
+              except Exception as exc:
+                  out.append(f"{f}: unreadable ({type(exc).__name__})"); continue
+              for run in doc.get("runs", []):
+                  res = run.get("results", [])
+                  out.append(f"--- {f}: {len(res)} result(s); suppressed={sum(1 for r in res if r.get('suppressions'))}")
+                  for r in res:
+                      out.append(f"[{r.get('ruleId')}] level={r.get('level')} score={(r.get('properties') or {}).get('security-severity')}")
+                      out.append(f"   msg: {str((r.get('message') or {}).get('text'))[:300]}")
+                      for loc in (r.get("locations") or [])[:1]:
+                          phys = (loc.get("physicalLocation") or {})
+                          out.append(f"   sink: {(phys.get('artifactLocation') or {}).get('uri')}:{(phys.get('region') or {}).get('startLine')}")
+                      for flow in (r.get("codeFlows") or [])[:1]:
+                          for tf in (flow.get("threadFlows") or [])[:1]:
+                              for step in tf.get("locations") or []:
+                                  p = step.get("location") or {}
+                                  phys = p.get("physicalLocation") or {}
+                                  out.append(f"   flow: {(phys.get('artifactLocation') or {}).get('uri')}:{(phys.get('region') or {}).get('startLine')} :: {str((p.get('message') or {}).get('text'))[:160]}")
+                      out.append("")
+          print("\n".join(out) or "no SARIF found")
+          PY
+
       - name: Fail closed on HIGH or CRITICAL CodeQL findings
         if: steps.lang_filter.outputs.should_run == 'true'
         env:
           SCOPE_BASE: ${{ steps.lang_filter.outputs.scope_base }}
+          REPORT: ${{ runner.temp }}/codeql-security.json
+          CHANGED: ${{ runner.temp }}/pr-changed-files.txt
         run: |
+          # বাংলা (২০২৬-১২-১২): gate লাল হলে প্রতিটি finding-এর rule + sink +
+          # taint-উৎস (code-flow step ১) annotation হিসেবে ছাপি। job-log ও artifact
+          # blob দুটোই এই পরিবেশ থেকে পড়া যায় না — annotation-ই একমাত্র
+          # নির্ভরযোগ্য প্রমাণ-চ্যানেল। কোনো কাঁচা মান ছাপা হয় না।
+          rc=0
           if [ -n "$SCOPE_BASE" ]; then
             # বাংলা: diff ব্যর্থ হলে fail-closed — খালি তালিকা মানে "কিছুই block নয়" হয়ে যেত।
-            git diff --name-only "origin/$SCOPE_BASE...HEAD" > "${{ runner.temp }}/pr-changed-files.txt"
-            python3 scripts/ci/security_gate.py --sarif sarif-results --changed-files-file "${{ runner.temp }}/pr-changed-files.txt" --output "${{ runner.temp }}/codeql-security.json"
+            git diff --name-only "origin/$SCOPE_BASE...HEAD" > "$CHANGED"
+            python3 scripts/ci/security_gate.py --sarif sarif-results --changed-files-file "$CHANGED" --output "$REPORT" || rc=$?
           else
-            python3 scripts/ci/security_gate.py --sarif sarif-results --output "${{ runner.temp }}/codeql-security.json"
+            python3 scripts/ci/security_gate.py --sarif sarif-results --output "$REPORT" || rc=$?
           fi
+          if [ "$rc" -ne 0 ]; then
+            # বাংলা: একক লাইনের python (heredoc/multi-line python YAML block-scalar-এ ভাঙে)।
+            python3 -c 'import json,sys;d=json.load(open(sys.argv[1],encoding="utf-8"));fs=d.get("blocking_findings") or [];ls=[(f.get("locations") or [{}])[0] for f in fs];[print("::error::CodeQL %s sink=%s:%s source=%s score=%s"%(f.get("rule"),l.get("uri"),l.get("line"),f.get("source"),f.get("security_severity"))) for f,l in zip(fs,ls)]+[print("::error::CodeQL gate error: %s"%str(e)[:200]) for e in (d.get("errors") or [])[:3]]' "$REPORT" || true
+          fi
+          exit "$rc"
 
   warning-summary:
     name: "Summarize Workflow Warnings"

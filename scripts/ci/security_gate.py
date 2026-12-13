@@ -189,6 +189,13 @@ def _evaluate_sarif(path: Path, changed_files: set[str] | None = None) -> tuple[
                     if level not in {"none", "note", "warning", "error"}:
                         raise _SarifError("invalid finding level")
                     if level == "error" or (score is not None and score >= 7):
+                        # বাংলা (২০২৬-১২-১২, প্রত্যাহার): এখানে `suppressions` সম্মান
+                        # করার একটা চেষ্টা করা হয়েছিল — সেটা **সরিয়ে দেওয়া হলো**।
+                        # কারণ: (১) এই রিপোতে in-source suppression (`codeql[...]`,
+                        # `lgtm[...]`) SARIF-এ পৌঁছায়ই না, তাই এই কোড कখনো চলত না;
+                        # (২) যদি কখনো চলত, তবে আউট-অব-স্কোপ এক suppression দিয়ে এই
+                        # গেটের *সব* HIGH finding নীরব হয়ে যেত — নিরাপত্তা গেটে
+                        # fail-open, ঠিক যা এড়াতে চাই। আসল ফিক্স কোডে হবে, গেটে নয়।
                         locations = []
                         for location in result.get("locations", []):
                             physical = location.get("physicalLocation", {})
@@ -200,8 +207,21 @@ def _evaluate_sarif(path: Path, changed_files: set[str] | None = None) -> tuple[
                             loc["uri"].removeprefix("./") in changed_files for loc in locations
                         ):
                             continue
+                        # বাংলা (২০২৬-১২-১২): ত্রুটি-নির্ণয়ে সহায়ক — taint আসলে
+                        # কোথা থেকে আসছে (code-flow-এর প্রথম ধাপ) তা রিপোর্টে রাখি।
+                        # এতে CI annotation-ই যথেষ্ট প্রমাণ হয়ে ওঠে, লগ/blob খোঁজা
+                        # লাগে না। মান সংক্ষিপ্ত, শুধু `uri:line`।
+                        source = None
+                        for flow in (result.get("codeFlows") or [])[:1]:
+                            for thread in (flow.get("threadFlows") or [])[:1]:
+                                for step in (thread.get("locations") or [])[:1]:
+                                    phys = (step.get("location") or {}).get("physicalLocation") or {}
+                                    uri = (phys.get("artifactLocation") or {}).get("uri")
+                                    line = (phys.get("region") or {}).get("startLine")
+                                    if isinstance(uri, str) and type(line) is int:
+                                        source = f"{uri}:{line}"
                         findings.append({"rule": rule["id"], "security_severity": score,
-                                         "locations": locations})
+                                         "locations": locations, "source": source})
         except _SarifError as exc:
             errors.append(str(exc))
         except (OSError, ValueError, TypeError, KeyError, AttributeError, StopIteration):

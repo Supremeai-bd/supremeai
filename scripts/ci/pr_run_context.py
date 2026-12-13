@@ -65,13 +65,29 @@ def failed_any(checks: dict[str, bool]) -> bool:
 
 
 def _merge_parents_current(repo: str, pr: dict, api: Api) -> bool:
-    """বাংলা: test merge commit-এর parent হুবহু [বর্তমান base, বর্তমান head] কি না (landing একই commit মেলায়)।"""
+    """বাংলা: test merge commit-এর parent হুবহু [live base branch tip, live head] কি না।
+
+    (২০২৬-১২-১২, #2235-এ প্রমাণিত) আগে `pr["base"]["sha"]` (মerge-base) ধরা হতো।
+    কিন্তু landing `--match-head-commit` দিয়ে merge করে **live main tip**-এর উপর,
+    আর broker/update-branch-এর পরে GitHub-এর `base.sha` পুরোনো merge-base-ই
+    থেকে যায়। ফলে merge commit-এর parent (live main) আর `base.sha` না মিলিয়ে
+    প্রতিটি dispatch `merge_commit_stale`-এ fail-closed হতো — PR কখনোই CI
+    চালাতে পারত না, যদিও merge commit-টি ঠিকই বর্তমান ছিল।
+    এখন base-এর live ref-ই SSOT (ref পড়া না গেলে fail-closed, আগের মতোই)।
+    """
     merge = str(pr.get("merge_commit_sha") or "")
     if not SHA.fullmatch(merge):
         return False
+    base_ref = str((pr.get("base") or {}).get("ref") or "")
+    if not base_ref:
+        return False
+    ref = api(f"repos/{repo}/git/ref/heads/{base_ref}") or {}
+    live_base = str(((ref.get("object") or {}).get("sha")) or "")
+    if not SHA.fullmatch(live_base):
+        return False
     commit = api(f"repos/{repo}/commits/{merge}") or {}
     parents = [str(p.get("sha") or "") for p in commit.get("parents") or [] if isinstance(p, dict)]
-    return parents == [(pr.get("base") or {}).get("sha"), (pr.get("head") or {}).get("sha")]
+    return parents == [live_base, (pr.get("head") or {}).get("sha")]
 
 
 def dispatch_context(repo: str, number: str, head_sha: str, github_sha: str, github_ref: str, *, api: Api,
