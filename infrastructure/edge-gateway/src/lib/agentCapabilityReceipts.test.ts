@@ -129,13 +129,16 @@ function installScriptedFetch(toolCalls: ToolCall[], finalText = 'All set.') {
   const queue: unknown[] = toolCalls.length > 0 ? [toolTurn, finalTurn] : [finalTurn];
   const mock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
-    if (url.includes('/api/v1/auth/me')) {
+    // বাংলা: স্টাব-রাউটিং URL-এর সাবস্ট্রিং দিয়ে নয়, পার্স করা path/host দিয়ে — ভিন্ন হোস্টের
+    // রিকোয়েস্ট এখন আর স্টাবে ঢুকবে না (CodeQL js/incomplete-url-substring-sanitization)
+    const target = new URL(url);
+    if (target.pathname === '/api/v1/auth/me') {
       return new Response(JSON.stringify(USER), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       });
     }
-    if (url.includes('generativelanguage.googleapis.com')) {
+    if (target.hostname === 'generativelanguage.googleapis.com') {
       geminiBodies.push(url);
       return new Response(JSON.stringify(queue.shift() ?? queue[0]), {
         status: 200,

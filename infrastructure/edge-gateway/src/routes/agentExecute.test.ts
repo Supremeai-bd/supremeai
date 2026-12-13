@@ -44,14 +44,17 @@ function installFetch(session: SessionShape | null, byToken: Record<string, Sess
   const geminiBodies: string[] = [];
   const mock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
-    if (url.includes('/api/v1/auth/me')) {
+    // বাংলা: স্টাব-রাউটিং URL-এর সাবস্ট্রিং দিয়ে নয়, পার্স করা path/host দিয়ে — ভিন্ন হোস্টের
+    // রিকোয়েস্ট এখন আর স্টাবে ঢুকবে না (CodeQL js/incomplete-url-substring-sanitization)
+    const target = new URL(url);
+    if (target.pathname === '/api/v1/auth/me') {
       // টোকেনভিত্তিক আলাদা পরিচয় (per-identity rate limit যাচাইয়ের জন্য)
       const auth = String((init?.headers as Record<string, string> | undefined)?.Authorization || '');
       const token = auth.replace(/^Bearer\s+/, '');
       const resolved = byToken[token] ?? session;
       return resolved ? jsonResponse(resolved) : jsonResponse({ detail: 'unauthorized' }, 401);
     }
-    if (url.includes('generativelanguage.googleapis.com')) {
+    if (target.hostname === 'generativelanguage.googleapis.com') {
       geminiBodies.push(String(init?.body || ''));
       return jsonResponse({
         candidates: [{ content: { role: 'model', parts: [{ text: 'done' }] } }],
