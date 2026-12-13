@@ -642,10 +642,10 @@ async def test_specific_service(service_url: str = Query(...)):
             "headers": dict(response.headers),
             "body_preview": response.text[:500] if response.text else None,
         }
-    except Exception as e:
+    except Exception:
         return {
             "success": False,
             "url": service_url,
-            "error": str(e),
+            "error": "Service test request failed",
             "response_time_ms": round((datetime.now() - start_time).total_seconds() * 1000, 2),
         }

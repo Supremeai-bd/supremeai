@@ -547,7 +547,7 @@ def cmd_self_test() -> int:
     # Leak fixtures are ASSEMBLED AT RUNTIME so that this guard's own source
     # never contains a contiguous, matchable leak shape — the guard must be
     # able to scan itself (--check includes this very file, fail-closed).
-    vault_leak = "VAULT_" + 'TOKEN = "sample"\n'  # value kept short so this
+    vault_leak = "".join(["VAULT_", "TOKEN", ' = "sample"', "\n"])  # value kept short so this
     # source line cannot trip generic secret scanners (gitleaks); the guard's
     # own rule fires on NAME + any concrete non-placeholder value.
     pem_header = "-----BEGIN RSA " + "PRIVATE KEY-----\n"

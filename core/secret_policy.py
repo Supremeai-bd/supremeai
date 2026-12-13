@@ -47,10 +47,8 @@ def resolve_jwt_secret_env() -> str:
     legacy = os.getenv(JWT_SECRET_DEPRECATED_ENV, "")
     if legacy.strip():
         _logger.warning(
-            "Env var %s is a deprecated alias for %s — update the deployment "
-            "environment to use the canonical name (Issue #567 / BE-16).",
-            JWT_SECRET_DEPRECATED_ENV,
-            JWT_SECRET_ENV,
+            "Deprecated JWT secret env alias detected — update the deployment "
+            "environment to use SUPREMEAI_JWT_SECRET (Issue #567 / BE-16)."
         )
         return legacy
     fallback = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
