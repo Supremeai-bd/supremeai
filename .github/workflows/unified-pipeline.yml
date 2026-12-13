@@ -447,7 +447,7 @@ jobs:
     # বাংলা: main/nightly ops: production liveness, deployment-config SSOT drift, public endpoint sync, log cleanup — `_ci-ops-sync.yml`-এ (reusable, একই রান)।
     # Main-only: PR has its own verification gates; ops sync/housekeeping runs post-merge/schedule.
     needs: [resolve-execution-tier]
-    if: ${{ !cancelled() && needs.resolve-execution-tier.outputs.is_pr != 'true' }}
+    if: ${{ !cancelled() && needs.resolve-execution-tier.result == 'success' && needs.resolve-execution-tier.outputs.is_pr != 'true' }}
     uses: ./.github/workflows/_ci-ops-sync.yml
     permissions:
       contents: read
@@ -2267,7 +2267,7 @@ jobs:
     name: "SLE Receipt (measurement)"
     # বাংলা: per-run/job SLE ledger receipt (measurement only). Required check নয়, merge/path প্রভাব নেই।
     # Main/schedule only: PR already has full verification gates; avoid per-PR runtime/noise.
-    if: always() && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && needs.resolve-execution-tier.outputs.is_pr != 'true'
+    if: always() && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && needs.resolve-execution-tier.result == 'success' && needs.resolve-execution-tier.result == 'success' && needs.resolve-execution-tier.outputs.is_pr != 'true'
     continue-on-error: true
     needs: [resolve-execution-tier]
     runs-on: ubuntu-24.04
@@ -2664,7 +2664,7 @@ jobs:
     name: "CI · Mirror & cross-repo sync"
     # বাংলা: public mirror, cross-repo patch Auto-PR, architecture gap report, collective AI knowledge exchange — `_ci-mirror-sync.yml`-এ (reusable, একই রান)।
     # Main-only: PR has its own verification gates; mirror/sync housekeeping runs post-merge.
-    if: needs.resolve-execution-tier.outputs.is_pr != 'true'
+    if: needs.resolve-execution-tier.result == 'success' && needs.resolve-execution-tier.outputs.is_pr != 'true'
     needs: [resolve-execution-tier]
     uses: ./.github/workflows/_ci-mirror-sync.yml
     permissions:
