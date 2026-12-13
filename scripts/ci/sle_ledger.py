@@ -134,6 +134,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--repo-visibility", default="private", choices=["private", "public"])
     p.add_argument("--out", help="Optional output JSON path.")
     p.add_argument("--run-id", default="")
+    p.add_argument("--run-attempt", default="")
     p.add_argument("--pr-number", default="")
     p.add_argument("--is-pr", default="")
     p.add_argument("--queue-eligible", default="")
@@ -145,6 +146,7 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("jobs-json must be a JSON array or an object with 'jobs'")
     meta = {
         "run_id": args.run_id,
+        "run_attempt": args.run_attempt,
         "pr_number": args.pr_number,
         "is_pr": args.is_pr,
         "queue_eligible": args.queue_eligible,

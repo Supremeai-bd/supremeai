@@ -21,8 +21,7 @@ on:
       - unlabeled
       - closed
       - reopened
-      - assigned
-      - unassigned
+      # assigned/unassigned removed: noisy burst events with low mirror value.
   issue_comment:
     types:
       - created
