@@ -21,10 +21,12 @@ HEAD = "a" * 40
 
 
 class Api:
-    def __init__(self, labels=(), refuse=False):
+    def __init__(self, labels=(), refuse=False, open_pulls=None, workflow_runs=None):
         self.pr = {"state": "open", "draft": False, "labels": [{"name": n} for n in labels],
                    "head": {"sha": HEAD, "ref": "feature/x", "repo": {"full_name": REPO}}}
         self.refuse, self.writes, self.reads = refuse, [], []
+        self.open_pulls = open_pulls if open_pulls is not None else [self.pr]
+        self.workflow_runs = workflow_runs or []
 
     def __call__(self, *args, payload=None, check=True):
         if args[0] == "-X":
@@ -33,6 +35,10 @@ class Api:
         self.reads.append(args[0])
         if args[0].endswith("/pulls/7"):
             return self.pr
+        if "/pulls?" in args[0] and "state=open" in args[0]:
+            return self.open_pulls
+        if "/runs?" in args[0]:
+            return {"workflow_runs": self.workflow_runs}
         raise AssertionError(args)
 
 
@@ -129,6 +135,29 @@ def test_other_events_neither_clear_labels_nor_use_recovery(action, _recovery):
 def test_kill_switch_drops_the_parallel_rank2_lane():
     _, _, run = _triage(verdict=0, parallel=False)
     assert "--parallel-ci" not in run.cmds[-1]
+
+
+def test_opened_pr_is_blocked_when_another_pr_has_any_rank():
+    api = Api(open_pulls=[
+        {"number": 7, "labels": []},
+        {"number": 99, "labels": [{"name": "queue:rank-1"}]},
+    ])
+    result, _, run = _triage("opened", verdict=0, api=api)
+    assert result["action"] == "blocked"
+    assert result["reason"] == "blocked_by_ranked_pr"
+    assert result["blocker"] == 99
+    assert run.cmds == []
+    assert api.writes == []
+
+
+def test_opened_pr_proceeds_when_no_other_pr_has_rank():
+    api = Api(open_pulls=[
+        {"number": 7, "labels": []},
+        {"number": 99, "labels": [{"name": "hold:ci-failed"}]},
+    ])
+    result, api, run = _triage("opened", verdict=0, api=api)
+    assert result["action"] == "dispatched"
+    assert result["reason"] == "rank1"
 
 
 def test_moved_head_is_never_dispatched():
