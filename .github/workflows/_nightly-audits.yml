@@ -125,10 +125,24 @@ jobs:
         id: parity_sentinel
         shell: powershell
         run: |
+          # বাংলা (#2277-A5): sentinel exit 3 দেয় যখন frontend উৎস পাওয়া যায়নি
+          # ("not measured")। আগে ওই অবস্থাতেই গেট সবুজ হত — অথচ এই রেপোতে
+          # frontend UI (`.tsx`) = ০, তাই দীর্ঘদিন কিছুই মাপা হচ্ছিল না।
+          # এখন 3 কে স্পষ্ট ব্যর্থতা ধরি, কিন্তু `clean`/`drift` থেকে আলাদা বার্তা
+          # দিই যাতে কেউ "ডিরেক্টরি বদলালেই ঠিক হবে" ভেবে ভুল না করে।
           python scripts/ops/feature_parity_sentinel.py `
             --baseline scripts/ops/feature_parity_baseline.json `
             --json ci-reports/feature-parity-report.json `
             --markdown ci-reports/feature-parity-report.md
+          $sentinelExit = $LASTEXITCODE
+          if ($sentinelExit -eq 3) {
+            Write-Error ("Feature Parity Sentinel did not measure: no frontend sources " +
+              "in this checkout. 'No drift' would be a false green. Point " +
+              "FE_PARITY_ROOT at the real UI tree (public frontend checkout) or " +
+              "move this arm to a lane that has it (#2277-A5).")
+            exit 3
+          }
+          exit $sentinelExit
 
       - name: Install Vulnerability Scanner Deps
         id: scanner_setup
