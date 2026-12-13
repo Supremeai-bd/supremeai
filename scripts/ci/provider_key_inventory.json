@@ -130,7 +130,7 @@
       "chokepoint": false
     },
     {
-      "path": "core/config_fields.py",
+      "path": "core/configuration/config_fields.py",
       "role": "read",
       "providers": [
         "deepseek",
@@ -145,7 +145,7 @@
       "chokepoint": false
     },
     {
-      "path": "core/config_validator.py",
+      "path": "core/configuration/config_validator.py",
       "role": "config",
       "providers": [
         "gemini",
@@ -1006,7 +1006,7 @@
     "core/api/routes/admin_dashboard/endpoints_metrics.py",
     "core/api/routes/kaggle.py",
     "core/brain/model_router.py",
-    "core/config_fields.py",
+    "core/configuration/config_fields.py",
     "core/engine/self_reflection.py",
     "core/health/comprehensive_check.py",
     "core/resilience/auto_remediation.py",

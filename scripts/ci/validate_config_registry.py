@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from config_classification_locator import config_dir
+from config_classification_locator import config_dir, repo_root
 
 ROOT = Path(__file__).resolve().parents[2]
 # Shared locator: see scripts/ci/config_classification_locator.py (the guard
@@ -73,11 +73,13 @@ def load_registry():
 
     module_name = "supremeai_config_classification"
     # The metadata table lives in core/config_specs_data.py since the split, so
-    # config_classification.py does `from core.config_specs_data import ...`.
+    # config_classification.py does `from core.configuration.config_specs_data import ...`.
     # Loading the file by path alone does not make `core` importable -- put the
     # repo root on sys.path first, or the load fails with
     # "ModuleNotFoundError: No module named 'core'".
-    _root = str(CLASSIFICATION.parent.parent)
+    # #2199: the module now lives in core/configuration/, so `parent.parent` is
+    # no longer the repo root — ask the locator instead of guessing depth.
+    _root = str(repo_root())
     if _root not in sys.path:
         sys.path.insert(0, _root)
     spec = importlib.util.spec_from_file_location(module_name, CLASSIFICATION)

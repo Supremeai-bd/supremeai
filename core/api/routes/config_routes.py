@@ -6,7 +6,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response
 # আগে এই module-এ duplicate local function ছিল —
 # তার ফলে test এ dependency_overrides কাজ করত না।
 from api.routes.admin_dashboard import require_admin_token
-from core.deployment_fallback_defaults import BACKEND_URL_DEFAULT
+from core.configuration.deployment_fallback_defaults import BACKEND_URL_DEFAULT
 from core.monitoring.logging_config import logger
 from core.services.config_errors import (
     ConfigBackendUnavailable,
@@ -123,7 +123,7 @@ async def get_config_validation_report(admin: str = Depends(require_admin_token)
     suggestion যায় (No Silent Failure)। রুটের আগে ডিক্লেয়ার করা বাধ্যতামূলক,
     নইলে /{key} পাথ এটাকে গিলে ফেলে।
     """
-    from core.config_validation import build_config_validation_report
+    from core.configuration.config_validation import build_config_validation_report
 
     return build_config_validation_report().model_dump()
 

@@ -2,7 +2,7 @@
 
 Issue #542 (BE-10): the JWT secret minimum length previously disagreed
 across validators — ``core/config_secrets.py`` required >= 64 bytes when
-the secret is first accessed, ``core/config_validator.py`` enforced only a
+the secret is first accessed, ``core/configuration/config_validator.py`` enforced only a
 32-char floor at boot, and ``core/env_validator.py`` had no length check
 at all. Boot-time fail-fast therefore used the weakest 32-char floor, so a
 40-char secret passed startup validation but raised ``RuntimeError``
@@ -47,10 +47,8 @@ def resolve_jwt_secret_env() -> str:
     legacy = os.getenv(JWT_SECRET_DEPRECATED_ENV, "")
     if legacy.strip():
         _logger.warning(
-            "Env var %s is a deprecated alias for %s — update the deployment "
-            "environment to use the canonical name (Issue #567 / BE-16).",
-            JWT_SECRET_DEPRECATED_ENV,
-            JWT_SECRET_ENV,
+            "Deprecated JWT secret env alias detected — update the deployment "
+            "environment to use SUPREMEAI_JWT_SECRET (Issue #567 / BE-16)."
         )
         return legacy
     fallback = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")

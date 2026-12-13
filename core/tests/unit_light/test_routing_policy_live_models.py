@@ -64,7 +64,7 @@ def test_env_example_gemini_model_is_served():
 
 
 def test_deprecated_gemini_env_remapped_to_flash_lite():
-    from core.config_validation import SettingsValidationMixin
+    from core.configuration.config_validation import SettingsValidationMixin
 
     for stale in ("gemini-2.5-flash", "gemini/gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash", ""):
         assert (

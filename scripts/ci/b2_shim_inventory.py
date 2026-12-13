@@ -32,6 +32,11 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+try:
+    from inventory_provenance import collect_provenance
+except ModuleNotFoundError:
+    from scripts.ci.inventory_provenance import collect_provenance
+
 REPO = Path(__file__).resolve().parents[2]
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", ".mypy_cache",
              ".pytest_cache", ".ruff_cache", "build", "dist", ".tox", ".nox"}
@@ -48,6 +53,17 @@ SELF_DECLARING = re.compile(
     r"deprecated\s+shim|shim\s*:)",
     re.IGNORECASE,
 )
+
+
+def _provenance(root: Path | None = None) -> dict:
+    """#2120: SHA provenance + execution-time freshness stamp.
+
+    একটি inventory-র সংখ্যা তখনই ভরসাযোগ্য যখন প্রমাণ থাকে কোন commit/tree-এ
+    মাপা হলো এবং কখন মাপা হলো — পুরনো inventory কখনোই deletion decision
+    নিতে পারবে না। Best-effort: git না থাকলেও টুল ক্র্যাশ করবে না, ঘাটতি স্পষ্ট
+    থাকবে (null ফিল্ড)। Shared impl: scripts/ci/inventory_provenance.py
+    """
+    return collect_provenance(root or REPO)
 
 
 def rel(path: Path) -> str:
@@ -261,9 +277,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.max_refs is not None:
         shims = [s for s in shims if s.refs <= args.max_refs]
 
+    # #2120: প্রতিটি রান তার নিজের SHA provenance + execution-time freshness
+    # বহন করবে। JSON stdout shape অপরিবর্তিত (bare list — existing consumer
+    # pin) — provenance যায় stderr-এ (machine-readable, আলাদা স্ট্রিম)।
+    provenance = _provenance()
     if args.json:
+        print(json.dumps(provenance), file=sys.stderr)
         print(json.dumps([s.as_dict() for s in shims], indent=2))
     else:
+        print(f"PROVENANCE {json.dumps(provenance, ensure_ascii=False)}")
         buckets: dict[str, int] = {}
         for s in shims:
             key = "0 refs" if s.refs == 0 else "1 ref" if s.refs == 1 else "2 refs" if s.refs == 2 else ">2 refs"

@@ -17,6 +17,7 @@ python scripts/quality/find_dead_code.py
 `vulture = "^2.3"`
 """
 
+import json
 import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
@@ -45,9 +46,40 @@ EXCLUDE_PATTERNS = [
     "*/alembic/*", # Alembic মাইগ্রেশন ফাইলগুলো সাধারণত সরাসরি কল করা হয় না
 ]
 
+def _load_collect_provenance():
+    """Shared provenance impl loader (#2120) — no sys.path mutation."""
+    try:
+        from scripts.ci.inventory_provenance import collect_provenance
+        return collect_provenance
+    except ModuleNotFoundError:
+        import importlib.util as _ilu
+        _p = Path(__file__).resolve().parents[1] / "ci" / "inventory_provenance.py"
+        _s = _ilu.spec_from_file_location("inventory_provenance", _p)
+        if _s is None or _s.loader is None:
+            raise
+        _m = _ilu.module_from_spec(_s)
+        _s.loader.exec_module(_m)
+        return _m.collect_provenance
+
+
+collect_provenance = _load_collect_provenance()
+
+
+def _provenance(root: Path | None = None) -> dict:
+    """#2120: SHA provenance + execution-time freshness stamp (best-effort)।
+
+    vulture চলার আগেই প্রিন্ট হয় — vulture ইনস্টল না থাকলেও প্রমাণ থাকে
+    কোন commit/tree-এ, কখন স্ক্যান চেষ্টা হলো। git না থাকলে null ফিল্ড,
+    কোনো ক্র্যাশ নেই। Shared impl: scripts/ci/inventory_provenance.py
+    """
+    return collect_provenance(root or PROJECT_ROOT)
+
+
 def main():
     """মূল ফাংশন যা Vulture ব্যবহার করে অব্যবহৃত কোড খুঁজে বের করে।"""
 
+    # #2120: provenance হেডার সবসময় প্রথম লাইনে — freshness প্রমাণ সহ
+    print(f"PROVENANCE {json.dumps(_provenance(), ensure_ascii=False)}")
     print("🦅 SupremeAI Dead Code Detector শুরু হচ্ছে...")
     print(f"🎯 স্ক্যান করার পাথ: {[str(p.relative_to(PROJECT_ROOT)) for p in SCAN_PATHS]}")
     print(f"⚙️ সর্বনিম্ন কনফিডেন্স: {MIN_CONFIDENCE}%\n")

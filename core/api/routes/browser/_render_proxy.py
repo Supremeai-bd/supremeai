@@ -13,7 +13,7 @@ import time
 
 from fastapi import APIRouter, HTTPException, Response
 
-from core.config_parsers import parse_origin_list
+from core.configuration.config_parsers import parse_origin_list
 from core.monitoring.logging_config import logger
 from core.security.protection.safe_http import (
     BlockedDestinationError,
