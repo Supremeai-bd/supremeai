@@ -12,6 +12,8 @@
  * (কোন env নেই), "কোনো কী নেই" বলে ভুল লাল দেখায় না।
  */
 
+import { fetchWithTimeout } from './edgeRuntime';
+
 export type ProbeStatus = 'healthy' | 'degraded' | 'unhealthy' | 'untested';
 
 export interface ProviderDefinition {
@@ -222,15 +224,10 @@ async function fetchJson(
   init: RequestInit,
   timeoutMs: number
 ): Promise<{ ok: boolean; status: number; data: Record<string, unknown> | null }> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetchImpl(url, { ...init, signal: controller.signal });
-    const data = await res.json().catch(() => null);
-    return { ok: res.ok, status: res.status, data };
-  } finally {
-    clearTimeout(timer);
-  }
+  // বাংলা মন্তব্য (#2226 B1): SSOT fetchWithTimeout।
+  const res = await fetchWithTimeout(url, init, timeoutMs, fetchImpl);
+  const data = await res.json().catch(() => null);
+  return { ok: res.ok, status: res.status, data };
 }
 
 export async function readInfisicalSecrets(
@@ -466,10 +463,9 @@ export async function probeProviderKey(
   }
   const { url, headers } = def.probe(key.trim());
   const started = Date.now();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetchImpl(url, { method: 'GET', headers, signal: controller.signal });
+    // বাংলা মন্তব্য (#2226 B1): SSOT fetchWithTimeout।
+    const res = await fetchWithTimeout(url, { method: 'GET', headers }, timeoutMs, fetchImpl);
     const latencyMs = Math.max(1, Date.now() - started);
     if (res.ok) {
       return {
@@ -521,8 +517,6 @@ export async function probeProviderKey(
         : `Network error reaching provider (${detail})`,
       checkedAt,
     };
-  } finally {
-    clearTimeout(timer);
   }
 }
 

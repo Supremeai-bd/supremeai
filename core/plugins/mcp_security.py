@@ -4,7 +4,24 @@ import os
 import socket
 from urllib.parse import urlparse
 
+from core.security.contract_loader import load_contract_json
+
 logger = logging.getLogger(__name__)
+
+_NETWORK_POLICY_CACHE: dict | None = None
+
+
+def load_network_policy() -> dict:
+    """বাংলা মন্তব্য (#2226 A4/A7): canonical network-boundary contract পড়া।
+
+    `packages/contracts/network-policy.json` — একটাই সত্য-সূত্র; edge (TS) ও
+    অন্য Python reader (`gateway.service.url_open`) একই JSON ব্যবহার করে।
+    একবার লোড করে cache করা হয় (প্রথম কলে, import-সময় I/O নয়)।
+    """
+    global _NETWORK_POLICY_CACHE
+    if _NETWORK_POLICY_CACHE is None:
+        _NETWORK_POLICY_CACHE = load_contract_json("network-policy.json")
+    return _NETWORK_POLICY_CACHE
 
 
 class MCPSecurityGuard:
@@ -36,8 +53,10 @@ class MCPSecurityGuard:
         try:
             parsed = urlparse(url)
 
-            # Enforce scheme
-            if enforce_https and parsed.scheme != "https":
+            policy = load_network_policy()["trustedHost"]
+
+            # Enforce scheme (contract `trustedHost.requireHttps` + caller override)
+            if enforce_https and policy.get("requireHttps", True) and parsed.scheme != "https":
                 logger.warning(f"MCP Security: Denied non-HTTPS URL {url}")
                 return False
 
@@ -48,8 +67,18 @@ class MCPSecurityGuard:
             hostname = parsed.hostname
             if not hostname or parsed.username or parsed.password:
                 return False
-            if parsed.port is not None and parsed.port not in {80, 443}:
+            allowed_ports = set(policy.get("allowedPorts") or [80, 443])
+            if parsed.port is not None and parsed.port not in allowed_ports:
                 logger.warning("MCP Security: Denied non-standard port for %s", hostname)
+                return False
+
+            # বাংলা মন্তব্য (#2226 A4): contract-এর restricted নাম/suffix — DNS আগেই
+            # না করে সরাসরি আটকাও (edge `isRestrictedEdgeHost`-এর সমতুল্য অংশ)।
+            host_l = hostname.lower().rstrip(".")
+            if host_l in set(policy.get("restrictedNames") or []) or any(
+                host_l.endswith(suffix) for suffix in (policy.get("restrictedSuffixes") or [])
+            ):
+                logger.warning("MCP Security: Denied restricted hostname %s", hostname)
                 return False
 
             # Resolve every address so DNS rebinding cannot hide a private target.

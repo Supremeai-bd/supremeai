@@ -1,5 +1,18 @@
 # রিট্রাই হ্যান্ডলার ডকুমেন্টেশন (Retry Handler Documentation)
 
+## বর্তমান অবস্থা (সত্য অবস্থা — #2226 C3 R1)
+
+- **SSOT:** `core.resilience.retry_handler` (`retry_handler`, `retry_with_budget`) —
+  `core/tests/core/test_core_retry_handler.py` দিয়ে টেস্টেড (sync/async, backoff, callbacks)।
+- **ব্যবহার:** এখনও **কোনো prod importer নেই** (২০২৬-12-12 census) — পুরনো ডক-উদাহরণ
+  ছাড়া কেউ import করে না। তাই এই ডকের পুরনো `backend.core.retry_handler` পাথগুলো
+  ভুল ছিল; এখন সঠিক পাথ দেওয়া আছে।
+- **Ratchet:** `tests/test_no_new_handrolled_retry.py` — snapshot-এর বাইরে নতুন
+  prod ফাইলে hand-rolled retry loop (`for attempt in range` / `while True`+sleep)
+  যোগ হলে CI fail হয়; নতুন কোডে এই decorator ব্যবহার করতে হবে।
+- **Migration:** বিদ্যমান ~৮০টি hand-rolled লুপ এখনই রূপান্তর করা হবে না —
+  প্রতিটি characterization ছাড়া; wave-ভিত্তিক (≤১০ ফাইল/PR, #2073-স্টাইল)।
+
 ## ওভারভিউ
 
 রিট্রাই হ্যান্ডলার হল একটি পাওয়ারফুল ডেকোরেটর যা অস্থায়ী ব্যর্থতা থেকে সুষ্ঠুভাবে রিকভার করতে সাহায্য করে। এটি এক্সপোনেনশিয়াল ব্যাকঅফ, জিটার, এবং রিট্রাই বাজেট ম্যানেজমেন্ট সাপোর্ট করে।
@@ -17,7 +30,7 @@
 ### বেসিক ব্যবহার
 
 ```python
-from backend.core.retry_handler import retry_handler
+from core.resilience.retry_handler import retry_handler
 
 
 @retry_handler(max_retries=3, delay=1.0, backoff=2.0)
@@ -58,7 +71,7 @@ async def my_function():
 ### রিট্রাই বাজেট সহ ব্যবহার
 
 ```python
-from backend.core.retry_handler import retry_with_budget
+from core.resilience.retry_handler import retry_with_budget
 
 
 @retry_with_budget(max_retries=2, delay=0.3, backoff=1.5)

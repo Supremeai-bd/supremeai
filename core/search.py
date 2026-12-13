@@ -14,10 +14,10 @@ from __future__ import annotations
 
 import importlib.util
 import os
-import time
 from typing import Any
 
 from core.monitoring.logging_config import logger
+from core.resilience.retry_handler import retry_handler
 
 
 def _ddgs_client():
@@ -103,20 +103,30 @@ def _ddgs_search(query: str, max_results: int) -> list[dict[str, Any]]:
     বাংলা মন্তব্য: লাইভ টেস্টে দেখা গেছে DDG ব্যাকএন্ড মাঝেমধ্যে শুধু timeout/rate-limit-এ
     একবার ব্যর্থ হয় — তাই exception-এ ছোট ব্যাকঅফ সহ সর্বোচ্চ ৩ চেষ্টা;
     বৈধ খালি ফল আর অকারণে retry করা হয় না।
+    (#2226 C3 wave-1: হাতে-লেখা লুপ → SSOT retry_handler; delay 0.5, backoff 2.0,
+    jitter বন্ধ = আগের ঠিক 0.5s/1.0s ঘণ্টা-কাঠামো, exhaust হলে [] — আগের মতোই।)
     """
     client = _ddgs_client()
     if client is None:
         return []
-    for attempt in range(3):
-        try:
-            # An empty result is a valid answer, not a reason to multiply calls.
-            return client.text(query, max_results=max_results) or []
-        except Exception as exc:
-            if attempt == 2:
-                logger.warning(f"[search] DDGS search failed after retries: {type(exc).__name__}")
-                return []
-            time.sleep(0.5 * (attempt + 1))
-    return []
+
+    @retry_handler(
+        max_retries=2,
+        delay=0.5,
+        backoff=2.0,
+        use_jitter=False,
+        on_max_retries_callback=lambda exc: logger.warning(
+            f"[search] DDGS search failed after retries: {type(exc).__name__}"
+        ),
+    )
+    def _attempt() -> list[dict[str, Any]]:
+        # An empty result is a valid answer, not a reason to multiply calls.
+        return client.text(query, max_results=max_results) or []
+
+    try:
+        return _attempt()
+    except Exception:
+        return []
 
 
 

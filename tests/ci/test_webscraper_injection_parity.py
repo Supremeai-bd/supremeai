@@ -49,9 +49,11 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 
+# বাংলা মন্তব্য (#2226 D3): `core/services/scraper/web_scraper.py` এখন re-export
+# shim (canonical = browser/web_scraper.py) — তাই "real implementation" তালিকা থেকে
+# সরানো হয়েছে; shim-এর জন্য নিচে identity টেস্ট আছে (একটাই body = drift অসম্ভব)।
 REAL_IMPLEMENTATIONS = [
     "browser/web_scraper.py",
-    "core/services/scraper/web_scraper.py",
     "core/tools/browser/web_scraper.py",
 ]
 
@@ -124,24 +126,19 @@ def test_the_fallback_stub_name_is_required_not_accidental():
 
 @pytest.mark.tier1
 def test_the_two_fallback_chain_members_keep_the_same_fetch_page_contract():
-    """browser/web_scraper.py and core/services/scraper/web_scraper.py are
-    substituted for each other by import fallback — browser/main.py and
-    browser/browser_agent.py try one, then the other, then the stub above,
-    and call `.fetch_page(url)` on whichever import succeeded. Their class
-    bodies must therefore stay behaviourally identical, not just same-named.
+    """browser/main.py ও browser/browser_agent.py দুই path-ই একই নামের
+    WebScraper পায় — #2226 D3 unify-এর পর core copy শুধু re-export shim, তাই
+    byte-identical body নয়, **object identity** দিয়ে যাচাই হয় (আরও কড়া)।
     """
-    def class_body(rel: str) -> str:
-        src = _source(rel)
-        i = src.index("class WebScraper:")
-        return src[i:]
+    import importlib
 
-    a = class_body("browser/web_scraper.py")
-    b = class_body("core/services/scraper/web_scraper.py")
-    assert a == b, (
-        "browser/web_scraper.py and core/services/scraper/web_scraper.py are "
-        "swapped for each other by import fallback and must have byte-identical "
-        "WebScraper class bodies — they just diverged again"
+    canonical = importlib.import_module("browser.web_scraper")
+    embedded = importlib.import_module("core.services.scraper.web_scraper")
+    assert embedded.WebScraper is canonical.WebScraper, (
+        "core/services/scraper/web_scraper.py must re-export the canonical "
+        "browser/web_scraper.py class — a second body means drift can return"
     )
+    assert embedded._is_safe_to_fetch is canonical._is_safe_to_fetch
 
 
 @pytest.mark.tier1
@@ -184,10 +181,26 @@ def test_shared_summary_reports_every_field_and_logs_only_on_injection():
 # which core.monitoring's logger does not implement (AttributeError on every
 # successful extraction). Synced to the standalone copy's behavior.
 
+# বাংলা মন্তব্য (#2226 D2): core copy এখন re-export shim — source assertions
+# শুধু canonical (browser/) ও নিচের shim identity টেস্টে।
 BROWSER_AGENT_PAIR = [
     "browser/browser_agent.py",
-    "core/services/scraper/browser_agent.py",
 ]
+
+
+@pytest.mark.tier1
+def test_embedded_browser_agent_is_a_reexport_shim():
+    """#2226 D2: `core/services/scraper/browser_agent.py` দ্বিতীয় body নয় —
+    canonical `browser/browser_agent.py` থেকে re-export। দ্বিতীয় body থাকলে
+    উপরের source assertions দুটো পাশেই চলত হতো, drift আবার সম্ভব হতো।"""
+    import importlib
+
+    canonical = importlib.import_module("browser.browser_agent")
+    embedded = importlib.import_module("core.services.scraper.browser_agent")
+    assert embedded.BrowserAgent is canonical.BrowserAgent
+    assert embedded.BrowseRequest is canonical.BrowseRequest
+    src = _source("core/services/scraper/browser_agent.py")
+    assert "from browser.browser_agent import" in src
 
 
 @pytest.mark.tier1
@@ -232,20 +245,16 @@ def test_every_browser_agent_screens_the_playwright_content_path(rel):
 
 @pytest.mark.tier1
 def test_the_browser_agent_pair_keeps_the_same_class_contract():
-    """The two BrowserAgent copies are swapped for each other by import
-    fallback (browser/main.py, scraper microservice) and must have
-    byte-identical class bodies — they just diverged again (#511/#1665)."""
-    def class_body(rel: str) -> str:
-        src = _source(rel)
-        return src[src.index("class BrowserAgent:"):]
+    """#2226 D2 unify-এর পর: একটাই BrowserAgent body (browser/) — core copy
+    re-export shim, তাই identity দিয়ে যাচাই (আগের byte-equality চেকের কড়া সংস্করণ)।"""
+    import importlib
 
-    a = class_body(BROWSER_AGENT_PAIR[0])
-    b = class_body(BROWSER_AGENT_PAIR[1])
-    assert a == b, (
-        "browser/browser_agent.py and core/services/scraper/browser_agent.py "
-        "are swapped for each other by import fallback and must have "
-        "byte-identical BrowserAgent class bodies — they just diverged again"
-    )
+    canonical = importlib.import_module("browser.browser_agent")
+    embedded = importlib.import_module("core.services.scraper.browser_agent")
+    assert embedded.BrowserAgent is canonical.BrowserAgent
+
+    src = _source(BROWSER_AGENT_PAIR[0])
+    a = src[src.index("class BrowserAgent:"):]
     # No method may rely on a logger API the embedded surface's logger lacks
     # (the old logger.success AttributeError class).
     assert ".success(" not in a, "BrowserAgent calls an API core.monitoring's logger does not implement"

@@ -11,7 +11,7 @@
  * তাই আলাদা করে কিছু সেট করতে হয় না। টোকেন কখনো ব্রাউজারে বা রেসপন্সে যায় না।
  */
 
-import { FALLBACK_UPSTREAM_ORIGIN } from './edgeRuntime';
+import { fetchWithTimeout, FALLBACK_UPSTREAM_ORIGIN } from './edgeRuntime';
 import { missingInfisicalEnv, readInfisicalSecrets } from './providerVault';
 
 type Env = Record<string, string | undefined> | undefined;
@@ -91,19 +91,22 @@ export async function callCoreAdmin(
   const { token } = await resolveCoreServiceToken(env, fetchImpl);
   if (!token) return { ok: false, status: 503, reason: 'not-linked' };
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   try {
-    const res = await fetchImpl(`${resolveCoreOrigin(env)}${path}`, {
-      method,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/json',
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    // বাংলা মন্তব্য (#2226 B1): SSOT fetchWithTimeout।
+    const res = await fetchWithTimeout(
+      `${resolveCoreOrigin(env)}${path}`,
+      {
+        method,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json',
+          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-      signal: controller.signal,
-    });
+      opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+      fetchImpl
+    );
     const data = await res.json().catch(() => null);
     if (res.ok) return { ok: true, status: res.status, data };
     if (res.status === 404 || res.status === 405) {
@@ -116,8 +119,6 @@ export async function callCoreAdmin(
     return { ok: false, status: res.status, reason: 'rejected', data };
   } catch {
     return { ok: false, status: 504, reason: 'unreachable' };
-  } finally {
-    clearTimeout(timer);
   }
 }
 

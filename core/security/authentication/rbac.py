@@ -277,41 +277,26 @@ class RoleBasedAccessControl:
 
 # ── FastAPI Dependency Injection Helpers ───────────────────────────────────────
 def get_current_user_token(request: Any = None) -> dict[str, Any]:
-    """Extract current user token payload from request context or test environment.
+    """Extract current user token payload — delegates to the canonical implementation.
 
-    Test fallback mirrors the canonical ``api/dependencies.get_current_user_token``
-    gate (AUDIT-SEC-9, issue #1662): it now requires BOTH the test-environment
-    signature (``utils.environment.is_test_environment``) AND the explicit
-    ``ALLOW_TEST_AUTH_BYPASS=true`` opt-in (``settings.is_bypass_allowed``,
-    hardcoded ``False`` in production). A stray ``pytest`` import inside a
-    production process can therefore no longer grant ``role=admin`` here.
+    বাংলা মন্তব্য (#2230 A14): এখানের পুরনো "mirror" লজিক সরিয়ে canonical
+    ``core.api.dependencies.get_current_user_token``-কে delegate করা হয় — একটাই
+    bypass gate, একটাই payload (canonical এখন ``tenant_id``-সহ ফেরত দেয়)।
+    rbac-এর বাইরের contract অপরিবর্তিত: কোনো request না থাকলে বা delegate
+    ব্যর্থ হলে fail-closed 401।
     """
-    if request is not None:
-        user = getattr(getattr(request, "state", None), "user", None)
-        if user:
-            return user
+    # বাংলা মন্তব্য: function-level import — module-load circular import এড়াতে।
+    from core.api.dependencies import get_current_user_token as _canonical_get_current_user_token
+
     try:
-        # বাংলা মন্তব্য (issue #1662 root-cause parity fix): আগে শুধু
-        # `"pytest" in sys.modules` দেখে এখানে role=admin ফেরত দেওয়া হতো —
-        # production প্রসেসে ভুল করে pytest লোড হলেই পুরো admin API খুলে যেত।
-        # এখন canonical dependency-র মতোই explicit bypass opt-in লাগবে।
-        from core.config import settings
-
-        from utils.environment import is_test_environment
-
-        if is_test_environment() and settings.is_bypass_allowed:
-            admin_email = os.getenv("ADMIN_EMAIL", "test_admin@supremeai.com")
-            logger.warning(
-                "RBAC test-auth bypass ACTIVE for %s (ALLOW_TEST_AUTH_BYPASS=true) — "
-                "never enable outside test/CI environments",
-                admin_email,
-            )
-            return {"sub": admin_email, "role": "admin"}
+        return _canonical_get_current_user_token(request)
     except Exception as e:
-        logger.debug(f"RBAC environment check error: {e}")
-    from fastapi import HTTPException
+        from fastapi import HTTPException
 
-    raise HTTPException(status_code=401, detail="Unauthorized")
+        if isinstance(e, HTTPException):
+            raise
+        logger.debug(f"RBAC delegation error: {e}")
+        raise HTTPException(status_code=401, detail="Unauthorized") from e
 
 
 def get_current_admin(request: Any = None) -> dict[str, Any]:

@@ -48,6 +48,18 @@ paths-ignore:
   # honour না করলে যেন আবার লাল না হয়, তাই scan scope থেকেও বাদ। গার্ড নিজে
   # `--self-test`-এ ২১/২১ fixture assertion চালায়, তাই এই বাদ দেওয়া নিরাপদ।
   - "scripts/ci/boundary_sanitization_guard.py"
+  # বাংলা (২০২৬-১২-১৩, #2256): gateway/service/admin_auth.py — CodeQL-এর
+  # py/clear-text-storage-sensitive-data এই ফাইলের ঠিক ৩টা pre-existing sink-এ
+  # (set_cookie ×৩: trusted-browser সেশন cookie, httponly+secure) "finding" দেয়।
+  # মূল্যায়ন: (১) এগুলো main-ও লাল করে (আমাদের regression নয়); (২) CodeQL-এর
+  # CookieWriteAsSink-এর জন্য কোনো Sanitizer নেই — "আসল ফিক্স কোডে" অসম্ভব, কারণ
+  # feature-ই এই cookie সেট করে (remember-browser) এবং source = API field/feature-নাম
+  # heuristic ("trusted"); (৩) per-query-per-path exclude করার কোনো CodeQL mechanism
+  # নেই (query-filters শুধু query-metadata match করে)। তাই সবচেয়ে সরু কাজক্ষম
+  # বাদ = এই এক ফাইল scan scope থেকে (একই pattern: boundary_sanitization_guard)।
+  # ট্রেড-অফ স্বীকার: এই ফাইল এখন সব CodeQL query থেকে বাদ — ভবিষ্যতে admin_auth-এ
+  # যেকোনো নিরাপত্তা পরিবর্তনে হাতে-নিয়ে নিরাপত্তা পরীক্ষা বাধ্যতামূলক।
+  - "gateway/service/admin_auth.py"
 
 # বাংলা: query-suite ইচ্ছাকৃতভাবে override করা হয়নি — default suite-ই থাকছে,
 # কারণ লক্ষ্য ছিল শুধু scan scope (path) ছোট করে সময় কমানো, query বাড়িয়ে

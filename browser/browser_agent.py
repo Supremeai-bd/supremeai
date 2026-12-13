@@ -20,16 +20,28 @@ except ImportError:
 
 from pydantic import BaseModel
 
+# বাংলা মন্তব্য (#2226 D2): canonical body এখানেই — monorepo-তে core
+# HumanBehaviorSimulators (আগে core copy-তে ছিল, drift ছিল), standalone-এ
+# runtime প্যাকেজ, তাও না হলে no-op stub (আগের মতোই fail-open)।
 try:
-    from runtime.human_behavior import HumanBehaviorSimulators
+    from core.human_behavior import HumanBehaviorSimulators  # monorepo layout
 except ImportError:
-    class HumanBehaviorSimulators:  # type: ignore[no-redef]
-        @staticmethod
-        async def apply_stealth_fingerprint(page: Any) -> None:
-            pass
+    try:
+        from runtime.human_behavior import HumanBehaviorSimulators  # standalone scraper
+    except ImportError:
+        class HumanBehaviorSimulators:  # type: ignore[no-redef]
+            @staticmethod
+            async def apply_stealth_fingerprint(page: Any) -> None:
+                pass
 
-logger = logging.getLogger("supremeai.browser")
+# বাংলা মন্তব্য (#2226 D2): monorepo-তে core structured logger, standalone-এ local।
+try:
+    from core.monitoring.logging_config import logger  # monorepo layout
+except ImportError:
+    logger = logging.getLogger("supremeai.browser")
 
+# বাংলা মন্তব্য (#2226 D2): এটি canonical browser_agent — `core/services/scraper/browser_agent.py`
+# এখন শুধু এখান থেকে re-export করে (shim); দুই import path অক্ষুণ্ণ।
 # বাংলা মন্তব্য: Dual-path import — standalone scraper-এ top-level `security`/\n# `web_scraper`, backend-এ embedded হলে `services.scraper.*`। Scraper-এর নিজস্ব\n# self-contained security.py ব্যবহার হয় (core.security টানে না — SSRF-minimal)।
 try:
     from security import (  # standalone scraper microservice

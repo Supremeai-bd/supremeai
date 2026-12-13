@@ -17,10 +17,18 @@ from urllib.parse import urljoin
 import httpx
 from bs4 import BeautifulSoup
 
-import logging
-logger = logging.getLogger('supremeai.scraper')
+# বাংলা মন্তব্য (#2226 D3): canonical body এখানেই (browser/) — monorepo-তে core
+# structured logger, standalone-এ local logger (দুই deployment-ই একই ফাইল পড়ে)।
+try:
+    from core.monitoring.logging_config import logger  # monorepo layout
+except ImportError:
+    import logging
 
-# বাংলা মন্তব্য: Dual-path import — standalone scraper service-এ `security`
+    logger = logging.getLogger('supremeai.scraper')
+
+# বাংলা মন্তব্য (#2226 D3): এটি canonical web_scraper — `core/services/scraper/web_scraper.py`
+# এখন শুধু এখান থেকে re-export করে (shim); দুই import path অক্ষুণ্ণ।
+# Dual-path import — standalone scraper service-এ `security`
 # top-level (conftest sys.path), backend এর ভিতরে embedded হলে
 # `services.scraper.security`।
 try:

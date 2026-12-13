@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 import os
+import ipaddress
 import re
 import threading
 from typing import Any
@@ -64,12 +65,42 @@ def extract_url(messages: list[Any]) -> str | None:
 
 
 def _looks_internal(host: str) -> bool:
-    host = host.lower()
-    if host in {"localhost", "0.0.0.0"} or host.endswith((".local", ".internal")):
+    """বাংলা মন্তব্য (#2226 A4): canonical contract + stdlib IP classifier।
+
+    আগে ৪টি IPv4 regex ছিল (IPv6/CGNAT/hex-literal বাদ) — এখন
+    `network-policy.json`-এর restricted নাম/suffix + `ipaddress` stdlib
+    (edge `ipClassifier.ts`-এর আচরণ-সমতুল্য); সংখ্যাময়/hex-দেখা অবৈধ
+    IPv4 literal fail-closed।
+    """
+    from core.plugins.mcp_security import load_network_policy
+
+    policy = load_network_policy()["trustedHost"]
+    normalized = host.lower().rstrip(".")
+    if normalized in set(policy.get("restrictedNames") or []) or any(
+        normalized.endswith(suffix) for suffix in (policy.get("restrictedSuffixes") or [])
+    ):
         return True
-    if re.fullmatch(r"127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|169\.254\.\d+\.\d+", host):
+    try:
+        ip = ipaddress.ip_address(normalized.split("%")[0])
+        # `not is_global` = অ-পাবলিক (CGNAT 100.64/10 সহ) — edge ipClassifier-এর
+        # "private/reserved" আচরণের সমতুল্য অংশ; explicit ফ্ল্যাগগুলো স্পষ্টতার জন্য।
+        return bool(
+            ip.is_private
+            or ip.is_loopback
+            or ip.is_reserved
+            or ip.is_multicast
+            or ip.is_link_local
+            or ip.is_unspecified
+            or not ip.is_global
+        )
+    except ValueError:
+        pass
+    labels = normalized.split(".")
+    if 1 <= len(labels) <= 4 and all(
+        re.fullmatch(r"(0x[0-9a-f]+|\d+)", label, re.IGNORECASE) for label in labels
+    ):
         return True
-    return bool(re.fullmatch(r"172\.(1[6-9]|2\d|3[01])\.\d+\.\d+", host))
+    return False
 
 
 def detect_url_open(messages: list[Any]) -> bool:
