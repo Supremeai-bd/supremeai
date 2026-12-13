@@ -64,3 +64,27 @@ jobs:
             for m in out:
               f.write(f"| #{m['pr_number']} | {m['run_count']} | {m['reruns_per_merge']} | {m['time_to_first_green_seconds']} | {m['false_green_held_runs']} | {m['actions_minutes']} |\n")
           PY
+
+  warning-summary:
+    name: "Summarize Workflow Warnings"
+    if: always()
+    needs: [report]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Report annotation summary
+        run: python3 scripts/ci/workflow_annotation_summary.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ github.run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
+          SOURCE_HEAD_SHA: ${{ github.sha }}
