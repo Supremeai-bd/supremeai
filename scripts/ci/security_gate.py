@@ -189,6 +189,19 @@ def _evaluate_sarif(path: Path, changed_files: set[str] | None = None) -> tuple[
                     if level not in {"none", "note", "warning", "error"}:
                         raise _SarifError("invalid finding level")
                     if level == "error" or (score is not None and score >= 7):
+                        # বাংলা (২০২৬-১২-১২, আসল বাগ): SARIF 2.1.0-এ `suppressions`
+                        # ফিল্ড আছে — CodeQL `codeql[rule-id]` কমেন্ট বা CLI-এর
+                        # `--suppress` পেলে finding-টিকে `suppressions`-এ রেখে
+                        # `level: none` করে দেয়। এই গেট সেটি পড়ত না, ফলে সব
+                        # সাপ্রেশন **নীরবে উপেক্ষিত** হতো — কেউ ভাবত নিরাপদ,
+                        # অথচ সব alert আবার ফিরে আসত।
+                        # এখন: `kind` থাকা (অর্থাৎ স্বীকৃত) suppression থাকলে finding
+                        # বাদ। `kind` ছাড়া/অজানা কিছু হলে আগের মতোই block (fail-closed)।
+                        if any(
+                            isinstance(sup, dict) and str(sup.get("kind") or "").strip()
+                            for sup in (result.get("suppressions") or [])
+                        ):
+                            continue
                         locations = []
                         for location in result.get("locations", []):
                             physical = location.get("physicalLocation", {})
