@@ -94,3 +94,23 @@ def test_required_checks_bridge_mirrors_exactly_the_required_results():
     # বাংলা: skipped (WAITING/hold run) কখনো success হিসেবে লেখা হয় না
     assert "success) state=success" in run and "*) echo" in run and "skipped" not in run.split("case")[1].split("esac")[0]
     assert "required-checks-bridge" in wf["jobs"]["warning-summary"]["needs"]
+
+
+def test_bridge_written_verification_status_never_looks_like_real_ci_failure():
+    """বাংলা (২০২৬-১২-১২, #2235 deadlock): bridge `PR Verification` ও
+    `PR Landing Decision` — দুটোই নিজে লেখে। run cancelled হলে সেগুলো `error`
+    হয়; queue যদি সেগুলোকে "আসল লাল CI" ভাবে, তবে সে নিজের verdict খেয়ে
+    চিরকাল needs-fix-এ থাকে (rank-1 নয় → verify-pr/landing আবার skipped →
+    আবার error)। merge তবুও আটকাবে (`any_failed` True), শুধু code-failure নয়।"""
+    for context in ("PR Verification", "PR Landing Decision"):
+        rollup = [{"name": context, "status": "COMPLETED", "conclusion": "FAILURE",
+                   "detailsUrl": ""}]
+        any_failed, real_failed = ci_failure_state(rollup)
+        assert any_failed is True, context
+        assert real_failed is False, f"{context} কে আসল CI-ব্যর্থতা ধরা যাবে না"
+
+
+def test_real_code_failure_still_counts_as_real():
+    # বাংলা: সুরক্ষা-নেট যেন ঢিলা না হয় — সত্যিকারের টেস্ট/analyze ব্যর্থতা আগের মতোই।
+    rollup = [{"name": "Analyze (python)", "status": "COMPLETED", "conclusion": "FAILURE"}]
+    assert ci_failure_state(rollup) == (True, True)
