@@ -47,6 +47,9 @@ GUARDS: list[list[str]] = [
     # to the registration-PR author's pre-push step (#3483 literal rule).
     ["python", "scripts/ci/radar_pointer_pin_guard.py", "--self-test"],
     ["python", "scripts/ci/closure_live_state_gate.py", "--self-test"],
+    # Issue lifecycle reconciler (#2119): read-only diagnostic, --self-test only
+    # (live reconciliation reads issue/PR state and is operator-run, not a merge gate).
+    ["python", "scripts/ci/issue_lifecycle_reconciliation.py", "--self-test"],
     ["python", "scripts/ci/license_ssot_guard.py", "--check"],
     # Issue #996 P0.2/P0.3: pre-push changed-file guards carry --self-test so
     # the roster proves their mechanics; the live --files invocations run in

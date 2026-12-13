@@ -4723,10 +4723,24 @@
     },
     {
       "capability_signals": [],
+      "classification": "canonical",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "core/config_registry.py"
+    },
+    {
+      "capability_signals": [],
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
-      "path": "core/config_classification.py"
+      "path": "core/configuration/__init__.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "core/configuration/config_classification.py"
     },
     {
       "capability_signals": [
@@ -4735,7 +4749,7 @@
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
-      "path": "core/config_control_plane.py"
+      "path": "core/configuration/config_control_plane.py"
     },
     {
       "capability_signals": [
@@ -4749,7 +4763,7 @@
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
-      "path": "core/config_fields.py"
+      "path": "core/configuration/config_fields.py"
     },
     {
       "capability_signals": [
@@ -4758,35 +4772,28 @@
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
-      "path": "core/config_parsers.py"
+      "path": "core/configuration/config_parsers.py"
     },
     {
       "capability_signals": [],
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
-      "path": "core/config_proxy.py"
-    },
-    {
-      "capability_signals": [],
-      "classification": "canonical",
-      "entrypoints": [],
-      "kind": "py",
-      "path": "core/config_registry.py"
+      "path": "core/configuration/config_proxy.py"
     },
     {
       "capability_signals": [],
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
-      "path": "core/config_specs_data.py"
+      "path": "core/configuration/config_specs_data.py"
     },
     {
       "capability_signals": [],
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
-      "path": "core/config_validation.py"
+      "path": "core/configuration/config_validation.py"
     },
     {
       "capability_signals": [
@@ -4796,7 +4803,30 @@
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
-      "path": "core/config_validator.py"
+      "path": "core/configuration/config_validator.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "core/configuration/constants.py"
+    },
+    {
+      "capability_signals": [
+        "health"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "core/configuration/deployment_fallback_defaults.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "core/configuration/operational_configs.py"
     },
     {
       "capability_signals": [
@@ -4822,13 +4852,6 @@
       ],
       "kind": "py",
       "path": "core/connection_registry.py"
-    },
-    {
-      "capability_signals": [],
-      "classification": "human_review",
-      "entrypoints": [],
-      "kind": "py",
-      "path": "core/constants.py"
     },
     {
       "capability_signals": [
@@ -5234,15 +5257,6 @@
       "entrypoints": [],
       "kind": "py",
       "path": "core/deployment/production_deploy.py"
-    },
-    {
-      "capability_signals": [
-        "health"
-      ],
-      "classification": "human_review",
-      "entrypoints": [],
-      "kind": "py",
-      "path": "core/deployment_fallback_defaults.py"
     },
     {
       "capability_signals": [
@@ -7907,13 +7921,6 @@
       "entrypoints": [],
       "kind": "py",
       "path": "core/observability/telemetry.py"
-    },
-    {
-      "capability_signals": [],
-      "classification": "human_review",
-      "entrypoints": [],
-      "kind": "py",
-      "path": "core/operational_configs.py"
     },
     {
       "capability_signals": [],
@@ -27542,6 +27549,26 @@
     },
     {
       "capability_signals": [
+        "execute"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "scripts/ci/inventory_provenance.py"
+    },
+    {
+      "capability_signals": [
+        "execute"
+      ],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "scripts/ci/issue_lifecycle_reconciliation.py"
+    },
+    {
+      "capability_signals": [
         "health"
       ],
       "classification": "human_review",
@@ -30089,5 +30116,5 @@
   ],
   "schema_version": "2.0",
   "source": "main",
-  "source_file_count": 3302
+  "source_file_count": 3305
 }

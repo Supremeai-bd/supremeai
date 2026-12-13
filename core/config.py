@@ -64,8 +64,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from core.monitoring.logging_config import logger
 
-from .config_fields import SettingsFieldsMixin
-from .config_validation import SettingsValidationMixin
+from core.configuration.config_fields import SettingsFieldsMixin
+from core.configuration.config_validation import SettingsValidationMixin
 
 try:
     from core.utils.platform_detect import DETECTED_PLATFORM, auto_set_platform_env
@@ -237,7 +237,7 @@ class Settings(BaseSettings, SettingsFieldsMixin, SettingsValidationMixin):
         from ipaddress import ip_address
         from urllib.parse import urlsplit
 
-        from core.config_parsers import parse_origin_list
+        from core.configuration.config_parsers import parse_origin_list
 
         origins = parse_origin_list(self._get_cached_secret("CORS_ORIGINS"))
         strict = (self.env or "").strip().lower() in {"production", "prod", "staging"}

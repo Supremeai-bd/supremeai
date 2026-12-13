@@ -1,6 +1,6 @@
 """Smoke tests for config_classification canonical/alias resolution."""
 
-from core.config_classification import (
+from core.configuration.config_classification import (
     ALIAS_TO_CANONICAL,
     BY_NAME,
     all_config_names,
@@ -36,6 +36,6 @@ def test_all_config_names_includes_canonical():
 
 
 def test_by_name_count_matches_specs():
-    from core.config_classification import CONFIG_SPECS
+    from core.configuration.config_classification import CONFIG_SPECS
 
     assert len(BY_NAME) == len(CONFIG_SPECS)

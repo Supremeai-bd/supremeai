@@ -306,7 +306,15 @@ if '--check-pr' in args:
     # বাংলা (#2220): একমাত্র `if` = verified-tree main push-এ skip; PR-এ (WAITING-সহ) সবসময় চলে।
     assert JOBS["fatal-gate"].get("if", "github.event_name != 'push'").startswith("github.event_name != 'push' ||")
     for name in ("fast-gate", "runtime-readiness", "codeql", "edge-gateway-gate", "syntax-and-governance-gate"):
-        assert "guardian-preflight" in JOBS[name]["needs"] and "always()" not in str(JOBS[name].get("if", "")), name
+        needs = JOBS[name]["needs"]
+        ifs = str(JOBS[name].get("if", ""))
+        assert "guardian-preflight" in needs, name
+        # বাংলা (recovery deadlock fix): always() থাকলে guardian-preflight+fatal-gate result স্পষ্ট চেক বাধ্যতামূলক
+        # (skipped-need propagation এড়াতে always() লাগে, কিন্তু gate-bypass নয়)।
+        if "always()" in ifs:
+            assert "needs.guardian-preflight.result" in ifs, name
+            assert "needs.fatal-gate.result" in ifs, name
+            assert "!cancelled()" in ifs, name
     assert "outputs.queue_eligible != 'false'" in JOBS["verify-pr"]["if"]
     assert "needs.verify-pr.result == 'success'" in JOBS["ai-evaluate-and-approve"]["if"]
 

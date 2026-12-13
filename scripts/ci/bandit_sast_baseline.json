@@ -129,14 +129,14 @@
   "core/config.py": {
    "B105": 2
   },
-  "core/config_fields.py": {
+  "core/configuration/config_fields.py": {
    "B104": 1,
    "B108": 1
   },
-  "core/config_specs_data.py": {
+  "core/configuration/config_specs_data.py": {
    "B105": 1
   },
-  "core/config_validator.py": {
+  "core/configuration/config_validator.py": {
    "B104": 1
   },
   "core/connection_registry.py": {
@@ -525,9 +525,6 @@
   "gateway/service/cache.py": {
    "B112": 2
   },
-  "gateway/service/chat_completion.py": {
-   "B112": 1
-  },
   "gateway/service/context_compiler.py": {
    "B310": 1
   },
@@ -664,7 +661,7 @@
    "core/examples/sample_buggy.py (labeled teaching sample)",
    "paths outside the scan targets"
   ],
-  "head": "f5e5392 2026-12-12",
+  "head": "50d866c 2026-12-12",
   "issue": 1809,
   "reconciled_dated": "2026-12-12",
   "relocations": [
@@ -676,14 +673,42 @@
      "B311": 4
     },
     "to": "core/resilience/retry_handler.py"
+   },
+   {
+    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
+    "from": "core/config_fields.py",
+    "reconciled": "2026-12-12",
+    "rules": {
+     "B104": 1,
+     "B108": 1
+    },
+    "to": "core/configuration/config_fields.py"
+   },
+   {
+    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
+    "from": "core/config_specs_data.py",
+    "reconciled": "2026-12-12",
+    "rules": {
+     "B105": 1
+    },
+    "to": "core/configuration/config_specs_data.py"
+   },
+   {
+    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
+    "from": "core/config_validator.py",
+    "reconciled": "2026-12-12",
+    "rules": {
+     "B104": 1
+    },
+    "to": "core/configuration/config_validator.py"
    }
   ],
   "tool": "bandit",
   "tool_version": "1.9.4",
   "totals": {
-   "files": 197,
-   "findings_in_baseline": 596,
-   "pairs": 260
+   "files": 196,
+   "findings_in_baseline": 595,
+   "pairs": 259
   }
  }
 }

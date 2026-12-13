@@ -367,7 +367,7 @@ ALL_ROUTERS = [
     # Audit fix (this session): service_topology (admin service health checker +
     # admin-token WebSocket health-stream consumed by the CI dashboard) was never
     # registered — doubly dead (missing ADMIN_URL_DEFAULT/SCRAPER_URL_DEFAULT
-    # imports fixed in core/deployment_fallback_defaults.py + absent here).
+    # imports fixed in core/configuration/deployment_fallback_defaults.py + absent here).
     # Router enforces get_current_admin on routes and authenticate_websocket on
     # the WS endpoint; admin routing flag additionally applies the token dependency.
     {"path": "api.routes.service_topology", "prefix": "", "is_admin": True, "is_critical": False},

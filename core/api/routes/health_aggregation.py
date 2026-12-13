@@ -17,7 +17,7 @@ from sqlalchemy import text
 
 from api.dependencies import get_current_admin
 from brain.model_registry import ModelRegistry
-from core.deployment_fallback_defaults import (
+from core.configuration.deployment_fallback_defaults import (
     ADMIN_URL_DEFAULT,
     BACKEND_URL_DEFAULT,
     SCRAPER_URL_DEFAULT,
@@ -642,10 +642,10 @@ async def test_specific_service(service_url: str = Query(...)):
             "headers": dict(response.headers),
             "body_preview": response.text[:500] if response.text else None,
         }
-    except Exception as e:
+    except Exception:
         return {
             "success": False,
             "url": service_url,
-            "error": str(e),
+            "error": "Service test request failed",
             "response_time_ms": round((datetime.now() - start_time).total_seconds() * 1000, 2),
         }

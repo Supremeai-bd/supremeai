@@ -97,11 +97,22 @@ def test_precheck_failure_is_an_error_not_ci():
     assert result["action"] == "error" and result["detail"] == "RuntimeError"
 
 
-def test_fix_push_on_a_failed_pr_runs_only_its_recovery_jobs(_recovery):
+def test_fix_push_on_a_failed_pr_clears_recovery_and_requeues_full_ci(_recovery):
+    # বাংলা: আসল fix push (base-sync নয়) — recovery label সাফ করে সাধারণ queue path-এ ফেরে,
+    # যাতে guardian-preflight skip deadlock (hold:ci-failed আটকে থাকা) আর না হয়।
+    result, api, run = _triage(labels=["hold:ci-failed"], verdict=0)
+    assert result["reason"] == "rank1" and result["action"] == "dispatched"
+    assert run.cmds[0] == ["--clear-recovery-labels", "7", "--repo", "supremeai"]
+    assert "--check-pr" in run.cmds[-1]
+    assert _recovery == [("feature/x", {"hold:ci-failed"})]
+
+
+def test_base_sync_push_on_a_failed_pr_keeps_recovery_mode(_recovery, monkeypatch):
+    # বাংলা: update-branch/base-sync fix নয় — তখন recovery mode-ই থাকবে।
+    monkeypatch.setattr(dispatch, "base_sync_only", lambda *a, **k: True)
     result, api, run = _triage(labels=["hold:ci-failed"], verdict=1)
     assert result["reason"] == "recovery" and result["action"] == "dispatched"
-    assert run.cmds == []  # বাংলা: recovery label সাফ নয় — recovery run পাস করলেই hold সরে
-    assert _recovery == [("feature/x", {"hold:ci-failed"})]
+    assert run.cmds == []
 
 
 def test_plain_fix_push_clears_recovery_labels_before_the_queue_check():
