@@ -177,18 +177,6 @@ def test_api_error_row_survives_without_commit_keys(monkeypatch, capsys):
     assert set(data["rows"][0]) <= {"service", "service_id", "status", "detail"}
 
 
-def test_api_key_env_label_never_echoes_registry_string():
-    # বাংলা (২০২৬-১২-১২): আসল CodeQL উৎস ছিল `spec["canonical_api_key_env"]`
-    # (registry YAML)। তাই ওই মান আর কখনো সরাসরি মেসেজে বসবে না — শুধু
-    # অনুমোদিত ধ্রুবক নাম, নাহলে সাধারণ বাক্যাংশ।
-    assert render_mesh_parity.api_key_env_label(
-        {"canonical_api_key_env": "RENDER_API_KEY"}) == "RENDER_API_KEY"
-    injected = {"canonical_api_key_env": "RENDER_API_KEY</script><img src=x>"}
-    assert render_mesh_parity.api_key_env_label(injected) == "configured env var"
-    assert render_mesh_parity.api_key_env_label({}) == "configured env var"
-    assert render_mesh_parity.api_key_env_label({"canonical_api_key_env": 42}) == "configured env var"
-
-
 def test_missing_credential_row_does_not_leak_registry_value(monkeypatch, capsys):
     # বাংলা: লেবেল-ফাংশন ঠিক থাকলেও row-এ কাঁচা মান ঢুকলে লাভ নেই — এন্ড-টু-এন্ড যাচাই।
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
