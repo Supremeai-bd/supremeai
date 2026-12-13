@@ -1521,10 +1521,7 @@ jobs:
           echo "rerun=false" >> "$GITHUB_OUTPUT"
           [ -f scripts/ci/ci_failure_classifier.py ] || exit 0
           [ "${RUN_ATTEMPT:-1}" = "1" ] || exit 0
-          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/jobs?per_page=100" --paginate --jq '.jobs[] | select(.conclusion=="failure") | [.name, (.steps[]? | select(.conclusion=="failure") | .name)] | @tsv' > /tmp/failed_jobs.txt 2>/dev/null || exit 0
-          [ -s /tmp/failed_jobs.txt ] || exit 0
-          text=$(cat /tmp/failed_jobs.txt)
-          cls=$(python3 scripts/ci/ci_failure_classifier.py --text "$text" 2>/dev/null || echo '{"kind":"no_action","reason":"classifier_error"}')
+          cls=$(python3 scripts/ci/ci_failure_classifier.py --repo "$GITHUB_REPOSITORY" --run-id "$RUN_ID" 2>/dev/null || echo '{"kind":"no_action","reason":"classifier_error"}')
           echo "classifier=$cls"
           kind=$(python3 -c "import json,sys; print(json.loads(sys.argv[1]).get('kind','no_action'))" "$cls" 2>/dev/null || echo no_action)
           if [ "$kind" = "rerun_once" ]; then
