@@ -5,6 +5,7 @@ import traceback
 from dataclasses import dataclass
 from typing import Any
 
+from core.agents.framework.capability_receipts import aggregate_status, make_receipt
 from core.errors.error_bus import with_error_bus
 from core.monitoring.logging_config import logger
 from core.performance_enhancer import get_performance_optimizer
@@ -19,6 +20,23 @@ class StepResult:
     # বাংলা মন্তব্য (#2161): executor wired না থাকলে step "unsupported" — কাজ হয়নি,
     # তাই success=False; কিন্তু এটা crash/ব্যর্থতাও নয়, তাই self-healing ডাকা হয় না।
     unsupported: bool = False
+
+
+def _step_receipt(result: StepResult) -> dict[str, Any]:
+    """বাংলা মন্তব্য (#2165): একটি step-এর সত্য-রসিদ।
+
+    - সফল step = ``completed`` (executor চালিয়ে ফল পেয়েছে);
+    - ``unsupported`` step = ``blocked`` — কোনো executor wired নেই, কিছুই চেষ্টা হয়নি;
+    - অন্যথায় ``failed`` — চেষ্টা হয়েছে কিন্তু যাচাইযোগ্য ফল নেই।
+    """
+    if result.success:
+        return make_receipt(result.name, "completed", executor="core")
+    detail = result.error
+    if not detail and isinstance(result.output, dict):
+        detail = str(result.output.get("message") or "") or None
+    if result.unsupported:
+        return make_receipt(result.name, "blocked", executor="core", detail=detail)
+    return make_receipt(result.name, "failed", executor="core", detail=detail)
 
 
 class AutonomousAgent:
@@ -117,6 +135,8 @@ class AutonomousAgent:
             result.output for result in results if result.success and result.output is not None
         ]
         errors = [result.error for result in results if result.error]
+        # বাংলা মন্তব্য (#2165): পুরনো status/keys অক্ষুণ্ণ; রসিদ ও সমষ্টি যোগ করা হচ্ছে।
+        receipts = [_step_receipt(result) for result in results]
 
         # Handle real failures with self-healing (unsupported ≠ crash, তাই এখানে নয়)
         if failed:
@@ -170,6 +190,8 @@ class AutonomousAgent:
             "output": outputs[-1] if outputs else None,
             "outputs": outputs,
             "errors": errors,
+            "receipts": receipts,
+            "capability_status": aggregate_status(receipts),
         }
 
     # বাংলা মন্তব্য (#2161): কোনো step-এ এখনো আসল executor wired নেই। প্রতিটি step

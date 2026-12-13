@@ -105,9 +105,49 @@ export interface AgentExecutionStep {
   id: string;
   label: string;
   tool: string;
-  status: "running" | "done" | "error";
+  /** বাংলা (#2165): `queued` = কাজ ক্লায়েন্টের হাতে গেছে, এজ যাচাই করতে পারেনি — কখনো `done` নয়। */
+  status: "running" | "done" | "error" | "queued";
   detail?: string;
   durationMs?: number;
+}
+
+/**
+ * বাংলা মন্তব্য (#2165): সক্ষমতার রসিদ — একটি টুল-কল/অ্যাকশন আসলেই কতদূর গেছে।
+ * SSOT: `public-mirror/packages/contracts/agent-capability-receipts.json`।
+ */
+export type AgentCapabilityLifecycleStage =
+  | "requested"
+  | "authorized"
+  | "executed"
+  | "verified"
+  | "completed";
+
+export type AgentCapabilityStatus =
+  | "queued"
+  | "needs_approval"
+  | "partial"
+  | "failed"
+  | "blocked"
+  | "completed";
+
+export type AgentCapabilityExecutor = "edge" | "client" | "gateway" | "core";
+
+export interface AgentCapabilityReceipt {
+  /** টুল/সক্ষমতার নাম (যেমন `web_browse`, `open_virtual_browser`)। */
+  capability: string;
+  /** কে চালানোর কথা ছিল। */
+  executor: AgentCapabilityExecutor;
+  /** জীবনচক্রে সর্বশেষ যে ধাপ পর্যন্ত পৌঁছেছে। */
+  stage: AgentCapabilityLifecycleStage;
+  status: AgentCapabilityStatus;
+  /** ক্লায়েন্ট-ডিসপ্যাচকৃত অ্যাকশনের id (`AgentToolAction.id`)। */
+  actionId?: string;
+  detail?: string;
+}
+
+export interface AgentPendingVerification {
+  item: string;
+  verifyAt: string;
 }
 
 export interface AgentScheduleActionPayload {
@@ -168,14 +208,26 @@ export type AgentToolAction =
   | { id: string; type: "save_memory"; label: string; requiresApproval: false; payload: AgentSaveMemoryActionPayload };
 
 export interface AgentExecuteResponse {
-  status: "completed" | "needs_approval" | "fallback_chat";
+  /**
+   * বাংলা (#2165): `completed` কেবল তখনই, যখন প্রতিটি অনুরোধকৃত সক্ষমতা এজে চলে যাচাই হয়েছে।
+   * ক্লায়েন্টের হাতে যাওয়া কাজ `queued`/`partial`; পুরনো `fallback_chat` অক্ষুণ্ণ।
+   */
+  status:
+    | "completed"
+    | "needs_approval"
+    | "fallback_chat"
+    | "queued"
+    | "partial"
+    | "failed"
+    | "blocked";
   answer?: string;
   summary?: string;
   steps?: AgentExecutionStep[];
   actions?: AgentToolAction[];
   groundingSources?: GroundingSource[];
   reason?: string;
-  pendingVerification?: Array<{ item: string; verifyAt: string }>;
+  receipts?: AgentCapabilityReceipt[];
+  pendingVerification?: AgentPendingVerification[];
 }
 
 export type ControlPlaneSafetyMode = 'read-only' | 'dry-run-hitl' | 'operator-override';
