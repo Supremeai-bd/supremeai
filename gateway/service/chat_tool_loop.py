@@ -162,6 +162,12 @@ def should_run_tool_loop(body: dict[str, Any]) -> bool:
       গভীর জ্ঞান-প্রশ্ন (``web_grounding.classify_query == 'factual'``) হলে —
       মডেল নিজেই web_search/open_url দিয়ে পৃষ্ঠা খুলতে/তথ্য আনতে পারে।
     greeting/chat/সৃজনশীল অনুরোধ কখনো auto হয় না।
+
+    বাংলা মন্তব্য (#2166): Studio-র সাধারণ চ্যাট (``/api/v1/stream/chat`` alias,
+    ``gateway/service/openai_parity_routes.py``) একই ``_execute_chat_completion``
+    ইঞ্জিনে যায় — তাই auto-mode সেখানেও প্রযোজ্য; "Studio normal chat কখনো
+    tool loop চালায় না" ধারণাটি ভুল। on/off আচরণ
+    ``gateway/tests/test_chat_tool_loop.py``-এর Studio regression test-এ পিন করা।
     """
     if os.getenv("SUPREMEAI_AUTO_TOOLS", "1").strip().lower() in {"0", "false", "off"}:
         return bool(body.get("execute_tools"))
@@ -181,24 +187,35 @@ def should_run_tool_loop(body: dict[str, Any]) -> bool:
     return False
 
 
-async def execute_tool_call(name: str, arguments_json: str) -> dict[str, Any]:
-    """একটি tool call → tool-result payload (role:"tool") এর content dict।
+async def _execute_tool_call_with_receipt(
+    name: str, arguments_json: str
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """``execute_tool_call``-এর ভেতরের ধাপ + সত্য-রসিদ (#2165)।
 
-    বাংলা: allowlist বাইরে = স্পষ্ট refusal result; কোনো ক্ষেত্রেই exception
-    উপরে ছড়ায় না — মডেল সর্বদা একটি সৎ tool result পায়।
+    বাংলা: আগে ``info["executed"]``-এ প্রতিটি চেষ্টা করা টুলের নাম যেত — allowlist
+    refusal, ভুল argument, timeout বা ব্যর্থতাও "executed" গোনা হতো। এখন প্রতিটি
+    কলের রসিদ বলে কী আসলে ঘটেছে: গেট প্রত্যাখ্যান = ``blocked``, executor চলে কিন্তু
+    যাচাইযোগ্য ফল নেই = ``failed``, সফল ও যাচাইকৃত = ``completed``।
     """
+    from core.agents.framework.capability_receipts import make_receipt
+
+    def _receipt(status: str, detail: str | None = None) -> dict[str, Any]:
+        return make_receipt(name or "unknown", status, executor="gateway", detail=detail)
+
     spec = _REGISTRY.get(name)
     if spec is None:
         return {
             "error": f"tool '{name}' is not allowlisted for server-side execution",
             "allowed_tools": sorted(_REGISTRY),
-        }
+        }, _receipt("blocked", "tool is not allowlisted for server-side execution")
     try:
         parsed = json.loads(arguments_json) if isinstance(arguments_json, str) and arguments_json.strip() else {}
     except json.JSONDecodeError as exc:
-        return {"error": f"invalid tool arguments: {exc}"}
+        return {"error": f"invalid tool arguments: {exc}"}, _receipt("blocked", "invalid tool arguments")
     if not isinstance(parsed, dict):
-        return {"error": "invalid tool arguments: must be a JSON object"}
+        return {
+            "error": "invalid tool arguments: must be a JSON object"
+        }, _receipt("blocked", "invalid tool arguments: must be a JSON object")
     args: dict[str, Any] = parsed
     try:
         result = await asyncio.wait_for(
@@ -207,17 +224,41 @@ async def execute_tool_call(name: str, arguments_json: str) -> dict[str, Any]:
         )
     except TypeError:
         # মডেল ভুল parameter পাঠিয়েছে — সৎ ব্যর্থতা, মডেল ঠিক করে চাইতে পারে।
-        return {"error": f"invalid arguments for '{name}': expected {sorted(spec.parameters.get('properties', {}))}"}
+        return {
+            "error": f"invalid arguments for '{name}': expected {sorted(spec.parameters.get('properties', {}))}"
+        }, _receipt("blocked", "invalid arguments: handler was not run")
     except TimeoutError:
-        return {"error": f"'{name}' timed out after {TOOL_TIMEOUT_S:.0f}s"}
+        return {
+            "error": f"'{name}' timed out after {TOOL_TIMEOUT_S:.0f}s"
+        }, _receipt("failed", f"timed out after {TOOL_TIMEOUT_S:.0f}s")
     except ToolExecutionError as exc:
-        return {"error": str(exc)}
+        return {"error": str(exc)}, _receipt("failed", str(exc))
     except Exception as exc:  # noqa: BLE001 - টুল কখনো লুপ ভাঙবে না
         logger.warning("[TOOL-LOOP] %s failed (%s)", name, type(exc).__name__)
-        return {"error": f"'{name}' failed: {type(exc).__name__}"}
+        return {"error": f"'{name}' failed: {type(exc).__name__}"}, _receipt("failed", type(exc).__name__)
     text = json.dumps(result, ensure_ascii=False)
     payload = result if len(text) <= MAX_RESULT_CHARS else _truncate_json(result)
-    return {"result": payload}
+    if isinstance(result, dict) and result.get("error"):
+        # হ্যান্ডলার চলেছে কিন্তু সৎ ব্যর্থতা দিয়েছে (যেমন SSRF-block / fetch error)।
+        return {"result": payload}, _receipt("failed", str(result.get("error")))
+    return {"result": payload}, _receipt("completed")
+
+
+async def execute_tool_call(name: str, arguments_json: str) -> dict[str, Any]:
+    """একটি tool call → tool-result payload (role:"tool") এর content dict।
+
+    বাংলা: allowlist বাইরে = স্পষ্ট refusal result; কোনো ক্ষেত্রেই exception
+    উপরে ছড়ায় না — মডেল সর্বদা একটি সৎ tool result পায়।
+    """
+    payload, _receipt = await _execute_tool_call_with_receipt(name, arguments_json)
+    return payload
+
+
+def capability_receipts_summary(receipts: list[dict[str, Any]]) -> dict[str, Any]:
+    """রসিদ + সমষ্টি স্ট্যাটাস — response-এর ``capability_receipts`` কী (#2165)।"""
+    from core.agents.framework.capability_receipts import aggregate_status
+
+    return {"receipts": list(receipts), "status": aggregate_status(receipts)}
 
 
 def _truncate_json(result: dict[str, Any]) -> dict[str, Any]:
@@ -281,14 +322,20 @@ async def run_server_tool_loop(
     upstream_once: Callable[[dict[str, Any]], Awaitable[Any]],
     *,
     max_iterations: int = MAX_TOOL_ITERATIONS,
+    receipt_sink: list[dict[str, Any]] | None = None,
 ) -> Any:
     """OpenAI tool round-trips — চূড়ান্ত উত্তর বা সৎ ``tool_calls`` টার্মিনাল।
 
     ``upstream_once`` প্রতি কলে একটি non-stream completion দেয় (response object
     বা dict)। ফেরত ``(response, info)`` — response হলো সর্বশেষ upstream
     response (branding/হেডার অক্ষত), info-তে সততা-মেটাডেটা: কত রাউন্ড ও কোন
-    টুল সত্যিই চলেছে। বাজেট শেষেও শেষ response-এর tool_calls/finish_reason
+    টুল চেষ্টা হয়েছে। বাজেট শেষেও শেষ response-এর tool_calls/finish_reason
     অক্ষত থাকে (OpenAI semantics-এ ক্লায়েন্ট চক্র চালিয়ে দিতে পারে)।
+
+    বাংলা (#2165): ``receipt_sink`` দিলে প্রতিটি কলের সত্য-রসিদ সেখানে জমা হয় —
+    চেষ্টা করা মানেই "executed" নয়; আর বাজেট শেষে ক্লায়েন্টের হাতে ফেরত যাওয়া
+    কলগুলো ``queued`` (stage ``requested``) হিসেবে লেখা হয়। ``info``-র আকৃতি
+    অপরিবর্তিত, তাই পুরনো কন্ট্রাক্ট ভাঙে না।
     """
     messages = body.get("messages")
     if not isinstance(messages, list):
@@ -316,6 +363,23 @@ async def run_server_tool_loop(
         if len(tool_calls) > remaining_calls:
             # ক্লায়েন্ট-সাইডে চক্র চালানোর জন্য tool_calls অক্ষত রেখে ফেরত।
             logger.info("[TOOL-LOOP] tool-call budget exhausted (%s pending)", len(tool_calls))
+            if receipt_sink is not None:
+                from core.agents.framework.capability_receipts import make_receipt
+
+                for call in tool_calls:
+                    fn = call.get("function") or {}
+                    receipt_sink.append(
+                        make_receipt(
+                            str(fn.get("name") or "unknown"),
+                            "queued",
+                            executor="client",
+                            stage="requested",
+                            detail=(
+                                "not processed server-side: tool-call budget exhausted; "
+                                "returned to the client"
+                            ),
+                        )
+                    )
             break
 
         _choices = response_body.get("choices") or [{}]
@@ -328,8 +392,12 @@ async def run_server_tool_loop(
         messages.append(assistant_message)
         for call in tool_calls:
             fn = call.get("function") or {}
-            result = await execute_tool_call(str(fn.get("name") or ""), str(fn.get("arguments") or ""))
+            result, receipt = await _execute_tool_call_with_receipt(
+                str(fn.get("name") or ""), str(fn.get("arguments") or "")
+            )
             calls_executed.append(str(fn.get("name") or ""))
+            if receipt_sink is not None:
+                receipt_sink.append(receipt)
             remaining_calls -= 1
             messages.append(
                 {
@@ -381,6 +449,7 @@ __all__ = [
     "MAX_TOOL_ITERATIONS",
     "SERVER_TOOL_SPECS",
     "ToolSpec",
+    "capability_receipts_summary",
     "completion_to_sse_chunks",
     "execute_tool_call",
     "extract_tool_calls",
