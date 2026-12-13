@@ -146,20 +146,19 @@ def test_kill_switch_drops_the_parallel_rank2_lane():
     assert "--parallel-ci" not in run.cmds[-1]
 
 
-def test_opened_pr_is_blocked_when_another_pr_has_any_rank():
+def test_opened_pr_not_hard_blocked_when_another_pr_has_rank_goes_through_queue():
+    # New policy: clean opened PR is queued (rank-2/waiting) instead of being hard-blocked.
     api = Api(open_pulls=[
         {"number": 7, "labels": []},
         {"number": 99, "labels": [{"name": "queue:rank-1"}]},
     ])
-    result, _, run = _triage("opened", verdict=0, api=api)
-    assert result["action"] == "blocked"
-    assert result["reason"] == "blocked_by_ranked_pr"
-    assert result["blocker"] == 99
-    assert run.cmds == []
-    assert api.writes == []
+    result, _, run = _triage("opened", verdict=1, api=api)
+    assert result["action"] == "waiting"
+    assert result["reason"] == "waiting"
+    assert run.cmds[-1][:5] == ["--live-queue", "--labels-repo", "supremeai", "--consolidate", "--check-pr"]
 
 
-def test_opened_pr_proceeds_when_no_other_pr_has_rank():
+def test_opened_pr_dispatches_when_queue_says_rank1():
     api = Api(open_pulls=[
         {"number": 7, "labels": []},
         {"number": 99, "labels": [{"name": "hold:ci-failed"}]},
@@ -167,6 +166,18 @@ def test_opened_pr_proceeds_when_no_other_pr_has_rank():
     result, api, run = _triage("opened", verdict=0, api=api)
     assert result["action"] == "dispatched"
     assert result["reason"] == "rank1"
+
+
+def test_opened_pr_blocked_when_conflict_with_main():
+    api = Api()
+    api.pr["mergeable"] = False
+    api.pr["mergeable_state"] = "dirty"
+    result, _, run = _triage("opened", verdict=0, api=api)
+    assert result["action"] == "blocked"
+    assert result["reason"] == "merge_conflict_with_main"
+    assert result["conflict_main"] is True
+    assert run.cmds == []
+    assert api.writes == []
 
 
 def test_moved_head_is_never_dispatched():
