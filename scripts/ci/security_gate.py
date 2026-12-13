@@ -207,8 +207,21 @@ def _evaluate_sarif(path: Path, changed_files: set[str] | None = None) -> tuple[
                             loc["uri"].removeprefix("./") in changed_files for loc in locations
                         ):
                             continue
+                        # বাংলা (২০২৬-১২-১২): ত্রুটি-নির্ণয়ে সহায়ক — taint আসলে
+                        # কোথা থেকে আসছে (code-flow-এর প্রথম ধাপ) তা রিপোর্টে রাখি।
+                        # এতে CI annotation-ই যথেষ্ট প্রমাণ হয়ে ওঠে, লগ/blob খোঁজা
+                        # লাগে না। মান সংক্ষিপ্ত, শুধু `uri:line`।
+                        source = None
+                        for flow in (result.get("codeFlows") or [])[:1]:
+                            for thread in (flow.get("threadFlows") or [])[:1]:
+                                for step in (thread.get("locations") or [])[:1]:
+                                    phys = (step.get("location") or {}).get("physicalLocation") or {}
+                                    uri = (phys.get("artifactLocation") or {}).get("uri")
+                                    line = (phys.get("region") or {}).get("startLine")
+                                    if isinstance(uri, str) and type(line) is int:
+                                        source = f"{uri}:{line}"
                         findings.append({"rule": rule["id"], "security_severity": score,
-                                         "locations": locations})
+                                         "locations": locations, "source": source})
         except _SarifError as exc:
             errors.append(str(exc))
         except (OSError, ValueError, TypeError, KeyError, AttributeError, StopIteration):
