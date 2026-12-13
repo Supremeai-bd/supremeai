@@ -4,6 +4,7 @@ import time
 
 from core.monitoring.logging_config import logger
 from core.resilience.states import CircuitBreakerState
+from core.resilience.retry_handler import retry_handler
 
 try:
     import redis.asyncio as aioredis
@@ -111,11 +112,24 @@ class OptimizedRedisClient:
         return self.client
 
     async def execute_with_retry(self, operation, *args, **kwargs):
-        """Execute a Redis operation with retry and circuit breaking."""
-        max_retries = 3
-        base_backoff = 0.5
+        """Execute a Redis operation with retry and circuit breaking.
 
-        for attempt in range(max_retries):
+        (#2226 C3 wave-1: হাতে-লেখা লুপ → SSOT retry_handler — শুধু
+        ConnectionError/TimeoutError retry হয় (আগের মতো), বাকি সরাসরি ওঠে;
+        circuit record_* ভেতরেই, delay 0.5·2^n অক্ষুণ্ণ।)
+        """
+        max_retries = 3
+        attempt_no = [0]
+
+        @retry_handler(
+            max_retries=max_retries - 1,
+            delay=0.5,
+            backoff=2.0,
+            use_jitter=False,
+            exceptions=(ConnectionError, TimeoutError),
+        )
+        async def _attempt():
+            attempt_no[0] += 1
             try:
                 client = await self.get_client()
                 if client is None:
@@ -127,15 +141,15 @@ class OptimizedRedisClient:
             except (ConnectionError, TimeoutError) as e:
                 self.circuit_breaker.record_failure()
                 logger.warning(
-                    f"Redis operation {operation} failed (attempt {attempt + 1}/{max_retries}): {e}"
+                    f"Redis operation {operation} failed (attempt {attempt_no[0]}/{max_retries}): {e}"
                 )
-                if attempt == max_retries - 1:
-                    raise
-                await asyncio.sleep(base_backoff * (2**attempt))
+                raise
             except Exception as e:
                 # Other non-connection errors shouldn't trigger circuit breaker directly
                 logger.error(f"Redis error in {operation}: {e}")
                 raise
+
+        return await _attempt()
 
     async def close(self):
         """Close the Redis connection pool."""

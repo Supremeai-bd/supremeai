@@ -4,6 +4,7 @@ from typing import Any
 import httpx
 
 from core.monitoring.logging_config import logger
+from core.resilience.retry_handler import retry_handler
 from tools.security_tools.proxy_manager import ProxyManager
 
 # List of typical browser User-Agents for stealth scraping emulation
@@ -40,10 +41,18 @@ class StealthHTTPClient:
     async def request(
         self, method: str, url: str, retries: int = 3, **kwargs: Any
     ) -> httpx.Response:
-        # বাংলা মন্তব্য: প্রতিটি রিকোয়েস্টের জন্য নতুন প্রক্সি নির্বাচন ও র্যান্ডম ব্রাউজার হেডার এমুলেট করা হচ্ছে।
+        # বাংলা মন্তব্য: প্রতিটি রিকোয়েস্টের জন্য নতুন প্রক্সি নির্বাচন ও র‍্যান্ডম ব্রাউজার হেডার এমুলেট করা হচ্ছে।
         headers = self._get_headers(kwargs.pop("headers", None))
+        if retries < 1:
+            raise httpx.RequestError("Stealth requests failed all retries.")
 
-        for attempt in range(retries):
+        # (#2226 C3 wave-1: হাতে-লেখা attempt-লুপ → SSOT retry_handler; delay 0.0 =
+        # আগের মতো বিনা-বিলম্ব retry, প্রক্সি-রোটেশন/রিপোর্ট প্রতিটি চেষ্টায় ভেতরেই।)
+        attempt_no = [0]
+
+        @retry_handler(max_retries=retries - 1, delay=0.0, backoff=1.0, use_jitter=False)
+        async def _attempt() -> httpx.Response:
+            attempt_no[0] += 1
             proxy = self.proxy_manager.get_next_proxy()
             client_kwargs = {
                 "headers": headers,
@@ -52,9 +61,9 @@ class StealthHTTPClient:
             }
             proxy_kwarg = {"proxy": proxy} if proxy else {}
             if proxy:
-                logger.info(f"Stealth request via proxy: {proxy} (Attempt {attempt + 1}/{retries})")
+                logger.info(f"Stealth request via proxy: {proxy} (Attempt {attempt_no[0]}/{retries})")
             else:
-                logger.info(f"Stealth request without proxy (Attempt {attempt + 1}/{retries})")
+                logger.info(f"Stealth request without proxy (Attempt {attempt_no[0]}/{retries})")
 
             try:
                 async with httpx.AsyncClient(timeout=15.0, **proxy_kwarg) as client:
@@ -62,14 +71,12 @@ class StealthHTTPClient:
                     response.raise_for_status()
                     return response
             except Exception as e:
-                logger.warning(f"Request attempt {attempt + 1} failed: {e}")
+                logger.warning(f"Request attempt {attempt_no[0]} failed: {e}")
                 if proxy:
                     self.proxy_manager.report_failed_proxy(proxy)
+                raise
 
-                if attempt == retries - 1:
-                    raise e from e
-
-        raise httpx.RequestError("Stealth requests failed all retries.")
+        return await _attempt()
 
     async def get(self, url: str, **kwargs: Any) -> httpx.Response:
         return await self.request("GET", url, **kwargs)
