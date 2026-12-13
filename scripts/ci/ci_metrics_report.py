@@ -8,7 +8,7 @@ Metrics (issue #2278):
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Any
 
@@ -49,16 +49,7 @@ class PRMetrics:
     false_green_held_runs: int
 
     def as_dict(self) -> dict[str, Any]:
-        return {
-            "pr_number": self.pr_number,
-            "merged_at": self.merged_at,
-            "run_count": self.run_count,
-            "reruns_per_merge": self.reruns_per_merge,
-            "first_green_at": self.first_green_at,
-            "time_to_first_green_seconds": self.time_to_first_green_seconds,
-            "actions_minutes": self.actions_minutes,
-            "false_green_held_runs": self.false_green_held_runs,
-        }
+        return asdict(self)
 
 
 def compute_pr_metrics(
