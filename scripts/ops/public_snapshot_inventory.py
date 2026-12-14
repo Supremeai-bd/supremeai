@@ -15,7 +15,7 @@ from pathlib import Path
 KNOWLEDGE = "knowledge-share/"
 MIRROR = "public-mirror/"
 INBOX = "knowledge-inbox/public/"
-MAX_PACKET_BYTES = 64 * 1024
+MAX_PACKET_BYTES = 64_000
 
 
 def git(repo: Path, *args: str) -> bytes:
