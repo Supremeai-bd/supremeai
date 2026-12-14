@@ -10,6 +10,10 @@ In `public-mirror/`, `npm ci --ignore-scripts --no-audit --no-fund --prefer-offl
 
 In `public-mirror/packages/vscode-extension/`, `npm ci --ignore-scripts --no-audit --no-fund`, `npm run compile`, and `npm test` exited 0. The test output included `Failed to fetch runway status: fetch failed`; passing tests therefore do not prove live MCP connectivity. `npm exec --yes --ignore-scripts --package=@vscode/vsce -- vsce package --no-git-tag-version --out /home/user/snapshot-candidate.vsix` exited 0, producing a 54-file VSIX. That invocation fetched an unpinned VSCE package and ran on Node 20, unlike the Node 24 CI; release provenance and installation in VS Code are not verified.
 
+## Generated Studio contracts
+
+In the integrated partial candidate, `node scripts/generate-contracts.mjs --check` failed: `src/generated/studioContracts.ts` and `src/contracts.ts` drift from the Core-retained `packages/contracts/studio-runtime-spec.json`. Running the same check on the pinned, unmodified Public checkout succeeded. This is an actual integration blocker, consistent with the held spec divergence; do not blindly regenerate or overwrite either side before contract/security owners decide the authoritative version and consumers. A successful web bundle does not imply contract parity.
+
 ## Android and Windows
 
 Not built. Android SDK and Android environment variables were not available in the workspace; Windows runner/toolchain was unavailable on the Linux host. Rust and Java executables being present do not constitute a native build. Run both approved platform jobs and retain their real evidence later.
