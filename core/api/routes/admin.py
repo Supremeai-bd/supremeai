@@ -1019,7 +1019,9 @@ async def list_automation_executions(
         logger.error(f"❌ automation executions list failed: {e}")
         return {
             "status": "error",
-            "message": f"Could not retrieve execution history: {e}",
+            # বাংলা: ক্লায়েন্টে কখনো exception text ফেরত — stack/DB detail ফাঁস
+            # (CodeQL py/stack-trace-exposure)। বিস্তারিত শুধু server log-এ।
+            "message": "Could not retrieve execution history",
             "total": 0,
             "executions": [],
         }
