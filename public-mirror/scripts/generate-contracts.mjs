@@ -55,7 +55,7 @@ export const STUDIO_CONTRACTS_SPEC_SHA256 = ${quote(specSha)} as const;
 // ---------------------------------------------------------------------------
 
 export const DEFAULT_MCP_TOWER_ORIGIN = ${quote(ep.defaultMcpTowerOrigin)};
-export const DEFAULT_MCP_AGENT_KEY = ${quote(ep.defaultMcpAgentKey)};
+export const DEFAULT_MCP_AGENT_KEY = ${quote(ep.defaultMcpAgentKey ?? '')};
 export const DEFAULT_BACKEND_ORIGIN = ${quote(ep.defaultBackendOrigin)};
 export const DEFAULT_PUBLIC_API_PROXY_URL = ${quote(ep.defaultPublicApiProxyUrl)};
 export const DEFAULT_WEB_STUDIO_URL = ${quote(ep.defaultWebStudioUrl)};
@@ -90,9 +90,9 @@ export function resolveMcpRpcCandidates(
   }
   if (/\\/mcp$/i.test(raw)) {
     const rootOrigin = raw.replace(/\\/mcp$/i, '');
-    return [\`\${rootOrigin}/agents/\${cleanAgent}/mcp\`, raw];
+    return cleanAgent ? [\`\${rootOrigin}/agents/\${cleanAgent}/mcp\`, raw] : [raw];
   }
-  return [\`\${raw}/agents/\${cleanAgent}/mcp\`, \`\${raw}/mcp\`];
+  return cleanAgent ? [\`\${raw}/agents/\${cleanAgent}/mcp\`, \`\${raw}/mcp\`] : [\`\${raw}/mcp\`];
 }
 
 export function extractMcpOriginFromUrl(url?: string): string {
