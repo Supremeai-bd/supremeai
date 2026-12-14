@@ -106,7 +106,7 @@
     "rate_limit.py": "flat in core/ — 4 production ফাইল `rate_limit` আমদানি করে; প্যাকেজে সরানোর প্রার্থী",
     "release_info.py": "flat in core/ — 6 production ফাইল `release_info` আমদানি করে; প্যাকেজে সরানোর প্রার্থী",
     "repo_manager.py": "flat in core/ — 1 production ফাইল `repo_manager` আমদানি করে; প্যাকেজে সরানোর প্রার্থী",
-    "request_context.py": "flat in core/ — 9 production ফাইল `request_context` আমদানি করে; প্যাকেজে সরানোর প্রার্থী",
+    "request_context.py": "flat in core/ — 1 production ফাইল `request_context` আমদানি করে; প্যাকেজে সরানোর প্রার্থী",
     "rules_mutator.py": "flat in core/ — 1 production ফাইল `rules_mutator` আমদানি করে; প্যাকেজে সরানোর প্রার্থী",
     "scheduled_task_sweep.py": "flat in core/ — 1 production ফাইল `scheduled_task_sweep` আমদানি করে; প্যাকেজে সরানোর প্রার্থী",
     "schema_exporter.py": "flat in core/ — কোনো production ফাইল আমদানি করে না (dead/entrypoint প্রার্থী)",
