@@ -266,7 +266,7 @@ class ObservabilityMiddleware:
                 try:
                     import asyncio
 
-                    from core.sentinel_agent import sentinel
+                    from core.agents.runtime.sentinel_agent import sentinel
 
                     event_type = "high_latency" if duration > 3.0 else "internal_server_error"
                     details = (
