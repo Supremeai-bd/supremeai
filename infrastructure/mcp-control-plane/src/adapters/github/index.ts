@@ -137,10 +137,10 @@ export async function getFailedLogs(accountId: string, runId: string): Promise<u
         const logText = await logRes.text();
         // Return only the last 2000 characters of the log to prevent massive payloads
         const snippet = logText.slice(-2000);
-        return { jobName: job.name, logsSnippet: snippet };
+        return { jobId: String(job.id), jobName: job.name, logsSnippet: snippet };
       } catch (e) {
   console.error(e instanceof Error ? e.name : "error");
-        return { jobName: job.name, error: (e as Error).message };
+        return { jobId: String(job.id), jobName: job.name, error: (e as Error).message };
       }
     })
   );
