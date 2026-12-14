@@ -9,7 +9,7 @@
     "database": 123,
     "memory": 17,
     "middleware": 27,
-    "models": 108,
+    "models": 107,
     "monitoring": 6,
     "security": 6,
     "services": 84,
@@ -72,9 +72,6 @@
     },
     "core/adaptive_engine/source_governance.py": {
       "adaptive_engine": 1
-    },
-    "core/agent_factory.py": {
-      "models": 1
     },
     "core/agents/churn_prophet.py": {
       "agents": 1
