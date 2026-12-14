@@ -17,7 +17,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from core.cache.redis_manager import redis_manager
-from core.db_schema_gate import check_schema_status, production_schema_incompatible
+from core.database.db_schema_gate import check_schema_status, production_schema_incompatible
 from core.degraded_mode import db_degraded
 from core.monitoring.logging_config import logger
 
