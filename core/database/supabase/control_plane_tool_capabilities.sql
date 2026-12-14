@@ -119,6 +119,7 @@ INSERT INTO public.tool_capabilities (pattern_type, pattern, access, risk_level,
   ('exact','supabase_update_auth_config','restricted','R4','secret',NULL,200,'#2295 Tier-1 auth config'),
   ('exact','github_approve_workflow_run','restricted','R4','secret',NULL,200,'#2295 Tier-1 workflow approve'),
   ('exact','github_rerun_workflow','restricted','R4','secret',NULL,200,'#2295 Tier-1 workflow rerun'),
+  ('exact','github_cancel_workflow_run','restricted','R4','secret',NULL,200,'#2295 follow-up workflow cancel'),
   ('exact','orchestrator_dispatch','restricted','R4','secret',NULL,200,'#2295 Tier-1 orchestrator dispatch'),
   ('exact','memory_wipe_memory','restricted','R4','secret',NULL,200,'#2295 Tier-1 memory wipe')
 ON CONFLICT (pattern_type, pattern) DO NOTHING;

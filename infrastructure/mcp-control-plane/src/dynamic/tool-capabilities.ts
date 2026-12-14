@@ -82,6 +82,9 @@ const SEED_RULES: ToolCapabilityRule[] = [
   { patternType:"exact", pattern:"supabase_update_auth_config", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"github_approve_workflow_run", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"github_rerun_workflow", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
+  // #2295 follow-up: workflow cancel — rerun/approve-এর সমপর্যায়ের mutator
+  // (handler-এ assertWorkflowRunMutatorও আছে; secret default মানেই agent-deny)।
+  { patternType:"exact", pattern:"github_cancel_workflow_run", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"orchestrator_dispatch", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"memory_wipe_memory", access:"restricted", riskLevel:"R4", dataClass:"secret", requiredScope:null, approvalRequired:false, priority:200 },
   // exact restricted R4 secret — #2295 Tier-2 (destructive / external infra)
