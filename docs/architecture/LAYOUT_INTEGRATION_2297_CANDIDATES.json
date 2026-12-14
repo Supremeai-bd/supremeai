@@ -1,0 +1,334 @@
+{
+  "schema": 1,
+  "issue": 2297,
+  "phase": 8,
+  "observed_at": "2026-12-15",
+  "integration_base_sha": "257be23b3982f85447412612335212ea27e51bb4",
+  "ownership_manifest_path": "config/ci/reorg_2297_ownership_manifest.json",
+  "history_policy": "unshallow_required_for_final_integration",
+  "protected_paths": [
+    "config/ci/reorg_2297_ownership_manifest.json",
+    "tests/ci/test_reorg_ownership_manifest.py"
+  ],
+  "observed_relocation_set": [
+    "phase2-contract-runtime",
+    "phase3-error-fingerprint",
+    "phase3-database-domain",
+    "phase3-browser-session",
+    "phase3-llm-input",
+    "core-agents-terminal",
+    "phase7-golden-evaluator"
+  ],
+  "audit_overlay_set": [
+    "phase4-core-runtime-audit",
+    "phase6-tower-contract",
+    "phase7-tooling-config-audit"
+  ],
+  "stacks": [
+    {
+      "id": "core-agents",
+      "members": [
+        "core-knowledge-policy",
+        "core-agents-runtime",
+        "core-agent-supervisor",
+        "core-agent-mailbox-sentinel",
+        "core-agent-tool-loop",
+        "core-agent-tool-specs",
+        "core-agents-terminal"
+      ],
+      "terminal": "core-agents-terminal"
+    }
+  ],
+  "consolidations": [
+    {
+      "source_pr": 2319,
+      "source_head_sha": "d33d8fcfd934577542449b98a822535e6aaab823",
+      "source_state": "closed_unmerged",
+      "target_candidate": "core-knowledge-policy",
+      "terminal_candidate": "core-agents-terminal",
+      "required_paths": [
+        "tests/ci/test_gateway_browser_runtime_contract.py"
+      ],
+      "governance_blocker": "Phase 5 lost its separately reviewable PR when automation consolidated it into #2310."
+    }
+  ],
+  "shared_artifact_policies": {
+    "module-layout": {
+      "paths": [
+        "config/ci/module_layout_baseline.json",
+        "docs/architecture/MODULE_MAP.md"
+      ],
+      "action": "regenerate_on_combined_approved_tree",
+      "update_command": "python scripts/ci/module_layout_guard.py --update",
+      "check_command": "python scripts/ci/module_layout_guard.py --check"
+    },
+    "import-namespaces": {
+      "paths": [
+        "config/ci/import_namespaces_baseline.json"
+      ],
+      "action": "regenerate_on_combined_approved_tree",
+      "update_command": "python scripts/ci/import_namespace_guard.py --update",
+      "check_command": "python scripts/ci/import_namespace_guard.py --check"
+    },
+    "bandit-ratchet": {
+      "paths": [
+        "scripts/ci/bandit_sast_baseline.json"
+      ],
+      "action": "compare_only_no_baseline_inflation",
+      "check_command": "python scripts/ci/bandit_sast_guard.py --check --require-tool"
+    },
+    "env-registry": {
+      "paths": [
+        "scripts/ci/env_registry.json",
+        ".env.example"
+      ],
+      "action": "regenerate_and_check_on_combined_approved_tree",
+      "check_command": "python scripts/ci/generate_env_example.py --check"
+    },
+    "render-blueprint": {
+      "paths": [
+        "render.yaml"
+      ],
+      "action": "reconcile_root_relative_and_absolute_paths_then_dry_run"
+    },
+    "workflow-selectors": {
+      "paths": [
+        ".github/workflows/",
+        "scripts/ci/run_guards.py",
+        "scripts/ci/repo_paths.py"
+      ],
+      "action": "reconcile_selectors_scanner_scope_and_required_checks"
+    }
+  },
+  "global_governance_blockers": [
+    "Phase 1 ownership map is proposal-only; no destructive public/service/tooling move is approved.",
+    "Branch names do not prove the eight-agent plan mapping; Phase 2-7 owners must confirm every candidate-to-phase assignment.",
+    "Several observed automation PRs are non-draft; preserve separate reviewable Draft PR governance.",
+    "Sync and Public snapshot are excluded; URL-policy/public-snapshot refs are not integration candidates."
+  ],
+  "candidates": [
+    {
+      "id": "phase2-contract-runtime",
+      "phase": 2,
+      "pr": null,
+      "branch": null,
+      "head_sha": "003d29b20400dab650c8e87b3335c5d67845f7ef",
+      "declared_base_sha": "9ca08c671807696c9286296658e291fbab1ffb75",
+      "declared_base_source": "pre-2309 Phase 1 pin; branch fork requires unshallow confirmation",
+      "base_ref": null,
+      "change_class": "relocation",
+      "move_sensitive": true,
+      "observed_draft": null,
+      "known_blockers": [
+        "no_current_reviewable_pr",
+        "rebase_onto_integration_base_required"
+      ]
+    },
+    {
+      "id": "phase3-error-fingerprint",
+      "phase": 3,
+      "pr": 2304,
+      "branch": "agent/2297-error-fingerprint-domain",
+      "head_sha": "70862704bb05bec613194ddabad3435523f8fd0f",
+      "declared_base_sha": "257be23b3982f85447412612335212ea27e51bb4",
+      "base_ref": "main",
+      "change_class": "relocation",
+      "move_sensitive": true,
+      "observed_draft": false,
+      "known_blockers": []
+    },
+    {
+      "id": "phase3-database-domain",
+      "phase": 3,
+      "pr": 2305,
+      "branch": "agent/2297-database-domain-layout",
+      "head_sha": "29a9fd2459e3ac8864fcf922ebadd1e792cc1d05",
+      "declared_base_sha": "9ca08c671807696c9286296658e291fbab1ffb75",
+      "base_ref": "main",
+      "change_class": "relocation",
+      "move_sensitive": true,
+      "observed_draft": false,
+      "known_blockers": []
+    },
+    {
+      "id": "phase3-browser-session",
+      "phase": 3,
+      "pr": 2306,
+      "branch": "agent/2297-browser-session-domain",
+      "head_sha": "3c88ac003eb29ce1039b56f64c8f8b0e6228eaf5",
+      "declared_base_sha": "257be23b3982f85447412612335212ea27e51bb4",
+      "base_ref": "main",
+      "change_class": "relocation",
+      "move_sensitive": true,
+      "observed_draft": false,
+      "known_blockers": []
+    },
+    {
+      "id": "phase3-llm-input",
+      "phase": 3,
+      "pr": 2307,
+      "branch": "agent/2297-llm-input-domain",
+      "head_sha": "65a8eb3a27a8667a51a3c4916b9303320b8c2be5",
+      "declared_base_sha": "9ca08c671807696c9286296658e291fbab1ffb75",
+      "base_ref": "main",
+      "change_class": "relocation",
+      "move_sensitive": true,
+      "observed_draft": false,
+      "known_blockers": []
+    },
+    {
+      "id": "core-knowledge-policy",
+      "phase": null,
+      "plan_role": "core knowledge/policy + consolidated Phase 5 test",
+      "pr": 2310,
+      "branch": "agent/arena-2-2297-core-knowledge-policy-domain",
+      "head_sha": "220738dc4cd3bca184d6f2f91130d51d389aaddd",
+      "declared_base_sha": "257be23b3982f85447412612335212ea27e51bb4",
+      "base_ref": "main",
+      "change_class": "relocation",
+      "move_sensitive": true,
+      "observed_draft": false,
+      "known_blockers": []
+    },
+    {
+      "id": "core-agents-runtime",
+      "phase": null,
+      "plan_role": "agents runtime",
+      "pr": 2312,
+      "branch": "agent/arena-2-2297-agents-runtime",
+      "head_sha": "5f94ea2b35140038bd991cc34061df808f9e502d",
+      "declared_base_sha": "220738dc4cd3bca184d6f2f91130d51d389aaddd",
+      "base_ref": "agent/arena-2-2297-core-knowledge-policy-domain",
+      "change_class": "relocation",
+      "move_sensitive": true,
+      "observed_draft": true,
+      "known_blockers": []
+    },
+    {
+      "id": "core-agent-supervisor",
+      "phase": null,
+      "plan_role": "agent supervisor",
+      "pr": 2313,
+      "branch": "agent/arena-2-2297-agent-supervisor",
+      "head_sha": "180803edc82da4ead91e402bc0819da50dfacc4d",
+      "declared_base_sha": "a2d098c5ce3a0b6b2899d58cb2adca9e3751fcd4",
+      "base_ref": "agent/arena-2-2297-agents-runtime",
+      "change_class": "relocation",
+      "move_sensitive": true,
+      "observed_draft": true,
+      "known_blockers": []
+    },
+    {
+      "id": "core-agent-mailbox-sentinel",
+      "phase": null,
+      "plan_role": "agent mailbox/sentinel",
+      "pr": 2314,
+      "branch": "agent/arena-2-2297-agent-mailbox-sentinel",
+      "head_sha": "7c662718d91e34fece54d18c03d7227878cff54b",
+      "declared_base_sha": "2bec36fa5c3f5432ad324da0f492ce6ee64a5501",
+      "base_ref": "agent/arena-2-2297-agent-supervisor",
+      "change_class": "relocation",
+      "move_sensitive": true,
+      "observed_draft": true,
+      "known_blockers": []
+    },
+    {
+      "id": "core-agent-tool-loop",
+      "phase": null,
+      "plan_role": "agent tool loop",
+      "pr": 2315,
+      "branch": "agent/arena-2-2297-agent-tool-loop",
+      "head_sha": "e2219177f68f8215f6e3765644a45e1fa8d6d5ab",
+      "declared_base_sha": "7c662718d91e34fece54d18c03d7227878cff54b",
+      "base_ref": "agent/arena-2-2297-agent-mailbox-sentinel",
+      "change_class": "relocation",
+      "move_sensitive": true,
+      "observed_draft": true,
+      "known_blockers": []
+    },
+    {
+      "id": "core-agent-tool-specs",
+      "phase": null,
+      "plan_role": "agent tool specs",
+      "pr": 2316,
+      "branch": "agent/arena-2-2297-agent-tool-specs",
+      "head_sha": "dec6dc33f27d3b82dd4adb1e14893b3f3228a3fa",
+      "declared_base_sha": "e2219177f68f8215f6e3765644a45e1fa8d6d5ab",
+      "base_ref": "agent/arena-2-2297-agent-tool-loop",
+      "change_class": "relocation",
+      "move_sensitive": true,
+      "observed_draft": true,
+      "known_blockers": []
+    },
+    {
+      "id": "core-agents-terminal",
+      "phase": null,
+      "plan_role": "terminal routing/capabilities candidate for core-agents stack",
+      "pr": 2318,
+      "branch": "agent/arena-2-2297-routing-capabilities",
+      "head_sha": "6b989388969504839a4900f38eadd53a65bdbc45",
+      "declared_base_sha": "dec6dc33f27d3b82dd4adb1e14893b3f3228a3fa",
+      "base_ref": "agent/arena-2-2297-agent-tool-specs",
+      "change_class": "relocation",
+      "move_sensitive": true,
+      "observed_draft": true,
+      "known_blockers": []
+    },
+    {
+      "id": "phase4-core-runtime-audit",
+      "phase": 4,
+      "pr": 2321,
+      "branch": "agent/2297-core-runtime-audit",
+      "head_sha": "31d4e0488bf2c537baf05f64c9d3af3428ac94fb",
+      "declared_base_sha": "257be23b3982f85447412612335212ea27e51bb4",
+      "base_ref": "main",
+      "change_class": "audit_only",
+      "move_sensitive": false,
+      "observed_draft": false,
+      "known_blockers": []
+    },
+    {
+      "id": "phase6-tower-contract",
+      "phase": 6,
+      "pr": 2320,
+      "branch": "agent/arena-2-2297-mcp-infrastructure-contract",
+      "head_sha": "98b3d91683738d1daee3e2c9ce2bdfb895298148",
+      "declared_base_sha": "257be23b3982f85447412612335212ea27e51bb4",
+      "base_ref": "main",
+      "change_class": "audit_only",
+      "move_sensitive": false,
+      "observed_draft": false,
+      "known_blockers": []
+    },
+    {
+      "id": "phase7-golden-evaluator",
+      "phase": 7,
+      "pr": 2308,
+      "branch": "arena/b969490b-supremeai",
+      "head_sha": "e43249f1ffa05f5b37d9e206b93172fd1cd15054",
+      "declared_base_sha": "257be23b3982f85447412612335212ea27e51bb4",
+      "base_ref": "main",
+      "change_class": "relocation",
+      "move_sensitive": true,
+      "observed_draft": false,
+      "known_blockers": [
+        "exact_head_boundary_scan_has_3_tooling_surface_violations",
+        "legacy_cli_removed_without_wrapper_or_approved_sunset",
+        "added_test_has_2_new_ruff_plw1510"
+      ]
+    },
+    {
+      "id": "phase7-tooling-config-audit",
+      "phase": 7,
+      "pr": 2322,
+      "branch": "agent/2297-tooling-config-layout",
+      "head_sha": "ee4e2038ae553f1fe828f1152c1fd6ccab8e2485",
+      "declared_base_sha": "257be23b3982f85447412612335212ea27e51bb4",
+      "base_ref": "main",
+      "change_class": "audit_only",
+      "move_sensitive": false,
+      "observed_draft": false,
+      "known_blockers": []
+    }
+  ]
+}
