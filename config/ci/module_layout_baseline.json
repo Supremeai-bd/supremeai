@@ -104,7 +104,7 @@
     "prompt_handler.py": "flat in core/ — 5 production ফাইল `prompt_handler` আমদানি করে; প্যাকেজে সরানোর প্রার্থী",
     "provider_rate_limiter.py": "flat in core/ — 3 production ফাইল `provider_rate_limiter` আমদানি করে; প্যাকেজে সরানোর প্রার্থী",
     "rate_limit.py": "flat in core/ — 4 production ফাইল `rate_limit` আমদানি করে; প্যাকেজে সরানোর প্রার্থী",
-    "release_info.py": "flat in core/ — 6 production ফাইল `release_info` আমদানি করে; প্যাকেজে সরানোর প্রার্থী",
+    "release_info.py": "flat in core/ — 4 production ফাইল `release_info` আমদানি করে; প্যাকেজে সরানোর প্রার্থী",
     "repo_manager.py": "flat in core/ — 1 production ফাইল `repo_manager` আমদানি করে; প্যাকেজে সরানোর প্রার্থী",
     "request_context.py": "flat in core/ — 1 production ফাইল `request_context` আমদানি করে; প্যাকেজে সরানোর প্রার্থী",
     "rules_mutator.py": "flat in core/ — 1 production ফাইল `rules_mutator` আমদানি করে; প্যাকেজে সরানোর প্রার্থী",
