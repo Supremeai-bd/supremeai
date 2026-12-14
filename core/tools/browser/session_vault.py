@@ -74,9 +74,15 @@ class BrowserSessionVault:
             return digest
 
     def _service_file(self, service: str) -> Path:
-        if not service or "/" in service or ".." in service or service.startswith("."):
+        if not service or "/" in service or "\\" in service or ".." in service or service.startswith("."):
             raise SessionVaultError(f"invalid service name: {service!r}")
-        return self.vault_path / f"{service}.json.enc"
+        candidate = self.vault_path / f"{service}.json.enc"
+        # বাংলা: path-injection guard — resolve করে containment যাচাই
+        # (CodeQL py/path-injection barrier; files.py-এর মতোই)।
+        resolved = candidate.resolve()
+        if not resolved.is_relative_to(self.vault_path.resolve()):
+            raise SessionVaultError(f"service file escapes vault root: {service!r}")
+        return resolved
 
     # ── Save ─────────────────────────────────────────────────────────────────
     def save_session(self, service: str, cookies: list, local_storage: dict) -> Path:

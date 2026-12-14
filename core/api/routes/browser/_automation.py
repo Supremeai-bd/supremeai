@@ -311,6 +311,13 @@ def _get_owner_vault(owner_id: str):
     clean_owner = re.sub(r"[^a-zA-Z0-9_\-]", "_", owner_id or "default")
     vault_base = Path(os.getenv("VAULT_DIR", "data/browser_vaults"))
     owner_path = vault_base / clean_owner
+    # বাংলা: path-injection guard — resolved path অবশ্যই vault_base-এর ভিতরে থাকবে
+    # (files.py-এর is_relative_to idiom; CodeQL py/path-injection barrier)।
+    resolved_base = vault_base.resolve()
+    resolved_owner = owner_path.resolve()
+    if not resolved_owner.is_relative_to(resolved_base):
+        raise HTTPException(status_code=400, detail="Invalid vault owner path")
+    owner_path = resolved_owner
     owner_path.mkdir(parents=True, exist_ok=True)
     return BrowserSessionVault(owner_path)
 
