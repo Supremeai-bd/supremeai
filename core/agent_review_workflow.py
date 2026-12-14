@@ -1,22 +1,6 @@
-"""Canonical reusable Agent Review Workflow facade."""
+"""Legacy import alias for :mod:`core.agents.runtime.agent_review_workflow`."""
+# বাংলা মন্তব্য: পুরোনো import path ভাঙা ঠেকাতে thin alias।
+import importlib
+import sys
 
-from __future__ import annotations
-
-from typing import Any
-
-from core.orchestration.trio_pipeline import AgentReviewWorkflow
-
-__all__ = ["AgentReviewWorkflow", "run_agent_review_workflow"]
-
-
-async def run_agent_review_workflow(
-    prompt: str,
-    language: str = "python",
-    context: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    """Execute the canonical workflow without exposing provider/model identity."""
-    return await AgentReviewWorkflow().execute(
-        prompt=prompt,
-        language=language,
-        context=context,
-    )
+sys.modules[__name__] = importlib.import_module("core.agents.runtime.agent_review_workflow")
