@@ -230,7 +230,7 @@ def run_migrations_online() -> None:
         connect_args["connect_timeout"] = 10
         if "asyncpg" in migration_url:
             # asyncpg accepts a Python SSLContext object directly.
-            from core.db_ssl import build_supabase_ssl_context
+            from core.database.ssl_context import build_supabase_ssl_context
 
             connect_args["sslcontext"] = build_supabase_ssl_context()
         else:
