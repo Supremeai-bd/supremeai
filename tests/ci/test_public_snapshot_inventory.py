@@ -63,7 +63,7 @@ def test_old_revision_is_used_not_worktree(tmp_path):
 def test_malformed_or_oversize_knowledge_flagged(tmp_path):
     core = repo(tmp_path, "core", {"x": "x"})
     public = repo(tmp_path, "public", {"knowledge-share/nested/a.json": "{}",
-                                       "knowledge-share/large.json": "x" * 65537})
+                                       "knowledge-share/large.json": "x" * 64_001})
     report = json.loads(run(core, public).stdout)
     flags = {r["source"]: r["flags"] for r in report["files"]}
     assert "knowledge_not_flat_json" in flags["knowledge-share/nested/a.json"]
