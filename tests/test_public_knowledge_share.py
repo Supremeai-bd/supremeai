@@ -220,7 +220,7 @@ def test_stage_dedupes_by_record_sha256_and_counts_failures(tmp_path: Path) -> N
         post_fn=lambda url, key, table, row: posts.append(row["record_sha256"]) or True,
         fetch_existing_fn=lambda url, key, shas: [sha],
     )
-    assert summary == {"already_staged": 1, "staged": 0, "failed": 0}
+    assert summary == {"already_staged": 1, "staged": 0, "failed": 0, "backlog": 0}
     assert posts == []
 
     summary = collector.stage_candidate_rows(
@@ -230,7 +230,7 @@ def test_stage_dedupes_by_record_sha256_and_counts_failures(tmp_path: Path) -> N
         post_fn=lambda url, key, table, row: False,
         fetch_existing_fn=lambda url, key, shas: [],
     )
-    assert summary["failed"] == 1 and summary["staged"] == 0
+    assert summary == {"already_staged": 0, "staged": 0, "failed": 1, "backlog": 0}
 
 
 def test_stage_never_writes_when_dedupe_check_fails(tmp_path: Path) -> None:
@@ -249,3 +249,163 @@ def test_stage_never_writes_when_dedupe_check_fails(tmp_path: Path) -> None:
             post_fn=lambda url, key, table, row: pytest.fail("must not write when dedupe is unverified"),
             fetch_existing_fn=broken_fetch,
         )
+
+
+# --------------------------------------------------------------------------- #
+# Starvation fix (migration plan §6.8) — cap এখন dedupe-এর পরে, শুধু unprocessed
+# packet-এ; 100-packet fixture-এ cumulative drain প্রমাণ করে (Phase 3 exit criterion)।
+# --------------------------------------------------------------------------- #
+
+
+def _rows_from_packets(count: int) -> list[dict[str, Any]]:
+    """`count`-টি স্বতন্ত্র valid packet থেকে candidate rows (আসল পাইপলাইনের মতোই normalize → row)।"""
+    rows: list[dict[str, Any]] = []
+    for i in range(count):
+        payload = _valid_packet()
+        payload["topic"] = f"distinct lesson {i}"
+        normalized = collector._normalize_or_reject(payload, collector.DEFAULT_PUBLIC_REPO, f"pkt-{i:03d}.json", [])
+        assert normalized is not None
+        rows.append(collector.packet_to_candidate_row(
+            normalized, collector.DEFAULT_PUBLIC_REPO, f"knowledge-share/pkt-{i:03d}.json", ""
+        ))
+    assert len({r["record_sha256"] for r in rows}) == count
+    return rows
+
+
+def test_stage_cap_counts_only_new_packets_never_already_staged() -> None:
+    """বাংলা (starvation fix): already-staged packet নতুন packet-এর budget খেয়ে ফেলে না।"""
+    rows = _rows_from_packets(60)
+    existing = {r["record_sha256"] for r in rows[:50]}  # 50টি ইতিমধ্যে staged
+
+    staged: list[str] = []
+    summary = collector.stage_candidate_rows(
+        rows,
+        "https://supabase.example",
+        "service-key",
+        post_fn=lambda url, key, table, row: staged.append(row["record_sha256"]) or True,
+        fetch_existing_fn=lambda url, key, shas: list(existing),
+    )
+    assert summary == {"already_staged": 50, "staged": 10, "failed": 0, "backlog": 0}
+    # পুরনো আচরণে একই first-50 বারবার বেছে নিত (starvation) — এখন বাকি 10-ই যায়
+    assert staged == [r["record_sha256"] for r in rows[50:]]
+
+
+def test_hundred_packet_accounting_drains_backlog_without_silent_truncation(tmp_path: Path) -> None:
+    """Phase 3 fixture: 100 discovered = staged + already_staged + failed + backlog + rejected।"""
+    packets_dir = tmp_path / "knowledge-share"
+    packets_dir.mkdir()
+    for i in range(100):
+        payload = _valid_packet()
+        payload["topic"] = f"no-starvation lesson {i}"
+        (packets_dir / f"pkt-{i:03d}.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    (packets_dir / "broken.json").write_text("{not valid json", encoding="utf-8")
+
+    rows, rejected, status = collector.collect_from_dir(packets_dir, collector.DEFAULT_PUBLIC_REPO)
+    assert status == "ok"
+    assert len(rows) == 100 and len(rejected) == 1  # পুরনো [:50] আচরণে এখানে ৫০-এ কাটত
+
+    staged_shas: set[str] = set()
+    runs: list[list[str]] = []
+
+    def post(url: str, key: str, table: str, row: dict[str, Any]) -> bool:
+        runs[-1].append(row["record_sha256"])
+        staged_shas.add(row["record_sha256"])
+        return True
+
+    def fetch_existing(url: str, key: str, shas: list[str]) -> list[str]:
+        return [s for s in shas if s in staged_shas]
+
+    runs.append([])
+    s1 = collector.stage_candidate_rows(rows, "https://supabase.example", "service-key", post_fn=post, fetch_existing_fn=fetch_existing)
+    assert s1 == {"already_staged": 0, "staged": 50, "failed": 0, "backlog": 50}
+    runs.append([])
+    s2 = collector.stage_candidate_rows(rows, "https://supabase.example", "service-key", post_fn=post, fetch_existing_fn=fetch_existing)
+    assert s2 == {"already_staged": 50, "staged": 50, "failed": 0, "backlog": 0}
+    runs.append([])
+    s3 = collector.stage_candidate_rows(rows, "https://supabase.example", "service-key", post_fn=post, fetch_existing_fn=fetch_existing)
+    assert s3 == {"already_staged": 100, "staged": 0, "failed": 0, "backlog": 0}
+
+    # দ্বিতীয় run প্রথম run-এর একটিও packet আবার নেয় না — এটিই starvation-এর মৃত্যুপ্রমাণ
+    assert len(runs[0]) == 50 and len(runs[1]) == 50 and len(runs[2]) == 0
+    assert set(runs[0]).isdisjoint(set(runs[1]))
+    assert len(staged_shas) == 100  # cumulative drain — একটি packet-ও হারায়নি
+
+
+def test_stage_backlog_when_more_than_cap_new_packets() -> None:
+    """বাংলা: cap-এর বেশি নতুন packet থাকলে বাকিটা explicit backlog — নীরব নয়।"""
+    rows = _rows_from_packets(collector.MAX_FILES_PER_RUN + 30)
+    summary = collector.stage_candidate_rows(
+        rows,
+        "https://supabase.example",
+        "service-key",
+        post_fn=lambda url, key, table, row: True,
+        fetch_existing_fn=lambda url, key, shas: [],
+    )
+    assert summary == {"already_staged": 0, "staged": collector.MAX_FILES_PER_RUN, "failed": 0, "backlog": 30}
+
+
+# --------------------------------------------------------------------------- #
+# --from-dir validation consistency (migration plan §6.8) — GitHub lane-এর সমান
+# 64 KB / UTF-8 / flat `.json` / symlink-executable rejection, দুই স্তরেই একই।
+# --------------------------------------------------------------------------- #
+
+
+def test_from_dir_enforces_same_guards_as_github_lane(tmp_path: Path) -> None:
+    """বাংলা (size-check asymmetry fix): লোকাল পাথও অতিক্রম করে 64 KB/UTF-8/symlink/exec guard।"""
+    packets_dir = tmp_path / "knowledge-share"
+    packets_dir.mkdir()
+
+    oversized = _valid_packet()
+    oversized["insight"] = "x" * (collector.MAX_FILE_BYTES + 10)
+    (packets_dir / "oversized.json").write_text(json.dumps(oversized), encoding="utf-8")
+
+    (packets_dir / "bad-utf8.json").write_bytes(b'{"agent_name": "\xff\xfe", "topic": "t", "insight": "not utf8 at all"}')
+
+    (packets_dir / "exec-bit.json").write_text(json.dumps(_valid_packet()), encoding="utf-8")
+    (packets_dir / "exec-bit.json").chmod(0o755)
+
+    (packets_dir / "valid.json").write_text(json.dumps(_valid_packet()), encoding="utf-8")
+    (packets_dir / "link.json").symlink_to("valid.json")
+
+    (packets_dir / "nested").mkdir()
+    (packets_dir / "nested" / "not-flat.json").write_text(json.dumps(_valid_packet()), encoding="utf-8")
+
+    rows, rejected, status = collector.collect_from_dir(packets_dir, collector.DEFAULT_PUBLIC_REPO)
+    assert status == "ok"
+    assert len(rows) == 1  # শুধু valid.json — nested flat lane-এর অংশ নয়
+    reasons = {item["path"]: item["reason"] for item in rejected}
+    assert reasons["oversized.json"] == f"file exceeds {collector.MAX_FILE_BYTES}-byte cap"
+    assert "UTF-8" in reasons["bad-utf8.json"]
+    assert "symlink" in reasons["link.json"]
+    assert "executable" in reasons["exec-bit.json"]
+    assert "not-flat.json" not in reasons  # nested = discovered-ই হয়নি, reject-ও নয়
+
+
+def test_cli_stage_reports_partial_backlog_then_complete_honestly(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """বাংলা: run summary সৎভাবে COMPLETE বনাম PARTIAL(backlog=N) — নীরব truncation নয়।"""
+    monkeypatch.setenv("SUPABASE_URL", "https://supabase.example")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "service-key")
+    for i in range(4):
+        payload = _valid_packet()
+        payload["topic"] = f"partial-vs-complete {i}"
+        _write_packet(tmp_path, f"pkt-{i}.json", payload)
+
+    monkeypatch.setattr(
+        collector, "stage_candidate_rows",
+        lambda rows, url, key: {"already_staged": 0, "staged": 1, "failed": 0, "backlog": 3},
+    )
+    rc = collector.main(["--from-dir", str(tmp_path / "knowledge-share"), "--stage"])
+    assert rc == 0  # PARTIAL সৎ অগ্রগতি — ব্যর্থতা নয়
+    out = capsys.readouterr().out
+    assert "PARTIAL(backlog=3)" in out
+    assert "discovered=4 = staged(1) + already_staged(0) + failed(0) + backlog(3) + rejected(0)" in out
+
+    monkeypatch.setattr(
+        collector, "stage_candidate_rows",
+        lambda rows, url, key: {"already_staged": 4, "staged": 0, "failed": 0, "backlog": 0},
+    )
+    rc = collector.main(["--from-dir", str(tmp_path / "knowledge-share"), "--stage"])
+    assert rc == 0
+    assert "run status: COMPLETE" in capsys.readouterr().out
