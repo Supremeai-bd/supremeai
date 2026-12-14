@@ -23,10 +23,10 @@ from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from typing import Any
 
+from core.bg_tasks import spawn
 from core.errors.error_bus import with_error_bus
 from core.mcp_client import control_tower
 from core.messaging.event_bus import ErrorContext, ErrorEvent, error_event_bus
-from core.bg_tasks import spawn
 from core.monitoring.logging_config import logger
 
 
