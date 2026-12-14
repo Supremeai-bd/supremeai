@@ -20,21 +20,18 @@ describe('platformEndpoints SSOT & MCP Tower candidates', () => {
     expect(GITHUB_PUBLIC_REPO_SLUG).toBe('Supremeai-bd/supremeai-public');
   });
 
-  it('resolves both /agents/federated_bridge_agent/mcp and /mcp JSON-RPC candidates', () => {
-    expect(resolveMcpRpcCandidates('https://supremeai-mcp-tower-live.onrender.com/mcp')).toEqual([
-      'https://supremeai-mcp-tower-live.onrender.com/agents/federated_bridge_agent/mcp',
-      'https://supremeai-mcp-tower-live.onrender.com/mcp',
+  it('uses the generic endpoint unless an agent key or full agent URL is explicit', () => {
+    const origin = 'https://supremeai-mcp-tower-live.onrender.com';
+    expect(resolveMcpRpcCandidates(origin)).toEqual([`${origin}/mcp`]);
+    expect(resolveMcpRpcCandidates(`${origin}/mcp`)).toEqual([`${origin}/mcp`]);
+    expect(resolveMcpRpcCandidates(origin, 'explicit-agent')).toEqual([
+      `${origin}/agents/explicit-agent/mcp`, `${origin}/mcp`,
     ]);
-
-    expect(
-      resolveMcpRpcCandidates(
-        'https://supremeai-mcp-tower-live.onrender.com/agents/federated_bridge_agent/mcp'
-      )
-    ).toEqual([
-      'https://supremeai-mcp-tower-live.onrender.com/agents/federated_bridge_agent/mcp',
-      'https://supremeai-mcp-tower-live.onrender.com/mcp',
+    expect(resolveMcpRpcCandidates(`${origin}/agents/explicit-agent/mcp`)).toEqual([
+      `${origin}/agents/explicit-agent/mcp`, `${origin}/mcp`,
     ]);
   });
+
 });
 
 describe('cross-platform download & counterpart shortcuts', () => {
