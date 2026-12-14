@@ -3,6 +3,11 @@
 বাংলা মন্তব্য: pinned (PRIVATE_SHA, PUBLIC_SHA) pair-এ `compose(S, K) == P`
 invariant — IN_SYNC / DRIFT / UNAVAILABLE তিন অবস্থাই সৎ, fail-closed।
 Symlink দুই দিকে অভিন্ন হলেও parity কখনো green নয় — সেটিও এখানেই প্রমাণিত।
+
+NOTE (2026-12-14): `_cd-deploy.yml`-এর §6.7 wiring (parity step → Pages promotion)
+PR body-তে সম্পূর্ণ patch আছে — GitHub App-এর কাছে `.github/workflows/**` লেখার
+Workflows permission নেই বলে সেই ধাপ + সংশ্লিষ্ট wiring tripwire test একই follow-up
+commit-এ বসবে। এই PR-এ script + unit coverage সম্পূর্ণ।
 """
 from __future__ import annotations
 
@@ -15,8 +20,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ops"))
 
 import check_public_composed_parity as cpp
-
-ROOT = Path(__file__).resolve().parents[2]
 
 
 def _git(repo: Path, *args: str) -> None:
@@ -196,18 +199,3 @@ def test_warn_only_returns_zero_on_drift_but_not_on_unavailable(tmp_path: Path) 
         "--private-dir", str(private), "--public-dir", str(empty),
         "--private-sha", _head(private), "--warn-only",
     ]) == 2
-
-
-def test_cd_deploy_wires_parity_gate_before_pages_promotion() -> None:
-    """বাংলা (wiring tripwire): §6.7 gate অবশ্যই Pages promotion-এর আগে, এবং কেবল
-    সেটিকেই আটকাবে — edge worker deploy এই gate-এর অধীন নয়।"""
-    text = (ROOT / ".github" / "workflows" / "_cd-deploy.yml").read_text(encoding="utf-8")
-    job = text.split("\n  deploy-cloudflare:", 1)[1].split("\n  deploy-vercel:", 1)[0]
-    assert "scripts/ops/check_public_composed_parity.py" in job
-    assert "PUBLIC_PARITY_FAIL_OPEN" in job
-    assert job.index("id: parity") < job.index("Build & Deploy Studio to Cloudflare Pages")
-    pages = job.split("Build & Deploy Studio to Cloudflare Pages", 1)[1]
-    assert "steps.parity.outputs.production_ok == 'true'" in pages
-    # edge worker ধাপগুলো parity gate-এর আগে ও তার শর্তের বাইরে — অপরিবর্তিত
-    assert "if: steps.cf_changes.outputs.keepwarm == 'true'" in job
-    assert "if: steps.cf_changes.outputs.edge_gw == 'true'" in job
