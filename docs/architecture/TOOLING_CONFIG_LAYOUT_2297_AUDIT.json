@@ -1,0 +1,5175 @@
+{
+  "approved_move_execution_plan": [
+    "Obtain surface ownership + boundary/security decisions; keep this audit branch free of unapproved moves.",
+    "Choose per-tool compatibility policy; zero repository callers never proves a manual/recovery launcher unused.",
+    "Migrate each approved subtree atomically with legacy CLI wrappers, sibling and namespaced imports, sys.path bootstrap and __file__ ancestor corrections (5 CI + 2 ops parents[1] drifts at base).",
+    "Migrate all coverage planes together: trusted-base workflow checkout/download logic, run_guards WATCH_PATHS, repo_paths git ls-files scope, architecture path regex, Bandit SCAN_TARGETS/ENFORCED_PREFIXES decision, boundary tests and env registry.",
+    "Reconcile #2308 legacy CLI sunset/wrapper and Ruff/boundary blockers before coordinating its commit into the integration set.",
+    "Regenerate module map/layout/env registries on the actual combined approved tree; compare pinned Bandit drift sets and never raise floors.",
+    "Run old/new CLI probes, guard self-tests, changed-file and full roster scans, workflow required-check verification, Render root-relative dry-run probes, then rebase and retest."
+  ],
+  "base_audit": {
+    "audit_only": true,
+    "authority": {
+      "active_seed_paths": {
+        ".github/scripts/constitution/gates.py": ".github/scripts/constitution/gates.py",
+        "scripts/ci/code_budget_landing.py": "scripts/ci/code_budget_landing.py",
+        "scripts/ci/code_budget_policy.py": "scripts/ci/code_budget_policy.py",
+        "scripts/ci/landing_decision_compose.py": "scripts/ci/landing_decision_compose.py",
+        "scripts/ci/merge_gate.py": "scripts/ci/merge_gate.py",
+        "scripts/ci/owner_approval.py": "scripts/ci/owner_approval.py",
+        "scripts/ci/pr_github_status_labels.py": "scripts/ci/pr_github_status_labels.py",
+        "scripts/ci/tiny_brain_pr_guard.py": "scripts/ci/tiny_brain_pr_guard.py"
+      },
+      "declared_gate_paths": [
+        ".github/actions/sync-pr-queue/action.yml",
+        ".github/codeowners",
+        ".github/constitution/rules.yml",
+        ".github/workflows/pr-queue-controller.yml",
+        ".github/workflows/pr-queue-events.yml",
+        "config/ci/pr-battery.args",
+        "config/owner_approvers.json",
+        "scripts/__init__.py",
+        "scripts/ci/_repo_bootstrap.py",
+        "scripts/ci/ai_auto_approver.py",
+        "scripts/ci/code_budget_landing.py",
+        "scripts/ci/code_budget_policy.py",
+        "scripts/ci/code_diff_scope.py",
+        "scripts/ci/gh_transport.py",
+        "scripts/ci/landing_decision_compose.py",
+        "scripts/ci/merge_gate.py",
+        "scripts/ci/owner_approval.py",
+        "scripts/ci/production_release_gate.py",
+        "scripts/ci/security_gate.py",
+        "scripts/ci/tiny_brain_pr_guard.py"
+      ],
+      "guard_policy_found": true,
+      "missing_declared_gate_paths": [
+        ".github/codeowners"
+      ],
+      "missing_seeds": [],
+      "move_sensitive_gate_paths": [
+        "scripts/ci/_repo_bootstrap.py",
+        "scripts/ci/ai_auto_approver.py",
+        "scripts/ci/code_budget_landing.py",
+        "scripts/ci/code_budget_policy.py",
+        "scripts/ci/code_diff_scope.py",
+        "scripts/ci/gh_transport.py",
+        "scripts/ci/landing_decision_compose.py",
+        "scripts/ci/merge_gate.py",
+        "scripts/ci/owner_approval.py",
+        "scripts/ci/production_release_gate.py",
+        "scripts/ci/security_gate.py",
+        "scripts/ci/tiny_brain_pr_guard.py"
+      ],
+      "reachable_file_count": 18,
+      "reachable_files": [
+        ".github/scripts/constitution/gates.py",
+        "scripts/ci/ai_value_hold.py",
+        "scripts/ci/base_refresh_reuse.py",
+        "scripts/ci/code_budget_landing.py",
+        "scripts/ci/code_budget_policy.py",
+        "scripts/ci/code_diff_scope.py",
+        "scripts/ci/gh_transport.py",
+        "scripts/ci/label_github_io.py",
+        "scripts/ci/label_policy.py",
+        "scripts/ci/landing_decision_compose.py",
+        "scripts/ci/merge_gate.py",
+        "scripts/ci/owner_approval.py",
+        "scripts/ci/owner_approval_reconcile.py",
+        "scripts/ci/pr_ci_runs.py",
+        "scripts/ci/pr_github_status_labels.py",
+        "scripts/ci/pr_queue_consolidation.py",
+        "scripts/ci/pr_title_tag.py",
+        "scripts/ci/tiny_brain_pr_guard.py"
+      ],
+      "seeds": [
+        ".github/scripts/constitution/gates.py",
+        "scripts/ci/code_budget_landing.py",
+        "scripts/ci/code_budget_policy.py",
+        "scripts/ci/landing_decision_compose.py",
+        "scripts/ci/merge_gate.py",
+        "scripts/ci/owner_approval.py",
+        "scripts/ci/pr_github_status_labels.py",
+        "scripts/ci/tiny_brain_pr_guard.py"
+      ]
+    },
+    "config_examples": {
+      "files": [
+        {
+          "counts": {
+            "assignments": 847,
+            "placeholder_or_empty": 847
+          },
+          "file": ".env.example"
+        },
+        {
+          "counts": {
+            "assignments": 5,
+            "non_secret_literal": 2,
+            "placeholder_or_empty": 3
+          },
+          "file": ".env.grafana.example"
+        },
+        {
+          "counts": {
+            "assignments": 18,
+            "non_secret_literal": 6,
+            "placeholder_or_empty": 12
+          },
+          "file": ".env.production.example"
+        },
+        {
+          "counts": {
+            "assignments": 11,
+            "non_secret_literal": 3,
+            "placeholder_or_empty": 8
+          },
+          "file": "gateway/env-templates/gateway.env.template"
+        },
+        {
+          "counts": {
+            "non_secret_literal": 13,
+            "placeholder_or_empty": 4
+          },
+          "file": "infrastructure/mcp-control-plane/mcp_config.remote.json"
+        }
+      ],
+      "findings": [],
+      "policy": "metadata_only_values_never_emitted",
+      "unexpected_non_example_env_files": []
+    },
+    "dynamic_script_imports": [],
+    "issue": 2297,
+    "limitations": [
+      "Zero repository callers does not prove a recovery/manual tool is unused.",
+      "Trusted-base authority closure is static local reachability, not live branch-protection evidence.",
+      "Environment registry --check without its audit input verifies existing paths, not a full rebuild.",
+      "Scanner coverage is measured statically; full CI and platform settings require separate evidence."
+    ],
+    "mappings": [
+      {
+        "active_root": "scripts/ci",
+        "ancestor_expressions": 201,
+        "destination": "tooling/ci",
+        "destination_prefix_reference_occurrences": 1,
+        "destination_present": false,
+        "directory_depth_delta": 0,
+        "disposition": "not_approved",
+        "drifting_ancestor_expressions": [
+          {
+            "base_detail": "scripts",
+            "base_kind": "other",
+            "expression": "Path(__file__).resolve().parents[1]",
+            "levels": 2,
+            "line": 27,
+            "moved_base": "tooling",
+            "path": "scripts/ci/check_hardcoded_deployment_config.py",
+            "stable": false
+          },
+          {
+            "base_detail": "scripts",
+            "base_kind": "other",
+            "expression": "Path(__file__).resolve().parents[1]",
+            "levels": 2,
+            "line": 27,
+            "moved_base": "tooling",
+            "path": "scripts/ci/purge_stale_workflow_runs.py",
+            "stable": false
+          },
+          {
+            "base_detail": "scripts",
+            "base_kind": "other",
+            "expression": "Path(__file__).resolve().parents[1]",
+            "levels": 2,
+            "line": 23,
+            "moved_base": "tooling",
+            "path": "scripts/ci/render_build_budget_guard.py",
+            "stable": false
+          },
+          {
+            "base_detail": "scripts",
+            "base_kind": "other",
+            "expression": "Path(__file__).resolve().parents[1]",
+            "levels": 2,
+            "line": 19,
+            "moved_base": "tooling",
+            "path": "scripts/ci/render_trigger_deploy.py",
+            "stable": false
+          },
+          {
+            "base_detail": "scripts",
+            "base_kind": "other",
+            "expression": "Path(__file__).resolve().parents[1]",
+            "levels": 2,
+            "line": 21,
+            "moved_base": "tooling",
+            "path": "scripts/ci/sprawl_guard.py",
+            "stable": false
+          }
+        ],
+        "entrypoint_or_launcher_files": 274,
+        "entrypoints": [
+          {
+            "actual_path": "scripts/ci/admin_sovereignty_guard.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/admin_sovereignty_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/advisory_fast_preflight.py",
+            "caller_categories": {
+              "generated_or_baseline": 2,
+              "workflow": 2
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [],
+            "path": "scripts/ci/advisory_fast_preflight.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/ai_auto_approver.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "documentation": 1,
+              "generated_or_baseline": 4
+            },
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/ai_auto_approver.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/ai_knowledge_exchange.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_knowledge_ingestion_safety.py",
+              "tests/test_smart_memory_and_ai_exchange.py"
+            ],
+            "path": "scripts/ci/ai_knowledge_exchange.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/ai_memory_write_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_ai_memory_write_guard.py"
+            ],
+            "path": "scripts/ci/ai_memory_write_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/ai_pr_evaluator.py",
+            "caller_categories": {
+              "code_or_config": 3,
+              "documentation": 1,
+              "generated_or_baseline": 6,
+              "other": 2,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_ai_semantic_pr_verifier.py"
+            ],
+            "path": "scripts/ci/ai_pr_evaluator.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/ai_pr_review.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 1,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_ai_pr_review.py",
+              "tests/ci/test_ai_review_panel.py",
+              "tests/ci/test_ai_review_scoring.py",
+              "tests/ci/test_ai_value_hold.py",
+              "tests/ci/test_llm_vendor_pool.py",
+              "tests/ci/test_pr_title_tag.py"
+            ],
+            "path": "scripts/ci/ai_pr_review.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/ai_review_panel.py",
+            "caller_categories": {
+              "generated_or_baseline": 1,
+              "test": 1
+            },
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_ai_review_panel.py",
+              "tests/ci/test_ai_value_hold.py",
+              "tests/ci/test_llm_vendor_pool.py"
+            ],
+            "path": "scripts/ci/ai_review_panel.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/ai_semantic_pr_verifier.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 2,
+              "generated_or_baseline": 5,
+              "other": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_semantic_verdict_cache.py",
+              "tests/test_ai_semantic_pr_verifier.py"
+            ],
+            "path": "scripts/ci/ai_semantic_pr_verifier.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/ai_value_hold.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 1
+            },
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_ai_value_hold.py"
+            ],
+            "path": "scripts/ci/ai_value_hold.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/analyze_pipeline_timing.py",
+            "caller_categories": {
+              "generated_or_baseline": 2,
+              "other": 1,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [
+              "tests/ci/test_unified_pipeline_split.py"
+            ],
+            "path": "scripts/ci/analyze_pipeline_timing.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/annotations_census_guard.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_annotations_census_guard.py"
+            ],
+            "path": "scripts/ci/annotations_census_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/apply_agent_rule_proposals.py",
+            "caller_categories": {
+              "documentation": 2,
+              "generated_or_baseline": 4,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [],
+            "path": "scripts/ci/apply_agent_rule_proposals.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/apply_cross_repo_patch.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 5,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_apply_cross_repo_patch.py"
+            ],
+            "path": "scripts/ci/apply_cross_repo_patch.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/apply_label.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "documentation": 1,
+              "generated_or_baseline": 1,
+              "other": 1,
+              "test": 4,
+              "workflow": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/apply_label.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/architecture_gap_guardian.py",
+            "caller_categories": {
+              "code_or_config": 6,
+              "documentation": 4,
+              "generated_or_baseline": 6,
+              "runtime_deploy_config": 1,
+              "test": 3,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_architecture_gap_guardian.py",
+              "tests/test_maintainability_guards.py"
+            ],
+            "path": "scripts/ci/architecture_gap_guardian.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/atomic_claim.sh",
+            "caller_categories": {
+              "code_or_config": 8,
+              "documentation": 3,
+              "test": 1
+            },
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/atomic_claim.sh",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/audit_definition_shadowing.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 2,
+              "generated_or_baseline": 2,
+              "test": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/audit_definition_shadowing.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/b2_shim_inventory.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 1,
+              "test": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_dead_code_inventory_provenance.py",
+              "tests/test_b2_shim_inventory.py"
+            ],
+            "path": "scripts/ci/b2_shim_inventory.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/bandit_sast_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 4,
+              "other": 1,
+              "test": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/bandit_sast_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/base_refresh_reuse.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_base_refresh_reuse.py",
+              "tests/ci/test_follower_drain_evidence.py"
+            ],
+            "path": "scripts/ci/base_refresh_reuse.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/battery_status_summary.py",
+            "caller_categories": {
+              "generated_or_baseline": 1,
+              "other": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/battery_status_summary.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/bisect_lesson_feed.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 5,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [],
+            "path": "scripts/ci/bisect_lesson_feed.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/boundary_contract_sentinel.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 4,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/boundary_contract_sentinel.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/boundary_sanitization_guard.py",
+            "caller_categories": {
+              "code_or_config": 5,
+              "documentation": 1,
+              "generated_or_baseline": 6,
+              "other": 1,
+              "runtime_deploy_config": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_pr_pipeline_efficiency.py"
+            ],
+            "path": "scripts/ci/boundary_sanitization_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/bounded_ai_fixer.py",
+            "caller_categories": {
+              "generated_or_baseline": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/bounded_ai_fixer.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/bounded_pr_recovery.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 1,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_base_refresh_reuse.py",
+              "tests/ci/test_superseded_run_guard.py"
+            ],
+            "path": "scripts/ci/bounded_pr_recovery.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/build_secret_registry.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "documentation": 2,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/build_secret_registry.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/bump_candidate_probe.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 2,
+              "generated_or_baseline": 3,
+              "other": 1,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/bump_candidate_probe.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/calibrate_code_budgets.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 2,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_code_budget_policy.py"
+            ],
+            "path": "scripts/ci/calibrate_code_budgets.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/capture_test_evidence.sh",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1
+            },
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/capture_test_evidence.sh",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/check_actions_pinning.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/check_actions_pinning.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/check_ci_failures.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 3,
+              "generated_or_baseline": 4,
+              "other": 1,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_pipeline_hook_warnings.py"
+            ],
+            "path": "scripts/ci/check_ci_failures.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/check_commit_sizing.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 4
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/check_commit_sizing.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/check_config_contract.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "documentation": 1,
+              "generated_or_baseline": 5,
+              "other": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [],
+            "path": "scripts/ci/check_config_contract.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/check_config_control_plane.py",
+            "caller_categories": {
+              "code_or_config": 3,
+              "documentation": 1,
+              "generated_or_baseline": 4,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/check_config_control_plane.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/check_critical_invariants.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/check_critical_invariants.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/check_database_schema.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "generated_or_baseline": 2,
+              "other": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_database_schema_identity.py"
+            ],
+            "path": "scripts/ci/check_database_schema.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/check_dockerfile_security.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/check_dockerfile_security.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/check_free_tier_limits.py",
+            "caller_categories": {
+              "code_or_config": 3,
+              "generated_or_baseline": 3
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/check_free_tier_limits.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/check_frontend_secrets.py",
+            "caller_categories": {
+              "code_or_config": 3,
+              "documentation": 1,
+              "generated_or_baseline": 3
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/check_frontend_secrets.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/check_gateway_bypass.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 3,
+              "test": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/check_gateway_bypass.py",
+            "shebang": false
+          },
+          {
+            "actual_path": "scripts/ci/check_gateway_context.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "generated_or_baseline": 3,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/check_gateway_context.py",
+            "shebang": false
+          },
+          {
+            "actual_path": "scripts/ci/check_hardcoded_deployment_config.py",
+            "caller_categories": {
+              "code_or_config": 3,
+              "documentation": 9,
+              "generated_or_baseline": 6
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/check_hardcoded_deployment_config.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/check_i18n_keys.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 3
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/check_i18n_keys.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/check_import_budget.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/check_import_budget.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/check_mcp_policy_parity.py",
+            "caller_categories": {
+              "documentation": 4,
+              "generated_or_baseline": 5,
+              "other": 1,
+              "runtime_deploy_config": 1,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/check_mcp_policy_parity.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/check_migration_safety.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/check_migration_safety.py",
+            "shebang": false
+          },
+          {
+            "actual_path": "scripts/ci/check_opportunistic_audit.py",
+            "caller_categories": {
+              "generated_or_baseline": 2,
+              "test": 1,
+              "workflow": 2
+            },
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_check_opportunistic_audit.py"
+            ],
+            "path": "scripts/ci/check_opportunistic_audit.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/check_react_cleanup.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/check_react_cleanup.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/check_render_config_drift.py",
+            "caller_categories": {
+              "generated_or_baseline": 2,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/check_render_config_drift.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/check_secret_parity.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "other": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/check_secret_parity.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/check_self_heal_token_usage.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/check_self_heal_token_usage.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/check_single_frontend.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 3
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/check_single_frontend.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/check_singleton_inits.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/check_singleton_inits.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/check_truthy_env_var.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/check_truthy_env_var.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/ci_auto_fix_plan.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_ci_auto_fix_plan.py"
+            ],
+            "path": "scripts/ci/ci_auto_fix_plan.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/ci_basic_autofix.py",
+            "caller_categories": {
+              "documentation": 2,
+              "generated_or_baseline": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_ci_basic_autofix.py"
+            ],
+            "path": "scripts/ci/ci_basic_autofix.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/ci_failure_classifier.py",
+            "caller_categories": {
+              "generated_or_baseline": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_ci_auto_fix_plan.py",
+              "tests/ci/test_ci_failure_classifier.py"
+            ],
+            "path": "scripts/ci/ci_failure_classifier.py",
+            "shebang": false
+          },
+          {
+            "actual_path": "scripts/ci/ci_failure_evidence.py",
+            "caller_categories": {
+              "generated_or_baseline": 1
+            },
+            "entrypoint": false,
+            "executable": true,
+            "namespaced_importers": [],
+            "path": "scripts/ci/ci_failure_evidence.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/ci_failure_triage.py",
+            "caller_categories": {
+              "generated_or_baseline": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [],
+            "path": "scripts/ci/ci_failure_triage.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/ci_metrics_report.py",
+            "caller_categories": {
+              "documentation": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_ci_metrics_report.py"
+            ],
+            "path": "scripts/ci/ci_metrics_report.py",
+            "shebang": false
+          },
+          {
+            "actual_path": "scripts/ci/claim_lease.py",
+            "caller_categories": {
+              "code_or_config": 3,
+              "documentation": 3,
+              "generated_or_baseline": 3,
+              "test": 2
+            },
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/claim_lease.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/claim_order.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 1
+            },
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/claim_order.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/cleanup_stale_branches.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 3,
+              "generated_or_baseline": 4,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/cleanup_stale_branches.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/closure_live_state_gate.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/closure_live_state_gate.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/codeql_scope.py",
+            "caller_categories": {
+              "generated_or_baseline": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/codeql_scope.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/collect_public_knowledge.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 3,
+              "generated_or_baseline": 3,
+              "other": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [
+              "tests/test_public_knowledge_share.py"
+            ],
+            "path": "scripts/ci/collect_public_knowledge.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/config_classification_locator.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 1
+            },
+            "entrypoint": false,
+            "executable": true,
+            "namespaced_importers": [],
+            "path": "scripts/ci/config_classification_locator.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/constitution_pointer_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/constitution_pointer_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/contract_codegen_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 4,
+              "other": 1,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/contract_codegen_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/contract_fuzz_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 4,
+              "test": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/contract_fuzz_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/contract_parity_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/contract_parity_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/core_gateway_parity_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 3,
+              "other": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_core_gateway_parity.py"
+            ],
+            "path": "scripts/ci/core_gateway_parity_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/coverage_quality_gate.py",
+            "caller_categories": {
+              "documentation": 2,
+              "generated_or_baseline": 2,
+              "other": 1,
+              "test": 3,
+              "workflow": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/coverage_quality_gate.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/create_cross_repo_patch.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 3,
+              "generated_or_baseline": 3,
+              "other": 1,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_create_cross_repo_patch.py"
+            ],
+            "path": "scripts/ci/create_cross_repo_patch.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/create_group_issue.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 5,
+              "generated_or_baseline": 4,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/create_group_issue.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/cross_platform_invariant_guard.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "generated_or_baseline": 3
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/cross_platform_invariant_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/decision_records.py",
+            "caller_categories": {
+              "code_or_config": 3,
+              "documentation": 2,
+              "generated_or_baseline": 1,
+              "other": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_decision_records.py"
+            ],
+            "path": "scripts/ci/decision_records.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/dependency_parasite_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_dependency_parasite_guard.py"
+            ],
+            "path": "scripts/ci/dependency_parasite_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/deploy_doctor.py",
+            "caller_categories": {
+              "generated_or_baseline": 5,
+              "other": 1,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/deploy_doctor.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/deploy_preflight_guard.py",
+            "caller_categories": {
+              "code_or_config": 3,
+              "documentation": 1,
+              "generated_or_baseline": 4,
+              "other": 1,
+              "test": 3
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/deploy_preflight_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/detect_cross_repo_duplicates.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "documentation": 1,
+              "generated_or_baseline": 3,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [
+              "tests/test_cross_repo_duplicates.py",
+              "tests/test_duplicate_detector_engine_merge.py"
+            ],
+            "path": "scripts/ci/detect_cross_repo_duplicates.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/detect_new_duplicates.py",
+            "caller_categories": {
+              "code_or_config": 3,
+              "documentation": 2,
+              "generated_or_baseline": 5,
+              "other": 1,
+              "test": 4,
+              "workflow": 2
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [
+              "tests/test_cross_repo_duplicates.py",
+              "tests/test_duplicate_detector_engine_merge.py",
+              "tests/test_duplicate_guard_v2.py",
+              "tests/test_similarity_intelligence.py"
+            ],
+            "path": "scripts/ci/detect_new_duplicates.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/deterministic_pr_fixer.py",
+            "caller_categories": {
+              "generated_or_baseline": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/deterministic_pr_fixer.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/docs_garbage_tree_sweep.py",
+            "caller_categories": {
+              "generated_or_baseline": 3,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/docs_garbage_tree_sweep.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/docs_link_integrity_guard.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "documentation": 2,
+              "generated_or_baseline": 3,
+              "other": 1,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/docs_link_integrity_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/duplication_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 3,
+              "test": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_canonical_status.py"
+            ],
+            "path": "scripts/ci/duplication_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/env_mode_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/env_mode_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/failed_pr_retry.py",
+            "caller_categories": {
+              "generated_or_baseline": 1
+            },
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_failed_pr_retry.py"
+            ],
+            "path": "scripts/ci/failed_pr_retry.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/federation_anchors.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 3,
+              "other": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_federation_anchors.py"
+            ],
+            "path": "scripts/ci/federation_anchors.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/federation_satellite_sync.py",
+            "caller_categories": {
+              "documentation": 3,
+              "generated_or_baseline": 5,
+              "other": 1,
+              "test": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_federation_satellite_sync.py"
+            ],
+            "path": "scripts/ci/federation_satellite_sync.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/fleet_contract_probe.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/fleet_contract_probe.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/frontend_performance_guard.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_frontend_performance_guard.py"
+            ],
+            "path": "scripts/ci/frontend_performance_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/full_suite_ratchet_gate.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [
+              "tests/ci/test_nightly_red_issue.py"
+            ],
+            "path": "scripts/ci/full_suite_ratchet_gate.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/generate_agents_md.py",
+            "caller_categories": {
+              "code_or_config": 6,
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "other": 3,
+              "test": 2,
+              "workflow": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/generate_agents_md.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/generate_audit_summary.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/generate_audit_summary.py",
+            "shebang": false
+          },
+          {
+            "actual_path": "scripts/ci/generate_domain_dependency_graph.py",
+            "caller_categories": {
+              "generated_or_baseline": 4,
+              "other": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/generate_domain_dependency_graph.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/generate_env_example.py",
+            "caller_categories": {
+              "code_or_config": 3,
+              "documentation": 2,
+              "generated_or_baseline": 4,
+              "other": 1,
+              "test": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_generate_env_example_sync.py"
+            ],
+            "path": "scripts/ci/generate_env_example.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/generate_gateway_keys.py",
+            "caller_categories": {
+              "documentation": 4,
+              "generated_or_baseline": 1,
+              "other": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [],
+            "path": "scripts/ci/generate_gateway_keys.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/generate_label_policy.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 2,
+              "generated_or_baseline": 2,
+              "runtime_deploy_config": 1,
+              "test": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/generate_label_policy.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/generate_mcp_policy.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 2,
+              "generated_or_baseline": 2,
+              "other": 1,
+              "runtime_deploy_config": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/generate_mcp_policy.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/generate_module_capability_matrix.py",
+            "caller_categories": {
+              "generated_or_baseline": 3,
+              "other": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/generate_module_capability_matrix.py",
+            "shebang": false
+          },
+          {
+            "actual_path": "scripts/ci/gh_token_pool.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 1,
+              "test": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_gh_token_pool.py"
+            ],
+            "path": "scripts/ci/gh_token_pool.py",
+            "shebang": false
+          },
+          {
+            "actual_path": "scripts/ci/ghost_host_guard.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "other": 2,
+              "runtime_deploy_config": 1,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [],
+            "path": "scripts/ci/ghost_host_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/guard_inventory.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "generated_or_baseline": 2,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_guard_inventory.py"
+            ],
+            "path": "scripts/ci/guard_inventory.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/heal_generated_conflicts.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "test": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/heal_generated_conflicts.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/health_incident_plane_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 2,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/health_incident_plane_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/hollow_read_guard.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/hollow_read_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/hoppscotch_parity_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [
+              "tests/ci/test_hoppscotch_parity_guard.py"
+            ],
+            "path": "scripts/ci/hoppscotch_parity_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/hourly_satellite_batcher.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/hourly_satellite_batcher.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/import_contract_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/import_contract_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/import_namespace_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/import_namespace_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/import_time_ratchet.py",
+            "caller_categories": {
+              "generated_or_baseline": 1,
+              "workflow": 2
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [],
+            "path": "scripts/ci/import_time_ratchet.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/infisical_loader.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/infisical_loader.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/ingest_pr_knowledge.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "other": 1,
+              "test": 3,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_ci_gemini_embedding.py",
+              "tests/test_knowledge_ingestion_safety.py",
+              "tests/test_smart_memory_and_ai_exchange.py"
+            ],
+            "path": "scripts/ci/ingest_pr_knowledge.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/inventory_provenance.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "generated_or_baseline": 1,
+              "test": 1
+            },
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [
+              "scripts/security/find_dead_code.py"
+            ],
+            "path": "scripts/ci/inventory_provenance.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/issue_lifecycle_reconciliation.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [],
+            "path": "scripts/ci/issue_lifecycle_reconciliation.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/issue_queue_manager.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 4,
+              "generated_or_baseline": 3
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/issue_queue_manager.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/issue_template_guard.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "generated_or_baseline": 1,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/issue_template_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/js_dep_cve_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "other": 1,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/js_dep_cve_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/kaggle_learning_bridge.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 1,
+              "other": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_ci_gemini_embedding.py"
+            ],
+            "path": "scripts/ci/kaggle_learning_bridge.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/key_surface_minimap.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 2,
+              "generated_or_baseline": 3,
+              "other": 1,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/key_surface_minimap.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/label_github_io.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 1,
+              "test": 1
+            },
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/label_github_io.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/label_invariant_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 2,
+              "generated_or_baseline": 1,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/label_invariant_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/label_migrate.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 2,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/label_migrate.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/label_read_completeness_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 2,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/label_read_completeness_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/label_usage_audit.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 2,
+              "generated_or_baseline": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/label_usage_audit.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/landing_block_reason.py",
+            "caller_categories": {
+              "generated_or_baseline": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/landing_block_reason.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/landing_decision_compose.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "other": 1,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [],
+            "path": "scripts/ci/landing_decision_compose.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/launch_package_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [
+              "tests/ci/test_launch_package_guard.py"
+            ],
+            "path": "scripts/ci/launch_package_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/license_ssot_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "other": 1,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/license_ssot_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/line_budget_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 2,
+              "generated_or_baseline": 1,
+              "test": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/line_budget_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/llm_vendor_pool.py",
+            "caller_categories": {
+              "generated_or_baseline": 1
+            },
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_llm_vendor_pool.py"
+            ],
+            "path": "scripts/ci/llm_vendor_pool.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/lockfile_promise_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_documented_promises.py"
+            ],
+            "path": "scripts/ci/lockfile_promise_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/manifest_parity_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/manifest_parity_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/mark_branch_state.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 3,
+              "generated_or_baseline": 3
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/mark_branch_state.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/master_secret_shield.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 4,
+              "other": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/master_secret_shield.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/mcp_access_policy_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 3,
+              "test": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/mcp_access_policy_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/mcp_boundary_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/mcp_boundary_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/mcp_registry_catalog.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/mcp_registry_catalog.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/mcp_registry_publisher.py",
+            "caller_categories": {
+              "documentation": 3,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_mcp_registry_publisher.py"
+            ],
+            "path": "scripts/ci/mcp_registry_publisher.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/mcp_tower_conformance_probe.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_mcp_tower_conformance_probe.py"
+            ],
+            "path": "scripts/ci/mcp_tower_conformance_probe.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/memory_consolidation_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_memory_consolidation_guard.py"
+            ],
+            "path": "scripts/ci/memory_consolidation_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/merge_gate.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 6,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_gh_transport.py"
+            ],
+            "path": "scripts/ci/merge_gate.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/migrate_numbered_keys.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 1,
+              "other": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/migrate_numbered_keys.py",
+            "shebang": false
+          },
+          {
+            "actual_path": "scripts/ci/migration_contract.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "generated_or_baseline": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/migration_contract.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/mirror_drift_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 2,
+              "generated_or_baseline": 1,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/mirror_drift_guard.py",
+            "shebang": false
+          },
+          {
+            "actual_path": "scripts/ci/mirror_parent_linker.py",
+            "caller_categories": {
+              "documentation": 3,
+              "generated_or_baseline": 3
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/mirror_parent_linker.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/mirror_registry_guard.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "generated_or_baseline": 3,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [],
+            "path": "scripts/ci/mirror_registry_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/mission_control_status.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_mission_control_status.py"
+            ],
+            "path": "scripts/ci/mission_control_status.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/mission_passk.py",
+            "caller_categories": {
+              "generated_or_baseline": 3,
+              "test": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_nightly_ops_regressions.py"
+            ],
+            "path": "scripts/ci/mission_passk.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/module_layout_guard.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "documentation": 3,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/module_layout_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/new_code_budget_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 3,
+              "generated_or_baseline": 3,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [],
+            "path": "scripts/ci/new_code_budget_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/nightly_bisect.py",
+            "caller_categories": {
+              "generated_or_baseline": 2,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_nightly_bisect.py"
+            ],
+            "path": "scripts/ci/nightly_bisect.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/nightly_red_issue.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_nightly_red_issue.py"
+            ],
+            "path": "scripts/ci/nightly_red_issue.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/nightly_repo_hygiene.py",
+            "caller_categories": {
+              "generated_or_baseline": 1,
+              "test": 1,
+              "workflow": 3
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/nightly_repo_hygiene.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/npm_dep_cve_guard.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "generated_or_baseline": 2,
+              "other": 1,
+              "test": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/npm_dep_cve_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/open_core_sync_staleness_watchdog.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 3,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/open_core_sync_staleness_watchdog.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/openapi_breaking_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 4,
+              "other": 1,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/openapi_breaking_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/openapi_servers.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/openapi_servers.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/openapi_spec_parity_guard.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "generated_or_baseline": 1,
+              "other": 1,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/openapi_spec_parity_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/owner_action_queue_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 3,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [
+              "tests/ci/test_owner_action_queue_guard.py"
+            ],
+            "path": "scripts/ci/owner_action_queue_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/owner_approval.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 3,
+              "generated_or_baseline": 3,
+              "test": 1,
+              "workflow": 3
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [
+              "tests/ci/test_ai_value_hold.py",
+              "tests/ci/test_approval_waits_for_rank1.py",
+              "tests/ci/test_gh_transport.py",
+              "tests/ci/test_gh_transport_rate_limit.py",
+              "tests/ci/test_owner_approval.py",
+              "tests/ci/test_owner_approval_reconcile.py",
+              "tests/ci/test_unified_pipeline_split.py"
+            ],
+            "path": "scripts/ci/owner_approval.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/owner_approval_reconcile.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_owner_approval_reconcile.py"
+            ],
+            "path": "scripts/ci/owner_approval_reconcile.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/pii_redaction_gap_probe.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 3,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/pii_redaction_gap_probe.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/pipeline_failure_register.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 4,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/pipeline_failure_register.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/pipeline_timeout_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/pipeline_timeout_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/plan_duplicate_refactors.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 4,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/plan_duplicate_refactors.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/plan_render_deploys.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "documentation": 3,
+              "generated_or_baseline": 2,
+              "runtime_deploy_config": 3,
+              "test": 1,
+              "workflow": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "scripts/ops/wiring_atlas.py",
+              "tests/ci/test_plan_render_deploys.py",
+              "tests/security/test_code_review_remediation_guards.py"
+            ],
+            "path": "scripts/ci/plan_render_deploys.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/pr_ci_dispatch.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [],
+            "path": "scripts/ci/pr_ci_dispatch.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/pr_ci_runs.py",
+            "caller_categories": {
+              "generated_or_baseline": 1,
+              "test": 2,
+              "workflow": 2
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [],
+            "path": "scripts/ci/pr_ci_runs.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/pr_github_status_labels.py",
+            "caller_categories": {
+              "generated_or_baseline": 1
+            },
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_dispatch_check_visibility.py"
+            ],
+            "path": "scripts/ci/pr_github_status_labels.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/pr_improvement_regression_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/pr_improvement_regression_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/pr_landing_age_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_pr_landing_age_guard.py"
+            ],
+            "path": "scripts/ci/pr_landing_age_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/pr_preflight_guard.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "documentation": 1,
+              "generated_or_baseline": 4,
+              "runtime_deploy_config": 1,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_semgrep_invariants.py"
+            ],
+            "path": "scripts/ci/pr_preflight_guard.py",
+            "shebang": false
+          },
+          {
+            "actual_path": "scripts/ci/pr_queue_consolidation.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 1
+            },
+            "entrypoint": false,
+            "executable": true,
+            "namespaced_importers": [
+              "tests/ci/test_ai_value_hold.py"
+            ],
+            "path": "scripts/ci/pr_queue_consolidation.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/pr_recovery_gate.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 1,
+              "test": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_pr_recovery_gate.py",
+              "tests/ci/test_unified_pipeline_split.py"
+            ],
+            "path": "scripts/ci/pr_recovery_gate.py",
+            "shebang": false
+          },
+          {
+            "actual_path": "scripts/ci/pr_run_context.py",
+            "caller_categories": {
+              "generated_or_baseline": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [],
+            "path": "scripts/ci/pr_run_context.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/pr_title_tag.py",
+            "caller_categories": {
+              "generated_or_baseline": 1
+            },
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_ai_review_scoring.py",
+              "tests/ci/test_pr_title_tag.py"
+            ],
+            "path": "scripts/ci/pr_title_tag.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/production_release_gate.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "test": 1,
+              "workflow": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_production_release_gate.py"
+            ],
+            "path": "scripts/ci/production_release_gate.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/promote_decision_record.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "documentation": 2,
+              "generated_or_baseline": 3,
+              "other": 1,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_promote_decision_record.py"
+            ],
+            "path": "scripts/ci/promote_decision_record.py",
+            "shebang": false
+          },
+          {
+            "actual_path": "scripts/ci/provider_key_growth_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 4,
+              "other": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/provider_key_growth_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/provider_key_inventory.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "other": 2
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [],
+            "path": "scripts/ci/provider_key_inventory.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/public_surface_guard.py",
+            "caller_categories": {
+              "generated_or_baseline": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/public_surface_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/publish_ci_attestation.py",
+            "caller_categories": {
+              "generated_or_baseline": 1,
+              "test": 1,
+              "workflow": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/publish_ci_attestation.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/purge_stale_workflow_runs.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 5,
+              "test": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [],
+            "path": "scripts/ci/purge_stale_workflow_runs.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/push_history_guard.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "generated_or_baseline": 1,
+              "other": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_push_history_guard.py"
+            ],
+            "path": "scripts/ci/push_history_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/py_dep_cve_guard.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "generated_or_baseline": 3,
+              "other": 1,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/py_dep_cve_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/queue_landing_hold.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_approval_waits_for_rank1.py",
+              "tests/ci/test_base_refresh_reuse.py",
+              "tests/ci/test_owner_approval.py",
+              "tests/ci/test_queue_parallel_ci.py",
+              "tests/ci/test_superseded_run_guard.py"
+            ],
+            "path": "scripts/ci/queue_landing_hold.py",
+            "shebang": false
+          },
+          {
+            "actual_path": "scripts/ci/radar_index_freshness_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 4,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/radar_index_freshness_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/radar_pointer_pin_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 1,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/radar_pointer_pin_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/rank2_prerun.py",
+            "caller_categories": {
+              "generated_or_baseline": 1
+            },
+            "entrypoint": false,
+            "executable": true,
+            "namespaced_importers": [],
+            "path": "scripts/ci/rank2_prerun.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/rate_limit_endpoint_checker.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 3,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/rate_limit_endpoint_checker.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/readiness_contract.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 1,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/readiness_contract.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/rejected_wo_rescue.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/rejected_wo_rescue.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/render_build_budget_guard.py",
+            "caller_categories": {
+              "documentation": 3,
+              "generated_or_baseline": 5,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/render_build_budget_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/render_build_quota_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 4,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/render_build_quota_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/render_canary.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "test": 1,
+              "workflow": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/security/test_code_review_remediation_guards.py"
+            ],
+            "path": "scripts/ci/render_canary.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/render_deploy_attestation.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "test": 1,
+              "workflow": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_render_deploy_attestation.py"
+            ],
+            "path": "scripts/ci/render_deploy_attestation.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/render_mesh_parity.py",
+            "caller_categories": {
+              "generated_or_baseline": 3,
+              "test": 3,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_render_mesh_parity.py"
+            ],
+            "path": "scripts/ci/render_mesh_parity.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/render_service_keys.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 1,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/render_service_keys.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/render_trigger_deploy.py",
+            "caller_categories": {
+              "code_or_config": 5,
+              "documentation": 2,
+              "generated_or_baseline": 4,
+              "test": 4,
+              "workflow": 3
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_render_deploy_attestation.py",
+              "tests/security/test_code_review_remediation_guards.py"
+            ],
+            "path": "scripts/ci/render_trigger_deploy.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/repo_paths.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "documentation": 1,
+              "generated_or_baseline": 4
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/repo_paths.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/resolve_execution_tier.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "test": 1,
+              "workflow": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_resolve_execution_tier.py"
+            ],
+            "path": "scripts/ci/resolve_execution_tier.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/resolve_production_targets.py",
+            "caller_categories": {
+              "code_or_config": 3,
+              "generated_or_baseline": 4,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/resolve_production_targets.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/rls_rbac_auditor.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 3,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/rls_rbac_auditor.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/run_all_guards.py",
+            "caller_categories": {
+              "code_or_config": 7,
+              "documentation": 6,
+              "generated_or_baseline": 2,
+              "other": 2,
+              "test": 13,
+              "workflow": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_pr_pipeline_efficiency.py",
+              "tests/test_canonical_status.py"
+            ],
+            "path": "scripts/ci/run_all_guards.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/run_guards.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 3,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/run_guards.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/run_pytest_budgeted.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 1,
+              "other": 1,
+              "test": 3,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/run_pytest_budgeted.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/run_tests.sh",
+            "caller_categories": {
+              "code_or_config": 2
+            },
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/run_tests.sh",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/runner_hierarchy_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_pr_pipeline_efficiency.py"
+            ],
+            "path": "scripts/ci/runner_hierarchy_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/runtime_version_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 2,
+              "generated_or_baseline": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/runtime_version_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/sarif_permission_guard.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "generated_or_baseline": 1,
+              "other": 1,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/sarif_permission_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/satellite_board_guard.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/satellite_board_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/satellite_ci_sentinel.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/satellite_ci_sentinel.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/satellite_parity_gate.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 3,
+              "other": 1,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/satellite_parity_gate.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/satellite_residue_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/satellite_residue_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/satellite_trigger_integrity_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_satellite_trigger_integrity_guard.py"
+            ],
+            "path": "scripts/ci/satellite_trigger_integrity_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/scan_secret_logs.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 2,
+              "generated_or_baseline": 3,
+              "test": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/scan_secret_logs.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/schedule_watchdog.py",
+            "caller_categories": {
+              "generated_or_baseline": 3,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_schedule_watchdog_safety.py"
+            ],
+            "path": "scripts/ci/schedule_watchdog.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/schema_contract.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "generated_or_baseline": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/schema_contract.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/secondary_service_probes.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 3
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/secondary_service_probes.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/secret_graph_regen.py",
+            "caller_categories": {
+              "generated_or_baseline": 1,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/secret_graph_regen.py",
+            "shebang": false
+          },
+          {
+            "actual_path": "scripts/ci/secret_hygiene_guard.py",
+            "caller_categories": {
+              "generated_or_baseline": 1,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/secret_hygiene_guard.py",
+            "shebang": false
+          },
+          {
+            "actual_path": "scripts/ci/secret_naming_guard.py",
+            "caller_categories": {
+              "documentation": 2,
+              "generated_or_baseline": 2,
+              "test": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/secret_naming_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/secret_scanner_policy.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_secret_scanner_policy.py"
+            ],
+            "path": "scripts/ci/secret_scanner_policy.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/secret_tools/_common.py",
+            "caller_categories": {
+              "generated_or_baseline": 1
+            },
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/secret_tools/_common.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/secret_tools/guard.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "documentation": 1,
+              "generated_or_baseline": 4,
+              "other": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_secrets_package_consolidation.py"
+            ],
+            "path": "scripts/ci/secret_tools/guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/secret_tools/registry.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "other": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_build_secret_registry.py",
+              "tests/test_secrets_package_consolidation.py"
+            ],
+            "path": "scripts/ci/secret_tools/registry.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/security_gate.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "documentation": 1,
+              "generated_or_baseline": 3,
+              "test": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_pr_pipeline_efficiency.py",
+              "tests/ci/test_security_gate_suppressions.py"
+            ],
+            "path": "scripts/ci/security_gate.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/security_pattern_prepass.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 3,
+              "other": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [
+              "tests/test_prepush_guards_p0.py"
+            ],
+            "path": "scripts/ci/security_pattern_prepass.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/semantic_verdict_cache.py",
+            "caller_categories": {
+              "generated_or_baseline": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [
+              "tests/ci/test_semantic_verdict_cache.py"
+            ],
+            "path": "scripts/ci/semantic_verdict_cache.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/semgrep_guard.py",
+            "caller_categories": {
+              "generated_or_baseline": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_semgrep_invariants.py"
+            ],
+            "path": "scripts/ci/semgrep_guard.py",
+            "shebang": false
+          },
+          {
+            "actual_path": "scripts/ci/service_entrypoint_census.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/service_entrypoint_census.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/service_latency_probe.py",
+            "caller_categories": {
+              "documentation": 3,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/service_latency_probe.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/silent_exception_ratchet.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "generated_or_baseline": 4,
+              "test": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/silent_exception_ratchet.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/silent_failure_guard.py",
+            "caller_categories": {
+              "generated_or_baseline": 1,
+              "test": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/silent_failure_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/skill_conformance_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/skill_conformance_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/skill_plane_parity_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 1,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/skill_plane_parity_guard.py",
+            "shebang": false
+          },
+          {
+            "actual_path": "scripts/ci/sle_ledger.py",
+            "caller_categories": {
+              "generated_or_baseline": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/sle_ledger.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/sprawl_guard.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "documentation": 3,
+              "generated_or_baseline": 4,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/sprawl_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/supabase_rest.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": false,
+            "executable": true,
+            "namespaced_importers": [
+              "core/api/routes/admin_agent_rules.py",
+              "tests/ci/test_ai_memory_write_guard.py"
+            ],
+            "path": "scripts/ci/supabase_rest.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/superseded_run_guard.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_superseded_run_guard.py"
+            ],
+            "path": "scripts/ci/superseded_run_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/sync_deployment_config.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "other": 1,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/sync_deployment_config.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/sync_graph_to_memory.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "generated_or_baseline": 3,
+              "other": 1,
+              "runtime_deploy_config": 1,
+              "workflow": 3
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "core/api/routes/code_dependency_graph.py",
+              "tests/test_sync_graph_to_memory.py"
+            ],
+            "path": "scripts/ci/sync_graph_to_memory.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/sync_pr_queue_labels.py",
+            "caller_categories": {
+              "code_or_config": 3,
+              "documentation": 3,
+              "generated_or_baseline": 4,
+              "runtime_deploy_config": 1,
+              "test": 9,
+              "workflow": 4
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_dispatch_check_visibility.py",
+              "tests/ci/test_gh_transport.py",
+              "tests/ci/test_pr_pipeline_efficiency.py",
+              "tests/ci/test_pr_title_tag.py",
+              "tests/ci/test_unfixed_pr_hold_sticky.py",
+              "tests/ci/test_unified_pipeline_split.py"
+            ],
+            "path": "scripts/ci/sync_pr_queue_labels.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/sync_to_public_repo.py",
+            "caller_categories": {
+              "generated_or_baseline": 3,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_sync_to_public_repo.py"
+            ],
+            "path": "scripts/ci/sync_to_public_repo.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/tenant_negative_battery.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 3,
+              "generated_or_baseline": 4,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/tenant_negative_battery.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/test_apply_cross_repo_patch.py",
+            "caller_categories": {
+              "generated_or_baseline": 3,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_apply_cross_repo_patch.py"
+            ],
+            "path": "scripts/ci/test_apply_cross_repo_patch.py",
+            "shebang": false
+          },
+          {
+            "actual_path": "scripts/ci/test_date_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 1,
+              "other": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [
+              "tests/test_prepush_guards_p0.py"
+            ],
+            "path": "scripts/ci/test_date_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/test_parity_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "test": 9
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/test_parity_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/timeout_policy_guard.py",
+            "caller_categories": {
+              "generated_or_baseline": 1,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/timeout_policy_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/tiny_brain_pr_guard.py",
+            "caller_categories": {
+              "code_or_config": 3,
+              "documentation": 3,
+              "generated_or_baseline": 2,
+              "test": 4,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_base_refresh_reuse.py",
+              "tests/ci/test_code_budget_policy.py",
+              "tests/ci/test_gh_transport.py",
+              "tests/ci/test_pr_pipeline_efficiency.py",
+              "tests/test_tiny_brain_guard.py"
+            ],
+            "path": "scripts/ci/tiny_brain_pr_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/tower_name_tolerance.py",
+            "caller_categories": {
+              "code_or_config": 3,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/tower_name_tolerance.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/tower_read_file_artifact_probe.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 1,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_tower_read_artifact_probe.py",
+              "tests/test_tower_read_file_artifact_probe.py"
+            ],
+            "path": "scripts/ci/tower_read_file_artifact_probe.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/tower_rpc_client.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 3,
+              "test": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/tower_rpc_client.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/tracker_freshness.py",
+            "caller_categories": {
+              "documentation": 3,
+              "generated_or_baseline": 3,
+              "other": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_gh_transport.py",
+              "tests/test_tracker_freshness.py"
+            ],
+            "path": "scripts/ci/tracker_freshness.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/validate_config_registry.py",
+            "caller_categories": {
+              "code_or_config": 3,
+              "documentation": 1,
+              "generated_or_baseline": 5,
+              "other": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [],
+            "path": "scripts/ci/validate_config_registry.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/validate_constitution_governance.py",
+            "caller_categories": {
+              "generated_or_baseline": 3,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/validate_constitution_governance.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/validate_frontend_build.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 3,
+              "generated_or_baseline": 4
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/validate_frontend_build.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/vendored_tree_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/vendored_tree_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/vercel_deploy_preflight.py",
+            "caller_categories": {
+              "generated_or_baseline": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/vercel_deploy_preflight.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/verdict_plane_age_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/verdict_plane_age_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/verdict_plane_gap_probe.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_verdict_plane_gap_probe.py"
+            ],
+            "path": "scripts/ci/verdict_plane_gap_probe.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/verified_tree_proof.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [
+              "tests/ci/test_verified_tree_proof.py"
+            ],
+            "path": "scripts/ci/verified_tree_proof.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/verify_ci_parity_twins.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "other": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [],
+            "path": "scripts/ci/verify_ci_parity_twins.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/verify_decision_records.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "documentation": 2,
+              "generated_or_baseline": 5,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [
+              "tests/ci/test_verify_decision_records.py"
+            ],
+            "path": "scripts/ci/verify_decision_records.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/webhook_signature_checker.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 3,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/webhook_signature_checker.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/wiring_integrity_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_wiring_integrity_guard.py"
+            ],
+            "path": "scripts/ci/wiring_integrity_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/workflow_annotation_summary.py",
+            "caller_categories": {
+              "generated_or_baseline": 5,
+              "other": 1,
+              "test": 4,
+              "workflow": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_workflow_annotation_summary.py"
+            ],
+            "path": "scripts/ci/workflow_annotation_summary.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/workflow_hardening_census_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_workflow_hardening_census_guard.py"
+            ],
+            "path": "scripts/ci/workflow_hardening_census_guard.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ci/workflow_job_name_guard.py",
+            "caller_categories": {
+              "generated_or_baseline": 1,
+              "test": 1,
+              "workflow": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/workflow_job_name_guard.py",
+            "shebang": false
+          },
+          {
+            "actual_path": "scripts/ci/workflow_validity_guard.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ci/workflow_validity_guard.py",
+            "shebang": true
+          }
+        ],
+        "entrypoints_without_literal_or_namespaced_caller": [],
+        "exact_caller_categories": {
+          "code_or_config": 329,
+          "documentation": 242,
+          "generated_or_baseline": 651,
+          "other": 73,
+          "runtime_deploy_config": 13,
+          "test": 251,
+          "workflow": 137
+        },
+        "external_namespaced_importer_files": 101,
+        "external_namespaced_imports": 222,
+        "external_prefix_reference_files": 313,
+        "external_prefix_reference_occurrences": 2267,
+        "files": 314,
+        "id": "ci",
+        "legacy_exact_callers_after_move_by_category": {},
+        "legacy_potential_launch_references_after_move": {},
+        "python_files": 287,
+        "responsibility": "CI and governance",
+        "scanner_coverage": {
+          "architecture_path_regex_matches_destination": false,
+          "bandit_destination_fail_closed": false,
+          "bandit_destination_scanned": false,
+          "bandit_enforced_prefixes": [
+            "scripts/"
+          ],
+          "bandit_source_fail_closed": true,
+          "bandit_source_scanned": true,
+          "boundary_destination_approved": false,
+          "boundary_source_approved": true,
+          "destination_guard_watchers": 0,
+          "env_registry_variables": {
+            "source": 25,
+            "variables": 292
+          },
+          "layout_policy_collections": {
+            "scripts/ci/generate_module_capability_matrix.py": {},
+            "scripts/ci/module_layout_guard.py": {}
+          },
+          "non_always_run_watchers_missing_destination": [
+            "admin_sovereignty_guard.py",
+            "annotations_census_guard.py",
+            "audit_definition_shadowing.py",
+            "bandit_sast_guard.py",
+            "bridge_intake_gate_watchdog.py",
+            "bridge_landing_watchdog.py",
+            "check_commit_sizing.py",
+            "check_config_contract.py",
+            "check_config_control_plane.py",
+            "check_critical_invariants.py",
+            "check_hardcoded_deployment_config.py",
+            "check_self_heal_token_usage.py",
+            "check_truthy_env_var.py",
+            "closure_live_state_gate.py",
+            "cross_platform_invariant_guard.py",
+            "duplication_guard.py",
+            "ghost_host_guard.py",
+            "hollow_read_guard.py",
+            "line_budget_guard.py",
+            "open_core_sync_staleness_watchdog.py",
+            "pr_improvement_regression_guard.py",
+            "pr_landing_age_guard.py",
+            "pr_preflight_guard.py",
+            "push_history_guard.py",
+            "radar_index_freshness_guard.py",
+            "radar_pointer_pin_guard.py",
+            "rollback_rehearsal_preflight.py",
+            "security_gate.py",
+            "service_entrypoint_census.py",
+            "skill_conformance_guard.py",
+            "skill_plane_parity_guard.py",
+            "sprawl_guard.py",
+            "verdict_plane_age_guard.py"
+          ],
+          "source_guard_watchers": 33,
+          "workflow_destination_occurrences": 0,
+          "workflow_source_occurrences": 233
+        },
+        "source": "scripts/ci",
+        "source_present": true,
+        "stable_ancestor_expressions": 196,
+        "unresolved_legacy_imports_after_move": []
+      },
+      {
+        "active_root": "scripts/ops",
+        "ancestor_expressions": 13,
+        "destination": "tooling/ops",
+        "destination_prefix_reference_occurrences": 1,
+        "destination_present": false,
+        "directory_depth_delta": 0,
+        "disposition": "not_approved",
+        "drifting_ancestor_expressions": [
+          {
+            "base_detail": "scripts",
+            "base_kind": "other",
+            "expression": "Path(__file__).resolve().parents[1]",
+            "levels": 2,
+            "line": 21,
+            "moved_base": "tooling",
+            "path": "scripts/ops/llm_key_model_audit.py",
+            "stable": false
+          },
+          {
+            "base_detail": "scripts",
+            "base_kind": "other",
+            "expression": "Path(__file__).resolve().parents[1]",
+            "levels": 2,
+            "line": 29,
+            "moved_base": "tooling",
+            "path": "scripts/ops/supreme_ops.py",
+            "stable": false
+          }
+        ],
+        "entrypoint_or_launcher_files": 35,
+        "entrypoints": [
+          {
+            "actual_path": "scripts/ops/activate_githooks.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/activate_githooks.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/audit_run_backend_suites.sh",
+            "caller_categories": {},
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/audit_run_backend_suites.sh",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/auto_doctor.py",
+            "caller_categories": {
+              "generated_or_baseline": 2,
+              "other": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/auto_doctor.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/check_app_boots.sh",
+            "caller_categories": {},
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/check_app_boots.sh",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/check_no_requests_in_backend.sh",
+            "caller_categories": {},
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/check_no_requests_in_backend.sh",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/ci-full-audit.sh",
+            "caller_categories": {
+              "code_or_config": 1,
+              "test": 1
+            },
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/ci-full-audit.sh",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/daily_key_verifier.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 3,
+              "test": 3,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_key_probe_classification_parity.py",
+              "tests/test_daily_key_verifier.py"
+            ],
+            "path": "scripts/ops/daily_key_verifier.py",
+            "shebang": false
+          },
+          {
+            "actual_path": "scripts/ops/detect_silent_errors.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "generated_or_baseline": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_nightly_ops_regressions.py"
+            ],
+            "path": "scripts/ops/detect_silent_errors.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/feature_parity_sentinel.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/feature_parity_sentinel.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/forensic_schema_retention.py",
+            "caller_categories": {
+              "generated_or_baseline": 1,
+              "other": 1,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/forensic_schema_retention.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/free_route_policy_tool.py",
+            "caller_categories": {
+              "documentation": 4,
+              "generated_or_baseline": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/free_route_policy_tool.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/generate_doc_inventory.py",
+            "caller_categories": {
+              "generated_or_baseline": 2,
+              "workflow": 1
+            },
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/generate_doc_inventory.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/generate_script_index.py",
+            "caller_categories": {
+              "code_or_config": 3,
+              "documentation": 2,
+              "generated_or_baseline": 3,
+              "other": 2,
+              "test": 3,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/generate_script_index.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/git_history_backup.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/git_history_backup.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/llm_key_model_audit.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 3,
+              "other": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_llm_key_model_audit.py"
+            ],
+            "path": "scripts/ops/llm_key_model_audit.py",
+            "shebang": false
+          },
+          {
+            "actual_path": "scripts/ops/master_health_check.py",
+            "caller_categories": {
+              "documentation": 2,
+              "generated_or_baseline": 5,
+              "other": 2,
+              "test": 2,
+              "workflow": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/master_health_check.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/memory_backend_census.py",
+            "caller_categories": {
+              "generated_or_baseline": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/memory_backend_census.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/pre_deploy_check.sh",
+            "caller_categories": {
+              "documentation": 2
+            },
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/pre_deploy_check.sh",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/prune_cache.sh",
+            "caller_categories": {},
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/prune_cache.sh",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/public_mirror_sync.py",
+            "caller_categories": {
+              "code_or_config": 4,
+              "documentation": 3,
+              "generated_or_baseline": 2,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/public_mirror_sync.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/public_snapshot_inventory.py",
+            "caller_categories": {
+              "documentation": 2,
+              "test": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/public_snapshot_inventory.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/rate_limit_inventory.py",
+            "caller_categories": {
+              "generated_or_baseline": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/rate_limit_inventory.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/redis_quota_monitor.py",
+            "caller_categories": {
+              "documentation": 1,
+              "generated_or_baseline": 2,
+              "runtime_deploy_config": 1,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/redis_quota_monitor.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/render_build_backend.sh",
+            "caller_categories": {},
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/render_build_backend.sh",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/render_build_frontend.sh",
+            "caller_categories": {},
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/render_build_frontend.sh",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/resource_scraping/scrape.py",
+            "caller_categories": {
+              "documentation": 3,
+              "generated_or_baseline": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/resource_scraping/scrape.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/security/auto_vulnerability_scanner.py",
+            "caller_categories": {
+              "code_or_config": 2,
+              "generated_or_baseline": 3,
+              "other": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/ci/test_nightly_vulnerability_scanner.py"
+            ],
+            "path": "scripts/ops/security/auto_vulnerability_scanner.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/send_alert.py",
+            "caller_categories": {
+              "generated_or_baseline": 1,
+              "other": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": true,
+            "namespaced_importers": [],
+            "path": "scripts/ops/send_alert.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/setup-git-hooks.sh",
+            "caller_categories": {},
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/setup-git-hooks.sh",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/setup_kms.sh",
+            "caller_categories": {},
+            "entrypoint": false,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/setup_kms.sh",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/supreme_ops.py",
+            "caller_categories": {
+              "documentation": 4,
+              "generated_or_baseline": 3
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/supreme_ops.py",
+            "shebang": false
+          },
+          {
+            "actual_path": "scripts/ops/teldrive_upload.py",
+            "caller_categories": {
+              "generated_or_baseline": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/teldrive_upload.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/wiring_atlas.py",
+            "caller_categories": {
+              "code_or_config": 1,
+              "documentation": 5,
+              "generated_or_baseline": 4,
+              "test": 2,
+              "workflow": 2
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/wiring_atlas.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/zap_passive_production.py",
+            "caller_categories": {
+              "generated_or_baseline": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [
+              "tests/test_zap_passive_production.py"
+            ],
+            "path": "scripts/ops/zap_passive_production.py",
+            "shebang": true
+          },
+          {
+            "actual_path": "scripts/ops/zero_cost_capacity_probe.py",
+            "caller_categories": {
+              "documentation": 3,
+              "generated_or_baseline": 2,
+              "other": 1,
+              "test": 2,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "scripts/ops/zero_cost_capacity_probe.py",
+            "shebang": true
+          }
+        ],
+        "entrypoints_without_literal_or_namespaced_caller": [
+          "scripts/ops/audit_run_backend_suites.sh",
+          "scripts/ops/check_app_boots.sh",
+          "scripts/ops/check_no_requests_in_backend.sh",
+          "scripts/ops/prune_cache.sh",
+          "scripts/ops/render_build_backend.sh",
+          "scripts/ops/render_build_frontend.sh",
+          "scripts/ops/setup-git-hooks.sh",
+          "scripts/ops/setup_kms.sh"
+        ],
+        "exact_caller_categories": {
+          "code_or_config": 27,
+          "documentation": 46,
+          "generated_or_baseline": 56,
+          "other": 11,
+          "runtime_deploy_config": 3,
+          "test": 28,
+          "workflow": 25
+        },
+        "external_namespaced_importer_files": 6,
+        "external_namespaced_imports": 6,
+        "external_prefix_reference_files": 98,
+        "external_prefix_reference_occurrences": 452,
+        "files": 47,
+        "id": "ops",
+        "legacy_exact_callers_after_move_by_category": {},
+        "legacy_potential_launch_references_after_move": {},
+        "python_files": 26,
+        "responsibility": "Operations and release",
+        "scanner_coverage": {
+          "architecture_path_regex_matches_destination": false,
+          "bandit_destination_fail_closed": false,
+          "bandit_destination_scanned": false,
+          "bandit_enforced_prefixes": [
+            "scripts/"
+          ],
+          "bandit_source_fail_closed": true,
+          "bandit_source_scanned": true,
+          "boundary_destination_approved": false,
+          "boundary_source_approved": true,
+          "destination_guard_watchers": 0,
+          "env_registry_variables": {
+            "source": 1,
+            "variables": 292
+          },
+          "layout_policy_collections": {
+            "scripts/ci/generate_module_capability_matrix.py": {},
+            "scripts/ci/module_layout_guard.py": {}
+          },
+          "non_always_run_watchers_missing_destination": [
+            "admin_sovereignty_guard.py",
+            "annotations_census_guard.py",
+            "audit_definition_shadowing.py",
+            "bandit_sast_guard.py",
+            "bridge_intake_gate_watchdog.py",
+            "bridge_landing_watchdog.py",
+            "check_commit_sizing.py",
+            "check_config_contract.py",
+            "check_config_control_plane.py",
+            "check_critical_invariants.py",
+            "check_hardcoded_deployment_config.py",
+            "check_self_heal_token_usage.py",
+            "check_truthy_env_var.py",
+            "closure_live_state_gate.py",
+            "cross_platform_invariant_guard.py",
+            "duplication_guard.py",
+            "ghost_host_guard.py",
+            "hollow_read_guard.py",
+            "line_budget_guard.py",
+            "open_core_sync_staleness_watchdog.py",
+            "pr_improvement_regression_guard.py",
+            "pr_landing_age_guard.py",
+            "pr_preflight_guard.py",
+            "radar_index_freshness_guard.py",
+            "radar_pointer_pin_guard.py",
+            "security_gate.py",
+            "service_entrypoint_census.py",
+            "skill_conformance_guard.py",
+            "skill_plane_parity_guard.py",
+            "sprawl_guard.py",
+            "verdict_plane_age_guard.py"
+          ],
+          "source_guard_watchers": 31,
+          "workflow_destination_occurrences": 0,
+          "workflow_source_occurrences": 30
+        },
+        "source": "scripts/ops",
+        "source_present": true,
+        "stable_ancestor_expressions": 11,
+        "unresolved_legacy_imports_after_move": []
+      },
+      {
+        "active_root": "evals/golden",
+        "ancestor_expressions": 2,
+        "destination": "tooling/evals/golden",
+        "destination_prefix_reference_occurrences": 0,
+        "destination_present": false,
+        "directory_depth_delta": 1,
+        "disposition": "unmapped_hold",
+        "drifting_ancestor_expressions": [],
+        "entrypoint_or_launcher_files": 1,
+        "entrypoints": [
+          {
+            "actual_path": "evals/golden/run_eval.py",
+            "caller_categories": {
+              "documentation": 5,
+              "generated_or_baseline": 2,
+              "test": 1,
+              "workflow": 1
+            },
+            "entrypoint": true,
+            "executable": false,
+            "namespaced_importers": [],
+            "path": "evals/golden/run_eval.py",
+            "shebang": true
+          }
+        ],
+        "entrypoints_without_literal_or_namespaced_caller": [],
+        "exact_caller_categories": {
+          "code_or_config": 1,
+          "documentation": 5,
+          "generated_or_baseline": 2,
+          "test": 1,
+          "workflow": 1
+        },
+        "external_namespaced_importer_files": 0,
+        "external_namespaced_imports": 0,
+        "external_prefix_reference_files": 9,
+        "external_prefix_reference_occurrences": 14,
+        "files": 3,
+        "id": "golden-eval",
+        "legacy_exact_callers_after_move_by_category": {},
+        "legacy_potential_launch_references_after_move": {},
+        "python_files": 1,
+        "responsibility": "UNASSIGNED - owner decision required",
+        "scanner_coverage": {
+          "architecture_path_regex_matches_destination": false,
+          "bandit_destination_fail_closed": false,
+          "bandit_destination_scanned": false,
+          "bandit_enforced_prefixes": [
+            "scripts/"
+          ],
+          "bandit_source_fail_closed": false,
+          "bandit_source_scanned": true,
+          "boundary_destination_approved": false,
+          "boundary_source_approved": true,
+          "destination_guard_watchers": 0,
+          "env_registry_variables": {
+            "source": 1,
+            "variables": 292
+          },
+          "layout_policy_collections": {
+            "scripts/ci/generate_module_capability_matrix.py": {},
+            "scripts/ci/module_layout_guard.py": {}
+          },
+          "non_always_run_watchers_missing_destination": [],
+          "source_guard_watchers": 0,
+          "workflow_destination_occurrences": 0,
+          "workflow_source_occurrences": 4
+        },
+        "source": "evals/golden",
+        "source_present": true,
+        "stable_ancestor_expressions": 2,
+        "unresolved_legacy_imports_after_move": []
+      }
+    ],
+    "missing_policy_files": [],
+    "move_approved": false,
+    "ownership_base_sha": "9ca08c671807696c9286296658e291fbab1ffb75",
+    "ownership_status": "proposal_only_no_ownership_or_surface_approval",
+    "parse_errors": [],
+    "phase": 7,
+    "required_roots": {
+      ".github": "required_root",
+      "config": "retain_review",
+      "public-mirror": "deferred"
+    },
+    "schema": 1,
+    "skipped_nontext_or_oversized_files": [],
+    "sync_work": "excluded",
+    "unmapped_scripts": {
+      "areas": {
+        "<root_files>": {
+          "entrypoints": 1,
+          "files": 5,
+          "python_files": 4
+        },
+        "advanced_analysis": {
+          "entrypoints": 10,
+          "files": 10,
+          "python_files": 10
+        },
+        "agents": {
+          "entrypoints": 18,
+          "files": 27,
+          "python_files": 20
+        },
+        "audit": {
+          "entrypoints": 1,
+          "files": 4,
+          "python_files": 3
+        },
+        "backup": {
+          "entrypoints": 3,
+          "files": 4,
+          "python_files": 4
+        },
+        "billing": {
+          "entrypoints": 1,
+          "files": 2,
+          "python_files": 2
+        },
+        "db": {
+          "entrypoints": 2,
+          "files": 4,
+          "python_files": 3
+        },
+        "deploy": {
+          "entrypoints": 4,
+          "files": 6,
+          "python_files": 5
+        },
+        "dev": {
+          "entrypoints": 1,
+          "files": 1,
+          "python_files": 1
+        },
+        "devops": {
+          "entrypoints": 1,
+          "files": 2,
+          "python_files": 2
+        },
+        "eval": {
+          "entrypoints": 3,
+          "files": 3,
+          "python_files": 3
+        },
+        "git": {
+          "entrypoints": 2,
+          "files": 5,
+          "python_files": 3
+        },
+        "governance": {
+          "entrypoints": 1,
+          "files": 1,
+          "python_files": 1
+        },
+        "knowledge": {
+          "entrypoints": 3,
+          "files": 3,
+          "python_files": 3
+        },
+        "lib": {
+          "entrypoints": 4,
+          "files": 10,
+          "python_files": 10
+        },
+        "maintenance": {
+          "entrypoints": 2,
+          "files": 3,
+          "python_files": 3
+        },
+        "monitoring": {
+          "entrypoints": 1,
+          "files": 2,
+          "python_files": 2
+        },
+        "operations": {
+          "entrypoints": 2,
+          "files": 2,
+          "python_files": 2
+        },
+        "orchestrator": {
+          "entrypoints": 1,
+          "files": 2,
+          "python_files": 2
+        },
+        "quality": {
+          "entrypoints": 3,
+          "files": 4,
+          "python_files": 4
+        },
+        "scout": {
+          "entrypoints": 1,
+          "files": 1,
+          "python_files": 1
+        },
+        "security": {
+          "entrypoints": 5,
+          "files": 10,
+          "python_files": 7
+        },
+        "supremeai_toolkit": {
+          "entrypoints": 1,
+          "files": 2,
+          "python_files": 2
+        },
+        "testenv": {
+          "entrypoints": 0,
+          "files": 1,
+          "python_files": 0
+        },
+        "testing": {
+          "entrypoints": 4,
+          "files": 7,
+          "python_files": 7
+        },
+        "tower": {
+          "entrypoints": 1,
+          "files": 1,
+          "python_files": 1
+        }
+      },
+      "disposition": "unmapped_hold_not_approved_for_wholesale_move",
+      "retained": {
+        "runtime": "shared Render/Gateway/Tower secret bootstrap; separate runtime owner"
+      }
+    },
+    "vacuous_policy_checks": []
+  },
+  "golden_evaluator_coordination": {
+    "blockers": [
+      "Exact-head committed-diff boundary scan reports 3 tooling/ SURFACE violations; tooling/ is not an approved public surface.",
+      "Legacy evals/golden/run_eval.py CLI was deleted without a compatibility wrapper or explicit approved breaking-change/sunset record.",
+      "Added test introduces 2 Ruff PLW1510 findings; 6 evaluator findings are pre-existing on base and are not attributed to this PR.",
+      "ENFORCED_PREFIXES remains scripts/; tooling/ is Bandit report-only. Parity with evals/golden does not authorize moving fail-closed scripts/ci or scripts/ops there.",
+      "Moved-state audit still finds legacy references in documentation, generated/baseline data and tests; classify each before migration."
+    ],
+    "declared_base_sha": "257be23b3982f85447412612335212ea27e51bb4",
+    "head_sha": "e43249f1ffa05f5b37d9e206b93172fd1cd15054",
+    "moved_state_audit": {
+      "active_root": "tooling/evals/golden",
+      "ancestor_expressions": 2,
+      "destination": "tooling/evals/golden",
+      "destination_prefix_reference_occurrences": 15,
+      "destination_present": true,
+      "directory_depth_delta": 1,
+      "disposition": "unmapped_hold",
+      "drifting_ancestor_expressions": [],
+      "entrypoint_or_launcher_files": 1,
+      "entrypoints": [
+        {
+          "actual_path": "tooling/evals/golden/run_eval.py",
+          "caller_categories": {
+            "documentation": 5,
+            "generated_or_baseline": 3,
+            "test": 3,
+            "workflow": 1
+          },
+          "namespaced_importers": [],
+          "path": "evals/golden/run_eval.py"
+        }
+      ],
+      "entrypoints_without_literal_or_namespaced_caller": [],
+      "exact_caller_categories": {
+        "code_or_config": 1,
+        "documentation": 5,
+        "generated_or_baseline": 3,
+        "test": 5,
+        "workflow": 1
+      },
+      "external_namespaced_importer_files": 0,
+      "external_namespaced_imports": 0,
+      "external_prefix_reference_files": 4,
+      "external_prefix_reference_occurrences": 5,
+      "files": 3,
+      "id": "golden-eval",
+      "legacy_exact_callers_after_move_by_category": {
+        "documentation": 2,
+        "generated_or_baseline": 1,
+        "test": 1
+      },
+      "legacy_potential_launch_references_after_move": {},
+      "python_files": 1,
+      "responsibility": "UNASSIGNED - owner decision required",
+      "scanner_coverage": {
+        "architecture_path_regex_matches_destination": true,
+        "bandit_destination_fail_closed": false,
+        "bandit_destination_scanned": true,
+        "bandit_enforced_prefixes": [
+          "scripts/"
+        ],
+        "bandit_source_fail_closed": false,
+        "bandit_source_scanned": true,
+        "boundary_destination_approved": false,
+        "boundary_source_approved": true,
+        "destination_guard_watchers": 0,
+        "env_registry_variables": {
+          "destination": 1,
+          "variables": 292
+        },
+        "layout_policy_collections": {
+          "scripts/ci/generate_module_capability_matrix.py": {},
+          "scripts/ci/module_layout_guard.py": {}
+        },
+        "non_always_run_watchers_missing_destination": [],
+        "source_guard_watchers": 0,
+        "workflow_destination_occurrences": 4,
+        "workflow_source_occurrences": 0
+      },
+      "source": "evals/golden",
+      "source_present": false,
+      "stable_ancestor_expressions": 2,
+      "unresolved_legacy_imports_after_move": []
+    },
+    "pr": 2308,
+    "verdict": "HOLD_NOT_MERGE_READY",
+    "verified_positive_evidence": [
+      "4 evaluator tests passed; 18 secret registry/writer tests passed.",
+      "12 relocated CLI self-test probes passed; new CLI --help passed.",
+      "Existing env registry paths check passed; full rebuild was not claimed.",
+      "Pinned Bandit 1.9.4 base and candidate had identical 15 enforced + 2 report-only pre-existing drift entries; zero PR-added or removed entries."
+    ]
+  },
+  "issue": 2297,
+  "mode": "audit_only_no_repository_moves",
+  "phase": 7,
+  "provenance": {
+    "integration_base_sha": "257be23b3982f85447412612335212ea27e51bb4",
+    "note": "base_audit is the direct compact CLI result; wrapper fields record candidate coordination, gates and verification.",
+    "ownership_manifest_base_sha": "9ca08c671807696c9286296658e291fbab1ffb75",
+    "ownership_status": "proposal_only_no_ownership_or_surface_approval",
+    "reproduce": "python tests/ci/tooling_layout_audit.py --audit --root <base-tree> --compact --output <report.json>"
+  },
+  "render_and_deploy_coupling": [
+    {
+      "failure_mode": "build uses cp ... || true; moving scripts/ops without updating the command silently removes runtime architecture-gap data",
+      "reference": "../../scripts/ops/architecture_gap_baseline.json",
+      "required_gate": "update and verify root-relative path on the actual combined tree; treat missing copied artifact as a failed dry-run probe",
+      "rootDir": "infrastructure/mcp-control-plane",
+      "service": "supremeai-mcp-tower-live"
+    },
+    {
+      "disposition": "HOLD_RETAIN_PATH",
+      "reference": "../../scripts/runtime/infisical_bootstrap.py",
+      "service": "supremeai-mcp-tower-live"
+    },
+    {
+      "disposition": "absolute rootDir coupling; Tower relocation remains unapproved",
+      "reference": "/opt/render/project/src/infrastructure/mcp-control-plane/.devtools-browser/chrome",
+      "service": "supremeai-mcp-tower-live"
+    }
+  ],
+  "rollback": [
+    "This phase adds only audit code/JSON; revert its single commit to remove the auditor without touching runtime or CI entrypoints.",
+    "For a future approved move PR, revert the atomic relocation commit to restore legacy paths, generated registries and scanner policy together.",
+    "Do not roll back only a baseline or workflow selector; partial rollback can hide code from guards or break trusted-base CI.",
+    "If Tower architecture-gap data disappears after an ops move, halt promotion and restore ../../scripts/ops/... compatibility before retrying."
+  ],
+  "schema": 1,
+  "security_and_trusted_base_decisions": {
+    "authority_closure_files": 18,
+    "authority_missing_seeds": [],
+    "bandit_enforced_prefixes": [
+      "scripts/"
+    ],
+    "baseline_policy": "Never regenerate or inflate Bandit/layout baselines to hide drift; reconcile relocations from live pinned evidence only after approval.",
+    "boundary_policy": "Never blanket-allowlist tooling/ as a public boundary surface.",
+    "constitution_gate": ".github/scripts/constitution/gates.py remains a required trusted-base root path.",
+    "decision_required": "Do not broaden ENFORCED_PREFIXES or move scripts/ci to tooling/ci without an explicit security decision proving equal or stronger fail-closed coverage.",
+    "gate_policy": "tiny_brain_pr_guard.py GATE_PATHS/GATE_LIST_PATHS must retain canonical authority semantics; moving declared gate files requires explicit admin/owner policy migration."
+  },
+  "title": "Tooling and non-secret configuration layout audit",
+  "verdict": {
+    "active_folder_map": {
+      ".github/": "required root; never relocate as tooling",
+      "config/": "retain_review; generated registries regenerate only on combined approved tree",
+      "evals/golden/": "coordinate with #2308; legacy CLI compatibility or explicit approved sunset required",
+      "public-mirror/": "deferred/out of scope",
+      "scripts/ci/": "retain in place until CI/governance owner + security approval and atomic coverage migration",
+      "scripts/ops/": "retain in place until ops owner + Render/root-relative caller approval",
+      "scripts/runtime/": "retain HOLD; shared Render/Gateway/Tower secret bootstrap"
+    },
+    "merge_ready": false,
+    "move_approved": false,
+    "reason": "Phase 1 is proposal-only; scripts/ci and scripts/ops are not_approved; evals/golden has no ownership surface.",
+    "status": "HOLD_AUDIT_COMPLETE_MOVES_NOT_APPROVED"
+  },
+  "verification": {
+    "auditor_tests": "10 passed (Python 3.13.18; optional pytest plugin config warnings)",
+    "bandit_changed_files": "Honest SCAN_SKIPPED: added files are tests/, outside scanned surface; no fake scan PASS claimed",
+    "bandit_self_test": "PASS 9 cases",
+    "boundary_self_test": "PASS 21/21 fixture assertions",
+    "changed_file_guard_selection": "54 commands selected by run_guards.py --list (selection evidence, not 54 executed checks)",
+    "config_example_metadata_audit": "5 files; 0 findings; 0 unexpected non-example .env files; values never emitted",
+    "config_tests": "58 passed, 4 skipped (fastapi absent); test_generate_env_example_sync.py collection UNVERIFIED (fastapi absent)",
+    "env_example_check": "PASS: .env.example synced with CONFIG_SPECS (440 canonical keys)",
+    "env_registry_path_check": "PASS: all paths exist; audit input absent so full rebuild skipped",
+    "legacy_cli_probes": [
+      "scripts/ci/run_guards.py --help PASS",
+      "scripts/ops/supreme_ops.py --help PASS",
+      "evals/golden/run_eval.py --help PASS"
+    ],
+    "module_layout_self_test_and_check": "PASS 11 cases; baseline check OK (flat 138, duplicate 108, sys.path 148)",
+    "ruff": "PASS on 4 added Python files",
+    "unverified": [
+      "Python 3.12 runtime",
+      "fastapi-dependent env/config tests",
+      "full env registry rebuild",
+      "live branch protection/required checks",
+      "Docker builds",
+      "Render deployment/dry-run",
+      "full combined Phase 2-7 integration"
+    ]
+  }
+}
