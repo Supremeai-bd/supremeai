@@ -172,7 +172,7 @@ async def deep_health_check(response: Response):
             overall_status = "degraded"
 
     # Capture subsystem status from agent_supervisor
-    from core.agent_supervisor import agent_supervisor
+    from core.agents.runtime.agent_supervisor import agent_supervisor
 
     agents_status = agent_supervisor.get_health()
     all_agents_healthy = all(a["status"] == "running" for a in agents_status.values())
@@ -337,7 +337,7 @@ async def agents_health_check(agent_filter: AgentHealthFilter | None = None):
     that have no supervisor entry are reported as ``status="unknown"`` so clients
     always receive a complete, predictable key set.
     """
-    from core.agent_supervisor import agent_supervisor
+    from core.agents.runtime.agent_supervisor import agent_supervisor
 
     health = agent_supervisor.get_health()
     requested_ids = agent_filter.agent_ids if agent_filter else None
