@@ -1,0 +1,71 @@
+"""Runtime contract delivery and fail-closed behavior for standalone images."""
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE = ROOT / 'public-mirror/packages/contracts'
+VENDOR = ROOT / 'core/security/contract_data'
+SPEC = importlib.util.spec_from_file_location('contract_loader_standalone', ROOT / 'core/security/contract_loader.py')
+loader = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(loader)
+
+
+@pytest.mark.parametrize('name', ['network-policy.json', 'pii-policy.json'])
+def test_vendored_contract_bytes_match_canonical(name):
+    assert (VENDOR / name).read_bytes() == (SOURCE / name).read_bytes()
+    assert isinstance(json.loads((VENDOR / name).read_text(encoding='utf8')), dict)
+
+
+def test_standalone_image_uses_vendored_contracts(tmp_path, monkeypatch):
+    monkeypatch.setattr(loader, '_CONTRACTS_ROOT', tmp_path / 'missing')
+    for name in ('network-policy.json', 'pii-policy.json'):
+        assert loader.load_contract_json(name) == json.loads((SOURCE / name).read_text(encoding='utf8'))
+
+
+def test_missing_file_in_existing_canonical_directory_does_not_fallback(tmp_path, monkeypatch):
+    monkeypatch.setattr(loader, '_CONTRACTS_ROOT', tmp_path)
+    with pytest.raises(FileNotFoundError):
+        loader.load_contract_json('network-policy.json')
+
+
+def test_invalid_canonical_json_does_not_fallback(tmp_path, monkeypatch):
+    (tmp_path / 'network-policy.json').write_text('{invalid')
+    monkeypatch.setattr(loader, '_CONTRACTS_ROOT', tmp_path)
+    with pytest.raises(json.JSONDecodeError):
+        loader.load_contract_json('network-policy.json')
+
+
+def test_unknown_contract_and_missing_vendored_copy_fail_closed(tmp_path, monkeypatch):
+    monkeypatch.setattr(loader, '_CONTRACTS_ROOT', tmp_path / 'missing')
+    monkeypatch.setattr(loader, '_VENDORED_ROOT', tmp_path)
+    with pytest.raises(FileNotFoundError):
+        loader.load_contract_json('../other.json')
+    with pytest.raises(FileNotFoundError):
+        loader.load_contract_json('network-policy.json')
+
+
+def test_core_and_gateway_images_include_contract_data():
+    core_docker = (ROOT / 'core/Dockerfile').read_text()
+    gateway_docker = (ROOT / 'gateway/Dockerfile').read_text()
+    assert 'COPY --chown=supremeai:supremeai . .' in core_docker
+    assert 'COPY --chown=supremeai:supremeai core/ core/' in gateway_docker
+    assert (ROOT / 'core/security/contract_data/network-policy.json').is_file()
+    assert (ROOT / 'core/security/contract_data/pii-policy.json').is_file()
+
+
+def test_real_python_consumers_work_in_standalone_layout(tmp_path, monkeypatch):
+    from core.security import contract_loader
+    from core.plugins import mcp_security
+    from core.memory import pii_sanitizer
+
+    monkeypatch.setattr(contract_loader, '_CONTRACTS_ROOT', tmp_path / 'missing')
+    monkeypatch.setattr(mcp_security, '_NETWORK_POLICY_CACHE', None)
+    monkeypatch.setattr(pii_sanitizer, '_POLICY_CACHE', None)
+    monkeypatch.setattr(pii_sanitizer, '_COMPILED_CACHE', None)
+    assert mcp_security.MCPSecurityGuard.is_safe_url('https://localhost/mcp') is False
+    policy = pii_sanitizer.load_pii_policy()
+    for vector in policy['testVectors']:
+        assert pii_sanitizer.strip_pii(vector['input']) == vector['expected']
