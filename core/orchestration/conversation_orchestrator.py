@@ -368,7 +368,7 @@ _orchestrator: ConversationOrchestrator | None = None
 
 async def _browser_handler(command: ConversationCommand) -> Any:
     """Browser spoke: create or reuse an owner-scoped session and navigate."""
-    from core.browser_session_manager import session_manager
+    from core.tools.browser.session_manager import session_manager
 
     session_id = command.metadata.get("session_id")
     url = command.metadata.get("url")
