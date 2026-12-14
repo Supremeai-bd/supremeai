@@ -8,6 +8,8 @@
 
 This repository (`Supremeai-bd/supremeai`) is the **Single Door Monorepo SSOT** for Core, Gateway, Browser relay, and the MCP Control Plane. The former `studio/` frontend is retired; `vscode/` is reference material, not a monorepo release target.
 
+**Find a feature:** [Current feature catalog](docs/features/README.md) · [Monorepo transition inventory](docs/architecture/MONOREPO_TRANSITION_2297.md) (proposed, not a folder move).
+
 > [!IMPORTANT]
 > ### 🤖 AI Agent & MCP Contributor Quickstart (Where & How to Work)
 > If you are an external AI (Claude, Cursor, Antigravity, etc.) connecting via MCP Tower or GitHub:
