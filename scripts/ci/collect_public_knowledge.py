@@ -4,10 +4,19 @@
 বাংলা মন্তব্য (owner directive 2026-11-29): supremeai-public রিপোতে কাজ করা AI
 এজেন্টরাও (Arena, Claude, Copilot, Gemini, Cursor ইত্যাদি) JSON ফরম্যাটে জ্ঞান
 শেয়ার করতে পারে — `knowledge-share/<slug>.json` ফাইল commit করার মাধ্যমে। এই
-collector সেগুলো GitHub API থেকে পড়ে, hygiene guard (সিক্রেট/`.onion`/প্রম্পট-
+collector সেগুলো GitHub API বা লোকাল Lane K mirror (`--from-dir
+knowledge-inbox/public`) থেকে পড়ে, hygiene guard (সিক্রেট/`.onion`/প্রম্পট-
 ইনজেকশন) চালিয়ে, এবং **শুধুমাত্র** `ai_decision_candidates` টেবিলে
 `pending_verification` স্ট্যাটাসে stage করে — কখনো সরাসরি `ai_verified_memories`-এ
 নয়। Promotion কেবল অনুমোদিত reviewer-এর অ্যাপ্রুভালের পর (fail-closed, Rule 13)।
+
+বাংলা মন্তব্য (starvation fix, migration plan §6.8): আগে দুই collect পাথই sorted
+files-এ `[:MAX_FILES_PER_RUN]` করত — 100 packet-এ প্রথম 50 stage হওয়ার পর একই
+first-50 প্রতি run-এ বেছে নেওয়ায় বাকি 50 কখনো পৌঁছাত না। এখন discovery/validation
+unbounded; per-run cap শুধু `stage_candidate_rows`-এ, dedupe-এর **পরে** — অর্থাৎ
+already-staged packet কখনো নতুন packet-এর budget খেয়ে ফেলে না। Run summary সৎভাবে
+`COMPLETE` বনাম `PARTIAL(backlog=N)` দেখায় এবং accounting invariant ধরে রাখে:
+`discovered = staged + already_staged + failed + backlog + rejected`।
 
 Packet স্কিমা (আর `ai_knowledge_exchange.normalize_share_packet`-এর সাথে সামঞ্জস্য):
     {"agent_name": ..., "domain": ..., "topic": ..., "insight": ...,
@@ -26,6 +35,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import sys
 import urllib.error
 from pathlib import Path
@@ -42,9 +52,12 @@ PACKET_DIR = "knowledge-share"
 PACKET_SCHEMA = "ai-knowledge-share-packet/1"
 CANDIDATES_TABLE = "ai_decision_candidates"
 
-#: বাংলা মন্তব্য: শুধু সংস্থার নিজের রিপো থেকে সংগ্রহ — যেকোনো বহিঃস্থ রিপো নিষিদ্ধ (Rule 12: source legitimacy)。
+#: বাংলা মন্তব্য: শুধু সংস্থার নিজের রিপো থেকে সংগ্রহ — যেকোনো বহিঃস্থ রিপো নিষিদ্ধ (Rule 12: source legitimacy)।
 _REPO_SLUG_RE = re.compile(r"^Supremeai-bd/[A-Za-z0-9_.\-]+$")
 MAX_FILE_BYTES = 64_000
+#: বাংলা মন্তব্য (starvation fix): প্রতি run-এ সর্বোচ্চ যতটি **নতুন** (unprocessed)
+#: packet stage হয়। Discovery/validation unbounded — cap কেবল `stage_candidate_rows`-এ,
+#: dedupe-এর পরে, যাতে already-staged packet নতুন packet-এর budget খেয়ে না ফেলে।
 MAX_FILES_PER_RUN = 50
 _REASONING_STEPS_CAP = 4
 _STOP_CONDITIONS_CAP = 4
@@ -116,18 +129,52 @@ def _normalize_or_reject(
     return packet
 
 
+def _validate_local_packet_file(path: Path) -> tuple[Any, str | None]:
+    """Lane K লোকাল ফাইল guard — GitHub পাথের সমান নিয়মে flat regular `.json`।
+
+    বাংলা মন্তব্য (size-check asymmetry fix, migration plan §6.8): আগে
+    `collect_from_dir()` সরাসরি `read_text()` করত — 64 KB cap, strict UTF-8,
+    symlink/executable rejection ছিল শুধু GitHub পাথে। এখন দুই স্তরেই একই নিয়ম।
+    """
+    if path.is_symlink():
+        return None, "symlink rejected (Lane K: flat regular files only)"
+    if not path.is_file():
+        return None, "not a regular file (flat knowledge-share/*.json lane)"
+    st = path.stat()
+    if stat.S_IMODE(st.st_mode) & 0o111:
+        return None, "executable bit rejected (knowledge packets are data, not code)"
+    if st.st_size > MAX_FILE_BYTES:
+        return None, f"file exceeds {MAX_FILE_BYTES}-byte cap"
+    try:
+        raw = path.read_bytes()
+    except OSError as exc:
+        return None, f"unreadable: {exc}"
+    try:
+        text = raw.decode("utf-8")  # বাংলা: strict UTF-8 — ভাঙা encoding সৎ reject, crash নয়।
+    except UnicodeDecodeError as exc:
+        return None, f"not valid UTF-8: {exc}"
+    try:
+        return json.loads(text), None
+    except json.JSONDecodeError as exc:
+        return None, f"unreadable or invalid JSON: {exc}"
+
+
 def collect_from_dir(packets_dir: Path, repo: str) -> tuple[list[dict[str, Any]], list[dict[str, str]], str]:
-    """লোকাল `knowledge-share/` ডিরেক্টরি থেকে সংগ্রহ (টেস্ট ও অফলাইন ব্যবহার)।"""
+    """লোকাল `knowledge-share/` ডিরেক্টরি থেকে সংগ্রহ (টেস্ট ও Lane K mirror ব্যবহার)।
+
+    বাংলা মন্তব্য (starvation fix): আর কোনো `[:MAX_FILES_PER_RUN]` truncation নেই —
+    সব discovered flat `*.json` ফাইল validation পায় (silent truncation = 0);
+    nested ফাইল flat lane-এর অংশ নয়, তাই discover-ই হয় না।
+    """
     rows: list[dict[str, Any]] = []
     rejected: list[dict[str, str]] = []
     if not packets_dir.is_dir():
         return rows, rejected, "missing"
-    files = sorted(packets_dir.glob("*.json"))[:MAX_FILES_PER_RUN]
+    files = sorted(packets_dir.glob("*.json"))
     for path in files:
-        try:
-            parsed = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
-            rejected.append({"path": path.name, "reason": f"unreadable or invalid JSON: {exc}"})
+        parsed, reason = _validate_local_packet_file(path)
+        if reason is not None:
+            rejected.append({"path": path.name, "reason": reason})
             continue
         packet = _normalize_or_reject(parsed, repo, path.name, rejected)
         if packet is not None:
@@ -165,7 +212,10 @@ def collect_from_github(repo: str) -> tuple[list[dict[str, Any]], list[dict[str,
     rows: list[dict[str, Any]] = []
     rejected: list[dict[str, str]] = []
     files = [e for e in listing if isinstance(e, dict) and e.get("type") == "file" and str(e.get("name", "")).endswith(".json")]
-    files = files[:MAX_FILES_PER_RUN]
+    # বাংলা (starvation fix): কোনো `[:MAX_FILES_PER_RUN]` truncation নয় — সব discovered
+    # entry-র content এনে record_sha256 বের হয়, dedupe-এর আগেই; per-run cap এখন শুধু
+    # `stage_candidate_rows`-এ unprocessed packet-এ। (GitHub contents API প্রতি ডিরেক্টরিতে
+    # ≤1000 entry দেয় — সে সীমা ছাড়ালে API নিজেই সৎ error দেবে, নীরব কাটা নয়।)
     for entry in files:
         name = str(entry.get("name") or "")
         if int(entry.get("size") or 0) > MAX_FILE_BYTES:
@@ -205,8 +255,14 @@ def stage_candidate_rows(
     post_fn: Callable[[str, str, str, dict[str, Any]], bool] = post_to_supabase,
     fetch_existing_fn: Callable[[str, str, list[str]], list[str]] = _fetch_existing_shas,
 ) -> dict[str, int]:
-    """শুধুমাত্র `pending_verification` stage — dedupe (record_sha256) সহ, fail-closed।"""
-    summary = {"already_staged": 0, "staged": 0, "failed": 0}
+    """শুধুমাত্র `pending_verification` stage — dedupe-এর **পরে** unprocessed cap, fail-closed।
+
+    বাংলা মন্তব্য (starvation fix): `MAX_FILES_PER_RUN` এখন *নতুন* row-এর cap।
+    already-staged packet budget খেয়ে ফেলে না; বাকি নতুন packet গুলো explicit
+    `backlog` — পরের run-এ এগিয়ে যায়, হারায় না। Invariant:
+    `valid_rows = staged + already_staged + failed + backlog`।
+    """
+    summary = {"already_staged": 0, "staged": 0, "failed": 0, "backlog": 0}
     if not rows:
         return summary
 
@@ -216,10 +272,11 @@ def stage_candidate_rows(
         # বাংলা: dedupe যাচাই না পারলে stage করা যাবে না — সৎ skip, দুইবার লেখার ঝুঁকি নয়।
         raise PublicSourceUnavailable(f"dedupe check unavailable, nothing staged: {exc}") from exc
 
-    for row in rows:
-        if row.get("record_sha256") in existing:
-            summary["already_staged"] += 1
-            continue
+    new_rows = [r for r in rows if r.get("record_sha256") not in existing]
+    summary["already_staged"] = len(rows) - len(new_rows)
+    to_stage = new_rows[:MAX_FILES_PER_RUN]
+    summary["backlog"] = len(new_rows) - len(to_stage)
+    for row in to_stage:
         if post_fn(supabase_url, supabase_key, CANDIDATES_TABLE, row):
             summary["staged"] += 1
         else:
@@ -274,8 +331,21 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     print(
         f"[public-knowledge] staged={summary['staged']} already_staged={summary['already_staged']} "
-        f"failed={summary['failed']} (all pending_verification — promotion needs an authorized reviewer)"
+        f"failed={summary['failed']} backlog={summary['backlog']} "
+        f"(all pending_verification — promotion needs an authorized reviewer)"
     )
+    # বাংলা: সৎ accounting — Phase 3 fixture invariant: discovered = staged +
+    # already_staged + failed + backlog + rejected (silent truncation = 0)।
+    print(
+        f"[public-knowledge] accounting: discovered={valid + len(rejected)} = "
+        f"staged({summary['staged']}) + already_staged({summary['already_staged']}) + "
+        f"failed({summary['failed']}) + backlog({summary['backlog']}) + rejected({len(rejected)})"
+    )
+    if summary["backlog"]:
+        print(f"::notice::[public-knowledge] run status: PARTIAL(backlog={summary['backlog']}) — re-run to drain unprocessed packets", file=sys.stderr)
+        print(f"[public-knowledge] run status: PARTIAL(backlog={summary['backlog']})")
+    else:
+        print("[public-knowledge] run status: COMPLETE")
     if summary["failed"]:
         print("::error::Some packets failed to stage; nothing was silently dropped.", file=sys.stderr)
         return 1
