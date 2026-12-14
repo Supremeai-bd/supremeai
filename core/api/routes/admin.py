@@ -7,7 +7,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 from core.monitoring.logging_config import logger
-from core.request_context import get_correlation_id
+from core.monitoring.http_request_context import get_correlation_id
 from pydantic import BaseModel
 
 from admin.god import AdminGodLayer  # Your existing god.py
