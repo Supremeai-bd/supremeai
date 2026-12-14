@@ -1,0 +1,2270 @@
+{
+  "audit_only_combined_tree": {
+    "bandit": {
+      "baseline_written": false,
+      "enforced_entries": 15,
+      "exact_drift_set_equal_to_base": true,
+      "report_only_entries": 2,
+      "tool": "Bandit 1.9.4 pinned guard --check --require-tool",
+      "verdict": "SCAN_FAIL on pre-existing base drift; not hidden"
+    },
+    "base_sha": "257be23b3982f85447412612335212ea27e51bb4",
+    "changed_files": [
+      "docs/architecture/CORE_RUNTIME_2297_AUDIT.json",
+      "docs/architecture/TOOLING_CONFIG_LAYOUT_2297_AUDIT.json",
+      "tests/ci/core_runtime_move_audit.py",
+      "tests/ci/core_runtime_scan_support.py",
+      "tests/ci/test_core_runtime_move_audit.py",
+      "tests/ci/test_mcp_tower_runtime_contract.py",
+      "tests/ci/test_tooling_layout_audit.py",
+      "tests/ci/tooling_layout_audit.py",
+      "tests/ci/tooling_layout_policy_support.py",
+      "tests/ci/tooling_layout_scan_support.py"
+    ],
+    "combined_regeneration": {
+      "env_example": "440-key check PASS; byte-identical (sha256 094a227eaad131f14657e881830b492a3772fba1169ed5c5251330e8e2899c00)",
+      "import_namespaces": "--update and --check PASS (506 files, 1112 sibling imports, 14 names, 193 swallowing try-blocks in 123 files); byte-identical (sha256 3b47629afb1692c6a2d8ccfe4addb9d35f593181a4522241a7e0f0607eb59314)",
+      "method": "Ran generators on the materialized fbfa876a tree; copied no branch baseline and committed no intermediate regenerated authority.",
+      "module_layout": "--update and --check PASS (flat 138, duplicate 108, sys.path 148). Only measured_at_sha changed b5c46ab -> 257be23b; flat_core_modules, duplicate_basenames and sys_path_mutations were unchanged. Final authorized integration must regenerate provenance from its own pre-regeneration HEAD.",
+      "module_map": "docs/architecture/MODULE_MAP.md byte-identical (sha256 8a4c5de0209356a1a7b74a25f151b3127052617a32a7280fca6f07ec9bdc7224)"
+    },
+    "combined_tree_sha": "fbfa876a9b7823eac0621d9739a7a5b8b54ea912",
+    "env_checks": [
+      ".env.example --check PASS (440 canonical keys)",
+      "secret registry path check PASS; full rebuild skipped because audit input absent"
+    ],
+    "import_linter": "4/4 contracts KEPT (1930 files, 3420 dependencies)",
+    "patch_sequence_sha256": "322371347ef74ad7e256418e524a6b7c7a26d7e31e9f22e3c277736a143d0c2f",
+    "phase8_tool_tests": "12 hermetic preflight tests passed separately on agent/2297-layout-integration",
+    "render_static": "FAIL identical to pinned base because graph.json is absent behind cp ... || true; no Docker build or Render deploy claimed",
+    "ruff": "PASS on all 8 added Python files in the actual overlay",
+    "scope": "#2321 + #2320 + #2322 only; NOT full Phase 2-7 and NOT a relocation integration",
+    "tests": {
+      "command": "python -m pytest -q tests/ci/test_core_runtime_move_audit.py tests/ci/test_mcp_tower_runtime_contract.py tests/ci/test_tooling_layout_audit.py",
+      "result": "27 passed",
+      "runtime": "Python 3.13.18; optional pytest filter plugins unavailable"
+    }
+  },
+  "authorized_integration_runbook": [
+    "Refresh GitHub main/PR pins in an unshallow clone; restore separate reviewable Draft PR governance, including Phase 5, and obtain explicit candidate-to-phase owner mapping.",
+    "Rebase stale candidates without deleting Phase 1 authority files. Rebuild core stack #2310 -> #2312 -> #2313 -> #2314 -> #2315 -> #2316 -> #2318 so every current member head is an ancestor of a new terminal and the Phase 5 contract test remains present.",
+    "Obtain ownership, boundary and security approvals for every structural A/D/T surface. Decide tooling/ boundary and Bandit ENFORCED_PREFIXES explicitly; never blanket-allowlist tooling/ or inflate baselines.",
+    "Create a fresh integration worktree from the new pinned main. Apply each accepted independent candidate once and the reconciled terminal stack once; resolve shared consumers/contracts without duplicating phase changes.",
+    "Reconcile workflow selectors, trusted-base checkout/authority paths, repo_paths/run_guards scope, cross-service imports, Render rootDir/dockerContext and ../../ or absolute paths. Make Tower artifact-copy probes fail visibly in dry-run.",
+    "Commit the reconciled source tree locally as the measured integration HEAD, then run module_layout_guard --update, import_namespace_guard --update and env registry/example generators on that actual tree. Review measured_at_sha provenance and all structural diffs; commit generated results with the integration change.",
+    "Run pinned Bandit comparison and only explicitly approved relocation reconciliation; new drift or grown counts block. Run layout/import checks again on the final combined tree.",
+    "Run old/new CLIs, guard self-tests, Phase 4/6/7/8 suites, service tests under Python 3.12, import-linter, workflow required-check verification, Docker builds and real Render dry-runs where credentials/authorization exist. Docker success alone is not Render deployment proof.",
+    "Refresh/rebase the integration branch onto any new main and repeat combined regeneration and tests before merge; individual PR check suites are insufficient."
+  ],
+  "critical_blockers": [
+    {
+      "evidence": "Phase 1 status is proposal_only_no_ownership_or_surface_approval; Core/Knowledge and unmapped evals/tooling structural moves are not approved.",
+      "id": "ownership"
+    },
+    {
+      "evidence": "Exact main-to-head diffs for 003d29b2 (#2309-era contract tip), #2305, #2307 and old core stack descendants including #2318 delete config/ci/reorg_2297_ownership_manifest.json and tests/ci/test_reorg_ownership_manifest.py. #2304 was rebased and no longer has this defect.",
+      "id": "protected_stale_deletions"
+    },
+    {
+      "evidence": "#2318 6b989388 is not verified to contain current #2310 220738dc, #2312 5f94ea2b or #2313 180803ed. #2313 and #2314 declared bases lag their parent branches. Rebuild sequentially; do not sum intermediate diffs.",
+      "id": "core_stack_drift"
+    },
+    {
+      "evidence": "#2319 is closed unmerged and folded into #2310. tests/ci/test_gateway_browser_runtime_contract.py exists in #2310 but is absent from terminal #2318; separate Phase 5 Draft review governance is unresolved.",
+      "id": "phase5_consolidation"
+    },
+    {
+      "evidence": "After rebased #2304 applies to pinned main, exact #2306 patch fails in config/ci/module_layout_baseline.json and docs/architecture/MODULE_MAP.md. Later observed candidates were not attempted after this conflict.",
+      "id": "actual_generated_artifact_conflict"
+    },
+    {
+      "evidence": "11 multi-candidate path overlaps include core/app_builder.py, core/agent_chat_loop.py, browser/health consumers, completion.py, module layout/map and Bandit baseline.",
+      "id": "shared_consumers_and_scanners"
+    },
+    {
+      "evidence": "#2308 retains 3 exact-head tooling/ boundary violations, deleted legacy CLI without approved sunset/wrapper, 2 new Ruff PLW1510 and unmapped evals/tooling ownership.",
+      "id": "golden_evaluator"
+    },
+    {
+      "evidence": "Pinned base itself lacks graph.json while Tower build uses cp ../../graph.json ... || true; static Render audit therefore FAILs pre-existing drift. Tower also depends on ../../scripts/ops/architecture_gap_baseline.json, retained ../../scripts/runtime/infisical_bootstrap.py and an absolute infrastructure/mcp-control-plane Chrome path.",
+      "id": "render_fail_open_and_roots"
+    },
+    {
+      "evidence": "Several automation PRs including #2321, #2320 and #2322 are currently non-draft; final ancestry/rebase proof requires unshallow Git history and refreshed branch-protection evidence.",
+      "id": "governance_and_history"
+    }
+  ],
+  "folder_map": {
+    "active_roots": {
+      ".github/": "required trusted root; retain",
+      "Sync": "out of scope",
+      "browser/": "active; relocation HOLD",
+      "config/": "retain_review; regenerate authorities on combined tree",
+      "core/": "active; relocation HOLD",
+      "evals/golden/": "active legacy evaluator CLI; coordinate #2308 sunset/wrapper",
+      "gateway/": "active; relocation HOLD",
+      "infrastructure/mcp-control-plane/": "active Tower rootDir; relocation HOLD",
+      "public-mirror/": "deferred/out of scope",
+      "scripts/ci/": "active fail-closed CI/governance; HOLD",
+      "scripts/ops/": "active ops + Tower build input; HOLD",
+      "scripts/runtime/": "active shared bootstrap; retained HOLD"
+    },
+    "authorized_final_status": "UNCHANGED_FROM_BASE_UNTIL_OWNERSHIP_BOUNDARY_AND_SECURITY_APPROVAL",
+    "non_authoritative_candidate_folder_deltas": {
+      "core-agents-terminal": {
+        "added_prefixes": {
+          "core/agents/runtime": 11,
+          "core/knowledge/__init__.py": 1,
+          "core/knowledge/contract.py": 1,
+          "core/knowledge/facade.py": 1,
+          "core/knowledge/memory_vault.py": 1,
+          "core/policy/__init__.py": 1,
+          "core/policy/action_policy.py": 1,
+          "core/policy/effective_policy.py": 1,
+          "core/policy/execution_policy.py": 1,
+          "core/policy/task_policy.py": 1,
+          "core/routing/__init__.py": 1,
+          "core/routing/capability_activation.py": 1
+        },
+        "deleted_prefixes": {
+          "config/ci/reorg_2297_ownership_manifest.json": 1,
+          "tests/ci/test_reorg_ownership_manifest.py": 1
+        },
+        "modified_files": 47
+      },
+      "phase2-contract-runtime": {
+        "added_prefixes": {
+          "core/security/contract_data": 2,
+          "tests/security/test_contract_runtime_packaging.py": 1,
+          "tests/security/test_runtime_policy_guard.py": 1
+        },
+        "deleted_prefixes": {
+          "config/ci/reorg_2297_ownership_manifest.json": 1,
+          "tests/ci/test_reorg_ownership_manifest.py": 1
+        },
+        "modified_files": 5
+      },
+      "phase3-browser-session": {
+        "added_prefixes": {
+          "core/tools/browser": 4,
+          "tests/ops/test_browser_domain_relocation.py": 1
+        },
+        "deleted_prefixes": {},
+        "modified_files": 18
+      },
+      "phase3-database-domain": {
+        "added_prefixes": {
+          "core/database/db_schema_gate.py": 1,
+          "core/database/ssl_context.py": 1,
+          "tests/ops/test_database_domain_relocation.py": 1
+        },
+        "deleted_prefixes": {
+          "config/ci/reorg_2297_ownership_manifest.json": 1,
+          "tests/ci/test_reorg_ownership_manifest.py": 1
+        },
+        "modified_files": 14
+      },
+      "phase3-error-fingerprint": {
+        "added_prefixes": {
+          "core/deployment/release_identity.py": 1,
+          "core/errors/domain_exceptions.py": 1,
+          "core/errors/fingerprint.py": 1,
+          "core/monitoring/http_request_context.py": 1,
+          "docs/architecture/CORE_DOMAIN_RELOCATION_BATCH.md": 1,
+          "docs/architecture/FAILURE_FINGERPRINT_RELOCATION.md": 1,
+          "tests/ops/test_core_domain_relocations.py": 1,
+          "tests/ops/test_failure_fingerprint_relocation.py": 1,
+          "tests/ops/test_release_identity_relocation.py": 1
+        },
+        "deleted_prefixes": {},
+        "modified_files": 18
+      },
+      "phase3-llm-input": {
+        "added_prefixes": {
+          "core/llm/intent_classification.py": 1,
+          "core/llm/language_selection.py": 1,
+          "core/llm/prompt_utils.py": 1,
+          "tests/ops/test_llm_input_relocation.py": 1
+        },
+        "deleted_prefixes": {
+          "config/ci/reorg_2297_ownership_manifest.json": 1,
+          "tests/ci/test_reorg_ownership_manifest.py": 1
+        },
+        "modified_files": 12
+      },
+      "phase7-golden-evaluator": {
+        "added_prefixes": {
+          "tests/ci/test_evaluation_tooling_layout.py": 1,
+          "tooling/evals/golden": 3
+        },
+        "deleted_prefixes": {
+          "evals/golden/fixtures.json": 1,
+          "evals/golden/run_eval.py": 1,
+          "evals/golden/suite.json": 1
+        },
+        "modified_files": 9
+      }
+    }
+  },
+  "issue": 2297,
+  "mode": "audit_preflight_only_no_moves_authorized_no_merge_ready_claim",
+  "phase": 8,
+  "preflight": {
+    "audit_overlay": {
+      "base_sha": "257be23b3982f85447412612335212ea27e51bb4",
+      "candidates": [
+        "phase4-core-runtime-audit",
+        "phase6-tower-contract",
+        "phase7-tooling-config-audit"
+      ],
+      "changed_files": [
+        "docs/architecture/CORE_RUNTIME_2297_AUDIT.json",
+        "docs/architecture/TOOLING_CONFIG_LAYOUT_2297_AUDIT.json",
+        "tests/ci/core_runtime_move_audit.py",
+        "tests/ci/core_runtime_scan_support.py",
+        "tests/ci/test_core_runtime_move_audit.py",
+        "tests/ci/test_mcp_tower_runtime_contract.py",
+        "tests/ci/test_tooling_layout_audit.py",
+        "tests/ci/tooling_layout_audit.py",
+        "tests/ci/tooling_layout_policy_support.py",
+        "tests/ci/tooling_layout_scan_support.py"
+      ],
+      "cleanup": "git -C /home/user/supremeai-phase8 worktree remove --force /tmp/p8-audit-overlay",
+      "combined_tree_sha": "fbfa876a9b7823eac0621d9739a7a5b8b54ea912",
+      "destination": "/tmp/p8-audit-overlay",
+      "governance_note": "Observed upstream non-draft PR state remains a governance blocker; it does not alter this offline tree digest.",
+      "patch_sequence_sha256": "322371347ef74ad7e256418e524a6b7c7a26d7e31e9f22e3c277736a143d0c2f",
+      "render_blueprint": {
+        "absolute_root_couplings": [
+          {
+            "anchor_exists": true,
+            "anchor_path": "infrastructure/mcp-control-plane",
+            "field": "envVar:DEVTOOLS_CHROME_PATH",
+            "generated_at_build": true,
+            "repository_path": "infrastructure/mcp-control-plane/.devtools-browser/chrome",
+            "service": "supremeai-mcp-tower-live"
+          }
+        ],
+        "fail_open_copy_reference_count": 3,
+        "findings": [
+          {
+            "field": "buildCommand",
+            "reason": "missing_fail_open_root_relative_source",
+            "repository_path": "graph.json",
+            "service": "supremeai-mcp-tower-live"
+          }
+        ],
+        "limitations": [
+          "Static path validation is not a Docker build or Render deployment.",
+          "Commands local to a service rootDir may create generated directories at build time."
+        ],
+        "root_relative_references": [
+          {
+            "exists": true,
+            "fail_open_command": true,
+            "field": "buildCommand",
+            "repository_path": "docs/generated/architecture_gap_map.json",
+            "service": "supremeai-mcp-tower-live"
+          },
+          {
+            "exists": true,
+            "fail_open_command": true,
+            "field": "buildCommand",
+            "repository_path": "scripts/ops/architecture_gap_baseline.json",
+            "service": "supremeai-mcp-tower-live"
+          },
+          {
+            "exists": false,
+            "fail_open_command": true,
+            "field": "buildCommand",
+            "repository_path": "graph.json",
+            "service": "supremeai-mcp-tower-live"
+          },
+          {
+            "exists": true,
+            "fail_open_command": false,
+            "field": "startCommand",
+            "repository_path": "scripts/runtime/infisical_bootstrap.py",
+            "service": "supremeai-mcp-tower-live"
+          }
+        ],
+        "scope": "audit_only_combined_overlay",
+        "services": [
+          {
+            "autoDeploy": false,
+            "dockerfilePath": "gateway/Dockerfile",
+            "name": "supremeai-api",
+            "rootDir": null
+          },
+          {
+            "autoDeploy": false,
+            "dockerfilePath": "browser/Dockerfile",
+            "name": "supremeai-browser",
+            "rootDir": null
+          },
+          {
+            "autoDeploy": false,
+            "dockerfilePath": null,
+            "name": "supremeai-mcp-tower-live",
+            "rootDir": "infrastructure/mcp-control-plane"
+          }
+        ],
+        "status": "FAIL"
+      },
+      "scope": "audit_only_combined_tree_not_full_phase2_to_7_integration",
+      "status": "MATERIALIZED"
+    },
+    "audit_overlay_ready": true,
+    "authorized_combined_regeneration_verified": false,
+    "base_render_blueprint": {
+      "absolute_root_couplings": [
+        {
+          "anchor_exists": true,
+          "anchor_path": "infrastructure/mcp-control-plane",
+          "field": "envVar:DEVTOOLS_CHROME_PATH",
+          "generated_at_build": true,
+          "repository_path": "infrastructure/mcp-control-plane/.devtools-browser/chrome",
+          "service": "supremeai-mcp-tower-live"
+        }
+      ],
+      "fail_open_copy_reference_count": 3,
+      "findings": [
+        {
+          "field": "buildCommand",
+          "reason": "missing_fail_open_root_relative_source",
+          "repository_path": "graph.json",
+          "service": "supremeai-mcp-tower-live"
+        }
+      ],
+      "limitations": [
+        "Static path validation is not a Docker build or Render deployment.",
+        "Commands local to a service rootDir may create generated directories at build time."
+      ],
+      "root_relative_references": [
+        {
+          "exists": true,
+          "fail_open_command": true,
+          "field": "buildCommand",
+          "repository_path": "docs/generated/architecture_gap_map.json",
+          "service": "supremeai-mcp-tower-live"
+        },
+        {
+          "exists": true,
+          "fail_open_command": true,
+          "field": "buildCommand",
+          "repository_path": "scripts/ops/architecture_gap_baseline.json",
+          "service": "supremeai-mcp-tower-live"
+        },
+        {
+          "exists": false,
+          "fail_open_command": true,
+          "field": "buildCommand",
+          "repository_path": "graph.json",
+          "service": "supremeai-mcp-tower-live"
+        },
+        {
+          "exists": true,
+          "fail_open_command": false,
+          "field": "startCommand",
+          "repository_path": "scripts/runtime/infisical_bootstrap.py",
+          "service": "supremeai-mcp-tower-live"
+        }
+      ],
+      "scope": "pinned_base:257be23b3982f85447412612335212ea27e51bb4",
+      "services": [
+        {
+          "autoDeploy": false,
+          "dockerfilePath": "gateway/Dockerfile",
+          "name": "supremeai-api",
+          "rootDir": null
+        },
+        {
+          "autoDeploy": false,
+          "dockerfilePath": "browser/Dockerfile",
+          "name": "supremeai-browser",
+          "rootDir": null
+        },
+        {
+          "autoDeploy": false,
+          "dockerfilePath": null,
+          "name": "supremeai-mcp-tower-live",
+          "rootDir": "infrastructure/mcp-control-plane"
+        }
+      ],
+      "status": "FAIL"
+    },
+    "candidate_set_technically_clean": false,
+    "candidates": {
+      "core-agent-mailbox-sentinel": {
+        "actual_change_count": 60,
+        "actual_changes": {
+          "config/ci/import_namespaces_baseline.json": "M",
+          "config/ci/module_layout_baseline.json": "M",
+          "config/ci/reorg_2297_ownership_manifest.json": "D",
+          "core/action_policy.py": "M",
+          "core/agent_factory.py": "M",
+          "core/agent_heartbeat.py": "M",
+          "core/agent_mailbox.py": "M",
+          "core/agent_registry.py": "M",
+          "core/agent_review_workflow.py": "M",
+          "core/agent_supervisor.py": "M",
+          "core/agents/runtime/__init__.py": "A",
+          "core/agents/runtime/agent_factory.py": "A",
+          "core/agents/runtime/agent_heartbeat.py": "A",
+          "core/agents/runtime/agent_mailbox.py": "A",
+          "core/agents/runtime/agent_registry.py": "A",
+          "core/agents/runtime/agent_review_workflow.py": "A",
+          "core/agents/runtime/agent_supervisor.py": "A",
+          "core/agents/runtime/sentinel_agent.py": "A",
+          "core/api/routes/admin_dashboard/endpoints_command.py": "M",
+          "core/api/routes/admin_v1.py": "M",
+          "core/api/routes/agent_registry.py": "M",
+          "core/api/routes/agent_workspace.py": "M",
+          "core/api/routes/browser/__init__.py": "M",
+          "core/api/routes/browser/_policy.py": "M",
+          "core/api/routes/browser/_tasks.py": "M",
+          "core/api/routes/evolution.py": "M",
+          "core/api/routes/health.py": "M",
+          "core/api/routes/ide_trio.py": "M",
+          "core/api/routes/knowledge.py": "M",
+          "core/api/routes/mesh_mailbox.py": "M",
+          "core/effective_policy.py": "M",
+          "core/execution_adapters.py": "M",
+          "core/execution_policy.py": "M",
+          "core/knowledge/__init__.py": "A",
+          "core/knowledge/contract.py": "A",
+          "core/knowledge/facade.py": "A",
+          "core/knowledge/memory_vault.py": "A",
+          "core/knowledge_base.py": "M",
+          "core/knowledge_contract.py": "M",
+          "core/knowledge_facade.py": "M",
+          "core/observability/observability_middleware.py": "M",
+          "core/orchestration/swarm_orchestrator.py": "M",
+          "core/policy/__init__.py": "A",
+          "core/policy/action_policy.py": "A",
+          "core/policy/effective_policy.py": "A",
+          "core/policy/execution_policy.py": "A",
+          "core/policy/task_policy.py": "A",
+          "core/sentinel_agent.py": "M",
+          "core/shutdown.py": "M",
+          "core/startup/agents.py": "M",
+          "core/task_policy.py": "M",
+          "core/tools/mcp/mcp_server.py": "M",
+          "core/tools/social/telegram_bot/conversations.py": "M",
+          "docs/architecture/MODULE_MAP.md": "M",
+          "docs/architecture/MONOREPO_TRANSITION_2297.md": "M",
+          "tests/ci/test_reorg_ownership_manifest.py": "D",
+          "tests/ops/test_agent_mailbox_sentinel_relocation.py": "A",
+          "tests/ops/test_agent_orchestration_relocation.py": "A",
+          "tests/ops/test_agents_runtime_relocation.py": "A",
+          "tests/ops/test_core_knowledge_policy_relocation.py": "A"
+        },
+        "base_ref": "agent/arena-2-2297-agent-supervisor",
+        "change_class": "relocation",
+        "declared_base_sha": "2bec36fa5c3f5432ad324da0f492ce6ee64a5501",
+        "declared_incremental_changes": {
+          "config/ci/module_layout_baseline.json": "M",
+          "core/agent_mailbox.py": "M",
+          "core/agents/runtime/agent_factory.py": "M",
+          "core/agents/runtime/agent_mailbox.py": "A",
+          "core/agents/runtime/agent_supervisor.py": "M",
+          "core/agents/runtime/sentinel_agent.py": "A",
+          "core/api/routes/mesh_mailbox.py": "M",
+          "core/observability/observability_middleware.py": "M",
+          "core/sentinel_agent.py": "M",
+          "core/startup/agents.py": "M",
+          "core/tools/mcp/mcp_server.py": "M",
+          "docs/architecture/MODULE_MAP.md": "M",
+          "tests/ops/test_agent_mailbox_sentinel_relocation.py": "A"
+        },
+        "governance_blockers": [],
+        "head_sha": "7c662718d91e34fece54d18c03d7227878cff54b",
+        "id": "core-agent-mailbox-sentinel",
+        "move_sensitive": true,
+        "observed_draft": true,
+        "operational_errors": [],
+        "phase": null,
+        "plan_role": "agent mailbox/sentinel",
+        "pr": 2314,
+        "protected_path_deletions": [
+          "config/ci/reorg_2297_ownership_manifest.json",
+          "tests/ci/test_reorg_ownership_manifest.py"
+        ],
+        "simulation_skip_reasons": [
+          "protected_path_deletion:config/ci/reorg_2297_ownership_manifest.json",
+          "protected_path_deletion:tests/ci/test_reorg_ownership_manifest.py"
+        ],
+        "skip_observed_apply": true,
+        "special_mode_entries": {},
+        "technical_blockers": [
+          "protected_path_deletion:config/ci/reorg_2297_ownership_manifest.json",
+          "protected_path_deletion:tests/ci/test_reorg_ownership_manifest.py",
+          "ownership_or_boundary_unapproved:core:not_approved",
+          "ownership_or_boundary_unapproved:knowledge:not_approved",
+          "stale_declared_base_expected:180803edc82da4ead91e402bc0819da50dfacc4d"
+        ],
+        "unapproved_surfaces": [
+          "core:not_approved",
+          "knowledge:not_approved"
+        ]
+      },
+      "core-agent-supervisor": {
+        "actual_change_count": 49,
+        "actual_changes": {
+          "config/ci/import_namespaces_baseline.json": "M",
+          "config/ci/module_layout_baseline.json": "M",
+          "core/action_policy.py": "M",
+          "core/agent_factory.py": "M",
+          "core/agent_heartbeat.py": "M",
+          "core/agent_registry.py": "M",
+          "core/agent_review_workflow.py": "M",
+          "core/agent_supervisor.py": "M",
+          "core/agents/runtime/__init__.py": "A",
+          "core/agents/runtime/agent_factory.py": "A",
+          "core/agents/runtime/agent_heartbeat.py": "A",
+          "core/agents/runtime/agent_registry.py": "A",
+          "core/agents/runtime/agent_review_workflow.py": "A",
+          "core/agents/runtime/agent_supervisor.py": "A",
+          "core/api/routes/admin_dashboard/endpoints_command.py": "M",
+          "core/api/routes/admin_v1.py": "M",
+          "core/api/routes/agent_registry.py": "M",
+          "core/api/routes/agent_workspace.py": "M",
+          "core/api/routes/browser/__init__.py": "M",
+          "core/api/routes/browser/_policy.py": "M",
+          "core/api/routes/browser/_tasks.py": "M",
+          "core/api/routes/evolution.py": "M",
+          "core/api/routes/health.py": "M",
+          "core/api/routes/ide_trio.py": "M",
+          "core/api/routes/knowledge.py": "M",
+          "core/effective_policy.py": "M",
+          "core/execution_adapters.py": "M",
+          "core/execution_policy.py": "M",
+          "core/knowledge/__init__.py": "A",
+          "core/knowledge/contract.py": "A",
+          "core/knowledge/facade.py": "A",
+          "core/knowledge/memory_vault.py": "A",
+          "core/knowledge_base.py": "M",
+          "core/knowledge_contract.py": "M",
+          "core/knowledge_facade.py": "M",
+          "core/orchestration/swarm_orchestrator.py": "M",
+          "core/policy/__init__.py": "A",
+          "core/policy/action_policy.py": "A",
+          "core/policy/effective_policy.py": "A",
+          "core/policy/execution_policy.py": "A",
+          "core/policy/task_policy.py": "A",
+          "core/shutdown.py": "M",
+          "core/startup/agents.py": "M",
+          "core/task_policy.py": "M",
+          "core/tools/social/telegram_bot/conversations.py": "M",
+          "docs/architecture/MODULE_MAP.md": "M",
+          "tests/ops/test_agent_orchestration_relocation.py": "A",
+          "tests/ops/test_agents_runtime_relocation.py": "A",
+          "tests/ops/test_core_knowledge_policy_relocation.py": "A"
+        },
+        "base_ref": "agent/arena-2-2297-agents-runtime",
+        "change_class": "relocation",
+        "declared_base_sha": "a2d098c5ce3a0b6b2899d58cb2adca9e3751fcd4",
+        "declared_incremental_changes": {
+          "config/ci/module_layout_baseline.json": "M",
+          "core/agent_supervisor.py": "M",
+          "core/agents/runtime/agent_supervisor.py": "A",
+          "core/api/routes/evolution.py": "M",
+          "core/api/routes/health.py": "M",
+          "core/shutdown.py": "M",
+          "core/startup/agents.py": "M",
+          "core/tools/social/telegram_bot/conversations.py": "M",
+          "docs/architecture/MODULE_MAP.md": "M",
+          "tests/ops/test_agent_orchestration_relocation.py": "A"
+        },
+        "governance_blockers": [],
+        "head_sha": "180803edc82da4ead91e402bc0819da50dfacc4d",
+        "id": "core-agent-supervisor",
+        "move_sensitive": true,
+        "observed_draft": true,
+        "operational_errors": [],
+        "phase": null,
+        "plan_role": "agent supervisor",
+        "pr": 2313,
+        "protected_path_deletions": [],
+        "simulation_skip_reasons": [],
+        "skip_observed_apply": false,
+        "special_mode_entries": {},
+        "technical_blockers": [
+          "ownership_or_boundary_unapproved:core:not_approved",
+          "ownership_or_boundary_unapproved:knowledge:not_approved",
+          "stale_declared_base_expected:5f94ea2b35140038bd991cc34061df808f9e502d"
+        ],
+        "unapproved_surfaces": [
+          "core:not_approved",
+          "knowledge:not_approved"
+        ]
+      },
+      "core-agent-tool-loop": {
+        "actual_change_count": 67,
+        "actual_changes": {
+          "config/ci/import_namespaces_baseline.json": "M",
+          "config/ci/module_layout_baseline.json": "M",
+          "config/ci/reorg_2297_ownership_manifest.json": "D",
+          "core/action_policy.py": "M",
+          "core/agent_chat_loop.py": "M",
+          "core/agent_factory.py": "M",
+          "core/agent_heartbeat.py": "M",
+          "core/agent_mailbox.py": "M",
+          "core/agent_registry.py": "M",
+          "core/agent_review_workflow.py": "M",
+          "core/agent_supervisor.py": "M",
+          "core/agent_tool_policy.py": "M",
+          "core/agents/runtime/__init__.py": "A",
+          "core/agents/runtime/agent_chat_loop.py": "A",
+          "core/agents/runtime/agent_factory.py": "A",
+          "core/agents/runtime/agent_heartbeat.py": "A",
+          "core/agents/runtime/agent_mailbox.py": "A",
+          "core/agents/runtime/agent_registry.py": "A",
+          "core/agents/runtime/agent_review_workflow.py": "A",
+          "core/agents/runtime/agent_supervisor.py": "A",
+          "core/agents/runtime/agent_tool_policy.py": "A",
+          "core/agents/runtime/sentinel_agent.py": "A",
+          "core/api/routes/admin_dashboard/endpoints_command.py": "M",
+          "core/api/routes/admin_v1.py": "M",
+          "core/api/routes/agent_registry.py": "M",
+          "core/api/routes/agent_tools.py": "M",
+          "core/api/routes/agent_workspace.py": "M",
+          "core/api/routes/browser/__init__.py": "M",
+          "core/api/routes/browser/_policy.py": "M",
+          "core/api/routes/browser/_tasks.py": "M",
+          "core/api/routes/evolution.py": "M",
+          "core/api/routes/health.py": "M",
+          "core/api/routes/ide_trio.py": "M",
+          "core/api/routes/knowledge.py": "M",
+          "core/api/routes/mesh_mailbox.py": "M",
+          "core/api/routes/websocket_voice.py": "M",
+          "core/effective_policy.py": "M",
+          "core/execution_adapters.py": "M",
+          "core/execution_policy.py": "M",
+          "core/knowledge/__init__.py": "A",
+          "core/knowledge/contract.py": "A",
+          "core/knowledge/facade.py": "A",
+          "core/knowledge/memory_vault.py": "A",
+          "core/knowledge_base.py": "M",
+          "core/knowledge_contract.py": "M",
+          "core/knowledge_facade.py": "M",
+          "core/observability/observability_middleware.py": "M",
+          "core/orchestration/swarm_orchestrator.py": "M",
+          "core/policy/__init__.py": "A",
+          "core/policy/action_policy.py": "A",
+          "core/policy/effective_policy.py": "A",
+          "core/policy/execution_policy.py": "A",
+          "core/policy/task_policy.py": "A",
+          "core/sentinel_agent.py": "M",
+          "core/shutdown.py": "M",
+          "core/startup/agents.py": "M",
+          "core/task_policy.py": "M",
+          "core/tools/mcp/mcp_server.py": "M",
+          "core/tools/social/telegram_bot/conversations.py": "M",
+          "docs/architecture/MODULE_MAP.md": "M",
+          "docs/architecture/MONOREPO_TRANSITION_2297.md": "M",
+          "tests/ci/test_reorg_ownership_manifest.py": "D",
+          "tests/ops/test_agent_mailbox_sentinel_relocation.py": "A",
+          "tests/ops/test_agent_orchestration_relocation.py": "A",
+          "tests/ops/test_agent_tool_loop_relocation.py": "A",
+          "tests/ops/test_agents_runtime_relocation.py": "A",
+          "tests/ops/test_core_knowledge_policy_relocation.py": "A"
+        },
+        "base_ref": "agent/arena-2-2297-agent-mailbox-sentinel",
+        "change_class": "relocation",
+        "declared_base_sha": "7c662718d91e34fece54d18c03d7227878cff54b",
+        "declared_incremental_changes": {
+          "config/ci/module_layout_baseline.json": "M",
+          "core/agent_chat_loop.py": "M",
+          "core/agent_tool_policy.py": "M",
+          "core/agents/runtime/agent_chat_loop.py": "A",
+          "core/agents/runtime/agent_tool_policy.py": "A",
+          "core/api/routes/agent_tools.py": "M",
+          "core/api/routes/websocket_voice.py": "M",
+          "docs/architecture/MODULE_MAP.md": "M",
+          "tests/ops/test_agent_tool_loop_relocation.py": "A"
+        },
+        "governance_blockers": [],
+        "head_sha": "e2219177f68f8215f6e3765644a45e1fa8d6d5ab",
+        "id": "core-agent-tool-loop",
+        "move_sensitive": true,
+        "observed_draft": true,
+        "operational_errors": [],
+        "phase": null,
+        "plan_role": "agent tool loop",
+        "pr": 2315,
+        "protected_path_deletions": [
+          "config/ci/reorg_2297_ownership_manifest.json",
+          "tests/ci/test_reorg_ownership_manifest.py"
+        ],
+        "simulation_skip_reasons": [
+          "protected_path_deletion:config/ci/reorg_2297_ownership_manifest.json",
+          "protected_path_deletion:tests/ci/test_reorg_ownership_manifest.py"
+        ],
+        "skip_observed_apply": true,
+        "special_mode_entries": {},
+        "technical_blockers": [
+          "protected_path_deletion:config/ci/reorg_2297_ownership_manifest.json",
+          "protected_path_deletion:tests/ci/test_reorg_ownership_manifest.py",
+          "ownership_or_boundary_unapproved:core:not_approved",
+          "ownership_or_boundary_unapproved:knowledge:not_approved"
+        ],
+        "unapproved_surfaces": [
+          "core:not_approved",
+          "knowledge:not_approved"
+        ]
+      },
+      "core-agent-tool-specs": {
+        "actual_change_count": 70,
+        "actual_changes": {
+          "config/ci/import_namespaces_baseline.json": "M",
+          "config/ci/module_layout_baseline.json": "M",
+          "config/ci/reorg_2297_ownership_manifest.json": "D",
+          "core/action_policy.py": "M",
+          "core/agent_chat_loop.py": "M",
+          "core/agent_factory.py": "M",
+          "core/agent_heartbeat.py": "M",
+          "core/agent_mailbox.py": "M",
+          "core/agent_registry.py": "M",
+          "core/agent_review_workflow.py": "M",
+          "core/agent_supervisor.py": "M",
+          "core/agent_tool_policy.py": "M",
+          "core/agent_tool_specs.py": "M",
+          "core/agents/runtime/__init__.py": "A",
+          "core/agents/runtime/agent_chat_loop.py": "A",
+          "core/agents/runtime/agent_factory.py": "A",
+          "core/agents/runtime/agent_heartbeat.py": "A",
+          "core/agents/runtime/agent_mailbox.py": "A",
+          "core/agents/runtime/agent_registry.py": "A",
+          "core/agents/runtime/agent_review_workflow.py": "A",
+          "core/agents/runtime/agent_supervisor.py": "A",
+          "core/agents/runtime/agent_tool_policy.py": "A",
+          "core/agents/runtime/agent_tool_specs.py": "A",
+          "core/agents/runtime/sentinel_agent.py": "A",
+          "core/api/routes/admin_dashboard/endpoints_command.py": "M",
+          "core/api/routes/admin_v1.py": "M",
+          "core/api/routes/agent_registry.py": "M",
+          "core/api/routes/agent_tools.py": "M",
+          "core/api/routes/agent_workspace.py": "M",
+          "core/api/routes/browser/__init__.py": "M",
+          "core/api/routes/browser/_policy.py": "M",
+          "core/api/routes/browser/_tasks.py": "M",
+          "core/api/routes/evolution.py": "M",
+          "core/api/routes/health.py": "M",
+          "core/api/routes/ide_trio.py": "M",
+          "core/api/routes/knowledge.py": "M",
+          "core/api/routes/mesh_mailbox.py": "M",
+          "core/api/routes/websocket_voice.py": "M",
+          "core/effective_policy.py": "M",
+          "core/execution_adapters.py": "M",
+          "core/execution_policy.py": "M",
+          "core/knowledge/__init__.py": "A",
+          "core/knowledge/contract.py": "A",
+          "core/knowledge/facade.py": "A",
+          "core/knowledge/memory_vault.py": "A",
+          "core/knowledge_base.py": "M",
+          "core/knowledge_contract.py": "M",
+          "core/knowledge_facade.py": "M",
+          "core/observability/observability_middleware.py": "M",
+          "core/orchestration/swarm_orchestrator.py": "M",
+          "core/policy/__init__.py": "A",
+          "core/policy/action_policy.py": "A",
+          "core/policy/effective_policy.py": "A",
+          "core/policy/execution_policy.py": "A",
+          "core/policy/task_policy.py": "A",
+          "core/sentinel_agent.py": "M",
+          "core/shutdown.py": "M",
+          "core/startup/agents.py": "M",
+          "core/task_policy.py": "M",
+          "core/tools/mcp/mcp_server.py": "M",
+          "core/tools/social/telegram_bot/conversations.py": "M",
+          "docs/architecture/MODULE_MAP.md": "M",
+          "docs/architecture/MONOREPO_TRANSITION_2297.md": "M",
+          "tests/ci/test_reorg_ownership_manifest.py": "D",
+          "tests/ops/test_agent_mailbox_sentinel_relocation.py": "A",
+          "tests/ops/test_agent_orchestration_relocation.py": "A",
+          "tests/ops/test_agent_tool_loop_relocation.py": "A",
+          "tests/ops/test_agent_tool_specs_relocation.py": "A",
+          "tests/ops/test_agents_runtime_relocation.py": "A",
+          "tests/ops/test_core_knowledge_policy_relocation.py": "A"
+        },
+        "base_ref": "agent/arena-2-2297-agent-tool-loop",
+        "change_class": "relocation",
+        "declared_base_sha": "e2219177f68f8215f6e3765644a45e1fa8d6d5ab",
+        "declared_incremental_changes": {
+          "config/ci/module_layout_baseline.json": "M",
+          "core/agent_tool_specs.py": "M",
+          "core/agents/runtime/agent_tool_policy.py": "M",
+          "core/agents/runtime/agent_tool_specs.py": "A",
+          "core/api/routes/agent_tools.py": "M",
+          "docs/architecture/MODULE_MAP.md": "M",
+          "tests/ops/test_agent_tool_specs_relocation.py": "A"
+        },
+        "governance_blockers": [],
+        "head_sha": "dec6dc33f27d3b82dd4adb1e14893b3f3228a3fa",
+        "id": "core-agent-tool-specs",
+        "move_sensitive": true,
+        "observed_draft": true,
+        "operational_errors": [],
+        "phase": null,
+        "plan_role": "agent tool specs",
+        "pr": 2316,
+        "protected_path_deletions": [
+          "config/ci/reorg_2297_ownership_manifest.json",
+          "tests/ci/test_reorg_ownership_manifest.py"
+        ],
+        "simulation_skip_reasons": [
+          "protected_path_deletion:config/ci/reorg_2297_ownership_manifest.json",
+          "protected_path_deletion:tests/ci/test_reorg_ownership_manifest.py"
+        ],
+        "skip_observed_apply": true,
+        "special_mode_entries": {},
+        "technical_blockers": [
+          "protected_path_deletion:config/ci/reorg_2297_ownership_manifest.json",
+          "protected_path_deletion:tests/ci/test_reorg_ownership_manifest.py",
+          "ownership_or_boundary_unapproved:core:not_approved",
+          "ownership_or_boundary_unapproved:knowledge:not_approved"
+        ],
+        "unapproved_surfaces": [
+          "core:not_approved",
+          "knowledge:not_approved"
+        ]
+      },
+      "core-agents-runtime": {
+        "actual_change_count": 44,
+        "actual_changes": {
+          "config/ci/import_namespaces_baseline.json": "M",
+          "config/ci/module_layout_baseline.json": "M",
+          "core/action_policy.py": "M",
+          "core/agent_factory.py": "M",
+          "core/agent_heartbeat.py": "M",
+          "core/agent_registry.py": "M",
+          "core/agent_review_workflow.py": "M",
+          "core/agents/runtime/__init__.py": "A",
+          "core/agents/runtime/agent_factory.py": "A",
+          "core/agents/runtime/agent_heartbeat.py": "A",
+          "core/agents/runtime/agent_registry.py": "A",
+          "core/agents/runtime/agent_review_workflow.py": "A",
+          "core/api/routes/admin_dashboard/endpoints_command.py": "M",
+          "core/api/routes/admin_v1.py": "M",
+          "core/api/routes/agent_registry.py": "M",
+          "core/api/routes/agent_workspace.py": "M",
+          "core/api/routes/browser/__init__.py": "M",
+          "core/api/routes/browser/_policy.py": "M",
+          "core/api/routes/browser/_tasks.py": "M",
+          "core/api/routes/ide_trio.py": "M",
+          "core/api/routes/knowledge.py": "M",
+          "core/effective_policy.py": "M",
+          "core/execution_adapters.py": "M",
+          "core/execution_policy.py": "M",
+          "core/knowledge/__init__.py": "A",
+          "core/knowledge/contract.py": "A",
+          "core/knowledge/facade.py": "A",
+          "core/knowledge/memory_vault.py": "A",
+          "core/knowledge_base.py": "M",
+          "core/knowledge_contract.py": "M",
+          "core/knowledge_facade.py": "M",
+          "core/orchestration/swarm_orchestrator.py": "M",
+          "core/policy/__init__.py": "A",
+          "core/policy/action_policy.py": "A",
+          "core/policy/effective_policy.py": "A",
+          "core/policy/execution_policy.py": "A",
+          "core/policy/task_policy.py": "A",
+          "core/startup/agents.py": "M",
+          "core/task_policy.py": "M",
+          "docs/architecture/MODULE_MAP.md": "M",
+          "scripts/ops/_INDEX.md": "M",
+          "tests/ci/test_gateway_browser_runtime_contract.py": "A",
+          "tests/ops/test_agents_runtime_relocation.py": "A",
+          "tests/ops/test_core_knowledge_policy_relocation.py": "A"
+        },
+        "base_ref": "agent/arena-2-2297-core-knowledge-policy-domain",
+        "change_class": "relocation",
+        "declared_base_sha": "220738dc4cd3bca184d6f2f91130d51d389aaddd",
+        "declared_incremental_changes": {
+          "config/ci/import_namespaces_baseline.json": "M",
+          "config/ci/module_layout_baseline.json": "M",
+          "core/agent_factory.py": "M",
+          "core/agent_heartbeat.py": "M",
+          "core/agent_registry.py": "M",
+          "core/agent_review_workflow.py": "M",
+          "core/agents/runtime/__init__.py": "A",
+          "core/agents/runtime/agent_factory.py": "A",
+          "core/agents/runtime/agent_heartbeat.py": "A",
+          "core/agents/runtime/agent_registry.py": "A",
+          "core/agents/runtime/agent_review_workflow.py": "A",
+          "core/api/routes/admin_v1.py": "M",
+          "core/api/routes/agent_registry.py": "M",
+          "core/api/routes/ide_trio.py": "M",
+          "core/orchestration/swarm_orchestrator.py": "M",
+          "core/startup/agents.py": "M",
+          "docs/architecture/MODULE_MAP.md": "M",
+          "tests/ops/test_agents_runtime_relocation.py": "A"
+        },
+        "governance_blockers": [],
+        "head_sha": "5f94ea2b35140038bd991cc34061df808f9e502d",
+        "id": "core-agents-runtime",
+        "move_sensitive": true,
+        "observed_draft": true,
+        "operational_errors": [],
+        "phase": null,
+        "plan_role": "agents runtime",
+        "pr": 2312,
+        "protected_path_deletions": [],
+        "simulation_skip_reasons": [],
+        "skip_observed_apply": false,
+        "special_mode_entries": {},
+        "technical_blockers": [
+          "ownership_or_boundary_unapproved:core:not_approved",
+          "ownership_or_boundary_unapproved:knowledge:not_approved"
+        ],
+        "unapproved_surfaces": [
+          "core:not_approved",
+          "knowledge:not_approved"
+        ]
+      },
+      "core-agents-terminal": {
+        "actual_change_count": 81,
+        "actual_changes": {
+          "config/ci/import_namespaces_baseline.json": "M",
+          "config/ci/module_layout_baseline.json": "M",
+          "config/ci/reorg_2297_ownership_manifest.json": "D",
+          "core/action_policy.py": "M",
+          "core/agent_chat_loop.py": "M",
+          "core/agent_factory.py": "M",
+          "core/agent_heartbeat.py": "M",
+          "core/agent_mailbox.py": "M",
+          "core/agent_registry.py": "M",
+          "core/agent_review_workflow.py": "M",
+          "core/agent_supervisor.py": "M",
+          "core/agent_tool_policy.py": "M",
+          "core/agent_tool_specs.py": "M",
+          "core/agents/runtime/__init__.py": "A",
+          "core/agents/runtime/agent_chat_loop.py": "A",
+          "core/agents/runtime/agent_factory.py": "A",
+          "core/agents/runtime/agent_heartbeat.py": "A",
+          "core/agents/runtime/agent_mailbox.py": "A",
+          "core/agents/runtime/agent_registry.py": "A",
+          "core/agents/runtime/agent_review_workflow.py": "A",
+          "core/agents/runtime/agent_supervisor.py": "A",
+          "core/agents/runtime/agent_tool_policy.py": "A",
+          "core/agents/runtime/agent_tool_specs.py": "A",
+          "core/agents/runtime/sentinel_agent.py": "A",
+          "core/api/routes/admin_dashboard/endpoints_command.py": "M",
+          "core/api/routes/admin_v1.py": "M",
+          "core/api/routes/agent_registry.py": "M",
+          "core/api/routes/agent_tools.py": "M",
+          "core/api/routes/agent_workspace.py": "M",
+          "core/api/routes/browser/__init__.py": "M",
+          "core/api/routes/browser/_policy.py": "M",
+          "core/api/routes/browser/_tasks.py": "M",
+          "core/api/routes/capabilities.py": "M",
+          "core/api/routes/evolution.py": "M",
+          "core/api/routes/health.py": "M",
+          "core/api/routes/ide_trio.py": "M",
+          "core/api/routes/knowledge.py": "M",
+          "core/api/routes/mesh_mailbox.py": "M",
+          "core/api/routes/websocket_voice.py": "M",
+          "core/capability_activation.py": "M",
+          "core/capability_discovery.py": "M",
+          "core/capability_gateway.py": "M",
+          "core/decision_engine.py": "M",
+          "core/effective_policy.py": "M",
+          "core/execution_adapters.py": "M",
+          "core/execution_policy.py": "M",
+          "core/knowledge/__init__.py": "A",
+          "core/knowledge/contract.py": "A",
+          "core/knowledge/facade.py": "A",
+          "core/knowledge/memory_vault.py": "A",
+          "core/knowledge_base.py": "M",
+          "core/knowledge_contract.py": "M",
+          "core/knowledge_facade.py": "M",
+          "core/observability/observability_middleware.py": "M",
+          "core/orchestration/swarm_orchestrator.py": "M",
+          "core/policy/__init__.py": "A",
+          "core/policy/action_policy.py": "A",
+          "core/policy/effective_policy.py": "A",
+          "core/policy/execution_policy.py": "A",
+          "core/policy/task_policy.py": "A",
+          "core/routing/__init__.py": "A",
+          "core/routing/capability_activation.py": "A",
+          "core/routing/capability_discovery.py": "A",
+          "core/routing/capability_gateway.py": "A",
+          "core/routing/decision_engine.py": "A",
+          "core/sentinel_agent.py": "M",
+          "core/shutdown.py": "M",
+          "core/startup/agents.py": "M",
+          "core/task_policy.py": "M",
+          "core/tools/mcp/mcp_server.py": "M",
+          "core/tools/social/telegram_bot/conversations.py": "M",
+          "docs/architecture/MODULE_MAP.md": "M",
+          "docs/architecture/MONOREPO_TRANSITION_2297.md": "M",
+          "tests/ci/test_reorg_ownership_manifest.py": "D",
+          "tests/ops/test_agent_mailbox_sentinel_relocation.py": "A",
+          "tests/ops/test_agent_orchestration_relocation.py": "A",
+          "tests/ops/test_agent_tool_loop_relocation.py": "A",
+          "tests/ops/test_agent_tool_specs_relocation.py": "A",
+          "tests/ops/test_agents_runtime_relocation.py": "A",
+          "tests/ops/test_core_knowledge_policy_relocation.py": "A",
+          "tests/ops/test_routing_capabilities_relocation.py": "A"
+        },
+        "base_ref": "agent/arena-2-2297-agent-tool-specs",
+        "change_class": "relocation",
+        "declared_base_sha": "dec6dc33f27d3b82dd4adb1e14893b3f3228a3fa",
+        "declared_incremental_changes": {
+          "config/ci/import_namespaces_baseline.json": "M",
+          "config/ci/module_layout_baseline.json": "M",
+          "core/api/routes/capabilities.py": "M",
+          "core/capability_activation.py": "M",
+          "core/capability_discovery.py": "M",
+          "core/capability_gateway.py": "M",
+          "core/decision_engine.py": "M",
+          "core/routing/__init__.py": "A",
+          "core/routing/capability_activation.py": "A",
+          "core/routing/capability_discovery.py": "A",
+          "core/routing/capability_gateway.py": "A",
+          "core/routing/decision_engine.py": "A",
+          "docs/architecture/MODULE_MAP.md": "M",
+          "tests/ops/test_routing_capabilities_relocation.py": "A"
+        },
+        "governance_blockers": [],
+        "head_sha": "6b989388969504839a4900f38eadd53a65bdbc45",
+        "id": "core-agents-terminal",
+        "move_sensitive": true,
+        "observed_draft": true,
+        "operational_errors": [],
+        "phase": null,
+        "plan_role": "terminal routing/capabilities candidate for core-agents stack",
+        "pr": 2318,
+        "protected_path_deletions": [
+          "config/ci/reorg_2297_ownership_manifest.json",
+          "tests/ci/test_reorg_ownership_manifest.py"
+        ],
+        "simulation_skip_reasons": [
+          "protected_path_deletion:config/ci/reorg_2297_ownership_manifest.json",
+          "protected_path_deletion:tests/ci/test_reorg_ownership_manifest.py",
+          "terminal_missing_current_member_head:core-knowledge-policy",
+          "terminal_missing_current_member_head:core-agents-runtime",
+          "stack_member_declared_base_stale:core-agent-supervisor",
+          "terminal_missing_current_member_head:core-agent-supervisor",
+          "stack_member_declared_base_stale:core-agent-mailbox-sentinel",
+          "terminal_integration_base_ancestry_unproven_or_false",
+          "consolidated_path_missing_in_terminal:tests/ci/test_gateway_browser_runtime_contract.py"
+        ],
+        "skip_observed_apply": true,
+        "special_mode_entries": {},
+        "technical_blockers": [
+          "protected_path_deletion:config/ci/reorg_2297_ownership_manifest.json",
+          "protected_path_deletion:tests/ci/test_reorg_ownership_manifest.py",
+          "ownership_or_boundary_unapproved:core:not_approved",
+          "ownership_or_boundary_unapproved:knowledge:not_approved",
+          "terminal_missing_current_member_head:core-knowledge-policy",
+          "terminal_missing_current_member_head:core-agents-runtime",
+          "stack_member_declared_base_stale:core-agent-supervisor",
+          "terminal_missing_current_member_head:core-agent-supervisor",
+          "stack_member_declared_base_stale:core-agent-mailbox-sentinel",
+          "terminal_integration_base_ancestry_unproven_or_false",
+          "consolidated_path_missing_in_terminal:tests/ci/test_gateway_browser_runtime_contract.py"
+        ],
+        "unapproved_surfaces": [
+          "core:not_approved",
+          "knowledge:not_approved"
+        ]
+      },
+      "core-knowledge-policy": {
+        "actual_change_count": 29,
+        "actual_changes": {
+          "config/ci/import_namespaces_baseline.json": "M",
+          "config/ci/module_layout_baseline.json": "M",
+          "core/action_policy.py": "M",
+          "core/api/routes/admin_dashboard/endpoints_command.py": "M",
+          "core/api/routes/agent_workspace.py": "M",
+          "core/api/routes/browser/__init__.py": "M",
+          "core/api/routes/browser/_policy.py": "M",
+          "core/api/routes/browser/_tasks.py": "M",
+          "core/api/routes/knowledge.py": "M",
+          "core/effective_policy.py": "M",
+          "core/execution_adapters.py": "M",
+          "core/execution_policy.py": "M",
+          "core/knowledge/__init__.py": "A",
+          "core/knowledge/contract.py": "A",
+          "core/knowledge/facade.py": "A",
+          "core/knowledge/memory_vault.py": "A",
+          "core/knowledge_base.py": "M",
+          "core/knowledge_contract.py": "M",
+          "core/knowledge_facade.py": "M",
+          "core/policy/__init__.py": "A",
+          "core/policy/action_policy.py": "A",
+          "core/policy/effective_policy.py": "A",
+          "core/policy/execution_policy.py": "A",
+          "core/policy/task_policy.py": "A",
+          "core/task_policy.py": "M",
+          "docs/architecture/MODULE_MAP.md": "M",
+          "scripts/ops/_INDEX.md": "M",
+          "tests/ci/test_gateway_browser_runtime_contract.py": "A",
+          "tests/ops/test_core_knowledge_policy_relocation.py": "A"
+        },
+        "base_ref": "main",
+        "change_class": "relocation",
+        "declared_base_sha": "257be23b3982f85447412612335212ea27e51bb4",
+        "declared_incremental_changes": {
+          "config/ci/import_namespaces_baseline.json": "M",
+          "config/ci/module_layout_baseline.json": "M",
+          "core/action_policy.py": "M",
+          "core/api/routes/admin_dashboard/endpoints_command.py": "M",
+          "core/api/routes/agent_workspace.py": "M",
+          "core/api/routes/browser/__init__.py": "M",
+          "core/api/routes/browser/_policy.py": "M",
+          "core/api/routes/browser/_tasks.py": "M",
+          "core/api/routes/knowledge.py": "M",
+          "core/effective_policy.py": "M",
+          "core/execution_adapters.py": "M",
+          "core/execution_policy.py": "M",
+          "core/knowledge/__init__.py": "A",
+          "core/knowledge/contract.py": "A",
+          "core/knowledge/facade.py": "A",
+          "core/knowledge/memory_vault.py": "A",
+          "core/knowledge_base.py": "M",
+          "core/knowledge_contract.py": "M",
+          "core/knowledge_facade.py": "M",
+          "core/policy/__init__.py": "A",
+          "core/policy/action_policy.py": "A",
+          "core/policy/effective_policy.py": "A",
+          "core/policy/execution_policy.py": "A",
+          "core/policy/task_policy.py": "A",
+          "core/task_policy.py": "M",
+          "docs/architecture/MODULE_MAP.md": "M",
+          "scripts/ops/_INDEX.md": "M",
+          "tests/ci/test_gateway_browser_runtime_contract.py": "A",
+          "tests/ops/test_core_knowledge_policy_relocation.py": "A"
+        },
+        "declared_vs_integration_tree_drift": [],
+        "governance_blockers": [
+          "observed_non_draft_pr"
+        ],
+        "head_sha": "220738dc4cd3bca184d6f2f91130d51d389aaddd",
+        "id": "core-knowledge-policy",
+        "integration_base_is_ancestor": true,
+        "move_sensitive": true,
+        "observed_draft": false,
+        "operational_errors": [],
+        "phase": null,
+        "plan_role": "core knowledge/policy + consolidated Phase 5 test",
+        "pr": 2310,
+        "protected_path_deletions": [],
+        "simulation_skip_reasons": [],
+        "skip_observed_apply": false,
+        "special_mode_entries": {},
+        "technical_blockers": [
+          "ownership_or_boundary_unapproved:core:not_approved",
+          "ownership_or_boundary_unapproved:knowledge:not_approved"
+        ],
+        "unapproved_surfaces": [
+          "core:not_approved",
+          "knowledge:not_approved"
+        ]
+      },
+      "phase2-contract-runtime": {
+        "actual_change_count": 11,
+        "actual_changes": {
+          "config/ci/reorg_2297_ownership_manifest.json": "D",
+          "core/security/contract_data/network-policy.json": "A",
+          "core/security/contract_data/pii-policy.json": "A",
+          "core/security/contract_loader.py": "M",
+          "docs/architecture/MONOREPO_TRANSITION_2297.md": "M",
+          "scripts/ci/contract_parity_guard.py": "M",
+          "scripts/ci/run_guards.py": "M",
+          "tests/ci/test_reorg_ownership_manifest.py": "D",
+          "tests/security/test_contract_runtime_packaging.py": "A",
+          "tests/security/test_runtime_policy_guard.py": "A",
+          "tests/test_network_policy_parity.py": "M"
+        },
+        "base_ref": null,
+        "change_class": "relocation",
+        "declared_base_sha": "9ca08c671807696c9286296658e291fbab1ffb75",
+        "declared_incremental_changes": {
+          "core/security/contract_data/network-policy.json": "A",
+          "core/security/contract_data/pii-policy.json": "A",
+          "core/security/contract_loader.py": "M",
+          "scripts/ci/contract_parity_guard.py": "M",
+          "scripts/ci/run_guards.py": "M",
+          "tests/security/test_contract_runtime_packaging.py": "A",
+          "tests/security/test_runtime_policy_guard.py": "A",
+          "tests/test_network_policy_parity.py": "M"
+        },
+        "declared_vs_integration_tree_drift": [
+          "config/ci/reorg_2297_ownership_manifest.json",
+          "docs/architecture/MONOREPO_TRANSITION_2297.md",
+          "tests/ci/test_reorg_ownership_manifest.py"
+        ],
+        "governance_blockers": [],
+        "head_sha": "003d29b20400dab650c8e87b3335c5d67845f7ef",
+        "id": "phase2-contract-runtime",
+        "integration_base_is_ancestor": false,
+        "move_sensitive": true,
+        "observed_draft": null,
+        "operational_errors": [],
+        "phase": 2,
+        "plan_role": null,
+        "pr": null,
+        "protected_path_deletions": [
+          "config/ci/reorg_2297_ownership_manifest.json",
+          "tests/ci/test_reorg_ownership_manifest.py"
+        ],
+        "simulation_skip_reasons": [
+          "protected_path_deletion:config/ci/reorg_2297_ownership_manifest.json",
+          "protected_path_deletion:tests/ci/test_reorg_ownership_manifest.py",
+          "declared_base_vs_integration_tree_drift",
+          "integration_base_ancestry_unproven_or_false"
+        ],
+        "skip_observed_apply": true,
+        "special_mode_entries": {},
+        "technical_blockers": [
+          "no_current_reviewable_pr",
+          "rebase_onto_integration_base_required",
+          "protected_path_deletion:config/ci/reorg_2297_ownership_manifest.json",
+          "protected_path_deletion:tests/ci/test_reorg_ownership_manifest.py",
+          "ownership_or_boundary_unapproved:core:not_approved",
+          "declared_base_vs_integration_tree_drift",
+          "integration_base_ancestry_unproven_or_false"
+        ],
+        "unapproved_surfaces": [
+          "core:not_approved"
+        ]
+      },
+      "phase3-browser-session": {
+        "actual_change_count": 23,
+        "actual_changes": {
+          "config/ci/module_layout_baseline.json": "M",
+          "core/api/routes/browser/__init__.py": "M",
+          "core/api/routes/browser/_automation.py": "M",
+          "core/api/routes/browser/_cognitive.py": "M",
+          "core/api/routes/session_takeover.py": "M",
+          "core/app_builder.py": "M",
+          "core/browser_compat_store.py": "M",
+          "core/browser_session_catalog.py": "M",
+          "core/browser_session_manager.py": "M",
+          "core/browser_session_vault.py": "M",
+          "core/circles/centers/browser_center.py": "M",
+          "core/mcp_adapters/adapters/playwright_bolt.py": "M",
+          "core/orchestration/conversation_orchestrator.py": "M",
+          "core/tools/agent_tools.py": "M",
+          "core/tools/browser/compat_store.py": "A",
+          "core/tools/browser/session_catalog.py": "A",
+          "core/tools/browser/session_manager.py": "A",
+          "core/tools/browser/session_vault.py": "A",
+          "core/web_ai_session_bridge.py": "M",
+          "docs/CAPABILITY_REALITY_MATRIX.md": "M",
+          "docs/architecture/BROWSER_AUTOMATION_SUBSYSTEM.md": "M",
+          "docs/architecture/MODULE_MAP.md": "M",
+          "tests/ops/test_browser_domain_relocation.py": "A"
+        },
+        "base_ref": "main",
+        "change_class": "relocation",
+        "declared_base_sha": "257be23b3982f85447412612335212ea27e51bb4",
+        "declared_incremental_changes": {
+          "config/ci/module_layout_baseline.json": "M",
+          "core/api/routes/browser/__init__.py": "M",
+          "core/api/routes/browser/_automation.py": "M",
+          "core/api/routes/browser/_cognitive.py": "M",
+          "core/api/routes/session_takeover.py": "M",
+          "core/app_builder.py": "M",
+          "core/browser_compat_store.py": "M",
+          "core/browser_session_catalog.py": "M",
+          "core/browser_session_manager.py": "M",
+          "core/browser_session_vault.py": "M",
+          "core/circles/centers/browser_center.py": "M",
+          "core/mcp_adapters/adapters/playwright_bolt.py": "M",
+          "core/orchestration/conversation_orchestrator.py": "M",
+          "core/tools/agent_tools.py": "M",
+          "core/tools/browser/compat_store.py": "A",
+          "core/tools/browser/session_catalog.py": "A",
+          "core/tools/browser/session_manager.py": "A",
+          "core/tools/browser/session_vault.py": "A",
+          "core/web_ai_session_bridge.py": "M",
+          "docs/CAPABILITY_REALITY_MATRIX.md": "M",
+          "docs/architecture/BROWSER_AUTOMATION_SUBSYSTEM.md": "M",
+          "docs/architecture/MODULE_MAP.md": "M",
+          "tests/ops/test_browser_domain_relocation.py": "A"
+        },
+        "declared_vs_integration_tree_drift": [],
+        "governance_blockers": [
+          "observed_non_draft_pr"
+        ],
+        "head_sha": "3c88ac003eb29ce1039b56f64c8f8b0e6228eaf5",
+        "id": "phase3-browser-session",
+        "integration_base_is_ancestor": true,
+        "move_sensitive": true,
+        "observed_draft": false,
+        "operational_errors": [],
+        "phase": 3,
+        "plan_role": null,
+        "pr": 2306,
+        "protected_path_deletions": [],
+        "simulation_skip_reasons": [],
+        "skip_observed_apply": false,
+        "special_mode_entries": {},
+        "technical_blockers": [
+          "ownership_or_boundary_unapproved:core:not_approved"
+        ],
+        "unapproved_surfaces": [
+          "core:not_approved"
+        ]
+      },
+      "phase3-database-domain": {
+        "actual_change_count": 19,
+        "actual_changes": {
+          "config/ci/module_layout_baseline.json": "M",
+          "config/ci/reorg_2297_ownership_manifest.json": "D",
+          "core/alembic_migrations/env.py": "M",
+          "core/api/routes/health.py": "M",
+          "core/api/routes/health_routes.py": "M",
+          "core/database/db_schema_gate.py": "A",
+          "core/database/pgbouncer_pool.py": "M",
+          "core/database/session.py": "M",
+          "core/database/ssl_context.py": "A",
+          "core/db_schema_gate.py": "M",
+          "core/db_ssl.py": "M",
+          "docs/architecture/MODULE_MAP.md": "M",
+          "docs/architecture/MONOREPO_TRANSITION_2297.md": "M",
+          "scripts/ci/bandit_sast_baseline.json": "M",
+          "scripts/ci/check_critical_invariants.py": "M",
+          "scripts/ci/readiness_contract.py": "M",
+          "scripts/ci/schema_contract.py": "M",
+          "tests/ci/test_reorg_ownership_manifest.py": "D",
+          "tests/ops/test_database_domain_relocation.py": "A"
+        },
+        "base_ref": "main",
+        "change_class": "relocation",
+        "declared_base_sha": "9ca08c671807696c9286296658e291fbab1ffb75",
+        "declared_incremental_changes": {
+          "config/ci/module_layout_baseline.json": "M",
+          "core/alembic_migrations/env.py": "M",
+          "core/api/routes/health.py": "M",
+          "core/api/routes/health_routes.py": "M",
+          "core/database/db_schema_gate.py": "A",
+          "core/database/pgbouncer_pool.py": "M",
+          "core/database/session.py": "M",
+          "core/database/ssl_context.py": "A",
+          "core/db_schema_gate.py": "M",
+          "core/db_ssl.py": "M",
+          "docs/architecture/MODULE_MAP.md": "M",
+          "scripts/ci/bandit_sast_baseline.json": "M",
+          "scripts/ci/check_critical_invariants.py": "M",
+          "scripts/ci/readiness_contract.py": "M",
+          "scripts/ci/schema_contract.py": "M",
+          "tests/ops/test_database_domain_relocation.py": "A"
+        },
+        "declared_vs_integration_tree_drift": [
+          "config/ci/reorg_2297_ownership_manifest.json",
+          "docs/architecture/MONOREPO_TRANSITION_2297.md",
+          "tests/ci/test_reorg_ownership_manifest.py"
+        ],
+        "governance_blockers": [
+          "observed_non_draft_pr"
+        ],
+        "head_sha": "29a9fd2459e3ac8864fcf922ebadd1e792cc1d05",
+        "id": "phase3-database-domain",
+        "integration_base_is_ancestor": false,
+        "move_sensitive": true,
+        "observed_draft": false,
+        "operational_errors": [],
+        "phase": 3,
+        "plan_role": null,
+        "pr": 2305,
+        "protected_path_deletions": [
+          "config/ci/reorg_2297_ownership_manifest.json",
+          "tests/ci/test_reorg_ownership_manifest.py"
+        ],
+        "simulation_skip_reasons": [
+          "protected_path_deletion:config/ci/reorg_2297_ownership_manifest.json",
+          "protected_path_deletion:tests/ci/test_reorg_ownership_manifest.py",
+          "declared_base_vs_integration_tree_drift",
+          "integration_base_ancestry_unproven_or_false"
+        ],
+        "skip_observed_apply": true,
+        "special_mode_entries": {},
+        "technical_blockers": [
+          "protected_path_deletion:config/ci/reorg_2297_ownership_manifest.json",
+          "protected_path_deletion:tests/ci/test_reorg_ownership_manifest.py",
+          "ownership_or_boundary_unapproved:core:not_approved",
+          "declared_base_vs_integration_tree_drift",
+          "integration_base_ancestry_unproven_or_false"
+        ],
+        "unapproved_surfaces": [
+          "core:not_approved"
+        ]
+      },
+      "phase3-error-fingerprint": {
+        "actual_change_count": 27,
+        "actual_changes": {
+          "config/ci/module_layout_baseline.json": "M",
+          "core/api/routes/admin.py": "M",
+          "core/api/routes/admin_llm.py": "M",
+          "core/api/routes/conversations.py": "M",
+          "core/api/routes/keys.py": "M",
+          "core/api/routes/preferences.py": "M",
+          "core/app_builder.py": "M",
+          "core/autonoguard_engine.py": "M",
+          "core/deployment/release_identity.py": "A",
+          "core/errors/domain_exceptions.py": "A",
+          "core/errors/fingerprint.py": "A",
+          "core/exceptions.py": "M",
+          "core/failure_fingerprint.py": "M",
+          "core/llm/llm_gateway/completion.py": "M",
+          "core/llm/telemetry.py": "M",
+          "core/monitoring/http_request_context.py": "A",
+          "core/release_info.py": "M",
+          "core/request_context.py": "M",
+          "core/resilience/reliability_controller.py": "M",
+          "core/services/brain/main.py": "M",
+          "core/worker_service.py": "M",
+          "docs/architecture/CORE_DOMAIN_RELOCATION_BATCH.md": "A",
+          "docs/architecture/FAILURE_FINGERPRINT_RELOCATION.md": "A",
+          "docs/architecture/MODULE_MAP.md": "M",
+          "tests/ops/test_core_domain_relocations.py": "A",
+          "tests/ops/test_failure_fingerprint_relocation.py": "A",
+          "tests/ops/test_release_identity_relocation.py": "A"
+        },
+        "base_ref": "main",
+        "change_class": "relocation",
+        "declared_base_sha": "257be23b3982f85447412612335212ea27e51bb4",
+        "declared_incremental_changes": {
+          "config/ci/module_layout_baseline.json": "M",
+          "core/api/routes/admin.py": "M",
+          "core/api/routes/admin_llm.py": "M",
+          "core/api/routes/conversations.py": "M",
+          "core/api/routes/keys.py": "M",
+          "core/api/routes/preferences.py": "M",
+          "core/app_builder.py": "M",
+          "core/autonoguard_engine.py": "M",
+          "core/deployment/release_identity.py": "A",
+          "core/errors/domain_exceptions.py": "A",
+          "core/errors/fingerprint.py": "A",
+          "core/exceptions.py": "M",
+          "core/failure_fingerprint.py": "M",
+          "core/llm/llm_gateway/completion.py": "M",
+          "core/llm/telemetry.py": "M",
+          "core/monitoring/http_request_context.py": "A",
+          "core/release_info.py": "M",
+          "core/request_context.py": "M",
+          "core/resilience/reliability_controller.py": "M",
+          "core/services/brain/main.py": "M",
+          "core/worker_service.py": "M",
+          "docs/architecture/CORE_DOMAIN_RELOCATION_BATCH.md": "A",
+          "docs/architecture/FAILURE_FINGERPRINT_RELOCATION.md": "A",
+          "docs/architecture/MODULE_MAP.md": "M",
+          "tests/ops/test_core_domain_relocations.py": "A",
+          "tests/ops/test_failure_fingerprint_relocation.py": "A",
+          "tests/ops/test_release_identity_relocation.py": "A"
+        },
+        "declared_vs_integration_tree_drift": [],
+        "governance_blockers": [
+          "observed_non_draft_pr"
+        ],
+        "head_sha": "70862704bb05bec613194ddabad3435523f8fd0f",
+        "id": "phase3-error-fingerprint",
+        "integration_base_is_ancestor": true,
+        "move_sensitive": true,
+        "observed_draft": false,
+        "operational_errors": [],
+        "phase": 3,
+        "plan_role": null,
+        "pr": 2304,
+        "protected_path_deletions": [],
+        "simulation_skip_reasons": [],
+        "skip_observed_apply": false,
+        "special_mode_entries": {},
+        "technical_blockers": [
+          "ownership_or_boundary_unapproved:core:not_approved"
+        ],
+        "unapproved_surfaces": [
+          "core:not_approved"
+        ]
+      },
+      "phase3-llm-input": {
+        "actual_change_count": 18,
+        "actual_changes": {
+          "config/ci/module_layout_baseline.json": "M",
+          "config/ci/reorg_2297_ownership_manifest.json": "D",
+          "core/agent_chat_loop.py": "M",
+          "core/agents/framework/autonomous_task_orchestrator.py": "M",
+          "core/api/routes/mobile_bff.py": "M",
+          "core/api/routes/task.py": "M",
+          "core/intent.py": "M",
+          "core/language_router.py": "M",
+          "core/llm/intent_classification.py": "A",
+          "core/llm/language_selection.py": "A",
+          "core/llm/llm_gateway/completion.py": "M",
+          "core/llm/prompt_utils.py": "A",
+          "core/prompt_handler.py": "M",
+          "core/service_container.py": "M",
+          "docs/architecture/MODULE_MAP.md": "M",
+          "docs/architecture/MONOREPO_TRANSITION_2297.md": "M",
+          "tests/ci/test_reorg_ownership_manifest.py": "D",
+          "tests/ops/test_llm_input_relocation.py": "A"
+        },
+        "base_ref": "main",
+        "change_class": "relocation",
+        "declared_base_sha": "9ca08c671807696c9286296658e291fbab1ffb75",
+        "declared_incremental_changes": {
+          "config/ci/module_layout_baseline.json": "M",
+          "core/agent_chat_loop.py": "M",
+          "core/agents/framework/autonomous_task_orchestrator.py": "M",
+          "core/api/routes/mobile_bff.py": "M",
+          "core/api/routes/task.py": "M",
+          "core/intent.py": "M",
+          "core/language_router.py": "M",
+          "core/llm/intent_classification.py": "A",
+          "core/llm/language_selection.py": "A",
+          "core/llm/llm_gateway/completion.py": "M",
+          "core/llm/prompt_utils.py": "A",
+          "core/prompt_handler.py": "M",
+          "core/service_container.py": "M",
+          "docs/architecture/MODULE_MAP.md": "M",
+          "tests/ops/test_llm_input_relocation.py": "A"
+        },
+        "declared_vs_integration_tree_drift": [
+          "config/ci/reorg_2297_ownership_manifest.json",
+          "docs/architecture/MONOREPO_TRANSITION_2297.md",
+          "tests/ci/test_reorg_ownership_manifest.py"
+        ],
+        "governance_blockers": [
+          "observed_non_draft_pr"
+        ],
+        "head_sha": "65a8eb3a27a8667a51a3c4916b9303320b8c2be5",
+        "id": "phase3-llm-input",
+        "integration_base_is_ancestor": false,
+        "move_sensitive": true,
+        "observed_draft": false,
+        "operational_errors": [],
+        "phase": 3,
+        "plan_role": null,
+        "pr": 2307,
+        "protected_path_deletions": [
+          "config/ci/reorg_2297_ownership_manifest.json",
+          "tests/ci/test_reorg_ownership_manifest.py"
+        ],
+        "simulation_skip_reasons": [
+          "protected_path_deletion:config/ci/reorg_2297_ownership_manifest.json",
+          "protected_path_deletion:tests/ci/test_reorg_ownership_manifest.py",
+          "declared_base_vs_integration_tree_drift",
+          "integration_base_ancestry_unproven_or_false"
+        ],
+        "skip_observed_apply": true,
+        "special_mode_entries": {},
+        "technical_blockers": [
+          "protected_path_deletion:config/ci/reorg_2297_ownership_manifest.json",
+          "protected_path_deletion:tests/ci/test_reorg_ownership_manifest.py",
+          "ownership_or_boundary_unapproved:core:not_approved",
+          "declared_base_vs_integration_tree_drift",
+          "integration_base_ancestry_unproven_or_false"
+        ],
+        "unapproved_surfaces": [
+          "core:not_approved"
+        ]
+      },
+      "phase4-core-runtime-audit": {
+        "actual_change_count": 4,
+        "actual_changes": {
+          "docs/architecture/CORE_RUNTIME_2297_AUDIT.json": "A",
+          "tests/ci/core_runtime_move_audit.py": "A",
+          "tests/ci/core_runtime_scan_support.py": "A",
+          "tests/ci/test_core_runtime_move_audit.py": "A"
+        },
+        "base_ref": "main",
+        "change_class": "audit_only",
+        "declared_base_sha": "257be23b3982f85447412612335212ea27e51bb4",
+        "declared_incremental_changes": {
+          "docs/architecture/CORE_RUNTIME_2297_AUDIT.json": "A",
+          "tests/ci/core_runtime_move_audit.py": "A",
+          "tests/ci/core_runtime_scan_support.py": "A",
+          "tests/ci/test_core_runtime_move_audit.py": "A"
+        },
+        "declared_vs_integration_tree_drift": [],
+        "governance_blockers": [
+          "observed_non_draft_pr"
+        ],
+        "head_sha": "31d4e0488bf2c537baf05f64c9d3af3428ac94fb",
+        "id": "phase4-core-runtime-audit",
+        "integration_base_is_ancestor": true,
+        "move_sensitive": false,
+        "observed_draft": false,
+        "operational_errors": [],
+        "phase": 4,
+        "plan_role": null,
+        "pr": 2321,
+        "protected_path_deletions": [],
+        "simulation_skip_reasons": [],
+        "skip_observed_apply": false,
+        "special_mode_entries": {},
+        "technical_blockers": []
+      },
+      "phase6-tower-contract": {
+        "actual_change_count": 1,
+        "actual_changes": {
+          "tests/ci/test_mcp_tower_runtime_contract.py": "A"
+        },
+        "base_ref": "main",
+        "change_class": "audit_only",
+        "declared_base_sha": "257be23b3982f85447412612335212ea27e51bb4",
+        "declared_incremental_changes": {
+          "tests/ci/test_mcp_tower_runtime_contract.py": "A"
+        },
+        "declared_vs_integration_tree_drift": [],
+        "governance_blockers": [
+          "observed_non_draft_pr"
+        ],
+        "head_sha": "98b3d91683738d1daee3e2c9ce2bdfb895298148",
+        "id": "phase6-tower-contract",
+        "integration_base_is_ancestor": true,
+        "move_sensitive": false,
+        "observed_draft": false,
+        "operational_errors": [],
+        "phase": 6,
+        "plan_role": null,
+        "pr": 2320,
+        "protected_path_deletions": [],
+        "simulation_skip_reasons": [],
+        "skip_observed_apply": false,
+        "special_mode_entries": {},
+        "technical_blockers": []
+      },
+      "phase7-golden-evaluator": {
+        "actual_change_count": 16,
+        "actual_changes": {
+          ".github/workflows/_nightly-registries.yml": "M",
+          "core/tests/evaluation/test_golden_eval_http_provider.py": "M",
+          "docs/MASTER_SIMPLIFICATION_PLAN.md": "M",
+          "docs/PROJECT_SIMPLIFICATION_MASTER_PLAN.md": "M",
+          "docs/engineering/zero-cost-learning-plan.md": "M",
+          "evals/golden/fixtures.json": "D",
+          "evals/golden/run_eval.py": "D",
+          "evals/golden/suite.json": "D",
+          "scripts/ci/architecture_gap_guardian.py": "M",
+          "scripts/ci/bandit_sast_baseline.json": "M",
+          "scripts/ci/bandit_sast_guard.py": "M",
+          "scripts/ci/env_registry.json": "M",
+          "tests/ci/test_evaluation_tooling_layout.py": "A",
+          "tooling/evals/golden/fixtures.json": "A",
+          "tooling/evals/golden/run_eval.py": "A",
+          "tooling/evals/golden/suite.json": "A"
+        },
+        "base_ref": "main",
+        "change_class": "relocation",
+        "declared_base_sha": "257be23b3982f85447412612335212ea27e51bb4",
+        "declared_incremental_changes": {
+          ".github/workflows/_nightly-registries.yml": "M",
+          "core/tests/evaluation/test_golden_eval_http_provider.py": "M",
+          "docs/MASTER_SIMPLIFICATION_PLAN.md": "M",
+          "docs/PROJECT_SIMPLIFICATION_MASTER_PLAN.md": "M",
+          "docs/engineering/zero-cost-learning-plan.md": "M",
+          "evals/golden/fixtures.json": "D",
+          "evals/golden/run_eval.py": "D",
+          "evals/golden/suite.json": "D",
+          "scripts/ci/architecture_gap_guardian.py": "M",
+          "scripts/ci/bandit_sast_baseline.json": "M",
+          "scripts/ci/bandit_sast_guard.py": "M",
+          "scripts/ci/env_registry.json": "M",
+          "tests/ci/test_evaluation_tooling_layout.py": "A",
+          "tooling/evals/golden/fixtures.json": "A",
+          "tooling/evals/golden/run_eval.py": "A",
+          "tooling/evals/golden/suite.json": "A"
+        },
+        "declared_vs_integration_tree_drift": [],
+        "governance_blockers": [
+          "observed_non_draft_pr"
+        ],
+        "head_sha": "e43249f1ffa05f5b37d9e206b93172fd1cd15054",
+        "id": "phase7-golden-evaluator",
+        "integration_base_is_ancestor": true,
+        "move_sensitive": true,
+        "observed_draft": false,
+        "operational_errors": [],
+        "phase": 7,
+        "plan_role": null,
+        "pr": 2308,
+        "protected_path_deletions": [],
+        "simulation_skip_reasons": [],
+        "skip_observed_apply": false,
+        "special_mode_entries": {},
+        "technical_blockers": [
+          "exact_head_boundary_scan_has_3_tooling_surface_violations",
+          "legacy_cli_removed_without_wrapper_or_approved_sunset",
+          "added_test_has_2_new_ruff_plw1510",
+          "ownership_or_boundary_unapproved:unmapped:evals:unmapped_hold",
+          "ownership_or_boundary_unapproved:unmapped:tooling:unmapped_hold"
+        ],
+        "unapproved_surfaces": [
+          "unmapped:evals:unmapped_hold",
+          "unmapped:tooling:unmapped_hold"
+        ]
+      },
+      "phase7-tooling-config-audit": {
+        "actual_change_count": 5,
+        "actual_changes": {
+          "docs/architecture/TOOLING_CONFIG_LAYOUT_2297_AUDIT.json": "A",
+          "tests/ci/test_tooling_layout_audit.py": "A",
+          "tests/ci/tooling_layout_audit.py": "A",
+          "tests/ci/tooling_layout_policy_support.py": "A",
+          "tests/ci/tooling_layout_scan_support.py": "A"
+        },
+        "base_ref": "main",
+        "change_class": "audit_only",
+        "declared_base_sha": "257be23b3982f85447412612335212ea27e51bb4",
+        "declared_incremental_changes": {
+          "docs/architecture/TOOLING_CONFIG_LAYOUT_2297_AUDIT.json": "A",
+          "tests/ci/test_tooling_layout_audit.py": "A",
+          "tests/ci/tooling_layout_audit.py": "A",
+          "tests/ci/tooling_layout_policy_support.py": "A",
+          "tests/ci/tooling_layout_scan_support.py": "A"
+        },
+        "declared_vs_integration_tree_drift": [],
+        "governance_blockers": [
+          "observed_non_draft_pr"
+        ],
+        "head_sha": "ee4e2038ae553f1fe828f1152c1fd6ccab8e2485",
+        "id": "phase7-tooling-config-audit",
+        "integration_base_is_ancestor": true,
+        "move_sensitive": false,
+        "observed_draft": false,
+        "operational_errors": [],
+        "phase": 7,
+        "plan_role": null,
+        "pr": 2322,
+        "protected_path_deletions": [],
+        "simulation_skip_reasons": [],
+        "skip_observed_apply": false,
+        "special_mode_entries": {},
+        "technical_blockers": []
+      }
+    },
+    "combined_tree_verified": false,
+    "consolidations": [
+      {
+        "governance_blocker": "Phase 5 lost its separately reviewable PR when automation consolidated it into #2310.",
+        "reconciled": false,
+        "source_pr": 2319,
+        "source_state": "closed_unmerged",
+        "target_candidate": "core-knowledge-policy",
+        "target_required_paths": {
+          "tests/ci/test_gateway_browser_runtime_contract.py": true
+        },
+        "terminal_candidate": "core-agents-terminal",
+        "terminal_required_paths": {
+          "tests/ci/test_gateway_browser_runtime_contract.py": false
+        }
+      }
+    ],
+    "git_shallow": true,
+    "global_governance_blockers": [
+      "Phase 1 ownership map is proposal-only; no destructive public/service/tooling move is approved.",
+      "Branch names do not prove the eight-agent plan mapping; Phase 2-7 owners must confirm every candidate-to-phase assignment.",
+      "Several observed automation PRs are non-draft; preserve separate reviewable Draft PR governance.",
+      "Sync and Public snapshot are excluded; URL-policy/public-snapshot refs are not integration candidates."
+    ],
+    "history_limitation": "Negative ancestry is fail-closed and final integration requires an unshallow clone.",
+    "integration_base_sha": "257be23b3982f85447412612335212ea27e51bb4",
+    "issue": 2297,
+    "merge_ready": false,
+    "mode": "audit_preflight_no_moves_authorized",
+    "observed_at": "2026-12-15",
+    "observed_simulation": {
+      "applied_patch_sequence_sha256": "d5a57cd90056bf63bc38068f8b5bf1be78d149345b130d849e889d7ede0ef0a7",
+      "base_sha": "257be23b3982f85447412612335212ea27e51bb4",
+      "complete_observed_tree": false,
+      "limitation": "A partial tree PASS never verifies the full Phase 2-7 combined tree.",
+      "render_blueprint": {
+        "absolute_root_couplings": [
+          {
+            "anchor_exists": true,
+            "anchor_path": "infrastructure/mcp-control-plane",
+            "field": "envVar:DEVTOOLS_CHROME_PATH",
+            "generated_at_build": true,
+            "repository_path": "infrastructure/mcp-control-plane/.devtools-browser/chrome",
+            "service": "supremeai-mcp-tower-live"
+          }
+        ],
+        "fail_open_copy_reference_count": 3,
+        "findings": [
+          {
+            "field": "buildCommand",
+            "reason": "missing_fail_open_root_relative_source",
+            "repository_path": "graph.json",
+            "service": "supremeai-mcp-tower-live"
+          }
+        ],
+        "limitations": [
+          "Static path validation is not a Docker build or Render deployment.",
+          "Commands local to a service rootDir may create generated directories at build time."
+        ],
+        "root_relative_references": [
+          {
+            "exists": true,
+            "fail_open_command": true,
+            "field": "buildCommand",
+            "repository_path": "docs/generated/architecture_gap_map.json",
+            "service": "supremeai-mcp-tower-live"
+          },
+          {
+            "exists": true,
+            "fail_open_command": true,
+            "field": "buildCommand",
+            "repository_path": "scripts/ops/architecture_gap_baseline.json",
+            "service": "supremeai-mcp-tower-live"
+          },
+          {
+            "exists": false,
+            "fail_open_command": true,
+            "field": "buildCommand",
+            "repository_path": "graph.json",
+            "service": "supremeai-mcp-tower-live"
+          },
+          {
+            "exists": true,
+            "fail_open_command": false,
+            "field": "startCommand",
+            "repository_path": "scripts/runtime/infisical_bootstrap.py",
+            "service": "supremeai-mcp-tower-live"
+          }
+        ],
+        "scope": "observed_simulation_partial_unapproved",
+        "services": [
+          {
+            "autoDeploy": false,
+            "dockerfilePath": "gateway/Dockerfile",
+            "name": "supremeai-api",
+            "rootDir": null
+          },
+          {
+            "autoDeploy": false,
+            "dockerfilePath": "browser/Dockerfile",
+            "name": "supremeai-browser",
+            "rootDir": null
+          },
+          {
+            "autoDeploy": false,
+            "dockerfilePath": null,
+            "name": "supremeai-mcp-tower-live",
+            "rootDir": "infrastructure/mcp-control-plane"
+          }
+        ],
+        "status": "FAIL"
+      },
+      "scope": "unapproved_conflict_simulation_only",
+      "status": "CONFLICT_PARTIAL_TREE",
+      "steps": [
+        {
+          "candidate": "phase2-contract-runtime",
+          "reasons": [
+            "protected_path_deletion:config/ci/reorg_2297_ownership_manifest.json",
+            "protected_path_deletion:tests/ci/test_reorg_ownership_manifest.py",
+            "declared_base_vs_integration_tree_drift",
+            "integration_base_ancestry_unproven_or_false"
+          ],
+          "status": "SKIPPED_REBASE_OR_STACK_RECONCILIATION_REQUIRED"
+        },
+        {
+          "candidate": "phase3-error-fingerprint",
+          "status": "APPLIED"
+        },
+        {
+          "candidate": "phase3-database-domain",
+          "reasons": [
+            "protected_path_deletion:config/ci/reorg_2297_ownership_manifest.json",
+            "protected_path_deletion:tests/ci/test_reorg_ownership_manifest.py",
+            "declared_base_vs_integration_tree_drift",
+            "integration_base_ancestry_unproven_or_false"
+          ],
+          "status": "SKIPPED_REBASE_OR_STACK_RECONCILIATION_REQUIRED"
+        },
+        {
+          "candidate": "phase3-browser-session",
+          "error": "patch check failed: error: patch failed: config/ci/module_layout_baseline.json:1\nerror: config/ci/module_layout_baseline.json: patch does not apply\nerror: patch failed: docs/architecture/MODULE_MAP.md:1\nerror: docs/architecture/MODULE_MAP.md: patch does not apply",
+          "status": "CONFLICT"
+        },
+        {
+          "candidate": "phase3-llm-input",
+          "status": "NOT_ATTEMPTED_AFTER_CONFLICT"
+        },
+        {
+          "candidate": "core-agents-terminal",
+          "status": "NOT_ATTEMPTED_AFTER_CONFLICT"
+        },
+        {
+          "candidate": "phase7-golden-evaluator",
+          "status": "NOT_ATTEMPTED_AFTER_CONFLICT"
+        }
+      ],
+      "tree_sha": "9c657a93900a938d1be77243316c172395dad2dd"
+    },
+    "observed_simulation_tree_verified": false,
+    "operational_errors": [],
+    "ownership_status": "proposal_only_no_ownership_or_surface_approval",
+    "path_overlaps": [
+      {
+        "candidates": [
+          "phase3-error-fingerprint",
+          "phase3-database-domain",
+          "phase3-browser-session",
+          "phase3-llm-input",
+          "core-agents-terminal"
+        ],
+        "path": "config/ci/module_layout_baseline.json",
+        "shared_policies": [
+          "module-layout"
+        ],
+        "statuses": {
+          "core-agents-terminal": "M",
+          "phase3-browser-session": "M",
+          "phase3-database-domain": "M",
+          "phase3-error-fingerprint": "M",
+          "phase3-llm-input": "M"
+        }
+      },
+      {
+        "candidates": [
+          "phase2-contract-runtime",
+          "phase3-database-domain",
+          "phase3-llm-input",
+          "core-agents-terminal"
+        ],
+        "path": "config/ci/reorg_2297_ownership_manifest.json",
+        "shared_policies": [],
+        "statuses": {
+          "core-agents-terminal": "D",
+          "phase2-contract-runtime": "D",
+          "phase3-database-domain": "D",
+          "phase3-llm-input": "D"
+        }
+      },
+      {
+        "candidates": [
+          "phase3-llm-input",
+          "core-agents-terminal"
+        ],
+        "path": "core/agent_chat_loop.py",
+        "shared_policies": [],
+        "statuses": {
+          "core-agents-terminal": "M",
+          "phase3-llm-input": "M"
+        }
+      },
+      {
+        "candidates": [
+          "phase3-browser-session",
+          "core-agents-terminal"
+        ],
+        "path": "core/api/routes/browser/__init__.py",
+        "shared_policies": [],
+        "statuses": {
+          "core-agents-terminal": "M",
+          "phase3-browser-session": "M"
+        }
+      },
+      {
+        "candidates": [
+          "phase3-database-domain",
+          "core-agents-terminal"
+        ],
+        "path": "core/api/routes/health.py",
+        "shared_policies": [],
+        "statuses": {
+          "core-agents-terminal": "M",
+          "phase3-database-domain": "M"
+        }
+      },
+      {
+        "candidates": [
+          "phase3-error-fingerprint",
+          "phase3-browser-session"
+        ],
+        "path": "core/app_builder.py",
+        "shared_policies": [],
+        "statuses": {
+          "phase3-browser-session": "M",
+          "phase3-error-fingerprint": "M"
+        }
+      },
+      {
+        "candidates": [
+          "phase3-error-fingerprint",
+          "phase3-llm-input"
+        ],
+        "path": "core/llm/llm_gateway/completion.py",
+        "shared_policies": [],
+        "statuses": {
+          "phase3-error-fingerprint": "M",
+          "phase3-llm-input": "M"
+        }
+      },
+      {
+        "candidates": [
+          "phase3-error-fingerprint",
+          "phase3-database-domain",
+          "phase3-browser-session",
+          "phase3-llm-input",
+          "core-agents-terminal"
+        ],
+        "path": "docs/architecture/MODULE_MAP.md",
+        "shared_policies": [
+          "module-layout"
+        ],
+        "statuses": {
+          "core-agents-terminal": "M",
+          "phase3-browser-session": "M",
+          "phase3-database-domain": "M",
+          "phase3-error-fingerprint": "M",
+          "phase3-llm-input": "M"
+        }
+      },
+      {
+        "candidates": [
+          "phase2-contract-runtime",
+          "phase3-database-domain",
+          "phase3-llm-input",
+          "core-agents-terminal"
+        ],
+        "path": "docs/architecture/MONOREPO_TRANSITION_2297.md",
+        "shared_policies": [],
+        "statuses": {
+          "core-agents-terminal": "M",
+          "phase2-contract-runtime": "M",
+          "phase3-database-domain": "M",
+          "phase3-llm-input": "M"
+        }
+      },
+      {
+        "candidates": [
+          "phase3-database-domain",
+          "phase7-golden-evaluator"
+        ],
+        "path": "scripts/ci/bandit_sast_baseline.json",
+        "shared_policies": [
+          "bandit-ratchet"
+        ],
+        "statuses": {
+          "phase3-database-domain": "M",
+          "phase7-golden-evaluator": "M"
+        }
+      },
+      {
+        "candidates": [
+          "phase2-contract-runtime",
+          "phase3-database-domain",
+          "phase3-llm-input",
+          "core-agents-terminal"
+        ],
+        "path": "tests/ci/test_reorg_ownership_manifest.py",
+        "shared_policies": [],
+        "statuses": {
+          "core-agents-terminal": "D",
+          "phase2-contract-runtime": "D",
+          "phase3-database-domain": "D",
+          "phase3-llm-input": "D"
+        }
+      }
+    ],
+    "phase": 8,
+    "ready_for_authorized_integration": false,
+    "schema": 1,
+    "shared_artifact_plan": [
+      {
+        "action": "regenerate_on_combined_approved_tree",
+        "check_command": "python scripts/ci/module_layout_guard.py --check",
+        "combined_tree_action_required": true,
+        "id": "module-layout",
+        "multi_candidate_overlap": true,
+        "paths": [
+          "config/ci/module_layout_baseline.json",
+          "docs/architecture/MODULE_MAP.md"
+        ],
+        "reason": "Multiple candidates edit the same authority/artifact.",
+        "touching_candidates": [
+          "core-agents-terminal",
+          "phase3-browser-session",
+          "phase3-database-domain",
+          "phase3-error-fingerprint",
+          "phase3-llm-input"
+        ],
+        "update_command_for_authorized_operator": "python scripts/ci/module_layout_guard.py --update"
+      },
+      {
+        "action": "regenerate_on_combined_approved_tree",
+        "check_command": "python scripts/ci/import_namespace_guard.py --check",
+        "combined_tree_action_required": true,
+        "id": "import-namespaces",
+        "multi_candidate_overlap": false,
+        "paths": [
+          "config/ci/import_namespaces_baseline.json"
+        ],
+        "reason": "Cross-candidate moves can invalidate a single branch's generated or scanner view.",
+        "touching_candidates": [
+          "core-agents-terminal"
+        ],
+        "update_command_for_authorized_operator": "python scripts/ci/import_namespace_guard.py --update"
+      },
+      {
+        "action": "compare_only_no_baseline_inflation",
+        "check_command": "python scripts/ci/bandit_sast_guard.py --check --require-tool",
+        "combined_tree_action_required": true,
+        "id": "bandit-ratchet",
+        "multi_candidate_overlap": true,
+        "paths": [
+          "scripts/ci/bandit_sast_baseline.json"
+        ],
+        "reason": "Multiple candidates edit the same authority/artifact.",
+        "touching_candidates": [
+          "phase3-database-domain",
+          "phase7-golden-evaluator"
+        ],
+        "update_command_for_authorized_operator": null
+      },
+      {
+        "action": "regenerate_and_check_on_combined_approved_tree",
+        "check_command": "python scripts/ci/generate_env_example.py --check",
+        "combined_tree_action_required": true,
+        "id": "env-registry",
+        "multi_candidate_overlap": false,
+        "paths": [
+          "scripts/ci/env_registry.json",
+          ".env.example"
+        ],
+        "reason": "Cross-candidate moves can invalidate a single branch's generated or scanner view.",
+        "touching_candidates": [
+          "phase7-golden-evaluator"
+        ],
+        "update_command_for_authorized_operator": null
+      },
+      {
+        "action": "reconcile_root_relative_and_absolute_paths_then_dry_run",
+        "check_command": null,
+        "combined_tree_action_required": true,
+        "id": "render-blueprint",
+        "multi_candidate_overlap": false,
+        "paths": [
+          "render.yaml"
+        ],
+        "reason": "Cross-candidate moves can invalidate a single branch's generated or scanner view.",
+        "touching_candidates": [],
+        "update_command_for_authorized_operator": null
+      },
+      {
+        "action": "reconcile_selectors_scanner_scope_and_required_checks",
+        "check_command": null,
+        "combined_tree_action_required": true,
+        "id": "workflow-selectors",
+        "multi_candidate_overlap": false,
+        "paths": [
+          ".github/workflows/",
+          "scripts/ci/run_guards.py",
+          "scripts/ci/repo_paths.py"
+        ],
+        "reason": "Cross-candidate moves can invalidate a single branch's generated or scanner view.",
+        "touching_candidates": [
+          "phase2-contract-runtime"
+        ],
+        "update_command_for_authorized_operator": null
+      }
+    ],
+    "stacks": [
+      {
+        "id": "core-agents",
+        "members": [
+          {
+            "candidate": "core-knowledge-policy",
+            "current_head_contained_in_terminal": false,
+            "declared_base_fresh": true,
+            "expected_declared_base": "257be23b3982f85447412612335212ea27e51bb4",
+            "head_sha": "220738dc4cd3bca184d6f2f91130d51d389aaddd"
+          },
+          {
+            "candidate": "core-agents-runtime",
+            "current_head_contained_in_terminal": false,
+            "declared_base_fresh": true,
+            "expected_declared_base": "220738dc4cd3bca184d6f2f91130d51d389aaddd",
+            "head_sha": "5f94ea2b35140038bd991cc34061df808f9e502d"
+          },
+          {
+            "candidate": "core-agent-supervisor",
+            "current_head_contained_in_terminal": false,
+            "declared_base_fresh": false,
+            "expected_declared_base": "5f94ea2b35140038bd991cc34061df808f9e502d",
+            "head_sha": "180803edc82da4ead91e402bc0819da50dfacc4d"
+          },
+          {
+            "candidate": "core-agent-mailbox-sentinel",
+            "current_head_contained_in_terminal": true,
+            "declared_base_fresh": false,
+            "expected_declared_base": "180803edc82da4ead91e402bc0819da50dfacc4d",
+            "head_sha": "7c662718d91e34fece54d18c03d7227878cff54b"
+          },
+          {
+            "candidate": "core-agent-tool-loop",
+            "current_head_contained_in_terminal": true,
+            "declared_base_fresh": true,
+            "expected_declared_base": "7c662718d91e34fece54d18c03d7227878cff54b",
+            "head_sha": "e2219177f68f8215f6e3765644a45e1fa8d6d5ab"
+          },
+          {
+            "candidate": "core-agent-tool-specs",
+            "current_head_contained_in_terminal": true,
+            "declared_base_fresh": true,
+            "expected_declared_base": "e2219177f68f8215f6e3765644a45e1fa8d6d5ab",
+            "head_sha": "dec6dc33f27d3b82dd4adb1e14893b3f3228a3fa"
+          },
+          {
+            "candidate": "core-agents-terminal",
+            "current_head_contained_in_terminal": true,
+            "declared_base_fresh": true,
+            "expected_declared_base": "dec6dc33f27d3b82dd4adb1e14893b3f3228a3fa",
+            "head_sha": "6b989388969504839a4900f38eadd53a65bdbc45"
+          }
+        ],
+        "reconciled": false,
+        "terminal": "core-agents-terminal",
+        "terminal_contains_integration_base": false
+      }
+    ],
+    "unavailable_or_separate_checks": [
+      "Live GitHub required-check/branch-protection settings",
+      "Authorized combined-tree baseline regeneration (blocked until moves are approved)",
+      "Full Python 3.12 and service runtime matrix",
+      "Docker builds and Render deployment/dry-run"
+    ]
+  },
+  "provenance": {
+    "candidate_manifest": "docs/architecture/LAYOUT_INTEGRATION_2297_CANDIDATES.json",
+    "candidate_manifest_sha256": "628853e139342f77858c96ba16c557ad1796e10e8f1f175c067f2f10eb335a63",
+    "integration_base_sha": "257be23b3982f85447412612335212ea27e51bb4",
+    "local_git": "shallow; negative ancestry is fail-closed and final integration requires unshallow history",
+    "observed_at": "2026-12-15",
+    "refresh_note": "Refs were refreshed immediately before this report. #2304 was rebased to 70862704; #2306 advanced to 3c88ac00; #2312-#2318 became draft; automation changed #2322 to non-draft after its verified draft creation.",
+    "reproduce": "python tests/ci/layout_integration_preflight.py --simulate-observed --materialize-audit-overlay /tmp/p8-audit-overlay --output /tmp/p8-preflight.json"
+  },
+  "rollback": {
+    "authorized_integration_abort": "Revert the integration change as a unit, preserving Phase 1 ownership authority and Phase 5 coverage; regenerate/check shared artifacts on the rollback tree rather than restoring an unrelated branch baseline.",
+    "phase8_audit_branch": "Revert this branch commit(s); no production path, baseline, workflow or render.yaml is changed.",
+    "platform": "No production deploy was performed. Any future platform rollback must restore verified service blueprint/root paths and previous known-good deployment together.",
+    "stack_rollback": "Back out terminal-to-root in reverse dependency order; never retarget later PRs onto an unverified intermediate head.",
+    "workspace_abort": "Remove the detached integration/audit worktree and prune metadata; pinned main and candidate branches remain untouched."
+  },
+  "schema": 1,
+  "title": "Layout integration candidate provenance and combined-tree preflight",
+  "unverified": [
+    "Live GitHub required-check/branch-protection settings",
+    "Authorized combined-tree baseline regeneration (blocked until moves are approved)",
+    "Full Python 3.12 and service runtime matrix",
+    "Docker builds and Render deployment/dry-run",
+    "Full authorized Phase 2-7 combined test suite and regenerated baselines (blocked, not skipped silently)",
+    "Live production Infisical/Supabase/Render behavior"
+  ],
+  "verdict": {
+    "audit_only_overlay_scope_verified": true,
+    "full_phase2_to_7_combined_tree_verified": false,
+    "merge_ready": false,
+    "ready_for_authorized_integration": false,
+    "reason": "Ownership is proposal-only; stale protected deletions, a broken core stack, lost Phase 5 terminal content/review, generated-artifact conflicts and platform checks remain.",
+    "status": "BLOCKED_CANDIDATE_RECONCILIATION_REQUIRED"
+  }
+}
