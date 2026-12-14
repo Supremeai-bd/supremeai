@@ -45,7 +45,8 @@ class FakeApi:
             return {"object": {"sha": MAIN}}
         if "/actions/workflows/" in endpoint:
             status = (self.runs.get("statuses") or ["completed"])[0]
-            return {"workflow_runs": [{"id": 7, "status": status}]} if self.runs else {"workflow_runs": []}
+            return ({"workflow_runs": [{"id": 7, "event": "pull_request", "head_sha": "5" * 40, "status": status}]}
+                    if self.runs else {"workflow_runs": []})
         if endpoint == f"repos/{REPO}/actions/runs/7":
             statuses = self.runs.get("statuses") or ["completed"]
             if len(statuses) > 1:
@@ -134,8 +135,12 @@ def test_owner_approval_releases_hold_and_never_reruns_itself_only_wakes_rank1()
     ([VERIFIED, {"id": 9, "name": oa.LANDING_JOB, "status": "in_progress", "conclusion": None}], ("none", None)),
     ([dict(VERIFIED, status="in_progress"),
       {"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "success"}], ("none", None)),
+    # verify আছে কিন্তু landing নেই — অসম্পূর্ণ/অচেনা অবস্থা; অন্ধ rerun নয়
     ([VERIFIED], ("none", None)),
-    ([{"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "success"}], ("none", None)),
+    # landing আছে কিন্তু verify নেই (ভাঙা/আংশিক run) — verification হয়নি, তাই full run দরকার
+    ([{"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "success"}], ("run", None)),
+    # admin-held light run: verify/landing দুটোই তৈরি হয়নি — approval-এর পর full CI দরকার
+    ([], ("run", None)),
 ])
 def test_landing_rerun_plan_reruns_full_ci_only_when_it_never_ran(jobs, plan):
     from scripts.ci.queue_landing_hold import landing_rerun_plan
@@ -189,14 +194,26 @@ def _precheck_api(monkeypatch, pr, reasons, approver=None):
     return FakeApi([pr])
 
 
-def test_precheck_never_holds_before_ci_and_review(monkeypatch):
-    """বাংলা (মালিকের নিয়ম ২০২৬-১২-০৭): admin PR-ও আগে full CI + AI review পায় — শুরুতে hold/comment নয়।"""
+def test_precheck_holds_early_before_heavy_ci(monkeypatch):
+    """বাংলা (মালিকের নিয়ম ২০২৬-১২-১২, #2220): admin PR শুরুতেই hold — heavy CI Approve-এর পরে; bundle নয়।"""
     api = _precheck_api(monkeypatch, _pr(5, ["queue:rank-2"]), ["render.yaml: deploy"])
     result = oa.precheck(REPO, 5, api=api)
-    assert result["held"] is False and result["admin"] is True
-    assert result["reason"] == "hold_after_ci_and_review" and result["reasons"] == ["render.yaml: deploy"]
-    assert not api.writes("POST") and not api.writes("DELETE")
+    assert result == {"admin": True, "held": True, "reasons": ["render.yaml: deploy"], "reason": "early_hold"}
+    assert (f"repos/{REPO}/issues/5/labels", {"labels": [oa.NEEDS_OWNER_REVIEW]}) in api.writes("POST")
+    assert (f"repos/{REPO}/issues/5/labels/queue%3Arank-2", None) in api.writes("DELETE")
+    body = next(p["body"] for path, p in api.writes("POST") if path.endswith("/comments"))
+    assert "Full CI এখনো চালানো হয়নি" in body and "AI PR Review" in body and "merge conflict" not in body
+    assert oa.held_for_head(REPO, 5, _pr(5)["head"]["sha"], FakeApi([], comments=[{"body": body}]))
     assert not any("/issues?" in str(args[0]) for args, _ in api.calls)  # bundle নয়
+
+
+def test_precheck_early_hold_flags_a_merge_conflict(monkeypatch):
+    pr = _pr(5)
+    pr["mergeable"] = False
+    api = _precheck_api(monkeypatch, pr, ["render.yaml: deploy"])
+    assert oa.precheck(REPO, 5, api=api)["held"] is True
+    body = next(p["body"] for path, p in api.writes("POST") if path.endswith("/comments"))
+    assert "merge conflict" in body
 
 
 def test_precheck_keeps_the_hold_for_the_same_reviewed_head(monkeypatch):
@@ -210,16 +227,24 @@ def test_precheck_keeps_the_hold_for_the_same_reviewed_head(monkeypatch):
 
 
 @pytest.mark.parametrize("comment", ["other_head", "legacy_no_head", "none"])
-def test_new_commit_releases_a_stale_hold_so_ci_and_review_run_again(monkeypatch, comment):
+def test_new_commit_keeps_the_hold_and_moves_the_comment_to_the_new_head(monkeypatch, comment):
     pr = _pr(5, [oa.NEEDS_OWNER_REVIEW])
     api = _precheck_api(monkeypatch, pr, ["render.yaml: deploy"])
-    api.comments = {"other_head": [{"body": oa.hold_comment(["x"], set(), head_sha="f" * 40)}],
-                    "legacy_no_head": [{"body": oa.hold_comment(["x"], set())}],
+    api.comments = {"other_head": [{"id": 9, "body": oa.hold_comment(["x"], set(), head_sha="f" * 40)}],
+                    "legacy_no_head": [{"id": 9, "body": oa.hold_comment(["x"], set())}],
                     "none": []}[comment]
     result = oa.precheck(REPO, 5, api=api)
-    assert result["held"] is False
-    assert (f"repos/{REPO}/issues/5/labels/hold%3Aowner-review", None) in api.writes("DELETE")
-    assert not api.writes("POST")
+    assert result["held"] is True and result["reason"] == "early_hold"
+    assert not api.writes("DELETE") and not [p for p, _ in api.writes("POST") if p.endswith("/labels")]
+    bodies = [b["body"] for _, b in api.writes("PATCH") + api.writes("POST")]
+    assert any(f"{oa.HOLD_HEAD_PREFIX}{pr['head']['sha']} -->" in body for body in bodies)
+
+
+def test_precheck_does_not_hold_when_approval_lands_mid_hold(monkeypatch):
+    api = _precheck_api(monkeypatch, _pr(5), ["render.yaml: deploy"])
+    monkeypatch.setattr(oa, "_current_approver", lambda *a: "itnjel")
+    result = oa.precheck(REPO, 5, api=api)
+    assert result["held"] is False and result["reason"] == "already_approved" and not api.writes("POST")
 
 
 def test_landing_hold_records_its_head_and_points_to_the_ai_review():
@@ -310,11 +335,12 @@ def test_precheck_has_only_metadata_write_permission_on_trusted_base():
     """বাংলা: PR hold publication-এ PR metadata write-ও লাগে; code/actions write নয়।"""
     jobs = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text())["jobs"]
     job = jobs["resolve-execution-tier"]
-    assert job["permissions"] == {"contents": "read", "pull-requests": "write", "issues": "write"}
+    # বাংলা (#2220): `actions: read` — main push-এ verified-tree artifact পড়া (read-only; write নয়)।
+    assert job["permissions"] == {"contents": "read", "pull-requests": "write", "issues": "write", "actions": "read"}
     checkout = job["steps"][0]
-    assert checkout["with"]["ref"] == "${{ github.event_name == 'pull_request' && 'main' || github.sha }}"
+    assert checkout["with"]["ref"] == "${{ inputs.pr_number && 'main' || github.sha }}"
     step = next(s for s in job["steps"] if s.get("id") == "admin-precheck")
-    assert "head.repo.full_name == github.repository" in step["if"]
+    assert "pr_same_repo == 'true'" in step["if"]
     assert step["env"]["GH_TOKEN"] == "${{ github.token }}"
 
 

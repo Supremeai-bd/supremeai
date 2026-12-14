@@ -41,7 +41,7 @@ def _mem_check(healthy: bool) -> HealthCheck:
 
 
 # ---------------------------------------------------------------------------
-# Canonical /health/ready (core/health_routes.readiness_probe)
+# Canonical /health/ready (core/api/routes/health_routes.readiness_probe)
 # ---------------------------------------------------------------------------
 
 

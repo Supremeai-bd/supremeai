@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -105,7 +106,12 @@ def test_purge_refuses_without_teldrive_and_deletes_only_archived(monkeypatch):
     deleted: list[int] = []
     runs = [_run(i, "cancelled", age_h=72 + i) for i in range(1, 13)]
     blocked = _purge("o/r", "t", runs_override=runs, deleter=lambda *_: deleted.append(1))
-    assert blocked["errors"] == 2 and deleted == []
+    # বাংলা (২০২৬-১২-১২ root-cause fix): fail-closed অপরিবর্তিত — একটি রানও মোছে না।
+    # কিন্তু backup-অনুপস্থিতি এখন *job লাল* করে না; সেটি `skipped_no_archive`-এ
+    # আলাদা করে রিপোর্ট হয় (নাহলে janitor-এর নিজের লাল রঙ আসল bug ঢেকে দেয়)।
+    assert deleted == []
+    assert blocked["errors"] == 0, "backup নেই মানে bug নয় — job লাল হওয়া উচিত নয়"
+    assert blocked["skipped_no_archive"] == 2
 
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "x")
     monkeypatch.setenv("TELEGRAM_CHAT_ID", "y")
@@ -140,28 +146,25 @@ def test_single_janitor_covers_both_repos_without_duplicate_backup():
         "Supremeai-bd/supremeai", "Supremeai-bd/supremeai-public"]
     assert job["strategy"]["fail-fast"] is False
     assert job["permissions"] == {"actions": "write", "contents": "read", "pull-requests": "read"}
-    # বাংলা: main/nightly lane per-repo writer lock অক্ষত; শুধু PR noise lane প্রতি রানে আলাদা group।
-    assert job["concurrency"] == {
-        "group": "ci-log-cleanup-${{ matrix.repo }}"
-                 "${{ github.event_name == 'pull_request' && format('-pr-{0}', github.run_id) || '' }}",
-        "cancel-in-progress": False}
+    # বাংলা: main/nightly lane per-repo writer lock অক্ষত।
+    assert job["concurrency"] == {"group": "ci-log-cleanup-${{ matrix.repo }}", "cancel-in-progress": False}
     assert "github.ref == 'refs/heads/main'" in job["if"]
     assert "github.event_name == 'schedule'" in job["if"]
-    # বাংলা (মালিকের সিদ্ধান্ত — hourly cron নয়, PR-এ হালকা lane): PR-এ পূর্ণ janitor (archive/delete,
-    # bundle) কখনো নয়; শুধু base-এর script দিয়ে non-blocking `--noise-only`।
+    # বাংলা (#2220 অডিট): main push lane বাদ — push-প্রতি ~২০০s শুধু বারবার স্ক্যান (eligible ০–৩)। nightly full
+    # mode একাই retention সামলায়, আর relay noise-এর জন্য `--noise-max 400` (relay ~৭০/দিন)।
+    assert "github.event_name == 'push'" not in job["if"]
+    # বাংলা (#2220 ধাপ ০): PR noise lane বাদ — PR-এ কোনো cleanup job নয় (Rank-1 PR প্রতি ~০.৮ runner-মিনিট)।
+    assert "pull_request" not in job["if"]
+    assert not any("--noise-only" in s.get("run", "") for s in job["steps"])
     step = next(s for s in job["steps"] if "purge_stale_workflow_runs.py" in s.get("run", ""))
-    assert step["if"] == "github.event_name != 'pull_request'"
-    pr_step = next(s for s in job["steps"] if "--noise-only" in s.get("run", ""))
-    assert pr_step["if"] == "github.event_name == 'pull_request'" and pr_step["continue-on-error"] is True
-    assert "--archive none" in pr_step["run"] and "--mode" not in pr_step["run"]
-    assert "pull_request.base.sha" in job["steps"][0]["with"]["ref"]
-    assert "head.repo.full_name == github.repository" in job["if"]
+    assert "if" not in step and "ref" not in (job["steps"][0].get("with") or {})
     assert step["env"]["GH_REPO"] == "${{ matrix.repo }}"
     assert step["env"]["GH_TOKEN"] == (
         "${{ matrix.repo == github.repository && github.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}")
     assert 'test -n "$GH_TOKEN"' in step["run"]
     assert "--archive none" not in step["run"]
-    assert '--max-deletions 50' in step["run"]
+    assert '--max-deletions 50' in step["run"] and "--mode full" in step["run"]
+    assert int(re.search(r"--noise-max (\d+)", step["run"]).group(1)) >= 300, "nightly-only noise lane needs headroom"
     backup = next(s for s in job["steps"] if "git_history_backup.py" in s.get("run", ""))
     assert "matrix.repo == github.repository" in backup["if"]
     assert "github.event_name == 'schedule'" in backup["if"]
@@ -612,3 +615,82 @@ def test_unknown_metadata_cannot_replace_a_known_failure_in_the_ten_run_floor():
     rows = [_run(i, "failure", age_h=72 + i) for i in range(1, 12)]
     rows[0].pop("updated_at")
     assert purge.select_deletions(rows, NOW) == []
+
+
+# ── owner policy (২০২৬-১২-১২): --dedupe-failures + --nightly-keep ──────────────────────────
+
+
+def _sig(i, jobs=None, branch="main", path=".github/workflows/ci.yml", event="push", con="failure", age_h=None):
+    """বাংলা: signature-টেস্টের হেল্পার — ব্যর্থ job-সহ রান।"""
+    # বাংলা: বড় id = নতুন রান (age কম), যাতে "শেষ কয়েকটি" বোঝানো সহজ হয়।
+    row = _run(i, con, event=event, age_h=age_h if age_h is not None else 200 - i, path=path)
+    row["head_branch"] = branch
+    if jobs is not None:
+        row["_jobs"] = [{"name": j, "status": "completed", "conclusion": "failure"} for j in jobs]
+    return row
+
+
+def test_dedupe_failures_keeps_first_and_recent_only():
+    """বাংলা: একই job বারবার ব্যর্থ হলে মাঝের পুনরাবৃত্তিগুলো মোছা হয়, প্রথম/শেষ থাকে।"""
+    rows = [_sig(i, jobs=["Tier 2: Heavy Test Battery"]) for i in range(1, 41)]
+    kept = purge.failure_keep_ids(rows)
+    assert 1 in kept, "ভাঙা শুরুর প্রমাণ হারানো যাবে না"
+    assert {39, 40} <= kept, "শেষ ২টি ব্যর্থতা (এখনো ভাঙা?) হারানো যাবে না"
+    assert len(kept) <= purge.FAILURE_KEEP_TAIL + 1, "ডুপ্লিকেট কমেনি — dedupe কাজ করছে না"
+
+
+def test_dedupe_off_by_default_keeps_every_failure():
+    """বাংলা: ফ্ল্যাগ না দিলে আগের আচরণই — কোনো ব্যর্থতা বাদ যায় না।"""
+    rows = [_sig(i, jobs=["X"]) for i in range(1, 41)]
+    doomed = purge.select_deletions(rows, NOW)
+    assert len(doomed) == 30, "ডিফল্টে per-scope floor 10 অপরিবর্তিত হওয়া উচিত"
+
+
+def test_dedupe_on_deletes_far_more_than_default():
+    """বাংলা: --dedupe-failures দিলে একই-ধরনের flood অনেক ছোট হয়।"""
+    rows = [_sig(i, jobs=["X"]) for i in range(1, 41)]
+    default = len(purge.select_deletions(rows, NOW))
+    deduped = len(purge.select_deletions(rows, NOW, dedupe_failures=True))
+    # বাংলা: ৪০টি রান → ডিফল্টে ৩০টি (floor 10), dedupe-এ ৩৭টি (প্রথম + শেষ ২)
+    assert deduped == 37, deduped
+    assert deduped > default, (deduped, default)
+
+
+def test_dedupe_never_groups_different_prs_or_workflows():
+    """বাংলা: আলাদা PR / আলাদা workflow কখনো "একই ডুপ্লিকেট" নয়।"""
+    rows = []
+    for pr in (7, 8):
+        for wf in ("ci.yml", "claim.yml"):
+            for i in range(1, 13):
+                r = _sig(len(rows) + 1, jobs=["X"], path=f".github/workflows/{wf}", event="pull_request")
+                r["_pr"]["number"] = pr
+                rows.append(r)
+    kept = purge.failure_keep_ids(rows)
+    # ৪টি স্বতন্ত্র গ্রুপ, প্রতিটির ১২টি রান → প্রতিটি গ্রুপ আলাদাভাবে রাখা হবে
+    for pr in (7, 8):
+        for wf in ("ci.yml", "claim.yml"):
+            group = [r for r in rows if r["_pr"]["number"] == pr and r["path"].endswith(wf)]
+            assert any(r["id"] in kept for r in group), (pr, wf)
+
+
+def test_dedupe_noop_without_job_metadata_is_fail_safe():
+    """বাংলা: job-metadata না থাকলে একই scope-এর ব্যর্থতারা একই গ্রুপে পড়ে —
+    কখনো বেশি মোছে না (fail-safe)।"""
+    rows = [_sig(i) for i in range(1, 21)]
+    kept = purge.failure_keep_ids(rows)
+    assert 1 in kept and 20 in kept
+
+
+def test_dedupe_never_touches_success_cancelled_or_inflight():
+    """বাংলা: dedupe শুধু ব্যর্থ রানে কাজ করে — success/cancelled/চলমান অপরিবর্তিত।"""
+    rows = [_sig(i, jobs=["X"], con="success") for i in range(1, 6)]
+    rows += [_sig(i, jobs=["X"], con="cancelled") for i in range(6, 11)]
+    kept = purge.failure_keep_ids(rows)
+    assert kept == set(), "success/cancelled কখনো failure-signature-এ পড়বে না"
+
+
+def test_nightly_keep_flag_raises_the_floor():
+    """বাংলা: --nightly-keep 10 দিলে nightly ইতিহাস ২-এর বদলে ১০টি থাকে।"""
+    rows = [_run(i, "success", event="schedule", age_h=72 + i) for i in range(1, 21)]
+    assert len(purge.select_deletions(rows, NOW)) == 18          # default floor 2
+    assert len(purge.select_deletions(rows, NOW, nightly_keep=10)) == 10

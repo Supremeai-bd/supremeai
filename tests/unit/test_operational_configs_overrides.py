@@ -5,7 +5,7 @@ import os
 
 import pytest
 
-from core import operational_configs as oc
+from core.configuration import operational_configs as oc  # #2199: moved
 
 
 @pytest.fixture(autouse=True)

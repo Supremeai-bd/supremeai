@@ -245,7 +245,14 @@ class ChaosInjectorMiddleware(BaseHTTPMiddleware):
 
 
 class GlobalRateLimiterMiddleware(BaseHTTPMiddleware):
-    """Redis-based distributed sliding window rate limiter."""
+    """Redis-based distributed sliding window rate limiter.
+
+    বাংলা মন্তব্য (#2226 C7): এটি শুধু `core.api.server:app` (legacy/test app)-এ যুক্ত;
+    ক্যানোনিক্যাল prod app (`core.app:app` ← core.app_builder.create_app) ব্যবহার করে
+    `core.rate_limit.RateLimitMiddleware` — তাই প্রোডে ডাবল লিমিট নেই। ভেতরের acquire()
+    ইতিমধ্যেই canonical `core.middleware.rate_limiter.AsyncRateLimiter`-কে delegate করে;
+    window/counter-প্রিমিটিভগুলো এখন `core.rate_limiting` কোরে (#2226 C7 L1)।
+    """
 
     def __init__(self, app, limit: int = 100, window: int = 60):
         super().__init__(app)

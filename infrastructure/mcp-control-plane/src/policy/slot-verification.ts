@@ -311,6 +311,13 @@ async function resolveAnonymousSession(
   // `client_<hex>` ids, so `slot_<name>`/`named_<name>` alone is not enough);
   // everything else keeps the historical id-based resolution.
   const nameAuth = isSimpleNameAuthEnabled();
+  // বাংলা মন্তব্য (#2256 permanent sync): name-only door (`?client=`/`/mcp/<n>`/`/agents/<n>`)
+  // এখন store-ও পড়ে — DB-তে insert করা row/role change boot-এর পরেও এই request-এই দেখা
+  // যাবে (১৫-সেকেন্ড staleness window; local store = no-op)। Best-effort: store failure-এ
+  // memory fallback (#610 guest pinned); privileged path আগের মতোই fail-closed (Invariant 5)।
+  if (nameAuth && !credential) {
+    await refreshRegistryFromStore();
+  }
   const byName = nameAuth && !credential ? resolveClientByName(name) : {};
   const slotId = byName.record?.id ?? slotIdFromName(name);
   const slot = byName.record ?? getClient(slotId);
@@ -478,8 +485,14 @@ export function slotCredentialFromRequest(req: IncomingMessage): string | undefi
   const header = req.headers["x-mcp-slot-token"] || req.headers["x-mcp-totp"];
   if (typeof header === "string" && header.trim()) return header.trim();
   const auth = req.headers.authorization ?? "";
-  const match = /^Bearer\s+(.+)$/i.exec(auth);
-  if (match) return match[1]?.trim();
+  // বাংলা মন্তব্য (#2256, js/polynomial-redos): আগে পুরো header-এ `(.+)$` regex চালাত —
+  // credential-সহ attacker-নিয়ন্ত্রিত input-এ দুই quantifierের backtracking ঝুঁকি। এখন
+  // শুধু anchored literal-prefix (`^Bearer\s+` — একটাই quantifier, linear), বাকি
+  // অংশ string-slice + trim। আগের semantics অক্ষত: না-হলে undefined, কেবল-whitespace
+  // tail হলে "" (callers truthy-check করে, তাই ঵্যবহারে সমান)। Real HTTP header-এ
+  // raw `\n` থাকে না (Node parser), তাই পুরো-string `$` anchor-এর পার্থক্য অপ্রাপ্য।
+  const prefix = /^Bearer\s+/i.exec(auth);
+  if (prefix) return auth.slice(prefix[0].length).trim();
   return undefined;
 }
 

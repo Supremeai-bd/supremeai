@@ -7,7 +7,8 @@
 import { Hono } from 'hono';
 import {
   authorizeAdminRequest,
-  isPrivateOrReservedIpLiteral,
+  buildSupabaseEdgeHeaders,
+  isRestrictedEdgeHost,
   resolveUpstreamOrigin,
 } from '../lib/edgeRuntime';
 import { withAdminAudit } from '../lib/adminAudit';
@@ -65,14 +66,9 @@ function validateHttpsPublicUrl(rawUrl: unknown, fieldName: string): { ok: true;
   if (parsed.protocol !== 'https:') {
     return { ok: false, error: `${fieldName} must use https://.` };
   }
-  const host = parsed.hostname.toLowerCase();
-  if (
-    host === 'localhost' ||
-    host.endsWith('.localhost') ||
-    host.endsWith('.local') ||
-    host.endsWith('.internal') ||
-    isPrivateOrReservedIpLiteral(host)
-  ) {
+  // বাংলা মন্তব্য (#2230 A1): হাতে-লেখা তালিকার বদলে একক `isRestrictedEdgeHost` — bare `metadata` ও
+  // ট্রেইলিং-ডট (`localhost.`, `metadata.`) এখন এখানেও ব্লক হয়; নতুন নিয়ম এক জায়গায় যোগ হবে।
+  if (isRestrictedEdgeHost(parsed.hostname)) {
     return { ok: false, error: `${fieldName} cannot point to a private or loopback host.` };
   }
   return { ok: true, url: parsed.toString() };
@@ -139,11 +135,7 @@ export function createMcpModelRegistryRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
     const res = await fetchImpl(
       `${cfg.url}/rest/v1/mcp_model_registry?select=*&order=created_at.asc&limit=200`,
       {
-        headers: {
-          apikey: cfg.key,
-          Authorization: `Bearer ${cfg.key}`,
-          Accept: 'application/json',
-        },
+        headers: buildSupabaseEdgeHeaders(cfg.key, { Accept: 'application/json' }),
       }
     );
     if (!res.ok) {
@@ -241,12 +233,7 @@ export function createMcpModelRegistryRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
 
       const res = await fetchImpl(`${cfg.url}/rest/v1/mcp_model_registry?select=*`, {
         method: 'POST',
-        headers: {
-          apikey: cfg.key,
-          Authorization: `Bearer ${cfg.key}`,
-          'Content-Type': 'application/json',
-          Prefer: 'return=representation',
-        },
+        headers: buildSupabaseEdgeHeaders(cfg.key, { Prefer: 'return=representation' }),
         body: JSON.stringify({
           model_key: modelKey,
           display_name: displayName,
@@ -371,12 +358,7 @@ export function createMcpModelRegistryRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
 
       const res = await fetchImpl(`${cfg.url}/rest/v1/mcp_model_registry?id=eq.${id}&select=*`, {
         method: 'PATCH',
-        headers: {
-          apikey: cfg.key,
-          Authorization: `Bearer ${cfg.key}`,
-          'Content-Type': 'application/json',
-          Prefer: 'return=representation',
-        },
+        headers: buildSupabaseEdgeHeaders(cfg.key, { Prefer: 'return=representation' }),
         body: JSON.stringify(patch),
       });
       if (!res.ok) return c.json({ success: false, error: 'Failed to update model.' }, 502);
@@ -407,11 +389,7 @@ export function createMcpModelRegistryRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
 
       const res = await fetchImpl(`${cfg.url}/rest/v1/mcp_model_registry?id=eq.${id}&select=id`, {
         method: 'DELETE',
-        headers: {
-          apikey: cfg.key,
-          Authorization: `Bearer ${cfg.key}`,
-          Prefer: 'return=representation',
-        },
+        headers: buildSupabaseEdgeHeaders(cfg.key, { Prefer: 'return=representation' }),
       });
       if (!res.ok) return c.json({ success: false, error: 'Failed to delete model.' }, 502);
       const rows = await res.json().catch(() => []);

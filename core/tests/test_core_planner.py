@@ -87,7 +87,7 @@ class TestDAGPlanner(unittest.TestCase):
 class TestDecisionEngine(unittest.TestCase):
     def test_critical_path_classification(self):
         classification = DecisionEngine.classify_task(
-            "P0: hotfix auth token", ["core/state_machine.py"]
+            "P0: hotfix auth token", ["core/orchestration/state_machine.py"]
         )
         self.assertEqual(classification.recommended_role, AgentRole.AUDITOR)
         self.assertEqual(classification.risk_tier, "L3")

@@ -7,9 +7,14 @@ from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
-import fakeredis.aioredis
 import jwt
 import pytest
+
+# বাংলা মন্তব্য (prod-audit P1-8): fakeredis না থাকলে পুরো collection ভাঙত (module-level
+# import error); sibling test গুলোর মতো graceful skip করুন।
+pytest.importorskip("fakeredis", reason="fakeredis not installed (session-flow test needs it)")
+
+import fakeredis.aioredis  # noqa: E402
 from core import security
 from core.adaptive_engine import _store
 from core.api import dependencies

@@ -111,14 +111,14 @@ def test_config_fields_floor_is_not_a_hand_copy():
     'kept in sync with cors_policy.py'. It had drifted by three origins. The
     Field must now derive from the policy module, so drift is impossible."""
     sys.path.insert(0, str(REPO_ROOT))
-    from core.config_fields import _DEFAULT_USER_CORS_FLOOR
+    from core.configuration.config_fields import _DEFAULT_USER_CORS_FLOOR
     from core.middleware.cors_policy import DEFAULT_USER_ALLOWED_ORIGINS
 
     assert list(_DEFAULT_USER_CORS_FLOOR) == list(DEFAULT_USER_ALLOWED_ORIGINS), (
         "config_fields and cors_policy disagree on the user-origin floor"
     )
 
-    src = (REPO_ROOT / "core" / "config_fields.py").read_text(encoding="utf-8")
+    src = (REPO_ROOT / "core" / "configuration" / "config_fields.py").read_text(encoding="utf-8")
     assert "default=list(_DEFAULT_USER_CORS_FLOOR)" in src, (
         "user_cors_origins no longer derives its default from the policy module"
     )
@@ -140,19 +140,24 @@ def test_brain_origins_derive_from_the_shared_floor():
 
 
 def test_brain_floor_resolves_to_include_the_canonical_origin():
-    """Execute just the origin-resolution stanza (booting FastAPI is not needed)."""
-    src = (REPO_ROOT / "core" / "services" / "brain" / "main.py").read_text(encoding="utf-8")
-    start = src.index("_DEV_ORIGINS")
-    end = src.index("app.add_middleware")
+    """Call the brain's origin resolver (booting FastAPI is not needed).
+
+    বাংলা (#2199): আগে এই টেস্ট brain/main.py-এর টুকরো `exec` করে চালাত। Tier-1-এর
+    semgrep `supremeai-no-raw-eval` রুল সেটাকে ধরে ফেলে এবং লেন লাল হয়। এখন মডিউল
+    থেকে `resolve_brain_origins` ইমপোর্ট করে সরাসরি কল করা হয় — একই আচরণ যাচাই হয়,
+    কোনো সোর্স এক্সিকিউশন ছাড়াই।
+    """
     sys.path.insert(0, str(REPO_ROOT))
-    from core.middleware.cors_policy import DEFAULT_USER_ALLOWED_ORIGINS
+    from core.services.brain.main import resolve_brain_origins
 
-    ns = {"os": __import__("os"), "_BRAIN_ORIGIN_FLOOR": DEFAULT_USER_ALLOWED_ORIGINS}
-    exec(src[start:end], ns)  # noqa: S102 - stanza has no imports of its own
-
-    resolved = ns["ALLOWED_ORIGINS"]
+    resolved = resolve_brain_origins("")
     assert _canonical_frontend_origin() in resolved
     assert "http://localhost:5173" in resolved, "dev origin dropped"
+    # env only ADDs: a stale override cannot evict the floor
+    assert _canonical_frontend_origin() in resolve_brain_origins("https://stale.example")
+    assert "https://stale.example" in resolve_brain_origins("https://stale.example")
+    # wildcard stays banned under credentialed CORS
+    assert "*" not in resolve_brain_origins("*")
 
 
 def test_localhost_origins_are_still_allowed():

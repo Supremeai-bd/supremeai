@@ -190,6 +190,8 @@ def ci_status(repo: str, run_id: str, verify_result: str, run: Runner = verifier
         state = "failed"
     elif verify_result == "success":
         state = "passed"
+    elif verify_result == "early":  # বাংলা (#2220): admin early hold — full CI Approve-এর পরে চলবে
+        state = "early"
     else:
         state = "not_verified"
     names = sorted(str(j.get("name")) for j in failed)
@@ -246,7 +248,8 @@ def build_prompt(meta: dict, files: list[dict], diff: str, signals: dict, pol: d
         "If CI failed: say in ci_advice_bn whether the failure looks fixable (recommend CHANGES and name the fix) "
         "or whether the PR should be closed (CLOSE). If a failure is a code-size budget overage, judge whether the "
         "extra size is justified (cohesive, tests, generated) so the admin can decide to grant an exception. "
-        "If CI passed: say in ci_advice_bn what the admin should check before approving.\n"
+        "If CI passed: say in ci_advice_bn what the admin should check before approving. If state=early "
+        "(admin hold, full CI not run yet): say what CI must prove after Approve.\n"
         f"Diff truncated: {truncated}\n\n"
         f"<untrusted>\nTITLE: {meta.get('title')}\nAUTHOR: {(meta.get('user') or {}).get('login')}\n"
         f"BODY:\n{body}\n\nCI FAILURE ANNOTATIONS:\n{ci_notes}\n\nFILES:\n{file_lines}\n\nDIFF:\n{shown}\n</untrusted>\n\n"
@@ -308,6 +311,7 @@ CI_LINES_BN = {
     "passed": "✅ পাস — admin approval সিদ্ধান্তের জন্য প্রস্তুত (Approve করলে merge হবে)।",
     "failed": "❌ ফেল — নিচের পরামর্শ দেখে fix করতে বলুন, নয়তো PR close করুন।",
     "not_verified": "⏳ এই রানে পূর্ণ যাচাই হয়নি (recovery/আংশিক রান)।",
+    "early": "⏳ admin hold — full CI এখনো চলেনি; Approve-এর পর Rank-1 হলে একবারই চলবে (সবুজ হলে merge)।",
 }
 
 

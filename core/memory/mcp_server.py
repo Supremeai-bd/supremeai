@@ -375,8 +375,11 @@ def build_server() -> Server:
     # Tool Definitions
     # =========================================================================
 
-    @server.list_tools()
-    async def list_tools() -> list[Tool]:
+    # বাংলা মন্তব্য (prod-audit P1-9): handler registration নিচে build_server-এর শেষে —
+    # mcp>=1.30 SDK-এ Server.list_tools()/call_tool() decorator নেই (add_request_handler API),
+    # তাই সরাসরি decorator ব্যবহার করলে HTTP mount-ই ভাঙত। পুরনো SDK হলে নিচের branch-এ
+    # একই decorator দিয়ে register হয়।
+    async def _list_tools_impl() -> list[Tool]:
         """সকল available tools এর তালিকা।"""
         return [
             # --- Knowledge Graph (Official MCP compatible) ---
@@ -746,8 +749,7 @@ def build_server() -> Server:
     # বাংলা মন্তব্য: AI clients এই resources পড়তে পারে সরাসরি — কোনো tool call ছাড়াই
     # =========================================================================
 
-    @server.list_resources()
-    async def list_resources() -> list[types.Resource]:
+    async def _list_resources_impl() -> list[types.Resource]:
         """সকল available resources এর তালিকা।"""
         return [
             types.Resource(
@@ -770,8 +772,7 @@ def build_server() -> Server:
             ),
         ]
 
-    @server.read_resource()
-    async def read_resource(uri: str) -> str:
+    async def _read_resource_impl(uri: str) -> str:
         """নির্দিষ্ট URI থেকে resource data পড়ে।"""
         if uri == "mcp://memory/knowledge-graph":
             data = {
@@ -808,8 +809,7 @@ def build_server() -> Server:
     # বাংলা মন্তব্য: AI clients এই prompt templates ব্যবহার করে জটিল workflow automate করতে পারে
     # =========================================================================
 
-    @server.list_prompts()
-    async def list_prompts() -> list[types.Prompt]:
+    async def _list_prompts_impl() -> list[types.Prompt]:
         """সকল available prompt templates এর তালিকা।"""
         return [
             types.Prompt(
@@ -857,8 +857,7 @@ def build_server() -> Server:
             ),
         ]
 
-    @server.get_prompt()
-    async def get_prompt(name: str, arguments: dict[str, Any] | None) -> types.GetPromptResult:
+    async def _get_prompt_impl(name: str, arguments: dict[str, Any] | None) -> types.GetPromptResult:
         """নির্দিষ্ট prompt template return করে।"""
         if arguments is None:
             arguments = {}
@@ -974,8 +973,7 @@ Return a structured context report with:
     # Tool Handlers
     # =========================================================================
 
-    @server.call_tool()
-    async def call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent]:
+    async def _call_tool_impl(name: str, arguments: dict[str, Any]) -> list[TextContent]:
         """সকল tool call এখানে route হয়।"""
         # ── Policy evaluation (Constitution Law #11: Think Before You Act) ──
         decision, risk_level = evaluate_tool(name)
@@ -1026,6 +1024,64 @@ Return a structured context report with:
                     text=json.dumps({"error": str(exc), "tool": name}, ensure_ascii=False),
                 )
             ]
+
+    # বাংলা মন্তব্য (prod-audit P1-9): SDK সংস্করণ অনুযায়ী handler register করুন।
+    # পুরনো SDK (decorator API) / test fake Server হলে decorator পথ; নতুন SDK
+    # (mcp>=1.30, requirements.txt pin) হলে add_request_handler পথ।
+    if hasattr(server, "list_tools") and hasattr(server, "call_tool"):
+        server.list_tools()(_list_tools_impl)
+        server.call_tool()(_call_tool_impl)
+        if hasattr(server, "list_resources"):
+            server.list_resources()(_list_resources_impl)
+        if hasattr(server, "read_resource"):
+            server.read_resource()(_read_resource_impl)
+        if hasattr(server, "list_prompts"):
+            server.list_prompts()(_list_prompts_impl)
+        if hasattr(server, "get_prompt"):
+            server.get_prompt()(_get_prompt_impl)
+    else:
+
+        def _params_of(args, kwargs):
+            request = args[0] if args else kwargs.get("request")
+            return getattr(request, "params", None)
+
+        async def _handle_list_tools(*_args, **_kwargs):
+            return types.ListToolsResult(tools=await _list_tools_impl())
+
+        async def _handle_call_tool(*args, **kwargs):
+            params = _params_of(args, kwargs)
+            tool_name = getattr(params, "name", "") if params is not None else ""
+            tool_args = (getattr(params, "arguments", None) or {}) if params is not None else {}
+            content = await _call_tool_impl(tool_name, tool_args)
+            return types.CallToolResult(content=content)
+
+        async def _handle_list_resources(*_args, **_kwargs):
+            return types.ListResourcesResult(resources=await _list_resources_impl())
+
+        async def _handle_read_resource(*args, **kwargs):
+            params = _params_of(args, kwargs)
+            uri = str(getattr(params, "uri", "") or "") if params is not None else ""
+            text = await _read_resource_impl(uri)
+            return types.ReadResourceResult(
+                contents=[types.TextResourceContents(uri=uri, mimeType="application/json", text=text)]
+            )
+
+        async def _handle_list_prompts(*_args, **_kwargs):
+            return types.ListPromptsResult(prompts=await _list_prompts_impl())
+
+        async def _handle_get_prompt(*args, **kwargs):
+            params = _params_of(args, kwargs)
+            prompt_name = getattr(params, "name", "") if params is not None else ""
+            prompt_args = (getattr(params, "arguments", None) or {}) if params is not None else {}
+            return await _get_prompt_impl(prompt_name, prompt_args)
+
+        # add_request_handler(method, params_type, handler) — SDK 1.30+ signature
+        server.add_request_handler("tools/list", types.ListToolsRequest, _handle_list_tools)
+        server.add_request_handler("tools/call", types.CallToolRequest, _handle_call_tool)
+        server.add_request_handler("resources/list", types.ListResourcesRequest, _handle_list_resources)
+        server.add_request_handler("resources/read", types.ReadResourceRequest, _handle_read_resource)
+        server.add_request_handler("prompts/list", types.ListPromptsRequest, _handle_list_prompts)
+        server.add_request_handler("prompts/get", types.GetPromptRequest, _handle_get_prompt)
 
     return server
 

@@ -124,8 +124,9 @@ except:
 " 2>/dev/null || echo "")
 if [ -n "$OPEN_PR_FOR_ISSUE" ]; then
   echo "⚠️  Open PR(s) found referencing issue #$ISSUE_NUMBER: $OPEN_PR_FOR_ISSUE"
-  echo "Adding missing 'has-pr' label to issue (backfill)..."
-  gh issue edit "$ISSUE_NUMBER" --add-label 'has-pr' 2>/dev/null || true
+  # বাংলা মন্তব্য (#2226 F4): 'has-pr' backfill-লেখা এখান থেকে সরানো হয়েছে —
+  # canonical writer = issue lifecycle reconciler (infrastructure/mcp-control-plane/
+  # sidecars/issue_lifecycle.py, Refs #N থেকে স্বয়ংক্রিয়)। এখানে শুধু READ + abort।
   echo "❌ Duplicate PR prevention (GAP-DUPLICATE-01): aborting claim."
   exit 1
 fi
@@ -382,8 +383,8 @@ fi
 # (infrastructure/mcp-control-plane/sidecars/issue_lifecycle.py — Tower watchdog + nightly
 # hygiene) once an open PR links the issue with `Refs #N` (AGENTS.md Living Protocol 3).
 # The claim (status:claimed) already blocks a second claimant; labelling by hand is optional.
-echo "📌 REMINDER (GAP-DUPLICATE-01): PR body-তে 'Refs #$ISSUE_NUMBER' দাও — has-pr লেবেল reconciler নিজেই বসাবে"
-echo "   (চাইলে সাথে সাথে: gh issue edit $ISSUE_NUMBER --add-label 'has-pr')"
+echo "📌 REMINDER (GAP-DUPLICATE-01): PR body-তে 'Refs #$ISSUE_NUMBER' দাও — has-pr লেবেল"
+echo "   reconciler (issue_lifecycle.py) নিজেই বসাবে; হাতে-লেখা কোনো secondary writer নেই (#2226 F4)।"
 
 # ─── STEP 5: AUTO-SYNC WORKSPACE (Zero Drift Protection) ─────────────────
 echo "🔄 Auto-syncing workspace with latest origin/main..."

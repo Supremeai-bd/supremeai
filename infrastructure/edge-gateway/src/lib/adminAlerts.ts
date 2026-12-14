@@ -20,7 +20,13 @@
  *          { severity, source, title, body?, dedupeKey? }
  */
 
-import { isRestrictedEdgeHost, jsonEdgeResponse, timingSafeEqualStrings } from './edgeRuntime';
+import {
+  fetchWithTimeout,
+  buildSupabaseEdgeHeaders,
+  isRestrictedEdgeHost,
+  jsonEdgeResponse,
+  timingSafeEqualStrings,
+} from './edgeRuntime';
 import { resolveSupabaseAdmin } from './adminRealData';
 import { resolveCoreServiceToken } from './coreAdminBridge';
 
@@ -146,15 +152,12 @@ async function timedFetch(
   url: string,
   init: RequestInit
 ): Promise<Response | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  // বাংলা মন্তব্য (#2226 B1): হাতে-লেখা AbortController বাদ — SSOT fetchWithTimeout।
   try {
-    return await fetchImpl(url, { redirect: 'manual', ...init, signal: controller.signal });
+    return await fetchWithTimeout(url, { redirect: 'manual', ...init }, TIMEOUT_MS, fetchImpl);
   } catch (err) {
     console.warn('[edge-gateway] alert fetch failed:', err);
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -215,13 +218,10 @@ async function db(
   fetchImpl: typeof fetch
 ): Promise<{ ok: boolean; status: number; data: unknown }> {
   const cfg = resolveSupabaseAdmin(env)!;
-  const headers: Record<string, string> = {
-    apikey: cfg.key,
-    Authorization: `Bearer ${cfg.key}`,
+  const headers = buildSupabaseEdgeHeaders(cfg.key, {
     Accept: 'application/json',
-  };
-  if (init.body !== undefined) headers['Content-Type'] = 'application/json';
-  if (init.prefer) headers['Prefer'] = init.prefer;
+    ...(init.prefer ? { Prefer: init.prefer } : {}),
+  });
   const res = await timedFetch(fetchImpl, `${cfg.url}/rest/v1/${path}`, {
     method: init.method || 'GET',
     headers,

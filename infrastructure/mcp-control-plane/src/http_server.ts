@@ -167,7 +167,7 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
         writeJson(res, 400, { error: "Invalid agent identity name" });
         return;
       }
-      const path = resolveNamedAgentPath(decodedName, req);
+      const path = await resolveNamedAgentPath(decodedName, req);
       if (!path.ok) { writeJson(res, path.status, path.body); return; }
       namedMcpIdentity = path.identity;
       namedMcpRecord = path.record;

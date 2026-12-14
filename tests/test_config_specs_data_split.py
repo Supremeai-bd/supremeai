@@ -9,7 +9,7 @@ The first attempt at this split put the dependency the wrong way round (the
 data module importing the types back out of the parent), and the architecture
 guardian caught it:
 
-    NEW cycle [2]: core.config_classification, core.config_specs_data
+    NEW cycle [2]: core.configuration.config_classification, core.configuration.config_specs_data
 
 These tests make that mistake impossible to reintroduce, and make sure the
 split stays a *move* rather than a rewrite.
@@ -23,8 +23,8 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-PARENT = REPO_ROOT / "core" / "config_classification.py"
-DATA = REPO_ROOT / "core" / "config_specs_data.py"
+PARENT = REPO_ROOT / "core" / "configuration" / "config_classification.py"
+DATA = REPO_ROOT / "core" / "configuration" / "config_specs_data.py"
 
 
 def test_data_module_exists_and_the_parent_shrank():
@@ -48,13 +48,13 @@ def test_dependency_is_one_way():
     offenders = []
     for node in ast.walk(data_tree):
         if isinstance(node, ast.ImportFrom) and node.module:
-            if node.module.startswith("core.config_classification"):
+            if node.module.startswith("core.configuration.config_classification"):
                 offenders.append(node.module)
         elif isinstance(node, ast.Import):
             offenders.extend(
                 alias.name
                 for alias in node.names
-                if alias.name.startswith("core.config_classification")
+                if alias.name.startswith("core.configuration.config_classification")
             )
     assert not offenders, (
         "config_specs_data.py imports back from config_classification.py, "
@@ -68,13 +68,13 @@ def test_dependency_is_one_way():
 )
 def test_parent_reexports_so_call_sites_are_unchanged(name):
     """Every public name must still resolve from the original module."""
-    module = pytest.importorskip("core.config_classification")
+    module = pytest.importorskip("core.configuration.config_classification")
     assert hasattr(module, name), f"{name} is no longer importable from the parent"
 
 
 def test_table_survived_the_move_intact():
     """The split must be a move: 440 entries, still unique, still ordered."""
-    from core.config_classification import CONFIG_SPECS, all_config_names
+    from core.configuration.config_classification import CONFIG_SPECS, all_config_names
 
     assert len(CONFIG_SPECS) == 440, (
         f"expected 440 config specs, found {len(CONFIG_SPECS)} -- the split "

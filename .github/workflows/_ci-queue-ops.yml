@@ -113,8 +113,17 @@ jobs:
           for pr_num in $ordered; do
             ok=0
             for attempt in 1 2 3; do
+              old_head=$(printf '%s' "$pr_json" | python3 -c 'import json, sys; print(json.load(sys.stdin)[0]["headRefOid"])' 2>/dev/null || true)
               if gh pr update-branch "$pr_num" --repo "$REPO" >/dev/null 2>&1; then
-                ok=1; break
+                ok=1
+                # বাংলা (২০২৬-১২-১২, #2236): bot-এর update push-এ synchronize CI আসে না (PR Queue Events
+                # `action_required`) — Rank 1 কারণ ছাড়াই CI-হীন বসে থাকত। নতুন head-এ নিজেই PR CI dispatch;
+                # চলমান পুরনো run concurrency-তে বাতিল (বাসি head-এর merge আর `pr_head_changed`-এ লাল নয়)।
+                if [[ "$old_head" =~ ^[0-9a-f]{40}$ ]]; then
+                  python3 scripts/ci/pr_ci_runs.py --repo "$REPO" --after-update "$pr_num" --old-head "$old_head" \
+                    || echo "::warning::Auto-update: PR #$pr_num-এর নতুন head-এ CI dispatch ব্যর্থ — পরের wake আবার চেষ্টা করবে।"
+                fi
+                break
               fi
               echo "Auto-update: PR #$pr_num update-branch attempt $attempt ব্যর্থ — 5s backoff।"
               sleep 5
@@ -182,15 +191,31 @@ jobs:
       contents: read
       pull-requests: read
       actions: read
+    # বাংলা (#2220 অডিট): দুই স্তরই (deterministic `.env.example` fix ও AI suggestion) শুধু `hold:ci-failed`
+    # খোলা PR-এ কাজ করে, অথচ প্রতি main push-এ দুটো job (~২৫s) চলত। আগে গুনে নিই; শূন্য হলে plan-এর বাকি ধাপ
+    # আর apply job দুটোই skip। গোনা ব্যর্থ হলে output খালি → আগের মতোই চলে (fail-open, কোনো fix হারায় না)।
+    outputs:
+      failed_prs: ${{ steps.count.outputs.failed_prs }}
     steps:
+      - name: Count open hold:ci-failed PRs
+        id: count
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --label hold:ci-failed --limit 100 --json number --jq length) || n=""
+          echo "open hold:ci-failed PRs: ${n:-unknown}"
+          echo "failed_prs=$n" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        if: steps.count.outputs.failed_prs != '0'
         with:
           persist-credentials: false
       - name: Plan deterministic fixes (PR code runs only in a scrubbed sandbox)
+        if: steps.count.outputs.failed_prs != '0'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/ci/deterministic_pr_fixer.py plan --repo "$GITHUB_REPOSITORY" --fixes self-heal-fixes.json || echo "[]" > self-heal-fixes.json
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: steps.count.outputs.failed_prs != '0'
         with:
           name: self-heal-fixes
           path: self-heal-fixes.json
@@ -203,7 +228,7 @@ jobs:
     # (push নয়; fork/draft নয়; প্রতি PR মোট ২)। ব্যর্থতা queue থামায় না।
     name: "Self-heal apply (.env.example push + AI fix suggestions)"
     needs: [self-heal-plan]
-    if: always() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push'))
+    if: always() && needs.self-heal-plan.outputs.failed_prs != '0' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push'))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     concurrency:

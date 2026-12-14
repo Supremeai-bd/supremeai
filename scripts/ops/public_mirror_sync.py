@@ -295,7 +295,7 @@ def guard(direction: str, src_files: set[str], dst_files: set[str], deletes: lis
 
 
 def batch_deferral(open_pr: str, last_merged_at: str, hours: float, now: datetime | None = None) -> str:
-    """বাংলা (governance fix C, ২০২৬-১২-০৭): pull-mirror PR batching — ৭ দিনে ৩৪টি mirror PR প্রতিটি Rank-1 queue-র
+    """বাংলা (governance fix C, ২০২৬-১২-১২): pull-mirror PR batching — ৭ দিনে ৩৪টি mirror PR প্রতিটি Rank-1 queue-র
     পুরো সময় নিত। খোলা PR থাকলে আগের মতোই update (নতুন PR নয়); না থাকলে শেষ merge-এর `hours` ঘণ্টার মধ্যে নতুন PR
     খোলা হয় না — পরের পাবলিক push (window-এর পরে) বা nightly sweep (batching ছাড়া) জমা পরিবর্তন একসাথে আনে।
     অজানা/অপার্স্য সময় = defer নয় (sync কখনো হারায় না)। ফেরত: defer-এর কারণ, নয়তো ""।"""

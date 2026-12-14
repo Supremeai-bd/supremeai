@@ -1,7 +1,7 @@
 # backend/skills/core_knowledge_qa.py
 from typing import Any
 
-from core.config_cache import config_cache
+from core.cache.config_cache import config_cache
 from core.monitoring.logging_config import logger
 from core.utils.api_key_resolver import resolve_numbered_key
 

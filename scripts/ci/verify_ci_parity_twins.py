@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""verify_ci_parity_twins.py — প্রাইভেট-পার্শ্বের CI parity-twin guard (#2226 A3 · #2230 P1).
+
+বাংলা মন্তব্য: public রিপোতে একই নামের verifier আছে (সেটি public কপি + exact-twin
+cross-check দেখে); এটি প্রাইভেট কপির জন্য একই চুক্তি প্রয়োগ করে:
+
+  * exact-twin      — প্রাইভেট ফাইলের normalized-LF digest ঘোষিত
+                      ``normalized_lf_sha256``-এর সমান হতে হবে (কোনো পার্থক্য নয়)।
+  * directional-twin — দুই রিপো ইচ্ছাকৃতভাবে ভিন্ন: প্রতিটি রিপো অন্য দিকে প্যাচ
+                      অ্যাপ্লাই করে (apply_cross_repo_patch-এর docstring-এর
+                      ``--target-dir`` দুই দিকে উল্টো), আর প্রাইভেটে #1340
+                      RETIRED-marker-সহ অতিরিক্ত ফিচার বৈধ। তাই প্রাইভেট digest
+                      ঘোষণার বদলে sidecar ``config/ci/ci-parity-twins.private.json``-এ
+                      সংরক্ষিত — সেখান থেকে অকথক drift হলে লাল; ইচ্ছাকৃত আপডেট ``--update``।
+  * সব twin         — ফাইল বিদ্যমান + ``py_compile`` পরিষ্কার + required_symbols থাকবে।
+
+সংযোজন: ``scripts/ci/run_all_guards.py`` roster-এ (unified-pipeline guards lane)।
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import py_compile
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+MANIFEST_PATH = ROOT / "public-mirror" / "packages" / "contracts" / "ci-parity-twins.json"
+SIDECAR_PATH = ROOT / "config" / "ci" / "ci-parity-twins.private.json"
+
+
+def normalized_sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def _load_json(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def verify(
+    manifest_path: Path = MANIFEST_PATH,
+    sidecar_path: Path = SIDECAR_PATH,
+    root: Path = ROOT,
+) -> list[str]:
+    """গার্ডের মূল যাচাই — খালি list = সব ঠিক; নইলে বাংলা error তালিকা।"""
+    errors: list[str] = []
+    if not manifest_path.is_file():
+        return [f"manifest নেই: {manifest_path}"]
+    data = _load_json(manifest_path)
+    twins = data.get("twins")
+    if not isinstance(twins, list) or not twins:
+        return ["ci-parity-twins.json: non-empty 'twins' লিস্ট দরকার"]
+
+    sidecar: dict[str, str] = {}
+    if sidecar_path.is_file():
+        sidecar = _load_json(sidecar_path).get("private_digests", {})
+    # sidecar না থাকলে exact-twin তবু চলে; directional শুধু symbol/compile দেখবে
+    # (প্রথমবার `--update` ছাড়া guard পাস করে দেয় না — নিচে strict করা আছে)।
+
+    for entry in twins:
+        rel = str(entry.get("path") or "").strip()
+        mode = str(entry.get("mode") or "").strip()
+        expected_declared = str(entry.get("normalized_lf_sha256") or "").strip()
+        if not rel:
+            errors.append("ট্রিতে 'path' নেই")
+            continue
+        target = root / rel
+        if not target.is_file():
+            errors.append(f"ঘোষিত twin ফাইল নেই: {rel}")
+            continue
+        try:
+            py_compile.compile(str(target), doraise=True)
+        except py_compile.PyCompileError as exc:
+            errors.append(f"সিনট্যাক্স ত্রুটি {rel}: {exc}")
+            continue
+
+        actual = normalized_sha256(target)
+        if mode == "exact-twin":
+            if actual != expected_declared:
+                errors.append(
+                    f"exact-twin drift {rel}: declared {expected_declared[:12]}… "
+                    f"vs private {actual[:12]}… — দুই রিপো এক হতে হবে"
+                )
+        elif mode == "directional-twin":
+            recorded = sidecar.get(rel, "")
+            if not recorded:
+                errors.append(
+                    f"directional-twin-এর private digest sidecar-এ নেই: {rel} — "
+                    "`--update` চালিয়ে সংরক্ষণ করুন"
+                )
+            elif actual != recorded:
+                errors.append(
+                    f"directional-twin private drift {rel}: sidecar {recorded[:12]}… "
+                    f"vs current {actual[:12]}… — ইচ্ছাকৃত হলে `--update`, নইলে ফেরত"
+                )
+        else:
+            errors.append(f"অজানা mode {mode!r} for {rel}")
+
+        text = target.read_text(encoding="utf-8")
+        for sym in entry.get("required_symbols") or []:
+            if sym not in text:
+                errors.append(f"{rel}: required symbol অনুপস্থিত {sym!r}")
+
+    return errors
+
+
+def update_sidecar(manifest_path: Path = MANIFEST_PATH, sidecar_path: Path = SIDECAR_PATH) -> int:
+    """বর্তমান প্রাইভেট digests sidecar-এ লেখা (ইচ্ছাকৃত আপডেটের একমাত্র পথ)।"""
+    data = _load_json(manifest_path)
+    digests: dict[str, str] = {}
+    for entry in data.get("twins", []):
+        rel = str(entry.get("path") or "").strip()
+        target = ROOT / rel
+        if rel and target.is_file():
+            digests[rel] = normalized_sha256(target)
+    sidecar_path.parent.mkdir(parents=True, exist_ok=True)
+    sidecar_path.write_text(
+        json.dumps(
+            {
+                "_comment": (
+                    "GENERATED by scripts/ci/verify_ci_parity_twins.py --update; "
+                    "#2226 A3 — প্রাইভেট কপির ইচ্ছাকৃত directional digest "
+                    "(public ঘোষণা public-mirror/…/ci-parity-twins.json-এ)"
+                ),
+                "private_digests": digests,
+            },
+            indent=2,
+            ensure_ascii=False,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    print(f"[ci-twin-parity] sidecar updated: {sidecar_path.relative_to(ROOT)} ({len(digests)} twins)")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="প্রাইভেট CI parity-twin guard (#2226 A3)")
+    parser.add_argument("--update", action="store_true", help="sidecar-এ বর্তমান private digests লেখুন")
+    args = parser.parse_args(argv)
+
+    if args.update:
+        return update_sidecar()
+
+    errors = verify()
+    if errors:
+        for err in errors:
+            print(f"[ci-twin-parity] FAIL: {err}", file=sys.stderr)
+        return 1
+    print("[ci-twin-parity] PASS: সব declared twin প্রাইভেট পার্শ্বে মিলেছে (exact=declared, directional=sidecar)।")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

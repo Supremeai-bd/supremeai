@@ -16,6 +16,8 @@ import {
   wrapUntrustedWebContent,
 } from '../lib/agentToolContracts';
 import { isTrustedMcpHost, parseTrustedMcpHosts } from '../lib/mcpHostPolicy';
+import { checkAgentExecutionRateLimit } from '../lib/agentRateLimit';
+import { aggregateCapabilityStatus, makeCapabilityReceipt } from '../lib/agentCapabilityReceipts';
 import { isProtectedWorkspaceFile } from '../lib/edgeRuntime';
 import {
   executeEditWorkspaceFileTool,
@@ -26,7 +28,11 @@ import {
 } from '../lib/agentLocalTools';
 import { extractHtmlTitle, extractReadablePageSnippet } from '../lib/scheduleExecution';
 import type { AgentExecuteResponse, AgentToolAction } from '../lib/sharedTypes';
-import type { AgentExecutionStep, GroundingSource } from '../lib/sharedTypes';
+import type {
+  AgentCapabilityReceipt,
+  AgentExecutionStep,
+  GroundingSource,
+} from '../lib/sharedTypes';
 
 interface WorkspaceFileInput {
   path: string;
@@ -272,6 +278,68 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
     return jsonEdgeResponse({ error: 'prompt is required.' }, 400, request, undefined, env);
   }
 
+  // বাংলা মন্তব্য (#2164): চুক্তির কনস্ট্যান্ট (agentToolContracts.ts / studio-runtime-spec.json)
+  // এখন server-side-এ বাধ্যতামূলক। অতিরিক্ত ইনপুট আগে চুপচাপ কেটে ফেলা হতো (`.slice(0, 20)`,
+  // `.slice(-4)`) — এখন স্পষ্ট 413 দেওয়া হয়, যাতে ক্লায়েন্ট চুক্তির বাইরে গেলে তা দৃশ্যমান হয়।
+  if (rawPrompt.length > AGENT_TOOL_LIMITS.MAX_PROMPT_CHARS) {
+    return jsonEdgeResponse(
+      { error: `prompt exceeds the ${AGENT_TOOL_LIMITS.MAX_PROMPT_CHARS}-character limit.` },
+      413,
+      request,
+      undefined,
+      env
+    );
+  }
+
+  const rawWorkspaceFiles = Array.isArray(body.workspaceFiles) ? body.workspaceFiles : [];
+  if (rawWorkspaceFiles.length > AGENT_TOOL_LIMITS.MAX_WORKSPACE_FILES) {
+    return jsonEdgeResponse(
+      { error: `workspaceFiles exceeds the ${AGENT_TOOL_LIMITS.MAX_WORKSPACE_FILES}-file limit.` },
+      413,
+      request,
+      undefined,
+      env
+    );
+  }
+  const virtualFiles: WorkspaceFileInput[] = rawWorkspaceFiles.filter(
+    (f): f is WorkspaceFileInput =>
+      Boolean(f) &&
+      typeof (f as WorkspaceFileInput).path === 'string' &&
+      typeof (f as WorkspaceFileInput).content === 'string'
+  );
+  const oversizedFile = virtualFiles.find(
+    (f) => f.content.length > AGENT_TOOL_LIMITS.MAX_WORKSPACE_FILE_CHARS
+  );
+  if (oversizedFile) {
+    return jsonEdgeResponse(
+      {
+        error: `workspace file "${oversizedFile.path}" exceeds the ${AGENT_TOOL_LIMITS.MAX_WORKSPACE_FILE_CHARS}-character limit.`,
+      },
+      413,
+      request,
+      undefined,
+      env
+    );
+  }
+
+  const rawRecentTurns = Array.isArray(body.recentTurns) ? body.recentTurns : [];
+  if (rawRecentTurns.length > AGENT_TOOL_LIMITS.MAX_RECENT_TURNS) {
+    return jsonEdgeResponse(
+      { error: `recentTurns exceeds the ${AGENT_TOOL_LIMITS.MAX_RECENT_TURNS}-turn limit.` },
+      413,
+      request,
+      undefined,
+      env
+    );
+  }
+  const recentContext = rawRecentTurns
+    .map(
+      (t: { role?: unknown; content?: unknown }) =>
+        `${String(t?.role || 'user')}: ${String(t?.content || '').slice(0, AGENT_TOOL_LIMITS.MAX_RECENT_TURN_CHARS)}`
+    )
+    .join('\n');
+  const languageHint = typeof body.language === 'string' ? body.language : 'en';
+
   const geminiKey = env?.GEMINI_API_KEY?.trim();
   if (!geminiKey || geminiKey === 'MY_GEMINI_API_KEY') {
     return jsonEdgeResponse(
@@ -283,27 +351,23 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
     );
   }
 
-  const virtualFiles: WorkspaceFileInput[] = Array.isArray(body.workspaceFiles)
-    ? body.workspaceFiles
-        .filter(
-          (f): f is WorkspaceFileInput =>
-            Boolean(f) &&
-            typeof (f as WorkspaceFileInput).path === 'string' &&
-            typeof (f as WorkspaceFileInput).content === 'string'
-        )
-        .slice(0, 20)
-    : [];
-
-  const recentContext = Array.isArray(body.recentTurns)
-    ? body.recentTurns
-        .slice(-4)
-        .map(
-          (t: { role?: unknown; content?: unknown }) =>
-            `${String(t?.role || 'user')}: ${String(t?.content || '').slice(0, 260)}`
-        )
-        .join('\n')
-    : '';
-  const languageHint = typeof body.language === 'string' ? body.language : 'en';
+  // বাংলা মন্তব্য (#2164): per-identity rate limit (চুক্তি: AGENT_EXECUTIONS_PER_5MIN = ১০)।
+  // পরিচয় = JWT-যাচাইকৃত user_id, না থাকলে email; দুটোই না থাকলে 'unknown' বাকেট।
+  // শুধু সত্যিকারের এক্সিকিউশন বাজেট খরচ করে — 401/413 ও no_gemini_key fallback নয়।
+  const rateDecision = checkAgentExecutionRateLimit(session.user_id || session.email || 'unknown');
+  if (!rateDecision.allowed) {
+    return jsonEdgeResponse(
+      {
+        error: `Rate limit exceeded: at most ${rateDecision.limit} agent executions per ${
+          rateDecision.windowMs / 60000
+        } minutes per identity.`,
+      },
+      429,
+      request,
+      { 'Retry-After': String(rateDecision.retryAfterSeconds) },
+      env
+    );
+  }
 
   const contents: Array<{ role: string; parts: GeminiRestPart[] }> = [
     {
@@ -328,6 +392,11 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
   const steps: AgentExecutionStep[] = [];
   const actions: AgentToolAction[] = [];
   const groundingSources: GroundingSource[] = [];
+  // বাংলা মন্তব্য (#2165): প্রতিটি টুল-কল/অ্যাকশনের সত্য-রসিদ; লুপের আগেই অনুমোদিত id জানা দরকার।
+  const receipts: AgentCapabilityReceipt[] = [];
+  const approvedIds = new Set<string>(
+    Array.isArray(body.approvedActionIds) ? body.approvedActionIds.map((id) => String(id)) : []
+  );
   let finalAnswer = '';
 
   const runTool = async (
@@ -337,6 +406,11 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
   ): Promise<Record<string, unknown>> => {
     const started = Date.now();
     const stepId = `edge_step_${stepIndex}`;
+    // বাংলা মন্তব্য (#2165): এজ-এক্সিকিউশনের রসিদ। ক্লায়েন্ট অ্যাকশন তৈরি হলে রসিদ
+    // লুপের শেষে অ্যাকশনের জন্য তৈরি হয় (executor: 'client') — এখানে নয়।
+    const recordEdge = (status: 'completed' | 'failed' | 'blocked', detail?: string): void => {
+      receipts.push(makeCapabilityReceipt(name, status, { executor: 'edge', detail }));
+    };
 
     if (name === 'list_workspace_files') {
       const dir = typeof args.dir === 'string' ? args.dir.trim().replace(/\/+$/, '') : '';
@@ -350,6 +424,7 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
         status: 'done',
         durationMs: Math.max(1, Date.now() - started),
       });
+      recordEdge('completed', `${matched.length} file(s) listed`);
       return { files: matched };
     }
 
@@ -367,6 +442,7 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
           detail: errorMsg,
           durationMs: Math.max(1, Date.now() - started),
         });
+        recordEdge('blocked', errorMsg);
         return { error: errorMsg };
       }
       const match = virtualFiles.find((f) => f.path.replace(/^\/+/, '') === reqPath);
@@ -378,6 +454,7 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
           status: 'error',
           durationMs: Math.max(1, Date.now() - started),
         });
+        recordEdge('failed', `File "${reqPath}" is not loaded in active workspace buffer.`);
         return { error: `File "${reqPath}" is not loaded in active workspace buffer.` };
       }
       steps.push({
@@ -388,6 +465,7 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
         detail: `${match.content.length} chars`,
         durationMs: Math.max(1, Date.now() - started),
       });
+      recordEdge('completed', match.path);
       return {
         path: match.path,
         content: match.content.slice(0, AGENT_TOOL_LIMITS.MAX_TOOL_FILE_READ_CHARS),
@@ -396,14 +474,31 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
 
     if (name === 'web_browse') {
       const rawUrl = typeof args.url === 'string' ? args.url.trim() : '';
+      let parsed: URL | null = null;
       try {
-        const parsed = new URL(rawUrl);
-        if (
-          (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
-          isRestrictedEdgeHost(parsed.hostname)
-        ) {
-          throw new Error('Restricted or invalid target URL.');
-        }
+        parsed = new URL(rawUrl);
+      } catch {
+        parsed = null;
+      }
+      if (
+        !parsed ||
+        (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') ||
+        isRestrictedEdgeHost(parsed.hostname)
+      ) {
+        // বাংলা (#2165): গেট প্রত্যাখ্যান = blocked — কিছুই চেষ্টা হয়নি।
+        const errorMsg = 'Restricted or invalid target URL.';
+        steps.push({
+          id: stepId,
+          label: `Browse blocked: ${rawUrl || 'URL'}`,
+          tool: 'web_browse',
+          status: 'error',
+          detail: errorMsg,
+          durationMs: Math.max(1, Date.now() - started),
+        });
+        recordEdge('blocked', errorMsg);
+        return { error: errorMsg };
+      }
+      try {
         const probe = await safeEdgeFetch(parsed.toString(), { method: 'GET' }, 7000);
         const rawBody = await probe.text().catch(() => '');
         const title = extractHtmlTitle(rawBody, parsed.hostname);
@@ -420,6 +515,7 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
           detail: `HTTP ${probe.status} · ${title}`.slice(0, 90),
           durationMs: Math.max(1, Date.now() - started),
         });
+        recordEdge(probe.ok ? 'completed' : 'failed', `HTTP ${probe.status}`);
         return {
           url: parsed.toString(),
           statusCode: probe.status,
@@ -436,6 +532,7 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
           detail: msg,
           durationMs: Math.max(1, Date.now() - started),
         });
+        recordEdge('failed', msg);
         return { error: msg };
       }
     }
@@ -453,7 +550,8 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
         id: stepId,
         label: `Queued Virtual Browser -> ${rawUrl}`,
         tool: 'open_browser',
-        status: 'done',
+        status: 'queued',
+        detail: 'handed to the client; not verified by the edge',
         durationMs: Math.max(1, Date.now() - started),
       });
       return { queued: true, url: rawUrl };
@@ -469,22 +567,28 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
       const title = String(args.title || targetUrl || 'Scheduled Check').slice(0, 80);
       const cronExpression = String(args.cronExpression || '0 8 * * *').slice(0, 64);
       const instruction = String(args.instruction || 'Check updates and summarize.').slice(0, 600);
-      actions.push({
+      const scheduleAction: AgentToolAction = {
         id: `act_sched_${actions.length + 1}`,
         type: 'create_schedule',
         label: `Schedule "${title}" (${cronExpression})`,
         requiresApproval: true,
         payload: { title, targetUrl, cadence, cronExpression, instruction },
-      });
+      };
+      actions.push(scheduleAction);
+      const scheduleApproved = approvedIds.has(scheduleAction.id);
       steps.push({
         id: stepId,
         label: `Prepared schedule: ${title}`,
         tool: 'create_schedule',
-        status: 'done',
-        detail: `${cronExpression} · awaiting approval`,
+        status: 'queued',
+        detail: scheduleApproved
+          ? `${cronExpression} · approved · handed to the client`
+          : `${cronExpression} · awaiting approval`,
         durationMs: Math.max(1, Date.now() - started),
       });
-      return { stagedForApproval: true, title, targetUrl, cronExpression };
+      return scheduleApproved
+        ? { queued: true, title, targetUrl, cronExpression }
+        : { stagedForApproval: true, title, targetUrl, cronExpression };
     }
 
     if (name === 'update_workspace_project') {
@@ -525,14 +629,26 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
         });
         steps.push({
           id: stepId,
-          label: `Prepared workspace update (${normalized.length} file${normalized.length > 1 ? 's' : ''})`,
+          label: `Queued workspace update (${normalized.length} file${normalized.length > 1 ? 's' : ''})`,
           tool: 'update_project',
-          status: 'done',
-          detail: entryFile,
+          status: 'queued',
+          detail: `${entryFile} · handed to the client; not verified by the edge`,
           durationMs: Math.max(1, Date.now() - started),
         });
+        return { queued: true, fileCount: normalized.length };
       }
-      return { updated: true, fileCount: normalized.length };
+      // বাংলা (#2165): বৈধ ফাইল নেই → কিছুই কিউ হয়নি; আগে `{ updated: true, fileCount: 0 }` মিথ্যা ছিল।
+      const noFilesMsg = 'No valid files were provided; nothing was queued.';
+      steps.push({
+        id: stepId,
+        label: 'Workspace update blocked (no valid files)',
+        tool: 'update_project',
+        status: 'error',
+        detail: noFilesMsg,
+        durationMs: Math.max(1, Date.now() - started),
+      });
+      recordEdge('blocked', noFilesMsg);
+      return { updated: false, fileCount: 0, error: noFilesMsg };
     }
 
     if (name === 'run_dashboard_action') {
@@ -547,13 +663,23 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
         });
         steps.push({
           id: stepId,
-          label: `Triggered ${actionName}`,
+          label: `Queued ${actionName}`,
           tool: 'dashboard_action',
-          status: 'done',
+          status: 'queued',
+          detail: 'handed to the client; not verified by the edge',
           durationMs: Math.max(1, Date.now() - started),
         });
-        return { executed: true, action: actionName };
+        return { queued: true, action: actionName };
       }
+      steps.push({
+        id: stepId,
+        label: `Blocked dashboard action: ${actionName || 'unknown'}`,
+        tool: 'dashboard_action',
+        status: 'error',
+        detail: 'Unsupported dashboard action.',
+        durationMs: Math.max(1, Date.now() - started),
+      });
+      recordEdge('blocked', 'Unsupported dashboard action.');
       return { executed: false, error: 'Unsupported dashboard action.' };
     }
 
@@ -564,6 +690,7 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
         stepId,
         startedAt: started,
         steps,
+        receipts,
       });
     }
 
@@ -575,6 +702,7 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
         stepId,
         startedAt: started,
         steps,
+        receipts,
       });
     }
 
@@ -585,6 +713,7 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
         stepId,
         startedAt: started,
         steps,
+        receipts,
       });
     }
 
@@ -595,6 +724,7 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
         stepId,
         startedAt: started,
         steps,
+        receipts,
       });
     }
 
@@ -607,6 +737,8 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
         stepId,
         startedAt: started,
         steps,
+        receipts,
+        isApproved: (actionId: string) => approvedIds.has(actionId),
         isRestrictedHost: isRestrictedEdgeHost,
         isTrustedHost: isTrustedMcpHost,
         extraTrustedHosts: parseTrustedMcpHosts(env?.SUPREMEAI_TRUSTED_MCP_HOSTS),
@@ -633,6 +765,7 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
       });
     }
 
+    recordEdge('blocked', `Unknown tool: ${name}`);
     return { error: `Unknown tool: ${name}` };
   };
 
@@ -701,7 +834,23 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
       const fnResponseParts: GeminiRestPart[] = [];
       for (const p of calls) {
         const fc = p.functionCall!;
+        const actionsBefore = actions.length;
         const result = await runTool(fc.name!, fc.args || {}, steps.length + 1);
+        // বাংলা মন্তব্য (#2165): ক্লায়েন্টের হাতে যাওয়া প্রতিটি অ্যাকশনের রসিদ। এজ জানে না
+        // ক্লায়েন্ট সেটি চালিয়েছে কি না — তাই `queued`, অনুমোদন বাকি থাকলে `needs_approval`।
+        for (const action of actions.slice(actionsBefore)) {
+          const pendingApproval = action.requiresApproval && !approvedIds.has(action.id);
+          receipts.push(
+            makeCapabilityReceipt(fc.name!, pendingApproval ? 'needs_approval' : 'queued', {
+              executor: 'client',
+              stage: pendingApproval ? 'requested' : 'authorized',
+              actionId: action.id,
+              detail: pendingApproval
+                ? 'awaiting user approval; nothing was executed'
+                : 'handed to the client; not verified by the edge',
+            })
+          );
+        }
         fnResponseParts.push({
           functionResponse: {
             ...(fc.id ? { id: fc.id } : {}),
@@ -726,25 +875,56 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
       );
     }
 
-    const approvedIds = new Set<string>(
-      Array.isArray(body.approvedActionIds) ? body.approvedActionIds.map((id) => String(id)) : []
+    // বাংলা মন্তব্য (#2165): `completed` কেবল তখনই, যখন সব সক্ষমতা এজে চলে যাচাই হয়েছে।
+    // ক্লায়েন্টের হাতে যাওয়া কাজ `queued`/`partial` — আগের "Completed requested actions." মিথ্যা ছিল।
+    const status = aggregateCapabilityStatus(receipts);
+    const queuedActions = actions.filter((a) =>
+      receipts.some((r) => r.actionId === a.id && r.status === 'queued')
     );
-    const needsApproval = actions.some((a) => a.requiresApproval && !approvedIds.has(a.id));
+    const pendingVerification = queuedActions.map((a) => ({
+      item: a.label,
+      verifyAt: new Date().toISOString(),
+    }));
+    const statusNote: Record<string, string> = {
+      needs_approval: 'Status: needs_approval — approval is required before the queued action(s) can run.',
+      queued: `Status: queued — ${queuedActions.length} action(s) handed to your client; not yet confirmed.`,
+      partial: `Status: partial — ${queuedActions.length} action(s) handed to your client are not yet confirmed.`,
+      failed: 'Status: failed — the requested action(s) did not complete.',
+      blocked: 'Status: blocked — the requested action(s) were refused before execution.',
+    };
+    const note = statusNote[status] || '';
+    // মডেলের উত্তর থাকলে তার সাথে সার্ভারের সত্য-নোট যুক্ত হয়; না থাকলে স্ট্যাটাস-ভিত্তিক বার্তা।
+    const cannedAnswer =
+      status === 'needs_approval'
+        ? 'Prepared action plan — review and approve below to execute.'
+        : note || 'Completed requested actions.';
+    const answer = finalAnswer
+      ? note
+        ? `${finalAnswer}\n\n${note}`
+        : finalAnswer
+      : cannedAnswer;
+    const countSteps = (stepStatus: AgentExecutionStep['status']): number =>
+      steps.filter((s) => s.status === stepStatus).length;
+    const summary =
+      steps.length > 0
+        ? [
+            countSteps('done') ? `${countSteps('done')} completed` : '',
+            countSteps('queued') ? `${countSteps('queued')} queued` : '',
+            countSteps('error') ? `${countSteps('error')} not completed` : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : 'Task analyzed';
 
     return jsonEdgeResponse(
       {
-        status: needsApproval ? 'needs_approval' : 'completed',
-        answer:
-          finalAnswer ||
-          (needsApproval
-            ? 'Prepared action plan — review and approve below to execute.'
-            : 'Completed requested actions.'),
-        summary:
-          steps.length > 0
-            ? `${steps.length} step${steps.length > 1 ? 's' : ''} executed`
-            : 'Task analyzed',
+        status,
+        answer,
+        summary,
         steps,
         actions,
+        receipts,
+        ...(pendingVerification.length > 0 ? { pendingVerification } : {}),
         ...(groundingSources.length > 0 ? { groundingSources } : {}),
       } satisfies AgentExecuteResponse,
       200,

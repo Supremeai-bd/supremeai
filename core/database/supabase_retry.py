@@ -6,13 +6,12 @@ own ``vars()`` — every mixin that ``SupabaseDB`` inherits must be decorated it
 otherwise its methods silently lose this wrapper.
 """
 
-import asyncio
 import functools
 import inspect
-import time
 from collections.abc import Callable
 
 from core.monitoring.logging_config import logger
+from core.resilience.retry_handler import retry_handler
 
 
 def _supabase_retry_decorator(func: Callable) -> Callable:
@@ -32,25 +31,24 @@ def _supabase_retry_decorator(func: Callable) -> Callable:
                 "_execute_response_with_retry",
             ):
                 return None
-            for attempt in range(3):
-                try:
-                    return await func(self, *args, **kwargs)
-                except Exception as error:
-                    if attempt == 2:
-                        logger.warning(
-                            f"Supabase operation '{func.__name__}' failed after 3 retries: {error}"
-                        )
-                        if func.__name__.startswith("get_"):
-                            return None
-                        if func.__name__.startswith("is_"):
-                            return False
-                        return None
-                    delay = 2**attempt
-                    logger.warning(
-                        f"Supabase operation '{func.__name__}' failed: {error}. Retrying in {delay}s..."
-                    )
-                    await asyncio.sleep(delay)
-            return None
+            # বাংলা মন্তব্য: (#2226 C3 wave-1) হাতে-লেখা ৩-চেষ্টার লুপ → SSOT
+            # retry_handler (max_retries=2 → মোট ৩ চেষ্টা, delay 1s→2s = আগের 2**attempt)।
+            # শেষ ব্যর্থতায় নাম-ভিত্তিক fallback (get_→None, is_→False) অক্ষত।
+            @retry_handler(max_retries=2, delay=1.0, backoff=2.0, use_jitter=False)
+            async def _attempt():
+                return await func(self, *args, **kwargs)
+
+            try:
+                return await _attempt()
+            except Exception as error:
+                logger.warning(
+                    f"Supabase operation '{func.__name__}' failed after 3 retries: {error}"
+                )
+                if func.__name__.startswith("get_"):
+                    return None
+                if func.__name__.startswith("is_"):
+                    return False
+                return None
 
         return async_wrapper
 
@@ -70,47 +68,25 @@ def _supabase_retry_decorator(func: Callable) -> Callable:
             # বাংলা: আগে এখানে "None if ... else None" ছিল — দুই branch-ই None রিটার্ন করত,
             return None
 
-        max_retries = 3
-        for attempt in range(max_retries):
-            try:
-                return func(self, *args, **kwargs)
-            except Exception as e:
-                # Handle schema cache error via existing logic if possible, or just retry
-                if attempt < max_retries - 1:
-                    sleep_time = 2**attempt
-                    logger.warning(
-                        f"Supabase operation '{func.__name__}' failed: {e}. Retrying in {sleep_time}s..."
-                    )
-                    # FIX: original used time.sleep() which blocks the entire event loop
-                    # when called from an async route. Detect async context and use
-                    # asyncio.sleep() instead — but we can't `await` from a sync function.
-                    # Workaround: detect running event loop; if found, switch to asyncio.run
-                    # of an async sleep. This is still blocking but at least yields to
-                    # the OS scheduler. The CORRECT fix is to make callers wrap with
-                    # asyncio.to_thread() — see ADMIN_TASKS.md for migration plan.
-                    try:
-                        asyncio.get_running_loop()
-                        # We're inside an event loop — can't use time.sleep without blocking.
-                        # Use loop.run_in_executor to push the sleep to a thread pool.
-                        import concurrent.futures
+        # বাংলা মন্তব্য: (#2226 C3 wave-1) হাতে-লেখা লুপ → SSOT retry_handler —
+        # মোট ৩ চেষ্টা, delay 1s→2s; sync path-এ retry_handler নিজেই event-loop
+        # ধরা থাকলে to_thread-পথ, না থাকলে time.sleep — আগের executor-dance-এর
+        # সমতুল্য কিন্তু SSOT। শেষ ব্যর্থতায় নাম-ভিত্তিক fallback অক্ষত।
+        @retry_handler(max_retries=2, delay=1.0, backoff=2.0, use_jitter=False)
+        def _attempt():
+            return func(self, *args, **kwargs)
 
-                        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as ex:
-                            future = ex.submit(time.sleep, sleep_time)
-                            future.result(timeout=sleep_time + 1)
-                    except RuntimeError:
-                        # No running event loop — sync context, time.sleep is fine
-                        time.sleep(sleep_time)
-                else:
-                    logger.warning(
-                        f"Supabase operation '{func.__name__}' failed after {max_retries} retries: {e}"
-                    )
-                    # Return safe fallbacks based on method name prefix
-                    if func.__name__.startswith("get_"):
-                        return None
-                    if func.__name__.startswith("is_"):
-                        return False
-                    return None
-        return None
+        try:
+            return _attempt()
+        except Exception as e:
+            logger.warning(
+                f"Supabase operation '{func.__name__}' failed after 3 retries: {e}"
+            )
+            if func.__name__.startswith("get_"):
+                return None
+            if func.__name__.startswith("is_"):
+                return False
+            return None
 
     return wrapper
 

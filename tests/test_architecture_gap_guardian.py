@@ -302,17 +302,16 @@ def test_mermaid_output_is_deterministic(real_report: Report):
 def test_cli_output_stable_across_hash_seeds():
     """set iteration + PYTHONHASHSEED used to change the artifact every run."""
     script = ROOT / "scripts/ci/architecture_gap_guardian.py"
+    # both seeds run at once (read-only --json): same comparison, half the wall time (#2220)
+    procs = [subprocess.Popen(
+        [sys.executable, str(script), "--json"], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        text=True, env={"PYTHONHASHSEED": seed, "PATH": "/usr/bin:/bin"},
+    ) for seed in ("1", "2")]
     outputs = []
-    for seed in ("1", "2"):
-        proc = subprocess.run(
-            [sys.executable, str(script), "--json"],
-            capture_output=True,
-            text=True,
-            env={"PYTHONHASHSEED": seed, "PATH": "/usr/bin:/bin"},
-            timeout=300,
-        )
-        assert proc.returncode == 0, proc.stderr[-500:]
-        outputs.append(proc.stdout)
+    for proc in procs:
+        out, err = proc.communicate(timeout=300)
+        assert proc.returncode == 0, err[-500:]
+        outputs.append(out)
     assert outputs[0] == outputs[1], "output depends on PYTHONHASHSEED"
 
 

@@ -90,10 +90,14 @@ try:
     from pr_github_status_labels import ci_failure_state, derive_github_status_labels, gating_checks
     from pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
     from queue_landing_hold import rerun_held_landing
+    from rank2_prerun import _owner_api, prerun_rank2
+    from pr_ci_runs import dispatch_after_update, dispatch_check_rows, dispatch_pr_ci, green_pr_ci, pr_runs, runs_path
 except ImportError:
     from scripts.ci.pr_github_status_labels import ci_failure_state, derive_github_status_labels, gating_checks
     from scripts.ci.pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
     from scripts.ci.queue_landing_hold import rerun_held_landing
+    from scripts.ci.rank2_prerun import _owner_api, prerun_rank2
+    from scripts.ci.pr_ci_runs import dispatch_after_update, dispatch_check_rows, dispatch_pr_ci, green_pr_ci, pr_runs, runs_path
 
 
 def desired_labels(entry: dict, position: int) -> set[str]:
@@ -354,10 +358,21 @@ def _set_labels(repo: str, pr: int, labels: list[str], dry: bool) -> None:
         print(f"[dry] set {repo}#{pr} → {labels}")
         return
     body = json.dumps({"labels": labels})
-    subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
-        ["gh", "api", "-X", "PUT", f"repos/Supremeai-bd/{repo}/issues/{pr}/labels", "--input", "-"],
-        check=True, input=body, text=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
+    # বাংলা (২০২৬-১২-১২, run 49033242961): ৬টি সমান্তরাল PUT-এর একটি ক্ষণিক ব্যর্থতায় (secondary rate limit/5xx)
+    # পুরো main-push queue job লাল হলো, অথচ log-এ কারণ শূন্য (stderr DEVNULL)। এখন ৩ বার backoff-সহ চেষ্টা;
+    # শেষেও ব্যর্থ হলে gh-এর বার্তাসহ ::error:: আর আগের মতোই raise (অজানা অবস্থা চাপা নয়)।
+    for attempt in range(3):
+        result = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
+            ["gh", "api", "-X", "PUT", f"repos/Supremeai-bd/{repo}/issues/{pr}/labels", "--input", "-"],
+            check=False, input=body, text=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=30,
+        )
+        if result.returncode == 0:
+            return
+        if attempt < 2:
+            time.sleep(2 * (attempt + 1))
+    detail = (result.stderr or "").strip().replace("\n", " ")[-300:]
+    print(f"::error::{repo}#{pr}: queue label লেখা ৩ বার ব্যর্থ — {detail or 'no gh message'}", file=sys.stderr)
+    raise subprocess.CalledProcessError(result.returncode, "gh api PUT issues/labels", stderr=detail)
 
 
 def reconcile_entries(entries: list[dict], live: dict[str, "set[int] | None"]) -> tuple[list[dict], dict]:
@@ -489,6 +504,21 @@ def _touches_protected_surface(files: set[str]) -> bool:
     return False
 
 
+def _with_dispatch_jobs(repo: str, pr_num: int, info: dict) -> dict:
+    """বাংলা (#2220 ধাপ ৪খ-এর ফাঁক): PR CI এখন dispatch run, যার job rollup-এ আসে না — head-এর সেই run-এর
+    job-গুলো rollup-এ জুড়ি (`pr_ci_runs.dispatch_check_rows`)। পড়া না গেলে rollup অপরিবর্তিত (আগের আচরণ)।"""
+    sha = str(info.get("headRefOid") or "") if isinstance(info, dict) else ""
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        return info
+    try:
+        rows = dispatch_check_rows(f"Supremeai-bd/{repo}", int(pr_num), sha,
+                                   api=lambda endpoint, **_: json.loads(_gh(["api", endpoint]) or "null"))
+    except Exception as exc:  # বাংলা: শুধু দৃশ্যমানতার সংযোজন — ব্যর্থ হলে GitHub-এর rollup-ই থাকে
+        print(f"::warning::{repo}#{pr_num}: PR CI dispatch jobs পড়া গেল না ({type(exc).__name__})", file=sys.stderr)
+        return info
+    return {**info, "statusCheckRollup": [*(info.get("statusCheckRollup") or []), *rows]}
+
+
 def _pr_live_meta(repo: str, pr_num: int) -> tuple[set[str] | None, str, bool]:
     """Fetch changed file paths, mergeable state, and completed CI failure state for a PR."""
     files: set[str] | None = None
@@ -500,13 +530,13 @@ def _pr_live_meta(repo: str, pr_num: int) -> tuple[set[str] | None, str, bool]:
                 [
                     "gh", "pr", "view", str(pr_num),
                     "--repo", f"Supremeai-bd/{repo}",
-                    "--json", "files,mergeable,statusCheckRollup",
+                    "--json", "files,headRefOid,mergeable,statusCheckRollup",
                 ],
                 text=True,
                 stderr=subprocess.DEVNULL,
                 timeout=30,  # বাংলা: বড় (bundle) PR-এর files json-এ ১৫s প্রায়ই ছাড়িয়ে যেত → অজানা অবস্থা
             )
-            data = json.loads(out)
+            data = _with_dispatch_jobs(repo, pr_num, json.loads(out))
             files = {f["path"] for f in (data.get("files") or []) if "path" in f}
             mergeable = str(data.get("mergeable") or "")
             # বাংলা (#2089 deadlock): queue-meta check (rank preflight / PR Verification)
@@ -534,9 +564,10 @@ def _stale_base_only(repo: str, pr_num: int) -> bool:
     try:
         data = json.loads(subprocess.check_output(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "pr", "view", str(pr_num), "--repo", f"Supremeai-bd/{repo}",
-             "--json", "mergeStateStatus,statusCheckRollup"],
+             "--json", "headRefOid,mergeStateStatus,statusCheckRollup"],
             text=True, stderr=subprocess.DEVNULL, timeout=15,
         ))
+        data = _with_dispatch_jobs(repo, pr_num, data)
     except Exception:
         return False  # বাংলা: প্রমাণ না পেলে আগের মতোই failed (fail-closed)
     failed = {
@@ -612,7 +643,7 @@ def _live_ci_recovery_state(repo: str, pr_num: int) -> str:
             "pr", "view", str(pr_num), "--repo", f"Supremeai-bd/{repo}",
             "--json", "headRefOid,isDraft,mergeable,statusCheckRollup",
         ]))
-        state = ci_recovery_state(data)
+        state = ci_recovery_state(_with_dispatch_jobs(repo, pr_num, data))
         if state == "unknown":
             return state
         head = _gh([
@@ -622,6 +653,30 @@ def _live_ci_recovery_state(repo: str, pr_num: int) -> str:
     except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError) as exc:
         print(f"::warning::{repo}#{pr_num}: recovery evidence unavailable ({type(exc).__name__})", file=sys.stderr)
         return "unknown"
+
+
+def _ci_hold_sticky(repo: str, pr_num: int, labels: set[str]) -> bool:
+    """বাংলা (২০২৬-১২-১২): `hold:ci-failed` PR fix ছাড়া rank-এ ফেরে না — True = hold বহাল।
+
+    লেবেলটা সরে কেবল (১) author-এর fix push-এ (synchronize triage, `pr_ci_dispatch.py`; base-sync merge নয়),
+    (২) recovery run পাস করলে, বা (৩) এই head-এ সবুজ PR CI-র প্রমাণে (`green_pr_ci`, যেমন re-run)। live rollup-এ
+    লাল check না থাকা প্রমাণ নয় — bot update-branch-এর নতুন head-এ CI-ই চলেনি। প্রমাণ পড়া না গেলে hold বহাল
+    (fail-closed; author push-এ triage তবুও লেবেল সরায়, তাই আটকে থাকে না)।"""
+    if STATUS_LABELS["ci-failed"] not in labels:
+        return False
+    try:
+        head = _gh(["api", f"repos/Supremeai-bd/{repo}/pulls/{pr_num}", "--jq", ".head.sha"]).strip()
+        green = re.fullmatch(r"[0-9a-f]{40}", head) is not None and green_pr_ci(
+            f"Supremeai-bd/{repo}", int(pr_num), head,
+            api=lambda endpoint, **_: json.loads(_gh(["api", endpoint]) or "null"))
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
+        print(f"::warning::{repo}#{pr_num}: CI evidence unavailable ({type(exc).__name__}) — hold:ci-failed stays",
+              file=sys.stderr)
+        return True
+    if not green:
+        print(f"::notice::{repo}#{pr_num} stays hold:ci-failed — no fix push and no green PR CI on the current head.",
+              file=sys.stderr)
+    return not green
 
 
 def quarantine_conflicting_entries(
@@ -667,6 +722,10 @@ def quarantine_conflicting_entries(
                 entry["status"] = "needs-fix"
                 entry["fix_note"] = AUTO_CI_FIX_NOTE
                 quarantined.append(f"{repo}#{pr_num}")
+        elif st == "open" and _ci_hold_sticky(repo, pr_num, set((pr_labels or {}).get((repo, pr_num), ()))):
+            # বাংলা: fix ছাড়া (bot update-branch-এর নতুন head) hold:ci-failed থেকে rank-এ ফেরা নয়।
+            entry["status"] = "needs-fix"
+            entry["fix_note"] = AUTO_CI_FIX_NOTE
         elif mergeable == "MERGEABLE" and st == "needs-fix":
             note = str(entry.get("fix_note") or "")
             # বাংলা (PR অটোমেশন ধাপ ১/২ — flapping fix): MERGEABLE হলেই release দিয়ে দিলে
@@ -678,13 +737,53 @@ def quarantine_conflicting_entries(
                 released.append(f"{repo}#{pr_num}")
             elif note in {AUTO_CI_FIX_NOTE, AUTO_UNKNOWN_FIX_NOTE}:
                 recovery = _live_ci_recovery_state(repo, pr_num)
-                if recovery == "ready":
+                if recovery == "ready" and not _ci_hold_sticky(repo, pr_num, set((pr_labels or {}).get((repo, pr_num), ()))):
                     entry["status"] = "open"
                     entry.pop("fix_note", None)
                     released.append(f"{repo}#{pr_num}")
                 else:
-                    entry["fix_note"] = AUTO_CI_FIX_NOTE if recovery in {"pending", "failed"} else AUTO_UNKNOWN_FIX_NOTE
+                    entry["fix_note"] = AUTO_CI_FIX_NOTE if recovery in {"pending", "failed", "ready"} else AUTO_UNKNOWN_FIX_NOTE
     return {"quarantined": quarantined, "released": released}
+
+
+def _queue_heads(
+    entries: list[dict[str, Any]],
+    repo: str,
+    pr_labels: dict[tuple[str, int], list[str]] | None,
+    meta_cache: dict[tuple[str, int], tuple[set[str] | None, str, bool]] | None,
+    limit: int,
+) -> tuple[list[dict[str, Any]], bool]:
+    """বাংলা: queue-ক্রমে প্রথম `limit`টি সুস্থ এন্ট্রি (open, hold/conflict/লাল-CI-মুক্ত) + `blocked` পেরোনো হলো কি না।"""
+    heads: list[dict[str, Any]] = []
+    for entry in entries:
+        st = entry.get("status", "open")
+        if st == "blocked":
+            return heads, True
+        if st != "open" or entry["repo"] != repo or entry.get("draft"):
+            continue
+        key = (entry["repo"], int(entry["pr"]))
+        if set((pr_labels or {}).get(key, ())) & HEAD_HOLD_LABELS:
+            continue
+        _, mergeable, ci_failed = _cached_live_meta(key[0], key[1], meta_cache)
+        if ci_failed and _stale_base_only(key[0], key[1]):
+            ci_failed = False
+        if mergeable == "CONFLICTING" or ci_failed:
+            continue
+        heads.append(entry)
+        if len(heads) >= limit:
+            break
+    return heads, False
+
+
+def rank2_head(
+    entries: list[dict[str, Any]],
+    repo: str,
+    pr_labels: dict[tuple[str, int], list[str]] | None = None,
+    meta_cache: dict[tuple[str, int], tuple[set[str] | None, str, bool]] | None = None,
+) -> dict[str, Any] | None:
+    """বাংলা (#2220 ধাপ ৩): সুস্থ Rank-1-এর ঠিক পরের সুস্থ PR — একমাত্র যে আগেভাগে full CI পায়।"""
+    heads, blocked = _queue_heads(entries, repo, pr_labels, meta_cache, 2)
+    return heads[1] if not blocked and len(heads) == 2 else None
 
 
 def effective_head(
@@ -700,21 +799,11 @@ def effective_head(
     queue থামে (None)। live meta না পেলে এন্ট্রি বাদ নয় (শুধু ইতিবাচক প্রমাণে বাদ) — ফলে অজানা
     অবস্থায় head পিছলে নিচের PR-এ যায় না।
     """
-    for entry in entries:
-        st = entry.get("status", "open")
-        if st == "blocked":
-            return None
-        if st != "open" or entry["repo"] != repo or entry.get("draft"):
-            continue
-        key = (entry["repo"], int(entry["pr"]))
-        if set((pr_labels or {}).get(key, ())) & HEAD_HOLD_LABELS:
-            continue
-        _, mergeable, ci_failed = _cached_live_meta(key[0], key[1], meta_cache)
-        if ci_failed and _stale_base_only(key[0], key[1]):
-            ci_failed = False
-        if mergeable == "CONFLICTING" or ci_failed:
-            continue
-        return entry
+    heads, blocked = _queue_heads(entries, repo, pr_labels, meta_cache, 1)
+    if blocked:
+        return None
+    if heads:
+        return heads[0]
     # বাংলা (GAP-11 fix): YAML-এ এন্ট্রি নেই কিন্তু PR-টিতে queue:rank-1 লাবেল আছে →
     # YAML স্টেল হলে এই fallback প্রাথমিক Rank-1 ফেরত দেয়, পুরো queue হাঁটা থামে না।
     if pr_labels:
@@ -737,7 +826,10 @@ def parallel_ci_allowed(
     pr_labels: dict[tuple[str, int], list[str]] | None = None,
     meta_cache: dict[tuple[str, int], tuple[set[str] | None, str, bool]] | None = None,
 ) -> bool:
-    """বাংলা (#2046): Rank-1 নয় কিন্তু নিজে সুস্থ PR আগেভাগে full CI পায়; merge শুধু Rank 1-এ (landing gate)।
+    """বাংলা (#2046 → #2220 ধাপ ৩): শুধু Rank-2 (সুস্থ Rank-1-এর পরের সুস্থ PR) আগেভাগে full CI পায়; merge শুধু Rank 1-এ।
+
+    আগে সব সুস্থ PR পেত — main সরলেই সেগুলো আবার চলত (অপচয়)। Rank-1 merge হলে Rank-2-এর branch update →
+    `base_refresh_reuse.decide()` disjoint দেখলে Heavy/CodeQL-এর প্রমাণ বহাল, শুধু সস্তা gate, তারপর landing।
 
     open, draft নয়, কোনো hold/needs-fix লেবেল নেই, conflict নেই, current head-এ আসল লাল CI নেই;
     queue `blocked` হলে কেউ নয়। অজানা mergeable (GitHub এখনো হিসাব করছে) বাধা নয় — CI-ই ধরবে।
@@ -749,10 +841,8 @@ def parallel_ci_allowed(
         return False
     if set((pr_labels or {}).get((repo, pr_num), ())) & HOLD_LABELS:
         return False
-    _, mergeable, ci_failed = _cached_live_meta(repo, pr_num, meta_cache)
-    if ci_failed and _stale_base_only(repo, pr_num):
-        ci_failed = False
-    return mergeable != "CONFLICTING" and not ci_failed
+    nxt = rank2_head(entries, repo, pr_labels, meta_cache)
+    return bool(nxt) and int(nxt["pr"]) == pr_num
 
 
 def _disjoint_parallel_allowed(
@@ -846,7 +936,7 @@ def drain_follower_prs(
                 stderr=subprocess.DEVNULL,
                 timeout=15,
             )
-            info = json.loads(raw)
+            info = _with_dispatch_jobs(repo, pr_num, json.loads(raw))
         except Exception as exc:
             print(f"::warning::Follower drain যাচাই ব্যর্থ ({repo}#{pr_num}: {exc})", file=sys.stderr)
             continue
@@ -911,7 +1001,8 @@ def wake_waiting_eligible_prs(
     """বাংলা: rank-1-only full CI — নতুন head শুধু হালকা (WAITING) run পেয়েছিল; এখন তাকে জাগাও।
 
     head BEHIND হলে REST update-branch (PAT push → নতুন synchronize → নতুন base-এ full CI), নইলে
-    head SHA-র সর্বশেষ pull_request-event unified run পুরো rerun (live queue-check এবার eligible দেবে)। head-এর কোনো
+    head SHA-র সর্বশেষ PR CI run (`pr_ci_runs`: `PR CI #` dispatch বা পুরনো pull_request run) পুরো rerun (live
+    queue-check এবার eligible দেবে); run-ই না থাকলে PR-mode dispatch। head-এর কোনো
     check চলমান থাকলে বা আগেই full CI পেয়ে থাকলে কিছু নয় (idempotent)। read-only token-এ (PR context)
     দুটোই নীরবে ব্যর্থ হয় — তাই trusted PAT job (queue-advance / main-push auto-update / nightly) চালায়।
     """
@@ -925,7 +1016,7 @@ def wake_waiting_eligible_prs(
              "--json", "headRefOid,isDraft,mergeStateStatus,statusCheckRollup"],
             text=True, stderr=subprocess.DEVNULL, timeout=15,
         )
-        info = json.loads(raw)
+        info = _with_dispatch_jobs(repo, pr_num, json.loads(raw))
         sha = str(info.get("headRefOid") or "")
         checks = [c for c in (info.get("statusCheckRollup") or []) if isinstance(c, dict)]
         if info.get("isDraft") or not sha:
@@ -953,19 +1044,19 @@ def wake_waiting_eligible_prs(
                      "-f", f"expected_head_sha={sha}"],
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
                 )
+                # বাংলা (#2236 শিক্ষা): bot push-এ synchronize CI আসে না (action_required) — নতুন head-এ নিজেই dispatch।
+                after = dispatch_after_update(f"Supremeai-bd/{repo}", pr_num, sha, api=_owner_api(), sleep=time.sleep)
+                print(f"::notice::Auto-wake: Rank-1 PR {repo}#{pr_num} update-এর পর CI: {after}")
             print(f"::notice::Auto-wake: Rank-1 PR {repo}#{pr_num} main-এর সাথে update — নতুন base-এ full CI চলবে।")
             return [pr_num]
-        # বাংলা: শুধু pull_request-event run land করে (verify-pr/ai-evaluate `event_name == 'pull_request'`)।
-        # আগে event-নির্বিশেষে runs[0] rerun ও শেষে workflow_dispatch হতো — dispatch run কখনো merge করে না,
-        # আর সেটিই পরে runs[0] হয়ে প্রতিটি wake-কে নিষ্ফল rerun-এ আটকাত (#2024)। তাই dispatch কখনো নয়।
-        runs_raw = _gh(["api", f"repos/Supremeai-bd/{repo}/actions/workflows/unified-pipeline.yml/runs"
-                        f"?head_sha={sha}&event=pull_request&per_page=5"])
-        runs = json.loads(runs_raw).get("workflow_runs") or []
+        # বাংলা (#2220 ধাপ ৪খ): PR CI = PR-mode dispatch run (`PR CI #<n>`) বা পুরনো pull_request run — একই সংজ্ঞা
+        # (`pr_ci_runs`)। head-এ run-ই না থাকলে (non-Rank-1 আর WAITING run পায় না) এখন সরাসরি dispatch।
+        runs = pr_runs(json.loads(_gh(["api", runs_path(f"Supremeai-bd/{repo}", head_sha=sha)])), pr_num, sha)
         run_id = runs[0].get("id") if runs else None
         if not run_id:
-            print(f"::warning::Auto-wake: Rank-1 PR {repo}#{pr_num} head-এ pull_request CI run নেই — dispatch "
-                  "run land করতে পারে না; নতুন commit বা PR reopen দরকার।", file=sys.stderr)
-            return []
+            action = dispatch_pr_ci(f"Supremeai-bd/{repo}", pr_num, api=_owner_api(), expected_head=sha, dry=dry)
+            print(f"::notice::Auto-wake: Rank-1 PR {repo}#{pr_num} head-এ CI run নেই — {action}।")
+            return [pr_num] if action in {"dispatched", "dry:dispatch"} else []
         try:
             if not dry:
                 subprocess.check_call(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
@@ -1107,11 +1198,17 @@ def recover_stale_ci(repo: str, dry: bool = False) -> int:
 PUSH_HOLD_LABELS = ("queue:needs-fix", "hold:ci-failed", "hold:merge-conflict", "hold:fold-conflict")
 
 
-def clear_push_holds(pr: int, repo: str) -> int:
-    """বাংলা: চারটি push-hold axis-এর সব variant মুছা — best-effort, কখনোই fail নয় (আগের `|| true` সমতুল্য)।"""
+#: বাংলা (২০২৬-১২-১২): base-sync push (update-branch) শুধু এই দুই axis পুনর্যাচাই পায় — কোড বদলায়নি।
+CONFLICT_HOLD_LABELS = ("hold:merge-conflict", "hold:fold-conflict")
+
+
+def clear_push_holds(pr: int, repo: str, conflict_only: bool = False) -> int:
+    """বাংলা: চারটি push-hold axis-এর সব variant মুছা — best-effort, কখনোই fail নয় (আগের `|| true` সমতুল্য)।
+
+    `conflict_only` = base-sync push: শুধু conflict axis; `hold:ci-failed`/needs-fix fix ছাড়া সরে না।"""
     repo_full = repo if repo.startswith("Supremeai-bd/") else f"Supremeai-bd/{repo}"
     removed: list[str] = []
-    for name in PUSH_HOLD_LABELS:
+    for name in (CONFLICT_HOLD_LABELS if conflict_only else PUSH_HOLD_LABELS):
         try:
             removed.extend(_remove_all_variants(repo_full, pr, name))
         except Exception as exc:  # বাংলা: একটির API ত্রুটি বাকিদের থামাবে না; exit-0 চুক্তি
@@ -1154,10 +1251,14 @@ def main() -> int:
     # — alias না মুছলে hold চিরতরে থেকে যায়, #2049/#2082 শিক্ষা)।
     parser.add_argument("--clear-recovery-labels", type=int, metavar="PR",
                         help="synchronize-event push-hold মুছা — best-effort exit 0 (#2075)")
+    parser.add_argument("--conflict-only", action="store_true",
+                        help="base-sync push: শুধু conflict hold মুছা (hold:ci-failed থাকে)")
     args = parser.parse_args()
     if args.sync_after_check and args.check_pr is None:
         parser.error("--sync-after-check requires --check-pr")
     if args.clear_recovery_labels is not None:
+        if args.conflict_only:
+            return clear_push_holds(args.clear_recovery_labels, args.repo, conflict_only=True)
         return clear_push_holds(args.clear_recovery_labels, args.repo)
     if args.auto_approve_action_required:
         # বাংলা (#1411): sync-এর আগেই approve — অনুমোদিত run-গুলো এই পাসেই পুনঃচালু হয়।
@@ -1196,7 +1297,7 @@ def main() -> int:
     q_report = quarantine_conflicting_entries(entries, meta_cache, pr_labels)
     if q_report["quarantined"]:
         print(
-            f"::notice::Auto-hold (queue:needs-fix): কনফ্লিক্ট থাকায় হোল্ডে পাঠানো হয়েছে — {', '.join(q_report['quarantined'])}",
+            f"::notice::Auto-hold (hold:merge-conflict / hold:ci-failed): conflict বা লাল CI থাকায় হোল্ডে — {', '.join(q_report['quarantined'])}",
             file=sys.stderr,
         )
     if q_report["released"]:
@@ -1238,6 +1339,10 @@ def main() -> int:
     if args.wake_waiting:
         repo = args.repo.removeprefix("Supremeai-bd/")
         wake_waiting_eligible_prs(entries, repo, dry=dry, pr_labels=pr_labels)
+        # বাংলা (#2220 ধাপ ৩): নতুন Rank-1-এর full CI-র সাথেই Rank-2-এর pre-run (trusted PAT job-এই)।
+        nxt = rank2_head(entries, repo, pr_labels)
+        if nxt:
+            print(f"::notice::Rank-2 pre-run {repo}#{nxt['pr']}: {prerun_rank2(f'Supremeai-bd/{repo}', int(nxt['pr']), dry=dry)}")
         return 0
     verdict = 0
     if args.check_pr is not None:

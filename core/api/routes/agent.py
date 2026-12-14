@@ -29,6 +29,8 @@ Provides:
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
@@ -56,6 +58,15 @@ class AgentTaskRequest(BaseModel):
 class AgentTaskResponse(BaseModel):
     status: str
     result: str
+    # বাংলা মন্তব্য (#2165): পুরনো status/result অক্ষুণ্ণ; রসিদ যোগ করা হচ্ছে।
+    receipts: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Per-step capability receipts (agent-capability-receipts contract).",
+    )
+    capability_status: str | None = Field(
+        default=None,
+        description="Aggregate of the receipts; null when the runner reported none.",
+    )
 
 
 def _render_plan(plan: dict) -> str:
@@ -77,10 +88,20 @@ def _execution_response(task_id: str, exec_res: dict) -> AgentTaskResponse:
     """
     succeeded = exec_res.get("success") is True
     status = exec_res.get("status") or ("success" if succeeded else "failed")
+    # বাংলা মন্তব্য (#2165): রানার রসিদ দিলে তা যাচাই করে পাস করা হয়; না দিলে খালি তালিকা।
+    from core.agents.framework.capability_receipts import aggregate_status
+
+    receipts = list(exec_res.get("receipts") or [])
+    capability_status = (
+        aggregate_status(receipts) if receipts else exec_res.get("capability_status")
+    )
     if status == "success" and succeeded:
         output = exec_res.get("output")
         return AgentTaskResponse(
-            status="success", result=str(output) if output else f"Task {task_id} completed."
+            status="success",
+            result=str(output) if output else f"Task {task_id} completed.",
+            receipts=receipts,
+            capability_status=capability_status,
         )
     if status == "unsupported":
         steps = ", ".join(exec_res.get("unsupported_steps") or []) or "unknown"
@@ -90,10 +111,17 @@ def _execution_response(task_id: str, exec_res: dict) -> AgentTaskResponse:
                 f"Task {task_id} was NOT executed: no executor is wired for step(s): {steps}.\n"
                 + _render_plan(exec_res.get("plan") or {})
             ),
+            receipts=receipts,
+            capability_status=capability_status,
         )
     errors = [str(e) for e in exec_res.get("errors") or [] if e]
     detail = "; ".join(errors)[:500] if errors else "no step reported a result"
-    return AgentTaskResponse(status="failed", result=f"Task {task_id} failed: {detail}")
+    return AgentTaskResponse(
+        status="failed",
+        result=f"Task {task_id} failed: {detail}",
+        receipts=receipts,
+        capability_status=capability_status,
+    )
 
 
 @router.post("/execute", response_model=AgentTaskResponse)
@@ -125,6 +153,7 @@ async def execute_agent_task(
         from fastapi.concurrency import run_in_threadpool
 
         from brain.autonomous_agent import AutonomousAgent
+        from core.agents.framework.capability_receipts import aggregate_status, make_receipt
 
         agent = AutonomousAgent(name=f"agent-route-{payload.task_id}")
 
@@ -132,7 +161,24 @@ async def execute_agent_task(
             # ERR-H08: the field used to be declared-but-never-read; plan-only
             # mode is now real — nothing is executed when auto_execute=false.
             plan = await run_in_threadpool(agent.plan, payload.prompt)
-            return AgentTaskResponse(status="planned", result=_render_plan(plan))
+            # বাংলা মন্তব্য (#2165): plan-only-তে প্রতিটি ধাপ শুধু অনুরোধ — কিছুই চলেনি,
+            # তাই রসিদ `queued` (stage `requested`); কখনো `completed` নয়।
+            planned_receipts = [
+                make_receipt(
+                    str(step),
+                    "queued",
+                    executor="core",
+                    stage="requested",
+                    detail="plan-only mode (auto_execute=false): step was not executed",
+                )
+                for step in (plan.get("steps") or [])
+            ]
+            return AgentTaskResponse(
+                status="planned",
+                result=_render_plan(plan),
+                receipts=planned_receipts,
+                capability_status=aggregate_status(planned_receipts),
+            )
 
         # ERR-H08: AutonomousAgent.execute is fully synchronous (plan + step
         # runner). Calling it inline blocked the event loop for the entire

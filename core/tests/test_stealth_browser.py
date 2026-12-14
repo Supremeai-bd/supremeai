@@ -68,6 +68,8 @@ def test_browser_agent_module_imports_stealth():
 
     import services.scraper.browser_agent as ba
 
-    src = inspect.getsource(ba)
+    # বাংলা মন্তব্য (#2226 D2): core copy এখন re-export shim — তাই মডিউল নয়,
+    # class-এর নিজের source (defining module থেকে) পড়ি; আচরণ-অ্যাসার্ট অপরিবর্তিত।
+    src = inspect.getsource(ba.BrowserAgent)
     assert "apply_stealth_fingerprint" in src
     assert src.count("apply_stealth_fingerprint") >= 2  # 2 call sites (navigate + recipe)

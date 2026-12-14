@@ -34,17 +34,21 @@ BUDGETS: dict[str, int] = {
     # requires the ceiling to follow it down.
     # 3323 -> 1971: 11 route groups moved verbatim into gateway/service/*_routes.py
     # (APIRouter, included at the original position; app names read via route_seam).
-    "gateway/service/app.py": 1970,
-    # The engine's new home, budgeted from day one. Still a hotspot, so it gets
-    # a ceiling rather than a free pass: it may not grow past the size it was
-    # extracted at.
-    "gateway/service/chat_completion.py": 1815,
+    # 1970 -> 1935: 2026-12-14 audit (#2265 nightly red) — মাপা লাইন 1935; shrink-only
+    # ratchet অনুযায়ী ceiling নামল (#2202/#2271-পরবর্তী আসল আকার)।
+    "gateway/service/app.py": 1935,
+    # বাংলা: Batch 5-এ engine-এর নতুন বাসা ছিল flat `chat_completion.py` (1815) — কিন্তু
+    # #2202 (E1) সেটিকে `gateway/service/chat_completion/` প্যাকেজে ছড়িয়ে দিলে পুরোনো
+    # entry dead হয়ে গিয়েছিল (নিচের টেস্ট লাল)। dead entry hard-cut (Rule 12); প্যাকেজের
+    # আসল hotspot `core.py` এখন ল্যান্ডেড-সাইজ 1118 থেকে budgeted (ratchet, বাড়লে fail)।
+    "gateway/service/chat_completion/core.py": 1118,
     # 3342 -> 44: the 3,276-line metadata table moved out. The shrink-only
     # ratchet requires the ceiling to follow it down exactly.
-    "core/config_classification.py": 44,
+    # #2199: config family moved to core/configuration/ (paths follow, ceilings same)
+    "core/configuration/config_classification.py": 44,
     # The table's new home, budgeted from day one so it cannot grow back into
     # the module it was extracted from.
-    "core/config_specs_data.py": 70,
+    "core/configuration/config_specs_data.py": 70,
     # #1919 frontend_compat স্প্লিটের পর বাজেটও নেমেছে (2278 → 1641 — ratchet);
     # edge-shadowed জাল control-plane স্টাব মোছার পর আবার নামল (1641 → 1336)।
     # #2079 (D2 split): ১১টি domain router gateway/service/compat/*-এ গেল;

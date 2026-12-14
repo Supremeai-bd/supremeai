@@ -333,7 +333,7 @@ def get_cache() -> QueryCache:
         _global_cache = QueryCache(redis_url=redis_url, enabled=enabled)
     warnings.warn(
         "core.cache.query_cache প্রোডাকশনে ব্যবহার-বিরত (0 consumer, #1487) — "
-        "core.intelligent_cache.get_cache() ব্যবহার করুন",
+        "core.cache.intelligent_cache.get_cache() ব্যবহার করুন",
         DeprecationWarning,
         stacklevel=2,
     )

@@ -161,7 +161,7 @@ def test_fetch_page_still_fetches_when_feed_down(feeds_down, monkeypatch):
     """
     from core.services.scraper import web_scraper as ws
 
-    monkeypatch.setattr(ws, "_is_safe_to_fetch", lambda _url: True)
+    monkeypatch.setattr("browser.web_scraper._is_safe_to_fetch", lambda _url: True)
     captured: dict = {}
 
     class _FakeResp:

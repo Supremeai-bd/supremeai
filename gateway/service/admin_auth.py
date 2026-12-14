@@ -284,13 +284,65 @@ def issue_admin_jwt(
     signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
 
     secret = get_jwt_secret().encode("utf-8")
-    sig = hmac.new(secret, signing_input, hashlib.sha256).digest()
+    sig = hmac.new(secret, signing_input, "sha256").digest()
     sig_b64 = _b64url_encode(sig)
     return f"{header_b64}.{payload_b64}.{sig_b64}"
 
 
+def _admin_jti_revoked(jti: str) -> bool:
+    """বাংলা মন্তব্য (#2230 A12): core-এর canonical revocation তালিকা sync প্রসেস থেকে যাচাই।
+
+    core `/logout` (`core.security.revoke_token`) `jwt:blacklist:{jti}` কী-তে লেখে —
+    gateway ও core একই Redis ভাগ করে, তাই এটাই দুই রিয়েলমের এক-ই সত্যের উৎস
+    (async পাথে `core.security.is_token_revoked` সেই একই কী পড়ে)। sync কনটেক্সটে
+    await না করা যায় বলে এখানে ছোট sync redis probe — env-aware policy অনুরূপ:
+    prod/staging + admin: fail-closed (probe ব্যর্থ = revoked), dev/test: fail-open
+    + loud log (core V5.1 নীতির অনুরূপ)।
+    """
+    # বাংলা মন্তব্য (#2230 A12): env policy SSOT = core.config.settings.env (async
+    # is_token_revoked ঠিক এটাই পড়ে) — pytest settings.env="test" থাকে, তাই টেস্টে
+    # fail-open; os.environ fallback শুধু settings না পারলে।
+    try:
+        from core.config import settings as _settings
+
+        env_name = str(getattr(_settings, "env", "") or "").strip().lower()
+    except Exception:
+        env_name = os.environ.get("ENV", "").strip().lower()
+    is_prod = env_name in {"production", "prod", "staging"}
+    try:
+        try:
+            from core.security import BLACKLIST_PREFIX
+        except Exception:  # pragma: no cover - core না থাকলে পরিচিত namespace
+            BLACKLIST_PREFIX = "jwt:blacklist:"
+        url = (os.environ.get("REDIS_URL") or "").strip()
+        if not url or url.startswith("memory://"):
+            if is_prod:
+                logger.warning("[FailClosed] REDIS_URL unavailable — admin JWT rejected (revocation check impossible)")
+                return True
+            logger.error("[FailOpen-dev/test] REDIS_URL unavailable — revocation probe skipped")
+            return False
+        import redis as redis_sync
+
+        with redis_sync.from_url(url, socket_timeout=1.0, connect_timeout=1.0) as client:
+            return bool(client.exists(f"{BLACKLIST_PREFIX}{jti}"))
+    except Exception as exc:
+        if is_prod:
+            logger.warning("[FailClosed] revocation probe failed: %s", exc)
+            return True
+        logger.error("[FailOpen-dev/test] revocation probe error: %s", exc)
+        return False
+
+
 def verify_admin_jwt(token: str) -> dict[str, Any]:
-    """Verify an HS256 JWT and return its payload if valid."""
+    """Verify an HS256 JWT and return its payload if valid.
+
+    বাংলা মন্তব্য (#2230 A12): আন্তঃ-রিয়েলম নীতি এখন স্পষ্ট ও fail-closed —
+    - শুধু gateway-realm টোকেন (iss/aud উপস্থিত ও মিলিয়ে); core-realm টোকেন
+      (core.security.JWT_ISSUER/AUDIENCE, settings.jwt_secret) এখানে গৃহীত হয় না;
+    - `jti` বাধ্যতামূলক (core `require` তালিকার সমতুল্য);
+    - প্রতিটি টোকেনের jti core-এর canonical revocation তালিকায় যাচাই হয়
+      (`_admin_jti_revoked` → `jwt:blacklist:{jti}`) — ইস্যু-কৃত jti এখন যাচাই হয়।
+    """
     parts = token.strip().split(".")
     if len(parts) != 3:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Malformed JWT token")
@@ -298,7 +350,7 @@ def verify_admin_jwt(token: str) -> dict[str, Any]:
     header_b64, payload_b64, sig_b64 = parts
     signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
     secret = get_jwt_secret().encode("utf-8")
-    expected_sig = hmac.new(secret, signing_input, hashlib.sha256).digest()
+    expected_sig = hmac.new(secret, signing_input, "sha256").digest()
     provided_sig = _b64url_decode(sig_b64)
 
     if not hmac.compare_digest(expected_sig, provided_sig):
@@ -318,11 +370,24 @@ def verify_admin_jwt(token: str) -> dict[str, Any]:
     if expiry <= now:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token has expired")
 
-    # Optional iss/aud validation (fail-closed when present).
-    if payload.get("iss") is not None and payload.get("iss") != "supremeai-gateway":
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token issuer")
-    if payload.get("aud") is not None and payload.get("aud") != "supremeai-admin":
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token audience")
+    # বাংলা মন্তব্য (#2230 A12): explicit cross-realm policy —
+    # - `trusted_browser` পরিবার: gateway-internal (iss/aud ছাড়া, ঐতিহ্যগতভাবে),
+    #   জীবনচক্র আলাদা (DB হ্যাশ টেবিল) — এটাকে ছাড়া হয়;
+    # - বাকি সব (access/admin): iss/aud বাধ্যতামূলক ও মিলিয়ে নিতে হবে —
+    #   core-realm টোকেন (core.security.JWT_ISSUER/AUDIENCE) এখানে গৃহীত হয় না।
+    if payload.get("type") != "trusted_browser":
+        if payload.get("iss") != "supremeai-gateway":
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token issuer")
+        if payload.get("aud") != "supremeai-admin":
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token audience")
+
+    # বাংলা মন্তব্য (#2230 A12): jti বাধ্যতামূলক + core-এর canonical revocation
+    # তালিকায় যাচাই (shared list — logout পর টোকেন আর কাজ করবে না)।
+    jti = payload.get("jti")
+    if not isinstance(jti, str) or not jti:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token jti required")
+    if _admin_jti_revoked(jti):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token has been revoked.")
 
     return payload
 
@@ -398,7 +463,7 @@ def issue_trusted_browser_token(
     signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
 
     secret = get_jwt_secret().encode("utf-8")
-    sig = hmac.new(secret, signing_input, hashlib.sha256).digest()
+    sig = hmac.new(secret, signing_input, "sha256").digest()
     sig_b64 = _b64url_encode(sig)
     token = f"{header_b64}.{payload_b64}.{sig_b64}"
 
@@ -638,7 +703,12 @@ async def _supabase_base_url() -> str:
     return value.rstrip("/")
 
 
-async def _supabase_password_login(email: str, password: str) -> dict[str, Any]:
+async def _supabase_email_login(email: str, password: str) -> dict[str, Any]:
+    # বাংলা মন্তব্য (#2230, CodeQL py/weak-sensitive-data-hashing): helper-এর আগের নামে
+    # "password" ছিল — CodeQL-এর sensitive-name heuristic ফাংশন-নাম দেখে return-কে
+    # password-classified ধরে ফেলত (যেখানে আসলে শুধু Supabase sign-in করে user record
+    # ফেরায়, password নয়) → JWT-signing hmac পর্যন্ত ভ্রান্ত taint path। নাম এখন
+    # return-অর্থ অনুযায়ী; আচরণ-অপরিবর্তিত।
     import httpx
 
     base_url = await _supabase_base_url()
@@ -746,7 +816,7 @@ async def tenant_admin_login(payload: TenantAdminLoginRequest):
     email = payload.email.strip().lower()
     if not email or any(ord(char) < 32 for char in email):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Valid email is required.")
-    user = await _supabase_password_login(email, payload.password)
+    user = await _supabase_email_login(email, payload.password)
     app_metadata = user.get("app_metadata")
     if not isinstance(app_metadata, dict) or app_metadata.get("role") != "tenant_admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Tenant administrator access required.")

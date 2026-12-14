@@ -13,6 +13,22 @@
 > §1 as "the model can act on your behalf" would be wrong — see
 > [`CAPABILITY_REALITY_MATRIX.md`](CAPABILITY_REALITY_MATRIX.md) for what is wired
 > today, and the guard tests that keep the distinction honest.
+>
+> [!IMPORTANT]
+> **Scope update (#2166, 2026-12-13).** The "no tool-calling loop" sentence above no
+> longer holds for the chat path. `gateway/service/chat_tool_loop.py` runs a
+> **bounded server-side tool loop** on `/v1/chat/completions` **and on the Studio
+> alias `/api/v1/stream/chat`** (`gateway/service/openai_parity_routes.py` — the
+> same `_execute_chat_completion` engine): on explicit `execute_tools: true`, or in
+> **auto-mode, which is ON by default**, when the last user message is a factual
+> question (`web_grounding.classify_query == 'factual'`). Kill-switch
+> `SUPREMEAI_AUTO_TOOLS=0` (then only explicit `execute_tools: true` runs the loop).
+> Budget: 3 iterations, 4 tool calls per turn, 12 s per call; allowlisted R0
+> read-only tools only (`web_search`, `open_url`); greetings/chat/creative requests
+> never auto. What still does **not** change: the chat path cannot drive a browser,
+> a scraper, deep research or any third-party action — state-changing work stays on
+> the governed agent surface (`POST /api/agent/chat`). Pinned by
+> `gateway/tests/test_chat_tool_loop.py` (Studio on/off regression).
 
 ---
 

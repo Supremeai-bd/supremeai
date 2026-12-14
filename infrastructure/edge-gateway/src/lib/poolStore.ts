@@ -9,6 +9,7 @@
  */
 
 import { POOL_PROVIDER_MANIFESTS } from './poolProvidersManifest';
+import { fetchWithTimeout, buildSupabaseEdgeHeaders } from './edgeRuntime';
 
 export const POOL_MAX_ACTIVE_KEYS = 10;
 export const POOL_DAILY_SUBMISSION_CAP = 5;
@@ -180,16 +181,13 @@ export async function validatePoolKeyUpstream(
   const build = PROVIDER_PROBE_URLS[provider];
   if (!build) return true;
   const { url, headers } = build(rawKey.trim());
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetchImpl(url, { method: 'GET', headers, signal: controller.signal });
+    // বাংলা মন্তব্য (#2226 B1): SSOT fetchWithTimeout।
+    const res = await fetchWithTimeout(url, { method: 'GET', headers }, timeoutMs, fetchImpl);
     return res.status === 200;
   } catch (err) {
     console.warn('[edge-gateway] pool key verify failed:', err);
     return false;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -217,9 +215,10 @@ export class PoolStore {
 
   private async rest(path: string, init: RequestInit = {}): Promise<Response> {
     const headers = new Headers(init.headers);
-    headers.set('apikey', this.cfg.serviceKey);
-    headers.set('Authorization', `Bearer ${this.cfg.serviceKey}`);
-    if (!headers.has('Content-Type') && init.body) headers.set('Content-Type', 'application/json');
+    // বাংলা মন্তব্য (#2230 A5): apikey/Authorization এখন একক helper থেকে; কলারের Prefer অক্ষুণ্ণ।
+    for (const [name, value] of Object.entries(buildSupabaseEdgeHeaders(this.cfg.serviceKey))) {
+      headers.set(name, value);
+    }
     return this.fetchImpl(`${this.cfg.supabaseUrl}/rest/v1/${path}`, { ...init, headers });
   }
 

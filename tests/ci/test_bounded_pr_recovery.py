@@ -200,3 +200,14 @@ def test_rank1_cancelled_draft_not_woken_and_reason_is_recorded() -> None:
     assert plan_recovery([draft], max_reruns_per_sha=1, max_batch=5)["reruns"] == []
     plan = plan_recovery([_rank1(51, "cancelled")], max_reruns_per_sha=1, max_batch=5)
     assert plan["reruns"][0]["reason"] == "rank1_cancelled"  # বাংলা: কমেন্টে "cancelled" লেখা হয়, "failed" নয়
+
+
+def test_rank1_fail_fast_cancelled_run_with_real_failure_not_woken() -> None:
+    # বাংলা (#2197 follow-up): fail-fast `gh run cancel` আসল লাল run-কেও `cancelled` করে। সেখানে একটা job
+    # `failure` — একই SHA-র rerun আবার লাল হবে, তাই সীমিত rerun নষ্ট নয়; সত্যিকারের বাধাপ্রাপ্ত run জাগে।
+    pr = _rank1(52, "cancelled")
+    pr["latest_run"]["failed_jobs"] = ["Tier 1: Cheap fatal syntax & workflow checks"]
+    assert plan_recovery([pr], max_reruns_per_sha=1, max_batch=5)["reruns"] == []
+    clean = _rank1(53, "cancelled")
+    clean["latest_run"]["failed_jobs"] = []
+    assert [r["number"] for r in plan_recovery([clean], max_reruns_per_sha=1, max_batch=5)["reruns"]] == [53]

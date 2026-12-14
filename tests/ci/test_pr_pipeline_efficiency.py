@@ -55,7 +55,7 @@ def test_guardian_and_fatal_are_parallel_before_expensive_jobs():
 def test_semantic_review_is_early_trusted_and_not_duplicated():
     early = JOBS["guardian-preflight"]
     checkout = early["steps"][0]
-    assert checkout["with"]["ref"] == "${{ github.event.pull_request.base.sha }}"
+    assert checkout["with"]["ref"] == "${{ needs.resolve-execution-tier.outputs.pr_base_sha }}"
     assert checkout["with"]["persist-credentials"] is False
     assert all(value == "read" for value in early["permissions"].values())
     names = [s.get("name", "") for s in early["steps"]]
@@ -69,6 +69,9 @@ def test_semantic_review_is_early_trusted_and_not_duplicated():
     assert "verify_decision_records.py --pr" not in commands("runtime-readiness")
     assert "guardian-preflight" in JOBS["cancel-on-tier1-fail"]["needs"]
     assert "gh run cancel" in commands("cancel-on-tier1-fail")
+    # বাংলা (#2197 follow-up): WAITING রানে বাতিল করার মতো কিছু চলে না — fail-fast শুধু Rank-1 রানে।
+    assert "resolve-execution-tier" in JOBS["cancel-on-tier1-fail"]["needs"]
+    assert "queue_eligible == 'true'" in JOBS["cancel-on-tier1-fail"]["if"]
 
 
 def test_codeql_is_mandatory_in_aggregate_and_landing_policy():
@@ -300,9 +303,18 @@ if '--check-pr' in args:
         if eligible == "false": assert "WAITING — not verified" in summary.read_text()
     assert "outputs.queue_eligible == 'true'" in JOBS["guardian-preflight"]["if"]
     # বাংলা (governance fix A): সস্তা fatal-gate প্রতিটি PR-এ চলে; ভারী job-গুলো guardian-এর মাধ্যমে Rank-1-এ বাঁধা।
-    assert "if" not in JOBS["fatal-gate"]
+    # বাংলা (#2220): একমাত্র `if` = verified-tree main push-এ skip; PR-এ (WAITING-সহ) সবসময় চলে।
+    assert JOBS["fatal-gate"].get("if", "github.event_name != 'push'").startswith("github.event_name != 'push' ||")
     for name in ("fast-gate", "runtime-readiness", "codeql", "edge-gateway-gate", "syntax-and-governance-gate"):
-        assert "guardian-preflight" in JOBS[name]["needs"] and "always()" not in str(JOBS[name].get("if", "")), name
+        needs = JOBS[name]["needs"]
+        ifs = str(JOBS[name].get("if", ""))
+        assert "guardian-preflight" in needs, name
+        # বাংলা (recovery deadlock fix): always() থাকলে guardian-preflight+fatal-gate result স্পষ্ট চেক বাধ্যতামূলক
+        # (skipped-need propagation এড়াতে always() লাগে, কিন্তু gate-bypass নয়)।
+        if "always()" in ifs:
+            assert "needs.guardian-preflight.result" in ifs, name
+            assert "needs.fatal-gate.result" in ifs, name
+            assert "!cancelled()" in ifs, name
     assert "outputs.queue_eligible != 'false'" in JOBS["verify-pr"]["if"]
     assert "needs.verify-pr.result == 'success'" in JOBS["ai-evaluate-and-approve"]["if"]
 
@@ -502,8 +514,11 @@ def test_main_push_ignores_housekeeping_but_keeps_governance_and_mirror():
     assert triggers["push"]["paths"] == [
         "**", "!**/*.md", "!config/pr_pipeline_queue.yaml", "!scripts/ops/_INDEX.md",
         "**/AGENTS.md", ".github/**", "public-mirror/**"]
-    assert "paths" not in triggers["pull_request"]
-    assert "paths-ignore" not in triggers["pull_request"]
+    # বাংলা (#2220 ধাপ ৪খ): PR coverage = PR-mode dispatch (path filter অসম্ভব) + dispatcher-এর PR event-এ filter নেই
+    assert "pull_request" not in triggers and {"pr_number", "pr_head_sha"} <= set(triggers["workflow_dispatch"]["inputs"])
+    events = yaml.safe_load((WORKFLOW.parent / "pr-queue-events.yml").read_text())
+    pr_trigger = events.get("on", events.get(True))["pull_request"]
+    assert "paths" not in pr_trigger and "paths-ignore" not in pr_trigger and "synchronize" in pr_trigger["types"]
     assert triggers["repository_dispatch"]["types"] == ["public-main-push"]
 
 
@@ -629,7 +644,7 @@ def test_stale_base_refresh_lives_in_trusted_main_push_not_pr_context():
 def test_waiting_pr_run_is_triage_only():
     """বাংলা (shortest WAITING run): Rank-1 নয় এমন PR-এ শুধু preflight triage (conflict + admin) চলে।
     preflight ছাড়া কোনো root job (needs নেই) PR-এ চলতে পারবে না; আগে WAITING run-এ cleanup×2,
-    drift check ও warning summary মিলে ৫টি job চলত — এখন ওই ৩টি job queue_eligible-এ বাঁধা।"""
+    drift check ও warning summary মিলে ৫টি job চলত — এখন housekeeping/warning/SLE PR-এ মূলত main-only।"""
     gate = "needs.resolve-execution-tier.outputs.queue_eligible == 'true'"
     roots = [name for name, job in JOBS.items() if not job.get("needs")]
     for name in roots:
@@ -637,12 +652,22 @@ def test_waiting_pr_run_is_triage_only():
         if name == "resolve-execution-tier":
             continue
         assert cond and "pull_request" not in cond, f"{name}: root job WAITING PR run-এ চলতে পারে"
-    for name in ("warning-summary", "sync-deployment-config-check", "cleanup-pipeline-logs"):
-        assert gate in " ".join(str(JOBS[name]["if"]).split()), name
+    for name in ("warning-summary",):
+        cond = " ".join(str(JOBS[name]["if"]).split())
+        # main-only now (PRs already have verification gates); must not run on PRs
+        assert "is_pr != 'true'" in cond, name
         assert "resolve-execution-tier" in JOBS[name]["needs"], name
+    # বাংলা (#2220 ধাপ ০): drift check reusable workflow-এ queue_eligible input-এ বাঁধা (তার ওপর deploy-config path);
+    # cleanup PR-এ আর কখনো নয়। Main-only caller gate also keeps them off PR runs.
+    drift = " ".join(str(JOBS["sync-deployment-config-check"]["if"]).split())
+    assert "queue_eligible == 'true'" in drift and "deploy_config_changed != 'false'" in drift
+    assert "is_pr != 'true'" in drift
+    cleanup_if = " ".join(str(JOBS["cleanup-pipeline-logs"]["if"]).split())
+    assert "pull_request" not in cleanup_if
+    assert "is_pr != 'true'" in cleanup_if
     # বাংলা: main push/nightly-তে preflight-এর ফল নির্বিশেষে cleanup ও drift check চলে
-    assert str(JOBS["cleanup-pipeline-logs"]["if"]).lstrip().startswith("!cancelled()")
-    assert str(JOBS["sync-deployment-config-check"]["if"]).startswith("!cancelled()")
+    assert "refs/heads/main" in cleanup_if and "!cancelled()" in cleanup_if
+    assert "!cancelled()" in drift
 
 
 def test_live_golden_eval_runs_in_nightly_ops():

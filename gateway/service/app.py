@@ -18,10 +18,8 @@ import logging
 import os
 import re
 import socket
-import sys
 import time
 import uuid
-from collections import deque
 from contextlib import suppress
 from datetime import datetime, timezone
 from pathlib import Path
@@ -45,6 +43,7 @@ from .providers.adapters import (
     stream_chat_completion_events,
 )
 from .telegram_webhook import telegram_router
+from .logging_ring import RingBufferLogHandler
 
 # Application module initialization, not OS process creation: a prefork preload
 # shares this timestamp with its workers. Elapsed time uses a monotonic clock.
@@ -291,49 +290,6 @@ from .chat_completion import (  # noqa: E402
 )
 
 
-# ── LiveLogs Ring Buffer (Admin Console Server-Side Log Streaming) ───────────
-
-class RingBufferLogHandler(logging.Handler):
-    """In-memory thread-safe ring buffer capturing recent logs for Admin LiveLogs & SSE."""
-
-    def __init__(self, maxlen: int = 1000):
-        super().__init__()
-        self.buffer: deque = deque(maxlen=maxlen)
-        self.subscribers: set = set()
-
-    def emit(self, record: logging.LogRecord):
-        try:
-            msg = self.format(record)
-            entry = {
-                "id": f"log-{int(record.created * 1000)}-{os.urandom(2).hex()}",
-                "timestamp": datetime.fromtimestamp(record.created, tz=timezone.utc).isoformat(),
-                "time": record.created,
-                "level": record.levelname,
-                "name": record.name,
-                "message": msg,
-            }
-            self.buffer.append(entry)
-
-            # Broadcast to live SSE subscribers
-            if self.subscribers:
-                for q in list(self.subscribers):
-                    try:
-                        q.put_nowait(entry)
-                    except Exception:
-                        self.subscribers.discard(q)
-        except Exception:
-            self.handleError(record)
-
-    def get_logs(self, limit: int = 100, level: Optional[str] = None, search: Optional[str] = None) -> list:
-        items = list(self.buffer)
-        if level:
-            items = [item for item in items if item["level"].upper() == level.upper()]
-        if search:
-            s = search.lower()
-            items = [item for item in items if s in item["message"].lower() or s in item["name"].lower()]
-        return items[-limit:]
-
-
 # বাংলা: engine মডিউলে সরলেও app.py-র নিজের লগিং চালু রাখতে হবে — এই
 # logger-ই ring-buffer handler ধরে, আর app.py-তেই অন্যান্য route লগ করে।
 logger = logging.getLogger("supremeai.gateway")
@@ -478,6 +434,15 @@ _default_cors = [
     "http://127.0.0.1:3000",
     "http://127.0.0.1:5173",
 ]
+# বাংলা মন্তব্য (prod-audit P2): credentialed CORS allowlist-এ localhost entry production-এ
+# থাকা উচিত নয় (malicious-local-server scenario) — regex পথ আগেই env-gated ছিল
+# (_default_cors_regex), explicit list-টাও একই নিয়মে production/staging-এ ফিল্টার করুন।
+_cors_runtime_env_early = os.getenv("ENVIRONMENT", os.getenv("ENV", "production")).strip().lower()
+if _cors_runtime_env_early in {"production", "staging"}:
+    _default_cors = [
+        _origin for _origin in _default_cors
+        if "localhost" not in _origin and "127.0.0.1" not in _origin
+    ]
 _studio_preview = os.getenv("STUDIO_FRONTEND_URL", "").strip()
 if _studio_preview and _studio_preview not in _default_cors:
     _default_cors.append(_studio_preview)

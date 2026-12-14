@@ -33,8 +33,10 @@ class DailyQuotaLimiter:
         }
         # Issue #1703: Redis-down degraded-mode guard — per-process daily
         # counters যাতে quota কখনো অসীম না হয় (আগে নীরব fail-open)।
-        self._fallback_lock = threading.Lock()
-        self._fallback_counts: dict[str, int] = {}
+        # বাংলা মন্তব্য (#2226 C7 L1): counter-যুক্তি এখন core.rate_limiting.DailyCounter-এ।
+        from core.rate_limiting import DailyCounter
+
+        self._fallback_core = DailyCounter()
 
     def _fallback_check(self, user_id: str, limit: int) -> bool:
         """In-memory fallback quota check (issue #1703).
@@ -42,17 +44,9 @@ class DailyQuotaLimiter:
         Redis অনুপলব্ধ হলে per-process daily কাউন্টারে একই লিমিট প্রয়োগ
         হয় — multi-instance ডিপ্লয়ে এটি per-instance সীমা (দুর্বল কিন্তু
         অসীম নয়); single-instance ডিপ্লয়ে সম্পূর্ণ সঠিক।
+        (#2226 C7 L1: যুক্তি core.rate_limiting.DailyCounter-এ।)
         """
-        key = f"{user_id}:{time.strftime('%Y-%m-%d')}"
-        with self._fallback_lock:
-            if len(self._fallback_counts) > 50_000:
-                today = time.strftime("%Y-%m-%d")
-                self._fallback_counts = {
-                    k: v for k, v in self._fallback_counts.items() if k.endswith(f":{today}")
-                }
-            current = self._fallback_counts.get(key, 0) + 1
-            self._fallback_counts[key] = current
-        return current <= limit
+        return self._fallback_core.hit(user_id, limit)
 
     async def get_redis(self):
         if not self._redis:

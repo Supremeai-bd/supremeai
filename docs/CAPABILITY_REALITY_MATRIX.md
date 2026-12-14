@@ -13,8 +13,10 @@ which of them can *do* the thing rather than *talk about* it.
 **The one-line summary (2026-12-07 revision):** SupremeAI is a chat-relay + scraper/browser-
 automation platform **plus a governed ReAct agent loop** (`core.tool_loop` + `AgentChatLoop`):
 the *plain chat relay* (`/v1/chat/completions`) relays client-side `tools`/`tool_calls` in full
-(OpenAI semantics) and — since 2026-12-07 — runs an **opt-in bounded tool loop** (`execute_tools:
-true`) over an allowlisted R0 registry; the governed
+(OpenAI semantics) and — since 2026-12-07 — runs a **bounded tool loop** over an allowlisted R0
+registry: **opt-in** (`execute_tools: true`) **or auto-mode, which is ON by default** for factual
+questions (kill-switch `SUPREMEAI_AUTO_TOOLS=0`); Studio normal chat (`/api/v1/stream/chat`) uses
+the same engine, so it runs the loop too (#2166, 2026-12-13); the governed
 agent surface (`POST /api/agent/chat`, relayed at `/api/v1/agent/chat`, and `/ws/voice`)
 can — inside three gates (flag → registry → MCP policy), with irreversible actions held for
 human approval. See `docs/STATEFUL_ACTIONS_PLAN_2026-11-28.md`.
@@ -25,7 +27,7 @@ human approval. See `docs/STATEFUL_ACTIONS_PLAN_2026-11-28.md`.
 
 | Surface | What really happens | Evidence |
 |---|---|---|
-| **Chat (Studio / OpenAI-compatible)** | `/v1/chat/completions` streams real text through the stealth relay or a configured admin API slot. History persists per user/conversation. Guests and registered users both chat. **Client-side `tools`/`tool_calls` relay in full (OpenAI semantics); opt-in `execute_tools: true` runs a bounded server-side loop over allowlisted R0 tools (`web_search`, `open_url`) — nothing outside the allowlist ever executes (`gateway/service/chat_tool_loop.py`, 2026-12-07).** | `gateway/service/app.py` (`_execute_chat_completion`) |
+| **Chat (Studio / OpenAI-compatible)** | `/v1/chat/completions` streams real text through the stealth relay or a configured admin API slot. History persists per user/conversation. Guests and registered users both chat. **Client-side `tools`/`tool_calls` relay in full (OpenAI semantics); a bounded server-side loop over allowlisted R0 tools (`web_search`, `open_url`) runs on explicit `execute_tools: true` OR in auto-mode — which is ON by default when the last user message is a factual question (`web_grounding.classify_query == 'factual'`); kill-switch `SUPREMEAI_AUTO_TOOLS=0`, greetings/chat/creative never auto. Budget: 3 iterations, 4 calls/turn, 12 s per call. Nothing outside the allowlist ever executes (`gateway/service/chat_tool_loop.py`, 2026-12-07; auto-mode verified for Studio `/api/v1/stream/chat` by #2166, 2026-12-13).** | `gateway/service/app.py` (`_execute_chat_completion`) |
 | **Governed agent loop (API + voice)** | `POST /api/agent/chat` (core) and `/ws/voice` run the governed ReAct loop: OpenAI-style tool calls from `core.agent_tool_specs` executed by `core.tool_loop` behind three gates (flag → registry → MCP policy). Read tools (browser_open/inspect/screenshot) are R0; state-changing (click/fill/execute_python_code) are R2 = HITL approval. Gateway relays at `/api/v1/agent/chat`. Voice frames carry `simulated: False` (pinned by test). | `core/tool_loop.py`, `core/agent_chat_loop.py`, `core/agent_tool_specs.py`, `core/api/routes/websocket_voice.py` |
 | **Contacts resolution (governed tool, T1)** | `contacts_resolve` resolves a person reference (name or relationship alias — `mom` ↔ আম্মু/মা/amu) against the contacts store via a deterministic alias graph + resolver; returns candidates + endpoints + whether a disambiguation choice is needed (LLM never guesses). R1 auto-allow; fleet-flag gated; `@Phone/@Mail/@Inbox` mentions strip deterministically in `AgentChatLoop` and surface as meta hints. | `core/services/contacts/`, `core/tools/agent_tools.py`, `core/mcp_policy.py`, `tests/test_contacts_t1.py` |
 | **Web-grounded answering (chat, automatic)** | Fresh-info questions (BN/Banglish/EN keyword detect) trigger the SSOT `core.search.web_search`; results land ONLY in the untrusted user-role context block; citation rule forbids invented URLs. Fail-open + `SUPREMEAI_WEB_GROUNDING=0` kill-switch. | `gateway/service/web_grounding.py`, `tests/test_web_grounding.py` |
@@ -63,8 +65,9 @@ These endpoints are real; the chat turn cannot reach them.
    (2026-11-25+):** `POST /api/agent/chat` (core) and `/api/v1/agent/chat` (gateway relay) run
    `core.agent_chat_loop.AgentChatLoop` with real tool calls (browser read R0; click/fill R2
    → HITL). The plain relay chat (`/v1/chat/completions`) now has a bounded tool loop too
-   (2026-12-07, opt-in `execute_tools: true`, allowlisted R0 tools only —
-   `gateway/service/chat_tool_loop.py`); anything state-changing stays behind the governed gates.
+   (2026-12-07, allowlisted R0 tools only — `gateway/service/chat_tool_loop.py`):
+   opt-in `execute_tools: true` **or auto-mode (default on for factual questions,
+   `SUPREMEAI_AUTO_TOOLS=0` to disable — #2166, 2026-12-13)**; anything state-changing stays behind the governed gates.
 3. **Voice-driven tasks.** ~~Simulated echo~~ **LIVE (real-router revision, 2026-11-25):** the
    socket routes transcripts through the same governed ReAct loop (`simulated: False`,
    truthful `executed`/`stepsUsed`/`toolCalls` in `response_complete`). Irreversible actions
@@ -89,10 +92,12 @@ These endpoints are real; the chat turn cannot reach them.
 ## 4. What would have to change (in order)
 
 1. ~~A tool-calling loop on the chat path (OpenAI `tools` semantics) with an identity-
-   and allowlist-gated tool registry.~~ **LIVE (2026-12-07, opt-in):**
+   and allowlist-gated tool registry.~~ **LIVE (2026-12-07; auto-mode default on, #2166):**
    `gateway/service/chat_tool_loop.py` — bounded loop (iteration + call budgets),
    allowlisted R0 tools (`web_search`, `open_url`), honest `tool_calls` terminal when
    the budget ends; non-allowlisted tools get a visible refusal result, never execution.
+   Trigger: `execute_tools: true`, or auto-mode for factual questions (kill-switch
+   `SUPREMEAI_AUTO_TOOLS=0`). Studio `/api/v1/stream/chat` shares the engine.
 2. A chat-session ↔ ephemeral page binding that asks for consent before acting.
 3. Credential ergonomics that never echo secrets into a prompt (client-side
    encrypted vault, injected at the transport layer).
@@ -114,7 +119,7 @@ These endpoints are real; the chat turn cannot reach them.
 | `gateway/tests/test_chat_attachments.py` | Attachment contract: magic-byte fail-closed images, budget caps, honest notices, vision-part injection. |
 | `gateway/tests/test_doc_extract.py` | Dependency-free extraction: ok/empty/invalid/unsupported/too_large — scanned PDFs are honest `empty`, never invented text. |
 | `gateway/tests/test_openai_parity_endpoints.py` | `/v1/embeddings` + `/v1/moderations` + `/v1/images/generations` shape/auth/honesty pins on both gateway apps; chat wiring: doc blocks reach the untrusted block, images reach the vision lane, attachments bypass the trivial fast-path. |
-| `gateway/tests/test_chat_tool_loop.py` | Opt-in server tool loop: allowlist refusal, budget-exhausted honest `tool_calls` terminal, `execute_tools` absent = untouched path, SSE wrap, `_tool_iteration` recursion flags. |
+| `gateway/tests/test_chat_tool_loop.py` | Server tool loop: allowlist refusal, budget-exhausted honest `tool_calls` terminal, SSE wrap, `_tool_iteration` recursion flags; **auto-mode default on for factual questions, `SUPREMEAI_AUTO_TOOLS=0` kill-switch, and Studio `/api/v1/stream/chat` on/off behaviour (#2166)** — `execute_tools` absent is NOT an untouched path. |
 | `core/tests/api/test_chat_upload_header_validation.py` | Every upload MIME has a fail-closed signature check (images + documents); spoofed payloads (bad magic, fake zip, NUL/binary text, broken JSON) are rejected. |
 
 When any capability in §3 is implemented, update the row here **and** the guard that

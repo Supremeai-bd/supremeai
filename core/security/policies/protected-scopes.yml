@@ -47,13 +47,6 @@ protected_scopes:
     requires_human_review: true
     invariant_refs: ["SG-04", "SG-09", "SG-11"]
 
-  - path: ".github/scripts/pr_helper/**"
-    description: "PR Helper delta/hunk scripts (bootstrap-trust critical)"
-    risk_class: CRITICAL
-    requires_human_review: true
-    invariant_refs: ["SG-11"]
-    note: "Self-modification of PR Helper logic — auto-merge MUST be disabled"
-
   - path: "docs/security/SECURITY_GUARDIAN.md"
     description: "This constitution itself"
     risk_class: CRITICAL

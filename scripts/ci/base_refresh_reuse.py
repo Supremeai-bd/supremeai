@@ -36,6 +36,11 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 from urllib.parse import quote
 
+try:
+    from pr_ci_runs import pr_runs, runs_path, tested_base as pr_ci_tested_base
+except ImportError:  # pragma: no cover - package import path
+    from .pr_ci_runs import pr_runs, runs_path, tested_base as pr_ci_tested_base
+
 Api = Callable[[str], Any]
 
 VERIFY_JOB = "PR Verification"
@@ -47,14 +52,48 @@ MAX_PR_FILES = 100
 MAX_MAIN_FILES = 150
 MAX_CONTENT_READS = 200
 MAX_RUNS_SCANNED = 10
-#: বাংলা (governance fix C, ২০২৬-১২-০৭): supremeai-public-এর হুবহু কপি — মনোরেপোর কোনো কোড/PR battery এটা চালায়
+#: বাংলা (governance fix C, ২০২৬-১২-১২): supremeai-public-এর হুবহু কপি — মনোরেপোর কোনো কোড/PR battery এটা চালায়
 #: না (পাবলিক রিপোর নিজস্ব CI আগেই যাচাই করেছে)। শুধু এই ফোল্ডার ছোঁয়া PR-এ Heavy battery + CodeQL অর্থহীন খরচ।
 MIRROR_PREFIX = "public-mirror/"
 
-#: বাংলা: Δmain এগুলো ছুঁলে PR-এর পরীক্ষা পুরনো ধরা হয় — dependency/runtime, CI-guard কোড, test infra, config।
+#: বাংলা: Δmain এগুলো ছুঁলে PR-এর পরীক্ষা পুরনো ধরা হয় — dependency/runtime, CI-guard কোড, test infra।
+#: (#2094 C) আগে পুরো `scripts/ci/` আর পুরো `config/` global ছিল; মাপা ডেটায় ৪৫টি main commit-এর
+#: ৩৪টি এই prefix ছুঁত, তাই প্রায় প্রতিটি PR-এ FULL হতো। এখন দুটোই ভেঙে **গেট-কোর** আলাদা করে
+#: চেনা হয় (`is_guard_script` / `is_global_config`), বাকি স্ক্রিপ্ট/config সাধারণ import-graph +
+#: reference নিয়মে বিচার হয়। workflow/action/constitution/codeql, `scripts/lib/` ও test-infra
+#: পুরোটা global-ই থাকে — guard নিজেই এগুলো পড়ে, তাই ওখানে ছাড় নেই।
 SHARED_PREFIXES = (
-    ".github/", "scripts/ci/", "scripts/lib/", "config/", "tests/fixtures/", "tests/data/", "tests/helpers/",
+    ".github/", "scripts/lib/", "tests/fixtures/", "tests/data/", "tests/helpers/",
 )
+
+#: (#2094 C) `scripts/ci/`-এর যে অংশ global থাকবে — **গেট-কোর**।
+#:  * নামেই গেট: `*_guard.py`, `*_guardian.py`, `*_gate.py`, `check_*.py`, `detect_*.py`, `audit_*.py`
+#:    — `guard_inventory.py` শুধু এই নামগুলোই guard হিসেবে গোনে, তাই এটা হাতে-রক্ষিত তালিকা নয়।
+#:  * landing/queue path নিজে: নিচের স্পষ্ট নামগুলো — এগুলো ছাড়া rank/reuse সিদ্ধান্তই চলে না,
+#:    তাই এদের বদল কখনো "disjoint" হতে পারে না।
+_GUARD_SUFFIXES = ("_guard.py", "_guardian.py", "_gate.py")
+_GUARD_PREFIXES = ("check_", "detect_", "audit_")
+_GLOBAL_SCRIPTS_CI = frozenset({
+    "base_refresh_reuse.py",        # এই মুহূর্তের নিয়ম নিজেই (self-referential)
+    "run_all_guards.py",            # গার্ড রোস্টার
+    "gh_transport.py",              # প্রতিটি queue/landing API কলের ট্রান্সপোর্ট
+    "landing_decision_compose.py",  # landing রায়ের কম্পোজিশন
+    "pr_recovery_gate.py",          # recovery-মোডের রায়
+    "tiny_brain_pr_guard.py",       # landing guard (একই `decide()` চালায়)
+})
+
+#: (#2094 C) `config/`-এ global থাকবে শুধু **গার্ড/CI যে config পড়ে**। বাকি config reference-নিয়মে
+#: বিচার হবে (PR-এর লেখায় নাম থাকলে তবেই FULL)। `config/ci/` পুরোটা — সবই কোনো না কোনো
+#: গেট/ব্রাঞ্চ-বাজেটের ইনপুট।
+_GLOBAL_CONFIG_FILES = frozenset({
+    "config/owner_approvers.json",             # approval/owner রায়ের SSOT
+    "config/labels.yml",                       # লেবেল SSOT (label_* guard)
+    "config/pr_pipeline_queue.yaml",           # queue shard/rank বিন্যাস
+    "config/service_registry.yaml",            # deploy/পরিবেশ SSOT
+    "config/openapi_parity_baseline.json",     # openapi parity গেটের baseline
+    "config/openapi_operations_inventory.json",
+})
+_GLOBAL_CONFIG_PREFIXES = ("config/ci/",)
 SHARED_BASENAMES = (
     "requirements*.txt", "requirements*.in", "constraints*.txt", "pyproject.toml", "setup.py", "setup.cfg",
     "poetry.lock", "uv.lock", "Pipfile", "Pipfile.lock", "package.json", "package-lock.json", "pnpm-lock.yaml",
@@ -85,8 +124,28 @@ def _paths(files: Iterable[dict]) -> set[str]:
     return out
 
 
+def is_guard_script(name: str) -> bool:
+    """বাংলা: `scripts/ci`-এর basename কি গেট-কোর? (নামভিত্তিক — হাতে-রক্ষিত তালিকা নয়)।"""
+    return name in _GLOBAL_SCRIPTS_CI or name.endswith(_GUARD_SUFFIXES) or name.startswith(_GUARD_PREFIXES)
+
+
+def is_global_config(path: str) -> bool:
+    """বাংলা: `config/`-এর এই ফাইলটি কি গার্ড/CI নিজেই পড়ে? (তবেই global)।"""
+    return path in _GLOBAL_CONFIG_FILES or path.startswith(_GLOBAL_CONFIG_PREFIXES)
+
+
 def is_shared(path: str) -> bool:
+    """বাংলা: Δmain-এর এই path কি PR-নির্বিশেষে সবাইকে FULL করতে বাধ্য করে?
+
+    (#2094 C) আগে `scripts/ci/` আর `config/` পুরোটা global ছিল — এখন শুধু গেট-কোর
+    (নামভিত্তিক) আর গার্ড-পঠিত config। বাকি সব একই fail-closed পথেই থাকে: overlap,
+    import-graph ও reference নিয়ম হুবহু অপরিবর্তিত — অপ্রমাণিত কিছুই reuse হয় না।
+    """
     name = posixpath.basename(path)
+    if path.startswith("scripts/ci/"):
+        return is_guard_script(name)
+    if path.startswith("config/"):
+        return is_global_config(path)
     return path.startswith(SHARED_PREFIXES) or any(fnmatch.fnmatch(name, pat) for pat in SHARED_BASENAMES)
 
 
@@ -228,9 +287,9 @@ def _fully_verified(jobs: list[dict]) -> bool:
 
 def verified_runs(repo: str, branch: str, head_sha: str, api: Api):
     """বাংলা: একই branch-এর অন্য head-এর সম্পূর্ণ-যাচাইকৃত run, নতুন থেকে পুরনো (সর্বোচ্চ MAX_RUNS_SCANNED)।"""
-    runs = api(f"repos/{repo}/actions/workflows/unified-pipeline.yml/runs?branch={quote(branch, safe='')}"
-               f"&event=pull_request&status=completed&per_page={MAX_RUNS_SCANNED}")
-    for run in (runs.get("workflow_runs") or [])[:MAX_RUNS_SCANNED] if isinstance(runs, dict) else []:
+    # বাংলা (#2220 ধাপ ৪খ): PR CI = dispatch (`PR CI #`) বা পুরনো pull_request run — `pr_ci_runs` সংজ্ঞা
+    runs = api(runs_path(repo, branch=branch, status="completed", per_page=MAX_RUNS_SCANNED))
+    for run in pr_runs(runs)[:MAX_RUNS_SCANNED]:
         if run.get("head_sha") == head_sha or run.get("conclusion") != "success":
             continue
         jobs = api(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100")
@@ -305,18 +364,19 @@ def decide(repo: str, number: int, head_sha: str, base_sha: str, *, api: Api) ->
 
 
 def _tested_base(repo: str, number: int, head_sha: str, api: Api) -> str:
-    """বাংলা: এই head-এর সর্বশেষ সফল `PR Verification` যে base-এর বিপরীতে চলেছিল (run-এর pull_requests থেকে)।"""
-    runs = api(f"repos/{repo}/actions/workflows/unified-pipeline.yml/runs?head_sha={head_sha}"
-               f"&event=pull_request&status=completed&per_page={MAX_RUNS_SCANNED}")
-    for run in (runs.get("workflow_runs") or [])[:MAX_RUNS_SCANNED] if isinstance(runs, dict) else []:
-        if run.get("head_sha") != head_sha:
-            continue
+    """বাংলা: এই head-এর সর্বশেষ সফল `PR Verification` যে base-এর বিপরীতে চলেছিল।
+
+    pull_request run-এ payload-এর `pull_requests`; PR-mode dispatch run-এ সেটা খালি, তাই resolve-tier-এ
+    `pr_run_context`-এর `PR CI context … base=<sha>` notice (merge commit-এর প্রথম parent) — `pr_ci_runs.tested_base`।
+    """
+    runs = api(runs_path(repo, head_sha=head_sha, status="completed", per_page=MAX_RUNS_SCANNED))
+    for run in pr_runs(runs, None, head_sha)[:MAX_RUNS_SCANNED]:  # বাংলা: অন্য PR-এর run = base অজানা, বাদ নয়
         jobs = (api(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100") or {}).get("jobs") or []
         if not any(j.get("name") == VERIFY_JOB and j.get("conclusion") == "success" for j in jobs):
             continue
-        for item in run.get("pull_requests") or []:
-            if int(item.get("number") or 0) == number and (item.get("base") or {}).get("sha"):
-                return str(item["base"]["sha"])
+        base = pr_ci_tested_base(repo, run, jobs, number, api=api)
+        if base:
+            return base
         raise Unproven("tested_base_unknown")  # বাংলা: সবুজ run আছে কিন্তু base অজানা — অনুমান নয়
     raise Unproven("no_verified_run_for_head")
 

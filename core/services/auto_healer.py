@@ -632,7 +632,7 @@ class AutoHealer:
         policy = self.get_retry_policy(source)
         policy.base_delay = min(policy.base_delay * 2, _MAX_BACKOFF_BASE_DELAY)
         try:
-            from core.intelligent_cache import get_cache
+            from core.cache.intelligent_cache import get_cache
 
             get_cache()
             fix_applied = "cache_validated_backoff_armed"

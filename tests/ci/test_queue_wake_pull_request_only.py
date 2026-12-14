@@ -41,14 +41,16 @@ if a[:1] != ['api']:
     log.write('UNEXPECTED ' + ' '.join(a) + '\\n'); sys.exit(1)
 path = a[1]
 if '/actions/workflows/' in path:
-    assert '&event=pull_request&' in path, path
-    print(json.dumps({'workflow_runs': json.loads(os.environ['RUNS'])}))
+    assert 'event=' not in path, path  # বাংলা (#2220 ধাপ ৪খ): client-side `pr_ci_runs` filter
+    runs = [{'event': 'pull_request', 'head_sha': os.environ['HEAD_SHA'], **r} for r in json.loads(os.environ['RUNS'])]
+    print(json.dumps({'workflow_runs': runs}))
 elif path.endswith('/jobs?per_page=100'):
     print(json.dumps({'jobs': json.loads(os.environ['JOBS'])}))
 elif path.endswith('/git/ref/heads/main'):
     print(json.dumps({'object': {'sha': os.environ['MAIN']}}))
 elif '/pulls/' in path:
-    print(json.dumps({'head': {'sha': os.environ['LIVE_HEAD']}, 'base': {'sha': os.environ['BASE']},
+    print(json.dumps({'state': 'open', 'draft': False, 'base': {'sha': os.environ['BASE']},
+                      'head': {'sha': os.environ['LIVE_HEAD'], 'ref': 'feature/x', 'repo': {'full_name': 'fixture/repo'}},
                       'mergeable_state': os.environ['STATE']}))
 else:
     log.write('UNEXPECTED ' + path + '\\n'); sys.exit(1)
@@ -73,7 +75,14 @@ def _run_step(tmp_path, runs, jobs=(), *, base=MAIN, state="clean", live_head=HE
 
 
 @pytest.mark.parametrize("runs,jobs,expected", [
-    ([], [], "WARN"),
+    # বাংলা (#2220 ধাপ ৪খ): non-Rank-1 head আর WAITING run পায় না — Rank-1 label-এর মুহূর্তেই PR-mode dispatch
+    ([], [], ["POST repos/fixture/repo/actions/workflows/unified-pipeline.yml/dispatches"]),
+    # বাংলা: PR-mode dispatch run (`PR CI #9 · <head>`) — pull_request run-এর মতোই land করে
+    ([{"id": 55, "event": "workflow_dispatch", "display_title": f"PR CI #9 · {HEAD}", "status": "completed",
+       "conclusion": "success"}], GREEN, ["POST repos/fixture/repo/actions/jobs/72/rerun"]),
+    # বাংলা: হাতে-চালানো (PR CI নামহীন) dispatch run PR CI নয় → dispatch
+    ([{"id": 56, "event": "workflow_dispatch", "display_title": "manual", "status": "completed",
+       "conclusion": "success"}], GREEN, ["POST repos/fixture/repo/actions/workflows/unified-pipeline.yml/dispatches"]),
     # বাংলা: একই head-এ full CI সবুজ → পুরো run নয়, শুধু landing job (+dependents)
     ([{"id": 51, "status": "completed", "conclusion": "success"}], GREEN,
      ["POST repos/fixture/repo/actions/jobs/72/rerun"]),
@@ -89,11 +98,8 @@ def _run_step(tmp_path, runs, jobs=(), *, base=MAIN, state="clean", live_head=HE
      [GREEN[0], dict(GREEN[1], conclusion="failure")], []),
 ])
 def test_labeled_waker_only_touches_pull_request_runs_and_prefers_landing_only(tmp_path, runs, jobs, expected):
-    calls, out = _run_step(tmp_path, runs, jobs)
-    if expected == "WARN":
-        assert calls == [] and "cannot land" in out
-    else:
-        assert calls == expected
+    calls, _ = _run_step(tmp_path, runs, jobs)
+    assert calls == expected
 
 
 @pytest.mark.parametrize("base,state", [("o" * 40, "clean"), (MAIN, "behind")])

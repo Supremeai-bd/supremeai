@@ -47,6 +47,9 @@ GUARDS: list[list[str]] = [
     # to the registration-PR author's pre-push step (#3483 literal rule).
     ["python", "scripts/ci/radar_pointer_pin_guard.py", "--self-test"],
     ["python", "scripts/ci/closure_live_state_gate.py", "--self-test"],
+    # Issue lifecycle reconciler (#2119): read-only diagnostic, --self-test only
+    # (live reconciliation reads issue/PR state and is operator-run, not a merge gate).
+    ["python", "scripts/ci/issue_lifecycle_reconciliation.py", "--self-test"],
     ["python", "scripts/ci/license_ssot_guard.py", "--check"],
     # Issue #996 P0.2/P0.3: pre-push changed-file guards carry --self-test so
     # the roster proves their mechanics; the live --files invocations run in
@@ -302,6 +305,10 @@ GUARDS: list[list[str]] = [
     # silently degraded feature, never an error. The baseline ratchets the
     # current inventory; any NEW offender fails.
     ["python", "scripts/ci/import_namespace_guard.py", "--check"],
+    # বাংলা (#2226 A3 · #2230 P1): CI parity-twin গার্ডের প্রাইভেট পার্শ্ব — exact-twin
+    # ঘোষিত digest-এর সাথে মিলতে হবে; directional-twin-এর ইচ্ছাকৃত পার্থক্য
+    # config/ci/ci-parity-twins.private.json sidecar-এ রেকর্ডড (drift = লাল)।
+    ["python", "scripts/ci/verify_ci_parity_twins.py"],
     # EPIC PY-R1 (#2180) / ধাপ a (#2181): বিন্যাসের shrink-only ratchet। নতুন ফ্ল্যাট
     # মডিউল, নতুন duplicate basename বা নতুন `sys.path` মিউটেশন baseline-এর বেশি হলে
     # লাল — আর `docs/architecture/MODULE_MAP.md` বাসি/হাতে-বদলালে লাল।

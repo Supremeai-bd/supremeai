@@ -83,7 +83,11 @@ jobs:
     # ব্যর্থ হয়ে false-red দিত — blocking `fail-on-vuln` যথেষ্ট।
     name: OSV-Scanner (PR — new vulns only)
     if: github.event_name == 'pull_request'
+    # বাংলা (#2220 অডিট, মাপা): reusable workflow-এর job নিজে `actions: read` চায় (SARIF/CodeQL-এর জন্য)।
+    # caller এটা না দিলে GitHub পুরো run-ই `startup_failure` করে — ১২-০৯ থেকে PR-এ ২৪টির ২৩টি তাই হয়েছিল,
+    # অর্থাৎ Trivy/OSV PR-এ একবারও চলেনি। callee-এর চাওয়ার বেশি কিছু দেওয়া হয়নি।
     permissions:
+      actions: read
       contents: read
       security-events: write
     uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
@@ -96,6 +100,7 @@ jobs:
     name: OSV-Scanner (full — schedule/dispatch)
     if: github.event_name != 'pull_request'
     permissions:
+      actions: read  # বাংলা: callee-এর দাবি (উপরে দেখুন) — না দিলে startup_failure
       contents: read
       # SARIF upload to Code Scanning
       security-events: write
@@ -104,31 +109,3 @@ jobs:
       upload-sarif: true
       fail-on-vuln: true
 
-  warning-summary:
-    # বাংলা: প্রতিটি workflow-এর বাধ্য observer job (test_workflow_annotation_summary
-    # contract) — always(), non-blocking, read-only, terminal; production job
-    # কখনো এটিকে needs করে না। ঠিক codeql-weekly-এর মতোই।
-    name: "Summarize Workflow Warnings"
-    if: always()
-    continue-on-error: true
-    needs: [trivy, osv-pr, osv-full]
-    # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      checks: read
-      contents: read
-    steps:
-      - name: Checkout trusted default branch
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          persist-credentials: false
-      - name: Summarize source run annotations and log indicators
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SOURCE_RUN_ID: ${{ github.run_id }}
-          SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
-          SOURCE_HEAD_SHA: ${{ github.sha }}
-        run: python3 scripts/ci/workflow_annotation_summary.py

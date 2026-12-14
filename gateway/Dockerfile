@@ -18,6 +18,16 @@ RUN pip install --no-cache-dir -r /app/requirements.lock
 
 COPY --chown=supremeai:supremeai gateway/config/ config/
 
+# বাংলা মন্তব্য (prod-audit P0-1): gateway code সরাসরি ১০টি `core.*` module import করে
+# (core.security.prompt_injection, core.database.supabase_client, core.feature_flag_service,
+# core.search, core.observability.metrics_registry, core.contracts.routing_decision ইত্যাদি)।
+# আগে শুধু gateway/ কপি হওয়ায় Docker image-এ core অনুপস্থিত ছিল — boot fallback guard-এ
+# বেঁচে যেত, কিন্তু /v1/moderations + /prompt-injection/scan 500, url_open context সবসময়
+# None (fail-open), web_search মৃত হয়ে silently degrade করত; repo-root টেস্ট core/ থাকায়
+# এই ভাঙন ধরতে পারত না। এখন core প্যাকেজটাই image-এ ship হবে (build context = repo root,
+# .dockerignore core/tests বাদ দেয়); প্রয়োজনীয় runtime dep-গুলো requirements.lock-এ আছে।
+COPY --chown=supremeai:supremeai core/ core/
+
 # বাংলা: #1772 মূল-কারণ সংশোধন — অ্যাপ নিজের কোডকে `gateway.*` নেমস্পেস হিসেবে
 # ইমপোর্ট করে (app.py সহ ১৬+ ইমপোর্ট-সাইট; correlation_id/security_headers সহ)।
 # পুরনো flat `service/` লেআউটে `uvicorn service.app:app` বুটেই ImportError করত —

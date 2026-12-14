@@ -207,6 +207,20 @@ def _first_run_epoch(payload: object) -> float | None:
     return None
 
 
+def _pr_ci_only(payload: object) -> object:
+    """বাংলা (#2220 ধাপ ৪খ): PR CI = পুরনো `pull_request` run বা PR-mode dispatch (`PR CI #<n> · <head>`)।
+
+    `scripts/ci/pr_ci_runs.is_pr_run`-এর আয়না (agents package scripts/ci import করে না)। server-side
+    `event=pull_request` আর চলে না — নইলে evaluator চিরকাল idle দেখাত।
+    """
+    if not isinstance(payload, dict) or not isinstance(payload.get("workflow_runs"), list):
+        return payload
+    keep = [r for r in payload["workflow_runs"] if isinstance(r, dict) and (
+        r.get("event") == "pull_request" or (r.get("event") == "workflow_dispatch"
+                                             and str(r.get("display_title") or "").startswith("PR CI #")))]
+    return {**payload, "workflow_runs": keep}
+
+
 def collect_observations() -> dict:
     """লাইভ পর্যবেক্ষণ — সব সংগ্রাহকের ব্যর্থতা unknown-এ নামে।"""
     now = time.time()
@@ -237,9 +251,9 @@ def collect_observations() -> dict:
                        [lb.get("name", "") for lb in it.get("labels", [])], "open": True})
 
     # CI evaluator: unified-pipeline-এর শেষ সফল PR রান (+ সর্বশেষ PR কার্যকলাপ, idle শনাক্তে)
-    base = f"actions/workflows/{EVALUATOR_WORKFLOW}/runs?event=pull_request&per_page=1"
-    last_success = _first_run_epoch(gh_json(f"{base}&status=success"))
-    last_activity = _first_run_epoch(gh_json(f"{base}&status=completed"))
+    base = f"actions/workflows/{EVALUATOR_WORKFLOW}/runs?per_page=30"
+    last_success = _first_run_epoch(_pr_ci_only(gh_json(f"{base}&status=success")))
+    last_activity = _first_run_epoch(_pr_ci_only(gh_json(f"{base}&status=completed")))
 
     return {"now_epoch": now,
             "heartbeats": heartbeats,

@@ -251,6 +251,14 @@ def resolve_transport(
             rejected[name] = reason
             continue
         return Transport(TRANSPORT_RELAY, candidate, name), rejected
+    # বাংলা মন্তব্য (prod-audit P2): production/staging-এ কোনো relay env set না থাকলে
+    # localhost default-এ নীরবে traffic পাঠানো যাবে না — খালি base_url দিন যাতে caller
+    # fail-visible হয় (transport_report()-এ configured=false-ও দেখা যায়)।
+    _runtime_env = (
+        (source.get("ENV") or source.get("ENVIRONMENT") or "").strip().lower()
+    )
+    if _runtime_env in {"production", "staging"}:
+        return Transport(TRANSPORT_RELAY, "", ""), rejected
     return Transport(TRANSPORT_RELAY, DEFAULT_RELAY_BASE_URL, ""), rejected
 
 

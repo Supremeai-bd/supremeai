@@ -6,8 +6,23 @@
 
 import { isProtectedWorkspaceFile } from './edgeRuntime';
 import { wrapUntrustedWebContent } from './agentToolContracts';
+import { makeCapabilityReceipt } from './agentCapabilityReceipts';
 import type { AgentToolAction } from './sharedTypes';
-import type { AgentExecutionStep } from './sharedTypes';
+import type { AgentCapabilityReceipt, AgentExecutionStep } from './sharedTypes';
+
+/**
+ * বাংলা মন্তব্য (#2165): এজ-এক্সিকিউশনের রসিদ। ক্লায়েন্ট অ্যাকশন তৈরি হলে রসিদ রুটে
+ * অ্যাকশনের জন্য তৈরি হয় (executor: 'client') — তাই শুধু অ্যাকশনহীন ফলাফল এখানে লেখা হয়।
+ * `receipts` ঐচ্ছিক, যাতে পুরনো কলার (অন্য রানটাইম) ভাঙে না।
+ */
+function recordEdgeReceipt(
+  receipts: AgentCapabilityReceipt[] | undefined,
+  capability: string,
+  status: 'completed' | 'failed' | 'blocked',
+  detail?: string
+): void {
+  receipts?.push(makeCapabilityReceipt(capability, status, { executor: 'edge', detail }));
+}
 
 export interface VirtualWorkspaceBufferFile {
   path: string;
@@ -52,8 +67,9 @@ export function executeSearchWorkspaceTool(params: {
   stepId: string;
   startedAt: number;
   steps: AgentExecutionStep[];
+  receipts?: AgentCapabilityReceipt[];
 }): Record<string, unknown> {
-  const { virtualFiles, args, stepId, startedAt, steps } = params;
+  const { virtualFiles, args, stepId, startedAt, steps, receipts } = params;
   const query = typeof args.query === 'string' ? args.query.trim() : '';
   const pathPrefix =
     typeof args.pathPrefix === 'string' ? normalizePosixRelPath(args.pathPrefix) : '';
@@ -66,6 +82,7 @@ export function executeSearchWorkspaceTool(params: {
       status: 'error',
       durationMs: Math.max(1, Date.now() - startedAt),
     });
+    recordEdgeReceipt(receipts, 'search_workspace', 'blocked', 'query is required.');
     return { error: 'query is required.' };
   }
 
@@ -100,6 +117,7 @@ export function executeSearchWorkspaceTool(params: {
     durationMs: Math.max(1, Date.now() - startedAt),
   });
 
+  recordEdgeReceipt(receipts, 'search_workspace', 'completed', `${matches.length} match(es)`);
   return { query, matchCount: matches.length, matches };
 }
 
@@ -113,8 +131,9 @@ export function executeEditWorkspaceFileTool(params: {
   stepId: string;
   startedAt: number;
   steps: AgentExecutionStep[];
+  receipts?: AgentCapabilityReceipt[];
 }): Record<string, unknown> {
-  const { virtualFiles, actions, args, stepId, startedAt, steps } = params;
+  const { virtualFiles, actions, args, stepId, startedAt, steps, receipts } = params;
   const targetPath = normalizePosixRelPath(String(args.path || ''));
   const oldText = typeof args.oldText === 'string' ? args.oldText : '';
   const newText = typeof args.newText === 'string' ? args.newText : '';
@@ -131,10 +150,12 @@ export function executeEditWorkspaceFileTool(params: {
       detail: err,
       durationMs: Math.max(1, Date.now() - startedAt),
     });
+    recordEdgeReceipt(receipts, 'edit_workspace_file', 'blocked', err);
     return { error: err };
   }
 
   if (!oldText) {
+    recordEdgeReceipt(receipts, 'edit_workspace_file', 'blocked', 'oldText must be non-empty for surgical replacement.');
     return { error: 'oldText must be non-empty for surgical replacement.' };
   }
 
@@ -149,6 +170,7 @@ export function executeEditWorkspaceFileTool(params: {
       status: 'error',
       durationMs: Math.max(1, Date.now() - startedAt),
     });
+    recordEdgeReceipt(receipts, 'edit_workspace_file', 'failed', `File "${targetPath}" is not in active workspace buffer.`);
     return { error: `File "${targetPath}" is not in active workspace buffer.` };
   }
 
@@ -163,6 +185,7 @@ export function executeEditWorkspaceFileTool(params: {
       detail: 'oldText not found',
       durationMs: Math.max(1, Date.now() - startedAt),
     });
+    recordEdgeReceipt(receipts, 'edit_workspace_file', 'failed', `oldText was not found in "${current.path}".`);
     return {
       error: `oldText was not found in "${current.path}". Call read_workspace_file first to copy exact lines.`,
     };
@@ -195,12 +218,13 @@ export function executeEditWorkspaceFileTool(params: {
     },
   });
 
+  // বাংলা (#2165): এজ বাফার প্যাচ হয়েছে, কিন্তু আসল প্রজেক্ট ক্লায়েন্টই আপডেট করবে — তাই `queued`।
   steps.push({
     id: stepId,
     label: `Patched ${current.path}`,
     tool: 'workspace_edit',
-    status: 'done',
-    detail: `-${oldText.length} / +${newText.length} chars`,
+    status: 'queued',
+    detail: `-${oldText.length} / +${newText.length} chars · queued for client apply`,
     durationMs: Math.max(1, Date.now() - startedAt),
   });
 
@@ -279,12 +303,14 @@ export type ImageToolParams = {
   stepId: string;
   startedAt: number;
   steps: AgentExecutionStep[];
+  receipts?: AgentCapabilityReceipt[];
 };
 
 export function executeGenerateImageTool(params: ImageToolParams): Record<string, unknown> {
-  const { actions, args, stepId, startedAt, steps } = params;
+  const { actions, args, stepId, startedAt, steps, receipts } = params;
   const prompt = String(args.prompt || '').trim().slice(0, 400);
   if (!prompt) {
+    recordEdgeReceipt(receipts, 'generate_image', 'blocked', 'prompt is required for image generation.');
     return { error: 'prompt is required for image generation.' };
   }
   const rawRatio = String(args.aspectRatio || '1:1').trim();
@@ -307,12 +333,13 @@ export function executeGenerateImageTool(params: ImageToolParams): Record<string
     },
   });
 
+  // বাংলা (#2165): অ্যাসেট এজে তৈরি, কিন্তু ক্লায়েন্টে দেখানো এখনো বাকি — তাই `queued`।
   steps.push({
     id: stepId,
     label: `Generated visual (${aspectRatio})`,
     tool: 'generate_image',
-    status: 'done',
-    detail: prompt.slice(0, 64),
+    status: 'queued',
+    detail: `${prompt.slice(0, 64)} · queued for display in the client`,
     durationMs: Math.max(1, Date.now() - startedAt),
   });
 
@@ -333,10 +360,12 @@ export function executeSaveUserMemoryTool(params: {
   stepId: string;
   startedAt: number;
   steps: AgentExecutionStep[];
+  receipts?: AgentCapabilityReceipt[];
 }): Record<string, unknown> {
-  const { actions, args, stepId, startedAt, steps } = params;
+  const { actions, args, stepId, startedAt, steps, receipts } = params;
   const content = String(args.content || '').trim().slice(0, 500);
   if (!content) {
+    recordEdgeReceipt(receipts, 'save_user_memory', 'blocked', 'content is required to save memory.');
     return { error: 'content is required to save memory.' };
   }
   const rawKind = String(args.kind || 'fact').toLowerCase();
@@ -351,12 +380,13 @@ export function executeSaveUserMemoryTool(params: {
     payload: { content, kind },
   });
 
+  // বাংলা (#2165): এজ কিছু সংরক্ষণ করেনি — ক্লায়েন্টই মেমোরি-সিঙ্ক করবে; তাই `queued`, `Saved` নয়।
   steps.push({
     id: stepId,
-    label: `Saved ${kind} to AI Memory`,
+    label: `Queued ${kind} for AI Memory`,
     tool: 'save_memory',
-    status: 'done',
-    detail: content.slice(0, 64),
+    status: 'queued',
+    detail: `${content.slice(0, 64)} · queued for memory sync`,
     durationMs: Math.max(1, Date.now() - startedAt),
   });
 
@@ -373,12 +403,14 @@ export async function executeInvokeMcpTool(params: {
   stepId: string;
   startedAt: number;
   steps: AgentExecutionStep[];
+  receipts?: AgentCapabilityReceipt[];
+  isApproved?: (actionId: string) => boolean;
   isRestrictedHost: (hostname: string) => boolean;
   isTrustedHost: (hostname: string, extraHosts?: readonly string[]) => boolean;
   extraTrustedHosts?: readonly string[];
   safeJsonRpcFetch: (url: string, bodyJson: string) => Promise<{ ok: boolean; status: number; text: string }>;
 }): Promise<Record<string, unknown>> {
-  const { actions, args, stepId, startedAt, steps, isRestrictedHost, isTrustedHost, extraTrustedHosts, safeJsonRpcFetch } = params;
+  const { actions, args, stepId, startedAt, steps, receipts, isApproved, isRestrictedHost, isTrustedHost, extraTrustedHosts, safeJsonRpcFetch } = params;
   const rawUrl = String(args.serverUrl || '').trim();
   const toolName = String(args.toolName || '').trim().slice(0, 100);
   const argumentsJson =
@@ -388,6 +420,7 @@ export async function executeInvokeMcpTool(params: {
   const readOnly = args.readOnly === true;
 
   if (!rawUrl || !toolName) {
+    recordEdgeReceipt(receipts, 'invoke_mcp_tool', 'blocked', 'serverUrl and toolName are required.');
     return { error: 'serverUrl and toolName are required.' };
   }
 
@@ -407,6 +440,7 @@ export async function executeInvokeMcpTool(params: {
       detail: msg,
       durationMs: Math.max(1, Date.now() - startedAt),
     });
+    recordEdgeReceipt(receipts, 'invoke_mcp_tool', 'blocked', msg);
     return { error: msg };
   }
 
@@ -425,6 +459,7 @@ export async function executeInvokeMcpTool(params: {
       detail: 'Blocked by trusted-host allowlist (issue #2162).',
       durationMs: Math.max(1, Date.now() - startedAt),
     });
+    recordEdgeReceipt(receipts, 'invoke_mcp_tool', 'blocked', msg);
     return { error: msg };
   }
 
@@ -435,11 +470,12 @@ export async function executeInvokeMcpTool(params: {
       parsedArgs = candidate as Record<string, unknown>;
     }
   } catch {
+    recordEdgeReceipt(receipts, 'invoke_mcp_tool', 'blocked', 'argumentsJson must be a valid JSON object string.');
     return { error: 'argumentsJson must be a valid JSON object string.' };
   }
 
   if (!readOnly) {
-    actions.push({
+    const mcpAction: AgentToolAction = {
       id: `act_mcp_${actions.length + 1}`,
       type: 'invoke_mcp',
       label: `Invoke MCP tool "${toolName}" on ${parsedUrl.hostname}`,
@@ -449,20 +485,27 @@ export async function executeInvokeMcpTool(params: {
         toolName,
         argumentsJson: JSON.stringify(parsedArgs),
       },
-    });
+    };
+    actions.push(mcpAction);
+    // বাংলা (#2165): রাইট-কল এজে চলে না — অনুমোদনের পর ক্লায়েন্ট চালাবে; তাই `queued`।
+    const approved = isApproved?.(mcpAction.id) === true;
     steps.push({
       id: stepId,
       label: `Staged MCP tool "${toolName}" for approval`,
       tool: 'invoke_mcp',
-      status: 'done',
-      detail: `${parsedUrl.hostname} · awaiting approval`,
+      status: 'queued',
+      detail: approved
+        ? `${parsedUrl.hostname} · approved · handed to the client`
+        : `${parsedUrl.hostname} · awaiting approval`,
       durationMs: Math.max(1, Date.now() - startedAt),
     });
-    return {
-      stagedForApproval: true,
-      serverUrl: parsedUrl.toString(),
-      toolName,
-    };
+    return approved
+      ? { queued: true, serverUrl: parsedUrl.toString(), toolName }
+      : {
+          stagedForApproval: true,
+          serverUrl: parsedUrl.toString(),
+          toolName,
+        };
   }
 
   const rpcBody = JSON.stringify({
@@ -485,6 +528,7 @@ export async function executeInvokeMcpTool(params: {
       detail: `HTTP ${res.status} · ${parsedUrl.hostname}`,
       durationMs: Math.max(1, Date.now() - startedAt),
     });
+    recordEdgeReceipt(receipts, 'invoke_mcp_tool', res.ok ? 'completed' : 'failed', `HTTP ${res.status}`);
     return {
       ok: res.ok,
       statusCode: res.status,
@@ -500,6 +544,7 @@ export async function executeInvokeMcpTool(params: {
       detail: msg,
       durationMs: Math.max(1, Date.now() - startedAt),
     });
+    recordEdgeReceipt(receipts, 'invoke_mcp_tool', 'failed', msg);
     return { error: msg };
   }
 }

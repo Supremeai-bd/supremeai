@@ -54,7 +54,8 @@ def test_wake_never_dispatches_an_unlandable_run_when_rerun_fails(monkeypatch):
         "statusCheckRollup": [{"name": "PR Verification", "status": "COMPLETED", "conclusion": "SKIPPED"}],
     }))
     queries: list[list[str]] = []
-    monkeypatch.setattr(q, "_gh", lambda args: queries.append(args) or json.dumps({"workflow_runs": [{"id": 48123133363}]}))
+    monkeypatch.setattr(q, "_gh", lambda args: queries.append(args) or json.dumps(
+        {"workflow_runs": [{"id": 48123133363, "event": "pull_request", "head_sha": "f" * 40}]}))
     calls: list[list[str]] = []
 
     def fake_call(cmd, **kw):
@@ -66,7 +67,8 @@ def test_wake_never_dispatches_an_unlandable_run_when_rerun_fails(monkeypatch):
     monkeypatch.setattr(subprocess, "check_call", fake_call)
     assert q.wake_waiting_eligible_prs(entries, "supremeai") == []
     assert calls == [["gh", "run", "rerun", "48123133363", "--repo", "Supremeai-bd/supremeai"]]
-    assert len(queries) == 1 and "&event=pull_request&" in queries[0][1]
+    # বাংলা: client-side `pr_ci_runs` filter; প্রথম query = dispatch-job দৃশ্যমানতা (pull_request run → কিছু যোগ নয়)
+    assert len(queries) == 2 and all("event=" not in query[1] for query in queries)
 
 
 def test_idle_queue_promotes_mergeable_held_pr_but_keeps_owner_review_and_conflicts_held():

@@ -15,7 +15,8 @@ FAIL_CONCLUSIONS = {"FAILURE", "TIMED_OUT", "ACTION_REQUIRED"}
 # বাংলা (২০২৬-১২-০৯): job-level `continue-on-error: true` read-only observer (#1493) — এদের লাল
 # কখনো merge-gate নয়। আগে এর লাল check দেখে সবুজ PR (#2001) `hold:ci-failed` পেত ও queue থেকে ছিটকে পড়ত।
 # tests/ci/test_pr_github_status_labels.py workflow-গুলোর সাথে এই তালিকা মিলিয়ে দেখে (drift-guard)।
-ADVISORY_CHECK_NAMES = frozenset({"Summarize Workflow Warnings"})
+# বাংলা (#2220): semantic verdict cache লেখা `continue-on-error` — cache ব্যর্থতা কখনো PR hold নয়
+ADVISORY_CHECK_NAMES = frozenset({"Summarize Workflow Warnings", "Record semantic verdict cache"})
 
 # বাংলা (#2089 deadlock): এই check-গুলো **queue-ই** তৈরি করে, কাজের ফলাফল নয়।
 # `sync_pr_queue_labels.py` নিজের PR-কে rank পেতে হলে statusCheckRollup-এ কোনো
@@ -26,9 +27,20 @@ ADVISORY_CHECK_NAMES = frozenset({"Summarize Workflow Warnings"})
 # স্বাস্থ্যকর PR-এ একই বৃত্ত — #2089-এ প্রমাণিত।
 # বাংলা: এরা merge আটকায় ঠিকই (gate থাকবে), শুধু "CI লাল ⇒ needs-fix" হিসাবের
 # বাইরে — নাহলে ইঞ্জিন নিজের আউটপুট খেয়ে ফেলে।
+# বাংলা (২০২৬-১২-১২, প্রমাণিত deadlock): PR CI এখন PR branch-এ `workflow_dispatch`,
+# তাই ঠিক এই তিনটি required check-এর ফল `required-checks-bridge` job commit status
+# হিসেবে PR head-এ লেখে। `PR Verification` আগে থেকেই এখানে ছিল, কিন্তু bridge-এর
+# `PR Landing Decision` আর `Tier 1: Cheap fatal syntax & workflow checks` ছিল না।
+# ফলে bridge নিজের verdict (`cancelled` ⇒ state=error) লিখতেই queue সেটাকে "আসল
+# লাল CI" ভাবত → auto-hold → rank-1 নয় → verify-pr/landing আবার skipped →
+# চিরকাল needs-fix। #2235-এ ঠিক এটাই ঘটেছে (লাল row-গুলো সবই bridge-এর নিজের লেখা)।
 QUEUE_META_CHECK_NAMES = frozenset({
     "Tier 1: 4-Level Runner Hierarchy Preflight (<10s)",
     "PR Verification",
+    # বাংলা (২০২৬-১২-১২, #2235 deadlock): bridge-এর এই third required status-ও
+    # queue নিজেই লেখে। ওটা না-থাকায় queue নিজের verdict খেয়ে চিরকাল needs-fix-এ
+    # থাকত। (fatal-gate ইচ্ছাকৃতভাবে এখানে নেই — ওটা আসল যাচাইয়ের ফল।)
+    "PR Landing Decision",
 })
 
 

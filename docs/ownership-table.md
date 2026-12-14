@@ -61,8 +61,6 @@ writer/importer must be classified here. Scan date: 2026-12-10 (`origin/main@210
   - `scripts/ci/create_group_issue.py`
 
   Constitution gates (`.github`):
-  - `.github/scripts/constitution/report_gate_outcome.py`
-  - `.github/scripts/constitution/auto_close_on_failure.py`
   - `.github/scripts/constitution/template_gate.py`
   - `.github/workflows/unified-pipeline.yml`
   - `.github/workflows/_nightly-hygiene.yml`
