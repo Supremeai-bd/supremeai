@@ -12,4 +12,6 @@ python scripts/ci/module_layout_guard.py --check
 python -m compileall -q core/errors/fingerprint.py core/failure_fingerprint.py
 ```
 
+The existing `core/tests/core/test_reliability_plane.py -k test_failure_fingerprint` could not run locally: collection failed because dependencies including `fastapi`, `sqlalchemy` and `pydantic_settings` were missing. This is not a pass; run it in the full CI environment.
+
 Rollback: revert this branch as a unit (implementation, compatibility module, callers, generated map/baseline, tests and documentation). Do not remove the old path until downstream consumers have been audited.
