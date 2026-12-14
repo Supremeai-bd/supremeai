@@ -12,7 +12,7 @@
     "models": 108,
     "monitoring": 6,
     "security": 6,
-    "services": 85,
+    "services": 84,
     "tools": 75,
     "utils": 30
   },
@@ -794,9 +794,6 @@
     "core/kernel/audit_chain.py": {
       "database": 1,
       "models": 1
-    },
-    "core/knowledge_facade.py": {
-      "services": 1
     },
     "core/learning/decision_store.py": {
       "database": 1,
