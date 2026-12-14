@@ -69,3 +69,35 @@ def test_real_python_consumers_work_in_standalone_layout(tmp_path, monkeypatch):
     policy = pii_sanitizer.load_pii_policy()
     for vector in policy['testVectors']:
         assert pii_sanitizer.strip_pii(vector['input']) == vector['expected']
+
+
+def test_simulated_image_imports_and_enforces_packaged_contracts(tmp_path):
+    """Copy Core without a repo-root mirror; run real consumers in a new process."""
+    import os
+    import shutil
+    import subprocess
+    import sys
+
+    shutil.copytree(ROOT / 'core', tmp_path / 'core', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+    assert not (tmp_path / 'public-mirror').exists()
+    code = '''
+import core
+from pathlib import Path
+from core.security import contract_loader
+from core.plugins.mcp_security import MCPSecurityGuard
+from core.memory.pii_sanitizer import load_pii_policy, strip_pii
+assert Path(core.__file__).resolve().is_relative_to(Path.cwd())
+assert not contract_loader._CONTRACTS_ROOT.exists()
+assert MCPSecurityGuard.is_safe_url("https://localhost/mcp") is False
+for vector in load_pii_policy()["testVectors"]:
+    assert strip_pii(vector["input"]) == vector["expected"]
+'''
+    env = os.environ.copy()
+    # Preserve installed test dependencies but never use a repo checkout as the
+    # subprocess import source. The copied core directory is inserted first.
+    inherited = [p for p in env.get('PYTHONPATH', '').split(os.pathsep)
+                 if p and Path(p).resolve() != ROOT]
+    env['PYTHONPATH'] = os.pathsep.join([str(tmp_path), *inherited])
+    result = subprocess.run([sys.executable, '-c', code], cwd=tmp_path, env=env,
+                            capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
