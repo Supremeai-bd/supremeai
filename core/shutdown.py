@@ -5,7 +5,7 @@ import time  # - Added for metrics collection
 from core import service_container as services
 
 service_container = services
-from core.agent_supervisor import agent_supervisor
+from core.agents.runtime.agent_supervisor import agent_supervisor
 from core.cache.redis_manager import redis_manager
 from core.messaging.event_bus import ErrorContext, ErrorEvent, error_event_bus
 from core.monitoring.logging_config import logger
