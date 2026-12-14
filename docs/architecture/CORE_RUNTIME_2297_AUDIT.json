@@ -1,0 +1,1526 @@
+{
+  "schema": 1,
+  "purpose": "Pinned audit evidence only; not approval for core/ relocation.",
+  "issue": 2297,
+  "workstream": "eight-agent plan Agent/Phase 4 Core runtime (legacy issue Phase 5 runtime boundary)",
+  "base_commit": "9ca08c671807696c9286296658e291fbab1ffb75",
+  "snapshot_date": "2026-12-15",
+  "proposed_core_dir": "services/core",
+  "canonical_python_namespace": "core",
+  "reproduce": {
+    "current": "python tests/ci/core_runtime_move_audit.py --audit --root <archive-of-base-commit> --output /tmp/core-runtime.json",
+    "candidate": "python tests/ci/core_runtime_move_audit.py --audit --root <archived-tree-with-core-moved> --core-dir services/core --output /tmp/core-runtime-candidate.json",
+    "raw_report_sha256": {
+      "base": "595c10d275510cb812fe142d6367f5cfd3be2787ba9d6d8b913b983b29f0cfa4",
+      "candidate": "7ea05ef2a00644639bde4f46b9905ec8dff9ad1d5c03472b0c5b25df72a0c108"
+    },
+    "note": "Literal-reference samples are omitted from this compact artifact; regenerate the deterministic raw report at the pinned archive for per-line samples."
+  },
+  "base": {
+    "files": {
+      "core_total": 2237,
+      "core_production_py": 1421,
+      "core_test_py": 685,
+      "missing_required_runtime_paths": []
+    },
+    "imports": {
+      "namespaced_core_imports_all": 5266,
+      "namespaced_core_imports_production_core": 2773,
+      "core_bare_imports_production": 932,
+      "core_bare_imports_tests": 243,
+      "core_bare_roots_production": {
+        "adaptive_engine": 62,
+        "admin": 2,
+        "agents": 20,
+        "api": 191,
+        "brain": 58,
+        "byoc": 2,
+        "context_engine": 3,
+        "database": 108,
+        "ecosystem": 39,
+        "engine": 2,
+        "evaluation": 4,
+        "evolution": 4,
+        "external_agents": 9,
+        "governance": 8,
+        "learning": 3,
+        "main": 2,
+        "memory": 14,
+        "middleware": 4,
+        "models": 83,
+        "monitoring": 6,
+        "pyerrorfix": 80,
+        "runs": 16,
+        "schemas": 4,
+        "scout": 26,
+        "scripts": 3,
+        "security": 3,
+        "service_container": 1,
+        "services": 64,
+        "skills": 5,
+        "storage": 2,
+        "tools": 71,
+        "url_policy": 1,
+        "utils": 31,
+        "workers": 1
+      },
+      "core_bare_unique_roots_production": 34,
+      "core_relative_imports_production": 406,
+      "external_namespaced_imports_by_area": {
+        "browser": 18,
+        "gateway": 20,
+        "infrastructure": 1,
+        "scripts": 35,
+        "skills": 1
+      },
+      "external_namespaced_test_imports_by_area": {
+        "browser": 5,
+        "gateway": 145,
+        "tests": 205
+      },
+      "cross_tree_or_shadowed_bare_imports_production": 8,
+      "layout_root_collisions": [
+        "config",
+        "docs",
+        "evals",
+        "examples",
+        "scripts",
+        "skills",
+        "tests"
+      ]
+    },
+    "path_coupling": {
+      "production_dunder_file_files": 111,
+      "production_ancestor_references": 133,
+      "production_core_internal_ancestor_references": 106,
+      "production_external_ancestor_references": 27,
+      "production_external_ancestor_files": 27,
+      "production_repo_root_ancestor_references": 23,
+      "production_outside_repo_ancestor_references": 4,
+      "test_external_ancestor_references": 41,
+      "dynamic_import_calls_production": 43,
+      "dynamic_import_files_production": 34,
+      "dynamic_import_details": [
+        {
+          "path": "core/__init__.py",
+          "line": 49,
+          "call": "importlib.import_module",
+          "argument": "module_path"
+        },
+        {
+          "path": "core/ai_routing.py",
+          "line": 22,
+          "call": "importlib.util.spec_from_file_location",
+          "argument": "'model_registry_ssot'"
+        },
+        {
+          "path": "core/browser_session_vault.py",
+          "line": 73,
+          "call": "__import__",
+          "argument": "'hashlib'"
+        },
+        {
+          "path": "core/db.py",
+          "line": 29,
+          "call": "__import__",
+          "argument": "'os'"
+        },
+        {
+          "path": "core/db.py",
+          "line": 33,
+          "call": "__import__",
+          "argument": "'os'"
+        },
+        {
+          "path": "core/db.py",
+          "line": 34,
+          "call": "__import__",
+          "argument": "'os'"
+        },
+        {
+          "path": "core/db.py",
+          "line": 35,
+          "call": "__import__",
+          "argument": "'os'"
+        },
+        {
+          "path": "core/factual_verifier.py",
+          "line": 315,
+          "call": "__import__",
+          "argument": "'urllib.parse'"
+        },
+        {
+          "path": "core/logging_config.py",
+          "line": 14,
+          "call": "importlib.import_module",
+          "argument": "_DEPRECATED_TARGET"
+        },
+        {
+          "path": "core/logging_config.py",
+          "line": 16,
+          "call": "importlib.import_module",
+          "argument": "'core.monitoring.logging_config'"
+        },
+        {
+          "path": "core/main.py",
+          "line": 30,
+          "call": "_ilu.spec_from_file_location",
+          "argument": "'_supremeai_boot_hydration'"
+        },
+        {
+          "path": "core/accessibility/wcag_compliance.py",
+          "line": 539,
+          "call": "__import__",
+          "argument": "'datetime'"
+        },
+        {
+          "path": "core/adaptive_engine/experience_db.py",
+          "line": 350,
+          "call": "__import__",
+          "argument": "'datetime'"
+        },
+        {
+          "path": "core/adaptive_engine/experience_db.py",
+          "line": 350,
+          "call": "__import__",
+          "argument": "'datetime'"
+        },
+        {
+          "path": "core/adaptive_engine/resource_registry.py",
+          "line": 201,
+          "call": "importlib.import_module",
+          "argument": "module_path"
+        },
+        {
+          "path": "core/api/__init__.py",
+          "line": 229,
+          "call": "importlib.import_module",
+          "argument": "path"
+        },
+        {
+          "path": "core/api/routes/__init__.py",
+          "line": 77,
+          "call": "importlib.import_module",
+          "argument": "_mod_path"
+        },
+        {
+          "path": "core/api/routes/agents.py",
+          "line": 103,
+          "call": "importlib.import_module",
+          "argument": "f'agents.{agent_id}'"
+        },
+        {
+          "path": "core/api/routes/agents.py",
+          "line": 63,
+          "call": "importlib.import_module",
+          "argument": "f'agents.{stem}'"
+        },
+        {
+          "path": "core/api/routes/external_agents_admin.py",
+          "line": 97,
+          "call": "importlib.import_module",
+          "argument": "module_name"
+        },
+        {
+          "path": "core/api/routes/internet_monitor.py",
+          "line": 151,
+          "call": "__import__",
+          "argument": "'datetime'"
+        },
+        {
+          "path": "core/api/routes/marketplace_endpoints.py",
+          "line": 237,
+          "call": "__import__",
+          "argument": "'time'"
+        },
+        {
+          "path": "core/api/routes/preview_public.py",
+          "line": 43,
+          "call": "__import__",
+          "argument": "'threading'"
+        },
+        {
+          "path": "core/competitive_kit/confidence.py",
+          "line": 147,
+          "call": "__import__",
+          "argument": "'re'"
+        },
+        {
+          "path": "core/database/__init__.py",
+          "line": 16,
+          "call": "importlib.import_module",
+          "argument": "'core.database.session'"
+        },
+        {
+          "path": "core/errors/error_remediation.py",
+          "line": 75,
+          "call": "importlib.import_module",
+          "argument": "'sentence_transformers'"
+        },
+        {
+          "path": "core/evaluation/swe_benchmark/ci_gate.py",
+          "line": 56,
+          "call": "importlib.import_module",
+          "argument": "mod_name"
+        },
+        {
+          "path": "core/middleware/query_timing.py",
+          "line": 22,
+          "call": "__import__",
+          "argument": "'os'"
+        },
+        {
+          "path": "core/middleware/query_timing.py",
+          "line": 23,
+          "call": "__import__",
+          "argument": "'os'"
+        },
+        {
+          "path": "core/models/__init__.py",
+          "line": 27,
+          "call": "_importlib.import_module",
+          "argument": "f'core.models.{_mod_file.stem}'"
+        },
+        {
+          "path": "core/monitoring/__init__.py",
+          "line": 29,
+          "call": "importlib.import_module",
+          "argument": "'core.monitoring.request_metrics'"
+        },
+        {
+          "path": "core/monitoring/__init__.py",
+          "line": 32,
+          "call": "importlib.import_module",
+          "argument": "'core._monitoring_legacy'"
+        },
+        {
+          "path": "core/pyerrorfix/detectors/imports.py",
+          "line": 393,
+          "call": "__import__",
+          "argument": "module"
+        },
+        {
+          "path": "core/scripts/adapt_coldstart_knowledge.py",
+          "line": 116,
+          "call": "importlib.util.spec_from_file_location",
+          "argument": "'import_knowledge_base'"
+        },
+        {
+          "path": "core/self_evolution/digital_twin/__init__.py",
+          "line": 248,
+          "call": "__import__",
+          "argument": "'datetime'"
+        },
+        {
+          "path": "core/services/hitl/resume_token.py",
+          "line": 55,
+          "call": "__import__",
+          "argument": "'sys'"
+        },
+        {
+          "path": "core/skills/__init__.py",
+          "line": 22,
+          "call": "importlib.util.spec_from_file_location",
+          "argument": "mod_name"
+        },
+        {
+          "path": "core/skills/registry/__init__.py",
+          "line": 27,
+          "call": "_ilu.spec_from_file_location",
+          "argument": "'skills._db_registry'"
+        },
+        {
+          "path": "core/tools/__init__.py",
+          "line": 40,
+          "call": "importlib.import_module",
+          "argument": "self._real_path"
+        },
+        {
+          "path": "core/tools/health_checker.py",
+          "line": 35,
+          "call": "__import__",
+          "argument": "dep"
+        },
+        {
+          "path": "core/tools/code/cot_reasoner.py",
+          "line": 185,
+          "call": "__import__",
+          "argument": "'re'"
+        },
+        {
+          "path": "core/tools/code/cot_reasoner.py",
+          "line": 231,
+          "call": "__import__",
+          "argument": "'os'"
+        },
+        {
+          "path": "core/utils/lazy_loader.py",
+          "line": 37,
+          "call": "importlib.import_module",
+          "argument": "module_name"
+        }
+      ],
+      "sys_modules_alias_operations": 241,
+      "sys_modules_alias_files": 68,
+      "path_extension_bridges": [
+        {
+          "path": "core/skills/__init__.py",
+          "line": 16,
+          "operation": "append"
+        },
+        {
+          "path": "core/skills/registry/__init__.py",
+          "line": 7,
+          "operation": "append"
+        }
+      ]
+    },
+    "assets": {
+      "runtime_candidate_count": 110,
+      "by_extension": {
+        ".json": 34,
+        ".jsonl": 1,
+        ".lock": 1,
+        ".mako": 1,
+        ".plist": 1,
+        ".proto": 1,
+        ".rules": 1,
+        ".service": 1,
+        ".sh": 5,
+        ".sql": 48,
+        ".toml": 2,
+        ".txt": 3,
+        ".yaml": 8,
+        ".yml": 3
+      },
+      "paths": [
+        "core/agent_registry.json",
+        "core/ai_routing.json",
+        "core/openapi.json",
+        "core/pyproject.toml",
+        "core/requirements.lock",
+        "core/requirements.txt",
+        "core/.github/workflows/ci.yml",
+        "core/agents/syncguard/config.yaml",
+        "core/alembic_migrations/script.py.mako",
+        "core/alembic_migrations/versions/001_initial_schema.sql",
+        "core/client/supreme-node/config.yaml",
+        "core/client/supreme-node/requirements.txt",
+        "core/client/supreme-node/launchd/com.supremeai.node.plist",
+        "core/client/supreme-node/systemd/supreme-node.service",
+        "core/config/agent_roles.yaml",
+        "core/config/agent_rules.json",
+        "core/config/byoc_limits.json",
+        "core/config/constitutional_rules.json",
+        "core/config/firestore.indexes.json",
+        "core/config/firestore.rules",
+        "core/config/github-app-manifest.json",
+        "core/config/honesty_curriculum.json",
+        "core/config/mcp-clients.json",
+        "core/config/mcp_policy_schema.json",
+        "core/config/merge_policy_registry.json",
+        "core/config/pricing_tiers.json",
+        "core/config/promptfooconfig.yaml",
+        "core/config/proxy_list.json",
+        "core/config/routing_policy.json",
+        "core/config/service_topology.yaml",
+        "core/config/ml/bengali_lora.yaml",
+        "core/configuration/config_specs_data.json",
+        "core/configuration/operational_configs.json",
+        "core/database/contracts/schema_contract.yaml",
+        "core/database/migrations/17_retype_match_experiences_384.sql",
+        "core/database/migrations/20261028_orchestrator_brain_schema.sql",
+        "core/database/migrations/20261030_mcp_plugins_license_gate.sql",
+        "core/database/migrations/20261030_mcp_plugins_registry.sql",
+        "core/database/migrations/20261031_federation_incidents_dedup.sql",
+        "core/database/migrations/20261104_reconcile_production_schema.sql",
+        "core/database/migrations/20261104_tenant_usage_atomic_rpc.sql",
+        "core/database/migrations/20261129_gateway_account_preferences.sql",
+        "core/database/migrations/20261129_ui_translation_backfill.sql",
+        "core/database/migrations/20261202_harden_public_rls_roles_1035.sql",
+        "core/database/migrations/20261203_drop_duplicate_indexes_1506.sql",
+        "core/database/migrations/20261203_drop_idle_forensics_schema_and_empty_bucket_1506.sql",
+        "core/database/migrations/20261204_control_plane_config_phase0.sql",
+        "core/database/migrations/20261205_control_plane_kv_unify.sql",
+        "core/database/migrations/20261206_control_plane_placeholder_seed.sql",
+        "core/database/migrations/20261207_graph_checkpoints.sql",
+        "core/database/migrations/20261207_vault_get_api_key_rpc.sql",
+        "core/database/migrations/20261208_retire_browser_use_openhands_flags.sql",
+        "core/database/migrations/20261209_tools_registry_file_paths.sql",
+        "core/database/migrations/legacy/001_pgvector_match_fn.sql",
+        "core/database/migrations/legacy/01_initial_setup.sql",
+        "core/database/migrations/legacy/02_phase2_setup.sql",
+        "core/database/migrations/legacy/03_user_preferences_and_metrics.sql",
+        "core/database/migrations/legacy/04_schema_upgrade.sql",
+        "core/database/migrations/legacy/05_seed_github_repos.sql",
+        "core/database/migrations/legacy/06_referral_system.sql",
+        "core/database/migrations/legacy/07_tenant_config.sql",
+        "core/database/migrations/legacy/08_sso_configs.sql",
+        "core/database/migrations/legacy/09_offline_sync_logs.sql",
+        "core/database/migrations/legacy/10_tenant_sso_offline.sql",
+        "core/database/migrations/legacy/15_add_user_indexes.sql",
+        "core/database/migrations/legacy/16_add_match_experiences_rpc.sql",
+        "core/database/migrations/legacy/17_enable_rls.sql",
+        "core/database/migrations/legacy/18_fix_missing_rls_policies.sql",
+        "core/database/migrations/legacy/19_harden_knowledge_base.sql",
+        "core/database/migrations/legacy/20_create_browser_credentials.sql",
+        "core/database/migrations/legacy/21_render_account_preflight.sql",
+        "core/database/migrations/manual/20260907_canonical_control_plane.sql",
+        "core/database/supabase/ai_memory_phase_c.sql",
+        "core/database/supabase/control_plane_config_registry.sql",
+        "core/database/supabase/control_plane_dynamic_tools.sql",
+        "core/database/supabase/control_plane_policy_rules.sql",
+        "core/database/supabase/control_plane_tool_capabilities.sql",
+        "core/database/supabase/forensic_schema_retention.sql",
+        "core/database/supabase/mcp_clients_add_name.sql",
+        "core/database/supabase/mcp_clients_registry.sql",
+        "core/download/agent-heartbeat.sh",
+        "core/eval/task_eval_set_v1.json",
+        "core/evals/agent_skills/evals.json",
+        "core/evaluation/swe_benchmark/baseline.json",
+        "core/evaluation/swe_benchmark/corpus.json",
+        "core/integrations/telegram_config.yaml",
+        "core/knowledge/coldstart_knowledge_seed_comprehensive.json",
+        "core/knowledge/goldset.json",
+        "core/knowledge/intent_curriculum_training.jsonl",
+        "core/pyerrorfix/rules/default.json",
+        "core/scripts/run_render_heavy_suite.sh",
+        "core/scripts/migrations/001_create_core_tables.sql",
+        "core/security/policies/exceptions.yml",
+        "core/security/policies/protected-scopes.yml",
+        "core/services/brain/requirements.txt",
+        "core/shared/protos/supreme_engine.proto",
+        "core/skills/manifests/.index.json",
+        "core/skills/manifests/core_doc_summarizer.json",
+        "core/skills/manifests/core_knowledge_qa.json",
+        "core/skills/manifests/csv_exporter.json",
+        "core/skills/manifests/text_summarizer.json",
+        "core/tools/agent_heartbeat/heartbeat.sh",
+        "core/tools/agent_heartbeat/claude-code/heartbeat-hook.sh",
+        "core/tools/agent_heartbeat/claude-code/settings-snippet.json",
+        "core/tools/autonomy/examples/source_candidates.json",
+        "core/tools/discovery_fabric/example_problem.json",
+        "core/tools/discovery_fabric/pyproject.toml",
+        "core/tools/gap_miner/run_gap_mining.sh",
+        "core/tools/knowledge_squeezer/knowledge_squeezer/prompts_schema.json",
+        "core/tools/solution_synthesizer/examples/issue.json"
+      ]
+    },
+    "external_legacy_core_references": {
+      "references_by_category": {
+        "documentation": 474,
+        "generated_or_baseline": 3941,
+        "runtime_code_config": 600,
+        "test": 722,
+        "workflow": 33
+      },
+      "files_by_category": {
+        "documentation": 54,
+        "generated_or_baseline": 14,
+        "runtime_code_config": 151,
+        "test": 141,
+        "workflow": 6
+      },
+      "top_files_by_category": {
+        "documentation": [
+          {
+            "path": "docs/REPO_HEALTH_AUDIT_2026-12-09.md",
+            "references": 59
+          },
+          {
+            "path": "docs/architecture/REST_API_ENDPOINTS_CATALOG.md",
+            "references": 49
+          },
+          {
+            "path": "docs/architecture/MCP_BRIDGE_SYSTEM.md",
+            "references": 39
+          },
+          {
+            "path": "docs/ownership-table.md",
+            "references": 37
+          },
+          {
+            "path": "docs/architecture/COMPONENT_ARCHITECTURE_AND_BOUNDARIES.md",
+            "references": 36
+          },
+          {
+            "path": "docs/audit/B2_2074_SHIM_RETIREMENT.md",
+            "references": 24
+          },
+          {
+            "path": "docs/reviews/2026-12-07-unreachable-modules-audit.md",
+            "references": 24
+          },
+          {
+            "path": "docs/PROJECT_SIMPLIFICATION_MASTER_PLAN.md",
+            "references": 19
+          },
+          {
+            "path": "docs/architecture/MEMORY_OWNERSHIP_1093.md",
+            "references": 16
+          },
+          {
+            "path": "docs/CAPABILITY_REALITY_MATRIX.md",
+            "references": 15
+          },
+          {
+            "path": "docs/STATEFUL_ACTIONS_PLAN_2026-11-28.md",
+            "references": 14
+          },
+          {
+            "path": "docs/SYSTEM_WIRING_ATLAS.md",
+            "references": 12
+          },
+          {
+            "path": "docs/architecture/BROWSER_AUTOMATION_SUBSYSTEM.md",
+            "references": 10
+          },
+          {
+            "path": "docs/MAINTAINABILITY_AUDIT_2026-11-20.md",
+            "references": 8
+          },
+          {
+            "path": "docs/architecture/CACHE_MODULE_OWNERSHIP.md",
+            "references": 8
+          },
+          {
+            "path": "docs/architecture/DYNAMIC_SYSTEM_BLUEPRINT_V2.md",
+            "references": 8
+          },
+          {
+            "path": "docs/SCOUT_RADAR_INDEX.md",
+            "references": 7
+          },
+          {
+            "path": "docs/architecture/HEALTH_OWNERSHIP_1087.md",
+            "references": 7
+          },
+          {
+            "path": "docs/reviews/2026-12-07-maintainability-plan-verified.md",
+            "references": 7
+          },
+          {
+            "path": "docs/MASTER_SIMPLIFICATION_PLAN.md",
+            "references": 6
+          },
+          {
+            "path": "docs/master_docs/DOCUMENTATION_MASTER_INDEX.md",
+            "references": 6
+          },
+          {
+            "path": "docs/reviews/2026-11-19-provider-readiness-review.md",
+            "references": 5
+          },
+          {
+            "path": "docs/specs/001-dynamic-production-configuration/tasks.md",
+            "references": 5
+          },
+          {
+            "path": "gateway/ARCHITECTURE.md",
+            "references": 5
+          },
+          {
+            "path": "docs/PR_TO_PRODUCTION_LIFECYCLE.md",
+            "references": 4
+          }
+        ],
+        "generated_or_baseline": [
+          {
+            "path": "docs/generated/module_capability_matrix.json",
+            "references": 2106
+          },
+          {
+            "path": "scripts/ops/silent_errors_baseline.json",
+            "references": 667
+          },
+          {
+            "path": "config/ci/import_namespaces_baseline.json",
+            "references": 523
+          },
+          {
+            "path": "scripts/ci/env_registry.json",
+            "references": 183
+          },
+          {
+            "path": "config/ci/module_layout_baseline.json",
+            "references": 164
+          },
+          {
+            "path": "scripts/ci/bandit_sast_baseline.json",
+            "references": 145
+          },
+          {
+            "path": "docs/architecture/MODULE_MAP.md",
+            "references": 132
+          },
+          {
+            "path": "scripts/ci/py_dep_cve_baseline.json",
+            "references": 5
+          },
+          {
+            "path": "scripts/ops/duplication_baseline.json",
+            "references": 4
+          },
+          {
+            "path": "tests/test_jscpd_baseline_cache.py",
+            "references": 4
+          },
+          {
+            "path": "config/ci/full-suite-baseline.json",
+            "references": 3
+          },
+          {
+            "path": "scripts/ci/dockerfile_from_baseline.json",
+            "references": 3
+          },
+          {
+            "path": "scripts/ci/hardcoded_deployment_config_baseline.json",
+            "references": 1
+          },
+          {
+            "path": "scripts/ci/silent_exception_ratchet_baseline.json",
+            "references": 1
+          }
+        ],
+        "runtime_code_config": [
+          {
+            "path": "scripts/ci/provider_key_inventory.json",
+            "references": 57
+          },
+          {
+            "path": "scripts/ci/run_guards.py",
+            "references": 49
+          },
+          {
+            "path": "scripts/ci/coverage_policy.yaml",
+            "references": 26
+          },
+          {
+            "path": "scripts/ci/architecture_gap_guardian.py",
+            "references": 21
+          },
+          {
+            "path": "scripts/ci/tiny_brain_pr_guard.py",
+            "references": 19
+          },
+          {
+            "path": "config/ci/pr-battery.args",
+            "references": 18
+          },
+          {
+            "path": "config/service_registry.yaml",
+            "references": 17
+          },
+          {
+            "path": "scripts/ci/bandit_sast_guard.py",
+            "references": 17
+          },
+          {
+            "path": "scripts/ci/mcp_boundary_guard.py",
+            "references": 15
+          },
+          {
+            "path": "scripts/ci/repo_paths.py",
+            "references": 12
+          },
+          {
+            "path": "scripts/ci/openapi_spec_parity_guard.py",
+            "references": 11
+          },
+          {
+            "path": "scripts/ci/check_critical_invariants.py",
+            "references": 9
+          },
+          {
+            "path": "scripts/ci/check_hardcoded_deployment_config.py",
+            "references": 9
+          },
+          {
+            "path": ".importlinter",
+            "references": 8
+          },
+          {
+            "path": "scripts/ci/production_release_gate.py",
+            "references": 8
+          },
+          {
+            "path": "scripts/ci/sync_graph_to_memory.py",
+            "references": 8
+          },
+          {
+            "path": "scripts/ci/ai_semantic_pr_verifier.py",
+            "references": 7
+          },
+          {
+            "path": "scripts/ci/key_surface_minimap.json",
+            "references": 7
+          },
+          {
+            "path": "scripts/ci/provider_key_inventory.py",
+            "references": 7
+          },
+          {
+            "path": "scripts/ci/check_gateway_bypass.py",
+            "references": 6
+          },
+          {
+            "path": "scripts/ci/core_gateway_parity_guard.py",
+            "references": 6
+          },
+          {
+            "path": "scripts/ci/import_namespace_guard.py",
+            "references": 6
+          },
+          {
+            "path": "scripts/ci/module_layout_guard.py",
+            "references": 6
+          },
+          {
+            "path": "scripts/lib/auto_discovery.py",
+            "references": 6
+          },
+          {
+            "path": "pytest.ini",
+            "references": 5
+          }
+        ],
+        "test": [
+          {
+            "path": "tests/test_sync_graph_to_memory.py",
+            "references": 42
+          },
+          {
+            "path": "tests/ci/test_base_refresh_reuse.py",
+            "references": 42
+          },
+          {
+            "path": "tests/test_ai_semantic_pr_verifier.py",
+            "references": 28
+          },
+          {
+            "path": "tests/ci/test_plan_render_deploys.py",
+            "references": 21
+          },
+          {
+            "path": "tests/ci/test_core_flat_ratchet.py",
+            "references": 19
+          },
+          {
+            "path": "tests/test_canonical_status.py",
+            "references": 18
+          },
+          {
+            "path": "tests/ci/test_anomaly_detector_names.py",
+            "references": 18
+          },
+          {
+            "path": "tests/ci/test_code_budget_policy.py",
+            "references": 18
+          },
+          {
+            "path": "tests/ci/test_scraperequest_names.py",
+            "references": 16
+          },
+          {
+            "path": "tests/test_bandit_sast_guard.py",
+            "references": 15
+          },
+          {
+            "path": "tests/ci/test_failed_pr_retry.py",
+            "references": 14
+          },
+          {
+            "path": "tests/ci/test_full_suite_ratchet_gate.py",
+            "references": 14
+          },
+          {
+            "path": "tests/ci/test_webscraper_injection_parity.py",
+            "references": 13
+          },
+          {
+            "path": "tests/test_render_mesh_parity.py",
+            "references": 12
+          },
+          {
+            "path": "tests/test_url_policy_single_source.py",
+            "references": 12
+          },
+          {
+            "path": "tests/ci/test_lifecycle_ssot.py",
+            "references": 12
+          },
+          {
+            "path": "infrastructure/mcp-control-plane/test_push_file_hitl.ts",
+            "references": 11
+          },
+          {
+            "path": "tests/ci/test_enum_sweep_complete.py",
+            "references": 11
+          },
+          {
+            "path": "tests/ci/test_task_contract_names.py",
+            "references": 11
+          },
+          {
+            "path": "tests/test_tiny_brain_guard.py",
+            "references": 10
+          },
+          {
+            "path": "tests/ci/test_pytest_filter_parity.py",
+            "references": 10
+          },
+          {
+            "path": "tests/test_architecture_gap_guardian.py",
+            "references": 9
+          },
+          {
+            "path": "tests/test_py_dep_cve_guard.py",
+            "references": 9
+          },
+          {
+            "path": "tests/ci/test_enum_ssot_batch2.py",
+            "references": 9
+          },
+          {
+            "path": "tests/ci/test_openapi_parity_check.py",
+            "references": 9
+          }
+        ],
+        "workflow": [
+          {
+            "path": ".github/workflows/unified-pipeline.yml",
+            "references": 19
+          },
+          {
+            "path": ".github/workflows/_nightly-tests.yml",
+            "references": 9
+          },
+          {
+            "path": ".github/workflows/_nightly-db-security.yml",
+            "references": 2
+          },
+          {
+            "path": ".github/workflows/_cd-deploy.yml",
+            "references": 1
+          },
+          {
+            "path": ".github/workflows/_nightly-audits.yml",
+            "references": 1
+          },
+          {
+            "path": ".github/workflows/_nightly-hygiene.yml",
+            "references": 1
+          }
+        ]
+      },
+      "oversized_files_not_scanned": [],
+      "unreadable_files_not_scanned": []
+    },
+    "deployment": {
+      "status": "inspected",
+      "blueprint_service_names": [
+        "supremeai-api",
+        "supremeai-browser",
+        "supremeai-mcp-tower-live"
+      ],
+      "core_family_not_in_render_blueprint": [
+        "core",
+        "worker",
+        "brain"
+      ],
+      "registry": {
+        "core": {
+          "render_name": "supremeai-primary",
+          "platform": "render",
+          "dockerfile": "core/Dockerfile",
+          "docker_context": "core",
+          "entrypoint": "python main.py",
+          "watch_paths": [
+            "core/**",
+            "render.yaml"
+          ],
+          "exclude_paths": [
+            "core/tests/**"
+          ]
+        },
+        "worker": {
+          "render_name": "supremeai-worker",
+          "platform": "render",
+          "dockerfile": "core/Dockerfile",
+          "docker_context": "core",
+          "entrypoint": "uvicorn worker:app --host 0.0.0.0 --port 8080",
+          "watch_paths": [
+            "core/**",
+            "render.yaml"
+          ],
+          "exclude_paths": [
+            "core/tests/**"
+          ]
+        },
+        "brain": {
+          "render_name": "supremeai-brain",
+          "platform": "render",
+          "dockerfile": "core/services/brain/Dockerfile",
+          "docker_context": "core/services/brain",
+          "entrypoint": "python core/services/brain/main.py",
+          "watch_paths": [
+            "core/services/brain/**",
+            "render.yaml"
+          ]
+        },
+        "api": {
+          "render_name": "supremeai-api",
+          "platform": "render",
+          "dockerfile": "gateway/Dockerfile",
+          "docker_context": ".",
+          "entrypoint": "uvicorn gateway.service.app:app --host 0.0.0.0 --port ${PORT:-8787}",
+          "watch_paths": [
+            "gateway/**",
+            "config/routing_policy*",
+            "render.yaml",
+            "scripts/lib/**",
+            "scripts/runtime/infisical_bootstrap.py"
+          ],
+          "exclude_paths": [
+            "scripts/lib/render_client.py",
+            "gateway/tests/**"
+          ]
+        },
+        "scraper": {
+          "render_name": "supremeai-browser",
+          "platform": "render",
+          "dockerfile": "browser/Dockerfile",
+          "docker_context": "browser",
+          "entrypoint": "uvicorn main:app --host 0.0.0.0 --port ${PORT:-8080}",
+          "watch_paths": [
+            "browser/Dockerfile",
+            "browser/requirements.txt",
+            "browser/*.py",
+            "render.yaml"
+          ],
+          "exclude_paths": [
+            "browser/*/**"
+          ]
+        },
+        "mcp": {
+          "render_name": "supremeai-mcp-tower-live",
+          "platform": "render",
+          "runtime": "node",
+          "dockerfile": "infrastructure/mcp-control-plane/Dockerfile",
+          "root_dir": "infrastructure/mcp-control-plane",
+          "entrypoint": "python scripts/runtime/infisical_bootstrap.py npm run start",
+          "watch_paths": [
+            "infrastructure/mcp-control-plane/**",
+            "core/mcp_adapters/**",
+            "backend/mcp_adapters/**",
+            "mcp.json",
+            "scripts/runtime/**",
+            "render.yaml"
+          ]
+        }
+      },
+      "legacy_core_path_strings": {
+        "core": [
+          "dockerfile=core/Dockerfile",
+          "docker_context=core",
+          "watch_paths[0]=core/**",
+          "exclude_paths[0]=core/tests/**"
+        ],
+        "worker": [
+          "dockerfile=core/Dockerfile",
+          "docker_context=core",
+          "watch_paths[0]=core/**",
+          "exclude_paths[0]=core/tests/**"
+        ],
+        "brain": [
+          "dockerfile=core/services/brain/Dockerfile",
+          "docker_context=core/services/brain",
+          "entrypoint=python core/services/brain/main.py",
+          "watch_paths[0]=core/services/brain/**"
+        ],
+        "api": [],
+        "scraper": [],
+        "mcp": [
+          "watch_paths[1]=core/mcp_adapters/**"
+        ]
+      },
+      "note": "Absence from render.yaml is not proof of absence from Render; dashboard-managed settings require separate owner evidence."
+    },
+    "parse_errors": [],
+    "unresolved_static_core_imports": [
+      {
+        "path": "core/self_evolution/digital_twin/remediation_engine.py",
+        "line": 29,
+        "module": "core.monitoring.health_checker",
+        "mode": "core"
+      },
+      {
+        "path": "core/self_evolution/digital_twin/remediation_engine.py",
+        "line": 40,
+        "module": "core.backup.backup_manager",
+        "mode": "core"
+      }
+    ],
+    "cross_tree_or_shadowed_bare_import_details": [
+      {
+        "path": "core/api/routes/admin_agent_rules.py",
+        "line": 23,
+        "module": "scripts.ci.supabase_rest",
+        "flat_core_candidate": false,
+        "repo_root_candidate": true
+      },
+      {
+        "path": "core/api/routes/code_dependency_graph.py",
+        "line": 42,
+        "module": "scripts.ci.sync_graph_to_memory",
+        "flat_core_candidate": false,
+        "repo_root_candidate": true
+      },
+      {
+        "path": "core/self_evolution/auto_skill_creator.py",
+        "line": 30,
+        "module": "skills.installer",
+        "flat_core_candidate": true,
+        "repo_root_candidate": true
+      },
+      {
+        "path": "core/self_evolution/auto_skill_creator.py",
+        "line": 236,
+        "module": "skills.schema",
+        "flat_core_candidate": true,
+        "repo_root_candidate": true
+      },
+      {
+        "path": "core/self_evolution/auto_skill_creator.py",
+        "line": 32,
+        "module": "skills",
+        "flat_core_candidate": true,
+        "repo_root_candidate": true
+      },
+      {
+        "path": "core/skills/registry.py",
+        "line": 71,
+        "module": "skills.schema",
+        "flat_core_candidate": true,
+        "repo_root_candidate": true
+      },
+      {
+        "path": "core/skills/skill_dispatcher.py",
+        "line": 37,
+        "module": "skills.skill_registry",
+        "flat_core_candidate": true,
+        "repo_root_candidate": false
+      },
+      {
+        "path": "core/startup/services.py",
+        "line": 81,
+        "module": "scripts.db.auto_migrate",
+        "flat_core_candidate": false,
+        "repo_root_candidate": true
+      }
+    ],
+    "external_ancestor_details": [
+      {
+        "path": "core/agent_registry.py",
+        "line": 34,
+        "expression": "Path(__file__).resolve().parent.parent",
+        "parent_count": 2,
+        "resolved_base": ".",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/ai_routing.py",
+        "line": 21,
+        "expression": "Path(__file__).resolve().parents[1]",
+        "parent_count": 2,
+        "resolved_base": ".",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/config.py",
+        "line": 85,
+        "expression": "Path(__file__).resolve().parents[2]",
+        "parent_count": 3,
+        "resolved_base": "..",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "outside_repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/knowledge_base.py",
+        "line": 7,
+        "expression": "os.path.dirname(os.path.dirname(os.path.abspath(__file__)))",
+        "parent_count": 2,
+        "resolved_base": ".",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/universal_rules.py",
+        "line": 23,
+        "expression": "os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))",
+        "parent_count": 3,
+        "resolved_base": "..",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "outside_repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/agents/framework/capability_receipts.py",
+        "line": 30,
+        "expression": "Path(__file__).resolve().parents[3]",
+        "parent_count": 4,
+        "resolved_base": ".",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/api/routes/admin_agent_rules.py",
+        "line": 32,
+        "expression": "Path(__file__).resolve().parents[3]",
+        "parent_count": 4,
+        "resolved_base": ".",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/circles/centers/mcp_center.py",
+        "line": 22,
+        "expression": "Path(__file__).resolve().parents[4]",
+        "parent_count": 5,
+        "resolved_base": "..",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "outside_repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/memory/context_tiers.py",
+        "line": 51,
+        "expression": "Path(__file__).resolve().parents[2]",
+        "parent_count": 3,
+        "resolved_base": ".",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/middleware/cors_policy.py",
+        "line": 95,
+        "expression": "_Path(__file__).resolve().parents[2]",
+        "parent_count": 3,
+        "resolved_base": ".",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/runner/agent_runner.py",
+        "line": 72,
+        "expression": "Path(__file__).resolve().parents[2]",
+        "parent_count": 3,
+        "resolved_base": ".",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/security/contract_loader.py",
+        "line": 14,
+        "expression": "Path(__file__).resolve().parents[2]",
+        "parent_count": 3,
+        "resolved_base": ".",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/security/injections/sql_prevention.py",
+        "line": 587,
+        "expression": "Path(__file__).resolve().parent.parent.parent.parent",
+        "parent_count": 4,
+        "resolved_base": ".",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/self_evolution/auto_skill_creator.py",
+        "line": 298,
+        "expression": "Path(__file__).resolve().parent.parent.parent",
+        "parent_count": 3,
+        "resolved_base": ".",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/self_evolution/fitness_engine.py",
+        "line": 127,
+        "expression": "os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))",
+        "parent_count": 3,
+        "resolved_base": ".",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/self_evolution/self_evolution_agent.py",
+        "line": 337,
+        "expression": "Path(__file__).resolve().parent.parent.parent",
+        "parent_count": 3,
+        "resolved_base": ".",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/self_evolution/self_updater.py",
+        "line": 11,
+        "expression": "Path(__file__).resolve().parent.parent.parent",
+        "parent_count": 3,
+        "resolved_base": ".",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/services/dynamic_planner.py",
+        "line": 129,
+        "expression": "Path(__file__).resolve().parents[2]",
+        "parent_count": 3,
+        "resolved_base": ".",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/services/hitl/dispatch.py",
+        "line": 37,
+        "expression": "os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))",
+        "parent_count": 4,
+        "resolved_base": ".",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/skills/__init__.py",
+        "line": 14,
+        "expression": "Path(__file__).resolve().parents[2]",
+        "parent_count": 3,
+        "resolved_base": ".",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/skills/registry/__init__.py",
+        "line": 5,
+        "expression": "Path(__file__).resolve().parents[3]",
+        "parent_count": 4,
+        "resolved_base": ".",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/startup/agents.py",
+        "line": 337,
+        "expression": "Path(__file__).resolve().parents[2]",
+        "parent_count": 3,
+        "resolved_base": ".",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/storage/local_adapter.py",
+        "line": 16,
+        "expression": "Path(__file__).resolve().parent.parent.parent",
+        "parent_count": 3,
+        "resolved_base": ".",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/tier8/codebase_refactor_proposer.py",
+        "line": 99,
+        "expression": "Path(__file__).resolve().parents[3]",
+        "parent_count": 4,
+        "resolved_base": "..",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "outside_repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/tools/fix_gen_syntax.py",
+        "line": 14,
+        "expression": "Path(__file__).resolve().parents[2]",
+        "parent_count": 3,
+        "resolved_base": ".",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/tools/fix_json.py",
+        "line": 13,
+        "expression": "Path(__file__).resolve().parents[2]",
+        "parent_count": 3,
+        "resolved_base": ".",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "repo_root",
+        "production": true,
+        "index_error": false
+      },
+      {
+        "path": "core/tools/gap_finder.py",
+        "line": 11,
+        "expression": "os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))",
+        "parent_count": 3,
+        "resolved_base": ".",
+        "classification": "repo_or_external_ancestor",
+        "current_target": "repo_root",
+        "production": true,
+        "index_error": false
+      }
+    ]
+  },
+  "candidate_comparison": {
+    "files": {
+      "core_total": 2237,
+      "core_production_py": 1421,
+      "core_test_py": 685,
+      "missing_required_runtime_paths": []
+    },
+    "invariant_counts": {
+      "core_bare_imports_production": [
+        932,
+        932
+      ],
+      "namespaced_core_imports_production_core": [
+        2773,
+        2773
+      ],
+      "production_core_internal_ancestor_references": [
+        106,
+        106
+      ],
+      "sys_modules_alias_operations": [
+        241,
+        241
+      ],
+      "runtime_candidate_count": [
+        110,
+        110
+      ]
+    },
+    "cross_tree_or_shadowed_bare_imports_production": [
+      8,
+      3
+    ],
+    "remaining_candidate_cross_tree_imports": [
+      {
+        "path": "services/core/api/routes/admin_agent_rules.py",
+        "line": 23,
+        "module": "scripts.ci.supabase_rest",
+        "flat_core_candidate": false,
+        "repo_root_candidate": true
+      },
+      {
+        "path": "services/core/api/routes/code_dependency_graph.py",
+        "line": 42,
+        "module": "scripts.ci.sync_graph_to_memory",
+        "flat_core_candidate": false,
+        "repo_root_candidate": true
+      },
+      {
+        "path": "services/core/startup/services.py",
+        "line": 81,
+        "module": "scripts.db.auto_migrate",
+        "flat_core_candidate": false,
+        "repo_root_candidate": true
+      }
+    ],
+    "external_ancestor_targets": {
+      "base": {
+        "repo_root": 23,
+        "repo_subdirectory": 0,
+        "outside_repo_root": 4
+      },
+      "candidate": {
+        "repo_root": 4,
+        "repo_subdirectory": 23,
+        "outside_repo_root": 0
+      }
+    },
+    "layout_root_collisions": [
+      "config",
+      "docs",
+      "evals",
+      "examples",
+      "scripts",
+      "services",
+      "skills",
+      "tests"
+    ],
+    "guard_observations": {
+      "module_layout_guard": "vacuous PASS: flat 0; non-vacuous coverage guard required",
+      "service_entrypoint_census": "expected FAIL: 3 stale Core-family entrypoints (4/10 verified)",
+      "import_linter_2_15_without_pythonpath": "FAIL: Could not find package core",
+      "import_linter_2_15_with_services_parent": "PASS: 1930 files, 3420 dependencies, 4 contracts kept"
+    },
+    "candidate_external_literal_references": {
+      "documentation": 474,
+      "generated_or_baseline": 3941,
+      "runtime_code_config": 599,
+      "test": 722,
+      "workflow": 33
+    }
+  },
+  "verification_limits": [
+    "Static AST and PathFinder evidence is not an application boot test.",
+    "Local interpreter is Python 3.13.18; production Python 3.12 is unverified here.",
+    "Docker/Podman builds, live health checks, and Render dashboard settings are unverified here."
+  ],
+  "rebased_dependency_base": "257be23b3982f85447412612335212ea27e51bb4",
+  "agent_1_status": {
+    "pr": 2309,
+    "merged": true,
+    "manifest_status": "proposal_only_no_ownership_or_surface_approval",
+    "core_disposition": "not_approved"
+  }
+}
