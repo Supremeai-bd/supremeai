@@ -499,8 +499,53 @@ jobs:
           INFISICAL_ALLOW_EMPTY: "1"
         run: python3 scripts/runtime/infisical_bootstrap.py python3 scripts/deploy/cf_worker_deploy.py deploy supremeai-studio --var "CF_COMMIT_SHA:${{ github.sha }}" || echo "::warning::Studio proxy deploy failed (non-blocking)"
 
-      - name: Build & Deploy Studio to Cloudflare Pages
+      # বাংলা (migration plan §6.7 — production promotion gate): production Pages
+      # promotion শুধু composed-parity-verified pinned (PRIVATE_SHA, PUBLIC_SHA) pair
+      # থেকেই। Git sync optimistic; production conservative — drift বা unavailable
+      # হলে Pages আগের known-good deployment-এই থাকে; উপরের edge worker deploy
+      # ধাপগুলো এই gate-এর অধীন নয়। MESH_PARITY_FAIL_OPEN-এর একই প্যাটার্নে
+      # PUBLIC_PARITY_FAIL_OPEN=1 হলে migration window-এ drift কেবল সতর্কতা।
+      - name: Composed public parity gate (production Pages promotion)
+        id: parity
         if: steps.cf_changes.outputs.should_deploy == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLIC_PARITY_FAIL_OPEN: ${{ vars.PUBLIC_PARITY_FAIL_OPEN || '' }}
+        run: |
+          set -uo pipefail
+          pub="$RUNNER_TEMP/supremeai-public-parity"
+          rm -rf "$pub"
+          if ! git clone -q "https://x-access-token:${GH_TOKEN}@github.com/Supremeai-bd/supremeai-public.git" "$pub"; then
+            echo "production_ok=false" >> "$GITHUB_OUTPUT"
+            echo "::error title=Composed parity UNAVAILABLE::public repo clone failed — production promotion withheld (fail-closed)."
+            exit 0
+          fi
+          PUBLIC_SHA="$(git -C "$pub" rev-parse HEAD)"
+          echo "private_sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          echo "public_sha=$PUBLIC_SHA" >> "$GITHUB_OUTPUT"
+          ARGS=(--private-dir . --public-dir "$pub" --private-sha "$GITHUB_SHA" --public-sha "$PUBLIC_SHA" --json)
+          if [ "${PUBLIC_PARITY_FAIL_OPEN:-}" = "1" ]; then ARGS+=(--warn-only); fi
+          python3 scripts/ops/check_public_composed_parity.py "${ARGS[@]}" > "$RUNNER_TEMP/composed-parity.json"
+          rc=$?
+          echo "parity_rc=$rc" >> "$GITHUB_OUTPUT"
+          if [ "$rc" -eq 0 ]; then
+            echo "production_ok=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "### ✅ Composed parity IN_SYNC"
+              echo "Pinned pair: private \`$GITHUB_SHA\` ↔ public \`$PUBLIC_SHA\` — production Pages promotion authorized (migration plan §6.7)."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "production_ok=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### 🚫 Production Pages promotion withheld (composed parity)"
+              echo "Pinned pair: private \`$GITHUB_SHA\` ↔ public \`$PUBLIC_SHA\` — parity rc=$rc (fail-open=${PUBLIC_PARITY_FAIL_OPEN:-0})."
+              echo "Known-good production stays; parity detail: \`$RUNNER_TEMP/composed-parity.json\`।"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit 0
+
+      - name: Build & Deploy Studio to Cloudflare Pages
+        if: steps.cf_changes.outputs.should_deploy == 'true' && steps.parity.outputs.production_ok == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -518,6 +563,11 @@ jobs:
           else
             echo "Cloudflare credentials not configured in secrets; skipping Pages deploy."
           fi
+
+      - name: Report withheld production promotion (composed parity)
+        if: steps.cf_changes.outputs.should_deploy == 'true' && steps.parity.outputs.production_ok != 'true'
+        run: |
+          echo "::error title=Production Pages promotion withheld::Composed public parity is not IN_SYNC for the pinned pair — deploy skipped, known-good production stays (migration plan §6.7)."
 
       - name: Cloudflare deploy skipped (no relevant changes)
         if: steps.cf_changes.outputs.should_deploy != 'true'
