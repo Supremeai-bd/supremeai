@@ -274,4 +274,5 @@ async def record_onboarding_signal(sig: OnboardingSignalRequest):
         return {"status": "recorded", "reorder": []}
     except Exception as e:
         logger.debug(f"[Onboarding] Signal recording skipped: {e}")
-        return {"status": "skipped", "error": str(e)}
+        # বাংলা (CodeQL stack-trace-exposure): response-এ শ্রেণি-নাম; বিস্তারিত logger.debug-এ।
+        return {"status": "skipped", "error": type(e).__name__}
