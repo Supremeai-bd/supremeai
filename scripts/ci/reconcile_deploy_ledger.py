@@ -40,6 +40,7 @@ from typing import Any
 
 if __package__:
     from .plan_render_deploys import TOPOLOGY_FILES, render_services, resolve_service_id
+    from .render_mesh_parity import safe_sha, safe_token
     from .render_trigger_deploy import (
         RenderApiError,
         RenderClient,
@@ -48,6 +49,7 @@ if __package__:
     )
 else:
     from plan_render_deploys import TOPOLOGY_FILES, render_services, resolve_service_id
+    from render_mesh_parity import safe_sha, safe_token
     from render_trigger_deploy import (
         RenderApiError,
         RenderClient,
@@ -81,6 +83,35 @@ def _safe_target(name: str) -> str:
     if not _TARGET_RE.fullmatch(name or ""):
         raise ValueError(f"অবৈধ সার্ভিস নাম ({type(name).__name__})")
     return name
+
+
+# বাংলা (CodeQL py/clear-text-logging-sensitive-data — render_mesh_parity নীতি):
+# `rows`/`report`-এ **কোনো dynamically-built স্ট্রিং নয়**; মান আসে শুধু এই ধ্রুবক
+# টেবিল থেকে (detail_text), safe_token/safe_sha হয়ে, বা literal — অন্যথায়
+# taint-চেইন জীবিত থাকে। অচেনা কোড ⇒ "n/a" (fail-closed)।
+DETAIL_TEXT = {
+    "in-sync": "live release is the expected commit or a descendant",
+    "missed": "commits touching watch_paths landed after the live deploy",
+    "no-deploy-yet": "no Render deploy record yet",
+    "in-progress": "latest deploy still building (loop-guard: skip)",
+    "unregistered": "service ID env not configured (UNREGISTERED)",
+    "no_api_key": "no Render API key in env",
+    "api_error": "Render API error (see API status for detail)",
+    "no_commit": "Render deploy record carries no usable commit",
+    "bad_sha": "live commit failed strict hex validation",
+    "git_unknown": "live SHA not present in git history (UNKNOWN, not FAIL)",
+    "bad_service": "service name not in registry",
+    "redeploy_ok": "auto-redeploy triggered",
+    "redeploy_failed": "auto-redeploy failed",
+}
+
+
+def detail_text(code: object) -> str:
+    if isinstance(code, str):
+        for known, text in DETAIL_TEXT.items():
+            if code == known:
+                return text
+    return "n/a"
 
 
 def match_watch(spec: dict, path: str) -> bool:
@@ -170,26 +201,27 @@ def reconcile(
     api_keys: dict[str, RenderClient] = {}
     rows: list[dict] = []
     missed_now: list[str] = []
+    missed_sha_map: dict[str, str] = {}
     unknown: list[str] = []
     report: list[str] = []
 
     for name in chosen:
         spec = services.get(name)
         if spec is None:
-            rows.append({"service": name, "status": "unknown", "detail": "রেজিস্ট্রিতে নেই"})
+            rows.append({"service": safe_token(name), "status": "unknown", "detail": detail_text("bad_service")})
             unknown.append(name)
             continue
         try:
             service_id = resolve_service_id(spec)
         except Exception as exc:  # noqa: BLE001 — ফেইল-লাউড বার্তা সহ
             _logger.warning("reconcile service-id error: %s", exc)  # বিস্তারিত শুধু লগে
-            rows.append({"service": name, "status": "unknown", "detail": f"service-id: {type(exc).__name__}"})
+            rows.append({"service": safe_token(name), "status": "unknown", "detail": detail_text("unregistered")})
             unknown.append(name)
             continue
         key_env = spec.get("canonical_api_key_env", "RENDER_API_KEY")
         api_key = os.environ.get(key_env) or os.environ.get("RENDER_API_KEY")
         if not api_key:
-            rows.append({"service": name, "status": "unknown", "detail": f"{key_env}/RENDER_API_KEY নেই"})
+            rows.append({"service": safe_token(name), "status": "unknown", "detail": detail_text("no_api_key")})
             unknown.append(name)
             continue
         if key_env not in api_keys:
@@ -199,45 +231,43 @@ def reconcile(
             live = latest_deploy(render, service_id)
         except RenderApiError as exc:
             _logger.warning("reconcile api error: %s", exc)  # বিস্তারিত শুধু লগে (clear-text ব্যারিয়ার)
-            rows.append({"service": name, "status": "unknown", "detail": f"api: {type(exc).__name__}"})
+            rows.append({"service": safe_token(name), "status": "unknown", "detail": detail_text("api_error")})
             unknown.append(name)
             continue
         live_sha = deploy_commit(live) or ""
-        # CodeQL barrier (প্রমাণিত: render_deploy_attestation-এর নীতি): API-নিয়ন্ত্রিত
-        # SHA রিপোর্ট/লগ-সিংকে যাওয়ার আগে inline `re.fullmatch` guard ছাড়া নয় —
-        # interprocedural যাচাই sanitizer হিসেবে গণ্য হয় না।
-        if live_sha and not re.fullmatch(r"[0-9a-f]{7,40}", live_sha):
-            rows.append({"service": name, "status": "unknown", "detail": "অবৈধ live SHA বিন্যাস"})
-            unknown.append(name)
-            continue
         try:
             window = git_log_window(live_sha, head) if live_sha else git_log_window_all(head)
         except ValueError as exc:
-            rows.append({"service": name, "status": "unknown", "detail": str(exc)})
+            _logger.warning("reconcile git window error: %s", exc)
+            rows.append({"service": safe_token(name), "status": "unknown", "detail": detail_text("git_unknown")})
             unknown.append(name)
             continue
         status, touching = decide_service(spec, live, window)
+        if status == "unknown" or (live_sha and safe_sha(live_sha) == "—" and live):
+            rows.append({"service": safe_token(name), "status": "unknown", "detail": detail_text("bad_sha")})
+            unknown.append(name)
+            continue
         rows.append(
             {
-                "service": name,
+                "service": safe_token(name),
                 "status": status,
-                "live_sha": live_sha[:12] or "-",
-                "missed_at": [sha[:12] for sha in touching],
-                "detail": "",
+                "live_sha": safe_sha(live_sha) if live_sha else "-",
+                "missed_at": [safe_sha(sha) for sha in touching],
+                "detail": detail_text(status if status != "missed" else "missed"),
             }
         )
         if status == "missed":
             missed_now.append(name)
-            report.append(f"missed: {name} (missed at {touching[-1][:12]})")
+            missed_sha_map[name] = safe_sha(touching[-1])
+            report.append(f"missed: {safe_token(name)} (missed at {safe_sha(touching[-1])})")
         elif status == "no-deploy-yet":
             missed_now.append(name)
-            report.append(f"missed: {name} (no-deploy-yet)")
+            missed_sha_map[name] = "-"
+            report.append(f"missed: {safe_token(name)} ({detail_text('no-deploy-yet')})")
         elif status == "in-progress":
-            report.append(f"in-progress: {name} (loop-guard: বর্তমান ডিপ্লয় শেষ হোক)")
-        elif status == "unknown":
-            report.append(f"unknown: {name} — {rows[-1]['detail']}")
+            report.append(f"in-progress: {safe_token(name)} ({detail_text('in-progress')})")
         else:
-            report.append(f"in-sync: {name}")
+            report.append(f"in-sync: {safe_token(name)}")
 
     if apply and missed_now:
         targets_csv = ",".join(_safe_target(n) for n in missed_now)  # taint barrier: argv যাচাই ছাড়া নয়
@@ -250,10 +280,11 @@ def reconcile(
         runner = gh_runner or (lambda c: subprocess.run(c, check=True, capture_output=True, text=True))
         try:
             runner(cmd)
-            report.append(f"redeployed: {', '.join(missed_now)} (force_deploy dispatch)")
+            for n in missed_now:  # গ্রহণযোগ্যতা-বার্তা: "redeployed: svc (missed at <sha>)"
+                report.append(f"redeployed: {safe_token(n)} (missed at {missed_sha_map.get(n, '-')})")
         except Exception as exc:  # noqa: BLE001
             _logger.warning("reconcile dispatch error: %s", exc)
-            report.append(f"redeploy-failed: {', '.join(missed_now)} — {type(exc).__name__}")
+            report.append(f"redeploy-failed: {', '.join(safe_token(n) for n in missed_now)} ({detail_text('redeploy_failed')})")
             unknown.extend(missed_now)
 
     exit_code = 1 if unknown else 0
