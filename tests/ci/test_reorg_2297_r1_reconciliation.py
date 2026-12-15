@@ -28,18 +28,28 @@ def _assert_repo_path_exists(rel_path: str, label: str) -> None:
 
 
 def test_r1_pinned_and_explicitly_not_an_approval():
-    # বাংলা মন্তব্য: R1 কখনোই ownership বা folder move-এর একতরফা অনুমোদন দাবি করতে পারবে না।
+    # বাংলা মন্তব্য: owner সিদ্ধান্ত (DEC-1..6) রেকর্ড হলেও unapproved surface/services move অনুমোদিত নয়।
     data = _load_r1()
     assert data["issue"] == 2297
-    assert data["phase"] == "R1"
-    assert data["status"] == "proposal_only_no_ownership_or_surface_approval"
+    assert data["phase"] == "R1/R2"
+    assert data["status"] == "owner_decisions_recorded_scoped_approval"
+    assert data["surface_and_services_approval"] == "not_approved_or_hold"
     assert data["sync_work"] == "excluded"
     assert HEX40.match(data["pinned_base"]["sha"])
+    assert HEX40.match(data["pinned_base"]["previous_snapshot_sha"])
     assert HEX40.match(data["previous_manifest_ref"]["base_sha"])
     assert data["previous_manifest_ref"]["modified_in_r1"] is False
 
     manifest = json.loads(MANIFEST_JSON.read_text(encoding="utf-8"))
     assert manifest["status"] == "proposal_only_no_ownership_or_surface_approval"
+
+    decisions = {row["id"]: row for row in data["owner_decisions_required"]}
+    assert set(decisions) == {"DEC-1", "DEC-2", "DEC-3", "DEC-4", "DEC-5", "DEC-6"}
+    assert decisions["DEC-5"]["status"] == "hold"
+    assert decisions["DEC-6"]["status"] == "approved_after_rem3_merge"
+    for row in decisions.values():
+        assert row["decided_by"] == "owner"
+        assert row["decided_date"] == "2026-12-15"
 
 
 def test_surviving_branches_are_unique_pinned_and_reference_valid_risks():
