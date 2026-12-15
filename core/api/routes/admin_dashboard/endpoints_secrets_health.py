@@ -98,7 +98,8 @@ def get_secrets_health():
         logger.error(f"[secrets-health] aggregation failed: {exc}")
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content={"status": "error", "detail": str(exc), "secrets": []},
+            # বাংলা (CodeQL stack-trace-exposure): 500-payload-এ শ্রেণি-নাম; বিস্তারিত logger.error-এ।
+            content={"status": "error", "detail": type(exc).__name__, "secrets": []},
         )
     overall = "healthy" if all(s["healthy"] for s in secrets) else "degraded"
     return {"status": overall, "secrets": secrets}
