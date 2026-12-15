@@ -34,3 +34,32 @@ _spec = _ilu.spec_from_file_location("_no_live_github", _Path_nlg(__file__).reso
 _mod = _ilu.module_from_spec(_spec)
 _spec.loader.exec_module(_mod)
 _no_live_github_credentials = _mod._no_live_github_credentials
+
+
+# বাংলা (issue #1012 PR CI): trace_* এন্ট্রি-পয়েন্ট টেস্টের শেয়ার্ড fake-tracer ফিক্সচার।
+# প্রতিচ্ছবি-স্টাব একস্থানে (jscpd anti-duplication guard-এর নির্দেশনা অনুযায়ী) —
+# প্রতিটি টেস্ট এখন কেবল span_attr_capture(tm) কল করে; স্টাব আর প্রতিটি ফাইলে কপি হয় না।
+import pytest as _pytest
+from unittest.mock import MagicMock as _MagicMock
+
+
+@_pytest.fixture()
+def span_attr_capture(monkeypatch):
+    """trace_* কলের attributes ক্যাপচারকারী fake tracer ইনস্টল করে।
+
+    রিটার্ন: ফ্যাক্টরি — ``captured = span_attr_capture(tm)`` কল করলে tm._tracer
+    প্রতিস্থাপিত হয় ও captured-dict ফেরত দেয়; টেস্ট শেষে monkeypatch নিজেই ফেরত বসায়।
+    """
+    def _install(tm):
+        tracer = _MagicMock()
+        captured: dict = {}
+
+        def start(name, attributes=None, **kwargs):
+            captured["attributes"] = attributes
+            return _MagicMock()
+
+        tracer.start_as_current_span = _MagicMock(side_effect=start)
+        monkeypatch.setattr(tm, "_tracer", tracer)
+        return captured
+
+    return _install

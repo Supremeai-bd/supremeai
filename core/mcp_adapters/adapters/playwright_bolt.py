@@ -20,7 +20,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from core.browser_session_vault import BrowserSessionVault
+from core.tools.browser.session_vault import BrowserSessionVault
 from core.monitoring.logging_config import logger
 try:
     from . import PLAYWRIGHT_AVAILABLE

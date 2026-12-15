@@ -823,7 +823,7 @@ def _require_browser_owner() -> str:
 
 async def _get_or_create_browser_session():
     """Retrieve the caller's isolated browser session or create one scoped to their tenant."""
-    from core.browser_session_manager import session_manager
+    from core.tools.browser.session_manager import session_manager
 
     owner_id = _require_browser_owner()
     snapshot = session_manager.snapshot()

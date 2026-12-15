@@ -1647,3 +1647,48 @@ def test_green_checks_are_neither():
     mod = _load_status_labels()
     green = [{"name": "PR Verification", "status": "COMPLETED", "conclusion": "SUCCESS"}]
     assert mod.ci_failure_state(green) == (False, False)
+
+
+def test_rank_plan_excludes_non_main_base_prs() -> None:
+    """base≠main PR (stacked/test-base) rank পায় না — PR-mode CI fail-closed (#2294 stall root-cause)।"""
+    m = _load_module()
+    entries = [
+        {"pr": 7, "repo": "supremeai", "status": "open", "base": "test"},
+        {"pr": 8, "repo": "supremeai", "status": "open", "base": "agent/other-branch"},  # stacked
+        {"pr": 9, "repo": "supremeai", "status": "open", "base": "main"},
+    ]
+    pr_labels = {
+        ("supremeai", 7): ["queue:rank-1"],  # স্টেল rank → সরে (base=test)
+        ("supremeai", 8): [],
+        ("supremeai", 9): [],
+    }
+    plan = m.build_label_plan(entries, pr_labels)
+    assert plan["set"][("supremeai", 7)] == []           # rank সরে, নতুন কিছু নয়
+    assert plan["set"].get(("supremeai", 8), []) == []   # stacked → rank নয় (অপরিবর্তিত হলে plan-এ নেই)
+    assert plan["set"][("supremeai", 9)] == ["queue:rank-1"]  # ঘন গণনা: main-base-ই পায়
+
+
+def test_rank_plan_recheck_promotion_skips_non_main_base() -> None:
+    """recheck-প্রোমোশনও base≠main PR-কে rank-1 দেবে না (queue শূন্য থাকলেও)।"""
+    m = _load_module()
+    entries = [{"pr": 7, "repo": "supremeai", "status": "open", "base": "test"}]
+    pr_labels = {("supremeai", 7): []}
+    pr_states = {("supremeai", 7): {"mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN"}}
+    plan = m.build_label_plan(entries, pr_labels, pr_states=pr_states)
+    ranked = [lbl for lbl in plan["set"].get(("supremeai", 7), []) if lbl.startswith("queue:rank-")]
+    assert not ranked
+
+
+def test_queue_heads_skip_non_main_base() -> None:
+    """effective_head/_queue_heads base≠main PR বাদ দেয় — dispatch gate পরিষ্কার (#2294)।"""
+    m = _load_module()
+    entries = [
+        {"pr": 7, "repo": "supremeai", "status": "open", "base": "test"},
+        {"pr": 8, "repo": "supremeai", "status": "open", "base": "main"},
+    ]
+    meta_cache = {
+        ("supremeai", 7): (None, "MERGEABLE", False),
+        ("supremeai", 8): (None, "MERGEABLE", False),
+    }
+    head = m.effective_head(entries, "supremeai", pr_labels=None, meta_cache=meta_cache)
+    assert head and head["pr"] == 8
