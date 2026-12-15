@@ -213,7 +213,7 @@ async def start_background_services(app):
         import os
 
         if os.getenv("ENABLE_AGENT_HEARTBEAT", "true").lower() == "true":
-            from core.agent_heartbeat import redis_configured_for_heartbeat, run_agent_heartbeat_loop
+            from core.agents.runtime.agent_heartbeat import redis_configured_for_heartbeat, run_agent_heartbeat_loop
 
             if redis_configured_for_heartbeat():
                 await agent_supervisor.start_agent(

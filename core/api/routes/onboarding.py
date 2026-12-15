@@ -6,6 +6,7 @@ Validates user's initial setup: API keys, preferred model, first chat confirmati
 from __future__ import annotations
 
 import asyncio
+import os
 import pathlib
 import time
 from typing import Any
@@ -92,7 +93,15 @@ def _save_user_preferences(payload: OnboardingPayload) -> bool:
         p = pathlib.Path("data/user_prefs")
         p.mkdir(parents=True, exist_ok=True)
         safe = payload.user_id.replace("/", "_")[:40]
-        (p / f"{safe}.json").write_text(json.dumps(prefs, indent=2))
+        # বাংলা (#2290 family-D partial): user_id-derived প্রেফ-পথে realpath-normalize
+        # + ভিত্তি-containment — যাচাই ব্যর্থ হলে লেখা হয় না (False)।
+        base_real = os.path.realpath(str(p))
+        target_real = os.path.realpath(str(p / f"{safe}.json"))
+        if not target_real.startswith(base_real + os.sep):
+            logger.warning("Local preference save rejected: path containment failed")
+            return False
+        with open(target_real, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(prefs, indent=2))
         return True
     except Exception as exc:
         logger.warning(f"Local preference save failed: {exc}")
@@ -274,4 +283,5 @@ async def record_onboarding_signal(sig: OnboardingSignalRequest):
         return {"status": "recorded", "reorder": []}
     except Exception as e:
         logger.debug(f"[Onboarding] Signal recording skipped: {e}")
-        return {"status": "skipped", "error": str(e)}
+        # বাংলা (CodeQL stack-trace-exposure): response-এ শ্রেণি-নাম; বিস্তারিত logger.debug-এ।
+        return {"status": "skipped", "error": type(e).__name__}

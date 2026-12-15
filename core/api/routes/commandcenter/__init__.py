@@ -85,7 +85,9 @@ async def command_metrics():
     except ImportError:
         metrics["system"] = {"error": "psutil not installed"}
     except Exception as exc:
-        metrics["system"] = {"error": str(exc)[:100]}
+        # বাংলা (CodeQL py/stack-trace-exposure): client-এ exception-বার্তা নয়, শুধু শ্রেণি-নাম; বিস্তারিত সার্ভার-লগে।
+        logger.debug("[commandcenter] psutil metrics failed: %s", exc)
+        metrics["system"] = {"error": type(exc).__name__}
 
     # 2. Background service status — env-driven (default off, so we show what's enabled)
     metrics["services"] = {
@@ -168,7 +170,8 @@ async def command_events(limit: int = 50):
         }
     except Exception as exc:
         logger.warning(f"[commandcenter] events fetch failed: {exc}")
-        return {"count": 0, "events": [], "error": str(exc)[:100]}
+        # বাংলা (CodeQL stack-trace-exposure): response-এ শ্রেণি-নামই যথেষ্ট; বার্তা লগে আছে।
+        return {"count": 0, "events": [], "error": type(exc).__name__}
 
 
 # FIX (CI red 36219425476): the sub-router inclusion block that used to sit
