@@ -70,6 +70,11 @@ GUARDS: list[list[str]] = [
     # grow unchecked. AST count per file, shrink-only committed baseline.
     ["python", "scripts/ci/silent_exception_ratchet.py", "--self-test"],
     ["python", "scripts/ci/silent_exception_ratchet.py", "--check"],
+# Issue #1012 AC5: span-attribute census guard — প্রতিটি call-site key
+# config/ci/telemetry_attribute_policy.json-এ ঘোষিত হতে হবে; wiring check
+# ঘোষণা ও attr_policy-র আসল আচরণ মিলবে না হলে লাল (নেতিমক self-test সহ)।
+    ["python", "scripts/ci/telemetry_attr_guard.py", "--self-test"],
+    ["python", "scripts/ci/telemetry_attr_guard.py", "--check"],
     # Unified-key plan K3.1: key-surface minimap — the one-glance generated map
     # (chokepoints / pending-by-dir / unified-key consumers / CI unified lanes).
     # The committed key_surface_minimap.json is refreshed by --save, never hand-edited.

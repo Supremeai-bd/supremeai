@@ -119,11 +119,23 @@ def desired_labels(entry: dict, position: int) -> set[str]:
     return labels
 
 
+def _non_main_base(key: tuple[str, int], entry: dict[str, Any] | None = None) -> bool:
+    """বাংলা (#2294 stall root-cause fix): base≠main PR-র PR-mode CI fail-closed
+    (`not_targeting_main`) — rank/dispatch-এর জন্য অযোগ্য। stacked PR-র base PR
+    merge হলে GitHub নিজেই retarget করে → পরের sync-এ rank পাবে। entry-তে `base`
+    থাকলে সেটাই (pure-testable); নাহলে live `_collect_open_prs`-এর LIVE_BASES।
+    অজানা base = পুরনো আচরণ রক্ষায় যোগ্য ধরা হয়।"""
+    base = str((entry or {}).get("base") or LIVE_BASES.get(key) or "main")
+    return base != "main"
+
+
 def _rank_ineligible(entry: dict, labels: "list[str] | tuple[str, ...]") -> bool:
     """needs-fix স্ট্যাটাস, `hold:needs-fix` বা fold-conflict মার্কার থাকলে rank নয় (#1386)।"""
     # বাংলা: blocked ইচ্ছাকৃতভাবে rank রাখে — blocked এন্ট্রি গোটা কিউ থামায়, তাই অবস্থান দৃশ্যমান থাকা দরকার।
     if entry.get("status", "open") == "needs-fix" or entry.get("draft"):
         return True  # বাংলা: draft merge-অযোগ্য — rank-1-এ বসলে গোটা কিউ থামত (#2003)।
+    if _non_main_base((entry["repo"], entry["pr"]), entry):
+        return True  # বাংলা: base≠main PR CI চালাতে পারে না — rank-1-এ বসলে crown stall (#2294)।
     return bool(set(labels) & {"hold:needs-fix", "queue:needs-fix", FOLD_CONFLICT_LABEL, NEEDS_OWNER_REVIEW_LABEL})
 
 
@@ -214,6 +226,8 @@ def build_label_plan(
         # বাংলা মন্তব্য: কোনো ranked PR না থাকলে non-owner-held MERGEABLE PR-কে rank-1-এ রিচেক-প্রোমোট।
         for entry in entries:
             key = (entry["repo"], entry["pr"])
+            if _non_main_base(key, entry):
+                continue  # বাংলা: base≠main PR CI চালাতে পারে না — recheck-প্রোমোশনও নয় (#2294)।
             st = pr_states.get(key) or {}
             if holders[group_of[key]] == key and can_reenter_rank_after_fix(st, pr_labels.get(key, ())):
                 want[key] = {f"{RANK_PREFIX}{next_rank_slot(pr_labels)}"} | derive_github_status_labels(st)
@@ -303,6 +317,9 @@ def apply_manual_rank_overrides(
 
 
 LIVE_DRAFTS: set[tuple[str, int]] = set()  # বাংলা: সর্বশেষ live PR-লিস্টের draft PR (main() এন্ট্রিতে চিহ্ন দেয়)
+# বাংলা (#2294 stall root-cause): সর্বশেষ live PR-এর base branch। base≠main PR-র PR-mode
+# CI fail-closed (`not_targeting_main`) — rank-1 হলে গোটা কিউ crown-এ আটকায় (#2294, #2293)।
+LIVE_BASES: dict[tuple[str, int], str] = {}
 
 
 def _collect_open_prs(repo: str) -> tuple[dict[tuple[str, int], list[str]], dict[tuple[str, int], str]]:
@@ -313,7 +330,7 @@ def _collect_open_prs(repo: str) -> tuple[dict[tuple[str, int], list[str]], dict
     তারা একটিই ইউনিট (নিচে build_label_plan দেখুন)।
     """
     raw = _gh(["api", f"repos/Supremeai-bd/{repo}/pulls?state=open&per_page=100", "--paginate",
-               "--jq", ".[] | {number: .number, labels: [.labels[].name], body: (.body // \"\"), draft: .draft}"])
+               "--jq", ".[] | {number: .number, labels: [.labels[].name], body: (.body // \"\"), draft: .draft, base: .base.ref}"])
     labels: dict[tuple[str, int], list[str]] = {}
     bodies: dict[tuple[str, int], str] = {}
     for line in raw.splitlines():
@@ -323,6 +340,8 @@ def _collect_open_prs(repo: str) -> tuple[dict[tuple[str, int], list[str]], dict
         key = (repo, int(row["number"]))
         labels[key] = [str(label) for label in row.get("labels", [])]
         bodies[key] = str(row.get("body") or "")
+        if row.get("base"):
+            LIVE_BASES[key] = str(row["base"])
         if row.get("draft"):
             LIVE_DRAFTS.add(key)
     return labels, bodies
@@ -762,6 +781,8 @@ def _queue_heads(
         if st != "open" or entry["repo"] != repo or entry.get("draft"):
             continue
         key = (entry["repo"], int(entry["pr"]))
+        if _non_main_base(key, entry):
+            continue  # বাংলা: base≠main PR full CI/দখল দুটোই নয় — fail-closed dispatch বন্ধ (#2294)।
         if set((pr_labels or {}).get(key, ())) & HEAD_HOLD_LABELS:
             continue
         _, mergeable, ci_failed = _cached_live_meta(key[0], key[1], meta_cache)
