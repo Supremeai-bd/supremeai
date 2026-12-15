@@ -55,7 +55,7 @@ jobs:
         # বাংলা (P5, মাপা): আগে heal+recovery+sync+bundle (~২৫s)-এর পরে update — অথচ target live queue থেকে আসে,
         # label-এর উপর নির্ভর করে না। এখন প্রথমেই update, তাই পরের Rank-1-এর CI ~২৫s আগে শুরু।
         env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || steps.gh-token.outputs.token || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
           # বাংলা (#1373): selector ও live rank-1 উভয় মিলতে হবে; নিচের PR-এ fallback নয়।
@@ -142,37 +142,37 @@ jobs:
         # বাংলা (২০২৬-১২-০৯): _INDEX.md-এর timestamp/count header-এ একসাথে বহু PR conflict করত।
         # শুধু git চলে, PR-এর কোড নয়; অন্য কোনো ফাইলে conflict থাকলে কিছুই push হয় না। ব্যর্থতা queue থামায় না।
         env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || steps.gh-token.outputs.token || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
         run: python3 scripts/ci/heal_generated_conflicts.py --repo "$GITHUB_REPOSITORY" || echo "::warning::generated-conflict heal skipped"
       - name: Bounded recovery for held/conflicted PRs (conflict recheck + max-1 failed-job rerun)
         env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || steps.gh-token.outputs.token || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
         run: python3 scripts/ci/bounded_pr_recovery.py --repo "$GITHUB_REPOSITORY" --max-reruns-per-sha 1 --max-batch 2 || echo "::warning::bounded PR recovery skipped"
       - name: Reconcile PR queue, sync queue:rank-N labels & auto-consolidate Rank 3+ into Rank 2
         # বাংলা: Rank 3+ fold; follower drain নিষ্ক্রিয়, কনফ্লিক্টে queue:needs-fix।
         uses: ./.github/actions/sync-pr-queue
         env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || steps.gh-token.outputs.token || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
       # বাংলা (#996): reconciliation প্রতি live selector-এ হয়; main-এ direct push নয়।
       # স্থায়ী manual-order snapshot existing ops-maintenance/pr-queue-rank-sync Auto-PR-এ যায়।
       # একই pr-queue-refresh concurrency দুই lane-এ অক্ষত; auth রেখে push-gate এড়ানো নয়।
       - name: Release owner holds whose approval event was lost
         env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || steps.gh-token.outputs.token || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           # বাংলা (approval-loss fix): Approve-এর রান বাতিল/ব্যর্থ হলে owner-কে আবার Approve করতে হতো। প্রতি main
           # push/schedule-এ বর্তমান head-এ verified approval থাকা সব held PR-এর hold সরাও (fail-closed; merge নয়)।
           python3 scripts/ci/owner_approval.py reconcile --repo "$GITHUB_REPOSITORY" || echo "::warning::owner reconcile skipped"
       - name: Bundle pending admin-approval PRs into one (early holds)
         env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || steps.gh-token.outputs.token || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           # বাংলা: PR আসামাত্র early hold হওয়া admin PR-গুলো PR context-এ bundle হয় না (push-যোগ্য PAT নেই) —
           # এখানে trusted main থেকে একটিতে fold, তাই owner একবারই Approve করেন। ব্যর্থতা queue থামায় না।
           python3 scripts/ci/owner_approval.py bundle --repo "$GITHUB_REPOSITORY" || echo "::warning::owner bundle skipped"
       - name: Recover typed CI holds on stale branches (after label sync)
         env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || steps.gh-token.outputs.token || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
           # বাংলা (#996): typed CI hold-এর stale branch recovery; manual/owner hold ও gate অক্ষত।
@@ -264,11 +264,11 @@ jobs:
       - name: "Self-Heal Layer 2: push regenerated .env.example (max 2 per PR)"
         env:
           # বাংলা: App/PAT token — GITHUB_TOKEN-এর push নতুন CI চালায় না।
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || steps.gh-token.outputs.token || github.token }}
         run: python3 scripts/ci/deterministic_pr_fixer.py apply --repo "$GITHUB_REPOSITORY" --fixes self-heal-fixes.json || echo "::warning::deterministic fix skipped"
       - name: "Self-Heal Layer 3: AI fix suggestion comment (no push, max 2 per PR)"
         env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || steps.gh-token.outputs.token || github.token }}
           LLM_PROVIDER_KEYS: ${{ secrets.LLM_PROVIDER_KEYS }}
           SUPREMEAI_API_KEY: ${{ secrets.SUPREMEAI_API_KEY }}
         run: python3 scripts/ci/bounded_ai_fixer.py --repo "$GITHUB_REPOSITORY" || echo "::warning::AI fix suggestion skipped"
@@ -315,7 +315,7 @@ jobs:
           fallback_token: ${{ github.token }}
       - name: Wake the next Rank-1 PR into full CI
         env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || steps.gh-token.outputs.token || github.token }}
         run: |
           python3 -m pip install 'PyYAML==6.0.3'
           python3 scripts/ci/sync_pr_queue_labels.py --live-queue --wake-waiting --repo "$GITHUB_REPOSITORY"

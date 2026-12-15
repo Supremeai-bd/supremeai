@@ -347,7 +347,8 @@ async def think_stream(
 
         except Exception as e:
             logger.error(f"Streaming reasoning error: {e}")
-            error_data = {"type": "error", "content": str(e)}
+            # বাংলা (CodeQL stack-trace-exposure): SSE error-event-এ শ্রেণি-নাম; বিস্তারিত logger.error-এ।
+            error_data = {"type": "error", "content": type(e).__name__}
             yield f"data: {json.dumps(error_data)}\n\n"
             yield "data: [DONE]\n\n"
 

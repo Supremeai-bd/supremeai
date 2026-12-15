@@ -109,7 +109,7 @@ def test_summary_explains_a_stall_abort(tmp_path: Path) -> None:
 
 
 # ── ৩. end-to-end: আসল pytest সন্তান-প্রসেস ─────────────────────────────────
-def _run(tmp_path: Path, body: str, stall: int) -> tuple[int, dict, str, float]:
+def _run(tmp_path: Path, body: str, stall: int, retries: int = 0) -> tuple[int, dict, str, float]:
     suite = tmp_path / "suite"
     suite.mkdir()
     (suite / "test_case.py").write_text(body, encoding="utf-8")
@@ -117,7 +117,8 @@ def _run(tmp_path: Path, body: str, stall: int) -> tuple[int, dict, str, float]:
     started = time.monotonic()
     proc = subprocess.run(
         [sys.executable, str(RUNNER), "--budget-seconds", "120", "--stall-seconds", str(stall),
-         "--status-json", str(status), "--", str(suite), "-q", "-p", "no:cacheprovider", "-p", "no:xdist"],
+         "--stall-retries", str(retries), "--status-json", str(status), "--",
+         str(suite), "-q", "-p", "no:cacheprovider", "-p", "no:xdist"],
         cwd=ROOT, capture_output=True, text=True, timeout=120, check=False,
     )
     return proc.returncode, json.loads(status.read_text()), proc.stdout, time.monotonic() - started
@@ -144,3 +145,47 @@ def test_a_green_run_is_untouched(tmp_path: Path) -> None:
     assert status["outcome"] == "clean" and status["halt_reason"] is None and "where" not in status
     assert status["progress"]["done"] == status["progress"]["total"] == 2
     assert status["max_progress_gap_seconds"] < 30
+
+
+# ── ৪. stall-retry (#2320 flake): re-run-এ সেরে যাওয়া deadlock-এর স্বয়ংক্রিয় পুনরায় চালা ──
+def test_a_stall_retry_passes_when_the_second_attempt_is_clean(tmp_path: Path) -> None:
+    """প্রথম প্রচেষ্টায় একবারের hang → stall-abort; retry-তে পরিষ্কার → মোট ফল সবুজ (#2308/#2320 মাপা)।"""
+    body = '''import time, pytest
+from pathlib import Path
+MARKER = Path(__file__).with_name("attempt.marker")
+
+@pytest.mark.timeout(0)
+def test_hang_once_then_pass():
+    if not MARKER.exists():
+        MARKER.write_text("x")
+        time.sleep(10_000)
+'''
+    code, status, out, wall = _run(tmp_path, body, stall=3, retries=1)
+    assert code == 0, out[-1200:]
+    assert status["outcome"] == "clean" and status["retried_after_stall"] is True
+    assert [a["outcome"] for a in status["attempts"]] == ["stall-abort", "clean"]
+    assert "::warning title=Battery stall retry::" in out
+    assert wall < 90
+
+
+def test_a_repeated_stall_stays_red(tmp_path: Path) -> None:
+    """পুনরাবৃত্ত stall = সত্যিকারের সমস্যা — retry-এর পরেও লাল, শেষ প্রচেষ্টার ফলই ফিরে।"""
+    body = '''import time, pytest
+
+@pytest.mark.timeout(0)
+def test_blocks_forever():
+    time.sleep(10_000)
+'''
+    code, status, out, wall = _run(tmp_path, body, stall=3, retries=1)
+    assert code == budgeted.EXIT_DEADLINE_ABORT, out[-800:]
+    assert status["outcome"] == "stall-abort"
+    assert len(status["attempts"]) == 2 and status["attempts"][-1]["outcome"] == "stall-abort"
+    assert wall < 90
+
+
+def test_retry_budget_is_the_remaining_deadline_and_never_exceeds_the_plan() -> None:
+    """retry-এর বাজেট = মূল hard-deadline-এর বাকি — মোট wall-clock সীমা স্থির (#2139 চুক্তি)।"""
+    plan = budgeted.plan_deadlines(480)
+    assert budgeted.retry_budget(plan, 200) == plan.hard - 200
+    assert budgeted.retry_budget(plan, 430) is None  # < 60s বাকি → retry-এর অর্থ নেই
+    assert budgeted.retry_budget(budgeted.plan_deadlines(100), 50) is None

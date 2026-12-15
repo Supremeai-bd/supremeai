@@ -98,8 +98,6 @@ def test_landing_waits_for_ai_review_and_approve_event_reaches_marked_prs():
     pipeline = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8"))
     gate = pipeline["jobs"]["rank-landing-gate"]
     assert "ai-pr-review" in gate["needs"] and gate["if"].lstrip().startswith("always()")
-    controller = yaml.safe_load((ROOT / ".github/workflows/pr-queue-controller.yml").read_text(encoding="utf-8"))
-    job = controller["jobs"]["release-owner-hold"]
-    assert "'ai:low-value'" in job["if"] and "'ai:low-value'" in job["concurrency"]["group"]
+    # বাংলা (simplification ২০২৬-১২-১৬): অবসর — pr-queue-events/controller.yml মুছে গেছে; PR CI এখন ci-pr.yml।
     labels = yaml.safe_load((ROOT / "config/labels.yml").read_text(encoding="utf-8"))["labels"]
     assert any(item["name"] == vh.MARKER_LABEL for item in labels)

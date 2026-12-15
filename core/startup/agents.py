@@ -5,7 +5,7 @@ from pathlib import Path
 from core import service_container as services
 
 service_container = services
-from core.agent_supervisor import agent_supervisor
+from core.agents.runtime.agent_supervisor import agent_supervisor
 from core.monitoring.logging_config import logger
 
 
@@ -65,7 +65,7 @@ def _build_disaster_recovery_loop(agent):
 async def start_background_services(app):
     # ── Start background agents via centralized Supervisor ────────────────────
     from core.cache.multi_layer_cache import start_swarm_cache_invalidator
-    from core.sentinel_agent import sentinel
+    from core.agents.runtime.sentinel_agent import sentinel
 
     # Agent 0: Orchestrator Tick (issue #1817) — the ONE trigger path that
     # drives fitness scoring, the self-evolution tick, and the budget guardian
@@ -213,7 +213,7 @@ async def start_background_services(app):
         import os
 
         if os.getenv("ENABLE_AGENT_HEARTBEAT", "true").lower() == "true":
-            from core.agent_heartbeat import redis_configured_for_heartbeat, run_agent_heartbeat_loop
+            from core.agents.runtime.agent_heartbeat import redis_configured_for_heartbeat, run_agent_heartbeat_loop
 
             if redis_configured_for_heartbeat():
                 await agent_supervisor.start_agent(

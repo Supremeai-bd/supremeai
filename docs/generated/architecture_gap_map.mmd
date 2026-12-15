@@ -36,12 +36,11 @@ flowchart TD
         @__github/workflows/_nightly-registries__yml["@.github/workflows/_nightly-registries.yml"]
         @__github/workflows/_nightly-tests__yml["@.github/workflows/_nightly-tests.yml"]
         @__github/workflows/ci-metrics-report__yml["@.github/workflows/ci-metrics-report.yml"]
+        @__github/workflows/ci-pr__yml["@.github/workflows/ci-pr.yml"]
         @__github/workflows/codeql-weekly__yml["@.github/workflows/codeql-weekly.yml"]
         @__github/workflows/cross-repo-issue-sync__yml["@.github/workflows/cross-repo-issue-sync.yml"]
         @__github/workflows/db-backup__yml["@.github/workflows/db-backup.yml"]
         @__github/workflows/ops-maintenance__yml["@.github/workflows/ops-maintenance.yml"]
-        @__github/workflows/pr-queue-controller__yml["@.github/workflows/pr-queue-controller.yml"]
-        @__github/workflows/pr-queue-events__yml["@.github/workflows/pr-queue-events.yml"]
         @__github/workflows/security-scan__yml["@.github/workflows/security-scan.yml"]
         @__github/workflows/unified-pipeline__yml["@.github/workflows/unified-pipeline.yml"]
         @__pre-commit-config__yaml["@.pre-commit-config.yaml"]
@@ -161,7 +160,7 @@ flowchart TD
         core__db_ssl["core.db_ssl · 1 modules"]
         core__decision_engine["core.decision_engine · 1 modules"]
         core__degraded_mode["core.degraded_mode · 1 modules"]
-        core__deployment["core.deployment · 1 modules"]
+        core__deployment["core.deployment · 2 modules"]
         core__docs["core.docs · 1 modules"]
         core__ecosystem["core.ecosystem · 15 modules"]
         core__ecosystem_scout["core.ecosystem_scout · 4 modules"]
@@ -169,7 +168,7 @@ flowchart TD
         core__embeddings["core.embeddings · 1 modules"]
         core__engine["core.engine · 8 modules"]
         core__enum_guard["core.enum_guard · 1 modules"]
-        core__errors["core.errors · 5 modules"]
+        core__errors["core.errors · 7 modules"]
         core__evaluation["core.evaluation · 14 modules"]
         core__evolution["core.evolution · 13 modules"]
         core__evolution_module["core.evolution_module · 1 modules"]
@@ -233,11 +232,11 @@ flowchart TD
         core__middleware["core.middleware · 12 modules"]
         core__missions["core.missions · 5 modules"]
         core__models["core.models · 42 modules"]
-        core__monitoring["core.monitoring · 7 modules"]
+        core__monitoring["core.monitoring · 8 modules"]
         core__multi_platform_orchestrator["core.multi_platform_orchestrator · 1 modules"]
         core__natural_file_presenter["core.natural_file_presenter · 1 modules"]
         core__neon_repository["core.neon_repository · 1 modules"]
-        core__observability["core.observability · 12 modules"]
+        core__observability["core.observability · 13 modules"]
         core__optimization["core.optimization · 3 modules"]
         core__orchestration["core.orchestration · 12 modules"]
         core__otp_router["core.otp_router · 1 modules"]
@@ -303,7 +302,7 @@ flowchart TD
         core__testing["core.testing · 3 modules"]
         core__tier8["core.tier8 · 6 modules"]
         core__tool_loop["core.tool_loop · 1 modules"]
-        core__tools["core.tools · 181 modules"]
+        core__tools["core.tools · 185 modules"]
         core__tower_tool_response["core.tower_tool_response · 1 modules"]
         core__unified_memory["core.unified_memory · 1 modules"]
         core__universal_rules["core.universal_rules · 1 modules"]
@@ -348,7 +347,7 @@ flowchart TD
         scripts__audit["scripts.audit · 3 modules"]
         scripts__backup["scripts.backup · 4 modules"]
         scripts__billing["scripts.billing · 2 modules"]
-        scripts__ci["scripts.ci · 284 modules"]
+        scripts__ci["scripts.ci · 283 modules"]
         scripts__db["scripts.db · 3 modules"]
         scripts__deploy["scripts.deploy · 4 modules"]
         scripts__dev["scripts.dev · 1 modules"]
@@ -361,7 +360,7 @@ flowchart TD
         scripts__maintenance["scripts.maintenance · 3 modules"]
         scripts__monitoring["scripts.monitoring · 2 modules"]
         scripts__operations["scripts.operations · 2 modules"]
-        scripts__ops["scripts.ops · 25 modules"]
+        scripts__ops["scripts.ops · 26 modules"]
         scripts__orchestrator["scripts.orchestrator · 2 modules"]
         scripts__pre_push_hook["scripts.pre_push_hook · 1 modules"]
         scripts__quality["scripts.quality · 4 modules"]
@@ -380,6 +379,7 @@ flowchart TD
         skills__registry["skills.registry · 4 modules"]
         skills__sandbox["skills.sandbox · 2 modules"]
         skills__schema["skills.schema · 1 modules"]
+        tooling__evals["tooling.evals · 1 modules"]
     end
 
     @__githooks/pre-push --> @__githooks/pre-push
@@ -411,12 +411,11 @@ flowchart TD
     @__github/workflows/_nightly-registries__yml --> @__github/workflows/_nightly-registries
     @__github/workflows/_nightly-tests__yml --> @__github/workflows/_nightly-tests
     @__github/workflows/ci-metrics-report__yml --> @__github/workflows/ci-metrics-report
+    @__github/workflows/ci-pr__yml --> @__github/workflows/ci-pr
     @__github/workflows/codeql-weekly__yml --> @__github/workflows/codeql-weekly
     @__github/workflows/cross-repo-issue-sync__yml --> @__github/workflows/cross-repo-issue-sync
     @__github/workflows/db-backup__yml --> @__github/workflows/db-backup
     @__github/workflows/ops-maintenance__yml --> @__github/workflows/ops-maintenance
-    @__github/workflows/pr-queue-controller__yml --> @__github/workflows/pr-queue-controller
-    @__github/workflows/pr-queue-events__yml --> @__github/workflows/pr-queue-events
     @__github/workflows/security-scan__yml --> @__github/workflows/security-scan
     @__github/workflows/unified-pipeline__yml --> @__github/workflows/unified-pipeline
     @__pre-commit-config__yaml --> @__pre-commit-config
@@ -442,6 +441,8 @@ flowchart TD
     scripts__runtime__infisical_bootstrap --> scripts__runtime
 
     subgraph Unreachable [Unreachable from LIVE entrypoints]
+        scripts__ci__ci_failure_triage["scripts.ci.ci_failure_triage"]
+        scripts__ci__pr_ci_dispatch["scripts.ci.pr_ci_dispatch"]
         scripts__tower__work_queue_query_reference["scripts.tower.work_queue_query_reference"]
     end
 
@@ -474,12 +475,11 @@ flowchart TD
     class @__github/workflows/_nightly-registries__yml live;
     class @__github/workflows/_nightly-tests__yml live;
     class @__github/workflows/ci-metrics-report__yml live;
+    class @__github/workflows/ci-pr__yml live;
     class @__github/workflows/codeql-weekly__yml live;
     class @__github/workflows/cross-repo-issue-sync__yml live;
     class @__github/workflows/db-backup__yml live;
     class @__github/workflows/ops-maintenance__yml live;
-    class @__github/workflows/pr-queue-controller__yml live;
-    class @__github/workflows/pr-queue-events__yml live;
     class @__github/workflows/security-scan__yml live;
     class @__github/workflows/unified-pipeline__yml live;
     class @__pre-commit-config__yaml live;
@@ -815,5 +815,8 @@ flowchart TD
     class skills__registry live;
     class skills__sandbox live;
     class skills__schema live;
+    class tooling__evals live;
+    class scripts__ci__ci_failure_triage dead;
+    class scripts__ci__pr_ci_dispatch dead;
     class scripts__tower__work_queue_query_reference dead;
     class _more dead;

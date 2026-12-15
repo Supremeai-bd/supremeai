@@ -127,7 +127,7 @@ class CompletionMixin:
             # ``to_log_fields()`` telemetry line and durable learning events
             # carry the same id as the API request logs.
             if context.correlation_id is None:
-                from core.request_context import get_correlation_id
+                from core.monitoring.http_request_context import get_correlation_id
 
                 _corr_id = get_correlation_id()
                 if _corr_id:
@@ -159,7 +159,7 @@ class CompletionMixin:
             if db:
                 cost_guard = CostGuard(db)
                 try:
-                    from core.prompt_handler import estimate_tokens
+                    from core.llm.prompt_utils import estimate_tokens
 
                     tokens = estimate_tokens(prompt_text)
                     estimated_cost = tokens * getattr(settings, "llm_cost_per_token", 0.00001)
@@ -317,7 +317,7 @@ class CompletionMixin:
         # calibrated per provider/model (bounded EMA, see core.learning.calibration).
         _estimated_tokens: int | None = None
         try:
-            from core.prompt_handler import estimate_tokens as _estimate_tokens
+            from core.llm.prompt_utils import estimate_tokens as _estimate_tokens
 
             _estimated_tokens = int(_estimate_tokens(prompt_text))
         except Exception:
@@ -358,7 +358,7 @@ class CompletionMixin:
                 if context is not None and context.correlation_id:
                     _request_id: str | None = context.correlation_id
                 else:
-                    from core.request_context import get_correlation_id
+                    from core.monitoring.http_request_context import get_correlation_id
 
                     _request_id = get_correlation_id() or None
                 async with track_llm_call(

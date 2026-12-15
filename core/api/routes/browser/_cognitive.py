@@ -90,7 +90,7 @@ async def run_autonomous_goal(req: GoalRequest, user: dict = Depends(get_current
     """
     from browser.autonomous_browser import AutonomousBrowserAgent
 
-    from core.browser_session_manager import session_manager
+    from core.tools.browser.session_manager import session_manager
 
     # Owner identity: ``get_current_user_token`` returns a dict — use its ``sub``
     # claim (same convention as /automation/*), never the payload object.

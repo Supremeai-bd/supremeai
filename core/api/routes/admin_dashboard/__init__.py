@@ -137,7 +137,9 @@ def logs_stream():
                     for line in lines:
                         yield f"data: {line.strip()}\n\n"
             except Exception as e:
-                yield f"data: Error reading logs: {e}\n\n"
+                # বাংলা (CodeQL stack-trace-exposure): SSE-তে exception-বার্তা নয়; বিস্তারিত সার্ভার-লগে।
+                logger.error(f"Log stream read failed: {e}")
+                yield f"data: Error reading logs: {type(e).__name__}\n\n"
 
         file_obj = None
         started_at = time.monotonic()
@@ -214,7 +216,8 @@ def get_costs():
         logger.error(f"Failed to generate cost report: {e}")
         return {
             "status": "error",
-            "report": f"# ⚠️ Cost Engine Error\n\nUnable to pull metrics from DB: {e!s}",
+            # বাংলা (CodeQL stack-trace-exposure): markdown-রিপোর্টে exception-বার্তা নয়, শ্রেণি-নাম।
+            "report": f"# ⚠️ Cost Engine Error\n\nUnable to pull metrics from DB ({type(e).__name__})",
         }
 
 
@@ -354,7 +357,8 @@ def get_costs_breakdown():
             "percentage": 0.0,
             "providerCosts": [],
             "recentCharges": [],
-            "error": str(e),
+            # বাংলা (CodeQL stack-trace-exposure): response-এ শ্রেণি-নাম; বিস্তারিত logger.error-এ।
+            "error": type(e).__name__,
         }
 
 

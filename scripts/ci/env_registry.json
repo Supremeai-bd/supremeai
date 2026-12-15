@@ -2730,7 +2730,7 @@
     "canonical": "SUPREME_EVAL_TOKEN",
     "file_count": 1,
     "files": [
-      "evals/golden/run_eval.py"
+      "tooling/evals/golden/run_eval.py"
     ],
     "in_vault": true,
     "is_alias": false,

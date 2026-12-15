@@ -112,7 +112,8 @@ async def get_agent_status(agent_id: str):
             "agent_id": agent_id,
             "status": "unavailable",
             "last_activity": None,
-            "detail": f"Module import failed: {exc}",
+            # বাংলা (CodeQL stack-trace-exposure): সৎ status অক্ষুণ্ণ, কিন্তু শ্রেণি-নাম পর্যন্তই।
+            "detail": f"Module import failed: {type(exc).__name__}",
         }
 
 

@@ -34,7 +34,7 @@ human approval. See `docs/STATEFUL_ACTIONS_PLAN_2026-11-28.md`.
 | **URL opening (chat, user-shared links)** | Any message with an http(s) link: the gateway fetches the real page via the SSRF-safe scraper (redirect re-validation) and hands title/text/links to the model as untrusted context; honest "page could not be opened" when blocked. Fail-open + `SUPREMEAI_URL_OPEN=0` kill-switch. | `gateway/service/url_open.py`, `tests/test_url_open.py` |
 | **Speech-to-text** | Real cascade: Groq Whisper → OpenAI → Gemini → HuggingFace, with an honest `unavailable` status when no key exists. | `core/services/voice_service.py::speech_to_text` |
 | **Text-to-speech** | Real: edge-tts → ElevenLabs. | `core/services/voice_service.py::text_to_speech` |
-| **Browser automation (logged-in user)** | Create an isolated, owner-scoped Playwright session; `navigate / click / fill / type / screenshot / content / extract / back / forward / reload`; owner pause/resume; cookie+localStorage vault sync; HITL admin takeover. **The user drives it from the browser UI or the API** — not from chat. | `core/api/routes/browser/_automation.py`, `core/browser_session_manager.py` |
+| **Browser automation (logged-in user)** | Create an isolated, owner-scoped Playwright session; `navigate / click / fill / type / screenshot / content / extract / back / forward / reload`; owner pause/resume; cookie+localStorage vault sync; HITL admin takeover. **The user drives it from the browser UI or the API** — not from chat. | `core/api/routes/browser/_automation.py`, `core/tools/browser/session_manager.py` |
 | **Scraping (admin/tenant)** | `/api/v1/scrape`, `/api/v1/browse`, `/api/v1/recipe` behind admin JWT with a per-process semaphore; core proxy routes with a 1 h cache; the standalone browser service exposes `/scrape`, `/browse`, `/recipe` behind a shared webhook secret with per-hop SSRF checks. | `core/api/routes/browser/_scraping.py`, `browser/main.py`, `browser/web_scraper.py` |
 | **Deep research** | Multi-step research over SSE — **only** when the tenant has an active CrawlPolicy *and* a scout key. Otherwise it returns an honest empty result. | `core/api/routes/deep_research.py` |
 | **Telegram bot** | `#gemini`, `/spark`, `!gemini` triggers answer questions (chunked, Markdown→plain fallback). Question answering only. | `core/integrations/telegram_bot.py` |
@@ -59,7 +59,7 @@ These endpoints are real; the chat turn cannot reach them.
 ## 3. Not possible today (do not promise it)
 
 1. **"Here is my password/PIN — log in and do the task."** No credential-ingest path
-   in chat, and the vault (`core/browser_session_vault.py`) is only read by the
+   in chat, and the vault (`core/tools/browser/session_vault.py`) is only read by the
    automation API for saved cookie/storage sessions.
 2. **Chat → browser ReAct loop.** ~~No cycle existed~~ **LIVE on the governed agent surface
    (2026-11-25+):** `POST /api/agent/chat` (core) and `/api/v1/agent/chat` (gateway relay) run

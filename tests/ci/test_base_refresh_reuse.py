@@ -466,45 +466,7 @@ def test_verify_pr_tolerates_only_the_two_reusable_skips(jobs):
     assert jobs["verify-pr"]["steps"][0]["env"]["REUSE_MODE"] == "${{ needs.resolve-execution-tier.outputs.reuse_mode }}"
 
 
-WAKER_FAKE = """
-import json, os, subprocess, sys
-a = sys.argv[1:]
-log = open(os.environ['CALL_LOG'], 'a')
-if a[:2] == ['api', '-X']:
-    log.write(' '.join(a[2:4]) + ' ' + ' '.join(a[4:6]) + '\\n'); sys.exit(0)
-if a[:1] == ['api']:
-    print('1'); sys.exit(0)
-if a[:2] == ['run', 'view']:
-    out = subprocess.run(['jq', '-r', a[a.index('--jq') + 1]], input=json.dumps({'jobs': json.loads(os.environ['JOBS'])}),
-                         capture_output=True, text=True, check=True).stdout
-    sys.stdout.write(out); sys.exit(0)
-if a[:2] == ['pr', 'list']:
-    print(os.environ['R1_STATE'] if 'number,mergeStateStatus' in a else os.environ['HEAD_SHA']); sys.exit(0)
-if a[:2] == ['run', 'rerun']:
-    log.write('RERUN ' + a[2] + '\\n'); sys.exit(0)
-log.write('UNEXPECTED ' + ' '.join(a) + '\\n')
-"""
-
-
-@pytest.mark.parametrize("state,expected", [
-    ("12 BEHIND", ["PUT repos/fixture/repo/pulls/12/update-branch -f expected_head_sha=" + HEAD]),
-    ("12 CLEAN", ["RERUN 7"]),
-])
-def test_completion_waker_updates_a_behind_rank1_instead_of_rerunning_a_stale_run(tmp_path, state, expected):
-    assert shutil.which("jq"), "jq is required: the workflow's own jq filter is what this test exercises"
-    job = yaml.safe_load((ROOT / ".github/workflows/pr-queue-controller.yml").read_text(encoding="utf-8"))
-    script = job["jobs"]["wake-rank1-if-skipped"]["steps"][0]["run"]
-    fake = tmp_path / "gh"
-    fake.write_text("#!" + sys.executable + "\n" + WAKER_FAKE)
-    fake.chmod(0o755)
-    log = tmp_path / "calls"
-    jobs_json = json.dumps([{"name": "PR Verification", "conclusion": "skipped", "databaseId": 1}])
-    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "CALL_LOG": str(log), "RUN_ATTEMPT": "1",
-           "RUN_ID": "7", "HEAD_SHA": HEAD, "REPO": "fixture/repo", "JOBS": jobs_json, "R1_STATE": state,
-           "CAN_CONSOLIDATE": "false"}
-    subprocess.run(["bash", "-euo", "pipefail", "-c", script], env=env, check=True, capture_output=True, text=True,
-                   timeout=10)
-    assert log.read_text().split("\n")[:-1] == expected
+# বাংলা (simplification ২০২৬-১২-১৬): অবসর — pr-queue-events/controller.yml মুছে গেছে; PR CI এখন ci-pr.yml।
 
 
 def _mirror(n: int = 2, **extra) -> list[dict]:

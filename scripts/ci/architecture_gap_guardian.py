@@ -658,7 +658,7 @@ _SHELL_DISPATCHER_GLOBS = (
 )
 
 _PY_PATH_TOKEN_RE = re.compile(
-    r"[\w./-]*(?:scripts|core|gateway|browser|skills|tests)/[\w./-]+\.py"
+    r"[\w./-]*(?:scripts|core|gateway|browser|skills|tests|tooling)/[\w./-]+\.py"
 )
 _PY_BASENAME_RE = re.compile(r"(?<![\w.-])[\w-]+\.py\b")
 _SH_TOKEN_RE = re.compile(r"[\w./-]*[\w-]+\.sh\b")

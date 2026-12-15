@@ -1,0 +1,211 @@
+{
+  "issue": 2297,
+  "base_sha": "9ca08c671807696c9286296658e291fbab1ffb75",
+  "public_reference_sha": "adc023083eef9995ef53f21179fac28e4bee5bb7",
+  "status": "proposal_only_no_ownership_or_surface_approval",
+  "sync_work": "excluded",
+  "surfaces": [
+    {
+      "id": "core",
+      "current": "core/",
+      "proposed": "services/core/",
+      "phase": "core-domain-and-runtime",
+      "responsibility": "Core service; security reviewer",
+      "disposition": "not_approved",
+      "evidence": [
+        "core/main.py",
+        "core/Dockerfile"
+      ],
+      "notes": "Preserve both import namespaces and /app versus /opt/core packaging; no Core image context inferred from render.yaml."
+    },
+    {
+      "id": "gateway",
+      "current": "gateway/",
+      "proposed": "services/gateway/",
+      "phase": "gateway-browser-runtime",
+      "responsibility": "Gateway service; security reviewer",
+      "disposition": "not_approved",
+      "evidence": [
+        "gateway/Dockerfile",
+        "gateway/service/app.py",
+        "render.yaml"
+      ],
+      "notes": "Root Docker build context copies core, gateway, and runtime bootstrap; preserve auth and startup."
+    },
+    {
+      "id": "browser",
+      "current": "browser/",
+      "proposed": "services/browser/",
+      "phase": "gateway-browser-runtime",
+      "responsibility": "Browser service; security reviewer",
+      "disposition": "not_approved",
+      "evidence": [
+        "browser/Dockerfile",
+        "browser/main.py",
+        "render.yaml"
+      ],
+      "notes": "Docker context is browser/ and uses flat *.py imports; cannot assume shared Core modules."
+    },
+    {
+      "id": "tower",
+      "current": "infrastructure/mcp-control-plane/",
+      "proposed": "services/mcp-tower/",
+      "phase": "tower-and-infrastructure",
+      "responsibility": "Tower control-plane; security reviewer",
+      "disposition": "not_approved",
+      "evidence": [
+        "infrastructure/mcp-control-plane/package.json",
+        "infrastructure/mcp-control-plane/src/index.ts",
+        "render.yaml"
+      ],
+      "notes": "Render rootDir and relative bootstrap path are coupled; do not infer Dockerfile is Render runtime."
+    },
+    {
+      "id": "contracts",
+      "current": "api-schemas/",
+      "proposed": "packages/contracts/",
+      "phase": "contracts",
+      "responsibility": "Contract producers and all consumers",
+      "disposition": "not_approved",
+      "evidence": [
+        "api-schemas/gateway.openapi.yaml",
+        "scripts/ci/contract_codegen_guard.py"
+      ],
+      "notes": "Authoritative Gateway spec exists; ownership of other schemas and generator/delivery decision remain unresolved."
+    },
+    {
+      "id": "ci",
+      "current": "scripts/ci/",
+      "proposed": "tooling/ci/",
+      "phase": "tooling-and-config",
+      "responsibility": "CI and governance",
+      "disposition": "not_approved",
+      "evidence": [
+        "scripts/ci/run_all_guards.py",
+        "scripts/ci/boundary_sanitization_guard.py"
+      ],
+      "notes": "Preserve trusted-base guard loading, gate authority and fail-closed scanner scope; no policy exemptions."
+    },
+    {
+      "id": "ops",
+      "current": "scripts/ops/",
+      "proposed": "tooling/ops/",
+      "phase": "tooling-and-config",
+      "responsibility": "Operations and release",
+      "disposition": "not_approved",
+      "evidence": [
+        "scripts/ops/_INDEX.md"
+      ],
+      "notes": "Audit executable entrypoints, remote workflows, file permissions and CLI compatibility before moving."
+    },
+    {
+      "id": "infra",
+      "current": "infrastructure/",
+      "proposed": "infrastructure/",
+      "phase": "tower-and-infrastructure",
+      "responsibility": "Infrastructure and deploy",
+      "disposition": "retain_review",
+      "evidence": [
+        "render.yaml"
+      ],
+      "notes": "Existing home retained by default; review subtrees individually, excluding Tower proposal."
+    },
+    {
+      "id": "config",
+      "current": "config/",
+      "proposed": "config/",
+      "phase": "tooling-and-config",
+      "responsibility": "Configuration and security",
+      "disposition": "retain_review",
+      "evidence": [
+        "config/service_registry.yaml"
+      ],
+      "notes": "Retain non-secret config; separate environment examples without committing secrets."
+    },
+    {
+      "id": "tests",
+      "current": "tests/",
+      "proposed": "tests/",
+      "phase": "verification",
+      "responsibility": "Test owners and affected service owners",
+      "disposition": "retain_review",
+      "evidence": [
+        "tests/ci/test_module_layout_guard.py"
+      ],
+      "notes": "Retain cross-service tests, preserve collection and avoid conflating isolated tests with production boot."
+    },
+    {
+      "id": "github",
+      "current": ".github/",
+      "proposed": ".github/",
+      "phase": "verification",
+      "responsibility": "CI and governance",
+      "disposition": "required_root",
+      "evidence": [
+        ".github/workflows/unified-pipeline.yml",
+        ".github/constitution/rules.yml"
+      ],
+      "notes": "Platform-required location remains; review permissions and required checks."
+    },
+    {
+      "id": "public-mirror",
+      "current": "public-mirror/",
+      "proposed": "public-mirror/",
+      "phase": "deferred",
+      "responsibility": "Client and public repository owners",
+      "disposition": "deferred",
+      "evidence": [
+        "public-mirror/"
+      ],
+      "notes": "User excluded sync; no mirror rename or snapshot copy in this workstream."
+    },
+    {
+      "id": "knowledge",
+      "current": "core/knowledge/",
+      "proposed": "core/knowledge/",
+      "phase": "core-domain-and-runtime",
+      "responsibility": "Knowledge service; security reviewer",
+      "disposition": "not_approved",
+      "evidence": [
+        "core/knowledge/coldstart_knowledge_seed_comprehensive.json"
+      ],
+      "notes": "Existing tracked data does not approve the subtree for new code; guard flags core/knowledge/."
+    },
+    {
+      "id": "schemas-edge",
+      "current": "infrastructure/edge-gateway/",
+      "proposed": "infrastructure/edge-gateway/",
+      "phase": "tower-and-infrastructure",
+      "responsibility": "Edge gateway and security",
+      "disposition": "retain_review",
+      "evidence": [
+        "infrastructure/edge-gateway/package.json"
+      ],
+      "notes": "Separate edge runtime; do not treat as equivalent to Gateway or Tower."
+    },
+    {
+      "id": "examples",
+      "current": "examples/",
+      "proposed": "examples/",
+      "phase": "tooling-and-config",
+      "responsibility": "SDK and example maintainers",
+      "disposition": "retain_review",
+      "evidence": [
+        "examples/gateway_client.py"
+      ],
+      "notes": "Referenced by external documentation and contract parity; no automatic wholesale move."
+    },
+    {
+      "id": "vscode",
+      "current": "vscode/",
+      "proposed": "vscode/",
+      "phase": "deferred",
+      "responsibility": "VS Code client maintainers",
+      "disposition": "deferred",
+      "evidence": [
+        "vscode/package.json"
+      ],
+      "notes": "Tracked hub/example has dependency and license guard references; ownership and release audit first."
+    }
+  ]
+}

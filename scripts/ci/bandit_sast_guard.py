@@ -113,7 +113,7 @@ EXIT_DRIFT = 1
 EXIT_USAGE = 2
 
 PINNED_BANDIT = "1.9.4"
-SCAN_TARGETS = ("core", "scripts", "gateway", "browser", "skills", "examples", "infrastructure", "evals")
+SCAN_TARGETS = ("core", "scripts", "gateway", "browser", "skills", "examples", "infrastructure", "evals", "tooling")
 SCAN_TIMEOUT = 600
 KNOWN_SAMPLE = "core/examples/sample_buggy.py"
 

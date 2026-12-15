@@ -98,6 +98,10 @@ export const STANDARD_CURATED_TOOLS: readonly string[] = [
   "github_list_prs",
   "github_workflow_runs",
   "github_get_failed_logs",
+  // #2295 follow-up: workflow-log reads (agent-readable; cancel stays write-gated)
+  "github_list_run_jobs",
+  "github_get_job_log",
+  "github_download_run_logs",
   "github_search_repos",
   "github_collect_highlights",
   "github_search_code",

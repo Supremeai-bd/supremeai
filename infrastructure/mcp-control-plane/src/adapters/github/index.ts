@@ -75,9 +75,18 @@ export function githubHeaders(token: string) {
   };
 }
 
-export async function getWorkflowRuns(accountId: string, limit = 5): Promise<unknown> {
+export async function getWorkflowRuns(
+  accountId: string,
+  limit = 5,
+  filters?: { branch?: string; status?: string; event?: string },
+): Promise<unknown> {
   const { apiKey: token, baseUrl } = await getAccountConfig(accountId);
-  const res = await httpRequest(`${baseUrl}/actions/runs?per_page=${limit}`, {
+  // #2295 follow-up: branch/status/event filters via URLSearchParams (encoding-safe)
+  const query = new URLSearchParams({ per_page: String(limit) });
+  if (filters?.branch) query.set("branch", filters.branch);
+  if (filters?.status) query.set("status", filters.status);
+  if (filters?.event) query.set("event", filters.event);
+  const res = await httpRequest(`${baseUrl}/actions/runs?${query.toString()}`, {
     headers: githubHeaders(token),
   });
   return res.data;
@@ -111,7 +120,18 @@ export async function getRepositoryHead(
   };
 }
 
-export async function getFailedLogs(accountId: string, runId: string): Promise<unknown> {
+/**
+ * #2295 follow-up: log tail-এর নিরাপদ সীমা — default ২০০০, সীমা ১০০..২০০০০ char।
+ * টাইপ-জঙ্গল/NaN সবই default-এ ফেরে (fail-safe, কখনোই অসীম payload নয়)।
+ */
+export function clampLogTail(tailChars: number | undefined): number {
+  const dflt = 2000;
+  if (tailChars === undefined || !Number.isFinite(tailChars)) return dflt;
+  return Math.min(20000, Math.max(100, Math.round(tailChars)));
+}
+
+export async function getFailedLogs(accountId: string, runId: string, tailChars?: number): Promise<unknown> {
+  const tail = clampLogTail(tailChars);
   const { apiKey: token, baseUrl } = await getAccountConfig(accountId);
   // Get jobs for the run
   const jobsRes = await httpRequest(`${baseUrl}/actions/runs/${runId}/jobs`, {
@@ -119,10 +139,18 @@ export async function getFailedLogs(accountId: string, runId: string): Promise<u
   });
   
   const jobs = (jobsRes.data as any).jobs || [];
+  // #2295 follow-up: সবসময় job summary ফেরত — "কোন জায়গায় সমস্যা" দেখানো যায়
+  // (আগে শুধু failure-শূন্য ক্ষেত্রে ফিরত; এখন failure-সহ সব ক্ষেত্রেই)।
+  const jobSummary = jobs.map((j: any) => ({
+    id: j.id,
+    name: j.name,
+    status: j.status,
+    conclusion: j.conclusion,
+  }));
   const failedJobs = jobs.filter((j: any) => j.conclusion === "failure");
 
   if (failedJobs.length === 0) {
-    return { message: "No failed jobs found for this run.", jobs };
+    return { message: "No failed jobs found for this run.", runId, jobs: jobSummary };
   }
 
   // To get actual raw logs for a job, you hit /actions/jobs/{job_id}/logs
@@ -135,20 +163,109 @@ export async function getFailedLogs(accountId: string, runId: string): Promise<u
         });
         if (!logRes.ok) throw new Error(`Failed to fetch logs: ${logRes.status}`);
         const logText = await logRes.text();
-        // Return only the last 2000 characters of the log to prevent massive payloads
-        const snippet = logText.slice(-2000);
-        return { jobName: job.name, logsSnippet: snippet };
+        // #2295 follow-up: tail_chars দিয়ে নিয়ন্ত্রিত (default 2000, max 20000)
+        const snippet = logText.slice(-tail);
+        return { jobId: String(job.id), jobName: job.name, logsSnippet: snippet };
       } catch (e) {
   console.error(e instanceof Error ? e.name : "error");
-        return { jobName: job.name, error: (e as Error).message };
+        return { jobId: String(job.id), jobName: job.name, error: (e as Error).message };
       }
     })
   );
 
   return {
     runId,
+    jobs: jobSummary,
     failedJobs: failedJobLogs.map(r => r.status === 'fulfilled' ? r.value : r.reason),
   };
+}
+
+/**
+ * #2295 follow-up: job + step level status/conclusion — "কোন job/step পড়েছে"
+ * সরাসরি দেখায় (read-only; log আগে নয়, আগে inventory)।
+ */
+export async function listRunJobs(accountId: string, runId: string, perPage = 100): Promise<unknown> {
+  const { apiKey: token, baseUrl } = await getAccountConfig(accountId);
+  const page = Math.min(100, Math.max(1, Math.round(perPage)));
+  const res = await httpRequest(`${baseUrl}/actions/runs/${runId}/jobs?per_page=${page}`, {
+    headers: githubHeaders(token),
+  });
+  const data = (res.data ?? {}) as any;
+  const jobs = Array.isArray(data.jobs) ? data.jobs : [];
+  return {
+    runId,
+    totalCount: data.total_count ?? jobs.length,
+    jobs: jobs.map((j: any) => ({
+      id: j.id,
+      name: j.name,
+      status: j.status,
+      conclusion: j.conclusion,
+      startedAt: j.started_at,
+      completedAt: j.completed_at,
+      htmlUrl: j.html_url,
+      steps: (Array.isArray(j.steps) ? j.steps : []).map((s: any) => ({
+        name: s.name,
+        number: s.number,
+        status: s.status,
+        conclusion: s.conclusion,
+        startedAt: s.started_at,
+        completedAt: s.completed_at,
+      })),
+    })),
+  };
+}
+
+/**
+ * #2295 follow-up: যেকোনো job-এর raw log — tail/offset দিয়ে bounded।
+ * download_run_logs-এর fallback: signed URL না পেলে (expire/404) এখান থেকে
+ * job ধরে ধরে log তোলা যায়।
+ */
+export async function getJobLog(
+  accountId: string,
+  jobId: string,
+  opts: { tailChars?: number; offset?: number } = {},
+): Promise<unknown> {
+  const tail = clampLogTail(opts.tailChars);
+  const { apiKey: token, baseUrl } = await getAccountConfig(accountId);
+  const logRes = await fetch(`${baseUrl}/actions/jobs/${jobId}/logs`, {
+    headers: githubHeaders(token),
+    redirect: "follow",
+  });
+  if (!logRes.ok) throw new Error(`Failed to fetch job logs: ${logRes.status}`);
+  const text = await logRes.text();
+  const offset =
+    opts.offset !== undefined && Number.isFinite(opts.offset) && opts.offset >= 0
+      ? Math.min(Math.round(opts.offset), text.length)
+      : Math.max(0, text.length - tail);
+  const slice = text.slice(offset, offset + tail);
+  return {
+    jobId,
+    totalChars: text.length,
+    offset,
+    chars: slice.length,
+    log: slice,
+  };
+}
+
+/**
+ * #2295 follow-up: run-এর পুরো log zip-এর signed download URL
+ * (GitHub এখানে ৩০২ redirect দেয়; URL-টি ~৫ মিনিটের জন্য কার্যকর)।
+ */
+export async function getRunLogsDownloadUrl(
+  accountId: string,
+  runId: string,
+): Promise<{ downloadUrl?: string; error?: string }> {
+  const { apiKey: token, baseUrl } = await getAccountConfig(accountId);
+  const res = await fetch(`${baseUrl}/actions/runs/${runId}/logs`, {
+    headers: githubHeaders(token),
+    redirect: "manual",
+  });
+  if (res.status === 301 || res.status === 302 || res.status === 307 || res.status === 308) {
+    const location = res.headers.get("location");
+    if (location) return { downloadUrl: location };
+  }
+  if (res.status === 404) return { error: "No logs found for this run (expired or still running)." };
+  return { error: `GitHub logs endpoint responded ${res.status}.` };
 }
 
 export async function listSecrets(accountId: string): Promise<unknown> {

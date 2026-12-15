@@ -1,7 +1,8 @@
+import { getJobLogPage, MAX_LOG_PAGE_BYTES, MAX_LOG_SCAN_BYTES } from "../adapters/github/job_logs.js";
 import { wakeIssueLifecycle } from "../lib/issue_lifecycle.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { getWorkflowRuns, getFailedLogs, listSecrets, readFile, listPullRequests, searchCode, createIssue } from "../adapters/github/index.js";
+import { getWorkflowRuns, getFailedLogs, listRunJobs, getJobLog, getRunLogsDownloadUrl, listSecrets, readFile, listPullRequests, searchCode, createIssue } from "../adapters/github/index.js";
 import { resolvePerPage } from "../lib/github_pagination.js"; // #2311/R62 per_page alias
 import { RequestContextStore, roleRank, type UserRole } from "../policy/auth.context.js";
 import { scopeAllows } from "../policy/client-registry.js";
@@ -115,6 +116,31 @@ export function assertRepoReadAccess(toolName: string, accountId: string, accoun
   return null;
 }
 
+/**
+ * #2295 follow-up — workflow mutator (rerun/approve/cancel) তিন-স্তরের
+ * প্রহরীর তৃতীয়টি: (1) capability `restricted` + secret R4 (DB policy),
+ * (2) requireAdminScope (admin token), (3) এই handler-level default-deny —
+ * RequestContext ছাড়া কোনো bypass নয়, role ≥ admin, আর owner শুধু
+ * Supremeai-bd (case-insensitive)।
+ */
+export function assertWorkflowRunMutator(toolName: string, ownerRepo: string): string | null {
+  const store = RequestContextStore.get();
+  if (!store) {
+    return `Forbidden: tool '${toolName}' requires an authenticated request context (default-deny).`;
+  }
+  if (!store.isGlobalAdmin && roleRank(store.role) < 2) {
+    return `Forbidden: tool '${toolName}' requires admin role or higher (current role: '${store.role}').`;
+  }
+  if (!ownerRepo.includes("/")) {
+    return `Forbidden: '${toolName}' requires a full '<owner>/<repo>' target (got '${ownerRepo}').`;
+  }
+  const owner = ownerRepo.split("/")[0] ?? "";
+  if (owner.toLowerCase() !== "supremeai-bd") {
+    return `Forbidden: '${toolName}' is restricted to the Supremeai-bd organization (got '${ownerRepo}').`;
+  }
+  return null;
+}
+
 /** Resolves the account or target repo base URL exactly as the adapter does (no I/O). */
 export function repoUrlFor(accountId?: string, repo?: string): string {
   if (repo) {
@@ -172,6 +198,35 @@ const targetEchoSearchSchema = {
 };
 
 export async function registerGitHubTools(server: McpServer): Promise<void> {
+  server.registerTool(
+    "github.get_job_log_page",
+    {
+      description: "Read a completed Actions job log in UTF-8 byte pages. Obtain runId and jobId from failed logs. Repeat with nextOffset; hasMore plus scanLimitReached signals the 16 MiB scan limit. Each page re-downloads preceding bytes. GitHub Actions log permission is required.",
+      annotations: { readOnlyHint: true, idempotentHint: true },
+      inputSchema: {
+        repo: z.string().optional().describe("Repository name" + repoDefaultNote()),
+        accountId: z.string().optional(),
+        runId: z.string().regex(/^[1-9][0-9]{0,15}$/),
+        jobId: z.string().regex(/^[1-9][0-9]{0,15}$/),
+        offset: z.number().int().min(0).max(MAX_LOG_SCAN_BYTES - 1).optional().describe("UTF-8 byte offset; use previous nextOffset"),
+        limit: z.number().int().min(4).max(MAX_LOG_PAGE_BYTES).optional().describe("Maximum page bytes, default 4096"),
+      },
+      outputSchema: targetEchoSchema,
+    },
+    async ({ repo, accountId, runId, jobId, offset, limit }: { repo?: string; accountId?: string; runId: string; jobId: string; offset?: number; limit?: number }) => {
+      const target = repo || accountId || "github-primary";
+      const targetUrl = repoUrlFor(accountId, repo);
+      const deny = assertRepoReadAccess("github.get_job_log_page", target, targetUrl);
+      if (deny) return { isError: true, content: [{ type: "text", text: deny }] };
+      try {
+        const page = await getJobLogPage(target, runId, jobId, offset ?? 0, limit ?? 4096);
+        return { content: [{ type: "text", text: JSON.stringify(page) }], structuredContent: describeTarget(targetUrl) };
+      } catch (err) {
+        return { isError: true, content: [{ type: "text", text: `Error: ${(err as Error).message}` }] };
+      }
+    },
+  );
+
   // ── Unified GitHub Actions Tool ──
   // R66 option A (radar): every github_* result echoes its resolved target —
   // targetRepo/targetUrl ride in structuredContent (schema-required), the
@@ -189,10 +244,11 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
           "GitHub-REST page-size, fully honored (#2614 live-verified): precedence per_page ?? limit ?? default 5, clamped to GitHub's 1..100 envelope. A 5-row response means params were dropped (e.g. camelCase perPage), not a page-lock — re-probe with per_page=100 before filing an outage"),
         limit: z.number().optional().describe("Number of runs to fetch (default: 5)"),
         runId: z.string().optional().describe("Run ID (required for get_failed_logs)"),
+        tail_chars: z.number().int().min(100).max(20000).optional().describe("Trailing log chars per failed job for get_failed_logs (default 2000, max 20000)"),
       },
       outputSchema: targetEchoSchema,
     },
-    async ({ action, accountId, repo, per_page, limit, runId }: { action: string; accountId?: string; repo?: string; per_page?: number; limit?: number; runId?: string }) => {
+    async ({ action, accountId, repo, per_page, limit, runId, tail_chars }: { action: string; accountId?: string; repo?: string; per_page?: number; limit?: number; runId?: string; tail_chars?: number }) => {
       const target = repo || accountId || "github-primary";
       const targetUrl = repoUrlFor(accountId, repo);
       const deny = assertRepoReadAccess("github.actions_op", target, targetUrl);
@@ -207,7 +263,7 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
           if (!runId) {
             return { isError: true, content: [{ type: "text", text: "Error: 'runId' is required for get_failed_logs" }] };
           }
-          const logs = await getFailedLogs(target, runId);
+          const logs = await getFailedLogs(target, runId, tail_chars);
           return { content: [{ type: "text", text: JSON.stringify(logs, null, 2) }], structuredContent: describeTarget(targetUrl) };
         }
         return { isError: true, content: [{ type: "text", text: `Unknown action: ${action}` }] };
@@ -229,16 +285,20 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
         per_page: z.number().int().min(1).max(100).optional().describe(
           "GitHub-REST page-size, fully honored (#2614 live-verified): precedence per_page ?? limit ?? default 5, clamped to GitHub's 1..100 envelope. A 5-row response means params were dropped (e.g. camelCase perPage), not a page-lock — re-probe with per_page=100 before filing an outage"),
         limit: z.number().optional().describe("Number of runs to fetch (default: 5)"),
+        // #2295 follow-up: GitHub-এর আসল filters (সব URLSearchParams-এ encoded)
+        branch: z.string().optional().describe("Only runs for this branch (GitHub `branch` filter, e.g. main)"),
+        status: z.string().optional().describe("Only runs in this status (GitHub `status` filter, e.g. completed, in_progress, failure, success)"),
+        event: z.string().optional().describe("Only runs for this event (GitHub `event` filter, e.g. push, pull_request, workflow_dispatch)"),
       },
       outputSchema: targetEchoSchema,
     },
-    async ({ accountId, repo, per_page, limit }) => {
+    async ({ accountId, repo, per_page, limit, branch, status, event }) => {
       const target = repo || accountId || "github-primary";
       const targetUrl = repoUrlFor(accountId, repo);
       const deny = assertRepoReadAccess("github.workflow_runs", target, targetUrl);
       if (deny) return { isError: true, content: [{ type: "text", text: deny }] };
       try {
-        const runs = await getWorkflowRuns(target, resolvePerPage(per_page, limit));
+        const runs = await getWorkflowRuns(target, resolvePerPage(per_page, limit), { branch, status, event });
         return {
           content: [{ type: "text", text: JSON.stringify(runs, null, 2) }],
           structuredContent: describeTarget(targetUrl),
@@ -264,10 +324,11 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
         repo: z.string().optional().describe("Target repository name (e.g. 'supremeai', 'supremeai-skills') or 'Supremeai-bd/<repo>'" + repoDefaultNote()),
         runId: z.string().optional().describe("The GitHub Actions run ID (or pass run_id)"),
         run_id: z.union([z.string(), z.number()]).optional().describe("Snake_case alias for runId"),
+        tail_chars: z.number().int().min(100).max(20000).optional().describe("Trailing log chars per failed job (default 2000, max 20000)"),
       },
       outputSchema: targetEchoSchema,
     },
-    async ({ accountId, account_id, repo, runId, run_id }) => {
+    async ({ accountId, account_id, repo, runId, run_id, tail_chars }) => {
       const resolvedAccount = accountId || account_id;
       const resolvedRunId = (runId ?? (run_id !== undefined ? String(run_id) : "")).trim();
       const targetUrl = repoUrlFor(resolvedAccount, repo);
@@ -282,9 +343,173 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
       const deny = assertRepoReadAccess("github.get_failed_logs", target, targetUrl);
       if (deny) return { isError: true, content: [{ type: "text", text: deny }] };
       try {
-        const logs = await getFailedLogs(target, resolvedRunId);
+        const logs = await getFailedLogs(target, resolvedRunId, tail_chars);
         return {
           content: [{ type: "text", text: JSON.stringify(logs, null, 2) }],
+          structuredContent: describeTarget(targetUrl),
+        };
+      } catch (err) {
+  console.error(err instanceof Error ? err.name : "error");
+        return {
+          isError: true,
+          content: [{ type: "text", text: `Error: ${(err as Error).message}` }],
+        };
+      }
+    }
+  );
+
+  // #2295 follow-up — workflow-log tools (Tier-1 reads): job/step inventory,
+  // bounded per-job log, আর signed zip URL। তিনটাই agent-readable (DB grants
+  // + STANDARD_CURATED_TOOLS একসাথে)।
+  server.registerTool(
+    "github.list_run_jobs",
+    {
+      description: "List jobs and step-level status/conclusion for a GitHub Actions run — find which job/step failed before fetching logs.",
+      annotations: { readOnlyHint: true, idempotentHint: true },
+      inputSchema: {
+        accountId: z.string().optional().describe("The account ID (e.g. 'github-primary')"),
+        account_id: z.string().optional().describe("Snake_case alias for accountId"),
+        repo: z.string().optional().describe("Target repository name (e.g. 'supremeai', 'supremeai-skills') or 'Supremeai-bd/<repo>'" + repoDefaultNote()),
+        runId: z.string().optional().describe("The GitHub Actions run ID (or pass run_id)"),
+        run_id: z.union([z.string(), z.number()]).optional().describe("Snake_case alias for runId"),
+        per_page: z.number().int().min(1).max(100).optional().describe(
+          "Jobs page size — GitHub-REST page-size, fully honored (#2614): precedence per_page ?? limit ?? default 100, clamped to GitHub's 1..100 envelope"),
+      },
+      outputSchema: targetEchoSchema,
+    },
+    async ({ accountId, account_id, repo, runId, run_id, per_page }) => {
+      const resolvedAccount = accountId || account_id;
+      const resolvedRunId = (runId ?? (run_id !== undefined ? String(run_id) : "")).trim();
+      const targetUrl = repoUrlFor(resolvedAccount, repo);
+      if (!resolvedRunId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Error: 'runId' (or 'run_id') is required for github.list_run_jobs" }],
+          structuredContent: describeTarget(targetUrl),
+        };
+      }
+      const target = repo || resolvedAccount || "github-primary";
+      const deny = assertRepoReadAccess("github.list_run_jobs", target, targetUrl);
+      if (deny) return { isError: true, content: [{ type: "text", text: deny }] };
+      try {
+        const jobs = await listRunJobs(target, resolvedRunId, resolvePerPage(per_page, undefined, 100));
+        return {
+          content: [{ type: "text", text: JSON.stringify(jobs, null, 2) }],
+          structuredContent: describeTarget(targetUrl),
+        };
+      } catch (err) {
+  console.error(err instanceof Error ? err.name : "error");
+        return {
+          isError: true,
+          content: [{ type: "text", text: `Error: ${(err as Error).message}` }],
+        };
+      }
+    }
+  );
+
+  server.registerTool(
+    "github.get_job_log",
+    {
+      description: "Fetch the raw log of one GitHub Actions job (tail_chars-bounded window; offset for paging) — the per-job fallback when a full run-log download is too big.",
+      annotations: { readOnlyHint: true, idempotentHint: true },
+      inputSchema: {
+        accountId: z.string().optional().describe("The account ID (e.g. 'github-primary')"),
+        account_id: z.string().optional().describe("Snake_case alias for accountId"),
+        repo: z.string().optional().describe("Target repository name (e.g. 'supremeai', 'supremeai-skills') or 'Supremeai-bd/<repo>'" + repoDefaultNote()),
+        job_id: z.union([z.string(), z.number()]).describe("GitHub job ID (from github.list_run_jobs)"),
+        tail_chars: z.number().int().min(100).max(20000).optional().describe("Return at most this many trailing chars (default 2000, max 20000)"),
+        offset: z.number().int().min(0).optional().describe("Start offset into the raw log; overrides the tail window (chars [offset, offset+tail_chars))"),
+      },
+      outputSchema: targetEchoSchema,
+    },
+    async ({ accountId, account_id, repo, job_id, tail_chars, offset }) => {
+      const resolvedAccount = accountId || account_id;
+      const jobId = String(job_id ?? "").trim();
+      const targetUrl = repoUrlFor(resolvedAccount, repo);
+      if (!jobId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Error: 'job_id' is required for github.get_job_log" }],
+          structuredContent: describeTarget(targetUrl),
+        };
+      }
+      const target = repo || resolvedAccount || "github-primary";
+      const deny = assertRepoReadAccess("github.get_job_log", target, targetUrl);
+      if (deny) return { isError: true, content: [{ type: "text", text: deny }] };
+      try {
+        const out = await getJobLog(target, jobId, { tailChars: tail_chars, offset });
+        return {
+          content: [{ type: "text", text: JSON.stringify(out, null, 2) }],
+          structuredContent: describeTarget(targetUrl),
+        };
+      } catch (err) {
+  console.error(err instanceof Error ? err.name : "error");
+        return {
+          isError: true,
+          content: [{ type: "text", text: `Error: ${(err as Error).message}` }],
+        };
+      }
+    }
+  );
+
+  server.registerTool(
+    "github.download_run_logs",
+    {
+      description: "Get a GitHub-signed download URL for a workflow run's full log zip (expires in ~5 minutes) plus the job inventory; falls back to github.get_job_log when the URL is unavailable.",
+      annotations: { readOnlyHint: true, idempotentHint: true },
+      inputSchema: {
+        accountId: z.string().optional().describe("The account ID (e.g. 'github-primary')"),
+        account_id: z.string().optional().describe("Snake_case alias for accountId"),
+        repo: z.string().optional().describe("Target repository name (e.g. 'supremeai', 'supremeai-skills') or 'Supremeai-bd/<repo>'" + repoDefaultNote()),
+        runId: z.string().optional().describe("The GitHub Actions run ID (or pass run_id)"),
+        run_id: z.union([z.string(), z.number()]).optional().describe("Snake_case alias for runId"),
+      },
+      outputSchema: targetEchoSchema,
+    },
+    async ({ accountId, account_id, repo, runId, run_id }) => {
+      const resolvedAccount = accountId || account_id;
+      const resolvedRunId = (runId ?? (run_id !== undefined ? String(run_id) : "")).trim();
+      const targetUrl = repoUrlFor(resolvedAccount, repo);
+      if (!resolvedRunId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Error: 'runId' (or 'run_id') is required for github.download_run_logs" }],
+          structuredContent: describeTarget(targetUrl),
+        };
+      }
+      const target = repo || resolvedAccount || "github-primary";
+      const deny = assertRepoReadAccess("github.download_run_logs", target, targetUrl);
+      if (deny) return { isError: true, content: [{ type: "text", text: deny }] };
+      try {
+        // inventory failure download-কে আটকায় না (দুটোই আলাদা করে try)
+        let jobs: unknown = [];
+        try {
+          const inv = (await listRunJobs(target, resolvedRunId, 100)) as { jobs?: Array<{ id: unknown; name: unknown; status: unknown; conclusion: unknown }> };
+          jobs = (inv.jobs ?? []).map((j) => ({ id: j.id, name: j.name, status: j.status, conclusion: j.conclusion }));
+        } catch (invErr) {
+  console.error(invErr instanceof Error ? invErr.name : "error");
+        }
+        const dl = await getRunLogsDownloadUrl(target, resolvedRunId);
+        if (!dl.downloadUrl) {
+          return {
+            isError: true,
+            content: [{
+              type: "text",
+              text: `Error: ${dl.error ?? "log download unavailable"} — use github.get_job_log per job instead.`,
+            }],
+            structuredContent: describeTarget(targetUrl),
+          };
+        }
+        return {
+          content: [{
+            type: "text",
+            text: JSON.stringify({
+              runId: resolvedRunId,
+              downloadUrl: dl.downloadUrl,
+              expiresNote: "GitHub-signed URL — expires in ~5 minutes; download promptly.",
+              jobs,
+            }, null, 2),
+          }],
           structuredContent: describeTarget(targetUrl),
         };
       } catch (err) {
@@ -630,10 +855,19 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
 
   // বাংলা মন্তব্য: ফর্ক PR ওয়ার্কফ্লো রান approve এবং ব্যর্থ রান rerun করার একক হেল্পার
   async function triggerWorkflowRunAction(
+    toolName: string,
     runId: number,
-    action: "approve" | "rerun" | "rerun-failed-jobs",
+    action: "approve" | "rerun" | "rerun-failed-jobs" | "cancel",
     repo?: string,
   ) {
+    const targetRepo = repo || "Supremeai-bd/supremeai";
+    const ownerRepo = targetRepo.includes("/") ? targetRepo : `Supremeai-bd/${targetRepo}`;
+    // #2295 follow-up: তৃতীয় প্রহরী (defense-in-depth) — RequestContext + admin
+    // rank + Supremeai-bd org allowlist; capability secret-ও সাথে থাকে।
+    const deny = assertWorkflowRunMutator(toolName, ownerRepo);
+    if (deny) {
+      return { isError: true, content: [{ type: "text" as const, text: deny }] };
+    }
     const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
     if (!token) {
       return {
@@ -641,8 +875,6 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
         content: [{ type: "text" as const, text: "GITHUB_TOKEN or GH_TOKEN is not configured on MCP Tower." }],
       };
     }
-    const targetRepo = repo || "Supremeai-bd/supremeai";
-    const ownerRepo = targetRepo.includes("/") ? targetRepo : `Supremeai-bd/${targetRepo}`;
     const url = `https://api.github.com/repos/${ownerRepo}/actions/runs/${runId}/${action}`;
     const res = await fetch(url, {
       method: "POST",
@@ -675,11 +907,11 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
       inputSchema: {
         run_id: z.number().describe("GitHub Actions workflow run ID"),
-        repo: z.string().optional().describe("Target repo (default: Supremeai-bd/supremeai, or e.g. Supremeai-bd/supremeai-public)"),
+        repo: z.string().optional().describe("Target repository name" + repoDefaultNote()),
       },
       outputSchema: targetEchoSchema,
     },
-    async ({ run_id, repo }) => triggerWorkflowRunAction(run_id, "approve", repo),
+    async ({ run_id, repo }) => triggerWorkflowRunAction("github.approve_workflow_run", run_id, "approve", repo),
   );
 
   server.registerTool(
@@ -690,12 +922,28 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
       inputSchema: {
         run_id: z.number().describe("GitHub Actions workflow run ID"),
         failed_only: z.boolean().optional().describe("If true, re-run only failed jobs (default: false)"),
-        repo: z.string().optional().describe("Target repo (default: Supremeai-bd/supremeai, or e.g. Supremeai-bd/supremeai-public)"),
+        repo: z.string().optional().describe("Target repository name" + repoDefaultNote()),
       },
       outputSchema: targetEchoSchema,
     },
     async ({ run_id, failed_only, repo }) =>
-      triggerWorkflowRunAction(run_id, failed_only ? "rerun-failed-jobs" : "rerun", repo),
+      triggerWorkflowRunAction("github.rerun_workflow", run_id, failed_only ? "rerun-failed-jobs" : "rerun", repo),
+  );
+
+  // #2295 follow-up: running run থামানো — rerun/approve-এর সমপর্যায়ের mutator
+  // (capability secret R4 + assertWorkflowRunMutator + requireAdminScope)।
+  server.registerTool(
+    "github.cancel_workflow_run",
+    {
+      description: "Cancel a running GitHub Actions workflow run (admin-only; same guard class as rerun/approve).",
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+      inputSchema: {
+        run_id: z.number().describe("GitHub Actions workflow run ID"),
+        repo: z.string().optional().describe("Target repository name" + repoDefaultNote()),
+      },
+      outputSchema: targetEchoSchema,
+    },
+    async ({ run_id, repo }) => triggerWorkflowRunAction("github.cancel_workflow_run", run_id, "cancel", repo),
   );
 
   server.registerTool(

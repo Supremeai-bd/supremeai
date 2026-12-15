@@ -8,7 +8,7 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from core.agent_factory import DynamicAgentFactory
+from core.agents.runtime.agent_factory import DynamicAgentFactory
 from core.intelligence import IntelligenceRouter, VerificationEngine
 from core.intelligence.manual_tasks import ManualTaskRegistry
 from core.mcp_client import MCPRegistryClient
