@@ -45,26 +45,10 @@ class MarkdownIndexer:
         current_heading = "Overview"
         current_body: list[str] = []
 
-        for line in lines:
-            if re.match(r"^#{1,4}\s+", line):
-                if current_body:
-                    snippet = "\n".join(current_body).strip()
-                    if snippet:
-                        chunks.append(
-                            {
-                                "file": str(file_path.name),
-                                "path": str(file_path),
-                                "heading": current_heading,
-                                "snippet": snippet[:400],
-                                "text": f"{file_path.name} | {current_heading} | {snippet[:300]}",
-                            }
-                        )
-                current_heading = line.lstrip("#").strip()
-                current_body = []
-            else:
-                current_body.append(line)
-
-        if current_body:
+        # বাংলা মন্তব্য: শিরোনাম বদলানো ও ফাইল শেষে ডুপ্লিকেট এড়াতে একক helper।
+        def _flush_chunk() -> None:
+            if not current_body:
+                return
             snippet = "\n".join(current_body).strip()
             if snippet:
                 chunks.append(
@@ -76,6 +60,16 @@ class MarkdownIndexer:
                         "text": f"{file_path.name} | {current_heading} | {snippet[:300]}",
                     }
                 )
+
+        for line in lines:
+            if re.match(r"^#{1,4}\s+", line):
+                _flush_chunk()
+                current_heading = line.lstrip("#").strip()
+                current_body = []
+            else:
+                current_body.append(line)
+
+        _flush_chunk()
 
         return chunks
 
