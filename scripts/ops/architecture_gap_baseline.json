@@ -21,7 +21,9 @@
   ],
   "_count": 395,
   "unreachable_modules": [
-    "scripts.tower.work_queue_query_reference"
+    "scripts.tower.work_queue_query_reference",
+    "scripts.ci.pr_ci_dispatch",
+    "scripts.ci.ci_failure_triage"
   ],
   "_dangling_at_freeze": 0,
   "known_dangling": [],
@@ -448,5 +450,6 @@
   "_cycles_note": "Frozen SCC inventory (audit 2026-12-07, Batch 2). Detect with architecture_gap_guardian.find_cycles(); --check fails on any NEW component or on a known component that gained members. Shrink-only: when a cycle is broken, delete its entry here in the same PR (the guard does not auto-prune).",
   "_cycles_measured": "16 components / 114 modules",
   "_orphaned_by_retirement_1906": "Reachable only through scripts/agents/continuous_agent_loop.py (#1906), so unreachable AND untested once it and its 42 dedicated tests were retired. Entries for modules since deleted outright (#1911) are dropped rather than kept as phantom baseline rows.",
-  "_entry_unreachable_modules_note": "frozen: scripts.tower.work_queue_query_reference = tests/test_s05_unified_queue.py-এর live import (topology-contract oracle) — #1915 ট্রায়াজে ইচ্ছাকৃতভাবে রাখা (DELETE-রায় implementation-প্রমাণে উল্টে গেছে)। বাকি ২১-এর রায় বাস্তবায়িত: ১৩ হার্ড-কাট (২০২৬-12-09), ৫ বাঁতাই-লাইভ (incident_fingerprint→create_issue/issue_fingerprint ডেডাপ; role_registry→instruction_builder posture; advisory_fast_preflight + render_build_budget_guard→ops-maintenance nightly; validate_schemas→run_all_guards roster), ৩ Keep-CLI manual_tools.yml-এ নিবন্ধিত (push_as_agent, lint_plans, federation_satellite_sync — শেষটি Delete-রায় থেকে উল্টানো: ৬টি live contract test ফাইল নির্ভর করে)। নতুন unreachable module যোগ হলে পুরনো কারণ-সহ নতুন commit-এ add করুন।"
+  "_entry_unreachable_modules_note": "frozen: scripts.tower.work_queue_query_reference = tests/test_s05_unified_queue.py-এর live import (topology-contract oracle) — #1915 ট্রায়াজে ইচ্ছাকৃতভাবে রাখা (DELETE-রায় implementation-প্রমাণে উল্টে গেছে)। বাকি ২১-এর রায় বাস্তবায়িত: ১৩ হার্ড-কাট (২০২৬-12-09), ৫ বাঁতাই-লাইভ (incident_fingerprint→create_issue/issue_fingerprint ডেডাপ; role_registry→instruction_builder posture; advisory_fast_preflight + render_build_budget_guard→ops-maintenance nightly; validate_schemas→run_all_guards roster), ৩ Keep-CLI manual_tools.yml-এ নিবন্ধিত (push_as_agent, lint_plans, federation_satellite_sync — শেষটি Delete-রায় থেকে উল্টানো: ৬টি live contract test ফাইল নির্ভর করে)। নতুন unreachable module যোগ হলে পুরনো কারণ-সহ নতুন commit-এ add করুন।",
+  "_orphaned_by_pipeline_simplification": "2026-12-16 PR-queue simplification: pr-queue-events.yml / pr-queue-controller.yml retired (PR CI is now ci-pr.yml + native auto-merge), so scripts.ci.pr_ci_dispatch and scripts.ci.ci_failure_triage lost their only workflow callers. Kept (script-level tests remain in tests/ci/) rather than deleted; candidate for full retirement in a follow-up."
 }

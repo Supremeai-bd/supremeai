@@ -1,0 +1,488 @@
+# =============================================================================
+# PR CI — SIMPLE LANE (PR push → merge in 3 steps)
+# =============================================================================
+# বাংলা (simplification, ২০২৬-১২-১৬): আগে PR-এর CI চলত ৩-স্তরের সারিবদ্ধ সিস্টেমে —
+# pr-queue-events.yml (dispatcher triage) → unified-pipeline PR-mode dispatch (৩১ job,
+# অধিকাংশই skip) → pr-queue-controller.yml (review/workflow_run wake) → আবার queue advance।
+# এখন একটিই workflow, একটিই রান per push:
+#   ① checks    — Tier 1: fatal syntax + governance guards + fast suite + readiness
+#   ② tests     — Tier 2: full battery (2 shard) + import-time ratchet + contract fuzz
+#      codeql   — (parallel) fail-closed security scan, changed-language scoped
+#      edge     — (parallel) edge-gateway typecheck + vitest
+#   ③ auto-merge — GitHub native auto-merge (squash) — checks সবুজ হলে GitHub নিজেই merge করে।
+#
+# Runtime সাশ্রয়: concurrency cancel-in-progress (নতুন push = পুরনো রান cancel), সরাসরি
+# pull_request trigger (আর dispatch-controller-wake চেইন নেই), draft/fork PR-এ কিছুই চলে না।
+# Checks-গুলো আগের unified-pipeline-এর fatal-gate + fast-gate + runtime-readiness +
+# render-heavy-gate-fallback + codeql job-এর হুবহু কমান্ড — requirement অপরিবর্তিত।
+# =============================================================================
+
+name: PR CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: ci-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # ── ① Tier 1: fast gates — এক job, এক runner, সব সস্তা যাচাই ────────────────
+  checks:
+    name: "PR Checks (Tier 1: syntax + guards + fast suite + readiness)"
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.base.ref == 'main' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0 # merge-base (budget/duplicate guard) আর guard path-filter-এর জন্য
+          persist-credentials: false
+      - name: Fail fast on merge conflicts
+        uses: ./.github/actions/pr-merge-conflict-check
+        with:
+          pr-number: ${{ github.event.pull_request.number }}
+      - uses: ./.github/actions/enforce-lf
+      - uses: ./.github/actions/python-setup
+        with:
+          checkout: false
+          cache: pip
+          cache-dependency-path: |
+            core/requirements.lock
+            gateway/requirements.lock
+
+      # ── fatal-gate: সস্তা fatal syntax ও workflow যাচাই ──
+      - name: Install syntax tools only
+        run: python -m pip install 'ruff==0.14.14' 'PyYAML==6.0.3'
+      - name: Fast fatal error & syntax lint
+        run: ruff check core/ gateway/ scripts/ci/ --select E9,F63,F7,F82 --exclude core/tests/
+      - name: Runner probe exception and exec checks
+        run: ruff check --isolated --select BLE001,S110,S102 scripts/ci/check_opportunistic_audit.py scripts/ci/resolve_execution_tier.py
+      - name: Compile-check every deploy-critical Python path
+        run: python -m compileall -q gateway core browser scripts
+      - name: SLE ledger script sanity (measurement only)
+        run: python3 scripts/ci/sle_ledger.py --help >/dev/null
+      - name: Validate GitHub workflow semantics
+        run: python scripts/ci/workflow_validity_guard.py --check
+      - name: New-code budget (bloat stopped at the door)
+        env:
+          GITHUB_BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: python scripts/ci/new_code_budget_guard.py --check
+      - name: Obvious-failure guards (architecture gaps, silent exceptions, guard inventory, SARIF perms)
+        env:
+          GITHUB_BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: python scripts/ci/run_all_guards.py --fast --early only --jobs 4
+
+      # ── fast-gate: semgrep invariants + critical/architecture suite ──
+      - name: Install minimal dependencies
+        run: |
+          pip install -c core/requirements.lock -c gateway/requirements.lock ruff pytest pytest-asyncio pydantic pydantic-settings python-dotenv fastapi httpx pyyaml sqlalchemy redis pyjwt requests aiosqlite defusedxml
+      - name: Enforce Semgrep invariants on changed Python files
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          # বাংলা: Semgrep-এর dependency app lock/resolver-এ মেশে না।
+          python -m venv "$RUNNER_TEMP/semgrep"
+          "$RUNNER_TEMP/semgrep/bin/python" -m pip install 'semgrep==1.188.0'
+          "$RUNNER_TEMP/semgrep/bin/python" scripts/ci/semgrep_guard.py --base-ref "$PR_BASE_SHA"
+          "$RUNNER_TEMP/semgrep/bin/python" -m pip install pytest PyYAML
+          "$RUNNER_TEMP/semgrep/bin/python" -m pytest -q tests/ci/test_semgrep_invariants.py
+      - name: Model-bump token-churn gate (model_registry.json slot changes)
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python gateway/model_churn_gate.py --diff-check --base-ref "$PR_BASE_SHA"
+      - name: Critical Security & Architecture Guards Suite
+        run: |
+          pytest -q core/tests/unit_light/test_source_discovery.py gateway/tests/test_source_discovery_proxy.py tests/test_ai_semantic_pr_verifier.py tests/ci/test_workflow_annotation_summary.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/ci/test_owner_approval.py tests/ci/test_owner_approval_reconcile.py tests/ci/test_follower_drain_evidence.py tests/ci/test_superseded_run_guard.py tests/ci/test_heavy_battery_shards.py tests/ci/test_llm_audit_nightly_wiring.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py browser/tests/test_relay_session_state.py browser/tests/test_relay_streaming.py browser/tests/test_relay_kill_switch.py gateway/tests/test_web_engine_stream.py gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py tests/ci/test_beneficial_recovery.py tests/ci/test_writer_conflict_invariants.py
+          # বাংলা মন্তব্য: একই basename-এর test modules আলাদা pytest process-এ চালাই।
+          pytest -q scripts/ci/test_apply_cross_repo_patch.py tests/test_render_trigger_deploy_contract.py
+          python scripts/ops/wiring_atlas.py --check
+      - name: Verify Satellite Client API Contracts
+        run: python scripts/ci/nightly_repo_hygiene.py --verify-client-contracts
+
+      # ── runtime-readiness: চুক্তি + timeout/silent-failure + duplicate guard ──
+      - name: Verify readiness contract
+        run: |
+          test -f scripts/ci/readiness_contract.py
+          python scripts/ci/readiness_contract.py --self-test
+          python scripts/ci/readiness_contract.py --check-required-names
+          python scripts/ci/production_release_gate.py --self-test
+          python scripts/ci/production_release_gate.py --check
+          python scripts/agents/check_loop_contract_parity.py
+      - name: Verify timeout and silent-failure policy
+        run: |
+          python scripts/ci/timeout_policy_guard.py --check
+          python scripts/ci/silent_failure_guard.py --check
+      - name: Check public export allowlist
+        run: python scripts/ci/public_surface_guard.py --manifest scripts/ci/public_surface_manifest.txt
+      - name: Resolve duplicate-guard base commit
+        id: dup-base
+        run: |
+          git fetch origin ${{ github.event.pull_request.base.ref }}:refs/remotes/origin/${{ github.event.pull_request.base.ref }} --depth=50
+          echo "sha=$(git rev-parse "origin/${{ github.event.pull_request.base.ref }}")" >> "$GITHUB_OUTPUT"
+      - name: Restore duplicate-guard baseline cache
+        id: dup-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/jscpd-baseline
+          key: jscpd-baseline-v1-${{ steps.dup-base.outputs.sha }}-${{ hashFiles('scripts/ci/detect_new_duplicates.py', 'scripts/ci/jscpd_baseline_cache.py', 'scripts/ci/mirror_registry.json') }}
+      - name: Anti-Duplication Regression Guard (Zero New Code Clones)
+        id: dup-guard
+        env:
+          BASELINE_CACHE_DIR: ${{ runner.temp }}/jscpd-baseline
+        run: |
+          rc=0
+          python scripts/ci/detect_new_duplicates.py --base-ref "origin/${{ github.event.pull_request.base.ref }}" --max-new 0 \
+            --baseline-cache-dir "$BASELINE_CACHE_DIR" || rc=$?
+          if compgen -G "$BASELINE_CACHE_DIR/baseline-*.json" > /dev/null; then echo 'stored=true' >> "$GITHUB_OUTPUT"; fi
+          exit "$rc"
+      - name: Save duplicate-guard baseline cache
+        if: ${{ !cancelled() && steps.dup-cache.outputs.cache-hit != 'true' && steps.dup-guard.outputs.stored == 'true' }}
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/jscpd-baseline
+          key: ${{ steps.dup-cache.outputs.cache-primary-key }}
+
+      # ── syntax-and-governance-gate: শাসন-চুক্তি ও সম্পূর্ণ guard roster ──
+      - name: Planner branches may not land PRs (lesson 2026-09-27)
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          case "$HEAD_REF" in
+            planner-*|planner/*)
+              echo "::error::'Allowed scope != authority to land': planner lane branches ($HEAD_REF) must not open landing PRs. Route work through the coder lane."
+              exit 1
+              ;;
+            *) echo "Source branch $HEAD_REF is not planner-scoped — OK." ;;
+          esac
+      - name: Governance docs must not cite unreachable file:// paths
+        run: |
+          if grep -rn "file:///" docs/ --include="*.md" --include="*.json" >/tmp/hits.txt 2>/dev/null; then
+            echo "::error::Governance documents contain file:/// references — audit-undecidable pointers. Use repo-relative or network-verifiable paths."
+            cat /tmp/hits.txt | head -20
+            exit 1
+          fi
+          echo "No file:// pointer drift in docs/."
+      - name: AGENTS.md must match the constitution SSOT
+        run: |
+          # The generator parses rules.yml, so it needs PyYAML on the runner;
+          # without it the check exits 2 ("PyYAML required") and reads as drift.
+          pip install pyyaml --quiet
+          python scripts/ci/generate_agents_md.py --check
+      - name: Import-time ratchet + contract fuzz guard self-tests
+        run: |
+          python scripts/ci/import_time_ratchet.py --self-test
+          python scripts/ci/contract_fuzz_guard.py --self-test
+      - name: Detect runtime dependency changes
+        id: runtime-locks
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
+        with:
+          filters: |
+            dependencies:
+              - 'core/requirements.*'
+              - 'gateway/requirements.*'
+              - '.github/workflows/unified-pipeline.yml'
+              - '.github/workflows/ci-pr.yml'
+            browser-lock:
+              - 'browser/cloudflare-worker/package*.json'
+              - 'browser/cloudflare-worker/src/**'
+              - 'browser/cloudflare-worker/test/**'
+              - 'browser/cloudflare-worker/wrangler.toml'
+              - '.github/workflows/unified-pipeline.yml'
+              - '.github/workflows/ci-pr.yml'
+      - name: Verify Python runtime lock coverage (without upgrades)
+        if: steps.runtime-locks.outputs.dependencies == 'true'
+        run: |
+          set -euo pipefail
+          python -m pip install 'uv==0.13.9'
+          for service in core gateway; do
+            lock="$service/requirements.lock"
+            uv pip compile --no-header --no-annotate --universal \
+              --constraint "$lock" "$service/requirements.txt" -o "$RUNNER_TEMP/$service.lock"
+            diff -u "$lock" "$RUNNER_TEMP/$service.lock"
+          done
+      - name: Manifest parity (lock ↔ pyproject ↔ imports) + no lock downgrades
+        run: |
+          set -euo pipefail
+          base="origin/${{ github.event.pull_request.base.ref }}"
+          if git show "$base:core/requirements.lock" > "$RUNNER_TEMP/previous.lock" 2>/dev/null; then
+            export MANIFEST_PARITY_PREVIOUS_LOCK="$RUNNER_TEMP/previous.lock"
+            echo "comparing against $base:core/requirements.lock"
+          else
+            echo "no previous lock on $base — downgrade check skipped (fail-closed on the rest)"
+          fi
+          python scripts/ci/manifest_parity_guard.py --check
+      - name: Check the real Core routes build inference context
+        run: python scripts/ci/check_gateway_context.py
+      - name: Install guard dependencies
+        run: |
+          pip install --quiet pyyaml pytest pyjwt requests asyncpg
+          pip install --quiet -r requirements-dev.lock
+      - name: Architecture + config + wiring guard roster (fast lane)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SUPABASE_DATABASE_URL_POOLER: ${{ secrets.SUPABASE_DATABASE_URL_POOLER }}
+          MCP_PRODUCTION_URL: ${{ vars.MCP_PRODUCTION_URL }}
+          WORKER_PRODUCTION_URL: ${{ vars.WORKER_PRODUCTION_URL }}
+          EDGE_WORKER_PRODUCTION_URL: ${{ vars.EDGE_WORKER_PRODUCTION_URL }}
+        run: |
+          python scripts/ci/run_all_guards.py --fast --early skip --jobs 2  # বাংলা: early set উপরেই পাস করেছে
+      - name: Detect Tower contract changes
+        id: tower
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
+        with:
+          filters: |
+            contracts:
+              - 'infrastructure/mcp-control-plane/**'
+              - 'core/mcp_policy.py'
+              - 'core/mcp_policy_schema_generated.py'
+              - 'core/config/mcp_policy_schema.json'
+              - 'scripts/ci/generate_mcp_policy.py'
+              - 'scripts/ci/check_mcp_policy_parity.py'
+              - '.github/workflows/unified-pipeline.yml'
+              - '.github/workflows/ci-pr.yml'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        if: steps.tower.outputs.contracts == 'true' || steps.runtime-locks.outputs.browser-lock == 'true'
+        with:
+          node-version: 24
+      - name: Verify the Browser worker npm lock
+        if: steps.runtime-locks.outputs.browser-lock == 'true'
+        working-directory: browser/cloudflare-worker
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --test test/worker.test.js
+      - name: Build and verify Tower tool contracts (offline)
+        if: steps.tower.outputs.contracts == 'true'
+        working-directory: infrastructure/mcp-control-plane
+        run: |
+          npm ci
+          npm run build
+          npm run test:annotations-floor
+          npm run test:tool-visibility
+          npm run test:access
+          npm run test:entry-governance
+          npm run test:render-logs
+          npm run test:github-guards
+          NODE_OPTIONS="--import ./scripts/test-no-network.mjs" npm run test:ci
+      - name: MCP policy parity — TS Tower vs Python engine (offline)
+        if: steps.tower.outputs.contracts == 'true'
+        run: python scripts/ci/check_mcp_policy_parity.py
+
+  # ── ② Tier 2: full battery + Phase 0 guards (battery | guards shard) ─────────
+  tests:
+    name: "PR Tests (Tier 2 battery) (${{ matrix.shard }})"
+    needs: [checks]
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.base.ref == 'main' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [battery, guards]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: ./.github/actions/enforce-lf
+      - uses: ./.github/actions/python-setup
+        with:
+          checkout: false
+      - name: Install dependencies
+        run: |
+          heavy_deps=(ruff pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock pytest-xdist aiosqlite fakeredis "mcp>=1.28.1,<2")
+          if python -m pip install -q 'uv==0.13.9' \
+             && uv pip install --system -r core/requirements.lock -r gateway/requirements.lock "${heavy_deps[@]}"; then
+            echo "dependencies installed with uv"
+          else
+            echo "::warning::uv install failed — falling back to pip"
+            python -m pip install -r core/requirements.lock -r gateway/requirements.lock "${heavy_deps[@]}"
+          fi
+      - name: Advisory fast-preflight (measurement only)
+        if: matrix.shard == 'guards'
+        continue-on-error: true
+        run: |
+          python scripts/ci/advisory_fast_preflight.py --changed-since "origin/${{ github.event.pull_request.base.ref }}" \
+            --budget 30 --write-report /tmp/preflight-report.json
+      - name: Run Full Unit & Component Guard Battery
+        if: matrix.shard == 'battery'
+        run: |
+          python scripts/ci/run_pytest_budgeted.py \
+            --budget-seconds 480 --stall-seconds 150 \
+            --status-json /tmp/pr-battery-status.json \
+            --coverage-json /tmp/pr-coverage.json -- \
+            "@config/ci/pr-battery.args" -n auto --dist worksteal \
+            --cov=core --cov-config=core/.coveragerc --cov-report= --cov-report=json:/tmp/pr-coverage.json
+      - name: Coverage gate (PR lane — floors measured on this battery)
+        if: always() && matrix.shard == 'battery'
+        run: |
+          set -uo pipefail
+          if [ ! -f /tmp/pr-coverage.json ]; then
+            echo "::error::no /tmp/pr-coverage.json — the battery produced no coverage"
+            python scripts/ci/battery_status_summary.py /tmp/pr-battery-status.json || true
+            exit 1
+          fi
+          python scripts/ci/coverage_quality_gate.py /tmp/pr-coverage.json scripts/ci/coverage_policy.yaml \
+            --profile pr-lane --tiers overall,critical,important 2>&1 | tee /tmp/pr-coverage-gate.txt
+          rc="${PIPESTATUS[0]}"
+          {
+            echo "### Coverage quality gate (PR lane)"
+            echo '```'
+            grep -E "Coverage|coverage|tier|Gate|Profile" /tmp/pr-coverage-gate.txt | head -n 30
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
+      - name: Import-time ratchet + contract fuzz (Phase 0)
+        if: matrix.shard == 'guards'
+        run: |
+          python scripts/ci/import_time_ratchet.py
+          python -m pip install "schemathesis==4.35.2" --quiet
+          python scripts/ci/contract_fuzz_guard.py --check --max-time 30
+
+  # ── (parallel) CodeQL — changed-language scoped, fail-closed ──────────────────
+  codeql:
+    name: "PR CodeQL (${{ matrix.language }})"
+    needs: [checks]
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.base.ref == 'main' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, javascript-typescript]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+      - name: Check if language files changed
+        id: lang_filter
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.ref }}
+        run: |
+          echo "scope_base=$PR_BASE" >> "$GITHUB_OUTPUT"
+          changed=$(git diff --name-only "origin/$PR_BASE...HEAD") || { echo "should_run=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          if [ "${{ matrix.language }}" = "python" ]; then
+            if echo "$changed" | grep -qE '\.py$'; then
+              echo "should_run=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "should_run=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            if echo "$changed" | grep -qE '\.(ts|tsx|js|jsx|mjs|cjs)$'; then
+              echo "should_run=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "should_run=false" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+      - name: Initialize CodeQL
+        if: steps.lang_filter.outputs.should_run == 'true'
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          languages: ${{ matrix.language }}
+          config-file: .github/codeql/codeql-config.yml
+      - name: Autobuild
+        if: steps.lang_filter.outputs.should_run == 'true'
+        uses: github/codeql-action/autobuild@915412ff23e8b7659517e607487dbeae018f2934 # v4
+      - name: Perform CodeQL Analysis
+        if: steps.lang_filter.outputs.should_run == 'true'
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          category: "/language:${{ matrix.language }}"
+          output: sarif-results
+      - name: Fail closed on HIGH or CRITICAL CodeQL findings
+        if: steps.lang_filter.outputs.should_run == 'true'
+        env:
+          SCOPE_BASE: ${{ steps.lang_filter.outputs.scope_base }}
+          REPORT: ${{ runner.temp }}/codeql-security.json
+          CHANGED: ${{ runner.temp }}/pr-changed-files.txt
+        run: |
+          rc=0
+          if [ -n "$SCOPE_BASE" ]; then
+            git diff --name-only "origin/$SCOPE_BASE...HEAD" > "$CHANGED"
+            python3 scripts/ci/security_gate.py --sarif sarif-results --changed-files-file "$CHANGED" --output "$REPORT" || rc=$?
+          else
+            python3 scripts/ci/security_gate.py --sarif sarif-results --output "$REPORT" || rc=$?
+          fi
+          if [ "$rc" -ne 0 ]; then
+            python3 -c 'import json,sys;d=json.load(open(sys.argv[1],encoding="utf-8"));fs=d.get("blocking_findings") or [];ls=[(f.get("locations") or [{}])[0] for f in fs];[print("::error::CodeQL %s sink=%s:%s source=%s score=%s"%(f.get("rule"),l.get("uri"),l.get("line"),f.get("source"),f.get("security_severity"))) for f,l in zip(fs,ls)]+[print("::error::CodeQL gate error: %s"%str(e)[:200]) for e in (d.get("errors") or [])[:3]]' "$REPORT" || true
+          fi
+          exit "$rc"
+
+  # ── (parallel) Edge-Gateway TS gate ──────────────────────────────────────────
+  edge-gateway:
+    name: "PR Edge-Gateway TS Gate (typecheck + vitest)"
+    needs: [checks]
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.base.ref == 'main' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: infrastructure/edge-gateway/package-lock.json
+      - name: Typecheck + test edge-gateway
+        run: |
+          cd infrastructure/edge-gateway
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm test
+
+  # ── ③ Auto-merge: checks সবুজ + branch protection মিটলে GitHub নিজেই squash-merge ──
+  auto-merge:
+    name: "Auto-Merge (enable squash)"
+    needs: [checks, tests, codeql, edge-gateway]
+    if: >-
+      !cancelled() &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.base.ref == 'main' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(fromJSON('["opened", "reopened", "ready_for_review"]'), github.event.action)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Enable GitHub native auto-merge (squash + delete branch)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          # বাংলা: auto-merge একবার চালু হলে push-এ টিকে থাকে — GitHub নিজেই অপেক্ষা করে,
+          # required checks সবুজ + branch protection মিটলে squash করে আর branch মুছে দেয়।
+          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch

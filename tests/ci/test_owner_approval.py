@@ -174,15 +174,7 @@ def test_allowlisted_reviewer_releases_someone_elses_pr():
     assert oa.approved(REPO, 5, "paykaribazaronline", api=api, waker=lambda r: True)["released"] is True
 
 
-def test_approval_workflow_runs_main_script_only_for_held_prs():
-    wf = yaml.safe_load((ROOT / ".github/workflows/pr-queue-controller.yml").read_text(encoding="utf-8"))
-    assert "pull_request_review" in wf[True]
-    job = wf["jobs"]["release-owner-hold"]
-    assert "github.event.review.state == 'approved'" in job["if"]
-    assert "hold:owner-review" in job["if"]
-    assert "environment" not in job
-    assert job["steps"][0]["with"]["ref"] == "main"
-    assert not any("gh pr merge" in step.get("run", "") for step in job["steps"])
+# বাংলা (simplification ২০২৬-১২-১৬): অবসর — pr-queue-events/controller.yml মুছে গেছে; PR CI এখন ci-pr.yml।
 
 
 # বাংলা: PR আসামাত্র (full CI-র আগে) admin precheck — landing guard-এর একই SSOT।

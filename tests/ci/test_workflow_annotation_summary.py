@@ -223,8 +223,10 @@ def _is_reusable_only(path: Path) -> bool:
 
 # বাংলা (governance fix B): pr-queue-events প্রতিটি queue:rank-N label বদলে চলে — reporter মানে PR-এ বাড়তি check।
 # বাংলা (Step 2/L1 consolidation): standalone warning-summary observer সরানো — high-frequency controller + low-frequency scheduled workflows।
+# বাংলা (simplification ২০২৬-১৬-১২): pr-queue-events/controller মুছে গেছে; ci-pr.yml প্রতি PR-push-এ
+# চলে — high-frequency relay, তাই reporter (বাড়তি check) নয়।
 HIGH_FREQUENCY_RELAYS = {
-    "cross-repo-issue-sync.yml", "pr-queue-events.yml", "pr-queue-controller.yml",
+    "cross-repo-issue-sync.yml", "ci-pr.yml",
     "db-backup.yml", "security-scan.yml", "codeql-weekly.yml", "ops-maintenance.yml",
 }
 ALL_WORKFLOWS = sorted((Path(__file__).resolve().parents[2] / ".github/workflows").glob("*.yml"))
