@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "_comment": "config/ci/telemetry_attribute_policy.json — span-attribute key classification (issue #1012, AC5)। telemetry_attr_guard.py এটিই পড়ে: প্রতিটি call-site key এখানে ঘোষিত হতে হবে; 'class: keep' মানে attr_policy ওই key-কে রাখবে (scalar মান), 'class: drop' মানে ড্রপ করবে — ঘোষণা ও আসল আচরণ না মিললে guard লাল। genai_allowlist genai_attrs.py-এর MAP-এর SSOT প্রতিচ্ছবি — drift হলে guard লাল। হাতে-লেখা ফাইল; বদলালে --self-test ও --check দুটোই চালিয়ে নিন।",
+  "keys": {
+    "http.method": { "class": "keep", "why": "HTTP verb — safe semconv, middleware (observability_middleware), AC1" },
+    "http.route": { "class": "keep", "why": "normalize করা route — middleware, AC1" },
+    "http.url": { "class": "drop", "why": "query-string-সহ পূর্ণ URL — token/sk-… লিক ঝুঁকি, AC2 (generic পলিসির _HTTP_DROP_RE-ও এটি ড্রপ করে)" },
+    "trace_id": { "class": "keep", "why": "correlation header-সমতুল্য — middleware" },
+    "enduser.id": { "class": "keep", "why": "user attribution — middleware; PII সিদ্ধান্ত owner-এর (issue note)" },
+    "tenant.id": { "class": "keep", "why": "tenant correlation — middleware" },
+    "user_id": { "class": "keep", "why": "orchestrator attribution (swarm_orchestrator), AC1" },
+    "intent": { "class": "keep", "why": "orchestrator intent (swarm_orchestrator), AC1" },
+    "provider": { "class": "keep", "why": "best_provider — Subscript-assign dynamic append (swarm_orchestrator); ঘোষিত তালিকায় থাকা বাধ্যতামূলক" },
+    "supremeai.correlation_id": { "class": "keep", "why": "correlation bridge id (correlation_bridge)" },
+    "n8n.workflow_key": { "class": "keep", "why": "n8n workflow identifier — internal id, secret নয় (providers/n8n/adapter)" },
+    "n8n.event_id": { "class": "keep", "why": "n8n event identifier (providers/n8n/adapter)" },
+    "n8n.execution_id": { "class": "keep", "why": "n8n execution identifier (providers/n8n/adapter)" },
+    "context": { "class": "keep", "why": "tier8 error-path context label — scalar মান রাখে; container/None মান value-নিয়মে ড্রপ (generic denylist-এ 'content' থেকে সীমানা-regex-এ আলাদা)" },
+    "error": { "class": "keep", "why": "tier8 error-path message label — string, _STRING_VALUE_CAP দ্বারা সীমিত" },
+    "trending_count": { "class": "keep", "why": "marketplace trending সংখ্যা (skill_marketplace_curator)" },
+    "custom-langchain-attribute": { "class": "keep", "why": "launchdarkly adapter-এর নমুনা attribute — denylist-বহির্ভূত (সীমানা-regex 'auth'/'token'-কে এখানে মেলে না)" }
+  },
+  "dynamic_prefixes": [
+    { "prefix": "trending.", "class": "keep", "why": "f-string indexed key (f\"trending.{idx}\", skill_marketplace_curator) — prefix ঘোষণা census-র dynamic-key নিয়ম মেনে" }
+  ],
+  "genai_allowlist": [
+    "gen_ai.operation.name",
+    "gen_ai.provider.name",
+    "gen_ai.request.model",
+    "gen_ai.response.model",
+    "gen_ai.usage.input_tokens",
+    "gen_ai.usage.output_tokens",
+    "gen_ai.conversation.id",
+    "error.type"
+  ]
+}
