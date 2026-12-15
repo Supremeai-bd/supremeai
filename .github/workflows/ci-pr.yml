@@ -111,6 +111,22 @@ jobs:
       - name: Verify Satellite Client API Contracts
         run: python scripts/ci/nightly_repo_hygiene.py --verify-client-contracts
 
+      # বাংলা (issue #2342): PR lane-এ ডিপ্লয়-লেজার advisory মাপ — কোনো সেবা মিসড কি না
+      # (non-fatal; মূল ফেইল-লাউড গেট main-এর _ci-ops-sync deploy-reconcile job-এ)।
+      - name: Deploy reconciliation ledger (advisory, non-fatal)
+        continue-on-error: true
+        env:
+          RENDER_CORE_SERVICE_ID: ${{ vars.RENDER_CORE_SERVICE_ID }}
+          RENDER_API_SERVICE_ID: ${{ vars.RENDER_API_SERVICE_ID }}
+          RENDER_SCRAPER_SERVICE_ID: ${{ vars.RENDER_SCRAPER_SERVICE_ID || vars.RENDER_BROWSER_SERVICE_ID }}
+          RENDER_MCP_SERVICE_ID: ${{ vars.RENDER_MCP_SERVICE_ID }}
+          RENDER_WORKER_SERVICE_ID: ${{ vars.RENDER_WORKER_SERVICE_ID }}
+          RENDER_BRAIN_SERVICE_ID: ${{ vars.RENDER_BRAIN_SERVICE_ID }}
+          RENDER_CI_RUNNER_SERVICE_ID: ${{ vars.RENDER_CI_RUNNER_SERVICE_ID }}
+          RENDER_API_KEY_1: ${{ secrets.RENDER_API_KEY_1 }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+        run: python scripts/ci/reconcile_deploy_ledger.py --check --advisory
+
       # ── runtime-readiness: চুক্তি + timeout/silent-failure + duplicate guard ──
       - name: Verify readiness contract
         run: |
