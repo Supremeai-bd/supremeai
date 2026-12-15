@@ -74,9 +74,13 @@ class BrowserSessionVault:
             return digest
 
     def _service_file(self, service: str) -> Path:
-        if not service or "/" in service or "\\" in service or ".." in service or service.startswith("."):
+        # বাংলা: CodeQL py/path-injection sanitizer — basename রিবাইন্ড টেন্ট
+        # ধারা কাটে (query basename-কে safe-filename barrier চেনে); নিচের
+        # বর্ণ-শ্রেণি ও containment যাচাই থাকুক defense-in-depth।
+        name = os.path.basename(service or "")
+        if not service or name != service or "/" in service or "\\" in service or ".." in service or service.startswith("."):
             raise SessionVaultError(f"invalid service name: {service!r}")
-        candidate = self.vault_path / f"{service}.json.enc"
+        candidate = self.vault_path / f"{name}.json.enc"
         # বাংলা: path-injection guard — resolve করে containment যাচাই
         # (CodeQL py/path-injection barrier; files.py-এর মতোই)।
         resolved = candidate.resolve()

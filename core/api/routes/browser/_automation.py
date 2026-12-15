@@ -309,8 +309,12 @@ def _get_owner_vault(owner_id: str):
     from core.tools.browser.session_vault import BrowserSessionVault
 
     clean_owner = re.sub(r"[^a-zA-Z0-9_\-]", "_", owner_id or "default")
+    # বাংলা: CodeQL py/path-injection sanitizer — basename রিবাইন্ড (safe-filename
+    # barrier); re.sub আগেই বিভাজক বদলায়, তাই এখানে অপরিবর্তিত — কিন্তু টেন্ট-ধারা
+    # কাটার জন্য query-চেনা ধাপ দরকার।
+    safe_owner = os.path.basename(clean_owner)
     vault_base = Path(os.getenv("VAULT_DIR", "data/browser_vaults"))
-    owner_path = vault_base / clean_owner
+    owner_path = vault_base / safe_owner
     # বাংলা: path-injection guard — resolved path অবশ্যই vault_base-এর ভিতরে থাকবে
     # (files.py-এর is_relative_to idiom; CodeQL py/path-injection barrier)।
     resolved_base = vault_base.resolve()
