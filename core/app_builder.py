@@ -87,7 +87,7 @@ def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
         # 🔬 Evolution v3.0: Enhanced lifespan with validation & health checks
         import asyncio
 
-        from core.browser_session_manager import shutdown_browser_sessions
+        from core.tools.browser.session_manager import shutdown_browser_sessions
         from core.configuration.config_validator import print_config_summary, validate_config
         from core.api.routes.health_routes import register_check, set_liveness
         from core.utils.platform_detect import DETECTED_PLATFORM, auto_set_platform_env
