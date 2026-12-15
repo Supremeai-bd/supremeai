@@ -18,7 +18,7 @@ except ImportError:
     logger = logging.getLogger('browser.semantic_dom')
 
 try:
-    from core.embeddings import EmbeddingEngine
+    from core.knowledge.embeddings import EmbeddingEngine
 except ImportError:
     class EmbeddingEngine:
         @classmethod

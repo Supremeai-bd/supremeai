@@ -300,7 +300,7 @@ class ExperienceDatabase:
 
         # Fallback to zero-cost canonical embedder (embed_for_pgvector, 384-dim)
         try:
-            from core.embeddings import embed_for_pgvector
+            from core.knowledge.embeddings import embed_for_pgvector
 
             vec = embed_for_pgvector(text)
             if vec:
