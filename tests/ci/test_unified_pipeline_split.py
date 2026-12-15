@@ -96,14 +96,22 @@ def test_parts_carry_no_env_and_stay_short():
 
 
 def test_required_and_name_matched_checks_stay_top_level():
-    # বাংলা: অংশে গেলে নাম `Caller / Job` হয় — required check ঝুলে থাকে, recovery/timing/owner-approval ম্যাচ হারায়।
-    exact = REQUIRED_CHECKS | {sync_pr_queue_labels.GUARDIAN_CHECK, owner_approval.LANDING_JOB}
+    # Bangla (queue retired): the PR-lane required checks (PR Verification / PR Landing
+    # Decision / Guardian) retired with the PR-queue lane - ci-pr.yml's own job names are
+    # the PR required checks now. The unified umbrella keeps its main-lane checks top-level.
+    exact = {"Tier 1: Cheap fatal syntax & workflow checks"}
     assert exact <= TOP_NAMES
-    for marker, job_id in pr_recovery_gate.JOB_NAME_MAP:  # বাংলা: না মিললে mixed failure-এ ওই gate পুনর্যাচাই ছাড়াই skip
+    alive = {(m, j) for m, j in pr_recovery_gate.JOB_NAME_MAP if j in UMB["jobs"]}
+    for marker, job_id in alive:  # বাংলা: না মিললে mixed failure-এ ওই gate পুনর্যাচাই ছাড়াই skip
         assert UMB["jobs"][job_id].get("uses") is None, job_id
         assert pr_recovery_gate.map_job_name(UMB["jobs"][job_id]["name"]) == job_id, marker
-    for prefix in analyze_pipeline_timing.JOB_PREFIXES.values():
-        assert any(name.startswith(prefix) for name in TOP_NAMES), prefix
+    # Bangla (queue retired): the cancel-role prefix belonged to the PR-lane
+    # cancel-on-tier1-fail job (deleted) - only main-lane roles must stay present.
+    for role, prefix in analyze_pipeline_timing.JOB_PREFIXES.items():
+        if role != "cancel":
+            assert any(name.startswith(prefix) for name in TOP_NAMES), prefix
+    ci_pr = yaml.safe_load((WORKFLOWS / "ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
+    assert {"checks", "tests", "codeql", "auto-merge"} <= set(ci_pr)
     for name in MOVED_NAMES:  # বাংলা: substring ম্যাচে ভুল job ধরা পড়বে না
         assert not any(marker in name for marker, _ in pr_recovery_gate.JOB_NAME_MAP), name
         assert not name.startswith("Tier ") and name not in exact, name

@@ -363,11 +363,12 @@ gates:
   verification_gate:
     title: "Verification Gate"
     blocks_when: "PR description-এ Test Evidence সেকশন নেই (টেস্ট লগ/কমান্ড আউটপুট ছাড়া) — advisory: warning annotation"
-    status: advisory
+    status: superseded
     wired: false
     workflow: "unified-pipeline.yml"
     job: "guardian-preflight"
     enforcer: "constitution/gates.py verification"
+    superseded_by: "ci-pr.yml checks (Critical Security & Architecture Guards Suite) (superseded 2026-12-16: PR-queue guardian lane retired, continuation of #2336 - the constitution.gates library + its unit tests remain; PR CI is ci-pr.yml)"
     advisory_reason: "CI নিজেই merge revision-এ পুরো টেস্ট চালায় — PR body-র Test Evidence প্রমাণ নয়, শুধু রিভিউয়ার-সহায়ক; তাই SYSTEM_GATES_MODE=warn (merge-ব্লকার নয়)"
   scope_gate:
     title: "Scope Gate"
@@ -394,11 +395,12 @@ gates:
   test_guard_gate:
     title: "Test Guard"
     blocks_when: "test delete/skip/threshold-নামানো/known-red baseline বাড়ানো/--deselect যোগ হলে BLOCK (owner বর্তমান head-এ Approve দিলে ব্যতিক্রম)"
-    status: enforced
-    wired: true
+    status: superseded
+    wired: false
     workflow: "unified-pipeline.yml"
     job: "guardian-preflight"
     enforcer: "constitution/gates.py test_guard"
+    superseded_by: "ci-pr.yml checks (Critical Security & Architecture Guards Suite) (superseded 2026-12-16: PR-queue guardian lane retired, continuation of #2336 - the constitution.gates library + its unit tests remain; PR CI is ci-pr.yml)"
     enforced_by: "unified-pipeline guardian-preflight → .github/scripts/constitution/gates.py test_guard (trusted base, fail-closed) — টেস্ট-ফাইল ডিলিট/নন-টেস্টে rename + নেট-নতুন skip/xfail/only + coverage threshold নামানো/সরানো (fail_under, --cov-fail-under, vitest/jest thresholds) + ratchet_baselines-এ known-red বৃদ্ধি + নেট-নতুন --deselect; config/owner_approvers.json-এর বর্তমান-head Approve = ব্যতিক্রম"
   post_merge_watch:
     title: "Post-Merge Watch"
@@ -410,11 +412,12 @@ gates:
   predecessor_gate:
     title: "Predecessor Group Merge Hold Gate"
     blocks_when: "পূর্ববর্তী গ্রুপ (খোলা group/<pred> PR বা খোলা group:<pred> issue) সম্পূর্ণ না হলে পরবর্তী গ্রুপের PR-এর CI লাল — predecessor land করার পর re-run। hold:needs-fix লেবেল gate পার করায় না (queue লেবেলটি মানে, কিন্তু কেউ সরিয়ে দিলে merge-এর ঝুঁকি — তাই predecessor-ই শর্ত)"
-    status: enforced
-    wired: true
+    status: superseded
+    wired: false
     workflow: "unified-pipeline.yml"
     job: "guardian-preflight"
     enforcer: "constitution/gates.py predecessor"
+    superseded_by: "ci-pr.yml checks (Critical Security & Architecture Guards Suite) (superseded 2026-12-16: PR-queue guardian lane retired, continuation of #2336 - the constitution.gates library + its unit tests remain; PR CI is ci-pr.yml)"
     enforced_by: "unified-pipeline guardian-preflight → .github/scripts/constitution/gates.py predecessor (trusted base) — group-বিহীন/নির্ভরতা-বিহীন PR-এ তাৎক্ষণিক পাস; predecessor-স্ট্যাটাস অজানা হলে in-flight ধরা (fail-closed)"
   claim_gate:
     title: "Claim Gate (claim-before-work)"
@@ -427,11 +430,12 @@ gates:
   discovery_gate:
     title: "Discovery Disclosure Gate (Charter Rule #7 flywheel)"
     blocks_when: "PR body-তে discovery-মার্কার (discovered/found/পাওয়া গেছে + bug/vulnerability/root-cause) থাকলে 'Discovery issue: #N' রেফারেন্স বাধ্যতামূলক — মার্কার ছাড়া ফাইল করা discovery কমেন্টেই মরে যেত — advisory: warning annotation"
-    status: advisory
+    status: superseded
     wired: false
     workflow: "unified-pipeline.yml"
     job: "guardian-preflight"
     enforcer: "constitution/gates.py discovery"
+    superseded_by: "ci-pr.yml checks (Critical Security & Architecture Guards Suite) (superseded 2026-12-16: PR-queue guardian lane retired, continuation of #2336 - the constitution.gates library + its unit tests remain; PR CI is ci-pr.yml)"
     advisory_reason: "মার্কার-রেজেক্স সাধারণ prose-এ false-positive দিতে পারে — তাই SYSTEM_GATES_MODE=warn: রেফারেন্স না থাকলে warning annotation, merge-ব্লকার নয়"
   topological_sequence_gate:
     title: "Topological Sequence Gate (#2682)"

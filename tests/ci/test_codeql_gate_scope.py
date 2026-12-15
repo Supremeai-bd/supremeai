@@ -69,15 +69,6 @@ def test_gate_scopes_by_the_filter_base_and_fails_closed_when_the_diff_fails():
     assert "|| true" not in diff_line  # an empty list would silently block nothing
 
 
-def test_new_code_budget_also_runs_on_the_queue_pr_branch_dispatch():
-    wf = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8"))
-    # বাংলা (2026-12-10): budget প্রথম ঢেউয়ে (fatal-gate) সরেছে — governance-এ দ্বিতীয় কপি নেই
-    job = next(j for j in wf["jobs"].values() if j.get("name") == "Tier 1: Cheap fatal syntax & workflow checks")
-    gov = next(j for j in wf["jobs"].values() if j.get("name") == "Tier 1: Scoped governance & contracts")
-    assert not any("new_code_budget_guard.py --check" in str(s.get("run", "")) for s in gov["steps"])
-    assert job["steps"][0]["with"]["fetch-depth"] == 0  # merge-base চাই; না পেলে guard exit 2
-    step = next(s for s in job["steps"] if s.get("name", "").startswith("New-code budget"))
-    cond = step["if"]
-    assert "needs.resolve-execution-tier.outputs.is_pr == 'true'" in cond
-    assert "workflow_dispatch" in cond and "github.event.repository.default_branch" in cond  # not on main itself
-    assert step["env"]["GITHUB_BASE_REF"] == "${{ needs.resolve-execution-tier.outputs.pr_base_ref || github.event.repository.default_branch }}"
+# Bangla (queue retired): the unified new-code-budget step (PR-mode dispatch variant)
+# retired with the PR lane - ci-pr.yml checks runs new_code_budget_guard.py per PR with
+# the PR base ref (see tests/ci/test_pr_pipeline_efficiency.py fast-gate coverage).

@@ -39,25 +39,11 @@ def test_collective_knowledge_validation_is_dispatch_only() -> None:
     assert "inputs.ai_knowledge_json != ''" in cond and "inputs.ai_knowledge_issue != ''" in cond
 
 
-def test_self_heal_runs_only_when_a_ci_failed_pr_exists_and_fails_open() -> None:
-    jobs = _jobs("_ci-queue-ops.yml")
-    plan, apply = jobs["self-heal-plan"], jobs["self-heal-apply"]
-    count = plan["steps"][0]
-    assert count["id"] == "count" and "--label hold:ci-failed" in count["run"]
-    # বাংলা: গোনা ব্যর্থ হলে খালি output → `!= '0'` সত্য → আগের মতো চলে (fail-open)
-    assert '|| n=""' in count["run"]
-    assert plan["outputs"]["failed_prs"] == "${{ steps.count.outputs.failed_prs }}"
-    for step in plan["steps"][1:]:
-        assert step.get("if") == "steps.count.outputs.failed_prs != '0'", step.get("name") or step.get("uses")
-    assert "needs.self-heal-plan.outputs.failed_prs != '0'" in _cond(apply)
+# Bangla (queue retired, continuation of #2336): the push-time self-heal plan/apply retired
+# with _ci-queue-ops.yml - hold:ci-failed PRs rerun CI naturally via ci-pr.yml on new pushes.
 
 
-def test_merge_job_says_plainly_when_github_did_not_merge() -> None:
-    steps = _jobs("unified-pipeline.yml")["merge-verified-pr"]["steps"]
-    run = next(s for s in steps if s.get("name") == "Recheck the candidate and squash merge")["run"]
-    merge_at = run.index("gh pr merge")
-    tail = run[merge_at:]
-    assert "--json state,mergeStateStatus,reviewDecision" in tail
-    assert "::warning title=Not merged yet::" in tail and "GITHUB_STEP_SUMMARY" in tail
-    # বাংলা: শুধু রিপোর্ট — job লাল নয় (লাল হলে hold:ci-failed-এ যেত, অথচ auto-merge সত্যিই চালু)
-    assert "exit 1" not in tail
+
+# Bangla (queue retired): merge-verified-pr retired - GitHub native auto-merge in ci-pr.yml
+# reports its own blocked/armed states on the PR page (no custom summary needed).
+

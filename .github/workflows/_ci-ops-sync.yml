@@ -8,25 +8,12 @@ name: "Ops sync & housekeeping"
 on:
   workflow_call:
     inputs:
-      queue_eligible:
-        type: string
-        required: false
-        default: ''
       rollback_service:
         type: string
         required: false
         default: ''
       # বাংলা (#2220 ধাপ ০): PR deploy-config SSOT/derived/render.yaml ছুঁয়েছে কি না (resolve-execution-tier;
       # API ব্যর্থ/খালি হলে fail-open — শুধু 'false' হলেই skip)। না ছুঁলে PR-এ drift check নয় — main push/nightly-তে চলেই।
-      deploy_config_changed:
-        type: string
-        required: false
-        default: ''
-      # বাংলা (#2220 ধাপ ৪): normalized PR context — Rank-1 PR-mode dispatch-ও PR (event নাম workflow_dispatch হলেও)।
-      is_pr:
-        type: string
-        required: false
-        default: ''
 
 permissions:
   contents: read
@@ -64,7 +51,8 @@ jobs:
     # তাই অন্য PR-এ এটি শুধু runner খরচ (verify-pr এই job চায় না)। main push/nightly অপরিবর্তিত।
     # !cancelled(): preflight ব্যর্থ/skip হলেও push/dispatch-এ check আগের মতো চলে।
     # বাংলা (#2220 ধাপ ৪): Rank-1 PR-mode dispatch (`is_pr` input) PR-এর মতোই — শুধু deploy path বদলালে।
-    if: "!cancelled() && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && ((github.event_name != 'pull_request' && inputs.is_pr != 'true') || (inputs.queue_eligible == 'true' && inputs.deploy_config_changed != 'false'))"
+    # Bangla (queue retired): PR-mode dispatch arm gone - runs on every push/schedule/dispatch (rollback only when dispatching a rollback).
+    if: "!cancelled() && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5

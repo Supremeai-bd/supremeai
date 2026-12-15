@@ -59,10 +59,5 @@ def test_action_propagates_failure(tmp_path):
     assert result.returncode == 7
 
 
-def test_call_sites_keep_token_conditions_and_trusted_checkout():
-    # বাংলা (simplification ২০২৬-১২-১৬): অবসর — pr-queue-events/controller.yml মুছে গেছে; PR CI এখন ci-pr.yml। (controller call-site অবসর; _ci-queue-ops.yml-এর call-site নিচে রয়েছে।)
-    pipeline = unified_workflow()
-    main_steps = pipeline["jobs"]["auto-update-open-prs"]["steps"]
-    action = next(s for s in main_steps if s.get("uses") == "./.github/actions/sync-pr-queue")
-    assert "GH_TOKEN" in action["env"]
-    assert "with" not in action
+# Bangla (queue retired): the only sync-pr-queue action call-site was _ci-queue-ops.yml (deleted);
+# the nightly pr-queue-rank-sync job calls sync_pr_queue_labels.py directly with the token pool.

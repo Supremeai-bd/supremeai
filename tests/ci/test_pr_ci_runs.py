@@ -27,11 +27,13 @@ def _dispatch_run(number=7, head=HEAD, title=None, **over):
 
 
 def test_workflow_run_name_is_the_python_definition():
+    # Bangla (queue retired): PR-mode dispatch retired - the unified run-name is the
+    # push message (or workflow name); runs.run_name stays the SSOT for wake tooling.
     wf = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8"))
-    assert wf["run-name"].startswith(
-        "${{ inputs.pr_number && format('PR CI #{0} · {1}', inputs.pr_number, inputs.pr_head_sha) || ")
+    assert wf["run-name"] == "${{ github.event.head_commit.message || github.workflow }}"
     assert runs.run_name(7, HEAD) == f"PR CI #7 · {HEAD}"
     assert "pull_request" not in wf[True]
+    assert "pr_number" not in str(wf[True]["workflow_dispatch"].get("inputs", {}))
 
 
 @pytest.mark.parametrize(("run", "number", "expected"), [

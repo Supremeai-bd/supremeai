@@ -99,5 +99,9 @@ def test_tier_dependent_jobs_stay_behind_the_preflight():
 
 
 def test_warning_summary_waits_for_every_part():
-    needs = set(UMB["jobs"]["warning-summary"]["needs"])
-    assert {TIER, *CALLERS} == needs
+    # 2026-12-16 fix (born-broken pointer): the warning observer lives in
+    # unified-pipeline.yml and must wait for EVERY other unified job before summarizing.
+    from workflow_split_support import unified_jobs
+    jobs = unified_jobs()
+    needs = set(jobs["warning-summary"]["needs"])
+    assert needs == set(jobs) - {"warning-summary"}
