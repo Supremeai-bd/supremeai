@@ -203,6 +203,13 @@ def reconcile(
             unknown.append(name)
             continue
         live_sha = deploy_commit(live) or ""
+        # CodeQL barrier (প্রমাণিত: render_deploy_attestation-এর নীতি): API-নিয়ন্ত্রিত
+        # SHA রিপোর্ট/লগ-সিংকে যাওয়ার আগে inline `re.fullmatch` guard ছাড়া নয় —
+        # interprocedural যাচাই sanitizer হিসেবে গণ্য হয় না।
+        if live_sha and not re.fullmatch(r"[0-9a-f]{7,40}", live_sha):
+            rows.append({"service": name, "status": "unknown", "detail": "অবৈধ live SHA বিন্যাস"})
+            unknown.append(name)
+            continue
         try:
             window = git_log_window(live_sha, head) if live_sha else git_log_window_all(head)
         except ValueError as exc:
