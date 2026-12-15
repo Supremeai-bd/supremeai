@@ -135,3 +135,16 @@ unavailable checks. Provide a rollback restoring both code and configuration. Us
 isolated tests as evidence only for what they exercise; full CI, Docker build and
 live deployment require separate evidence. `public-mirror/` rename and all sync,
 snapshot and quarantine automation remain out of scope under current direction.
+
+## R1 current-truth reconciliation (2026-12-15)
+
+Post-`#2334` reconciliation pinned at `main` `4e8e62d10078d6a331df044531f8f69fe3152fe5`
+(18 surviving `agent/*2297*` branches, merged relocations, fan-in inventory, baseline
+checks, owner decision gate and per-batch rollback) is recorded in:
+
+- Machine-readable inventory: [`config/ci/reorg_2297_r1_reconciliation.json`](../../config/ci/reorg_2297_r1_reconciliation.json)
+- Dated audit report: [`docs/audit/REORG_2297_R1_RECONCILIATION_2026-12-15.md`](../audit/REORG_2297_R1_RECONCILIATION_2026-12-15.md)
+
+The earlier proposal manifest [`config/ci/reorg_2297_ownership_manifest.json`](../../config/ci/reorg_2297_ownership_manifest.json)
+remains unmodified and stays `proposal_only_no_ownership_or_surface_approval`.
+

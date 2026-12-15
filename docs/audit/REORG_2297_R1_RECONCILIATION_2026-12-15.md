@@ -1,0 +1,117 @@
+# Folder Organization (#2297) — Phase R1 Reconciliation & Ownership Audit (2026-12-15)
+
+Status: **proposal only — কোনো ownership, folder move বা surface approval নয়**।  
+Machine-readable SSOT: [`config/ci/reorg_2297_r1_reconciliation.json`](../../config/ci/reorg_2297_r1_reconciliation.json)  
+পূর্বের phase-1 প্রস্তাবনা (R1-এ অপরিবর্তিত): [`config/ci/reorg_2297_ownership_manifest.json`](../../config/ci/reorg_2297_ownership_manifest.json) এবং [`docs/architecture/MONOREPO_TRANSITION_2297.md`](../architecture/MONOREPO_TRANSITION_2297.md)।
+
+## ১. Pinned snapshot ও scope
+
+- **Repository / base ref:** `Supremeai-bd/supremeai` · `refs/heads/main` @ **`4e8e62d10078d6a331df044531f8f69fe3152fe5`**
+- **Open PRs (snapshot মুহূর্তে):** `0` (Core repo)
+- **Out of scope:** Public sync readiness, `supremeai-public` outbound sync, `public-mirror/` rename, production deploy promotion, এবং unrelated security/CI বাগ ফিক্স।
+- **Manifest protection:** [`config/ci/reorg_2297_ownership_manifest.json`](../../config/ci/reorg_2297_ownership_manifest.json) (`base_sha: 9ca08c67...`) R1-এ **unilateral approval হিসেবে বদলানো হয়নি**।
+- **Tracked tree inventory:** মোট **4,749** tracked file (`core/` 2,276, `tests/` 527, `scripts/` 485, `infrastructure/` 471, `gateway/` 324, `public-mirror/` 183, `docs/` 102, `browser/` 84, `api-schemas/` 26, `config/` 21, `tooling/` 3; `apps/`, `services/`, `packages/`-এ `0`)।
+- **`core/` root `.py` বিভাজন (140 tracked / guard flat 138):**
+  - `30` টি `sys.modules[__name__]` alias (`#2306`: 4, `#2334`: 26)
+  - `11` টি re-export / deprecated / ASGI entrypoint facade (`#2304`: 4, pre-2297: 7)
+  - `3` টি বিশেষ ফাইল (`core/__init__.py`, `core/conftest.py`, `core/version.py`)
+  - `96` টি non-facade implementation (এগুলো move approval বা progress score নয়)
+
+## ২. `main`-এ ইতিমধ্যে merge হওয়া `#2297` PR-সমূহ
+
+| PR | Commit SHA | Files | সারসংক্ষেপ |
+|---|---|---:|---|
+| `#2299` | `3cdfa444ee0b` | 4 | Phase 1 architecture inventory |
+| `#2304` | `84796d461773` | 27 | Error / request context ও release identity relocation (4 facade) |
+| `#2306` | `15423652d4c0` | 23 | Browser session subsystem relocation (4 `sys.modules` alias) |
+| `#2308` | `e9950df4cced` | 13 | Golden evaluator → `tooling/evals/golden/` |
+| `#2309` | `257be23b3982` | 3 | Ownership proposal manifest |
+| `#2326` | `92e88ab2e81e` | 3 | Cross-repo patch sync (`#2320` `test_mcp_tower_runtime_contract.py` সহ) |
+| `#2334` | `cac8043ac371` | 126 | `#2328` security fix + একত্রিত `#2305/#2307/#2310/#2312–#2316/#2318` (26 alias) + `#2319` + `#2323` |
+
+## ৩. ১৮টি surviving `agent/*2297*` branch-এর semantic reconciliation
+
+প্রতিটি branch-এর exact `merge-base..tip` diff-কে `origin/main` (`4e8e62d`) বনাম blob-level ও hunk-level যাচাই করা হয়েছে (সম্পূর্ণ 40-char SHA JSON-এ):
+
+| অবস্থা | সংখ্যা | ব্রাঞ্চসমূহ (PR) | সিদ্ধান্ত |
+|---|---:|---|---|
+| **সম্পূর্ণ absorbed — replay নয়** | 11 | `2297-database-domain-layout` (`#2305`), `2297-full-job-log-pagination` (`#2323`), `arena-2-2297-core-knowledge-policy-domain` (`#2310`), `arena-2-2297-agents-runtime` (`#2312`), `arena-2-2297-agent-supervisor` (`#2313`), `arena-2-2297-agent-mailbox-sentinel` (`#2314`), `arena-2-2297-agent-tool-loop` (`#2315`), `arena-2-2297-agent-tool-specs` (`#2316`), `arena-2-2297-routing-capabilities` (`#2318`), `arena-2-2297-gateway-browser-runtime` (`#2319`), `arena-2-2297-mcp-infrastructure-contract` (`#2320`) | `retire_after_owner_review` (`DEC-6`) |
+| **Absorbed (মাত্র ১-লাইন canonical import বাকি)** | 1 | `2297-llm-input-domain` (`#2307`) | `extract_1_line_then_retire` (`REM-3`) |
+| **খালি (0 commit ahead)** | 1 | `2297-phase2-contract-boundaries` (কোনো PR নেই) | `retire_after_owner_review` (`DEC-6`) |
+| **বাস্তব অবশিষ্ট candidate** | 2 | `2297-runtime-contract-delivery` (`003d29b20400`), `2297-url-policy-mirror-tooling` (`f31798952413`) | `evaluate_in_r2` (`REM-1`, `REM-2`) |
+| **ঐতিহাসিক audit / preflight (stale base `fe3d1146`)** | 3 | `2297-core-runtime-audit` (`#2321`), `2297-tooling-config-layout` (`#2322`), `2297-layout-integration` (`#2324`, superseded) | `reference_only` |
+
+### ⚠️ Blind replay করলে যে security/layout regression ফিরবে
+
+Stale `arena-2-2297-*`, `database`, `llm-input` বা `full-job-log-pagination` অন্ধভাবে apply করলে `main`-এর গুরুত্বপূর্ণ ফিক্স **revert** হয়ে যাবে:
+
+1. **`#2328` security fix revert:** `core/api/routes/agent_workspace.py`, `admin_v1.py`, `evolution.py`-এ CodeQL stack-trace-exposure এবং `evolution.py`-এর path-containment check।
+2. **`#2337` auth fix revert:** `infrastructure/mcp-control-plane/src/tools/github.tools.ts`-এ `taskStepUpDenial` org-read OTP যাচাই এবং `package.json`-এ `test:step-up-channels`।
+3. **`#2306` / `#2334` relocation revert:** `core/agent_chat_loop.py` (6-লাইন alias-এর জায়গায় পুরোনো 557-লাইন ফাইল) এবং `core/api/routes/browser/__init__.py`, `health.py`, `startup/agents.py`, `agent_tools.py`, `agent_tool_policy.py`-এর canonical import।
+
+## ৪. Deduplicated অবশিষ্ট diff (মাত্র ৩টি actionable)
+
+1. **`REM-1` (`agent/2297-runtime-contract-delivery` → R2/R5, 8 non-gen file, `+313/-8`):** isolated Core/Gateway image-এর জন্য `core/security/contract_data/{network-policy,pii-policy}.json` (দুটিই `main`-এর `public-mirror/packages/contracts/`-এর সঙ্গে byte-identical: 2,595 B ও 1,496 B), fail-closed `contract_loader.py`, `contract_parity_guard.py`, `run_guards.py` এবং 3টি টেস্ট। **Merge শর্ত:** `scripts/ci/run_guards.py`-এ `#1012`-এর `telemetry_attr_guard.py` entry বজায় রাখতে হবে।
+2. **`REM-2` (`agent/2297-url-policy-mirror-tooling` → R2/R6, 4 non-gen file + stale `MODULE_MAP.md`, `+136/-1`):** `core/url_policy.py` → `browser/url_policy.py` (বর্তমানে byte-identical, 8,154 B) সিঙ্ক টুল `scripts/ops/sync_url_policy_mirror.py`, টেস্ট, doc ও `docs/runbooks/manual_tools.yml`। **Merge শর্ত:** `manual_tools.yml`-এ `#2301`-এর `public_snapshot_inventory.py` রাখুন এবং `MODULE_MAP.md` regenerate করুন।
+3. **`REM-3` (`agent/2297-llm-input-domain` → R3/R4, ১ লাইন):** `#2334` merge-এ `core/agents/runtime/agent_chat_loop.py:46` এখনও `from core.prompt_handler import (...)` রেখেছে (উদ্দেশ্য ছিল `core.llm.prompt_utils`)। একইভাবে `core/llm/llm_gateway/__init__.py:50` ও `completion.py:38`-এ relative import `from ...prompt_handler import (...)` আছে। বর্তমানে `sys.modules` alias-এর কারণে runtime-এ অটুট; শুধু import লাইন আপডেট করতে হবে।
+
+*(ঐতিহাসিক `REF-1`/`REF-2`/`REF-3` মিলিয়ে `+14,051` লাইন — যার ~9,305 লাইন `fe3d1146`-এ pinned পুরোনো JSON — এগুলো replay করা হবে না।)*
+
+## ৫. ইতিমধ্যে relocated alias/facade-এ অবশিষ্ট production caller
+
+AST scan-এ (absolute `core.<mod>` + relative `level > 0`; `prod` = non-test, non-`scripts/`):
+
+- **30 `sys.modules` alias-এর মধ্যে 27টিতে `prod = 0`** (তবে টেস্ট/dynamic string রেফারেন্স থাকায় এখনই ডিলিট নয়)। বাকি **3টিতে** live `prod` caller আছে:
+  - `core.prompt_handler` (3): `core/agents/runtime/agent_chat_loop.py:46`, `core/llm/llm_gateway/__init__.py:50`, `core/llm/llm_gateway/completion.py:38`
+  - `core.browser_session_manager` (1): `browser/live_cast.py:98` (`try/except`-এর ভেতরে guarded, কারণ `browser/` isolated image)
+  - `core.effective_policy` (1): `core/tools/browser/session_manager.py:15`
+- **#2304 re-export facade (4):** `exceptions`, `failure_fingerprint`, `request_context`-এ `prod = 0`; `core/release_info.py`-এ `prod = 2` (`core/api/routes/health_routes.py:377`, `infrastructure/hf-tiny-brain-space/app.py`)। **সতর্কতা:** `tests/ci/test_deploy_selfheal_wiring.py:73` সরাসরি `"from core.release_info import"` assert করে।
+- **Pre-2297 entrypoint/facade:** `core/app.py` ও `core/worker.py` `retain` (deployment entrypoint)। `core/health_check.py` (3 prod), `core/immune_system.py` (3 prod), `core/rules_mutator.py` (1 prod), `core/logging_config.py` (0 AST prod, 3 `dyn_str`), `core/_monitoring_legacy.py` (0 AST prod, 1 `dyn_str`) — R4-এ lifecycle/retirement সিদ্ধান্ত।
+
+*(সম্পূর্ণ 42টি relocation সারির তালিকা ও fan-in [`config/ci/reorg_2297_r1_reconciliation.json`](../../config/ci/reorg_2297_r1_reconciliation.json)-এর `already_relocated_map`-এ।)*
+
+## ৬. Ownership, boundary guard ও disposition সারসংক্ষেপ
+
+- **CODEOWNERS:** [`.github/CODEOWNERS`](../../.github/CODEOWNERS)-এ default owner `@SaifulHaqueNiloy`। উল্লেখযোগ্য finding: ফাইলটির explicit path rule-গুলো এখনও পুরোনো `backend/` path নির্দেশ করে (R6/R8-এ পর্যালোচনাযোগ্য; R1-এ অপরিবর্তিত)।
+- **Boundary guard (`boundary_sanitization_guard.py --files`):** 42টি canonical ফাইলের মধ্যে **18টি flagged**:
+  - Flagged relocated directory (6টি `#2297` + 1টি pre-2297): `core/errors/`, `core/deployment/`, `core/health/`, `core/knowledge/`, `core/policy/`, `core/routing/`, `tooling/` (এবং root target `core/ast_security_scanner.py`, `core/ip_blocklist_manager.py`)।
+  - Clean directory: `core/agents/runtime/`, `core/database/`, `core/llm/`, `core/tools/browser/`, `core/monitoring/`।
+  - *নীতি:* এগুলো `main`-এ tracked থাকলেও [`scripts/ci/boundary_sanitization_guard.py`](../../scripts/ci/boundary_sanitization_guard.py)-এর allowlist owner/security রিভিউ ছাড়া বাড়ানো যাবে না।
+
+| Cluster / Surface | Phase | Owner role | Proposed target | Disposition | Approval state |
+|---|---|---|---|---|---|
+| Knowledge / indexing (6 ফাইল; `embeddings` 11 prod) | R3 | Knowledge; security | `core/knowledge/` | `canonicalize` | `HOLD` (owner + boundary) |
+| Routing / orchestration (7 ফাইল; v1/v2 আলাদা) | R3 | Routing & orchestration | `core/routing/` | `canonicalize` | `HOLD` (owner + boundary) |
+| Security / MCP (13 ফাইল; `secret_utils` 14 prod) | R3 | Security & MCP | `core/security/`, `core/mcp/` | `defer` | `HOLD` (security review) |
+| Shared runtime primitives (`config` **231** prod, `degraded_mode` 18, `http_client` 13) | R4 | Core platform | root facade retain | `retain` | `HOLD` (R4 audit) |
+| Boot / lifecycle entrypoints (`main`, `app`, `worker`, `worker_service`) | R4/R5 | Core runtime & deploy | root retain | `retain` | `not_approved` |
+| 4 runtimes (`core/`, `gateway/`, `browser/`, `infrastructure/mcp-control-plane/`) | R5 | সংশ্লিষ্ট service; security | `services/*` (ঐচ্ছিক) | `defer` | `not_approved` |
+| Contracts (`api-schemas/`, 26 ফাইল) | R2 | Producers & consumers | retain / `packages/contracts/` | `retain` | `not_approved` |
+| Tooling / CI / config (`scripts/`, `config/`, `.github/`) | R6 | CI / ops / governance | `.github/` root; `tooling/*` ঐচ্ছিক | `defer` | `not_approved` |
+
+*(14টি generated artifact-এর `source_of_truth`, generator ও owner JSON-এর `generated_artifacts_inventory`-এ।)*
+
+## ৭. Baseline checks (`main@4e8e62d`) ও সীমাবদ্ধতা
+
+- **পরিবেশ:** Python `3.11.2` (repo `.python-version` = `3.12`), Docker **অনুপস্থিত**, অস্থায়ী `/tmp/r1-venv`-এ শুধু `pytest 9.2.0` ও `PyYAML` (app lock dependencies নেই — **পূর্ণ CI-সমতুল্য নয়**)।
+- **GitHub Actions (`4e8e62d`):** 40 check-run → 13 `success`, **1 `failure`**, 26 `skipped`। ব্যর্থ job: `Tier 1: Scoped governance & contracts` (`152908043633`, step: fast-lane guard roster)।
+- **Local PASS (13 কমান্ড):** `module_layout_guard --check` (flat 138, dup 125, sys.path 149), `import_namespace_guard --check` (502 file, 1,108 short-name, 191 swallowing try), `contract_parity_guard` (`--check` ও `--self-test` 3/3), `public_surface_guard`, `generate_agents_md --check`, `generate_mcp_policy --check` (`2afc53b349f85474`), `hoppscotch_parity_guard --check`, `sync_deployment_config --check`, `generate_label_policy --check`, `workflow_validity_guard --check`, `run_all_guards --fast --early only` (4/4), এবং `pytest --noconftest` (`tests/ci/test_reorg_ownership_manifest.py` + 3টি চুক্তি/লিংক টেস্ট → 17 passed; নতুন [`tests/ci/test_reorg_2297_r1_reconciliation.py`](../../tests/ci/test_reorg_2297_r1_reconciliation.py) সহ PR যাচাইয়ে চালানো হয়েছে)।
+- **Honest SKIP (1):** `contract_codegen_guard --check` (`datamodel-codegen` PATH-এ নেই)।
+- **Env-blocked (1):** `tests/ops/test_*relocation*.py` → 39 passed, 33 failed, 2 skipped, 1 collection error — সব ব্যর্থতাই `ModuleNotFoundError` (`pydantic`, `cryptography`, `fastapi`); `0 AssertionError`।
+- **Pre-existing `main@4e8e62d` FAIL (3 — R1 scope-এর বাইরে, ফিক্স করা হয়নি):**
+  1. `docs_link_integrity_guard.py --check`: [`docs/MASTER_SIMPLIFICATION_PLAN.md`](../MASTER_SIMPLIFICATION_PLAN.md) → `../core/brain/performance_aware_router.py` (missing-file)।
+  2. `check_config_control_plane.py --check`: unclassified security-sensitive ENV refs `MCP_STEPUP_TELEGRAM_BOT_TOKEN`, `MCP_STEPUP_WHATSAPP_TOKEN` (`#2337` থেকে)।
+  3. `line_budget_guard.py --self-test`: `infrastructure/mcp-control-plane/src/http_server.ts` 813L > 806L।
+
+## ৮. Owner decision gate ও R1 Exit
+
+- `DEC-1` (R3/R6): 7টি flagged relocated directory + 2 root target-এর boundary surface রিভিউ।
+- `DEC-2` (R2): `api-schemas/` retain বনাম `packages/contracts/`, এবং `REM-1` / `REM-2` গ্রহণ বা বর্জন।
+- `DEC-3` (R3): knowledge/indexing, routing/orchestration ও (security রিভিউ সাপেক্ষে) security/MCP-এর owner ও destination।
+- `DEC-4` (R4): 30 `sys.modules` alias ও 9 non-entrypoint facade-এর support window/retirement নীতি।
+- `DEC-5` (R5): `services/`-এ physical move (`HOLD` — owner approval + Docker/Render প্রমাণ ছাড়া নয়)।
+- `DEC-6` (R1 cleanup): `REM-3` নেওয়ার পর 13টি absorbed/empty `agent/*2297*` branch মুছে ফেলার অনুমোদন।
+
+**Rollback (R1):** `git revert` — কেবল docs, compact JSON ও একটি CI test যোগ/হালনাগাদ হয়েছে; কোনো runtime কোড, schema, baseline বা approval status বদলায়নি। (R2–R6 প্রতি-ব্যাচ rollback JSON-এর `per_batch_rollback`-এ।)
+
+**R1 Exit status:** Current-tree reconciliation, 18-branch SHA pin, deduplicated diff, consumer inventory, baseline ও rollback **সম্পন্ন**। `DEC-1` থেকে `DEC-6` পর্যন্ত owner সিদ্ধান্ত না আসা পর্যন্ত পরবর্তী implementation batch-গুলো **HOLD** থাকবে।
