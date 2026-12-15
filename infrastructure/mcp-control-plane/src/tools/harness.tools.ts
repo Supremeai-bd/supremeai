@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { harnessAdapter } from "../adapters/harness/index.js";
 import { RequestContextStore, roleRank, type UserRole } from "../policy/auth.context.js";
+import { taskStepUpDenial } from "../policy/task_step_up.js";
 
 function assertHarnessAccess(toolName: string, minRole: UserRole): string | null {
   const store = RequestContextStore.get();
@@ -11,7 +12,8 @@ function assertHarnessAccess(toolName: string, minRole: UserRole): string | null
   if (roleRank(store.role) < roleRank(minRole)) {
     return `Forbidden: tool '${toolName}' requires ${minRole} role or higher (current role: '${store.role}').`;
   }
-  return null;
+  // বাংলা (owner directive 2026-12-15): admin-tier কাজে task-wise ২য় যাচাই।
+  return taskStepUpDenial({ toolName, minRole, role: store.role, clientId: store.clientId });
 }
 
 export function registerHarnessTools(server: McpServer): void {

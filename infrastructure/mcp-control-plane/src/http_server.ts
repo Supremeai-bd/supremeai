@@ -29,7 +29,7 @@ import {
 } from "./lib/mcp_rate_limit.js";
 import { registerAllTools } from "./tools/index.js";
 import { RequestContextStore, type UserRole } from "./policy/auth.context.js";
-import { hasActiveStepUp, isStepUpEnforced, verifyStepUpCode } from "./policy/step_up.js";
+import { hasActiveStepUp, isStepUpEnforced, verifyStepUpAny } from "./policy/step_up.js";
 import { recordSlotAudit } from "./policy/slot-audit.js";
 import { deriveWatchdog, recordWatchdogAlarm } from "./health/watchdog.js";
 import { defaultClientScopes, effectiveClientScopes, getClient, initClientRegistry, resolveClient, roleAllows, scopeAllows, type ExternalClient } from "./policy/client-registry.js";
@@ -66,6 +66,7 @@ import { isMcpInitializeRequest, MAX_REQUEST_BYTES, requestPath, setRequestAccep
 import { handleHealthLiveRoutes, handleHealthOpsRoutes } from "./http/health_routes.js";
 import { handleCiAttestationRoutes } from "./http/ci_routes.js";
 import { handleClientRoutes } from "./http/client_routes.js";
+import { handleStepUpRoutes } from "./http/step_up_routes.js";
 import { handleAuthGuideRoutes } from "./http/auth_guide_routes.js";
 import { hasPresentedCredential, resolveNamedAgentPath, withClientParam } from "./http/named_agent_path.js";
 import { adminGateDenial, isAdminOnlyRoute, isAdminTierRoute, presentedStepUpSatisfiesGate, readPresentedStepUp, stepUpPrincipalFor } from "./http/admin_step_up.js";
@@ -192,16 +193,19 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
     let tenantId = caller.tenantId;
     const isGlobalAdmin = caller.isGlobalAdmin;
 
-    // TOTP step-up: a valid code issues the grant now (verify + replay guard).
+    // Task-wise step-up (owner directive 2026-12-15): TOTP বা pre-set WhatsApp/
+    // Telegram OTP — যেটাই পেশ হোক, একই স্বল্পমেয়াদি grant জারি হয়।
     const presented = readPresentedStepUp(req.headers as Record<string, unknown>);
     const { stepUp: presentedStepUp, totp: presentedTotp } = presented;
+    const verifyWithChannel = (principal: string, code: string, channel?: string): { ok: boolean } =>
+      verifyStepUpAny(principal, code, (channel as "whatsapp" | "telegram" | undefined) ?? "totp");
     const stepUpPrincipal = stepUpPrincipalFor({
       clientId: client?.id,
       isGlobalAdmin,
       presented,
-      verify: verifyStepUpCode,
+      verify: verifyWithChannel,
     });
-    if (stepUpPrincipal && presentedStepUp) void verifyStepUpCode(stepUpPrincipal, presentedStepUp);
+    if (stepUpPrincipal && presentedStepUp) void verifyWithChannel(stepUpPrincipal, presentedStepUp, presented.channel || undefined);
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "no-referrer");
 
@@ -371,6 +375,9 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
     if (await handleAuthGuideRoutes(routeCtx)) return;
 
     if (await handleClientRoutes(routeCtx)) return;
+
+    // Task-wise step-up OTP (owner directive 2026-12-15): POST /step-up/otp।
+    if (await handleStepUpRoutes(routeCtx)) return;
 
     if (await handleTenantRoutes(routeCtx)) return;
 

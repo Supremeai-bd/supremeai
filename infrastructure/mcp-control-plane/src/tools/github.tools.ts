@@ -6,6 +6,7 @@ import { getWorkflowRuns, getFailedLogs, listRunJobs, getJobLog, getRunLogsDownl
 import { resolvePerPage } from "../lib/github_pagination.js"; // #2311/R62 per_page alias
 import { RequestContextStore, roleRank, type UserRole } from "../policy/auth.context.js";
 import { scopeAllows } from "../policy/client-registry.js";
+import { taskStepUpDenial } from "../policy/task_step_up.js";
 import { buildAccountRegistry } from "../registry/account.registry.js";
 
 /**
@@ -80,6 +81,12 @@ export function assertRepoReadAccess(toolName: string, accountId: string, accoun
   // Organization-level access restriction: only admin and supremeadmin can query org-wide resources
   if ((shortName.startsWith("github-org-") || accountRepoUrl.includes("/orgs/")) && roleRank(store.role) < 2) {
     return `Forbidden: organization-level resources are strictly restricted to admin and supremeadmin roles (current role: '${store.role}').`;
+  }
+  // বাংলা (owner directive 2026-12-15): org-resource = admin-tier কাজ — admin/supremeadmin-এর
+  // জন্য task-wise ২য় যাচাই (TOTP/WhatsApp/Telegram OTP) ছাড়া অনুমোদন নেই।
+  if (shortName.startsWith("github-org-") || accountRepoUrl.includes("/orgs/")) {
+    const stepUpDenial = taskStepUpDenial({ toolName, minRole: "admin", role: store.role, clientId: store.clientId });
+    if (stepUpDenial) return stepUpDenial;
   }
 
   // Ghost Cloaking Policy: 'supremeai-api' is accessible to agent and admin roles (rank >= 1),

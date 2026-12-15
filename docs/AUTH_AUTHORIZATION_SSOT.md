@@ -15,8 +15,8 @@
 |---|---|---|---|
 | **viewer** | `client name` মিললেই যথেষ্ত | role-এর allowed tools (read-only) | লাগে না |
 | **agent** | `client name` মিললেই যথেষ্ত | role-এর allowed tools | লাগে না |
-| **admin** | `client name` + `username` + `password` (user-login credential) — সব DB-তে মিলতে হবে | role-এর allowed tools | viewer/agent-অনুমোদিত কাজে **লাগে না**; admin-tier কাজে **লাগে** (TOTP / WhatsApp / Telegram OTP) |
-| **superadmin** | `client name` + `username` + `password` (user-login credential) — সব DB-তে মিলতে হবে | role-এর allowed tools | উপরের মতোই |
+| **admin** | `client name` + `email` + `password` (**user-login-এর একই credential** — `POST /auth/login`) — সব DB-তে মিলতে হবে | role-এর allowed tools | viewer/agent-অনুমোদিত কাজে **লাগে না**; admin-tier কাজে **লাগে** (TOTP / WhatsApp / Telegram OTP) |
+| **superadmin** | `client name` + `email` + `password` (**user-login-এর একই credential** — `POST /auth/login`) — সব DB-তে মিলতে হবে | role-এর allowed tools | উপরের মতোই |
 
 সব ক্ষেত্রে সিদ্ধান্ত **ডাটাবেস থেকেই** আসে — কোডে কোনো হার্ডকোড কী/তালিকা/role-লুকআপ নেই।
 যা মিলবে না বা DB-তে থাকবে না → **fail-closed** (৪০১/৪০৩; নীরব guest-fallback নেই)।
@@ -35,16 +35,23 @@
 
 ## ২. Authentication নিয়ম — কে কীভাবে authenticate হবে
 
-### ২.১ admin ও superadmin — `client name` + `username` + `password`
+### ২.১ admin ও superadmin — `client name` + `email` + `password`
 
 > **প্রশ্নের উত্তর:** *"admin and superadmin authenticated হবে কীভাবে?"*
-> → **ডাটাবেস থেকে — `client name` / (`username` + `password`, যে credential আমরা user login-এ ব্যবহার করি) মিললে।**
+> → **ডাটাবেস থেকে — `client name` / (`email` + `password`) মিললে। এই `email`+`password`-ই
+> হলো user login-এর credential (`POST /auth/login`) — login-এ যে যাচাই সাধারণ user নাকি
+> admin তা ঠিক করে, সেই একই যাচাই-ই এখানে SSOT।**
 
-- কলার পেশ করে: `client name` + `username` + `password`।
+- **বিদ্যমান login flow-ই যাচাইকারী** (`core/api/routes/auth.py` `login()`): `email` + `password` →
+  Supabase `auth.sign_in_with_password` (একমাত্র credential store — `users`/`auth.users`) →
+  **normal/admin সিদ্ধান্ত** আসে server-writable `app_metadata.role` অথবা `ADMIN_EMAILS`
+  allowlist থেকে (user-writable metadata বাতিল — privilege-escalation বন্ধ)।
+  আলাদা কোনো password store/যাচাই নেই।
 - **DB match (সব মিলতে হবে):**
   1. `ssot_clients`-এ ওই `client name`-এর row থাকতে হবে, `status = active`, `role ∈ {admin, superadmin}`;
-  2. ওই row-এর `username` পেশ করা username-এর সাথে মিলতে হবে;
-  3. `password` যাচাই হয় **user-login credential store** (`users.password_hash` — user login-এ যেটাই ব্যবহৃত হয়) এর সাথে। আলাদা কোনো password store নেই — login-এর credential-ই এখানেও SSOT।
+  2. ওই row-এর `email` পেশ করা email-এর সাথে মিলতে হবে;
+  3. `password` যাচাই হয় **উপরের একই login-credential store**-এর সাথে — login-কালে
+     যে যাচাইই normal/admin নির্ধারণ করে, সেটাই এখানেও কার্যকর।
 - মিলে গেলে: **authenticated**, role = row-এর role। তারপর কর্তৃত্ব চলে role-এর allowed tools-এ (ধারা ৩)।
 - যেকোনো অংশ না মিললে → ৪০১ (fail-closed; কোনো fallback role নেই)।
 - **Task-wise ২য় যাচাই** (owner directive 2026-12-15): admin/superadmin-এর **admin-tier কাজে** (সেগুলো যেগুলো viewer/agent পারে না) ২য় verification লাগবে — **TOTP token**, অথবা **admin pre-set WhatsApp/Telegram OTP**। viewer/agent-অনুমোদিত কাজে এই ২য় যাচাই **লাগে না** (admin করলেও নয়)।
@@ -62,7 +69,7 @@
 |---|---|
 | DB-তে name নেই | ৪০১ — not-found |
 | row আছে, `status ≠ active` | deny (pending / suspended / revoked / expired) |
-| admin/superadmin-এ password/username mismatch | ৪০১ — credential mismatch |
+| admin/superadmin-এ password/email mismatch | ৪০১ — credential mismatch |
 | DB অপ্রাপ্ত / hydration ব্যর্থ | deny (fail-closed; নীরব অনুমোদন কখনো নয়) |
 | একই name-এ একাধিক durable row | ৪০১ — ambiguous (অনুমান নয়) |
 
@@ -97,9 +104,10 @@ CREATE TABLE IF NOT EXISTS ssot_clients (
                   CHECK (role IN ('viewer','agent','admin','superadmin')),
     status        VARCHAR(20)  NOT NULL DEFAULT 'pending'
                   CHECK (status IN ('pending','active','suspended','revoked','expired')),
-    -- admin/superadmin: user-login credential-এর সাথে যুক্ত (আলাদা password store নয়)
-    user_id       UUID REFERENCES users(id) ON DELETE RESTRICT,   -- username -> users সারি
-    username      VARCHAR(255),                   -- user login-এর username (admin/superadmin-এর জন্য NOT NULL)
+    -- admin/superadmin: user-login credential-এর সাথে যুক্ত (আলাদা password store নয়;
+    -- email+password যাচাই = POST /auth/login-এর একই Supabase auth store)
+    user_id       UUID REFERENCES users(id) ON DELETE RESTRICT,   -- email -> users সারি
+    email         VARCHAR(255),                   -- user login-এর email (admin/superadmin-এর জন্য NOT NULL)
     tenant_id     VARCHAR(64)  DEFAULT 'tenant_default',
     scopes        JSONB        DEFAULT '[]'::jsonb,
     created_at    TIMESTAMPTZ  NOT NULL DEFAULT now(),
@@ -157,8 +165,8 @@ CREATE TABLE IF NOT EXISTS ssot_audit_log (
 
 | কাজ | নিয়ম |
 |---|---|
-| **Add** | name unique; role ∈ `ssot_roles`; admin/superadmin হলে `username` + `user_id` (login-credential) বাধ্যতামূলক; নতুন row `status='pending'` — active করা আলাদা approval ধাপ। |
-| **Update / Edit** | role বদলালে `role_tool_grants` অনুযায়ী ক্ষমতা সঙ্গে সঙ্গে বদলায়; `username`/`user_id` পরিবর্তনে re-verify; সব ক্ষেত্রে `updated_by` + audit row। |
+| **Add** | name unique; role ∈ `ssot_roles`; admin/superadmin হলে `email` + `user_id` (login-credential) বাধ্যতামূলক; নতুন row `status='pending'` — active করা আলাদা approval ধাপ। |
+| **Update / Edit** | role বদলালে `role_tool_grants` অনুযায়ী ক্ষমতা সঙ্গে সঙ্গে বদলায়; `email`/`user_id` পরিবর্তনে re-verify; সব ক্ষেত্রে `updated_by` + audit row। |
 | **Remove** | soft-remove (`status='revoked'`) স্বাভাবিক; hard-delete শুধু superadmin + audit-এ কারণ সহ। Password কখনো panel-এ store/echo হয় না (শুধু `users.password_hash`-এ, user-login-এর মতোই)। |
 | **Effect** | পরিবর্তন live — পরবর্তী auth-সিদ্ধান্তেই কার্যকর (TTL-cache থাকলে সেটার ঊর্ধ্বসীমা ≤ ৬০ সেকেন্ড)। |
 
@@ -187,7 +195,7 @@ CREATE TABLE IF NOT EXISTS ssot_audit_log (
 | স্তর | মডিউল (MCP Tower) | দায়িত্ব |
 |---|---|---|
 | Name auth (viewer/agent) | `src/lib/simple_name_auth.ts` | DB row + name match → grant |
-| Credential auth (admin/superadmin) | `src/policy/slot-verification.ts`, login-credential verify | name + username + password (users store) match |
+| Credential auth (admin/superadmin) | `src/policy/user_login_auth.ts` + `src/policy/slot-verification.ts` | name + **email + password** match — যাচাই `POST /auth/login`-এর একই Supabase auth store |
 | Task-wise ২য় যাচাই | `src/policy/task_step_up.ts`, `src/policy/step_up.ts` | admin-tier কাজে TOTP/OTP grant gate |
 | OTP চ্যানেল | `src/policy/otp_channels.ts` | WhatsApp / Telegram OTP (pre-set) |
 | Registry (DB SSOT) | `src/policy/client-registry.store.ts` (`mcp_clients`/`ssot_clients`) | clients/roles/scopes hydration |
@@ -204,4 +212,4 @@ CREATE TABLE IF NOT EXISTS ssot_audit_log (
 
 ---
 
-_Owner directive 2026-12-15 — authentication SSOT: database + simple client name; admin/superadmin = client name + username+password (user-login credential); viewer/agent = client name; authority = role-allowed tools; overlap = hard cut unless reasoned exception._
+_Owner directive 2026-12-15 — authentication SSOT: database + simple client name; admin/superadmin = client name + email+password (the existing user-login credential — `POST /auth/login` decides normal/admin); viewer/agent = client name; authority = role-allowed tools; overlap = hard cut unless reasoned exception._

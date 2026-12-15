@@ -1,4 +1,5 @@
 import { RequestContextStore, roleRank, type UserRole } from "../../policy/auth.context.js";
+import { taskStepUpDenial } from "../../policy/task_step_up.js";
 // বাংলা মন্তব্য (#1065 ও #1082): Supabase service_role কী ব্যবহার করলে PostgREST RLS বাইপাস হয়।
 // তাই MCP Tower স্তরে fail-closed RBAC, সংবেদনশীল টেবিল/কলাম ডিনাইলিস্ট, টেন্যান্ট আইসোলেশন
 // এবং PostgREST select/filter ইনজেকশন গার্ড একক কেন্দ্রে বলবৎ করা হলো।
@@ -27,7 +28,8 @@ export function assertSupabaseToolAccess(toolName: string, minRole: UserRole): s
   if (!store || store.authenticated === false) return `Forbidden: tool '${toolName}' requires an authenticated '${minRole}' session context (fail-closed).`;
   if (roleRank(store.role) < roleRank(minRole)) return `Forbidden: tool '${toolName}' requires '${minRole}' role or higher (current role: '${store.role}').`;
   if (store.tenantBound && !store.isGlobalAdmin && !store.tenantId?.trim()) return `Forbidden: tenant-bound caller invoking '${toolName}' is missing a verified tenantId.`;
-  return null;
+  // বাংলা (owner directive 2026-12-15): admin-tier কাজে task-wise ২য় যাচাই।
+  return taskStepUpDenial({ toolName, minRole, role: store.role, clientId: store.clientId });
 }
 export function isSensitiveColumnName(column: string): boolean {
   return SENSITIVE_COLUMN_RE.test(column);

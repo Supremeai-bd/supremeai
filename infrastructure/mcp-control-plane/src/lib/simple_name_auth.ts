@@ -1,31 +1,36 @@
 /**
  * Simple name-only authentication ("URL + client name") — owner directive
- * 2026-12-11: "https://…/ + client name; if the same client name + role is
- * available in the database that is enough for authentication — no other
- * complication."
+ * 2026-12-11, revised 2026-12-15 (SSOT: email+password for admin):
+ *   "authentication database theke e hobe and seta simple client name diye,
+ *    authority depend korbe role er upore. ... admin = (email + password)"
  *
- * বাংলা মন্তব্য: আগে কোনো ক্লায়েন্ট সংযোগ করতে হলে one-time Bearer token + DB
- * রেকর্ড + approve + (admin হলে) TOTP step-up — এই ৪ ধাপ লাগত। এখন owner-এর
- * অনুমোদিত সরল পথ:
- *   ১. URL-এ `?client=<name>` (অথবা `/mcp/<name>`, `/agents/<name>/sse|mcp`)।
- *   ২. রেজিস্ট্রি DB-তে ওই name-এর একটি `active` রেকর্ড থাকলেই সেই রেকর্ডের
- *      role/scopes প্রযোজ্য — কোনো টোকেন লাগে না।
- *   ৩. name DB-তে না থাকলে → 401 (নীরব viewer-এ নামিয়ে দেওয়া নয়)।
+ * বাংলা মন্তব্য (2026-12-15 সংশোধন, চূড়ান্ত):
+ *   ১. viewer/agent: DB-রেজিস্ট্রিতে name মিললেই authenticated — কিছুই লাগে না।
+ *      Authority = রোল-অনুমোদিত tool।
+ *   ২. admin/supremeadmin: name **কখনো যথেষ্ত নয়** — `email` + `password`
+ *      (user-login-এর একই credential, `POST /auth/login`-এর Supabase auth
+ *      store) যাচাই লাগবে (`policy/user_login_auth.ts`)। Login-ই সাধারণ
+ *      user/admin ঠিক করে — সেই একই যাচাই-ই এখানে SSOT।
+ *   ৩. admin/supremeadmin-এর **privileged কাজে** (viewer/agent যেগুলো পারে না)
+ *      task-wise ২য় যাচাইও লাগবে — TOTP বা pre-set WhatsApp/Telegram OTP
+ *      (`policy/task_step_up.ts`, `policy/otp_channels.ts`)।
+ *   ৪. name DB-তে না থাকলে → 401 (নীরব viewer-এ নামিয়ে দেওয়া নয়);
+ *      non-active row → deny; একই নামে একাধিক durable row → ambiguous (401)।
  *
- * SECURITY বাউন্ডারি (owner decision, এই ফাইলেই ঘেরা):
- *   • শুধু `viewer` / `agent` role টোকেনহীন name-এ পাওয়া যায়। `admin` /
- *     `supremeadmin` কখনো নয় — ওদের জন্য আগের মতোই verified credential বা
- *     admin TOTP লাগবে (`policy/slot-verification.ts` viewerFallback-এর TOTP
- *     পথ, অপরিবর্তিত)।
- *   • অর্থাৎ admin-এর authority কখনো "নাম জেনে ফেলার" উপর নির্ভর করে না।
+ * SECURITY সীমারেখা: admin authority দুই স্তরে ঘেরা — (ক) credential verify
+ * (email+password), (খ) task-wise step-up gate (break-glass
+ * `MCP_ADMIN_TOTP_REQUIRED=false` ব্যতীত, যা boot-এ স্পষ্ট লেখা থাকে)।
  *
- * Pure module — কোনো I/O নেই, তাই অফলাইনে টেস্টযোগ্য।
+ * Pure module — কোনো I/O নেই, তাই অফলাইনে টেস্টযোগ্য (credential verify
+ * আলাদা `policy/user_login_auth.ts`-এ — I/O-সহ)।
  */
 import type { UserRole } from "../policy/auth.context.js";
 import { roleRank } from "../policy/auth.context.js";
 
-/** Token-free name-only authentication-এ অনুমোদিত সর্বোচ্চ role। */
-export const SIMPLE_AUTH_MAX_RANK = 1; // 0 = viewer, 1 = agent
+/** Name-only grant-এ অনুমোদিত সর্বোচ্চ role: 0 = viewer, 1 = agent।
+ *  admin/supremeadmin (rank ≥ 2) নাম-মাত্র দিয়ে কখনো grant পায় না —
+ *  `credential-required` ফেরত আসে। */
+export const SIMPLE_AUTH_MAX_RANK = 1;
 
 /**
  * Name-only auth চালু আছে কি না (ডিফল্ট ON — owner সিদ্ধান্ত 2026-12-11)।
@@ -47,11 +52,12 @@ export interface NameResolvedClient {
 }
 
 export type NameAuthDecision =
-  /** DB record active + role viewer/agent → this role applies, no token needed. */
+  /** ACTIVE row + viewer/agent (rank ≤ 1) → name যথেষ্ত, কোনো token নয়। */
   | { kind: "grant"; role: UserRole; scopes: string[]; client: NameResolvedClient }
-  /** DB record active but privileged (admin/supremeadmin) → credential gate. */
-  | { kind: "credential-required"; role: UserRole; client: NameResolvedClient }
-  /** DB record exists but pending/suspended/revoked/expired → deny. */
+  /** ACTIVE row + admin/supremeadmin → name যথেষ্ত নয়; email+password
+   *  (user-login credential) যাচাই লাগবে (`policy/user_login_auth.ts`)। */
+  | { kind: "credential-required"; role: "admin" | "supremeadmin"; client: NameResolvedClient }
+  /** DB record exists but pending/suspended/revoked/expired → deny (status echoed). */
   | { kind: "deny"; status: string; client: NameResolvedClient }
   /** No DB record for this name → 401 (owner decision: reject, no silent guest). */
   | { kind: "not-found" }
@@ -66,8 +72,11 @@ export type NameAuthDecision =
 export function decideNameOnlyAuth(record: NameResolvedClient | undefined): NameAuthDecision {
   if (!record) return { kind: "not-found" };
   if (record.status !== "active") return { kind: "deny", status: record.status, client: record };
+  // বাংলা (owner directive 2026-12-15, চূড়ান্ত): viewer/agent = name যথেষ্ত;
+  // admin/supremeadmin = name + email+password (user-login credential) —
+  // name-মাত্র দিয়ে কখনো grant নয়।
   if (roleRank(record.role) > SIMPLE_AUTH_MAX_RANK) {
-    return { kind: "credential-required", role: record.role, client: record };
+    return { kind: "credential-required", role: record.role as "admin" | "supremeadmin", client: record };
   }
   return { kind: "grant", role: record.role, scopes: record.scopes, client: record };
 }
@@ -77,7 +86,7 @@ export function simpleAuthBootReport(): { enabled: boolean } {
   const enabled = isSimpleNameAuthEnabled();
   console.error(
     enabled
-      ? "[simple-auth] name-only authentication ON — active DB name + role (viewer/agent) is enough, no token. admin/supremeadmin still require a credential or TOTP. OFF: MCP_SIMPLE_AUTH=false"
+      ? "[simple-auth] name-only authentication ON — active DB name (viewer/agent) is enough, no token. admin/supremeadmin require email+password (user login) and task-wise step-up for privileged tasks. OFF: MCP_SIMPLE_AUTH=false"
       : "[simple-auth] OFF (MCP_SIMPLE_AUTH=false) — every connection requires a verified Bearer token as before.",
   );
   return { enabled };
@@ -91,7 +100,8 @@ export function simpleAuthBootReport(): { enabled: boolean } {
  */
 export function registrySourceReport(backend: string, loaded: number): { backend: string; warn?: string } {
   const file = (process.env.MCP_CLIENT_REGISTRY_FILE ?? "").trim();
-  const supabase = (process.env.MCP_CLIENT_REGISTRY_BACKEND ?? "").trim().toLowerCase() === "supabase";
+  const override = (process.env.MCP_CLIENT_REGISTRY_BACKEND ?? "").trim().toLowerCase();
+  const supabase = override !== "upstash"; // SSOT (2026-12-15): default = supabase
   if (file) {
     return { backend: `file:${file}`, warn: `name-only auth reads a LOCAL file, not Supabase — set MCP_CLIENT_REGISTRY_FILE only for local dev` };
   }
@@ -105,7 +115,7 @@ export function registrySourceReport(backend: string, loaded: number): { backend
     backend: "upstash-chain",
     warn:
       "name-only auth reads the UPSTASH registry, NOT Supabase mcp_clients — rows you insert in the DB are invisible here. " +
-      "Set MCP_CLIENT_REGISTRY_BACKEND=supabase to read mcp_clients.",
+      "DB is the authentication SSOT (2026-12-15): unset MCP_CLIENT_REGISTRY_BACKEND (or =supabase) to read mcp_clients.",
   };
 }
 
