@@ -38,7 +38,8 @@ async def get_security_tasks() -> dict:
             "tasks": [],
             "trackedTasks": 0,
             "untrackedTasks": 0,
-            "error": str(exc),
+            # বাংলা (CodeQL stack-trace-exposure): response-এ শ্রেণি-নাম; বার্তা logger.warning-এ।
+            "error": type(exc).__name__,
         }
 
 
@@ -69,7 +70,8 @@ async def get_security_memory() -> dict:
             "failuresBlocked": 0,
             "trackedTasks": 0,
             "untrackedTasks": 0,
-            "error": str(exc),
+            # বাংলা (CodeQL stack-trace-exposure): response-এ শ্রেণি-নাম; বার্তা logger.warning-এ।
+            "error": type(exc).__name__,
         }
 
 
