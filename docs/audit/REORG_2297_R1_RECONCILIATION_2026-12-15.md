@@ -51,7 +51,7 @@ Stale `arena-2-2297-*`, `database`, `llm-input` বা `full-job-log-pagination`
 
 ## ৪. Deduplicated অবশিষ্ট diff (মাত্র ৩টি actionable)
 
-1. **`REM-1` (`agent/2297-runtime-contract-delivery` → R2/R5, 8 non-gen file, `+313/-8`):** isolated Core/Gateway image-এর জন্য `core/security/contract_data/{network-policy,pii-policy}.json` (দুটিই `main`-এর `public-mirror/packages/contracts/`-এর সঙ্গে byte-identical: 2,595 B ও 1,496 B), fail-closed `contract_loader.py`, `contract_parity_guard.py`, `run_guards.py` এবং 3টি টেস্ট। **Merge শর্ত:** `scripts/ci/run_guards.py`-এ `#1012`-এর `telemetry_attr_guard.py` entry বজায় রাখতে হবে।
+1. **`REM-1` (`agent/2297-runtime-contract-delivery` → R2/R5, 8 non-gen file, `+313/-8`):** isolated Core/Gateway image-এর জন্য `core/security/contract_data/{network-policy,pii-policy}.json` (দুটিই `main`-এর `public-mirror/packages/contracts/`-এর সঙ্গে byte-identical: 2,599 B ও 1,500 B), fail-closed `contract_loader.py`, `contract_parity_guard.py`, `run_guards.py` এবং 3টি টেস্ট। **Merge শর্ত:** `scripts/ci/run_guards.py`-এ `#1012`-এর `telemetry_attr_guard.py` entry বজায় রাখতে হবে।
 2. **`REM-2` (`agent/2297-url-policy-mirror-tooling` → R2/R6, 4 non-gen file + stale `MODULE_MAP.md`, `+136/-1`):** `core/url_policy.py` → `browser/url_policy.py` (বর্তমানে byte-identical, 8,154 B) সিঙ্ক টুল `scripts/ops/sync_url_policy_mirror.py`, টেস্ট, doc ও `docs/runbooks/manual_tools.yml`। **Merge শর্ত:** `manual_tools.yml`-এ `#2301`-এর `public_snapshot_inventory.py` রাখুন এবং `MODULE_MAP.md` regenerate করুন।
 3. **`REM-3` (`agent/2297-llm-input-domain` → R3/R4, ১ লাইন):** `#2334` merge-এ `core/agents/runtime/agent_chat_loop.py:46` এখনও `from core.prompt_handler import (...)` রেখেছে (উদ্দেশ্য ছিল `core.llm.prompt_utils`)। একইভাবে `core/llm/llm_gateway/__init__.py:50` ও `completion.py:38`-এ relative import `from ...prompt_handler import (...)` আছে। বর্তমানে `sys.modules` alias-এর কারণে runtime-এ অটুট; শুধু import লাইন আপডেট করতে হবে।
 
@@ -114,4 +114,21 @@ AST scan-এ (absolute `core.<mod>` + relative `level > 0`; `prod` = non-test, n
 
 **Rollback (R1):** `git revert` — কেবল docs, compact JSON ও একটি CI test যোগ/হালনাগাদ হয়েছে; কোনো runtime কোড, schema, baseline বা approval status বদলায়নি। (R2–R6 প্রতি-ব্যাচ rollback JSON-এর `per_batch_rollback`-এ।)
 
-**R1 Exit status:** Current-tree reconciliation, 18-branch SHA pin, deduplicated diff, consumer inventory, baseline ও rollback **সম্পন্ন**। `DEC-1` থেকে `DEC-6` পর্যন্ত owner সিদ্ধান্ত না আসা পর্যন্ত পরবর্তী implementation batch-গুলো **HOLD** থাকবে।
+**R1 Exit status:** Current-tree reconciliation, 18-branch SHA pin, deduplicated diff, consumer inventory, baseline ও rollback **সম্পন্ন** (PR `#2340`, `eef8b703` হিসেবে `main`-এ merged)।
+
+## ৯. Owner সিদ্ধান্ত রেকর্ড ও R2/`REM-3` প্রয়োগ (2026-12-15)
+
+`main@eef8b7034e7a97c28c7a7027526a836c47c67209` (PR `#2339` `8014a27b` ও PR `#2340` `eef8b703` merge-এর পর)-এর ওপর owner-এর ছয়টি সিদ্ধান্ত রেকর্ড করা হয়েছে:
+
+| ID | স্ট্যাটাস | সিদ্ধান্ত ও প্রয়োগ-সীমা |
+| --- | --- | --- |
+| `DEC-1` | `approved_for_r3_r6` | ৭টি flagged ডিরেক্টরি ও ২টি root টার্গেটের boundary surface রিভিউ ও ফিক্স R3/R6-এ। |
+| `DEC-2` | `approved_for_r2` | `REM-1` (vendored `network-policy.json`, `pii-policy.json`) ও `REM-2` (`sync_url_policy_mirror.py`) **এই R2 PR-এ প্রয়োগ**। `api-schemas/` রুটেই থাকছে (`packages/contracts/` move অনুমোদিত নয়)। |
+| `DEC-3` | `approved_for_r3` | knowledge/indexing, routing/orchestration ও security/MCP-এর owner/destination অনুমোদিত (আলাদা atomic R3 ব্যাচে; security/MCP-এর আগে security রিভিউ বাধ্যতামূলক)। |
+| `DEC-4` | `approved_for_r4` | ৩০টি `sys.modules` alias ও ৯টি facade নির্দিষ্ট support window শেষে ধাপে ধাপে রিমুভ নীতি (`core.config`/`core.db`/ASGI entrypoint retain থাকবে)। |
+| `DEC-5` | `hold` | Docker/Render প্রমাণ ছাড়া `services/`-এ physical move **HOLD**। |
+| `DEC-6` | `approved_after_rem3_merge` | `REM-3` (`core/agents/runtime/agent_chat_loop.py:46` → `core.llm.prompt_utils`) **এই R2 PR-এ প্রয়োগ**; `main`-এ merge হওয়ার পর ১৩টি absorbed/empty `agent/*2297*` ব্রাঞ্চ মুছে ফেলা হবে। |
+
+- **Baseline হালনাগাদ (`#2339`):** `check_config_control_plane.py --check` ও `line_budget_guard.py --self-test` উভয়ই এখন `PASS`। কেবল `docs_link_integrity_guard.py` (`docs/MASTER_SIMPLIFICATION_PLAN.md`) আগের মতোই pre-existing `FAIL`।
+- **`AGENTS.md` Protocol 6:** `REM-2`-এর পৃথক `URL_POLICY_MIRROR_MAINTENANCE.md` তৈরি না করে রক্ষণাবেক্ষণ নির্দেশনা সরাসরি বিদ্যমান [`docs/architecture/MONOREPO_TRANSITION_2297.md`](../architecture/MONOREPO_TRANSITION_2297.md)-এ যোগ করা হয়েছে।
+- **Branch cleanup (`DEC-6`):** `scripts/ci/cleanup_stale_branches.py`-এর `AGENT_PREFIXES`-এ `agent-` থাকলেও `agent/` নেই, এবং একক-ব্রাঞ্চ সেশন নিয়ম অনুযায়ী এই PR থেকে অন্য কোনো remote ব্রাঞ্চ push/delete করা হয়নি। `REM-3` merge হলে ১৩টি পিন-করা SHA যাচাই করে ব্রাঞ্চগুলো মুছতে হবে।

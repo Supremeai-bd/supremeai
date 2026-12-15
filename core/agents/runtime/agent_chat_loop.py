@@ -42,13 +42,13 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from core.agents.runtime.agent_tool_policy import tenant_tool_view
-from core.monitoring.logging_config import logger
-from core.prompt_handler import (
+from core.llm.prompt_utils import (
     COMPACTION_BLOCK_LABEL,
     COMPACTION_SUMMARY_CHAR_CAP,
     build_compaction_messages,
     plan_history_compaction,
 )
+from core.monitoring.logging_config import logger
 
 #: লুপ-বাউন্ড: ডিফল্ট পদক্ষেপ-সীমা ও কাঠামোগত সর্বোচ্চ।
 DEFAULT_MAX_STEPS = 5
