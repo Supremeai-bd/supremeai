@@ -74,19 +74,21 @@ class BrowserSessionVault:
             return digest
 
     def _service_file(self, service: str) -> Path:
-        # বাংলা: CodeQL py/path-injection sanitizer — basename রিবাইন্ড টেন্ট
-        # ধারা কাটে (query basename-কে safe-filename barrier চেনে); নিচের
-        # বর্ণ-শ্রেণি ও containment যাচাই থাকুক defense-in-depth।
+        # বাংলা: বর্ণ-শ্রেণি ও basename যাচাই (defense-in-depth)।
         name = os.path.basename(service or "")
         if not service or name != service or "/" in service or "\\" in service or ".." in service or service.startswith("."):
             raise SessionVaultError(f"invalid service name: {service!r}")
-        candidate = self.vault_path / f"{name}.json.enc"
-        # বাংলা: path-injection guard — resolve করে containment যাচাই
-        # (CodeQL py/path-injection barrier; files.py-এর মতোই)।
-        resolved = candidate.resolve()
-        if not resolved.is_relative_to(self.vault_path.resolve()):
+        # বাংলা: CodeQL py/path-injection প্রকৃত barrier = দুই ধাপ (query-র flow-state
+        # মেশিন অনুযায়ী): os.path.normpath = PathNormalization (NotNormalized →
+        # NormalizedUnchecked) + startswith = SafeAccessCheck (NormalizedUnchecked →
+        # barrier)। basename বা is_relative_to একা যথেষ্ট নয়।
+        root = os.path.normpath(str(self.vault_path))
+        resolved = os.path.normpath(os.path.join(root, f"{name}.json.enc"))
+        if not resolved.startswith(root + os.sep):
             raise SessionVaultError(f"service file escapes vault root: {service!r}")
-        return resolved
+        if not Path(resolved).is_relative_to(Path(root)):
+            raise SessionVaultError(f"service file escapes vault root: {service!r}")
+        return Path(resolved)
 
     # ── Save ─────────────────────────────────────────────────────────────────
     def save_session(self, service: str, cookies: list, local_storage: dict) -> Path:
