@@ -68,6 +68,23 @@ def match_watch(spec: dict, path: str) -> bool:
     return not any(fnmatch.fnmatchcase(path, pattern) for pattern in spec.get("exclude_paths", ()))
 
 
+def _parse_window(stdout: str) -> list[tuple[str, list[str]]]:
+    """`git log --name-only --format=commit:%H` আউটপুট → [(sha, [files])] (একক পার্সার)।"""
+    window: list[tuple[str, list[str]]] = []
+    sha: str | None = None
+    files: list[str] = []
+    for line in stdout.splitlines():
+        if line.startswith("commit:"):
+            if sha is not None:
+                window.append((sha, files))
+            sha, files = line[len("commit:"):], []
+        elif line.strip() and sha is not None:
+            files.append(line.strip())
+    if sha is not None:
+        window.append((sha, files))
+    return window
+
+
 def git_log_window(live_sha: str, head: str = "HEAD") -> list[tuple[str, list[str]]]:
     """(live_sha..head] উইন্ডোর প্রতি কমিটের (sha, changed files)। live_sha অজানা হলে ValueError।"""
     try:
@@ -84,19 +101,7 @@ def git_log_window(live_sha: str, head: str = "HEAD") -> list[tuple[str, list[st
         capture_output=True,
         text=True,
     )
-    window: list[tuple[str, list[str]]] = []
-    sha: str | None = None
-    files: list[str] = []
-    for line in proc.stdout.splitlines():
-        if line.startswith("commit:"):
-            if sha is not None:
-                window.append((sha, files))
-            sha, files = line[len("commit:"):], []
-        elif line.strip() and sha is not None:
-            files.append(line.strip())
-    if sha is not None:
-        window.append((sha, files))
-    return window
+    return _parse_window(proc.stdout)
 
 
 def latest_deploy(client: RenderClient, service_id: str) -> dict:
@@ -226,19 +231,7 @@ def git_log_window_all(head: str) -> list[tuple[str, list[str]]]:
         capture_output=True,
         text=True,
     )
-    window: list[tuple[str, list[str]]] = []
-    sha: str | None = None
-    files: list[str] = []
-    for line in proc.stdout.splitlines():
-        if line.startswith("commit:"):
-            if sha is not None:
-                window.append((sha, files))
-            sha, files = line[len("commit:"):], []
-        elif line.strip() and sha is not None:
-            files.append(line.strip())
-    if sha is not None:
-        window.append((sha, files))
-    return window
+    return _parse_window(proc.stdout)
 
 
 def main(argv: list[str] | None = None) -> int:
