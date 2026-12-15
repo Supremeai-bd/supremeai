@@ -7,8 +7,6 @@ primitive value passthrough with nested-drop, এবং trace_agent_step/trace_s
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock, patch
-
 import pytest
 
 from core.observability.genai_attrs import (
@@ -107,51 +105,38 @@ def test_non_string_key_dropped() -> None:
     assert map_genai_attributes({12: "n", "operation": "ok"}) == {"gen_ai.operation.name": "ok"}
 
 
-def test_trace_span_wires_mapped_attributes_to_otel_span() -> None:
-    """# বাংলা মন্তব্য: trace_span-এ দেওয়া attributes span পর্যন্ত ম্যাপড রূপেই পৌঁছায়।"""
+def test_trace_span_wires_mapped_attributes_to_otel_span(span_attr_capture) -> None:
+    """# বাংলা মন্তব্য: GenAI এন্ট্রি-পয়েন্ট (trace_genai_span, issue #1012) এ দেওয়া attributes span পর্যন্ত ম্যাপড রূপেই পৌঁছায়।"""
     pytest.importorskip("opentelemetry.sdk.trace")
     import core.observability.telemetry as tm
 
-    tracer = MagicMock()
-    captured: dict = {}
-
-    def start(name, attributes=None, **kwargs):
-        captured["attributes"] = attributes
-        return MagicMock()
-
-    tracer.start_as_current_span = MagicMock(side_effect=start)
-    with patch.object(tm, "_tracer", tracer):
-        with tm.trace_span("agent.step", {"request_model": "m-1", "prompt": "no-leak"}):
-            pass
+    captured = span_attr_capture(tm)
+    with tm.trace_genai_span("agent.step", {"request_model": "m-1", "prompt": "no-leak"}):
+        pass
     assert captured["attributes"] == {"gen_ai.request.model": "m-1"}
 
 
-def test_trace_agent_step_wires_mapped_attributes_to_otel_span() -> None:
+def test_trace_agent_step_wires_mapped_attributes_to_otel_span(span_attr_capture) -> None:
     """# বাংলা মন্তব্য: trace_agent_step-ও একই allowlist দিয়ে যায় — ডুপ্লিকেট পথ নেই।"""
     pytest.importorskip("opentelemetry.sdk.trace")
     import core.observability.telemetry as tm
 
-    tracer = MagicMock()
-    captured: dict = {}
-
-    def start(name, attributes=None, **kwargs):
-        captured["attributes"] = attributes
-        return MagicMock()
-
-    tracer.start_as_current_span = MagicMock(side_effect=start)
-    with patch.object(tm, "_tracer", tracer):
-        with tm.trace_agent_step("step", {"input_tokens": 5, "prompt": "no-leak"}):
-            pass
+    captured = span_attr_capture(tm)
+    with tm.trace_agent_step("step", {"input_tokens": 5, "prompt": "no-leak"}):
+        pass
     assert captured["attributes"] == {"gen_ai.usage.input_tokens": 5}
 
 
 def test_telemetry_uses_single_mapping_source() -> None:
-    """# বাংলা মন্তব্য: telemetry.py সরাসরি mapping layer-কে ব্যবহার করে — DRY pin।"""
+    """# বাংলা মন্তব্য: mapping layer কেবল পলিসি-স্তরে একস্থানে ব্যবহৃত — DRY pin (issue #1012-এ হালনাগাদ)।"""
     import inspect
 
     import core.observability.telemetry as tm
+    import core.observability.attr_policy as ap
 
-    source = inspect.getsource(tm)
-    assert "map_genai_attributes" in source
-    # gen_ai.* লিটারাল কেবল genai_attrs.py-তে পিন — telemetry.py-তে নয়।
-    assert "gen_ai." not in source
+    # বাংলা: পলিসি-স্তর mapping layer-কে সরাসরি ব্যবহার করে; telemetry সেটির মাধ্যমে যায়।
+    assert "map_genai_attributes" in inspect.getsource(ap)
+    assert "apply_policy" in inspect.getsource(tm)
+    # gen_ai.* লিটারাল কেবল genai_attrs.py-তে পিন — telemetry.py/attr_policy.py-তে নয়।
+    assert "gen_ai." not in inspect.getsource(tm)
+    assert "gen_ai." not in inspect.getsource(ap)

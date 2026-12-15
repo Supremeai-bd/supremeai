@@ -25,6 +25,10 @@ except ImportError:
 # বাউন্ডেড allowlist-বহির্ভূত key এখানেই drop হয়; semconv লিটারাল কেবল genai_attrs.py-তে।
 from core.observability.genai_attrs import map_genai_attributes
 
+# বাংলা মন্তব্য: span-attribute policy স্তর (issue #1012) — তিনটি ঘোষিত নীতি;
+# trace_span default generic (HTTP/orchestrator key ফিরে আসে), GenAI স্প্যানে strict allowlist।
+from core.observability.attr_policy import apply_policy, sanitize_generic
+
 _logger = logging.getLogger(__name__)
 
 _tracer: Any | None = None
@@ -64,6 +68,77 @@ def resolve_otlp_traces_endpoint(
     return f"{base}/v1/traces"
 
 
+class _SanitizingExporter:
+    """Export-time sanitizer — সব exported span/event attribute generic পলিসিতে ছেঁকে পাঠায়।
+
+    # বাংলা মন্তব্য (issue #1012 স্তর ৪): এটিই আসল সীমানা — auto-instrumentation,
+    # raw span, get_current_span — যে পথেই span তৈরি হোক, export-এর মুহূর্তে
+    # generic পলিসি প্রয়োগ হয়। ReadableSpan public constructor দিয়ে sanitized
+    # copy exporter-এ পৌঁছায়; OTel SDK ছাড়া এটি নির্মিত হয়ই না (no-op)।
+    """
+
+    def __init__(self, exporter):
+        self._exporter = exporter
+
+    def export(self, spans):
+        try:
+            sanitized = [_sanitize_span_copy(span) for span in spans]
+        except Exception as error:
+            # বাংলা: sanitizer ব্যর্থ হলে fail-closed — কোনো span export হয় না (leak-নিশ্চিত)।
+            _warn_telemetry_failure("export sanitize", type(error).__name__)
+            from opentelemetry.sdk.trace.export import SpanExportResult
+
+            return SpanExportResult.FAILURE
+        return self._exporter.export(sanitized)
+
+    def shutdown(self):
+        try:
+            return self._exporter.shutdown()
+        except Exception as error:
+            _warn_telemetry_failure("exporter shutdown", type(error).__name__)
+            return None
+
+    def force_flush(self, *args, **kwargs):
+        try:
+            return self._exporter.force_flush(*args, **kwargs)
+        except Exception as error:
+            _warn_telemetry_failure("exporter flush", type(error).__name__)
+            return None
+
+
+def _sanitize_span_copy(span):
+    # বাংলা: span ও event — দুটোর attribute-ই generic পলিসিতে ছাঁকা হয়।
+    from opentelemetry.sdk.trace import ReadableSpan
+
+    clean, _dropped = sanitize_generic(dict(span.attributes or {}))
+    clean_events = []
+    for event in span.events or ():
+        ev_clean, _ev_dropped = sanitize_generic(dict(event.attributes or {}))
+        ev_new = _sanitized_event(event, ev_clean)
+        clean_events.append(ev_new)
+    return ReadableSpan(
+        name=span.name,
+        context=span.get_span_context(),
+        parent=span.parent,
+        resource=span.resource,
+        attributes=clean,
+        events=clean_events,
+        links=span.links,
+        kind=span.kind,
+        instrumentation_scope=span.instrumentation_scope,
+        start_time=span.start_time,
+        end_time=span.end_time,
+        status=span.status,
+    )
+
+
+def _sanitized_event(event, clean_attrs):
+    # বাংলা: event copy — ছাঁকা attribute ও মূল timestamp/name অপরিবর্তিত।
+    from opentelemetry.sdk.trace import Event
+
+    return Event(name=event.name, attributes=clean_attrs, timestamp=event.timestamp)
+
+
 def init_telemetry(service_name: str = "supremeai-agent-engine"):
     """Initialize OpenTelemetry tracer provider with OTLP or fallback console exporter."""
     global _tracer
@@ -89,6 +164,8 @@ def init_telemetry(service_name: str = "supremeai-agent-engine"):
         try:
             from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
             exporter = OTLPSpanExporter(endpoint=otlp_endpoint)
+            # বাংলা মন্তব্য: export-time sanitizer (issue #1012 স্তর ৪) — প্রতিটি exported span/event ছাঁকা।
+            exporter = _SanitizingExporter(exporter)
             provider.add_span_processor(BatchSpanProcessor(exporter))
         except Exception as exc:
             # A silently-dead exporter makes every trace vanish downstream while
@@ -187,8 +264,13 @@ class _RealSpan:
             _warn_telemetry_failure("set_status", type(error).__name__)
 
     def set_attribute(self, *args, **kwargs):
+        # বাংলা মন্তব্য: পরে-লেখা attribute-ও একই generic পলিসিতে যায় (issue #1012 AC2) —
+        # key=value আকৃতি ও key=(key,value) আকৃতি দুটোই সমর্থিত।
         try:
-            self._span.set_attribute(*args, **kwargs)
+            sanitized = _sanitize_set_attribute_args(args)
+            if sanitized is None:
+                return
+            self._span.set_attribute(sanitized)
         except Exception as error:
             _warn_telemetry_failure("set_attribute", type(error).__name__)
 
@@ -197,6 +279,19 @@ class _RealSpan:
 
     def __exit__(self, *exc):
         return False
+
+
+def _sanitize_set_attribute_args(args):
+    # বাংলা: set_attribute("key", value) আর set_attribute({"k": v}) — দুই আকৃতিই পলিসি-স্তরে।
+    if len(args) == 2 and isinstance(args[0], str):
+        clean, _dropped = sanitize_generic({args[0]: args[1]})
+        if not clean:
+            return None
+        return args[0], next(iter(clean.values()))
+    if len(args) == 1 and isinstance(args[0], dict):
+        clean, _dropped = sanitize_generic(args[0])
+        return clean if clean else None
+    return args if args else None
 
 
 def setup_tracing(*args, **kwargs):
@@ -208,8 +303,14 @@ def setup_tracing(*args, **kwargs):
         return None
 
 
-def trace_span(name, attributes=None, kind=None, **kwargs):
-    """Flexible tracing helper usable as context manager or decorator."""
+def trace_span(name, attributes=None, kind=None, policy="generic", **kwargs):
+    """Flexible tracing helper usable as context manager or decorator.
+
+    # বাংলা মন্তব্য (issue #1012): সাধারণ স্প্যানের ডিফল্ট নীতি এখন ``generic`` —
+    # middleware/orchestrator-এর http.method/route, user_id/intent/provider ফিরে আসে;
+    # prompt/secret-জাতীয় key denylist ও value-নিয়মে ঘোষিতভাবে drop হয়।
+    # GenAI ভোকাবুলারি দরকার হলে ``trace_genai_span()`` বা ``policy="genai"``।
+    """
 
     class _SpanCM:
         def __init__(self):
@@ -223,8 +324,10 @@ def trace_span(name, attributes=None, kind=None, **kwargs):
                 if tracer is None or not OTEL_AVAILABLE:
                     self._span = _NoOpSpan()
                     return self._span
-                # বাংলা মন্তব্য: attributes কেবল semconv allowlist দিয়ে যায় (issue #2255)।
-                span_context = tracer.start_as_current_span(name, attributes=map_genai_attributes(attributes))
+                # বাংলা মন্তব্য: ঘোষিত পলিসি-স্তর দিয়ে যায় (generic/http/genai) —
+                # অজানা পলিসি generic-এ পতিত হয় (fail-closed)।
+                clean, _dropped = apply_policy(policy, attributes)
+                span_context = tracer.start_as_current_span(name, attributes=clean)
                 self._span = span_context.__enter__()
                 # বাংলা: সফল enter ছাড়া context-এ exit চালানো যাবে না।
                 self._otel_span = span_context
@@ -256,3 +359,12 @@ def trace_span(name, attributes=None, kind=None, **kwargs):
             return wrapper
 
     return _SpanCM()
+
+
+def trace_genai_span(name, attributes=None, kind=None, **kwargs):
+    """GenAI স্প্যান — strict ৮-attribute semconv allowlist (issue #1012 AC3)।
+
+    # বাংলা মন্তব্য: GenAI semconv ভোকাবুলারি কেবল GenAI-মনোনীত স্প্যানে যায়;
+    # এটি trace_span(policy="genai")-এর পূর্ণাঙ্গ এন্ট্রি-পয়েন্ট সংস্করণ।
+    """
+    return trace_span(name, attributes=attributes, kind=kind, policy="genai", **kwargs)
