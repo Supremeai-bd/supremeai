@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 from api.dependencies import get_current_admin
 from api.routes.admin import god_layer  # shared God-layer instance (single SQLite handle)
 from core.monitoring.logging_config import logger
-from core.request_context import get_correlation_id
+from core.monitoring.http_request_context import get_correlation_id
 
 router = APIRouter(prefix="/api/admin/llm", tags=["Admin LLM Gateway"])
 
