@@ -165,10 +165,10 @@ export async function getFailedLogs(accountId: string, runId: string, tailChars?
         const logText = await logRes.text();
         // #2295 follow-up: tail_chars দিয়ে নিয়ন্ত্রিত (default 2000, max 20000)
         const snippet = logText.slice(-tail);
-        return { jobName: job.name, logsSnippet: snippet };
+        return { jobId: String(job.id), jobName: job.name, logsSnippet: snippet };
       } catch (e) {
   console.error(e instanceof Error ? e.name : "error");
-        return { jobName: job.name, error: (e as Error).message };
+        return { jobId: String(job.id), jobName: job.name, error: (e as Error).message };
       }
     })
   );
