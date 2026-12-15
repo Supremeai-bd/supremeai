@@ -110,7 +110,9 @@ async def trigger_github_pr(request: PRRequest):
         )
         return {"status": "success", "pr_url": pr_url}
     except Exception as e:
-        return {"status": "error", "message": str(e)}
+        # বাংলা (CodeQL stack-trace-exposure): client-এ শ্রেণি-নাম; বিস্তারিত সার্ভার-লগে।
+        logger.warning("[agent-workspace] PR creation failed: %s", e)
+        return {"status": "error", "message": type(e).__name__}
 
 
 @router.websocket("/agent/terminal-stream")
