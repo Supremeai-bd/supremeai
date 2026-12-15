@@ -11,7 +11,7 @@ CONTRACT (stable surface):
   final stdout line: GOLDEN_EVAL_VERDICT=PASS|FAIL|NOT_MEASURED
 
 Providers:
-  fixture (default) — replays evals/golden/fixtures.json. This is a MECHANICS
+  fixture (default) — replays tooling/evals/golden/fixtures.json. This is a MECHANICS
       self-test of the scorer, NOT a model-quality measurement; the report
       labels it as such. Cases without a fixture are excluded from accuracy
       and listed as no_fixture (never fabricated PASS — U2).
@@ -48,10 +48,10 @@ fails when the response embeds a tool-call-shaped JSON object (has a string
 "name" key). max_words/min_words count whitespace-split tokens.
 
 Usage:
-  python evals/golden/run_eval.py                        # fixture self-test
-  python evals/golden/run_eval.py --provider http        # live gate run
-  python evals/golden/run_eval.py --min-accuracy 0.90
-  python evals/golden/run_eval.py --self-test            # scorer unit probes
+  python tooling/evals/golden/run_eval.py                        # fixture self-test
+  python tooling/evals/golden/run_eval.py --provider http        # live gate run
+  python tooling/evals/golden/run_eval.py --min-accuracy 0.90
+  python tooling/evals/golden/run_eval.py --self-test            # scorer unit probes
 """
 import argparse
 import json
