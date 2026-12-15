@@ -7191,5 +7191,99 @@
     "aliases": [],
     "required_when": null,
     "description": "Security-sensitive credential read in browser; classified from a repo-wide env scan."
+  },
+  {
+    "name": "MCP_STEPUP_TELEGRAM_BOT_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Telegram bot token for pre-set channel OTP delivery — admin/supremeadmin task-wise step-up (MCP Tower, owner directive 2026-12-15)."
+  },
+  {
+    "name": "MCP_STEPUP_TELEGRAM_CHAT_ID",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Telegram chat id receiving step-up OTP codes (pairs with MCP_STEPUP_TELEGRAM_BOT_TOKEN)."
+  },
+  {
+    "name": "MCP_STEPUP_WHATSAPP_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "WhatsApp API token for pre-set channel OTP delivery — admin/supremeadmin task-wise step-up (MCP Tower, 2026-12-15)."
+  },
+  {
+    "name": "MCP_STEPUP_WHATSAPP_TO",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "WhatsApp destination number receiving step-up OTP codes."
+  },
+  {
+    "name": "MCP_STEPUP_WHATSAPP_PHONE_ID",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "WhatsApp business phone number id used to send step-up OTP codes."
+  },
+  {
+    "name": "MCP_STEP_UP_OTP_TTL_S",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "TTL (seconds, clamp 30-900, default 300) for WhatsApp/Telegram step-up OTP codes."
   }
 ]

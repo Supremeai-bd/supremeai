@@ -29,7 +29,7 @@ import {
 } from "./lib/mcp_rate_limit.js";
 import { registerAllTools } from "./tools/index.js";
 import { RequestContextStore, type UserRole } from "./policy/auth.context.js";
-import { hasActiveStepUp, isStepUpEnforced, verifyStepUpAny } from "./policy/step_up.js";
+import { hasActiveStepUp, isStepUpEnforced } from "./policy/step_up.js";
 import { recordSlotAudit } from "./policy/slot-audit.js";
 import { deriveWatchdog, recordWatchdogAlarm } from "./health/watchdog.js";
 import { defaultClientScopes, effectiveClientScopes, getClient, initClientRegistry, resolveClient, roleAllows, scopeAllows, type ExternalClient } from "./policy/client-registry.js";
@@ -69,7 +69,7 @@ import { handleClientRoutes } from "./http/client_routes.js";
 import { handleStepUpRoutes } from "./http/step_up_routes.js";
 import { handleAuthGuideRoutes } from "./http/auth_guide_routes.js";
 import { hasPresentedCredential, resolveNamedAgentPath, withClientParam } from "./http/named_agent_path.js";
-import { adminGateDenial, isAdminOnlyRoute, isAdminTierRoute, presentedStepUpSatisfiesGate, readPresentedStepUp, stepUpPrincipalFor } from "./http/admin_step_up.js";
+import { adminGateDenial, isAdminOnlyRoute, isAdminTierRoute, presentedStepUpSatisfiesGate, resolveStepUpContext } from "./http/admin_step_up.js";
 import { handleTenantRoutes } from "./http/tenant_routes.js";
 import { handleTaskRoutes } from "./http/task_routes.js";
 import { handleGeminiRoutes } from "./http/gemini_routes.js";
@@ -193,19 +193,12 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
     let tenantId = caller.tenantId;
     const isGlobalAdmin = caller.isGlobalAdmin;
 
-    // Task-wise step-up (owner directive 2026-12-15): TOTP বা pre-set WhatsApp/
-    // Telegram OTP — যেটাই পেশ হোক, একই স্বল্পমেয়াদি grant জারি হয়।
-    const presented = readPresentedStepUp(req.headers as Record<string, unknown>);
-    const { stepUp: presentedStepUp, totp: presentedTotp } = presented;
-    const verifyWithChannel = (principal: string, code: string, channel?: string): { ok: boolean } =>
-      verifyStepUpAny(principal, code, (channel as "whatsapp" | "telegram" | undefined) ?? "totp");
-    const stepUpPrincipal = stepUpPrincipalFor({
+    // Task-wise step-up (2026-12-15): TOTP বা WhatsApp/Telegram OTP — context + auto-verify admin_step_up.ts-এ।
+    const { presented, stepUpPrincipal } = resolveStepUpContext({
+      headers: req.headers as Record<string, unknown>,
       clientId: client?.id,
       isGlobalAdmin,
-      presented,
-      verify: verifyWithChannel,
     });
-    if (stepUpPrincipal && presentedStepUp) void verifyWithChannel(stepUpPrincipal, presentedStepUp, presented.channel || undefined);
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "no-referrer");
 
