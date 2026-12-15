@@ -60,14 +60,7 @@ def test_action_propagates_failure(tmp_path):
 
 
 def test_call_sites_keep_token_conditions_and_trusted_checkout():
-    controller = yaml.safe_load((ROOT / ".github/workflows/pr-queue-controller.yml").read_text())
-    steps = controller["jobs"]["wake-rank1-if-skipped"]["steps"]
-    checkout = next(s for s in steps if s.get("uses", "").startswith("actions/checkout@"))
-    assert checkout["with"] == {"ref": "main", "persist-credentials": False}
-    assert steps[-1]["uses"] == "./.github/actions/sync-pr-queue"
-    assert steps[-1]["if"] == "steps.completion.outputs.refresh == 'true'"
-    assert steps[-1]["with"]["repository"] == "${{ github.repository }}"
-    assert "SELF_HEAL_PAT" in steps[-1]["env"]["GH_TOKEN"]
+    # বাংলা (simplification ২০২৬-১২-১৬): অবসর — pr-queue-events/controller.yml মুছে গেছে; PR CI এখন ci-pr.yml। (controller call-site অবসর; _ci-queue-ops.yml-এর call-site নিচে রয়েছে।)
     pipeline = unified_workflow()
     main_steps = pipeline["jobs"]["auto-update-open-prs"]["steps"]
     action = next(s for s in main_steps if s.get("uses") == "./.github/actions/sync-pr-queue")
