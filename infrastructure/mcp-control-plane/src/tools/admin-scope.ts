@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { RequestContextStore } from "../policy/auth.context.js";
+import { verifyTenantAdminToken } from "../tenancy/tenant.registry.js";
 
 export const DYNAMIC_WRITE_COMMON_FIELDS = {
   priority: z.number().int().min(0).max(100000).optional().describe("Override priority (default 100)"),
@@ -8,10 +9,38 @@ export const DYNAMIC_WRITE_COMMON_FIELDS = {
   adminToken: z.string().optional(),
 };
 
-/** Shared admin-scope check for Control-Plane dynamic MCP tools. */
-export function requireAdminScope(adminToken?: string): { ok: boolean; actor?: string } {
+export type AdminScopeOptions = {
+  /** Tenant whose admin token is verified. Defaults to the live default tenant. */
+  tenantId?: string;
+  /** Injectable verifier for tests; defaults to the registry's timing-safe check (#698). */
+  verify?: (tenantId: string, adminToken: string) => { id: string } | null | undefined;
+};
+
+/**
+ * Shared admin-scope check for Control-Plane dynamic MCP tools.
+ *
+ * #2295: mere PRESENCE of an adminToken used to grant `tenant-admin` — any
+ * non-empty string passed, so every dynamic-write tool (policy_rule_set,
+ * config_registry_set, tool_capabilities_set, …) was open to whoever could
+ * name the tool. Now the token must actually verify against the tenant's
+ * stored hash (timing-safe compare, #698); the global-admin session/JWT path
+ * is unchanged. Fail-closed: a verifier/registry failure never grants access.
+ */
+export function requireAdminScope(
+  adminToken?: string,
+  opts: AdminScopeOptions = {},
+): { ok: boolean; actor?: string; error?: string } {
   if (RequestContextStore.isGlobalAdmin()) return { ok: true, actor: "global-admin" };
-  if (adminToken) return { ok: true, actor: "tenant-admin" };
+  if (adminToken) {
+    const tenantId = opts.tenantId ?? "tenant_default";
+    const verify = opts.verify ?? ((t: string, tok: string) => verifyTenantAdminToken(t, tok));
+    try {
+      if (verify(tenantId, adminToken)) return { ok: true, actor: "tenant-admin" };
+    } catch {
+      // fail-closed: registry/store trouble never grants access
+    }
+    return { ok: false, error: "Forbidden: invalid tenant admin token" };
+  }
   return { ok: false };
 }
 
