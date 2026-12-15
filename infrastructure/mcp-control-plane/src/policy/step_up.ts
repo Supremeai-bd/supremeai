@@ -17,6 +17,10 @@
  *    অবস্থা; multi-instance হলে প্রতি ইনস্ট্যান্সে পুনঃপ্রমাণ — সীমারেখা লঙ্ঘন নয়।
  */
 import { generateTotpCode } from "./totp.js";
+import { verifyChannelOtp, type OtpChannel } from "./otp_channels.js";
+
+/** Owner directive 2026-12-15: env-key/TOTP-only operator lane-এর principal। */
+export const STEP_UP_FALLBACK_PRINCIPAL = "env-admin-key";
 
 const STEP_WINDOW = 1; // ±30s drift margin (RFC 6238 মান)
 const USED_COUNTERS_PER_PRINCIPAL = 8; // replay-cache bound (memory hygiene)
@@ -130,6 +134,47 @@ export function verifyStepUpCode(
   const ttlSec = Math.max(30, Math.min(3600, Number(process.env.MCP_ADMIN_STEP_UP_TTL_S ?? 300)));
   grants.set(principalId, { expiresAtMs: timeMs + ttlSec * 1000 });
   return { ok: true };
+}
+
+/**
+ * ইতিমধ্যে যাচাইতে-প্রমাণিত ২য়-ফ্যাক্টর (TOTP বা channel OTP) থেকে স্বল্পমেয়াদি
+ * grant জারি — task-wise gate `hasActiveStepUp` দিয়ে এটাই পড়ে (owner directive
+ * 2026-12-15: TOTP, WhatsApp OTP, Telegram OTP — সব একই grant-এ বসে)।
+ */
+export function issueStepUpGrant(principalId: string, timeMs: number = Date.now()): void {
+  const ttlSec = Math.max(30, Math.min(3600, Number(process.env.MCP_ADMIN_STEP_UP_TTL_S ?? 300)));
+  grants.set(principalId, { expiresAtMs: timeMs + ttlSec * 1000 });
+}
+
+export type StepUpMethod = "totp" | OtpChannel;
+
+export interface StepUpAnyResult {
+  ok: boolean;
+  reason?: "not-configured" | "invalid-format" | "invalid-code" | "replayed-code" | "unknown-channel" | "no-otp" | "expired" | "too-many-attempts" | "send-failed";
+  method?: StepUpMethod;
+}
+
+/**
+ * ২য় যাচাই যেকোনো পদ্ধতিতে (owner directive 2026-12-15):
+ *   • `method: "totp"` (ডিফল্ট) — পুরনো TOTP পথ, replay-protection অপরিবর্তিত;
+ *   • `method: "whatsapp" | "telegram"` — `otp_channels.ts`-এর pre-set চ্যানেল OTP
+ *     (issue/verify TTL + single-use সেখানেই)।
+ * সফল হলে একই স্বল্পমেয়াদি grant জারি হয় — task-wise step-up gate সেটাই দেখে।
+ */
+export function verifyStepUpAny(
+  principalId: string,
+  code: string,
+  method: StepUpMethod = "totp",
+  timeMs: number = Date.now(),
+): StepUpAnyResult {
+  if (method === "totp") {
+    const result = verifyStepUpCode(principalId, code, timeMs);
+    return result.ok ? { ok: true, method: "totp" } : { ok: false, reason: result.reason, method: "totp" };
+  }
+  const channelResult = verifyChannelOtp(principalId, method, code, timeMs);
+  if (!channelResult.ok) return { ok: false, reason: channelResult.reason, method };
+  issueStepUpGrant(principalId, timeMs);
+  return { ok: true, method };
 }
 
 /** সচল (মেয়াদ-মধ্যস্থ) grant আছে কি না — মেয়াদোত্তীর্ণ হলে নীরবে পরিষ্কার। */
