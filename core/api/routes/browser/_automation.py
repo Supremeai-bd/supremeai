@@ -347,7 +347,9 @@ async def list_vault_services(user: dict = Depends(get_current_user_token)):
         vault = _get_owner_vault(owner_id)
         return {"services": vault.list_services()}
     except Exception as exc:
-        return {"services": [], "error": str(exc)}
+        # বাংলা (CodeQL stack-trace-exposure): client-এ শ্রেণি-নাম; বিস্তারিত সার্ভার-লগে।
+        logger.warning("[browser-automation] vault list failed: %s", exc)
+        return {"services": [], "error": type(exc).__name__}
 
 
 @router.delete("/automation/vault/services/{service}")
