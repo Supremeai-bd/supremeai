@@ -29,7 +29,7 @@ export interface ChannelOtpVerifyResult {
 export type ChannelOtpSender = (channel: OtpChannel, code: string) => Promise<boolean>;
 
 interface PendingOtp {
-  hash: string;
+  hash: Buffer;
   expiresAtMs: number;
   attempts: number;
 }
