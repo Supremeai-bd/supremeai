@@ -31,7 +31,9 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import json
+import logging
 import os
+import re
 import subprocess
 import sys
 from typing import Any
@@ -57,6 +59,28 @@ else:
 IN_PROGRESS_STATES = {"build_in_progress", "update_in_progress", "queued"}
 # ci-runner কখনো reconcile-এর লক্ষ্য নয় (গার্ডরেইল #4: runner ডিপ্লয় আলাদা ধারা)।
 EXCLUDED_SERVICES = {"ci_runner", "ci-runner", "runner"}
+
+_logger = logging.getLogger(__name__)
+
+# CodeQL barriers (প্রমাণিত): network/CLI-নিয়ন্ত্রিত ডেটা subprocess argv-তে যাওয়ার আগে
+# কঠোর অনুমোদন-তালিকা যাচাই; ক্লায়েন্ট-মুখী লগে শুধু type(exc).__name__ — বিস্তারিত
+# শুধু _logger.warning-এ (clear-text/stack-trace ব্যারিয়ার)।
+_SHA_RE = re.compile(r"^[0-9a-f]{7,40}$")
+_TARGET_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+def _safe_sha(value: str) -> str:
+    """git argv-তে যাওয়ার আগে SHA অবশ্যই হেক্স — অন্যথায় ValueError (taint barrier)।"""
+    if not _SHA_RE.fullmatch(value or ""):
+        raise ValueError(f"অবৈধ SHA বিন্যাস ({type(value).__name__})")
+    return value
+
+
+def _safe_target(name: str) -> str:
+    """gh workflow argv-তে যাওয়ার আগে সার্ভিস-নাম অনুমোদিত বর্ণমালা — নাহলে ValueError।"""
+    if not _TARGET_RE.fullmatch(name or ""):
+        raise ValueError(f"অবৈধ সার্ভিস নাম ({type(name).__name__})")
+    return name
 
 
 def match_watch(spec: dict, path: str) -> bool:
@@ -87,6 +111,9 @@ def _parse_window(stdout: str) -> list[tuple[str, list[str]]]:
 
 def git_log_window(live_sha: str, head: str = "HEAD") -> list[tuple[str, list[str]]]:
     """(live_sha..head] উইন্ডোর প্রতি কমিটের (sha, changed files)। live_sha অজানা হলে ValueError।"""
+    _safe_sha(live_sha)  # taint barrier: API-নিয়ন্ত্রিত SHA যাচাই ছাড়া git argv-তে নয়
+    if not re.fullmatch(r"[A-Za-z0-9_./-]+", head or ""):
+        raise ValueError(f"অবৈধ head ref ({type(head).__name__})")
     try:
         subprocess.run(
             ["git", "cat-file", "-e", f"{live_sha}^{{commit}}"],
@@ -94,7 +121,7 @@ def git_log_window(live_sha: str, head: str = "HEAD") -> list[tuple[str, list[st
             capture_output=True,
         )
     except subprocess.CalledProcessError as exc:
-        raise ValueError(f"live SHA {live_sha} git-এ নেই (unknown)") from exc
+        raise ValueError(f"live SHA {live_sha[:12]} git-এ নেই (unknown)") from exc
     proc = subprocess.run(
         ["git", "log", "--name-only", "--format=commit:%H", f"{live_sha}..{head}"],
         check=True,
@@ -155,7 +182,8 @@ def reconcile(
         try:
             service_id = resolve_service_id(spec)
         except Exception as exc:  # noqa: BLE001 — ফেইল-লাউড বার্তা সহ
-            rows.append({"service": name, "status": "unknown", "detail": f"service-id: {exc}"})
+            _logger.warning("reconcile service-id error: %s", exc)  # বিস্তারিত শুধু লগে
+            rows.append({"service": name, "status": "unknown", "detail": f"service-id: {type(exc).__name__}"})
             unknown.append(name)
             continue
         key_env = spec.get("canonical_api_key_env", "RENDER_API_KEY")
@@ -170,7 +198,8 @@ def reconcile(
         try:
             live = latest_deploy(render, service_id)
         except RenderApiError as exc:
-            rows.append({"service": name, "status": "unknown", "detail": f"api: {exc}"})
+            _logger.warning("reconcile api error: %s", exc)  # বিস্তারিত শুধু লগে (clear-text ব্যারিয়ার)
+            rows.append({"service": name, "status": "unknown", "detail": f"api: {type(exc).__name__}"})
             unknown.append(name)
             continue
         live_sha = deploy_commit(live) or ""
@@ -204,7 +233,7 @@ def reconcile(
             report.append(f"in-sync: {name}")
 
     if apply and missed_now:
-        targets_csv = ",".join(missed_now)
+        targets_csv = ",".join(_safe_target(n) for n in missed_now)  # taint barrier: argv যাচাই ছাড়া নয়
         cmd = [
             "gh", "workflow", "run", "unified-pipeline.yml",
             "--ref", "main",
@@ -216,7 +245,8 @@ def reconcile(
             runner(cmd)
             report.append(f"redeployed: {', '.join(missed_now)} (force_deploy dispatch)")
         except Exception as exc:  # noqa: BLE001
-            report.append(f"redeploy-failed: {', '.join(missed_now)} — {exc}")
+            _logger.warning("reconcile dispatch error: %s", exc)
+            report.append(f"redeploy-failed: {', '.join(missed_now)} — {type(exc).__name__}")
             unknown.extend(missed_now)
 
     exit_code = 1 if unknown else 0
@@ -247,8 +277,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         exit_code, rows, report = reconcile(targets, apply=args.apply)
     except Exception as exc:  # noqa: BLE001 — ফেইল-লাউড, advisory-তে non-fatal
+        _logger.warning("reconcile error: %s", exc)
         if args.advisory:
-            print(f"advisory: reconcile ব্যর্থ — {type(exc).__name__}: {exc}")
+            print(f"advisory: reconcile ব্যর্থ — {type(exc).__name__}")
             return 0
         raise
 
