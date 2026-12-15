@@ -310,7 +310,13 @@ def _get_owner_vault(owner_id: str):
 
     clean_owner = re.sub(r"[^a-zA-Z0-9_\-]", "_", owner_id or "default")
     vault_base = Path(os.getenv("VAULT_DIR", "data/browser_vaults"))
-    owner_path = vault_base / clean_owner
+    # বাংলা (#2290 family-D partial): owner-derived ভল্ট-পথ এখন realpath-normalize
+    # + ভিত্তি-containment যাচাই — traversal/symlink-escape দুই-ই fail-closed বন্ধ।
+    owner_real = os.path.realpath(str(vault_base / clean_owner))
+    base_real = os.path.realpath(str(vault_base))
+    if not owner_real.startswith(base_real + os.sep):
+        raise HTTPException(status_code=400, detail="Invalid vault owner path")
+    owner_path = Path(owner_real)
     owner_path.mkdir(parents=True, exist_ok=True)
     return BrowserSessionVault(owner_path)
 
