@@ -147,7 +147,7 @@ def get_parallel_router():
 @functools.lru_cache(maxsize=1)
 def get_intent_clf():
     """Lazy factory for the IntentClassifier singleton."""
-    from core.intent import IntentClassifier
+    from core.llm.intent_classification import IntentClassifier
 
     return IntentClassifier()
 

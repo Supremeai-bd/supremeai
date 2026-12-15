@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 
 from api.dependencies import get_current_user_token
-from core.knowledge_base import get_from_memory, save_to_memory
+from core.knowledge.memory_vault import get_from_memory, save_to_memory
 from core.monitoring.logging_config import logger
 from core.security.ws_auth import authenticate_websocket
 

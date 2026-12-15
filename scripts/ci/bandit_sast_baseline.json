@@ -156,7 +156,7 @@
   "core/database/db_repository.py": {
    "B608": 1
   },
-  "core/db_schema_gate.py": {
+  "core/database/db_schema_gate.py": {
    "B310": 1
   },
   "core/docs/examples/retry_integration_example.py": {
