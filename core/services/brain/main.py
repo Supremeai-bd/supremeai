@@ -159,7 +159,7 @@ def health():
 def release():
     service = os.getenv("RENDER_SERVICE_NAME") or "supremeai-tiny-brain"
     try:
-        from core.release_info import build_release_payload
+        from core.deployment.release_identity import build_release_payload
         # বাংলা মন্তব্য (#1050/#1060 root-fix): মনোরিপোতে SSOT ডেলিগেশন; আইসোলেটেড Docker কনটেইনারে ফলব্যাক।
         return build_release_payload(service=service)
     except ImportError:
