@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-import core.embeddings as emb
+import core.knowledge.embeddings as emb
 
 # বাংলা মন্তব্য (#1580): আগে module-level-এ `sys.modules["litellm"] = MagicMock()` বসানো হতো —
 # সেটি পুরো test session-এ লিক হতো (অন্য test-এর spec-করা stub-এর সাথে সংঘাতে

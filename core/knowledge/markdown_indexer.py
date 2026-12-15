@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from core.embeddings import EmbeddingEngine
+from core.knowledge.embeddings import EmbeddingEngine
 from core.monitoring.logging_config import logger
 
 

@@ -9,8 +9,8 @@
   "pinned_base": {
     "repository": "Supremeai-bd/supremeai",
     "ref": "refs/heads/main",
-    "sha": "9b9757d748c3378d4e163dab4747d532732d4019",
-    "previous_snapshot_sha": "eef8b7034e7a97c28c7a7027526a836c47c67209",
+    "sha": "c016890090265a87e90d48a89c576584b45cd4a4",
+    "previous_snapshot_sha": "9b9757d748c3378d4e163dab4747d532732d4019",
     "open_prs_at_snapshot": 0,
     "public_repo": "out_of_scope_per_roadmap"
   },
@@ -49,10 +49,10 @@
   "core_root_py_partition": {
     "total_tracked": 140,
     "module_layout_guard_flat": 138,
-    "sys_modules_aliases": 33,
+    "sys_modules_aliases": 35,
     "reexport_or_entrypoint_facades": 11,
     "special_init_conftest_version": 3,
-    "non_facade_implementations": 93
+    "non_facade_implementations": 91
   },
   "merged_2297_prs": [
     {
@@ -108,6 +108,12 @@
       "sha": "9b9757d748c3378d4e163dab4747d532732d4019",
       "files": 17,
       "scope": "Phase R2: DEC-1..6 decision record + REM-1, REM-2, REM-3"
+    },
+    {
+      "pr": 2343,
+      "sha": "c016890090265a87e90d48a89c576584b45cd4a4",
+      "files": 18,
+      "scope": "Phase R3 Batch 1a: relocate code_indexer/markdown_indexer/context_synthesizer to core/knowledge/, DEC-1/4/6"
     }
   ],
   "regression_risk_catalog": {
@@ -250,9 +256,11 @@
     {"legacy": "core/knowledge_base.py", "canonical": "core/knowledge/memory_vault.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 1, 0], "boundary": "approved", "disposition": "compatibility_shim"},
     {"legacy": "core/knowledge_contract.py", "canonical": "core/knowledge/contract.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 1, 0], "boundary": "approved", "disposition": "compatibility_shim"},
     {"legacy": "core/knowledge_facade.py", "canonical": "core/knowledge/facade.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 1, 0], "boundary": "approved", "disposition": "compatibility_shim"},
-    {"legacy": "core/code_indexer.py", "canonical": "core/knowledge/code_indexer.py", "kind": "sys_modules_alias", "merged_in": "r3-1a-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
-    {"legacy": "core/markdown_indexer.py", "canonical": "core/knowledge/markdown_indexer.py", "kind": "sys_modules_alias", "merged_in": "r3-1a-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
-    {"legacy": "core/context_synthesizer.py", "canonical": "core/knowledge/context_synthesizer.py", "kind": "sys_modules_alias", "merged_in": "r3-1a-pending", "importers": [0, 1, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/code_indexer.py", "canonical": "core/knowledge/code_indexer.py", "kind": "sys_modules_alias", "merged_in": "#2343", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/markdown_indexer.py", "canonical": "core/knowledge/markdown_indexer.py", "kind": "sys_modules_alias", "merged_in": "#2343", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/context_synthesizer.py", "canonical": "core/knowledge/context_synthesizer.py", "kind": "sys_modules_alias", "merged_in": "#2343", "importers": [0, 1, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/unified_memory.py", "canonical": "core/knowledge/unified_memory.py", "kind": "sys_modules_alias", "merged_in": "r3-1b-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/embeddings.py", "canonical": "core/knowledge/embeddings.py", "kind": "sys_modules_alias", "merged_in": "r3-1b-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim", "note": "_STOPWORDS split to core/knowledge/_embedding_stopwords.py (157 words) to stay <=450L."},
     {"legacy": "core/language_router.py", "canonical": "core/llm/language_selection.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 4, 0], "boundary": "approved", "disposition": "compatibility_shim"},
     {"legacy": "core/prompt_handler.py", "canonical": "core/llm/prompt_utils.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [2, 3, 0], "boundary": "approved", "disposition": "compatibility_shim", "prod_callers": ["core/llm/llm_gateway/__init__.py", "core/llm/llm_gateway/completion.py"]},
     {"legacy": "core/sentinel_agent.py", "canonical": "core/agents/runtime/sentinel_agent.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 2, 0], "boundary": "approved", "disposition": "compatibility_shim"},
@@ -277,20 +285,21 @@
       "owner_role": "Knowledge domain; security reviewer",
       "proposed_target": "core/knowledge/",
       "disposition": "canonicalize",
-      "approval_state": "in_progress_r3_1a",
-      "note": "core/knowledge/ approved in boundary_sanitization_guard (0 Layer-1/2 violations). Split to stay <100k PR diff ceiling: 1a moves 3 indexer/context modules; 1b moves unified_memory.py + embeddings.py (563L > 450L, split _STOPWORDS). core/memory_manager.py reclassified as FreeTierMemoryManager (512MB RAM guard, not knowledge/RAG; test_memory_ownership_1093.py:8).",
+      "approval_state": "completed_r3_1_pending_r4_shim_retirement",
+      "note": "core/knowledge/ approved (0 Layer-1/2 violations). 1a (#2343) moved 3 modules; 1b moved unified_memory + embeddings (_STOPWORDS -> _embedding_stopwords.py). memory_manager.py reclassified as RAM guard. Shims stay until DEC-4 window ends.",
       "completed_in_r3_1a": [
         "core/code_indexer.py",
         "core/markdown_indexer.py",
         "core/context_synthesizer.py"
       ],
+      "completed_in_r3_1b": [
+        "core/unified_memory.py",
+        "core/embeddings.py"
+      ],
       "reclassified_out_of_cluster": {
         "core/memory_manager.py": "FreeTierMemoryManager (Render 512MB psutil/gc RAM guard, false friend of long_term_memory.MemoryManager); leave in place for monitoring/health review or R4."
       },
-      "candidates": {
-        "core/unified_memory.py": [3, 4, 0, 0],
-        "core/embeddings.py": [11, 3, 2, 0]
-      }
+      "candidates": {}
     },
     {
       "id": "cluster-routing-orchestration",

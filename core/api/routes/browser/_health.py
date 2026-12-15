@@ -70,7 +70,7 @@ async def check_unified_memory() -> bool:
     """Check if unified memory is available"""
     try:
         # FIX (import): canonical facade is UnifiedMemoryInterface (was UnifiedMemory).
-        from core.unified_memory import UnifiedMemoryInterface  # noqa: F401
+        from core.knowledge.unified_memory import UnifiedMemoryInterface  # noqa: F401
 
         return True
     except ImportError:

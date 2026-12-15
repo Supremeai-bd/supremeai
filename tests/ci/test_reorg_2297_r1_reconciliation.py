@@ -58,6 +58,12 @@ def test_r1_pinned_and_explicitly_not_an_approval():
         assert row["decided_by"] == "owner"
         assert row["decided_date"] == "2026-12-15"
 
+    clusters = {row["id"]: row for row in data["remaining_candidate_dispositions"]}
+    knowledge = clusters["cluster-knowledge-indexing"]
+    assert len(knowledge["completed_in_r3_1a"]) == 3
+    assert set(knowledge["completed_in_r3_1b"]) == {"core/unified_memory.py", "core/embeddings.py"}
+    assert knowledge["candidates"] == {}
+
 
 def test_surviving_branches_are_unique_pinned_and_reference_valid_risks():
     # বাংলা মন্তব্য: ১৮টি surviving branch-এর SHA, ঝুঁকি-আইডি ও স্ট্যাটাস যাচাই।
