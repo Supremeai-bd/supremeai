@@ -101,6 +101,8 @@ export const STANDARD_CURATED_TOOLS: readonly string[] = [
   // #2295 follow-up: workflow-log reads (agent-readable; cancel stays write-gated)
   "github_list_run_jobs",
   "github_get_job_log",
+  // #2312: paged job-log scan (get_job_log_page) — read-tier, same family
+  "github_get_job_log_page",
   "github_download_run_logs",
   "github_search_repos",
   "github_collect_highlights",
