@@ -86,7 +86,7 @@ async def test_stream_chat_fallback_on_intent_exception():
     mock_router.async_route_and_stream = MagicMock(return_value=_dummy_stream(["chunk"]))
 
     with patch("core.services.model_router", mock_router):
-        with patch("core.intent_router_v2.intent_router_v2.route", side_effect=RuntimeError("Intent failure")):
+        with patch("core.routing.intent_router_v2.intent_router_v2.route", side_effect=RuntimeError("Intent failure")):
             response = await stream_chat(req)
             assert response.status_code == 200
             chunks = [chunk async for chunk in response.body_iterator]

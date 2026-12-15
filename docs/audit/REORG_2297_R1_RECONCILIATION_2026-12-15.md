@@ -149,3 +149,9 @@ AST scan-এ (absolute `core.<mod>` + relative `level > 0`; `prod` = non-test, n
 - **PR `#2343`:** `c016890090265a87e90d48a89c576584b45cd4a4` (R3 Batch 1a মার্জ)।
 - **R3 Batch 1b (`cluster-knowledge-indexing` সম্পন্ন):** `core/unified_memory.py` → `core/knowledge/unified_memory.py` (291L, `store_long_term_memory` → `_store_long_term_with_summary` ডেলিগেশন) এবং `core/embeddings.py` → `core/knowledge/embeddings.py` (393L) + `core/knowledge/_embedding_stopwords.py` (21L, 157 stopword, `embeddings._STOPWORDS` হিসেবে re-export)।
 - **Alias ও Caller:** ৬-লাইনের `sys.modules` shim বহাল (`33 → 35`, `DEC-4` উইন্ডো পর্যন্ত)। ১৪ prod, ৭ test ও ৩ script/guard (`check_gateway_bypass.py:54` সহ) caller `core.knowledge.*`-এ হালনাগাদ; [`test_knowledge_indexing_relocation.py`](../../tests/ops/test_knowledge_indexing_relocation.py) সম্প্রসারিত। `core/memory_manager.py` ও `silent_errors_baseline.json` অপরিবর্তিত; ৫টি `DEC-6` অবশিষ্ট ব্রাঞ্চ অপরিবর্তিত।
+
+## ১২. R3 Batch 2a — `core/routing/` (PR 1/7, base `70f56582`)
+
+- **PR `#2345`:** `893b834a088bc2edd8a38aa10261010775b49e0f` (R3 Batch 1b মার্জ; `#2346` `70f56582`-এ পূর্বের similarity-lock ফিক্স)।
+- **সরানো (৪টি, ৬-লাইনের `sys.modules` alias সহ, `35 → 39`):** `intent_router`, `intent_router_v2` (পৃথক শ্রেণি বহাল; ডুপ্লিকেশন এড়াতে `score_action_keywords` / `chat_fallback_action` / `select_best_action` শেয়ার), `ai_routing` (`parents[2]`/`parents[1]` আপেক্ষিক পাথ হালনাগাদ), `dag_planner` → `core/routing/`। সব caller (`gateway/service/compat/admin_platform.py:116` সহ) ও টেস্ট হালনাগাদ।
+- **`DEC-1` (`core/routing/`):** `0` Layer-1/2 violation নিশ্চিত করে [`boundary_sanitization_guard.py`](../../scripts/ci/boundary_sanitization_guard.py)-এ `"routing"` যুক্ত। `bandit_sast_baseline.json` ও `silent_errors_baseline.json`-এ `core/ai_routing.py` → `core/routing/ai_routing.py` (1:1)। চুক্তি টেস্ট: [`test_routing_orchestration_relocation.py`](../../tests/ops/test_routing_orchestration_relocation.py)।

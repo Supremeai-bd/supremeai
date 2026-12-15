@@ -16,7 +16,7 @@ try:
     )
 except ImportError:
     from core.knowledge.context_synthesizer import ContextStage, ContextSynthesizer
-    from core.dag_planner import CycleDetectedError, DAGPlanner, TaskNode
+    from core.routing.dag_planner import CycleDetectedError, DAGPlanner, TaskNode
     from core.decision_engine import AgentRole, DecisionEngine
     from core.orchestration.state_machine import (
         AgentState,

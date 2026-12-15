@@ -9,8 +9,8 @@
   "pinned_base": {
     "repository": "Supremeai-bd/supremeai",
     "ref": "refs/heads/main",
-    "sha": "c016890090265a87e90d48a89c576584b45cd4a4",
-    "previous_snapshot_sha": "9b9757d748c3378d4e163dab4747d532732d4019",
+    "sha": "5e287ff0e6d2328a3a5df0483e9175f2cc3e819f",
+    "previous_snapshot_sha": "c016890090265a87e90d48a89c576584b45cd4a4",
     "open_prs_at_snapshot": 0,
     "public_repo": "out_of_scope_per_roadmap"
   },
@@ -49,10 +49,10 @@
   "core_root_py_partition": {
     "total_tracked": 140,
     "module_layout_guard_flat": 138,
-    "sys_modules_aliases": 35,
+    "sys_modules_aliases": 39,
     "reexport_or_entrypoint_facades": 11,
     "special_init_conftest_version": 3,
-    "non_facade_implementations": 91
+    "non_facade_implementations": 87
   },
   "merged_2297_prs": [
     {
@@ -114,6 +114,12 @@
       "sha": "c016890090265a87e90d48a89c576584b45cd4a4",
       "files": 18,
       "scope": "Phase R3 Batch 1a: relocate code_indexer/markdown_indexer/context_synthesizer to core/knowledge/, DEC-1/4/6"
+    },
+    {
+      "pr": 2345,
+      "sha": "893b834a088bc2edd8a38aa10261010775b49e0f",
+      "files": 35,
+      "scope": "Phase R3 Batch 1b: relocate unified_memory/embeddings (+ _embedding_stopwords) to core/knowledge/"
     }
   ],
   "regression_risk_catalog": {
@@ -244,12 +250,12 @@
     {"legacy": "core/browser_session_catalog.py", "canonical": "core/tools/browser/session_catalog.py", "kind": "sys_modules_alias", "merged_in": "#2306", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
     {"legacy": "core/browser_session_manager.py", "canonical": "core/tools/browser/session_manager.py", "kind": "sys_modules_alias", "merged_in": "#2306", "importers": [1, 2, 0], "boundary": "approved", "disposition": "compatibility_shim", "prod_callers": ["browser/live_cast.py"]},
     {"legacy": "core/browser_session_vault.py", "canonical": "core/tools/browser/session_vault.py", "kind": "sys_modules_alias", "merged_in": "#2306", "importers": [0, 2, 0], "boundary": "approved", "disposition": "compatibility_shim"},
-    {"legacy": "core/capability_activation.py", "canonical": "core/routing/capability_activation.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 1, 0], "boundary": "flagged", "disposition": "compatibility_shim"},
-    {"legacy": "core/capability_discovery.py", "canonical": "core/routing/capability_discovery.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 1, 0], "boundary": "flagged", "disposition": "compatibility_shim"},
-    {"legacy": "core/capability_gateway.py", "canonical": "core/routing/capability_gateway.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 2, 0], "boundary": "flagged", "disposition": "compatibility_shim"},
+    {"legacy": "core/capability_activation.py", "canonical": "core/routing/capability_activation.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 1, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/capability_discovery.py", "canonical": "core/routing/capability_discovery.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 1, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/capability_gateway.py", "canonical": "core/routing/capability_gateway.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 2, 0], "boundary": "approved", "disposition": "compatibility_shim"},
     {"legacy": "core/db_schema_gate.py", "canonical": "core/database/db_schema_gate.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 1, 0], "boundary": "approved", "disposition": "compatibility_shim"},
     {"legacy": "core/db_ssl.py", "canonical": "core/database/ssl_context.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
-    {"legacy": "core/decision_engine.py", "canonical": "core/routing/decision_engine.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 4, 0], "boundary": "flagged", "disposition": "compatibility_shim"},
+    {"legacy": "core/decision_engine.py", "canonical": "core/routing/decision_engine.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 4, 0], "boundary": "approved", "disposition": "compatibility_shim"},
     {"legacy": "core/effective_policy.py", "canonical": "core/policy/effective_policy.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [1, 1, 0], "boundary": "flagged", "disposition": "compatibility_shim", "prod_callers": ["core/tools/browser/session_manager.py"]},
     {"legacy": "core/execution_policy.py", "canonical": "core/policy/execution_policy.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 1, 0], "boundary": "flagged", "disposition": "compatibility_shim"},
     {"legacy": "core/intent.py", "canonical": "core/llm/intent_classification.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 3, 0], "boundary": "approved", "disposition": "compatibility_shim"},
@@ -259,8 +265,12 @@
     {"legacy": "core/code_indexer.py", "canonical": "core/knowledge/code_indexer.py", "kind": "sys_modules_alias", "merged_in": "#2343", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
     {"legacy": "core/markdown_indexer.py", "canonical": "core/knowledge/markdown_indexer.py", "kind": "sys_modules_alias", "merged_in": "#2343", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
     {"legacy": "core/context_synthesizer.py", "canonical": "core/knowledge/context_synthesizer.py", "kind": "sys_modules_alias", "merged_in": "#2343", "importers": [0, 1, 0], "boundary": "approved", "disposition": "compatibility_shim"},
-    {"legacy": "core/unified_memory.py", "canonical": "core/knowledge/unified_memory.py", "kind": "sys_modules_alias", "merged_in": "r3-1b-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
-    {"legacy": "core/embeddings.py", "canonical": "core/knowledge/embeddings.py", "kind": "sys_modules_alias", "merged_in": "r3-1b-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim", "note": "_STOPWORDS split to core/knowledge/_embedding_stopwords.py (157 words) to stay <=450L."},
+    {"legacy": "core/unified_memory.py", "canonical": "core/knowledge/unified_memory.py", "kind": "sys_modules_alias", "merged_in": "#2345", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/embeddings.py", "canonical": "core/knowledge/embeddings.py", "kind": "sys_modules_alias", "merged_in": "#2345", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim", "note": "_STOPWORDS split to core/knowledge/_embedding_stopwords.py (157 words) to stay <=450L."},
+    {"legacy": "core/intent_router.py", "canonical": "core/routing/intent_router.py", "kind": "sys_modules_alias", "merged_in": "r3-2a-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim", "note": "Kept distinct from intent_router_v2; shares keyword-scoring helpers."},
+    {"legacy": "core/intent_router_v2.py", "canonical": "core/routing/intent_router_v2.py", "kind": "sys_modules_alias", "merged_in": "r3-2a-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/ai_routing.py", "canonical": "core/routing/ai_routing.py", "kind": "sys_modules_alias", "merged_in": "r3-2a-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/dag_planner.py", "canonical": "core/routing/dag_planner.py", "kind": "sys_modules_alias", "merged_in": "r3-2a-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
     {"legacy": "core/language_router.py", "canonical": "core/llm/language_selection.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 4, 0], "boundary": "approved", "disposition": "compatibility_shim"},
     {"legacy": "core/prompt_handler.py", "canonical": "core/llm/prompt_utils.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [2, 3, 0], "boundary": "approved", "disposition": "compatibility_shim", "prod_callers": ["core/llm/llm_gateway/__init__.py", "core/llm/llm_gateway/completion.py"]},
     {"legacy": "core/sentinel_agent.py", "canonical": "core/agents/runtime/sentinel_agent.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 2, 0], "boundary": "approved", "disposition": "compatibility_shim"},
@@ -307,14 +317,11 @@
       "owner_role": "Routing & orchestration domain",
       "proposed_target": "core/routing/ (or orchestration domain)",
       "disposition": "canonicalize",
-      "approval_state": "approved_owner_dest_pending_boundary_review",
-      "note": "Do not treat intent_router vs intent_router_v2 as duplicates; core/routing/ flagged by boundary guard.",
+      "approval_state": "in_progress_r3_2a",
+      "note": "Do not merge intent_router vs intent_router_v2; core/routing/ approved in DEC-1 (0 Layer-1/2 violations). Remaining 3 modules scheduled for PR 2/7 (task_router) and PR 3/7 (multi_platform_orchestrator, kaggle_orchestrator).",
+      "completed_in_r3_2a": ["core/intent_router.py", "core/intent_router_v2.py", "core/ai_routing.py", "core/dag_planner.py"],
       "candidates": {
-        "core/intent_router.py": [1, 3, 0, 0],
-        "core/intent_router_v2.py": [2, 3, 0, 3],
-        "core/ai_routing.py": [0, 0, 0, 1],
         "core/multi_platform_orchestrator.py": [1, 3, 0, 0],
-        "core/dag_planner.py": [0, 1, 0, 0],
         "core/task_router.py": [4, 3, 0, 0],
         "core/kaggle_orchestrator.py": [2, 1, 0, 0]
       }
@@ -411,9 +418,9 @@
     {"artifact": "docs/generated/module_capability_matrix.json", "source_of_truth": "core/", "generator": "scripts/ci/generate_module_capability_matrix.py", "owner_role": "Architecture / CI"}
   ],
   "boundary_guard_findings": {
-    "flagged_relocated_surfaces": ["core/errors/", "core/deployment/", "core/health/", "core/policy/", "core/routing/", "tooling/"],
+    "flagged_relocated_surfaces": ["core/errors/", "core/deployment/", "core/health/", "core/policy/", "tooling/"],
     "flagged_root_targets": ["core/ast_security_scanner.py", "core/ip_blocklist_manager.py"],
-    "clean_relocated_surfaces": ["core/agents/runtime/", "core/database/", "core/knowledge/", "core/llm/", "core/tools/browser/", "core/monitoring/"],
+    "clean_relocated_surfaces": ["core/agents/runtime/", "core/database/", "core/knowledge/", "core/llm/", "core/monitoring/", "core/routing/", "core/tools/browser/"],
     "note": "Already tracked on main, but boundary_sanitization_guard.py requires explicit owner/security PR review before expanding APPROVED_* allowlists."
   },
   "baseline_checks": {
@@ -458,7 +465,7 @@
     ]
   },
   "owner_decisions_required": [
-    {"id": "DEC-1", "gates": "R3/R6", "topic": "Boundary surface review for flagged relocated dirs (core/errors, core/deployment, core/health, core/knowledge, core/policy, core/routing, tooling/) + 2 root targets", "status": "in_progress_r3_1a", "decided_by": "owner", "decided_date": "2026-12-15", "decision": "core/knowledge/ reviewed (0 Layer-1/2 violations) and added to APPROVED_SUBTREES[core] in R3 Batch 1a; 6 dirs + 2 root targets remain for subsequent R3/R6 batches."},
+    {"id": "DEC-1", "gates": "R3/R6", "topic": "Boundary surface review for flagged relocated dirs (core/errors, core/deployment, core/health, core/knowledge, core/policy, core/routing, tooling/) + 2 root targets", "status": "in_progress_r3_2a", "decided_by": "owner", "decided_date": "2026-12-15", "decision": "core/knowledge/ (R3-1a) and core/routing/ (R3-2a) reviewed (0 Layer-1/2 violations) and added to APPROVED_SUBTREES[core]; 5 dirs + 2 root targets remain."},
     {"id": "DEC-2", "gates": "R2", "topic": "Keep api-schemas/ at root vs packages/contracts/, and accept/reject REM-1 & REM-2", "status": "approved_for_r2", "decided_by": "owner", "decided_date": "2026-12-15", "decision": "Accepted REM-1 (vendored network-policy.json & pii-policy.json) and REM-2 (sync_url_policy_mirror.py); api-schemas/ remains retained at root (packages/contracts/ move not approved)."},
     {"id": "DEC-3", "gates": "R3", "topic": "Owner & destination for knowledge/indexing, routing/orchestration, and (after security review) security/MCP clusters", "status": "approved_for_r3", "decided_by": "owner", "decided_date": "2026-12-15", "decision": "Approved owner/destination for knowledge/indexing, routing/orchestration, and security/MCP (execute in separate atomic R3 batches after DEC-1 boundary review and explicit security review for security/MCP)."},
     {"id": "DEC-4", "gates": "R4", "topic": "Support window & retirement policy for sys.modules aliases + 9 non-entrypoint facades; retain policy for core.config/core.db", "status": "approved_window_pinned", "decided_by": "owner", "decided_date": "2026-12-15", "support_window_days": 30, "support_window_release_cycles": 2, "support_window_start": "2026-12-15", "support_window_end": "2027-01-14", "decision": "Phased removal after 30 days (2026-12-15 to 2027-01-14) or 2 release cycles, whichever is later (core.config/core.db/ASGI entrypoints remain retained)."},

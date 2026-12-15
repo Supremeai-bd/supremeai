@@ -209,6 +209,7 @@ APPROVED_SUBTREES = {
         "analyze_coverage.py",
         "integrations",
         "knowledge",  # #2297 DEC-1: tracked on main; 0 Layer-1/2 violations
+        "routing",  # #2297 DEC-1/R3-2a: tracked on main; 0 Layer-1/2 violations
         "llm",
         "models",
         "orchestration",
