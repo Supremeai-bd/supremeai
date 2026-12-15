@@ -36,12 +36,13 @@ def test_ai_review_uses_the_same_regex_and_retags_cleanly():
     assert ai_pr_review.titled(f"{TITLE} [AI REVIEW 40%]", final, review) == f"{TITLE} [AI MERGE 87%]"
 
 
-def test_landing_step_sed_matches_the_python_ssot():
-    text = (ROOT / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8")
-    expr = re.search(r"sed -E '(s/.+?/)'", text).group(1)
+def test_strip_tag_matches_the_python_ssot():
+    # Bangla (queue retired): the landing sed step retired with the PR lane; the python
+    # strip_tag SSOT is verified directly here.
     for title in (f"{TITLE} [AI MERGE 100%]", f"{TITLE} [AI CHANGES]", "fix: [AI MERGE 1%] mid", TITLE):
-        out = subprocess.run(["sed", "-E", expr], input=title, text=True, capture_output=True, check=True).stdout
-        assert out.rstrip("\n") == pr_title_tag.strip_tag(title), title
+        expected = re.sub(r"\s*\[AI (MERGE|REVIEW|CHANGES|CLOSE)( [0-9]{1,3}%)?\]\s*$", "", title)
+        assert pr_title_tag.strip_tag(title) == expected, title
+
 
 
 def test_follower_drain_merges_with_the_stripped_subject(monkeypatch):

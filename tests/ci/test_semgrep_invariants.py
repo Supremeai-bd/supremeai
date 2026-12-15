@@ -105,17 +105,18 @@ def test_preflight_and_ci_share_scanner(monkeypatch):
 
     monkeypatch.setattr(guard, "scan", lambda files: ["sentinel-failure"])
     assert preflight.check_semgrep(["changed.py"]) == ["sentinel-failure"]
-    jobs = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text())["jobs"]
-    steps = jobs["fast-gate"]["steps"]
+    # Bangla (queue retired): the unified fast-gate semgrep step retired with the PR lane -
+    # the same pinned-semgrep invariants run per-PR in ci-pr.yml checks (Tier 1).
+    ci_pr = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
+    steps = ci_pr["checks"]["steps"]
     step = next(s for s in steps if "semgrep_guard.py" in s.get("run", ""))
-    assert step["if"] == "needs.resolve-execution-tier.outputs.is_pr == 'true'"
     assert "continue-on-error" not in step
-    assert step["env"]["PR_BASE_SHA"] == "${{ needs.resolve-execution-tier.outputs.pr_base_sha }}"
+    assert step["env"]["PR_BASE_SHA"] == "${{ github.event.pull_request.base.sha }}"
     assert '"$PR_BASE_SHA"' in step["run"]
     assert "semgrep==1.188.0" in step["run"]
     assert '"$RUNNER_TEMP/semgrep/bin/python"' in step["run"]
     assert steps[0]["with"]["fetch-depth"] == 0
-    assert "fast-gate" in jobs["verify-pr"]["needs"]
+    assert "fast-gate" not in ci_pr
 
 
 @pytest.mark.parametrize("mode", ["changed", "docs", "diff-error", "invalid-base"])

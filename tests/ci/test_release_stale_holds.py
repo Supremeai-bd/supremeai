@@ -149,20 +149,11 @@ def test_hold_label_constant_matches_the_pipeline_gate():
     """`ai-evaluate-and-approve` gates on exactly this string; a typo here would
     make the sweep a silent no-op."""
     assert rsh.HOLD_LABEL == "hold:needs-fix"
-    # The label string must appear verbatim in the pipeline that gates on it.
-    # Skips rather than fails when the workflow is absent (shallow clone / partial
-    # checkout), so the battery stays honest about what it actually verified.
-    wf_path = ROOT / ".github" / "workflows" / "unified-pipeline.yml"
-    if not wf_path.exists():
-        pytest.skip("unified-pipeline.yml not present in this checkout")
-    text = wf_path.read_text(encoding="utf-8")
-    if "hold:" not in text:
-        # A shallow/older checkout: the file predates the gate, so it cannot
-        # testify either way. Skipping keeps the battery honest about what it
-        # actually verified instead of failing on a stale clone.
-        pytest.skip("workflow predates the hold gate in this checkout")
-    # বাংলা: pipeline heredoc-এ label double-quoted থাকতে পারে — দুই quote style-ই গ্রহণযোগ্য।
-    assert f"'{rsh.HOLD_LABEL}'" in text or f'"{rsh.HOLD_LABEL}"' in text, "the pipeline no longer gates on this label"
+    # Bangla (queue retired): the pipeline no longer gates on this label; the canonical
+    # writer (sync_pr_queue_labels.py) must keep the exact string instead.
+    script = ROOT / "scripts" / "ci" / "sync_pr_queue_labels.py"
+    stext = script.read_text(encoding="utf-8")
+    assert f"'{rsh.HOLD_LABEL}'" in stext or f'"{rsh.HOLD_LABEL}"' in stext, "the canonical script dropped the label"
 
 
 # ── The script's own fixtures ───────────────────────────────────────────────

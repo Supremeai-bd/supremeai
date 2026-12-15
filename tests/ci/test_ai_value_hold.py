@@ -95,9 +95,8 @@ def test_owner_approve_releases_ai_hold_but_never_a_human_hold():
 
 
 def test_landing_waits_for_ai_review_and_approve_event_reaches_marked_prs():
-    pipeline = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8"))
-    gate = pipeline["jobs"]["rank-landing-gate"]
-    assert "ai-pr-review" in gate["needs"] and gate["if"].lstrip().startswith("always()")
+    # Bangla (queue retired, continuation of #2336): rank-landing-gate/ai-pr-review
+    # wiring retired with the PR-queue lane - advisory review + native auto-merge in ci-pr.yml.
     # বাংলা (simplification ২০২৬-১২-১৬): অবসর — pr-queue-events/controller.yml মুছে গেছে; PR CI এখন ci-pr.yml।
     labels = yaml.safe_load((ROOT / "config/labels.yml").read_text(encoding="utf-8"))["labels"]
     assert any(item["name"] == vh.MARKER_LABEL for item in labels)

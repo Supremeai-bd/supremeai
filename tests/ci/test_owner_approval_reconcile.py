@@ -93,12 +93,8 @@ def test_approved_no_wake_releases_without_touching_the_queue_lock():
 
 
 
-def test_main_push_ops_reconcile_lost_approvals_before_bundling():
-    steps = _jobs("_ci-queue-ops.yml")["auto-update-open-prs"]["steps"]
-    runs = [step.get("run", "") for step in steps]
-    rec = next(i for i, r in enumerate(runs) if "owner_approval.py reconcile" in r)
-    bun = next(i for i, r in enumerate(runs) if "owner_approval.py bundle" in r)
-    assert rec < bun and "|| echo" in runs[rec]
+# Bangla (queue retired, continuation of #2336): the push-time _ci-queue-ops reconcile/bundle
+# lane retired - reconcile runs via the owner_approval CLI (MCP/nightly); ci-pr.yml handles PR CI.
 
 
 def test_cli_dispatches_reconcile(monkeypatch, capsys):

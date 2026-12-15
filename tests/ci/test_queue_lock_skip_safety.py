@@ -34,7 +34,7 @@ def test_every_known_queue_writer_still_takes_the_lock():
     nightly = {p.name for p in nightly_files()}
     # বাংলা (simplification ২০২৬-১৬-১২): অবসর — pr-queue-events/controller.yml মুছে গেছে; PR CI এখন ci-pr.yml।
     assert {
-        "_ci-queue-ops.yml:auto-update-open-prs",  # বাংলা: unified-pipeline.yml → ci-queue-ops (একই রান; caller এখন if:false)
+        "_nightly-registries.yml:pr-queue-rank-sync",  # Bangla (queue retired): the single remaining queue writer (nightly reconcile)
     } <= names
     assert any(n.split(":")[0] in nightly and n.endswith(":pr-queue-rank-sync") for n in names)
 

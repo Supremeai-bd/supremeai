@@ -92,12 +92,7 @@ def test_update_never_double_dispatches_and_never_runs_the_old_head():
     assert running.writes == unchanged.writes == []
 
 
-def test_main_push_rank1_update_step_dispatches_ci_after_the_update():
-    text = (ROOT / ".github/workflows/_ci-queue-ops.yml").read_text(encoding="utf-8")
-    step = text.split("- name: Update only selected Rank-1 PR branch with latest main", 1)[1].split("- name:", 1)[0]
-    update, after = step.split('gh pr update-branch "$pr_num"', 1)
-    assert 'old_head=$(printf' in update  # বাংলা: update-এর আগের head ধরা থাকে
-    assert 'python3 scripts/ci/pr_ci_runs.py --repo "$REPO" --after-update "$pr_num" --old-head "$old_head"' in after
+# Bangla (queue retired, continuation of #2336): push-time queue update/heal lanes retired with _ci-queue-ops.yml.
 
 
 # ── synchronize triage: a base-sync merge is not a fix ──────────────────────────────────────────────────

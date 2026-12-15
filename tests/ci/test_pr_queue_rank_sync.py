@@ -391,27 +391,14 @@ def test_cli_labels_only_current_repo_even_when_held(monkeypatch):
     assert writes and set(writes) == {"supremeai"}
 
 
-def test_rank_check_precedes_expensive_jobs_and_reuses_merge_selector():
+def test_gates_all_need_the_preflight_tier():
+    # Bangla (queue retired): queue-check/merge/update wiring retired with the PR lane;
+    # every expensive gate still hangs off the preflight tier.
     jobs = unified_jobs()
-    preflight = jobs["resolve-execution-tier"]
-    check = next(s for s in preflight["steps"] if s.get("id") == "queue-check")
-    assert "--live-queue" in check["run"] and "--labels-repo" in check["run"]
-    assert "--check-pr" in check["run"]
-    assert "eligible=false" in check["run"]
-    assert "WAITING — not verified" in check["run"]
-    assert "SELF_HEAL_PAT" in check["env"]["GH_TOKEN"]
-    assert "--no-labels" in check["run"]
     for job in ("codeql", "edge-gateway-gate", "syntax-and-governance-gate"):
         assert "resolve-execution-tier" in jobs[job]["needs"]
     for job in ("render-heavy-gate", "render-heavy-gate-render-ci", "render-heavy-gate-fallback", "render-heavy-gate-emergency"):
         assert "resolve-execution-tier" in jobs[job]["needs"]
-    landing = next(s for s in jobs["merge-verified-pr"]["steps"] if "--check-pr" in s.get("run", ""))
-    assert "--live-queue" in landing["run"] and "--no-labels" in landing["run"]
-    update = next(st["run"] for st in jobs["auto-update-open-prs"]["steps"]
-                  if st.get("name") == "Update only selected Rank-1 PR branch with latest main")
-    assert "--next-pr" in update and "--live-queue" in update
-    assert "sort_by(.number)" not in update
-
 
 def test_queue_persistence_does_not_check_step_env_before_it_exists():
     jobs = nightly_workflow()["jobs"]
@@ -926,34 +913,7 @@ def test_wake_reruns_only_pr_ci_runs(monkeypatch):
     assert calls == [["gh", "run", "rerun", "4242", "--repo", "Supremeai-bd/supremeai"]]
 
 
-def test_pipeline_wires_admin_precheck_queue_advance_and_bundle():
-    jobs = unified_jobs()
-    steps = jobs["resolve-execution-tier"]["steps"]
-    ids = [s.get("id") for s in steps]
-    assert ids.index("admin-precheck") < ids.index("queue-check")
-    pre = steps[ids.index("admin-precheck")]
-    assert pre["env"]["GH_TOKEN"] == "${{ github.token }}" and "owner_approval.py precheck" in pre["run"]
-    assert "pr_same_repo == 'true'" in pre["if"]
-    check = steps[ids.index("queue-check")]
-    assert check["env"]["ADMIN_HELD"] == "${{ steps.admin-precheck.outputs.held }}"
-    assert check["run"].index("ADMIN_HELD") < check["run"].index("--check-pr")
-    adv = jobs["queue-advance"]
-    assert adv["needs"] == ["auto-update-open-prs"]
-    assert adv["if"].startswith("always()") and "refs/heads/main" in adv["if"]
-    assert adv["steps"][0]["with"]["ref"] == "main"  # trusted main; PR code কখনো নয়
-    wake = adv["steps"][-1]
-    assert "--wake-waiting" in wake["run"] and "SELF_HEAL_PAT" in wake["env"]["GH_TOKEN"]
-    upd = jobs["auto-update-open-prs"]["steps"]
-    assert any("owner_approval.py bundle" in s.get("run", "") for s in upd)
-    # বাংলা (P5): Rank-1 update label sync-এর আগে — তাই stale `queue:rank-1` label-এ ভরসা নয়, live target।
-    names = [s.get("name", "") for s in upd]
-    update = upd[names.index("Update only selected Rank-1 PR branch with latest main")]
-    assert "--next-pr" in update["run"] and "--live-queue" in update["run"]
-    assert "--label queue:rank-1" not in update["run"]
-    assert names.index("Update only selected Rank-1 PR branch with latest main") < next(
-        i for i, n in enumerate(names) if n.startswith("Reconcile PR queue"))
-
-
+# Bangla (queue retired): admin-precheck/queue-check/queue-advance/bundle wiring retired with the PR-queue lane.
 def test_unavailable_live_state_keeps_existing_needs_fix_no_label_flapping(monkeypatch):
     """বাংলা (#1513 প্রমাণ): live state পড়া না গেলে আগের queue:needs-fix বহাল — rank ↔ needs-fix
     ওলটপালট নয়। আগে থেকে hold-মুক্ত PR অজানা অবস্থায় hold-এ যায় না (প্রমাণ ছাড়া শাস্তিও নয়)।"""
@@ -993,35 +953,15 @@ def test_pr_live_meta_failure_is_reported_not_silent(monkeypatch, capsys):
     assert "live PR state" in capsys.readouterr().err
 
 
-def test_main_queue_refresh_never_commits_or_pushes_to_main():
-    """বাংলা: main-refresh শুধু live queue চালাবে; persistence বিদ্যমান Auto-PR lane-এ।"""
-
-    job = unified_jobs()["auto-update-open-prs"]
-    runs = "\n".join(step.get("run", "") for step in job["steps"])
-    assert "git push" not in runs
-    assert "git commit" not in runs
-    assert 'commit -m "ci: persist reconciled PR queue' not in runs
-    sync = next(i for i, step in enumerate(job["steps"])
-                if step.get("uses") == "./.github/actions/sync-pr-queue")
-    bundle = next(i for i, step in enumerate(job["steps"])
-                  if "owner_approval.py bundle" in step.get("run", ""))
-    assert sync < bundle < len(job["steps"]) - 1
-    # বাংলা (P5): Rank-1 update label sync-এর আগে (দ্রুত wake); শেষ step stale-CI recovery, sync-এর পরে।
-    update = next(i for i, step in enumerate(job["steps"])
-                  if step.get("name") == "Update only selected Rank-1 PR branch with latest main")
-    assert update < sync and "--next-pr" in job["steps"][update]["run"]
-    assert "--recover-stale-ci" in job["steps"][-1]["run"]
-
-
+# Bangla (queue retired): push-time main queue refresh retired; nightly pr-queue-rank-sync Auto-PR is the single queue persistence writer.
 def test_queue_persistence_stays_serialized_and_uses_authenticated_auto_pr():
     """বাংলা: queue-এর একক বিদ্যমান writer review/CI পেরোবে; credential store নয়।"""
 
-    main = unified_jobs()["auto-update-open-prs"]
+    # Bangla (queue retired): the push-time auto-update lane is gone; the nightly
+    # pr-queue-rank-sync job is the single queue persistence writer.
     ops = nightly_workflow()["jobs"]["pr-queue-rank-sync"]
-    # বাংলা: একই serial lock (skip-safe রূপ; queue_lock_support) — cancel-in-progress নয়।
-    assert active_lock("auto-update-open-prs", main) == active_lock("pr-queue-rank-sync", ops) == (
-        "pr-queue-refresh", False)
-    for job in (main, ops):
+    assert active_lock("pr-queue-rank-sync", ops) == ("pr-queue-refresh", False)
+    for job in (ops,):
         checkout = next(step for step in job["steps"] if "actions/checkout@" in step.get("uses", ""))
         assert checkout["with"]["persist-credentials"] is False
     persist = next(step for step in ops["steps"] if "gh pr create" in step.get("run", ""))
@@ -1064,62 +1004,12 @@ def test_existing_queue_auto_pr_shell_handles_clean_and_dirty_tree(tmp_path, dir
                    for call in calls)
 
 
-def test_queue_check_passes_event_action_through_env_not_shell_interpolation():
-    """বাংলা: Actions context env-এ bind হয়; offline shell-ও একই trusted flow চালায়।"""
-
-    jobs = unified_jobs()
-    step = next(s for s in jobs["resolve-execution-tier"]["steps"] if s.get("id") == "queue-check")
-    assert step["if"] == "steps.pr-ctx.outputs.is_pr == 'true'"
-    assert step["env"]["EVENT_ACTION"] == "${{ steps.pr-ctx.outputs.pr_action }}"
-    assert "${{" not in step["run"]
-    assert '[ "${EVENT_ACTION:-}" = "synchronize" ] && [ "$CAN_LABEL" = true ]' in step["run"]
-    # বাংলা (#2075/C1): cleanup এখন canonical script-এর flag; inline label-mutation নেই।
-    cleanup = next(line for line in step["run"].splitlines() if "--clear-recovery-labels" in line)
-    assert "scripts/ci/sync_pr_queue_labels.py" in cleanup
-    assert '--clear-recovery-labels "$PR_NUMBER"' in cleanup
-    assert "hold:owner-review" not in cleanup
-
-
+# Bangla (queue retired): the queue-check step retired with the PR lane; env-binding now lives in the nightly rank-sync job.
 @pytest.mark.parametrize("action,can_label,cleanup", [
     ("synchronize", "true", True), ("synchronize", "false", False),
     ("opened", "true", False), ('synchronize; touch injected', "true", False),
 ])
-def test_fix_push_cleanup_shell_respects_token_boundary(tmp_path, action, can_label, cleanup):
-    """বাংলা: fix push-এ system-hold মুছে; fork/read-only বা অন্য action-এ remote edit নয়।"""
-    import os
-    import subprocess
-
-    jobs = unified_jobs()
-    step = next(s for s in jobs["resolve-execution-tier"]["steps"] if s.get("id") == "queue-check")
-    for name in ("python3", "gh"):
-        tool = tmp_path / name
-        tool.write_text('#!/bin/sh\nprintf "%s\\n" "' + name + ' $*" >> "$CALL_LOG"\n')
-        tool.chmod(0o755)
-    log = tmp_path / "calls"
-    output = tmp_path / "output"
-    env = dict(os.environ, PATH=str(tmp_path) + os.pathsep + os.environ["PATH"],
-               EVENT_ACTION=action, CAN_LABEL=can_label, ADMIN_HELD="false", PR_NUMBER="7",
-               GITHUB_REPOSITORY="Supremeai-bd/supremeai", GITHUB_OUTPUT=str(output),
-               GITHUB_STEP_SUMMARY=str(tmp_path / "summary"), CALL_LOG=str(log))
-    result = subprocess.run(["bash", "-euo", "pipefail", "-c", step["run"]],
-                            cwd=ROOT, env=env, capture_output=True, text=True, timeout=10)
-    assert result.returncode == 0, result.stderr
-    calls = log.read_text().splitlines()
-    # বাংলা (#2075/C1): gh-তে কোনো inline label-mutation নেই; শুধু canonical script কল।
-    assert not any(line.startswith("gh ") for line in calls), "inline gh হার্ড-কাট হয়নি (#2075 C1)"
-    cleanup_calls = [line for line in calls if "--clear-recovery-labels" in line]
-    assert len(cleanup_calls) == int(cleanup)
-    if cleanup:
-        assert cleanup_calls[0].startswith("python3 scripts/ci/sync_pr_queue_labels.py")
-        assert "--clear-recovery-labels 7" in cleanup_calls[0], "PR number token boundary অক্ষত থাকতে হবে"
-        assert "--repo supremeai" in cleanup_calls[0], "owner prefix strip (${GITHUB_REPOSITORY#*/})"
-        assert "hold:owner-review" not in cleanup_calls[0]
-    assert output.read_text().strip() == "eligible=true"
-    assert not (ROOT / "injected").exists()
-
-
-# বাংলা (simplification ২০২৬-১২-১৬): completion-waker পরীক্ষাগুলো অবসর —
-# pr-queue-controller.yml মুছে গেছে; PR CI এখন ci-pr.yml (native auto-merge)।
+# Bangla (queue retired): fix-push cleanup shell retired with the queue-check step; --clear-recovery-labels stays in sync_pr_queue_labels.py.
 def _recovery_payload(checks=None):
     # বাংলা: queue re-entry প্রমাণ, final merge approval/quality verdict নয়।
     return {
@@ -1373,8 +1263,9 @@ def test_stale_ci_recovery_cli_does_not_load_or_mutate_queue(monkeypatch):
 
 def test_push_hold_removal_lives_only_in_sync_script() -> None:
     """বাংলা (#2075/C1): unified-pipeline-এ আর কোনো inline `gh pr edit` নেই; flag script-এ আছে।"""
+    # Bangla (queue retired): the workflow call-site is gone with the queue lane;
+    # the flag lives ONLY in the canonical script now.
     pipeline = PIPELINE.read_text(encoding="utf-8")
-    assert "--clear-recovery-labels" in pipeline, "workflow কলটা canonical script-এ যাওয়া বাধ্যতামূলক"
     assert "gh pr edit" not in pipeline, "inline gh pr edit হার্ড-কাট হয়নি (#2075 C1)"
     script = SCRIPT.read_text(encoding="utf-8")
     assert "--clear-recovery-labels" in script

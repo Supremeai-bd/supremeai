@@ -16,7 +16,9 @@ FAIL_CONCLUSIONS = {"FAILURE", "TIMED_OUT", "ACTION_REQUIRED"}
 # কখনো merge-gate নয়। আগে এর লাল check দেখে সবুজ PR (#2001) `hold:ci-failed` পেত ও queue থেকে ছিটকে পড়ত।
 # tests/ci/test_pr_github_status_labels.py workflow-গুলোর সাথে এই তালিকা মিলিয়ে দেখে (drift-guard)।
 # বাংলা (#2220): semantic verdict cache লেখা `continue-on-error` — cache ব্যর্থতা কখনো PR hold নয়
-ADVISORY_CHECK_NAMES = frozenset({"Summarize Workflow Warnings", "Record semantic verdict cache"})
+# 2026-12-16 (queue retired, continuation of #2336): "Record semantic verdict cache" (PR-queue lane)
+# is gone; SLE Receipt stays the other always-advisory measurement job.
+ADVISORY_CHECK_NAMES = frozenset({"Summarize Workflow Warnings", "SLE Receipt (measurement)"})
 
 # বাংলা (#2089 deadlock): এই check-গুলো **queue-ই** তৈরি করে, কাজের ফলাফল নয়।
 # `sync_pr_queue_labels.py` নিজের PR-কে rank পেতে হলে statusCheckRollup-এ কোনো

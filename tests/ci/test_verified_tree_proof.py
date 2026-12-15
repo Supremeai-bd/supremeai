@@ -85,7 +85,8 @@ def test_push_skips_only_on_verified_tree_and_deploy_honours_gate_results():
     assert tier["permissions"].get("actions") == "read"
     skip = "(github.event_name != 'push' || needs.resolve-execution-tier.outputs.verified_tree != 'true')"
     assert _cond("fatal-gate") == skip.strip("()")
-    assert _cond("guardian-preflight").startswith(skip)
+    # Bangla (queue retired): guardian-preflight retired with the PR lane - the gates
+    # pin explicit fatal-gate success (skipped fatal-gate != success -> they skip too).
     for gate in ("edge-gateway-gate", "syntax-and-governance-gate"):
         # বাংলা: fatal/guardian skip হলে এরাও skip। 2026-12-14 (#2265 nightly red):
         # c9688b26 recovery-মডেল `if`-এ `always() && !cancelled() && <explicit success>`
@@ -93,7 +94,7 @@ def test_push_skips_only_on_verified_tree_and_deploy_honours_gate_results():
         # !cancelled() + needs.fatal-gate.result == 'success' বাধ্যতামূলক (skipped
         # fatal-gate 'success' নয় → verified-tree পথে এরাও skip — চুক্তি অক্ষত);
         # failure()/success() বিধিনিষেধ অপরিবর্তিত — ওরা skip-together চুক্তি ভাঙে।
-        assert {"fatal-gate", "guardian-preflight"} <= set(JOBS[gate]["needs"])
+        assert "fatal-gate" in set(JOBS[gate]["needs"])
         cond = _cond(gate)
         if "always()" in cond:
             assert "!cancelled()" in cond, cond
@@ -107,13 +108,7 @@ def test_push_skips_only_on_verified_tree_and_deploy_honours_gate_results():
         assert f"needs.{gate}.result != 'failure'" in deploy
 
 
-def test_landing_records_the_tested_tree_before_merging():
-    steps = JOBS["merge-verified-pr"]["steps"]
-    names = [s.get("name", "") for s in steps]
-    record = names.index("Record the verified tree for the main push")
-    assert names.index("Resolve the tested merge tree") < record < names.index("Recheck the candidate and squash merge")
-    upload = steps[record]
-    assert upload["with"]["name"] == "verified-tree-${{ steps.tested-tree.outputs.tree }}"
-    assert upload.get("continue-on-error") is True  # বাংলা: প্রমাণ না থাকলে push-এ gate চলে — merge আটকায় না
-    resolve = steps[names.index("Resolve the tested merge tree")]
-    assert resolve["env"]["TESTED_MERGE_SHA"] == "${{ needs.resolve-execution-tier.outputs.tested_sha }}"
+# Bangla (queue retired): merge-verified-pr's verified-tree artifact upload retired with the
+# PR lane - a push is now considered PR-verified only through ci-pr.yml's completed checks
+# (verified_tree_proof.py still reads the uploaded artifact if present).
+

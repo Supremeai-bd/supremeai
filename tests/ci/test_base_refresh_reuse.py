@@ -448,22 +448,13 @@ def jobs():
     return yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8"))["jobs"]
 
 
-def test_reuse_gate_runs_only_for_eligible_synchronize_and_skips_only_heavy_and_codeql(jobs):
-    resolve = jobs["resolve-execution-tier"]
-    step = next(s for s in resolve["steps"] if s.get("id") == "base-refresh")
-    assert "steps.pr-ctx.outputs.pr_action == 'synchronize'" in step["if"]
-    assert "steps.queue-check.outputs.eligible == 'true'" in step["if"]
-    assert "recovery_mode != 'true'" in step["if"]
-    assert "base_refresh_reuse.py" in step["run"] and "|| echo 'reuse_mode=false'" in step["run"]
-    assert resolve["outputs"]["reuse_mode"] == "${{ steps.base-refresh.outputs.reuse_mode }}"
-    skipping = {name for name, j in jobs.items() if "reuse_mode != 'true'" in str(j.get("if", ""))}
-    assert skipping == {"render-heavy-gate-fallback", "codeql"}
+# Bangla (queue retired, continuation of #2336): the base-refresh reuse gate retired with
+# the PR lane - every PR gets a full ci-pr.yml run; no heavy-battery reuse skips on main.
 
 
-def test_verify_pr_tolerates_only_the_two_reusable_skips(jobs):
-    run = jobs["verify-pr"]["steps"][0]["run"]
-    assert 'for name in ("codeql", "render-heavy-gate-fallback"):' in run
-    assert jobs["verify-pr"]["steps"][0]["env"]["REUSE_MODE"] == "${{ needs.resolve-execution-tier.outputs.reuse_mode }}"
+
+# Bangla (queue retired): verify-pr reuse-skip tolerance retired with the PR lane.
+
 
 
 # বাংলা (simplification ২০২৬-১২-১৬): অবসর — pr-queue-events/controller.yml মুছে গেছে; PR CI এখন ci-pr.yml।
@@ -494,10 +485,6 @@ def test_decide_mixed_or_unprovable_mirror_pr_is_not_mirror_only(files, changed)
     assert reuse.decide(REPO, 7, HEAD, BASE, api=api)["reason"] != "mirror_only"
 
 
-def test_reuse_gate_also_tries_mirror_branches_on_their_first_run(jobs):
-    step = next(s for s in jobs["resolve-execution-tier"]["steps"] if s.get("id") == "base-refresh")
-    assert "startsWith(steps.pr-ctx.outputs.pr_head_ref, 'mirror/')" in step["if"]
-    fast = jobs["fast-gate"]["steps"]
-    mirror = next(s for s in fast if s.get("name") == "Mirror-content tests (reuse lane)")
-    assert mirror["if"] == "needs.resolve-execution-tier.outputs.reuse_mode == 'true'"
-    assert "tests/test_guard_mirror.py" in mirror["run"]
+# Bangla (queue retired): mirror-branch reuse gating retired with the PR lane - mirror
+# sync runs through _ci-mirror-sync's own lane (unified ci-mirror-sync job).
+

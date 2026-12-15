@@ -123,6 +123,9 @@ def _wake(monkeypatch, state, checks):
     monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: json.dumps(
         {"headRefOid": "f" * 40, "isDraft": False, "mergeStateStatus": state, "statusCheckRollup": checks}))
     monkeypatch.setattr(m, "_gh", lambda args: json.dumps({"workflow_runs": [{"id": 4242}]}))
+    # 2026-12-16 fix (#2236 fallout): the BEHIND path dispatches CI after update-branch;
+    # stub it here - the dispatch contract itself is covered by test_pr_ci_runs.
+    monkeypatch.setattr(m, "dispatch_after_update", lambda *a, **kw: "dispatched")
     calls: list[list[str]] = []
     monkeypatch.setattr(subprocess, "check_call", lambda cmd, **kw: calls.append(cmd) or 0)
     return m.wake_waiting_eligible_prs([{"repo": "supremeai", "pr": 7}], "supremeai"), calls
@@ -152,38 +155,9 @@ def test_no_landing_rerun_without_a_green_held_gate(monkeypatch, kwargs):
     assert woken == []
 
 
-def test_pipeline_wiring_parallel_ci_and_rank1_landing_gate():
-    jobs = unified_jobs()
-    check = next(s for s in jobs["resolve-execution-tier"]["steps"] if s.get("id") == "queue-check")
-    run = check["run"]
-    # Runtime-saving default: non-rank-1 PRs wait for rank-1 (no parallel full CI) unless explicitly opted in.
-    assert check["env"]["QUEUE_PARALLEL_CI"] == "${{ vars.QUEUE_PARALLEL_CI || 'off' }}"
-    assert "--parallel-ci" in run and '"${QUEUE_PARALLEL_CI:-off}" = on' in run
-    three = run[run.index("\n  3)"):run.index("\n  1)")]
-    assert "eligible=true" in three and "PARALLEL CI" in three
+# Bangla (queue retired, continuation of #2336): the PR-queue lane retired; PR CI + landing live in ci-pr.yml.
 
-    gate = jobs["rank-landing-gate"]
-    assert gate["name"] == "Rank-1 Landing Gate"
-    from scripts.ci.queue_landing_hold import LANDING_GATE_CHECK  # বাংলা: wake যে check খোঁজে = আসল job নাম
-    assert gate["name"] == LANDING_GATE_CHECK
-    assert "concurrency" not in gate  # বাংলা: অপেক্ষমাণ PR landing group-এ ঢুকে Rank-1-এর pending cancel করবে না
     # বাংলা: AI review-এর পরে (low-value hold race), কিন্তু শুধু ai-evaluate-and-approve-এর ফলেই চলে
-    assert gate["needs"] == ["resolve-execution-tier", "ai-evaluate-and-approve", "ai-pr-review"] and "ai-pr-review" not in gate["if"] and gate["if"] == jobs["merge-verified-pr"]["if"].rsplit(" &&", 1)[0]
-    assert gate["permissions"] == {"contents": "read", "pull-requests": "read"}
-    step = next(s for s in gate["steps"] if s.get("id") == "rank")
-    assert step["working-directory"] == "_verifier-base" and "--check-pr" in step["run"]
-    assert "1|3)" in step["run"] and "rank1=false" in step["run"] and 'exit "$rc"' in step["run"]
-
-    merge = jobs["merge-verified-pr"]
-    assert merge["needs"] == ["resolve-execution-tier", "ai-evaluate-and-approve", "rank-landing-gate"]
-    assert merge["if"].endswith("needs.rank-landing-gate.outputs.rank1 == 'true'")
-    assert merge["concurrency"]["group"] == "unified-main-landing"
-    steps = merge["steps"]
-    recheck = next(s for s in steps if s.get("id") == "rank-recheck")
-    assert "1|3) echo 'held=true'" in recheck["run"] and 'exit "$rc"' in recheck["run"]
-    land = next(s for s in steps if s.get("name") == "Recheck the candidate and squash merge")
-    assert land["if"] == "steps.rank-recheck.outputs.held != 'true'"
-    assert steps.index(recheck) < steps.index(land)
 
 
 def test_the_gate_is_a_protected_landing_job():

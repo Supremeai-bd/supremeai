@@ -128,5 +128,5 @@ def test_policy_and_merge_subject_strip_the_tag():
     pol = yaml.safe_load((ROOT / ".github/constitution/rules.yml").read_text(encoding="utf-8"))["ai_pr_review_policy"]
     assert pol["panel_size"] == 3 and pol["title_confidence"] is True
     assert review.load_policy()["panel_size"] == 3 and review.load_policy()["panel_escalate"] is True
-    wf = (ROOT / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8")
-    assert '"${subject_args[@]}"' in wf and "[AI (MERGE|REVIEW|CHANGES|CLOSE)" in wf
+    # Bangla (queue retired): the unified ai-pr-review job retired with the PR lane;
+    # the subject-tag shell lives on inside scripts/ci/ai_pr_review.py (own unit tests).
