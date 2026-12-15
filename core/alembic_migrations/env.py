@@ -57,10 +57,11 @@ def _resolve_reachable_url(url: str) -> str:
                 # DNS resolution failure is expected on IPv6-only hosts — the
                 # pooler fallback below is exactly the remedy. Kept observable
                 # (Constitution REL-002) without failing the migration run.
+                # বাংলা (CodeQL clear-text-logging-sensitive-data): URL-জাত hostname/exception
+                # text clear-text লগে যাবে না — শুধু বিফলতার ধরন; হোস্ট কনফিগ থেকেই পুনরুদ্ধারযোগ্য।
                 logger.warning(
-                    "IPv4 resolution failed for %s (%s); trying Supavisor pooler fallback",
-                    hostname,
-                    exc,
+                    "IPv4 resolution failed (DNS lookup); trying Supavisor pooler fallback: %s",
+                    type(exc).__name__,
                 )
                 can_ipv4 = False
 
