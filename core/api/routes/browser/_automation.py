@@ -13,8 +13,8 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from core.api.deps import get_current_user_token
-from core.browser_session_catalog import SavedBrowserSession, browser_session_catalog
-from core.browser_session_manager import session_manager
+from core.tools.browser.session_catalog import SavedBrowserSession, browser_session_catalog
+from core.tools.browser.session_manager import session_manager
 
 from . import router  # বাংলা মন্তব্য (#1580): relative — যে প্যাকেজ-কপি লোড হয় তার router-এই রুট বসে
 
@@ -306,11 +306,22 @@ def _get_owner_vault(owner_id: str):
     import re
     from pathlib import Path
 
-    from core.browser_session_vault import BrowserSessionVault
+    from core.tools.browser.session_vault import BrowserSessionVault
 
     clean_owner = re.sub(r"[^a-zA-Z0-9_\-]", "_", owner_id or "default")
+    # বাংলা: CodeQL py/path-injection sanitizer — basename রিবাইন্ড (safe-filename
+    # barrier); re.sub আগেই বিভাজক বদলায়, তাই এখানে অপরিবর্তিত — কিন্তু টেন্ট-ধারা
+    # কাটার জন্য query-চেনা ধাপ দরকার।
+    safe_owner = os.path.basename(clean_owner)
     vault_base = Path(os.getenv("VAULT_DIR", "data/browser_vaults"))
-    owner_path = vault_base / clean_owner
+    owner_path = vault_base / safe_owner
+    # বাংলা: path-injection guard — resolved path অবশ্যই vault_base-এর ভিতরে থাকবে
+    # (files.py-এর is_relative_to idiom; CodeQL py/path-injection barrier)।
+    resolved_base = vault_base.resolve()
+    resolved_owner = owner_path.resolve()
+    if not resolved_owner.is_relative_to(resolved_base):
+        raise HTTPException(status_code=400, detail="Invalid vault owner path")
+    owner_path = resolved_owner
     owner_path.mkdir(parents=True, exist_ok=True)
     return BrowserSessionVault(owner_path)
 
@@ -323,7 +334,7 @@ async def sync_vault_session(
     owner_id = str(user.get("sub") or "")
     if not owner_id:
         raise HTTPException(status_code=401, detail="Authenticated owner required")
-    from core.browser_session_vault import SessionVaultError
+    from core.tools.browser.session_vault import SessionVaultError
 
     try:
         vault = _get_owner_vault(owner_id)

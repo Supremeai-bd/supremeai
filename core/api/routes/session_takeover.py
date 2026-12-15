@@ -398,7 +398,7 @@ async def takeover_session_websocket(websocket: WebSocket, session_id: str):
     # already authenticated the admin, who is by definition not the session's
     # original owner).
     try:
-        from core.browser_session_manager import session_manager
+        from core.tools.browser.session_manager import session_manager
 
         session = await session_manager.get_for_admin(session_id)
     except KeyError:
