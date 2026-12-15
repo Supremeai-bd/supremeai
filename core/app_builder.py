@@ -73,7 +73,7 @@ def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
     from core.middleware.security import RequestValidationMiddleware, SecurityHeadersMiddleware
     from core.observability.observability_middleware import ObservabilityMiddleware
     from core.rate_limit import RateLimitMiddleware
-    from core.request_context import RequestContextMiddleware
+    from core.monitoring.http_request_context import RequestContextMiddleware
     from core.security.api_key_middleware import APIKeyAuthMiddleware
     from core.security.authentication.auth_middleware import AuthMiddleware
     from core.security.autonoguard_middleware import AutonoGuardMiddleware
@@ -564,7 +564,7 @@ def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
     async def global_exception_handler(request, exc: Exception):
         """Handle unhandled exceptions with proper response and circuit breaker awareness."""
 
-        from core.request_context import get_correlation_id
+        from core.monitoring.http_request_context import get_correlation_id
         from core.resilience.circuit_breaker import CIRCUITS, CircuitBreakerState, normalize_circuit_state
 
         status_code = getattr(exc, "status_code", 500)
