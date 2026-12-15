@@ -35,7 +35,8 @@ def stream_chat(req: StreamRequest):
             retry_after = getattr(exc, "retry_after_seconds", None)
             payload: dict[str, Any] = {
                 "error": "llm_unavailable",
-                "message": str(exc),
+                # বাংলা (CodeQL stack-trace-exposure): SSE-তে শ্রেণি-নাম; retry_after অক্ষুণ্ণ।
+                "message": type(exc).__name__,
             }
             if retry_after:
                 payload["retry_after_seconds"] = retry_after
