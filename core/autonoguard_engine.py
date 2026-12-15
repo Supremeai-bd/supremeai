@@ -23,7 +23,7 @@ from pydantic import BaseModel
 from core.cache.redis_manager import redis_manager
 from core.config import settings
 from core.errors.error_remediation import error_remediator
-from core.failure_fingerprint import make_fingerprint
+from core.errors.fingerprint import make_fingerprint
 from core.immune_system import ImmuneSystemScanner
 from core.messaging.event_bus import ErrorContext, ErrorEvent, error_event_bus
 from core.monitoring.logging_config import logger
