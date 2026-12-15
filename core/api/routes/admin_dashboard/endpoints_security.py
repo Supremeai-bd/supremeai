@@ -56,7 +56,8 @@ def run_security_scan():
             )
     except Exception as e:
         logger.error(f"Security scan failed: {e}")
-        return {"status": "error", "detail": str(e)}
+        # বাংলা (CodeQL stack-trace-exposure): detail-এ শ্রেণি-নাম; বিস্তারিত logger.error-এ।
+        return {"status": "error", "detail": type(e).__name__}
     return {
         "status": "success",
         "scan_time": utc_now().isoformat(),
