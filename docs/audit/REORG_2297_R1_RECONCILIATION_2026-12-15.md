@@ -132,3 +132,14 @@ AST scan-এ (absolute `core.<mod>` + relative `level > 0`; `prod` = non-test, n
 - **Baseline হালনাগাদ (`#2339`):** `check_config_control_plane.py --check` ও `line_budget_guard.py --self-test` উভয়ই এখন `PASS`। কেবল `docs_link_integrity_guard.py` (`docs/MASTER_SIMPLIFICATION_PLAN.md`) আগের মতোই pre-existing `FAIL`।
 - **`AGENTS.md` Protocol 6:** `REM-2`-এর পৃথক `URL_POLICY_MIRROR_MAINTENANCE.md` তৈরি না করে রক্ষণাবেক্ষণ নির্দেশনা সরাসরি বিদ্যমান [`docs/architecture/MONOREPO_TRANSITION_2297.md`](../architecture/MONOREPO_TRANSITION_2297.md)-এ যোগ করা হয়েছে।
 - **Branch cleanup (`DEC-6`):** `scripts/ci/cleanup_stale_branches.py`-এর `AGENT_PREFIXES`-এ `agent-` থাকলেও `agent/` নেই, এবং একক-ব্রাঞ্চ সেশন নিয়ম অনুযায়ী এই PR থেকে অন্য কোনো remote ব্রাঞ্চ push/delete করা হয়নি। `REM-3` merge হলে ১৩টি পিন-করা SHA যাচাই করে ব্রাঞ্চগুলো মুছতে হবে।
+
+## ১০. PR `#2341` মার্জ, `DEC-6` ক্লিনআপ, `DEC-4` উইন্ডো ও R3 Batch 1a (2026-12-15)
+
+- **PR `#2341`:** `9b9757d748c3378d4e163dab4747d532732d4019` হিসেবে `main`-এ মার্জ (`REM-1`, `REM-2`, `REM-3` এবং `DEC-1..6` রেকর্ড সম্পন্ন)।
+- **`DEC-6` সম্পন্ন:** অনুমোদিত ১৩টি absorbed/empty `agent/*2297*` ব্রাঞ্চ `origin` থেকে মুছে ফেলা হয়েছে (`git ls-remote` দিয়ে যাচাইকৃত)। অবশিষ্ট ৫টি ব্রাঞ্চ: ৩টি `historical_audit_reference_only` ও ২টি `REM-1`/`REM-2` ব্রাঞ্চ (`#2341`-এ absorbed; আলাদা অনুমোদন পেলে মোছা যাবে)।
+- **`DEC-4` support window পিন:** **`30 দিন` (`2026-12-15` → `2027-01-14`) অথবা `2টি release cycle` (যেটি পরে হয়)** — এর আগে কোনো `sys.modules` alias বা facade মুছে ফেলা হবে না।
+- **`DEC-1` (`core/knowledge/`):** বিদ্যমান সব ফাইল (8টি) ও নতুন সরানো ৩টি ফাইলে `boundary_sanitization_guard.py`-এর Layer-1/2 content স্ক্যানে `0 violations` পাওয়া যাওয়ায় [`scripts/ci/boundary_sanitization_guard.py`](../../scripts/ci/boundary_sanitization_guard.py)-এর `APPROVED_SUBTREES["core"]`-এ `"knowledge"` যোগ করা হয়েছে।
+- **R3 Batch 1a (`cluster-knowledge-indexing` — অংশ ১/২):** `< 100,000` char PR diff সীমা (`rules.yml` / `#1766`) মানতে ব্যাচটি দুই ভাগে ভাগ করা হয়েছে:
+  - **সরানো (৩টি, thin `sys.modules` alias সহ):** `core/code_indexer.py`, `core/markdown_indexer.py`, `core/context_synthesizer.py` → `core/knowledge/*.py`। সব ২টি production caller ও ২টি test caller canonical পথে হালনাগাদ। চুক্তি টেস্ট: [`tests/ops/test_knowledge_indexing_relocation.py`](../../tests/ops/test_knowledge_indexing_relocation.py)।
+  - **পুনঃশ্রেণিবিন্যাস (সরানো হয়নি):** `core/memory_manager.py` হলো `FreeTierMemoryManager` (Render 512MB `psutil`/`gc` RAM গার্ড — knowledge/RAG মেমোরি নয়, `test_memory_ownership_1093.py:8`)। তাই এটিকে `core/knowledge/`-এ না সরিয়ে monitoring/health পর্যালোচনা বা R4-এর জন্য রাখা হয়েছে।
+  - **R3 Batch 1b (পরবর্তী PR):** `core/unified_memory.py` ও `core/embeddings.py` (563L > 450L `new_code_budget_guard` সীমা; `_STOPWORDS` টেবিলটি আলাদা `core/knowledge/_embedding_stopwords.py`-এ ভাগ করে ও সংশ্লিষ্ট caller-সহ পরবর্তী ব্যাচে সরানো হবে)।

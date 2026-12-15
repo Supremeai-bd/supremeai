@@ -31,7 +31,7 @@ def test_r1_pinned_and_explicitly_not_an_approval():
     # বাংলা মন্তব্য: owner সিদ্ধান্ত (DEC-1..6) রেকর্ড হলেও unapproved surface/services move অনুমোদিত নয়।
     data = _load_r1()
     assert data["issue"] == 2297
-    assert data["phase"] == "R1/R2"
+    assert data["phase"] == "R3"
     assert data["status"] == "owner_decisions_recorded_scoped_approval"
     assert data["surface_and_services_approval"] == "not_approved_or_hold"
     assert data["sync_work"] == "excluded"
@@ -45,8 +45,15 @@ def test_r1_pinned_and_explicitly_not_an_approval():
 
     decisions = {row["id"]: row for row in data["owner_decisions_required"]}
     assert set(decisions) == {"DEC-1", "DEC-2", "DEC-3", "DEC-4", "DEC-5", "DEC-6"}
+    assert decisions["DEC-4"]["support_window_days"] == 30
+    assert decisions["DEC-4"]["support_window_release_cycles"] == 2
+    assert decisions["DEC-4"]["support_window_start"] == "2026-12-15"
+    assert decisions["DEC-4"]["support_window_end"] == "2027-01-14"
     assert decisions["DEC-5"]["status"] == "hold"
-    assert decisions["DEC-6"]["status"] == "approved_after_rem3_merge"
+    assert decisions["DEC-6"]["status"] == "completed"
+    cleanup = data["branch_cleanup_dec6"]
+    assert cleanup["deleted_count"] == len(cleanup["deleted_branches"]) == 13
+    assert cleanup["remaining_count"] == 5
     for row in decisions.values():
         assert row["decided_by"] == "owner"
         assert row["decided_date"] == "2026-12-15"
