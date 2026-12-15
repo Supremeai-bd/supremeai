@@ -8,7 +8,8 @@
       "gateway",
       "scripts",
       "skills",
-      "tests"
+      "tests",
+      "tooling"
     ],
     "path_roots": [
       "",
@@ -310,6 +311,7 @@
       "tests.specs.ci.",
       "tests.specs.tower.",
       "tests.unit.",
+      "tooling.evals.golden.",
       "backend.",
       "browser._CURRENT_DIR.",
       "browser.ghost_tower.current_dir.",
@@ -338,7 +340,6 @@
       "scripts.ci._REPO_ROOT.",
       "scripts.ci._root.",
       "scripts.ci.backend.",
-      "scripts.ci.root_str.",
       "scripts.dev.path.",
       "scripts.ops.REPO_ROOT.",
       "tests.",
@@ -369,14 +370,14 @@
     ]
   },
   "graph": {
-    "modules": 2006,
-    "edges": 5452,
+    "modules": 2015,
+    "edges": 5486,
     "edge_kinds": {
-      "dispatch": 327,
-      "dynamic": 7,
-      "import": 4353,
+      "dispatch": 349,
+      "dynamic": 11,
+      "import": 4357,
       "shell": 24,
-      "string": 737,
+      "string": 741,
       "type_checking": 4
     }
   },
@@ -411,12 +412,11 @@
       "@.github/workflows/_nightly-registries.yml",
       "@.github/workflows/_nightly-tests.yml",
       "@.github/workflows/ci-metrics-report.yml",
+      "@.github/workflows/ci-pr.yml",
       "@.github/workflows/codeql-weekly.yml",
       "@.github/workflows/cross-repo-issue-sync.yml",
       "@.github/workflows/db-backup.yml",
       "@.github/workflows/ops-maintenance.yml",
-      "@.github/workflows/pr-queue-controller.yml",
-      "@.github/workflows/pr-queue-events.yml",
       "@.github/workflows/security-scan.yml",
       "@.github/workflows/unified-pipeline.yml",
       "@.pre-commit-config.yaml",
@@ -444,9 +444,9 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2005,
-    "unreachable": 1,
-    "reachable_pct": 100.0
+    "reachable": 2012,
+    "unreachable": 3,
+    "reachable_pct": 99.9
   },
   "cycles": {
     "count": 16,
@@ -794,6 +794,9 @@
     "core.api.routes.websocket_hitl",
     "core.api.routes.workspace_feature_routes",
     "core.api_key_vault",
+    "core.browser_compat_store",
+    "core.browser_session_catalog",
+    "core.browser_session_vault",
     "core.cache.intelligent_cache_bridge",
     "core.cache.query_cache",
     "core.circles.execution",
@@ -829,6 +832,7 @@
     "core.execution_adapters",
     "core.external_agents.control.policy_engine",
     "core.factual_verifier",
+    "core.failure_fingerprint",
     "core.firebase_auth",
     "core.governance.eu_ai_act",
     "core.health.issue_filer",
@@ -869,6 +873,7 @@
     "core.plugins.capability_resolver",
     "core.plugins.security_scanner",
     "core.pyerrorfix.__main__",
+    "core.request_context",
     "core.resilience.auto_remediation",
     "core.resilience.predictive_circuit_breaker",
     "core.sandbox.file_isolation_gate",
@@ -966,6 +971,8 @@
     "core.ws.command_center"
   ],
   "unreachable_modules": [
+    "scripts.ci.ci_failure_triage",
+    "scripts.ci.pr_ci_dispatch",
     "scripts.tower.work_queue_query_reference"
   ]
 }
