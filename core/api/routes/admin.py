@@ -1019,7 +1019,8 @@ async def list_automation_executions(
         logger.error(f"❌ automation executions list failed: {e}")
         return {
             "status": "error",
-            "message": f"Could not retrieve execution history: {e}",
+            # বাংলা (CodeQL stack-trace-exposure): message-এ শ্রেণি-নাম; বিস্তারিত logger.error-এ।
+            "message": f"Could not retrieve execution history ({type(e).__name__})",
             "total": 0,
             "executions": [],
         }
