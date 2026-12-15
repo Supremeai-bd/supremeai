@@ -61,11 +61,25 @@ def test_memory_vault_roundtrip_through_legacy_path(tmp_path, monkeypatch):
     assert canonical.get_from_memory("prompt", user_id="tenant-a") == "solution"
 
 
-def test_memory_vault_base_dir_stays_repo_root(monkeypatch):
-    if os.getenv("SUPREMEAI_BASE_DIR"):
-        pytest.skip("explicit environment override in use")
-    module = importlib.import_module("core.knowledge.memory_vault")
-    assert Path(module.BASE_DIR).resolve() == ROOT
+@pytest.mark.parametrize("override", [False, True])
+def test_memory_vault_base_dir_stays_repo_root_or_respects_override(tmp_path, override):
+    # Import-time configuration must be tested in a fresh process, regardless of
+    # the runner's environment, without writing to the real repository or vault.
+    import subprocess
+    import sys
+
+    env = os.environ.copy()
+    env.pop("SUPREMEAI_BASE_DIR", None)
+    env.pop("SUPREMEAI_MEMORY_FILE_PATH", None)
+    env["SUPREMEAI_DATA_DIR"] = str(tmp_path / "data")
+    expected = tmp_path / "explicit-base" if override else ROOT
+    if override:
+        env["SUPREMEAI_BASE_DIR"] = str(expected)
+    result = subprocess.run(
+        [sys.executable, "-c", "from core.knowledge.memory_vault import BASE_DIR; print(BASE_DIR)"],
+        cwd=ROOT, env=env, capture_output=True, text=True, timeout=30, check=True,
+    )
+    assert Path(result.stdout.strip().splitlines()[-1]).resolve() == expected.resolve()
 
 
 def test_task_policy_keeps_manual_finance_guard():
