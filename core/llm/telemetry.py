@@ -76,7 +76,7 @@ def _error_fingerprint(exc: BaseException | None) -> str:
     if exc is None:
         return ""
     try:
-        from core.failure_fingerprint import make_fingerprint
+        from core.errors.fingerprint import make_fingerprint
 
         return make_fingerprint(exc)
     except Exception:
