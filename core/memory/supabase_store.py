@@ -231,7 +231,7 @@ class SupabaseStore(SQLiteMemoryStore):
 
         self._stats["embeddings_generated"] += 1
         try:
-            from core.embeddings import embed_for_pgvector
+            from core.knowledge.embeddings import embed_for_pgvector
 
             # 384 = exact ai_memory.embedding schema dimension (issue #442)
             return embed_for_pgvector(text, pg_dim=384)

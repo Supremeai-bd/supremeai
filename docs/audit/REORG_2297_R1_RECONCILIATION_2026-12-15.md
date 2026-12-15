@@ -143,3 +143,9 @@ AST scan-এ (absolute `core.<mod>` + relative `level > 0`; `prod` = non-test, n
   - **সরানো (৩টি, thin `sys.modules` alias সহ):** `core/code_indexer.py`, `core/markdown_indexer.py`, `core/context_synthesizer.py` → `core/knowledge/*.py`। সব ২টি production caller ও ২টি test caller canonical পথে হালনাগাদ। চুক্তি টেস্ট: [`tests/ops/test_knowledge_indexing_relocation.py`](../../tests/ops/test_knowledge_indexing_relocation.py)।
   - **পুনঃশ্রেণিবিন্যাস (সরানো হয়নি):** `core/memory_manager.py` হলো `FreeTierMemoryManager` (Render 512MB `psutil`/`gc` RAM গার্ড — knowledge/RAG মেমোরি নয়, `test_memory_ownership_1093.py:8`)। তাই এটিকে `core/knowledge/`-এ না সরিয়ে monitoring/health পর্যালোচনা বা R4-এর জন্য রাখা হয়েছে।
   - **R3 Batch 1b (পরবর্তী PR):** `core/unified_memory.py` ও `core/embeddings.py` (563L > 450L `new_code_budget_guard` সীমা; `_STOPWORDS` টেবিলটি আলাদা `core/knowledge/_embedding_stopwords.py`-এ ভাগ করে ও সংশ্লিষ্ট caller-সহ পরবর্তী ব্যাচে সরানো হবে)।
+
+## ১১. PR `#2343` মার্জ ও R3 Batch 1b (2026-12-15)
+
+- **PR `#2343`:** `c016890090265a87e90d48a89c576584b45cd4a4` (R3 Batch 1a মার্জ)।
+- **R3 Batch 1b (`cluster-knowledge-indexing` সম্পন্ন):** `core/unified_memory.py` → `core/knowledge/unified_memory.py` (291L, `store_long_term_memory` → `_store_long_term_with_summary` ডেলিগেশন) এবং `core/embeddings.py` → `core/knowledge/embeddings.py` (393L) + `core/knowledge/_embedding_stopwords.py` (21L, 157 stopword, `embeddings._STOPWORDS` হিসেবে re-export)।
+- **Alias ও Caller:** ৬-লাইনের `sys.modules` shim বহাল (`33 → 35`, `DEC-4` উইন্ডো পর্যন্ত)। ১৪ prod, ৭ test ও ৩ script/guard (`check_gateway_bypass.py:54` সহ) caller `core.knowledge.*`-এ হালনাগাদ; [`test_knowledge_indexing_relocation.py`](../../tests/ops/test_knowledge_indexing_relocation.py) সম্প্রসারিত। `core/memory_manager.py` ও `silent_errors_baseline.json` অপরিবর্তিত; ৫টি `DEC-6` অবশিষ্ট ব্রাঞ্চ অপরিবর্তিত।
