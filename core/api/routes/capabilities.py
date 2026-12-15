@@ -6,8 +6,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.dependencies import get_current_user_token
-from core.capability_discovery import discover_capabilities
-from core.capability_gateway import HEALTH_CAPABILITY, execute_capability
+from core.routing.capability_discovery import discover_capabilities
+from core.routing.capability_gateway import HEALTH_CAPABILITY, execute_capability
 
 router = APIRouter(prefix="/api/v1/capabilities", tags=["capabilities"])
 

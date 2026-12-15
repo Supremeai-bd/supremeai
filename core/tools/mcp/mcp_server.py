@@ -516,7 +516,7 @@ async def handle_call_tool(name: str, arguments: dict | None) -> list[types.Text
 
         elif name == "agent_send":
             # MCP Tower gap-3 (#927): একটি mailbox বার্তা পাঠাও (direct/role/topic)।
-            from core.agent_mailbox import get_agent_mailbox
+            from core.agents.runtime.agent_mailbox import get_agent_mailbox
 
             _mailbox = await get_agent_mailbox()
             msg = await _mailbox.send(
@@ -533,7 +533,7 @@ async def handle_call_tool(name: str, arguments: dict | None) -> list[types.Text
 
         elif name == "agent_inbox":
             # MCP Tower gap-3 (#927): pull-based inbox poll (direct + broadcast)।
-            from core.agent_mailbox import get_agent_mailbox
+            from core.agents.runtime.agent_mailbox import get_agent_mailbox
 
             _mailbox = await get_agent_mailbox()
             messages = await _mailbox.inbox(
@@ -553,7 +553,7 @@ async def handle_call_tool(name: str, arguments: dict | None) -> list[types.Text
 
         elif name == "agent_ack":
             # MCP Tower gap-3 (#927): বার্তা ack (idempotent; cross-tenant → error)।
-            from core.agent_mailbox import get_agent_mailbox
+            from core.agents.runtime.agent_mailbox import get_agent_mailbox
 
             _mailbox = await get_agent_mailbox()
             msg = await _mailbox.ack(
@@ -565,7 +565,7 @@ async def handle_call_tool(name: str, arguments: dict | None) -> list[types.Text
 
         elif name == "topic_subscribe":
             # MCP Tower gap-3 (#927): topic pub/sub subscription (idempotent union)।
-            from core.agent_mailbox import get_agent_mailbox
+            from core.agents.runtime.agent_mailbox import get_agent_mailbox
 
             _mailbox = await get_agent_mailbox()
             topics = await _mailbox.subscribe(

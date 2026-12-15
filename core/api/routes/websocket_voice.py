@@ -132,7 +132,7 @@ def _voice_agent_loop():
     reasoning orchestrator and LLM gateway; a broken voice deployment must
     still answer honestly instead of dying at import time.
     """
-    from core.agent_chat_loop import AgentChatLoop
+    from core.agents.runtime.agent_chat_loop import AgentChatLoop
 
     return AgentChatLoop()
 
