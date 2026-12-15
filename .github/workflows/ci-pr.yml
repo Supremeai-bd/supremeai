@@ -133,7 +133,7 @@ jobs:
           echo "sha=$(git rev-parse "origin/${{ github.event.pull_request.base.ref }}")" >> "$GITHUB_OUTPUT"
       - name: Restore duplicate-guard baseline cache
         id: dup-cache
-        uses: actions/cache/restore@caa296126883cff596d87d8935824f9db880ef25 # v5
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ runner.temp }}/jscpd-baseline
           key: jscpd-baseline-v1-${{ steps.dup-base.outputs.sha }}-${{ hashFiles('scripts/ci/detect_new_duplicates.py', 'scripts/ci/jscpd_baseline_cache.py', 'scripts/ci/mirror_registry.json') }}
@@ -149,7 +149,7 @@ jobs:
           exit "$rc"
       - name: Save duplicate-guard baseline cache
         if: ${{ !cancelled() && steps.dup-cache.outputs.cache-hit != 'true' && steps.dup-guard.outputs.stored == 'true' }}
-        uses: actions/cache/save@caa296126883cff596d87d8935824f9db880ef25 # v5
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ runner.temp }}/jscpd-baseline
           key: ${{ steps.dup-cache.outputs.cache-primary-key }}
