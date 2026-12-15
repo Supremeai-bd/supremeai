@@ -7,7 +7,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 from core.monitoring.logging_config import logger
-from core.request_context import get_correlation_id
+from core.monitoring.http_request_context import get_correlation_id
 from pydantic import BaseModel
 
 from admin.god import AdminGodLayer  # Your existing god.py
@@ -1019,8 +1019,9 @@ async def list_automation_executions(
         logger.error(f"❌ automation executions list failed: {e}")
         return {
             "status": "error",
-            # বাংলা (CodeQL stack-trace-exposure): message-এ শ্রেণি-নাম; বিস্তারিত logger.error-এ।
-            "message": f"Could not retrieve execution history ({type(e).__name__})",
+            # বাংলা: ক্লায়েন্টে কখনো exception text ফেরত — stack/DB detail ফাঁস
+            # (CodeQL py/stack-trace-exposure)। বিস্তারিত শুধু server log-এ।
+            "message": "Could not retrieve execution history",
             "total": 0,
             "executions": [],
         }
