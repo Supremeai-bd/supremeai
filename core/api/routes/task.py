@@ -23,7 +23,7 @@ from api.dependencies import get_current_user_token
 # core.intent_router re-exports it for backwards compat.
 from core.intent_router import PromptAction
 from core.monitoring.logging_config import logger
-from core.prompt_handler import format_unified_chat_prompt
+from core.llm.prompt_utils import format_unified_chat_prompt
 
 router = APIRouter(dependencies=[Depends(get_current_user_token)])
 
@@ -456,7 +456,7 @@ async def task_stream():
 
 @router.post("/api/chat/prompt-action")
 async def prompt_action(req: ActionStreamRequest):
-    from core.intent import IntentClassifier
+    from core.llm.intent_classification import IntentClassifier
     from core.intent_router_v2 import intent_router_v2
 
     # R1 FIX: LLM-based intent router (async) with regex fallback

@@ -1,3 +1,4 @@
+import { getJobLogPage, MAX_LOG_PAGE_BYTES, MAX_LOG_SCAN_BYTES } from "../adapters/github/job_logs.js";
 import { wakeIssueLifecycle } from "../lib/issue_lifecycle.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
@@ -190,6 +191,35 @@ const targetEchoSearchSchema = {
 };
 
 export async function registerGitHubTools(server: McpServer): Promise<void> {
+  server.registerTool(
+    "github.get_job_log_page",
+    {
+      description: "Read a completed Actions job log in UTF-8 byte pages. Obtain runId and jobId from failed logs. Repeat with nextOffset; hasMore plus scanLimitReached signals the 16 MiB scan limit. Each page re-downloads preceding bytes. GitHub Actions log permission is required.",
+      annotations: { readOnlyHint: true, idempotentHint: true },
+      inputSchema: {
+        repo: z.string().optional().describe("Repository name" + repoDefaultNote()),
+        accountId: z.string().optional(),
+        runId: z.string().regex(/^[1-9][0-9]{0,15}$/),
+        jobId: z.string().regex(/^[1-9][0-9]{0,15}$/),
+        offset: z.number().int().min(0).max(MAX_LOG_SCAN_BYTES - 1).optional().describe("UTF-8 byte offset; use previous nextOffset"),
+        limit: z.number().int().min(4).max(MAX_LOG_PAGE_BYTES).optional().describe("Maximum page bytes, default 4096"),
+      },
+      outputSchema: targetEchoSchema,
+    },
+    async ({ repo, accountId, runId, jobId, offset, limit }: { repo?: string; accountId?: string; runId: string; jobId: string; offset?: number; limit?: number }) => {
+      const target = repo || accountId || "github-primary";
+      const targetUrl = repoUrlFor(accountId, repo);
+      const deny = assertRepoReadAccess("github.get_job_log_page", target, targetUrl);
+      if (deny) return { isError: true, content: [{ type: "text", text: deny }] };
+      try {
+        const page = await getJobLogPage(target, runId, jobId, offset ?? 0, limit ?? 4096);
+        return { content: [{ type: "text", text: JSON.stringify(page) }], structuredContent: describeTarget(targetUrl) };
+      } catch (err) {
+        return { isError: true, content: [{ type: "text", text: `Error: ${(err as Error).message}` }] };
+      }
+    },
+  );
+
   // ── Unified GitHub Actions Tool ──
   // R66 option A (radar): every github_* result echoes its resolved target —
   // targetRepo/targetUrl ride in structuredContent (schema-required), the

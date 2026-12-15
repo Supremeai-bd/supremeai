@@ -111,7 +111,7 @@ class ConversationsMixin:
 
         # ১) Supervised agents (in-process, সরাসরি সত্য-উৎস)
         try:
-            from core.agent_supervisor import agent_supervisor
+            from core.agents.runtime.agent_supervisor import agent_supervisor
 
             health = agent_supervisor.get_health() or {}
             if health and "error" not in health:

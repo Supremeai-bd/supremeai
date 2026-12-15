@@ -4,15 +4,15 @@
     "adaptive_engine": 76,
     "admin": 3,
     "agents": 21,
-    "api": 456,
+    "api": 455,
     "brain": 79,
     "database": 123,
     "memory": 17,
     "middleware": 27,
-    "models": 108,
-    "monitoring": 6,
+    "models": 107,
+    "monitoring": 5,
     "security": 6,
-    "services": 85,
+    "services": 84,
     "tools": 75,
     "utils": 30
   },
@@ -72,9 +72,6 @@
     },
     "core/adaptive_engine/source_governance.py": {
       "adaptive_engine": 1
-    },
-    "core/agent_factory.py": {
-      "models": 1
     },
     "core/agents/churn_prophet.py": {
       "agents": 1
@@ -719,9 +716,6 @@
     "core/cache/semantic_cache.py": {
       "adaptive_engine": 1
     },
-    "core/capability_gateway.py": {
-      "api": 1
-    },
     "core/circles/centers/admin_center.py": {
       "models": 2
     },
@@ -745,9 +739,6 @@
     },
     "core/database/supabase_client.py": {
       "database": 1
-    },
-    "core/decision_engine.py": {
-      "monitoring": 1
     },
     "core/ecosystem/__init__.py": {
       "adaptive_engine": 10
@@ -794,9 +785,6 @@
     "core/kernel/audit_chain.py": {
       "database": 1,
       "models": 1
-    },
-    "core/knowledge_facade.py": {
-      "services": 1
     },
     "core/learning/decision_store.py": {
       "database": 1,
@@ -1777,7 +1765,6 @@
     "core/api/routes/webhooks_ai.py": 1,
     "core/api/routes/websocket_voice.py": 1,
     "core/automation/execution_recorder.py": 3,
-    "core/decision_engine.py": 2,
     "core/engine/vector_db.py": 2,
     "core/factual_verifier.py": 1,
     "core/feature_flag_service.py": 1,
