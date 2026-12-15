@@ -235,7 +235,8 @@ async def get_evolution_metrics(admin: dict = Depends(require_admin_token)):
         return payload
     except Exception as exc:
         logger.debug(f"evolution metrics degraded: {exc}")
-        payload["error"] = str(exc)[:200]
+        # বাংলা (CodeQL stack-trace-exposure): payload-এ শ্রেণি-নাম; বিস্তারিত logger-এ।
+        payload["error"] = type(exc).__name__
         return payload
 
 
