@@ -208,6 +208,7 @@ APPROVED_SUBTREES = {
         "ecosystem_scout",
         "analyze_coverage.py",
         "integrations",
+        "knowledge",  # #2297 DEC-1: tracked on main; 0 Layer-1/2 violations
         "llm",
         "models",
         "orchestration",
