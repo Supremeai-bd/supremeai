@@ -296,15 +296,11 @@ jobs:
             dependencies:
               - 'core/requirements.*'
               - 'gateway/requirements.*'
-              - '.github/workflows/unified-pipeline.yml'
-              - '.github/workflows/ci-pr.yml'
             browser-lock:
               - 'browser/cloudflare-worker/package*.json'
               - 'browser/cloudflare-worker/src/**'
               - 'browser/cloudflare-worker/test/**'
               - 'browser/cloudflare-worker/wrangler.toml'
-              - '.github/workflows/unified-pipeline.yml'
-              - '.github/workflows/ci-pr.yml'
       - name: Verify Python runtime lock coverage (without upgrades)
         if: steps.runtime-locks.outputs.dependencies == 'true'
         run: |

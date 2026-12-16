@@ -121,6 +121,14 @@ def test_preflight_and_ci_share_scanner(monkeypatch):
     assert "fast-gate" not in ci_pr
 
 
+def test_runtime_lock_checks_are_scoped_to_dependency_manifests():
+    jobs = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
+    step = next(s for s in jobs["checks"]["steps"] if s.get("id") == "runtime-locks")
+    filters = yaml.safe_load(step["with"]["filters"])
+    assert filters["dependencies"] == ["core/requirements.*", "gateway/requirements.*"]
+    assert all(".github/workflows/" not in path for paths in filters.values() for path in paths)
+
+
 @pytest.mark.parametrize("mode", ["changed", "docs", "diff-error", "invalid-base"])
 def test_ci_cli_uses_exact_base_and_fails_closed(monkeypatch, tmp_path, mode):
     import sys
