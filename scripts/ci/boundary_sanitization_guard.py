@@ -166,6 +166,7 @@ APPROVED_SUBTREES = {
         "observability",
         "messaging",
         "security",
+        "mcp_runtime",
         "database",
         "agents",
         "api",

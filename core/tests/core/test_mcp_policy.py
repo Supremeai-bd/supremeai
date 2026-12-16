@@ -19,7 +19,7 @@ from pathlib import Path
 TEST_FILE = Path(__file__).resolve()
 CORE_DIR = TEST_FILE.parents[2]
 POLICY_PATH = CORE_DIR / "mcp_policy.py"
-AUDIT_PATH = CORE_DIR / "mcp_audit.py"
+AUDIT_PATH = CORE_DIR / "mcp_runtime" / "mcp_audit.py"
 
 
 def _load_policy_module():

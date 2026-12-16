@@ -19,6 +19,9 @@ BATCH_3_EXPORTS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ),
     ("ip_blocklist_manager", "core.security", ("IPBlocklistManager", "RulesMutator")),
     ("upload_validator", "core.security", ("MAX_UPLOAD_BYTES", "validate_upload")),
+    ("mcp_allowlist", "core.mcp_runtime", ("MCPAllowlist", "get_mcp_servers")),
+    ("mcp_audit", "core.mcp_runtime", ("MCPAuditEntry", "audit_tool_call", "get_audit_logger")),
+    ("mcp_client", "core.mcp_runtime", ("MCPRegistryClient", "ControlTowerClient", "control_tower")),
 )
 
 DEFERRED_ROOT_MODULES: tuple[str, ...] = (
@@ -55,3 +58,5 @@ def test_deferred_bootstrap_and_stub_modules_remain_at_core_root():
     # ৩টি stdlib-only primitive এবং ০-caller firebase_auth stub ইচ্ছাকৃতভাবে রুটে রাখা আছে।
     for rel in DEFERRED_ROOT_MODULES:
         assert (REPO_ROOT / rel).is_file(), rel
+    # core/Dockerfile sets WORKDIR=/app to core/; core/mcp/ would shadow PyPI mcp==1.30.0.
+    assert not (REPO_ROOT / "core" / "mcp").exists()

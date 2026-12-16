@@ -9,8 +9,8 @@
   "pinned_base": {
     "repository": "Supremeai-bd/supremeai",
     "ref": "refs/heads/main",
-    "sha": "60193b1eeff2d42e267fed331bd1a6732540555d",
-    "previous_snapshot_sha": "cbbc1fdc6bb70cde51c43f86bdf763a0f5d33aff",
+    "sha": "0d1794ab19434241378ed79efe06ec04eb1f8493",
+    "previous_snapshot_sha": "60193b1eeff2d42e267fed331bd1a6732540555d",
     "open_prs_at_snapshot": 0,
     "public_repo": "out_of_scope_per_roadmap"
   },
@@ -49,10 +49,10 @@
   "core_root_py_partition": {
     "total_tracked": 140,
     "module_layout_guard_flat": 138,
-    "sys_modules_aliases": 46,
+    "sys_modules_aliases": 49,
     "reexport_or_entrypoint_facades": 11,
     "special_init_conftest_version": 3,
-    "non_facade_implementations": 80
+    "non_facade_implementations": 77
   },
   "merged_2297_prs": [
     {
@@ -144,6 +144,12 @@
       "sha": "60193b1eeff2d42e267fed331bd1a6732540555d",
       "files": 13,
       "scope": "Phase R3 Batch 2c-ii: relocate kaggle_orchestrator (+ deduped _kaggle_kernel_template) to core/routing/, completes R3 Batch 2"
+    },
+    {
+      "pr": 2355,
+      "sha": "0d1794ab19434241378ed79efe06ec04eb1f8493",
+      "files": 27,
+      "scope": "Phase R3 Batch 3a: relocate api_key_vault/ast_security_scanner/ip_blocklist_manager/upload_validator to core/security/, clears DEC-1 root targets"
     }
   ],
   "regression_risk_catalog": {
@@ -298,10 +304,13 @@
     {"legacy": "core/task_router.py", "canonical": "core/routing/task_router.py", "kind": "sys_modules_alias", "merged_in": "#2350", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim", "note": "Models/constants split to core/routing/_task_router_models.py to stay <=450L."},
     {"legacy": "core/multi_platform_orchestrator.py", "canonical": "core/routing/multi_platform_orchestrator.py", "kind": "sys_modules_alias", "merged_in": "#2352", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
     {"legacy": "core/kaggle_orchestrator.py", "canonical": "core/routing/kaggle_orchestrator.py", "kind": "sys_modules_alias", "merged_in": "#2353", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim", "note": "Kernel template split to core/routing/_kaggle_kernel_template.py to stay <=450L."},
-    {"legacy": "core/api_key_vault.py", "canonical": "core/security/api_key_vault.py", "kind": "sys_modules_alias", "merged_in": "r3-3a-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
-    {"legacy": "core/ast_security_scanner.py", "canonical": "core/security/ast_security_scanner.py", "kind": "sys_modules_alias", "merged_in": "r3-3a-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
-    {"legacy": "core/ip_blocklist_manager.py", "canonical": "core/security/ip_blocklist_manager.py", "kind": "sys_modules_alias", "merged_in": "r3-3a-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
-    {"legacy": "core/upload_validator.py", "canonical": "core/security/upload_validator.py", "kind": "sys_modules_alias", "merged_in": "r3-3a-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/api_key_vault.py", "canonical": "core/security/api_key_vault.py", "kind": "sys_modules_alias", "merged_in": "#2355", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/ast_security_scanner.py", "canonical": "core/security/ast_security_scanner.py", "kind": "sys_modules_alias", "merged_in": "#2355", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/ip_blocklist_manager.py", "canonical": "core/security/ip_blocklist_manager.py", "kind": "sys_modules_alias", "merged_in": "#2355", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/upload_validator.py", "canonical": "core/security/upload_validator.py", "kind": "sys_modules_alias", "merged_in": "#2355", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/mcp_allowlist.py", "canonical": "core/mcp_runtime/mcp_allowlist.py", "kind": "sys_modules_alias", "merged_in": "r3-3b-i-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/mcp_audit.py", "canonical": "core/mcp_runtime/mcp_audit.py", "kind": "sys_modules_alias", "merged_in": "r3-3b-i-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/mcp_client.py", "canonical": "core/mcp_runtime/mcp_client.py", "kind": "sys_modules_alias", "merged_in": "r3-3b-i-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
     {"legacy": "core/language_router.py", "canonical": "core/llm/language_selection.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 4, 0], "boundary": "approved", "disposition": "compatibility_shim"},
     {"legacy": "core/prompt_handler.py", "canonical": "core/llm/prompt_utils.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [2, 3, 0], "boundary": "approved", "disposition": "compatibility_shim", "prod_callers": ["core/llm/llm_gateway/__init__.py", "core/llm/llm_gateway/completion.py"]},
     {"legacy": "core/sentinel_agent.py", "canonical": "core/agents/runtime/sentinel_agent.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 2, 0], "boundary": "approved", "disposition": "compatibility_shim"},
@@ -362,14 +371,12 @@
       "owner_role": "Security & MCP owners (mandatory security review)",
       "proposed_target": "core/security/ and core/mcp_runtime/",
       "disposition": "canonicalize",
-      "approval_state": "in_progress_r3_3a",
-      "note": "core/mcp_runtime/ used instead of core/mcp/ to avoid shadowing PyPI mcp==1.30.0 (core/Dockerfile sets WORKDIR=/app to core/). 4 security modules moved in R3-3a; secret_utils/secret_policy/url_policy/firebase_auth deferred at root due to eager core.security.__init__.",
+      "approval_state": "in_progress_r3_3b_i",
+      "note": "core/mcp_runtime/ used instead of core/mcp/ to avoid shadowing PyPI mcp==1.30.0 (core/Dockerfile sets WORKDIR=/app to core/). 4 security modules moved in R3-3a (#2355); 3 MCP runtime modules moved in R3-3b-i; mcp_policy/schema scheduled for PR 6 (R3-3b-ii); 4 bootstrap/stub modules deferred at root due to eager core.security.__init__.",
       "completed_in_r3_3a": ["core/api_key_vault.py", "core/ast_security_scanner.py", "core/ip_blocklist_manager.py", "core/upload_validator.py"],
+      "completed_in_r3_3b_i": ["core/mcp_allowlist.py", "core/mcp_audit.py", "core/mcp_client.py"],
       "candidates": {
         "core/firebase_auth.py": [0, 0, 0, 0],
-        "core/mcp_allowlist.py": [1, 1, 0, 0],
-        "core/mcp_audit.py": [5, 2, 0, 0],
-        "core/mcp_client.py": [4, 2, 0, 1],
         "core/mcp_policy.py": [4, 4, 1, 1],
         "core/mcp_policy_schema_generated.py": [1, 0, 0, 0],
         "core/secret_policy.py": [2, 1, 0, 0],
@@ -447,7 +454,7 @@
   "boundary_guard_findings": {
     "flagged_relocated_surfaces": ["core/errors/", "core/deployment/", "core/health/", "core/policy/", "tooling/"],
     "flagged_root_targets": [],
-    "clean_relocated_surfaces": ["core/agents/runtime/", "core/database/", "core/knowledge/", "core/llm/", "core/monitoring/", "core/routing/", "core/security/", "core/tools/browser/"],
+    "clean_relocated_surfaces": ["core/agents/runtime/", "core/database/", "core/knowledge/", "core/llm/", "core/mcp_runtime/", "core/monitoring/", "core/routing/", "core/security/", "core/tools/browser/"],
     "note": "Already tracked on main, but boundary_sanitization_guard.py requires explicit owner/security PR review before expanding APPROVED_* allowlists."
   },
   "baseline_checks": {

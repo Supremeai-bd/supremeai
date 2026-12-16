@@ -16,7 +16,7 @@ Dependencies:
 - `typing.Any`: For flexible type hinting.
 - `loguru`: For comprehensive and structured logging throughout the skill management process.
 - `core.llm.llm_gateway`: Provides an interface for interacting with Large Language Models for skill synthesis.
-- `core.mcp_client.MCPRegistryClient`: Facilitates communication with the Multi-Agent Communication Protocol registry for skill discovery.
+- `core.mcp_runtime.mcp_client.MCPRegistryClient`: Facilitates communication with the Multi-Agent Communication Protocol registry for skill discovery.
 - `core.skills.base.BaseSkill`: The foundational abstract base class for all skills managed by this system.
 - `tools.mcp.mcp_supabase`: Used for querying and retrieving skill definitions from a Supabase database."""
 
@@ -41,7 +41,7 @@ def _get_llm_gateway():
     return get_llm_gateway()
 
 
-from core.mcp_client import MCPRegistryClient
+from core.mcp_runtime.mcp_client import MCPRegistryClient
 from core.skills.base import BaseSkill
 from core.tools.code.fuzz_sandbox import SecurityError, run_sandbox_ast_check
 

@@ -14,7 +14,7 @@ import subprocess
 import time
 from typing import Any
 
-from core.mcp_allowlist import MCPAllowlist, get_mcp_servers
+from core.mcp_runtime.mcp_allowlist import MCPAllowlist, get_mcp_servers
 from core.monitoring.logging_config import logger
 
 DEFAULT_TIMEOUT = 30

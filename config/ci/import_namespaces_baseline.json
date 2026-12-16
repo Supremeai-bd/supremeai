@@ -6,7 +6,7 @@
     "agents": 21,
     "api": 455,
     "brain": 79,
-    "database": 123,
+    "database": 121,
     "memory": 17,
     "middleware": 27,
     "models": 107,
@@ -798,9 +798,6 @@
     },
     "core/localization/voice_didi.py": {
       "brain": 1
-    },
-    "core/mcp_audit.py": {
-      "database": 2
     },
     "core/memory/checkpoint_resume.py": {
       "tools": 1
@@ -1772,7 +1769,6 @@
     "core/i18n/language_directive.py": 1,
     "core/localization/bhasha_bot.py": 1,
     "core/localization/voice_didi.py": 1,
-    "core/mcp_audit.py": 2,
     "core/memory/checkpoint_resume.py": 1,
     "core/memory/context_tiers.py": 1,
     "core/memory/mcp_server.py": 5,
