@@ -36,7 +36,7 @@
     "file_count": 2,
     "files": [
       "core/configuration/config_classification.py",
-      "core/mcp_allowlist.py"
+      "core/mcp_runtime/mcp_allowlist.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -297,7 +297,7 @@
     "file_count": 2,
     "files": [
       "core/configuration/config_classification.py",
-      "core/mcp_allowlist.py"
+      "core/mcp_runtime/mcp_allowlist.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -432,7 +432,7 @@
     "file_count": 2,
     "files": [
       "core/configuration/config_classification.py",
-      "core/mcp_allowlist.py"
+      "core/mcp_runtime/mcp_allowlist.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -457,7 +457,7 @@
     "file_count": 2,
     "files": [
       "core/configuration/config_classification.py",
-      "core/mcp_allowlist.py"
+      "core/mcp_runtime/mcp_allowlist.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -878,7 +878,7 @@
     "canonical": "GITHUB_PERSONAL_ACCESS_TOKEN",
     "file_count": 3,
     "files": [
-      "core/mcp_allowlist.py",
+      "core/mcp_runtime/mcp_allowlist.py",
       "infrastructure/mcp-control-plane/mcp_config.remote.json",
       "mcp.json"
     ],
@@ -1618,7 +1618,7 @@
     "files": [
       ".env.example",
       "core/configuration/config_classification.py",
-      "core/mcp_allowlist.py"
+      "core/mcp_runtime/mcp_allowlist.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -1723,7 +1723,7 @@
     "file_count": 2,
     "files": [
       "core/configuration/config_classification.py",
-      "core/mcp_allowlist.py"
+      "core/mcp_runtime/mcp_allowlist.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -1759,7 +1759,7 @@
     "file_count": 2,
     "files": [
       "core/configuration/config_classification.py",
-      "core/mcp_allowlist.py"
+      "core/mcp_runtime/mcp_allowlist.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2412,7 +2412,7 @@
     "file_count": 2,
     "files": [
       "core/configuration/config_classification.py",
-      "core/mcp_allowlist.py"
+      "core/mcp_runtime/mcp_allowlist.py"
     ],
     "in_vault": true,
     "is_alias": false,

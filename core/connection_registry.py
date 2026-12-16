@@ -14,7 +14,7 @@ from urllib.request import urlopen
 from pydantic import BaseModel, Field, HttpUrl
 
 from adaptive_engine._store import get_conn, jdump, jload
-from core.mcp_audit import MCPAuditEntry, get_audit_logger
+from core.mcp_runtime.mcp_audit import MCPAuditEntry, get_audit_logger
 from core.plugins.mcp_security import MCPSecurityGuard
 
 
