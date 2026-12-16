@@ -11,7 +11,6 @@ Provides persistent storage for:
 from __future__ import annotations
 
 import hashlib
-import hmac
 import json
 import logging
 import os
@@ -26,10 +25,22 @@ logger = logging.getLogger("supremeai.gateway.storage")
 
 import tempfile
 
+try:
+    from .password_hashing import hash_password as _scrypt_hash, needs_rehash, verify_password
+except ImportError:  # pragma: no cover - flat deploy layout
+    try:
+        from gateway.service.password_hashing import hash_password as _scrypt_hash, needs_rehash, verify_password
+    except ImportError:
+        from service.password_hashing import hash_password as _scrypt_hash, needs_rehash, verify_password
+
 _DATA_DIR = os.getenv("SUPREMEAI_DATA_DIR", "").strip() or os.path.join(tempfile.gettempdir(), "supremeai_data")
 
-os.makedirs(_DATA_DIR, exist_ok=True)
+# Resolved at import from the environment only; directory creation and schema
+# initialization are lazy (first connection / explicit init_db) so importing
+# this module has no filesystem side effects.
 _DB_PATH = os.getenv("SUPREMEAI_DB_PATH", os.path.join(_DATA_DIR, "gateway_state.db")).strip()
+_INITIALIZED_PATHS: set[str] = set()
+_INIT_LOCK = threading.RLock()
 
 _MEM_FALLBACK: Dict[str, Any] = {
     "conversations": {},
@@ -48,19 +59,33 @@ _USE_MEM_FALLBACK = False
 _CONVERSATION_LOCK = threading.RLock()
 
 
+def _connect_raw(path: str):
+    """Open a SQLite connection (creating the parent directory lazily)."""
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    conn = sqlite3.connect(path, timeout=10.0)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode = WAL;")
+    conn.execute("PRAGMA synchronous = NORMAL;")
+    return conn
+
+
 @contextmanager
 def get_db():
-    """Provides a SQLite connection with WAL mode and row factory."""
+    """Provides a SQLite connection with WAL mode and row factory.
+
+    The tables are created lazily on first use of each database path, so
+    importing this module never touches the filesystem.
+    """
     if _USE_MEM_FALLBACK:
         yield None
         return
 
+    _ensure_schema_for(_DB_PATH)
     conn = None
     try:
-        conn = sqlite3.connect(_DB_PATH, timeout=10.0)
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode = WAL;")
-        conn.execute("PRAGMA synchronous = NORMAL;")
+        conn = _connect_raw(_DB_PATH)
     except Exception as exc:
         logger.warning("SQLite connection unavailable (%s); fallback depends on caller", type(exc).__name__)
         if conn is not None:
@@ -87,15 +112,8 @@ def get_db():
             logger.debug("SQLite close failed (%s)", type(cl_exc).__name__)
 
 
-def init_db() -> None:
-    """Initialize database tables for conversations, messages, and user preferences."""
-    global _USE_MEM_FALLBACK
-    try:
-        with get_db() as conn:
-            if conn is None:
-                _USE_MEM_FALLBACK = True
-                return
-            conn.execute("""
+_SCHEMA_STATEMENTS = (
+    """
             CREATE TABLE IF NOT EXISTS conversations (
                 id TEXT PRIMARY KEY,
                 user_id TEXT NOT NULL,
@@ -104,8 +122,8 @@ def init_db() -> None:
                 updated_at REAL NOT NULL,
                 metadata_json TEXT
             );
-            """)
-            conn.execute("""
+            """,
+    """
             CREATE TABLE IF NOT EXISTS messages (
                 id TEXT PRIMARY KEY,
                 conversation_id TEXT NOT NULL,
@@ -115,17 +133,17 @@ def init_db() -> None:
                 extra_json TEXT,
                 FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
             );
-            """)
-            conn.execute("""
+            """,
+    """
             CREATE TABLE IF NOT EXISTS user_preferences (
                 user_id TEXT PRIMARY KEY,
                 preferences_json TEXT NOT NULL,
                 updated_at REAL NOT NULL
             );
-            """)
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_conv_user ON conversations(user_id);")
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_msg_conv ON messages(conversation_id);")
-            conn.execute("""
+            """,
+    "CREATE INDEX IF NOT EXISTS idx_conv_user ON conversations(user_id);",
+    "CREATE INDEX IF NOT EXISTS idx_msg_conv ON messages(conversation_id);",
+    """
             CREATE TABLE IF NOT EXISTS trusted_browsers (
                 token_hash TEXT PRIMARY KEY,
                 browser_id TEXT UNIQUE NOT NULL,
@@ -137,10 +155,10 @@ def init_db() -> None:
                 last_used_at REAL,
                 revoked INTEGER NOT NULL DEFAULT 0
             );
-            """)
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_tb_expires ON trusted_browsers(expires_at);")
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_tb_uid ON trusted_browsers(uid);")
-            conn.execute("""
+            """,
+    "CREATE INDEX IF NOT EXISTS idx_tb_expires ON trusted_browsers(expires_at);",
+    "CREATE INDEX IF NOT EXISTS idx_tb_uid ON trusted_browsers(uid);",
+    """
             CREATE TABLE IF NOT EXISTS user_passkeys (
                 credential_id TEXT PRIMARY KEY,
                 user_id TEXT NOT NULL,
@@ -152,10 +170,10 @@ def init_db() -> None:
                 last_used_at REAL NOT NULL,
                 revoked INTEGER NOT NULL DEFAULT 0
             );
-            """)
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_passkeys_user ON user_passkeys(user_id);")
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_passkeys_role ON user_passkeys(role);")
-            conn.execute("""
+            """,
+    "CREATE INDEX IF NOT EXISTS idx_passkeys_user ON user_passkeys(user_id);",
+    "CREATE INDEX IF NOT EXISTS idx_passkeys_role ON user_passkeys(role);",
+    """
             CREATE TABLE IF NOT EXISTS users (
                 user_id TEXT PRIMARY KEY,
                 email TEXT UNIQUE NOT NULL,
@@ -166,9 +184,9 @@ def init_db() -> None:
                 created_at REAL NOT NULL,
                 updated_at REAL NOT NULL
             );
-            """)
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);")
-            conn.execute("""
+            """,
+    "CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);",
+    """
             CREATE TABLE IF NOT EXISTS guest_tokens (
                 token_hash TEXT PRIMARY KEY,
                 user_id TEXT NOT NULL,
@@ -176,10 +194,9 @@ def init_db() -> None:
                 expires_at REAL NOT NULL,
                 revoked INTEGER NOT NULL DEFAULT 0
             );
-            """)
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_guest_tokens_expires ON guest_tokens(expires_at);")
-
-            conn.execute("""
+            """,
+    "CREATE INDEX IF NOT EXISTS idx_guest_tokens_expires ON guest_tokens(expires_at);",
+    """
             CREATE TABLE IF NOT EXISTS user_knowledge (
                 id TEXT PRIMARY KEY,
                 user_id TEXT NOT NULL,
@@ -187,10 +204,9 @@ def init_db() -> None:
                 created_at REAL NOT NULL,
                 updated_at REAL NOT NULL
             );
-            """)
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_uk_user ON user_knowledge(user_id);")
-
-            conn.execute("""
+            """,
+    "CREATE INDEX IF NOT EXISTS idx_uk_user ON user_knowledge(user_id);",
+    """
             CREATE TABLE IF NOT EXISTS user_webhooks (
                 id TEXT PRIMARY KEY,
                 user_id TEXT NOT NULL,
@@ -198,10 +214,9 @@ def init_db() -> None:
                 created_at REAL NOT NULL,
                 updated_at REAL NOT NULL
             );
-            """)
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_uw_user ON user_webhooks(user_id);")
-
-            conn.execute("""
+            """,
+    "CREATE INDEX IF NOT EXISTS idx_uw_user ON user_webhooks(user_id);",
+    """
             CREATE TABLE IF NOT EXISTS user_api_keys (
                 id TEXT PRIMARY KEY,
                 user_id TEXT NOT NULL,
@@ -209,10 +224,9 @@ def init_db() -> None:
                 created_at REAL NOT NULL,
                 updated_at REAL NOT NULL
             );
-            """)
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_uak_user ON user_api_keys(user_id);")
-
-            conn.execute("""
+            """,
+    "CREATE INDEX IF NOT EXISTS idx_uak_user ON user_api_keys(user_id);",
+    """
             CREATE TABLE IF NOT EXISTS user_projects (
                 id TEXT PRIMARY KEY,
                 user_id TEXT NOT NULL,
@@ -220,20 +234,67 @@ def init_db() -> None:
                 created_at REAL NOT NULL,
                 updated_at REAL NOT NULL
             );
-            """)
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_up_user ON user_projects(user_id);")
-
-            conn.execute("""
+            """,
+    "CREATE INDEX IF NOT EXISTS idx_up_user ON user_projects(user_id);",
+    """
             CREATE TABLE IF NOT EXISTS app_settings (
                 key TEXT PRIMARY KEY,
                 value_json TEXT NOT NULL,
                 updated_at REAL NOT NULL
             );
-            """)
-        logger.info(f"Gateway SQLite storage initialized at {_DB_PATH}")
+            """,
+)
+
+
+def _create_schema(conn) -> None:
+    for statement in _SCHEMA_STATEMENTS:
+        conn.execute(statement)
+
+
+def _ensure_schema_for(path: str) -> None:
+    """Create the SQLite schema once per database path (lazy init)."""
+    if path in _INITIALIZED_PATHS:
+        return
+    with _INIT_LOCK:
+        if path in _INITIALIZED_PATHS:
+            return
+        conn = None
+        try:
+            conn = _connect_raw(path)
+            _create_schema(conn)
+            conn.commit()
+            _INITIALIZED_PATHS.add(path)
+            logger.info("Gateway SQLite storage initialized at %s", path)
+        except Exception as exc:
+            logger.warning("SQLite schema initialization failed (%s); fallback depends on caller", type(exc).__name__)
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception as close_exc:
+                    logger.debug("SQLite close failed (%s)", type(close_exc).__name__)
+
+
+def init_db() -> None:
+    """Initialize database tables for conversations, messages, and user preferences."""
+    global _USE_MEM_FALLBACK
+    path = _DB_PATH
+    conn = None
+    try:
+        conn = _connect_raw(path)
+        _create_schema(conn)
+        conn.commit()
+        _INITIALIZED_PATHS.add(path)
+        logger.info("Gateway SQLite storage initialized at %s", path)
     except Exception as exc:
-        logger.warning(f"Failed to initialize SQLite storage: {exc}. Using memory fallback.")
+        logger.warning("Failed to initialize SQLite storage: %s. Using memory fallback.", type(exc).__name__)
         _USE_MEM_FALLBACK = True
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception as close_exc:
+                logger.debug("SQLite close failed (%s)", type(close_exc).__name__)
 
 
 # ── Conversation & Message Persistence ───────────────────────────────────────
@@ -854,22 +915,32 @@ def revoke_user_passkey(credential_id: str, user_id: str) -> bool:
 # registrations and lost account state on restart.
 
 def _hash_password(password: str) -> str:
-    """Hash a password with a salted SHA-256 scheme (no third-party deps).
-
-    Format:  salt$hex(hash(salt:password))  — constant-time compare via hmac.
-    """
-    salt = os.urandom(16).hex()
-    digest = hashlib.sha256(f"{salt}:{password}".encode()).hexdigest()
-    return f"{salt}${digest}"
+    """Hash a password with scrypt (delegates to gateway.service.password_hashing)."""
+    return _scrypt_hash(password)
 
 
 def _verify_password_hash(password: str, stored: str) -> bool:
-    try:
-        salt, digest = stored.split("$", 1)
-    except ValueError:
-        return False
-    expected = hashlib.sha256(f"{salt}:{password}".encode()).hexdigest()
-    return hmac.compare_digest(expected, digest)
+    """Verify a stored scrypt hash or legacy salted-SHA256 hash."""
+    return verify_password(password, stored)
+
+
+def get_user_by_id(user_id: str) -> Optional[Dict[str, Any]]:
+    """Look up a registered user by stable user_id (never returns password_hash)."""
+    user_id = (user_id or "").strip()
+    if not user_id:
+        return None
+    with get_db() as conn:
+        if conn is not None:
+            cur = conn.execute(
+                "SELECT user_id, email, name, role, verified, created_at, updated_at FROM users WHERE user_id = ?;",
+                (user_id,),
+            )
+            row = cur.fetchone()
+            return dict(row) if row else None
+        user = _MEM_FALLBACK.get("users", {}).get(user_id)
+        if isinstance(user, dict):
+            return {k: v for k, v in user.items() if k != "password_hash"}
+    return None
 
 
 def get_user_by_email(email: str) -> Optional[Dict[str, Any]]:
@@ -917,23 +988,43 @@ def create_user(email: str, password: str, name: str = "", role: str = "user") -
     }
     with get_db() as conn:
         if conn is not None:
-            conn.execute(
-                "INSERT INTO users (user_id, email, password_hash, name, role, verified, created_at, updated_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
-                (
-                    record["user_id"],
-                    record["email"],
-                    record["password_hash"],
-                    record["name"],
-                    record["role"],
-                    record["verified"],
-                    record["created_at"],
-                    record["updated_at"],
-                ),
-            )
+            try:
+                conn.execute(
+                    "INSERT INTO users (user_id, email, password_hash, name, role, verified, created_at, updated_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
+                    (
+                        record["user_id"],
+                        record["email"],
+                        record["password_hash"],
+                        record["name"],
+                        record["role"],
+                        record["verified"],
+                        record["created_at"],
+                        record["updated_at"],
+                    ),
+                )
+            except sqlite3.IntegrityError as exc:
+                # Race: another request registered the same email between the
+                # lookup above and this INSERT. Map to the same ValueError contract.
+                raise ValueError("Email already registered") from exc
         else:
             _MEM_FALLBACK.setdefault("users", {})[user_id] = dict(record)
     return record
+
+
+def _upgrade_password_hash(user_id: str, password_hash: str) -> None:
+    """Persist a re-hashed password after a successful legacy login."""
+    now = time.time()
+    mem_user = _MEM_FALLBACK.get("users", {}).get(user_id)
+    if isinstance(mem_user, dict):
+        mem_user["password_hash"] = password_hash
+        mem_user["updated_at"] = now
+    with get_db() as conn:
+        if conn is not None:
+            conn.execute(
+                "UPDATE users SET password_hash = ?, updated_at = ? WHERE user_id = ?;",
+                (password_hash, now, user_id),
+            )
 
 
 def verify_user_password(email: str, password: str) -> Optional[Dict[str, Any]]:
@@ -953,6 +1044,11 @@ def verify_user_password(email: str, password: str) -> Optional[Dict[str, Any]]:
                 stored = row["password_hash"] if row else None
     if not stored or not _verify_password_hash(password, stored):
         return None
+    if needs_rehash(stored):
+        try:
+            _upgrade_password_hash(user["user_id"], _hash_password(password))
+        except Exception as exc:  # rehash is best-effort; login already verified
+            logger.warning("Password hash upgrade failed (%s)", type(exc).__name__)
     return user
 
 
@@ -1159,7 +1255,5 @@ def set_setting(key: str, value: Any) -> None:
         logger.warning(f"Error saving setting {key}: {exc}")
         _MEM_FALLBACK.setdefault("app_settings", {})[key] = value
 
-
-# Auto-run initialization on module load
-init_db()
+# Schema initialization is lazy (see get_db / init_db) — no import-time DB I/O.
 
