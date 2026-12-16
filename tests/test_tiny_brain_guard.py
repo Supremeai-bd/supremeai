@@ -603,7 +603,7 @@ def test_patch_to_files_shapes_like_github_and_rejects_binary():
     "infrastructure/mcp-control-plane/src/registry/capability.registry.ts",
     "infrastructure/mcp-control-plane/src/dynamic/tool.registry.ts",
     "infrastructure/mcp-control-plane/src/actions/executor.ts",
-    "core/agent_tool_policy.py", "core/mcp_allowlist.py", "core/tools/headless_agent_registry.py",
+    "core/agent_tool_policy.py", "core/mcp_runtime/mcp_allowlist.py", "core/mcp_allowlist.py", "core/tools/headless_agent_registry.py",
     ".github/constitution/rules.yml", ".github/constitution/exceptions.yml", "scripts/ci/generate_agents_md.py",
     ".github/scripts/constitution/gates.py",
 ])

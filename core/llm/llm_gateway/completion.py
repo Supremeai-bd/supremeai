@@ -35,11 +35,11 @@ from ...messaging.event_bus import (  # Fixed import path - using relative impor
     error_event_bus,
 )
 from ...observability.interfaces import PrivacyMode
-from ...prompt_handler import (
+from ..interfaces import ExecutionMode
+from ..prompt_utils import (
     compress_prompt_messages,
     normalize_prompt,  # Fixed import path - using relative import
 )
-from ..interfaces import ExecutionMode
 from .context import InferenceContext, context_from_legacy_user_id
 from .errors import GatewayError
 from .registry import _provider_key_pool, _resolve_litellm_target
@@ -203,7 +203,11 @@ class CompletionMixin:
         # never reordered; flag-gated; snapshot is refreshed by the
         # LearningLoopAgent (no network here). Bounded + reversible.
         try:
-            from core.learning.provider_scorer import exploration_candidate, get_adaptive_routing_enabled, score_snapshot
+            from core.learning.provider_scorer import (
+                exploration_candidate,
+                get_adaptive_routing_enabled,
+                score_snapshot,
+            )
 
             if get_adaptive_routing_enabled() and score_snapshot:
                 _explorer = exploration_candidate(score_snapshot)
