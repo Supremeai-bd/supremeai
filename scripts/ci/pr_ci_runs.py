@@ -3,8 +3,8 @@
 
 বাংলা — ধাপ ৪খ-এ `unified-pipeline.yml`-এর `pull_request` trigger নেই। PR-এর CI এখন PR branch-এ PR-mode
 `workflow_dispatch` (`pr_number` + `pr_head_sha`), যার run-name `PR CI #<n> · <head>`। আগে প্রতিটি script নিজে
-`event=pull_request` দিয়ে run খুঁজত — dispatch run তাদের চোখে অদৃশ্য হতো (wake/reuse/landing/superseded/
-verified-tree সব)। এখন সবাই এখানকার একই সংজ্ঞা নেয়:
+`event=pull_request` দিয়ে run খুঁজত — dispatch run তাদের চোখে অদৃশ্য হতো (wake/reuse/landing/superseded)।
+এখন সবাই এখানকার একই সংজ্ঞা নেয়:
 
   * `is_pr_run(run)` — পুরনো `pull_request` run (rollout ও ইতিহাস) অথবা `PR CI #` নামের dispatch run।
   * `runs_path(...)` — event filter ছাড়া query (client-side `is_pr_run` filter), তাই দুই ধরনই আসে।

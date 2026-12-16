@@ -1,7 +1,7 @@
 """PR CI run definition + Rank-1 dispatch (#2220 phase 4b) — offline fake GitHub.
 
 বাংলা: `unified-pipeline.yml`-এ `pull_request` trigger নেই; PR CI = PR branch-এ PR-mode `workflow_dispatch`, run-name
-`PR CI #<n> · <head>`। wake/reuse/landing/superseded/verified-tree সবাই `pr_ci_runs`-এর একই সংজ্ঞা নেয়।
+`PR CI #<n> · <head>`। wake/reuse/landing/superseded সবাই `pr_ci_runs`-এর একই সংজ্ঞা নেয়।
 """
 
 from __future__ import annotations

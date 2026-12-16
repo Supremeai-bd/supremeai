@@ -29264,17 +29264,6 @@
       "path": "scripts/ci/verdict_plane_gap_probe.py"
     },
     {
-      "capability_signals": [
-        "dispatch"
-      ],
-      "classification": "human_review",
-      "entrypoints": [
-        "main"
-      ],
-      "kind": "py",
-      "path": "scripts/ci/verified_tree_proof.py"
-    },
-    {
       "capability_signals": [],
       "classification": "human_review",
       "entrypoints": [

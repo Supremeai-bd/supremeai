@@ -1,20 +1,17 @@
 name: SupremeAI Unified CI/CD Pipeline
 
 # =============================================================================
-# SINGLE UNIFIED CI/CD SSOT (Zero Duplicate Runs)
-# 1. On Pull Request / Schedule:
-#    - Tier 1 Fast Safety Gates (GitHub Actions: Lint, Boundaries, Contracts <30s)
-#    - Tier 2 Focused verification (hosted for PRs, local only for trusted main)
-# 2. On Merge / Push to Main:
-#    - Detect changed service boundaries
-#    - Deploy only the required Render services
-#    - Smoke-check only authoritative configured targets
+# MAIN DEPLOY CI/CD SSOT
+# 1. PR verification is owned by ci-pr.yml (parallel tests, security, Edge, auto-merge).
+# 2. Main push: verify this exact SHA, plan changed services, deploy, smoke/attest, report.
+# 3. Nightly verification is owned by ops-maintenance.yml; housekeeping and mirror sync have
+#    independent workflows and are never prerequisites for this deploy DAG.
 # =============================================================================
 
 # Bangla (simplification, continuation of #2336): PR queue lane retired - PR CI now runs in
 # ci-pr.yml (pull_request trigger + GitHub native auto-merge). This pipeline serves trusted
-# main only: push (PR-verified tree skips gates, straight to deploy), nightly schedule, and
-# rollback/force dispatch. PR-mode dispatch (pr_number) is retired with the queue.
+# main only: every main push re-verifies its exact SHA before any deploy, plus nightly schedule
+# and explicit rollback/force dispatch. PR-mode dispatch (pr_number) is retired with the queue.
 run-name: ${{ github.event.head_commit.message || github.workflow }}
 
 on:
@@ -29,8 +26,6 @@ on:
       - '**/AGENTS.md'
       - '.github/**'
       - 'public-mirror/**'
-  repository_dispatch:
-    types: [public-main-push]
   schedule:
     - cron: "0 21 * * *" # 03:00 Asia/Dhaka (owner 2026-12-04: all schedules at BD 3 AM)
   workflow_dispatch:
@@ -156,7 +151,6 @@ jobs:
     outputs:
       execution_tier: ${{ steps.runner-check.outputs.execution_tier }}
       is_local_online: ${{ steps.runner-check.outputs.is_local_online }}
-      verified_tree: ${{ steps.verified-tree.outputs.verified_tree || 'false' }}
       # Bangla (queue retired): no PR-context outputs - this pipeline runs trusted main only
       # (PR CI is ci-pr.yml). tested_sha = this run's commit (previous non-PR semantics).
       tested_sha: ${{ github.sha }}
@@ -187,16 +181,6 @@ jobs:
           app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
           pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
           fallback_token: ${{ github.token }}
-      - name: Tier 1 — Verified-tree proof (main push skips re-verifying the tested tree)
-        id: verified-tree
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ ! -f scripts/ci/verified_tree_proof.py ]; then
-            echo 'verified_tree=false' >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          python3 scripts/ci/verified_tree_proof.py --tree "$(git rev-parse 'HEAD^{tree}')"
       - name: Check 4-Level Execution Hierarchy
         id: runner-check
         env:
@@ -210,21 +194,6 @@ jobs:
             printf 'execution_tier=github-ubuntu-render-backend\nis_local_online=false\n' >> "$GITHUB_OUTPUT"
           fi
 
-  ci-ops-sync:
-    name: "CI · Ops sync & housekeeping"
-    # বাংলা: main/nightly ops: production liveness, deployment-config SSOT drift, public endpoint sync, log cleanup — `_ci-ops-sync.yml`-এ (reusable, একই রান)।
-    # Main-only: PR has its own verification gates; ops sync/housekeeping runs post-merge/schedule.
-    needs: [resolve-execution-tier]
-    if: ${{ !cancelled() && needs.resolve-execution-tier.result == 'success' }}
-    uses: ./.github/workflows/_ci-ops-sync.yml
-    permissions:
-      contents: read
-      pull-requests: read
-      actions: write
-    with:
-      rollback_service: ${{ inputs.rollback_service || '' }}
-    secrets: inherit
-
   fatal-gate:
     # বাংলা (governance fix A, ২০২৬-১২-১২): এই সস্তা (~২-৩ মিনিট, LLM/secret ছাড়া) প্রথম ঢেউ এখন প্রতিটি PR push-এ
     # চলে — Rank-1 না হলেও। আগে WAITING PR-এ কোনো আসল check চলত না (৮৮-এর ৫৮টি skipped), syntax/budget ভুল ধরা
@@ -233,8 +202,6 @@ jobs:
     # WAITING-এর সংকেত অপরিবর্তিত: `PR Verification` skipped (queue_eligible != 'false')।
     name: "Tier 1: Cheap fatal syntax & workflow checks"
     needs: [resolve-execution-tier]
-    # বাংলা (#2220): main push-এ শুধু তখনই, যখন tree-টি PR-এ পরীক্ষিত নয় (verified-tree proof)।
-    if: github.event_name != 'push' || needs.resolve-execution-tier.outputs.verified_tree != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:
@@ -1002,10 +969,10 @@ jobs:
     # সারাংশ কেউ পড়ে না। schedule/dispatch-এ আগের মতো সবসময় (দৈনিক warning ছবি)।
     if: always() && (!cancelled() || contains(needs.*.result, 'failure')) && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && (github.event_name != 'push' || contains(needs.*.result, 'failure'))
     continue-on-error: true
-    needs: [resolve-execution-tier, ci-ops-sync, fatal-gate, fast-gate, runtime-readiness,
+    needs: [resolve-execution-tier, fatal-gate, fast-gate, runtime-readiness,
             render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback,
             render-heavy-gate-emergency, local-failure-cloud-rerun, codeql, cd-deploy, cd-rollback,
-            edge-gateway-gate, syntax-and-governance-gate, ci-mirror-sync, sle-receipt]
+            edge-gateway-gate, syntax-and-governance-gate, sle-receipt]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -1033,17 +1000,19 @@ jobs:
   # =========================================================================
   cd-deploy:
     name: "CD Deploy Mesh"
-    # বাংলা (#2220): আগে `always()` এই তিন gate-এর ফল কখনো দেখত না — লাল হলেও deploy হতো, শুধু ~১.৩ মিনিট দেরি।
-    # এখন: verified-tree push-এ gate-গুলো skipped → সাথে সাথে deploy; অপ্রমাণিত tree-তে gate চলে এবং
-    # কোনোটি লাল হলে deploy নয়। (মাপা: শেষ ১৫টি main push-এ তিনটিই ১৫/১৫ সবুজ — আজকের deploy আটকায় না।)
+    # বাংলা (fail-closed): প্রতিটি main push-এ পূর্ণ verification; deployed SHA resolver-এর একই github.sha।
+    # required gate-গুলোর প্রত্যেকটি অবশ্যই success—missing/skipped/unknown/partial result deploy আটকায়।
+    # pre-deploy ব্যর্থতায় কোনো rollback নয়; কারণ নতুন deploy হয়নি।
     needs: [resolve-execution-tier, fatal-gate, syntax-and-governance-gate, edge-gateway-gate]
     if: >-
-      always() && github.ref == 'refs/heads/main' &&
-      needs.fatal-gate.result != 'failure' && needs.syntax-and-governance-gate.result != 'failure' &&
-      needs.edge-gateway-gate.result != 'failure' &&
+      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      needs.resolve-execution-tier.result == 'success' &&
+      needs.resolve-execution-tier.outputs.tested_sha == github.sha &&
+      needs.fatal-gate.result == 'success' &&
+      needs.syntax-and-governance-gate.result == 'success' &&
+      needs.edge-gateway-gate.result == 'success' &&
       (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') &&
       (github.event_name == 'push' ||
-       (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push') ||
        (github.event_name == 'workflow_dispatch' && inputs.force_deploy == true))
     uses: ./.github/workflows/_cd-deploy.yml
     with:
@@ -1065,7 +1034,7 @@ jobs:
   edge-gateway-gate:
     needs: [resolve-execution-tier, fatal-gate]
     name: "Tier 1: Edge-Gateway TS Gate (typecheck + vitest)"
-    # বাংলা (#2220): verified-tree main push-এ fatal/guardian skip → implicit success() এই gate-ও skip করে।
+    # বাংলা: fatal-gate সফল না হলে এই required Edge check skip নয়—deploy gate-এ সেটি ব্যর্থ হিসেবেই থামবে।
     # বাংলা (recovery deadlock): recovery-mode-এ guardian-preflight skip হলেও এই job recovery-set-এ থাকলে চলবে;
     # always() ছাড়া skipped need পুরো job-কে নীরবে skip করে দেয় → hold:ci-failed কখনো ছাড়ে না।
     if: always() && !cancelled() && needs.resolve-execution-tier.result == 'success' && needs.fatal-gate.result == 'success'
@@ -1096,7 +1065,7 @@ jobs:
   syntax-and-governance-gate:
     needs: [resolve-execution-tier, fatal-gate]
     name: "Tier 1: Scoped governance & contracts"
-    # বাংলা (#2220): verified-tree main push-এ fatal/guardian skip → implicit success() এই gate-ও skip করে।
+    # বাংলা: fatal-gate সফল না হলে governance verification-ও skip নয়—deploy gate fail-closed থাকে।
     # বাংলা (recovery deadlock): guardian-preflight skip হলেও recovery-set-এ থাকলে চলবে (always() + explicit need result)।
     if: always() && !cancelled() && needs.resolve-execution-tier.result == 'success' && needs.fatal-gate.result == 'success'
     runs-on: ubuntu-24.04
@@ -1306,22 +1275,3 @@ jobs:
         # আগে স্ক্রিপ্টটা ছিল কিন্তু কোথাও চলত না (unreachable audit, PR #1814)।
         # উপরের step-এর `npm ci` করা node_modules ব্যবহার করে; নেটওয়ার্ক লাগে না।
         run: python scripts/ci/check_mcp_policy_parity.py
-
-
-  ci-mirror-sync:
-    name: "CI · Mirror & cross-repo sync"
-    # বাংলা: public mirror, cross-repo patch Auto-PR, architecture gap report, collective AI knowledge exchange — `_ci-mirror-sync.yml`-এ (reusable, একই রান)।
-    # Main-only: PR has its own verification gates; mirror/sync housekeeping runs post-merge.
-    if: needs.resolve-execution-tier.result == 'success'
-    needs: [resolve-execution-tier]
-    uses: ./.github/workflows/_ci-mirror-sync.yml
-    permissions:
-      contents: read
-      actions: read
-      pull-requests: read
-      issues: read
-    with:
-      ai_knowledge_issue: ${{ inputs.ai_knowledge_issue || '' }}
-      ai_knowledge_json: ${{ inputs.ai_knowledge_json || '' }}
-      rollback_service: ${{ inputs.rollback_service || '' }}
-    secrets: inherit

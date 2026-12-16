@@ -78,11 +78,13 @@ def test_only_real_read_only_guards_are_parallelized():
 
 
 def test_maintenance_cannot_move_main_or_mutate_frozen_source_baseline():
-    report = JOBS["regenerate-architecture-gap-baseline"]
+    # Bengali: architecture report moved into independent mirror/housekeeping lane, not deploy DAG.
+    report = yaml.safe_load((ROOT / ".github/workflows/_ci-mirror-sync.yml").read_text())["jobs"]["regenerate-architecture-gap-baseline"]
+    report_commands = "\n".join(step.get("run", "") for step in report["steps"])
     assert report["permissions"].get("contents") == "read"
     assert all(v == "read" for v in report["permissions"].values())
-    assert "architecture_gap_guardian.py --json" in commands("regenerate-architecture-gap-baseline")
-    assert "git push" not in commands("regenerate-architecture-gap-baseline")
+    assert "architecture_gap_guardian.py --json" in report_commands
+    assert "git push" not in report_commands
     artifact = next(s for s in report["steps"] if "upload-artifact" in s.get("uses", ""))
     assert artifact["with"]["if-no-files-found"] == "error"
     assert "${{ github.sha }}" in artifact["with"]["name"]
@@ -405,7 +407,18 @@ def test_main_push_ignores_housekeeping_but_keeps_governance_and_mirror():
     # PR CI = ci-pr.yml (pull_request trigger, no path filter on PR coverage).
     assert "pull_request" not in triggers
     assert not ({"pr_number", "pr_head_sha"} & set(triggers["workflow_dispatch"]["inputs"]))
-    assert triggers["repository_dispatch"]["types"] == ["public-main-push"]
+    assert "repository_dispatch" not in triggers
+    # Bengali: public-main-push dispatch belongs to the independent mirror lane only.
+    mirror_doc = yaml.safe_load((ROOT / ".github/workflows/mirror-sync.yml").read_text())
+    mirror_triggers = mirror_doc.get("on", mirror_doc.get(True))
+    assert mirror_triggers["repository_dispatch"]["types"] == ["public-main-push"]
+    # Bengali: housekeeping/mirror are independent trigger lanes, so their schedules and
+    # retries no longer add jobs or dependencies to the main deploy run.
+    for lane in ("ops-housekeeping.yml", "mirror-sync.yml"):
+        lane_doc = yaml.safe_load((ROOT / ".github/workflows" / lane).read_text())
+        lane_triggers = lane_doc.get("on", lane_doc.get(True))
+        assert "push" in lane_triggers and "schedule" in lane_triggers
+        assert "pull_request" not in lane_triggers
 
 
 # Bangla (queue retired): auto-update-open-prs retired - GitHub native auto-merge
@@ -448,8 +461,8 @@ def test_main_refresh_can_disable_hidden_follower_drain(monkeypatch, suppress):
 
 
 def test_unified_pipeline_never_runs_on_pull_requests():
-    """Bangla (queue retired): unified-pipeline is trusted-main only - every root job
-    gates on push/schedule/dispatch/repository_dispatch; PR CI lives in ci-pr.yml."""
+    """Bangla: unified-pipeline is trusted-main only; PR CI lives in ci-pr.yml and public-main-push
+    repository_dispatch is isolated to mirror-sync.yml."""
     for name, job in JOBS.items():
         cond = " ".join(str(job.get("if", "")).split())
         assert "pull_request" not in cond, name
@@ -457,12 +470,14 @@ def test_unified_pipeline_never_runs_on_pull_requests():
         cond = " ".join(str(JOBS[name]["if"]).split())
         assert "resolve-execution-tier" in JOBS[name]["needs"], name
         assert "is_pr" not in cond, name
-    # Bangla: drift check + cleanup run on every main-lane event (push/schedule/dispatch)
-    drift = " ".join(str(JOBS["sync-deployment-config-check"]["if"]).split())
-    cleanup_if = " ".join(str(JOBS["cleanup-pipeline-logs"]["if"]).split())
-    assert "!cancelled()" in drift and "!cancelled()" in cleanup_if
-    assert "pull_request" not in cleanup_if
-    assert "refs/heads/main" in cleanup_if
+    # Bengali: maintenance is no longer part of the deploy graph; it retains its own main-only
+    # reusable job conditions and is excluded on explicit rollback dispatches.
+    ops = yaml.safe_load((ROOT / ".github/workflows/_ci-ops-sync.yml").read_text())["jobs"]
+    drift = " ".join(str(ops["sync-deployment-config-check"]["if"]).split())
+    cleanup_if = " ".join(str(ops["cleanup-pipeline-logs"]["if"]).split())
+    assert "workflow_dispatch" in drift and "inputs.rollback_service == 'none'" in drift
+    assert "workflow_dispatch" in cleanup_if and "inputs.rollback_service == 'none'" in cleanup_if
+    assert "pull_request" not in cleanup_if and "refs/heads/main" in cleanup_if
 
 
 def test_live_golden_eval_runs_in_nightly_ops():
