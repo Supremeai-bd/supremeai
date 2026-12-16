@@ -9,8 +9,8 @@
   "pinned_base": {
     "repository": "Supremeai-bd/supremeai",
     "ref": "refs/heads/main",
-    "sha": "1b22e3b06b26f70031ae288f2595c23cee1862b2",
-    "previous_snapshot_sha": "35f292e0ce055034c59dbc93a80529cd2ce798b4",
+    "sha": "cbbc1fdc6bb70cde51c43f86bdf763a0f5d33aff",
+    "previous_snapshot_sha": "1b22e3b06b26f70031ae288f2595c23cee1862b2",
     "open_prs_at_snapshot": 0,
     "public_repo": "out_of_scope_per_roadmap"
   },
@@ -49,10 +49,10 @@
   "core_root_py_partition": {
     "total_tracked": 140,
     "module_layout_guard_flat": 138,
-    "sys_modules_aliases": 41,
+    "sys_modules_aliases": 42,
     "reexport_or_entrypoint_facades": 11,
     "special_init_conftest_version": 3,
-    "non_facade_implementations": 85
+    "non_facade_implementations": 84
   },
   "merged_2297_prs": [
     {
@@ -132,6 +132,12 @@
       "sha": "1b22e3b06b26f70031ae288f2595c23cee1862b2",
       "files": 16,
       "scope": "Phase R3 Batch 2b: relocate task_router (+ _task_router_models) to core/routing/, dedup lease helpers"
+    },
+    {
+      "pr": 2352,
+      "sha": "cbbc1fdc6bb70cde51c43f86bdf763a0f5d33aff",
+      "files": 13,
+      "scope": "Phase R3 Batch 2c-i: relocate multi_platform_orchestrator to core/routing/, linear O(n) fenced-block parser"
     }
   ],
   "regression_risk_catalog": {
@@ -284,7 +290,8 @@
     {"legacy": "core/ai_routing.py", "canonical": "core/routing/ai_routing.py", "kind": "sys_modules_alias", "merged_in": "#2348", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
     {"legacy": "core/dag_planner.py", "canonical": "core/routing/dag_planner.py", "kind": "sys_modules_alias", "merged_in": "#2348", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
     {"legacy": "core/task_router.py", "canonical": "core/routing/task_router.py", "kind": "sys_modules_alias", "merged_in": "#2350", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim", "note": "Models/constants split to core/routing/_task_router_models.py to stay <=450L."},
-    {"legacy": "core/multi_platform_orchestrator.py", "canonical": "core/routing/multi_platform_orchestrator.py", "kind": "sys_modules_alias", "merged_in": "r3-2c-i-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/multi_platform_orchestrator.py", "canonical": "core/routing/multi_platform_orchestrator.py", "kind": "sys_modules_alias", "merged_in": "#2352", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/kaggle_orchestrator.py", "canonical": "core/routing/kaggle_orchestrator.py", "kind": "sys_modules_alias", "merged_in": "r3-2c-ii-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim", "note": "Kernel template split to core/routing/_kaggle_kernel_template.py to stay <=450L."},
     {"legacy": "core/language_router.py", "canonical": "core/llm/language_selection.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 4, 0], "boundary": "approved", "disposition": "compatibility_shim"},
     {"legacy": "core/prompt_handler.py", "canonical": "core/llm/prompt_utils.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [2, 3, 0], "boundary": "approved", "disposition": "compatibility_shim", "prod_callers": ["core/llm/llm_gateway/__init__.py", "core/llm/llm_gateway/completion.py"]},
     {"legacy": "core/sentinel_agent.py", "canonical": "core/agents/runtime/sentinel_agent.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 2, 0], "boundary": "approved", "disposition": "compatibility_shim"},
@@ -331,14 +338,13 @@
       "owner_role": "Routing & orchestration domain",
       "proposed_target": "core/routing/ (or orchestration domain)",
       "disposition": "canonicalize",
-      "approval_state": "in_progress_r3_2c_i",
-      "note": "Do not merge intent_router vs intent_router_v2; core/routing/ approved in DEC-1 (0 Layer-1/2 violations). Remaining 1 module scheduled for PR 3b (R3-2c-ii: kaggle_orchestrator) to keep each PR strictly <100k chars.",
+      "approval_state": "completed_r3_2",
+      "note": "Do not merge intent_router vs intent_router_v2; core/routing/ approved in DEC-1 (0 Layer-1/2 violations). All 7 modules relocated across R3-2a (#2348), R3-2b (#2350), R3-2c-i (#2352), and R3-2c-ii (PR 3b).",
       "completed_in_r3_2a": ["core/intent_router.py", "core/intent_router_v2.py", "core/ai_routing.py", "core/dag_planner.py"],
       "completed_in_r3_2b": ["core/task_router.py"],
       "completed_in_r3_2c_i": ["core/multi_platform_orchestrator.py"],
-      "candidates": {
-        "core/kaggle_orchestrator.py": [2, 1, 0, 0]
-      }
+      "completed_in_r3_2c_ii": ["core/kaggle_orchestrator.py"],
+      "candidates": {}
     },
     {
       "id": "cluster-security-mcp",

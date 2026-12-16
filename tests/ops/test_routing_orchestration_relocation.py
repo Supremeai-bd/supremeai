@@ -18,6 +18,7 @@ BATCH_2_EXPORTS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("dag_planner", ("DAGPlanner", "TaskNode", "CycleDetectedError")),
     ("task_router", ("TaskRouter", "TaskRecord", "ClaimedTask", "get_task_router", "reset_task_router_for_tests")),
     ("multi_platform_orchestrator", ("MultiPlatformOrchestrator", "ActionType", "OrchestrationPlan", "default_orchestrator")),
+    ("kaggle_orchestrator", ("KaggleOrchestrator", "KaggleAccount", "KaggleJob", "KaggleTaskType")),
 )
 
 
@@ -64,3 +65,9 @@ def test_multi_platform_linear_parser():
     assert [a.file_path for a in plan.file_actions] == ["pkg/mod.py"]
     assert plan.verification_commands == ["pytest -q"]
     assert orch.parse_ai_output("a." * 20_000).file_actions == []
+
+
+def test_kaggle_kernel_template_compiles():
+    from core.routing._kaggle_kernel_template import KERNEL_TEMPLATE
+
+    compile(KERNEL_TEMPLATE, "<kaggle_kernel_template>", "exec")

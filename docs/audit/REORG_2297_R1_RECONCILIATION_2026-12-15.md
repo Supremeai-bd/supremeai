@@ -168,3 +168,9 @@ AST scan-এ (absolute `core.<mod>` + relative `level > 0`; `prod` = non-test, n
 - **বিভাজন নোট:** `rules.yml`-এর `< 100,000` char diff সীমা কঠোরভাবে মানতে Batch 2c দুটি অংশে ভাগ করা হয়েছে — 2c-i (`multi_platform_orchestrator`) ও 2c-ii (`kaggle_orchestrator`)।
 - **সরানো (১টি, ৬-লাইনের `sys.modules` alias সহ, `40 → 41`):** `core/multi_platform_orchestrator.py` → `core/routing/multi_platform_orchestrator.py` (ব্যাকট্র্যাকিং রেজেক্সের বদলে `O(n)` লিনিয়ার fenced-block স্ক্যানার — `py/polynomial-redos` প্রতিরোধ)। `web_ai_proxy.py` ও ৩টি test caller হালনাগাদ।
 - **বেসলাইন/টেস্ট:** `bandit_sast_baseline.json` (`B404`/`B603`) ও `silent_errors_baseline.json` (`286,308 → 386,408`) 1:1 রিনেম; [`test_routing_orchestration_relocation.py`](../../tests/ops/test_routing_orchestration_relocation.py)-এ `multi_platform_orchestrator` ও লিনিয়ার পার্সার টেস্ট যুক্ত।
+
+## ১৫. R3 Batch 2c-ii — `kaggle_orchestrator` (PR 3b, base `cbbc1fdc`)
+
+- **PR `#2352`:** `cbbc1fdc6bb70cde51c43f86bdf763a0f5d33aff` (R3 Batch 2c-i মার্জ)।
+- **সরানো (১টি, ৬-লাইনের `sys.modules` alias সহ, `41 → 42`; `cluster-routing-orchestration` ৭/৭ সম্পন্ন):** `core/kaggle_orchestrator.py` → `core/routing/kaggle_orchestrator.py` (dispatch failure লগ `status_code`/`type(e).__name__`-এ সীমিত) + `core/routing/_kaggle_kernel_template.py` (৩টি LoRA রেসিপি `_run_lora_finetune`-এ একীভূত, `404L → 315L`)। ২টি prod (`kaggle.py`, `worker_service.py`) ও ১টি test (`test_kaggle_orchestrator_dual_brain.py`) caller হালনাগাদ।
+- **বেসলাইন/টেস্ট:** `bandit_sast_baseline.json` (`B107`) ও `env_registry.json` (`CALLBACK_TOKEN`) 1:1 রিনেম; [`test_routing_orchestration_relocation.py`](../../tests/ops/test_routing_orchestration_relocation.py)-এ `kaggle_orchestrator` ও `KERNEL_TEMPLATE` কম্পাইল টেস্ট যুক্ত।

@@ -202,7 +202,7 @@
   "core/intelligence/synaptic_memory.py": {
    "B101": 1
   },
-  "core/kaggle_orchestrator.py": {
+  "core/routing/kaggle_orchestrator.py": {
    "B107": 1
   },
   "core/knowledge_base.py": {
