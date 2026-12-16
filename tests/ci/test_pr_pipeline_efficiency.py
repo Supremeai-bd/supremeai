@@ -13,7 +13,6 @@ import yaml
 from nightly_ops_support import nightly_workflow
 from workflow_split_support import unified_jobs, unified_text
 
-from scripts.ci import pr_auto_merge_freshness as auto_merge_freshness
 from scripts.ci import security_gate
 from scripts.ci import tiny_brain_pr_guard as guard
 
@@ -79,11 +78,13 @@ def test_only_real_read_only_guards_are_parallelized():
 
 
 def test_maintenance_cannot_move_main_or_mutate_frozen_source_baseline():
-    report = JOBS["regenerate-architecture-gap-baseline"]
+    # Bengali: architecture report moved into independent mirror/housekeeping lane, not deploy DAG.
+    report = yaml.safe_load((ROOT / ".github/workflows/_ci-mirror-sync.yml").read_text())["jobs"]["regenerate-architecture-gap-baseline"]
+    report_commands = "\n".join(step.get("run", "") for step in report["steps"])
     assert report["permissions"].get("contents") == "read"
     assert all(v == "read" for v in report["permissions"].values())
-    assert "architecture_gap_guardian.py --json" in commands("regenerate-architecture-gap-baseline")
-    assert "git push" not in commands("regenerate-architecture-gap-baseline")
+    assert "architecture_gap_guardian.py --json" in report_commands
+    assert "git push" not in report_commands
     artifact = next(s for s in report["steps"] if "upload-artifact" in s.get("uses", ""))
     assert artifact["with"]["if-no-files-found"] == "error"
     assert "${{ github.sha }}" in artifact["with"]["name"]
@@ -111,6 +112,7 @@ def test_test_deduplication_preserves_cloud_and_local_coverage():
     assert moved <= fast & local
     assert not fast & heavy
     assert "tests/ci/test_pr_pipeline_efficiency.py" in fast & local
+    assert "tests/ci/test_pr_auto_merge_freshness.py" in fast & local
     assert "scripts/ops/wiring_atlas.py --check" not in commands("render-heavy-gate-fallback")
     for path in fast | {p for p in heavy if p.endswith(".py")}:
         assert (ROOT / path).is_file(), path
@@ -299,227 +301,6 @@ def test_cancelled_runs_do_not_create_a_second_verification_failure():
     assert "verify-pr" not in JOBS
 
 
-FRESHNESS_REPO = "Supremeai-bd/supremeai"
-FRESHNESS_PR = 7
-FRESHNESS_OLD_HEAD = "a" * 40
-FRESHNESS_MAIN = "b" * 40
-FRESHNESS_NEW_HEAD = "c" * 40
-
-
-def _freshness_pr(head_sha):
-    return {
-        "number": FRESHNESS_PR,
-        "state": "open",
-        "draft": False,
-        "base": {"ref": "main", "sha": FRESHNESS_MAIN, "repo": {"full_name": FRESHNESS_REPO}},
-        "head": {"ref": "feature", "sha": head_sha, "repo": {"full_name": FRESHNESS_REPO}},
-    }
-
-
-def _freshness_comparison(base_sha, head_sha, status, ahead_by, behind_by):
-    return {
-        "base_commit": {"sha": base_sha},
-        "head_commit": {"sha": head_sha},
-        "status": status,
-        "ahead_by": ahead_by,
-        "behind_by": behind_by,
-    }
-
-
-def test_auto_merge_requires_every_ci_dependency_to_succeed():
-    jobs = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
-    auto_merge = jobs["auto-merge"]
-    condition = " ".join(auto_merge["if"].split())
-    assert "always()" in condition
-    dependencies = auto_merge["needs"]
-    assert set(dependencies) == {"checks", "tests", "codeql", "edge-gateway", "branch-freshness"}
-    for dependency in dependencies:
-        assert re.search(rf"needs\.{re.escape(dependency)}\.result\s*==\s*'success'\s*&&", condition)
-    assert "needs.branch-freshness.outputs.fresh == 'true'" in condition
-
-    freshness_job = jobs["branch-freshness"]
-    assert set(freshness_job["needs"]) == {"checks", "tests", "codeql", "edge-gateway"}
-    assert "always()" in freshness_job["if"]  # refresh can run after a failed CI result, but never merges
-
-    # The expression above is deliberately a strict equality check: these result
-    # states must all block the job, including missing/unknown evidence.
-    for dependency in dependencies:
-        for result in ("failure", "cancelled", "skipped", "unknown", None):
-            results = {name: "success" for name in dependencies}
-            results[dependency] = result
-            assert not all(results.get(name) == "success" for name in dependencies)
-
-
-def test_auto_merge_step_is_conditional_on_freshness_evidence():
-    jobs = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
-    freshness_job = jobs["branch-freshness"]
-    freshness = next(step for step in freshness_job["steps"] if step.get("id") == "freshness")
-    auto_merge = jobs["auto-merge"]
-    final_freshness = next(step for step in auto_merge["steps"] if step.get("id") == "final-freshness")
-    merge = next(step for step in auto_merge["steps"] if "gh pr merge" in step.get("run", ""))
-    assert "-m scripts.ci.pr_auto_merge_freshness" in freshness["run"]
-    assert "--expected-head" in freshness["run"]
-    assert freshness["env"]["GH_TOKEN"] == "${{ github.token }}"
-    assert "secrets.SELF_HEAL_PAT || secrets.SYNC_PAT" in freshness["env"]["PR_UPDATE_TOKEN"]
-    assert "needs.branch-freshness.outputs.fresh == 'true'" in auto_merge["if"]
-    assert "-m scripts.ci.pr_auto_merge_freshness" in final_freshness["run"]
-    assert merge["if"] == "${{ success() && steps.final-freshness.outputs.fresh == 'true' }}"
-    assert "--match-head-commit \"$EXPECTED_HEAD_SHA\"" in merge["run"]
-
-
-def test_fresh_head_uses_live_main_ref_and_does_not_mutate():
-    calls = []
-    live_main = "d" * 40  # Deliberately newer than the PR payload's base.sha.
-
-    def api(*args, payload=None):
-        calls.append((args, payload))
-        if args == (f"repos/{FRESHNESS_REPO}/pulls/{FRESHNESS_PR}",):
-            return _freshness_pr(FRESHNESS_OLD_HEAD)
-        if args == (f"repos/{FRESHNESS_REPO}/git/ref/heads/main",):
-            return {"object": {"type": "commit", "sha": live_main}}
-        if args == (f"repos/{FRESHNESS_REPO}/compare/{live_main}...{FRESHNESS_OLD_HEAD}",):
-            return _freshness_comparison(live_main, FRESHNESS_OLD_HEAD, "ahead", 2, 0)
-        raise AssertionError((args, payload))
-
-    result = auto_merge_freshness.ensure_fresh_or_update(
-        FRESHNESS_REPO, FRESHNESS_PR, FRESHNESS_OLD_HEAD, api=api, sleep=lambda _seconds: None
-    )
-    assert result == {"fresh": True, "updated": False, "head_sha": FRESHNESS_OLD_HEAD, "run_id": None}
-    assert not any(args[:2] == ("-X", "PUT") for args, _payload in calls)
-    assert any(f"compare/{live_main}...{FRESHNESS_OLD_HEAD}" in args[0] for args, _payload in calls)
-
-
-def test_behind_head_is_updated_and_fresh_ci_on_the_new_head_is_required():
-    calls = []
-    pull_reads = 0
-    comparisons = 0
-
-    def api(*args, payload=None):
-        nonlocal pull_reads, comparisons
-        calls.append((args, payload))
-        if args == (f"repos/{FRESHNESS_REPO}/pulls/{FRESHNESS_PR}",):
-            pull_reads += 1
-            return _freshness_pr(FRESHNESS_OLD_HEAD if pull_reads == 1 else FRESHNESS_NEW_HEAD)
-        if args == (f"repos/{FRESHNESS_REPO}/git/ref/heads/main",):
-            return {"object": {"type": "commit", "sha": FRESHNESS_MAIN}}
-        if len(args) == 1 and args[0].startswith(f"repos/{FRESHNESS_REPO}/compare/"):
-            comparisons += 1
-            if comparisons == 1:
-                return _freshness_comparison(FRESHNESS_MAIN, FRESHNESS_OLD_HEAD, "behind", 0, 2)
-            return _freshness_comparison(FRESHNESS_MAIN, FRESHNESS_NEW_HEAD, "ahead", 1, 0)
-        if args == ("-X", "PUT", f"repos/{FRESHNESS_REPO}/pulls/{FRESHNESS_PR}/update-branch"):
-            assert payload == {"expected_head_sha": FRESHNESS_OLD_HEAD}
-            return {"message": "Updating pull request branch."}
-        if len(args) == 1 and "/actions/workflows/ci-pr.yml/runs?" in args[0]:
-            assert f"head_sha={FRESHNESS_NEW_HEAD}" in args[0]
-            return {"workflow_runs": [{
-                "id": 123, "event": "pull_request", "head_sha": FRESHNESS_NEW_HEAD,
-                "pull_requests": [{"number": FRESHNESS_PR}],
-            }]}
-        raise AssertionError((args, payload))
-
-    result = auto_merge_freshness.ensure_fresh_or_update(
-        FRESHNESS_REPO,
-        FRESHNESS_PR,
-        FRESHNESS_OLD_HEAD,
-        api=api,
-        sleep=lambda _seconds: None,
-        polls=2,
-    )
-    assert result == {"fresh": False, "updated": True, "head_sha": FRESHNESS_NEW_HEAD, "run_id": 123}
-    assert any(args[:2] == ("-X", "PUT") for args, _payload in calls)
-    assert comparisons == 2
-    assert any("actions/workflows/ci-pr.yml/runs?" in args[0] for args, _payload in calls)
-
-
-def test_freshness_gate_fails_closed_when_tested_head_moved_or_result_is_unknown():
-    calls = []
-
-    def moved_head_api(*args, payload=None):
-        calls.append((args, payload))
-        if args == (f"repos/{FRESHNESS_REPO}/pulls/{FRESHNESS_PR}",):
-            return _freshness_pr(FRESHNESS_NEW_HEAD)
-        raise AssertionError((args, payload))
-
-    with pytest.raises(auto_merge_freshness.FreshnessError, match="head moved"):
-        auto_merge_freshness.ensure_fresh_or_update(
-            FRESHNESS_REPO, FRESHNESS_PR, FRESHNESS_OLD_HEAD, api=moved_head_api
-        )
-    assert len(calls) == 1  # No update or comparison can use checks for an old head.
-
-    def unknown_comparison_api(*args, payload=None):
-        if args == (f"repos/{FRESHNESS_REPO}/pulls/{FRESHNESS_PR}",):
-            return _freshness_pr(FRESHNESS_OLD_HEAD)
-        if args == (f"repos/{FRESHNESS_REPO}/git/ref/heads/main",):
-            return {"object": {"type": "commit", "sha": FRESHNESS_MAIN}}
-        if len(args) == 1 and args[0].startswith(f"repos/{FRESHNESS_REPO}/compare/"):
-            return _freshness_comparison(FRESHNESS_MAIN, FRESHNESS_OLD_HEAD, "unknown", 0, 0)
-        raise AssertionError((args, payload))
-
-    with pytest.raises(auto_merge_freshness.FreshnessError, match="unrecognized"):
-        auto_merge_freshness.ensure_fresh_or_update(
-            FRESHNESS_REPO, FRESHNESS_PR, FRESHNESS_OLD_HEAD, api=unknown_comparison_api
-        )
-
-
-def test_branch_update_api_failure_blocks_auto_merge():
-    def api(*args, payload=None):
-        if args == (f"repos/{FRESHNESS_REPO}/pulls/{FRESHNESS_PR}",):
-            return _freshness_pr(FRESHNESS_OLD_HEAD)
-        if args == (f"repos/{FRESHNESS_REPO}/git/ref/heads/main",):
-            return {"object": {"type": "commit", "sha": FRESHNESS_MAIN}}
-        if len(args) == 1 and args[0].startswith(f"repos/{FRESHNESS_REPO}/compare/"):
-            return _freshness_comparison(FRESHNESS_MAIN, FRESHNESS_OLD_HEAD, "behind", 0, 1)
-        raise AssertionError((args, payload))
-
-    def refused_update(*args, payload=None):
-        assert args == ("-X", "PUT", f"repos/{FRESHNESS_REPO}/pulls/{FRESHNESS_PR}/update-branch")
-        assert payload == {"expected_head_sha": FRESHNESS_OLD_HEAD}
-        raise RuntimeError("write permission denied")
-
-    with pytest.raises(RuntimeError, match="write permission denied"):
-        auto_merge_freshness.ensure_fresh_or_update(
-            FRESHNESS_REPO,
-            FRESHNESS_PR,
-            FRESHNESS_OLD_HEAD,
-            api=api,
-            update_api=refused_update,
-        )
-
-
-def test_update_without_a_followup_pr_ci_run_fails_closed():
-    pull_reads = 0
-    comparisons = 0
-
-    def api(*args, payload=None):
-        nonlocal pull_reads, comparisons
-        if args == (f"repos/{FRESHNESS_REPO}/pulls/{FRESHNESS_PR}",):
-            pull_reads += 1
-            return _freshness_pr(FRESHNESS_OLD_HEAD if pull_reads == 1 else FRESHNESS_NEW_HEAD)
-        if args == (f"repos/{FRESHNESS_REPO}/git/ref/heads/main",):
-            return {"object": {"type": "commit", "sha": FRESHNESS_MAIN}}
-        if len(args) == 1 and args[0].startswith(f"repos/{FRESHNESS_REPO}/compare/"):
-            comparisons += 1
-            if comparisons == 1:
-                return _freshness_comparison(FRESHNESS_MAIN, FRESHNESS_OLD_HEAD, "behind", 0, 1)
-            return _freshness_comparison(FRESHNESS_MAIN, FRESHNESS_NEW_HEAD, "ahead", 1, 0)
-        if args == ("-X", "PUT", f"repos/{FRESHNESS_REPO}/pulls/{FRESHNESS_PR}/update-branch"):
-            return {}
-        if len(args) == 1 and "/actions/workflows/ci-pr.yml/runs?" in args[0]:
-            return {"workflow_runs": []}
-        raise AssertionError((args, payload))
-
-    with pytest.raises(auto_merge_freshness.FreshnessError, match="no fresh ci-pr.yml run"):
-        auto_merge_freshness.ensure_fresh_or_update(
-            FRESHNESS_REPO,
-            FRESHNESS_PR,
-            FRESHNESS_OLD_HEAD,
-            api=api,
-            sleep=lambda _seconds: None,
-            polls=2,
-        )
-
-
 @pytest.mark.parametrize("component", ["driver", "extension_index", "extension_name", "extension_guid"])
 @pytest.mark.parametrize("score,expected", [("6.9", 0), ("7.0", 1), ("9.8", 1)])
 def test_structured_sarif_rule_references_keep_security_threshold(tmp_path, component, score, expected):
@@ -627,7 +408,18 @@ def test_main_push_ignores_housekeeping_but_keeps_governance_and_mirror():
     # PR CI = ci-pr.yml (pull_request trigger, no path filter on PR coverage).
     assert "pull_request" not in triggers
     assert not ({"pr_number", "pr_head_sha"} & set(triggers["workflow_dispatch"]["inputs"]))
-    assert triggers["repository_dispatch"]["types"] == ["public-main-push"]
+    assert "repository_dispatch" not in triggers
+    # Bengali: public-main-push dispatch belongs to the independent mirror lane only.
+    mirror_doc = yaml.safe_load((ROOT / ".github/workflows/mirror-sync.yml").read_text())
+    mirror_triggers = mirror_doc.get("on", mirror_doc.get(True))
+    assert mirror_triggers["repository_dispatch"]["types"] == ["public-main-push"]
+    # Bengali: housekeeping/mirror are independent trigger lanes, so their schedules and
+    # retries no longer add jobs or dependencies to the main deploy run.
+    for lane in ("ops-housekeeping.yml", "mirror-sync.yml"):
+        lane_doc = yaml.safe_load((ROOT / ".github/workflows" / lane).read_text())
+        lane_triggers = lane_doc.get("on", lane_doc.get(True))
+        assert "push" in lane_triggers and "schedule" in lane_triggers
+        assert "pull_request" not in lane_triggers
 
 
 # Bangla (queue retired): auto-update-open-prs retired - GitHub native auto-merge
@@ -670,8 +462,8 @@ def test_main_refresh_can_disable_hidden_follower_drain(monkeypatch, suppress):
 
 
 def test_unified_pipeline_never_runs_on_pull_requests():
-    """Bangla (queue retired): unified-pipeline is trusted-main only - every root job
-    gates on push/schedule/dispatch/repository_dispatch; PR CI lives in ci-pr.yml."""
+    """Bangla: unified-pipeline is trusted-main only; PR CI lives in ci-pr.yml and public-main-push
+    repository_dispatch is isolated to mirror-sync.yml."""
     for name, job in JOBS.items():
         cond = " ".join(str(job.get("if", "")).split())
         assert "pull_request" not in cond, name
@@ -679,12 +471,14 @@ def test_unified_pipeline_never_runs_on_pull_requests():
         cond = " ".join(str(JOBS[name]["if"]).split())
         assert "resolve-execution-tier" in JOBS[name]["needs"], name
         assert "is_pr" not in cond, name
-    # Bangla: drift check + cleanup run on every main-lane event (push/schedule/dispatch)
-    drift = " ".join(str(JOBS["sync-deployment-config-check"]["if"]).split())
-    cleanup_if = " ".join(str(JOBS["cleanup-pipeline-logs"]["if"]).split())
-    assert "!cancelled()" in drift and "!cancelled()" in cleanup_if
-    assert "pull_request" not in cleanup_if
-    assert "refs/heads/main" in cleanup_if
+    # Bengali: maintenance is no longer part of the deploy graph; it retains its own main-only
+    # reusable job conditions and is excluded on explicit rollback dispatches.
+    ops = yaml.safe_load((ROOT / ".github/workflows/_ci-ops-sync.yml").read_text())["jobs"]
+    drift = " ".join(str(ops["sync-deployment-config-check"]["if"]).split())
+    cleanup_if = " ".join(str(ops["cleanup-pipeline-logs"]["if"]).split())
+    assert "workflow_dispatch" in drift and "inputs.rollback_service == 'none'" in drift
+    assert "workflow_dispatch" in cleanup_if and "inputs.rollback_service == 'none'" in cleanup_if
+    assert "pull_request" not in cleanup_if and "refs/heads/main" in cleanup_if
 
 
 def test_live_golden_eval_runs_in_nightly_ops():

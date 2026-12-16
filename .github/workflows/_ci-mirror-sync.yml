@@ -1,6 +1,5 @@
-# বাংলা: SupremeAI Unified CI/CD Pipeline — Mirror & cross-repo sync (public mirror, cross-repo patch Auto-PR, architecture gap report, collective AI knowledge exchange)।
-# `unified-pipeline.yml` থেকে হুবহু সরানো job (on: workflow_call) — একই রানে চলে, নিজস্ব trigger নেই।
-# dispatch input একই নামে caller থেকে আসে (choice → string; non-dispatch event-এ '' — null-এর মতোই তুলনা)।
+# বাংলা: Mirror & cross-repo sync reusable jobs (public mirror, cross-repo patch Auto-PR,
+# architecture gap report, collective AI knowledge exchange)। স্বাধীন trigger/caller = mirror-sync.yml।
 
 name: "Mirror & cross-repo sync"
 
@@ -32,7 +31,7 @@ jobs:
     #   • workflow_dispatch → pull + একবারের সিড (--allow-seed)।
     #   • batching (governance fix C): public-main-push-এর pull শেষ mirror PR merge-এর ৬ ঘণ্টার মধ্যে নতুন PR খোলে না
     #     (খোলা PR থাকলে আগের মতো update); nightly schedule-এর pull batching ছাড়া জমা পরিবর্তন আনে।
-    #   লুপ: `[skip-mirror-sync]` ট্যাগযুক্ত কমিট/dispatch বাদ + কনটেন্ট-সমতা (ইকো = no-op)। আলাদা workflow নয়।
+    #   লুপ: `[skip-mirror-sync]` ট্যাগযুক্ত কমিট/dispatch বাদ + কনটেন্ট-সমতা (ইকো = no-op)। আলাদা mirror-sync.yml lane-এ চলে।
     name: "🔁 Public Mirror Sync (supremeai-public ↔ public-mirror/)"
     if: >-
       github.ref == 'refs/heads/main' && (

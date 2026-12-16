@@ -211,8 +211,11 @@ jobs:
       # নেই, তাই dispatch মানেই অনুমোদন ছাড়া prod rollback। repo variable
       # AUTO_ROLLBACK_ENABLED=true না হলে শুধু exact manual command দেখানো হয়।
       # বাংলা মন্তব্য: target একই service-এর pre-deploy live ID, runtime SHA ও health snapshot থেকে আসে।
-      - name: Auto-dispatch emergency rollback on deploy/canary failure
-        if: ${{ failure() && github.ref == 'refs/heads/main' }}
+      - name: Auto-dispatch rollback after verified release or canary failure
+        if: >-
+          failure() && github.ref == 'refs/heads/main' &&
+          steps.deploy.outcome == 'success' &&
+          (steps.attest.outcome == 'failure' || steps.canary.outcome == 'failure')
         shell: bash
         env:
           SERVICE: ${{ matrix.service }}

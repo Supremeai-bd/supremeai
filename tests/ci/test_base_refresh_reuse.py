@@ -486,5 +486,5 @@ def test_decide_mixed_or_unprovable_mirror_pr_is_not_mirror_only(files, changed)
 
 
 # Bangla (queue retired): mirror-branch reuse gating retired with the PR lane - mirror
-# sync runs through _ci-mirror-sync's own lane (unified ci-mirror-sync job).
+# sync remains in reusable _ci-mirror-sync.yml, called by the independent mirror-sync workflow.
 
