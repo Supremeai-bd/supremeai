@@ -42,6 +42,10 @@ tests/ci/test_ai_memory_write_guard.py
 tests/test_2fa_fail_closed.py
 core/tests/middleware/test_chaos_injector.py
 core/tests/core/test_cors_settings_compat.py
+core/tests/core/test_api_keys_route_handlers.py
+core/tests/core/test_token_budget.py
+core/tests/services/test_memory_service_coverage_paths.py
+core/tests/services/test_memory_service_public_api_paths.py
 core/tests/agents/test_disaster_recovery_durability.py
 core/tests/agents/test_disaster_recovery_regression.py
 core/tests/database/test_storage_client_transfer.py

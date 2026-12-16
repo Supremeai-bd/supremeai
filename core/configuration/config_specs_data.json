@@ -7285,5 +7285,22 @@
     "aliases": [],
     "required_when": null,
     "description": "TTL (seconds, clamp 30-900, default 300) for WhatsApp/Telegram step-up OTP codes."
+  },
+  {
+    "name": "PR_UPDATE_TOKEN",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "ci",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Ephemeral GitHub Actions PAT for the PR freshness gate to update stale branches and trigger synchronize CI; absent tokens fail closed."
   }
 ]
