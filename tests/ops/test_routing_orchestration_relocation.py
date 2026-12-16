@@ -17,6 +17,7 @@ BATCH_2_EXPORTS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("ai_routing", ("DEFAULT_ROUTING", "RoutingDecision", "route", "list_tasks")),
     ("dag_planner", ("DAGPlanner", "TaskNode", "CycleDetectedError")),
     ("task_router", ("TaskRouter", "TaskRecord", "ClaimedTask", "get_task_router", "reset_task_router_for_tests")),
+    ("multi_platform_orchestrator", ("MultiPlatformOrchestrator", "ActionType", "OrchestrationPlan", "default_orchestrator")),
 )
 
 
@@ -53,3 +54,13 @@ def test_dag_planner_smoke():
     planner.add_task(TaskNode(task_id="a", title="first", target_repo="core"))
     planner.add_task(TaskNode(task_id="b", title="second", target_repo="core", dependencies={"a"}))
     assert planner.topological_sort() == ["a", "b"]
+
+
+def test_multi_platform_linear_parser():
+    from core.routing.multi_platform_orchestrator import MultiPlatformOrchestrator
+
+    orch = MultiPlatformOrchestrator()
+    plan = orch.parse_ai_output("```python filepath=pkg/mod.py\nx = 1\n```\nrun: `pytest -q`\n")
+    assert [a.file_path for a in plan.file_actions] == ["pkg/mod.py"]
+    assert plan.verification_commands == ["pytest -q"]
+    assert orch.parse_ai_output("a." * 20_000).file_actions == []
