@@ -1,15 +1,16 @@
 # =============================================================================
-# PR CI — SIMPLE LANE (PR push → merge in 3 steps)
+# PR CI — SIMPLE LANE (PR push → merge in 4 stages)
 # =============================================================================
 # বাংলা (simplification, ২০২৬-১২-১৬): আগে PR-এর CI চলত ৩-স্তরের সারিবদ্ধ সিস্টেমে —
 # pr-queue-events.yml (dispatcher triage) → unified-pipeline PR-mode dispatch (৩১ job,
 # অধিকাংশই skip) → pr-queue-controller.yml (review/workflow_run wake) → আবার queue advance।
-# এখন একটিই workflow, একটিই রান per push:
+# এখন একটিই workflow per PR push; stale-base sync হলে নতুন head-এ একটি follow-up run:
 #   ① checks    — Tier 1: fatal syntax + governance guards + fast suite + readiness
 #   ② tests     — Tier 2: full battery (2 shard) + import-time ratchet + contract fuzz
 #      codeql   — (parallel) fail-closed security scan, changed-language scoped
 #      edge     — (parallel) edge-gateway typecheck + vitest
-#   ③ auto-merge — GitHub native auto-merge (squash) — checks সবুজ হলে GitHub নিজেই merge করে।
+#   ③ branch-freshness — sync stale heads; require a fresh CI run on the updated head
+#   ④ auto-merge — only when every CI job passes and the tested head includes live main
 #
 # Runtime সাশ্রয়: concurrency cancel-in-progress (নতুন push = পুরনো রান cancel), সরাসরি
 # pull_request trigger (আর dispatch-controller-wake চেইন নেই), draft/fork PR-এ কিছুই চলে না।
@@ -583,28 +584,98 @@ jobs:
           npm run typecheck
           npm test
 
-  # ── ③ Auto-merge: checks সবুজ + branch protection মিটলে GitHub নিজেই squash-merge ──
-  auto-merge:
-    name: "Auto-Merge (enable squash)"
+  # ── ③ Branch freshness: update behind PRs and require a new synchronize run ──
+  branch-freshness:
+    name: "PR Branch Freshness (live main sync)"
     needs: [checks, tests, codeql, edge-gateway]
+    # Run after every CI result (including failures/skips); this job only refreshes
+    # the branch and can never merge. Auto-Merge has a separate all-success gate.
     if: >-
-      !cancelled() &&
+      always() && !cancelled() &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       contains(fromJSON('["opened", "reopened", "ready_for_review", "synchronize"]'), github.event.action)
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 5
     permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      fresh: ${{ steps.freshness.outputs.fresh }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Verify live main freshness; update stale PRs and require fresh CI
+        id: freshness
+        env:
+          # GITHUB_TOKEN is read-only for freshness evidence; use an owner/SYNC
+          # PAT only for update-branch so the synchronize event starts fresh CI.
+          GH_TOKEN: ${{ github.token }}
+          PR_UPDATE_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: >-
+          python3 -m scripts.ci.pr_auto_merge_freshness
+          --repo "$GITHUB_REPOSITORY"
+          --pr-number "$PR_NUMBER"
+          --expected-head "$EXPECTED_HEAD_SHA"
+          --base-branch main
+
+  # ── ④ Auto-merge: all required CI jobs and freshness evidence must succeed ──
+  auto-merge:
+    name: "Auto-Merge (enable squash)"
+    needs: [checks, tests, codeql, edge-gateway, branch-freshness]
+    # always() disables Actions' implicit success() shortcut, so enumerate every
+    # dependency explicitly. Failure, skipped, cancelled, or unknown all block.
+    if: >-
+      always() && !cancelled() &&
+      needs.checks.result == 'success' &&
+      needs.tests.result == 'success' &&
+      needs.codeql.result == 'success' &&
+      needs.edge-gateway.result == 'success' &&
+      needs.branch-freshness.result == 'success' &&
+      needs.branch-freshness.outputs.fresh == 'true' &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.base.ref == 'main' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(fromJSON('["opened", "reopened", "ready_for_review", "synchronize"]'), github.event.action)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
       contents: write
       pull-requests: write
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Recheck live main immediately before enabling auto-merge
+        id: final-freshness
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_UPDATE_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: >-
+          python3 -m scripts.ci.pr_auto_merge_freshness
+          --repo "$GITHUB_REPOSITORY"
+          --pr-number "$PR_NUMBER"
+          --expected-head "$EXPECTED_HEAD_SHA"
+          --base-branch main
       - name: Enable GitHub native auto-merge (squash + delete branch)
+        if: ${{ success() && steps.final-freshness.outputs.fresh == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           # বাংলা: auto-merge একবার চালু হলে push-এ টিকে থাকে — GitHub নিজেই অপেক্ষা করে,
           # required checks সবুজ + branch protection মিটলে squash করে আর branch মুছে দেয়।
-          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch
+          # Recheck live main in this job and pin the tested head against push races.
+          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch \
+            --match-head-commit "$EXPECTED_HEAD_SHA"
