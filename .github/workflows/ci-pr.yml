@@ -593,7 +593,7 @@ jobs:
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      contains(fromJSON('["opened", "reopened", "ready_for_review"]'), github.event.action)
+      contains(fromJSON('["opened", "reopened", "ready_for_review", "synchronize"]'), github.event.action)
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:
