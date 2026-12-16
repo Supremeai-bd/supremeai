@@ -232,3 +232,47 @@ jobs:
         run: |
           python3 scripts/ci/reconcile_deploy_ledger.py --check --apply | tee reconcile-report.txt
           { echo "### Deploy reconciliation"; echo '```'; cat reconcile-report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  # বাংলা (roadmap Plan B — storage-aware cache cleanup): GitHub Actions cache
+  # চাপ নিয়ন্ত্রণে রাখা — বড়/পুরনো নিরাপদ ক্যাশ (closed-PR ≥২৪ঘ, deleted/inactive
+  # branch) আগে সরানো; main/active-PR/protected কখনো নয়। একমাত্র cleaner =
+  # `nightly_repo_hygiene.py --purge-gh-caches` (ড্রাই-রান ডিফল্ট; apply চালু হয়
+  # শুধু repo variable `CACHE_CLEANUP_APPLY=true` দিয়ে — explicit approval)।
+  # deploy critical path-এর সাথে needs নেই; nightly (ops-maintenance) fallback।
+  cache-pressure-cleanup:
+    name: Cache pressure cleanup (storage-aware)
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    continue-on-error: true  # cleanup কখনো deploy block করবে না; ব্যর্থতা সামারিতে দৃশ্যমান
+    concurrency:
+      group: cache-pressure-cleanup-main  # push ও nightly একসাথে নয়
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/enforce-lf
+      - name: Cache pressure report (dry-run) + conditional apply
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CACHE_CLEANUP_APPLY: ${{ vars.CACHE_CLEANUP_APPLY }}
+        run: |
+          set -uo pipefail
+          python3 scripts/ci/nightly_repo_hygiene.py --purge-gh-caches --json /tmp/cache-dry.json > /tmp/cache-dry.md || echo "::warning::cache dry-run ব্যর্থ (non-blocking)"
+          cat /tmp/cache-dry.md
+          { echo "### Cache pressure cleanup (dry-run)"; echo '```'; cat /tmp/cache-dry.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${CACHE_CLEANUP_APPLY:-}" = "true" ]; then
+            echo "::notice::CACHE_CLEANUP_APPLY=true — apply mode"
+            python3 scripts/ci/nightly_repo_hygiene.py --purge-gh-caches --apply-cache-cleanup --json /tmp/cache-apply.json > /tmp/cache-apply.md || echo "::warning::cache apply ব্যর্থ (non-blocking)"
+            { echo "### Cache pressure cleanup (apply)"; echo '```'; cat /tmp/cache-apply.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::notice::dry-run only — apply চালু করতে repo variable CACHE_CLEANUP_APPLY=true সেট করুন"
+          fi

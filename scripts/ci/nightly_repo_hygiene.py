@@ -36,10 +36,30 @@ import subprocess  # nosec B404 - subprocess import for static list-argv tool in
 import sys
 import tempfile
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
+
+if __package__:
+    from .cache_pressure_policy import (
+        CachePolicy,
+        branch_name_from_ref,
+        classify,
+        paginate_caches,
+        parse_cache_record,
+        select_plan,
+    )
+else:
+    from cache_pressure_policy import (  # type: ignore[no-redef]
+        CachePolicy,
+        branch_name_from_ref,
+        classify,
+        paginate_caches,
+        parse_cache_record,
+        select_plan,
+    )
 
 if sys.stdout and hasattr(sys.stdout, "reconfigure"):
     try:
@@ -235,18 +255,28 @@ def purge_github_actions_caches(
     repo: str,
     token: str,
     max_age_days: int = 7,
-    dry_run: bool = False,
+    dry_run: bool = True,
+    policy: "CachePolicy | None" = None,
+    http_json: "Callable[..., tuple[int, Any]] | None" = None,
 ) -> dict[str, Any]:
-    """Evict stale GitHub Actions caches older than max_age_days."""
+    """Storage-aware cache pressure cleanup (roadmap Plan B) — একমাত্র cleaner।
+
+    পুরনো আচরণ (এক পেজ + বয়স-ভিত্তিক) বাদ: এখন pagination + usage-threshold
+    (≤৮ GiB রিপোর্ট, >৮ GiB নিরাপদ প্রার্থী থেকে ~৭ GiB লক্ষ্য), closed-PR/
+    deleted/inactive-branch নীতি, protected/main/active-PR সুরক্ষা, প্রার্থী-ক্রম
+    নির্দিষ্ট (বড়+পুরনো আগে), delete-এর আগে re-check, এবং **ড্রাই-রান ডিফল্ট**
+    (মুছতে হলে `--apply-cache-cleanup`)। নীতি-সিদ্ধান্ত `cache_pressure_policy`
+    থেকে আসে; এখানে শুধু API orchestration। API ত্রুটি/অস্পষ্ট অবস্থা = skip+report।
+    """
     if not token or not repo:
         return {
             "status": "skipped",
             "reason": "GH_TOKEN or GH_REPO not provided",
             "deleted_count": 0,
-            "reclaimed_mb": 0.0,
+            "reclaimed_bytes": 0,
         }
 
-    url = f"https://api.github.com/repos/{repo}/actions/caches?per_page=100"
+    policy = policy or CachePolicy(branch_inactive_days=max(1, max_age_days))
     headers = {
         "Authorization": f"Bearer {token}",
         "Accept": "application/vnd.github+json",
@@ -254,56 +284,120 @@ def purge_github_actions_caches(
         "User-Agent": "SupremeAI-Nightly-Hygiene",
     }
 
-    try:
-        req = urllib.request.Request(url, headers=headers)
-        with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
-            data = json.loads(resp.read().decode("utf-8") or "{}")
-    except Exception as exc:
-        return {
-            "status": "skipped",
-            "reason": f"API fetch failed: {exc}",
-            "deleted_count": 0,
-            "reclaimed_mb": 0.0,
-        }
-
-    caches = data.get("actions_caches") or []
-    cutoff = datetime.now(timezone.utc) - timedelta(days=max_age_days)
-    deleted_count = 0
-    reclaimed_bytes = 0
-
-    for c in caches:
-        cache_id = c.get("id")
-        last_accessed_raw = c.get("last_accessed_at") or c.get("created_at") or ""
-        size_in_bytes = int(c.get("size_in_bytes") or 0)
-        if not cache_id or not last_accessed_raw:
-            continue
+    def _api(path: str, method: str = "GET") -> tuple[int, Any]:
+        url = f"https://api.github.com/repos/{repo}{path}"
+        req = urllib.request.Request(url, headers=headers, method=method)
         try:
-            dt = datetime.fromisoformat(last_accessed_raw.replace("Z", "+00:00")).astimezone(timezone.utc)
-        except ValueError:
-            continue
+            with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
+                body = resp.read().decode("utf-8") or "{}"
+                return resp.status, (json.loads(body) if body.strip() else {})
+        except urllib.error.HTTPError as exc:
+            return exc.code, {}
+        except Exception:  # noqa: BLE001 — fail-safe: অজানা অবস্থায় কিছুই মুছবে না
+            return -1, {}
 
-        if dt < cutoff:
-            if dry_run:
-                deleted_count += 1
-                reclaimed_bytes += size_in_bytes
+    http_json = http_json or _api
+
+    # ১. usage + সব পেজের তালিকা
+    usage_status, usage = http_json("/actions/cache/usage")
+    usage_bytes = int(usage.get("total_active_size_in_bytes") or 0) if usage_status == 200 else -1
+    raw_caches = paginate_caches(lambda page: http_json(f"/actions/caches?per_page=100&page={page}")[1])
+    records = [r for r in (parse_cache_record(c) for c in raw_caches) if r is not None]
+
+    # ২. PR/branch অবস্থা (বাস্তবিক উৎস; অনুপস্থিত অবস্থা = skip হবে)
+    pr_state: dict[int, dict] = {}
+    for state_query in ("open", "closed"):
+        st, data = http_json(f"/pulls?state={state_query}&per_page=100")
+        if st != 200 or not isinstance(data, list):
+            pr_state = {}
+            break
+        for pr in data:
+            if not isinstance(pr, dict) or not isinstance(pr.get("number"), int):
                 continue
-            del_url = f"https://api.github.com/repos/{repo}/actions/caches/{cache_id}"
-            try:
-                del_req = urllib.request.Request(del_url, headers=headers, method="DELETE")
-                with urllib.request.urlopen(del_req, timeout=20) as del_resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
-                    if del_resp.status in (200, 204):
-                        deleted_count += 1
-                        reclaimed_bytes += size_in_bytes
-            except Exception as exc:
-                import logging
-                logging.getLogger(__name__).debug("Suppressed exception (%s)", type(exc).__name__)
+            closed_at = None
+            if pr.get("closed_at"):
+                try:
+                    closed_at = datetime.fromisoformat(str(pr["closed_at"]).replace("Z", "+00:00")).astimezone(timezone.utc)
+                except ValueError:
+                    closed_at = None
+            pr_state[pr["number"]] = {"state": pr.get("state") or state_query, "closed_at": closed_at}
 
-    return {
+    needed_branches = {b for r in records if (b := branch_name_from_ref(r.ref)) is not None}
+    branch_state: dict[str, dict] = {}
+    for name in sorted(needed_branches):
+        st, data = http_json(f"/branches/{urllib.parse.quote(name, safe='')}")
+        if st == 200 and isinstance(data, dict):
+            branch_state[name] = {"exists": True, "protected": bool(data.get("protected"))}
+        elif st == 404:
+            branch_state[name] = {"exists": False, "protected": False}
+        # অন্য কোনো status = অজানা — branch_state-এ রাখব না → classify skip করবে
+
+    now = datetime.now(timezone.utc)
+    decisions = [
+        classify(r, pr_state=pr_state, branch_state=branch_state, now=now, policy=policy) for r in records
+    ]
+    plan = select_plan(decisions, usage_bytes=usage_bytes, policy=policy)
+
+    report: dict[str, Any] = {
         "status": "ok",
-        "total_caches_inspected": len(caches),
-        "deleted_count": deleted_count,
-        "reclaimed_mb": round(reclaimed_bytes / (1024 * 1024), 2),
+        "mode": plan["mode"],
+        "total_caches_inspected": len(records),
+        "usage_bytes": usage_bytes,
+        "report_limit_bytes": policy.report_limit_bytes,
+        "dry_run": dry_run,
+        "candidates": [
+            {
+                "id": d.record.cache_id,
+                "key": d.record.key,
+                "ref": d.record.ref,
+                "category": d.category,
+                "reason": d.reason,
+                "size_bytes": d.record.size_bytes,
+                "last_accessed_at": d.record.last_access.isoformat(),
+            }
+            for d in plan["candidates"]
+        ],
+        "skipped": [
+            {"id": d.record.cache_id, "reason": d.reason}
+            for d in decisions
+            if d.decision != "eligible"
+        ],
+        "deleted_count": 0,
+        "reclaimed_bytes": 0,
+        "insufficient_safe_capacity": plan["insufficient_safe_capacity"],
+        "race_note": "delete-এর আগে re-check হয়; তবু API-তে atomic conditional delete নেই — সংকীর্ণ race সীমাবদ্ধতা স্বীকৃত",
     }
+    if plan["mode"] == "report-only":
+        report["reason"] = "usage ≤ report limit — শুধু রিপোর্ট"
+        return report
+
+    # ৩. প্রয়োগ (apply): re-check সহ DELETE; ড্রাই-রানে কিছুই মুছবে না
+    # (B2: "Reclaimed bytes কেবল সফল DELETE-এর পরে গণনা" — ড্রাই-রানে deleted/reclaimed = 0)
+    report["planned_delete_count"] = len(plan["candidates"])
+    report["planned_reclaim_bytes"] = sum(d.record.size_bytes for d in plan["candidates"])
+    if dry_run:
+        return report
+
+    rechecked: dict[int, tuple[str, str]] = {}
+    fresh = [r for r in (parse_cache_record(c) for c in paginate_caches(
+        lambda page: http_json(f"/actions/caches?per_page=100&page={page}")[1])) if r is not None]
+    rechecked = {r.cache_id: (r.ref, r.last_access.isoformat()) for r in fresh}
+
+    need_bytes = plan.get("need_bytes", 0)
+    for d in plan["candidates"]:
+        if need_bytes > 0 and report["reclaimed_bytes"] >= need_bytes:
+            break  # stop-at-target
+        prior = rechecked.get(d.record.cache_id)
+        if prior != (d.record.ref, d.record.last_access.isoformat()):
+            report["skipped"].append({"id": d.record.cache_id, "reason": "recheck_failed"})
+            continue
+        st, _ = http_json(f"/actions/caches/{d.record.cache_id}", method="DELETE")
+        if st in (200, 204):
+            report["deleted_count"] += 1
+            report["reclaimed_bytes"] += d.record.size_bytes
+        else:
+            report["skipped"].append({"id": d.record.cache_id, "reason": f"delete_http_{st}"})
+    return report
 
 
 def audit_large_blobs_and_deps(repo_root: Path, max_blob_mb: float = 5.0) -> dict[str, Any]:
@@ -493,7 +587,10 @@ def main() -> int:
     parser.add_argument("--purge-gh-caches", action="store_true", help="Purge stale GitHub Actions caches")
     parser.add_argument("--audit-blobs", action="store_true", help="Scan for large blobs and duplicate deps")
     parser.add_argument("--verify-client-contracts", action="store_true", help="Verify satellite client API contracts")
-    parser.add_argument("--max-cache-age-days", type=int, default=7)
+    parser.add_argument("--max-cache-age-days", type=int, default=14,
+                        help="শাখা-cache অসক্রিয়তার সীমা (দিন); ১৪ = policy ডিফল্ট")
+    parser.add_argument("--apply-cache-cleanup", action="store_true",
+                        help="আসলে cache মুছুন (ডিফল্ট ড্রাই-রান: শুধু রিপোর্ট)")
     parser.add_argument("--max-blob-mb", type=float, default=5.0)
     parser.add_argument("--json", type=str, default="", help="Write JSON report to path")
     parser.add_argument("--markdown", type=str, default="", help="Write Markdown report to path")
@@ -518,6 +615,7 @@ def main() -> int:
             repo=repo,
             token=token,
             max_age_days=args.max_cache_age_days,
+            dry_run=not args.apply_cache_cleanup,
         )
     if args.all or args.audit_blobs:
         report["blob_audit"] = audit_large_blobs_and_deps(repo_root, max_blob_mb=args.max_blob_mb)
