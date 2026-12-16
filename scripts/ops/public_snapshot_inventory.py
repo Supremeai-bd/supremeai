@@ -8,9 +8,13 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
+import shutil
+import subprocess  # nosec B404 - static list-argv git read-only inventory, shell=False
 from collections import Counter
 from pathlib import Path
+
+# বাংলা: পরম পথে git (shutil.which) — PATH-হাইজ্যাক ও B607 দুটোই বন্ধ; না মিললে নাম-ফলব্যাক।
+_GIT = shutil.which("git") or "git"
 
 KNOWLEDGE = "knowledge-share/"
 MIRROR = "public-mirror/"
@@ -19,8 +23,8 @@ MAX_PACKET_BYTES = 64_000
 
 
 def git(repo: Path, *args: str) -> bytes:
-    return subprocess.run(
-        ["git", "-C", str(repo), *args], check=True, stdout=subprocess.PIPE,
+    return subprocess.run(  # nosec B603 - static list-argv git read-only inventory, shell=False
+        [_GIT, "-C", str(repo), *args], check=True, stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     ).stdout
 

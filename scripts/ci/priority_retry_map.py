@@ -15,7 +15,13 @@ SHA-তে চলে (priority stage); সব pass হলে বাকি requir
 
 from __future__ import annotations
 
+import os
+import tempfile
 from typing import Any
+
+# বাংলা: sklearn-ধাঁচের scratch পথ — tempfile.gettempdir() দিয়ে প্ল্যাটফর্ম-নিরপেক্ষভাবে
+# (Linux CI-তে ঠিক `/tmp/pr-battery-status.json`-ই থাকে; wrapped-ডেটা argv-তে নয়)।
+_STATUS_JSON = os.path.join(tempfile.gettempdir(), "pr-battery-status.json")
 
 # ম্যাপ: job name → চালানোর কমান্ড (constant argv; কোনো বাইরের ডেটা argv-তে নয়)।
 # ব্যাটারি = assertion-সমতুল্য সেট (coverage ছাড়া — coverage মূল job-এই থাকে;
@@ -25,7 +31,7 @@ _RETRY_COMMANDS: dict[str, list[list[str]]] = {
         [
             "python3", "scripts/ci/run_pytest_budgeted.py",
             "--budget-seconds", "480", "--stall-seconds", "150",
-            "--status-json", "/tmp/pr-battery-status.json", "--",
+            "--status-json", _STATUS_JSON, "--",
             "@config/ci/pr-battery.args", "-n", "auto", "--dist", "worksteal",
         ],
     ],
