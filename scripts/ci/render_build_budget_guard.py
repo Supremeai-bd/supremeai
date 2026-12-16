@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """
 Render Build Budget Guard (Zero Infrastructure Cost Protection)
-Protects all 4 Render accounts against exceeding the free-tier 500 build-minute limit.
+Protects configured Render accounts against exceeding the free-tier 500 build-minute limit.
 
 If a service's estimated monthly build usage reaches threshold (default: 450 mins):
   -> Automatically toggles autoDeploy to "no" via Render API
   -> Prevents uncontrolled auto-build runs on git push
 
-If usage is under threshold and month resets:
-  -> Automatically restores autoDeploy to "yes"
+# বাংলা মন্তব্য (#2370): render.yaml-এ autoDeploy: false — GitHub Actions
+# (`_cd-deploy.yml` + `plan_render_deploys.py`) নিজেই সিলেক্টিভ ডিপ্লয় চালায়।
+# তাই বাজেট সীমার নিচে থাকলেও গার্ড কখনোই autoDeploy="yes" চালু করে না;
+# যদি "yes" পাওয়া যায় তবে কেবল drift warning দেয়। API ত্রুটিতে 0.0 বানিয়ে
+# "Safe posture" দেখানো হয় না — UNKNOWN হিসেবে স্কিপ হয়।
 """
 
 from __future__ import annotations
@@ -23,9 +26,13 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from render_client import RenderClient
-    from render_service_keys import resolve_api_key, resolve_api_key_env
+    from render_service_keys import load_registry, resolve_api_key, resolve_api_key_env
 else:
-    from scripts.ci.render_service_keys import resolve_api_key, resolve_api_key_env
+    from scripts.ci.render_service_keys import (
+        load_registry,
+        resolve_api_key,
+        resolve_api_key_env,
+    )
     from scripts.lib.render_client import RenderClient
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -116,18 +123,41 @@ SERVICES = [
         "name": "supremeai-brain-node",
         "svc_env": "RENDER_BRAIN_SERVICE_ID",
         "default_svc": None
+    },
+    {
+        # বাংলা মন্তব্য (#2370): api (supremeai-api) বাজেট কভারে — registry
+        # services.api → RENDER_API_KEY_5; ID শুধু env (হার্ডকোড নয়)।
+        "role": "api",
+        "name": "supremeai-api",
+        "svc_env": "RENDER_API_SERVICE_ID",
+        "default_svc": None
     }
 ]
 
 
-def calculate_monthly_build_minutes(api_key: str, service_id: str) -> float:
-    """Calculate total build minutes used in the current calendar month.
+def _resolve_service_id(svc_cfg: dict, registry: dict, env: dict[str, str]) -> str | None:
+    """Resolve Render service ID from registry canonical/alias env names first."""
+    # বাংলা মন্তব্য (#2370): _cd-deploy.yml canonical RENDER_<ROLE>_SERVICE_ID পাস করে;
+    # তাই registry canonical → alias → legacy svc_env → default_svc ক্রমে খোঁজা হয়।
+    spec = registry.get(svc_cfg["role"]) or {}
+    candidates: list[str] = []
+    canonical = spec.get("canonical_service_id_env")
+    if isinstance(canonical, str) and canonical:
+        candidates.append(canonical)
+    aliases = spec.get("service_id_aliases")
+    if isinstance(aliases, list):
+        candidates.extend(a for a in aliases if isinstance(a, str) and a)
+    svc_env = svc_cfg["svc_env"]
+    candidates.extend((svc_env, svc_env.replace("_SVC_ID", "_SERVICE_ID")))
+    for name in dict.fromkeys(candidates):
+        value = (env.get(name) or "").strip()
+        if value:
+            return value
+    return svc_cfg["default_svc"]
 
-    Cursor-paginates until the month window is saturated instead of reading a
-    fixed first page (#2811 window class): a truncated window under-counts
-    month-to-date burn during retry-fail loops and can present a false safe
-    posture to the autoDeploy toggle below.
-    """
+
+def _measure_monthly_build_minutes(api_key: str, service_id: str) -> float | None:
+    """Measure month-to-date build minutes, returning None on Render API error."""
     now = datetime.now(timezone.utc)
     month_start = datetime(now.year, now.month, 1, tzinfo=timezone.utc)
 
@@ -145,10 +175,22 @@ def calculate_monthly_build_minutes(api_key: str, service_id: str) -> float:
                 break
     except Exception as e:
         print(f"  ⚠️ Warning: Unable to fetch deploys for service {service_id}: {e}")
-        return 0.0
+        return None
 
     total_seconds, _count, _sat = sum_month_build_seconds(deploys, month_start)
     return total_seconds / 60.0
+
+
+def calculate_monthly_build_minutes(api_key: str, service_id: str) -> float:
+    """Calculate total build minutes used in the current calendar month.
+
+    Cursor-paginates until the month window is saturated instead of reading a
+    fixed first page (#2811 window class): a truncated window under-counts
+    month-to-date burn during retry-fail loops and can present a false safe
+    posture to the autoDeploy toggle below.
+    """
+    measured = _measure_monthly_build_minutes(api_key, service_id)
+    return 0.0 if measured is None else measured
 
 
 def set_auto_deploy(api_key: str, service_id: str, enable: bool) -> bool:
@@ -172,8 +214,44 @@ def get_service_info(api_key: str, service_id: str) -> dict | None:
         return None
 
 
+def _apply_budget_policy(
+    role: str,
+    name: str,
+    key: str,
+    svc_id: str,
+    current_auto_deploy: str,
+    minutes_used: float,
+    threshold: float,
+) -> str:
+    """Disable autoDeploy on overrun; never re-enable native autoDeploy (#2370)."""
+    if minutes_used >= threshold:
+        print(f"  🚨 USAGE EXCEEDED THRESHOLD ({minutes_used:.1f} >= {threshold}m)!")
+        if current_auto_deploy != "yes":
+            print("  ℹ️ autoDeploy is already disabled. Safe.")
+            return "none"
+        print("  🔒 Disabling autoDeploy to prevent quota overrun...")
+        if set_auto_deploy(key, svc_id, enable=False):
+            print("  ✅ autoDeploy successfully DISABLED.")
+            return "disabled"
+        return "failed_disable"
+
+    remaining = threshold - minutes_used
+    print(f"  ✅ Safe posture ({remaining:.1f} mins remaining before cap).")
+    # বাংলা মন্তব্য (#2370): কখনোই autoDeploy="yes" চালু করা হবে না — render.yaml
+    # autoDeploy: false ঘোষণা করে এবং GitHub Actions সিলেক্টিভ ডিপ্লয় চালায়।
+    if current_auto_deploy == "yes":
+        print(
+            f"::warning::[{role}] {name} has native autoDeploy='yes' "
+            "(render.yaml declares autoDeploy=false; rebuilds on every main commit)."
+        )
+        return "auto_deploy_drift"
+    print("  ℹ️ autoDeploy stays disabled (GitHub Actions owns selective deploy).")
+    return "none"
+
+
 def run_guard(threshold: float = BUILD_MINUTE_THRESHOLD) -> dict[str, dict]:
     results = {}
+    registry = load_registry()
     print(f"🛡️ Running Render Build Budget Guard (Threshold: {threshold} mins / account)...")
 
     for svc_cfg in SERVICES:
@@ -181,10 +259,9 @@ def run_guard(threshold: float = BUILD_MINUTE_THRESHOLD) -> dict[str, dict]:
         name = svc_cfg["name"]
         # বাংলা মন্তব্য (#1534): SSOT রেজলভ — canonical → aliases; key_env হলো যে
         # env-নাম থেকে এল (দৃশ্যমানতা), না পেলে None → সৎ-স্কিপ (ভুল কি নয়)।
-        key_env = resolve_api_key_env(os.environ, role)
-        key = resolve_api_key(os.environ, role)
-
-        svc_id = os.environ.get(svc_cfg["svc_env"]) or os.environ.get(svc_cfg["svc_env"].replace("_SVC_ID", "_SERVICE_ID")) or svc_cfg["default_svc"]
+        key_env = resolve_api_key_env(os.environ, role, registry=registry)
+        key = resolve_api_key(os.environ, role, registry=registry)
+        svc_id = _resolve_service_id(svc_cfg, registry, os.environ)
 
         print(f"\n[{role}] {name} (ID: {svc_id})")
         if not svc_id:
@@ -197,38 +274,27 @@ def run_guard(threshold: float = BUILD_MINUTE_THRESHOLD) -> dict[str, dict]:
         svc_info = get_service_info(key, svc_id)
         current_auto_deploy = svc_info.get("autoDeploy", "unknown") if svc_info else "unknown"
 
-        minutes_used = calculate_monthly_build_minutes(key, svc_id)
-        print(f"  Estimated Build Usage (Current Month): {minutes_used:.2f} / 500 mins")
+        minutes_used = _measure_monthly_build_minutes(key, svc_id)
         print(f"  Current autoDeploy State: {current_auto_deploy}")
+        if minutes_used is None:
+            print("  ⚠️ Estimated Build Usage: UNKNOWN / 500 mins (API error; no autoDeploy mutation).")
+            results[role] = {
+                "name": name,
+                "minutes_used": None,
+                "auto_deploy": current_auto_deploy,
+                "action": "skipped_api_error",
+            }
+            continue
 
-        action = "none"
-        if minutes_used >= threshold:
-            print(f"  🚨 USAGE EXCEEDED THRESHOLD ({minutes_used:.1f} >= {threshold}m)!")
-            if current_auto_deploy == "yes":
-                print("  🔒 Disabling autoDeploy to prevent quota overrun...")
-                if set_auto_deploy(key, svc_id, enable=False):
-                    print("  ✅ autoDeploy successfully DISABLED.")
-                    action = "disabled"
-                else:
-                    action = "failed_disable"
-            else:
-                print("  ℹ️ autoDeploy is already disabled. Safe.")
-        else:
-            remaining = threshold - minutes_used
-            print(f"  ✅ Safe posture ({remaining:.1f} mins remaining before cap).")
-            if current_auto_deploy == "no":
-                print("  🔓 Under budget cap! Restoring autoDeploy to 'yes'...")
-                if set_auto_deploy(key, svc_id, enable=True):
-                    print("  ✅ autoDeploy successfully RESTORED.")
-                    action = "restored"
-                else:
-                    action = "failed_restore"
-
+        print(f"  Estimated Build Usage (Current Month): {minutes_used:.2f} / 500 mins")
+        action = _apply_budget_policy(
+            role, name, key, svc_id, current_auto_deploy, minutes_used, threshold
+        )
         results[role] = {
             "name": name,
             "minutes_used": round(minutes_used, 2),
             "auto_deploy": current_auto_deploy,
-            "action": action
+            "action": action,
         }
 
     return results
@@ -242,5 +308,7 @@ if __name__ == "__main__":
             f.write("\n### 🛡️ Render Build Budget Guard Report\n\n")
             f.write("| Node | Service | Monthly Build Mins | AutoDeploy State | Action |\n")
             f.write("|---|---|---|---|---|\n")
-            f.writelines(f"| {role} | {r['name']} | {r['minutes_used']}m / 500m | {r['auto_deploy']} | {r['action']} |\n" for role, r in guard_results.items())
+            for role, r in guard_results.items():
+                usage = "UNKNOWN" if r["minutes_used"] is None else f"{r['minutes_used']}m"
+                f.write(f"| {role} | {r['name']} | {usage} / 500m | {r['auto_deploy']} | {r['action']} |\n")
     sys.exit(0)
