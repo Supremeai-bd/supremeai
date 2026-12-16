@@ -62,6 +62,10 @@ def test_guard_is_wired_into_the_roster() -> None:
 
 
 def test_guard_is_wired_into_the_pull_request_lane() -> None:
-    """--check needs a base ref, so it runs as its own PR step, not in the roster."""
-    workflow = (ROOT / ".github" / "workflows" / "unified-pipeline.yml").read_text(encoding="utf-8")
+    """--check needs a base ref, so it runs as its own PR step, not in the roster.
+
+    বাংলা (queue retired, #2336/#2344): per-PR budget গেট এখন ci-pr.yml-এ (fast-preflight ও
+    checks)—unified-pipeline আর PR চালায় না, তাই পুরনো ফাইলে খুঁজলে সুরক্ষা অন্ধ থাকত।
+    """
+    workflow = (ROOT / ".github" / "workflows" / "ci-pr.yml").read_text(encoding="utf-8")
     assert "new_code_budget_guard.py --check" in workflow
