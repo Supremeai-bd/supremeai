@@ -358,3 +358,134 @@ class TestManagerFactory:
     def test_estimate_via_manager(self):
         mgr = TokenBudgetManager()
         assert mgr.estimate("a" * 40) == 10
+
+
+class TestRemainingTokenBudgetBranches:
+    def test_truncation_handles_both_sentence_boundary_paths(self):
+        # Forward truncation cuts at the last complete sentence when one exists.
+        forward = truncate_to_token_limit("First sentence. " + "x" * 500, max_tokens=5)
+        assert forward == "First sentence."
+
+        # Tail truncation still has a safe hard-cut path when no boundary exists.
+        tail = truncate_to_token_limit("x" * 500, max_tokens=10, from_end=True)
+        assert tail == "x" * 40
+
+    def test_local_tracker_prunes_stale_days_after_capacity(self, monkeypatch):
+        from core.llm import token_budget
+
+        tracker = token_budget._LocalBudgetTracker()
+        today = token_budget.time.strftime("%Y-%m-%d")
+        monkeypatch.setattr(token_budget, "_LOCAL_TRACKER_MAX_USERS", 1)
+        tracker._counts = {"stale-user:2000-01-01": 20, f"active-user:{today}": 3}
+
+        tracker.record("new-user", 5)
+
+        assert tracker._counts == {f"active-user:{today}": 3, f"new-user:{today}": 5}
+
+    def test_prepare_prompt_can_disable_output_reservation(self):
+        manager = TokenBudgetManager(
+            custom_budgets={"default": {"max_input_tokens": 10, "max_output_tokens": 100}}
+        )
+
+        _prompt, metadata = manager.prepare_prompt(
+            "x" * 100, reserve_output_tokens=False
+        )
+
+        assert metadata["truncated"] is True
+        assert metadata["estimated_input_tokens"] <= 10
+
+    @pytest.mark.anyio
+    async def test_get_redis_uses_settings_url_and_caches_client(self, monkeypatch):
+        from core.llm import token_budget
+
+        manager = TokenBudgetManager()
+        redis_client = MagicMock()
+        from_url = MagicMock(return_value=redis_client)
+        monkeypatch.setattr("redis.asyncio.from_url", from_url)
+        with patch("core.config.settings") as settings:
+            settings.redis_url = "redis://budget.example:6379"
+            assert await manager._get_redis() is redis_client
+            assert await manager._get_redis() is redis_client
+
+        from_url.assert_called_once_with("redis://budget.example:6379", decode_responses=True)
+
+    @pytest.mark.anyio
+    async def test_get_redis_falls_back_to_environment_if_settings_import_fails(
+        self, monkeypatch
+    ):
+        import builtins
+
+        real_import = builtins.__import__
+
+        def import_without_config(name, *args, **kwargs):
+            if name == "core.config":
+                raise ImportError("simulate settings module unavailable")
+            return real_import(name, *args, **kwargs)
+
+        monkeypatch.setattr(builtins, "__import__", import_without_config)
+        monkeypatch.setenv("REDIS_URL", "redis://env-budget.example:6379")
+        manager = TokenBudgetManager()
+        redis_client = MagicMock()
+        from_url = MagicMock(return_value=redis_client)
+        monkeypatch.setattr("redis.asyncio.from_url", from_url)
+
+        assert await manager._get_redis() is redis_client
+        from_url.assert_called_once_with("redis://env-budget.example:6379", decode_responses=True)
+
+    @pytest.mark.anyio
+    async def test_budget_check_uses_unknown_environment_if_settings_import_fails(
+        self, monkeypatch
+    ):
+        import builtins
+
+        real_import = builtins.__import__
+
+        def import_without_config(name, *args, **kwargs):
+            if name == "core.config":
+                raise ImportError("simulate settings module unavailable")
+            return real_import(name, *args, **kwargs)
+
+        manager = TokenBudgetManager()
+
+        async def unavailable_redis():
+            raise RuntimeError("redis unavailable")
+
+        manager._get_redis = unavailable_redis
+        monkeypatch.setattr(builtins, "__import__", import_without_config)
+
+        assert await manager.check_user_budget("unknown-env-user") is True
+
+    @pytest.mark.anyio
+    async def test_record_usage_does_not_reset_ttl_for_existing_counter(self):
+        manager = TokenBudgetManager()
+        redis = MagicMock()
+        redis.incrby = AsyncMock(return_value=101)
+        redis.expire = AsyncMock(return_value=True)
+        manager._redis = redis
+
+        await manager.record_user_usage("existing-user", tokens=100)
+
+        redis.incrby.assert_awaited_once()
+        redis.expire.assert_not_awaited()
+
+    def test_cachetools_optional_fallback_remains_usable(self, monkeypatch):
+        import builtins
+        import importlib
+
+        from core.llm import token_budget
+
+        original_namespace = token_budget.__dict__.copy()
+        real_import = builtins.__import__
+
+        def import_without_cachetools(name, *args, **kwargs):
+            if name == "cachetools":
+                raise ImportError("simulate optional cachetools absence")
+            return real_import(name, *args, **kwargs)
+
+        monkeypatch.setattr(builtins, "__import__", import_without_cachetools)
+        try:
+            importlib.reload(token_budget)
+            assert token_budget._managers == {}
+        finally:
+            token_budget.__dict__.clear()
+            token_budget.__dict__.update(original_namespace)
