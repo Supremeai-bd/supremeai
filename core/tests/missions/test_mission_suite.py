@@ -391,7 +391,7 @@ class TestMissionRiskTieredClassification:
 
     def test_ast_security_scanner_flags_destructive_patterns(self):
         """বাংলা: L1 ডিটারমিনিস্টিক গেট — AST/কোড স্ক্যানার ঝুঁকিপূর্ণ কোড শনাক্ত করে।"""
-        from core.ast_security_scanner import ASTSecurityScannerEngine
+        from core.security.ast_security_scanner import ASTSecurityScannerEngine
 
         scanner = ASTSecurityScannerEngine()
         # Malicious snippet with os.system and eval
@@ -479,7 +479,7 @@ class TestMissionContinuousSecurityGuard:
 
     def test_eval_exec_reflection_blocked_by_immune_scanner(self):
         """বাংলা: ডাইনামিক কোড এক্সিকিউশনে eval/exec/__import__ সম্পূর্ণ ব্লকড।"""
-        from core.ast_security_scanner import ASTSecurityScannerEngine
+        from core.security.ast_security_scanner import ASTSecurityScannerEngine
 
         scanner = ASTSecurityScannerEngine()
         payload = "__builtins__['eval']('1 + 1')"

@@ -101,7 +101,7 @@
       "chokepoint": false
     },
     {
-      "path": "core/api_key_vault.py",
+      "path": "core/security/api_key_vault.py",
       "role": "config",
       "providers": [
         "gemini",
