@@ -22,7 +22,7 @@
     {"file":"core/agents/infrastructure/disaster_recovery_agent.py","line":181,"type":"except-return-default","severity":"medium"},
     {"file":"core/agents/infrastructure/disaster_recovery_agent.py","line":870,"type":"create-task-unref","severity":"medium"},
     {"file":"core/agents/sentinel_agent.py","line":94,"type":"except-return-default","severity":"medium"},
-    {"file":"core/ai_routing.py","line":68,"type":"except-pass","severity":"medium"},
+    {"file":"core/routing/ai_routing.py","line":68,"type":"except-pass","severity":"medium"},
     {"file":"core/api/__init__.py","line":80,"type":"except-return-default","severity":"medium"},
     {"file":"core/api/routes/admin_dashboard/endpoints_config.py","line":57,"type":"except-return-default","severity":"medium"},
     {"file":"core/api/routes/browser/_health.py","line":41,"type":"except-return-default","severity":"medium"},

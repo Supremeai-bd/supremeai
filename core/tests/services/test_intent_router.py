@@ -1,4 +1,4 @@
-from core.intent_router import IntentRouter
+from core.routing.intent_router import IntentRouter
 
 
 def test_intent_router_no_keywords_defaults_to_chat():

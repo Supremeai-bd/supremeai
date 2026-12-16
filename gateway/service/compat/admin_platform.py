@@ -113,7 +113,7 @@ async def fe_admin_web_learning_policy():
 @router.get("/api/admin/ai-routing", dependencies=[Depends(_fc.require_github_admin)])
 async def fe_admin_ai_routing():
     """AI routing SSOT — task → provider/model/fallback."""
-    rt = _core("core.ai_routing")
+    rt = _core("core.routing.ai_routing")
     return {"tasks": (tasks := rt.list_tasks()), "routing": [rt.route(t).to_dict() for t in tasks]}
 
 

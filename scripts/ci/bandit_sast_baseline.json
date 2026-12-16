@@ -83,7 +83,7 @@
   "core/agents/skill_librarian.py": {
    "B310": 1
   },
-  "core/ai_routing.py": {
+  "core/routing/ai_routing.py": {
    "B101": 1
   },
   "core/alembic_migrations/versions/j9k0l1m2n3o4_add_missing_live_model_tables.py": {
