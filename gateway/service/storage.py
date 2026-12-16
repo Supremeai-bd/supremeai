@@ -113,140 +113,35 @@ def get_db():
 
 
 _SCHEMA_STATEMENTS = (
-    """
-            CREATE TABLE IF NOT EXISTS conversations (
-                id TEXT PRIMARY KEY,
-                user_id TEXT NOT NULL,
-                title TEXT NOT NULL,
-                created_at REAL NOT NULL,
-                updated_at REAL NOT NULL,
-                metadata_json TEXT
-            );
-            """,
-    """
-            CREATE TABLE IF NOT EXISTS messages (
-                id TEXT PRIMARY KEY,
-                conversation_id TEXT NOT NULL,
-                role TEXT NOT NULL,
-                content TEXT NOT NULL,
-                created_at REAL NOT NULL,
-                extra_json TEXT,
-                FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
-            );
-            """,
-    """
-            CREATE TABLE IF NOT EXISTS user_preferences (
-                user_id TEXT PRIMARY KEY,
-                preferences_json TEXT NOT NULL,
-                updated_at REAL NOT NULL
-            );
-            """,
+    "CREATE TABLE IF NOT EXISTS conversations ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL, title TEXT NOT NULL, created_at REAL NOT NULL, updated_at REAL NOT NULL, metadata_json TEXT );",
+    "CREATE TABLE IF NOT EXISTS messages ( id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL, created_at REAL NOT NULL, extra_json TEXT, FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE );",
+    "CREATE TABLE IF NOT EXISTS user_preferences ( user_id TEXT PRIMARY KEY, preferences_json TEXT NOT NULL, updated_at REAL NOT NULL );",
     "CREATE INDEX IF NOT EXISTS idx_conv_user ON conversations(user_id);",
     "CREATE INDEX IF NOT EXISTS idx_msg_conv ON messages(conversation_id);",
-    """
-            CREATE TABLE IF NOT EXISTS trusted_browsers (
-                token_hash TEXT PRIMARY KEY,
-                browser_id TEXT UNIQUE NOT NULL,
-                uid TEXT NOT NULL,
-                email TEXT NOT NULL,
-                user_agent TEXT,
-                created_at REAL NOT NULL,
-                expires_at REAL NOT NULL,
-                last_used_at REAL,
-                revoked INTEGER NOT NULL DEFAULT 0
-            );
-            """,
+    "CREATE TABLE IF NOT EXISTS trusted_browsers ( token_hash TEXT PRIMARY KEY, browser_id TEXT UNIQUE NOT NULL, uid TEXT NOT NULL, email TEXT NOT NULL, user_agent TEXT, created_at REAL NOT NULL, expires_at REAL NOT NULL, last_used_at REAL, revoked INTEGER NOT NULL DEFAULT 0 );",
     "CREATE INDEX IF NOT EXISTS idx_tb_expires ON trusted_browsers(expires_at);",
     "CREATE INDEX IF NOT EXISTS idx_tb_uid ON trusted_browsers(uid);",
-    """
-            CREATE TABLE IF NOT EXISTS user_passkeys (
-                credential_id TEXT PRIMARY KEY,
-                user_id TEXT NOT NULL,
-                role TEXT NOT NULL DEFAULT 'user',
-                public_key_spki TEXT NOT NULL,
-                counter INTEGER NOT NULL DEFAULT 0,
-                device_name TEXT NOT NULL,
-                created_at REAL NOT NULL,
-                last_used_at REAL NOT NULL,
-                revoked INTEGER NOT NULL DEFAULT 0
-            );
-            """,
+    "CREATE TABLE IF NOT EXISTS user_passkeys ( credential_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'user', public_key_spki TEXT NOT NULL, counter INTEGER NOT NULL DEFAULT 0, device_name TEXT NOT NULL, created_at REAL NOT NULL, last_used_at REAL NOT NULL, revoked INTEGER NOT NULL DEFAULT 0 );",
     "CREATE INDEX IF NOT EXISTS idx_passkeys_user ON user_passkeys(user_id);",
     "CREATE INDEX IF NOT EXISTS idx_passkeys_role ON user_passkeys(role);",
-    """
-            CREATE TABLE IF NOT EXISTS users (
-                user_id TEXT PRIMARY KEY,
-                email TEXT UNIQUE NOT NULL,
-                password_hash TEXT NOT NULL,
-                name TEXT NOT NULL DEFAULT '',
-                role TEXT NOT NULL DEFAULT 'user',
-                verified INTEGER NOT NULL DEFAULT 0,
-                created_at REAL NOT NULL,
-                updated_at REAL NOT NULL
-            );
-            """,
+    "CREATE TABLE IF NOT EXISTS users ( user_id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', role TEXT NOT NULL DEFAULT 'user', verified INTEGER NOT NULL DEFAULT 0, created_at REAL NOT NULL, updated_at REAL NOT NULL );",
     "CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);",
-    """
-            CREATE TABLE IF NOT EXISTS guest_tokens (
-                token_hash TEXT PRIMARY KEY,
-                user_id TEXT NOT NULL,
-                created_at REAL NOT NULL,
-                expires_at REAL NOT NULL,
-                revoked INTEGER NOT NULL DEFAULT 0
-            );
-            """,
+    "CREATE TABLE IF NOT EXISTS guest_tokens ( token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at REAL NOT NULL, expires_at REAL NOT NULL, revoked INTEGER NOT NULL DEFAULT 0 );",
     "CREATE INDEX IF NOT EXISTS idx_guest_tokens_expires ON guest_tokens(expires_at);",
-    """
-            CREATE TABLE IF NOT EXISTS user_knowledge (
-                id TEXT PRIMARY KEY,
-                user_id TEXT NOT NULL,
-                data_json TEXT NOT NULL,
-                created_at REAL NOT NULL,
-                updated_at REAL NOT NULL
-            );
-            """,
+    "CREATE TABLE IF NOT EXISTS user_knowledge ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL, data_json TEXT NOT NULL, created_at REAL NOT NULL, updated_at REAL NOT NULL );",
     "CREATE INDEX IF NOT EXISTS idx_uk_user ON user_knowledge(user_id);",
-    """
-            CREATE TABLE IF NOT EXISTS user_webhooks (
-                id TEXT PRIMARY KEY,
-                user_id TEXT NOT NULL,
-                data_json TEXT NOT NULL,
-                created_at REAL NOT NULL,
-                updated_at REAL NOT NULL
-            );
-            """,
+    "CREATE TABLE IF NOT EXISTS user_webhooks ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL, data_json TEXT NOT NULL, created_at REAL NOT NULL, updated_at REAL NOT NULL );",
     "CREATE INDEX IF NOT EXISTS idx_uw_user ON user_webhooks(user_id);",
-    """
-            CREATE TABLE IF NOT EXISTS user_api_keys (
-                id TEXT PRIMARY KEY,
-                user_id TEXT NOT NULL,
-                data_json TEXT NOT NULL,
-                created_at REAL NOT NULL,
-                updated_at REAL NOT NULL
-            );
-            """,
+    "CREATE TABLE IF NOT EXISTS user_api_keys ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL, data_json TEXT NOT NULL, created_at REAL NOT NULL, updated_at REAL NOT NULL );",
     "CREATE INDEX IF NOT EXISTS idx_uak_user ON user_api_keys(user_id);",
-    """
-            CREATE TABLE IF NOT EXISTS user_projects (
-                id TEXT PRIMARY KEY,
-                user_id TEXT NOT NULL,
-                data_json TEXT NOT NULL,
-                created_at REAL NOT NULL,
-                updated_at REAL NOT NULL
-            );
-            """,
+    "CREATE TABLE IF NOT EXISTS user_projects ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL, data_json TEXT NOT NULL, created_at REAL NOT NULL, updated_at REAL NOT NULL );",
     "CREATE INDEX IF NOT EXISTS idx_up_user ON user_projects(user_id);",
-    """
-            CREATE TABLE IF NOT EXISTS app_settings (
-                key TEXT PRIMARY KEY,
-                value_json TEXT NOT NULL,
-                updated_at REAL NOT NULL
-            );
-            """,
+    "CREATE TABLE IF NOT EXISTS app_settings ( key TEXT PRIMARY KEY, value_json TEXT NOT NULL, updated_at REAL NOT NULL );",
 )
 
 
 def _create_schema(conn) -> None:
+    """Execute every DDL statement on an open SQLite connection."""
     for statement in _SCHEMA_STATEMENTS:
         conn.execute(statement)
 

@@ -152,66 +152,15 @@ def _db(db_path=None):
 
 
 _SCHEMA_SQL = """
-                CREATE TABLE IF NOT EXISTS conversations (
-                    id TEXT PRIMARY KEY,
-                    user_id TEXT NOT NULL,
-                    title TEXT DEFAULT 'New Conversation',
-                    summary TEXT DEFAULT '',
-                    language_pref TEXT DEFAULT 'bn',
-                    response_style TEXT DEFAULT 'technical-architect',
-                    created_at REAL NOT NULL,
-                    updated_at REAL NOT NULL,
-                    metadata_json TEXT
-                );
-                CREATE TABLE IF NOT EXISTS messages (
-                    id TEXT PRIMARY KEY,
-                    conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
-                    user_id TEXT NOT NULL,
-                    role TEXT NOT NULL CHECK (role IN ('system','user','assistant')),
-                    content TEXT NOT NULL,
-                    provider TEXT DEFAULT 'supremeai-core',
-                    model TEXT DEFAULT 'auto',
-                    sequence_no INTEGER NOT NULL,
-                    created_at REAL NOT NULL,
-                    metadata_json TEXT DEFAULT '{}',
-                    CONSTRAINT uq_conv_sequence UNIQUE (conversation_id, sequence_no)
-                );
-                CREATE TABLE IF NOT EXISTS user_memories (
-                    id TEXT PRIMARY KEY,
-                    user_id TEXT NOT NULL,
-                    memory_key TEXT NOT NULL,
-                    memory_value TEXT NOT NULL,
-                    confidence REAL DEFAULT 0.95,
-                    source_conv_id TEXT,
-                    updated_at REAL NOT NULL,
-                    CONSTRAINT uq_user_memory_key UNIQUE (user_id, memory_key)
-                );
-                CREATE TABLE IF NOT EXISTS personal_memory_consent (
-                    user_id TEXT PRIMARY KEY,
-                    enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
-                    updated_at REAL NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS personal_memory_v1 (
-                    user_id TEXT NOT NULL,
-                    memory_key TEXT NOT NULL,
-                    memory_value TEXT NOT NULL,
-                    updated_at REAL NOT NULL,
-                    PRIMARY KEY (user_id, memory_key)
-                );
-                CREATE TABLE IF NOT EXISTS provider_attempts (
-                    id TEXT PRIMARY KEY,
-                    request_id TEXT NOT NULL,
-                    conversation_id TEXT NOT NULL,
-                    provider TEXT NOT NULL,
-                    model TEXT,
-                    status_code INTEGER NOT NULL,
-                    latency_ms INTEGER NOT NULL,
-                    error_message TEXT,
-                    created_at REAL NOT NULL
-                );
-                CREATE INDEX IF NOT EXISTS idx_msg_conv_seq ON messages(conversation_id, sequence_no);
-                CREATE INDEX IF NOT EXISTS idx_mem_user ON user_memories(user_id);
-                """
+CREATE TABLE IF NOT EXISTS conversations ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL, title TEXT DEFAULT 'New Conversation', summary TEXT DEFAULT '', language_pref TEXT DEFAULT 'bn', response_style TEXT DEFAULT 'technical-architect', created_at REAL NOT NULL, updated_at REAL NOT NULL, metadata_json TEXT );
+CREATE TABLE IF NOT EXISTS messages ( id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE, user_id TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('system','user','assistant')), content TEXT NOT NULL, provider TEXT DEFAULT 'supremeai-core', model TEXT DEFAULT 'auto', sequence_no INTEGER NOT NULL, created_at REAL NOT NULL, metadata_json TEXT DEFAULT '{}', CONSTRAINT uq_conv_sequence UNIQUE (conversation_id, sequence_no) );
+CREATE TABLE IF NOT EXISTS user_memories ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL, memory_key TEXT NOT NULL, memory_value TEXT NOT NULL, confidence REAL DEFAULT 0.95, source_conv_id TEXT, updated_at REAL NOT NULL, CONSTRAINT uq_user_memory_key UNIQUE (user_id, memory_key) );
+CREATE TABLE IF NOT EXISTS personal_memory_consent ( user_id TEXT PRIMARY KEY, enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)), updated_at REAL NOT NULL );
+CREATE TABLE IF NOT EXISTS personal_memory_v1 ( user_id TEXT NOT NULL, memory_key TEXT NOT NULL, memory_value TEXT NOT NULL, updated_at REAL NOT NULL, PRIMARY KEY (user_id, memory_key) );
+CREATE TABLE IF NOT EXISTS provider_attempts ( id TEXT PRIMARY KEY, request_id TEXT NOT NULL, conversation_id TEXT NOT NULL, provider TEXT NOT NULL, model TEXT, status_code INTEGER NOT NULL, latency_ms INTEGER NOT NULL, error_message TEXT, created_at REAL NOT NULL );
+CREATE INDEX IF NOT EXISTS idx_msg_conv_seq ON messages(conversation_id, sequence_no);
+CREATE INDEX IF NOT EXISTS idx_mem_user ON user_memories(user_id);
+"""
 
 
 def init_db(db_path=None):
