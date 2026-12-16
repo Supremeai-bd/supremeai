@@ -30,10 +30,91 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # ── Plan A1: blocking quick preflight (৩০–৬০সে লক্ষ্য) — সস্তা ব্যর্থতা দ্রুত ধরে,
+  #    ব্যয়বহুল job-গুলোর আগে। পদক্ষেপগুলো checks job-এর হুবহু অংশ (equivalence অক্ষত;
+  #    মূল থেকে সরানো হয়নি — প্ল্যান A1: সরাতে হলে আলাদা equivalence প্রমাণ লাগবে)।
+  fast-preflight:
+    name: "PR Fast Preflight (blocking quick gate)"
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.base.ref == 'main' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0 # new-code budget and diff guards require origin/main
+          persist-credentials: false
+      - name: Install syntax tools only
+        run: python -m pip install 'ruff==0.14.14' 'PyYAML==6.0.3'
+      - name: Fail fast on merge conflicts
+        uses: ./.github/actions/pr-merge-conflict-check
+        with:
+          pr-number: ${{ github.event.pull_request.number }}
+      - name: Fast fatal error & syntax lint
+        run: ruff check core/ gateway/ scripts/ci/ --select E9,F63,F7,F82 --exclude core/tests/
+      - name: Validate GitHub workflow semantics
+        run: python scripts/ci/workflow_validity_guard.py --check
+      - name: New-code budget (bloat stopped at the door)
+        env:
+          GITHUB_BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: python scripts/ci/new_code_budget_guard.py --check
+
+  # ── Plan A2: failure-aware priority retry — একই PR-এর আগের নির্ভরযোগ্য run-এর
+  #    failed job আগে নতুন SHA-তে চলে (fail-fast); অজানা/অস্পষ্ট হলে fallback =
+  #    সব jobs parallel। prior run শুধু ordering hint; কোনো পুরনো pass reuse নয়।
+  priority-retry:
+    name: "PR Priority Retry (previously failed checks first)"
+    needs: [fast-preflight]
+    if: >-
+      always() && !cancelled() &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.base.ref == 'main' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      has_failures: ${{ steps.discover.outputs.has_failures }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Fail-closed when fast-preflight failed (not skip)
+        if: ${{ needs.fast-preflight.result != 'success' }}
+        run: |
+          echo "::error::fast-preflight ব্যর্থ — fail-closed (required check skip নয়)"
+          exit 1
+      - name: Discover prior failed checks (trusted API, read-only)
+        id: discover
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/ci/priority_retry_stage.py --discover \
+            --current-sha "${{ github.event.pull_request.head.sha }}"
+      - name: Install retry dependencies (only when retrying)
+        if: steps.discover.outputs.has_failures == 'true'
+        run: |
+          heavy_deps=(ruff pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock pytest-xdist aiosqlite fakeredis "mcp>=1.28.1,<2" "schemathesis==4.35.2")
+          python -m pip install -q -r core/requirements.lock -r gateway/requirements.lock "${heavy_deps[@]}"
+      - name: Run previously failed checks first (fail-fast gate)
+        if: steps.discover.outputs.has_failures == 'true'
+        run: python3 scripts/ci/priority_retry_stage.py --run-mapped
+
   # ── ① Tier 1: fast gates — এক job, এক runner, সব সস্তা যাচাই ────────────────
   checks:
     name: "PR Checks (Tier 1: syntax + guards + fast suite + readiness)"
+    needs: [fast-preflight, priority-retry]
     if: >-
+      always() && !cancelled() &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -48,6 +129,13 @@ jobs:
         with:
           fetch-depth: 0 # merge-base (budget/duplicate guard) আর guard path-filter-এর জন্য
           persist-credentials: false
+      # fail-closed স্টাব: আপস্ট্রিম গেট ব্যর্থ হলে এই job skip নয় — fail করবে,
+      # যাতে required-check semantics-এ skip=pass ফাঁদ না পড়ে (প্ল্যান A2)।
+      - name: Fail-closed on fast-gate result (not skip)
+        if: ${{ needs.fast-preflight.result != 'success' || needs.priority-retry.result != 'success' }}
+        run: |
+          echo "::error::fast-preflight/priority-retry ব্যর্থ (preflight=${{ needs.fast-preflight.result }}, priority=${{ needs.priority-retry.result }}) — fail-closed"
+          exit 1
       - name: Fail fast on merge conflicts
         uses: ./.github/actions/pr-merge-conflict-check
         with:
@@ -208,15 +296,11 @@ jobs:
             dependencies:
               - 'core/requirements.*'
               - 'gateway/requirements.*'
-              - '.github/workflows/unified-pipeline.yml'
-              - '.github/workflows/ci-pr.yml'
             browser-lock:
               - 'browser/cloudflare-worker/package*.json'
               - 'browser/cloudflare-worker/src/**'
               - 'browser/cloudflare-worker/test/**'
               - 'browser/cloudflare-worker/wrangler.toml'
-              - '.github/workflows/unified-pipeline.yml'
-              - '.github/workflows/ci-pr.yml'
       - name: Verify Python runtime lock coverage (without upgrades)
         if: steps.runtime-locks.outputs.dependencies == 'true'
         run: |
@@ -300,8 +384,11 @@ jobs:
   # ── ② Tier 2: full battery + Phase 0 guards (battery | guards shard) ─────────
   tests:
     name: "PR Tests (Tier 2 battery) (${{ matrix.shard }})"
-    needs: [checks]
+    # Plan A2: fast-gate-এর পর বাকি required jobs সমান্তরালে (checks-এর serial
+    # অপেক্ষা নেই); fail-closed স্টাব ছাড়া skip=pass ফাঁদ থেকে যায় না।
+    needs: [fast-preflight, priority-retry]
     if: >-
+      always() && !cancelled() &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -313,6 +400,11 @@ jobs:
       matrix:
         shard: [battery, guards]
     steps:
+      - name: Fail-closed on fast-gate result (not skip)
+        if: ${{ needs.fast-preflight.result != 'success' || needs.priority-retry.result != 'success' }}
+        run: |
+          echo "::error::fast-preflight/priority-retry ব্যর্থ (preflight=${{ needs.fast-preflight.result }}, priority=${{ needs.priority-retry.result }}) — fail-closed"
+          exit 1
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
@@ -375,8 +467,9 @@ jobs:
   # ── (parallel) CodeQL — changed-language scoped, fail-closed ──────────────────
   codeql:
     name: "PR CodeQL (${{ matrix.language }})"
-    needs: [checks]
+    needs: [fast-preflight, priority-retry]
     if: >-
+      always() && !cancelled() &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -392,6 +485,11 @@ jobs:
       matrix:
         language: [python, javascript-typescript]
     steps:
+      - name: Fail-closed on fast-gate result (not skip)
+        if: ${{ needs.fast-preflight.result != 'success' || needs.priority-retry.result != 'success' }}
+        run: |
+          echo "::error::fast-preflight/priority-retry ব্যর্থ — fail-closed"
+          exit 1
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -453,8 +551,9 @@ jobs:
   # ── (parallel) Edge-Gateway TS gate ──────────────────────────────────────────
   edge-gateway:
     name: "PR Edge-Gateway TS Gate (typecheck + vitest)"
-    needs: [checks]
+    needs: [fast-preflight, priority-retry]
     if: >-
+      always() && !cancelled() &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -464,6 +563,11 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Fail-closed on fast-gate result (not skip)
+        if: ${{ needs.fast-preflight.result != 'success' || needs.priority-retry.result != 'success' }}
+        run: |
+          echo "::error::fast-preflight/priority-retry ব্যর্থ — fail-closed"
+          exit 1
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
