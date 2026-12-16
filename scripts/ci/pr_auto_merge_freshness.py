@@ -16,6 +16,12 @@ import time
 from typing import Any, Callable
 from urllib.parse import urlencode
 
+# Shared bootstrap keeps both direct CLI runs and ``python -m`` imports safe.
+if __package__ in (None, ""):
+    import _repo_bootstrap  # noqa: F401
+else:
+    from scripts.ci import _repo_bootstrap  # noqa: F401
+
 from scripts.ci.gh_transport import owner_api
 
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
