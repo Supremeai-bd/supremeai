@@ -44,14 +44,15 @@ def test_auto_merge_requires_every_ci_dependency_to_succeed():
     auto_merge = jobs["auto-merge"]
     condition = " ".join(auto_merge["if"].split())
     assert "always()" in condition
+    ci_gates = {"fast-preflight", "priority-retry", "checks", "tests", "codeql", "edge-gateway"}
     dependencies = auto_merge["needs"]
-    assert set(dependencies) == {"checks", "tests", "codeql", "edge-gateway", "branch-freshness"}
+    assert set(dependencies) == ci_gates | {"branch-freshness"}
     for dependency in dependencies:
         assert re.search(rf"needs\.{re.escape(dependency)}\.result\s*==\s*'success'\s*&&", condition)
     assert "needs.branch-freshness.outputs.fresh == 'true'" in condition
 
     freshness_job = jobs["branch-freshness"]
-    assert set(freshness_job["needs"]) == {"checks", "tests", "codeql", "edge-gateway"}
+    assert set(freshness_job["needs"]) == ci_gates
     assert "always()" in freshness_job["if"]  # refresh can run after a failed CI result, but never merges
 
     # The expression above is deliberately a strict equality check: these result

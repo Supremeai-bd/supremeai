@@ -616,7 +616,7 @@ jobs:
   # ── ③ Branch freshness: update behind PRs and require a new synchronize run ──
   branch-freshness:
     name: "PR Branch Freshness (live main sync)"
-    needs: [checks, tests, codeql, edge-gateway]
+    needs: [fast-preflight, priority-retry, checks, tests, codeql, edge-gateway]
     # Run after every CI result (including failures/skips); this job only refreshes
     # the branch and can never merge. Auto-Merge has a separate all-success gate.
     if: >-
@@ -657,11 +657,13 @@ jobs:
   # ── ④ Auto-merge: all required CI jobs and freshness evidence must succeed ──
   auto-merge:
     name: "Auto-Merge (enable squash)"
-    needs: [checks, tests, codeql, edge-gateway, branch-freshness]
+    needs: [fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, branch-freshness]
     # always() disables Actions' implicit success() shortcut, so enumerate every
     # dependency explicitly. Failure, skipped, cancelled, or unknown all block.
     if: >-
       always() && !cancelled() &&
+      needs.fast-preflight.result == 'success' &&
+      needs.priority-retry.result == 'success' &&
       needs.checks.result == 'success' &&
       needs.tests.result == 'success' &&
       needs.codeql.result == 'success' &&

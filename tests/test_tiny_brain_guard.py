@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import json
-import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -463,8 +460,17 @@ def test_workflow_has_one_merge_path_and_out_of_queue_owner_hold(jobs):
     assert "--auto" in merges[0] and "--squash" in merges[0] and "--delete-branch" in merges[0]
     assert "--admin" not in merges[0]
     ci_pr = yaml.safe_load(ci_pr_text)
-    merge_actions = ci_pr["jobs"]["auto-merge"]["if"]
+    merge_job = ci_pr["jobs"]["auto-merge"]
+    merge_actions = " ".join(str(merge_job["if"]).split())
     assert '"synchronize"' in merge_actions, "new commits must re-evaluate and enable auto-merge after CI"
+    assert "!cancelled()" in merge_actions
+    required_gates = ("fast-preflight", "priority-retry", "checks", "tests", "codeql", "edge-gateway")
+    assert set(required_gates) <= set(merge_job["needs"])
+    for gate in required_gates:
+        assert f"needs.{gate}.result == 'success'" in merge_actions, (
+            f"auto-merge must fail closed on {gate} (bare !cancelled() disables implicit success())"
+        )
+        assert f"needs.{gate}.result != 'failure'" not in merge_actions
 
 
 # Bangla (queue retired): verify-pr's hosted-verdict bridge retired with the PR lane -

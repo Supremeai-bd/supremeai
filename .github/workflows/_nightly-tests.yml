@@ -326,8 +326,13 @@ jobs:
           install-browser-deps: "false"
           mode: prepare
 
-      - name: Install gateway lock (full-suite parity)
-        run: python -m pip install --prefer-binary -r gateway/requirements.lock
+      - name: Install gateway lock and nightly-only test deps (full-suite parity)
+        run: |
+          python -m pip install --prefer-binary -r gateway/requirements.lock
+          # বাংলা (#2265): sqlglot (core/pyproject.toml dev-dep ^27.0.0) কেবল
+          # core/tests/models/test_ai_memory_schema_contract.py-তে লাগে; gateway/requirements.lock-এ
+          # রাখলে সেটি প্রোডাকশন Docker ইমেজে (gateway/Dockerfile) যেত ও uv lock-coverage চেক ভাঙত।
+          python -m pip install --prefer-binary 'sqlglot==27.29.0'
 
       # বাংলা (Task 9 Phase 0, issue #1872): import-time ratchet — nightly-এই
       # baseline ceiling ক্রস-চেক (ভারী suite-এর আগে fail-fast, ~৩ সেকেন্ড)।

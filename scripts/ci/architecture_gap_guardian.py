@@ -1998,7 +1998,7 @@ def self_test() -> int:
     if failures:
         print(f"architecture_gap_guardian self-test: FAIL ({len(failures)} cases)")
         return 1
-    print(f"architecture_gap_guardian self-test: PASS")
+    print("architecture_gap_guardian self-test: PASS")
     return 0
 
 
