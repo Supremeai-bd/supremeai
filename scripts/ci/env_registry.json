@@ -196,7 +196,7 @@
     "canonical": "CALLBACK_TOKEN",
     "file_count": 1,
     "files": [
-      "core/kaggle_orchestrator.py"
+      "core/routing/kaggle_orchestrator.py"
     ],
     "in_vault": true,
     "is_alias": false,

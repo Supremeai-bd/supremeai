@@ -769,7 +769,7 @@ def _start_kaggle_dispatcher() -> None:
 
     def _loop() -> None:
         try:
-            from core.kaggle_orchestrator import KaggleOrchestrator
+            from core.routing.kaggle_orchestrator import KaggleOrchestrator
 
             orchestrator = KaggleOrchestrator.get_instance()
         except Exception as exc:
