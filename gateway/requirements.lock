@@ -35,7 +35,6 @@ python-dotenv==1.2.4
 realtime==2.34.1
 redis==8.2.0
 sqlalchemy==2.1.9
-sqlglot==27.29.0  # core dev-group dep — nightly full-suite parity env (test_ai_memory_schema_contract)
 starlette==1.10.0
 storage3==2.34.1
 supabase==2.34.1
