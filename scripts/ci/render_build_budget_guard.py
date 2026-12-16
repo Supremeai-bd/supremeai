@@ -26,13 +26,9 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from render_client import RenderClient
-    from render_service_keys import load_registry, resolve_api_key, resolve_api_key_env
+    from render_service_keys import load_registry, resolve_api_key
 else:
-    from scripts.ci.render_service_keys import (
-        load_registry,
-        resolve_api_key,
-        resolve_api_key_env,
-    )
+    from scripts.ci.render_service_keys import load_registry, resolve_api_key
     from scripts.lib.render_client import RenderClient
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -257,18 +253,17 @@ def run_guard(threshold: float = BUILD_MINUTE_THRESHOLD) -> dict[str, dict]:
     for svc_cfg in SERVICES:
         role = svc_cfg["role"]
         name = svc_cfg["name"]
-        # বাংলা মন্তব্য (#1534): SSOT রেজলভ — canonical → aliases; key_env হলো যে
-        # env-নাম থেকে এল (দৃশ্যমানতা), না পেলে None → সৎ-স্কিপ (ভুল কি নয়)।
-        key_env = resolve_api_key_env(os.environ, role, registry=registry)
+        # বাংলা মন্তব্য (#1534, #2370): SSOT রেজলভ — canonical → aliases; না পেলে None
+        # → সৎ-স্কিপ (ভুল কি নয়)। কোনো key/env-উৎস লগে প্রিন্ট করা হয় না (CodeQL পরিষ্কার)।
         key = resolve_api_key(os.environ, role, registry=registry)
         svc_id = _resolve_service_id(svc_cfg, registry, os.environ)
 
-        print(f"\n[{role}] {name} (ID: {svc_id})")
+        print(f"\n[{role}] {name} (service_id={'set' if svc_id else 'missing'})")
         if not svc_id:
             print(f"  ⚠️ Skipping: Missing service ID ({svc_cfg['svc_env']})")
             continue
         if not key:
-            print(f"  ⚠️ Skipping: Missing API Key ({key_env or 'registry ' + role + ' → None'})")
+            print(f"  ⚠️ Skipping: Missing API Key (registry {role} → None)")
             continue
 
         svc_info = get_service_info(key, svc_id)
