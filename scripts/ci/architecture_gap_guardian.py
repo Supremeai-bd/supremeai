@@ -660,9 +660,7 @@ _SHELL_DISPATCHER_GLOBS = (
 _PY_PATH_TOKEN_RE = re.compile(
     r"[\w./-]*(?:scripts|core|gateway|browser|skills|tests|tooling)/[\w./-]+\.py"
 )
-_PY_MODULE_TOKEN_RE = re.compile(
-    r"\bpython(?:\d+(?:\.\d+)*)?\s+-m\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)"
-)
+_PY_MODULE_TOKEN_RE = re.compile(r"\bpython(?:\d+(?:\.\d+)*)?\s+-m\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)")
 _PY_BASENAME_RE = re.compile(r"(?<![\w.-])[\w-]+\.py\b")
 _SH_TOKEN_RE = re.compile(r"[\w./-]*[\w-]+\.sh\b")
 _SKILL_ENTRY_RE = re.compile(r"^\s*entry:\s*[\"']?([^\s\"']+)", re.MULTILINE)
@@ -1329,13 +1327,10 @@ def extract_dispatcher_edges(root: Path, modules: Dict[str, Path]) -> List[Edge]
     ``python -m`` modules it runs, and that *is* the call graph. Without this,
     the only caller of ``run_all_guards.py`` (and therefore of 60+ guards) is
     invisible, so the guardian reports its own roster as dead code.
-
-    The synthetic source id is the file path with slashes replaced; it is
-    prefixed so it can never collide with a real module name.
-
-    Agent-protocol dispatchers (pre-commit, git hooks, constitution, SKILL.md)
-    are anchors too; shell scripts are intermediate ``@…sh`` nodes whose
-    outgoing edges only count once a live caller reaches them (``shell`` edges).
+    Synthetic source ids use prefixed file paths to avoid module-name collisions.
+    Agent-protocol dispatchers (pre-commit, git hooks, constitution, SKILL.md) are
+    anchors too; shell scripts are intermediate ``@…sh`` nodes counted only
+    when reached from a live caller (``shell`` edges).
     """
     edges: List[Edge] = []
     shells = _shell_nodes(root)
@@ -1374,11 +1369,8 @@ def extract_dispatcher_edges(root: Path, modules: Dict[str, Path]) -> List[Edge]
                 dst = _module_from_path_token(token, modules)
             if dst:
                 targets.add(dst)
-        # ``python -m package.module`` is a real workflow entrypoint just like a
-        # script path. Keep only modules present in the discovered first-party graph.
-        for match in _PY_MODULE_TOKEN_RE.finditer(text):
-            if match.group(1) in modules:
-                targets.add(match.group(1))
+        # ``python -m`` reaches only first-party modules.
+        targets.update(m for m in _PY_MODULE_TOKEN_RE.findall(text) if m in modules)
         if dir_relative:
             for match in _PY_BASENAME_RE.finditer(text):
                 if _is_pathspec_exclusion(text, match.start()):

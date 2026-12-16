@@ -87,6 +87,8 @@ def test_auto_merge_step_is_conditional_on_freshness_evidence():
     assert "--expected-head" in freshness["run"]
     assert freshness["env"]["GH_TOKEN"] == "${{ github.token }}"
     assert "secrets.SELF_HEAL_PAT || secrets.SYNC_PAT" in freshness["env"]["PR_UPDATE_TOKEN"]
+    from core.configuration.config_classification import BY_NAME
+    assert BY_NAME["PR_UPDATE_TOKEN"].is_secret and "ci" in BY_NAME["PR_UPDATE_TOKEN"].scopes
     assert "needs.branch-freshness.outputs.fresh == 'true'" in auto_merge["if"]
     assert "-m scripts.ci.pr_auto_merge_freshness" in final_freshness["run"]
     assert merge["if"] == "${{ success() && steps.final-freshness.outputs.fresh == 'true' }}"
