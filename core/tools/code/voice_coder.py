@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import APIRouter, File, UploadFile, WebSocket, WebSocketDisconnect
 
 from core.monitoring.logging_config import logger
-from core.upload_validator import validate_upload
+from core.security.upload_validator import validate_upload
 
 router = APIRouter(prefix="/voice", tags=["voice-coder"])
 

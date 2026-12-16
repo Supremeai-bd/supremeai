@@ -174,3 +174,9 @@ AST scan-এ (absolute `core.<mod>` + relative `level > 0`; `prod` = non-test, n
 - **PR `#2352`:** `cbbc1fdc6bb70cde51c43f86bdf763a0f5d33aff` (R3 Batch 2c-i মার্জ)।
 - **সরানো (১টি, ৬-লাইনের `sys.modules` alias সহ, `41 → 42`; `cluster-routing-orchestration` ৭/৭ সম্পন্ন):** `core/kaggle_orchestrator.py` → `core/routing/kaggle_orchestrator.py` (dispatch failure লগ `status_code`/`type(e).__name__`-এ সীমিত) + `core/routing/_kaggle_kernel_template.py` (৩টি LoRA রেসিপি `_run_lora_finetune`-এ একীভূত, `404L → 315L`)। ২টি prod (`kaggle.py`, `worker_service.py`) ও ১টি test (`test_kaggle_orchestrator_dual_brain.py`) caller হালনাগাদ।
 - **বেসলাইন/টেস্ট:** `bandit_sast_baseline.json` (`B107`) ও `env_registry.json` (`CALLBACK_TOKEN`) 1:1 রিনেম; [`test_routing_orchestration_relocation.py`](../../tests/ops/test_routing_orchestration_relocation.py)-এ `kaggle_orchestrator` ও `KERNEL_TEMPLATE` কম্পাইল টেস্ট যুক্ত।
+
+## ১৬. R3 Batch 3a — `core/security/` (৪টি মডিউল, PR 4, base `60193b1e`)
+
+- **PR `#2353`:** `60193b1eeff2d42e267fed331bd1a6732540555d` (R3 Batch 2c-ii মার্জ; `cluster-routing-orchestration` ৭/৭ সম্পন্ন)।
+- **সরানো (৪টি, ৬-লাইনের `sys.modules` alias সহ, `42 → 46`):** `api_key_vault`, `ast_security_scanner`, `ip_blocklist_manager`, `upload_validator` → `core/security/` (ইতিমধ্যেই `APPROVED_SUBTREES["core"]`-এ অনুমোদিত; `DEC-1`-এর ২টি flagged root target নিষ্পন্ন)। `secret_utils`, `secret_policy`, `url_policy`, ও `firebase_auth` রুটেই রাখা (`core.security.__init__`-এর eager `fastapi`/`core.config` ইমপোর্টের কারণে)।
+- **Caller/বেসলাইন/টেস্ট:** `core/immune_system.py`, `core/rules_mutator.py`, `gateway/service/compat/admin_platform.py:103` (`_core("core.security.api_key_vault")`), ৫টি `upload_validator` prod caller, ও ৫টি test caller হালনাগাদ; `scripts/ci/provider_key_inventory.json` 1:1 রিনেম; নতুন চুক্তি টেস্ট [`test_security_mcp_relocation.py`](../../tests/ops/test_security_mcp_relocation.py)।
