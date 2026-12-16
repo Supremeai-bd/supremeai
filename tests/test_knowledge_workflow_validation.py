@@ -9,11 +9,20 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tests' / 'ci'))  # workflow_split_support
-from workflow_split_support import unified_job_text, unified_text  # noqa: E402 — unified umbrella + _ci-*.yml অংশ (একই রান)
+from workflow_split_support import job_text, workflow_text  # noqa: E402 — umbrella + called reusable part
+# বাংলা (#2362): shared-knowledge job এখন mirror-sync.yml → _ci-mirror-sync.yml লেনে; একই রানের
+# কার্যকর টেক্সট দুই ফাইল মিলিয়েই পড়া হয় (unified-pipeline নয়)।
+
+MIRROR = "mirror-sync.yml"
+MIRROR_PREFIX = "_ci-"
+
+
+def _mirror_job_text():
+    return job_text(MIRROR, MIRROR_PREFIX, "sync-collective-ai-knowledge")
 
 
 def workflow_step():
-    text = unified_text()
+    text = workflow_text(MIRROR, MIRROR_PREFIX)
     step = text.split('      - name: Validate legacy shared knowledge (no storage)\n', 1)[1]
     body = step.split('        run: |\n', 1)[1]
     # বাংলা: শুধু এই স্টেপের run-ব্লক (১০-স্পেস ইনডেন্ট) — আগে ফাইলের বাকি সবটা bash-এ
@@ -53,7 +62,7 @@ def test_post_merge_and_dispatch_are_explicitly_validation_only(tmp_path):
     assert calls[0] == 'scripts/ci/ingest_pr_knowledge.py --pr-num 917 --dry-run'
     assert 'nothing is stored, reviewed, or approved' in summary
     assert 'summary-md' not in workflow_step()
-    assert 'SUPABASE_SERVICE_ROLE_KEY' not in unified_job_text('sync-collective-ai-knowledge')
+    assert 'SUPABASE_SERVICE_ROLE_KEY' not in _mirror_job_text()
 
 
 @pytest.mark.parametrize('failure', ['ingest_pr_knowledge.py', '--share-json', '--scan-issue'])

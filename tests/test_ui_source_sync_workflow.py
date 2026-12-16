@@ -44,17 +44,24 @@ def test_uses_existing_pipeline_and_upstream_verification():
 
 
 def test_main_only_and_explicit_trusted_events_not_pr():
+    # বাংলা (#2362): public-main-push dispatch এখন কেবল mirror-sync লেনের (public → public-mirror
+    # auto-sync PR); deploy caller আর repository_dispatch পায় না — তাই payload-চালিত deploy পথ বন্ধ।
+    # writer তখনই চলে যখন সেই mirror PR main-এ merge হয়ে সাধারণ push হয়।
+    triggers = yaml.safe_load(CALLER_WORKFLOW.read_text(encoding="utf-8"))
+    triggers = triggers.get("on", triggers.get(True))
+    assert "repository_dispatch" not in triggers
     caller_condition = caller()["if"]
     assert "github.ref == 'refs/heads/main'" in caller_condition
     assert "github.event_name == 'push'" in caller_condition
-    assert "github.event_name == 'repository_dispatch'" in caller_condition
-    assert "github.event.action == 'public-main-push'" in caller_condition
+    assert "github.event_name == 'repository_dispatch'" not in caller_condition
+    assert "github.event.action == 'public-main-push'" not in caller_condition
     assert "inputs.rollback_service == 'none'" in caller_condition
     assert "github.event_name == 'pull_request'" not in caller_condition
 
     # নিজের job-এও main-only (reusable workflow সরাসরি ডাকলেও যেন PR-এ না চলে)
     condition = job()["if"]
     assert "github.ref == 'refs/heads/main'" in condition
+    assert "github.event_name == 'push'" in condition
     assert "github.event_name == 'pull_request'" not in condition
     assert "client_payload" not in condition
 
