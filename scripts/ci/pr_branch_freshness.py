@@ -10,9 +10,13 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess  # nosec B404 - static git argv, shell=False
 import sys
 from typing import Sequence
+
+# বাংলা: পরম পথে git (shutil.which) — PATH-হাইজ্যাক ও B607 দুটোই বন্ধ; না মিললে নাম-ফলব্যাক।
+_GIT = shutil.which("git") or "git"
 
 ZERO_SHA = re.compile(r"^0+$")
 SAFE_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
@@ -31,8 +35,8 @@ def parse_push_refs(text: str) -> list[tuple[str, str, str, str]]:
 
 def _git(args: Sequence[str], *, timeout: int = FETCH_TIMEOUT_SECONDS) -> tuple[int, str]:
     try:
-        result = subprocess.run(
-            ["git", *args], capture_output=True, text=True, check=False, timeout=timeout
+        result = subprocess.run(  # nosec B603 - static list-argv git read, shell=False
+            [_GIT, *args], capture_output=True, text=True, check=False, timeout=timeout
         )
     except (OSError, subprocess.TimeoutExpired):
         return 124, ""
