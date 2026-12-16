@@ -406,3 +406,37 @@ jobs:
       run_all: ${{ inputs.run_all == true }}
     secrets: inherit
 
+
+  # বাংলা (roadmap Plan B fallback): main push-এর cache-pressure-cleanup job-টি
+  # path-filtered/cancelled push হারাতে পারে — nightly fallback হিসেবে একই
+  # cleaner (nightly_repo_hygiene.py --purge-gh-caches) একই concurrency group-এ।
+  cache-pressure-cleanup:
+    name: "Nightly · Cache pressure cleanup (fallback)"
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    continue-on-error: true
+    concurrency:
+      group: cache-pressure-cleanup-main
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Cache pressure report (dry-run) + conditional apply
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CACHE_CLEANUP_APPLY: ${{ vars.CACHE_CLEANUP_APPLY }}
+        run: |
+          set -uo pipefail
+          python3 scripts/ci/nightly_repo_hygiene.py --purge-gh-caches --json /tmp/cache-dry.json > /tmp/cache-dry.md || echo "::warning::cache dry-run ব্যর্থ (non-blocking)"
+          { echo "### Cache pressure cleanup (dry-run, nightly fallback)"; echo '```'; cat /tmp/cache-dry.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${CACHE_CLEANUP_APPLY:-}" = "true" ]; then
+            python3 scripts/ci/nightly_repo_hygiene.py --purge-gh-caches --apply-cache-cleanup --json /tmp/cache-apply.json > /tmp/cache-apply.md || echo "::warning::cache apply ব্যর্থ (non-blocking)"
+            { echo "### Cache pressure cleanup (apply)"; echo '```'; cat /tmp/cache-apply.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
