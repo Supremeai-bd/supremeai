@@ -62,7 +62,7 @@ import time
 from typing import Any
 
 from core.mcp_runtime.mcp_audit import audit_tool_call
-from core.mcp_policy import evaluate_tool
+from core.mcp_runtime.mcp_policy import evaluate_tool
 from core.monitoring.logging_config import logger
 
 try:

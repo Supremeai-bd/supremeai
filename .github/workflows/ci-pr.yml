@@ -263,6 +263,8 @@ jobs:
               - 'infrastructure/mcp-control-plane/**'
               - 'core/mcp_policy.py'
               - 'core/mcp_policy_schema_generated.py'
+              - 'core/mcp_runtime/mcp_policy.py'
+              - 'core/mcp_runtime/mcp_policy_schema_generated.py'
               - 'core/config/mcp_policy_schema.json'
               - 'scripts/ci/generate_mcp_policy.py'
               - 'scripts/ci/check_mcp_policy_parity.py'
