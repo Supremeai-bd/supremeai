@@ -161,3 +161,10 @@ AST scan-এ (absolute `core.<mod>` + relative `level > 0`; `prod` = non-test, n
 - **PR `#2348`:** `35f292e0ce055034c59dbc93a80529cd2ce798b4` (R3 Batch 2a মার্জ; `#2347` `5e287ff0`-এ deploy reconciliation ledger-এর ওপর রিবেস ও `intent_router_v2.py` `py/polynomial-redos` ফিক্সসহ)।
 - **সরানো (১টি, ৬-লাইনের `sys.modules` alias সহ, `39 → 40`):** `core/task_router.py` → `core/routing/task_router.py` (৪৫০L সীমার মধ্যে রাখতে মডেল/ধ্রুবক `core/routing/_task_router_models.py`-এ বিভক্ত; পূর্বের lease-grant/verify ডুপ্লিকেশন `_grant_lease_locked` ও `_require_active_lease_locked`-এ একীভূত)। ৪টি prod (`mesh.py`, `mesh_tasks.py`, `github_webhook.py`, `mcp_server.py`) ও ৩টি test caller হালনাগাদ।
 - **বেসলাইন/টেস্ট:** `scripts/ops/silent_errors_baseline.json`-এ `core/task_router.py:521` → `core/routing/task_router.py:369` (1:1); [`test_routing_orchestration_relocation.py`](../../tests/ops/test_routing_orchestration_relocation.py)-এ `task_router` যুক্ত।
+
+## ১৪. R3 Batch 2c-i — `multi_platform_orchestrator` (PR 3a, base `1b22e3b0`)
+
+- **PR `#2350`:** `1b22e3b06b26f70031ae288f2595c23cee1862b2` (R3 Batch 2b মার্জ)।
+- **বিভাজন নোট:** `rules.yml`-এর `< 100,000` char diff সীমা কঠোরভাবে মানতে Batch 2c দুটি অংশে ভাগ করা হয়েছে — 2c-i (`multi_platform_orchestrator`) ও 2c-ii (`kaggle_orchestrator`)।
+- **সরানো (১টি, ৬-লাইনের `sys.modules` alias সহ, `40 → 41`):** `core/multi_platform_orchestrator.py` → `core/routing/multi_platform_orchestrator.py` (ব্যাকট্র্যাকিং রেজেক্সের বদলে `O(n)` লিনিয়ার fenced-block স্ক্যানার — `py/polynomial-redos` প্রতিরোধ)। `web_ai_proxy.py` ও ৩টি test caller হালনাগাদ।
+- **বেসলাইন/টেস্ট:** `bandit_sast_baseline.json` (`B404`/`B603`) ও `silent_errors_baseline.json` (`286,308 → 386,408`) 1:1 রিনেম; [`test_routing_orchestration_relocation.py`](../../tests/ops/test_routing_orchestration_relocation.py)-এ `multi_platform_orchestrator` ও লিনিয়ার পার্সার টেস্ট যুক্ত।
