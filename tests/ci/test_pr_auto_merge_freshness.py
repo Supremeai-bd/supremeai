@@ -63,6 +63,18 @@ def test_auto_merge_requires_every_ci_dependency_to_succeed():
             assert not all(results.get(name) == "success" for name in dependencies)
 
 
+def test_failed_battery_cases_are_exposed_as_safe_check_annotations():
+    jobs = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
+    battery = jobs["tests"]
+    run = next(step for step in battery["steps"] if step.get("name") == "Run Full Unit & Component Guard Battery")
+    summary = next(step for step in battery["steps"] if "Summarize failed PR battery cases" in step.get("name", ""))
+    assert "--junitxml=/tmp/pr-battery.xml" in run["run"]
+    assert summary["if"] == "always() && matrix.shard == 'battery'"
+    assert "::error title=PR battery test failure" in summary["run"]
+    assert "failure" in summary["run"] and "error" in summary["run"]
+    assert "message" not in summary["run"]  # Do not echo assertion payloads or possible secrets.
+
+
 def test_auto_merge_step_is_conditional_on_freshness_evidence():
     jobs = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
     freshness_job = jobs["branch-freshness"]

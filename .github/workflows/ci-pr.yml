@@ -438,7 +438,36 @@ jobs:
             --status-json /tmp/pr-battery-status.json \
             --coverage-json /tmp/pr-coverage.json -- \
             "@config/ci/pr-battery.args" -n auto --dist worksteal \
+            --junitxml=/tmp/pr-battery.xml \
             --cov=core --cov-config=core/.coveragerc --cov-report= --cov-report=json:/tmp/pr-coverage.json
+      - name: Summarize failed PR battery cases for API-visible diagnostics
+        if: always() && matrix.shard == 'battery'
+        env:
+          JUNIT_REPORT: /tmp/pr-battery.xml
+        run: |
+          python - <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          report = Path(os.environ["JUNIT_REPORT"])
+          try:
+              root = ET.parse(report).getroot()
+          except (OSError, ET.ParseError):
+              print("::warning::PR battery produced no readable JUnit report")
+              raise SystemExit(0)
+
+          failures = []
+          for case in root.iter("testcase"):
+              if case.find("failure") is None and case.find("error") is None:
+                  continue
+              name = "::".join(part for part in (case.get("classname"), case.get("name")) if part)
+              failures.append(name or "unnamed pytest case")
+          for name in failures[:25]:
+              print(f"::error title=PR battery test failure::{name}")
+          if failures:
+              print(f"::error::PR battery reported {len(failures)} failing/error test case(s)")
+          PY
       - name: Coverage gate (PR lane — floors measured on this battery)
         if: always() && matrix.shard == 'battery'
         run: |
