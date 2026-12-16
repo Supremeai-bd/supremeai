@@ -462,6 +462,9 @@ def test_workflow_has_one_merge_path_and_out_of_queue_owner_hold(jobs):
     assert len(merges) == 1
     assert "--auto" in merges[0] and "--squash" in merges[0] and "--delete-branch" in merges[0]
     assert "--admin" not in merges[0]
+    ci_pr = yaml.safe_load(ci_pr_text)
+    merge_actions = ci_pr["jobs"]["auto-merge"]["if"]
+    assert '"synchronize"' in merge_actions, "new commits must re-evaluate and enable auto-merge after CI"
 
 
 # Bangla (queue retired): verify-pr's hosted-verdict bridge retired with the PR lane -
