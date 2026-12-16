@@ -48,6 +48,9 @@ SERVICE_ROLE_MAP: dict[str, str] = {
     "supremeai-scraper-node": "scraper",
     "supremeai-mcp-tower-live": "mcp",
     "supremeai-api": "api",
+    # বাংলা মন্তব্য (#2370): brain রোল আগে বাদ ছিল; registry render_name ও লাইভ হোস্ট দুটিই ম্যাপড।
+    "supremeai-brain": "brain",
+    "supremeai-tiny-brain": "brain",
 }
 
 # বাংলা মন্তব্য (#1534): guard-স্ক্রিপ্ট হিসেবে সরাসরি চালালে script-dir sys.path[0]
@@ -366,7 +369,9 @@ def main() -> int:
     if args.self_test:
         return run_self_test()
 
-    env = {**os.environ, **load_env()}
+    # বাংলা মন্তব্য (#2370): render_service_keys.py-এর মতো os.environ (CI/secret)
+    # সবসময় লোকাল .env-এর ওপরে অগ্রাধিকার পাবে।
+    env = {**load_env(), **os.environ}
 
     # Resolve target services
     services_to_check: list[tuple[str, str]] = []
