@@ -35,10 +35,7 @@ import shutil
 import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import tempfile
-import urllib.error
-import urllib.parse
-import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 

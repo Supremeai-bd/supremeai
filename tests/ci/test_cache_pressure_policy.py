@@ -111,8 +111,10 @@ def test_select_plan_report_only_boundary():
 def test_select_plan_ordering_stop_at_target_and_insufficient():
     policy = CachePolicy()
     stale_branch = {"feature-x": {"exists": False, "protected": False}}
-    mk = lambda i, size, hrs: classify(rec(cache_id=i, size=size, hours_ago=hrs), pr_state=None,
-                                       branch_state=stale_branch, now=NOW, policy=policy)
+    def mk(i: int, size: int, hrs: int):
+        return classify(rec(cache_id=i, size=size, hours_ago=hrs), pr_state=None,
+                        branch_state=stale_branch, now=NOW, policy=policy)
+
     decisions = [mk(1, 1 * GIB, 30), mk(2, 3 * GIB, 100), mk(3, 2 * GIB, 30)]
     plan = select_plan(decisions, usage_bytes=9 * GIB, policy=policy)  # need = 2 GiB
     # অগ্রাধিকার: বড় আগে → id2 (3 GiB) যথেষ্ট
