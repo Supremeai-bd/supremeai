@@ -12,6 +12,8 @@ import hmac
 import logging
 import os
 
+from .legacy_password_digest import verify_legacy_digest
+
 logger = logging.getLogger("supremeai.gateway.password_hashing")
 
 SCHEME = "scrypt"
@@ -39,11 +41,6 @@ def hash_password(password: str) -> str:
     return f"{SCHEME}${SCRYPT_N}${SCRYPT_R}${SCRYPT_P}${salt.hex()}${digest.hex()}"
 
 
-def _verify_legacy(password: str, salt: str, digest: str) -> bool:
-    expected = hashlib.sha256(f"{salt}:{password}".encode()).hexdigest()
-    return hmac.compare_digest(expected, digest)
-
-
 def verify_password(password: str, stored: str) -> bool:
     """Constant-time verification of a stored scrypt or legacy hash."""
     if not stored or not isinstance(stored, str):
@@ -68,7 +65,7 @@ def verify_password(password: str, stored: str) -> bool:
             return False
         return hmac.compare_digest(actual, expected)
     if len(parts) == 2:
-        return _verify_legacy(password, parts[0], parts[1])
+        return verify_legacy_digest(password, parts[0], parts[1])
     return False
 
 
