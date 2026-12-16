@@ -584,11 +584,21 @@ jobs:
           npm test
 
   # ── ③ Auto-merge: checks সবুজ + branch protection মিটলে GitHub নিজেই squash-merge ──
+  # বাংলা: GitHub Actions-এ `!cancelled()` যোগ করলে implicit `success()` বন্ধ হয়; তাই
+  # প্রতিটি upstream গেটের `result == 'success'` স্পষ্টভাবে যাচাই বাধ্যতামূলক (fail-closed —
+  # failure/skipped/cancelled হলে `--auto` চালু হবে না)। পরবর্তী push-এ sticky auto-merge
+  # আটকাতে `main` branch protection-এও required_status_checks সেট থাকতে হবে।
   auto-merge:
     name: "Auto-Merge (enable squash)"
-    needs: [checks, tests, codeql, edge-gateway]
+    needs: [fast-preflight, priority-retry, checks, tests, codeql, edge-gateway]
     if: >-
       !cancelled() &&
+      needs.fast-preflight.result == 'success' &&
+      needs.priority-retry.result == 'success' &&
+      needs.checks.result == 'success' &&
+      needs.tests.result == 'success' &&
+      needs.codeql.result == 'success' &&
+      needs.edge-gateway.result == 'success' &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
