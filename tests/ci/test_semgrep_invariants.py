@@ -108,6 +108,8 @@ def test_preflight_and_ci_share_scanner(monkeypatch):
     # Bangla (queue retired): the unified fast-gate semgrep step retired with the PR lane -
     # the same pinned-semgrep invariants run per-PR in ci-pr.yml checks (Tier 1).
     ci_pr = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
+    preflight_steps = ci_pr["fast-preflight"]["steps"]
+    assert preflight_steps[0]["with"]["fetch-depth"] == 0
     steps = ci_pr["checks"]["steps"]
     step = next(s for s in steps if "semgrep_guard.py" in s.get("run", ""))
     assert "continue-on-error" not in step
