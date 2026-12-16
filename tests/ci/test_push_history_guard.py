@@ -89,7 +89,7 @@ def test_clean_ff_push_passes(repos: dict[str, Path]) -> None:
     _git(a, "add", ".")
     _git(a, "commit", "-m", "agentA work")
     ref = _ref(a, repos["origin"])
-    assert guard.judge_ref(ref, base="origin/feature", allow_stale=True) == []
+    assert guard.judge_ref(ref) == []
 
 
 def test_force_push_over_a_colleague_commit_is_blocked(repos: dict[str, Path]) -> None:
@@ -111,12 +111,12 @@ def test_force_push_over_a_colleague_commit_is_blocked(repos: dict[str, Path]) -
     _git(a, "commit", "-m", "agentA work")
 
     ref = _ref(a, repos["origin"])
-    problems = guard.judge_ref(ref, base="origin/feature", allow_stale=True)
+    problems = guard.judge_ref(ref)
     assert any("NON-FAST-FORWARD" in p for p in problems), problems
 
 
-def test_reset_to_an_older_base_is_both_a_force_push_and_a_stale_tree(repos: dict[str, Path]) -> None:
-    """বাংলা: আজকের আসল দুর্ঘটনা — git-এর চোখে বৈধ FF, তবু revert।
+def test_reset_to_an_older_base_is_blocked_only_if_it_overwrites_remote_history(repos: dict[str, Path]) -> None:
+    """বাংলা: stale-base freshness warning-only; remote history loss remains blocking.
 
     agentB-এর কমিট branch-এর ইতিহাসে আছে (তাই force-push নয়), কিন্তু agentA-র
     HEAD সেই কমিটের **উপরে নয়** — অর্থাৎ push করলে B-এর কাজ মুছে যাবে। এটা git
@@ -136,20 +136,19 @@ def test_reset_to_an_older_base_is_both_a_force_push_and_a_stale_tree(repos: dic
     _git(a, "commit", "-m", "agentA work")
 
     ref = _ref(a, repos["origin"])
-    problems = guard.judge_ref(ref, base="origin/feature")
-    # বাংলা: এখানে **দুটোই** সত্য — রিমোটের কমিট (B-র) HEAD-এর ancestor নয় (force-push),
-    # আর HEAD origin/feature-এর উপরে নয় (stale tree)। একই কাজের দুই দিক।
-    assert any("STALE-TREE" in p for p in problems), problems
+    problems = guard.judge_ref(ref)
+    # Freshness no longer blocks here; only the remote-history overwrite does.
+    assert not any("STALE-TREE" in p for p in problems), problems
     assert any("NON-FAST-FORWARD" in p for p in problems), problems
 
-    # বাংলা: বাইপাস সত্যিই কাজ করে — আর সেটাও প্রমাণিত (নিঃশব্দ কিছু নয়)।
-    assert guard.judge_ref(ref, base="origin/feature", allow_stale=True, allow_non_ff=True) == []
+    # Explicit force-push bypass remains available and visible.
+    assert guard.judge_ref(ref, allow_non_ff=True) == []
 
 
 def test_main_is_left_to_the_other_hook(repos: dict[str, Path]) -> None:
     """বাংলা: double ownership নয় — main/master এখানে বিচার্য নয়।"""
     ref = ("refs/heads/main", "deadbeef", "refs/heads/main", "cafebabe")
-    assert guard.judge_ref(ref, base="origin/feature") == []
+    assert guard.judge_ref(ref) == []
 
 
 def test_cli_blocks_with_exit_1_and_explains(repos: dict[str, Path], capsys: pytest.CaptureFixture[str]) -> None:
@@ -168,7 +167,7 @@ def test_cli_blocks_with_exit_1_and_explains(repos: dict[str, Path], capsys: pyt
     local_sha = _git(a, "rev-parse", "HEAD")
     remote_sha = _git(repos["origin"], "rev-parse", "refs/heads/feature")
     line = f"refs/heads/feature {local_sha} refs/heads/feature {remote_sha}\n"
-    assert guard.check(line, base="origin/feature") == 1
+    assert guard.check(line) == 1
     output = capsys.readouterr().err
-    assert "NON-FAST-FORWARD" in output or "STALE-TREE" in output
-    assert "git rebase" in output
+    assert "NON-FAST-FORWARD" in output
+    assert "remote history overwrite" in output

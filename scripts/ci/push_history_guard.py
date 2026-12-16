@@ -1,40 +1,11 @@
 #!/usr/bin/env python3
-"""Feature-ব্রাঞ্চে ইতিহাস-ধ্বংস আটকাও — force-push আর পুরোনো বেসের কমিট (#2080 §hook)।
+"""Block feature-branch non-fast-forward pushes that would remove remote commits.
 
-বাংলা: কেন এই গার্ড
-====================
-`main`-এ non-fast-forward push আগেই আটকানো ছিল (`scripts/git/pre-push`), কিন্তু
-**feature ব্রাঞ্চে কিছুই ছিল না**। ফলে ২০২৬-১২-১০-এ এই ঘটনাটা ঘটতে পেরেছিল:
-
-    git reset --soft origin/main      # পুরোনো বেসে ট্রি টেনে নামাল
-    git commit                        # অন্য এজেন্টের কাজ revert হয়ে গেল
-    git push --force                  # কেউ টের পেল না
-
-দুটো আলাদা বিপদ, দুটোই **নীরব**:
-
-1. **Non-fast-forward push (force-push).** রিমোটে থাকা কমিট মুছে যায় — আর
-   `--force-with-lease` ব্যবহার করলেও ভুল `expected` দিলে একই ক্ষতি।
-2. **Stale-tree commit (reset-এর আসল ক্ষতি).** ব্রাঞ্চ `origin/main`-এর চেয়ে
-   পিছিয়ে, কিন্তু তার উপর নতুন কমিট — push করলে `main`-এর নতুন কাজ **revert**
-   হয়ে যায়, অথচ git-এর দৃষ্টিতে এটা বৈধ fast-forward। এখানেই আজকের দুর্ঘটনা।
-
-কী করে
--------
-`pre-push`-কে git stdin-এ চার-কলামের লাইন দেয় (`local_ref local_sha remote_ref
-remote_sha`)। এই গার্ড stdin পড়ে প্রতিটি **feature** রেফের জন্য দুই প্রশ্ন করে:
-
-  কী (1) `remote_sha` কি `local_sha`-এর ancestor? না হলে → force-push,
-  কী (2) `origin/main` কি `local_sha`-এর ancestor? না হলে → stale tree।
-
-দুটোই fail-closed, কিন্তু **বাইপাসযোগ্য** — `--allow-non-ff` / `--allow-stale`,
-কারণ সত্যিকারের জরুরি মুহূর্তে গেটের পাশে একটা সৎ পথ থাকতে হয় (নিঃশব্দ বাইপাস নয়)।
-
-`main`/`master` এখানে দেখা হয় না — ওটা আগের হুকের দায়িত্ব (double ownership নয়)।
-
-Usage:
-    git push                       # hook-এর মাধ্যমে, stdin থেকে
-    echo "<ref line>" | python3 scripts/ci/push_history_guard.py
-    python3 scripts/ci/push_history_guard.py --self-test
+Freshness relative to a configured PR base is handled by the separate
+warning-only ``pr_branch_freshness.py`` checker. This guard deliberately keeps
+only the merge-safety invariant it can prove locally: a remote tip must remain
+an ancestor of the pushed SHA unless an explicit, visible override is used.
+Git's pre-push protocol is consumed once by the hook and passed to this script.
 """
 
 from __future__ import annotations
@@ -87,9 +58,7 @@ def parse_refs(stdin_text: str) -> list[tuple[str, str, str, str]]:
 def judge_ref(
     ref: tuple[str, str, str, str],
     *,
-    base: str = "origin/main",
     allow_non_ff: bool = False,
-    allow_stale: bool = False,
 ) -> list[str]:
     """বাংলা: একটি রেফের জন্য হওয়া উচিত সমস্যার তালিকা (খালি = নিরাপদ)।"""
     _local_ref, local_sha, remote_ref, remote_sha = ref
@@ -107,17 +76,12 @@ def judge_ref(
             f"NON-FAST-FORWARD: `{branch}`-এ force-push — রিমোটের কমিট ({remote_sha[:8]}) "
             "আপনার history-তে নেই, অর্থাৎ ওটা মুছে যাবে। কেউ ওই কমিটে নির্ভর করতে পারে।"
         )
-    if not allow_stale and not is_ancestor(base, local_sha):
-        problems.append(
-            f"STALE-TREE: `{branch}` `{base}`-এর উপরে নেই — push করলে `{base}`-এর নতুন "
-            "কাজ revert হয়ে যাবে (আজ ঠিক এভাবেই অন্য এজেন্টের কাজ হারিয়েছিল)। "
-            "সমাধান: `git rebase origin/main` (নতুন কমিট যোগ হবে, মুছবে না)।"
-        )
+    # Freshness is advisory in the dedicated warning-only pre-push checker.
+    # Keep this guard's blocking responsibility narrowly on remote-history loss.
     return problems
 
 
-def check(stdin_text: str, *, base: str = "origin/main", allow_non_ff: bool = False,
-          allow_stale: bool = False) -> int:
+def check(stdin_text: str, *, allow_non_ff: bool = False) -> int:
     """বাংলা: সব রেফ যাচাই → 0 নিরাপদ, 1 সমস্যা আছে (fail-closed)।"""
     refs = parse_refs(stdin_text)
     if not refs:
@@ -126,24 +90,22 @@ def check(stdin_text: str, *, base: str = "origin/main", allow_non_ff: bool = Fa
     failed = 0
     for ref in refs:
         branch = ref[2].removeprefix("refs/heads/")
-        problems = judge_ref(ref, base=base, allow_non_ff=allow_non_ff, allow_stale=allow_stale)
+        problems = judge_ref(ref, allow_non_ff=allow_non_ff)
         if problems:
             failed += 1
             for problem in problems:
                 print(f"❌ [{branch}] {problem}", file=sys.stderr)
         else:
-            print(f"  ✅ {branch}: fast-forward ও {base}-এর উপরে")
+            print(f"  ✅ {branch}: remote history overwrite নেই (freshness advisory আলাদা)")
     if failed:
         print(
-            "\n❌ push-history-guard: ইতিহাস-ধ্বংস আটকানো হলো (কিছুই push হয়নি)।\n"
-            "   স্বাভাবিক পথ: `git fetch origin && git rebase origin/main`, তারপর আবার push।\n"
-            "   সচেতন ব্যতিক্রম হলে (এবং কেউ ক্ষতিগ্রস্ত হবে না নিশ্চিত হলে):\n"
-            "     ALLOW_NON_FF=1 (force-push) / ALLOW_STALE=1 (stale tree) / "
-            "SKIP_PUSH_HISTORY_GUARD=1 (পুরো গার্ড)",
+            "\n❌ push-history-guard: remote history overwrite আটকানো হলো (কিছুই push হয়নি)।\n"
+            "   অন্যের remote commit বাদ পড়েছে কি না যাচাই করুন; প্রয়োজন হলে নিরাপদে integrate করুন।\n"
+            "   সচেতন ব্যতিক্রম: ALLOW_NON_FF=1 অথবা SKIP_PUSH_HISTORY_GUARD=1।",
             file=sys.stderr,
         )
         return 1
-    print("[push-history-guard] ✅ সব রেফ নিরাপদ — force-push নেই, stale tree নেই")
+    print("[push-history-guard] ✅ সব রেফে remote history overwrite নেই")
     return 0
 
 
@@ -160,15 +122,13 @@ def run_self_test() -> int:
         failures.append("a tag push must not be judged")
     if judge_ref(("refs/heads/main", "a", "refs/heads/main", "b")):
         failures.append("main is the other hook's job, not this guard's")
-    # 3) নতুন ব্রাঞ্চ: ধ্বংস করার কিছু নেই, কিন্তু stale tree তখনও ভুল
-    problems = judge_ref(("refs/heads/new", "a", "refs/heads/new", zero), base="origin/main")
-    if not any("STALE-TREE" in p for p in problems):
-        failures.append("a new branch off a stale base must still be caught")
-    if any("NON-FAST-FORWARD" in p for p in problems):
-        failures.append("a brand-new branch cannot be a force-push")
-    # 4) বাইপাসগুলো সত্যিই বাইপাস করে
-    if judge_ref(("refs/heads/x", "a", "refs/heads/x", "b"), allow_non_ff=True, allow_stale=True):
-        failures.append("--allow-non-ff/--allow-stale must clear both verdicts")
+    # 3) Freshness is not a blocking history verdict, even on a new branch.
+    problems = judge_ref(("refs/heads/new", "a", "refs/heads/new", zero))
+    if problems:
+        failures.append("freshness must not block a push")
+    # 4) Non-fast-forward bypass remains explicit.
+    if judge_ref(("refs/heads/x", "a", "refs/heads/x", "b"), allow_non_ff=True):
+        failures.append("--allow-non-ff must clear the remote-history verdict")
     # 5) stdin খালি হলে ব্লক নয় (কিছু push হচ্ছে না)
     if check("") != 0:
         failures.append("an empty stdin must not block")
@@ -176,21 +136,18 @@ def run_self_test() -> int:
         for failure in failures:
             print(f"❌ {failure}", file=sys.stderr)
         return 1
-    print("✅ push-history-guard self-test: parse, skip-list, stale/non-ff verdicts and bypasses all hold")
+    print("✅ push-history-guard self-test: parse, skip-list, non-ff verdict and bypass hold")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Force-push ও stale-tree আটকাও (feature branch)")
+    parser = argparse.ArgumentParser(description="Block remote-history overwrite on feature branches")
     parser.add_argument("--self-test", action="store_true", help="hermetic proof of the guard itself")
-    parser.add_argument("--base", default="origin/main", help="তুলনার বেস (ডিফল্ট origin/main)")
     parser.add_argument("--allow-non-ff", action="store_true", help="force-push সচেতনভাবে অনুমোদন")
-    parser.add_argument("--allow-stale", action="store_true", help="stale tree সচেতনভাবে অনুমোদন")
     args = parser.parse_args(argv)
     if args.self_test:
         return run_self_test()
-    return check(sys.stdin.read(), base=args.base,
-                 allow_non_ff=args.allow_non_ff, allow_stale=args.allow_stale)
+    return check(sys.stdin.read(), allow_non_ff=args.allow_non_ff)
 
 
 if __name__ == "__main__":
