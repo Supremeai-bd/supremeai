@@ -9,8 +9,8 @@
   "pinned_base": {
     "repository": "Supremeai-bd/supremeai",
     "ref": "refs/heads/main",
-    "sha": "0d1794ab19434241378ed79efe06ec04eb1f8493",
-    "previous_snapshot_sha": "60193b1eeff2d42e267fed331bd1a6732540555d",
+    "sha": "0a0710789fe5dcb36b1a17fe66e97c815da76e64",
+    "previous_snapshot_sha": "0d1794ab19434241378ed79efe06ec04eb1f8493",
     "open_prs_at_snapshot": 0,
     "public_repo": "out_of_scope_per_roadmap"
   },
@@ -49,10 +49,10 @@
   "core_root_py_partition": {
     "total_tracked": 140,
     "module_layout_guard_flat": 138,
-    "sys_modules_aliases": 49,
+    "sys_modules_aliases": 51,
     "reexport_or_entrypoint_facades": 11,
     "special_init_conftest_version": 3,
-    "non_facade_implementations": 77
+    "non_facade_implementations": 75
   },
   "merged_2297_prs": [
     {
@@ -150,6 +150,13 @@
       "sha": "0d1794ab19434241378ed79efe06ec04eb1f8493",
       "files": 27,
       "scope": "Phase R3 Batch 3a: relocate api_key_vault/ast_security_scanner/ip_blocklist_manager/upload_validator to core/security/, clears DEC-1 root targets"
+    },
+    {
+      "pr": 2356,
+      "sha": "0a0710789fe5dcb36b1a17fe66e97c815da76e64",
+      "files": 32,
+      "scope": "Phase R3 Batch 3b-i: relocate mcp_allowlist/mcp_audit/mcp_client to core/mcp_runtime/ (avoids shadowing PyPI mcp==1.30.0), DEC-1 mcp_runtime, tiny_brain_pr_guard",
+      "ci_note": "Tier 1 failed on Enforce Semgrep invariants (pre-existing exec() at core/skill_manager.py:173 scanned due to 1-line import update); Auto-Merge (ci-pr.yml:485 if: !cancelled() with empty required_status_checks.checks) merged before tests/codeql/edge-gateway ran. Flagged to owner; PR 6 re-runs full Tier 1/2/CodeQL on top of 0a071078."
     }
   ],
   "regression_risk_catalog": {
@@ -308,9 +315,11 @@
     {"legacy": "core/ast_security_scanner.py", "canonical": "core/security/ast_security_scanner.py", "kind": "sys_modules_alias", "merged_in": "#2355", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
     {"legacy": "core/ip_blocklist_manager.py", "canonical": "core/security/ip_blocklist_manager.py", "kind": "sys_modules_alias", "merged_in": "#2355", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
     {"legacy": "core/upload_validator.py", "canonical": "core/security/upload_validator.py", "kind": "sys_modules_alias", "merged_in": "#2355", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
-    {"legacy": "core/mcp_allowlist.py", "canonical": "core/mcp_runtime/mcp_allowlist.py", "kind": "sys_modules_alias", "merged_in": "r3-3b-i-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
-    {"legacy": "core/mcp_audit.py", "canonical": "core/mcp_runtime/mcp_audit.py", "kind": "sys_modules_alias", "merged_in": "r3-3b-i-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
-    {"legacy": "core/mcp_client.py", "canonical": "core/mcp_runtime/mcp_client.py", "kind": "sys_modules_alias", "merged_in": "r3-3b-i-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/mcp_allowlist.py", "canonical": "core/mcp_runtime/mcp_allowlist.py", "kind": "sys_modules_alias", "merged_in": "#2356", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/mcp_audit.py", "canonical": "core/mcp_runtime/mcp_audit.py", "kind": "sys_modules_alias", "merged_in": "#2356", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/mcp_client.py", "canonical": "core/mcp_runtime/mcp_client.py", "kind": "sys_modules_alias", "merged_in": "#2356", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/mcp_policy.py", "canonical": "core/mcp_runtime/mcp_policy.py", "kind": "sys_modules_alias", "merged_in": "r3-3b-ii-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim", "note": "TOOL_PROVIDER_ACTION deduplicated to read from generated snapshot."},
+    {"legacy": "core/mcp_policy_schema_generated.py", "canonical": "core/mcp_runtime/mcp_policy_schema_generated.py", "kind": "sys_modules_alias", "merged_in": "r3-3b-ii-pending", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
     {"legacy": "core/language_router.py", "canonical": "core/llm/language_selection.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 4, 0], "boundary": "approved", "disposition": "compatibility_shim"},
     {"legacy": "core/prompt_handler.py", "canonical": "core/llm/prompt_utils.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [2, 3, 0], "boundary": "approved", "disposition": "compatibility_shim", "prod_callers": ["core/llm/llm_gateway/__init__.py", "core/llm/llm_gateway/completion.py"]},
     {"legacy": "core/sentinel_agent.py", "canonical": "core/agents/runtime/sentinel_agent.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 2, 0], "boundary": "approved", "disposition": "compatibility_shim"},
@@ -371,14 +380,13 @@
       "owner_role": "Security & MCP owners (mandatory security review)",
       "proposed_target": "core/security/ and core/mcp_runtime/",
       "disposition": "canonicalize",
-      "approval_state": "in_progress_r3_3b_i",
-      "note": "core/mcp_runtime/ used instead of core/mcp/ to avoid shadowing PyPI mcp==1.30.0 (core/Dockerfile sets WORKDIR=/app to core/). 4 security modules moved in R3-3a (#2355); 3 MCP runtime modules moved in R3-3b-i; mcp_policy/schema scheduled for PR 6 (R3-3b-ii); 4 bootstrap/stub modules deferred at root due to eager core.security.__init__.",
+      "approval_state": "completed_r3_3",
+      "note": "core/mcp_runtime/ used instead of core/mcp/ to avoid shadowing PyPI mcp==1.30.0 (core/Dockerfile sets WORKDIR=/app to core/). All 9 approved modules relocated: 4 security (#2355), 3 MCP runtime (#2356), 2 MCP policy/schema (R3-3b-ii, PR 6). 4 bootstrap/stub modules deferred at root due to eager core.security.__init__.",
       "completed_in_r3_3a": ["core/api_key_vault.py", "core/ast_security_scanner.py", "core/ip_blocklist_manager.py", "core/upload_validator.py"],
       "completed_in_r3_3b_i": ["core/mcp_allowlist.py", "core/mcp_audit.py", "core/mcp_client.py"],
+      "completed_in_r3_3b_ii": ["core/mcp_policy.py", "core/mcp_policy_schema_generated.py"],
       "candidates": {
         "core/firebase_auth.py": [0, 0, 0, 0],
-        "core/mcp_policy.py": [4, 4, 1, 1],
-        "core/mcp_policy_schema_generated.py": [1, 0, 0, 0],
         "core/secret_policy.py": [2, 1, 0, 0],
         "core/secret_utils.py": [14, 0, 0, 0],
         "core/url_policy.py": [5, 1, 0, 0]
@@ -441,7 +449,7 @@
     {"artifact": "config/ci/module_layout_baseline.json", "source_of_truth": "core/", "generator": "scripts/ci/module_layout_guard.py", "owner_role": "CI / Architecture"},
     {"artifact": "config/ci/import_namespaces_baseline.json", "source_of_truth": "core/", "generator": "scripts/ci/import_namespace_guard.py", "owner_role": "CI / Architecture"},
     {"artifact": "scripts/ops/_INDEX.md", "source_of_truth": "scripts/", "generator": "scripts/ops/generate_script_index.py", "owner_role": "Ops / CI"},
-    {"artifact": "core/mcp_policy_schema_generated.py", "source_of_truth": "core/config/mcp_policy_schema.json", "generator": "scripts/ci/generate_mcp_policy.py", "owner_role": "Security / MCP"},
+    {"artifact": "core/mcp_runtime/mcp_policy_schema_generated.py", "source_of_truth": "core/config/mcp_policy_schema.json", "generator": "scripts/ci/generate_mcp_policy.py", "owner_role": "Security / MCP", "legacy_shim": "core/mcp_policy_schema_generated.py"},
     {"artifact": "infrastructure/mcp-control-plane/src/policy/policy.schema.generated.ts", "source_of_truth": "core/config/mcp_policy_schema.json", "generator": "scripts/ci/generate_mcp_policy.py", "owner_role": "Security / MCP Tower"},
     {"artifact": "api-schemas/generated/gateway_models.py", "source_of_truth": "api-schemas/gateway.openapi.yaml", "generator": "scripts/ci/contract_codegen_guard.py", "owner_role": "Gateway / Contracts"},
     {"artifact": "api-schemas/generated/public_endpoints.json", "source_of_truth": "config/service_registry.yaml", "generator": "scripts/ci/sync_deployment_config.py", "owner_role": "Ops / Deploy"},

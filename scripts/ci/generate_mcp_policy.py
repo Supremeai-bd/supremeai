@@ -5,7 +5,7 @@
 এই script-টি `core/config/mcp_policy_schema.json` (একমাত্র canonical উৎস) থেকে
 দুটি embedded snapshot তৈরি করে:
   ১. infrastructure/mcp-control-plane/src/policy/policy.schema.generated.ts
-  ২. core/mcp_policy_schema_generated.py
+  ২. core/mcp_runtime/mcp_policy_schema_generated.py
 
 ফলে TypeScript টাওয়ার ও Python ব্যাকএন্ডের পলিসি ইঞ্জিনের মধ্যে drift
 অসম্ভব হয়ে যায় — দুই দিকই একই schema থেকে generated, হাতে লেখা ডুপ্লিকেট
@@ -37,8 +37,8 @@ _SCHEMA_CANDIDATES = (
 )
 SCHEMA_PATH = next((p for p in _SCHEMA_CANDIDATES if p.exists()), _SCHEMA_CANDIDATES[0])
 TS_OUT = REPO_ROOT / "infrastructure" / "mcp-control-plane" / "src" / "policy" / "policy.schema.generated.ts"
-# Root-fix: parity gate imports core.mcp_policy_schema_generated (not backend/core).
-PY_OUT = REPO_ROOT / "core" / "mcp_policy_schema_generated.py"
+# #2297 R3-3b: canonical generated module lives under core/mcp_runtime/ (core/mcp_policy_schema_generated.py is a sys.modules shim).
+PY_OUT = REPO_ROOT / "core" / "mcp_runtime" / "mcp_policy_schema_generated.py"
 
 
 def _schema_hash(schema: dict) -> str:

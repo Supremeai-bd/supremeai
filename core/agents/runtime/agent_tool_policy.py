@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from core.agents.runtime.agent_tool_specs import TOOL_SPECS, openai_tool_entry
-from core.mcp_policy import evaluate_tool
+from core.mcp_runtime.mcp_policy import evaluate_tool
 from core.monitoring.logging_config import logger
 from core.tool_loop import agent_tools_enabled, tool_registry
 
