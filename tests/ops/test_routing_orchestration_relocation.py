@@ -1,5 +1,5 @@
-"""Contract checks for #2297 R3 Batch 2a relocation into ``core.routing``."""
-# বাংলা মন্তব্য (#2297 R3-2a): ৪টি routing মডিউলের canonical অবস্থান,
+"""Contract checks for #2297 R3 Batch 2 relocation into ``core.routing``."""
+# বাংলা মন্তব্য (#2297 R3-2a/2b): routing মডিউলগুলোর canonical অবস্থান,
 # thin sys.modules alias identity, এবং public API অক্ষুণ্ণ থাকার যাচাই।
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ BATCH_2_EXPORTS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("intent_router_v2", ("IntentRouterV2", "PromptAction", "ACTION_PATTERNS", "intent_router_v2")),
     ("ai_routing", ("DEFAULT_ROUTING", "RoutingDecision", "route", "list_tasks")),
     ("dag_planner", ("DAGPlanner", "TaskNode", "CycleDetectedError")),
+    ("task_router", ("TaskRouter", "TaskRecord", "ClaimedTask", "get_task_router", "reset_task_router_for_tests")),
 )
 
 

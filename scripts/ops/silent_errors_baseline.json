@@ -142,7 +142,7 @@
     {"file":"core/task_queue/task_queue_enhanced.py","line":186,"type":"except-return-default","severity":"medium"},
     {"file":"core/task_queue/task_queue_enhanced.py","line":195,"type":"except-return-default","severity":"medium"},
     {"file":"core/task_queue/task_queue_enhanced.py","line":439,"type":"except-continue","severity":"medium"},
-    {"file":"core/task_router.py","line":521,"type":"suppress-exception","severity":"medium"},
+    {"file":"core/routing/task_router.py","line":369,"type":"suppress-exception","severity":"medium"},
     {"file":"core/tier8/codebase_refactor_proposer.py","line":191,"type":"except-continue","severity":"medium"},
     {"file":"core/tier8/codebase_refactor_proposer.py","line":226,"type":"except-continue","severity":"medium"},
     {"file":"core/tier8/codebase_refactor_proposer.py","line":334,"type":"except-return-default","severity":"medium"},

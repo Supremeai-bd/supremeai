@@ -466,7 +466,7 @@ async def handle_call_tool(name: str, arguments: dict | None) -> list[types.Text
 
         elif name == "mesh_dispatch_task":
             # MESH-6 (#926): নতুন task Tower queue-তে জমা দাও।
-            from core.task_router import get_task_router
+            from core.routing.task_router import get_task_router
 
             _router = await get_task_router()
             rec = await _router.submit_task(
@@ -486,7 +486,7 @@ async def handle_call_tool(name: str, arguments: dict | None) -> list[types.Text
 
         elif name == "mesh_task_status":
             # MESH-6 (#926): নির্দিষ্ট task বা পুরো queue-র বর্তমান state।
-            from core.task_router import get_task_router
+            from core.routing.task_router import get_task_router
 
             _router = await get_task_router()
             task_id = str(arguments.get("task_id") or "").strip()
@@ -502,7 +502,7 @@ async def handle_call_tool(name: str, arguments: dict | None) -> list[types.Text
 
         elif name == "mesh_release_task":
             # MESH-6 (#926): task cancel/release (operator action)।
-            from core.task_router import get_task_router
+            from core.routing.task_router import get_task_router
 
             _router = await get_task_router()
             task_id = str(arguments.get("task_id") or "").strip()
