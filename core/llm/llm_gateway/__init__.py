@@ -47,10 +47,6 @@ from ...messaging.event_bus import (  # Fixed import path - using relative impor
 )
 from ...observability.interfaces import PrivacyMode
 from ...observability.providers.langfuse_adapter import LangfuseAdapter
-from ...prompt_handler import (
-    compress_prompt_messages,
-    normalize_prompt,  # Fixed import path - using relative import
-)
 from ...resilience.circuit_breaker import (
     CircuitBreaker,  # Fixed import path - using relative import
 )
@@ -58,6 +54,10 @@ from ...resilience.circuit_breaker_manager import (
     get_shared_circuit_breaker,  # Fixed import path - using relative import
 )
 from ..interfaces import ExecutionMode
+from ..prompt_utils import (
+    compress_prompt_messages,
+    normalize_prompt,  # Fixed import path - using relative import
+)
 from ..providers import CloudProviderAdapter, OllamaLocalAdapter
 from .completion import CompletionMixin
 from .gateway import LLMGateway

@@ -285,7 +285,7 @@
 
 ## `core/`-এর রুটে ফ্ল্যাট মডিউল (প্যাকেজে সরানোর তালিকা)
 
-- কেউ আমদানি করে না (dead/entrypoint প্রার্থী): **29** — `_monitoring_legacy`, `admin_god`, `ai_routing`, `analyze_coverage`, `api_key_vault`, `browser_session_vault`, `container_auditor`, `context_synthesizer`, `dag_planner`, `db_ssl`, `decision_engine`, `enum_guard` …
+- কেউ আমদানি করে না (dead/entrypoint প্রার্থী): **34** — `_monitoring_legacy`, `admin_god`, `ai_routing`, `analyze_coverage`, `api_key_vault`, `browser_session_manager`, `browser_session_vault`, `container_auditor`, `context_synthesizer`, `dag_planner`, `db_ssl`, `decision_engine` …
 
 | মডিউল | আমদানিকারক ফাইল |
 |---|---|
@@ -314,9 +314,9 @@
 | `mcp_policy` | 5 |
 | `tool_loop` | 5 |
 | `upload_validator` | 5 |
+| `ast_security_scanner` | 4 |
 | `exceptions` | 4 |
 | `feature_flags` | 4 |
-| `health_check` | 4 |
 | `integration_layer` | 4 |
 | `neon_repository` | 4 |
 | `playwright_manager` | 4 |
@@ -327,7 +327,6 @@
 | `config_registry` | 3 |
 | `connection_registry` | 3 |
 | `feedback_loop` | 3 |
-| `immune_system` | 3 |
 | `maintenance_pipeline` | 3 |
 | `natural_file_presenter` | 3 |
 | `performance_enhancer` | 3 |
@@ -352,11 +351,11 @@
 | `human_behavior` | 2 |
 | `intelligent_silent_catcher` | 2 |
 | `intent_router_v2` | 2 |
+| `ip_blocklist_manager` | 2 |
 | `kaggle_orchestrator` | 2 |
 | `memory_manager` | 2 |
 | `microvm_sandbox` | 2 |
 | `otp_router` | 2 |
-| `prompt_handler` | 2 |
 | `secret_policy` | 2 |
 | `target_registry` | 2 |
 | `task_policy` | 2 |
@@ -367,17 +366,14 @@
 | `agent_heartbeat` | 1 |
 | `agent_review_workflow` | 1 |
 | `app_builder` | 1 |
-| `ast_security_scanner` | 1 |
 | `autonoguard_engine` | 1 |
 | `browser_compat_store` | 1 |
-| `browser_session_manager` | 1 |
 | `capability_discovery` | 1 |
 | `code_indexer` | 1 |
 | `feature_flag_service` | 1 |
 | `generation_monitor` | 1 |
 | `in_process_dispatcher` | 1 |
 | `intent_router` | 1 |
-| `ip_blocklist_manager` | 1 |
 | `ld_client` | 1 |
 | `lifespan` | 1 |
 | `markdown_indexer` | 1 |
@@ -388,7 +384,6 @@
 | `prompt_enhancement_engine` | 1 |
 | `repo_manager` | 1 |
 | `request_context` | 1 |
-| `rules_mutator` | 1 |
 | `scheduled_task_sweep` | 1 |
 | `self_benchmark` | 1 |
 | `service_registry` | 1 |
@@ -403,6 +398,7 @@
 | `ai_routing` | 0 |
 | `analyze_coverage` | 0 |
 | `api_key_vault` | 0 |
+| `browser_session_manager` | 0 |
 | `browser_session_vault` | 0 |
 | `container_auditor` | 0 |
 | `context_synthesizer` | 0 |
@@ -414,6 +410,8 @@
 | `factual_verifier` | 0 |
 | `failure_fingerprint` | 0 |
 | `firebase_auth` | 0 |
+| `health_check` | 0 |
+| `immune_system` | 0 |
 | `intent` | 0 |
 | `knowledge_base` | 0 |
 | `knowledge_contract` | 0 |
@@ -421,6 +419,8 @@
 | `language_router` | 0 |
 | `marketplace_registry_sync` | 0 |
 | `output_validator` | 0 |
+| `prompt_handler` | 0 |
+| `rules_mutator` | 0 |
 | `schema_exporter` | 0 |
 | `schema_validator` | 0 |
 | `selfcheck` | 0 |

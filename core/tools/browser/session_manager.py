@@ -12,9 +12,9 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
-from core.effective_policy import get_effective_policy
 from core.monitoring.logging_config import logger
 from core.playwright_manager import get_global_browser
+from core.policy.effective_policy import get_effective_policy
 
 
 @dataclass

@@ -31,8 +31,8 @@ def test_r1_pinned_and_explicitly_not_an_approval():
     # বাংলা মন্তব্য: owner সিদ্ধান্ত (DEC-1..6) রেকর্ড হলেও unapproved surface/services move অনুমোদিত নয়।
     data = _load_r1()
     assert data["issue"] == 2297
-    assert data["phase"] == "R3"
-    assert data["status"] == "owner_decisions_recorded_scoped_approval"
+    assert data["phase"] == "R8"
+    assert data["status"] == "r1_r8_complete_with_scoped_holds"
     assert data["surface_and_services_approval"] == "not_approved_or_hold"
     assert data["sync_work"] == "excluded"
     assert HEX40.match(data["pinned_base"]["sha"])
@@ -45,6 +45,7 @@ def test_r1_pinned_and_explicitly_not_an_approval():
 
     decisions = {row["id"]: row for row in data["owner_decisions_required"]}
     assert set(decisions) == {"DEC-1", "DEC-2", "DEC-3", "DEC-4", "DEC-5", "DEC-6"}
+    assert decisions["DEC-1"]["status"] == "completed_r3_r6"
     assert decisions["DEC-4"]["support_window_days"] == 30
     assert decisions["DEC-4"]["support_window_release_cycles"] == 2
     assert decisions["DEC-4"]["support_window_start"] == "2026-12-15"
@@ -63,6 +64,28 @@ def test_r1_pinned_and_explicitly_not_an_approval():
     assert len(knowledge["completed_in_r3_1a"]) == 3
     assert set(knowledge["completed_in_r3_1b"]) == {"core/unified_memory.py", "core/embeddings.py"}
     assert knowledge["candidates"] == {}
+    routing = clusters["cluster-routing-orchestration"]
+    routing_done = (
+        routing["completed_in_r3_2a"]
+        + routing["completed_in_r3_2b"]
+        + routing["completed_in_r3_2c_i"]
+        + routing["completed_in_r3_2c_ii"]
+    )
+    assert len(routing_done) == 7 and routing["candidates"] == {}
+    sec = clusters["cluster-security-mcp"]
+    assert len(sec["completed_in_r3_3a"]) == 4
+    assert len(sec["completed_in_r3_3b_i"] + sec["completed_in_r3_3b_ii"]) == 5
+    assert set(sec["candidates"]) == {
+        "core/secret_utils.py",
+        "core/secret_policy.py",
+        "core/url_policy.py",
+        "core/firebase_auth.py",
+    }
+    assert data["boundary_guard_findings"]["flagged_relocated_surfaces"] == []
+    assert data["boundary_guard_findings"]["flagged_root_targets"] == []
+    assert data["r4_compatibility_lifecycle"]["shims_deleted"] == 0
+    assert data["r5_runtime_matrix"]["services_dir_created"] is False
+    assert data["r6_tooling_config_audit"]["github_root_preserved"] is True
 
 
 def test_surviving_branches_are_unique_pinned_and_reference_valid_risks():
