@@ -2,7 +2,12 @@
 import json
 from pathlib import Path
 
-from scripts.ci.architecture_gap_guardian import _PY_PATH_TOKEN_RE
+from scripts.ci.architecture_gap_guardian import (
+    Edge,
+    _PY_PATH_TOKEN_RE,
+    discover_modules,
+    extract_dispatcher_edges,
+)
 from scripts.ci.bandit_sast_guard import in_scan_targets
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -17,6 +22,16 @@ def test_moved_evaluator_is_a_live_workflow_entrypoint():
     assert NEW in workflow
     assert NEW in _PY_PATH_TOKEN_RE.findall(workflow)
     assert 'GOLDEN_EVAL_VERDICT=NOT_MEASURED' in (ROOT / NEW).read_text(encoding='utf8')
+
+
+def test_python_module_workflow_invocation_is_a_live_dispatch_edge():
+    modules = discover_modules(ROOT)
+    edges = extract_dispatcher_edges(ROOT, modules)
+    assert Edge(
+        src="@.github/workflows/ci-pr.yml",
+        dst="scripts.ci.pr_auto_merge_freshness",
+        kind="dispatch",
+    ) in edges
 
 
 def test_moved_evaluator_and_data_are_covered():

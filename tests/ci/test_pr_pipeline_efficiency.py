@@ -10,11 +10,11 @@ from pathlib import Path
 
 import pytest
 import yaml
+from nightly_ops_support import nightly_workflow
+from workflow_split_support import unified_jobs, unified_text
 
 from scripts.ci import security_gate
 from scripts.ci import tiny_brain_pr_guard as guard
-from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
-from workflow_split_support import unified_jobs, unified_text  # noqa: E402 — unified umbrella + _ci-*.yml অংশ (একই রান)
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/unified-pipeline.yml"
@@ -112,6 +112,7 @@ def test_test_deduplication_preserves_cloud_and_local_coverage():
     assert moved <= fast & local
     assert not fast & heavy
     assert "tests/ci/test_pr_pipeline_efficiency.py" in fast & local
+    assert "tests/ci/test_pr_auto_merge_freshness.py" in fast & local
     assert "scripts/ops/wiring_atlas.py --check" not in commands("render-heavy-gate-fallback")
     for path in fast | {p for p in heavy if p.endswith(".py")}:
         assert (ROOT / path).is_file(), path
@@ -294,7 +295,7 @@ def test_sarif_failure_annotation_preserves_reason_without_source_snippet(tmp_pa
 
 def test_cancelled_runs_do_not_create_a_second_verification_failure():
     # Bangla (queue retired): no PR-verdict aggregation lane remains - landing is
-    # GitHub native auto-merge in ci-pr.yml gated on the codeql job result.
+    # GitHub native auto-merge in ci-pr.yml, with an explicit success gate per dependency.
     ci_pr = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
     assert "codeql" in ci_pr["auto-merge"]["needs"]
     assert "verify-pr" not in JOBS
@@ -522,6 +523,7 @@ def test_duplicate_guard_runs_once_per_pr_and_stays_fail_closed():
     """বাংলা (P3): PR-এ jscpd একবারই — runtime-readiness-এর fail-closed step; roster-এর local-lane
     (`--allow-missing-engine`, loud-skip) entry PR lane-এ বাদ, local/nightly lane-এ থাকে।"""
     import os
+
     from scripts.ci import run_all_guards
 
     steps = [s for s in unified_jobs()["runtime-readiness"]["steps"] if "detect_new_duplicates.py" in str(s.get("run", ""))]

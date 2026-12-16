@@ -137,7 +137,7 @@ async def create_key(req: CreateAPIKeyRequest, request: Request):
 async def list_user_keys(request: Request, limit: int = 50, offset: int = 0):
     owner = _get_current_user(request)
     keys = await get_api_keys_by_user(owner)
-    return {"keys": keys[:limit], "total": len(keys)}
+    return {"keys": keys[offset : offset + limit], "total": len(keys)}
 
 
 @router.get("/all")
@@ -325,13 +325,18 @@ async def revoke_api_key(key_id: int | str, request: Request):
 
 async def rotate_api_key(
     key_id: int | str,
-    request: Request,
+    request: Request | None,
     new_key_masked: str = "",
     new_key_prefix: str = "",
+    *,
+    old_key: str | None = None,
+    grace_period_hours: int = 24,
 ):
     kid = int(key_id) if isinstance(key_id, int | str) and str(key_id).isdigit() else key_id
     if request is not None and isinstance(kid, int):
-        req = RotateAPIKeyRequest(old_key="")
+        if not old_key:
+            raise HTTPException(status_code=400, detail="Old key verification required")
+        req = RotateAPIKeyRequest(old_key=old_key, grace_period_hours=grace_period_hours)
         return await rotate_key(kid, req, request)
     return await db_rotate_api_key(
         key_id=kid if isinstance(kid, int) else 0,
