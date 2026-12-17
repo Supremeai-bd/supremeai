@@ -9,7 +9,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import yaml
 from workflow_split_support import LOCAL_CALL, ROOT, WORKFLOWS, effective_workflow, job_text, workflow_files, workflow_text
 from workflow_split_support import called_files as _called_files
 
@@ -32,7 +31,9 @@ def nightly_text() -> str:
     return workflow_text(UMBRELLA.name, _PREFIX)
 
 
-def nightly_workflow(loader: Any = yaml.SafeLoader) -> dict[str, Any]:
+def nightly_workflow(loader: Any | None = None) -> dict[str, Any]:
+    # বাংলা: loader=None হলে effective_workflow→default_loader() নিজেই resolve করে;
+    # yaml না থাকলেও nightly_text-পথ (stdlib-only চুক্তি) এই মডিউল লোড করতে পারে।
     return effective_workflow(UMBRELLA.name, _PREFIX, loader)
 
 
