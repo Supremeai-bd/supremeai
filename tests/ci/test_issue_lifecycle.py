@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import copy
 import importlib.util
+import subprocess
+import sys
 from pathlib import Path
 import unittest
 from nightly_ops_support import nightly_text  # noqa: E402 — split nightly workflow loader
@@ -355,6 +357,50 @@ class WiringTests(unittest.TestCase):
         self.assertIn("test_issue_lifecycle.py", arm)
         self.assertNotIn("7-57/5 * * * *", text)
         self.assertNotIn("pull_request_target:", text)
+
+
+class LoaderStdlibContractTests(unittest.TestCase):
+    """নাইটলি hygiene-এর bare unittest স্টেপ এই ফাইলটাই চালায় — চুক্তি: loader yaml ছাড়াও লোড হবে।
+
+    বাংলা: workflow_split_support loader-refactor-এ module-topে hard `import yaml` এসেছিল; bare
+    stdlib পরিবেশে (কোনো pip ইনস্টল নেই) nightly_text-পথ ModuleNotFoundError-এ ব্যর্থ হয়েছিল
+    (nightly run #224, জব "Reconcile issue claims and PR state")। এই টেস্ট yaml-ব্লকিং subprocess-এ
+    সেই bare পরিবেশ হুবহু অনুকরণ করে চুক্তিটা স্থায়ীভাবে পাহারা দেয়।
+    """
+
+    def _run_yaml_blocked(self, body: str) -> subprocess.CompletedProcess:
+        code = "\n".join([
+            "import builtins, sys",
+            "real = builtins.__import__",
+            "def blocked(name, *a, **k):",
+            "    if name == 'yaml' or name.startswith('yaml.'):",
+            "        raise ModuleNotFoundError(f'blocked for stdlib-contract test: {name}')",
+            "    return real(name, *a, **k)",
+            "builtins.__import__ = blocked",
+            "sys.path.insert(0, 'tests/ci')",
+            body,
+        ])
+        return subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=120)
+
+    def test_nightly_text_imports_and_works_without_yaml(self):
+        proc = self._run_yaml_blocked(
+            "from nightly_ops_support import nightly_text\n"
+            "text = nightly_text()\n"
+            "assert 'stale-mutex' in text, 'nightly_text must include the reconcile job'\n"
+        )
+        self.assertEqual(proc.returncode, 0, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
+
+    def test_yaml_parse_path_fails_with_clear_message_without_yaml(self):
+        proc = self._run_yaml_blocked(
+            "from nightly_ops_support import nightly_workflow\n"
+            "try:\n"
+            "    nightly_workflow()\n"
+            "except RuntimeError as exc:\n"
+            "    assert 'PyYAML' in str(exc), f'unexpected message: {exc}'\n"
+            "else:\n"
+            "    raise AssertionError('expected RuntimeError without yaml')\n"
+        )
+        self.assertEqual(proc.returncode, 0, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}")
 
 
 if __name__ == "__main__":
