@@ -12749,6 +12749,13 @@
       "classification": "test",
       "entrypoints": [],
       "kind": "py",
+      "path": "core/tests/core/test_api_keys_route_handlers.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
       "path": "core/tests/core/test_approval_manager.py"
     },
     {
@@ -16341,12 +16348,32 @@
     },
     {
       "capability_signals": [
+        "execute",
+        "memory"
+      ],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "core/tests/services/test_memory_service_coverage_paths.py"
+    },
+    {
+      "capability_signals": [
         "memory"
       ],
       "classification": "test",
       "entrypoints": [],
       "kind": "py",
       "path": "core/tests/services/test_memory_service_full_coverage.py"
+    },
+    {
+      "capability_signals": [
+        "execute",
+        "memory"
+      ],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "core/tests/services/test_memory_service_public_api_paths.py"
     },
     {
       "capability_signals": [],
@@ -28897,6 +28924,15 @@
         "main"
       ],
       "kind": "py",
+      "path": "scripts/ci/pr_auto_merge_freshness.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
       "path": "scripts/ci/pr_branch_freshness.py"
     },
     {
@@ -30939,5 +30975,5 @@
   ],
   "schema_version": "2.0",
   "source": "main",
-  "source_file_count": 3404
+  "source_file_count": 3408
 }
