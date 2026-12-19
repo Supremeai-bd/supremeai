@@ -742,9 +742,10 @@ jobs:
           CURRENT_RUN_ID: ${{ github.run_id }}
           CURRENT_BRANCH: ${{ github.head_ref }}
         run: |
+          OPEN_BRANCHES=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --json headRefName --jq '[.[].headRefName]')
           OTHER_ACTIVE=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "PR CI" --status in_progress \
             --json databaseId,headBranch \
-            --jq "[.[] | select(.databaseId != ${CURRENT_RUN_ID}) | select(.headBranch != \"${CURRENT_BRANCH}\")] | .[0].headBranch // empty")
+            --jq --argjson open "$OPEN_BRANCHES" "[.[] | select(.databaseId != ${CURRENT_RUN_ID}) | select(.headBranch != \"${CURRENT_BRANCH}\") | select(.headBranch as \$b | \$open | index(\$b) != null)] | .[0].headBranch // empty")
           if [ -n "$OTHER_ACTIVE" ]; then
             echo "is_rank_1=false" >> "$GITHUB_OUTPUT"
             echo "::notice::PR #$PR_NUMBER held — another PR CI run ($OTHER_ACTIVE) is currently in progress."
