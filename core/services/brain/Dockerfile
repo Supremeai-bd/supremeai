@@ -20,7 +20,7 @@ RUN addgroup --system supremeai && adduser --system supremeai --ingroup supremea
 COPY --chown=supremeai:supremeai requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY --chown=supremeai:supremeai main.py ./
+COPY --chown=supremeai:supremeai main.py security_policy.py ./
 
 USER supremeai
 EXPOSE 8000

@@ -9,9 +9,9 @@ from typing import Any
 
 import gradio as gr
 import httpx
-import spaces
+import tiny_brain
 from fastapi import FastAPI
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 PROBE_INTERVAL_SECONDS = 1800
 COOLDOWN_SECONDS = 300
@@ -67,8 +67,14 @@ def get_top_ai() -> list[str]:
 
 
 def route_stage1_fast(prompt: str, context: str = "") -> dict[str, Any]:
-    """Stage 1 (<5ms) fast rule router + fallback structured decision."""
-    text = f"{context} {prompt}".lower().strip()
+    """Tiny trained security-intent route first, then the existing fast rules."""
+    # বাংলা: classifier শুধু নিরাপদ routing hint দেয়; context-কে authorization ধরা হয় না।
+    combined_text = f"{prompt[:4_000]} {context[:4_000]}"
+    security_decision = tiny_brain.classify_security_prompt(combined_text)
+    if security_decision is not None:
+        return security_decision
+
+    text = combined_text[:8_000].lower().strip()
     if re.search(r"\b(hi|hello|salam|kemon acho|assalamu)\b", text):
         return {
             "stage": "stage1_fast",
@@ -103,8 +109,8 @@ def route_stage1_fast(prompt: str, context: str = "") -> dict[str, Any]:
 
 
 class RouteRequest(BaseModel):
-    prompt: str
-    context: str = ""
+    prompt: str = Field(..., min_length=1, max_length=4_000)
+    context: str = Field("", max_length=4_000)
 
 
 app = FastAPI(title="SupremeAI Tiny Brain + Top AI Detector")
@@ -123,31 +129,25 @@ async def top_ai(force: bool = False):
 
 @app.post("/route")
 async def route_api(req: RouteRequest):
-    top = await refresh_top_ai()
     decision = route_stage1_fast(req.prompt, req.context)
+    if decision.get("stage") == "stage1_trained_security_intent":
+        return decision
+    top = await refresh_top_ai()
     decision["top_available_ai"] = top
     return decision
 
 
-@spaces.GPU(duration=90)
-def run_micro_training(samples_count: int = 5) -> dict[str, Any]:
-    """ZeroGPU micro-training hook (60-90s burst) for Tiny Brain distillation."""
-    return {
-        "status": "completed",
-        "device": "ZeroGPU",
-        "samples_processed": samples_count,
-        "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
-    }
-
-
-@app.post("/train")
-async def train_endpoint(samples_count: int = 5):
-    return run_micro_training(samples_count)
+@app.get("/model-status")
+async def model_status_api():
+    """Expose the actual startup training run and its small held-out evaluation."""
+    return tiny_brain.model_status()
 
 
 async def gradio_route(prompt: str, context: str) -> dict[str, Any]:
-    top = await refresh_top_ai()
     decision = route_stage1_fast(prompt, context)
+    if decision.get("stage") == "stage1_trained_security_intent":
+        return decision
+    top = await refresh_top_ai()
     decision["top_available_ai"] = top
     return decision
 

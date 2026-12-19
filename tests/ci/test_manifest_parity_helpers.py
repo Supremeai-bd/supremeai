@@ -141,7 +141,10 @@ def test_parse_pyproject_reads_poetry_dependency_ranges(tmp_path):
 def test_scan_undeclared_skips_stdlib_and_conftest(tmp_path):
     pkg = tmp_path / "core" / "mod"
     pkg.mkdir(parents=True)
-    (pkg / "app.py").write_text("import json\nimport fastapi\nimport mysterypkg\n", encoding="utf-8")
+    (pkg / "app.py").write_text(
+        "import json\nimport fastapi\nimport security_policy\nimport mysterypkg\n",
+        encoding="utf-8",
+    )
     (pkg / "conftest.py").write_text("import pytest\n", encoding="utf-8")
 
     found = helpers.scan_undeclared(
@@ -151,6 +154,7 @@ def test_scan_undeclared_skips_stdlib_and_conftest(tmp_path):
     assert "json" not in found  # stdlib
     assert "pytest" not in found  # conftest-এ pytest স্বাভাবিক
     assert "fastapi" not in found  # ঘোষিত
+    assert "security_policy" not in found  # isolated Brain image-এর local flat module
 
 
 def test_scan_undeclared_reports_every_importing_file(tmp_path):
