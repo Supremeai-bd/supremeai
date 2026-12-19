@@ -200,7 +200,8 @@ def probe_render() -> None:
             # of failing (transient noise flooded tracker issue #1810).
             record("render", f"deploy[{name}]", None, f"deploy in progress (transient): {state}")
         else:
-            record("render", f"deploy[{name}]", False, f"latest deploy status={state}")
+            from _render_sweep_helper import classify_failed_deploy
+            classify_failed_deploy(svc_id, name, state, api_key, http, record)
 
 
 def probe_tower(sec: dict) -> None:
