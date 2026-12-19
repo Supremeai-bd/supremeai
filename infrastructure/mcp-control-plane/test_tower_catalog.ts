@@ -90,6 +90,7 @@ function buildCatalog() {
 await RequestContextStore.run(admin, async () => {
   const { catalog } = buildCatalog();
   assert.equal(catalog.size, 4, "all registrations are recorded");
+  assert.equal(catalog.revision, 4, "each live registration advances the snapshot revision");
 
   const page = catalog.search({});
   assert.ok(page.total >= 3, "authorized tools are listed");

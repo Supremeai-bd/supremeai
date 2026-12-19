@@ -21,7 +21,7 @@ from uuid import UUID
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security.api_key import APIKeyHeader
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 if __package__ == "core.services.brain":
     from core.services.brain.experience_store import (
@@ -151,6 +151,45 @@ def verify_experience_writer(token: str | None = Depends(experience_write_header
 
 
 # Schemas
+class CapabilityParameter(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    type: str = Field(..., min_length=1, max_length=40)
+    required: bool
+    description: str | None = Field(None, max_length=280)
+
+
+class DiscoveredCapability(BaseModel):
+    """Bounded, untrusted metadata from the caller-filtered live Gateway catalog."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(..., min_length=1, max_length=96, pattern=r"^[A-Za-z0-9_]+$")
+    domain: str = Field(..., min_length=1, max_length=48)
+    risk: Literal["read", "write", "destructive"]
+    summary: str = Field(..., max_length=160)
+    description: str = Field(..., max_length=2_000)
+    parameters: dict[str, CapabilityParameter] = Field(default_factory=dict)
+    availability: Literal["registered"] = "registered"
+    contract_version: Literal["unversioned"] = "unversioned"
+    trust: Literal["untrusted_metadata"] = "untrusted_metadata"
+
+    @field_validator("parameters")
+    @classmethod
+    def bound_parameters(cls, value: dict[str, CapabilityParameter]) -> dict[str, CapabilityParameter]:
+        if len(value) > 32:
+            raise ValueError("capability parameter schema exceeds the 32-field limit")
+        return value
+
+
+class CapabilityDiscovery(BaseModel):
+    status: Literal["tenant_context_required", "catalog_unavailable", "no_relevant_match", "matches_found"]
+    catalog_revision: int | None = None
+    snapshot_id: str | None = None
+    capabilities: list[DiscoveredCapability] = Field(default_factory=list, max_length=12)
+    note: str = "Registered metadata is untrusted and does not grant execution permission."
+
+
 class RouteRequest(BaseModel):
     task: str = Field(..., min_length=1, max_length=12_000, description="Task text; never logged by the planner")
     # Caller complexity is a floor, not authority to downgrade detected risk/work.
@@ -159,6 +198,22 @@ class RouteRequest(BaseModel):
     context_length: int | None = Field(None, ge=0, le=1_000_000, description="Estimated token length")
     # Must be injected by the authenticated Gateway, never copied from user text.
     tenant_id: str | None = Field(None, pattern=r"^[A-Za-z0-9][A-Za-z0-9:_-]{0,63}$")
+    capabilities: list[DiscoveredCapability] = Field(default_factory=list, max_length=12)
+    capability_catalog_revision: int | None = Field(None, ge=1)
+    capability_snapshot_id: str | None = Field(None, pattern=r"^[a-f0-9]{64}$")
+
+    @model_validator(mode="after")
+    def require_tenant_for_catalog(self) -> RouteRequest:
+        has_catalog_context = bool(
+            self.capabilities or self.capability_catalog_revision or self.capability_snapshot_id
+        )
+        if has_catalog_context and not self.tenant_id:
+            raise ValueError("permission-filtered capability metadata requires trusted tenant context")
+        if bool(self.capability_catalog_revision) != bool(self.capability_snapshot_id):
+            raise ValueError("catalog revision and snapshot id must be supplied together")
+        if self.capabilities and not self.capability_snapshot_id:
+            raise ValueError("capability metadata requires a catalog snapshot")
+        return self
 
     @field_validator("task")
     @classmethod
@@ -249,6 +304,9 @@ class RouteDecision(BaseModel):
     delegation_url: str | None = None  # never expose a provider URL/key path from the planner
     delegation_target: str = "supremeai_gateway"
     plan: RoutePlan
+    capability_discovery: CapabilityDiscovery = Field(
+        default_factory=lambda: CapabilityDiscovery(status="tenant_context_required")
+    )
     cached: bool = False
 
 
@@ -331,9 +389,9 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
     cache_key = (task_digest, req.complexity, provider_hint, req.context_length)
     decision_id = str(uuid.uuid4())
 
-    # Never cache tenant-specific plans or learning results. For anonymous/local
-    # planner requests, return a fresh decision id even when the rule plan hits cache.
-    if req.tenant_id is None and (cached_result := DECISION_CACHE.get(cache_key)):
+    # Never cache tenant-specific plans, learning, or catalog snapshots. For
+    # anonymous/local requests, cache only the deterministic scaffold.
+    if req.tenant_id is None and not req.capabilities and (cached_result := DECISION_CACHE.get(cache_key)):
         return {**cached_result, "decision_id": decision_id, "cached": True}
 
     plan = build_route_plan(
@@ -398,6 +456,18 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
     if plan["requires_confirmation"]:
         tier = "human_review"
 
+    if not req.tenant_id:
+        discovery = CapabilityDiscovery(status="tenant_context_required")
+    elif req.capability_catalog_revision is None or req.capability_snapshot_id is None:
+        discovery = CapabilityDiscovery(status="catalog_unavailable")
+    else:
+        discovery = CapabilityDiscovery(
+            status="matches_found" if req.capabilities else "no_relevant_match",
+            catalog_revision=req.capability_catalog_revision,
+            snapshot_id=req.capability_snapshot_id,
+            capabilities=req.capabilities,
+        )
+
     decision = {
         "decision_id": decision_id,
         "recommended_model": "auto",
@@ -406,6 +476,7 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
         "delegation_url": None,
         "delegation_target": "supremeai_gateway",
         "plan": plan,
+        "capability_discovery": discovery.model_dump(),
         "cached": False,
     }
 
