@@ -34,6 +34,20 @@ def _pin(package: str) -> str:
     return f"{package}=={match.group(1)}"
 
 
+def _installs_roster_tools(scripts: str) -> bool:
+    """বাংলা: হয় সরাসরি pin, নয়তো requirements-dev.lock (যেটি সেই pin-ই ধরে)।
+
+    #2336 থেকে ci-pr.yml:checks রোস্টার চালায় ও `pip install -r requirements-dev.lock` করে;
+    # lock-এ import-linter pin আছে কি না এখানেই যাচাই হয়, তাই দুটো পথই সমান শক্ত।
+    """
+    if _pin("import-linter") in scripts:
+        return True
+    if "requirements-dev.lock" not in scripts:
+        return False
+    lock = (ROOT / "requirements-dev.lock").read_text(encoding="utf-8")
+    return _pin("import-linter") in lock
+
+
 def roster_jobs():
     for path in WORKFLOWS:
         workflow = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -53,7 +67,7 @@ def test_there_are_roster_jobs_to_check():
 
 @pytest.mark.parametrize("name,scripts", list(roster_jobs()), ids=lambda v: v if ":" in str(v) else "")
 def test_roster_job_installs_import_linter_pin(name, scripts):
-    assert _pin("import-linter") in scripts, f"{name} runs the guard roster without installing import-linter"
+    assert _installs_roster_tools(scripts), f"{name} runs the guard roster without installing import-linter"
 
 
 def test_early_only_lane_needs_no_roster_tool_deps():

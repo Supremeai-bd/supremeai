@@ -7,9 +7,13 @@
 
 from __future__ import annotations
 
+import shutil
 import subprocess  # nosec B404 - list-argv git reads for provenance stamp only
 from datetime import datetime, timezone
 from pathlib import Path
+
+# বাংলা: পরম পথে git (shutil.which) — PATH-হাইজ্যাক ও B607 দুটোই বন্ধ; না মিললে নাম-ফলব্যাক।
+_GIT = shutil.which("git") or "git"
 
 
 def collect_provenance(root: Path | str) -> dict:
@@ -22,22 +26,22 @@ def collect_provenance(root: Path | str) -> dict:
     }
     cwd = str(root)
     try:
-        head = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
+        head = subprocess.run(  # nosec B603 - static list-argv git read, shell=False
+            [_GIT, "rev-parse", "HEAD"],
             capture_output=True, text=True, check=False, cwd=cwd, timeout=10,
-        )  # nosec B603,B404
+        )
         if head.returncode == 0:
             prov["head_sha"] = head.stdout.strip() or None
-        ref = subprocess.run(
-            ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+        ref = subprocess.run(  # nosec B603 - static list-argv git read, shell=False
+            [_GIT, "rev-parse", "--abbrev-ref", "HEAD"],
             capture_output=True, text=True, check=False, cwd=cwd, timeout=10,
-        )  # nosec B603,B404
+        )
         if ref.returncode == 0:
             prov["head_ref"] = ref.stdout.strip() or None
-        dirty = subprocess.run(
-            ["git", "status", "--porcelain"],
+        dirty = subprocess.run(  # nosec B603 - static list-argv git read, shell=False
+            [_GIT, "status", "--porcelain"],
             capture_output=True, text=True, check=False, cwd=cwd, timeout=10,
-        )  # nosec B603,B404
+        )
         if dirty.returncode == 0:
             prov["tree_dirty"] = bool(dirty.stdout.strip())
     except (OSError, subprocess.SubprocessError):

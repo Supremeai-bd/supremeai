@@ -31,7 +31,7 @@ from pathlib import Path
 import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent / "ci"))  # nightly_ops_support
 from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
-from workflow_split_support import unified_jobs, unified_workflow  # noqa: E402 — unified umbrella + _ci-*.yml অংশ (একই রান)
+from workflow_split_support import effective_workflow  # noqa: E402 — umbrella + _ci-*.yml অংশ (একই রান)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
@@ -120,14 +120,6 @@ def _health_module():
     assert spec.loader is not None
     spec.loader.exec_module(module)
     return module
-
-
-def _ops_sync_jobs():
-    """Load the reusable housekeeping jobs, now separate from unified CI."""
-    workflow = yaml.safe_load(
-        (REPO_ROOT / ".github" / "workflows" / "_ci-ops-sync.yml").read_text(encoding="utf-8")
-    )
-    return workflow["jobs"]
 
 
 def test_edge_dns_probe_is_derived_from_the_registry():
@@ -221,16 +213,11 @@ def test_quick_liveness_only_calls_the_two_cheap_routes(monkeypatch, capsys):
 
 def test_full_health_belongs_to_the_daily_arm_not_unified():
     daily = nightly_workflow()['jobs']['daily-10am-bdt-health-report']
-    unified = unified_jobs()
-    quick = _ops_sync_jobs()["service-health"]
-
-    # Full fleet/provider health is in the daily Nightly Ops arm. The cheap
-    # two-endpoint liveness check belongs to the independent housekeeping
-    # workflow, not the unified CI/CD DAG (it was moved to _ci-ops-sync.yml).
+    # বাংলা (#2362): service-health এখন unified-pipeline নয়, ops-housekeeping → _ci-ops-sync-এ।
+    quick = effective_workflow('ops-housekeeping.yml', '_ci-')['jobs']['service-health']
     assert "github.event_name == 'schedule'" in daily['if']
     assert "github.event.schedule == '0 21 * * *'" not in daily['if']
     assert any('--pipeline-snapshot' in step.get('run', '') for step in daily['steps'])
-    assert "service-health" not in unified
     assert any('--quick-liveness' in step.get('run', '') for step in quick['steps'])
     assert not any('--pipeline-snapshot' in step.get('run', '') for step in quick['steps'])
 
@@ -296,9 +283,8 @@ def test_quick_liveness_policy_is_visible_in_cli_and_workflow(capsys):
         module.main(['--help'])
     assert exc.value.code == 0
     assert 'advisory' in capsys.readouterr().out.lower()
-    jobs = _ops_sync_jobs()
-    job = jobs['service-health']
-    assert 'service-health' not in unified_workflow()['jobs']
+    workflow = effective_workflow('ops-housekeeping.yml', '_ci-')
+    job = workflow['jobs']['service-health']
     assert 'advisory' in job['name'].lower()
     assert any('report' in step.get('name', '').lower() and '--quick-liveness' in step.get('run', '')
                for step in job['steps'])

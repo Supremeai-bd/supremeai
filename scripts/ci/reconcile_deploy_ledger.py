@@ -34,9 +34,14 @@ import json
 import logging
 import os
 import re
-import subprocess
+import shutil
+import subprocess  # nosec B404 - static list-argv git/gh invocation, shell=False
 import sys
 from typing import Any
+
+# বাংলা: পরম পথে git/gh (shutil.which) — PATH-হাইজ্যাক ও B607 দুটোই বন্ধ; না মিললে নাম-ফলব্যাক।
+_GIT = shutil.which("git") or "git"
+_GH = shutil.which("gh") or "gh"
 
 if __package__:
     from .plan_render_deploys import TOPOLOGY_FILES, render_services, resolve_service_id
@@ -146,15 +151,15 @@ def git_log_window(live_sha: str, head: str = "HEAD") -> list[tuple[str, list[st
     if not re.fullmatch(r"[A-Za-z0-9_./-]+", head or ""):
         raise ValueError(f"অবৈধ head ref ({type(head).__name__})")
     try:
-        subprocess.run(
-            ["git", "cat-file", "-e", f"{live_sha}^{{commit}}"],
+        subprocess.run(  # nosec B603 - static list-argv git read, shell=False
+            [_GIT, "cat-file", "-e", f"{live_sha}^{{commit}}"],
             check=True,
             capture_output=True,
         )
     except subprocess.CalledProcessError as exc:
         raise ValueError(f"live SHA {live_sha[:12]} git-এ নেই (unknown)") from exc
-    proc = subprocess.run(
-        ["git", "log", "--name-only", "--format=commit:%H", f"{live_sha}..{head}"],
+    proc = subprocess.run(  # nosec B603 - static list-argv git read, shell=False
+        [_GIT, "log", "--name-only", "--format=commit:%H", f"{live_sha}..{head}"],
         check=True,
         capture_output=True,
         text=True,
@@ -272,12 +277,14 @@ def reconcile(
     if apply and missed_now:
         targets_csv = ",".join(_safe_target(n) for n in missed_now)  # taint barrier: argv যাচাই ছাড়া নয়
         cmd = [
-            "gh", "workflow", "run", "unified-pipeline.yml",
+            _GH, "workflow", "run", "unified-pipeline.yml",
             "--ref", "main",
             "-f", f"target_service={targets_csv}",
             "-f", "force_deploy=true",
         ]
-        runner = gh_runner or (lambda c: subprocess.run(c, check=True, capture_output=True, text=True))
+        runner = gh_runner or (
+            lambda c: subprocess.run(c, check=True, capture_output=True, text=True)  # nosec B603 - static gh argv, shell=False
+        )
         try:
             runner(cmd)
             for n in missed_now:  # গ্রহণযোগ্যতা-বার্তা: "redeployed: svc (missed at <sha>)"
@@ -293,8 +300,8 @@ def reconcile(
 
 def git_log_window_all(head: str) -> list[tuple[str, list[str]]]:
     """no-deploy-yet-এর জন্য: সাম্প্রতিক ইতিহাস (৫০০ কমিট) জুড়ে উইন্ডো।"""
-    proc = subprocess.run(
-        ["git", "log", "--name-only", "--format=commit:%H", "-n", "500", head],
+    proc = subprocess.run(  # nosec B603 - static list-argv git read, shell=False
+        [_GIT, "log", "--name-only", "--format=commit:%H", "-n", "500", head],
         check=True,
         capture_output=True,
         text=True,

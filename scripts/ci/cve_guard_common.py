@@ -97,8 +97,7 @@ def query_osv_batch_at(
                     headers={"Content-Type": "application/json"},
                     method="POST",
                 )
-                # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
-                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                     response = json.loads(resp.read().decode("utf-8"))
                 last_error = None
                 break

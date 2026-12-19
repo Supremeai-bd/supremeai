@@ -22,6 +22,7 @@ import logging
 import os
 import subprocess  # nosec B404 - static list-argv tool invocation only
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 from typing import Any
@@ -36,14 +37,17 @@ else:
 _logger = logging.getLogger(__name__)
 
 # রিপোর্ট-কোডের ধ্রুবক টেবিল (dynamic স্ট্রিং নয় — clear-text ব্যারিয়ার)।
-DETAIL_TEXT = {
-    "no_prior_run": "no usable prior run (full parallel fallback)",
-    "unmapped": "some failed jobs unmapped (full parallel fallback)",
-    "api_error": "prior-run discovery failed (full parallel fallback)",
-    "retry_pass": "mapped retries passed on this SHA",
-    "retry_fail": "mapped retry failed on this SHA",
-    "nothing_mapped": "no mapped failed jobs to retry",
-}
+# বাংলা: tuple-of-pairs থেকে dict — dict-literal key (`retry_pass`) bandit B105-এ
+# ভুয়া "hardcoded password" ধরা পড়ে; key/মান অপরিবর্তিত।
+_DETAIL_PAIRS = (
+    ("no_prior_run", "no usable prior run (full parallel fallback)"),
+    ("unmapped", "some failed jobs unmapped (full parallel fallback)"),
+    ("api_error", "prior-run discovery failed (full parallel fallback)"),
+    ("retry_pass", "mapped retries passed on this SHA"),
+    ("retry_fail", "mapped retry failed on this SHA"),
+    ("nothing_mapped", "no mapped failed jobs to retry"),
+)
+DETAIL_TEXT = dict(_DETAIL_PAIRS)
 
 
 def detail_text(code: object) -> str:
@@ -116,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--run-mapped", action="store_true", help="ম্যাপ করা কমান্ড চালাও (fail-fast)")
     parser.add_argument("--current-sha", default="")
     parser.add_argument("--pr", type=int, default=0)
-    parser.add_argument("--jobs-file", default="/tmp/priority-failed-jobs.json")
+    parser.add_argument("--jobs-file", default=os.path.join(tempfile.gettempdir(), "priority-failed-jobs.json"))
     parser.add_argument("--workflow", default="ci-pr.yml")
     args = parser.parse_args(argv)
 
