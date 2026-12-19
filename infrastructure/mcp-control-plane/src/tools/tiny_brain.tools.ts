@@ -102,9 +102,15 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
     {
       prompt: z.string().min(1).describe("User prompt to classify and route"),
       context: z.string().optional().default("").describe("Optional short conversation context"),
+      previous_attempts: z.array(z.object({
+        capability_name: z.string().min(1).max(96).regex(/^[A-Za-z0-9_-]+$/),
+        outcome: z.enum(["success", "failure", "partial"]),
+        evidence_ref: z.string().regex(/^[a-fA-F0-9]{64}$/).optional(),
+      }).strict()).max(2).optional().default([])
+        .describe("Bounded Gateway observations; they inform an advisory replan only"),
     },
     { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-    async ({ prompt, context }) => {
+    async ({ prompt, context, previous_attempts }) => {
       const base = getTinyBrainBaseUrl();
       if (!base) {
         return { content: [{ type: "text", text: JSON.stringify(DISABLED_TINY_BRAIN) }], isError: false };
@@ -121,6 +127,7 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
         body: JSON.stringify({
           task: prompt,
           context_length: context ? context.length : 0,
+          ...(previous_attempts.length ? { previous_attempts } : {}),
           ...(tenantId && catalogSnapshot ? { tenant_id: tenantId, ...catalogSnapshot } : {}),
         }),
       });

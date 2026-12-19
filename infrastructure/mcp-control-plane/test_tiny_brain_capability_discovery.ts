@@ -73,10 +73,16 @@ try {
 
   const result = await client.callTool({
     name: "tiny_brain_route",
-    arguments: { prompt: "Search GitHub code for retry logic" },
+    arguments: {
+      prompt: "Search GitHub code for retry logic",
+      previous_attempts: [{ capability_name: "github_search_code", outcome: "failure" }],
+    },
   });
 
   assert.equal(result.isError, false);
+  assert.deepEqual(capturedBody?.previous_attempts, [
+    { capability_name: "github_search_code", outcome: "failure" },
+  ], "bounded observations are forwarded as advisory-only replan context");
   assert.equal(capturedBody?.tenant_id, "tenant-alpha", "tenant identity comes from authenticated transport context");
   assert.equal(capturedBody?.capability_catalog_revision, 2, "snapshot carries live catalog revision");
   assert.match(String(capturedBody?.capability_snapshot_id), /^[a-f0-9]{64}$/);
