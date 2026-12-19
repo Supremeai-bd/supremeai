@@ -47,10 +47,10 @@ export async function resolveActiveBackendOrigin(
   }
   const strEnv = env as Record<string, string | undefined> | undefined;
   if (role === 'worker') {
-    return (strEnv?.SUPREMEAI_WORKER_URL || 'https://supremeai-worker-node.onrender.com').trim().replace(/\/+$/, '');
+    return (strEnv?.SUPREMEAI_WORKER_URL || resolveUpstreamOrigin(strEnv)).trim().replace(/\/+$/, '');
   }
   if (role === 'mcp') {
-    return (strEnv?.MCP_TOWER_URL || 'https://supremeai-mcp-tower-live.onrender.com').trim().replace(/\/+$/, '');
+    return (strEnv?.MCP_TOWER_URL || resolveUpstreamOrigin(strEnv)).trim().replace(/\/+$/, '');
   }
   return resolveUpstreamOrigin(strEnv);
 }
