@@ -73,9 +73,10 @@ jobs:
   #    সব jobs parallel। prior run শুধু ordering hint; কোনো পুরনো pass reuse নয়।
   priority-retry:
     name: "PR Priority Retry (previously failed checks first)"
-    needs: [fast-preflight]
+    needs: [rank-gate, fast-preflight]
     if: >-
       always() && !cancelled() &&
+      needs.rank-gate.outputs.is_rank_1 == 'true' &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -116,9 +117,10 @@ jobs:
   # ── ① Tier 1: fast gates — এক job, এক runner, সব সস্তা যাচাই ────────────────
   checks:
     name: "PR Checks (Tier 1: syntax + guards + fast suite + readiness)"
-    needs: [fast-preflight, priority-retry]
+    needs: [rank-gate, fast-preflight, priority-retry]
     if: >-
       always() && !cancelled() &&
+      needs.rank-gate.outputs.is_rank_1 == 'true' &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -389,9 +391,10 @@ jobs:
     name: "PR Tests (Tier 2 battery) (${{ matrix.shard }})"
     # Plan A2: fast-gate-এর পর বাকি required jobs সমান্তরালে (checks-এর serial
     # অপেক্ষা নেই); fail-closed স্টাব ছাড়া skip=pass ফাঁদ থেকে যায় না।
-    needs: [fast-preflight, priority-retry]
+    needs: [rank-gate, fast-preflight, priority-retry]
     if: >-
       always() && !cancelled() &&
+      needs.rank-gate.outputs.is_rank_1 == 'true' &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -521,9 +524,10 @@ jobs:
   # ── (parallel) CodeQL — changed-language scoped, fail-closed ──────────────────
   codeql:
     name: "PR CodeQL (${{ matrix.language }})"
-    needs: [fast-preflight, priority-retry]
+    needs: [rank-gate, fast-preflight, priority-retry]
     if: >-
       always() && !cancelled() &&
+      needs.rank-gate.outputs.is_rank_1 == 'true' &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -605,9 +609,10 @@ jobs:
   # ── (parallel) Edge-Gateway TS gate ──────────────────────────────────────────
   edge-gateway:
     name: "PR Edge-Gateway TS Gate (typecheck + vitest)"
-    needs: [fast-preflight, priority-retry]
+    needs: [rank-gate, fast-preflight, priority-retry]
     if: >-
       always() && !cancelled() &&
+      needs.rank-gate.outputs.is_rank_1 == 'true' &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -640,11 +645,12 @@ jobs:
   # ── ③ Branch freshness: update behind PRs and require a new synchronize run ──
   branch-freshness:
     name: "PR Branch Freshness (live main sync)"
-    needs: [fast-preflight, priority-retry, checks, tests, codeql, edge-gateway]
+    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway]
     # Run after every CI result (including failures/skips); this job only refreshes
     # the branch and can never merge. Auto-Merge has a separate all-success gate.
     if: >-
       always() && !cancelled() &&
+      needs.rank-gate.outputs.is_rank_1 == 'true' &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -782,13 +788,15 @@ jobs:
           gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch \
             --match-head-commit "$EXPECTED_HEAD_SHA"
 
-  # ── ⑤ Promote Next Rank-1: when a PR closes/merges, auto-rerun the new Rank-1 PR ──
+  # ── ⑤ Promote Next Rank-1: when a PR closes/merges OR Rank-1 fails, auto-rerun the new Rank-1 PR ──
   promote-next-rank-1:
     name: "Promote Next Rank-1 PR"
+    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway]
     if: >-
+      always() &&
       github.event_name == 'pull_request' &&
-      github.event.action == 'closed' &&
-      github.event.pull_request.base.ref == 'main'
+      github.event.pull_request.base.ref == 'main' &&
+      (github.event.action == 'closed' || (needs.rank-gate.outputs.is_rank_1 == 'true' && contains(needs.*.result, 'failure')))
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:
@@ -797,11 +805,12 @@ jobs:
     steps:
       - name: Rerun latest PR CI for new Rank-1 PR
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || github.token }}
+          CURRENT_PR: ${{ github.event.pull_request.number }}
         run: |
           NEXT_BRANCH=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open \
             --json number,isDraft,headRefName,statusCheckRollup \
-            --jq '[.[] | select(.isDraft == false) | select(([.statusCheckRollup[]? | select(.conclusion == "FAILURE" or .conclusion == "ERROR")] | length) == 0)] | sort_by(.number) | .[0].headRefName // empty')
+            --jq "[.[] | select(.number != ${CURRENT_PR}) | select(.isDraft == false) | select(([.statusCheckRollup[]? | select(.conclusion == \"FAILURE\" or .conclusion == \"ERROR\")] | length) == 0)] | sort_by(.number) | .[0].headRefName // empty")
           if [ -z "$NEXT_BRANCH" ]; then
             echo "No eligible next Rank-1 PR found."
             exit 0
