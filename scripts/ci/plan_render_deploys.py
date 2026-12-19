@@ -75,6 +75,7 @@ def main() -> int:
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--targets", default="", help="Comma-separated targets or 'all'")
     parser.add_argument("--require-configured", action="store_true", help="Fail on missing targets (rollback)")
+    parser.add_argument("--skip-blue-green-pairs", action="store_true", help="Skip services managed by Blue-Green rollout")
     parser.add_argument("--output", default="")
     args = parser.parse_args()
     files = [] if args.force else changed_files(args.base, args.head)
@@ -91,6 +92,8 @@ def main() -> int:
         # The suspended CI runner is not a production runtime. No builds for
         # it unless explicitly selected in a forced dispatch.
         if service == "ci-runner" and not (args.force and service in targets):
+            continue
+        if args.skip_blue_green_pairs and service in {"api", "core", "worker", "scraper", "mcp"}:
             continue
         if not all_targets and service not in targets:
             continue
