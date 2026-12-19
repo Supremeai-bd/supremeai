@@ -33,7 +33,7 @@
       ],
       "env": {
         "MCP_MODE": "stdio",
-        "TINY_BRAIN_URL": "${TINY_BRAIN_URL:-https://njelitltd-tiny-brain.hf.space}"
+        "TINY_BRAIN_URL": "${TINY_BRAIN_URL}"
       }
     },
     "grafana": {

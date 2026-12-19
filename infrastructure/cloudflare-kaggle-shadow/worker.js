@@ -37,7 +37,7 @@ import json, os, shutil, subprocess, time, urllib.request
 
 mcp_env = os.environ.copy()
 mcp_env["MCP_PORT"] = "3771"
-mcp_env["TINY_BRAIN_URL"] = "https://njelitltd-tiny-brain.hf.space"
+mcp_env["TINY_BRAIN_URL"] = os.environ.get("TINY_BRAIN_URL", "")
 mcp_env["KAGGLE_SHADOW_URL"] = "${workerUrl}"
 
 mcp_proc = subprocess.Popen(

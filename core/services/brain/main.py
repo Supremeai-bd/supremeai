@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import hmac
 import logging
 import os
 import re
@@ -100,11 +101,24 @@ app.add_middleware(
 )
 
 
+def _is_production_runtime() -> bool:
+    return (
+        os.getenv("ENV", "").strip().lower() in {"production", "prod", "staging"}
+        or os.getenv("RENDER", "").strip().lower() == "true"
+    )
+
+
 def verify_brain_token(token: str | None = Depends(api_key_header)) -> bool:
-    """Validate internal microservice authorization if BRAIN_AUTH_TOKEN is configured."""
-    if not BRAIN_AUTH_TOKEN:
+    """Validate internal microservice authorization (fail-closed in production)."""
+    expected = (os.getenv("BRAIN_AUTH_TOKEN") or BRAIN_AUTH_TOKEN or "").strip()
+    if not expected:
+        if _is_production_runtime():
+            raise HTTPException(
+                status_code=503,
+                detail="Brain authentication token is not configured",
+            )
         return True
-    if token != BRAIN_AUTH_TOKEN:
+    if not token or not hmac.compare_digest(token, expected):
         raise HTTPException(status_code=401, detail="Unauthorized brain access")
     return True
 
