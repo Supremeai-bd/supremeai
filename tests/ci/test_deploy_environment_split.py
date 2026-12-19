@@ -58,6 +58,7 @@ APPROVAL_ALLOWLIST = {
     # বাংলা: reusable `_cd-rollback.yml`-এর dispatch-only (main) job — PR-এ কখনো চলে না।
     "rollback": SCOPING_ENV,                  # production RENDER_API_KEY_*, dispatch-only
     "sync-ui-source": SCOPING_ENV,            # production Cloudflare/Pages credentials, main-only
+    "blue-green-kv-switch": SCOPING_ENV,      # production CLOUDFLARE_API_TOKEN, main-only push
 }
 
 DEPLOY_JOBS = (

@@ -52,7 +52,7 @@ RENDER = "render-heavy-gate-render-ci"
 FALLBACK = "render-heavy-gate-fallback"
 HEAVY_JOBS = {
     "local-self-hosted": LOCAL,
-
+    "render-ci-runner": RENDER,
     "github-ubuntu-render-backend": FALLBACK,
     "github-ubuntu-emergency": "render-heavy-gate-emergency",
 }

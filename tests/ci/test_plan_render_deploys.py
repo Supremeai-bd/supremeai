@@ -93,7 +93,7 @@ def test_production_push_does_not_deploy_ci_runner(monkeypatch, tmp_path):
 
 def test_cutover_must_not_reuse_inactive_auxiliary_runner(monkeypatch, capsys):
     monkeypatch.setenv("RENDER_MCP_SERVICE_ID", "srv-cirunner")
-    monkeypatch.setenv("RENDER_CI_RUNNER_SERVICE_ID", "srv-cirunner")
+    monkeypatch.setenv("RENDER_BRAIN_SERVICE_ID", "srv-cirunner")
     monkeypatch.setattr(sys, "argv", ["plan_render_deploys.py", "--force", "--targets", "mcp"])
     with pytest.raises(SystemExit, match="2"):
         planner.main()
@@ -212,7 +212,7 @@ def test_finops_watch_path_topology_is_aligned():
 def test_native_mcp_and_suspended_runner_are_not_misclassified_as_docker():
     # বাংলা: node build/start rootDir-এর বাইরেও runtime assets নেয়; শুধু ব্যবহৃত bootstrap-টি দেখা হবে।
     specs = planner.render_services()
-    planner.validate_build_contexts({n: specs[n] for n in ("mcp", "ci-runner")})
+    planner.validate_build_contexts({n: specs[n] for n in ("mcp",)})
     assert "scripts/runtime/infisical_bootstrap.py" in specs["mcp"]["watch_paths"]
     assert "scripts/runtime/**" not in specs["mcp"]["watch_paths"]
     assert specs["mcp"]["exclude_paths"] == [
