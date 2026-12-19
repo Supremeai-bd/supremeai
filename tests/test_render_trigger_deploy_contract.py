@@ -124,7 +124,7 @@ def test_exhausted_retries_name_the_cause():
 
 def test_deploy_job_sets_strict_sha_mode():
     """Guards the workflow side: strict mode is what makes pinning mandatory."""
-    workflow = PIPELINE.read_text(encoding="utf-8")
+    workflow = (PIPELINE.parent / "_cd-deploy.yml").read_text(encoding="utf-8")
     assert 'REQUIRE_EXPECTED_SHA: "1"' in workflow, (
         "the Render deploy step no longer runs in strict SHA mode, so commit "
         "pinning could regress without any test noticing"
