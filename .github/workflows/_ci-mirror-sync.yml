@@ -87,7 +87,10 @@ jobs:
           DIRECTION: ${{ steps.dir.outputs.direction }}
           SEED_FLAG: ${{ github.event_name == 'workflow_dispatch' && '--allow-seed' || '' }}
           BATCH_HOURS: ${{ github.event_name == 'repository_dispatch' && '6' || '0' }}
-          SOURCE_SHA: ${{ github.event.client_payload.sha || github.sha }}
+          # বাংলা (রিভিউ-ফিক্স): SOURCE_SHA এখন run block-এর ভেতরে সত্যিকারের
+          # checkout-HEAD থেকে হিসাব হয় (নিচে) — schedule/workflow_dispatch pull-এ
+          # github.sha fallback মনোরেপোর HEAD হয়ে যেত, যার পাবলিক ইতিহাসে অস্তিত্বই
+          # নেই — সেই ভুয়া মার্কার sync_points() নীরবে বাদ দিয়ে 3-way base ফ্রিজ করত।
         run: |
           set -euo pipefail
           if [ -z "${GH_TOKEN:-}" ]; then
@@ -102,6 +105,15 @@ jobs:
             git -C "$repo" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git -C "$repo" lfs pull || true
           done
+          # বাংলা (রিভিউ-ফিক্স): মার্কার sha = যে ট্রি সত্যিই sync হয়েছে সেটার HEAD।
+          # pull → পাবলিক ক্লোনের HEAD; push → মনোরেপো checkout (github.sha)।
+          if [ "$DIRECTION" = "pull" ]; then
+            SOURCE_SHA=$(git -C "$pub" rev-parse HEAD)
+          else
+            SOURCE_SHA="$GITHUB_SHA"
+          fi
+          export SOURCE_SHA
+          echo "SOURCE_SHA ($DIRECTION) = $SOURCE_SHA"
           # shellcheck disable=SC2086
           python3 scripts/ops/public_mirror_sync.py "$DIRECTION" --repo-dir . --public-dir "$pub" \
             --source-sha "$SOURCE_SHA" --require-base --batch-hours "$BATCH_HOURS" $SEED_FLAG

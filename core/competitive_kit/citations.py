@@ -52,7 +52,10 @@ class CitationVerifier:
         if url in self.verification_cache:
             cached = self.verification_cache[url]
             # Reverify if older than 24 hours
-            if (datetime.now() - datetime.fromisoformat(cached.last_verified)).hours < 24:
+            # বাংলা (রিভিউ-ফিক্স): timedelta-এর `.hours` অ্যাট্রিবিউট নেই — প্রতি
+            # cache-hit এ AttributeError হত, ক্যাশ আসলে কখনোই কাজ করেনি।
+            age_seconds = (datetime.now() - datetime.fromisoformat(cached.last_verified)).total_seconds()
+            if age_seconds < 24 * 3600:
                 return cached
 
         # Perform verification

@@ -80,3 +80,147 @@ def test_deploy_record_and_commit_parse_render_payloads():
 def test_excluded_services_never_in_targets():
     assert "ci_runner" in ledger.EXCLUDED_SERVICES
     assert "ci-runner" in ledger.EXCLUDED_SERVICES
+
+
+# ---------------------------------------------------------------------------
+# রিভিউ-ফিক্স টেস্ট: wrong-service fallback বন্ধ, live-স্ট্যাটাস ফিল্টার,
+# no_commit/bad_sha reachable, loop-guard-এ pre_deploy_in_progress।
+# ---------------------------------------------------------------------------
+
+
+def test_pre_deploy_in_progress_is_a_loop_guard_state():
+    # Render-এর pre-deploy migration চলাকালীন ভুল "missed" নয় — লুপ-গার্ড।
+    assert "pre_deploy_in_progress" in ledger.IN_PROGRESS_STATES
+
+
+class _FakeClient:
+    """list_deploys-ই যা দেয় — reconcile-এর API পাথ অফলাইনে যাচাইয়ের জন্য।"""
+
+    def __init__(self, records):
+        self._records = records
+        self.calls: list[tuple[str, int]] = []
+
+    def list_deploys(self, service_id="", limit=5):
+        self.calls.append((service_id, limit))
+        return self._records
+
+
+def _core_spec_env(service_id):
+    """রেজিস্ট্রি spec-এ core-এর env মান বসানো সহজ করার হেল্পার।"""
+    return {
+        "core": {
+            "watch_paths": ["core/**"],
+            "canonical_service_id_env": "RENDER_TEST_CORE_SERVICE_ID",
+            "_service_id": service_id,
+        }
+    }
+
+
+def test_service_id_validation_rejects_empty_and_malformed(monkeypatch):
+    spec = {"canonical_service_id_env": "RENDER_TEST_CORE_SERVICE_ID", "watch_paths": ["core/**"]}
+    monkeypatch.delenv("RENDER_TEST_CORE_SERVICE_ID", raising=False)
+    try:
+        ledger._service_id_for_reconcile(spec)
+        raised = False
+    except ValueError:
+        raised = True
+    assert raised, "খালি env-এ হার্ডকোডেড default primary-তে ফলব্যাক করা যাবে না"
+
+    monkeypatch.setenv("RENDER_TEST_CORE_SERVICE_ID", "not-a-srv-id")
+    try:
+        ledger._service_id_for_reconcile(spec)
+        raised = False
+    except ValueError:
+        raised = True
+    assert raised, "srv- বিন্যাসবহিত id প্রত্যাখ্যাত হবে"
+
+    monkeypatch.setenv("RENDER_TEST_CORE_SERVICE_ID", "srv-dau7c9ek1f9s73almn0g")
+    assert ledger._service_id_for_reconcile(spec) == "srv-dau7c9ek1f9s73almn0g"
+
+
+def test_latest_live_deploy_skips_terminal_failed_records(monkeypatch):
+    monkeypatch.setattr(ledger, "RENDER_API_KEY", "", raising=False)
+    client = _FakeClient(
+        [
+            {"deploy": {"id": "d2", "status": "build_failed", "commit": {"id": "b" * 40}}},
+            {"deploy": {"id": "d1", "status": "live", "commit": {"id": "a" * 40}}},
+        ]
+    )
+    live = ledger.latest_live_deploy(client, "srv-x")
+    assert deploy_commit(live) == "a" * 40  # records[0] নয় — সর্বশেষ live রেকর্ড
+
+    all_failed = _FakeClient([{"deploy": {"id": "d2", "status": "build_failed"}}])
+    assert ledger.latest_live_deploy(all_failed, "srv-x") == {}
+
+
+def _patch_git_window(monkeypatch):
+    """git window-এর বদলে নিয়ন্ত্রিত fixture — offline টেস্টে git subprocess নেই।"""
+    monkeypatch.setattr(ledger, "git_log_window", lambda live_sha, head="HEAD": [], raising=True)
+    monkeypatch.setattr(
+        ledger, "git_log_window_all", lambda head="HEAD": [], raising=True
+    )
+
+
+def test_reconcile_unregistered_service_never_calls_render_api(monkeypatch):
+    _patch_git_window(monkeypatch)
+    monkeypatch.setenv("RENDER_API_KEY", "test-key")
+    services = {"core": {"watch_paths": ["core/**"], "canonical_service_id_env": "RENDER_MISSING_ID"}}
+    monkeypatch.setattr(ledger, "render_services", lambda: services, raising=True)
+    monkeypatch.delenv("RENDER_MISSING_ID", raising=False)
+    sentinel = _FakeClient([])  # এই client-এ কোনো কল হলে টেস্ট ব্যর্থ হবে
+    monkeypatch.setattr(ledger, "RenderClient", lambda api_key: sentinel, raising=True)
+    exit_code, rows, _report = ledger.reconcile(["core"], apply=False)
+    assert sentinel.calls == [], "unregistered সার্ভিসে API কলই হবে না (wrong-service ফলব্যাক বন্ধ)"
+    assert rows[0]["status"] == "unknown"
+    assert exit_code == 1
+
+
+def test_reconcile_live_record_without_commit_reports_no_commit(monkeypatch):
+    _patch_git_window(monkeypatch)
+    monkeypatch.setenv("RENDER_API_KEY", "test-key")
+    monkeypatch.setenv("RENDER_TEST_CORE_SERVICE_ID", "srv-dau7c9ek1f9s73almn0g")
+    services = {
+        "core": {"watch_paths": ["core/**"], "canonical_service_id_env": "RENDER_TEST_CORE_SERVICE_ID"}
+    }
+    monkeypatch.setattr(ledger, "render_services", lambda: services, raising=True)
+    client = _FakeClient([{"deploy": {"id": "d1", "status": "live", "commit": {}}}])
+    monkeypatch.setattr(ledger, "RenderClient", lambda api_key: client, raising=True)
+    exit_code, rows, _report = ledger.reconcile(["core"], apply=False)
+    # আগে এখানে ভুল "missed" হয়ে বারবার force-redeploy dispatch হত; এখন unknown।
+    assert rows[0]["status"] == "unknown"
+    assert rows[0]["detail"] == ledger.detail_text("no_commit")
+    assert exit_code == 1
+
+
+def test_reconcile_terminal_failed_latest_is_unknown_not_in_sync(monkeypatch):
+    _patch_git_window(monkeypatch)
+    monkeypatch.setenv("RENDER_API_KEY", "test-key")
+    monkeypatch.setenv("RENDER_TEST_CORE_SERVICE_ID", "srv-dau7c9ek1f9s73almn0g")
+    services = {
+        "core": {"watch_paths": ["core/**"], "canonical_service_id_env": "RENDER_TEST_CORE_SERVICE_ID"}
+    }
+    monkeypatch.setattr(ledger, "render_services", lambda: services, raising=True)
+    client = _FakeClient([{"deploy": {"id": "d9", "status": "build_failed", "commit": {"id": "c" * 40}}}])
+    monkeypatch.setattr(ledger, "RenderClient", lambda api_key: client, raising=True)
+    exit_code, rows, _report = ledger.reconcile(["core"], apply=False)
+    # আগে এই কেসটা খালি উইন্ডোতে "in-sync" দেখাত — missed-deploy ধরার ফিচারটাই মিস হত।
+    assert rows[0]["status"] == "unknown"
+    assert rows[0]["detail"] == ledger.detail_text("no_live_deploy")
+    assert exit_code == 1
+
+
+def test_reconcile_in_progress_record_keeps_loop_guard(monkeypatch):
+    _patch_git_window(monkeypatch)
+    monkeypatch.setenv("RENDER_API_KEY", "test-key")
+    monkeypatch.setenv("RENDER_TEST_CORE_SERVICE_ID", "srv-dau7c9ek1f9s73almn0g")
+    services = {
+        "core": {"watch_paths": ["core/**"], "canonical_service_id_env": "RENDER_TEST_CORE_SERVICE_ID"}
+    }
+    monkeypatch.setattr(ledger, "render_services", lambda: services, raising=True)
+    client = _FakeClient(
+        [{"deploy": {"id": "d2", "status": "build_in_progress", "commit": {"id": "z" * 40}}}]
+    )
+    monkeypatch.setattr(ledger, "RenderClient", lambda api_key: client, raising=True)
+    exit_code, rows, _report = ledger.reconcile(["core"], apply=False)
+    assert rows[0]["status"] == "in-progress"
+    assert exit_code == 0  # in-progress কোনো unknown নয় — শুধু অপেক্ষা

@@ -388,17 +388,17 @@ async def verify_takeover_token(token: str, session_id: str | None = None) -> bo
         return False
 
     try:
-        # বাংলা মন্তব্য: SET NX replay guard আগে; mismatch হলে এই ধাপে আসা হয় না।
-        consumed = await client.set(used_key, "1", nx=True, ex=300)
-        if not consumed:
-            logger.warning(
-                f"Replay attempt detected for already-used takeover token: {token[:10]}..."
-            )
-            return False
+        # বাংলা (রিভিউ-ফিক্স, burn-window): আগে SETNX(replay guard)→DELETE দুই-ধাপে
+        # চলত — মাঝে fail হলে টোকেন সফলও হত না, আবার চিরতরে burn-ও হয়ে যেত।
+        # এখন DELETE-ই প্রথম ধাপ: Redis-এর atomic ডেলিট এক-কলার claim নিশ্চিত করে
+        # (deleted=1 ⇒ ঠিক এই কলারই টোকেনের মালিক; এরপরের ধাপ audit-marker মাত্র)।
+        # Session-mismatch যাচাই আগেই non-destructive GET-এ হয়ে গেছে — ভুল session
+        # টোকেন burn করে না (আগের সিকিউরিটি-প্রপার্টি অক্ষত)।
         deleted = await client.delete(token_key)
         if not deleted:
-            logger.warning("Takeover token disappeared before it could be consumed")
+            logger.warning("Takeover token absent or already consumed")
             return False
+        await client.set(used_key, "1", nx=True, ex=300)
     except Exception as exc:
         logger.warning("Failed to consume takeover token (%s)", type(exc).__name__)
         return False

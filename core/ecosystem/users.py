@@ -45,20 +45,32 @@ _DEFAULT_TTL = int(os.getenv("ECOSYSTEM_TOKEN_TTL_SECONDS", "86400") or 86400)
 
 
 def _resolve_secret() -> str:
-    """Return HS256 secret from env or a stable auto-generated file."""
+    """Return HS256 secret from env or a stable auto-generated file.
+
+    বাংলা (রিভিউ-ফিক্স, TOCTOU): আগে exists()-চেক করে write_text() — দুই প্রসেস
+    একসাথে স্টার্ট নিলে দুইটি ভিন্ন secret জেনারেট হয়ে হারানো প্রসেসের টোকেন নীরবে
+    invalid হয়ে যেত। এখন ফাইনাল পাথেই এক্সক্লুসিভ ``O_CREAT|O_EXCL`` — শুধু
+    ফাইল-তৈরিকারী প্রসেসের secret-ই ক্যানোনিকাল; হারানো প্রসেস বিদ্যমান ফাইল পড়ে।
+    """
     env_secret = os.getenv("ECOSYSTEM_JWT_SECRET", "").strip()
     if env_secret:
         return env_secret
-    if _SECRET_FILE.exists():
-        return _SECRET_FILE.read_text().strip()
     _DATA_DIR.mkdir(parents=True, exist_ok=True)
     new_secret = secrets.token_urlsafe(48)
-    _SECRET_FILE.write_text(new_secret)
-    # Best-effort chmod — fine if it fails (e.g. Windows).
     try:
-        _SECRET_FILE.chmod(0o600)
-    except OSError as chmod_err:
-        logger.debug(f"Could not chmod secret file: {chmod_err}")
+        fd = os.open(_SECRET_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        # অন্য প্রসেস প্রথমে তৈরি করেছে — সেটার সেক্রেটই ক্যানোনিকাল।
+        return _SECRET_FILE.read_text().strip()
+    except OSError as exc:
+        logger.warning(f"JWT secret file bootstrap fell back to re-read: {type(exc).__name__}")
+        return _SECRET_FILE.read_text().strip()
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(new_secret)
+    except OSError as exc:
+        logger.warning(f"JWT secret write failed ({type(exc).__name__}); re-reading file")
+        return _SECRET_FILE.read_text().strip()
     return new_secret
 
 

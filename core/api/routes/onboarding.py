@@ -11,9 +11,13 @@ import pathlib
 import time
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
+# বাংলা (রিভিউ-ফিক্স): get_current_user_token AuthMiddleware-সেট request.state.user
+# পড়ে; resolve_target_user দিয়ে object-level authorization — identity সবসময়
+# JWT থেকে, পাথ/বডি থেকে নয় (IDOR ফিক্স: reset/status/complete)।
+from core.api.dependencies import get_current_user_token, resolve_target_user
 from core.http_client import get_shared_async_client
 from core.monitoring.logging_config import logger
 
@@ -22,10 +26,15 @@ router = APIRouter(prefix="/onboarding", tags=["onboarding"])
 SUPPORTED_PROVIDERS = {
     "openai": "https://api.openai.com/v1/models",
     "openrouter": "https://openrouter.ai/api/v1/models",
-    "gemini": "https://generativelanguage.googleapis.com/v1/models?key={key}",
+    # বাংলা (রিভিউ-ফিক্স): Gemini key এখন ``x-goog-api-key`` header-এ যায় —
+    # query string-এ থাকলে proxy/access-log ও Referer-এ লিক করে।
+    "gemini": "https://generativelanguage.googleapis.com/v1/models",
     "groq": "https://api.groq.com/openai/v1/models",
     "deepseek": "https://api.deepseek.com/v1/models",
 }
+
+# key-যাচাই কোন প্রোভাইডারে header-ভিত্তিক (query-param নয়)।
+_HEADER_KEY_PROVIDERS = {"gemini"}
 
 
 class OnboardingPayload(BaseModel):
@@ -51,8 +60,12 @@ async def _validate_api_key(provider: str, api_key: str) -> bool:
     """Quick validation — hits the provider's /models endpoint."""
     if provider not in SUPPORTED_PROVIDERS:
         return True  # Unknown provider — assume valid
-    url = SUPPORTED_PROVIDERS[provider].format(key=api_key)
-    headers = {"Authorization": f"Bearer {api_key}"}
+    url = SUPPORTED_PROVIDERS[provider]
+    if provider in _HEADER_KEY_PROVIDERS:
+        # বাংলা (রিভিউ-ফিক্স): key URL-এ নয়, dedicated header-এ।
+        headers = {"x-goog-api-key": api_key}
+    else:
+        headers = {"Authorization": f"Bearer {api_key}"}
     try:
         client = get_shared_async_client()
         resp = await client.get(url, headers=headers, timeout=8.0)
@@ -109,13 +122,20 @@ def _save_user_preferences(payload: OnboardingPayload) -> bool:
 
 
 @router.post("/complete", response_model=OnboardingResponse)
-async def complete_onboarding(payload: OnboardingPayload):
+async def complete_onboarding(
+    payload: OnboardingPayload, _user: dict = Depends(get_current_user_token)
+):
     """
     Complete user onboarding:
     1. Validate API key against provider
     2. Save user preferences (theme, model, language)
     3. Return readiness status
+
+    বাংলা (IDOR ফিক্স): body-র ``user_id`` আর বিশ্বাস করা হয় না — ভুক্তভোগীর
+    namespace-এ preference/credential লেখা আগে সম্ভব ছিল; এখন identity সবসময়
+    JWT subject থেকে bind হয় (ভিন্ন user_id শুধু admin পারে — support)।
     """
+    payload.user_id = resolve_target_user(_user, payload.user_id, "onboarding-complete")
     logger.info(
         f"Onboarding completion request for user={payload.user_id} provider={payload.provider}"
     )
@@ -162,8 +182,15 @@ async def complete_onboarding(payload: OnboardingPayload):
 
 
 @router.get("/status/{user_id}")
-async def get_onboarding_status(user_id: str) -> dict[str, Any]:
-    """Check if a user has completed onboarding."""
+async def get_onboarding_status(
+    user_id: str, _user: dict = Depends(get_current_user_token)
+) -> dict[str, Any]:
+    """Check if a user has completed onboarding.
+
+    বাংলা (IDOR ফিক্স): পাথের user_id JWT subject-এর সাথে bind — অন্যের status
+    (preferences সহ) পড়া শুধু admin-এর জন্য খোলা।
+    """
+    user_id = resolve_target_user(_user, user_id, "onboarding-status")
     try:
         from database.supabase_client import db
 
@@ -193,8 +220,15 @@ async def get_onboarding_status(user_id: str) -> dict[str, Any]:
 
 
 @router.delete("/reset/{user_id}")
-async def reset_onboarding(user_id: str) -> dict[str, str]:
-    """Reset onboarding state (for testing/support)."""
+async def reset_onboarding(
+    user_id: str, _user: dict = Depends(get_current_user_token)
+) -> dict[str, str]:
+    """Reset onboarding state (for testing/support).
+
+    বাংলা (IDOR ফিক্স): আগে authenticated যে-কেউ পাথের user_id দিয়ে যে-কারো
+    user_preferences ডিলিট করতে পারত; এখন নিজের রিসোর্স ছাড়া শুধু admin।
+    """
+    user_id = resolve_target_user(_user, user_id, "onboarding-reset")
     try:
         from database.supabase_client import db
 

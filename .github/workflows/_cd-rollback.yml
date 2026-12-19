@@ -102,6 +102,7 @@ jobs:
           RENDER_API_SERVICE_ID: ${{ vars.RENDER_API_SERVICE_ID }}
           RENDER_SCRAPER_SERVICE_ID: ${{ vars.RENDER_SCRAPER_SERVICE_ID || vars.RENDER_BROWSER_SERVICE_ID }}
           RENDER_MCP_SERVICE_ID: ${{ vars.RENDER_MCP_SERVICE_ID }}
+          RENDER_CORE_SERVICE_ID: ${{ vars.RENDER_CORE_SERVICE_ID }}
           RENDER_BRAIN_SERVICE_ID: ${{ vars.RENDER_BRAIN_SERVICE_ID }}
           RENDER_CI_RUNNER_SERVICE_ID: ${{ vars.RENDER_CI_RUNNER_SERVICE_ID }}
         run: |
@@ -111,7 +112,9 @@ jobs:
             mcp-tower) targets=mcp ;;
             core) targets=core ;;
             brain) targets=brain ;;
-            all) targets=api,scraper,mcp ;;
+            # বাংলা (রিভিউ-ফিক্স): আগে "all" নীরবে core ও brain বাদ দিত — ইনসিডেন্টে
+            # all-rollback চালালেও দুই প্রোডাকশন সার্ভিস un-rolled-back থেকে যেত।
+            all) targets=api,scraper,mcp,core,brain ;;
             *) echo "::error::Unsupported rollback service."; exit 1 ;;
           esac
           python scripts/ci/plan_render_deploys.py --force --targets "$targets" --require-configured
