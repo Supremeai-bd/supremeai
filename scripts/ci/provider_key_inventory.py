@@ -39,21 +39,24 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
+# বাংলা মন্তব্য: _2/_11 নম্বরযুক্ত কী এবং _API_KEYS বহুবচন পুল দুটোই ধরতে _SFX ব্যবহার।
+_SFX = r"(?:S|_\d+|\d*)"
+
 PROVIDER_PATTERNS = {
-    "gemini": r"GEMINI_API_KEY\d*",
-    "groq": r"GROQ_API_KEY\d*",
-    "openrouter": r"OPENROUTER_API_KEY\d*",
-    "openai": r"OPENAI_API_KEY\d*",
-    "deepseek": r"DEEPSEEK_API_KEY\d*",
-    "hf": r"(?:HF_API_KEY\d*|HUGGINGFACE_API_KEY\d*|HUGGING_FACE_API_KEY\d*)",
-    "cohere": r"COHERE_API_KEY\d*",
-    "cerebras": r"CEREBRAS_API_KEY\d*",
-    "kilo": r"KILO_API_KEY\d*",
-    "nvidia": r"NVIDIA_API_KEY\d*",
-    "mistral": r"MISTRAL_API_KEY\d*",
-    "together": r"TOGETHER_API_KEY\d*",
-    "moonshot": r"MOONSHOT_API_KEY\d*",
-    "v0": r"V0_API_KEY\d*",
+    "gemini": rf"GEMINI_API_KEY{_SFX}",
+    "groq": rf"GROQ_API_KEY{_SFX}",
+    "openrouter": rf"OPENROUTER_API_KEY{_SFX}",
+    "openai": rf"OPENAI_API_KEY{_SFX}",
+    "deepseek": rf"DEEPSEEK_API_KEY{_SFX}",
+    "hf": rf"(?:HF_API_KEY{_SFX}|HUGGINGFACE_API_KEY{_SFX}|HUGGING_FACE_API_KEY{_SFX})",
+    "cohere": rf"COHERE_API_KEY{_SFX}",
+    "cerebras": rf"CEREBRAS_API_KEY{_SFX}",
+    "kilo": rf"KILO_API_KEY{_SFX}",
+    "nvidia": rf"NVIDIA_API_KEY{_SFX}",
+    "mistral": rf"MISTRAL_API_KEY{_SFX}",
+    "together": rf"TOGETHER_API_KEY{_SFX}",
+    "moonshot": rf"MOONSHOT_API_KEY{_SFX}",
+    "v0": rf"V0_API_KEY{_SFX}",
 }
 _ANY_KEY_RE = re.compile("|".join(PROVIDER_PATTERNS.values()))
 
