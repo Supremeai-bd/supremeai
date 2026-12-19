@@ -52,7 +52,7 @@ def test_auto_merge_requires_every_ci_dependency_to_succeed():
     assert "needs.branch-freshness.outputs.fresh == 'true'" in condition
 
     freshness_job = jobs["branch-freshness"]
-    assert set(freshness_job["needs"]) == ci_gates
+    assert set(freshness_job["needs"]) == ci_gates | {"rank-gate"}
     assert "always()" in freshness_job["if"]  # refresh can run after a failed CI result, but never merges
 
     # The expression above is deliberately a strict equality check: these result
