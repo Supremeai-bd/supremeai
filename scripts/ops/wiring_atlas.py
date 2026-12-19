@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SupremeAI Master System Wiring & Impact Atlas Auto-Scanner (stdlib-only, zero secrets).
+"""SupremeAI Master System Wiring & Impact Atlas Auto-Scanner (PyYAML, zero secrets).
 
 Scans the repository for:
   1. Canonical services from `config/service_registry.yaml` vs `render.yaml` & `plan_render_deploys.py`
@@ -48,15 +48,44 @@ _SKIP_PREFIXES = (
 )
 
 
-def _load_yaml_stdlib_or_pyyaml(path: Path) -> dict[str, Any]:
-    """Load YAML using PyYAML when available, or a minimal indentation parser fallback."""
-    text = path.read_text(encoding="utf-8")
+def _load_yaml_or_fail(path: Path) -> dict[str, Any]:
+    """Load a YAML mapping, failing loudly when parsing cannot be trusted."""
     try:
         import yaml  # type: ignore
+    except ImportError as exc:
+        raise RuntimeError(
+            "PyYAML is required to read the service registry; install it with `pip install pyyaml`. "
+            "Refusing to report an empty or partial wiring atlas."
+        ) from exc
 
-        return yaml.safe_load(text) or {}
-    except ImportError:
-        return {}
+    try:
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        raise RuntimeError(f"Cannot read service registry {path}: {exc}") from exc
+
+    if not isinstance(document, dict):
+        raise RuntimeError(f"Service registry {path} must contain a YAML mapping.")
+    return document
+
+
+def load_service_registry(path: Path) -> dict[str, Any]:
+    """Load and validate the service registry before producing any atlas output."""
+    if not path.is_file():
+        raise RuntimeError(f"Service registry is missing: {path}")
+
+    registry = _load_yaml_or_fail(path)
+    services = registry.get("services")
+    if not isinstance(services, dict) or not services:
+        raise RuntimeError(
+            f"Service registry {path} must define a non-empty 'services' mapping; "
+            "refusing to report zero services."
+        )
+    invalid = [service_id for service_id, config in services.items() if not isinstance(config, dict)]
+    if invalid:
+        raise RuntimeError(
+            f"Service registry {path} has non-mapping configuration for: {', '.join(map(str, invalid))}"
+        )
+    return registry
 
 
 def load_canonical_alias_map() -> tuple[dict[str, str], dict[str, list[str]]]:
@@ -154,8 +183,8 @@ def build_atlas_report() -> dict[str, Any]:
     except Exception:
         commit_sha = "unknown"
 
-    reg = _load_yaml_stdlib_or_pyyaml(SERVICE_REGISTRY_PATH) if SERVICE_REGISTRY_PATH.exists() else {}
-    services_map = reg.get("services") or {}
+    reg = load_service_registry(SERVICE_REGISTRY_PATH)
+    services_map = reg["services"]
     alias_to_canon, canon_to_aliases = load_canonical_alias_map()
     consumers = scan_env_consumers(include_tests=False)
 
@@ -349,7 +378,11 @@ def main() -> int:
     parser.add_argument("--check", action="store_true", help="Fail with exit 1 if critical/high drift is detected")
     args = parser.parse_args()
 
-    report = build_atlas_report()
+    try:
+        report = build_atlas_report()
+    except RuntimeError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
 
     if args.json_out:
         out_path = Path(args.json_out)
