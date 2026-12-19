@@ -30,6 +30,19 @@ def _build_request(path: str = "/api/v1/protected", headers: dict | None = None)
     return Request(scope)
 
 
+def test_api_key_hmac_digest_keeps_legacy_sha256_format(monkeypatch):
+    import hashlib
+    import hmac
+
+    from core.security import hash_api_key
+
+    monkeypatch.setenv("API_KEY_SIGNING_SECRET", "fixture-signing-secret")
+    token = "sk-supreme-high-entropy-fixture-token"
+    expected = hmac.new(b"fixture-signing-secret", token.encode(), hashlib.sha256).hexdigest()
+
+    assert hash_api_key(token) == f"sha256${expected}"
+
+
 class TestMetricsRouteNormalization:
     """Test path normalization for Prometheus cardinality and PII protection."""
 
