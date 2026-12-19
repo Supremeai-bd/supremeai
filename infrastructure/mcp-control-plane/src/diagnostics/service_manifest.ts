@@ -43,7 +43,6 @@ const ACCOUNT_MAP: Record<string, string> = {
   scraper: "render-scraper",
   mcp: "render-mcp",
   brain: "render-brain",
-  "ci-runner": "render-ci-runner",
 };
 
 /**
@@ -56,7 +55,6 @@ const ENV_RENDER_KEY_MAP: Record<string, string> = {
   scraper: "scraper",
   mcp: "controlTower",
   brain: "brain",
-  "ci-runner": "ciRunner",
 };
 
 /**
@@ -160,21 +158,6 @@ export const CANONICAL_TOPOLOGY_DEFAULTS: Record<string, AuthoritativeServiceTar
     repo: "Supremeai-bd/supremeai",
     branch: "main",
     watchPaths: ["brain/**", "core/**", "render.yaml", "scripts/lib/**"],
-    source: "default",
-  },
-  "ci-runner": {
-    name: "ci-runner",
-    role: "Continuous Integration & Autonomous Validation Runner",
-    platform: "render",
-    renderAccountId: "render-ci-runner",
-    renderServiceId: env.render.ciRunner.serviceId || "srv-dbl8tbmtlv9c73bbkvqg",
-    runtimeUrl: env.render.ciRunner.url || "https://supremeai-ci-runner.onrender.com",
-    healthPath: "/health",
-    readinessPath: "/health",
-    releasePath: "/release",
-    repo: "Supremeai-bd/supremeai",
-    branch: "main",
-    watchPaths: ["scripts/ci/**", "tests/**", ".github/**", "render.yaml"],
     source: "default",
   },
   frontend: {

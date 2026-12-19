@@ -154,14 +154,17 @@ def probe_upstash_chain(sec: dict) -> None:
 
 
 def probe_render() -> None:
-    # Service ↔ key map (verified live; each service lives on a different
-    # Render account, so its own API key must be used):
-    #   tower → Paykari · primary → KEY_1 · worker → KEY_2 · scraper → KEY_3
+    # 3+3 Blue-Green service ↔ key map:
+    #   Group 1 (API):    api (Blue) · primary (Green)
+    #   Group 2 (Worker): worker (Blue) · scraper (Green)
+    #   Group 3 (MCP):    tower (Blue) · tower-backup (Green)
     services = [
-        ("tower", "RENDER_MCP_SERVICE_ID", "RENDER_API_PAYKARI"),
+        ("api", "RENDER_API_SERVICE_ID", "RENDER_API_KEY"),
         ("primary", "RENDER_PRIMARY_SVC_ID", "RENDER_API_KEY_1"),
         ("worker", "RENDER_WORKER_SVC_ID", "RENDER_API_KEY_2"),
         ("scraper", "RENDER_SCRAPER_SVC_ID", "RENDER_API_KEY_3"),
+        ("tower", "RENDER_MCP_SERVICE_ID", "RENDER_API_PAYKARI"),
+        ("tower-backup", "RENDER_MCP_BACKUP_SERVICE_ID", "RENDER_API_KEY_4"),
     ]
     seen_keys = set()
     for _, _, key_env in services:

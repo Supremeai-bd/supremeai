@@ -183,7 +183,7 @@ def check_targets(targets: list[dict[str, Any]], *, strict: bool = False) -> int
             failed.append(f"{name}: invalid URL")
             continue
         is_auxiliary = not strict and (
-            name in ("ci-runner", "supremeai-ci-runner", "mcp-tower", "supremeai-mcp-tower")
+            name in ("mcp-tower", "supremeai-mcp-tower")
             or target.get("critical") in (False, "false", "False", "0")
         )
 

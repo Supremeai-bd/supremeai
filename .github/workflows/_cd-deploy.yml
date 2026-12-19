@@ -58,7 +58,6 @@ jobs:
           RENDER_MCP_SERVICE_ID: ${{ vars.RENDER_MCP_SERVICE_ID }}
           RENDER_WORKER_SERVICE_ID: ${{ vars.RENDER_WORKER_SERVICE_ID }}
           RENDER_BRAIN_SERVICE_ID: ${{ vars.RENDER_BRAIN_SERVICE_ID }}
-          RENDER_CI_RUNNER_SERVICE_ID: ${{ vars.RENDER_CI_RUNNER_SERVICE_ID }}
           FORCE_DEPLOY: ${{ inputs.force_deploy }}
           DEPLOY_TARGETS: ${{ inputs.target_service || 'all' }}
         id: plan
@@ -307,13 +306,11 @@ jobs:
           RENDER_CORE_SERVICE_ID: ${{ vars.RENDER_CORE_SERVICE_ID }}
           RENDER_WORKER_SERVICE_ID: ${{ vars.RENDER_WORKER_SERVICE_ID }}
           RENDER_BRAIN_SERVICE_ID: ${{ vars.RENDER_BRAIN_SERVICE_ID }}
-          RENDER_CI_RUNNER_SERVICE_ID: ${{ vars.RENDER_CI_RUNNER_SERVICE_ID }}
           RENDER_API_KEY_1: ${{ secrets.RENDER_API_KEY_1 }}
           RENDER_API_KEY_2: ${{ secrets.RENDER_API_KEY_2 }}
           RENDER_API_KEY_3: ${{ secrets.RENDER_API_KEY_3 }}
           RENDER_API_KEY_5: ${{ secrets.RENDER_API_KEY_5 }}
           RENDER_API_KEY_6: ${{ secrets.RENDER_API_KEY_6 }}
-          RENDER_API_KEY_7: ${{ secrets.RENDER_API_KEY_7 }}
           RENDER_API_PAYKARI: ${{ secrets.RENDER_API_PAYKARI }}
           RENDER_API_KEY_PAYKARI: ${{ secrets.RENDER_API_KEY_PAYKARI }}
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
@@ -593,6 +590,61 @@ jobs:
           else
             echo "VERCEL_TOKEN not provided; skipping Vercel trigger."
           fi
+
+  blue-green-kv-switch:
+    name: "Blue-Green KV Pointer Switch"
+    needs: deploy-and-verify
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && inputs.rollback_service == 'none'
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 5
+    steps:
+      - name: Verify standby health & switch Cloudflare KV active pointers
+        env:
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_KV_NAMESPACE_ID: ${{ vars.CLOUDFLARE_KV_NAMESPACE_ID || secrets.CLOUDFLARE_KV_NAMESPACE_ID }}
+        run: |
+          if [ -z "$CF_API_TOKEN" ] || [ -z "$CF_ACCOUNT_ID" ] || [ -z "$CF_KV_NAMESPACE_ID" ]; then
+            echo "Cloudflare KV credentials not configured; skipping Blue-Green KV switch."
+            exit 0
+          fi
+          python - <<'PY'
+          import os, urllib.request, urllib.error
+
+          PAIRS = [
+              ("ACTIVE_API_BACKEND", "https://supremeai-api-ulw0.onrender.com", "/healthz"),
+              ("ACTIVE_WORKER_BACKEND", "https://supremeai-worker-node.onrender.com", "/health"),
+              ("ACTIVE_MCP_BACKEND", "https://supremeai-mcp-tower-live.onrender.com", "/health"),
+          ]
+          cf_token = os.environ["CF_API_TOKEN"]
+          cf_acc = os.environ["CF_ACCOUNT_ID"]
+          cf_ns = os.environ["CF_KV_NAMESPACE_ID"]
+
+          for kv_key, origin, health_path in PAIRS:
+              try:
+                  req = urllib.request.Request(origin + health_path, method="GET")
+                  with urllib.request.urlopen(req, timeout=20) as resp:
+                      if resp.status != 200:
+                          print(f"WARN: {origin}{health_path} returned {resp.status}; skipping {kv_key}")
+                          continue
+              except Exception as exc:
+                  print(f"WARN: {origin}{health_path} unreachable ({exc}); skipping {kv_key}")
+                  continue
+
+              kv_url = f"https://api.cloudflare.com/client/v4/accounts/{cf_acc}/storage/kv/namespaces/{cf_ns}/values/{kv_key}"
+              put_req = urllib.request.Request(
+                  kv_url,
+                  data=origin.encode("utf-8"),
+                  method="PUT",
+                  headers={
+                      "Authorization": f"Bearer {cf_token}",
+                      "Content-Type": "text/plain",
+                  },
+              )
+              with urllib.request.urlopen(put_req, timeout=15) as kv_resp:
+                  print(f"Switched {kv_key} -> {origin} (CF KV status={kv_resp.status})")
+          PY
 
   # =========================================================================
   # STAGE 1: SYNTAX & GOVERNANCE GATES (<15s)

@@ -34,7 +34,7 @@ def test_priority1_local_online(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_priority2_render_ci(monkeypatch: pytest.MonkeyPatch) -> None:
     _patch(monkeypatch, local=False, remaining=100.0, known=True, worker=True)
-    assert ret.resolve_tier() == "render-ci-runner"
+    assert ret.resolve_tier() == "github-ubuntu-render-backend"
 
 
 def test_priority2_requires_quota_known(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -75,7 +75,7 @@ def test_local_probe_exception_continues(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr(ret, "is_local_runner_online", boom)
     monkeypatch.setattr(ret, "get_render_quota_remaining", lambda: (100.0, True))
     monkeypatch.setattr(ret, "is_render_ci_worker_available", lambda: True)
-    assert ret.resolve_tier() == "render-ci-runner"
+    assert ret.resolve_tier() == "github-ubuntu-render-backend"
 
 
 def test_constants_values() -> None:
@@ -119,7 +119,7 @@ def test_render_runner_requires_quota_and_availability(monkeypatch):
         lambda: (ret.RENDER_QUOTA_REMAINING_P2_MINS + 1, True),
     )
     monkeypatch.setattr(ret, "is_render_ci_worker_available", lambda: True)
-    assert ret.resolve_tier() == "render-ci-runner"
+    assert ret.resolve_tier() == "github-ubuntu-render-backend"
 
 
 def test_emergency_tier_is_the_last_resort(monkeypatch):
