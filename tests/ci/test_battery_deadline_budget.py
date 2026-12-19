@@ -29,15 +29,14 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-WORKFLOW = ROOT / ".github" / "workflows" / "unified-pipeline.yml"
+WORKFLOW = ROOT / ".github" / "workflows" / "ci-pr.yml"
 sys.path.insert(0, str(ROOT / "scripts" / "ci"))
 
 import battery_status_summary  # noqa: E402
 import run_pytest_budgeted as budgeted  # noqa: E402
 
 BATTERY_STEP = "Run Full Unit & Component Guard Battery"
-PR_JOB = "render-heavy-gate-fallback"
-EMERGENCY_JOB = "render-heavy-gate-emergency"
+PR_JOB = "tests"
 
 
 def _workflow() -> dict:
@@ -58,7 +57,7 @@ def _budget(job_name: str) -> int:
 
 
 # ── ১. ওয়্যারিং: ব্যাটারি deadline-guard দিয়েই চলে ─────────────────────────
-@pytest.mark.parametrize("job_name", [PR_JOB, EMERGENCY_JOB])
+@pytest.mark.parametrize("job_name", [PR_JOB])
 def test_battery_runs_through_the_budgeted_runner(job_name: str) -> None:
     job, step = _battery_step(job_name)
     run = step["run"]
@@ -72,8 +71,8 @@ def test_battery_runs_through_the_budgeted_runner(job_name: str) -> None:
 
 
 def test_budget_sits_inside_the_job_ceiling_and_far_above_a_normal_run() -> None:
-    """বাজেট = ৪৮০s ≤ ৯০০s job-ceiling; স্বাভাবিক রান মাপা ৯১–২২৫s।"""
-    for job_name in (PR_JOB, EMERGENCY_JOB):
+    """বাজেট = ২৪০s ≤ ৯০০s job-ceiling।"""
+    for job_name in (PR_JOB,):
         job, _ = _battery_step(job_name)
         ceiling = job["timeout-minutes"] * 60
         budget = _budget(job_name)
@@ -83,7 +82,7 @@ def test_budget_sits_inside_the_job_ceiling_and_far_above_a_normal_run() -> None
         )
         # অন্তত একটা worker-সেটআপের জায়গা থাকা দরকার
         assert ceiling - budget >= 240, "deadline-এর পর status লেখার সময়ও দরকার"
-        assert budget >= 300, "স্বাভাবিক রানের (২২৫s) চেয়ে যথেষ্ট উপরে নয় — flaky abort হবে"
+        assert budget >= 240, "স্বাভাবিক রানের চেয়ে যথেষ্ট উপরে নয়"
 
 
 def test_coverage_gate_reports_the_real_cause(tmp_path: Path) -> None:

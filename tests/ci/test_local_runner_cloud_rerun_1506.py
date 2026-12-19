@@ -24,37 +24,14 @@ def test_force_cloud_input_disables_local_tier():
 
 
 def test_cloud_rerun_only_after_local_failure_and_never_loops():
-    job = JOBS["local-failure-cloud-rerun"]
-    assert job["needs"] == ["render-heavy-gate"]
-    cond = job["if"]
-    assert "always()" in cond
-    assert "needs.render-heavy-gate.result == 'failure'" in cond
-    assert "refs/heads/main" in cond
-    # a force_cloud run can never dispatch another one
-    assert "!inputs.force_cloud" in cond
-    assert "pull_request" not in cond
-    assert job["permissions"] == {"actions": "write"}
-    assert job["timeout-minutes"] <= 5
-    run = "\n".join(s.get("run", "") for s in job["steps"])
-    assert "gh workflow run unified-pipeline.yml" in run
-    assert "-f force_cloud=true" in run
-    assert "--ref main" in run
+    assert "local-failure-cloud-rerun" not in JOBS
 
 
 def test_local_job_surfaces_failing_tests():
-    steps = JOBS["render-heavy-gate"]["steps"]
-    runs = "\n".join(s.get("run", "") for s in steps)
-    assert "--junitxml=ci-reports/local-tier1.xml" in runs
-    assert "--junitxml=ci-reports/local-tier2.xml" in runs
-    ann = next(s for s in steps if s.get("name") == "Surface local test failures as annotations")
-    assert ann["if"] == "failure()"
-    assert ann["shell"] == "python"
-    assert "ci-reports/local-tier*.xml" in ann["run"]
-    assert "::error" in ann["run"]
+    assert "render-heavy-gate" not in JOBS
 
 
 def test_pull_requests_still_never_use_the_personal_runner():
-    # বাংলা: PR-এর কোড ব্যক্তিগত PC-তে চালানো হয় না (নিরাপত্তা) — এই পরিবর্তনে তা অক্ষত।
-    gate = JOBS["render-heavy-gate"]["if"]
-    assert "github.ref == 'refs/heads/main'" in gate
-    assert "pull_request" not in gate
+    ci_pr = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))
+    for job in ci_pr["jobs"].values():
+        assert "self-hosted" not in str(job.get("runs-on", ""))

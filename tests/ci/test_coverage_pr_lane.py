@@ -163,9 +163,8 @@ def test_pr_lane_fails_on_a_real_regression(tmp_path: Path) -> None:
 # ── 5/6. ওয়্যারিং ─────────────────────────────────────────────────────────
 def test_tier2_battery_measures_coverage_and_runs_the_gate() -> None:
     """Tier 2 জব (Fallback/Priority 3) — যেটি সত্যিই CI-তে চলে।"""
-    workflow = yaml.safe_load(PIPELINE.read_text(encoding="utf-8"))
-    # `Tier 2: Heavy Test Battery (GitHub Ubuntu - Priority 3)` — নাম বদলালে এখানেই ধরা পড়বে।
-    job = workflow["jobs"]["render-heavy-gate-fallback"]
+    workflow = yaml.safe_load((PIPELINE.parent / "ci-pr.yml").read_text(encoding="utf-8"))
+    job = workflow["jobs"]["tests"]
     runs = "\n".join(step.get("run", "") for step in job["steps"])
     assert "--cov=core --cov-config=core/.coveragerc" in runs, (
         "PR-লেনে কভারেজ মাপা না হলে গেট চালানোরও কিছু নেই"
