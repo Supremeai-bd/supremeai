@@ -200,45 +200,8 @@ def probe_render() -> None:
             # of failing (transient noise flooded tracker issue #1810).
             record("render", f"deploy[{name}]", None, f"deploy in progress (transient): {state}")
         else:
-            # বাংলা মন্তব্য (#2386): ব্যর্থ deploy ≠ নিচ্ছে সার্ভিস — Render আগের ভার্সনে
-            # রোলব্যাক রাখে। আসল আউটেজ আর re-deploy-দরকার আলাদা করতে শ্রেণিবিভাগ:
-            #   suspended   → সার্ভিস বন্ধ, owner resume করবে (WARN ব্যান্ড, alert=True)
-            #   health 2xx  → পুরনো ভার্সন লাইভ, শুধু re-deploy দরকার (WARN ব্যান্ড, alert=True)
-            #   health fail → আসল আউটেজ (FAIL)
-            svc_status, svc_body, _ = http(
-                "GET", f"https://api.render.com/v1/services/{svc_id}",
-                headers={"Authorization": f"Bearer {api_key}"},
-            )
-            service = {}
-            if svc_status == 200:
-                try:
-                    service = json.loads(svc_body).get("service") or {}
-                except ValueError:
-                    service = {}
-            details = service.get("serviceDetails") or {}
-            if details.get("suspended") == "suspended":
-                record("render", f"deploy[{name}]", None,
-                       f"latest deploy status={state}; service suspended — owner must resume in Render dashboard",
-                       alert=True)
-                continue
-            base = details.get("url") or ""
-            health_status = 0
-            if isinstance(base, str) and base.startswith("https://"):
-                root = base.rstrip("/")
-                health_status, _, _ = http("GET", f"{root}/health")
-                if not 200 <= health_status < 300:
-                    # /health না থাকলে রুট fallback — যেকোনো 2xx-ই "পুরনো ভার্সন লাইভ" প্রমাণ
-                    alt, _, _ = http("GET", f"{root}/")
-                    if 200 <= alt < 300:
-                        health_status = 200
-            if 200 <= health_status < 300:
-                record("render", f"deploy[{name}]", None,
-                       f"latest deploy status={state} but previous version is serving (health 200) — "
-                       "re-deploy needed, no outage",
-                       alert=True)
-            else:
-                record("render", f"deploy[{name}]", False,
-                       f"latest deploy status={state}; service health HTTP {health_status}")
+            from _render_sweep_helper import classify_failed_deploy
+            classify_failed_deploy(svc_id, name, state, api_key, http, record)
 
 
 def probe_tower(sec: dict) -> None:
