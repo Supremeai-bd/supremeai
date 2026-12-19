@@ -330,7 +330,7 @@ def test_brain_image_installs_its_runtime_manifest():
     docker = (brain / "Dockerfile").read_text().splitlines()
     copy = "COPY --chown=supremeai:supremeai requirements.txt ./"
     install = "RUN pip install --no-cache-dir -r requirements.txt"
-    runtime_copy = "COPY --chown=supremeai:supremeai main.py security_policy.py ./"
+    runtime_copy = "COPY --chown=supremeai:supremeai main.py router.py security_policy.py experience_store.py brain_capability_contract.py ./"
     assert copy in docker
     assert install in docker
     assert runtime_copy in docker

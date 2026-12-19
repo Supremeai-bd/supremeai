@@ -1,4 +1,7 @@
+import { createHash } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { RequestContextStore } from "../policy/auth.context.js";
+import { towerToolCatalog, type TowerToolCatalog } from "./tower.catalog.js";
 import { z } from "zod";
 
 // The public HF tiny-brain space (njelitltd-tiny-brain.hf.space) is dead.
@@ -26,11 +29,76 @@ function getTinyBrainHeaders(): Record<string, string> {
   return headers;
 }
 
-export function registerTinyBrainTools(server: McpServer): void {
+type BrainCapability = {
+  name: string;
+  domain: string;
+  risk: "read" | "write" | "destructive";
+  summary: string;
+  description: string;
+  parameters: Record<string, { type: string; required: boolean; description?: string }>;
+  availability: "registered";
+  contract_version: "unversioned";
+  trust: "untrusted_metadata";
+};
+
+function discoverForPrompt(prompt: string, catalog: TowerToolCatalog): {
+  capabilities: BrainCapability[];
+  capability_catalog_revision: number;
+  capability_snapshot_id: string;
+} {
+  const terms = [...new Set(prompt.toLocaleLowerCase().match(/[\p{L}\p{N}_-]+/gu) ?? [])]
+    .filter((term) => term.length >= 3).slice(0, 8);
+  const candidates = new Map<string, { summary: string; score: number }>();
+  for (const term of terms) {
+    for (const item of catalog.search({ query: term, limit: 8 }).tools) {
+      const current = candidates.get(item.name);
+      candidates.set(item.name, { summary: item.summary, score: (current?.score ?? 0) + 1 });
+    }
+  }
+  const capabilities: BrainCapability[] = [...candidates.entries()]
+    .sort(([nameA, a], [nameB, b]) => b.score - a.score || nameA.localeCompare(nameB))
+    .slice(0, 12)
+    .flatMap(([name, item]) => {
+      const result = catalog.describe(name);
+      if (!result.ok) return [];
+      const tool = result.tool;
+      const rawParameters = tool.parameters;
+      const parameters: BrainCapability["parameters"] = {};
+      if (rawParameters && typeof rawParameters === "object") {
+        for (const [key, value] of Object.entries(rawParameters as Record<string, unknown>).slice(0, 32)) {
+          if (!value || typeof value !== "object") continue;
+          const field = value as { type?: unknown; required?: unknown; description?: unknown };
+          parameters[key.slice(0, 96)] = {
+            type: typeof field.type === "string" ? field.type.slice(0, 40) : "unknown",
+            required: field.required === true,
+            ...(typeof field.description === "string" ? { description: field.description.slice(0, 280) } : {}),
+          };
+        }
+      }
+      return [{
+        name,
+        domain: typeof tool.domain === "string" ? tool.domain.slice(0, 48) : "unknown",
+        risk: tool.risk === "write" || tool.risk === "destructive" ? tool.risk : "read",
+        summary: item.summary.slice(0, 160),
+        description: typeof tool.description === "string" ? tool.description.slice(0, 2_000) : "",
+        parameters,
+        availability: "registered" as const,
+        contract_version: "unversioned" as const,
+        trust: "untrusted_metadata" as const,
+      }];
+    });
+  const capability_catalog_revision = catalog.revision;
+  const capability_snapshot_id = createHash("sha256")
+    .update(JSON.stringify({ capability_catalog_revision, capabilities }))
+    .digest("hex");
+  return { capabilities, capability_catalog_revision, capability_snapshot_id };
+}
+
+export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCatalog = towerToolCatalog): void {
   // Both Tiny Brain calls may refresh provider state; do not advertise them as reads.
   server.tool(
     "tiny_brain.route",
-    "Route a user prompt (Bangla/Banglish/English) via the configured Tiny Brain deployment (TINY_BRAIN_URL) to get recommended_model, tier, and delegation_url. Disabled when TINY_BRAIN_URL is unset.",
+    "Create a bounded Bangla/Banglish/English task plan via Tiny Brain. It may surface tenant-scoped verified strategy guidance when the trusted Gateway supplies tenant context and learning storage is configured. It does not execute tools or call a model; execution and live model selection remain in the SupremeAI Gateway. Disabled when TINY_BRAIN_URL is unset.",
     {
       prompt: z.string().min(1).describe("User prompt to classify and route"),
       context: z.string().optional().default("").describe("Optional short conversation context"),
@@ -41,12 +109,19 @@ export function registerTinyBrainTools(server: McpServer): void {
       if (!base) {
         return { content: [{ type: "text", text: JSON.stringify(DISABLED_TINY_BRAIN) }], isError: false };
       }
+      const caller = RequestContextStore.get();
+      const tenantId = caller?.authenticated === true && caller.tenantBound === true
+        && caller.isGlobalAdmin !== true && /^[A-Za-z0-9][A-Za-z0-9:_-]{0,63}$/.test(caller.tenantId ?? "")
+        ? caller.tenantId
+        : undefined;
+      const catalogSnapshot = tenantId ? discoverForPrompt(prompt, catalog) : undefined;
       const resp = await fetch(`${base}/v1/brain/route`, {
         method: "POST",
         headers: getTinyBrainHeaders(),
         body: JSON.stringify({
           task: prompt,
           context_length: context ? context.length : 0,
+          ...(tenantId && catalogSnapshot ? { tenant_id: tenantId, ...catalogSnapshot } : {}),
         }),
       });
       const text = await resp.text();

@@ -146,6 +146,12 @@ function levenshtein(a: string, b: string): number {
  */
 export class TowerToolCatalog {
   private readonly entries = new Map<string, CatalogEntry>();
+  private _revision = 0;
+
+  /** Monotonic process-local revision for snapshots; not a semantic tool version. */
+  get revision(): number {
+    return this._revision;
+  }
 
   record(registration: CatalogRegistration, handler: ToolHandler): void {
     const name = registration.name;
@@ -157,6 +163,7 @@ export class TowerToolCatalog {
       risk: riskOf(registration.annotations),
       handler,
     });
+    this._revision += 1;
   }
 
   get size(): number {

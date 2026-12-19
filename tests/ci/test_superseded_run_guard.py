@@ -104,7 +104,8 @@ def test_guard_runs_in_resolve_execution_tier_before_heavy_with_a_rollout_bridge
     steps = jobs["resolve-execution-tier"]["steps"]
     assert not any("superseded" in (s.get("name", "") or "").lower() for s in steps)
     ci_pr_text = (ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8")
-    assert "cancel-in-progress: true" in ci_pr_text
+    assert "group: ci-pr-serial-lane" in ci_pr_text
+    assert "cancel-in-progress: false" in ci_pr_text
     assert "resolve-execution-tier" in jobs["cd-deploy"]["needs"]
 
 

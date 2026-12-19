@@ -47,6 +47,7 @@ The active documents in this repository govern live production operations, archi
 | [`docs/AUTH_AUTHORIZATION_SSOT.md`](AUTH_AUTHORIZATION_SSOT.md) | Authentication & authorization SSOT — DB-driven name/credential auth, role-tool authority, admin-panel CRUD, hard-cut overlap rule |
 | [`docs/ECOSYSTEM_MAP.md`](../ECOSYSTEM_MAP.md) | Complete capability and architectural ecosystem map |
 | [`docs/CAPABILITY_REALITY_MATRIX.md`](CAPABILITY_REALITY_MATRIX.md) | What a user can actually ask for today vs. what is only advertised — chat, voice, browser automation, scraping |
+| [`docs/architecture/TINY_BRAIN_PROBLEM_SOLVING_CONTROLLER.md`](architecture/TINY_BRAIN_PROBLEM_SOLVING_CONTROLLER.md) | Tiny Brain’s goal-centered, capability-discovering, adaptive, outcome-verified controller architecture and governed learning boundary |
 | [`docs/specs/`](specs/) | Active feature specifications (Spec-Driven Development) |
 | [`.agents/`](../.agents/) | Executable agent skills, workflows, and prompts |
 | [`docs/agents/BRIDGE_WAF_SIGNATURES.md`](agents/BRIDGE_WAF_SIGNATURES.md) | Tower-WAF payload families that make a file unpushable via the bridge, plus the fragment workaround (#1197) |
