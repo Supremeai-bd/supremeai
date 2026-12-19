@@ -613,29 +613,43 @@ jobs:
           import os, urllib.request, urllib.error
 
           PAIRS = [
-              ("ACTIVE_API_BACKEND", "https://supremeai-api-ulw0.onrender.com", "/healthz"),
-              ("ACTIVE_WORKER_BACKEND", "https://supremeai-worker-node.onrender.com", "/health"),
-              ("ACTIVE_MCP_BACKEND", "https://supremeai-mcp-tower-live.onrender.com", "/health"),
+              ("ACTIVE_API_BACKEND", [
+                  ("https://supremeai-api-ulw0.onrender.com", "/healthz"),
+                  ("https://supremeai-primary-node-5xso.onrender.com", "/health/live"),
+              ]),
+              ("ACTIVE_WORKER_BACKEND", [
+                  ("https://supremeai-worker-node.onrender.com", "/health"),
+                  ("https://supremeai-scraper-node.onrender.com", "/health"),
+              ]),
+              ("ACTIVE_MCP_BACKEND", [
+                  ("https://supremeai-mcp-tower-live.onrender.com", "/health"),
+                  ("https://supremeai-mcp-tower.onrender.com", "/health"),
+              ]),
           ]
           cf_token = os.environ["CF_API_TOKEN"]
           cf_acc = os.environ["CF_ACCOUNT_ID"]
           cf_ns = os.environ["CF_KV_NAMESPACE_ID"]
 
-          for kv_key, origin, health_path in PAIRS:
-              try:
-                  req = urllib.request.Request(origin + health_path, method="GET")
-                  with urllib.request.urlopen(req, timeout=20) as resp:
-                      if resp.status != 200:
-                          print(f"WARN: {origin}{health_path} returned {resp.status}; skipping {kv_key}")
-                          continue
-              except Exception as exc:
-                  print(f"WARN: {origin}{health_path} unreachable ({exc}); skipping {kv_key}")
+          for kv_key, candidates in PAIRS:
+              winner = None
+              for origin, health_path in candidates:
+                  try:
+                      req = urllib.request.Request(origin + health_path, method="GET")
+                      with urllib.request.urlopen(req, timeout=20) as resp:
+                          if resp.status == 200:
+                              winner = origin
+                              break
+                          print(f"WARN: {origin}{health_path} returned {resp.status}")
+                  except Exception as exc:
+                      print(f"WARN: {origin}{health_path} unreachable ({exc})")
+              if not winner:
+                  print(f"WARN: no healthy candidate for {kv_key}; skipping switch")
                   continue
 
               kv_url = f"https://api.cloudflare.com/client/v4/accounts/{cf_acc}/storage/kv/namespaces/{cf_ns}/values/{kv_key}"
               put_req = urllib.request.Request(
                   kv_url,
-                  data=origin.encode("utf-8"),
+                  data=winner.encode("utf-8"),
                   method="PUT",
                   headers={
                       "Authorization": f"Bearer {cf_token}",
@@ -643,7 +657,7 @@ jobs:
                   },
               )
               with urllib.request.urlopen(put_req, timeout=15) as kv_resp:
-                  print(f"Switched {kv_key} -> {origin} (CF KV status={kv_resp.status})")
+                  print(f"Switched {kv_key} -> {winner} (CF KV status={kv_resp.status})")
           PY
 
   # =========================================================================

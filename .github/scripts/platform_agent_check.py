@@ -159,7 +159,7 @@ def probe_render() -> None:
     #   Group 2 (Worker): worker (Blue) · scraper (Green)
     #   Group 3 (MCP):    tower (Blue) · tower-backup (Green)
     services = [
-        ("api", "RENDER_API_SERVICE_ID", "RENDER_API_KEY"),
+        ("api", "RENDER_API_SERVICE_ID", "RENDER_API_KEY_5"),
         ("primary", "RENDER_PRIMARY_SVC_ID", "RENDER_API_KEY_1"),
         ("worker", "RENDER_WORKER_SVC_ID", "RENDER_API_KEY_2"),
         ("scraper", "RENDER_SCRAPER_SVC_ID", "RENDER_API_KEY_3"),
