@@ -29,6 +29,11 @@ if __package__ == "core.services.brain":
         CapabilitySnapshotRequest,
         build_capability_discovery,
     )
+    from core.services.brain.brain_dynamic_planner import (
+        DynamicPlan,
+        PreviousCapabilityAttempt,
+        build_dynamic_plan,
+    )
     from core.services.brain.experience_store import (
         ExperienceStoreUnavailable,
         get_experience_store,
@@ -40,6 +45,7 @@ else:  # The isolated Docker image runs ``uvicorn main:app`` from /app.
         CapabilitySnapshotRequest,
         build_capability_discovery,
     )
+    from brain_dynamic_planner import DynamicPlan, PreviousCapabilityAttempt, build_dynamic_plan
     from experience_store import ExperienceStoreUnavailable, get_experience_store
     from router import build_route_plan
 
@@ -189,6 +195,8 @@ class RouteRequest(CapabilitySnapshotRequest):
     complexity: Literal["low", "medium", "high"] | None = Field(None, description="Optional caller hint")
     preferred_provider: str | None = Field(None, max_length=32, description="Provider preference passed to the Gateway")
     context_length: int | None = Field(None, ge=0, le=1_000_000, description="Estimated token length")
+    previous_attempts: list[PreviousCapabilityAttempt] = Field(default_factory=list, max_length=2)
+
     @field_validator("task")
     @classmethod
     def reject_blank_task(cls, value: str) -> str:
@@ -235,6 +243,9 @@ class RoutePlan(BaseModel):
     learning_guidance: dict[str, Any] = Field(
         default_factory=lambda: {"status": "tenant_context_required", "recommended_strategy": None, "avoid_strategies": []},
         description="Tenant-scoped verified prior experience; advisory only, never execution authority",
+    )
+    dynamic_plan: DynamicPlan = Field(
+        description="One bounded next-step proposal; execution remains Gateway/MCP-only"
     )
 
 
@@ -363,7 +374,12 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
 
     # Never cache tenant-specific plans, learning, or catalog snapshots. For
     # anonymous/local requests, cache only the deterministic scaffold.
-    if req.tenant_id is None and not req.capabilities and (cached_result := DECISION_CACHE.get(cache_key)):
+    if (
+        req.tenant_id is None
+        and not req.capabilities
+        and not req.previous_attempts
+        and (cached_result := DECISION_CACHE.get(cache_key))
+    ):
         return {**cached_result, "decision_id": decision_id, "cached": True}
 
     plan = build_route_plan(
@@ -434,6 +450,14 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
         snapshot_id=req.capability_snapshot_id,
         capabilities=req.capabilities,
     )
+    plan["dynamic_plan"] = build_dynamic_plan(
+        goal=req.task,
+        capabilities=req.capabilities,
+        budget=plan["budget"],
+        requires_confirmation=plan["requires_confirmation"],
+        security_boundary=plan["security_boundary"],
+        previous_attempts=req.previous_attempts,
+    ).model_dump()
 
     decision = {
         "decision_id": decision_id,
