@@ -17,11 +17,20 @@ function getTinyBrainBaseUrl(): string | null {
   return url ? url : null;
 }
 
+function getTinyBrainHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const token = (process.env.BRAIN_AUTH_TOKEN || "").trim();
+  if (token) {
+    headers["x-brain-token"] = token;
+  }
+  return headers;
+}
+
 export function registerTinyBrainTools(server: McpServer): void {
   // Both Tiny Brain calls may refresh provider state; do not advertise them as reads.
   server.tool(
     "tiny_brain.route",
-    "Route a user prompt (Bangla/Banglish/English) via the configured Tiny Brain deployment (TINY_BRAIN_URL) to get intent, capability_tier, dispatch_mode, and top_available_ai. Disabled when TINY_BRAIN_URL is unset.",
+    "Route a user prompt (Bangla/Banglish/English) via the configured Tiny Brain deployment (TINY_BRAIN_URL) to get recommended_model, tier, and delegation_url. Disabled when TINY_BRAIN_URL is unset.",
     {
       prompt: z.string().min(1).describe("User prompt to classify and route"),
       context: z.string().optional().default("").describe("Optional short conversation context"),
@@ -32,10 +41,13 @@ export function registerTinyBrainTools(server: McpServer): void {
       if (!base) {
         return { content: [{ type: "text", text: JSON.stringify(DISABLED_TINY_BRAIN) }], isError: false };
       }
-      const resp = await fetch(`${base}/route`, {
+      const resp = await fetch(`${base}/v1/brain/route`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt, context }),
+        headers: getTinyBrainHeaders(),
+        body: JSON.stringify({
+          task: prompt,
+          context_length: context ? context.length : 0,
+        }),
       });
       const text = await resp.text();
       return {
@@ -47,17 +59,20 @@ export function registerTinyBrainTools(server: McpServer): void {
 
   server.tool(
     "tiny_brain.top_ai",
-    "Get the ranked Top AI providers from the configured Tiny Brain deployment (TINY_BRAIN_URL). Disabled when TINY_BRAIN_URL is unset.",
+    "Get health & availability status from the configured Tiny Brain deployment (TINY_BRAIN_URL). Disabled when TINY_BRAIN_URL is unset.",
     {
       force: z.boolean().optional().default(false).describe("Force an immediate probe refresh"),
     },
     { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-    async ({ force }) => {
+    async ({ force: _force }) => {
       const base = getTinyBrainBaseUrl();
       if (!base) {
         return { content: [{ type: "text", text: JSON.stringify(DISABLED_TINY_BRAIN) }], isError: false };
       }
-      const resp = await fetch(`${base}/top-ai?force=${force ? "true" : "false"}`);
+      const resp = await fetch(`${base}/health`, {
+        method: "GET",
+        headers: getTinyBrainHeaders(),
+      });
       const text = await resp.text();
       return {
         content: [{ type: "text", text }],

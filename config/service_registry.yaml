@@ -134,8 +134,8 @@ services:
     role: "MCP Control Plane & Governed Agent Single Door"
     platform: render
     plan: free
-    # Canonical public origin. The retired `supremeai-mcp-tower` service is
-    # suspended by the owner; nothing may resolve to it any more.
+    # Canonical primary origin. `supremeai-mcp-tower` (`RENDER_API_KEY_4`,
+    # `RENDER_MCP_BACKUP_SERVICE_ID`) is the dedicated Blue-Green standby slot.
     production_url: "https://supremeai-mcp-tower-live.onrender.com"
     memory_budget_mb: 512
     estimated_ram_mb: 90

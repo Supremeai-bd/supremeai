@@ -346,10 +346,11 @@ def main(argv: list[str] | None = None) -> int:
     surface = collect_from_surface(dockerfiles)
     floats = {rel: info["unpinned"] for rel, info in surface.items() if info["unpinned"]}
     total = sum(len(v) for v in floats.values())
+    pinned_total = sum(len(info.get("pinned", [])) for info in surface.values())
     if total:
         print(f"\n[INFO] R47 FROM-pin plane (report-only, run --from-strict for the ratchet): "
               f"{total} float-tag base image(s) across {len(floats)} Dockerfile(s); "
-              f"0 digest pins fleet-wide as of the #2084 sweep.")
+              f"{pinned_total} digest pin(s) detected across scanned Dockerfiles.")
 
     if all_issues:
         print(f"\nTotal violations found: {len(all_issues)}")

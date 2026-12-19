@@ -43,10 +43,15 @@ def test_registry_mcp_binding_is_paykari() -> None:
 
 @pytest.mark.parametrize("rel", ACCOUNT_MAP_FILES)
 def test_no_retired_mcp_account_names(rel: str) -> None:
-    code = "\n".join(
-        line for line in (ROOT / rel).read_text(encoding="utf-8").splitlines()
-        if not line.lstrip().startswith("#")
-    )
+    lines = []
+    for line in (ROOT / rel).read_text(encoding="utf-8").splitlines():
+        if line.lstrip().startswith("#"):
+            continue
+        # Allow the explicit Blue-Green standby slot (`tower-backup`) to reference RENDER_API_KEY_4.
+        if '"tower-backup"' in line and "RENDER_MCP_BACKUP_SERVICE_ID" in line:
+            continue
+        lines.append(line)
+    code = "\n".join(lines)
     hits = [name for name in RETIRED if re.search(rf"(?<![A-Z0-9_]){re.escape(name)}(?![A-Z0-9_])", code)]
     assert not hits, f"{rel} still binds mcp to retired account/service: {hits}"
 
