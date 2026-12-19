@@ -56,10 +56,13 @@ def _slot_from_registry(
     url_env: str,
     service_id_env: str,
     api_key_env: str,
+    health_path_override: str | None = None,
 ) -> BackendSlot:
     entry = services.get(key) or {}
     url = (os.environ.get(url_env) or entry.get("production_url") or "").strip().rstrip("/")
-    health_path = str(entry.get("liveness_path") or entry.get("health_path") or default_health)
+    health_path = health_path_override or str(
+        entry.get("liveness_path") or entry.get("health_path") or default_health
+    )
     return BackendSlot(
         name=str(entry.get("render_name") or default_name),
         url=url,
@@ -90,10 +93,11 @@ def build_pairs(
                 svcs,
                 "core",
                 default_name="supremeai-primary",
-                default_health="/health/live",
+                default_health="/healthz",
                 url_env="RENDER_PRIMARY_URL",
                 service_id_env="RENDER_CORE_SERVICE_ID",
                 api_key_env="RENDER_API_KEY_1",
+                health_path_override="/healthz",
             ),
         ),
         (
