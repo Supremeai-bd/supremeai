@@ -36,6 +36,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from core.automation.models import ExecutionEnvelope
+from core.deployment.release_identity import resolve_commit
 from core.middleware.security import SecurityHeadersMiddleware
 
 try:
@@ -50,21 +51,37 @@ logger = logging.getLogger(__name__)
 
 PORT = int(os.getenv("PORT", "8080"))
 ROLE = os.getenv("SUPREMEAI_SERVICE_ROLE", "worker")
-SUPREME_COMMIT_SHA = os.getenv("SUPREME_COMMIT_SHA", "unknown")
 SUPREME_BUILD_TIME = os.getenv("SUPREME_BUILD_TIME", "unknown")
 SUPREME_VERSION = "worker"
 BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
 
+
+def _resolved_worker_commit_sha() -> str:
+    """Worker health ও response metadata-তে canonical release SHA ফেরত দেয়।"""
+    # বাংলা মন্তব্য (#2451 F3): Render-এর image-baked SHA আগে; legacy Worker alias শুধু SSOT খালি হলে।
+    for candidate in (
+        resolve_commit(),
+        os.getenv("SUPREMEAI_DEPLOYED_COMMIT_SHA"),
+        os.getenv("SUPREMEAI_COMMIT_SHA"),
+    ):
+        value = str(candidate or "").strip()
+        if value and value.lower() != "unknown":
+            return value
+    return ""
+
+
 app = FastAPI(title="SupremeAI Worker", docs_url=None, redoc_url=None, openapi_url=None)
 _state: dict[str, Any] = {"celery_proc": None, "degraded": False, "detail": ""}
+
 
 @app.middleware("http")
 async def supreme_build_metadata(request: Request, call_next):
     response = await call_next(request)
-    response.headers["X-Supreme-Commit-Sha"] = os.getenv("SUPREME_COMMIT_SHA", "unknown")
+    response.headers["X-Supreme-Commit-Sha"] = _resolved_worker_commit_sha() or "unknown"
     response.headers["X-Supreme-Build-Time"] = os.getenv("SUPREME_BUILD_TIME", "unknown")
     response.headers["X-Supreme-Version"] = "worker"
     return response
+
 
 # বাংলা মন্তব্য (#2455/#2451): পরে যোগ হওয়ায় Starlette-এ এটি outermost—health,
 # readiness, auth/error response-সহ Worker-এর সব HTTP response-এ header বসে।
@@ -177,9 +194,14 @@ def _build_freshness() -> dict[str, Any]:
     exposes the freshness explicitly so health/readiness can distinguish
     "healthy-looking" from "healthy and current".
     """
-    deployed = os.getenv("SUPREMEAI_DEPLOYED_COMMIT_SHA") or os.getenv("SUPREMEAI_COMMIT_SHA")
+    deployed = _resolved_worker_commit_sha()
     expected = os.getenv("SUPREMEAI_EXPECTED_COMMIT_SHA")
-    build_time = os.getenv("SUPREMEAI_DEPLOYED_BUILD_TIME") or os.getenv("SUPREMEAI_BUILD_TIME")
+    # বাংলা মন্তব্য (#2451 F3): health payload-এ header-এর বিদ্যমান build-time source reuse; timestamp বানানো নয়।
+    build_time = (
+        os.getenv("SUPREMEAI_DEPLOYED_BUILD_TIME")
+        or os.getenv("SUPREMEAI_BUILD_TIME")
+        or os.getenv("SUPREME_BUILD_TIME")
+    )
     if expected and deployed:
         fresh = secrets.compare_digest(str(expected), str(deployed))
         reason = "match" if fresh else "stale"
