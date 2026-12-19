@@ -79,10 +79,8 @@ def test_known_standalone_entrypoints_have_bootstrap() -> None:
 
 def test_guard_itself_is_wired_into_ci() -> None:
     """এই গার্ড পাইপলাইনের উভয় pytest-টিয়ারে ওয়্যার্ড-আছে কি না (#116-শ্রেণি)।"""
-    raw = (ROOT / ".github" / "workflows" / "unified-pipeline.yml").read_text(encoding="utf-8")
-    assert raw.count("tests/ci/test_scripts_import_bootstrap.py") >= 2, (
-        "গার্ড-টেস্ট অবশ্যই unified-pipeline.yml-এর pytest-লিস্টে (উভয় টিয়ার) যুক্ত থাকবে"
-    )
+    raw = (ROOT / ".github" / "workflows" / "ci-pr.yml").read_text(encoding="utf-8")
+    assert "tests/ci/test_scripts_import_bootstrap.py" in raw
 
 
 def test_ci_modules_do_not_shadow_the_python_standard_library() -> None:

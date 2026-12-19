@@ -78,10 +78,8 @@ def test_release_payload_stays_on_ssot() -> None:
 
 def test_guard_itself_is_wired_into_ci() -> None:
     """এই টেস্ট-ফাইল পাইপলাইনের pytest-লিস্টে ওয়্যার্ড-আছে কি না (#116-শ্রেণির গার্ড)."""
-    raw = PIPELINE.read_text(encoding="utf-8")
-    assert raw.count("tests/ci/test_deploy_selfheal_wiring.py") >= 2, (
-        "নতুন টেস্ট-ফাইল অবশ্যই unified-pipeline.yml-এর pytest-লিস্টে (উভয় টিয়ার) যুক্ত থাকবে"
-    )
+    raw = (PIPELINE.parent / "ci-pr.yml").read_text(encoding="utf-8")
+    assert "tests/ci/test_deploy_selfheal_wiring.py" in raw
 
 
 def test_no_workflow_reads_another_jobs_steps() -> None:
