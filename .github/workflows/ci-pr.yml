@@ -504,7 +504,7 @@ jobs:
           {
             echo "### Coverage quality gate (PR lane)"
             echo '```'
-            grep -E "Coverage|coverage|tier|Gate|Profile" /tmp/pr-coverage-gate.txt | head -n 30
+            grep -E "Coverage|coverage|tier|Gate|Profile" /tmp/pr-coverage-gate.txt | sed -E 's/\x1b\[[0-9;]*m//g' | head -n 30
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$rc"
