@@ -36,6 +36,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from core.automation.models import ExecutionEnvelope
+from core.middleware.security import SecurityHeadersMiddleware
 
 try:
     from database.session import get_db_session_context
@@ -64,6 +65,11 @@ async def supreme_build_metadata(request: Request, call_next):
     response.headers["X-Supreme-Build-Time"] = os.getenv("SUPREME_BUILD_TIME", "unknown")
     response.headers["X-Supreme-Version"] = "worker"
     return response
+
+# বাংলা মন্তব্য (#2455/#2451): পরে যোগ হওয়ায় Starlette-এ এটি outermost—health,
+# readiness, auth/error response-সহ Worker-এর সব HTTP response-এ header বসে।
+app.add_middleware(SecurityHeadersMiddleware)
+
 _idempotency_lock = asyncio.Lock()
 _idempotency_records: dict[str, tuple[str, str]] = {}
 MAX_IDEMPOTENCY_RECORDS = 10_000

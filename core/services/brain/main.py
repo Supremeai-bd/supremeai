@@ -17,7 +17,7 @@ import time
 from contextlib import asynccontextmanager
 from typing import Any, Literal
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security.api_key import APIKeyHeader
 from pydantic import BaseModel, Field
@@ -104,6 +104,28 @@ app.add_middleware(
     # the only headers used by this service's browser-facing API contract.
     allow_headers=["Accept", "Authorization", "Content-Type", API_KEY_NAME],
 )
+
+# বাংলা মন্তব্য (#2455/#2451): isolated Brain image-এ shared core/Gateway package নেই।
+# তাই API-safe report-only baseline এখানেই; test Gateway baseline-এর সাথে parity ধরে।
+BRAIN_SECURITY_HEADERS: dict[str, str] = {
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy-Report-Only": (
+        "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+    ),
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "interest-cohort=()",
+}
+
+
+@app.middleware("http")
+async def brain_security_headers(request: Request, call_next):
+    """বাংলা: CORS preflight-সহ Brain-এর প্রতিটি HTTP response-এ baseline stamp করে।"""
+    response = await call_next(request)
+    for name, value in BRAIN_SECURITY_HEADERS.items():
+        response.headers[name] = value
+    return response
 
 
 def _is_production_runtime() -> bool:
