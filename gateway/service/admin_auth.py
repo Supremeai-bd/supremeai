@@ -908,9 +908,11 @@ async def _enforce_admin_auth_rate_limit(client_ip: str) -> None:
         while hits and hits[0] <= cutoff:
             hits.pop(0)
         if len(hits) >= _ADMIN_AUTH_RATE_MAX:
+            retry_after = max(1, int(hits[0] + _ADMIN_AUTH_RATE_WINDOW_S - now) + 1)
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail="Too many admin authentication attempts. Try again later.",
+                headers={"Retry-After": str(retry_after)},
             )
         hits.append(now)
 

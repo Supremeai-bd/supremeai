@@ -22,6 +22,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 def find_file(relative_name: str) -> Path | None:
     candidates = [
+        REPO_ROOT / "core" / "database" / relative_name,
         REPO_ROOT / "core" / relative_name,
         REPO_ROOT / relative_name,
         Path(relative_name).resolve(),

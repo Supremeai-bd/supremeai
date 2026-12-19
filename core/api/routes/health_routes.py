@@ -288,7 +288,7 @@ async def readiness_probe(response: Response) -> dict[str, Any]:
     # Issue #478: schema gate — production fail-closed when a required table
     # is missing; schema state always observable in the probe payload.
     # Read-only REST probe (settings SSoT), cached 60s, never crashes the probe.
-    from core.db_schema_gate import check_schema_status, production_schema_incompatible
+    from core.database.db_schema_gate import check_schema_status, production_schema_incompatible
 
     schema_reason: str | None = None
     schema_status: dict[str, Any] = {

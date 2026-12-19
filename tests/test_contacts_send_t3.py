@@ -174,7 +174,7 @@ class SendExecutorTests(unittest.TestCase):
 
 class ContactsSendToolTests(unittest.TestCase):
     def test_policy_is_require_approval_r2(self):
-        from core.mcp_policy import evaluate_tool
+        from core.mcp_runtime.mcp_policy import evaluate_tool
 
         self.assertEqual(evaluate_tool("contacts_send"), ("REQUIRE_APPROVAL", "R2"))
 

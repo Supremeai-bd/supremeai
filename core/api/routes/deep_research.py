@@ -767,7 +767,8 @@ async def deep_research_stream(
                 logger.error(f"Pipeline task failed: {exc}")
                 # বাংলা (P0-৬): ব্যর্থ সেশন history-তে "running" না রেখে "failed" লেখা।
                 _save_session(session_id, user_id, payload.query, None, 0, 0, "failed")
-                error_event = {"type": "error", "content": str(exc)}
+                # বাংলা (CodeQL stack-trace-exposure): SSE-তে শ্রেণি-নাম; বার্তা logger.error-এ আছে।
+                error_event = {"type": "error", "content": type(exc).__name__}
                 yield f"data: {json.dumps(error_event)}\n\n"
                 yield "data: [DONE]\n\n"
                 return

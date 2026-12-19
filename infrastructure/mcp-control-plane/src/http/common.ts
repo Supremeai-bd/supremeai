@@ -124,7 +124,8 @@ export function writeAuthGuide(acceptsJson: boolean): string {
     how: "Connect to /mcp?client=<name> (or /mcp/<name>, /agents/<name>/sse). If the registry has an ACTIVE row for that name, its role applies — no token.",
     token_free_roles: ["viewer", "agent"],
     privileged_roles: ["admin", "supremeadmin"],
-    privileged_hint: "Never granted by name. Send the client's bearer credential, or a current 6-digit TOTP in the 'x-mcp-totp' header.",
+    privileged_hint: "Never granted by name. Send the user-login credential (email + password) — 'Authorization: Basic base64(email:password)' or x-mcp-user-email + x-mcp-user-password headers; it is verified against the same Supabase auth store as POST /auth/login.",
+    privileged_step_up: "admin-tier tasks (anything viewer/agent cannot do) additionally need a 2nd verification: a current 6-digit TOTP in 'x-mcp-totp' (or 'x-mcp-step-up'), or a WhatsApp/Telegram OTP requested via POST /step-up/otp and presented with 'x-mcp-step-up-channel'. viewer/agent-allowed tasks need no step-up.",
     unknown_name: "401 simple_auth_unknown_name — create it with POST /clients {\"name\":\"<name>\",\"role\":\"agent\"}.",
     create_without_admin_key: "POST /clients -H 'Content-Type: application/json' -H 'x-mcp-totp: <current 6-digit code>' -d '{\"name\":\"<name>\",\"role\":\"agent\"}' (new rows start pending → PATCH /clients/<id> {\"status\":\"active\"}).",
     connection_urls: {

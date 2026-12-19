@@ -45,7 +45,7 @@ import yaml
 PIPELINE = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "unified-pipeline.yml"
 DEPLOY = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "_cd-deploy.yml"
 ROLLBACK = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "_cd-rollback.yml"
-GATE_JOB = "owner-review-hold"
+# Bangla (queue retired): the owner-review-hold gate job retired with the PR-queue lane.
 APPROVAL_ENV = "production-approval"
 SCOPING_ENV = "production"
 
@@ -65,7 +65,6 @@ DEPLOY_JOBS = (
     "deploy-cloudflare",
     "deploy-vercel",
     "deploy-and-verify",
-    "merge-verified-pr",
 )
 
 
@@ -83,8 +82,10 @@ def pipeline_text() -> str:
 
 
 def test_pipeline_parses(jobs):
-    assert GATE_JOB in jobs
-    assert "ai-evaluate-and-approve" in jobs
+    # Bangla (queue retired): the PR-queue lane (gate/decision/merge jobs) is gone;
+    # the unified pipeline is deploy+sync only, PR landing lives in ci-pr.yml.
+    assert "cd-deploy" in jobs
+    assert not ({"owner-review-hold", "ai-evaluate-and-approve", "merge-verified-pr"} & set(jobs))
 
 
 def test_no_job_uses_the_approval_environment(jobs):
@@ -95,10 +96,8 @@ def test_no_job_uses_the_approval_environment(jobs):
     )
 
 
-def test_merge_job_only_follows_auto_merge(jobs):
-    condition = jobs["merge-verified-pr"]["if"]
-    assert "decision == 'AUTO_MERGE'" in condition
-    assert "OWNER_REVIEW" not in condition
+# Bangla (queue retired): merge-verified-pr retired - native auto-merge in ci-pr.yml
+# only merges when required checks (incl. codeql) pass and reviews approve.
 
 
 def test_only_allowlisted_jobs_may_pause_for_a_human(jobs):
@@ -143,18 +142,10 @@ def test_deploy_and_merge_jobs_are_not_human_gated(jobs, name):
     assert jobs[name].get("environment") != APPROVAL_ENV
 
 
-def test_gate_job_only_runs_for_owner_review(jobs):
-    condition = jobs[GATE_JOB]["if"]
-    assert "OWNER_REVIEW" in condition
-    assert "AUTO_MERGE" not in condition
+# Bangla (queue retired): the gate job retired with the PR-queue lane.
 
 
-def test_gate_job_cannot_merge(jobs):
-    """The hold job labels/comments/bundles; it never merges and never pauses."""
-    spec = jobs[GATE_JOB]
-    assert "environment" not in spec
-    assert spec["permissions"].get("contents") == "read"
-    assert not any("gh pr merge" in step.get("run", "") for step in spec["steps"])
+# Bangla (queue retired): the hold job retired; no unified job merges PRs at all.
 
 
 def test_environment_rule_is_documented_in_the_workflow(pipeline_text):
@@ -163,16 +154,9 @@ def test_environment_rule_is_documented_in_the_workflow(pipeline_text):
     assert "REQUIRED REVIEWERS" in pipeline_text
 
 
-def test_landing_decision_runs_from_the_trusted_base_commit(jobs):
-    steps = jobs["ai-evaluate-and-approve"]["steps"]
-    setup = [s for s in steps if (s.get("with") or {}).get("path") == "_verifier-base"]
-    assert setup, "the decision must be evaluated by the base commit's policy"
-    assert "outputs.pr_base_sha" in str((setup[0].get("with") or {}).get("ref"))
+# Bangla (queue retired): the AI landing decision retired with the PR-queue lane;
+# the advisory AI review lives in ci-pr.yml-adjacent tooling (owner decision 2026-12-10).
 
 
-def test_advisor_is_wired_downgrade_only(jobs):
-    script = "".join(s.get("run", "") for s in jobs["ai-evaluate-and-approve"]["steps"])
-    assert "landing_decision_compose.py" in script
-    assert "ai_pr_evaluator.py" in script
-    # The advisor must never be able to promote a decision.
-    assert "decision=AUTO_MERGE" not in script
+# Bangla (queue retired): the AI advisor wiring retired with the PR-queue lane;
+# ai_pr_evaluator.py remains a downgrade-only library (see its own unit tests).

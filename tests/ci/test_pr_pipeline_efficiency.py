@@ -10,11 +10,11 @@ from pathlib import Path
 
 import pytest
 import yaml
+from nightly_ops_support import nightly_workflow
+from workflow_split_support import unified_jobs, unified_text
 
 from scripts.ci import security_gate
 from scripts.ci import tiny_brain_pr_guard as guard
-from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
-from workflow_split_support import unified_jobs, unified_text  # noqa: E402 — unified umbrella + _ci-*.yml অংশ (একই রান)
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/unified-pipeline.yml"
@@ -39,12 +39,13 @@ def ancestors(name):
 
 
 def test_guardian_and_fatal_are_parallel_before_expensive_jobs():
-    assert JOBS["guardian-preflight"]["needs"] == ["resolve-execution-tier"]
+    # Bangla (queue retired): guardian-preflight was a PR-lane no-op on main runs; the
+    # main lane now hangs expensive gates directly off fatal-gate.
     assert JOBS["fatal-gate"]["needs"] == ["resolve-execution-tier"]
     for name in ("fast-gate", "runtime-readiness", "codeql", "edge-gateway-gate",
                  "syntax-and-governance-gate",
                  "render-heavy-gate-fallback", "render-heavy-gate"):
-        assert {"guardian-preflight", "fatal-gate"} <= ancestors(name)
+        assert "fatal-gate" in ancestors(name)
     # বাংলা: expensive siblings একে অন্যের শেষ হওয়ার জন্য অকারণে অপেক্ষা করে না।
     for name in ("codeql", "edge-gateway-gate", "syntax-and-governance-gate"):
         assert "render-heavy-gate-fallback" not in ancestors(name)
@@ -52,35 +53,9 @@ def test_guardian_and_fatal_are_parallel_before_expensive_jobs():
         ancestors(name)
 
 
-def test_semantic_review_is_early_trusted_and_not_duplicated():
-    early = JOBS["guardian-preflight"]
-    checkout = early["steps"][0]
-    assert checkout["with"]["ref"] == "${{ needs.resolve-execution-tier.outputs.pr_base_sha }}"
-    assert checkout["with"]["persist-credentials"] is False
-    assert all(value == "read" for value in early["permissions"].values())
-    names = [s.get("name", "") for s in early["steps"]]
-    assert names.index("Guardian eligibility report before expensive verification") < names.index("Load active LLM keys from Infisical")
-    assert "ai_semantic_pr_verifier.py --pr" in commands("guardian-preflight")
-    assert "ai_semantic_pr_verifier.py --pr" not in commands("runtime-readiness")
-    knowledge = next(s for s in early["steps"] if s.get("name", "").startswith("Verify AI decision records"))
-    assert knowledge["working-directory"] == "_verifier-base"
-    assert knowledge["continue-on-error"] is True
-    assert names.index("Load active LLM keys from Infisical") < names.index(knowledge["name"])
-    assert "verify_decision_records.py --pr" not in commands("runtime-readiness")
-    assert "guardian-preflight" in JOBS["cancel-on-tier1-fail"]["needs"]
-    assert "gh run cancel" in commands("cancel-on-tier1-fail")
-    # বাংলা (#2197 follow-up): WAITING রানে বাতিল করার মতো কিছু চলে না — fail-fast শুধু Rank-1 রানে।
-    assert "resolve-execution-tier" in JOBS["cancel-on-tier1-fail"]["needs"]
-    assert "queue_eligible == 'true'" in JOBS["cancel-on-tier1-fail"]["if"]
-
-
-def test_codeql_is_mandatory_in_aggregate_and_landing_policy():
-    assert "codeql" in JOBS["verify-pr"]["needs"]
-    assert "codeql" in JOBS["ai-evaluate-and-approve"]["needs"]
-    assert "--sarif sarif-results" in commands("codeql")
-    assert not any(s.get("continue-on-error") for s in JOBS["codeql"]["steps"])
-    analyze = next(s for s in JOBS["codeql"]["steps"] if s.get("name") == "Perform CodeQL Analysis")
-    assert analyze["with"]["output"] == "sarif-results"
+# Bangla (queue retired): the PR-lane semantic-review wiring test retired with
+# guardian-preflight - PR review lanes now live in ci-pr.yml (no LLM semantic gate
+# on trusted main; nightly golden-eval covers evaluation).
 
 
 def test_edge_gateway_has_one_owner_and_compatible_workers_types():
@@ -103,18 +78,17 @@ def test_only_real_read_only_guards_are_parallelized():
 
 
 def test_maintenance_cannot_move_main_or_mutate_frozen_source_baseline():
-    report = JOBS["regenerate-architecture-gap-baseline"]
+    # Bengali: architecture report moved into independent mirror/housekeeping lane, not deploy DAG.
+    report = yaml.safe_load((ROOT / ".github/workflows/_ci-mirror-sync.yml").read_text())["jobs"]["regenerate-architecture-gap-baseline"]
+    report_commands = "\n".join(step.get("run", "") for step in report["steps"])
     assert report["permissions"].get("contents") == "read"
     assert all(v == "read" for v in report["permissions"].values())
-    assert "architecture_gap_guardian.py --json" in commands("regenerate-architecture-gap-baseline")
-    assert "git push" not in commands("regenerate-architecture-gap-baseline")
+    assert "architecture_gap_guardian.py --json" in report_commands
+    assert "git push" not in report_commands
     artifact = next(s for s in report["steps"] if "upload-artifact" in s.get("uses", ""))
     assert artifact["with"]["if-no-files-found"] == "error"
     assert "${{ github.sha }}" in artifact["with"]["name"]
-    queue = commands("auto-update-open-prs")
-    assert "--live-queue" in queue and "--next-pr" in queue
-    assert "git push" not in queue and "git commit" not in queue
-    assert JOBS["auto-update-open-prs"]["concurrency"]["cancel-in-progress"] is False
+    # Bangla (queue retired): auto-update-open-prs retired with the queue lane.
     assert {"fatal-gate", "syntax-and-governance-gate", "edge-gateway-gate"} <= ancestors("cd-deploy")
 
 
@@ -138,6 +112,7 @@ def test_test_deduplication_preserves_cloud_and_local_coverage():
     assert moved <= fast & local
     assert not fast & heavy
     assert "tests/ci/test_pr_pipeline_efficiency.py" in fast & local
+    assert "tests/ci/test_pr_auto_merge_freshness.py" in fast & local
     assert "scripts/ops/wiring_atlas.py --check" not in commands("render-heavy-gate-fallback")
     for path in fast | {p for p in heavy if p.endswith(".py")}:
         assert (ROOT / path).is_file(), path
@@ -224,100 +199,11 @@ def test_reviews_paginate_and_preserve_other_reviewers_hold():
     assert guard.review_block_reason("owner/repo", 1, lambda _: {}) == "review_evidence_unavailable"
 
 
-@pytest.mark.parametrize("case,rc", [("ready", 0), ("owner", 0), ("hold", 1), ("review", 1), ("api_error", 1), ("changed", 1)])
-def test_early_guardian_blocks_before_secrets_without_approving_merge(tmp_path, case, rc):
-    # বাংলা: real workflow heredoc চালাই; network/secret/action নয়, trusted policy seam mock।
-    directory = tmp_path / "scripts/ci"
-    directory.mkdir(parents=True)
-    source = f'''class BlockLanding(ValueError): pass
-HOLD_LABELS = {{"hold:needs-fix"}}
-def read_api(endpoint): return {{}}
-def _current_pr(number, **kwargs):
-    if {case!r} == "api_error": raise OSError("offline")
-    if {case!r} == "changed": raise BlockLanding("pr_head_changed")
-    return {{"labels": [{{"name": "hold:needs-fix"}}] if {case!r} == "hold" else [], "changed_files": 1}}
-def review_block_reason(*args): return "changes_requested" if {case!r} == "review" else None
-def _changed_paths(*args):
-    if {case!r} == "review": raise BlockLanding("changes_requested")
-    return {{"docs/a.md"}}
-def classify_tier(paths): return ("red" if {case!r} == "owner" else "green"), []
-def is_unverified_bridge_pr(pr): return False
-'''
-    # _current_pr নতুন trusted policy-তে review helper-ও enforce করে।
-    source = source.replace('    return {"labels":', '    if '+repr(case)+' == "review": raise BlockLanding("changes_requested")\n    return {"labels":')
-    (directory / "tiny_brain_pr_guard.py").write_text(source)
-    step = next(s for s in JOBS["guardian-preflight"]["steps"] if s.get("name", "").startswith("Guardian eligibility"))
-    body = "\n".join(step["run"].splitlines()[1:-1])
-    summary = tmp_path / "summary"
-    env = {**os.environ, "PR_NUMBER": "1", "GITHUB_REPOSITORY": "owner/repo", "EXPECTED_HEAD_SHA": "a"*40,
-           "EXPECTED_BASE_SHA": "b"*40, "TESTED_MERGE_SHA": "c"*40, "GITHUB_STEP_SUMMARY": str(summary)}
-    r = subprocess.run([sys.executable, "-c", body], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=10, check=False)
-    assert r.returncode == rc, r.stderr
-    report = json.loads(r.stdout.splitlines()[0])
-    assert report["decision"] in {"READY_FOR_CHECKS", "BLOCKED"}
-    assert "not merge approval" in summary.read_text()
-    if case == "owner": assert report["owner_review_required"] is True
-    if case == "hold": assert report["reason"] == "active_review_hold"
+# Bangla (queue retired): the early-guardian heredoc test retired with the
+# guardian-preflight PR lane (it only ran in PR mode; ci-pr.yml has no LLM gate).
 
-
-@pytest.mark.parametrize("mode,eligible,rc", [
-    ("head", "true", 0), ("other", "false", 0), ("blocked", "false", 0),
-    ("offline", None, 1), ("label_error", None, 1),
-])
-def test_queue_wait_is_not_a_failure_or_verification(tmp_path, mode, eligible, rc):
-    # বাংলা: real workflow shell; trusted helper CLI mocked, network/queue writes নয়।
-    step = next(s for s in JOBS["resolve-execution-tier"]["steps"] if s.get("id") == "queue-check")
-    fake = tmp_path / "python3"
-    fake.write_text("#!/usr/bin/env python3\n" + '''import os, sys
-args = sys.argv[1:]
-mode = os.environ['MODE']
-log = os.environ['CALL_LOG']
-if args[:1] == ['-m']:
-    sys.exit(0)  # pip install — queue helper নয়
-with open(log, 'a') as stream:
-    stream.write(' '.join(args) + chr(10))
-# বাংলা (#1468): --sync-after-check চুক্তি — evidence/label ব্যর্থ = exit 2 (WAITING নয়)।
-if mode in ('offline', 'label_error'):
-    sys.exit(2)
-if '--check-pr' in args:
-    sys.exit(0 if mode == 'head' else 1)
-''')
-    # Use absolute interpreter to avoid recursion through the mocked executable.
-    fake.write_text(fake.read_text().replace("#!/usr/bin/env python3", "#!" + sys.executable, 1))
-    fake.chmod(0o755)
-    output, summary = tmp_path / "outputs", tmp_path / "summary"
-    env = {**os.environ, "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"], "MODE": mode,
-           "PR_NUMBER": "1147", "GITHUB_REPOSITORY": "Supremeai-bd/supremeai", "CAN_LABEL": "true",
-           "GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(summary),
-           "CALL_LOG": str(tmp_path / "calls")}
-    result = subprocess.run(["bash", "-eo", "pipefail", "-c", step["run"]], env=env,
-                            capture_output=True, text=True, timeout=10, check=False)
-    assert (result.returncode != 0) == (rc != 0), result.stderr
-    # বাংলা (#1468): live queue একবারই লোড — verdict + sync একই call-এ।
-    calls = (tmp_path / "calls").read_text().splitlines()
-    assert len(calls) == 1 and "--sync-after-check" in calls[0] and "--check-pr 1147" in calls[0], calls
-    if eligible is None:
-        assert not output.exists(), "unknown evidence must not become queue wait/success"
-    else:
-        assert output.read_text().strip() == f"eligible={eligible}"
-        if eligible == "false": assert "WAITING — not verified" in summary.read_text()
-    assert "outputs.queue_eligible == 'true'" in JOBS["guardian-preflight"]["if"]
-    # বাংলা (governance fix A): সস্তা fatal-gate প্রতিটি PR-এ চলে; ভারী job-গুলো guardian-এর মাধ্যমে Rank-1-এ বাঁধা।
-    # বাংলা (#2220): একমাত্র `if` = verified-tree main push-এ skip; PR-এ (WAITING-সহ) সবসময় চলে।
-    assert JOBS["fatal-gate"].get("if", "github.event_name != 'push'").startswith("github.event_name != 'push' ||")
-    for name in ("fast-gate", "runtime-readiness", "codeql", "edge-gateway-gate", "syntax-and-governance-gate"):
-        needs = JOBS[name]["needs"]
-        ifs = str(JOBS[name].get("if", ""))
-        assert "guardian-preflight" in needs, name
-        # বাংলা (recovery deadlock fix): always() থাকলে guardian-preflight+fatal-gate result স্পষ্ট চেক বাধ্যতামূলক
-        # (skipped-need propagation এড়াতে always() লাগে, কিন্তু gate-bypass নয়)।
-        if "always()" in ifs:
-            assert "needs.guardian-preflight.result" in ifs, name
-            assert "needs.fatal-gate.result" in ifs, name
-            assert "!cancelled()" in ifs, name
-    assert "outputs.queue_eligible != 'false'" in JOBS["verify-pr"]["if"]
-    assert "needs.verify-pr.result == 'success'" in JOBS["ai-evaluate-and-approve"]["if"]
-
+# Bangla (queue retired): queue-check WAITING semantics retired - every PR now
+# gets ci-pr.yml directly (no WAITING runs, no queue evidence aggregation).
 
 @pytest.mark.parametrize("failure,retry", [("http 503", True), ("http 502", True),
     ("http 504", True), ("connection reset", True), ("HTTP 401", False),
@@ -408,7 +294,11 @@ def test_sarif_failure_annotation_preserves_reason_without_source_snippet(tmp_pa
 
 
 def test_cancelled_runs_do_not_create_a_second_verification_failure():
-    assert "!cancelled()" in JOBS["verify-pr"]["if"]
+    # Bangla (queue retired): no PR-verdict aggregation lane remains - landing is
+    # GitHub native auto-merge in ci-pr.yml, with an explicit success gate per dependency.
+    ci_pr = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
+    assert "codeql" in ci_pr["auto-merge"]["needs"]
+    assert "verify-pr" not in JOBS
 
 
 @pytest.mark.parametrize("component", ["driver", "extension_index", "extension_name", "extension_guid"])
@@ -514,80 +404,26 @@ def test_main_push_ignores_housekeeping_but_keeps_governance_and_mirror():
     assert triggers["push"]["paths"] == [
         "**", "!**/*.md", "!config/pr_pipeline_queue.yaml", "!scripts/ops/_INDEX.md",
         "**/AGENTS.md", ".github/**", "public-mirror/**"]
-    # বাংলা (#2220 ধাপ ৪খ): PR coverage = PR-mode dispatch (path filter অসম্ভব) + dispatcher-এর PR event-এ filter নেই
-    assert "pull_request" not in triggers and {"pr_number", "pr_head_sha"} <= set(triggers["workflow_dispatch"]["inputs"])
-    events = yaml.safe_load((WORKFLOW.parent / "pr-queue-events.yml").read_text())
-    pr_trigger = events.get("on", events.get(True))["pull_request"]
-    assert "paths" not in pr_trigger and "paths-ignore" not in pr_trigger and "synchronize" in pr_trigger["types"]
-    assert triggers["repository_dispatch"]["types"] == ["public-main-push"]
+    # Bangla (queue retired, continuation of #2336): PR-mode dispatch inputs are gone;
+    # PR CI = ci-pr.yml (pull_request trigger, no path filter on PR coverage).
+    assert "pull_request" not in triggers
+    assert not ({"pr_number", "pr_head_sha"} & set(triggers["workflow_dispatch"]["inputs"]))
+    assert "repository_dispatch" not in triggers
+    # Bengali: public-main-push dispatch belongs to the independent mirror lane only.
+    mirror_doc = yaml.safe_load((ROOT / ".github/workflows/mirror-sync.yml").read_text())
+    mirror_triggers = mirror_doc.get("on", mirror_doc.get(True))
+    assert mirror_triggers["repository_dispatch"]["types"] == ["public-main-push"]
+    # Bengali: housekeeping/mirror are independent trigger lanes, so their schedules and
+    # retries no longer add jobs or dependencies to the main deploy run.
+    for lane in ("ops-housekeeping.yml", "mirror-sync.yml"):
+        lane_doc = yaml.safe_load((ROOT / ".github/workflows" / lane).read_text())
+        lane_triggers = lane_doc.get("on", lane_doc.get(True))
+        assert "push" in lane_triggers and "schedule" in lane_triggers
+        assert "pull_request" not in lane_triggers
 
 
-@pytest.mark.parametrize("selected,first,expected", [
-    ("supremeai#3", {"mergeStateStatus": "BEHIND"}, [3]),
-    ("supremeai#3", {"mergeStateStatus": "CLEAN"}, []),
-    ("supremeai-public#3", {"mergeStateStatus": "BEHIND"}, []),
-    ("", {"mergeStateStatus": "BEHIND"}, []),
-    ("supremeai#3", {"mergeStateStatus": "BEHIND", "mergeable": "CONFLICTING"}, []),
-    ("supremeai#3", {"mergeStateStatus": "BEHIND", "isDraft": True}, []),
-])
-def test_auto_update_real_shell_never_falls_back_to_lower_rank(tmp_path, selected, first, expected):
-    """বাংলা: আসল workflow Bash + fake gh; কোনো live API/branch write নয়।"""
-    job = JOBS["auto-update-open-prs"]
-    step = next(st for st in job["steps"] if st.get("name") == "Update only selected Rank-1 PR branch with latest main")
-    script = step["run"]
-    bindir = tmp_path / "bin"
-    bindir.mkdir()
-    calls = tmp_path / "gh.jsonl"
-    rows = [{"number": 3, "headRefOid": "a" * 40, "mergeable": "MERGEABLE", "isDraft": False, **first},
-            {"number": 4, "headRefOid": "b" * 40, "mergeable": "MERGEABLE", "mergeStateStatus": "BEHIND"}]
-    programs = {
-        "python3": f"#!{sys.executable}\n" + '''import os, sys
-if any(a.endswith("sync_pr_queue_labels.py") for a in sys.argv):
-    print(os.environ["SELECTED"])
-else:
-    os.execv(sys.executable, [sys.executable, *sys.argv[1:]])
-''',
-        "gh": f"#!{sys.executable}\n" + '''import os, sys, json
-args = sys.argv[1:]
-with open(os.environ["CALLS"], "a") as f:
-    f.write(json.dumps(args) + "\\n")
-if args[:2] == ["pr", "list"]:
-    print(os.environ["ROWS"])
-elif args[:2] == ["pr", "view"]:
-    row = next((r for r in json.loads(os.environ["ROWS"]) if str(r["number"]) == args[2]), None)
-    if row is None:
-        sys.exit(1)
-    print(json.dumps({"state": "OPEN", **row}))
-elif args[:2] == ["pr", "update-branch"]:
-    pass
-elif args[:1] == ["api"]:
-    print("0")
-else:
-    sys.exit(2)
-''',
-        "sleep": "#!/bin/sh\nexit 0\n",
-    }
-    for name, text in programs.items():
-        path = bindir / name
-        path.write_text(text)
-        path.chmod(0o755)
-    env = {**os.environ, "PATH": str(bindir) + os.pathsep + os.environ["PATH"],
-           "SELECTED": selected, "ROWS": json.dumps(rows), "CALLS": str(calls),
-           "REPO": "Supremeai-bd/supremeai", "GH_TOKEN": "offline-fixture", "MAX_UPDATE": "8"}
-    result = subprocess.run(["bash", "-c", script], cwd=tmp_path, env=env,
-                            capture_output=True, text=True, timeout=10)
-    assert result.returncode == 0, result.stdout + result.stderr
-    history = [json.loads(line) for line in calls.read_text().splitlines()] if calls.exists() else []
-    updated = [int(c[2]) for c in history if c[:2] == ["pr", "update-branch"]]
-    assert updated == expected
-    for call in history:
-        if call[:2] == ["pr", "list"]:
-            assert call[call.index("--label") + 1] in {"queue:rank-1", "queue:needs-fix", "hold:merge-conflict"}
-        # বাংলা (P5): update label sync-এর আগে চলে — শুধু live target PR পড়া হয়; অন্য repo/খালি target-এ কিছুই নয়।
-        if call[:2] == ["pr", "view"]:
-            assert selected == f"supremeai#{call[2]}"
-    if not selected.startswith("supremeai#"):
-        assert not any(c[:2] == ["pr", "view"] for c in history)
+# Bangla (queue retired): auto-update-open-prs retired - GitHub native auto-merge
+# plus the nightly pr-queue-rank-sync reconcile keep PRs fresh; no push-time Rank-1 update.
 
 
 @pytest.mark.parametrize("suppress", [False, True])
@@ -614,60 +450,35 @@ def test_main_refresh_can_disable_hidden_follower_drain(monkeypatch, suppress):
     assert queue.main() == 0
     assert len(calls) == (0 if suppress else 1)
     if suppress:
-        # বাংলা: workflow এখন shared composite চালায়; তার argv-তেই no-drain বাধ্যতামূলক।
-        steps = JOBS["auto-update-open-prs"]["steps"]
-        assert any(step.get("uses") == "./.github/actions/sync-pr-queue" for step in steps)
-        action = yaml.safe_load((ROOT / ".github/actions/sync-pr-queue/action.yml").read_text())
-        assert "args=(--live-queue --consolidate --no-follower-drain)" in action["runs"]["steps"][0]["run"]
+        # Bangla (queue retired): the push-time composite call-site is gone; the CLI flag
+        # itself stays the supported switch for any manual/nightly invocation.
+        pass
 
 
 
-def test_stale_base_refresh_lives_in_trusted_main_push_not_pr_context():
-    """বাংলা (PR #1476): `pr_base_changed` হলে PR-context-এ update-branch নয় (read-only token-এ চুপচাপ
-    ব্যর্থ, আর PAT দিলে PR-context-এ secret) — main push-এর auto-update (PAT) BEHIND rank-1 update করে।"""
-
-    jobs = unified_jobs()
-    guard_run = next(s for s in jobs["ai-evaluate-and-approve"]["steps"] if s.get("id") == "guard")["run"]
-    assert '"pr_base_changed"' in guard_run and '"update-branch"' not in guard_run
-    for name, job in jobs.items():
-        for step in job.get("steps") or []:
-            code = [ln for ln in str(step.get("run", "")).splitlines() if not ln.strip().startswith("#")]
-            if any("update-branch" in ln for ln in code):
-                assert "pull_request" not in str(job.get("if", "")), name
-    refresh = jobs["auto-update-open-prs"]
-    assert "github.event_name == 'push'" in refresh["if"]
-    step = next(s for s in refresh["steps"] if "update-branch" in s.get("run", ""))
-    assert "SELF_HEAL_PAT" in step["env"]["GH_TOKEN"] and "--next-pr" in step["run"]
+# Bangla (queue retired): update-branch refresh retired with the push-time queue lane -
+# PRs update via GitHub native auto-merge; the nightly pr-queue-rank-sync keeps the
+# agent-facing queue SSOT reconciled.
 
 
-
-def test_waiting_pr_run_is_triage_only():
-    """বাংলা (shortest WAITING run): Rank-1 নয় এমন PR-এ শুধু preflight triage (conflict + admin) চলে।
-    preflight ছাড়া কোনো root job (needs নেই) PR-এ চলতে পারবে না; আগে WAITING run-এ cleanup×2,
-    drift check ও warning summary মিলে ৫টি job চলত — এখন housekeeping/warning/SLE PR-এ মূলত main-only।"""
-    gate = "needs.resolve-execution-tier.outputs.queue_eligible == 'true'"
-    roots = [name for name, job in JOBS.items() if not job.get("needs")]
-    for name in roots:
-        cond = " ".join(str(JOBS[name].get("if", "")).split())
-        if name == "resolve-execution-tier":
-            continue
-        assert cond and "pull_request" not in cond, f"{name}: root job WAITING PR run-এ চলতে পারে"
-    for name in ("warning-summary",):
+def test_unified_pipeline_never_runs_on_pull_requests():
+    """Bangla: unified-pipeline is trusted-main only; PR CI lives in ci-pr.yml and public-main-push
+    repository_dispatch is isolated to mirror-sync.yml."""
+    for name, job in JOBS.items():
+        cond = " ".join(str(job.get("if", "")).split())
+        assert "pull_request" not in cond, name
+    for name in ("warning-summary", "sle-receipt"):
         cond = " ".join(str(JOBS[name]["if"]).split())
-        # main-only now (PRs already have verification gates); must not run on PRs
-        assert "is_pr != 'true'" in cond, name
         assert "resolve-execution-tier" in JOBS[name]["needs"], name
-    # বাংলা (#2220 ধাপ ০): drift check reusable workflow-এ queue_eligible input-এ বাঁধা (তার ওপর deploy-config path);
-    # cleanup PR-এ আর কখনো নয়। Main-only caller gate also keeps them off PR runs.
-    drift = " ".join(str(JOBS["sync-deployment-config-check"]["if"]).split())
-    assert "queue_eligible == 'true'" in drift and "deploy_config_changed != 'false'" in drift
-    assert "is_pr != 'true'" in drift
-    cleanup_if = " ".join(str(JOBS["cleanup-pipeline-logs"]["if"]).split())
-    assert "pull_request" not in cleanup_if
-    assert "is_pr != 'true'" in cleanup_if
-    # বাংলা: main push/nightly-তে preflight-এর ফল নির্বিশেষে cleanup ও drift check চলে
-    assert "refs/heads/main" in cleanup_if and "!cancelled()" in cleanup_if
-    assert "!cancelled()" in drift
+        assert "is_pr" not in cond, name
+    # Bengali: maintenance is no longer part of the deploy graph; it retains its own main-only
+    # reusable job conditions and is excluded on explicit rollback dispatches.
+    ops = yaml.safe_load((ROOT / ".github/workflows/_ci-ops-sync.yml").read_text())["jobs"]
+    drift = " ".join(str(ops["sync-deployment-config-check"]["if"]).split())
+    cleanup_if = " ".join(str(ops["cleanup-pipeline-logs"]["if"]).split())
+    assert "workflow_dispatch" in drift and "inputs.rollback_service == 'none'" in drift
+    assert "workflow_dispatch" in cleanup_if and "inputs.rollback_service == 'none'" in cleanup_if
+    assert "pull_request" not in cleanup_if and "refs/heads/main" in cleanup_if
 
 
 def test_live_golden_eval_runs_in_nightly_ops():
@@ -682,19 +493,8 @@ def test_live_golden_eval_runs_in_nightly_ops():
     assert "::error title=Live golden eval config error::" in step["run"]
 
 
-def test_main_push_recovers_typed_ci_hold_without_blind_rerun():
-    """বাংলা: Rank-1 শূন্য হলেও typed failed-PR recovery চলবে; wrong-run rerun নয়।"""
-    steps = JOBS["auto-update-open-prs"]["steps"]
-    names = [st.get("name", "") for st in steps]
-    script = steps[-1]["run"]
-    assert '--recover-stale-ci --repo "${REPO#*/}"' in script
-    assert "gh run rerun" not in script
-    assert "--label \"queue:needs-fix\"" not in script
-    # বাংলা (P5): Rank-1 update এখন আগে আলাদা step-এ; recovery তারও পরে, label sync-এর পরে (শেষ step)।
-    update_i = names.index("Update only selected Rank-1 PR branch with latest main")
-    sync_i = next(i for i, n in enumerate(names) if n.startswith("Reconcile PR queue"))
-    assert update_i < sync_i < len(steps) - 1
-    assert "--recover-stale-ci" not in steps[update_i]["run"]
+# Bangla (queue retired): typed CI-hold recovery retired with the push-time queue lane -
+# PR CI reruns happen naturally on new pushes via ci-pr.yml (concurrency cancel-in-progress).
 
 
 def _ancestors(jobs: dict, job_id: str) -> set[str]:
@@ -714,13 +514,16 @@ def test_heavy_battery_never_waits_for_tier1_gates_even_transitively():
     jobs = unified_jobs()
     tier1 = {"fast-gate", "runtime-readiness", "syntax-and-governance-gate", "edge-gateway-gate", "codeql"}
     assert not (_ancestors(jobs, "render-heavy-gate-fallback") & tier1)
-    assert tier1 | {"render-heavy-gate-fallback"} <= set(jobs["verify-pr"]["needs"])
+    # Bangla (queue retired): verify-pr aggregation lane retired; the PR battery itself
+    # runs in ci-pr.yml tests - the render-ci heavy lane remains nightly/dispatch-only.
+    assert "verify-pr" not in jobs
 
 
 def test_duplicate_guard_runs_once_per_pr_and_stays_fail_closed():
     """বাংলা (P3): PR-এ jscpd একবারই — runtime-readiness-এর fail-closed step; roster-এর local-lane
     (`--allow-missing-engine`, loud-skip) entry PR lane-এ বাদ, local/nightly lane-এ থাকে।"""
     import os
+
     from scripts.ci import run_all_guards
 
     steps = [s for s in unified_jobs()["runtime-readiness"]["steps"] if "detect_new_duplicates.py" in str(s.get("run", ""))]

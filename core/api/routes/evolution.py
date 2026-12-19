@@ -1,4 +1,6 @@
 import json
+import os
+import re
 import secrets
 import shutil
 import time
@@ -235,7 +237,8 @@ async def get_evolution_metrics(admin: dict = Depends(require_admin_token)):
         return payload
     except Exception as exc:
         logger.debug(f"evolution metrics degraded: {exc}")
-        payload["error"] = str(exc)[:200]
+        # বাংলা (CodeQL stack-trace-exposure): payload-এ শ্রেণি-নাম; বিস্তারিত logger-এ।
+        payload["error"] = type(exc).__name__
         return payload
 
 
@@ -297,7 +300,7 @@ async def get_swarm_graph(user: dict = Depends(get_current_user_token)):
     prototype graph ("Code-Optimizer teaches FastAPI Refactor") was pure
     simulation feeding the Swarm Map UI.
     """
-    from core.agent_supervisor import agent_supervisor
+    from core.agents.runtime.agent_supervisor import agent_supervisor
 
     health = agent_supervisor.get_health() or {}
     nodes = [
@@ -326,6 +329,11 @@ async def quarantine_skill(
     fitness_engine: FitnessEngine = Depends(get_fitness_engine),
 ):
     skill_name = payload.skill_name.strip()
+    if not skill_name or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_\-. ]{0,79}", skill_name):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid skill_name format (allowed: alphanumerics, dash, underscore, dot, space)",
+        )
     try:
         skill_data = fitness_engine.registry.get_skill(skill_name)
         if skill_data is None:
@@ -338,8 +346,21 @@ async def quarantine_skill(
         with open(fitness_engine.registry.registry_path, "w", encoding="utf-8") as f:
             json.dump(fitness_engine.registry.skills, f, indent=4)
         base_dir = Path(__file__).resolve().parent.parent.parent
-        src = base_dir / "skills" / "dynamic" / skill_name
-        dst = base_dir / "skills" / "quarantine" / skill_name
+        # বাংলা (#2290 family-D partial): skill_name ইউজার-নিয়ন্ত্রিত — realpath-normalize
+        # + skills-root containment ছাড়া কোনো ফাইলসিস্টেম-অপারেশন হয় না (fail-closed)।
+        skills_root_real = os.path.realpath(str(base_dir / "skills"))
+        src_real = os.path.realpath(str(base_dir / "skills" / "dynamic" / skill_name))
+        dst_real = os.path.realpath(str(base_dir / "skills" / "quarantine" / skill_name))
+        if not (
+            src_real.startswith(skills_root_real + os.sep)
+            and dst_real.startswith(skills_root_real + os.sep)
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Skill path failed containment check",
+            )
+        src = Path(src_real)
+        dst = Path(dst_real)
         if src.exists():
             (base_dir / "skills" / "quarantine").mkdir(parents=True, exist_ok=True)
             if dst.exists():
@@ -495,7 +516,16 @@ def _blueprint_path(flow_id: str) -> Path:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid flow_id format (allowed: alphanumerics, dash, underscore)",
         )
-    return _BLUEPRINT_DIR / f"{safe}.json"
+    # বাংলা (#2290 family-D partial): CodeQL-স্বীকৃত normalize+containment জুটি —
+    # ভ্যালিডেশন থাকলেও টেইন্ট-বিশ্লেষকের কাছে fail-closed প্রমাণ দরকার।
+    blueprint_root_real = os.path.realpath(str(_BLUEPRINT_DIR))
+    candidate_real = os.path.realpath(str(_BLUEPRINT_DIR / f"{safe}.json"))
+    if not candidate_real.startswith(blueprint_root_real + os.sep):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Blueprint path failed containment check",
+        )
+    return Path(candidate_real)
 
 
 @router.post("/swarm/forge")

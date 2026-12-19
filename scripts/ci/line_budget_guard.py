@@ -36,7 +36,10 @@ BUDGETS: dict[str, int] = {
     # (APIRouter, included at the original position; app names read via route_seam).
     # 1970 -> 1935: 2026-12-14 audit (#2265 nightly red) — মাপা লাইন 1935; shrink-only
     # ratchet অনুযায়ী ceiling নামল (#2202/#2271-পরবর্তী আসল আকার)।
-    "gateway/service/app.py": 1935,
+    # 1935 -> 1648: 2026-12-15 review batch — auth routes (/auth/login, /auth/register,
+    # /auth/me, /auth/logout) moved to gateway/service/auth_routes.py (APIRouter,
+    # included at the original position). Shrink-only ratchet: ceiling follows down.
+    "gateway/service/app.py": 1648,
     # বাংলা: Batch 5-এ engine-এর নতুন বাসা ছিল flat `chat_completion.py` (1815) — কিন্তু
     # #2202 (E1) সেটিকে `gateway/service/chat_completion/` প্যাকেজে ছড়িয়ে দিলে পুরোনো
     # entry dead হয়ে গিয়েছিল (নিচের টেস্ট লাল)। dead entry hard-cut (Rule 12); প্যাকেজের

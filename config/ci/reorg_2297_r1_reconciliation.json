@@ -1,0 +1,609 @@
+{
+  "schema_version": "1.0",
+  "issue": 2297,
+  "phase": "R8",
+  "status": "r1_r8_complete_with_scoped_holds",
+  "surface_and_services_approval": "not_approved_or_hold",
+  "sync_work": "excluded",
+  "snapshot_date": "2026-12-15",
+  "pinned_base": {
+    "repository": "Supremeai-bd/supremeai",
+    "ref": "refs/heads/main",
+    "sha": "be1f7383dcd76eac82494e3744d24f7cb8fb7c44",
+    "previous_snapshot_sha": "0a0710789fe5dcb36b1a17fe66e97c815da76e64",
+    "open_prs_at_snapshot": 0,
+    "public_repo": "out_of_scope_per_roadmap"
+  },
+  "previous_manifest_ref": {
+    "path": "config/ci/reorg_2297_ownership_manifest.json",
+    "base_sha": "9ca08c671807696c9286296658e291fbab1ffb75",
+    "status": "proposal_only_no_ownership_or_surface_approval",
+    "modified_in_r1": false
+  },
+  "codeowners_note": {
+    "path": ".github/CODEOWNERS",
+    "default_owner": "@SaifulHaqueNiloy",
+    "finding": "Explicit path lines still reference legacy backend/ paths; default `* @SaifulHaqueNiloy` covers everything else. Review in R6/R8."
+  },
+  "tuple_legend": {
+    "already_relocated_map.importers": "[prod, tests, scripts] unique tracked .py files importing module (AST absolute core.<mod> + relative level>0; prod = non-test, non-scripts/)",
+    "remaining_candidate_dispositions.candidates": "[prod, tests, scripts, dyn_str] where dyn_str counts files matching quoted 'core.<mod>' strings"
+  },
+  "tree_counts": {
+    "total_tracked": 4749,
+    "core": 2276,
+    "tests": 527,
+    "scripts": 485,
+    "infrastructure": 471,
+    "gateway": 324,
+    "public-mirror": 183,
+    "docs": 102,
+    "browser": 84,
+    "api-schemas": 26,
+    "config": 21,
+    "tooling": 3,
+    "apps": 0,
+    "services": 0,
+    "packages": 0
+  },
+  "core_root_py_partition": {
+    "total_tracked": 140,
+    "module_layout_guard_flat": 138,
+    "sys_modules_aliases": 51,
+    "reexport_or_entrypoint_facades": 11,
+    "special_init_conftest_version": 3,
+    "non_facade_implementations": 75
+  },
+  "merged_2297_prs": [
+    {
+      "pr": 2299,
+      "sha": "3cdfa444ee0b95af378a085a5149c26fb180b11f",
+      "files": 4,
+      "scope": "Phase 1 architecture inventory (MONOREPO_TRANSITION_2297.md)"
+    },
+    {
+      "pr": 2304,
+      "sha": "84796d4617737fa7dc096bfe20ffb7ff205339f1",
+      "files": 27,
+      "scope": "Error/request context & release identity (4 re-export facades)"
+    },
+    {
+      "pr": 2306,
+      "sha": "15423652d4c0f3c24b828ea8b798bd53df9f087e",
+      "files": 23,
+      "scope": "Browser session subsystem (4 sys.modules aliases)"
+    },
+    {
+      "pr": 2308,
+      "sha": "e9950df4cceda479548cead1bd0ebfedd2280dcb",
+      "files": 13,
+      "scope": "Golden evaluator -> tooling/evals/golden/"
+    },
+    {
+      "pr": 2309,
+      "sha": "257be23b3982f85447412612335212ea27e51bb4",
+      "files": 3,
+      "scope": "Ownership proposal manifest (reorg_2297_ownership_manifest.json)"
+    },
+    {
+      "pr": 2326,
+      "sha": "92e88ab2e81ed34d34abc2a2eab72a8dec10be5f",
+      "files": 3,
+      "scope": "Patch sync including #2320 test_mcp_tower_runtime_contract.py"
+    },
+    {
+      "pr": 2334,
+      "sha": "cac8043ac3719037ad86fc16f9638a829cd7954f",
+      "files": 126,
+      "scope": "#2328 security fixes + consolidated #2305/#2307/#2310/#2312-#2316/#2318 (26 sys.modules aliases) + #2319 + #2323"
+    },
+    {
+      "pr": 2340,
+      "sha": "eef8b7034e7a97c28c7a7027526a836c47c67209",
+      "files": 4,
+      "scope": "Phase R1 current-truth reconciliation, ownership inventory & baseline"
+    },
+    {
+      "pr": 2341,
+      "sha": "9b9757d748c3378d4e163dab4747d532732d4019",
+      "files": 17,
+      "scope": "Phase R2: DEC-1..6 decision record + REM-1, REM-2, REM-3"
+    },
+    {
+      "pr": 2343,
+      "sha": "c016890090265a87e90d48a89c576584b45cd4a4",
+      "files": 18,
+      "scope": "Phase R3 Batch 1a: relocate code_indexer/markdown_indexer/context_synthesizer to core/knowledge/, DEC-1/4/6"
+    },
+    {
+      "pr": 2345,
+      "sha": "893b834a088bc2edd8a38aa10261010775b49e0f",
+      "files": 35,
+      "scope": "Phase R3 Batch 1b: relocate unified_memory/embeddings (+ _embedding_stopwords) to core/knowledge/"
+    },
+    {
+      "pr": 2348,
+      "sha": "35f292e0ce055034c59dbc93a80529cd2ce798b4",
+      "files": 26,
+      "scope": "Phase R3 Batch 2a: relocate intent_router/intent_router_v2/ai_routing/dag_planner to core/routing/, DEC-1 routing, ReDoS fix"
+    },
+    {
+      "pr": 2350,
+      "sha": "1b22e3b06b26f70031ae288f2595c23cee1862b2",
+      "files": 16,
+      "scope": "Phase R3 Batch 2b: relocate task_router (+ _task_router_models) to core/routing/, dedup lease helpers"
+    },
+    {
+      "pr": 2352,
+      "sha": "cbbc1fdc6bb70cde51c43f86bdf763a0f5d33aff",
+      "files": 13,
+      "scope": "Phase R3 Batch 2c-i: relocate multi_platform_orchestrator to core/routing/, linear O(n) fenced-block parser"
+    },
+    {
+      "pr": 2353,
+      "sha": "60193b1eeff2d42e267fed331bd1a6732540555d",
+      "files": 13,
+      "scope": "Phase R3 Batch 2c-ii: relocate kaggle_orchestrator (+ deduped _kaggle_kernel_template) to core/routing/, completes R3 Batch 2"
+    },
+    {
+      "pr": 2355,
+      "sha": "0d1794ab19434241378ed79efe06ec04eb1f8493",
+      "files": 27,
+      "scope": "Phase R3 Batch 3a: relocate api_key_vault/ast_security_scanner/ip_blocklist_manager/upload_validator to core/security/, clears DEC-1 root targets"
+    },
+    {
+      "pr": 2356,
+      "sha": "0a0710789fe5dcb36b1a17fe66e97c815da76e64",
+      "files": 32,
+      "scope": "Phase R3 Batch 3b-i: relocate mcp_allowlist/mcp_audit/mcp_client to core/mcp_runtime/ (avoids shadowing PyPI mcp==1.30.0), DEC-1 mcp_runtime, tiny_brain_pr_guard",
+      "ci_note": "Tier 1 failed on Enforce Semgrep invariants (pre-existing exec() at core/skill_manager.py:173 scanned due to 1-line import update); Auto-Merge (ci-pr.yml:485 if: !cancelled() with empty required_status_checks.checks) merged before tests/codeql/edge-gateway ran. Flagged to owner; PR 6 re-runs full Tier 1/2/CodeQL on top of 0a071078."
+    },
+    {
+      "pr": 2358,
+      "sha": "be1f7383dcd76eac82494e3744d24f7cb8fb7c44",
+      "files": 22,
+      "scope": "Phase R3 Batch 3b-ii: relocate mcp_policy (deduped TOOL_PROVIDER_ACTION) & mcp_policy_schema_generated to core/mcp_runtime/, update generator/parity/workflow tower filters; completes R3 (21/21 approved relocations)",
+      "ci_note": "All guards, Semgrep, and Critical Security Suite passed. Tier 1 failed on 'Verify Python runtime lock coverage (without upgrades)' (triggered because workflow tower filters changed) due to unrelated #2357 (99d38bb) adding sqlglot==27.29.0 to gateway/requirements.lock without matching gateway/requirements.txt; Auto-Merge (ci-pr.yml:485 if: !cancelled() with empty required_status_checks.checks) merged before tests/codeql/edge-gateway ran. PR 7 does not touch .github/workflows/ and re-runs full Tier 1/2/CodeQL on top of be1f7383."
+    }
+  ],
+  "regression_risk_catalog": {
+    "RISK-2328-WS": "Reverts #2328 CodeQL stack-trace fix in core/api/routes/agent_workspace.py",
+    "RISK-2328-ADMIN": "Reverts #2328 CodeQL stack-trace fixes in core/api/routes/admin_v1.py",
+    "RISK-2328-EVOL": "Reverts #2328 CodeQL stack-trace & path-containment fixes in core/api/routes/evolution.py",
+    "RISK-2337-TOWER": "Reverts #2337 taskStepUpDenial org-read auth check in github.tools.ts and test:step-up-channels in package.json",
+    "RISK-2306-BROWSER": "Reverts #2306 core.tools.browser.* canonical imports in core/api/routes/browser/__init__.py",
+    "RISK-2334-IMPORTS": "Reverts #2334 canonical imports (policy/database/agents/startup/routes) to legacy aliases or pre-move order",
+    "RISK-2334-CHATLOOP": "Overwrites 6-line core/agent_chat_loop.py sys.modules alias with pre-relocation 557L implementation",
+    "RISK-1012-RUNGUARDS": "Drops #1012 telemetry_attr_guard.py WATCH_PATHS entry in scripts/ci/run_guards.py if overwritten blindly",
+    "RISK-2301-MANUAL": "Drops #2301 public_snapshot_inventory.py entry in docs/runbooks/manual_tools.yml if overwritten blindly"
+  },
+  "surviving_branches": [
+    {"branch": "agent/2297-core-runtime-audit", "tip_sha": "0041b3aa14ef3758bd39486fb066e4bfcba3ed5f", "merge_base_sha": "fe3d1146169d11d3e775d3074cd54e7d3d6c1806", "commits": 6, "pr": 2321, "pr_state": "closed", "status": "historical_audit_reference_only", "disposition": "reference_only", "phase": "R4/R5", "counts": {"identical": 0, "new": 4, "mod_clean": 0, "div_ng": 0, "div_gen": 0}, "risk_ids": [], "note": "4 new files (+2,787L, incl. 1,526L JSON) pinned to fe3d1146."},
+    {"branch": "agent/2297-database-domain-layout", "tip_sha": "d6580b8a60910d2aa174c944ea63ce074bccde10", "merge_base_sha": "51458b2b6a56dff76b2fccc60ec03d17e4ed30d8", "commits": 99, "pr": 2305, "pr_state": "closed", "status": "absorbed_do_not_replay", "disposition": "retire_after_owner_review", "phase": "R1", "counts": {"identical": 33, "new": 0, "mod_clean": 0, "div_ng": 2, "div_gen": 2}, "risk_ids": ["RISK-2334-IMPORTS"], "note": "Absorbed via #2334 (33/37 identical; 2 non-gen diverged only miss #2334 imports)."},
+    {"branch": "agent/2297-full-job-log-pagination", "tip_sha": "35d0de950211c41828bf4536a39d4d6e94a6c73c", "merge_base_sha": "bdbc08a83a2d2b5e6c963e771d6ceaa690fccbdb", "commits": 8, "pr": 2323, "pr_state": "closed", "status": "absorbed_do_not_replay", "disposition": "retire_after_owner_review", "phase": "R1", "counts": {"identical": 3, "new": 0, "mod_clean": 0, "div_ng": 2, "div_gen": 0}, "risk_ids": ["RISK-2337-TOWER"], "note": "Absorbed via #2334 (3/5 identical; 2 non-gen diverged strictly behind #2337)."},
+    {"branch": "agent/2297-layout-integration", "tip_sha": "3daaed98cd37ef986129d8de83f1dc7ae9e52407", "merge_base_sha": "fe3d1146169d11d3e775d3074cd54e7d3d6c1806", "commits": 8, "pr": 2324, "pr_state": "closed", "status": "historical_audit_reference_only", "disposition": "reference_only", "phase": "R7", "counts": {"identical": 0, "new": 7, "mod_clean": 0, "div_ng": 0, "div_gen": 0}, "risk_ids": [], "note": "7 new files (+4,456L, incl. 2,270L+334L JSONs) pinned to fe3d1146; superseded audit."},
+    {"branch": "agent/2297-llm-input-domain", "tip_sha": "7081a0c775caed5f7b273c92e52b792e634d609e", "merge_base_sha": "51458b2b6a56dff76b2fccc60ec03d17e4ed30d8", "commits": 55, "pr": 2307, "pr_state": "closed", "status": "absorbed_with_1_line_canonical_import_gap", "disposition": "extract_1_line_then_retire", "phase": "R3/R4", "counts": {"identical": 32, "new": 0, "mod_clean": 0, "div_ng": 2, "div_gen": 2}, "risk_ids": ["RISK-2334-IMPORTS", "RISK-2334-CHATLOOP"], "note": "Absorbed via #2334 (32/36 identical); 1 canonical import gap in core/agents/runtime/agent_chat_loop.py:46 (REM-3)."},
+    {"branch": "agent/2297-phase2-contract-boundaries", "tip_sha": "9ca08c671807696c9286296658e291fbab1ffb75", "merge_base_sha": "9ca08c671807696c9286296658e291fbab1ffb75", "commits": 0, "pr": null, "pr_state": "none", "status": "empty_do_not_replay", "disposition": "retire_after_owner_review", "phase": "R1", "counts": {"identical": 0, "new": 0, "mod_clean": 0, "div_ng": 0, "div_gen": 0}, "risk_ids": [], "note": "0 commits ahead of 9ca08c67 (#2301)."},
+    {"branch": "agent/2297-runtime-contract-delivery", "tip_sha": "003d29b20400dab650c8e87b3335c5d67845f7ef", "merge_base_sha": "9ca08c671807696c9286296658e291fbab1ffb75", "commits": 9, "pr": null, "pr_state": "none", "status": "remaining_candidate_r2_r5", "disposition": "evaluate_in_r2", "phase": "R2/R5", "counts": {"identical": 0, "new": 4, "mod_clean": 3, "div_ng": 1, "div_gen": 0}, "risk_ids": ["RISK-1012-RUNGUARDS"], "note": "8 non-gen files (+313/-8); vendored policy JSONs byte-identical to public-mirror (REM-1)."},
+    {"branch": "agent/2297-tooling-config-layout", "tip_sha": "132effcde1da8b843a7626a944c1c6eb8fabcae8", "merge_base_sha": "fe3d1146169d11d3e775d3074cd54e7d3d6c1806", "commits": 7, "pr": 2322, "pr_state": "closed", "status": "historical_audit_reference_only", "disposition": "reference_only", "phase": "R6", "counts": {"identical": 0, "new": 5, "mod_clean": 0, "div_ng": 0, "div_gen": 0}, "risk_ids": [], "note": "5 new files (+6,808L, incl. 5,175L JSON) pinned to fe3d1146."},
+    {"branch": "agent/2297-url-policy-mirror-tooling", "tip_sha": "f31798952413d607e027cc53057b47db1d7e9e1c", "merge_base_sha": "3cdfa444ee0b95af378a085a5149c26fb180b11f", "commits": 5, "pr": null, "pr_state": "none", "status": "remaining_candidate_r2_r6", "disposition": "evaluate_in_r2", "phase": "R2/R6", "counts": {"identical": 0, "new": 3, "mod_clean": 0, "div_ng": 1, "div_gen": 1}, "risk_ids": ["RISK-2301-MANUAL"], "note": "4 non-gen files + stale MODULE_MAP.md (+136/-1); url_policy currently in sync 8,154B (REM-2)."},
+    {"branch": "agent/arena-2-2297-agent-mailbox-sentinel", "tip_sha": "b26c82d37bae6d3bd4ed1dc7aa49c6182fef1aae", "merge_base_sha": "f9151a2c3a4759d496f115f1432af616ef77072b", "commits": 101, "pr": 2314, "pr_state": "closed", "status": "absorbed_do_not_replay", "disposition": "retire_after_owner_review", "phase": "R1", "counts": {"identical": 53, "new": 0, "mod_clean": 0, "div_ng": 7, "div_gen": 3}, "risk_ids": ["RISK-2328-WS", "RISK-2328-ADMIN", "RISK-2328-EVOL", "RISK-2337-TOWER", "RISK-2306-BROWSER", "RISK-2334-IMPORTS"], "note": "Stacked Phase 3d absorbed via #2334; 0 new/clean files missing."},
+    {"branch": "agent/arena-2-2297-agent-supervisor", "tip_sha": "8a62ae561e79fd9043c66e153759bf0839df7597", "merge_base_sha": "f9151a2c3a4759d496f115f1432af616ef77072b", "commits": 84, "pr": 2313, "pr_state": "closed", "status": "absorbed_do_not_replay", "disposition": "retire_after_owner_review", "phase": "R1", "counts": {"identical": 42, "new": 0, "mod_clean": 0, "div_ng": 10, "div_gen": 3}, "risk_ids": ["RISK-2328-WS", "RISK-2328-ADMIN", "RISK-2328-EVOL", "RISK-2337-TOWER", "RISK-2306-BROWSER", "RISK-2334-IMPORTS"], "note": "Stacked Phase 3c absorbed via #2334; 0 new/clean files missing."},
+    {"branch": "agent/arena-2-2297-agent-tool-loop", "tip_sha": "4e63b051796bec674de34538020f7aa69658105e", "merge_base_sha": "f9151a2c3a4759d496f115f1432af616ef77072b", "commits": 113, "pr": 2315, "pr_state": "closed", "status": "absorbed_do_not_replay", "disposition": "retire_after_owner_review", "phase": "R1", "counts": {"identical": 58, "new": 0, "mod_clean": 0, "div_ng": 9, "div_gen": 3}, "risk_ids": ["RISK-2328-WS", "RISK-2328-ADMIN", "RISK-2328-EVOL", "RISK-2337-TOWER", "RISK-2306-BROWSER", "RISK-2334-IMPORTS"], "note": "Stacked Phase 3e absorbed via #2334; 0 new/clean files missing."},
+    {"branch": "agent/arena-2-2297-agent-tool-specs", "tip_sha": "32cb9919904531e815ff08f2b73164d545996145", "merge_base_sha": "f9151a2c3a4759d496f115f1432af616ef77072b", "commits": 122, "pr": 2316, "pr_state": "closed", "status": "absorbed_do_not_replay", "disposition": "retire_after_owner_review", "phase": "R1", "counts": {"identical": 63, "new": 0, "mod_clean": 0, "div_ng": 7, "div_gen": 3}, "risk_ids": ["RISK-2328-WS", "RISK-2328-ADMIN", "RISK-2328-EVOL", "RISK-2337-TOWER", "RISK-2306-BROWSER", "RISK-2334-IMPORTS"], "note": "Stacked Phase 3f absorbed via #2334; 0 new/clean files missing."},
+    {"branch": "agent/arena-2-2297-agents-runtime", "tip_sha": "ddea4e2360619fb6a34f14d3d3cb4e4e3be0a7d4", "merge_base_sha": "f9151a2c3a4759d496f115f1432af616ef77072b", "commits": 70, "pr": 2312, "pr_state": "closed", "status": "absorbed_do_not_replay", "disposition": "retire_after_owner_review", "phase": "R1", "counts": {"identical": 38, "new": 0, "mod_clean": 0, "div_ng": 7, "div_gen": 3}, "risk_ids": ["RISK-2328-WS", "RISK-2328-ADMIN", "RISK-2337-TOWER", "RISK-2306-BROWSER", "RISK-2334-IMPORTS"], "note": "Stacked Phase 3b absorbed via #2334; 0 new/clean files missing."},
+    {"branch": "agent/arena-2-2297-core-knowledge-policy-domain", "tip_sha": "164876c7e47027f8acbd02e33a2fa511b0e8b57b", "merge_base_sha": "fe3d1146169d11d3e775d3074cd54e7d3d6c1806", "commits": 49, "pr": 2310, "pr_state": "closed", "status": "absorbed_do_not_replay", "disposition": "retire_after_owner_review", "phase": "R1", "counts": {"identical": 26, "new": 0, "mod_clean": 0, "div_ng": 4, "div_gen": 3}, "risk_ids": ["RISK-2328-WS", "RISK-2337-TOWER", "RISK-2306-BROWSER"], "note": "Stacked Phase 3 absorbed via #2334; 0 new/clean files missing."},
+    {"branch": "agent/arena-2-2297-gateway-browser-runtime", "tip_sha": "d33d8fcfd934577542449b98a822535e6aaab823", "merge_base_sha": "257be23b3982f85447412612335212ea27e51bb4", "commits": 2, "pr": 2319, "pr_state": "closed", "status": "absorbed_do_not_replay", "disposition": "retire_after_owner_review", "phase": "R1", "counts": {"identical": 1, "new": 0, "mod_clean": 0, "div_ng": 0, "div_gen": 0}, "risk_ids": [], "note": "1/1 file (test_gateway_browser_runtime_contract.py) identical on main (#2334)."},
+    {"branch": "agent/arena-2-2297-mcp-infrastructure-contract", "tip_sha": "92e16ad467478d8ab3e32e6211809caefd070bad", "merge_base_sha": "b692ddaca9f9b40e29029a321392cb63074c834b", "commits": 2, "pr": 2320, "pr_state": "closed", "status": "absorbed_do_not_replay", "disposition": "retire_after_owner_review", "phase": "R1", "counts": {"identical": 1, "new": 0, "mod_clean": 0, "div_ng": 0, "div_gen": 0}, "risk_ids": [], "note": "1/1 file (test_mcp_tower_runtime_contract.py) identical on main (#2326)."},
+    {"branch": "agent/arena-2-2297-routing-capabilities", "tip_sha": "c7c1d5940db4c05cfd679cb85365c2bdff7d45b4", "merge_base_sha": "f9151a2c3a4759d496f115f1432af616ef77072b", "commits": 138, "pr": 2318, "pr_state": "closed", "status": "absorbed_do_not_replay", "disposition": "retire_after_owner_review", "phase": "R1", "counts": {"identical": 75, "new": 0, "mod_clean": 0, "div_ng": 7, "div_gen": 2}, "risk_ids": ["RISK-2328-WS", "RISK-2328-ADMIN", "RISK-2328-EVOL", "RISK-2337-TOWER", "RISK-2306-BROWSER", "RISK-2334-IMPORTS"], "note": "Stacked Phase 3g absorbed via #2334; 0 new/clean files missing."}
+  ],
+  "branch_cleanup_dec6": {
+    "completed_date": "2026-12-15",
+    "verified_after_pr": 2341,
+    "deleted_count": 13,
+    "remaining_count": 5,
+    "deleted_branches": [
+      "agent/2297-database-domain-layout",
+      "agent/2297-full-job-log-pagination",
+      "agent/2297-llm-input-domain",
+      "agent/2297-phase2-contract-boundaries",
+      "agent/arena-2-2297-agent-mailbox-sentinel",
+      "agent/arena-2-2297-agent-supervisor",
+      "agent/arena-2-2297-agent-tool-loop",
+      "agent/arena-2-2297-agent-tool-specs",
+      "agent/arena-2-2297-agents-runtime",
+      "agent/arena-2-2297-core-knowledge-policy-domain",
+      "agent/arena-2-2297-gateway-browser-runtime",
+      "agent/arena-2-2297-mcp-infrastructure-contract",
+      "agent/arena-2-2297-routing-capabilities"
+    ],
+    "remaining_reference_only": [
+      "agent/2297-core-runtime-audit",
+      "agent/2297-layout-integration",
+      "agent/2297-tooling-config-layout"
+    ],
+    "remaining_absorbed_in_2341": [
+      "agent/2297-runtime-contract-delivery",
+      "agent/2297-url-policy-mirror-tooling"
+    ]
+  },
+  "deduplicated_remaining_diffs": [
+    {
+      "id": "REM-1",
+      "source_branch": "agent/2297-runtime-contract-delivery",
+      "tip_sha": "003d29b20400dab650c8e87b3335c5d67845f7ef",
+      "phase": "R2/R5",
+      "actionable": true,
+      "approval_state": "merged_in_2341",
+      "summary": "Vendors network-policy.json (2,599B) & pii-policy.json (1,500B) into core/security/contract_data/ for isolated images, with fail-closed loader & parity guard.",
+      "files": [
+        "core/security/contract_data/network-policy.json",
+        "core/security/contract_data/pii-policy.json",
+        "core/security/contract_loader.py",
+        "scripts/ci/contract_parity_guard.py",
+        "scripts/ci/run_guards.py",
+        "tests/security/test_contract_runtime_packaging.py",
+        "tests/security/test_runtime_policy_guard.py",
+        "tests/test_network_policy_parity.py"
+      ],
+      "merge_constraint": "Preserve #1012 telemetry_attr_guard.py in scripts/ci/run_guards.py; both vendored JSONs match public-mirror/packages/contracts/ byte-for-byte."
+    },
+    {
+      "id": "REM-2",
+      "source_branch": "agent/2297-url-policy-mirror-tooling",
+      "tip_sha": "f31798952413d607e027cc53057b47db1d7e9e1c",
+      "phase": "R2/R6",
+      "actionable": true,
+      "approval_state": "merged_in_2341",
+      "summary": "Adds scripts/ops/sync_url_policy_mirror.py to check/refresh browser/url_policy.py from core/url_policy.py (currently identical, 8,154B). Maintenance docs merged into docs/architecture/MONOREPO_TRANSITION_2297.md (AGENTS.md Protocol 6).",
+      "files": [
+        "docs/architecture/MONOREPO_TRANSITION_2297.md",
+        "docs/runbooks/manual_tools.yml",
+        "scripts/ops/sync_url_policy_mirror.py",
+        "tests/ops/test_sync_url_policy_mirror.py"
+      ],
+      "merge_constraint": "Preserve #2301 public_snapshot_inventory.py in docs/runbooks/manual_tools.yml; regenerate MODULE_MAP.md. Check AGENTS.md Protocol 6 for new .md."
+    },
+    {
+      "id": "REM-3",
+      "source_branch": "agent/2297-llm-input-domain",
+      "tip_sha": "7081a0c775caed5f7b273c92e52b792e634d609e",
+      "phase": "R3/R4",
+      "actionable": true,
+      "approval_state": "merged_in_2341",
+      "summary": "1 missed canonical import line: core/agents/runtime/agent_chat_loop.py:46 imports core.prompt_handler instead of core.llm.prompt_utils (plus 2 relative imports in core/llm/llm_gateway/).",
+      "files": ["core/agents/runtime/agent_chat_loop.py"],
+      "merge_constraint": "Edit only the import line; never overwrite core/agent_chat_loop.py (6-line sys.modules alias). Functionally identical today."
+    },
+    {"id": "REF-1", "source_branch": "agent/2297-core-runtime-audit", "tip_sha": "0041b3aa14ef3758bd39486fb066e4bfcba3ed5f", "phase": "R4/R5", "actionable": false, "approval_state": "reference_only", "summary": "Closed PR #2321 audit helpers + 1,526L JSON (fe3d1146)."},
+    {"id": "REF-2", "source_branch": "agent/2297-tooling-config-layout", "tip_sha": "132effcde1da8b843a7626a944c1c6eb8fabcae8", "phase": "R6", "actionable": false, "approval_state": "reference_only", "summary": "Closed PR #2322 audit helpers + 5,175L JSON (fe3d1146)."},
+    {"id": "REF-3", "source_branch": "agent/2297-layout-integration", "tip_sha": "3daaed98cd37ef986129d8de83f1dc7ae9e52407", "phase": "R7", "actionable": false, "approval_state": "reference_only", "summary": "Closed PR #2324 superseded preflight + 2,270L/334L JSONs (fe3d1146)."}
+  ],
+  "already_relocated_map": [
+    {"legacy": "core/action_policy.py", "canonical": "core/policy/action_policy.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/agent_chat_loop.py", "canonical": "core/agents/runtime/agent_chat_loop.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 5, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/agent_factory.py", "canonical": "core/agents/runtime/agent_factory.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 3, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/agent_heartbeat.py", "canonical": "core/agents/runtime/agent_heartbeat.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/agent_mailbox.py", "canonical": "core/agents/runtime/agent_mailbox.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 1, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/agent_registry.py", "canonical": "core/agents/runtime/agent_registry.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 1, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/agent_review_workflow.py", "canonical": "core/agents/runtime/agent_review_workflow.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/agent_supervisor.py", "canonical": "core/agents/runtime/agent_supervisor.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 2, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/agent_tool_policy.py", "canonical": "core/agents/runtime/agent_tool_policy.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/agent_tool_specs.py", "canonical": "core/agents/runtime/agent_tool_specs.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 3, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/browser_compat_store.py", "canonical": "core/tools/browser/compat_store.py", "kind": "sys_modules_alias", "merged_in": "#2306", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/browser_session_catalog.py", "canonical": "core/tools/browser/session_catalog.py", "kind": "sys_modules_alias", "merged_in": "#2306", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/browser_session_manager.py", "canonical": "core/tools/browser/session_manager.py", "kind": "sys_modules_alias", "merged_in": "#2306", "importers": [1, 2, 0], "boundary": "approved", "disposition": "compatibility_shim", "prod_callers": ["browser/live_cast.py"]},
+    {"legacy": "core/browser_session_vault.py", "canonical": "core/tools/browser/session_vault.py", "kind": "sys_modules_alias", "merged_in": "#2306", "importers": [0, 2, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/capability_activation.py", "canonical": "core/routing/capability_activation.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 1, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/capability_discovery.py", "canonical": "core/routing/capability_discovery.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 1, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/capability_gateway.py", "canonical": "core/routing/capability_gateway.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 2, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/db_schema_gate.py", "canonical": "core/database/db_schema_gate.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 1, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/db_ssl.py", "canonical": "core/database/ssl_context.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/decision_engine.py", "canonical": "core/routing/decision_engine.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 4, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/effective_policy.py", "canonical": "core/policy/effective_policy.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [1, 1, 0], "boundary": "approved", "disposition": "compatibility_shim", "prod_callers": ["core/tools/browser/session_manager.py"]},
+    {"legacy": "core/execution_policy.py", "canonical": "core/policy/execution_policy.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 1, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/intent.py", "canonical": "core/llm/intent_classification.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 3, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/knowledge_base.py", "canonical": "core/knowledge/memory_vault.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 1, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/knowledge_contract.py", "canonical": "core/knowledge/contract.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 1, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/knowledge_facade.py", "canonical": "core/knowledge/facade.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 1, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/code_indexer.py", "canonical": "core/knowledge/code_indexer.py", "kind": "sys_modules_alias", "merged_in": "#2343", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/markdown_indexer.py", "canonical": "core/knowledge/markdown_indexer.py", "kind": "sys_modules_alias", "merged_in": "#2343", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/context_synthesizer.py", "canonical": "core/knowledge/context_synthesizer.py", "kind": "sys_modules_alias", "merged_in": "#2343", "importers": [0, 1, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/unified_memory.py", "canonical": "core/knowledge/unified_memory.py", "kind": "sys_modules_alias", "merged_in": "#2345", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/embeddings.py", "canonical": "core/knowledge/embeddings.py", "kind": "sys_modules_alias", "merged_in": "#2345", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim", "note": "_STOPWORDS split to core/knowledge/_embedding_stopwords.py (157 words) to stay <=450L."},
+    {"legacy": "core/intent_router.py", "canonical": "core/routing/intent_router.py", "kind": "sys_modules_alias", "merged_in": "#2348", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim", "note": "Kept distinct from intent_router_v2; shares keyword-scoring helpers."},
+    {"legacy": "core/intent_router_v2.py", "canonical": "core/routing/intent_router_v2.py", "kind": "sys_modules_alias", "merged_in": "#2348", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/ai_routing.py", "canonical": "core/routing/ai_routing.py", "kind": "sys_modules_alias", "merged_in": "#2348", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/dag_planner.py", "canonical": "core/routing/dag_planner.py", "kind": "sys_modules_alias", "merged_in": "#2348", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/task_router.py", "canonical": "core/routing/task_router.py", "kind": "sys_modules_alias", "merged_in": "#2350", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim", "note": "Models/constants split to core/routing/_task_router_models.py to stay <=450L."},
+    {"legacy": "core/multi_platform_orchestrator.py", "canonical": "core/routing/multi_platform_orchestrator.py", "kind": "sys_modules_alias", "merged_in": "#2352", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/kaggle_orchestrator.py", "canonical": "core/routing/kaggle_orchestrator.py", "kind": "sys_modules_alias", "merged_in": "#2353", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim", "note": "Kernel template split to core/routing/_kaggle_kernel_template.py to stay <=450L."},
+    {"legacy": "core/api_key_vault.py", "canonical": "core/security/api_key_vault.py", "kind": "sys_modules_alias", "merged_in": "#2355", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/ast_security_scanner.py", "canonical": "core/security/ast_security_scanner.py", "kind": "sys_modules_alias", "merged_in": "#2355", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/ip_blocklist_manager.py", "canonical": "core/security/ip_blocklist_manager.py", "kind": "sys_modules_alias", "merged_in": "#2355", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/upload_validator.py", "canonical": "core/security/upload_validator.py", "kind": "sys_modules_alias", "merged_in": "#2355", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/mcp_allowlist.py", "canonical": "core/mcp_runtime/mcp_allowlist.py", "kind": "sys_modules_alias", "merged_in": "#2356", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/mcp_audit.py", "canonical": "core/mcp_runtime/mcp_audit.py", "kind": "sys_modules_alias", "merged_in": "#2356", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/mcp_client.py", "canonical": "core/mcp_runtime/mcp_client.py", "kind": "sys_modules_alias", "merged_in": "#2356", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/mcp_policy.py", "canonical": "core/mcp_runtime/mcp_policy.py", "kind": "sys_modules_alias", "merged_in": "#2358", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim", "note": "TOOL_PROVIDER_ACTION deduplicated to read from generated snapshot."},
+    {"legacy": "core/mcp_policy_schema_generated.py", "canonical": "core/mcp_runtime/mcp_policy_schema_generated.py", "kind": "sys_modules_alias", "merged_in": "#2358", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/language_router.py", "canonical": "core/llm/language_selection.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 4, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/prompt_handler.py", "canonical": "core/llm/prompt_utils.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [2, 3, 0], "boundary": "approved", "disposition": "compatibility_shim", "prod_callers": ["core/llm/llm_gateway/__init__.py", "core/llm/llm_gateway/completion.py"]},
+    {"legacy": "core/sentinel_agent.py", "canonical": "core/agents/runtime/sentinel_agent.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 2, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/task_policy.py", "canonical": "core/policy/task_policy.py", "kind": "sys_modules_alias", "merged_in": "#2334", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/exceptions.py", "canonical": "core/errors/domain_exceptions.py", "kind": "reexport_facade", "merged_in": "#2304", "importers": [0, 3, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/failure_fingerprint.py", "canonical": "core/errors/fingerprint.py", "kind": "reexport_facade", "merged_in": "#2304", "importers": [0, 4, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/release_info.py", "canonical": "core/deployment/release_identity.py", "kind": "reexport_facade", "merged_in": "#2304", "importers": [2, 3, 0], "boundary": "approved", "disposition": "compatibility_shim", "prod_callers": ["core/api/routes/health_routes.py", "infrastructure/hf-tiny-brain-space/app.py"], "note": "tests/ci/test_deploy_selfheal_wiring.py:73 asserts 'from core.release_info import' in health_routes.py."},
+    {"legacy": "core/request_context.py", "canonical": "core/monitoring/http_request_context.py", "kind": "reexport_facade", "merged_in": "#2304", "importers": [0, 2, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/logging_config.py", "canonical": "core/monitoring/logging_config.py", "kind": "deprecated_lazy_facade", "merged_in": "pre-2297", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/_monitoring_legacy.py", "canonical": "core/monitoring/request_metrics.py", "kind": "reexport_facade", "merged_in": "pre-2297", "importers": [0, 0, 0], "boundary": "approved", "disposition": "compatibility_shim"},
+    {"legacy": "core/health_check.py", "canonical": "core/health/comprehensive_check.py", "kind": "reexport_facade", "merged_in": "pre-2297", "importers": [3, 4, 1], "boundary": "approved", "disposition": "compatibility_shim", "prod_callers": ["core/agents/internet_monitor_agent.py", "core/api/routes/admin_dashboard/endpoints_health.py", "core/tools/social/telegram_bot/admin_handlers.py"]},
+    {"legacy": "core/immune_system.py", "canonical": "core/security/ast_security_scanner.py", "kind": "reexport_facade", "merged_in": "pre-2297", "importers": [3, 3, 0], "boundary": "approved", "disposition": "compatibility_shim", "prod_callers": ["core/autonoguard_engine.py", "core/orchestration/swarm_agent_roles.py", "core/self_evolution/self_evolution_agent.py"]},
+    {"legacy": "core/rules_mutator.py", "canonical": "core/security/ip_blocklist_manager.py", "kind": "reexport_facade", "merged_in": "pre-2297", "importers": [1, 2, 0], "boundary": "approved", "disposition": "compatibility_shim", "prod_callers": ["core/security/protection/honeypot.py"]},
+    {"legacy": "core/app.py", "canonical": "core/app_builder.py", "kind": "asgi_entrypoint_facade", "merged_in": "pre-2297", "importers": [3, 38, 1], "boundary": "approved", "disposition": "retain", "prod_callers": ["core/api/routes/commandcenter/__init__.py", "core/main.py", "core/maintenance_pipeline.py"]},
+    {"legacy": "core/worker.py", "canonical": "core/worker_service.py", "kind": "asgi_entrypoint_facade", "merged_in": "pre-2297", "importers": [0, 0, 0], "boundary": "approved", "disposition": "retain"},
+    {"legacy": "evals/golden/", "canonical": "tooling/evals/golden/", "kind": "directory_relocation", "merged_in": "#2308", "importers": [0, 0, 0], "boundary": "approved", "disposition": "canonicalize", "legacy_removed": true, "note": "Contains fixtures.json, run_eval.py, suite.json; top-level tooling/ flagged by boundary guard."}
+  ],
+  "remaining_candidate_dispositions": [
+    {
+      "id": "cluster-knowledge-indexing",
+      "phase": "R3",
+      "owner_role": "Knowledge domain; security reviewer",
+      "proposed_target": "core/knowledge/",
+      "disposition": "canonicalize",
+      "approval_state": "completed_r3_1_pending_r4_shim_retirement",
+      "note": "core/knowledge/ approved (0 Layer-1/2 violations). 1a (#2343) moved 3 modules; 1b moved unified_memory + embeddings (_STOPWORDS -> _embedding_stopwords.py). memory_manager.py reclassified as RAM guard. Shims stay until DEC-4 window ends.",
+      "completed_in_r3_1a": [
+        "core/code_indexer.py",
+        "core/markdown_indexer.py",
+        "core/context_synthesizer.py"
+      ],
+      "completed_in_r3_1b": [
+        "core/unified_memory.py",
+        "core/embeddings.py"
+      ],
+      "reclassified_out_of_cluster": {
+        "core/memory_manager.py": "FreeTierMemoryManager (Render 512MB psutil/gc RAM guard, false friend of long_term_memory.MemoryManager); leave in place for monitoring/health review or R4."
+      },
+      "candidates": {}
+    },
+    {
+      "id": "cluster-routing-orchestration",
+      "phase": "R3",
+      "owner_role": "Routing & orchestration domain",
+      "proposed_target": "core/routing/ (or orchestration domain)",
+      "disposition": "canonicalize",
+      "approval_state": "completed_r3_2",
+      "note": "Do not merge intent_router vs intent_router_v2; core/routing/ approved in DEC-1 (0 Layer-1/2 violations). All 7 modules relocated across R3-2a (#2348), R3-2b (#2350), R3-2c-i (#2352), and R3-2c-ii (PR 3b).",
+      "completed_in_r3_2a": ["core/intent_router.py", "core/intent_router_v2.py", "core/ai_routing.py", "core/dag_planner.py"],
+      "completed_in_r3_2b": ["core/task_router.py"],
+      "completed_in_r3_2c_i": ["core/multi_platform_orchestrator.py"],
+      "completed_in_r3_2c_ii": ["core/kaggle_orchestrator.py"],
+      "candidates": {}
+    },
+    {
+      "id": "cluster-security-mcp",
+      "phase": "R3",
+      "owner_role": "Security & MCP owners (mandatory security review)",
+      "proposed_target": "core/security/ and core/mcp_runtime/",
+      "disposition": "canonicalize",
+      "approval_state": "completed_r3_3",
+      "note": "core/mcp_runtime/ used instead of core/mcp/ to avoid shadowing PyPI mcp==1.30.0 (core/Dockerfile sets WORKDIR=/app to core/). All 9 approved modules relocated: 4 security (#2355), 3 MCP runtime (#2356), 2 MCP policy/schema (R3-3b-ii, PR 6). 4 bootstrap/stub modules deferred at root due to eager core.security.__init__.",
+      "completed_in_r3_3a": ["core/api_key_vault.py", "core/ast_security_scanner.py", "core/ip_blocklist_manager.py", "core/upload_validator.py"],
+      "completed_in_r3_3b_i": ["core/mcp_allowlist.py", "core/mcp_audit.py", "core/mcp_client.py"],
+      "completed_in_r3_3b_ii": ["core/mcp_policy.py", "core/mcp_policy_schema_generated.py"],
+      "candidates": {
+        "core/firebase_auth.py": [0, 0, 0, 0],
+        "core/secret_policy.py": [2, 1, 0, 0],
+        "core/secret_utils.py": [14, 0, 0, 0],
+        "core/url_policy.py": [5, 1, 0, 0]
+      }
+    },
+    {
+      "id": "shared-runtime-primitives",
+      "phase": "R4",
+      "owner_role": "Core platform maintainers",
+      "proposed_target": "retain root facades; organize internals behind stable boundary only if justified",
+      "disposition": "retain",
+      "approval_state": "approved_policy_pending_r4_audit",
+      "note": "core.config has 231 prod importers (219 absolute + 12 unique files via relative imports); do not force-move.",
+      "candidates": {
+        "core/config.py": [231, 72, 6, 12],
+        "core/config_registry.py": [0, 0, 0, 0],
+        "core/db.py": [4, 4, 0, 0],
+        "core/http_client.py": [13, 1, 0, 0],
+        "core/feature_flags.py": [3, 5, 1, 0],
+        "core/feature_flag_service.py": [1, 1, 0, 0],
+        "core/connection_registry.py": [3, 1, 0, 0],
+        "core/degraded_mode.py": [18, 3, 0, 1],
+        "core/service_container.py": [8, 2, 0, 1],
+        "core/service_registry.py": [1, 2, 0, 0],
+        "core/bg_tasks.py": [7, 0, 0, 0],
+        "core/state_store.py": [6, 1, 0, 0],
+        "core/rate_limit.py": [1, 2, 0, 1],
+        "core/provider_rate_limiter.py": [3, 1, 0, 0],
+        "core/cost_guard.py": [5, 4, 0, 1]
+      }
+    },
+    {
+      "id": "boot-lifecycle-entrypoints",
+      "phase": "R4/R5",
+      "owner_role": "Core runtime & deployment maintainers",
+      "proposed_target": "retain root entrypoints (no physical move without R5 approval)",
+      "disposition": "retain",
+      "approval_state": "not_approved",
+      "candidates": {
+        "core/main.py": [0, 0, 0, 1],
+        "core/app.py": [3, 38, 1, 1],
+        "core/app_builder.py": [1, 6, 0, 0],
+        "core/lifespan.py": [1, 1, 0, 3],
+        "core/shutdown.py": [1, 0, 0, 1],
+        "core/worker.py": [0, 0, 0, 0],
+        "core/worker_service.py": [1, 1, 0, 0],
+        "core/startup_validator.py": [1, 2, 0, 0]
+      }
+    },
+    {"id": "runtime-core", "phase": "R5", "current": "core/", "owner_role": "Core service; security reviewer", "proposed_target": "services/core/ (optional)", "disposition": "defer", "approval_state": "hold_pending_docker_render_proof", "evidence": ["core/Dockerfile", "core/main.py", "core/worker_service.py", "core/services/brain/main.py"], "note": "Not declared in render.yaml; Dockerfile copies context to /app and /opt/core (PYTHONPATH=/opt)."},
+    {"id": "runtime-gateway", "phase": "R5", "current": "gateway/", "owner_role": "Gateway service; security reviewer", "proposed_target": "services/gateway/ (optional)", "disposition": "defer", "approval_state": "hold_pending_docker_render_proof", "evidence": ["gateway/Dockerfile", "gateway/service/app.py", "render.yaml"], "note": "Render supremeai-api; repo-root Docker context copying core/, gateway/, gateway/config/, scripts/runtime/infisical_bootstrap.py."},
+    {"id": "runtime-browser", "phase": "R5", "current": "browser/", "owner_role": "Browser service; security reviewer", "proposed_target": "services/browser/ (optional)", "disposition": "defer", "approval_state": "hold_pending_docker_render_proof", "evidence": ["browser/Dockerfile", "browser/main.py", "render.yaml"], "note": "Render supremeai-browser; isolated context 'browser' copying flat *.py. browser/live_cast.py:98 guards core.browser_session_manager import with try/except."},
+    {"id": "runtime-mcp-tower", "phase": "R5", "current": "infrastructure/mcp-control-plane/", "owner_role": "Tower control-plane; security reviewer", "proposed_target": "services/mcp-tower/ (optional)", "disposition": "defer", "approval_state": "hold_pending_docker_render_proof", "evidence": ["infrastructure/mcp-control-plane/package.json", "render.yaml"], "note": "Render supremeai-mcp-tower-live; buildCommand copies ../../docs/generated/architecture_gap_map.json, ../../scripts/ops/architecture_gap_baseline.json, ../../graph.json; startCommand invokes ../../scripts/runtime/infisical_bootstrap.py."},
+    {"id": "contracts-api-schemas", "phase": "R2", "current": "api-schemas/", "owner_role": "Contract producers & consumers", "proposed_target": "packages/contracts/ (or retain api-schemas/)", "disposition": "retain", "approval_state": "retain_root_rem1_rem2_accepted", "evidence": ["api-schemas/gateway.openapi.yaml", "api-schemas/generated/gateway_models.py", "scripts/ci/contract_parity_guard.py"], "note": "26 tracked files (1 gateway.openapi.yaml, 15 *.schema.json, 5 fixtures, 3 hoppscotch, 2 generated). DEC-2 accepted REM-1 & REM-2; packages/contracts/ move remains not_approved."},
+    {"id": "tooling-and-config", "phase": "R6", "current": "scripts/", "owner_role": "CI/governance & ops maintainers", "proposed_target": "tooling/ci/, tooling/ops/ (optional); keep .github/ at root", "disposition": "defer", "approval_state": "not_approved", "evidence": ["scripts/ci/run_all_guards.py", "scripts/ops/_INDEX.md", "scripts/runtime/infisical_bootstrap.py", "config/service_registry.yaml"], "note": "485 tracked files. Preserve trusted-base guard loading, executable bits, and relative callers."}
+  ],
+  "generated_artifacts_inventory": [
+    {"artifact": "AGENTS.md", "source_of_truth": ".github/constitution/rules.yml", "generator": "scripts/ci/generate_agents_md.py", "owner_role": "Governance / CI"},
+    {"artifact": "docs/architecture/MODULE_MAP.md", "source_of_truth": "core/", "generator": "scripts/ci/module_layout_guard.py", "owner_role": "CI / Architecture"},
+    {"artifact": "config/ci/module_layout_baseline.json", "source_of_truth": "core/", "generator": "scripts/ci/module_layout_guard.py", "owner_role": "CI / Architecture"},
+    {"artifact": "config/ci/import_namespaces_baseline.json", "source_of_truth": "core/", "generator": "scripts/ci/import_namespace_guard.py", "owner_role": "CI / Architecture"},
+    {"artifact": "scripts/ops/_INDEX.md", "source_of_truth": "scripts/", "generator": "scripts/ops/generate_script_index.py", "owner_role": "Ops / CI"},
+    {"artifact": "core/mcp_runtime/mcp_policy_schema_generated.py", "source_of_truth": "core/config/mcp_policy_schema.json", "generator": "scripts/ci/generate_mcp_policy.py", "owner_role": "Security / MCP", "legacy_shim": "core/mcp_policy_schema_generated.py"},
+    {"artifact": "infrastructure/mcp-control-plane/src/policy/policy.schema.generated.ts", "source_of_truth": "core/config/mcp_policy_schema.json", "generator": "scripts/ci/generate_mcp_policy.py", "owner_role": "Security / MCP Tower"},
+    {"artifact": "api-schemas/generated/gateway_models.py", "source_of_truth": "api-schemas/gateway.openapi.yaml", "generator": "scripts/ci/contract_codegen_guard.py", "owner_role": "Gateway / Contracts"},
+    {"artifact": "api-schemas/generated/public_endpoints.json", "source_of_truth": "config/service_registry.yaml", "generator": "scripts/ci/sync_deployment_config.py", "owner_role": "Ops / Deploy"},
+    {"artifact": "api-schemas/hoppscotch/gateway.openapi.json", "source_of_truth": "api-schemas/gateway.openapi.yaml", "generator": "scripts/ci/hoppscotch_parity_guard.py", "owner_role": "Gateway / Contracts"},
+    {"artifact": "docs/generated/LABEL_POLICY.md", "source_of_truth": "config/labels.yml", "generator": "scripts/ci/generate_label_policy.py", "owner_role": "CI / Governance"},
+    {"artifact": "docs/generated/architecture_gap_map.json", "source_of_truth": "core/", "generator": "scripts/ci/architecture_gap_guardian.py", "owner_role": "Architecture / CI"},
+    {"artifact": "docs/generated/domain_dependency_graph.json", "source_of_truth": "core/", "generator": "scripts/ci/generate_domain_dependency_graph.py", "owner_role": "Architecture / CI"},
+    {"artifact": "docs/generated/module_capability_matrix.json", "source_of_truth": "core/", "generator": "scripts/ci/generate_module_capability_matrix.py", "owner_role": "Architecture / CI"}
+  ],
+  "boundary_guard_findings": {
+    "flagged_relocated_surfaces": [],
+    "flagged_root_targets": [],
+    "clean_relocated_surfaces": ["core/agents/runtime/", "core/database/", "core/deployment/", "core/errors/", "core/health/", "core/knowledge/", "core/llm/", "core/mcp_runtime/", "core/monitoring/", "core/policy/", "core/routing/", "core/security/", "core/tools/browser/", "tooling/"],
+    "note": "DEC-1 complete (R3/R6): all 7 former flagged directories plus core/mcp_runtime/ verified at 0 Layer-1/2 violations (only SURFACE flags prior to allowlisting) and added to boundary_sanitization_guard.py. Both former flagged root targets moved into core/security/ in #2355."
+  },
+  "baseline_checks": {
+    "environment": {
+      "python": "3.11.2",
+      "repo_python_version": "3.12",
+      "docker": false,
+      "ci_equivalent": false,
+      "note": "Minimal /tmp/r1-venv (pytest 9.2.0, PyYAML); app lock dependencies not installed."
+    },
+    "github_actions_main_4e8e62d": {
+      "total": 40,
+      "success": 13,
+      "failure": 1,
+      "skipped": 26,
+      "failed_job": "Tier 1: Scoped governance & contracts (152908043633)",
+      "failed_step": "Architecture + config + wiring guard roster (fast lane)",
+      "annotations": [
+        "check_config_control_plane.py --check: unclassified security-sensitive ENV refs MCP_STEPUP_TELEGRAM_BOT_TOKEN, MCP_STEPUP_WHATSAPP_TOKEN",
+        "line_budget_guard.py --self-test: infrastructure/mcp-control-plane/src/http_server.ts 813L > 806L"
+      ]
+    },
+    "local_results": [
+      {"cmd": "python3 scripts/ci/module_layout_guard.py --check", "rc": 0, "status": "pass", "detail": "flat 138, duplicate 125, sys.path 149"},
+      {"cmd": "python3 scripts/ci/import_namespace_guard.py --check", "rc": 0, "status": "pass", "detail": "502 files, 1,108 short-name sibling imports (14 names), 191 swallowing try-blocks"},
+      {"cmd": "python3 scripts/ci/contract_parity_guard.py --check", "rc": 0, "status": "pass", "detail": "0 byte-drift, valid AST, strict LF"},
+      {"cmd": "python3 scripts/ci/contract_parity_guard.py --self-test", "rc": 0, "status": "pass", "detail": "3/3"},
+      {"cmd": "python3 scripts/ci/public_surface_guard.py --manifest scripts/ci/public_surface_manifest.txt", "rc": 0, "status": "pass", "detail": "PASS"},
+      {"cmd": "python scripts/ci/generate_agents_md.py --check", "rc": 0, "status": "pass", "detail": "byte-identical with rules.yml"},
+      {"cmd": "python scripts/ci/generate_mcp_policy.py --check", "rc": 0, "status": "pass", "detail": "schema hash 2afc53b349f85474"},
+      {"cmd": "python scripts/ci/hoppscotch_parity_guard.py --check", "rc": 0, "status": "pass", "detail": "PASS"},
+      {"cmd": "python scripts/ci/sync_deployment_config.py --check", "rc": 0, "status": "pass", "detail": "PASS"},
+      {"cmd": "python scripts/ci/generate_label_policy.py --check", "rc": 0, "status": "pass", "detail": "PASS"},
+      {"cmd": "python scripts/ci/workflow_validity_guard.py --check", "rc": 0, "status": "pass", "detail": "34 workflow/action files"},
+      {"cmd": "python scripts/ci/run_all_guards.py --fast --early only --jobs 4", "rc": 0, "status": "pass", "detail": "4/4 early guards"},
+      {"cmd": "pytest -q --noconftest -o filterwarnings= tests/ci/test_reorg_ownership_manifest.py tests/ci/test_gateway_browser_runtime_contract.py tests/ci/test_mcp_tower_runtime_contract.py tests/ci/test_feature_catalog_links.py", "rc": 0, "status": "pass", "detail": "17 passed"},
+      {"cmd": "python3 scripts/ci/contract_codegen_guard.py --check", "rc": 0, "status": "honest_skip", "detail": "datamodel-codegen not on PATH"},
+      {"cmd": "pytest --noconftest --continue-on-collection-errors tests/ops/test_*relocation*.py", "rc": 1, "status": "env_blocked", "detail": "39 passed, 33 failed, 2 skipped, 1 collection error; all failures/errors ModuleNotFoundError (pydantic, cryptography, fastapi); 0 AssertionErrors"},
+      {"cmd": "python3 scripts/ci/docs_link_integrity_guard.py --check", "rc": 1, "status": "preexisting_fail", "detail": "docs/MASTER_SIMPLIFICATION_PLAN.md -> ../core/brain/performance_aware_router.py (missing-file)"},
+      {"cmd": "python scripts/ci/check_config_control_plane.py --check", "rc": 0, "status": "pass", "detail": "fixed on main by #2339 (8014a27b); re-verified at eef8b703 (446 canonical keys, 10 aliases, 956 refs)"},
+      {"cmd": "python scripts/ci/line_budget_guard.py --self-test", "rc": 0, "status": "pass", "detail": "fixed on main by #2339 (8014a27b); re-verified at eef8b703 (9 budgeted files within limits)"}
+    ]
+  },
+  "owner_decisions_required": [
+    {"id": "DEC-1", "gates": "R3/R6", "topic": "Boundary surface review for flagged relocated dirs (core/errors, core/deployment, core/health, core/knowledge, core/policy, core/routing, tooling/) + 2 root targets", "status": "completed_r3_r6", "decided_by": "owner", "decided_date": "2026-12-15", "decision": "All 7 flagged directories (core/{deployment,errors,health,knowledge,policy,routing}/, tooling/) plus core/mcp_runtime/ verified at 0 Layer-1/2 violations and added to boundary_sanitization_guard.py. Both former flagged root targets relocated into core/security/ (#2355)."},
+    {"id": "DEC-2", "gates": "R2", "topic": "Keep api-schemas/ at root vs packages/contracts/, and accept/reject REM-1 & REM-2", "status": "approved_for_r2", "decided_by": "owner", "decided_date": "2026-12-15", "decision": "Accepted REM-1 (vendored network-policy.json & pii-policy.json) and REM-2 (sync_url_policy_mirror.py); api-schemas/ remains retained at root (packages/contracts/ move not approved)."},
+    {"id": "DEC-3", "gates": "R3", "topic": "Owner & destination for knowledge/indexing, routing/orchestration, and (after security review) security/MCP clusters", "status": "approved_for_r3", "decided_by": "owner", "decided_date": "2026-12-15", "decision": "Approved owner/destination for knowledge/indexing, routing/orchestration, and security/MCP (execute in separate atomic R3 batches after DEC-1 boundary review and explicit security review for security/MCP)."},
+    {"id": "DEC-4", "gates": "R4", "topic": "Support window & retirement policy for sys.modules aliases + 9 non-entrypoint facades; retain policy for core.config/core.db", "status": "approved_window_pinned", "decided_by": "owner", "decided_date": "2026-12-15", "support_window_days": 30, "support_window_release_cycles": 2, "support_window_start": "2026-12-15", "support_window_end": "2027-01-14", "decision": "Phased removal after 30 days (2026-12-15 to 2027-01-14) or 2 release cycles, whichever is later (core.config/core.db/ASGI entrypoints remain retained)."},
+    {"id": "DEC-5", "gates": "R5", "topic": "Approve or decline physical moves into services/ (HOLD until owner approval + Docker/Render proof)", "status": "hold", "decided_by": "owner", "decided_date": "2026-12-15", "decision": "Physical move into services/ stays on HOLD without Docker/Render build and runtime proof."},
+    {"id": "DEC-6", "gates": "R1-cleanup", "topic": "Approve deleting 13 absorbed/empty agent/*2297* branches (after extracting REM-3)", "status": "completed", "decided_by": "owner", "decided_date": "2026-12-15", "completed_date": "2026-12-15", "decision": "All 13 approved absorbed/empty agent/*2297* branches verified deleted on origin after PR #2341 (9b9757d7). 5 remain: 3 reference_only + 2 absorbed in #2341 (see branch_cleanup_dec6)."}
+  ],
+  "per_batch_rollback": [
+    {"batch": "R1 (this PR)", "rollback": "git revert PR commit; docs/config/test-only, zero runtime, schema, or manifest-approval changes."},
+    {"batch": "R2-A (REM-1)", "rollback": "Revert PR unit: drop core/security/contract_data/, restore contract_loader.py, contract_parity_guard.py, run_guards.py, and tests."},
+    {"batch": "R2-B (REM-2)", "rollback": "Revert PR unit: drop sync script/test/doc, restore manual_tools.yml, regenerate MODULE_MAP.md."},
+    {"batch": "R3 (domain batch)", "rollback": "Revert entire batch commit (canonical modules, shims, updated callers, tests, regenerated map/baseline)."},
+    {"batch": "R4 (shim cleanup)", "rollback": "Restore shim module & caller imports; never remove inside support window without pickle/dynamic consumer checks."},
+    {"batch": "R5 (runtime move)", "rollback": "Revert code + Dockerfile/context + render.yaml + workflow watchers together; redeploy previous immutable image."},
+    {"batch": "R6 (tooling move)", "rollback": "Revert script path, CLI wrappers, workflow refs, and executable modes; never weaken trusted-base guards."}
+  ],
+  "r4_compatibility_lifecycle": {
+    "support_window_start": "2026-12-15",
+    "support_window_end": "2027-01-14",
+    "support_window_release_cycles": 2,
+    "shims_deleted": 0,
+    "sys_modules_aliases_total": 51,
+    "sys_modules_aliases_prod_importers": 0,
+    "dynamic_import_module_hits_on_r3_aliases": 0,
+    "non_entrypoint_facades_migrated": [
+      "core/health_check.py",
+      "core/immune_system.py",
+      "core/rules_mutator.py"
+    ],
+    "non_entrypoint_facades_pinned": [
+      {
+        "legacy": "core/release_info.py",
+        "callers": [
+          "core/api/routes/health_routes.py",
+          "infrastructure/hf-tiny-brain-space/app.py"
+        ],
+        "reason": "tests/ci/test_deploy_selfheal_wiring.py:73 asserts 'from core.release_info import' in health_routes.py; hf-tiny-brain-space is a standalone deployment."
+      }
+    ],
+    "pre_r3_aliases_migrated_in_r4": [
+      "core/prompt_handler.py",
+      "core/browser_session_manager.py",
+      "core/effective_policy.py"
+    ]
+  },
+  "r5_runtime_matrix": {
+    "status": "hold_audit_and_contract_tests_only",
+    "services_dir_created": false,
+    "docker_available": false,
+    "runtimes": [
+      {"name": "core", "path": "core/", "render_service": null, "dockerfile": "core/Dockerfile", "context": "core (unverified in render.yaml)", "entrypoint": "python main.py", "health": "/health/live", "contract_test": "tests/ops/test_reorg_2297_r4_r6_contracts.py"},
+      {"name": "gateway", "path": "gateway/", "render_service": "supremeai-api", "dockerfile": "gateway/Dockerfile", "context": ".", "entrypoint": "gateway.service.app:app", "health": "/healthz", "contract_test": "tests/ci/test_gateway_browser_runtime_contract.py"},
+      {"name": "browser", "path": "browser/", "render_service": "supremeai-browser", "dockerfile": "browser/Dockerfile", "context": "browser", "entrypoint": "uvicorn main:app", "health": "/health", "contract_test": "tests/ci/test_gateway_browser_runtime_contract.py"},
+      {"name": "mcp-tower", "path": "infrastructure/mcp-control-plane/", "render_service": "supremeai-mcp-tower-live", "root_dir": "infrastructure/mcp-control-plane", "entrypoint": "npm run start (via ../../scripts/runtime/infisical_bootstrap.py)", "health": "/health", "contract_test": "tests/ops/test_reorg_2297_r4_r6_contracts.py"}
+    ]
+  },
+  "r6_tooling_config_audit": {
+    "scripts_to_tooling_move": "not_approved",
+    "github_root_preserved": true,
+    "tooling_surface_approved": true,
+    "executable_files_under_scripts": 87,
+    "scheduled_workflows": ["codeql-weekly.yml", "db-backup.yml", "ops-maintenance.yml", "security-scan.yml", "unified-pipeline.yml"],
+    "preexisting_index_drift_note": "scripts/ops/generate_script_index.py --check reported STALE on main before #2297 R3-2..R8 edits; not auto-regenerated to avoid mixing unrelated diff."
+  },
+  "r8_closeout": {
+    "delivery_split": "8 atomic PRs on single branch arena/7eff578b-supremeai (PR 3 split into 3a/3b to stay < 100,000 chars per rules.yml)",
+    "mcp_tower_tool_in_sandbox": false,
+    "available_tools": ["git", "gh", "supabase"],
+    "phase_outcomes": {
+      "R1": "done (#2340)",
+      "R2": "done (#2341)",
+      "R3_batch_1": "done (#2343, #2345; 5/5 -> core/knowledge/)",
+      "R3_batch_2": "done (#2348, #2350, #2352, #2353; 7/7 -> core/routing/)",
+      "R3_batch_3": "partial_done (#2355, #2356, #2358; 9/13 moved: 4 core/security/, 5 core/mcp_runtime/; 4 retained/deferred at root)",
+      "R4": "done_in_pr7 (audit + remaining caller migration; 0/51 sys.modules aliases have prod callers; 0 shims deleted inside DEC-4 window)",
+      "R5": "hold_per_dec5 (audit + contract test only; no Docker/Render proof)",
+      "R6": "done_in_pr7 (DEC-1 complete + audit; scripts/ move not_approved)",
+      "R7": "done_across_atomic_prs (local + CI checks; see ci_notes on #2356 and #2358)",
+      "R8": "done_in_pr7 (closeout record + rollback + external follow-up list)"
+    },
+    "remaining_external_items": [
+      "Fix CI safety gap (unrelated to #2297): restore required_status_checks on main (currently empty checks: []) and gate .github/workflows/ci-pr.yml:485 auto-merge on needs.*.result == 'success' instead of !cancelled() (allowed #2356 and #2358 to merge despite Tier 1 failures).",
+      "Fix unrelated #2357 (99d38bb) lock drift: sqlglot==27.29.0 added to gateway/requirements.lock without matching gateway/requirements.txt, breaking 'Verify Python runtime lock coverage (without upgrades)' whenever workflow files change.",
+      "Review pre-existing exec() at core/skill_manager.py:173 (triggers semgrep supremeai-no-raw-eval whenever the file is touched; hit in #2356).",
+      "Delete 2 #2341-absorbed agent/*2297* branches (runtime-contract-delivery, url-policy-mirror-tooling) upon explicit owner approval.",
+      "Decouple core/security/__init__.py from eager fastapi/core.config imports before relocating secret_utils, secret_policy, and url_policy.",
+      "Decide owner deletion of 0-caller core/firebase_auth.py stub.",
+      "Retire 51 sys.modules aliases and non-entrypoint facades after 2027-01-14 or 2 release cycles (DEC-4).",
+      "Obtain Docker/Render proof before lifting DEC-5 HOLD on services/.",
+      "Update legacy backend/ path lines in .github/CODEOWNERS if desired."
+    ]
+  }
+}

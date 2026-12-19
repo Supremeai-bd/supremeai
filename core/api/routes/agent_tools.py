@@ -25,9 +25,9 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from api.deps import get_current_user_token
-from core.agent_chat_loop import DEFAULT_MAX_STEPS, HARD_MAX_STEPS, AgentChatLoop
-from core.agent_tool_policy import tenant_tool_view
-from core.agent_tool_specs import SPECS_BY_NAME
+from core.agents.runtime.agent_chat_loop import DEFAULT_MAX_STEPS, HARD_MAX_STEPS, AgentChatLoop
+from core.agents.runtime.agent_tool_policy import tenant_tool_view
+from core.agents.runtime.agent_tool_specs import SPECS_BY_NAME
 from core.monitoring.logging_config import logger
 from core.tool_loop import agent_tools_enabled, execute_tool_decision
 

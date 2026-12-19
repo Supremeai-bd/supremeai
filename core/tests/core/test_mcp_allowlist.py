@@ -1,4 +1,4 @@
-from core.mcp_allowlist import MCPAllowlist, get_mcp_servers
+from core.mcp_runtime.mcp_allowlist import MCPAllowlist, get_mcp_servers
 
 
 def test_get_mcp_servers_shape():

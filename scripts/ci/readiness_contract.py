@@ -2,7 +2,7 @@
 """Readiness contract guard — verifies readiness probe and schema requirements.
 
 Enforces:
-1. REQUIRED_TABLES registry in core/db_schema_gate.py contains automation_executions,
+1. REQUIRED_TABLES registry in core/database/db_schema_gate.py contains automation_executions,
    ai_memory, and task_checkpoints.
 2. Readiness route exists in core/api/routes/health_routes.py.
 3. No secret values are printed or exposed.
@@ -29,7 +29,7 @@ def main() -> int:
     errors = []
 
     # 1. Check db_schema_gate
-    gate_path = REPO_ROOT / "core" / "db_schema_gate.py"
+    gate_path = REPO_ROOT / "core" / "database" / "db_schema_gate.py"
     if not gate_path.is_file():
         errors.append(f"Missing schema gate: {gate_path}")
     else:

@@ -28,6 +28,7 @@ export interface AuthoritativeServiceTarget {
   repo: string;
   branch: string;
   watchPaths?: string[];
+  excludePaths?: string[];
   source?: "env" | "registry" | "default";
 }
 
@@ -76,7 +77,8 @@ export const CANONICAL_TOPOLOGY_DEFAULTS: Record<string, AuthoritativeServiceTar
     releasePath: "/release",
     repo: "Supremeai-bd/supremeai",
     branch: "main",
-    watchPaths: ["gateway/**", "config/routing_policy*", "render.yaml", "scripts/lib/**"],
+    watchPaths: ["gateway/**", "render.yaml", "scripts/runtime/infisical_bootstrap.py"],
+    excludePaths: ["gateway/tests/**", "scripts/lib/render_client.py"],
     source: "default",
   },
   core: {
@@ -136,7 +138,13 @@ export const CANONICAL_TOPOLOGY_DEFAULTS: Record<string, AuthoritativeServiceTar
     releasePath: "/release",
     repo: "Supremeai-bd/supremeai",
     branch: "main",
-    watchPaths: ["infrastructure/mcp-control-plane/**", "core/mcp_adapters/**", "mcp.json", "scripts/runtime/**", "render.yaml"],
+    watchPaths: ["infrastructure/mcp-control-plane/**", "scripts/runtime/infisical_bootstrap.py", "render.yaml"],
+    excludePaths: [
+      "infrastructure/mcp-control-plane/test_*.ts",
+      "infrastructure/mcp-control-plane/test/**",
+      "infrastructure/mcp-control-plane/*.md",
+      "infrastructure/mcp-control-plane/**/*.md",
+    ],
     source: "default",
   },
   brain: {
@@ -297,6 +305,7 @@ export function loadAuthoritativeServices(): Record<string, AuthoritativeService
           repo: currentBlock.source_repo || defaultTarget?.repo || "Supremeai-bd/supremeai",
           branch: currentBlock.branch || defaultTarget?.branch || "main",
           watchPaths: currentLists.watch_paths || defaultTarget?.watchPaths || [],
+          excludePaths: currentLists.exclude_paths || defaultTarget?.excludePaths || [],
           source,
         };
       }

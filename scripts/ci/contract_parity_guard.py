@@ -118,6 +118,27 @@ def check_openapi_schema(path: Path) -> list[str]:
     return errs
 
 
+RUNTIME_POLICY_FILES = ("network-policy.json", "pii-policy.json")
+
+
+def check_runtime_policy_copies(repo_root: Path) -> list[str]:
+    """Fail on missing or byte-drifted policy copies used by isolated images."""
+    # বাংলা মন্তব্য (#2297 DEC-2): vendored policy ফাইলগুলো canonical উৎসের সঙ্গে বাইট-সমান থাকতে হবে।
+    errors: list[str] = []
+    source = repo_root / "public-mirror" / "packages" / "contracts"
+    runtime = repo_root / "core" / "security" / "contract_data"
+    for name in RUNTIME_POLICY_FILES:
+        try:
+            canonical = (source / name).read_bytes()
+            vendored = (runtime / name).read_bytes()
+        except OSError as exc:
+            errors.append(f"Runtime policy copy unavailable: {name}: {exc}")
+            continue
+        if canonical != vendored:
+            errors.append(f"Runtime policy copy differs from canonical contract: {name}")
+    return errors
+
+
 def run_contract_check(repo_root: Path) -> tuple[int, list[str]]:
     """Execute complete contract parity check across all mirrored surfaces."""
     all_errs: list[str] = []
@@ -134,6 +155,9 @@ def run_contract_check(repo_root: Path) -> tuple[int, list[str]]:
     # 3. Check OpenAPI Schema
     gw_schema = repo_root / "api-schemas/gateway.openapi.yaml"
     all_errs.extend(check_openapi_schema(gw_schema))
+
+    # 4. Runtime-vendored policy bytes must remain identical to canonical.
+    all_errs.extend(check_runtime_policy_copies(repo_root))
 
     return len(all_errs), all_errs
 

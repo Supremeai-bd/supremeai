@@ -174,15 +174,7 @@ def test_allowlisted_reviewer_releases_someone_elses_pr():
     assert oa.approved(REPO, 5, "paykaribazaronline", api=api, waker=lambda r: True)["released"] is True
 
 
-def test_approval_workflow_runs_main_script_only_for_held_prs():
-    wf = yaml.safe_load((ROOT / ".github/workflows/pr-queue-controller.yml").read_text(encoding="utf-8"))
-    assert "pull_request_review" in wf[True]
-    job = wf["jobs"]["release-owner-hold"]
-    assert "github.event.review.state == 'approved'" in job["if"]
-    assert "hold:owner-review" in job["if"]
-    assert "environment" not in job
-    assert job["steps"][0]["with"]["ref"] == "main"
-    assert not any("gh pr merge" in step.get("run", "") for step in job["steps"])
+# বাংলা (simplification ২০২৬-১২-১৬): অবসর — pr-queue-events/controller.yml মুছে গেছে; PR CI এখন ci-pr.yml।
 
 
 # বাংলা: PR আসামাত্র (full CI-র আগে) admin precheck — landing guard-এর একই SSOT।
@@ -332,16 +324,14 @@ def test_precheck_cli_failure_blocks_instead_of_releasing_hold(monkeypatch, tmp_
 
 
 def test_precheck_has_only_metadata_write_permission_on_trusted_base():
-    """বাংলা: PR hold publication-এ PR metadata write-ও লাগে; code/actions write নয়।"""
-    jobs = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text())["jobs"]
+    """Bangla (queue retired): preflight is read-only now - PR hold publication lives in ci-pr.yml/MCP."""
+    jobs = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8"))["jobs"]
     job = jobs["resolve-execution-tier"]
-    # বাংলা (#2220): `actions: read` — main push-এ verified-tree artifact পড়া (read-only; write নয়)।
-    assert job["permissions"] == {"contents": "read", "pull-requests": "write", "issues": "write", "actions": "read"}
+    # Runner-health selection uses read-only Actions metadata (actions: read).
+    assert job["permissions"] == {"contents": "read", "actions": "read"}
     checkout = job["steps"][0]
-    assert checkout["with"]["ref"] == "${{ inputs.pr_number && 'main' || github.sha }}"
-    step = next(s for s in job["steps"] if s.get("id") == "admin-precheck")
-    assert "pr_same_repo == 'true'" in step["if"]
-    assert step["env"]["GH_TOKEN"] == "${{ github.token }}"
+    assert "ref" not in checkout["with"]
+    assert not any(s.get("id") in ("admin-precheck", "queue-check", "pr-ctx") for s in job["steps"])
 
 
 def test_failed_owner_hold_release_never_reruns_landing():

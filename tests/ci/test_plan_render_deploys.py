@@ -19,7 +19,7 @@ _BOOTSTRAP = "scripts/runtime/infisical_bootstrap.py"
     [
         (_BOOTSTRAP, True, _RUNTIME_SERVICES | {"api"}, []),
         (_BOOTSTRAP, False, _RUNTIME_SERVICES, ["api:RENDER_API_SERVICE_ID"]),
-        ("scripts/runtime/other.py", True, _RUNTIME_SERVICES, []),
+        ("scripts/runtime/other.py", True, set(), []),
         ("gateway/service/app.py", True, {"api"}, []),
         ("docs/INDEX.md", True, set(), []),
         ("scripts/lib/render_client.py", True, set(), []),
@@ -135,6 +135,19 @@ def test_scraper_watches_only_files_its_dockerfile_copies():
     ("browser/requirements.txt", {"scraper"}),
     ("browser/Dockerfile", {"scraper"}),
     ("gateway/service/admin_auth.py", {"api"}),
+    # Dead API watch globs and uncopied files must not spend a build.
+    ("config/routing_policy_v2.yaml", set()),
+    ("scripts/lib/utility.py", set()),
+    # Native MCP runtime uses the control-plane tree and bootstrap, not these.
+    ("backend/mcp_adapters/transport.py", set()),
+    ("core/mcp_adapters/transport.py", {"core", "worker"}),
+    ("mcp.json", set()),
+    ("scripts/runtime/other.py", set()),
+    ("infrastructure/mcp-control-plane/test_registry.ts", set()),
+    ("infrastructure/mcp-control-plane/test/test_semantic_router.ts", set()),
+    ("infrastructure/mcp-control-plane/docs/FEDERATION.md", set()),
+    ("infrastructure/mcp-control-plane/README.md", set()),
+    ("infrastructure/mcp-control-plane/src/index.ts", {"mcp"}),
     ("core/test_helpers.py", {"core", "worker"}),
     ("core/services/brain/tests_note.py", {"core", "worker", "brain"}),
 ])
@@ -185,11 +198,29 @@ def test_context_guard_rejects_missing_docker_context():
         planner.validate_build_contexts({"brain": {"dockerfile": "core/services/brain/Dockerfile"}})
 
 
+def test_finops_watch_path_topology_is_aligned():
+    import yaml
+
+    root = planner.REGISTRY.parents[1]
+    registry = yaml.safe_load(planner.REGISTRY.read_text(encoding="utf-8"))["services"]
+    topology = yaml.safe_load((root / "core/config/service_topology.yaml").read_text(encoding="utf-8"))["services"]
+    for service in ("api", "mcp"):
+        assert topology[service]["watch_paths"] == registry[service]["watch_paths"]
+        assert topology[service].get("exclude_paths", []) == registry[service].get("exclude_paths", [])
+
+
 def test_native_mcp_and_suspended_runner_are_not_misclassified_as_docker():
-    # বাংলা: node build/start rootDir-এর বাইরেও runtime assets নেয়; সেটি কাটা নয়।
+    # বাংলা: node build/start rootDir-এর বাইরেও runtime assets নেয়; শুধু ব্যবহৃত bootstrap-টি দেখা হবে।
     specs = planner.render_services()
     planner.validate_build_contexts({n: specs[n] for n in ("mcp", "ci-runner")})
-    assert "scripts/runtime/**" in specs["mcp"]["watch_paths"]
+    assert "scripts/runtime/infisical_bootstrap.py" in specs["mcp"]["watch_paths"]
+    assert "scripts/runtime/**" not in specs["mcp"]["watch_paths"]
+    assert specs["mcp"]["exclude_paths"] == [
+        "infrastructure/mcp-control-plane/test_*.ts",
+        "infrastructure/mcp-control-plane/test/**",
+        "infrastructure/mcp-control-plane/*.md",
+        "infrastructure/mcp-control-plane/**/*.md",
+    ]
 
 
 def test_registry_loading_enforces_context_guard(monkeypatch):
@@ -210,6 +241,8 @@ def test_registry_loading_enforces_context_guard(monkeypatch):
     ("core/requirements.lock", {"core", "worker"}),
     ("pyproject.toml", set()),
     ("docs/README.md", set()),
+    # Registry edits intentionally widen verification once to every production Render role.
+    ("config/service_registry.yaml", {"core", "worker", "brain", "scraper", "api", "mcp"}),
     ("render.yaml", {"core", "worker", "brain", "scraper", "api", "mcp"}),
 ])
 def test_real_build_inputs_still_select_exact_images(monkeypatch, tmp_path, path, expected):

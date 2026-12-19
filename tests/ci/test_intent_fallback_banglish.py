@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from core.intent_router_v2 import IntentRouterV2
+from core.routing.intent_router_v2 import IntentRouterV2
 
 
 @pytest.mark.asyncio
@@ -33,7 +33,7 @@ from core.intent_router_v2 import IntentRouterV2
 async def test_fallback(mode, prompt, expected, monkeypatch):
     monkeypatch.setenv("INTENT_ROUTER_MODE", mode)
     llm = AsyncMock(return_value=None)
-    monkeypatch.setattr("core.intent_router_v2._llm_classify", llm)
+    monkeypatch.setattr("core.routing.intent_router_v2._llm_classify", llm)
     result = await IntentRouterV2().route(prompt)
     assert result.action_type == expected
     if expected in {"video_edit", "deploy"}:

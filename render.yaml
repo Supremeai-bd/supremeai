@@ -67,6 +67,11 @@ services:
         sync: false
       - key: CORE_API_URL
         sync: false
+      # Redis connection string (redis:// or rediss://, NOT the Upstash REST URL):
+      # the gateway rate limiter and admin-JWT revocation check use redis-py.
+      # In production/staging admin JWT verification fails closed without it.
+      - key: REDIS_URL
+        sync: false
 
   - type: web
     name: supremeai-browser

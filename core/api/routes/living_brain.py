@@ -249,7 +249,8 @@ async def get_detailed_metrics(
                 search_accuracy_estimate=_estimate_search_accuracy(stats),
             ).model_dump()
         except Exception as e:
-            metrics["memory"] = {"error": str(e)}
+            # বাংলা (CodeQL stack-trace-exposure): metrics-payload-এ শ্রেণি-নাম।
+            metrics["memory"] = {"error": type(e).__name__}
 
     return metrics
 

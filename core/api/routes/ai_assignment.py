@@ -265,7 +265,8 @@ async def test_provider(
                 "code": resp.status_code,
             }
     except Exception as e:
-        return {"provider": provider_id, "status": f"❌ error: {str(e)[:60]}", "working": False}
+        # বাংলা (CodeQL stack-trace-exposure): status-এ শ্রেণি-নাম; exception-বার্তা সার্ভার-লগে।
+        return {"provider": provider_id, "status": f"❌ error: {type(e).__name__}", "working": False}
 
 
 @router.get("/overview")

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from core.code_indexer import CodeIndexer
+from core.knowledge.code_indexer import CodeIndexer
 
 pytestmark = pytest.mark.unit
 

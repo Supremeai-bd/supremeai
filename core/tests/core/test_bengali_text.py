@@ -183,7 +183,7 @@ def test_truncate_to_token_limit_respects_bengali_sentence_end() -> None:
 
 
 def test_embed_for_pgvector_nfc_normalizes_input() -> None:
-    from core import embeddings
+    from core.knowledge import embeddings
 
     captured: list[str] = []
 

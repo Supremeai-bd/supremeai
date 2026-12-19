@@ -122,13 +122,4 @@ def test_layer3_evidence_includes_the_log_not_only_exit_code(monkeypatch):
     assert not any("exit code" in e["message"] for e in pr["evidence"])
 
 
-def test_triage_job_is_bounded_trusted_and_lock_free():
-    jobs = yaml.safe_load((ROOT / ".github/workflows/pr-queue-controller.yml").read_text(encoding="utf-8"))["jobs"]
-    job = jobs["triage-failed-run"]
-    for cond in ("workflow_run.event == 'pull_request'", "conclusion == 'failure'", "run_attempt <= 2"):
-        assert cond in job["if"]
-    assert job["permissions"] == {"contents": "read", "actions": "write", "checks": "read", "issues": "write"}
-    checkout = job["steps"][0]["with"]
-    assert checkout["ref"] == "main" and checkout["persist-credentials"] is False
-    assert "concurrency" not in job and "secrets." not in json.dumps(job)
-    assert "warning-summary" not in jobs  # high-frequency controller: no standalone summary job (L1)
+# বাংলা (simplification ২০২৬-১২-১৬): অবসর — pr-queue-events/controller.yml মুছে গেছে; PR CI এখন ci-pr.yml।

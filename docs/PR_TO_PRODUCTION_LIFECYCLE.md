@@ -7,6 +7,13 @@ their existing approval gates.
 
 ---
 
+> **⚠️ আপডেট (2026-12-16, #2336-এর ধারাবাহিকতা):** নিচের PR-landing বিবরণীর queue-লেন
+> (`verify-pr` → `ai-evaluate-and-approve` → `owner-review-hold`/`rank-landing-gate` → `merge-verified-pr`,
+> এবং main-push `auto-update-open-prs`/`queue-advance`) অবসর নিয়েছে। এখন PR-এর পুরো জীবনচক্র =
+> `ci-pr.yml` (pull_request: checks → tests+codeql → native auto-merge, branch protection মেনে)।
+> unified-pipeline.yml = কেবল trusted main: push → (PR-verified হলে gate-skip) deploy → mirror/ops sync।
+
+
 ## ১. মূল সাংবিধানিক উদ্দেশ্য (Prime Directive: Lowest Runtime & Zero Cloud Waste)
 
 1. **দ্রুত যাচাই:** হোস্টেড PR-এ focused tests, আর পূর্ণ suite আলাদা schedule-এ। সব change-এ full Docker build নয়।

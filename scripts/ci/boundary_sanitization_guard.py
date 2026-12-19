@@ -93,6 +93,7 @@ APPROVED_TOP_LEVEL_DIRS = {
     "vscode",  # Federation bridge surface for Supremeai-bd/supremeai-vscode (issue #504)
     "core",  # Federation bridge surface for Supremeai-bd/supremeai-core (issue #507)
     "infra",  # Federation bridge surface for Supremeai-bd/supremeai-infrastructure (issue #509)
+    "tooling",  # #2297 DEC-1/R6: tracked eval tooling; 0 Layer-1/2 violations
 }
 
 APPROVED_ROOT_FILES = {
@@ -208,6 +209,13 @@ APPROVED_SUBTREES = {
         "ecosystem_scout",
         "analyze_coverage.py",
         "integrations",
+        "knowledge",  # #2297 DEC-1: tracked on main; 0 Layer-1/2 violations
+        "deployment",  # #2297 DEC-1/R6: tracked on main; 0 Layer-1/2 violations
+        "errors",  # #2297 DEC-1/R6: tracked on main; 0 Layer-1/2 violations
+        "health",  # #2297 DEC-1/R6: tracked on main; 0 Layer-1/2 violations
+        "mcp_runtime",  # #2297 DEC-1/R3-3b: MCP allowlist/audit/client/policy domain; 0 Layer-1/2 violations
+        "policy",  # #2297 DEC-1/R6: tracked on main; 0 Layer-1/2 violations
+        "routing",  # #2297 DEC-1/R3-2: tracked on main; 0 Layer-1/2 violations
         "llm",
         "models",
         "orchestration",

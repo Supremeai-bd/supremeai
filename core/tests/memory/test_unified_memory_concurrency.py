@@ -18,7 +18,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from core.memory.sliding_window import SlidingWindowMemory
-from core.unified_memory import UnifiedMemoryInterface
+from core.knowledge.unified_memory import UnifiedMemoryInterface
 
 pytestmark = [pytest.mark.memory, pytest.mark.performance]
 

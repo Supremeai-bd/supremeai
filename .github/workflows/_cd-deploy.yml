@@ -74,24 +74,50 @@ jobs:
             --targets "$DEPLOY_TARGETS" \
             --output "$GITHUB_OUTPUT"
 
-      # A changed service whose ID is not configured is UNREGISTERED, not a
-      # failure. It is skipped from the deploy matrix but MUST stay visible:
-      # log it, surface it in the summary, and publish it to MCP Tower so the
-      # dashboard shows UNREGISTERED instead of silently looking healthy.
-      - name: Surface UNREGISTERED services
+      # A changed service whose ID is not configured is UNREGISTERED (#2342):
+      # আগে warning-only ছিল, তাই খালি ম্যাট্রিক্স "কিছু বদলায়নি"-র মতো দেখাত এবং
+      # সেবাটি নীরবে ডিপ্লয় হারাত। এখন ফেইল-লাউড: প্ল্যান ধাপই থামে, যাতে মিসড
+      # ডিপ্লয় অসম্ভব হয় না পড়ে। প্ল্যান সামারি ও plan-JSON artifact সবসময় তৈরি হয়
+      # (reconciler-এর ledger উৎস)।
+      - name: Surface plan + UNREGISTERED gate
         if: ${{ !cancelled() && steps.plan.outcome == 'success' }}
         env:
+          MATRIX: ${{ steps.plan.outputs.matrix }}
+          HAS_SERVICES: ${{ steps.plan.outputs.has_services }}
           UNREGISTERED: ${{ steps.plan.outputs.unregistered }}
           MCP_TOWER_ATTESTATION_URL: ${{ vars.MCP_TOWER_ATTESTATION_URL }}
           MCP_TOWER_AUTH_TOKEN: ${{ secrets.MCP_TOWER_AUTH_TOKEN }}
           EXPECTED_SHA: ${{ github.sha }}
         run: |
+          python - <<'PY'
+          import json, os
+          plan = {
+              "sha": os.environ.get("EXPECTED_SHA", ""),
+              "has_services": os.environ.get("HAS_SERVICES", ""),
+              "matrix": json.loads(os.environ.get("MATRIX") or "[]"),
+              "unregistered": json.loads(os.environ.get("UNREGISTERED") or "[]"),
+          }
+          with open("render-plan.json", "w") as fh:
+              json.dump(plan, fh, ensure_ascii=False, indent=2)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+              fh.write("### Render deploy plan\n\n")
+              fh.write(f"- planned: `{', '.join(plan['matrix']) or '(none)'}`\n")
+              fh.write(f"- unregistered: `{', '.join(plan['unregistered']) or '(none)'}`\n")
+          PY
           if [ -n "$UNREGISTERED" ] && [ "$UNREGISTERED" != "[]" ]; then
-            echo "⚠️ UNREGISTERED Render services (skipped, visible): $UNREGISTERED" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::error::UNREGISTERED Render services (missing RENDER_*_SERVICE_ID): $UNREGISTERED"
             python scripts/ci/publish_ci_attestation.py || true
-          else
-            echo "✅ All changed Render services are registered"
+            exit 1
           fi
+          echo "✅ All changed Render services are registered"
+
+      - name: Upload deploy plan ledger
+        if: ${{ !cancelled() && steps.plan.outcome == 'success' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: render-plan-ledger
+          path: render-plan.json
+          if-no-files-found: ignore
 
   deploy-render-services:
     name: "Deploy and verify Render (${{ matrix.service }})"
@@ -185,8 +211,11 @@ jobs:
       # নেই, তাই dispatch মানেই অনুমোদন ছাড়া prod rollback। repo variable
       # AUTO_ROLLBACK_ENABLED=true না হলে শুধু exact manual command দেখানো হয়।
       # বাংলা মন্তব্য: target একই service-এর pre-deploy live ID, runtime SHA ও health snapshot থেকে আসে।
-      - name: Auto-dispatch emergency rollback on deploy/canary failure
-        if: ${{ failure() && github.ref == 'refs/heads/main' }}
+      - name: Auto-dispatch rollback after verified release or canary failure
+        if: >-
+          failure() && github.ref == 'refs/heads/main' &&
+          steps.deploy.outcome == 'success' &&
+          (steps.attest.outcome == 'failure' || steps.canary.outcome == 'failure')
         shell: bash
         env:
           SERVICE: ${{ matrix.service }}

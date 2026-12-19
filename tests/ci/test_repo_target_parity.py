@@ -106,7 +106,7 @@ def test_create_issue_dry_run_returned_url_parity(tmp_path):
 
 def test_multi_platform_orchestrator_default_param_canonical():
     sys.path.insert(0, str(REPO_ROOT / "core"))
-    from core.multi_platform_orchestrator import MultiPlatformOrchestrator
+    from core.routing.multi_platform_orchestrator import MultiPlatformOrchestrator
 
     sig = inspect.signature(MultiPlatformOrchestrator.parse_ai_output)
     assert sig.parameters["repo_name"].default == CANONICAL

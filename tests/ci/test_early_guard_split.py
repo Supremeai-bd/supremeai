@@ -54,8 +54,12 @@ def test_path_filter_applies_to_both_halves_identically():
 
 
 def test_fatal_gate_runs_the_early_checks_and_governance_skips_them():
+    # Bangla (queue retired): new_code_budget_guard moved to ci-pr.yml checks (per-PR
+    # base ref); the unified fatal-gate keeps only the main-lane early guards.
     assert "run_all_guards.py --fast --early only" in _runs("fatal-gate")
-    assert "new_code_budget_guard.py --check" in _runs("fatal-gate")
+    assert "new_code_budget_guard.py --check" not in _runs("fatal-gate")
+    ci_pr = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
+    assert "new_code_budget_guard.py --check" in "\n".join(s.get("run", "") for s in ci_pr["checks"]["steps"])
     gov = _runs("syntax-and-governance-gate")
     assert "run_all_guards.py --fast --early skip" in gov and "new_code_budget_guard.py --check" not in gov
     assert "--early only" not in gov and "--early skip" not in _runs("fatal-gate")
