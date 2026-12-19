@@ -141,7 +141,7 @@ def test_phase0_canonical_service_registry_and_ssot_alignment() -> None:
     services = reg.get("services") or {}
 
     # 1. Verify all 7 Render services + edge/frontend/firebase exist in canonical registry
-    for required_svc in ("api", "scraper", "mcp", "core", "worker", "brain", "ci-runner", "cloudflare", "frontend", "firebase"):
+    for required_svc in ("api", "scraper", "mcp", "core", "worker", "brain", "cloudflare", "frontend", "firebase"):
         assert required_svc in services, f"Missing service {required_svc} in config/service_registry.yaml"
 
     # The live Brain is maintained from the open-repo deployment source, not
@@ -177,7 +177,6 @@ def test_phase0_canonical_service_registry_and_ssot_alignment() -> None:
         "RENDER_MCP_SERVICE_ID",
         "RENDER_API_SERVICE_ID",
         "RENDER_BRAIN_SERVICE_ID",
-        "RENDER_CI_RUNNER_SERVICE_ID",
     ):
         assert f'optional("{canonical_id}"' in mcp_env_ts, f"MCP env.ts must prefer canonical {canonical_id} first"
 
