@@ -238,6 +238,8 @@ export interface UpstreamSessionVerification {
   email?: string;
   isGuest: boolean;
   role?: string;
+  /** #2292/#2374: `/auth/me` plan (forward-compatible — ফিল্ড এখন নেই → undefined). */
+  plan?: string;
   user_id?: string;
   permissions?: string[];
   status?: number;
@@ -252,6 +254,7 @@ const sessionVerifyCache = new Map<
     email?: string;
     isGuest: boolean;
     role?: string;
+    plan?: string;
     userId?: string;
     permissions?: string[];
     expires: number;
@@ -297,6 +300,7 @@ export async function verifyUpstreamSession(
       email: cached.email,
       isGuest: cached.isGuest,
       role: cached.role,
+      plan: cached.plan,
       user_id: cached.userId,
       permissions: cached.permissions,
       status: cached.ok ? 200 : 401,
@@ -307,6 +311,7 @@ export async function verifyUpstreamSession(
   let email: string | undefined;
   let isGuest = false;
   let role: string | undefined;
+  let plan: string | undefined;
   let userId: string | undefined;
   let permissions: string[] | undefined;
   let unavailable = false;
@@ -337,6 +342,8 @@ export async function verifyUpstreamSession(
       const lowerEmail = String(data?.email || '').trim().toLowerCase();
       email = lowerEmail || undefined;
       role = String(data?.role || '').trim().toLowerCase() || undefined;
+      // #2292/#2374: plan propagate (সাধারণত /auth/me-তে নেই → undefined; এলে cache-সহ ফ্লো হবে)।
+      plan = String(data?.plan || '').trim().toLowerCase() || undefined;
       userId = String(data?.user_id || '').trim() || undefined;
       permissions = Array.isArray(data?.permissions) ? data.permissions : undefined;
       isGuest =
@@ -366,11 +373,21 @@ export async function verifyUpstreamSession(
     email,
     isGuest,
     role,
+    plan,
     userId,
     permissions,
     expires: Date.now() + SESSION_VERIFY_CACHE_TTL_MS,
   });
-  return { valid: ok, email, isGuest, role, user_id: userId, permissions, status: ok ? 200 : 401 };
+  return {
+    valid: ok,
+    email,
+    isGuest,
+    role,
+    plan,
+    user_id: userId,
+    permissions,
+    status: ok ? 200 : 401,
+  };
 }
 
 export const TURNSTILE_TOKEN_HEADER = 'X-Turnstile-Token';
