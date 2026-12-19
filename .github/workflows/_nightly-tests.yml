@@ -359,6 +359,34 @@ jobs:
             echo "${suite}: rc=$(cat "/tmp/fs_${name}.rc") — $(tail -n 1 "/tmp/fs_${name}.txt")"
           done
 
+      # বাংলা (#2372): job-timeout হলে suite step cancel হয় এবং নিচের ratchet step চলে না;
+      # তাই step summary-তে partial log-ও সর্বদা রাখি (শুধু diagnostics, verdict নয়)।
+      - name: Always summarize full-suite logs
+        if: always()
+        run: |
+          set -uo pipefail
+          {
+            echo "### 🧾 Full-suite logs (including interrupted runs)"
+            for name in core_tests gateway tests; do
+              log="/tmp/fs_${name}.txt"
+              rc_file="/tmp/fs_${name}.rc"
+              echo
+              if [[ ! -f "$log" ]]; then
+                printf -- '- `%s`: no log produced (suite not started or interrupted before redirection)\n' "$name"
+                continue
+              fi
+              if [[ -s "$rc_file" ]]; then
+                rc="$(cat "$rc_file")"
+              else
+                rc="not recorded (suite may have been interrupted)"
+              fi
+              printf -- '- `%s`: rc=%s; last 25 log lines\n' "$name" "$rc"
+              echo '```text'
+              tail -n 25 "$log" || true
+              echo '```'
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
       # বাংলা (Task 9 Phase 2, issue #1872): mutation advisory — nightly-এ
       # শুধু সর্বশেষ commit-এ পরিবর্তিত non-test পাই ফাইলে, critical-path
       # (auth/security/billing — tiny_brain path-শ্রেণি পুনর্ব্যবহার) হলে
