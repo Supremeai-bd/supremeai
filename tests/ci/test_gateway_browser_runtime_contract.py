@@ -98,3 +98,15 @@ def test_browser_and_core_url_policy_stay_identical():
         "URL policy divergence: browser thin image ও core copy আলাদা হলে SSRF "
         "verdict দুই runtime-এ ভিন্ন হবে"
     )
+
+
+def test_gateway_lock_excludes_dev_only_sqlglot_and_nightly_pins_it():
+    # বাংলা: sqlglot কেবল core/tests/models/test_ai_memory_schema_contract.py-এর dev-dep;
+    # gateway runtime lock-এ থাকলে production Docker ইমেজে যেত ও uv lock-coverage ভাঙত।
+    gateway_lock = (ROOT / "gateway/requirements.lock").read_text(encoding="utf-8")
+    assert not re.search(r"(?mi)^sqlglot\b", gateway_lock)
+    nightly = yaml.safe_load((ROOT / ".github/workflows/_nightly-tests.yml").read_text(encoding="utf-8"))
+    runs = "\n".join(
+        step.get("run", "") for step in nightly["jobs"]["full-suite-ratchet"]["steps"]
+    )
+    assert "sqlglot==27.29.0" in runs
