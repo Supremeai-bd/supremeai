@@ -63,6 +63,8 @@ ENDPOINT_ENV_READERS = frozenset({
     "core/config.py",
     "core/configuration/config_fields.py",
     "core/utils/environment.py",
+    # Brain runs as an isolated flat-module image without core.utils installed.
+    "core/services/brain/experience_store.py",
     "gateway/service/supabase_settings.py",
 })
 _ENDPOINT_READ = re.compile(
