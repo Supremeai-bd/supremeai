@@ -66,11 +66,14 @@ def flow(tmp_path, monkeypatch):
         )
 
     provider = Mock(side_effect=sign_in)
+    isolated_auth_client = SimpleNamespace(auth=SimpleNamespace(sign_in_with_password=provider))
     monkeypatch.setattr(
         auth,
         "db",
         SimpleNamespace(
-            client=SimpleNamespace(auth=SimpleNamespace(sign_in_with_password=provider))
+            client=isolated_auth_client,
+            create_auth_client=lambda: isolated_auth_client,
+            close_auth_client=lambda client: None,
         ),
     )
 

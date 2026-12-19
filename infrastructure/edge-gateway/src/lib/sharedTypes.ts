@@ -588,13 +588,21 @@ export interface GatewayTrafficPoint {
   errorRatePct: number;
 }
 
+export interface GatewayTrafficSummary {
+  rpm: number | null;
+  avgLatencyMs: number | null;
+  errorRatePercent: number | null;
+  totalRequests: number | null;
+  history: GatewayTrafficPoint[];
+}
+
 export interface McpHealthMonitorSnapshot {
   provenance: DataProvenance;
   collectedAt: string;
   mcpTowerStatus: string;
   sweepCompletions?: number;
   lastTowerSweepAt?: string;
-  host: HostRuntimeSnapshot;
+  host: HostRuntimeSnapshot | null;
   thresholds: ProactiveHealthThresholds;
   summary: {
     total: number;
@@ -603,7 +611,7 @@ export interface McpHealthMonitorSnapshot {
     critical: number;
     unreachable: number;
     avgLatencyMs: number;
-    p95LatencyMs: number;
+    p95LatencyMs: number | null;
     activeAlertCount: number;
   };
   services: McpServiceHealthMetric[];

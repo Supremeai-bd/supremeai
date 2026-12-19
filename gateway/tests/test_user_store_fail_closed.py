@@ -1,4 +1,6 @@
 """Private user stores must not turn corruption or outages into success."""
+import hashlib
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
@@ -96,9 +98,20 @@ def test_seed_collision_rolls_back_entire_batch(client):
     assert storage.get_user_store_record("user_knowledge", "bob", "foreign")["title"] == "bob"
 
 
-def test_created_id_and_key_are_not_overridden_by_request(client):
-    response = client.post("/api/api-keys/create", json={"id": "attacker", "key": "injected"})
+def test_created_id_and_secret_are_not_overridden_by_request(client, monkeypatch):
+    monkeypatch.setenv("API_KEY_SIGNING_SECRET", "test-only-" + "managed-key-signing")
+    response = client.post(
+        "/api/api-keys/create",
+        json={"name": "server-issued", "id": "attacker", "key": "injected"},
+    )
     assert response.status_code == 200
-    key = response.json()["key"]
-    assert key["id"] != "attacker" and key["key"] != "injected"
-    assert storage.get_user_store_record("user_api_keys", "alice", key["id"])["key"] == key["key"]
+    body = response.json()
+    key = body["key"]
+    secret = body["secret"]
+    assert key["id"] != "attacker"
+    assert secret and secret != "injected"
+    assert "key" not in key and "secret" not in key
+    stored = storage.get_user_store_record("user_api_keys", "alice", key["id"])
+    assert stored["id"] == key["id"]
+    assert stored["token_hash"] == hashlib.sha256(secret.encode("utf-8")).hexdigest()
+    assert "key" not in stored and "secret" not in stored

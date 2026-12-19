@@ -5,6 +5,7 @@ return a service credential, or substitute an empty result for a failed query.
 """
 from __future__ import annotations
 
+import logging
 import os
 import uuid
 from datetime import datetime, timezone
@@ -176,59 +177,121 @@ async def platform_state() -> tuple[dict, dict, str]:
         raise HTTPException(503, 'Studio platform settings have not been provisioned.')
     try:
         value = rows[0]['value']
-        config = PlatformConfig.model_validate({**value['platformConfig'], 'featureFlags': value['runtimeFeatureFlags']})
-        return config.model_dump(), value, rows[0]['updated_at']
+        runtime_flags = value['runtimeFeatureFlags']
+        if not isinstance(runtime_flags, dict):
+            raise TypeError('runtimeFeatureFlags must be an object')
+        config = PlatformConfig.model_validate(
+            {**value['platformConfig'], 'featureFlags': runtime_flags}
+        ).model_dump()
+        from core.feature_flag_service import get_all_flags
+
+        # Canonical runtime flags are read from the feature_flags SSOT. The
+        # platform_settings JSON remains only for non-canonical presentation
+        # flags; it must never shadow what Core actually enables.
+        config['featureFlags'].update(get_all_flags())
+        return config, value, rows[0]['updated_at']
     except (KeyError, TypeError, ValidationError):
         raise HTTPException(502, 'Invalid Studio platform settings.') from None
+    except Exception:
+        logging.getLogger(__name__).exception('Canonical feature-flag read failed')
+        raise HTTPException(503, 'Canonical feature-flag state is unavailable.') from None
 
 
-async def change_platform(*, settings: dict | None = None, flag: dict | None = None, policy: dict | None = None) -> dict:
+async def change_platform(
+    *, settings: dict | None = None, flag: dict | None = None, policy: dict | None = None
+) -> dict:
     config, raw, revision = await platform_state()
     if settings is not None:
-        patch = {k: v for k, v in settings.items() if k != 'actor'}
-        if not patch or patch.keys() - {'maintenanceMode', 'maintenanceMessage', 'announcementBanner', 'allowNewSignups', 'defaultModelId'}:
+        patch = {key: value for key, value in settings.items() if key != 'actor'}
+        allowed = {
+            'maintenanceMode',
+            'maintenanceMessage',
+            'announcementBanner',
+            'allowNewSignups',
+            'defaultModelId',
+        }
+        if not patch or patch.keys() - allowed:
             raise HTTPException(422, 'Invalid platform settings update.')
-        if 'defaultModelId' in patch and (not isinstance(patch['defaultModelId'], str) or patch['defaultModelId'] not in config['modelPolicies']):
+        if 'defaultModelId' in patch and (
+            not isinstance(patch['defaultModelId'], str)
+            or patch['defaultModelId'] not in config['modelPolicies']
+        ):
             raise HTTPException(422, 'Unknown default model.')
         if isinstance(patch.get('announcementBanner'), dict):
-            patch['announcementBanner'] = {**config['announcementBanner'], **patch['announcementBanner']}
+            patch['announcementBanner'] = {
+                **config['announcementBanner'],
+                **patch['announcementBanner'],
+            }
         config.update(patch)
         config['featureFlags']['maintenance_mode'] = config['maintenanceMode']
     elif flag is not None:
         name = flag.get('name')
-        if not isinstance(name, str) or name not in config['featureFlags'] or not isinstance(flag.get('enabled'), bool):
+        if (
+            not isinstance(name, str)
+            or name not in config['featureFlags']
+            or not isinstance(flag.get('enabled'), bool)
+        ):
             raise HTTPException(422, 'Unknown flag or invalid enabled value.')
-        # Phase 2 SSOT: canonical flags route through the unified service so
-        # admin toggles persist to the feature_flags table (one system, not
-        # three). Non-canonical platform flags stay in the local dict.
-        try:
-            from core.feature_flag_service import RUNTIME_FLAG_NAMES
-            if name in RUNTIME_FLAG_NAMES:
-                from core.feature_flag_service import set_flag
+
+        from core.feature_flag_service import RUNTIME_FLAG_NAMES
+
+        if name in RUNTIME_FLAG_NAMES:
+            from core.feature_flag_service import get_all_flags, set_flag
+            # Canonical runtime flags have one authority: the audited feature_flags
+            # row. Do not write a second copy into platform_settings, even if the
+            # SSOT is unavailable; a failure must remain an honest 503.
+            try:
                 set_flag(name, flag['enabled'])
-        except Exception:
-            # SSOT write failed — keep local-dict behavior as fallback, do not
-            # block the platform update.
-            import logging
-            logging.getLogger(__name__).debug("feature_flag_service SSOT write failed", exc_info=True)
+            except Exception:
+                logging.getLogger(__name__).exception('Canonical feature-flag write failed')
+                raise HTTPException(
+                    503,
+                    'Canonical feature-flag write failed; no platform setting was changed.',
+                ) from None
+            config['featureFlags'].update(get_all_flags())
+            return config
+
         config['featureFlags'][name] = flag['enabled']
         if name == 'maintenance_mode':
             config['maintenanceMode'] = flag['enabled']
     elif policy is not None:
         model = policy.get('modelId')
-        if not isinstance(model, str) or model not in config['modelPolicies'] or not ({'enabled', 'minTier'} & policy.keys()):
+        if (
+            not isinstance(model, str)
+            or model not in config['modelPolicies']
+            or not ({'enabled', 'minTier'} & policy.keys())
+        ):
             raise HTTPException(422, 'Unknown model or missing policy.')
-        config['modelPolicies'][model].update({k: policy[k] for k in ('enabled', 'minTier') if k in policy})
+        config['modelPolicies'][model].update(
+            {key: policy[key] for key in ('enabled', 'minTier') if key in policy}
+        )
+
     try:
         config = PlatformConfig.model_validate(config, strict=True).model_dump()
     except ValidationError:
         raise HTTPException(422, 'Invalid Studio configuration.') from None
     if not revision:
         raise HTTPException(503, 'Studio settings lack a revision timestamp.')
-    value = {**raw, 'runtimeFeatureFlags': config['featureFlags'],
-             'platformConfig': {**raw['platformConfig'], **{k: v for k, v in config.items() if k != 'featureFlags'}}}
-    saved = await _rows('PATCH', 'platform_settings', {'id': 'eq.global', 'updated_at': f'eq.{revision}', 'select': 'id'},
-                        {'value': value, 'updated_at': datetime.now(timezone.utc).isoformat()})
+
+    runtime_flags = dict(raw['runtimeFeatureFlags'])
+    if settings is not None and 'maintenanceMode' in settings:
+        runtime_flags['maintenance_mode'] = config['maintenanceMode']
+    if flag is not None:
+        runtime_flags[name] = flag['enabled']
+    value = {
+        **raw,
+        'runtimeFeatureFlags': runtime_flags,
+        'platformConfig': {
+            **raw['platformConfig'],
+            **{key: value for key, value in config.items() if key != 'featureFlags'},
+        },
+    }
+    saved = await _rows(
+        'PATCH',
+        'platform_settings',
+        {'id': 'eq.global', 'updated_at': f'eq.{revision}', 'select': 'id'},
+        {'value': value, 'updated_at': datetime.now(timezone.utc).isoformat()},
+    )
     if not saved:
         raise HTTPException(409, 'Studio settings changed concurrently. Refresh and try again.')
     return config

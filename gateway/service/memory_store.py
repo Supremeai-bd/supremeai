@@ -31,6 +31,14 @@ except ImportError:
 
 logger = logging.getLogger("supremeai.memory_store")
 
+try:
+    from .user_store_security import _assert_production_storage_path, _is_production_storage_env
+except ImportError:  # pragma: no cover - flat deploy layout
+    try:
+        from gateway.service.user_store_security import _assert_production_storage_path, _is_production_storage_env
+    except ImportError:
+        from user_store_security import _assert_production_storage_path, _is_production_storage_env  # type: ignore[no-redef]
+
 
 def _resolve_db_path() -> str:
     """Audit P1-20 fix: memory must survive container restarts.
@@ -45,10 +53,23 @@ def _resolve_db_path() -> str:
       tmpfs wipe destroys every conversation and user memory.
     """
     explicit = os.getenv("SUPREMEAI_CANONICAL_DB_PATH", "").strip()
+    data_dir = os.getenv("SUPREMEAI_DATA_DIR", "").strip()
+    if _is_production_storage_env():
+        if explicit:
+            candidate = Path(explicit)
+        elif data_dir:
+            candidate = Path(data_dir) / "supremeai_canonical.db"
+        else:
+            raise RuntimeError(
+                "Production canonical SQLite requires SUPREMEAI_CANONICAL_DB_PATH "
+                "or an operator-provisioned SUPREMEAI_DATA_DIR."
+            )
+        _assert_production_storage_path(str(candidate), explicitly_configured=True)
+        return str(candidate)
+
     if explicit:
         return explicit
     candidates = []
-    data_dir = os.getenv("SUPREMEAI_DATA_DIR", "").strip()
     if data_dir:
         candidates.append(Path(data_dir) / "supremeai_canonical.db")
     candidates.append(Path.cwd() / "data" / "supremeai_canonical.db")
@@ -89,6 +110,7 @@ def _current_db_path() -> str:
 
 
 def _open_connection(target_path: str):
+    _assert_production_storage_path(target_path, explicitly_configured=True)
     try:
         conn = sqlite3.connect(target_path, timeout=10.0)
         conn.row_factory = sqlite3.Row

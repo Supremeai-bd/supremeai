@@ -143,14 +143,16 @@ class TestLoginEndpoint:
 
     def test_admin_role_assigned_only_if_in_settings_emails(self, client):
         # বাংলা মন্তব্য: "hacker-admin@example.com" ইমেইলে "admin" সাবস্ট্রিং থাকলেও সে যেন এডমিন রোল না পায়, তা নিশ্চিত করার জন্য টেস্ট।
+        auth_client = MagicMock()
         with (
-            patch("api.routes.auth.db.client") as mock_supabase_client,
+            patch("api.routes.auth.db.client"),
+            patch("api.routes.auth.db.create_auth_client", return_value=auth_client) as create_auth_client,
             patch("api.routes.auth.settings.admin_emails", ["admin@supremeai.dev"]),
         ):
             mock_res = MagicMock()
             mock_res.user = MagicMock()
             mock_res.user.id = "user-id-123"
-            mock_supabase_client.auth.sign_in_with_password.return_value = mock_res
+            auth_client.auth.sign_in_with_password.return_value = mock_res
 
             # Case 1: Substring containing "admin" but not in whitelist should be "user"
             resp = client.post(
@@ -167,6 +169,8 @@ class TestLoginEndpoint:
             )
             assert resp.status_code == 200
             assert resp.json()["role"] == "admin"
+            assert create_auth_client.call_count == 2
+            assert auth_client.auth.close.call_count == 2
 
 
 class TestMeEndpoint:

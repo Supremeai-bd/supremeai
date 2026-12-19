@@ -3,8 +3,7 @@ service/keygen.py — Sovereign SupremeAI Key Generator & Cryptographic Verifier
 
 Key features:
 - Generates authenticated client API keys (e.g. sk-supreme-studio-tier1-<rand>-<sig>).
-- Stateless verification: Verifies key legitimacy in O(1) time without database queries
-  via HMAC-SHA256 signature against the master secret.
+- HMAC-SHA256 signature verification plus durable state checks for managed sessions/API keys.
 - Fail-closed security: Requires SUPREMEAI_MASTER_KEY or API_KEY_SIGNING_SECRET in vault/env.
 - Full 32-byte (64-hex) HMAC-SHA256 signature (zero 12-hex truncation).
 - Supports CLI issuance: python -m service.keygen --client "studio" --quota "unlimited"
@@ -38,12 +37,12 @@ def get_signing_secret() -> str:
 def generate_key(
     client_name: str = "client", quota: str = "standard", ttl_seconds: int | None = None
 ) -> str:
-    """Generates an HMAC-signed sk-supreme-... API key with full SHA256 hex digest.
+    """Generate an HMAC-signed Gateway key with an optional enforced expiry.
 
-    When ``ttl_seconds`` is provided the key embeds a ``.exp`` claim (unix
-    timestamp) as a 4th payload segment; ``verify_key`` rejects the key once
-    expired. Keys issued without a TTL keep the legacy 3-segment payload and
-    remain valid forever (existing behaviour, unchanged).
+    When ``ttl_seconds`` is set, the unix expiry is included in the signed
+    payload. User sessions and database-managed API keys additionally require a
+    live server-side record; only non-account legacy machine keys retain the
+    three-segment, stateless form.
     """
     # বাংলা মন্তব্য: canonical account UUID কখনো truncate নয়; generic client-এর ২০-char cap অপরিবর্তিত।
     limit = 40 if re.fullmatch(r"usr-[a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}", client_name) else 20
@@ -52,8 +51,10 @@ def generate_key(
     random_entropy = secrets.token_hex(16)
 
     payload = f"{clean_name}.{clean_quota}.{random_entropy}"
-    if ttl_seconds and int(ttl_seconds) > 0:
-        payload = f"{payload}.{int(time.time()) + int(ttl_seconds)}"
+    if ttl_seconds is not None:
+        if type(ttl_seconds) is not int or ttl_seconds <= 0:
+            raise ValueError("ttl_seconds must be a positive integer")
+        payload = f"{payload}.{int(time.time()) + ttl_seconds}"
     secret = get_signing_secret()
 
     signature = hmac.new(
@@ -63,11 +64,23 @@ def generate_key(
     return f"sk-supreme-{payload}-{signature}"
 
 
-def verify_key(key: str) -> dict | None:
-    """
-    Statelessly verifies if an sk-supreme-... key has a valid HMAC signature.
-    Returns metadata dict if valid, None if invalid.
-    """
+def _is_production_environment() -> bool:
+    return any(
+        os.getenv(name, "").strip().lower() in {"production", "prod", "staging"}
+        for name in ("ENV", "ENVIRONMENT", "SUPREMEAI_ENV", "APP_ENV")
+    )
+
+
+def _requires_server_record(client_name: str) -> str | None:
+    if client_name == "api-key":
+        return "api-key"
+    if client_name in {"admin", "studio-admin", "usr-admin-primary"} or client_name.startswith("usr-"):
+        return "session"
+    return None
+
+
+def verify_key(key: str, *, check_server_state: bool = True) -> dict | None:
+    """Verify signature, expiry, and server state for managed account/API keys."""
     if not key or not key.startswith("sk-supreme-"):
         return None
 
@@ -108,6 +121,32 @@ def verify_key(key: str) -> dict | None:
         except (TypeError, ValueError):
             return None
 
+    registry_kind = _requires_server_record(client_name) if is_valid else None
+    api_key_auth: dict | None = None
+    if check_server_state and registry_kind:
+        # Managed API keys always require a durable row. Account-session tokens
+        # without an expiry are accepted only in explicit non-production legacy
+        # mode, giving deployed clients a bounded re-login path after rollout.
+        if exp_claim is None:
+            if registry_kind == "api-key" or _is_production_environment():
+                return None
+        else:
+            try:
+                try:
+                    from . import user_store_security as storage_security
+                except ImportError:  # pragma: no cover - flat deploy layout
+                    from service import user_store_security as storage_security  # type: ignore[no-redef]
+                if registry_kind == "api-key":
+                    api_key_auth = storage_security.api_key_auth_record(random_entropy, key)
+                    active = api_key_auth is not None
+                else:
+                    active = storage_security.gateway_session_is_active(random_entropy, key)
+            except Exception:
+                # Database errors never turn an unknown/revoked token into access.
+                return None
+            if not active:
+                return None
+
     if is_valid:
         meta = {
             "valid": True,
@@ -118,6 +157,9 @@ def verify_key(key: str) -> dict | None:
         }
         if exp_claim is not None:
             meta["exp"] = exp_claim
+        if api_key_auth is not None:
+            # Internal metadata only; endpoint DTOs must never serialize this record.
+            meta["api_key_auth"] = api_key_auth
         return meta
     return None
 

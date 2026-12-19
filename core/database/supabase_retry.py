@@ -100,6 +100,10 @@ _CONTROL_PLANE_WRITERS = frozenset({"set_config", "set_feature_flag"})
 
 def _apply_retries_to_public_methods(cls):
     for attr_name, attr_value in vars(cls).items():
+        # বাংলা মন্তব্য: static/class method-এ instance retry wrapper বসালে descriptor
+        # binding নষ্ট হয়ে self অতিরিক্ত argument হয়; এগুলো Supabase operation নয়।
+        if isinstance(attr_value, (staticmethod, classmethod)):
+            continue
         if (
             callable(attr_value)
             and not attr_name.startswith("_")

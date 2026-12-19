@@ -84,10 +84,19 @@ async def studio_sign_in(
         )
 
     try:
-        res = await asyncio.to_thread(
-            db.client.auth.sign_in_with_password,
-            {"email": username, "password": body.password},
-        )
+        auth_client = db.create_auth_client()
+        if auth_client is None:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Authentication backend temporarily unavailable",
+            )
+        try:
+            res = await asyncio.to_thread(
+                auth_client.auth.sign_in_with_password,
+                {"email": username, "password": body.password},
+            )
+        finally:
+            db.close_auth_client(auth_client)
         if not res.user:
             logger.warning(
                 f"Studio signin failed for email={username!r}: no user returned "
@@ -185,14 +194,23 @@ async def studio_sign_up(
         )
 
     try:
-        res = await asyncio.to_thread(
-            db.client.auth.sign_up,
-            {
-                "email": email,
-                "password": body.password,
-                "options": {"data": {"name": name}},
-            },
-        )
+        auth_client = db.create_auth_client()
+        if auth_client is None:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Authentication backend temporarily unavailable",
+            )
+        try:
+            res = await asyncio.to_thread(
+                auth_client.auth.sign_up,
+                {
+                    "email": email,
+                    "password": body.password,
+                    "options": {"data": {"name": name}},
+                },
+            )
+        finally:
+            db.close_auth_client(auth_client)
         if not res.user:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,

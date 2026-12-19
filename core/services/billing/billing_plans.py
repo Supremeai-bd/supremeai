@@ -18,6 +18,7 @@ import json
 import os
 from dataclasses import dataclass
 from decimal import Decimal
+from urllib.parse import urlsplit
 from pathlib import Path
 
 from core.monitoring.logging_config import logger
@@ -58,6 +59,40 @@ def _tier_price(tier: str) -> Decimal:
     return _load_tier_prices_cache().get(tier, _FALLBACK_TIER_PRICES[tier])
 
 
+def build_checkout_return_urls(frontend_base_url: str, environment: str) -> tuple[str, str]:
+    """Build first-party provider redirects; never trust request-supplied URLs."""
+    base = str(frontend_base_url or "").strip()
+    parsed = urlsplit(base)
+    production = str(environment or "").lower() in {"prod", "production", "staging"}
+    if (
+        parsed.scheme not in {"https", "http"}
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+        or (production and parsed.scheme != "https")
+    ):
+        raise ValueError("A secure checkout return URL is not configured")
+    first_party_base = f"{parsed.scheme}://{parsed.netloc}{parsed.path.rstrip('/')}"
+    return (
+        f"{first_party_base}/billing/success?session_id={{CHECKOUT_SESSION_ID}}",
+        f"{first_party_base}/billing/cancel",
+    )
+
+
+def top_up_amount_cents(amount: float) -> int:
+    """Validate a USD top-up amount and convert it to exact integer cents."""
+    value = Decimal(str(amount))
+    if not value.is_finite() or value <= 0:
+        raise ValueError("Amount must be a finite positive number")
+    if value > Decimal("10000"):
+        raise ValueError("Top-up amount exceeds the $10,000 limit")
+    if value != value.quantize(Decimal("0.01")):
+        raise ValueError("Amount must have at most 2 decimal places")
+    return int(value * 100)
+
+
 def _load_tier_prices_cache() -> dict[str, Decimal]:
     global _TIER_PRICES
     if _TIER_PRICES is None:
@@ -69,9 +104,12 @@ _TIER_PRICES: dict[str, Decimal] | None = None
 
 
 class CheckoutRequest(BaseModel):
+    """Checkout intent; the server owns price, identity, and redirect targets."""
+
     price_id: str
-    success_url: str
-    cancel_url: str
+    # Legacy client fields remain accepted for wire compatibility but are never trusted.
+    success_url: str = ""
+    cancel_url: str = ""
     user_id: str | None = None
 
 

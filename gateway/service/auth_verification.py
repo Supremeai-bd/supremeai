@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import time
 from collections import deque
 from typing import Optional, Tuple
@@ -45,7 +46,7 @@ except ImportError:
                 "gateway.service.keygen is importable): no signing secret"
             )
 
-        def verify_key(token: str):  # type: ignore[misc]
+        def verify_key(token: str, *, check_server_state: bool = True):  # type: ignore[misc]
             return None
 
 try:
@@ -161,32 +162,73 @@ def _is_verified_guest(request: Request, token: Optional[str]) -> bool:
     SUPREMEAI_TEST_GUEST_BYPASS=1 is set, so the offline test suite can
     exercise the guest path without shipping a production bypass.
     """
+    # Explicit signed credentials must reach their own verifier even when the
+    # test-only guest bypass is enabled; otherwise a managed API key could skip
+    # its scope, owner, and RPM checks in a mixed test run. The bypass still
+    # supports legacy synthetic guest fixtures such as `Bearer tok`.
+    candidate = token or request.cookies.get(_GUEST_COOKIE, "")
     if os.environ.get("ENV", "").lower() == "test" and os.environ.get(
         "SUPREMEAI_TEST_GUEST_BYPASS", ""
-    ) in ("1", "true", "yes"):
+    ) in ("1", "true", "yes") and not candidate.startswith("sk-supreme-"):
         return True
     # Explicit credentials take precedence: a bad bearer cannot fall back to a
     # different cookie principal. keygen uses dot-separated payload segments.
-    candidate = token or request.cookies.get(_GUEST_COOKIE, "")
     return bool(verified_guest_claims(candidate))
 
 
-def _issue_signed_token(client_name: str, quota: str) -> str:
-    """Issue a keygen-signed token, failing closed when keygen is unusable.
+GATEWAY_SESSION_TTL_SECONDS = 12 * 60 * 60  # 12 hours; matches existing passkey user-session TTL.
 
-    Token issuance is never degraded: an unsigned/placeholder value (e.g. a
-    ``sess_<hex>`` string or an empty string) cannot be verified by
-    ``verify_key`` and would silently hand the caller a useless credential.
-    A keygen failure is surfaced as a 503 so the misconfiguration is visible.
-    """
+
+_USER_SESSION_CLIENT = re.compile(
+    r"usr-(usr-[a-f0-9]{12}|[a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12})"
+)
+
+
+def _session_subject_for_client(client_name: str) -> str | None:
+    if client_name in {"studio-admin", "admin", "usr-admin-primary"}:
+        return "usr-admin-primary"
+    match = _USER_SESSION_CLIENT.fullmatch(client_name)
+    if not match:
+        return None
+    subject = match.group(1)
+    return subject.lower() if re.fullmatch(r"[a-fA-F0-9-]{36}", subject) else subject
+
+
+def _persist_gateway_session(token: str, client_name: str, user_id: str | None) -> None:
+    if not user_id:
+        return
+    claims = verify_key(token, check_server_state=False)
+    if not claims or not claims.get("exp") or not claims.get("entropy"):
+        raise RuntimeError("Issued account token is missing session claims")
+    try:
+        try:
+            from . import user_store_security
+        except ImportError:  # pragma: no cover - flat deploy layout
+            from gateway.service import user_store_security  # type: ignore[no-redef]
+        user_store_security.register_gateway_session(
+            str(claims["entropy"]), token, user_id, float(claims["exp"])
+        )
+    except Exception as exc:
+        logger.error("[auth] session persistence failed: %s", type(exc).__name__)
+        raise HTTPException(
+            status_code=503, detail="Session storage is temporarily unavailable"
+        ) from exc
+
+
+def _issue_signed_token(client_name: str, quota: str) -> str:
+    """Issue an expiring token and persist account sessions before returning it."""
+    user_id = _session_subject_for_client(client_name)
+    if user_id:
+        return _issue_signed_token_with_ttl(
+            client_name=client_name,
+            quota=quota,
+            ttl_seconds=GATEWAY_SESSION_TTL_SECONDS,
+            user_id=user_id,
+        )
     try:
         return generate_key(client_name=client_name, quota=quota)
     except Exception as exc:  # keygen failure is surfaced as 503, never swallowed
-        # বাংলা মন্তব্য: CodeQL py/clear-text-logging-sensitive-data কমপ্লায়েন্স — লগ ফাইলে সংবেদনশীল ডেটা না রেখে শুধু এক্সসেপশন টাইপ লগ করা হচ্ছে
-        logger.error(
-            "[auth] token issuance failed: %s",
-            type(exc).__name__,
-        )
+        logger.error("[auth] token issuance failed: %s", type(exc).__name__)
         raise HTTPException(
             status_code=503, detail="Token issuance is temporarily unavailable"
         ) from exc
@@ -201,16 +243,22 @@ def _issue_guest_token(ttl_seconds: int = 300) -> str:
     return _issue_signed_token_with_ttl(client_name="guest", quota="guest", ttl_seconds=ttl_seconds)
 
 
-def _issue_signed_token_with_ttl(client_name: str, quota: str, ttl_seconds: int) -> str:
-    """Issue a keygen-signed token with an embedded expiry, failing closed."""
+def _issue_signed_token_with_ttl(
+    client_name: str, quota: str, ttl_seconds: int, user_id: str | None = None
+) -> str:
+    """Issue an expiring keygen token and persist account sessions first."""
     try:
-        return generate_key(client_name=client_name, quota=quota, ttl_seconds=ttl_seconds)
-    except Exception as exc:  # keygen failure is surfaced as 503, never swallowed
-        # বাংলা মন্তব্য: CodeQL py/clear-text-logging-sensitive-data কমপ্লায়েন্স — লগ ফাইলে সংবেদনশীল ডেটা না রেখে শুধু এক্সসেপশন টাইপ লগ করা হচ্ছে
-        logger.error(
-            "[auth] token issuance failed: %s",
-            type(exc).__name__,
+        token = generate_key(client_name=client_name, quota=quota, ttl_seconds=ttl_seconds)
+        _persist_gateway_session(
+            token,
+            client_name,
+            user_id if user_id is not None else _session_subject_for_client(client_name),
         )
+        return token
+    except HTTPException:
+        raise
+    except Exception as exc:  # keygen failure is surfaced as 503, never swallowed
+        logger.error("[auth] token issuance failed: %s", type(exc).__name__)
         raise HTTPException(
             status_code=503, detail="Token issuance is temporarily unavailable"
         ) from exc
@@ -265,12 +313,41 @@ def _extract_token(request: Request, x_supremeai_key: Optional[str]) -> Optional
     return None
 
 
+def _required_api_key_scope(request: Request) -> str | None:
+    """Map a managed API key request to its least-privilege scope; unknown paths deny."""
+    path = str(getattr(getattr(request, "url", None), "path", "") or "").rstrip("/") or "/"
+    method = str(getattr(request, "method", "GET")).upper()
+    if method == "POST" and path in {
+        "/v1/chat/completions",
+        "/api/v1/chat/completions",
+        "/chat/completions",
+        "/api/chat/completions",
+        "/v1/embeddings",
+        "/api/v1/embeddings",
+        "/v1/moderations",
+        "/api/v1/moderations",
+        "/v1/images/generations",
+        "/api/v1/images/generations",
+    }:
+        return "chat:write"
+    if method == "GET" and path in {"/v1/models", "/api/v1/models"}:
+        return "models:read"
+    if method == "POST" and path.startswith(
+        ("/v1/agent/", "/api/v1/agent/", "/v1/agents/", "/api/v1/agents/")
+    ):
+        return "agents:invoke"
+    knowledge_roots = ("/api/user/knowledge", "/api/v1/knowledge", "/v1/knowledge")
+    if method == "GET" and any(
+        path == root or path.startswith(root + "/") for root in knowledge_roots
+    ):
+        return "knowledge:read"
+    return None
+
+
 def _verify_client_auth(request: Request, x_supremeai_key: Optional[str] = None) -> bool:
     """
-    Validates client gateway access token:
-    1. First checks if it is a cryptographically signed sk-supreme-... key via keygen.
-    2. Then checks if it matches SUPREMEAI_API_KEY, SUPREMEAI_API_KEYS, or SUPERADMIN_KEY.
-    3. Fails closed in production if environment has no keys.
+    Validate a Gateway credential. Managed user API keys are restricted to the
+    scope implied by the exact HTTP method/path; unknown routes deny by default.
     """
     token = _extract_token(request, x_supremeai_key)
 
@@ -291,6 +368,35 @@ def _verify_client_auth(request: Request, x_supremeai_key: Optional[str] = None)
             # Guest credentials must also carry the signed guest quota and expiry.
             if meta.get("client") == "guest":
                 return bool(verified_guest_claims(token))
+            if meta.get("client") == "api-key":
+                record = meta.get("api_key_auth")
+                required_scope = _required_api_key_scope(request)
+                scopes = record.get("scopes") if isinstance(record, dict) else None
+                if (
+                    not required_scope
+                    or not isinstance(scopes, list)
+                    or required_scope not in scopes
+                ):
+                    return False
+                rate_limit_rpm = record.get("rate_limit_rpm") if isinstance(record, dict) else None
+                try:
+                    try:
+                        from . import user_store_security
+                    except ImportError:  # pragma: no cover - flat deploy layout
+                        from service import user_store_security  # type: ignore[no-redef]
+                    allowed = user_store_security.consume_api_key_request(record["id"], rate_limit_rpm)
+                except Exception as exc:
+                    logger.error("[auth] API key limiter unavailable (%s)", type(exc).__name__)
+                    raise HTTPException(status_code=503, detail="API key authorization is temporarily unavailable") from None
+                if not allowed:
+                    raise HTTPException(
+                        status_code=429,
+                        detail="Managed API key request limit exceeded",
+                        headers={"Retry-After": "60"},
+                    )
+                request.state.api_key_auth = record
+                return True
+            request.state.api_key_auth = None
             return True
 
     # 2. Check static master/pool env keys

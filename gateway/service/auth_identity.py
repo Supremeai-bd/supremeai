@@ -81,8 +81,10 @@ def resolve_user_id_from_token(token: str, require_registered: bool = False) -> 
             return "usr-guest-" + digest
         raise HTTPException(401, "A valid guest session or registered account is required.")
 
-    if client == "studio-admin":
+    if client in {"studio-admin", "admin", "usr-admin-primary"}:
         return "usr-admin-primary"
+    if client == "api-key":
+        raise HTTPException(401, "API keys cannot be used as user identities for private data.")
     match = re.fullmatch(r"usr-(usr-[a-f0-9]{12})", client)
     if match:
         return match[1]

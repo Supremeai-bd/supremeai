@@ -26,6 +26,14 @@ logger = logging.getLogger("supremeai.gateway.storage")
 import tempfile
 
 try:
+    from .user_store_security import _assert_production_storage_path, _is_production_storage_env
+except ImportError:  # pragma: no cover - flat deploy layout
+    try:
+        from gateway.service.user_store_security import _assert_production_storage_path, _is_production_storage_env
+    except ImportError:
+        from user_store_security import _assert_production_storage_path, _is_production_storage_env
+
+try:
     from .password_hashing import hash_password as _scrypt_hash, needs_rehash, verify_password
 except ImportError:  # pragma: no cover - flat deploy layout
     try:
@@ -61,6 +69,7 @@ _CONVERSATION_LOCK = threading.RLock()
 
 def _connect_raw(path: str):
     """Open a SQLite connection (creating the parent directory lazily)."""
+    _assert_production_storage_path(path)
     parent = os.path.dirname(path)
     if parent:
         os.makedirs(parent, exist_ok=True)
@@ -78,6 +87,7 @@ def get_db():
     The tables are created lazily on first use of each database path, so
     importing this module never touches the filesystem.
     """
+    _assert_production_storage_path(_DB_PATH)
     if _USE_MEM_FALLBACK:
         yield None
         return
@@ -134,6 +144,9 @@ _SCHEMA_STATEMENTS = (
     "CREATE INDEX IF NOT EXISTS idx_uw_user ON user_webhooks(user_id);",
     "CREATE TABLE IF NOT EXISTS user_api_keys ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL, data_json TEXT NOT NULL, created_at REAL NOT NULL, updated_at REAL NOT NULL );",
     "CREATE INDEX IF NOT EXISTS idx_uak_user ON user_api_keys(user_id);",
+    "CREATE TABLE IF NOT EXISTS api_key_rate_limits ( key_id TEXT PRIMARY KEY, window_started_at REAL NOT NULL, request_count INTEGER NOT NULL );",
+    "CREATE TABLE IF NOT EXISTS gateway_sessions ( session_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL, user_id TEXT NOT NULL, expires_at REAL NOT NULL, revoked_at REAL );",
+    "CREATE INDEX IF NOT EXISTS idx_gateway_sessions_user ON gateway_sessions(user_id);",
     "CREATE TABLE IF NOT EXISTS user_projects ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL, data_json TEXT NOT NULL, created_at REAL NOT NULL, updated_at REAL NOT NULL );",
     "CREATE INDEX IF NOT EXISTS idx_up_user ON user_projects(user_id);",
     "CREATE TABLE IF NOT EXISTS app_settings ( key TEXT PRIMARY KEY, value_json TEXT NOT NULL, updated_at REAL NOT NULL );",
@@ -148,6 +161,7 @@ def _create_schema(conn) -> None:
 
 def _ensure_schema_for(path: str) -> None:
     """Create the SQLite schema once per database path (lazy init)."""
+    _assert_production_storage_path(path)
     if path in _INITIALIZED_PATHS:
         return
     with _INIT_LOCK:
@@ -174,6 +188,7 @@ def init_db() -> None:
     """Initialize database tables for conversations, messages, and user preferences."""
     global _USE_MEM_FALLBACK
     path = _DB_PATH
+    _assert_production_storage_path(path)
     conn = None
     try:
         conn = _connect_raw(path)
@@ -1101,6 +1116,7 @@ def delete_user_store_record(table_name: str, user_id: str, record_id: str) -> b
             (user_id, record_id),
         )
         return cursor.rowcount > 0
+
 
 
 # ── Global App Settings (control-plane key/value) ─────────────────────────

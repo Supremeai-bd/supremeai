@@ -21,6 +21,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Request, Response
 
 from . import storage as _storage
+from . import user_store_security as _storage_security
 from .auth_rate_limit import check_login_attempt
 from .route_seam import seam as _seam
 
@@ -129,11 +130,17 @@ async def _supabase_login_payload(email: str, password: str, admin_email: Option
         from core.database.supabase_client import db as _supa_db
     except ImportError:
         _supa_db = None
-    if not (_supa_db and _supa_db.client):
+    if _supa_db is None:
+        return None
+    create_auth_client = getattr(_supa_db, "create_auth_client", None)
+    if not callable(create_auth_client):
+        return None
+    auth_client = create_auth_client()
+    if auth_client is None:
         return None
     try:
         res = await asyncio.to_thread(
-            _supa_db.client.auth.sign_in_with_password,
+            auth_client.auth.sign_in_with_password,
             {"email": email, "password": password},
         )
         if not (res and res.user):
@@ -168,6 +175,10 @@ async def _supabase_login_payload(email: str, password: str, admin_email: Option
     except Exception as supa_err:  # noqa: BLE001 - fallback path must not leak internals
         logger.warning("Supabase login fallback check for %s: %s", email, type(supa_err).__name__)
         return None
+    finally:
+        close_auth_client = getattr(_supa_db, "close_auth_client", None)
+        if callable(close_auth_client):
+            close_auth_client(auth_client)
 
 
 @router.post("/api/v1/auth/login")
@@ -308,6 +319,8 @@ async def studio_auth_me(request: Request):
         meta = None
     if meta:
         client = str(meta.get("client") or "user")
+        if client == "api-key":
+            raise HTTPException(status_code=401, detail="API keys are not user sessions")
         quota = str(meta.get("quota") or "")
         authorized_admin_emails = _seam("_env_admin_emails")()
 
@@ -376,8 +389,34 @@ async def studio_auth_me(request: Request):
 @router.post("/v1/auth/logout")
 @router.post("/api/auth/logout")
 @router.post("/auth/logout")
-async def studio_auth_logout(response: Response):
-    """Stateless logout: the client discards the bearer token; the server
-    acknowledges and clears any trusted-browser cookie."""
+async def studio_auth_logout(request: Request, response: Response):
+    """Revoke the persisted bearer session, then clear the trusted-browser cookie."""
+    auth_header = request.headers.get("authorization", "")
+    token = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
+    if not token:
+        raise HTTPException(status_code=401, detail="Missing bearer token")
+
+    try:
+        from .keygen import verify_key
+    except ImportError:  # pragma: no cover - flat deploy layout
+        from service.keygen import verify_key  # type: ignore[no-redef]
+    claims = verify_key(token, check_server_state=False)
+    client_name = str((claims or {}).get("client") or "")
+    entropy = str((claims or {}).get("entropy") or "")
+    if (
+        not claims
+        or not claims.get("exp")
+        or not entropy
+        or not (client_name in {"admin", "studio-admin", "usr-admin-primary"} or client_name.startswith("usr-"))
+    ):
+        raise HTTPException(status_code=401, detail="Invalid or expired session token")
+
+    try:
+        revoked = _storage_security.revoke_gateway_session(entropy, token)
+    except _storage.UserStoreUnavailable as exc:
+        raise HTTPException(status_code=503, detail="Session store unavailable") from exc
+    if not revoked:
+        raise HTTPException(status_code=401, detail="Invalid or expired session token")
+
     response.delete_cookie("supreme_admin_trusted_browser", path="/")
-    return {"status": "ok", "message": "Logged out. Discard the bearer token client-side."}
+    return {"status": "ok", "message": "Gateway bearer session revoked."}

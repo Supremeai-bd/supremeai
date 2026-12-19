@@ -41,8 +41,9 @@ async function probeServiceMesh(origin: string, env?: Record<string, string | un
 
   // বাংলা মন্তব্য: ControlCenterHealthMonitorView এবং McpHealthMonitorSnapshot-এর পূর্ণাঙ্গ কন্ট্রাক্ট অনুযায়ী হেলথ অবজেক্ট তৈরি করা হচ্ছে।
   const probe = async (id: string, name: string, provider: string, url: string) => {
-    const nowIso = new Date().toISOString();
     const result = await probeHealthEndpoint(url);
+    const sampledAt = Date.now();
+    const nowIso = new Date(sampledAt).toISOString();
     const latencyMs = result.latencyMs;
     const status = !result.reachable
       ? 'unreachable'
@@ -56,17 +57,18 @@ async function probeServiceMesh(origin: string, env?: Record<string, string | un
       name,
       displayName: name,
       provider,
-      category: id === 'api' ? 'core' : id === 'mcp-tower' ? 'ai' : 'integration',
+      category: id === 'api' ? 'gateway' : id === 'mcp-tower' ? 'ai-provider' : 'edge',
       endpoint: url,
       url,
       status,
       rawStatus: status,
-      source: 'http-probe',
+      source: 'live-http-probe',
       httpStatus: result.httpStatus,
       latencyMs,
-      p95LatencyMs: latencyMs,
-      // বাংলা মন্তব্য (#2230 A13): রিমোট সার্ভিসের CPU/মেমরি এজ থেকে মাপা যায় না — আগে বানানো সংখ্যা
-      // (5%, 192 MB, 19%) দেখাত; এখন সৎভাবে null (ক্লায়েন্ট `— (remote)` দেখায়)।
+      // বাংলা মন্তব্য: একক HTTP probe থেকে percentile নির্ণয় করা যায় না।
+      p50LatencyMs: null,
+      p95LatencyMs: null,
+      // বাংলা মন্তব্য: দূরবর্তী সার্ভিসের CPU/মেমরি এজ থেকে মাপা যায় না—অজানা মান null।
       cpuPercent: null,
       memoryMb: null,
       memoryPercent: null,
@@ -75,7 +77,15 @@ async function probeServiceMesh(origin: string, env?: Record<string, string | un
       checkedAt: nowIso,
       lastChecked: nowIso,
       history: [
-        { ts: new Date().toLocaleTimeString(), latencyMs, cpuPercent: null, memoryMb: null, status },
+        {
+          ts: new Date(sampledAt).toLocaleTimeString(),
+          epochMs: sampledAt,
+          latencyMs,
+          cpuPercent: null,
+          memoryMb: null,
+          memoryPercent: null,
+          status,
+        },
       ],
     };
   };
@@ -92,9 +102,7 @@ async function probeServiceMesh(origin: string, env?: Record<string, string | un
   const avgLatencyMs = Math.round(
     services.reduce((acc, s) => acc + s.latencyMs, 0) / Math.max(1, services.length)
   );
-  const maxLatencyMs = Math.max(0, ...services.map((s) => s.latencyMs));
   const nowIso = new Date().toISOString();
-  const timeLabel = new Date().toLocaleTimeString();
 
   return {
     snapshot: {
@@ -102,29 +110,9 @@ async function probeServiceMesh(origin: string, env?: Record<string, string | un
       checkedAt: nowIso,
       provenance: 'live-gateway',
       mcpTowerStatus: services[1]?.status === 'healthy' ? 'connected' : 'degraded',
-      sweepCompletions: 1,
-      host: {
-        hostname: 'cloudflare-edge-isolate',
-        platform: 'workerd',
-        uptimeSec: 3600,
-        cpuCores: 2,
-        cpuPercent: 5,
-        loadAvg1m: 0.12,
-        processRssMb: 64,
-        processHeapUsedMb: 38,
-        totalMemMb: 1024,
-        freeMemMb: 832,
-        systemMemUsedPct: 19,
-      },
-      hostHistory: [
-        {
-          ts: timeLabel,
-          cpuPercent: 5,
-          memoryPercent: 19,
-          processRssMb: 64,
-          avgLatencyMs,
-        },
-      ],
+      // বাংলা মন্তব্য: Edge isolate-এর host resource/traffic telemetry নেই; কল্পিত মান নয়।
+      host: null,
+      hostHistory: [],
       services,
       alerts: services
         .filter((s) => s.status !== 'healthy')
@@ -147,7 +135,7 @@ async function probeServiceMesh(origin: string, env?: Record<string, string | un
         unreachable: downCount,
         down: downCount,
         avgLatencyMs,
-        p95LatencyMs: maxLatencyMs,
+        p95LatencyMs: null,
         activeAlertCount: services.filter((s) => s.status !== 'healthy').length,
       },
       thresholds: {
@@ -160,10 +148,11 @@ async function probeServiceMesh(origin: string, env?: Record<string, string | un
       },
     },
     traffic: {
-      totalRequests: 0,
-      rpm: 0,
-      avgLatencyMs,
-      errorRatePercent: 0,
+      // বাংলা মন্তব্য: এই edge adapter request telemetry সংগ্রহ করে না; null মানে অজানা।
+      totalRequests: null,
+      rpm: null,
+      avgLatencyMs: null,
+      errorRatePercent: null,
       history: [],
     },
   };

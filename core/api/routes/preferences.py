@@ -59,6 +59,16 @@ _EXTENDED_KEYS = frozenset(
 )
 
 
+def _bound_user_id(requested_user_id: str | None, user: dict) -> str:
+    """Bind all preference reads/writes to the authenticated JWT subject."""
+    subject = str(user.get("sub") or user.get("user_id") or "").strip()
+    if not subject:
+        raise HTTPException(status_code=401, detail="Authenticated subject is required")
+    if requested_user_id is not None and requested_user_id != subject:
+        raise HTTPException(status_code=403, detail="Cannot access another user's preferences")
+    return subject
+
+
 def _split_extended(data: dict) -> tuple[dict, dict]:
     """Split an update payload into (physical-column values, extended values)."""
     extended = {k: data.pop(k) for k in list(data) if k in _EXTENDED_KEYS}
@@ -75,7 +85,11 @@ def _hoist_extended(row: dict) -> dict:
 
 
 @router.get("/")
-async def get_preferences(user_id: str = Query(default="default")):
+async def get_preferences(
+    user: dict = Depends(get_current_user_token),
+    user_id: str | None = Query(default=None),
+):
+    user_id = _bound_user_id(user_id, user)
     if not db.client:
         return {
             "user_id": user_id,
@@ -120,7 +134,12 @@ async def get_preferences(user_id: str = Query(default="default")):
 
 
 @router.post("/")
-async def upsert_preferences(payload: PreferenceUpdate, user_id: str = Query(default="default")):
+async def upsert_preferences(
+    payload: PreferenceUpdate,
+    user: dict = Depends(get_current_user_token),
+    user_id: str | None = Query(default=None),
+):
+    user_id = _bound_user_id(user_id, user)
     data = payload.model_dump(exclude_none=True)
     if not data:
         raise HTTPException(status_code=400, detail="No fields to update")
@@ -142,6 +161,7 @@ async def upsert_preferences(payload: PreferenceUpdate, user_id: str = Query(def
             EvolutionSignal(
                 kind="preference_change",
                 description=f"Preference change: {', '.join(sorted(data))}",
+                user_id=user_id,
                 evidence=[
                     {
                         "source": "user_preferences",

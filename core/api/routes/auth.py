@@ -305,13 +305,20 @@ async def login(body: LoginRequest, request: Request, response: Response):
             detail="Supabase client is not initialized",
         )
 
-    # বাংলা: supabase-py এর auth.sign_in_with_password সিঙ্ক্রোনাস — সরাসরি কল করলে
-    # event loop ব্লক হয়ে যায়। asyncio.to_thread দিয়ে thread pool-এ পাঠাচ্ছি।
+    # বাংলা: প্রত্যেক login-এর জন্য isolated, non-persisting GoTrue client; shared
+    # data-client Authorization state যেন concurrent user sign-in-এ বদলে না যায়।
+    auth_client = db.create_auth_client()
+    if auth_client is None:
+        raise HTTPException(status_code=503, detail="Authentication backend temporarily unavailable")
     try:
-        res = await asyncio.to_thread(
-            db.client.auth.sign_in_with_password,
-            {"email": body.username, "password": body.password},
-        )
+        # Supabase's synchronous method runs in a worker thread.
+        try:
+            res = await asyncio.to_thread(
+                auth_client.auth.sign_in_with_password,
+                {"email": body.username, "password": body.password},
+            )
+        finally:
+            db.close_auth_client(auth_client)
         if not res.user:
             # বাংলা: auth ফেইলিওরে generic message — internal detail লিক করছি না।
             logger.warning(
@@ -419,11 +426,14 @@ async def register(body: RegisterRequest, response: Response):
     try:
         user_id = None
         session_obj = None
+        auth_client = db.create_auth_client()
+        if auth_client is None:
+            raise HTTPException(status_code=503, detail="Authentication backend temporarily unavailable")
 
         try:
-            # বাংলা: sign_up ও সিঙ্ক্রোনাস — to_thread দিয়ে wrap করা হলো।
+            # বাংলা: sign_up ও সিঙ্ক্রোনাস — isolated auth client-সহ worker thread-এ চলে।
             res = await asyncio.to_thread(
-                db.client.auth.sign_up,
+                auth_client.auth.sign_up,
                 {"email": body.username, "password": body.password},
             )
             if res.user:
@@ -455,6 +465,8 @@ async def register(body: RegisterRequest, response: Response):
                     session_obj = "admin_provisioned"
             else:
                 raise
+        finally:
+            db.close_auth_client(auth_client)
 
         if not user_id:
             raise HTTPException(

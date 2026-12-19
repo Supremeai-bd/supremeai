@@ -73,6 +73,7 @@ class EvolutionSignal(BaseModel):
     kind: str  # repeated_request | failed_task | manual_workaround | incident | new_api | new_repo | new_standard | perf_gap | resource_limit
     description: str
     evidence: list[dict[str, Any]] = Field(default_factory=list)
+    user_id: str | None = None
     capability_hint: str | None = None
     source_url: str | None = None
     priority: str = "MEDIUM"
@@ -117,6 +118,7 @@ class LearningLoop:
                     kind TEXT NOT NULL,
                     description TEXT NOT NULL,
                     evidence TEXT NOT NULL DEFAULT '[]',
+                    user_id TEXT,
                     capability_hint TEXT,
                     source_url TEXT,
                     priority TEXT NOT NULL DEFAULT 'MEDIUM',
@@ -124,6 +126,15 @@ class LearningLoop:
                     proposed_capability_id TEXT
                 )
                 """
+            )
+            signal_columns = {
+                row["name"] for row in conn.execute(f"PRAGMA table_info({self.SIGNAL_TABLE})")
+            }
+            if "user_id" not in signal_columns:
+                conn.execute(f"ALTER TABLE {self.SIGNAL_TABLE} ADD COLUMN user_id TEXT")
+            conn.execute(
+                f"CREATE INDEX IF NOT EXISTS idx_{self.SIGNAL_TABLE}_tenant_time "
+                f"ON {self.SIGNAL_TABLE}(user_id, detected_at DESC)"
             )
             conn.execute(
                 f"""
@@ -156,14 +167,15 @@ class LearningLoop:
         with get_conn() as conn:
             conn.execute(
                 f"INSERT INTO {self.SIGNAL_TABLE} "
-                f"(signal_id, kind, description, evidence, capability_hint, "
+                f"(signal_id, kind, description, evidence, user_id, capability_hint, "
                 f"source_url, priority, detected_at, proposed_capability_id) "
-                f"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                f"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     signal.signal_id,
                     signal.kind,
                     signal.description,
                     jdump(signal.evidence),
+                    signal.user_id,
                     signal.capability_hint,
                     signal.source_url,
                     signal.priority,
@@ -174,12 +186,22 @@ class LearningLoop:
             conn.commit()
         return signal
 
-    def list_signals(self, *, limit: int = 50) -> list[EvolutionSignal]:
+    def list_signals(
+        self, *, limit: int = 50, user_id: str | None = None
+    ) -> list[EvolutionSignal]:
+        """List signals, optionally restricted to one authenticated tenant."""
         with get_conn() as conn:
-            rows = conn.execute(
-                f"SELECT * FROM {self.SIGNAL_TABLE} ORDER BY detected_at DESC LIMIT ?",
-                (limit,),
-            ).fetchall()
+            if user_id is None:
+                rows = conn.execute(
+                    f"SELECT * FROM {self.SIGNAL_TABLE} ORDER BY detected_at DESC LIMIT ?",
+                    (limit,),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    f"SELECT * FROM {self.SIGNAL_TABLE} WHERE user_id = ? "
+                    "ORDER BY detected_at DESC LIMIT ?",
+                    (user_id, limit),
+                ).fetchall()
         return [self._signal_from_row(r) for r in rows]
 
     # -- opportunities ------------------------------------------------------
@@ -321,6 +343,7 @@ class LearningLoop:
             kind=row["kind"],
             description=row["description"],
             evidence=jload(row["evidence"], []),
+            user_id=row["user_id"],
             capability_hint=row["capability_hint"],
             source_url=row["source_url"],
             priority=row["priority"],

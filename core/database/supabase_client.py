@@ -9,9 +9,10 @@ except ImportError:
 from core.monitoring.logging_config import logger
 
 try:
-    from supabase import Client, create_client
+    from supabase import Client, ClientOptions, create_client
 except ImportError:
     Client = Any  # type: ignore[misc,assignment]
+    ClientOptions = None  # type: ignore[assignment,misc]
     create_client = None
 
 # বাংলা (dual-import guard — #1754 defect 1): `db` client singleton-এর
@@ -98,6 +99,38 @@ class SupabaseDB(LearningStoreMixin, MetricsStoreMixin, OpsStoreMixin):
             # সার্ভিস কী আলাদাভাবে সেট না থাকলে (ফলব্যাক কেসে supabase_service_key ==
             # supabase_key হয়ে যায়), তাই এখানে primary client-কেই ফলব্যাক ধরা হলো।
             self.service_client = self.client
+
+    def create_auth_client(self) -> Client | None:
+        """Create an isolated, non-persisting Supabase client for one auth request.
+
+        Never use the shared data client for sign-in/sign-up: GoTrue emits auth
+        state changes that replace the shared PostgREST Authorization header.
+        A fresh client plus disabled token persistence prevents concurrent users
+        from changing one another's service client state.
+        """
+        if not self.url or not self.key or create_client is None or ClientOptions is None:
+            return None
+        try:
+            options = ClientOptions(
+                auto_refresh_token=False,
+                persist_session=False,
+            )
+            return create_client(self.url, self.key, options=options)
+        except Exception as exc:
+            logger.warning("Isolated Supabase auth client unavailable (%s)", type(exc).__name__)
+            return None
+
+    @staticmethod
+    def close_auth_client(client: Client | None) -> None:
+        """Close the per-request GoTrue HTTP client without masking auth results."""
+        if client is None:
+            return
+        close = getattr(getattr(client, "auth", None), "close", None)
+        if callable(close):
+            try:
+                close()
+            except Exception as exc:
+                logger.debug("Isolated Supabase auth client close failed (%s)", type(exc).__name__)
 
     @staticmethod
     def _derive_supabase_url(database_url: str | None) -> str | None:

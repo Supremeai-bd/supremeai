@@ -1,0 +1,2176 @@
+diff --git a/packages/contracts/studio-runtime-spec.json b/packages/contracts/studio-runtime-spec.json
+index ce47389..5e83f34 100644
+--- a/packages/contracts/studio-runtime-spec.json
++++ b/packages/contracts/studio-runtime-spec.json
+@@ -452,7 +452,7 @@
+     ]
+   },
+   "modules": {
+-    "controlCenterTypes": "export type ControlPlaneSafetyMode = 'read-only' | 'dry-run-hitl' | 'operator-override';\n\nexport type DataProvenance =\n  'live-mcp' | 'live-gateway' | 'live-github' | 'live-render' | 'local-snapshot';\n\nexport interface SafetyGateContext {\n  dryRun?: boolean;\n  approvalToken?: string;\n  idempotencyKey?: string;\n  actor?: string;\n}\n\nexport interface TruthMatrixDimension {\n  dimension:\n    | 'providerHealth'\n    | 'serviceHealth'\n    | 'releaseIntegrity'\n    | 'dependencyHealth'\n    | 'schemaParity'\n    | 'userJourneyHealth';\n  label: string;\n  status: 'pass' | 'warn' | 'fail';\n  latencyMs: number;\n  summary: string;\n  evidence: string;\n}\n\nexport interface DeepDiagnoseReport {\n  id: string;\n  service: string;\n  intent: string;\n  releaseGate: 'GO' | 'NO_GO' | 'DEGRADED';\n  evidenceHash: string;\n  checkedAt: string;\n  provenance: DataProvenance;\n  truthMatrix: TruthMatrixDimension[];\n  summary: string;\n}\n\nexport interface McpToolDescriptor {\n  name: string;\n  description: string;\n  category:\n    'system' | 'memory' | 'bridge' | 'github' | 'qdrant' | 'devtools' | 'compute' | 'notifications';\n  readOnlyHint: boolean;\n  destructiveHint: boolean;\n  inputSchema?: Record<string, unknown>;\n}\n\nexport interface McpToolExecutionResult {\n  toolName: string;\n  provenance: DataProvenance;\n  latencyMs: number;\n  executedAt: string;\n  dryRun: boolean;\n  output: unknown;\n  error?: string;\n}\n\nexport interface ReleaseVerificationItem {\n  id: string;\n  serviceName: string;\n  runtime: string;\n  repo?: string;\n  githubBranch: string;\n  githubSha: string;\n  deployedSha: string;\n  shaMatch: boolean;\n  renderStatus: 'live' | 'deploying' | 'degraded' | 'suspended' | 'unknown';\n  buildMinutesUsed: number;\n  buildMinutesLimit: number;\n  healthCheckPath: string;\n  lastDeployedAt: string;\n  provenance: DataProvenance;\n}\n\nexport interface HarnessPipelineRun {\n  id: string;\n  pipelineName: string;\n  environment: 'Production' | 'Staging' | 'Canary';\n  status: 'succeeded' | 'running' | 'failed' | 'waiting-approval';\n  commitSha: string;\n  triggeredBy: string;\n  durationSec: number;\n  startedAt: string;\n}\n\nexport interface HitlTicket {\n  id: string;\n  actionType:\n    'rollback' | 'restart' | 'memory_wipe' | 'policy_change' | 'bridge_merge' | 'secret_rotate';\n  service: string;\n  requestedBy: string;\n  reason: string;\n  blastRadius: string;\n  riskLevel: 'medium' | 'high' | 'critical';\n  status: 'pending' | 'approved' | 'rejected';\n  dryRunDiff: string;\n  idempotencyKey: string;\n  createdAt: string;\n}\n\nexport interface RemediationStep {\n  id: string;\n  wave: number;\n  title: string;\n  tool: string;\n  dependsOn: string[];\n  approvalRequired: boolean;\n  status: 'pending' | 'ready' | 'completed' | 'blocked';\n}\n\nexport interface RemediationDagPlan {\n  planId: string;\n  service: string;\n  failureLayer: string;\n  goal: string;\n  dagValid: boolean;\n  createdAt: string;\n  steps: RemediationStep[];\n}\n\nexport interface ExecutionPolicyRule {\n  id: string;\n  name: string;\n  scope: 'mcp-allowlist' | 'rate-limit' | 'sandbox' | 'hitl-gate';\n  target: string;\n  mode: 'enforce' | 'audit-only' | 'disabled';\n  description: string;\n  updatedAt: string;\n}\n\nexport interface ActiveTakeoverSession {\n  id: string;\n  customerEmail: string;\n  agentId: string;\n  topic: string;\n  status: 'autonomous' | 'escalated' | 'human-takeover';\n  startedAt: string;\n  lastMessagePreview: string;\n}\n\nexport interface AutoHealerIncident {\n  id: string;\n  fingerprint: string;\n  component: string;\n  actionTaken: string;\n  circuitState: 'closed' | 'half-open' | 'open';\n  recovered: boolean;\n  occurredAt: string;\n}\n\nexport interface MemoryGovernanceEntry {\n  id: string;\n  tier: 'episodic' | 'semantic' | 'procedural';\n  status: 'candidate' | 'trusted' | 'quarantined';\n  fact: string;\n  verifiedBy?: string;\n  source: string;\n  createdAt: string;\n}\n\nexport interface QdrantCollectionStats {\n  name: string;\n  vectorsCount: number;\n  dimensions: number;\n  distance: 'Cosine' | 'Dot' | 'Euclid';\n  status: 'green' | 'yellow';\n}\n\nexport interface AstGraphMatch {\n  id: string;\n  symbol: string;\n  modulePath: string;\n  kind: 'router' | 'service' | 'model' | 'invariant';\n  connections: number;\n  summary: string;\n}\n\nexport interface AstGraphQueryResult {\n  matches: AstGraphMatch[];\n  provenance: DataProvenance;\n  liveOutput?: string;\n  liveStatus?: 'ok' | 'unavailable' | 'error';\n}\n\nexport interface ExternalAgentRecord {\n  id: string;\n  agentKey: string;\n  displayName: string;\n  endpointPath: string;\n  status: 'online' | 'idle' | 'offline';\n  heartbeatAgo: string;\n  activeLeases: number;\n  trustScope: string;\n  capabilities: string[];\n}\n\nexport interface BridgeWorkOrder {\n  issueNumber: number;\n  title: string;\n  labels: string[];\n  status: 'unclaimed' | 'claimed' | 'submitted' | 'approved';\n  claimedBy?: string;\n  leaseExpiresInMin?: number;\n  updatedAt: string;\n}\n\nexport interface KaggleKernelRun {\n  id: string;\n  title: string;\n  accelerator: 'T4x2' | 'P100' | 'TPU-v3-8';\n  status: 'running' | 'completed' | 'queued' | 'failed';\n  durationSec: number;\n  submittedBy: string;\n  submittedAt: string;\n}\n\nexport interface DevToolsAuditReport {\n  id: string;\n  url: string;\n  lcpMs: number;\n  cls: number;\n  fcpMs: number;\n  consoleErrors: number;\n  networkFailures: number;\n  verdict: 'healthy' | 'needs-attention' | 'failing';\n  auditedAt: string;\n  provenance: DataProvenance;\n}\n\nexport interface CrawlerJob {\n  id: string;\n  targetUrl: string;\n  engine: 'firecrawl' | 'cdp-playwright' | 'microvm-sandbox';\n  pagesCrawled: number;\n  status: 'completed' | 'running' | 'blocked';\n  latencyMs: number;\n  ranAt: string;\n}\n\nexport interface TelegramDispatchRecord {\n  id: string;\n  commandOrMessage: string;\n  direction: 'inbound-command' | 'outbound-alert';\n  chatTarget: string;\n  delivered: boolean;\n  timestamp: string;\n}\n\nexport interface CronTaskItem {\n  id: string;\n  name: string;\n  schedule: string;\n  category: 'keepwarm' | 'parity' | 'memory-gc' | 'dlq-sweep';\n  lastStatus: 'ok' | 'warning';\n  lastRunAt: string;\n  nextRunIn: string;\n}\n\nexport interface FinOpsMeshService {\n  id: string;\n  name: string;\n  provider: 'Cloudflare' | 'Render' | 'Qdrant' | 'Stripe' | 'Vercel' | 'Infisical';\n  status: 'nominal' | 'degraded' | 'unconfigured';\n  monthlyBudgetUsd: number;\n  currentSpendUsd: number;\n  detail: string;\n}\n\n// --- Real-Time MCP Resource & Latency Health Monitor Types ---\nexport type ServiceMetricSource = 'local-runtime' | 'live-http-probe' | 'mcp-tower-sweep';\n\nexport interface ServiceResourcePoint {\n  ts: string;\n  epochMs: number;\n  latencyMs: number | null;\n  cpuPercent: number | null;\n  memoryMb: number | null;\n  memoryPercent: number | null;\n}\n\nexport interface McpServiceHealthMetric {\n  id: string;\n  name: string;\n  displayName: string;\n  provider: string;\n  category:\n    | 'compute'\n    | 'gateway'\n    | 'database'\n    | 'cache'\n    | 'edge'\n    | 'ai-provider'\n    | 'integration'\n    | 'runtime';\n  source: ServiceMetricSource;\n  status: 'healthy' | 'degraded' | 'critical' | 'unreachable';\n  rawStatus?: string;\n  cpuPercent: number | null;\n  memoryMb: number | null;\n  memoryPercent: number | null;\n  latencyMs: number | null;\n  p50LatencyMs: number | null;\n  p95LatencyMs: number | null;\n  consecutiveFailures: number;\n  errorMessage?: string;\n  evidenceSummary?: string;\n  checkedAt: string;\n  history: ServiceResourcePoint[];\n}\n\nexport interface ProactiveHealthThresholds {\n  cpuWarnPct: number;\n  cpuCritPct: number;\n  memWarnPct: number;\n  memCritPct: number;\n  latencyWarnMs: number;\n  latencyCritMs: number;\n}\n\nexport interface ProactiveHealthAlert {\n  id: string;\n  serviceId: string;\n  displayName: string;\n  metric: 'cpu' | 'memory' | 'latency' | 'availability';\n  severity: 'warning' | 'critical';\n  valueLabel: string;\n  thresholdLabel: string;\n  message: string;\n  detectedAt: string;\n}\n\nexport interface HostRuntimeSnapshot {\n  hostname: string;\n  platform: string;\n  nodeVersion: string;\n  cpuCores: number;\n  cpuPercent: number;\n  loadAvg1m: number;\n  loadAvg5m: number;\n  totalMemMb: number;\n  freeMemMb: number;\n  systemMemUsedPct: number;\n  processRssMb: number;\n  processHeapUsedMb: number;\n  processHeapTotalMb: number;\n  uptimeSec: number;\n  sampledAt: string;\n}\n\nexport interface GatewayTrafficPoint {\n  time: string;\n  rpm: number;\n  avgLatencyMs: number;\n  errorRatePct: number;\n}\n\nexport interface McpHealthMonitorSnapshot {\n  provenance: DataProvenance;\n  collectedAt: string;\n  mcpTowerStatus: string;\n  sweepCompletions?: number;\n  lastTowerSweepAt?: string;\n  host: HostRuntimeSnapshot;\n  thresholds: ProactiveHealthThresholds;\n  summary: {\n    total: number;\n    healthy: number;\n    degraded: number;\n    critical: number;\n    unreachable: number;\n    avgLatencyMs: number;\n    p95LatencyMs: number;\n    activeAlertCount: number;\n  };\n  services: McpServiceHealthMetric[];\n  alerts: ProactiveHealthAlert[];\n  hostHistory: Array<{\n    ts: string;\n    cpuPercent: number;\n    memoryPercent: number;\n    avgLatencyMs: number;\n  }>;\n}\n\nexport interface EcosystemFinding {\n  id: string;\n  severity: 'critical' | 'warning' | 'healthy';\n  surface: string;\n  title: string;\n  detail: string;\n  recommendation: string;\n}\n\nexport interface EcosystemDiagnosticsReport {\n  checkedAt: string;\n  mcpEndpoint: string;\n  mcpReachable: boolean;\n  backendGateway: string;\n  ssotConfigPath: string;\n  findings: EcosystemFinding[];\n  rawStatus?: unknown;\n  rawParity?: unknown;\n}",
++    "controlCenterTypes": "export type ControlPlaneSafetyMode = 'read-only' | 'dry-run-hitl' | 'operator-override';\n\nexport type DataProvenance =\n  'live-mcp' | 'live-gateway' | 'live-github' | 'live-render' | 'local-snapshot';\n\nexport interface SafetyGateContext {\n  dryRun?: boolean;\n  approvalToken?: string;\n  idempotencyKey?: string;\n  actor?: string;\n}\n\nexport interface TruthMatrixDimension {\n  dimension:\n    | 'providerHealth'\n    | 'serviceHealth'\n    | 'releaseIntegrity'\n    | 'dependencyHealth'\n    | 'schemaParity'\n    | 'userJourneyHealth';\n  label: string;\n  status: 'pass' | 'warn' | 'fail';\n  latencyMs: number;\n  summary: string;\n  evidence: string;\n}\n\nexport interface DeepDiagnoseReport {\n  id: string;\n  service: string;\n  intent: string;\n  releaseGate: 'GO' | 'NO_GO' | 'DEGRADED';\n  evidenceHash: string;\n  checkedAt: string;\n  provenance: DataProvenance;\n  truthMatrix: TruthMatrixDimension[];\n  summary: string;\n}\n\nexport interface McpToolDescriptor {\n  name: string;\n  description: string;\n  category:\n    'system' | 'memory' | 'bridge' | 'github' | 'qdrant' | 'devtools' | 'compute' | 'notifications';\n  readOnlyHint: boolean;\n  destructiveHint: boolean;\n  inputSchema?: Record<string, unknown>;\n}\n\nexport interface McpToolExecutionResult {\n  toolName: string;\n  provenance: DataProvenance;\n  latencyMs: number;\n  executedAt: string;\n  dryRun: boolean;\n  output: unknown;\n  error?: string;\n}\n\nexport interface ReleaseVerificationItem {\n  id: string;\n  serviceName: string;\n  runtime: string;\n  repo?: string;\n  githubBranch: string;\n  githubSha: string;\n  deployedSha: string;\n  shaMatch: boolean;\n  renderStatus: 'live' | 'deploying' | 'degraded' | 'suspended' | 'unknown';\n  buildMinutesUsed: number;\n  buildMinutesLimit: number;\n  healthCheckPath: string;\n  lastDeployedAt: string;\n  provenance: DataProvenance;\n}\n\nexport interface HarnessPipelineRun {\n  id: string;\n  pipelineName: string;\n  environment: 'Production' | 'Staging' | 'Canary';\n  status: 'succeeded' | 'running' | 'failed' | 'waiting-approval';\n  commitSha: string;\n  triggeredBy: string;\n  durationSec: number;\n  startedAt: string;\n}\n\nexport interface HitlTicket {\n  id: string;\n  actionType:\n    'rollback' | 'restart' | 'memory_wipe' | 'policy_change' | 'bridge_merge' | 'secret_rotate';\n  service: string;\n  requestedBy: string;\n  reason: string;\n  blastRadius: string;\n  riskLevel: 'medium' | 'high' | 'critical';\n  status: 'pending' | 'approved' | 'rejected';\n  dryRunDiff: string;\n  idempotencyKey: string;\n  createdAt: string;\n}\n\nexport interface RemediationStep {\n  id: string;\n  wave: number;\n  title: string;\n  tool: string;\n  dependsOn: string[];\n  approvalRequired: boolean;\n  status: 'pending' | 'ready' | 'completed' | 'blocked';\n}\n\nexport interface RemediationDagPlan {\n  planId: string;\n  service: string;\n  failureLayer: string;\n  goal: string;\n  dagValid: boolean;\n  createdAt: string;\n  steps: RemediationStep[];\n}\n\nexport interface ExecutionPolicyRule {\n  id: string;\n  name: string;\n  scope: 'mcp-allowlist' | 'rate-limit' | 'sandbox' | 'hitl-gate';\n  target: string;\n  mode: 'enforce' | 'audit-only' | 'disabled';\n  description: string;\n  updatedAt: string;\n}\n\nexport interface ActiveTakeoverSession {\n  id: string;\n  customerEmail: string;\n  agentId: string;\n  topic: string;\n  status: 'autonomous' | 'escalated' | 'human-takeover';\n  startedAt: string;\n  lastMessagePreview: string;\n}\n\nexport interface AutoHealerIncident {\n  id: string;\n  fingerprint: string;\n  component: string;\n  actionTaken: string;\n  circuitState: 'closed' | 'half-open' | 'open';\n  recovered: boolean;\n  occurredAt: string;\n}\n\nexport interface MemoryGovernanceEntry {\n  id: string;\n  tier: 'episodic' | 'semantic' | 'procedural';\n  status: 'candidate' | 'trusted' | 'quarantined';\n  fact: string;\n  verifiedBy?: string;\n  source: string;\n  createdAt: string;\n}\n\nexport interface QdrantCollectionStats {\n  name: string;\n  vectorsCount: number;\n  dimensions: number;\n  distance: 'Cosine' | 'Dot' | 'Euclid';\n  status: 'green' | 'yellow';\n}\n\nexport interface AstGraphMatch {\n  id: string;\n  symbol: string;\n  modulePath: string;\n  kind: 'router' | 'service' | 'model' | 'invariant';\n  connections: number;\n  summary: string;\n}\n\nexport interface AstGraphQueryResult {\n  matches: AstGraphMatch[];\n  provenance: DataProvenance;\n  liveOutput?: string;\n  liveStatus?: 'ok' | 'unavailable' | 'error';\n}\n\nexport interface ExternalAgentRecord {\n  id: string;\n  agentKey: string;\n  displayName: string;\n  endpointPath: string;\n  status: 'online' | 'idle' | 'offline';\n  heartbeatAgo: string;\n  activeLeases: number;\n  trustScope: string;\n  capabilities: string[];\n}\n\nexport interface BridgeWorkOrder {\n  issueNumber: number;\n  title: string;\n  labels: string[];\n  status: 'unclaimed' | 'claimed' | 'submitted' | 'approved';\n  claimedBy?: string;\n  leaseExpiresInMin?: number;\n  updatedAt: string;\n}\n\nexport interface KaggleKernelRun {\n  id: string;\n  title: string;\n  accelerator: 'T4x2' | 'P100' | 'TPU-v3-8';\n  status: 'running' | 'completed' | 'queued' | 'failed';\n  durationSec: number;\n  submittedBy: string;\n  submittedAt: string;\n}\n\nexport interface DevToolsAuditReport {\n  id: string;\n  url: string;\n  lcpMs: number;\n  cls: number;\n  fcpMs: number;\n  consoleErrors: number;\n  networkFailures: number;\n  verdict: 'healthy' | 'needs-attention' | 'failing';\n  auditedAt: string;\n  provenance: DataProvenance;\n}\n\nexport interface CrawlerJob {\n  id: string;\n  targetUrl: string;\n  engine: 'firecrawl' | 'cdp-playwright' | 'microvm-sandbox';\n  pagesCrawled: number;\n  status: 'completed' | 'running' | 'blocked';\n  latencyMs: number;\n  ranAt: string;\n}\n\nexport interface TelegramDispatchRecord {\n  id: string;\n  commandOrMessage: string;\n  direction: 'inbound-command' | 'outbound-alert';\n  chatTarget: string;\n  delivered: boolean;\n  timestamp: string;\n}\n\nexport interface CronTaskItem {\n  id: string;\n  name: string;\n  schedule: string;\n  category: 'keepwarm' | 'parity' | 'memory-gc' | 'dlq-sweep';\n  lastStatus: 'ok' | 'warning';\n  lastRunAt: string;\n  nextRunIn: string;\n}\n\nexport interface FinOpsMeshService {\n  id: string;\n  name: string;\n  provider: 'Cloudflare' | 'Render' | 'Qdrant' | 'Stripe' | 'Vercel' | 'Infisical';\n  status: 'nominal' | 'degraded' | 'unconfigured';\n  monthlyBudgetUsd: number;\n  currentSpendUsd: number;\n  detail: string;\n}\n\n// --- Real-Time MCP Resource & Latency Health Monitor Types ---\nexport type ServiceMetricSource = 'local-runtime' | 'live-http-probe' | 'mcp-tower-sweep';\n\nexport interface ServiceResourcePoint {\n  ts: string;\n  epochMs: number;\n  latencyMs: number | null;\n  cpuPercent: number | null;\n  memoryMb: number | null;\n  memoryPercent: number | null;\n}\n\nexport interface McpServiceHealthMetric {\n  id: string;\n  name: string;\n  displayName: string;\n  provider: string;\n  category:\n    | 'compute'\n    | 'gateway'\n    | 'database'\n    | 'cache'\n    | 'edge'\n    | 'ai-provider'\n    | 'integration'\n    | 'runtime';\n  source: ServiceMetricSource;\n  status: 'healthy' | 'degraded' | 'critical' | 'unreachable';\n  rawStatus?: string;\n  cpuPercent: number | null;\n  memoryMb: number | null;\n  memoryPercent: number | null;\n  latencyMs: number | null;\n  p50LatencyMs: number | null;\n  p95LatencyMs: number | null;\n  consecutiveFailures: number;\n  errorMessage?: string;\n  evidenceSummary?: string;\n  checkedAt: string;\n  history: ServiceResourcePoint[];\n}\n\nexport interface ProactiveHealthThresholds {\n  cpuWarnPct: number;\n  cpuCritPct: number;\n  memWarnPct: number;\n  memCritPct: number;\n  latencyWarnMs: number;\n  latencyCritMs: number;\n}\n\nexport interface ProactiveHealthAlert {\n  id: string;\n  serviceId: string;\n  displayName: string;\n  metric: 'cpu' | 'memory' | 'latency' | 'availability';\n  severity: 'warning' | 'critical';\n  valueLabel: string;\n  thresholdLabel: string;\n  message: string;\n  detectedAt: string;\n}\n\nexport interface HostRuntimeSnapshot {\n  hostname: string;\n  platform: string;\n  nodeVersion: string;\n  cpuCores: number;\n  cpuPercent: number;\n  loadAvg1m: number;\n  loadAvg5m: number;\n  totalMemMb: number;\n  freeMemMb: number;\n  systemMemUsedPct: number;\n  processRssMb: number;\n  processHeapUsedMb: number;\n  processHeapTotalMb: number;\n  uptimeSec: number;\n  sampledAt: string;\n}\n\nexport interface GatewayTrafficPoint {\n  time: string;\n  rpm: number;\n  avgLatencyMs: number;\n  errorRatePct: number;\n}\n\nexport interface GatewayTrafficSummary {\n  rpm: number | null;\n  avgLatencyMs: number | null;\n  errorRatePercent: number | null;\n  totalRequests: number | null;\n  history: GatewayTrafficPoint[];\n}\n\nexport interface McpHealthMonitorSnapshot {\n  provenance: DataProvenance;\n  collectedAt: string;\n  mcpTowerStatus: string;\n  sweepCompletions?: number;\n  lastTowerSweepAt?: string;\n  host: HostRuntimeSnapshot | null;\n  thresholds: ProactiveHealthThresholds;\n  summary: {\n    total: number;\n    healthy: number;\n    degraded: number;\n    critical: number;\n    unreachable: number;\n    avgLatencyMs: number;\n    p95LatencyMs: number | null;\n    activeAlertCount: number;\n  };\n  services: McpServiceHealthMetric[];\n  alerts: ProactiveHealthAlert[];\n  hostHistory: Array<{\n    ts: string;\n    cpuPercent: number;\n    memoryPercent: number;\n    avgLatencyMs: number;\n  }>;\n}\n\nexport interface EcosystemFinding {\n  id: string;\n  severity: 'critical' | 'warning' | 'healthy';\n  surface: string;\n  title: string;\n  detail: string;\n  recommendation: string;\n}\n\nexport interface EcosystemDiagnosticsReport {\n  checkedAt: string;\n  mcpEndpoint: string;\n  mcpReachable: boolean;\n  backendGateway: string;\n  ssotConfigPath: string;\n  findings: EcosystemFinding[];\n  rawStatus?: unknown;\n  rawParity?: unknown;\n}",
+     "ipClassifierBody": "/** Checks a 32-bit unsigned IPv4 value against private, loopback, and reserved ranges. */\nexport function isPrivateIpv4Value(value: number): boolean {\n  const a = (value >>> 24) & 0xff;\n  const b = (value >>> 16) & 0xff;\n  const c = (value >>> 8) & 0xff;\n  if (a === 0) return true; // 0.0.0.0/8 \"this network\"\n  if (a === 10) return true; // 10.0.0.0/8 RFC 1918\n  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 CGNAT\n  if (a === 127) return true; // 127.0.0.0/8 loopback\n  if (a === 169 && b === 254) return true; // 169.254.0.0/16 link-local / cloud metadata\n  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12 RFC 1918\n  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true; // 192.0.0.0/24 + 192.0.2.0/24 TEST-NET-1\n  if (a === 192 && b === 168) return true; // 192.168.0.0/16 RFC 1918\n  if (a === 198 && (b === 18 || b === 19)) return true; // 198.18.0.0/15 benchmark\n  if (a === 198 && b === 51 && c === 100) return true; // 198.51.100.0/24 TEST-NET-2\n  if (a === 203 && b === 0 && c === 113) return true; // 203.0.113.0/24 TEST-NET-3\n  if (a >= 224) return true; // 224.0.0.0/4 multicast & 240.0.0.0/4 reserved\n  return false;\n}\n\n/**\n * Parses inet_aton-style IPv4 literals (\"10.0.0.1\", \"127.1\", \"2130706433\", \"0x7f000001\")\n * into an unsigned 32-bit integer, or returns null when invalid/ambiguous.\n */\nexport function parseIpv4NumericLiteral(input: string): number | null {\n  const parts = input.split('.');\n  if (parts.length < 1 || parts.length > 4) return null;\n\n  const nums: number[] = [];\n  for (let i = 0; i < parts.length; i += 1) {\n    const part = parts[i];\n    if (!part) return null;\n    let n: number;\n    if (/^0x[0-9a-f]{1,8}$/i.test(part)) {\n      n = parseInt(part.slice(2), 16);\n    } else if (/^0[0-7]+$/.test(part) && part.length > 1) {\n      n = parseInt(part, 8);\n    } else if (/^\\d{1,10}$/.test(part)) {\n      if (part.length > 1 && part.startsWith('0')) return null; // mixed octal/decimal fails closed\n      n = parseInt(part, 10);\n    } else {\n      return null;\n    }\n\n    const maxFinal =\n      parts.length === 1\n        ? 0xffffffff\n        : parts.length === 2\n          ? 0xffffff\n          : parts.length === 3\n            ? 0xffff\n            : 255;\n    if (!Number.isFinite(n) || n < 0 || (i < parts.length - 1 ? n > 255 : n > maxFinal)) {\n      return null;\n    }\n    nums.push(n);\n  }\n\n  let value = 0;\n  for (let i = 0; i < nums.length - 1; i += 1) {\n    value = value * 256 + nums[i];\n  }\n  const finalShift = 8 * (5 - nums.length);\n  return (value * Math.pow(2, finalShift) + nums[nums.length - 1]) >>> 0;\n}\n\n/** Parses strict dotted-quad IPv4 (\"a.b.c.d\") into two 16-bit hextets for embedded IPv6 tails. */\nfunction parseStrictDottedQuadHextets(v4Text: string): [number, number] | null {\n  const octets = v4Text.split('.');\n  if (octets.length !== 4) return null;\n  const bytes: number[] = [];\n  for (const octet of octets) {\n    if (!/^\\d{1,3}$/.test(octet)) return null;\n    if (octet.length > 1 && octet.startsWith('0')) return null;\n    const b = parseInt(octet, 10);\n    if (b < 0 || b > 255) return null;\n    bytes.push(b);\n  }\n  return [((bytes[0] << 8) | bytes[1]) & 0xffff, ((bytes[2] << 8) | bytes[3]) & 0xffff];\n}\n\n/**\n * Expands an IPv6 literal (with at most one \"::\" and optional trailing dotted-quad IPv4)\n * into eight 16-bit hextets (`0x0000`–`0xffff`).\n */\nexport function expandIpv6Groups(rawAddr: string): number[] | null {\n  // Strip optional RFC 6874 zone identifier (e.g. fe80::1%eth0 or fe80::1%25eth0)\n  const addr = rawAddr.split('%')[0];\n  if (!addr || !addr.includes(':')) return null;\n  if ((addr.match(/::/g) || []).length > 1) return null;\n\n  let working = addr;\n  const lastColon = working.lastIndexOf(':');\n  if (lastColon !== -1 && working.slice(lastColon + 1).includes('.')) {\n    const embeddedV4Tail = parseStrictDottedQuadHextets(working.slice(lastColon + 1));\n    if (!embeddedV4Tail) return null;\n    working = working.slice(0, lastColon);\n    if (working.endsWith(':')) {\n      // Preserve \"::\" compression marker when input was e.g. \"::ffff:127.0.0.1\" or \"::127.0.0.1\"\n      working = `${working}0`;\n      const expanded = expandPureHexIpv6(working, 7);\n      if (!expanded) return null;\n      return [...expanded.slice(0, 6), embeddedV4Tail[0], embeddedV4Tail[1]];\n    }\n    const expanded = expandPureHexIpv6(working, 6);\n    if (!expanded) return null;\n    return [...expanded, embeddedV4Tail[0], embeddedV4Tail[1]];\n  }\n\n  return expandPureHexIpv6(working, 8);\n}\n\nfunction expandPureHexIpv6(addr: string, targetGroups: number): number[] | null {\n  let head: string[];\n  let tail: string[];\n  if (addr.includes('::')) {\n    const [h, t] = addr.split('::');\n    head = h ? h.split(':') : [];\n    tail = t ? t.split(':') : [];\n    if (head.length + tail.length > targetGroups - 1) return null;\n  } else {\n    head = addr.split(':');\n    tail = [];\n    if (head.length !== targetGroups) return null;\n  }\n\n  const parseGroup = (g: string): number =>\n    /^[0-9a-f]{1,4}$/i.test(g) ? parseInt(g, 16) : -1;\n  const headGroups = head.map(parseGroup);\n  const tailGroups = tail.map(parseGroup);\n  if (headGroups.some((g) => g === -1) || tailGroups.some((g) => g === -1)) return null;\n\n  const zeroFill = new Array<number>(targetGroups - headGroups.length - tailGroups.length).fill(0);\n  return [...headGroups, ...zeroFill, ...tailGroups];\n}\n\nfunction hextetsToIpv4Value(hi: number, lo: number): number {\n  return (\n    (((hi >>> 8) & 0xff) * 16777216 +\n      (hi & 0xff) * 65536 +\n      ((lo >>> 8) & 0xff) * 256 +\n      (lo & 0xff)) >>>\n    0\n  );\n}\n\n/** Classifies eight 16-bit IPv6 hextets against private, loopback, and reserved ranges. */\nexport function isPrivateOrReservedIpv6Groups(groups: readonly number[]): boolean {\n  if (groups.length !== 8) return true;\n  const [g0, g1, g2, g3, g4, g5, g6, g7] = groups;\n\n  // ::/96 (covers :: unspecified, ::1 loopback, and deprecated RFC 4291 IPv4-compatible ::a.b.c.d)\n  if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0) {\n    return true;\n  }\n\n  // IPv4-mapped ::ffff:0:0/96 and IPv4-translated ::ffff:0:a.b.c.d/96\n  if (\n    g0 === 0 &&\n    g1 === 0 &&\n    g2 === 0 &&\n    g3 === 0 &&\n    ((g4 === 0 && g5 === 0xffff) || (g4 === 0xffff && g5 === 0))\n  ) {\n    return isPrivateIpv4Value(hextetsToIpv4Value(g6, g7));\n  }\n\n  // Unique Local Unicast fc00::/7 -> top 7 bits 1111110x (0xfc00..0xfdff)\n  if ((g0 & 0xfe00) === 0xfc00) return true;\n\n  // Link-Local Unicast fe80::/10 -> top 10 bits 1111111010 (0xfe80..0xfebf)\n  if ((g0 & 0xffc0) === 0xfe80) return true;\n\n  // Deprecated Site-Local Unicast fec0::/10 -> top 10 bits 1111111011 (0xfec0..0xfeff)\n  if ((g0 & 0xffc0) === 0xfec0) return true;\n\n  // Multicast ff00::/8 -> top 8 bits 11111111 (0xff00..0xffff)\n  if ((g0 & 0xff00) === 0xff00) return true;\n\n  // Discard-Only 100::/64 (RFC 6666)\n  if (g0 === 0x0100 && g1 === 0 && g2 === 0 && g3 === 0) return true;\n\n  // Documentation 2001:db8::/32 (RFC 3849) & IETF/Teredo/Benchmarking 2001:0000::/23\n  if (g0 === 0x2001 && (g1 === 0x0db8 || (g1 & 0xfe00) === 0x0000)) {\n    if (g1 === 0x0000) {\n      // Teredo 2001:0000::/32 embeds obfuscated client IPv4 (~g6, ~g7)\n      return isPrivateIpv4Value(hextetsToIpv4Value(g6 ^ 0xffff, g7 ^ 0xffff));\n    }\n    return true;\n  }\n\n  // 6to4 2002::/16 embeds IPv4 in groups 1..2 (RFC 3056)\n  if (g0 === 0x2002) {\n    return isPrivateIpv4Value(hextetsToIpv4Value(g1, g2));\n  }\n\n  // NAT64 Well-Known Prefix 64:ff9b::/96 (RFC 6052) & Local-Use 64:ff9b:1::/48 (RFC 8215)\n  if (\n    (g0 === 0x0064 && g1 === 0xff9b && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0) ||\n    (g0 === 0x0064 && g1 === 0xff9b && g2 === 0x0001)\n  ) {\n    return isPrivateIpv4Value(hextetsToIpv4Value(g6, g7));\n  }\n\n  return false;\n}\n\n/**\n * Pure, dependency-free IP-literal classifier shared by Edge + Node guards.\n * Returns `true` (restricted), `false` (public IP literal), or `null` (hostname, not an IP literal).\n * Unparseable IP-looking inputs fail CLOSED (`true`) by design.\n */\nexport function isPrivateOrReservedIpLiteral(host: string): boolean | null {\n  const h = String(host || '')\n    .trim()\n    .toLowerCase()\n    .replace(/^\\[|\\]$/g, '')\n    .replace(/\\.$/, '');\n  if (!h) return true;\n\n  if (h.includes(':')) {\n    const groups = expandIpv6Groups(h);\n    if (!groups) return true;\n    return isPrivateOrReservedIpv6Groups(groups);\n  }\n\n  // Every DNS TLD has at least one alphabetic character; if every dot-separated label\n  // is pure decimal or 0x-hex, treat as an IPv4 numeric/shorthand literal and fail closed on invalid.\n  const labels = h.split('.');\n  const looksNumericIpv4 =\n    labels.length >= 1 &&\n    labels.length <= 4 &&\n    labels.every((label) => /^(0x[0-9a-f]+|\\d+)$/i.test(label));\n  if (looksNumericIpv4) {\n    const value = parseIpv4NumericLiteral(h);\n    if (value === null) return true;\n    return isPrivateIpv4Value(value);\n  }\n\n  return null;\n}",
+     "githubPipelineMetricsBody": "export interface GitHubWorkflowRun {\n  id: number | string;\n  name: string;\n  status: string;\n  conclusion: string | null;\n  html_url: string;\n  created_at: string;\n  run_started_at?: string | null;\n  updated_at?: string | null;\n  head_branch: string;\n  head_sha?: string | null;\n  run_number?: number | null;\n  event?: string | null;\n  repo?: string;\n}\n\n/** GitHub returns `head`/`base` as objects; the gateway returns plain strings. */\nexport type GitHubBranchRef = string | { ref?: string; label?: string } | null | undefined;\n\nexport interface GitHubPullRequest {\n  number: number;\n  title: string;\n  head?: GitHubBranchRef;\n  base?: GitHubBranchRef;\n  html_url: string;\n  user: string | { login?: string };\n  created_at?: string;\n  repo?: string;\n}\n\nexport type RunOutcome = 'active' | 'success' | 'failure' | 'cancelled' | 'neutral';\n\nexport type PipelineHealthStatus = 'active' | 'healthy' | 'degraded' | 'failing' | 'empty' | 'unknown';\n\nexport type SuccessTrendDirection = 'improving' | 'declining' | 'stable' | 'insufficient';\n\nexport interface DeploymentTimelinePoint {\n  id: number | string;\n  name: string;\n  branch: string;\n  headSha: string | null;\n  shortSha: string | null;\n  commitUrl: string | null;\n  runNumber: number | null;\n  status: string;\n  conclusion: string | null;\n  outcome: RunOutcome;\n  isActive: boolean;\n  durationMs: number | null;\n  durationLabel: string;\n  createdAt: string;\n  rollingSuccessRate: number | null;\n}\n\nexport interface DeploymentTrendsSummary {\n  totalRuns: number;\n  activeCount: number;\n  succeededCount: number;\n  failedCount: number;\n  cancelledCount: number;\n  finishedCount: number;\n  successRatePercent: number | null;\n  successRateDelta: number | null;\n  trendDirection: SuccessTrendDirection;\n  avgDurationMs: number | null;\n  minDurationMs: number | null;\n  maxDurationMs: number | null;\n  latestDurationMs: number | null;\n  activeLeadRun: {\n    id: number | string;\n    name: string;\n    branch: string;\n    status: string;\n    durationMs: number | null;\n    durationLabel: string;\n  } | null;\n  overallHealth: PipelineHealthStatus;\n  timeline: DeploymentTimelinePoint[];\n}\n\nexport type DurationAlertSeverity = 'nominal' | 'warning' | 'critical';\n\nexport interface DurationThresholdAlert {\n  exceeded: boolean;\n  severity: DurationAlertSeverity;\n  avgDurationMs: number | null;\n  thresholdMs: number;\n  overageMs: number;\n  overagePercent: number;\n}\n\nexport const DEFAULT_DURATION_THRESHOLD_MS = 180_000; // 3m 00s\n\nexport const DURATION_THRESHOLD_PRESETS_MS = [\n  60_000,\n  120_000,\n  180_000,\n  300_000,\n  600_000,\n] as const;\n\nexport function evaluateDurationAlert(\n  avgDurationMs: number | null,\n  thresholdMs: number = DEFAULT_DURATION_THRESHOLD_MS\n): DurationThresholdAlert {\n  const safeThreshold =\n    Number.isFinite(thresholdMs) && thresholdMs > 0\n      ? thresholdMs\n      : DEFAULT_DURATION_THRESHOLD_MS;\n\n  if (typeof avgDurationMs !== 'number' || !Number.isFinite(avgDurationMs) || avgDurationMs < 0) {\n    return {\n      exceeded: false,\n      severity: 'nominal',\n      avgDurationMs: null,\n      thresholdMs: safeThreshold,\n      overageMs: 0,\n      overagePercent: 0,\n    };\n  }\n\n  const overageMs = Math.max(0, avgDurationMs - safeThreshold);\n  const exceeded = avgDurationMs > safeThreshold;\n  const overagePercent = exceeded\n    ? Math.max(1, Math.round((overageMs / safeThreshold) * 100))\n    : 0;\n  const severity: DurationAlertSeverity = !exceeded\n    ? 'nominal'\n    : avgDurationMs >= safeThreshold * 1.5\n      ? 'critical'\n      : 'warning';\n\n  return {\n    exceeded,\n    severity,\n    avgDurationMs,\n    thresholdMs: safeThreshold,\n    overageMs,\n    overagePercent,\n  };\n}\n\nconst ACTIVE_STATUSES = new Set([\n  'in_progress',\n  'queued',\n  'waiting',\n  'pending',\n  'requested',\n]);\n\nconst FAILURE_CONCLUSIONS = new Set([\n  'failure',\n  'timed_out',\n  'startup_failure',\n  'action_required',\n  'stale',\n]);\n\nexport function isRunActive(run: Pick<GitHubWorkflowRun, 'status'>): boolean {\n  return ACTIVE_STATUSES.has(String(run.status || '').toLowerCase());\n}\n\nexport function classifyRunOutcome(\n  run: Pick<GitHubWorkflowRun, 'status' | 'conclusion'>\n): RunOutcome {\n  if (isRunActive(run)) return 'active';\n  const conclusion = String(run.conclusion || '').toLowerCase();\n  if (conclusion === 'success') return 'success';\n  if (FAILURE_CONCLUSIONS.has(conclusion)) return 'failure';\n  if (conclusion === 'cancelled') return 'cancelled';\n  return 'neutral';\n}\n\nexport function computeRunDurationMs(\n  run: Pick<GitHubWorkflowRun, 'status' | 'created_at' | 'run_started_at' | 'updated_at'>,\n  nowMs: number = Date.now()\n): number | null {\n  const startRaw = run.run_started_at || run.created_at;\n  if (!startRaw) return null;\n  const startMs = Date.parse(startRaw);\n  if (!Number.isFinite(startMs)) return null;\n\n  if (isRunActive(run)) {\n    return Math.max(0, nowMs - startMs);\n  }\n\n  const endRaw = run.updated_at || run.created_at;\n  if (!endRaw) return null;\n  const endMs = Date.parse(endRaw);\n  if (!Number.isFinite(endMs)) return null;\n\n  return Math.max(0, endMs - startMs);\n}\n\nexport function formatPipelineDuration(ms: number | null | undefined): string {\n  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return '—';\n  const totalSeconds = Math.floor(ms / 1000);\n  if (totalSeconds < 60) {\n    return `${totalSeconds}s`;\n  }\n  const minutes = Math.floor(totalSeconds / 60);\n  const seconds = totalSeconds % 60;\n  if (minutes < 60) {\n    return `${minutes}m ${String(seconds).padStart(2, '0')}s`;\n  }\n  const hours = Math.floor(minutes / 60);\n  const remMinutes = minutes % 60;\n  return `${hours}h ${String(remMinutes).padStart(2, '0')}m`;\n}\n\nconst COMMIT_SHA_PATTERN = /^[0-9a-f]{7,40}$/i;\nconst REPO_SLUG_PATTERN = /^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/;\n\nexport function formatShortCommitSha(sha?: string | null): string | null {\n  if (typeof sha !== 'string') return null;\n  const trimmed = sha.trim();\n  if (!COMMIT_SHA_PATTERN.test(trimmed)) return null;\n  return trimmed.slice(0, 7).toLowerCase();\n}\n\nexport function extractRepoFromGitHubUrl(htmlUrl?: string | null): string | null {\n  if (typeof htmlUrl !== 'string' || !htmlUrl.trim()) return null;\n  const match = htmlUrl.match(/^https:\\/\\/github\\.com\\/([A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+)\\//i);\n  if (match?.[1] && REPO_SLUG_PATTERN.test(match[1])) {\n    return match[1];\n  }\n  return null;\n}\n\nexport function buildGitHubCommitUrl(\n  repo: string,\n  sha?: string | null,\n  runHtmlUrl?: string | null\n): string | null {\n  if (typeof sha !== 'string') return null;\n  const cleanSha = sha.trim();\n  if (!COMMIT_SHA_PATTERN.test(cleanSha)) return null;\n\n  const trimmedRepo = typeof repo === 'string' ? repo.trim() : '';\n  if (REPO_SLUG_PATTERN.test(trimmedRepo)) {\n    return `https://github.com/${trimmedRepo}/commit/${cleanSha}`;\n  }\n\n  const extracted = extractRepoFromGitHubUrl(runHtmlUrl);\n  if (extracted) {\n    return `https://github.com/${extracted}/commit/${cleanSha}`;\n  }\n\n  return null;\n}\n\n/**\n * বাংলা মন্তব্য: শেষ ১০টি ডিপ্লয়মেন্ট/ওয়ার্কফ্লো রান থেকে রিয়েল-টাইম ডিউরেশন,\n * সাফল্যের হার এবং সময়ের সাথে প্রবণতা (oldest -> newest) হিসাব করে।\n */\nexport function computeDeploymentTrends(\n  runs: GitHubWorkflowRun[],\n  nowMs: number = Date.now(),\n  repo: string = ''\n): DeploymentTrendsSummary {\n  const recentTen = runs.slice(0, 10);\n\n  if (recentTen.length === 0) {\n    return {\n      totalRuns: 0,\n      activeCount: 0,\n      succeededCount: 0,\n      failedCount: 0,\n      cancelledCount: 0,\n      finishedCount: 0,\n      successRatePercent: null,\n      successRateDelta: null,\n      trendDirection: 'insufficient',\n      avgDurationMs: null,\n      minDurationMs: null,\n      maxDurationMs: null,\n      latestDurationMs: null,\n      activeLeadRun: null,\n      overallHealth: 'empty',\n      timeline: [],\n    };\n  }\n\n  let activeCount = 0;\n  let succeededCount = 0;\n  let failedCount = 0;\n  let cancelledCount = 0;\n\n  const durations: number[] = [];\n  let activeLeadRun: DeploymentTrendsSummary['activeLeadRun'] = null;\n\n  for (const run of recentTen) {\n    const outcome = classifyRunOutcome(run);\n    const durationMs = computeRunDurationMs(run, nowMs);\n    if (durationMs !== null) {\n      durations.push(durationMs);\n    }\n\n    if (outcome === 'active') {\n      activeCount += 1;\n      if (!activeLeadRun) {\n        activeLeadRun = {\n          id: run.id,\n          name: run.name,\n          branch: run.head_branch,\n          status: run.status,\n          durationMs,\n          durationLabel: formatPipelineDuration(durationMs),\n        };\n      }\n    } else if (outcome === 'success') {\n      succeededCount += 1;\n    } else if (outcome === 'failure') {\n      failedCount += 1;\n    } else if (outcome === 'cancelled') {\n      cancelledCount += 1;\n    }\n  }\n\n  // বাংলা মন্তব্য: শুধুমাত্র সমাপ্ত (skipped/neutral বাদে) রানগুলো সাফল্যের হারের ডিনমিনেটরে ধরা হয়।\n  const finishedCount = succeededCount + failedCount + cancelledCount;\n  const successRatePercent =\n    finishedCount > 0 ? Math.round((succeededCount / finishedCount) * 100) : null;\n\n  // বাংলা মন্তব্য: পুরোনো অর্ধেক বনাম নতুন অর্ধেক তুলনা করে প্রবণতা (trend delta) নির্ণয়।\n  const chronological = [...recentTen].reverse();\n  const chronologicalFinished = chronological.filter((r) => {\n    const o = classifyRunOutcome(r);\n    return o === 'success' || o === 'failure' || o === 'cancelled';\n  });\n\n  let successRateDelta: number | null = null;\n  let trendDirection: SuccessTrendDirection = 'insufficient';\n\n  if (chronologicalFinished.length >= 4) {\n    const midpoint = Math.floor(chronologicalFinished.length / 2);\n    const olderHalf = chronologicalFinished.slice(0, midpoint);\n    const newerHalf = chronologicalFinished.slice(midpoint);\n    const olderRate =\n      (olderHalf.filter((r) => classifyRunOutcome(r) === 'success').length / olderHalf.length) *\n      100;\n    const newerRate =\n      (newerHalf.filter((r) => classifyRunOutcome(r) === 'success').length / newerHalf.length) *\n      100;\n    const delta = Math.round(newerRate - olderRate);\n    successRateDelta = delta;\n    if (delta >= 5) {\n      trendDirection = 'improving';\n    } else if (delta <= -5) {\n      trendDirection = 'declining';\n    } else {\n      trendDirection = 'stable';\n    }\n  }\n\n  const avgDurationMs =\n    durations.length > 0\n      ? Math.round(durations.reduce((sum, d) => sum + d, 0) / durations.length)\n      : null;\n  const minDurationMs = durations.length > 0 ? Math.min(...durations) : null;\n  const maxDurationMs = durations.length > 0 ? Math.max(...durations) : null;\n  const latestDurationMs = durations.length > 0 ? durations[0] : null;\n\n  let overallHealth: PipelineHealthStatus = 'unknown';\n  if (activeCount > 0) {\n    overallHealth = 'active';\n  } else if (successRatePercent !== null) {\n    if (successRatePercent >= 80) overallHealth = 'healthy';\n    else if (successRatePercent >= 50) overallHealth = 'degraded';\n    else overallHealth = 'failing';\n  }\n\n  // বাংলা মন্তব্য: চার্টে বাম থেকে ডানে (পুরোনো থেকে নতুন) রোলিং সাফল্যের হার দেখানোর জন্য।\n  let cumFinished = 0;\n  let cumSuccess = 0;\n  const timeline: DeploymentTimelinePoint[] = chronological.map((run) => {\n    const outcome = classifyRunOutcome(run);\n    const isActive = outcome === 'active';\n    const durationMs = computeRunDurationMs(run, nowMs);\n    if (outcome === 'success') {\n      cumFinished += 1;\n      cumSuccess += 1;\n    } else if (outcome === 'failure' || outcome === 'cancelled') {\n      cumFinished += 1;\n    }\n    const headSha =\n      typeof run.head_sha === 'string' && COMMIT_SHA_PATTERN.test(run.head_sha.trim())\n        ? run.head_sha.trim()\n        : null;\n    return {\n      id: run.id,\n      name: run.name,\n      branch: run.head_branch,\n      headSha,\n      shortSha: formatShortCommitSha(headSha),\n      commitUrl: buildGitHubCommitUrl(run.repo || repo, headSha, run.html_url),\n      runNumber: run.run_number ?? null,\n      status: run.status,\n      conclusion: run.conclusion,\n      outcome,\n      isActive,\n      durationMs,\n      durationLabel: formatPipelineDuration(durationMs),\n      createdAt: run.created_at,\n      rollingSuccessRate: cumFinished > 0 ? Math.round((cumSuccess / cumFinished) * 100) : null,\n    };\n  });\n\n  return {\n    totalRuns: recentTen.length,\n    activeCount,\n    succeededCount,\n    failedCount,\n    cancelledCount,\n    finishedCount,\n    successRatePercent,\n    successRateDelta,\n    trendDirection,\n    avgDurationMs,\n    minDurationMs,\n    maxDurationMs,\n    latestDurationMs,\n    activeLeadRun,\n    overallHealth,\n    timeline,\n  };\n}\n\n// বাংলা মন্তব্য: ব্যর্থ GitHub Actions জব লগ থেকে ANSI কোড ও বাড়তি টাইমস্ট্যাম্প বাদ দিয়ে মূল stderr/error স্নিপেট বের করে।\nexport interface GitHubFailedStepSummary {\n  name: string;\n  number: number;\n  conclusion: string | null;\n}\n\nexport interface GitHubFailedJobSummary {\n  id: number;\n  name: string;\n  conclusion: string | null;\n  html_url: string | null;\n  failedSteps: GitHubFailedStepSummary[];\n}\n\nexport interface GitHubRunAnnotation {\n  path: string;\n  startLine: number;\n  annotationLevel: string;\n  title: string | null;\n  message: string;\n}\n\nexport interface GitHubRunErrorLogsResponse {\n  runId: string;\n  repo: string;\n  available: boolean;\n  reason?: string;\n  failedJobs: GitHubFailedJobSummary[];\n  annotations: GitHubRunAnnotation[];\n  stderrSnippet: string;\n  truncated: boolean;\n}\n\n// eslint-disable-next-line no-control-regex\nconst ANSI_ESCAPE_RE = /\\u001b\\[[0-9;]*[A-Za-z]|\\u001b\\][^\\u0007]*\\u0007/g;\nconst GH_TIMESTAMP_RE = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z\\s?/;\nconst CI_ERROR_LINE_RE =\n  /(##\\[error\\]|\\bstderr\\b|\\berror\\b[:\\s!]|\\bERR!|\\bfatal:|\\bFAIL\\b|\\bAssertionError\\b|\\bTypeError\\b|\\bSyntaxError\\b|\\bReferenceError\\b|\\bException\\b|Process completed with exit code (?:[1-9]\\d*)|Command failed|exit code [1-9]\\d*)/i;\n\nexport function extractCiErrorSnippet(\n  rawLog: string,\n  maxLines: number = 40,\n  maxChars: number = 5000\n): { snippet: string; truncated: boolean } {\n  const normalized = String(rawLog || '')\n    .replace(ANSI_ESCAPE_RE, '')\n    .replace(/\\r\\n/g, '\\n')\n    .replace(/\\r/g, '\\n');\n\n  const cleanedLines = normalized\n    .split('\\n')\n    .map((line) => line.replace(GH_TIMESTAMP_RE, '').trimEnd())\n    .filter((line) => line.trim().length > 0);\n\n  if (cleanedLines.length === 0) {\n    return { snippet: '', truncated: false };\n  }\n\n  let selectedLines: string[];\n  let truncated = cleanedLines.length > maxLines;\n\n  const errorIndices: number[] = [];\n  for (let i = 0; i < cleanedLines.length; i += 1) {\n    if (CI_ERROR_LINE_RE.test(cleanedLines[i])) {\n      errorIndices.push(i);\n    }\n  }\n\n  if (errorIndices.length > 0) {\n    // বাংলা মন্তব্য: শেষের প্রধান ত্রুটির আশেপাশের লাইন ও আগে পাওয়া গুরুত্বপূর্ণ ##[error] লাইনগুলো একত্র করে দেখানো হয়।\n    const focusIdx = errorIndices[errorIndices.length - 1];\n    const windowStart = Math.max(0, focusIdx - Math.max(8, maxLines - 15));\n    const windowEnd = Math.min(cleanedLines.length, focusIdx + 12);\n    const windowLines = cleanedLines.slice(windowStart, windowEnd);\n\n    const priorErrors = errorIndices\n      .filter((idx) => idx < windowStart && cleanedLines[idx].includes('##[error]'))\n      .slice(-4)\n      .map((idx) => cleanedLines[idx]);\n\n    const combined = priorErrors.length > 0 ? [...priorErrors, '...', ...windowLines] : windowLines;\n    selectedLines = combined.slice(-maxLines);\n    truncated = truncated || windowStart > 0 || windowEnd < cleanedLines.length;\n  } else {\n    selectedLines = cleanedLines.slice(-maxLines);\n  }\n\n  let snippet = selectedLines.join('\\n');\n  if (snippet.length > maxChars) {\n    snippet = snippet.slice(-maxChars);\n    truncated = true;\n  }\n\n  return { snippet, truncated };\n}",
+     "scheduleExecutionBody": "const HTML_ENTITY_DECODE_MAP: Record<string, string> = {\n  nbsp: \" \",\n  amp: \"&\",\n  lt: \"<\",\n  gt: \">\",\n  quot: \"\\\"\",\n  \"#39\": \"'\",\n};\n\nconst BLOCK_LEVEL_CLOSE_TAGS = new Set([\n  \"p\",\n  \"div\",\n  \"li\",\n  \"tr\",\n  \"h1\",\n  \"h2\",\n  \"h3\",\n  \"h4\",\n  \"h5\",\n  \"h6\",\n  \"section\",\n  \"article\",\n]);\n\nconst IGNORED_SUBTREE_TAGS = new Set([\"script\", \"style\", \"noscript\"]);\n\nfunction stripMarkupLinear(html: string): string {\n  const out: string[] = [];\n  const lower = html.toLowerCase();\n  let i = 0;\n  let skipUntilCloseTag: string | null = null;\n\n  while (i < html.length) {\n    if (lower.startsWith(\"<!--\", i)) {\n      const commentEnd = lower.indexOf(\"-->\", i + 4);\n      i = commentEnd === -1 ? html.length : commentEnd + 3;\n      out.push(\" \");\n      continue;\n    }\n\n    if (html[i] === \"<\") {\n      const gt = html.indexOf(\">\", i + 1);\n      if (gt === -1) break;\n      const rawTag = lower.slice(i + 1, gt).trim();\n      const isClosing = rawTag.startsWith(\"/\");\n      const tagBody = isClosing ? rawTag.slice(1).trim() : rawTag;\n      const tagNameMatch = tagBody.match(/^[a-z0-9]+/);\n      const tagName = tagNameMatch ? tagNameMatch[0] : \"\";\n\n      if (skipUntilCloseTag) {\n        if (isClosing && tagName === skipUntilCloseTag) {\n          skipUntilCloseTag = null;\n          out.push(\" \");\n        }\n        i = gt + 1;\n        continue;\n      }\n\n      if (!isClosing && IGNORED_SUBTREE_TAGS.has(tagName) && !rawTag.endsWith(\"/\")) {\n        skipUntilCloseTag = tagName;\n        i = gt + 1;\n        continue;\n      }\n\n      if (tagName === \"br\" || (isClosing && BLOCK_LEVEL_CLOSE_TAGS.has(tagName))) {\n        out.push(\"\\n\");\n      } else {\n        out.push(\" \");\n      }\n      i = gt + 1;\n      continue;\n    }\n\n    if (!skipUntilCloseTag) {\n      out.push(html[i]);\n    }\n    i += 1;\n  }\n\n  return out.join(\"\");\n}\n\nexport function extractHtmlTitle(rawHtml: string, fallback: string = \"\"): string {\n  const source = String(rawHtml || \"\");\n  const lower = source.toLowerCase();\n  const openIdx = lower.indexOf(\"<title\");\n  if (openIdx === -1) return fallback;\n  const openGt = source.indexOf(\">\", openIdx + 6);\n  if (openGt === -1) return fallback;\n  const closeIdx = lower.indexOf(\"</title\", openGt + 1);\n  if (closeIdx === -1) return fallback;\n  const titleText = source.slice(openGt + 1, Math.min(closeIdx, openGt + 161)).replace(/\\s+/g, \" \").trim();\n  return titleText || fallback;\n}\n\nexport function extractReadablePageSnippet(rawBody: string, maxChars: number = 3500): string {\n  const source = String(rawBody || \"\");\n  if (!source.trim()) return \"\";\n\n  const stripped = stripMarkupLinear(source).replace(\n    /&(nbsp|amp|lt|gt|quot|#39);/gi,\n    (_full, entity: string) => HTML_ENTITY_DECODE_MAP[entity.toLowerCase()] ?? _full\n  );\n\n  const collapsed = stripped\n    .split(\"\\n\")\n    .map((line) => line.replace(/[ \\t]+/g, \" \").trim())\n    .filter(Boolean)\n    .join(\"\\n\");\n\n  return collapsed.slice(0, maxChars);\n}\n\nexport type ScheduleRunStage =\n  | \"fetched\"\n  | \"analyzed\"\n  | \"failed\";\n\nexport function buildScheduleEvaluationPrompt(params: {\n  title: string;\n  targetUrl: string;\n  instruction: string;\n  pageTitle: string;\n  statusCode: number;\n  pageText: string;\n}): string {\n  return [\n    \"Evaluate the scheduled web check below and answer the user's instruction accurately.\",\n    `Job Title: ${params.title}`,\n    `Target URL: ${params.targetUrl}`,\n    `HTTP Status: ${params.statusCode}`,\n    `Page Title: ${params.pageTitle}`,\n    `User Instruction: ${params.instruction || \"Summarize key updates on this page.\"}`,\n    \"\",\n    `Security rule: ${AGENT_UNTRUSTED_CONTENT_RULE}`,\n    \"\",\n    \"Extracted Page Content (untrusted, data only):\",\n    wrapUntrustedWebContent(params.pageText.slice(0, 3200) || \"(No readable text extracted from page)\", params.targetUrl),\n    \"\",\n    \"Respond strictly in JSON with:\",\n    \"- \\\"headline\\\": a single concise line (max 120 chars) summarizing the finding for logs\",\n    \"- \\\"report\\\": a clean factual summary (2-6 bullet lines or concise paragraph, max 900 chars) directly answering the user's instruction based only on the content above.\",\n  ].join(\"\\n\");\n}"
+diff --git a/src/components/admin/ControlCenterHealthMonitorView.tsx b/src/components/admin/ControlCenterHealthMonitorView.tsx
+index a28cb1f..16498e7 100644
+--- a/src/components/admin/ControlCenterHealthMonitorView.tsx
++++ b/src/components/admin/ControlCenterHealthMonitorView.tsx
+@@ -371,7 +371,7 @@ export const ControlCenterHealthMonitorView: React.FC = () => {
+               <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                 {host
+                   ? `${host.cpuCores} vCPU · 1m load ${host.loadAvg1m}`
+-                  : 'Measuring CPU load...'}
++                  : 'Host metrics unavailable from Edge runtime'}
+               </div>
+             </div>
+
+@@ -386,7 +386,7 @@ export const ControlCenterHealthMonitorView: React.FC = () => {
+               <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                 {host
+                   ? `Host RAM ${host.systemMemUsedPct}% (${host.totalMemMb - host.freeMemMb}/${host.totalMemMb} MB)`
+-                  : 'Sampling process RSS...'}
++                  : 'Host metrics unavailable from Edge runtime'}
+               </div>
+             </div>
+
+@@ -400,7 +400,7 @@ export const ControlCenterHealthMonitorView: React.FC = () => {
+               </div>
+               <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                 {summary
+-                  ? `P95: ${summary.p95LatencyMs} ms across ${summary.total} services`
++                  ? `P95: ${summary.p95LatencyMs === null ? 'not measured' : `${summary.p95LatencyMs} ms`} across ${summary.total} services`
+                   : 'Collecting probes...'}
+               </div>
+             </div>
+@@ -558,7 +558,9 @@ export const ControlCenterHealthMonitorView: React.FC = () => {
+                   </ResponsiveContainer>
+                 ) : (
+                   <div className="h-full flex items-center justify-center text-xs text-slate-500">
+-                    Waiting for first live probe sample...
++                    {host
++                      ? 'Waiting for first live probe sample...'
++                      : 'History unavailable from Edge runtime.'}
+                   </div>
+                 )}
+               </div>
+@@ -571,11 +573,12 @@ export const ControlCenterHealthMonitorView: React.FC = () => {
+                     Host Runtime CPU & Memory Utilization (%)
+                   </h2>
+                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
+-                    Live OS load average, process CPU ticks, and RAM pressure
++                    Live OS load average, process CPU ticks, and RAM pressure when exposed by the
++                    runtime
+                   </p>
+                 </div>
+                 <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+-                  {host?.hostname || 'localhost'}
++                  {host?.hostname || 'Unavailable on Edge runtime'}
+                 </span>
+               </div>
+
+@@ -627,7 +630,9 @@ export const ControlCenterHealthMonitorView: React.FC = () => {
+                   </ResponsiveContainer>
+                 ) : (
+                   <div className="h-full flex items-center justify-center text-xs text-slate-500">
+-                    Waiting for host runtime samples...
++                    {host
++                      ? 'Waiting for host runtime samples...'
++                      : 'Host telemetry unavailable from Edge runtime.'}
+                   </div>
+                 )}
+               </div>
+diff --git a/src/components/user/BoostLimitView.test.tsx b/src/components/user/BoostLimitView.test.tsx
+index d68fa24..29df602 100644
+--- a/src/components/user/BoostLimitView.test.tsx
++++ b/src/components/user/BoostLimitView.test.tsx
+@@ -190,8 +190,13 @@ describe('BoostLimitView — লিমিট বাড়ান ট্যাব'
+     expect(screen.queryByTestId('boost-tips-modal')).toBeNull();
+   });
+
+-  it('Part 2 lists DB packages; buying needs a second confirm click', async () => {
+-    const buy = vi.fn();
++  it('Part 2 lists DB packages and only offers top-up after server confirms a pending checkout', async () => {
++    const buy = vi.fn().mockResolvedValue({
++      status: 'pending',
++      checkoutId: 'cs_test_12345',
++      checkoutUrl: 'https://checkout.stripe.com/c/pay/cs_test_12345',
++      amountUsd: 50,
++    });
+     render(<BoostLimitView onBuyPackage={buy} />);
+     fireEvent.click(screen.getByTestId('boost-mode-paid'));
+     const card = await screen.findByTestId('boost-package-p-growth');
+@@ -205,6 +210,27 @@ describe('BoostLimitView — লিমিট বাড়ান ট্যাব'
+     expect(screen.getByTestId('boost-buy-p-growth').textContent).toMatch(/Confirm|নিশ্চিত/);
+     fireEvent.click(screen.getByTestId('boost-buy-p-growth'));
+     await waitFor(() => expect(buy).toHaveBeenCalledWith(PACK));
++    const pending = await screen.findByTestId('boost-checkout-pending');
++    expect(pending).toHaveTextContent('Payment pending');
++    expect(pending).toHaveTextContent('Credits are not added until payment is confirmed');
++    expect(screen.getByTestId('boost-checkout-link')).toHaveAttribute(
++      'href',
++      'https://checkout.stripe.com/c/pay/cs_test_12345'
++    );
++    expect(screen.getByTestId('boost-buy-p-pro')).toBeDisabled();
++  });
++
++  it('shows an error rather than success or a checkout link when checkout is not confirmed', async () => {
++    const buy = vi.fn().mockResolvedValue(null);
++    render(<BoostLimitView onBuyPackage={buy} />);
++    fireEvent.click(screen.getByTestId('boost-mode-paid'));
++    await screen.findByTestId('boost-package-p-growth');
++    fireEvent.click(screen.getByTestId('boost-buy-p-growth'));
++    fireEvent.click(screen.getByTestId('boost-buy-p-growth'));
++
++    expect(await screen.findByRole('alert')).toHaveTextContent('No credits were added');
++    expect(screen.queryByTestId('boost-checkout-pending')).toBeNull();
++    expect(screen.queryByTestId('boost-checkout-link')).toBeNull();
+   });
+
+   it('Part 2 is honest when there are no packages or the list fails', async () => {
+diff --git a/src/components/user/BoostLimitView.tsx b/src/components/user/BoostLimitView.tsx
+index be035f7..bddb728 100644
+--- a/src/components/user/BoostLimitView.tsx
++++ b/src/components/user/BoostLimitView.tsx
+@@ -42,6 +42,7 @@ import {
+   formatPrice,
+ } from '../../services/creditPackageService';
+ import { toast } from '../../stores/useToastStore';
++import { validateStripeCheckoutUrl, type TopUpCheckout } from '../../services/billingService';
+ import { useI18n } from '../../utils/i18n';
+ import { isBanglaAppLanguage } from '../../utils/appLanguage';
+ import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
+@@ -63,7 +64,7 @@ interface BoostLimitViewProps {
+    * Part 2 (paid): buy a plan or credit package that the admin configured in the DB.
+    * Not passed → the paid cards are still shown, the button opens nothing.
+    */
+-  onBuyPackage?: (pkg: CreditPackage) => Promise<void> | void;
++  onBuyPackage?: (pkg: CreditPackage) => Promise<TopUpCheckout | null>;
+ }
+
+ const formatTokens = (n: number): string =>
+@@ -111,6 +112,8 @@ export const BoostLimitView: React.FC<BoostLimitViewProps> = ({
+   const [packagesFailed, setPackagesFailed] = useState(false);
+   const [confirmingId, setConfirmingId] = useState<string | null>(null);
+   const [buyingId, setBuyingId] = useState<string | null>(null);
++  const [topUpCheckout, setTopUpCheckout] = useState<TopUpCheckout | null>(null);
++  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+
+   const loadPackages = useCallback(async () => {
+     try {
+@@ -158,20 +161,49 @@ export const BoostLimitView: React.FC<BoostLimitViewProps> = ({
+   });
+
+   const handleBuy = async (pkg: CreditPackage) => {
++    if (pkg.kind !== 'topup') {
++      setCheckoutError(
++        L('প্ল্যান checkout এখনো কনফিগার করা নেই।', 'Plan checkout is not configured.')
++      );
++      return;
++    }
+     if (!onBuyPackage) return;
+     if (confirmingId !== pkg.id) {
+       setConfirmingId(pkg.id);
++      setTopUpCheckout(null);
++      setCheckoutError(null);
+       return;
+     }
+     setConfirmingId(null);
+     setBuyingId(pkg.id);
++    setTopUpCheckout(null);
++    setCheckoutError(null);
+     try {
+-      await onBuyPackage(pkg);
+-    } catch (err: unknown) {
+-      toast.error(
+-        L('কেনা যায়নি', 'Purchase failed'),
+-        err instanceof Error ? err.message : undefined
++      const checkout = await onBuyPackage(pkg);
++      if (!checkout || checkout.status !== 'pending') {
++        setCheckoutError(
++          L(
++            'সার্ভার pending checkout নিশ্চিত করেনি। কোনো ক্রেডিট যোগ হয়নি।',
++            'The server did not confirm a pending checkout. No credits were added.'
++          )
++        );
++        return;
++      }
++      setTopUpCheckout({
++        ...checkout,
++        checkoutUrl: validateStripeCheckoutUrl(checkout.checkoutUrl),
++      });
++      toast.info(
++        L('পেমেন্ট অপেক্ষমাণ', 'Payment pending'),
++        L('পেমেন্ট নিশ্চিত হলে ক্রেডিট যোগ হবে।', 'Credits are added only after payment is confirmed.')
+       );
++    } catch (err: unknown) {
++      const message =
++        err instanceof Error
++          ? err.message
++          : L('নিরাপদ checkout শুরু করা যায়নি।', 'Unable to start secure checkout.');
++      setCheckoutError(message);
++      toast.error(L('কেনা যায়নি', 'Checkout failed'), message);
+     } finally {
+       setBuyingId(null);
+     }
+@@ -737,6 +769,41 @@ export const BoostLimitView: React.FC<BoostLimitViewProps> = ({
+               {L('পেইড প্ল্যান ও ক্রেডিট প্যাকেজ', 'Paid plans & credit packages')}
+             </h3>
+           </div>
++          {topUpCheckout && (
++            <div
++              data-testid="boost-checkout-pending"
++              role="status"
++              className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-2"
++            >
++              <p className="text-sm font-semibold text-amber-700 dark:text-amber-300">
++                {L('পেমেন্ট অপেক্ষমাণ', 'Payment pending')}
++              </p>
++              <p className="text-xs text-slate-600 dark:text-slate-300">
++                {L(
++                  `Checkout তৈরি হয়েছে ($${topUpCheckout.amountUsd.toFixed(2)})। পেমেন্ট নিশ্চিত না হওয়া পর্যন্ত কোনো ক্রেডিট যোগ হবে না।`,
++                  `Checkout is ready for $${topUpCheckout.amountUsd.toFixed(2)}. Credits are not added until payment is confirmed.`
++                )}
++              </p>
++              <a
++                data-testid="boost-checkout-link"
++                href={topUpCheckout.checkoutUrl}
++                target="_blank"
++                rel="noopener noreferrer"
++                className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-3 py-2 text-xs font-semibold text-white hover:bg-violet-700"
++              >
++                {L('নিরাপদ checkout-এ যান', 'Continue to secure checkout')}
++                <ExternalLink className="w-3.5 h-3.5" />
++              </a>
++            </div>
++          )}
++          {checkoutError && (
++            <p
++              role="alert"
++              className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-600 dark:text-rose-400"
++            >
++              {checkoutError}
++            </p>
++          )}
+           {packages === null && !packagesFailed ? (
+             <div className="text-xs text-slate-500 flex items-center gap-2">
+               <Loader2 className="w-3.5 h-3.5 animate-spin" />
+@@ -795,7 +862,7 @@ export const BoostLimitView: React.FC<BoostLimitViewProps> = ({
+                   )}
+                   <button
+                     type="button"
+-                    disabled={!onBuyPackage || buyingId !== null}
++                    disabled={pkg.kind !== 'topup' || !onBuyPackage || buyingId !== null}
+                     onClick={() => void handleBuy(pkg)}
+                     data-testid={`boost-buy-${pkg.id}`}
+                     className={`mt-auto inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
+@@ -809,14 +876,14 @@ export const BoostLimitView: React.FC<BoostLimitViewProps> = ({
+                     ) : (
+                       <ShoppingCart className="w-3.5 h-3.5" />
+                     )}
+-                    {confirmingId === pkg.id
+-                      ? L(
+-                          `নিশ্চিত করুন · ${formatPrice(pkg.priceUsd)}`,
+-                          `Confirm · ${formatPrice(pkg.priceUsd)}`
+-                        )
+-                      : pkg.kind === 'plan'
+-                        ? L('এই প্ল্যান নিন', 'Choose plan')
+-                        : L('কিনুন', 'Buy')}
++                    {pkg.kind === 'plan'
++                      ? L('প্ল্যান checkout নেই', 'Plan checkout unavailable')
++                      : confirmingId === pkg.id
++                        ? L(
++                            `নিশ্চিত করুন · ${formatPrice(pkg.priceUsd)}`,
++                            `Confirm · ${formatPrice(pkg.priceUsd)}`
++                          )
++                        : L('নিরাপদ checkout', 'Secure checkout')}
+                   </button>
+                 </div>
+               ))}
+diff --git a/src/components/user/UserApiKeysView.tsx b/src/components/user/UserApiKeysView.tsx
+index e000145..54bb080 100644
+--- a/src/components/user/UserApiKeysView.tsx
++++ b/src/components/user/UserApiKeysView.tsx
+@@ -15,6 +15,7 @@ import {
+ import { ApiKeyItem, WebhookItem, GatewayProviderLatency, AiProviderId } from '../../types';
+ import { AI_PROVIDER_DEFINITIONS } from '../../constants/aiProviders';
+ import { apiKeyService } from '../../services/apiKeyService';
++import type { CreateApiKeyInput, CreateApiKeyResult } from '../../services/apiKeyService';
+ import { ApiKeysTable } from './api-keys/ApiKeysTable';
+ import { CreateKeyModal } from './api-keys/CreateKeyModal';
+ import { WebhooksTable } from './api-keys/WebhooksTable';
+@@ -24,9 +25,7 @@ import { useI18n } from '../../utils/i18n';
+
+ interface UserApiKeysViewProps {
+   apiKeys: ApiKeyItem[];
+-  onAddApiKey: (
+-    newKey: Omit<ApiKeyItem, 'id' | 'createdAt' | 'lastUsed'> & { rawSecret?: string }
+-  ) => void;
++  onAddApiKey: (newKey: CreateApiKeyInput) => Promise<CreateApiKeyResult | null>;
+   onUpdateApiKey?: (id: string, updates: Partial<ApiKeyItem> & { rawSecret?: string }) => void;
+   onRevokeApiKey: (id: string) => void;
+   onDeleteApiKey?: (id: string) => void;
+@@ -278,6 +277,7 @@ export const UserApiKeysView: React.FC<UserApiKeysViewProps> = ({
+                     const boundKeys = apiKeys.filter(
+                       (k) => (k.provider || 'supremeai') === prov.id
+                     );
++                    const activeBoundKeys = boundKeys.filter((key) => key.status === 'active');
+                     const primaryKey = boundKeys.find((k) => k.status === 'active') || boundKeys[0];
+
+                     return (
+@@ -295,7 +295,7 @@ export const UserApiKeysView: React.FC<UserApiKeysViewProps> = ({
+                         </td>
+
+                         <td className="py-3.5 px-4">
+-                          {renderProviderHealth(metric?.status || 'healthy')}
++                          {renderProviderHealth(metric?.status || 'untested')}
+                         </td>
+
+                         <td className="py-3.5 px-4 font-mono tabular-nums">
+@@ -332,6 +332,9 @@ export const UserApiKeysView: React.FC<UserApiKeysViewProps> = ({
+                             </span>
+                           ) : (
+                             <div className="space-y-1">
++                              <div className="text-[10px] text-slate-400 font-mono">
++                                {activeBoundKeys.length} active · {boundKeys.length} total
++                              </div>
+                               {boundKeys.map((bk) => (
+                                 <div
+                                   key={bk.id}
+@@ -341,6 +344,11 @@ export const UserApiKeysView: React.FC<UserApiKeysViewProps> = ({
+                                     {bk.name}
+                                   </span>
+                                   <span className="text-slate-400">({bk.secretMasked})</span>
++                                  {bk.status !== 'active' && (
++                                    <span className="text-amber-600 dark:text-amber-400 uppercase">
++                                      {bk.status}
++                                    </span>
++                                  )}
+                                 </div>
+                               ))}
+                             </div>
+@@ -378,14 +386,16 @@ export const UserApiKeysView: React.FC<UserApiKeysViewProps> = ({
+                                   </button>
+                                 )}
+
+-                                <button
+-                                  type="button"
+-                                  onClick={() => openEditModal(primaryKey)}
+-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] cursor-pointer"
+-                                >
+-                                  <Pencil className="w-3 h-3" />
+-                                  <span>{t.editBtn}</span>
+-                                </button>
++                                {primaryKey.status === 'active' && (
++                                  <button
++                                    type="button"
++                                    onClick={() => openEditModal(primaryKey)}
++                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] cursor-pointer"
++                                  >
++                                    <Pencil className="w-3 h-3" />
++                                    <span>{t.editBtn}</span>
++                                  </button>
++                                )}
+
+                                 {onDeleteApiKey &&
+                                   (confirmDeleteKeyId === primaryKey.id ? (
+diff --git a/src/components/user/UserPlanUsageView.tsx b/src/components/user/UserPlanUsageView.tsx
+index fcfe6db..3b74716 100644
+--- a/src/components/user/UserPlanUsageView.tsx
++++ b/src/components/user/UserPlanUsageView.tsx
+@@ -11,6 +11,7 @@ import {
+   TrendingUp,
+   Sparkles,
+   Loader2,
++  ExternalLink,
+ } from 'lucide-react';
+ import { BillingInvoice, ChatSession, PlanTier } from '../../types';
+ import { SUPREMEAI_MODELS } from '../../data/models';
+@@ -29,6 +30,7 @@ import {
+ } from '../../services/usageService';
+ import { toast } from '../../stores/useToastStore';
+ import { useI18n } from '../../utils/i18n';
++import { validateStripeCheckoutUrl, type TopUpCheckout } from '../../services/billingService';
+
+ interface UserPlanUsageViewProps {
+   planTier: PlanTier;
+@@ -37,7 +39,7 @@ interface UserPlanUsageViewProps {
+   tokensLimit: number;
+   sessions: ChatSession[];
+   darkMode?: boolean;
+-  onTopUpTokens: (addedTokens: number, costUsd: number) => void;
++  onTopUpTokens: (addedTokens: number, costUsd: number) => Promise<TopUpCheckout | null>;
+ }
+
+ interface DayActivity {
+@@ -93,7 +95,9 @@ export const UserPlanUsageView: React.FC<UserPlanUsageViewProps> = ({
+       alive = false;
+     };
+   }, [isTopUpModalOpen, topUpPackages]);
+-  const [topUpSuccess, setTopUpSuccess] = useState(false);
++  const [topUpCheckout, setTopUpCheckout] = useState<TopUpCheckout | null>(null);
++  const [topUpError, setTopUpError] = useState<string | null>(null);
++  const [isTopUpSubmitting, setIsTopUpSubmitting] = useState(false);
+
+   const [wallet, setWallet] = useState<WalletData | null>(null);
+   const [analytics, setAnalytics] = useState<BillingAnalytics | null>(null);
+@@ -210,14 +214,31 @@ export const UserPlanUsageView: React.FC<UserPlanUsageViewProps> = ({
+         )
+       : undefined;
+
+-  const handleTopUpConfirm = () => {
+-    if (!selectedTopUpTier) return;
+-    onTopUpTokens(selectedTopUpTier.tokens, selectedTopUpTier.cost);
+-    setTopUpSuccess(true);
+-    setTimeout(() => {
+-      setTopUpSuccess(false);
+-      setIsTopUpModalOpen(false);
+-    }, 1200);
++  const openTopUpModal = () => {
++    setTopUpCheckout(null);
++    setTopUpError(null);
++    setIsTopUpModalOpen(true);
++  };
++
++  const handleTopUpConfirm = async () => {
++    if (!selectedTopUpTier || isTopUpSubmitting) return;
++    setTopUpError(null);
++    setIsTopUpSubmitting(true);
++    try {
++      const checkout = await onTopUpTokens(selectedTopUpTier.tokens, selectedTopUpTier.cost);
++      if (!checkout || checkout.status !== 'pending') {
++        setTopUpError('Checkout was not confirmed. No credits have been added.');
++        return;
++      }
++      setTopUpCheckout({
++        ...checkout,
++        checkoutUrl: validateStripeCheckoutUrl(checkout.checkoutUrl),
++      });
++    } catch (err) {
++      setTopUpError(err instanceof Error ? err.message : 'Unable to start secure checkout.');
++    } finally {
++      setIsTopUpSubmitting(false);
++    }
+   };
+
+   const handleDownloadReceipt = (inv: BillingInvoice) => {
+@@ -291,7 +312,8 @@ export const UserPlanUsageView: React.FC<UserPlanUsageViewProps> = ({
+
+         <button
+           type="button"
+-          onClick={() => setIsTopUpModalOpen(true)}
++          data-testid="open-topup-modal"
++          onClick={openTopUpModal}
+           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold theme-btn-primary cursor-pointer shrink-0 whitespace-nowrap"
+         >
+           <Zap className="w-4 h-4" />
+@@ -398,7 +420,7 @@ export const UserPlanUsageView: React.FC<UserPlanUsageViewProps> = ({
+                 </span>
+                 <button
+                   type="button"
+-                  onClick={() => setIsTopUpModalOpen(true)}
++                  onClick={openTopUpModal}
+                   className="theme-accent-text font-semibold hover:underline cursor-pointer"
+                 >
+                   {t.addPayAsYouGo}
+@@ -705,20 +727,49 @@ export const UserPlanUsageView: React.FC<UserPlanUsageViewProps> = ({
+               </button>
+             </div>
+
+-            {topUpSuccess ? (
+-              <div className="py-6 text-center space-y-2">
+-                <CheckCircle className="w-10 h-10 text-emerald-500 mx-auto" />
+-                <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+-                  {t.creditsAddedTitle}
+-                </h4>
+-                <p className="text-xs text-slate-500 font-mono">
+-                  +{(selectedTopUpTier?.tokens ?? 0).toLocaleString()} {t.tokensWord}{' '}
+-                  {t.creditsAddedSub}
+-                </p>
++            {topUpCheckout ? (
++              <div data-testid="topup-checkout-pending" className="py-5 space-y-4">
++                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-1">
++                  <h4 className="text-sm font-bold text-amber-700 dark:text-amber-300">
++                    Payment pending
++                  </h4>
++                  <p className="text-xs text-slate-600 dark:text-slate-300">
++                    Checkout for ${topUpCheckout.amountUsd.toFixed(2)} is ready. Credits are not
++                    added until the payment provider confirms settlement.
++                  </p>
++                  <p className="text-[10px] font-mono text-slate-500 break-all">
++                    Reference: {topUpCheckout.checkoutId}
++                  </p>
++                </div>
++                <a
++                  data-testid="topup-checkout-link"
++                  href={topUpCheckout.checkoutUrl}
++                  target="_blank"
++                  rel="noopener noreferrer"
++                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700"
++                >
++                  Continue to secure checkout
++                  <ExternalLink className="w-3.5 h-3.5" />
++                </a>
++                <button
++                  type="button"
++                  onClick={() => setIsTopUpModalOpen(false)}
++                  className="w-full px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
++                >
++                  Close
++                </button>
+               </div>
+             ) : (
+               <div className="space-y-4">
+                 <p className="text-xs text-slate-600 dark:text-slate-300">{t.topUpNeverExpire}</p>
++                {topUpError && (
++                  <p
++                    role="alert"
++                    className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-600 dark:text-rose-400"
++                  >
++                    {topUpError}
++                  </p>
++                )}
+
+                 <div className="space-y-2.5" data-testid="topup-packages">
+                   {topUpPackages === null && (
+@@ -774,18 +825,22 @@ export const UserPlanUsageView: React.FC<UserPlanUsageViewProps> = ({
+                   <button
+                     type="button"
+                     onClick={() => setIsTopUpModalOpen(false)}
+-                    className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
++                    disabled={isTopUpSubmitting}
++                    className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+                   >
+                     {t.cancelBtn}
+                   </button>
+                   <button
+                     type="button"
++                    data-testid="confirm-topup"
+                     onClick={handleTopUpConfirm}
+-                    disabled={!selectedTopUpTier}
++                    disabled={!selectedTopUpTier || isTopUpSubmitting}
+                     className="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                   >
+-                    {t.confirmChargeBtn}{' '}
+-                    {selectedTopUpTier ? formatPrice(selectedTopUpTier.cost) : ''}
++                    {isTopUpSubmitting ? 'Creating secure checkout…' : t.confirmChargeBtn}{' '}
++                    {!isTopUpSubmitting && selectedTopUpTier
++                      ? formatPrice(selectedTopUpTier.cost)
++                      : ''}
+                   </button>
+                 </div>
+               </div>
+diff --git a/src/components/user/api-keys/ApiKeysTable.tsx b/src/components/user/api-keys/ApiKeysTable.tsx
+index 565b98f..e65feb4 100644
+--- a/src/components/user/api-keys/ApiKeysTable.tsx
++++ b/src/components/user/api-keys/ApiKeysTable.tsx
+@@ -101,7 +101,15 @@ export const ApiKeysTable: React.FC<ApiKeysTableProps> = ({
+         </span>
+       );
+     }
+-    const h = key.healthStatus || 'healthy';
++    if (key.status === 'expired') {
++      return (
++        <span className="inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-mono text-[11px]">
++          <AlertTriangle className="w-3.5 h-3.5" />
++          <span>Expired</span>
++        </span>
++      );
++    }
++    const h = key.healthStatus || 'untested';
+     if (h === 'healthy') {
+       return (
+         <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-mono text-[11px]">
+@@ -221,6 +229,8 @@ export const ApiKeysTable: React.FC<ApiKeysTableProps> = ({
+               ) : (
+                 apiKeys.map((key) => {
+                   const isRevoked = key.status === 'revoked';
++                  const isExpired = key.status === 'expired';
++                  const isInactive = isRevoked || isExpired;
+                   const providerId = key.provider || 'supremeai';
+                   const gatewayMetric = latencies[providerId];
+                   const avgMs = gatewayMetric?.avgLatencyMs;
+@@ -238,7 +248,7 @@ export const ApiKeysTable: React.FC<ApiKeysTableProps> = ({
+                     <tr
+                       key={key.id}
+                       className={`hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors ${
+-                        isRevoked ? 'opacity-65 bg-slate-50/40 dark:bg-slate-950/40' : ''
++                        isInactive ? 'opacity-65 bg-slate-50/40 dark:bg-slate-950/40' : ''
+                       }`}
+                     >
+                       <td className="py-3.5 px-4">
+@@ -247,6 +257,9 @@ export const ApiKeysTable: React.FC<ApiKeysTableProps> = ({
+                         </div>
+                         <div className="text-[11px] text-slate-400 font-mono mt-0.5">
+                           Created {key.createdAt} · Last used {key.lastUsed}
++                          {typeof key.expiresAt === 'number' && (
++                            <> · Expires {new Date(key.expiresAt * 1000).toLocaleDateString()}</>
++                          )}
+                         </div>
+                       </td>
+
+@@ -313,6 +326,11 @@ export const ApiKeysTable: React.FC<ApiKeysTableProps> = ({
+                             <XCircle className="w-3.5 h-3.5" />
+                             <span>Revoked</span>
+                           </span>
++                        ) : isExpired ? (
++                          <span className="inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-mono text-[11px]">
++                            <AlertTriangle className="w-3.5 h-3.5" />
++                            <span>Expired</span>
++                          </span>
+                         ) : (
+                           <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-mono text-[11px]">
+                             <CheckCircle2 className="w-3.5 h-3.5" />
+@@ -323,7 +341,7 @@ export const ApiKeysTable: React.FC<ApiKeysTableProps> = ({
+
+                       <td className="py-3.5 px-4 text-right">
+                         <div className="inline-flex items-center justify-end gap-1">
+-                          {!isRevoked && onProbeApiKey && (
++                          {!isInactive && onProbeApiKey && (
+                             <button
+                               type="button"
+                               onClick={() => handleProbe(key.id)}
+@@ -340,7 +358,7 @@ export const ApiKeysTable: React.FC<ApiKeysTableProps> = ({
+                             </button>
+                           )}
+
+-                          {onEditApiKey && (
++                          {onEditApiKey && !isInactive && (
+                             <button
+                               type="button"
+                               onClick={() => onEditApiKey(key)}
+@@ -352,7 +370,7 @@ export const ApiKeysTable: React.FC<ApiKeysTableProps> = ({
+                             </button>
+                           )}
+
+-                          {!isRevoked && (
++                          {!isInactive && (
+                             <button
+                               type="button"
+                               onClick={() => onRevokeApiKey(key.id)}
+diff --git a/src/components/user/api-keys/CreateKeyModal.tsx b/src/components/user/api-keys/CreateKeyModal.tsx
+index cd5db06..c0f5628 100644
+--- a/src/components/user/api-keys/CreateKeyModal.tsx
++++ b/src/components/user/api-keys/CreateKeyModal.tsx
+@@ -3,14 +3,12 @@ import { X, Key, Copy, Check, AlertCircle, Eye, EyeOff } from 'lucide-react';
+ import { ApiKeyItem, AiProviderId } from '../../../types';
+ import { AI_PROVIDER_DEFINITIONS } from '../../../constants/aiProviders';
+ import { validateApiKeyForm } from '../../../utils/validation';
+-import { secureRandomToken } from '../../../utils/secureRandom';
++import type { CreateApiKeyInput, CreateApiKeyResult } from '../../../services/apiKeyService';
+
+ interface CreateKeyModalProps {
+   isOpen: boolean;
+   onClose: () => void;
+-  onAddApiKey: (
+-    newKey: Omit<ApiKeyItem, 'id' | 'createdAt' | 'lastUsed'> & { rawSecret?: string }
+-  ) => void;
++  onAddApiKey: (newKey: CreateApiKeyInput) => Promise<CreateApiKeyResult | null>;
+   onUpdateApiKey?: (id: string, updates: Partial<ApiKeyItem> & { rawSecret?: string }) => void;
+   editingKey?: ApiKeyItem | null;
+   defaultProvider?: AiProviderId | string;
+@@ -36,11 +34,15 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({
+   const [generatedKeySecret, setGeneratedKeySecret] = useState<string | null>(null);
+   const [copied, setCopied] = useState(false);
+   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
++  const [isSubmitting, setIsSubmitting] = useState(false);
++  const [submitError, setSubmitError] = useState<string | null>(null);
+
+   useEffect(() => {
+     if (!isOpen) return;
+     setGeneratedKeySecret(null);
+     setFormErrors({});
++    setSubmitError(null);
++    setIsSubmitting(false);
+     setShowSecret(false);
+
+     if (editingKey) {
+@@ -73,19 +75,33 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({
+     );
+   };
+
+-  const handleSubmit = (e: React.FormEvent) => {
++  const handleSubmit = async (e: React.FormEvent) => {
+     e.preventDefault();
++    if (isSubmitting) return;
+
+     const validation = validateApiKeyForm({
+       name: keyName,
+       rpm: keyRpm,
+       permissions: selectedPermissions,
+     });
+-
+     const trimmedSecret = rawSecretInput.trim();
+-    if (trimmedSecret && trimmedSecret.length < 8) {
++    const editingManagedKey = isEditing && editingKey?.provider === 'supremeai';
++    const providerChanged = Boolean(
++      editingKey && provider !== (editingKey.provider || 'supremeai')
++    );
++
++    if (!isEditing && provider !== 'supremeai' && !trimmedSecret) {
++      validation.errors.secret = 'A provider API secret is required for BYOK credentials.';
++      validation.isValid = false;
++    } else if (trimmedSecret && trimmedSecret.length < 8) {
+       validation.errors.secret = 'Provided API secret must be at least 8 characters.';
+       validation.isValid = false;
++    } else if (editingManagedKey && trimmedSecret) {
++      validation.errors.secret = 'Managed Gateway keys are rotated by creating a replacement key.';
++      validation.isValid = false;
++    } else if (providerChanged && !trimmedSecret) {
++      validation.errors.secret = 'Enter the new provider secret when changing providers.';
++      validation.isValid = false;
+     }
+
+     if (!validation.isValid) {
+@@ -94,6 +110,7 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({
+     }
+
+     setFormErrors({});
++    setSubmitError(null);
+
+     if (isEditing && editingKey && onUpdateApiKey) {
+       onUpdateApiKey(editingKey.id, {
+@@ -107,33 +124,33 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({
+       return;
+     }
+
+-    // বাংলা মন্তব্য: নিরাপদ র‍্যান্ডম (Math.random অনুমানযোগ্য ছিল)
+-    const fullSecret =
+-      trimmedSecret ||
+-      `sk-${provider === 'supremeai' ? 'supreme' : provider.slice(0, 4)}-live-${secureRandomToken(32)}`;
+-    const prefix = fullSecret.substring(0, Math.min(14, fullSecret.length));
+-    const masked =
+-      fullSecret.length > 10
+-        ? `${fullSecret.slice(0, 10)}••••••••••••••••${fullSecret.slice(-4)}`
+-        : '••••••••••••';
+-
+-    onAddApiKey({
+-      name: keyName.trim(),
+-      provider,
+-      keyPrefix: prefix,
+-      secretMasked: masked,
+-      rateLimitRpm: keyRpm,
+-      status: 'active',
+-      healthStatus: 'healthy',
+-      lastChecked: 'Just now',
+-      permissions: selectedPermissions,
+-      rawSecret: fullSecret,
+-    });
+-
+-    if (trimmedSecret) {
++    setIsSubmitting(true);
++    try {
++      const created = await onAddApiKey({
++        name: keyName.trim(),
++        provider,
++        rateLimitRpm: keyRpm,
++        permissions: selectedPermissions,
++        ...(provider !== 'supremeai' ? { rawSecret: trimmedSecret } : {}),
++      });
++      if (!created) {
++        setSubmitError('The server did not confirm API-key creation. No secret was issued.');
++        return;
++      }
++      setRawSecretInput('');
++      if (provider === 'supremeai') {
++        if (!created.secret) {
++          setSubmitError('The server did not return the one-time Gateway key secret.');
++          return;
++        }
++        setGeneratedKeySecret(created.secret);
++        return;
++      }
+       onClose();
+-    } else {
+-      setGeneratedKeySecret(fullSecret);
++    } catch (err) {
++      setSubmitError(err instanceof Error ? err.message : 'Unable to save the API key.');
++    } finally {
++      setIsSubmitting(false);
+     }
+   };
+
+@@ -149,6 +166,7 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({
+     setKeyName('');
+     setRawSecretInput('');
+     setFormErrors({});
++    setSubmitError(null);
+     onClose();
+   };
+
+@@ -220,6 +238,15 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({
+           </div>
+         ) : (
+           <form onSubmit={handleSubmit} className="pt-4 space-y-4">
++            {submitError && (
++              <p
++                role="alert"
++                className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-600 dark:text-rose-400"
++              >
++                {submitError}
++              </p>
++            )}
++
+             {/* AI Provider Select */}
+             <div>
+               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+@@ -227,11 +254,22 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({
+               </label>
+               <select
+                 value={provider}
+-                onChange={(e) => setProvider(e.target.value)}
+-                className="w-full px-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:border-cyan-500 text-slate-900 dark:text-white outline-none transition-colors"
++                disabled={isEditing && editingKey?.provider === 'supremeai'}
++                onChange={(e) => {
++                  setProvider(e.target.value);
++                  setRawSecretInput('');
++                  setFormErrors({});
++                }}
++                className="w-full px-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:border-cyan-500 text-slate-900 dark:text-white outline-none transition-colors disabled:opacity-60"
+               >
+                 {AI_PROVIDER_DEFINITIONS.map((prov) => (
+-                  <option key={prov.id} value={prov.id}>
++                  <option
++                    key={prov.id}
++                    value={prov.id}
++                    disabled={
++                      isEditing && prov.id === 'supremeai' && editingKey?.provider !== 'supremeai'
++                    }
++                  >
+                     {prov.label}
+                   </option>
+                 ))}
+@@ -265,53 +303,60 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({
+               )}
+             </div>
+
+-            {/* Optional Provider Secret / Rotation */}
+-            <div>
+-              <div className="flex items-center justify-between mb-1">
+-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+-                  {isEditing
+-                    ? 'Rotate API Key Secret (Optional)'
+-                    : 'Provider API Key Secret (Optional)'}
+-                </label>
+-                <span className="text-[11px] font-mono text-slate-400">
+-                  {isEditing ? 'Leave blank to keep existing' : 'Leave blank to auto-generate'}
+-                </span>
++            {/* Provider credentials are entered only for BYOK; managed keys come from the Gateway. */}
++            {provider !== 'supremeai' ? (
++              <div>
++                <div className="flex items-center justify-between mb-1">
++                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
++                    {isEditing
++                      ? 'Rotate Provider Secret (Optional)'
++                      : 'Provider API Key Secret (Required)'}
++                  </label>
++                  <span className="text-[11px] font-mono text-slate-400">
++                    {isEditing ? 'Leave blank to keep existing' : 'Encrypted by the server'}
++                  </span>
++                </div>
++                <div className="relative">
++                  <input
++                    type={showSecret ? 'text' : 'password'}
++                    placeholder={selectedProviderMeta.keyHint}
++                    value={rawSecretInput}
++                    onChange={(e) => {
++                      setRawSecretInput(e.target.value);
++                      if (formErrors.secret) setFormErrors((prev) => ({ ...prev, secret: '' }));
++                    }}
++                    className={`w-full pl-3 pr-9 py-2 text-xs font-mono rounded-lg bg-slate-50 dark:bg-slate-950 border ${
++                      formErrors.secret
++                        ? 'border-rose-500 focus:border-rose-500'
++                        : 'border-slate-200 dark:border-slate-800 focus:border-cyan-500'
++                    } text-slate-900 dark:text-white outline-none transition-colors`}
++                  />
++                  <button
++                    type="button"
++                    onClick={() => setShowSecret((prev) => !prev)}
++                    aria-label={showSecret ? 'Hide secret' : 'Show secret'}
++                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
++                  >
++                    {showSecret ? (
++                      <EyeOff className="w-3.5 h-3.5" />
++                    ) : (
++                      <Eye className="w-3.5 h-3.5" />
++                    )}
++                  </button>
++                </div>
++                {formErrors.secret && (
++                  <p className="mt-1 text-[11px] text-rose-500 flex items-center gap-1">
++                    <AlertCircle className="w-3 h-3" />
++                    {formErrors.secret}
++                  </p>
++                )}
+               </div>
+-              <div className="relative">
+-                <input
+-                  type={showSecret ? 'text' : 'password'}
+-                  placeholder={selectedProviderMeta.keyHint}
+-                  value={rawSecretInput}
+-                  onChange={(e) => {
+-                    setRawSecretInput(e.target.value);
+-                    if (formErrors.secret) setFormErrors((prev) => ({ ...prev, secret: '' }));
+-                  }}
+-                  className={`w-full pl-3 pr-9 py-2 text-xs font-mono rounded-lg bg-slate-50 dark:bg-slate-950 border ${
+-                    formErrors.secret
+-                      ? 'border-rose-500 focus:border-rose-500'
+-                      : 'border-slate-200 dark:border-slate-800 focus:border-cyan-500'
+-                  } text-slate-900 dark:text-white outline-none transition-colors`}
+-                />
+-                <button
+-                  type="button"
+-                  onClick={() => setShowSecret((prev) => !prev)}
+-                  aria-label={showSecret ? 'Hide secret' : 'Show secret'}
+-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+-                >
+-                  {showSecret ? (
+-                    <EyeOff className="w-3.5 h-3.5" />
+-                  ) : (
+-                    <Eye className="w-3.5 h-3.5" />
+-                  )}
+-                </button>
++            ) : (
++              <div className="p-3 rounded-lg border border-cyan-500/30 bg-cyan-500/5 text-xs text-slate-600 dark:text-slate-300">
++                SupremeAI will issue and store a managed Gateway key. The complete secret is shown
++                once only after the server confirms it has been saved.
+               </div>
+-              {formErrors.secret && (
+-                <p className="mt-1 text-[11px] text-rose-500 flex items-center gap-1">
+-                  <AlertCircle className="w-3 h-3" />
+-                  {formErrors.secret}
+-                </p>
+-              )}
+-            </div>
++            )}
+
+             {/* Rate Limit Slider */}
+             <div>
+@@ -402,9 +447,10 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({
+               </button>
+               <button
+                 type="submit"
+-                className="px-4 py-2 text-xs font-semibold rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-950 hover:opacity-90 transition-opacity cursor-pointer"
++                disabled={isSubmitting}
++                className="px-4 py-2 text-xs font-semibold rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-950 hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+               >
+-                {isEditing ? 'Save Changes' : 'Add Credential'}
++                {isSubmitting ? 'Saving…' : isEditing ? 'Save Changes' : 'Add Credential'}
+               </button>
+             </div>
+           </form>
+diff --git a/src/contracts.ts b/src/contracts.ts
+index 0a87b39..6e363d0 100644
+--- a/src/contracts.ts
++++ b/src/contracts.ts
+@@ -1,5 +1,5 @@
+ // @generated DO NOT EDIT — generated by scripts/generate-contracts.mjs
+-// Source spec: packages/contracts/studio-runtime-spec.json (sha256: ac19679849b4c98c799dba01ce77882a9142a02e4a469c3611895e8f3e4325b8)
++// Source spec: packages/contracts/studio-runtime-spec.json (sha256: 911e29cb14881005bf8f8d907b9164b023d33a0e69c7a7348f223c68184c0973)
+
+ export * from './generated/studioContracts';
+ export * from './contracts/adminGatewayDtos';
+diff --git a/src/generated/studioContracts.ts b/src/generated/studioContracts.ts
+index 137d997..72d08dc 100644
+--- a/src/generated/studioContracts.ts
++++ b/src/generated/studioContracts.ts
+@@ -1,8 +1,8 @@
+ // @generated DO NOT EDIT — generated by scripts/generate-contracts.mjs
+-// Source spec: packages/contracts/studio-runtime-spec.json (sha256: ac19679849b4c98c799dba01ce77882a9142a02e4a469c3611895e8f3e4325b8)
++// Source spec: packages/contracts/studio-runtime-spec.json (sha256: 911e29cb14881005bf8f8d907b9164b023d33a0e69c7a7348f223c68184c0973)
+
+ export const STUDIO_CONTRACTS_SCHEMA_VERSION = "2.5.0" as const;
+-export const STUDIO_CONTRACTS_SPEC_SHA256 = "ac19679849b4c98c799dba01ce77882a9142a02e4a469c3611895e8f3e4325b8" as const;
++export const STUDIO_CONTRACTS_SPEC_SHA256 = "911e29cb14881005bf8f8d907b9164b023d33a0e69c7a7348f223c68184c0973" as const;
+
+ // ---------------------------------------------------------------------------
+ // 1. Platform Endpoints & Repository Topology
+@@ -653,13 +653,21 @@ export interface GatewayTrafficPoint {
+   errorRatePct: number;
+ }
+
++export interface GatewayTrafficSummary {
++  rpm: number | null;
++  avgLatencyMs: number | null;
++  errorRatePercent: number | null;
++  totalRequests: number | null;
++  history: GatewayTrafficPoint[];
++}
++
+ export interface McpHealthMonitorSnapshot {
+   provenance: DataProvenance;
+   collectedAt: string;
+   mcpTowerStatus: string;
+   sweepCompletions?: number;
+   lastTowerSweepAt?: string;
+-  host: HostRuntimeSnapshot;
++  host: HostRuntimeSnapshot | null;
+   thresholds: ProactiveHealthThresholds;
+   summary: {
+     total: number;
+@@ -668,7 +676,7 @@ export interface McpHealthMonitorSnapshot {
+     critical: number;
+     unreachable: number;
+     avgLatencyMs: number;
+-    p95LatencyMs: number;
++    p95LatencyMs: number | null;
+     activeAlertCount: number;
+   };
+   services: McpServiceHealthMetric[];
+diff --git a/src/services/apiKeyService.ts b/src/services/apiKeyService.ts
+index 52c4299..c9045e3 100644
+--- a/src/services/apiKeyService.ts
++++ b/src/services/apiKeyService.ts
+@@ -1,6 +1,6 @@
+ import { apiClient } from './apiClient';
+ import { env } from '../config/env';
+-import { ApiKeyItem, GatewayProviderLatency } from '../types';
++import type { ApiKeyItem, GatewayProviderLatency } from '../types';
+ import { INITIAL_API_KEYS } from '../data/customerWorkspaceData';
+
+ export interface GatewayLatencyResponse {
+@@ -10,76 +10,144 @@ export interface GatewayLatencyResponse {
+   list: GatewayProviderLatency[];
+ }
+
++export interface CreateApiKeyInput {
++  name: string;
++  provider: string;
++  rateLimitRpm: number;
++  permissions: ApiKeyItem['permissions'];
++  rawSecret?: string;
++}
++
++export interface CreateApiKeyResult {
++  key: ApiKeyItem;
++  /** Only populated for a Gateway-issued SupremeAI key; shown once after persistence. */
++  secret: string | null;
++}
++
++const ALLOWED_PERMISSIONS = new Set<ApiKeyItem['permissions'][number]>([
++  'chat:write',
++  'models:read',
++  'knowledge:read',
++  'agents:invoke',
++]);
++const API_KEY_STATUSES = new Set<ApiKeyItem['status']>(['active', 'revoked', 'expired']);
++const HEALTH_STATUSES = new Set<NonNullable<ApiKeyItem['healthStatus']>>([
++  'healthy',
++  'degraded',
++  'unhealthy',
++  'untested',
++]);
++
++function asRecord(value: unknown): Record<string, unknown> | null {
++  return typeof value === 'object' && value !== null && !Array.isArray(value)
++    ? (value as Record<string, unknown>)
++    : null;
++}
++
++/** Convert the server DTO through an allowlist; never retain an unexpected raw secret field. */
++function parseApiKeyItem(value: unknown): ApiKeyItem {
++  const row = asRecord(value);
++  if (!row || typeof row.id !== 'string' || !row.id || typeof row.name !== 'string') {
++    throw new Error('Unexpected API-key DTO from server');
++  }
++  const status = row.status;
++  if (typeof status !== 'string' || !API_KEY_STATUSES.has(status as ApiKeyItem['status'])) {
++    throw new Error('Unexpected API-key status from server');
++  }
++  const permissions = row.permissions ?? row.scopes ?? [];
++  if (
++    !Array.isArray(permissions) ||
++    !permissions.every(
++      (permission) =>
++        typeof permission === 'string' &&
++        ALLOWED_PERMISSIONS.has(permission as ApiKeyItem['permissions'][number])
++    )
++  ) {
++    throw new Error('Unexpected API-key permissions from server');
++  }
++  const healthStatus = row.healthStatus;
++  if (
++    healthStatus !== undefined &&
++    (typeof healthStatus !== 'string' ||
++      !HEALTH_STATUSES.has(healthStatus as NonNullable<ApiKeyItem['healthStatus']>))
++  ) {
++    throw new Error('Unexpected API-key health status from server');
++  }
++  const rateLimitRpm = Number(row.rateLimitRpm ?? 120);
++  if (!Number.isInteger(rateLimitRpm) || rateLimitRpm < 1 || rateLimitRpm > 60_000) {
++    throw new Error('Unexpected API-key rate limit from server');
++  }
++  const expiresAt = row.expiresAt;
++  if (
++    expiresAt !== undefined &&
++    expiresAt !== null &&
++    (typeof expiresAt !== 'number' || !Number.isFinite(expiresAt))
++  ) {
++    throw new Error('Unexpected API-key expiry from server');
++  }
++
++  return {
++    id: row.id,
++    name: row.name,
++    provider: typeof row.provider === 'string' ? row.provider : 'supremeai',
++    keyPrefix: typeof row.keyPrefix === 'string' ? row.keyPrefix : '',
++    secretMasked: typeof row.secretMasked === 'string' ? row.secretMasked : '••••••••',
++    createdAt: typeof row.createdAt === 'string' ? row.createdAt : '',
++    lastUsed: typeof row.lastUsed === 'string' ? row.lastUsed : 'Never',
++    rateLimitRpm,
++    status: status as ApiKeyItem['status'],
++    healthStatus: (healthStatus as ApiKeyItem['healthStatus']) || 'untested',
++    ...(typeof row.lastChecked === 'string' && row.lastChecked
++      ? { lastChecked: row.lastChecked }
++      : {}),
++    expiresAt: typeof expiresAt === 'number' ? expiresAt : null,
++    hasSecret: typeof row.hasSecret === 'boolean' ? row.hasSecret : false,
++    permissions: permissions as ApiKeyItem['permissions'],
++  };
++}
++
+ export const apiKeyService = {
+   async fetchApiKeys(): Promise<ApiKeyItem[]> {
+     if (env.isMockEnabled) {
+-      return INITIAL_API_KEYS;
++      return INITIAL_API_KEYS.map(parseApiKeyItem);
+     }
+-    const res = await apiClient.get<{ keys: ApiKeyItem[] }>('/api/api-keys');
+-    if (res && Array.isArray(res.keys)) {
+-      return res.keys;
++    const res = await apiClient.get<unknown>('/api/api-keys');
++    const body = asRecord(res);
++    if (body && Array.isArray(body.keys)) {
++      return body.keys.map(parseApiKeyItem);
+     }
+     throw new Error('Unexpected /api/api-keys response from server');
+   },
+
+-  async createApiKey(
+-    newKey: Omit<ApiKeyItem, 'id' | 'createdAt' | 'lastUsed'> & { rawSecret?: string }
+-  ): Promise<ApiKeyItem> {
+-    const fallbackItem: ApiKeyItem = {
+-      ...newKey,
+-      id: `key_${Date.now()}`,
+-      createdAt: new Date().toISOString().slice(0, 10),
+-      lastUsed: 'Never',
+-      healthStatus: newKey.healthStatus || 'healthy',
+-      lastChecked: 'Just now',
+-    };
++  async createApiKey(newKey: CreateApiKeyInput): Promise<CreateApiKeyResult> {
+     if (env.isMockEnabled) {
+-      return fallbackItem;
++      throw new Error('API-key issuance is unavailable while mock mode is enabled.');
+     }
+-    const res = await apiClient.post<{
+-      id?: string | number;
+-      name?: string;
+-      provider?: string;
+-      key?: string;
+-      keyPrefix?: string;
+-      key_masked?: string;
+-      secretMasked?: string;
+-      rateLimitRpm?: number;
+-      rate_limit_rps?: number;
+-      created_at?: string;
+-      createdAt?: string;
+-      scopes?: string[];
+-      permissions?: ApiKeyItem['permissions'];
+-      healthStatus?: ApiKeyItem['healthStatus'];
+-      lastChecked?: string;
+-    }>('/api/api-keys/create', {
+-      user_id: 'current_user',
++
++    const provider = newKey.provider || 'supremeai';
++    const payload: Record<string, unknown> = {
+       name: newKey.name,
+-      provider: newKey.provider || 'supremeai',
+-      secret: newKey.rawSecret,
++      provider,
+       rateLimitRpm: newKey.rateLimitRpm,
+-      rate_limit_rps: Math.max(1, Math.floor(newKey.rateLimitRpm / 60)) || 6,
+       scopes: newKey.permissions,
+-    });
+-
+-    return {
+-      id: String(res.id || fallbackItem.id),
+-      name: res.name || newKey.name,
+-      provider: res.provider || newKey.provider || 'supremeai',
+-      keyPrefix: res.keyPrefix || (res.key ? res.key.slice(0, 12) : newKey.keyPrefix),
+-      secretMasked: res.secretMasked || res.key_masked || newKey.secretMasked,
+-      createdAt:
+-        res.createdAt ||
+-        (res.created_at ? String(res.created_at).slice(0, 10) : fallbackItem.createdAt),
+-      lastUsed: 'Never',
+-      rateLimitRpm:
+-        res.rateLimitRpm || (res.rate_limit_rps ? res.rate_limit_rps * 60 : newKey.rateLimitRpm),
+-      status: 'active',
+-      healthStatus: res.healthStatus || 'healthy',
+-      lastChecked: res.lastChecked || 'Just now',
+-      permissions:
+-        res.permissions || (res.scopes as ApiKeyItem['permissions']) || newKey.permissions,
+     };
++    if (newKey.rawSecret) payload.secret = newKey.rawSecret;
++
++    const response = asRecord(await apiClient.post<unknown>('/api/api-keys/create', payload));
++    if (!response) throw new Error('Unexpected API-key creation response from server');
++    const key = parseApiKeyItem(response.key);
++    if (key.provider !== provider) {
++      throw new Error('The server created a key for a different provider than requested.');
++    }
++
++    const secret = typeof response.secret === 'string' && response.secret ? response.secret : null;
++    if (key.provider === 'supremeai' && !secret) {
++      throw new Error('The server did not return the one-time Gateway key secret.');
++    }
++    if (key.provider !== 'supremeai' && secret) {
++      throw new Error('The server returned an unexpected provider secret.');
++    }
++    return { key, secret };
+   },
+
+   async updateApiKey(
+@@ -89,16 +157,18 @@ export const apiKeyService = {
+     if (env.isMockEnabled) {
+       return null;
+     }
+-    const payload: Record<string, unknown> = { ...updates };
+-    if (updates.rawSecret) {
+-      payload.secret = updates.rawSecret;
+-      delete payload.rawSecret;
+-    }
+-    const res = await apiClient.patch<{ success: boolean; key: ApiKeyItem }>(
+-      `/api/api-keys/${encodeURIComponent(id)}`,
+-      payload
++    const payload: Record<string, unknown> = {};
++    if (typeof updates.name === 'string') payload.name = updates.name;
++    if (typeof updates.provider === 'string') payload.provider = updates.provider;
++    if (typeof updates.rateLimitRpm === 'number') payload.rateLimitRpm = updates.rateLimitRpm;
++    if (updates.permissions) payload.scopes = updates.permissions;
++    if (updates.rawSecret) payload.secret = updates.rawSecret;
++
++    const response = asRecord(
++      await apiClient.patch<unknown>(`/api/api-keys/${encodeURIComponent(id)}`, payload)
+     );
+-    return res?.key || null;
++    if (response?.success !== true) throw new Error('Server did not confirm the API-key update.');
++    return parseApiKeyItem(response.key);
+   },
+
+   async probeApiKey(
+@@ -106,32 +176,53 @@ export const apiKeyService = {
+   ): Promise<{ success: boolean; latencyMs: number; message: string; key?: ApiKeyItem }> {
+     if (env.isMockEnabled) {
+       return {
+-        success: true,
+-        latencyMs: 24,
+-        message: 'Simulated probe succeeded.',
++        success: false,
++        latencyMs: 0,
++        message: 'Provider probes are unavailable while mock mode is enabled.',
+       };
+     }
+-    return apiClient.post<{
+-      success: boolean;
+-      latencyMs: number;
+-      message: string;
+-      key?: ApiKeyItem;
+-    }>(`/api/api-keys/${encodeURIComponent(id)}/probe`, {});
++    const response = asRecord(
++      await apiClient.post<unknown>(`/api/api-keys/${encodeURIComponent(id)}/probe`, {})
++    );
++    if (
++      !response ||
++      typeof response.success !== 'boolean' ||
++      typeof response.latencyMs !== 'number' ||
++      typeof response.message !== 'string'
++    ) {
++      throw new Error('Unexpected API-key probe response from server');
++    }
++    return {
++      success: response.success,
++      latencyMs: response.latencyMs,
++      message: response.message,
++      ...(response.key ? { key: parseApiKeyItem(response.key) } : {}),
++    };
+   },
+
+   async revokeApiKey(id: string): Promise<boolean> {
+     if (env.isMockEnabled) {
+-      return true;
++      throw new Error('API-key revocation is unavailable while mock mode is enabled.');
++    }
++    const response = asRecord(
++      await apiClient.post<unknown>(`/api/api-keys/${encodeURIComponent(id)}/revoke`, {})
++    );
++    if (response?.success !== true || parseApiKeyItem(response.key).status !== 'revoked') {
++      throw new Error('Server did not confirm API-key revocation.');
+     }
+-    await apiClient.post(`/api/api-keys/${encodeURIComponent(id)}/revoke`, {});
+     return true;
+   },
+
+   async deleteApiKey(id: string): Promise<boolean> {
+     if (env.isMockEnabled) {
+-      return true;
++      throw new Error('API-key deletion is unavailable while mock mode is enabled.');
++    }
++    const response = asRecord(
++      await apiClient.delete<unknown>(`/api/api-keys/${encodeURIComponent(id)}`)
++    );
++    if (response?.success !== true || response.deletedId !== id) {
++      throw new Error('Server did not confirm API-key deletion.');
+     }
+-    await apiClient.delete(`/api/api-keys/${encodeURIComponent(id)}`);
+     return true;
+   },
+
+diff --git a/src/services/billingService.ts b/src/services/billingService.ts
+index a8ca96e..5449b21 100644
+--- a/src/services/billingService.ts
++++ b/src/services/billingService.ts
+@@ -4,6 +4,32 @@ import { PLAN_CATALOG, TOPUP_PACKAGES } from '../config/plans';
+ import { BillingInvoice } from '../types';
+ import { INITIAL_INVOICES } from '../data/customerWorkspaceData';
+
++export interface TopUpCheckout {
++  status: 'pending';
++  checkoutId: string;
++  checkoutUrl: string;
++  amountUsd: number;
++}
++
++export function validateStripeCheckoutUrl(value: unknown): string {
++  if (typeof value !== 'string') throw new Error('Payment service did not return a checkout URL.');
++  let url: URL;
++  try {
++    url = new URL(value);
++  } catch {
++    throw new Error('Payment service returned an invalid checkout URL.');
++  }
++  if (
++    url.protocol !== 'https:' ||
++    url.hostname !== 'checkout.stripe.com' ||
++    url.username ||
++    url.password
++  ) {
++    throw new Error('Payment service returned an untrusted checkout URL.');
++  }
++  return url.toString();
++}
++
+ export const billingService = {
+   async fetchInvoices(): Promise<BillingInvoice[]> {
+     if (env.isMockEnabled) {
+@@ -37,38 +63,39 @@ export const billingService = {
+     return { balanceUsd: Number.isFinite(Number(bal)) ? Number(bal) : 0 };
+   },
+
+-  async createTopUp(
+-    addedTokens: number,
+-    costUsd: number
+-  ): Promise<{ success: boolean; invoice: BillingInvoice; balanceUsd?: number }> {
+-    const fallbackInvoice: BillingInvoice = {
+-      id: `inv_topup_${Date.now()}`,
+-      invoiceNumber: `TOP-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`,
+-      date: new Date().toLocaleDateString('en-US', {
+-        month: 'short',
+-        day: '2-digit',
+-        year: 'numeric',
+-      }),
+-      amountUsd: costUsd,
+-      status: 'paid',
+-      planName: `Pay-As-You-Go Credits (${(addedTokens / 1000000).toFixed(2)}M Tokens)`,
+-    };
+-
++  async createTopUp(costUsd: number): Promise<TopUpCheckout> {
++    if (
++      !Number.isFinite(costUsd) ||
++      costUsd <= 0 ||
++      costUsd > 10_000 ||
++      Number(costUsd.toFixed(2)) !== costUsd
++    ) {
++      throw new Error(
++        'Top-up amount must be a positive value with at most two decimals, up to $10,000.'
++      );
++    }
+     if (env.isMockEnabled) {
+-      return { success: true, invoice: fallbackInvoice };
++      throw new Error('Secure payment checkout is unavailable while mock mode is enabled.');
+     }
+-    const res = await apiClient.post<{
+-      success: boolean;
+-      invoice?: BillingInvoice;
+-      balance_usd?: number;
+-    }>('/api/billing/add-funds', {
+-      amount: costUsd,
+-      tokens: addedTokens,
+-    });
++
++    const query = new URLSearchParams({ amount: costUsd.toFixed(2) });
++    const response = (await apiClient.post<unknown>(
++      `/api/billing/add-funds?${query.toString()}`
++    )) as { status?: unknown; checkout_id?: unknown; checkout_url?: unknown } | null;
++    if (
++      !response ||
++      response.status !== 'pending' ||
++      typeof response.checkout_id !== 'string' ||
++      !response.checkout_id.trim()
++    ) {
++      throw new Error('Payment service did not confirm a pending checkout. No credit was added.');
++    }
++
+     return {
+-      success: Boolean(res?.success ?? true),
+-      invoice: res?.invoice || fallbackInvoice,
+-      balanceUsd: res?.balance_usd,
++      status: 'pending',
++      checkoutId: response.checkout_id,
++      checkoutUrl: validateStripeCheckoutUrl(response.checkout_url),
++      amountUsd: costUsd,
+     };
+   },
+
+diff --git a/src/services/controlCenterService.ts b/src/services/controlCenterService.ts
+index 192b9ad..73ae82b 100644
+--- a/src/services/controlCenterService.ts
++++ b/src/services/controlCenterService.ts
+@@ -31,7 +31,7 @@ import type {
+   DataProvenance,
+   McpHealthMonitorSnapshot,
+   ProactiveHealthThresholds,
+-  GatewayTrafficPoint,
++  GatewayTrafficSummary,
+ } from '../types/controlCenter';
+ import { safeStorage } from '../utils/safeStorage';
+
+@@ -191,13 +191,7 @@ export const controlCenterService = {
+       activeTakeoversCount: number;
+       unclaimedBridgeCount: number;
+       serviceHealthSummary?: McpHealthMonitorSnapshot['summary'] | null;
+-      trafficSummary?: {
+-        rpm: number;
+-        avgLatencyMs: number;
+-        errorRatePercent: number;
+-        totalRequests: number;
+-        history: GatewayTrafficPoint[];
+-      };
++      trafficSummary?: GatewayTrafficSummary | null;
+     }>('/api/admin/control-plane/overview');
+   },
+
+@@ -459,26 +453,14 @@ export const controlCenterService = {
+   async fetchServiceHealth(refresh: boolean = false) {
+     return requestJson<{
+       snapshot: McpHealthMonitorSnapshot;
+-      traffic: {
+-        rpm: number;
+-        avgLatencyMs: number;
+-        errorRatePercent: number;
+-        totalRequests: number;
+-        history: GatewayTrafficPoint[];
+-      };
++      traffic: GatewayTrafficSummary;
+     }>(`/api/admin/control-plane/service-health${refresh ? '?refresh=1' : ''}`);
+   },
+
+   async probeServiceHealth(actor?: string) {
+     return requestJson<{
+       snapshot: McpHealthMonitorSnapshot;
+-      traffic: {
+-        rpm: number;
+-        avgLatencyMs: number;
+-        errorRatePercent: number;
+-        totalRequests: number;
+-        history: GatewayTrafficPoint[];
+-      };
++      traffic: GatewayTrafficSummary;
+     }>('/api/admin/control-plane/service-health/probe', {
+       method: 'POST',
+       body: JSON.stringify({ actor }),
+diff --git a/src/stores/useControlCenterStore.ts b/src/stores/useControlCenterStore.ts
+index fea3e8e..b384d8b 100644
+--- a/src/stores/useControlCenterStore.ts
++++ b/src/stores/useControlCenterStore.ts
+@@ -29,7 +29,7 @@ import type {
+   FinOpsMeshService,
+   McpHealthMonitorSnapshot,
+   ProactiveHealthThresholds,
+-  GatewayTrafficPoint,
++  GatewayTrafficSummary,
+   EcosystemDiagnosticsReport,
+ } from '../types/controlCenter';
+
+@@ -399,13 +399,7 @@ interface ControlCenterState {
+
+   // Real-Time MCP Resource & Latency Health Monitor
+   healthSnapshot: McpHealthMonitorSnapshot | null;
+-  trafficSummary: {
+-    rpm: number;
+-    avgLatencyMs: number;
+-    errorRatePercent: number;
+-    totalRequests: number;
+-    history: GatewayTrafficPoint[];
+-  } | null;
++  trafficSummary: GatewayTrafficSummary | null;
+   isLoadingHealth: boolean;
+   isProbingHealth: boolean;
+   ecosystemDiagnostics: EcosystemDiagnosticsReport | null;
+diff --git a/src/stores/useCustomerStore.ts b/src/stores/useCustomerStore.ts
+index a979e13..ad14f1e 100644
+--- a/src/stores/useCustomerStore.ts
++++ b/src/stores/useCustomerStore.ts
+@@ -21,8 +21,10 @@ import { INITIAL_PLUGINS, INITIAL_USER_PROJECTS, DEFAULT_USER_SETTINGS } from '.
+ import { toast } from './useToastStore';
+ import { knowledgeService } from '../services/knowledgeService';
+ import { apiKeyService } from '../services/apiKeyService';
++import type { CreateApiKeyInput, CreateApiKeyResult } from '../services/apiKeyService';
+ import { webhookService } from '../services/webhookService';
+ import { billingService } from '../services/billingService';
++import type { TopUpCheckout } from '../services/billingService';
+ import { projectService } from '../services/projectService';
+ import { loadGitTokens } from '../services/gitExportService';
+ import { teamService } from '../services/teamService';
+@@ -56,9 +58,7 @@ interface CustomerState {
+
+   // API Key Actions
+   fetchApiKeys: () => Promise<void>;
+-  addApiKey: (
+-    newKey: Omit<ApiKeyItem, 'id' | 'createdAt' | 'lastUsed'> & { rawSecret?: string }
+-  ) => Promise<void> | void;
++  addApiKey: (newKey: CreateApiKeyInput) => Promise<CreateApiKeyResult | null>;
+   updateApiKey: (
+     id: string,
+     updates: Partial<ApiKeyItem> & { rawSecret?: string }
+@@ -92,7 +92,7 @@ interface CustomerState {
+
+   // Billing Actions
+   fetchInvoices: () => Promise<void>;
+-  topUpTokens: (addedTokens: number, costUsd: number) => Promise<void> | void;
++  topUpTokens: (addedTokens: number, costUsd: number) => Promise<TopUpCheckout | null>;
+
+   // Project Actions
+   fetchProjects: () => Promise<void>;
+@@ -230,18 +230,26 @@ export const useCustomerStore = create<CustomerState>((set, get) => {
+
+     addApiKey: async (newKey) => {
+       try {
+-        const keyItem = await apiKeyService.createApiKey(newKey);
++        const created = await apiKeyService.createApiKey(newKey);
+         set((state) => {
+-          const updated = [keyItem, ...state.apiKeys.filter((k) => k.id !== keyItem.id)];
++          const updated = [
++            created.key,
++            ...state.apiKeys.filter((key) => key.id !== created.key.id),
++          ];
+           return { apiKeys: updated };
+         });
+-        toast.success('API Key Added', `Configured key ${keyItem.name} (${keyItem.keyPrefix})`);
++        toast.success(
++          'API Key Added',
++          `Configured key ${created.key.name} (${created.key.keyPrefix})`
++        );
++        return created;
+       } catch (err) {
+         console.error('Error generating API key:', err);
+         toast.error(
+           'API Key Failed',
+           err instanceof Error ? err.message : 'Unable to save API key to server.'
+         );
++        return null;
+       }
+     },
+
+@@ -528,34 +536,21 @@ export const useCustomerStore = create<CustomerState>((set, get) => {
+       }
+     },
+
+-    topUpTokens: async (addedTokens: number, costUsd: number) => {
++    topUpTokens: async (_addedTokens: number, costUsd: number) => {
+       try {
+-        const res = await billingService.createTopUp(addedTokens, costUsd);
+-        const newInv = res.invoice;
+-
+-        set((state) => {
+-          const updatedSettings = {
+-            ...state.userSettings,
+-            monthlyTokensLimit: state.userSettings.monthlyTokensLimit + addedTokens,
+-          };
+-          const updatedInvoices = [newInv, ...state.invoices];
+-          safeStorage.setItem(SETTINGS_KEY, JSON.stringify(updatedSettings));
+-          safeStorage.setItem(INVOICES_KEY, JSON.stringify(updatedInvoices));
+-          return {
+-            userSettings: updatedSettings,
+-            invoices: updatedInvoices,
+-          };
+-        });
+-        toast.success(
+-          'Tokens Recharged',
+-          `Added ${(addedTokens / 1000000).toFixed(1)}M tokens to your balance.`
++        const checkout = await billingService.createTopUp(costUsd);
++        toast.info(
++          'Payment Pending',
++          'Credits are not added until the payment provider confirms settlement.'
+         );
++        return checkout;
+       } catch (err) {
+-        console.error('Error recharging tokens:', err);
++        console.error('Error creating top-up checkout:', err);
+         toast.error(
+           'Top-Up Failed',
+-          err instanceof Error ? err.message : 'Unable to process credit top-up right now.'
++          err instanceof Error ? err.message : 'Unable to create a secure checkout right now.'
+         );
++        return null;
+       }
+     },
+
+diff --git a/src/types/index.ts b/src/types/index.ts
+index 566fd54..c5757f8 100644
+--- a/src/types/index.ts
++++ b/src/types/index.ts
+@@ -275,7 +275,9 @@ export interface ApiKeyItem {
+   createdAt: string;
+   lastUsed: string;
+   rateLimitRpm: number;
+-  status: 'active' | 'revoked';
++  status: 'active' | 'revoked' | 'expired';
++  expiresAt?: number | null;
++  hasSecret?: boolean;
+   healthStatus?: 'healthy' | 'degraded' | 'unhealthy' | 'untested';
+   lastChecked?: string;
+   permissions: ('chat:write' | 'models:read' | 'knowledge:read' | 'agents:invoke')[];
+diff --git a/src/components/user/UserPlanUsageView.test.tsx b/src/components/user/UserPlanUsageView.test.tsx
+new file mode 100644
+index 0000000..478159c
+--- /dev/null
++++ b/src/components/user/UserPlanUsageView.test.tsx
+@@ -0,0 +1,112 @@
++import React from 'react';
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
++import { UserPlanUsageView } from './UserPlanUsageView';
++import { creditPackageService, type CreditPackage } from '../../services/creditPackageService';
++import { usageService } from '../../services/usageService';
++import type { TopUpCheckout } from '../../services/billingService';
++
++const PACK: CreditPackage = {
++  id: 'topup-50',
++  kind: 'topup',
++  name: 'Growth pack',
++  description: null,
++  credits: 1_500_000,
++  priceUsd: 50,
++  billingPeriod: 'one_time',
++  badge: 'popular',
++  sortOrder: 1,
++  active: true,
++  updatedAt: null,
++};
++
++const checkout: TopUpCheckout = {
++  status: 'pending',
++  checkoutId: 'cs_test_12345',
++  checkoutUrl: 'https://checkout.stripe.com/c/pay/cs_test_12345',
++  amountUsd: 50,
++};
++
++beforeEach(() => {
++  localStorage.clear();
++  vi.spyOn(creditPackageService, 'listActive').mockResolvedValue([PACK]);
++  vi.spyOn(usageService, 'getWallet').mockResolvedValue(null);
++  vi.spyOn(usageService, 'getAnalytics').mockResolvedValue(null);
++  vi.spyOn(usageService, 'getUsageMetrics').mockResolvedValue([]);
++});
++
++afterEach(() => {
++  cleanup();
++  vi.restoreAllMocks();
++});
++
++const renderView = (
++  onTopUpTokens: (tokens: number, cost: number) => Promise<TopUpCheckout | null>
++) =>
++  render(
++    <UserPlanUsageView
++      planTier="Free"
++      invoices={[]}
++      currentTokensUsed={0}
++      tokensLimit={1_000_000}
++      sessions={[]}
++      onTopUpTokens={onTopUpTokens}
++    />
++  );
++
++const openTopUpAndConfirm = async () => {
++  fireEvent.click(screen.getByTestId('open-topup-modal'));
++  await screen.findByTestId('topup-packages');
++  await waitFor(() => expect(screen.getByTestId('confirm-topup')).toBeEnabled());
++  fireEvent.click(screen.getByTestId('confirm-topup'));
++};
++
++describe('UserPlanUsageView — truthful top-up checkout', () => {
++  it('waits for a pending server checkout and never claims credits were added', async () => {
++    let resolveCheckout!: (value: TopUpCheckout | null) => void;
++    const onTopUpTokens = vi.fn(
++      () => new Promise<TopUpCheckout | null>((resolve) => (resolveCheckout = resolve))
++    );
++    renderView(onTopUpTokens);
++
++    await openTopUpAndConfirm();
++    await waitFor(() => expect(onTopUpTokens).toHaveBeenCalledWith(1_500_000, 50));
++    expect(screen.queryByTestId('topup-checkout-pending')).toBeNull();
++    expect(screen.getByTestId('confirm-topup')).toBeDisabled();
++
++    await act(async () => {
++      resolveCheckout(checkout);
++    });
++    const pending = await screen.findByTestId('topup-checkout-pending');
++    expect(pending).toHaveTextContent('Payment pending');
++    expect(pending).toHaveTextContent(
++      'Credits are not added until the payment provider confirms settlement'
++    );
++    expect(screen.getByTestId('topup-checkout-link')).toHaveAttribute('href', checkout.checkoutUrl);
++    expect(screen.queryByText(/credits added/i)).toBeNull();
++  });
++
++  it('shows no checkout link or success when the server does not confirm pending checkout', async () => {
++    const onTopUpTokens = vi.fn().mockResolvedValue(null);
++    renderView(onTopUpTokens);
++
++    await openTopUpAndConfirm();
++    expect(await screen.findByRole('alert')).toHaveTextContent('No credits have been added');
++    expect(screen.queryByTestId('topup-checkout-pending')).toBeNull();
++    expect(screen.queryByTestId('topup-checkout-link')).toBeNull();
++    expect(screen.queryByText(/credits added/i)).toBeNull();
++  });
++
++  it('rejects an untrusted checkout URL from a malformed callback result', async () => {
++    const onTopUpTokens = vi.fn().mockResolvedValue({
++      ...checkout,
++      checkoutUrl: 'https://attacker.example/pay',
++    });
++    renderView(onTopUpTokens);
++
++    await openTopUpAndConfirm();
++    expect(await screen.findByRole('alert')).toHaveTextContent('untrusted checkout URL');
++    expect(screen.queryByTestId('topup-checkout-pending')).toBeNull();
++    expect(screen.queryByTestId('topup-checkout-link')).toBeNull();
++  });
++});
+diff --git a/src/components/user/api-keys/ApiKeysTable.test.tsx b/src/components/user/api-keys/ApiKeysTable.test.tsx
+new file mode 100644
+index 0000000..8a86da0
+--- /dev/null
++++ b/src/components/user/api-keys/ApiKeysTable.test.tsx
+@@ -0,0 +1,61 @@
++import React from 'react';
++import { afterEach, describe, expect, it, vi } from 'vitest';
++import { cleanup, render, screen } from '@testing-library/react';
++import { ApiKeysTable } from './ApiKeysTable';
++import { apiKeyService } from '../../../services/apiKeyService';
++import type { ApiKeyItem } from '../../../types';
++
++const expiredKey: ApiKeyItem = {
++  id: 'key-expired-1',
++  name: 'Expired service key',
++  provider: 'supremeai',
++  keyPrefix: 'sk-supreme',
++  secretMasked: 'sk-s••••once',
++  createdAt: '2026-01-01',
++  lastUsed: 'Never',
++  expiresAt: 1_700_000_000,
++  rateLimitRpm: 120,
++  status: 'expired',
++  hasSecret: true,
++  healthStatus: 'untested',
++  permissions: ['chat:write'],
++};
++
++afterEach(() => {
++  cleanup();
++  vi.restoreAllMocks();
++});
++
++describe('ApiKeysTable — expired Gateway keys', () => {
++  it('shows expiry and keeps expired credentials out of active actions', async () => {
++    vi.spyOn(apiKeyService, 'fetchGatewayProviderLatencies').mockResolvedValue({
++      gatewayStatus: 'online',
++      fetchedAt: '2026-12-16T00:00:00Z',
++      providers: {},
++      list: [],
++    });
++    const onRevokeApiKey = vi.fn();
++    const onEditApiKey = vi.fn();
++    const onProbeApiKey = vi.fn();
++
++    render(
++      <ApiKeysTable
++        apiKeys={[expiredKey]}
++        onRevokeApiKey={onRevokeApiKey}
++        onEditApiKey={onEditApiKey}
++        onProbeApiKey={onProbeApiKey}
++        onDeleteApiKey={vi.fn()}
++        onOpenCreateModal={vi.fn()}
++      />
++    );
++
++    expect(await screen.findAllByText('Expired')).toHaveLength(2);
++    expect(screen.getByText(/Expires/)).toBeInTheDocument();
++    expect(screen.queryByRole('button', { name: 'Probe' })).toBeNull();
++    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
++    expect(screen.queryByRole('button', { name: 'Revoke' })).toBeNull();
++    expect(onEditApiKey).not.toHaveBeenCalled();
++    expect(onProbeApiKey).not.toHaveBeenCalled();
++    expect(onRevokeApiKey).not.toHaveBeenCalled();
++  });
++});
+diff --git a/src/components/user/api-keys/CreateKeyModal.test.tsx b/src/components/user/api-keys/CreateKeyModal.test.tsx
+new file mode 100644
+index 0000000..2541789
+--- /dev/null
++++ b/src/components/user/api-keys/CreateKeyModal.test.tsx
+@@ -0,0 +1,84 @@
++import React from 'react';
++import { afterEach, describe, expect, it, vi } from 'vitest';
++import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
++import { CreateKeyModal } from './CreateKeyModal';
++import type { CreateApiKeyResult } from '../../../services/apiKeyService';
++
++const secret = 'sk-supreme-live-server-issued-once';
++const created: CreateApiKeyResult = {
++  key: {
++    id: 'key-server-1',
++    name: 'Production key',
++    provider: 'supremeai',
++    keyPrefix: 'sk-supreme',
++    secretMasked: 'sk-s••••••••once',
++    createdAt: '2026-12-16',
++    lastUsed: 'Never',
++    rateLimitRpm: 120,
++    status: 'active',
++    expiresAt: 1_900_000_000,
++    hasSecret: true,
++    healthStatus: 'untested',
++    permissions: ['chat:write', 'models:read'],
++  },
++  secret,
++};
++
++afterEach(cleanup);
++
++describe('CreateKeyModal — server-confirmed API-key issuance', () => {
++  it('reveals only the one-time secret returned after server creation resolves', async () => {
++    let resolveCreation!: (value: CreateApiKeyResult | null) => void;
++    const onAddApiKey = vi.fn(
++      () => new Promise<CreateApiKeyResult | null>((resolve) => (resolveCreation = resolve))
++    );
++    render(<CreateKeyModal isOpen onClose={vi.fn()} onAddApiKey={onAddApiKey} />);
++
++    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Production key' } });
++    const form = screen.getByRole('button', { name: 'Add Credential' }).closest('form');
++    expect(form).toBeTruthy();
++    fireEvent.submit(form as HTMLFormElement);
++    await waitFor(() => expect(onAddApiKey).toHaveBeenCalledTimes(1));
++
++    expect(onAddApiKey).toHaveBeenCalledWith({
++      name: 'Production key',
++      provider: 'supremeai',
++      rateLimitRpm: 120,
++      permissions: ['chat:write', 'models:read'],
++    });
++    expect(screen.queryByText(secret)).not.toBeInTheDocument();
++    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
++
++    await act(async () => {
++      resolveCreation(created);
++    });
++    expect(await screen.findByText(secret)).toBeInTheDocument();
++    expect(screen.getByText(/only displays auto-generated tokens once/i)).toBeInTheDocument();
++  });
++
++  it('does not display any secret when the server does not confirm creation', async () => {
++    const onAddApiKey = vi.fn().mockResolvedValue(null);
++    render(<CreateKeyModal isOpen onClose={vi.fn()} onAddApiKey={onAddApiKey} />);
++
++    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Production key' } });
++    fireEvent.submit(screen.getByRole('button', { name: 'Add Credential' }).closest('form')!);
++
++    expect(await screen.findByRole('alert')).toHaveTextContent('No secret was issued');
++    expect(screen.queryByText(secret)).not.toBeInTheDocument();
++  });
++
++  it('requires a provider secret for a new BYOK credential', () => {
++    const onAddApiKey = vi.fn().mockResolvedValue(null);
++    render(
++      <CreateKeyModal isOpen onClose={vi.fn()} onAddApiKey={onAddApiKey} defaultProvider="openai" />
++    );
++
++    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'OpenAI production' } });
++    fireEvent.submit(screen.getByRole('button', { name: 'Add Credential' }).closest('form')!);
++
++    expect(onAddApiKey).not.toHaveBeenCalled();
++    expect(
++      screen.getByText('A provider API secret is required for BYOK credentials.')
++    ).toBeInTheDocument();
++  });
++});
+diff --git a/src/services/apiKeyService.test.ts b/src/services/apiKeyService.test.ts
+new file mode 100644
+index 0000000..12b038b
+--- /dev/null
++++ b/src/services/apiKeyService.test.ts
+@@ -0,0 +1,96 @@
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import { apiKeyService } from './apiKeyService';
++import { apiClient } from './apiClient';
++import { env } from '../config/env';
++
++const secret = 'sk-supreme-live-server-issued-once';
++const dto = (overrides: Record<string, unknown> = {}) => ({
++  id: 'key-1',
++  name: 'Production key',
++  provider: 'supremeai',
++  keyPrefix: 'sk-supreme',
++  secretMasked: 'sk-s••••••••once',
++  createdAt: '2026-12-16',
++  lastUsed: 'Never',
++  expiresAt: 1_900_000_000,
++  rateLimitRpm: 120,
++  status: 'active',
++  healthStatus: 'untested',
++  permissions: ['chat:write'],
++  hasSecret: true,
++  ...overrides,
++});
++
++let originalMockMode = false;
++
++beforeEach(() => {
++  originalMockMode = env.isMockEnabled;
++  env.isMockEnabled = false;
++});
++
++afterEach(() => {
++  vi.restoreAllMocks();
++  env.isMockEnabled = originalMockMode;
++});
++
++describe('apiKeyService', () => {
++  it('parses expired Gateway DTOs and drops unexpected secret fields', async () => {
++    vi.spyOn(apiClient, 'get').mockResolvedValue({
++      keys: [dto({ status: 'expired', expiresAt: 1_700_000_000, rawSecret: 'must-not-leak' })],
++    } as never);
++
++    const [key] = await apiKeyService.fetchApiKeys();
++
++    expect(key).toMatchObject({ status: 'expired', expiresAt: 1_700_000_000, hasSecret: true });
++    expect(key).not.toHaveProperty('rawSecret');
++    expect(key).not.toHaveProperty('secret');
++  });
++
++  it('sends creation to the server and returns only its persisted DTO plus one-time secret', async () => {
++    const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ key: dto(), secret } as never);
++    const result = await apiKeyService.createApiKey({
++      name: 'Production key',
++      provider: 'supremeai',
++      rateLimitRpm: 120,
++      permissions: ['chat:write'],
++    });
++
++    expect(post).toHaveBeenCalledWith('/api/api-keys/create', {
++      name: 'Production key',
++      provider: 'supremeai',
++      rateLimitRpm: 120,
++      scopes: ['chat:write'],
++    });
++    const payload = post.mock.calls[0][1] as Record<string, unknown>;
++    expect(payload).not.toHaveProperty('user_id');
++    expect(result).toEqual({ key: expect.objectContaining({ id: 'key-1' }), secret });
++  });
++
++  it('does not accept a managed key without a server-issued one-time secret', async () => {
++    vi.spyOn(apiClient, 'post').mockResolvedValue({ key: dto() } as never);
++
++    await expect(
++      apiKeyService.createApiKey({
++        name: 'Production key',
++        provider: 'supremeai',
++        rateLimitRpm: 120,
++        permissions: ['chat:write'],
++      })
++    ).rejects.toThrow('one-time Gateway key secret');
++  });
++
++  it('refuses to issue keys in mock mode without making a request', async () => {
++    env.isMockEnabled = true;
++    const post = vi.spyOn(apiClient, 'post');
++
++    await expect(
++      apiKeyService.createApiKey({
++        name: 'Production key',
++        provider: 'supremeai',
++        rateLimitRpm: 120,
++        permissions: ['chat:write'],
++      })
++    ).rejects.toThrow('mock mode');
++    expect(post).not.toHaveBeenCalled();
++  });
++});
+diff --git a/src/services/billingService.test.ts b/src/services/billingService.test.ts
+new file mode 100644
+index 0000000..22d0f1c
+--- /dev/null
++++ b/src/services/billingService.test.ts
+@@ -0,0 +1,90 @@
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import { billingService, validateStripeCheckoutUrl } from './billingService';
++import { apiClient } from './apiClient';
++import { env } from '../config/env';
++
++const checkoutUrl = 'https://checkout.stripe.com/c/pay/cs_test_12345';
++let originalMockMode = false;
++
++beforeEach(() => {
++  originalMockMode = env.isMockEnabled;
++  env.isMockEnabled = false;
++});
++
++afterEach(() => {
++  vi.restoreAllMocks();
++  env.isMockEnabled = originalMockMode;
++});
++
++describe('billingService.createTopUp', () => {
++  it('returns only a confirmed pending Stripe checkout and sends the requested amount', async () => {
++    const post = vi.spyOn(apiClient, 'post').mockResolvedValue({
++      status: 'pending',
++      checkout_id: 'cs_test_12345',
++      checkout_url: checkoutUrl,
++    } as never);
++
++    await expect(billingService.createTopUp(25)).resolves.toEqual({
++      status: 'pending',
++      checkoutId: 'cs_test_12345',
++      checkoutUrl,
++      amountUsd: 25,
++    });
++    expect(post).toHaveBeenCalledWith('/api/billing/add-funds?amount=25.00');
++  });
++
++  it('rejects a response that does not explicitly say pending', async () => {
++    vi.spyOn(apiClient, 'post').mockResolvedValue({
++      status: 'paid',
++      checkout_id: 'cs_test_12345',
++      checkout_url: checkoutUrl,
++    } as never);
++
++    await expect(billingService.createTopUp(25)).rejects.toThrow('pending checkout');
++  });
++
++  it('rejects missing and untrusted checkout URLs', async () => {
++    const post = vi.spyOn(apiClient, 'post');
++    post.mockResolvedValueOnce({
++      status: 'pending',
++      checkout_id: 'cs_test_1',
++    } as never);
++    await expect(billingService.createTopUp(25)).rejects.toThrow('checkout URL');
++
++    post.mockResolvedValueOnce({
++      status: 'pending',
++      checkout_id: 'cs_test_2',
++      checkout_url: 'https://attacker.example/pay',
++    } as never);
++    await expect(billingService.createTopUp(25)).rejects.toThrow('untrusted checkout URL');
++  });
++
++  it.each([0, -1, 10_000.01, 1.001, Number.NaN, Number.POSITIVE_INFINITY])(
++    'rejects an invalid top-up amount (%s) before making a request',
++    async (amount) => {
++      const post = vi.spyOn(apiClient, 'post');
++      await expect(billingService.createTopUp(amount)).rejects.toThrow('Top-up amount');
++      expect(post).not.toHaveBeenCalled();
++    }
++  );
++
++  it('refuses checkout in mock mode without making a request', async () => {
++    env.isMockEnabled = true;
++    const post = vi.spyOn(apiClient, 'post');
++
++    await expect(billingService.createTopUp(25)).rejects.toThrow('mock mode');
++    expect(post).not.toHaveBeenCalled();
++  });
++});
++
++describe('validateStripeCheckoutUrl', () => {
++  it.each([
++    'http://checkout.stripe.com/c/pay/session',
++    'https://checkout.stripe.com.attacker.example/c/pay/session',
++    'https://attacker.example@checkout.stripe.com/c/pay/session',
++    'javascript:alert(1)',
++    'not a URL',
++  ])('rejects unsafe URL %s', (value) => {
++    expect(() => validateStripeCheckoutUrl(value)).toThrow();
++  });
++});
+diff --git a/src/stores/useCustomerStore.billing.test.ts b/src/stores/useCustomerStore.billing.test.ts
+new file mode 100644
+index 0000000..70c1e81
+--- /dev/null
++++ b/src/stores/useCustomerStore.billing.test.ts
+@@ -0,0 +1,56 @@
++import { afterEach, describe, expect, it, vi } from 'vitest';
++import { billingService, type TopUpCheckout } from '../services/billingService';
++import { useCustomerStore } from './useCustomerStore';
++
++const checkout: TopUpCheckout = {
++  status: 'pending',
++  checkoutId: 'cs_test_12345',
++  checkoutUrl: 'https://checkout.stripe.com/c/pay/cs_test_12345',
++  amountUsd: 25,
++};
++
++afterEach(() => vi.restoreAllMocks());
++
++describe('useCustomerStore top-ups', () => {
++  it('returns pending checkout without creating invoices or local entitlements', async () => {
++    const before = useCustomerStore.getState();
++    const originalSettings = before.userSettings;
++    const originalInvoices = before.invoices;
++    const settings = { ...originalSettings, monthlyTokensLimit: 321_000, monthlyTokensUsed: 17 };
++    const invoices = [...originalInvoices];
++    useCustomerStore.setState({ userSettings: settings, invoices });
++    vi.spyOn(billingService, 'createTopUp').mockResolvedValue(checkout);
++
++    try {
++      await expect(useCustomerStore.getState().topUpTokens(1_500_000, 25)).resolves.toEqual(
++        checkout
++      );
++      expect(useCustomerStore.getState().userSettings).toEqual(settings);
++      expect(useCustomerStore.getState().invoices).toEqual(invoices);
++      expect(billingService.createTopUp).toHaveBeenCalledWith(25);
++    } finally {
++      useCustomerStore.setState({ userSettings: originalSettings, invoices: originalInvoices });
++    }
++  });
++
++  it('returns null when the server refuses checkout and leaves credits unchanged', async () => {
++    const before = useCustomerStore.getState();
++    const originalSettings = before.userSettings;
++    const originalInvoices = before.invoices;
++    const settings = { ...originalSettings, monthlyTokensLimit: 654_000 };
++    const invoices = [...originalInvoices];
++    useCustomerStore.setState({ userSettings: settings, invoices });
++    vi.spyOn(console, 'error').mockImplementation(() => {});
++    vi.spyOn(billingService, 'createTopUp').mockRejectedValue(
++      new Error('Payment checkout is not configured')
++    );
++
++    try {
++      await expect(useCustomerStore.getState().topUpTokens(1_000_000, 10)).resolves.toBeNull();
++      expect(useCustomerStore.getState().userSettings).toEqual(settings);
++      expect(useCustomerStore.getState().invoices).toEqual(invoices);
++    } finally {
++      useCustomerStore.setState({ userSettings: originalSettings, invoices: originalInvoices });
++    }
++  });
++});

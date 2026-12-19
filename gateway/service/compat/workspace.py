@@ -23,13 +23,41 @@ Owned here, re-exported by the facade: _not_on_this_service.
 
 from __future__ import annotations
 
+import hashlib
+import time
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Request
 
+from .. import user_store_security as _user_store_security
+from ..keygen import generate_key, verify_key
 from .seam import fc as _fc
 
 router = APIRouter()
+
+
+def _require_knowledge_uid(request: Request) -> str:
+    """Resolve the owner for knowledge routes, including least-privilege read keys."""
+    token = request.headers.get("authorization", "").strip()
+    token = token[7:].strip() if token.lower().startswith("bearer ") else ""
+    token = token or request.headers.get("x-supremeai-key", "").strip()
+    claims = verify_key(token, check_server_state=False) if token else None
+    if claims and claims.get("client") == "api-key":
+        try:
+            from ..auth_verification import _verify_client_auth
+        except ImportError:  # pragma: no cover - flat deploy layout
+            from service.auth_verification import _verify_client_auth  # type: ignore[no-redef]
+        if not _verify_client_auth(request):
+            raise HTTPException(status_code=401, detail="Unauthorized")
+        key_record = getattr(request.state, "api_key_auth", None)
+        if not isinstance(key_record, dict):
+            raise HTTPException(status_code=401, detail="API key owner is unavailable.")
+        user_id = key_record.get("user_id")
+        if not isinstance(user_id, str) or not user_id:
+            raise HTTPException(status_code=401, detail="API key owner is unavailable.")
+        return user_id
+    return _fc._require_uid(request)
 
 
 def _not_on_this_service(feature: str) -> HTTPException:
@@ -39,13 +67,13 @@ def _not_on_this_service(feature: str) -> HTTPException:
 
 @router.get("/api/user/knowledge")
 async def fe_knowledge_list(request: Request):
-    uid = _fc._require_uid(request)
+    uid = _require_knowledge_uid(request)
     return {"documents": _fc._user_store_call(_fc.storage.list_user_store, "user_knowledge", uid)}
 
 
 @router.post("/api/user/knowledge")
 async def fe_knowledge_add(request: Request):
-    uid = _fc._require_uid(request)
+    uid = _require_knowledge_uid(request)
     body = await request.json()
     did = f"d_{uuid.uuid4().hex[:8]}"
     rec = {**body, "id": did, "created": _fc._now()}
@@ -55,7 +83,7 @@ async def fe_knowledge_add(request: Request):
 
 @router.delete("/api/user/knowledge/{did}")
 async def fe_knowledge_delete(did: str, request: Request):
-    uid = _fc._require_uid(request)
+    uid = _require_knowledge_uid(request)
     _fc._user_store_call(_fc.storage.delete_user_store_record, "user_knowledge", uid, did)
     return {"status": "ok"}
 
@@ -123,20 +151,257 @@ async def fe_webhook_test(wid: str, request: Request):
 
 
 # ---- api keys ----
+_API_KEY_SCOPES = frozenset({"chat:write", "models:read", "knowledge:read", "agents:invoke"})
+_API_KEY_TTL_SECONDS = 90 * 24 * 60 * 60
+
+
+def _mask_api_secret(secret: str) -> str:
+    """Show a bounded hint only; never serialize a stored provider/API secret."""
+    if len(secret) < 12:
+        return "••••••••"
+    return f"{secret[:4]}••••••••{secret[-4:]}"
+
+
+def _api_key_public_record(uid: str, record: dict) -> dict:
+    """Migrate legacy plaintext once, then return only the allowlisted DTO."""
+    record = dict(record)
+    record_id = str(record.get("id") or "")
+    legacy_secret = record.pop("secret", None)
+    if isinstance(legacy_secret, str) and legacy_secret:
+        ciphertext = _fc._user_store_call(_user_store_security.encrypt_user_secret, legacy_secret)
+        record["secret_ciphertext"] = ciphertext
+        record["secretMasked"] = _mask_api_secret(legacy_secret)
+        _fc._user_store_call(
+            _user_store_security.update_user_store_record,
+            "user_api_keys",
+            uid,
+            record_id,
+            record,
+        )
+
+    scopes = record.get("scopes") or record.get("permissions") or []
+    if not isinstance(scopes, list):
+        scopes = []
+    created = record.get("createdAt") or record.get("created_at") or record.get("created") or ""
+    if isinstance(created, (int, float)):
+        created = datetime.fromtimestamp(created, tz=timezone.utc).date().isoformat()
+    expires_at = record.get("expires_at")
+    return {
+        "id": record_id,
+        "name": str(record.get("name") or "Unnamed key"),
+        "provider": str(record.get("provider") or "supremeai"),
+        "keyPrefix": str(record.get("keyPrefix") or record.get("key_prefix") or ""),
+        "secretMasked": str(record.get("secretMasked") or record.get("key_masked") or "••••••••"),
+        "createdAt": str(created),
+        "lastUsed": str(record.get("lastUsed") or "Never"),
+        "expiresAt": float(expires_at) if isinstance(expires_at, (int, float)) else None,
+        "rateLimitRpm": int(record.get("rateLimitRpm") or 120),
+        "status": (
+            "revoked"
+            if record.get("status") == "revoked"
+            else "expired"
+            if isinstance(expires_at, (int, float)) and expires_at <= time.time()
+            else "active"
+        ),
+        "healthStatus": str(record.get("healthStatus") or "untested"),
+        "lastChecked": str(record.get("lastChecked") or ""),
+        "permissions": [scope for scope in scopes if isinstance(scope, str)],
+        "hasSecret": bool(record.get("secret_ciphertext") or record.get("token_hash")),
+    }
+
+
+def _validated_api_key_fields(body: dict, *, existing: dict | None = None) -> tuple[str, int, list[str]]:
+    name = str(body.get("name", (existing or {}).get("name", ""))).strip()
+    if not name or len(name) > 100:
+        raise HTTPException(status_code=422, detail="Key name must be between 1 and 100 characters.")
+    try:
+        rate_limit = int(body.get("rateLimitRpm", (existing or {}).get("rateLimitRpm", 120)))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=422, detail="Invalid key rate limit.") from None
+    if isinstance(body.get("rateLimitRpm"), bool) or not 1 <= rate_limit <= 60000:
+        raise HTTPException(status_code=422, detail="Key rate limit must be between 1 and 60000 RPM.")
+    scopes = body.get("scopes", body.get("permissions", (existing or {}).get("scopes", ["chat:write", "models:read"])))
+    if not isinstance(scopes, list) or not all(isinstance(scope, str) and scope in _API_KEY_SCOPES for scope in scopes):
+        raise HTTPException(status_code=422, detail="One or more API key scopes are invalid.")
+    return name, rate_limit, list(dict.fromkeys(scopes))
+
+
 @router.get("/api/api-keys")
 async def fe_apikeys_list(request: Request):
     uid = _fc._require_uid(request)
-    return {"keys": _fc._user_store_call(_fc.storage.list_user_store, "user_api_keys", uid)}
+    records = _fc._user_store_call(_fc.storage.list_user_store, "user_api_keys", uid)
+    return {"keys": [_api_key_public_record(uid, record) for record in records]}
 
 
 @router.post("/api/api-keys/create")
 async def fe_apikey_create(request: Request):
     uid = _fc._require_uid(request)
-    body = await request.json()
-    kid = f"k_{uuid.uuid4().hex[:8]}"
-    rec = {**body, "id": kid, "key": f"sk-{uuid.uuid4().hex}", "created": _fc._now()}
-    _fc._user_store_call(_fc.storage.save_user_store_record, "user_api_keys", uid, kid, rec)
-    return {"key": rec}
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid API key request body.") from None
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="Invalid API key request body.")
+
+    name, rate_limit, scopes = _validated_api_key_fields(body)
+    provider = str(body.get("provider") or "supremeai").strip().lower()
+    if not provider or len(provider) > 64:
+        raise HTTPException(status_code=422, detail="Invalid provider.")
+    raw_secret = body.get("secret", body.get("rawSecret"))
+    raw_secret = raw_secret.strip() if isinstance(raw_secret, str) else ""
+    if raw_secret and len(raw_secret) < 8:
+        raise HTTPException(status_code=422, detail="Provider secret must contain at least 8 characters.")
+
+    now = datetime.now(timezone.utc)
+    created_at = now.timestamp()
+    one_time_secret: str | None = None
+    if raw_secret:
+        encrypted_secret = _fc._user_store_call(_user_store_security.encrypt_user_secret, raw_secret)
+        key_id = f"k_{uuid.uuid4().hex}"
+        record = {
+            "id": key_id,
+            "name": name,
+            "provider": provider,
+            "keyPrefix": raw_secret[:8],
+            "secretMasked": _mask_api_secret(raw_secret),
+            "secret_ciphertext": encrypted_secret,
+            "rateLimitRpm": rate_limit,
+            "scopes": scopes,
+            "status": "active",
+            "createdAt": now.isoformat(),
+            "created_at": created_at,
+            "lastUsed": "Never",
+        }
+    elif provider == "supremeai":
+        try:
+            one_time_secret = generate_key(
+                client_name="api-key",
+                quota="standard",
+                ttl_seconds=_API_KEY_TTL_SECONDS,
+            )
+            claims = verify_key(one_time_secret, check_server_state=False)
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail="API key issuance is temporarily unavailable.") from exc
+        if not claims or not claims.get("exp"):
+            raise HTTPException(status_code=503, detail="API key issuance is temporarily unavailable.")
+        key_id = f"k_{claims['entropy']}"
+        record = {
+            "id": key_id,
+            "name": name,
+            "provider": provider,
+            "keyPrefix": one_time_secret[:14],
+            "secretMasked": _mask_api_secret(one_time_secret),
+            "token_hash": hashlib.sha256(one_time_secret.encode("utf-8")).hexdigest(),
+            "expires_at": float(claims["exp"]),
+            "rateLimitRpm": rate_limit,
+            "scopes": scopes,
+            "status": "active",
+            "createdAt": now.isoformat(),
+            "created_at": created_at,
+            "lastUsed": "Never",
+        }
+    else:
+        raise HTTPException(status_code=422, detail="A provider secret is required for BYOK credentials.")
+
+    saved = _fc._user_store_call(
+        _fc.storage.save_user_store_record,
+        "user_api_keys",
+        uid,
+        key_id,
+        record,
+    )
+    return {"key": _api_key_public_record(uid, saved), "secret": one_time_secret}
+
+
+@router.patch("/api/api-keys/{key_id}")
+async def fe_apikey_update(key_id: str, request: Request):
+    uid = _fc._require_uid(request)
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid API key update body.") from None
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="Invalid API key update body.")
+    record = _fc._user_store_call(_fc.storage.get_user_store_record, "user_api_keys", uid, key_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="API key not found.")
+    if record.get("status") == "revoked":
+        raise HTTPException(status_code=409, detail="A revoked API key cannot be updated.")
+
+    name, rate_limit, scopes = _validated_api_key_fields(body, existing=record)
+    provider = str(body.get("provider", record.get("provider") or "supremeai")).strip().lower()
+    updated = {**record, "name": name, "provider": provider, "rateLimitRpm": rate_limit, "scopes": scopes}
+    new_secret = body.get("secret", body.get("rawSecret"))
+    if new_secret is not None:
+        if not isinstance(new_secret, str) or len(new_secret.strip()) < 8:
+            raise HTTPException(status_code=422, detail="Provider secret must contain at least 8 characters.")
+        if record.get("token_hash"):
+            raise HTTPException(status_code=422, detail="Generated Gateway keys must be rotated by creating a new key.")
+        new_secret = new_secret.strip()
+        updated["secret_ciphertext"] = _fc._user_store_call(_user_store_security.encrypt_user_secret, new_secret)
+        updated["secretMasked"] = _mask_api_secret(new_secret)
+        updated["keyPrefix"] = new_secret[:8]
+    elif provider != str(record.get("provider") or "supremeai"):
+        raise HTTPException(status_code=422, detail="Changing provider requires a new provider secret.")
+
+    saved = _fc._user_store_call(
+        _user_store_security.update_user_store_record,
+        "user_api_keys",
+        uid,
+        key_id,
+        updated,
+    )
+    if saved is None:
+        raise HTTPException(status_code=404, detail="API key not found.")
+    return {"success": True, "key": _api_key_public_record(uid, saved)}
+
+
+@router.post("/api/api-keys/{key_id}/revoke")
+async def fe_apikey_revoke(key_id: str, request: Request):
+    uid = _fc._require_uid(request)
+    record = _fc._user_store_call(_fc.storage.get_user_store_record, "user_api_keys", uid, key_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="API key not found.")
+    if record.get("status") != "revoked":
+        record["status"] = "revoked"
+        record["revoked_at"] = datetime.now(timezone.utc).timestamp()
+        saved = _fc._user_store_call(
+            _user_store_security.update_user_store_record,
+            "user_api_keys",
+            uid,
+            key_id,
+            record,
+        )
+        if saved is None:
+            raise HTTPException(status_code=404, detail="API key not found.")
+    else:
+        saved = record
+    return {"success": True, "key": _api_key_public_record(uid, saved)}
+
+
+@router.delete("/api/api-keys/{key_id}")
+async def fe_apikey_delete(key_id: str, request: Request):
+    uid = _fc._require_uid(request)
+    deleted = _fc._user_store_call(
+        _fc.storage.delete_user_store_record,
+        "user_api_keys",
+        uid,
+        key_id,
+    )
+    if not deleted:
+        raise HTTPException(status_code=404, detail="API key not found.")
+    return {"success": True, "deletedId": key_id}
+
+
+@router.post("/api/api-keys/{key_id}/probe")
+async def fe_apikey_probe(key_id: str, request: Request):
+    uid = _fc._require_uid(request)
+    record = _fc._user_store_call(_fc.storage.get_user_store_record, "user_api_keys", uid, key_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="API key not found.")
+    if record.get("status") == "revoked":
+        raise HTTPException(status_code=409, detail="A revoked API key cannot be probed.")
+    raise HTTPException(status_code=501, detail="Provider connectivity probes are not implemented.")
 
 
 # ---- billing ----
