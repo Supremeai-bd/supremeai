@@ -731,6 +731,7 @@ jobs:
     outputs:
       is_rank_1: ${{ steps.check.outputs.is_rank_1 }}
     permissions:
+      actions: read
       pull-requests: read
     steps:
       - name: Check if this PR is active Rank-1 (lowest non-failing open PR)
@@ -738,12 +739,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          CURRENT_RUN_ID: ${{ github.run_id }}
+          CURRENT_BRANCH: ${{ github.head_ref }}
         run: |
+          OTHER_ACTIVE=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "PR CI" --status in_progress \
+            --json databaseId,headBranch \
+            --jq "[.[] | select(.databaseId != ${CURRENT_RUN_ID}) | select(.headBranch != \"${CURRENT_BRANCH}\")] | .[0].headBranch // empty")
+          if [ -n "$OTHER_ACTIVE" ]; then
+            echo "is_rank_1=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::PR #$PR_NUMBER held — another PR CI run ($OTHER_ACTIVE) is currently in progress."
+            exit 1
+          fi
           # বাংলা মন্তব্য: ওপেন থাকা non-draft PR-গুলোর মধ্যে সবচেয়ে ছোট নম্বরের
           # নন-ফেইলিং PR-টিই Rank-1; সেটি ফেইল করলে পরবর্তী PR স্বয়ংক্রিয়ভাবে Rank-1 হয়।
           ACTIVE_RANK_1=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open \
             --json number,isDraft,statusCheckRollup \
-            --jq '[.[] | select(.isDraft == false) | select(([.statusCheckRollup[]? | select(.conclusion == "FAILURE" or .conclusion == "ERROR")] | length) == 0)] | sort_by(.number) | .[0].number // empty')
+            --jq '[.[] | select(.isDraft == false) | select(([.statusCheckRollup[]? | select(.name != "Dynamic Rank-1 Gate") | select(.conclusion == "FAILURE" or .conclusion == "ERROR")] | length) == 0)] | sort_by(.number) | .[0].number // empty')
           echo "Active Rank-1 PR: ${ACTIVE_RANK_1:-none} (current: #$PR_NUMBER)"
           if [ "$ACTIVE_RANK_1" = "$PR_NUMBER" ]; then
             echo "is_rank_1=true" >> "$GITHUB_OUTPUT"
@@ -838,9 +849,12 @@ jobs:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || github.token }}
           CURRENT_PR: ${{ github.event.pull_request.number }}
         run: |
+          if [ "${{ needs.auto-merge.result }}" = "success" ]; then
+            sleep 8
+          fi
           NEXT_JSON=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open \
             --json number,isDraft,headRefName,statusCheckRollup \
-            --jq "[.[] | select(.number != ${CURRENT_PR}) | select(.isDraft == false) | select(([.statusCheckRollup[]? | select(.conclusion == \"FAILURE\" or .conclusion == \"ERROR\")] | length) == 0)] | sort_by(.number) | .[0] // empty")
+            --jq "[.[] | select(.number != ${CURRENT_PR}) | select(.isDraft == false) | select(([.statusCheckRollup[]? | select(.name != \"Dynamic Rank-1 Gate\") | select(.conclusion == \"FAILURE\" or .conclusion == \"ERROR\")] | length) == 0)] | sort_by(.number) | .[0] // empty")
           if [ -z "$NEXT_JSON" ]; then
             echo "No other eligible open PR found."
             exit 0
