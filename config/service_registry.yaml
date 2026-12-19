@@ -10,6 +10,22 @@
 #   1. Canonical service ID env vars strictly use `RENDER_*_SERVICE_ID`.
 #   2. Legacy `RENDER_*_SVC_ID` aliases are compatibility-only.
 #   3. No secret values are ever stored here — only variable names and contracts.
+#
+# 3+3 Blue-Green Pair Mapping (6 Render free workspaces, 1 service per workspace):
+#   1. API (`ACTIVE_API_BACKEND`):
+#      - Slot A: `api` (`supremeai-api`, `RENDER_API_KEY_5`)
+#      - Slot B: `core` (`supremeai-primary-node`, `RENDER_API_KEY_1`)
+#      - Shared contract: `gateway/Dockerfile` (`/healthz`, `/readyz`)
+#   2. Worker (`ACTIVE_WORKER_BACKEND`):
+#      - Slot A: `worker` (`supremeai-worker-node`, `RENDER_API_KEY_2`)
+#      - Slot B: `scraper` (`supremeai-scraper-node`, `RENDER_API_KEY_3`)
+#      - Shared contract: `core/Dockerfile` + `uvicorn worker:app` (`/health`)
+#   3. MCP (`ACTIVE_MCP_BACKEND`):
+#      - Slot A: `mcp` (`supremeai-mcp-tower-live`, `RENDER_API_KEY_PAYKARI`)
+#      - Slot B: `supremeai-mcp-tower` (`RENDER_API_KEY_4`, `RENDER_MCP_BACKUP_URL`)
+#      - Shared contract: `infrastructure/mcp-control-plane/Dockerfile` (`/health`)
+#   - Reserve / Dedicated 7th account: `brain` (`supremeai-tiny-brain`, `RENDER_API_KEY_6`).
+#   - Rollout controller: `scripts/ci/blue_green_rollout.py` + `infrastructure/edge-gateway/src/blueGreenCron.ts`
 # ============================================================================
 schema_version: 1
 unknown_policy: conservative-backend
