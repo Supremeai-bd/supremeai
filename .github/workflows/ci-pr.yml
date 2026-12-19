@@ -27,8 +27,8 @@ on:
 permissions: {}
 
 concurrency:
-  group: ci-pr-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: ci-pr-serial-lane
+  cancel-in-progress: false
 
 jobs:
   # ── Plan A1: blocking quick preflight (৩০–৬০সে লক্ষ্য) — সস্তা ব্যর্থতা দ্রুত ধরে,
