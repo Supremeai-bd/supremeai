@@ -7,7 +7,9 @@ resource owned by account A it verifies:
     1. No token            -> 401/403 (unauthenticated denied)
     2. Account A token     -> 2xx    (ownership sanity check)
     3. Account B token     -> 401/403/404 (cross-account denied)
-Any 2xx response for account B on A's resource is an IDOR finding (exit code 2).
+Any 2xx response without a token or for account B is a confirmed access-control finding
+(exit code 2). Unexpected statuses, network errors, or failed owner sanity checks are
+inconclusive and can never produce a clean/pass verdict.
 
 Configuration — all dynamic via environment (zero hardcoding):
     IDOR_BASE_URL          (or DAST_BASE_URL)  e.g. https://staging.supremeai.app
@@ -20,7 +22,7 @@ Configuration — all dynamic via environment (zero hardcoding):
 Usage:
     python scripts/security/idor_runtime_matrix.py
 Output: JSON report under reports/idor_matrix_<timestamp>.json + console table.
-Exit codes: 0 clean · 1 environment/config error · 2 IDOR findings.
+Exit codes: 0 complete with no confirmed findings · 1 not assessed/partial/failed · 2 confirmed access-control findings.
 
 stdlib-only on purpose (runs in CI runners and lambdas without extra deps).
 """
@@ -28,6 +30,7 @@ stdlib-only on purpose (runs in CI runners and lambdas without extra deps).
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 import time
@@ -98,6 +101,8 @@ def _login(base: str, email: str, password: str, timeout: float) -> str:
 
 
 def _classify(status: int) -> str:
+    if isinstance(status, bool) or not isinstance(status, int):
+        return "ERROR"
     if 200 <= status < 300:
         return "ALLOW"
     if status in {401, 403, 404}:
@@ -105,6 +110,202 @@ def _classify(status: int) -> str:
     if status == -1:
         return "ERROR"
     return f"OTHER({status})"
+
+
+def _evaluate_resource(
+    method: str, path: str, anon_status: int, owner_status: int, other_status: int
+) -> tuple[dict, list[dict], list[dict]]:
+    """Evaluate one matrix row without treating unrecognized outcomes as denial."""
+    outcomes = {
+        "no_token_outcome": _classify(anon_status),
+        "owner_a_outcome": _classify(owner_status),
+        "cross_account_b_outcome": _classify(other_status),
+    }
+    row = {
+        "method": method,
+        "path": path,
+        "no_token": anon_status,
+        "owner_a": owner_status,
+        "cross_account_b": other_status,
+        **outcomes,
+    }
+    findings: list[dict] = []
+    inconclusive: list[dict] = []
+
+    # বাংলা: 2xx unauthenticated/অন্য-tenant access নিশ্চিত finding; 5xx/timeout কখনো DENY নয়।
+    if outcomes["no_token_outcome"] == "ALLOW":
+        findings.append(
+            {
+                "severity": "critical",
+                "title": "Unauthenticated access to protected resource",
+                "method": method,
+                "path": path,
+                "observed_status": anon_status,
+            }
+        )
+    elif outcomes["no_token_outcome"] != "DENY":
+        inconclusive.append(
+            {
+                "check": "unauthenticated_denied",
+                "method": method,
+                "path": path,
+                "observed_status": anon_status,
+                "outcome": outcomes["no_token_outcome"],
+            }
+        )
+
+    if outcomes["owner_a_outcome"] != "ALLOW":
+        inconclusive.append(
+            {
+                "check": "owner_allowed",
+                "method": method,
+                "path": path,
+                "observed_status": owner_status,
+                "outcome": outcomes["owner_a_outcome"],
+            }
+        )
+
+    if outcomes["cross_account_b_outcome"] == "ALLOW":
+        findings.append(
+            {
+                "severity": "critical",
+                "title": "Broken Access Control / IDOR",
+                "method": method,
+                "path": path,
+                "cross_account_b_status": other_status,
+            }
+        )
+    elif outcomes["cross_account_b_outcome"] != "DENY":
+        inconclusive.append(
+            {
+                "check": "cross_account_denied",
+                "method": method,
+                "path": path,
+                "observed_status": other_status,
+                "outcome": outcomes["cross_account_b_outcome"],
+            }
+        )
+
+    row["assessment_complete"] = not inconclusive
+    row["verdict"] = (
+        "finding" if findings else ("inconclusive" if inconclusive else "ok")
+    )
+    return row, findings, inconclusive
+
+
+def _verified(
+    rows: list[dict], outcome_key: str, success: str, violation: str
+) -> bool | None:
+    """Return None when evidence is insufficient; never infer verification from an error."""
+    if not rows:
+        return None
+    outcomes = [row[outcome_key] for row in rows]
+    if any(outcome == violation for outcome in outcomes):
+        return False
+    if any(outcome != success for outcome in outcomes):
+        return None
+    return True
+
+
+def _assessment_status(rows: list[dict]) -> str:
+    if not rows:
+        return "not_assessed"
+    if all(row["assessment_complete"] for row in rows):
+        return "complete"
+    outcomes = (
+        row[key]
+        for row in rows
+        for key in ("no_token_outcome", "owner_a_outcome", "cross_account_b_outcome")
+    )
+    if any(outcome in {"ALLOW", "DENY"} for outcome in outcomes):
+        return "partial"
+    return "failed"
+
+
+def _build_report(
+    assessment_status: str,
+    rows: list[dict],
+    findings: list[dict],
+    inconclusive: list[dict],
+    errors: list[str],
+) -> dict:
+    return {
+        "tool": "supremeai-idor-matrix",
+        "timestamp": datetime.now(UTC).isoformat(),
+        "assessment_status": assessment_status,
+        "verified": {
+            "unauthenticated_denied": _verified(
+                rows, "no_token_outcome", "DENY", "ALLOW"
+            ),
+            "owner_allowed": _verified(rows, "owner_a_outcome", "ALLOW", "DENY"),
+            "cross_account_denied": _verified(
+                rows, "cross_account_b_outcome", "DENY", "ALLOW"
+            ),
+        },
+        "findings": findings,
+        "inconclusive": inconclusive,
+        "errors": errors,
+        "rows": rows,
+    }
+
+
+def _write_report(report: dict) -> str:
+    os.makedirs("reports", exist_ok=True)
+    out = f"reports/idor_matrix_{int(time.time())}.json"
+    with open(out, "w", encoding="utf-8") as fh:
+        json.dump(report, fh, indent=2, ensure_ascii=False)
+    print(f"Report written: {out}")
+
+    summary_path = _env("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        with open(summary_path, "a", encoding="utf-8") as summary:
+            summary.write(
+                "### IDOR access-control matrix\n\n"
+                f"**Assessment status:** `{report['assessment_status']}`\n\n"
+                f"- Confirmed findings: {len(report['findings'])}\n"
+                f"- Inconclusive checks: {len(report['inconclusive'])}\n"
+                f"- Errors: {len(report['errors'])}\n"
+            )
+    return out
+
+
+def _parse_resources(raw: str) -> tuple[list[tuple[str, str]], bool]:
+    resources: list[tuple[str, str]] = []
+    invalid = False
+    allowed_methods = {"GET", "POST", "PUT", "PATCH", "DELETE"}
+    for item in raw.split(","):
+        parts = item.strip().split(maxsplit=1)
+        if len(parts) != 2 or parts[0].upper() not in allowed_methods:
+            invalid = True
+            continue
+        method, path = parts[0].upper(), parts[1]
+        try:
+            parsed = urllib.parse.urlsplit(path)
+        except ValueError:
+            invalid = True
+            continue
+        if (
+            not path.startswith("/")
+            or path.startswith("//")
+            or parsed.scheme
+            or parsed.netloc
+            or parsed.fragment
+            or "\\" in path
+            or any(char in path for char in "\r\n")
+        ):
+            invalid = True
+            continue
+        resources.append((method, path))
+    return resources, invalid or not resources
+
+
+def _write_unassessed(errors: list[str]) -> int:
+    report = _build_report("not_assessed", [], [], [], errors)
+    _write_report(report)
+    print("NOT_ASSESSED: no matrix requests were made.", file=sys.stderr)
+    return 1
+
+
 def main() -> int:
     base = _env("IDOR_BASE_URL", "DAST_BASE_URL")
     email_a = _env("IDOR_USER_A_EMAIL")
@@ -112,7 +313,12 @@ def main() -> int:
     email_b = _env("IDOR_USER_B_EMAIL")
     pass_b = _env("IDOR_USER_B_PASSWORD")
     resources_raw = _env("IDOR_RESOURCES")
-    timeout = float(_env("IDOR_TIMEOUT", default="15") or "15")
+    try:
+        timeout = float(_env("IDOR_TIMEOUT", default="15") or "15")
+    except ValueError:
+        return _write_unassessed(["invalid IDOR_TIMEOUT"])
+    if not math.isfinite(timeout) or timeout <= 0:
+        return _write_unassessed(["IDOR_TIMEOUT must be finite and positive"])
 
     missing = []
     if not base:
@@ -124,100 +330,73 @@ def main() -> int:
     if not resources_raw:
         missing.append("IDOR_RESOURCES")
     if missing:
-        print("ERROR: missing env vars:", ", ".join(missing), file=sys.stderr)
-        return 1
+        return _write_unassessed(
+            ["missing required configuration: " + ", ".join(missing)]
+        )
 
-    resources = []
-    for item in resources_raw.split(","):
-        parts = item.strip().split(" ", 1)
-        if len(parts) == 2 and parts[0].upper() in {"GET", "POST", "PUT", "PATCH", "DELETE"}:
-            resources.append((parts[0].upper(), parts[1]))
+    resources, invalid_resources = _parse_resources(resources_raw)
+    if invalid_resources:
+        return _write_unassessed(["IDOR_RESOURCES contains invalid or empty entries"])
 
-    print(f"[*] Target: {base}")
-    print(f"[*] Account A (owner): {email_a}")
-    print(f"[*] Account B (attacker): {email_b}")
+    print("[*] Target and two test accounts configured.")
     print(f"[*] Resources under test: {len(resources)}")
 
-    token_a = _login(base, email_a, pass_a, timeout)
-    token_b = _login(base, email_b, pass_b, timeout)
-    print("[+] Both accounts authenticated.")
+    try:
+        token_a = _login(base, email_a, pass_a, timeout)
+        token_b = _login(base, email_b, pass_b, timeout)
+    except Exception as exc:
+        report = _build_report(
+            "failed",
+            [],
+            [],
+            [],
+            [f"account authentication failed ({type(exc).__name__})"],
+        )
+        _write_report(report)
+        print("FAILED: test-account authentication did not complete.", file=sys.stderr)
+        return 1
+    print("[+] Both test accounts authenticated.")
 
     findings: list[dict] = []
+    inconclusive: list[dict] = []
     rows: list[dict] = []
     for method, path in resources:
         anon_status, _ = _request(base, method, path, token=None, timeout=timeout)
-        a_status, _ = _request(base, method, path, token=token_a, timeout=timeout)
-        b_status, b_body = _request(base, method, path, token=token_b, timeout=timeout)
-
-        owner_ok = _classify(a_status) == "ALLOW"
-        idor = _classify(b_status) == "ALLOW"
-
-        rows.append(
-            {
-                "method": method,
-                "path": path,
-                "no_token": anon_status,
-                "owner_a": a_status,
-                "cross_account_b": b_status,
-                "verdict": "IDOR" if idor else ("leak" if not owner_ok else "ok"),
-            }
+        owner_status, _ = _request(base, method, path, token=token_a, timeout=timeout)
+        other_status, _ = _request(base, method, path, token=token_b, timeout=timeout)
+        row, row_findings, row_inconclusive = _evaluate_resource(
+            method, path, anon_status, owner_status, other_status
         )
-        if idor:
-            findings.append(
-                {
-                    "severity": "critical",
-                    "title": "Broken Access Control / IDOR",
-                    "method": method,
-                    "path": path,
-                    "cross_account_b_status": b_status,
-                    "detail": f"Account B received {b_status} for A-owned resource "
-                    f"{method} {path}; expected 401/403/404.",
-                    "response_sample": str(b_body)[:300],
-                }
-            )
-        elif not owner_ok:
-            findings.append(
-                {
-                    "severity": "info",
-                    "title": "Owner sanity check failed (resource not A-owned or error)",
-                    "method": method,
-                    "path": path,
-                    "status": a_status,
-                }
-            )
+        rows.append(row)
+        findings.extend(row_findings)
+        inconclusive.extend(row_inconclusive)
 
-    print("\n" + "=" * 74)
-    print(f"{'METHOD':<8} {'PATH':<46} {'anon':<6} {'A':<6} {'B':<6} verdict")
-    print("=" * 74)
-    for r in rows:
+    print("\n" + "=" * 62)
+    print(f"{'METHOD':<8} {'anon':<8} {'A':<8} {'B':<8} verdict")
+    print("=" * 62)
+    for row in rows:
         print(
-            f"{r['method']:<8} {r['path']:<46} "
-            f"{r['no_token']:<6} {r['owner_a']:<6} {r['cross_account_b']:<6} {r['verdict']}"
+            f"{row['method']:<8} {row['no_token']:<8} {row['owner_a']:<8} "
+            f"{row['cross_account_b']:<8} {row['verdict']}"
         )
-    print("=" * 74)
+    print("=" * 62)
 
-    report = {
-        "tool": "supremeai-idor-matrix",
-        "timestamp": datetime.now(UTC).isoformat(),
-        "base_url": base,
-        "verified": {
-            "unauthenticated_denied": True,
-            "owner_allowed": True,
-            "cross_account_denied": not findings,
-        },
-        "findings": findings,
-        "rows": rows,
-    }
-    os.makedirs("reports", exist_ok=True)
-    out = f"reports/idor_matrix_{int(time.time())}.json"
-    with open(out, "w", encoding="utf-8") as fh:
-        json.dump(report, fh, indent=2, ensure_ascii=False)
-    print(f"\nReport written: {out}")
-
+    status = _assessment_status(rows)
+    report = _build_report(status, rows, findings, inconclusive, [])
+    _write_report(report)
     if findings:
-        print(f"\n[!] FAIL: {len(findings)} access-control finding(s) - deploy blocked.", file=sys.stderr)
+        print(
+            f"\n[!] COMPLETE/INCOMPLETE WITH {len(findings)} CONFIRMED FINDING(S).",
+            file=sys.stderr,
+        )
         return 2
-    print("\n[+] PASS: no cross-account access detected.")
+    if status != "complete":
+        print(
+            f"\n[!] {status.upper()}: results are not a clean assessment.",
+            file=sys.stderr,
+        )
+        return 1
+    print("\n[+] COMPLETE: all unauthenticated/owner/cross-account checks verified.")
     return 0
 
 
