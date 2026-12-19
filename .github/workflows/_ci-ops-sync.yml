@@ -216,7 +216,24 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/enforce-lf
+      # বাংলা (রিভিউ-ফিক্স, deploy-race): এই জবটি একই push-এ চালু হওয়া
+      # unified-pipeline-এর cd-deploy chain-এর সমান্তরালে দৌড়ায় — deploy এখনো
+      # Render-এ রেকর্ড না হওয়া অবস্থায় পুরনো live_sha দেখে ভুল "missed" ভারডিক্টে
+      # অপ্রয়োজনীয় force-redeploy ডিসপ্যাচ করত। এখন ওই SHA-র পাইপলাইন
+      # চলমান/কিউড থাকলে এই রান reconciliation বাদ দেয় (পরের পুশ/nightly-তে হবে)।
+      - name: Detect in-flight deploy pipeline for this SHA
+        id: inflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ACTIVE=$(gh run list --repo "$GITHUB_REPOSITORY" \
+            --workflow unified-pipeline.yml --commit "$GITHUB_SHA" \
+            --json status --jq '[.[] | select(.status == "in_progress" or .status == "queued" or .status == "pending")] | length')
+          echo "in-flight unified-pipeline runs for $GITHUB_SHA: $ACTIVE"
+          echo "active=$ACTIVE" >> "$GITHUB_OUTPUT"
       - name: Reconcile live Render SHA against HEAD and redeploy missed
+        if: steps.inflight.outputs.active == '0'
         env:
           RENDER_CORE_SERVICE_ID: ${{ vars.RENDER_CORE_SERVICE_ID }}
           RENDER_API_SERVICE_ID: ${{ vars.RENDER_API_SERVICE_ID }}
@@ -229,6 +246,9 @@ jobs:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           GH_TOKEN: ${{ github.token }}
         run: |
+          # বাংলা (রিভিউ-ফিক্স): pipefail ছাড়া `| tee` লেজারের fail-loud exit গিলে
+          # ফেলত (tee-র ০ স্টেপের status হত) — এখন স্ক্রিপ্টের exit-code-ই সত্যি।
+          set -o pipefail
           python3 scripts/ci/reconcile_deploy_ledger.py --check --apply | tee reconcile-report.txt
           { echo "### Deploy reconciliation"; echo '```'; cat reconcile-report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 

@@ -38,8 +38,10 @@ async def refresh_top_ai(force: bool = False) -> list[str]:
             if not key:
                 results[pid] = {"configured": False, "healthy": False, "latency_ms": 9999.0, "cooldown_until": 0.0}
                 continue
-            headers = {} if pid == "gemini" else {"Authorization": f"Bearer {key}"}
-            probe_url = f"{url}?key={key}" if pid == "gemini" else url
+            # বাংলা (রিভিউ-ফিক্স): Gemini key আর query string-এ নয় —
+            # ``x-goog-api-key`` header-এ (URL proxy/log-এ লিক হয় না)।
+            headers = {"x-goog-api-key": key} if pid == "gemini" else {"Authorization": f"Bearer {key}"}
+            probe_url = url
             t0 = time.perf_counter()
             try:
                 r = await client.get(probe_url, headers=headers)

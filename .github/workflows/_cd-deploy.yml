@@ -101,7 +101,11 @@ jobs:
               json.dump(plan, fh, ensure_ascii=False, indent=2)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
               fh.write("### Render deploy plan\n\n")
-              fh.write(f"- planned: `{', '.join(plan['matrix']) or '(none)'}`\n")
+              # বাংলা (রিভিউ-ফিক্স): matrix-এর আসল বিন্যাস {"include": [...]} — আগে
+              # dict-এ join করে সবসময় "include" ছাপাত; এখন সার্ভিস-নামগুলোই ছাপে।
+              include = plan["matrix"].get("include", []) if isinstance(plan["matrix"], dict) else plan["matrix"]
+              planned = ", ".join(str(s.get("service", "")) for s in include if isinstance(s, dict))
+              fh.write(f"- planned: `{planned or '(none)'}`\n")
               fh.write(f"- unregistered: `{', '.join(plan['unregistered']) or '(none)'}`\n")
           PY
           if [ -n "$UNREGISTERED" ] && [ "$UNREGISTERED" != "[]" ]; then

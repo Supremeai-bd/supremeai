@@ -657,8 +657,14 @@ jobs:
     outputs:
       fresh: ${{ steps.freshness.outputs.fresh }}
     steps:
+      # বাংলা (রিভিউ-ফিক্স, PAT-exposure): এই জবটি PR-tree checkout করে PR-authored
+      # কোড হিসেবে pr_auto_merge_freshness চালাত — SELF_HEAL_PAT/SYNC_PAT
+      # PR-লেখকের কোডের নাগালে চলে যেত। স্ক্রিপ্টটি পুরোপুরি GitHub API-নির্ভর
+      # (PR-tree-এর কোনো ফাইল পড়ে না), তাই trusted main checkout থেকে চালানো
+      # নিরাপদ ও কার্যকারিতা অপরিবর্তিত।
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: main
           persist-credentials: false
       - name: Verify live main freshness; update stale PRs and require fresh CI
         id: freshness
@@ -743,8 +749,11 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      # বাংলা (রিভিউ-ফিক্স, PAT-exposure): freshness স্ক্রিপ্ট trusted main থেকে
+      # চালানো হয় — PAT PR-authored কোডে পৌঁছায় না (branch-freshness জবের মন্তব্য দেখুন)।
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: main
           persist-credentials: false
       - name: Recheck live main immediately before enabling auto-merge
         id: final-freshness

@@ -2,11 +2,13 @@ import asyncio
 
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.dependencies import get_current_user_token
 from core.knowledge.memory_vault import get_from_memory, save_to_memory
 from core.monitoring.logging_config import logger
 from core.security.ws_auth import authenticate_websocket
+from database.session import get_db_session
 
 # 🛡️ SECURITY FIX: এই router-এর কোনো HTTP endpoint-এই আগে কোনো authentication
 # ছিল না — /agent/learn অন্য যেকোনো (unauthenticated) কলার একটা shared, global
@@ -31,7 +33,9 @@ class WorkspaceCommand(BaseModel):
 
 
 class PRRequest(BaseModel):
-    user_id: str
+    # বাংলা (রিভিউ-ফিক্স): user_id ফিল্ড deprecated — identity সার্ভারে JWT থেকে
+    # আসে; পুরনো client compat-এর জন্য ফিল্ড রাখা হলেও কোথাও ব্যবহার হয় না।
+    user_id: str = ""
     repo_name: str  # e.g., "Supremeai-bd/supremeai"
     file_path: str
     code: str
@@ -98,15 +102,30 @@ from tools.devops.github_agent import create_autonomous_pr
 
 
 @router.post("/agent/github/pr")
-async def trigger_github_pr(request: PRRequest):
+async def trigger_github_pr(
+    request: PRRequest,
+    _user: dict = Depends(get_current_user_token),
+    db: AsyncSession = Depends(get_db_session),
+):
+    # বাংলা (রিভিউ-ফিক্স, দুই সমস্যা একসাথে):
+    # ১) এই endpoint-এ আগে কোনো auth dependency-ই ছিল না, আর identity আসত
+    #    body-র user_id থেকে — wire হলেই অন্য ইউজারের GitHub token দিয়ে PR খোলা
+    #    যেত। এখন identity সবসময় JWT subject থেকে (body-র user_id ignored)।
+    # ২) আগে db session ছাড়া কল হচ্ছিল — create_autonomous_pr fail-fast
+    #    RuntimeError ছুঁড়ত (endpoint কার্যত ডেড ছিল); এখন স্ট্যান্ডার্ড
+    #    get_db_session dependency দিয়ে সেশন ইনজেক্ট করা হয়।
+    user_id = str(_user.get("sub") or "").strip()
+    if not user_id:
+        return {"status": "error", "message": "TokenSubjectRequired"}
     try:
         commit_msg = f"Implemented: {request.prompt[:50]}..."
         pr_url = await create_autonomous_pr(
-            user_id=request.user_id,
+            user_id=user_id,
             repo_name=request.repo_name,
             file_path=request.file_path,
             code_content=request.code,
             commit_msg=commit_msg,
+            db=db,
         )
         return {"status": "success", "pr_url": pr_url}
     except Exception as e:

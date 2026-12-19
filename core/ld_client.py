@@ -67,14 +67,24 @@ def init_ld_client() -> "LDAIClient | None":
 
 
 # গ্লোবাল ক্লায়েন্ট রেফারেন্স (Global Client Reference)
-ld_ai_client = init_ld_client()
+# বাংলা (রিভিউ-ফিক্স, import-side-effect): আগে module import-এই init_ld_client()
+# চলত — LaunchDarkly streaming + OTel observability থ্রেড টেস্ট/openapi-gen/
+# worker-সহ যেকোনো importer-এ চালু হয়ে যেত। এখন None রাখা হয়; প্রথম
+# get_ld_ai_components() কলেই (একবার) lazy init হয়।
+ld_ai_client = None
+_ld_init_attempted = False
 
 
 def get_ld_ai_components():
     """
     LaunchDarkly AI components load করে।
     সব ব্যর্থ হলে (None, None, None, None, None) return করে।
+    বাংলা: ক্লায়েন্ট এখন lazy — প্রথম ব্যবহারে init, পরে cached।
     """
+    global ld_ai_client, _ld_init_attempted
+    if not _ld_init_attempted:
+        _ld_init_attempted = True
+        ld_ai_client = init_ld_client()
     try:
         from ldai import AICompletionConfigDefault, LDMessage, ModelConfig
         from ldclient.context import Context

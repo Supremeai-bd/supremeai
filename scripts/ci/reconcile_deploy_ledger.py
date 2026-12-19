@@ -63,7 +63,14 @@ else:
     )
 
 # লুপ-গার্ড: এই স্টেটগুলোতে থাকলে নতুন force-deploy নয় — বর্তমান ডিপ্লয় শেষ হওয়ার অপেক্ষা।
-IN_PROGRESS_STATES = {"build_in_progress", "update_in_progress", "queued"}
+# বাংলা (রিভিউ-ফিক্স): Render-এর ``pre_deploy_in_progress``-ও চলমান ডিপ্লয় —
+# আগে বাদ পড়ায় pre-deploy মাইগ্রেশন চলাকালীন ভুল "missed" ভারডিক্ট বের হত।
+IN_PROGRESS_STATES = {
+    "build_in_progress",
+    "update_in_progress",
+    "pre_deploy_in_progress",
+    "queued",
+}
 # ci-runner কখনো reconcile-এর লক্ষ্য নয় (গার্ডরেইল #4: runner ডিপ্লয় আলাদা ধারা)।
 EXCLUDED_SERVICES = {"ci_runner", "ci-runner", "runner"}
 
@@ -104,6 +111,7 @@ DETAIL_TEXT = {
     "api_error": "Render API error (see API status for detail)",
     "no_commit": "Render deploy record carries no usable commit",
     "bad_sha": "live commit failed strict hex validation",
+    "no_live_deploy": "recent deploys exist but none live (terminal-failed) — manual attention",
     "git_unknown": "live SHA not present in git history (UNKNOWN, not FAIL)",
     "bad_service": "service name not in registry",
     "redeploy_ok": "auto-redeploy triggered",
@@ -174,6 +182,35 @@ def latest_deploy(client: RenderClient, service_id: str) -> dict:
     return deploy_record(records[0])
 
 
+def latest_live_deploy(client: RenderClient, service_id: str, limit: int = 10) -> dict:
+    """সর্বশেষ ``live``-স্ট্যাটাস ডিপ্লয় রেকর্ড (রিভিউ-ফিক্স)।
+
+    আগে ``records[0]`` যে-স্ট্যাটাসেই হোক নেওয়া হত — সর্বশেষ deploy
+    ``build_failed`` হলে খালি উইন্ডো "in-sync" দেখাত, ঠিক যে missed-deploy কেসটা
+    ধরার জন্য ফিচারটি আছে সেটাই মিস হত। এখন রানটাইম রিলিজ = সর্বশেষ live রেকর্ড;
+    সাম্প্রতিক কোনোটাই live না থাকলে খালি dict — caller fail-loud "unknown" দেয়।
+    """
+    records = client.list_deploys(service_id=service_id, limit=limit)
+    for record in records:
+        parsed = deploy_record(record)
+        if parsed.get("status") == "live":
+            return parsed
+    return {}
+
+
+def _service_id_for_reconcile(spec: dict) -> str:
+    """রেজিস্ট্রি সার্ভিসের Render id — অননুমোদিত/অবৈধ হলে ValueError (রিভিউ-ফিক্স)।
+
+    আগে ``resolve_service_id``-র খালি রিটার্ন RenderClient-এর হার্ডকোডেড
+    default primary service-এ ফলব্যাক করত — ভুল সার্ভিসের deploy-হিস্ট্রি থেকে
+    ভারডিক্ট! এখন খালি বা ``srv-[a-z0-9]+`` বিন্যাসবহিত id-তেই থামে।
+    """
+    service_id = resolve_service_id(spec)
+    if not service_id or not re.fullmatch(r"srv-[a-z0-9]{8,}", service_id):
+        raise ValueError("unregistered or malformed Render service id")
+    return service_id
+
+
 def decide_service(
     spec: dict,
     live: dict,
@@ -217,7 +254,9 @@ def reconcile(
             unknown.append(name)
             continue
         try:
-            service_id = resolve_service_id(spec)
+            # রিভিউ-ফিক্স: খালি/বিন্যাসবহিত id এখন ValueError — RenderClient-এর
+            # হার্ডকোডেড default primary-তে নীরব ফলব্যাক বন্ধ (ভুল-সার্ভিস ভারডিক্ট)।
+            service_id = _service_id_for_reconcile(spec)
         except Exception as exc:  # noqa: BLE001 — ফেইল-লাউড বার্তা সহ
             _logger.warning("reconcile service-id error: %s", exc)  # বিস্তারিত শুধু লগে
             rows.append({"service": safe_token(name), "status": "unknown", "detail": detail_text("unregistered")})
@@ -233,25 +272,52 @@ def reconcile(
             api_keys[key_env] = client or RenderClient(api_key)
         render = api_keys[key_env]
         try:
-            live = latest_deploy(render, service_id)
+            current = latest_deploy(render, service_id)
         except RenderApiError as exc:
             _logger.warning("reconcile api error: %s", exc)  # বিস্তারিত শুধু লগে (clear-text ব্যারিয়ার)
             rows.append({"service": safe_token(name), "status": "unknown", "detail": detail_text("api_error")})
             unknown.append(name)
             continue
-        live_sha = deploy_commit(live) or ""
-        try:
-            window = git_log_window(live_sha, head) if live_sha else git_log_window_all(head)
-        except ValueError as exc:
-            _logger.warning("reconcile git window error: %s", exc)
-            rows.append({"service": safe_token(name), "status": "unknown", "detail": detail_text("git_unknown")})
-            unknown.append(name)
-            continue
-        status, touching = decide_service(spec, live, window)
-        if status == "unknown" or (live_sha and safe_sha(live_sha) == "—" and live):
-            rows.append({"service": safe_token(name), "status": "unknown", "detail": detail_text("bad_sha")})
-            unknown.append(name)
-            continue
+        window: list[tuple[str, list[str]]] = []
+        if not current:
+            # কোনো ডিপ্লয় রেকর্ডই নেই → no-deploy-yet (৫০০-কমিট উইন্ডো)।
+            live_sha = ""
+            window = git_log_window_all(head)
+            status, touching = decide_service(spec, {}, window)
+        elif current.get("status") in IN_PROGRESS_STATES:
+            # লুপ-গার্ড: চলমান ডিপ্লয় — live খোঁজার দরকার নেই, স্কিপ।
+            live_sha = deploy_commit(current) or ""
+            status, touching = "in-progress", []
+        else:
+            # রিভিউ-ফিক্স: রানটাইম রিলিজ = সর্বশেষ ``live`` রেকর্ড — records[0] নয়।
+            live = latest_live_deploy(render, service_id)
+            if not live:
+                # রেকর্ড আছে কিন্তু সাম্প্রতিক কোনোটাই live নয় (সব failed/canceled) —
+                # ভুল "in-sync" নয়, আর অন্ধ force-redeploy-ও নয়: fail-loud।
+                rows.append({"service": safe_token(name), "status": "unknown", "detail": detail_text("no_live_deploy")})
+                unknown.append(name)
+                continue
+            live_sha = deploy_commit(live) or ""
+            if not live_sha:
+                # রিভিউ-ফিক্স: live রেকর্ডে commit নেই → আগে ৫০০-কমিট উইন্ডোতে
+                # পুরনো touching কমিট পেয়ে বারবার ভুল "missed" force-redeploy হত।
+                rows.append({"service": safe_token(name), "status": "unknown", "detail": detail_text("no_commit")})
+                unknown.append(name)
+                continue
+            if not _SHA_RE.fullmatch(live_sha):
+                # রিভিউ-ফিক্স: bad_sha স্টেট এখন সত্যিই অপ্রাপ্য নয় (আগে অর্থহীন
+                # `safe_sha(...) == "—"` শর্ত ছিল)।
+                rows.append({"service": safe_token(name), "status": "unknown", "detail": detail_text("bad_sha")})
+                unknown.append(name)
+                continue
+            try:
+                window = git_log_window(live_sha, head)
+            except ValueError as exc:
+                _logger.warning("reconcile git window error: %s", exc)
+                rows.append({"service": safe_token(name), "status": "unknown", "detail": detail_text("git_unknown")})
+                unknown.append(name)
+                continue
+            status, touching = decide_service(spec, live, window)
         rows.append(
             {
                 "service": safe_token(name),
@@ -311,7 +377,11 @@ def git_log_window_all(head: str) -> list[tuple[str, list[str]]]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="লেজার যাচাই (ডিফল্ট আচরণ)")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="(compat no-op) লেজার যাচাই ডিফল্ট আচরণ — সবসময় চলে; apply ছাড়া check-only",
+    )
     parser.add_argument("--apply", action="store_true", help="মিসড সার্ভিস force-deploy dispatch করো")
     parser.add_argument("--advisory", action="store_true", help="ব্যর্থতাও non-fatal (PR lane)")
     parser.add_argument("--targets", default="", help="csv সার্ভিস নাম (ডিফল্ট: সব, ci-runner বাদ)")

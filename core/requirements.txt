@@ -27,6 +27,11 @@ anthropic>=0.40.0
 # failed in 0 ms with ModuleNotFoundError and fell back to the canned apology
 # (golden eval 0/100, run 47695287655). Floor = AUDIT-014 CVE floor.
 litellm>=1.84.0,<2.0.0
+# বাংলা (রিভিউ-ফিক্স): core/security/__init__.py-র hash_api_key (প্রতিটি
+# API-key-auth রিকোয়েস্টের hot path) সরাসরি `cryptography` import করে — আগে
+# pyjwt[crypto]-র transitive pin-এ বেঁচে ছিল; lock রিজেনারেট হলে API-key-auth
+# পুরো ব্রিক করত। সরাসরি ঘোষণা বাধ্যতামূলক। (lock-এ cryptography==50.0.2 আছে।)
+cryptography>=44.0.0
 supabase>=2.11.0
 cachetools>=5.5.0
 requests>=2.28.0

@@ -181,6 +181,31 @@ def get_current_admin(payload: dict = Depends(get_current_user_token)) -> dict:
     return payload
 
 
+def resolve_target_user(user: dict, claimed: str, action: str = "access") -> str:
+    """Object-level authorization helper — identity binds to the JWT subject.
+
+    বাংলা: রিভিউ-ফাইন্ডিং ফিক্স — পাথ/বডি থেকে আসা ``user_id`` আর কখনো বিশ্বাস
+    করা হবে না। টার্গেট identity সবসময় JWT ``sub`` থেকে আসে; ভিন্ন user_id দিলে
+    শুধু ``role == admin`` (support) পারবে, বাকি সবাই 403। ফাঁকা claimed মানে
+    "নিজের রিসোর্স" — subject ফেরত দেয়।
+    """
+    subject = str(user.get("sub") or "").strip()
+    if not subject:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Token subject required"
+        )
+    claimed_id = str(claimed or "").strip()
+    if not claimed_id or claimed_id == subject:
+        return subject
+    if user.get("role") == "admin":
+        return claimed_id
+    logger.warning("Cross-user %s denied: token subject != requested user_id", action)
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Not permitted to manage another user's resource",
+    )
+
+
 def get_project_admin(payload: dict = Depends(get_current_user_token)) -> dict:
     """Require a tenant-bound project administrator; never accept tenant headers."""
     tenant_id = str(payload.get("tenant_id") or payload.get("org_id") or "").strip()
@@ -394,6 +419,7 @@ __all__ = [
     "get_current_admin",
     "get_current_tenant",
     "get_current_user_token",
+    "resolve_target_user",
     "get_fitness_engine",
     "get_tenant_db",
     "require_api_key_scope",
