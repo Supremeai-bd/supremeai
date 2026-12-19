@@ -36,7 +36,10 @@ jobs:
   #    মূল থেকে সরানো হয়নি — প্ল্যান A1: সরাতে হলে আলাদা equivalence প্রমাণ লাগবে)।
   fast-preflight:
     name: "PR Fast Preflight (blocking quick gate)"
+    needs: [rank-gate]
     if: >-
+      needs.rank-gate.result == 'success' &&
+      needs.rank-gate.outputs.is_rank_1 == 'true' &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -679,10 +682,7 @@ jobs:
   # ── ③.5 Dynamic Rank-1 Gate: only lowest-numbered non-failing open PR may merge ──
   rank-gate:
     name: "Dynamic Rank-1 Gate"
-    needs: [fast-preflight]
     if: >-
-      always() && !cancelled() &&
-      needs.fast-preflight.result == 'success' &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft
