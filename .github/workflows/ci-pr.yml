@@ -22,7 +22,7 @@ name: PR CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, closed]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions: {}
 
@@ -788,22 +788,23 @@ jobs:
           gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch \
             --match-head-commit "$EXPECTED_HEAD_SHA"
 
-  # ── ⑤ Promote Next Rank-1: when a PR closes/merges OR Rank-1 fails, auto-rerun the new Rank-1 PR ──
+  # ── ⑤ Promote Next Rank-1: inside the same run after auto-merge OR Rank-1 failure ──
   promote-next-rank-1:
     name: "Promote Next Rank-1 PR"
-    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway]
+    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, auto-merge]
     if: >-
       always() &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.base.ref == 'main' &&
-      (github.event.action == 'closed' || (needs.rank-gate.outputs.is_rank_1 == 'true' && contains(needs.*.result, 'failure')))
+      needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      (needs.auto-merge.result == 'success' || contains(needs.*.result, 'failure'))
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:
       actions: write
       pull-requests: read
     steps:
-      - name: Rerun latest PR CI for new Rank-1 PR
+      - name: Check for next eligible open PR & rerun PR CI
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || github.token }}
           CURRENT_PR: ${{ github.event.pull_request.number }}
@@ -812,7 +813,7 @@ jobs:
             --json number,isDraft,headRefName,statusCheckRollup \
             --jq "[.[] | select(.number != ${CURRENT_PR}) | select(.isDraft == false) | select(([.statusCheckRollup[]? | select(.conclusion == \"FAILURE\" or .conclusion == \"ERROR\")] | length) == 0)] | sort_by(.number) | .[0].headRefName // empty")
           if [ -z "$NEXT_BRANCH" ]; then
-            echo "No eligible next Rank-1 PR found."
+            echo "No other eligible open PR found."
             exit 0
           fi
           RUN_ID=$(gh run list --repo "$GITHUB_REPOSITORY" --branch "$NEXT_BRANCH" --workflow "PR CI" --limit 1 --json databaseId -q '.[0].databaseId // empty')
