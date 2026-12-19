@@ -236,7 +236,7 @@ jobs:
           echo "sha=$(git rev-parse "origin/${{ github.event.pull_request.base.ref }}")" >> "$GITHUB_OUTPUT"
       - name: Restore duplicate-guard baseline cache
         id: dup-cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/jscpd-baseline
           key: jscpd-baseline-v1-${{ steps.dup-base.outputs.sha }}-${{ hashFiles('scripts/ci/detect_new_duplicates.py', 'scripts/ci/jscpd_baseline_cache.py', 'scripts/ci/mirror_registry.json') }}
@@ -252,7 +252,7 @@ jobs:
           exit "$rc"
       - name: Save duplicate-guard baseline cache
         if: ${{ !cancelled() && steps.dup-cache.outputs.cache-hit != 'true' && steps.dup-guard.outputs.stored == 'true' }}
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/jscpd-baseline
           key: ${{ steps.dup-cache.outputs.cache-primary-key }}
@@ -504,7 +504,7 @@ jobs:
           {
             echo "### Coverage quality gate (PR lane)"
             echo '```'
-            grep -E "Coverage|coverage|tier|Gate|Profile" /tmp/pr-coverage-gate.txt | head -n 30
+            grep -E "Coverage|coverage|tier|Gate|Profile" /tmp/pr-coverage-gate.txt | sed -E 's/\x1b\[[0-9;]*m//g' | head -n 30
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$rc"
@@ -630,6 +630,8 @@ jobs:
           cache: npm
           cache-dependency-path: infrastructure/edge-gateway/package-lock.json
       - name: Typecheck + test edge-gateway
+        env:
+          NODE_OPTIONS: "--no-deprecation"
         run: |
           cd infrastructure/edge-gateway
           npm ci --no-audit --no-fund
