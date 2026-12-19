@@ -107,8 +107,17 @@ def main() -> int:
             print(f"::warning::{service}: missing or invalid {id_env}; UNREGISTERED", file=sys.stderr)
             continue
         api_key_env = spec["canonical_api_key_env"]
+        display_names = {
+            "api": "api (Blue)",
+            "core": "api-green (core)",
+            "worker": "worker (Blue)",
+            "scraper": "worker-green (scraper)",
+            "mcp": "mcp (Blue)",
+            "brain": "brain (Reserve)",
+        }
         selected.append({
             "service": service,
+            "display_name": display_names.get(service, service),
             "service_id": service_id,
             "api_key_env": api_key_env,
             "api_key_alias_env": next(iter(spec.get("api_key_aliases", ())), api_key_env),

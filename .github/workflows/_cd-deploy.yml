@@ -123,7 +123,7 @@ jobs:
           if-no-files-found: ignore
 
   deploy-render-services:
-    name: "Deploy and verify Render (${{ matrix.service }})"
+    name: "Deploy and verify Render (${{ matrix.display_name || matrix.service }})"
     needs: deploy-and-verify
     if: github.ref == 'refs/heads/main' && needs.deploy-and-verify.outputs.has_services == 'true'
     runs-on: ubuntu-24.04
