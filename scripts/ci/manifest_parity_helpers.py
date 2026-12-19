@@ -24,7 +24,7 @@ FIRST_PARTY_PACKAGES = {
     "hitl_pause", "persistent_profile",
     # বাংলা (#2449): Tiny Brain Docker image copies these service-local modules flat
     # beside `main.py`; top-level imports are first-party files, not PyPI packages.
-    "experience_store", "router",
+    "brain_capability_contract", "experience_store", "router",
     # বাংলা (#2080 Phase 3): `scripts/ci/openapi_servers.py` — OpenAPI স্পেকের `servers`
     # উৎপন্ন করে (`config/service_registry.yaml` থেকে)। দুটো জেনারেটর এটা flat নামেই
     # আমদানি করে (`sys.path`-এ `scripts/ci` বসিয়ে), কারণ core স্ক্রিপ্ট থেকে

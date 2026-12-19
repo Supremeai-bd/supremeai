@@ -24,12 +24,22 @@ from fastapi.security.api_key import APIKeyHeader
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 if __package__ == "core.services.brain":
+    from core.services.brain.brain_capability_contract import (
+        CapabilityDiscovery,
+        CapabilitySnapshotRequest,
+        build_capability_discovery,
+    )
     from core.services.brain.experience_store import (
         ExperienceStoreUnavailable,
         get_experience_store,
     )
     from core.services.brain.router import build_route_plan
 else:  # The isolated Docker image runs ``uvicorn main:app`` from /app.
+    from brain_capability_contract import (
+        CapabilityDiscovery,
+        CapabilitySnapshotRequest,
+        build_capability_discovery,
+    )
     from experience_store import ExperienceStoreUnavailable, get_experience_store
     from router import build_route_plan
 
@@ -173,15 +183,12 @@ def verify_experience_writer(token: str | None = Depends(experience_write_header
 
 
 # Schemas
-class RouteRequest(BaseModel):
+class RouteRequest(CapabilitySnapshotRequest):
     task: str = Field(..., min_length=1, max_length=12_000, description="Task text; never logged by the planner")
     # Caller complexity is a floor, not authority to downgrade detected risk/work.
     complexity: Literal["low", "medium", "high"] | None = Field(None, description="Optional caller hint")
     preferred_provider: str | None = Field(None, max_length=32, description="Provider preference passed to the Gateway")
     context_length: int | None = Field(None, ge=0, le=1_000_000, description="Estimated token length")
-    # Must be injected by the authenticated Gateway, never copied from user text.
-    tenant_id: str | None = Field(None, pattern=r"^[A-Za-z0-9][A-Za-z0-9:_-]{0,63}$")
-
     @field_validator("task")
     @classmethod
     def reject_blank_task(cls, value: str) -> str:
@@ -271,6 +278,7 @@ class RouteDecision(BaseModel):
     delegation_url: str | None = None  # never expose a provider URL/key path from the planner
     delegation_target: str = "supremeai_gateway"
     plan: RoutePlan
+    capability_discovery: CapabilityDiscovery = Field(default_factory=lambda: CapabilityDiscovery(status="tenant_context_required"))
     cached: bool = False
 
 
@@ -353,9 +361,9 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
     cache_key = (task_digest, req.complexity, provider_hint, req.context_length)
     decision_id = str(uuid.uuid4())
 
-    # Never cache tenant-specific plans or learning results. For anonymous/local
-    # planner requests, return a fresh decision id even when the rule plan hits cache.
-    if req.tenant_id is None and (cached_result := DECISION_CACHE.get(cache_key)):
+    # Never cache tenant-specific plans, learning, or catalog snapshots. For
+    # anonymous/local requests, cache only the deterministic scaffold.
+    if req.tenant_id is None and not req.capabilities and (cached_result := DECISION_CACHE.get(cache_key)):
         return {**cached_result, "decision_id": decision_id, "cached": True}
 
     plan = build_route_plan(
@@ -420,6 +428,13 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
     if plan["requires_confirmation"]:
         tier = "human_review"
 
+    discovery = build_capability_discovery(
+        tenant_id=req.tenant_id,
+        catalog_revision=req.capability_catalog_revision,
+        snapshot_id=req.capability_snapshot_id,
+        capabilities=req.capabilities,
+    )
+
     decision = {
         "decision_id": decision_id,
         "recommended_model": "auto",
@@ -428,6 +443,7 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
         "delegation_url": None,
         "delegation_target": "supremeai_gateway",
         "plan": plan,
+        "capability_discovery": discovery.model_dump(),
         "cached": False,
     }
 
