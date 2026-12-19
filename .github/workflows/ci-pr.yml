@@ -45,7 +45,7 @@ jobs:
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -343,24 +343,8 @@ jobs:
           EDGE_WORKER_PRODUCTION_URL: ${{ vars.EDGE_WORKER_PRODUCTION_URL }}
         run: |
           python scripts/ci/run_all_guards.py --fast --early skip --jobs 2  # বাংলা: early set উপরেই পাস করেছে
-      - name: Detect Tower contract changes
-        id: tower
-        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
-        with:
-          filters: |
-            contracts:
-              - 'infrastructure/mcp-control-plane/**'
-              - 'core/mcp_policy.py'
-              - 'core/mcp_policy_schema_generated.py'
-              - 'core/mcp_runtime/mcp_policy.py'
-              - 'core/mcp_runtime/mcp_policy_schema_generated.py'
-              - 'core/config/mcp_policy_schema.json'
-              - 'scripts/ci/generate_mcp_policy.py'
-              - 'scripts/ci/check_mcp_policy_parity.py'
-              - '.github/workflows/unified-pipeline.yml'
-              - '.github/workflows/ci-pr.yml'
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        if: steps.tower.outputs.contracts == 'true' || steps.runtime-locks.outputs.browser-lock == 'true'
+        if: steps.runtime-locks.outputs.browser-lock == 'true'
         with:
           node-version: 24
       - name: Verify the Browser worker npm lock
@@ -369,22 +353,6 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           node --test test/worker.test.js
-      - name: Build and verify Tower tool contracts (offline)
-        if: steps.tower.outputs.contracts == 'true'
-        working-directory: infrastructure/mcp-control-plane
-        run: |
-          npm ci
-          npm run build
-          npm run test:annotations-floor
-          npm run test:tool-visibility
-          npm run test:access
-          npm run test:entry-governance
-          npm run test:render-logs
-          npm run test:github-guards
-          NODE_OPTIONS="--import ./scripts/test-no-network.mjs" npm run test:ci
-      - name: MCP policy parity — TS Tower vs Python engine (offline)
-        if: steps.tower.outputs.contracts == 'true'
-        run: python scripts/ci/check_mcp_policy_parity.py
 
   # ── ② Tier 2: full battery + Phase 0 guards (battery | guards shard) ─────────
   tests:
@@ -618,7 +586,7 @@ jobs:
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -641,6 +609,38 @@ jobs:
           npm ci --no-audit --no-fund
           npm run typecheck
           npm test
+      - name: Detect Tower contract changes
+        id: tower
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
+        with:
+          filters: |
+            contracts:
+              - 'infrastructure/mcp-control-plane/**'
+              - 'core/mcp_policy.py'
+              - 'core/mcp_policy_schema_generated.py'
+              - 'core/mcp_runtime/mcp_policy.py'
+              - 'core/mcp_runtime/mcp_policy_schema_generated.py'
+              - 'core/config/mcp_policy_schema.json'
+              - 'scripts/ci/generate_mcp_policy.py'
+              - 'scripts/ci/check_mcp_policy_parity.py'
+              - '.github/workflows/unified-pipeline.yml'
+              - '.github/workflows/ci-pr.yml'
+      - name: Build and verify Tower tool contracts (offline)
+        if: steps.tower.outputs.contracts == 'true'
+        working-directory: infrastructure/mcp-control-plane
+        run: |
+          npm ci
+          npm run build
+          npm run test:annotations-floor
+          npm run test:tool-visibility
+          npm run test:access
+          npm run test:entry-governance
+          npm run test:render-logs
+          npm run test:github-guards
+          NODE_OPTIONS="--import ./scripts/test-no-network.mjs" npm run test:ci
+      - name: MCP policy parity — TS Tower vs Python engine (offline)
+        if: steps.tower.outputs.contracts == 'true'
+        run: python3 scripts/ci/check_mcp_policy_parity.py
 
   # ── ③ Branch freshness: update behind PRs and require a new synchronize run ──
   branch-freshness:
@@ -657,7 +657,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       contains(fromJSON('["opened", "reopened", "ready_for_review", "synchronize"]'), github.event.action)
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       actions: read
       contents: read
@@ -749,7 +749,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       contains(fromJSON('["opened", "reopened", "ready_for_review", "synchronize"]'), github.event.action)
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       actions: read
       contents: write
