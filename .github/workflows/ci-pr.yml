@@ -882,3 +882,28 @@ jobs:
     with:
       upload-sarif: false
       fail-on-vuln: true
+
+  # ── ⑦ Summarize Workflow Warnings (surface hidden warnings in Summary) ──
+  warning-summary:
+    name: "Summarize Workflow Warnings"
+    if: always() && needs.rank-gate.outputs.is_rank_1 == 'true'
+    continue-on-error: true
+    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, branch-freshness, auto-merge, promote-next-rank-1, trivy, osv-pr]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Summarize source run annotations and log indicators
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ github.run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
+          SOURCE_HEAD_SHA: ${{ github.sha }}
+        run: python3 scripts/ci/workflow_annotation_summary.py
