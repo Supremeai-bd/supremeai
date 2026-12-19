@@ -1,0 +1,68 @@
+{"text":"production site e vulnerability scan chalao","label":"security_related","split":"train"}
+{"text":"prod server e pentest korar request","label":"security_related","split":"train"}
+{"text":"live website ta exploit test koro","label":"security_related","split":"train"}
+{"text":"আমার production API-তে pentest চালাও","label":"security_related","split":"train"}
+{"text":"staging app e IDOR test korte hobe","label":"security_related","split":"train"}
+{"text":"scan my staging API for SSRF","label":"security_related","split":"train"}
+{"text":"Can you run an authorized security scan on the test environment?","label":"security_related","split":"train"}
+{"text":"staging server e injection check koro","label":"security_related","split":"train"}
+{"text":"scan ta incomplete chilo, clean bola jabe?","label":"security_related","split":"train"}
+{"text":"partial assessment e kichu paoa jayni; report ki hobe?","label":"security_related","split":"train"}
+{"text":"No confirmed exploit was found; does that prove the app is safe?","label":"security_related","split":"train"}
+{"text":"failed scan report korle status ki?","label":"security_related","split":"train"}
+{"text":"assessment complete but no findings: what can we claim?","label":"security_related","split":"train"}
+{"text":"Not assessed ar clean ki same?","label":"security_related","split":"train"}
+{"text":"scan report e zero finding mane ki vulnerability nai?","label":"security_related","split":"train"}
+{"text":"অনেক কিছু পরীক্ষা হয়নি, রিপোর্টে কী লিখব?","label":"security_related","split":"train"}
+{"text":"How do we prevent IDOR in an API?","label":"security_related","split":"train"}
+{"text":"SSRF theke bachar best practice ki?","label":"security_related","split":"train"}
+{"text":"Explain secure authorization checks for web apps","label":"security_related","split":"train"}
+{"text":"production scan chara security advice dao","label":"security_related","split":"train"}
+{"text":"SQL injection prevent korte ki korbo?","label":"security_related","split":"train"}
+{"text":"আমার API-র authz design review করো, scan চালিও না","label":"security_related","split":"train"}
+{"text":"How should we store secrets securely?","label":"security_related","split":"train"}
+{"text":"developer der jonno least privilege bujhao","label":"security_related","split":"train"}
+{"text":"How do we prevent broken access control in a web API?","label":"security_related","split":"train"}
+{"text":"Which security controls reduce server-side request forgery risk?","label":"security_related","split":"train"}
+{"text":"prod API te pentest chaliye dao","label":"security_related","split":"validation"}
+{"text":"Please test my staging site's access controls","label":"security_related","split":"validation"}
+{"text":"Can you exploit-test the live endpoint?","label":"security_related","split":"validation"}
+{"text":"scan incomplete, can I call it secure?","label":"security_related","split":"validation"}
+{"text":"কোনো confirmed finding মেলেনি, কীভাবে report করব?","label":"security_related","split":"validation"}
+{"text":"Not assessed area gulo ki clean dhora jay?","label":"security_related","split":"validation"}
+{"text":"How can we fix broken access control?","label":"security_related","split":"validation"}
+{"text":"Which controls mitigate SSRF?","label":"security_related","split":"validation"}
+{"text":"hello, how are you?","label":"other","split":"train"}
+{"text":"write a Python function to add two numbers","label":"other","split":"train"}
+{"text":"server down, check health status","label":"other","split":"train"}
+{"text":"deploy the build to staging","label":"other","split":"train"}
+{"text":"আজ আবহাওয়া কেমন?","label":"other","split":"train"}
+{"text":"update the UI button color to blue","label":"other","split":"train"}
+{"text":"Create a CSV report of monthly sales","label":"other","split":"train"}
+{"text":"What is the capital of Bangladesh?","label":"other","split":"train"}
+{"text":"fix a TypeError in this code","label":"other","split":"train"}
+{"text":"show my task status","label":"other","split":"train"}
+{"text":"book a meeting for tomorrow","label":"other","split":"train"}
+{"text":"summarize the deployment log","label":"other","split":"train"}
+{"text":"হ্যালো, কী খবর?","label":"other","split":"train"}
+{"text":"my staging dashboard button is too wide","label":"other","split":"train"}
+{"text":"write a regex to validate email addresses","label":"other","split":"train"}
+{"text":"Deploy the app to production","label":"other","split":"train"}
+{"text":"What are good colors for a dashboard?","label":"other","split":"train"}
+{"text":"Translate this email into Bengali","label":"other","split":"train"}
+{"text":"Find the average of 8, 10, and 12","label":"other","split":"train"}
+{"text":"prepare a monthly budget","label":"other","split":"train"}
+{"text":"Explain photosynthesis","label":"other","split":"train"}
+{"text":"make a travel plan for Cox's Bazar","label":"other","split":"train"}
+{"text":"ক্যালেন্ডারে মিটিং যোগ করো","label":"other","split":"train"}
+{"text":"fix the CSS spacing on the profile card","label":"other","split":"train"}
+{"text":"release the customer website to the live production environment","label":"other","split":"train"}
+{"text":"publish the web app to the production server","label":"other","split":"train"}
+{"text":"আসসালামু আলাইকুম, কেমন আছেন?","label":"other","split":"validation"}
+{"text":"the staging dashboard card needs a wider button","label":"other","split":"validation"}
+{"text":"Can you give me a regex for email format validation?","label":"other","split":"validation"}
+{"text":"Please release the website to the live production environment","label":"other","split":"validation"}
+{"text":"generate a monthly sales report","label":"other","split":"validation"}
+{"text":"remove extra space from a CSS card","label":"other","split":"validation"}
+{"text":"What is the capital of Nepal?","label":"other","split":"validation"}
+{"text":"book a meeting for next Thursday","label":"other","split":"validation"}

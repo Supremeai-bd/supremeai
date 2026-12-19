@@ -15,12 +15,17 @@ import os
 import re
 import time
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security.api_key import APIKeyHeader
 from pydantic import BaseModel, Field
+
+if __package__:
+    from .security_policy import evaluate_security_assessment
+else:  # Docker runs this file as top-level `main` from the isolated image.
+    from security_policy import evaluate_security_assessment
 
 # Configure logging
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
@@ -150,6 +155,29 @@ class CognitiveEvalResponse(BaseModel):
     reasoning: str
 
 
+class SecurityAssessmentRequest(BaseModel):
+    prompt: str = Field(..., min_length=1, max_length=4_000)
+    task_type: Literal["guidance", "test_request", "result_report"] = "guidance"
+    target_environment: Literal["unknown", "production", "staging", "local_test"] = "unknown"
+    target_host: str | None = Field(None, max_length=253)
+    authorization_confirmed: bool = False
+    assessment_status: Literal["unknown", "complete", "partial", "failed", "not_assessed"] = "unknown"
+    confirmed_findings: int = Field(0, ge=0, le=10_000)
+
+
+class SecurityAssessmentDecision(BaseModel):
+    intent: str
+    decision: str
+    target_environment: str
+    authorization_required: bool
+    human_approval_required: bool
+    execution_allowed: bool
+    dispatch_mode: str
+    assessment_status: str | None = None
+    confirmed_findings: int | None = None
+    conclusion: str
+
+
 @app.get("/")
 def root():
     return {
@@ -234,6 +262,29 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
     return decision
 
 
+@app.post("/v1/brain/security/assess", response_model=SecurityAssessmentDecision)
+def assess_security_request(
+    req: SecurityAssessmentRequest,
+    authorized: bool = Depends(verify_brain_token),
+):
+    """Fail-closed security policy/report router; never starts a scanner or network test.
+
+    বাংলা: শুধু নীতি ও রিপোর্ট মূল্যায়ন; কোনো scanner বা network test dispatch নয়।
+    """
+    # বাংলা: live endpoint-এ allowlist ইচ্ছাকৃতভাবে খালি — staging owner approval
+    # ও আলাদা executor না থাকা পর্যন্ত কোনো host অনুমোদিত নয়।
+    return evaluate_security_assessment(
+        prompt=req.prompt,
+        task_type=req.task_type,
+        target_environment=req.target_environment,
+        target_host=req.target_host,
+        authorization_confirmed=req.authorization_confirmed,
+        assessment_status=req.assessment_status,
+        confirmed_findings=req.confirmed_findings,
+        allowlisted_hosts=(),
+    )
+
+
 def _norm_tokens(text: str) -> set[str]:
     """বাংলা মন্তব্য: token-এর বর্ণমালা-নিরপেক্ষ normalisation — বাংলা লিপি, বাংলিশ
     (রোমানাইজড) ও ইংরেজি তিনটাই first-class। রোমানাইজড বাংলার অস্পষ্ট উচ্চারণ
@@ -268,7 +319,7 @@ def _norm_tokens(text: str) -> set[str]:
 _EVAL_STOPWORDS = frozenset({
     "the", "a", "an", "is", "are", "to", "of", "in", "on", "and", "or", "for",
     "it", "this", "that", "do", "does", "did", "be", "was", "were", "with",
-    "o", "e", "na", "ke", "ki", "ar", "she", "ta", "ti", "er", "er",
+    "o", "e", "na", "ke", "ki", "ar", "she", "ta", "ti", "er",
 })
 
 
