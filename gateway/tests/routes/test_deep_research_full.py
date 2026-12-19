@@ -374,7 +374,7 @@ class TestDeepResearchStream:
 
         error_events = [e for e in events if e["type"] == "error"]
         assert len(error_events) == 1
-        assert "pipeline exploded mid-stream" in error_events[0]["content"]
+        assert error_events[0]["content"] == "RuntimeError"  # never expose exception details
         # no partial success artifacts may be emitted
         assert not any(e["type"] in ("step", "report") for e in events)
         # terminal failure persisted (no row stuck in "running")

@@ -87,7 +87,7 @@ async def test_pipeline_exception_still_ends_stream_with_done(monkeypatch, _no_d
     events = [json.loads(p) for p in payloads if p != "[DONE]"]
     errors = [e for e in events if e["type"] == "error"]
     assert len(errors) == 1
-    assert "pipeline exploded mid-stream" in errors[0]["content"]
+    assert errors[0]["content"] == "RuntimeError"  # details stay in logs, not the SSE payload
     assert not [e for e in events if e["type"] in ("step", "report")]
 
 

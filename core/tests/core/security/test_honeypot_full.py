@@ -50,7 +50,10 @@ def mutator(monkeypatch):
     """Patch RulesMutator used inside HoneypotMiddleware.__init__."""
     fake = MagicMock()
     fake.is_ip_blocked.return_value = False
-    monkeypatch.setattr("core.rules_mutator.RulesMutator", MagicMock(return_value=fake))
+    # HoneypotMiddleware imports from the canonical module; patch the same object it resolves.
+    monkeypatch.setattr(
+        "core.security.ip_blocklist_manager.RulesMutator", MagicMock(return_value=fake)
+    )
     return fake
 
 
