@@ -7,7 +7,10 @@ from fastapi.testclient import TestClient
 
 from core.services.brain import main as brain_main
 from core.services.brain.main import DECISION_CACHE, app
-from core.services.brain.security_policy import evaluate_security_assessment, normalize_target_host
+from core.services.brain.security_policy import (
+    evaluate_security_assessment,
+    normalize_target_host,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 HF_TINY_BRAIN_PATH = REPO_ROOT / "infrastructure" / "hf-tiny-brain-space" / "tiny_brain.py"
@@ -50,7 +53,10 @@ def test_route_task_caching():
     assert res1.status_code == 200
     data1 = res1.json()
     assert data1["cached"] is False
-    assert "google/gemma" in data1["recommended_model"]
+    assert data1["recommended_model"] == "auto"
+    assert data1["delegation_target"] == "supremeai_gateway"
+    assert data1["plan"]["intent"] == "summarize"
+    assert data1["plan"]["required_capabilities"] == ["language_task"]
 
     # Second call - cached
     res2 = client.post("/v1/brain/route", json=payload)
@@ -66,8 +72,8 @@ def test_route_task_does_not_reuse_a_different_context_bucket():
         small = client.post("/v1/brain/route", json={**payload, "context_length": 10})
         large = client.post("/v1/brain/route", json={**payload, "context_length": 8001})
         assert small.status_code == large.status_code == 200
-        assert small.json()["tier"] == "zero-cost-micro"
-        assert large.json()["tier"] == "flagship"
+        assert small.json()["tier"] == "fast"
+        assert large.json()["tier"] == "reasoning"
         assert large.json()["cached"] is False
         assert client.post("/v1/brain/route", json={**payload, "context_length": None}).status_code == 200
     finally:
@@ -133,13 +139,14 @@ def test_route_local_preference_caps_standard_tier():
     }
     res = client.post("/v1/brain/route", json=payload)
     assert res.status_code == 200
-    assert res.json()["tier"] == "zero-cost-micro"
-    # কিন্তু জটিলতা high হলে capability আগে — পছন্দ সত্ত্বেও flagship।
+    assert res.json()["tier"] == "balanced"
+    assert res.json()["plan"]["provider_preference"] == "local"
+    # কিন্তু জটিলতা high হলে capability আগে — পছন্দ সত্ত্বেও reasoning route।
     DECISION_CACHE.clear()
     payload.update(task="architect the whole migration", complexity="high")
     res = client.post("/v1/brain/route", json=payload)
     assert res.status_code == 200
-    assert res.json()["tier"] == "flagship"
+    assert res.json()["tier"] == "reasoning"
 
 
 def test_evaluate_reasoning_names_matched_terms():

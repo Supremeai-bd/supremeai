@@ -30,7 +30,7 @@ export function registerTinyBrainTools(server: McpServer): void {
   // Both Tiny Brain calls may refresh provider state; do not advertise them as reads.
   server.tool(
     "tiny_brain.route",
-    "Route a user prompt (Bangla/Banglish/English) via the configured Tiny Brain deployment (TINY_BRAIN_URL) to get recommended_model, tier, and delegation_url. Disabled when TINY_BRAIN_URL is unset.",
+    "Create a bounded Bangla/Banglish/English task plan via Tiny Brain. It may surface tenant-scoped verified strategy guidance when the trusted Gateway supplies tenant context and learning storage is configured. It does not execute tools or call a model; execution and live model selection remain in the SupremeAI Gateway. Disabled when TINY_BRAIN_URL is unset.",
     {
       prompt: z.string().min(1).describe("User prompt to classify and route"),
       context: z.string().optional().default("").describe("Optional short conversation context"),
