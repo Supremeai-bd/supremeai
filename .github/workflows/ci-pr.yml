@@ -803,23 +803,31 @@ jobs:
     timeout-minutes: 3
     permissions:
       actions: write
-      pull-requests: read
+      contents: write
+      pull-requests: write
     steps:
-      - name: Check for next eligible open PR & rerun PR CI
+      - name: Check for next eligible open PR, update branch & rerun PR CI
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || github.token }}
           CURRENT_PR: ${{ github.event.pull_request.number }}
         run: |
-          NEXT_BRANCH=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open \
+          NEXT_JSON=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open \
             --json number,isDraft,headRefName,statusCheckRollup \
-            --jq "[.[] | select(.number != ${CURRENT_PR}) | select(.isDraft == false) | select(([.statusCheckRollup[]? | select(.conclusion == \"FAILURE\" or .conclusion == \"ERROR\")] | length) == 0)] | sort_by(.number) | .[0].headRefName // empty")
-          if [ -z "$NEXT_BRANCH" ]; then
+            --jq "[.[] | select(.number != ${CURRENT_PR}) | select(.isDraft == false) | select(([.statusCheckRollup[]? | select(.conclusion == \"FAILURE\" or .conclusion == \"ERROR\")] | length) == 0)] | sort_by(.number) | .[0] // empty")
+          if [ -z "$NEXT_JSON" ]; then
             echo "No other eligible open PR found."
+            exit 0
+          fi
+          NEXT_PR=$(echo "$NEXT_JSON" | jq -r '.number')
+          NEXT_BRANCH=$(echo "$NEXT_JSON" | jq -r '.headRefName')
+          echo "Next eligible Rank-1 PR: #$NEXT_PR ($NEXT_BRANCH)"
+          if gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$NEXT_PR/update-branch" >/dev/null 2>&1; then
+            echo "Updated branch $NEXT_BRANCH against main; fresh synchronize CI run triggered."
             exit 0
           fi
           RUN_ID=$(gh run list --repo "$GITHUB_REPOSITORY" --branch "$NEXT_BRANCH" --workflow "PR CI" --limit 1 --json databaseId -q '.[0].databaseId // empty')
           if [ -n "$RUN_ID" ]; then
-            echo "Rerunning PR CI run $RUN_ID for new Rank-1 branch $NEXT_BRANCH"
+            echo "Branch already up-to-date or update skipped; rerunning PR CI run $RUN_ID for $NEXT_BRANCH"
             gh run rerun "$RUN_ID" --repo "$GITHUB_REPOSITORY" || true
           fi
 
