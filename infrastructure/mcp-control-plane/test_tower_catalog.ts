@@ -38,6 +38,7 @@ function buildCatalog() {
       name: "render_service_health",
       description: "Return live Render service health for one service id. Read-only.",
       shape: { serviceId: z.string().describe("Render Service ID") },
+      outputSchema: { status: z.string().describe("Service status") },
       annotations: { readOnlyHint: true },
     },
     (args) => {
@@ -125,6 +126,8 @@ await RequestContextStore.run(admin, async () => {
     assert.equal(tool.risk, "read");
     assert.equal(tool.parameters.serviceId.required, true);
     assert.equal(tool.parameters.serviceId.description, "Render Service ID");
+    assert.equal(tool.outputs.status.required, true, "declared output schema is discoverable");
+    assert.equal(tool.outputs.status.description, "Service status");
     assert.match(tool.call, /tower_invoke/);
   }
   const optionalParam: any = catalog.describe("github_list_prs");

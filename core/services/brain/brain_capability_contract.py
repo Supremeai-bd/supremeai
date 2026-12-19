@@ -26,15 +26,18 @@ class DiscoveredCapability(BaseModel):
     summary: str = Field(..., max_length=160)
     description: str = Field(..., max_length=2_000)
     parameters: dict[str, CapabilityParameter] = Field(default_factory=dict)
+    outputs: dict[str, CapabilityParameter] = Field(default_factory=dict)
     availability: Literal["registered"] = "registered"
     contract_version: Literal["unversioned"] = "unversioned"
     trust: Literal["untrusted_metadata"] = "untrusted_metadata"
 
-    @field_validator("parameters")
+    @field_validator("parameters", "outputs")
     @classmethod
-    def bound_parameters(cls, value: dict[str, CapabilityParameter]) -> dict[str, CapabilityParameter]:
+    def bound_schema_fields(cls, value: dict[str, CapabilityParameter]) -> dict[str, CapabilityParameter]:
         if len(value) > 32:
-            raise ValueError("capability parameter schema exceeds the 32-field limit")
+            raise ValueError("capability schemas cannot exceed 32 fields")
+        if any(not key or len(key) > 96 for key in value):
+            raise ValueError("capability schema field names must be 1 to 96 characters")
         return value
 
 

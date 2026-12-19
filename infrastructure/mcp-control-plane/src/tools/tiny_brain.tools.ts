@@ -36,10 +36,26 @@ type BrainCapability = {
   summary: string;
   description: string;
   parameters: Record<string, { type: string; required: boolean; description?: string }>;
+  outputs: Record<string, { type: string; required: boolean; description?: string }>;
   availability: "registered";
   contract_version: "unversioned";
   trust: "untrusted_metadata";
 };
+
+function boundedSchemaFields(schema: unknown): BrainCapability["parameters"] {
+  const fields: BrainCapability["parameters"] = {};
+  if (!schema || typeof schema !== "object") return fields;
+  for (const [key, value] of Object.entries(schema as Record<string, unknown>).slice(0, 32)) {
+    if (!value || typeof value !== "object") continue;
+    const field = value as { type?: unknown; required?: unknown; description?: unknown };
+    fields[key.slice(0, 96)] = {
+      type: typeof field.type === "string" ? field.type.slice(0, 40) : "unknown",
+      required: field.required === true,
+      ...(typeof field.description === "string" ? { description: field.description.slice(0, 280) } : {}),
+    };
+  }
+  return fields;
+}
 
 function discoverForPrompt(prompt: string, catalog: TowerToolCatalog): {
   capabilities: BrainCapability[];
@@ -62,19 +78,8 @@ function discoverForPrompt(prompt: string, catalog: TowerToolCatalog): {
       const result = catalog.describe(name);
       if (!result.ok) return [];
       const tool = result.tool;
-      const rawParameters = tool.parameters;
-      const parameters: BrainCapability["parameters"] = {};
-      if (rawParameters && typeof rawParameters === "object") {
-        for (const [key, value] of Object.entries(rawParameters as Record<string, unknown>).slice(0, 32)) {
-          if (!value || typeof value !== "object") continue;
-          const field = value as { type?: unknown; required?: unknown; description?: unknown };
-          parameters[key.slice(0, 96)] = {
-            type: typeof field.type === "string" ? field.type.slice(0, 40) : "unknown",
-            required: field.required === true,
-            ...(typeof field.description === "string" ? { description: field.description.slice(0, 280) } : {}),
-          };
-        }
-      }
+      const parameters = boundedSchemaFields(tool.parameters);
+      const outputs = boundedSchemaFields(tool.outputs);
       return [{
         name,
         domain: typeof tool.domain === "string" ? tool.domain.slice(0, 48) : "unknown",
@@ -82,6 +87,7 @@ function discoverForPrompt(prompt: string, catalog: TowerToolCatalog): {
         summary: item.summary.slice(0, 160),
         description: typeof tool.description === "string" ? tool.description.slice(0, 2_000) : "",
         parameters,
+        outputs,
         availability: "registered" as const,
         contract_version: "unversioned" as const,
         trust: "untrusted_metadata" as const,

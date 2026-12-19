@@ -68,13 +68,81 @@ def test_planner_selects_from_live_metadata_without_granting_execution(monkeypat
     assert plan["execution_authorized"] is False
     assert plan["execution_boundary"] == "gateway_mcp_only"
     assert plan["steps"][0]["depends_on"] == []
-    assert "input schemas only" in plan["dependency_note"]
+    assert "field-name and type matches" in plan["dependency_note"]
+
+
+def test_plan_links_only_exact_compatible_input_output_fields(monkeypatch) -> None:
+    client = _client(monkeypatch)
+    producer = {
+        **CAPABILITIES[0],
+        "description": "Search GitHub repository code and return matching files",
+        "outputs": {
+            "repository": {"type": "string", "required": True},
+            "file_path": {"type": "string", "required": True},
+            "untyped_id": {"type": "unknown", "required": True},
+            "optional_ref": {"type": "string", "required": False},
+        },
+    }
+    consumer = {
+        **CAPABILITIES[1],
+        "name": "github_open_file",
+        "summary": "Open matching repository file",
+        "description": "Read a selected file from a GitHub repository",
+        "parameters": {
+            "repository": {"type": "string", "required": True},
+            "file_path": {"type": "string", "required": True},
+            "untyped_id": {"type": "number", "required": True},
+            "optional_ref": {"type": "string", "required": True},
+        },
+        "outputs": {"contents": {"type": "string", "required": True}},
+    }
+    response = _request(
+        client,
+        task="Search GitHub repository code, then open the matching file",
+        capabilities=[producer, consumer],
+    )
+
+    assert response.status_code == 200
+    plan = response.json()["plan"]["dynamic_plan"]
+    assert [step["capability_name"] for step in plan["steps"]] == [
+        "github_search_code",
+        "github_open_file",
+    ]
+    assert plan["steps"][0]["depends_on"] == []
+    assert plan["steps"][0]["expected_outputs"] == [
+        "repository", "file_path", "untyped_id", "optional_ref"
+    ]
+    assert plan["steps"][1]["depends_on"] == ["step-1"]
+    assert plan["steps"][1]["input_bindings"] == [
+        {"input_name": "repository", "from_step": "step-1", "output_name": "repository"},
+        {"input_name": "file_path", "from_step": "step-1", "output_name": "file_path"},
+    ]
+    assert "untyped_id" in plan["steps"][1]["required_inputs"]
+    assert plan["execution_authorized"] is False
+
+
+def test_no_authorized_snapshot_produces_no_action(monkeypatch) -> None:
+    client = _client(monkeypatch)
+    response = client.post(
+        "/v1/brain/route",
+        json={"task": "Search GitHub repository code for timeout handling"},
+    )
+
+    assert response.status_code == 200
+    plan = response.json()["plan"]["dynamic_plan"]
+    assert plan["status"] == "no_match"
+    assert plan["steps"] == []
+    assert plan["execution_authorized"] is False
 
 
 def test_failed_step_adapts_to_alternative_and_caps_replans(monkeypatch) -> None:
     client = _client(monkeypatch)
+    adaptive_goal = (
+        "Search GitHub repository code for timeout handling, then compare it with docs"
+    )
     failed = _request(
         client,
+        task=adaptive_goal,
         previous_attempts=[{"capability_name": "github_search_code", "outcome": "failure"}],
     )
     assert failed.status_code == 200
@@ -82,9 +150,13 @@ def test_failed_step_adapts_to_alternative_and_caps_replans(monkeypatch) -> None
     assert plan["status"] == "proposed"
     assert plan["steps"][0]["capability_name"] == "docs_search"
     assert plan["adaptation_count"] == 1
+    assert plan["budget"]["max_tool_calls"] == max(
+        0, failed.json()["plan"]["budget"]["max_tool_calls"] - 1
+    )
 
     exhausted = _request(
         client,
+        task=adaptive_goal,
         previous_attempts=[
             {"capability_name": "github_search_code", "outcome": "failure"},
             {"capability_name": "docs_search", "outcome": "failure"},

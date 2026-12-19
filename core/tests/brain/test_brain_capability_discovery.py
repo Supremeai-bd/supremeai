@@ -91,3 +91,38 @@ def test_catalog_descriptions_and_schemas_are_bounded(monkeypatch) -> None:
         },
     )
     assert response.status_code == 422
+
+    oversized_outputs = {
+        **CAPABILITY,
+        "outputs": {
+            f"field_{index}": {"type": "string", "required": True}
+            for index in range(33)
+        },
+    }
+    output_response = client.post(
+        "/v1/brain/route",
+        json={
+            "task": "Search repository code",
+            "tenant_id": "tenant-a",
+            "capabilities": [oversized_outputs],
+            "capability_catalog_revision": 7,
+            "capability_snapshot_id": "a" * 64,
+        },
+    )
+    assert output_response.status_code == 422
+
+    oversized_name = {
+        **CAPABILITY,
+        "outputs": {"x" * 97: {"type": "string", "required": True}},
+    }
+    name_response = client.post(
+        "/v1/brain/route",
+        json={
+            "task": "Search repository code",
+            "tenant_id": "tenant-a",
+            "capabilities": [oversized_name],
+            "capability_catalog_revision": 7,
+            "capability_snapshot_id": "a" * 64,
+        },
+    )
+    assert name_response.status_code == 422
