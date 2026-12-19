@@ -23,10 +23,12 @@ Pinned here, offline and deterministic:
 """
 
 import importlib.util
+import io
 import sys
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import ClassVar
 from unittest import mock
 
 HERE = Path(__file__).resolve().parent
@@ -243,6 +245,76 @@ class BudgetGuardWindow(unittest.TestCase):
 
         with mock.patch.object(budget, "RenderClient", BoomClient):
             self.assertEqual(budget.calculate_monthly_build_minutes("key", "srv-x"), 0.0)
+
+
+class PreflightMode(unittest.TestCase):
+    """#2370 quota-guard slice — deploy-lane preflight exit/annotation contract.
+
+    Pins the design's four-way exit matrix: healthy→0 silent, over-quota→
+    warn+0 (default) / error+1 (strict), missing-key→honest-skip+0 (the
+    false-skip guard), consult-failure→warn+0 / fail-closed error+1 (strict).
+    """
+
+    ENV_OK: ClassVar[dict[str, str]] = {"RENDER_SERVICE_ID": "srv-x", "RENDER_API_KEY": "k"}
+
+    def _run(self, env, minutes=100.0, threshold=450.0, raises=None):
+        buf = io.StringIO()
+        target = mock.patch.object(
+            quota,
+            "calculate_monthly_build_minutes",
+            side_effect=raises if raises is not None else None,
+            return_value=None if raises is not None else (minutes, 3),
+        )
+        with target, mock.patch("sys.stdout", buf):
+            rc = quota.run_preflight(env, threshold)
+        return rc, buf.getvalue()
+
+    def test_missing_key_is_honest_skip_not_silent_pass(self):
+        rc, out = self._run({"RENDER_SERVICE_ID": "srv-x"})
+        self.assertEqual(rc, 0)
+        self.assertIn("SKIPPED", out)
+        self.assertNotIn("::error::", out)
+
+    def test_healthy_is_silent_success(self):
+        rc, out = self._run(dict(self.ENV_OK), minutes=100.0)
+        self.assertEqual(rc, 0)
+        self.assertIn("OK", out)
+        self.assertNotIn("::warning::", out)
+        self.assertNotIn("::error::", out)
+
+    def test_over_quota_warns_but_does_not_block_by_default(self):
+        # Boundary is >= threshold, same semantics as evaluate_deployment_mode.
+        rc, out = self._run(dict(self.ENV_OK), minutes=450.0)
+        self.assertEqual(rc, 0)
+        self.assertIn("::warning::", out)
+        self.assertNotIn("::error::", out)
+
+    def test_over_quota_strict_blocks(self):
+        env = dict(self.ENV_OK, RENDER_QUOTA_STRICT="1")
+        rc, out = self._run(env, minutes=450.0)
+        self.assertEqual(rc, 1)
+        self.assertIn("::error::", out)
+
+    def test_consult_failure_warns_by_default(self):
+        rc, out = self._run(dict(self.ENV_OK), raises=OSError("render unreachable"))
+        self.assertEqual(rc, 0)
+        self.assertIn("::warning::", out)
+
+    def test_consult_failure_strict_fails_closed(self):
+        env = dict(self.ENV_OK, RENDER_QUOTA_STRICT="true")
+        rc, out = self._run(env, raises=OSError("render unreachable"))
+        self.assertEqual(rc, 1)
+        self.assertIn("::error::", out)
+
+    def test_cd_deploy_wires_preflight_before_trigger(self):
+        """Workflow contract: preflight step exists and runs BEFORE the build trigger."""
+        wf_path = REPO_ROOT / ".github" / "workflows" / "_cd-deploy.yml"
+        wf = wf_path.read_text(encoding="utf-8")
+        self.assertIn("render_build_quota_guard.py --preflight", wf)
+        self.assertIn("RENDER_QUOTA_STRICT", wf)
+        self.assertLess(
+            wf.index("--preflight"), wf.index("Trigger and poll the exact source revision")
+        )
 
 
 if __name__ == "__main__":
