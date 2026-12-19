@@ -22,7 +22,7 @@ name: PR CI
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, closed]
 
 permissions: {}
 
@@ -36,7 +36,10 @@ jobs:
   #    মূল থেকে সরানো হয়নি — প্ল্যান A1: সরাতে হলে আলাদা equivalence প্রমাণ লাগবে)।
   fast-preflight:
     name: "PR Fast Preflight (blocking quick gate)"
+    needs: [rank-gate]
     if: >-
+      needs.rank-gate.result == 'success' &&
+      needs.rank-gate.outputs.is_rank_1 == 'true' &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -685,11 +688,9 @@ jobs:
   # ── ③.5 Dynamic Rank-1 Gate: only lowest-numbered non-failing open PR may merge ──
   rank-gate:
     name: "Dynamic Rank-1 Gate"
-    needs: [fast-preflight]
     if: >-
-      always() && !cancelled() &&
-      needs.fast-preflight.result == 'success' &&
       github.event_name == 'pull_request' &&
+      github.event.action != 'closed' &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft
     runs-on: ubuntu-24.04
@@ -780,3 +781,33 @@ jobs:
           # Recheck live main in this job and pin the tested head against push races.
           gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch \
             --match-head-commit "$EXPECTED_HEAD_SHA"
+
+  # ── ⑤ Promote Next Rank-1: when a PR closes/merges, auto-rerun the new Rank-1 PR ──
+  promote-next-rank-1:
+    name: "Promote Next Rank-1 PR"
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.action == 'closed' &&
+      github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+      pull-requests: read
+    steps:
+      - name: Rerun latest PR CI for new Rank-1 PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NEXT_BRANCH=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open \
+            --json number,isDraft,headRefName,statusCheckRollup \
+            --jq '[.[] | select(.isDraft == false) | select(([.statusCheckRollup[]? | select(.conclusion == "FAILURE" or .conclusion == "ERROR")] | length) == 0)] | sort_by(.number) | .[0].headRefName // empty')
+          if [ -z "$NEXT_BRANCH" ]; then
+            echo "No eligible next Rank-1 PR found."
+            exit 0
+          fi
+          RUN_ID=$(gh run list --repo "$GITHUB_REPOSITORY" --branch "$NEXT_BRANCH" --workflow "PR CI" --limit 1 --json databaseId -q '.[0].databaseId // empty')
+          if [ -n "$RUN_ID" ]; then
+            echo "Rerunning PR CI run $RUN_ID for new Rank-1 branch $NEXT_BRANCH"
+            gh run rerun "$RUN_ID" --repo "$GITHUB_REPOSITORY" || true
+          fi
