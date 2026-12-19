@@ -969,7 +969,7 @@ jobs:
     # fail-fast cancel-এ কোনো job লাল থাকে, তাই সেখানে summary চলেই (ঠিক সেটাই দরকারি)।
     # বাংলা (#2220 ধাপ ০): PR ও main push-এ শুধু কোনো job লাল হলে — সবুজ run-এ (মাপা ~০.৫ runner-মিনিট/run)
     # সারাংশ কেউ পড়ে না। schedule/dispatch-এ আগের মতো সবসময় (দৈনিক warning ছবি)।
-    if: always() && (!cancelled() || contains(needs.*.result, 'failure')) && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && (github.event_name != 'push' || contains(needs.*.result, 'failure'))
+    if: always() && (!cancelled() || contains(needs.*.result, 'failure')) && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
     continue-on-error: true
     needs: [resolve-execution-tier, fatal-gate, fast-gate, runtime-readiness,
             render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback,
