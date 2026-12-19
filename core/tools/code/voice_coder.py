@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import APIRouter, File, UploadFile, WebSocket, WebSocketDisconnect
 
 from core.monitoring.logging_config import logger
-from core.upload_validator import validate_upload
+from core.security.upload_validator import validate_upload
 
 router = APIRouter(prefix="/voice", tags=["voice-coder"])
 
@@ -50,7 +50,8 @@ class VoiceCoder:
             }
         except Exception as e:
             logger.error(f"Voice coding failed: {e!s}")
-            return {"status": "error", "error": str(e)}
+            # বাংলা (CodeQL stack-trace-exposure): response-এ শ্রেণি-নাম; বিস্তারিত logger-এ।
+            return {"status": "error", "error": type(e).__name__}
 
     async def _classify_and_execute(self, transcript: str):
         """Classify intent and generate code or explain."""
@@ -121,7 +122,8 @@ async def process_audio(file: UploadFile = File(...)):
         return result
     except Exception as e:
         logger.error(f"Audio processing failed: {e}")
-        return {"status": "error", "error": str(e)}
+        # বাংলা (CodeQL stack-trace-exposure): response-এ শ্রেণি-নাম; বিস্তারিত logger.error-এ।
+        return {"status": "error", "error": type(e).__name__}
 
 
 @router.websocket("/ws")

@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from core.factual_verifier import FactualVerifier
-from core.intent_router_v2 import intent_router_v2
+from core.routing.intent_router_v2 import intent_router_v2
 
 
 @pytest.mark.asyncio

@@ -51,7 +51,7 @@ EXCLUDED_PREFIXES = (
 #: স্ক্যান-বহির্ভূত একক ফাইল (প্রতিটির কারণ ঘোষিত — P0 follow-up গেটওয়ে-স্থানান্তর)।
 EXCLUDED_FILES: dict[str, str] = {
     "core/self_evolution/agent_breeder.py": "gateway migration pending",
-    "core/embeddings.py": "embedding path migration pending",
+    "core/knowledge/embeddings.py": "embedding path migration pending",
     "memory/supabase_store.py": "embedding path migration pending",
     "tools/launchdarkly_agent_adapter.py": "gateway migration pending",
 }

@@ -28,7 +28,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-import core.mcp_audit as mcp_audit  # noqa: E402
+import core.mcp_runtime.mcp_audit as mcp_audit  # noqa: E402
 from core.kernel import audit_chain  # noqa: E402
 from core.kernel.audit_chain import MCPAuditChainStore  # noqa: E402
 from core.models.base import Base  # noqa: E402

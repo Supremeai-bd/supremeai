@@ -9,7 +9,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import subprocess
+import shutil
+import subprocess  # nosec B404 - static list-argv gh api read, shell=False
 from pathlib import Path
 
 PY_EXTS = {".py"}
@@ -39,7 +40,7 @@ def classify_languages(files: list[str]) -> list[str]:
         # No: fail closed for unknown-impact changes? Actually if no code changed, no need.
         # But we only return empty when we positively saw files and none matched.
         return []
-    return [l for l in ("javascript-typescript", "python") if l in langs]
+    return [lang for lang in ("javascript-typescript", "python") if lang in langs]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -54,8 +55,9 @@ def main(argv: list[str] | None = None) -> int:
         files = json.loads(Path(args.files_json).read_text(encoding="utf-8"))
     else:
         try:
-            out = subprocess.check_output(
-                ["gh", "api", "--paginate", f"repos/{args.repo}/pulls/{args.pr}/files?per_page=100", "--jq", ".[].filename"],
+            gh_bin = shutil.which("gh") or "gh"  # বাংলা: পরম পথে gh — PATH-হাইজ্যাক ও B607 বন্ধ
+            out = subprocess.check_output(  # nosec B603 - static list-argv gh api read, shell=False
+                [gh_bin, "api", "--paginate", f"repos/{args.repo}/pulls/{args.pr}/files?per_page=100", "--jq", ".[].filename"],
                 text=True, timeout=60,
             )
             files = [line.strip() for line in out.splitlines() if line.strip()]

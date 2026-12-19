@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 try:
-    from context_synthesizer import ContextStage, ContextSynthesizer
+    from knowledge.context_synthesizer import ContextStage, ContextSynthesizer
     from dag_planner import CycleDetectedError, DAGPlanner, TaskNode
     from decision_engine import AgentRole, DecisionEngine
     from core.orchestration.state_machine import (
@@ -15,8 +15,8 @@ try:
         InvalidStateTransitionError,
     )
 except ImportError:
-    from core.context_synthesizer import ContextStage, ContextSynthesizer
-    from core.dag_planner import CycleDetectedError, DAGPlanner, TaskNode
+    from core.knowledge.context_synthesizer import ContextStage, ContextSynthesizer
+    from core.routing.dag_planner import CycleDetectedError, DAGPlanner, TaskNode
     from core.decision_engine import AgentRole, DecisionEngine
     from core.orchestration.state_machine import (
         AgentState,

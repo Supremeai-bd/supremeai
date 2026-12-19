@@ -8,8 +8,8 @@ from mcp import types
 from mcp.server import Server
 
 from core.kernel.audit_chain import args_fingerprint, get_audit_chain_store
-from core.mcp_audit import audit_tool_call
-from core.mcp_policy import evaluate_tool
+from core.mcp_runtime.mcp_audit import audit_tool_call
+from core.mcp_runtime.mcp_policy import evaluate_tool
 from core.monitoring.logging_config import logger
 from tools.graph_service import GraphService
 
@@ -466,7 +466,7 @@ async def handle_call_tool(name: str, arguments: dict | None) -> list[types.Text
 
         elif name == "mesh_dispatch_task":
             # MESH-6 (#926): নতুন task Tower queue-তে জমা দাও।
-            from core.task_router import get_task_router
+            from core.routing.task_router import get_task_router
 
             _router = await get_task_router()
             rec = await _router.submit_task(
@@ -486,7 +486,7 @@ async def handle_call_tool(name: str, arguments: dict | None) -> list[types.Text
 
         elif name == "mesh_task_status":
             # MESH-6 (#926): নির্দিষ্ট task বা পুরো queue-র বর্তমান state।
-            from core.task_router import get_task_router
+            from core.routing.task_router import get_task_router
 
             _router = await get_task_router()
             task_id = str(arguments.get("task_id") or "").strip()
@@ -502,7 +502,7 @@ async def handle_call_tool(name: str, arguments: dict | None) -> list[types.Text
 
         elif name == "mesh_release_task":
             # MESH-6 (#926): task cancel/release (operator action)।
-            from core.task_router import get_task_router
+            from core.routing.task_router import get_task_router
 
             _router = await get_task_router()
             task_id = str(arguments.get("task_id") or "").strip()
@@ -516,7 +516,7 @@ async def handle_call_tool(name: str, arguments: dict | None) -> list[types.Text
 
         elif name == "agent_send":
             # MCP Tower gap-3 (#927): একটি mailbox বার্তা পাঠাও (direct/role/topic)।
-            from core.agent_mailbox import get_agent_mailbox
+            from core.agents.runtime.agent_mailbox import get_agent_mailbox
 
             _mailbox = await get_agent_mailbox()
             msg = await _mailbox.send(
@@ -533,7 +533,7 @@ async def handle_call_tool(name: str, arguments: dict | None) -> list[types.Text
 
         elif name == "agent_inbox":
             # MCP Tower gap-3 (#927): pull-based inbox poll (direct + broadcast)।
-            from core.agent_mailbox import get_agent_mailbox
+            from core.agents.runtime.agent_mailbox import get_agent_mailbox
 
             _mailbox = await get_agent_mailbox()
             messages = await _mailbox.inbox(
@@ -553,7 +553,7 @@ async def handle_call_tool(name: str, arguments: dict | None) -> list[types.Text
 
         elif name == "agent_ack":
             # MCP Tower gap-3 (#927): বার্তা ack (idempotent; cross-tenant → error)।
-            from core.agent_mailbox import get_agent_mailbox
+            from core.agents.runtime.agent_mailbox import get_agent_mailbox
 
             _mailbox = await get_agent_mailbox()
             msg = await _mailbox.ack(
@@ -565,7 +565,7 @@ async def handle_call_tool(name: str, arguments: dict | None) -> list[types.Text
 
         elif name == "topic_subscribe":
             # MCP Tower gap-3 (#927): topic pub/sub subscription (idempotent union)।
-            from core.agent_mailbox import get_agent_mailbox
+            from core.agents.runtime.agent_mailbox import get_agent_mailbox
 
             _mailbox = await get_agent_mailbox()
             topics = await _mailbox.subscribe(

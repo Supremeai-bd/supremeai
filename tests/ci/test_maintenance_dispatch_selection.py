@@ -37,7 +37,7 @@ SCHEDULED_JOBS = set("""ai-safety mission-passk platform-sweep vault-synth-check
  run-guards-registry-check rate-limit-inventory memory-backend-census apply-agent-rule-proposals
  pr-queue-rank-sync script-index-auto-regen free-tier-watch full-suite-ratchet
  docs-auto-regen env-example-auto-sync zero-cost-capacity-probe ecosystem-scout
- automation-watchdog golden-eval-harness golden-eval-gate""".split())
+ automation-watchdog golden-eval-harness golden-eval-gate cache-pressure-cleanup""".split())
 WEEKLY_ONLY = {
     "deep-audit-local", "deep-audit", "platform-deep-audit", "graph-health-sweep",
     "docs-garbage-sweep", "chaos-suite", "browser-e2e", "silent-error",
@@ -113,11 +113,14 @@ def enabled(job, *, event="workflow_dispatch", arms="", online=True, main=True, 
 
 def selected(**kwargs):
     # বাংলা (#1493): dispatch arms-এর বাইরে একমাত্র read-only observer আলাদাভাবে যাচাই।
-    observer = JOBS["warning-summary"]
-    assert observer["if"] == "always()" and observer["continue-on-error"] is True
+    # 2026-12-16 fix: the observer lives in unified-pipeline.yml (born-broken pointer to
+    # the nightly loader kept this suite red since #2333).
+    from workflow_split_support import unified_jobs
+    observer = unified_jobs()["warning-summary"]
+    assert str(observer["if"]).startswith("always()") and observer["continue-on-error"] is True
     assert observer["permissions"] == {"actions": "read", "checks": "read", "contents": "read"}
     assert observer["steps"][-1]["run"] == "python3 scripts/ci/workflow_annotation_summary.py"
-    return {job for job in JOBS if job != "warning-summary" and enabled(job, **kwargs)}
+    return {job for job in JOBS if enabled(job, **kwargs)}
 
 
 def test_default_dispatch_starts_no_maintenance_arms():

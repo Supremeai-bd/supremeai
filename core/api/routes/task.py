@@ -19,11 +19,11 @@ from pydantic import BaseModel, model_validator
 # Moved imports to the top of the file to improve performance by avoiding repeated imports inside functions.
 from api.dependencies import get_current_user_token
 
-# STABILIZE FIX: PromptAction now lives in core.intent_router_v2 (canonical).
-# core.intent_router re-exports it for backwards compat.
-from core.intent_router import PromptAction
+# STABILIZE FIX: PromptAction now lives in core.routing.intent_router_v2 (canonical).
+# core.routing.intent_router re-exports it for backwards compat.
+from core.routing.intent_router import PromptAction
 from core.monitoring.logging_config import logger
-from core.prompt_handler import format_unified_chat_prompt
+from core.llm.prompt_utils import format_unified_chat_prompt
 
 router = APIRouter(dependencies=[Depends(get_current_user_token)])
 
@@ -182,7 +182,7 @@ async def stream_chat(req: ChatStreamRequest):
     if not req.task_type:
         text_content = req.message or req.prompt or ""
         try:
-            from core.intent_router_v2 import intent_router_v2
+            from core.routing.intent_router_v2 import intent_router_v2
 
             prompt_action = await intent_router_v2.route(text_content)
             if prompt_action and getattr(prompt_action, "action_type", None):
@@ -367,7 +367,7 @@ async def execute_task(req: TaskRequest):
     # --- Prompt-to-Action: Intent Routing ---
     # বাংলা মন্তব্য: ইনপুটকে ক্যাটাগরি রূপে চিহ্নিত করে ফ্রন্টএন্ডকে ডাইনামিক অ্যাকশন টিপ দিচ্ছে
     # R1 FIX: Use LLM-based IntentRouterV2 with regex fallback (env INTENT_ROUTER_MODE=regex to disable)
-    from core.intent_router_v2 import intent_router_v2
+    from core.routing.intent_router_v2 import intent_router_v2
 
     prompt_action: PromptAction = await intent_router_v2.route(req.task)
 
@@ -456,8 +456,8 @@ async def task_stream():
 
 @router.post("/api/chat/prompt-action")
 async def prompt_action(req: ActionStreamRequest):
-    from core.intent import IntentClassifier
-    from core.intent_router_v2 import intent_router_v2
+    from core.llm.intent_classification import IntentClassifier
+    from core.routing.intent_router_v2 import intent_router_v2
 
     # R1 FIX: LLM-based intent router (async) with regex fallback
     action = await intent_router_v2.route(req.message)

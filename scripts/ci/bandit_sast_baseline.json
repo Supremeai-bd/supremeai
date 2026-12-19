@@ -83,7 +83,7 @@
   "core/agents/skill_librarian.py": {
    "B310": 1
   },
-  "core/ai_routing.py": {
+  "core/routing/ai_routing.py": {
    "B101": 1
   },
   "core/alembic_migrations/versions/j9k0l1m2n3o4_add_missing_live_model_tables.py": {
@@ -156,7 +156,7 @@
   "core/database/db_repository.py": {
    "B608": 1
   },
-  "core/db_schema_gate.py": {
+  "core/database/db_schema_gate.py": {
    "B310": 1
   },
   "core/docs/examples/retry_integration_example.py": {
@@ -202,7 +202,7 @@
   "core/intelligence/synaptic_memory.py": {
    "B101": 1
   },
-  "core/kaggle_orchestrator.py": {
+  "core/routing/kaggle_orchestrator.py": {
    "B107": 1
   },
   "core/knowledge_base.py": {
@@ -253,7 +253,7 @@
   "core/monitoring/logging_config.py": {
    "B108": 1
   },
-  "core/multi_platform_orchestrator.py": {
+  "core/routing/multi_platform_orchestrator.py": {
    "B404": 1,
    "B603": 1
   },

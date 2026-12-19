@@ -1,3 +1,4 @@
+import { getJobLogPage, MAX_LOG_PAGE_BYTES, MAX_LOG_SCAN_BYTES } from "../adapters/github/job_logs.js";
 import { wakeIssueLifecycle } from "../lib/issue_lifecycle.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
@@ -5,6 +6,7 @@ import { getWorkflowRuns, getFailedLogs, listRunJobs, getJobLog, getRunLogsDownl
 import { resolvePerPage } from "../lib/github_pagination.js"; // #2311/R62 per_page alias
 import { RequestContextStore, roleRank, type UserRole } from "../policy/auth.context.js";
 import { scopeAllows } from "../policy/client-registry.js";
+import { taskStepUpDenial } from "../policy/task_step_up.js";
 import { buildAccountRegistry } from "../registry/account.registry.js";
 
 /**
@@ -79,6 +81,12 @@ export function assertRepoReadAccess(toolName: string, accountId: string, accoun
   // Organization-level access restriction: only admin and supremeadmin can query org-wide resources
   if ((shortName.startsWith("github-org-") || accountRepoUrl.includes("/orgs/")) && roleRank(store.role) < 2) {
     return `Forbidden: organization-level resources are strictly restricted to admin and supremeadmin roles (current role: '${store.role}').`;
+  }
+  // বাংলা (owner directive 2026-12-15): org-resource = admin-tier কাজ — admin/supremeadmin-এর
+  // জন্য task-wise ২য় যাচাই (TOTP/WhatsApp/Telegram OTP) ছাড়া অনুমোদন নেই।
+  if (shortName.startsWith("github-org-") || accountRepoUrl.includes("/orgs/")) {
+    const stepUpDenial = taskStepUpDenial({ toolName, minRole: "admin", role: store.role, clientId: store.clientId });
+    if (stepUpDenial) return stepUpDenial;
   }
 
   // Ghost Cloaking Policy: 'supremeai-api' is accessible to agent and admin roles (rank >= 1),
@@ -190,6 +198,35 @@ const targetEchoSearchSchema = {
 };
 
 export async function registerGitHubTools(server: McpServer): Promise<void> {
+  server.registerTool(
+    "github.get_job_log_page",
+    {
+      description: "Read a completed Actions job log in UTF-8 byte pages. Obtain runId and jobId from failed logs. Repeat with nextOffset; hasMore plus scanLimitReached signals the 16 MiB scan limit. Each page re-downloads preceding bytes. GitHub Actions log permission is required.",
+      annotations: { readOnlyHint: true, idempotentHint: true },
+      inputSchema: {
+        repo: z.string().optional().describe("Repository name" + repoDefaultNote()),
+        accountId: z.string().optional(),
+        runId: z.string().regex(/^[1-9][0-9]{0,15}$/),
+        jobId: z.string().regex(/^[1-9][0-9]{0,15}$/),
+        offset: z.number().int().min(0).max(MAX_LOG_SCAN_BYTES - 1).optional().describe("UTF-8 byte offset; use previous nextOffset"),
+        limit: z.number().int().min(4).max(MAX_LOG_PAGE_BYTES).optional().describe("Maximum page bytes, default 4096"),
+      },
+      outputSchema: targetEchoSchema,
+    },
+    async ({ repo, accountId, runId, jobId, offset, limit }: { repo?: string; accountId?: string; runId: string; jobId: string; offset?: number; limit?: number }) => {
+      const target = repo || accountId || "github-primary";
+      const targetUrl = repoUrlFor(accountId, repo);
+      const deny = assertRepoReadAccess("github.get_job_log_page", target, targetUrl);
+      if (deny) return { isError: true, content: [{ type: "text", text: deny }] };
+      try {
+        const page = await getJobLogPage(target, runId, jobId, offset ?? 0, limit ?? 4096);
+        return { content: [{ type: "text", text: JSON.stringify(page) }], structuredContent: describeTarget(targetUrl) };
+      } catch (err) {
+        return { isError: true, content: [{ type: "text", text: `Error: ${(err as Error).message}` }] };
+      }
+    },
+  );
+
   // ── Unified GitHub Actions Tool ──
   // R66 option A (radar): every github_* result echoes its resolved target —
   // targetRepo/targetUrl ride in structuredContent (schema-required), the

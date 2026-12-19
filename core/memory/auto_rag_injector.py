@@ -75,7 +75,7 @@ class AutoRAGInjector:
     async def _get_query_embedding(self, text: str) -> list[float] | None:
         """Embed via the local-first pipeline off the event loop (never raises)."""
         try:
-            from core.embeddings import embed_for_pgvector
+            from core.knowledge.embeddings import embed_for_pgvector
 
             return await asyncio.to_thread(embed_for_pgvector, text)
         except Exception as exc:

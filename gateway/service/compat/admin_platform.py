@@ -100,7 +100,7 @@ async def fe_admin_operational_config_set(request: Request):
 @router.get("/api/admin/api-key-vault/status", dependencies=[Depends(_fc.require_github_admin)])
 async def fe_admin_api_key_vault_status():
     """Vault health — which providers have keys (no secrets, fail-closed)."""
-    return {"status": _core("core.api_key_vault").get_vault().status()}
+    return {"status": _core("core.security.api_key_vault").get_vault().status()}
 
 
 @router.get("/api/admin/web-learning-policy", dependencies=[Depends(_fc.require_github_admin)])
@@ -113,7 +113,7 @@ async def fe_admin_web_learning_policy():
 @router.get("/api/admin/ai-routing", dependencies=[Depends(_fc.require_github_admin)])
 async def fe_admin_ai_routing():
     """AI routing SSOT — task → provider/model/fallback."""
-    rt = _core("core.ai_routing")
+    rt = _core("core.routing.ai_routing")
     return {"tasks": (tasks := rt.list_tasks()), "routing": [rt.route(t).to_dict() for t in tasks]}
 
 

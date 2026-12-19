@@ -38,7 +38,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from core.browser_session_vault import BrowserSessionVault, SessionVaultError
+from core.tools.browser.session_vault import BrowserSessionVault, SessionVaultError
 from core.monitoring.logging_config import logger
 
 # ডিপেন্ডেন্সি প্রাপ্যতা যাচাই (Optional dependencies)

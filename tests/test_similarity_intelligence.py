@@ -383,8 +383,11 @@ def test_measured_similarity_cost_stays_out_of_tier1_and_has_own_base_parent():
     heavy = jobs["render-heavy-gate-fallback"]["steps"]
     step = next(s for s in heavy if s.get("name") == "Advisory Python similarity evidence")
     assert "--scope similarity" in step["run"]
+    # বাংলা (#2344): PR-mode dispatch (`pr_number`) কিউ-সহ অবসরপ্রাপ্ত — `!inputs.pr_number`
+    # ক্লজ মৃত হয়েছিল, তাই শর্ত সরল হয়েছে; লক নতুন স্ট্রিং ধরে। সুরক্ষা অক্ষত:
+    # similarity স্ক্যান শুধু `guards`-শার্ডে schedule/dispatch-এই চলে (PR critical path-এ নয়)।
     assert step["if"] == ("matrix.shard == 'guards' && "
-                          "(github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.pr_number))")
+                          "(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')")
     checkout = next(s for s in heavy if s.get("uses", "").startswith("actions/checkout@"))
     assert checkout["with"]["fetch-depth"] >= 2
 

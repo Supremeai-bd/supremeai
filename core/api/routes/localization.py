@@ -72,7 +72,8 @@ async def ai_translate(
             "cached": res.get("cached", False),
         }
     except Exception as e:
-        return {"translation": payload.key, "error": str(e), "fallback": True}
+        # বাংলা (CodeQL stack-trace-exposure): response-এ শ্রেণি-নাম; fallback আচরণ অক্ষুণ্ণ।
+        return {"translation": payload.key, "error": type(e).__name__, "fallback": True}
 
 
 @router.post("/translate")

@@ -78,30 +78,9 @@ def test_unreadable_dispatch_jobs_keep_the_rollup_unchanged(monkeypatch):
     assert queue._with_dispatch_jobs("supremeai", 1, {"statusCheckRollup": []}) == {"statusCheckRollup": []}
 
 
-def test_required_checks_bridge_mirrors_exactly_the_required_results():
-    wf = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8"))
-    job = wf["jobs"]["required-checks-bridge"]
-    assert job["needs"] == ["resolve-execution-tier", "fatal-gate", "verify-pr", "ai-evaluate-and-approve"]
-    assert job["if"].startswith("always() && github.event_name == 'workflow_dispatch'")
-    assert job["permissions"] == {"statuses": "write"}
-    step = job["steps"][0]
-    run = step["run"]
-    for name in REQUIRED:
-        assert f'post "{name}"' in run
-    assert step["env"]["FATAL"] == "${{ needs.fatal-gate.result }}"
-    assert step["env"]["VERIFY"] == "${{ needs.verify-pr.result }}"
-    assert step["env"]["LANDING"] == "${{ needs.ai-evaluate-and-approve.result }}"
-    # বাংলা (২০২৬-১২-১২): চুক্তি — skipped (WAITING/hold) কখনো success নয়।
-    # #2260-এর পরিবর্তনে skipped ⇒ `pending` (stale error মুছবে, merge তবু আটকাবে)।
-    # তাই assertion এখন আচরণভিত্তিক, ওই স্ট্রিংয়ের অনুপস্থিতি-ভিত্তিক নয়।
-    case_block = run.split("case")[1].split("esac")[0]
-    success_line = [ln for ln in case_block.splitlines() if ln.strip().startswith("success)")][0]
-    assert "state=pending" not in success_line
-    if "skipped)" in case_block:
-        skipped_line = [ln for ln in case_block.splitlines() if ln.strip().startswith("skipped)")][0]
-        assert "state=success" not in skipped_line, "skipped কখনো success হিসেবে লেখা যাবে না"
-        assert "state=pending" in skipped_line
-    assert "required-checks-bridge" in wf["jobs"]["warning-summary"]["needs"]
+# Bangla (queue retired): the required-checks-bridge retired with the PR-queue lane -
+# branch protection required checks come from ci-pr.yml's own job names now.
+
 
 
 def test_bridge_written_verification_status_never_looks_like_real_ci_failure():

@@ -30,7 +30,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from core.task_router import (
+from core.routing.task_router import (
     VALID_TASK_TYPES,
     ClaimedTask,
     TaskRecord,

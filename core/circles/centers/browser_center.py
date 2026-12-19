@@ -65,7 +65,7 @@ class BrowserCenter(CircleCenter):
         return None
 
     def resolve_adapter(self, envelope: ExecutionEnvelope):  # noqa: ANN201
-        from core.browser_session_manager import session_manager
+        from core.tools.browser.session_manager import session_manager
 
         return session_manager
 

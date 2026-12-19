@@ -225,7 +225,7 @@ async def test_tool_error_reported_honestly(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_agent_tools_policy_mappings() -> None:
-    from core.mcp_policy import evaluate_tool
+    from core.mcp_runtime.mcp_policy import evaluate_tool
 
     assert evaluate_tool("search_database") == ("ALLOW", "R0")
     assert evaluate_tool("check_system_health") == ("ALLOW", "R0")

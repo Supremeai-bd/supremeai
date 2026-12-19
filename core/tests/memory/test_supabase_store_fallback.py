@@ -468,7 +468,7 @@ def test_force_reconnect_rechecks_provider(tmp_path, monkeypatch):
 # Embedding chain — তিন স্তরের fallback, সব ব্যর্থ হলে None
 # ─────────────────────────────────────────────────────────────────────────────
 def test_generate_embedding_primary_path(store, monkeypatch):
-    import core.embeddings as emb
+    import core.knowledge.embeddings as emb
 
     monkeypatch.setattr(emb, "embed_for_pgvector", lambda text, pg_dim: [0.5] * pg_dim)
     result = store._generate_embedding("hello")
@@ -477,7 +477,7 @@ def test_generate_embedding_primary_path(store, monkeypatch):
 
 
 def test_generate_embedding_all_methods_fail_returns_none(store, monkeypatch):
-    import core.embeddings as emb
+    import core.knowledge.embeddings as emb
 
     monkeypatch.setattr(
         emb,

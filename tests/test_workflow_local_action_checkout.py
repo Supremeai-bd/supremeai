@@ -59,18 +59,9 @@ def test_detector_catches_the_regression_and_respects_checkout_path():
     assert local_action_before_checkout(fixed) == []
 
 
-def test_landing_jobs_load_action_from_trusted_base():
-    workflow = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text())
-    for job_id in ("owner-review-hold", "merge-verified-pr"):
-        steps = workflow["jobs"][job_id]["steps"]
-        checkout = next(s for s in steps if s.get("uses", "").startswith("actions/checkout@"))
-        assert checkout["with"] == {
-            "ref": "${{ needs.resolve-execution-tier.outputs.pr_base_sha }}",
-            "path": "_verifier-base",
-            "persist-credentials": False,
-        }
-        assert any(s.get("uses") == "./_verifier-base/.github/actions/select-gh-token" for s in steps)
-
+# Bangla (queue retired): the trusted-base landing jobs (owner-review-hold/merge-verified-pr)
+# retired with the PR-queue lane - no unified job loads PR-adjacent code from a foreign base;
+# ci-pr.yml checks out the PR head directly on its own branch.
 
 @pytest.mark.parametrize("checkout", [".", "_verifier-base"])
 def test_token_action_executes_script_from_its_own_checkout(tmp_path, checkout):

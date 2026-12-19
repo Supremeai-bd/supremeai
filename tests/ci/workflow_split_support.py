@@ -20,7 +20,14 @@ import re
 from pathlib import Path
 from typing import Any
 
-import yaml
+# বাংলা: stdlib-only চুক্তি — নাইটলি hygiene-এর bare unittest স্টেপ (যেমন test_issue_lifecycle) কোনো
+# প্যাকেজ ইনস্টল ছাড়া চলে; সেখানে pyyaml নেই। তাই yaml এখানে lazy: text-only হেল্পারগুলো
+# (workflow_text/job_text/unified_text/nightly_text) yaml ছাড়াই কাজ করে, আর yaml-পার্সিং চাইলে
+# default_loader() স্পষ্ট বার্তায় ব্যর্থ হয়।
+try:
+    import yaml
+except ModuleNotFoundError:  # bare stdlib env — দেখুন default_loader()
+    yaml = None  # type: ignore[assignment]
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
@@ -29,8 +36,21 @@ _OUTPUT_REF = re.compile(r"\$\{\{\s*(needs\.[\w-]+\.outputs\.\w+)\s*\}\}")
 _EXPR = re.compile(r"^\$\{\{\s*(.*?)\s*\}\}$", re.S)
 
 
-def load(path: Path, loader: Any = yaml.SafeLoader) -> dict[str, Any]:
-    return yaml.load(path.read_text(encoding="utf-8"), Loader=loader)  # noqa: S506 — Safe/BaseLoader only
+def default_loader() -> Any:
+    """PyYAML থাকলে SafeLoader; না থাকলে স্পষ্ট বার্তায় ব্যর্থ (text-only পথে এটি ডাকা হয় না)।"""
+    if yaml is None:
+        raise RuntimeError(
+            "PyYAML অনুপস্থিত: এই পথ yaml-পার্সিং দাবি করে — 'pip install pyyaml' দিন; "
+            "text-only হেল্পার (workflow_text/job_text/unified_text/nightly_text) yaml ছাড়াই চলে"
+        )
+    return yaml.SafeLoader
+
+
+def load(path: Path, loader: Any | None = None) -> dict[str, Any]:
+    # বাংলা: loader আগে resolve — yaml=None হলে default_loader() স্পষ্ট RuntimeError দেয়,
+    # `yaml.load` attribute-access তার আগে চলে গিয়ে AttributeError না ছড়ায়।
+    resolved = loader or default_loader()
+    return yaml.load(path.read_text(encoding="utf-8"), Loader=resolved)  # noqa: S506 — Safe/BaseLoader only
 
 
 def _as_list(value: Any) -> list[str]:
@@ -50,6 +70,11 @@ def called_files(umbrella: str, prefix: str) -> list[Path]:
 
 
 def workflow_files(umbrella: str, prefix: str) -> list[Path]:
+    # বাংলা: bare stdlib env (pyyaml নেই) — umbrella-র `uses:` তালিকা পার্স করা যায় না, তাই
+    # prefix-glob fallback (alphabetical)। text-only যাচাইগুলো (assertIn/assertNotIn) ক্রম-অসংবেদী,
+    # আর yaml থাকলে সবসময় umbrella-job-ক্রমই থাকে (নিচের পথ অপরিবর্তিত)।
+    if yaml is None:
+        return [WORKFLOWS / umbrella, *sorted(WORKFLOWS.glob(f"{prefix}*.yml"))]
     return [WORKFLOWS / umbrella, *called_files(umbrella, prefix)]
 
 
@@ -131,7 +156,7 @@ def _inline(caller: dict[str, Any], loader: Any) -> dict[str, Any]:
     return out
 
 
-def effective_workflow(umbrella: str, prefix: str, loader: Any = yaml.SafeLoader) -> dict[str, Any]:
+def effective_workflow(umbrella: str, prefix: str, loader: Any | None = None) -> dict[str, Any]:
     """umbrella-র top-level + সব job-এর কার্যকর flattened রূপ (`loader=yaml.BaseLoader` → সব scalar স্ট্রিং)।"""
     top = load(WORKFLOWS / umbrella, loader)
     jobs: dict[str, Any] = {}
@@ -171,7 +196,7 @@ def job_text(umbrella: str, prefix: str, job_id: str) -> str:
 UNIFIED, UNIFIED_PREFIX = "unified-pipeline.yml", "_ci-"
 
 
-def unified_workflow(loader: Any = yaml.SafeLoader) -> dict[str, Any]:
+def unified_workflow(loader: Any | None = None) -> dict[str, Any]:
     return effective_workflow(UNIFIED, UNIFIED_PREFIX, loader)
 
 

@@ -70,7 +70,7 @@ async def check_unified_memory() -> bool:
     """Check if unified memory is available"""
     try:
         # FIX (import): canonical facade is UnifiedMemoryInterface (was UnifiedMemory).
-        from core.unified_memory import UnifiedMemoryInterface  # noqa: F401
+        from core.knowledge.unified_memory import UnifiedMemoryInterface  # noqa: F401
 
         return True
     except ImportError:
@@ -107,7 +107,8 @@ async def browser_service_health():
         except Exception as e:
             logger.warning(f"[browser-health] capability {capability_name} check failed: {e}")
             health_status["capabilities"].append(
-                {"name": capability_name, "available": False, "error": str(e)}
+                # বাংলা (CodeQL stack-trace-exposure): health-payload-এ শ্রেণি-নাম; বার্তা logger.warning-এ আছে।
+                {"name": capability_name, "available": False, "error": type(e).__name__}
             )
             health_status["status"] = "degraded"
 

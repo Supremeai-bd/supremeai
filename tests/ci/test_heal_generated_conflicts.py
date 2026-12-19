@@ -149,10 +149,4 @@ def test_pr_branch_dispatch_skips_the_index_check_like_the_pr_lane():
     assert not rag.is_pr_lane({})
 
 
-def test_the_main_push_queue_job_runs_the_healer_before_label_sync():
-
-    wf = unified_workflow()
-    names = [s.get("name", "") for s in wf["jobs"]["auto-update-open-prs"]["steps"]]
-    heal_i = next(i for i, n in enumerate(names) if n.startswith("Heal generated-file-only merge conflicts"))
-    sync_i = next(i for i, n in enumerate(names) if n.startswith("Reconcile PR queue"))
-    assert heal_i < sync_i
+# Bangla (queue retired, continuation of #2336): push-time queue update/heal lanes retired with _ci-queue-ops.yml.

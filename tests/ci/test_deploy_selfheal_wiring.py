@@ -122,8 +122,13 @@ def test_auto_rollback_is_opt_in_pinned_and_uses_rollback_choices() -> None:
     vars.AUTO_ROLLBACK_ENABLED=='true' হলে; target একই service-এর verified previous live SHA
     (shallow checkout-এর literal "HEAD~1" নয়); deploy-registry নাম rollback choice-এ ম্যাপ।"""
     steps = _load(DEPLOY)["jobs"]["deploy-render-services"]["steps"]
-    step = next(s for s in steps if s.get("name") == "Auto-dispatch emergency rollback on deploy/canary failure")
+    step = next(s for s in steps if s.get("name") == "Auto-dispatch rollback after verified release or canary failure")
     run = step["run"]
+    condition = " ".join(str(step["if"]).split())
+    assert "failure()" in condition
+    assert "steps.deploy.outcome == 'success'" in condition
+    assert "steps.attest.outcome == 'failure'" in condition
+    assert "steps.canary.outcome == 'failure'" in condition
     assert step["env"]["AUTO_ROLLBACK_ENABLED"] == "${{ vars.AUTO_ROLLBACK_ENABLED }}"
     assert '"${AUTO_ROLLBACK_ENABLED:-}" != "true"' in run
     assert 'target="${ROLLBACK_TARGET_SHA:-}"' in run
@@ -158,11 +163,15 @@ def test_rollback_dispatch_is_exclusive_lane() -> None:
     assert rollback_jobs["rollback-resolve-targets"]["if"] == "inputs.rollback_service != 'none'"
     assert rollback_jobs["rollback"]["if"] == "inputs.rollback_service != 'none' && github.ref == 'refs/heads/main'"
     assert rollback_jobs["rollback"]["needs"] == "rollback-resolve-targets"
-    # needs-chain ছাড়াই (বা always()/!cancelled() দিয়ে) dispatch-এ চলতে পারে এমন job — সবকটিতে guard।
-    for name in ("resolve-execution-tier", "service-health", "cd-deploy",
-                 "sync-deployment-config-check",
-                 "cleanup-pipeline-logs", "public-mirror-sync"):
+    # Bengali: independent housekeeping/mirror workflows নিজের dispatch guard রাখে;
+    # rollback lane-এর সঙ্গে unified deploy DAG-এ আর জুড়ে থাকে না.
+    for name in ("resolve-execution-tier", "cd-deploy"):
         assert "inputs.rollback_service == 'none'" in str(jobs[name].get("if", "")), name
+    assert "ci-ops-sync" not in jobs and "ci-mirror-sync" not in jobs
+    ops = _load(ROOT / ".github" / "workflows" / "_ci-ops-sync.yml")["jobs"]
+    assert "inputs.rollback_service == 'none'" in str(ops["cleanup-pipeline-logs"].get("if", ""))
+    mirror = _load(ROOT / ".github" / "workflows" / "_ci-mirror-sync.yml")["jobs"]
+    assert "inputs.rollback_service == 'none'" in str(mirror["public-mirror-sync"].get("if", ""))
 
 
 def test_job_budget_covers_polling_and_release_verification() -> None:
