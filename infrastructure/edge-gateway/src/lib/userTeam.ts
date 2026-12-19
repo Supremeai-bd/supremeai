@@ -42,8 +42,54 @@ export interface TeamDeps {
   verify: (request: Request) => Promise<UpstreamSessionVerification>;
 }
 
-/** Owner counts as one seat. */
-export const MAX_SEATS = 10;
+/**
+ * বাংলা মন্তব্য (#2292/#2374 seat-entitlement truth, design §12.2): আসনসীমা
+ * এখন plan/role থেকে আসে — হার্ডকোড `Pro/10` নয়। Canonical caps core
+ * `plans_ssot.CODE_TIER_LIMITS`-এর সমান (parity যাচাই:
+ * `core/tests/services/test_plans_ssot.py`)। unknown/missing plan → Free
+ * safe-fail (1 seat, owner সহ); Pro fallback নিষিদ্ধ। admin/master_admin →
+ * Enterprise (core login payload-এর Enterprise semantics)।
+ */
+export const PLAN_SEAT_CATALOG: Record<string, number> = {
+  free: 1,
+  starter: 1,
+  pro: 10,
+  enterprise: 50,
+};
+const PLAN_TIER_LABELS: Record<string, string> = {
+  free: 'Free',
+  starter: 'Starter',
+  pro: 'Pro',
+  enterprise: 'Enterprise',
+};
+const ADMIN_ROLES = new Set(['admin', 'master_admin']);
+
+export interface SeatEntitlement {
+  tier: string;
+  maxSeats: number;
+}
+
+/** plan/role → {tier, maxSeats}; যেকোনো অজানা মানে Free/1-এ safe-fail। */
+export function resolveSeatEntitlement(
+  plan?: string | null,
+  role?: string | null
+): SeatEntitlement {
+  const normalizedRole = String(role || '')
+    .trim()
+    .toLowerCase();
+  if (ADMIN_ROLES.has(normalizedRole)) {
+    return { tier: 'Enterprise', maxSeats: PLAN_SEAT_CATALOG.enterprise };
+  }
+  const key = String(plan || '')
+    .trim()
+    .toLowerCase();
+  const known = Object.prototype.hasOwnProperty.call(PLAN_SEAT_CATALOG, key);
+  return {
+    tier: known ? PLAN_TIER_LABELS[key] : 'Free',
+    maxSeats: known ? PLAN_SEAT_CATALOG[key] : PLAN_SEAT_CATALOG.free,
+  };
+}
+
 const MEMBER_ROLES = new Set<MemberRole>(['Developer', 'Reviewer', 'Viewer']);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -176,7 +222,14 @@ export async function handleUserTeamRequest(
   const rosterReply = async (extra: Record<string, unknown> = {}) => {
     const members = await loadRoster();
     if (!members) return fail(502, 'Could not read your team.');
-    return reply({ ...extra, members, maxSeats: MAX_SEATS, tier: 'Pro', source: 'supabase' });
+    const entitlement = resolveSeatEntitlement(session.plan, session.role);
+    return reply({
+      ...extra,
+      members,
+      maxSeats: entitlement.maxSeats,
+      tier: entitlement.tier,
+      source: 'supabase',
+    });
   };
 
   // ── Team chat ──────────────────────────────────────────────────────────────
@@ -244,11 +297,12 @@ export async function handleUserTeamRequest(
       .trim()
       .slice(0, 80);
 
+    const entitlement = resolveSeatEntitlement(session.plan, session.role);
     const current = await loadRoster();
     if (!current) return fail(502, 'Could not read your team.');
     const existing = current.find((m) => m.role !== 'Owner' && m.email === email);
-    if (!existing && current.length >= MAX_SEATS) {
-      return fail(409, `Seat limit reached (${MAX_SEATS} including you).`);
+    if (!existing && current.length >= entitlement.maxSeats) {
+      return fail(409, `Seat limit reached (${entitlement.maxSeats} including you).`);
     }
     const res = await db(env, fetchImpl, 'team_members?on_conflict=team_owner_id,email', {
       method: 'POST',
@@ -259,7 +313,7 @@ export async function handleUserTeamRequest(
     const members = await loadRoster();
     if (!members) return fail(502, 'Could not read your team.');
     const member = members.find((m) => m.role !== 'Owner' && m.email === email);
-    return reply({ success: true, member, members, maxSeats: MAX_SEATS });
+    return reply({ success: true, member, members, maxSeats: entitlement.maxSeats });
   }
 
   const memberId = segments[0];
