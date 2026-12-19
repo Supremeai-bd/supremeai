@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 
 # বাংলা (রিভিউ-ফিক্স): identity সবসময় JWT থেকে — পাথের user_id আর বিশ্বাস নয়।
-from api.dependencies import get_current_user_token, resolve_target_user
+from core.api.dependencies import get_current_user_token, resolve_target_user
 
 from core.cache.predictive_cache_engine import get_predictive_engine
 
