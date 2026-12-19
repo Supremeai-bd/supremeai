@@ -233,6 +233,50 @@ export class TowerToolCatalog {
     };
   }
 
+  validatePartialArguments(
+    name: string,
+    args: Record<string, unknown>,
+  ): { ok: true; value: Record<string, unknown> } | { ok: false; error: string } {
+    const entry = this.entries.get(name);
+    if (!entry) return { ok: false, error: this.unknownToolMessage(name) };
+    const denial = toolListAccessError(name);
+    if (denial) return { ok: false, error: denial };
+    const shape = entry.shape as z.ZodRawShape | undefined;
+    if (!shape) {
+      return Object.keys(args).length === 0
+        ? { ok: true, value: {} }
+        : { ok: false, error: `Tool '${name}' does not accept arguments.` };
+    }
+    const parsed = z.object(shape).partial().strict().safeParse(args);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; "),
+      };
+    }
+    return { ok: true, value: parsed.data };
+  }
+
+  validateStructuredOutput(
+    name: string,
+    value: unknown,
+  ): { ok: true; value: Record<string, unknown> } | { ok: false; error: string } {
+    const entry = this.entries.get(name);
+    if (!entry) return { ok: false, error: this.unknownToolMessage(name) };
+    const denial = toolListAccessError(name);
+    if (denial) return { ok: false, error: denial };
+    const shape = entry.outputSchema as z.ZodRawShape | undefined;
+    if (!shape) return { ok: false, error: `Tool '${name}' has no registered output schema.` };
+    const parsed = z.object(shape).safeParse(value);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; "),
+      };
+    }
+    return { ok: true, value: parsed.data };
+  }
+
   async invoke(
     name: string,
     args: Record<string, unknown>,
