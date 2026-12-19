@@ -77,12 +77,15 @@ SWALLOWING = frozenset(
 
 
 def _iter_files() -> list[Path]:
-    """রেপোর ভিতরের সব .py — tests সহ, কারণ টেস্টও একই নাম-ধাক্কায় ভোগে।"""
-    skip = {"node_modules", "__pycache__", ".venv", "build", "dist", ".git"}
+    """রেপোর ভিতরের সব .py — tests সহ, virtualenv ও generated tree বাদে।"""
+    skip = {"node_modules", "__pycache__", "build", "dist", ".git"}
     out = []
     for path in ROOT.rglob("*.py"):
         parts = set(path.relative_to(ROOT).parts)
-        if parts & skip:
+        if parts & skip or any(
+            part in {".venv", "venv"} or part.startswith((".venv-", "venv-"))
+            for part in parts
+        ):
             continue
         out.append(path)
     return sorted(out)

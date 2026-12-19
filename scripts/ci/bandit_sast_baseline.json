@@ -83,7 +83,7 @@
   "core/agents/skill_librarian.py": {
    "B310": 1
   },
-  "core/ai_routing.py": {
+  "core/routing/ai_routing.py": {
    "B101": 1
   },
   "core/alembic_migrations/versions/j9k0l1m2n3o4_add_missing_live_model_tables.py": {
@@ -156,7 +156,7 @@
   "core/database/db_repository.py": {
    "B608": 1
   },
-  "core/db_schema_gate.py": {
+  "core/database/db_schema_gate.py": {
    "B310": 1
   },
   "core/docs/examples/retry_integration_example.py": {
@@ -202,7 +202,7 @@
   "core/intelligence/synaptic_memory.py": {
    "B101": 1
   },
-  "core/kaggle_orchestrator.py": {
+  "core/routing/kaggle_orchestrator.py": {
    "B107": 1
   },
   "core/knowledge_base.py": {
@@ -253,7 +253,7 @@
   "core/monitoring/logging_config.py": {
    "B108": 1
   },
-  "core/multi_platform_orchestrator.py": {
+  "core/routing/multi_platform_orchestrator.py": {
    "B404": 1,
    "B603": 1
   },
@@ -490,10 +490,6 @@
    "B404": 1,
    "B603": 1
   },
-  "evals/golden/run_eval.py": {
-   "B105": 1,
-   "B310": 2
-  },
   "examples/gateway_client.py": {
    "B310": 3
   },
@@ -650,6 +646,10 @@
   "skills/installer.py": {
    "B404": 1,
    "B603": 1
+  },
+  "tooling/evals/golden/run_eval.py": {
+   "B105": 1,
+   "B310": 2
   }
  },
  "meta": {
@@ -661,9 +661,9 @@
    "core/examples/sample_buggy.py (labeled teaching sample)",
    "paths outside the scan targets"
   ],
-  "head": "50d866c 2026-12-12",
+  "head": "9ca08c671 2026-12-15",
   "issue": 1809,
-  "reconciled_dated": "2026-12-12",
+  "reconciled_dated": "2026-12-14",
   "relocations": [
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
@@ -701,6 +701,16 @@
      "B104": 1
     },
     "to": "core/configuration/config_validator.py"
+   },
+   {
+    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
+    "from": "evals/golden/run_eval.py",
+    "reconciled": "2026-12-14",
+    "rules": {
+     "B105": 1,
+     "B310": 2
+    },
+    "to": "tooling/evals/golden/run_eval.py"
    }
   ],
   "tool": "bandit",

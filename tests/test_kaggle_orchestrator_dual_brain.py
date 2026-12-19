@@ -11,7 +11,7 @@ REPO_ROOT = HERE.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from core.kaggle_orchestrator import (
+from core.routing.kaggle_orchestrator import (
     KaggleAccount,
     KaggleJob,
     KaggleOrchestrator,

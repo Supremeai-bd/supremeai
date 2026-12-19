@@ -6,7 +6,7 @@ from typing import Any
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from core.monitoring.logging_config import logger
-from core.upload_validator import validate_upload
+from core.security.upload_validator import validate_upload
 
 router = APIRouter(prefix="/diagram", tags=["diagram-to-architecture"])
 

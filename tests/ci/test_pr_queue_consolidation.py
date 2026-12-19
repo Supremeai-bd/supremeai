@@ -211,26 +211,10 @@ def test_fold_regenerates_stale_generated_index(tmp_path):
     assert index.split() == ["a_tool.py", "generate_script_index.py", "z_tool.py"]
 
 
-def test_nightly_retries_consolidation_from_live_queue_with_shared_lock():
-    """বাংলা (#1369): push-এ pending follower nightly-তে নতুন main push ছাড়াই ফের চেষ্টা পায়।"""
-    import shlex
+# Bangla (queue retired): push-time consolidation retries retired; the nightly pr-queue-rank-sync
+# job remains the single serial consolidation lane (queue_lock_skip_safety tests pin its lock).
 
 
-    ops = nightly_workflow()
-    unified = unified_workflow()
-    job = ops["jobs"]["pr-queue-rank-sync"]
-    assert "github.event_name == 'schedule'" in job["if"]
-    commands = [shlex.split(s["run"]) for s in job["steps"]
-                if "scripts/ci/sync_pr_queue_labels.py" in s.get("run", "")]
-    assert len(commands) == 1
-    assert {"--live-queue", "--consolidate"} <= set(commands[0])
-    assert "--dry-run" not in commands[0]
-    # বাংলা: push/nightly একই branch-এ একসঙ্গে fold বা labels লিখবে না।
-    assert active_lock("pr-queue-rank-sync", job) == active_lock(
-        "auto-update-open-prs", unified["jobs"]["auto-update-open-prs"]) == ("pr-queue-refresh", False)
-    checkout = next(s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@"))
-    assert checkout["with"]["ref"] == "main"
-    assert checkout["with"]["persist-credentials"] is False
 
 
 def test_pending_follower_retried_when_green_without_moving_rank1(monkeypatch):
@@ -552,45 +536,8 @@ def test_real_git_overflow_rollover_and_repeat_are_idempotent(bundle_remote, mon
     assert len(calls) == count
 
 
-@pytest.mark.parametrize("action,can_label,should_clear", [
-    ("synchronize", "true", True), ("opened", "true", False), ("synchronize", "false", False),
-])
-def test_fix_push_resets_system_fold_hold_but_not_approval_or_manual_hold(tmp_path, action, can_label, should_clear):
-    import os
-
-
-    workflow = unified_workflow()
-    script = next(s["run"] for job in workflow["jobs"].values() for s in job.get("steps", [])
-                  if 'if [ "${EVENT_ACTION:-}" = "synchronize" ]' in s.get("run", ""))
-    start = script.index('if [ "${EVENT_ACTION:-}" = "synchronize" ]')
-    reset = script[start:script.index("\nfi", start) + 3]
-    # বাংলা (#2075/C1): fix-push hold-মোছার একমাত্র লেখক এখন canonical script — workflow-তে
-    # inline `gh pr edit --remove-label` আর নেই (এক স্টেট, দুই লেখক ছিল)। তাই stub করতে হয়
-    # `gh` নয়, `python3`-কে: আর্গুমেন্ট থেকে PR/repo পড়ে ওই একই canonical call যাচাই করি।
-    shim = tmp_path / "python3"
-    shim.write_text(
-        "#!/usr/bin/env bash\n"
-        'printf "%s\\n" "$@" > "$OUTPUT"\n'
-        "exit 0\n",
-        encoding="utf-8",
-    )
-    shim.chmod(0o755)
-    output = tmp_path / "gh-args"
-    result = subprocess.run(["bash", "-c", reset],
-                            check=False, env={**os.environ, "EVENT_ACTION": action, "CAN_LABEL": can_label,
-                                 "PR_NUMBER": "123", "GITHUB_REPOSITORY": "fixture/repo", "OUTPUT": str(output),
-                                 "PATH": f"{tmp_path}:{os.environ['PATH']}"},
-                            capture_output=True, text=True)
-    assert result.returncode == 0
-    assert output.exists() is should_clear
-    if should_clear:
-        args = output.read_text().splitlines()
-        # canonical single-writer call: script + flag + PR + repo
-        assert "scripts/ci/sync_pr_queue_labels.py" in args
-        assert "--clear-recovery-labels" in args
-        assert args[args.index("--clear-recovery-labels") + 1] == "123"
-        assert args[args.index("--repo") + 1] == "repo"  # ${GITHUB_REPOSITORY#*/} — owner বাদ
-
+# Bangla (queue retired): fix-push fold-hold reset retired with the queue-check step;
+# the canonical --clear-recovery-labels flag stays in sync_pr_queue_labels.py.
 
 @pytest.mark.parametrize("attack_path", ["scripts/ops/generate_script_index.py", "scripts/lib/__init__.py",
                                         "scripts/lib/auto_discovery.py", "scripts/dataclasses.py",

@@ -106,6 +106,9 @@ await RequestContextStore.run(anon, async () => {
   const repoTargeted = [
     "github_actions_op", "github_workflow_runs", "github_get_failed_logs",
     "github_list_secrets", "github_read_file", "github_list_prs",
+    // #2295 follow-up: workflow-log tools + mutators (repoDefaultNote disclosure)
+    "github_list_run_jobs", "github_get_job_log", "github_download_run_logs",
+    "github_cancel_workflow_run", "github_approve_workflow_run", "github_rerun_workflow",
   ];
   for (const wire of repoTargeted) {
     const t = github.find((x) => x.name === wire);

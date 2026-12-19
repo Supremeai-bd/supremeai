@@ -17,7 +17,7 @@ logging.basicConfig(level=logging.INFO)
 async def migrate_embeddings():
     """Re-encode ai_memory using the canonical 384-dimensional pgvector contract."""
     try:
-        from core.embeddings import embed_for_pgvector
+        from core.knowledge.embeddings import embed_for_pgvector
         from supabase import create_client
 
         url = settings.supabase_url

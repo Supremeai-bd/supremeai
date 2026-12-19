@@ -70,3 +70,101 @@ and publish commands/results, missing tests, compatibility and rollback in its P
 A rollback must restore both code and runtime configuration; revert a coordinated PR
 only after checking data migration and deployment effects. Phase 1 changes documentation
 and its link validation only; it changes no runtime paths, permissions or sync policy.
+
+## Folder-work assignment and path decision record (follow-up, 2026-12-14)
+
+This follow-up concerns folder reorganization only. It is **not an ADR approval,
+a public-surface expansion, or sync readiness**. The machine-readable path/role
+proposal is [`config/ci/reorg_2297_ownership_manifest.json`](../../config/ci/reorg_2297_ownership_manifest.json).
+It records responsibility areas, not assigned people. Owner acceptance and the
+security/boundary review are pending. Values are proposals, not automatic moves.
+
+### Independent workstreams and merge dependencies
+
+| Agent | Workstream | Exclusive implementation focus | Handoff / gates |
+|---|---|---|---|
+| 1 | Architecture | This manifest, ownership, compatibility and boundary review | Map is a proposal; owner and security reviewers approve individual destinations. |
+| 2 | Contracts | Schema source, generators, consumers and package layout | Keep existing contract URLs and consumer resolution until migration is proven; coordinate generated artifacts with 8. |
+| 3 | Core domain | Domain-owned modules, existing candidate branches and compatibility shims | Coordinate edits to Core with 4; avoid treating duplicate basename or unused import as proof of equivalence. |
+| 4 | Core runtime | Core launcher, image context and proposed service path | Complete import/build/boot audit in parallel; integrate 3's approved result before final move. |
+| 5 | Gateway and browser | Each service's launcher, image, import and dependency boundaries | Each independently deployable; shared deployment changes must be coordinated with 6 and 8. |
+| 6 | Tower and infrastructure | Tower runtime, infrastructure ownership and deployment wiring | Render uses a Node rootDir; Dockerfile exists but is not evidence Render uses it. Coordinate shared `render.yaml`. |
+| 7 | Tooling and config | Safe CI/dev/ops organization and non-secret config | Keep `.github/` root; preserve trusted-base loading, authority lists and all security gates. |
+| 8 | Integration | Combined imports, tests, CI, deployment review, docs and rollback | Prepare tests now; final integration depends on the other workstreams. |
+
+Each branch must remain reviewable and preserve existing paths where needed.
+Shared `render.yaml`, generated maps/baselines, trusted CI guard code and shared
+consumers can be touched by more than one workstream only with coordination;
+rebase and rerun the affected tests after each accepted change. No workstream may
+assume its branch-only generated baseline represents the combined result.
+
+### Verified deployment facts and open questions
+
+- Gateway: `render.yaml` selects `gateway/Dockerfile` with repository-root context;
+  that Dockerfile copies `gateway/`, `core/` and the Infisical bootstrap, and starts
+  `gateway.service.app:app`. Preserve all three copy inputs and fail-closed startup.
+- Browser: `render.yaml` uses `browser/Dockerfile`, context `browser/`; the image
+  copies flat `*.py` and starts `main:app`. A shared Core import is not available
+  merely because a checkout has one.
+- Core: `core/Dockerfile` copies the Core build context to `/app` and `/opt/core`,
+  starting `python main.py`. Its deployment configuration is not established by
+  `render.yaml`; verify the actual dashboard/build context before changing it.
+- Tower: `render.yaml` specifies `rootDir: infrastructure/mcp-control-plane` and
+  a relative `../../scripts/runtime/infisical_bootstrap.py` start command. Preserve
+  the relative resolution and actual package entrypoint; verify platform behavior.
+- The stable Gateway external spec is `api-schemas/gateway.openapi.yaml`; the
+  authoritative owner of every other contract and cross-language delivery are open.
+  Existing API schemas have runtime, workflow, fixture and external consumers.
+
+### Boundary review is a precondition, not a bypass
+
+At the pinned base, `scripts/ci/boundary_sanitization_guard.py --files` reports
+unapproved surfaces for some existing root modules as well as proposed destinations
+such as `tooling/`, `core/errors/`, `core/deployment/` and `core/knowledge/`.
+Tracked files alone do not authorize public exposure of a new path. Individual
+workstreams must run the changed-file boundary scan and route findings for owner and
+security review; do not expand a whole subtree, disable a check, or interpret a
+reported finding as proof that content is secret. The fact that this scanner flags a
+path is not by itself proof that a particular GitHub workflow enforces it.
+
+### Required handoff per implementation PR
+
+Record source/base SHA, proposed and legacy paths, imports and entrypoints, actual
+service deployment context, owner/reviewer, security-boundary findings, tests and
+unavailable checks. Provide a rollback restoring both code and configuration. Use
+isolated tests as evidence only for what they exercise; full CI, Docker build and
+live deployment require separate evidence. `public-mirror/` rename and all sync,
+snapshot and quarantine automation remain out of scope under current direction.
+
+## R1 current-truth reconciliation (2026-12-15)
+
+Post-`#2334` reconciliation pinned at `main` `4e8e62d10078d6a331df044531f8f69fe3152fe5`
+(18 surviving `agent/*2297*` branches, merged relocations, fan-in inventory, baseline
+checks, owner decision gate and per-batch rollback) is recorded in:
+
+- Machine-readable inventory: [`config/ci/reorg_2297_r1_reconciliation.json`](../../config/ci/reorg_2297_r1_reconciliation.json)
+- Dated audit report: [`docs/audit/REORG_2297_R1_RECONCILIATION_2026-12-15.md`](../audit/REORG_2297_R1_RECONCILIATION_2026-12-15.md)
+
+The earlier proposal manifest [`config/ci/reorg_2297_ownership_manifest.json`](../../config/ci/reorg_2297_ownership_manifest.json)
+remains unmodified and stays `proposal_only_no_ownership_or_surface_approval`.
+
+### URL policy mirror maintenance (`DEC-2` / `REM-2`)
+
+`core/url_policy.py` is the canonical SSRF policy; `browser/url_policy.py` is its
+byte-identical copy for `dockerContext: browser` (guarded by
+[`tests/test_url_policy_single_source.py`](../../tests/test_url_policy_single_source.py)).
+After a reviewed change to `core/url_policy.py`, run:
+
+```sh
+python scripts/ops/sync_url_policy_mirror.py          # read-only; exits 1 on drift
+python scripts/ops/sync_url_policy_mirror.py --write  # atomic byte copy (refuses symlinks)
+```
+
+### R1–R8 closeout note (2026-12-15)
+
+Scoped R1–R8 reconciliation, final `done / retained / deferred / hold` dispositions,
+the `DEC-4` compatibility window (`2026-12-15` → `2027-01-14` or 2 release cycles),
+the `DEC-5` `services/` HOLD, and per-batch rollback steps are recorded in
+[`docs/audit/REORG_2297_R1_RECONCILIATION_2026-12-15.md`](../audit/REORG_2297_R1_RECONCILIATION_2026-12-15.md)
+and [`config/ci/reorg_2297_r1_reconciliation.json`](../../config/ci/reorg_2297_r1_reconciliation.json).
+

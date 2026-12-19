@@ -372,7 +372,7 @@ async def health() -> dict[str, str]:
 @app.get("/release")
 async def release() -> dict[str, Any]:
     """Safe unauthenticated release identity endpoint for deploy attestation."""
-    from core.release_info import build_release_payload
+    from core.deployment.release_identity import build_release_payload
 
     # বাংলা মন্তব্য (#1050/#1060 root-fix): স্বাধীন ইমপ্ল → SSOT ডেলিগেশন।
     # started_at এখন এখানেও আসে (আগে ছিল না — সারফেস-প্যারিটি), role অপরিবর্তিত।
@@ -769,7 +769,7 @@ def _start_kaggle_dispatcher() -> None:
 
     def _loop() -> None:
         try:
-            from core.kaggle_orchestrator import KaggleOrchestrator
+            from core.routing.kaggle_orchestrator import KaggleOrchestrator
 
             orchestrator = KaggleOrchestrator.get_instance()
         except Exception as exc:

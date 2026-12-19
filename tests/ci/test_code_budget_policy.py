@@ -117,8 +117,10 @@ def test_guard_operational_failure_is_still_exit_2_even_in_hold_mode(monkeypatch
 
 
 def test_ci_uses_hold_mode_and_landing_modules_are_gate_authority():
-    fatal = "\n".join(s.get("run", "") for s in unified_jobs()["fatal-gate"]["steps"])
-    assert "new_code_budget_guard.py --check --hold-on-overage" in fatal
+    # Bangla (queue retired): the budget guard now runs per-PR in ci-pr.yml checks.
+    ci_pr = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
+    runs = "\n".join(s.get("run", "") for s in ci_pr["checks"]["steps"])
+    assert "new_code_budget_guard.py --check" in runs
     for path in ("scripts/ci/code_budget_landing.py", "scripts/ci/code_budget_policy.py", "scripts/ci/code_diff_scope.py"):
         assert guard.admin_path_reason(path) == "gate"
 

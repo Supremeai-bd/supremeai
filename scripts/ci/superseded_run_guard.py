@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Cancel a superseded pull_request run before its heavy tests start (step-0 waste fix).
+"""Retired PR-run cancellation helper retained for tests/tooling, not main-pipeline wiring.
 
-বাংলা: `unified-pipeline` concurrency (`cancel-in-progress` on pull_request) নতুন push-এর run এলে পুরনো run
-বাতিল করে। কিন্তু তিনটি ফাঁক থাকে, যেখানে পুরনো head-এর run পুরো Heavy/CodeQL চালিয়ে যায় বা উল্টো ক্ষতি করে:
+বাংলা: unified-pipeline-এর PR lane retired; workflow-level cancellation lives in ci-pr.yml.
+This legacy helper can still model a superseded PR run for explicit tooling/tests, but it is
+not invoked by unified-pipeline and has no authority over main push or deploy runs.
+Historical context: it addressed three edge cases around stale PR reruns and duplicate runs:
 
 1. **পুরনো head-এর rerun** (মানুষ/automation, attempt > 1): rerun একই concurrency group-এ ঢুকে **নতুন head-এর
    চলমান run-কেই** বাতিল করে, আর নিজে বাসি head পরীক্ষা করে — যার ফল কখনো land করে না (`--match-head-commit`)।

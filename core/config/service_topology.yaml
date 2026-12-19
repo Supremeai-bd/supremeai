@@ -54,7 +54,11 @@ services:
     canonical_service_id_env: RENDER_API_SERVICE_ID
     watch_paths:
       - "gateway/**"
-      - "config/routing_policy*"
+      - "render.yaml"
+      - "scripts/runtime/infisical_bootstrap.py"
+    exclude_paths:
+      - "scripts/lib/render_client.py"
+      - "gateway/tests/**"
 
   scraper:
     platform: render
@@ -68,10 +72,14 @@ services:
     deploy_key: mcp
     canonical_service_id_env: RENDER_MCP_SERVICE_ID
     watch_paths:
-      - "core/mcp_adapters/**"
-      - "backend/mcp_adapters/**"
-      - "mcp.json"
       - "infrastructure/mcp-control-plane/**"   # #4246 live bug fix: আসল টাওয়ারের ঘর এখানেই
+      - "scripts/runtime/infisical_bootstrap.py"
+      - "render.yaml"
+    exclude_paths:
+      - "infrastructure/mcp-control-plane/test_*.ts"
+      - "infrastructure/mcp-control-plane/test/**"
+      - "infrastructure/mcp-control-plane/*.md"
+      - "infrastructure/mcp-control-plane/**/*.md"
 
   cloudflare:
     platform: cloudflare

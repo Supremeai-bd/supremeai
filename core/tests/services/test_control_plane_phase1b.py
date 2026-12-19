@@ -220,6 +220,6 @@ def test_public_config_reflects_control_plane(db_rows):
 
 
 def test_api_key_vault_has_no_phantom_secure_store_call():
-    from core import api_key_vault
+    from core.security import api_key_vault
 
     assert not hasattr(api_key_vault.ApiKeyVault, "resolve_from_secure_store")

@@ -39,7 +39,7 @@ class AdminHandlersMixin:
 
         # Database Health
         try:
-            from core.health_check import ComprehensiveHealthChecker
+            from core.health.comprehensive_check import ComprehensiveHealthChecker
 
             checker = ComprehensiveHealthChecker()
             db_res = await checker.check_database()

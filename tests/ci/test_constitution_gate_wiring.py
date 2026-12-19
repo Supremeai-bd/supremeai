@@ -78,16 +78,16 @@ def test_gate_status_claim_is_true(gate_id):
 
 
 def test_test_guard_is_enforced_in_guardian_preflight():
-    """বাংলা: মালিকের সিদ্ধান্ত (2026-12-04) — test_guard_gate আসলেই PR আটকায়; নীরবে নামানো যাবে না।"""
+    """Bangla (queue retired): the guardian-preflight wiring retired with the PR-queue lane;
+    test_guard policy is superseded into ci-pr.yml's guards suite + gates library tests."""
     gate = _gates()["test_guard_gate"]
-    assert gate.get("status") == "enforced"
-    assert gate.get("job") == "guardian-preflight"
+    assert gate.get("status") == "superseded" and gate.get("wired") is False
 
 
 def test_predecessor_gate_blocks_in_guardian_preflight():
-    """বাংলা: group-ক্রম আইন — queue `hold:needs-fix` মানে না, তাই গেটটাই আটকায় (লেবেলে পাস নয়)।"""
+    """Bangla (queue retired): same retirement as test_guard - superseded into ci-pr.yml + library."""
     gate = _gates()["predecessor_gate"]
-    assert gate.get("status") == "enforced" and gate.get("job") == "guardian-preflight"
+    assert gate.get("status") == "superseded" and gate.get("wired") is False
     policy = (yaml.safe_load(RULES.read_text(encoding="utf-8")) or {}).get("predecessor_policy") or {}
     assert policy.get("hold_satisfies_gate") is False
 

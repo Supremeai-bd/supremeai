@@ -36,7 +36,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
-from core.agent_mailbox import (
+from core.agents.runtime.agent_mailbox import (
     DEFAULT_INBOX_LIMIT,
     DEFAULT_TENANT_ID,
     MAX_INBOX_LIMIT,

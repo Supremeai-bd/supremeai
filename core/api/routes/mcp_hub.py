@@ -53,7 +53,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.dependencies import get_current_user_token
 from core.config import settings
-from core.mcp_audit import audit_tool_call
+from core.mcp_runtime.mcp_audit import audit_tool_call
 from core.monitoring.logging_config import logger
 from core.security.authentication.rbac import check_totp
 from database.session import get_db_session

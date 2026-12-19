@@ -17,7 +17,7 @@
 - `scripts/ci/ai_knowledge_exchange.py` ও `scripts/ci/ingest_pr_knowledge.py`: issue/PR/manual input থেকে knowledge নেয়; `active` বা regex validation তথ্যকে সত্য বা বিশ্বস্ত source প্রমাণ করে না। পুরোনো ingestion path এখনও স্বয়ংক্রিয়ভাবে quarantine enforcement করে না; সেটিকে নিরাপদ ঘোষণা করা যাবে না।
 - `scripts/ci/decision_records.py`: GitHub issue/PR body ও comments থেকে `ai-decision-record/1`-এ থাকা সীমিত vocabulary-র `reasoning_pattern` সংগ্রহ করে। `python scripts/ci/decision_records.py --catalog` ও `python scripts/ci/decision_records.py --issue 909 --repo Supremeai-bd/supremeai` দিয়ে local read-only review সম্ভব। Output-এ task-specific prose/answer নয়, issue/comment author ও revision metadata-সহ quarantined pattern থাকে। এটি approval, সত্যতা বা PII-নিরাপত্তা প্রমাণ করে না, Supabase-এ লেখে না এবং runtime-এ প্যাটার্ন ঢোকায় না। পুরোনো record-এ pattern না থাকলে সেটি বাদ যায়; free-text থেকে উদ্দেশ্য অনুমান করা হয় না।
 - `gateway/service/free_route_policy.py`: নির্দিষ্ট API route-এর approval ও expiry আছে, কিন্তু সব inference, relay, hosting, storage, egress ও operational billing-এর জন্য শেষ-থেকে-শেষ zero-spend প্রমাণ নয়। `scripts/ops/redis_quota_monitor.py` ব্যবহারের estimate হতে পারে, সর্বত্র billing truth নয়।
-- `evals/golden/run_eval.py`: fixture-based test evaluator-এর mechanics যাচাই করে, live model quality নয়।
+- `tooling/evals/golden/run_eval.py`: fixture-based test evaluator-এর mechanics যাচাই করে, live model quality নয়।
 - #912 merge হয়েছে; deployed SHA, বাস্তব traffic, provider price/quota ও Supabase persistence এখানে যাচাই করা হয়নি।
 
 ## 3. Architecture: পৃথক চারটি স্তর

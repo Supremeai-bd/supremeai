@@ -1,8 +1,8 @@
 diff --git a/.github/workflows/unified-pipeline.yml b/.github/workflows/unified-pipeline.yml
-index 70ae8b4..60a6ab2 100644
+index d1cf088..0ed206d 100644
 --- a/.github/workflows/unified-pipeline.yml
 +++ b/.github/workflows/unified-pipeline.yml
-@@ -182,6 +182,11 @@ jobs:
+@@ -192,6 +192,11 @@ jobs:
        - name: Run Intelligent PR Guard Preflight
          id: guard
          shell: bash
@@ -14,64 +14,6 @@ index 70ae8b4..60a6ab2 100644
          run: |
            node scripts/smart-pr-guard.mjs
            node scripts/sync-versions.mjs --check
-diff --git a/functions/_lib/edge/auth.ts b/functions/_lib/edge/auth.ts
-index 6ced1ec..8b5612d 100644
---- a/functions/_lib/edge/auth.ts
-+++ b/functions/_lib/edge/auth.ts
-@@ -5,7 +5,7 @@ import { fetchWithTimeout, resolveUnifiedApiKey, resolveUpstreamOrigin } from '.
- import type { UpstreamSessionVerification } from './session';
- import { verifyUpstreamSession } from './session';
- 
--import { BASE32_ALPHABET, encodeBase32Bytes } from '../../../src/shared/base32';
-+import { decodeBase32ToBytes, encodeBase32Bytes } from '../../../src/shared/base32';
- export { extractNonGuestBearer } from '../bearer';
- 
- export function timingSafeEqualStrings(a: string, b: string): boolean {
-@@ -82,26 +82,9 @@ export function generateEdgeBase32Secret(byteLength: number = 20): string {
-   return encodeBase32Bytes(bytes);
- }
- 
--export function decodeBase32ToBytes(input: string): Uint8Array {
--  const normalized = String(input || '')
--    .toUpperCase()
--    .replace(/[\s-]+/g, '')
--    .replace(/=+$/, '');
--  let bits = 0;
--  let value = 0;
--  const bytes: number[] = [];
--  for (let i = 0; i < normalized.length; i++) {
--    const idx = BASE32_ALPHABET.indexOf(normalized[i]);
--    if (idx === -1) continue;
--    value = (value << 5) | idx;
--    bits += 5;
--    if (bits >= 8) {
--      bytes.push((value >>> (bits - 8)) & 0xff);
--      bits -= 8;
--    }
--  }
--  return new Uint8Array(bytes);
--}
-+// বাংলা মন্তব্য (#2230 1C/A8): decode এখন shared strict উৎস থেকে —
-+// অবৈধ ক্যারেক্টারে এখন edge-ও throw করে (Node-এর সাথে parity)।
-+export { decodeBase32ToBytes };
- 
- export async function generateEdgeHotp(
-   secretBytes: Uint8Array,
-@@ -168,7 +151,13 @@ export async function verifyEdgeTotpTokenDetailed(
-   if (!/^\d{6}$/.test(cleanCode)) {
-     return { valid: false, matchedStep: null, reason: 'invalid_format' };
-   }
--  const keyBytes = decodeBase32ToBytes(base32Secret);
-+  let keyBytes: Uint8Array;
-+  try {
-+    keyBytes = decodeBase32ToBytes(base32Secret);
-+  } catch {
-+    // বাংলা মন্তব্য (#2230 1C/A8): অবৈধ/খালি secret — verify fail-closed।
-+    return { valid: false, matchedStep: null, reason: 'invalid_secret' };
-+  }
-   if (keyBytes.length === 0) {
-     return { valid: false, matchedStep: null, reason: 'invalid_secret' };
-   }
 diff --git a/functions/_lib/edge/cors.ts b/functions/_lib/edge/cors.ts
 index d69ae29..2db4162 100644
 --- a/functions/_lib/edge/cors.ts
@@ -342,10 +284,10 @@ index 27b88ab..6d78441 100644
    }
  
 diff --git a/scripts/verify-cross-repo-contracts.mjs b/scripts/verify-cross-repo-contracts.mjs
-index 88099b2..b5813db 100644
+index b8f9845..d86332e 100644
 --- a/scripts/verify-cross-repo-contracts.mjs
 +++ b/scripts/verify-cross-repo-contracts.mjs
-@@ -265,22 +265,73 @@ if (seamContract) {
+@@ -352,22 +352,73 @@ if (seamContract) {
    }
  }
  
@@ -427,7 +369,7 @@ index 88099b2..b5813db 100644
 -  seamParityChecked = true;
  }
  
- if (errors.length > 0) {
+ let frontendReport;
 diff --git a/src/adapters/inbox/gatewayChannelAdapter.ts b/src/adapters/inbox/gatewayChannelAdapter.ts
 index 7df5aab..62e660c 100644
 --- a/src/adapters/inbox/gatewayChannelAdapter.ts
@@ -667,53 +609,6 @@ index b274569..bbb7b99 100644
  
  const MCP_TOWER_ORIGIN = process.env.SUPREMEAI_MCP_TOWER_ORIGIN?.trim() || DEFAULT_MCP_TOWER_ORIGIN;
  
-diff --git a/src/server/totp.ts b/src/server/totp.ts
-index 634aefd..8cf3a8d 100644
---- a/src/server/totp.ts
-+++ b/src/server/totp.ts
-@@ -1,39 +1,14 @@
- import crypto from 'crypto';
- 
--import { BASE32_ALPHABET, encodeBase32Bytes } from '../shared/base32';
-+import { decodeBase32ToBytes, encodeBase32Bytes } from '../shared/base32';
- 
- export function encodeBase32(buffer: Buffer): string {
-   return encodeBase32Bytes(buffer);
- }
- 
- export function decodeBase32(input: string): Buffer {
--  const normalized = String(input || '')
--    .toUpperCase()
--    .replace(/[\s-]+/g, '')
--    .replace(/=+$/, '');
--
--  if (!normalized) {
--    throw new Error('TOTP secret cannot be empty.');
--  }
--
--  let bits = 0;
--  let value = 0;
--  const bytes: number[] = [];
--
--  for (let i = 0; i < normalized.length; i++) {
--    const idx = BASE32_ALPHABET.indexOf(normalized[i]);
--    if (idx === -1) {
--      throw new Error(`Invalid Base32 character in TOTP secret: ${normalized[i]}`);
--    }
--    value = (value << 5) | idx;
--    bits += 5;
--    if (bits >= 8) {
--      bytes.push((value >>> (bits - 8)) & 0xff);
--      bits -= 8;
--    }
--  }
--
--  return Buffer.from(bytes);
-+  // বাংলা মন্তব্য (#2230 1C/A8): decode-এর নিয়ম এখন src/shared/base32.ts-তে (একটিই)।
-+  return Buffer.from(decodeBase32ToBytes(input));
- }
- 
- export function generateTotpSecret(byteLength = 20): string {
 diff --git a/src/server/wsBridge.ts b/src/server/wsBridge.ts
 index bedb787..b6c20c4 100644
 --- a/src/server/wsBridge.ts
@@ -824,24 +719,12 @@ index 4d97582..f239d9c 100644
  
  function bufferToBase64Url(buffer: ArrayBuffer): string {
 diff --git a/src/shared/base32.ts b/src/shared/base32.ts
-index 0634772..51a5c7d 100644
+index f436a39..5174585 100644
 --- a/src/shared/base32.ts
 +++ b/src/shared/base32.ts
-@@ -1,7 +1,7 @@
--// বাংলা মন্তব্য: RFC 4648 base32 alphabet ও encode core — src/server/totp.ts ও
--// functions/_lib/edge/auth.ts উভয়ের একমাত্র উৎস (#2238, #2230 Phase 0 dedup)।
--// decode ইচ্ছাকৃতভাবে আলাদা: server strict (invalid char-এ throw) বনাম edge lenient
--// (skip) — সেই parity সিদ্ধান্ত #2226-A8/Phase 2-এর আওতায়, এখানে নয়।
-+// বাংলা মন্তব্য: RFC 4648 base32 alphabet, encode ও decode core — src/server/totp.ts
-+// ও functions/_lib/edge/auth.ts উভয়ের একমাত্র উৎস (#2238, #2230 Phase 0 dedup)।
-+// decode-ও এখন একটিই (#2230 1C/A8): অবৈধ ক্যারেক্টারে উভয় রানটাইমে throw —
-+// আগে edge সাইলেন্টলি skip করত, ফলে ভুল সিক্রেটে "সঠিক" কী পাওয়া যেত।
- 
- export const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
- 
-@@ -22,3 +22,29 @@ export function encodeBase32Bytes(bytes: ArrayLike<number>): string {
+@@ -49,3 +49,29 @@ export function decodeBase32ToBytes(input: string): Uint8Array {
    }
-   return output;
+   return new Uint8Array(bytes);
  }
 +
 +export function decodeBase32ToBytes(input: string): Uint8Array {

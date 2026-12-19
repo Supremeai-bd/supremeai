@@ -167,14 +167,20 @@ check("boot self-check names the store that is actually read (wrong-store trap)"
   try {
     delete process.env.MCP_CLIENT_REGISTRY_FILE;
     delete process.env.MCP_CLIENT_REGISTRY_BACKEND;
-    // Default deployment (no explicit backend) reads Upstash, NOT mcp_clients:
-    // that must be a loud warning, because owner-inserted rows would be invisible.
+    // SSOT (owner directive 2026-12-15): the DEFAULT backend IS Supabase
+    // (mcp_clients) — DB rows are visible by default; no warning when loaded.
+    const byDefault = registrySourceReport("supabase-mcp-clients", 3);
+    assert.match(byDefault.backend, /^supabase:mcp_clients/);
+    assert.equal(byDefault.warn, undefined);
+
+    // Explicit legacy override `upstash` must warn loudly (rows in the DB
+    // would be invisible there).
+    process.env.MCP_CLIENT_REGISTRY_BACKEND = "upstash";
     const fallback = registrySourceReport("upstash-chain", 3);
     assert.equal(fallback.backend, "upstash-chain");
-    assert.match(String(fallback.warn), /MCP_CLIENT_REGISTRY_BACKEND=supabase/);
+    assert.match(String(fallback.warn), /MCP_CLIENT_REGISTRY_BACKEND/);
 
-    process.env.MCP_CLIENT_REGISTRY_BACKEND = "supabase";
-    assert.equal(registrySourceReport("supabase-mcp-clients", 4).warn, undefined);
+    delete process.env.MCP_CLIENT_REGISTRY_BACKEND;
     assert.match(String(registrySourceReport("supabase-mcp-clients", 0).warn), /hydrates 0 rows/);
 
     process.env.MCP_CLIENT_REGISTRY_FILE = "/tmp/local.json";

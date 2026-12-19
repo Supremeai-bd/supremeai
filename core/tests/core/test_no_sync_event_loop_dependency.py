@@ -73,7 +73,7 @@ def test_redis_circuit_breaker_records_failure_without_loop():
 
 def test_intent_router_sync_path_without_loop_uses_regex_fallback():
     """লুপ না থাকলে `route_sync` regex-পথে সিধে ফল দেয়, RuntimeError নয়।"""
-    mod = importlib.import_module("core.intent_router_v2")
+    mod = importlib.import_module("core.routing.intent_router_v2")
     router_cls = next(
         obj for name, obj in vars(mod).items()
         if isinstance(obj, type) and hasattr(obj, "route_sync")

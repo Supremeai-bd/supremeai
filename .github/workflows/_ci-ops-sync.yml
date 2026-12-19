@@ -1,32 +1,18 @@
-# বাংলা: SupremeAI Unified CI/CD Pipeline — Ops sync & housekeeping (main/nightly ops: production liveness, deployment-config SSOT drift, public endpoint sync, log cleanup)।
-# `unified-pipeline.yml` থেকে হুবহু সরানো job (on: workflow_call) — একই রানে চলে, নিজস্ব trigger নেই।
-# dispatch input একই নামে caller থেকে আসে (choice → string; non-dispatch event-এ '' — null-এর মতোই তুলনা)।
-# tier preflight-এর output caller-এর needs থেকে input হিসেবে আসে।
+# বাংলা: Ops sync & housekeeping এবং deploy-reconciliation reusable jobs।
+# `ops-housekeeping.yml` স্বাধীন trigger ও caller; এই workflow deploy pipeline-এর prerequisite নয়।
+# workflow_dispatch-এ rollback_service pass-through হয়, যাতে rollback চলাকালে housekeeping বাদ থাকে।
 
 name: "Ops sync & housekeeping"
 
 on:
   workflow_call:
     inputs:
-      queue_eligible:
-        type: string
-        required: false
-        default: ''
       rollback_service:
         type: string
         required: false
         default: ''
       # বাংলা (#2220 ধাপ ০): PR deploy-config SSOT/derived/render.yaml ছুঁয়েছে কি না (resolve-execution-tier;
       # API ব্যর্থ/খালি হলে fail-open — শুধু 'false' হলেই skip)। না ছুঁলে PR-এ drift check নয় — main push/nightly-তে চলেই।
-      deploy_config_changed:
-        type: string
-        required: false
-        default: ''
-      # বাংলা (#2220 ধাপ ৪): normalized PR context — Rank-1 PR-mode dispatch-ও PR (event নাম workflow_dispatch হলেও)।
-      is_pr:
-        type: string
-        required: false
-        default: ''
 
 permissions:
   contents: read
@@ -64,7 +50,8 @@ jobs:
     # তাই অন্য PR-এ এটি শুধু runner খরচ (verify-pr এই job চায় না)। main push/nightly অপরিবর্তিত।
     # !cancelled(): preflight ব্যর্থ/skip হলেও push/dispatch-এ check আগের মতো চলে।
     # বাংলা (#2220 ধাপ ৪): Rank-1 PR-mode dispatch (`is_pr` input) PR-এর মতোই — শুধু deploy path বদলালে।
-    if: "!cancelled() && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && ((github.event_name != 'pull_request' && inputs.is_pr != 'true') || (inputs.queue_eligible == 'true' && inputs.deploy_config_changed != 'false'))"
+    # Bangla (queue retired): PR-mode dispatch arm gone - runs on every push/schedule/dispatch (rollback only when dispatching a rollback).
+    if: "!cancelled() && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -206,3 +193,85 @@ jobs:
               { echo "#### git bundle: $repo"; echo '```json'; cat "$work/$repo-receipt.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             fi
           done
+
+  # বাংলা (issue #2342 — Deploy Reconciliation): কোনো main run বাতিল/সুপারসিড হলে
+  # per-push delta planning সেই পার্থক্য হারায় — সেবাটি নীরবে মিসড হয়ে যায় (mcp-এর
+  # ইতিহাস)। এই job প্রতিটি main push/nightly/dispatch-এ live Render SHA বনাম HEAD
+  # মিলিয়ে মিসড সার্ভিস force-redeploy করে (শুধু রিডিপ্লয়; rollback কখনো নয়;
+  # ci-runner বাদ; building থাকলে লুপ-গার্ডে স্কিপ)। in-sync হলে শূন্য অতিরিক্ত বিল্ড।
+  deploy-reconcile:
+    name: Deploy reconciliation ledger (auto-redeploy missed)
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/enforce-lf
+      - name: Reconcile live Render SHA against HEAD and redeploy missed
+        env:
+          RENDER_CORE_SERVICE_ID: ${{ vars.RENDER_CORE_SERVICE_ID }}
+          RENDER_API_SERVICE_ID: ${{ vars.RENDER_API_SERVICE_ID }}
+          RENDER_SCRAPER_SERVICE_ID: ${{ vars.RENDER_SCRAPER_SERVICE_ID || vars.RENDER_BROWSER_SERVICE_ID }}
+          RENDER_MCP_SERVICE_ID: ${{ vars.RENDER_MCP_SERVICE_ID }}
+          RENDER_WORKER_SERVICE_ID: ${{ vars.RENDER_WORKER_SERVICE_ID }}
+          RENDER_BRAIN_SERVICE_ID: ${{ vars.RENDER_BRAIN_SERVICE_ID }}
+          RENDER_CI_RUNNER_SERVICE_ID: ${{ vars.RENDER_CI_RUNNER_SERVICE_ID }}
+          RENDER_API_KEY_1: ${{ secrets.RENDER_API_KEY_1 }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/ci/reconcile_deploy_ledger.py --check --apply | tee reconcile-report.txt
+          { echo "### Deploy reconciliation"; echo '```'; cat reconcile-report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  # বাংলা (roadmap Plan B — storage-aware cache cleanup): GitHub Actions cache
+  # চাপ নিয়ন্ত্রণে রাখা — বড়/পুরনো নিরাপদ ক্যাশ (closed-PR ≥২৪ঘ, deleted/inactive
+  # branch) আগে সরানো; main/active-PR/protected কখনো নয়। একমাত্র cleaner =
+  # `nightly_repo_hygiene.py --purge-gh-caches` (ড্রাই-রান ডিফল্ট; apply চালু হয়
+  # শুধু repo variable `CACHE_CLEANUP_APPLY=true` দিয়ে — explicit approval)।
+  # deploy critical path-এর সাথে needs নেই; nightly (ops-maintenance) fallback।
+  cache-pressure-cleanup:
+    name: Cache pressure cleanup (storage-aware)
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    continue-on-error: true  # cleanup কখনো deploy block করবে না; ব্যর্থতা সামারিতে দৃশ্যমান
+    concurrency:
+      group: cache-pressure-cleanup-main  # push ও nightly একসাথে নয়
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/enforce-lf
+      - name: Cache pressure report (dry-run) + conditional apply
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CACHE_CLEANUP_APPLY: ${{ vars.CACHE_CLEANUP_APPLY }}
+        run: |
+          set -uo pipefail
+          python3 scripts/ci/nightly_repo_hygiene.py --purge-gh-caches --json /tmp/cache-dry.json > /tmp/cache-dry.md || echo "::warning::cache dry-run ব্যর্থ (non-blocking)"
+          cat /tmp/cache-dry.md
+          { echo "### Cache pressure cleanup (dry-run)"; echo '```'; cat /tmp/cache-dry.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${CACHE_CLEANUP_APPLY:-}" = "true" ]; then
+            echo "::notice::CACHE_CLEANUP_APPLY=true — apply mode"
+            python3 scripts/ci/nightly_repo_hygiene.py --purge-gh-caches --apply-cache-cleanup --json /tmp/cache-apply.json > /tmp/cache-apply.md || echo "::warning::cache apply ব্যর্থ (non-blocking)"
+            { echo "### Cache pressure cleanup (apply)"; echo '```'; cat /tmp/cache-apply.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::notice::dry-run only — apply চালু করতে repo variable CACHE_CLEANUP_APPLY=true সেট করুন"
+          fi

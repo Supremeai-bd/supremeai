@@ -75,7 +75,11 @@ await RequestContextStore.run({ role: "viewer", accessMode: "public_viewer", aut
 // Agent WITHOUT a profile → full RBAC surface (unchanged behavior).
 await RequestContextStore.run({ role: "agent", authenticated: true, scopes: defaultClientScopes("agent") }, async () => {
   assert.equal(toolListAccessError("github_read_file"), null);
-  assert.equal(toolListAccessError("autonomy_kill_switch"), null, "no profile → no profile filtering");
+  assert.ok(
+    toolListAccessError("autonomy_kill_switch")?.includes("admin"),
+    "#2295 secret-class: RBAC denies agent even with no profile",
+  );
+  assert.equal(toolListAccessError("system_diagnose"), null, "no profile → no profile filtering (agent-visible registry tool)");
   assert.equal(toolListAccessError("echo_with_schema"), null);
 });
 
@@ -83,8 +87,9 @@ await RequestContextStore.run({ role: "agent", authenticated: true, scopes: defa
 await RequestContextStore.run({ role: "agent", authenticated: true, scopes: defaultClientScopes("agent"), toolProfile: "chatgpt" }, async () => {
   assert.equal(toolListAccessError("github_read_file"), null);
   assert.equal(toolListAccessError("notify_telegram"), null);
-  assert.ok(toolListAccessError("autonomy_kill_switch")?.includes("'chatgpt'"), "profile hides non-curated tools");
+  assert.ok(toolListAccessError("system_diagnose")?.includes("'chatgpt'"), "profile hides non-curated tools");
   assert.ok(toolListAccessError("echo_with_schema")?.includes("'chatgpt'"), "profile hides unknown tools");
+  assert.ok(toolListAccessError("autonomy_kill_switch")?.includes("admin"), "RBAC denial wins over profile (#2295 secret-class)");
   assert.ok(toolListAccessError("github_list_secrets")?.includes("admin"), "RBAC denial wins over profile (secret-class)");
 });
 
@@ -162,9 +167,10 @@ const viewerCtx = { role: "viewer" as const, authenticated: true, scopes: defaul
 const adminList = await listToolsUnder(adminCtx);
 assert.deepEqual(adminList, ["system_summary", "system_health", "github_read_file", "notify_telegram", "autonomy_kill_switch", "echo_with_schema"]);
 
-// Agent, no profile → full RBAC surface (same 6).
+// Agent, no profile → full RBAC surface MINUS secret-class (#2295:
+// autonomy_kill_switch is admin-only, so it drops out of agent discovery).
 const agentList = await listToolsUnder(agentCtx);
-assert.deepEqual(agentList, adminList);
+assert.deepEqual(agentList, adminList.filter((t) => t !== "autonomy_kill_switch"));
 
 // Agent + chatgpt profile → exactly the curated members of this fixture.
 const agentChatgptList = await listToolsUnder(agentChatgptCtx);
@@ -215,11 +221,11 @@ for (const [label, context, list] of [
     await server.connect(serverTransport);
     await client.connect(clientTransport);
     await RequestContextStore.run(agentChatgptCtx, async () => {
-      // autonomy_kill_switch is HIDDEN from this caller's list…
+      // autonomy_kill_switch is HIDDEN from this caller's list (profile AND #2295 RBAC)…
       const list = await client.listTools();
       assert.ok(!(list.tools ?? []).some((tool) => tool.name === "autonomy_kill_switch"));
-      // …but the CALL path still goes through RBAC alone (agent may call it).
-      const call = await client.callTool({ name: "autonomy_kill_switch", arguments: {} });
+      // …and a profile-hidden but RBAC-allowed tool stays callable: visibility ≠ authorization.
+      const call = await client.callTool({ name: "echo_with_schema", arguments: { payload: { value: "x" } } });
       assert.notEqual((call as { isError?: boolean }).isError, true, "profile hides; RBAC decides calls");
       // And the RBAC gate still denies roles that lack permission.
       const viewerResult = await RequestContextStore.run(viewerCtx, async () =>

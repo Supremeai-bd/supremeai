@@ -30,7 +30,7 @@ def _generate_embedding(text: str) -> list[float] | None:
     """লোকাল sentence-transformers (ফ্রি, অফলাইন) প্রাইমারি — LiteLLM OpenAI ফলব্যাক।
     memory/supabase_store.py-র একই প্যাটার্ন (core.embeddings.embed_for_pgvector)।"""
     try:
-        from core.embeddings import embed_for_pgvector
+        from core.knowledge.embeddings import embed_for_pgvector
 
         # ai_memory/pgvector contract is vector(384); requesting 1536 only
         # spams the normalization warning on every call (issue #443 cleanup).

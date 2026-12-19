@@ -51,14 +51,19 @@ def test_date_guard_is_advisory_even_with_hits(tmp_path: Path, capsys: pytest.Ca
     assert "::warning" in captured and "advisory only" in captured
 
 
-def test_hook_has_new_sections_and_autorebase_is_opt_in() -> None:
-    """বাংলা মন্তব্য: pre-push হুকে নতুন সেকশন + auto-rebase কেবল SUPREMEAI_AUTOREBASE=1-এ।"""
+def test_hook_has_new_sections_and_freshness_is_warning_only() -> None:
+    """বাংলা মন্তব্য: hook advisory freshness চালায়; automatic rebase কখনো নয়।"""
     hook = Path(".githooks/pre-push").read_text(encoding="utf-8")
     assert "security_pattern_prepass.py" in hook
     assert "test_date_guard.py" in hook
     assert "edge-gateway" in hook and "typecheck" in hook and "vitest" in hook
-    # rebase সেকশন guard-roster execution-এর আগে হতে হবে (header কমেন্ট নয়)
-    assert hook.index("0b. OPT-IN auto-rebase") < hook.index('echo "== Sections 1-12')
+    assert "pr_branch_freshness.py" in hook
+    assert "SUPREMEAI_AUTOREBASE" not in hook
+    assert "git rebase" not in hook
+    shared_hook = Path("scripts/pre_push_shared.sh").read_text(encoding="utf-8")
+    assert "pr_branch_freshness.py" in shared_hook
+    assert "git rev-list --count HEAD..origin/main" not in shared_hook
+    assert "git rebase" not in shared_hook
 
 
 def test_pipeline_has_edge_gateway_gate() -> None:

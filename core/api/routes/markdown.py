@@ -233,7 +233,7 @@ async def semantic_search(q: str, top_k: int = 5):
         if cached:
             return {"query": q, "results": cached, "cached": True}
 
-        from core.markdown_indexer import MarkdownIndexer
+        from core.knowledge.markdown_indexer import MarkdownIndexer
 
         indexer = MarkdownIndexer.get_instance()
         results = await indexer.search(query=q, top_k=top_k)

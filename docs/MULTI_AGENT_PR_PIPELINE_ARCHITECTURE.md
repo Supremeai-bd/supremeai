@@ -1,5 +1,13 @@
 # মাল্টি-এজেন্ট অটোমেটেড PR পাইপলাইন আর্কিটেকচার ও অপারেশনাল গাইড (SupremeAI)
 
+> **⚠️ ঐতিহাসিক নথি (2026-12-16, #2336-এর ধারাবাহিকতায় আপডেট):** PR কিউ CI সিরিয়ালাইজেশন লেন অবসর নিয়েছে —
+> `pr-queue-events.yml` / `pr-queue-controller.yml` / `_ci-queue-ops.yml` মুছে গেছে এবং unified-pipeline এখন
+> কেবল trusted main (push → PR-verified হলে সোজা deploy → sync) চালায়। প্রতিটি PR এখন **`ci-pr.yml`**-এ সরাসরি
+> `pull_request` ট্রিগারে CI পায় (checks → tests+codeql → GitHub native auto-merge), আর
+> `config/pr_pipeline_queue.yaml` কেবল এজেন্ট-MCP-প্রাধিকরণ (agent re-rank/reconcile) ও nightly
+> `pr-queue-rank-sync`-এর SSOT। নিচের queue-advance/auto-update/landing-job-এর বর্ণনা তাই ইতিহাস —
+> বর্তমান সরল প্রবাহের জন্য `docs/PR_TO_PRODUCTION_LIFECYCLE.md` দেখুন।
+
 ## ১. নির্বাহী সারসংক্ষেপ (Executive Summary)
 
 যখন একাধিক AI এজেন্ট (`arena/*`, `agent/*`, `bridge/*`, `claude/*`) একই সময়ে `Supremeai-bd/supremeai` এবং `Supremeai-bd/supremeai-public` রিপোজিটরিতে সমান্তরালভাবে কাজ করে ও একাধিক PR ওপেন করে, তখন প্রথাগত ফিক্সড-র‍্যাঙ্ক CI পাইপলাইনে ৫টি বাস্তব (Real-Life) বটলনেক দেখা দেয়। এই ডকুমেন্টে আজকের লাইভ কোডবেস ও PR কিউ বিশ্লেষণ থেকে উদ্ঘাটিত প্রকৃত রুট-কজ এবং আমাদের ইমপ্লিমেন্ট করা স্বয়ংক্রিয় (Self-Healing, Non-Blocking, Flight-Deck Aware) সমাধানগুলোর পূর্ণাঙ্গ নকশা ও ব্যবহারবিধি লিপিবদ্ধ করা হয়েছে।

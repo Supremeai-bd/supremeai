@@ -26,7 +26,7 @@ from core.memory import ssot_adapter as ssa
 from core.memory.context_tiers import TierLevel
 from core.memory.long_term_memory import MemoryManager as LTMemoryManager
 from core.memory_manager import FreeTierMemoryManager, get_memory_manager
-from core.unified_memory import UnifiedMemoryInterface
+from core.knowledge.unified_memory import UnifiedMemoryInterface
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 

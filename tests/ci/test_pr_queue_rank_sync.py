@@ -391,27 +391,14 @@ def test_cli_labels_only_current_repo_even_when_held(monkeypatch):
     assert writes and set(writes) == {"supremeai"}
 
 
-def test_rank_check_precedes_expensive_jobs_and_reuses_merge_selector():
+def test_gates_all_need_the_preflight_tier():
+    # Bangla (queue retired): queue-check/merge/update wiring retired with the PR lane;
+    # every expensive gate still hangs off the preflight tier.
     jobs = unified_jobs()
-    preflight = jobs["resolve-execution-tier"]
-    check = next(s for s in preflight["steps"] if s.get("id") == "queue-check")
-    assert "--live-queue" in check["run"] and "--labels-repo" in check["run"]
-    assert "--check-pr" in check["run"]
-    assert "eligible=false" in check["run"]
-    assert "WAITING — not verified" in check["run"]
-    assert "SELF_HEAL_PAT" in check["env"]["GH_TOKEN"]
-    assert "--no-labels" in check["run"]
     for job in ("codeql", "edge-gateway-gate", "syntax-and-governance-gate"):
         assert "resolve-execution-tier" in jobs[job]["needs"]
     for job in ("render-heavy-gate", "render-heavy-gate-render-ci", "render-heavy-gate-fallback", "render-heavy-gate-emergency"):
         assert "resolve-execution-tier" in jobs[job]["needs"]
-    landing = next(s for s in jobs["merge-verified-pr"]["steps"] if "--check-pr" in s.get("run", ""))
-    assert "--live-queue" in landing["run"] and "--no-labels" in landing["run"]
-    update = next(st["run"] for st in jobs["auto-update-open-prs"]["steps"]
-                  if st.get("name") == "Update only selected Rank-1 PR branch with latest main")
-    assert "--next-pr" in update and "--live-queue" in update
-    assert "sort_by(.number)" not in update
-
 
 def test_queue_persistence_does_not_check_step_env_before_it_exists():
     jobs = nightly_workflow()["jobs"]
@@ -926,34 +913,7 @@ def test_wake_reruns_only_pr_ci_runs(monkeypatch):
     assert calls == [["gh", "run", "rerun", "4242", "--repo", "Supremeai-bd/supremeai"]]
 
 
-def test_pipeline_wires_admin_precheck_queue_advance_and_bundle():
-    jobs = unified_jobs()
-    steps = jobs["resolve-execution-tier"]["steps"]
-    ids = [s.get("id") for s in steps]
-    assert ids.index("admin-precheck") < ids.index("queue-check")
-    pre = steps[ids.index("admin-precheck")]
-    assert pre["env"]["GH_TOKEN"] == "${{ github.token }}" and "owner_approval.py precheck" in pre["run"]
-    assert "pr_same_repo == 'true'" in pre["if"]
-    check = steps[ids.index("queue-check")]
-    assert check["env"]["ADMIN_HELD"] == "${{ steps.admin-precheck.outputs.held }}"
-    assert check["run"].index("ADMIN_HELD") < check["run"].index("--check-pr")
-    adv = jobs["queue-advance"]
-    assert adv["needs"] == ["auto-update-open-prs"]
-    assert adv["if"].startswith("always()") and "refs/heads/main" in adv["if"]
-    assert adv["steps"][0]["with"]["ref"] == "main"  # trusted main; PR code কখনো নয়
-    wake = adv["steps"][-1]
-    assert "--wake-waiting" in wake["run"] and "SELF_HEAL_PAT" in wake["env"]["GH_TOKEN"]
-    upd = jobs["auto-update-open-prs"]["steps"]
-    assert any("owner_approval.py bundle" in s.get("run", "") for s in upd)
-    # বাংলা (P5): Rank-1 update label sync-এর আগে — তাই stale `queue:rank-1` label-এ ভরসা নয়, live target।
-    names = [s.get("name", "") for s in upd]
-    update = upd[names.index("Update only selected Rank-1 PR branch with latest main")]
-    assert "--next-pr" in update["run"] and "--live-queue" in update["run"]
-    assert "--label queue:rank-1" not in update["run"]
-    assert names.index("Update only selected Rank-1 PR branch with latest main") < next(
-        i for i, n in enumerate(names) if n.startswith("Reconcile PR queue"))
-
-
+# Bangla (queue retired): admin-precheck/queue-check/queue-advance/bundle wiring retired with the PR-queue lane.
 def test_unavailable_live_state_keeps_existing_needs_fix_no_label_flapping(monkeypatch):
     """বাংলা (#1513 প্রমাণ): live state পড়া না গেলে আগের queue:needs-fix বহাল — rank ↔ needs-fix
     ওলটপালট নয়। আগে থেকে hold-মুক্ত PR অজানা অবস্থায় hold-এ যায় না (প্রমাণ ছাড়া শাস্তিও নয়)।"""
@@ -993,35 +953,15 @@ def test_pr_live_meta_failure_is_reported_not_silent(monkeypatch, capsys):
     assert "live PR state" in capsys.readouterr().err
 
 
-def test_main_queue_refresh_never_commits_or_pushes_to_main():
-    """বাংলা: main-refresh শুধু live queue চালাবে; persistence বিদ্যমান Auto-PR lane-এ।"""
-
-    job = unified_jobs()["auto-update-open-prs"]
-    runs = "\n".join(step.get("run", "") for step in job["steps"])
-    assert "git push" not in runs
-    assert "git commit" not in runs
-    assert 'commit -m "ci: persist reconciled PR queue' not in runs
-    sync = next(i for i, step in enumerate(job["steps"])
-                if step.get("uses") == "./.github/actions/sync-pr-queue")
-    bundle = next(i for i, step in enumerate(job["steps"])
-                  if "owner_approval.py bundle" in step.get("run", ""))
-    assert sync < bundle < len(job["steps"]) - 1
-    # বাংলা (P5): Rank-1 update label sync-এর আগে (দ্রুত wake); শেষ step stale-CI recovery, sync-এর পরে।
-    update = next(i for i, step in enumerate(job["steps"])
-                  if step.get("name") == "Update only selected Rank-1 PR branch with latest main")
-    assert update < sync and "--next-pr" in job["steps"][update]["run"]
-    assert "--recover-stale-ci" in job["steps"][-1]["run"]
-
-
+# Bangla (queue retired): push-time main queue refresh retired; nightly pr-queue-rank-sync Auto-PR is the single queue persistence writer.
 def test_queue_persistence_stays_serialized_and_uses_authenticated_auto_pr():
     """বাংলা: queue-এর একক বিদ্যমান writer review/CI পেরোবে; credential store নয়।"""
 
-    main = unified_jobs()["auto-update-open-prs"]
+    # Bangla (queue retired): the push-time auto-update lane is gone; the nightly
+    # pr-queue-rank-sync job is the single queue persistence writer.
     ops = nightly_workflow()["jobs"]["pr-queue-rank-sync"]
-    # বাংলা: একই serial lock (skip-safe রূপ; queue_lock_support) — cancel-in-progress নয়।
-    assert active_lock("auto-update-open-prs", main) == active_lock("pr-queue-rank-sync", ops) == (
-        "pr-queue-refresh", False)
-    for job in (main, ops):
+    assert active_lock("pr-queue-rank-sync", ops) == ("pr-queue-refresh", False)
+    for job in (ops,):
         checkout = next(step for step in job["steps"] if "actions/checkout@" in step.get("uses", ""))
         assert checkout["with"]["persist-credentials"] is False
     persist = next(step for step in ops["steps"] if "gh pr create" in step.get("run", ""))
@@ -1064,128 +1004,12 @@ def test_existing_queue_auto_pr_shell_handles_clean_and_dirty_tree(tmp_path, dir
                    for call in calls)
 
 
-def test_queue_check_passes_event_action_through_env_not_shell_interpolation():
-    """বাংলা: Actions context env-এ bind হয়; offline shell-ও একই trusted flow চালায়।"""
-
-    jobs = unified_jobs()
-    step = next(s for s in jobs["resolve-execution-tier"]["steps"] if s.get("id") == "queue-check")
-    assert step["if"] == "steps.pr-ctx.outputs.is_pr == 'true'"
-    assert step["env"]["EVENT_ACTION"] == "${{ steps.pr-ctx.outputs.pr_action }}"
-    assert "${{" not in step["run"]
-    assert '[ "${EVENT_ACTION:-}" = "synchronize" ] && [ "$CAN_LABEL" = true ]' in step["run"]
-    # বাংলা (#2075/C1): cleanup এখন canonical script-এর flag; inline label-mutation নেই।
-    cleanup = next(line for line in step["run"].splitlines() if "--clear-recovery-labels" in line)
-    assert "scripts/ci/sync_pr_queue_labels.py" in cleanup
-    assert '--clear-recovery-labels "$PR_NUMBER"' in cleanup
-    assert "hold:owner-review" not in cleanup
-
-
+# Bangla (queue retired): the queue-check step retired with the PR lane; env-binding now lives in the nightly rank-sync job.
 @pytest.mark.parametrize("action,can_label,cleanup", [
     ("synchronize", "true", True), ("synchronize", "false", False),
     ("opened", "true", False), ('synchronize; touch injected', "true", False),
 ])
-def test_fix_push_cleanup_shell_respects_token_boundary(tmp_path, action, can_label, cleanup):
-    """বাংলা: fix push-এ system-hold মুছে; fork/read-only বা অন্য action-এ remote edit নয়।"""
-    import os
-    import subprocess
-
-    jobs = unified_jobs()
-    step = next(s for s in jobs["resolve-execution-tier"]["steps"] if s.get("id") == "queue-check")
-    for name in ("python3", "gh"):
-        tool = tmp_path / name
-        tool.write_text('#!/bin/sh\nprintf "%s\\n" "' + name + ' $*" >> "$CALL_LOG"\n')
-        tool.chmod(0o755)
-    log = tmp_path / "calls"
-    output = tmp_path / "output"
-    env = dict(os.environ, PATH=str(tmp_path) + os.pathsep + os.environ["PATH"],
-               EVENT_ACTION=action, CAN_LABEL=can_label, ADMIN_HELD="false", PR_NUMBER="7",
-               GITHUB_REPOSITORY="Supremeai-bd/supremeai", GITHUB_OUTPUT=str(output),
-               GITHUB_STEP_SUMMARY=str(tmp_path / "summary"), CALL_LOG=str(log))
-    result = subprocess.run(["bash", "-euo", "pipefail", "-c", step["run"]],
-                            cwd=ROOT, env=env, capture_output=True, text=True, timeout=10)
-    assert result.returncode == 0, result.stderr
-    calls = log.read_text().splitlines()
-    # বাংলা (#2075/C1): gh-তে কোনো inline label-mutation নেই; শুধু canonical script কল।
-    assert not any(line.startswith("gh ") for line in calls), "inline gh হার্ড-কাট হয়নি (#2075 C1)"
-    cleanup_calls = [line for line in calls if "--clear-recovery-labels" in line]
-    assert len(cleanup_calls) == int(cleanup)
-    if cleanup:
-        assert cleanup_calls[0].startswith("python3 scripts/ci/sync_pr_queue_labels.py")
-        assert "--clear-recovery-labels 7" in cleanup_calls[0], "PR number token boundary অক্ষত থাকতে হবে"
-        assert "--repo supremeai" in cleanup_calls[0], "owner prefix strip (${GITHUB_REPOSITORY#*/})"
-        assert "hold:owner-review" not in cleanup_calls[0]
-    assert output.read_text().strip() == "eligible=true"
-    assert not (ROOT / "injected").exists()
-
-
-def test_rank1_completion_waker_tracks_canonical_workflow_name():
-    """বাংলা: display-name literal drift হলে workflow_run কখনো wake করে না।"""
-    import yaml
-
-    pipeline = unified_workflow()
-    wake = yaml.safe_load((PIPELINE.parent / "pr-queue-controller.yml").read_text())
-    trigger = wake.get("on", wake.get(True))["workflow_run"]
-    assert trigger["workflows"] == [pipeline["name"]]
-    assert trigger["types"] == ["completed"]
-    job = wake["jobs"]["wake-rank1-if-skipped"]
-    assert "conclusion == 'success'" in job["if"]
-    script = job["steps"][0]["run"]
-    assert '"$r1_sha" = "$HEAD_SHA"' in script
-    assert 'if [ "$pv_conc" != "skipped" ]' in script
-
-
-def test_completion_waker_is_bounded_and_excludes_owner_hold():
-    """বাংলা: success-but-skipped completion chain নিজের rerun-কে আর জাগাবে না।"""
-    import yaml
-
-    wake = yaml.safe_load((PIPELINE.parent / "pr-queue-controller.yml").read_text())
-    job = wake["jobs"]["wake-rank1-if-skipped"]
-    assert "github.event.workflow_run.run_attempt == 1" in job["if"]
-    step = job["steps"][0]
-    assert step["env"]["RUN_ATTEMPT"] == "${{ github.event.workflow_run.run_attempt }}"
-    assert "hold:owner-review" in step["run"]
-    assert "headRefOid,labels" in step["run"]
-
-
-@pytest.mark.parametrize("live_attempt", ["1", "2", ""])
-@pytest.mark.parametrize("attempt,verification,held,same_head,reruns", [
-    ("1", "skipped", False, True, 1), ("2", "skipped", False, True, 0),
-    ("4", "skipped", False, True, 0), ("", "skipped", False, True, 0),
-    ("1", "skipped", True, True, 0), ("1", "success", False, True, 0),
-    ("1", "failure", False, True, 0), ("1", "skipped", False, False, 0),
-])
-def test_completion_waker_shell_never_loops_or_wakes_owner_hold(tmp_path, attempt, verification, held, same_head, reruns, live_attempt):
-    """বাংলা: real shell/ঘ-CLI seam fixture; network/rerun/mutation সব offline।"""
-    import os
-    import subprocess
-    import sys
-    import yaml
-
-    job = yaml.safe_load((PIPELINE.parent / "pr-queue-controller.yml").read_text())["jobs"]["wake-rank1-if-skipped"]
-    fake = tmp_path / "gh"
-    fake.write_text("#!" + sys.executable + "\n" +
-                    "import os, sys\n"
-                    "a=sys.argv[1:]\n"
-                    "if a[:1]==['api']: print(os.environ['LIVE_ATTEMPT'])\n"
-                    "elif a[:2]==['run','view']: print(os.environ['PV'])\n"
-                    "elif a[:2]==['pr','list']:\n"
-                    "    has_filter='headRefOid,labels' in a and 'hold:owner-review' in a[a.index('--jq')+1]\n"
-                    "    print('' if has_filter and os.environ['HELD']=='true' else os.environ['RANK_SHA'])\n"
-                    "elif a[:2]==['run','rerun']:\n"
-                    "    with open(os.environ['CALL_LOG'],'a') as f: f.write('rerun\\n')\n"
-                    "else: raise SystemExit('unexpected gh call')\n")
-    fake.chmod(0o755)
-    log = tmp_path / "calls"
-    env = dict(os.environ, PATH=str(tmp_path) + os.pathsep + os.environ["PATH"], RUN_ATTEMPT=attempt,
-               RUN_ID="7", HEAD_SHA="a" * 40, RANK_SHA=("a" if same_head else "b") * 40,
-               REPO="fixture/repo", PV=verification, HELD=str(held).lower(), CALL_LOG=str(log),
-               LIVE_ATTEMPT=live_attempt)
-    done = subprocess.run(["bash", "-euo", "pipefail", "-c", job["steps"][0]["run"]],
-                          env=env, cwd=tmp_path, capture_output=True, text=True, timeout=10)
-    assert done.returncode == 0, done.stderr
-    assert (len(log.read_text().splitlines()) if log.exists() else 0) == (reruns if live_attempt == "1" else 0)
-
-
+# Bangla (queue retired): fix-push cleanup shell retired with the queue-check step; --clear-recovery-labels stays in sync_pr_queue_labels.py.
 def _recovery_payload(checks=None):
     # বাংলা: queue re-entry প্রমাণ, final merge approval/quality verdict নয়।
     return {
@@ -1341,131 +1165,8 @@ def test_unchanged_auto_failure_is_idempotent(monkeypatch):
     assert m.quarantine_conflicting_entries([entry]) == {"quarantined": [], "released": []}
 
 
-@pytest.mark.parametrize("variant,refresh,reruns", [
-    ("eligible", True, 0), ("rank10", True, 0), ("retry_event", False, 0), ("live_retry", False, 0),
-    ("missing_live_attempt", False, 0), ("verified", False, 0), ("no_push_token", False, 0),
-    ("stale_head", False, 0), ("closed", False, 0), ("fork", False, 0), ("draft", False, 0),
-    ("wrong_base", False, 0), ("owner_hold", False, 0), ("manual_hold", False, 0),
-    ("ci_hold", False, 0), ("no_rank", False, 0), ("rank1_label", False, 0),
-    ("ambiguous_source", False, 0), ("missing_source", False, 0), ("api_failure", False, 0),
-    ("invalid_head", False, 0), ("rank1_wake", False, 1),
-    ("live_running", False, 0), ("live_failed", False, 0), ("live_cancelled", False, 0),
-    ("live_wrong_event", False, 0), ("live_wrong_head", False, 0), ("live_unknown", False, 0),
-])
-def test_completed_waiting_run_refreshes_queue_only_with_current_trusted_evidence(tmp_path, variant, refresh, reruns):
-    """বাংলা: আসল workflow shell ও jq selector; GitHub network/push/rerun সম্পূর্ণ fixture।"""
-    import json
-    import os
-    import subprocess
-
-    import yaml
-
-    workflow = yaml.safe_load((PIPELINE.parent / "pr-queue-controller.yml").read_text())
-    job = workflow["jobs"]["wake-rank1-if-skipped"]
-    source = {"number": 8, "state": "open", "draft": False, "base": {"ref": "main"},
-              "head": {"sha": "a" * 40, "repo": {"full_name": "fixture/repo"}},
-              "labels": [{"name": "queue:rank-3"}]}
-    if variant == "rank10":
-        source["labels"] = [{"name": "queue:rank-10"}]
-    elif variant == "stale_head":
-        source["head"]["sha"] = "c" * 40
-    elif variant == "closed":
-        source["state"] = "closed"
-    elif variant == "fork":
-        source["head"]["repo"]["full_name"] = "fork/repo"
-    elif variant == "draft":
-        source["draft"] = True
-    elif variant == "wrong_base":
-        source["base"]["ref"] = "other"
-    elif variant in {"owner_hold", "manual_hold", "ci_hold"}:
-        source["labels"].append({"name": {"owner_hold": "hold:owner-review",
-                                          "manual_hold": "hold:manual", "ci_hold": "hold:ci-failed"}[variant]})
-    elif variant == "no_rank":
-        source["labels"] = []
-    elif variant == "rank1_label":
-        source["labels"] = [{"name": "queue:rank-1"}]
-    run = {"status": "completed", "conclusion": "success", "event": "pull_request", "head_sha": "a" * 40,
-           "run_attempt": 2 if variant == "live_retry" else 1,
-           "pull_requests": [] if variant == "missing_source" else [{"number": 8}]}
-    if variant == "live_running":
-        run["status"] = "in_progress"
-    elif variant == "live_failed":
-        run["conclusion"] = "failure"
-    elif variant == "live_cancelled":
-        run["conclusion"] = "cancelled"
-    elif variant == "live_wrong_event":
-        run["event"] = "push"
-    elif variant == "live_wrong_head":
-        run["head_sha"] = "b" * 40
-    elif variant == "live_unknown":
-        run.pop("status")
-    if variant == "missing_live_attempt":
-        run["run_attempt"] = None
-    if variant == "ambiguous_source":
-        run["pull_requests"].append({"number": 9})
-    (tmp_path / "run.json").write_text(json.dumps(run))
-    (tmp_path / "source.json").write_text(json.dumps(source))
-    calls = tmp_path / "calls"
-    fake = tmp_path / "gh"
-    fake.write_text("#!" + sys.executable + "\n" +
-                    "import json, os, pathlib, subprocess, sys\n"
-                    "a=sys.argv[1:]\n"
-                    "with open(os.environ['CALL_LOG'],'a') as f: f.write(json.dumps(a)+'\\n')\n"
-                    "if a[:1]==['api']:\n"
-                    "    if '/pulls/' in a[1]:\n"
-                    "        if os.environ['VARIANT']=='api_failure': raise SystemExit(1)\n"
-                    "        value=json.loads(pathlib.Path('source.json').read_text())\n"
-                    "    else: value=json.loads(pathlib.Path('run.json').read_text())\n"
-                    "elif a[:2]==['run','view']: value={'jobs':[{'name':'PR Verification','conclusion':os.environ['PV']}]}\n"
-                    "elif a[:2]==['pr','list']: value=[{'headRefOid':os.environ['RANK_SHA'],'labels':[]}]\n"
-                    "elif a[:2]==['run','rerun']: raise SystemExit(0)\n"
-                    "else: raise SystemExit(99)\n"
-                    "r=subprocess.run(['jq','-r',a[a.index('--jq')+1]],input=json.dumps(value),text=True,check=False)\n"
-                    "raise SystemExit(r.returncode)\n")
-    fake.chmod(0o755)
-    output = tmp_path / "outputs"
-    env = {**os.environ, "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"], "REPO": "fixture/repo",
-           "RUN_ID": "7", "RUN_ATTEMPT": "2" if variant == "retry_event" else "1",
-           "HEAD_SHA": "invalid" if variant == "invalid_head" else "a" * 40,
-           "RANK_SHA": ("a" if variant == "rank1_wake" else "b") * 40,
-           "CAN_CONSOLIDATE": "false" if variant == "no_push_token" else "true",
-           "GITHUB_OUTPUT": str(output), "CALL_LOG": str(calls), "VARIANT": variant,
-           "PV": "success" if variant == "verified" else "skipped"}
-    done = subprocess.run(["bash", "-euo", "pipefail", "-c", job["steps"][0]["run"]], env=env,
-                          cwd=tmp_path, capture_output=True, text=True, timeout=10, check=False)
-    assert done.returncode == 0, done.stderr
-    assert (output.read_text().strip() if output.exists() else "") == ("refresh=true" if refresh else "")
-    commands = [json.loads(line) for line in calls.read_text().splitlines()] if calls.exists() else []
-    assert sum(c[:2] == ["run", "rerun"] for c in commands) == reruns
-    assert not any(c[:2] in (["pr", "merge"], ["pr", "close"]) for c in commands)
-
-
-def test_completed_queue_refresh_reuses_trusted_engine_lock_and_bounded_landing_guards():
-    import yaml
-
-    workflow = yaml.safe_load((PIPELINE.parent / "pr-queue-controller.yml").read_text())
-    unified = unified_workflow()
-    ops = nightly_workflow()
-    job = workflow["jobs"]["wake-rank1-if-skipped"]
-    lock = active_lock("wake-rank1-if-skipped", job)
-    assert lock == active_lock("auto-update-open-prs", unified["jobs"]["auto-update-open-prs"]) == ("pr-queue-refresh", False)
-    assert lock == active_lock("pr-queue-rank-sync", ops["jobs"]["pr-queue-rank-sync"])
-    assert "conclusion == 'success'" in job["if"] and "run_attempt == 1" in job["if"]
-    assert job["permissions"] == {"contents": "read", "actions": "write", "pull-requests": "read"}
-    steps = job["steps"]
-    assert steps[0]["id"] == "completion"
-    assert "CAN_CONSOLIDATE" in steps[0]["env"]
-    for step in steps[1:]:
-        assert step["if"] == "steps.completion.outputs.refresh == 'true'"
-    checkout = next(s for s in steps if s.get("uses", "").startswith("actions/checkout@"))
-    assert checkout["with"] == {"ref": "main", "persist-credentials": False}
-    tick = steps[-1]
-    assert "SELF_HEAL_PAT" in tick["env"]["GH_TOKEN"]
-    # বাংলা: composite-এর আসল argv ও failure আলাদা offline shell fixture-এ যাচাই।
-    assert tick["uses"] == "./.github/actions/sync-pr-queue"
-    assert tick["with"] == {"repository": "${{ github.repository }}"}
-
-
+# বাংলা (simplification ২০২৬-১২-১৬): controller workflow-parsing পরীক্ষাগুলো অবসর —
+# pr-queue-controller.yml মুছে গেছে।
 @pytest.mark.parametrize("change,behind,expected", [
     ({}, 2, True),
     ({}, 0, False),
@@ -1562,8 +1263,9 @@ def test_stale_ci_recovery_cli_does_not_load_or_mutate_queue(monkeypatch):
 
 def test_push_hold_removal_lives_only_in_sync_script() -> None:
     """বাংলা (#2075/C1): unified-pipeline-এ আর কোনো inline `gh pr edit` নেই; flag script-এ আছে।"""
+    # Bangla (queue retired): the workflow call-site is gone with the queue lane;
+    # the flag lives ONLY in the canonical script now.
     pipeline = PIPELINE.read_text(encoding="utf-8")
-    assert "--clear-recovery-labels" in pipeline, "workflow কলটা canonical script-এ যাওয়া বাধ্যতামূলক"
     assert "gh pr edit" not in pipeline, "inline gh pr edit হার্ড-কাট হয়নি (#2075 C1)"
     script = SCRIPT.read_text(encoding="utf-8")
     assert "--clear-recovery-labels" in script
@@ -1647,3 +1349,48 @@ def test_green_checks_are_neither():
     mod = _load_status_labels()
     green = [{"name": "PR Verification", "status": "COMPLETED", "conclusion": "SUCCESS"}]
     assert mod.ci_failure_state(green) == (False, False)
+
+
+def test_rank_plan_excludes_non_main_base_prs() -> None:
+    """base≠main PR (stacked/test-base) rank পায় না — PR-mode CI fail-closed (#2294 stall root-cause)।"""
+    m = _load_module()
+    entries = [
+        {"pr": 7, "repo": "supremeai", "status": "open", "base": "test"},
+        {"pr": 8, "repo": "supremeai", "status": "open", "base": "agent/other-branch"},  # stacked
+        {"pr": 9, "repo": "supremeai", "status": "open", "base": "main"},
+    ]
+    pr_labels = {
+        ("supremeai", 7): ["queue:rank-1"],  # স্টেল rank → সরে (base=test)
+        ("supremeai", 8): [],
+        ("supremeai", 9): [],
+    }
+    plan = m.build_label_plan(entries, pr_labels)
+    assert plan["set"][("supremeai", 7)] == []           # rank সরে, নতুন কিছু নয়
+    assert plan["set"].get(("supremeai", 8), []) == []   # stacked → rank নয় (অপরিবর্তিত হলে plan-এ নেই)
+    assert plan["set"][("supremeai", 9)] == ["queue:rank-1"]  # ঘন গণনা: main-base-ই পায়
+
+
+def test_rank_plan_recheck_promotion_skips_non_main_base() -> None:
+    """recheck-প্রোমোশনও base≠main PR-কে rank-1 দেবে না (queue শূন্য থাকলেও)।"""
+    m = _load_module()
+    entries = [{"pr": 7, "repo": "supremeai", "status": "open", "base": "test"}]
+    pr_labels = {("supremeai", 7): []}
+    pr_states = {("supremeai", 7): {"mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN"}}
+    plan = m.build_label_plan(entries, pr_labels, pr_states=pr_states)
+    ranked = [lbl for lbl in plan["set"].get(("supremeai", 7), []) if lbl.startswith("queue:rank-")]
+    assert not ranked
+
+
+def test_queue_heads_skip_non_main_base() -> None:
+    """effective_head/_queue_heads base≠main PR বাদ দেয় — dispatch gate পরিষ্কার (#2294)।"""
+    m = _load_module()
+    entries = [
+        {"pr": 7, "repo": "supremeai", "status": "open", "base": "test"},
+        {"pr": 8, "repo": "supremeai", "status": "open", "base": "main"},
+    ]
+    meta_cache = {
+        ("supremeai", 7): (None, "MERGEABLE", False),
+        ("supremeai", 8): (None, "MERGEABLE", False),
+    }
+    head = m.effective_head(entries, "supremeai", pr_labels=None, meta_cache=meta_cache)
+    assert head and head["pr"] == 8

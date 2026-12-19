@@ -175,7 +175,7 @@ Python 3.11.2 / Node 22.22.3-এ isolated dependencies ও offline fixtures ব�
 | `pytest`: `core/tests/test_audit_regressions.py`, `core/tests/agents/test_agents_unified.py` | **Pass:** ২৯, declared Ruff dependency-সহ rerun; initial setup রান tool installation/config-এর কারণে আটকে ছিল। |
 | Tower `npm ci --ignore-scripts` + `npm run build`; `test:queue-fidelity`, `test:tool-visibility`, `test:annotations-floor` | **Build/queue/visibility pass; annotations fail:** ৬ missing annotation (F5)। Full Tower suite নয়। |
 | `npm test` in command-dispatch/skills-installer references; VS Code example `npm run compile` এবং `node --test "tests/*.test.mjs"` | **Pass:** references ১৬/১৬ ও ১৭/১৭, VS Code compile। **Unverified:** VS Code behavior—runner ০ test পেয়েছে। |
-| `python evals/golden/run_eval.py --provider fixture` | **Fixture pass:** scored subset ১০/১০, suite coverage ১০/১০০। Live model quality **not run**। |
+| `python tooling/evals/golden/run_eval.py --provider fixture` | **Fixture pass:** scored subset ১০/১০, suite coverage ১০/১০০। Live model quality **not run**। |
 | Isolated Gateway import/AST, Browser COPY-layout import + local TestClient, fake-ID planner, mock-Redis Worker | **Reproduced** F1–F4; status ও artifact footprint-এর evidence, production usage-এর নয়। |
 | Full monorepo suite, Docker build/start, live traffic/config and deploy/canary/rollback | **Not run:** audit production access নেয়নি; sandbox-এ Docker/Podman নেই। Branch history shallow; historical/live usage এবং actual branch protection যাচাই হয়নি। |
 

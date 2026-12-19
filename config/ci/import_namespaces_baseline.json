@@ -4,15 +4,15 @@
     "adaptive_engine": 76,
     "admin": 3,
     "agents": 21,
-    "api": 456,
+    "api": 455,
     "brain": 79,
-    "database": 123,
+    "database": 120,
     "memory": 17,
     "middleware": 27,
-    "models": 108,
-    "monitoring": 6,
+    "models": 107,
+    "monitoring": 5,
     "security": 6,
-    "services": 85,
+    "services": 84,
     "tools": 75,
     "utils": 30
   },
@@ -72,9 +72,6 @@
     },
     "core/adaptive_engine/source_governance.py": {
       "adaptive_engine": 1
-    },
-    "core/agent_factory.py": {
-      "models": 1
     },
     "core/agents/churn_prophet.py": {
       "agents": 1
@@ -719,9 +716,6 @@
     "core/cache/semantic_cache.py": {
       "adaptive_engine": 1
     },
-    "core/capability_gateway.py": {
-      "api": 1
-    },
     "core/circles/centers/admin_center.py": {
       "models": 2
     },
@@ -745,9 +739,6 @@
     },
     "core/database/supabase_client.py": {
       "database": 1
-    },
-    "core/decision_engine.py": {
-      "monitoring": 1
     },
     "core/ecosystem/__init__.py": {
       "adaptive_engine": 10
@@ -795,9 +786,6 @@
       "database": 1,
       "models": 1
     },
-    "core/knowledge_facade.py": {
-      "services": 1
-    },
     "core/learning/decision_store.py": {
       "database": 1,
       "models": 1
@@ -810,9 +798,6 @@
     },
     "core/localization/voice_didi.py": {
       "brain": 1
-    },
-    "core/mcp_audit.py": {
-      "database": 2
     },
     "core/memory/checkpoint_resume.py": {
       "tools": 1
@@ -1430,9 +1415,6 @@
     "core/zero_cost_architecture/swarm_orchestrator_integration.py": {
       "models": 1
     },
-    "gateway/service/app.py": {
-      "database": 1
-    },
     "gateway/tests/routes/commandcenter/conftest.py": {
       "api": 1
     },
@@ -1777,7 +1759,6 @@
     "core/api/routes/webhooks_ai.py": 1,
     "core/api/routes/websocket_voice.py": 1,
     "core/automation/execution_recorder.py": 3,
-    "core/decision_engine.py": 2,
     "core/engine/vector_db.py": 2,
     "core/factual_verifier.py": 1,
     "core/feature_flag_service.py": 1,
@@ -1785,7 +1766,6 @@
     "core/i18n/language_directive.py": 1,
     "core/localization/bhasha_bot.py": 1,
     "core/localization/voice_didi.py": 1,
-    "core/mcp_audit.py": 2,
     "core/memory/checkpoint_resume.py": 1,
     "core/memory/context_tiers.py": 1,
     "core/memory/mcp_server.py": 5,
@@ -1848,7 +1828,6 @@
     "core/worker_service.py": 1,
     "core/workers/chaos_worker.py": 1,
     "core/workers/precognitive_watcher.py": 1,
-    "gateway/service/app.py": 2,
     "gateway/tests/test_api.py": 1,
     "gateway/tests/test_route_rbac_matrix.py": 1,
     "scripts/billing/quota_enforcer.py": 1,

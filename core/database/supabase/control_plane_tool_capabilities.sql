@@ -112,6 +112,56 @@ INSERT INTO public.tool_capabilities (pattern_type, pattern, access, risk_level,
   ('exact','__default__','restricted','R2','internal',NULL,1,'default fallback')
 ON CONFLICT (pattern_type, pattern) DO NOTHING;
 
+-- #2295 tool hardening — Tier-1 (no handler guard / owner-only)
+INSERT INTO public.tool_capabilities (pattern_type, pattern, access, risk_level, data_class, required_scope, priority, description) VALUES
+  ('exact','autonomy_enable','restricted','R4','secret',NULL,200,'#2295 Tier-1 autonomy enable'),
+  ('exact','autonomy_kill_switch','restricted','R4','secret',NULL,200,'#2295 Tier-1 autonomy kill switch'),
+  ('exact','supabase_update_auth_config','restricted','R4','secret',NULL,200,'#2295 Tier-1 auth config'),
+  ('exact','github_approve_workflow_run','restricted','R4','secret',NULL,200,'#2295 Tier-1 workflow approve'),
+  ('exact','github_rerun_workflow','restricted','R4','secret',NULL,200,'#2295 Tier-1 workflow rerun'),
+  ('exact','github_cancel_workflow_run','restricted','R4','secret',NULL,200,'#2295 follow-up workflow cancel'),
+  ('exact','orchestrator_dispatch','restricted','R4','secret',NULL,200,'#2295 Tier-1 orchestrator dispatch'),
+  ('exact','memory_wipe_memory','restricted','R4','secret',NULL,200,'#2295 Tier-1 memory wipe')
+ON CONFLICT (pattern_type, pattern) DO NOTHING;
+
+-- #2295 tool hardening — Tier-2 (destructive / external infra)
+INSERT INTO public.tool_capabilities (pattern_type, pattern, access, risk_level, data_class, required_scope, priority, description) VALUES
+  ('exact','client_set_role','restricted','R4','secret',NULL,200,'#2295 Tier-2 client role'),
+  ('exact','client_set_profile','restricted','R4','secret',NULL,200,'#2295 Tier-2 client profile'),
+  ('exact','client_approve','restricted','R4','secret',NULL,200,'#2295 Tier-2 client approve'),
+  ('exact','client_revoke','restricted','R4','secret',NULL,200,'#2295 Tier-2 client revoke'),
+  ('exact','client_rotate_token','restricted','R4','secret',NULL,200,'#2295 Tier-2 client token rotate'),
+  ('exact','action_render_deploy','restricted','R4','secret',NULL,200,'#2295 Tier-2 render deploy'),
+  ('exact','policy_approve','restricted','R4','secret',NULL,200,'#2295 Tier-2 policy approve'),
+  ('exact','remote_call','restricted','R4','secret',NULL,200,'#2295 Tier-2 remote call'),
+  ('exact','system_execute','restricted','R4','secret',NULL,200,'#2295 Tier-2 system execute'),
+  ('exact','marketplace_register_plugin','restricted','R4','secret',NULL,200,'#2295 Tier-2 marketplace register'),
+  ('exact','marketplace_connect_plugin','restricted','R4','secret',NULL,200,'#2295 Tier-2 marketplace connect'),
+  ('exact','client_register_mcp_server','restricted','R4','secret',NULL,200,'#2295 Tier-2 client mcp register'),
+  ('exact','client_discover_mcp_server','restricted','R4','secret',NULL,200,'#2295 Tier-2 client mcp discover'),
+  ('exact','github_delete_stale_branches','restricted','R4','secret',NULL,200,'#2295 Tier-2 stale branch delete'),
+  ('exact','action_redis_flush','restricted','R4','secret',NULL,200,'#2295 Tier-2 redis flush'),
+  ('exact','action_cloudflare_purge','restricted','R4','secret',NULL,200,'#2295 Tier-2 cloudflare purge'),
+  ('exact','misc_kaggle_push_kernel','restricted','R4','secret',NULL,200,'#2295 Tier-2 kaggle push')
+ON CONFLICT (pattern_type, pattern) DO NOTHING;
+
+-- #2295 tool hardening — integrations addendum (destructive / governance)
+INSERT INTO public.tool_capabilities (pattern_type, pattern, access, risk_level, data_class, required_scope, priority, description) VALUES
+  ('exact','supabase_delete_rows','restricted','R4','secret',NULL,200,'#2295 integrations delete rows'),
+  ('exact','redis_set_key','restricted','R4','secret',NULL,200,'#2295 integrations redis set'),
+  ('exact','redis_delete_key','restricted','R4','secret',NULL,200,'#2295 integrations redis delete'),
+  ('exact','neon_create_branch','restricted','R4','secret',NULL,200,'#2295 integrations neon create'),
+  ('exact','neon_delete_branch','restricted','R4','secret',NULL,200,'#2295 integrations neon delete'),
+  ('exact','launchdarkly_toggle_flag','restricted','R4','secret',NULL,200,'#2295 integrations ld toggle'),
+  ('exact','launchdarkly_create_flag','restricted','R4','secret',NULL,200,'#2295 integrations ld create'),
+  ('exact','uptimerobot_create_monitor','restricted','R4','secret',NULL,200,'#2295 integrations monitor create'),
+  ('exact','uptimerobot_set_monitor_status','restricted','R4','secret',NULL,200,'#2295 integrations monitor status'),
+  ('exact','trigger_run_task','restricted','R4','secret',NULL,200,'#2295 integrations trigger run'),
+  ('exact','pr_queue_re_rank','restricted','R4','secret',NULL,200,'#2295 integrations pr queue rerank'),
+  ('exact','github_edit_issue','restricted','R4','secret',NULL,200,'#2295 integrations issue edit'),
+  ('exact','github_close_issue','restricted','R4','secret',NULL,200,'#2295 integrations issue close')
+ON CONFLICT (pattern_type, pattern) DO NOTHING;
+
 -- ============================================================================
 -- 3. RLS enable (fail-closed — service_role ছাড়া কেউ লিখতে পারবে না)
 -- ============================================================================

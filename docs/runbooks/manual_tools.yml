@@ -21,6 +21,14 @@
 #             release · db · codemod · knowledge · ops · security
 
 tools:
+  - path: scripts/ops/public_snapshot_inventory.py
+    category: audit
+    purpose: Read-only Git-tree inventory of a pinned Public snapshot and Core destinations.
+    when: Before reviewing or preparing a Public snapshot; output is not sync authorization.
+    command: python scripts/ops/public_snapshot_inventory.py --help
+    requires: Git; local Core and Public repositories for inventory
+    help_safe: true
+
   # ── browser-session: Ghost Tower লোকাল ব্রাউজার লগইন/কুকি ────────────────
   - path: browser/ghost_tower/check_cookies_status.py
     category: browser-session
@@ -256,6 +264,13 @@ tools:
     help_safe: true
 
   # ── ops ─────────────────────────────────────────────────────────────────
+  - path: scripts/ops/sync_url_policy_mirror.py
+    category: ops
+    purpose: Check or explicitly refresh the standalone browser SSRF policy mirror.
+    when: After an intentional review of a core URL policy change.
+    command: python scripts/ops/sync_url_policy_mirror.py --help
+    requires: existing Core and browser policy files; --write modifies browser mirror
+    help_safe: true
   - path: scripts/ops/free_route_policy_tool.py
     category: ops
     purpose: SUPREMEAI_FREE_ROUTE_POLICY entry তৈরি/যাচাই (docs/runbooks/web_surfaces.md)।

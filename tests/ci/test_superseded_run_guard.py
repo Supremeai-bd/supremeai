@@ -97,18 +97,15 @@ def test_cli_is_fail_open(monkeypatch, capsys):
 
 
 def test_guard_runs_in_resolve_execution_tier_before_heavy_with_a_rollout_bridge():
+    # Bangla (queue retired): the superseded-run guard step retired with the PR lane -
+    # per-PR run canceling is ci-pr.yml concurrency (cancel-in-progress); the guard
+    # script remains a library for wake/tooling.
     jobs = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8"))["jobs"]
     steps = jobs["resolve-execution-tier"]["steps"]
-    names = [s.get("name", "") for s in steps]
-    idx = next(i for i, n in enumerate(names) if "Cancel a superseded run" in n)
-    step = steps[idx]
-    assert idx < names.index("Tier 1 — Admin-approval precheck (API diff only, no PR code)")
-    assert step["continue-on-error"] is True and "is_pr == 'true'" in step["if"]
-    assert "[ -f scripts/ci/superseded_run_guard.py ]" in step["run"] and "$GITHUB_RUN_ID" in step["run"]
+    assert not any("superseded" in (s.get("name", "") or "").lower() for s in steps)
+    ci_pr_text = (ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8")
+    assert "cancel-in-progress: true" in ci_pr_text
     assert "resolve-execution-tier" in jobs["render-heavy-gate-fallback"]["needs"]
-
-
-# ── check the PR head before any rerun ───────────────────────────────────────────────────────
 
 
 class WakeApi:
@@ -128,7 +125,6 @@ class WakeApi:
             return {"head": {"sha": self.live_head}}
         return {"jobs": [{"name": "PR Landing Decision", "status": "completed", "conclusion": "success", "id": 42},
                          {"name": "PR Verification", "status": "completed", "conclusion": "success"}]}
-
 
 @pytest.mark.parametrize("live,expected", [(NEW, "head_moved"), (OLD, "rerun_landing")])
 def test_wake_rechecks_the_head_after_waiting_before_any_rerun(live, expected):

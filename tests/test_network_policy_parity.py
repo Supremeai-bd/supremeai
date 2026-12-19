@@ -88,3 +88,13 @@ def test_cors_contract_sections_present_for_ts_readers():
     assert "X-Admin-StepUp-Token" in cors["allowedHeaders"]
     assert cors["maxAgeSeconds"] == 86400
     assert cors["preflightApplySecurityHeaders"] is True
+
+
+def test_standalone_image_contract_copies_are_byte_identical():
+    """Runtime-vendored policies must track the authoritative mirror exactly."""
+    # বাংলা মন্তব্য (#2297 DEC-2): isolated image-এর vendored কপি canonical ফাইল থেকে drift করতে পারবে না।
+    root = Path(__file__).resolve().parents[1]
+    for name in ("network-policy.json", "pii-policy.json"):
+        assert (root / "core/security/contract_data" / name).read_bytes() == (
+            root / "public-mirror/packages/contracts" / name
+        ).read_bytes(), f"{name}: update the runtime vendored copy with the canonical contract"

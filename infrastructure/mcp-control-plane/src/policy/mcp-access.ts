@@ -83,7 +83,11 @@ export function canAccessCapability(context: McpAccessContext, capability: McpCa
   // rank 3 = supremeadmin (all capabilities, secret rotation, killswitch)
   const rank = roleRank(context.mode as UserRole);
   if (capability.dataClassification === "secret") return rank >= 2;
-  if (capability.access === "restricted") return rank >= 1;
+  // #2295: restricted tools enforce requiredScope too — before this, an
+  // agent with a scope mismatch still passed (restricted returned first),
+  // which left memory_recall (memory:read) open to every agent.
+  if (capability.access === "restricted")
+    return rank >= 1 && (!capability.requiredScope || context.scopes.includes("*") || context.scopes.includes(capability.requiredScope));
   if (capability.requiredScope && !context.scopes.includes("*") && !context.scopes.includes(capability.requiredScope)) return false;
   return true;
 }

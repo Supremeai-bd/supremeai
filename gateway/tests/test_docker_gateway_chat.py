@@ -673,6 +673,7 @@ def test_explicit_source_discovery_chat_returns_real_metadata_without_calling_mo
     upstream.assert_not_called()
 
 
+@pytest.mark.timeout(20)
 def test_source_discovery_chat_consent_and_clarification_are_honest(gateway, monkeypatch):
     client, upstream = gateway
     forward = AsyncMock(side_effect=[

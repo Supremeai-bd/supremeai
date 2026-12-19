@@ -58,6 +58,9 @@ ALWAYS_RUN = {
 # এটি সচেতনভাবে সংকুচিত: যে guard পুরো ট্রি স্ক্যান করে তার watch root ।/ রাখা
 # মানে সে সবসময় চলবে — সে ক্ষেত্রে ALWAYS_RUN-এ না রেখেও একই ফল।
 WATCH_PATHS: dict[str, tuple[str, ...]] = {
+    # বাংলা: #1012 AC5 — census guard; core/gateway-র যেকোনো বদলে চলে (census coverage),
+    # পলিসি JSON বা guard নিজে বদলালেও চলে।
+    "telemetry_attr_guard.py": ("core/", "gateway/", "config/ci/telemetry_attribute_policy.json", "scripts/ci/telemetry_attr_guard.py"),
     "duplication_guard.py": ("core/", "gateway/", "browser/", "scripts/", "tests/test_canonical_status.py"),
     "audit_definition_shadowing.py": (
         "core/", "gateway/", "browser/", "scripts/", "skills/", "infrastructure/", ".github/scripts/",
@@ -75,7 +78,14 @@ WATCH_PATHS: dict[str, tuple[str, ...]] = {
     "feedback_to_eval.py": ("scripts/eval/feedback_to_eval.py",),
     "openapi_breaking_guard.py": ("api-schemas/", "gateway/", "core/"),
     "contract_codegen_guard.py": ("api-schemas/", "core/", "gateway/"),
-    "contract_parity_guard.py": ("core/", "gateway/"),
+    "contract_parity_guard.py": (
+        "core/",
+        "gateway/",
+        "api-schemas/",
+        "examples/gateway_client.py",
+        "public-mirror/packages/contracts/",
+        "scripts/ci/contract_parity_guard.py",
+    ),
     "core_gateway_parity_guard.py": ("core/", "gateway/"),
     "skill_conformance_guard.py": ("scripts/", ".agents/", "skills/"),
     "docs_link_integrity_guard.py": ("docs/", "README.md", ".github/"),

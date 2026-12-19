@@ -340,8 +340,10 @@ class TestAPIKeysRouteContracts:
         from core.api.routes.api_keys import RotateAPIKeyRequest
 
         req = RotateAPIKeyRequest(old_key="sk-old")
-        assert req.old_key == "sk-old"
+        assert req.current_api_key == "sk-old"
         assert req.grace_period_hours == 24
+        assert req.model_dump(by_alias=True)["old_key"] == "sk-old"
+        assert "old_key" in req.model_json_schema(by_alias=True)["properties"]
 
     def test_bulk_delete_request_model(self):
         from core.api.routes.api_keys import BulkDeleteRequest

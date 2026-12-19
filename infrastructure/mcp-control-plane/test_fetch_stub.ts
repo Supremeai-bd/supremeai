@@ -9,7 +9,12 @@ export interface RecordedRequest {
   body?: string;
 }
 
-export type FetchResponder = (req: RecordedRequest) => { status: number; body: unknown };
+export type FetchResponder = (req: RecordedRequest) => {
+  status: number;
+  body: unknown;
+  /** Optional response headers (e.g. `location` for redirect:manual tests). */
+  headers?: Record<string, string>;
+};
 
 export function installFetchStub(defaultBody: unknown = {}): {
   recorded: RecordedRequest[];
@@ -28,7 +33,7 @@ export function installFetchStub(defaultBody: unknown = {}): {
     const res = responder(req);
     return new Response(typeof res.body === "string" ? res.body : JSON.stringify(res.body), {
       status: res.status,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...res.headers },
     }) as unknown as Response;
   }) as typeof fetch;
 

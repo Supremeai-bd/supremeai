@@ -1,21 +1,18 @@
 name: SupremeAI Unified CI/CD Pipeline
 
 # =============================================================================
-# SINGLE UNIFIED CI/CD SSOT (Zero Duplicate Runs)
-# 1. On Pull Request / Schedule:
-#    - Tier 1 Fast Safety Gates (GitHub Actions: Lint, Boundaries, Contracts <30s)
-#    - Tier 2 Focused verification (hosted for PRs, local only for trusted main)
-# 2. On Merge / Push to Main:
-#    - Detect changed service boundaries
-#    - Deploy only the required Render services
-#    - Smoke-check only authoritative configured targets
+# MAIN DEPLOY CI/CD SSOT
+# 1. PR verification is owned by ci-pr.yml (parallel tests, security, Edge, auto-merge).
+# 2. Main push: verify this exact SHA, plan changed services, deploy, smoke/attest, report.
+# 3. Nightly verification is owned by ops-maintenance.yml; housekeeping and mirror sync have
+#    independent workflows and are never prerequisites for this deploy DAG.
 # =============================================================================
 
-# বাংলা (#2220 ধাপ ৪খ): `pull_request` trigger নেই — প্রতিটি PR event-এ পুরো pipeline (৩০টি job-এর বেশিরভাগ
-# skipped) আর চলে না। PR-এর CI = PR branch-এ PR-mode `workflow_dispatch` (`pr_number` + `pr_head_sha`), যা queue
-# (`pr-queue-events.yml` dispatcher, wake/rank-2/approval পথ) শুধু Rank-1, Rank-2 pre-run বা admin-hold PR-এর জন্য চালায়।
-# run-name `PR CI #<n> · <head>` = `scripts/ci/pr_ci_runs.py`-এর একক সংজ্ঞা (wake/reuse/landing/superseded সবাই পড়ে)।
-run-name: "${{ inputs.pr_number && format('PR CI #{0} · {1}', inputs.pr_number, inputs.pr_head_sha) || github.event.head_commit.message || github.workflow }}"
+# Bangla (simplification, continuation of #2336): PR queue lane retired - PR CI now runs in
+# ci-pr.yml (pull_request trigger + GitHub native auto-merge). This pipeline serves trusted
+# main only: every main push re-verifies its exact SHA before any deploy, plus nightly schedule
+# and explicit rollback/force dispatch. PR-mode dispatch (pr_number) is retired with the queue.
+run-name: ${{ github.event.head_commit.message || github.workflow }}
 
 on:
   push:
@@ -29,8 +26,6 @@ on:
       - '**/AGENTS.md'
       - '.github/**'
       - 'public-mirror/**'
-  repository_dispatch:
-    types: [public-main-push]
   schedule:
     - cron: "0 21 * * *" # 03:00 Asia/Dhaka (owner 2026-12-04: all schedules at BD 3 AM)
   workflow_dispatch:
@@ -86,16 +81,6 @@ on:
         required: false
         default: ""
         type: string
-      pr_number:
-        description: "PR mode (#2220 phase 4) — queue controller dispatches the Rank-1 PR's branch; empty = normal run"
-        required: false
-        default: ""
-        type: string
-      pr_head_sha:
-        description: "PR mode — expected PR head SHA (must equal the dispatched branch head)"
-        required: false
-        default: ""
-        type: string
 
 permissions:
   contents: read
@@ -104,11 +89,10 @@ permissions:
 concurrency:
   # বাংলা: rollback dispatch নিজস্ব group-এ (আগের `deploy-rollback`-এর মতো) — চলমান main push রানের
   # পেছনে অপেক্ষা করে না, আর pending push রানকে cancel-ও করে না।
-  group: unified-pipeline-${{ inputs.pr_number || (github.event_name == 'workflow_dispatch' && inputs.rollback_service != 'none' && 'rollback') || github.ref }}
-  # বাংলা (P5, মাপা): আগে শুধু draft-এ cancel — ১০০ run-এ ১৬ বার নতুন push বাসি run শেষ হওয়া পর্যন্ত pending ছিল
-  # (৫৬–২৬৩s, median ~৮৫s)। এখন PR-এর নতুন head পুরনো run বাতিল করে সাথে সাথে শুরু। নিরাপদ: merge
-  # `--match-head-commit` (বাসি head কখনো merge নয়), recovery R1 superseded-cancelled run এড়িয়ে আগেরটি দেখে।
-  cancel-in-progress: ${{ (inputs.pr_number || '') != '' }}
+  group: unified-pipeline-${{ (github.event_name == 'workflow_dispatch' && inputs.rollback_service != 'none' && 'rollback') || github.ref }}
+  # Bangla: PR-mode cancel retired - per-PR concurrency now lives in ci-pr.yml.
+  # Main push/schedule runs never cancel each other; rollback dispatch has its own group.
+  cancel-in-progress: false
 
 # =============================================================================
 # ENVIRONMENT RULE — read before adding `environment:` to any job
@@ -155,13 +139,9 @@ jobs:
   # =========================================================================
   resolve-execution-tier:
     # বাংলা: runner/dependency install-এর আগেই live Rank-1 gate; PR code নয়, trusted main।
+    # Bangla (queue retired): no PR label/comment writes anymore - read-only preflight.
     permissions:
       contents: read
-      # বাংলা (#996): PR metadata-তে hold label/comment লিখি; read scope-এ write endpoint deny হতে পারে।
-      # trusted-main helper-ই চলে; code/actions write বা approval bypass নয়।
-      pull-requests: write
-      issues: write
-      # বাংলা (#2220): main push-এ verified-tree artifact খোঁজা (read-only)।
       actions: read
     name: "Tier 1: 4-Level Runner Hierarchy Preflight (<10s)"
     # বাংলা: rollback dispatch-এ preflight skip — ফলে সব gate/deploy job-ও skip (needs chain)।
@@ -171,46 +151,18 @@ jobs:
     outputs:
       execution_tier: ${{ steps.runner-check.outputs.execution_tier }}
       is_local_online: ${{ steps.runner-check.outputs.is_local_online }}
-      queue_eligible: ${{ steps.queue-check.outputs.eligible }}
-      recovery_mode: ${{ steps.recovery-gate.outputs.recovery_mode }}
-      recovery_jobs: ${{ steps.recovery-gate.outputs.recovery_jobs }}
-      reuse_mode: ${{ steps.base-refresh.outputs.reuse_mode }}
-      deploy_config_changed: ${{ steps.deploy-paths.outputs.changed || 'true' }}
-      verified_tree: ${{ steps.verified-tree.outputs.verified_tree || 'false' }}
-      # বাংলা (#2220 ধাপ ১): admin PR শুরুতেই hold — তখন শুধু 🤖 AI review চলে, heavy CI নয়।
-      admin_held: ${{ steps.admin-precheck.outputs.held || 'false' }}
-      # বাংলা (#2220 ধাপ ৪খ): normalized PR context — PR CI এখন শুধু PR-mode dispatch (`pr-queue-events`)।
-      is_pr: ${{ steps.pr-ctx.outputs.is_pr }}
-      pr_number: ${{ steps.pr-ctx.outputs.pr_number }}
-      pr_head_sha: ${{ steps.pr-ctx.outputs.pr_head_sha }}
-      pr_base_sha: ${{ steps.pr-ctx.outputs.pr_base_sha }}
-      pr_head_ref: ${{ steps.pr-ctx.outputs.pr_head_ref }}
-      pr_base_ref: ${{ steps.pr-ctx.outputs.pr_base_ref }}
-      pr_same_repo: ${{ steps.pr-ctx.outputs.pr_same_repo }}
-      pr_draft: ${{ steps.pr-ctx.outputs.pr_draft }}
-      pr_labels: ${{ steps.pr-ctx.outputs.pr_labels }}
-      pr_action: ${{ steps.pr-ctx.outputs.pr_action }}
-      tested_sha: ${{ steps.pr-ctx.outputs.tested_sha }}
-      # বাংলা: CodeQL language scope (fail-closed unknown => both languages)
-      codeql_languages: ${{ steps.codeql-scope.outputs.codeql_languages || '["javascript-typescript","python"]' }}
+      # Bangla (queue retired): no PR-context outputs - this pipeline runs trusted main only
+      # (PR CI is ci-pr.yml). tested_sha = this run's commit (previous non-PR semantics).
+      tested_sha: ${{ github.sha }}
     steps:
       # Use privileged runner-list access only for trusted main verification,
       # not for a pull request or release planning.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ inputs.pr_number && 'main' || github.sha }}
           persist-credentials: false
       # বাংলা (#2220 ধাপ ৪খ): PR context-এর একক উৎস — PR-mode `workflow_dispatch` (`pull_request` trigger আর নেই;
       # queue শুধু Rank-1 head, Rank-2 pre-run ও admin-hold-এর জন্য PR branch-এ চালায়; live head/ref/mergeable যাচাই, অমিলে লাল)।
-      # সব job `needs.resolve-execution-tier.outputs.pr_*`/`is_pr`/`tested_sha` পড়ে, আর event payload নয়।
-      - name: Tier 1 — PR run context (PR CI dispatch; fail-closed)
-        id: pr-ctx
-        env:
-          GH_TOKEN: ${{ github.token }}
-          INPUT_PR_NUMBER: ${{ inputs.pr_number || '' }}
-          INPUT_PR_HEAD_SHA: ${{ inputs.pr_head_sha || '' }}
-        run: |
-          python3 scripts/ci/pr_run_context.py
+      # Bangla (queue retired): jobs read tested_sha (= this run's commit); PR context lives in ci-pr.yml.
       - uses: ./.github/actions/python-setup
         with:
           checkout: false
@@ -229,208 +181,6 @@ jobs:
           app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
           pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
           fallback_token: ${{ github.token }}
-      - name: Tier 1 — Cancel a superseded run before heavy tests (step-0)
-        # বাংলা: পুরনো head-এর rerun / বন্ধ PR-এর run / নতুন head-এর run থাকা অবস্থায় বাসি run — Heavy/CodeQL-এর
-        # আগেই cancel; বাসি rerun নতুন head-এর run বাতিল করে থাকলে সেটিকে ফিরিয়ে আনে। trusted main-এর script;
-        # fail-open (ত্রুটিতে কিছুই নয়)। rollout-সেতু: main-এ script না থাকলে skip।
-        if: steps.pr-ctx.outputs.is_pr == 'true' && steps.pr-ctx.outputs.pr_same_repo == 'true'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || github.token }}
-          PR_NUMBER: ${{ steps.pr-ctx.outputs.pr_number }}
-          RUN_HEAD_SHA: ${{ steps.pr-ctx.outputs.pr_head_sha }}
-        run: |
-          if [ -f scripts/ci/superseded_run_guard.py ]; then
-            python3 scripts/ci/superseded_run_guard.py --pr "$PR_NUMBER" --head-sha "$RUN_HEAD_SHA" --run-id "$GITHUB_RUN_ID"
-          fi
-      - name: Tier 1 — Admin-approval precheck (API diff only, no PR code)
-        id: admin-precheck
-        # বাংলা (মালিকের নিয়ম ২০২৬-১২-১২, #2220 — ১২-০৭-এর নিয়ম উল্টানো): PR আসামাত্র landing guard-এর একই
-        # admin SSOT। admin লাগলে আর Approve না থাকলে শুরুতেই hold (held=true → queue-check eligible=false →
-        # heavy CI/CodeQL নয়); শুধু সস্তা যাচাই (admin? merge conflict?) + 🤖 AI review। Approve-এর পর queue-তে
-        # ফিরে Rank-1 হলে একবারই full CI। ব্যর্থতায় fail-closed (landing guard চূড়ান্ত)।
-        if: steps.pr-ctx.outputs.is_pr == 'true' && steps.pr-ctx.outputs.pr_same_repo == 'true' && github.actor != 'dependabot[bot]'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ steps.pr-ctx.outputs.pr_number }}
-        run: |
-          if ! grep -q '"precheck"' scripts/ci/owner_approval.py 2>/dev/null; then
-            echo 'held=false' >> "$GITHUB_OUTPUT"  # বাংলা: rollout-সেতু — trusted main-এ এখনো precheck নেই
-            exit 0
-          fi
-          python3 scripts/ci/owner_approval.py precheck --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"
-      - name: Tier 1 — Failed-Job-First Recovery Gate (hold:ci-failed PRs)
-        id: recovery-gate
-        if: steps.pr-ctx.outputs.is_pr == 'true' && (steps.pr-ctx.outputs.pr_action == 'synchronize' || steps.pr-ctx.outputs.pr_action == 'dispatch')
-        env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || github.token }}
-          HEAD_REF: ${{ steps.pr-ctx.outputs.pr_head_ref }}
-          # বাংলা (R3): payload label শুধু fallback — rerun-এ বাসি থাকে; script PR_NUMBER দিয়ে live label পড়ে।
-          PR_LABELS: ${{ steps.pr-ctx.outputs.pr_labels }}
-          PR_NUMBER: ${{ steps.pr-ctx.outputs.pr_number }}
-        run: |
-          if [ ! -f "scripts/ci/pr_recovery_gate.py" ]; then
-            echo 'recovery_mode=false' >> "$GITHUB_OUTPUT"
-            echo 'recovery_jobs=' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          python3 scripts/ci/pr_recovery_gate.py
-      - name: Tier 1 — Live PR rank check and automatic rank labels
-        id: queue-check
-        if: steps.pr-ctx.outputs.is_pr == 'true'
-        env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
-          PR_NUMBER: ${{ steps.pr-ctx.outputs.pr_number }}
-          CAN_LABEL: ${{ steps.pr-ctx.outputs.pr_same_repo == 'true' && github.actor != 'dependabot[bot]' }}
-          ADMIN_HELD: ${{ steps.admin-precheck.outputs.held }}
-          RECOVERY_MODE: ${{ steps.recovery-gate.outputs.recovery_mode }}
-          RECOVERY_JOBS: ${{ steps.recovery-gate.outputs.recovery_jobs }}
-          EVENT_ACTION: ${{ steps.pr-ctx.outputs.pr_action }}
-          QUEUE_PARALLEL_CI: ${{ vars.QUEUE_PARALLEL_CI || 'off' }}
-        run: |
-          if [ "$ADMIN_HELD" = true ]; then
-            echo 'eligible=false' >> "$GITHUB_OUTPUT"
-            printf '%s\n' '## PR queue: OUT OF QUEUE — admin approval needed' \
-              "Owner Approve-এর পর PR queue-তে ফিরবে; Rank-1 হলে একবার full CI। এখন কোনো heavy test নয়।" >> "$GITHUB_STEP_SUMMARY"
-            echo "::notice::PR CI not run: admin approval required (hold). This run is intentionally light; full CI runs after approval when Rank-1."
-            exit 0
-          fi
-          if [ "${RECOVERY_MODE:-false}" = "true" ]; then
-            echo 'eligible=true' >> "$GITHUB_OUTPUT"
-            printf '%s\n' '## PR recovery: running previously failed job(s) only' \
-              "আগে ফেইল করা জব (${RECOVERY_JOBS}) পাস করলেই hold:ci-failed সরে queue:rank-N যুক্ত হবে।" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          python3 -m pip install 'PyYAML==6.0.3'
-          # বাংলা: fork/Dependabot token read-only; rank যাচাই হবে, label লেখা নয়।
-          label_args=(--no-labels)
-          if [ "$CAN_LABEL" = true ]; then
-            label_args=(--labels-repo "${GITHUB_REPOSITORY#*/}")
-          fi
-          # বাংলা: শুধু আসল Rank-1 (effective head: open, hold/conflict/লাল-CI-মুক্ত) full CI পায়। বাকিরা
-          # হালকা WAITING run — conflict থাকলে queue:needs-fix, নইলে rank। আগে disjoint-parallel lane-এ প্রায়
-          # সব PR full CI পেত, কিন্তু main সরলেই (`pr_base_changed`) আবার চালাতে হতো — এক দিনে ৪৮% run অপচয়।
-          # বাংলা (#1468): আগে live queue দুবার লোড হতো (sync/drain + --check-pr)। এখন এক call:
-          # verdict → label sync → follower drain/wake। exit 0=eligible, 1=WAITING,
-          # অন্য কিছু (2=evidence/label ব্যর্থ) = step fail-closed — অজানা অবস্থা কখনো wait/success নয়।
-          # বাংলা (#996): step PR-only; action env-এ bind করি, bash-এ Actions expression নয়।
-          if [ "${EVENT_ACTION:-}" = "synchronize" ] && [ "$CAN_LABEL" = true ]; then
-            # বাংলা (PR অটোমেশন ধাপ ২): fix push-এ পুরোনো hold লেবেল সরে — ধাপ ১ থেকে আবার শুরু।
-            # বাংলা: fold-conflict-ও নতুন revision-এ পুনর্যাচাই পায়; owner/manual hold সরে না।
-            # বাংলা (#2075/C1): লেবেল-মুছার একমাত্র পথ canonical sync script (#2049 I/O, SSOT axis
-            # variant সহ); workflow-তে inline label-mutation command এখানে আর নেই। best-effort exit 0।
-            # বাংলা: rollout-সেতু — trusted base (main) এখনো clear-recovery-labels না থাকলে skip।
-            if grep -q 'clear-recovery-labels' scripts/ci/sync_pr_queue_labels.py; then
-              python3 scripts/ci/sync_pr_queue_labels.py --clear-recovery-labels "$PR_NUMBER" --repo "${GITHUB_REPOSITORY#*/}"
-            fi
-          fi
-          rc=0
-          # বাংলা (#2046 → #2220 ধাপ ৩): runtime-save default — non-rank-1 PR full CI পায় না; Rank-1 হলে একবারই full CI।
-          # merge শুধু Rank 1-এ (Rank-1 Landing Gate); Rank-1 land করলে disjoint হলে base-refresh reuse (সস্তা gate)।
-          # opt-in: repo variable QUEUE_PARALLEL_CI=on → Rank-2 আগেভাগে full CI পায় (exit 3, বেশি runtime)।
-          parallel_args=()
-          if [ "${QUEUE_PARALLEL_CI:-off}" = on ] && grep -q -- '--parallel-ci' scripts/ci/sync_pr_queue_labels.py; then
-            parallel_args=(--parallel-ci)
-          fi
-          if grep -q -- '--sync-after-check' scripts/ci/sync_pr_queue_labels.py; then
-            python3 scripts/ci/sync_pr_queue_labels.py --live-queue "${label_args[@]}" "${parallel_args[@]}" \
-              --consolidate --check-pr "$PR_NUMBER" --repo "${GITHUB_REPOSITORY#*/}" --sync-after-check || rc=$?
-          else
-            # বাংলা: rollout-সেতু — trusted base (main) এখনো পুরনো helper হলে আগের দুই-call পথ।
-            python3 scripts/ci/sync_pr_queue_labels.py --live-queue "${label_args[@]}"
-            python3 scripts/ci/sync_pr_queue_labels.py --live-queue "${label_args[@]}" \
-              --check-pr "$PR_NUMBER" --repo "${GITHUB_REPOSITORY#*/}" || rc=1
-          fi
-          case "$rc" in
-            0) echo 'eligible=true' >> "$GITHUB_OUTPUT" ;;
-            3)
-              echo 'eligible=true' >> "$GITHUB_OUTPUT"
-              printf '%s\n' '## PR queue: PARALLEL CI (Rank-2 pre-run) — merge waits for Rank 1' \
-                "This PR is next after Rank 1, so its full CI runs now. The Rank-1 Landing Gate holds the merge (no red) until it is Rank 1; then the branch is updated and, if main's change is disjoint, only the cheap gates re-run before it lands." >> "$GITHUB_STEP_SUMMARY"
-              ;;
-            1)
-              echo 'eligible=false' >> "$GITHUB_OUTPUT"
-              printf '%s\n' '## PR queue: WAITING — not verified' \
-                "PR is not Rank 1 yet. Conflict/admin checked; full CI runs automatically once it reaches Rank 1." >> "$GITHUB_STEP_SUMMARY"
-              echo "::notice::PR CI not run: PR is WAITING (not Rank-1). This run is intentionally light; full CI runs once at Rank-1."
-              ;;
-            *)
-              echo "::error::PR queue evidence unavailable (exit ${rc}) — no tests or merge approval granted."
-              exit "$rc"
-              ;;
-          esac
-      # বাংলা (মালিকের নিয়ম, ২০২৬-১২-১০): main সরার পর (update-branch/rebase) সবসময় full rerun নয়, চোখ বন্ধ করে
-      # merge-ও নয়। PR-এর নিজের diff হুবহু একই + আগের head-এ পূর্ণ CI সবুজ + Δmain-এর সাথে কোনো মিথস্ক্রিয়া নেই
-      # (path / shared-core / import graph / reference) → Heavy+CodeQL-এর প্রমাণ বহাল, সস্তা Tier-1 আবার চলে।
-      # সন্দেহ/প্রমাণ-ঘাটতি = full CI। landing guard একই প্রমাণ স্বাধীনভাবে আবার যাচাই করে (trusted main)।
-      - name: Tier 1 — Base-refresh reuse gate (path-aware; full CI unless provably disjoint)
-        id: base-refresh
-        # বাংলা (governance fix C): mirror-bot PR (`mirror/*` branch) প্রথম run-এও — trusted `decide()` শুধু তখনই
-        # reuse দেয় যখন PR-এর প্রতিটি path `public-mirror/`-এ (branch নাম কেবল চেষ্টা করার সংকেত, প্রমাণ নয়)।
-        if: >-
-          steps.pr-ctx.outputs.is_pr == 'true' &&
-          ((steps.pr-ctx.outputs.pr_action == 'synchronize' || steps.pr-ctx.outputs.pr_action == 'dispatch') || startsWith(steps.pr-ctx.outputs.pr_head_ref, 'mirror/')) &&
-          steps.queue-check.outputs.eligible == 'true' && steps.recovery-gate.outputs.recovery_mode != 'true'
-        env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || github.token }}
-          PR_NUMBER: ${{ steps.pr-ctx.outputs.pr_number }}
-          HEAD_SHA: ${{ steps.pr-ctx.outputs.pr_head_sha }}
-          BASE_SHA: ${{ steps.pr-ctx.outputs.pr_base_sha }}
-        run: |
-          if [ ! -f scripts/ci/base_refresh_reuse.py ]; then
-            echo 'reuse_mode=false' >> "$GITHUB_OUTPUT"  # বাংলা: rollout-সেতু — trusted main-এ এখনো নেই
-            exit 0
-          fi
-          python3 scripts/ci/base_refresh_reuse.py --pr "$PR_NUMBER" --head-sha "$HEAD_SHA" --base-sha "$BASE_SHA" \
-            || echo 'reuse_mode=false' >> "$GITHUB_OUTPUT"
-      # বাংলা (#2220 ধাপ ০): deploy-config SSOT/derived ফাইল বা render.yaml PR ছুঁয়েছে কি না — না ছুঁলে PR-এ
-      # `Sync deployment config check` job-ই চলে না (live Render drift PR-এর কোড নয়; main push/nightly ধরে)।
-      # শুধু API-র ফাইল তালিকা (PR কোড চলে না); তালিকা আনতে ব্যর্থ হলে fail-open `changed=true`।
-      - name: Tier 1 — Deploy-config paths touched? (API file list only)
-        id: deploy-paths
-        if: steps.pr-ctx.outputs.is_pr == 'true' && steps.queue-check.outputs.eligible == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ steps.pr-ctx.outputs.pr_number }}
-        run: |
-          pattern='^(config/service_registry\.yaml|render\.yaml|api-schemas/generated/public_endpoints\.json|infrastructure/mcp-control-plane/src/lib/env\.ts|infrastructure/mcp-control-plane/src/diagnostics/service_manifest\.ts|infrastructure/cloudflare-render-keepwarm/worker\.js|scripts/ci/(sync_deployment_config|check_render_config_drift)\.py|\.github/workflows/(_ci-ops-sync|unified-pipeline)\.yml)$'
-          if ! files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" --jq '.[].filename'); then
-            echo 'changed=true' >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          if printf '%s\n' "$files" | grep -qE "$pattern"; then
-            echo 'changed=true' >> "$GITHUB_OUTPUT"
-          else
-            echo 'changed=false' >> "$GITHUB_OUTPUT"
-          fi
-      # বাংলা (#2220): main push-এর tree ঠিক সেই tree কি না যা Rank-1 PR-এ পুরো CI-তে সবুজ হয়ে land করেছে
-      # (`merge-verified-pr`-এর `verified-tree-<tree>` artifact)। হ্যাঁ → push-এ fatal/syntax-gov/edge/guardian
-      # আবার নয়; না/অজানা → সব gate চলে আর deploy তাদের ফল মানে (fail-closed)।
-      - name: Tier 1 — Verified-tree proof (main push skips re-verifying the tested tree)
-        id: verified-tree
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ ! -f scripts/ci/verified_tree_proof.py ]; then
-            echo 'verified_tree=false' >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          python3 scripts/ci/verified_tree_proof.py --tree "$(git rev-parse 'HEAD^{tree}')"
-      - name: Tier 1 — CodeQL language scope (fail-closed; unknown => both)
-        id: codeql-scope
-        if: steps.pr-ctx.outputs.is_pr == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ steps.pr-ctx.outputs.pr_number }}
-        run: |
-          if [ ! -f scripts/ci/codeql_scope.py ]; then
-            echo 'codeql_languages=["javascript-typescript","python"]' >> "$GITHUB_OUTPUT"
-            echo 'codeql_scope_reason=script_missing_fail_closed' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          python3 scripts/ci/codeql_scope.py --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" || {
-            echo 'codeql_languages=["javascript-typescript","python"]' >> "$GITHUB_OUTPUT"
-            echo 'codeql_scope_reason=error_fail_closed' >> "$GITHUB_OUTPUT"
-          }
       - name: Check 4-Level Execution Hierarchy
         id: runner-check
         env:
@@ -444,318 +194,6 @@ jobs:
             printf 'execution_tier=github-ubuntu-render-backend\nis_local_online=false\n' >> "$GITHUB_OUTPUT"
           fi
 
-  ci-ops-sync:
-    name: "CI · Ops sync & housekeeping"
-    # বাংলা: main/nightly ops: production liveness, deployment-config SSOT drift, public endpoint sync, log cleanup — `_ci-ops-sync.yml`-এ (reusable, একই রান)।
-    # Main-only: PR has its own verification gates; ops sync/housekeeping runs post-merge/schedule.
-    needs: [resolve-execution-tier]
-    if: ${{ !cancelled() && needs.resolve-execution-tier.result == 'success' && needs.resolve-execution-tier.outputs.is_pr != 'true' }}
-    uses: ./.github/workflows/_ci-ops-sync.yml
-    permissions:
-      contents: read
-      pull-requests: read
-      actions: write
-    with:
-      queue_eligible: ${{ needs.resolve-execution-tier.outputs.queue_eligible }}
-      rollback_service: ${{ inputs.rollback_service || '' }}
-      deploy_config_changed: ${{ needs.resolve-execution-tier.outputs.deploy_config_changed }}
-      is_pr: ${{ needs.resolve-execution-tier.outputs.is_pr }}
-    secrets: inherit
-
-  # =========================================================================
-  # STAGE 1: TIER 1 - MINIMAL FAST GATES (Cloud fallback only)
-  # Zero Cloud Waste (SSOT): when local PC is online, fast-gate + readiness +
-  # heavy battery all run on the local self-hosted runner (0 cloud minutes).
-  # These cloud jobs run ONLY when local is offline/unavailable.
-  # =========================================================================
-  guardian-preflight:
-    # বাংলা (#2220): প্রতিটি step PR run-এ বাঁধা — push-এ কিছুই করে না, তবু edge/governance-এর needs-এ থাকায়
-    # অপ্রমাণিত push-এ চলে (implicit success()-এর জন্য)। verified-tree push-এ skip → edge/governance-ও skip।
-    # বাংলা (recovery deadlock): recovery-mode-এ queue_eligible ভুলবশত false হলেও guardian চলবে — নইলে edge-gateway/
-    # codeql/governance (যারা guardian-preflight-এর needs) skip হয়ে recovery কখনো শেষ হয় না (hold:ci-failed আটকে থাকে)।
-    if: (github.event_name != 'push' || needs.resolve-execution-tier.outputs.verified_tree != 'true') && (needs.resolve-execution-tier.outputs.is_pr != 'true' || needs.resolve-execution-tier.outputs.queue_eligible == 'true' || needs.resolve-execution-tier.outputs.recovery_mode == 'true')
-    name: "Tier 1: Guardian review & semantic preflight"
-    needs: [resolve-execution-tier]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-      issues: read
-    # বাংলা (#2220): নতুন LLM-অনুমোদনের PR-own-diff ছাপ — `semantic-cache-record` তা PR-মন্তব্যে রাখে (এই job read-only)।
-    outputs:
-      semantic_cache_fp: ${{ steps.semantic-gate.outputs.semantic_cache_fp }}
-    steps:
-      # This runs before any candidate checkout or code executes in this job.
-      # The verifier reads PR data via the API from the exact trusted base.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
-        with:
-          ref: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
-          path: _verifier-base
-          persist-credentials: false
-      - name: Guardian eligibility report before expensive verification
-        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
-        working-directory: _verifier-base
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ needs.resolve-execution-tier.outputs.pr_number }}
-          EXPECTED_HEAD_SHA: ${{ needs.resolve-execution-tier.outputs.pr_head_sha }}
-          EXPECTED_BASE_SHA: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
-          TESTED_MERGE_SHA: ${{ needs.resolve-execution-tier.outputs.tested_sha }}
-        run: |
-          python3 - <<'PYCODE'
-          import json, os, subprocess, sys
-          from pathlib import Path
-          sys.path.insert(0, "scripts/ci")
-          import tiny_brain_pr_guard as guard
-          number = int(os.environ["PR_NUMBER"])
-          repo = os.environ["GITHUB_REPOSITORY"]
-          candidate = dict(repo=repo, head_sha=os.environ["EXPECTED_HEAD_SHA"],
-                           base_sha=os.environ["EXPECTED_BASE_SHA"], merge_sha=os.environ["TESTED_MERGE_SHA"], api=guard.read_api)
-          report = {"decision": "BLOCKED", "reason": "guardian_evidence_unavailable"}
-          try:
-              pr = guard._current_pr(number, **candidate)
-              names = {label.get("name") for label in pr.get("labels", [])}
-              holds = getattr(guard, "HOLD_LABELS", {"hold:needs-fix", "queue:needs-fix", "queue:blocked"})
-              if names & holds:
-                  raise guard.BlockLanding("active_review_hold")
-              if not hasattr(guard, "review_block_reason"):
-                  # বাংলা: প্রথম rollout-এ পুরনো trusted policy-তে review helper নেই; GitHub-এর verdict ব্যবহার।
-                  raw = subprocess.check_output(["gh", "pr", "view", str(number), "--repo", repo,
-                                                 "--json", "reviewDecision"], text=True, timeout=20)
-                  if json.loads(raw)["reviewDecision"] == "CHANGES_REQUESTED":
-                      raise guard.BlockLanding("changes_requested")
-              paths = guard._changed_paths(f"repos/{repo}/pulls/{number}", pr["changed_files"], guard.read_api)
-              tier, _ = guard.classify_tier(paths)
-              guard._current_pr(number, **candidate)
-              report = {"decision": "READY_FOR_CHECKS", "reason": "metadata_and_review_clear",
-                        "owner_review_required": tier in {"red", "review"} or guard.is_unverified_bridge_pr(pr),
-                        "head_sha": candidate["head_sha"], "base_sha": candidate["base_sha"]}
-          except guard.BlockLanding as exc:
-              report["reason"] = str(exc)
-          except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
-              pass
-          rendered = json.dumps(report, sort_keys=True)
-          print(rendered)
-          if os.environ.get("GITHUB_STEP_SUMMARY"):
-              with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as out:
-                  out.write("## Guardian preflight — not merge approval\n\n```json\n" + rendered + "\n```\n")
-          if report["decision"] != "READY_FOR_CHECKS":
-              if report["reason"] == "pr_base_changed":
-                  print("::notice::PR base changed before heavy CI; updating branch so CI re-runs on the new base (not a CI failure).")
-                  upd = subprocess.run(
-                      ["gh", "pr", "update-branch", str(number), "--repo", repo],
-                      capture_output=True, text=True,
-                  )
-                  if upd.returncode != 0:
-                      print("::warning::update-branch failed (auto-update refresh/main-push will retry): "
-                            + (upd.stderr or upd.stdout or "").strip()[:300])
-                  # Exit 0: base drift is not a code failure. The branch update triggers a
-                  # fresh dispatch which supersedes this stale run via PR-mode concurrency.
-                  raise SystemExit(0)
-              raise SystemExit("Guardian blocked before heavy CI: " + report["reason"])
-          PYCODE
-      # বাংলা (#1580 rules-reorg, owner 2026-12-04): constitution gates.test_guard_gate — টেস্ট-ফাইল ডিলিট
-      # (বা নন-টেস্ট পাথে rename) ও নেট-নতুন skip/xfail/only BLOCK। trusted base-এর gates.py + rules.yml
-      # (allowlist protected path-এ), শুধু PR metadata API পড়ে — candidate কোড চলে না; fail-closed।
-      # update-environment ছাড়াই এখানে কিছু PATH-এ যায় না — পরের ধাপগুলোর system
-      # python3 অপরিবর্তিত থাকে। C2 (#2076): guardian-সীমা — gates-এর আগে workspace-তে
-      # শুধু trusted base (`_verifier-base/`) থাকে, তাই রেপো-রুটের ভার্সন-ফাইল ও local
-      # composite এখানে নেই (pre-merge base-এ সেগুলো আসেও না — candidate checkout ছাড়া
-      # কোনো উৎস পাওয়া যায় না)। ভার্সন runner-এর python3 (ubuntu-24.04 → canonical একই
-      # মাইনর); venv সরাসরি interpreter path দেয় — output নাম আগের মতোই `python-path`,
-      # তাই নিচের TG_PYTHON consumers অক্ষত।
-      - id: test-guard-python
-        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
-        run: |
-          set -euo pipefail
-          python3 -m venv "$RUNNER_TEMP/tg-python"
-          echo "python-path=$RUNNER_TEMP/tg-python/bin/python" >> "$GITHUB_OUTPUT"
-      - name: Test Guard — no test deletion or new skip/xfail (constitution test_guard_gate)
-        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
-        working-directory: _verifier-base
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ needs.resolve-execution-tier.outputs.pr_number }}
-          PYTHONPATH: .github/scripts
-          TG_PYTHON: ${{ steps.test-guard-python.outputs.python-path }}
-        run: |
-          "$TG_PYTHON" -m pip install --disable-pip-version-check --quiet pyyaml
-          "$TG_PYTHON" .github/scripts/constitution/gates.py test_guard --pr "$PR_NUMBER"
-      - name: Predecessor Gate — group merge order (constitution predecessor_gate)
-        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
-        working-directory: _verifier-base
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ needs.resolve-execution-tier.outputs.pr_number }}
-          PYTHONPATH: .github/scripts
-          TG_PYTHON: ${{ steps.test-guard-python.outputs.python-path }}
-        run: |
-          "$TG_PYTHON" .github/scripts/constitution/gates.py predecessor --pr "$PR_NUMBER"
-      - name: Advisory gates — Test Evidence + Discovery disclosure (warn-only)
-        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
-        working-directory: _verifier-base
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ needs.resolve-execution-tier.outputs.pr_number }}
-          PYTHONPATH: .github/scripts
-          TG_PYTHON: ${{ steps.test-guard-python.outputs.python-path }}
-          # warn mode: gate_result emits ::warning and exits 0 — reviewer hint, never a merge blocker.
-          SYSTEM_GATES_MODE: warn
-        run: |
-          "$TG_PYTHON" .github/scripts/constitution/gates.py verification --pr "$PR_NUMBER"
-          "$TG_PYTHON" .github/scripts/constitution/gates.py discovery --pr "$PR_NUMBER"
-      - name: Load active LLM keys from Infisical
-        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
-        continue-on-error: true
-        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d
-        with:
-          client-id: ${{ secrets.INFISICAL_CLIENT_ID }}
-          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
-          project-slug: ${{ secrets.INFISICAL_PROJECT_SLUG || vars.INFISICAL_PROJECT_SLUG }}
-          env-slug: prod
-          secret-path: /
-          export-type: env
-      - name: Map Infisical key aliases into the gate pool format
-        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
-        # Runs before any head checkout, so the logic is inline (self-contained):
-        # it reads the Infisical-exported env and rewrites documented vault key
-        # aliases into the unified LLM_PROVIDER_KEYS JSON the trusted-base gate
-        # verifier consumes, with a deployment-verified model per family. Values
-        # are never printed. After merge, the verifier's own alias scan makes
-        # this step redundant but harmless.
-        run: |
-          python3 - <<'PY'
-          import json, os
-
-          MAX_N = 12
-          MIN_LEN = 16
-          PLACEHOLDERS = {"", "changeme", "your-key-here", "xxx", "none", "null", "test"}
-          FAMILIES = {
-              "gemini": (("GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_AI_API_KEY", "GEMINI_TOKEN", "JULES_API_KEY", "SUPREMEAI_PROVIDER_KEY_GEMINI", "GEMINI_API_KEYS"), "gemini-flash-lite-latest"),
-              "groq": (("GROQ_API_KEY", "SUPREMEAI_PROVIDER_KEY_GROQ", "GROQ_API_KEYS"), "llama-3.3-70b-versatile"),
-              "openai": (("OPENAI_API_KEY", "SUPREMEAI_PROVIDER_KEY_OPENAI", "OPENAI_API_KEYS"), "gpt-4o-mini"),
-              "openrouter": (("OPENROUTER_API_KEY", "SUPREMEAI_PROVIDER_KEY_OPENROUTER", "OPENROUTER_API_KEYS"), "meta-llama/llama-3.3-70b-instruct:free"),
-              "deepseek": (("DEEPSEEK_API_KEY", "SUPREMEAI_PROVIDER_KEY_DEEPSEEK", "DEEPSEEK_API_KEYS"), "deepseek-chat"),
-              "mistral": (("MISTRAL_API_KEY", "SUPREMEAI_PROVIDER_KEY_MISTRAL", "MISTRAL_API_KEYS"), "mistral-small-latest"),
-          }
-          URLS = {
-              "groq": "https://api.groq.com/openai/v1/chat/completions",
-              "openai": "https://api.openai.com/v1/chat/completions",
-              "openrouter": "https://openrouter.ai/api/v1/chat/completions",
-              "deepseek": "https://api.deepseek.com/v1/chat/completions",
-              "mistral": "https://api.mistral.ai/v1/chat/completions",
-          }
-
-          def model_for(family):
-              for name in {"gemini": ("EVALUATOR_GEMINI_MODEL", "GEMINI_MODEL"), "groq": ("EVALUATOR_GROQ_MODEL", "GROQ_MODEL")}.get(family, ()):
-                  val = os.environ.get(name, "").strip()
-                  if val:
-                      return val
-              return FAMILIES[family][1]
-
-          def url_for(family, model):
-              if family == "gemini":
-                  return f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-              return URLS[family]
-
-          def usable(v):
-              return len(v) >= MIN_LEN and v.lower() not in PLACEHOLDERS
-
-          pool = {}
-          for family, (aliases, default_model) in FAMILIES.items():
-              model = model_for(family)
-              url = url_for(family, model)
-              values, seen = [], set()
-              for alias in aliases:
-                  for i in range(1, MAX_N + 1):
-                      name = alias if i == 1 else f"{alias}_{i}"
-                      raw = os.environ.get(name, "").strip().strip("'\"")
-                      if not raw:
-                          continue
-                      for token in raw.split(","):
-                          token = token.strip().strip("'\"")
-                          if usable(token) and token not in seen:
-                              values.append(token)
-                              seen.add(token)
-                      break
-              if values:
-                  pool[family] = [{"key": v, "url": url, "model": model} for v in values]
-
-          total = sum(len(v) for v in pool.values())
-          families = ", ".join(f"{k}:{len(v)}" for k, v in pool.items()) or "none"
-          print(f"[POOL-MAP] mapped {total} key(s) across families: {families} (values never logged)")
-          if total and os.environ.get("GITHUB_ENV"):
-              with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as fh:
-                  fh.write(f"LLM_PROVIDER_KEYS={json.dumps(pool, separators=(',', ':'))}\n")
-          PY
-
-
-      - name: Verify AI decision records (Rule 13 - database, trash or admin)
-        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          # Pool keys come from the Infisical export step above; DB creds from vault or repo secrets.
-          SUPABASE_URL: ${{ env.SUPABASE_URL || secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SUPABASE_SERVICE_ROLE_KEY || secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        working-directory: _verifier-base
-        run: python3 scripts/ci/verify_decision_records.py --pr "${{ needs.resolve-execution-tier.outputs.pr_number }}"
-
-      - name: AI Semantic PR Verification Gate (High-Risk Enforcement)
-        id: semantic-gate
-        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # External diff transfer is disabled by default for privacy/cost.
-          # High-risk PRs without an approved semantic review remain unverified;
-          # maintainers must review and resolve the required gate, not bypass it.
-          SEMANTIC_VERIFIER_ALLOW_EXTERNAL_DIFF: ${{ vars.SEMANTIC_VERIFIER_ALLOW_EXTERNAL_DIFF }}
-          GEMINI_API_KEY: ${{ env.GEMINI_API_KEY || secrets.GEMINI_API_KEY }}
-          GROQ_API_KEY: ${{ env.GROQ_API_KEY || secrets.GROQ_API_KEY }}
-          OPENAI_API_KEY: ${{ env.OPENAI_API_KEY || secrets.OPENAI_API_KEY }}
-        working-directory: _verifier-base
-        run: python3 scripts/ci/ai_semantic_pr_verifier.py --pr "${{ needs.resolve-execution-tier.outputs.pr_number }}"
-
-  semantic-cache-record:
-    # বাংলা (#2220 ধাপ ১): semantic verifier নতুন করে LLM-অনুমোদন দিলে তার PR-own-diff ছাপ PR-মন্তব্যে
-    # (github-actions[bot]) — পরের রানে (main merge/rebase, একই patch) LLM আবার নয়। guardian read-only থাকে
-    # (vault secret সেখানে); এখানে secret নেই, PR-কোড নেই, শুধু issue-comment লেখা। advisory: ব্যর্থতা gate নয়।
-    name: "Record semantic verdict cache"
-    needs: [resolve-execution-tier, guardian-preflight]
-    if: >-
-      needs.resolve-execution-tier.outputs.is_pr == 'true' && needs.guardian-preflight.result == 'success' &&
-      needs.guardian-preflight.outputs.semantic_cache_fp != ''
-    runs-on: ubuntu-24.04
-    timeout-minutes: 3
-    continue-on-error: true
-    permissions:
-      contents: read
-      issues: write
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
-          path: _verifier-base
-          sparse-checkout: scripts/ci/semantic_verdict_cache.py
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Store approved verdict fingerprint
-        working-directory: _verifier-base
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ needs.resolve-execution-tier.outputs.pr_number }}
-          CACHE_FP: ${{ needs.guardian-preflight.outputs.semantic_cache_fp }}
-        run: |
-          if [ ! -f scripts/ci/semantic_verdict_cache.py ]; then
-            echo "::notice::Trusted base predates semantic_verdict_cache.py (first rollout)."
-            exit 0
-          fi
-          python3 scripts/ci/semantic_verdict_cache.py store --pr "$PR_NUMBER" --fp "$CACHE_FP"
-
-
   fatal-gate:
     # বাংলা (governance fix A, ২০২৬-১২-১২): এই সস্তা (~২-৩ মিনিট, LLM/secret ছাড়া) প্রথম ঢেউ এখন প্রতিটি PR push-এ
     # চলে — Rank-1 না হলেও। আগে WAITING PR-এ কোনো আসল check চলত না (৮৮-এর ৫৮টি skipped), syntax/budget ভুল ধরা
@@ -764,8 +202,6 @@ jobs:
     # WAITING-এর সংকেত অপরিবর্তিত: `PR Verification` skipped (queue_eligible != 'false')।
     name: "Tier 1: Cheap fatal syntax & workflow checks"
     needs: [resolve-execution-tier]
-    # বাংলা (#2220): main push-এ শুধু তখনই, যখন tree-টি PR-এ পরীক্ষিত নয় (verified-tree proof)।
-    if: github.event_name != 'push' || needs.resolve-execution-tier.outputs.verified_tree != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:
@@ -777,11 +213,6 @@ jobs:
           ref: ${{ needs.resolve-execution-tier.outputs.tested_sha || github.sha }}
           fetch-depth: 0 # বাংলা: new-code budget-এর merge-base আর guard path-filter-এর `origin/main...HEAD`
           persist-credentials: false
-      - name: Fail fast on merge conflicts
-        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
-        uses: ./.github/actions/pr-merge-conflict-check
-        with:
-          pr-number: ${{ needs.resolve-execution-tier.outputs.pr_number }}
       - uses: ./.github/actions/enforce-lf
       - uses: ./.github/actions/python-setup
         with:
@@ -806,34 +237,16 @@ jobs:
       # ২১টিই এই দুই step-এ ধরা পড়ে (new-code budget একাই ১৭; বাকিগুলো stdlib, মোট ~১২s)। আগে ~২.১ মিনিটে
       # ব্যর্থ হতো আর ততক্ষণে CodeQL/Tier 1 gate ~৪-৫ মিনিট রানটাইম পোড়াত; এখানে ব্যর্থ হলে সেগুলো শুরুই হয় না।
       # governance (needs: fatal-gate) এগুলো আর দ্বিতীয়বার চালায় না (`--early skip`)।
-      - name: New-code budget (bloat stopped at the door)
-        # বাংলা (২০২৬-১২-০৯): queue-র Rank-1 wake PR branch-এ workflow_dispatch চালায় — আগে তখন budget
-        # চলতই না, তাই 336-লাইনের নতুন ফাইল (#2002) সবুজ দেখাত। PR branch-এর dispatch-এ base = default branch।
-        # base ref না পেলে guard exit 2 (fail-closed); push-এ (base নেই) skip।
-        if: needs.resolve-execution-tier.outputs.is_pr == 'true' || (github.event_name == 'workflow_dispatch' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch))
-        env:
-          GITHUB_BASE_REF: ${{ needs.resolve-execution-tier.outputs.pr_base_ref || github.event.repository.default_branch }}
-        # বাংলা (#2034, P4): overage আর লাল নয় — trusted landing decision একই SSOT নীতিতে আবার মেপে PR-কে
-        # admin approval hold-এ রাখে; admin AI review পড়ে Approve দিলে merge। base ref না পেলে এখনো exit 2।
-        run: python scripts/ci/new_code_budget_guard.py --check --hold-on-overage
       - name: Obvious-failure guards (architecture gaps, silent exceptions, guard inventory, SARIF perms)
         env:
-          GITHUB_BASE_REF: ${{ needs.resolve-execution-tier.outputs.pr_base_ref || github.event.repository.default_branch }}
+          GITHUB_BASE_REF: ${{ github.event.repository.default_branch }}
         run: python scripts/ci/run_all_guards.py --fast --early only --jobs 4
 
   fast-gate:
     name: "Tier 1: Fast Safety Gate (<30s, cloud fallback)"
-    needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
+    needs: [resolve-execution-tier, fatal-gate]
     # বাংলা (recovery deadlock): guardian-preflight skip হলেও recovery-set-এ থাকলে চলবে; always() না থাকলে skipped need job-টিকেও skip করে।
-    if: >-
-      always() && !cancelled() &&
-      needs.resolve-execution-tier.result == 'success' &&
-      needs.fatal-gate.result == 'success' &&
-      (needs.resolve-execution-tier.outputs.is_pr == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
-      needs.resolve-execution-tier.outputs.is_local_online != 'true' &&
-      (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',fast-gate,')) &&
-      (needs.guardian-preflight.result == 'success'
-        || (needs.resolve-execution-tier.outputs.recovery_mode == 'true' && needs.guardian-preflight.result == 'skipped'))
+    if: always() && !cancelled() && needs.resolve-execution-tier.result == 'success' && needs.fatal-gate.result == 'success' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true'
     permissions:
       contents: read
     runs-on: ubuntu-24.04
@@ -856,40 +269,12 @@ jobs:
           pip install -c core/requirements.lock -c gateway/requirements.lock ruff pytest pytest-asyncio pydantic pydantic-settings python-dotenv fastapi httpx pyyaml sqlalchemy redis pyjwt requests aiosqlite defusedxml
 
       # বাংলা (#1786): শুধু Rank-1 hosted PR lane; আলাদা workflow/full-tree scan নয়।
-      - name: Enforce Semgrep invariants on changed Python files
-        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
-        env:
-          PR_BASE_SHA: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
-        run: |
-          set -euo pipefail
-          # বাংলা: Semgrep-এর dependency app lock/resolver-এ মেশে না।
-          python -m venv "$RUNNER_TEMP/semgrep"
-          "$RUNNER_TEMP/semgrep/bin/python" -m pip install 'semgrep==1.188.0'
-          "$RUNNER_TEMP/semgrep/bin/python" scripts/ci/semgrep_guard.py --base-ref "$PR_BASE_SHA"
-          "$RUNNER_TEMP/semgrep/bin/python" -m pip install pytest PyYAML
-          "$RUNNER_TEMP/semgrep/bin/python" -m pytest -q tests/ci/test_semgrep_invariants.py
-
-      # বাংলা (#1662, dead-code audit WIRE): model_registry.json-এর default/fast/coding/vision slot
-      # বদলালে (model bump) gateway/model_churn_candidates/-এ মাপা candidate artifact আর ledger-এ
-      # পুরোনো মডেলের baseline লাগবে — না থাকলে বা budget ভাঙলে PR আটকায়। stdlib-only, network নেই।
-      - name: Model-bump token-churn gate (model_registry.json slot changes)
-        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
-        env:
-          PR_BASE_SHA: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
-        run: python gateway/model_churn_gate.py --diff-check --base-ref "$PR_BASE_SHA"
-
       - name: Critical Security & Architecture Guards Suite
         run: |
-          pytest -q core/tests/unit_light/test_source_discovery.py gateway/tests/test_source_discovery_proxy.py tests/test_ai_semantic_pr_verifier.py tests/ci/test_workflow_annotation_summary.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/ci/test_owner_approval.py tests/ci/test_owner_approval_reconcile.py tests/ci/test_follower_drain_evidence.py tests/ci/test_superseded_run_guard.py tests/ci/test_heavy_battery_shards.py tests/ci/test_llm_audit_nightly_wiring.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py browser/tests/test_relay_session_state.py browser/tests/test_relay_streaming.py browser/tests/test_relay_kill_switch.py gateway/tests/test_web_engine_stream.py gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py tests/ci/test_beneficial_recovery.py tests/ci/test_writer_conflict_invariants.py
+          pytest -q core/tests/unit_light/test_source_discovery.py gateway/tests/test_source_discovery_proxy.py tests/test_ai_semantic_pr_verifier.py tests/ci/test_workflow_annotation_summary.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/ci/test_owner_approval.py tests/ci/test_owner_approval_reconcile.py tests/ci/test_follower_drain_evidence.py tests/ci/test_superseded_run_guard.py tests/ci/test_heavy_battery_shards.py tests/ci/test_llm_audit_nightly_wiring.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py browser/tests/test_relay_session_state.py browser/tests/test_relay_streaming.py browser/tests/test_relay_kill_switch.py gateway/tests/test_web_engine_stream.py gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py tests/ci/test_pr_auto_merge_freshness.py tests/ci/test_beneficial_recovery.py tests/ci/test_writer_conflict_invariants.py
           # বাংলা মন্তব্য: একই basename-এর test modules আলাদা pytest process-এ চালাই।
           pytest -q scripts/ci/test_apply_cross_repo_patch.py tests/test_render_trigger_deploy_contract.py
           python scripts/ops/wiring_atlas.py --check
-
-      # বাংলা (governance fix C): reuse/mirror lane-এ Heavy battery skipped — `public-mirror/`-এর বিষয়বস্তু পড়া
-      # সস্তা test-গুলো (LFS-নিষেধ, tool-name drift, sync নিয়ম) এখানে চলে।
-      - name: Mirror-content tests (reuse lane)
-        if: needs.resolve-execution-tier.outputs.reuse_mode == 'true'
-        run: pytest -q tests/test_guard_mirror.py tests/test_tower_tool_name_drift.py tests/ci/test_public_mirror_sync.py
 
       # Core and Gateway changes can break satellite contracts without touching
       # vscode/. This check is read-only; there is no in-tree extension to build.
@@ -898,17 +283,9 @@ jobs:
 
   runtime-readiness:
     name: "Tier 1: Runtime Readiness & Boundaries (<30s, cloud fallback)"
-    needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
+    needs: [resolve-execution-tier, fatal-gate]
     # বাংলা (recovery deadlock): guardian-preflight skip হলেও recovery-set-এ থাকলে চলবে; always() না থাকলে skipped need job-টিকেও skip করে।
-    if: >-
-      always() && !cancelled() &&
-      needs.resolve-execution-tier.result == 'success' &&
-      needs.fatal-gate.result == 'success' &&
-      (needs.resolve-execution-tier.outputs.is_pr == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
-      needs.resolve-execution-tier.outputs.is_local_online != 'true' &&
-      (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',runtime-readiness,')) &&
-      (needs.guardian-preflight.result == 'success'
-        || (needs.resolve-execution-tier.outputs.recovery_mode == 'true' && needs.guardian-preflight.result == 'skipped'))
+    if: always() && !cancelled() && needs.resolve-execution-tier.result == 'success' && needs.fatal-gate.result == 'success' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true'
     permissions:
       contents: read
       issues: read
@@ -954,8 +331,8 @@ jobs:
       - name: Resolve duplicate-guard base commit
         id: dup-base
         run: |
-          git fetch origin ${{ needs.resolve-execution-tier.outputs.pr_base_ref || 'main' }}:refs/remotes/origin/${{ needs.resolve-execution-tier.outputs.pr_base_ref || 'main' }} --depth=50
-          echo "sha=$(git rev-parse "origin/${{ needs.resolve-execution-tier.outputs.pr_base_ref || 'main' }}")" >> "$GITHUB_OUTPUT"
+          git fetch origin main:refs/remotes/origin/main --depth=50
+          echo "sha=$(git rev-parse "origin/main")" >> "$GITHUB_OUTPUT"
       - name: Restore duplicate-guard baseline cache
         id: dup-cache
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
@@ -968,7 +345,7 @@ jobs:
           BASELINE_CACHE_DIR: ${{ runner.temp }}/jscpd-baseline
         run: |
           rc=0
-          python scripts/ci/detect_new_duplicates.py --base-ref "origin/${{ needs.resolve-execution-tier.outputs.pr_base_ref || 'main' }}" --max-new 0 \
+          python scripts/ci/detect_new_duplicates.py --base-ref "origin/main" --max-new 0 \
             --baseline-cache-dir "$BASELINE_CACHE_DIR" || rc=$?
           if compgen -G "$BASELINE_CACHE_DIR/baseline-*.json" > /dev/null; then echo 'stored=true' >> "$GITHUB_OUTPUT"; fi
           exit "$rc"
@@ -989,7 +366,7 @@ jobs:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.force_deploy)) && needs.resolve-execution-tier.outputs.is_local_online == 'true'
     runs-on: [self-hosted, local-pc]
     timeout-minutes: 20
-    needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
+    needs: [resolve-execution-tier, fatal-gate]
     steps:
       # The persistent personal runner only receives code from trusted main.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -1023,7 +400,7 @@ jobs:
       - name: Tier 1 — Critical Security & Architecture Guards Suite
         shell: powershell
         run: |
-          pytest -q --junitxml=ci-reports/local-tier1.xml tests/test_ai_semantic_pr_verifier.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py browser/tests/test_relay_session_state.py browser/tests/test_relay_streaming.py browser/tests/test_relay_kill_switch.py gateway/tests/test_web_engine_stream.py gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py tests/ci/test_writer_conflict_invariants.py
+          pytest -q --junitxml=ci-reports/local-tier1.xml tests/test_ai_semantic_pr_verifier.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py browser/tests/test_relay_session_state.py browser/tests/test_relay_streaming.py browser/tests/test_relay_kill_switch.py gateway/tests/test_web_engine_stream.py gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py tests/ci/test_pr_auto_merge_freshness.py tests/ci/test_writer_conflict_invariants.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # বাংলা মন্তব্য: একই basename-এর test modules আলাদা pytest process-এ চালাই।
           pytest -q scripts/ci/test_apply_cross_repo_patch.py tests/test_render_trigger_deploy_contract.py
@@ -1055,9 +432,9 @@ jobs:
       - name: Tier 1 — Anti-Duplication Regression Guard
         shell: powershell
         run: |
-          git fetch origin ${{ needs.resolve-execution-tier.outputs.pr_base_ref || 'main' }}:refs/remotes/origin/${{ needs.resolve-execution-tier.outputs.pr_base_ref || 'main' }} --depth=50
+          git fetch origin main:refs/remotes/origin/main --depth=50
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python scripts/ci/detect_new_duplicates.py --base-ref "origin/${{ needs.resolve-execution-tier.outputs.pr_base_ref || 'main' }}" --max-new 0
+          python scripts/ci/detect_new_duplicates.py --base-ref "origin/main" --max-new 0
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       # বাংলা মন্তব্য (2026-11-24): Graphify AST blast-radius + circular-import guard।
@@ -1066,30 +443,6 @@ jobs:
       #   1) touched files-এর 1-hop dependents + impacted pytest রিপোর্ট হয়,
       #   2) নতুন circular import ধরা পড়লে gate fail করে।
       # stdlib AST fallback ব্যবহার হয় (runner-এ graphify CLI নেই) — CI-safe।
-      - name: Tier 1 — Graphify Blast-Radius & Circular-Import Guard
-        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
-        shell: pwsh
-        run: |
-          git fetch origin ${{ needs.resolve-execution-tier.outputs.pr_base_ref }}:refs/remotes/origin/${{ needs.resolve-execution-tier.outputs.pr_base_ref }} --depth=50
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $changed = git diff --name-only "origin/$($env:BASE_REF)"...HEAD | Where-Object { $_ -match '\.(py|ts|tsx)$' } | Select-Object -First 20
-          $env:BASE_REF = "${{ needs.resolve-execution-tier.outputs.pr_base_ref }}"
-          if (-not $changed) { Write-Host 'No code files changed — graph guard skipped'; exit 0 }
-          $files = $changed -join ' '
-          Write-Host "Touched files: $files"
-          python scripts/ci/sync_graph_to_memory.py --blast-radius @($changed) | Tee-Object -Variable blast
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $json = $blast -join "`n" | ConvertFrom-Json
-          if ($json.import_cycles.Count -gt 0) {
-            Write-Host "::error::PR touches files inside circular import cycles: $($json.import_cycles | ConvertTo-Json -Compress)"
-            exit 1
-          }
-          if ($json.layer_violations.Count -gt 0) {
-            Write-Host "::error::Layer violations (core → gateway/studio/scripts): $($json.layer_violations -join ', ')"
-            exit 1
-          }
-          Write-Host "::notice::Blast radius: $($json.risk_level) ($($json.direct_dependent_count) dependents, $($json.impacted_tests.Count) impacted tests)"
-
       - name: Tier 2 — Heavy Test Battery & Compile Integrity
         shell: powershell
         run: |
@@ -1176,7 +529,7 @@ jobs:
     timeout-minutes: 20
     # বাংলা (P2): fallback এই job-এর ওপর নির্ভর করে; এটি fast/runtime-এর অপেক্ষা করলে PR-এ (যেখানে এটি
     # সবসময় skip) Heavy-ও ~৬৭s অকারণে বসে থাকত। তাই এখন fallback-এর মতোই শুধু fatal+guardian।
-    needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
+    needs: [resolve-execution-tier, fatal-gate]
     outputs:
       fallback_allowed: ${{ steps.render-ci.outputs.fallback_allowed }}
       verified_sha: ${{ steps.render-ci.outputs.verified_sha }}
@@ -1184,7 +537,7 @@ jobs:
       # The trigger has a Render credential; only the CI payload targets github.sha.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ needs.resolve-execution-tier.outputs.pr_base_sha || github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Trigger Render CI Runner Service
@@ -1218,18 +571,10 @@ jobs:
     # বাংলা: fatal-gate ও guardian-preflight পাস করামাত্রই fast-gate, runtime-readiness ও
     # syntax-and-governance-gate-এর সাথে সমান্তরালে শুরু হয় (~54s সাশ্রয়); verify-pr সবগুলোর পাস চায়।
     # বাংলা (recovery deadlock): recovery-mode-এ guardian-preflight skip হলেও এই job recovery-set-এ থাকলে চলবে।
-    if: >-
-      always() && !cancelled() &&
-      needs.fatal-gate.result == 'success' &&
-      (needs.guardian-preflight.result == 'success' || (needs.resolve-execution-tier.outputs.recovery_mode == 'true' && needs.guardian-preflight.result == 'skipped')) &&
-      (needs.resolve-execution-tier.outputs.is_pr == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
-      needs.resolve-execution-tier.outputs.is_local_online != 'true' &&
-      (needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-render-backend' || (needs.resolve-execution-tier.outputs.execution_tier == 'render-ci-runner' && needs.render-heavy-gate-render-ci.result == 'failure' && needs.render-heavy-gate-render-ci.outputs.fallback_allowed == 'true')) &&
-      (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',render-heavy-gate-fallback,')) &&
-      needs.resolve-execution-tier.outputs.reuse_mode != 'true'
+    if: always() && !cancelled() && needs.fatal-gate.result == 'success' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-render-backend' || (needs.resolve-execution-tier.outputs.execution_tier == 'render-ci-runner' && needs.render-heavy-gate-render-ci.result == 'failure' && needs.render-heavy-gate-render-ci.outputs.fallback_allowed == 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    needs: [resolve-execution-tier, fatal-gate, guardian-preflight, render-heavy-gate-render-ci]
+    needs: [resolve-execution-tier, fatal-gate, render-heavy-gate-render-ci]
     # বাংলা (P5, মাপা): ৬টি সফল PR run-এর সবকটিতে Heavy (179–246s) ছিল critical path; CodeQL/governance শেষ ~২২৫s-এ।
     # তাই দুই shard: `battery` (pytest + coverage gate, ~১৫০s) ও `guards` (Phase 0 import-time ratchet + contract
     # fuzz + advisory preflight/similarity, ~৮৫s)। battery আরও ভাঙলে coverage combine লাগত অথচ CodeQL-ই পরের সীমা।
@@ -1273,7 +618,7 @@ jobs:
         if: matrix.shard == 'guards'
         continue-on-error: true
         run: |
-          python scripts/ci/advisory_fast_preflight.py --changed-since "origin/${{ needs.resolve-execution-tier.outputs.pr_base_ref || 'main' }}" \
+          python scripts/ci/advisory_fast_preflight.py --changed-since "origin/main" \
             --budget 30 --write-report /tmp/preflight-report.json
 
       # বাংলা (#2139, মাপা: run 48688624477 attempt 1 **ও** 2 দুবারই ৯০০s-এ cancelled):
@@ -1341,11 +686,11 @@ jobs:
       # বাংলা: advisory similarity স্ক্যানটি PR-এর critical path-এ ~৬৮ সেকেন্ড নিত কিন্তু merge আটকাত না;
       # তাই এটি শুধু nightly schedule ও manual workflow_dispatch-এ চালানো হচ্ছে (শূন্য regression)।
       - name: Advisory Python similarity evidence
-        if: matrix.shard == 'guards' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.pr_number))
+        if: matrix.shard == 'guards' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         continue-on-error: true
         run: python scripts/ci/detect_new_duplicates.py --scope similarity --report-dir similarity-pr
       - name: Upload similarity advisory
-        if: always() && matrix.shard == 'guards' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.pr_number))
+        if: always() && matrix.shard == 'guards' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: similarity-pr
@@ -1354,7 +699,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Publish CI Attestation to MCP Tower
-        if: ${{ !cancelled() && matrix.shard == 'battery' && github.ref == 'refs/heads/main' && needs.resolve-execution-tier.outputs.is_pr != 'true' }}
+        if: ${{ !cancelled() && matrix.shard == 'battery' && github.ref == 'refs/heads/main' }}
         env:
           MCP_TOWER_ATTESTATION_URL: ${{ vars.MCP_TOWER_ATTESTATION_URL }}
           MCP_TOWER_AUTH_TOKEN: ${{ secrets.MCP_TOWER_AUTH_TOKEN }}
@@ -1368,7 +713,7 @@ jobs:
 
   render-heavy-gate-emergency:
     name: "Tier 2: Heavy Test Battery (GitHub Ubuntu Emergency - Priority 4)"
-    if: (needs.resolve-execution-tier.outputs.is_pr == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-emergency'
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-emergency'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: [resolve-execution-tier, fast-gate, runtime-readiness, syntax-and-governance-gate]
@@ -1409,7 +754,7 @@ jobs:
           python scripts/ci/contract_fuzz_guard.py --check --max-time 30
 
       - name: Publish CI Attestation to MCP Tower
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.resolve-execution-tier.outputs.is_pr != 'true' }}
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
         env:
           MCP_TOWER_ATTESTATION_URL: ${{ vars.MCP_TOWER_ATTESTATION_URL }}
           MCP_TOWER_AUTH_TOKEN: ${{ secrets.MCP_TOWER_AUTH_TOKEN }}
@@ -1421,769 +766,12 @@ jobs:
             python scripts/ci/publish_ci_attestation.py || true
           fi
 
-  # =========================================================================
-  # STAGE 2b: LANDING DECISION — one policy after the required checks finish.
-  # These needs are job results for this run's github.sha, not a PR-head rollup.
-  # Drafts run CI, but no landing decision is requested until ready_for_review.
-  # =========================================================================
-  cancel-on-tier1-fail:
-    name: "Fail-Fast: Cancel Run on Tier 1 Failure"
-    # বাংলা (#2197 follow-up, ২০২৬-১২-১২): শুধু queue_eligible (Rank-1) রানে। WAITING রানে fatal-gate ছাড়া
-    # সব skip — বাতিল করার মতো কিছুই চলে না; আগে এখানে runner + token pool + pip খরচ করে শুধু আসল
-    # `failure`-কে `cancelled` বানাত (recovery-র কাছে আসল লাল লুকাত)। WAITING-এর লেবেল queue controller-এর sync দেয়।
-    if: always() && needs.resolve-execution-tier.outputs.is_pr == 'true' && needs.resolve-execution-tier.outputs.queue_eligible == 'true' && contains(join(needs.*.result, ','), 'failure')
-    needs: [resolve-execution-tier, guardian-preflight, fatal-gate, fast-gate, runtime-readiness, syntax-and-governance-gate, edge-gateway-gate]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 2
-    permissions:
-      contents: read
-      pull-requests: write
-      issues: write
-      actions: write
-    steps:
-      - name: Checkout main for queue label sync
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: main
-          persist-credentials: false
-      - name: Select healthiest GitHub token from 4-way pool
-        id: gh-token
-        uses: ./.github/actions/select-gh-token
-        with:
-          app_1_id: ${{ secrets.GITHUB_APP_ID }}
-          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
-          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
-          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
-          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
-          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
-          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
-          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
-          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
-          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
-          fallback_token: ${{ github.token }}
-      - name: Sync queue:needs-fix label before fail-fast cancel
-        env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
-        run: |
-          python3 -m pip install --quiet PyYAML==6.0.3
-          python3 scripts/ci/sync_pr_queue_labels.py --live-queue || true
-      - name: Cancel remaining jobs in this workflow run
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh run cancel "${{ github.run_id }}" --repo "${{ github.repository }}" || true
-
-  # বাংলা (PR অটোমেশন ধাপ ২): heavy CI (codeql / render-heavy / golden-eval) ফেইল করলেও
-  # সাথে সাথে `queue:needs-fix` বসে — পরের sync-এর অপেক্ষা নয়। cancel-on-tier1-fail শুধু
-  # Tier 1 দেখে; এই job heavy জবগুলো দেখে একই label sync করে (run তখন শেষের পথে, cancel দরকার নেই)।
-  sync-needs-fix-on-heavy-fail:
-    name: "Sync queue:needs-fix on CI Failure"
-    # বাংলা (২০২৬-১২-১০, #2040): আগে শুধু Heavy/CodeQL লাল হলে resync — `PR Verification` বা `PR Landing
-    # Decision` লাল হলে PR পরের main push পর্যন্ত Rank 1-এ আটকে থাকত, পুরো queue থামত। এখন যেকোনো
-    # required verdict লাল হলেই live resync; needs-fix হবে কিনা সেই সিদ্ধান্ত queue SSOT-এর (stale-base ছাড়)।
-    if: always() && needs.resolve-execution-tier.outputs.is_pr == 'true' && contains(join(needs.*.result, ','), 'failure')
-    needs: [resolve-execution-tier, codeql, render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback, render-heavy-gate-emergency, local-failure-cloud-rerun,
-            verify-pr, ai-evaluate-and-approve]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 2
-    permissions:
-      contents: read
-      actions: write
-      pull-requests: write
-      issues: write
-    steps:
-      - name: Checkout main for queue label sync
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: main
-          persist-credentials: false
-      - name: Select healthiest GitHub token from 4-way pool
-        id: gh-token
-        uses: ./.github/actions/select-gh-token
-        with:
-          app_1_id: ${{ secrets.GITHUB_APP_ID }}
-          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
-          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
-          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
-          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
-          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
-          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
-          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
-          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
-          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
-          fallback_token: ${{ github.token }}
-      - name: Auto-rerun once for known infra stall (fail-closed)
-        id: auto-rerun
-        env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
-          RUN_ID: ${{ github.run_id }}
-          RUN_ATTEMPT: ${{ github.run_attempt }}
-        run: |
-          echo "rerun=false" >> "$GITHUB_OUTPUT"
-          [ -f scripts/ci/ci_failure_classifier.py ] || exit 0
-          [ "${RUN_ATTEMPT:-1}" = "1" ] || exit 0
-          cls=$(python3 scripts/ci/ci_failure_classifier.py --repo "$GITHUB_REPOSITORY" --run-id "$RUN_ID" --run-attempt "${RUN_ATTEMPT:-1}" --emit-plan 2>/dev/null || echo '{"kind":"no_action","reason":"classifier_error","plan":{"action":"none","allowed":false}}')
-          echo "classifier=$cls"
-          kind=$(python3 -c "import json,sys; d=json.loads(sys.argv[1]); print(d.get('kind','no_action'))" "$cls" 2>/dev/null || echo no_action)
-          allowed=$(python3 -c "import json,sys; d=json.loads(sys.argv[1]); p=d.get('plan') or {}; print('true' if p.get('allowed') else ('true' if d.get('kind')=='rerun_once' else 'false'))" "$cls" 2>/dev/null || echo false)
-          action=$(python3 -c "import json,sys; d=json.loads(sys.argv[1]); p=d.get('plan') or {}; print(p.get('action') or ('rerun_failed_jobs' if d.get('kind')=='rerun_once' else 'none'))" "$cls" 2>/dev/null || echo none)
-          reason=$(python3 -c "import json,sys; d=json.loads(sys.argv[1]); print(d.get('reason',''))" "$cls" 2>/dev/null || echo '')
-          if [ "$kind" = "rerun_once" ] && [ "$allowed" = "true" ] && [ "$action" = "rerun_failed_jobs" ]; then
-            echo "::notice::Infra/stall failure classified as rerun_once ($reason) — rerunning failed jobs once (attempt ${RUN_ATTEMPT})."
-            if gh run rerun "$RUN_ID" --repo "$GITHUB_REPOSITORY" --failed >/tmp/rerun.out 2>&1; then
-              echo "rerun=true" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            echo "::warning::Auto-rerun requested but rerun command failed; falling back to needs-fix sync."
-          else
-            echo "No allowlisted auto-fix: kind=$kind reason=$reason action=$action allowed=$allowed"
-          fi
-      - name: Sync queue:needs-fix label on CI failure
-        if: steps.auto-rerun.outputs.rerun != 'true'
-        env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
-        run: |
-          python3 -m pip install --quiet PyYAML==6.0.3
-          python3 scripts/ci/sync_pr_queue_labels.py --live-queue || true
-
-  recovery-restore-rank:
-    name: "Restore Queue Rank after Failed-Job Recovery"
-    if: ${{ always() && needs.resolve-execution-tier.outputs.is_pr == 'true' && needs.resolve-execution-tier.outputs.recovery_mode == 'true' && !contains(join(needs.*.result, ','), 'failure') && !contains(join(needs.*.result, ','), 'cancelled') }}
-    # বাংলা (R2): guardian-preflight/fatal-gate-ও recovery job হতে পারে — verify-কে তাদের ফল দেখতে হবে।
-    needs: [resolve-execution-tier, guardian-preflight, fatal-gate, fast-gate, syntax-and-governance-gate, edge-gateway-gate, codeql, runtime-readiness, render-heavy-gate-fallback]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 3
-    permissions:
-      contents: read
-      pull-requests: write
-      issues: write
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: main
-          persist-credentials: false
-      - name: Select healthiest GitHub token from 4-way pool
-        id: gh-token
-        uses: ./.github/actions/select-gh-token
-        with:
-          app_1_id: ${{ secrets.GITHUB_APP_ID }}
-          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
-          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
-          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
-          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
-          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
-          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
-          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
-          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
-          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
-          fallback_token: ${{ github.token }}
-      - name: Release hold:ci-failed and restore queue rank
-        env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
-          PR_NUMBER: ${{ needs.resolve-execution-tier.outputs.pr_number }}
-          NEEDS_JSON: ${{ toJSON(needs) }}
-          RECOVERY_JOBS: ${{ needs.resolve-execution-tier.outputs.recovery_jobs }}
-        run: |
-          # বাংলা: skipped ≠ পাস — admin-hold/WAITING-এ recovery job skip হলে hold:ci-failed থাকবে।
-          if grep -q 'def verify_main' scripts/ci/pr_recovery_gate.py && ! python3 scripts/ci/pr_recovery_gate.py verify; then
-            echo "::notice::Recovery job(s) did not all run and succeed; hold:ci-failed stays."
-            exit 0
-          fi
-          python3 -m pip install --quiet PyYAML==6.0.3
-          # বাংলা (#2110): `... || true` থাকায় 403/টোকেন-ঘাটতি চুপচাপ পার হতো —
-          # মাপা (PR #2143): hold:owner-review মোছার ধাপে 403, step সবুজ, লেবেল থেকে যায়।
-          # এখন canonical writer; 404 (লেবেল ছিলই না) কিন্তু সফল, অন্য ব্যর্থতা লাল।
-          python3 scripts/ci/apply_label.py remove --repo "$GITHUB_REPOSITORY" \
-            --number "$PR_NUMBER" --label "hold%3Aci-failed" || exit $?
-          python3 scripts/ci/sync_pr_queue_labels.py --live-queue || true
-          # বাংলা (R4): এখানে আলাদা wake লাগে না — এই run শেষ হলে (verify-pr recovery-তে skipped)
-          # pr-queue-controller `wake-rank1-if-skipped` Rank-1-কে rerun করে; Rank≥2 হলে queue-advance-এর
-          # rank-1 label-ই `wake-rank1-on-labeled` জাগায়। rerun-এ recovery-gate live label পড়ে (R3),
-          # hold:ci-failed নেই → পূর্ণ run। এখানে rerun চালালে চলমান run-এর ওপর দ্বিতীয় wake হতো।
-
-  verify-pr:
-    name: "PR Verification"
-    # বাংলা (#recovery-liveness): recovery-mode-এ ইচ্ছাকৃতভাবে skip হওয়া gate-গুলোর
-    # success দাবি করে verify-pr ফেল হলে run লাল থাকত → label-sync আবার
-    # hold:ci-failed বসাত, আর recovery-restore-rank-এর লেবেল-মুক্তি মুছে যেত —
-    # প্রতিটি recovery-run সবুজ হলেও ক্রমাগত লাল। recovery-mode-এ
-    # recovery-restore-rank-ই একমাত্র বিচারক (pr_recovery_gate.py verify:
-    # "skipped ≠ পাস")।
-    if: ${{ always() && !cancelled() && needs.resolve-execution-tier.outputs.is_pr == 'true' && needs.resolve-execution-tier.outputs.recovery_mode != 'true' && needs.resolve-execution-tier.outputs.queue_eligible != 'false' }}
-    needs: [guardian-preflight, fatal-gate, codeql, resolve-execution-tier, fast-gate, runtime-readiness, render-heavy-gate-fallback, syntax-and-governance-gate, edge-gateway-gate]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 2
-    permissions: {}
-    steps:
-      - name: Require successful verification of this run's merge revision
-        env:
-          TIER: ${{ needs.resolve-execution-tier.outputs.execution_tier }}
-          REUSE_MODE: ${{ needs.resolve-execution-tier.outputs.reuse_mode }}
-          CODEQL_LANGUAGES: ${{ needs.resolve-execution-tier.outputs.codeql_languages }}
-          RESULTS: ${{ toJSON(needs) }}
-        run: |
-          python3 - <<'PY'
-          import json, os
-          results = json.loads(os.environ["RESULTS"])
-          # বাংলা (base-refresh reuse): শুধু CodeQL/Heavy-এর skipped গ্রহণযোগ্য — আগের পূর্ণ-সবুজ head-এর প্রমাণ;
-          # চূড়ান্ত বিচার landing guard-এর স্বাধীন পুনর্যাচাই (reuse_evidence_invalid হলে BLOCKED)।
-          if os.environ.get("REUSE_MODE") == "true":
-              for name in ("codeql", "render-heavy-gate-fallback"):
-                  if isinstance(results.get(name), dict) and results[name].get("result") == "skipped":
-                      results[name] = {"result": "success"}
-          # বাংলা (CodeQL scope): codeql_languages == [] মানে PR-এ Python/JS source বদলায়নি — scope-skip
-          # intentional; verify-pr-কে fail করা নয় (fail-closed unknown => [] আসে না, তখন দুই ভাষাই চলে)।
-          if os.environ.get("CODEQL_LANGUAGES", "").strip() == "[]":
-              if isinstance(results.get("codeql"), dict) and results["codeql"].get("result") == "skipped":
-                  results["codeql"] = {"result": "success"}
-          # বাংলা (২০২৬-১২-১০): `toJSON(needs)`-এ skipped job-এর entry **null** আসে —
-          # তখন `job["result"]` TypeError দিয়ে স্টেপটাই ভেঙে দিত, আর বার্তায় কোনো নাম
-          # থাকত না (`candidate_or_ci_evidence_unavailable`-এর মতোই অন্ধ লাল)।
-          # এখন null/ভুল-টাইপ = "success নয়", এবং নাম ধরে দেখা যায় কোনটা।
-          def _result(job):
-              return job.get("result") if isinstance(job, dict) else None
-          failed = [name for name, job in results.items() if _result(job) != "success"]
-          if not results or failed or os.environ["TIER"] != "github-ubuntu-render-backend":
-              detail = ", ".join(failed) or "no verification jobs reported"
-              raise SystemExit(f"PR verification did not pass on the hosted lane: {detail}")
-          print(f"PR verification passed at {os.environ['GITHUB_SHA']}")
-          PY
-
-  ai-evaluate-and-approve:
-    name: "PR Landing Decision"
-    if: >-
-      always() && !cancelled() && needs.resolve-execution-tier.outputs.is_pr == 'true' &&
-      needs.verify-pr.result == 'success' &&
-      needs.resolve-execution-tier.outputs.pr_draft == 'false' &&
-      needs.resolve-execution-tier.outputs.pr_base_ref == 'main' &&
-      needs.resolve-execution-tier.outputs.pr_same_repo == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    needs:
-      - verify-pr
-      - guardian-preflight
-      - fatal-gate
-      - codeql
-      - edge-gateway-gate
-      - resolve-execution-tier
-      - fast-gate
-      - runtime-readiness
-      - render-heavy-gate
-      - render-heavy-gate-render-ci
-      - render-heavy-gate-fallback
-      - render-heavy-gate-emergency
-      - syntax-and-governance-gate
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      decision: ${{ steps.guard.outputs.decision }}
-      reason: ${{ steps.guard.outputs.reason }}
-      admin_reasons: ${{ steps.guard.outputs.admin_reasons }}
-    steps:
-      # Run the policy from the trusted base commit; a PR cannot edit the
-      # Python policy it is being evaluated against.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
-          path: _verifier-base
-          persist-credentials: false
-      - name: Decide whether the tested PR can land
-        id: guard
-        working-directory: _verifier-base
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ needs.resolve-execution-tier.outputs.pr_number }}
-          EXPECTED_HEAD_SHA: ${{ needs.resolve-execution-tier.outputs.pr_head_sha }}
-          EXPECTED_BASE_SHA: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
-          TESTED_MERGE_SHA: ${{ needs.resolve-execution-tier.outputs.tested_sha }}
-          PR_GATE_RESULTS: ${{ toJSON(needs) }}
-        run: |
-          python3 - <<'PY'
-          import os
-          import re
-          import subprocess
-          import sys
-
-          guard = [sys.executable, "scripts/ci/tiny_brain_pr_guard.py"]
-          flags = set(re.findall(r"--[a-z][a-z-]+", subprocess.check_output([*guard, "--help"], text=True)))
-          required = {"--head-sha", "--base-sha", "--merge-sha", "--recheck-candidate"}
-          if required <= flags:
-              rc = subprocess.call([
-                  *guard, "--pr", os.environ["PR_NUMBER"],
-                  "--head-sha", os.environ["EXPECTED_HEAD_SHA"],
-                  "--base-sha", os.environ["EXPECTED_BASE_SHA"],
-                  "--merge-sha", os.environ["TESTED_MERGE_SHA"],
-              ])
-
-              # --- Advisor pass: downgrade-only, fail-open ---------------
-              # tiny_brain_pr_guard.py (trusted base) is the AUTHORITY.
-              # ai_pr_evaluator.py is a second opinion that may only HOLD an
-              # auto-merge (AUTO_MERGE -> OWNER_REVIEW), never widen it.
-              # Any advisor problem is a no-op, so a broken advisor can never
-              # block or auto-land a PR by itself.
-              def _read_outputs() -> dict:
-                  values = {}
-                  try:
-                      with open(os.environ["GITHUB_OUTPUT"], encoding="utf-8") as fh:
-                          for line in fh:
-                              if "=" in line:
-                                  key, _, value = line.strip().partition("=")
-                                  values[key] = value
-                  except OSError:
-                      pass
-                  return values
-
-              before = _read_outputs()
-              # বাংলা: org owner Approve করলে advisor আর hold করতে পারে না (নইলে চিরকাল loop)।
-              if rc == 0 and before.get("decision") == "AUTO_MERGE" and before.get("reason") != "owner_approved":
-                  advisor_out = os.path.join(os.environ.get("RUNNER_TEMP", "."), "advisor.json")
-                  try:
-                      with open(advisor_out, "w", encoding="utf-8") as fh:
-                          subprocess.run(
-                              [sys.executable, "scripts/ci/ai_pr_evaluator.py",
-                               "--pr", os.environ["PR_NUMBER"], "--json"],
-                              stdout=fh, stderr=subprocess.DEVNULL, timeout=180,
-                          )
-                      composed = subprocess.run(
-                          [sys.executable, "scripts/ci/landing_decision_compose.py",
-                           "--decision", before.get("decision", ""),
-                           "--reason", before.get("reason", ""),
-                           "--advisor-stdout", advisor_out],
-                          capture_output=True, text=True, timeout=30,
-                      ).stdout
-                      fields = dict(
-                          line.split("=", 1) for line in composed.splitlines() if "=" in line
-                      )
-                      if fields.get("decision") and fields["decision"] != before.get("decision"):
-                          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-                              out.write(f"decision={fields['decision']}\n")
-                              out.write(f"reason={fields.get('reason', '')}\n")
-                          print(f"::warning::Advisor held the auto-merge: {fields.get('reason')}")
-                  except Exception as exc:  # fail-open by design
-                      print(f"::notice::Advisor unavailable, authority decision stands ({exc})")
-              if rc != 0 and _read_outputs().get("reason") == "pr_base_changed":
-                  # বাংলা: এখানে update-branch নয় — read-only GITHUB_TOKEN-এ তা চুপচাপ ব্যর্থ হতো, আর PR-context-এ
-                  # PAT দেওয়া নিরাপত্তা-ঝুঁকি। main push-এর `auto-update-open-prs` (trusted, PAT) এই BEHIND
-                  # rank-1 PR-কে update করে; stale-base Guardian-লালকে আর ci_failed ধরা হয় না (--next-pr)।
-                  print("::notice::PR base changed mid-CI; the main-push auto-update refreshes this branch and CI re-runs.")
-                  sys.exit(0)
-              sys.exit(rc)
-
-          # First rollout only: the known old CLI cannot issue a landing decision.
-          # Record the hold without calling legacy approval or using the PR's policy.
-          legacy = {"--run-id", "--brain-url", "--dry-run", "--json"}
-          if legacy <= flags and required.isdisjoint(flags):
-              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-                  output.write("decision=BLOCKED\nreason=legacy_trusted_base_guard\n")
-              print("::notice::Automatic landing blocked: the trusted base still has the legacy guard. "
-                    "This policy rollout needs normal owner review under the repository rules.")
-          else:
-              sys.exit("Unsupported trusted base landing guard CLI; no landing authorized.")
-          PY
-
-  # বাংলা (#1420): admin approval আর environment gate নয়। OWNER_REVIEW হলে PR
-  # `hold:owner-review` লেবেল পায় — queue:needs-fix-এর মতো queue-এর বাইরে,
-  # rank নেই, বাকি queue চলতেই থাকে। একাধিক এমন PR থাকলে সেগুলো একটি bundle PR-এ
-  # fold হয় → একবার Approve। org owner (config/owner_approvers.json) PR-এর
-  # "Approve" বাটন চাপলে pr-queue-controller.yml লেবেল সরায় ও landing আবার চালায়;
-  # trusted-base guard approval যাচাই করে AUTO_MERGE (reason=owner_approved) দেয়।
-  # এই job কখনো merge করে না; শুধু লেবেল/মন্তব্য/bundle।
-  owner-review-hold:
-    name: "Owner Review Hold (out of queue)"
-    if: >-
-      !cancelled() && needs.ai-evaluate-and-approve.result == 'success' &&
-      needs.ai-evaluate-and-approve.outputs.decision == 'OWNER_REVIEW'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    # বাংলা (#2220): সাধারণ admin PR এখন precheck-এই early hold পায় (তখন এই রানে landing পর্যন্ত যায় না); এই job
-    # শুধু fallback — full CI-র পরে trusted guard OWNER_REVIEW দিলে (যেমন advisor hold)। review skip হলেও hold হয়।
-    needs: [resolve-execution-tier, ai-evaluate-and-approve, ai-pr-review]
-    concurrency:
-      group: owner-review-bundle
-      cancel-in-progress: false
-    # বাংলা (২০২৬-১২-১১, #2142): PR-এ label বসানোর API লেখায় `pull-requests: write` লাগে — শুধু
-    # `issues: write`-এ fallback token 403 token_lacks_permission পেত, hold লেখা হতো না, PR hold:ci-failed-এ আটকাত।
-    # label-লেখা বাকি সব job-এর মতো দুটোই।
-    permissions:
-      contents: read
-      pull-requests: write
-      issues: write
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
-          path: _verifier-base
-          persist-credentials: false
-      - name: Select healthiest GitHub token from 4-way pool
-        id: gh-token
-        uses: ./_verifier-base/.github/actions/select-gh-token
-        with:
-          app_1_id: ${{ secrets.GITHUB_APP_ID }}
-          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
-          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
-          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
-          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
-          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
-          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
-          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
-          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
-          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
-          fallback_token: ${{ github.token }}
-      - name: Label out of queue, explain why, bundle pending owner reviews
-        working-directory: _verifier-base
-        env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
-          # বাংলা: bundle push-এ CI চালাতে PAT লাগে (GITHUB_TOKEN push CI trigger করে না)।
-          PR_NUMBER: ${{ needs.resolve-execution-tier.outputs.pr_number }}
-          HOLD_REASON: ${{ needs.ai-evaluate-and-approve.outputs.reason }}
-          ADMIN_REASONS: ${{ needs.ai-evaluate-and-approve.outputs.admin_reasons }}
-          FALLBACK_GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ ! -f scripts/ci/owner_approval.py ]; then
-            echo "::notice::Trusted base predates owner_approval.py (first rollout); owner merges this PR manually."
-            exit 0
-          fi
-          # বাংলা (#2057/#2055): pool-এর token (rate-limit/অনুমতি) ব্যর্থ হলে hold লেখা হতো না → hold:ci-failed, PR আটকে।
-          # এখন job-এর নিজস্ব token (issues: write) দিয়ে একবার — শুধু label+মন্তব্য, bundle push নয় (CI trigger হয় না)।
-          if ! python3 scripts/ci/owner_approval.py hold --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"; then
-            grep -q -- '--no-bundle' scripts/ci/owner_approval.py || exit 1  # বাংলা: trusted base এখনো পুরনো
-            echo "::warning::Owner hold with the pool token failed; retrying once with the workflow token (no bundle)."
-            GH_TOKEN="$FALLBACK_GH_TOKEN" python3 scripts/ci/owner_approval.py hold --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --no-bundle
-          fi
-
-  # বাংলা (#2046): parallel CI-তে অনেক PR একসাথে সবুজ হয়; merge job-এর `unified-main-landing` group-এ
-  # GitHub একটিই pending রাখে (পুরনো pending cancel) — তাই live Rank-1 যাচাই আলাদা, concurrency-মুক্ত job-এ।
-  # Rank 1 না হলে লাল নয়: rank1=false → Merge Verified PR skip; queue wake Rank 1 হলে এই job rerun করে
-  # (dependent merge-সহ) — job-level skip হলে rerun পুরনো output-ই পড়ত, তাই সিদ্ধান্ত এখানেই live।
-  rank-landing-gate:
-    name: "Rank-1 Landing Gate"
-    if: >-
-      always() && !cancelled() && needs.ai-evaluate-and-approve.result == 'success' &&
-      needs.ai-evaluate-and-approve.outputs.decision == 'AUTO_MERGE'
-    runs-on: ubuntu-24.04
-    # বাংলা (owner, ২০২৬-১২-১১): AI উপকার <৪০ → `hold:needs-fix` (ai_value_hold.py)। landing AI review-এর পরে, যাতে
-    # Rank-1 low-value PR label পড়ার আগেই merge না হয় (race)। review skip/ফেল হলেও `always()` তাই landing আটকায় না।
-    needs: [resolve-execution-tier, ai-evaluate-and-approve, ai-pr-review]
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      rank1: ${{ steps.rank.outputs.rank1 }}
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
-          path: _verifier-base
-          persist-credentials: false
-      - name: Live PR queue Rank-1 check (hold, never fail, when not Rank 1)
-        id: rank
-        shell: bash
-        working-directory: _verifier-base
-        env:
-          PR_NUM: ${{ needs.resolve-execution-tier.outputs.pr_number }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python3 -m pip install -q 'PyYAML==6.0.3'
-          rc=0
-          python3 scripts/ci/sync_pr_queue_labels.py --live-queue --no-labels \
-            --check-pr "$PR_NUM" --repo "$GITHUB_REPOSITORY" || rc=$?
-          case "$rc" in
-            0) echo 'rank1=true' >> "$GITHUB_OUTPUT" ;;
-            1|3)
-              echo 'rank1=false' >> "$GITHUB_OUTPUT"
-              printf '%s\n' '## Landing held — waiting for Rank 1' \
-                "CI is green. This PR merges automatically when it reaches Rank 1 (branch update → final verification → merge)." >> "$GITHUB_STEP_SUMMARY"
-              ;;
-            *) echo "::error::PR queue gate failed unexpectedly (exit ${rc}) — no merge."; exit "$rc" ;;
-          esac
-
-  merge-verified-pr:
-    name: "Merge Verified PR"
-    if: >-
-      always() && !cancelled() && needs.ai-evaluate-and-approve.result == 'success' &&
-      needs.ai-evaluate-and-approve.outputs.decision == 'AUTO_MERGE' &&
-      needs.rank-landing-gate.outputs.rank1 == 'true'
-    runs-on: ubuntu-24.04
-    needs: [resolve-execution-tier, ai-evaluate-and-approve, rank-landing-gate]
-    timeout-minutes: 5
-    # Serialize our own landings so one cannot move main during another's recheck.
-    concurrency:
-      group: unified-main-landing
-      cancel-in-progress: false
-    permissions:
-      contents: write
-      pull-requests: write
-      # বাংলা (#2185, মাপা ২০২৬-১২-১১): আসল বাগটা permission নয়, working-directory ছিল —
-      # `Release the owner-review hold` step-এ সেটা বাদ থাকায় python `exit 2` পেয়েছিল
-      # (ফাইল নেই), তাই "Merge Verified PR" লাল হয়ে PR-এ hold:ci-failed বসাত।
-      # `issues: write` এখানে আছে কারণ #2110-এর canonical writer-এর প্রতিটি sibling
-      # call-site (resolve-execution-tier, owner-review-hold, recovery-*) দুটোই ঘোষণা
-      # করে, আর #2142-তে মাপা হয়েছিল শুধু `issues: write`-এ fallback token 403 পায়।
-      # দৃশ্যমান অসঙ্গতি (মাপা, খোলা): owner-hold গার্ড এই scope-যোগকে admin-critical
-      # ধরে owner approval চায়, অথচ writer-এর জন্য scope-টা আগেই দরকার ছিল।
-      issues: write
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
-          path: _verifier-base
-          persist-credentials: false
-      - name: Select healthiest GitHub token from 4-way pool
-        id: gh-token
-        uses: ./_verifier-base/.github/actions/select-gh-token
-        with:
-          app_1_id: ${{ secrets.GITHUB_APP_ID }}
-          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
-          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
-          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
-          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
-          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
-          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
-          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
-          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
-          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
-          fallback_token: ${{ github.token }}
-      - name: Auto-doctor prescription on failure
-        # বাংলা মন্তব্য: landing fail হলে auto_doctor.py লগ শ্রেণীবিন্যাস করে summary-তে prescription দেয়।
-        # এটি শুধু prescriber — কখনো gate/decision বদলায় না (audit A3, fail-open by design)।
-        # বাংলা মন্তব্য: recheck step-এর stdout রানটাইমে ধরার কোনো native উপায় নেই,
-        # তাই আমরা recheck-কে tee দিয়ে log ফাইলে লিখি — doctor সেটাই classify করে।
-        if: failure()
-        shell: bash
-        working-directory: _verifier-base
-        env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
-        run: |
-          if [ -f "${{ runner.temp }}/recheck-output.log" ]; then
-            python3 scripts/ops/auto_doctor.py --log-file "${{ runner.temp }}/recheck-output.log" >> "$GITHUB_STEP_SUMMARY" || true
-          else
-            echo "🩺 Auto-doctor: no recheck log captured for this run — nothing to prescribe." >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - name: Release the owner-review hold after a verified owner approval
-        # বাংলা: pr-queue-controller.yml ব্যর্থ হলেও approved PR queue-তে ফেরে (rank gate-এর আগে)।
-        if: needs.ai-evaluate-and-approve.outputs.reason == 'owner_approved'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUM: ${{ needs.resolve-execution-tier.outputs.pr_number }}
-        # বাংলা (#2185, মাপা ২০২৬-১২-১১): checkout ডিফল্ট workspace-এ নয়, `path:
-        # _verifier-base`-এ গেছে; এই step-এ `working-directory` না থাকায়
-        # `scripts/ci/apply_label.py` রুট থেকে খোঁজা হচ্ছিল ⇒ python `exit 2`
-        # (ফাইল নেই) ⇒ step লাল ⇒ "Merge Verified PR" লাল ⇒ PR-এ hold:ci-failed।
-        # আগের সব অনুমান (403/permission) ভুল ছিল — প্রমাণ: exit 2, আর
-        # apply_label 403-এ 1 বা 78 দেয়; `|| true` সরানোর পর (#2110) এই ঘাটতিটা
-        # প্রথমবার দৃশ্যমান হলো।
-        working-directory: _verifier-base
-        # বাংলা (#2110): এখানে `|| true` ছিল — মাপা ব্যর্থতা (PR #2143): token-এ
-        # `issues: write` নেই ⇒ 403, step সবুজ, hold:owner-review থেকে গেল, আর
-        # "Owner Review Hold" ইনলাইন POST-এ 403 খেয়ে PR-এ hold:ci-failed বসাল।
-        # এখন canonical writer: 404 = ইতিমধ্যে নেই (সফল), 403 = লাল ও দৃশ্যমান।
-        run: |
-          python3 scripts/ci/apply_label.py remove --repo "$GITHUB_REPOSITORY" \
-            --number "$PR_NUM" --label "hold:owner-review"
-
-      - name: Enforce PR queue Rank-1 gate
-        # বাংলা: Tier 1-এর পরে queue বদলাতে পারে; একই selector দিয়ে fresh merge-time recheck।
-        # বাংলা (#2046): landing group-এ অপেক্ষার পর Rank 1 না থাকলে লাল নয় — held=true, merge step skip।
-        id: rank-recheck
-        shell: bash
-        working-directory: _verifier-base
-        env:
-          PR_NUM: ${{ needs.resolve-execution-tier.outputs.pr_number }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python3 -m pip install -q 'PyYAML==6.0.3'
-          rc=0
-          python3 scripts/ci/sync_pr_queue_labels.py --live-queue --no-labels \
-            --check-pr "$PR_NUM" --repo "$GITHUB_REPOSITORY" || rc=$?
-          case "$rc" in
-            0) ;;
-            1|3) echo 'held=true' >> "$GITHUB_OUTPUT"; echo "::notice::Not Rank 1 any more — landing held (no merge, no failure)." ;;
-            *) exit "$rc" ;;
-          esac
-
-      # বাংলা (#2220): পরীক্ষিত merge commit (`github.sha`)-এর tree — সব gate এই tree-তেই সবুজ। merge-এর **আগে**
-      # artifact আপলোড, যাতে main push-এর preflight দৌড়ে হেরে অকারণে gate আবার না চালায়। recheck ব্যর্থ হলেও
-      # দাবিটা সত্যই থাকে ("এই tree পুরো CI পাস করেছে"); main-এ এই tree না এলে artifact কখনো মিলবে না।
-      - name: Resolve the tested merge tree
-        id: tested-tree
-        if: steps.rank-recheck.outputs.held != 'true'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TESTED_MERGE_SHA: ${{ needs.resolve-execution-tier.outputs.tested_sha }}
-          PR_NUMBER: ${{ needs.resolve-execution-tier.outputs.pr_number }}
-          EXPECTED_HEAD_SHA: ${{ needs.resolve-execution-tier.outputs.pr_head_sha }}
-          EXPECTED_BASE_SHA: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
-        run: |
-          tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$TESTED_MERGE_SHA" --jq .tree.sha)
-          printf '%s' "$tree" | grep -qE '^[0-9a-f]{40}$'
-          printf '{"pr": %s, "tested_merge_sha": "%s", "head_sha": "%s", "base_sha": "%s", "tree": "%s"}\n' \
-            "$PR_NUMBER" "$TESTED_MERGE_SHA" "$EXPECTED_HEAD_SHA" "$EXPECTED_BASE_SHA" "$tree" > "$RUNNER_TEMP/verified-tree.json"
-          echo "tree=$tree" >> "$GITHUB_OUTPUT"
-      - name: Record the verified tree for the main push
-        if: steps.rank-recheck.outputs.held != 'true' && steps.tested-tree.outputs.tree != ''
-        continue-on-error: true
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: verified-tree-${{ steps.tested-tree.outputs.tree }}
-          path: ${{ runner.temp }}/verified-tree.json
-          retention-days: 3
-          if-no-files-found: ignore
-
-      - name: Recheck the candidate and squash merge
-        if: steps.rank-recheck.outputs.held != 'true'
-        shell: bash
-        working-directory: _verifier-base
-        env:
-          PR_NUMBER: ${{ needs.resolve-execution-tier.outputs.pr_number }}
-          EXPECTED_HEAD_SHA: ${{ needs.resolve-execution-tier.outputs.pr_head_sha }}
-          EXPECTED_BASE_SHA: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
-          TESTED_MERGE_SHA: ${{ needs.resolve-execution-tier.outputs.tested_sha }}
-        run: |
-          PR_META=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state,isDraft,mergeStateStatus,headRefOid --jq '[.state, (.isDraft|tostring), .mergeStateStatus, .headRefOid] | @tsv' || true)
-          PR_STATE=$(printf '%s' "$PR_META" | awk -F'\t' '{print $1}')
-          PR_DRAFT=$(printf '%s' "$PR_META" | awk -F'\t' '{print $2}')
-          MERGE_STATE=$(printf '%s' "$PR_META" | awk -F'\t' '{print $3}')
-          PR_HEAD_NOW=$(printf '%s' "$PR_META" | awk -F'\t' '{print $4}')
-          if [ "$PR_STATE" = "MERGED" ]; then
-            echo "PR #$PR_NUMBER already merged; skipping."
-            exit 0
-          fi
-          if [ "$PR_STATE" = "CLOSED" ]; then
-            echo "::notice::PR #$PR_NUMBER is closed (not merged); skipping auto-merge."
-            exit 0
-          fi
-          if [ "$PR_DRAFT" = "true" ]; then
-            echo "::notice::PR #$PR_NUMBER is draft; skipping auto-merge until ready for review."
-            exit 0
-          fi
-          if [ -n "$PR_HEAD_NOW" ] && [ -n "$EXPECTED_HEAD_SHA" ] && [ "$PR_HEAD_NOW" != "$EXPECTED_HEAD_SHA" ]; then
-            echo "::notice::PR #$PR_NUMBER head changed ($PR_HEAD_NOW != $EXPECTED_HEAD_SHA); skipping stale merge attempt."
-            exit 0
-          fi
-          if [ "$MERGE_STATE" = "DIRTY" ]; then
-            echo "::notice::PR #$PR_NUMBER has merge conflicts (DIRTY); skipping auto-merge (not a CI failure)."
-            exit 0
-          fi
-          if [ "$MERGE_STATE" = "BEHIND" ]; then
-            echo "PR #$PR_NUMBER is BEHIND base branch; updating branch so CI re-runs cleanly."
-            gh pr update-branch "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"
-            exit 0
-          fi
-          set -o pipefail
-          # বাংলা মন্তব্য: recheck+merge দুটোই log ফাইলে tee করা হয় যাতে failure()-এ doctor পড়তে পারে।
-          rc=0
-          {
-            python3 scripts/ci/tiny_brain_pr_guard.py --recheck-candidate --pr "$PR_NUMBER" \
-              --head-sha "$EXPECTED_HEAD_SHA" --base-sha "$EXPECTED_BASE_SHA" --merge-sha "$TESTED_MERGE_SHA"
-          } 2>&1 | tee "${{ runner.temp }}/recheck-output.log" || rc=$?
-          if [ "$rc" -ne 0 ]; then
-            # বাংলা (২০২৬-১২-১১, #2100): উপরের BEHIND-যাচাই আর recheck-এর মাঝে main এগোলে (বা merge-এর ঠিক পরে
-            # GitHub এখনো UNKNOWN/BLOCKED দেখালে) guard `pr_base_changed` দেয়। এটা CI-ব্যর্থতা নয় — লাল job
-            # PR-কে hold:ci-failed-এ পাঠিয়ে auto-update থেকে বাদ দিত (rank-1 আটকে)। BEHIND-পথের মতোই branch
-            # update, CI নতুন base-এ চলে। কারণ পড়া হয় শুধু guard-এর JSON লাইন থেকে; অন্য সব block লাল থাকে।
-            reason=$(python3 scripts/ci/landing_block_reason.py "${{ runner.temp }}/recheck-output.log" || true)
-            if [ "$reason" = "pr_base_changed" ]; then
-              echo "::notice::PR #$PR_NUMBER: main moved after the landing decision — updating the branch so CI re-runs on the new base (not a CI failure)."
-              gh pr update-branch "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
-                || echo "::warning::update-branch failed; the main-push auto-update retries (a stale base is not ci_failed)."
-              exit 0
-            fi
-            exit "$rc"
-          fi
-          # বাংলা (AI panel): PR title-এর শেষের `[AI MERGE 87%]` tag শুধু admin-এর জন্য — squash commit-এ নয়।
-          pr_title=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq .title \
-            | sed -E 's/[[:space:]]*\[AI (MERGE|REVIEW|CHANGES|CLOSE)( [0-9]{1,3}%)?\][[:space:]]*$//') || pr_title=""
-          subject_args=()
-          if [ -n "$pr_title" ]; then
-            subject_args=(--subject "$pr_title (#$PR_NUMBER)")
-          fi
-          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch --match-head-commit "$EXPECTED_HEAD_SHA" "${subject_args[@]}" 2>&1 | tee -a "${{ runner.temp }}/recheck-output.log"
-          # বাংলা (#2220 অডিট, #2231-এ দেখা): `--auto` GitHub-এর শর্ত (যেমন নতুন push-এ dismiss হওয়া required
-          # review) বাকি থাকলে merge না করে শুধু auto-merge চালু করে, আর job সবুজ দেখায় — যেন merge হয়েছে।
-          # job সবুজই থাকে (auto-merge সত্যিই চালু; লাল করলে hold:ci-failed-এ যেত), কিন্তু এখন স্পষ্ট বলে।
-          sleep 5
-          landed=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json state,mergeStateStatus,reviewDecision \
-            --jq '"\(.state) merge_state=\(.mergeStateStatus) review=\(.reviewDecision)"' || echo "UNKNOWN")
-          if [ "${landed%% *}" = "MERGED" ]; then
-            echo "::notice title=Merged::PR #$PR_NUMBER merged."
-          else
-            echo "::warning title=Not merged yet::PR #$PR_NUMBER is NOT merged — auto-merge is armed but GitHub still blocks it ($landed). It merges by itself once that requirement is met (e.g. a required review dismissed by a new push)."
-            echo "### ⏳ PR #$PR_NUMBER not merged yet — auto-merge armed, GitHub blocks: \`$landed\`" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
-          fi
-
-  # বাংলা (#2220 ধাপ ৪খ-এর ফাঁক, ২০২৬-১২-১২ মাপা): PR CI এখন PR branch-এ `workflow_dispatch` — সেই run-এর check
-  # PR-এর checks/`statusCheckRollup`-এ আসে না, তাই branch protection-এর ৩টি required check কখনো "reported" হয় না:
-  # #2232-এ তিনটিই run 49028794859-এ সবুজ, তবু PR `BLOCKED` আর `--auto` merge চিরকাল অপেক্ষায়। এই job ঠিক সেই
-  # তিনটি job-এর ফল একই নামে commit status হিসেবে PR head-এ লেখে (GITHUB_TOKEN = GitHub Actions app)। skipped
-  # (WAITING/hold run) কখনো লেখা হয় না — অনুপস্থিত required check মানে merge নয়। ফল হুবহু job-এর, নতুন সিদ্ধান্ত নেই।
-  required-checks-bridge:
-    name: "Report required checks to the PR (dispatch bridge)"
-    needs: [resolve-execution-tier, fatal-gate, verify-pr, ai-evaluate-and-approve]
-    if: always() && github.event_name == 'workflow_dispatch' && needs.resolve-execution-tier.outputs.is_pr == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 3
-    permissions:
-      statuses: write
-    steps:
-      - name: Mirror the required job results as commit statuses on the PR head
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ needs.resolve-execution-tier.outputs.pr_head_sha }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          FATAL: ${{ needs.fatal-gate.result }}
-          VERIFY: ${{ needs.verify-pr.result }}
-          LANDING: ${{ needs.ai-evaluate-and-approve.result }}
-        run: |
-          if ! [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::PR head SHA unavailable — required checks not reported (the PR stays blocked)."; exit 1
-          fi
-          post() {
-            case "$2" in
-              success) state=success ;;
-              failure) state=failure ;;
-              # বাংলা: cancelled = superseded/interrupted run, not a verification failure.
-              # pending রাখি যাতে পুরোনো cancelled-run-এর ভুল error status মুছে যায়;
-              # merge তবু ব্লকই থাকে যতক্ষণ না সত্যিকারের success আসে।
-              cancelled) state=pending; desc="PR CI dispatch run: $2 (superseded/interrupted)" ;;
-              # বাংলা: skipped (light/admin-hold/waiting run) = যাচাই হয়নি। pending রিপোর্ট করি
-              # যাতে stale error মুছে যায়; absent/pending কোনোভাবেই merge দেয় না।
-              skipped) state=pending; desc="Not verified ($2): waiting/not-rank-1 or held — full CI runs at rank-1" ;;
-              *) echo "$1: $2 — not reported (an absent required check never allows a merge)"; return 0 ;;
-            esac
-            : "${desc:=PR CI dispatch run: $2}"
-            for attempt in 1 2 3; do
-              if gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state="$state" -f context="$1" \
-                  -f target_url="$RUN_URL" -f description="$desc" > /dev/null; then
-                echo "$1 -> $state"; return 0
-              fi
-              sleep $((attempt * 3))
-            done
-            echo "::error::could not report '$1' ($state)"; return 1
-          }
-          rc=0
-          post "Tier 1: Cheap fatal syntax & workflow checks" "$FATAL" || rc=1
-          post "PR Verification" "$VERIFY" || rc=1
-          post "PR Landing Decision" "$LANDING" || rc=1
-          exit "$rc"
-
   codeql:
-    needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
+    needs: [resolve-execution-tier, fatal-gate]
     name: "Analyze (${{ matrix.language }})"
     # বাংলা (recovery deadlock): guardian-preflight skip হলেও recovery-set-এ codeql থাকলে চলবে (always() + explicit need result)।
     # বাংলা (CodeQL scope): PR-এ changed-language অনুযায়ী matrix; অজানা/ত্রুটি => দুই ভাষাই (fail-closed)।
-    if: >-
-      always() && !cancelled() &&
-      needs.resolve-execution-tier.result == 'success' &&
-      needs.fatal-gate.result == 'success' &&
-      (needs.resolve-execution-tier.outputs.is_pr == 'true' || github.event_name == 'workflow_dispatch') &&
-      (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',codeql,')) &&
-      needs.resolve-execution-tier.outputs.reuse_mode != 'true' &&
-      (needs.resolve-execution-tier.outputs.codeql_languages != '[]' || needs.resolve-execution-tier.outputs.recovery_mode == 'true') &&
-      (needs.guardian-preflight.result == 'success'
-        || (needs.resolve-execution-tier.outputs.recovery_mode == 'true' && needs.guardian-preflight.result == 'skipped'))
+    if: always() && !cancelled() && needs.resolve-execution-tier.result == 'success' && needs.fatal-gate.result == 'success' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -2193,7 +781,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: ${{ fromJSON(needs.resolve-execution-tier.outputs.codeql_languages || '["javascript-typescript","python"]') }}
+        # Bangla (queue retired): PR-language scope lives in ci-pr.yml codeql; dispatch = full fail-closed scan.
+        language: ${{ fromJSON('["javascript-typescript","python"]') }}
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -2204,7 +793,7 @@ jobs:
         id: lang_filter
         env:
           EVENT: ${{ github.event_name }}
-          PR_BASE: ${{ needs.resolve-execution-tier.outputs.pr_base_ref }}
+          PR_BASE: ${{ github.event.repository.default_branch }}
           REF: ${{ github.ref }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
@@ -2316,7 +905,7 @@ jobs:
     name: "SLE Receipt (measurement)"
     # বাংলা: per-run/job SLE ledger receipt (measurement only). Required check নয়, merge/path প্রভাব নেই।
     # Main/schedule only: PR already has full verification gates; avoid per-PR runtime/noise.
-    if: always() && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && needs.resolve-execution-tier.result == 'success' && needs.resolve-execution-tier.result == 'success' && needs.resolve-execution-tier.outputs.is_pr != 'true'
+    if: always() && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && needs.resolve-execution-tier.result == 'success'
     continue-on-error: true
     needs: [resolve-execution-tier]
     runs-on: ubuntu-24.04
@@ -2336,9 +925,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO_VISIBILITY: ${{ github.event.repository.visibility }}
-          PR_NUMBER: ${{ needs.resolve-execution-tier.outputs.pr_number }}
-          IS_PR: ${{ needs.resolve-execution-tier.outputs.is_pr }}
-          QUEUE_ELIGIBLE: ${{ needs.resolve-execution-tier.outputs.queue_eligible }}
         run: |
           mkdir -p ci-reports
           gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" --paginate \
@@ -2377,19 +963,16 @@ jobs:
     # বাংলা মন্তব্য (#1493): read-only observer; কোনো deploy/maintenance gate নয়।
     # বাংলা (shortest WAITING run): Rank-1 নয় এমন PR-এ শুধু triage (conflict + admin) চলে —
     # সারাংশ করার মতো কোনো job নেই, তাই এই job-ও নয়। Rank-1/main/nightly-তে আগের মতোই।
-    # বাংলা (P5): superseded (নতুন push-এ বাতিল, কোনো failure নেই) run-এ summary নয় — নতুন run-ই রিপোর্ট করবে।
+    # Main push concurrency is non-cancelling; any externally cancelled no-failure run has no warning summary.
     # fail-fast cancel-এ কোনো job লাল থাকে, তাই সেখানে summary চলেই (ঠিক সেটাই দরকারি)।
     # বাংলা (#2220 ধাপ ০): PR ও main push-এ শুধু কোনো job লাল হলে — সবুজ run-এ (মাপা ~০.৫ runner-মিনিট/run)
     # সারাংশ কেউ পড়ে না। schedule/dispatch-এ আগের মতো সবসময় (দৈনিক warning ছবি)।
-    if: always() && (!cancelled() || contains(needs.*.result, 'failure')) && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && (needs.resolve-execution-tier.outputs.is_pr != 'true' || needs.resolve-execution-tier.outputs.queue_eligible == 'true') && ((needs.resolve-execution-tier.outputs.is_pr != 'true' && github.event_name != 'push') || contains(needs.*.result, 'failure'))
+    if: always() && (!cancelled() || contains(needs.*.result, 'failure')) && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && (github.event_name != 'push' || contains(needs.*.result, 'failure'))
     continue-on-error: true
-    needs: [resolve-execution-tier, ci-ops-sync, guardian-preflight, semantic-cache-record, fatal-gate, fast-gate, runtime-readiness,
+    needs: [resolve-execution-tier, fatal-gate, fast-gate, runtime-readiness,
             render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback,
-            render-heavy-gate-emergency, local-failure-cloud-rerun, cancel-on-tier1-fail,
-            sync-needs-fix-on-heavy-fail, verify-pr, ai-evaluate-and-approve, owner-review-hold,
-            rank-landing-gate, merge-verified-pr, required-checks-bridge, ci-queue-ops, ai-pr-review, recovery-restore-rank, codeql, cd-deploy, cd-rollback,
-            edge-gateway-gate, syntax-and-governance-gate, ci-mirror-sync, sle-receipt]
-    # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
+            render-heavy-gate-emergency, local-failure-cloud-rerun, codeql, cd-deploy, cd-rollback,
+            edge-gateway-gate, syntax-and-governance-gate, sle-receipt]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -2417,17 +1000,19 @@ jobs:
   # =========================================================================
   cd-deploy:
     name: "CD Deploy Mesh"
-    # বাংলা (#2220): আগে `always()` এই তিন gate-এর ফল কখনো দেখত না — লাল হলেও deploy হতো, শুধু ~১.৩ মিনিট দেরি।
-    # এখন: verified-tree push-এ gate-গুলো skipped → সাথে সাথে deploy; অপ্রমাণিত tree-তে gate চলে এবং
-    # কোনোটি লাল হলে deploy নয়। (মাপা: শেষ ১৫টি main push-এ তিনটিই ১৫/১৫ সবুজ — আজকের deploy আটকায় না।)
+    # বাংলা (fail-closed): প্রতিটি main push-এ পূর্ণ verification; deployed SHA resolver-এর একই github.sha।
+    # required gate-গুলোর প্রত্যেকটি অবশ্যই success—missing/skipped/unknown/partial result deploy আটকায়।
+    # pre-deploy ব্যর্থতায় কোনো rollback নয়; কারণ নতুন deploy হয়নি।
     needs: [resolve-execution-tier, fatal-gate, syntax-and-governance-gate, edge-gateway-gate]
     if: >-
-      always() && github.ref == 'refs/heads/main' &&
-      needs.fatal-gate.result != 'failure' && needs.syntax-and-governance-gate.result != 'failure' &&
-      needs.edge-gateway-gate.result != 'failure' &&
+      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      needs.resolve-execution-tier.result == 'success' &&
+      needs.resolve-execution-tier.outputs.tested_sha == github.sha &&
+      needs.fatal-gate.result == 'success' &&
+      needs.syntax-and-governance-gate.result == 'success' &&
+      needs.edge-gateway-gate.result == 'success' &&
       (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') &&
       (github.event_name == 'push' ||
-       (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push') ||
        (github.event_name == 'workflow_dispatch' && inputs.force_deploy == true))
     uses: ./.github/workflows/_cd-deploy.yml
     with:
@@ -2447,21 +1032,12 @@ jobs:
     secrets: inherit
 
   edge-gateway-gate:
-    needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
+    needs: [resolve-execution-tier, fatal-gate]
     name: "Tier 1: Edge-Gateway TS Gate (typecheck + vitest)"
-    # বাংলা (#2220): verified-tree main push-এ fatal/guardian skip → implicit success() এই gate-ও skip করে।
+    # বাংলা: fatal-gate সফল না হলে এই required Edge check skip নয়—deploy gate-এ সেটি ব্যর্থ হিসেবেই থামবে।
     # বাংলা (recovery deadlock): recovery-mode-এ guardian-preflight skip হলেও এই job recovery-set-এ থাকলে চলবে;
     # always() ছাড়া skipped need পুরো job-কে নীরবে skip করে দেয় → hold:ci-failed কখনো ছাড়ে না।
-    if: >-
-      always() && !cancelled() &&
-      needs.resolve-execution-tier.result == 'success' &&
-      needs.fatal-gate.result == 'success' &&
-      (needs.resolve-execution-tier.outputs.recovery_mode != 'true'
-        || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',edge-gateway-gate,')) &&
-      (needs.guardian-preflight.result == 'success'
-        || (needs.resolve-execution-tier.outputs.recovery_mode == 'true' && needs.guardian-preflight.result == 'skipped'))
-    # Issue #996 P0.1: private TS bundle এতদিন কোনো CI লেনেই চলত না —
-    # এখন PR-ও main-push-ও typecheck+test পাস ছাড়া যাবে না।
+    if: always() && !cancelled() && needs.resolve-execution-tier.result == 'success' && needs.fatal-gate.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -2487,18 +1063,11 @@ jobs:
           npm test
 
   syntax-and-governance-gate:
-    needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
+    needs: [resolve-execution-tier, fatal-gate]
     name: "Tier 1: Scoped governance & contracts"
-    # বাংলা (#2220): verified-tree main push-এ fatal/guardian skip → implicit success() এই gate-ও skip করে।
+    # বাংলা: fatal-gate সফল না হলে governance verification-ও skip নয়—deploy gate fail-closed থাকে।
     # বাংলা (recovery deadlock): guardian-preflight skip হলেও recovery-set-এ থাকলে চলবে (always() + explicit need result)।
-    if: >-
-      always() && !cancelled() &&
-      needs.resolve-execution-tier.result == 'success' &&
-      needs.fatal-gate.result == 'success' &&
-      (needs.resolve-execution-tier.outputs.recovery_mode != 'true'
-        || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',syntax-and-governance-gate,')) &&
-      (needs.guardian-preflight.result == 'success'
-        || (needs.resolve-execution-tier.outputs.recovery_mode == 'true' && needs.guardian-preflight.result == 'skipped'))
+    if: always() && !cancelled() && needs.resolve-execution-tier.result == 'success' && needs.fatal-gate.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -2514,19 +1083,6 @@ jobs:
       - uses: ./.github/actions/python-setup
         with:
           checkout: false
-
-      - name: Planner branches may not land PRs (lesson 2026-09-27)
-        if: needs.resolve-execution-tier.outputs.is_pr == 'true'
-        env:
-          HEAD_REF: ${{ needs.resolve-execution-tier.outputs.pr_head_ref }}
-        run: |
-          case "$HEAD_REF" in
-            planner-*|planner/*)
-              echo "::error::'Allowed scope != authority to land': planner lane branches ($HEAD_REF) must not open landing PRs. Route work through the coder lane."
-              exit 1
-              ;;
-            *) echo "Source branch $HEAD_REF is not planner-scoped — OK." ;;
-          esac
 
       - name: Governance docs must not cite unreachable file:// paths
         run: |
@@ -2580,7 +1136,8 @@ jobs:
       # বাংলা (governance fix L): Owner Action Queue (#966) lint PR-এর কোড নয়, live issue body পড়ে — তাই প্রতি
       # PR-এ নয়; nightly `_nightly-hygiene.yml` → stale-mutex-এ দিনে একবার।
       - name: Detect runtime dependency changes
-        if: needs.resolve-execution-tier.outputs.is_pr == 'true' || github.event_name == 'push'
+        # Bangla (queue retired): PR lane gone - push-only paths filter (unchanged behavior on main).
+        if: github.event_name == 'push'
         id: runtime-locks
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         with:
@@ -2618,7 +1175,7 @@ jobs:
       - name: Manifest parity (lock ↔ pyproject ↔ imports) + no lock downgrades
         run: |
           set -euo pipefail
-          base="origin/${{ needs.resolve-execution-tier.outputs.pr_base_ref || 'main' }}"
+          base="origin/main"
           if git show "$base:core/requirements.lock" > "$RUNNER_TEMP/previous.lock" 2>/dev/null; then
             export MANIFEST_PARITY_PREVIOUS_LOCK="$RUNNER_TEMP/previous.lock"
             echo "comparing against $base:core/requirements.lock"
@@ -2663,7 +1220,8 @@ jobs:
             'These are fixtures; real watchdog warnings remain Actions annotations.' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Detect Tower contract changes
-        if: needs.resolve-execution-tier.outputs.is_pr == 'true' || github.event_name == 'push'
+        # Bangla (queue retired): PR lane gone - push-only paths filter (unchanged behavior on main).
+        if: github.event_name == 'push'
         id: tower
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4
         with:
@@ -2672,6 +1230,8 @@ jobs:
               - 'infrastructure/mcp-control-plane/**'
               - 'core/mcp_policy.py'
               - 'core/mcp_policy_schema_generated.py'
+              - 'core/mcp_runtime/mcp_policy.py'
+              - 'core/mcp_runtime/mcp_policy_schema_generated.py'
               - 'core/config/mcp_policy_schema.json'
               - 'scripts/ci/generate_mcp_policy.py'
               - 'scripts/ci/check_mcp_policy_parity.py'
@@ -2715,97 +1275,3 @@ jobs:
         # আগে স্ক্রিপ্টটা ছিল কিন্তু কোথাও চলত না (unreachable audit, PR #1814)।
         # উপরের step-এর `npm ci` করা node_modules ব্যবহার করে; নেটওয়ার্ক লাগে না।
         run: python scripts/ci/check_mcp_policy_parity.py
-
-
-  ci-mirror-sync:
-    name: "CI · Mirror & cross-repo sync"
-    # বাংলা: public mirror, cross-repo patch Auto-PR, architecture gap report, collective AI knowledge exchange — `_ci-mirror-sync.yml`-এ (reusable, একই রান)।
-    # Main-only: PR has its own verification gates; mirror/sync housekeeping runs post-merge.
-    if: needs.resolve-execution-tier.result == 'success' && needs.resolve-execution-tier.outputs.is_pr != 'true'
-    needs: [resolve-execution-tier]
-    uses: ./.github/workflows/_ci-mirror-sync.yml
-    permissions:
-      contents: read
-      actions: read
-      pull-requests: read
-      issues: read
-    with:
-      ai_knowledge_issue: ${{ inputs.ai_knowledge_issue || '' }}
-      ai_knowledge_json: ${{ inputs.ai_knowledge_json || '' }}
-      rollback_service: ${{ inputs.rollback_service || '' }}
-    secrets: inherit
-
-  ci-queue-ops:
-    name: "CI · PR queue ops"
-    # বাংলা: main-push PR queue refresh (Rank-1 update, recovery, consolidation) and Rank-1 queue advance — `_ci-queue-ops.yml`-এ (reusable, একই রান)।
-    # Internal jobs already gate to push-main/schedule/repo_dispatch (never PR CI workflow_dispatch).
-    uses: ./.github/workflows/_ci-queue-ops.yml
-    permissions:
-      contents: write
-      pull-requests: write
-      actions: write
-    secrets: inherit
-
-  # =========================================================================
-  # Advisory AI PR review (owner decision 2026-12-10)
-  # বাংলা: প্রতিটি PR-এ SupremeAI LLM key-pool দিয়ে পরামর্শমূলক review কমেন্ট, যাতে admin তথ্যসহ
-  # Approve/Close সিদ্ধান্ত নিতে পারেন। শুধু পরামর্শ — কোনো gate নয়, কিছু approve/close/merge করে না,
-  # কোনো job এর ওপর নির্ভরও করে না। queue_eligible-এ বাঁধা নয়: owner-review hold-এ থাকা PR-ও
-  # review পায় (তখনই admin-এর দরকার); WAITING run-এ diff না বদলালে শুধু একটি comment-read।
-  # trusted base-এর স্ক্রিপ্ট চলে (PR-এর কোড নয়); প্রতি diff-fingerprint একবারই LLM খরচ।
-  # Kill switch: repo variable AI_PR_REVIEW=off। fail-open: সব step continue-on-error।
-  # =========================================================================
-  ai-pr-review:
-    name: "AI PR Review (advisory)"
-    # বাংলা (মালিকের নিয়ম ২০২৬-১২-১২, #2220 ধাপ ১): শুধু admin লাগা PR-এ, আর শুরুতেই — precheck early hold
-    # দিলে (admin_held) সঙ্গে সঙ্গে; heavy CI-র অপেক্ষা নয় (তা Approve-এর পরে)। non-admin PR-এ LLM খরচ নেই।
-    # একই PR-diff-এ আবার LLM নয় (ai_pr_review-এর diff fingerprint cache)।
-    needs: [resolve-execution-tier]
-    if: >-
-      !cancelled() && needs.resolve-execution-tier.outputs.is_pr == 'true' && needs.resolve-execution-tier.outputs.pr_draft == 'false' &&
-      needs.resolve-execution-tier.outputs.pr_same_repo == 'true' && vars.AI_PR_REVIEW != 'off' &&
-      needs.resolve-execution-tier.outputs.admin_held == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 6
-    permissions:
-      contents: read
-      pull-requests: write
-      issues: write
-      actions: read   # এই রানের job-ফল (CI ফেল/পাস)
-      checks: read    # ফেল job-এর annotation (যেমন budget overage)
-    steps:
-      # বাংলা: শুধু trusted base checkout — PR-এর কোড এই job-এ কখনো চলে না।
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        continue-on-error: true
-        with:
-          ref: ${{ needs.resolve-execution-tier.outputs.pr_base_sha }}
-          path: _review-base
-          fetch-depth: 300
-          persist-credentials: false
-      - name: Load active LLM keys from Infisical
-        continue-on-error: true
-        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d
-        with:
-          client-id: ${{ secrets.INFISICAL_CLIENT_ID }}
-          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
-          project-slug: ${{ secrets.INFISICAL_PROJECT_SLUG || vars.INFISICAL_PROJECT_SLUG }}
-          env-slug: prod
-          secret-path: /
-          export-type: env
-      - name: Post advisory AI review comment
-        continue-on-error: true
-        working-directory: _review-base
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ needs.resolve-execution-tier.outputs.pr_number }}
-          CI_RUN_ID: ${{ github.run_id }}
-          CI_VERIFY_RESULT: early
-          GEMINI_API_KEY: ${{ env.GEMINI_API_KEY || secrets.GEMINI_API_KEY }}
-          GROQ_API_KEY: ${{ env.GROQ_API_KEY || secrets.GROQ_API_KEY }}
-          OPENAI_API_KEY: ${{ env.OPENAI_API_KEY || secrets.OPENAI_API_KEY }}
-        run: |
-          if [ ! -f scripts/ci/ai_pr_review.py ]; then
-            echo "::notice::Trusted base predates ai_pr_review.py (first rollout); review starts after merge."
-            exit 0
-          fi
-          python3 scripts/ci/ai_pr_review.py --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"

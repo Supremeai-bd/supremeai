@@ -63,22 +63,10 @@ def test_store_writes_only_approvals_and_updates_one_comment():
     assert cache.lookup(REPO, "5", "fp1", FakeGh([{"id": 3, "user": {"login": cache.BOT_LOGIN}, "body": body}]))
 
 
-def test_guardian_stays_read_only_and_a_secret_free_job_records_the_cache():
-    jobs = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8"))["jobs"]
-    guardian = jobs["guardian-preflight"]
-    assert set(guardian["permissions"].values()) == {"read"}
-    assert guardian["outputs"]["semantic_cache_fp"] == "${{ steps.semantic-gate.outputs.semantic_cache_fp }}"
-    record = jobs["semantic-cache-record"]
-    assert record["needs"] == ["resolve-execution-tier", "guardian-preflight"] and record["continue-on-error"] is True
-    assert record["permissions"] == {"contents": "read", "issues": "write"}
-    assert "semantic_cache_fp != ''" in record["if"] and "result == 'success'" in record["if"]
-    checkout = record["steps"][0]["with"]
-    assert checkout["ref"] == "${{ needs.resolve-execution-tier.outputs.pr_base_sha }}" and checkout["persist-credentials"] is False
-    assert "secrets." not in json.dumps(record)  # বাংলা: এখানে কোনো secret নেই
-    assert "semantic_verdict_cache.py store" in record["steps"][-1]["run"]
-    # বাংলা: advisory — শুধু observer (warning-summary) এর ওপর নির্ভর করে, কোনো gate নয়।
-    dependents = {name for name, job in jobs.items() if "semantic-cache-record" in (job.get("needs") or [])}
-    assert dependents == {"warning-summary"}
+# Bangla (queue retired, continuation of #2336): guardian-preflight and semantic-cache-record
+# retired with the PR-queue lane - the PR-own semantic verdict cache has no PR lane to serve;
+# semantic_verdict_cache.py stays a library with CLI tests below.
+
 
 
 def test_cli_store_rejects_malformed_input_and_stores_valid_fp(monkeypatch):
