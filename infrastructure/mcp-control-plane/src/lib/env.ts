@@ -193,11 +193,6 @@ export const env = {
       get serviceId(): string { return optional("RENDER_BRAIN_SERVICE_ID", optional("RENDER_BRAIN_SVC_ID", "srv-dbirv58ae00c73chgsb0")); },
       get url(): string { return optional("RENDER_BRAIN_URL", "https://supremeai-tiny-brain.onrender.com"); },
     },
-    ciRunner: {
-      get apiKey(): string { return optional("RENDER_API_KEY_7", optional("RENDER_API_KEY_PAYKARI", optional("RENDER_API_KEY"))); },
-      get serviceId(): string { return optional("RENDER_CI_RUNNER_SERVICE_ID", optional("RENDER_CI_RUNNER_SVC_ID", "srv-dbl8tbmtlv9c73bbkvqg")); },
-      get url(): string { return optional("RENDER_CI_RUNNER_URL", "https://supremeai-ci-runner.onrender.com"); },
-    },
   },
 
   // ── Supabase

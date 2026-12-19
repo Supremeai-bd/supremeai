@@ -21,7 +21,6 @@ DASHBOARD_MANAGED = {
     "core": "supremeai-primary — created in the Render dashboard; import into the blueprint before adding",
     "worker": "supremeai-worker — dashboard-managed background worker (core/Dockerfile)",
     "brain": "supremeai-brain — dashboard-managed (core/services/brain/Dockerfile)",
-    "ci-runner": "supremeai-ci-runner — dashboard-managed CI runner",
 }
 
 

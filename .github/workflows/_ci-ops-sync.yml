@@ -241,7 +241,6 @@ jobs:
           RENDER_MCP_SERVICE_ID: ${{ vars.RENDER_MCP_SERVICE_ID }}
           RENDER_WORKER_SERVICE_ID: ${{ vars.RENDER_WORKER_SERVICE_ID }}
           RENDER_BRAIN_SERVICE_ID: ${{ vars.RENDER_BRAIN_SERVICE_ID }}
-          RENDER_CI_RUNNER_SERVICE_ID: ${{ vars.RENDER_CI_RUNNER_SERVICE_ID }}
           RENDER_API_KEY_1: ${{ secrets.RENDER_API_KEY_1 }}
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           GH_TOKEN: ${{ github.token }}

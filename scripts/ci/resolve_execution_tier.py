@@ -37,29 +37,8 @@ def get_render_quota_remaining() -> tuple[float, bool]:
 
 
 def is_render_ci_worker_available() -> bool:
-    """Check if the Render CI runner service is reachable with valid credentials."""
-    api_key = (os.environ.get("RENDER_API_KEY_PAYKARI") or "").strip()
-    svc_id = (os.environ.get("RENDER_CI_RUNNER_SERVICE_ID") or "").strip()
-    if not api_key or not svc_id:
-        return False
-    try:
-        req = urllib.request.Request(
-            f"https://api.render.com/v1/services/{svc_id}",
-            headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
-        )
-        with urllib.request.urlopen(req, timeout=PROBE_TIMEOUT_S) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
-            if resp.status >= 400:
-                return False
-            data = json.loads(resp.read().decode())
-        obj = data.get("service", data) if isinstance(data, dict) else {}
-        if isinstance(obj, dict):
-            suspended = str(obj.get("suspended") or "").lower() in ("suspended", "true", "1")
-            if suspended:
-                return False
-        return True
-    except (OSError, HTTPException, ValueError) as exc:
-        print(f"::warning::Render CI worker probe failed ({exc}); not selecting Priority 2", file=sys.stderr)
-        return False
+    """Render CI runner is retired."""
+    return False
 
 
 def resolve_tier() -> str:
@@ -74,8 +53,6 @@ def resolve_tier() -> str:
     remaining, quota_known = get_render_quota_remaining()
     if not quota_known:
         return "github-ubuntu-render-backend"
-    if remaining >= RENDER_QUOTA_REMAINING_P2_MINS and is_render_ci_worker_available():
-        return "render-ci-runner"
     if RENDER_FREE_MONTHLY_LIMIT_MINS - remaining < RENDER_QUOTA_MAX_USED_P3_MINS:
         return "github-ubuntu-render-backend"
     return "github-ubuntu-emergency"

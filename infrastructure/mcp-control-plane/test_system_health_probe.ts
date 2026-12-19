@@ -18,12 +18,12 @@ assert.ok(parsedRest, "parsedRest must not be null");
 assert.equal(parsedRest.url, "https://us1-test-redis.upstash.io/ping");
 assert.equal(parsedRest.token, undefined, "REST URL has no embedded token — caller falls back to apiKeyRef");
 
-// ── 3. Suspended Render CI Runner is excluded from health output only ──
+// ── 3. Retired Render CI Runner is absent from operational & health registries ──
 const operationalAccounts = getAccountsForRole("admin");
 const healthAccounts = getHealthCheckAccountsForRole("admin");
-assert.ok(operationalAccounts.some((account) => account.id === "render-ci-runner"), "keep CI runner available to operational tools");
-assert.ok(!healthAccounts.some((account) => account.id === "render-ci-runner"), "exclude suspended runner from system.health");
-assert.equal(healthAccounts.length, operationalAccounts.length - 1);
+assert.ok(!operationalAccounts.some((account) => account.id === "render-ci-runner"), "retired CI runner must be removed from operational tools");
+assert.ok(!healthAccounts.some((account) => account.id === "render-ci-runner"), "retired CI runner must be absent from system.health");
+assert.equal(healthAccounts.length, operationalAccounts.length);
 
 // ── 4. mapConcurrentSettled concurrency bound test ──
 let activeConcurrent = 0;
