@@ -90,6 +90,19 @@ def _complexity_rank(value: str) -> int:
     return {"simple": 0, "medium": 1, "complex": 2}[value]
 
 
+def _bounded_budget(complexity: str, context_length: int | None) -> dict[str, int]:
+    """Return finite per-plan limits; downstream policy must enforce them."""
+    budgets = {
+        "simple": {"max_steps": 1, "max_tool_calls": 0, "max_context_tokens": 2048, "deadline_ms": 5000},
+        "medium": {"max_steps": 3, "max_tool_calls": 1, "max_context_tokens": 4096, "deadline_ms": 15000},
+        "complex": {"max_steps": 5, "max_tool_calls": 3, "max_context_tokens": 8192, "deadline_ms": 30000},
+    }
+    budget = dict(budgets[complexity])
+    if context_length is not None:
+        budget["max_context_tokens"] = min(16_000, max(budget["max_context_tokens"], context_length))
+    return budget
+
+
 def build_route_plan(
     task: str,
     *,
@@ -153,18 +166,8 @@ def build_route_plan(
         if _complexity_rank(hint) > _complexity_rank(inferred):
             inferred = hint
 
-    # Every plan gets strict finite budgets. These are proposals for the trusted
-    # executor to enforce; the planner itself never executes tools or spends money.
-    budget_by_complexity = {
-        "simple": {"max_steps": 1, "max_tool_calls": 0, "max_context_tokens": 2048, "deadline_ms": 5000},
-        "medium": {"max_steps": 3, "max_tool_calls": 1, "max_context_tokens": 4096, "deadline_ms": 15000},
-        "complex": {"max_steps": 5, "max_tool_calls": 3, "max_context_tokens": 8192, "deadline_ms": 30000},
-    }
-    budget = dict(budget_by_complexity[inferred])
-    if context_length is not None:
-        budget["max_context_tokens"] = min(
-            16000, max(budget["max_context_tokens"], context_length)
-        )
+    # These finite limits are planner proposals; trusted downstream policy must enforce them.
+    budget = _bounded_budget(inferred, context_length)
 
     capabilities: list[str] = []
     if needs_web:
