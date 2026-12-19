@@ -434,12 +434,9 @@ def jobs():
 
 
 def test_required_ci_and_candidate_bindings_are_from_this_run(jobs):
-    # Bangla (queue retired): landing bindings moved to ci-pr.yml; keep the render-heavy
-    # attestation bindings that still live here (tested_sha = this run's commit).
-    render = next(step for step in jobs[guard.RENDER]["steps"] if step.get("id") == "render-ci")
-    assert render["env"]["EXPECTED_SHA"] == "${{ needs.resolve-execution-tier.outputs.tested_sha }}"
-    assert "PR_HEAD_SHA" not in render["env"]
-    assert jobs[guard.RENDER]["outputs"]["verified_sha"] == "${{ steps.render-ci.outputs.verified_sha }}"
+    # Bangla (ci-runner retired): render-heavy-gate-render-ci retired; cd-deploy pins tested_sha == github.sha.
+    assert guard.RENDER not in jobs
+    assert "needs.resolve-execution-tier.outputs.tested_sha == github.sha" in jobs["cd-deploy"]["if"]
 
 
 def test_drafts_skip_landing_but_ready_for_review_runs_it(jobs):
