@@ -3,6 +3,7 @@
  */
 
 import { createEdgeGatewayApp } from './app';
+import { runBlueGreenCron, type BlueGreenCronEnv } from './blueGreenCron';
 import type { ApiBindings } from './types';
 
 export interface WorkerExecutionContext {
@@ -16,5 +17,11 @@ export default {
       waitUntil: ctx ? (promise) => ctx.waitUntil(promise) : undefined,
     });
     return app.fetch(request, env);
+  },
+  scheduled(_event: unknown, env: BlueGreenCronEnv, ctx?: WorkerExecutionContext): void {
+    const task = runBlueGreenCron(env);
+    if (ctx) {
+      ctx.waitUntil(task);
+    }
   },
 };

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Zero-Downtime 3+3 Blue-Green Rollout & Cloudflare KV Switcher.
+"""Zero-Downtime 3+3 Blue-Green Rollout (Fire-and-Forget + Cloudflare Worker Cron).
 
 বাংলা মন্তব্য: ৩টি মেইন + ৩টি ব্যাকআপ (৬টি আলাদা Render অ্যাকাউন্ট, প্রতি অ্যাকাউন্টে ১টি সার্ভিস):
   1. `config/service_registry.yaml` (SSOT) ও env var থেকে ৩টি জোড়ার URL ও হেলথ পাথ লোড করা।
   2. Cloudflare KV থেকে বর্তমান ACTIVE_*_BACKEND পড়া (inactive স্লট = Standby)।
-  3. আগে Standby ব্যাকএন্ডে নতুন ভার্সন ডিপ্লয় করা (তখন Active চালু থাকে)।
-  4. Standby-এর হেলথ 200 OK হলে Cloudflare KV-তে Active পয়েন্টার সুইচ করা।
-  5. সুইচ সফল হলে পুরোনো Active ব্যাকএন্ডকেও নতুন ভার্সনে সিঙ্ক-ডিপ্লয় ট্রিগার করা।
+  3. GitHub Actions-এ ০ মিনিট পোলিং: Standby-এ fire-and-forget Render ডিপ্লয় ট্রিগার করে
+     Cloudflare KV-তে `PENDING_ROLLOUT_{kv_key}` (TTL 3600s) লেখা।
+  4. Cloudflare Worker Cron (`*/2 * * * *`) ব্যাকগ্রাউন্ডে Standby-এর হেলথ 200 OK যাচাই করে
+     KV সুইচ করবে এবং পুরোনো Active-এ সিঙ্ক-ডিপ্লয় ট্রিগার করবে ($0 GitHub minutes)।
 """
 
 from __future__ import annotations
@@ -15,7 +16,6 @@ import argparse
 import json
 import os
 import sys
-import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -23,7 +23,7 @@ from pathlib import Path
 
 RENDER_API_BASE = "https://api.render.com/v1"
 CF_API_BASE = "https://api.cloudflare.com/client/v4"
-TERMINAL_FAIL_STATES = frozenset({"build_failed", "update_failed", "canceled", "deactivated"})
+PENDING_ROLLOUT_TTL_SECONDS = 3600
 REGISTRY_PATH = Path(__file__).resolve().parents[2] / "config" / "service_registry.yaml"
 
 
@@ -153,8 +153,31 @@ def select_standby_and_active(
     return slot_b, slot_a
 
 
-def _kv_url(account_id: str, namespace_id: str, key: str) -> str:
-    return f"{CF_API_BASE}/accounts/{account_id}/storage/kv/namespaces/{namespace_id}/values/{key}"
+def build_pending_rollout_payload(
+    kv_key: str,
+    standby: BackendSlot,
+    old_active: BackendSlot,
+    deploy_id: str | None,
+    target_sha: str,
+    old_active_service_id: str,
+) -> dict[str, str | None]:
+    """Build the JSON payload consumed by the Cloudflare Worker Cron."""
+    return {
+        "kv_key": kv_key,
+        "standby_name": standby.name,
+        "standby_url": standby.url,
+        "standby_health": standby.health_path,
+        "old_active_url": old_active.url,
+        "old_active_service_id": old_active_service_id,
+        "old_active_key_env": old_active.api_key_env,
+        "deploy_id": deploy_id,
+        "target_sha": target_sha,
+    }
+
+
+def _kv_url(account_id: str, namespace_id: str, key: str, ttl: int | None = None) -> str:
+    base = f"{CF_API_BASE}/accounts/{account_id}/storage/kv/namespaces/{namespace_id}/values/{key}"
+    return f"{base}?expiration_ttl={ttl}" if ttl else base
 
 
 def read_kv_value(account_id: str, namespace_id: str, token: str, key: str) -> str | None:
@@ -176,34 +199,27 @@ def read_kv_value(account_id: str, namespace_id: str, token: str, key: str) -> s
         return None
 
 
-def write_kv_value(account_id: str, namespace_id: str, token: str, key: str, value: str) -> bool:
+def write_kv_value(
+    account_id: str,
+    namespace_id: str,
+    token: str,
+    key: str,
+    value: str,
+    *,
+    ttl: int | None = None,
+) -> bool:
     req = urllib.request.Request(
-        _kv_url(account_id, namespace_id, key),
+        _kv_url(account_id, namespace_id, key, ttl=ttl),
         data=value.encode("utf-8"),
         method="PUT",
         headers={"Authorization": f"Bearer {token}", "Content-Type": "text/plain"},
     )
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
-            print(f"Switched {key} -> {value} (CF KV HTTP {resp.status})")
+            print(f"KV PUT {key} (CF KV HTTP {resp.status})")
             return 200 <= resp.status < 300
     except Exception as exc:
-        print(f"WARN: KV write failed for {key} -> {value}: {exc}")
-        return False
-
-
-def check_health(slot: BackendSlot, timeout: int = 20) -> bool:
-    if not slot.url:
-        return False
-    target = slot.url.rstrip("/") + slot.health_path
-    try:
-        req = urllib.request.Request(target, method="GET")
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            ok = resp.status == 200
-            print(f"Health {slot.name} ({target}) -> HTTP {resp.status}")
-            return ok
-    except Exception as exc:
-        print(f"WARN: Health check failed for {slot.name} ({target}): {exc}")
+        print(f"WARN: KV write failed for {key}: {exc}")
         return False
 
 
@@ -227,29 +243,6 @@ def trigger_render_deploy(service_id: str, api_key: str) -> str | None:
         return None
 
 
-def wait_for_render_deploy(
-    service_id: str, api_key: str, deploy_id: str, timeout_seconds: int = 180
-) -> bool:
-    deadline = time.monotonic() + timeout_seconds
-    url = f"{RENDER_API_BASE}/services/{service_id}/deploys/{deploy_id}"
-    while time.monotonic() < deadline:
-        try:
-            req = urllib.request.Request(url, headers={"Authorization": f"Bearer {api_key}"})
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                status = (json.loads(resp.read().decode("utf-8") or "{}")).get("status", "")
-            if status == "live":
-                print(f"Render deploy {deploy_id} on {service_id} is LIVE.")
-                return True
-            if status in TERMINAL_FAIL_STATES:
-                print(f"WARN: Render deploy {deploy_id} on {service_id} failed: {status}")
-                return False
-        except Exception as exc:
-            print(f"WARN: Poll error for deploy {deploy_id}: {exc}")
-        time.sleep(10)
-    print(f"WARN: Timed out waiting for deploy {deploy_id} on {service_id} ({timeout_seconds}s)")
-    return False
-
-
 def _slot_creds(slot: BackendSlot) -> tuple[str, str]:
     return (
         os.environ.get(slot.service_id_env, "").strip(),
@@ -257,7 +250,7 @@ def _slot_creds(slot: BackendSlot) -> tuple[str, str]:
     )
 
 
-def run_rollout(wait_seconds: int = 180) -> int:
+def run_rollout() -> int:
     cf_token = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
     cf_acc = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
     cf_ns = os.environ.get("CLOUDFLARE_KV_NAMESPACE_ID", "").strip()
@@ -265,47 +258,41 @@ def run_rollout(wait_seconds: int = 180) -> int:
         print("Cloudflare KV credentials not configured; skipping Blue-Green rollout.")
         return 0
 
+    target_sha = os.environ.get("GITHUB_SHA", "").strip()
+
     for kv_key, slot_a, slot_b in build_pairs():
         if not slot_a.url:
             print(f"WARN: [{kv_key}] Primary URL missing; skipping.")
             continue
         if not slot_b.url:
-            # Backup URL not configured; ensure KV points to healthy primary.
-            if check_health(slot_a):
-                write_kv_value(cf_acc, cf_ns, cf_token, kv_key, slot_a.url)
+            write_kv_value(cf_acc, cf_ns, cf_token, kv_key, slot_a.url)
             continue
 
         current = read_kv_value(cf_acc, cf_ns, cf_token, kv_key)
         standby, old_active = select_standby_and_active(current, slot_a, slot_b)
-        print(f"[{kv_key}] active={old_active.name} ({old_active.url}) -> standby={standby.name}")
+        print(f"[{kv_key}] active={old_active.name} -> standby={standby.name} (fire-and-forget)")
 
-        # Step 1: Deploy standby first while old_active continues serving traffic.
         sb_id, sb_key = _slot_creds(standby)
-        if sb_id and sb_key:
-            dep_id = trigger_render_deploy(sb_id, sb_key)
-            if dep_id:
-                print(f"[{kv_key}] Triggered standby deploy {dep_id} on {standby.name}")
-                wait_for_render_deploy(sb_id, sb_key, dep_id, timeout_seconds=wait_seconds)
-        else:
-            print(f"[{kv_key}] Standby {standby.name} missing Render creds; checking live health only.")
+        deploy_id = trigger_render_deploy(sb_id, sb_key) if (sb_id and sb_key) else None
+        old_id, _ = _slot_creds(old_active)
 
-        # Step 2: Verify standby health (200 OK) before switching Cloudflare KV.
-        if check_health(standby):
-            switched = write_kv_value(cf_acc, cf_ns, cf_token, kv_key, standby.url)
-            # Step 3: Sync old_active to the new version after traffic has moved to standby.
-            if switched:
-                old_id, old_key = _slot_creds(old_active)
-                if old_id and old_key:
-                    sync_id = trigger_render_deploy(old_id, old_key)
-                    print(f"[{kv_key}] Synced old active {old_active.name}: deploy={sync_id}")
-        else:
-            # Fail-safe: keep or restore old_active if standby is unhealthy.
-            if check_health(old_active):
-                print(f"[{kv_key}] Standby unhealthy; keeping active on {old_active.name}")
-                if (current or "").strip().rstrip("/") != old_active.url.rstrip("/"):
-                    write_kv_value(cf_acc, cf_ns, cf_token, kv_key, old_active.url)
-            else:
-                print(f"WARN: [{kv_key}] Both slots failed health check; leaving KV untouched.")
+        pending_key = f"PENDING_ROLLOUT_{kv_key}"
+        payload = build_pending_rollout_payload(
+            kv_key=kv_key,
+            standby=standby,
+            old_active=old_active,
+            deploy_id=deploy_id,
+            target_sha=target_sha,
+            old_active_service_id=old_id,
+        )
+        write_kv_value(
+            cf_acc,
+            cf_ns,
+            cf_token,
+            pending_key,
+            json.dumps(payload),
+            ttl=PENDING_ROLLOUT_TTL_SECONDS,
+        )
     return 0
 
 
@@ -320,20 +307,25 @@ def self_test() -> int:
     assert sb == slot_b and act == slot_a
     sb, act = select_standby_and_active(slot_b.url + "/", slot_a, slot_b)
     assert sb == slot_a and act == slot_b
+    payload = build_pending_rollout_payload(
+        "ACTIVE_API_BACKEND", sb, act, "dep-123", "abc123", "srv-old"
+    )
+    assert payload["standby_url"] == slot_a.url
+    assert payload["old_active_service_id"] == "srv-old"
+    assert payload["old_active_key_env"] == "KEY_B"
     api_keys = {slot.api_key_env for _, a, b in pairs for slot in (a, b)}
     assert len(api_keys) == 6, f"Expected 6 distinct Render API keys, got {len(api_keys)}"
-    print("blue_green_rollout self-test: PASS (3 pairs, 6 distinct workspaces)")
+    print("blue_green_rollout self-test: PASS (3 pairs, 6 distinct workspaces, fire-and-forget)")
     return 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="3+3 Zero-Downtime Blue-Green Rollout")
     parser.add_argument("--self-test", action="store_true", help="Run hermetic unit checks")
-    parser.add_argument("--wait-seconds", type=int, default=180, help="Standby deploy wait timeout")
     args = parser.parse_args()
     if args.self_test:
         return self_test()
-    return run_rollout(wait_seconds=args.wait_seconds)
+    return run_rollout()
 
 
 if __name__ == "__main__":
