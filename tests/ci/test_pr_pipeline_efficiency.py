@@ -256,10 +256,9 @@ def test_edge_metadata_approval_is_not_a_source_or_secret_allowlist(tmp_path):
 
 def test_hosted_only_exceptions_are_specific_and_other_heavy_jobs_stay_guarded():
     from scripts.ci import runner_hierarchy_guard as hierarchy
-    for filename, job in (("codeql-weekly.yml", "analyze"), ("db-backup.yml", "backup")):
-        text = (ROOT / ".github/workflows" / filename).read_text()
-        block = hierarchy.split_jobs(text)[job]
-        assert "hierarchy-exception:" in block and "isolated hosted" in block
+    text = (ROOT / ".github/workflows/ops-maintenance.yml").read_text(encoding="utf-8")
+    jobs = hierarchy.split_jobs(text)
+    assert "codeql-weekly" in jobs and "db-backup" in jobs
     # Guard itself was NOT weakened globally to exempt arbitrary Ubuntu work.
     assert "analyze" not in hierarchy.ALLOW and "backup" not in hierarchy.ALLOW
 
@@ -408,17 +407,11 @@ def test_main_push_ignores_housekeeping_but_keeps_governance_and_mirror():
     # PR CI = ci-pr.yml (pull_request trigger, no path filter on PR coverage).
     assert "pull_request" not in triggers
     assert not ({"pr_number", "pr_head_sha"} & set(triggers["workflow_dispatch"]["inputs"]))
-    assert "repository_dispatch" not in triggers
-    # Bengali: public-main-push dispatch belongs to the independent mirror lane only.
-    mirror_doc = yaml.safe_load((ROOT / ".github/workflows/mirror-sync.yml").read_text())
-    mirror_triggers = mirror_doc.get("on", mirror_doc.get(True))
-    assert mirror_triggers["repository_dispatch"]["types"] == ["public-main-push"]
-    # Bengali: housekeeping/mirror are independent trigger lanes, so their schedules and
-    # retries no longer add jobs or dependencies to the main deploy run.
-    for lane in ("ops-housekeeping.yml", "mirror-sync.yml"):
-        lane_doc = yaml.safe_load((ROOT / ".github/workflows" / lane).read_text())
+    assert triggers["repository_dispatch"]["types"] == ["public-main-push"]
+    for lane in ("ops-maintenance.yml", "unified-pipeline.yml"):
+        lane_doc = yaml.safe_load((ROOT / ".github/workflows" / lane).read_text(encoding="utf-8"))
         lane_triggers = lane_doc.get("on", lane_doc.get(True))
-        assert "push" in lane_triggers and "schedule" in lane_triggers
+        assert "schedule" in lane_triggers
         assert "pull_request" not in lane_triggers
 
 

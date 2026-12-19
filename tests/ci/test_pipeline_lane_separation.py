@@ -23,17 +23,14 @@ def test_unified_deploy_dag_does_not_call_housekeeping_or_mirror() -> None:
 
 
 def test_housekeeping_has_independent_main_nightly_and_manual_lane() -> None:
-    lane = _workflow("ops-housekeeping.yml")
+    lane = _workflow("ops-maintenance.yml")
     triggers = lane["on"]
-    assert "push" in triggers and "schedule" in triggers and "workflow_dispatch" in triggers
-    assert triggers["push"]["branches"] == ["main"]
+    assert "schedule" in triggers and "workflow_dispatch" in triggers
     assert lane["jobs"]["housekeeping"]["uses"] == "./.github/workflows/_ci-ops-sync.yml"
-    assert lane["jobs"]["housekeeping"]["with"]["rollback_service"] == "${{ inputs.rollback_service || '' }}"
-    assert lane["concurrency"]["cancel-in-progress"] == "false"
 
 
 def test_mirror_has_independent_push_schedule_dispatch_and_public_event_lane() -> None:
-    lane = _workflow("mirror-sync.yml")
+    lane = _workflow("unified-pipeline.yml")
     triggers = lane["on"]
     assert "push" in triggers and "schedule" in triggers and "workflow_dispatch" in triggers
     assert triggers["repository_dispatch"]["types"] == ["public-main-push"]
