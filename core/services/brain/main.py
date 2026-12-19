@@ -23,9 +23,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security.api_key import APIKeyHeader
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-if __package__:
-    from .experience_store import ExperienceStoreUnavailable, get_experience_store
-    from .router import build_route_plan
+if __package__ == "core.services.brain":
+    from core.services.brain.experience_store import (
+        ExperienceStoreUnavailable,
+        get_experience_store,
+    )
+    from core.services.brain.router import build_route_plan
 else:  # The isolated Docker image runs ``uvicorn main:app`` from /app.
     from experience_store import ExperienceStoreUnavailable, get_experience_store
     from router import build_route_plan
