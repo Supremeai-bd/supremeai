@@ -126,7 +126,9 @@ class SupabaseDecisionMetadataStore:
     def from_env(cls) -> SupabaseDecisionMetadataStore | None:
         import os
 
-        url = os.getenv("SUPABASE_URL", "").strip()
+        # Canonical Brain-specific SUPABASE_URL reader: this module is copied
+        # flat into the isolated Brain image, which intentionally omits core.utils.
+        url = (os.getenv("SUPABASE_URL") or "").strip().rstrip("/")
         key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
         hash_key = os.getenv("BRAIN_EXPERIENCE_HASH_KEY", "").strip()
         if not (url and key and len(hash_key) >= 32):

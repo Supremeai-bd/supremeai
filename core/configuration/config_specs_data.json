@@ -7302,5 +7302,37 @@
     "aliases": [],
     "required_when": null,
     "description": "Ephemeral GitHub Actions PAT for the PR freshness gate to update stale branches and trigger synchronize CI; absent tokens fail closed."
+  },
+  {
+    "name": "BRAIN_EXPERIENCE_HASH_KEY",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Stable secret key used only for tenant-scoped HMAC fingerprints in Brain experience learning."
+  },
+  {
+    "name": "BRAIN_EXPERIENCE_WRITE_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Separate credential required for authenticated Brain experience-write requests."
   }
 ]
