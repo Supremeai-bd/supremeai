@@ -771,7 +771,8 @@ jobs:
       - name: Enable GitHub native auto-merge (squash + delete branch)
         if: ${{ success() && steps.final-freshness.outputs.fresh == 'true' }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          # বাংলা: GITHUB_TOKEN দিয়ে করা auto-merge main-এ push workflow ট্রিগার করে না; তাই SELF_HEAL_PAT ব্যবহার করা হচ্ছে।
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
