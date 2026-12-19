@@ -150,28 +150,28 @@ def test_main_writes_every_field(tmp_path, monkeypatch, capsys):
 
 
 def test_workflow_jobs_read_only_the_normalized_context():
+    # Bangla (queue retired, continuation of #2336): PR-mode dispatch and the pr-ctx step
+    # retired - unified-pipeline jobs never read PR payload; ci-pr.yml reads
+    # github.event.pull_request directly (single workflow per PR push).
     text = WORKFLOW.read_text(encoding="utf-8")
     jobs = text.split("\njobs:\n", 1)[1]
     assert "github.event.pull_request" not in jobs and "github.base_ref" not in jobs and "github.head_ref" not in jobs
     wf = yaml.safe_load(text)
     tier = wf["jobs"]["resolve-execution-tier"]
-    assert set(ctx.FIELDS) <= set(tier["outputs"])
-    steps = tier["steps"]
-    ids = [s.get("id") for s in steps]
-    assert ids.index("pr-ctx") < min(i for i, s in enumerate(steps) if "steps.pr-ctx" in json.dumps(s))
-    # বাংলা: PR mode (PR-mode dispatch) trusted main checkout — PR code privileged job-এ নয়
-    assert steps[0]["with"]["ref"] == "${{ inputs.pr_number && 'main' || github.sha }}"
-    inputs = wf[True]["workflow_dispatch"]["inputs"]
-    assert inputs["pr_number"]["default"] == "" and inputs["pr_head_sha"]["default"] == ""
-    for name, job in wf["jobs"].items():
-        for step in job.get("steps") or []:
-            if "actions/checkout" in str(step.get("uses")) and name != "render-heavy-gate":
-                assert (step.get("with") or {}).get("ref"), f"{name}: dispatch would test the branch head, not the merge"
+    # tested_sha is the one shared field - on the main lane it is simply this run's commit.
+    assert set(ctx.FIELDS) & set(tier["outputs"]) == {"tested_sha"}
+    assert not any(s.get("id") == "pr-ctx" for s in tier["steps"])
+    ci_pr = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))
+    assert "github.event.pull_request.base.ref" in str(ci_pr["jobs"]["checks"]["if"])
+
 
 
 def test_manual_only_lanes_exclude_pr_mode_dispatch():
+    # Bangla (queue retired): no PR-mode dispatch inputs remain anywhere.
     text = WORKFLOW.read_text(encoding="utf-8")
-    assert not re.search(r"matrix\.shard == 'guards' && \(github\.event_name == 'schedule' \|\| "
-                         r"github\.event_name == 'workflow_dispatch'\)", text)
-    ops = (ROOT / ".github" / "workflows" / "_ci-ops-sync.yml").read_text(encoding="utf-8")
-    assert "(github.event_name != 'pull_request' && inputs.is_pr != 'true')" in ops
+    # Bangla (queue retired): PR-mode dispatch inputs are gone entirely, so the guards
+    # shard may run on schedule/dispatch - every dispatch is now trusted-main only.
+    assert "inputs.pr_number" not in text and "inputs.pr_head_sha" not in text
+    ops = (ROOT / ".github/workflows/_ci-ops-sync.yml").read_text(encoding="utf-8")
+    assert "inputs.is_pr" not in ops and "queue_eligible" not in ops
+

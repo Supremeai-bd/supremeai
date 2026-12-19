@@ -18,13 +18,13 @@ from pathlib import Path
 # বাংলা মন্তব্য: পুরনো `backend/core/` লেআউট আর নেই — module এখন `core/`-এ।
 TEST_FILE = Path(__file__).resolve()
 CORE_DIR = TEST_FILE.parents[2]
-POLICY_PATH = CORE_DIR / "mcp_policy.py"
-AUDIT_PATH = CORE_DIR / "mcp_audit.py"
+POLICY_PATH = CORE_DIR / "mcp_runtime" / "mcp_policy.py"
+AUDIT_PATH = CORE_DIR / "mcp_runtime" / "mcp_audit.py"
 
 
 def _load_policy_module():
     """Load mcp_policy without triggering full backend init."""
-    spec = importlib.util.spec_from_file_location("core.mcp_policy", str(POLICY_PATH))
+    spec = importlib.util.spec_from_file_location("core.mcp_runtime.mcp_policy", str(POLICY_PATH))
     mod = importlib.util.module_from_spec(spec)
     # Prevent full backend init by stubbing logging_config
     sys.modules.setdefault("core.logging_config", type(sys)("core.logging_config"))

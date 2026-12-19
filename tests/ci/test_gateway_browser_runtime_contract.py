@@ -1,0 +1,112 @@
+"""Phase 5: Gateway ও Browser-এর runtime boundary executable inventory।
+
+# বাংলা মন্তব্য: Phase 1-এর folder mapping এখনো proposal, তাই কোনো destructive move
+# করা হয়নি। এই টেস্টগুলো বর্তমান Docker context, entrypoint, non-root boundary ও
+# URL-policy parity-কে lock করে — ভবিষ্যৎ move-এ এগুলোই acceptance contract।
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+SERVICES = {
+    service["name"]: service
+    for service in yaml.safe_load((ROOT / "render.yaml").read_text())["services"]
+}
+
+
+def test_render_pins_gateway_and_browser_contexts():
+    gateway = SERVICES["supremeai-api"]
+    assert gateway["dockerfilePath"] == "gateway/Dockerfile"
+    assert gateway["dockerContext"] == "."
+    assert gateway["healthCheckPath"] == "/healthz"
+
+    browser = SERVICES["supremeai-browser"]
+    assert browser["dockerfilePath"] == "browser/Dockerfile"
+    assert browser["dockerContext"] == "browser"
+    assert browser["healthCheckPath"] == "/health"
+
+
+def test_gateway_image_ships_core_and_bootstrap():
+    dockerfile = (ROOT / "gateway/Dockerfile").read_text()
+    assert "COPY gateway/requirements.lock" in dockerfile
+    assert re.search(r"COPY --chown=supremeai:supremeai core/ core/", dockerfile)
+    assert re.search(r"COPY --chown=supremeai:supremeai gateway/ gateway/", dockerfile)
+    assert "scripts/runtime/infisical_bootstrap.py" in dockerfile
+    assert "USER supremeai" in dockerfile
+    assert "HEALTHCHECK" in dockerfile
+    assert "gateway.service.app:app" in dockerfile
+    assert (ROOT / "scripts/runtime/infisical_bootstrap.py").is_file()
+
+
+def test_browser_image_stays_flat_nonroot_and_separate():
+    dockerfile = (ROOT / "browser/Dockerfile").read_text()
+    assert re.search(r"COPY --chown=supremeai:supremeai \*\.py \./", dockerfile)
+    assert "uvicorn main:app" in dockerfile
+    assert "USER supremeai" in dockerfile
+    assert "HEALTHCHECK" in dockerfile
+    assert "/health" in dockerfile
+    # বাংলা মন্তব্য: Browser আলাদা thin image; gateway-এর মতো core/ ship করা উচিত নয়।
+    assert not re.search(r"COPY .*core/ core/", dockerfile)
+
+
+def test_gateway_core_imports_are_covered_by_its_image():
+    importers = [
+        path
+        for path in (ROOT / "gateway").rglob("*.py")
+        if re.search(r"^\s*from core\.", path.read_text(errors="ignore"), re.MULTILINE)
+    ]
+    assert len(importers) >= 10
+    assert "COPY --chown=supremeai:supremeai core/ core/" in (
+        ROOT / "gateway/Dockerfile"
+    ).read_text()
+
+
+def test_boot_entrypoints_exist_and_export_app():
+    gateway_app = ROOT / "gateway/service/app.py"
+    browser_main = ROOT / "browser/main.py"
+    assert gateway_app.is_file() and browser_main.is_file()
+    assert re.search(r"^app\s*=", gateway_app.read_text(), re.MULTILINE)
+    assert re.search(r"from server import .*\bapp\b", browser_main.read_text())
+
+
+def test_browser_flat_boot_modules_are_present_in_context():
+    required = {
+        "main.py",
+        "server.py",
+        "surface_controls.py",
+        "request_models.py",
+        "live_cast.py",
+        "security.py",
+        "browser_agent.py",
+        "web_scraper.py",
+    }
+    missing = sorted(name for name in required if not (ROOT / "browser" / name).is_file())
+    assert not missing, f"browser flat boot contract broken: {missing}"
+    main = (ROOT / "browser/main.py").read_text()
+    assert "from server import" in main
+    assert "from live_cast import" in main
+
+
+def test_browser_and_core_url_policy_stay_identical():
+    browser_policy = (ROOT / "browser/url_policy.py").read_bytes()
+    core_policy = (ROOT / "core/url_policy.py").read_bytes()
+    assert browser_policy == core_policy, (
+        "URL policy divergence: browser thin image ও core copy আলাদা হলে SSRF "
+        "verdict দুই runtime-এ ভিন্ন হবে"
+    )
+
+
+def test_gateway_lock_excludes_dev_only_sqlglot_and_nightly_pins_it():
+    # বাংলা: sqlglot কেবল core/tests/models/test_ai_memory_schema_contract.py-এর dev-dep;
+    # gateway runtime lock-এ থাকলে production Docker ইমেজে যেত ও uv lock-coverage ভাঙত।
+    gateway_lock = (ROOT / "gateway/requirements.lock").read_text(encoding="utf-8")
+    assert not re.search(r"(?mi)^sqlglot\b", gateway_lock)
+    nightly = yaml.safe_load((ROOT / ".github/workflows/_nightly-tests.yml").read_text(encoding="utf-8"))
+    runs = "\n".join(
+        step.get("run", "") for step in nightly["jobs"]["full-suite-ratchet"]["steps"]
+    )
+    assert "sqlglot==27.29.0" in runs

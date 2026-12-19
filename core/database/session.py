@@ -98,7 +98,7 @@ def _build_engine_kwargs(async_url: str) -> dict[str, Any]:
         _role = settings.service_role.lower()
 
         # বাংলা মন্তব্য: asyncpg এর জন্য prepared statement সংক্রান্ত সেটিংস connect_args-এর ভেতরে থাকতে হবে
-        from core.db_ssl import build_supabase_ssl_context
+        from core.database.ssl_context import build_supabase_ssl_context
 
         engine_kwargs.update(
             {

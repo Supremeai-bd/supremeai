@@ -1,0 +1,88 @@
+name: Mirror & cross-repository sync
+
+# Bengali: mirror/Auto-PR কাজ main deploy-কে আর wait করায় না। Trigger ও input-এর
+# scope reusable _ci-mirror-sync.yml-এর event conditions-এর সঙ্গে মেলে।
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'functions/**'
+      - 'packages/**'
+      - 'src-tauri/**'
+      - 'e2e/**'
+      - 'public-mirror/**'
+      - '.patches/public/**'
+      - '**/AGENTS.md'
+  repository_dispatch:
+    types: [public-main-push]
+  schedule:
+    - cron: "0 21 * * *"
+  workflow_dispatch:
+    inputs:
+      rollback_service:
+        description: "Set none for ordinary mirror maintenance; rollback runs are excluded"
+        required: false
+        default: none
+        type: choice
+        options: [none, api, browser, mcp-tower, core, brain, all]
+      ai_knowledge_json:
+        description: "Optional JSON packet to validate (not stored or approved)"
+        required: false
+        default: ""
+        type: string
+      ai_knowledge_issue:
+        description: "Optional issue/PR number to validate share blocks"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: mirror-sync-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  mirror-sync:
+    name: Public mirror, cross-repo patches & architecture report
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/_ci-mirror-sync.yml
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      issues: read
+    with:
+      ai_knowledge_issue: ${{ inputs.ai_knowledge_issue || '' }}
+      ai_knowledge_json: ${{ inputs.ai_knowledge_json || '' }}
+      rollback_service: ${{ inputs.rollback_service || '' }}
+    secrets: inherit
+
+  warning-summary:
+    name: Summarize Workflow Warnings
+    if: always()
+    continue-on-error: true
+    needs: [mirror-sync]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    steps:
+      - name: Checkout trusted default branch
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Summarize source run annotations and log indicators
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ github.run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
+          SOURCE_HEAD_SHA: ${{ github.sha }}
+        run: python3 scripts/ci/workflow_annotation_summary.py

@@ -16,7 +16,7 @@ from unittest import mock
 from unittest.mock import MagicMock
 
 import core.database.control_plane_client as cp
-from core.api_key_vault import ApiKeyVault
+from core.security.api_key_vault import ApiKeyVault
 
 MIGRATION = (
     Path(__file__).resolve().parents[3]

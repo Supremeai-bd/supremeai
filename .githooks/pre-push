@@ -32,51 +32,43 @@ if printf '%s %s' "$REMOTE_NAME" "$REMOTE_URL" | grep -qi 'supremeai-public'; th
     exit 1
 fi
 
-# --- 0a. Push-history guard: force-push ও stale tree (feature ব্রাঞ্চ) ------
-# বাংলা মন্তব্য (#2080): `main`-এ non-fast-forward আটকানো ছিল, কিন্তু **feature
-# ব্রাঞ্চে কিছুই ছিল না**। ২০২৬-১২-১০-এ ঠিক এই ফাঁক দিয়েই দুর্ঘটনা ঘটে:
-#   git reset --soft origin/main → commit → push --force
-# ফলে অন্য এজেন্টের কাজ revert হয়ে যায়, আর git-এর চোখে সেটা বৈধ fast-forward
-# মনে হয় (নীরব ক্ষতি)। এই গার্ড stdin-এর রেফ পড়ে দুটোই ধরে:
-#   (১) remote_sha কি local_sha-এর ancestor? 아니면 force-push।
-#   (২) origin/main কি local_sha-এর ancestor? 아니면 stale tree (revert ঝুঁকি)।
-# বাইপাস: ALLOW_NON_FF=1 / ALLOW_STALE=1 / SKIP_PUSH_HISTORY_GUARD=1।
-# `main`/`master` এখানে দেখা হয় না — ওটা উপরের protected check-এর দায়িত্ব।
+# Git supplies one row per ref being pushed. Save the exact protocol once so both
+# the non-fast-forward guard and advisory inspect the pushed SHA, never HEAD.
+PUSH_REFS="$(cat)"
+
+# --- 0a. Remote-history overwrite guard (blocking, not freshness) ------------
+# Only remote commits being removed are blocked here; stale-base status is advisory.
+# Bypass remains explicit: ALLOW_NON_FF=1 / SKIP_PUSH_HISTORY_GUARD=1.
+# `main`/`master` are handled by the existing protected-branch controls.
 if [ "${SKIP_PUSH_HISTORY_GUARD:-0}" != "1" ]; then
     HISTORY_FLAGS=""
     [ "${ALLOW_NON_FF:-0}" = "1" ] && HISTORY_FLAGS="$HISTORY_FLAGS --allow-non-ff"
-    [ "${ALLOW_STALE:-0}" = "1" ] && HISTORY_FLAGS="$HISTORY_FLAGS --allow-stale"
     if ! command -v python3 >/dev/null 2>&1; then
         echo "BLOCKED: python3 নেই — push-history guard চালানো যাচ্ছে না (fail-closed)।" >&2
         echo "   সচেতন বাইপাস: SKIP_PUSH_HISTORY_GUARD=1 git push" >&2
         exit 1
     fi
     # shellcheck disable=SC2086 -- intentional word splitting of the optional flags
-    if ! python3 scripts/ci/push_history_guard.py $HISTORY_FLAGS; then
-        echo "BLOCKED (#2080): ইতিহাস-ধ্বংস (force-push বা stale tree) — কিছুই push হয়নি।" >&2
+    if ! printf '%s\n' "$PUSH_REFS" | python3 scripts/ci/push_history_guard.py $HISTORY_FLAGS; then
+        echo "BLOCKED (#2080): remote commit overwrite — কিছুই push হয়নি।" >&2
         exit 1
     fi
 else
     echo "⚠️ SKIP_PUSH_HISTORY_GUARD=1 — push-history গার্ড এড়ানো হলো (সচেতন সিদ্ধান্ত)।"
 fi
 
-# --- 0b. Opt-in auto-rebase on origin/main (Issue #996 P0.4) -----------------
-# বাংলা মন্তব্য: SUPREMEAI_AUTOREBASE=1 হলে push-এর আগে সর্বশেষ main-এ rebase —
-# conflict হলে fail-closed (push ব্লক)। DEFAULT OFF: Rule-7 persistent issue-
-# branches একাধিক এজেন্ট share করে; default-on হলে published history rewrite
-# (force-push) চুপচাপ হতো।
-if [ "${SUPREMEAI_AUTOREBASE:-0}" = "1" ]; then
-    echo "== 0b. OPT-IN auto-rebase on origin/main =="
-    if ! git fetch origin main; then
-        echo "BLOCKED: cannot fetch origin/main for auto-rebase (network fail-closed)." >&2
-        exit 1
-    fi
-    if ! git rebase --autostash origin/main; then
-        git rebase --abort 2>/dev/null || true
-        echo "BLOCKED: auto-rebase hit a conflict — resolve manually, then push. Nothing was pushed." >&2
-        exit 1
-    fi
+# --- 0b. Main-base freshness (warning-only pilot) ---------------------------
+# Configure SUPREMEAI_FRESHNESS_BASE_REMOTE explicitly; without it this reports
+# unknown rather than assuming origin/upstream or blocking offline pushes.
+if command -v python3 >/dev/null 2>&1; then
+    printf '%s\n' "$PUSH_REFS" | python3 scripts/ci/pr_branch_freshness.py \
+        --push-remote "$REMOTE_NAME" --push-url "$REMOTE_URL" || \
+        echo "[branch-freshness] status=unknown reason=checker_failed (push continues)"
+else
+    echo "[branch-freshness] status=unknown reason=python3_unavailable (push continues)"
 fi
+
+# No automatic fetch/rebase/merge/push/history rewrite occurs in a local hook.
 
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 if [ -x "$REPO_ROOT/.venv/Scripts/python.exe" ]; then

@@ -66,7 +66,11 @@ def test_engine_is_still_a_hotspot_not_a_free_pass():
     )
     mod = _util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    assert "gateway/service/chat_completion.py" in mod.BUDGETS, (
+    # E1 (#2081): the engine became the gateway/service/chat_completion/ package;
+    # the flat-file budget entry died and was hard-cut (Rule 12). The engine's
+    # real hotspot is now the package core slice, budgeted shrink-only at 1118 —
+    # pin THAT, not the dead flat path, or the ratchet is unenforceable.
+    assert "gateway/service/chat_completion/core.py" in mod.BUDGETS, (
         "the extracted engine has no line budget; it can grow back unimpeded"
     )
 

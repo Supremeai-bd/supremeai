@@ -158,36 +158,8 @@ def test_script_never_approves_closes_merges_or_labels():
         assert forbidden not in src, forbidden
 
 
-def test_workflow_job_is_advisory_trusted_base_and_not_required():
-    wf = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8"))
-    jobs = wf["jobs"]
-    job = jobs["ai-pr-review"]
-    # বাংলা (মালিকের নিয়ম ২০২৬-১২-১২, #2220): শুধু admin early-hold রানে, আর শুরুতেই — heavy CI-র অপেক্ষা নয়;
-    # non-admin PR-এ LLM খরচ নেই।
-    assert job["needs"] == ["resolve-execution-tier"]
-    assert job["if"].rstrip().endswith("needs.resolve-execution-tier.outputs.admin_held == 'true'")
-    assert "queue_eligible" not in job["if"]
-    tier = jobs["resolve-execution-tier"]["outputs"]
-    assert tier["admin_held"] == "${{ steps.admin-precheck.outputs.held || 'false' }}"
-    env = job["steps"][-1]["env"]
-    assert env["CI_RUN_ID"] == "${{ github.run_id }}" and env["CI_VERIFY_RESULT"] == "early"
-    assert "!cancelled()" in job["if"]
-    assert "pr_same_repo == 'true'" in job["if"] and "AI_PR_REVIEW != 'off'" in job["if"]
-    assert job["permissions"] == {"contents": "read", "pull-requests": "write", "issues": "write",
-                                  "actions": "read", "checks": "read"}
-    checkout = job["steps"][0]
-    assert checkout["with"]["ref"] == "${{ needs.resolve-execution-tier.outputs.pr_base_sha }}"
-    assert checkout["with"]["persist-credentials"] is False
-    assert all(step.get("continue-on-error") is True for step in job["steps"])
-    hold = jobs["owner-review-hold"]
-    # বাংলা: hold review-এর পরে আসে, কিন্তু review skip/ফেল হলেও hold আটকায় না (advisory থাকে)।
-    assert "ai-pr-review" in hold["needs"] and hold["if"].lstrip().startswith("!cancelled()")
-    assert "ai-pr-review" not in hold["if"]
-    for name, other in jobs.items():
-        if name in ("warning-summary", "owner-review-hold", "rank-landing-gate"):  # observer / after-review
-            continue
-        assert "ai-pr-review" not in (other.get("needs") or []), name
-
+# Bangla (queue retired, continuation of #2336): the ai-pr-review workflow job retired with
+# the PR-queue lane - the advisory review script stays a library/CLI (script tests above).
 
 def test_policy_lives_in_constitution_ssot():
     rules = yaml.safe_load((ROOT / ".github/constitution/rules.yml").read_text(encoding="utf-8"))

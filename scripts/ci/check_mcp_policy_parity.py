@@ -62,7 +62,7 @@ def _ts_dump() -> dict:
 def _load_py_tool_map() -> dict:
     """Python SSoT-এর TOOL_PROVIDER_ACTION পড় (REPO_ROOT থেকে import)।"""
     sys.path.insert(0, str(REPO_ROOT))
-    from core.mcp_policy import TOOL_PROVIDER_ACTION  # noqa: PLC0415
+    from core.mcp_runtime.mcp_policy import TOOL_PROVIDER_ACTION  # noqa: PLC0415
 
     return TOOL_PROVIDER_ACTION
 
@@ -73,7 +73,7 @@ def _python_dump(ts_cases: list[dict]) -> dict:
     harness = f"""
 import json, sys
 sys.path.insert(0, {backend_root_repr})
-from core.mcp_policy import get_policy_engine
+from core.mcp_runtime.mcp_policy import get_policy_engine
 
 cases = json.loads(sys.stdin.read())
 engine = get_policy_engine()
@@ -120,7 +120,7 @@ def main() -> int:
     ts_report = _ts_dump()
     py_harness = (
         f"import sys; sys.path.insert(0, {str(BACKEND_ROOT)!r}); "
-        "from core.mcp_policy_schema_generated import SCHEMA_HASH as h, SCHEMA_VERSION as v; "
+        "from core.mcp_runtime.mcp_policy_schema_generated import SCHEMA_HASH as h, SCHEMA_VERSION as v; "
         "print(h, v)"
     )
     result = subprocess.run([sys.executable, "-c", py_harness], capture_output=True, text=True, cwd=REPO_ROOT)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation

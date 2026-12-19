@@ -9,7 +9,7 @@
    (default OFF, fail-safe; অজানা মানও OFF);
 2. **রেজিস্ট্রি-গেট** — শুধু ``tools.agent_tools.SUPREME_TOOLS``-এর সদস্য
    চলতে পারে; অজানা টুল = সৎ ``unknown_tool`` ব্যর্থতা;
-3. **পলিসি-গেট** — ``core.mcp_policy.evaluate_tool`` (R0 → ALLOW,
+3. **পলিসি-গেট** — ``core.mcp_runtime.mcp_policy.evaluate_tool`` (R0 → ALLOW,
    R5 → REQUIRE_APPROVAL); অনুমোদন-বিহীন ঝুঁকি-টুল চলে না, সৎ
    ``policy_blocked`` অবস্থা ফেরত যায় (P-B-তে HITL-hook যুক্ত হবে)।
 
@@ -23,7 +23,7 @@ import os
 from collections.abc import Callable
 from typing import Any
 
-from core.mcp_policy import evaluate_tool
+from core.mcp_runtime.mcp_policy import evaluate_tool
 from core.monitoring.logging_config import logger
 
 #: প্রতি-টুল প্রাথমিক প্যারামিটার-নাম — deterministic fallback

@@ -12,7 +12,7 @@ from typing import Any
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException
 from pydantic import BaseModel
 
-from core.kaggle_orchestrator import KaggleOrchestrator, KaggleTaskType
+from core.routing.kaggle_orchestrator import KaggleOrchestrator, KaggleTaskType
 from core.monitoring.logging_config import logger
 from core.utils.environment import supabase_url as canonical_supabase_url
 

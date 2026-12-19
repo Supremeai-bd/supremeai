@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.mcp_policy import evaluate_tool
+from core.mcp_runtime.mcp_policy import evaluate_tool
 from core.tool_loop import _resolve_call_args, execute_tool_decision, tool_registry
 from core.tools.agent_tools import FLEET_TOOLS, SUPREME_TOOLS, governed_tools
 

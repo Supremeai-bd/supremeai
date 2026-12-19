@@ -4,6 +4,7 @@ import { env } from "../lib/env.js";
 import { getLatestDeploy, getServiceHealth, listLogs, type RenderLogsResult } from "../adapters/render/index.js";
 import { getRepositoryHead, getWorkflowRuns } from "../adapters/github/index.js";
 import { RequestContextStore, roleRank, type UserRole } from "../policy/auth.context.js";
+import { taskStepUpDenial } from "../policy/task_step_up.js";
 import { aggregateStatus, confidenceFor, fact, type EvidenceCheck, type EvidenceStatus } from "../diagnostics/evidence.js";
 import { resolveServiceTarget, resolveServiceIdentity, type AuthoritativeServiceTarget } from "../diagnostics/service_manifest.js";
 import { redactSensitiveData } from "../diagnostics/redaction.js";
@@ -40,9 +41,11 @@ interface ServiceTarget extends AuthoritativeServiceTarget {}
 function assertDiagnosticAccess(toolName: string, minRole: UserRole): string | null {
   const store = RequestContextStore.get();
   if (!store) return `Forbidden: tool '${toolName}' requires an authenticated request context (default-deny).`;
-  return roleRank(store.role) >= roleRank(minRole)
-    ? null
-    : `Forbidden: tool '${toolName}' requires ${minRole} role or higher (current role: '${store.role}').`;
+  if (roleRank(store.role) < roleRank(minRole)) {
+    return `Forbidden: tool '${toolName}' requires ${minRole} role or higher (current role: '${store.role}').`;
+  }
+  // বাংলা (owner directive 2026-12-15): admin-tier কাজে task-wise ২য় যাচাই।
+  return taskStepUpDenial({ toolName, minRole, role: store.role, clientId: store.clientId });
 }
 
 function resolveTarget(service: string): ServiceTarget | null {

@@ -73,14 +73,14 @@ class TestIntentRouter:
 
     def test_intent_router_initialization(self):
         """Test that IntentRouter initializes."""
-        from core.intent_router import IntentRouter
+        from core.routing.intent_router import IntentRouter
 
         router = IntentRouter()
         assert router is not None
 
     def test_route_code_generation_intent(self):
         """Test routing for code generation prompts."""
-        from core.intent_router import IntentRouter
+        from core.routing.intent_router import IntentRouter
 
         router = IntentRouter()
 
@@ -90,7 +90,7 @@ class TestIntentRouter:
 
     def test_route_bangla_code_intent(self):
         """Test routing for Bangla code generation."""
-        from core.intent_router import IntentRouter
+        from core.routing.intent_router import IntentRouter
 
         router = IntentRouter()
 
@@ -100,7 +100,7 @@ class TestIntentRouter:
 
     def test_extract_operations(self):
         """Test operation extraction from text."""
-        from core.intent_router import IntentRouter
+        from core.routing.intent_router import IntentRouter
 
         router = IntentRouter()
 
@@ -110,7 +110,7 @@ class TestIntentRouter:
 
     def test_extract_setting_changes(self):
         """Test setting change extraction."""
-        from core.intent_router import IntentRouter
+        from core.routing.intent_router import IntentRouter
 
         router = IntentRouter()
 
@@ -126,7 +126,7 @@ class TestPromptAction:
 
     def test_prompt_action_creation(self):
         """Test creating PromptAction."""
-        from core.intent_router import PromptAction
+        from core.routing.intent_router import PromptAction
 
         action = PromptAction(
             action_type="test", target_module="test_module", payload={"key": "value"}
@@ -138,7 +138,7 @@ class TestPromptAction:
 
     def test_prompt_action_defaults(self):
         """Test PromptAction default values."""
-        from core.intent_router import PromptAction
+        from core.routing.intent_router import PromptAction
 
         action = PromptAction(action_type="test")
 

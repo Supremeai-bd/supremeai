@@ -57,7 +57,7 @@ from core.presence_registry import (
     PresenceRegistry,
     get_presence_registry,
 )
-from core.task_router import ClaimedTask, TaskRouter, get_task_router
+from core.routing.task_router import ClaimedTask, TaskRouter, get_task_router
 
 router = APIRouter(
     prefix="/api/v1/nodes",

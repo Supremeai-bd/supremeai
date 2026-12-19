@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from core.upload_validator import MAX_UPLOAD_BYTES, validate_upload
+from core.security.upload_validator import MAX_UPLOAD_BYTES, validate_upload
 
 
 class FakeFile:

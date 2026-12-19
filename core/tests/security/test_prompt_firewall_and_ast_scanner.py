@@ -515,7 +515,10 @@ class TestHoneypotTrapIPBlock:
         """RulesMutator মক করি — কোনো রিয়েল Redis কল নয়।"""
         fake = MagicMock()
         fake.is_ip_blocked.return_value = False
-        monkeypatch.setattr("core.rules_mutator.RulesMutator", MagicMock(return_value=fake))
+        # Patch the canonical target used by HoneypotMiddleware (core.rules_mutator is a shim).
+        monkeypatch.setattr(
+            "core.security.ip_blocklist_manager.RulesMutator", MagicMock(return_value=fake)
+        )
         return fake
 
     @pytest.fixture

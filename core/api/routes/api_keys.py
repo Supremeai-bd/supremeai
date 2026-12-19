@@ -55,7 +55,9 @@ class UpdateAPIKeyRequest(BaseModel):
 
 
 class RotateAPIKeyRequest(BaseModel):
-    old_key: str = Field(..., min_length=1)
+    # Keep the public JSON field `old_key` stable while naming the internal value
+    # as an API token (not a password) for security analysis and call-site clarity.
+    current_api_key: str = Field(..., min_length=1, alias="old_key")
     grace_period_hours: int = Field(default=24, ge=0, le=168)
 
 
@@ -137,7 +139,7 @@ async def create_key(req: CreateAPIKeyRequest, request: Request):
 async def list_user_keys(request: Request, limit: int = 50, offset: int = 0):
     owner = _get_current_user(request)
     keys = await get_api_keys_by_user(owner)
-    return {"keys": keys[:limit], "total": len(keys)}
+    return {"keys": keys[offset : offset + limit], "total": len(keys)}
 
 
 @router.get("/all")
@@ -190,7 +192,7 @@ async def rotate_key(key_id: int, req: RotateAPIKeyRequest, request: Request):
     if not rec or rec["user_id"] != owner:
         raise HTTPException(status_code=404, detail="API key not found")
 
-    if not verify_api_key(req.old_key, rec["key_hash"]):
+    if not verify_api_key(req.current_api_key, rec["key_hash"]):
         await record_api_key_event(
             key_id,
             "rotate_failed",
@@ -325,13 +327,18 @@ async def revoke_api_key(key_id: int | str, request: Request):
 
 async def rotate_api_key(
     key_id: int | str,
-    request: Request,
+    request: Request | None,
     new_key_masked: str = "",
     new_key_prefix: str = "",
+    *,
+    old_key: str | None = None,
+    grace_period_hours: int = 24,
 ):
     kid = int(key_id) if isinstance(key_id, int | str) and str(key_id).isdigit() else key_id
     if request is not None and isinstance(kid, int):
-        req = RotateAPIKeyRequest(old_key="")
+        if not old_key:
+            raise HTTPException(status_code=400, detail="Old key verification required")
+        req = RotateAPIKeyRequest(old_key=old_key, grace_period_hours=grace_period_hours)
         return await rotate_key(kid, req, request)
     return await db_rotate_api_key(
         key_id=kid if isinstance(kid, int) else 0,

@@ -51,15 +51,15 @@ from pydantic import BaseModel, Field  # noqa: F401  (module-attr parity)
 
 from core.api.deps import get_current_tenant, get_current_user_token  # noqa: F401  (module-attr parity)
 from core.api.routes.admin_dashboard import require_admin_token  # noqa: F401  (module-attr parity)
-from core.browser_compat_store import browser_compat_store  # noqa: F401  (module-attr parity)
-from core.browser_session_catalog import (  # noqa: F401  (module-attr parity)
+from core.tools.browser.compat_store import browser_compat_store  # noqa: F401  (module-attr parity)
+from core.tools.browser.session_catalog import (  # noqa: F401  (module-attr parity)
     SavedBrowserSession,
     browser_session_catalog,
 )
-from core.browser_session_manager import session_manager  # noqa: F401  (module-attr parity)
+from core.tools.browser.session_manager import session_manager  # noqa: F401  (module-attr parity)
 from core.cache.redis_manager import MultiLevelCache  # noqa: F401  (module-attr parity)
 from core.config import settings  # noqa: F401  (module-attr parity with pre-split module)
-from core.effective_policy import get_effective_policy, policy_store  # noqa: F401  (parity)
+from core.policy.effective_policy import get_effective_policy, policy_store  # noqa: F401  (parity)
 from core.errors.error_bus import with_error_bus  # noqa: F401  (module-attr parity)
 from core.kernel.audit_logger import AuditLogger  # noqa: F401  (module-attr parity)
 from core.monitoring.logging_config import logger  # noqa: F401  (module-attr parity)
@@ -84,7 +84,7 @@ from core.neon_repository import (  # noqa: F401  (module-attr parity)
 from core.security.secure_credential_store import (  # noqa: F401  (module-attr parity)
     SecureCredentialStore,
 )
-from core.task_policy import evaluate_goal  # noqa: F401  (module-attr parity)
+from core.policy.task_policy import evaluate_goal  # noqa: F401  (module-attr parity)
 from core.tools.ai_agents.browser_agent import BrowseRequest  # noqa: F401  (module-attr parity)
 
 router = APIRouter(

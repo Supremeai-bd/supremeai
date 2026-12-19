@@ -173,12 +173,5 @@ def test_main_uses_live_labels(monkeypatch):
     assert seen["labels"] == {"queue:rank-1"}
 
 
-def test_restore_job_sees_every_recoverable_job():
-    import yaml
-    from pathlib import Path
-
-    wf = yaml.safe_load((Path(__file__).resolve().parents[2] / ".github/workflows/unified-pipeline.yml").read_text())
-    needs = set(wf["jobs"]["recovery-restore-rank"]["needs"])
-    assert {key for _marker, key in pr_recovery_gate.JOB_NAME_MAP} <= needs
-    gate_env = next(s for s in wf["jobs"]["resolve-execution-tier"]["steps"] if s.get("id") == "recovery-gate")["env"]
-    assert "PR_NUMBER" in gate_env
+# Bangla (queue retired): the recovery-restore-rank job and recovery-gate step retired with
+# the PR-queue lane - failed-job-first recovery is now simply a new push (ci-pr.yml).

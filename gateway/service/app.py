@@ -120,6 +120,7 @@ try:
         delete_conversation,
         get_conversation,
         get_user_by_email,
+        get_user_by_id,
         list_conversations,
         save_conversation,
         save_guest_token,
@@ -134,6 +135,7 @@ except ImportError:
             delete_conversation,
             get_conversation,
             get_user_by_email,
+            get_user_by_id,
             list_conversations,
             save_conversation,
             save_guest_token,
@@ -146,6 +148,7 @@ except ImportError:
         delete_conversation = None  # type: ignore[assignment]
         get_conversation = None  # type: ignore[assignment]
         get_user_by_email = None  # type: ignore[assignment]
+        get_user_by_id = None  # type: ignore[assignment]
         list_conversations = None  # type: ignore[assignment]
         save_conversation = None  # type: ignore[assignment]
         save_guest_token = None  # type: ignore[assignment]
@@ -380,8 +383,14 @@ async def hydrate_vault_secrets() -> int:
 
 
 async def _on_startup():
+    from . import memory_store as _memory_store
+    from . import storage as _storage
     from .free_model_discovery import discovery_loop
     from .web_engine_health import web_engine_health_loop
+
+    # Schema creation is lazy (no import-time DB I/O); initialise explicitly here.
+    _storage.init_db()
+    _memory_store.init_db()
 
     await hydrate_vault_secrets()
     # One catalog refresh loop; do not send periodic or per-error inference probes.
@@ -447,9 +456,26 @@ _studio_preview = os.getenv("STUDIO_FRONTEND_URL", "").strip()
 if _studio_preview and _studio_preview not in _default_cors:
     _default_cors.append(_studio_preview)
 
-_cors_env = os.getenv("CORS_ORIGINS", "").strip()
-if _cors_env:
-    allowed_origins = list(dict.fromkeys([o.strip() for o in _cors_env.split(",") if o.strip()] + _default_cors))
+def _parse_cors_origins(raw: str) -> list[str]:
+    """Parse CORS_ORIGINS as a JSON array of origins or a comma-separated list."""
+    raw = (raw or "").strip()
+    if not raw:
+        return []
+    if raw.startswith("["):
+        try:
+            parsed = json.loads(raw)
+        except ValueError as exc:
+            logger.warning("Ignoring invalid CORS_ORIGINS JSON (%s)", type(exc).__name__)
+            return []
+        if isinstance(parsed, list):
+            return [str(item).strip() for item in parsed if isinstance(item, str) and str(item).strip()]
+        return []
+    return [o.strip() for o in raw.split(",") if o.strip()]
+
+
+_cors_env = os.getenv("CORS_ORIGINS", "")
+if _cors_env.strip():
+    allowed_origins = list(dict.fromkeys(_parse_cors_origins(_cors_env) + _default_cors))
 else:
     allowed_origins = _default_cors
 
@@ -558,10 +584,14 @@ async def _gateway_metrics_middleware(request: Request, call_next):
 
 @app.get("/metrics")
 async def _prometheus_metrics(request: Request):
-    """Expose Prometheus metrics for scraping (optional METRICS_SCRAPE_TOKEN guard)."""
+    """Expose Prometheus metrics for scraping (optional METRICS_SCRAPE_TOKEN guard).
+
+    The scrape token is accepted ONLY via the ``x-metrics-token`` header —
+    credentials in URLs leak into access logs and browser history.
+    """
     expected = (os.getenv("METRICS_SCRAPE_TOKEN") or "").strip()
     if expected:
-        supplied = (request.headers.get("x-metrics-token") or request.query_params.get("token") or "").strip()
+        supplied = (request.headers.get("x-metrics-token") or "").strip()
         if supplied != expected:
             return Response(status_code=403, content="forbidden")
     body, ctype = _render_gateway_metrics()
@@ -1199,333 +1229,16 @@ def _env_admin_emails() -> set[str]:
     return emails
 
 
-@app.post("/api/v1/auth/login")
-@app.post("/api/auth/login")
-@app.post("/auth/login")
-async def studio_auth_login(request: Request):
-    """
-    Studio Admin/User Authentication Endpoint.
-    Authenticates admin or provisioned users and returns a stateless signed session token.
-    Supports both JSON and form data, and both email and username payload fields.
-    """
-    try:
-        body = await request.json()
-    except Exception:
-        try:
-            form = await request.form()
-            body = dict(form)
-        except Exception:
-            raise HTTPException(status_code=400, detail="Invalid JSON payload")
-    if not isinstance(body, dict): raise HTTPException(status_code=400, detail="Invalid request body")
-
-    email = str(body.get("email") or body.get("username") or "").strip().lower()
-    password = str(body.get("password", "")).strip()
-
-    # Fail-closed: there is deliberately NO default admin email in source. If
-    # SUPREMEAI_ADMIN_LOGIN_EMAIL is not configured, the admin-password path is
-    # disabled entirely (registered users may still authenticate below).
-    admin_email = os.getenv("SUPREMEAI_ADMIN_LOGIN_EMAIL", "").strip().lower() or None
-    # Support both plaintext (SUPREMEAI_ADMIN_PASSWORD) and bcrypt hash
-    # (SUPREMEAI_ADMIN_PASSWORD_HASH) env vars, mirroring gateway.service.admin_auth.
-    try:
-        from service.admin_auth import _verify_password
-    except Exception:  # noqa: BLE001
-        try:
-            from gateway.service.admin_auth import _verify_password
-        except Exception:  # noqa: BLE001
-            def _verify_password(pw: str) -> bool:  # type: ignore[misc]
-                import hmac
-                import os
-                env_pass = os.getenv("SUPREMEAI_ADMIN_PASSWORD", "").strip()
-                return bool(env_pass) and hmac.compare_digest(pw, env_pass)
-
-    authorized_admin_emails = _env_admin_emails()
-
-    # FIX(auth 2026-10-24): fail-closed credential check. Previously ANY email with
-    # ANY password of >=6 chars produced a session, and the admin password had a
-    # hardcoded "admin123" fallback. Both bypasses removed: only the configured
-    # admin email + exact env password/hash match is accepted.
-    # Registered user accounts authenticate against the durable users table.
-    is_env_admin_match = bool(admin_email and email == admin_email and _verify_password(password))
-    is_whitelisted_admin = bool(email in authorized_admin_emails and _verify_password(password))
-
-    if is_env_admin_match or is_whitelisted_admin:
-        # Generate stateless signed API token (fail-closed: no unsigned fallback).
-        token = _issue_signed_token(client_name="studio-admin", quota="unlimited")
-
-        user_id = "usr-admin-primary"
-        role = "admin"
-        perms = ["admin", "read", "write", "execute", "vault", "planner"]
-        name = "SupremeAI Admin"
-
-        return {
-            "token": token,
-            "access_token": token,
-            "token_type": "bearer",
-            "user_id": user_id,
-            "role": role,
-            "permissions": perms,
-            "user": {
-                "id": user_id,
-                "email": email or admin_email or "",
-                "name": name,
-                "role": role,
-            },
-        }
-
-    # Registered user login (durable users table, salted password hash).
-    if verify_user_password is not None:
-        try:
-            user = verify_user_password(email, password)
-        except Exception:  # noqa: BLE001 - storage failure must not leak internals
-            user = None
-        if user:
-            # বাংলা মন্তব্য: যদি রেজিস্টার্ড ইউজারের ইমেইল অনুমোদিত অ্যাডমিন তালিকায় থাকে বা তার রোল অ্যাডমিন হয়
-            is_admin_user = (email in authorized_admin_emails) or (user.get("role") == "admin")
-            client_name = "studio-admin" if is_admin_user else f"usr-{user['user_id']}"
-            quota = "unlimited" if is_admin_user else "standard"
-            role = "admin" if is_admin_user else user.get("role", "user")
-            perms = ["admin", "read", "write", "execute", "vault", "planner"] if is_admin_user else ["read", "write"]
-
-            # Fail-closed: a keygen failure is an error response, not a session.
-            token = _issue_signed_token(client_name=client_name, quota=quota)
-            return {
-                "token": token,
-                "access_token": token,
-                "token_type": "bearer",
-                "user_id": user["user_id"] if not is_admin_user else "usr-admin-primary",
-                "role": role,
-                "permissions": perms,
-                "user": {
-                    "id": user["user_id"] if not is_admin_user else "usr-admin-primary",
-                    "email": user.get("email", email),
-                    "name": user.get("name", "") or ("SupremeAI Admin" if is_admin_user else ""),
-                    "role": role,
-                },
-            }
-
-    # বাংলা মন্তব্য: Supabase Auth federated verification fallback — যদি কোনো ইউজার Supabase-এ রেজিস্টার্ড থাকে
-    # (যেমন প্রজেক্ট অ্যাডমিন বা পাবলিক ইউজার), তবে Supabase GoTrue যাচাই করে সঠিক টোকেন দেওয়া হবে।
-    try:
-        from core.database.supabase_client import db as _supa_db
-    except ImportError:
-        try:
-            from database.supabase_client import db as _supa_db
-        except ImportError:
-            _supa_db = None
-
-    if _supa_db and _supa_db.client:
-        try:
-            res = await asyncio.to_thread(
-                _supa_db.client.auth.sign_in_with_password,
-                {"email": email, "password": password},
-            )
-            if res and res.user:
-                supa_uid = str(res.user.id)
-                user_meta_role = (
-                    res.user.app_metadata.get("role")
-                    if hasattr(res.user, "app_metadata") and isinstance(res.user.app_metadata, dict)
-                    else None
-                )
-                is_admin = (email in authorized_admin_emails) or (email == admin_email) or (user_meta_role == "admin")
-                role = "admin" if is_admin else (user_meta_role or "user")
-                perms = ["admin", "read", "write", "execute", "vault", "planner"] if is_admin else ["read", "write"]
-                name = (
-                    (res.user.user_metadata.get("full_name") or res.user.user_metadata.get("name"))
-                    if hasattr(res.user, "user_metadata") and isinstance(res.user.user_metadata, dict)
-                    else None
-                ) or (email.split("@")[0].capitalize() if "@" in email else "User")
-                client_name = "studio-admin" if is_admin else f"usr-{supa_uid}"
-                quota = "unlimited" if is_admin else "standard"
-                token = _issue_signed_token(client_name=client_name, quota=quota)
-                return {
-                    "token": token,
-                    "access_token": token,
-                    "token_type": "bearer",
-                    "user_id": "usr-admin-primary" if is_admin else supa_uid,
-                    "role": role,
-                    "permissions": perms,
-                    "user": {
-                        "id": "usr-admin-primary" if is_admin else supa_uid,
-                        "email": email,
-                        "name": name,
-                        "role": role,
-                    },
-                }
-        except Exception as supa_err:
-            logger.warning(f"Supabase login fallback check for {email}: {supa_err}")
-
-    raise HTTPException(status_code=401, detail="Invalid email or password")
-
-
-@app.post("/api/v1/auth/register")
-@app.post("/api/auth/register")
-@app.post("/auth/register")
-async def studio_auth_register(request: Request):
-    """
-    Studio User Registration Endpoint.
-
-    Persisted registration: the user record is written to the durable users
-    table (unique email, salted password hash, stable UUID user_id). Tokens are
-    signed by service.keygen and bound to the persisted user. Duplicate emails
-    are rejected; no in-memory / time-derived identity is used.
-    """
-    try:
-        body = await request.json()
-    except Exception:
-        try:
-            form = await request.form()
-            body = dict(form)
-        except Exception:
-            raise HTTPException(status_code=400, detail="Invalid JSON payload")
-    if not isinstance(body, dict): raise HTTPException(status_code=400, detail="Invalid request body")
-
-    email = str(body.get("email") or body.get("username") or "").strip().lower()
-    password = str(body.get("password", "")).strip()
-    name = str(body.get("name", "")).strip() or (email.split("@")[0].capitalize() if "@" in email else "User")
-
-    if not email or "@" not in email:
-        raise HTTPException(status_code=400, detail="Valid email address is required")
-    if len(password) < 6:
-        raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
-
-    # Rate-limit registration attempts per IP to curb email enumeration / abuse.
-    allowed, retry_after = _guest_rate_limit(request)
-    if not allowed:
-        raise HTTPException(
-            status_code=429,
-            detail=f"Registration rate limit exceeded. Retry after {int(retry_after)}s.",
-            headers={"Retry-After": str(int(retry_after) + 1)},
-        )
-
-    # Fail-closed preflight: never persist an account we cannot hand a signed
-    # token to. Without this, a keygen outage would answer 503 *after* the user
-    # row is written, and the caller's retry would be rejected as a duplicate.
-    try:
-        get_signing_secret()
-    except Exception as exc:  # keygen misconfiguration is surfaced as 503, never swallowed
-        logger.error("[register] keygen unavailable: %s", type(exc).__name__)
-        raise HTTPException(
-            status_code=503, detail="Token issuance is temporarily unavailable"
-        ) from exc
-
-    try:
-        record = create_user(email=email, password=password, name=name, role="user")
-    except ValueError as exc:
-        # বাংলা মন্তব্য: whitelist-বহির্ভূত বার্তা লগে যাবে, body-তে ফিক্সড fallback (issue #1840)।
-        raise HTTPException(
-            status_code=409,
-            detail=_contract_detail(exc, _REGISTER_CONFLICT_ALLOWED, "Registration could not be completed"),
-        ) from exc
-    except Exception as exc:  # noqa: BLE001 - storage failure must not leak internals
-        logger.warning("[register] persistence failed for %s: %s", email, type(exc).__name__)
-        raise HTTPException(status_code=503, detail="Registration is temporarily unavailable")
-
-    # Fail-closed: never return a registration payload whose token cannot be
-    # verified. The persisted account itself stays valid and usable once the
-    # signing secret is restored.
-    token = _issue_signed_token(client_name=f"usr-{record['user_id']}", quota="standard")
-
-    return {
-        "token": token,
-        "access_token": token,
-        "token_type": "bearer",
-        "user_id": record["user_id"],
-        "role": record["role"],
-        "permissions": ["read", "write"],
-        "user": {
-            "id": record["user_id"],
-            "email": record["email"],
-            "name": record["name"],
-            "role": record["role"],
-        },
-    }
-
-
-@app.get("/api/v1/auth/me")
-@app.get("/v1/auth/me")
-async def studio_auth_me(request: Request):
-    """Validates session and returns current user profile."""
-    auth_header = request.headers.get("authorization", "")
-    token = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else None
-
-    # FIX(auth 2026-10-24): previously returned an admin profile unconditionally,
-    # ignoring the bearer token entirely. The token must now verify: first as a
-    # keygen-issued HMAC key (service.keygen.verify_key checks prefix+signature
-    # statelessly), else as a signed admin JWT (gateway.service.admin_auth).
-    # Fail-closed 401 otherwise.
-    if not token:
-        raise HTTPException(status_code=401, detail="Missing bearer token")
-
-    try:
-        meta = verify_key(token)
-    except Exception:
-        meta = None
-    if meta:
-        client = str(meta.get("client") or "user")
-        quota = str(meta.get("quota") or "")
-        authorized_admin_emails = _env_admin_emails()
-
-        is_admin_session = (
-            client in {"studio-admin", "admin", "usr-admin-primary"}
-            or quota == "unlimited"
-            or client.lower() in authorized_admin_emails
-        )
-        if is_admin_session:
-            admin_email = os.getenv("SUPREMEAI_ADMIN_LOGIN_EMAIL", "").strip().lower() or next(iter(sorted(authorized_admin_emails)), "")
-            return {
-                "authenticated": True,
-                "user_id": "usr-admin-primary",
-                "email": admin_email,
-                "name": "SupremeAI Admin",
-                "role": "admin",
-                "permissions": ["admin", "read", "write", "execute", "vault", "planner"],
-            }
-        user_id = client if client.startswith("usr-") else f"usr-{client}"
-        raw_id = client.removeprefix("usr-")
-        user_email = ""
-        user_name = raw_id.capitalize() or "User"
-        return {
-            "authenticated": True,
-            "user_id": user_id,
-            "email": user_email,
-            "name": user_name,
-            "role": "user",
-            "permissions": ["read", "write"],
-        }
-
-    try:
-        try:
-            from gateway.service.admin_auth import verify_admin_jwt
-        except Exception:  # pragma: no cover - root-layout import fallback
-            from service.admin_auth import verify_admin_jwt
-        jwt_payload = verify_admin_jwt(token)
-    except HTTPException:
-        raise HTTPException(status_code=401, detail="Invalid or expired session token")
-    except Exception:
-        raise HTTPException(status_code=401, detail="Invalid or expired session token")
-
-    role = str(jwt_payload.get("role") or "user")
-    jwt_email = str(jwt_payload.get("email") or "")
-    return {
-        "authenticated": True,
-        "user_id": str(jwt_payload.get("uid") or jwt_payload.get("sub") or "usr-admin-primary"),
-        "email": jwt_email,
-        "name": "SupremeAI Admin" if role == "admin" else (jwt_email.split("@")[0].capitalize() or "User"),
-        "role": role,
-        "permissions": ["admin", "read", "write", "execute", "vault", "planner"] if role == "admin" else ["read", "write"],
-    }
-
-
-@app.post("/api/v1/auth/logout")
-@app.post("/v1/auth/logout")
-@app.post("/api/auth/logout")
-@app.post("/auth/logout")
-async def studio_auth_logout(response: Response):
-    """Stateless logout: the client discards the bearer token; the server
-    acknowledges and clears any trusted-browser cookie."""
-    response.delete_cookie("supreme_admin_trusted_browser", path="/")
-    return {"status": "ok", "message": "Logged out. Discard the bearer token client-side."}
+# ── Studio auth routes (/auth/login, /auth/register, /auth/me, /auth/logout):
+# moved to .auth_routes (registered here, route order unchanged).
+from .auth_routes import router as _auth_routes_router  # noqa: E402
+from .auth_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
+    studio_auth_login,
+    studio_auth_logout,
+    studio_auth_me,
+    studio_auth_register,
+)
+app.include_router(_auth_routes_router)
 
 
 @app.get("/api/health-aggregation")

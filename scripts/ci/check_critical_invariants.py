@@ -61,7 +61,7 @@ INVARIANTS: list[tuple[str, list[str], str]] = [
     ),
     # ── Fail-closed readiness / schema gate (issue #478) ──────────────────
     (
-        "core/db_schema_gate.py",
+        "core/database/db_schema_gate.py",
         ["automation_executions", "ai_memory", "task_checkpoints"],
         "Production readiness schema gate — required-table registry",
     ),

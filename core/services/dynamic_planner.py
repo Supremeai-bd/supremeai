@@ -123,7 +123,7 @@ class DynamicPlanningEngine:
         repo_map_text: str | None = None
         if intent.domain == ExpertType.CODER.value:
             try:
-                from core.code_indexer import CodeIndexer
+                from core.knowledge.code_indexer import CodeIndexer
 
                 repo_map_text = CodeIndexer.get_instance(
                     root_dir=str(Path(__file__).resolve().parents[2])

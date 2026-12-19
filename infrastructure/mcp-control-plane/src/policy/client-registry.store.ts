@@ -609,10 +609,11 @@ function recordToRow(record: PersistedClientRecord): Record<string, unknown> {
 
 export function createClientRegistryStore(filePath?: string): ClientRegistryStore {
   if (filePath) return new JsonFileClientRegistryStore(filePath);
-  // বাংলা মন্তব্য (#1135 ফেজ P1): DB SSOT-পথ explicit opt-in — নীরব migration নয়।
-  // default আগের মতোই upstash-chain; `MCP_CLIENT_REGISTRY_BACKEND=supabase` দিলে
-  // mcp_clients টেবিল authoritative (কনফিগ না থাকলে loadAsync সৎ fail-closed)।
-  const backend = (process.env.MCP_CLIENT_REGISTRY_BACKEND || "upstash").toLowerCase();
+  // বাংলা মন্তব্য (owner directive 2026-12-15, SSOT): **database = একমাত্র
+  // authentication source** — তাই default backend এখন `supabase`
+  // (`public.mcp_clients` টেবিল)। `MCP_CLIENT_REGISTRY_BACKEND=upstash` দিলে
+  // legacy chain-এ নামা যায়; কনফিগ না থাকলে loadAsync সৎ fail-closed।
+  const backend = (process.env.MCP_CLIENT_REGISTRY_BACKEND || "supabase").toLowerCase();
   if (backend === "supabase") return new SupabaseClientRegistryStore();
   return new UpstashClientRegistryStore();
 }

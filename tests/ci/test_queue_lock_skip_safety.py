@@ -32,12 +32,9 @@ LOCK_JOBS = list(_lock_jobs())
 def test_every_known_queue_writer_still_takes_the_lock():
     names = {name for name, _, _ in LOCK_JOBS}
     nightly = {p.name for p in nightly_files()}
+    # বাংলা (simplification ২০২৬-১৬-১২): অবসর — pr-queue-events/controller.yml মুছে গেছে; PR CI এখন ci-pr.yml।
     assert {
-        "_ci-queue-ops.yml:auto-update-open-prs",  # বাংলা: unified-pipeline.yml → ci-queue-ops (একই রান)
-        # বাংলা (approval-loss fix): hold-release per-PR group-এ; queue লেখা (wake/rank) এই job-এ, lock-এর ভেতরে।
-        "pr-queue-controller.yml:queue-sync-after-approval",
-        "pr-queue-controller.yml:wake-rank1-if-skipped",
-        "pr-queue-events.yml:wake-rank1-on-labeled",
+        "_nightly-registries.yml:pr-queue-rank-sync",  # Bangla (queue retired): the single remaining queue writer (nightly reconcile)
     } <= names
     assert any(n.split(":")[0] in nightly and n.endswith(":pr-queue-rank-sync") for n in names)
 

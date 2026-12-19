@@ -300,7 +300,7 @@ async def get_swarm_graph(user: dict = Depends(get_current_user_token)):
     prototype graph ("Code-Optimizer teaches FastAPI Refactor") was pure
     simulation feeding the Swarm Map UI.
     """
-    from core.agent_supervisor import agent_supervisor
+    from core.agents.runtime.agent_supervisor import agent_supervisor
 
     health = agent_supervisor.get_health() or {}
     nodes = [

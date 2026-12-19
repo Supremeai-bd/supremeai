@@ -23,29 +23,39 @@ LIMIT_FIELDS: tuple[str, ...] = (
     "requests_per_minute",
     "max_tokens_per_day",
     "max_concurrent_sessions",
+    # বাংলা মন্তব্য (#2292/#2374 seat-entitlement truth): আসনসীমাও DB
+    # override-যোগ্য এবং validated (non-negative int) — ভুল মান নিষিদ্ধ,
+    # না থাকলে code limit-এ fail-closed।
+    "max_seats",
 )
 
 # Tier limits (match frontend TIER_LIMITS) — moved verbatim from tenant_admin.TIER_DEFAULTS.
+# বাংলা মন্তব্য (#2292/#2374): max_seats = canonical team seat cap (owner সহ);
+# edge userTeam resolver এখানের মানের সাথে parity যাচাই করে (design §12.2)।
 CODE_TIER_LIMITS: dict[str, dict[str, int]] = {
     "free": {
         "requests_per_minute": 20,
         "max_tokens_per_day": 50_000,
         "max_concurrent_sessions": 2,
+        "max_seats": 1,
     },
     "starter": {
         "requests_per_minute": 60,
         "max_tokens_per_day": 200_000,
         "max_concurrent_sessions": 5,
+        "max_seats": 1,
     },
     "pro": {
         "requests_per_minute": 200,
         "max_tokens_per_day": 1_000_000,
         "max_concurrent_sessions": 20,
+        "max_seats": 10,
     },
     "enterprise": {
         "requests_per_minute": 999,
         "max_tokens_per_day": 9_999_999,
         "max_concurrent_sessions": 100,
+        "max_seats": 50,
     },
 }
 
@@ -136,3 +146,17 @@ def get_plan(plan_id: str) -> dict[str, Any]:
 def get_plan_rpm(plan_id: str) -> int:
     """Return requests-per-minute limit for the given plan."""
     return int(get_plan(plan_id)["rpm"])
+
+
+def max_seats_for(plan_id: str | None) -> int:
+    """Canonical team seat cap for a plan (#2292/#2374 seat-entitlement truth).
+
+    বাংলা মন্তব্য: unknown/missing/invalid plan → Free safe-fail (1 seat,
+    owner সহ); Pro fallback নিষিদ্ধ (design §6.2/§12.2)। admin/enterprise
+    মানও এখান থেকেই আসে — কোথাও হার্ডকোড নয়।
+    """
+    key = plan_id.strip().lower() if isinstance(plan_id, str) else ""
+    value = all_plans().get(key, {}).get("max_seats")
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        return int(CODE_TIER_LIMITS["free"]["max_seats"])
+    return value

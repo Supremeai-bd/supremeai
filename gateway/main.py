@@ -750,7 +750,8 @@ def create_app(
         import os
         expected = (os.getenv("METRICS_SCRAPE_TOKEN") or "").strip()
         if expected:
-            supplied = (request.headers.get("x-metrics-token") or request.query_params.get("token") or "").strip()
+            # Header-only token: URL query credentials leak into access logs.
+            supplied = (request.headers.get("x-metrics-token") or "").strip()
             if supplied != expected:
                 return Response(status_code=403, content="forbidden")
         body, ctype = render_metrics()

@@ -10,7 +10,7 @@ from typing import Any
 
 from core.config import settings
 from core.degraded_mode import InMemoryRing, sqlite_fallback_allowed
-from core.embeddings import hash_vectorize as _canonical_hash_vectorize
+from core.knowledge.embeddings import hash_vectorize as _canonical_hash_vectorize
 from core.monitoring.logging_config import logger
 from core.persistence import pooled_pg
 from core.state_store import durable_state
@@ -270,7 +270,7 @@ class CascadeMemoryService:
             conn.commit()
 
     def _embed(self, text: str) -> list[float]:
-        from core.embeddings import _PG_DIM, embed_for_pgvector
+        from core.knowledge.embeddings import _PG_DIM, embed_for_pgvector
 
         try:
             # বাংলা: embed_for_pgvector সিঙ্ক্রোনাস — তবে এটি লোকাল-ফার্স্ট (384-dim)
@@ -872,7 +872,7 @@ def get_embedding(text: str) -> list[float]:
     1536-d hash fallback either got rejected by the column or silently
     poisoned the dimension contract.
     """
-    from core.embeddings import embed_for_pgvector
+    from core.knowledge.embeddings import embed_for_pgvector
 
     try:
         embedding = embed_for_pgvector(text, pg_dim=384)

@@ -204,7 +204,7 @@ class MentionTests(unittest.TestCase):
 
 class GovernedSurfaceTests(unittest.TestCase):
     def test_policy_is_allow_r1(self):
-        from core.mcp_policy import evaluate_tool
+        from core.mcp_runtime.mcp_policy import evaluate_tool
 
         self.assertEqual(evaluate_tool("contacts_resolve"), ("ALLOW", "R1"))
 
