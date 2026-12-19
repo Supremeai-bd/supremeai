@@ -397,7 +397,7 @@ def test_gates_all_need_the_preflight_tier():
     jobs = unified_jobs()
     for job in ("codeql", "edge-gateway-gate", "syntax-and-governance-gate"):
         assert "resolve-execution-tier" in jobs[job]["needs"]
-    for job in ("render-heavy-gate", "render-heavy-gate-render-ci", "render-heavy-gate-fallback", "render-heavy-gate-emergency"):
+    for job in ("render-heavy-gate", "render-heavy-gate-fallback", "render-heavy-gate-emergency"):
         assert "resolve-execution-tier" in jobs[job]["needs"]
 
 def test_queue_persistence_does_not_check_step_env_before_it_exists():

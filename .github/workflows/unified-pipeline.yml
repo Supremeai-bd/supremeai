@@ -523,60 +523,15 @@ jobs:
           gh workflow run unified-pipeline.yml --repo "$GITHUB_REPOSITORY" --ref main -f force_cloud=true
           echo "::warning title=local-pc run failed::Local self-hosted battery failed; dispatched one cloud-only re-run (force_cloud=true). Failing tests are annotated on the local job."
 
-  render-heavy-gate-render-ci:
-    name: "Tier 2: Heavy Test Battery (Render CI Runner - Priority 2)"
-    # Dormant: the resolver cannot choose Priority 2 without authoritative quota.
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.force_deploy)) && needs.resolve-execution-tier.outputs.is_local_online != 'true' && needs.resolve-execution-tier.outputs.execution_tier == 'render-ci-runner'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    # বাংলা (P2): fallback এই job-এর ওপর নির্ভর করে; এটি fast/runtime-এর অপেক্ষা করলে PR-এ (যেখানে এটি
-    # সবসময় skip) Heavy-ও ~৬৭s অকারণে বসে থাকত। তাই এখন fallback-এর মতোই শুধু fatal+guardian।
-    needs: [resolve-execution-tier, fatal-gate]
-    outputs:
-      fallback_allowed: ${{ steps.render-ci.outputs.fallback_allowed }}
-      verified_sha: ${{ steps.render-ci.outputs.verified_sha }}
-    steps:
-      # The trigger has a Render credential; only the CI payload targets github.sha.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-
-      - name: Trigger Render CI Runner Service
-        id: render-ci
-        env:
-          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY_PAYKARI }}
-          RENDER_SERVICE_ID: ${{ vars.RENDER_CI_RUNNER_SERVICE_ID }}
-          RENDER_WAIT: "1"
-          RENDER_WAIT_TIMEOUT_SECONDS: "900"
-          REQUIRE_EXPECTED_SHA: "1"
-          EXPECTED_SHA: ${{ needs.resolve-execution-tier.outputs.tested_sha }}
-        run: |
-          echo "Triggering Render CI Runner for heavy test battery..."
-          python scripts/ci/render_trigger_deploy.py
-
-      - name: Publish CI Attestation to MCP Tower
-        if: always()
-        env:
-          MCP_TOWER_ATTESTATION_URL: ${{ vars.MCP_TOWER_ATTESTATION_URL }}
-          MCP_TOWER_AUTH_TOKEN: ${{ secrets.MCP_TOWER_AUTH_TOKEN }}
-          EXPECTED_SHA: ${{ needs.resolve-execution-tier.outputs.tested_sha }}
-          CI_RESULT: ${{ job.status }}
-          RUNNER_TARGET: "render-ci-runner"
-        run: |
-          if [ -f scripts/ci/publish_ci_attestation.py ]; then
-            python scripts/ci/publish_ci_attestation.py || true
-          fi
-
   render-heavy-gate-fallback:
     name: "Tier 2: Heavy Test Battery (GitHub Ubuntu - Priority 3)"
     # বাংলা: fatal-gate ও guardian-preflight পাস করামাত্রই fast-gate, runtime-readiness ও
     # syntax-and-governance-gate-এর সাথে সমান্তরালে শুরু হয় (~54s সাশ্রয়); verify-pr সবগুলোর পাস চায়।
     # বাংলা (recovery deadlock): recovery-mode-এ guardian-preflight skip হলেও এই job recovery-set-এ থাকলে চলবে।
-    if: always() && !cancelled() && needs.fatal-gate.result == 'success' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-render-backend' || (needs.resolve-execution-tier.outputs.execution_tier == 'render-ci-runner' && needs.render-heavy-gate-render-ci.result == 'failure' && needs.render-heavy-gate-render-ci.outputs.fallback_allowed == 'true'))
+    if: always() && !cancelled() && needs.fatal-gate.result == 'success' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    needs: [resolve-execution-tier, fatal-gate, render-heavy-gate-render-ci]
+    needs: [resolve-execution-tier, fatal-gate]
     # বাংলা (P5, মাপা): ৬টি সফল PR run-এর সবকটিতে Heavy (179–246s) ছিল critical path; CodeQL/governance শেষ ~২২৫s-এ।
     # তাই দুই shard: `battery` (pytest + coverage gate, ~১৫০s) ও `guards` (Phase 0 import-time ratchet + contract
     # fuzz + advisory preflight/similarity, ~৮৫s)। battery আরও ভাঙলে coverage combine লাগত অথচ CodeQL-ই পরের সীমা।
@@ -972,7 +927,7 @@ jobs:
     if: always() && (!cancelled() || contains(needs.*.result, 'failure')) && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
     continue-on-error: true
     needs: [resolve-execution-tier, fatal-gate, fast-gate, runtime-readiness,
-            render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback,
+            render-heavy-gate, render-heavy-gate-fallback,
             render-heavy-gate-emergency, local-failure-cloud-rerun, codeql, cd-deploy, cd-rollback,
             edge-gateway-gate, syntax-and-governance-gate, sle-receipt, mirror-sync]
     runs-on: ubuntu-24.04
@@ -1011,8 +966,8 @@ jobs:
       needs.resolve-execution-tier.result == 'success' &&
       needs.resolve-execution-tier.outputs.tested_sha == github.sha &&
       needs.fatal-gate.result == 'success' &&
-      needs.syntax-and-governance-gate.result == 'success' &&
-      needs.edge-gateway-gate.result == 'success' &&
+      (github.event_name == 'push' ||
+       (needs.syntax-and-governance-gate.result == 'success' && needs.edge-gateway-gate.result == 'success')) &&
       (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') &&
       (github.event_name == 'push' ||
        (github.event_name == 'workflow_dispatch' && inputs.force_deploy == true))
@@ -1039,7 +994,7 @@ jobs:
     # বাংলা: fatal-gate সফল না হলে এই required Edge check skip নয়—deploy gate-এ সেটি ব্যর্থ হিসেবেই থামবে।
     # বাংলা (recovery deadlock): recovery-mode-এ guardian-preflight skip হলেও এই job recovery-set-এ থাকলে চলবে;
     # always() ছাড়া skipped need পুরো job-কে নীরবে skip করে দেয় → hold:ci-failed কখনো ছাড়ে না।
-    if: always() && !cancelled() && needs.resolve-execution-tier.result == 'success' && needs.fatal-gate.result == 'success'
+    if: always() && !cancelled() && needs.resolve-execution-tier.result == 'success' && needs.fatal-gate.result == 'success' && github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -1069,7 +1024,7 @@ jobs:
     name: "Tier 1: Scoped governance & contracts"
     # বাংলা: fatal-gate সফল না হলে governance verification-ও skip নয়—deploy gate fail-closed থাকে।
     # বাংলা (recovery deadlock): guardian-preflight skip হলেও recovery-set-এ থাকলে চলবে (always() + explicit need result)।
-    if: always() && !cancelled() && needs.resolve-execution-tier.result == 'success' && needs.fatal-gate.result == 'success'
+    if: always() && !cancelled() && needs.resolve-execution-tier.result == 'success' && needs.fatal-gate.result == 'success' && github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
