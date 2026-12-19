@@ -248,7 +248,7 @@ def create_access_token(data: dict) -> str:
 
 
 BLACKLIST_PREFIX = "jwt:blacklist:"
-BLACKLIST_TTL = 86400  # 24 hours
+BLACKLIST_TTL = 7 * 86400  # 7 days — matches REFRESH_TOKEN_EXPIRE_DAYS (#2420 P1-04)
 
 _IN_MEMORY_BLACKLIST: set[str] = set()
 
