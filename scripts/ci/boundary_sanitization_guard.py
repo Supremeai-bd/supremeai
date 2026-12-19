@@ -96,6 +96,16 @@ APPROVED_TOP_LEVEL_DIRS = {
     "tooling",  # #2297 DEC-1/R6: tracked eval tooling; 0 Layer-1/2 violations
 }
 
+# Narrow Issue #2420 review: approve only the touched files, not whole sensitive
+# subtrees whose unrelated contents still require their own boundary review.
+APPROVED_EXACT_PATHS = {
+    ".patches/public/issue-2420-security-findings.patch",
+    "core/adaptive_engine/learning_loop.py",
+    "infrastructure/edge-gateway/src/lib/sharedTypes.ts",
+    "infrastructure/edge-gateway/src/routes/controlPlane.test.ts",
+    "infrastructure/edge-gateway/src/routes/controlPlane.ts",
+}
+
 APPROVED_ROOT_FILES = {
     ".gitattributes",
     ".gitignore",
@@ -342,6 +352,9 @@ def _check_pem(lines: Sequence[str], header_idx: int) -> bool:
 
 
 def surface_violation(rel_posix: str) -> str | None:
+    # Exact-file exceptions keep a security review from approving unrelated siblings.
+    if rel_posix in APPROVED_EXACT_PATHS:
+        return None
     # বাংলা: #1145 dependency metadata only; content/secret scan remains mandatory.
     if rel_posix == "infrastructure/edge-gateway/package.json":
         return None
@@ -645,6 +658,10 @@ def cmd_self_test() -> int:
         ]
         for rel, lines, expect in cases:
             _self_test_case(root, rel, lines, expect)
+        approved_path = "infrastructure/edge-gateway/src/routes/controlPlane.ts"
+        unapproved_sibling = "infrastructure/edge-gateway/src/routes/unreviewed.ts"
+        if surface_violation(approved_path) or not surface_violation(unapproved_sibling):
+            raise AssertionError("exact-file approval must not widen to sibling paths")
         print(
             f"Self-test: {len(cases)}/{len(cases)} fixture assertions passed "
             f"(miss=0, false-positive=0)."

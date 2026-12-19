@@ -3,10 +3,12 @@ API Endpoints for Knowledge Base Interaction.
 """
 
 import json
+import threading
+import uuid
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from adaptive_engine.learning_loop import EvolutionSignal, get_learning_loop
@@ -16,6 +18,10 @@ from core.monitoring.logging_config import logger
 from services.knowledge_qa import KnowledgeQAService
 
 router = APIRouter()
+
+# Tenant-keyed compatibility documents; the lock makes per-process mutations atomic.
+_USER_KNOWLEDGE_LOCK = threading.RLock()
+_USER_KNOWLEDGE_DOCS: dict[str, list[dict[str, Any]]] = {}
 
 
 class ScribeQuestion(BaseModel):
@@ -88,6 +94,51 @@ def _build_manifest_index(manifest_dir: Path) -> list[_ManifestEntry]:
 
 def get_knowledge_qa_service() -> KnowledgeQAService:
     return KnowledgeQAService()
+
+
+def _authenticated_owner(user: dict) -> str:
+    """Resolve a tenant solely from the verified authentication dependency."""
+    owner = str(user.get("sub") or user.get("user_id") or "").strip()
+    if not owner:
+        raise HTTPException(status_code=401, detail="Authenticated subject is required")
+    return owner
+
+
+def _store_seed_documents(owner: str, documents: list[dict[str, Any]]) -> int:
+    """Store only the caller's allowlisted document fields in its tenant bucket."""
+    prepared = []
+    for doc in documents:
+        if not isinstance(doc, dict):
+            raise HTTPException(status_code=422, detail="Invalid knowledge document")
+        raw_content = doc.get("content")
+        if not isinstance(raw_content, str) or not raw_content.strip():
+            # বাংলা: seed batch-এর খালি/কনটেন্টহীন row বাদ — অন্য বৈধ document গুলো সংরক্ষিত থাকে।
+            continue
+        doc_id = doc.get("id") or f"doc_{uuid.uuid4().hex}"
+        if not isinstance(doc_id, str) or not doc_id.strip() or len(doc_id) > 128:
+            raise HTTPException(status_code=422, detail="Invalid knowledge document id")
+        content = raw_content.strip()
+        if len(content) > 100_000:
+            raise HTTPException(status_code=422, detail="Knowledge document content is too large")
+        title = doc.get("title") or doc.get("name") or "Untitled document"
+        prepared.append(
+            {
+                "id": doc_id,
+                "title": str(title)[:200],
+                "type": str(doc.get("type") or doc.get("category") or "text")[:64],
+                "status": "indexed",
+                "lastIndexed": "Just now",
+                "isGroundingActive": True,
+                "contentPreview": content[:2_000],
+            }
+        )
+    with _USER_KNOWLEDGE_LOCK:
+        current = _USER_KNOWLEDGE_DOCS.setdefault(owner, [])
+        by_id = {doc["id"]: doc for doc in current}
+        for doc in prepared:
+            by_id[doc["id"]] = doc
+        _USER_KNOWLEDGE_DOCS[owner] = list(by_id.values())
+    return len(prepared)
 
 
 @router.post("/knowledge/ask", tags=["Knowledge Base"])
@@ -175,10 +226,10 @@ async def search_knowledge(
 
 @router.post("/knowledge/seed", tags=["Knowledge Base"])
 async def seed_knowledge(
-    documents: list[dict] | None = None,
+    documents: list[dict] | None = Body(default=None),
     user: dict = Depends(get_current_user_token),
 ):
-    """Seed initial knowledge documents into the knowledge base."""
+    """Persist seed documents only inside the authenticated user's tenant."""
     if documents is None:
         documents = [
             {
@@ -187,7 +238,7 @@ async def seed_knowledge(
                 "category": "general",
             },
         ]
-    seeded = sum(1 for doc in documents if isinstance(doc, dict) and "content" in doc)
+    seeded = _store_seed_documents(_authenticated_owner(user), documents)
     return {
         "status": "success",
         "seeded": seeded,
@@ -249,15 +300,18 @@ def _signal_description(upload_type: str, data: dict) -> str:
     return f"{upload_type} learning signal"
 
 
-def _record_learning_signal(upload_type: str, payload: LearningUpload) -> str:
-    """Persist the payload as an EvolutionSignal; returns the signal id."""
+def _record_learning_signal(upload_type: str, payload: LearningUpload, owner: str) -> str:
+    """Persist a signal using only the authenticated owner, never client identity."""
+    if payload.userId is not None and payload.userId != owner:
+        raise HTTPException(status_code=403, detail="Cannot submit a signal for another user")
     signal = EvolutionSignal(
         kind=upload_type,
         description=_signal_description(upload_type, payload.data),
+        user_id=owner,
         evidence=[
             {
                 "sessionId": payload.sessionId,
-                "userId": payload.userId,
+                "userId": owner,
                 "data": payload.data,
             }
         ],
@@ -273,7 +327,7 @@ async def learn_knowledge(
 ):
     """Record a learning signal (code edits / analyses) in the learning loop."""
     _validate_learning_type(request.type, _LEARN_ROUTE_TYPES)
-    signal_id = _record_learning_signal(request.type, request)
+    signal_id = _record_learning_signal(request.type, request, _authenticated_owner(user))
     return {
         "success": True,
         "message": f"learning signal recorded ({signal_id})",
@@ -287,7 +341,7 @@ async def report_failure(
 ):
     """Record a failure/error report in the learning loop (real persistence)."""
     _validate_learning_type(request.type, _FAILURE_ROUTE_TYPES)
-    signal_id = _record_learning_signal(request.type, request)
+    signal_id = _record_learning_signal(request.type, request, _authenticated_owner(user))
     return {
         "success": True,
         "message": f"failure signal recorded ({signal_id})",
@@ -299,32 +353,15 @@ async def record_feedback(
     request: LearningUpload,
     user: dict = Depends(get_current_user_token),
 ):
-    """Record suggestion feedback in the learning loop (real persistence).
+    """Record feedback in the caller-scoped learning store.
 
-    #1834: একই RAG-quality rating এখন EvolutionEngine.record_feedback-এও যায় —
-    feedback_loop টেবিল আর খালি থাকবে না। EvolutionEngine-এর sqlite লেখা sync,
-    তাই event loop ব্লক না করতে worker thread-এ চলে; ব্যর্থ হলে learning-signal
-    ingestion অক্ষত থাকে (fail-open, warning log)।
+    The legacy EvolutionEngine feedback table has no tenant column. Do not
+    duplicate this request into that global table until its schema and RLS are
+    tenant-aware; the authenticated learning signal is the scoped source here.
     """
     _validate_learning_type(request.type, _FEEDBACK_ROUTE_TYPES)
-    signal_id = _record_learning_signal(request.type, request)
-
-    try:
-        import asyncio
-
-        from core.self_evolution.evolution_engine import EvolutionEngine
-
-        data = request.data or {}
-        engine = EvolutionEngine()
-        await asyncio.to_thread(
-            engine.record_feedback,
-            request.sessionId,
-            str(data.get("query", "")),
-            str(data.get("retrieved_chunks", data.get("content", ""))),
-            float(data.get("rating", 0.0) or 0.0),
-        )
-    except Exception as exc:  # noqa: BLE001 — dual-write must never 500 the route
-        logger.warning(f"[knowledge] feedback_loop write skipped: {exc}")
+    owner = _authenticated_owner(user)
+    signal_id = _record_learning_signal(request.type, request, owner)
 
     return {
         "success": True,
@@ -338,7 +375,8 @@ async def learning_stats(
     user: dict = Depends(get_current_user_token),
 ):
     """Aggregate REAL learning-loop activity (no fabricated fallback data)."""
-    signals = get_learning_loop().list_signals(limit=limit)
+    owner = _authenticated_owner(user)
+    signals = get_learning_loop().list_signals(limit=limit, user_id=owner)
     return {
         "recentActivity": [
             {
@@ -356,89 +394,50 @@ async def learning_stats(
 # User Knowledge Documents Management API (Workspace grounding sync)
 # =========================================================================
 
-_USER_KNOWLEDGE_DOCS: list[dict[str, Any]] = [
-    {
-        "id": "doc_arch_01",
-        "title": "SupremeAI Core Architecture Spec v2.4.md",
-        "type": "markdown",
-        "sizeBytes": 142000,
-        "tokenCount": 28400,
-        "chunkCount": 32,
-        "status": "indexed",
-        "lastIndexed": "Today at 09:15",
-        "isGroundingActive": True,
-        "contentPreview": "# SupremeAI Core Architecture\nHigh-throughput agent orchestration layer...",
-    },
-    {
-        "id": "doc_mcp_02",
-        "title": "Model Context Protocol (MCP) Integration Guide.pdf",
-        "type": "pdf",
-        "sizeBytes": 420000,
-        "tokenCount": 64200,
-        "chunkCount": 74,
-        "status": "indexed",
-        "lastIndexed": "Yesterday",
-        "isGroundingActive": True,
-        "contentPreview": "MCP specification compliance guidelines: JSON-RPC stdio and SSE transport protocols...",
-    },
-    {
-        "id": "doc_code_03",
-        "title": "Supremeai-bd/supremeai Service Handlers.ts",
-        "type": "code",
-        "sizeBytes": 88400,
-        "tokenCount": 19800,
-        "chunkCount": 24,
-        "status": "indexed",
-        "lastIndexed": "3 days ago",
-        "isGroundingActive": False,
-        "contentPreview": "TypeScript microservice definitions for auth-token-prober, sse-stream-broker...",
-    },
-    {
-        "id": "doc_audit_04",
-        "title": "Security Hardening & RBAC Rules.md",
-        "type": "markdown",
-        "sizeBytes": 54000,
-        "tokenCount": 11200,
-        "chunkCount": 14,
-        "status": "indexed",
-        "lastIndexed": "4 days ago",
-        "isGroundingActive": True,
-        "contentPreview": "Zero-trust principle enforcement, fail-closed auth guards, sanitization policies...",
-    },
-]
-
 
 class KnowledgeDocCreate(BaseModel):
-    title: str = Field(..., min_length=1)
-    type: str = Field(default="markdown")
-    sizeBytes: int = Field(default=1024)
-    tokenCount: int = Field(default=250)
-    chunkCount: int = Field(default=1)
-    status: str = Field(default="indexed")
+    title: str = Field(..., min_length=1, max_length=200)
+    type: str = Field(default="markdown", max_length=64)
+    sizeBytes: int = Field(default=1024, ge=0)
+    tokenCount: int = Field(default=250, ge=0)
+    chunkCount: int = Field(default=1, ge=0)
+    status: str = Field(default="indexed", max_length=32)
     isGroundingActive: bool = Field(default=True)
-    contentPreview: str = Field(default="")
+    contentPreview: str = Field(default="", max_length=2_000)
 
 
 class KnowledgeDocUpdate(BaseModel):
     isGroundingActive: bool | None = None
-    title: str | None = None
-    status: str | None = None
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    status: str | None = Field(default=None, max_length=32)
 
 
+@router.get("/user/knowledge", tags=["User Knowledge"])
+@router.get("/v1/user/knowledge", tags=["User Knowledge"])
 @router.get("/api/user/knowledge", tags=["User Knowledge"])
 @router.get("/api/v1/user/knowledge", tags=["User Knowledge"])
-async def get_user_knowledge_docs() -> dict[str, Any]:
-    """Retrieve workspace user knowledge documents."""
-    return {"documents": list(_USER_KNOWLEDGE_DOCS)}
+async def get_user_knowledge_docs(
+    user: dict = Depends(get_current_user_token),
+) -> dict[str, Any]:
+    """Retrieve only the authenticated user's knowledge documents."""
+    owner = _authenticated_owner(user)
+    with _USER_KNOWLEDGE_LOCK:
+        documents = [dict(doc) for doc in _USER_KNOWLEDGE_DOCS.get(owner, [])]
+    return {"documents": documents}
 
 
+@router.post("/user/knowledge", tags=["User Knowledge"])
+@router.post("/v1/user/knowledge", tags=["User Knowledge"])
 @router.post("/api/user/knowledge", tags=["User Knowledge"])
 @router.post("/api/v1/user/knowledge", tags=["User Knowledge"])
-async def create_user_knowledge_doc(payload: KnowledgeDocCreate) -> dict[str, Any]:
-    """Index and add a new user knowledge document."""
-    import time
+async def create_user_knowledge_doc(
+    payload: KnowledgeDocCreate,
+    user: dict = Depends(get_current_user_token),
+) -> dict[str, Any]:
+    """Create a document in the authenticated user's tenant bucket."""
+    owner = _authenticated_owner(user)
     new_doc: dict[str, Any] = {
-        "id": f"doc_{int(time.time() * 1000)}",
+        "id": f"doc_{uuid.uuid4().hex}",
         "title": payload.title,
         "type": payload.type,
         "sizeBytes": payload.sizeBytes,
@@ -449,36 +448,54 @@ async def create_user_knowledge_doc(payload: KnowledgeDocCreate) -> dict[str, An
         "isGroundingActive": payload.isGroundingActive,
         "contentPreview": payload.contentPreview or payload.title,
     }
-    _USER_KNOWLEDGE_DOCS.insert(0, new_doc)
-    return {"success": True, "document": new_doc, "documents": list(_USER_KNOWLEDGE_DOCS)}
+    with _USER_KNOWLEDGE_LOCK:
+        documents = _USER_KNOWLEDGE_DOCS.setdefault(owner, [])
+        documents.insert(0, new_doc)
+        response_documents = [dict(doc) for doc in documents]
+    return {"success": True, "document": dict(new_doc), "documents": response_documents}
 
 
+@router.patch("/user/knowledge/{doc_id}", tags=["User Knowledge"])
+@router.patch("/v1/user/knowledge/{doc_id}", tags=["User Knowledge"])
 @router.patch("/api/user/knowledge/{doc_id}", tags=["User Knowledge"])
 @router.patch("/api/v1/user/knowledge/{doc_id}", tags=["User Knowledge"])
-async def update_user_knowledge_doc(doc_id: str, payload: KnowledgeDocUpdate) -> dict[str, Any]:
-    """Toggle grounding or update knowledge document status."""
-    for doc in _USER_KNOWLEDGE_DOCS:
-        if doc["id"] == doc_id:
-            if payload.isGroundingActive is not None:
-                doc["isGroundingActive"] = payload.isGroundingActive
-            if payload.title is not None:
-                doc["title"] = payload.title
-            if payload.status is not None:
-                doc["status"] = payload.status
-            doc["lastIndexed"] = "Just now"
-            return {"success": True, "document": doc}
+async def update_user_knowledge_doc(
+    doc_id: str,
+    payload: KnowledgeDocUpdate,
+    user: dict = Depends(get_current_user_token),
+) -> dict[str, Any]:
+    """Update a document only if it belongs to the authenticated user."""
+    owner = _authenticated_owner(user)
+    with _USER_KNOWLEDGE_LOCK:
+        for doc in _USER_KNOWLEDGE_DOCS.get(owner, []):
+            if doc["id"] == doc_id:
+                if payload.isGroundingActive is not None:
+                    doc["isGroundingActive"] = payload.isGroundingActive
+                if payload.title is not None:
+                    doc["title"] = payload.title
+                if payload.status is not None:
+                    doc["status"] = payload.status
+                doc["lastIndexed"] = "Just now"
+                return {"success": True, "document": dict(doc)}
+    raise HTTPException(status_code=404, detail="Knowledge document not found")
 
-    raise HTTPException(status_code=404, detail=f"Knowledge document '{doc_id}' not found")
 
-
+@router.delete("/user/knowledge/{doc_id}", tags=["User Knowledge"])
+@router.delete("/v1/user/knowledge/{doc_id}", tags=["User Knowledge"])
 @router.delete("/api/user/knowledge/{doc_id}", tags=["User Knowledge"])
 @router.delete("/api/v1/user/knowledge/{doc_id}", tags=["User Knowledge"])
-async def delete_user_knowledge_doc(doc_id: str) -> dict[str, Any]:
-    """Remove a user knowledge document from grounding."""
-    global _USER_KNOWLEDGE_DOCS
-    initial_len = len(_USER_KNOWLEDGE_DOCS)
-    _USER_KNOWLEDGE_DOCS = [d for d in _USER_KNOWLEDGE_DOCS if d["id"] != doc_id]
-    if len(_USER_KNOWLEDGE_DOCS) == initial_len:
-        raise HTTPException(status_code=404, detail=f"Knowledge document '{doc_id}' not found")
-    return {"success": True, "documents": list(_USER_KNOWLEDGE_DOCS)}
+async def delete_user_knowledge_doc(
+    doc_id: str,
+    user: dict = Depends(get_current_user_token),
+) -> dict[str, Any]:
+    """Remove a document only from the authenticated user's tenant bucket."""
+    owner = _authenticated_owner(user)
+    with _USER_KNOWLEDGE_LOCK:
+        documents = _USER_KNOWLEDGE_DOCS.get(owner, [])
+        kept = [doc for doc in documents if doc["id"] != doc_id]
+        if len(kept) == len(documents):
+            raise HTTPException(status_code=404, detail="Knowledge document not found")
+        _USER_KNOWLEDGE_DOCS[owner] = kept
+        response_documents = [dict(doc) for doc in kept]
+    return {"success": True, "documents": response_documents}
 

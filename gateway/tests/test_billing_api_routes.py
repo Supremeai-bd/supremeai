@@ -192,7 +192,7 @@ async def test_add_funds_rejects_non_positive_amount(billing_app):
             headers={"Origin": "https://app.example.com"},
         )
         assert response.status_code == 400
-        assert "greater than zero" in response.json()["detail"]
+        assert "positive" in response.json()["detail"]
 
 
 async def test_add_funds_rejects_over_limit_amount(billing_app):
@@ -203,7 +203,7 @@ async def test_add_funds_rejects_over_limit_amount(billing_app):
         headers={"Origin": "https://app.example.com"},
     )
     assert response.status_code == 400
-    assert "maximum limit" in response.json()["detail"]
+    assert "limit" in response.json()["detail"]
 
 
 async def test_add_funds_rejects_extra_decimal_places(billing_app):
@@ -217,19 +217,15 @@ async def test_add_funds_rejects_extra_decimal_places(billing_app):
     assert "2 decimal places" in response.json()["detail"]
 
 
-async def test_add_funds_happy_path_uses_origin_header(billing_app):
+async def test_add_funds_fails_closed_without_stripe(billing_app):
     client, _factory, _auth = billing_app
     response = await client.post(
         "/api/billing/add-funds",
         params={"amount": 25.5},
-        headers={"Origin": "https://app.example.com"},
+        headers={"Origin": "https://attacker.example"},
     )
-    assert response.status_code == 200
-    body = response.json()
-    assert body["status"] == "pending"
-    assert body["checkout_url"].startswith("https://app.example.com/pay/")
-    assert "amount=25.5" in body["checkout_url"]
-    assert body["checkout_id"]
+    assert response.status_code == 503
+    assert "checkout_url" not in response.json()
 
 
 async def test_add_funds_invalid_token_returns_401(billing_app):
@@ -263,13 +259,13 @@ async def test_checkout_without_stripe_returns_503_in_all_environments(billing_a
     response = await client.post(
         "/api/billing/checkout",
         json={
-            "price_id": "price_test",
+            "price_id": "price_pro_monthly",
             "success_url": "https://app.example.com/success",
             "cancel_url": "https://app.example.com/cancel",
         },
     )
     assert response.status_code == 503
-    assert "Stripe is not configured" in response.json()["detail"]
+    assert "temporarily unavailable" in response.json()["detail"]
 
 
 async def test_checkout_production_without_stripe_returns_503(billing_app, monkeypatch):
@@ -280,13 +276,13 @@ async def test_checkout_production_without_stripe_returns_503(billing_app, monke
     response = await client.post(
         "/api/billing/checkout",
         json={
-            "price_id": "price_test",
+            "price_id": "price_pro_monthly",
             "success_url": "https://app.example.com/success",
             "cancel_url": "https://app.example.com/cancel",
         },
     )
     assert response.status_code == 503
-    assert "Stripe is not configured" in response.json()["detail"]
+    assert "temporarily unavailable" in response.json()["detail"]
 
 
 # ---------------------------------------------------------------------------
@@ -300,7 +296,11 @@ def _stripe_payment_intent_event(intent_id: str, amount_cents: int) -> dict:
                 "id": intent_id,
                 "amount_received": amount_cents,
                 "currency": "usd",  # বাংলা: verified provider currency, USD wallet contract।
-                "metadata": {"user_id": "user-1"},
+                "metadata": {
+                    "user_id": "user-1",
+                    "kind": "wallet_topup",
+                    "expected_amount_cents": str(amount_cents),
+                },
             }
         },
     }

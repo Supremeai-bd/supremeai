@@ -50,6 +50,20 @@ def _format_studio_user(user_id: str, email: str, name: str, role: str) -> dict[
     }
 
 
+async def _run_studio_auth_op(db: Any, op_name: str, payload: dict[str, Any]) -> Any:
+    """Run a Supabase auth call on an isolated auth client and close it cleanly."""
+    auth_client = db.create_auth_client()
+    if auth_client is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication backend temporarily unavailable",
+        )
+    try:
+        return await asyncio.to_thread(getattr(auth_client.auth, op_name), payload)
+    finally:
+        db.close_auth_client(auth_client)
+
+
 @router.post("/auths/signin")
 async def studio_sign_in(
     body: StudioSignInRequest, request: Request, response: Response
@@ -84,8 +98,9 @@ async def studio_sign_in(
         )
 
     try:
-        res = await asyncio.to_thread(
-            db.client.auth.sign_in_with_password,
+        res = await _run_studio_auth_op(
+            db,
+            "sign_in_with_password",
             {"email": username, "password": body.password},
         )
         if not res.user:
@@ -185,8 +200,9 @@ async def studio_sign_up(
         )
 
     try:
-        res = await asyncio.to_thread(
-            db.client.auth.sign_up,
+        res = await _run_studio_auth_op(
+            db,
+            "sign_up",
             {
                 "email": email,
                 "password": body.password,

@@ -30,9 +30,17 @@ def payment(**changes):
         "id": "pi_fixture",
         "amount_received": 1001,
         "currency": "usd",
-        "metadata": {"user_id": "fixture-user"},
+        "metadata": {
+            "user_id": "fixture-user",
+            "kind": "wallet_topup",
+            "expected_amount_cents": "1001",
+        },
     }
     obj.update(changes)
+    if "amount_received" in changes and "metadata" not in changes:
+        received = obj.get("amount_received")
+        if type(received) is int:
+            obj["metadata"]["expected_amount_cents"] = str(received)
     return {
         "id": "evt_fixture",
         "object": "event",
@@ -168,8 +176,30 @@ def test_missing_metadata_acknowledges_without_credit(ledger):
     assert ledger.snapshot() == (Decimal("5.000000"), [])
 
 
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        {"user_id": "fixture-user", "kind": "subscription"},
+        {"user_id": "fixture-user", "kind": "wallet_topup", "expected_amount_cents": "1000"},
+        {"user_id": "fixture-user", "kind": "wallet_topup"},
+    ],
+)
+def test_topup_webhook_requires_matching_server_metadata(ledger, metadata):
+    assert send(ledger, payment(metadata=metadata)).status_code == 400
+    assert ledger.snapshot() == (Decimal("5.000000"), [])
+
+
 def test_missing_wallet_preserves_404_and_atomic_no_credit(ledger):
-    response = send(ledger, payment(metadata={"user_id": "unknown-user"}))
+    response = send(
+        ledger,
+        payment(
+            metadata={
+                "user_id": "unknown-user",
+                "kind": "wallet_topup",
+                "expected_amount_cents": "1001",
+            }
+        ),
+    )
     assert response.status_code == 404
     assert response.json()["detail"] == "User wallet not found"
     assert ledger.snapshot() == (Decimal("5.000000"), [])
@@ -271,7 +301,7 @@ def checkout(**changes):
         "payment_status": "paid",
         "client_reference_id": "fixture-user",
         "subscription": "sub_fixture",
-        "metadata": {"price_id": "price_fixture"},
+        "metadata": {"price_id": "price_pro_monthly", "user_id": "fixture-user"},
         **changes,
     }
     return event
@@ -333,7 +363,7 @@ def test_subscription_persists_before_ack_and_replay_has_no_wallet_side_effect(
     assert entitlements.store.documents == {
         "subscription_status": "active",
         "subscription_id": "sub_fixture",
-        "plan_id": "price_fixture",
+        "plan_id": "price_pro_monthly",
     }
     assert len(entitlements.store.writes) == 2
     assert ledger.snapshot() == (Decimal("5.000000"), [])
@@ -486,7 +516,7 @@ def test_success_analytics_observes_confirmed_durable_state(ledger, entitlements
     )
     assert send(ledger, checkout()).status_code == 200
     assert observed == [(
-        {"subscription_status": "active", "subscription_id": "sub_fixture", "plan_id": "price_fixture"},
+        {"subscription_status": "active", "subscription_id": "sub_fixture", "plan_id": "price_pro_monthly"},
         {"distinct_id": "fixture-user", "event": "subscription_completed",
-         "properties": {"subscription_id": "sub_fixture", "price_id": "price_fixture"}},
+         "properties": {"subscription_id": "sub_fixture", "price_id": "price_pro_monthly"}},
     )]

@@ -164,7 +164,7 @@ class TestAddFundsContract:
 
         # Then: নেগেটিভ কখনো accept হবে না
         assert response.status_code == 400
-        assert "greater than zero" in response.json()["detail"]
+        assert "positive" in response.json()["detail"]
 
     async def test_add_funds_rejects_zero_amount(self, billing_app):
         """Given: amount=0 (boundary)।
@@ -183,7 +183,7 @@ class TestAddFundsContract:
 
         # Then
         assert response.status_code == 400
-        assert "greater than zero" in response.json()["detail"]
+        assert "positive" in response.json()["detail"]
 
     async def test_add_funds_rejects_nan_amount(self, billing_app):
         """Given: NaN amount।
@@ -221,28 +221,22 @@ class TestAddFundsContract:
 
         # Then
         assert response.status_code == 400
-        assert "maximum limit" in response.json()["detail"]
+        assert "limit" in response.json()["detail"]
 
-    async def test_add_funds_accepts_aml_cap_boundary(self, billing_app):
-        """Given: amount ঠিক $10000.00 (AML cap এর ঠিক উপরে নয়)।
+    async def test_add_funds_valid_aml_cap_fails_closed_without_stripe(self, billing_app):
+        """Given: amount ঠিক $10000.00, কিন্তু Stripe provider অনুপস্থিত।
         When: POST /api/billing/add-funds।
-        Then: 200 — cap-এর ঠিক সীমায় accept হবে।
+        Then: validation পাস করলেও provider checkout না থাকায় সৎ 503; কোনো fake URL নয়।
         """
-        # Given
         client, _factory, _auth, _app = billing_app
-
-        # When: ঠিক $10000.00
         response = await client.post(
             "/api/billing/add-funds",
             params={"amount": 10000.00},
             headers={"Origin": "https://app.example.com"},
         )
 
-        # Then
-        assert response.status_code == 200
-        body = response.json()
-        assert body["status"] == "pending"
-        assert body["checkout_url"].startswith("https://app.example.com/pay/")
+        assert response.status_code == 503
+        assert response.json() == {"detail": "Payment processing is temporarily unavailable"}
 
     async def test_add_funds_rejects_three_decimal_places(self, billing_app):
         """Given: amount=10.999 (3 decimal places)।
@@ -263,24 +257,20 @@ class TestAddFundsContract:
         assert response.status_code == 400
         assert "2 decimal places" in response.json()["detail"]
 
-    async def test_add_funds_accepts_two_decimal_places(self, billing_app):
-        """Given: amount=25.50 (2 decimal places)।
+    async def test_add_funds_valid_two_decimal_amount_fails_closed_without_stripe(self, billing_app):
+        """Given: amount=25.50 is valid, but Stripe is not configured.
         When: POST /api/billing/add-funds।
-        Then: 200 — 2 decimal place cap ঠিক।
+        Then: 503; a valid amount cannot fabricate pending checkout or credit.
         """
-        # Given
         client, _factory, _auth, _app = billing_app
-
-        # When
         response = await client.post(
             "/api/billing/add-funds",
             params={"amount": 25.50},
             headers={"Origin": "https://app.example.com"},
         )
 
-        # Then
-        assert response.status_code == 200
-        assert "amount=25.5" in response.json()["checkout_url"]
+        assert response.status_code == 503
+        assert "checkout_url" not in response.json()
 
     async def test_add_funds_balance_increases_via_stripe_webhook(self, billing_app, monkeypatch):
         """Given: ইউজারের $5 বোনাস ওয়ালেট আছে।
@@ -300,7 +290,11 @@ class TestAddFundsContract:
                     "id": "pi_contract_topup",
                     "amount_received": 2500,  # $25.00
                     "currency": "usd",  # বাংলা: verified provider currency, USD wallet contract।
-                    "metadata": {"user_id": "user-contract-1"},
+                    "metadata": {
+                        "user_id": "user-contract-1",
+                        "kind": "wallet_topup",
+                        "expected_amount_cents": "2500",
+                    },
                 }
             },
         }
@@ -333,7 +327,7 @@ class TestCheckoutSessionContract:
 
     async def test_checkout_without_stripe_returns_503(self, billing_app):
         """Given: STRIPE_ENABLED=False (test env)।
-        When: POST /api/billing/checkout with valid payload।
+        When: POST /api/billing/checkout with valid catalog payload।
         Then: 503 — Stripe আনকনফিগার্ড হলে checkout ফেইল-ক্লোজড।
         """
         # Given
@@ -343,7 +337,7 @@ class TestCheckoutSessionContract:
         response = await client.post(
             "/api/billing/checkout",
             json={
-                "price_id": "price_test",
+                "price_id": "price_pro_monthly",
                 "success_url": "https://app.example.com/success",
                 "cancel_url": "https://app.example.com/cancel",
             },
@@ -351,7 +345,7 @@ class TestCheckoutSessionContract:
 
         # Then: বাংলা: ERR-G01 fix — কখনো fabricated success নয়, পরিষ্কার 503
         assert response.status_code == 503
-        assert "Stripe is not configured" in response.json()["detail"]
+        assert "temporarily unavailable" in response.json()["detail"]
 
     async def test_checkout_rejects_missing_required_fields(self, billing_app):
         """Given: CheckoutRequest থেকে price_id বাদ দেওয়া হয়েছে।
@@ -412,6 +406,7 @@ class TestCheckoutSessionContract:
         # বাংলা: STRIPE_ENABLED সত্যিকারের True করে Stripe মক দিচ্ছি — কোনো রিয়েল কল নেই।
         monkeypatch.setattr(billing_api, "STRIPE_ENABLED", True)
         monkeypatch.setattr(billing_api, "_raw_stripe_key", "sk_test_mockkey123")
+        monkeypatch.setattr(billing_api.settings, "frontend_url", "https://app.example.com")
 
         fake_session = MagicMock()
         fake_session.id = "cs_test_session_123"
@@ -437,15 +432,16 @@ class TestCheckoutSessionContract:
         assert body["session_id"] == "cs_test_session_123"
         assert body["url"].startswith("https://checkout.stripe.com/")
 
-    async def test_checkout_stripe_api_failure_returns_500(self, billing_app, monkeypatch):
+    async def test_checkout_stripe_api_failure_returns_503(self, billing_app, monkeypatch):
         """Given: STRIPE_ENABLED=True, কিন্তু stripe.checkout.Session.create raises।
         When: POST /api/billing/checkout।
-        Then: 500 "Payment processing error" — generic, কখনো internals leak না।
+        Then: 503 — generic, কখনো provider internals leak না।
         """
         # Given
         client, _factory, _auth, _app = billing_app
         monkeypatch.setattr(billing_api, "STRIPE_ENABLED", True)
         monkeypatch.setattr(billing_api, "_raw_stripe_key", "sk_test_mockkey123")
+        monkeypatch.setattr(billing_api.settings, "frontend_url", "https://app.example.com")
 
         # বাংলা: Stripe API exception সিমুলেট করছি
         def _boom(*_args, **_kwargs):
@@ -463,9 +459,9 @@ class TestCheckoutSessionContract:
             },
         )
 
-        # Then: 500, generic message (no stack trace leak)
-        assert response.status_code == 500
-        assert "Payment processing error" in response.json()["detail"]
+        # Then: 503, generic message (no stack trace leak)
+        assert response.status_code == 503
+        assert "temporarily unavailable" in response.json()["detail"]
         # বাংলা: stack trace বা internal error লিক করছে না
         assert "Connection refused" not in response.json()["detail"]
 
@@ -482,7 +478,7 @@ class TestCheckoutSessionContract:
         response = await client.post(
             "/api/billing/checkout",
             json={
-                "price_id": "price_test",
+                "price_id": "price_pro_monthly",
                 "success_url": "https://app.example.com/success",
                 "cancel_url": "https://app.example.com/cancel",
             },
@@ -595,7 +591,11 @@ class TestBalanceNeverNegativeContract:
                     "id": "pi_nonneg",
                     "amount_received": 100,  # $1.00 credit
                     "currency": "usd",  # বাংলা: verified provider currency, USD wallet contract।
-                    "metadata": {"user_id": "user-contract-1"},
+                    "metadata": {
+                        "user_id": "user-contract-1",
+                        "kind": "wallet_topup",
+                        "expected_amount_cents": "100",
+                    },
                 }
             },
         }

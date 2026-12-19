@@ -25,7 +25,7 @@ from core.llm.token_deductor import TokenDeductor
 from core.monitoring.logging_config import logger
 from database.session import get_db_session
 from models.wallet import TransactionLedgerEntry, UserWallet
-from services.billing.billing_plans import SUBSCRIPTION_PLANS, CheckoutRequest
+from services.billing import billing_plans
 from services.storage.gcp_firestore import get_firestore_client
 
 router = APIRouter(prefix="/api/billing", tags=["Billing & Credit Wallet"])
@@ -56,6 +56,15 @@ STRIPE_WEBHOOK_SECRET = getattr(settings, "stripe_webhook_secret", None)
 SSLCOMMERZ_VALIDATION_URL = "https://securepay.sslcommerz.com/validator/api/validationserverAPI.php"
 SSLCOMMERZ_STORE_ID = getattr(settings, "sslcommerz_store_id", None)
 SSLCOMMERZ_STORE_PASSWORD = getattr(settings, "sslcommerz_store_password", None)
+
+
+def _checkout_return_urls() -> tuple[str, str]:
+    try:
+        return billing_plans.build_checkout_return_urls(
+            getattr(settings, "frontend_base_url", ""), getattr(settings, "env", "")
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 class _PaymentQueryLogFilter(logging.Filter):
@@ -218,58 +227,75 @@ async def get_transaction_history(
 @router.post("/add-funds")
 async def add_funds(
     amount: float,
-    request: Request,
     token_payload: dict = Depends(get_current_user_token),
     session: AsyncSession = Depends(get_db_session),
 ):
-    # বাংলা মন্তব্য: Amount validation - NaN, Infinity, এবং reasonable limit চেক
-    import math
-
-    if math.isnan(amount) or math.isinf(amount):
-        raise HTTPException(status_code=400, detail="Invalid amount: must be a finite number.")
-
-    if amount <= 0.0:
-        raise HTTPException(status_code=400, detail="Topup amount must be greater than zero.")
-
-    # বাংলা মন্তব্য: Maximum topup limit (anti-money-laundering)
-    MAX_TOPUP_AMOUNT = 10000.0  # $10,000 USD
-    if amount > MAX_TOPUP_AMOUNT:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Topup amount exceeds maximum limit of ${MAX_TOPUP_AMOUNT:.2f}.",
-        )
-
-    # বাংলা মন্তব্য: দশমিক সীমা চেক (2 decimal places max)
-    if round(amount, 2) != amount:
-        raise HTTPException(
-            status_code=400,
-            detail="Amount must have at most 2 decimal places.",
-        )
-    if amount <= 0.0:
-        raise HTTPException(status_code=400, detail="Topup amount must be greater than zero.")
-
-    user_id = token_payload.get("sub")
+    """Create a real Stripe one-time checkout; never fabricate a pending URL."""
+    try:
+        amount_cents = billing_plans.top_up_amount_cents(amount)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    user_id = str(token_payload.get("sub") or "").strip()
     if not user_id:
         raise HTTPException(status_code=401, detail="Invalid token")
-    await _ensure_wallet(session, user_id)
-
-    checkout_id = str(uuid.uuid4())
-
-    # বাংলা মন্তব্য: ডাইনামিক অরিজিন ডিটেকশন (Zero-Config)
-    checkout_base = getattr(settings, "checkout_base_url", None)
-    if not checkout_base:
-        checkout_base = request.headers.get("origin") or request.headers.get(
-            "referer",
-            "http://localhost:3000",  # is_local()
+    if not STRIPE_ENABLED or stripe is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Payment processing is temporarily unavailable",
         )
-    checkout_base = checkout_base.rstrip("/")
 
-    return {
-        "status": "pending",
-        "checkout_id": checkout_id,
-        "checkout_url": f"{checkout_base}/pay/{checkout_id}?amount={amount}",
-        "message": "Checkout session generated. Complete transaction using checkout_url.",
-    }
+    success_url, cancel_url = _checkout_return_urls()
+    await _ensure_wallet(session, user_id)
+    try:
+        stripe.api_key = _raw_stripe_key
+        stripe_session = await run_in_threadpool(
+            stripe.checkout.Session.create,
+            payment_method_types=["card"],
+            line_items=[
+                {
+                    "price_data": {
+                        "currency": "usd",
+                        "unit_amount": amount_cents,
+                        "product_data": {"name": "SupremeAI wallet top-up"},
+                    },
+                    "quantity": 1,
+                }
+            ],
+            mode="payment",
+            success_url=success_url,
+            cancel_url=cancel_url,
+            client_reference_id=user_id,
+            metadata={
+                "user_id": user_id,
+                "kind": "wallet_topup",
+                "expected_amount_cents": str(amount_cents),
+            },
+            payment_intent_data={
+                "metadata": {
+                    "user_id": user_id,
+                    "kind": "wallet_topup",
+                    "expected_amount_cents": str(amount_cents),
+                }
+            },
+        )
+        checkout_id = getattr(stripe_session, "id", None)
+        checkout_url = getattr(stripe_session, "url", None)
+        if not isinstance(checkout_id, str) or not checkout_id.strip() or not isinstance(checkout_url, str):
+            raise ValueError("Stripe returned an incomplete checkout session")
+        return {
+            "status": "pending",
+            "checkout_id": checkout_id,
+            "checkout_url": checkout_url,
+            "message": "Checkout created. Wallet credit is applied only after verified payment.",
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.warning("Stripe top-up checkout failed (%s)", type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Payment processing is temporarily unavailable",
+        ) from None
 
 
 # ==========================================
@@ -277,7 +303,7 @@ async def add_funds(
 # ==========================================
 @router.get("/plans")
 async def get_subscription_plans():
-    return {"plans": SUBSCRIPTION_PLANS}
+    return {"plans": billing_plans.SUBSCRIPTION_PLANS}
 
 
 # ==========================================
@@ -285,62 +311,52 @@ async def get_subscription_plans():
 # ==========================================
 @router.post("/checkout")
 async def create_checkout_session(
-    payload: CheckoutRequest, token_payload: dict = Depends(get_current_user_token)
+    payload: billing_plans.CheckoutRequest, token_payload: dict = Depends(get_current_user_token)
 ):
-    user_id = token_payload.get("sub")
+    """Create a subscription checkout from the server-owned plan catalog."""
+    user_id = str(token_payload.get("sub") or "").strip()
     if not user_id:
         raise HTTPException(status_code=401, detail="Invalid token")
+    if payload.user_id is not None and payload.user_id != user_id:
+        raise HTTPException(status_code=403, detail="Checkout identity does not match token")
 
+    allowed_price_ids = {
+        plan.id for name, plan in billing_plans.SUBSCRIPTION_PLANS.items() if name != "free" and plan.id
+    }
+    if payload.price_id not in allowed_price_ids:
+        raise HTTPException(status_code=422, detail="Unknown or non-purchasable subscription plan")
+    if not STRIPE_ENABLED or stripe is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Payment processing is temporarily unavailable",
+        )
+
+    success_url, cancel_url = _checkout_return_urls()
     try:
-        # FINAL-TEST FIX (2026-09-13): previously checked `if not stripe_key` on a
-        # SecretStr object, which is always truthy, so unconfigured/invalid keys
-        # sailed through and failed inside the Stripe SDK with a 500. Use the
-        # validated STRIPE_ENABLED flag instead and return a clean 503.
-        #
-        # ERR-G01 FIX (2026-09-15): the previous non-production path fabricated a
-        # paid success state ("mock_session_123" + the customer's success_url)
-        # when Stripe was unconfigured — indistinguishable from a real checkout.
-        # A fabricated billing success poisons entitlement/revenue integrity, so
-        # it is forbidden in EVERY environment. Checkout now fails closed with a
-        # clear 503 until a valid Stripe key is configured.
-        if not STRIPE_ENABLED:
-            logger.warning(
-                "Stripe is not configured — rejecting checkout session request "
-                "without fabricating a payment session (billing integrity guard)."
-            )
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Stripe is not configured. Payment processing is temporarily unavailable.",
-            )
-
         stripe.api_key = _raw_stripe_key
-        stripe_session = stripe.checkout.Session.create(
+        stripe_session = await run_in_threadpool(
+            stripe.checkout.Session.create,
             payment_method_types=["card"],
             line_items=[{"price": payload.price_id, "quantity": 1}],
             mode="subscription",
-            success_url=payload.success_url + "?session_id={CHECKOUT_SESSION_ID}",
-            cancel_url=payload.cancel_url,
+            success_url=success_url,
+            cancel_url=cancel_url,
             client_reference_id=user_id,
-            metadata={"price_id": payload.price_id},
+            metadata={"price_id": payload.price_id, "user_id": user_id},
         )
-        return {
-            "status": "success",
-            "session_id": stripe_session.id,
-            "url": stripe_session.url,
-        }
+        session_id = getattr(stripe_session, "id", None)
+        checkout_url = getattr(stripe_session, "url", None)
+        if not isinstance(session_id, str) or not session_id.strip() or not isinstance(checkout_url, str):
+            raise ValueError("Stripe returned an incomplete checkout session")
+        return {"status": "success", "session_id": session_id, "url": checkout_url}
     except HTTPException:
-        # FINAL-TEST FIX (hardening-2 round 2): the deliberate 503 above was
-        # being swallowed by the blanket `except Exception` below and
-        # converted into an opaque 500, so production clients could never see
-        # the intended "Stripe is not configured" signal. HTTPException must
-        # propagate untouched (same idiom as sslcommerz_webhook_listener).
         raise
-    except Exception as e:
-        logger.error(f"Failed to create Stripe checkout session: {e}")
-        # Generic message to client (never expose internals or stack traces)
+    except Exception as exc:
+        logger.warning("Stripe subscription checkout failed (%s)", type(exc).__name__)
         raise HTTPException(
-            status_code=500, detail="Payment processing error. Please contact support."
-        ) from e
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Payment processing is temporarily unavailable",
+        ) from None
 
 
 # ==========================================
@@ -401,11 +417,13 @@ async def stripe_webhook(request: Request, session: AsyncSession = Depends(get_d
             amount_cents = payment_intent.get("amount_received")
             payment_id = payment_intent.get("id")
             metadata = payment_intent.get("metadata", {})
+            expected_amount_cents = metadata.get("expected_amount_cents") if isinstance(metadata, dict) else None
             if (
                 not isinstance(payment_id, str)
                 or not payment_id.strip()
                 or type(amount_cents) is not int
                 or amount_cents <= 0
+                or amount_cents > 1_000_000
                 or payment_intent.get("currency") != "usd"
                 or not isinstance(metadata, dict)
             ):
@@ -418,6 +436,11 @@ async def stripe_webhook(request: Request, session: AsyncSession = Depends(get_d
             if not user_id:
                 logger.error(f"Payment intent {payment_intent['id']} missing user_id in metadata.")
                 return {"status": "ignored", "reason": "missing metadata"}
+            if (
+                metadata.get("kind") != "wallet_topup"
+                or expected_amount_cents != str(amount_cents)
+            ):
+                raise HTTPException(status_code=400, detail="Unsupported or mismatched payment purpose")
 
             # R2-06 FIX (idempotency): Stripe delivers at-least-once — replays of
             # payment_intent.succeeded used to double-credit wallets. Mirror the
@@ -468,7 +491,7 @@ async def stripe_webhook(request: Request, session: AsyncSession = Depends(get_d
                 )
                 session.add(entry)
 
-            logger.success(f"Successfully credited ${amount_received} to user {user_id}")
+            logger.info(f"Successfully credited ${amount_received} to user {user_id}")
 
         elif event["type"] in (
             "checkout.session.completed", "checkout.session.async_payment_succeeded"
@@ -494,10 +517,16 @@ async def stripe_webhook(request: Request, session: AsyncSession = Depends(get_d
             subscription_id = checkout.get("subscription")
             metadata = checkout.get("metadata")
             price_id = metadata.get("price_id") if isinstance(metadata, dict) else None
+            metadata_user_id = metadata.get("user_id") if isinstance(metadata, dict) else None
+            allowed_price_ids = {
+                plan.id for name, plan in billing_plans.SUBSCRIPTION_PLANS.items() if name != "free" and plan.id
+            }
             if (
                 any(not isinstance(value, str) or not value.strip()
                     for value in (user_id, subscription_id, price_id))
                 or "/" in user_id
+                or price_id not in allowed_price_ids
+                or metadata_user_id != user_id
             ):
                 raise HTTPException(status_code=400, detail="Invalid subscription references")
 

@@ -31,7 +31,7 @@ from pydantic import BaseModel
 
 try:
     from gateway.service.auth_identity import extract_token, resolve_user_id_from_token, is_registered_user_id
-    from gateway.service.keygen import generate_key, verify_key
+    from gateway.service.keygen import verify_key
     from gateway.service.passkey_store import (
         PasskeyConflict,
         PasskeyStoreUnavailable,
@@ -50,7 +50,7 @@ try:
     )
 except ImportError:  # pragma: no cover - flat deploy layout
     from service.auth_identity import extract_token, resolve_user_id_from_token, is_registered_user_id  # type: ignore[no-redef]
-    from service.keygen import generate_key, verify_key  # type: ignore[no-redef]
+    from service.keygen import verify_key  # type: ignore[no-redef]
     from service.passkey_store import (  # type: ignore[no-redef]
         PasskeyConflict,
         PasskeyStoreUnavailable,
@@ -157,9 +157,18 @@ def _mint_passkey_session(owner: str) -> Tuple[str, str]:
     else:
         raise HTTPException(status_code=401, detail="This passkey is not linked to a registered account.")
     try:
-        return generate_key(client_name=client, quota=quota, ttl_seconds=ttl), role
-    except RuntimeError:
-        # keygen fails closed without a signing secret: an error, never a session.
+        try:
+            from gateway.service.auth_verification import _issue_signed_token_with_ttl
+        except ImportError:  # pragma: no cover - flat deploy layout
+            from service.auth_verification import _issue_signed_token_with_ttl
+        token = _issue_signed_token_with_ttl(
+            client_name=client, quota=quota, ttl_seconds=ttl, user_id=owner
+        )
+        return token, role
+    except HTTPException:
+        raise
+    except Exception:
+        # keygen or durable session registration fails closed: no token is returned.
         raise HTTPException(status_code=503, detail="Sign-in is temporarily unavailable.") from None
 
 

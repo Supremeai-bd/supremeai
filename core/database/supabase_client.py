@@ -9,9 +9,10 @@ except ImportError:
 from core.monitoring.logging_config import logger
 
 try:
-    from supabase import Client, create_client
+    from supabase import Client, ClientOptions, create_client
 except ImportError:
     Client = Any  # type: ignore[misc,assignment]
+    ClientOptions = None  # type: ignore[assignment,misc]
     create_client = None
 
 # বাংলা (dual-import guard — #1754 defect 1): `db` client singleton-এর
@@ -35,7 +36,6 @@ from .supabase_ddl_platform import STATEMENTS as _DDL_PLATFORM
 from .supabase_learning_store import LearningStoreMixin
 from .supabase_metrics_store import MetricsStoreMixin
 from .supabase_ops_store import OpsStoreMixin
-from .supabase_query_helpers import first_row
 
 # বাংলা: retry wrapper আলাদা মডিউলে (supabase_retry.py); পুরোনো নামগুলো এখান থেকেও পাওয়া যায়।
 from .supabase_retry import (  # noqa: F401  (re-exported)
@@ -98,6 +98,38 @@ class SupabaseDB(LearningStoreMixin, MetricsStoreMixin, OpsStoreMixin):
             # সার্ভিস কী আলাদাভাবে সেট না থাকলে (ফলব্যাক কেসে supabase_service_key ==
             # supabase_key হয়ে যায়), তাই এখানে primary client-কেই ফলব্যাক ধরা হলো।
             self.service_client = self.client
+
+    def create_auth_client(self) -> Client | None:
+        """Create an isolated, non-persisting Supabase client for one auth request.
+
+        Never use the shared data client for sign-in/sign-up: GoTrue emits auth
+        state changes that replace the shared PostgREST Authorization header.
+        A fresh client plus disabled token persistence prevents concurrent users
+        from changing one another's service client state.
+        """
+        if not self.url or not self.key or create_client is None or ClientOptions is None:
+            return None
+        try:
+            options = ClientOptions(
+                auto_refresh_token=False,
+                persist_session=False,
+            )
+            return create_client(self.url, self.key, options=options)
+        except Exception as exc:
+            logger.warning("Isolated Supabase auth client unavailable (%s)", type(exc).__name__)
+            return None
+
+    @staticmethod
+    def close_auth_client(client: Client | None) -> None:
+        """Close the per-request GoTrue HTTP client without masking auth results."""
+        if client is None:
+            return
+        close = getattr(getattr(client, "auth", None), "close", None)
+        if callable(close):
+            try:
+                close()
+            except Exception as exc:
+                logger.debug("Isolated Supabase auth client close failed (%s)", type(exc).__name__)
 
     @staticmethod
     def _derive_supabase_url(database_url: str | None) -> str | None:
@@ -381,64 +413,6 @@ class SupabaseDB(LearningStoreMixin, MetricsStoreMixin, OpsStoreMixin):
             return bucket < rollout_pct
 
         return True
-
-    # --- GitHub Repos ---
-    def add_github_repo(
-        self, repo_name: str, owner: str, description: str = "", language: str = ""
-    ):
-        self.client.table("github_repos").upsert(
-            {
-                "repo_name": repo_name,
-                "owner": owner,
-                "description": description,
-                "language": language,
-            }
-        ).execute()
-
-    # --- AI Model Behavior ---
-    def get_model_behavior(self, model_name: str) -> Any | None:
-        if not self.client:
-            return None
-        try:
-            res = (
-                self.client.table("ai_model_behavior")
-                .select("*")
-                .eq("model_name", model_name)
-                .single()
-                .execute()
-            )
-            if res.data:
-                return res.data
-            return None
-        except Exception as e:
-            logger.exception(f"Supabase operation error: {e}")
-            # It's okay if a model is not found, so we can log this at a debug level.
-            logger.debug(f"Could not fetch AI model behavior for '{model_name}': {e}")
-            return None
-
-    def upsert_model_behavior(self, data: dict) -> Any | None:
-        # Use upsert with on_conflict on 'model_name' if the table is set up for it.
-        return first_row(
-            self.client, lambda: self.client.table("ai_model_behavior").upsert(data).execute()
-        )
-
-    # --- User Preferences ---
-    def get_user_preferences(self, user_id: str) -> Any | None:
-        if not self.client:
-            return None
-        try:
-            res = self.client.table("user_preferences").select("*").eq("user_id", user_id).execute()
-            if res.data:
-                return res.data[0]
-            return None
-        except Exception as e:
-            logger.exception(f"Supabase operation error: {e}")
-            return None
-
-    def upsert_user_preferences(self, data: dict) -> Any | None:
-        return first_row(
-            self.client, lambda: self.client.table("user_preferences").upsert(data).execute()
-        )
 
     def get_configs_by_category(self, category: str) -> list[dict]:
         client = self._control_plane_reader()

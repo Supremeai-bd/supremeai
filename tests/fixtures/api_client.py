@@ -151,4 +151,6 @@ def mock_supabase_db_client(monkeypatch):
         seen.add(id(db))
         monkeypatch.setattr(db, "client", fake)
         monkeypatch.setattr(db, "service_client", None)
+        monkeypatch.setattr(db, "create_auth_client", lambda: fake)
+        monkeypatch.setattr(db, "close_auth_client", lambda client: None)
     return fake

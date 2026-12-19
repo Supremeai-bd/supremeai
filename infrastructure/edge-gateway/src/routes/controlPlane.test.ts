@@ -136,7 +136,21 @@ describe('control-plane service-health: honest probe metrics (#2230 A13)', () =>
     );
     return {
       status: res.status,
-      body: (await res.json()) as { snapshot: { services: Array<Record<string, unknown>> } },
+      body: (await res.json()) as {
+        snapshot: {
+          host: unknown;
+          hostHistory: unknown[];
+          summary: { p95LatencyMs: number | null };
+          services: Array<Record<string, unknown>>;
+        };
+        traffic: {
+          totalRequests: number | null;
+          rpm: number | null;
+          avgLatencyMs: number | null;
+          errorRatePercent: number | null;
+          history: unknown[];
+        };
+      },
     };
   }
 
@@ -154,13 +168,28 @@ describe('control-plane service-health: honest probe metrics (#2230 A13)', () =>
     expect(status).toBe(200);
     const services = body.snapshot.services;
     expect(services).toHaveLength(3);
+    expect(body.snapshot.host).toBeNull();
+    expect(body.snapshot.hostHistory).toEqual([]);
+    expect(body.snapshot.summary.p95LatencyMs).toBeNull();
+    expect(body.traffic).toEqual({
+      totalRequests: null,
+      rpm: null,
+      avgLatencyMs: null,
+      errorRatePercent: null,
+      history: [],
+    });
     for (const svc of services) {
+      expect(svc.source).toBe('live-http-probe');
       expect(svc.cpuPercent).toBeNull();
       expect(svc.memoryMb).toBeNull();
       expect(svc.memoryPercent).toBeNull();
+      expect(svc.p50LatencyMs).toBeNull();
+      expect(svc.p95LatencyMs).toBeNull();
       const history = svc.history as Array<Record<string, unknown>>;
+      expect(history[0].epochMs).toEqual(expect.any(Number));
       expect(history[0].cpuPercent).toBeNull();
       expect(history[0].memoryMb).toBeNull();
+      expect(history[0].memoryPercent).toBeNull();
     }
     expect(services.map((s) => s.status)).toEqual(['healthy', 'healthy', 'degraded']);
     expect(services.map((s) => s.httpStatus)).toEqual([200, 200, 503]);

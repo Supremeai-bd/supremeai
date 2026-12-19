@@ -178,7 +178,11 @@ def test_preferences_upsert_records_adaptive_signal(tmp_loop_store) -> None:
             new=_fake_extract,
         ),
     ):
-        out = asyncio.run(upsert_preferences(PreferenceUpdate(theme="dark"), user_id="u1"))
+        out = asyncio.run(
+            upsert_preferences(
+                PreferenceUpdate(theme="dark"), user={"sub": "u1"}, user_id=None
+            )
+        )
 
     assert out["status"] == "success"
     signals = tmp_loop_store.list_signals(limit=50)
