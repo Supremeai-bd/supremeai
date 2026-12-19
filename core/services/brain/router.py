@@ -94,7 +94,7 @@ def _bounded_budget(complexity: str, context_length: int | None) -> dict[str, in
     """Return finite per-plan limits; downstream policy must enforce them."""
     budgets = {
         "simple": {"max_steps": 1, "max_tool_calls": 0, "max_context_tokens": 2048, "deadline_ms": 5000},
-        "medium": {"max_steps": 3, "max_tool_calls": 1, "max_context_tokens": 4096, "deadline_ms": 15000},
+        "medium": {"max_steps": 3, "max_tool_calls": 3, "max_context_tokens": 4096, "deadline_ms": 15000},
         "complex": {"max_steps": 5, "max_tool_calls": 3, "max_context_tokens": 8192, "deadline_ms": 30000},
     }
     budget = dict(budgets[complexity])

@@ -11,6 +11,7 @@ export interface BrainExecutionAttempt {
 export interface BrainExecutionBudget {
   max_steps: number;
   max_tool_calls: number;
+  deadline_ms: number;
 }
 
 export interface BrainPlanStep {
@@ -35,6 +36,7 @@ export interface BrainExecutionState {
   adaptationCount: number;
   complete: boolean;
   expiresAt: number;
+  deadlineAt: number;
 }
 
 const MAX_RUNS = 256;
@@ -74,6 +76,7 @@ export class TinyBrainExecutionStateStore {
       remainingBudget: {
         max_steps: Math.min(MAX_PLAN_STEPS, Math.max(0, args.budget.max_steps)),
         max_tool_calls: Math.min(MAX_PLAN_STEPS, Math.max(0, args.budget.max_tool_calls)),
+        deadline_ms: Math.min(30_000, Math.max(0, args.budget.deadline_ms)),
       },
       attempts: [],
       planSteps: [],
@@ -82,6 +85,7 @@ export class TinyBrainExecutionStateStore {
       adaptationCount: 0,
       complete: false,
       expiresAt: now + RUN_TTL_MS,
+      deadlineAt: now + Math.min(30_000, Math.max(0, args.budget.deadline_ms)),
     };
     this.states.set(state.executionId, state);
     return this.copy(state);
@@ -105,6 +109,17 @@ export class TinyBrainExecutionStateStore {
     return { ok: true, state: this.copy(state) };
   }
 
+  resumeAfterClarification(executionId: string): boolean {
+    const state = this.states.get(executionId);
+    if (!state || !state.complete || state.expiresAt <= Date.now() || state.deadlineAt <= Date.now()) return false;
+    if (state.attempts.at(-1)?.outcome !== "partial") return false;
+    state.complete = false;
+    state.planSteps = [];
+    state.completedSteps = [];
+    state.stepOutputs = {};
+    return true;
+  }
+
   begin(executionId: string): boolean {
     if (this.inFlight.has(executionId)) return false;
     this.inFlight.add(executionId);
@@ -120,12 +135,16 @@ export class TinyBrainExecutionStateStore {
     if (!state || state.expiresAt <= Date.now()) return;
     state.remainingBudget.max_steps = Math.min(state.remainingBudget.max_steps, Math.max(0, budget.max_steps));
     state.remainingBudget.max_tool_calls = Math.min(state.remainingBudget.max_tool_calls, Math.max(0, budget.max_tool_calls));
+    const deadline = Math.min(30_000, Math.max(0, budget.deadline_ms));
+    state.remainingBudget.deadline_ms = Math.min(state.remainingBudget.deadline_ms, deadline);
+    state.deadlineAt = Math.min(state.deadlineAt, Date.now() + deadline);
   }
 
   setPlan(executionId: string, steps: BrainPlanStep[]): boolean {
     const state = this.states.get(executionId);
     if (!state || state.expiresAt <= Date.now() || state.complete) return false;
-    if (steps.length > state.remainingBudget.max_steps || steps.length > state.remainingBudget.max_tool_calls) return false;
+    if (state.deadlineAt <= Date.now() || state.remainingBudget.deadline_ms <= 0
+        || steps.length > state.remainingBudget.max_steps || steps.length > state.remainingBudget.max_tool_calls) return false;
     state.completedSteps = [];
     state.stepOutputs = {};
     state.planSteps = steps.slice(0, MAX_PLAN_STEPS).map((step) => ({
@@ -179,7 +198,7 @@ export class TinyBrainExecutionStateStore {
 
   consumeStep(executionId: string): boolean {
     const state = this.states.get(executionId);
-    if (!state || state.complete || state.expiresAt <= Date.now()) return false;
+    if (!state || state.complete || state.expiresAt <= Date.now() || state.deadlineAt <= Date.now()) return false;
     if (state.remainingBudget.max_steps <= 0 || state.remainingBudget.max_tool_calls <= 0) return false;
     state.remainingBudget.max_steps -= 1;
     state.remainingBudget.max_tool_calls -= 1;
@@ -197,6 +216,7 @@ export class TinyBrainExecutionStateStore {
     state.attempts = state.attempts.slice(-MAX_PLAN_STEPS);
     if (outcome === "failure") state.adaptationCount = Math.min(MAX_ADAPTATIONS, state.adaptationCount + 1);
     if (outcome !== "success") state.complete = outcome === "partial" || state.adaptationCount >= MAX_ADAPTATIONS;
+    if (state.deadlineAt <= Date.now()) state.complete = true;
     state.expiresAt = Date.now() + RUN_TTL_MS;
     return this.copy(state);
   }
@@ -220,7 +240,10 @@ export class TinyBrainExecutionStateStore {
     return {
       attempts: state.attempts.slice(-MAX_PLAN_STEPS),
       adaptationCount: state.adaptationCount,
-      remainingBudget: { ...state.remainingBudget },
+      remainingBudget: {
+        ...state.remainingBudget,
+        deadline_ms: Math.max(0, Math.min(state.remainingBudget.deadline_ms, state.deadlineAt - Date.now())),
+      },
     };
   }
 

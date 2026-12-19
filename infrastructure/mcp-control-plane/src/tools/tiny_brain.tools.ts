@@ -105,12 +105,16 @@ function hasValidatedPlanContracts(
   steps: BrainPlanStep[],
   snapshot: ReturnType<typeof discoverForPrompt>,
   catalog: TowerToolCatalog,
+  attemptedCapabilities: ReadonlySet<string>,
 ): boolean {
   if (steps.length === 0 || steps.length > 3) return false;
   const allowed = new Set(snapshot.capabilities.map((capability) => capability.name));
   const byId = new Map<string, BrainPlanStep>();
+  const usedCapabilities = new Set<string>();
   for (const step of steps) {
-    if (!/^step-[1-3]$/.test(step.step_id) || byId.has(step.step_id) || !allowed.has(step.capability_name)) return false;
+    if (!/^step-[1-3]$/.test(step.step_id) || byId.has(step.step_id) || !allowed.has(step.capability_name)
+        || attemptedCapabilities.has(step.capability_name) || usedCapabilities.has(step.capability_name)) return false;
+    usedCapabilities.add(step.capability_name);
     const target = catalog.describe(step.capability_name);
     if (!target.ok) return false;
     const params = target.tool.parameters as Record<string, { type?: unknown; required?: unknown }>;
@@ -142,6 +146,7 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
     {
       prompt: z.string().min(1).describe("User prompt to classify and route"),
       context: z.string().optional().default("").describe("Optional short conversation context"),
+      clarification: z.string().max(2_000).optional().describe("User clarification for a stopped/partial run"),
       execution_id: z.string().uuid().optional().describe("Gateway-owned bounded execution handle for a continuation"),
       previous_attempts: z.array(z.object({
         capability_name: z.string().min(1).max(96).regex(/^[A-Za-z0-9_-]+$/),
@@ -151,7 +156,7 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
         .describe("Deprecated; caller-supplied observations are ignored"),
     },
     { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-    async ({ prompt, context, execution_id, previous_attempts: _untrustedAttempts }) => {
+    async ({ prompt, context, clarification, execution_id, previous_attempts: _untrustedAttempts }) => {
       const base = getTinyBrainBaseUrl();
       if (!base) {
         return { content: [{ type: "text", text: JSON.stringify(DISABLED_TINY_BRAIN) }], isError: false };
@@ -170,11 +175,14 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
         const lookup = tinyBrainExecutionState.get({ executionId: execution_id, tenantId, prompt,
           catalogRevision: catalogSnapshot.capability_catalog_revision, snapshotId: catalogSnapshot.capability_snapshot_id });
         if (!lookup.ok) return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: lookup.reason }) }], isError: true };
+        if (clarification?.trim() && !tinyBrainExecutionState.resumeAfterClarification(execution_id)) {
+          return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "clarification_not_available_for_this_run" }) }], isError: true };
+        }
         runState = lookup.state;
       } else if (tenantId && catalogSnapshot) {
         runState = tinyBrainExecutionState.create({ tenantId, prompt,
           catalogRevision: catalogSnapshot.capability_catalog_revision, snapshotId: catalogSnapshot.capability_snapshot_id,
-          budget: { max_steps: 3, max_tool_calls: 3 } });
+          budget: { max_steps: 3, max_tool_calls: 3, deadline_ms: 30_000 } });
       }
       const observations = execution_id && runState ? tinyBrainExecutionState.continuation(runState.executionId) : null;
       const resp = await fetch(`${base}/v1/brain/route`, {
@@ -183,6 +191,7 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
         body: JSON.stringify({
           task: prompt,
           context_length: context ? context.length : 0,
+          ...(clarification?.trim() ? { clarification: clarification.trim() } : {}),
           ...(observations ? { previous_attempts: observations.attempts,
             prior_adaptation_count: observations.adaptationCount, remaining_budget: observations.remainingBudget } : {}),
           ...(tenantId && catalogSnapshot ? { tenant_id: tenantId, ...catalogSnapshot } : {}),
@@ -221,9 +230,15 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
         ? Math.max(0, planBudget.max_steps) : 0;
       const maxToolCalls = typeof planBudget?.max_tool_calls === "number" && Number.isInteger(planBudget.max_tool_calls)
         ? Math.max(0, planBudget.max_tool_calls) : 0;
-      tinyBrainExecutionState.capBudget(runState.executionId, { max_steps: maxSteps, max_tool_calls: maxToolCalls });
+      const deadlineMs = typeof planBudget?.deadline_ms === "number" && Number.isInteger(planBudget.deadline_ms)
+        ? Math.max(0, planBudget.deadline_ms) : 0;
+      tinyBrainExecutionState.capBudget(runState.executionId, {
+        max_steps: maxSteps, max_tool_calls: maxToolCalls, deadline_ms: deadlineMs,
+      });
       const accepted = dynamicPlan?.status === "proposed" && catalogSnapshot
-        && hasValidatedPlanContracts(steps, catalogSnapshot, catalog)
+        && hasValidatedPlanContracts(
+          steps, catalogSnapshot, catalog, new Set(runState.attempts.map((attempt) => attempt.capability_name)),
+        )
         && tinyBrainExecutionState.setPlan(runState.executionId, steps);
       if (!accepted) tinyBrainExecutionState.complete(runState.executionId);
       return { content: [{ type: "text", text: JSON.stringify({ ...responseBody, execution_id: runState.executionId }) }], isError: false };

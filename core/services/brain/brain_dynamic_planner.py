@@ -45,6 +45,7 @@ class PreviousCapabilityAttempt(BaseModel):
 class ReplanBudget(BaseModel):
     max_steps: int = Field(..., ge=0, le=5)
     max_tool_calls: int = Field(..., ge=0, le=3)
+    deadline_ms: int = Field(30_000, ge=0, le=30_000)
 
 
 class DynamicPlanInputBinding(BaseModel):
@@ -154,6 +155,7 @@ def build_dynamic_plan(
     previous_attempts: list[PreviousCapabilityAttempt] | None = None,
     prior_adaptation_count: int = 0,
     remaining_budget: dict[str, int] | None = None,
+    clarification_provided: bool = False,
 ) -> DynamicPlan:
     """Rank authorized snapshot candidates and compose exact-schema dependencies."""
     live_names = {capability.name for capability in capabilities}
@@ -169,6 +171,7 @@ def build_dynamic_plan(
         effective_budget["max_tool_calls"] = max(
             0, budget.get("max_tool_calls", 0) - len(attempts)
         )
+        effective_budget["deadline_ms"] = max(0, budget.get("deadline_ms", 30_000))
     else:
         effective_budget["max_steps"] = min(
             max(0, budget.get("max_steps", 0)), max(0, remaining_budget.get("max_steps", 0))
@@ -176,6 +179,10 @@ def build_dynamic_plan(
         effective_budget["max_tool_calls"] = min(
             max(0, budget.get("max_tool_calls", 0)),
             max(0, remaining_budget.get("max_tool_calls", 0)),
+        )
+        effective_budget["deadline_ms"] = min(
+            max(0, budget.get("deadline_ms", 30_000)),
+            max(0, remaining_budget.get("deadline_ms", budget.get("deadline_ms", 30_000))),
         )
     remaining_budget = effective_budget
     observed_failures = sum(item.outcome == "failure" for item in attempts)
@@ -193,7 +200,7 @@ def build_dynamic_plan(
             adaptation_count=adaptation_count,
             budget=remaining_budget,
         )
-    if any(item.outcome == "partial" for item in attempts):
+    if any(item.outcome == "partial" for item in attempts) and not clarification_provided:
         return DynamicPlan(
             status="clarification_required",
             adaptation_count=adaptation_count,
@@ -203,6 +210,7 @@ def build_dynamic_plan(
         adaptation_count >= _MAX_ADAPTATIONS
         or remaining_budget["max_tool_calls"] <= 0
         or remaining_budget["max_steps"] <= 0
+        or remaining_budget["deadline_ms"] <= 0
     ):
         return DynamicPlan(
             status="blocked",

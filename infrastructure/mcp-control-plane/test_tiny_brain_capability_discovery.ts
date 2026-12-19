@@ -84,6 +84,7 @@ let capturedBody: Record<string, unknown> | undefined;
 let invocations = 0;
 let throwInvocation = false;
 let documentationArgs: Record<string, unknown> | undefined;
+let mockDeadlineMs = 30_000;
 
 try {
   process.env.TINY_BRAIN_URL = "https://brain.example.test";
@@ -91,13 +92,16 @@ try {
   globalThis.fetch = async (_input, init) => {
     capturedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
     const documentationTask = String(capturedBody?.task).includes("documentation");
+    const clarificationProvided = typeof capturedBody?.clarification === "string";
     return new Response(JSON.stringify({
       ok: true,
       plan: {
-        budget: { max_steps: 3, max_tool_calls: 3 },
+        budget: { max_steps: 3, max_tool_calls: 3, deadline_ms: mockDeadlineMs },
         dynamic_plan: {
           status: "proposed",
-          steps: documentationTask
+          steps: clarificationProvided
+            ? [{ step_id: "step-1", capability_name: "docs_lookup", dependencies: [], input_bindings: [], approval_required: false }]
+            : documentationTask
             ? [
                 { step_id: "step-1", capability_name: "github_search_code", dependencies: [], input_bindings: [], approval_required: false },
                 { step_id: "step-2", capability_name: "docs_lookup", dependencies: ["step-1"],
@@ -180,7 +184,10 @@ try {
   assert.equal(observed[0]?.capability_name, "github_search_code");
   assert.equal(observed[0]?.outcome, "success");
   assert.match(String(observed[0]?.evidence_ref), /^[a-f0-9]{64}$/, "structured evidence is represented by a digest");
-  assert.deepEqual(capturedBody?.remaining_budget, { max_steps: 2, max_tool_calls: 2 });
+  const remaining = capturedBody?.remaining_budget as Record<string, number>;
+  assert.equal(remaining.max_steps, 2);
+  assert.equal(remaining.max_tool_calls, 2);
+  assert.ok(remaining.deadline_ms > 0 && remaining.deadline_ms <= 30_000, "continuations preserve the absolute deadline");
 
   const dependencyPrompt = "Search GitHub code for retry logic and documentation";
   const dependencyRoute = await client.callTool({ name: "tiny_brain_route", arguments: { prompt: dependencyPrompt } });
@@ -190,6 +197,19 @@ try {
   await client.callTool({ name: "tiny_brain_execute_step", arguments: { execution_id: dependencyRun.execution_id,
     prompt: dependencyPrompt, tool: "docs_lookup", arguments: {} } });
   assert.equal(documentationArgs?.repository, "octocat/project", "required output fields bind only to exact matching input fields");
+
+  mockDeadlineMs = 0;
+  const expiredRoute = await client.callTool({
+    name: "tiny_brain_route", arguments: { prompt: "Search GitHub code for retry logic" },
+  });
+  const expiredRun = JSON.parse(String((expiredRoute.content as Array<{ text: string }>)[0]?.text)) as { execution_id: string };
+  const expiredExecution = await client.callTool({ name: "tiny_brain_execute_step", arguments: {
+    execution_id: expiredRun.execution_id, prompt: "Search GitHub code for retry logic",
+    tool: "github_search_code", arguments: { query: "retry logic" },
+  } });
+  assert.equal(expiredExecution.isError, true, "expired deadline prevents all Tower invocation");
+  assert.equal(invocations, 2, "deadline exhaustion does not reach the capability handler");
+  mockDeadlineMs = 30_000;
 
   const interruptedRoute = await client.callTool({
     name: "tiny_brain_route",
@@ -212,6 +232,25 @@ try {
     { capability_name: "github_search_code", outcome: "partial" },
   ], "ambiguous interruption is recorded as partial, never retryable failure");
 
+  const clarificationRoute = await client.callTool({
+    name: "tiny_brain_route", arguments: { prompt: dependencyPrompt },
+  });
+  const clarificationRun = JSON.parse(String((clarificationRoute.content as Array<{ text: string }>)[0]?.text)) as { execution_id: string };
+  throwInvocation = true;
+  await client.callTool({ name: "tiny_brain_execute_step", arguments: { execution_id: clarificationRun.execution_id,
+    prompt: dependencyPrompt, tool: "github_search_code", arguments: { query: "retry logic" } } });
+  throwInvocation = false;
+  const clarified = await client.callTool({ name: "tiny_brain_route", arguments: {
+    prompt: dependencyPrompt, execution_id: clarificationRun.execution_id,
+    clarification: "I need the documentation comparison, not another code search",
+  } });
+  const clarifiedBody = JSON.parse(String((clarified.content as Array<{ text: string }>)[0]?.text)) as {
+    plan: { dynamic_plan: { steps: Array<{ capability_name: string }> } };
+  };
+  assert.equal(capturedBody?.clarification, "I need the documentation comparison, not another code search");
+  assert.equal(clarifiedBody.plan.dynamic_plan.steps[0]?.capability_name, "docs_lookup",
+    "clarification resumes through an unattempted live capability instead of repeating the ambiguous call");
+
   bindTenant = false;
   capturedBody = undefined;
   await client.callTool({
@@ -230,7 +269,7 @@ try {
     },
   });
   assert.equal(unboundExecution.isError, true, "execution requires authenticated tenant authority");
-  assert.equal(invocations, 3, "no-authority attempts never reach Tower");
+  assert.equal(invocations, 4, "no-authority attempts never reach Tower");
 } finally {
   await client.close().catch(() => undefined);
   await server.close().catch(() => undefined);
