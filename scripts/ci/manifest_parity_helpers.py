@@ -11,7 +11,7 @@ FIRST_PARTY_PACKAGES = {
     "core", "api", "admin", "agents", "adaptive_engine", "brain", "browser",
     "common", "config_core", "database", "errors", "external_agents", "governance",
     "integration_layer", "local_executors", "memory", "models", "monitoring",
-    "pyerrorfix", "runs", "scout", "security", "services", "shared", "skills",
+    "pyerrorfix", "runs", "scout", "security", "security_policy", "services", "shared", "skills",
     "tools", "utils", "web_scraper", "adapters", "browser_agent", "card_builder",
     "checkpoint_manager", "main", "service_container", "url_policy", "injector",
     "knowledge_squeezer", "supremeai_intelligence",
@@ -29,6 +29,8 @@ FIRST_PARTY_PACKAGES = {
     # লেখা হতে পারত, যেটা ঠিক যে বিভ্রান্তি এই ফাইলটা দূর করতে বানানো।
     "openapi_servers",
 }
+# বাংলা (#2443): Brain Docker image `main.py` ও `security_policy.py` flat module হিসেবে কপি করে;
+# সেখানে `security_policy` top-level import হলেও এটি local source, কোনো PyPI dependency নয়।
 
 #: distribution নাম → import নাম (PyPI মেটাডেটায় যেটা থাকে না)। একক-উৎস।
 DIST_TO_IMPORT: dict[str, str] = {

@@ -7,7 +7,6 @@ import pytest
 
 from scripts.ci import plan_render_deploys as planner
 
-
 # বাংলা মন্তব্য (#1502): শুধু native MCP repo-root runtime assets নেয়;
 # Docker core/scraper/worker images-এর context-এর বাইরে bootstrap কপি হয় না।
 _RUNTIME_SERVICES = {"mcp"}
@@ -331,7 +330,9 @@ def test_brain_image_installs_its_runtime_manifest():
     docker = (brain / "Dockerfile").read_text().splitlines()
     copy = "COPY --chown=supremeai:supremeai requirements.txt ./"
     install = "RUN pip install --no-cache-dir -r requirements.txt"
+    runtime_copy = "COPY --chown=supremeai:supremeai main.py security_policy.py ./"
     assert copy in docker
     assert install in docker
-    assert docker.index(copy) < docker.index(install) < docker.index("COPY --chown=supremeai:supremeai main.py ./")
+    assert runtime_copy in docker
+    assert docker.index(copy) < docker.index(install) < docker.index(runtime_copy)
     assert sum("pip install" in line and not line.lstrip().startswith("#") for line in docker) == 1
