@@ -196,12 +196,6 @@ jobs:
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: python gateway/model_churn_gate.py --diff-check --base-ref "$PR_BASE_SHA"
-      - name: Critical Security & Architecture Guards Suite
-        run: |
-          pytest -q core/tests/unit_light/test_source_discovery.py gateway/tests/test_source_discovery_proxy.py tests/test_ai_semantic_pr_verifier.py tests/ci/test_workflow_annotation_summary.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/ci/test_owner_approval.py tests/ci/test_owner_approval_reconcile.py tests/ci/test_follower_drain_evidence.py tests/ci/test_superseded_run_guard.py tests/ci/test_heavy_battery_shards.py tests/ci/test_llm_audit_nightly_wiring.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py browser/tests/test_relay_session_state.py browser/tests/test_relay_streaming.py browser/tests/test_relay_kill_switch.py gateway/tests/test_web_engine_stream.py gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py tests/ci/test_pr_auto_merge_freshness.py tests/ci/test_beneficial_recovery.py tests/ci/test_writer_conflict_invariants.py
-          # বাংলা মন্তব্য: একই basename-এর test modules আলাদা pytest process-এ চালাই।
-          pytest -q scripts/ci/test_apply_cross_repo_patch.py tests/test_render_trigger_deploy_contract.py
-          python scripts/ops/wiring_atlas.py --check
       - name: Verify Satellite Client API Contracts
         run: python scripts/ci/nightly_repo_hygiene.py --verify-client-contracts
 
@@ -403,6 +397,13 @@ jobs:
         run: |
           python scripts/ci/advisory_fast_preflight.py --changed-since "origin/${{ github.event.pull_request.base.ref }}" \
             --budget 30 --write-report /tmp/preflight-report.json
+      - name: Critical Security & Architecture Guards Suite
+        if: matrix.shard == 'guards'
+        run: |
+          pytest -n auto -q core/tests/unit_light/test_source_discovery.py gateway/tests/test_source_discovery_proxy.py tests/test_ai_semantic_pr_verifier.py tests/ci/test_workflow_annotation_summary.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/ci/test_owner_approval.py tests/ci/test_owner_approval_reconcile.py tests/ci/test_follower_drain_evidence.py tests/ci/test_superseded_run_guard.py tests/ci/test_heavy_battery_shards.py tests/ci/test_llm_audit_nightly_wiring.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py browser/tests/test_relay_session_state.py browser/tests/test_relay_streaming.py browser/tests/test_relay_kill_switch.py gateway/tests/test_web_engine_stream.py gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py tests/ci/test_pr_auto_merge_freshness.py tests/ci/test_beneficial_recovery.py tests/ci/test_writer_conflict_invariants.py
+          # বাংলা মন্তব্য: একই basename-এর test modules আলাদা pytest process-এ চালাই।
+          pytest -q scripts/ci/test_apply_cross_repo_patch.py tests/test_render_trigger_deploy_contract.py
+          python scripts/ops/wiring_atlas.py --check
       - name: Run Full Unit & Component Guard Battery
         if: matrix.shard == 'battery'
         # বাংলা (#2266): suspected hang case must remain truly offline; empty values
@@ -802,23 +803,31 @@ jobs:
     timeout-minutes: 3
     permissions:
       actions: write
-      pull-requests: read
+      contents: write
+      pull-requests: write
     steps:
-      - name: Check for next eligible open PR & rerun PR CI
+      - name: Check for next eligible open PR, update branch & rerun PR CI
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || github.token }}
           CURRENT_PR: ${{ github.event.pull_request.number }}
         run: |
-          NEXT_BRANCH=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open \
+          NEXT_JSON=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open \
             --json number,isDraft,headRefName,statusCheckRollup \
-            --jq "[.[] | select(.number != ${CURRENT_PR}) | select(.isDraft == false) | select(([.statusCheckRollup[]? | select(.conclusion == \"FAILURE\" or .conclusion == \"ERROR\")] | length) == 0)] | sort_by(.number) | .[0].headRefName // empty")
-          if [ -z "$NEXT_BRANCH" ]; then
+            --jq "[.[] | select(.number != ${CURRENT_PR}) | select(.isDraft == false) | select(([.statusCheckRollup[]? | select(.conclusion == \"FAILURE\" or .conclusion == \"ERROR\")] | length) == 0)] | sort_by(.number) | .[0] // empty")
+          if [ -z "$NEXT_JSON" ]; then
             echo "No other eligible open PR found."
+            exit 0
+          fi
+          NEXT_PR=$(echo "$NEXT_JSON" | jq -r '.number')
+          NEXT_BRANCH=$(echo "$NEXT_JSON" | jq -r '.headRefName')
+          echo "Next eligible Rank-1 PR: #$NEXT_PR ($NEXT_BRANCH)"
+          if gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$NEXT_PR/update-branch" >/dev/null 2>&1; then
+            echo "Updated branch $NEXT_BRANCH against main; fresh synchronize CI run triggered."
             exit 0
           fi
           RUN_ID=$(gh run list --repo "$GITHUB_REPOSITORY" --branch "$NEXT_BRANCH" --workflow "PR CI" --limit 1 --json databaseId -q '.[0].databaseId // empty')
           if [ -n "$RUN_ID" ]; then
-            echo "Rerunning PR CI run $RUN_ID for new Rank-1 branch $NEXT_BRANCH"
+            echo "Branch already up-to-date or update skipped; rerunning PR CI run $RUN_ID for $NEXT_BRANCH"
             gh run rerun "$RUN_ID" --repo "$GITHUB_REPOSITORY" || true
           fi
 
