@@ -46,7 +46,7 @@ def test_auto_merge_requires_every_ci_dependency_to_succeed():
     assert "always()" in condition
     ci_gates = {"fast-preflight", "priority-retry", "checks", "tests", "codeql", "edge-gateway"}
     dependencies = auto_merge["needs"]
-    assert set(dependencies) == ci_gates | {"branch-freshness"}
+    assert set(dependencies) == ci_gates | {"branch-freshness", "rank-gate"}
     for dependency in dependencies:
         assert re.search(rf"needs\.{re.escape(dependency)}\.result\s*==\s*'success'\s*&&", condition)
     assert "needs.branch-freshness.outputs.fresh == 'true'" in condition
