@@ -66,10 +66,15 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$FORCE_DEPLOY" = "true" ]; then
             FORCE_FLAG="--force"
           fi
+          BG_FLAG=""
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "${{ inputs.rollback_service || 'none' }}" = "none" ]; then
+            BG_FLAG="--skip-blue-green-pairs"
+          fi
           python scripts/ci/plan_render_deploys.py \
             --base "${{ github.event.before }}" \
             --head "${{ github.sha }}" \
             $FORCE_FLAG \
+            $BG_FLAG \
             --targets "$DEPLOY_TARGETS" \
             --output "$GITHUB_OUTPUT"
 
@@ -123,7 +128,7 @@ jobs:
           if-no-files-found: ignore
 
   deploy-render-services:
-    name: "Deploy and verify Render (${{ matrix.service }})"
+    name: "Deploy and verify Render (${{ matrix.display_name || matrix.service }})"
     needs: deploy-and-verify
     if: github.ref == 'refs/heads/main' && needs.deploy-and-verify.outputs.has_services == 'true'
     runs-on: ubuntu-24.04
