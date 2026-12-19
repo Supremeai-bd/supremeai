@@ -412,13 +412,38 @@ jobs:
           CORE_API_URL: ""
           SUPREMEAI_AGENT_TOOLS: ""
         run: |
-          python scripts/ci/run_pytest_budgeted.py \
-            --budget-seconds 480 --stall-seconds 150 \
-            --status-json /tmp/pr-battery-status.json \
-            --coverage-json /tmp/pr-coverage.json -- \
-            "@config/ci/pr-battery.args" -n auto --dist worksteal \
-            --junitxml=/tmp/pr-battery.xml \
-            --cov=core --cov-config=core/.coveragerc --cov-report= --cov-report=json:/tmp/pr-coverage.json
+          for attempt in 1 2; do
+            set +e
+            python scripts/ci/run_pytest_budgeted.py \
+              --budget-seconds 240 --stall-seconds 90 \
+              --status-json /tmp/pr-battery-status.json \
+              --coverage-json /tmp/pr-coverage.json -- \
+              "@config/ci/pr-battery.args" -n auto --dist worksteal \
+              --junitxml=/tmp/pr-battery.xml \
+              --cov=core --cov-config=core/.coveragerc --cov-report= --cov-report=json:/tmp/pr-coverage.json
+            rc=$?
+            set -e
+            if [ "$rc" -eq 0 ]; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 1 ]; then
+              RETRY=$(python - <<'PY'
+          import json
+          from pathlib import Path
+          try:
+              outcome = json.loads(Path("/tmp/pr-battery-status.json").read_text(encoding="utf-8")).get("outcome", "")
+          except Exception:
+              outcome = ""
+          print(outcome if outcome in ("stall-abort", "deadline-abort", "hard-kill") else "")
+          PY
+              )
+              if [ -n "$RETRY" ]; then
+                echo "::warning::PR battery hit $RETRY on attempt 1; retrying once cleanly"
+                continue
+              fi
+            fi
+            exit "$rc"
+          done
       - name: Summarize failed PR battery cases for API-visible diagnostics
         if: always() && matrix.shard == 'battery'
         env:
