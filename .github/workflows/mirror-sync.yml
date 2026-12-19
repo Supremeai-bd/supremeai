@@ -7,13 +7,14 @@ on:
   push:
     branches: [main]
     paths:
-      - '**'
-      - '!**/*.md'
-      - '!config/pr_pipeline_queue.yaml'
-      - '!scripts/ops/_INDEX.md'
-      - '**/AGENTS.md'
-      - '.github/**'
+      - 'src/**'
+      - 'functions/**'
+      - 'packages/**'
+      - 'src-tauri/**'
+      - 'e2e/**'
       - 'public-mirror/**'
+      - '.patches/public/**'
+      - '**/AGENTS.md'
   repository_dispatch:
     types: [public-main-push]
   schedule:
