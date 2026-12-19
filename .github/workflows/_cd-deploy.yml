@@ -604,6 +604,7 @@ jobs:
           CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           CF_KV_NAMESPACE_ID: ${{ vars.CLOUDFLARE_KV_NAMESPACE_ID || secrets.CLOUDFLARE_KV_NAMESPACE_ID }}
+          RENDER_MCP_BACKUP_URL: ${{ vars.RENDER_MCP_BACKUP_URL }}
         run: |
           if [ -z "$CF_API_TOKEN" ] || [ -z "$CF_ACCOUNT_ID" ] || [ -z "$CF_KV_NAMESPACE_ID" ]; then
             echo "Cloudflare KV credentials not configured; skipping Blue-Green KV switch."
@@ -611,6 +612,10 @@ jobs:
           fi
           python - <<'PY'
           import os, urllib.request, urllib.error
+
+          mcp_candidates = [("https://supremeai-mcp-tower-live.onrender.com", "/health")]
+          if os.environ.get("RENDER_MCP_BACKUP_URL"):
+              mcp_candidates.append((os.environ["RENDER_MCP_BACKUP_URL"].rstrip("/"), "/health"))
 
           PAIRS = [
               ("ACTIVE_API_BACKEND", [
@@ -621,10 +626,7 @@ jobs:
                   ("https://supremeai-worker-node.onrender.com", "/health"),
                   ("https://supremeai-scraper-node.onrender.com", "/health"),
               ]),
-              ("ACTIVE_MCP_BACKEND", [
-                  ("https://supremeai-mcp-tower-live.onrender.com", "/health"),
-                  ("https://supremeai-mcp-tower.onrender.com", "/health"),
-              ]),
+              ("ACTIVE_MCP_BACKEND", mcp_candidates),
           ]
           cf_token = os.environ["CF_API_TOKEN"]
           cf_acc = os.environ["CF_ACCOUNT_ID"]
