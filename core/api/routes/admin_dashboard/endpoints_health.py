@@ -9,7 +9,7 @@ from . import router
 
 @router.get("/health-map")
 async def get_health_map():
-    from core.health_check import health_checker
+    from core.health.comprehensive_check import health_checker
 
     start = time.perf_counter()
     uptime_seconds = int(time.time() - getattr(health_checker, "_start_time", time.time()))

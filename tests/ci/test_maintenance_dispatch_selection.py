@@ -37,7 +37,7 @@ SCHEDULED_JOBS = set("""ai-safety mission-passk platform-sweep vault-synth-check
  run-guards-registry-check rate-limit-inventory memory-backend-census apply-agent-rule-proposals
  pr-queue-rank-sync script-index-auto-regen free-tier-watch full-suite-ratchet
  docs-auto-regen env-example-auto-sync zero-cost-capacity-probe ecosystem-scout
- automation-watchdog golden-eval-harness golden-eval-gate""".split())
+ automation-watchdog golden-eval-harness golden-eval-gate cache-pressure-cleanup""".split())
 WEEKLY_ONLY = {
     "deep-audit-local", "deep-audit", "platform-deep-audit", "graph-health-sweep",
     "docs-garbage-sweep", "chaos-suite", "browser-e2e", "silent-error",

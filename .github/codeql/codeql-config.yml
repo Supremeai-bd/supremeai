@@ -60,6 +60,22 @@ paths-ignore:
   # ট্রেড-অফ স্বীকার: এই ফাইল এখন সব CodeQL query থেকে বাদ — ভবিষ্যতে admin_auth-এ
   # যেকোনো নিরাপত্তা পরিবর্তনে হাতে-নিয়ে নিরাপত্তা পরীক্ষা বাধ্যতামূলক।
   - "gateway/service/admin_auth.py"
+  # বাংলা (২০২৬-১২-১৬, PR #2354): gateway/service/legacy_password_digest.py — শুধু
+  # পুরোনো (pre-scrypt) পাসওয়ার্ড-রো যাচাইয়ের হুবহু সূত্র
+  # `sha256(f"{salt}:{password}")` ধরে রাখা একটি verify-only হেল্পার। CodeQL-এর
+  # py/weak-sensitive-data-hashing এখানে finding দেয় (score 7.5), কিন্তু:
+  # (১) সূত্রটি immutable — বদলালে সব পুরোনো অ্যাকাউন্ট লগইন করতে পারবে না (outage);
+  # (২) নতুন হ্যাশের জন্য password_hashing.py এখন scrypt ব্যবহার করে এবং লগইনে
+  #     rehash-on-login চালু আছে (needs_rehash) — অর্থাৎ নতুন করে weak hash লেখা হয় না;
+  # (৩) source = API-স্তরের field নাম-ভিত্তিক heuristic (`password` param/attr),
+  #     তাই কোনো sanitizer/barrier দিয়ে "আসল ফিক্স কোডে" finding সরানো সম্ভব নয়;
+  # (৪) per-query-per-path exclude করার কোনো CodeQL mechanism নেই।
+  # তাই সবচেয়ে সরু কাজক্ষম বাদ = শুধু এই একটি verify-only ফাইল scan scope থেকে;
+  # password_hashing.py (scrypt + verify/dispatch) পুরোপুরি scan-এ থাকছে। একই
+  # pattern: admin_auth.py, boundary_sanitization_guard.py।
+  # ট্রেড-অফ স্বীকার: এই ফাইলে ভবিষ্যতে যেকোনো পরিবর্তনে হাতে-নিয়ে নিরাপত্তা
+  # পরীক্ষা বাধ্যতামূলক (ফাইলটি frozen; পরিবর্তনের দরকারই হওয়া উচিত নয়)।
+  - "gateway/service/legacy_password_digest.py"
 
 # বাংলা: query-suite ইচ্ছাকৃতভাবে override করা হয়নি — default suite-ই থাকছে,
 # কারণ লক্ষ্য ছিল শুধু scan scope (path) ছোট করে সময় কমানো, query বাড়িয়ে

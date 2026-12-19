@@ -160,3 +160,11 @@ python scripts/ops/sync_url_policy_mirror.py          # read-only; exits 1 on dr
 python scripts/ops/sync_url_policy_mirror.py --write  # atomic byte copy (refuses symlinks)
 ```
 
+### R1–R8 closeout note (2026-12-15)
+
+Scoped R1–R8 reconciliation, final `done / retained / deferred / hold` dispositions,
+the `DEC-4` compatibility window (`2026-12-15` → `2027-01-14` or 2 release cycles),
+the `DEC-5` `services/` HOLD, and per-batch rollback steps are recorded in
+[`docs/audit/REORG_2297_R1_RECONCILIATION_2026-12-15.md`](../audit/REORG_2297_R1_RECONCILIATION_2026-12-15.md)
+and [`config/ci/reorg_2297_r1_reconciliation.json`](../../config/ci/reorg_2297_r1_reconciliation.json).
+

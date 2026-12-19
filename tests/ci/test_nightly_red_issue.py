@@ -99,3 +99,20 @@ def test_nightly_wiring_bisect_really_runs_on_failure_and_issue_has_permission()
     names = [s.get("name") for s in job["steps"]]
     assert names.index("Known-red ratchet gate") < names.index("Sync nightly red-tests tracking issue")
     assert "tests" in steps["Run full suites (with core/ coverage)"]["run"]  # বাংলা: tests/ (tests/ci-সহ) nightly-তে
+
+
+def test_full_suite_partial_logs_are_summarized_even_after_timeout():
+    job = nightly_workflow(loader=yaml.SafeLoader)["jobs"]["full-suite-ratchet"]
+    steps = job["steps"]
+    names = [step.get("name") for step in steps]
+    suite_index = names.index("Run full suites (with core/ coverage)")
+    summary_index = names.index("Always summarize full-suite logs")
+    summary = steps[summary_index]
+
+    assert summary_index == suite_index + 1
+    assert summary.get("if") == "always()"
+    run = summary.get("run", "")
+    assert "$GITHUB_STEP_SUMMARY" in run
+    assert "tail -n 25" in run
+    assert "/tmp/fs_${name}.txt" in run and "/tmp/fs_${name}.rc" in run
+    assert "not recorded" in run and "no log produced" in run

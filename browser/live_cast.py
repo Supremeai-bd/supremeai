@@ -95,7 +95,7 @@ async def _resolve_page(session_id: str) -> Any | None:
     through to the local registry and finally None — never raises.
     """
     try:
-        from core.browser_session_manager import session_manager
+        from core.tools.browser.session_manager import session_manager
 
         session = await session_manager.get_for_admin(session_id)
         page = getattr(session, "page", None)

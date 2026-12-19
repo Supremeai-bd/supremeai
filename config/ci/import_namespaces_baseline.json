@@ -6,7 +6,7 @@
     "agents": 21,
     "api": 455,
     "brain": 79,
-    "database": 121,
+    "database": 120,
     "memory": 17,
     "middleware": 27,
     "models": 107,
@@ -1415,9 +1415,6 @@
     "core/zero_cost_architecture/swarm_orchestrator_integration.py": {
       "models": 1
     },
-    "gateway/service/app.py": {
-      "database": 1
-    },
     "gateway/tests/routes/commandcenter/conftest.py": {
       "api": 1
     },
@@ -1831,7 +1828,6 @@
     "core/worker_service.py": 1,
     "core/workers/chaos_worker.py": 1,
     "core/workers/precognitive_watcher.py": 1,
-    "gateway/service/app.py": 2,
     "gateway/tests/test_api.py": 1,
     "gateway/tests/test_route_rbac_matrix.py": 1,
     "scripts/billing/quota_enforcer.py": 1,

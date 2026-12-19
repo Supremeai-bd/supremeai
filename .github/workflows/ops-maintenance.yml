@@ -412,7 +412,10 @@ jobs:
   # cleaner (nightly_repo_hygiene.py --purge-gh-caches) একই concurrency group-এ।
   cache-pressure-cleanup:
     name: "Nightly · Cache pressure cleanup (fallback)"
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' &&
+       (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',cache-pressure-cleanup,')))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     continue-on-error: true

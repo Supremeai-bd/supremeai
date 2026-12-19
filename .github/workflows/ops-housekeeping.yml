@@ -1,0 +1,72 @@
+name: Ops housekeeping & reconciliation
+
+# Bengali: housekeeping ও deploy-reconciliation আলাদা workflow-run-এ চলে;
+# এগুলো deploy DAG-এর prerequisite নয়। deploy-reconcile-এর main push/nightly fallback অক্ষত।
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**'
+      - '!**/*.md'
+      - '!config/pr_pipeline_queue.yaml'
+      - '!scripts/ops/_INDEX.md'
+      - '**/AGENTS.md'
+      - '.github/**'
+      - 'public-mirror/**'
+  schedule:
+    - cron: "0 21 * * *"
+  workflow_dispatch:
+    inputs:
+      rollback_service:
+        description: "Set none for ordinary housekeeping; rollback runs are excluded"
+        required: false
+        default: none
+        type: choice
+        options: [none, api, browser, mcp-tower, core, brain, all]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ops-housekeeping-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  housekeeping:
+    name: Ops sync, housekeeping & deploy reconciliation
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
+    uses: ./.github/workflows/_ci-ops-sync.yml
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: write
+    with:
+      rollback_service: ${{ inputs.rollback_service || '' }}
+    secrets: inherit
+
+  warning-summary:
+    name: Summarize Workflow Warnings
+    if: always()
+    continue-on-error: true
+    needs: [housekeeping]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    steps:
+      - name: Checkout trusted default branch
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Summarize source run annotations and log indicators
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ github.run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
+          SOURCE_HEAD_SHA: ${{ github.sha }}
+        run: python3 scripts/ci/workflow_annotation_summary.py

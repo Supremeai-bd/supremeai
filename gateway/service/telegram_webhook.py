@@ -182,6 +182,28 @@ async def _process_and_reply(chat_id: int | str, text: str, msg_id: Optional[int
     await send_telegram_message(chat_id, full_message, reply_to_message_id=msg_id)
 
 
+def _allowed_chat_ids() -> Optional[set[int]]:
+    """Optional allowlist of Telegram chat ids (CSV of integers).
+
+    ``None`` when ``TELEGRAM_ALLOWED_CHAT_IDS`` is unset/blank (allow all);
+    otherwise the parsed set — invalid entries are ignored, and a configured
+    but empty/invalid allowlist denies every chat (fail-closed).
+    """
+    raw = os.getenv("TELEGRAM_ALLOWED_CHAT_IDS", "").strip()
+    if not raw:
+        return None
+    allowed: set[int] = set()
+    for part in raw.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        try:
+            allowed.add(int(part))
+        except ValueError:
+            logger.warning("Ignoring invalid TELEGRAM_ALLOWED_CHAT_IDS entry")
+    return allowed
+
+
 @telegram_router.post("/webhook/telegram")
 async def telegram_webhook(request: Request, background_tasks: BackgroundTasks):
     """
@@ -210,6 +232,9 @@ async def telegram_webhook(request: Request, background_tasks: BackgroundTasks):
     if not isinstance(chat, dict) or type(chat.get("id")) is not int:
         return Response(status_code=status.HTTP_400_BAD_REQUEST)
     chat_id = chat["id"]
+    allowed_chats = _allowed_chat_ids()
+    if allowed_chats is not None and chat_id not in allowed_chats:
+        return {"status": "ignored_unauthorized_chat"}
     text = message["text"].strip()
     msg_id = message.get("message_id")
 

@@ -327,7 +327,7 @@ def test_precheck_has_only_metadata_write_permission_on_trusted_base():
     """Bangla (queue retired): preflight is read-only now - PR hold publication lives in ci-pr.yml/MCP."""
     jobs = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8"))["jobs"]
     job = jobs["resolve-execution-tier"]
-    # verified-tree artifact reads stay read-only (actions: read).
+    # Runner-health selection uses read-only Actions metadata (actions: read).
     assert job["permissions"] == {"contents": "read", "actions": "read"}
     checkout = job["steps"][0]
     assert "ref" not in checkout["with"]

@@ -1,7 +1,6 @@
-# বাংলা: SupremeAI Unified CI/CD Pipeline — Ops sync & housekeeping (main/nightly ops: production liveness, deployment-config SSOT drift, public endpoint sync, log cleanup)।
-# `unified-pipeline.yml` থেকে হুবহু সরানো job (on: workflow_call) — একই রানে চলে, নিজস্ব trigger নেই।
-# dispatch input একই নামে caller থেকে আসে (choice → string; non-dispatch event-এ '' — null-এর মতোই তুলনা)।
-# tier preflight-এর output caller-এর needs থেকে input হিসেবে আসে।
+# বাংলা: Ops sync & housekeeping এবং deploy-reconciliation reusable jobs।
+# `ops-housekeeping.yml` স্বাধীন trigger ও caller; এই workflow deploy pipeline-এর prerequisite নয়।
+# workflow_dispatch-এ rollback_service pass-through হয়, যাতে rollback চলাকালে housekeeping বাদ থাকে।
 
 name: "Ops sync & housekeeping"
 

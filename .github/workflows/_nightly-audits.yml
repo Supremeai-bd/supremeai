@@ -463,20 +463,29 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.GITHUB_TOKEN }}
         run: python .github/scripts/platform_agent_check.py
 
-      # #1915 বাঁতাই: Render free-tier build-minute সুরক্ষা (autoDeploy toggle)
-      # আগে কোনো workflow চালাত না — এখন nightly-তে বাজেট-গার্ড ধাপ।
+      # #1915 বাঁতাই + #2370 ফিক্স: Render free-tier build-minute সুরক্ষা।
+      # platform_agent_check.py stdlib-only এবং python-setup PyYAML ইনস্টল করে না,
+      # তাই render_service_keys.py আগে fail-closed ({}) হয়ে সব সার্ভিস স্কিপ করত।
+      # !cancelled() থাকায় platform sweep ব্যর্থ হলেও বাজেট গার্ড চলে (exit 0;
+      # এটি platform-sweep-এর ব্যর্থতা ঢাকে না)।
       - name: 🛡️ Render Build Budget Guard
+        if: ${{ !cancelled() }}
         env:
           RENDER_API_KEY_1: ${{ secrets.RENDER_API_KEY_1 }}
           RENDER_API_KEY_2: ${{ secrets.RENDER_API_KEY_2 }}
           RENDER_API_KEY_3: ${{ secrets.RENDER_API_KEY_3 }}
+          RENDER_API_KEY_5: ${{ secrets.RENDER_API_KEY_5 }}
+          RENDER_API_KEY_6: ${{ secrets.RENDER_API_KEY_6 }}
           RENDER_API_PAYKARI: ${{ secrets.RENDER_API_PAYKARI || secrets.RENDER_API_KEY_PAYKARI }}
-          RENDER_PRIMARY_SVC_ID: ${{ secrets.RENDER_PRIMARY_SVC_ID }}
-          RENDER_WORKER_SVC_ID: ${{ secrets.RENDER_WORKER_SVC_ID }}
-          RENDER_SCRAPER_SVC_ID: ${{ secrets.RENDER_SCRAPER_SVC_ID }}
+          RENDER_CORE_SERVICE_ID: ${{ vars.RENDER_CORE_SERVICE_ID || secrets.RENDER_CORE_SERVICE_ID || secrets.RENDER_PRIMARY_SVC_ID }}
+          RENDER_WORKER_SERVICE_ID: ${{ vars.RENDER_WORKER_SERVICE_ID || secrets.RENDER_WORKER_SVC_ID }}
+          RENDER_SCRAPER_SERVICE_ID: ${{ vars.RENDER_SCRAPER_SERVICE_ID || vars.RENDER_BROWSER_SERVICE_ID || secrets.RENDER_SCRAPER_SVC_ID }}
           RENDER_MCP_SERVICE_ID: ${{ vars.RENDER_MCP_SERVICE_ID }}
-          RENDER_BRAIN_SERVICE_ID: ${{ secrets.RENDER_BRAIN_SERVICE_ID }}
-        run: python scripts/ci/render_build_budget_guard.py
+          RENDER_API_SERVICE_ID: ${{ vars.RENDER_API_SERVICE_ID || secrets.RENDER_API_SERVICE_ID }}
+          RENDER_BRAIN_SERVICE_ID: ${{ vars.RENDER_BRAIN_SERVICE_ID || secrets.RENDER_BRAIN_SERVICE_ID }}
+        run: |
+          python3 -m pip install --quiet --disable-pip-version-check "PyYAML==6.0.3"
+          python scripts/ci/render_build_budget_guard.py
 
   vault-synth-check:
     # Issue #72: check_infisical_vault_synth.py was dormant (merged but never wired

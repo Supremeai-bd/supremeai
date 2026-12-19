@@ -20,6 +20,7 @@
     "deterministic_pr_fixer.py": "retired with the PR queue (2026-12-16, continuation of #2336): deterministic fix lane ran from the deleted self-heal-apply job; kept as a CLI library.",
     "pr_recovery_gate.py": "retired with the PR queue (2026-12-16, continuation of #2336): the recovery-gate step lived in the unified-pipeline PR-mode lane (deleted); failed-job-first recovery is a new push through ci-pr.yml.",
     "superseded_run_guard.py": "retired with the PR queue (2026-12-16, continuation of #2336): per-PR superseded-run canceling is ci-pr.yml concurrency (cancel-in-progress); script kept as a library for wake/tooling.",
-    "tiny_brain_pr_guard.py": "retired with the PR queue (2026-12-16, continuation of #2336): the ai-evaluate-and-approve landing lane is gone - landing is GitHub native auto-merge gated on ci-pr.yml checks; script kept as a library."
+    "tiny_brain_pr_guard.py": "retired with the PR queue (2026-12-16, continuation of #2336): the ai-evaluate-and-approve landing lane is gone - landing is GitHub native auto-merge gated on ci-pr.yml checks; script kept as a library.",
+    "priority_retry_map.py": "pure mapping/policy library imported by priority_retry_stage.py (roadmap Plan A2) — not a standalone guard; no direct caller by design"
   }
 }

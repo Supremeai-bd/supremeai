@@ -33,7 +33,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "backend"))
 def run_health_check():
     """Run comprehensive system health check and failure predictions."""
     print("=== [SupremeOps] Running Comprehensive Health & Predictive Check ===")
-    from core.health_check import ComprehensiveHealthChecker
+    from core.health.comprehensive_check import ComprehensiveHealthChecker
     checker = ComprehensiveHealthChecker()
     res = asyncio.run(checker.check_all())
     print(f"Health Status: {res.get('status')}")
