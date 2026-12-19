@@ -676,10 +676,47 @@ jobs:
           --expected-head "$EXPECTED_HEAD_SHA"
           --base-branch main
 
+  # ── ③.5 Dynamic Rank-1 Gate: only lowest-numbered non-failing open PR may merge ──
+  rank-gate:
+    name: "Dynamic Rank-1 Gate"
+    needs: [fast-preflight]
+    if: >-
+      always() && !cancelled() &&
+      needs.fast-preflight.result == 'success' &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.base.ref == 'main' &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      is_rank_1: ${{ steps.check.outputs.is_rank_1 }}
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Check if this PR is active Rank-1 (lowest non-failing open PR)
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          # বাংলা মন্তব্য: ওপেন থাকা non-draft PR-গুলোর মধ্যে সবচেয়ে ছোট নম্বরের
+          # নন-ফেইলিং PR-টিই Rank-1; সেটি ফেইল করলে পরবর্তী PR স্বয়ংক্রিয়ভাবে Rank-1 হয়।
+          ACTIVE_RANK_1=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open \
+            --json number,isDraft,statusCheckRollup \
+            --jq '[.[] | select(.isDraft == false) | select(([.statusCheckRollup[]? | select(.conclusion == "FAILURE" or .conclusion == "ERROR")] | length) == 0)] | sort_by(.number) | .[0].number // empty')
+          echo "Active Rank-1 PR: ${ACTIVE_RANK_1:-none} (current: #$PR_NUMBER)"
+          if [ "$ACTIVE_RANK_1" = "$PR_NUMBER" ]; then
+            echo "is_rank_1=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_rank_1=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::PR #$PR_NUMBER held — waiting for Rank-1 PR #${ACTIVE_RANK_1:-unknown} to merge or fail."
+            exit 1
+          fi
+
   # ── ④ Auto-merge: all required CI jobs and freshness evidence must succeed ──
   auto-merge:
     name: "Auto-Merge (enable squash)"
-    needs: [fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, branch-freshness]
+    needs: [fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, branch-freshness, rank-gate]
     # always() disables Actions' implicit success() shortcut, so enumerate every
     # dependency explicitly. Failure, skipped, cancelled, or unknown all block.
     if: >-
@@ -692,6 +729,8 @@ jobs:
       needs.edge-gateway.result == 'success' &&
       needs.branch-freshness.result == 'success' &&
       needs.branch-freshness.outputs.fresh == 'true' &&
+      needs.rank-gate.result == 'success' &&
+      needs.rank-gate.outputs.is_rank_1 == 'true' &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
