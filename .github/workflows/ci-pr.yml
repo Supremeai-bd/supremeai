@@ -810,3 +810,64 @@ jobs:
             echo "Rerunning PR CI run $RUN_ID for new Rank-1 branch $NEXT_BRANCH"
             gh run rerun "$RUN_ID" --repo "$GITHUB_REPOSITORY" || true
           fi
+
+  # ── ⑥ Security Scan (Trivy + OSV-Scanner PR, folded from security-scan.yml) ──
+  trivy:
+    name: "Trivy (deps + Dockerfile + secrets)"
+    needs: [rank-gate]
+    if: >-
+      needs.rank-gate.result == 'success' &&
+      needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.base.ref == 'main' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout full history (git-history secret scan)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Trivy fs scan — lockfiles, requirements, Dockerfiles (block HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          format: table
+          cache: true
+      - name: Trivy repo scan — git-history secrets (block HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: repo
+          scan-ref: .
+          scanners: secret
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          format: table
+          cache: true
+
+  osv-pr:
+    name: "OSV-Scanner (PR — new vulns only)"
+    needs: [rank-gate]
+    if: >-
+      needs.rank-gate.result == 'success' &&
+      needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.base.ref == 'main' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+    with:
+      upload-sarif: false
+      fail-on-vuln: true

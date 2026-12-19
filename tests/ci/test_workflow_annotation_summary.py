@@ -226,8 +226,7 @@ def _is_reusable_only(path: Path) -> bool:
 # বাংলা (simplification ২০২৬-১৬-১২): pr-queue-events/controller মুছে গেছে; ci-pr.yml প্রতি PR-push-এ
 # চলে — high-frequency relay, তাই reporter (বাড়তি check) নয়।
 HIGH_FREQUENCY_RELAYS = {
-    "cross-repo-issue-sync.yml", "ci-pr.yml",
-    "db-backup.yml", "security-scan.yml", "codeql-weekly.yml", "ops-maintenance.yml",
+    "cross-repo-issue-sync.yml", "ci-pr.yml", "ops-maintenance.yml",
 }
 ALL_WORKFLOWS = sorted((Path(__file__).resolve().parents[2] / ".github/workflows").glob("*.yml"))
 WORKFLOWS = [

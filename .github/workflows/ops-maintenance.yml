@@ -443,3 +443,158 @@ jobs:
             python3 scripts/ci/nightly_repo_hygiene.py --purge-gh-caches --apply-cache-cleanup --json /tmp/cache-apply.json > /tmp/cache-apply.md || echo "::warning::cache apply ব্যর্থ (non-blocking)"
             { echo "### Cache pressure cleanup (apply)"; echo '```'; cat /tmp/cache-apply.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  # ── Folded from db-backup.yml ─────────────────────────────────────────────
+  db-backup:
+    name: "Nightly · pg_dump -> AES-256 -> artifact"
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' ||
+       (github.event_name == 'workflow_dispatch' &&
+        (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',db-backup,'))))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: db-backup
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Setup Python
+        uses: ./.github/actions/python-setup
+        with:
+          checkout: false
+      - name: Install postgresql-client-17 (PGDG)
+        run: |
+          set -euo pipefail
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - name: Dump + encrypt (secrets from Infisical)
+        env:
+          INFISICAL_HOST: https://app.infisical.com
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+        run: python scripts/runtime/infisical_bootstrap.py python scripts/backup/pg_nightly_backup.py --out db-backup
+      - name: Upload encrypted backup (30 days)
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: supremeai-db-backup
+          path: db-backup/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Alert admins on failure
+        if: failure()
+        env:
+          INFISICAL_HOST: https://app.infisical.com
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >-
+          python scripts/runtime/infisical_bootstrap.py python scripts/ops/send_alert.py
+          --severity critical --source db-backup --title "Nightly DB backup failed"
+          --body "$RUN_URL" --dedupe db-backup-failed
+
+  # ── Folded from codeql-weekly.yml ─────────────────────────────────────────
+  codeql-weekly:
+    name: "Weekly · CodeQL (${{ matrix.language }})"
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') ||
+      (github.event_name == 'workflow_dispatch' &&
+       (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',codeql-weekly,')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, python]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          languages: ${{ matrix.language }}
+          config-file: .github/codeql/codeql-config.yml
+      - uses: github/codeql-action/autobuild@915412ff23e8b7659517e607487dbeae018f2934 # v4
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          category: /language:${{ matrix.language }}
+
+  # ── Folded from security-scan.yml (schedule arm) ──────────────────────────
+  osv-full:
+    name: "Weekly · OSV-Scanner (full)"
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') ||
+      (github.event_name == 'workflow_dispatch' &&
+       (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',osv-full,')))
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+    with:
+      upload-sarif: true
+      fail-on-vuln: true
+
+  # ── Folded from ops-housekeeping.yml ──────────────────────────────────────
+  housekeeping:
+    name: "Nightly · Ops sync, housekeeping & deploy reconciliation"
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' ||
+       (github.event_name == 'workflow_dispatch' &&
+        (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',housekeeping,'))))
+    uses: ./.github/workflows/_ci-ops-sync.yml
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: write
+    secrets: inherit
+
+  # ── Folded from ci-metrics-report.yml ─────────────────────────────────────
+  ci-metrics-report:
+    name: "Dispatch · CI Metrics Report (#2278)"
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      contains(format(',{0},', inputs.arms), ',ci-metrics-report,')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Compute recent merged PR metrics
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          from scripts.ci.ci_metrics_report import compute_pr_metrics
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          prs = json.loads(subprocess.check_output(["gh","api",f"repos/{repo}/pulls?state=closed&per_page=5"], text=True))
+          out = []
+          for prj in prs:
+            if not prj.get("merged_at"):
+              continue
+            pr = prj["number"]
+            m = compute_pr_metrics(pr_number=int(pr), pr_created_at=prj.get("created_at"), merged_at=prj.get("merged_at"), runs=[])
+            out.append(m.as_dict())
+          print(json.dumps(out, indent=2, ensure_ascii=False))
+          PY

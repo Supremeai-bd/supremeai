@@ -28,6 +28,8 @@ on:
       - 'public-mirror/**'
   schedule:
     - cron: "0 21 * * *" # 03:00 Asia/Dhaka (owner 2026-12-04: all schedules at BD 3 AM)
+  repository_dispatch:
+    types: [public-main-push]
   workflow_dispatch:
     inputs:
       force_cloud:
@@ -972,7 +974,7 @@ jobs:
     needs: [resolve-execution-tier, fatal-gate, fast-gate, runtime-readiness,
             render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback,
             render-heavy-gate-emergency, local-failure-cloud-rerun, codeql, cd-deploy, cd-rollback,
-            edge-gateway-gate, syntax-and-governance-gate, sle-receipt]
+            edge-gateway-gate, syntax-and-governance-gate, sle-receipt, mirror-sync]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -1275,3 +1277,19 @@ jobs:
         # আগে স্ক্রিপ্টটা ছিল কিন্তু কোথাও চলত না (unreachable audit, PR #1814)।
         # উপরের step-এর `npm ci` করা node_modules ব্যবহার করে; নেটওয়ার্ক লাগে না।
         run: python scripts/ci/check_mcp_policy_parity.py
+
+  # ── Mirror & cross-repository sync (folded from mirror-sync.yml) ──────────
+  mirror-sync:
+    name: "Public mirror, cross-repo patches & architecture report"
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
+    uses: ./.github/workflows/_ci-mirror-sync.yml
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      issues: read
+    with:
+      ai_knowledge_issue: ${{ inputs.ai_knowledge_issue || '' }}
+      ai_knowledge_json: ${{ inputs.ai_knowledge_json || '' }}
+      rollback_service: ${{ inputs.rollback_service || '' }}
+    secrets: inherit

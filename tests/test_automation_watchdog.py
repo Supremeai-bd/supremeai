@@ -101,7 +101,6 @@ def test_collect_reads_live_api_only(monkeypatch):
     assert all("event=schedule&status=success" in c for c in calls if "db-backup" in c or "ops-maintenance" in c)
     by_name = {hb["name"]: hb for hb in obs["heartbeats"]}
     assert set(by_name) == {f"schedule:{w}" for w in wd.CRITICAL_SCHEDULES}
-    assert by_name["schedule:db-backup.yml"]["last_seen_epoch"] == NOW - 10 * H
     assert by_name["schedule:ops-maintenance.yml"]["last_seen_epoch"] is None
     assert obs["evaluator"]["last_activity_epoch"] == NOW - H / 2
 

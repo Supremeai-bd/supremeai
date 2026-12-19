@@ -20,12 +20,11 @@ def _trigger(doc: dict) -> dict:
 def test_main_deploy_umbrella_is_main_only_and_has_no_maintenance_callers() -> None:
     main = _load("unified-pipeline.yml")
     triggers = _trigger(main)
-    assert {"push", "schedule", "workflow_dispatch"} <= set(triggers)
-    assert "repository_dispatch" not in triggers
+    assert {"push", "schedule", "workflow_dispatch", "repository_dispatch"} <= set(triggers)
     assert "pull_request" not in triggers
     assert main["concurrency"]["cancel-in-progress"] == "false"
     jobs = main["jobs"]
-    assert {"cd-deploy", "cd-rollback", "warning-summary"} <= set(jobs)
+    assert {"cd-deploy", "cd-rollback", "mirror-sync", "warning-summary"} <= set(jobs)
     assert "ci-ops-sync" not in jobs and "ci-mirror-sync" not in jobs
     assert "ops-housekeeping" not in str(jobs["cd-deploy"].get("needs", []))
     assert "mirror-sync" not in str(jobs["cd-deploy"].get("needs", []))
@@ -33,8 +32,8 @@ def test_main_deploy_umbrella_is_main_only_and_has_no_maintenance_callers() -> N
 
 def test_separate_ops_and_mirror_lanes_keep_their_triggers_and_callers() -> None:
     cases = {
-        "ops-housekeeping.yml": ("housekeeping", "_ci-ops-sync.yml", {"push", "schedule", "workflow_dispatch"}),
-        "mirror-sync.yml": ("mirror-sync", "_ci-mirror-sync.yml", {"push", "schedule", "workflow_dispatch", "repository_dispatch"}),
+        "ops-maintenance.yml": ("housekeeping", "_ci-ops-sync.yml", {"schedule", "workflow_dispatch"}),
+        "unified-pipeline.yml": ("mirror-sync", "_ci-mirror-sync.yml", {"push", "schedule", "workflow_dispatch", "repository_dispatch"}),
     }
     for filename, (job_id, reusable, required_events) in cases.items():
         workflow = _load(filename)
@@ -42,15 +41,10 @@ def test_separate_ops_and_mirror_lanes_keep_their_triggers_and_callers() -> None
         assert required_events <= set(triggers)
         assert "pull_request" not in triggers
         assert workflow["jobs"][job_id]["uses"] == f"./.github/workflows/{reusable}"
-        assert "warning-summary" in workflow["jobs"]
-        assert workflow["jobs"]["warning-summary"]["needs"] == [job_id]
-        assert workflow["jobs"]["warning-summary"]["continue-on-error"] == "true"
-        assert workflow["jobs"]["warning-summary"]["if"] == "always()"
-        assert "cancel-in-progress" in workflow["concurrency"] and workflow["concurrency"]["cancel-in-progress"] == "false"
 
 
 def test_reusable_housekeeping_and_mirror_are_only_called_by_their_own_lane() -> None:
-    for reusable, caller in (("_ci-ops-sync.yml", "ops-housekeeping.yml"), ("_ci-mirror-sync.yml", "mirror-sync.yml")):
+    for reusable, caller in (("_ci-ops-sync.yml", "ops-maintenance.yml"), ("_ci-mirror-sync.yml", "unified-pipeline.yml")):
         part = _load(reusable)
         assert set(_trigger(part)) == {"workflow_call"}
         assert "uses: ./.github/workflows/" + reusable in (WF / caller).read_text(encoding="utf-8")

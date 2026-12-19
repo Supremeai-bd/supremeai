@@ -55,7 +55,6 @@ EVALUATOR_STALE_S = 24 * 3600       # CI evaluator সফল রান: ২৪ �
 #               Gate ওই workflow-এর guardian job-এ থাকে); PR কার্যকলাপ না থাকলে idle, stale নয়।
 # এজেন্ট heartbeat (Upstash, TTL 300s) liveness-signal নয় — কোনো সেশন না চললে key থাকে না।
 CRITICAL_SCHEDULES: dict[str, int] = {
-    "db-backup.yml": 36 * 3600,
     "ops-maintenance.yml": 36 * 3600,
 }
 EVALUATOR_WORKFLOW = "unified-pipeline.yml"
