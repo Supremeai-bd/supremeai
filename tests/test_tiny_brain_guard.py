@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import json
-import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -430,66 +427,15 @@ def jobs():
     return yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"]
 
 
-@pytest.mark.parametrize(("contract", "guard_exit", "exit_code"), [
-    ("legacy", 0, 0), ("current", 0, 0), ("current", 1, 1), ("partial", 0, 1),
-])
-def test_trusted_guard_cli_rollout(jobs, tmp_path, contract, guard_exit, exit_code):
-    script = tmp_path / "scripts/ci/tiny_brain_pr_guard.py"
-    script.parent.mkdir(parents=True)
-    output = tmp_path / "output"
-    calls = tmp_path / "calls"
-    current = ["--head-sha", "--base-sha", "--merge-sha", "--recheck-candidate"]
-    legacy = ["--run-id", "--brain-url", "--dry-run", "--json"]
-    flags = {"legacy": legacy, "current": current, "partial": legacy + current[:1]}[contract]
-    script.write_text(
-        "import json, sys\nfrom pathlib import Path\n"
-        f"if sys.argv[1:] == ['--help']:\n    print({' '.join(flags)!r})\n"
-        f"else:\n    Path({str(calls)!r}).write_text(json.dumps(sys.argv[1:]))\n    sys.exit({guard_exit})\n",
-        encoding="utf-8",
-    )
-    step = jobs["ai-evaluate-and-approve"]["steps"][-1]
-    start, *python, end = step["run"].splitlines()
-    assert (start, end) == ("python3 - <<'PY'", "PY")
-    result = subprocess.run(
-        [sys.executable, "-c", "\n".join(python)],
-        cwd=tmp_path,
-        env={
-            **os.environ, "GITHUB_OUTPUT": str(output), "PR_NUMBER": "1",
-            "EXPECTED_HEAD_SHA": HEAD, "EXPECTED_BASE_SHA": BASE, "TESTED_MERGE_SHA": MERGE,
-        },
-        capture_output=True, text=True, timeout=15,
-    )
-    assert result.returncode == exit_code, result.stderr
-    if contract == "current":
-        assert json.loads(calls.read_text(encoding="utf-8")) == [
-            "--pr", "1", "--head-sha", HEAD, "--base-sha", BASE, "--merge-sha", MERGE,
-        ]
-    else:
-        assert not calls.exists()  # Never evaluate a legacy or partially upgraded guard.
-    if contract == "legacy":
-        assert output.read_text(encoding="utf-8") == "decision=BLOCKED\nreason=legacy_trusted_base_guard\n"
-        assert "normal owner review" in result.stdout
-    else:
-        assert not output.exists()
+# Bangla (simplification 2026-12-16, continuation of #2336): the unified-pipeline PR-queue
+# lane (verify-pr / ai-evaluate-and-approve / merge-verified-pr / owner-review-hold /
+# rank-landing-gate) retired - PR CI + landing now live in ci-pr.yml (native auto-merge).
+# The retired-lane wiring tests were removed with the lane.
 
 
 def test_required_ci_and_candidate_bindings_are_from_this_run(jobs):
-    decision = jobs["ai-evaluate-and-approve"]
-    assert set(decision["needs"]) == set(job_results()) | {"verify-pr"}
-    assert "needs.verify-pr.result == 'success'" in decision["if"]
-    for job in (decision, jobs["merge-verified-pr"]):
-        # বাংলা মন্তব্য: merge-verified-pr job-এর প্রথম দুটো step checkout+run —
-        # auto-doctor (audit A3) step অন্য জায়গায়, তাই checkout/run কে নামে খুঁজি (পজিশন-ভঙ্গুরতা এড়াতে)।
-        steps = job["steps"]
-        checkout = next(s for s in steps if "uses" in s and "checkout" in s["uses"])
-        run = next(s for s in steps if "run" in s and "EXPECTED_HEAD_SHA" in s.get("env", {}))
-        assert checkout["with"]["ref"] == "${{ needs.resolve-execution-tier.outputs.pr_base_sha }}"
-        assert checkout["with"]["persist-credentials"] is False
-        assert run["env"]["EXPECTED_HEAD_SHA"] == "${{ needs.resolve-execution-tier.outputs.pr_head_sha }}"
-        assert run["env"]["EXPECTED_BASE_SHA"] == "${{ needs.resolve-execution-tier.outputs.pr_base_sha }}"
-        assert run["env"]["TESTED_MERGE_SHA"] == "${{ needs.resolve-execution-tier.outputs.tested_sha }}"
-    assert decision["permissions"] == {"contents": "read", "pull-requests": "read"}
-    assert decision["steps"][-1]["env"]["PR_GATE_RESULTS"] == "${{ toJSON(needs) }}"
+    # Bangla (queue retired): landing bindings moved to ci-pr.yml; keep the render-heavy
+    # attestation bindings that still live here (tested_sha = this run's commit).
     render = next(step for step in jobs[guard.RENDER]["steps"] if step.get("id") == "render-ci")
     assert render["env"]["EXPECTED_SHA"] == "${{ needs.resolve-execution-tier.outputs.tested_sha }}"
     assert "PR_HEAD_SHA" not in render["env"]
@@ -497,66 +443,38 @@ def test_required_ci_and_candidate_bindings_are_from_this_run(jobs):
 
 
 def test_drafts_skip_landing_but_ready_for_review_runs_it(jobs):
-    assert "needs.resolve-execution-tier.outputs.pr_draft == 'false'" in jobs["ai-evaluate-and-approve"]["if"]
-    # বাংলা (#2220 ধাপ ৪খ): PR CI এখন PR-mode dispatch — `ready_for_review` dispatcher-এর trigger (draft = dispatch নয়)
-    path = ROOT / ".github/workflows/pr-queue-events.yml"
-    # PyYAML SafeLoader treats the workflow key `on` as the boolean True.
-    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-    assert "ready_for_review" in workflow[True]["pull_request"]["types"]
-    assert "!github.event.pull_request.draft" in workflow["jobs"]["pr-ci-dispatch"]["if"]
+    # Bangla (queue retired): draft gating lives in ci-pr.yml (checks job if-condition).
+    ci_pr = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
+    assert "!github.event.pull_request.draft" in ci_pr["checks"]["if"]
 
 
 def test_workflow_has_one_merge_path_and_out_of_queue_owner_hold(jobs):
-    # বাংলা (#1420): owner gate আর environment নয় — OWNER_REVIEW = লেবেল + queue-এর বাইরে।
+    # Bangla (queue retired): the unified main pipeline NEVER merges PRs - exactly one
+    # merge path exists repo-wide, in ci-pr.yml (GitHub native auto-merge, squash).
     assert "auto-merge-high-risk" not in jobs
-    hold = jobs["owner-review-hold"]
-    assert "environment" not in hold
-    assert "contents" in hold["permissions"] and hold["permissions"]["contents"] == "read"
-    assert "needs.ai-evaluate-and-approve.result == 'success'" in hold["if"]
-    assert "decision == 'OWNER_REVIEW'" in hold["if"] and "!=" not in hold["if"]
-    assert "owner_approval.py hold" in hold["steps"][-1]["run"]
-    merge = jobs["merge-verified-pr"]
-    # বাংলা (#2046): parallel CI-তে non-Rank-1 PR-ও landing পর্যন্ত যায় — merge শুধু live Rank-1 gate সবুজ হলে।
-    assert merge["needs"] == ["resolve-execution-tier", "ai-evaluate-and-approve", "rank-landing-gate"]
-    assert "needs.rank-landing-gate.outputs.rank1 == 'true'" in merge["if"]
-    assert jobs["rank-landing-gate"]["outputs"]["rank1"] == "${{ steps.rank.outputs.rank1 }}"
-    assert "needs.ai-evaluate-and-approve.result == 'success'" in merge["if"]
-    assert "decision == 'AUTO_MERGE'" in merge["if"] and "OWNER_REVIEW" not in merge["if"]
-    assert "admin_reasons" in jobs["ai-evaluate-and-approve"]["outputs"]
     commands = [step.get("run", "") for job in jobs.values() for step in job.get("steps", [])]
-    assert not any("--auto-rebase" in command for command in commands)
-    merges = [command for command in commands if "gh pr merge" in command]
+    assert not any("gh pr merge" in command for command in commands)
+    ci_pr_text = (ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8")
+    merges = [ln for ln in ci_pr_text.splitlines() if "gh pr merge" in ln]
     assert len(merges) == 1
-    assert merges[0].index("--recheck-candidate") < merges[0].index("gh pr merge")
-    assert '--match-head-commit "$EXPECTED_HEAD_SHA"' in merges[0]
+    assert "--auto" in merges[0] and "--squash" in merges[0] and "--delete-branch" in merges[0]
     assert "--admin" not in merges[0]
+    ci_pr = yaml.safe_load(ci_pr_text)
+    merge_job = ci_pr["jobs"]["auto-merge"]
+    merge_actions = " ".join(str(merge_job["if"]).split())
+    assert '"synchronize"' in merge_actions, "new commits must re-evaluate and enable auto-merge after CI"
+    assert "!cancelled()" in merge_actions
+    required_gates = ("fast-preflight", "priority-retry", "checks", "tests", "codeql", "edge-gateway")
+    assert set(required_gates) <= set(merge_job["needs"])
+    for gate in required_gates:
+        assert f"needs.{gate}.result == 'success'" in merge_actions, (
+            f"auto-merge must fail closed on {gate} (bare !cancelled() disables implicit success())"
+        )
+        assert f"needs.{gate}.result != 'failure'" not in merge_actions
 
 
-@pytest.mark.parametrize(("failed_result", "tier", "expected"), [
-    ("success", "github-ubuntu-render-backend", 0),
-    ("skipped", "github-ubuntu-render-backend", 1),
-    ("failure", "github-ubuntu-render-backend", 1),
-    ("success", "local-self-hosted", 1),
-])
-def test_hosted_pr_verdict_requires_success_on_the_tested_lane(jobs, failed_result, tier, expected):
-    job = jobs["verify-pr"]
-    # বাংলা (#recovery-liveness): recovery-mode-এ verify-pr স্কিপ হয় —
-    # ইচ্ছাকৃতভাবে skip হওয়া গেটের success দাবি করে রান লাল হওয়া বন্ধ
-    # (সেই ক্ষেত্রে recovery-restore-rank-ই একমাত্র বিচারক)।
-    assert job["if"] == "${{ always() && !cancelled() && needs.resolve-execution-tier.outputs.is_pr == 'true' && needs.resolve-execution-tier.outputs.recovery_mode != 'true' && needs.resolve-execution-tier.outputs.queue_eligible != 'false' }}"
-    assert job["permissions"] == {}
-    outcomes = {name: {"result": "success"} for name in job["needs"]}
-    outcomes["render-heavy-gate-fallback"]["result"] = failed_result
-    start, *python, end = job["steps"][0]["run"].splitlines()
-    assert (start, end) == ("python3 - <<'PY'", "PY")
-    result = subprocess.run(
-        [sys.executable, "-c", "\n".join(python)],
-        env={**os.environ, "RESULTS": json.dumps(outcomes), "TIER": tier, "GITHUB_SHA": MERGE},
-        capture_output=True, text=True, timeout=10,
-    )
-    assert result.returncode == expected, result.stderr
-    if expected == 0:
-        assert MERGE in result.stdout
+# Bangla (queue retired): verify-pr's hosted-verdict bridge retired with the PR lane -
+# ci-pr.yml runs the full battery on the PR itself (no dispatch verdict aggregation).
 
 
 # ── ক: generated ফাইল ও push-এ GitHub-এর স্বয়ংক্রিয় dismissal ────────────────────────────────
@@ -694,7 +612,7 @@ def test_patch_to_files_shapes_like_github_and_rejects_binary():
     "infrastructure/mcp-control-plane/src/registry/capability.registry.ts",
     "infrastructure/mcp-control-plane/src/dynamic/tool.registry.ts",
     "infrastructure/mcp-control-plane/src/actions/executor.ts",
-    "core/agent_tool_policy.py", "core/mcp_allowlist.py", "core/tools/headless_agent_registry.py",
+    "core/agent_tool_policy.py", "core/mcp_runtime/mcp_allowlist.py", "core/mcp_allowlist.py", "core/tools/headless_agent_registry.py",
     ".github/constitution/rules.yml", ".github/constitution/exceptions.yml", "scripts/ci/generate_agents_md.py",
     ".github/scripts/constitution/gates.py",
 ])
@@ -759,11 +677,14 @@ def test_pr_landing_does_not_require_nightly_golden_eval(eval_result):
 
 def test_pr_eval_policy_is_atomic_across_verification_landing_and_live_gate(jobs):
     """বাংলা: workflow policy/needs/authoritative guard একসাথে না বদলালে regression।"""
+    # Bangla (queue retired): golden-eval jobs stay nightly-only; the unified main
+    # pipeline never wires them into any job.
     assert "golden-eval-harness" not in jobs
     assert "golden-eval-gate" not in jobs
-    for job in ("verify-pr", "ai-evaluate-and-approve"):
-        assert "golden-eval-harness" not in jobs[job]["needs"]
-        assert "golden-eval-gate" not in jobs[job]["needs"]
+    for job in jobs.values():
+        needs = job.get("needs", [])
+        nl = needs if isinstance(needs, list) else [needs]
+        assert "golden-eval-harness" not in nl and "golden-eval-gate" not in nl
     ops_jobs = nightly_workflow()["jobs"]
     assert "golden-eval-harness" in ops_jobs
     assert "golden-eval-gate" in ops_jobs

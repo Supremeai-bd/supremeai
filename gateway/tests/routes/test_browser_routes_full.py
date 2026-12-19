@@ -120,7 +120,7 @@ class TestHealthProbe:
         caps = {c["name"]: c for c in body["capabilities"]}
         assert caps["security-scan"]["available"] is False
         assert caps["screenshot"]["available"] is False
-        assert "check crashed" in caps["screenshot"]["error"]
+        assert caps["screenshot"]["error"] == "RuntimeError"  # no exception-message leakage
         assert caps["ai-action"]["available"] is True
 
     async def test_real_capability_checks(self, public_env):

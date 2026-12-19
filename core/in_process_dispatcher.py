@@ -33,7 +33,8 @@ class InProcessCapabilityDispatcher:
             return handler(payload)
         except Exception as exc:
             logger.exception("Dispatch failed for capability=%s", capability)
-            return {"success": False, "error": str(exc), "capability": capability}
+            # বাংলা (CodeQL stack-trace-exposure): dispatch-result-এ শ্রেণি-নাম; পূর্ণ বিস্তারিত logger.exception-এ।
+            return {"success": False, "error": type(exc).__name__, "capability": capability}
 
 
 # Backward compatibility alias

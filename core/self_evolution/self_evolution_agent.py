@@ -34,8 +34,8 @@ try:
 except ImportError:
     FitnessEngine = None  # type: ignore[misc,assignment]
 
-from core.immune_system import ImmuneSystemScanner
 from core.models.evolution import CodeProposal
+from core.security.ast_security_scanner import ImmuneSystemScanner
 
 
 class SelfEvolutionAgent:

@@ -589,8 +589,20 @@ def generate_api_key(prefix: str = API_KEY_PREFIX) -> str:
 
 
 def hash_api_key(key: str) -> str:
+    """Return a deterministic keyed digest for generated API tokens, not passwords.
+
+    ``generate_api_key`` uses 32 cryptographically random bytes, so tokens have
+    high entropy and are not human-chosen passwords. HMAC-SHA-256 with the
+    server-side signing secret keeps indexed database lookup fast while
+    preventing a database-only leak from validating guesses offline.
+    """
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives import hmac as crypto_hmac
+
     secret = _get_api_key_signing_secret()
-    digest = hmac.new(secret.encode(), key.encode(), hashlib.sha256).hexdigest()
+    mac = crypto_hmac.HMAC(secret.encode(), hashes.SHA256())
+    mac.update(key.encode())
+    digest = mac.finalize().hex()
     return f"sha256${digest}"
 
 

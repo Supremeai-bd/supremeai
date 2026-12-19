@@ -106,6 +106,23 @@ def test_new_short_name_import_is_caught(tmp_path: Path) -> None:
     assert "swallow" in result.stderr
 
 
+def test_virtualenv_python_is_not_counted_as_repo_code(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    (repo / "scripts" / "ci").mkdir(parents=True)
+    (repo / "config" / "ci").mkdir(parents=True)
+    copied = repo / "scripts" / "ci" / "import_namespace_guard.py"
+    copied.write_text(SCRIPT.read_text(encoding="utf-8"), encoding="utf-8")
+    (repo / "config" / "ci" / "import_namespaces_baseline.json").write_text(
+        json.dumps(json.loads(BASELINE.read_text(encoding="utf-8"))), encoding="utf-8"
+    )
+    dependency = repo / ".venv-coverage" / "lib" / "site-packages" / "fixture.py"
+    dependency.parent.mkdir(parents=True)
+    dependency.write_text("from agents.runtime import Agent\n", encoding="utf-8")
+
+    result = _run("--check", cwd=repo, script=copied)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 def test_dead_backend_prefix_is_caught(tmp_path: Path) -> None:
     """`backend/` ডিরেক্টরি নেই — এই import কেবল ব্যর্থ হতে পারে, তাই FAIL।"""
     repo = tmp_path / "repo2"

@@ -150,7 +150,7 @@ async def test_tool_loop_flag_off_unchanged(monkeypatch: pytest.MonkeyPatch) -> 
 async def test_mcp_call_tool_disconnect_propagates_flag_off(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from core.mcp_client import ControlTowerClient
+    from core.mcp_runtime.mcp_client import ControlTowerClient
 
     monkeypatch.delenv("SUPREMEAI_RUN_FABRIC_UNIVERSAL", raising=False)
     client = ControlTowerClient(use_sse=False)

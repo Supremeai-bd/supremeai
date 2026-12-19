@@ -48,8 +48,18 @@ def run_cli(runner_cls: type, default_threshold: float) -> None:
     """CLI entry point for mutation_testing.py."""
     import argparse
     import asyncio
+    import inspect
+    import shlex
     import subprocess  # nosec B404
     import sys
+
+    # বাংলা (#2265): workflow `_nightly-tests.yml` স্টেপটি `--timeout 60` পাঠায়,
+    # কিন্তু argparse-এ ফ্ল্যাগটি ছিল না → `unrecognized arguments` exit 2 (লাল annotation)।
+    # ডিফল্ট runner-এর সিগনেচার থেকে (mutation_testing.MUTANT_TIMEOUT) — hard-code নয়।
+    try:
+        timeout_default = int(inspect.signature(runner_cls.__init__).parameters["timeout"].default)
+    except (KeyError, TypeError, ValueError):
+        timeout_default = 30
 
     parser = argparse.ArgumentParser(
         description="SupremeAI 2.0 — Mutation Testing Engine",
@@ -59,6 +69,7 @@ def run_cli(runner_cls: type, default_threshold: float) -> None:
     parser.add_argument("--recursive", "-r", action="store_true", help="Process directory recursively")
     parser.add_argument("--threshold", "-th", type=float, default=default_threshold, help="Min mutation score (%%)")
     parser.add_argument("--parallel", "-p", type=int, default=4, help="Parallel workers")
+    parser.add_argument("--timeout", type=int, default=timeout_default, help="Per-mutant test timeout (seconds)")
     parser.add_argument("--test-command", default="", help="Comma-separated test command")
     parser.add_argument("--changed-since", default="", help="Git ref to diff changed .py files against")
     parser.add_argument("--max-mutants", type=int, default=60, help="Hard cap on total mutants")
@@ -83,13 +94,19 @@ def run_cli(runner_cls: type, default_threshold: float) -> None:
         for cls, paths in critical_hits.items():
             logger.info(f"  critical[{cls}]: {', '.join(paths)}")
 
-    test_command = [p.strip() for p in args.test_command.split(",") if p.strip()] or None
+    # বাংলা (#2265): workflow স্পেসসহ পুরো কমান্ড এক অংশে পাঠায় — comma-split একটি
+    # argv element বানাত আর subprocess-এ FileNotFoundError হতো; তাই প্রতি অংশ shlex-split।
+    test_command = [
+        token
+        for part in args.test_command.split(",")
+        for token in shlex.split(part.strip())
+    ] or None
     enforce = bool(args.changed_since and critical_hits) and not args.advisory
 
     async def _run() -> None:
         runner = runner_cls(
             threshold=args.threshold, parallel=args.parallel, test_command=test_command,
-            only_files=only_files, max_mutants=max(0, args.max_mutants),
+            timeout=args.timeout, only_files=only_files, max_mutants=max(0, args.max_mutants),
         )
         target_path = Path(args.target)
         if target_path.is_file():

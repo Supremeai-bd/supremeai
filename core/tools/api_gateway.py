@@ -60,7 +60,9 @@ class InternalGateway:
             response = httpx.post(safe_url, json=payload, timeout=10.0, follow_redirects=False)
             return {"success": response.is_success, "response": response.text}
         except Exception as exc:
-            return {"success": False, "error": str(exc)}
+            # বাংলা (CodeQL stack-trace-exposure): webhook-result-এ শ্রেণি-নাম; বিস্তারিত সার্ভার-লগে।
+            logger.warning("[api-gateway] make webhook post failed: %s", exc)
+            return {"success": False, "error": type(exc).__name__}
 
 
 APIGateway = InternalGateway

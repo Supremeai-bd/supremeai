@@ -63,9 +63,7 @@ services:
       - SUPREMEAI_GATEWAY_URL
     watch_paths:
       - "gateway/**"
-      - "config/routing_policy*"
       - "render.yaml"
-      - "scripts/lib/**"
       - "scripts/runtime/infisical_bootstrap.py"
     exclude_paths:
       - "scripts/lib/render_client.py"
@@ -146,11 +144,13 @@ services:
       - MCP_URL
     watch_paths:
       - "infrastructure/mcp-control-plane/**"
-      - "core/mcp_adapters/**"
-      - "backend/mcp_adapters/**"
-      - "mcp.json"
-      - "scripts/runtime/**"
+      - "scripts/runtime/infisical_bootstrap.py"
       - "render.yaml"
+    exclude_paths:
+      - "infrastructure/mcp-control-plane/test_*.ts"
+      - "infrastructure/mcp-control-plane/test/**"
+      - "infrastructure/mcp-control-plane/*.md"
+      - "infrastructure/mcp-control-plane/**/*.md"
 
   core:
     render_name: supremeai-primary

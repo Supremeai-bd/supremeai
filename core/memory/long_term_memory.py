@@ -43,7 +43,7 @@ class MemoryManager:
 
     async def add_memory(self, learning: str, url: str, metadata: dict[str, Any] | None = None):
         """Adds a new learning to the long-term memory."""
-        from core.embeddings import embed_for_pgvector
+        from core.knowledge.embeddings import embed_for_pgvector
 
         logger.info(f"Adding new memory: '{learning}' from {url}")
         try:
@@ -75,7 +75,7 @@ class MemoryManager:
 
     async def retrieve_relevant_memories(self, query: str, top_k: int = 3) -> list[str]:
         """Retrieves the most relevant memories for a given query."""
-        from core.embeddings import embed_for_pgvector
+        from core.knowledge.embeddings import embed_for_pgvector
 
         logger.info(f"Retrieving memories relevant to: '{query}'")
         try:

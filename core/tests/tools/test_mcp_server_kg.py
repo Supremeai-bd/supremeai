@@ -63,15 +63,7 @@ class AuditRecorder:
         latency_ms: float = 0.0,
         error: str | None = None,
         tenant_id: str | None = None,
-        # ── MCP Tower gap-4 (#928): extended per-agent audit contract ──
-        agent_id: str = "unknown",
-        client_role: str = "agent",
-        provider: str = "unknown",
-        args_hash: str = "",
-        result_status: str = "ok",
-        result_ref: str | None = None,
-        hitl_required: bool = False,
-        hitl_approver: str | None = None,
+        **extra: Any,
     ) -> None:
         self.calls.append(
             {
@@ -81,13 +73,13 @@ class AuditRecorder:
                 "latency": latency_ms,
                 "error": error,
                 "tenant": tenant_id,
-                "agent_id": agent_id,
-                "client_role": client_role,
-                "provider": provider,
-                "args_hash": args_hash,
-                "result_status": result_status,
-                "result_ref": result_ref,
-                "hitl": {"required": hitl_required, "approver": hitl_approver},
+                "agent_id": extra.get("agent_id", "unknown"),
+                "client_role": extra.get("client_role", "agent"),
+                "provider": extra.get("provider", "unknown"),
+                "args_hash": extra.get("args_hash", ""),
+                "result_status": extra.get("result_status", "ok"),
+                "result_ref": extra.get("result_ref"),
+                "hitl": {"required": extra.get("hitl_required", False), "approver": extra.get("hitl_approver")},
             }
         )
 
@@ -730,7 +722,7 @@ class TestAuditWiring:
         the tenant context actually lands in the entry (regression lock: the
         convenience wrapper previously dropped ``tenant_id`` before constructing
         MCPAuditEntry, making every audited call raise ValueError)."""
-        from core.mcp_audit import audit_tool_call, get_audit_logger
+        from core.mcp_runtime.mcp_audit import audit_tool_call, get_audit_logger
 
         logger_instance = get_audit_logger()
         before = len(logger_instance._buffer)

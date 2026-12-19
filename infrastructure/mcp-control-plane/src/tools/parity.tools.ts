@@ -36,6 +36,10 @@ export function pathMatchesAnyGlob(filePath: string, patterns: string[]): boolea
   return patterns.some((p) => globToRegExp(p).test(filePath));
 }
 
+export function pathIsRelevant(filePath: string, watchPaths: string[], excludePaths: string[] = []): boolean {
+  return pathMatchesAnyGlob(filePath, watchPaths) && !pathMatchesAnyGlob(filePath, excludePaths);
+}
+
 /**
  * Changed-file list between two commits via the GitHub compare API — the SAME
  * question plan_render_deploys.py answers at deploy time (`git diff --name-only
@@ -253,7 +257,7 @@ async function runParityAudit(): Promise<ParityAuditResult> {
             svcStatus = "drift_detected";
             anyRenderDrift = true;
           } else {
-            const relevant = changed.some((f) => pathMatchesAnyGlob(f, target.watchPaths!));
+            const relevant = changed.some((f) => pathIsRelevant(f, target.watchPaths!, target.excludePaths || []));
             pathRelevance = relevant ? "changed" : "none";
             if (relevant) {
               svcStatus = "drift_detected";

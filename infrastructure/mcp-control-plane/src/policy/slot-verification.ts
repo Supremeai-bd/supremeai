@@ -23,6 +23,7 @@ import type { UserRole } from "./auth.context.js";
 import { roleRank } from "./auth.context.js";
 import { autoRegisterGuestClient, isValidClientName, namedClientFromUrl } from "./auto-register.js";
 import { decideNameOnlyAuth, isSimpleNameAuthEnabled } from "../lib/simple_name_auth.js";
+import { loginRoleSatisfiesRow, verifyUserLoginCredential } from "./user_login_auth.js";
 import { recordSlotAudit } from "./slot-audit.js";
 import { verifyTotpWithReplayProtection } from "./totp.js";
 import { getAdminTotpSecret } from "./step_up.js";
@@ -342,9 +343,11 @@ async function resolveAnonymousSession(
   }
 
   // No / invalid credential: simple name-only auth (owner directive
-  // 2026-12-11) checks the DB record for this exact name. An ACTIVE record
-  // whose role is viewer/agent IS the authentication — no token needed
-  // (viewer/agent দিয়ে repo/tool কাজ চলে; admin/supremeadmin কখনো নয়)।
+  // 2026-12-11, revised 2026-12-15 FINAL) — viewer/agent-এর জন্য ACTIVE DB
+  // record-ই authentication (name যথেষ্ত, কোনো token নয়)। admin/supremeadmin
+  // নাম-মাত্র দিয়ে কখনো অনুমোদিত হয় না — email+password (user-login-এর
+  // একই credential, `policy/user_login_auth.ts`) যাচাই লাগে; admin-tier
+  // কাজে তারপর task-wise ২য় যাচাই (`policy/task_step_up.ts`)।
   // name DB-তে না থাকলে 401 (নীরব viewer-fallback নয়)।
   if (!credential && nameAuth) {
     // Only DURABLE records decide (byName.record) — `slot` may be an
@@ -365,10 +368,10 @@ async function resolveAnonymousSession(
         client: decision.client as ExternalClient,
         role: decision.role,
         authenticated: true,
-        // Owner directive "name + role is enough": a row inserted straight into
-        // the DB may carry no scopes — then the role's canonical scope set
-        // applies (never an empty set that would deny every tool as if the
-        // role were too low).
+        // Owner directive "name + role is enough" (viewer/agent): a row
+        // inserted straight into the DB may carry no scopes — then the role's
+        // canonical scope set applies (never an empty set that would deny every
+        // tool as if the role were too low).
         scopes: effectiveClientScopes(decision.client),
         slotId,
         slotVerified: true,
@@ -379,6 +382,45 @@ async function resolveAnonymousSession(
         tenantId: decision.client.tenantId ?? base.tenantId ?? "tenant_default",
       };
     }
+    if (decision.kind === "credential-required") {
+      // বাংলা (owner directive 2026-12-15 চূড়ান্ত): admin/supremeadmin = name +
+      // email+password — user-login-এর একই Supabase auth store-এ যাচাই।
+      const creds = userLoginCredentialsFromRequest(req);
+      const verdict = creds ? await verifyUserLoginCredential(creds.email, creds.password) : { ok: false as const, reason: "not-configured" as const };
+      if (verdict.ok && loginRoleSatisfiesRow(decision.role, verdict.loginRole)) {
+        recordSlotAudit({
+          slotId,
+          role: decision.role,
+          operation: "connect",
+          outcome: "allowed",
+          reason: undefined,
+          clientIp,
+          tenantId: decision.client.tenantId,
+        });
+        return {
+          client: decision.client as ExternalClient,
+          role: decision.role,
+          authenticated: true,
+          scopes: effectiveClientScopes(decision.client),
+          slotId,
+          slotVerified: true,
+          tenantId: decision.client.tenantId ?? base.tenantId ?? "tenant_default",
+        };
+      }
+      recordSlotAudit({
+        slotId,
+        role: decision.role,
+        operation: "connect",
+        outcome: "denied",
+        reason: "credential-required",
+        clientIp,
+        tenantId: decision.client.tenantId,
+      });
+      return {
+        ...viewerFallback(req, base.tenantId, protocol, "slot-credential-missing", clientIp, slotId),
+        authDenial: { code: "credential_required", role: decision.role },
+      };
+    }
     if (decision.kind === "ambiguous") {
       // দুটো আলাদা আসল রেকর্ড একই নামে — কোনটা হবে অনুমান নয়, 401।
       return {
@@ -386,22 +428,19 @@ async function resolveAnonymousSession(
         authDenial: { code: "ambiguous_name" },
       };
     }
-    if (decision.kind !== "not-found") {
+    if (decision.kind === "deny") {
       recordSlotAudit({
         slotId,
         role: decision.client.role,
         operation: "connect",
         outcome: "denied",
-        reason: decision.kind === "deny" ? `name-${decision.status}` : "name-privileged-needs-credential",
+        reason: `name-${decision.status}`,
         clientIp,
         tenantId: decision.client.tenantId,
       });
       return {
         ...viewerFallback(req, base.tenantId, protocol, "slot-credential-missing", clientIp, slotId),
-        authDenial:
-          decision.kind === "deny"
-            ? { code: "inactive_name", status: decision.status, role: decision.client.role }
-            : { code: "credential_required", role: decision.role },
+        authDenial: { code: "inactive_name", status: decision.status, role: decision.client.role },
       };
     }
     // Unknown name — reject (owner decision) instead of downgrading silently.
@@ -493,6 +532,38 @@ export function slotCredentialFromRequest(req: IncomingMessage): string | undefi
   // raw `\n` থাকে না (Node parser), তাই পুরো-string `$` anchor-এর পার্থক্য অপ্রাপ্য।
   const prefix = /^Bearer\s+/i.exec(auth);
   if (prefix) return auth.slice(prefix[0].length).trim();
+  return undefined;
+}
+
+/**
+ * বাংলা (owner directive 2026-12-15): admin/supremeadmin-এর user-login credential
+ * (email + password) request থেকে তোলা। দুই পথ: `Authorization: Basic
+ * base64(email:password)`, অথবা `x-mcp-user-email` + `x-mcp-user-password`
+ * header। Password কখনো log/echo হয় না।
+ */
+export function userLoginCredentialsFromRequest(
+  req: IncomingMessage,
+): { email: string; password: string } | undefined {
+  const auth = req.headers.authorization ?? "";
+  const basic = /^Basic\s+/i.exec(auth);
+  if (basic) {
+    try {
+      const decoded = Buffer.from(auth.slice(basic[0].length).trim(), "base64").toString("utf8");
+      const colon = decoded.indexOf(":");
+      if (colon > 0) {
+        const email = decoded.slice(0, colon).trim();
+        const password = decoded.slice(colon + 1);
+        if (email && password) return { email, password };
+      }
+    } catch {
+      /* malformed base64 → fall through to header path */
+    }
+  }
+  const email = req.headers["x-mcp-user-email"];
+  const password = req.headers["x-mcp-user-password"];
+  if (typeof email === "string" && email.trim() && typeof password === "string" && password) {
+    return { email: email.trim(), password };
+  }
   return undefined;
 }
 

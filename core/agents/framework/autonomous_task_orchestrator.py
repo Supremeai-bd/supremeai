@@ -7,7 +7,7 @@ from brain.autonomous_agent import AutonomousAgent
 from brain.model_router import ModelRouter
 from brain.reasoning_orchestrator import ReasoningOrchestrator
 from core.config import settings
-from core.intent import IntentClassifier
+from core.llm.intent_classification import IntentClassifier
 from core.monitoring.logging_config import logger
 from core.runs.graph_checkpointer import InMemoryGraphCheckpointer, build_graph_checkpointer
 from core.runs.stategraph import END, StateGraph, StateGraphError, map_graph_final_state

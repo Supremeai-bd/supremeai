@@ -51,7 +51,7 @@ def _role_pool_sizes() -> tuple[int, int]:
 
 
 def _supabase_ssl_context() -> ssl.SSLContext:
-    from core.db_ssl import build_supabase_ssl_context
+    from core.database.ssl_context import build_supabase_ssl_context
 
     return build_supabase_ssl_context()
 

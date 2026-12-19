@@ -51,13 +51,15 @@ def collect_run_failure_text(repo: str, run_id: str) -> str:
     """Best-effort: collect failed job/step names + annotations for a run."""
     import json
     import logging
-    import subprocess
+    import shutil
+    import subprocess  # nosec B404 - static list-argv gh api reads, shell=False
 
     log = logging.getLogger(__name__)
     parts: list[str] = []
+    gh_bin = shutil.which("gh") or "gh"  # বাংলা: পরম পথে gh — PATH-হাইজ্যাক ও B607 বন্ধ
     try:
-        raw = subprocess.check_output(
-            ["gh", "api", f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100", "--paginate"],
+        raw = subprocess.check_output(  # nosec B603 - static list-argv gh api read, shell=False
+            [gh_bin, "api", f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100", "--paginate"],
             text=True,
             timeout=30,
         )
@@ -81,8 +83,8 @@ def collect_run_failure_text(repo: str, run_id: str) -> str:
                 check_id = check_url.rsplit("/", 1)[-1] if "/check-runs/" in check_url else ""
                 if check_id.isdigit():
                     try:
-                        ann = subprocess.check_output(
-                            ["gh", "api", f"repos/{repo}/check-runs/{check_id}/annotations", "--jq", ".[].message"],
+                        ann = subprocess.check_output(  # nosec B603 - static list-argv gh api read, shell=False
+                            [gh_bin, "api", f"repos/{repo}/check-runs/{check_id}/annotations", "--jq", ".[].message"],
                             text=True,
                             timeout=30,
                         )

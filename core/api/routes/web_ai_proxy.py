@@ -316,7 +316,7 @@ async def parse_orchestration_plan(payload: OrchestratePlanRequest):
     Genkit, ChatGPT, Claude বা Gemini-এর কাঁচা টেক্সট আউটপুট থেকে
     স্বয়ংক্রিয়ভাবে ফাইল এডিট এবং ১-ক্লিক Codespaces/Gitpod ডিপ-লিঙ্ক তৈরি করে।
     """
-    from core.multi_platform_orchestrator import default_orchestrator
+    from core.routing.multi_platform_orchestrator import default_orchestrator
 
     plan = default_orchestrator.parse_ai_output(
         raw_output=payload.raw_ai_output,

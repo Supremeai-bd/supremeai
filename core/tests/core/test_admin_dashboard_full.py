@@ -232,7 +232,8 @@ class TestGetCosts:
             mock_cls.return_value = mock_auditor
             result = get_costs()
         assert result["status"] == "error"
-        assert "DB error" in result["report"]
+        assert "RuntimeError" in result["report"]
+        assert "DB error" not in result["report"]  # database details stay out of the response
 
 
 # ── get_health_map ─────────────────────────────────────────────────────

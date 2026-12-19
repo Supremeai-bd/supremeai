@@ -8,7 +8,7 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-from core.multi_platform_orchestrator import MultiPlatformOrchestrator
+from core.routing.multi_platform_orchestrator import MultiPlatformOrchestrator
 
 
 def test_prefix_collision_path_traversal_is_blocked():

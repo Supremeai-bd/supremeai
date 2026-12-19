@@ -16,7 +16,7 @@ import asyncio
 import unittest
 from unittest.mock import patch
 
-from core.task_router import (
+from core.routing.task_router import (
     TaskRouter,
     get_task_router,
     reset_task_router_for_tests,

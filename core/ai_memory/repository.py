@@ -13,7 +13,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from core.embeddings import hash_vectorize
+from core.knowledge.embeddings import hash_vectorize
 from core.monitoring.logging_config import logger
 
 EMBEDDING_DIM = 384

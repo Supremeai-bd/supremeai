@@ -67,8 +67,8 @@ def test_intent_router_dead_unified_router_branch_removed():
 
 def test_intent_router_sync_route_still_works():
     """মৃত ব্রাঞ্চ অপসারণের পরেও legacy sync `route()` অক্ষত।"""
-    from core.intent_router import IntentRouter  # noqa: PLC0415
-    from core.intent_router_v2 import PromptAction  # noqa: PLC0415
+    from core.routing.intent_router import IntentRouter  # noqa: PLC0415
+    from core.routing.intent_router_v2 import PromptAction  # noqa: PLC0415
 
     action = IntentRouter().route("please deploy the latest build")
     assert isinstance(action, PromptAction)

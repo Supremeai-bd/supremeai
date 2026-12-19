@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api.dependencies import get_current_admin
 from api.routes.admin_auth import admin_rate_limit, require_admin_token
-from core.agent_registry import get_agent_registry
+from core.agents.runtime.agent_registry import get_agent_registry
 
 _logger = logging.getLogger(__name__)
 
@@ -89,7 +89,8 @@ async def admin_stats_v1(admin: dict = Depends(get_current_admin)) -> dict[str, 
         stats["users"] = len(users) if isinstance(users, list) else 0
     except Exception as exc:
         # বাংলা: সততাই নীতি — কাউন্ট না পেলে 0 দিয়ে degraded চিহ্ন থাকে, ভুয়া সংখ্যা নয়।
-        stats["users_degraded"] = str(exc)
+        # বাংলা (CodeQL stack-trace-exposure): response-এ শ্রেণি-নাম, exception-বার্তা নয়।
+        stats["users_degraded"] = type(exc).__name__
 
     try:
         from api.routes.admin_dashboard import get_admin_audit_logs
@@ -97,7 +98,7 @@ async def admin_stats_v1(admin: dict = Depends(get_current_admin)) -> dict[str, 
         logs = get_admin_audit_logs(limit=500)
         stats["audit_logs"] = len(logs) if isinstance(logs, list) else 0
     except Exception as exc:
-        stats["audit_degraded"] = str(exc)
+        stats["audit_degraded"] = type(exc).__name__  # বাংলা (CodeQL stack-trace-exposure): শ্রেণি-নামই response-এ।
 
     try:
         from scout.persistence import list_history, list_policies
@@ -120,7 +121,8 @@ async def admin_stats_v1(admin: dict = Depends(get_current_admin)) -> dict[str, 
                 continue
         stats["crawler_crawls_24h"] = recent
     except Exception as exc:
-        stats["crawler_degraded"] = str(exc)
+        # বাংলা (CodeQL stack-trace-exposure): response-এ exception-বার্তা নয়, শ্রেণি-নাম।
+        stats["crawler_degraded"] = type(exc).__name__
 
     return stats
 

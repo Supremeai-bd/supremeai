@@ -33,7 +33,7 @@ class TrioExecuteRequest(BaseModel):
 async def execute_trio(request: TrioExecuteRequest) -> dict[str, Any]:
     """Run the Gemini → Kilo → Cline pipeline and return the full result."""
     try:
-        from core.agent_review_workflow import AgentReviewWorkflow
+        from core.agents.runtime.agent_review_workflow import AgentReviewWorkflow
 
         pipeline = AgentReviewWorkflow()
         context: dict[str, str] = {}

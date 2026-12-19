@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 
 from api.dependencies import get_current_user_token
-from core.knowledge_base import get_from_memory, save_to_memory
+from core.knowledge.memory_vault import get_from_memory, save_to_memory
 from core.monitoring.logging_config import logger
 from core.security.ws_auth import authenticate_websocket
 
@@ -110,7 +110,9 @@ async def trigger_github_pr(request: PRRequest):
         )
         return {"status": "success", "pr_url": pr_url}
     except Exception as e:
-        return {"status": "error", "message": str(e)}
+        # বাংলা (CodeQL stack-trace-exposure): client-এ শ্রেণি-নাম; বিস্তারিত সার্ভার-লগে।
+        logger.warning("[agent-workspace] PR creation failed: %s", e)
+        return {"status": "error", "message": type(e).__name__}
 
 
 @router.websocket("/agent/terminal-stream")

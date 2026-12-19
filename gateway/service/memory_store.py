@@ -65,7 +65,7 @@ def _resolve_db_path() -> str:
     return str(candidates[-1])
 
 
-_DB_PATH = _resolve_db_path()
+_DB_PATH: str | None = None  # resolved lazily (first DB access), never at import
 _LOCK = threading.RLock()
 _MEM = {
     "conversations": {},
@@ -77,12 +77,18 @@ _USE_MEM = False
 
 
 _FAILED_PATHS: set[str] = set()
+_SCHEMA_READY: set[str] = set()
 
 
-def _connect(db_path=None):
-    target_path = db_path or _DB_PATH
-    if target_path in _FAILED_PATHS:
-        raise RuntimeError("Canonical database initialization failed")
+def _current_db_path() -> str:
+    """Resolve and cache the canonical DB path on first use (no import-time I/O)."""
+    global _DB_PATH
+    if _DB_PATH is None:
+        _DB_PATH = _resolve_db_path()
+    return _DB_PATH
+
+
+def _open_connection(target_path: str):
     try:
         conn = sqlite3.connect(target_path, timeout=10.0)
         conn.row_factory = sqlite3.Row
@@ -92,6 +98,35 @@ def _connect(db_path=None):
         # বাংলা মন্তব্য: বিচ্ছিন্ন memory fallback মালিকানার প্রমাণ দিতে পারে না।
         logger.warning("Canonical SQLite unavailable (%s)", type(exc).__name__)
         raise RuntimeError("Canonical database unavailable") from exc
+
+
+def _apply_schema(target_path: str) -> None:
+    conn = _open_connection(target_path)
+    try:
+        conn.executescript(_SCHEMA_SQL)
+        conn.commit()
+    finally:
+        try:
+            conn.close()
+        except Exception as cl_exc:
+            logger.debug("Memory store close failed (%s)", type(cl_exc).__name__)
+
+
+def _connect(db_path=None):
+    target_path = db_path or _current_db_path()
+    if target_path in _FAILED_PATHS:
+        raise RuntimeError("Canonical database initialization failed")
+    if target_path not in _SCHEMA_READY:
+        try:
+            _apply_schema(target_path)
+        except RuntimeError:
+            raise  # connection unavailable — fail closed, retry on next call
+        except Exception as exc:
+            logger.warning("Canonical DB init failed (%s); storage will fail closed.", type(exc).__name__)
+            _FAILED_PATHS.add(target_path)
+            raise RuntimeError("Canonical database initialization failed") from exc
+        _SCHEMA_READY.add(target_path)
+    return _open_connection(target_path)
 
 
 @contextmanager
@@ -116,91 +151,46 @@ def _db(db_path=None):
             logger.debug("Memory store close failed (%s)", type(cl_exc).__name__)
 
 
+_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS conversations ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL, title TEXT DEFAULT 'New Conversation', summary TEXT DEFAULT '', language_pref TEXT DEFAULT 'bn', response_style TEXT DEFAULT 'technical-architect', created_at REAL NOT NULL, updated_at REAL NOT NULL, metadata_json TEXT );
+CREATE TABLE IF NOT EXISTS messages ( id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE, user_id TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('system','user','assistant')), content TEXT NOT NULL, provider TEXT DEFAULT 'supremeai-core', model TEXT DEFAULT 'auto', sequence_no INTEGER NOT NULL, created_at REAL NOT NULL, metadata_json TEXT DEFAULT '{}', CONSTRAINT uq_conv_sequence UNIQUE (conversation_id, sequence_no) );
+CREATE TABLE IF NOT EXISTS user_memories ( id TEXT PRIMARY KEY, user_id TEXT NOT NULL, memory_key TEXT NOT NULL, memory_value TEXT NOT NULL, confidence REAL DEFAULT 0.95, source_conv_id TEXT, updated_at REAL NOT NULL, CONSTRAINT uq_user_memory_key UNIQUE (user_id, memory_key) );
+CREATE TABLE IF NOT EXISTS personal_memory_consent ( user_id TEXT PRIMARY KEY, enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)), updated_at REAL NOT NULL );
+CREATE TABLE IF NOT EXISTS personal_memory_v1 ( user_id TEXT NOT NULL, memory_key TEXT NOT NULL, memory_value TEXT NOT NULL, updated_at REAL NOT NULL, PRIMARY KEY (user_id, memory_key) );
+CREATE TABLE IF NOT EXISTS provider_attempts ( id TEXT PRIMARY KEY, request_id TEXT NOT NULL, conversation_id TEXT NOT NULL, provider TEXT NOT NULL, model TEXT, status_code INTEGER NOT NULL, latency_ms INTEGER NOT NULL, error_message TEXT, created_at REAL NOT NULL );
+CREATE INDEX IF NOT EXISTS idx_msg_conv_seq ON messages(conversation_id, sequence_no);
+CREATE INDEX IF NOT EXISTS idx_mem_user ON user_memories(user_id);
+"""
+
+
 def init_db(db_path=None):
+    """Create the canonical schema for one database path (lazy; safe to call repeatedly)."""
+    target_path = db_path or _current_db_path()
+    if target_path in _FAILED_PATHS:
+        return
     try:
-        with _db(db_path) as conn:
-            if conn is None:
-                return
-            conn.executescript(
-                """
-                CREATE TABLE IF NOT EXISTS conversations (
-                    id TEXT PRIMARY KEY,
-                    user_id TEXT NOT NULL,
-                    title TEXT DEFAULT 'New Conversation',
-                    summary TEXT DEFAULT '',
-                    language_pref TEXT DEFAULT 'bn',
-                    response_style TEXT DEFAULT 'technical-architect',
-                    created_at REAL NOT NULL,
-                    updated_at REAL NOT NULL,
-                    metadata_json TEXT
-                );
-                CREATE TABLE IF NOT EXISTS messages (
-                    id TEXT PRIMARY KEY,
-                    conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
-                    user_id TEXT NOT NULL,
-                    role TEXT NOT NULL CHECK (role IN ('system','user','assistant')),
-                    content TEXT NOT NULL,
-                    provider TEXT DEFAULT 'supremeai-core',
-                    model TEXT DEFAULT 'auto',
-                    sequence_no INTEGER NOT NULL,
-                    created_at REAL NOT NULL,
-                    metadata_json TEXT DEFAULT '{}',
-                    CONSTRAINT uq_conv_sequence UNIQUE (conversation_id, sequence_no)
-                );
-                CREATE TABLE IF NOT EXISTS user_memories (
-                    id TEXT PRIMARY KEY,
-                    user_id TEXT NOT NULL,
-                    memory_key TEXT NOT NULL,
-                    memory_value TEXT NOT NULL,
-                    confidence REAL DEFAULT 0.95,
-                    source_conv_id TEXT,
-                    updated_at REAL NOT NULL,
-                    CONSTRAINT uq_user_memory_key UNIQUE (user_id, memory_key)
-                );
-                CREATE TABLE IF NOT EXISTS personal_memory_consent (
-                    user_id TEXT PRIMARY KEY,
-                    enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
-                    updated_at REAL NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS personal_memory_v1 (
-                    user_id TEXT NOT NULL,
-                    memory_key TEXT NOT NULL,
-                    memory_value TEXT NOT NULL,
-                    updated_at REAL NOT NULL,
-                    PRIMARY KEY (user_id, memory_key)
-                );
-                CREATE TABLE IF NOT EXISTS provider_attempts (
-                    id TEXT PRIMARY KEY,
-                    request_id TEXT NOT NULL,
-                    conversation_id TEXT NOT NULL,
-                    provider TEXT NOT NULL,
-                    model TEXT,
-                    status_code INTEGER NOT NULL,
-                    latency_ms INTEGER NOT NULL,
-                    error_message TEXT,
-                    created_at REAL NOT NULL
-                );
-                CREATE INDEX IF NOT EXISTS idx_msg_conv_seq ON messages(conversation_id, sequence_no);
-                CREATE INDEX IF NOT EXISTS idx_mem_user ON user_memories(user_id);
-                """
-            )
+        _apply_schema(target_path)
+        _SCHEMA_READY.add(target_path)
+    except RuntimeError as exc:
+        logger.warning("Canonical DB init failed (%s); storage will fail closed.", type(exc).__name__)
+        _FAILED_PATHS.add(target_path)
     except Exception as exc:
         logger.warning("Canonical DB init failed (%s); storage will fail closed.", type(exc).__name__)
-        _FAILED_PATHS.add(db_path or _DB_PATH)
-
-
-init_db()
+        _FAILED_PATHS.add(target_path)
 
 
 class CanonicalMemoryStore:
     def __init__(self, db_path=None):
-        self.db_path = db_path or _DB_PATH
-        if db_path:
-            init_db(self.db_path)
+        # Path resolution and schema creation are lazy (first DB access).
+        self.db_path = db_path
+
+    @property
+    def resolved_db_path(self):
+        return self.db_path or _current_db_path()
 
     @contextmanager
     def _conn(self):
-        with _db(self.db_path) as conn:
+        with _db(self.db_path or _current_db_path()) as conn:
             yield conn
 
     def save_conversation(self, conversation_id, user_id="usr-admin-primary", title=None, summary=None, language_pref=None, response_style=None, metadata=None):

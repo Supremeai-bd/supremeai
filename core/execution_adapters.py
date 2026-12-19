@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
-from core.execution_policy import (
+from core.policy.execution_policy import (
     ExecutionMode,
     ProviderBudget,
     TaskClass,

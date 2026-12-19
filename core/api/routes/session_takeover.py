@@ -175,38 +175,44 @@ def _require_admin(request: Request) -> dict:
 
 
 async def request_takeover(payload: TakeoverRequest, request: Request) -> dict:
-    """HTTP endpoint: Admin requests a session takeover token.
-
-    বাংলা মন্তব্য: টোকেন তৈরি করে Redis-এ store করা হয় যাতে verify করা সম্ভয় হয়।
-    """
+    """HTTP endpoint: Admin requests a session-bound, short-lived takeover token."""
     # বাংলা মন্তব্য: Admin validation fail-closed
-    _require_admin(request)
-    token = f"tok_{secrets.token_urlsafe(32)}"
-
-    # বাংলা মন্তব্য: টোকেন Redis-এ store করা (TTL সহ)
+    user = _require_admin(request)
     try:
         client = await _redis_client()
-        if client is not None:
-            token_data = json.dumps(
-                {
-                    "session_id": payload.session_id,
-                    "created_at": datetime.now(UTC).isoformat(),
-                    "created_by": getattr(request.state, "user", {}).get("sub", "unknown"),
-                }
-            )
-            await client.set(f"takeover_token:{token}", token_data, ex=300)
-            logger.info(f"Takeover token created for session {payload.session_id}")
-        else:
-            # বাংলা মন্তব্য: Redis না থাকলে fallback - env var এ add করা
-            logger.warning("Redis unavailable for takeover token storage")
-            existing = os.environ.get("ALLOWED_TAKEOVER_TOKENS", "")
-            if existing:
-                os.environ["ALLOWED_TAKEOVER_TOKENS"] = f"{existing},{token}"
-            else:
-                os.environ["ALLOWED_TAKEOVER_TOKENS"] = token
-    except Exception as e:
-        logger.error(f"Failed to store takeover token: {e}")
+    except Exception as exc:
+        logger.warning("Shared takeover store unavailable (%s)", type(exc).__name__)
+        client = None
+    if client is None:
+        # বাংলা মন্তব্য: env-var fallback-এ TTL/revocation নেই; সফল issuance বলে ভান নয়।
+        raise HTTPException(
+            status_code=503,
+            detail="Session takeover unavailable; shared token store is unavailable",
+        )
 
+    token = f"tok_{secrets.token_urlsafe(32)}"
+    token_data = json.dumps(
+        {
+            "session_id": payload.session_id,
+            "created_at": datetime.now(UTC).isoformat(),
+            "created_by": user.get("sub", "unknown"),
+        }
+    )
+    try:
+        stored = await client.set(f"takeover_token:{token}", token_data, ex=300)
+    except Exception as exc:
+        logger.warning("Failed to persist takeover token (%s)", type(exc).__name__)
+        raise HTTPException(
+            status_code=503,
+            detail="Session takeover unavailable; token storage failed",
+        ) from exc
+    if not stored:
+        raise HTTPException(
+            status_code=503,
+            detail="Session takeover unavailable; token storage failed",
+        )
+
+    logger.info(f"Takeover token created for session {payload.session_id}")
     return {
         "token": token,
         "session_id": payload.session_id,
@@ -218,22 +224,30 @@ async def release_takeover(session_id: str, request: Request) -> dict:
     """HTTP endpoint: Admin releases a session takeover."""
     _require_admin(request)
 
-    # বাংলা মন্তব্য: Redis থেকে session-এর সব takeover token মুছে দাও
+    # বাংলা মন্তব্য: Redis থেকে session-এর সব takeover token মুছে দাও; failure হলে success বলো না।
     try:
         client = await _redis_client()
-        if client is not None:
-            # বাংলা মন্তব্য: session_id দিয়ে সব token খুঁজে মুছে দাও
-            # (একটি session-এর জন্য একাধিক token থাকতে পারে)
-            pattern = "takeover_token:*"
-            async for key in client.scan_iter(match=pattern):
-                token_data = await client.get(key)
-                if token_data:
-                    data = json.loads(token_data)
-                    if data.get("session_id") == session_id:
-                        await client.delete(key)
-                        logger.info(f"Deleted takeover token for session {session_id}")
-    except Exception as e:
-        logger.warning(f"Failed to clean up takeover tokens: {e}")
+        if client is None:
+            raise HTTPException(
+                status_code=503,
+                detail="Session takeover unavailable; shared token store is unavailable",
+            )
+        # বাংলা মন্তব্য: session_id দিয়ে সব token খুঁজে মুছে দাও (অন্য session অক্ষত থাকবে)।
+        async for key in client.scan_iter(match="takeover_token:*"):
+            token_data = await client.get(key)
+            if token_data:
+                data = json.loads(token_data)
+                if data.get("session_id") == session_id:
+                    await client.delete(key)
+                    logger.info(f"Deleted takeover token for session {session_id}")
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.warning("Failed to revoke takeover tokens (%s)", type(exc).__name__)
+        raise HTTPException(
+            status_code=503,
+            detail="Session takeover token revocation failed",
+        ) from exc
 
     return {"status": "released", "session_id": session_id}
 
@@ -270,9 +284,9 @@ async def _get_status_from_redis(session_id: str) -> dict | None:
 
 
 # গ্যাপ ফিক্স (Security/Anti-Silent-Failure):
-# ১. verify_takeover_token() আগে শুধু একটি env-var কমা-সেপারেটেড লিস্টের বিরুদ্ধে চেক করত (কোনো
-#    expiry বা single-use গ্যারান্টি ছাড়াই) — এখন একটি ব্যবহৃত টোকেন Redis-এ single-use হিসেবে
-#    মার্ক করা হয় (রেপ্লে-অ্যাটাক প্রতিরোধ), Redis না থাকলে গ্রেসফুলি আগের বেস চেকে ফলব্যাক করে।
+# ১. Issued takeover token অবশ্যই TTL-সহ shared Redis-এ থাকতে হবে; production-এ
+#    ALLOWED_TAKEOVER_TOKENS fallback বন্ধ; static allowlist কেবল explicit dev/test-এ চালু।
+#    Redis record-এর session_id path session-এর সঙ্গে মিলে গেলে তবেই single-use consumption হবে।
 # ২. mock_screencast_emitter() আগে *সব* environment-এ (production সহ) একটি স্ট্যাটিক কালো ফ্রেম
 #    "লাইভ স্ট্রিম" হিসেবে পাঠাত — একজন অ্যাডমিন সন্দেহভাজন কম্প্রোমাইজড ডিভাইসে JIT session
 #    takeover করার সময় ভুলভাবে ভাবতে পারতেন তিনি রিয়েল স্ক্রিন দেখছেন। এখন এটি শুধু non-production
@@ -281,7 +295,7 @@ async def _get_status_from_redis(session_id: str) -> dict | None:
 
 
 async def _redis_client():
-    """Best-effort shared Redis client for single-use token consumption. Returns None if unavailable."""
+    """Return the shared Redis client used to issue, revoke, and consume takeover tokens."""
     try:
         import redis.asyncio as aioredis  # type: ignore[import-untyped]
 
@@ -296,69 +310,116 @@ async def _redis_client():
             return None
         return aioredis.from_url(redis_url, decode_responses=True)
     except Exception as exc:
-        logger.debug(
-            f"Redis unavailable for takeover-token consumption, falling back to base check only: {exc}"
-        )
+        logger.debug("Shared Redis unavailable for takeover tokens (%s)", type(exc).__name__)
         return None
 
 
-async def verify_takeover_token(token: str) -> bool:
-    """
-    Validates the takeover token, then consumes it as single-use in Redis (when available)
-    to block replay of a leaked/logged token.
+async def verify_takeover_token(token: str, session_id: str | None = None) -> bool:
+    """Validate and single-use consume a takeover token for its issued session."""
+    if (
+        not isinstance(token, str)
+        or not token.startswith("tok_")
+        or not isinstance(session_id, str)
+        or not session_id
+    ):
+        return False
 
-    বাংলা মন্তব্য: টোকেন প্রথমে Redis-এ খোঁজা হয় (request_takeover-এ store করা টোকেন),
-    তারপর env var এ fallback করা হয়।
-    """
-    if not token or not token.startswith("tok_"):
+    allowlist_enabled = _is_development_or_test()
+    try:
+        client = await _redis_client()
+    except Exception as exc:
+        logger.warning("Shared takeover store unavailable (%s)", type(exc).__name__)
+        client = None
+
+    token_key = f"takeover_token:{token}"
+    used_key = f"takeover_used:{token}"
+
+    if client is None:
+        # বাংলা মন্তব্য: static allowlist শুধু development/test-এর স্পষ্ট fallback।
+        if not allowlist_enabled:
+            logger.warning("Takeover rejected: shared token store unavailable outside dev/test")
+            return False
+        valid_tokens = os.environ.get("ALLOWED_TAKEOVER_TOKENS", "").split(",")
+        if token not in valid_tokens:
+            logger.warning(f"Unauthorized takeover attempt with token: {token[:10]}...")
+            return False
+        logger.info(f"Takeover token verified from dev/test allowlist: {token[:10]}...")
+        return True
+
+    try:
+        stored_data = await client.get(token_key)
+    except Exception as exc:
+        logger.warning("Redis token lookup failed (%s)", type(exc).__name__)
+        return False
+
+    if not stored_data:
+        # বাংলা মন্তব্য: dev/test ছাড়া Redis miss কখনো static env allowlist-এ fallback নয়।
+        if not allowlist_enabled:
+            logger.warning("Takeover rejected: token is not present in the shared store")
+            return False
+        valid_tokens = os.environ.get("ALLOWED_TAKEOVER_TOKENS", "").split(",")
+        if token not in valid_tokens:
+            logger.warning(f"Unauthorized takeover attempt with token: {token[:10]}...")
+            return False
+        # Shared Redis available হলে dev/test allowlist token-ও একবারই ব্যবহারযোগ্য।
+        try:
+            consumed = await client.set(used_key, "1", nx=True, ex=300)
+        except Exception as exc:
+            logger.warning("Failed to consume dev/test allowlist token (%s)", type(exc).__name__)
+            return False
+        if not consumed:
+            logger.warning(f"Replay attempt detected for takeover token: {token[:10]}...")
+            return False
+        logger.info(f"Takeover token verified from dev/test allowlist: {token[:10]}...")
+        return True
+
+    try:
+        token_data = (
+            json.loads(stored_data)
+            if isinstance(stored_data, str | bytes | bytearray)
+            else stored_data
+        )
+    except (TypeError, ValueError, UnicodeDecodeError) as exc:
+        logger.warning("Stored takeover token record is invalid (%s)", type(exc).__name__)
+        return False
+    if not isinstance(token_data, dict) or token_data.get("session_id") != session_id:
+        # বাংলা মন্তব্য: ভুল session-এর চেষ্টা token consume করবে না।
+        logger.warning("Takeover token rejected for a different or invalid session")
         return False
 
     try:
-        # বাংলা মন্তব্য: প্রথমে Redis-এ টোকেন আছে কিনা চেক করা
-        client = await _redis_client()
-        token_found_in_redis = False
-
-        if client is not None:
-            try:
-                # বাংলা মন্তব্য: টোকেন Redis-এ আছে কিনা চেক করা
-                stored_data = await client.get(f"takeover_token:{token}")
-                if stored_data:
-                    token_found_in_redis = True
-                    # বাংলা মন্তব্য: টোকেন ব্যবহৃহীত হিসেবে mark করা (single-use)
-                    await client.delete(f"takeover_token:{token}")
-                    logger.info(f"Takeover token verified and consumed from Redis: {token[:10]}...")
-            except Exception as exc:
-                logger.warning(f"Redis token lookup failed: {exc}")
-
-        # বাংলা মন্তব্য: Redis-এ না থাকলে env var এ fallback চেক
-        if not token_found_in_redis:
-            valid_tokens = os.environ.get("ALLOWED_TAKEOVER_TOKENS", "").split(",")
-            if token not in valid_tokens:
-                logger.warning(f"Unauthorized takeover attempt with token: {token[:10]}...")
-                return False
-            logger.info(f"Takeover token verified from env var: {token[:10]}...")
-
-        # বাংলা মন্তব্য: Replay protection - Redis এ SETNX-স্টাইল single-use consumption
-        # token একবার ব্যবহার হলে ৫ মিনিটের জন্য লক থাকে, দ্বিতীয়বার set ফেইল করবে
-        if client is not None:
-            try:
-                consumed = await client.set(f"takeover_used:{token}", "1", nx=True, ex=300)
-                if not consumed:
-                    logger.warning(
-                        f"Replay attempt detected for already-used takeover token: {token[:10]}..."
-                    )
-                    return False
-            except Exception as exc:
-                logger.warning(f"Failed to mark token as used: {exc}")
-
-        return True
-    except Exception as e:
-        logger.error(f"Token verification failed: {e!s}")
+        # বাংলা মন্তব্য: SET NX replay guard আগে; mismatch হলে এই ধাপে আসা হয় না।
+        consumed = await client.set(used_key, "1", nx=True, ex=300)
+        if not consumed:
+            logger.warning(
+                f"Replay attempt detected for already-used takeover token: {token[:10]}..."
+            )
+            return False
+        deleted = await client.delete(token_key)
+        if not deleted:
+            logger.warning("Takeover token disappeared before it could be consumed")
+            return False
+    except Exception as exc:
+        logger.warning("Failed to consume takeover token (%s)", type(exc).__name__)
         return False
+
+    logger.info(f"Takeover token verified and consumed from Redis: {token[:10]}...")
+    return True
 
 
 def _is_production() -> bool:
     return os.environ.get("SUPREMEAI_ENV", "").lower() == "production"
+
+
+def _is_development_or_test() -> bool:
+    """Allow static tokens only when every configured runtime env is dev/test."""
+    runtime_envs = {
+        os.environ[name].strip().lower()
+        for name in ("SUPREMEAI_ENV", "ENV", "RENDER_ENV")
+        if os.environ.get(name, "").strip()
+    }
+    allowed_envs = {"dev", "development", "local", "test", "testing"}
+    return bool(runtime_envs) and runtime_envs <= allowed_envs
 
 
 @router.websocket("/ws/session/{session_id}/takeover")
@@ -382,7 +443,7 @@ async def takeover_session_websocket(websocket: WebSocket, session_id: str):
         await websocket.close(code=1008)
         return
 
-    if not await verify_takeover_token(token):
+    if not await verify_takeover_token(token, session_id):
         await websocket.send_json({"error": "Invalid, expired, or already-used takeover token"})
         await websocket.close(code=1008)
         return
@@ -398,7 +459,7 @@ async def takeover_session_websocket(websocket: WebSocket, session_id: str):
     # already authenticated the admin, who is by definition not the session's
     # original owner).
     try:
-        from core.browser_session_manager import session_manager
+        from core.tools.browser.session_manager import session_manager
 
         session = await session_manager.get_for_admin(session_id)
     except KeyError:
