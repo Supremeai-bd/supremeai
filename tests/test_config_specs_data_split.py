@@ -73,11 +73,11 @@ def test_parent_reexports_so_call_sites_are_unchanged(name):
 
 
 def test_table_survived_the_move_intact():
-    """The split must be a move: 440 entries, still unique, still ordered."""
+    """The split must be a move: 447 entries, still unique, still ordered."""
     from core.configuration.config_classification import CONFIG_SPECS, all_config_names
 
-    assert len(CONFIG_SPECS) == 440, (
-        f"expected 440 config specs, found {len(CONFIG_SPECS)} -- the split "
+    assert len(CONFIG_SPECS) == 447, (
+        f"expected 447 config specs, found {len(CONFIG_SPECS)} -- the split "
         "dropped or duplicated entries"
     )
     names = [spec.name for spec in CONFIG_SPECS]
@@ -86,4 +86,4 @@ def test_table_survived_the_move_intact():
     assert names[0] == "SSLCOMMERZ_STORE_ID", (
         "entry order changed; BY_NAME and duplicate detection depend on it"
     )
-    assert len(all_config_names()) == 450, "alias resolution changed"
+    assert len(all_config_names()) == 457, "alias resolution changed"
