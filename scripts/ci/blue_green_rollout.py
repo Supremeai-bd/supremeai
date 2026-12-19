@@ -4,10 +4,10 @@
 বাংলা মন্তব্য: ৩টি মেইন + ৩টি ব্যাকআপ (৬টি আলাদা Render অ্যাকাউন্ট, প্রতি অ্যাকাউন্টে ১টি সার্ভিস):
   1. `config/service_registry.yaml` (SSOT) ও env var থেকে ৩টি জোড়ার URL ও হেলথ পাথ লোড করা।
   2. Cloudflare KV থেকে বর্তমান ACTIVE_*_BACKEND পড়া (inactive স্লট = Standby)।
-  3. GitHub Actions-এ ০ মিনিট পোলিং: Standby-এ fire-and-forget Render ডিপ্লয় ট্রিগার করে
-     Cloudflare KV-তে `PENDING_ROLLOUT_{kv_key}` (TTL 3600s) লেখা।
-  4. Cloudflare Worker Cron (`*/2 * * * *`) ব্যাকগ্রাউন্ডে Standby-এর হেলথ 200 OK যাচাই করে
-     KV সুইচ করবে এবং পুরোনো Active-এ সিঙ্ক-ডিপ্লয় ট্রিগার করবে ($0 GitHub minutes)।
+  3. GitHub Actions-এ ০ মিনিট পোলিং: পূর্ণ commit SHA-তে Standby Render deploy ট্রিগার করে
+     deploy ID নিশ্চিত হলে Cloudflare KV-তে compare-and-switch intent লেখা।
+  4. Cloudflare Worker Cron (`*/2 * * * *`) Standby health ও `/release` commit যাচাই করে,
+     active pointer পুনরায় পরীক্ষা করে তারপর সুইচ ও পুরোনো Active-এ sync deploy ট্রিগার করে।
 """
 
 from __future__ import annotations
@@ -15,11 +15,13 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 RENDER_API_BASE = "https://api.render.com/v1"
 CF_API_BASE = "https://api.cloudflare.com/client/v4"
@@ -39,12 +41,52 @@ class BackendSlot:
 def _load_registry_services() -> dict[str, dict]:
     try:
         import yaml
-    except ImportError:
-        return {}
-    if not REGISTRY_PATH.exists():
-        return {}
-    data = yaml.safe_load(REGISTRY_PATH.read_text(encoding="utf-8")) or {}
-    return data.get("services") or {}
+    except ImportError as exc:
+        raise RuntimeError("PyYAML is required to read the Blue-Green service registry") from exc
+    if not REGISTRY_PATH.is_file():
+        raise RuntimeError("Blue-Green service registry is missing")
+    try:
+        data = yaml.safe_load(REGISTRY_PATH.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise RuntimeError("Blue-Green service registry is invalid") from exc
+    services = data.get("services") if isinstance(data, dict) else None
+    if not isinstance(services, dict) or not services:
+        raise RuntimeError("Blue-Green service registry must contain a non-empty services mapping")
+    return services
+
+
+RENDER_HOST_SUFFIX = "." + ".".join(("onrender", "com"))
+
+
+def _normalize_backend_url(value: str | None) -> str | None:
+    """Normalize a direct Render origin; refuse redirects, credentials, or custom paths."""
+    if value is None or not value.strip():
+        return None
+    try:
+        parsed = urlsplit(value.strip())
+        hostname = parsed.hostname or ""
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("Invalid Blue-Green backend URL") from exc
+    if (
+        parsed.scheme != "https"
+        or not hostname.endswith(RENDER_HOST_SUFFIX)
+        or parsed.username is not None
+        or parsed.password is not None
+        or port is not None
+        or parsed.path not in ("", "/")
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError("Blue-Green backends must be direct HTTPS Render origins")
+    return f"https://{hostname.lower()}"
+
+
+def _validate_health_path(value: object) -> str:
+    path = value if isinstance(value, str) else ""
+    if not re.fullmatch(r"/(?!/)[A-Za-z0-9/_-]+", path):
+        raise ValueError("Blue-Green health path must be an absolute local path")
+    return path
 
 
 def _slot_from_registry(
@@ -59,9 +101,14 @@ def _slot_from_registry(
     health_path_override: str | None = None,
 ) -> BackendSlot:
     entry = services.get(key) or {}
-    url = (os.environ.get(url_env) or entry.get("production_url") or "").strip().rstrip("/")
-    health_path = health_path_override or str(
-        entry.get("liveness_path") or entry.get("health_path") or default_health
+    if not isinstance(entry, dict):
+        raise ValueError(f"Blue-Green registry entry is invalid: {key}")
+    raw_url = os.environ.get(url_env, "").strip() or entry.get("production_url") or ""
+    if not isinstance(raw_url, str):
+        raise ValueError(f"Blue-Green registry URL is invalid: {key}")
+    url = _normalize_backend_url(raw_url) or ""
+    health_path = _validate_health_path(
+        health_path_override or entry.get("liveness_path") or entry.get("health_path") or default_health
     )
     return BackendSlot(
         name=str(entry.get("render_name") or default_name),
@@ -134,7 +181,7 @@ def build_pairs(
             ),
             BackendSlot(
                 name="supremeai-mcp-backup",
-                url=os.environ.get("RENDER_MCP_BACKUP_URL", "").strip().rstrip("/"),
+                url=_normalize_backend_url(os.environ.get("RENDER_MCP_BACKUP_URL", "").strip()) or "",
                 health_path="/health",
                 service_id_env="RENDER_MCP_BACKUP_SERVICE_ID",
                 api_key_env="RENDER_API_KEY_4",
@@ -146,28 +193,52 @@ def build_pairs(
 def select_standby_and_active(
     current_active_url: str | None, slot_a: BackendSlot, slot_b: BackendSlot
 ) -> tuple[BackendSlot, BackendSlot]:
-    """Return (standby_slot, old_active_slot) based on current KV value."""
-    normalized = (current_active_url or "").strip().rstrip("/")
-    if slot_b.url and normalized == slot_b.url.rstrip("/"):
+    """Return (standby_slot, old_active_slot), failing closed on an unknown pointer."""
+    slot_a_url = _normalize_backend_url(slot_a.url)
+    slot_b_url = _normalize_backend_url(slot_b.url)
+    current_url = _normalize_backend_url(current_active_url)
+    if not slot_a_url or not slot_b_url or slot_a_url == slot_b_url:
+        raise ValueError("Blue-Green slots must have distinct configured Render origins")
+    if current_url is None or current_url == slot_a_url:
+        # Missing pointer is the documented initial state: slot A remains the default active.
+        return slot_b, slot_a
+    if current_url == slot_b_url:
         return slot_a, slot_b
-    return slot_b, slot_a
+    raise ValueError("Current KV pointer is not one of the configured Blue-Green slots")
 
 
 def build_pending_rollout_payload(
     kv_key: str,
     standby: BackendSlot,
     old_active: BackendSlot,
-    deploy_id: str | None,
+    deploy_id: str,
     target_sha: str,
     old_active_service_id: str,
-) -> dict[str, str | None]:
-    """Build the JSON payload consumed by the Cloudflare Worker Cron."""
+    expected_active_url: str | None,
+) -> dict[str, str]:
+    """Build the fail-closed payload consumed by the Cloudflare Worker Cron."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", deploy_id):
+        raise ValueError("A valid Render deploy ID is required")
+    if not re.fullmatch(r"[0-9a-f]{40}", target_sha):
+        raise ValueError("A full expected commit SHA is required")
+    normalized_standby = _normalize_backend_url(standby.url)
+    normalized_old_active = _normalize_backend_url(old_active.url)
+    normalized_expected_active = _normalize_backend_url(expected_active_url)
+    if normalized_expected_active is None:
+        raise ValueError("Active pointer must be initialized before queuing a rollout")
+    if normalized_standby is None or normalized_old_active is None:
+        raise ValueError("Both Blue-Green slots must have configured Render origins")
+    if normalized_expected_active != normalized_old_active:
+        raise ValueError("Expected active pointer does not match the selected old-active slot")
     return {
         "kv_key": kv_key,
         "standby_name": standby.name,
-        "standby_url": standby.url,
-        "standby_health": standby.health_path,
-        "old_active_url": old_active.url,
+        "standby_url": normalized_standby,
+        "standby_health": _validate_health_path(standby.health_path),
+        "old_active_url": normalized_old_active,
+        # Compare-and-swap intent: the Cron may switch only if the active pointer
+        # still equals the value observed before this deploy was triggered.
+        "expected_active_url": normalized_expected_active,
         "old_active_service_id": old_active_service_id,
         "old_active_key_env": old_active.api_key_env,
         "deploy_id": deploy_id,
@@ -188,15 +259,15 @@ def read_kv_value(account_id: str, namespace_id: str, token: str, key: str) -> s
     )
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
-            return resp.read().decode("utf-8").strip()
+            return resp.read().decode("utf-8").strip() or None
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
             return None
-        print(f"WARN: KV read failed for {key} (HTTP {exc.code})")
-        return None
+        # Only 404 means "not initialized"; outages/auth failures must never
+        # be mistaken for an empty active pointer.
+        raise RuntimeError(f"Cloudflare KV read failed for {key} (HTTP {exc.code})") from exc
     except Exception as exc:
-        print(f"WARN: KV read error for {key}: {exc}")
-        return None
+        raise RuntimeError(f"Cloudflare KV read failed for {key} ({type(exc).__name__})") from exc
 
 
 def write_kv_value(
@@ -219,14 +290,20 @@ def write_kv_value(
             print(f"KV PUT {key} (CF KV HTTP {resp.status})")
             return 200 <= resp.status < 300
     except Exception as exc:
-        print(f"WARN: KV write failed for {key}: {exc}")
+        print(f"WARN: KV write failed for {key} ({type(exc).__name__})")
         return False
 
 
-def trigger_render_deploy(service_id: str, api_key: str) -> str | None:
+def trigger_render_deploy(service_id: str, api_key: str, target_sha: str) -> str | None:
+    if (
+        not re.fullmatch(r"srv-[a-z0-9]+", service_id)
+        or not api_key
+        or not re.fullmatch(r"[0-9a-f]{40}", target_sha)
+    ):
+        return None
     req = urllib.request.Request(
         f"{RENDER_API_BASE}/services/{service_id}/deploys",
-        data=json.dumps({"clearCache": "do_not_clear"}).encode("utf-8"),
+        data=json.dumps({"clearCache": "do_not_clear", "commitId": target_sha}).encode("utf-8"),
         method="POST",
         headers={
             "Authorization": f"Bearer {api_key}",
@@ -237,9 +314,11 @@ def trigger_render_deploy(service_id: str, api_key: str) -> str | None:
     try:
         with urllib.request.urlopen(req, timeout=20) as resp:
             payload = json.loads(resp.read().decode("utf-8") or "{}")
-            return payload.get("id")
+        record = payload.get("deploy", payload) if isinstance(payload, dict) else {}
+        deploy_id = record.get("id") if isinstance(record, dict) else None
+        return deploy_id if isinstance(deploy_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", deploy_id) else None
     except Exception as exc:
-        print(f"WARN: Render deploy trigger failed for {service_id}: {exc}")
+        print(f"WARN: Render deploy trigger failed for {service_id} ({type(exc).__name__})")
         return None
 
 
@@ -258,57 +337,90 @@ def run_rollout() -> int:
         print("Cloudflare KV credentials not configured; skipping Blue-Green rollout.")
         return 0
 
-    target_sha = os.environ.get("GITHUB_SHA", "").strip()
+    target_sha = os.environ.get("GITHUB_SHA", "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{40}", target_sha):
+        print("::error::Blue-Green rollout requires the full GITHUB_SHA.")
+        return 1
+    try:
+        pairs = build_pairs()
+    except (RuntimeError, ValueError) as exc:
+        print(f"::error::Blue-Green service configuration unavailable ({type(exc).__name__}).")
+        return 1
 
-    for kv_key, slot_a, slot_b in build_pairs():
-        if not slot_a.url:
-            print(f"WARN: [{kv_key}] Primary URL missing; skipping.")
-            continue
-        if not slot_b.url:
-            write_kv_value(cf_acc, cf_ns, cf_token, kv_key, slot_a.url)
-            continue
+    failures = 0
+    for kv_key, slot_a, slot_b in pairs:
+        try:
+            if not slot_a.url:
+                raise ValueError("primary backend URL is missing")
+            current = _normalize_backend_url(read_kv_value(cf_acc, cf_ns, cf_token, kv_key))
 
-        current = read_kv_value(cf_acc, cf_ns, cf_token, kv_key)
-        standby, old_active = select_standby_and_active(current, slot_a, slot_b)
-        print(f"[{kv_key}] active={old_active.name} -> standby={standby.name} (fire-and-forget)")
+            if current is None:
+                # Initialize from the documented primary slot first. A later run
+                # can then attach explicit compare-and-switch intent to a real value.
+                if not write_kv_value(cf_acc, cf_ns, cf_token, kv_key, slot_a.url):
+                    raise RuntimeError("active-pointer initialization failed")
+                continue
 
-        sb_id, sb_key = _slot_creds(standby)
-        deploy_id = trigger_render_deploy(sb_id, sb_key) if (sb_id and sb_key) else None
-        old_id, _ = _slot_creds(old_active)
+            if not slot_b.url:
+                if current != slot_a.url:
+                    raise ValueError("active pointer is not the configured primary backend")
+                continue
 
-        pending_key = f"PENDING_ROLLOUT_{kv_key}"
-        payload = build_pending_rollout_payload(
-            kv_key=kv_key,
-            standby=standby,
-            old_active=old_active,
-            deploy_id=deploy_id,
-            target_sha=target_sha,
-            old_active_service_id=old_id,
-        )
-        write_kv_value(
-            cf_acc,
-            cf_ns,
-            cf_token,
-            pending_key,
-            json.dumps(payload),
-            ttl=PENDING_ROLLOUT_TTL_SECONDS,
-        )
-    return 0
+            standby, old_active = select_standby_and_active(current, slot_a, slot_b)
+            print(f"[{kv_key}] active={old_active.name} -> standby={standby.name} (fire-and-forget)")
+
+            standby_id, standby_key = _slot_creds(standby)
+            if not re.fullmatch(r"srv-[a-z0-9]+", standby_id) or not standby_key:
+                raise ValueError("standby Render credentials are incomplete")
+            deploy_id = trigger_render_deploy(standby_id, standby_key, target_sha)
+            if not deploy_id:
+                raise RuntimeError("standby deploy was not acknowledged with a deploy ID")
+
+            old_id, _ = _slot_creds(old_active)
+            pending_key = f"PENDING_ROLLOUT_{kv_key}"
+            payload = build_pending_rollout_payload(
+                kv_key=kv_key,
+                standby=standby,
+                old_active=old_active,
+                deploy_id=deploy_id,
+                target_sha=target_sha,
+                old_active_service_id=old_id,
+                expected_active_url=current,
+            )
+            if not write_kv_value(
+                cf_acc,
+                cf_ns,
+                cf_token,
+                pending_key,
+                json.dumps(payload),
+                ttl=PENDING_ROLLOUT_TTL_SECONDS,
+            ):
+                raise RuntimeError("pending rollout record was not persisted")
+        except (RuntimeError, ValueError, OSError) as exc:
+            print(f"::error::[{kv_key}] rollout was not queued ({type(exc).__name__}).")
+            failures += 1
+    return 1 if failures else 0
 
 
 def self_test() -> int:
     pairs = build_pairs()
     assert len(pairs) == 3, f"Expected 3 Blue-Green pairs, got {len(pairs)}"
-    slot_a = BackendSlot("slot-a", "https://slot-a.example.invalid", "/health", "ID_A", "KEY_A")
-    slot_b = BackendSlot("slot-b", "https://slot-b.example.invalid", "/health", "ID_B", "KEY_B")
+    slot_a = BackendSlot("slot-a", f"https://slot-a{RENDER_HOST_SUFFIX}", "/health", "ID_A", "KEY_A")
+    slot_b = BackendSlot("slot-b", f"https://slot-b{RENDER_HOST_SUFFIX}", "/health", "ID_B", "KEY_B")
     sb, act = select_standby_and_active(None, slot_a, slot_b)
     assert sb == slot_b and act == slot_a
     sb, act = select_standby_and_active(slot_a.url, slot_a, slot_b)
     assert sb == slot_b and act == slot_a
     sb, act = select_standby_and_active(slot_b.url + "/", slot_a, slot_b)
     assert sb == slot_a and act == slot_b
+    try:
+        select_standby_and_active(f"https://unknown{RENDER_HOST_SUFFIX}", slot_a, slot_b)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("unknown active pointer must fail closed")
     payload = build_pending_rollout_payload(
-        "ACTIVE_API_BACKEND", sb, act, "dep-123", "abc123", "srv-old"
+        "ACTIVE_API_BACKEND", sb, act, "dep-123", "a" * 40, "srv-old", slot_b.url
     )
     assert payload["standby_url"] == slot_a.url
     assert payload["old_active_service_id"] == "srv-old"
