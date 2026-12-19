@@ -55,7 +55,7 @@ class TestApiRouter:
         router.register("fail", MagicMock(side_effect=RuntimeError("boom")))
         out = router.dispatch("fail", {})
         assert out["success"] is False
-        assert "boom" in out["error"]
+        assert out["error"] == "RuntimeError"  # details are logged, not returned
 
     def test_register_lambda_inspect_fails_stores_none_signature(self):
         from core.in_process_dispatcher import ApiRouter
