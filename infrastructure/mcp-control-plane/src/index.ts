@@ -254,6 +254,7 @@ async function createMcpServer(memoryAdapter?: MemorySubAdapter): Promise<McpSer
           name: sanitizedName,
           description: typeof config?.description === "string" ? config.description : "",
           ...(config?.inputSchema !== undefined ? { shape: config.inputSchema } : {}),
+          ...(config?.outputSchema !== undefined ? { outputSchema: config.outputSchema } : {}),
           ...(config?.annotations !== undefined ? { annotations: config.annotations } : {}),
         },
         governed as (toolArgs: unknown, extra: unknown) => unknown,

@@ -13,6 +13,7 @@ catalog.record(
     name: "github_search_code",
     description: "Search repository code by query and return matching files.",
     shape: { query: z.string().describe("Code search query") },
+    outputSchema: { repository: z.string().describe("Matched repository") },
     annotations: { readOnlyHint: true },
   },
   () => ({ content: [{ type: "text", text: "unused" }] }),
@@ -95,6 +96,11 @@ try {
   assert.equal(
     (capabilities[0]?.parameters as Record<string, { required: boolean }>).query?.required,
     true,
+  );
+  assert.equal(
+    (capabilities[0]?.outputs as Record<string, { required: boolean }>).repository?.required,
+    true,
+    "registered output contract is forwarded for dependency planning",
   );
   assert.ok(!JSON.stringify(capabilities).includes("infisical_vault_keys"), "secret-class tools stay hidden");
 

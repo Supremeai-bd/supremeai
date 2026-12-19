@@ -53,6 +53,8 @@ export interface CatalogRegistration {
   description: string;
   /** The tool's live zod raw shape, when the registration surface supplies one. */
   shape?: unknown;
+  /** Structured result contract when the SDK registration declares one. */
+  outputSchema?: unknown;
   annotations?: Record<string, unknown>;
 }
 
@@ -225,6 +227,7 @@ export class TowerToolCatalog {
         description: entry.description,
         annotations: entry.annotations ?? {},
         parameters: describeSchema(entry.shape),
+        outputs: describeSchema(entry.outputSchema),
         call: `tower_invoke({ "tool": "${entry.name}", "arguments": { … } })`,
       },
     };
