@@ -75,6 +75,7 @@ def main() -> int:
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--targets", default="", help="Comma-separated targets or 'all'")
     parser.add_argument("--require-configured", action="store_true", help="Fail on missing targets (rollback)")
+    parser.add_argument("--skip-blue-green-pairs", action="store_true", help="Skip services managed by Blue-Green rollout")
     parser.add_argument("--output", default="")
     args = parser.parse_args()
     files = [] if args.force else changed_files(args.base, args.head)
@@ -92,6 +93,8 @@ def main() -> int:
         # it unless explicitly selected in a forced dispatch.
         if service == "ci-runner" and not (args.force and service in targets):
             continue
+        if args.skip_blue_green_pairs and service in {"api", "core", "worker", "scraper", "mcp"}:
+            continue
         if not all_targets and service not in targets:
             continue
         if not (args.force or TOPOLOGY_FILES.intersection(files) or any(
@@ -107,8 +110,17 @@ def main() -> int:
             print(f"::warning::{service}: missing or invalid {id_env}; UNREGISTERED", file=sys.stderr)
             continue
         api_key_env = spec["canonical_api_key_env"]
+        display_names = {
+            "api": "api (Blue)",
+            "core": "api-green (core)",
+            "worker": "worker (Blue)",
+            "scraper": "worker-green (scraper)",
+            "mcp": "mcp (Blue)",
+            "brain": "brain (Reserve)",
+        }
         selected.append({
             "service": service,
+            "display_name": display_names.get(service, service),
             "service_id": service_id,
             "api_key_env": api_key_env,
             "api_key_alias_env": next(iter(spec.get("api_key_aliases", ())), api_key_env),

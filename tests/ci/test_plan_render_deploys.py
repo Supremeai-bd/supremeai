@@ -67,7 +67,7 @@ def test_mcp_cutover_uses_the_same_target_and_only_paykari_key(monkeypatch, tmp_
     assert planner.main() == 0
     outputs = dict(line.split("=", 1) for line in out.read_text().splitlines())
     assert json.loads(outputs["matrix"])["include"] == [{
-        "service": "mcp", "service_id": "srv-replacement", "api_key_env": "RENDER_API_PAYKARI",
+        "service": "mcp", "display_name": "mcp (Blue)", "service_id": "srv-replacement", "api_key_env": "RENDER_API_PAYKARI",
         "api_key_alias_env": "RENDER_API_KEY_PAYKARI", "health_path": "/health",
     }]
 

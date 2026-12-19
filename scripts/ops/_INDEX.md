@@ -519,7 +519,7 @@ at the bottom — the generator preserves them verbatim on every regeneration.
 | `ops/sync_url_policy_mirror.py` | Maintain the standalone browser's vendored SSRF policy from core. |
 | `ops/teldrive_upload.py` | TelDrive (Telegram Bot API) archive uploader — shared by CI log cleanup and git-bundle backups. |
 | `ops/update_cors_hosts.py` | Update ALLOWED_HOSTS & CORS_ORIGINS for all 3 Render services via API, |
-| `ops/wiring_atlas.py` | SupremeAI Master System Wiring & Impact Atlas Auto-Scanner (stdlib-only, zero secrets). |
+| `ops/wiring_atlas.py` | SupremeAI Master System Wiring & Impact Atlas Auto-Scanner (PyYAML, zero secrets; fails closed if registry parsing is unavailable). |
 | `ops/zap_passive_production.py` | Bounded ZAP passive inspection of one operator-authorized HTTPS origin. |
 | `ops/zero_cost_capacity_probe.py` | zero_cost_capacity_probe.py — how much free capacity does one account |
 
