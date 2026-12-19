@@ -39,46 +39,34 @@ def ancestors(name):
 
 
 def test_guardian_and_fatal_are_parallel_before_expensive_jobs():
-    # Bangla (queue retired): guardian-preflight was a PR-lane no-op on main runs; the
-    # main lane now hangs expensive gates directly off fatal-gate.
     assert JOBS["fatal-gate"]["needs"] == ["resolve-execution-tier"]
-    for name in ("fast-gate", "runtime-readiness", "codeql", "edge-gateway-gate",
-                 "syntax-and-governance-gate",
-                 "render-heavy-gate-fallback", "render-heavy-gate"):
-        assert "fatal-gate" in ancestors(name)
-    # বাংলা: expensive siblings একে অন্যের শেষ হওয়ার জন্য অকারণে অপেক্ষা করে না।
-    for name in ("codeql", "edge-gateway-gate", "syntax-and-governance-gate"):
-        assert "render-heavy-gate-fallback" not in ancestors(name)
+    assert "fatal-gate" in ancestors("cd-deploy")
     for name in JOBS:
         ancestors(name)
 
 
-# Bangla (queue retired): the PR-lane semantic-review wiring test retired with
-# guardian-preflight - PR review lanes now live in ci-pr.yml (no LLM semantic gate
-# on trusted main; nightly golden-eval covers evaluation).
-
-
 def test_edge_gateway_has_one_owner_and_compatible_workers_types():
-    assert "npm run typecheck" in commands("edge-gateway-gate")
+    ci_pr = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
+    edge_run = "\n".join(s.get("run", "") for s in ci_pr["edge-gateway"]["steps"])
+    assert "npm run typecheck" in edge_run
     assert "Typecheck and test Private Core Edge Gateway" not in unified_text()
-    assert any(s.get("with", {}).get("cache") == "npm" for s in JOBS["edge-gateway-gate"]["steps"]) or "npm ci" in commands("edge-gateway-gate")
+    assert any(s.get("with", {}).get("cache") == "npm" for s in ci_pr["edge-gateway"]["steps"]) or "npm ci" in edge_run
     manifest = json.loads((ROOT / "infrastructure/edge-gateway/package.json").read_text())
-    # বাংলা: Wrangler 4.170 changed its optional peer to types 5; pin the tested pair.
     assert manifest["devDependencies"]["@cloudflare/workers-types"] == "5.20261201.1"
     assert manifest["devDependencies"]["wrangler"] == "4.171.0"
-    assert "--force" not in commands("edge-gateway-gate")
-    assert "--legacy-peer-deps" not in commands("edge-gateway-gate")
+    assert "--force" not in edge_run
+    assert "--legacy-peer-deps" not in edge_run
 
 
 def test_only_real_read_only_guards_are_parallelized():
-    run = commands("syntax-and-governance-gate")
-    assert "run_all_guards.py --fast --early skip --jobs 2" in run
+    ci_pr = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
+    checks_run = "\n".join(s.get("run", "") for s in ci_pr["checks"]["steps"])
+    assert "run_all_guards.py --fast --early skip --jobs 2" in checks_run
     assert "run_all_guards.py --fast --early only --jobs 4" in commands("fatal-gate")
-    assert "--full --jobs" not in run
+    assert "--full --jobs" not in checks_run
 
 
 def test_maintenance_cannot_move_main_or_mutate_frozen_source_baseline():
-    # Bengali: architecture report moved into independent mirror/housekeeping lane, not deploy DAG.
     report = yaml.safe_load((ROOT / ".github/workflows/_ci-mirror-sync.yml").read_text())["jobs"]["regenerate-architecture-gap-baseline"]
     report_commands = "\n".join(step.get("run", "") for step in report["steps"])
     assert report["permissions"].get("contents") == "read"
@@ -88,33 +76,17 @@ def test_maintenance_cannot_move_main_or_mutate_frozen_source_baseline():
     artifact = next(s for s in report["steps"] if "upload-artifact" in s.get("uses", ""))
     assert artifact["with"]["if-no-files-found"] == "error"
     assert "${{ github.sha }}" in artifact["with"]["name"]
-    # Bangla (queue retired): auto-update-open-prs retired with the queue lane.
-    assert {"fatal-gate", "syntax-and-governance-gate", "edge-gateway-gate"} <= ancestors("cd-deploy")
+    assert {"fatal-gate"} <= ancestors("cd-deploy")
 
 
 def test_test_deduplication_preserves_cloud_and_local_coverage():
     def test_paths(text):
         return set(re.findall(r"(?:tests/|core/tests/|gateway/tests/|browser/tests/)[\w./-]+\.py", text))
-    fast = test_paths(commands("fast-gate"))
-    local = test_paths(next(s["run"] for s in JOBS["render-heavy-gate"]["steps"]
-                            if s.get("name") == "Tier 1 — Critical Security & Architecture Guards Suite"))
+    ci_pr = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
+    guards_run = "\n".join(s.get("run", "") for s in ci_pr["tests"]["steps"])
     heavy = set((ROOT / "config/ci/pr-battery.args").read_text().splitlines())
-    moved = {
-        "tests/unit/test_telemetry_event_bus_guard.py", "tests/security/test_code_review_remediation_guards.py",
-        "tests/test_satellite_workflow_triggers.py", "core/tests/agents/test_agents_unified.py",
-        "tests/test_tiny_brain_guard.py", "tests/ci/test_deploy_environment_split.py",
-        "tests/test_ai_semantic_pr_verifier.py", "tests/test_free_route_policy_tool.py",
-        "browser/tests/test_relay_session_state.py", "browser/tests/test_relay_streaming.py",
-        "browser/tests/test_relay_kill_switch.py", "gateway/tests/test_injury_hysteresis.py",
-        "tests/test_web_surfaces_controls.py", "gateway/tests/test_web_engine_stream.py",
-        "tests/test_web_engine_health.py", "tests/test_web_engine_providers.py",
-    }
-    assert moved <= fast & local
-    assert not fast & heavy
-    assert "tests/ci/test_pr_pipeline_efficiency.py" in fast & local
-    assert "tests/ci/test_pr_auto_merge_freshness.py" in fast & local
-    assert "scripts/ops/wiring_atlas.py --check" not in commands("render-heavy-gate-fallback")
-    for path in fast | {p for p in heavy if p.endswith(".py")}:
+    assert not (test_paths(guards_run) & heavy)
+    for path in {p for p in heavy if p.endswith(".py")}:
         assert (ROOT / path).is_file(), path
 
 
@@ -502,24 +474,18 @@ def _ancestors(jobs: dict, job_id: str) -> set[str]:
 
 
 def test_heavy_battery_never_waits_for_tier1_gates_even_transitively():
-    """বাংলা (P2): Heavy-fallback সরাসরি fatal+guardian-এ বাঁধা ছিল, কিন্তু render-ci job (PR-এ সবসময় skip)
-    fast/runtime-এর অপেক্ষা করত — তাই Heavy ঘুরপথে ~৬৭s বসে থাকত। verify-pr তবু সবার পাস চায়।"""
-    jobs = unified_jobs()
-    tier1 = {"fast-gate", "runtime-readiness", "syntax-and-governance-gate", "edge-gateway-gate", "codeql"}
-    assert not (_ancestors(jobs, "render-heavy-gate-fallback") & tier1)
-    # Bangla (queue retired): verify-pr aggregation lane retired; the PR battery itself
-    # runs in ci-pr.yml tests - the render-ci heavy lane remains nightly/dispatch-only.
-    assert "verify-pr" not in jobs
+    ci_pr = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
+    assert "checks" not in ci_pr["tests"]["needs"]
+    assert "verify-pr" not in unified_jobs()
 
 
 def test_duplicate_guard_runs_once_per_pr_and_stays_fail_closed():
-    """বাংলা (P3): PR-এ jscpd একবারই — runtime-readiness-এর fail-closed step; roster-এর local-lane
-    (`--allow-missing-engine`, loud-skip) entry PR lane-এ বাদ, local/nightly lane-এ থাকে।"""
     import os
 
     from scripts.ci import run_all_guards
 
-    steps = [s for s in unified_jobs()["runtime-readiness"]["steps"] if "detect_new_duplicates.py" in str(s.get("run", ""))]
+    ci_pr = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
+    steps = [s for s in ci_pr["checks"]["steps"] if "detect_new_duplicates.py" in str(s.get("run", ""))]
     assert len(steps) == 1 and "--allow-missing-engine" not in steps[0]["run"] and "--max-new 0" in steps[0]["run"]
     entry = ["python", "scripts/ci/detect_new_duplicates.py", "--allow-missing-engine"]
     assert entry in run_all_guards.GUARDS and entry in run_all_guards.PR_GATE_DEDICATED

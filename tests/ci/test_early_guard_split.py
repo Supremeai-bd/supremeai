@@ -59,28 +59,18 @@ def test_fatal_gate_runs_the_early_checks_and_governance_skips_them():
     assert "run_all_guards.py --fast --early only" in _runs("fatal-gate")
     assert "new_code_budget_guard.py --check" not in _runs("fatal-gate")
     ci_pr = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
-    assert "new_code_budget_guard.py --check" in "\n".join(s.get("run", "") for s in ci_pr["checks"]["steps"])
-    gov = _runs("syntax-and-governance-gate")
-    assert "run_all_guards.py --fast --early skip" in gov and "new_code_budget_guard.py --check" not in gov
-    assert "--early only" not in gov and "--early skip" not in _runs("fatal-gate")
+    checks_run = "\n".join(s.get("run", "") for s in ci_pr["checks"]["steps"])
+    assert "new_code_budget_guard.py --check" in checks_run
+    assert "run_all_guards.py --fast --early skip" in checks_run
+    assert "--early skip" not in _runs("fatal-gate")
 
 
 def test_skipping_in_governance_is_sound():
-    # বাংলা: governance কখনো fatal-gate ব্যর্থ/বাদ রানে চলবে না।
-    # 2026-12-14 (#2265 nightly red): c9688b26 recovery-মডেল `if`-এ
-    # `always() && !cancelled() && <explicit success>` প্যাটার্ন আনে — soundness invariant
-    # এখন স্পষ্ট success-চেকে পিন: always() থাকলে অবশ্যই !cancelled() ও
-    # needs.fatal-gate.result == 'success' থাকবে (fatal-gate ব্যর্থ হলে/skipped হলে
-    # governance চলবে না — skipped ≠ success); বিশুদ্ধ implicit-success রূপ হলে
-    # কোনো status function-ই নয় (আগের চুক্তি)।
-    gov = JOBS["syntax-and-governance-gate"]
-    assert "fatal-gate" in gov["needs"]
+    ci_pr = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
+    gov = ci_pr["checks"]
+    assert "fast-preflight" in gov["needs"]
     cond = str(gov.get("if", ""))
-    if "always()" in cond:
-        assert "!cancelled()" in cond, cond
-        assert "needs.fatal-gate.result == 'success'" in cond, cond
-    else:
-        assert not any(fn in cond for fn in STATUS_FUNCS), cond
+    assert "!cancelled()" in cond and "needs.rank-gate.outputs.is_rank_1 == 'true'" in cond, cond
     assert "if" not in next(s for s in JOBS["fatal-gate"]["steps"] if "--early only" in str(s.get("run", "")))
 
 

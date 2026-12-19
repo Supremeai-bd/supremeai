@@ -47,7 +47,7 @@ def test_deploy_requires_exact_sha_and_every_required_gate_success() -> None:
     condition = " ".join(str(deploy["if"]).split())
     assert "needs.resolve-execution-tier.result == 'success'" in condition
     assert "needs.resolve-execution-tier.outputs.tested_sha == github.sha" in condition
-    for gate in ("fatal-gate", "syntax-and-governance-gate", "edge-gateway-gate"):
+    for gate in ("fatal-gate",):
         assert gate in deploy["needs"]
         assert f"needs.{gate}.result == 'success'" in condition
     assert "verified_tree" not in condition

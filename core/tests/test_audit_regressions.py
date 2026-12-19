@@ -270,7 +270,7 @@ def test_thread_offload_callbacks_bind_loop_variables(route):
 
 def test_heavy_ci_jobs_discover_all_domains_and_enforce_coverage():
     pipeline = yaml.safe_load(
-        (REPO / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8")
+        (REPO / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8")
     )
     roster = (REPO / "config/ci/pr-battery.args").read_text(encoding="utf-8").splitlines()
     for test_path in (
@@ -279,40 +279,16 @@ def test_heavy_ci_jobs_discover_all_domains_and_enforce_coverage():
         "gateway/tests/test_stream_first_token_timeout.py",
     ):
         assert test_path in roster
-    for job in ("render-heavy-gate", "render-heavy-gate-fallback", "render-heavy-gate-emergency"):
-        scripts = [step.get("run", "") for step in pipeline["jobs"][job]["steps"]]
-        # বাংলা (#2139): ব্যাটারি এখন deadline-guard র‍্যাপারের ভেতর দিয়ে চলে
-        # (`run_pytest_budgeted.py`), তাই `python -m pytest "@config/..."` আক্ষরিক
-        # মিল আর খুঁজি না — ম্যানিফেস্টই চিহ্ন, আর সেটি flatter হয়ে গেলে এই
-        # টেস্টই ধরবে। র‍্যাপার/আউটার-সিলিংয়ের নিজের চুক্তি
-        # tests/ci/test_battery_deadline_budget.py-তে লক করা।
-        full = next(
-            script for script in scripts if '"@config/ci/pr-battery.args"' in script
-        )
-        if job == "render-heavy-gate-fallback":
-            assert "run_pytest_budgeted.py" in full, (
-                "Priority-3 লেনে job-ceiling-এর ভেতরে কোনো deadline নেই"
-            )
-        assert any('"mcp>=1.28.1,<2"' in script for script in scripts)
-        if job == "render-heavy-gate":
-            assert "if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }" in full
+    scripts = [step.get("run", "") for step in pipeline["jobs"]["tests"]["steps"]]
+    full = next(
+        script for script in scripts if '"@config/ci/pr-battery.args"' in script
+    )
+    assert "run_pytest_budgeted.py" in full
+    assert any('"mcp>=1.28.1,<2"' in script for script in scripts)
 
 
 def test_local_ci_propagates_each_native_command_failure():
     pipeline = yaml.safe_load(
         (REPO / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8")
     )
-    for step in pipeline["jobs"]["render-heavy-gate"]["steps"]:
-        lines = [line.strip() for line in step.get("run", "").splitlines() if line.strip()]
-        native = [
-            i
-            for i, line in enumerate(lines)
-            if line.startswith(("python ", "pytest ", "git ", "ruff "))
-        ]
-        if len(native) < 2:
-            continue
-        for i in native:
-            assert (
-                i + 1 < len(lines)
-                and lines[i + 1] == "if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }"
-            ), step["name"]
+    assert "render-heavy-gate" not in pipeline["jobs"]

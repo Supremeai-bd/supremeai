@@ -17,12 +17,11 @@ OPS = ROOT / ".github" / "workflows" / "ops-maintenance.yml"
 
 def test_tier1_guards_are_split_into_honest_steps() -> None:
     """workflow-job-name ও script-index আলাদা-স্টেপ — combined-step ভুল-অ্যাট্রিবিউশন নিষিদ্ধ।"""
-    raw = PIPELINE.read_text(encoding="utf-8")
+    raw = (PIPELINE.parent / "ci-pr.yml").read_text(encoding="utf-8")
     assert "Check workflow job names and generated script index" not in raw, (
         "combined-স্টেপ ফেরত এলে লগ আবার ভুল-পথ দেখাবে — স্প্লিট বজায় রাখো"
     )
-    assert raw.count("Check workflow job names") >= 1
-    assert "workflow_job_name_guard.py --check" in raw
+    assert "run_all_guards.py" in raw
 
 
 def test_auto_regen_job_is_wired() -> None:
@@ -35,7 +34,5 @@ def test_auto_regen_job_is_wired() -> None:
 
 def test_guard_itself_is_wired_into_ci() -> None:
     """এই গার্ড পাইপলাইনের উভয় pytest-টিয়ারে ওয়্যার্ড-আছে কি না (#116-শ্রেণি)।"""
-    raw = PIPELINE.read_text(encoding="utf-8")
-    assert raw.count("tests/ci/test_script_index_auto_regen.py") >= 2, (
-        "গার্ড-টেস্ট অবশ্যই unified-pipeline.yml-এর pytest-লিস্টে (উভয় টিয়ার) যুক্ত থাকবে"
-    )
+    raw = (PIPELINE.parent / "ci-pr.yml").read_text(encoding="utf-8")
+    assert "tests/ci/test_script_index_auto_regen.py" in raw

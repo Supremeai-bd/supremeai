@@ -157,10 +157,8 @@ def test_sync_job_wired_in_ops_maintenance() -> None:
 
 
 def test_guard_itself_is_wired_into_ci() -> None:
-    raw = PIPELINE.read_text(encoding="utf-8")
-    assert raw.count("tests/ci/test_pr_queue_rank_sync.py") >= 2, (
-        "গার্ড-টেস্ট অবশ্যই unified-pipeline.yml-এর pytest-লিস্টে (উভয় টিয়ার) যুক্ত থাকবে"
-    )
+    ci_pr = (PIPELINE.parent / "ci-pr.yml").read_text(encoding="utf-8")
+    assert "tests/ci/test_pr_queue_rank_sync.py" in ci_pr
 
 def test_reconcile_drops_stale_preserves_manual_order_appends_new_prs() -> None:
     m = _load_module()
@@ -392,12 +390,8 @@ def test_cli_labels_only_current_repo_even_when_held(monkeypatch):
 
 
 def test_gates_all_need_the_preflight_tier():
-    # Bangla (queue retired): queue-check/merge/update wiring retired with the PR lane;
-    # every expensive gate still hangs off the preflight tier.
     jobs = unified_jobs()
-    for job in ("codeql", "edge-gateway-gate", "syntax-and-governance-gate"):
-        assert "resolve-execution-tier" in jobs[job]["needs"]
-    for job in ("render-heavy-gate", "render-heavy-gate-fallback", "render-heavy-gate-emergency"):
+    for job in ("cd-deploy", "sle-receipt"):
         assert "resolve-execution-tier" in jobs[job]["needs"]
 
 def test_queue_persistence_does_not_check_step_env_before_it_exists():

@@ -306,7 +306,6 @@ def test_workflows_reuse_existing_lanes_without_turning_similarity_into_gate():
 
     root = Path(__file__).resolve().parents[1]
     for filename, step_name, changed in [
-        ("unified-pipeline.yml", "Advisory Python similarity evidence", False),
         ("ops-maintenance.yml", "Full similarity advisory", False),
     ]:
         if filename == "ops-maintenance.yml":  # বাংলা: umbrella + `_nightly-*.yml` — কার্যকর flattened রূপ
@@ -377,19 +376,9 @@ def test_measured_similarity_cost_stays_out_of_tier1_and_has_own_base_parent():
     import yaml
 
     root = Path(__file__).resolve().parents[1]
-    jobs = yaml.safe_load((root / ".github/workflows/unified-pipeline.yml").read_text())["jobs"]
+    ci_pr = yaml.safe_load((root / ".github/workflows/ci-pr.yml").read_text())["jobs"]
     assert not any(step.get("name") == "Advisory Python similarity evidence"
-                   for step in jobs["runtime-readiness"]["steps"])
-    heavy = jobs["render-heavy-gate-fallback"]["steps"]
-    step = next(s for s in heavy if s.get("name") == "Advisory Python similarity evidence")
-    assert "--scope similarity" in step["run"]
-    # বাংলা (#2344): PR-mode dispatch (`pr_number`) কিউ-সহ অবসরপ্রাপ্ত — `!inputs.pr_number`
-    # ক্লজ মৃত হয়েছিল, তাই শর্ত সরল হয়েছে; লক নতুন স্ট্রিং ধরে। সুরক্ষা অক্ষত:
-    # similarity স্ক্যান শুধু `guards`-শার্ডে schedule/dispatch-এই চলে (PR critical path-এ নয়)।
-    assert step["if"] == ("matrix.shard == 'guards' && "
-                          "(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')")
-    checkout = next(s for s in heavy if s.get("uses", "").startswith("actions/checkout@"))
-    assert checkout["with"]["fetch-depth"] >= 2
+                   for step in ci_pr["checks"]["steps"])
 
 
 def git_fixture(root, *args):

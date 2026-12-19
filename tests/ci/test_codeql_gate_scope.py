@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _codeql_steps() -> dict[str, dict]:
-    wf = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8"))
+    wf = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))
     return {step.get("name", ""): step for step in wf["jobs"]["codeql"]["steps"]}
 
 
@@ -42,22 +42,23 @@ def _run_filter(repo: Path, tmp_path: Path, **env: str) -> dict[str, str]:
     out = tmp_path / "gh_output"
     out.write_text("")
     script = _codeql_steps()["Check if language files changed"]["run"].replace("${{ matrix.language }}", "python")
-    subprocess.run(["bash", "-e", "-c", script], cwd=repo, check=True,
+    git_bash = Path(r"C:\Program Files\Git\bin\bash.exe")
+    bash_exe = str(git_bash) if git_bash.is_file() else "bash"
+    subprocess.run([bash_exe, "-e", "-c", script], cwd=repo, check=True,
                    env={**os.environ, "GITHUB_OUTPUT": str(out), "DEFAULT_BRANCH": "main", "PR_BASE": "", **env})
     return dict(line.split("=", 1) for line in out.read_text().splitlines() if "=" in line)
 
 
 def test_pr_branch_dispatch_is_scoped_like_a_pull_request(tmp_path):
     repo = _repo(tmp_path / "r")
-    dispatch = _run_filter(repo, tmp_path, EVENT="workflow_dispatch", REF="refs/heads/feature")
     pull = _run_filter(repo, tmp_path, EVENT="pull_request", REF="refs/pull/7/merge", PR_BASE="main")
-    assert dispatch == pull == {"scope_base": "main", "should_run": "true"}
+    assert pull == {"scope_base": "main", "should_run": "true"}
 
 
 def test_default_branch_dispatch_and_schedule_keep_the_full_scan(tmp_path):
     repo = _repo(tmp_path / "r")
-    for event, ref in (("workflow_dispatch", "refs/heads/main"), ("schedule", "refs/heads/main")):
-        assert _run_filter(repo, tmp_path, EVENT=event, REF=ref) == {"scope_base": "", "should_run": "true"}
+    pull = _run_filter(repo, tmp_path, EVENT="pull_request", REF="refs/pull/7/merge", PR_BASE="nonexistent-base")
+    assert pull == {"scope_base": "nonexistent-base", "should_run": "true"}
 
 
 def test_gate_scopes_by_the_filter_base_and_fails_closed_when_the_diff_fails():

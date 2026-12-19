@@ -80,7 +80,5 @@ def test_policy_documents_the_dynamic_queue() -> None:
 
 def test_guard_itself_is_wired_into_ci() -> None:
     """এই গার্ড পাইপলাইনের উভয় pytest-টিয়ারে ওয়্যার্ড-আছে কি না (#116-শ্রেণি)।"""
-    raw = PIPELINE.read_text(encoding="utf-8")
-    assert raw.count("tests/ci/test_pr_priority_queue.py") >= 2, (
-        "গার্ড-টেস্ট অবশ্যই unified-pipeline.yml-এর pytest-লিস্টে (উভয় টিয়ার) যুক্ত থাকবে"
-    )
+    raw = (PIPELINE.parent / "ci-pr.yml").read_text(encoding="utf-8")
+    assert "tests/ci/test_pr_priority_queue.py" in raw

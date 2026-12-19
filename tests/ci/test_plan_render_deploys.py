@@ -309,8 +309,8 @@ def test_edge_gateway_build_uses_a_complete_locked_install():
             assert package["version"], name
             assert package["resolved"].startswith("https://registry.npmjs.org/"), name
             assert package["integrity"].startswith("sha512-"), name
-    workflow = yaml.safe_load((root / ".github/workflows/unified-pipeline.yml").read_text())
-    steps = workflow["jobs"]["edge-gateway-gate"]["steps"]
+    workflow = yaml.safe_load((root / ".github/workflows/ci-pr.yml").read_text())
+    steps = workflow["jobs"]["edge-gateway"]["steps"]
     setup = next(step for step in steps if step.get("uses", "").startswith("actions/setup-node@"))
     assert setup["with"]["cache-dependency-path"] == "infrastructure/edge-gateway/package-lock.json"
     commands = next(step["run"] for step in steps if "npm test" in step.get("run", ""))
