@@ -12,6 +12,7 @@ from typing import Any
 
 from core.monitoring.logging_config import logger
 
+from .supabase_query_helpers import first_row
 from .supabase_retry import _apply_retries_to_public_methods
 
 
@@ -177,3 +178,59 @@ class OpsStoreMixin:
         except Exception as e:
             logger.warning(f"get_render_preflight_events failed: {e}")
             return []
+
+    # --- GitHub Repos ---
+    def add_github_repo(
+        self, repo_name: str, owner: str, description: str = "", language: str = ""
+    ):
+        self.client.table("github_repos").upsert(
+            {
+                "repo_name": repo_name,
+                "owner": owner,
+                "description": description,
+                "language": language,
+            }
+        ).execute()
+
+    # --- AI Model Behavior ---
+    def get_model_behavior(self, model_name: str) -> Any | None:
+        if not self.client:
+            return None
+        try:
+            res = (
+                self.client.table("ai_model_behavior")
+                .select("*")
+                .eq("model_name", model_name)
+                .single()
+                .execute()
+            )
+            if res.data:
+                return res.data
+            return None
+        except Exception as e:
+            logger.exception(f"Supabase operation error: {e}")
+            logger.debug(f"Could not fetch AI model behavior for '{model_name}': {e}")
+            return None
+
+    def upsert_model_behavior(self, data: dict) -> Any | None:
+        return first_row(
+            self.client, lambda: self.client.table("ai_model_behavior").upsert(data).execute()
+        )
+
+    # --- User Preferences ---
+    def get_user_preferences(self, user_id: str) -> Any | None:
+        if not self.client:
+            return None
+        try:
+            res = self.client.table("user_preferences").select("*").eq("user_id", user_id).execute()
+            if res.data:
+                return res.data[0]
+            return None
+        except Exception as e:
+            logger.exception(f"Supabase operation error: {e}")
+            return None
+
+    def upsert_user_preferences(self, data: dict) -> Any | None:
+        return first_row(
+            self.client, lambda: self.client.table("user_preferences").upsert(data).execute()
+        )

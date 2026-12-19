@@ -36,7 +36,6 @@ from .supabase_ddl_platform import STATEMENTS as _DDL_PLATFORM
 from .supabase_learning_store import LearningStoreMixin
 from .supabase_metrics_store import MetricsStoreMixin
 from .supabase_ops_store import OpsStoreMixin
-from .supabase_query_helpers import first_row
 
 # বাংলা: retry wrapper আলাদা মডিউলে (supabase_retry.py); পুরোনো নামগুলো এখান থেকেও পাওয়া যায়।
 from .supabase_retry import (  # noqa: F401  (re-exported)
@@ -414,64 +413,6 @@ class SupabaseDB(LearningStoreMixin, MetricsStoreMixin, OpsStoreMixin):
             return bucket < rollout_pct
 
         return True
-
-    # --- GitHub Repos ---
-    def add_github_repo(
-        self, repo_name: str, owner: str, description: str = "", language: str = ""
-    ):
-        self.client.table("github_repos").upsert(
-            {
-                "repo_name": repo_name,
-                "owner": owner,
-                "description": description,
-                "language": language,
-            }
-        ).execute()
-
-    # --- AI Model Behavior ---
-    def get_model_behavior(self, model_name: str) -> Any | None:
-        if not self.client:
-            return None
-        try:
-            res = (
-                self.client.table("ai_model_behavior")
-                .select("*")
-                .eq("model_name", model_name)
-                .single()
-                .execute()
-            )
-            if res.data:
-                return res.data
-            return None
-        except Exception as e:
-            logger.exception(f"Supabase operation error: {e}")
-            # It's okay if a model is not found, so we can log this at a debug level.
-            logger.debug(f"Could not fetch AI model behavior for '{model_name}': {e}")
-            return None
-
-    def upsert_model_behavior(self, data: dict) -> Any | None:
-        # Use upsert with on_conflict on 'model_name' if the table is set up for it.
-        return first_row(
-            self.client, lambda: self.client.table("ai_model_behavior").upsert(data).execute()
-        )
-
-    # --- User Preferences ---
-    def get_user_preferences(self, user_id: str) -> Any | None:
-        if not self.client:
-            return None
-        try:
-            res = self.client.table("user_preferences").select("*").eq("user_id", user_id).execute()
-            if res.data:
-                return res.data[0]
-            return None
-        except Exception as e:
-            logger.exception(f"Supabase operation error: {e}")
-            return None
-
-    def upsert_user_preferences(self, data: dict) -> Any | None:
-        return first_row(
-            self.client, lambda: self.client.table("user_preferences").upsert(data).execute()
-        )
 
     def get_configs_by_category(self, category: str) -> list[dict]:
         client = self._control_plane_reader()

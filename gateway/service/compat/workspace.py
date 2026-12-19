@@ -152,7 +152,7 @@ async def fe_webhook_test(wid: str, request: Request):
 
 # ---- api keys ----
 _API_KEY_SCOPES = frozenset({"chat:write", "models:read", "knowledge:read", "agents:invoke"})
-_API_KEY_TTL_SECONDS = 90 * 24 * 60 * 60
+_DEFAULT_TTL_SECONDS = 90 * 24 * 60 * 60
 
 
 def _mask_api_secret(raw_value: str) -> str:
@@ -254,7 +254,7 @@ async def fe_apikey_create(request: Request):
 
     now = datetime.now(timezone.utc)
     created_at = now.timestamp()
-    issued_api_key: str | None = None
+    issued_value: str | None = None
     if raw_secret:
         encrypted_secret = _fc._user_store_call(_user_store_security.encrypt_user_secret, raw_secret)
         key_id = f"k_{uuid.uuid4().hex}"
@@ -274,12 +274,12 @@ async def fe_apikey_create(request: Request):
         }
     elif provider == "supremeai":
         try:
-            issued_api_key = generate_key(
+            issued_value = generate_key(
                 client_name="api-key",
                 quota="standard",
-                ttl_seconds=_API_KEY_TTL_SECONDS,
+                ttl_seconds=_DEFAULT_TTL_SECONDS,
             )
-            claims = verify_key(issued_api_key, check_server_state=False)
+            claims = verify_key(issued_value, check_server_state=False)
         except Exception as exc:
             raise HTTPException(status_code=503, detail="API key issuance is temporarily unavailable.") from exc
         if not claims or not claims.get("exp"):
@@ -289,9 +289,9 @@ async def fe_apikey_create(request: Request):
             "id": key_id,
             "name": name,
             "provider": provider,
-            "keyPrefix": issued_api_key[:14],
-            "secretMasked": _mask_api_secret(issued_api_key),
-            "token_hash": hashlib.sha256(issued_api_key.encode("utf-8")).hexdigest(),
+            "keyPrefix": issued_value[:14],
+            "secretMasked": _mask_api_secret(issued_value),
+            "token_hash": hashlib.sha256(issued_value.encode("utf-8")).hexdigest(),
             "expires_at": float(claims["exp"]),
             "rateLimitRpm": rate_limit,
             "scopes": scopes,
@@ -310,7 +310,7 @@ async def fe_apikey_create(request: Request):
         key_id,
         record,
     )
-    return {"key": _api_key_public_record(uid, saved), "secret": issued_api_key}
+    return {"key": _api_key_public_record(uid, saved), "secret": issued_value}
 
 
 @router.patch("/api/api-keys/{key_id}")
