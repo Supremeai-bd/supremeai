@@ -13,6 +13,7 @@ Usage:
   python3 scripts/ci/render_build_quota_guard.py --service supremeai-primary-node
   python3 scripts/ci/render_build_quota_guard.py --all --threshold 450
   python3 scripts/ci/render_build_quota_guard.py --self-test
+  python3 scripts/ci/render_build_quota_guard.py --preflight   # deploy lane (#2370)
 """
 
 from __future__ import annotations
@@ -228,6 +229,69 @@ def evaluate_deployment_mode(
     }
 
 
+def run_preflight(
+    env: dict[str, str], threshold: float = SAFE_BUILD_THRESHOLD_MINUTES
+) -> int:
+    """Deploy-lane quota preflight (#2370 slice) — warn-only by default.
+
+    Reads ``RENDER_SERVICE_ID`` + ``RENDER_API_KEY`` from the deploy job's env
+    and checks month-to-date build minutes BEFORE a Render build is triggered.
+    Exit contract (design Key Results: dormant lane → live):
+      - healthy: exit 0 (plain line);
+      - over threshold: ``::warning::`` + exit 0; ``RENDER_QUOTA_STRICT`` truthy
+        → ``::error::`` + exit 1 (opt-in block — strict at 450m would trip on
+        the observed ~22m/day burn, so default stays warn-only);
+      - missing key/service id: honest skip + exit 0 (never a silent pass that
+        pretends the check ran — false-skip guard from the #2370 acceptance);
+      - consult failure (network/parse): ``::warning::`` + exit 0; strict →
+        ``::error::`` + exit 1 (fail-closed: unknown usage ≠ healthy).
+    """
+    strict = (env.get("RENDER_QUOTA_STRICT") or "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+    service_id = (env.get("RENDER_SERVICE_ID") or "").strip()
+    api_key = (env.get("RENDER_API_KEY") or "").strip()
+    if not service_id or not api_key:
+        print(
+            "::notice::Render quota preflight SKIPPED — RENDER_SERVICE_ID or "
+            "RENDER_API_KEY not configured (honest skip, exit 0, deploy unguarded)."
+        )
+        return 0
+    try:
+        minutes, deploy_count = calculate_monthly_build_minutes(service_id, api_key)
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError, TypeError) as exc:
+        msg = (
+            f"Render quota preflight consult FAILED ({exc!r}) — month-to-date "
+            f"build minutes unknown for service {service_id}."
+        )
+        if strict:
+            print(f"::error::{msg} Strict mode fail-closed (RENDER_QUOTA_STRICT=1).")
+            return 1
+        print(f"::warning::{msg} Continuing (warn-only default).")
+        return 0
+    if minutes >= threshold:
+        msg = (
+            f"Render build-quota preflight: {minutes}m month-to-date >= "
+            f"{threshold}m threshold on service {service_id} "
+            f"({deploy_count} deploys this month)."
+        )
+        if strict:
+            print(f"::error::{msg} Strict mode blocks this deploy.")
+            return 1
+        print(
+            f"::warning::{msg} Continuing (warn-only default; set "
+            "RENDER_QUOTA_STRICT=1 to block over-quota deploys)."
+        )
+        return 0
+    print(
+        f"Render quota preflight OK: {minutes}m < {threshold}m "
+        f"({deploy_count} deploys this month, service {service_id})."
+    )
+    return 0
+
+
 def set_render_autodeploy(service_id: str, api_key: str, enabled: bool) -> bool:
     """Toggle autoDeploy setting on Render via REST API."""
     url = f"https://api.render.com/v1/services/{service_id}"
@@ -362,6 +426,14 @@ def main() -> int:
         "--self-test", action="store_true", help="Run offline deterministic self-test"
     )
     parser.add_argument(
+        "--preflight",
+        action="store_true",
+        help=(
+            "Deploy-lane quota preflight (#2370): warn-only by default; "
+            "RENDER_QUOTA_STRICT=1 turns over-quota/consult-failure into exit 1"
+        ),
+    )
+    parser.add_argument(
         "--json", action="store_true", help="Output results in pure JSON format"
     )
     args = parser.parse_args()
@@ -372,6 +444,9 @@ def main() -> int:
     # বাংলা মন্তব্য (#2370): render_service_keys.py-এর মতো os.environ (CI/secret)
     # সবসময় লোকাল .env-এর ওপরে অগ্রাধিকার পাবে।
     env = {**load_env(), **os.environ}
+
+    if args.preflight:
+        return run_preflight(env, args.threshold)
 
     # Resolve target services
     services_to_check: list[tuple[str, str]] = []
