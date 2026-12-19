@@ -20,32 +20,13 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1016
-    repo: supremeai-public
+  - pr: 2465
+    repo: supremeai
     level: 2
-    lane: owner-merge
+    lane: agent
     status: open
     reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 1017
-    repo: supremeai-public
-    level: 2
-    lane: owner-merge
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 1018
-    repo: supremeai-public
-    level: 2
-    lane: owner-merge
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 1032
-    repo: supremeai-public
-    level: 2
-    lane: owner-merge
-    status: needs-fix
-    fix_note: "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
-    reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 1038
+  - pr: 1065
     repo: supremeai-public
     level: 2
     lane: owner-merge
