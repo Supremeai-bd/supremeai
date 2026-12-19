@@ -55,10 +55,10 @@ def generate_key(
         if type(ttl_seconds) is not int or ttl_seconds <= 0:
             raise ValueError("ttl_seconds must be a positive integer")
         payload = f"{payload}.{int(time.time()) + ttl_seconds}"
-    secret = get_signing_secret()
+    signing_material = get_signing_secret()
 
     signature = hmac.new(
-        secret.encode(), payload.encode(), hashlib.sha256
+        signing_material.encode(), payload.encode(), hashlib.sha256
     ).hexdigest()
 
     return f"sk-supreme-{payload}-{signature}"
@@ -97,12 +97,12 @@ def verify_key(key: str, *, check_server_state: bool = True) -> dict | None:
     client_name, quota, random_entropy = payload_parts[0], payload_parts[1], payload_parts[2]
     exp_claim = payload_parts[3] if len(payload_parts) == 4 else None
     try:
-        secret = get_signing_secret()
+        signing_material = get_signing_secret()
     except RuntimeError:
         return None
 
     full_sig = hmac.new(
-        secret.encode(), payload.encode(), hashlib.sha256
+        signing_material.encode(), payload.encode(), hashlib.sha256
     ).hexdigest()
 
     # Only full HMAC-SHA256 signatures are accepted. Short legacy tags are

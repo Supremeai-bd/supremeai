@@ -88,11 +88,16 @@ def update_user_store_record(
         return payload if cursor.rowcount == 1 else None
 
 
+def _digest_hex(raw_value: str) -> str:
+    """Return SHA-256 hex digest for high-entropy server-issued tokens."""
+    return hashlib.sha256(raw_value.encode("utf-8")).hexdigest()
+
+
 def api_key_auth_record(entropy: str, token: str) -> Dict[str, Any] | None:
     """Return active Gateway-key metadata only after owner, hash, and expiry checks."""
     if not isinstance(entropy, str) or not re.fullmatch(r"[a-f0-9]{32}", entropy):
         return None
-    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    token_hash = _digest_hex(token)
     record_id = f"k_{entropy}"
     backend = _storage_backend()
     with backend._user_store_db() as conn:
@@ -177,7 +182,7 @@ def register_gateway_session(
     """Persist a newly issued bearer session before the token is returned."""
     if not re.fullmatch(r"[a-f0-9]{32}", session_id) or not user_id:
         raise ValueError("Invalid Gateway session claims")
-    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    token_hash = _digest_hex(token)
     backend = _storage_backend()
     with backend._user_store_db() as conn:
         conn.execute(
@@ -189,7 +194,7 @@ def register_gateway_session(
 
 def gateway_session_is_active(session_id: str, token: str) -> bool:
     """Verify a session record against the exact bearer and its absolute expiry."""
-    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    token_hash = _digest_hex(token)
     backend = _storage_backend()
     with backend._user_store_db() as conn:
         row = conn.execute(
@@ -203,7 +208,7 @@ def gateway_session_is_active(session_id: str, token: str) -> bool:
 
 def revoke_gateway_session(session_id: str, token: str) -> bool:
     """Revoke one exact session; missing/foreign rows are not acknowledged as revoked."""
-    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    token_hash = _digest_hex(token)
     backend = _storage_backend()
     with backend._user_store_db() as conn:
         cursor = conn.execute(
