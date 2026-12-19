@@ -16,24 +16,16 @@ on:
   issues:
     types:
       - opened
-      - edited
-      - labeled
-      - unlabeled
       - closed
       - reopened
-      # assigned/unassigned removed: noisy burst events with low mirror value.
-  issue_comment:
-    types:
-      - created
-      - edited
-      - deleted
+      # বাংলা: labeled/unlabeled/edited ও issue_comment বাদ — PR-এর সাথে 3-6টি বার্স্ট রান ও PR-কমেন্টে skipped রান বন্ধ করতে।
 
 permissions:
   contents: read
 
 concurrency:
   group: cross-repo-issue-relay-${{ github.event.issue.number }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   relay-issue-event:
@@ -46,14 +38,7 @@ jobs:
     #   • workflow_dispatch: পাবলিক ইঞ্জিন issue_number-হীন dispatch পেলে পূর্ণ `--reconcile --limit 0` চালায় —
     #     তাই `reconcile` input false হলে relay-ই হয় না (আগে input অপঠিত ছিল → সবসময় পূর্ণ reconcile; #1580 audit)।
     if: >-
-      (github.event_name != 'workflow_dispatch' || inputs.reconcile) &&
-      (github.event_name == 'issues' || !github.event.issue.pull_request) &&
-      !((github.event.action == 'labeled' || github.event.action == 'unlabeled') &&
-        (github.event.label.name == 'cross-repo-mirror' || github.event.label.name == 'possible-duplicate' ||
-         startsWith(github.event.label.name, 'queue:') || startsWith(github.event.label.name, 'hold:'))) &&
-      !(github.event_name == 'issue_comment' &&
-        (contains(github.event.comment.body, '<!-- cross-repo-local -->') ||
-         contains(github.event.comment.body, '<!-- cross-repo-comment:src=')))
+      (github.event_name != 'workflow_dispatch' || inputs.reconcile)
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

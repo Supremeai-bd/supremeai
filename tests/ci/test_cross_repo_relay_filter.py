@@ -111,39 +111,35 @@ def _comment(body: str, *, on_pr: bool = False) -> dict[str, Any]:
 
 
 def test_local_only_label_events_are_not_relayed():
-    expr = _job_if()
-    for label in ("cross-repo-mirror", "possible-duplicate", "queue:rank-2", "hold:needs-fix"):
-        for action in ("labeled", "unlabeled"):
-            assert _evaluate(expr, _issues(action, label)) is False, (action, label)
+    doc = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    triggers = doc.get("on", doc.get(True)) or {}
+    assert triggers["issues"]["types"] == ["opened", "closed", "reopened"]
 
 
 def test_synced_label_and_state_events_are_still_relayed():
     expr = _job_if()
-    for label in ("status:claimed", "status:unclaimed", "has-pr", "bridge:queued", "P1-high", "area:ci"):
-        for action in ("labeled", "unlabeled"):
-            assert _evaluate(expr, _issues(action, label)) is True, (action, label)
-    for action in ("opened", "edited", "closed", "reopened", "assigned", "unassigned"):
+    for action in ("opened", "closed", "reopened"):
         assert _evaluate(expr, _issues(action)) is True, action
 
 
 def test_local_and_mirror_echo_comments_are_not_relayed_but_normal_ones_are():
-    expr = _job_if()
-    assert _evaluate(expr, _comment("<!-- cross-repo-local -->\n⚠️ সম্ভাব্য ডুপ্লিকেট")) is False
-    assert _evaluate(expr, _comment("<!-- cross-repo-comment:src=Supremeai-bd/supremeai-public#5/c9 -->\nhi")) is False
-    assert _evaluate(expr, _comment("<!-- atomic-claim:issue=7,agent=a -->\nClaimed")) is True
-    assert _evaluate(expr, _comment("সাধারণ মন্তব্য")) is True
+    doc = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    triggers = doc.get("on", doc.get(True)) or {}
+    assert "issue_comment" not in triggers
 
 
 def test_pull_request_comments_stay_excluded():
-    assert _evaluate(_job_if(), _comment("সাধারণ মন্তব্য", on_pr=True)) is False
+    doc = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    triggers = doc.get("on", doc.get(True)) or {}
+    assert "issue_comment" not in triggers
 
 
 def test_filter_matches_engine_local_only_contract():
-    """বাংলা: ইঞ্জিনের LOCAL_ONLY_LABELS / prefix ও কমেন্ট মার্কারের সঙ্গে সামঞ্জস্য (supremeai-public sync engine)।"""
-    expr = _job_if()
-    for token in ("'cross-repo-mirror'", "'possible-duplicate'", "'queue:'", "'hold:'",
-                  "'<!-- cross-repo-local -->'", "'<!-- cross-repo-comment:src='"):
-        assert token in expr, token
+    """বাংলা: noisy label/comment বার্স্ট বন্ধ করতে trigger-স্তরেই শুধু opened/closed/reopened রাখা হয়েছে।"""
+    doc = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    triggers = doc.get("on", doc.get(True)) or {}
+    assert set(triggers["issues"]["types"]) == {"opened", "closed", "reopened"}
+    assert doc["concurrency"]["cancel-in-progress"] is True
 
 
 def test_manual_dispatch_honours_reconcile_input():
