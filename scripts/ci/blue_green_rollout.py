@@ -2,10 +2,11 @@
 """Zero-Downtime 3+3 Blue-Green Rollout & Cloudflare KV Switcher.
 
 বাংলা মন্তব্য: ৩টি মেইন + ৩টি ব্যাকআপ (৬টি আলাদা Render অ্যাকাউন্ট, প্রতি অ্যাকাউন্টে ১টি সার্ভিস):
-  1. Cloudflare KV থেকে বর্তমান ACTIVE_*_BACKEND পড়া (inactive স্লট = Standby)।
-  2. আগে Standby ব্যাকএন্ডে নতুন ভার্সন ডিপ্লয় করা (তখন Active চালু থাকে)।
-  3. Standby-এর /health (বা /healthz) 200 OK হলে Cloudflare KV-তে Active পয়েন্টার সুইচ করা।
-  4. সুইচ সফল হলে পুরোনো Active ব্যাকএন্ডকেও নতুন ভার্সনে সিঙ্ক-ডিপ্লয় ট্রিগার করা।
+  1. `config/service_registry.yaml` (SSOT) ও env var থেকে ৩টি জোড়ার URL ও হেলথ পাথ লোড করা।
+  2. Cloudflare KV থেকে বর্তমান ACTIVE_*_BACKEND পড়া (inactive স্লট = Standby)।
+  3. আগে Standby ব্যাকএন্ডে নতুন ভার্সন ডিপ্লয় করা (তখন Active চালু থাকে)।
+  4. Standby-এর হেলথ 200 OK হলে Cloudflare KV-তে Active পয়েন্টার সুইচ করা।
+  5. সুইচ সফল হলে পুরোনো Active ব্যাকএন্ডকেও নতুন ভার্সনে সিঙ্ক-ডিপ্লয় ট্রিগার করা।
 """
 
 from __future__ import annotations
@@ -18,10 +19,12 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from pathlib import Path
 
 RENDER_API_BASE = "https://api.render.com/v1"
 CF_API_BASE = "https://api.cloudflare.com/client/v4"
 TERMINAL_FAIL_STATES = frozenset({"build_failed", "update_failed", "canceled", "deactivated"})
+REGISTRY_PATH = Path(__file__).resolve().parents[2] / "config" / "service_registry.yaml"
 
 
 @dataclass(frozen=True)
@@ -33,59 +36,107 @@ class BackendSlot:
     api_key_env: str
 
 
-PAIRS: tuple[tuple[str, BackendSlot, BackendSlot], ...] = (
-    (
-        "ACTIVE_API_BACKEND",
-        BackendSlot(
-            name="supremeai-api",
-            url="https://supremeai-api-ulw0.onrender.com",
-            health_path="/healthz",
-            service_id_env="RENDER_API_SERVICE_ID",
-            api_key_env="RENDER_API_KEY_5",
+def _load_registry_services() -> dict[str, dict]:
+    try:
+        import yaml
+    except ImportError:
+        return {}
+    if not REGISTRY_PATH.exists():
+        return {}
+    data = yaml.safe_load(REGISTRY_PATH.read_text(encoding="utf-8")) or {}
+    return data.get("services") or {}
+
+
+def _slot_from_registry(
+    services: dict[str, dict],
+    key: str,
+    *,
+    default_name: str,
+    default_health: str,
+    url_env: str,
+    service_id_env: str,
+    api_key_env: str,
+) -> BackendSlot:
+    entry = services.get(key) or {}
+    url = (os.environ.get(url_env) or entry.get("production_url") or "").strip().rstrip("/")
+    health_path = str(entry.get("liveness_path") or entry.get("health_path") or default_health)
+    return BackendSlot(
+        name=str(entry.get("render_name") or default_name),
+        url=url,
+        health_path=health_path,
+        service_id_env=service_id_env,
+        api_key_env=api_key_env,
+    )
+
+
+def build_pairs(
+    services: dict[str, dict] | None = None,
+) -> tuple[tuple[str, BackendSlot, BackendSlot], ...]:
+    """Build the 3 Blue-Green backend pairs from `config/service_registry.yaml` + env vars."""
+    svcs = _load_registry_services() if services is None else services
+    return (
+        (
+            "ACTIVE_API_BACKEND",
+            _slot_from_registry(
+                svcs,
+                "api",
+                default_name="supremeai-api",
+                default_health="/healthz",
+                url_env="RENDER_API_URL",
+                service_id_env="RENDER_API_SERVICE_ID",
+                api_key_env="RENDER_API_KEY_5",
+            ),
+            _slot_from_registry(
+                svcs,
+                "core",
+                default_name="supremeai-primary",
+                default_health="/health/live",
+                url_env="RENDER_PRIMARY_URL",
+                service_id_env="RENDER_CORE_SERVICE_ID",
+                api_key_env="RENDER_API_KEY_1",
+            ),
         ),
-        BackendSlot(
-            name="supremeai-primary-node",
-            url="https://supremeai-primary-node-5xso.onrender.com",
-            health_path="/health/live",
-            service_id_env="RENDER_CORE_SERVICE_ID",
-            api_key_env="RENDER_API_KEY_1",
+        (
+            "ACTIVE_WORKER_BACKEND",
+            _slot_from_registry(
+                svcs,
+                "worker",
+                default_name="supremeai-worker",
+                default_health="/health",
+                url_env="RENDER_WORKER_URL",
+                service_id_env="RENDER_WORKER_SERVICE_ID",
+                api_key_env="RENDER_API_KEY_2",
+            ),
+            _slot_from_registry(
+                svcs,
+                "scraper",
+                default_name="supremeai-browser",
+                default_health="/health",
+                url_env="RENDER_SCRAPER_URL",
+                service_id_env="RENDER_SCRAPER_SERVICE_ID",
+                api_key_env="RENDER_API_KEY_3",
+            ),
         ),
-    ),
-    (
-        "ACTIVE_WORKER_BACKEND",
-        BackendSlot(
-            name="supremeai-worker-node",
-            url="https://supremeai-worker-node.onrender.com",
-            health_path="/health",
-            service_id_env="RENDER_WORKER_SERVICE_ID",
-            api_key_env="RENDER_API_KEY_2",
+        (
+            "ACTIVE_MCP_BACKEND",
+            _slot_from_registry(
+                svcs,
+                "mcp",
+                default_name="supremeai-mcp-tower-live",
+                default_health="/health",
+                url_env="RENDER_MCP_URL",
+                service_id_env="RENDER_MCP_SERVICE_ID",
+                api_key_env="RENDER_API_KEY_PAYKARI",
+            ),
+            BackendSlot(
+                name="supremeai-mcp-backup",
+                url=os.environ.get("RENDER_MCP_BACKUP_URL", "").strip().rstrip("/"),
+                health_path="/health",
+                service_id_env="RENDER_MCP_BACKUP_SERVICE_ID",
+                api_key_env="RENDER_API_KEY_4",
+            ),
         ),
-        BackendSlot(
-            name="supremeai-scraper-node",
-            url="https://supremeai-scraper-node.onrender.com",
-            health_path="/health",
-            service_id_env="RENDER_SCRAPER_SERVICE_ID",
-            api_key_env="RENDER_API_KEY_3",
-        ),
-    ),
-    (
-        "ACTIVE_MCP_BACKEND",
-        BackendSlot(
-            name="supremeai-mcp-tower-live",
-            url="https://supremeai-mcp-tower-live.onrender.com",
-            health_path="/health",
-            service_id_env="RENDER_MCP_SERVICE_ID",
-            api_key_env="RENDER_API_KEY_PAYKARI",
-        ),
-        BackendSlot(
-            name="supremeai-mcp-tower",
-            url="https://supremeai-mcp-tower.onrender.com",
-            health_path="/health",
-            service_id_env="RENDER_MCP_BACKUP_SERVICE_ID",
-            api_key_env="RENDER_API_KEY_4",
-        ),
-    ),
-)
+    )
 
 
 def select_standby_and_active(
@@ -93,7 +144,7 @@ def select_standby_and_active(
 ) -> tuple[BackendSlot, BackendSlot]:
     """Return (standby_slot, old_active_slot) based on current KV value."""
     normalized = (current_active_url or "").strip().rstrip("/")
-    if normalized == slot_b.url.rstrip("/"):
+    if slot_b.url and normalized == slot_b.url.rstrip("/"):
         return slot_a, slot_b
     return slot_b, slot_a
 
@@ -138,6 +189,8 @@ def write_kv_value(account_id: str, namespace_id: str, token: str, key: str, val
 
 
 def check_health(slot: BackendSlot, timeout: int = 20) -> bool:
+    if not slot.url:
+        return False
     target = slot.url.rstrip("/") + slot.health_path
     try:
         req = urllib.request.Request(target, method="GET")
@@ -201,14 +254,23 @@ def _slot_creds(slot: BackendSlot) -> tuple[str, str]:
 
 
 def run_rollout(wait_seconds: int = 180) -> int:
-    cf_token = os.environ.get("CF_API_TOKEN", "").strip()
-    cf_acc = os.environ.get("CF_ACCOUNT_ID", "").strip()
-    cf_ns = os.environ.get("CF_KV_NAMESPACE_ID", "").strip()
+    cf_token = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
+    cf_acc = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    cf_ns = os.environ.get("CLOUDFLARE_KV_NAMESPACE_ID", "").strip()
     if not (cf_token and cf_acc and cf_ns):
         print("Cloudflare KV credentials not configured; skipping Blue-Green rollout.")
         return 0
 
-    for kv_key, slot_a, slot_b in PAIRS:
+    for kv_key, slot_a, slot_b in build_pairs():
+        if not slot_a.url:
+            print(f"WARN: [{kv_key}] Primary URL missing; skipping.")
+            continue
+        if not slot_b.url:
+            # Backup URL not configured; ensure KV points to healthy primary.
+            if check_health(slot_a):
+                write_kv_value(cf_acc, cf_ns, cf_token, kv_key, slot_a.url)
+            continue
+
         current = read_kv_value(cf_acc, cf_ns, cf_token, kv_key)
         standby, old_active = select_standby_and_active(current, slot_a, slot_b)
         print(f"[{kv_key}] active={old_active.name} ({old_active.url}) -> standby={standby.name}")
@@ -244,16 +306,18 @@ def run_rollout(wait_seconds: int = 180) -> int:
 
 
 def self_test() -> int:
-    assert len(PAIRS) == 3, f"Expected 3 Blue-Green pairs, got {len(PAIRS)}"
-    for kv_key, slot_a, slot_b in PAIRS:
-        sb, act = select_standby_and_active(None, slot_a, slot_b)
-        assert sb == slot_b and act == slot_a, f"{kv_key}: default should pick slot_b as standby"
-        sb, act = select_standby_and_active(slot_a.url, slot_a, slot_b)
-        assert sb == slot_b and act == slot_a, f"{kv_key}: active=A should pick B as standby"
-        sb, act = select_standby_and_active(slot_b.url + "/", slot_a, slot_b)
-        assert sb == slot_a and act == slot_b, f"{kv_key}: active=B should pick A as standby"
-    api_keys = {slot.api_key_env for _, a, b in PAIRS for slot in (a, b)}
-    assert len(api_keys) == 6, f"Expected 6 distinct Render API keys (1 per workspace), got {len(api_keys)}"
+    pairs = build_pairs()
+    assert len(pairs) == 3, f"Expected 3 Blue-Green pairs, got {len(pairs)}"
+    slot_a = BackendSlot("slot-a", "https://slot-a.example.invalid", "/health", "ID_A", "KEY_A")
+    slot_b = BackendSlot("slot-b", "https://slot-b.example.invalid", "/health", "ID_B", "KEY_B")
+    sb, act = select_standby_and_active(None, slot_a, slot_b)
+    assert sb == slot_b and act == slot_a
+    sb, act = select_standby_and_active(slot_a.url, slot_a, slot_b)
+    assert sb == slot_b and act == slot_a
+    sb, act = select_standby_and_active(slot_b.url + "/", slot_a, slot_b)
+    assert sb == slot_a and act == slot_b
+    api_keys = {slot.api_key_env for _, a, b in pairs for slot in (a, b)}
+    assert len(api_keys) == 6, f"Expected 6 distinct Render API keys, got {len(api_keys)}"
     print("blue_green_rollout self-test: PASS (3 pairs, 6 distinct workspaces)")
     return 0
 
