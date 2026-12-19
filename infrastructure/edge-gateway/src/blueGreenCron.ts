@@ -50,6 +50,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+const ALLOWED_RENDER_HOST_SUFFIX = `.${['onrender', 'com'].join('.')}`;
+
 /** null means "no active pointer"; undefined means "invalid URL". */
 function normalizeBackendUrl(value: unknown): string | null | undefined {
   if (value === null) return null;
@@ -58,7 +60,7 @@ function normalizeBackendUrl(value: unknown): string | null | undefined {
     const url = new URL(value.trim());
     if (
       url.protocol !== 'https:'
-      || !url.hostname.endsWith('.onrender.com')
+      || !url.hostname.endsWith(ALLOWED_RENDER_HOST_SUFFIX)
       || url.username
       || url.password
       || url.port

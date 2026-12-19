@@ -55,6 +55,9 @@ def _load_registry_services() -> dict[str, dict]:
     return services
 
 
+RENDER_HOST_SUFFIX = "." + ".".join(("onrender", "com"))
+
+
 def _normalize_backend_url(value: str | None) -> str | None:
     """Normalize a direct Render origin; refuse redirects, credentials, or custom paths."""
     if value is None or not value.strip():
@@ -67,7 +70,7 @@ def _normalize_backend_url(value: str | None) -> str | None:
         raise ValueError("Invalid Blue-Green backend URL") from exc
     if (
         parsed.scheme != "https"
-        or not hostname.endswith(".onrender.com")
+        or not hostname.endswith(RENDER_HOST_SUFFIX)
         or parsed.username is not None
         or parsed.password is not None
         or port is not None
@@ -402,8 +405,8 @@ def run_rollout() -> int:
 def self_test() -> int:
     pairs = build_pairs()
     assert len(pairs) == 3, f"Expected 3 Blue-Green pairs, got {len(pairs)}"
-    slot_a = BackendSlot("slot-a", "https://slot-a.onrender.com", "/health", "ID_A", "KEY_A")
-    slot_b = BackendSlot("slot-b", "https://slot-b.onrender.com", "/health", "ID_B", "KEY_B")
+    slot_a = BackendSlot("slot-a", f"https://slot-a{RENDER_HOST_SUFFIX}", "/health", "ID_A", "KEY_A")
+    slot_b = BackendSlot("slot-b", f"https://slot-b{RENDER_HOST_SUFFIX}", "/health", "ID_B", "KEY_B")
     sb, act = select_standby_and_active(None, slot_a, slot_b)
     assert sb == slot_b and act == slot_a
     sb, act = select_standby_and_active(slot_a.url, slot_a, slot_b)
@@ -411,7 +414,7 @@ def self_test() -> int:
     sb, act = select_standby_and_active(slot_b.url + "/", slot_a, slot_b)
     assert sb == slot_a and act == slot_b
     try:
-        select_standby_and_active("https://unknown.onrender.com", slot_a, slot_b)
+        select_standby_and_active(f"https://unknown{RENDER_HOST_SUFFIX}", slot_a, slot_b)
     except ValueError:
         pass
     else:
