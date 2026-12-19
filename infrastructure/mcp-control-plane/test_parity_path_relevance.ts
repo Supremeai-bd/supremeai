@@ -14,9 +14,11 @@
  *      হলে null, কখনো "কিছুই বদলায়নি" অনুমান করে না)।
  */
 import assert from "node:assert/strict";
+import { loadAuthoritativeServices } from "./src/diagnostics/service_manifest.js";
 import {
   globToRegExp,
   pathMatchesAnyGlob,
+  pathIsRelevant,
   fetchChangedFiles,
   isDeployableCommitMessage,
   resolveLastDeployableSha,
@@ -57,6 +59,25 @@ function testPathMatchesAnyGlob(): void {
   // The exact case that caused #1250's false P0 for `api`: the only recent
   // commits touched .agents/** and MCP config, neither in api's watch_paths.
   assert.equal(pathMatchesAnyGlob(".agents/notes.md", watchPaths), false);
+
+  const mcpWatchPaths = ["infrastructure/mcp-control-plane/**", "scripts/runtime/infisical_bootstrap.py", "render.yaml"];
+  const mcpExcludePaths = [
+    "infrastructure/mcp-control-plane/test_*.ts",
+    "infrastructure/mcp-control-plane/test/**",
+    "infrastructure/mcp-control-plane/*.md",
+    "infrastructure/mcp-control-plane/**/*.md",
+  ];
+  assert.equal(pathIsRelevant("infrastructure/mcp-control-plane/src/index.ts", mcpWatchPaths, mcpExcludePaths), true);
+  assert.equal(pathIsRelevant("infrastructure/mcp-control-plane/test_registry.ts", mcpWatchPaths, mcpExcludePaths), false);
+  assert.equal(pathIsRelevant("infrastructure/mcp-control-plane/test/test_semantic_router.ts", mcpWatchPaths, mcpExcludePaths), false);
+  assert.equal(pathIsRelevant("infrastructure/mcp-control-plane/docs/FEDERATION.md", mcpWatchPaths, mcpExcludePaths), false);
+  assert.equal(pathIsRelevant("infrastructure/mcp-control-plane/README.md", mcpWatchPaths, mcpExcludePaths), false);
+
+  const targets = loadAuthoritativeServices();
+  assert.deepEqual(targets.api.watchPaths, ["gateway/**", "render.yaml", "scripts/runtime/infisical_bootstrap.py"]);
+  assert.deepEqual(targets.api.excludePaths, ["scripts/lib/render_client.py", "gateway/tests/**"]);
+  assert.deepEqual(targets.mcp.watchPaths, mcpWatchPaths);
+  assert.deepEqual(targets.mcp.excludePaths, mcpExcludePaths);
 }
 
 async function testFetchChangedFilesSameSha(): Promise<void> {
