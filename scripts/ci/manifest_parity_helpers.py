@@ -26,9 +26,10 @@ FIRST_PARTY_PACKAGES = {
     # beside `main.py`; top-level imports are first-party files, not PyPI packages.
     "brain_capability_contract", "brain_dynamic_planner", "experience_store", "router",
     # বাংলা (#4 golden eval): `golden_eval.py` script-মোডে (`python core/services/brain/
-    # golden_eval.py`) sys.path[0]=service dir হয়ে `golden_outcomes` flat import করে —
-    # repo-local source, PyPI dependency নয় (Docker COPY-তে নেই)।
-    "golden_outcomes",
+    # golden_eval.py`) sys.path[0]=service dir হয়ে `golden_outcomes` ও
+    # `golden_goal_contract` flat import করে — repo-local source, PyPI dependency নয়
+    # (Docker COPY-তে নেই)।
+    "golden_outcomes", "golden_goal_contract",
     # বাংলা (#2080 Phase 3): `scripts/ci/openapi_servers.py` — OpenAPI স্পেকের `servers`
     # উৎপন্ন করে (`config/service_registry.yaml` থেকে)। দুটো জেনারেটর এটা flat নামেই
     # আমদানি করে (`sys.path`-এ `scripts/ci` বসিয়ে), কারণ core স্ক্রিপ্ট থেকে

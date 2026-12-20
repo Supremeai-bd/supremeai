@@ -30,6 +30,10 @@ if __package__ == "core.services.brain":
         PreviousCapabilityAttempt,
         build_dynamic_plan,
     )
+    from core.services.brain.golden_goal_contract import (
+        evaluate_goal_contract_case,
+        validate_goal_contract_case,
+    )
     from core.services.brain.golden_outcomes import (
         evaluate_outcome_case,
         validate_outcome_case,
@@ -38,11 +42,12 @@ if __package__ == "core.services.brain":
 else:  # Direct script run from the repo (or the isolated Docker layout).
     from brain_capability_contract import DiscoveredCapability
     from brain_dynamic_planner import PreviousCapabilityAttempt, build_dynamic_plan
+    from golden_goal_contract import evaluate_goal_contract_case, validate_goal_contract_case
     from golden_outcomes import evaluate_outcome_case, validate_outcome_case
     from router import build_route_plan
 
 CATEGORIES: tuple[str, ...] = ("multilingual", "compositional", "clarification", "abstain", "outcome")
-KINDS: tuple[str, ...] = ("route", "dynamic_plan", "outcome_eval")
+KINDS: tuple[str, ...] = ("route", "dynamic_plan", "outcome_eval", "goal_contract")
 
 #: Floors ratchet the suite downward-protected: shrinking any slice fails load.
 MIN_TOTAL = 53
@@ -53,7 +58,7 @@ MIN_BY_CATEGORY: dict[str, int] = {
     "abstain": 8,
     "outcome": 8,
 }
-MIN_BY_KIND: dict[str, int] = {"route": 40, "dynamic_plan": 7, "outcome_eval": 8}
+MIN_BY_KIND: dict[str, int] = {"route": 40, "dynamic_plan": 7, "outcome_eval": 8, "goal_contract": 8}
 MIN_BY_LANGUAGE: dict[str, int] = {"bn": 6, "bn-Latn": 3, "en": 5}
 
 ROUTE_SCALAR_KEYS: frozenset[str] = frozenset(
@@ -209,7 +214,7 @@ def assert_suite_floors(cases: list[dict[str, Any]]) -> None:
     for case in cases:
         by_category[case["category"]] += 1
         by_kind[case["kind"]] += 1
-        if case["kind"] == "route" and case["expect"].get("language") in by_language:
+        if case["kind"] in ("route", "goal_contract") and case["expect"].get("language") in by_language:
             by_language[case["expect"]["language"]] += 1
     for name, floor in MIN_BY_CATEGORY.items():
         _require(by_category[name] >= floor, f"category {name}: {by_category[name]} < floor {floor}")
@@ -254,6 +259,13 @@ def load_cases(path: Path | str | None = None) -> list[dict[str, Any]]:
             _validate_route_case(case, where)
         elif case["kind"] == "dynamic_plan":
             _validate_plan_case(case, where)
+        elif case["kind"] == "goal_contract":
+            try:
+                validate_goal_contract_case(case)
+            except GoldenEvalError:
+                raise
+            except ValueError as exc:
+                raise GoldenEvalError(str(exc)) from exc
         else:
             try:
                 validate_outcome_case(case)
@@ -388,6 +400,8 @@ def evaluate_case(case: dict[str, Any]) -> list[str]:
         return evaluate_route_case(case)
     if case["kind"] == "dynamic_plan":
         return evaluate_plan_case(case)
+    if case["kind"] == "goal_contract":
+        return evaluate_goal_contract_case(case)
     return evaluate_outcome_case(case)
 
 
@@ -401,14 +415,14 @@ def run_suite(cases: list[dict[str, Any]]) -> dict[str, Any]:
         errors = evaluate_case(case)
         by_category[case["category"]]["total"] += 1
         by_kind[case["kind"]]["total"] += 1
-        if case["kind"] == "route" and case["expect"].get("language") in by_language:
+        if case["kind"] in ("route", "goal_contract") and case["expect"].get("language") in by_language:
             by_language[case["expect"]["language"]]["total"] += 1
         if errors:
             failures.append({"id": case["id"], "category": case["category"], "kind": case["kind"], "errors": errors})
             continue
         by_category[case["category"]]["passed"] += 1
         by_kind[case["kind"]]["passed"] += 1
-        if case["kind"] == "route" and case["expect"].get("language") in by_language:
+        if case["kind"] in ("route", "goal_contract") and case["expect"].get("language") in by_language:
             by_language[case["expect"]["language"]]["passed"] += 1
     return {
         "dataset": str(DEFAULT_DATASET.name),
