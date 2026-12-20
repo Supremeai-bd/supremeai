@@ -11,12 +11,18 @@
 
 from __future__ import annotations
 
+import argparse
 import fnmatch
+import json
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import yaml
+try:
+    import yaml  # type: ignore[import-untyped]
+except ModuleNotFoundError:  # pragma: no cover - bare ubuntu-latest runner fallback
+    yaml = None
 
 DEFAULT_MANIFEST = Path(__file__).resolve().with_name("repo_sync_manifest.yml")
 
@@ -35,9 +41,42 @@ class DiffSyncPlan:
         return self.trigger_two_way or self.trigger_one_way_evict
 
 
+def _parse_simple_manifest_fallback(text: str) -> dict[str, Any]:
+    """Stdlib-only fallback parser for repo_sync_manifest.yml on bare CI runners."""
+    data: dict[str, Any] = {}
+    section: str | None = None
+    subsection: str | None = None
+    for raw_line in text.splitlines():
+        stripped = raw_line.split("#", 1)[0].rstrip()
+        if not stripped.strip():
+            continue
+        indent = len(stripped) - len(stripped.lstrip(" "))
+        line = stripped.strip()
+        if indent == 0 and ":" in line:
+            key, val = line.split(":", 1)
+            key, val = key.strip(), val.strip().strip('"').strip("'")
+            subsection = None
+            if val:
+                data[key] = val
+                section = None
+            else:
+                data[key] = {} if key == "two_way" else []
+                section = key
+        elif indent == 2 and section == "two_way" and line.endswith(":"):
+            subsection = line[:-1].strip()
+            data["two_way"][subsection] = []
+        elif line.startswith("- ") and section:
+            item = line[2:].strip().strip('"').strip("'")
+            if section == "two_way" and subsection:
+                data["two_way"][subsection].append(item)
+            elif isinstance(data.get(section), list):
+                data[section].append(item)
+    return data
+
+
 def load_sync_manifest(path: Path = DEFAULT_MANIFEST) -> dict[str, Any]:
-    with open(path, encoding="utf-8") as fh:
-        data = yaml.safe_load(fh)
+    text = path.read_text(encoding="utf-8")
+    data = yaml.safe_load(text) if yaml is not None else _parse_simple_manifest_fallback(text)
     if not isinstance(data, dict) or data.get("schema") != "repo-sync-manifest/1":
         raise ValueError(f"Invalid repo sync manifest at {path}")
     return data
@@ -122,3 +161,48 @@ def plan_diff_sync(
         evict_to_private_paths=tuple(sorted(set(evict_hits))),
         ignored_paths=tuple(sorted(set(ignored_hits))),
     )
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entrypoint for CI workflows (`_ci-mirror-sync.yml`)."""
+    parser = argparse.ArgumentParser(description="Diff-gated 4-zone repo sync router")
+    parser.add_argument("--repo-side", choices=("private", "public"), required=True)
+    parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
+    parser.add_argument("--github-output", type=Path, default=None)
+    parser.add_argument("--files", nargs="*", default=None, help="Changed file paths (or read from stdin)")
+    args = parser.parse_args(argv)
+
+    changed = list(args.files) if args.files is not None else [line.strip() for line in sys.stdin if line.strip()]
+    plan = plan_diff_sync(changed, repo_side=args.repo_side, manifest=load_sync_manifest(args.manifest))
+
+    direction = ""
+    if args.repo_side == "private" and plan.trigger_two_way:
+        direction = "push"
+    elif args.repo_side == "public" and plan.should_run:
+        direction = "pull"
+
+    if args.github_output is not None:
+        with open(args.github_output, "a", encoding="utf-8") as out:
+            out.write(f"direction={direction}\n")
+            out.write(f"trigger_two_way={str(plan.trigger_two_way).lower()}\n")
+            out.write(f"trigger_one_way_evict={str(plan.trigger_one_way_evict).lower()}\n")
+            out.write(f"evict_paths={','.join(plan.evict_to_private_paths)}\n")
+
+    print(
+        json.dumps(
+            {
+                "repo_side": plan.repo_side,
+                "direction": direction,
+                "trigger_two_way": plan.trigger_two_way,
+                "trigger_one_way_evict": plan.trigger_one_way_evict,
+                "two_way_count": len(plan.two_way_paths),
+                "evict_count": len(plan.evict_to_private_paths),
+                "ignored_count": len(plan.ignored_paths),
+            }
+        )
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
