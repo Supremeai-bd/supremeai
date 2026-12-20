@@ -1,13 +1,17 @@
-"""Golden-task eval suite for issue #4 Phase 1 (multilingual unseen-goal cases).
+"""Golden-task eval suite for issue #4 Phases 1+4.
 
-The dataset must load under its floors, every case must pass against the live
-router/planner, and the runner must actually detect tampering (fail-closed
-tests, not just green ones).
+Phase 1: multilingual/compositional unseen-goal intake cases (route +
+dynamic_plan). Phase 4: outcome-evaluation cases — the fulfilled /
+partially_fulfilled / blocked / unverified ladder, trusted-verifier
+allowlist, evidence completeness, and response hygiene. The dataset must
+load under its floors, every case must pass live code, and the runner must
+actually detect tampering (fail-closed tests, not just green ones).
 """
 
 from __future__ import annotations
 
 import json
+import os
 
 import pytest
 
@@ -113,3 +117,58 @@ def test_cli_missing_dataset_exits_two(tmp_path, capsys) -> None:
     exit_code = golden_eval.main(["--dataset", str(tmp_path / "absent.jsonl")])
     assert exit_code == 2
     assert "dataset error" in capsys.readouterr().err
+
+
+def test_outcome_status_tamper_is_detected() -> None:
+    cases = golden_eval.load_cases()
+    case = dict(next(item for item in cases if item["id"] == "o-fulfilled-01"))
+    case["expect"] = {**case["expect"], "status": "blocked"}
+    failures = golden_eval.evaluate_case(case)
+    assert failures
+    assert any("status" in failure for failure in failures)
+
+
+def test_outcome_reject_case_detects_an_accepted_request() -> None:
+    cases = golden_eval.load_cases()
+    case = dict(next(item for item in cases if item["id"] == "o-reject-coverage-01"))
+    # Tamper: claim the same payload should succeed — the runner must flag it.
+    case["expect"] = {
+        "status": "fulfilled",
+        "verifier_trusted": True,
+        "criteria_statuses": ["satisfied", "satisfied"],
+    }
+    failures = golden_eval.evaluate_case(case)
+    assert failures
+    assert any("rejection" in failure or "rejected" in failure for failure in failures)
+
+
+def test_outcome_category_floor_fails_closed() -> None:
+    cases = golden_eval.load_cases()
+    shrunken = [case for case in cases if case["category"] != "outcome"]
+    with pytest.raises(golden_eval.GoldenEvalError, match="outcome"):
+        golden_eval.assert_suite_floors(shrunken)
+
+
+def test_outcome_cases_never_leak_raw_evidence_references() -> None:
+    cases = golden_eval.load_cases()
+    outcome_cases = [case for case in cases if case["kind"] == "outcome_eval"]
+    assert len(outcome_cases) >= golden_eval.MIN_BY_KIND["outcome_eval"]
+    for case in outcome_cases:
+        failures = golden_eval.evaluate_case(case)
+        assert not failures, f"{case['id']}: {failures}"
+
+
+def test_verifier_allowlist_env_is_restored_after_the_suite(monkeypatch) -> None:
+    monkeypatch.setenv("BRAIN_TRUSTED_VERIFIERS", "prior-verifier")
+    cases = golden_eval.load_cases()
+    report = golden_eval.run_suite(cases)
+    assert report["failed"] == 0, golden_eval.format_report(report)
+    assert os.environ["BRAIN_TRUSTED_VERIFIERS"] == "prior-verifier"
+
+
+def test_outcome_reject_case_rejects_bad_input() -> None:
+    cases = golden_eval.load_cases()
+    for case_id in ("o-reject-coverage-01", "o-reject-duplicate-01", "o-reject-sha-01", "o-reject-kind-01"):
+        case = next(item for item in cases if item["id"] == case_id)
+        assert case["expect"].get("rejects") is True, case_id
+        assert not golden_eval.evaluate_case(case), case_id
