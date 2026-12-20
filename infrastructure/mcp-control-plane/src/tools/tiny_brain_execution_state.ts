@@ -22,8 +22,18 @@ export interface BrainPlanStep {
   approval_required: boolean;
 }
 
+export interface BrainAcceptanceCriterion {
+  criterion_id: string;
+  statement: string;
+}
+
+export type BrainOutcomeStatus = "fulfilled" | "partially_fulfilled" | "blocked" | "unverified";
+
 export interface BrainExecutionState {
   executionId: string;
+  decisionId: string;
+  acceptanceCriteria: BrainAcceptanceCriterion[];
+  outcomeStatus: BrainOutcomeStatus | null;
   tenantId: string;
   promptDigest: string;
   catalogRevision: number;
@@ -69,6 +79,9 @@ export class TinyBrainExecutionStateStore {
     const now = Date.now();
     const state: BrainExecutionState = {
       executionId: randomUUID(),
+      decisionId: "",
+      acceptanceCriteria: [],
+      outcomeStatus: null,
       tenantId: args.tenantId,
       promptDigest: digestPrompt(args.prompt),
       catalogRevision: args.catalogRevision,
@@ -107,6 +120,40 @@ export class TinyBrainExecutionStateStore {
       return { ok: false, reason: "catalog_snapshot_stale" };
     }
     return { ok: true, state: this.copy(state) };
+  }
+
+  setGoalContract(executionId: string, decisionId: string, criteria: BrainAcceptanceCriterion[]): boolean {
+    const state = this.states.get(executionId);
+    if (!state || state.expiresAt <= Date.now() || !/^[0-9a-f-]{36}$/i.test(decisionId) || criteria.length > 8) return false;
+    const ids = new Set<string>();
+    for (const criterion of criteria) {
+      if (!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(criterion.criterion_id)
+          || !criterion.statement.trim() || criterion.statement.length > 280 || ids.has(criterion.criterion_id)) return false;
+      ids.add(criterion.criterion_id);
+    }
+    state.decisionId = decisionId;
+    state.acceptanceCriteria = criteria.map((criterion) => ({ ...criterion }));
+    state.outcomeStatus = null;
+    return true;
+  }
+
+  evidenceReferences(executionId: string): string[] {
+    const state = this.states.get(executionId);
+    return state ? [...new Set(state.attempts.flatMap((attempt) => attempt.evidence_ref ? [attempt.evidence_ref] : []))] : [];
+  }
+
+  allPlannedStepsComplete(executionId: string): boolean {
+    const state = this.states.get(executionId);
+    return Boolean(state && state.planSteps.length > 0
+      && state.planSteps.every((step) => state.completedSteps.includes(step.step_id)));
+  }
+
+  markEvaluated(executionId: string, status: BrainOutcomeStatus): void {
+    const state = this.states.get(executionId);
+    if (!state || state.expiresAt <= Date.now()) return;
+    state.outcomeStatus = status;
+    state.complete = true;
+    state.expiresAt = Date.now() + RUN_TTL_MS;
   }
 
   resumeAfterClarification(executionId: string): boolean {
@@ -234,12 +281,14 @@ export class TinyBrainExecutionStateStore {
     attempts: BrainExecutionAttempt[];
     adaptationCount: number;
     remainingBudget: BrainExecutionBudget;
+    acceptanceCriteria: BrainAcceptanceCriterion[];
   } | null {
     const state = this.states.get(executionId);
     if (!state || state.expiresAt <= Date.now()) return null;
     return {
       attempts: state.attempts.slice(-MAX_PLAN_STEPS),
       adaptationCount: state.adaptationCount,
+      acceptanceCriteria: state.acceptanceCriteria.map((criterion) => ({ ...criterion })),
       remainingBudget: {
         ...state.remainingBudget,
         deadline_ms: Math.max(0, Math.min(state.remainingBudget.deadline_ms, state.deadlineAt - Date.now())),
@@ -258,6 +307,7 @@ export class TinyBrainExecutionStateStore {
     return {
       ...state,
       remainingBudget: { ...state.remainingBudget },
+      acceptanceCriteria: state.acceptanceCriteria.map((criterion) => ({ ...criterion })),
       attempts: state.attempts.map((attempt) => ({ ...attempt })),
       planSteps: state.planSteps.map((step) => ({
         ...step,

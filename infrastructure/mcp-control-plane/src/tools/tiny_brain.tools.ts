@@ -147,6 +147,10 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
       prompt: z.string().min(1).describe("User prompt to classify and route"),
       context: z.string().optional().default("").describe("Optional short conversation context"),
       clarification: z.string().max(2_000).optional().describe("User clarification for a stopped/partial run"),
+      acceptance_criteria: z.array(z.object({
+        criterion_id: z.string().min(1).max(32).regex(/^[a-z0-9][a-z0-9_-]{0,31}$/),
+        statement: z.string().min(1).max(280),
+      }).strict()).max(8).optional().default([]).describe("Explicit user acceptance criteria; never inferred by the planner"),
       execution_id: z.string().uuid().optional().describe("Gateway-owned bounded execution handle for a continuation"),
       previous_attempts: z.array(z.object({
         capability_name: z.string().min(1).max(96).regex(/^[A-Za-z0-9_-]+$/),
@@ -156,7 +160,7 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
         .describe("Deprecated; caller-supplied observations are ignored"),
     },
     { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-    async ({ prompt, context, clarification, execution_id, previous_attempts: _untrustedAttempts }) => {
+    async ({ prompt, context, clarification, acceptance_criteria, execution_id, previous_attempts: _untrustedAttempts }) => {
       const base = getTinyBrainBaseUrl();
       if (!base) {
         return { content: [{ type: "text", text: JSON.stringify(DISABLED_TINY_BRAIN) }], isError: false };
@@ -192,6 +196,9 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
           task: prompt,
           context_length: context ? context.length : 0,
           ...(clarification?.trim() ? { clarification: clarification.trim() } : {}),
+          ...(observations
+            ? { acceptance_criteria: observations.acceptanceCriteria }
+            : acceptance_criteria.length ? { acceptance_criteria } : {}),
           ...(observations ? { previous_attempts: observations.attempts,
             prior_adaptation_count: observations.adaptationCount, remaining_budget: observations.remainingBudget } : {}),
           ...(tenantId && catalogSnapshot ? { tenant_id: tenantId, ...catalogSnapshot } : {}),
@@ -208,6 +215,20 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
       catch { tinyBrainExecutionState.complete(runState.executionId); return { content: [{ type: "text", text }], isError: false }; }
       const routePlan = responseBody.plan as Record<string, unknown> | undefined;
       const dynamicPlan = routePlan?.dynamic_plan as Record<string, unknown> | undefined;
+      const goalContract = routePlan?.goal_contract as Record<string, unknown> | undefined;
+      const rawCriteria = goalContract?.acceptance_criteria;
+      const acceptanceCriteria = Array.isArray(rawCriteria) ? rawCriteria.flatMap((item) => {
+        if (!item || typeof item !== "object") return [];
+        const criterion = item as Record<string, unknown>;
+        if (typeof criterion.criterion_id !== "string" || typeof criterion.statement !== "string") return [];
+        return [{ criterion_id: criterion.criterion_id, statement: criterion.statement }];
+      }).slice(0, 8) : [];
+      const decisionId = typeof responseBody.decision_id === "string" ? responseBody.decision_id : "";
+      const criteriaShapeValid = Array.isArray(rawCriteria) && rawCriteria.length <= 8
+        && acceptanceCriteria.length === rawCriteria.length;
+      const goalContractAccepted = criteriaShapeValid
+        && goalContract?.criteria_source === (acceptanceCriteria.length ? "caller_supplied" : "not_supplied")
+        && tinyBrainExecutionState.setGoalContract(runState.executionId, decisionId, acceptanceCriteria);
       const steps = Array.isArray(dynamicPlan?.steps) ? dynamicPlan.steps.flatMap((item) => {
         if (!item || typeof item !== "object") return [];
         const step = item as Record<string, unknown>;
@@ -235,7 +256,7 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
       tinyBrainExecutionState.capBudget(runState.executionId, {
         max_steps: maxSteps, max_tool_calls: maxToolCalls, deadline_ms: deadlineMs,
       });
-      const accepted = dynamicPlan?.status === "proposed" && catalogSnapshot
+      const accepted = goalContractAccepted && dynamicPlan?.status === "proposed" && catalogSnapshot
         && hasValidatedPlanContracts(
           steps, catalogSnapshot, catalog, new Set(runState.attempts.map((attempt) => attempt.capability_name)),
         )
@@ -314,6 +335,95 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
         tinyBrainExecutionState.record(execution_id, tool, "partial");
         return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "execution_interrupted_clarification_required" }) }], isError: true };
       } finally { tinyBrainExecutionState.end(execution_id); }
+    },
+  );
+
+  server.tool(
+    "tiny_brain.verify_outcome",
+    "Submit criterion-level results to Tiny Brain's allowlisted verifier aggregator. This never executes actions or writes learning records; an allowlisted Gateway verifier must supply evidence hashes already observed in this run.",
+    {
+      execution_id: z.string().uuid(),
+      prompt: z.string().min(1).max(12_000),
+      results: z.array(z.object({
+        criterion_id: z.string().min(1).max(32).regex(/^[a-z0-9][a-z0-9_-]{0,31}$/),
+        status: z.enum(["satisfied", "partially_satisfied", "not_satisfied", "unverified"]),
+        evidence_refs: z.array(z.string().regex(/^[a-f0-9]{64}$/i)).max(8).optional().default([]),
+      }).strict()).min(1).max(8),
+      blocker_code: z.enum([
+        "permission_denied", "capability_unavailable", "missing_input", "budget_exhausted",
+        "user_cancelled", "external_dependency_failed",
+      ]).optional(),
+    },
+    { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    async ({ execution_id, prompt, results, blocker_code }) => {
+      const base = getTinyBrainBaseUrl();
+      if (!base) return { content: [{ type: "text", text: JSON.stringify(DISABLED_TINY_BRAIN) }], isError: true };
+      const caller = RequestContextStore.get();
+      const tenantId = caller?.authenticated === true && caller.tenantBound === true
+        && caller.isGlobalAdmin !== true && /^[A-Za-z0-9][A-Za-z0-9:_-]{0,63}$/.test(caller.tenantId ?? "")
+        ? caller.tenantId : undefined;
+      const verifierId = caller?.clientId;
+      if (!tenantId || !verifierId || !/^[A-Za-z0-9][A-Za-z0-9:_-]{0,63}$/.test(verifierId)) {
+        return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "trusted_tenant_verifier_context_required" }) }], isError: true };
+      }
+      const snapshot = discoverForPrompt(prompt, catalog);
+      const lookup = tinyBrainExecutionState.get({ executionId: execution_id, tenantId, prompt,
+        catalogRevision: snapshot.capability_catalog_revision, snapshotId: snapshot.capability_snapshot_id });
+      if (!lookup.ok) return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: lookup.reason }) }], isError: true };
+      const state = lookup.state;
+      if (!tinyBrainExecutionState.allPlannedStepsComplete(execution_id)) {
+        return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "plan_steps_not_complete" }) }], isError: true };
+      }
+      if (state.acceptanceCriteria.length === 0) {
+        return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "explicit_acceptance_criteria_required" }) }], isError: true };
+      }
+      const expectedIds = new Set(state.acceptanceCriteria.map((criterion) => criterion.criterion_id));
+      if (results.length !== expectedIds.size || results.some((result) => !expectedIds.has(result.criterion_id))) {
+        return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "criterion_results_do_not_match_goal_contract" }) }], isError: true };
+      }
+      const availableEvidence = new Set(tinyBrainExecutionState.evidenceReferences(execution_id));
+      for (const result of results) {
+        if (result.status !== "unverified" && result.evidence_refs.length === 0) {
+          return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "criterion_evidence_required" }) }], isError: true };
+        }
+        if (result.evidence_refs.some((reference) => !availableEvidence.has(reference.toLowerCase()))) {
+          return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "evidence_not_observed_in_run" }) }], isError: true };
+        }
+      }
+      const resp = await fetch(`${base}/v1/brain/outcome/evaluate`, {
+        method: "POST",
+        headers: getTinyBrainHeaders(),
+        body: JSON.stringify({
+          decision_id: state.decisionId,
+          tenant_id: tenantId,
+          acceptance_criteria: state.acceptanceCriteria,
+          results: results.map((result) => ({
+            criterion_id: result.criterion_id,
+            status: result.status,
+            evidence: result.evidence_refs.map((reference) => ({
+              kind: "external_observation",
+              reference,
+              sha256: reference,
+            })),
+          })),
+          verified_by: verifierId,
+          ...(blocker_code ? { blocker_code } : {}),
+        }),
+      });
+      const text = await resp.text();
+      if (!resp.ok) return { content: [{ type: "text", text }], isError: true };
+      let evaluation: Record<string, unknown>;
+      try { evaluation = JSON.parse(text) as Record<string, unknown>; }
+      catch { return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "invalid_evaluator_response" }) }], isError: true }; }
+      if (evaluation.verifier_trusted !== true) {
+        return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "verifier_not_allowlisted" }) }], isError: true };
+      }
+      const outcomeStatus = evaluation.status;
+      if (outcomeStatus === "fulfilled" || outcomeStatus === "partially_fulfilled"
+          || outcomeStatus === "blocked" || outcomeStatus === "unverified") {
+        tinyBrainExecutionState.markEvaluated(execution_id, outcomeStatus);
+      }
+      return { content: [{ type: "text", text: JSON.stringify(evaluation) }], isError: false };
     },
   );
 
