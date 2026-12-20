@@ -52,6 +52,20 @@ if _live_cast_router is not None:
     logger.info("Live-cast WebSocket router registered (/ws/sessions/{session_id})")
 
 # ---------------------------------------------------------------------------
+# Root probe (#2451 F4): রুট-200 মনিটর `GET /`-এ 200 আশা করে, কিন্তু আগে এখানে
+# 404 হতো (FastAPI-র কোনো default root নেই) → ফলস-অ্যালার্ট রিস্ক। সচেতনভাবে
+# সবচেয়ে হালকা: কোনো ভল্ট/ইঞ্জিন/কুকি-পড়া নয়, কোনো auth নয় — সবসময় 200।
+# সশর্ত স্ক্র্যাপার ব্লকের বাইরে রাখা হয়েছে (deps অনুপস্থিতেও মনিটর টিকে থাকবে)।
+# ---------------------------------------------------------------------------
+@app.get("/", tags=["scraper"])
+async def root_probe() -> dict:
+    return {
+        "status": "ok",
+        "service": "supremeai-scraper",
+        "note": "root monitor probe (#2451 F4); see /health for service detail",
+    }
+
+# ---------------------------------------------------------------------------
 # Optional scraper routes.
 #
 # 2026-11-17: dependency setup AND route registration used to share one
