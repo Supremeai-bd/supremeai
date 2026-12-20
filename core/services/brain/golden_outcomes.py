@@ -196,21 +196,24 @@ def evaluate_outcome_case(case: dict[str, Any]) -> list[str]:
     failures: list[str] = []
     dump = response.model_dump()
     if response.status != expect["status"]:
-        failures.append(f"status: expected {expect['status']!r}, got {response.status!r}")
+        failures.append(f"status mismatch (expected {expect['status']!r} from dataset)")
+    # বাংলা (CodeQL py/clear-text-logging-sensitive-data): failure strings থেকে
+    # response-derived (endpoint request থেকে এসেছে) values বাদ — শুধু dataset-side
+    # expected values/structural hints print হয়। Debug-এ case id যথেষ্ট।
     if response.verifier_trusted is not expect["verifier_trusted"]:
         failures.append(
-            f"verifier_trusted: expected {expect['verifier_trusted']}, got {response.verifier_trusted}"
+            f"verifier_trusted mismatch (expected {expect['verifier_trusted']!r} from dataset)"
         )
     if response.status not in OUTCOME_STATUSES:
-        failures.append(f"status outside contract: {response.status!r}")
+        failures.append("status outside contract enum")
     if response.blocker_code != payload.get("blocker_code"):
         failures.append(
-            f"blocker_code echo mismatch: {response.blocker_code!r} vs {payload.get('blocker_code')!r}"
+            f"blocker_code echo mismatch (payload {payload.get('blocker_code')!r} from dataset)"
         )
     actual_statuses = [item.status for item in response.criteria]
     if actual_statuses != expect["criteria_statuses"]:
         failures.append(
-            f"criteria_statuses: expected {expect['criteria_statuses']!r}, got {actual_statuses!r}"
+            f"criteria_statuses mismatch (expected {expect['criteria_statuses']!r} from dataset)"
         )
     if [item.criterion_id for item in response.criteria] != [
         item["criterion_id"] for item in payload["acceptance_criteria"]
@@ -227,7 +230,8 @@ def evaluate_outcome_case(case: dict[str, Any]) -> list[str]:
             if digest != digest.lower() or len(digest) != 64 or any(
                 char not in "0123456789abcdef" for char in digest
             ):
-                failures.append(f"evidence digest not normalized lowercase sha256: {digest!r}")
+                # Digest value is endpoint-request-derived; never print it (CodeQL).
+                failures.append("evidence digest not normalized lowercase sha256")
     if not isinstance(dump.get("note"), str) or "not an independent inspection" not in dump["note"]:
         failures.append("response must keep the honest aggregator note")
     return failures
