@@ -87,7 +87,7 @@ class TestConfigValidationReportContract(unittest.TestCase):
         # get a deprecation warning, not a false "missing required var" error.
         with patch.dict(
             os.environ,
-            {"SUPREMEAI_JWT_SECRET": "", "JWT_SECRET": "legacy-secret-value"},
+            {"SUPREMEAI_JWT_SECRET": "", "JWT_SECRET": "legacy-secret-value-" + ("x" * 48)},
             clear=False,
         ):
             report = build_config_validation_report(env="test")
@@ -135,7 +135,7 @@ class TestDeployArtifactContract(unittest.TestCase):
         import tempfile
         from pathlib import Path
 
-        repo_root = Path(__file__).resolve().parents[4]
+        repo_root = Path(__file__).resolve().parents[3]
         validator_script = repo_root / "scripts" / "ci" / "validate_frontend_build.py"
         self.assertTrue(validator_script.exists())
 
