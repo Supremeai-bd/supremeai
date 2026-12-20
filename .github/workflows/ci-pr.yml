@@ -654,7 +654,7 @@ jobs:
         with:
           filters: |
             contracts:
-              - 'infra/mcp-control-plane/**'
+              - 'infrastructure/mcp-control-plane/**'
               - 'apps/core/mcp_policy.py'
               - 'apps/core/mcp_policy_schema_generated.py'
               - 'apps/core/mcp_runtime/mcp_policy.py'
@@ -666,7 +666,7 @@ jobs:
               - '.github/workflows/ci-pr.yml'
       - name: Build and verify Tower tool contracts (offline)
         if: steps.tower.outputs.contracts == 'true'
-        working-directory: infra/mcp-control-plane
+        working-directory: infrastructure/mcp-control-plane
         run: |
           npm ci
           npm run build
