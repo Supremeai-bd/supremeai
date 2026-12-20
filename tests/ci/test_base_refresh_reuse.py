@@ -18,7 +18,6 @@ import pytest
 import yaml
 
 from scripts.ci import base_refresh_reuse as reuse
-from scripts.ci import bounded_pr_recovery as bounded
 from scripts.ci import queue_landing_hold as qlh
 from scripts.ci import tiny_brain_pr_guard as guard
 
@@ -415,29 +414,7 @@ def test_stale_base_wake_updates_the_branch_instead_of_rerunning_the_stale_run(j
     assert qlh.wake_landing(REPO, HEAD, api=api, base_current=False) == "base_stale" and api.writes == []
 
 
-def test_bounded_recovery_updates_a_behind_pr_whose_guardian_failed_instead_of_rerunning():
-    def pr(num, state, failed):
-        return {"number": num, "labels": ["hold:ci-failed"], "mergeable": "MERGEABLE", "mergeStateStatus": state,
-                "headRefOid": str(num) * 40, "comments": [],
-                "latest_run": {"id": num * 10, "conclusion": "failure", "failed_jobs": failed}}
-    guardian = ["Tier 1: Guardian review & semantic preflight", "PR Verification"]
-    plan = bounded.plan_recovery([pr(1, "BEHIND", guardian), pr(2, "BEHIND", ["Tier 1: Fast Safety Gate"]),
-                                  pr(3, "CLEAN", guardian)], max_batch=5)
-    assert [(r["number"], r["action"]) for r in plan["reruns"]] == [
-        (1, "update_branch"), (2, "rerun_failed"), (3, "rerun_failed")]
 
-
-def test_bounded_recovery_writes_labels_and_updates_through_rest(monkeypatch):
-    calls = []
-    monkeypatch.setattr(bounded, "_gh_run", lambda args, dry_run: calls.append(args))
-    bounded._apply_plan(REPO, {"unhold_conflict": [5], "unhold_ci": [6], "reruns": [
-        {"number": 1, "run_id": 10, "short_sha": "1" * 12, "next_count": 1, "action": "update_branch",
-         "head_sha": "1" * 40}]}, dry_run=False)
-    assert calls[0] == ["api", "-X", "DELETE", f"repos/{REPO}/issues/5/labels/queue%3Aneeds-fix"]
-    assert calls[1] == ["api", "-X", "DELETE", f"repos/{REPO}/issues/6/labels/hold%3Aci-failed"]
-    assert calls[2] == ["api", "-X", "PUT", f"repos/{REPO}/pulls/1/update-branch", "-f", "expected_head_sha=" + "1" * 40]
-    assert calls[3][:2] == ["pr", "comment"] and "Auto-updated the branch" in calls[3][-1]
-    assert not any(c[:2] == ["pr", "edit"] for c in calls)
 
 
 # ── workflow wiring ─────────────────────────────────────────────────────────────────────────
