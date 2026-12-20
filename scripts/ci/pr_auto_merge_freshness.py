@@ -167,7 +167,17 @@ def ensure_fresh_or_update(
     if not re.fullmatch(r"[A-Za-z0-9._-]+", base_branch or ""):
         raise FreshnessError("base branch name is invalid")
 
-    facts = _pr_facts(api(f"repos/{repo}/pulls/{number}"), repo, number, base_branch)
+    pr_payload = api(f"repos/{repo}/pulls/{number}")
+    if (
+        isinstance(pr_payload, dict)
+        and type(pr_payload.get("number")) is int
+        and pr_payload["number"] == number
+        and (pr_payload.get("merged") is True or bool(pr_payload.get("merged_at")))
+    ):
+        print(f"::notice::PR #{number} is already merged; skipping freshness block.")
+        return {"fresh": False, "updated": False, "merged": True, "head_sha": expected_head_sha, "run_id": None}
+
+    facts = _pr_facts(pr_payload, repo, number, base_branch)
     if facts["head_sha"] != expected_head_sha:
         raise FreshnessError("PR head moved after CI started; this run cannot authorize auto-merge")
 
