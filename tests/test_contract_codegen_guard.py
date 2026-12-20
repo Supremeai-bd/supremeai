@@ -43,8 +43,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 GUARD = REPO_ROOT / "scripts" / "ci" / "contract_codegen_guard.py"
 ROSTER = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
 HOOK = REPO_ROOT / ".githooks" / "pre-push"
-CONTRACT = REPO_ROOT / "api-schemas" / "gateway.openapi.yaml"
-ARTIFACT = REPO_ROOT / "api-schemas" / "generated" / "gateway_models.py"
+CONTRACT = REPO_ROOT / "config" / "api-schemas" / "gateway.openapi.yaml"
+ARTIFACT = REPO_ROOT / "config" / "api-schemas" / "generated" / "gateway_models.py"
 
 
 def _load_guard():
@@ -95,7 +95,7 @@ def test_version_mismatch_is_skip_not_fail():
 def test_engagement_scoped_to_contract_surface():
     """--files engagement matches ONLY the contract / generated surface."""
     mod = _load_guard()
-    for path in ("api-schemas/gateway.openapi.yaml", "api-schemas/generated/gateway_models.py", "api-schemas/generated/sub/x.py"):
+    for path in ("config/api-schemas/gateway.openapi.yaml", "config/api-schemas/generated/gateway_models.py", "config/api-schemas/generated/sub/x.py"):
         assert mod.TOUCHED_PATHS.search(path), f"should engage: {path}"
     for path in ("docs/notes.md", "api-schemas/other.yaml", "src/main.py", "x/api-schemas/generated/extra.py"):
         assert not mod.TOUCHED_PATHS.search(path), f"should NOT engage: {path}"

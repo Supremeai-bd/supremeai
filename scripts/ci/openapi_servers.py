@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 #: এখানে লিটারেল হোস্ট লেখা নিষিদ্ধ (`check_hardcoded_deployment_config.py` ধরবে),
 #: কারণ তখন deployments বদলালে স্পেক পুরোনো ঠিকানা বলত — ঠিক যে চুপচাপ-অসত্য এই
 #: ফাইলটা দূর করতে বানানো।
-PUBLIC_ENDPOINTS = ROOT / "api-schemas/generated/public_endpoints.json"
+PUBLIC_ENDPOINTS = ROOT / "config/api-schemas/generated/public_endpoints.json"
 
 #: বাংলা: সার্ভিস → `public_endpoints.json`-এর কী। হোস্ট এখানে লেখা হয় **না**।
 _ENDPOINT_KEYS = {"gateway": "api_gateway", "core": "core_primary"}

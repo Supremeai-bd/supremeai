@@ -76,8 +76,8 @@ if hasattr(sys.stdout, "reconfigure"):
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-CONTRACT_FILE = "api-schemas/gateway.openapi.yaml"
-ARTIFACT_FILE = "api-schemas/generated/gateway_models.py"
+CONTRACT_FILE = "config/api-schemas/gateway.openapi.yaml"
+ARTIFACT_FILE = "config/api-schemas/generated/gateway_models.py"
 
 # The ONE place the generator version is pinned (issue #1846 adoption path).
 CODEGEN_PIN = "0.86.0"
@@ -97,7 +97,7 @@ GEN_BASE_ARGS = [
 
 # Engagement pattern for --files / revision mode: the contract or its
 # generated consumer surface is touched.
-TOUCHED_PATHS = re.compile(r"(^api-schemas/gateway\.openapi\.yaml$|^api-schemas/generated/)")
+TOUCHED_PATHS = re.compile(r"(^config/api-schemas/gateway\.openapi\.yaml$|^config/api-schemas/generated/)")
 
 DIFF_EVIDENCE_CAP = 40  # bounded evidence: never dump the whole file
 
