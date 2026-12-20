@@ -261,6 +261,22 @@ def build(seed: Path | str, out_dir: Path | str, salt: str) -> dict[str, Any]:
     for trace in traces:
         by_kind[trace["source_kind"]] = by_kind.get(trace["source_kind"], 0) + 1
         by_outcome[trace["outcome"]] = by_outcome.get(trace["outcome"], 0) + 1
+
+    # Stratified preview: first row per distinct route plan signature (up to 3)
+    # plus the first two dynamic_plan rows — reviewers see both kinds and more
+    # than one plan shape, not just the alphabetically-first trace ids.
+    preview_samples: list[dict[str, Any]] = []
+    seen_signatures: set[tuple[str, ...]] = set()
+    for sample in samples:
+        if sample["source_kind"] != "route" or len(preview_samples) >= 3:
+            continue
+        signature = tuple(json.loads(sample["messages"][2]["content"])["strategy_steps"])
+        if signature not in seen_signatures:
+            seen_signatures.add(signature)
+            preview_samples.append(sample)
+    preview_samples.extend(s for s in samples if s["source_kind"] == "dynamic_plan")
+    preview_samples = preview_samples[:5]
+
     report = {
         "schema_version": 1,
         "seed": Path(seed).name,
@@ -276,7 +292,7 @@ def build(seed: Path | str, out_dir: Path | str, salt: str) -> dict[str, Any]:
                 "user": sample["messages"][1]["content"][:120],
                 "assistant": sample["messages"][2]["content"][:200],
             }
-            for sample in samples[:5]
+            for sample in preview_samples
         ],
         "review_status": "pending_owner_review",
         "note": (
