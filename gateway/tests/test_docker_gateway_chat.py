@@ -745,3 +745,68 @@ def test_unsafe_stream_error_details_stay_generic(gateway, monkeypatch):
     frames = _stream_frames(response)
     assert frames[-1]["error"] == "Upstream stream failed"
     assert "secret-host-detail" not in response.text
+
+
+def test_task_like_completion_carries_evidence_gated_verification_label(
+    gateway, monkeypatch
+):
+    """F4 (Refs #2539): task-like answers get the honest `unverified` label;
+    smalltalk answers stay untouched (existing contract preserved)."""
+    client, upstream = gateway
+    upstream.return_value = httpx.Response(
+        200, json={"choices": [{"message": {"content": "Done: renamed 12 files."}}]}
+    )
+    task_chat = {
+        "model": "supremeai-api",
+        "messages": [
+            {"role": "user", "content": "Write a script to rename all PNG files by date."}
+        ],
+    }
+    response = client.post("/v1/chat/completions", json=task_chat, headers=_HEADERS)
+    assert response.status_code == 200
+    verification = response.json()["verification"]
+    assert verification["status"] == "unverified"
+    assert verification["verifier_trusted"] is False
+    assert verification["evidence_gated"] is True
+    assert "outcome/evaluate" in verification["note"]
+
+    upstream.return_value = httpx.Response(
+        200, json={"choices": [{"message": {"content": "Hello!"}}]}
+    )
+    smalltalk = client.post("/v1/chat/completions", json=_CHAT, headers=_HEADERS)
+    assert smalltalk.status_code == 200
+    assert "verification" not in smalltalk.json()
+
+
+def test_production_path_wires_verification_and_experience_hooks(gateway, monkeypatch):
+    """F4/F2 production wiring (Refs #2539): the Docker entrypoint path
+    (model_routes) attaches the label AND runs the F2 experience hook —
+    regression for the F2 gap where the hook lived only in gateway/main.py."""
+    from gateway.service import model_routes
+
+    client, upstream = gateway
+    scheduled = []
+    monkeypatch.setattr(
+        model_routes._brain_adapter,
+        "schedule_experience_record",
+        lambda messages, wants_stream, payload: scheduled.append(
+            (messages, wants_stream, payload)
+        ),
+    )
+    upstream.return_value = httpx.Response(
+        200, json={"choices": [{"message": {"content": "Renamed 12 files."}}]}
+    )
+    task_chat = {
+        "model": "supremeai-api",
+        "messages": [
+            {"role": "user", "content": "Write a script to rename all PNG files by date."}
+        ],
+    }
+    response = client.post("/v1/chat/completions", json=task_chat, headers=_HEADERS)
+    assert response.status_code == 200
+    assert response.json()["verification"]["status"] == "unverified"
+    assert len(scheduled) == 1
+    messages, wants_stream, payload = scheduled[0]
+    assert wants_stream is False
+    assert messages[-1]["content"].startswith("Write a script")
+    assert payload["choices"]
