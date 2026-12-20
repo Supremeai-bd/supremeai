@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.backup import pg_nightly_backup as bk
+from ops.backup import pg_nightly_backup as bk
 
 POOLER_TX = "postgresql://postgres.ref:s3cr3t@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres"
 

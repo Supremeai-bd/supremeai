@@ -24,8 +24,8 @@ Exit codes:
   3 -> skipped / could not verify (e.g. IPv6 unreachable in CI): UNKNOWN, NOT a pass
 
 Usage:
-  DATABASE_URL=postgresql://... python scripts/ci/check_database_schema.py
-  python scripts/ci/check_database_schema.py --self-test   # no DB needed
+  DATABASE_URL=postgresql://... python ops/ci/check_database_schema.py
+  python ops/ci/check_database_schema.py --self-test   # no DB needed
 
 Writes a human-readable report to stdout and, if GITHUB_STEP_SUMMARY is
 set, a Markdown summary for the Actions run summary page.

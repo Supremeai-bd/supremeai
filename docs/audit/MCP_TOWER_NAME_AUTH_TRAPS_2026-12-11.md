@@ -165,6 +165,6 @@ owner-এর কাছে শুধু TOTP secret — তাই নাম ত�
 * `npm run test:ci` — **EXIT 0**, 104টি suite।
 * `test_simple_name_auth.ts` — 13 checks; `test_client_registry_supabase_store.ts` — 30/30;
   `test_slot_verification.ts` — 26; `test_session_principal.ts` — 7 groups; `test_step_up*` — 20+28.
-* `scripts/ci/new_code_budget_guard.py --check` — **PASS** (monolith shrink-only মানা হয়েছে;
+* `ops/ci/new_code_budget_guard.py --check` — **PASS** (monolith shrink-only মানা হয়েছে;
   নতুন helper: `http/named_agent_path.ts`, `http/admin_step_up.ts`, `policy/client-scopes.ts`)।
-* `scripts/ci/check_mcp_policy_parity.py` — **PASS** (151 combo + 63 tool map অভিন্ন)।
+* `ops/ci/check_mcp_policy_parity.py` — **PASS** (151 combo + 63 tool map অভিন্ন)।

@@ -3,8 +3,8 @@
 # ============================================================================
 # Consolidates service identities, entrypoints, ports, health contracts,
 # canonical service ID / API key environment variables, legacy aliases, and
-# deploy watch-paths across `render.yaml`, `scripts/ci/plan_render_deploys.py`,
-# `core/config/service_topology.yaml`, and `infrastructure/mcp-control-plane`.
+# deploy watch-paths across `render.yaml`, `ops/ci/plan_render_deploys.py`,
+# `apps/core/config/service_topology.yaml`, and `infra/mcp-control-plane`.
 #
 # Invariants:
 #   1. Canonical service ID env vars strictly use `RENDER_*_SERVICE_ID`.
@@ -15,17 +15,17 @@
 #   1. API (`ACTIVE_API_BACKEND`):
 #      - Slot A: `api` (`supremeai-api`, `RENDER_API_KEY_5`)
 #      - Slot B: `core` (`supremeai-primary-node`, `RENDER_API_KEY_1`)
-#      - Shared contract: `gateway/Dockerfile` (`/healthz`, `/readyz`)
+#      - Shared contract: `apps/gateway/Dockerfile` (`/healthz`, `/readyz`)
 #   2. Worker (`ACTIVE_WORKER_BACKEND`):
 #      - Slot A: `worker` (`supremeai-worker-node`, `RENDER_API_KEY_2`)
 #      - Slot B: `scraper` (`supremeai-scraper-node`, `RENDER_API_KEY_3`)
-#      - Shared contract: `core/Dockerfile` + `uvicorn worker:app` (`/health`)
+#      - Shared contract: `apps/core/Dockerfile` + `uvicorn worker:app` (`/health`)
 #   3. MCP (`ACTIVE_MCP_BACKEND`):
 #      - Slot A: `mcp` (`supremeai-mcp-tower-live`, `RENDER_API_KEY_PAYKARI`)
 #      - Slot B: `supremeai-mcp-tower` (`RENDER_API_KEY_4`, `RENDER_MCP_BACKUP_URL`)
-#      - Shared contract: `infrastructure/mcp-control-plane/Dockerfile` (`/health`)
+#      - Shared contract: `infra/mcp-control-plane/Dockerfile` (`/health`)
 #   - Reserve / Dedicated 7th account: `brain` (`supremeai-tiny-brain`, `RENDER_API_KEY_6`).
-#   - Rollout controller: `scripts/ci/blue_green_rollout.py` + `infrastructure/edge-gateway/src/blueGreenCron.ts`
+#   - Rollout controller: `ops/ci/blue_green_rollout.py` + `infra/edge-gateway/src/blueGreenCron.ts`
 # ============================================================================
 schema_version: 1
 unknown_policy: conservative-backend
@@ -39,7 +39,7 @@ noise:
     - docs/
     - tests/
     - qa/
-    - scripts/
+    - ops/
     - .github/
     - data/
     - reports/
@@ -80,9 +80,9 @@ services:
     watch_paths:
       - "apps/gateway/**"
       - "render.yaml"
-      - "scripts/runtime/infisical_bootstrap.py"
+      - "ops/runtime/infisical_bootstrap.py"
     exclude_paths:
-      - "scripts/lib/render_client.py"
+      - "ops/lib/render_client.py"
       # বাংলা মন্তব্য (#1502 part 3): root .dockerignore apps/gateway/tests/ বাদ দেয় — image-এ নেই।
       - "apps/gateway/tests/**"
 
@@ -117,7 +117,7 @@ services:
       - SUPREMEAI_WEB_RELAY_URL
     # বাংলা মন্তব্য (#1502): image-এর context ছাড়া source change rebuild নয়।
     # বাংলা মন্তব্য (#1502 part 3): browser/Dockerfile শুধু requirements.txt আর top-level
-    # *.py কপি করে; সাব-ফোল্ডার (tests/, scripts/, ghost_tower/ …), LICENSE,
+    # *.py কপি করে; সাব-ফোল্ডার (tests/, ops/, ghost_tower/ …), LICENSE,
     # pyproject.toml image-এ যায় না। fnmatch-এ `*` স্ল্যাশও মেলায়, তাই `browser/*/**` বাদ।
     watch_paths:
       - "apps/browser/Dockerfile"
@@ -140,9 +140,9 @@ services:
     memory_budget_mb: 512
     estimated_ram_mb: 90
     deploy_key: mcp
-    root_dir: infrastructure/mcp-control-plane
-    dockerfile: infrastructure/mcp-control-plane/Dockerfile
-    entrypoint: "python scripts/runtime/infisical_bootstrap.py npm run start"
+    root_dir: infra/mcp-control-plane
+    dockerfile: infra/mcp-control-plane/Dockerfile
+    entrypoint: "python ops/runtime/infisical_bootstrap.py npm run start"
     local_port: 3771
     container_port: 3771
     health_path: /health
@@ -159,14 +159,14 @@ services:
     url_aliases:
       - MCP_URL
     watch_paths:
-      - "infrastructure/mcp-control-plane/**"
-      - "scripts/runtime/infisical_bootstrap.py"
+      - "infra/mcp-control-plane/**"
+      - "ops/runtime/infisical_bootstrap.py"
       - "render.yaml"
     exclude_paths:
-      - "infrastructure/mcp-control-plane/test_*.ts"
-      - "infrastructure/mcp-control-plane/test/**"
-      - "infrastructure/mcp-control-plane/*.md"
-      - "infrastructure/mcp-control-plane/**/*.md"
+      - "infra/mcp-control-plane/test_*.ts"
+      - "infra/mcp-control-plane/test/**"
+      - "infra/mcp-control-plane/*.md"
+      - "infra/mcp-control-plane/**/*.md"
 
   core:
     render_name: supremeai-primary
@@ -274,15 +274,15 @@ services:
     role: "Studio Edge Proxy, CORS Rewriter & Hourly Learning-Sync Cron"
     platform: cloudflare
     deploy_key: cloudflare
-    entrypoint: "infrastructure/cloudflare-studio-proxy/src/index.js"
+    entrypoint: "infra/cloudflare-studio-proxy/src/index.js"
     health_path: /cf-health
     keepwarm_path: /cf-keepwarm
     production_url: "https://supremeai.live"
     canonical_url_env: CLOUDFLARE_WORKER_URL
     watch_paths:
-      - "infrastructure/**"
+      - "infra/**"
     exclude_paths:
-      - "infrastructure/mcp-control-plane/**"
+      - "infra/mcp-control-plane/**"
 
   frontend:
     render_name: supremeai-studio
@@ -311,7 +311,7 @@ services:
       - "client/**"
       - "apps/**"
     exclude_paths:
-      - "infrastructure/cloudflare-studio-proxy/**"
+      - "infra/cloudflare-studio-proxy/**"
 
   firebase:
     render_name: supremeai-firebase

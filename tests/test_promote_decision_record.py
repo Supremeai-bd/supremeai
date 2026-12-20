@@ -1,7 +1,7 @@
 import json
 import pytest
 
-from scripts.ci.promote_decision_record import promote_candidate, stage_candidate
+from ops.ci.promote_decision_record import promote_candidate, stage_candidate
 
 
 VALID_BODY = (

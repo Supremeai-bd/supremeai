@@ -63,7 +63,7 @@ Generate a pool. Secrets are **never printed to stdout** (a terminal is a log,
 and CI captures it) — they go to an owner-only `0600` file outside the checkout:
 
 ```bash
-python scripts/ci/generate_gateway_keys.py --count 6 --scopes chat \
+python ops/ci/generate_gateway_keys.py --count 6 --scopes chat \
     --max-requests 120 --write-policy --replace-owners \
     --secrets-out ~/gateway-keys.env
 ```
@@ -189,7 +189,7 @@ After updating environment variables:
 2. **Run Smoke Verification from Frontend Repo:**
    ```bash
    cd f:\supremeai-frontend
-   node scripts/smoke-live.mjs
+   node ops/smoke-live.mjs
    ```
    **Expected Output:**
    ```text
@@ -228,7 +228,7 @@ identity; raw provider কী (GROQ/GEMINI/OPENAI…) শুধু দুই চ
 | চোকপয়েন্ট | দায়িত্ব |
 |---|---|
 | `core/llm/llm_gateway/registry.py` | provider pool + rotation (K1.1 মাপা) |
-| `infrastructure/edge-gateway/src/lib/providerVault.ts` | edge pool vault |
+| `infra/edge-gateway/src/lib/providerVault.ts` | edge pool vault |
 
 ### `SUPREMEAI_API_KEY`-র গ্রহীতা (consumers)
 
@@ -250,10 +250,10 @@ identity; raw provider কী (GROQ/GEMINI/OPENAI…) শুধু দুই চ
 
 ### মাপজোখ (কখনো হাতে নয়, সবসময় জেনারেটেড)
 
-- বেসলাইন র‍্যাচেট: `scripts/ci/provider_key_inventory.json` (K1.1) —
+- বেসলাইন র‍্যাচেট: `ops/ci/provider_key_inventory.json` (K1.1) —
   guard: `provider_key_growth_guard.py` (K1.5, নতুন call-site = FAIL)।
-- এক-নজরে মানচিত্র: `scripts/ci/key_surface_minimap.json` (K3.1) —
-  `python scripts/ci/key_surface_minimap.py --render`।
+- এক-নজরে মানচিত্র: `ops/ci/key_surface_minimap.json` (K3.1) —
+  `python ops/ci/key_surface_minimap.py --render`।
 
 ### Owner-side বাকি অপারেশন
 

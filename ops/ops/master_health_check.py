@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-scripts/ops/master_health_check.py — Dynamic Zero-Maintenance Master Health Engine.
+ops/ops/master_health_check.py — Dynamic Zero-Maintenance Master Health Engine.
 
 Architecture & Contract:
   - Dynamically discovers all available accounts, services, satellites, and data layers
@@ -13,9 +13,9 @@ Architecture & Contract:
     active satellite repos, emitting machine-readable fix hints so any agent can act at once.
 
 Usage:
-  python scripts/ops/master_health_check.py [--json] [--timeout 8] [--self-test]
-  python scripts/ops/master_health_check.py --ci-sweep [--json]
-  python scripts/ops/master_health_check.py --full        # infra + ci-sweep combined
+  python ops/ops/master_health_check.py [--json] [--timeout 8] [--self-test]
+  python ops/ops/master_health_check.py --ci-sweep [--json]
+  python ops/ops/master_health_check.py --full        # infra + ci-sweep combined
 """
 
 from __future__ import annotations
@@ -130,54 +130,54 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 CI_GUARDS: list[tuple[str, list[str], str]] = [
     (
         "Boundary Sanitization",
-        ["python", "scripts/ci/boundary_sanitization_guard.py", "--self-test"],
-        "Check domain mirror paths. Run: python scripts/ci/boundary_sanitization_guard.py --files <changed-files>",
+        ["python", "ops/ci/boundary_sanitization_guard.py", "--self-test"],
+        "Check domain mirror paths. Run: python ops/ci/boundary_sanitization_guard.py --files <changed-files>",
     ),
     (
         "Issue Template",
-        ["python", "scripts/ci/issue_template_guard.py", "--self-test"],
+        ["python", "ops/ci/issue_template_guard.py", "--self-test"],
         "Issue body missing required sections. Fix template in .github/ISSUE_TEMPLATE/.",
     ),
     (
         "Frontend Performance",
-        ["python", "scripts/ci/frontend_performance_guard.py", "--self-test"],
+        ["python", "ops/ci/frontend_performance_guard.py", "--self-test"],
         "FCP > 1.0s or missing React.lazy(). Add code-splitting to heavy routes in studio/.",
     ),
     (
         "Federation Anchors",
-        ["python", "scripts/ci/federation_anchors.py", "--self-test"],
+        ["python", "ops/ci/federation_anchors.py", "--self-test"],
         "Anchor hub SSOT broken. Verify 6 active domain anchors (#749..#762) in federation_anchors.py.",
     ),
     (
         "Satellite Board",
-        ["python", "scripts/ci/satellite_board_guard.py", "--self-test"],
+        ["python", "ops/ci/satellite_board_guard.py", "--self-test"],
         "Satellites have open issues/PRs (0-policy violation). Close or migrate them.",
     ),
     (
         "Admin Sovereignty",
-        ["python", "scripts/ci/admin_sovereignty_guard.py", "--self-test"],
+        ["python", "ops/ci/admin_sovereignty_guard.py", "--self-test"],
         "Admin bypass detected. Remove any agent-writable admin overrides.",
     ),
     (
         "Cross-Platform Invariants",
-        ["python", "scripts/ci/cross_platform_invariant_guard.py", "--self-test"],
+        ["python", "ops/ci/cross_platform_invariant_guard.py", "--self-test"],
         "Platform-specific code detected. Use pathlib/os.path and avoid shell-isms.",
     ),
     (
         "Master Secret Shield",
-        ["python", "scripts/ci/master_secret_shield.py", "--self-test"],
+        ["python", "ops/ci/master_secret_shield.py", "--self-test"],
         "High-entropy secret detected. Remove token/key from source and rotate it.",
     ),
     (
         "Deploy Preflight",
-        ["python", "scripts/ci/deploy_preflight_guard.py", "--self-test"],
+        ["python", "ops/ci/deploy_preflight_guard.py", "--self-test"],
         "Deploy preflight failed. Verify env vars and service topology.",
     ),
 ]
 
 def active_satellites() -> list[str]:
     """বাংলা মন্তব্য (Rule 16 ওয়্যারিং): satellite roster-এর SSOT হলো
-    scripts/ci/satellite_board_guard.py-এর governed registry (#626 doctrine)।
+    ops/ci/satellite_board_guard.py-এর governed registry (#626 doctrine)।
     এখানে এর নিজের কপি রাখা ডুপ্লিকেট ছিল — governance PR-এ নতুন satellite
     যোগ হলে এই স্ক্রিপ্ট নিঃশব্দে পিছিয়ে পড়ত। এখন SSOT থেকে derive হয়;
     operator override: SUPREMEAI_ACTIVE_SATELLITES (কমা-বিভক্ত owner/repo)।"""
@@ -992,7 +992,7 @@ Modes:
   --deep      Also probe stateful deps (Supabase Postgres, Redis, customer domains)
 
 Agent workflow:
-  python scripts/ops/master_health_check.py --full
+  python ops/ops/master_health_check.py --full
   # Read ACTION PLAN section -> fix items in order -> re-run to verify green.
 """,
     )

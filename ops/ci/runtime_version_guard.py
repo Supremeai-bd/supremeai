@@ -17,8 +17,8 @@ composite action, Dockerfile, `pyproject.toml` (Poetry python + mypy) ও
 FAIL নয় (ইতিহাস), কিন্তু **চালানোর** কোনো জায়গায় ভিন্ন ভার্সন থাকলে FAIL।
 
 ব্যবহার:
-    python3 scripts/ci/runtime_version_guard.py            # CI
-    python3 scripts/ci/runtime_version_guard.py --report   # শুধু মানচিত্র
+    python3 ops/ci/runtime_version_guard.py            # CI
+    python3 ops/ci/runtime_version_guard.py --report   # শুধু মানচিত্র
 
 Exit: 0 = সব জায়গায় canonical; 1 = বিচ্যুতি; 2 = canonical নির্ধারণ করা যায়নি।
 """
@@ -33,8 +33,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 # প্রোডাকশন ইমেজই SSOT — CI-তে যা চলে তা যেন ঠিক যা ডিপ্লয় হয়।
-DOCKERFILE = ROOT / "core" / "Dockerfile"
-PYPROJECT = ROOT / "core" / "pyproject.toml"
+DOCKERFILE = ROOT / "apps" / "core" / "Dockerfile"
+PYPROJECT = ROOT / "apps" / "core" / "pyproject.toml"
 # C2 (#2076): CI-পক্ষের একমাত্র ভার্সন-উৎস (workflows/composites এখান থেকে পড়ে)।
 # canonical তবুও Dockerfile — উভয় জায়গার মিল এই গার্ডই ধরে।
 PYTHON_VERSION_FILE = ROOT / ".python-version"

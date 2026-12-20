@@ -498,7 +498,7 @@
       "chokepoint": false
     },
     {
-      "path": "infrastructure/edge-gateway/src/lib/providerVault.ts",
+      "path": "infra/edge-gateway/src/lib/providerVault.ts",
       "role": "config",
       "providers": [
         "groq"
@@ -506,7 +506,7 @@
       "chokepoint": true
     },
     {
-      "path": "infrastructure/edge-gateway/src/routes/agentExecute.ts",
+      "path": "infra/edge-gateway/src/routes/agentExecute.ts",
       "role": "config",
       "providers": [
         "gemini"
@@ -514,7 +514,7 @@
       "chokepoint": false
     },
     {
-      "path": "infrastructure/edge-gateway/src/routes/health.ts",
+      "path": "infra/edge-gateway/src/routes/health.ts",
       "role": "config",
       "providers": [
         "gemini"
@@ -522,7 +522,7 @@
       "chokepoint": false
     },
     {
-      "path": "infrastructure/hf-tiny-brain-space/app.py",
+      "path": "infra/hf-tiny-brain-space/app.py",
       "role": "config",
       "providers": [
         "deepseek",
@@ -533,7 +533,7 @@
       "chokepoint": false
     },
     {
-      "path": "infrastructure/mcp-control-plane/src/lib/env.ts",
+      "path": "infra/mcp-control-plane/src/lib/env.ts",
       "role": "config",
       "providers": [
         "gemini"
@@ -541,7 +541,7 @@
       "chokepoint": false
     },
     {
-      "path": "infrastructure/mcp-control-plane/src/lib/key_probe.ts",
+      "path": "infra/mcp-control-plane/src/lib/key_probe.ts",
       "role": "config",
       "providers": [
         "cerebras",
@@ -558,7 +558,7 @@
       "chokepoint": false
     },
     {
-      "path": "infrastructure/mcp-control-plane/src/lib/semantic_cache.ts",
+      "path": "infra/mcp-control-plane/src/lib/semantic_cache.ts",
       "role": "read",
       "providers": [
         "gemini"
@@ -566,7 +566,7 @@
       "chokepoint": false
     },
     {
-      "path": "infrastructure/mcp-control-plane/test_infisical_verify_keys.ts",
+      "path": "infra/mcp-control-plane/test_infisical_verify_keys.ts",
       "role": "config",
       "providers": [
         "cohere",
@@ -872,7 +872,7 @@
       "chokepoint": false
     },
     {
-      "path": "scripts/agents/credential_manager.py",
+      "path": "ops/agents/credential_manager.py",
       "role": "config",
       "providers": [
         "deepseek",
@@ -884,7 +884,7 @@
       "chokepoint": false
     },
     {
-      "path": "scripts/ci/ai_pr_evaluator.py",
+      "path": "ops/ci/ai_pr_evaluator.py",
       "role": "send",
       "providers": [
         "gemini",
@@ -894,7 +894,7 @@
       "chokepoint": false
     },
     {
-      "path": "scripts/ci/ai_semantic_pr_verifier.py",
+      "path": "ops/ci/ai_semantic_pr_verifier.py",
       "role": "config",
       "providers": [
         "deepseek",
@@ -907,7 +907,7 @@
       "chokepoint": false
     },
     {
-      "path": "scripts/ci/kaggle_learning_bridge.py",
+      "path": "ops/ci/kaggle_learning_bridge.py",
       "role": "send",
       "providers": [
         "gemini"
@@ -915,7 +915,7 @@
       "chokepoint": false
     },
     {
-      "path": "scripts/ci/master_secret_shield.py",
+      "path": "ops/ci/master_secret_shield.py",
       "role": "config",
       "providers": [
         "groq"
@@ -923,7 +923,7 @@
       "chokepoint": false
     },
     {
-      "path": "scripts/ci/migrate_numbered_keys.py",
+      "path": "ops/ci/migrate_numbered_keys.py",
       "role": "config",
       "providers": [
         "gemini",
@@ -933,7 +933,7 @@
       "chokepoint": false
     },
     {
-      "path": "scripts/ci/provider_key_inventory.py",
+      "path": "ops/ci/provider_key_inventory.py",
       "role": "send",
       "providers": [
         "cerebras",
@@ -954,7 +954,7 @@
       "chokepoint": false
     },
     {
-      "path": "scripts/devops/refactor_wiz.py",
+      "path": "ops/devops/refactor_wiz.py",
       "role": "send",
       "providers": [
         "gemini"
@@ -962,7 +962,7 @@
       "chokepoint": false
     },
     {
-      "path": "scripts/ops/llm_key_model_audit.py",
+      "path": "ops/ops/llm_key_model_audit.py",
       "role": "config",
       "providers": [
         "deepseek",
@@ -973,13 +973,13 @@
       "chokepoint": false
     },
     {
-      "path": "scripts/ops/security/auto_vulnerability_scanner.py",
+      "path": "ops/ops/security/auto_vulnerability_scanner.py",
       "role": "config",
       "providers": [],
       "chokepoint": false
     },
     {
-      "path": "scripts/ops/zero_cost_capacity_probe.py",
+      "path": "ops/ops/zero_cost_capacity_probe.py",
       "role": "config",
       "providers": [
         "gemini",
@@ -991,7 +991,7 @@
       "chokepoint": false
     },
     {
-      "path": "scripts/testenv/setup_test_env.sh",
+      "path": "ops/testenv/setup_test_env.sh",
       "role": "config",
       "providers": [
         "gemini",
@@ -1020,7 +1020,7 @@
     "core/tools/media/voice.py",
     "core/tools/multi_model_knowledge_distiller.py",
     "gateway/service/frontend_compat_speech.py",
-    "infrastructure/mcp-control-plane/src/lib/semantic_cache.ts",
+    "infra/mcp-control-plane/src/lib/semantic_cache.ts",
     "public-mirror/server.ts",
     "public-mirror/src/server/chatNodeBackend.ts",
     "public-mirror/src/server/geminiVision.ts",
@@ -1031,9 +1031,9 @@
     "public-mirror/src/server/workspaceNodeDeps.ts",
     "public-mirror/src/server/wsBridge.test.ts",
     "public-mirror/src/server/wsBridge.ts",
-    "scripts/ci/ai_pr_evaluator.py",
-    "scripts/ci/kaggle_learning_bridge.py",
-    "scripts/ci/provider_key_inventory.py",
-    "scripts/devops/refactor_wiz.py"
+    "ops/ci/ai_pr_evaluator.py",
+    "ops/ci/kaggle_learning_bridge.py",
+    "ops/ci/provider_key_inventory.py",
+    "ops/devops/refactor_wiz.py"
   ]
 }

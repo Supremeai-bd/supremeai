@@ -21,9 +21,9 @@ SUPREMEAI_API_KEY (internal) দিয়ে গেটওয়ে/gateway ড�
   5. --self-test: temp ফিক্সচারে তিন শ্রেণিই প্রমাণ।
 
 Usage:
-    python scripts/ci/provider_key_inventory.py --self-test      # roster
-    python scripts/ci/provider_key_inventory.py                  # stdout সারাংশ
-    python scripts/ci/provider_key_inventory.py --out scripts/ci/provider_key_inventory.json
+    python ops/ci/provider_key_inventory.py --self-test      # roster
+    python ops/ci/provider_key_inventory.py                  # stdout সারাংশ
+    python ops/ci/provider_key_inventory.py --out ops/ci/provider_key_inventory.json
 
 Exit codes: 0 = OK/self-test পাস · 1 = অপ্রত্যাশিত ত্রুটি
 """
@@ -115,8 +115,8 @@ _CONFIG_ONLY_HINTS = re.compile(
 
 # অনুমোদিত key-বাসস্থান (choke-points): এখানে read/send বৈধ — এটাই SSOT হোম।
 CHOKEPOINT_PREFIXES = (
-    "infrastructure/edge-gateway/src/lib/providerVault.ts",
-    "infrastructure/edge-gateway/src/lib/poolProvidersManifest.ts",
+    "infra/edge-gateway/src/lib/providerVault.ts",
+    "infra/edge-gateway/src/lib/poolProvidersManifest.ts",
     "core/llm/llm_gateway/",
 )
 

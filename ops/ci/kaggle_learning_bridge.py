@@ -35,7 +35,7 @@ else:
     import _repo_bootstrap  # noqa: F401 — trusted checkout আগে, তারপর repo imports
 
 from core.utils.api_key_resolver import resolve_numbered_key
-from scripts.ci.gemini_embedding import generate_embedding_gemini
+from ops.ci.gemini_embedding import generate_embedding_gemini
 
 KAGGLE_API_BASE = "https://www.kaggle.com/api/v1"
 

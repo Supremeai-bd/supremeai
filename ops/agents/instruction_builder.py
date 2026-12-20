@@ -30,10 +30,10 @@ from __future__ import annotations
 
 from typing import Any
 
-try:  # flat context (python scripts/agents/… চালানো হলে / tests-এর sys.path.insert)
+try:  # flat context (python ops/agents/… চালানো হলে / tests-এর sys.path.insert)
     from role_trigger_matrix import ROLE_CONTRACTS
-except ImportError:  # package context (scripts.agents.… হিসেবে import হলে)
-    from scripts.agents.role_trigger_matrix import ROLE_CONTRACTS
+except ImportError:  # package context (ops.agents.… হিসেবে import হলে)
+    from ops.agents.role_trigger_matrix import ROLE_CONTRACTS
 
 # #1915 বাঁতাই: operational posture (read_only + tool adapters) — role_registry
 # (fail-closed operational SSOT) যে role-গুলো জানে, শুধু সেগুলোর instruction-এ
@@ -41,7 +41,7 @@ except ImportError:  # package context (scripts.agents.… হিসেবে im
 try:
     from role_registry import default_registry as _default_role_registry
 except ImportError:  # package context
-    from scripts.agents.role_registry import default_registry as _default_role_registry
+    from ops.agents.role_registry import default_registry as _default_role_registry
 
 # canonical 3-tier verification ladder — issue #104 §৪-এর Verification Contract-এর
 # সাথে সাংগত্যপূর্ণ জেনেরিক লেবেল (প্রতিটি tier-এর বিশদ রোল-ভেদে contract["verification"]-এ)

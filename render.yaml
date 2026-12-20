@@ -7,7 +7,7 @@ services:
     # GitHub Actions owns selective deployment. Keeping Render native
     # autoDeploy enabled would rebuild this service on every main commit.
     autoDeploy: false
-    dockerfilePath: gateway/Dockerfile
+    dockerfilePath: apps/gateway/Dockerfile
     dockerContext: .
     # বাংলা মন্তব্য (#1045, prod-audit P1-7 সংশোধন): Render health check এখন /healthz ব্যবহার করে।
     # /readyz chat-route readiness-এর ওপর নির্ভরশীল (chat_ready=false হলে 503) — LLM key/route
@@ -80,8 +80,8 @@ services:
     # GitHub Actions owns selective deployment. Keeping Render native
     # autoDeploy enabled would rebuild this service on every main commit.
     autoDeploy: false
-    dockerfilePath: browser/Dockerfile
-    dockerContext: browser
+    dockerfilePath: apps/browser/Dockerfile
+    dockerContext: apps/browser
     healthCheckPath: /health
     envVars:
       - key: GEMINI_PROFILE_DIR
@@ -104,7 +104,7 @@ services:
     env: node
     plan: free
     autoDeploy: false
-    rootDir: infrastructure/mcp-control-plane
+    rootDir: infra/mcp-control-plane
     healthCheckPath: /health
     # Fix (audit F5, 2026-11-25): devtools_* tools spawned `chrome` (default of
     # DEVTOOLS_CHROME_PATH) and failed with `spawn chrome ENOENT` — the node
@@ -118,14 +118,14 @@ services:
     # @puppeteer/browsers is version-pinned (#2525 policy).
     # বাংলা মন্তব্য (issues #1192 + #1191, 2026-12-02): Tower-এর রানটাইম cwd এই rootDir
     # (env: node) — repo-root আর্টিফ্যাক্ট docs/generated/architecture_gap_map.json,
-    # scripts/ops/architecture_gap_baseline.json ও graph.json এর cwd-ভিত্তিক candidate
+    # ops/ops/architecture_gap_baseline.json ও graph.json এর cwd-ভিত্তিক candidate
     # path-এ পৌঁছায় না; ফলে architecture_gaps ও codeIntelligence স্থায়ীভাবে
     # "not found on disk"। বিল্ডেই rootDir-এ কপি করা হচ্ছে — best-effort: ফাইল না
     # থাকলে cp || true, বিল্ড ভাঙবে না (tools আগের fallback আচরণেই থাকবে)।
     buildCommand: >
-      mkdir -p docs/generated scripts/ops &&
+      mkdir -p docs/generated ops/ops &&
       (cp ../../docs/generated/architecture_gap_map.json docs/generated/ || true) &&
-      (cp ../../scripts/ops/architecture_gap_baseline.json scripts/ops/ || true) &&
+      (cp ../../scripts/ops/architecture_gap_baseline.json ops/ops/ || true) &&
       (cp ../../graph.json ./graph.json || true) &&
       npm ci && npm run build &&
       (npx -y @puppeteer/browsers@3.3.0 install chrome-headless-shell@stable --path "$PWD/.devtools-browser" &&

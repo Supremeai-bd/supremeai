@@ -1,5 +1,5 @@
 {
-  "_comment": "অডিট ২০২৬-১২-০৯ (P1-৫) — short-name sibling imports ও নীরব try-ব্লকের বর্তমান সংখ্যা। বাড়লে scripts/ci/import_namespace_guard.py --check ব্যর্থ হয়; কমালে --update দিয়ে বেসলাইন নামাতে হয় (ratchet)।",
+  "_comment": "অডিট ২০২৬-১২-০৯ (P1-৫) — short-name sibling imports ও নীরব try-ব্লকের বর্তমান সংখ্যা। বাড়লে ops/ci/import_namespace_guard.py --check ব্যর্থ হয়; কমালে --update দিয়ে বেসলাইন নামাতে হয় (ratchet)।",
   "siblings": {
     "adaptive_engine": 76,
     "admin": 3,
@@ -1654,7 +1654,7 @@
     "gateway/tests/test_workspaces_route.py": {
       "api": 1
     },
-    "scripts/billing/quota_enforcer.py": {
+    "ops/billing/quota_enforcer.py": {
       "models": 2
     },
     "tests/ci/test_lifecycle_ssot.py": {
@@ -1816,7 +1816,7 @@
     "core/workers/precognitive_watcher.py": 1,
     "gateway/tests/test_api.py": 1,
     "gateway/tests/test_route_rbac_matrix.py": 1,
-    "scripts/billing/quota_enforcer.py": 1,
+    "ops/billing/quota_enforcer.py": 1,
     "tests/test_inbox_t4.py": 1
   },
   "dead_prefix_uses": []

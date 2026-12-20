@@ -4,7 +4,7 @@ check_hardcoded_deployment_config.py
 Scans the codebase for hardcoded production hostnames (e.g. .onrender.com).
 Enforces zero-hardcode configuration policy.
 
-SCRIPT-INTELLIGENCE v9: auto-discovers targets via scripts/lib/auto_discovery.py — no hardcoded file inventories.
+SCRIPT-INTELLIGENCE v9: auto-discovers targets via ops/lib/auto_discovery.py — no hardcoded file inventories.
 Scan root, the frontend tree and exception anchors are resolved from the live
 filesystem; a stale anchor (like the old "frontend/src/api.ts" example, which no
 longer exists) is skipped with a clear "[discovery] ... skipping" warning instead
@@ -12,7 +12,7 @@ of silently disabling its exception.
 
 Environment overrides:
   SCAN_ROOT            scan root pin (default: auto-discovered repo root)
-  SUPREMEAI_REPO_ROOT  repo root pin (scripts/lib/auto_discovery.py)
+  SUPREMEAI_REPO_ROOT  repo root pin (ops/lib/auto_discovery.py)
 
 Exit codes: 0 = pass, 1 = violations found, 2 = discovery/error (fail-loud)
 """
@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # ops/
 from lib.auto_discovery import (
     DiscoveryError,
     discover_files,
@@ -52,16 +52,16 @@ IGNORE_PATHS = {
     "venv",
     "tests",
     "docs",
-    # NOTE: `scripts/ci` used to be listed here. Exempting the guard's own
+    # NOTE: `ops/ci` used to be listed here. Exempting the guard's own
     # directory from the policy it enforces is how `supremeai-primary-node`
     # (retired; the live host is `supremeai-primary-node-5xso`) survived in
     # `deploy_doctor.py` and `service_latency_probe.py` for as long as it did:
     # the probes were pointed at a dead host and this gate could not see it.
     # Those scripts now read config/service_registry.yaml via
     # repo_paths.service_endpoint().
-    "scripts/docs",
-    "scripts/patches",
-    "scripts/advanced_analysis",
+    "ops/docs",
+    "ops/patches",
+    "ops/advanced_analysis",
     ".env.example",
     ".env",
     ".kilo",
@@ -83,33 +83,33 @@ IGNORE_PATHS = {
     ".github/workflows",
     "firebase.json",
     "htmlcov",
-    "scripts/archive",
+    "ops/archive",
     # SCRIPT-INTELLIGENCE v9: the auto-discovery lib *derives* conventional
     # URLs from render.yaml service names (it holds no deployment pins of
     # its own).
-    "scripts/lib/auto_discovery.py",
+    "ops/lib/auto_discovery.py",
     # This file. Its BANNED_PATTERNS table is the policy itself, and its
     # exception specs name hosts in order to permit or describe them; scanning
     # it reports the definition of the rule as a breach of the rule.
-    "scripts/ci/check_hardcoded_deployment_config.py",
+    "ops/ci/check_hardcoded_deployment_config.py",
     # Denylist of RETIRED hosts. The strings exist precisely so the build can
     # reject them; removing them would delete the check.
-    "scripts/ci/validate_frontend_build.py",
+    "ops/ci/validate_frontend_build.py",
     # Detector for stale hosts: GHOST_HOST / REAL_HOST / TOWER_HOST are the
     # fixtures it asserts against. Deriving them would make the test agree with
     # its own input, which is the one thing it must not do.
-    "scripts/ci/ghost_host_guard.py",
+    "ops/ci/ghost_host_guard.py",
     "out"
 }
 
-# The generated script index moved from scripts/_INDEX.md to scripts/ops/.
+# The generated script index moved from ops/_INDEX.md to ops/ops/.
 # The stale literal above had silently stopped matching, so the guard began
 # reporting its OWN generated output as a hardcoded-host violation — the file
 # says "DO NOT EDIT BY HAND" and quotes URLs from the scripts it indexes.
 # Resolved through repo_paths so a future move cannot lapse the same way.
 _INDEX_CANDIDATES = (
-    "scripts/ops/_INDEX.md",
-    "scripts/_INDEX.md",
+    "ops/ops/_INDEX.md",
+    "ops/_INDEX.md",
 )
 for _candidate in _INDEX_CANDIDATES:
     _resolved = resolve_repo_path(_candidate)
@@ -173,16 +173,16 @@ _DOC_EXAMPLE = (
 )
 
 EXCEPTION_SPECS: list[tuple[str, str, tuple[str, ...] | None]] = [
-    ("scripts/ci/annotations_census_guard.py", _DOC_EXAMPLE, None),
-    ("scripts/ci/health_incident_plane_guard.py", _DOC_EXAMPLE, None),
-    ("scripts/ci/hollow_read_guard.py", _DOC_EXAMPLE, None),
-    ("scripts/ci/tenant_negative_battery.py", _DOC_EXAMPLE, None),
+    ("ops/ci/annotations_census_guard.py", _DOC_EXAMPLE, None),
+    ("ops/ci/health_incident_plane_guard.py", _DOC_EXAMPLE, None),
+    ("ops/ci/hollow_read_guard.py", _DOC_EXAMPLE, None),
+    ("ops/ci/tenant_negative_battery.py", _DOC_EXAMPLE, None),
     # PROJECT-DERIVED hosting domains, the same sanctioned class as
     # core/configuration/config_validation.py's ALLOWED_HOSTS: `f"https://{project}.web.app"`
     # builds a per-project hostname from a config value. There is no pinned
     # production host here to go stale, which is what the policy exists to
     # prevent.
-    ("scripts/ci/resolve_production_targets.py", r"\.web\.app|\.firebaseapp\.com", None),
+    ("ops/ci/resolve_production_targets.py", r"\.web\.app|\.firebaseapp\.com", None),
     # Zero-hardcode ALLOWED_HOSTS derivation (#298): the ONLY sanctioned
     # .onrender.com usage — building the REAL per-service hostname
     # "{RENDER_SERVICE_NAME}.onrender.com". The bare-apex fallback this policy
@@ -208,9 +208,9 @@ EXCEPTION_SPECS: list[tuple[str, str, tuple[str, ...] | None]] = [
     # so the anchor matches the CSP payload, not the key). Wildcard host patterns
     # only — same sanctioned class as the two header CSPs above.
     # issue #1325: update_cors_hosts.py documents the Firebase Hosting UI origin contract
-    # NOTE the path correction: this file moved to scripts/ops/, so the
-    # exemption above it (scripts/update_cors_hosts.py) had stopped applying.
-    ("scripts/ops/update_cors_hosts.py", r"FIREBASE_PROJECT_ID", None),
+    # NOTE the path correction: this file moved to ops/ops/, so the
+    # exemption above it (ops/update_cors_hosts.py) had stopped applying.
+    ("ops/ops/update_cors_hosts.py", r"FIREBASE_PROJECT_ID", None),
     # Issues #1483/#1484/#1455 (PR #1499): production CORS origins as code-level
     # FAILSAFE DEFAULTS — env vars always win when present; the defaults only
     # fire when CORS env sync to the host fails (live incident guard). This is
@@ -463,12 +463,12 @@ def _print_usage() -> None:
   --advisory    নন-ব্লকিং অ্যাডভাইজরি মোড
   --ratchet, --check
                 শুধু baseline-এর চেয়ে বেশি violation হলে fail (per-file গণনা,
-                scripts/ci/hardcoded_deployment_config_baseline.json)
+                ops/ci/hardcoded_deployment_config_baseline.json)
   --freeze      বর্তমান per-file গণনা baseline-এ লেখে (মানুষের সিদ্ধান্ত — কমলে টাইট করুন)
 
 Environment:
   SCAN_ROOT            স্ক্যান রুট ওভাররাইড (ডিফল্ট: auto-discovered repo root)
-  SUPREMEAI_REPO_ROOT  রিপো রুট ওভাররাইড (scripts/lib/auto_discovery.py)
+  SUPREMEAI_REPO_ROOT  রিপো রুট ওভাররাইড (ops/lib/auto_discovery.py)
 
 Exit codes: 0 = pass | 1 = violations found | 2 = discovery/error (fail-loud)"""
     )

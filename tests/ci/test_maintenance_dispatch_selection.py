@@ -132,7 +132,7 @@ def selected(**kwargs):
     observer = unified_jobs()["warning-summary"]
     assert str(observer["if"]).startswith("always()") and observer["continue-on-error"] is True
     assert observer["permissions"] == {"actions": "read", "checks": "read", "contents": "read"}
-    assert observer["steps"][-1]["run"] == "python3 scripts/ci/workflow_annotation_summary.py"
+    assert observer["steps"][-1]["run"] == "python3 ops/ci/workflow_annotation_summary.py"
     # বাংলা: নাইটলি umbrella-র `warning-summary` (`if: always()`) কোনো dispatch arm নয় —
     # সে প্রতিবার (needs fail হলেও) চলে; তাই selected() থেকে বাদ, নইলে প্রতিটি dispatch-এ ঢুকে যায়।
     return {job for job in JOBS if job != "warning-summary" and enabled(job, **kwargs)}
@@ -273,6 +273,6 @@ def test_access_control_probes_are_explicit_staging_only():
     env = JOBS[job]["env"]
     assert env["STAGING_BASE_URL"] == "${{ vars.STAGING_BASE_URL }}"
     steps = "\n".join(str(step.get("run", "")) for step in JOBS[job]["steps"])
-    assert "scripts/ci/tenant_negative_battery.py" in steps
-    assert "scripts/security/idor_runtime_matrix.py" in steps
+    assert "ops/ci/tenant_negative_battery.py" in steps
+    assert "ops/security/idor_runtime_matrix.py" in steps
     assert "production host" in steps

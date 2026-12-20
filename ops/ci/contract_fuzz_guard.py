@@ -66,11 +66,11 @@ Never-do (issue #1898):
       _verify_client_auth before any upstream touch.
 
 Usage:
-    python scripts/ci/contract_fuzz_guard.py --check             # roster mode
-    python scripts/ci/contract_fuzz_guard.py --update-baseline   # shrink/bootstrap
-    python scripts/ci/contract_fuzz_guard.py --check --max-time 90
-    python scripts/ci/contract_fuzz_guard.py --json              # machine report
-    python scripts/ci/contract_fuzz_guard.py --self-test         # hermetic
+    python ops/ci/contract_fuzz_guard.py --check             # roster mode
+    python ops/ci/contract_fuzz_guard.py --update-baseline   # shrink/bootstrap
+    python ops/ci/contract_fuzz_guard.py --check --max-time 90
+    python ops/ci/contract_fuzz_guard.py --json              # machine report
+    python ops/ci/contract_fuzz_guard.py --self-test         # hermetic
 
 Exit codes: 0 = pass / known-floor / honest skip · 1 = new drift or 5xx or
 fail-closed condition · 2 = usage error (growth refused / bad invocation).
@@ -177,7 +177,7 @@ def run_live_fuzz(max_time: int, seed: int) -> tuple[dict[str, int], int, list[s
 
     logger.remove()
 
-    # scripts/ci/<guard>.py execution puts scripts/ci on sys.path, not the
+    # ops/ci/<guard>.py execution puts ops/ci on sys.path, not the
     # repo root — the in-repo gateway package lives at the root.
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))

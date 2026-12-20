@@ -2,7 +2,7 @@
 """tests/test_pipeline_timeout_guard.py — born-with-guard battery for #3386 option B.
 
 # বাংলা নোট: R82 স্কাউট ফাইন্ডিং (pipeline.yml-এ ৪টি job-এ timeout-minutes
-# অনুপস্থিত, ডিফল্ট ৩৬০-মিনিট সিলিং খোলা) হেল করতে scripts/ci/
+# অনুপস্থিত, ডিফল্ট ৩৬০-মিনিট সিলিং খোলা) হেল করতে ops/ci/
 # pipeline_timeout_guard.py গার্ডটি জন্ম নিয়েছে। এই ব্যাটারি গার্ডের চুক্তি
 # লক করে রাখে: বেসলাইন মোডে পরিচিত গ্যাপ নন-ফেটাল কিন্তু প্রকাশিত, বেসলাইনের
 # বাইরে নতুন পিনহীন জব = ভায়োলেশন (U6 — একবার আবিষ্কৃত ভুল আর ফিরে আসবে না),
@@ -24,7 +24,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
 import pipeline_timeout_guard as guard
 

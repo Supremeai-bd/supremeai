@@ -393,7 +393,7 @@
 | T1 | All required env vars set in production (Infisical/Render) | UNKNOWN | DATABASE_URL, REDIS_URL, SUPABASE_URL, OPENAI_API_KEY, NEXTAUTH_SECRET etc. |
 | T2 | SSL/TLS — all endpoints HTTPS, certs not expired | UNKNOWN | |
 | T3 | CORS — wildcard `*` NOT active in production | UNKNOWN | Must be restricted to known origins only |
-| T4 | k6 load test — API handles expected concurrent users | UNKNOWN | scripts/k6/ |
+| T4 | k6 load test — API handles expected concurrent users | UNKNOWN | ops/k6/ |
 | T5 | Cold start time — Render service responds within 30s after sleep | PASS | Verified: Cloudflare Keepwarm Mesh Worker (`supremeai-render-keepwarm`) pings all 6 Render nodes on a 5-min cron; live mesh probe passed with 240ms elapsed time (2026-11-18) |
 | T6 | Database backup — restore tested successfully | UNKNOWN | |
 

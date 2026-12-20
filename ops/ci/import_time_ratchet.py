@@ -18,10 +18,10 @@ CPU-time (process_time — শেয়ার্ড রানারের load �
 - `--self-test`: hermetic যুক্তি-পরীক্ষা (কোনো টার্গেট ইম্পোর্ট নয়)।
 
 ব্যবহার:
-    python scripts/ci/import_time_ratchet.py                # gate (default targets)
-    python scripts/ci/import_time_ratchet.py --self-test    # hermetic
-    python scripts/ci/import_time_ratchet.py --update-baseline
-    python scripts/ci/import_time_ratchet.py --json
+    python ops/ci/import_time_ratchet.py                # gate (default targets)
+    python ops/ci/import_time_ratchet.py --self-test    # hermetic
+    python ops/ci/import_time_ratchet.py --update-baseline
+    python ops/ci/import_time_ratchet.py --json
 """
 
 from __future__ import annotations

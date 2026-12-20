@@ -10,7 +10,7 @@ Enforces standardized group-sequenced issue creation with:
 5. Mandatory Bengali / Banglish rule for code comments (# বাংলা মন্তব্য:), PR descriptions, and discussions.
 
 Usage:
-    python scripts/ci/create_group_issue.py \\
+    python ops/ci/create_group_issue.py \\
         --group step-3 \\
         --seq 1 \\
         --type refactor \\

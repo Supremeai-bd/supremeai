@@ -17,7 +17,7 @@ still does. The base ref's clone set is computed once by scanning a throwaway
 
 Typical GitHub Actions usage::
 
-    python scripts/ci/detect_new_duplicates.py \
+    python ops/ci/detect_new_duplicates.py \
       --base-ref "origin/${GITHUB_BASE_REF}" \
       --max-new 0
 
@@ -54,17 +54,17 @@ from typing import Any, Iterable, Sequence
 if __package__ in (None, ""):
     import _repo_bootstrap
 else:
-    from scripts.ci import _repo_bootstrap  # noqa: F401
-from scripts.ci import jscpd_baseline_cache as baseline_cache
-from scripts.lib.archive_safety import (
+    from ops.ci import _repo_bootstrap  # noqa: F401
+from ops.ci import jscpd_baseline_cache as baseline_cache
+from ops.lib.archive_safety import (
     extract_regular_archive as _extract_source_snapshot,
 )
 
 # Technical (non-mirror) ignores: vendored/build/lock/generated trees where
 # jscpd similarity is meaningless. INTENTIONAL MIRROR ignores are NOT listed
-# here anymore — they are auto-built from scripts/ci/mirror_registry.json
+# here anymore — they are auto-built from ops/ci/mirror_registry.json
 # (Issue #990 Phase 3): every in-repo registry entry contributes its consumer
-# glob via build_ignores(), and scripts/ci/mirror_registry_guard.py lints that
+# glob via build_ignores(), and ops/ci/mirror_registry_guard.py lints that
 # each mirror keeps a reason, an expiry/review date and a proving test/guard.
 # Rule 12/13: a mirror without a registry entry is an uncontrolled clone.
 DEFAULT_IGNORES = (
@@ -95,7 +95,7 @@ DEFAULT_IGNORES = (
     # বাংলা (#2080): committed OpenAPI স্পেক **জেনারেটেড** আর্টিফ্যাক্ট। একটা স্পেকে একই
     # schema/response ব্লক ডজনবার পুনরাবৃত্তি হয় — এটাই OpenAPI-র প্রকৃতি, কপি-পেস্ট নয়।
     # `**/generated/**`-এর মতোই clone-গণনার জন্য অর্থহীন; স্পেকের সত্যতা পাহারায় থাকে
-    # `scripts/ci/openapi_spec_parity_guard.py` (দুই স্পেক, দুই ইঞ্জিন)।
+    # `ops/ci/openapi_spec_parity_guard.py` (দুই স্পেক, দুই ইঞ্জিন)।
     "core/openapi.json,"
     "gateway/openapi.json,"
     "tests/fixtures/**"
@@ -104,7 +104,7 @@ DEFAULT_IGNORES = (
 try:
     import mirror_pair_policy as _pair_policy
 except ImportError:
-    from scripts.ci import mirror_pair_policy as _pair_policy
+    from ops.ci import mirror_pair_policy as _pair_policy
 
 MIRROR_REGISTRY_PATH = Path(__file__).resolve().parent / "mirror_registry.json"
 
@@ -175,7 +175,7 @@ SUGGESTION_BY_PREFIX: list[tuple[str, str]] = [
     ("functions/_lib", "reuse functions/_lib shared modules (e.g. edgeHelpers.ts) instead of copying"),
     ("core/testing", "reuse the shared fakes in core/testing/ (e.g. hitl_fake_store)"),
     ("tests/", "use the shared fixtures/fakes under core/testing/; keep suite headers dissimilar"),
-    ("scripts/ci/", "extract a shared scripts/ci helper module; guards must stay single-path"),
+    ("ops/ci/", "extract a shared ops/ci helper module; guards must stay single-path"),
     ("gateway/", "extract to a gateway shared helper or reuse an existing one"),
     ("core/", "extract to a core/ shared module — single source of logic (Operator Creed)"),
     ("src/", "reuse a src/ shared module or extract one beside the consumers"),
@@ -308,7 +308,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     # Issue #1090 (DEDUP_DETECT MERGE): একই ইঞ্জিনে দুই স্কোপ — আলাদা
     # detect_cross_repo_duplicates.py-এর সব ক্ষমতা এখানে চলে; পুরনো এন্ট্রিপয়েন্ট
-    # একটি deprecation shim (scripts/ci/detect_cross_repo_duplicates.py)।
+    # একটি deprecation shim (ops/ci/detect_cross_repo_duplicates.py)।
     parser.add_argument(
         "--scope",
         choices=("repo", "cross-repo", "both", "similarity"),
@@ -833,7 +833,7 @@ def _run_repo_scope(args: argparse.Namespace) -> int:
                     f"{clone.file_b}:{clone.start_b}-{clone.end_b} → {_hint_for(clone)}"
                 )
         print(
-            "  hint: python scripts/ci/plan_duplicate_refactors.py --inventory <inventory.json> "
+            "  hint: python ops/ci/plan_duplicate_refactors.py --inventory <inventory.json> "
             "turns the inventory into a reviewable refactor plan",
             file=sys.stderr,
         )
@@ -854,8 +854,8 @@ def _run_repo_scope(args: argparse.Namespace) -> int:
 
 #: cross-repo scope: peer repo (শুধু নিজের org — Rule 12 source legitimacy)
 DEFAULT_PUBLIC_REPO = "Supremeai-bd/supremeai-public"
-DEFAULT_BASELINE = "scripts/ci/cross_repo_clone_baseline.json"
-DEFAULT_ALLOWLIST = "scripts/ci/cross_repo_clone_allowlist.json"
+DEFAULT_BASELINE = "ops/ci/cross_repo_clone_baseline.json"
+DEFAULT_ALLOWLIST = "ops/ci/cross_repo_clone_allowlist.json"
 XR_DEFAULT_IGNORES = (
     "**/archive/**,**/node_modules/**,**/__pycache__/**,**/.venv/**,**/venv/**,"
     "**/dist/**,**/build/**,**/.next/**,**/coverage/**,**/*.min.js,**/*.min.css,"
@@ -1314,8 +1314,8 @@ def build_similarity_report(root: Path, *, min_lines: int = 8, threshold: float 
                             max_posting_hits: int | None = None, resume: dict | None = None,
                             basis: str = "body") -> dict:
     """বাংলা: existing Python AST + exact-file producer reuse; scores কখনো delete authority নয়।"""
-    from scripts.advanced_analysis import duplicate_logic_detector as logic
-    from scripts.quality import self_audit_scan as audit
+    from ops.advanced_analysis import duplicate_logic_detector as logic
+    from ops.quality import self_audit_scan as audit
 
     # বাংলা (#1102): default engine-এর একক উৎসে; repo/cross-repo CLI-তে AST engine import নয়।
     if max_posting_hits is None:

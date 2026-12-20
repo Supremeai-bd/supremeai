@@ -22,8 +22,8 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SENTINEL = REPO_ROOT / "scripts" / "ci" / "boundary_contract_sentinel.py"
-ROSTER = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
+SENTINEL = REPO_ROOT / "ops" / "ci" / "boundary_contract_sentinel.py"
+ROSTER = REPO_ROOT / "ops" / "ci" / "run_all_guards.py"
 
 PASS = 0
 FAIL = 1
@@ -38,8 +38,8 @@ def _load_sentinel_module():
 
 def test_roster_wiring():
     src = ROSTER.read_text(encoding="utf-8")
-    assert ("scripts/ci/boundary_contract_sentinel.py", "--self-test") and \
-        '["python", "scripts/ci/boundary_contract_sentinel.py", "--self-test"]' in src, \
+    assert ("ops/ci/boundary_contract_sentinel.py", "--self-test") and \
+        '["python", "ops/ci/boundary_contract_sentinel.py", "--self-test"]' in src, \
         "sentinel missing from run_all_guards.py GUARDS roster"
 
 

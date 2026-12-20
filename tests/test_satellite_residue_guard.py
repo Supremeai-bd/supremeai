@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline tests for scripts/ci/satellite_residue_guard.py (#1676 detection half).
+"""Offline tests for ops/ci/satellite_residue_guard.py (#1676 detection half).
 
 বাংলা: guard-the-guard অফলাইন টেস্ট — classification কোর, calibration (বৈধ
 লেআউট অস্পৃষ্ট), রিপোর্ট/exit র‍্যাঙ্কিং, নেটওয়ার্ক স্তরের fail-closed আচরণ
@@ -19,7 +19,7 @@ from pathlib import Path
 from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
 import satellite_residue_guard as guard
 
@@ -33,7 +33,7 @@ def studio_like_fixture() -> list[dict]:
         {"path": "package.json", "type": "blob", "sha": sha(1)},
         {"path": "src/utils/api.ts", "type": "blob", "sha": sha(2)},
         {"path": "src/styles/cockpit.css", "type": "blob", "sha": sha(3)},
-        {"path": "infrastructure/cloudflare-studio-proxy/wrangler.toml", "type": "blob", "sha": sha(4)},
+        {"path": "infra/cloudflare-studio-proxy/wrangler.toml", "type": "blob", "sha": sha(4)},
         {"path": "studio", "type": "tree", "sha": sha(5)},
         {"path": "studio/package.json", "type": "blob", "sha": sha(1)},
         {"path": "studio/src/utils/api.ts", "type": "blob", "sha": sha(9)},
@@ -64,9 +64,9 @@ class TestClassifyResidue(unittest.TestCase):
         self.assertTrue(row["twinExists"])
 
     def test_legitimate_root_dirs_untouched(self) -> None:
-        # বৈধ root-level infrastructure/ (closeout-প্রমাণিত intended) residue নয়।
+        # বৈধ root-level infra/ (closeout-প্রমাণিত intended) residue নয়।
         got = guard.classify_residue(studio_like_fixture(), "studio")
-        self.assertTrue(all(not r["path"].startswith("infrastructure/") for r in got["residue"]))
+        self.assertTrue(all(not r["path"].startswith("infra/") for r in got["residue"]))
 
     def test_other_named_dirs_are_not_residue(self) -> None:
         # gateway/ নামের dir studio-satellite residue নয় — কেবল নিজের anchor।
@@ -172,8 +172,8 @@ class TestSelfTestAndWiring(unittest.TestCase):
         self.assertEqual(rc, 0, buf_out.getvalue())
 
     def test_roster_entry_present(self) -> None:
-        src = (REPO_ROOT / "scripts" / "ci" / "run_all_guards.py").read_text(encoding="utf-8")
-        self.assertIn('"scripts/ci/satellite_residue_guard.py", "--self-test"', src)
+        src = (REPO_ROOT / "ops" / "ci" / "run_all_guards.py").read_text(encoding="utf-8")
+        self.assertIn('"ops/ci/satellite_residue_guard.py", "--self-test"', src)
 
     def test_json_report_shape(self) -> None:
         rep = guard.build_report([], "main")

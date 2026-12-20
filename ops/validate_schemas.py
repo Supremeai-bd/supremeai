@@ -33,7 +33,7 @@ What it checks
 
 Integration note (acceptance criterion 2)
 =========================================
-DELIVERED: ``scripts/agents/continuous_agent_loop.py`` step 6 tier-2
+DELIVERED: ``ops/agents/continuous_agent_loop.py`` step 6 tier-2
 ("JSON Schema Parse") now fail-closed-delegates api-schemas/ deep
 validation to this CLI whenever both the script and the ``api-schemas/``
 directory are present, running alongside the existing JSON syntax parse.
@@ -45,10 +45,10 @@ same governing issue #45.)
 
 Usage
 =====
-    python scripts/validate_schemas.py                # validate api-schemas/
-    python scripts/validate_schemas.py --dir DIR      # other directory
-    python scripts/validate_schemas.py --file A B     # specific files
-    python scripts/validate_schemas.py --self-test    # guard-the-guard
+    python ops/validate_schemas.py                # validate api-schemas/
+    python ops/validate_schemas.py --dir DIR      # other directory
+    python ops/validate_schemas.py --file A B     # specific files
+    python ops/validate_schemas.py --self-test    # guard-the-guard
 
 Fail-closed doctrine: unknown keyword -> error, unresolved $ref -> error,
 unknown $schema draft -> error. Skipped checks do not exist — a file that

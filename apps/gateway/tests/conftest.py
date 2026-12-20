@@ -42,7 +42,7 @@ except Exception:  # noqa: BLE001 - conftest must never break collection
 import importlib.util as _ilu
 from pathlib import Path as _Path_nlg
 
-_FIXTURES = _Path_nlg(__file__).resolve().parents[2] / "tests" / "fixtures"
+_FIXTURES = _Path_nlg(__file__).resolve().parents[3] / "tests" / "fixtures"
 
 
 def _load_fixture_module(name: str):

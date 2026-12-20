@@ -50,7 +50,7 @@ private_only:
   - gateway/**
   - browser/**
   - infra/**
-  - infrastructure/**
+  - infra/**
   - ops/**
   - .patches/**
 

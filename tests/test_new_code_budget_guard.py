@@ -14,7 +14,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts" / "ci" / "new_code_budget_guard.py"
+SCRIPT = ROOT / "ops" / "ci" / "new_code_budget_guard.py"
 
 
 def _run(*args: str) -> subprocess.CompletedProcess[str]:
@@ -34,7 +34,7 @@ def test_self_test_passes() -> None:
 
 
 def test_limits_match_the_documented_decision() -> None:
-    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    sys.path.insert(0, str(ROOT / "ops" / "ci"))
     import new_code_budget_guard as ncb
 
     # বাংলা (#2034, P4): সংখ্যা SSOT rules.yml → code_budget_policy থেকে (শ্রেণিভেদে, আনুপাতিক growth)।
@@ -59,7 +59,7 @@ def test_unreachable_base_ref_fails_closed_with_exit_2() -> None:
 
 
 def test_guard_is_wired_into_the_roster() -> None:
-    roster = (ROOT / "scripts" / "ci" / "run_all_guards.py").read_text(encoding="utf-8")
+    roster = (ROOT / "ops" / "ci" / "run_all_guards.py").read_text(encoding="utf-8")
     assert "new_code_budget_guard.py" in roster
 
 

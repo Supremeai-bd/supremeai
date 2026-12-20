@@ -28,10 +28,10 @@ versions, never fetches anything over the network at guard time (local git +
 local binary only), and no binary is committed into the repo.
 
 Usage:
-    python scripts/ci/openapi_breaking_guard.py --check          # roster mode
-    python scripts/ci/openapi_breaking_guard.py --files a b ...  # pre-push mode
-    python scripts/ci/openapi_breaking_guard.py --base REF [--head REF]
-    python scripts/ci/openapi_breaking_guard.py --self-test      # hermetic
+    python ops/ci/openapi_breaking_guard.py --check          # roster mode
+    python ops/ci/openapi_breaking_guard.py --files a b ...  # pre-push mode
+    python ops/ci/openapi_breaking_guard.py --base REF [--head REF]
+    python ops/ci/openapi_breaking_guard.py --self-test      # hermetic
 
 Exit codes: 0 = pass or honest skip · 1 = breaking changes detected · 2 = usage error.
 
@@ -408,7 +408,7 @@ def self_test() -> bool:
     roster = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
     if roster.is_file():
         text = roster.read_text(encoding="utf-8")
-        assert "scripts/ci/openapi_breaking_guard.py" in text, "guard missing from roster"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert "ops/ci/openapi_breaking_guard.py" in text, "guard missing from roster"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     hook = REPO_ROOT / ".githooks" / "pre-push"
     if hook.is_file():
         htext = hook.read_text(encoding="utf-8")

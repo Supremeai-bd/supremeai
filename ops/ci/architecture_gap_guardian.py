@@ -39,7 +39,7 @@ DESIGN
 * **Modules are the unit**, not a curated list. Every ``.py`` under the scanned
   roots becomes a node; nothing is hand-listed.
 * **Roots**: ``gateway``, ``core``, ``browser``. The repo runs several
-  ``sys.path`` roots at once (``scripts/ops`` imports ``lib.*``, ``core/api``
+  ``sys.path`` roots at once (``ops/ops`` imports ``lib.*``, ``core/api``
   imports ``api.routes.*``), so a name that fails under its own package prefix is
   retried under the other candidates before being dropped. This is why
   ``"api.routes.mcp_hub"`` — a *string* in ``core/api/routers.py`` — still
@@ -51,7 +51,7 @@ DESIGN
     2. **module-path string literals** (``"api.routes.mcp_hub"``) — how 157
        routers are mounted from a table
     3. **``importlib.import_module(...)``** calls, literal arguments included
-    4. **``subprocess``/shell invocation of a ``scripts/`` file** — a script is
+    4. **``subprocess``/shell invocation of a ``ops/`` file** — a script is
        reachable when CI or a workflow runs it
 * **Entrypoints are explicit and few** (``LIVE_ENTRYPOINTS``). Everything else
   is judged by reachability from them.
@@ -67,12 +67,12 @@ DESIGN
 
 USAGE
 -----
-    python3 scripts/ci/architecture_gap_guardian.py            # report
-    python3 scripts/ci/architecture_gap_guardian.py --check    # exit 1 on regression
-    python3 scripts/ci/architecture_gap_guardian.py --json     # machine-readable
-    python3 scripts/ci/architecture_gap_guardian.py --self-test
+    python3 ops/ci/architecture_gap_guardian.py            # report
+    python3 ops/ci/architecture_gap_guardian.py --check    # exit 1 on regression
+    python3 ops/ci/architecture_gap_guardian.py --json     # machine-readable
+    python3 ops/ci/architecture_gap_guardian.py --self-test
 
-``--check`` compares against ``scripts/ops/architecture_gap_baseline.json`` so
+``--check`` compares against ``ops/ops/architecture_gap_baseline.json`` so
 new unreachable modules fail CI rather than accumulating.
 """
 
@@ -90,7 +90,7 @@ from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# বাংলা: SCC অ্যালগরিদম আলাদা ফাইলে (scripts/ci/import_cycles.py)।
+# বাংলা: SCC অ্যালগরিদম আলাদা ফাইলে (ops/ci/import_cycles.py)।
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import import_cycles as _import_cycles  # noqa: E402
 
@@ -132,7 +132,7 @@ _TEST_FILE_PREFIXES = ("test_",)
 _TEST_FILE_SUFFIXES = ("_test.py",)
 _TEST_FILE_NAMES = frozenset({"conftest.py"})
 
-BASELINE_PATH = ROOT / "scripts/ops/architecture_gap_baseline.json"
+BASELINE_PATH = ROOT / "ops/ops/architecture_gap_baseline.json"
 OUT_MMD = ROOT / "docs/generated/architecture_gap_map.mmd"
 OUT_JSON = ROOT / "docs/generated/architecture_gap_map.json"
 
@@ -212,9 +212,9 @@ def _is_test_path(path: Path) -> bool:
 def discover_module_aliases(modules: Dict[str, Path]) -> Dict[str, str]:
     """Additional names under which each module is importable.
 
-    ``scripts/agents/continuous_agent_loop.py`` does ``import dynamic_router``
-    because ``scripts/agents/`` is on sys.path when it runs. The module map keys
-    only repo-relative paths (``scripts.agents.dynamic_router``), so every such
+    ``ops/agents/continuous_agent_loop.py`` does ``import dynamic_router``
+    because ``ops/agents/`` is on sys.path when it runs. The module map keys
+    only repo-relative paths (``ops.agents.dynamic_router``), so every such
     bare or sibling import looked like a deleted module (measured: 10 false
     positives, all existing files).
 
@@ -310,8 +310,8 @@ def compute_path_roots(root: Path) -> Tuple[str, ...]:
         if (child / "__init__.py").exists():
             roots.append(f"{child.name}.")
     # Namespace packages: a directory with .py files but no __init__.py is still
-    # importable once its PARENT is on sys.path (``scripts.agents.*`` works when
-    # ``scripts/`` is a root). Registering every such parent makes sibling imports
+    # importable once its PARENT is on sys.path (``ops.agents.*`` works when
+    # ``ops/`` is a root). Registering every such parent makes sibling imports
     # resolvable instead of looking deleted.
     for scan_root in discover_scan_roots(root):
         base = root / scan_root
@@ -353,7 +353,7 @@ def resolve_module(
     # (#1969): the path-root loop tried ``core.api.routes.`` + ``email`` for a
     # plain ``import email`` (stdlib), fabricating the email SCC. Only STDLIB
     # is checked here — a THIRD_PARTY check is unsafe because pkgutil also
-    # enumerates scripts/ci/*.py (sys.path[0]) and would mark our own bare
+    # enumerates ops/ci/*.py (sys.path[0]) and would mark our own bare
     # imports (``label_github_io`` …) external, orphaning their edges.
     head = dotted.split(".", 1)[0]
     if head in _STDLIB_HEADS:
@@ -619,7 +619,7 @@ def _is_dynamic_module_string(value: str) -> bool:
 #: is live, and ignoring them was measured to make every roster-driven guard
 #: look unreachable (the roster is invoked from YAML only). G10 (2026-11-26)
 #: moved deep-audit/live-smoke steps into composites; without the actions glob
-#: `scripts.ci.resolve_production_targets` became falsely unreachable.
+#: `ops.ci.resolve_production_targets` became falsely unreachable.
 _NON_PYTHON_DISPATCHERS = (
     ".github/workflows/*.yml",
     ".github/actions/**/action.yml",
@@ -652,7 +652,7 @@ _PROTOCOL_DISPATCHERS = (
 #: live ``.sh``) names it. Treating every ``.sh`` as an anchor would resurrect
 #: the dead scripts that only a dead shell wrapper still mentions.
 _SHELL_DISPATCHER_GLOBS = (
-    "scripts/**/*.sh",
+    "ops/**/*.sh",
     ".github/**/*.sh",
     "skills/**/*.sh",
 )
@@ -668,7 +668,7 @@ _SKILL_ENTRY_RE = re.compile(r"^\s*entry:\s*[\"']?([^\s\"']+)", re.MULTILINE)
 
 
 def _is_pathspec_exclusion(text: str, start: int) -> bool:
-    """``':!scripts/x.py'`` is a git pathspec EXCLUDING the file — not a call."""
+    """``':!ops/x.py'`` is a git pathspec EXCLUDING the file — not a call."""
     return text[max(0, start - 2):start] in (":!", ":^") or text[
         max(0, start - 10):start
     ].endswith(":(exclude)")
@@ -933,7 +933,7 @@ def _is_first_party_reference(dotted: str) -> bool:
     # stdlib always wins.
     if head in _STDLIB_HEADS or head in _THIRD_PARTY_HEADS or head.lower() in _DECLARED_DEPS:
         return False
-    # A NAME THAT NAMES A DIRECTORY OF OURS IS NOT MISSING. ``scripts.agents`` is
+    # A NAME THAT NAMES A DIRECTORY OF OURS IS NOT MISSING. ``ops.agents`` is
     # a namespace package; the module map keys repo-relative *files*, so the
     # package itself never appears in it and looked deleted (measured: 5 false
     # positives). Checked against every derived root, not just the repo root.
@@ -1075,7 +1075,7 @@ def extract_edges(
                 dst = resolve_module(alias.name, modules, strict=True)
                 if dst is None:
                     # ``import dynamic_router as dr`` written inside
-                    # scripts/agents/: a bare name that only resolves relative to
+                    # ops/agents/: a bare name that only resolves relative to
                     # its own package's directory. Existing files were being
                     # reported missing because only root-relative roots were tried.
                     pkg = ".".join(module.split(".")[:-1])
@@ -1134,12 +1134,12 @@ def extract_edges(
                 # dangling import looked satisfied by the bare package root).
                 dst = resolve_module(node.module, modules, strict=True)
                 if dst is None:
-                    # ``from scripts.advanced_analysis import duplicate_logic_detector``:
+                    # ``from ops.advanced_analysis import duplicate_logic_detector``:
                     # the package is a NAMESPACE package (no __init__.py), so it is
                     # never a module key — but the imported name is a real submodule.
                     # Dropping this edge made live, lazily-imported submodules look
                     # unreachable (measured 2026-12-07: duplicate_logic_detector,
-                    # imported inside scripts/ci/detect_new_duplicates.py).
+                    # imported inside ops/ci/detect_new_duplicates.py).
                     sub = resolve_module(f"{node.module}.{alias.name}", modules, strict=True)
                     if sub is not None:
                         add(sub, "import")
@@ -1193,8 +1193,8 @@ def extract_edges(
             # PATH-JOINED FILE REFERENCES: ``REPO_ROOT / "scripts" / "tower" / "x.py"``
             # fed to ``spec_from_file_location`` / ``runpy`` / subprocess. Each
             # segment is a separate Constant, so the single-string rule below never
-            # saw the path. Measured: scripts.ci.bridge_landing_watchdog loads
-            # scripts/tower/work_queue_query_reference.py at import time this way,
+            # saw the path. Measured: ops.ci.bridge_landing_watchdog loads
+            # ops/tower/work_queue_query_reference.py at import time this way,
             # and the reference was reported unreachable. Only trailing literal
             # segments ending in ``.py`` count — a partial join is not an edge.
             parts: List[str] = []
@@ -1214,9 +1214,9 @@ def extract_edges(
 
         elif isinstance(node, ast.Constant) and isinstance(node.value, str):
             # SCRIPT PATHS stored as data. The dispatcher pattern — a list of
-            # ``"scripts/ci/<name>.py"`` strings that a runner iterates — used to
+            # ``"ops/ci/<name>.py"`` strings that a runner iterates — used to
             # contribute NO edges, so every module invoked that way was reported
-            # unreachable. Measured: `scripts.ci.guard_inventory` was newly
+            # unreachable. Measured: `ops.ci.guard_inventory` was newly
             # created, correctly registered in run_all_guards.py, and still
             # reported as dead code by --check.
             if node.value.endswith(".py") and "/" in node.value:
@@ -1285,7 +1285,7 @@ def _resolve_relative_token(
 def _strict_module_from_rel(rel: str, modules: Dict[str, Path]) -> Optional[str]:
     """Exact module for a repo-relative ``.py`` path — no longest-prefix fallback.
 
-    Prefix matching would turn a skill-relative ``scripts/dispatch.py`` into an
+    Prefix matching would turn a skill-relative ``ops/dispatch.py`` into an
     edge to the bare ``scripts`` package and silently hide the real target.
     """
     norm = rel.removeprefix("./")
@@ -1300,7 +1300,7 @@ def _strict_module_from_rel(rel: str, modules: Dict[str, Path]) -> Optional[str]
 def _module_from_relative_py(
     token: str, here: Path, root: Path, modules: Dict[str, Path]
 ) -> Optional[str]:
-    """``scripts/x.py`` inside skills/s/SKILL.md or ``$(dirname "$0")/x.py`` in a .sh."""
+    """``ops/x.py`` inside skills/s/SKILL.md or ``$(dirname "$0")/x.py`` in a .sh."""
     try:
         rel = (here.parent / token).relative_to(root).as_posix()
     except ValueError:
@@ -1349,7 +1349,7 @@ def extract_dispatcher_edges(root: Path, modules: Dict[str, Path]) -> List[Edge]
             continue
         if path.name == "SKILL.md":
             # Only the frontmatter ``entry:`` is launched by the skill runtime;
-            # prose like "thin wrapper over scripts/x.py" is documentation.
+            # prose like "thin wrapper over ops/x.py" is documentation.
             text = "\n".join(_SKILL_ENTRY_RE.findall(text))
         elif path.relative_to(root).as_posix() == MANUAL_TOOLS_REGISTRY:
             # Only the registry's ``path:`` keys are entrypoints; purpose/when
@@ -1394,7 +1394,7 @@ def extract_dispatcher_edges(root: Path, modules: Dict[str, Path]) -> List[Edge]
     # run_guards.py মতো runner run_all_guards.py-কে import করে — এটা মানা না পেলে
     # roster SSOT নিজেই 'unreachable' হয়ে যায় (লাইভ ইন্সট্যান্স)।
     # resolve via direct-path module id (sys.path trick) — dotted fallback নয়।
-    for path in sorted((root / "scripts" / "ci").glob("run_*.py")):
+    for path in sorted((root / "ops" / "ci").glob("run_*.py")):
         try:
             text = path.read_text(encoding="utf-8", errors="ignore")
         except OSError:
@@ -1404,8 +1404,8 @@ def extract_dispatcher_edges(root: Path, modules: Dict[str, Path]) -> List[Edge]
             r"^\s*from\s+(run_all_guards|\w+)\s+import|^\s*import\s+(\w+)", text, re.M
         ):
             name = m.group(1) or m.group(2)
-            target = root / "scripts" / "ci" / f"{name}.py"
-            mod_id = f"scripts.ci.{name}"
+            target = root / "ops" / "ci" / f"{name}.py"
+            mod_id = f"ops.ci.{name}"
             if target.is_file() and mod_id in modules:
                 edges.append(Edge(src=src, dst=mod_id, kind="dispatch"))
     return edges
@@ -1576,7 +1576,7 @@ def render_mermaid(report: Report) -> str:
     lines = [
         "flowchart TD",
         "    %% SupremeAI Architecture Reality — derived from the import graph",
-        "    %% Auto-generated by scripts/ci/architecture_gap_guardian.py",
+        "    %% Auto-generated by ops/ci/architecture_gap_guardian.py",
         "    %% Deterministic: identical repo state produces identical bytes.",
         "    classDef live fill:#1b4332,stroke:#40916c,stroke-width:2px,color:#d8f3dc;",
         "    classDef floating fill:#7f4f24,stroke:#a68a64,stroke-width:2px,color:#ede0d4;",
@@ -1668,7 +1668,7 @@ def update_readme(report: Report) -> bool:
 > **Modules:** `{total}` | **Reachable from live entrypoints:** `{live}` ({pct:.1f}%) | **Unreachable:** `{dead}`<br>
 > **Service entrypoints:** `{', '.join(svc_anchors) or 'none found'}` | **Dispatcher entrypoints:** `{len(dispatch_anchors)}` (CI workflows, Makefile, git hooks, constitution, skills)<br>
 > **Edges:** `{len(report.edges)}` ({edge_summary})<br>
-> _Generated by `scripts/ci/architecture_gap_guardian.py`. Recounted from every `import`, router-mount string and `importlib` call — no hand-maintained module list. Full data: `docs/generated/architecture_gap_map.json`._
+> _Generated by `ops/ci/architecture_gap_guardian.py`. Recounted from every `import`, router-mount string and `importlib` call — no hand-maintained module list. Full data: `docs/generated/architecture_gap_map.json`._
 
 ```mermaid
 {render_mermaid(report).strip()}
@@ -1685,7 +1685,7 @@ def build_json(report: Report) -> dict:
     total = len(report.modules)
     _cycles = find_cycles(report)
     return {
-        "generated_by": "scripts/ci/architecture_gap_guardian.py",
+        "generated_by": "ops/ci/architecture_gap_guardian.py",
         "derivation": {
             "entrypoints_from": "config/service_registry.yaml",
             "scan_roots": list(report.scan_roots),
@@ -1762,7 +1762,7 @@ def check_against_baseline(report: Report, baseline: Optional[dict]) -> List[str
 
 # ── Circular-dependency detection (audit 2026-12-07, Batch 2) ────────────────
 # `.importlinter` can say "A must not import B"; it cannot say "A and B depend on
-# each other in a loop". The algorithm lives in `scripts/ci/import_cycles.py` and
+# each other in a loop". The algorithm lives in `ops/ci/import_cycles.py` and
 # the policy (new vs frozen vs grown) stays here, next to the baseline it reads.
 #
 # Why split: the 123-line SCC block inline took this file from 2,043 to 2,227
@@ -1887,14 +1887,14 @@ def self_test() -> int:
 
     # 4a. Path-joined file reference (``ROOT / "scripts" / "tower" / "x.py"``) is an edge;
     # a partial join without a ``.py`` leaf is not.
-    path_modules = dict(modules, **{"scripts.tower.ref": Path("scripts/tower/ref.py")})
+    path_modules = dict(modules, **{"ops.tower.ref": Path("ops/tower/ref.py")})
     edges, _ = extract_edges(
-        "scripts.ci.watchdog",
-        'p = REPO_ROOT / "scripts" / "tower" / "ref.py"\nq = REPO_ROOT / "scripts" / "tower"\n',
+        "ops.ci.watchdog",
+        'p = REPO_ROOT / "ops" / "tower" / "ref.py"\nq = REPO_ROOT / "ops" / "tower"\n',
         path_modules,
     )
-    check("path-joined .py reference ignored", any(e.dst == "scripts.tower.ref" for e in edges))
-    check("partial path join produced an edge", sum(e.dst == "scripts.tower.ref" for e in edges) == 1)
+    check("path-joined .py reference ignored", any(e.dst == "ops.tower.ref" for e in edges))
+    check("partial path join produced an edge", sum(e.dst == "ops.tower.ref" for e in edges) == 1)
 
     # 4b. A package __init__'s relative import resolves INSIDE that package.
     pkg_modules = {
@@ -1918,17 +1918,17 @@ def self_test() -> int:
     # 4c. ``from <namespace package> import <submodule>`` (no __init__.py) is an edge
     # to the submodule, not a silently dropped reference.
     ns_modules = {
-        "scripts.ci.detect": Path("scripts/ci/detect.py"),
-        "scripts.advanced_analysis.logic": Path("scripts/advanced_analysis/logic.py"),
+        "ops.ci.detect": Path("ops/ci/detect.py"),
+        "ops.advanced_analysis.logic": Path("ops/advanced_analysis/logic.py"),
     }
     edges, _ = extract_edges(
-        "scripts.ci.detect",
-        "def f():\n    from scripts.advanced_analysis import logic as lg\n",
+        "ops.ci.detect",
+        "def f():\n    from ops.advanced_analysis import logic as lg\n",
         ns_modules,
     )
     check(
         "namespace-package submodule import dropped",
-        any(e.dst == "scripts.advanced_analysis.logic" for e in edges),
+        any(e.dst == "ops.advanced_analysis.logic" for e in edges),
     )
 
     # 5. Reachability + classification on a synthetic graph.
@@ -2092,7 +2092,7 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
             print(f"\nFAIL: {len(cycle_regressions)} circular-dependency regression(s):")
             for entry in cycle_regressions[:25]:
                 print(f"  • {entry}")
-            print("  (frozen inventory: scripts/ops/architecture_gap_baseline.json → known_cycles)")
+            print("  (frozen inventory: ops/ops/architecture_gap_baseline.json → known_cycles)")
 
         if report.entrypoints_missing and not report.entrypoints_missing[0].startswith("WARNING"):
             failed = True
@@ -2115,7 +2115,7 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         if stale_artifacts:
             print(
                 f"\nWARNING: stale generated artifact(s): {', '.join(stale_artifacts)} "
-                "— run `python scripts/ci/architecture_gap_guardian.py --write` to refresh."
+                "— run `python ops/ci/architecture_gap_guardian.py --write` to refresh."
             )
 
         known_cycles = cycles_from_baseline(baseline)

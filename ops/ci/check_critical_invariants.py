@@ -102,7 +102,7 @@ def main() -> int:
         print(
             "\nIf you just resolved a merge/rebase conflict: a critical code path "
             "was likely dropped. Restore the marker above (or, if the invariant "
-            "genuinely moved/changed, update scripts/ci/check_critical_invariants.py "
+            "genuinely moved/changed, update ops/ci/check_critical_invariants.py "
             "in the SAME commit with a link to the issue explaining the move)."
         )
         return 1

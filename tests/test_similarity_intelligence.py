@@ -10,9 +10,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from scripts.advanced_analysis import duplicate_logic_detector as logic
-from scripts.ci import detect_new_duplicates as engine
-from scripts.quality import self_audit_scan as audit
+from ops.advanced_analysis import duplicate_logic_detector as logic
+from ops.ci import detect_new_duplicates as engine
+from ops.quality import self_audit_scan as audit
 
 
 def fingerprint(source):
@@ -582,9 +582,9 @@ def test_default_posting_budget_has_single_engine_source_without_eager_import():
     import sys
     from pathlib import Path
 
-    code = ("import sys; from scripts.ci import detect_new_duplicates as d; "
+    code = ("import sys; from ops.ci import detect_new_duplicates as d; "
             "a=d.parse_args([]); assert a.similarity_max_posting_hits is None; "
-            "assert 'scripts.advanced_analysis.duplicate_logic_detector' not in sys.modules")
+            "assert 'ops.advanced_analysis.duplicate_logic_detector' not in sys.modules")
     result = subprocess.run([sys.executable, "-c", code], cwd=Path(engine.__file__).resolve().parents[2],
                             capture_output=True, text=True, timeout=10)
     assert result.returncode == 0, result.stderr

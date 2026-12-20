@@ -1,6 +1,6 @@
 """tests/ci/test_coverage_pr_lane.py — P1-৬: PR-লেনে কভারেজ গেট সত্যিই চলে।
 
-বাংলা: অডিট ২০২৬-১২-০৯-এ পাওয়া গেল — `scripts/ci/coverage_policy.yaml`-এর
+বাংলা: অডিট ২০২৬-১২-০৯-এ পাওয়া গেল — `ops/ci/coverage_policy.yaml`-এর
 থ্রেশহোল্ড (critical 76 / important 59 / overall 57) **nightly full-suite
 union**-এ মাপা (~৮৬k টেস্ট), কিন্তু তা ব্যবহার করত একমাত্র nightly জব। কোনো
 PR-এ `--cov` চলত না (grep → ০), তাই কভারেজ রিগ্রেশন PR-এ অদৃশ্য ছিল।
@@ -32,8 +32,8 @@ import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-GATE = REPO_ROOT / "scripts" / "ci" / "coverage_quality_gate.py"
-POLICY = REPO_ROOT / "scripts" / "ci" / "coverage_policy.yaml"
+GATE = REPO_ROOT / "ops" / "ci" / "coverage_quality_gate.py"
+POLICY = REPO_ROOT / "ops" / "ci" / "coverage_policy.yaml"
 PIPELINE = REPO_ROOT / ".github" / "workflows" / "unified-pipeline.yml"
 
 
@@ -169,7 +169,7 @@ def test_tier2_battery_measures_coverage_and_runs_the_gate() -> None:
     assert "--cov=core --cov-config=core/.coveragerc" in runs, (
         "PR-লেনে কভারেজ মাপা না হলে গেট চালানোরও কিছু নেই"
     )
-    assert "scripts/ci/coverage_quality_gate.py /tmp/pr-coverage.json" in runs
+    assert "ops/ci/coverage_quality_gate.py /tmp/pr-coverage.json" in runs
     assert "--profile pr-lane" in runs
     gate_step = next(
         s for s in job["steps"] if "coverage_quality_gate.py" in s.get("run", "")
@@ -191,5 +191,5 @@ def test_nightly_full_suite_job_keeps_its_own_profile() -> None:
     runs = "\n".join(
         step.get("run", "") for step in nightly["jobs"]["full-suite-ratchet"]["steps"]
     )
-    assert "scripts/ci/coverage_quality_gate.py /tmp/coverage.json" in runs
+    assert "ops/ci/coverage_quality_gate.py /tmp/coverage.json" in runs
     assert "--profile pr-lane" not in runs

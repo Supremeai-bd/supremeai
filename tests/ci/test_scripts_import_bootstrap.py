@@ -1,12 +1,12 @@
-"""scripts/ci standalone-import bootstrap guard — ops-maintenance auto-PR crash class.
+"""ops/ci standalone-import bootstrap guard — ops-maintenance auto-PR crash class.
 
-বাংলা: `python3 scripts/ci/<x>.py` সরাসরি-রানে sys.path[0] হয় scripts/ci — repo-root
-না-থাকলে `from scripts.ci...` ইমপোর্ট ModuleNotFoundError। Live প্রমাণ (2026-12-01):
+বাংলা: `python3 ops/ci/<x>.py` সরাসরি-রানে sys.path[0] হয় ops/ci — repo-root
+না-থাকলে `from ops.ci...` ইমপোর্ট ModuleNotFoundError। Live প্রমাণ (2026-12-01):
 "Apply admin rule proposals from Supabase (Auto-PR)" জব ক্র্যাশ।
 
 চুক্তি (single-path, boundary-guard-নির্দেশিত):
-  ১. bootstrap-এর একমাত্র SSOT = scripts/ci/_repo_bootstrap.py — import-সাইড-ইফেক্ট;
-  ২. যে-কোনো scripts/ci মডিউলে top-level `scripts.*`-import থাকলে অবশ্যই
+  ১. bootstrap-এর একমাত্র SSOT = ops/ci/_repo_bootstrap.py — import-সাইড-ইফেক্ট;
+  ২. যে-কোনো ops/ci মডিউলে top-level `scripts.*`-import থাকলে অবশ্যই
      `import _repo_bootstrap` আগে থাকতে হবে — ইনলাইন-ব্লক কপি নিষিদ্ধ
      (detect_new_duplicates-র‌্যাচেট ইনলাইন-কপিকে ব্লক করে, লাইভ-প্রমাণিত);
   ৩. কেবল _repo_bootstrap.py-ই repo-root গণনা (_REPO_ROOT) সংজ্ঞায়িত করতে পারে।
@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-CI_DIR = ROOT / "scripts" / "ci"
+CI_DIR = ROOT / "ops" / "ci"
 
 _IMPORT_RE = re.compile(r"^(?:from|import)\s+scripts\.", re.MULTILINE)
 _BOOTSTRAP_MODULE = "_repo_bootstrap.py"
@@ -47,7 +47,7 @@ def test_bootstrap_helper_is_the_only_repo_root_definer_for_importers() -> None:
     স্বাধীন-উদ্দেশ্য, এই-শ্রেণির বাইরে।)
     """
     helper = CI_DIR / _BOOTSTRAP_MODULE
-    assert helper.exists(), "scripts/ci/_repo_bootstrap.py অনুপস্থিত — bootstrap-SSOT"
+    assert helper.exists(), "ops/ci/_repo_bootstrap.py অনুপস্থিত — bootstrap-SSOT"
     for path in sorted(CI_DIR.glob("*.py")):
         if path.name == _BOOTSTRAP_MODULE:
             continue
@@ -89,7 +89,7 @@ def test_ci_modules_do_not_shadow_the_python_standard_library() -> None:
     names.update(path.name for path in CI_DIR.iterdir()
                  if path.is_dir() and (path / "__init__.py").is_file())
     assert not (collisions := names & sys.stdlib_module_names), (
-        f"scripts/ci stdlib shadow: {sorted(collisions)} — প্যাকেজ/মডিউলের নাম বদলাও"
+        f"ops/ci stdlib shadow: {sorted(collisions)} — প্যাকেজ/মডিউলের নাম বদলাও"
     )
 
 
@@ -120,7 +120,7 @@ def test_bootstrap_promotes_checkout_root_ahead_of_existing_pythonpath(tmp_path)
     import os
 
     hostile = tmp_path / "hostile"
-    package = hostile / "scripts" / "ci"
+    package = hostile / "ops" / "ci"
     package.mkdir(parents=True)
     (package.parent / "__init__.py").touch()
     (package / "__init__.py").touch()

@@ -38,10 +38,10 @@ time, never rewrites ECOSYSTEM_MAP.md, never guesses private repo state, and
 this guard never edits a license itself — it only measures and reports.
 
 Usage:
-    python scripts/ci/license_ssot_guard.py --check        # roster mode (ratchet)
-    python scripts/ci/license_ssot_guard.py --strict       # fail-closed on any finding
-    python scripts/ci/license_ssot_guard.py --json         # machine-readable report
-    python scripts/ci/license_ssot_guard.py --self-test    # hermetic (offline)
+    python ops/ci/license_ssot_guard.py --check        # roster mode (ratchet)
+    python ops/ci/license_ssot_guard.py --strict       # fail-closed on any finding
+    python ops/ci/license_ssot_guard.py --json         # machine-readable report
+    python ops/ci/license_ssot_guard.py --self-test    # hermetic (offline)
 
 Exit codes: 0 = pass / known-drift report-only · 1 = new (or strict) drift · 2 = usage error.
 """
@@ -100,7 +100,7 @@ MIRROR_SURFACE_TABLE: list[tuple[str, str, str]] = [
     ("browser", "supremeai-browser", "PROPRIETARY"),
     ("gateway", "supremeai-api", "PROPRIETARY"),
     ("infrastructure", "supremeai-infrastructure", "PROPRIETARY"),
-    ("infrastructure/mcp-control-plane", "supremeai-mcp-control-plane", "PROPRIETARY"),
+    ("infra/mcp-control-plane", "supremeai-mcp-control-plane", "PROPRIETARY"),
 ]
 
 # §2.3-declared repos with NO public mirror surface in supremeai — the
@@ -120,7 +120,7 @@ LICENSE_CANDIDATES = ("LICENSE", "LICENSE.md", "LICENSE.txt", "NOTICE", "NOTICE.
 # History: baseline entered at 15 entries (#1773); the 9 PACKAGE_LICENSE_MISSING
 # entries were fixed and shrunk out in the same change (issue #1621, the
 # #1621<->#1678 class), landing the field-level license floor repo-wide;
-# the 4 LICENSE-absent proprietary mirrors and infrastructure/mcp-control-plane
+# the 4 LICENSE-absent proprietary mirrors and infra/mcp-control-plane
 # package.json contradiction were fixed in #1640/#1691 (shrink 6 -> 1).
 # ---------------------------------------------------------------------------
 KNOWN_DRIFTS: frozenset[tuple[str, str]] = frozenset(
@@ -462,7 +462,7 @@ def self_test() -> bool:
     # 6. Live wiring: roster + pre-push carry the guard (SSOT-extraction style).
     roster = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
     if roster.is_file():
-        assert "scripts/ci/license_ssot_guard.py" in roster.read_text(encoding="utf-8"), (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
+        assert "ops/ci/license_ssot_guard.py" in roster.read_text(encoding="utf-8"), (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             "guard missing from run_all_guards roster"
         )
     hook = REPO_ROOT / ".githooks" / "pre-push"

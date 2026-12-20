@@ -817,7 +817,7 @@ def evaluate_options(req: CognitiveEvalRequest, authorized: bool = Depends(verif
 # hard guard override করে না।
 _SENSITIVE_PATH_MARKERS = (
     ".github/workflows",
-    "scripts/ops/",
+    "ops/ops/",
     "core/security",
     "alembic",
     "migrations",

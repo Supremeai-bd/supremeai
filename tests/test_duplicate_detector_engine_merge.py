@@ -10,8 +10,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
-from scripts.ci import detect_cross_repo_duplicates as shim  # noqa: E402
-from scripts.ci import detect_new_duplicates as engine  # noqa: E402
+from ops.ci import detect_cross_repo_duplicates as shim  # noqa: E402
+from ops.ci import detect_new_duplicates as engine  # noqa: E402
 
 _LEGACY_SURFACE = (
     "load_allowlist", "pair_allowed", "classify_pairs", "diff_baseline",

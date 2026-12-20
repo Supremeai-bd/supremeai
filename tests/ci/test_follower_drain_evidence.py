@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.ci import base_refresh_reuse as brr
+from ops.ci import base_refresh_reuse as brr
 
 REPO = "Supremeai-bd/supremeai"
 HEAD, TESTED, MAIN = "h" * 40, "t" * 40, "m" * 40
@@ -85,7 +85,7 @@ def test_api_failure_is_not_current():
 
 
 def _sync_module():
-    spec = importlib.util.spec_from_file_location("sync_drain_f", ROOT / "scripts/ci/sync_pr_queue_labels.py")
+    spec = importlib.util.spec_from_file_location("sync_drain_f", ROOT / "ops/ci/sync_pr_queue_labels.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

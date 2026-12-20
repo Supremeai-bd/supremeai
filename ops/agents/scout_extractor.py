@@ -27,7 +27,7 @@ Deterministic, fail-closed contract:
   * the two live benchmark patterns (REA evidence ledger, Moli semantic
     tree) ship as structured zero-bloat blueprints (`BENCHMARK_BLUEPRINTS`).
 
-Pure stdlib. Run: python3 scripts/agents/scout_extractor.py --self-test
+Pure stdlib. Run: python3 ops/agents/scout_extractor.py --self-test
 """
 
 from __future__ import annotations
@@ -326,7 +326,7 @@ def generate_adaptation_stub(
     if slice_.language != "python":
         raise ExtractionError(
             "native zero-bloat fitting transcribes to python for "
-            "scripts/agents|ci payloads; typescript stubs are routed via "
+            "ops/agents|ci payloads; typescript stubs are routed via "
             "generate_transplant_patch (control-plane/studio/sdk)"
         )
     foreign = [imp for imp in slice_.imports_needed if imp not in STDLIB_ALLOWLIST]
@@ -474,7 +474,7 @@ BENCHMARK_BLUEPRINTS: Final = (
         ),
         native_target="python",
         zero_bloat_plan=(
-            "single new file scripts/tower/evidence_ledger_reference.py",
+            "single new file ops/tower/evidence_ledger_reference.py",
             "hashlib + dataclasses imports only (stdlib allowlist)",
             "fail-closed: fingerprint mismatch raises, never warns",
             "no JVM, no Ghidra runtime, no subprocess bridges",

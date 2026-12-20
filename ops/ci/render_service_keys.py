@@ -3,7 +3,7 @@
 
 বাংলা: registry canonical → aliases; absent/malformed হলে None, অন্য account নয়।
 শুধু local env/registry পড়ে; CLI key-value প্রকাশ করে না।
-Usage: python scripts/ci/render_service_keys.py --role mcp --json
+Usage: python ops/ci/render_service_keys.py --role mcp --json
 """
 
 from __future__ import annotations

@@ -2,10 +2,10 @@
 """Script Sprawl Guard (Loop 1 of Continuous Governance).
 
 বাংলা মন্তব্য:
-এই স্ক্রিপ্টটি নিশ্চিত করে যে ভবিষ্যতে কেউ যেন `scripts/` ডিরেক্টরির রুটে বিচ্ছিন্ন
+এই স্ক্রিপ্টটি নিশ্চিত করে যে ভবিষ্যতে কেউ যেন `ops/` ডিরেক্টরির রুটে বিচ্ছিন্ন
 বা এলোমেলো কোনো নতুন স্ক্রিপ্ট ফাইল (.py, .sh, .js ইত্যাদি) যুক্ত করতে না পারে।
-সকল নতুন স্ক্রিপ্ট বা ইউটিলিটি অবশ্যই অনুমোদিত সাব-ডিরেক্টরি (যেমন: `scripts/supremeai_toolkit/`,
-`scripts/ci/`, `scripts/agents/`) ইত্যাদিতে সুশৃঙ্খলভাবে সাজিয়ে রাখতে হবে।
+সকল নতুন স্ক্রিপ্ট বা ইউটিলিটি অবশ্যই অনুমোদিত সাব-ডিরেক্টরি (যেমন: `ops/supremeai_toolkit/`,
+`ops/ci/`, `ops/agents/`) ইত্যাদিতে সুশৃঙ্খলভাবে সাজিয়ে রাখতে হবে।
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 from typing import List, Set, Tuple
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # ops/
 from lib.auto_adaptive import grandfathered_by_history, reference_count
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -38,23 +38,23 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
 # বাংলা মন্তব্য (root-cause fix): পুরনো হার্ডকোড BASELINE_ROOT_SCRIPTS তালিকা
 # নিঃশব্দে পচে গিয়েছিল — ৩০টি এন্ট্রির প্রায় সবগুলোই এমন ফাইলের নাম যারা আজ
-# scripts/ রুটে নেই (সাব-ডিরেক্টরিতে সরানো হয়েছে), তবু তালিকায় টিকে ছিল।
+# ops/ রুটে নেই (সাব-ডিরেক্টরিতে সরানো হয়েছে), তবু তালিকায় টিকে ছিল।
 # হাতে-লেখা allowlist-এর বদলে এখন ২টি জীবন্ত উৎস থেকে baseline derive হয়:
 #   ১) base-tree অস্তিত্ব (git ls-tree <base>) — PR-মোডে 'নতুন' মানে সত্যিই base-এ নেই;
 #   ২) git-history grandfathering + reference-count (lib.auto_adaptive)
 #      — guard-এর জন্মের আগের ফাইল, বা যেখানে-সবাই referenced, দুটোই বৈধ।
 # ফলে তালিকা আর কখনো হাতে আপডেট করতে হবে না — rename হলে ধরা পড়ে না,
 # আর মৃত নতুন অনাথ স্ক্রিপ্ট (০ reference) ধরা পড়ে।
-GUARD_ANCHOR = "scripts/ci/sprawl_guard.py"  # বাংলা: নিজের জন্মতারিখই grandfather-মেয়াদ
+GUARD_ANCHOR = "ops/ci/sprawl_guard.py"  # বাংলা: নিজের জন্মতারিখই grandfather-মেয়াদ
 
 # বাংলা মন্তব্য: shallow clone-এ base-tree/history অজানা হলে শুধু এই বর্তমান
 # গৃহীত সেট-ই fail-open হয় (লাউড ::warning:: সহ) — অন্য সব নতুন নাম fail-closed।
 FALLBACK_LEGACY_ROOT_SCRIPTS: Set[str] = {
-    "scripts/__init__.py",
-    "scripts/pre_push_hook.py",
-    "scripts/pre_push_shared.sh",
-    "scripts/setup_git_hooks.py",
-    "scripts/validate_schemas.py",
+    "ops/__init__.py",
+    "ops/pre_push_hook.py",
+    "ops/pre_push_shared.sh",
+    "ops/setup_git_hooks.py",
+    "ops/validate_schemas.py",
 }
 
 APPROVED_DOMAINS: Set[str] = {
@@ -79,9 +79,9 @@ APPROVED_DOMAINS: Set[str] = {
 
 def is_root_sprawl_path(filepath: str) -> bool:
     """
-    বাংলা মন্তব্য: ফাইলটি কি scripts/ এর সরাসরি রুটে অবস্থিত?
-    e.g. 'scripts/new_script.py' -> True
-         'scripts/ci/sprawl_guard.py' -> False
+    বাংলা মন্তব্য: ফাইলটি কি ops/ এর সরাসরি রুটে অবস্থিত?
+    e.g. 'ops/new_script.py' -> True
+         'ops/ci/sprawl_guard.py' -> False
     """
     clean = filepath.replace("\\", "/").strip().removeprefix("./")
     parts = clean.split("/")
@@ -92,7 +92,7 @@ def get_base_tree_files(base_ref: str) -> Set[str]:
     """বাংলা মন্তব্য: base ref-এর গাছে যা আছে — PR-মোডে 'নতুন'-এর সংজ্ঞা এটাই।"""
     # বাংলা: absolute git path — bandit B607 (partial path) baseline বাড়ে না।
     res = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
-        [shutil.which("git") or "git", "ls-tree", "-r", "--name-only", base_ref, "--", "scripts/"],
+        [shutil.which("git") or "git", "ls-tree", "-r", "--name-only", base_ref, "--", "ops/"],
         cwd=str(REPO_ROOT),
         capture_output=True,
         text=True,
@@ -162,9 +162,9 @@ def get_pr_files(pr_number: int) -> List[dict]:
 
 
 def get_git_tracked_files() -> Set[str]:
-    """বাংলা মন্তব্য: গিট ট্র্যাকিংয়ে থাকা সমস্ত scripts/ ফাইলের তালিকা ফেচ করা।"""
+    """বাংলা মন্তব্য: গিট ট্র্যাকিংয়ে থাকা সমস্ত ops/ ফাইলের তালিকা ফেচ করা।"""
     res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
-        ["git", "ls-files", "scripts/"],
+        ["git", "ls-files", "ops/"],
         cwd=str(REPO_ROOT),
         capture_output=True,
         text=True,
@@ -271,13 +271,13 @@ def main() -> int:
 
     ok, offenders = check_changed_files(files, base_ref=args.base)
     if not ok:
-        print(f"::error::[SCRIPT SPRAWL BLOCKED] {len(offenders)} unapproved script(s) added to 'scripts/' root:")
+        print(f"::error::[SCRIPT SPRAWL BLOCKED] {len(offenders)} unapproved script(s) added to 'ops/' root:")
         for off in offenders:
             print(f"  ❌ {off}")
         print("\n💡 সমাধান (Remediation Rule):")
-        print("  ১. 'scripts/' রুটে সরাসরি কোনো নতুন .py, .sh বা স্ক্রিপ্ট ফাইল রাখা নিষিদ্ধ।")
-        print("  ২. ফাইলটি ডোমেন সাব-ডিরেক্টরি (যেমন: 'scripts/supremeai_toolkit/' বা 'scripts/ci/')-তে স্থানান্তর করুন।")
-        print("  ৩. পুনঃপরীক্ষা করুন: 'python scripts/ci/sprawl_guard.py'")
+        print("  ১. 'ops/' রুটে সরাসরি কোনো নতুন .py, .sh বা স্ক্রিপ্ট ফাইল রাখা নিষিদ্ধ।")
+        print("  ২. ফাইলটি ডোমেন সাব-ডিরেক্টরি (যেমন: 'ops/supremeai_toolkit/' বা 'ops/ci/')-তে স্থানান্তর করুন।")
+        print("  ৩. পুনঃপরীক্ষা করুন: 'python ops/ci/sprawl_guard.py'")
         return 1
 
     print("✅ [Loop 1: Script Sprawl Guard] PASS: No unauthorized root script additions detected.")

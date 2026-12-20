@@ -221,8 +221,8 @@ jobs:
           checkout: false
           cache: pip
           cache-dependency-path: |
-            core/requirements.lock
-            gateway/requirements.lock
+            apps/core/requirements.lock
+            apps/gateway/requirements.lock
       - name: Install syntax tools + dev lock
         # বাংলা (B1 handoff, scout #3481): dev-tooling এখন reproducible lock থেকেই
         # ইনস্টল হয় (flat pin list, pip-compatible)। এই প্রথম রেফারেন্সের সাথেই

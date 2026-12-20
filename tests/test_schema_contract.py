@@ -11,8 +11,8 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = REPO_ROOT / "scripts" / "ci" / "schema_contract.py"
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+SCRIPT = REPO_ROOT / "ops" / "ci" / "schema_contract.py"
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
 import schema_contract as contract  # noqa: E402
 

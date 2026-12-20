@@ -25,11 +25,11 @@ RETIRED = ("RENDER_API_KEY_4", "RENDER_MCP_SVC_ID", "srv-dbv1u0ou01pc73cil0tg")
 # Files that carry a hard-coded Render account map (wired or operator-run).
 ACCOUNT_MAP_FILES = (
     "core/services/render_account_service.py",
-    "scripts/ci/render_build_quota_guard.py",
-    "scripts/ci/render_build_budget_guard.py",
-    "scripts/ci/deploy_doctor.py",
-    "scripts/ci/deploy_preflight_guard.py",
-    "scripts/ops/update_cors_hosts.py",
+    "ops/ci/render_build_quota_guard.py",
+    "ops/ci/render_build_budget_guard.py",
+    "ops/ci/deploy_doctor.py",
+    "ops/ci/deploy_preflight_guard.py",
+    "ops/ops/update_cors_hosts.py",
     ".github/scripts/platform_agent_check.py",
     ".github/scripts/platform_deep_audit.py",
 )
@@ -64,19 +64,19 @@ def _load(rel: str):
 
 
 def test_quota_guard_mcp_uses_registry_account() -> None:
-    guard = _load("scripts/ci/render_build_quota_guard.py")
+    guard = _load("ops/ci/render_build_quota_guard.py")
     # বাংলা মন্তব্য (#1534): guard এখন SSOT রেজলভার ব্যবহার করে — হার্ডকোড কি-ম্যাপ নয়।
     # চুক্তি অপরিবর্তিত: mcp সার্ভিস registry-রোল থেকে Paykari কি পায়; alias কেবল
     # canonical অনুপস্থিত হলে; অন্য অ্যাকাউন্টের কি কখনো নয়।
     assert guard.SERVICE_ROLE_MAP[MCP["render_name"]] == "mcp"
-    rsk = _load("scripts/ci/render_service_keys.py")
+    rsk = _load("ops/ci/render_service_keys.py")
     assert rsk.resolve_api_key_env({"RENDER_API_KEY_PAYKARI": "alias"}, "mcp") == "RENDER_API_KEY_PAYKARI"
     assert rsk.resolve_api_key({"RENDER_API_PAYKARI": "canon", "RENDER_API_KEY_PAYKARI": "alias"}, "mcp") == "canon"
     assert rsk.resolve_api_key({"RENDER_API_KEY": "core", "RENDER_API_KEY_4": "retired"}, "mcp") is None
 
 
 def test_budget_guard_mcp_entry_matches_registry() -> None:
-    guard = _load("scripts/ci/render_build_budget_guard.py")
+    guard = _load("ops/ci/render_build_budget_guard.py")
     entry = next(s for s in guard.SERVICES if s["role"] == "mcp")
     assert entry["name"] == MCP["render_name"]
     # বাংলা মন্তব্য (#1534): key_env/fallback_key জোড়া সরে গেছে — কি এখন SSOT
@@ -84,7 +84,7 @@ def test_budget_guard_mcp_entry_matches_registry() -> None:
     assert "key_env" not in entry and "fallback_key" not in entry
     assert entry["svc_env"] == MCP["canonical_service_id_env"]
     assert entry["default_svc"] is None
-    rsk = _load("scripts/ci/render_service_keys.py")
+    rsk = _load("ops/ci/render_service_keys.py")
     assert rsk.resolve_api_key({"RENDER_API_PAYKARI": "canon"}, "mcp") == "canon"
     assert rsk.resolve_api_key({"RENDER_API_KEY_PAYKARI": "alias"}, "mcp") == "alias"
     assert rsk.resolve_api_key({"RENDER_API_KEY_4": "retired"}, "mcp") is None

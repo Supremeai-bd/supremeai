@@ -2,8 +2,8 @@ import io
 import json
 
 import pytest
-from scripts.ci import mcp_tower_conformance_probe as probe
-from scripts.ci.mcp_tower_conformance_probe import (
+from ops.ci import mcp_tower_conformance_probe as probe
+from ops.ci.mcp_tower_conformance_probe import (
     analyze_capabilities,
     build_initialize_payload,
     run_self_test,

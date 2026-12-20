@@ -30,7 +30,7 @@ from pathlib import Path
 from unittest import mock
 
 _ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(_ROOT / "scripts" / "agents"))
+sys.path.insert(0, str(_ROOT / "ops" / "agents"))
 
 import agent_identity as ai
 

@@ -2,15 +2,15 @@
 
 **Repository:** `Supremeai-bd/supremeai`  
 **SSOT Registry:** [`config/service_registry.yaml`](../config/service_registry.yaml)  
-**Canonical Name Map:** [`scripts/ci/canonical_name_registry.json`](../scripts/ci/canonical_name_registry.json)  
-**Live Auto-Scanner:** [`scripts/ops/wiring_atlas.py`](../scripts/ops/wiring_atlas.py)
+**Canonical Name Map:** [`ops/ci/canonical_name_registry.json`](../scripts/ci/canonical_name_registry.json)  
+**Live Auto-Scanner:** [`ops/ops/wiring_atlas.py`](../scripts/ops/wiring_atlas.py)
 
 > **Security Invariant:** এই document-এ কোনো secret value বা credential কখনোই থাকবে না। শুধু secret/key name, canonical vs alias mapping, consumer file path, port/health contract এবং change blast-radius থাকবে।
 >
 > **Quick CLI Lookup:**
-> - পুরো সিস্টেমের সামারি দেখতে: `python scripts/ops/wiring_atlas.py --summary`
-> - যেকোনো Key বা Service পরিবর্তনের প্রভাব (Blast Radius) দেখতে: `python scripts/ops/wiring_atlas.py --impact STEALTH_WEBHOOK_URL`
-> - CI/CD Drift Check চালাতে: `python scripts/ops/wiring_atlas.py --check`
+> - পুরো সিস্টেমের সামারি দেখতে: `python ops/ops/wiring_atlas.py --summary`
+> - যেকোনো Key বা Service পরিবর্তনের প্রভাব (Blast Radius) দেখতে: `python ops/ops/wiring_atlas.py --impact STEALTH_WEBHOOK_URL`
+> - CI/CD Drift Check চালাতে: `python ops/ops/wiring_atlas.py --check`
 
 ---
 
@@ -20,7 +20,7 @@
 User / Client
     │
     ├── supremeai-studio.pages.dev / Cloudflare Pages Edge (0 MB RAM)
-    │       └── infrastructure/cloudflare-studio-proxy/src/index.js
+    │       └── infra/cloudflare-studio-proxy/src/index.js
     │             ├── Static / UI  ────────► Cloudflare Pages (https://supremeai-studio.pages.dev)
     │             ├── /v1/* Proxy  ────────► Render API Gateway (https://supremeai-api-ulw0.onrender.com)
     │             └── 10m Cron     ────────► /cf-keepwarm (pings all Render /health endpoints)
@@ -73,12 +73,12 @@ Separate Governed Control Plane:
 |---|---|---|---|---|---|---|
 | `api` | `supremeai-api` | `gateway/Dockerfile` → `gateway.service.app:app` | `8787` / `8787` (`$PORT`) | `/healthz`, `/readyz` | `RENDER_API_SERVICE_ID`<br>`RENDER_API_KEY_5` | **~65 MB / 512 MB** |
 | `scraper` | `supremeai-browser` (`supremeai-scraper-node`) | `browser/Dockerfile` → `main:app` (`browser/server.py`) | `8788` / `8080` (`$PORT`) | `/health` | `RENDER_SCRAPER_SERVICE_ID`<br>`RENDER_API_KEY_3` | **~30 MB / 512 MB** *(Pure HTTP, No Chromium)* |
-| `mcp` | `supremeai-mcp-tower` | `infrastructure/mcp-control-plane/Dockerfile` → `dist/index.js` | `3771` / `3771` (`$PORT`) | `/health`, `/mcp` | `RENDER_MCP_SERVICE_ID`<br>`RENDER_API_KEY_4` | **~90 MB / 512 MB** |
+| `mcp` | `supremeai-mcp-tower` | `infra/mcp-control-plane/Dockerfile` → `dist/index.js` | `3771` / `3771` (`$PORT`) | `/health`, `/mcp` | `RENDER_MCP_SERVICE_ID`<br>`RENDER_API_KEY_4` | **~90 MB / 512 MB** |
 | `core` | `supremeai-primary` (`-5xso`) | `core/Dockerfile` → `python main.py` | `8000` / `8080` (`$PORT`) | `/health`, `/health/live`, `/health/ready` | `RENDER_CORE_SERVICE_ID`<br>`RENDER_API_KEY` (`_1`) | **~140 MB / 512 MB** |
 | `worker` | `supremeai-worker` | `core/Dockerfile` (context `core`) → `uvicorn worker:app` | `8080` / `8080` (`$PORT`) | `/health` | `RENDER_WORKER_SERVICE_ID`<br>`RENDER_API_KEY_2` | **~80 MB / 512 MB** |
 | `brain` | `supremeai-brain` | `core/services/brain/Dockerfile` → `main.py` | `8080` / `8080` (`$PORT`) | `/health` | `RENDER_BRAIN_SERVICE_ID`<br>`RENDER_API_KEY_6` | **~95 MB / 512 MB** |
 | `ci-runner` | `supremeai-ci-runner` | Remote CI verification runner | Managed | `/health` | `RENDER_CI_RUNNER_SERVICE_ID`<br>`RENDER_API_KEY_PAYKARI` (`_7`) | **~110 MB / 512 MB** |
-| `cloudflare` | `cloudflare-studio-proxy` | `infrastructure/cloudflare-studio-proxy/src/index.js` | Edge | `/cf-health`, `/cf-keepwarm` | `CLOUDFLARE_WORKER_URL`<br>`CLOUDFLARE_API_TOKEN` | **0 MB** *(Serverless Edge)* |
+| `cloudflare` | `cloudflare-studio-proxy` | `infra/cloudflare-studio-proxy/src/index.js` | Edge | `/cf-health`, `/cf-keepwarm` | `CLOUDFLARE_WORKER_URL`<br>`CLOUDFLARE_API_TOKEN` | **0 MB** *(Serverless Edge)* |
 | `frontend` | `supremeai-studio` | `studio/package.json` (Vite / React) | `5173` / `3000` | Vercel Edge | `VERCEL_PROJECT_ID`<br>`VERCEL_TOKEN` | **0 MB** *(Static CDN)* |
 
 ---
@@ -100,18 +100,18 @@ Separate Governed Control Plane:
 
 | Capability | Canonical Name (Use This) | Legacy Aliases (Compatibility Only) | Main Consumers |
 |---|---|---|---|
-| **Core Service ID** | `RENDER_CORE_SERVICE_ID` | `RENDER_CORE_SVC_ID`, `RENDER_PRIMARY_SVC_ID` | `scripts/ci/plan_render_deploys.py`, `infrastructure/mcp-control-plane/src/lib/env.ts` |
-| **API Gateway Service ID** | `RENDER_API_SERVICE_ID` | `RENDER_API_SVC_ID`, `RENDER_SVC_ID` | `scripts/ci/plan_render_deploys.py`, `infrastructure/mcp-control-plane/src/lib/env.ts` |
-| **Stealth / Scraper Service ID** | `RENDER_SCRAPER_SERVICE_ID` | `RENDER_SCRAPER_SVC_ID`, `RENDER_BROWSER_SERVICE_ID` | `scripts/ci/plan_render_deploys.py`, `infrastructure/mcp-control-plane/src/lib/env.ts` |
-| **MCP Tower Service ID** | `RENDER_MCP_SERVICE_ID` | `RENDER_MCP_SVC_ID` | `scripts/ci/plan_render_deploys.py`, `infrastructure/mcp-control-plane/src/lib/env.ts` |
-| **Worker Service ID** | `RENDER_WORKER_SERVICE_ID` | `RENDER_WORKER_SVC_ID` | `scripts/ci/plan_render_deploys.py`, `infrastructure/mcp-control-plane/src/lib/env.ts` |
-| **Brain Service ID** | `RENDER_BRAIN_SERVICE_ID` | `RENDER_BRAIN_SVC_ID` | `scripts/ci/plan_render_deploys.py`, `infrastructure/mcp-control-plane/src/lib/env.ts` |
-| **CI Runner Service ID** | `RENDER_CI_RUNNER_SERVICE_ID` | `RENDER_CI_RUNNER_SVC_ID` | `scripts/ci/plan_render_deploys.py`, `infrastructure/mcp-control-plane/src/lib/env.ts` |
+| **Core Service ID** | `RENDER_CORE_SERVICE_ID` | `RENDER_CORE_SVC_ID`, `RENDER_PRIMARY_SVC_ID` | `ops/ci/plan_render_deploys.py`, `infra/mcp-control-plane/src/lib/env.ts` |
+| **API Gateway Service ID** | `RENDER_API_SERVICE_ID` | `RENDER_API_SVC_ID`, `RENDER_SVC_ID` | `ops/ci/plan_render_deploys.py`, `infra/mcp-control-plane/src/lib/env.ts` |
+| **Stealth / Scraper Service ID** | `RENDER_SCRAPER_SERVICE_ID` | `RENDER_SCRAPER_SVC_ID`, `RENDER_BROWSER_SERVICE_ID` | `ops/ci/plan_render_deploys.py`, `infra/mcp-control-plane/src/lib/env.ts` |
+| **MCP Tower Service ID** | `RENDER_MCP_SERVICE_ID` | `RENDER_MCP_SVC_ID` | `ops/ci/plan_render_deploys.py`, `infra/mcp-control-plane/src/lib/env.ts` |
+| **Worker Service ID** | `RENDER_WORKER_SERVICE_ID` | `RENDER_WORKER_SVC_ID` | `ops/ci/plan_render_deploys.py`, `infra/mcp-control-plane/src/lib/env.ts` |
+| **Brain Service ID** | `RENDER_BRAIN_SERVICE_ID` | `RENDER_BRAIN_SVC_ID` | `ops/ci/plan_render_deploys.py`, `infra/mcp-control-plane/src/lib/env.ts` |
+| **CI Runner Service ID** | `RENDER_CI_RUNNER_SERVICE_ID` | `RENDER_CI_RUNNER_SVC_ID` | `ops/ci/plan_render_deploys.py`, `infra/mcp-control-plane/src/lib/env.ts` |
 | **Stealth Webhook URL** | `STEALTH_WEBHOOK_URL` | `UPSTREAM_WEBHOOK_URL`, `SUPREMEAI_WEB_RELAY_URL` | `gateway/service/app.py`, `gateway/service/providers/adapters.py`, `gateway/service/telegram_webhook.py` |
 | **Stealth Webhook Secret** | `STEALTH_WEBHOOK_SECRET` | `UPSTREAM_WEBHOOK_SECRET` | `gateway/service/app.py`, `browser/server.py` |
 | **Gemini Cookie Bundle** | `SUPREMEAI_GEMINI_COOKIES` | `SUPREMEAI_GEMINI_1PSID`, `SUPREMEAI_GEMINI_3PSID` | `browser/server.py` (`fetch_cookies_from_infisical`) |
-| **Supabase Service Role Key** | `SUPABASE_SERVICE_ROLE_KEY` | `SUPABASE_SERVICE_KEY`, `SUPABASE_SECRET_KEY` | `core/config.py`, `infrastructure/mcp-control-plane/src/lib/env.ts` |
-| **Supabase Anon Key** | `SUPABASE_ANON_KEY` | `SUPABASE_KEY`, `SUPABASE_PUBLISHABLE_KEY` | `core/api/routes/service_topology.py`, `infrastructure/mcp-control-plane/src/lib/env.ts` |
+| **Supabase Service Role Key** | `SUPABASE_SERVICE_ROLE_KEY` | `SUPABASE_SERVICE_KEY`, `SUPABASE_SECRET_KEY` | `core/config.py`, `infra/mcp-control-plane/src/lib/env.ts` |
+| **Supabase Anon Key** | `SUPABASE_ANON_KEY` | `SUPABASE_KEY`, `SUPABASE_PUBLISHABLE_KEY` | `core/api/routes/service_topology.py`, `infra/mcp-control-plane/src/lib/env.ts` |
 
 ---
 
@@ -130,18 +130,18 @@ Separate Governed Control Plane:
 
 ## ৫. CI/CD Changed-Path ➔ Auto-Deploy Dependency Graph
 
-[`scripts/ci/plan_render_deploys.py`](../scripts/ci/plan_render_deploys.py) এবং [`core/config/service_topology.yaml`](../core/config/service_topology.yaml) অনুযায়ী কোন ফোল্ডারে পরিবর্তন করলে কোন সার্ভিস ডিপ্লয় হবে:
+[`ops/ci/plan_render_deploys.py`](../scripts/ci/plan_render_deploys.py) এবং [`core/config/service_topology.yaml`](../core/config/service_topology.yaml) অনুযায়ী কোন ফোল্ডারে পরিবর্তন করলে কোন সার্ভিস ডিপ্লয় হবে:
 
 | Changed Path Prefix | Target Service | Canonical Service ID Variable | Deploy API Key Variable | Notes |
 |---|---|---|---|---|
 | `gateway/**`, `config/routing_policy*` | `api` (`supremeai-api`) | `RENDER_API_SERVICE_ID` | `RENDER_API_KEY_5` | Public API Gateway |
 | `browser/**` | `scraper` (`supremeai-browser`) | `RENDER_SCRAPER_SERVICE_ID` | `RENDER_API_KEY_3` | Lightweight Stealth Relay |
-| `infrastructure/mcp-control-plane/**`, `mcp.json` | `mcp` (`supremeai-mcp-tower`) | `RENDER_MCP_SERVICE_ID` | `RENDER_API_KEY_4` | Does NOT trigger Cloudflare deploy |
+| `infra/mcp-control-plane/**`, `mcp.json` | `mcp` (`supremeai-mcp-tower`) | `RENDER_MCP_SERVICE_ID` | `RENDER_API_KEY_4` | Does NOT trigger Cloudflare deploy |
 | `core/**`, `requirements*`, `pyproject.toml` | `core` & `worker` | `RENDER_CORE_SERVICE_ID`<br>`RENDER_WORKER_SERVICE_ID` | `RENDER_API_KEY` (`_1`)<br>`RENDER_API_KEY_2` | Core runtime & async worker |
 | `core/services/brain/**` | `brain` | `RENDER_BRAIN_SERVICE_ID` | `RENDER_API_KEY_6` | Dedicated model/brain service |
-| `scripts/ci/**`, `scripts/ops/**` | `ci-runner` | `RENDER_CI_RUNNER_SERVICE_ID` | `RENDER_API_KEY_PAYKARI` | CI offload runner |
+| `ops/ci/**`, `ops/ops/**` | `ci-runner` | `RENDER_CI_RUNNER_SERVICE_ID` | `RENDER_API_KEY_PAYKARI` | CI offload runner |
 | `studio/**` *(excluding cloudflare-studio-proxy)* | `frontend` | `VERCEL_PROJECT_ID` | `VERCEL_TOKEN` | Vercel Studio UI |
-| `infrastructure/cloudflare-studio-proxy/**` | `cloudflare` | `CLOUDFLARE_WORKER_URL` | `CLOUDFLARE_API_TOKEN` | Edge Proxy & Keep-Warm Worker |
+| `infra/cloudflare-studio-proxy/**` | `cloudflare` | `CLOUDFLARE_WORKER_URL` | `CLOUDFLARE_API_TOKEN` | Edge Proxy & Keep-Warm Worker |
 | `render.yaml`, `config/service_registry.yaml`, `plan_render_deploys.py` | **ALL Render Services** | All 7 IDs | All keys | Topology change widens verification to all services |
 
 ---
@@ -152,10 +152,10 @@ Separate Governed Control Plane:
 
 | যদি এটি পরিবর্তন করেন (Change Scenario) | যে ফাইল ও ভল্ট কী-গুলো অবশ্যই আপডেট করতে হবে (Must Update) | কীভাবে ভেরিফাই করবেন (Verification Command) |
 |---|---|---|
-| **১. Stealth Webhook URL বা Secret বদল** | ১. Infisical Vault: `STEALTH_WEBHOOK_URL`, `STEALTH_WEBHOOK_SECRET`<br>২. Render Dashboard (`supremeai-api` ও `supremeai-browser`)<br>৩. (Optional direct UI relay): `VITE_STEALTH_WEBHOOK_URL` | `python scripts/ops/wiring_atlas.py --impact STEALTH_WEBHOOK_URL`<br>`pytest gateway/tests/test_stealth_webhook.py browser/tests/test_relay_entrypoint.py` |
+| **১. Stealth Webhook URL বা Secret বদল** | ১. Infisical Vault: `STEALTH_WEBHOOK_URL`, `STEALTH_WEBHOOK_SECRET`<br>২. Render Dashboard (`supremeai-api` ও `supremeai-browser`)<br>৩. (Optional direct UI relay): `VITE_STEALTH_WEBHOOK_URL` | `python ops/ops/wiring_atlas.py --impact STEALTH_WEBHOOK_URL`<br>`pytest gateway/tests/test_stealth_webhook.py browser/tests/test_relay_entrypoint.py` |
 | **২. নতুন Gemini Cookie আপডেট করা** | ১. Infisical Vault-এ `SUPREMEAI_GEMINI_COOKIES` (JSON বা gzip+base64) আপডেট করুন।<br>২. `supremeai-browser`-এ `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET`, `INFISICAL_PROJECT_ID` সেট আছে কি না নিশ্চিত করুন। | `curl https://supremeai-scraper-node.onrender.com/health` ➔ `"cookies_loaded": true` |
-| **৩. কোনো Render Service-এর URL বা পোর্ট বদল** | ১. `config/service_registry.yaml`<br>২. `infrastructure/cloudflare-studio-proxy/src/index.js` (`RENDER_SERVICES`)<br>৩. `render.yaml` ও সার্ভিসের নিজস্ব `Dockerfile`<br>৪. Infisical Vault-এ সংশ্লিষ্ট `RENDER_*_URL` | `python scripts/ops/wiring_atlas.py --check`<br>`pytest tests/security/test_code_review_remediation_guards.py` |
-| **৪. নতুন Render Service যোগ বা Service ID বদল** | ১. `config/service_registry.yaml`<br>২. `scripts/ci/plan_render_deploys.py` (`SERVICE_RULES`)<br>৩. `core/config/service_topology.yaml`<br>৪. `.github/workflows/unified-pipeline.yml` (`deploy-and-verify`)<br>৫. GitHub Actions Variables-এ `RENDER_<NAME>_SERVICE_ID` | `python scripts/ops/wiring_atlas.py --check` |
+| **৩. কোনো Render Service-এর URL বা পোর্ট বদল** | ১. `config/service_registry.yaml`<br>২. `infra/cloudflare-studio-proxy/src/index.js` (`RENDER_SERVICES`)<br>৩. `render.yaml` ও সার্ভিসের নিজস্ব `Dockerfile`<br>৪. Infisical Vault-এ সংশ্লিষ্ট `RENDER_*_URL` | `python ops/ops/wiring_atlas.py --check`<br>`pytest tests/security/test_code_review_remediation_guards.py` |
+| **৪. নতুন Render Service যোগ বা Service ID বদল** | ১. `config/service_registry.yaml`<br>২. `ops/ci/plan_render_deploys.py` (`SERVICE_RULES`)<br>৩. `core/config/service_topology.yaml`<br>৪. `.github/workflows/unified-pipeline.yml` (`deploy-and-verify`)<br>৫. GitHub Actions Variables-এ `RENDER_<NAME>_SERVICE_ID` | `python ops/ops/wiring_atlas.py --check` |
 | **৫. নতুন Frontend ডোমেইন বা CORS Origin যোগ** | ১. Infisical / Env: `CORS_ORIGINS`, `BROWSER_CORS_ORIGINS`, `ECOSYSTEM_CORS_ORIGINS`<br>২. `gateway/service/app.py`, `browser/server.py`, `core/security/origin_validator.py` | `pytest tests/security/test_code_review_remediation_guards.py` |
-| **৬. নতুন LLM Provider API Key যোগ** | ১. Infisical Vault-এ `<PROVIDER>_API_KEY` (বা `_1.._N`)<br>২. `gateway/service/providers/adapters.py` ও `gateway/service/pool.py`<br>৩. `scripts/ci/canonical_name_registry.json` | `python scripts/ops/wiring_atlas.py --impact <PROVIDER>_API_KEY` |
+| **৬. নতুন LLM Provider API Key যোগ** | ১. Infisical Vault-এ `<PROVIDER>_API_KEY` (বা `_1.._N`)<br>২. `gateway/service/providers/adapters.py` ও `gateway/service/pool.py`<br>৩. `ops/ci/canonical_name_registry.json` | `python ops/ops/wiring_atlas.py --impact <PROVIDER>_API_KEY` |
 

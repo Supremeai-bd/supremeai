@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from scripts.ci.dependency_parasite_guard import (
+from ops.ci.dependency_parasite_guard import (
     audit_dependencies,
     audit_package_json_text,
     audit_requirements_text,

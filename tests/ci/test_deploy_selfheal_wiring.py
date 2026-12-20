@@ -21,7 +21,7 @@ DEPLOY = ROOT / ".github" / "workflows" / "_cd-deploy.yml"
 # বাংলা: rollback lane এখন reusable `_cd-rollback.yml` (`unified-pipeline.yml` → `cd-rollback` দিয়ে কল হয়)।
 ROLLBACK = ROOT / ".github" / "workflows" / "_cd-rollback.yml"
 # #2199: health routes moved to core/api/routes/ with the other route modules
-HEALTH = ROOT / "core" / "api" / "routes" / "health_routes.py"
+HEALTH = ROOT / "apps" / "core" / "api" / "routes" / "health_routes.py"
 
 
 def _load(path: Path) -> dict:
@@ -202,6 +202,6 @@ def test_rollback_warning_observer_is_readonly_and_cannot_gate_rollback() -> Non
     assert reporter["if"].startswith("always()") and reporter["continue-on-error"] is True
     assert reporter["permissions"] == {"actions": "read", "checks": "read", "contents": "read"}
     assert "environment" not in reporter
-    assert reporter["steps"][-1]["run"] == "python3 scripts/ci/workflow_annotation_summary.py"
+    assert reporter["steps"][-1]["run"] == "python3 ops/ci/workflow_annotation_summary.py"
     assert "warning-summary" not in rollback_jobs["rollback"]["needs"]
     assert "warning-summary" not in rollback_jobs["rollback-resolve-targets"].get("needs", [])

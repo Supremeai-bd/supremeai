@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config_classification_locator import config_dir, repo_root
 
 ROOT = Path(__file__).resolve().parents[2]
-# Shared locator: see scripts/ci/config_classification_locator.py (the guard
+# Shared locator: see ops/ci/config_classification_locator.py (the guard
 # infrastructure moved to core/ during the monorepo flattening).
 CONFIG_DIR = config_dir()
 CLASSIFICATION = CONFIG_DIR / "config_classification.py"

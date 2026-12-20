@@ -17,8 +17,8 @@ from unittest.mock import patch
 import pytest
 from _ctx_loader import load_module as _load
 
-uo = _load("uo_under_test", "gateway/service/url_open.py")
-cc = _load("cc_under_test", "gateway/service/context_compiler.py")
+uo = _load("uo_under_test", "apps/gateway/service/url_open.py")
+cc = _load("cc_under_test", "apps/gateway/service/context_compiler.py")
 
 from core.services.scraper import (
     web_scraper as _ws_module,  # real module for method patching

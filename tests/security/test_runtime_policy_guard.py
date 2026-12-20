@@ -17,7 +17,7 @@ def load(path: Path, name: str):
 
 
 def test_guard_rejects_missing_and_drift(tmp_path):
-    guard = load(ROOT / "scripts/ci/contract_parity_guard.py", "contract_guard_runtime")
+    guard = load(ROOT / "ops/ci/contract_parity_guard.py", "contract_guard_runtime")
     src = tmp_path / "public-mirror/packages/contracts"
     vendor = tmp_path / "core/security/contract_data"
     src.mkdir(parents=True)
@@ -33,12 +33,12 @@ def test_guard_rejects_missing_and_drift(tmp_path):
 
 
 def test_changed_file_selection_covers_both_contract_roots():
-    sys.path.insert(0, str(ROOT / "scripts/ci"))
+    sys.path.insert(0, str(ROOT / "ops/ci"))
     try:
         import run_guards
 
         watch = run_guards._paths_for(
-            ["python", "scripts/ci/contract_parity_guard.py", "--check"]
+            ["python", "ops/ci/contract_parity_guard.py", "--check"]
         )
         for path in (
             "public-mirror/packages/contracts/network-policy.json",

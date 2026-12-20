@@ -19,9 +19,9 @@ Implements the SupremeAI Elastic Pool & Slot Governance Law:
 7. Upon PR merge or close, the branch is deleted, instantly freeing the slot.
 
 Usage:
-    python scripts/agents/acquire_role_slot.py --issue 2275
-    python scripts/agents/acquire_role_slot.py --role coder --dry-run
-    python scripts/agents/acquire_role_slot.py --task "Full architecture audit" --dry-run
+    python ops/agents/acquire_role_slot.py --issue 2275
+    python ops/agents/acquire_role_slot.py --role coder --dry-run
+    python ops/agents/acquire_role_slot.py --task "Full architecture audit" --dry-run
 """
 
 from __future__ import annotations

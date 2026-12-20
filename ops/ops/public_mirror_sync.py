@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 try:
-    from scripts.ci.repo_sync_router import plan_diff_sync  # noqa: F401
+    from ops.ci.repo_sync_router import plan_diff_sync  # noqa: F401
 except ImportError:  # pragma: no cover - direct script execution
     plan_diff_sync = None  # type: ignore[assignment]
 
@@ -186,7 +186,6 @@ def plan(src_root: Path, src_files: set[str], dst_root: Path, dst_files: set[str
     return copies, deletes
 
 
-<<<<<<< HEAD:scripts/ops/public_mirror_sync.py
 # বাংলা (#2536): PR title এখন পুরো `<owner>/<repo>@<sha>` (trusted_sync_identity-এর
 # দাবি) — কিন্তু sync-point শনাক্তকরণ পুরনো bare-repo ফর্মও পড়তে হয় (পুরনো কমিট)।
 # দুই ফর্মই মিলবে, নইলে require_base কোনো base না পেয়ে সব sync রিফিউজ করবে।

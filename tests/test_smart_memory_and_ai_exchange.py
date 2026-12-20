@@ -15,7 +15,7 @@ if str(REPO_ROOT / "gateway") not in sys.path:
 
 from service import context_compiler, user_memory_engine  # noqa: E402
 from service.memory_store import CanonicalMemoryStore  # noqa: E402
-from scripts.ci import ai_knowledge_exchange, ingest_pr_knowledge  # noqa: E402
+from ops.ci import ai_knowledge_exchange, ingest_pr_knowledge  # noqa: E402
 
 
 def test_bilingual_auto_extraction_upsert_update_and_forget(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

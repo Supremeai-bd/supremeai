@@ -17,8 +17,8 @@ try:
     from code_budget_landing import budget_reasons
     from gh_transport import queue_gh
 except ImportError:
-    from scripts.ci.code_budget_landing import budget_reasons
-    from scripts.ci.gh_transport import queue_gh
+    from ops.ci.code_budget_landing import budget_reasons
+    from ops.ci.gh_transport import queue_gh
 
 REPO = "Supremeai-bd/supremeai"
 AUTO_MERGE = "AUTO_MERGE"
@@ -63,7 +63,7 @@ HEAVY_JOBS = {
 #   data    : production ডেটার schema migration
 #   deploy  : production deploy / rollback / backup কনফিগ
 # workflow ফাইল path দেখে নয়, diff-এর বিষয়বস্তু দেখে (workflow_signals)।
-# বাকি সব — docs, tests, scripts/ci, provider core, mcp-control-plane —
+# বাকি সব — docs, tests, ops/ci, provider core, mcp-control-plane —
 # সব required CI সবুজ হলে স্বয়ংক্রিয়ভাবে merge হয়।
 GATE_PATHS = {
     ".github/codeowners",
@@ -72,20 +72,20 @@ GATE_PATHS = {
     ".github/actions/sync-pr-queue/action.yml",  # বাংলা: privileged queue mutation-এর shared execution।
     "config/owner_approvers.json",
     # বাংলা: trusted CI-র package initializer/bootstrap বদলালেও import-কোড বদলায়।
-    "scripts/__init__.py",
-    "scripts/ci/_repo_bootstrap.py",
-    "scripts/ci/ai_auto_approver.py",
+    "ops/__init__.py",
+    "ops/ci/_repo_bootstrap.py",
+    "ops/ci/ai_auto_approver.py",
     # বাংলা (P4): landing-এর code budget রায় (admin hold) — নীতি/মাপার কোড বদলানোও gate authority।
-    "scripts/ci/code_budget_landing.py",
-    "scripts/ci/code_budget_policy.py",
-    "scripts/ci/code_diff_scope.py",
-    "scripts/ci/landing_decision_compose.py",
-    "scripts/ci/gh_transport.py",  # বাংলা: owner/landing ঘাঁটির transport-ও gate authority।
-    "scripts/ci/merge_gate.py",
-    "scripts/ci/owner_approval.py",
-    "scripts/ci/production_release_gate.py",
-    "scripts/ci/security_gate.py",
-    "scripts/ci/tiny_brain_pr_guard.py",
+    "ops/ci/code_budget_landing.py",
+    "ops/ci/code_budget_policy.py",
+    "ops/ci/code_diff_scope.py",
+    "ops/ci/landing_decision_compose.py",
+    "ops/ci/gh_transport.py",  # বাংলা: owner/landing ঘাঁটির transport-ও gate authority।
+    "ops/ci/merge_gate.py",
+    "ops/ci/owner_approval.py",
+    "ops/ci/production_release_gate.py",
+    "ops/ci/security_gate.py",
+    "ops/ci/tiny_brain_pr_guard.py",
 }
 # বাংলা: নিয়ম-তালিকা ফাইল — নতুন নিয়ম/টেস্ট যোগ রুটিন; কিছু মুছলে (দুর্বল করলে) তবেই admin।
 GATE_LIST_PATHS = {".github/constitution/rules.yml", "config/ci/pr-battery.args"}
@@ -102,28 +102,28 @@ SECRET_PATHS = {
     "gateway/service/auth_identity.py",
     "gateway/service/keygen.py",
     "gateway/service/passkey_auth.py",
-    "infrastructure/mcp-control-plane/src/guardian/policy.ts",
+    "infra/mcp-control-plane/src/guardian/policy.ts",
     # বাংলা মন্তব্য: Tower-এর session authentication সিদ্ধান্ত — fail-open হলে
     # anonymous caller admin পায়, তাই মানুষের রিভিউ বাধ্যতামূলক।
-    "infrastructure/mcp-control-plane/src/http_server.ts",
-    "infrastructure/mcp-control-plane/src/lib/session_principal.ts",
-    "scripts/ci/infisical_loader.py",
-    "scripts/runtime/infisical_bootstrap.py",
+    "infra/mcp-control-plane/src/http_server.ts",
+    "infra/mcp-control-plane/src/lib/session_principal.ts",
+    "ops/ci/infisical_loader.py",
+    "ops/runtime/infisical_bootstrap.py",
 }
 SECRET_PREFIXES = (
     "core/security/",
     # বাংলা মন্তব্য: http_server.ts-এর route বডি (/clients, /tenants, /approve, /autonomy/kill …)
     # src/http/-এ সরেছে — সরানো code যেন SECRET_PATHS-এর মানুষের রিভিউ হারিয়ে না ফেলে।
-    "infrastructure/mcp-control-plane/src/http/",
-    "infrastructure/mcp-control-plane/src/policy/",
-    "infrastructure/mcp-control-plane/src/tenancy/",
+    "infra/mcp-control-plane/src/http/",
+    "infra/mcp-control-plane/src/policy/",
+    "infra/mcp-control-plane/src/tenancy/",
 )
 DATA_PREFIXES = (
     "core/alembic_migrations/",
     "core/database/migrations/",
     "core/database/supabase/",
     "core/scripts/migrations/",
-    "infrastructure/supabase/",
+    "infra/supabase/",
     "migrations/",
     "liquibase/",
 )
@@ -133,13 +133,13 @@ DEPLOY_PATHS = {
     "config/service_registry.yaml",
     "core/config/service_topology.yaml",
     "render.yaml",
-    "scripts/ci/plan_render_deploys.py",
-    "scripts/ci/render_canary.py",
-    "scripts/ci/render_deploy_attestation.py",
-    "scripts/ci/render_trigger_deploy.py",
-    "scripts/lib/render_client.py",
+    "ops/ci/plan_render_deploys.py",
+    "ops/ci/render_canary.py",
+    "ops/ci/render_deploy_attestation.py",
+    "ops/ci/render_trigger_deploy.py",
+    "ops/lib/render_client.py",
 }
-DEPLOY_PREFIXES = ("scripts/deploy/", "scripts/ops/deploy/")
+DEPLOY_PREFIXES = ("ops/deploy/", "ops/ops/deploy/")
 
 # বাংলা মন্তব্য (মালিকের নিয়ম, ২০২৬-১২-০৩ — "hack-এর কাজে লাগতে পারে এমন সব পরিবর্তনে admin 10000%"):
 #   agent : (১) agent-এর নিয়ম/নির্দেশনা (AGENTS.md, .agents/, agent config ও prompt),
@@ -156,32 +156,32 @@ AGENT_PATHS = {
     "core/plugins/permission_manager.py",
     "core/tools/headless_agent_registry.py",
     "gateway/services/rbac.py",
-    "infrastructure/mcp-control-plane/src/actions/executor.ts",
-    "infrastructure/mcp-control-plane/src/dynamic/tool.registry.ts",
-    "infrastructure/mcp-control-plane/src/lib/session_admission.ts",
-    "infrastructure/mcp-control-plane/src/lib/webhook_signature.ts",
-    "infrastructure/mcp-control-plane/src/registry/capability.registry.ts",
+    "infra/mcp-control-plane/src/actions/executor.ts",
+    "infra/mcp-control-plane/src/dynamic/tool.registry.ts",
+    "infra/mcp-control-plane/src/lib/session_admission.ts",
+    "infra/mcp-control-plane/src/lib/webhook_signature.ts",
+    "infra/mcp-control-plane/src/registry/capability.registry.ts",
     "mcp.json",
-    "scripts/ci/generate_agents_md.py",  # বাংলা: AGENTS.md-এর generator — নিয়মের লেখা এটাই বানায়
-    "scripts/ci/run_all_guards.py",
-    "scripts/ops/activate_githooks.py",
+    "ops/ci/generate_agents_md.py",  # বাংলা: AGENTS.md-এর generator — নিয়মের লেখা এটাই বানায়
+    "ops/ci/run_all_guards.py",
+    "ops/ops/activate_githooks.py",
 }
 AGENT_PREFIXES = (
     ".agents/", ".claude/", ".codex/", ".cursor/", ".gemini/", ".githooks/", ".kilo/", ".kiro/", ".windsurf/",
     ".github/agents/", ".github/instructions/", ".github/prompts/",
     # বাংলা: agent constitution — rules.yml (AGENTS.md-এর SSOT), exceptions.yml, ও নিয়ম-প্রয়োগের engine।
     ".github/constitution/", ".github/scripts/constitution/",
-    "infrastructure/mcp-control-plane/src/tools/",
-    "scripts/git/",
+    "infra/mcp-control-plane/src/tools/",
+    "ops/git/",
 )
 # বাংলা: যেকোনো ফোল্ডারের agent-নির্দেশনা ফাইল (core/AGENTS.md, vscode/AGENTS.md …)।
 AGENT_RULE_FILENAMES = {"agents.md", "claude.md", "gemini.md", ".cursorrules", ".windsurfrules", ".clinerules"}
 # বাংলা: hook যে স্ক্রিপ্টগুলো চালায় — তালিকা trusted base-এর hook/roster ফাইল থেকেই পড়া হয় (PR নিজে বদলাতে পারে না)।
 HOOK_SOURCE_FILES = (
-    ".githooks/pre-push", "scripts/git/pre-push", ".pre-commit-config.yaml",
-    "scripts/ci/run_all_guards.py",
+    ".githooks/pre-push", "ops/git/pre-push", ".pre-commit-config.yaml",
+    "ops/ci/run_all_guards.py",
 )
-_HOOK_SCRIPT = re.compile(r"(?<![\w./-])((?:\.github/)?(?:scripts|core|gateway|tools)/[A-Za-z0-9_./-]+\.(?:py|sh|mjs|js|ts))\b")
+_HOOK_SCRIPT = re.compile(r"(?<![\w./-])((?:\.github/)?(?:scripts|core|gateway|tools|ops|apps)/[A-Za-z0-9_./-]+\.(?:py|sh|mjs|js|ts))\b")
 _HOOK_SURFACE: frozenset[str] | None = None
 
 
@@ -625,7 +625,7 @@ def load_owner_approvers(path: Path | None = None) -> tuple[set[str], set[str]]:
 
 # বাংলা (ক, ২০২৬-১২-০৩): generator-এর তৈরি ফাইল — main merge-এ এগুলো নিজে থেকেই বদলায় (index regen),
 # তাই approval-এর ছাপে গোনা হয় না; এগুলোর বদলে আবার Approve লাগবে না। admin-path বিচার অপরিবর্তিত।
-GENERATED_PATHS = frozenset({"scripts/ops/_INDEX.md"})
+GENERATED_PATHS = frozenset({"ops/ops/_INDEX.md"})
 GENERATED_PREFIXES = ("docs/generated/",)
 
 
@@ -973,7 +973,7 @@ def evaluate(
                 try:
                     from base_refresh_reuse import decide as reuse_decide
                 except ImportError:
-                    from scripts.ci.base_refresh_reuse import decide as reuse_decide
+                    from ops.ci.base_refresh_reuse import decide as reuse_decide
                 verdict = reuse_decide(repo, pr_number, head_sha, base_sha, api=api)
             except Exception as exc:  # noqa: BLE001 - fail closed: অপ্রমাণিত reuse = reuse_evidence_invalid
                 verdict = {"reuse": False, "reason": f"recheck_failed:{type(exc).__name__}"}

@@ -32,7 +32,7 @@ Fail-closed contract (deterministic, offline, pure stdlib):
 Network I/O stays in the tower / CI adapters — this module is offline and
 deterministic. Pure stdlib.
 
-Run: python3 scripts/ci/hourly_satellite_batcher.py --self-test
+Run: python3 ops/ci/hourly_satellite_batcher.py --self-test
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ _SHA_RE: Final = re.compile(r"^[0-9a-f]{40}$")
 # entries here keep the §3.1 declaration order for readability.
 ROUTING_MATRIX: Final = (
     ("examples/dashboard-preview/", "studio"),
-    ("infrastructure/mcp-control-plane/", "mcp"),
+    ("infra/mcp-control-plane/", "mcp"),
     ("api-schemas/dashboard.", "studio"),
     ("api-schemas/gateway.", "api"),
     ("api-schemas/task-router.", "core"),
@@ -81,7 +81,7 @@ ROUTING_MATRIX: Final = (
     ("core/", "core"),
     ("command/", "command"),
     ("skills/", "skills"),
-    ("vscode/", "vscode"),
+    ("public-mirror/packages/vscode-agent-monitor/", "vscode"),
     ("agents/", "agents"),
     ("runner/", "agents"),
     ("browser/", "browser"),
@@ -91,7 +91,7 @@ ROUTING_MATRIX: Final = (
     ("infra/", "infra"),
     ("docs/archive/", "archive"),
     ("docs/ledger/", "archive"),
-    ("scripts/agents/", None),  # None ⇒ monorepo-designated (always-synced channel)
+    ("ops/agents/", None),  # None ⇒ monorepo-designated (always-synced channel)
     ("docs/", None),
     ("patches/", None),
 )
@@ -436,10 +436,10 @@ def self_test() -> bool:
     assert route_path("infra/terraform.tf") == "infra"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert route_path("docs/archive/2026.md") == "archive"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert route_path("docs/ledger/x.md") == "archive"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
-    assert route_path("infrastructure/mcp-control-plane/src/x.ts") == "mcp"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert route_path("infra/mcp-control-plane/src/x.ts") == "mcp"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert route_path("api-schemas/heartbeat.schema.json") == "mcp"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # monorepo-designated: never a satellite batch
-    assert route_path("scripts/agents/loop.py") == "monorepo"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert route_path("ops/agents/loop.py") == "monorepo"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert route_path("docs/AGENT_LOOP_SPEC.md") == "monorepo"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert route_path("patches/x.patch") == "monorepo"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert route_path("AGENTS.md") == "monorepo"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)

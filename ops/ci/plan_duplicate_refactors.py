@@ -12,7 +12,7 @@ that can be reviewed and executed in small PRs:
   not blind deletion.
 
 Example:
-    python scripts/ci/plan_duplicate_refactors.py \
+    python ops/ci/plan_duplicate_refactors.py \
       --inventory duplication-inventory.json \
       --output duplicate-refactor-plan.md
 """
@@ -73,9 +73,9 @@ def path_score(path: str) -> int:
     score = 0
     if path.startswith(("src/", "core/", "skills/", "browser/", "gateway/", "studio/")):
         score += 30
-    if path.startswith("scripts/ops/"):
+    if path.startswith("ops/ops/"):
         score += 25
-    if path.startswith("scripts/"):
+    if path.startswith("ops/"):
         score += 15
     if "/generated/" in path or path.startswith("generated/"):
         score -= 30

@@ -1,11 +1,11 @@
 """Shared Render API client — DRY Phase 2-C1.
 
 কেন: audit-এ ১৫টি আলাদা hand-rolled Render API client পাওয়া গেছে
-(scripts/deploy/*, scripts/ci/*, backend/services) — প্রতিটায় আলাদাভাবে
+(ops/deploy/*, ops/ci/*, backend/services) — প্রতিটায় আলাদাভাবে
 token lookup + auth header + pagination লেখা; API বদলালে ১৫ জায়গায় ধরতে
 হয়। এই module-টাই এখন একক সত্যের উৎস (SSOT):
 
-    from render_client import RenderClient   # scripts/lib on sys.path
+    from render_client import RenderClient   # ops/lib on sys.path
     client = RenderClient()
     client.list_deploys(limit=5)             # primary service
     client.trigger_deploy(clear_cache="do_not_clear")

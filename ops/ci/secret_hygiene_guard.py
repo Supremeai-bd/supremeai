@@ -7,9 +7,9 @@ Checks:
   - .env.example hygiene: codebase secrets should be documented in .env.example
 
 Usage:
-  python scripts/ci/secret_hygiene_guard.py --check
-  python scripts/ci/secret_hygiene_guard.py --self-test
-  python scripts/ci/secret_hygiene_guard.py --strict   (exit 1 on findings)
+  python ops/ci/secret_hygiene_guard.py --check
+  python ops/ci/secret_hygiene_guard.py --self-test
+  python ops/ci/secret_hygiene_guard.py --strict   (exit 1 on findings)
 """
 import argparse
 import os

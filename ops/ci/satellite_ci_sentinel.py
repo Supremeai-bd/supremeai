@@ -27,11 +27,11 @@ Exit codes (fail-closed family, mirrors the #1814 drift-detector convention):
   2  unable to verify ANY repo (tower unreachable / all rows unknown) — fail-close
 
 Usage:
-  python3 scripts/ci/satellite_ci_sentinel.py               # live sweep (report-only)
-  python3 scripts/ci/satellite_ci_sentinel.py --json        # machine-readable report
-  python3 scripts/ci/satellite_ci_sentinel.py --repo supremeai-core
-  python3 scripts/ci/satellite_ci_sentinel.py --max-age-hours 24
-  python3 scripts/ci/satellite_ci_sentinel.py --self-test   # hermetic, offline
+  python3 ops/ci/satellite_ci_sentinel.py               # live sweep (report-only)
+  python3 ops/ci/satellite_ci_sentinel.py --json        # machine-readable report
+  python3 ops/ci/satellite_ci_sentinel.py --repo supremeai-core
+  python3 ops/ci/satellite_ci_sentinel.py --max-age-hours 24
+  python3 ops/ci/satellite_ci_sentinel.py --self-test   # hermetic, offline
 
 Refs: #2111 (auditor pass, Job 478346) #1814 (exit-code family) #2082
 (routing-not-wiring precedent) #1760 (honest-skip) #1964 (open-repo watchdog
@@ -40,7 +40,7 @@ lineage this sentinel deliberately does NOT duplicate).
 from __future__ import annotations
 
 # Host resolved from config/service_registry.yaml (env wins) — never a literal.
-from repo_paths import svc as _svc  # noqa: E402  (sibling module; scripts/ci is sys.path[0] on direct run)
+from repo_paths import svc as _svc  # noqa: E402  (sibling module; ops/ci is sys.path[0] on direct run)
 
 
 import argparse

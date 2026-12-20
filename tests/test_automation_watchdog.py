@@ -1,4 +1,4 @@
-"""Contract tests for scripts/agents/automation_watchdog.py (pure core + injected I/O).
+"""Contract tests for ops/agents/automation_watchdog.py (pure core + injected I/O).
 
 বাংলা মন্তব্য: signal উৎস লাইভ GitHub API-তে সরানোর পরের চুক্তি —
   * per-heartbeat stale_after_s (নাইটলি schedule ৩৬ ঘণ্টা)
@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from scripts.agents import automation_watchdog as wd
+from ops.agents import automation_watchdog as wd
 
 NOW = 1_800_000_000.0
 H = 3600

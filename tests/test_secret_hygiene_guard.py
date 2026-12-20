@@ -1,7 +1,7 @@
 """secret leakage detector — harness lock.
 
 The guard ships its own self-test; nothing ran it from the pytest suite, so
-`scripts/ci/test_parity_guard.py` counted `scripts/ci/secret_hygiene_guard.py` as untested and the parity
+`ops/ci/test_parity_guard.py` counted `ops/ci/secret_hygiene_guard.py` as untested and the parity
 gate sat permanently red. Running the harness here keeps the guard honest: if
 its fixtures or its parser rot, this fails.
 """
@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = REPO_ROOT / "scripts/ci/secret_hygiene_guard.py"
+SCRIPT = REPO_ROOT / "ops/ci/secret_hygiene_guard.py"
 
 
 def test_secret_hygiene_guard_harness_passes():

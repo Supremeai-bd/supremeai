@@ -6,14 +6,14 @@ Runtime env vars override at deploy time. This script keeps derived hardcoded
 references in sync so a service URL/ID change needs only a registry edit + one run.
 
 Usage:
-    python scripts/ci/sync_deployment_config.py --check     # CI validation (exit 1 on drift)
-    python scripts/ci/sync_deployment_config.py --write     # apply updates
-    python scripts/ci/sync_deployment_config.py --dry-run   # preview
+    python ops/ci/sync_deployment_config.py --check     # CI validation (exit 1 on drift)
+    python ops/ci/sync_deployment_config.py --write     # apply updates
+    python ops/ci/sync_deployment_config.py --dry-run   # preview
 
 Derived targets:
-    - infrastructure/mcp-control-plane/src/lib/env.ts
-    - infrastructure/mcp-control-plane/src/diagnostics/service_manifest.ts
-    - infrastructure/cloudflare-render-keepwarm/worker.js
+    - infra/mcp-control-plane/src/lib/env.ts
+    - infra/mcp-control-plane/src/diagnostics/service_manifest.ts
+    - infra/cloudflare-render-keepwarm/worker.js
     - supremeai-public/src/config/platformEndpoints.ts (if present)
 """
 import os, re, sys, argparse, json
@@ -163,7 +163,7 @@ def main():
     manifest = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "version": "1.0.0",
-        "generated_by": "scripts/ci/sync_deployment_config.py",
+        "generated_by": "ops/ci/sync_deployment_config.py",
         "ssot_public_gateway": "https://supremeai-studio.pages.dev/api",
         "endpoints": {},
         "canonical_env_keys": {},

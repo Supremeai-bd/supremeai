@@ -94,6 +94,9 @@ APPROVED_TOP_LEVEL_DIRS = {
     "core",  # Federation bridge surface for Supremeai-bd/supremeai-core (issue #507)
     "infra",  # Federation bridge surface for Supremeai-bd/supremeai-infrastructure (issue #509)
     "tooling",  # #2297 DEC-1/R6: tracked eval tooling; 0 Layer-1/2 violations
+    "ops",  # #2567: root scripts/ moved to ops/ — same content, new top
+    "apps",  # #2567: core/gateway/browser moved under apps/
+    "public-mirror",  # #2567: vscode/examples mirror content
 }
 
 # Narrow Issue #2420 review: approve only the touched files, not whole sensitive
@@ -101,9 +104,9 @@ APPROVED_TOP_LEVEL_DIRS = {
 APPROVED_EXACT_PATHS = {
     ".patches/public/issue-2420-security-findings.patch",
     "core/adaptive_engine/learning_loop.py",
-    "infrastructure/edge-gateway/src/lib/sharedTypes.ts",
-    "infrastructure/edge-gateway/src/routes/controlPlane.test.ts",
-    "infrastructure/edge-gateway/src/routes/controlPlane.ts",
+    "infra/edge-gateway/src/lib/sharedTypes.ts",
+    "infra/edge-gateway/src/routes/controlPlane.test.ts",
+    "infra/edge-gateway/src/routes/controlPlane.ts",
 }
 
 APPROVED_ROOT_FILES = {
@@ -133,10 +136,22 @@ APPROVED_ROOT_FILES = {
 # depth-2 granularity for dirs that host executable/config material;
 # depth>=3 inherits approval from the depth-2 subtree.
 APPROVED_SUBTREES = {
-    # scripts/: agents/, ops/, ci/ are directory subtrees (ci/ added by #107).
+    # #2567: ops/ carries the old scripts/ tree — every second-level entry
+    # below mirrors what scripts/ used to approve (content unchanged).
+    "ops": {
+        "advanced_analysis", "agents", "audit", "backup", "billing", "ci",
+        "db", "deploy", "dev", "devops", "eval", "git", "governance",
+        "knowledge", "lib", "maintenance", "monitoring", "operations",
+        "ops", "orchestrator", "quality", "runtime", "scout", "security",
+        "supremeai_toolkit", "testenv", "testing", "tooling", "tower",
+        "validate_schemas.py", "__init__.py", "pre_push_hook.py",
+        "pre_push_shared.sh", "setup_git_hooks.py",
+    },
+    "apps": {"core", "gateway", "browser"},
+    # ops/: agents/, ops/, ci/ are directory subtrees (ci/ added by #107).
     # "validate_schemas.py" is a FILE entry — the issue-#45 schema-validation
     # CLI lives at the issue's declared Touching-Files path (top level of
-    # scripts/). Registry entries are second-level path segments; a file is
+    # ops/). Registry entries are second-level path segments; a file is
     # as valid a segment as a directory. Expansion per the process documented
     # in this module's docstring (PR references the governing issue #45).
     "scripts": {
@@ -357,7 +372,7 @@ def surface_violation(rel_posix: str) -> str | None:
     if rel_posix in APPROVED_EXACT_PATHS:
         return None
     # বাংলা: #1145 dependency metadata only; content/secret scan remains mandatory.
-    if rel_posix == "infrastructure/edge-gateway/package.json":
+    if rel_posix == "infra/edge-gateway/package.json":
         return None
     top = rel_posix.split("/", 1)[0]
     if "/" not in rel_posix:
@@ -489,7 +504,7 @@ def _run_scan(repo_root: Path, files: Sequence[str], label: str) -> int:
             "Result: ❌ FAIL — proprietary boundary violations detected (fail-closed)."
         )
         print("Remediation: remove the material, or consciously expand the approved")
-        print("surface registry in scripts/ci/boundary_sanitization_guard.py via a PR.")
+        print("surface registry in ops/ci/boundary_sanitization_guard.py via a PR.")
         return 1
     print(
         "Result: ✅ PASS — public/private boundary intact (only approved public surfaces present)."
@@ -605,7 +620,7 @@ def cmd_self_test() -> int:
         cases = [
             # --- must PASS (calibrated legitimate content) ---
             (
-                "scripts/agents/runner.py",
+                "ops/agents/runner.py",
                 ["import os\n", "def main():\n    return 0\n"],
                 False,
             ),
@@ -615,24 +630,24 @@ def cmd_self_test() -> int:
                 False,
             ),
             (
-                "infrastructure/mcp-control-plane/src/lib/masking.ts",
+                "infra/mcp-control-plane/src/lib/masking.ts",
                 ["// PEM private keys\n", "/-----BEGIN [A-Z ]*PRIVATE KEY-----/,\n"],
                 False,
             ),
             (
-                "infrastructure/mcp-control-plane/render.yaml",
+                "infra/mcp-control-plane/render.yaml",
                 ["      - key: SUPABASE_SERVICE_ROLE_KEY\n"],
                 False,
             ),
             (
-                "infrastructure/mcp-control-plane/src/lib/env.ts",
+                "infra/mcp-control-plane/src/lib/env.ts",
                 ["export const KEY = process.env.SUPABASE_SERVICE_ROLE_KEY\n"],
                 False,
             ),
             (".github/workflows/workflow_ref.yml", [secret_ref], False),
             ("docs/empty_ref.env.example", [empty_ref], False),
             (
-                "infrastructure/LICENSE",
+                "infra/LICENSE",
                 ["Copyright (c) 2026 Supremeai-bd. Proprietary notice.\n"],
                 False,
             ),
@@ -640,27 +655,27 @@ def cmd_self_test() -> int:
             # the CONTENT layer is what fires, not the surface layer) ---
             ("docs/leak_vault.py", [vault_leak], True),
             ("docs/leak_pem.txt", [pem_header, pem_body], True),
-            ("scripts/agents/leak_env.py", [service_role_leak], True),
-            ("scripts/agents/leak_token.ts", [sb_token_leak], True),
-            ("scripts/agents/leak_import.py", [core_import_py], True),
-            ("scripts/agents/leak_import.ts", [core_import_ts], True),
-            ("scripts/agents/leak_dburl.sh", [db_url_leak], True),
+            ("ops/agents/leak_env.py", [service_role_leak], True),
+            ("ops/agents/leak_token.ts", [sb_token_leak], True),
+            ("ops/agents/leak_import.py", [core_import_py], True),
+            ("ops/agents/leak_import.ts", [core_import_ts], True),
+            ("ops/agents/leak_dburl.sh", [db_url_leak], True),
             ("docs/leak_prompt.md", [prompt_fence], True),
             # --- path/surface layer ---
             (".env", ["DB_PASS=hunter2\n"], True),
             ("vault/keys.txt", ["hvs.abc\n"], True),
             ("unknown_surface/newfile.py", ["x = 1\n"], True),
-            ("scripts/notapproved/tool.py", ["x = 1\n"], True),
+            ("ops/notapproved/tool.py", ["x = 1\n"], True),
             (
-                "infrastructure/notapproved/tool.py",
+                "infra/notapproved/tool.py",
                 ["x = 1\n"],
                 True,
             ),  # FILE entry must not over-allow the whole subtree
         ]
         for rel, lines, expect in cases:
             _self_test_case(root, rel, lines, expect)
-        approved_path = "infrastructure/edge-gateway/src/routes/controlPlane.ts"
-        unapproved_sibling = "infrastructure/edge-gateway/src/routes/unreviewed.ts"
+        approved_path = "infra/edge-gateway/src/routes/controlPlane.ts"
+        unapproved_sibling = "infra/edge-gateway/src/routes/unreviewed.ts"
         if surface_violation(approved_path) or not surface_violation(unapproved_sibling):
             raise AssertionError("exact-file approval must not widen to sibling paths")
         print(

@@ -1,5 +1,5 @@
 """launch_package_guard (#1748): every package our configs *launch* must be a
-real, verified package in scripts/ci/launch_packages.json — no phantom names
+real, verified package in ops/ci/launch_packages.json — no phantom names
 (supply-chain slopsquatting surface)."""
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from scripts.ci import launch_package_guard as guard
+from ops.ci import launch_package_guard as guard
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -42,7 +42,7 @@ def test_self_test_passes() -> None:
 
 def test_real_repo_check_passes() -> None:
     proc = subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "ci" / "launch_package_guard.py"), "--check"],
+        [sys.executable, str(ROOT / "ops" / "ci" / "launch_package_guard.py"), "--check"],
         cwd=str(ROOT),
         capture_output=True,
         text=True,

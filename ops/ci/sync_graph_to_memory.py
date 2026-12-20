@@ -394,7 +394,7 @@ def analyze_blast_radius(
     for tf in targets:
         if tf.startswith("core/") and not _is_test_path(tf):
             for out_f in sorted(file_out.get(tf, ())):
-                if out_f.startswith(("gateway/", "studio/", "scripts/")):
+                if out_f.startswith(("gateway/", "studio/", "ops/")):
                     layer_violations.append(f"{tf} -> {out_f}")
 
     # Circular dependency check touching target_files
@@ -432,7 +432,7 @@ def audit_graph_health(graph: dict[str, Any], root: Path = ROOT) -> dict[str, An
     for src in sorted(all_files):
         if src.startswith("core/") and not _is_test_path(src):
             for tgt in sorted(file_out.get(src, ())):
-                if tgt.startswith(("gateway/", "studio/", "scripts/")):
+                if tgt.startswith(("gateway/", "studio/", "ops/")):
                     layer_violations.append(f"{src} -> {tgt}")
 
     cycles = _find_import_sccs(imp_out)

@@ -1,4 +1,4 @@
-# scripts/ci/check_gateway_context.py
+# ops/ci/check_gateway_context.py
 """M03 — serving route-এ বাধ্যতামূলক InferenceContext গেট।
 
 বাংলা মন্তব্য: নীতি — core/api/routes/-এ LLMGateway-এর inference-কল

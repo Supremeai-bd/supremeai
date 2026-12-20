@@ -5,7 +5,7 @@ MCP Tower-এর client registry (Upstash) লাইভ authorization store থ�
 টেবিল credential-bound slot রেকর্ডগুলোর DB-side mirror — dashboard ও
 forensics-এর জন্য (provision → approve → suspend/rotate lifecycle সহ)।
 
-মিরর source: tower `slot.list` tool via scripts/operations/tower_db_bridge.py
+মিরর source: tower `slot.list` tool via ops/operations/tower_db_bridge.py
 sync-slots (operational_truth_db.py-র client_slots DDL-এর সাথে 1:1 মিল)।
 
 Revision ID: slot_arch_0001

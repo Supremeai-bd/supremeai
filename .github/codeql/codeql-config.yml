@@ -21,21 +21,21 @@ paths-ignore:
   - "backend/tests/**"
   - "backend/core/testing/**"
   - "tests/**"
-  - "scripts/testenv/**"
-  - "scripts/testing/**"
+  - "ops/testenv/**"
+  - "ops/testing/**"
   - "tools/vscode-extension/test/**"
   - "apps/mobile/test/**"
   # বাংলা (#1468): উপরের root-স্তরের test path-এর মতোই nested test ডিরেক্টরি
   # (core/tests, gateway/tests, core/tools/*/tests, browser/tests ...) — ~159k LOC,
   # Python scan scope-এর ~23%, আর PR critical path-এর সবচেয়ে বড় অংশ (python analyze)।
   # ইচ্ছাকৃতভাবে শুধু ডিরেক্টরি-ভিত্তিক: নামভিত্তিক `test_*.py`/`*_test.py` বাদ নয়, কারণ
-  # scripts/deploy/disaster_recovery_test.py production tool।
+  # ops/deploy/disaster_recovery_test.py production tool।
   # (test_coverage_gap_mapper.py ছিল অন্য উদাহরণ — কখনো wiring ছাড়া মৃত ছিল, হার্ড-কাট হয়েছে।)
   - "**/tests/**"
   - "**/test/**"
   - "**/conftest.py"
   - "**/*.generated.*"
-  # বাংলা: public-mirror/ = supremeai-public-এর হুবহু মিরর (scripts/ops/public_mirror_sync.py)।
+  # বাংলা: public-mirror/ = supremeai-public-এর হুবহু মিরর (ops/ops/public_mirror_sync.py)।
   # সেই রিপো নিজের pipeline-এ একই CodeQL "Analyze (javascript-typescript)" চালায় — তাই এখানে
   # দ্বিতীয়বার scan শুধু duplicate। তাছাড়া এখানে পাওয়া alert এখানে ঠিক করাও যায় না: পরের
   # sync সেটা মুছে দেয়। ফিক্স হবে supremeai-public-এ। অন্য guard-গুলোও এই path বাদ দেয়
@@ -47,7 +47,7 @@ paths-ignore:
   # প্রোডাকশন কোড নেই। ওই ফাংশনে `codeql[...]` সাপ্রেশন আছে; কিন্তু SARIF কনফিগ
   # honour না করলে যেন আবার লাল না হয়, তাই scan scope থেকেও বাদ। গার্ড নিজে
   # `--self-test`-এ ২১/২১ fixture assertion চালায়, তাই এই বাদ দেওয়া নিরাপদ।
-  - "scripts/ci/boundary_sanitization_guard.py"
+  - "ops/ci/boundary_sanitization_guard.py"
   # বাংলা (২০২৬-১২-১৩, #2256): gateway/service/admin_auth.py — CodeQL-এর
   # py/clear-text-storage-sensitive-data এই ফাইলের ঠিক ৩টা pre-existing sink-এ
   # (set_cookie ×৩: trusted-browser সেশন cookie, httponly+secure) "finding" দেয়।

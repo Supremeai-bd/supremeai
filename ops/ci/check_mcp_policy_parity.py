@@ -14,7 +14,7 @@ schema থেকে generated — এই gate প্রমাণ করে য�
      TOOL_PROVIDER_ACTION হুবহু অভিন্ন? (নতুন টুল এক পাশেই যোগ হলে fail)
 
 Usage:
-    python3 scripts/ci/check_mcp_policy_parity.py [--json report.json]
+    python3 ops/ci/check_mcp_policy_parity.py [--json report.json]
 
 Exit codes: 0 = parity OK · 1 = drift detected · 2 = harness failure
 """
@@ -29,7 +29,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 GENERATOR = REPO_ROOT / "scripts" / "ci" / "generate_mcp_policy.py"
-TOWER_DIR = REPO_ROOT / "infrastructure" / "mcp-control-plane"
+TOWER_DIR = REPO_ROOT / "infra" / "mcp-control-plane"
 TOWER_DUMP = TOWER_DIR / "policy_parity_dump.ts"
 BACKEND_ROOT = REPO_ROOT / "backend"
 

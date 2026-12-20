@@ -5,14 +5,14 @@ WHY THIS EXISTS (the "don't update manually" problem, solved at the meta
 level): individual guards drift when their inventories rot.  This engine
 audits the auditors -- it derives, at runtime, from the live tree:
 
-  1. ORPHAN SCRIPTS  -- scripts/*.py nothing references (imports, workflows,
+  1. ORPHAN SCRIPTS  -- ops/*.py nothing references (imports, workflows,
      Makefile, docs, other scripts, tests).  Candidates for removal.
-  2. STALE PATH INVENTORIES -- literal repo-relative paths inside scripts/
+  2. STALE PATH INVENTORIES -- literal repo-relative paths inside ops/
      that no longer exist on disk.  The rot that makes hardcoded guards
      validate phantom inventories.
   3. UNTESTED SCRIPTS -- executable scripts (guards, probes, runners) with
      no test module importing or naming them.  Coverage-gap candidates.
-  4. ORPHAN TESTS -- test files whose target module (`scripts/...` or
+  4. ORPHAN TESTS -- test files whose target module (`ops/...` or
      `core/...` import) no longer exists.  Dead weight in the suite.
 
 Everything is discovered by walking the tree and parsing references with
@@ -20,18 +20,18 @@ regex over a prebuilt reference corpus -- no hardcoded inventories here, by
 design: the engine adapts automatically as files are added, renamed, or
 deleted, so its own output never goes stale.
 
-DESIGN RULES (same contract as scripts/lib/auto_discovery.py):
+DESIGN RULES (same contract as ops/lib/auto_discovery.py):
   - stdlib only;
   - discovery functions return data, never raise on individual bad files;
   - every finding carries a confidence (high/medium) and a reason so a
     human (or an agent) can act without re-deriving the analysis.
 
 USAGE:
-    python scripts/lib/codebase_introspect.py                # human summary
-    python scripts/lib/codebase_introspect.py --json         # machine JSON
-    python scripts/lib/codebase_introspect.py --check        # CI gate mode
+    python ops/lib/codebase_introspect.py                # human summary
+    python ops/lib/codebase_introspect.py --json         # machine JSON
+    python ops/lib/codebase_introspect.py --check        # CI gate mode
         (fails only on HIGH-confidence orphans; stale paths are reported)
-    python scripts/lib/codebase_introspect.py --section orphans
+    python ops/lib/codebase_introspect.py --section orphans
 """
 
 from __future__ import annotations
@@ -82,7 +82,7 @@ __all__ = [
 
 @dataclass
 class IntrospectionReport:
-    """Full self-adapting audit of scripts/ and tests/ health."""
+    """Full self-adapting audit of ops/ and tests/ health."""
 
     generated_at: float = field(default_factory=time.time)
     repo_root: str = ""
@@ -116,7 +116,7 @@ class IntrospectionReport:
 # --------------------------------------------------------------------------- #
 
 def _candidate_reference_files(root: Path) -> List[Path]:
-    """All tracked text files that could reference scripts/tests (dynamic)."""
+    """All tracked text files that could reference ops/tests (dynamic)."""
     out: List[Path] = []
     out.extend(discover_py_files(base=root, root=root))
     # বাংলা: আগে `except Exception: pass` — import ভাঙলে corpus নিঃশব্দে ছোট হয়ে ভুয়া orphan দেখাত।
@@ -137,7 +137,7 @@ def _build_reference_index(files: List[Path]) -> Dict[str, Set[str]]:
     """Map repo-relative referenced-path-basename -> set of referencing files.
 
     We index every path-like token found in every file.  Two granularities:
-    full relative paths (``scripts/ci/foo.py``) and basenames (``foo.py``)
+    full relative paths (``ops/ci/foo.py``) and basenames (``foo.py``)
     so renames within the same dir still count as referenced.
     """
     full: Set[str] = set()
@@ -241,7 +241,7 @@ def _print_human(rep: IntrospectionReport) -> None:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    ap = argparse.ArgumentParser(description="Self-adapting scripts/tests audit")
+    ap = argparse.ArgumentParser(description="Self-adapting ops/tests audit")
     ap.add_argument("--json", action="store_true", help="emit machine JSON")
     ap.add_argument("--check", action="store_true",
                     help="CI gate: exit 1 on high-confidence orphan_test or stale_path")

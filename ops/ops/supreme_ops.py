@@ -1,19 +1,19 @@
 """
-scripts/supreme_ops.py
+ops/supreme_ops.py
 ======================
 Unified SupremeAI Operations & Pipeline CLI Dispatcher.
 Consolidates dozens of scattered one-off maintenance scripts into a single,
 self-healing operational entry point.
 
 Usage:
-    python scripts/supreme_ops.py audit
-    python scripts/supreme_ops.py knowledge [--inject] [--verify]
-    python scripts/supreme_ops.py health
-    python scripts/supreme_ops.py sync-env
-    python scripts/supreme_ops.py clean
-    python scripts/supreme_ops.py recipe <recipe_id>
-    python scripts/ops/supreme_ops.py cookies status   # == ghost_tower/3_check_cookies_status.bat
-    python scripts/ops/supreme_ops.py cookies sync     # == ghost_tower/4_sync_cookies_to_infisical.bat
+    python ops/supreme_ops.py audit
+    python ops/supreme_ops.py knowledge [--inject] [--verify]
+    python ops/supreme_ops.py health
+    python ops/supreme_ops.py sync-env
+    python ops/supreme_ops.py clean
+    python ops/supreme_ops.py recipe <recipe_id>
+    python ops/ops/supreme_ops.py cookies status   # == ghost_tower/3_check_cookies_status.bat
+    python ops/ops/supreme_ops.py cookies sync     # == ghost_tower/4_sync_cookies_to_infisical.bat
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ import subprocess  # nosec B404 - subprocess import for static list-argv tool in
 import sys
 
 # Add project root and backend to sys.path
-# scripts/ops/supreme_ops.py -> repo root is two levels up (the file moved from scripts/).
+# ops/ops/supreme_ops.py -> repo root is two levels up (the file moved from ops/).
 __import__("sys").path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1])); from lib.smart_common import ROOT as PROJECT_ROOT  # noqa: E402,E702 - smart_common বুটস্ট্র্যাপ
 sys.path.insert(0, str(PROJECT_ROOT / "backend"))
 

@@ -1,6 +1,6 @@
 """CF account emails come from vault/env only — never a hardcoded personal address.
 
-scripts/security/repair_and_federate_cloudflare.py used to fall back to five personal
+ops/security/repair_and_federate_cloudflare.py used to fall back to five personal
 mailbox addresses (os.getenv(NAME, "<address>")) and printed them in its run log.
 """
 
@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "security" / "repair_and_federate_cloudflare.py"
+SCRIPT = ROOT / "ops" / "security" / "repair_and_federate_cloudflare.py"
 EMAIL_VARS = [f"CLOUDFLARE_{p}EMAIL" for p in ("", "SECONDARY_", "TERTIARY_", "QUATERNARY_", "QUINARY_")]
 
 

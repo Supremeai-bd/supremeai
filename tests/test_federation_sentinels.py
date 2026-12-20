@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Offline unit tests for the #1689 sentinel verification layer in
-scripts/ci/federation_satellite_sync.py.
+ops/ci/federation_satellite_sync.py.
 
 The GitHub fetch (_fetch_remote_bytes) is monkeypatched - no network access is
 required. Run:  python -m unittest tests.test_federation_sentinels -v
@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
 import federation_satellite_sync as sync
 
@@ -31,7 +31,7 @@ class SentinelPairLoading(unittest.TestCase):
     def test_manifest_pairs_override_defaults(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            man = root / "scripts" / "ci" / "satellite_sentinels.json"
+            man = root / "ops" / "ci" / "satellite_sentinels.json"
             man.parent.mkdir(parents=True)
             man.write_text(
                 json.dumps(
@@ -50,7 +50,7 @@ class SentinelPairLoading(unittest.TestCase):
     def test_corrupt_manifest_falls_back_to_defaults(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            man = root / "scripts" / "ci" / "satellite_sentinels.json"
+            man = root / "ops" / "ci" / "satellite_sentinels.json"
             man.parent.mkdir(parents=True)
             man.write_text("{not valid json", encoding="utf-8")
             pairs = sync.load_sentinel_pairs(root)
@@ -80,7 +80,7 @@ class SentinelPairLoading(unittest.TestCase):
 class SentinelVerification(unittest.TestCase):
     @staticmethod
     def _write_manifest(root: Path, pairs: list[dict]) -> None:
-        man = root / "scripts" / "ci" / "satellite_sentinels.json"
+        man = root / "ops" / "ci" / "satellite_sentinels.json"
         man.parent.mkdir(parents=True, exist_ok=True)
         man.write_text(json.dumps({"pairs": pairs}), encoding="utf-8")
 

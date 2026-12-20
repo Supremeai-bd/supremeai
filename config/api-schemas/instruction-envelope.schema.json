@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://supremeai.ai/schemas/instruction-envelope.schema.json",
   "title": "SupremeAI 5-Section Deterministic Instruction Envelope",
-  "description": "Canonical instruction envelope handed to an AI coding agent for a single task. Deterministic: two renders of the same task must produce byte-identical envelopes. The five sections map 1:1 onto the task-delivery pipeline: (1) role contract and operating constraints, (2) task objective and scope boundary, (3) governing rules and policies, (4) the 3-tier verification contract (reflection check, boot smoke test, test suite; evidence tiers SSOT'd in docs/AGENT_LOOP_SPEC.md section 4), and (5) the universal PR submission template. Closed vocabularies (roles, task types, groups, priorities) mirror scripts/agents/continuous_agent_loop.py and docs/AGENT_LOOP_SPEC.md sections 2-3 so an envelope can never drift from the dispatch registry. See issue #30.",
+  "description": "Canonical instruction envelope handed to an AI coding agent for a single task. Deterministic: two renders of the same task must produce byte-identical envelopes. The five sections map 1:1 onto the task-delivery pipeline: (1) role contract and operating constraints, (2) task objective and scope boundary, (3) governing rules and policies, (4) the 3-tier verification contract (reflection check, boot smoke test, test suite; evidence tiers SSOT'd in docs/AGENT_LOOP_SPEC.md section 4), and (5) the universal PR submission template. Closed vocabularies (roles, task types, groups, priorities) mirror ops/agents/continuous_agent_loop.py and docs/AGENT_LOOP_SPEC.md sections 2-3 so an envelope can never drift from the dispatch registry. See issue #30.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -75,7 +75,7 @@
         },
         "task_type": {
           "enum": ["AUDIT", "PLAN", "IMPLEMENT", "FIX_CI", "REVIEW", "SECURITY_AUDIT", "DISCOVERY", "MERGE", "ADMIN_DECISION"],
-          "description": "VALID_TASK_TYPES from scripts/agents/continuous_agent_loop.py — agents cannot invent task types."
+          "description": "VALID_TASK_TYPES from ops/agents/continuous_agent_loop.py — agents cannot invent task types."
         },
         "group": {
           "enum": ["agent-orchestration", "mcp-tower", "core-engine", "schemas-contracts", "infra-ops"],
@@ -182,7 +182,7 @@
       "properties": {
         "contract_version": {
           "const": "agent-loop-contract/1",
-          "description": "CONTRACT_VERSION parity tag shared with scripts/agents/continuous_agent_loop.py (docs/AGENT_LOOP_SPEC.md section 4b)."
+          "description": "CONTRACT_VERSION parity tag shared with ops/agents/continuous_agent_loop.py (docs/AGENT_LOOP_SPEC.md section 4b)."
         },
         "tiers": {
           "type": "array",

@@ -2,8 +2,8 @@
 
 import pytest
 
-from scripts.agents.automation_watchdog import evaluate
-from scripts.agents.credential_manager import (
+from ops.agents.automation_watchdog import evaluate
+from ops.agents.credential_manager import (
     FORBIDDEN_ENV_KEYS,
     CredentialError,
     build_scoped_env,

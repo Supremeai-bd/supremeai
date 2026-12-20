@@ -12,7 +12,7 @@
     "canonical": "ADMIN_ENDPOINT_TOKEN",
     "file_count": 1,
     "files": [
-      "scripts/ci/tenant_negative_battery.py"
+      "ops/ci/tenant_negative_battery.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -83,7 +83,7 @@
     "canonical": "BACKEND_METRICS_TOKEN",
     "file_count": 1,
     "files": [
-      "infrastructure/monitoring/prometheus/secrets/README.md"
+      "infra/monitoring/prometheus/secrets/README.md"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -130,7 +130,7 @@
     "canonical": "BRIDGE_DISPATCH_TOKEN",
     "file_count": 1,
     "files": [
-      "scripts/ci/mcp_access_policy_guard.py"
+      "ops/ci/mcp_access_policy_guard.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -141,7 +141,7 @@
     "canonical": "BRIDGE_INTAKE_TOKEN",
     "file_count": 1,
     "files": [
-      "scripts/ci/boundary_sanitization_guard.py"
+      "ops/ci/boundary_sanitization_guard.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -152,7 +152,7 @@
     "canonical": "BRIDGE_PUSH_TOKEN",
     "file_count": 2,
     "files": [
-      "scripts/ci/federation_satellite_sync.py",
+      "ops/ci/federation_satellite_sync.py",
       "tests/test_federation_satellite_sync.py"
     ],
     "in_vault": true,
@@ -284,7 +284,7 @@
     "canonical": "CLIENT_TOKEN",
     "file_count": 1,
     "files": [
-      "infrastructure/mcp-control-plane/PROVIDER_NEUTRAL_CONNECTIONS.md"
+      "infra/mcp-control-plane/PROVIDER_NEUTRAL_CONNECTIONS.md"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -344,7 +344,7 @@
     "files": [
       ".env.example",
       "core/configuration/config_classification.py",
-      "infrastructure/mcp-control-plane/src/registry/account.registry.ts"
+      "infra/mcp-control-plane/src/registry/account.registry.ts"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -357,7 +357,7 @@
     "files": [
       ".env.example",
       "core/configuration/config_classification.py",
-      "infrastructure/mcp-control-plane/src/registry/account.registry.ts"
+      "infra/mcp-control-plane/src/registry/account.registry.ts"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -370,7 +370,7 @@
     "files": [
       ".env.example",
       "core/configuration/config_classification.py",
-      "infrastructure/mcp-control-plane/src/registry/account.registry.ts"
+      "infra/mcp-control-plane/src/registry/account.registry.ts"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -383,7 +383,7 @@
     "files": [
       ".env.example",
       "core/configuration/config_classification.py",
-      "infrastructure/mcp-control-plane/src/registry/account.registry.ts"
+      "infra/mcp-control-plane/src/registry/account.registry.ts"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -396,7 +396,7 @@
     "files": [
       ".env.example",
       "core/configuration/config_classification.py",
-      "infrastructure/mcp-control-plane/src/registry/account.registry.ts"
+      "infra/mcp-control-plane/src/registry/account.registry.ts"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -407,7 +407,7 @@
     "canonical": "CLOUDFLARE_WEBHOOK_SECRET",
     "file_count": 1,
     "files": [
-      "infrastructure/mcp-control-plane/src/lib/env.ts"
+      "infra/mcp-control-plane/src/lib/env.ts"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -468,7 +468,7 @@
     "file_count": 2,
     "files": [
       "docs/runbooks/tenant_dogfood_runbook.md",
-      "scripts/ci/tenant_negative_battery.py"
+      "ops/ci/tenant_negative_battery.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -626,7 +626,7 @@
     "canonical": "FATAL_SECRET",
     "file_count": 1,
     "files": [
-      "scripts/ci/rejected_wo_rescue.py"
+      "ops/ci/rejected_wo_rescue.py"
     ],
     "in_vault": false,
     "is_alias": false,
@@ -704,8 +704,8 @@
     "canonical": "GH_FALLBACK_TOKEN",
     "file_count": 2,
     "files": [
-      "scripts/ci/ai_pr_evaluator.py",
-      "scripts/ci/merge_gate.py"
+      "ops/ci/ai_pr_evaluator.py",
+      "ops/ci/merge_gate.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -729,8 +729,8 @@
     "file_count": 3,
     "files": [
       "core/configuration/config_classification.py",
-      "infrastructure/mcp-control-plane/src/adapters/github/external.ts",
-      "infrastructure/mcp-control-plane/src/lib/env.ts"
+      "infra/mcp-control-plane/src/adapters/github/external.ts",
+      "infra/mcp-control-plane/src/lib/env.ts"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -742,7 +742,7 @@
     "file_count": 2,
     "files": [
       ".env.example",
-      "infrastructure/mcp-control-plane/src/adapters/github/app_token.ts"
+      "infra/mcp-control-plane/src/adapters/github/app_token.ts"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -777,7 +777,7 @@
     "file_count": 2,
     "files": [
       ".env.example",
-      "infrastructure/mcp-control-plane/src/tools/system.tools.ts"
+      "infra/mcp-control-plane/src/tools/system.tools.ts"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -789,7 +789,7 @@
     "file_count": 2,
     "files": [
       ".env.example",
-      "scripts/ci/deploy_preflight_guard.py"
+      "ops/ci/deploy_preflight_guard.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -823,7 +823,7 @@
     "file_count": 2,
     "files": [
       ".env.example",
-      "infrastructure/mcp-control-plane/src/adapters/github/index.ts"
+      "infra/mcp-control-plane/src/adapters/github/index.ts"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -877,7 +877,7 @@
     "file_count": 3,
     "files": [
       "core/mcp_runtime/mcp_allowlist.py",
-      "infrastructure/mcp-control-plane/mcp_config.remote.json",
+      "infra/mcp-control-plane/mcp_config.remote.json",
       "mcp.json"
     ],
     "in_vault": true,
@@ -1012,7 +1012,7 @@
     "canonical": "GRAPHIPHY_API_KEY",
     "file_count": 1,
     "files": [
-      "infrastructure/mcp-control-plane/src/tools/graphify.tools.ts"
+      "infra/mcp-control-plane/src/tools/graphify.tools.ts"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -1023,7 +1023,7 @@
     "canonical": "GRAPIPHY_API_KEY",
     "file_count": 1,
     "files": [
-      "infrastructure/mcp-control-plane/src/tools/graphify.tools.ts"
+      "infra/mcp-control-plane/src/tools/graphify.tools.ts"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -1222,7 +1222,7 @@
     "canonical": "JWT_TOKEN",
     "file_count": 1,
     "files": [
-      "scripts/ci/master_secret_shield.py"
+      "ops/ci/master_secret_shield.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -1363,7 +1363,7 @@
     "canonical": "MCP_TOWER_ADMIN_TOKEN",
     "file_count": 1,
     "files": [
-      "scripts/ci/boundary_sanitization_guard.py"
+      "ops/ci/boundary_sanitization_guard.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -1474,7 +1474,7 @@
     "canonical": "MODE_FATAL_SECRET",
     "file_count": 1,
     "files": [
-      "scripts/ci/rejected_wo_rescue.py"
+      "ops/ci/rejected_wo_rescue.py"
     ],
     "in_vault": false,
     "is_alias": false,
@@ -1687,7 +1687,7 @@
     "canonical": "PII_TOKEN",
     "file_count": 1,
     "files": [
-      "scripts/ci/pii_redaction_gap_probe.py"
+      "ops/ci/pii_redaction_gap_probe.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -1943,8 +1943,8 @@
     "canonical": "RENDER_API_KEY",
     "file_count": 2,
     "files": [
-      "infrastructure/mcp-control-plane/src/lib/env.ts",
-      "infrastructure/mcp-control-plane/src/registry/account.registry.ts"
+      "infra/mcp-control-plane/src/lib/env.ts",
+      "infra/mcp-control-plane/src/registry/account.registry.ts"
     ],
     "in_vault": false,
     "is_alias": true,
@@ -1955,8 +1955,8 @@
     "canonical": "RENDER_API_KEY",
     "file_count": 2,
     "files": [
-      "infrastructure/mcp-control-plane/src/lib/env.ts",
-      "infrastructure/mcp-control-plane/src/registry/account.registry.ts"
+      "infra/mcp-control-plane/src/lib/env.ts",
+      "infra/mcp-control-plane/src/registry/account.registry.ts"
     ],
     "in_vault": false,
     "is_alias": true,
@@ -1979,7 +1979,7 @@
     "file_count": 2,
     "files": [
       ".github/workflows/unified-pipeline.yml",
-      "scripts/ci/render_deploy_attestation.py"
+      "ops/ci/render_deploy_attestation.py"
     ],
     "in_vault": false,
     "is_alias": true,
@@ -2013,7 +2013,7 @@
     "file_count": 2,
     "files": [
       ".github/workflows/unified-pipeline.yml",
-      "scripts/ci/plan_render_deploys.py"
+      "ops/ci/plan_render_deploys.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2024,7 +2024,7 @@
     "canonical": "RENDER_API_SERVICE_ID",
     "file_count": 1,
     "files": [
-      "infrastructure/mcp-control-plane/src/lib/env.ts"
+      "infra/mcp-control-plane/src/lib/env.ts"
     ],
     "in_vault": true,
     "is_alias": true,
@@ -2047,7 +2047,7 @@
     "file_count": 2,
     "files": [
       ".env.example",
-      "scripts/security/generate_secrets.py"
+      "ops/security/generate_secrets.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2059,7 +2059,7 @@
     "file_count": 2,
     "files": [
       ".github/workflows/unified-pipeline.yml",
-      "scripts/ci/plan_render_deploys.py"
+      "ops/ci/plan_render_deploys.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2070,7 +2070,7 @@
     "canonical": "RENDER_BRAIN_SERVICE_ID",
     "file_count": 1,
     "files": [
-      "infrastructure/mcp-control-plane/src/lib/env.ts"
+      "infra/mcp-control-plane/src/lib/env.ts"
     ],
     "in_vault": true,
     "is_alias": true,
@@ -2081,7 +2081,7 @@
     "canonical": "RENDER_BROWSER_SERVICE_ID",
     "file_count": 1,
     "files": [
-      "scripts/ci/plan_render_deploys.py"
+      "ops/ci/plan_render_deploys.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2104,7 +2104,7 @@
     "file_count": 2,
     "files": [
       ".github/workflows/unified-pipeline.yml",
-      "infrastructure/mcp-control-plane/src/lib/env.ts"
+      "infra/mcp-control-plane/src/lib/env.ts"
     ],
     "in_vault": true,
     "is_alias": true,
@@ -2116,7 +2116,7 @@
     "file_count": 2,
     "files": [
       ".github/workflows/unified-pipeline.yml",
-      "scripts/ci/plan_render_deploys.py"
+      "ops/ci/plan_render_deploys.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2127,7 +2127,7 @@
     "canonical": "RENDER_IMAGE_SERVICE_ID",
     "file_count": 1,
     "files": [
-      "scripts/agents/rules_breaker.py"
+      "ops/agents/rules_breaker.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2139,7 +2139,7 @@
     "file_count": 2,
     "files": [
       ".github/workflows/unified-pipeline.yml",
-      "scripts/ci/plan_render_deploys.py"
+      "ops/ci/plan_render_deploys.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2188,7 +2188,7 @@
     "file_count": 2,
     "files": [
       ".github/workflows/unified-pipeline.yml",
-      "scripts/ci/plan_render_deploys.py"
+      "ops/ci/plan_render_deploys.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2246,7 +2246,7 @@
     "file_count": 2,
     "files": [
       ".github/workflows/unified-pipeline.yml",
-      "scripts/ci/plan_render_deploys.py"
+      "ops/ci/plan_render_deploys.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2330,7 +2330,7 @@
     "file_count": 2,
     "files": [
       "core/configuration/config_classification.py",
-      "scripts/ops/security/auto_vulnerability_scanner.py"
+      "ops/ops/security/auto_vulnerability_scanner.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2352,8 +2352,8 @@
     "canonical": "SAT_SYNC_PAT",
     "file_count": 2,
     "files": [
-      "scripts/ci/federation_satellite_sync.py",
-      "scripts/ci/satellite_parity_gate.py"
+      "ops/ci/federation_satellite_sync.py",
+      "ops/ci/satellite_parity_gate.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2419,7 +2419,7 @@
     "canonical": "SLACK_TOKEN",
     "file_count": 1,
     "files": [
-      "scripts/ci/master_secret_shield.py"
+      "ops/ci/master_secret_shield.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2634,7 +2634,7 @@
     "canonical": "SUPREMEAI_BACKEND_SERVICE_TOKEN",
     "file_count": 1,
     "files": [
-      "infrastructure/mcp-control-plane/src/lib/env.ts"
+      "infra/mcp-control-plane/src/lib/env.ts"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2645,7 +2645,7 @@
     "canonical": "SUPREMEAI_CORE_TOKEN",
     "file_count": 1,
     "files": [
-      "scripts/ci/boundary_sanitization_guard.py"
+      "ops/ci/boundary_sanitization_guard.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -3013,7 +3013,7 @@
     "file_count": 2,
     "files": [
       ".env.example",
-      "infrastructure/mcp-control-plane/src/lib/redis_chain.ts"
+      "infra/mcp-control-plane/src/lib/redis_chain.ts"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -3025,7 +3025,7 @@
     "file_count": 2,
     "files": [
       ".env.example",
-      "infrastructure/mcp-control-plane/src/lib/redis_chain.ts"
+      "infra/mcp-control-plane/src/lib/redis_chain.ts"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -3049,7 +3049,7 @@
     "file_count": 2,
     "files": [
       ".env.example",
-      "infrastructure/mcp-control-plane/src/lib/redis_chain.ts"
+      "infra/mcp-control-plane/src/lib/redis_chain.ts"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -3061,7 +3061,7 @@
     "file_count": 2,
     "files": [
       ".env.example",
-      "infrastructure/mcp-control-plane/src/lib/redis_chain.ts"
+      "infra/mcp-control-plane/src/lib/redis_chain.ts"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -3161,7 +3161,7 @@
     "canonical": "VAULT_SECRET",
     "file_count": 1,
     "files": [
-      "scripts/ci/boundary_sanitization_guard.py"
+      "ops/ci/boundary_sanitization_guard.py"
     ],
     "in_vault": false,
     "is_alias": false,
@@ -3172,7 +3172,7 @@
     "canonical": "VAULT_TOKEN",
     "file_count": 1,
     "files": [
-      "scripts/ci/boundary_sanitization_guard.py"
+      "ops/ci/boundary_sanitization_guard.py"
     ],
     "in_vault": false,
     "is_alias": false,
@@ -3273,9 +3273,9 @@
     "canonical": "WHATSAPP_ACCESS_TOKEN",
     "file_count": 3,
     "files": [
-      "infrastructure/mcp-control-plane/src/adapters/notify/actions.ts",
-      "infrastructure/mcp-control-plane/src/adapters/notify/index.ts",
-      "infrastructure/mcp-control-plane/src/lib/env.ts"
+      "infra/mcp-control-plane/src/adapters/notify/actions.ts",
+      "infra/mcp-control-plane/src/adapters/notify/index.ts",
+      "infra/mcp-control-plane/src/lib/env.ts"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -3286,7 +3286,7 @@
     "canonical": "WHATSAPP_API_KEY",
     "file_count": 1,
     "files": [
-      "infrastructure/mcp-control-plane/src/lib/env.ts"
+      "infra/mcp-control-plane/src/lib/env.ts"
     ],
     "in_vault": true,
     "is_alias": false,

@@ -9,7 +9,7 @@ Asserted per service:
 
 1. LIVE (`status` absent or `live`): the entrypoint must resolve on disk. Both
    shapes are covered —
-     * a file path        `infrastructure/cloudflare-studio-proxy/src/index.js`
+     * a file path        `infra/cloudflare-studio-proxy/src/index.js`
      * an ASGI target      `uvicorn gateway.service.app:app` -> gateway/service/app.py
    resolved relative to `docker_context` / `root_dir` when one is declared
    (that is how `scraper`'s `uvicorn main:app` becomes `browser/main.py`).

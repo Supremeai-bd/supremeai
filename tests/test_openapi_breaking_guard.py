@@ -37,12 +37,12 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-GUARD = REPO_ROOT / "scripts" / "ci" / "openapi_breaking_guard.py"
+GUARD = REPO_ROOT / "ops" / "ci" / "openapi_breaking_guard.py"
 CONTRACT = "api-schemas/gateway.openapi.yaml"
 TRAILER = "contract-break-approved:"
 TAG = "[openapi-breaking-guard]"
 
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 import openapi_breaking_guard as guard
 
 # --------------------------------------------------------------------------- #
@@ -58,10 +58,10 @@ def test_guard_module_reachable_and_pinned() -> None:
 
 
 def test_roster_carries_guard_line() -> None:
-    roster = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
+    roster = REPO_ROOT / "ops" / "ci" / "run_all_guards.py"
     assert roster.is_file(), f"roster missing: {roster}"
     text = roster.read_text(encoding="utf-8")
-    assert "scripts/ci/openapi_breaking_guard.py" in text, (
+    assert "ops/ci/openapi_breaking_guard.py" in text, (
         "run_all_guards roster must invoke the new guard (issue #1711 step 2)"
     )
 
@@ -71,10 +71,10 @@ def test_pre_push_hook_carries_guard_section() -> None:
     # run_all_guards.py roster SSOT (see .githooks/pre-push header) instead of
     # inlining each guard. Wiring is therefore asserted against the roster; the
     # hook must invoke the roster, never re-implement the guard inline.
-    roster = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
+    roster = REPO_ROOT / "ops" / "ci" / "run_all_guards.py"
     assert roster.is_file(), f"roster missing: {roster}"
     roster_text = roster.read_text(encoding="utf-8")
-    assert "scripts/ci/openapi_breaking_guard.py" in roster_text, (
+    assert "ops/ci/openapi_breaking_guard.py" in roster_text, (
         "guard must be wired into the run_all_guards roster SSOT"
     )
     hook = REPO_ROOT / ".githooks" / "pre-push"

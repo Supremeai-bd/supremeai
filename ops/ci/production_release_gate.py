@@ -105,10 +105,10 @@ DEFAULT_CAPABILITIES: tuple[CapabilitySpec, ...] = (
     CapabilitySpec(
         capability_id="cloudflare-keepwarm-health",
         title="Cloudflare Render Keep-Warm Worker Health & Release Routes",
-        target_path="infrastructure/cloudflare-render-keepwarm/worker.js",
+        target_path="infra/cloudflare-render-keepwarm/worker.js",
         required_markers=("/health", "/healthz", "/release"),
-        verification_method="node --check infrastructure/cloudflare-render-keepwarm/worker.js",
-        evidence_location="infrastructure/cloudflare-render-keepwarm/worker.js",
+        verification_method="node --check infra/cloudflare-render-keepwarm/worker.js",
+        evidence_location="infra/cloudflare-render-keepwarm/worker.js",
         recovery_playbook="Redeploy cloudflare-render-keepwarm worker via unified-pipeline.yml deploy-cloudflare-workers.",
     ),
     CapabilitySpec(
@@ -125,7 +125,7 @@ DEFAULT_CAPABILITIES: tuple[CapabilitySpec, ...] = (
         title="Database Schema Drift Probe & Readiness Contract",
         target_path="core/api/routes/health_aggregation.py",
         required_markers=("SchemaDriftStatus", "probe_schema_drift"),
-        verification_method="python scripts/ci/readiness_contract.py --self-test && pytest gateway/tests/routes/test_schema_drift.py -q",
+        verification_method="python ops/ci/readiness_contract.py --self-test && pytest gateway/tests/routes/test_schema_drift.py -q",
         evidence_location="gateway/tests/routes/test_schema_drift.py",
         recovery_playbook="Recycle database connection pool, apply pending Alembic/Supabase migrations, and re-probe /api/health/aggregated.",
     ),

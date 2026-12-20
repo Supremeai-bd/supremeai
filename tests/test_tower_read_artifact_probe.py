@@ -8,7 +8,7 @@ name a live, honest smoke (no duplicated cases): it re-runs the module's
 own self-test so any suite still collecting this path stays green.
 """
 
-from scripts.ci.tower_read_file_artifact_probe import run_self_test
+from ops.ci.tower_read_file_artifact_probe import run_self_test
 
 
 def test_module_self_test_smoke():

@@ -24,7 +24,7 @@ R47 FROM-pin plane (issue #2084, report-only by default):
                  1.27-alpine, latest, no tag)
 
     Shrink-only ratchet (the #1796/#1829/#1913/#1969 doctrine):
-      scripts/ci/dockerfile_from_baseline.json carries the KNOWN unpinned
+      ops/ci/dockerfile_from_baseline.json carries the KNOWN unpinned
       set, keyed by repo-relative path -> sorted image refs. Live unpinned
       references not present in the baseline are DRIFT. The baseline may
       only ever shrink; fixing a FROM shrinks its entry in the same change.
@@ -44,11 +44,11 @@ Exit codes:
     2 = usage error
 
 Usage:
-    python scripts/ci/check_dockerfile_security.py                 # legacy USER audit (unchanged)
-    python scripts/ci/check_dockerfile_security.py --from-strict   # roster ratchet mode (R47)
-    python scripts/ci/check_dockerfile_security.py --from-baseline # regenerate the floor
-    python scripts/ci/check_dockerfile_security.py --json          # machine report (both planes)
-    python scripts/ci/check_dockerfile_security.py --self-test     # hermetic proof, no repo writes
+    python ops/ci/check_dockerfile_security.py                 # legacy USER audit (unchanged)
+    python ops/ci/check_dockerfile_security.py --from-strict   # roster ratchet mode (R47)
+    python ops/ci/check_dockerfile_security.py --from-baseline # regenerate the floor
+    python ops/ci/check_dockerfile_security.py --json          # machine report (both planes)
+    python ops/ci/check_dockerfile_security.py --self-test     # hermetic proof, no repo writes
 """
 
 from __future__ import annotations
@@ -62,12 +62,12 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GUARD_TAG = "[from-pin-guard]"
-BASELINE_PATH = Path("scripts/ci/dockerfile_from_baseline.json")
+BASELINE_PATH = Path("ops/ci/dockerfile_from_baseline.json")
 
 FROM_ALLOWLIST_PREFIXES = (
     "docs/devcontainer/",          # non-prod dev image (#2084 never-do note)
     "core/ecosystem/Dockerfile.test",  # non-prod test image (#2084 never-do note)
-    "infrastructure/ci-runner/",   # self-hosted CI runner image, not a production service
+    "infra/ci-runner/",   # self-hosted CI runner image, not a production service
 )
 
 FROM_RE = re.compile(r"^FROM\s+(.+)$", re.IGNORECASE)

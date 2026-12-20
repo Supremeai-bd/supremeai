@@ -1,7 +1,7 @@
 """Shared pytest bootstrap: put the repo root on sys.path.
 
 Without this, suites importing the ``scripts.*`` namespace package (e.g.
-``from scripts.ci.federation_ci_watchdog import ...``) fail on clean CI
+``from ops.ci.federation_ci_watchdog import ...``) fail on clean CI
 harnesses that invoke pytest directly, because pytest prepends the test
 directory â€” not the repo root â€” to sys.path.
 """

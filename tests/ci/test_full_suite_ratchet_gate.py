@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "ci" / "full_suite_ratchet_gate.py"
+SCRIPT = ROOT / "ops" / "ci" / "full_suite_ratchet_gate.py"
 BASELINE = ROOT / "config" / "ci" / "full-suite-baseline.json"
 
 
@@ -370,8 +370,8 @@ def test_flaky_report_written_even_without_classify(tmp_path):
 
 
 def test_committed_flaky_quarantine_is_valid_and_empty():
-    """Given কমিটেড scripts/ci/flaky_quarantine.json
+    """Given কমিটেড ops/ci/flaky_quarantine.json
     When লোড হয়
     Then বৈধ ফরম্যাট ও শূন্য তালিকা (নতুন quarantine = দৃশ্যমান PR diff)।"""
-    data = json.loads((ROOT / "scripts" / "ci" / "flaky_quarantine.json").read_text(encoding="utf-8"))
+    data = json.loads((ROOT / "ops" / "ci" / "flaky_quarantine.json").read_text(encoding="utf-8"))
     assert data["flaky"] == []

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/ci/check_secret_parity.py — Infisical raw vs standard path secret-key parity (Issue #1167).
+"""ops/ci/check_secret_parity.py — Infisical raw vs standard path secret-key parity (Issue #1167).
 
 বাংলা মন্তব্য:
   health_dashboard-এ Infisical raw path ৩৬৯টি সিক্রেট রিপোর্ট করে, standard
@@ -29,8 +29,8 @@ Env (না থাকলে honest skip, exit 0):
     SUPABASE_ACCESS_TOKEN + SUPABASE_PROJECT_REF
 
 Usage:
-    python scripts/ci/check_secret_parity.py --self-test
-    python scripts/ci/check_secret_parity.py [--max-raw-count N] [--platforms all|infisical|cloudflare|vercel|supabase]
+    python ops/ci/check_secret_parity.py --self-test
+    python ops/ci/check_secret_parity.py [--max-raw-count N] [--platforms all|infisical|cloudflare|vercel|supabase]
 """
 from __future__ import annotations
 

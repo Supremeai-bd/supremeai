@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT))
 
 
 def _cls_module():
-    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    sys.path.insert(0, str(ROOT / "ops" / "ci"))
     import detect_new_duplicates as dnd
 
     return dnd
@@ -98,8 +98,8 @@ def test_every_committed_baseline_pair_is_classified() -> None:
     from pathlib import Path
 
     dnd = _cls_module()
-    base = _json.loads((ROOT / "scripts" / "ci" / "cross_repo_clone_baseline.json").read_text(encoding="utf-8"))
-    entries, _expired = dnd.load_allowlist(ROOT / "scripts" / "ci" / "cross_repo_clone_allowlist.json")
+    base = _json.loads((ROOT / "ops" / "ci" / "cross_repo_clone_baseline.json").read_text(encoding="utf-8"))
+    entries, _expired = dnd.load_allowlist(ROOT / "ops" / "ci" / "cross_repo_clone_allowlist.json")
     unexplained = dnd.unexplained_pairs(base, entries)
     assert unexplained == [], f"{len(unexplained)} baseline pair(s) have no allowlist entry"
 

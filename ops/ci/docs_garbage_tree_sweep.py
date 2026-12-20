@@ -11,9 +11,9 @@
 # PR-প্রবাহে (review-সহ) হবে — যাতে guard নিজেই বাইপাস-পথ না হয়।
 
 Usage:
-  python3 scripts/ci/docs_garbage_tree_sweep.py            # check (exit 2 on new offenders)
-  python3 scripts/ci/docs_garbage_tree_sweep.py --list     # offenders দেখাও, exit 0
-  python3 scripts/ci/docs_garbage_tree_sweep.py --regen    # baseline হালনাগাদ (approved PR-এই)
+  python3 ops/ci/docs_garbage_tree_sweep.py            # check (exit 2 on new offenders)
+  python3 ops/ci/docs_garbage_tree_sweep.py --list     # offenders দেখাও, exit 0
+  python3 ops/ci/docs_garbage_tree_sweep.py --regen    # baseline হালনাগাদ (approved PR-এই)
 """
 from __future__ import annotations
 

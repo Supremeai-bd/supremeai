@@ -398,7 +398,7 @@ jobs:
     # was changed in the repository.
     # 2026-11-27: every push now enters this job; the "Detect Cloudflare-relevant
     # changes" step does the real `git diff BEFORE..SHA` path filter and skips
-    # all deploy steps when nothing under studio/ or infrastructure/cloudflare*
+    # all deploy steps when nothing under studio/ or infra/cloudflare*
     # changed. The old job-level filter used `join(github.event.commits.*.modified,
     # ' ')` — a list of LISTS, so join() stringified each inner list as "Array"
     # and contains() was ALWAYS false: the keep-warm worker and edge proxy never
@@ -455,7 +455,7 @@ jobs:
             else
               CHANGED="$(git diff --name-only "$BASE" "$HEAD" 2>/dev/null || true)"
             fi
-            if echo "$CHANGED" | grep -qE '^(studio/|infrastructure/cloudflare|infra/edge-gateway/|config/cloudflare_accounts\.json|ops/deploy/cf_worker_deploy\.py)'; then
+            if echo "$CHANGED" | grep -qE '^(studio/|infra/cloudflare|infra/edge-gateway/|config/cloudflare_accounts\.json|ops/deploy/cf_worker_deploy\.py)'; then
               SHOULD_DEPLOY="true"
             fi
             # #1506 B5: a placement change re-deploys every Worker to its account.
@@ -470,7 +470,7 @@ jobs:
             if echo "$CHANGED" | grep -qE '^infra/cloudflare-render-keepwarm/'; then
               KEEPWARM="true"
             fi
-            if echo "$CHANGED" | grep -qE '^infrastructure/(edge-gateway|cloudflare-studio-proxy)/'; then
+            if echo "$CHANGED" | grep -qE '^infra/(edge-gateway|cloudflare-studio-proxy)/'; then
               EDGE_GW="true"
             fi
             if echo "$CHANGED" | grep -qE '^infra/cloudflare-studio-proxy/'; then
@@ -567,7 +567,7 @@ jobs:
 
       - name: Cloudflare deploy skipped (no relevant changes)
         if: steps.cf_changes.outputs.should_deploy != 'true'
-        run: echo "No studio/ or infrastructure/cloudflare* changes detected; skipping Cloudflare deploy (0 cloud build mins)."
+        run: echo "No studio/ or infra/cloudflare* changes detected; skipping Cloudflare deploy (0 cloud build mins)."
 
   deploy-vercel:
     name: "Deploy Vercel Frontend Hook"

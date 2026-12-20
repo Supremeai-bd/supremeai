@@ -1,6 +1,6 @@
 """GitHub Actions cache pressure policy (roadmap Plan B) — বিশুদ্ধ সিদ্ধান্ত ইঞ্জিন।
 
-একটাই cleaner: `scripts/ci/nightly_repo_hygiene.py --purge-gh-caches`। এই মডিউলে
+একটাই cleaner: `ops/ci/nightly_repo_hygiene.py --purge-gh-caches`। এই মডিউলে
 কোনো API call/DELETE নেই — শুধু নীতি-সিদ্ধান্ত (টেস্টযোগ্য):
 
 - usage ≤ `report_limit_bytes` (ডিফল্ট 8 GiB): শুধু রিপোর্ট, কোনো পরিষ্কার নয়।

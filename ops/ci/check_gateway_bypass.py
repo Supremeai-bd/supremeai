@@ -1,4 +1,4 @@
-# scripts/ci/check_gateway_bypass.py
+# ops/ci/check_gateway_bypass.py
 """M03 P0 — Zero-Bypass inference gate (static analysis, ratchet-style).
 
 বাংলা মন্তব্য: নীতি — সব LLM inference গেটওয়ের এক-দরজায় যায়; ব্যতিক্রম কেবল
@@ -40,7 +40,7 @@ EXCLUDED_PREFIXES = (
     # #1340) — not production runtime; same skip policy as
     # check_hardcoded_deployment_config.py.
     "_archive/",
-    "scripts/",
+    "ops/",
     ".venv/",
     "venv/",
     ".env/",

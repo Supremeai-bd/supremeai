@@ -1,8 +1,8 @@
 """#1595 follow-up — the three credential probes must agree on what "invalid" means.
 
-`infrastructure/mcp-control-plane/src/lib/key_probe.ts` (Tower `infisical.verify_keys`),
+`infra/mcp-control-plane/src/lib/key_probe.ts` (Tower `infisical.verify_keys`),
 `.github/scripts/platform_agent_check.py` (nightly platform sweep) and
-`scripts/ops/daily_key_verifier.py` (nightly user-key sweep) each classify HTTP
+`ops/ops/daily_key_verifier.py` (nightly user-key sweep) each classify HTTP
 statuses on their own. They drifted: the user-key sweep treated 403 as invalid and
 flipped valid user keys to `invalid` on CI-egress WAF blocks (CF-1010, #2625).
 
@@ -18,10 +18,10 @@ from unittest.mock import patch
 
 import pytest
 
-from scripts.ops import daily_key_verifier as dkv
+from ops.ops import daily_key_verifier as dkv
 
 ROOT = Path(__file__).resolve().parents[2]
-KEY_PROBE_TS = ROOT / "infrastructure/mcp-control-plane/src/lib/key_probe.ts"
+KEY_PROBE_TS = ROOT / "infra/mcp-control-plane/src/lib/key_probe.ts"
 PLATFORM_SWEEP = ROOT / ".github/scripts/platform_agent_check.py"
 
 

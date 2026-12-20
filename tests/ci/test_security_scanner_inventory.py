@@ -41,11 +41,11 @@ PINNED_WIRING: dict[str, tuple[str, tuple[str, ...]]] = {
     ),
     "semgrep-pr": (".github/workflows/ci-pr.yml", ("semgrep_guard.py",)),
     "bandit-guard-roster": (
-        "scripts/ci/run_all_guards.py",
+        "ops/ci/run_all_guards.py",
         ("bandit_sast_guard.py", "--check"),
     ),
     "frontend-secrets-guard-roster": (
-        "scripts/ci/run_all_guards.py",
+        "ops/ci/run_all_guards.py",
         ("check_frontend_secrets.py",),
     ),
     "nightly-vuln-sbom": (
@@ -81,7 +81,7 @@ PINNED_KEYWORD_WORKFLOWS: dict[str, tuple[str, ...]] = {
 # need staging authorization per #2443 — out of scope here).
 PINNED_IDOR_PROBE_FILES: tuple[str, ...] = (
     "tests/security/test_idor_runtime_matrix.py",
-    "core/tests/security/test_cross_account_memory_isolation.py",
+    "apps/core/tests/security/test_cross_account_memory_isolation.py",
 )
 
 # .gitleaksignore is ALLOWED by the boundary registry but not present —

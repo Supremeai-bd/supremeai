@@ -114,9 +114,9 @@ ARCHIVE_REPO = "Supremeai-bd/supremeai"
 ARCHIVE_MIRROR_PAIRS: list[tuple[str, str]] = []
 
 # Post-sync sentinel verification (#1689): mirror<->satellite pairs that must stay
-# byte-identical. The manifest scripts/ci/satellite_sentinels.json is config-driven;
+# byte-identical. The manifest ops/ci/satellite_sentinels.json is config-driven;
 # the built-in defaults below are used when the manifest is absent or unreadable.
-SENTINEL_MANIFEST_PATH = Path("scripts/ci/satellite_sentinels.json")
+SENTINEL_MANIFEST_PATH = Path("ops/ci/satellite_sentinels.json")
 DEFAULT_SENTINEL_PAIRS: list[dict[str, str]] = [
     {
         "open": "studio/package.json",
@@ -398,7 +398,7 @@ def sync_satellite(
                 ("command", "command"),
                 ("agents", "agents"),
                 ("skills", "skills"),
-                ("mcp", "infrastructure/mcp-control-plane"),
+                ("mcp", "infra/mcp-control-plane"),
             ]:
                 sub_src = repo_root / sub_source
                 if sub_src.exists() and not compose_domain_tree(
@@ -481,11 +481,11 @@ def sync_satellite(
             if studio_wf_src.exists():
                 sync_workflows(studio_wf_src, tmp_repo / ".github" / "workflows")
             # Sync cloudflare-studio-proxy into satellite infrastructure directory
-            cf_src = repo_root / "infrastructure" / "cloudflare-studio-proxy"
+            cf_src = repo_root / "infra" / "cloudflare-studio-proxy"
             if cf_src.exists():
-                copy_tree_contents(cf_src, tmp_repo / "infrastructure" / "cloudflare-studio-proxy", prune=True)
+                copy_tree_contents(cf_src, tmp_repo / "infra" / "cloudflare-studio-proxy", prune=True)
                 print(
-                    f"📋 Synced Cloudflare edge proxy & keep-warm cron 'infrastructure/cloudflare-studio-proxy' in {target_repo}"
+                    f"📋 Synced Cloudflare edge proxy & keep-warm cron 'infra/cloudflare-studio-proxy' in {target_repo}"
                 )
         else:
             # Copy domain files into the satellite root (non-destructive)
@@ -872,18 +872,18 @@ def detect_changed_targets(
 
         for f in files:
             if (
-                f.startswith(("studio/", "examples/dashboard-preview/", "infrastructure/cloudflare-studio-proxy/"))
+                f.startswith(("studio/", "examples/dashboard-preview/", "infra/cloudflare-studio-proxy/"))
             ):
                 targets.add("Supremeai-bd/supremeai-studio")
             elif f.startswith(("core/", "api-schemas/task-router.")):
                 targets.add("Supremeai-bd/supremeai-core")
             elif (
-                f.startswith(("gateway/", "api/", "command/", "skills/", "agents/", "infrastructure/mcp-control-plane/"))
+                f.startswith(("gateway/", "api/", "command/", "skills/", "agents/", "infra/mcp-control-plane/"))
             ):
                 targets.add("Supremeai-bd/supremeai-api")
             elif f.startswith(("browser/", "sandbox/")):
                 targets.add("Supremeai-bd/supremeai-browser")
-            elif f.startswith("vscode/"):
+            elif f.startswith(("vscode/", "public-mirror/packages/vscode-agent-monitor/")):
                 targets.add("Supremeai-bd/supremeai-vscode")
             elif f.startswith("docs/adrs/"):
                 targets.add(ARCHIVE_REPO)

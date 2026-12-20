@@ -12,8 +12,8 @@ conflicting providers। এই গার্ড fail-closed — সে রকম
 ``core/tests`` এবং ``tests/`` বাদ দেওয়া হয় (সেখানে telemetry test-double থাকতে পারে)।
 
 Usage:
-    python scripts/ci/duplicate_observability_stack_guard.py --self-test   # roster mode
-    python scripts/ci/duplicate_observability_stack_guard.py --check       # real repo lint
+    python ops/ci/duplicate_observability_stack_guard.py --self-test   # roster mode
+    python ops/ci/duplicate_observability_stack_guard.py --check       # real repo lint
 
 Exit codes: 0 = clean / self-test pass · 1 = duplicate stack found · 2 = usage/IO error
 """

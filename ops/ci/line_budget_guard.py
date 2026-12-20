@@ -18,7 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 BUDGETS: dict[str, int] = {
     # Audit 2026-12-07: দুটোই stale ছিল (৩৫০→২৭১, ২৫০→২১২) — ফাইল ছোট হয়েছিল
     # কিন্তু কেউ বাজেট নামায়নি, ফলে বাজেট কার্যত অকার্যকর হয়ে গিয়েছিল।
-    "scripts/ci/pr_preflight_guard.py": 212,
+    "ops/ci/pr_preflight_guard.py": 212,
     # ── Audit 2026-12-07 (Batch 1.5): the real hotspots, frozen shrink-only ──
     # আগে বাজেট ছিল মাত্র ২টি ফাইলে — দুটোই hotspot নয় — আর ২,০০০–৫,০১৯ লাইনের
     # ৫টি আসল monolith unbudgeted। প্রতিটি সংখ্যা landing-দিনের মাপা লাইন-সংখ্যা,
@@ -66,7 +66,7 @@ BUDGETS: dict[str, int] = {
     #   architecture_gap_guardian.py's _PY_PATH_TOKEN_RE (1-line comment + regex edit)    # (collection + kind filter), the stdlib-alias guard in resolve_module, and
     # their audit comments. Deliberate ceiling raise, not drift: all three are
     # audit logic that must live next to the extractor it changes.
-    "scripts/ci/architecture_gap_guardian.py": 2140,
+    "ops/ci/architecture_gap_guardian.py": 2140,
     # বাংলা: DDL (supabase_ddl_*.py), retry wrapper (supabase_retry.py) ও repository mixin
     # (supabase_*_store.py) আলাদা হওয়ার পর 1902 → 495 (ratchet); একই try/except ব্লক supabase_query_helpers.py-তে একীভূত।
     "core/database/supabase_client.py": 495,
@@ -75,7 +75,7 @@ BUDGETS: dict[str, int] = {
     # #2091: caller-resolution/auth প্রিমিটিভ src/http/auth.ts-এ সরানোর পর 862 → 827।
     # #2074 B2 (2026-12-11): admin-gate + step-up resolution src/http/admin_step_up.ts-এ
     # সরানোর পর, ও name-only denial helper src/http/common.ts-এ — এখন 806 (ratchet down)।
-    "infrastructure/mcp-control-plane/src/http_server.ts": 806,
+    "infra/mcp-control-plane/src/http_server.ts": 806,
 }
 
 def check_budgets() -> list[str]:

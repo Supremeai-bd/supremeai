@@ -7,7 +7,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
 import ingest_pr_knowledge as ingest_mod
 sys.path.insert(0, str(Path(__file__).resolve().parent / "ci"))  # workflow_split_support
@@ -98,7 +98,7 @@ index abc123..def456 100644
 +++ b/tests/test_agent.py
 """
         files = ingest_mod.parse_touched_files_from_diff(sample_diff)
-        self.assertEqual(files, ["scripts/agent.py", "tests/test_agent.py"])
+        self.assertEqual(files, ["ops/agent.py", "tests/test_agent.py"])
 
     def test_run_ingest_with_diff_metadata(self):
         sample_diff = "diff --git a/foo.py b/foo.py\n+print('hello')"
@@ -168,8 +168,8 @@ index abc123..def456 100644
         # বাংলা (#12): পুরনো mirror-sync.yml umbrella ৫ddffd30-তে deleted —
         # ingest-এর একমাত্র call-site এখন _ci-mirror-sync.yml-এ (২৩৪ নং লাইন)।
         workflow = workflow_text("_ci-mirror-sync.yml", "_ci-")
-        command = 'python3 scripts/ci/ingest_pr_knowledge.py --pr-num "$PR_NUM" --dry-run'
-        lines = [line.strip() for line in workflow.splitlines() if 'python3 scripts/ci/ingest_pr_knowledge.py --pr-num' in line]
+        command = 'python3 ops/ci/ingest_pr_knowledge.py --pr-num "$PR_NUM" --dry-run'
+        lines = [line.strip() for line in workflow.splitlines() if 'python3 ops/ci/ingest_pr_knowledge.py --pr-num' in line]
         self.assertEqual(lines, [command])
 
     def test_read_text_safe_encodings(self):

@@ -10,7 +10,7 @@ baseline + লাইভ scan-এর মিলন — ম্যাপ কখন�
 আউটপুট:
   --json     মিনিম্যাপ JSON প্রিন্ট (ডিফল্ট; admin panel/টুল খাওয়ার আকৃতি)
   --render   markdown টেবিল প্রিন্ট (PR-বর্ণনা/রানবুক-ভাগযোগ্য)
-  --save     scripts/ci/key_surface_minimap.json-এ লেখা (কমিটেড আর্টিফ্যাক্ট)
+  --save     ops/ci/key_surface_minimap.json-এ লেখা (কমিটেড আর্টিফ্যাক্ট)
 
 Stdlib-only, offline; `--self-test` hermetic চুক্তি-প্রমাণ।
 """
@@ -34,12 +34,12 @@ _BASELINE = _HERE / "provider_key_inventory.json"
 _ARTIFACT = _HERE / "key_surface_minimap.json"
 
 UNIFIED_CONSUMERS = (
-    ("gateway webhook ingest", "infrastructure/edge-gateway/src/lib/webhookIngest.ts"),
-    ("gateway alert ingest", "infrastructure/edge-gateway/src/lib/adminAlerts.ts"),
-    ("gateway core-bridge", "infrastructure/edge-gateway/src/lib/coreAdminBridge.ts"),
+    ("gateway webhook ingest", "infra/edge-gateway/src/lib/webhookIngest.ts"),
+    ("gateway alert ingest", "infra/edge-gateway/src/lib/adminAlerts.ts"),
+    ("gateway core-bridge", "infra/edge-gateway/src/lib/coreAdminBridge.ts"),
     ("core chat injector", "core/context_engine/webhook_events.py"),
     ("CI unified LLM route", "core/utils/api_key_resolver.py"),
-    ("key migration tool", "scripts/ci/migrate_numbered_keys.py"),
+    ("key migration tool", "ops/ci/migrate_numbered_keys.py"),
 )
 
 _UNIFIED_RE = re.compile(r"SUPREMEAI_API_KEY")
@@ -69,7 +69,7 @@ def build_minimap(root: Path, baseline_path: Path = _BASELINE) -> dict:
 
     ci_unified = sorted(
         p for p in unified_files
-        if p.startswith("scripts/ci/")
+        if p.startswith("ops/ci/")
         # বাংলা: সত্যিকারের গ্রহীতা = resolver থেকে unified route ইমপোর্টকারী লেন;
         # এই জেনারেটর নিজে বাদ (ফিল্টার-কোডের literal self-match)।
         and p != Path(__file__).relative_to(root).as_posix()
@@ -181,7 +181,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--self-test", action="store_true", help="hermetic contract proof")
     parser.add_argument("--render", action="store_true", help="markdown output")
     parser.add_argument("--save", action="store_true",
-                        help="write scripts/ci/key_surface_minimap.json (committed artifact)")
+                        help="write ops/ci/key_surface_minimap.json (committed artifact)")
     parser.add_argument("--root", default=str(REPO_ROOT))
     args = parser.parse_args(argv)
 

@@ -1,6 +1,6 @@
 """Coverage gate wiring (dead-code audit WIRE, 2026-12-07).
 
-``scripts/ci/coverage_quality_gate.py`` had no caller after ci.yml retired, and
+``ops/ci/coverage_quality_gate.py`` had no caller after ci.yml retired, and
 after the backend/ → core/ rename most ``coverage_policy.yaml`` globs and the
 ``core/.coveragerc`` source list pointed at paths that no longer existed. The
 nightly ``full-suite-ratchet`` job now measures ``--cov=core`` from the repo
@@ -27,7 +27,7 @@ from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly
 yaml = pytest.importorskip("yaml")
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-POLICY = REPO_ROOT / "scripts" / "ci" / "coverage_policy.yaml"
+POLICY = REPO_ROOT / "ops" / "ci" / "coverage_policy.yaml"
 COVERAGERC = REPO_ROOT / "core" / ".coveragerc"
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "ops-maintenance.yml"
 
@@ -91,6 +91,6 @@ def test_nightly_full_suite_job_measures_and_gates_coverage() -> None:
     job = workflow["jobs"]["full-suite-ratchet"]
     runs = "\n".join(step.get("run", "") for step in job["steps"])
     assert "--cov=core --cov-config=core/.coveragerc --cov-append" in runs
-    assert "scripts/ci/coverage_quality_gate.py /tmp/coverage.json scripts/ci/coverage_policy.yaml" in runs
+    assert "ops/ci/coverage_quality_gate.py /tmp/coverage.json ops/ci/coverage_policy.yaml" in runs
     gate_step = next(s for s in job["steps"] if "coverage_quality_gate.py" in s.get("run", ""))
     assert gate_step.get("if") == "always()"

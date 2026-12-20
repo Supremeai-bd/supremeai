@@ -5,7 +5,7 @@
 # হিট করে backend-এ ঢুকে যেতে পারে।
 #
 # সমাধান (Option 1 — Zero-cost Cloudflare Fronting):
-#   1. Cloudflare Worker (infrastructure/cloudflare_worker.js) প্রতিটি প্রক্সাইড রিকোয়েস্টে
+#   1. Cloudflare Worker (infra/cloudflare_worker.js) প্রতিটি প্রক্সাইড রিকোয়েস্টে
 #      `X-Origin-Verify-Key: <secret>` হেডার যোগ করে (withOriginShield)।
 #   2. এই middleware-টি প্রোডাকশনে (ENV=production) ORIGIN_VERIFY_KEY সেট থাকলে সক্রিয় হয়।
 #   3. /health, /health/live, /api/v1/health পাথগুলো Render-এর নিজস্ব health probe-এর জন্য

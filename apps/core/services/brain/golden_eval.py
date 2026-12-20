@@ -116,7 +116,7 @@ PLAN_INPUT_KEYS: frozenset[str] = frozenset(
     }
 )
 
-DEFAULT_DATASET = Path(__file__).resolve().parents[3] / "config" / "brain_golden_evals.jsonl"
+DEFAULT_DATASET = Path(__file__).resolve().parents[4] / "config" / "brain_golden_evals.jsonl"
 
 
 class GoldenEvalError(ValueError):

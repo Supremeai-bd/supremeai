@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/ci/federation_anchors.py — SSOT Registry for Federation Anchor Hubs.
+"""ops/ci/federation_anchors.py — SSOT Registry for Federation Anchor Hubs.
 
 Defines the permanent Anchor Hub parent issues hosted on Supremeai-bd/supremeai.
 All automated CI failure reports, bridge sync work orders, rejections, and agent tasks

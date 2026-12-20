@@ -324,9 +324,9 @@ jobs:
         run: |
           set -euo pipefail
           base="origin/${{ github.event.pull_request.base.ref }}"
-          if git show "$base:core/requirements.lock" > "$RUNNER_TEMP/previous.lock" 2>/dev/null; then
+          if git show "$base:apps/core/requirements.lock" > "$RUNNER_TEMP/previous.lock" 2>/dev/null; then
             export MANIFEST_PARITY_PREVIOUS_LOCK="$RUNNER_TEMP/previous.lock"
-            echo "comparing against $base:core/requirements.lock"
+            echo "comparing against $base:apps/core/requirements.lock"
           else
             echo "no previous lock on $base — downgrade check skipped (fail-closed on the rest)"
           fi
@@ -722,7 +722,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: >-
-          python3 -m scripts.ci.pr_auto_merge_freshness
+          python3 -m ops.ci.pr_auto_merge_freshness
           --repo "$GITHUB_REPOSITORY"
           --pr-number "$PR_NUMBER"
           --expected-head "$EXPECTED_HEAD_SHA"
@@ -757,7 +757,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: python3 "$( [ -f ops/ci/owner_approval.py ] && echo ops/ci/owner_approval.py || echo ops/ci/owner_approval.py )" precheck --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER"
+        run: python3 ops/ci/owner_approval.py precheck --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER"
       - name: Check if this PR is active Rank-1 (lowest non-failing open PR)
         id: check
         env:
@@ -866,7 +866,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: >-
-          python3 -m scripts.ci.pr_auto_merge_freshness
+          python3 -m ops.ci.pr_auto_merge_freshness
           --repo "$GITHUB_REPOSITORY"
           --pr-number "$PR_NUMBER"
           --expected-head "$EXPECTED_HEAD_SHA"
@@ -1024,4 +1024,4 @@ jobs:
           SOURCE_RUN_ID: ${{ github.run_id }}
           SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
           SOURCE_HEAD_SHA: ${{ github.sha }}
-        run: python3 "$( [ -f ops/ci/workflow_annotation_summary.py ] && echo ops/ci/workflow_annotation_summary.py || echo ops/ci/workflow_annotation_summary.py )"
+        run: python3 ops/ci/workflow_annotation_summary.py

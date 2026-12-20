@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-if str(REPO_ROOT / "scripts" / "ci") not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+if str(REPO_ROOT / "ops" / "ci") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
 import pipeline_failure_register as pfr  # noqa: E402
 

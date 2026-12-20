@@ -1,6 +1,6 @@
 # শূন্য-খরচ সক্ষমতা: এক অ্যাকাউন্ট থেকে কতটা, আর কোথায় থামতে হয়
 
-> উপকরণ: `scripts/ops/zero_cost_capacity_probe.py` · পরীক্ষা: `tests/test_zero_cost_capacity_probe.py`
+> উপকরণ: `ops/ops/zero_cost_capacity_probe.py` · পরীক্ষা: `tests/test_zero_cost_capacity_probe.py`
 > সম্পর্কিত: [PR → Production লাইফসাইকেল](../PR_TO_PRODUCTION_LIFECYCLE.md), `gateway/service/free_route_policy.py`, `core/llm/llm_gateway/registry.py`
 
 ## ১. মূল কথা: কোটা অ্যাকাউন্টে নয়, **surface**-এ
@@ -28,16 +28,16 @@
 
 ```bash
 # শুধু কনফিগ — নেটওয়ার্ক নেই, secret কখনও প্রিন্ট হয় না
-python3 scripts/ops/zero_cost_capacity_probe.py
+python3 ops/ops/zero_cost_capacity_probe.py
 
 # লাইভ: models endpoint-এ GET (কোনও টোকেন খরচ হয় না), latency + ALIVE/EXPIRED/CHALLENGED
-python3 scripts/ops/zero_cost_capacity_probe.py --live
+python3 ops/ops/zero_cost_capacity_probe.py --live
 
 # machine-readable (ভবিষ্যতের admin dashboard-এর জন্য)
-python3 scripts/ops/zero_cost_capacity_probe.py --json
+python3 ops/ops/zero_cost_capacity_probe.py --json
 
 # কোনও keyed surface না থাকলে fail
-python3 scripts/ops/zero_cost_capacity_probe.py --strict
+python3 ops/ops/zero_cost_capacity_probe.py --strict
 ```
 
 আউটপুট দুটো টেবিল দেয়: **surface** (key সংখ্যা, অবস্থা, latency) আর **ladder** (কোন rung-এ কোন surface আছে)। `PRESENT` মানে "কনফিগার করা আছে" — `ALIVE` নয়। সেশন জীবিত কি না তা একমাত্র সাইটে সত্যিকারের রিকোয়েস্ট করলেই জানা যায়, আর সেটাই bridge-এর আগের ধাপ।

@@ -91,8 +91,8 @@ flowchart TD
 - **রানটাইম ব্যাপ্তি:** সাধারণত ৩–৫ মিনিট (উইন্ডোজ ফাইল সিস্টেমে সম্পূর্ণ হেভি ব্যাটারি, সিনট্যাক্স, অ্যাটলাস ও ডুপ্লিকেশন স্ক্যান)।
 - **কাজের পরিধি (৯০–৯৫% হেভি লোড):**
   - টার্গেটেড ইউনিট ও কম্পোনেন্ট গার্ড টেস্ট ব্যাটারি (`tests/unit/test_telemetry_event_bus_guard.py`)।
-  - পাইথন ফুল কম্পাইল ও সিনট্যাক্স ভ্যালিডেশন চেক (`python -m compileall -q core/ scripts/`)।
-  - ওয়্যারিং অ্যাটলাস ও আর্কিটেকচারাল ইন্টিগ্রিটি গার্ড (`scripts/ops/wiring_atlas.py --check`)।
+  - পাইথন ফুল কম্পাইল ও সিনট্যাক্স ভ্যালিডেশন চেক (`python -m compileall -q core/ ops/`)।
+  - ওয়্যারিং অ্যাটলাস ও আর্কিটেকচারাল ইন্টিগ্রিটি গার্ড (`ops/ops/wiring_atlas.py --check`)।
   - রানটাইম বাউন্ডারি, সাইলেন্ট ফেইলিউর পলিসি ও লুপ প্যারিটি গার্ড ভেরিফিকেশন।
 - **ক্লাউড খরচ:** **০ মিনিট (Zero Cloud Minutes)**।
 - **অ্যাটেস্টেশন:** সফল হলে MCP Tower-এ রেজাল্ট প্রকাশ করে (`publish_ci_attestation.py`)।
@@ -182,28 +182,28 @@ GitHub-এ **প্রতিটি job আলাদাভাবে** approval �
 
 ## ৫.২ কখন admin approval সত্যিই লাগে (#1420)
 
-**নীতি:** অনুমোদন শুধু তখনই, যখন CI নিজে ঝুঁকিটা ধরতে পারে না — অর্থাৎ পরিবর্তনটা নিজেই নিয়ম/ক্ষমতা/প্রোডাকশন ডেটা বদলায়। "CI ফাইল ছুঁয়েছে" বা "অজানা folder" কারণ নয়। SSOT: `scripts/ci/tiny_brain_pr_guard.py` (`admin_reasons`)।
+**নীতি:** অনুমোদন শুধু তখনই, যখন CI নিজে ঝুঁকিটা ধরতে পারে না — অর্থাৎ পরিবর্তনটা নিজেই নিয়ম/ক্ষমতা/প্রোডাকশন ডেটা বদলায়। "CI ফাইল ছুঁয়েছে" বা "অজানা folder" কারণ নয়। SSOT: `ops/ci/tiny_brain_pr_guard.py` (`admin_reasons`)।
 
 | শ্রেণি | কখন admin লাগে | উদাহরণ |
 | --- | --- | --- |
 | gate | landing/approval-এর কর্তৃপক্ষ বদলালে | `tiny_brain_pr_guard.py`, `merge_gate.py`, `security_gate.py`, `config/owner_approvers.json`, `owner-approval.yml` |
 | gate (তালিকা) | `pr-battery.args` থেকে টেস্ট **মুছলে** (যোগ করা রুটিন) | `rules.yml` এখন `agent` শ্রেণিতে — যেকোনো পরিবর্তনে admin |
 | secret | credential, auth, tenant isolation | `core/security/`, auth routes, `keygen.py`, Tower session auth, `.env*` (`.env.example` বাদে) |
-| data | production schema migration | `core/alembic_migrations/`, `infrastructure/supabase/`, `migrations/` |
+| data | production schema migration | `core/alembic_migrations/`, `infra/supabase/`, `migrations/` |
 | deploy | production deploy/rollback/backup | `render.yaml`, render deploy scripts, unified-pipeline rollback lane (`rollback_service`), `db-backup.yml` |
 | workflow (diff দেখে) | নতুন secret (ফাইলে আগে নেই), নতুন `write` permission, `pull_request_target`/`workflow_run`, নতুন `environment`, নতুন third-party action, landing/deploy job-এর ভেতরে পরিবর্তন | রুটিন step/script/timeout/version bump → **admin নয়** |
-| **agent** (মালিকের নিয়ম, ২০২৬-১২-০৩ — সবসময়, diff দেখে নয়) | hack-এর কাজে লাগতে পারে এমন সব: agent-এর নিয়ম/নির্দেশনা (constitution `rules.yml`/`exceptions.yml`, generator ও প্রয়োগ-engine সহ); pre-commit/pre-push hook ও hook যা যা চালায় (প্রতিটি guard — trusted main-এর hook/roster থেকে পড়া তালিকা); Tower-এর tool/tool registry/tool access/action executor; agent-এর permission/tool allowlist/MCP server তালিকা | যেকোনো `AGENTS.md`/`CLAUDE.md`, `.agents/`, `.kilo/`, `mcp.json`, `.githooks/`, `scripts/git/`, `.pre-commit-config.yaml`, `.gitleaks.toml`, `scripts/ci/run_all_guards.py` ও তার সব guard, `mcp-control-plane/src/tools/`, `capability.registry.ts`, `dynamic/tool.registry.ts`, `actions/executor.ts`, `session_admission.ts`, `core/agent_tool_policy.py`, `core/mcp_allowlist.py`, `headless_agent_registry.py`, `rbac.py` |
+| **agent** (মালিকের নিয়ম, ২০২৬-১২-০৩ — সবসময়, diff দেখে নয়) | hack-এর কাজে লাগতে পারে এমন সব: agent-এর নিয়ম/নির্দেশনা (constitution `rules.yml`/`exceptions.yml`, generator ও প্রয়োগ-engine সহ); pre-commit/pre-push hook ও hook যা যা চালায় (প্রতিটি guard — trusted main-এর hook/roster থেকে পড়া তালিকা); Tower-এর tool/tool registry/tool access/action executor; agent-এর permission/tool allowlist/MCP server তালিকা | যেকোনো `AGENTS.md`/`CLAUDE.md`, `.agents/`, `.kilo/`, `mcp.json`, `.githooks/`, `ops/git/`, `.pre-commit-config.yaml`, `.gitleaks.toml`, `ops/ci/run_all_guards.py` ও তার সব guard, `mcp-control-plane/src/tools/`, `capability.registry.ts`, `dynamic/tool.registry.ts`, `actions/executor.ts`, `session_admission.ts`, `core/agent_tool_policy.py`, `core/mcp_allowlist.py`, `headless_agent_registry.py`, `rbac.py` |
 | bridge | যাচাইহীন bridge submitter | `bridge/*` ব্রাঞ্চ, `bridge:verified-submitter` নেই |
 | **code_budget** (#2034, P4) | নতুন ফাইল/ফাংশন শ্রেণির সীমা ছাড়ালে, বা ≥500L ফাইলের net growth আনুপাতিক allowance (`clamp(ceil(আগের আকার × pct%), floor, cap)`) ছাড়ালে — SSOT `rules.yml → code_budget_policy` (source/test/ci/exempt) | PR **লাল নয়**: fatal-gate শুধু warning দেয় (`--hold-on-overage`); trusted landing (`code_budget_landing.py`, API প্রমাণ) একই নীতিতে মেপে `OWNER_REVIEW` → CI + AI review-এর পরে `hold:owner-review`; admin AI review পড়ে **Approve = override**। প্রমাণ পড়া না গেলে hold (নীরব পাস নয়)। পুনঃমাপ: `calibrate_code_budgets.py` (ইতিহাসে hold rate: source 8.7%, ci 12.5%, test 2.8%) |
 
-বাকি সব — docs, tests, `scripts/ci`-এর সাধারণ স্ক্রিপ্ট, provider core, mcp-control-plane — **সব required CI সবুজ হলেই auto-merge**। শেষ ১০০ merged PR-এ পুরনো নিয়মে ৯৬টি owner-এ যেত; এই নিয়মে ~২২টি।
+বাকি সব — docs, tests, `ops/ci`-এর সাধারণ স্ক্রিপ্ট, provider core, mcp-control-plane — **সব required CI সবুজ হলেই auto-merge**। শেষ ১০০ merged PR-এ পুরনো নিয়মে ৯৬টি owner-এ যেত; এই নিয়মে ~২২টি।
 
 **প্রবাহ:**
 1. **PR আসামাত্র** `resolve-execution-tier`-এর `owner_approval.py precheck` একই SSOT (`admin_reasons`) দিয়ে API-diff যাচাই করে (PR code চলে না) — কিন্তু **শুরুতে hold নয়** (মালিকের নিয়ম ২০২৬-১২-০৭): admin PR-ও queue-তে থেকে full CI পায়, তারপর CI-র ফলসহ 🤖 AI PR Review (CI ফেল হলে fix না close-এর পরামর্শ, পাস হলে approve-পরামর্শ), তারপর landing-এর guard `OWNER_REVIEW` → `owner-review-hold` (`hold:owner-review`, rank সরে, queue থামে না; মন্তব্যে head SHA লেখা থাকে)। একই head আগেই hold-এ থাকলে precheck hold রাখে (rerun-লুপ নয়); নতুন commit এলে পুরনো hold সরে, CI + review আবার চলে।
 2. একাধিক এমন PR থাকলে সবচেয়ে পুরনোটায় বাকিগুলো fold হয় (`owner_approval.py bundle` — main-push `auto-update-open-prs` ও landing hold থেকে) → **একটিই PR, একবার Approve**। conflict হলে সেটি আলাদা থাকে।
 3. org owner (`config/owner_approvers.json`: itnjel, njelmedia, paykaribazaronline, SaifulHaqueNiloy, supremeaibd, ziaulhaquezia01) PR-এর **Approve** চাপেন। একমাত্র নিয়ম: যে account PR খুলেছে (PR author), তার নিজের Approve কখনও গণ্য নয়।
 4. `owner-approval.yml` লেবেল সরায় ও landing আবার চালায় (main সরে গেলে নিজে update নয় — Rank-1 waker; PR তখন Rank-1 হলে তবেই update)। trusted-base guard approval যাচাই করে: review-এর commit = বর্তমান head, অথবা PR-এর নিজস্ব +/- পরিবর্তন হুবহু এক (main merge approval নষ্ট করে না; নতুন কোড করে)।
-   - generated ফাইল (`scripts/ops/_INDEX.md`, `docs/generated/*`) এই ছাপে গোনা হয় না → index regen-এ আবার Approve লাগে না।
+   - generated ফাইল (`ops/ops/_INDEX.md`, `docs/generated/*`) এই ছাপে গোনা হয় না → index regen-এ আবার Approve লাগে না।
    - push-এ GitHub নিজে approval dismiss করলেও (stale-review dismissal) ছাপ হুবহু মিললে approval বহাল; মানুষের dismissal কখনো নয়।
    - **auto-sync PR (`sync/patch-*`):** public-এ allowlisted non-author owner যে patch Approve করে merge করেছেন, private PR-এর diff সেটার সাথে হুবহু এক ও patch sha256 মিললে আলাদা Approve লাগে না — মন্তব্য: "approved by X via supremeai-public#N"। কিছু না মিললে স্বাভাবিক hold।
 5. PR স্বাভাবিক queue-তে ফেরে ও rank-1 হলে একবার full CI চলে, সবুজ হলে merge হয়।

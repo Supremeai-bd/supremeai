@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "ci" / "bisect_lesson_feed.py"
+SCRIPT = ROOT / "ops" / "ci" / "bisect_lesson_feed.py"
 
 
 def _load():
@@ -76,7 +76,7 @@ def test_main_without_report_is_honest_noop():
 
 def _load_nightly_bisect():
     name = "nightly_bisect_for_contract"
-    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / "ci" / "nightly_bisect.py")
+    spec = importlib.util.spec_from_file_location(name, ROOT / "ops" / "ci" / "nightly_bisect.py")
     m = importlib.util.module_from_spec(spec)
     sys.modules[name] = m
     spec.loader.exec_module(m)

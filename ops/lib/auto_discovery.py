@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SCRIPT-INTELLIGENCE LIB (v9): auto-discovery helpers for scripts/.
+"""SCRIPT-INTELLIGENCE LIB (v9): auto-discovery helpers for ops/.
 
 WHY THIS EXISTS (user problem): many scripts hardcode file lists, module
 names, API routes and service URLs.  When the codebase changes those lists
@@ -24,11 +24,11 @@ DESIGN RULES
        pin a value without editing the script.
     4. results are cached per-process; pass refresh=True to re-scan.
 
-USAGE (from any script under scripts/):
+USAGE (from any script under ops/):
 
     import sys
     from pathlib import Path
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # ops/
     from lib.auto_discovery import (
         find_repo_root, discover_py_files, discover_fastapi_routes,
         discover_service_urls, existing_paths, require,
@@ -184,7 +184,7 @@ def discover_py_files(
     Prefers `git ls-files`; falls back to rglob for plain directories.
     Env override: DISCOVER_PY_ROOT pins the scan root.
     tracked_only: keep only git-tracked (cached) files, dropping untracked
-    working-tree strays — derived inventories (scripts/ops/_INDEX.md) MUST
+    working-tree strays — derived inventories (ops/ops/_INDEX.md) MUST
     use this so an index regenerated on a machine with stray untracked
     scripts cannot reference files that never existed in git history
     (phantom-row defect: committed index carried ops/download_all_pr_diffs.py
@@ -509,7 +509,7 @@ def discover_services_from_render_yaml() -> List[Dict[str, str]]:
     return entries
 
 
-if __name__ == "__main__":  # self-test:  python scripts/lib/auto_discovery.py
+if __name__ == "__main__":  # self-test:  python ops/lib/auto_discovery.py
     lay = get_layout()
     print(f"repo      : {lay.root}")
     print(f"backend   : {lay.backend}")

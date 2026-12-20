@@ -20,7 +20,7 @@ Rules
     GitHub rejects the whole file: a `startup_failure` with zero jobs).
 9.  `workflow_dispatch.inputs` must not exceed 25.
 10. Local composite action run steps must specify a shell.
-11. A `run:` step that invokes a repo script (`python scripts/...`) must be
+11. A `run:` step that invokes a repo script (`python ops/...`) must be
     able to find it: when a job checks out ONLY into a sub-path
     (`actions/checkout` with `path:`), the step needs a `working-directory`
     (step, job or workflow default) or an explicit `cd`.
@@ -31,7 +31,7 @@ Rules
 Why rule 11 exists
 ------------------
 PR #2152 made the "Merge Verified PR" job's owner-hold release call
-`python3 scripts/ci/apply_label.py` — but that job checks out only into
+`python3 ops/ci/apply_label.py` — but that job checks out only into
 `_verifier-base/`, so Python exited 2 ("can't open file") on every
 owner-approved PR, and owner-approved PRs (#2178, #2185) could never land.
 YAML, actionlint and the PR's own CI were all green.
@@ -350,7 +350,7 @@ def _subpath_job(step_extra: str, job_extra: str = "") -> str:
     return (
         "on: push\njobs:\n  a:\n    runs-on: x\n" + job_extra + "    steps:\n"
         "      - uses: actions/checkout@v5\n        with:\n          path: b\n"
-        "      - run: python3 scripts/ci/x.py\n" + step_extra
+        "      - run: python3 ops/ci/x.py\n" + step_extra
     )
 
 

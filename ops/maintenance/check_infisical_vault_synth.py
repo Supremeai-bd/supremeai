@@ -14,7 +14,7 @@ bug in #434) — informational only, so the weekly signal stays meaningful.
 
 Usage:
   INFISICAL_CLIENT_ID=... INFISICAL_CLIENT_SECRET=... INFISICAL_PROJECT_ID=... \
-      python scripts/maintenance/check_infisical_vault_synth.py
+      python ops/maintenance/check_infisical_vault_synth.py
 """
 
 from __future__ import annotations

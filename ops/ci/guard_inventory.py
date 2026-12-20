@@ -3,7 +3,7 @@
 
 The failure this prevents
 ------------------------
-On 2026-11-20 the repo held 261 modules in ``scripts/ci``. Exactly 38 were
+On 2026-11-20 the repo held 261 modules in ``ops/ci``. Exactly 38 were
 reachable from any workflow, and 94 of the guard-named ones were reachable from
 *neither* a workflow nor the roster. Each had been written to catch a specific
 regression, reviewed, merged — and never executed. One of them
@@ -34,10 +34,10 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-CI_DIR = REPO_ROOT / "scripts" / "ci"
+CI_DIR = REPO_ROOT / "ops" / "ci"
 WORKFLOW_DIR = REPO_ROOT / ".github" / "workflows"
 ROSTER = CI_DIR / "run_all_guards.py"
-REGISTER = REPO_ROOT / "scripts" / "ops" / "guard_inventory_register.json"
+REGISTER = REPO_ROOT / "ops" / "ops" / "guard_inventory_register.json"
 
 #: Names that mark a module as a guard rather than a library/tool.
 _GUARD_NAME_MARKERS = (
@@ -73,12 +73,12 @@ def callers() -> dict[str, list[str]]:
     found: dict[str, list[str]] = {}
 
     roster_src = ROSTER.read_text(encoding="utf-8", errors="ignore") if ROSTER.exists() else ""
-    for name in re.findall(r"scripts/ci/([A-Za-z0-9_]+\.py)", roster_src):
+    for name in re.findall(r"ops/ci/([A-Za-z0-9_]+\.py)", roster_src):
         found.setdefault(name, []).append("run_all_guards.py")
 
     for wf in sorted(WORKFLOW_DIR.glob("*.yml")):
         text = wf.read_text(encoding="utf-8", errors="ignore")
-        for name in re.findall(r"scripts/ci/([A-Za-z0-9_]+\.py)", text):
+        for name in re.findall(r"ops/ci/([A-Za-z0-9_]+\.py)", text):
             found.setdefault(name, []).append(f".github/workflows/{wf.name}")
 
     # Other in-tree callers (Makefile, docs scripts, other guards).
@@ -87,7 +87,7 @@ def callers() -> dict[str, list[str]]:
         if not p.exists():
             continue
         text = p.read_text(encoding="utf-8", errors="ignore")
-        for name in re.findall(r"scripts/ci/([A-Za-z0-9_]+\.py)", text):
+        for name in re.findall(r"ops/ci/([A-Za-z0-9_]+\.py)", text):
             found.setdefault(name, []).append(extra)
 
     return found
@@ -170,7 +170,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  - {name}")
         print(
             "\nWire it into run_all_guards.py, or record it in "
-            "scripts/ops/guard_inventory_register.json with a reason."
+            "ops/ops/guard_inventory_register.json with a reason."
         )
         return 1
 

@@ -45,8 +45,8 @@ Usage
     path = resolve("backend/api/routes")   # -> Path("core/api/routes") or None
     path = require("backend/api/routes")   # -> raises RepoPathError with advice
 
-    python scripts/ci/repo_paths.py --check   # report dead paths repo-wide
-    python scripts/ci/repo_paths.py --self-test
+    python ops/ci/repo_paths.py --check   # report dead paths repo-wide
+    python ops/ci/repo_paths.py --self-test
 """
 
 from __future__ import annotations
@@ -164,7 +164,7 @@ def alias_evidence() -> list[tuple[str, bool, bool]]:
 # --------------------------------------------------------------------------
 
 def _tracked_python(file_glob: str = "*.py") -> list[Path]:
-    """Tracked files under ``scripts/`` — git is the SSOT for "real" files."""
+    """Tracked files under ``ops/`` — git is the SSOT for "real" files."""
     try:
         out = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "ls-files", "scripts"],
@@ -199,7 +199,7 @@ def self_test() -> int:
         if not ok:
             failures += 1
 
-    check("REPO_ROOT contains scripts/ci", (REPO_ROOT / "scripts" / "ci").is_dir(), str(REPO_ROOT))
+    check("REPO_ROOT contains ops/ci", (REPO_ROOT / "scripts" / "ci").is_dir(), str(REPO_ROOT))
 
     # The alias must be justified by the tree, not by this file's opinion.
     for sub, under_backend, under_core in alias_evidence():
@@ -330,7 +330,7 @@ def svc(service_id: str, path: str = "") -> str:
 
 
 def bootstrap_sibling_import() -> None:
-    """Make ``import repo_paths`` work from a sibling ``scripts/*/`` directory.
+    """Make ``import repo_paths`` work from a sibling ``ops/*/`` directory.
 
     Calling this at module top makes a plain ``from repo_paths import svc``
     sufficient — no try/except, no path arithmetic at each call site.

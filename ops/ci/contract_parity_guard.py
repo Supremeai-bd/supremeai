@@ -10,8 +10,8 @@ Architecture & Constitutional Mission:
     3. Valid YAML structure for OpenAPI schema surfaces.
 
 Usage:
-  python scripts/ci/contract_parity_guard.py --check       # Run full repo contract guard
-  python scripts/ci/contract_parity_guard.py --self-test    # Run hermetic self-test suite
+  python ops/ci/contract_parity_guard.py --check       # Run full repo contract guard
+  python ops/ci/contract_parity_guard.py --self-test    # Run hermetic self-test suite
 """
 
 from __future__ import annotations

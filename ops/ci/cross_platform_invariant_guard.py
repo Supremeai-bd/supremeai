@@ -46,7 +46,7 @@ as an attribute on arbitrary receivers is out of scope (use read_text
 or module-level open); URL building without a visible scheme literal in
 the same expression is still flagged by R4.
 
-Pure stdlib. Run: python3 scripts/ci/cross_platform_invariant_guard.py --self-test
+Pure stdlib. Run: python3 ops/ci/cross_platform_invariant_guard.py --self-test
 """
 
 from __future__ import annotations

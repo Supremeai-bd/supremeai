@@ -264,7 +264,7 @@ if __name__ == "__main__":
 # ফাইল    : security_penetration_test.py
 # প্রকল্প  : SupremeAI 2.0 — Testing Suite
 # উদ্দেশ্য  : স্বয়ংক্রিয় সিকিউরিটি পেনিট্রেশন টেস্ট এবং দুর্বলতা স্ক্যান
-# মডিউল   : scripts/testing
+# মডিউল   : ops/testing
 # লেখক    : SupremeAI Architecture Team
 # তারিখ   : ২০ জুলাই, ২০২৬
 # ============================================================================
@@ -284,9 +284,9 @@ Simulates security attacks to identify vulnerabilities.
   • Automated risk score calculation
 
 ব্যবহার:
-  python scripts/testing/security_penetration_test.py --target http://localhost:8000  # is_local()
-  python scripts/testing/security_penetration_test.py --target http://localhost:8000 --scope full  # is_local()
-  python scripts/testing/security_penetration_test.py --target http://localhost:8000 --tests headers,ratelimit  # is_local()
+  python ops/testing/security_penetration_test.py --target http://localhost:8000  # is_local()
+  python ops/testing/security_penetration_test.py --target http://localhost:8000 --scope full  # is_local()
+  python ops/testing/security_penetration_test.py --target http://localhost:8000 --tests headers,ratelimit  # is_local()
 """
 
 

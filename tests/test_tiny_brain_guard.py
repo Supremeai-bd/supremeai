@@ -8,14 +8,14 @@ from pathlib import Path
 import pytest
 import yaml
 
-from scripts.ci import tiny_brain_pr_guard as guard
+from ops.ci import tiny_brain_pr_guard as guard
 sys.path.insert(0, str(Path(__file__).resolve().parent / "ci"))  # nightly_ops_support
 from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
 
 REPO = "Supremeai-bd/supremeai"
 HEAD, BASE, MERGE, OTHER = (char * 40 for char in "abcd")
 ROOT = Path(__file__).resolve().parents[1]
-PROTECTED = "scripts/ci/tiny_brain_pr_guard.py"
+PROTECTED = "ops/ci/tiny_brain_pr_guard.py"
 OWNER = "SaifulHaqueNiloy"
 AGENT = "paykaribazaronline"
 
@@ -151,14 +151,14 @@ def test_render_requires_exact_sha_or_an_eligible_successful_fallback(
 
 
 @pytest.mark.parametrize(("path", "category"), [
-    (PROTECTED, "gate"), ("config/owner_approvers.json", "gate"), ("scripts/ci/merge_gate.py", "gate"),
-    ("scripts/ci/gh_transport.py", "gate"), ("scripts/__init__.py", "gate"),
+    (PROTECTED, "gate"), ("config/owner_approvers.json", "gate"), ("ops/ci/merge_gate.py", "gate"),
+    ("ops/ci/gh_transport.py", "gate"), ("ops/__init__.py", "gate"),
     (".github/actions/sync-pr-queue/action.yml", "gate"),
-    ("scripts/ci/_repo_bootstrap.py", "gate"),
-    ("core/alembic_migrations/example.py", "data"), ("infrastructure/supabase/migrations/1.sql", "data"),
-    ("gateway/service/keygen.py", "secret"), ("scripts/runtime/infisical_bootstrap.py", "secret"),
+    ("ops/ci/_repo_bootstrap.py", "gate"),
+    ("core/alembic_migrations/example.py", "data"), ("infra/supabase/migrations/1.sql", "data"),
+    ("gateway/service/keygen.py", "secret"), ("ops/runtime/infisical_bootstrap.py", "secret"),
     ("core/api/dependencies.py", "secret"), ("core/security/policy.py", "secret"), ("deploy/.env.production", "secret"),
-    ("render.yaml", "deploy"), ("scripts/ci/render_trigger_deploy.py", "deploy"),
+    ("render.yaml", "deploy"), ("ops/ci/render_trigger_deploy.py", "deploy"),
 ])
 def test_admin_critical_changes_need_owner_review(snapshot, path, category):
     result = decide(snapshot, [{"filename": path}])
@@ -168,11 +168,11 @@ def test_admin_critical_changes_need_owner_review(snapshot, path, category):
 
 # বাংলা (#1420): আগে এগুলো red/review ছিল — ৯৬% PR owner-এ যেত। এখন CI সবুজ হলেই land।
 @pytest.mark.parametrize("path", [
-    "config/ci/unknown.json", "docs/example.sh", "scripts/ci/new_security_gate.py", "new-area/implementation.py",
+    "config/ci/unknown.json", "docs/example.sh", "ops/ci/new_security_gate.py", "new-area/implementation.py",
     "gateway/provider_chain.py", "gateway/main.py", "gateway/service/app.py",
     # বাংলা: core/agent_tool_policy.py আর রুটিন নয় — agent tool access = admin (মালিকের নিয়ম, ২০২৬-১২-০৩)
     # বাংলা: .github/scripts/constitution/ আর রুটিন নয় — agent-নিয়ম প্রয়োগের engine (মালিকের নিয়ম, ২০২৬-১২-০৩)
-    "infrastructure/mcp-control-plane/src/server.ts",
+    "infra/mcp-control-plane/src/server.ts",
     "tests/test_tiny_brain_guard.py", ".env.example",
 ])
 def test_routine_paths_land_after_ci_without_owner(snapshot, path):
@@ -520,7 +520,7 @@ def test_push_dismissed_review_on_head_still_needs_the_fingerprint(snapshot):
 
 def test_generated_index_changes_do_not_require_reapproval(snapshot):
     files, same = _same_change_files()
-    files = [*files, {"filename": "scripts/ops/_INDEX.md", "status": "modified", "patch": "@@ -1 +1 @@\n-a\n+b"},
+    files = [*files, {"filename": "ops/ops/_INDEX.md", "status": "modified", "patch": "@@ -1 +1 @@\n-a\n+b"},
              {"filename": "docs/generated/architecture_gap_map.json", "status": "modified", "patch": "@@ -1 +1 @@\n-1\n+2"}]
     snapshot["changed_files"] = len(files)
     assert decide(snapshot, files, reviews=[_review(OWNER, OTHER)], compare=same)["reason"] == "owner_approved"
@@ -603,16 +603,16 @@ def test_patch_to_files_shapes_like_github_and_rejects_binary():
 
 # ── agent: hack-এর কাজে লাগতে পারে এমন পরিবর্তনে সবসময় admin (মালিকের নিয়ম, ২০২৬-১২-০৩) ──────────
 @pytest.mark.parametrize("path", [
-    "AGENTS.md", "core/AGENTS.md", "vscode/AGENTS.md", "CLAUDE.md", ".agents/rules/minimal-elegance.md",
+    "AGENTS.md", "core/AGENTS.md", "public-mirror/packages/vscode-agent-monitor/AGENTS.md", "CLAUDE.md", ".agents/rules/minimal-elegance.md",
     ".agents/skills/debugger/SKILL.md", ".kilo/kilo.jsonc", "mcp.json", ".github/copilot-instructions.md",
-    ".githooks/pre-push", "scripts/git/pre-push", ".pre-commit-config.yaml",
-    ".gitleaks.toml", "scripts/ci/run_all_guards.py", "scripts/ops/activate_githooks.py",
-    "infrastructure/mcp-control-plane/src/tools/github.tools.ts",
-    "infrastructure/mcp-control-plane/src/registry/capability.registry.ts",
-    "infrastructure/mcp-control-plane/src/dynamic/tool.registry.ts",
-    "infrastructure/mcp-control-plane/src/actions/executor.ts",
+    ".githooks/pre-push", "ops/git/pre-push", ".pre-commit-config.yaml",
+    ".gitleaks.toml", "ops/ci/run_all_guards.py", "ops/ops/activate_githooks.py",
+    "infra/mcp-control-plane/src/tools/github.tools.ts",
+    "infra/mcp-control-plane/src/registry/capability.registry.ts",
+    "infra/mcp-control-plane/src/dynamic/tool.registry.ts",
+    "infra/mcp-control-plane/src/actions/executor.ts",
     "core/agent_tool_policy.py", "core/mcp_runtime/mcp_allowlist.py", "core/tools/headless_agent_registry.py",
-    ".github/constitution/rules.yml", ".github/constitution/exceptions.yml", "scripts/ci/generate_agents_md.py",
+    ".github/constitution/rules.yml", ".github/constitution/exceptions.yml", "ops/ci/generate_agents_md.py",
     ".github/scripts/constitution/gates.py",
 ])
 def test_agent_rules_hooks_tower_tools_and_permissions_always_need_owner(snapshot, path):
@@ -624,17 +624,17 @@ def test_every_script_a_hook_runs_needs_owner_and_the_list_comes_from_trusted_fi
     """বাংলা: pre-push/pre-commit যা চালায় — guard roster-এর প্রতিটি guard সহ — admin; মন্তব্যে নাম থাকলে নয়।"""
     (tmp_path / ".githooks").mkdir()
     (tmp_path / ".githooks/pre-push").write_text(
-        "python3 scripts/ci/new_guard.py\n# scripts/ci/only_mentioned.py\npython3 .github/scripts/x/y.py\n")
+        "python3 ops/ci/new_guard.py\n# ops/ci/only_mentioned.py\npython3 .github/scripts/x/y.py\n")
     surface = guard.hook_surface(tmp_path)
-    assert "scripts/ci/new_guard.py" in surface and "scripts/ci/only_mentioned.py" not in surface
-    assert ".github/scripts/x/y.py" in surface and "scripts/x/y.py" not in surface
+    assert "ops/ci/new_guard.py" in surface and "ops/ci/only_mentioned.py" not in surface
+    assert ".github/scripts/x/y.py" in surface and "ops/x/y.py" not in surface
     real = guard.hook_surface()
-    assert {"scripts/ci/bandit_sast_guard.py", "scripts/ci/scan_secret_logs.py"} <= real
-    assert guard.admin_path_reason("scripts/ci/bandit_sast_guard.py") == "agent"
+    assert {"ops/ci/bandit_sast_guard.py", "ops/ci/scan_secret_logs.py"} <= real
+    assert guard.admin_path_reason("ops/ci/bandit_sast_guard.py") == "agent"
 
 
-@pytest.mark.parametrize("path", ["docs/INDEX.md", "core/services/foo.py", "scripts/ci/sync_pr_queue_labels.py",
-                                  "infrastructure/mcp-control-plane/src/health/probe.ts", "tests/test_x.py"])
+@pytest.mark.parametrize("path", ["docs/INDEX.md", "core/services/foo.py", "ops/ci/sync_pr_queue_labels.py",
+                                  "infra/mcp-control-plane/src/health/probe.ts", "tests/test_x.py"])
 def test_ordinary_code_stays_routine(snapshot, path):
     assert guard.admin_path_reason(path) is None
     assert decide(snapshot, [{"filename": path}])["decision"] == "AUTO_MERGE"

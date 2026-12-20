@@ -16,10 +16,10 @@ fingerprint = md5(primary_group | normalized_problem | affected_scope | root_cau
   - `--allow-duplicate` escape hatch (কারণসহ ম্যানুয়াল ব্যতিক্রম)
 
 Usage (CLI):
-    python scripts/agents/issue_fingerprint.py --group pipeline \
-        --problem "register race reconciliation" --scope "scripts/ci/pipeline_failure_register.py" \
+    python ops/agents/issue_fingerprint.py --group pipeline \
+        --problem "register race reconciliation" --scope "ops/ci/pipeline_failure_register.py" \
         --root-cause concurrency
-    python scripts/agents/issue_fingerprint.py --check <fp> [--closed-window 7]
+    python ops/agents/issue_fingerprint.py --check <fp> [--closed-window 7]
 """
 
 from __future__ import annotations
@@ -38,8 +38,8 @@ from pathlib import Path
 # dedup-কী হিসেবে find_active_duplicate/duplicate_guard এটি ব্যবহার করে।
 try:
     from incident_fingerprint import extract_incident_fingerprint
-except ImportError:  # package context (scripts.agents.… হিসেবে import হলে)
-    from scripts.agents.incident_fingerprint import extract_incident_fingerprint
+except ImportError:  # package context (ops.agents.… হিসেবে import হলে)
+    from ops.agents.incident_fingerprint import extract_incident_fingerprint
 
 if sys.stdout.encoding != "utf-8":
     try:

@@ -16,8 +16,8 @@ import sys
 import unittest
 from pathlib import Path
 
-AGENTS = Path(__file__).resolve().parent.parent / "scripts" / "agents"
-CI = Path(__file__).resolve().parent.parent / "scripts" / "ci"
+AGENTS = Path(__file__).resolve().parent.parent / "ops" / "agents"
+CI = Path(__file__).resolve().parent.parent / "ops" / "ci"
 sys.path.insert(0, str(AGENTS))
 sys.path.insert(0, str(CI))
 
@@ -216,7 +216,7 @@ class VendoredTreeGuard(unittest.TestCase):
     def test_19_clean_pr_passes(self):
         verdict = vg.guard_added_files(
             [
-                vg.AddedFile("scripts/agents/scout_extractor.py", 9000),
+                vg.AddedFile("ops/agents/scout_extractor.py", 9000),
                 vg.AddedFile("tests/test_s11_surgical_adoption.py", 7000),
             ]
         )

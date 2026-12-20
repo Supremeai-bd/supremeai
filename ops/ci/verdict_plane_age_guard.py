@@ -44,9 +44,9 @@ Data source (read-only):
                      (tower/হাতে সংগ্রহ করা রসিদ) — অফলাইন, deterministic
 
 Usage:
-    python scripts/ci/verdict_plane_age_guard.py --self-test
-    python scripts/ci/verdict_plane_age_guard.py --check --sla-hours 24
-    python scripts/ci/verdict_plane_age_guard.py --input-file prs.json --format json
+    python ops/ci/verdict_plane_age_guard.py --self-test
+    python ops/ci/verdict_plane_age_guard.py --check --sla-hours 24
+    python ops/ci/verdict_plane_age_guard.py --input-file prs.json --format json
 """
 from __future__ import annotations
 

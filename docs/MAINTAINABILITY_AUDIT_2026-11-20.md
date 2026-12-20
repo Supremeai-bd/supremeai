@@ -27,14 +27,14 @@ exist — but **no workflow invokes the roster**:
 
 ```
 $ grep -rn "run_all_guards" .github/   → 0 hits
-$ grep -c "run_all_guards" scripts/ci/run_all_guards.py → (defines GUARDS, 56 entries)
+$ grep -c "run_all_guards" ops/ci/run_all_guards.py → (defines GUARDS, 56 entries)
 ```
 
 `make guards` runs it locally. CI does not. Direct consequence:
 
 | Metric | Value |
 |---|---|
-| `scripts/ci/*.py` modules | **261** |
+| `ops/ci/*.py` modules | **261** |
 | reachable from any `.github/workflows/*.yml` | **38** |
 | never invoked by CI | **223** |
 | roster entries running `--self-test` **only** | **30** of 56 |
@@ -44,11 +44,11 @@ A guard whose `--check` never runs is documentation, not a gate. `--self-test` v
 guard's own logic against fixtures — valuable, but it cannot detect that the repo is
 currently violating the rule.
 
-**Proven**, `scripts/ci/sprawl_guard.py`:
+**Proven**, `ops/ci/sprawl_guard.py`:
 * absent from the roster entirely;
 * `--check` exits **1** today with 4 real violations —
-  `scripts/migrate_logging_imports.py`, `scripts/pre_push_shared.sh`,
-  `scripts/setup_git_hooks.py`, `scripts/validate_schemas.py`.
+  `ops/migrate_logging_imports.py`, `ops/pre_push_shared.sh`,
+  `ops/setup_git_hooks.py`, `ops/validate_schemas.py`.
 
 **Also applies to the architecture guardian shipped in #706:**
 `architecture_gap_guardian.py` has roster entries (lines 63–64), but the roster does not run,
@@ -141,9 +141,9 @@ re-investigated.
 core.agents.governance.bias_detection_agent  -> core.llm.language_model
 core.agents.governance.explainability_agent  -> core.llm.language_model
 core.api.routes.pr_review_api                -> tools.pr_reviewer
-scripts.ops.audit_underutilized_capabilities -> scripts.audit_isolated_components
-scripts.ops.supreme_ops                      -> tools.tool_knowledge_injector
-scripts.ops.verify_capabilities              -> core.evolution.self_evolution_agent
+ops.ops.audit_underutilized_capabilities -> scripts.audit_isolated_components
+ops.ops.supreme_ops                      -> tools.tool_knowledge_injector
+ops.ops.verify_capabilities              -> core.evolution.self_evolution_agent
 ```
 
 ### G.6 Manual work that can be automated
@@ -235,35 +235,35 @@ retired. Agents pay for that twice — once in tokens, once in wrong conclusions
 
 ## 1. What I found (evidence)
 
-### 1.1 🔴 The `scripts/` ↔ `scripts/ops/` mirror is the #1 maintainability defect
+### 1.1 🔴 The `ops/` ↔ `ops/ops/` mirror is the #1 maintainability defect
 
 ```bash
-$ python3 scripts/ci/mirror_drift_guard.py   # tail
+$ python3 ops/ci/mirror_drift_guard.py   # tail
 Total mirror groups: 176, drifted: 107
 ```
 
-* 198 files under `scripts/ops/`, of which **102 have a same-path twin** at the `scripts/` root.
+* 198 files under `ops/ops/`, of which **102 have a same-path twin** at the `ops/` root.
 * Only **2** of those pairs are still byte-identical. **100 have diverged.**
 
 `api_contract_diff.py` differs by trailing commas, `print()` vs `print("")`, and a
 `dataclasses` import ordering; `backup_telegram.py` differs by a whole
 `collect_docs_and_artifacts()` function. `info`-level divergence — which means **every read of
 either copy silently teaches an agent the wrong file**. This is the most expensive failure mode
-in the repo: an agent that reads `scripts/advanced_analysis/api_contract_diff.py` when CI runs
-`scripts/ops/...` (or vice versa) burns a full context window and still gets it wrong.
+in the repo: an agent that reads `ops/advanced_analysis/api_contract_diff.py` when CI runs
+`ops/ops/...` (or vice versa) burns a full context window and still gets it wrong.
 
 Worse, the guard that catches this is **report-only** (`ops-maintenance.yml`, exit 0 always):
 
 ```yaml
 - name: Mirror drift guard (report-only)
-  run: python scripts/ci/mirror_drift_guard.py
+  run: python ops/ci/mirror_drift_guard.py
 ```
 
 So 107 drifts are *known, logged, and ignored* on a schedule.
 
 ### 1.2 🔴 The env/config SSOT contract was dead — fixed in this branch
 
-`scripts/ci/generate_env_example.py` is the single generator that derives `.env.example` from
+`ops/ci/generate_env_example.py` is the single generator that derives `.env.example` from
 `core/config_classification.py::CONFIG_SPECS`. All three sibling guards share a locator
 (`config_classification_locator.py`) that exists specifically because "both guards kept the old
 path hardcoded — so both crashed with `FileNotFoundError` on every run and the only validators of
@@ -296,15 +296,15 @@ wiring to CI is still missing.
 | `README.md` | ~4,045 |
 | `ECOSYSTEM_MAP.md` | ~3,627 |
 | `CONTRIBUTING.md` | ~3,279 |
-| `scripts/ops/_INDEX.md` (990 rows) | ~21,905 |
+| `ops/ops/_INDEX.md` (990 rows) | ~21,905 |
 | **Total** | **~40,400** |
 
 Two aggravating factors:
 
 1. `AGENTS.md` is **generated from `.github/constitution/rules.yml`** and packed into 21 lines
    *over 400 characters*. It is a 6,900-token wall with no section anchors an agent can jump to.
-2. The real navigation asset (`scripts/ops/_INDEX.md`, 990 rows) is 22k tokens and is *itself*
-   one of the drifted mirrors — it lists both `scripts/x.py` and `scripts/ops/x.py` rows.
+2. The real navigation asset (`ops/ops/_INDEX.md`, 990 rows) is 22k tokens and is *itself*
+   one of the drifted mirrors — it lists both `ops/x.py` and `ops/ops/x.py` rows.
 3. 47 skills in `.agents/skills/` total **~89,000 tokens**. Nothing in `AGENTS.md` says which
    subset to load for which task, so agents either load none (and re-derive conventions) or too
    many (and drown).
@@ -319,7 +319,7 @@ all three to find out which one is current. 25 markdown files claim SSOT status.
   `backend/core/config_validation.py` / `backend/core/config_validator.py` — paths that no longer
   exist. Its own docstring promises `[discovery]` warn-and-skip, so it survives — but the
   exception is now protecting nothing. It is **not wired into CI at all**.
-* `scripts/ci/audit_suite.py` still carries a full `backend/**` path-multiplier table.
+* `ops/ci/audit_suite.py` still carries a full `backend/**` path-multiplier table.
 * `generate_env_example.py` (before this fix) — see 1.2.
 * Conclusion: *"guard exists"* does not imply *"guard runs"* or *"guard still protects"*.
 
@@ -360,16 +360,16 @@ by an existing guard.
 ### Pillar 1 — Kill the mirror (30–40% of all agent confusion)
 
 **P1.1 · Decide one canonical tree and delete the other (blocking).**
-`scripts/ops/` was introduced as a reorganisation but nothing ever completed it. Pick by evidence,
+`ops/ops/` was introduced as a reorganisation but nothing ever completed it. Pick by evidence,
 not preference:
-* CI references **both** (`scripts/ops/wiring_atlas.py` ×6, `scripts/ops/feature_parity_sentinel.py` ×2,
-  `scripts/ci/*` ×~60).
-* `scripts/ops/_INDEX.md` and `generate_script_index.py` assume the full tree under `scripts/`.
-* Recommendation: **canonical = `scripts/` root paths as CI already invokes them; delete the 100
-  drifted `scripts/ops/` twins, keep the ~96 `scripts/ops/`-only files (they are the real
+* CI references **both** (`ops/ops/wiring_atlas.py` ×6, `ops/ops/feature_parity_sentinel.py` ×2,
+  `ops/ci/*` ×~60).
+* `ops/ops/_INDEX.md` and `generate_script_index.py` assume the full tree under `ops/`.
+* Recommendation: **canonical = `ops/` root paths as CI already invokes them; delete the 100
+  drifted `ops/ops/` twins, keep the ~96 `ops/ops/`-only files (they are the real
   reorganisation cohort).** That keeps every existing CI invocation valid and removes all
   ambiguity.
-* Do it in **one PR, generated not hand-edited** (`scripts/ci/plan_duplicate_refactors.py` already
+* Do it in **one PR, generated not hand-edited** (`ops/ci/plan_duplicate_refactors.py` already
   exists and is currently unreferenced — wire it into the PR lane as the generator/evidence).
 
 **P1.2 · Make the ratchet bite.** Once drift is 0, split the guard into two modes so it can never
@@ -437,7 +437,7 @@ agents (`coder` ≈ 12 tools: `code.*` + github read + bridge). One profile = on
 
 ### Pillar 4 — Turn governance into *verified* governance
 
-**P4.1 · "Guard exists" → "guard runs".** Add a meta-guard: every `scripts/ci/*_guard.py` must
+**P4.1 · "Guard exists" → "guard runs".** Add a meta-guard: every `ops/ci/*_guard.py` must
 appear in `run_all_guards.py` or in a dated `report-only` allowlist with a reason. `wiring_integrity_guard.py`
 already validates the *roster*; this validates the *inverse* (a guard nobody runs).
 
@@ -486,7 +486,7 @@ generator — not a redesign.
 
 I could not reach `https://supremeai-mcp-tower-live.onrender.com/mcp` from this sandbox (egress is
 restricted to GitHub/npm/PyPI; the host resolves but connections are blocked), so the Tower analysis
-above is from source (`infrastructure/mcp-control-plane/src/`, 173 TS files / 35,175 LOC) rather
+above is from source (`infra/mcp-control-plane/src/`, 173 TS files / 35,175 LOC) rather
 than from a live `tools/list` probe. The tool counts are derived from the `server.tool` /
 `server.registerTool` call sites, which is the same set `registerAllTools` advertises.
 
@@ -500,11 +500,11 @@ file with high confidence.
 ## 5. Reproduce
 
 ```bash
-python3 scripts/ci/mirror_drift_guard.py                       # 176 groups, 107 drifted
-python3 scripts/ci/generate_env_example.py --check             # now exits 1: 57-var backlog
-python3 scripts/ci/wiring_integrity_guard.py --check           # roster verified incl. new entry
-python3 scripts/ci/docs_link_integrity_guard.py                # link ratchet (holds)
+python3 ops/ci/mirror_drift_guard.py                       # 176 groups, 107 drifted
+python3 ops/ci/generate_env_example.py --check             # now exits 1: 57-var backlog
+python3 ops/ci/wiring_integrity_guard.py --check           # roster verified incl. new entry
+python3 ops/ci/docs_link_integrity_guard.py                # link ratchet (holds)
 ```
 
-Changes in this branch: `scripts/ci/generate_env_example.py` (shared locator),
-`scripts/ci/run_all_guards.py` (env SSOT contract wired), this document.
+Changes in this branch: `ops/ci/generate_env_example.py` (shared locator),
+`ops/ci/run_all_guards.py` (env SSOT contract wired), this document.

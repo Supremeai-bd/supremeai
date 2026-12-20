@@ -15,7 +15,7 @@ from pathlib import Path
 from nightly_ops_support import nightly_text  # noqa: E402 — split nightly workflow loader
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "ci" / "import_time_ratchet.py"
+SCRIPT = ROOT / "ops" / "ci" / "import_time_ratchet.py"
 BASELINE = ROOT / "config" / "ci" / "import-time-baseline.json"
 # Bangla (issue #2436): edge-gateway/typecheck/vitest gates moved from the old
 # unified-pipeline layout to ci-pr.yml's `edge-gateway` job — the pre-push guard

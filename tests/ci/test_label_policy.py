@@ -9,9 +9,9 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
-SIDECARS = ROOT / 'infrastructure/mcp-control-plane/sidecars'
+SIDECARS = ROOT / 'infra/mcp-control-plane/sidecars'
 sys.path.insert(0, str(SIDECARS))
-sys.path.insert(0, str(ROOT / 'scripts/agents'))
+sys.path.insert(0, str(ROOT / 'ops/agents'))
 import issue_label_policy as policy  # noqa: E402 — source-path bootstrap
 import gh_label_ensure as ensure  # noqa: E402 — source-path bootstrap
 
@@ -147,15 +147,15 @@ class WiringTests(unittest.TestCase):
         self.assertIn('labels: ["type:bug"', (ROOT / '.github/ISSUE_TEMPLATE/bug_report.yml').read_text())
         self.assertIn('labels: ["type:feature"', (ROOT / '.github/ISSUE_TEMPLATE/feature_request.yml').read_text())
         for name in ['src/adapters/github/index.ts', 'src/tools/integrations.tools.ts']:
-            self.assertIn('prepareIssueLabels', (ROOT / 'infrastructure/mcp-control-plane' / name).read_text())
-        docker = (ROOT / 'infrastructure/mcp-control-plane/Dockerfile').read_text()
+            self.assertIn('prepareIssueLabels', (ROOT / 'infra/mcp-control-plane' / name).read_text())
+        docker = (ROOT / 'infra/mcp-control-plane/Dockerfile').read_text()
         self.assertIn('COPY sidecars ./sidecars', docker)
 
     def test_producers_do_not_bypass_policy_failure(self):
-        discovery = (ROOT / 'scripts/agents/create_issue.py').read_text()
+        discovery = (ROOT / 'ops/agents/create_issue.py').read_text()
         self.assertNotIn('label-ensure] skipped:', discovery)
         self.assertEqual(discovery.count('labels = ensure_labels(labels)'), 2)
-        rules = (ROOT / 'scripts/agents/rules_breaker.py').read_text()
+        rules = (ROOT / 'ops/agents/rules_breaker.py').read_text()
         self.assertIn('labels = ensure_labels(labels, repo=REPO)', rules)
         self.assertIn('blocked issue creation: {exc}")\n        return', rules)
 

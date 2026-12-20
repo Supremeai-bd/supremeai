@@ -16,7 +16,7 @@ Features:
 - Integration with existing FreeTierTracker singleton
 
 Usage:
-    python -m scripts.orchestrator.auto_budget_guardian
+    python -m ops.orchestrator.auto_budget_guardian
     # Or run as a background service
 """
 

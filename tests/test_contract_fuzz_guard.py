@@ -22,9 +22,9 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-GUARD = REPO_ROOT / "scripts" / "ci" / "contract_fuzz_guard.py"
-ROSTER = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
-BASELINE = REPO_ROOT / "scripts" / "ci" / "contract_fuzz_baseline.json"
+GUARD = REPO_ROOT / "ops" / "ci" / "contract_fuzz_guard.py"
+ROSTER = REPO_ROOT / "ops" / "ci" / "run_all_guards.py"
+BASELINE = REPO_ROOT / "ops" / "ci" / "contract_fuzz_baseline.json"
 
 # The floor, shrink-only. Landed 2026-10-28 (seed 42, 60s, 8165 interactions)
 # with four classes: ignored_auth, missing_required_header,
@@ -75,7 +75,7 @@ def test_baseline_floor_pinned() -> None:
 def test_roster_wiring_pinned() -> None:
     """The guard is discoverable/executable via the run_all_guards roster."""
     roster = ROSTER.read_text(encoding="utf-8")
-    assert "scripts/ci/contract_fuzz_guard.py" in roster, (
+    assert "ops/ci/contract_fuzz_guard.py" in roster, (
         "guard unwired from roster — the #1735 zero-callers death mode repeats"
     )
 

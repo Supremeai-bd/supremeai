@@ -1,13 +1,13 @@
-# scripts/ ruff config (#2469)
+# ops/ ruff config (#2469)
 # =====================================================================================
-# Issue #2469: scripts/ had ~2,317 ruff violations (483 blind-exception, 159
+# Issue #2469: ops/ had ~2,317 ruff violations (483 blind-exception, 159
 # named-but-unused) — confirmed partial-cleanup left ~1,625 still open. There was
-# NO ruff.toml in scripts/, so CI couldn't gate against regression. This config:
-#   1. Defines the rule set scripts/ must obey (a pragmatic subset — full strict
+# NO ruff.toml in ops/, so CI couldn't gate against regression. This config:
+#   1. Defines the rule set ops/ must obey (a pragmatic subset — full strict
 #      would block on the existing debt, so we start with the highest-signal rules).
-#   2. Allows scripts/ci scripts to be migrated incrementally — `per-file-ignores`
+#   2. Allows ops/ci scripts to be migrated incrementally — `per-file-ignores`
 #      exempts the noisiest legacy files with TODOs pointing back to #2469.
-#   3. Is picked up automatically by `ruff check scripts/` and CI gates.
+#   3. Is picked up automatically by `ruff check ops/` and CI gates.
 #
 # Migration path: each new rule added here is a deliberate decision to enforce it.
 # When the violation count for a rule hits zero, add it to `select` permanently.
@@ -54,8 +54,8 @@ ignore = [
 [lint.per-file-ignores]
 # Legacy audit/devops scripts with heavy fire-and-forget patterns — scheduled for
 # incremental migration in #2469 follow-up PRs. Each entry has a TODO + issue ref.
-# NOTE: paths are relative to THIS config file (scripts/ruff.toml), so "ci/*.py"
-# resolves to scripts/ci/*.py when ruff runs against scripts/.
+# NOTE: paths are relative to THIS config file (ops/ruff.toml), so "ci/*.py"
+# resolves to ops/ci/*.py when ruff runs against ops/.
 "devops/*.py" = ["E402", "C901"]  # complex legacy functions
 "audit/*.py" = ["E402"]            # late imports for optional deps
 "advanced_analysis/*.py" = ["C901", "F841"]  # TODO #2469: 6 files with F841

@@ -19,11 +19,11 @@ logger = logging.getLogger("supremeai.gateway")
 def _get_service_endpoint() -> Optional[Callable[..., Any]]:
     # বাংলা মন্তব্য: DRY নীতি পালন — রিপো পাথ ইমপোর্ট একবার একক হেল্পারে সংজ্ঞায়িত করা হলো যাতে jscpd ডুপ্লিকেশন না ধরে
     try:
-        from repo_paths import service_endpoint  # scripts/ci on sys.path in tooling
+        from repo_paths import service_endpoint  # ops/ci on sys.path in tooling
         return service_endpoint
     except ImportError:
         try:
-            sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ci"))
+            sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "ops" / "ci"))
             from repo_paths import service_endpoint
             return service_endpoint
         except Exception:

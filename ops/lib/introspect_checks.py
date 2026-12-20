@@ -81,7 +81,7 @@ def stale_paths(root: Path, scripts: List[Path]) -> List[IntrospectFinding]:
                 target=rel,
                 detail="references non-existent paths: " + ", ".join(sorted(bad)[:8]),
                 confidence="high",
-                hint="replace hardcoded list with scripts/lib/auto_discovery discovery or existing_paths()",
+                hint="replace hardcoded list with ops/lib/auto_discovery discovery or existing_paths()",
             ))
     return findings
 
@@ -159,8 +159,8 @@ def _docstring_lines(source: str) -> Set[int]:
 def _module_exists(root: Path, dotted: str) -> bool:
     """Resolve a dotted import against the tree, namespace-package aware.
 
-    Python 3.3+ namespace packages need no __init__.py, so ``scripts.ci.x``
-    imports fine when ``scripts/ci/x.py`` exists.  Checking only for
+    Python 3.3+ namespace packages need no __init__.py, so ``ops.ci.x``
+    imports fine when ``ops/ci/x.py`` exists.  Checking only for
     __init__.py mislabels healthy tests as orphans.
     """
     parts = dotted.split(".")
@@ -171,7 +171,7 @@ def _module_exists(root: Path, dotted: str) -> bool:
         if (candidate / "__init__.py").is_file():
             return True
         if candidate.is_dir() and i == len(parts):
-            return True  # bare namespace package import (e.g. `import scripts.ci`)
+            return True  # bare namespace package import (e.g. `import ops.ci`)
     return False
 
 

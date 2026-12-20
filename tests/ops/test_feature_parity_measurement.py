@@ -24,7 +24,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
-SENTINEL = ROOT / "scripts" / "ops" / "feature_parity_sentinel.py"
+SENTINEL = ROOT / "ops" / "ops" / "feature_parity_sentinel.py"
 SPEC = importlib.util.spec_from_file_location("feature_parity_sentinel", SENTINEL)
 sentinel = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(sentinel)
@@ -75,7 +75,7 @@ class NotMeasuredContract(unittest.TestCase):
 
     def test_baseline_write_refused_when_unmeasured(self):
         """ফাঁপা debt baseline যেন আবার তৈরি না হয়।"""
-        target = ROOT / "scripts" / "ops" / "__a5_should_not_exist.json"
+        target = ROOT / "ops" / "ops" / "__a5_should_not_exist.json"
         try:
             proc, _ = _run(
                 {"FE_PARITY_ROOT": str(ROOT / "__no_such_frontend__")},

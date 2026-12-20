@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tests/test_mcp_registry_catalog.py — tests for scripts/ci/mcp_registry_catalog.py.
+"""tests/test_mcp_registry_catalog.py — tests for ops/ci/mcp_registry_catalog.py.
 
 Issue #2161 R52 option A: the MCP Registry catalog fetcher is REPORT-ONLY.
 These tests pin the four contracts that make that safe:
@@ -32,7 +32,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-PROBE = REPO_ROOT / "scripts" / "ci" / "mcp_registry_catalog.py"
+PROBE = REPO_ROOT / "ops" / "ci" / "mcp_registry_catalog.py"
 
 
 def _load_probe():

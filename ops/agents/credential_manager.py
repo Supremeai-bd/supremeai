@@ -21,9 +21,9 @@ Rules (#2644 §4-5): স্ক্রিপ্ট সোর্সে কোনো
 Breaker এজেন্ট জিরো-কি স্যান্ডবক্সে চলে — এই মডিউল তাকে কোনো কী দেয় না।
 
 CLI:
-    python scripts/agents/credential_manager.py --slot agent-3 --print-scope
-    python scripts/agents/credential_manager.py --lease unregistered-agent --ttl 3600
-    python scripts/agents/credential_manager.py --audit --require GITHUB_APP_ID --require GITHUB_APP_PRIVATE_KEY
+    python ops/agents/credential_manager.py --slot agent-3 --print-scope
+    python ops/agents/credential_manager.py --lease unregistered-agent --ttl 3600
+    python ops/agents/credential_manager.py --audit --require GITHUB_APP_ID --require GITHUB_APP_PRIVATE_KEY
 
 Exit codes: 0 = OK, 1 = credential/lease failure, 2 = usage error.
 """

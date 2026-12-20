@@ -7,7 +7,7 @@ Fails CI if the codebase regresses into the portal-split architecture:
 Gate A — Single frontend:
   - `import.meta.env.VITE_PORTAL_TYPE` / `process.env.VITE_PORTAL_TYPE` anywhere in the
     frontend runtime surface (src, config) or build scripts.
-  - Portal-specific production build scripts/artifacts: `build:admin`, `build:user`,
+  - Portal-specific production build ops/artifacts: `build:admin`, `build:user`,
     `dev:admin`, `dev:user`, `dist-admin`, `dist-user`.
 
 Gate D — Navigation integrity:
@@ -98,7 +98,7 @@ def main() -> int:
                         f"Gate A: portal-split runtime access '{pattern.pattern}' found in {p.relative_to(REPO_ROOT)}"
                     )
 
-    # Gate A — portal-specific build scripts/artifacts
+    # Gate A — portal-specific build ops/artifacts
     for f in GATE_A_LITERAL_FILES:
         if not f.exists():
             continue

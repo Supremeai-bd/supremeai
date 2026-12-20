@@ -41,15 +41,15 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 # Satellite mirror domains that carry their own .github/workflows (the
 # open->satellite sync plane, federation_satellite_sync.py sync_workflows).
 # Note: studio is retired to supremeai-archive.
-MIRROR_DOMAINS = ("browser", "core", "gateway", "vscode")
+MIRROR_DOMAINS = ("browser", "core", "gateway", "public-mirror/packages/vscode-agent-monitor")
 
 # The satellite CI lanes that demonstrably trigger on push-to-main
 # (browser, gateway, vscode release). Note:
 # core/.github/workflows/ci.yml is legacy/disabled and studio is retired.
 MAIN_TRIGGER_LANES = frozenset(
     {
-        "browser/.github/workflows/ci.yml",
-        "gateway/.github/workflows/ci.yml",
+        "apps/browser/.github/workflows/ci.yml",
+        "apps/gateway/.github/workflows/ci.yml",
         "public-mirror/packages/vscode-agent-monitor/.github/workflows/release.yml",
     }
 )

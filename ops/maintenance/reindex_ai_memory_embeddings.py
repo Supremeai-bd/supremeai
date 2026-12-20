@@ -5,13 +5,13 @@ Issue #442 — Module 01 backfill step.
 
 Usage:
     # With Render env vars loaded (or .env present):
-    python scripts/maintenance/reindex_ai_memory_embeddings.py
+    python ops/maintenance/reindex_ai_memory_embeddings.py
 
     # Dry-run (show plan, don't write):
-    REINDEX_DRY_RUN=true python scripts/maintenance/reindex_ai_memory_embeddings.py
+    REINDEX_DRY_RUN=true python ops/maintenance/reindex_ai_memory_embeddings.py
 
     # Limit rows (smoke-test before full backfill):
-    REINDEX_LIMIT=10 python scripts/maintenance/reindex_ai_memory_embeddings.py
+    REINDEX_LIMIT=10 python ops/maintenance/reindex_ai_memory_embeddings.py
 
 Requirements:
     - SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY  (service-role bypasses RLS)

@@ -14,11 +14,11 @@ not assigned people; repository CODEOWNERS remains the review authority.
 | Core | `core/`, `core/api/` | `core/main.py`; inspect service configuration before moves | Core owner **TBD** | Core authority; no wholesale public export |
 | Gateway | `gateway/` | `gateway/service/app.py`, `gateway/Dockerfile`, `render.yaml` | Gateway owner **TBD** | Authentication and gateway boundary; not client source |
 | Browser / scraper | `browser/`, `core/services/scraper/` | `browser/main.py`, `browser/Dockerfile`; scraper compatibility exports | Browser owner **TBD** | Browser runtime and compatibility imports require independent validation |
-| MCP Tower | `infrastructure/mcp-control-plane/` | `src/http_server.ts`; `render.yaml` rootDir | Tower owner **TBD** | Control-plane permissions and secrets remain privileged |
-| Public client snapshot | `public-mirror/` | `scripts/ops/public_mirror_sync.py` | Client/sync owner **TBD** | Transitional partial mirror; approved Studio paths only, via protected PRs |
-| Knowledge intake | `scripts/ci/collect_public_knowledge.py` | GitHub / local collector; future `knowledge-inbox/public/` is not yet on this snapshot | Knowledge owner **TBD** | Public packets are untrusted; quarantine is not promotion |
+| MCP Tower | `infra/mcp-control-plane/` | `src/http_server.ts`; `render.yaml` rootDir | Tower owner **TBD** | Control-plane permissions and secrets remain privileged |
+| Public client snapshot | `public-mirror/` | `ops/ops/public_mirror_sync.py` | Client/sync owner **TBD** | Transitional partial mirror; approved Studio paths only, via protected PRs |
+| Knowledge intake | `ops/ci/collect_public_knowledge.py` | GitHub / local collector; future `knowledge-inbox/public/` is not yet on this snapshot | Knowledge owner **TBD** | Public packets are untrusted; quarantine is not promotion |
 | Wire contracts | `api-schemas/`, `public-mirror/packages/contracts/` | `api-schemas/gateway.openapi.yaml` | Contract owner **TBD** | Source/generator ownership unresolved; no assumed blanket two-way sync |
-| CI / deployment | `.github/`, `scripts/ci/`, `render.yaml`, `infrastructure/` | `.github/workflows/unified-pipeline.yml` | CI/deploy owner **TBD** | Repo-specific credentials and trust lanes; preserve required checks |
+| CI / deployment | `.github/`, `ops/ci/`, `render.yaml`, `infra/` | `.github/workflows/unified-pipeline.yml` | CI/deploy owner **TBD** | Repo-specific credentials and trust lanes; preserve required checks |
 
 Feature paths and review entrypoints: [feature catalog](../features/README.md).
 This is a navigation inventory, not proof that every route is deployed or every file
@@ -28,7 +28,7 @@ is an authoritative implementation.
 
 A possible long-term layout groups client apps under `apps/`, independently deployed
 runtimes under `services/`, reviewed reusable contracts/packages under `packages/`,
-and operations under `infrastructure/`, `tooling/`, `config/`, `docs/` and `tests/`.
+and operations under `infra/`, `tooling/`, `config/`, `docs/` and `tests/`.
 Keep `.github/` and platform-required configuration at their required locations.
 Do not rename `public-mirror/` or move production packages in phase 1. The target is
 not a migration authorization; owner review must settle service boundaries, target
@@ -109,7 +109,7 @@ assume its branch-only generated baseline represents the combined result.
 - Core: `core/Dockerfile` copies the Core build context to `/app` and `/opt/core`,
   starting `python main.py`. Its deployment configuration is not established by
   `render.yaml`; verify the actual dashboard/build context before changing it.
-- Tower: `render.yaml` specifies `rootDir: infrastructure/mcp-control-plane` and
+- Tower: `render.yaml` specifies `rootDir: infra/mcp-control-plane` and
   a relative `../../scripts/runtime/infisical_bootstrap.py` start command. Preserve
   the relative resolution and actual package entrypoint; verify platform behavior.
 - The stable Gateway external spec is `api-schemas/gateway.openapi.yaml`; the
@@ -118,7 +118,7 @@ assume its branch-only generated baseline represents the combined result.
 
 ### Boundary review is a precondition, not a bypass
 
-At the pinned base, `scripts/ci/boundary_sanitization_guard.py --files` reports
+At the pinned base, `ops/ci/boundary_sanitization_guard.py --files` reports
 unapproved surfaces for some existing root modules as well as proposed destinations
 such as `tooling/`, `core/errors/`, `core/deployment/` and `core/knowledge/`.
 Tracked files alone do not authorize public exposure of a new path. Individual
@@ -156,8 +156,8 @@ byte-identical copy for `dockerContext: browser` (guarded by
 After a reviewed change to `core/url_policy.py`, run:
 
 ```sh
-python scripts/ops/sync_url_policy_mirror.py          # read-only; exits 1 on drift
-python scripts/ops/sync_url_policy_mirror.py --write  # atomic byte copy (refuses symlinks)
+python ops/ops/sync_url_policy_mirror.py          # read-only; exits 1 on drift
+python ops/ops/sync_url_policy_mirror.py --write  # atomic byte copy (refuses symlinks)
 ```
 
 ### R1–R8 closeout note (2026-12-15)

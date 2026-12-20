@@ -1,11 +1,11 @@
-"""Tests for scripts.ci.emit_finding — durable warning/hint persistence helper."""
+"""Tests for ops.ci.emit_finding — durable warning/hint persistence helper."""
 from __future__ import annotations
 
 import importlib
 
 import pytest
 
-EMIT = importlib.import_module("scripts.ci.emit_finding")
+EMIT = importlib.import_module("ops.ci.emit_finding")
 
 
 def test_emit_warning_persists_and_prints(tmp_path, capsys, monkeypatch):

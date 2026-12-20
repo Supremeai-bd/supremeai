@@ -9,7 +9,7 @@
   (`core domain must never import outer gateway transport layer`) —
   কেউ টের পায়নি।
 
-  এই wrapper সেটা বন্ধ করে: শীর্ষ-স্তরের রোস্টার শুধু `python scripts/ci/*.py`
+  এই wrapper সেটা বন্ধ করে: শীর্ষ-স্তরের রোস্টার শুধু `python ops/ci/*.py`
   شكلের entry নেয় (wiring_integrity_guard-এর চুক্তি), তাই `lint-imports`-কে
   সরাসরি entry হিসেবে না রেখে এখান থেকে ডাকা হয়।
 

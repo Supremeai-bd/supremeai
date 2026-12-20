@@ -18,7 +18,7 @@ WHY THIS MODULE EXISTS (Issues #1096, #1097, #1102)
           dynamic_ai/orchestrator    chat / general / code_generation / …
           multi_account_rotator      coding / chat / reasoning / debugging / …
           models/pending_tasks       CODE_PUSH / VPN_SWITCH / …     ← different
-          scripts/ci/task_dashboard  audit / fix / ci-fix / merge   ← different
+          ops/ci/task_dashboard  audit / fix / ci-fix / merge   ← different
 
     The consequences were not cosmetic:
 
@@ -321,7 +321,7 @@ class QueuedTaskType(StrEnum):
 
 
 class CiTaskType(StrEnum):
-    """CI dashboard lanes (was `TaskType` in the since-deleted scripts/ci/task_dashboard.py)."""
+    """CI dashboard lanes (was `TaskType` in the since-deleted ops/ci/task_dashboard.py)."""
 
     AUDIT = "audit"
     FIX = "fix"

@@ -13,7 +13,7 @@ import subprocess
 
 import pytest
 
-from scripts.ci import gh_transport, owner_approval
+from ops.ci import gh_transport, owner_approval
 
 SECONDARY = ("HTTP/2.0 403 Forbidden\r\nRetry-After: 7\r\nContent-Type: application/json\r\n\r\n"
              '{"message": "You have exceeded a secondary rate limit. Please wait a few minutes before you try again."}')

@@ -18,6 +18,7 @@ GUARDS: list[list[str]] = [
     # while carrying PR #3257 still waited in the gate).
     ["python", "ops/ci/wiring_integrity_guard.py", "--self-test"],
     ["python", "ops/ci/wiring_integrity_guard.py", "--check"],
+    ["python", "ops/ci/root_layout_guard.py"],
     ["python", "ops/ci/boundary_sanitization_guard.py", "--self-test"],
     ["python", "ops/ci/cross_platform_invariant_guard.py", "--self-test"],
     ["python", "ops/ci/admin_sovereignty_guard.py", "--self-test"],
@@ -279,7 +280,7 @@ GUARDS: list[list[str]] = [
     # read-only --check, green now:
     # Audit 2026-12-07 (Batch 1.4): mirror drift was "report-only" in
     # ops-maintenance.yml with --strict never passed — it found 1 real drift
-    # (`create_issue.py` between scripts/agents and scripts/maintenance) and
+    # (`create_issue.py` between ops/agents and ops/maintenance) and
     # exited 0 anyway. `--self-test` proves the mechanics; the live `--strict`
     # run is the actual gate.
     ["python", "ops/ci/mirror_drift_guard.py", "--self-test"],

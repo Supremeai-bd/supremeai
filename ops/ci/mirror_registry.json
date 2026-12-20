@@ -2,7 +2,7 @@
   "schema": "mirror-registry/1",
   "updated": "2026-12-07",
   "authority": "Issue #990 Phase 3 + Issue #996 P1.1 W0–W8 (Post-Batch-4 P0–P6 completed: 72 -> 10 cross-repo pairs, permanent floor <= 20, new=0). Rule 12/13.",
-  "notes": "প্রতিটি entry: source_ssot (আসল কোথায়), consumer (কোথায় কপি বাস করে), sync_mechanism, প্রমাণ-গার্ড (drift_guard স্ক্রিপ্ট বা proving_test — দুই-একটি অবশ্যই থাকতে হবে), in-repo হলে expiry নেই কিন্তু review_date থাকবে; cross-repo হলে expiry বাধ্যতামূলক এবং cross_repo_clone_allowlist.json-এ ম্যাচিং glob থাকতে হবে। decommission_waves = mirror-decommission রোডম্যাপের ওয়েভ ম্যাপ (Issue #996 P1.1 W1–W7 সম্পন্ন: PR #241, #242, #245 — ক্রস-রিপো পেয়ার ৭২ -> ৩৩)। drift_check: false মানে এন্ট্রিটা ignore-glob ঘোষণা, drift pair নয় — scripts/ops/** scripts/**-এর *ভেতরে* থাকে, তাই ওখানে pairing অসম্ভব।",
+  "notes": "প্রতিটি entry: source_ssot (আসল কোথায়), consumer (কোথায় কপি বাস করে), sync_mechanism, প্রমাণ-গার্ড (drift_guard স্ক্রিপ্ট বা proving_test — দুই-একটি অবশ্যই থাকতে হবে), in-repo হলে expiry নেই কিন্তু review_date থাকবে; cross-repo হলে expiry বাধ্যতামূলক এবং cross_repo_clone_allowlist.json-এ ম্যাচিং glob থাকতে হবে। decommission_waves = mirror-decommission রোডম্যাপের ওয়েভ ম্যাপ (Issue #996 P1.1 W1–W7 সম্পন্ন: PR #241, #242, #245 — ক্রস-রিপো পেয়ার ৭২ -> ৩৩)। drift_check: false মানে এন্ট্রিটা ignore-glob ঘোষণা, drift pair নয় — ops/ops/** ops/**-এর *ভেতরে* থাকে, তাই ওখানে pairing অসম্ভব।",
   "entries": [
     {
       "id": "in-repo/browser-url-policy",
@@ -18,10 +18,10 @@
     {
       "id": "in-repo/scripts-ops-mirror",
       "kind": "in-repo",
-      "source_ssot": "scripts/**",
-      "consumer": "scripts/ops/**",
+      "source_ssot": "ops/**",
+      "consumer": "ops/ops/**",
       "sync_mechanism": "duplication-ignore declaration (no file pairing)",
-      "reason": "ops-lane files live UNDER scripts/ops/ — there is no second copy to compare, so this cannot be a drift pair (0 shared basenames; a drift check here can only compare files with themselves). It is kept because detect_new_duplicates.build_ignores() derives the scripts/ops/** ignore glob from it. See mirror_drift_guard.py docstring (audit 2026-12-07, Batch 3a).",
+      "reason": "ops-lane files live UNDER ops/ops/ — there is no second copy to compare, so this cannot be a drift pair (0 shared basenames; a drift check here can only compare files with themselves). It is kept because detect_new_duplicates.build_ignores() derives the ops/ops/** ignore glob from it. See mirror_drift_guard.py docstring (audit 2026-12-07, Batch 3a).",
       "review_date": "2027-05-31",
       "drift_check": false,
       "proving_test": "tests/test_detect_new_duplicates.py"
@@ -39,8 +39,8 @@
     {
       "id": "cross-repo/patch-tooling",
       "kind": "cross-repo",
-      "source_ssot": "supremeai:scripts/ci/*cross_repo_patch*.py",
-      "consumer": "scripts/ci/*cross_repo_patch*.py",
+      "source_ssot": "supremeai:ops/ci/*cross_repo_patch*.py",
+      "consumer": "ops/ci/*cross_repo_patch*.py",
       "sync_mechanism": "patch-lane",
       "proving_test": "tests/test_cross_repo_duplicates.py",
       "reason": "patch lane নিজেই দুই রিপোতে একই টুলিং দাবি করে — baseline-এ ৩টি জ্ঞাত pair; decommission নয়, intentional",
@@ -49,8 +49,8 @@
     {
       "id": "cross-repo/ci-detect-new-duplicates",
       "kind": "cross-repo",
-      "source_ssot": "supremeai:scripts/ci/detect_new_duplicates.py",
-      "consumer": "scripts/ci/detect_new_duplicates.py",
+      "source_ssot": "supremeai:ops/ci/detect_new_duplicates.py",
+      "consumer": "ops/ci/detect_new_duplicates.py",
       "sync_mechanism": "patch-lane",
       "proving_test": "tests/test_cross_repo_duplicates.py",
       "reason": "ঘোষিত CI duplicate-regression প্যারিটি টুইন — পাবলিক CI-তে verify_ci_parity_twins.py দ্বারা SHA-256 যাচাইকৃত (#251)",
@@ -59,8 +59,8 @@
     {
       "id": "cross-repo/ci-workflow-annotation-summary",
       "kind": "cross-repo",
-      "source_ssot": "supremeai:scripts/ci/workflow_annotation_summary.py",
-      "consumer": "scripts/ci/workflow_annotation_summary.py",
+      "source_ssot": "supremeai:ops/ci/workflow_annotation_summary.py",
+      "consumer": "ops/ci/workflow_annotation_summary.py",
       "sync_mechanism": "patch-lane",
       "proving_test": "tests/test_cross_repo_duplicates.py",
       "reason": "ঘোষিত CI workflow-warning সারসংক্ষেপ এক্স্যাক্ট টুইন — পাবলিক CI-তে verify_ci_parity_twins.py দ্বারা বাইট-টু-বাইট যাচাইকৃত (#251)",
@@ -71,8 +71,8 @@
       "kind": "in-repo",
       "source_ssot": "supremeai-public:**",
       "consumer": "public-mirror/**",
-      "sync_mechanism": "bi-directional mirror (scripts/ops/public_mirror_sync.py ← unified-pipeline `public-mirror-sync` job; [skip-mirror-sync] tag + content-equality loop guard)",
-      "drift_guard": "scripts/ops/public_mirror_sync.py",
+      "sync_mechanism": "bi-directional mirror (ops/ops/public_mirror_sync.py ← unified-pipeline `public-mirror-sync` job; [skip-mirror-sync] tag + content-equality loop guard)",
+      "drift_guard": "ops/ops/public_mirror_sync.py",
       "proving_test": "tests/ci/test_public_mirror_sync.py",
       "reason": "Bi-Directional File Mirror Sync spec: supremeai-public-এর পূর্ণ ট্র্যাকড ট্রি supremeai-র public-mirror/-এ হুবহু কপি — ইচ্ছাকৃত মিরর, তাই jscpd ক্লোন-গণনার বাইরে।",
       "review_date": "2027-06-30",
@@ -103,11 +103,11 @@
       "wave": "W1",
       "domain": "small pure-shim routes",
       "private_globs": [
-        "infrastructure/edge-gateway/src/routes/captchaConfig.ts",
-        "infrastructure/edge-gateway/src/routes/feedback.ts",
-        "infrastructure/edge-gateway/src/routes/telemetry.ts",
-        "infrastructure/edge-gateway/src/routes/mcpMemory.ts",
-        "infrastructure/edge-gateway/src/routes/mcpModelRegistry.ts"
+        "infra/edge-gateway/src/routes/captchaConfig.ts",
+        "infra/edge-gateway/src/routes/feedback.ts",
+        "infra/edge-gateway/src/routes/telemetry.ts",
+        "infra/edge-gateway/src/routes/mcpMemory.ts",
+        "infra/edge-gateway/src/routes/mcpModelRegistry.ts"
       ],
       "expected_pair_count": 62,
       "owner_gate": true,
@@ -119,10 +119,10 @@
       "wave": "W2",
       "domain": "functions/_lib core + mcp-tower",
       "private_globs": [
-        "infrastructure/edge-gateway/src/lib/edgeRuntime.ts",
-        "infrastructure/edge-gateway/src/lib/creditPackages.ts",
-        "infrastructure/edge-gateway/src/lib/githubPullActions.ts",
-        "infrastructure/edge-gateway/src/routes/mcpTower.ts"
+        "infra/edge-gateway/src/lib/edgeRuntime.ts",
+        "infra/edge-gateway/src/lib/creditPackages.ts",
+        "infra/edge-gateway/src/lib/githubPullActions.ts",
+        "infra/edge-gateway/src/routes/mcpTower.ts"
       ],
       "expected_pair_count": 60,
       "owner_gate": true,
@@ -134,10 +134,10 @@
       "wave": "W3",
       "domain": "research + user/memory + share",
       "private_globs": [
-        "infrastructure/edge-gateway/src/lib/deepResearchEngine.ts",
-        "infrastructure/edge-gateway/src/lib/userMemories.ts",
-        "infrastructure/edge-gateway/src/routes/research.ts",
-        "infrastructure/edge-gateway/src/routes/share.ts"
+        "infra/edge-gateway/src/lib/deepResearchEngine.ts",
+        "infra/edge-gateway/src/lib/userMemories.ts",
+        "infra/edge-gateway/src/routes/research.ts",
+        "infra/edge-gateway/src/routes/share.ts"
       ],
       "expected_pair_count": 58,
       "owner_gate": true,
@@ -149,11 +149,11 @@
       "wave": "W4",
       "domain": "pool/provider",
       "private_globs": [
-        "infrastructure/edge-gateway/src/lib/providerVault.ts",
-        "infrastructure/edge-gateway/src/lib/poolStore.ts",
-        "infrastructure/edge-gateway/src/lib/ipClassifier.ts",
-        "infrastructure/edge-gateway/src/lib/poolProvidersManifest.ts",
-        "infrastructure/edge-gateway/src/routes/pool.ts"
+        "infra/edge-gateway/src/lib/providerVault.ts",
+        "infra/edge-gateway/src/lib/poolStore.ts",
+        "infra/edge-gateway/src/lib/ipClassifier.ts",
+        "infra/edge-gateway/src/lib/poolProvidersManifest.ts",
+        "infra/edge-gateway/src/routes/pool.ts"
       ],
       "expected_pair_count": 57,
       "owner_gate": true,
@@ -165,10 +165,10 @@
       "wave": "W5",
       "domain": "agent/workspace",
       "private_globs": [
-        "infrastructure/edge-gateway/src/lib/agentLocalTools.ts",
-        "infrastructure/edge-gateway/src/lib/agentToolContracts.ts",
-        "infrastructure/edge-gateway/src/lib/scheduleExecution.ts",
-        "infrastructure/edge-gateway/src/routes/agentExecute.ts"
+        "infra/edge-gateway/src/lib/agentLocalTools.ts",
+        "infra/edge-gateway/src/lib/agentToolContracts.ts",
+        "infra/edge-gateway/src/lib/scheduleExecution.ts",
+        "infra/edge-gateway/src/routes/agentExecute.ts"
       ],
       "expected_pair_count": 57,
       "owner_gate": true,
@@ -180,8 +180,8 @@
       "wave": "W6",
       "domain": "auth",
       "private_globs": [
-        "infrastructure/edge-gateway/src/routes/passkey.ts",
-        "infrastructure/edge-gateway/src/routes/totp.ts"
+        "infra/edge-gateway/src/routes/passkey.ts",
+        "infra/edge-gateway/src/routes/totp.ts"
       ],
       "expected_pair_count": 53,
       "owner_gate": true,
@@ -193,11 +193,11 @@
       "wave": "W7",
       "domain": "admin/control-plane",
       "private_globs": [
-        "infrastructure/edge-gateway/src/lib/admin*",
-        "infrastructure/edge-gateway/src/routes/adminRoutes.ts",
-        "infrastructure/edge-gateway/src/routes/controlPlane.ts",
-        "infrastructure/edge-gateway/src/lib/controlPlaneShared.ts",
-        "infrastructure/edge-gateway/src/lib/sharedTypes.ts"
+        "infra/edge-gateway/src/lib/admin*",
+        "infra/edge-gateway/src/routes/adminRoutes.ts",
+        "infra/edge-gateway/src/routes/controlPlane.ts",
+        "infra/edge-gateway/src/lib/controlPlaneShared.ts",
+        "infra/edge-gateway/src/lib/sharedTypes.ts"
       ],
       "expected_pair_count": 33,
       "owner_gate": true,
@@ -209,13 +209,13 @@
       "wave": "W8",
       "domain": "studio contracts + admin DTOs + CI twins (P0–P6)",
       "private_globs": [
-        "infrastructure/edge-gateway/src/lib/githubPipelineMetrics.ts",
-        "infrastructure/edge-gateway/src/lib/controlPlaneShared.ts",
-        "infrastructure/edge-gateway/src/lib/ipClassifier.ts",
-        "infrastructure/edge-gateway/src/lib/poolProvidersManifest.ts",
-        "infrastructure/edge-gateway/src/lib/agentToolContracts.ts",
-        "infrastructure/edge-gateway/src/lib/scheduleExecution.ts",
-        "infrastructure/edge-gateway/src/lib/sharedTypes.ts"
+        "infra/edge-gateway/src/lib/githubPipelineMetrics.ts",
+        "infra/edge-gateway/src/lib/controlPlaneShared.ts",
+        "infra/edge-gateway/src/lib/ipClassifier.ts",
+        "infra/edge-gateway/src/lib/poolProvidersManifest.ts",
+        "infra/edge-gateway/src/lib/agentToolContracts.ts",
+        "infra/edge-gateway/src/lib/scheduleExecution.ts",
+        "infra/edge-gateway/src/lib/sharedTypes.ts"
       ],
       "expected_pair_count": 10,
       "owner_gate": true,

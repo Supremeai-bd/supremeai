@@ -33,13 +33,13 @@ from typing import Dict, List, Optional, Tuple
 
 import _repo_bootstrap  # noqa: F401 — স্ট্যান্ডঅ্যালোন-রান bootstrap (single-path helper, live: ops-maintenance auto-PR জব 2026-12-01)
 
-from scripts.ci.ai_knowledge_exchange import (
+from ops.ci.ai_knowledge_exchange import (
     SHARE_MARKER_CLOSE,
     SHARE_MARKER_OPEN,
     extract_ai_share_packets_from_text,
 )
-from scripts.ci.gemini_embedding import generate_embedding_gemini
-from scripts.ci.supabase_rest import rest_upsert
+from ops.ci.gemini_embedding import generate_embedding_gemini
+from ops.ci.supabase_rest import rest_upsert
 
 if hasattr(sys.stdout, "reconfigure"):
     try:
@@ -584,7 +584,7 @@ def run_self_test() -> int:
             "claim_marker_id": "atomic-claim:123",
             "reflection_why": "Structured envelopes prevent text scraping failures",
             "alternatives_rejected": ["regex parsing", "external service"],
-            "scope_paths": ["scripts/test.py"],
+            "scope_paths": ["ops/test.py"],
         })
         + f"\n{MARKER_CLOSE_V1}"
     )

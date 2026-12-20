@@ -25,20 +25,20 @@ def test_vscode_release_workflow_has_no_hardcoded_signing_password_or_self_signe
 
 
 def test_cors_wildcards_and_manual_sse_wildcard_headers_removed() -> None:
-    sse_route = (REPO_ROOT / "core" / "api" / "routes" / "stream_chat_sse.py").read_text(encoding="utf-8")
+    sse_route = (REPO_ROOT / "apps" / "core" / "api" / "routes" / "stream_chat_sse.py").read_text(encoding="utf-8")
     assert '"Access-Control-Allow-Origin": "*"' not in sse_route
 
-    origin_validator = (REPO_ROOT / "core" / "security" / "origin_validator.py").read_text(encoding="utf-8")
+    origin_validator = (REPO_ROOT / "apps" / "core" / "security" / "origin_validator.py").read_text(encoding="utf-8")
     assert 'origin or "*"' not in origin_validator
 
-    standalone_app = (REPO_ROOT / "core" / "ecosystem" / "standalone_app.py").read_text(encoding="utf-8")
+    standalone_app = (REPO_ROOT / "apps" / "core" / "ecosystem" / "standalone_app.py").read_text(encoding="utf-8")
     assert 'allow_origins=["*"]' not in standalone_app
     assert 'expose_headers=["*"]' not in standalone_app
 
-    browser_server = (REPO_ROOT / "browser" / "server.py").read_text(encoding="utf-8")
+    browser_server = (REPO_ROOT / "apps" / "browser" / "server.py").read_text(encoding="utf-8")
     assert 'allow_origins=["*"]' not in browser_server
 
-    gateway_app = (REPO_ROOT / "gateway" / "service" / "app.py").read_text(encoding="utf-8")
+    gateway_app = (REPO_ROOT / "apps" / "gateway" / "service" / "app.py").read_text(encoding="utf-8")
     assert r".*\.vercel\.app" not in gateway_app
     assert r".*\.workers\.dev" not in gateway_app
 
@@ -88,10 +88,10 @@ def test_hostile_origin_and_credentialed_preflight_negative_cases(monkeypatch) -
 
 
 def test_ci_workflows_do_not_swallow_dependency_or_test_failures() -> None:
-    browser_ci = (REPO_ROOT / "browser" / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    browser_ci = (REPO_ROOT / "apps" / "browser" / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "pip install -r requirements.txt || true" not in browser_ci
 
-    gateway_ci = (REPO_ROOT / "gateway" / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    gateway_ci = (REPO_ROOT / "apps" / "gateway" / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "pip install -r service/requirements.txt || true" not in gateway_ci
     assert "pip install -r gateway/requirements.txt || true" not in gateway_ci
     assert "pytest gateway/tests/ -v || true" not in gateway_ci
@@ -104,12 +104,12 @@ def test_ci_workflows_do_not_swallow_dependency_or_test_failures() -> None:
 
 def test_previously_broken_python_files_parse_cleanly_without_bom() -> None:
     targets = [
-        "gateway/gateway/main.py",
-        "gateway/tests/api/_route_introspection.py",
+        "apps/gateway/gateway/main.py",
+        "apps/gateway/tests/api/_route_introspection.py",
         "backend/__init__.py",
-        "browser/tests/conftest.py",
-        "core/api/__init__.py",
-        "scripts/agents/agent_solution_memory.py",
+        "apps/browser/tests/conftest.py",
+        "apps/core/api/__init__.py",
+        "ops/agents/agent_solution_memory.py",
         "tests/conftest.py",
     ]
     for rel in targets:
@@ -153,7 +153,7 @@ def test_phase0_canonical_service_registry_and_ssot_alignment() -> None:
     assert brain["health_path"] == "/health"
 
     # 2. The deploy planner reads the canonical registry, not a second mapping.
-    from scripts.ci.plan_render_deploys import render_services
+    from ops.ci.plan_render_deploys import render_services
 
     assert render_services() == {name: spec for name, spec in services.items() if spec["platform"] == "render"}
     for spec in render_services().values():
@@ -161,15 +161,15 @@ def test_phase0_canonical_service_registry_and_ssot_alignment() -> None:
         assert spec["canonical_api_key_env"].startswith("RENDER_API_")
 
     # 3. Verify core/config/service_topology.yaml watches active monorepo directories (core/**, studio/**, gateway/**)
-    topo = yaml.safe_load((REPO_ROOT / "core" / "config" / "service_topology.yaml").read_text(encoding="utf-8"))
+    topo = yaml.safe_load((REPO_ROOT / "apps" / "core" / "config" / "service_topology.yaml").read_text(encoding="utf-8"))
     topo_services = topo.get("services") or {}
-    assert "core/**" in topo_services["core"]["watch_paths"]
-    assert "core/**" in topo_services["worker"]["watch_paths"]
+    assert "apps/core/**" in topo_services["core"]["watch_paths"]
+    assert "apps/core/**" in topo_services["worker"]["watch_paths"]
     assert "studio/**" in topo_services["frontend"]["watch_paths"]
-    assert "gateway/**" in topo_services["api"]["watch_paths"]
+    assert "apps/gateway/**" in topo_services["api"]["watch_paths"]
 
     # 4. Verify MCP env.ts prefers canonical RENDER_*_SERVICE_ID over legacy *_SVC_ID
-    mcp_env_ts = (REPO_ROOT / "infrastructure" / "mcp-control-plane" / "src" / "lib" / "env.ts").read_text(encoding="utf-8")
+    mcp_env_ts = (REPO_ROOT / "infra" / "mcp-control-plane" / "src" / "lib" / "env.ts").read_text(encoding="utf-8")
     for canonical_id in (
         "RENDER_CORE_SERVICE_ID",
         "RENDER_WORKER_SERVICE_ID",
@@ -181,7 +181,7 @@ def test_phase0_canonical_service_registry_and_ssot_alignment() -> None:
         assert f'optional("{canonical_id}"' in mcp_env_ts, f"MCP env.ts must prefer canonical {canonical_id} first"
 
     # 5. Verify canonical_name_registry.json maps all legacy *_SVC_ID aliases
-    canon_reg = json.loads((REPO_ROOT / "scripts" / "ci" / "canonical_name_registry.json").read_text(encoding="utf-8"))
+    canon_reg = json.loads((REPO_ROOT / "ops" / "ci" / "canonical_name_registry.json").read_text(encoding="utf-8"))
     render_canon = canon_reg["families"]["RENDER"]["canonical"]
     assert "RENDER_PRIMARY_SVC_ID" in render_canon["RENDER_CORE_SERVICE_ID"]
     assert "RENDER_BROWSER_SERVICE_ID" in render_canon["RENDER_SCRAPER_SERVICE_ID"]
@@ -198,11 +198,11 @@ def test_phase3_dockerfile_hygiene_and_post_merge_release_attestation_wiring() -
     assert "/health/release" in public_paths
 
     # 2. gateway/Dockerfile (and nested if present) must not contain '|| pip install' gate-defeat
-    gw_docker = (REPO_ROOT / "gateway" / "Dockerfile").read_text(encoding="utf-8")
+    gw_docker = (REPO_ROOT / "apps" / "gateway" / "Dockerfile").read_text(encoding="utf-8")
     assert "|| pip install" not in gw_docker
-    assert "COPY gateway/requirements.lock /app/requirements.lock" in gw_docker
+    assert "COPY apps/gateway/requirements.lock /app/requirements.lock" in gw_docker
 
-    gw_nested = REPO_ROOT / "gateway" / "gateway" / "Dockerfile"
+    gw_nested = REPO_ROOT / "apps" / "gateway" / "gateway" / "Dockerfile"
     if gw_nested.exists():
         gw_nested_docker = gw_nested.read_text(encoding="utf-8")
         assert "|| pip install" not in gw_nested_docker
@@ -213,10 +213,10 @@ def test_phase3_dockerfile_hygiene_and_post_merge_release_attestation_wiring() -
     deploy_wf = (REPO_ROOT / ".github" / "workflows" / "_cd-deploy.yml").read_text(encoding="utf-8")
     assert "uses: ./.github/workflows/_cd-deploy.yml" in unified_wf
     assert "RELEASE_URL: ${{ steps.deploy.outputs.release_url }}" in deploy_wf
-    assert "python scripts/ops/wiring_atlas.py --check" in ci_pr_wf
+    assert "python ops/ops/wiring_atlas.py --check" in ci_pr_wf
 
     # 4. render_canary.py must parse both quoted JSON and CLI-stripped unquoted RENDER_CANARY_URLS_JSON
-    from scripts.ci.render_canary import parse_canary_targets
+    from ops.ci.render_canary import parse_canary_targets
 
     unquoted = (
         "[{name:primary,url:https://supremeai-primary-node-5xso.onrender.com/health/live},"
@@ -235,7 +235,7 @@ def test_mcp_tower_production_readiness_guards() -> None:
     - Remediation rules do not hardcode 'srv-auto-fix-demo' and KillSwitch guards L2 mode
     - Deploy trigger never fetches or modifies runtime credentials
     """
-    mcp_root = REPO_ROOT / "infrastructure" / "mcp-control-plane" / "src"
+    mcp_root = REPO_ROOT / "infra" / "mcp-control-plane" / "src"
     env_ts = (mcp_root / "lib" / "env.ts").read_text(encoding="utf-8")
     assert "srv-dau7c9ek1f9s73almn0g" in env_ts
     assert 'optional("RENDER_MCP_SERVICE_ID")' in env_ts
@@ -256,7 +256,7 @@ def test_mcp_tower_production_readiness_guards() -> None:
     assert "areCoreDependenciesVerified" in killswitch_ts
     assert "getEffectiveMode" in killswitch_ts
 
-    trigger_py = (REPO_ROOT / "scripts" / "ci" / "render_trigger_deploy.py").read_text(encoding="utf-8")
+    trigger_py = (REPO_ROOT / "ops" / "ci" / "render_trigger_deploy.py").read_text(encoding="utf-8")
     assert "get_env_vars(" not in trigger_py
     assert "update_env_vars(" not in trigger_py
     assert "REQUIRE_EXPECTED_SHA" in trigger_py
@@ -267,7 +267,7 @@ def test_render_trigger_deploy_strict_ci_sha_and_fallback_guard(monkeypatch, tmp
     """Verify strict CI mode (REQUIRE_EXPECTED_SHA=1) fails closed with exit 2 and
     writes fallback_allowed=true when service ID, API key, or commit indexing is missing,
     while terminal build_failed returns exit 1 without fallback_allowed."""
-    import scripts.ci.render_trigger_deploy as rtd
+    import ops.ci.render_trigger_deploy as rtd
 
     gh_out = tmp_path / "github_output.txt"
     monkeypatch.setenv("GITHUB_OUTPUT", str(gh_out))
@@ -335,7 +335,7 @@ def test_render_trigger_deploy_strict_ci_sha_and_fallback_guard(monkeypatch, tmp
 def test_render_ci_attests_only_live_deploy_of_the_tested_revision(
     monkeypatch, tmp_path, deploy_status, actual_sha, actual_id, exit_code, output,
 ):
-    import scripts.ci.render_trigger_deploy as rtd
+    import ops.ci.render_trigger_deploy as rtd
 
     class _Client:
         def trigger_deploy(self, svc_id, *, commit_id):

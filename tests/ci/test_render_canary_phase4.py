@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "ci" / "render_canary.py"
+SCRIPT = ROOT / "ops" / "ci" / "render_canary.py"
 
 
 def _load():

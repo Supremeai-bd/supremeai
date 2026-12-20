@@ -331,7 +331,7 @@ os.execv(sys.executable, [sys.executable, *sys.argv[1:]])
             env = {**os.environ, "PATH": str(root) + os.pathsep + os.environ["PATH"],
                    "FAKE_STATE": str(state), "RETRY": "1" if retry else "0",
                    "FAIL_EDIT": "1" if fail else "0", "GH_TOKEN": "offline-fixture", "BRANCH_NAME": ""}
-            result = subprocess.run(["bash", str(HERE.parent / "scripts/ci/atomic_claim.sh"), "1383", "fixture",
+            result = subprocess.run(["bash", str(HERE.parent / "ops/ci/atomic_claim.sh"), "1383", "fixture",
                                      "--skip-assign", "--status-label", active], cwd=root, env=env,
                                     capture_output=True, text=True, timeout=10)
             return result, json.loads(state.read_text())

@@ -15,8 +15,8 @@ from unittest.mock import patch
 import pytest
 from _ctx_loader import load_module as _load
 
-wg = _load("wg_under_test", "gateway/service/web_grounding.py")
-cc = _load("cc_under_test", "gateway/service/context_compiler.py")
+wg = _load("wg_under_test", "apps/gateway/service/web_grounding.py")
+cc = _load("cc_under_test", "apps/gateway/service/context_compiler.py")
 
 
 # ── detection ────────────────────────────────────────────────────────────────
