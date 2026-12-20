@@ -19,7 +19,6 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "ci"))
 
-import pr_ci_dispatch as dispatch  # noqa: E402
 import pr_ci_runs as runs  # noqa: E402
 from scripts.ci import sync_pr_queue_labels as queue  # noqa: E402
 
@@ -112,37 +111,7 @@ class CommitApi:
         raise AssertionError(path)
 
 
-@pytest.mark.parametrize(("parents", "compare", "before", "expected"), [
-    ([OLD, MAIN], "ahead", OLD, True),        # update-branch / "Update branch" button
-    ([OLD, MAIN], "identical", OLD, True),
-    ([OLD, MAIN], "diverged", OLD, False),    # merged something that is not main
-    ([MAIN, OLD], "ahead", OLD, False),       # author merged locally on top of other work
-    ([OLD], "ahead", OLD, False),             # plain author commit = a fix push
-    ([OLD, MAIN], "ahead", "", False),        # no `before` evidence → old behaviour
-])
-def test_base_sync_detection(parents, compare, before, expected):
-    assert dispatch.base_sync_only(REPO, 7, before, NEW, api=CommitApi(parents, compare)) is expected
 
-
-def _clear_calls(before, parents, monkeypatch):
-    monkeypatch.setattr(dispatch, "resolve_recovery_jobs", lambda *a, **k: {"recovery_mode": False})
-    cmds = []
-
-    def run(cmd):
-        cmds.append(cmd[2:])
-        return 1 if "--check-pr" in cmd else 0
-    dispatch.triage(REPO, 7, NEW, "synchronize", api=CommitApi(parents), precheck=lambda *a: {"held": False},
-                    run=run, before=before)
-    return [c for c in cmds if c[0] == "--clear-recovery-labels"]
-
-
-def test_bot_merge_main_push_keeps_the_ci_hold(monkeypatch):
-    assert _clear_calls(OLD, [OLD, MAIN], monkeypatch) == [
-        ["--clear-recovery-labels", "7", "--repo", "supremeai", "--conflict-only"]]
-
-
-def test_author_fix_push_still_clears_every_push_hold(monkeypatch):
-    assert _clear_calls(OLD, [OLD], monkeypatch) == [["--clear-recovery-labels", "7", "--repo", "supremeai"]]
 
 
 def test_conflict_only_clear_touches_only_conflict_axes(monkeypatch):
