@@ -6,11 +6,13 @@ deterministic regression suite। প্রতিটি case `router.build_route
 `brain_dynamic_planner.build_dynamic_plan`-এর verified behavior freeze করে,
 যাতে heuristic drift merge-এর আগে ধরা পড়ে (Tier-2 battery ও nightly-এ)।
 
-সীমাবদ্ধতা (হুবহু issue #4-এর সীমানা): এটি intake/planning scaffold-এর
+সীমাবদ্ধতা (হুবহু issue #4-এর সীমানা): এটি intake/planning/evaluation
 behavioral contract test — semantic understanding, calibrated confidence, বা
 goal completion-এর প্রমাণ নয়। Execution সবসময় Gateway/MCP-এর অধীন।
 
-stdlib + pydantic only (Docker image-এর সহ-নির্ভরতা অনুযায়ী), network-free.
+Dependencies: route/plan cases are stdlib+pydantic only; ``outcome_eval``
+cases pull the service stack (fastapi) through ``golden_outcomes`` — present
+in the brain image, the PR battery, and nightly ``core/tests``. Network-free.
 CLI: ``python core/services/brain/golden_eval.py`` (exit 0 = all green).
 """
 
@@ -28,24 +30,30 @@ if __package__ == "core.services.brain":
         PreviousCapabilityAttempt,
         build_dynamic_plan,
     )
+    from core.services.brain.golden_outcomes import (
+        evaluate_outcome_case,
+        validate_outcome_case,
+    )
     from core.services.brain.router import build_route_plan
 else:  # Direct script run from the repo (or the isolated Docker layout).
     from brain_capability_contract import DiscoveredCapability
     from brain_dynamic_planner import PreviousCapabilityAttempt, build_dynamic_plan
+    from golden_outcomes import evaluate_outcome_case, validate_outcome_case
     from router import build_route_plan
 
-CATEGORIES: tuple[str, ...] = ("multilingual", "compositional", "clarification", "abstain")
-KINDS: tuple[str, ...] = ("route", "dynamic_plan")
+CATEGORIES: tuple[str, ...] = ("multilingual", "compositional", "clarification", "abstain", "outcome")
+KINDS: tuple[str, ...] = ("route", "dynamic_plan", "outcome_eval")
 
 #: Floors ratchet the suite downward-protected: shrinking any slice fails load.
-MIN_TOTAL = 45
+MIN_TOTAL = 53
 MIN_BY_CATEGORY: dict[str, int] = {
     "multilingual": 13,
     "compositional": 7,
     "clarification": 7,
     "abstain": 8,
+    "outcome": 8,
 }
-MIN_BY_KIND: dict[str, int] = {"route": 40, "dynamic_plan": 7}
+MIN_BY_KIND: dict[str, int] = {"route": 40, "dynamic_plan": 7, "outcome_eval": 8}
 MIN_BY_LANGUAGE: dict[str, int] = {"bn": 6, "bn-Latn": 3, "en": 5}
 
 ROUTE_SCALAR_KEYS: frozenset[str] = frozenset(
@@ -244,8 +252,15 @@ def load_cases(path: Path | str | None = None) -> list[dict[str, Any]]:
         where = f"{case_id}"
         if case["kind"] == "route":
             _validate_route_case(case, where)
-        else:
+        elif case["kind"] == "dynamic_plan":
             _validate_plan_case(case, where)
+        else:
+            try:
+                validate_outcome_case(case)
+            except GoldenEvalError:
+                raise
+            except ValueError as exc:
+                raise GoldenEvalError(str(exc)) from exc
         cases.append(case)
     _require(cases, f"golden dataset has no cases: {dataset}")
     assert_suite_floors(cases)
@@ -371,7 +386,9 @@ def evaluate_plan_case(case: dict[str, Any]) -> list[str]:
 def evaluate_case(case: dict[str, Any]) -> list[str]:
     if case["kind"] == "route":
         return evaluate_route_case(case)
-    return evaluate_plan_case(case)
+    if case["kind"] == "dynamic_plan":
+        return evaluate_plan_case(case)
+    return evaluate_outcome_case(case)
 
 
 def run_suite(cases: list[dict[str, Any]]) -> dict[str, Any]:
@@ -407,7 +424,7 @@ def run_suite(cases: list[dict[str, Any]]) -> dict[str, Any]:
 
 def format_report(report: dict[str, Any]) -> str:
     lines = [
-        "SupremeAI Tiny Brain golden-task eval (issue #4 Phase 1)",
+        "SupremeAI Tiny Brain golden-task eval (issue #4 Phases 1+4)",
         f"total={report['total']} passed={report['passed']} failed={report['failed']}",
     ]
     for section in ("by_category", "by_kind", "by_language"):
