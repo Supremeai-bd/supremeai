@@ -394,12 +394,24 @@ jobs:
     name: "Wake Next Rank-1 PR"
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 6
     permissions:
       actions: write
       contents: write
       pull-requests: write
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Batch-rollup waiting small PRs (< 10,000 diff chars)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || github.token }}
+          PR_CONSOLIDATION_DIFF_LIMIT: "10000"
+        run: |
+          pip install -q pyyaml
+          python3 scripts/ci/sync_pr_queue_labels.py --live-queue --consolidate
       - name: Update & wake lowest eligible open PR
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || github.token }}
