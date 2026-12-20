@@ -416,7 +416,7 @@ jobs:
           fi
           NEXT_JSON=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --limit 1000 \
             --json number,isDraft,headRefName,headRefOid,headRepository,labels,statusCheckRollup \
-            | jq -c --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select(.headRepository.nameWithOwner == $repo) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | select(([.statusCheckRollup[]? | select(.name != "Dynamic Rank-1 Gate") | select(.conclusion == "FAILURE" or .conclusion == "ERROR")] | length) == 0)] | sort_by(.number) | .[0] // empty')
+            | jq -c --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select(.headRepository.nameWithOwner == $repo) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | select(([.statusCheckRollup[]? | select(.name != "Dynamic Rank-1 Gate") | select((.conclusion // "") | IN("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"))] | length) == 0)] | sort_by(.number) | .[0] // empty')
           if [ -z "$NEXT_JSON" ]; then
             echo "No eligible open PR waiting."
             exit 0
