@@ -64,13 +64,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: python3 scripts/ci/owner_approval.py precheck --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER"
+        run: |
+          PRECHECK_JSON=$(python3 scripts/ci/owner_approval.py precheck --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER")
+          echo "$PRECHECK_JSON"
+          APPROVED_BY=$(printf '%s' "$PRECHECK_JSON" | jq -r '.approved_by // ""' 2>/dev/null || true)
+          echo "approved_by=$APPROVED_BY" >> "$GITHUB_OUTPUT"
       - name: Detect live owner-review requirements before ranking
         id: owner-review
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           ADMIN_HELD: ${{ steps.owner-precheck.outputs.held }}
+          APPROVED_BY: ${{ steps.owner-precheck.outputs.approved_by }}
         run: |
           if [ "$ADMIN_HELD" = "true" ]; then
             echo "held=true" >> "$GITHUB_OUTPUT"
@@ -88,7 +93,7 @@ jobs:
           case "$REVIEW_DECISION" in
             REVIEW_REQUIRED|CHANGES_REQUESTED) REVIEW_HELD=true ;;
           esac
-          if [ "$NET_LOC" -gt 400 ]; then
+          if [ "$NET_LOC" -gt 400 ] && [ -z "$APPROVED_BY" ] && [ "$REVIEW_DECISION" != "APPROVED" ]; then
             REVIEW_HELD=true
           fi
           if [ "$REVIEW_HELD" = "true" ]; then
@@ -99,6 +104,7 @@ jobs:
             echo "::notice::PR #$PR_NUMBER needs owner review ($REVIEW_DECISION, net LOC $NET_LOC); heavy PR CI will not start."
           else
             echo "held=false" >> "$GITHUB_OUTPUT"
+            gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "hold:owner-review" >/dev/null 2>&1 || true
           fi
       - name: Check if this PR is active Rank-1 (lowest eligible open PR)
         id: check
