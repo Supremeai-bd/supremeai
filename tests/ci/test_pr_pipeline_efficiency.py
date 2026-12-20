@@ -489,9 +489,9 @@ def test_required_ci_and_security_gates_stay_in_the_serial_rank_one_lane():
 
     expected_needs = {
         "checks": ["rank-gate", "fast-preflight", "priority-retry"],
-        "tests": ["rank-gate", "fast-preflight", "priority-retry"],
-        "codeql": ["rank-gate", "fast-preflight", "priority-retry"],
-        "edge-gateway": ["rank-gate", "fast-preflight", "priority-retry"],
+        "tests": ["rank-gate", "fast-preflight", "priority-retry", "checks"],
+        "codeql": ["rank-gate", "fast-preflight", "priority-retry", "checks"],
+        "edge-gateway": ["rank-gate", "fast-preflight", "priority-retry", "checks"],
         "trivy": ["rank-gate"],
         "osv-pr": ["rank-gate"],
     }
