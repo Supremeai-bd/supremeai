@@ -186,8 +186,8 @@ def plan(src_root: Path, src_files: set[str], dst_root: Path, dst_files: set[str
     return copies, deletes
 
 
-_PUBLIC_SYNC_RE = re.compile(r"sync from supremeai-public@([0-9a-f]{7,40})\b")
-_PRIVATE_SYNC_MARK = "sync from supremeai@"
+_PUBLIC_SYNC_RE = re.compile(r"sync from (?:Supremeai-bd/)?supremeai-public@([0-9a-f]{7,40})\b")
+_PRIVATE_SYNC_RE = re.compile(r"sync from (?:Supremeai-bd/)?supremeai@")
 _HELD_RE = re.compile(r"(?m)^held-path: (.+?)\s*$")
 _LFS_HEADER = b"version https://git-lfs.github.com/spec/v1"
 SyncPoint = tuple[str, frozenset[str]]
@@ -228,7 +228,7 @@ def sync_points(repo_dir: Path, public_dir: Path) -> list[SyncPoint]:
         sha, _, message = record.strip().partition("\x1f")
         if sha in pulled:
             points.append((sha, pulled[sha]))
-        elif message and _PRIVATE_SYNC_MARK in message.splitlines()[0]:
+        elif message and _PRIVATE_SYNC_RE.search(message.splitlines()[0]):
             points.append((sha, frozenset(_HELD_RE.findall(message))))
     return points
 
@@ -391,9 +391,55 @@ def sync(direction: str, repo_dir: Path, public_dir: Path, *, source_sha: str = 
     return commit_and_pr(git_root, pathspec, BRANCH[direction], target, title, body, dry)
 
 
+def evict_private_only(
+    repo_dir: Path,
+    public_dir: Path,
+    *,
+    source_sha: str = "",
+    dry: bool = False,
+) -> dict[str, str]:
+    """1-way eviction (#2555): supremeai-public-এ private_only ফাইল ঢুকলে
+    private repo-তে কপি করে এবং supremeai-public থেকে রিমুভ করে।"""
+    if plan_diff_sync is None:
+        raise MirrorRefused("repo_sync_router unavailable — cannot classify private_only paths")
+    pub_files = sorted(tracked_files(public_dir))
+    diff_plan = plan_diff_sync(pub_files, repo_side="public")
+    evict_paths = list(diff_plan.evict_to_private_paths)
+    if not evict_paths:
+        return {"status": "clean", "evicted": "0"}
+    if dry:
+        return {"status": "would-evict", "evicted": str(len(evict_paths)), "paths": ",".join(evict_paths)}
+
+    # বাংলা মন্তব্য (#2555): আগে private-এ নিরাপদে কপি, তারপর public থেকে ডিলিট (ডেটা লস শূন্য)।
+    apply(public_dir, repo_dir, evict_paths, [])
+    apply(public_dir, public_dir, [], evict_paths)
+
+    sha = source_sha[:12] or "HEAD"
+    file_list = "\n".join(f"- `{p}`" for p in evict_paths)
+    priv_res = commit_and_pr(
+        repo_dir,
+        ".",
+        "sync/evict-from-public",
+        PRIVATE_REPO,
+        f"chore(sync): import {len(evict_paths)} private_only file(s) from {PUBLIC_REPO}@{sha} {SKIP_TAG}",
+        f"Automated 1-way eviction (#2555): imported `private_only` files from `{PUBLIC_REPO}`:\n\n{file_list}",
+        dry=False,
+    )
+    pub_res = commit_and_pr(
+        public_dir,
+        ".",
+        "sync/remove-private-only",
+        PUBLIC_REPO,
+        f"chore(sync): remove {len(evict_paths)} private_only file(s) moved to {PRIVATE_REPO} {SKIP_TAG}",
+        f"Automated 1-way eviction (#2555): removed `private_only` files after moving to `{PRIVATE_REPO}`:\n\n{file_list}",
+        dry=False,
+    )
+    return {"status": "evicted", "evicted": str(len(evict_paths)), "private": priv_res, "public": pub_res}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("direction", choices=["pull", "push", "check"])
+    parser.add_argument("direction", choices=["pull", "push", "check", "evict"])
     parser.add_argument("--repo-dir", default=".")
     parser.add_argument("--public-dir", required=True)
     parser.add_argument("--source-sha", default="")
@@ -423,6 +469,10 @@ def main(argv: list[str] | None = None) -> int:
             for rel in (copies + deletes)[:50]:
                 print(f"  {rel}")
             return 1 if copies or deletes else 0
+        if args.direction == "evict":
+            ev = evict_private_only(repo_dir, public_dir, source_sha=args.source_sha, dry=args.dry_run)
+            print(f"mirror evict: {ev}")
+            return 0
         result = sync(args.direction, repo_dir, public_dir, source_sha=args.source_sha, allow_seed=args.allow_seed,
                       allow_mass_delete=args.allow_mass_delete, dry=args.dry_run,
                       require_base=args.require_base, batch_hours=args.batch_hours)
