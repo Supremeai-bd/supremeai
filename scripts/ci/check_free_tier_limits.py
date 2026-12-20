@@ -69,14 +69,14 @@ FREE_TIER_LIMITS: list[SizeLimit] = [
         ),
     ),
     SizeLimit(
-        label="🟡 GitHub Actions cache (CI cache quota)",
+        label="🟡 Git object store (.git directory)",
         path=".git",
         warn_bytes=int(6 * GB),      # 6GB → warn
         block_bytes=int(8 * GB),     # 8GB → block (our soft cap)
         tip=(
-            "GitHub cache approaches our 8GB soft cap. Run "
-            "'git gc --aggressive --prune=now' to shrink .git, "
-            "or remove large binary/model files from history with git-filter-repo."
+            "The local .git object store is large — this is repo history, not the "
+            "GitHub Actions cache. Run 'git gc --aggressive --prune=now' to shrink "
+            ".git, or remove large binary/model files from history with git-filter-repo."
         ),
     ),
     SizeLimit(
