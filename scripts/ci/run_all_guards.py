@@ -89,6 +89,11 @@ GUARDS: list[list[str]] = [
     # and the decommission wave map stays monotone (#990 Phase 3 vehicle).
     ["python", "scripts/ci/mirror_registry_guard.py", "--self-test"],
     ["python", "scripts/ci/mirror_registry_guard.py", "--check"],
+    # Issue #2369: no duplicate observability stack — telemetry-provider init must
+    # live in exactly one canonical module (core/observability/telemetry.py), not
+    # a second shadow stack elsewhere in core/.
+    ["python", "scripts/ci/duplicate_observability_stack_guard.py", "--self-test"],
+    ["python", "scripts/ci/duplicate_observability_stack_guard.py", "--check"],
     # Batch 3c: Contract 5 lives outside .importlinter because mcp-control-plane
     # is a separate TypeScript package ("Module ... does not exist" if declared
     # there). Self-test + real lint, so the boundary can actually fail.
