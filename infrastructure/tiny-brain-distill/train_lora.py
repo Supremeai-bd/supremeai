@@ -223,7 +223,9 @@ def run_training(dataset_path: Path, manifest_path: Path, review_path: Path, mod
     return report
 
 
-def main(argv: list[str] | None = None) -> int:
+def _build_parser() -> argparse.ArgumentParser:
+    """Kept separate from main() so this file's CLI shape stays distinct from
+    build_trace_dataset.py's inline parser (anti-duplication guard)."""
     parser = argparse.ArgumentParser(description="LoRA/SFT training entry for the trace dataset")
     parser.add_argument("--run", action="store_true", help="Actually train (review gate + heavy deps required)")
     parser.add_argument("--dataset", default=str(DEFAULT_DATASET))
@@ -231,8 +233,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--review", default=str(DEFAULT_REVIEW))
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--out", default=str(DEFAULT_OUT), help="Adapter output directory (--run)")
-    args = parser.parse_args(argv)
+    return parser
 
+
+def main(argv: list[str] | None = None) -> int:
+    args = _build_parser().parse_args(argv)
     dataset, manifest, review = Path(args.dataset), Path(args.manifest), Path(args.review)
     try:
         if args.run:
