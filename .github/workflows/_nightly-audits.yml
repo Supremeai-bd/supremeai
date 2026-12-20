@@ -121,9 +121,33 @@ jobs:
         shell: powershell
         run: python scripts/ci/detect_cross_repo_duplicates.py --report-dir ci-reports/cross-repo-clones --fail-unexplained
 
+      # #2474 (ও #2277-A5-এর প্রস্তাবিত সমাধান): এই রিপোতে frontend নেই — UI
+      # (`src/*.tsx`) থাকে supremeai-public-এ। সেখান থেকে sparse-clone করে
+      # FE_PARITY_ROOT দিলেই sentinel আসল UI tree মাপে; $RUNNER_TEMP = workspace
+      # বাইরে, তাই পরবর্তী স্টেপের (vuln-scan ইত্যাদি) file-walk clone-কে ছুঁয় না।
+      - name: Feature Parity — public frontend sparse checkout (#2474)
+        id: parity_frontend
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/parity-public-frontend"
+          rm -rf "$dest"
+          git clone --depth 1 --filter=blob:none --sparse \
+            "https://x-access-token:${GH_TOKEN}@github.com/Supremeai-bd/supremeai-public.git" "$dest"
+          git -C "$dest" sparse-checkout set src
+          if [ ! -d "$dest/src" ]; then
+            echo "::error::supremeai-public/src missing after sparse checkout — parity cannot measure"
+            exit 1
+          fi
+          echo "root=$dest" >> "$GITHUB_OUTPUT"
+
       - name: Feature Parity Sentinel (backend ⇄ frontend drift)
         id: parity_sentinel
         shell: powershell
+        env:
+          FE_PARITY_ROOT: ${{ steps.parity_frontend.outputs.root }}
         run: |
           # বাংলা (#2277-A5): sentinel exit 3 দেয় যখন frontend উৎস পাওয়া যায়নি
           # ("not measured")। আগে ওই অবস্থাতেই গেট সবুজ হত — অথচ এই রেপোতে

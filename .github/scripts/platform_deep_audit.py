@@ -708,9 +708,22 @@ def probe_known_keys(kv: dict) -> list[dict]:
     return out
 
 
+def resolve_github_token(kv: dict) -> str:
+    """#2469/#2470: GITHUB_TOKEN — env-প্রথম, vault fallback।
+
+    `load_kv()` শুধু Infisical vault থেকে আসে, কিন্তু nightly job workflow-এ
+    `GITHUB_TOKEN: ${{ github.token }}` env দেয় — পুরনো কোড সেটি পড়ত না।
+    vault-এর কী খালি/মেয়াদোত্তীর্ণ হলে rate-limit ও mirror-freshness দুটো
+    probe-ই unauthenticated 401 পেত (api.github.com/rate_limit without token
+    = 401), অথচ issue-তৈরির টোকেন (env-পাথ) ঠিক থাকত — সেই বৈসাদৃশ্য।
+    Actions-এ env সবসময় valid; লোকাল রানে env না থাকলে vault fallback টিকে
+    থাকে।"""
+    return (os.environ.get("GITHUB_TOKEN", "") or kv.get("GITHUB_TOKEN", "") or "").strip()
+
+
 def probe_github_mirror(kv: dict) -> list[dict]:
     out = []
-    tok = kv.get("GITHUB_TOKEN", "")
+    tok = resolve_github_token(kv)
     H = {"Authorization": f"Bearer {tok}"} if tok else {}
     st, rl = jget("https://api.github.com/rate_limit", H)
     if st == 200:
