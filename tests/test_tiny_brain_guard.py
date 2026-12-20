@@ -462,9 +462,9 @@ def test_workflow_has_one_merge_path_and_out_of_queue_owner_hold(jobs):
     )
     assert "!cancelled()" in merge_actions
     required_gates = ("fast-preflight", "priority-retry", "checks", "tests", "codeql", "edge-gateway",
-                      "owner-approval-precheck")
+                      "rank-gate")
     assert set(required_gates) <= set(merge_job["needs"])
-    assert "needs.owner-approval-precheck.outputs.held == 'false'" in merge_actions
+    assert "needs.rank-gate.outputs.held == 'false'" in merge_actions
     for gate in required_gates:
         assert f"needs.{gate}.result == 'success'" in merge_actions, (
             f"auto-merge must fail closed on {gate} (bare !cancelled() disables implicit success())"
