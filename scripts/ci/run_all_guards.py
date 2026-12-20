@@ -318,6 +318,10 @@ GUARDS: list[list[str]] = [
     # declared API route has an explicit auth scope and sensitive prefixes
     # (admin/internal) are never declared public. SSOT = config/ci/route-scopes.json.
     ["python", "scripts/ci/verify_route_scopes.py"],
+    # #2369 / #1543 scope coverage: every *sensitive* scope in the SSOT must protect a
+    # REAL route in the OpenAPI/edge surface (no phantom/mislabeled scopes). Reuses the
+    # policy logic from verify_route_scopes.py (single source of truth; audit #2496).
+    ["python", "scripts/ci/verify_route_scope_coverage.py"],
     # EPIC PY-R1 (#2180) / ধাপ a (#2181): বিন্যাসের shrink-only ratchet। নতুন ফ্ল্যাট
     # মডিউল, নতুন duplicate basename বা নতুন `sys.path` মিউটেশন baseline-এর বেশি হলে
     # লাল — আর `docs/architecture/MODULE_MAP.md` বাসি/হাতে-বদলালে লাল।

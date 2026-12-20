@@ -1,5 +1,5 @@
 {
-  "_comment": "API route auth-scope policy (SSOT) for #2473 route scope verification. prefix must start with '/'; scope ∈ {public,user,agent,admin,internal}. Sensitive prefixes (/admin-api/, /api/admin/, /admin/, /internal/, /debug/) must NEVER be 'public'. Extend as routes are added; verify_route_scopes.py enforces the rules fail-closed.",
+  "_comment": "API route auth-scope policy (SSOT) for #2473/#2369 route scope verification. prefix must start with '/'; scope ∈ {public,user,agent,admin,internal}. Sensitive prefixes (/admin-api/, /api/admin/, /admin/, /internal/, /debug/) must NEVER be 'public'. Extend as routes are added; verify_route_scopes.py enforces the rules fail-closed, and verify_route_scope_coverage.py cross-checks that every sensitive scope here protects a REAL route in the OpenAPI/edge surface (no phantom/mislabeled scopes).",
   "routes": [
     { "prefix": "/health", "scope": "public", "note": "liveness probe" },
     { "prefix": "/docs", "scope": "public", "note": "OpenAPI docs" },
@@ -10,7 +10,7 @@
     { "prefix": "/api/admin/decisions", "scope": "admin", "note": "admin learning" },
     { "prefix": "/admin-api/agent-rules", "scope": "admin", "note": "agent rules admin" },
     { "prefix": "/admin-api/evaluation", "scope": "admin", "note": "capability eval admin" },
-    { "prefix": "/api/admin/learning", "scope": "admin", "note": "learning loop admin" },
-    { "prefix": "/internal/metrics", "scope": "internal", "note": "internal metrics" }
+    { "prefix": "/api/admin/web-learning-policy", "scope": "admin", "note": "learning loop admin" },
+    { "prefix": "/internal/run-daily-evolution", "scope": "internal", "note": "internal scheduled evolution" }
   ]
 }
