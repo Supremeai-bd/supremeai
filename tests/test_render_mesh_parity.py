@@ -130,6 +130,31 @@ def _drift_setup(monkeypatch, trigger_side_effect=None, fail_open=False, summary
     return code, sha_expected, sha_drift, mocks
 
 
+def test_created_deploy_is_polled_until_live(monkeypatch, capsys):
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.setenv("RENDER_API_SERVICE_ID", "srv-12345")
+    monkeypatch.setenv("RENDER_API_KEY", "rnd_test_key")
+    expected = "a" * 40
+    live = {"status": "live", "commit": {"id": expected}}
+    created = {"status": "created"}
+
+    with patch("scripts.ci.render_mesh_parity.load_render_services", return_value=[{
+        "name": "api", "canonical_service_id_env": "RENDER_API_SERVICE_ID",
+        "canonical_api_key_env": "RENDER_API_KEY", "watch_paths": ["gateway/*"], "exclude_paths": [],
+    }]), patch("scripts.ci.render_mesh_parity.path_expected_commit", return_value=expected), \
+            patch("scripts.ci.render_mesh_parity.RenderClient"), \
+            patch("scripts.ci.render_mesh_parity.latest_live", side_effect=[(created, ""), (live, "")]) as latest, \
+            patch("scripts.ci.render_mesh_parity.time.monotonic", return_value=1), \
+            patch("scripts.ci.render_mesh_parity.time.sleep") as sleep, \
+            patch("scripts.ci.render_mesh_parity.subprocess.run", return_value=Mock(returncode=0, stdout="c" * 40 + "\n")):
+        assert render_mesh_parity.main() == 0
+
+    assert latest.call_count == 2
+    sleep.assert_called_once_with(15)
+    data = json.loads(capsys.readouterr().out)
+    assert data["rows"][0]["status"] == "verified"
+
+
 def test_summary_table_shows_both_shas(monkeypatch, tmp_path):
     # বাংলা (২০২৬-১২-১২): SHA-গুলো `rows` থেকে সরানো হয়েছে (taint চেইন ভাঙতে),
     # কিন্তু মানুষকে তথ্য দিতে হবে — summary টেবিলে দুটোই ৮-অক্ষরে দেখাবে।
