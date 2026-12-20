@@ -6,19 +6,43 @@ except ImportError:  # pragma: no cover - direct script execution
     from emit_finding import _LEVEL_FILES
 
 
+def classify_assessment_status(
+    *,
+    passed: list[str],
+    errors: list[str],
+    warnings: list[str],
+    hints: list[str],
+    not_assessed: list[str],
+) -> tuple[str, str]:
+    """বাংলা মন্তব্য (#2443): complete, partial, not_assessed ও failed আলাদা রাখা —
+    আংশিক বা না-চলা রানকে কখনোই clean/PASSED বলা যাবে না।"""
+    if errors:
+        return "failed", "### ❌ Status: **FAILED**"
+    if not_assessed and not passed:
+        return "not_assessed", "### ⚪ Status: **NOT ASSESSED**"
+    if not_assessed:
+        return "partial", "### 🟠 Status: **PARTIAL (INCOMPLETE ASSESSMENT)**"
+    if not passed and not warnings and not hints:
+        return "not_assessed", "### ⚪ Status: **NOT ASSESSED**"
+    if warnings:
+        return "complete", "### ⚠️ Status: **PASSED WITH WARNINGS**"
+    if hints:
+        return "complete", "### 💡 Status: **PASSED WITH HINTS**"
+    return "complete", "### ✅ Status: **PASSED**"
+
+
 def generate_summary():
     """Build a consolidated CI audit report from ci-reports/* files.
 
-    Reads summary.txt (passed checks), errors.txt, warnings.txt and hints.txt.
-    Hints are advisory notes (deprecations, capacity headroom, stale heartbeats)
-    that guards emit via scripts/ci/emit_finding.py so reviewers see and can act
-    on them — not just on hard errors.
+    Reads summary.txt (passed checks), errors.txt, warnings.txt, hints.txt,
+    and not_assessed.txt (#2443 honest assessment status contract).
     """
     report_dir = "ci-reports"
     summary_file = os.path.join(report_dir, "summary.txt")
     errors_file = os.path.join(report_dir, "errors.txt")
     warnings_file = os.path.join(report_dir, _LEVEL_FILES["warning"])
     hints_file = os.path.join(report_dir, _LEVEL_FILES["hint"])
+    not_assessed_file = os.path.join(report_dir, _LEVEL_FILES["not_assessed"])
 
     summary_md = ["# 🛡️ SupremeAI CI Audit Report\n"]
 
@@ -32,15 +56,16 @@ def generate_summary():
     errors = read_lines(errors_file)
     warnings = read_lines(warnings_file)
     hints = read_lines(hints_file)
+    not_assessed = read_lines(not_assessed_file)
 
-    if errors:
-        summary_md.append("### ❌ Status: **FAILED**")
-    elif warnings:
-        summary_md.append("### ⚠️ Status: **PASSED WITH WARNINGS**")
-    elif hints:
-        summary_md.append("### 💡 Status: **PASSED WITH HINTS**")
-    else:
-        summary_md.append("### ✅ Status: **PASSED**")
+    _state, status_heading = classify_assessment_status(
+        passed=passed,
+        errors=errors,
+        warnings=warnings,
+        hints=hints,
+        not_assessed=not_assessed,
+    )
+    summary_md.append(status_heading)
 
     summary_md.append("\n---\n")
 
