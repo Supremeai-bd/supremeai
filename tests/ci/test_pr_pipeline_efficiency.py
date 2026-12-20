@@ -267,7 +267,7 @@ def test_sarif_failure_annotation_preserves_reason_without_source_snippet(tmp_pa
 def test_pr_rank_selection_excludes_forks_and_keeps_queue_hold_skips_rerunnable():
     workflow = (ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8")
     assert workflow.count("headRepository.nameWithOwner == $repo") == 2
-    assert '.conclusion == "FAILURE" or .conclusion == "ERROR"' in workflow
+    assert 'IN("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE")' in workflow
     assert "needs.trivy.result == 'success'" in workflow
     assert "needs.osv-pr.result == 'success'" in workflow
 
