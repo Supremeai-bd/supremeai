@@ -116,11 +116,19 @@ def test_guard_operational_failure_is_still_exit_2_even_in_hold_mode(monkeypatch
     assert ncb.main(["--check", "--hold-on-overage"]) == 2
 
 
-def test_ci_uses_hold_mode_and_landing_modules_are_gate_authority():
-    # Bangla (queue retired): the budget guard now runs per-PR in ci-pr.yml checks.
+def test_both_pr_budget_steps_use_hold_mode_and_landing_modules_are_gate_authority():
+    # Bangla (queue retired): fast-preflight ও Tier 1—দুই invocation-ই overage-এ warning দেয়।
     ci_pr = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
-    runs = "\n".join(s.get("run", "") for s in ci_pr["checks"]["steps"])
-    assert "new_code_budget_guard.py --check" in runs
+    invocations = {
+        job: [step["run"] for step in ci_pr[job]["steps"]
+              if "new_code_budget_guard.py" in step.get("run", "")]
+        for job in ("fast-preflight", "checks")
+    }
+    assert {job: len(commands) for job, commands in invocations.items()} == {
+        "fast-preflight": 1, "checks": 1,
+    }
+    assert all("--check" in commands[0] and "--hold-on-overage" in commands[0]
+               for commands in invocations.values())
     for path in ("scripts/ci/code_budget_landing.py", "scripts/ci/code_budget_policy.py", "scripts/ci/code_diff_scope.py"):
         assert guard.admin_path_reason(path) == "gate"
 
@@ -169,9 +177,21 @@ def test_monolith_growth_uses_the_head_size_and_the_adaptive_allowance(head_line
         assert "MONOLITH_GREW" in reasons[0]
 
 
-def test_unreadable_evidence_holds_for_admin_instead_of_passing():
+@pytest.mark.parametrize("blob", [
+    {"encoding": "utf-8", "content": "not base64"},
+    {"encoding": "base64", "content": "%%%"},
+    {"encoding": "base64", "content": base64.b64encode(b"\xff").decode()},
+    {"encoding": "base64", "content": None},
+])
+def test_unreadable_evidence_holds_for_admin_instead_of_passing(blob):
     files = [{"filename": "core/m.py", "status": "modified", "additions": 300, "deletions": 0}]
-    assert landing.budget_reasons(files, repo=REPO, head_sha="h", api=_api({}), policy=POLICY) == [
+
+    def api(endpoint):
+        if "/contents/" in endpoint:
+            return blob
+        raise AssertionError(f"unexpected API endpoint: {endpoint}")
+
+    assert landing.budget_reasons(files, repo=REPO, head_sha="h", api=api, policy=POLICY) == [
         f"core/m.py: code_budget — {landing.EVIDENCE_UNAVAILABLE}"]
 
 
@@ -182,6 +202,14 @@ def test_landing_decision_holds_on_overage_and_owner_approval_overrides(snapshot
     assert held["admin_reasons"][0].startswith("web/huge.ts: code_budget — NEW_FILE_TOO_LARGE")
     approved = decide(snapshot, files, reviews=[_review(OWNER)])
     assert approved["decision"] == "AUTO_MERGE" and approved["reason"] == "owner_approved"
+
+
+def test_unavailable_budget_evidence_remains_on_trusted_landing_hold(snapshot):
+    files = [{"filename": "core/m.py", "status": "modified", "additions": 300, "deletions": 0}]
+    result = decide(snapshot, files)
+    assert result["decision"] == "OWNER_REVIEW"
+    assert result["reason"] == "owner_approval_required"
+    assert result["admin_reasons"] == [f"core/m.py: code_budget — {landing.EVIDENCE_UNAVAILABLE}"]
 
 
 def test_within_budget_routine_change_still_lands_automatically(snapshot):  # noqa: F811 — fixture

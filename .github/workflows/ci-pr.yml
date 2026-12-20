@@ -66,7 +66,7 @@ jobs:
       - name: New-code budget (bloat stopped at the door)
         env:
           GITHUB_BASE_REF: ${{ github.event.pull_request.base.ref }}
-        run: python scripts/ci/new_code_budget_guard.py --check
+        run: python scripts/ci/new_code_budget_guard.py --check --hold-on-overage
 
   # ── Plan A2: failure-aware priority retry — একই PR-এর আগের নির্ভরযোগ্য run-এর
   #    failed job আগে নতুন SHA-তে চলে (fail-fast); অজানা/অস্পষ্ট হলে fallback =
@@ -171,7 +171,7 @@ jobs:
       - name: New-code budget (bloat stopped at the door)
         env:
           GITHUB_BASE_REF: ${{ github.event.pull_request.base.ref }}
-        run: python scripts/ci/new_code_budget_guard.py --check
+        run: python scripts/ci/new_code_budget_guard.py --check --hold-on-overage
       - name: Obvious-failure guards (architecture gaps, silent exceptions, guard inventory, SARIF perms)
         env:
           GITHUB_BASE_REF: ${{ github.event.pull_request.base.ref }}
