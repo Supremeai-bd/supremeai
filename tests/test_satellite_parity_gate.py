@@ -257,7 +257,10 @@ class ManifestGatewayCoverageTests(unittest.TestCase):
         # satellite layout contract changes again, revisit the manifest (#3656)
         dockerfile = (self.manifest_path.parents[2] / "gateway" / "Dockerfile")
         self.assertTrue(dockerfile.is_file())
-        self.assertIn("COPY gateway/ gateway/", dockerfile.read_text(encoding="utf-8"))
+        # #1772 made `COPY gateway/ gateway/` build-critical on supremeai-api.
+        # The COPY may carry flags (e.g. `--chown=supremeai:supremeai`); assert
+        # the source->dest package copy itself rather than the literal prefix.
+        self.assertIn("gateway/ gateway/", dockerfile.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
