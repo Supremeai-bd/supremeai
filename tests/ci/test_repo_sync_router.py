@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from scripts.ci.repo_sync_router import (
+from ops.ci.repo_sync_router import (
     DEFAULT_MANIFEST,
     _parse_simple_manifest_fallback,
     load_sync_manifest,
