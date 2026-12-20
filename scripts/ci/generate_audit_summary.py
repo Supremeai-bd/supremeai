@@ -1,5 +1,10 @@
 import os
 
+try:
+    from scripts.ci.emit_finding import _LEVEL_FILES
+except ImportError:  # pragma: no cover - direct script execution
+    from emit_finding import _LEVEL_FILES
+
 
 def generate_summary():
     """Build a consolidated CI audit report from ci-reports/* files.
@@ -12,8 +17,8 @@ def generate_summary():
     report_dir = "ci-reports"
     summary_file = os.path.join(report_dir, "summary.txt")
     errors_file = os.path.join(report_dir, "errors.txt")
-    warnings_file = os.path.join(report_dir, "warnings.txt")
-    hints_file = os.path.join(report_dir, "hints.txt")
+    warnings_file = os.path.join(report_dir, _LEVEL_FILES["warning"])
+    hints_file = os.path.join(report_dir, _LEVEL_FILES["hint"])
 
     summary_md = ["# 🛡️ SupremeAI CI Audit Report\n"]
 
