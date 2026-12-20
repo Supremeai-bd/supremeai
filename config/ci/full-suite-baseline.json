@@ -15,10 +15,6 @@
   "known_red": [
     "gateway/tests/routes/test_api_contract_docs.py::TestDocsPageContract::test_fabricated_chat_completions_row_removed",
     "gateway/tests/routes/test_api_contract_docs.py::TestDocsPageContract::test_real_chat_entrypoints_documented",
-    "gateway/tests/routes/test_api_contract_docs.py::TestHealthAggregationMount::test_live_path_matches_docstring_and_frontend",
-    "gateway/tests/routes/test_api_contract_docs.py::TestHealthAggregationMount::test_no_double_prefix_in_registry",
-    "gateway/tests/routes/test_config_contract.py::TestConfigValidationReportContract::test_deprecated_jwt_alias_is_warning_not_error",
-    "gateway/tests/routes/test_config_contract.py::TestDeployArtifactContract::test_unsubstituted_placeholder_detected",
     "gateway/tests/routes/test_traffic_live_quota.py::test_frontend_polling_cadence_source_contract",
     "gateway/tests/routes/test_traffic_live_quota.py::test_middleware_write_retention_source_contract",
     "gateway/tests/routes/test_traffic_live_quota.py::test_traffic_live_single_eval_command",
