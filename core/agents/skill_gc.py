@@ -8,9 +8,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from core.monitoring.logging_config import logger
+from core.schemas.skill_index import SkillIndexManager
+from core.schemas.skill_manifest import SkillManifest, SkillStatus
 from core.utils.time_utils import utc_now
-from schemas.skill_index import SkillIndexManager
-from schemas.skill_manifest import SkillManifest, SkillStatus
 
 # Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
 _sys.modules.setdefault("agents.skill_gc", _sys.modules[__name__])

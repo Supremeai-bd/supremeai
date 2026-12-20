@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from core.monitoring.logging_config import logger
-from schemas.skill_index import SkillIndexManager
-from schemas.skill_manifest import SkillManifest, SkillStatus
+from core.schemas.skill_index import SkillIndexManager
+from core.schemas.skill_manifest import SkillManifest, SkillStatus
 
 # Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
 _sys.modules.setdefault("agents.skill_librarian", _sys.modules[__name__])

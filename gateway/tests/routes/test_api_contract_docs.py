@@ -9,10 +9,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[4]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 FRONTEND_PAGES = REPO_ROOT / "frontend" / "src" / "pages" / "PublicPages.tsx"
-ROUTERS = REPO_ROOT / "backend" / "api" / "routers.py"
-HEALTH_AGG = REPO_ROOT / "backend" / "api" / "routes" / "health_aggregation.py"
+ROUTERS = REPO_ROOT / "core" / "api" / "routers.py"
+HEALTH_AGG = REPO_ROOT / "core" / "api" / "routes" / "health_aggregation.py"
 
 
 class TestDocsPageContract:
