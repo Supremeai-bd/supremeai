@@ -155,9 +155,9 @@ def test_train_dry_run_passes_and_stays_stdlib() -> None:
     assert plan["data"]["samples"] >= btd.MIN_TRACES
     assert plan["data"]["traces"] == plan["data"]["samples"]
     assert plan["heavy_imports_loaded"] == []
-    # The committed dataset is pending review, so the dry-run must report the
-    # gate as blocked while still exiting successfully (it is a plan, not a run).
-    assert plan["review_gate"].startswith("BLOCKED")
+    # The committed dataset has been owner-approved, so dry-run reports the
+    # gate as passed while still avoiding heavy ML imports.
+    assert plan["review_gate"] == "passed (approved)"
     assert "torch" not in sys.modules and "transformers" not in sys.modules
 
 
@@ -173,10 +173,12 @@ def test_review_gate_blocks_pending_and_allows_approved(tmp_path) -> None:
     assert train_lora.check_review_gate(approved) == "approved"
 
 
-def test_train_run_refuses_while_review_pending() -> None:
+def test_train_run_refuses_while_review_pending(tmp_path) -> None:
     import train_lora
 
-    exit_code = train_lora.main(["--run"])
+    pending = tmp_path / "pending_review.json"
+    pending.write_text(json.dumps({"review_status": "pending_owner_review"}), encoding="utf-8")
+    exit_code = train_lora.main(["--run", "--review", str(pending)])
     assert exit_code == 2
     assert "torch" not in sys.modules
 
