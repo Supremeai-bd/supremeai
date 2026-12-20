@@ -77,8 +77,12 @@ def test_auto_merge_runs_trusted_owner_budget_precheck_and_rechecks_on_review():
     assert "owner_approval.py precheck" in decision["run"]
     assert precheck["outputs"]["held"] == "${{ steps.precheck.outputs.held }}"
     triggers = workflow.get(True, workflow.get("on"))
-    assert "submitted" in triggers["pull_request"]["types"]
+    assert triggers["pull_request_review"]["types"] == ["submitted"]
+    assert "github.event_name == 'pull_request_review'" in jobs["auto-merge"]["if"]
     assert '"submitted"' in jobs["auto-merge"]["if"]
+    for job in ("fast-preflight", "priority-retry", "checks", "tests", "codeql", "edge-gateway",
+                "branch-freshness", "owner-approval-precheck", "rank-gate"):
+        assert "github.event_name == 'pull_request_review'" in jobs[job]["if"], job
 
 
 def test_failed_battery_cases_are_exposed_as_safe_check_annotations():
