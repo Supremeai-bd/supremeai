@@ -9,6 +9,8 @@ so skipping THOSE tests is the honest outcome, while detection still runs.
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 
 import hitl_pause
@@ -50,6 +52,18 @@ def test_waiting_for_user_constant():
 # ---------------------------------------------------------------------------
 # suspend → resume (needs core's resume_token)
 # ---------------------------------------------------------------------------
+@pytest.mark.parametrize("ttl_seconds", [0, -1, hitl_pause.PAUSE_TTL_SECONDS + 1, True, 1.5, "30"])
+def test_suspend_rejects_invalid_ttl_before_creating_state(ttl_seconds):
+    pauses_before = set(hitl_pause._PAUSES)
+    tokens_before = set(hitl_pause._TOKEN_STORE)
+
+    with pytest.raises(hitl_pause.PauseError, match="TTL"):
+        hitl_pause.suspend(actor_id="alice", ttl_seconds=ttl_seconds)
+
+    assert set(hitl_pause._PAUSES) == pauses_before
+    assert set(hitl_pause._TOKEN_STORE) == tokens_before
+
+
 def test_suspend_returns_waiting_state_and_one_time_token(rt):
     result = hitl_pause.suspend(reason="captcha", actor_id="alice")
     assert result["state"] == hitl_pause.WAITING_FOR_USER
@@ -72,10 +86,19 @@ def test_resume_is_single_use_replay_fails(rt):
         hitl_pause.resume(result["pause_id"], result["resume_token"])
 
 
-def test_resume_rejects_expired_forged_and_foreign_tokens(rt):
-    expired = hitl_pause.suspend(reason="captcha", actor_id="alice", ttl_seconds=-5)
+def test_resume_rejects_expired_forged_and_foreign_tokens(rt, monkeypatch):
+    expired = hitl_pause.suspend(reason="captcha", actor_id="alice", ttl_seconds=1)
+    real_datetime = rt.datetime
+
+    class FutureDateTime(real_datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return real_datetime.now(tz) + timedelta(seconds=2)
+
+    monkeypatch.setattr(rt, "datetime", FutureDateTime)
     with pytest.raises(rt.ResumeTokenExpiredError):
         hitl_pause.resume(expired["pause_id"], expired["resume_token"])
+    monkeypatch.setattr(rt, "datetime", real_datetime)
 
     other = hitl_pause.suspend(reason="captcha", actor_id="alice")
     with pytest.raises(rt.ResumeTokenError):
@@ -90,7 +113,15 @@ def test_unknown_pause_status_is_honest(rt):
     assert hitl_pause.status("pause-none") == {"pause_id": "pause-none", "state": "unknown"}
 
 
-def test_expired_status_mirror(rt):
-    result = hitl_pause.suspend(reason="captcha", actor_id="a", ttl_seconds=-1)
+def test_expired_status_mirror(rt, monkeypatch):
+    result = hitl_pause.suspend(reason="captcha", actor_id="a", ttl_seconds=1)
+    real_datetime = hitl_pause.datetime
+
+    class FutureDateTime(real_datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return real_datetime.now(tz) + timedelta(seconds=2)
+
+    monkeypatch.setattr(hitl_pause, "datetime", FutureDateTime)
     st = hitl_pause.status(result["pause_id"])
     assert st["state"] == "expired"
