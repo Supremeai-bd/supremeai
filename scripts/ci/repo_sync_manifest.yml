@@ -22,7 +22,6 @@ two_way:
     - index.html
     - server.ts
     - package.json
-    - package-lock.json
     - vite.config.ts
     - vitest.config.ts
     - playwright.config.ts
@@ -35,6 +34,7 @@ two_way:
 # Zone 1 — Public-Only (No Sync; stays strictly in supremeai-public)
 public_only:
   - .github/**
+  - package-lock.json
   - knowledge-share/**
   - graphify-out/**
   - deploy/**
