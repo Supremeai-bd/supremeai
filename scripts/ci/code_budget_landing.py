@@ -34,7 +34,14 @@ def _head_text(repo: str, path: str, head_sha: str, api: Api) -> str | None:
         return None
     if not isinstance(blob, dict) or blob.get("encoding") != "base64":
         return None
-    return base64.b64decode(blob.get("content") or "").decode("utf-8", errors="replace")
+    try:
+        content = blob.get("content")
+        if not isinstance(content, str):
+            return None
+        # বাংলা: malformed base64 বা invalid UTF-8-কে আংশিক/প্রতিস্থাপিত কোড ধরে PASS করা যাবে না।
+        return base64.b64decode(content, validate=True).decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        return None
 
 
 def _file_problems(item: dict, repo: str, head_sha: str, api: Api, policy: dict[str, Any]) -> list[str]:

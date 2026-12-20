@@ -11,6 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "ci" / "new_code_budget_guard.py"
 
@@ -67,5 +69,8 @@ def test_guard_is_wired_into_the_pull_request_lane() -> None:
     বাংলা (queue retired, #2336/#2344): per-PR budget গেট এখন ci-pr.yml-এ (fast-preflight ও
     checks)—unified-pipeline আর PR চালায় না, তাই পুরনো ফাইলে খুঁজলে সুরক্ষা অন্ধ থাকত।
     """
-    workflow = (ROOT / ".github" / "workflows" / "ci-pr.yml").read_text(encoding="utf-8")
-    assert "new_code_budget_guard.py --check" in workflow
+    jobs = yaml.safe_load((ROOT / ".github" / "workflows" / "ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
+    invocations = [step["run"] for job in ("fast-preflight", "checks") for step in jobs[job]["steps"]
+                   if "new_code_budget_guard.py" in step.get("run", "")]
+    assert len(invocations) == 2
+    assert all("--check" in command and "--hold-on-overage" in command for command in invocations)

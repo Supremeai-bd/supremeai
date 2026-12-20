@@ -11,6 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ci"))
 
 import code_diff_scope as cds  # noqa: E402
@@ -91,6 +93,31 @@ def test_collect_is_hermetic_in_a_temp_repo(tmp_path) -> None:
     added, modified, base_sizes, head_sizes = cds.collect("HEAD", root=tmp_path)
     assert "brand_new.py" in added
     assert head_sizes["brand_new.py"] == 1
+
+
+@pytest.mark.parametrize("missing", ["base", "head"])
+def test_missing_changed_file_evidence_fails_closed(tmp_path, monkeypatch, missing):
+    def git(*args):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True,
+                       capture_output=True, text=True)
+
+    git("init", "-q")
+    git("config", "user.email", "t@example.com")
+    git("config", "user.name", "t")
+    target = tmp_path / "module.py"
+    target.write_text("x = 1\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-qm", "base")
+    target.write_text("x = 2\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-qm", "change")
+    if missing == "head":
+        target.unlink()
+    else:
+        monkeypatch.setattr(cds, "_read_at", lambda *args, **kwargs: None)
+
+    with pytest.raises(RuntimeError, match=f"missing {missing} evidence"):
+        cds.collect("HEAD~1", root=tmp_path)
 
 
 def test_dot_directories_are_measured_not_silently_zero(tmp_path) -> None:
