@@ -67,7 +67,7 @@ runs:
       FRONTEND_EXPLICIT_URL: ${{ inputs.frontend_production_url }}
       FIREBASE_PROJECT: ${{ inputs.firebase_project_id }}
       RENDER_CORE: ${{ env.RENDER_CORE_URL }}
-    run: python3 scripts/ci/resolve_production_targets.py --env-file "$GITHUB_ENV"
+    run: python3 ops/ci/resolve_production_targets.py --env-file "$GITHUB_ENV"
   - name: Require live target (fail-closed)
     shell: bash
     if: ${{ env.UI_ORIGIN == '' && env.API_ORIGIN == '' }}

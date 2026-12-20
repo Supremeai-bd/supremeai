@@ -116,7 +116,7 @@ jobs:
             all) targets=api,scraper,mcp,core,brain ;;
             *) echo "::error::Unsupported rollback service."; exit 1 ;;
           esac
-          python scripts/ci/plan_render_deploys.py --force --targets "$targets" --require-configured
+          python ops/ci/plan_render_deploys.py --force --targets "$targets" --require-configured
 
   rollback:
     # hierarchy-exception: manual emergency rollback lane (dispatch-only; never planned from a diff)
@@ -171,7 +171,7 @@ jobs:
           REQUIRE_EXPECTED_SHA: "1"
           RENDER_WAIT_TIMEOUT_SECONDS: "600"
           RENDER_API_KEY: ${{ secrets[matrix.api_key_env] || secrets[matrix.api_key_alias_env] }}
-        run: python scripts/ci/render_trigger_deploy.py
+        run: python ops/ci/render_trigger_deploy.py
 
       - name: Verify the rollback landed (source revision, not only health)
         id: attest
@@ -182,7 +182,7 @@ jobs:
           RELEASE_URL: ${{ steps.deploy.outputs.release_url }}
           RENDER_API_KEY: ${{ secrets[matrix.api_key_env] || secrets[matrix.api_key_alias_env] }}
           ORIGIN_VERIFY_KEY: ${{ secrets.ORIGIN_VERIFY_KEY }}
-        run: python scripts/ci/render_deploy_attestation.py
+        run: python ops/ci/render_deploy_attestation.py
 
       - name: Canary for the rollback service
         id: canary
@@ -190,7 +190,7 @@ jobs:
         env:
           RENDER_SERVICE_NAME: ${{ matrix.service }}
           RENDER_CANARY_URL: ${{ steps.deploy.outputs.health_url }}
-        run: python scripts/ci/render_canary.py
+        run: python ops/ci/render_canary.py
 
       - name: Post rollback summary
         if: always()

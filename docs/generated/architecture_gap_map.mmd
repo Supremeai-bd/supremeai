@@ -115,7 +115,7 @@ flowchart TD
         core__ai_routing["core.ai_routing · 1 modules"]
         core__alembic_migrations["core.alembic_migrations · 42 modules"]
         core__analyze_coverage["core.analyze_coverage · 1 modules"]
-        core__api["core.api · 226 modules"]
+        core__api["core.api · 227 modules"]
         core__api_key_vault["core.api_key_vault · 1 modules"]
         core__app["core.app · 1 modules"]
         core__app_builder["core.app_builder · 1 modules"]
@@ -277,7 +277,7 @@ flowchart TD
         core__sentinel_agent["core.sentinel_agent · 1 modules"]
         core__service_container["core.service_container · 1 modules"]
         core__service_registry["core.service_registry · 1 modules"]
-        core__services["core.services · 113 modules"]
+        core__services["core.services · 114 modules"]
         core__shutdown["core.shutdown · 1 modules"]
         core__skill_manager["core.skill_manager · 1 modules"]
         core__skills["core.skills · 19 modules"]
@@ -334,13 +334,14 @@ flowchart TD
         gateway__services["gateway.services · 1 modules"]
         gateway__stealth_webhook["gateway.stealth_webhook · 1 modules"]
         gateway__tool_pruner["gateway.tool_pruner · 1 modules"]
+        ops__tooling["ops.tooling · 1 modules"]
         scripts["scripts · 1 modules"]
         scripts__advanced_analysis["scripts.advanced_analysis · 10 modules"]
         scripts__agents["scripts.agents · 20 modules"]
         scripts__audit["scripts.audit · 3 modules"]
         scripts__backup["scripts.backup · 4 modules"]
         scripts__billing["scripts.billing · 2 modules"]
-        scripts__ci["scripts.ci · 280 modules"]
+        scripts__ci["scripts.ci · 281 modules"]
         scripts__db["scripts.db · 3 modules"]
         scripts__deploy["scripts.deploy · 4 modules"]
         scripts__dev["scripts.dev · 1 modules"]
@@ -372,7 +373,6 @@ flowchart TD
         skills__registry["skills.registry · 4 modules"]
         skills__sandbox["skills.sandbox · 2 modules"]
         skills__schema["skills.schema · 1 modules"]
-        tooling__evals["tooling.evals · 1 modules"]
     end
 
     @__githooks/pre-push --> @__githooks/pre-push
@@ -430,6 +430,7 @@ flowchart TD
     scripts__runtime__infisical_bootstrap --> scripts__runtime
 
     subgraph Unreachable [Unreachable from LIVE entrypoints]
+        ops__ci__root_layout_guard["ops.ci.root_layout_guard"]
         scripts__ops__auto_doctor["scripts.ops.auto_doctor"]
         scripts__tower__work_queue_query_reference["scripts.tower.work_queue_query_reference"]
     end
@@ -758,6 +759,7 @@ flowchart TD
     class gateway__services live;
     class gateway__stealth_webhook live;
     class gateway__tool_pruner live;
+    class ops__tooling live;
     class scripts live;
     class scripts__advanced_analysis live;
     class scripts__agents live;
@@ -796,7 +798,7 @@ flowchart TD
     class skills__registry live;
     class skills__sandbox live;
     class skills__schema live;
-    class tooling__evals live;
+    class ops__ci__root_layout_guard dead;
     class scripts__ops__auto_doctor dead;
     class scripts__tower__work_queue_query_reference dead;
     class _more dead;

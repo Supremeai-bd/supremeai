@@ -11,7 +11,7 @@ from scripts.ci.architecture_gap_guardian import (
 from scripts.ci.bandit_sast_guard import in_scan_targets
 
 ROOT = Path(__file__).resolve().parents[2]
-NEW = 'tooling/evals/golden/run_eval.py'
+NEW = 'ops/tooling/evals/golden/run_eval.py'
 OLD = 'evals/golden/run_eval.py'
 
 
@@ -36,8 +36,8 @@ def test_python_module_workflow_invocation_is_a_live_dispatch_edge():
 
 def test_moved_evaluator_and_data_are_covered():
     assert in_scan_targets(NEW)
-    assert (ROOT / 'tooling/evals/golden/fixtures.json').is_file()
-    assert (ROOT / 'tooling/evals/golden/suite.json').is_file()
+    assert (ROOT / 'ops/tooling/evals/golden/fixtures.json').is_file()
+    assert (ROOT / 'ops/tooling/evals/golden/suite.json').is_file()
     baseline = json.loads((ROOT / 'scripts/ci/bandit_sast_baseline.json').read_text())
     assert OLD not in baseline['findings']
     assert baseline['findings'][NEW] == {'B105': 1, 'B310': 2}

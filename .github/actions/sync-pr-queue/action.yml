@@ -14,7 +14,7 @@ runs:
         QUEUE_REPOSITORY: ${{ inputs.repository }}
       run: |
         # বাংলা: action যে checkout থেকে এসেছে, queue script-ও সেখান থেকে চলবে।
-        SCRIPT_REL=scripts/ci/sync_pr_queue_labels.py
+        SCRIPT_REL=ops/ci/sync_pr_queue_labels.py
         args=(--live-queue --consolidate --no-follower-drain)
         if [ -n "$QUEUE_REPOSITORY" ]; then
           short_repo="${QUEUE_REPOSITORY#*/}"

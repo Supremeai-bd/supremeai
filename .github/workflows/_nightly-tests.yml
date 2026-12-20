@@ -339,7 +339,7 @@ jobs:
       # বাংলা (Task 9 Phase 0, issue #1872): import-time ratchet — nightly-এই
       # baseline ceiling ক্রস-চেক (ভারী suite-এর আগে fail-fast, ~৩ সেকেন্ড)।
       - name: Import-time ratchet (Phase 0)
-        run: python scripts/ci/import_time_ratchet.py
+        run: python ops/ci/import_time_ratchet.py
 
       # বাংলা (2026-12-07, dead-code audit WIRE): একই রানেই core/ coverage মাপা হয় (--cov-append —
       # তিন suite মিলিয়ে একটা union), আলাদা coverage job লাগে না। Config: core/.coveragerc (repo-root path)।
@@ -397,7 +397,7 @@ jobs:
       - name: Mutation advisory (Phase 2 — changed-since, critical-path)
         continue-on-error: true
         run: |
-          python scripts/testing/mutation_testing.py --target . --recursive \
+          python ops/testing/mutation_testing.py --target . --recursive \
             --changed-since "HEAD~1" --max-mutants 5 --timeout 60 --advisory \
             --test-command "python -m pytest -x -q --timeout=45 -p no:cacheprovider"
 
@@ -405,14 +405,14 @@ jobs:
         id: ratchet_gate
         run: |
           set -uo pipefail
-          python scripts/ci/full_suite_ratchet_gate.py \
+          python ops/ci/full_suite_ratchet_gate.py \
             /tmp/fs_core_tests.txt /tmp/fs_gateway.txt /tmp/fs_tests.txt \
             --pytest-rc "$(cat /tmp/fs_core_tests.rc)" \
             --pytest-rc "$(cat /tmp/fs_gateway.rc)" \
             --pytest-rc "$(cat /tmp/fs_tests.rc)" \
             --prune-stale \
             --write-current /tmp/full-suite-current.json \
-            --flaky-quarantine scripts/ci/flaky_quarantine.json \
+            --flaky-quarantine ops/ci/flaky_quarantine.json \
             --classify-flaky "python -m pytest" \
             --write-flaky-report /tmp/flaky-report.json 2>&1 | tee /tmp/fs_gate.txt
           rc="${PIPESTATUS[0]}"
@@ -438,7 +438,7 @@ jobs:
         run: |
           set -uo pipefail
           git fetch --depth=40 origin main || true
-          python scripts/ci/nightly_bisect.py \
+          python ops/ci/nightly_bisect.py \
             --current /tmp/full-suite-current.json \
             --baseline config/ci/full-suite-baseline.json \
             --lookback 30 \
@@ -462,7 +462,7 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           if [ -f "${BISECT_REPORT_PATH:-/tmp/bisect_report.md}" ]; then
-            python scripts/ci/bisect_lesson_feed.py --report "${BISECT_REPORT_PATH:-/tmp/bisect_report.md}" --title "nightly bisect lesson $(date -u +%F)"
+            python ops/ci/bisect_lesson_feed.py --report "${BISECT_REPORT_PATH:-/tmp/bisect_report.md}" --title "nightly bisect lesson $(date -u +%F)"
           else
             echo "no bisect report at ${BISECT_REPORT_PATH:-/tmp/bisect_report.md} — honest no-op"
           fi
@@ -475,11 +475,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python scripts/ci/nightly_red_issue.py --report /tmp/flaky-report.json \
+          python ops/ci/nightly_red_issue.py --report /tmp/flaky-report.json \
             --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
 
       # বাংলা: known-red gate ফেল করলেও coverage gate চলে (always) — দুটো আলাদা সংকেত।
-      # Thresholds + tier globs: scripts/ci/coverage_policy.yaml (honest ratchet, শুধু বাড়ানো যায়)।
+      # Thresholds + tier globs: ops/ci/coverage_policy.yaml (honest ratchet, শুধু বাড়ানো যায়)।
       - name: Coverage quality gate (overall + critical + important tiers)
         if: always()
         run: |
@@ -489,7 +489,7 @@ jobs:
             exit 1
           fi
           python -m coverage json --rcfile=core/.coveragerc -o /tmp/coverage.json
-          python scripts/ci/coverage_quality_gate.py /tmp/coverage.json scripts/ci/coverage_policy.yaml \
+          python ops/ci/coverage_quality_gate.py /tmp/coverage.json ops/ci/coverage_policy.yaml \
             --tiers overall,critical,important 2>&1 | tee /tmp/coverage_gate.txt
           rc="${PIPESTATUS[0]}"
           {

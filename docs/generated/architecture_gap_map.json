@@ -6,10 +6,10 @@
       "browser",
       "core",
       "gateway",
+      "ops",
       "scripts",
       "skills",
-      "tests",
-      "tooling"
+      "tests"
     ],
     "path_roots": [
       "",
@@ -272,6 +272,8 @@
       "gateway.tests.api.",
       "gateway.tests.routes.",
       "gateway.tests.routes.commandcenter.",
+      "ops.ci.",
+      "ops.tooling.evals.golden.",
       "scripts.advanced_analysis.",
       "scripts.agents.",
       "scripts.audit.",
@@ -317,7 +319,6 @@
       "tests.specs.ci.",
       "tests.specs.tower.",
       "tests.unit.",
-      "tooling.evals.golden.",
       "backend.",
       "browser._CURRENT_DIR.",
       "browser.ghost_tower.current_dir.",
@@ -377,14 +378,14 @@
     ]
   },
   "graph": {
-    "modules": 2083,
-    "edges": 5604,
+    "modules": 2087,
+    "edges": 5614,
     "edge_kinds": {
-      "dispatch": 318,
+      "dispatch": 319,
       "dynamic": 53,
-      "import": 4405,
+      "import": 4412,
       "shell": 28,
-      "string": 796,
+      "string": 798,
       "type_checking": 4
     }
   },
@@ -447,39 +448,14 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2081,
-    "unreachable": 2,
+    "reachable": 2084,
+    "unreachable": 3,
     "reachable_pct": 99.9
   },
   "cycles": {
-    "count": 16,
-    "modules": 138,
+    "count": 15,
+    "modules": 118,
     "components": [
-      {
-        "size": 20,
-        "members": [
-          "core.api.routes.admin_dashboard",
-          "core.api.routes.admin_dashboard.endpoints_approvals_mcp",
-          "core.api.routes.admin_dashboard.endpoints_backups",
-          "core.api.routes.admin_dashboard.endpoints_ci",
-          "core.api.routes.admin_dashboard.endpoints_command",
-          "core.api.routes.admin_dashboard.endpoints_config",
-          "core.api.routes.admin_dashboard.endpoints_crud",
-          "core.api.routes.admin_dashboard.endpoints_deploy",
-          "core.api.routes.admin_dashboard.endpoints_events",
-          "core.api.routes.admin_dashboard.endpoints_flags",
-          "core.api.routes.admin_dashboard.endpoints_gate",
-          "core.api.routes.admin_dashboard.endpoints_health",
-          "core.api.routes.admin_dashboard.endpoints_impersonate",
-          "core.api.routes.admin_dashboard.endpoints_metrics",
-          "core.api.routes.admin_dashboard.endpoints_router_cfg",
-          "core.api.routes.admin_dashboard.endpoints_secrets_health",
-          "core.api.routes.admin_dashboard.endpoints_security",
-          "core.api.routes.admin_dashboard.endpoints_security_memory",
-          "core.api.routes.admin_dashboard.endpoints_users",
-          "core.api.routes.admin_dashboard.endpoints_ws"
-        ]
-      },
       {
         "size": 19,
         "members": [
@@ -646,9 +622,9 @@
       {
         "size": 3,
         "members": [
-          "core.brain.model_router",
-          "core.service_container",
-          "core.services"
+          "core.api.routes.admin_dashboard",
+          "core.api.routes.admin_dashboard.endpoints_impersonate",
+          "core.api.routes.admin_dashboard.endpoints_users"
         ]
       },
       {
@@ -1055,6 +1031,7 @@
     "core.ws.command_center"
   ],
   "unreachable_modules": [
+    "ops.ci.root_layout_guard",
     "scripts.ops.auto_doctor",
     "scripts.tower.work_queue_query_reference"
   ]

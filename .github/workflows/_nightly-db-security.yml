@@ -76,7 +76,7 @@ jobs:
           # GitHub's default shell is `bash -e`; disable errexit so the exit
           # code can be mapped instead of aborting the step on exit 3/2.
           set +e
-          python scripts/ci/check_database_schema.py
+          python ops/ci/check_database_schema.py
           code=$?
           set -e
           echo "check_database_schema.py exit code: $code"
@@ -239,7 +239,7 @@ jobs:
       # অনুমান দেয়। advisory: কখনো job/PR বন্ধ করে না (continue-on-error + || true)।
       continue-on-error: true
       run: |
-        python scripts/ci/advisory_fast_preflight.py --changed-since "HEAD~1" --budget 30 || true
+        python ops/ci/advisory_fast_preflight.py --changed-since "HEAD~1" --budget 30 || true
     - name: Run every guard
       # tee so the artifact below is the full transcript, not just the tail CI
       # happens to render. pipefail keeps the guard's exit code through the pipe.
@@ -255,7 +255,7 @@ jobs:
       run: |
         set -o pipefail
         set +e
-        python scripts/ci/run_all_guards.py --full 2>&1 | tee guard-roster.log
+        python ops/ci/run_all_guards.py --full 2>&1 | tee guard-roster.log
         roster_rc=$?
         set -e
         status=$(grep -oE '[0-9]+/[0-9]+ guards exited 0' guard-roster.log | tail -1)
@@ -305,7 +305,7 @@ jobs:
       with:
         checkout: false
     - name: Run silent error detector (regression gate)
-      run: "python3 scripts/ops/detect_silent_errors.py \\\n  --scan-dirs core gateway browser studio infrastructure scripts \\\n  --baseline scripts/ops/silent_errors_baseline.json\
+      run: "python3 ops/ops/detect_silent_errors.py \\\n  --scan-dirs core gateway browser studio infrastructure scripts \\\n  --baseline ops/ops/silent_errors_baseline.json\
         \ \\\n  --fail-on high \\\n  --json silent_errors_report.json \\\n  --markdown silent_errors_summary.md\n"
     - name: Upload report artifacts
       if: always()
@@ -371,7 +371,7 @@ jobs:
 
       # বাংলা (#2080 Phase 3): আগে একটাই হাতে-রাখা `core/API-swagger.yaml` ছিল —
       # ৩২৭ operation, যার ৪০টি ডেড পাথ। এখন স্পেক **কোড থেকে উৎপন্ন** এবং দুই ইঞ্জিনের
-      # জন্য আলাদা (`scripts/ci/openapi_spec_parity_guard.py` দুটোই পাহারায়), তাই
+      # জন্য আলাদা (`ops/ci/openapi_spec_parity_guard.py` দুটোই পাহারায়), তাই
       # স্ক্যানও দুই ভাগে: gateway (পাবলিক গেটওয়ে) আর core (প্রাইমারি API)।
       # `-O` = host override; স্পেকের `servers` ইতিমধ্যে সঠিক ঠিকানা বহন করে।
       - name: ZAP API scan — gateway spec
@@ -462,7 +462,7 @@ jobs:
             echo "::notice::STAGING_CUSTOMER_TOKEN not configured — tenant battery skipped."
             exit 0
           fi
-          python scripts/ci/tenant_negative_battery.py
+          python ops/ci/tenant_negative_battery.py
 
       - name: IDOR / broken-access-control runtime matrix (SEC-HARDEN P8)
         env:
@@ -477,7 +477,7 @@ jobs:
             echo "::notice::IDOR_USER_A/B secrets or IDOR_RESOURCES var not configured — IDOR matrix skipped."
             exit 0
           fi
-          python scripts/security/idor_runtime_matrix.py
+          python ops/security/idor_runtime_matrix.py
 
       - name: Upload probe reports (always)
         if: always()
@@ -526,4 +526,4 @@ jobs:
           checkout: false
       - run: pipx install poetry
       - name: Run Dependency Health Checker
-        run: python scripts/security/check_dependencies.py
+        run: python ops/security/check_dependencies.py

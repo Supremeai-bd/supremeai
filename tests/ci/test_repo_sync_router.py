@@ -1,0 +1,105 @@
+"""Unit tests for diff-gated 4-zone repo sync router (#2555)."""
+
+from __future__ import annotations
+
+from ops.ci.repo_sync_router import (
+    DEFAULT_MANIFEST,
+    _parse_simple_manifest_fallback,
+    load_sync_manifest,
+    main,
+    plan_diff_sync,
+)
+
+
+def test_private_core_only_change_is_noop():
+    plan = plan_diff_sync(
+        ["core/api/routes/chat.py", "gateway/service/app.py"],
+        repo_side="private",
+    )
+    assert not plan.should_run
+    assert not plan.trigger_two_way
+    assert not plan.trigger_one_way_evict
+
+
+def test_private_public_mirror_change_triggers_two_way():
+    plan = plan_diff_sync(
+        ["public-mirror/src/App.tsx", "core/main.py"],
+        repo_side="private",
+    )
+    assert plan.should_run
+    assert plan.trigger_two_way
+    assert not plan.trigger_one_way_evict
+    assert plan.two_way_paths == ("public-mirror/src/App.tsx",)
+
+
+def test_public_two_way_change_triggers_two_way():
+    plan = plan_diff_sync(
+        ["src/components/ChatThread.tsx", "vite.config.ts"],
+        repo_side="public",
+    )
+    assert plan.should_run
+    assert plan.trigger_two_way
+    assert not plan.trigger_one_way_evict
+    assert plan.two_way_paths == ("src/components/ChatThread.tsx", "vite.config.ts")
+
+
+def test_public_only_and_ignore_both_are_noop():
+    plan = plan_diff_sync(
+        [
+            ".github/workflows/ci.yml",
+            "package-lock.json",
+            "knowledge-share/note.md",
+            "node_modules/foo/index.js",
+            "graphify-out/graph.json",
+        ],
+        repo_side="public",
+    )
+    assert not plan.should_run
+    assert not plan.trigger_two_way
+    assert not plan.trigger_one_way_evict
+
+
+def test_public_private_only_leak_triggers_one_way_eviction():
+    plan = plan_diff_sync(
+        ["core/secret_logic.py", "gateway/admin_auth.py"],
+        repo_side="public",
+    )
+    assert plan.should_run
+    assert not plan.trigger_two_way
+    assert plan.trigger_one_way_evict
+    assert plan.evict_to_private_paths == ("core/secret_logic.py", "gateway/admin_auth.py")
+
+
+def test_manifest_schema_valid():
+    manifest = load_sync_manifest()
+    assert manifest["schema"] == "repo-sync-manifest/1"
+    assert manifest["loop_protection"]["skip_tag"] == "[skip-mirror-sync]"
+
+
+def test_cli_github_output_private_and_public(tmp_path):
+    out_priv = tmp_path / "priv.out"
+    rc = main(["--repo-side", "private", "--github-output", str(out_priv), "--files", "public-mirror/src/App.tsx"])
+    assert rc == 0
+    text_priv = out_priv.read_text(encoding="utf-8")
+    assert "direction=push" in text_priv
+    assert "trigger_two_way=true" in text_priv
+
+    out_noop = tmp_path / "noop.out"
+    rc = main(["--repo-side", "private", "--github-output", str(out_noop), "--files", "core/main.py"])
+    assert rc == 0
+    assert "direction=\n" in out_noop.read_text(encoding="utf-8")
+
+    out_pub = tmp_path / "pub.out"
+    rc = main(["--repo-side", "public", "--github-output", str(out_pub), "--files", "core/leak.py"])
+    assert rc == 0
+    text_pub = out_pub.read_text(encoding="utf-8")
+    assert "direction=pull" in text_pub
+    assert "trigger_one_way_evict=true" in text_pub
+    assert "evict_paths=core/leak.py" in text_pub
+
+
+def test_stdlib_fallback_parser_matches_manifest():
+    fallback = _parse_simple_manifest_fallback(DEFAULT_MANIFEST.read_text(encoding="utf-8"))
+    assert fallback["schema"] == "repo-sync-manifest/1"
+    assert "src" in fallback["two_way"]["dirs"]
+    assert "core/**" in fallback["private_only"]

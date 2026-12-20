@@ -31,7 +31,7 @@ runs:
         RENDER_SVC_ID: ${{ inputs.service-id }}
         RENDER_WAIT: '1'
         RENDER_WAIT_TIMEOUT_SECONDS: ${{ inputs.wait-timeout-seconds }}
-      run: python scripts/ci/render_trigger_deploy.py
+      run: python ops/ci/render_trigger_deploy.py
 
     - name: Add deployment URL to summary
       shell: bash
