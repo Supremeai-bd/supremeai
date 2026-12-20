@@ -3,11 +3,11 @@
 <cite>
 **Referenced Files in This Document**
 - [README.md](../../README.md)
-- [core/mcp_client.py](../../core/mcp_client.py)
+- [core/mcp_runtime/mcp_client.py](../../core/mcp_runtime/mcp_client.py)
 - [core/brain/mcp_client.py](../../core/brain/mcp_client.py)
 - [core/api/routes/mcp_tower.py](../../core/api/routes/mcp_tower.py)
-- [core/mcp_policy.py](../../core/mcp_policy.py)
-- [core/mcp_allowlist.py](../../core/mcp_allowlist.py)
+- [core/mcp_runtime/mcp_policy.py](../../core/mcp_runtime/mcp_policy.py)
+- [core/mcp_runtime/mcp_allowlist.py](../../core/mcp_runtime/mcp_allowlist.py)
 - [tests/specs/tower/tool_consolidation_reference.py](../../tests/specs/tower/tool_consolidation_reference.py)
 </cite>
 
@@ -36,15 +36,15 @@ The bridge spans several modules:
 ```mermaid
 graph TB
 subgraph "Clients"
-C1["ControlTowerClient<br/>core/mcp_client.py"]
+C1["ControlTowerClient<br/>core/mcp_runtime/mcp_client.py"]
 C2["MCPClient (spawned)<br/>core/brain/mcp_client.py"]
 end
 subgraph "Bridge Surface"
 R1["/api/mcp-tower/*<br/>core/api/routes/mcp_tower.py"]
 end
 subgraph "Policy & Safety"
-P1["PolicyEngine<br/>core/mcp_policy.py"]
-A1["MCPAllowlist<br/>core/mcp_allowlist.py"]
+P1["PolicyEngine<br/>core/mcp_runtime/mcp_policy.py"]
+A1["MCPAllowlist<br/>core/mcp_runtime/mcp_allowlist.py"]
 end
 subgraph "External"
 T1["MCP Control Tower<br/>Streamable HTTP /SSE"]
@@ -58,11 +58,11 @@ C1 --> P1
 ```
 
 **Diagram sources**
-- [core/mcp_client.py:128-231](../../core/mcp_client.py#L128-L231)
+- [core/mcp_runtime/mcp_client.py:128-231](../../core/mcp_runtime/mcp_client.py#L128-L231)
 - [core/brain/mcp_client.py:23-162](../../core/brain/mcp_client.py#L23-L162)
 - [core/api/routes/mcp_tower.py:31-117](../../core/api/routes/mcp_tower.py#L31-L117)
-- [core/mcp_policy.py:121-218](../../core/mcp_policy.py#L121-L218)
-- [core/mcp_allowlist.py:216-237](../../core/mcp_allowlist.py#L216-L237)
+- [core/mcp_runtime/mcp_policy.py:121-218](../../core/mcp_runtime/mcp_policy.py#L121-L218)
+- [core/mcp_runtime/mcp_allowlist.py:216-237](../../core/mcp_runtime/mcp_allowlist.py#L216-L237)
 
 **Section sources**
 - See Diagram sources above.
@@ -107,11 +107,11 @@ API-->>Browser : {services}
 
 **Diagram sources**
 - [core/api/routes/mcp_tower.py:46-117](../../core/api/routes/mcp_tower.py#L46-L117)
-- [core/mcp_client.py:137-198](../../core/mcp_client.py#L137-L198)
+- [core/mcp_runtime/mcp_client.py:137-198](../../core/mcp_runtime/mcp_client.py#L137-L198)
 
 **Section sources**
 - [core/api/routes/mcp_tower.py:31-117](../../core/api/routes/mcp_tower.py#L31-L117)
-- [core/mcp_client.py:128-231](../../core/mcp_client.py#L128-L231)
+- [core/mcp_runtime/mcp_client.py:128-231](../../core/mcp_runtime/mcp_client.py#L128-L231)
 
 ## Detailed Component Analysis
 
@@ -134,10 +134,10 @@ class ControlTowerClient {
 ```
 
 **Diagram sources**
-- [core/mcp_client.py:128-231](../../core/mcp_client.py#L128-L231)
+- [core/mcp_runtime/mcp_client.py:128-231](../../core/mcp_runtime/mcp_client.py#L128-L231)
 
 **Section sources**
-- [core/mcp_client.py:128-231](../../core/mcp_client.py#L128-L231)
+- [core/mcp_runtime/mcp_client.py:128-231](../../core/mcp_runtime/mcp_client.py#L128-L231)
 
 ### Spawned MCPClient (Process Pooling and Allowlist Enforcement)
 - Spawns external MCP servers as subprocesses, manages lifecycle, and serializes JSON-RPC messages.
@@ -165,11 +165,11 @@ IdleCleanup --> End
 
 **Diagram sources**
 - [core/brain/mcp_client.py:107-158](../../core/brain/mcp_client.py#L107-L158)
-- [core/mcp_allowlist.py:216-237](../../core/mcp_allowlist.py#L216-L237)
+- [core/mcp_runtime/mcp_allowlist.py:216-237](../../core/mcp_runtime/mcp_allowlist.py#L216-L237)
 
 **Section sources**
 - [core/brain/mcp_client.py:23-162](../../core/brain/mcp_client.py#L23-L162)
-- [core/mcp_allowlist.py:216-237](../../core/mcp_allowlist.py#L216-L237)
+- [core/mcp_runtime/mcp_allowlist.py:216-237](../../core/mcp_runtime/mcp_allowlist.py#L216-L237)
 
 ### MCP Tower Proxy (/api/mcp-tower)
 - Initializes Tower sessions, forwards tool calls, and parses both SSE and JSON responses.
@@ -216,10 +216,10 @@ Decision --> Return(["(decision, risk_level)"])
 ```
 
 **Diagram sources**
-- [core/mcp_policy.py:121-218](../../core/mcp_policy.py#L121-L218)
+- [core/mcp_runtime/mcp_policy.py:121-218](../../core/mcp_runtime/mcp_policy.py#L121-L218)
 
 **Section sources**
-- [core/mcp_policy.py:121-218](../../core/mcp_policy.py#L121-L218)
+- [core/mcp_runtime/mcp_policy.py:121-218](../../core/mcp_runtime/mcp_policy.py#L121-L218)
 
 ### Tool Name Epochs and Rename Waves
 - The bridge must tolerate oscillating tool names across deploys (e.g., bridge.work_queue vs bridge_work_queue).
@@ -260,16 +260,16 @@ POL["PolicyEngine/RiskEngine"] --> TOOLS["Tool → Provider/Action map"]
 ```
 
 **Diagram sources**
-- [core/mcp_client.py:128-231](../../core/mcp_client.py#L128-L231)
+- [core/mcp_runtime/mcp_client.py:128-231](../../core/mcp_runtime/mcp_client.py#L128-L231)
 - [core/brain/mcp_client.py:23-162](../../core/brain/mcp_client.py#L23-L162)
 - [core/api/routes/mcp_tower.py:31-117](../../core/api/routes/mcp_tower.py#L31-L117)
-- [core/mcp_policy.py:121-218](../../core/mcp_policy.py#L121-L218)
+- [core/mcp_runtime/mcp_policy.py:121-218](../../core/mcp_runtime/mcp_policy.py#L121-L218)
 
 **Section sources**
-- [core/mcp_client.py:128-231](../../core/mcp_client.py#L128-L231)
+- [core/mcp_runtime/mcp_client.py:128-231](../../core/mcp_runtime/mcp_client.py#L128-L231)
 - [core/brain/mcp_client.py:23-162](../../core/brain/mcp_client.py#L23-L162)
 - [core/api/routes/mcp_tower.py:31-117](../../core/api/routes/mcp_tower.py#L31-L117)
-- [core/mcp_policy.py:121-218](../../core/mcp_policy.py#L121-L218)
+- [core/mcp_runtime/mcp_policy.py:121-218](../../core/mcp_runtime/mcp_policy.py#L121-L218)
 
 ## Performance Considerations
 - Connection reuse:
