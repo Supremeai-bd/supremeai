@@ -882,7 +882,7 @@ jobs:
             sleep 8
           fi
           NEXT_JSON=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open \
-            --json number,isDraft,headRefName,statusCheckRollup \
+            --json number,isDraft,headRefName,headRefOid,statusCheckRollup \
             --jq "[.[] | select(.number != ${CURRENT_PR}) | select(.isDraft == false) | select(([.statusCheckRollup[]? | select(.name != \"Dynamic Rank-1 Gate\") | select(.conclusion == \"FAILURE\" or .conclusion == \"ERROR\")] | length) == 0)] | sort_by(.number) | .[0] // empty")
           if [ -z "$NEXT_JSON" ]; then
             echo "No other eligible open PR found."
@@ -890,14 +890,22 @@ jobs:
           fi
           NEXT_PR=$(echo "$NEXT_JSON" | jq -r '.number')
           NEXT_BRANCH=$(echo "$NEXT_JSON" | jq -r '.headRefName')
-          echo "Next eligible Rank-1 PR: #$NEXT_PR ($NEXT_BRANCH)"
+          NEXT_HEAD_SHA=$(echo "$NEXT_JSON" | jq -r '.headRefOid')
+          echo "Next eligible Rank-1 PR: #$NEXT_PR ($NEXT_BRANCH @ $NEXT_HEAD_SHA)"
           if gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$NEXT_PR/update-branch" >/dev/null 2>&1; then
             echo "Updated branch $NEXT_BRANCH against main; fresh synchronize CI run triggered."
             exit 0
           fi
-          RUN_ID=$(gh run list --repo "$GITHUB_REPOSITORY" --branch "$NEXT_BRANCH" --workflow "PR CI" --limit 1 --json databaseId -q '.[0].databaseId // empty')
+          RUN_INFO=$(gh run list --repo "$GITHUB_REPOSITORY" --branch "$NEXT_BRANCH" --workflow "PR CI" --limit 10 --json databaseId,headSha,status -q "[.[] | select(.headSha == \"$NEXT_HEAD_SHA\")] | .[0] // empty")
+          RUN_ID=$(echo "$RUN_INFO" | jq -r '.databaseId // empty')
           if [ -n "$RUN_ID" ]; then
-            echo "Branch already up-to-date or update skipped; rerunning PR CI run $RUN_ID for $NEXT_BRANCH"
+            RUN_ATTEMPT=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq '.run_attempt // 1' 2>/dev/null || echo "1")
+            RUN_COUNT=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci-pr.yml/runs?head_sha=$NEXT_HEAD_SHA&per_page=10" --jq '.total_count // 0' 2>/dev/null || echo "0")
+            if [ "${RUN_ATTEMPT:-1}" -ge 2 ] || [ "${RUN_COUNT:-0}" -ge 2 ]; then
+              echo "::notice::PR #$NEXT_PR reached max auto-rechecks (2) for head $NEXT_HEAD_SHA (attempt=$RUN_ATTEMPT, runs=$RUN_COUNT); manual rerun or new commit required."
+              exit 0
+            fi
+            echo "Branch already up-to-date or update skipped; rerunning PR CI run $RUN_ID for $NEXT_BRANCH (attempt=$RUN_ATTEMPT)"
             gh run rerun "$RUN_ID" --repo "$GITHUB_REPOSITORY" || true
           fi
 
