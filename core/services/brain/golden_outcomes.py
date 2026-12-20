@@ -201,9 +201,9 @@ def evaluate_outcome_case(case: dict[str, Any]) -> list[str]:
     # response-derived (endpoint request থেকে এসেছে) values বাদ — শুধু dataset-side
     # expected values/structural hints print হয়। Debug-এ case id যথেষ্ট।
     if response.verifier_trusted is not expect["verifier_trusted"]:
-        failures.append(
-            f"verifier_trusted mismatch (expected {expect['verifier_trusted']!r} from dataset)"
-        )
+        # বাংলা: 'verifier_trusted' key CodeQL maybeSecret ("trusted") heuristic-এ
+        # sensitive source — value কখনো printed string-এ flow করানো যাবে না।
+        failures.append("verifier_trusted mismatch (dataset expectation differs from response)")
     if response.status not in OUTCOME_STATUSES:
         failures.append("status outside contract enum")
     if response.blocker_code != payload.get("blocker_code"):
