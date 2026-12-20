@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 from fastapi import HTTPException
 
-from core.worker_service import WorkerBoundaryContract, _claim_idempotency, _store_idempotency_task
+from core.execution.worker_service import WorkerBoundaryContract, _claim_idempotency, _store_idempotency_task
 
 
 def _contract(**overrides: object) -> WorkerBoundaryContract:
@@ -25,7 +25,7 @@ def _contract(**overrides: object) -> WorkerBoundaryContract:
 @pytest.fixture(autouse=True)
 def _memory_idempotency(monkeypatch: pytest.MonkeyPatch) -> None:
     """বাংলা: টেস্টে সবসময় মেমরি-পথ ব্যবহার — durable DB লেজি ইমপোর্ট এড়াতে।"""
-    import core.worker_service as ws
+    import core.execution.worker_service as ws
 
     monkeypatch.setattr(ws, "_use_durable_idempotency", lambda: False)
     ws._idempotency_records.clear()

@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from core import worker_service
+from core.execution import worker_service
 from core.deployment.release_identity import COMMIT_ENV_KEYS
 
 LEGACY_COMMIT_ENV_KEYS = (
