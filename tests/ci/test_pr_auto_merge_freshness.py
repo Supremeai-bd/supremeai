@@ -46,7 +46,8 @@ def test_auto_merge_requires_every_ci_dependency_to_succeed():
     assert "always()" in condition
     ci_gates = {"fast-preflight", "priority-retry", "checks", "tests", "codeql", "edge-gateway"}
     dependencies = auto_merge["needs"]
-    assert set(dependencies) == ci_gates | {"branch-freshness", "rank-gate"}
+    assert set(dependencies) == ci_gates | {"branch-freshness", "rank-gate", "owner-approval-precheck"}
+    assert "needs.owner-approval-precheck.outputs.held == 'false'" in condition
     for dependency in dependencies:
         assert re.search(rf"needs\.{re.escape(dependency)}\.result\s*==\s*'success'\s*&&", condition)
     assert "needs.branch-freshness.outputs.fresh == 'true'" in condition
@@ -62,6 +63,22 @@ def test_auto_merge_requires_every_ci_dependency_to_succeed():
             results = {name: "success" for name in dependencies}
             results[dependency] = result
             assert not all(results.get(name) == "success" for name in dependencies)
+
+
+def test_auto_merge_runs_trusted_owner_budget_precheck_and_rechecks_on_review():
+    workflow = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))
+    jobs = workflow["jobs"]
+    precheck = jobs["owner-approval-precheck"]
+    checkout = next(step for step in precheck["steps"] if step.get("uses", "").startswith("actions/checkout@"))
+    decision = next(step for step in precheck["steps"] if step.get("id") == "precheck")
+    assert checkout["with"]["ref"] == "main"
+    assert precheck["permissions"]["pull-requests"] == "write"
+    assert precheck["permissions"]["issues"] == "write"
+    assert "owner_approval.py precheck" in decision["run"]
+    assert precheck["outputs"]["held"] == "${{ steps.precheck.outputs.held }}"
+    triggers = workflow.get(True, workflow.get("on"))
+    assert "submitted" in triggers["pull_request"]["types"]
+    assert '"submitted"' in jobs["auto-merge"]["if"]
 
 
 def test_failed_battery_cases_are_exposed_as_safe_check_annotations():
