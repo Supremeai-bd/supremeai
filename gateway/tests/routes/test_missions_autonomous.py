@@ -124,6 +124,6 @@ class TestAssignerRouting:
         source = wired[0].__file__ and __import__("pathlib").Path(wired[0].__file__).read_text(
             encoding="utf-8"
         )
-        assert "asyncio.create_task(_execute_mission_goal" in source, (
+        assert "spawn(_execute_mission_goal" in source or "asyncio.create_task(_execute_mission_goal" in source, (
             "start endpoints must enqueue the autonomous executor"
         )

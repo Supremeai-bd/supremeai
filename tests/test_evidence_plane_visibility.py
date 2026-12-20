@@ -23,7 +23,7 @@ import pathlib
 import subprocess
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
-PROBE_NAME = "__evidence_plane_visibility_probe__.tmp"
+PROBE_NAME = "__evidence_plane_visibility_probe__.md"
 
 
 def _check_ignore(relpath: str) -> "tuple[int, str]":
