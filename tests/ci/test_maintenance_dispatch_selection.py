@@ -234,9 +234,10 @@ def test_disabled_arms_cannot_be_resurrected(job):
 
 
 def test_input_cap_reclaimed_from_noop_and_no_undeclared_input_references():
-    # বাংলা: cap = dispatch-form সীমা। ২৬ = ২৫ noop-less arm/legacy input + ১টি
-    # কার্যকর rollback_service pass-through (housekeeping → _ci-ops-sync gate)।
-    assert len(INPUTS) <= 26
+    # বাংলা: cap = GitHub-এর workflow_dispatch সীমা (২৫)। ২৬ দিলে GitHub পুরো
+    # workflow file reject করে — ops/ci/workflow_validity_guard.py সেটাই ধরে
+    # (2026-11-20 incident)। rollback pass-through আসল লেন unified-pipeline-এ।
+    assert len(INPUTS) <= 25
     assert INPUTS["arms"]["type"] == "string"
     assert INPUTS["arms"]["default"] == ""
     assert "run_load_locust" not in INPUTS

@@ -91,11 +91,6 @@ on:
         # চালায় না; full sweep হলে অপারেটর ঘোষণা করে দিতে হয় (run_all টিক দিয়ে)।
         default: false
         type: boolean
-      rollback_service:
-        description: "Rollback lane marker — 'none' = normal run (pass-through to ops-sync)"
-        required: false
-        default: 'none'
-        type: string
       run_garak_redteam:
         description: 'Run weekly LLM red-team garak sweep arm'
         required: false
@@ -567,8 +562,6 @@ jobs:
        (github.event_name == 'workflow_dispatch' &&
         (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',housekeeping,'))))
     uses: ./.github/workflows/_ci-ops-sync.yml
-    with:
-      rollback_service: ${{ inputs.rollback_service || '' }}
     permissions:
       contents: read
       pull-requests: read
