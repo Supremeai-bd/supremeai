@@ -236,8 +236,13 @@ def test_prune_stale_never_creates_a_baseline_that_was_absent(tmp_path, capsys):
 
 def test_committed_baseline_is_valid_and_monorepo_scoped():
     entries = gate.load_baseline(BASELINE)
-    assert entries, "committed baseline must exist and be non-empty"
+    # Zero-debt endpoint (2026-12-20, #2375): `known_red: []` is the GOAL
+    # state, not a broken file — an empty list makes the ratchet STRICTER
+    # (every failure is "new"). Validity = well-formed snapshot, not
+    # non-emptiness; the non-empty behaviour is covered by the tmp_path
+    # tests above.
     data = json.loads(BASELINE.read_text(encoding="utf-8"))
+    assert isinstance(data.get("known_red"), list), "baseline must be {known_red: [...]}"
     assert data["known_red"] == sorted(data["known_red"]), "keep baseline sorted (reviewable diffs)"
     assert len(data["known_red"]) == len(entries), "no duplicate entries"
     for node in entries:

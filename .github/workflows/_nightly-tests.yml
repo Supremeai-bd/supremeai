@@ -67,6 +67,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
+        with:
+          persist-credentials: false
 
       # বাংলা: retired QA surface লুকিয়ে PNPM সেটআপের অস্পষ্ট error নয়।
       - name: Require customer E2E test surface
@@ -576,6 +578,8 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
 
       - name: Check Runner OS and Environment
         shell: powershell
