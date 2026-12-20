@@ -21,6 +21,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SENTINEL = ROOT / "scripts" / "ops" / "feature_parity_sentinel.py"
@@ -121,6 +122,120 @@ class MeasuredContract(unittest.TestCase):
         self.assertNotIn("ValueError", proc.stderr)
         self.assertNotIn("Traceback", proc.stderr)
         self.assertIsNotNone(data)
+
+
+class PublicBackendSurface(unittest.TestCase):
+    """Cross-repo UI calls must be checked against reachable API implementations."""
+
+    def test_router_mount_aliases_and_nested_includes_are_normalized(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            parent = root / "core" / "api" / "routes" / "live_preview.py"
+            parent.parent.mkdir(parents=True)
+            parent.write_text(
+                "from core.api.routes import preview_public as public_routes\n"
+                "router.include_router(public_routes.router)\n",
+                encoding="utf-8",
+            )
+
+            mounts = sentinel.parse_nested_router_mounts([parent])
+
+        self.assertEqual(
+            mounts,
+            [("api.routes.live_preview", "api.routes.preview_public")],
+        )
+        self.assertEqual(
+            sentinel._canonical_router_module("core.api.routes.health_routes.router"),
+            "api.routes.health_routes",
+        )
+
+    def test_build_findings_does_not_flag_real_core_mount_topologies(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            parent = root / "core" / "api" / "routes" / "live_preview.py"
+            parent.parent.mkdir(parents=True)
+            parent.write_text(
+                "from core.api.routes import preview_public as public_routes\n"
+                "router.include_router(public_routes.router)\n",
+                encoding="utf-8",
+            )
+            routes = {
+                module: [{"method": "GET", "path": "/probe", "line": 1}]
+                for module in (
+                    "api.routes.health_routes",
+                    "api.routes.preview_public",
+                    "ecosystem.standalone_auth",
+                    "orchestration.periodic_task_scheduler",
+                )
+            }
+            mounts = [
+                {"module": "core.api.routes.health_routes.router", "prefix": "/health"},
+                {"module": "api.routes.live_preview.router", "prefix": ""},
+                {"module": "ecosystem.standalone_auth.router", "prefix": ""},
+            ]
+            with (
+                patch.object(sentinel, "parse_all_routers_registry", return_value={
+                    "orchestration.periodic_task_scheduler": ""
+                }),
+                patch.object(sentinel, "py_files", return_value=[parent]),
+            ):
+                findings, _ = sentinel.build_findings(
+                    routes, {}, mounts, [], [], [], [], []
+                )
+
+        self.assertFalse(
+            [finding for finding in findings if finding["category"] == "unmounted-router"]
+        )
+
+    def test_public_routes_require_reachable_mount_and_cover_pages_functions(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            api = root / "src" / "api"
+            (api / "routes").mkdir(parents=True)
+            (api / "app.ts").write_text(
+                "import { createItems } from './routes/items';\n"
+                "const app = createItems();\n",
+                encoding="utf-8",
+            )
+            (api / "routes" / "items.ts").write_text(
+                "export const createItems = () => {\n"
+                "  app.on('GET', '/api/admin/items/:itemId', handler);\n"
+                "  return createRelayProxyRoutes(deps, ['/api/admin/mcp-models', '/api/admin/mcp-models/*']);\n"
+                "};\n",
+                encoding="utf-8",
+            )
+            (api / "routes" / "orphan.ts").write_text(
+                "app.get('/api/not-mounted', handler);\n", encoding="utf-8"
+            )
+            pages = root / "functions" / "api" / "v1" / "users"
+            pages.mkdir(parents=True)
+            (pages / "[id].ts").write_text("export const onRequest = () => {};\n", encoding="utf-8")
+
+            routes = sentinel.scan_public_backend_routes(root)
+            paths = {route["norm"] for route in routes}
+
+        self.assertIn("/api/admin/items/{}", paths)
+        self.assertIn("/api/admin/mcp-models", paths)
+        self.assertIn("/api/admin/mcp-models/*", paths)
+        self.assertIn("/api/v1/users/{}", paths)
+        self.assertNotIn("/api/not-mounted", paths)
+
+    def test_frontend_tests_are_not_live_routes_or_consumers(self):
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / "src"
+            src.mkdir()
+            (src / "Page.tsx").write_text(
+                "apiClient.get('/api/live/route');\n", encoding="utf-8"
+            )
+            (src / "Page.test.tsx").write_text(
+                "apiClient.get('/api/test/fixture');\n", encoding="utf-8"
+            )
+            with patch.object(sentinel, "FE_SRC", src):
+                files = sentinel.fe_files()
+                calls, nav, _, _ = sentinel.scan_frontend(files)
+
+        self.assertEqual([call["norm"] for call in calls], ["/api/live/route"])
+        self.assertEqual(nav, [])
 
 
 class MeasurementSurfaced(unittest.TestCase):
