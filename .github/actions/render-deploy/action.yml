@@ -22,7 +22,7 @@ runs:
       env:
         RENDER_API_KEY: ${{ inputs.api-key }}
         RENDER_SVC_ID: ${{ inputs.service-id }}
-      run: python scripts/ci/render_trigger_deploy.py
+      run: python ops/ci/render_trigger_deploy.py
 
     - name: Add deployment URL to summary
       shell: bash

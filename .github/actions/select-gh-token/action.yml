@@ -70,5 +70,5 @@ runs:
         ACTION_PATH: ${{ github.action_path }}
       # বাংলা: action যে trusted checkout থেকে লোড হয়েছে, script-ও সেখান থেকেই চলবে।
       run: |
-        SCRIPT_REL=scripts/ci/gh_token_pool.py
+        SCRIPT_REL=ops/ci/gh_token_pool.py
         python3 "$ACTION_PATH/../../../$SCRIPT_REL" --github-env
