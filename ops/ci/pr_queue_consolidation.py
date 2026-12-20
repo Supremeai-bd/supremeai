@@ -22,7 +22,7 @@ from typing import Any, Callable
 try:
     from pr_github_status_labels import gating_checks
 except ImportError:
-    from scripts.ci.pr_github_status_labels import gating_checks
+    from ops.ci.pr_github_status_labels import gating_checks
 try:  # বাংলা: AI title tag-এর SSOT; না থাকলে (trusted-base rollout) AI-রায় উপেক্ষা — আগের আচরণ
     from pr_title_tag import parse_tag
 except ImportError:  # pragma: no cover - rollout bridge

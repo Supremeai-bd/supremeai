@@ -129,7 +129,7 @@ def check_ast_regressions(files: list[str]) -> list[str]:
 def check_semgrep(files: list[str]) -> list[str]:
     # বাংলা: CLI ও mandatory CI একই scanner ব্যবহার করে; missing engine clean নয়।
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from scripts.ci.semgrep_guard import scan
+    from ops.ci.semgrep_guard import scan
     return scan(files)
 
 def check_runner_hierarchy(files: list[str]) -> list[str]:

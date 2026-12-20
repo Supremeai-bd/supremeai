@@ -1,0 +1,30 @@
+{
+  "agent_name": "TinyBrain",
+  "domain": "brain/training",
+  "topic": "SupremeAI Tiny Brain — Continuous Intelligence, Orchestration & Training Roadmap",
+  "insight": "Teach HOW, not WHAT. Center every request on the controller: understand the user's real goal, discover authorized capabilities, devise adaptable solutions, observe, adapt/clarify, verify outcome, report evidence/status, and govern learning.",
+  "pitfalls": [
+    "consent_to_learn=true — no fabricated evidence or verifier claims (Brain 403 gate)",
+    "verified=false — F2 contract: never fabricate evidence/verifier claim",
+    "seed outcome=success but execution not claimed yet (golden suite contract-verified)",
+    "floor ratchet MIN_BY_KIND[dynamic_plan]=16 -> 12 after new slices are added",
+    "no DeepSeek routing — project uses free Kilo keys, not paid models",
+    "no duplicate PRs — 'has-pr' label auto-set by issue lifecycle reconciler once open PR links Refs #4",
+    "no secret/plaintext exposure — vault.env must not hold live production credentials",
+    "max 64 KB per file, hygiene guard blocks secret injection",
+    "one active claim per agent (Rule #13: atomic_claim.sh)"
+  ],
+  "reusable_pattern": "goal-contract clarification round-trip golden cases; planner alternative-ranking deterministic metadata ranking (-score, name ASC tiebreak); problem-solving trace dataset split (sha256(salt+trace_id), 80/10/10 train/val/test, leakage assert); LoRA/SFT train_lora.py dry-run/run (Qwen/Qwen2.5-0.5B-Instruct, r=8/α=16, 3 epochs); review-gated eval adapter base vs adapter score gate (better/same/worse delta); held-out/golden evaluation base-vs-adapter; owner-review gate pending approval; multi-agent branch ownership (agent/<id>-<slug> format)",
+  "touched_files": [
+    "scripts/ops/ci/atomic_claim.sh",
+    "scripts/ops/ci/collect_public_knowledge.py",
+    "core/services/brain/golden_eval.py",
+    "infrastructure/tiny-brain-distill/make_seed_traces.py",
+    "infrastructure/tiny-brain-distill/build_trace_dataset.py",
+    "apps/core/train_lora.py",
+    "docs/reviews/2026-12-07-maintainability-plan-verified.md",
+    "core/services/knowledge/recall.py"
+  ],
+  "source": "Supremeai-bd/supremeai-public",
+  "confidence": 0.9
+}

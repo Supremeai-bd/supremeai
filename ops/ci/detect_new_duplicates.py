@@ -54,9 +54,9 @@ from typing import Any, Iterable, Sequence
 if __package__ in (None, ""):
     import _repo_bootstrap
 else:
-    from scripts.ci import _repo_bootstrap  # noqa: F401
-from scripts.ci import jscpd_baseline_cache as baseline_cache
-from scripts.lib.archive_safety import (
+    from ops.ci import _repo_bootstrap  # noqa: F401
+from ops.ci import jscpd_baseline_cache as baseline_cache
+from ops.lib.archive_safety import (
     extract_regular_archive as _extract_source_snapshot,
 )
 
@@ -104,7 +104,7 @@ DEFAULT_IGNORES = (
 try:
     import mirror_pair_policy as _pair_policy
 except ImportError:
-    from scripts.ci import mirror_pair_policy as _pair_policy
+    from ops.ci import mirror_pair_policy as _pair_policy
 
 MIRROR_REGISTRY_PATH = Path(__file__).resolve().parent / "mirror_registry.json"
 
@@ -1314,8 +1314,8 @@ def build_similarity_report(root: Path, *, min_lines: int = 8, threshold: float 
                             max_posting_hits: int | None = None, resume: dict | None = None,
                             basis: str = "body") -> dict:
     """বাংলা: existing Python AST + exact-file producer reuse; scores কখনো delete authority নয়।"""
-    from scripts.advanced_analysis import duplicate_logic_detector as logic
-    from scripts.quality import self_audit_scan as audit
+    from ops.advanced_analysis import duplicate_logic_detector as logic
+    from ops.quality import self_audit_scan as audit
 
     # বাংলা (#1102): default engine-এর একক উৎসে; repo/cross-repo CLI-তে AST engine import নয়।
     if max_posting_hits is None:

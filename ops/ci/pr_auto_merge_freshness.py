@@ -20,9 +20,9 @@ from urllib.parse import urlencode
 if __package__ in (None, ""):
     import _repo_bootstrap  # noqa: F401
 else:
-    from scripts.ci import _repo_bootstrap  # noqa: F401
+    from ops.ci import _repo_bootstrap  # noqa: F401
 
-from scripts.ci.gh_transport import owner_api
+from ops.ci.gh_transport import owner_api
 
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 WORKFLOW_FILE = "ci-pr.yml"

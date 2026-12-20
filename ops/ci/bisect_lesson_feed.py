@@ -278,7 +278,7 @@ def self_test() -> int:
     # ingest_pr_knowledge-এর সাথে ফিল্ড-চুক্তির সামঞ্জস্য (import-মাত্র, নেটওয়ার্ক নেই)
     sys.path.insert(0, str(_REPO_ROOT))
     try:
-        from scripts.ci.ingest_pr_knowledge import ROLE_REQUIRED_FIELDS
+        from ops.ci.ingest_pr_knowledge import ROLE_REQUIRED_FIELDS
 
         _expect(set(CI_FIXER_REQUIRED) == set(ROLE_REQUIRED_FIELDS["ci-fixer"]), (
             "CI_FIXER_REQUIRED drifted from ingest_pr_knowledge.ROLE_REQUIRED_FIELDS"

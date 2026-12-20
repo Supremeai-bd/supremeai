@@ -15,7 +15,7 @@ except ModuleNotFoundError:  # package-import lane
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import _repo_bootstrap  # noqa: F401
 
-from scripts.ci.secret_tools.registry import (  # noqa: E402,F401 — re-export contract (#1092)
+from ops.ci.secret_tools.registry import (  # noqa: E402,F401 — re-export contract (#1092)
     AUDIT,
     CANON,
     OUT,

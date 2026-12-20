@@ -18,7 +18,7 @@ except ModuleNotFoundError:  # package-import lane: scripts/ci এখনো sys.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import _repo_bootstrap  # noqa: F401
 
-from scripts.ci.detect_new_duplicates import (  # noqa: E402
+from ops.ci.detect_new_duplicates import (  # noqa: E402
     DEFAULT_ALLOWLIST,
     DEFAULT_BASELINE,
     DEFAULT_PUBLIC_REPO,
@@ -55,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     # ডিফল্ট); --scope cross-repo সেই effective argv-তেই স্প্লাইস হয়।
     print(_DEPRECATION, file=sys.stderr)
     effective = list(sys.argv[1:]) if argv is None else list(argv)
-    from scripts.ci import detect_new_duplicates as _engine  # noqa: PLC0415 — shim-local
+    from ops.ci import detect_new_duplicates as _engine  # noqa: PLC0415 — shim-local
     return _engine.main(["--scope", "cross-repo", *effective])
 
 

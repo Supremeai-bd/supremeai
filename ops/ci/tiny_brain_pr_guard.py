@@ -17,8 +17,8 @@ try:
     from code_budget_landing import budget_reasons
     from gh_transport import queue_gh
 except ImportError:
-    from scripts.ci.code_budget_landing import budget_reasons
-    from scripts.ci.gh_transport import queue_gh
+    from ops.ci.code_budget_landing import budget_reasons
+    from ops.ci.gh_transport import queue_gh
 
 REPO = "Supremeai-bd/supremeai"
 AUTO_MERGE = "AUTO_MERGE"
@@ -973,7 +973,7 @@ def evaluate(
                 try:
                     from base_refresh_reuse import decide as reuse_decide
                 except ImportError:
-                    from scripts.ci.base_refresh_reuse import decide as reuse_decide
+                    from ops.ci.base_refresh_reuse import decide as reuse_decide
                 verdict = reuse_decide(repo, pr_number, head_sha, base_sha, api=api)
             except Exception as exc:  # noqa: BLE001 - fail closed: অপ্রমাণিত reuse = reuse_evidence_invalid
                 verdict = {"reuse": False, "reason": f"recheck_failed:{type(exc).__name__}"}

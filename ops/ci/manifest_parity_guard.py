@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 try:
-    from scripts.ci.manifest_parity_helpers import (
+    from ops.ci.manifest_parity_helpers import (
         DIST_TO_IMPORT,
         FIRST_PARTY_PACKAGES,
         _dist_name,

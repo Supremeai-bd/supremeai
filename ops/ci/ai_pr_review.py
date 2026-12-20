@@ -33,9 +33,9 @@ from typing import Any, Callable
 if __package__ in (None, ""):
     import _repo_bootstrap  # noqa: F401
 else:
-    from scripts.ci import _repo_bootstrap  # noqa: F401
-from scripts.ci import ai_review_panel as panel  # noqa: E402
-from scripts.ci import ai_semantic_pr_verifier as verifier  # noqa: E402
+    from ops.ci import _repo_bootstrap  # noqa: F401
+from ops.ci import ai_review_panel as panel  # noqa: E402
+from ops.ci import ai_semantic_pr_verifier as verifier  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
