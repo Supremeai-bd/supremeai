@@ -170,7 +170,7 @@ flowchart TD
         core__evolution_module["core.evolution_module · 1 modules"]
         core__examples["core.examples · 1 modules"]
         core__exceptions["core.exceptions · 1 modules"]
-        core__execution_adapters["core.execution_adapters · 1 modules"]
+        core__execution["core.execution · 3 modules"]
         core__execution_policy["core.execution_policy · 1 modules"]
         core__external_agents["core.external_agents · 5 modules"]
         core__factory["core.factory · 1 modules"]
@@ -217,11 +217,6 @@ flowchart TD
         core__markdown_indexer["core.markdown_indexer · 1 modules"]
         core__marketplace_registry_sync["core.marketplace_registry_sync · 1 modules"]
         core__mcp_adapters["core.mcp_adapters · 3 modules"]
-        core__mcp_allowlist["core.mcp_allowlist · 1 modules"]
-        core__mcp_audit["core.mcp_audit · 1 modules"]
-        core__mcp_client["core.mcp_client · 1 modules"]
-        core__mcp_policy["core.mcp_policy · 1 modules"]
-        core__mcp_policy_schema_generated["core.mcp_policy_schema_generated · 1 modules"]
         core__mcp_runtime["core.mcp_runtime · 6 modules"]
         core__memory["core.memory · 14 modules"]
         core__memory_manager["core.memory_manager · 1 modules"]
@@ -314,7 +309,6 @@ flowchart TD
         core__web_ai_session_bridge["core.web_ai_session_bridge · 1 modules"]
         core__web_learning_policy["core.web_learning_policy · 1 modules"]
         core__worker["core.worker · 1 modules"]
-        core__worker_service["core.worker_service · 1 modules"]
         core__workers["core.workers · 4 modules"]
         core__ws["core.ws · 1 modules"]
         core__zero_cost_architecture["core.zero_cost_architecture · 8 modules"]
@@ -436,21 +430,6 @@ flowchart TD
     scripts__runtime__infisical_bootstrap --> scripts__runtime
 
     subgraph Unreachable [Unreachable from LIVE entrypoints]
-        scripts__ci__bounded_ai_fixer["scripts.ci.bounded_ai_fixer"]
-        scripts__ci__bounded_pr_recovery["scripts.ci.bounded_pr_recovery"]
-        scripts__ci__ci_auto_fix_plan["scripts.ci.ci_auto_fix_plan"]
-        scripts__ci__ci_failure_classifier["scripts.ci.ci_failure_classifier"]
-        scripts__ci__ci_failure_evidence["scripts.ci.ci_failure_evidence"]
-        scripts__ci__ci_failure_triage["scripts.ci.ci_failure_triage"]
-        scripts__ci__codeql_scope["scripts.ci.codeql_scope"]
-        scripts__ci__deterministic_pr_fixer["scripts.ci.deterministic_pr_fixer"]
-        scripts__ci__heal_generated_conflicts["scripts.ci.heal_generated_conflicts"]
-        scripts__ci__landing_block_reason["scripts.ci.landing_block_reason"]
-        scripts__ci__pr_ci_dispatch["scripts.ci.pr_ci_dispatch"]
-        scripts__ci__pr_recovery_gate["scripts.ci.pr_recovery_gate"]
-        scripts__ci__pr_run_context["scripts.ci.pr_run_context"]
-        scripts__ci__self_heal_common["scripts.ci.self_heal_common"]
-        scripts__ci__superseded_run_guard["scripts.ci.superseded_run_guard"]
         scripts__ops__auto_doctor["scripts.ops.auto_doctor"]
         scripts__tower__work_queue_query_reference["scripts.tower.work_queue_query_reference"]
     end
@@ -615,7 +594,7 @@ flowchart TD
     class core__evolution_module live;
     class core__examples live;
     class core__exceptions live;
-    class core__execution_adapters live;
+    class core__execution live;
     class core__execution_policy live;
     class core__external_agents live;
     class core__factory live;
@@ -662,11 +641,6 @@ flowchart TD
     class core__markdown_indexer live;
     class core__marketplace_registry_sync live;
     class core__mcp_adapters live;
-    class core__mcp_allowlist live;
-    class core__mcp_audit live;
-    class core__mcp_client live;
-    class core__mcp_policy live;
-    class core__mcp_policy_schema_generated live;
     class core__mcp_runtime live;
     class core__memory live;
     class core__memory_manager live;
@@ -759,7 +733,6 @@ flowchart TD
     class core__web_ai_session_bridge live;
     class core__web_learning_policy live;
     class core__worker live;
-    class core__worker_service live;
     class core__workers live;
     class core__ws live;
     class core__zero_cost_architecture live;
@@ -824,21 +797,6 @@ flowchart TD
     class skills__sandbox live;
     class skills__schema live;
     class tooling__evals live;
-    class scripts__ci__bounded_ai_fixer dead;
-    class scripts__ci__bounded_pr_recovery dead;
-    class scripts__ci__ci_auto_fix_plan dead;
-    class scripts__ci__ci_failure_classifier dead;
-    class scripts__ci__ci_failure_evidence dead;
-    class scripts__ci__ci_failure_triage dead;
-    class scripts__ci__codeql_scope dead;
-    class scripts__ci__deterministic_pr_fixer dead;
-    class scripts__ci__heal_generated_conflicts dead;
-    class scripts__ci__landing_block_reason dead;
-    class scripts__ci__pr_ci_dispatch dead;
-    class scripts__ci__pr_recovery_gate dead;
-    class scripts__ci__pr_run_context dead;
-    class scripts__ci__self_heal_common dead;
-    class scripts__ci__superseded_run_guard dead;
     class scripts__ops__auto_doctor dead;
     class scripts__tower__work_queue_query_reference dead;
     class _more dead;

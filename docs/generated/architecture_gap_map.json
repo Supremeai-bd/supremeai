@@ -72,6 +72,7 @@
       "core.evaluation.swe_benchmark.",
       "core.evolution.",
       "core.examples.",
+      "core.execution.",
       "core.external_agents.contracts.",
       "core.external_agents.control.",
       "core.external_agents.providers.",
@@ -352,7 +353,6 @@
       "tests._CORE.",
       "tests._FIXTURES_DIR.",
       "tests.ci._REPO.",
-      "tests.ci.p.",
       "tests.ci.tests.ci.",
       "tests.core.",
       "tests.core_str.",
@@ -377,14 +377,14 @@
     ]
   },
   "graph": {
-    "modules": 2103,
-    "edges": 5642,
+    "modules": 2084,
+    "edges": 5608,
     "edge_kinds": {
-      "dispatch": 320,
-      "dynamic": 58,
-      "import": 4429,
+      "dispatch": 318,
+      "dynamic": 53,
+      "import": 4409,
       "shell": 28,
-      "string": 803,
+      "string": 796,
       "type_checking": 4
     }
   },
@@ -447,13 +447,13 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2086,
-    "unreachable": 17,
-    "reachable_pct": 99.2
+    "reachable": 2082,
+    "unreachable": 2,
+    "reachable_pct": 99.9
   },
   "cycles": {
-    "count": 17,
-    "modules": 140,
+    "count": 15,
+    "modules": 135,
     "components": [
       {
         "size": 20,
@@ -646,14 +646,6 @@
       {
         "size": 3,
         "members": [
-          "core.brain.model_router",
-          "core.service_container",
-          "core.services"
-        ]
-      },
-      {
-        "size": 3,
-        "members": [
           "core.evolution.artifact_integrity",
           "core.evolution.change_proposal",
           "core.security.governance_policy"
@@ -664,13 +656,6 @@
         "members": [
           "gateway.service.storage",
           "gateway.service.user_store_security"
-        ]
-      },
-      {
-        "size": 2,
-        "members": [
-          "scripts.ci.ci_auto_fix_plan",
-          "scripts.ci.ci_failure_classifier"
         ]
       },
       {
@@ -696,23 +681,15 @@
       "core.adaptive_engine.experience_db -> qdrant_client.models",
       "core.adaptive_engine.experience_db -> sentence_transformers",
       "core.agents.live.vision_agent -> easyocr",
-      "core.api.routes.admin_auth -> jwt",
-      "core.api.routes.admin_dashboard.endpoints_impersonate -> jwt",
-      "core.api.routes.auth -> jwt",
       "core.api.routes.browser._crown_jewel -> playwright.sync_api",
       "core.api.routes.events -> sse_starlette.sse",
       "core.api.routes.github -> firebase_admin",
       "core.api.routes.metrics -> prometheus_client",
       "core.api.routes.preferences -> sse_starlette.sse",
       "core.api.routes.session_stream -> sse_starlette.sse",
-      "core.api.routes.sso -> jwt",
-      "core.api.routes.studio_compat -> jwt",
-      "core.api.routes.websocket_hitl -> jwt",
-      "core.api.routes.websocket_voice -> jwt",
       "core.brain.visual_gen.render -> playwright.sync_api",
       "core.ecosystem.standalone_user -> sse_starlette.sse",
       "core.errors.error_remediation -> sentence_transformers",
-      "core.examples.sample_buggy -> jwt",
       "core.factual_verifier -> sympy",
       "core.health.health_monitor -> prometheus_client",
       "core.integration_layer -> adapters.business_adapter",
@@ -732,7 +709,6 @@
       "core.scripts.import_knowledge_base -> psycopg2",
       "core.scripts.migrate_files_to_db -> psycopg2",
       "core.search -> duckduckgo_search",
-      "core.security.authentication.auth_middleware -> jwt",
       "core.security.protection.honeypot -> firebase_admin",
       "core.security.secret_vault -> infisical_client",
       "core.self_evolution.adversarial_defense.defense_system -> cv2",
@@ -755,7 +731,6 @@
       "core.tools.media.voice -> torch",
       "core.tools.media.voice -> whisper",
       "core.tools.security_tools.multi_account_rotator -> playwright.async_api",
-      "core.tools.sso_integrator -> jwt",
       "core.web_ai_session_bridge -> curl_cffi.requests",
       "core.web_ai_session_bridge -> rookiepy",
       "gateway.metrics_exporter -> prometheus_client",
@@ -769,7 +744,7 @@
       "scripts.eval.vector_store_spike -> sqlite_vec",
       "scripts.ops.master_health_check -> psycopg2"
     ],
-    "unverified_count": 82,
+    "unverified_count": 72,
     "unverified_is_environment_dependent": true,
     "string_hints": [
       "core.brain.visual_gen.director -> core.brain.visual_gen.director.direct",
@@ -895,7 +870,7 @@
     "core.enum_guard",
     "core.evaluation.swe_benchmark.ci_gate",
     "core.exceptions",
-    "core.execution_adapters",
+    "core.execution.execution_adapters",
     "core.execution_policy",
     "core.external_agents.control.policy_engine",
     "core.factual_verifier",
@@ -926,8 +901,6 @@
     "core.marketplace_registry_sync",
     "core.mcp_adapters.adapters.lovable_adapter",
     "core.mcp_adapters.adapters.playwright_bolt",
-    "core.mcp_audit",
-    "core.mcp_client",
     "core.memory.context_tiers",
     "core.middleware.anti_hacking",
     "core.middleware.idempotency",
@@ -1059,21 +1032,6 @@
     "core.ws.command_center"
   ],
   "unreachable_modules": [
-    "scripts.ci.bounded_ai_fixer",
-    "scripts.ci.bounded_pr_recovery",
-    "scripts.ci.ci_auto_fix_plan",
-    "scripts.ci.ci_failure_classifier",
-    "scripts.ci.ci_failure_evidence",
-    "scripts.ci.ci_failure_triage",
-    "scripts.ci.codeql_scope",
-    "scripts.ci.deterministic_pr_fixer",
-    "scripts.ci.heal_generated_conflicts",
-    "scripts.ci.landing_block_reason",
-    "scripts.ci.pr_ci_dispatch",
-    "scripts.ci.pr_recovery_gate",
-    "scripts.ci.pr_run_context",
-    "scripts.ci.self_heal_common",
-    "scripts.ci.superseded_run_guard",
     "scripts.ops.auto_doctor",
     "scripts.tower.work_queue_query_reference"
   ]
