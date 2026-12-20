@@ -800,6 +800,16 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
   httpServer.listen(env.port, () => {
     console.error(`[MCP] SupremeAI Control Tower → http://localhost:${env.port}/mcp`);
     console.error(`[MCP] Health → http://localhost:${env.port}/health`);
+    // F5 (Refs #2544 → #2514 F5/G5 → #4): loud operator warning instead of
+    // a silent consumer disconnect. Unset TINY_BRAIN_URL keeps every
+    // tiny_brain.* tool answering DISABLED (dead endpoints are never
+    // probed — that safety rule stands); this warning makes the gap
+    // impossible to miss at boot. Additive /health key: tinyBrain.configured.
+    if (!(process.env.TINY_BRAIN_URL || "").trim()) {
+      console.warn(
+        "[tiny-brain] WARNING: TINY_BRAIN_URL is not configured — tiny_brain.* tools will answer DISABLED (no dead endpoint is probed). Set TINY_BRAIN_URL to a live Brain deployment to enable route/execute/verify/experience tools.",
+      );
+    }
   });
 }
 

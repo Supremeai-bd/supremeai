@@ -76,6 +76,12 @@ export async function handleHealthLiveRoutes(ctx: RouteContext): Promise<boolean
         server: SERVER_NAME,
         version: SERVER_VERSION,
         services: { healthy: services.length - unhealthy, degraded: unhealthy, total: services.length },
+        // F5 (Refs #2544 → #2514 F5/G5 → #4): additive config-visibility key
+        // (#2710 additive-keys precedent) — operators/monitors can SEE a
+        // silently-disconnected Brain consumer instead of discovering it
+        // when tiny_brain.* tools answer DISABLED. "unconfigured" is not
+        // impairment: this key never flips the aggregate status above.
+        tinyBrain: { configured: (process.env.TINY_BRAIN_URL || "").trim().length > 0 },
         lastCompletedSweepAt: watchdogView.lastCompletedSweepAt,
         sweepCompletions: watchdogView.sweepCompletions,
         stale: watchdogView.stale,
