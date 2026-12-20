@@ -257,3 +257,130 @@ def test_goal_contract_kind_floor_fails_closed() -> None:
     shrunken = [case for case in cases if case["kind"] != "goal_contract"]
     with pytest.raises(golden_eval.GoldenEvalError, match="goal_contract"):
         golden_eval.assert_suite_floors(shrunken)
+
+
+def _alt_capability(name: str, terms: list[str], *, domain: str = "ops"):
+    from core.services.brain.brain_dynamic_planner import DiscoveredCapability
+
+    return DiscoveredCapability(
+        name=name,
+        domain=domain,
+        risk="read",
+        summary=" ".join(terms),
+        description=" ".join(terms),
+        parameters={},
+        outputs={},
+    )
+
+
+def _alternatives(goal: str, capabilities, attempts=None) -> tuple[list[str], list[str]]:
+    from core.services.brain.brain_dynamic_planner import (
+        PreviousCapabilityAttempt,
+        build_dynamic_plan,
+    )
+
+    plan = build_dynamic_plan(
+        goal=goal,
+        capabilities=capabilities,
+        budget={"max_steps": 3, "max_tool_calls": 3, "deadline_ms": 15000},
+        requires_confirmation=False,
+        security_boundary="none",
+        previous_attempts=[PreviousCapabilityAttempt(**item) for item in attempts or []],
+    )
+    return [step.capability_name for step in plan.steps], plan.alternatives
+
+
+def test_alternatives_follow_relevance_rank_order() -> None:
+    steps, alternatives = _alternatives(
+        "quarterly report archive file the records",
+        [
+            _alt_capability("zulu_report", ["quarterly", "report", "archive", "file"]),
+            _alt_capability("alpha_notes", ["quarterly", "report"]),
+            _alt_capability("beta_digest", ["quarterly"]),
+            _alt_capability("gamma_clip", ["quarterly"]),
+        ],
+    )
+    assert steps == ["zulu_report"]
+    assert alternatives == ["alpha_notes", "beta_digest", "gamma_clip"]
+
+
+def test_alternatives_tiebreak_is_alphabetical() -> None:
+    # Equal scores: seed and rank both resolve name ASC (mike before zara).
+    steps, alternatives = _alternatives(
+        "inventory scan",
+        [
+            _alt_capability("mike_probe", ["inventory", "scan"]),
+            _alt_capability("zara_scan", ["inventory", "scan"]),
+            _alt_capability("oscar_fill", ["inventory"]),
+        ],
+    )
+    assert steps == ["mike_probe"]
+    assert alternatives == ["zara_scan", "oscar_fill"]
+
+
+def test_alternatives_exclude_attempted_and_zero_score_capabilities() -> None:
+    # Top scorer in previous_attempts never enters ranking at all.
+    steps, alternatives = _alternatives(
+        "analyze crash log",
+        [
+            _alt_capability("crash_report", ["crash", "log", "analyze"]),
+            _alt_capability("parse_crash", ["crash", "log"]),
+            _alt_capability("summarize_crash", ["crash"]),
+        ],
+        attempts=[{"capability_name": "crash_report", "outcome": "failure"}],
+    )
+    assert steps == ["parse_crash"]
+    assert alternatives == ["summarize_crash"]
+    assert "crash_report" not in steps + alternatives
+    # Zero goal-term overlap: never ranked, never offered.
+    steps, alternatives = _alternatives(
+        "invoice ledger audit balance",
+        [
+            _alt_capability("deep_scan", ["invoice", "ledger", "audit", "balance"]),
+            _alt_capability("tally_one", ["invoice"]),
+            _alt_capability("noise_unrelated", ["banana", "recipe"], domain="culinary"),
+        ],
+    )
+    assert steps == ["deep_scan"]
+    assert alternatives == ["tally_one"]
+    assert "noise_unrelated" not in alternatives
+
+
+def test_alternatives_exclude_selected_steps_and_cap_at_three() -> None:
+    # Schema-bound pair becomes steps; the unbound remainder is the only alternative.
+    from core.services.brain.brain_dynamic_planner import DiscoveredCapability
+
+    steps, alternatives = _alternatives(
+        "fetch customer feedback cluster topics archive mailbox",
+        [
+            DiscoveredCapability(
+                name="collect_feed", domain="ops", risk="read",
+                summary="fetch customer feedback", description="fetch customer feedback",
+                parameters={}, outputs={"feedback": {"type": "string", "required": True}},
+            ),
+            DiscoveredCapability(
+                name="cluster_topics", domain="ops", risk="read",
+                summary="cluster feedback topics", description="cluster feedback topics",
+                parameters={"feedback": {"type": "string", "required": True}},
+                outputs={"topics": {"type": "string", "required": True}},
+            ),
+            _alt_capability("archive_mail", ["archive", "mailbox", "mail"]),
+        ],
+    )
+    assert steps == ["collect_feed", "cluster_topics"]
+    assert alternatives == ["archive_mail"]
+    assert not set(steps) & set(alternatives)
+    # Cap: five ranked matchers still yield at most three alternatives.
+    steps, alternatives = _alternatives(
+        "weather forecast storm rain",
+        [
+            _alt_capability("top_match", ["weather", "forecast", "storm", "rain"]),
+            _alt_capability("second_alp", ["weather", "forecast", "storm"]),
+            _alt_capability("third_bet", ["weather", "forecast"]),
+            _alt_capability("fourth_gam", ["weather"]),
+            _alt_capability("fifth_del", ["weather"]),
+        ],
+    )
+    assert steps == ["top_match"]
+    assert alternatives == ["second_alp", "third_bet", "fifth_del"]
+    assert len(alternatives) <= 3
