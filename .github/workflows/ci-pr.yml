@@ -357,7 +357,7 @@ jobs:
     name: "PR Tests (Tier 2 battery) (${{ matrix.shard }})"
     # Plan A2: fast-gate-এর পর বাকি required jobs সমান্তরালে (checks-এর serial
     # অপেক্ষা নেই); fail-closed স্টাব ছাড়া skip=pass ফাঁদ থেকে যায় না।
-    needs: [rank-gate, fast-preflight, priority-retry, checks]
+    needs: [rank-gate, fast-preflight, priority-retry]
     if: >-
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
@@ -524,7 +524,7 @@ jobs:
   # ── (parallel) CodeQL — changed-language scoped, fail-closed ──────────────────
   codeql:
     name: "PR CodeQL (${{ matrix.language }})"
-    needs: [rank-gate, fast-preflight, priority-retry, checks]
+    needs: [rank-gate, fast-preflight, priority-retry]
     if: >-
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
@@ -608,7 +608,7 @@ jobs:
   # ── (parallel) Edge-Gateway TS gate ──────────────────────────────────────────
   edge-gateway:
     name: "PR Edge-Gateway TS Gate (typecheck + vitest)"
-    needs: [rank-gate, fast-preflight, priority-retry, checks]
+    needs: [rank-gate, fast-preflight, priority-retry]
     if: >-
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
