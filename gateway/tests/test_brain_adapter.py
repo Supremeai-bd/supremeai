@@ -196,3 +196,125 @@ def test_compile_context_fail_open_keeps_chat_intact(monkeypatch) -> None:
     )
     assert "brain_advisory_plan" not in ctx
     assert BRAIN_ADVISORY_RULE not in system
+
+
+# ---------------------------------------------------------------------------
+# F2 experience writer (Refs #2527 → #2514 F2 → #4)
+# ---------------------------------------------------------------------------
+
+
+def _enable_experience(monkeypatch, writer_token: str = "writer-token") -> None:
+    monkeypatch.setenv("BRAIN_EXPERIENCE_ENABLED", "1")
+    monkeypatch.setenv("TINY_BRAIN_URL", "https://brain.internal.example")
+    monkeypatch.setenv("BRAIN_AUTH_TOKEN", "route-token")
+    monkeypatch.setenv("BRAIN_EXPERIENCE_WRITE_TOKEN", writer_token)
+
+
+def _clear_experience(monkeypatch) -> None:
+    for key in (
+        "BRAIN_EXPERIENCE_ENABLED",
+        "BRAIN_EXPERIENCE_WRITE_TOKEN",
+        "TINY_BRAIN_URL",
+        "BRAIN_AUTH_TOKEN",
+        "BRAIN_ADAPTER_ENABLED",
+    ):
+        monkeypatch.delenv(key, raising=False)
+
+
+def _boom(*_args, **_kwargs):
+    raise AssertionError("network touched while experience writer is off")
+
+
+def test_experience_default_off_never_touches_network(monkeypatch) -> None:
+    _clear_experience(monkeypatch)
+    monkeypatch.setattr(ba.httpx, "post", _boom)
+    assert ba.experience_enabled() is False
+    assert ba.record_chat_experience("deploy the site") is False
+
+
+def test_experience_requires_enabled_flag_and_writer_token(monkeypatch) -> None:
+    # Flag on but no writer token → still off (Brain would 503/401 anyway).
+    monkeypatch.setenv("BRAIN_EXPERIENCE_ENABLED", "1")
+    monkeypatch.setenv("TINY_BRAIN_URL", "https://brain.internal.example")
+    monkeypatch.delenv("BRAIN_EXPERIENCE_WRITE_TOKEN", raising=False)
+    monkeypatch.setattr(ba.httpx, "post", _boom)
+    assert ba.experience_enabled() is False
+    assert ba.record_chat_experience("deploy the site") is False
+
+
+def test_experience_payload_and_both_headers(monkeypatch) -> None:
+    _enable_experience(monkeypatch, writer_token="sekret-writer")
+    captured: dict = {}
+
+    def _post(url, *, json=None, headers=None, timeout=None):
+        captured.update(url=url, json=json, headers=headers, timeout=timeout)
+        return _FakeResponse({"ok": True})
+
+    monkeypatch.setattr(ba.httpx, "post", _post)
+    assert ba.record_chat_experience("deploy the site with tests") is True
+    assert captured["url"].endswith("/v1/brain/experience")
+    assert captured["timeout"] <= ba.TIMEOUT_SECONDS
+    assert captured["headers"]["x-brain-token"] == "route-token"
+    assert captured["headers"]["x-brain-experience-write-token"] == "sekret-writer"
+    body = captured["json"]
+    assert body["goal"] == "deploy the site with tests"
+    assert body["strategy"] == {"key": "chat:turn", "steps": []}
+    assert body["outcome"] == "success"
+    assert body["consent_to_learn"] is True
+    assert body["verified"] is False
+    assert "verified_by" not in body
+
+
+def test_experience_fail_open(monkeypatch) -> None:
+    _enable_experience(monkeypatch)
+
+    def _timeout(*_args, **_kwargs):
+        raise ba.httpx.TimeoutException("slow")
+
+    def _down(*_args, **_kwargs):
+        raise ba.httpx.ConnectError("down")
+
+    monkeypatch.setattr(ba.httpx, "post", _timeout)
+    assert ba.record_chat_experience("deploy the site") is False
+    monkeypatch.setattr(ba.httpx, "post", _down)
+    assert ba.record_chat_experience("deploy the site") is False
+    monkeypatch.setattr(
+        ba.httpx, "post", lambda *_a, **_k: _FakeResponse({"ok": True}, status_error=True)
+    )
+    assert ba.record_chat_experience("deploy the site") is False
+
+
+def test_should_record_experience_predicate(monkeypatch) -> None:
+    messages = [
+        {"role": "user", "content": "Write a script to rename all PNG files by date."}
+    ]
+    done = {"choices": [{"message": {"role": "assistant", "content": "ok"}}]}
+    _clear_experience(monkeypatch)
+    assert ba.should_record_chat_experience(messages, False, done) is False
+    _enable_experience(monkeypatch)
+    assert ba.should_record_chat_experience(messages, False, done) is True
+    # Streaming turn → never record.
+    assert ba.should_record_chat_experience(messages, True, done) is False
+    # Error / empty / non-dict bodies → never record.
+    assert ba.should_record_chat_experience(messages, False, {"choices": []}) is False
+    assert ba.should_record_chat_experience(messages, False, None) is False
+    # Smalltalk is not task-shaped → never record.
+    chat = [{"role": "user", "content": "hi"}]
+    assert ba.should_record_chat_experience(chat, False, done) is False
+    # No messages → never record.
+    assert ba.should_record_chat_experience([], False, done) is False
+
+
+def test_schedule_experience_record_is_a_safe_noop_without_a_loop(monkeypatch) -> None:
+    _enable_experience(monkeypatch)
+    messages = [
+        {"role": "user", "content": "Write a script to rename all PNG files by date."}
+    ]
+    done = {"choices": [{"message": {"role": "assistant", "content": "ok"}}]}
+    # Sync context (no running loop): must swallow cleanly, queue nothing.
+    ba.schedule_experience_record(messages, False, done)
+    assert not ba._PENDING_EXPERIENCE
+    # Disabled: predicate short-circuits before any loop inspection.
+    _clear_experience(monkeypatch)
+    ba.schedule_experience_record(messages, False, done)
+    assert not ba._PENDING_EXPERIENCE
