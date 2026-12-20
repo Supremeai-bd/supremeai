@@ -26,12 +26,17 @@ from __future__ import annotations
 import hashlib
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, Request
 
 from .. import user_store_security as _user_store_security
 from ..keygen import generate_key, verify_key
+from .api_key_contract import BYOK_UNSUPPORTED_DETAIL as _BYOK_UNSUPPORTED_DETAIL
+from .api_key_contract import is_gateway_managed_key as _is_gateway_managed_key
+from .api_key_contract import (
+    reject_unsupported_byok_input as _reject_unsupported_byok_input,
+)
 from .seam import fc as _fc
 
 router = APIRouter()
@@ -184,8 +189,21 @@ def _api_key_public_record(uid: str, record: dict) -> dict:
         scopes = []
     created = record.get("createdAt") or record.get("created_at") or record.get("created") or ""
     if isinstance(created, (int, float)):
-        created = datetime.fromtimestamp(created, tz=timezone.utc).date().isoformat()
+        created = datetime.fromtimestamp(created, tz=UTC).date().isoformat()
     expires_at = record.get("expires_at")
+    managed_key = _is_gateway_managed_key(record)
+    if record.get("status") == "revoked":
+        status = "revoked"
+    elif not managed_key:
+        status = "unsupported"
+    elif record.get("status") == "expired" or (
+        isinstance(expires_at, (int, float)) and expires_at <= time.time()
+    ):
+        status = "expired"
+    elif record.get("status") == "active":
+        status = "active"
+    else:
+        status = "unsupported"
     return {
         "id": record_id,
         "name": str(record.get("name") or "Unnamed key"),
@@ -196,14 +214,8 @@ def _api_key_public_record(uid: str, record: dict) -> dict:
         "lastUsed": str(record.get("lastUsed") or "Never"),
         "expiresAt": float(expires_at) if isinstance(expires_at, (int, float)) else None,
         "rateLimitRpm": int(record.get("rateLimitRpm") or 120),
-        "status": (
-            "revoked"
-            if record.get("status") == "revoked"
-            else "expired"
-            if isinstance(expires_at, (int, float)) and expires_at <= time.time()
-            else "active"
-        ),
-        "healthStatus": str(record.get("healthStatus") or "untested"),
+        "status": status,
+        "healthStatus": str(record.get("healthStatus") or "untested") if managed_key else "untested",
         "lastChecked": str(record.get("lastChecked") or ""),
         "permissions": [scope for scope in scopes if isinstance(scope, str)],
         "hasSecret": bool(record.get("secret_ciphertext") or record.get("token_hash")),
@@ -238,7 +250,7 @@ async def fe_apikey_create(request: Request):
     uid = _fc._require_uid(request)
     try:
         body = await request.json()
-    except Exception:
+    except (ValueError, UnicodeDecodeError):
         raise HTTPException(status_code=400, detail="Invalid API key request body.") from None
     if not isinstance(body, dict):
         raise HTTPException(status_code=400, detail="Invalid API key request body.")
@@ -247,61 +259,39 @@ async def fe_apikey_create(request: Request):
     provider = str(body.get("provider") or "supremeai").strip().lower()
     if not provider or len(provider) > 64:
         raise HTTPException(status_code=422, detail="Invalid provider.")
-    raw_secret = body.get("secret", body.get("rawSecret"))
-    raw_secret = raw_secret.strip() if isinstance(raw_secret, str) else ""
-    if raw_secret and len(raw_secret) < 8:
-        raise HTTPException(status_code=422, detail="Provider secret must contain at least 8 characters.")
+    if provider != "supremeai":
+        raise HTTPException(status_code=501, detail=_BYOK_UNSUPPORTED_DETAIL)
+    _reject_unsupported_byok_input(body)
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     created_at = now.timestamp()
-    issued_value: str | None = None
-    if raw_secret:
-        encrypted_secret = _fc._user_store_call(_user_store_security.encrypt_user_secret, raw_secret)
-        key_id = f"k_{uuid.uuid4().hex}"
-        record = {
-            "id": key_id,
-            "name": name,
-            "provider": provider,
-            "keyPrefix": raw_secret[:8],
-            "secretMasked": _mask_api_secret(raw_secret),
-            "secret_ciphertext": encrypted_secret,
-            "rateLimitRpm": rate_limit,
-            "scopes": scopes,
-            "status": "active",
-            "createdAt": now.isoformat(),
-            "created_at": created_at,
-            "lastUsed": "Never",
-        }
-    elif provider == "supremeai":
-        try:
-            issued_value = generate_key(
-                client_name="api-key",
-                quota="standard",
-                ttl_seconds=_DEFAULT_TTL_SECONDS,
-            )
-            claims = verify_key(issued_value, check_server_state=False)
-        except Exception as exc:
-            raise HTTPException(status_code=503, detail="API key issuance is temporarily unavailable.") from exc
-        if not claims or not claims.get("exp"):
-            raise HTTPException(status_code=503, detail="API key issuance is temporarily unavailable.")
-        key_id = f"k_{claims['entropy']}"
-        record = {
-            "id": key_id,
-            "name": name,
-            "provider": provider,
-            "keyPrefix": issued_value[:14],
-            "secretMasked": _mask_api_secret(issued_value),
-            "token_hash": hashlib.sha256(issued_value.encode("utf-8")).hexdigest(),
-            "expires_at": float(claims["exp"]),
-            "rateLimitRpm": rate_limit,
-            "scopes": scopes,
-            "status": "active",
-            "createdAt": now.isoformat(),
-            "created_at": created_at,
-            "lastUsed": "Never",
-        }
-    else:
-        raise HTTPException(status_code=422, detail="A provider secret is required for BYOK credentials.")
+    try:
+        issued_value = generate_key(
+            client_name="api-key",
+            quota="standard",
+            ttl_seconds=_DEFAULT_TTL_SECONDS,
+        )
+        claims = verify_key(issued_value, check_server_state=False)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="API key issuance is temporarily unavailable.") from exc
+    if not claims or not claims.get("exp"):
+        raise HTTPException(status_code=503, detail="API key issuance is temporarily unavailable.")
+    key_id = f"k_{claims['entropy']}"
+    record = {
+        "id": key_id,
+        "name": name,
+        "provider": "supremeai",
+        "keyPrefix": issued_value[:14],
+        "secretMasked": _mask_api_secret(issued_value),
+        "token_hash": hashlib.sha256(issued_value.encode("utf-8")).hexdigest(),
+        "expires_at": float(claims["exp"]),
+        "rateLimitRpm": rate_limit,
+        "scopes": scopes,
+        "status": "active",
+        "createdAt": now.isoformat(),
+        "created_at": created_at,
+        "lastUsed": "Never",
+    }
 
     saved = _fc._user_store_call(
         _fc.storage.save_user_store_record,
@@ -318,7 +308,7 @@ async def fe_apikey_update(key_id: str, request: Request):
     uid = _fc._require_uid(request)
     try:
         body = await request.json()
-    except Exception:
+    except (ValueError, UnicodeDecodeError):
         raise HTTPException(status_code=400, detail="Invalid API key update body.") from None
     if not isinstance(body, dict):
         raise HTTPException(status_code=400, detail="Invalid API key update body.")
@@ -328,21 +318,21 @@ async def fe_apikey_update(key_id: str, request: Request):
     if record.get("status") == "revoked":
         raise HTTPException(status_code=409, detail="A revoked API key cannot be updated.")
 
-    name, rate_limit, scopes = _validated_api_key_fields(body, existing=record)
     provider = str(body.get("provider", record.get("provider") or "supremeai")).strip().lower()
-    updated = {**record, "name": name, "provider": provider, "rateLimitRpm": rate_limit, "scopes": scopes}
-    new_secret = body.get("secret", body.get("rawSecret"))
-    if new_secret is not None:
-        if not isinstance(new_secret, str) or len(new_secret.strip()) < 8:
-            raise HTTPException(status_code=422, detail="Provider secret must contain at least 8 characters.")
-        if record.get("token_hash"):
-            raise HTTPException(status_code=422, detail="Generated Gateway keys must be rotated by creating a new key.")
-        new_secret = new_secret.strip()
-        updated["secret_ciphertext"] = _fc._user_store_call(_user_store_security.encrypt_user_secret, new_secret)
-        updated["secretMasked"] = _mask_api_secret(new_secret)
-        updated["keyPrefix"] = new_secret[:8]
-    elif provider != str(record.get("provider") or "supremeai"):
-        raise HTTPException(status_code=422, detail="Changing provider requires a new provider secret.")
+    if provider != "supremeai":
+        raise HTTPException(status_code=501, detail=_BYOK_UNSUPPORTED_DETAIL)
+    _reject_unsupported_byok_input(body)
+    if not _is_gateway_managed_key(record):
+        raise HTTPException(
+            status_code=409,
+            detail="This legacy BYOK credential is unsupported. Delete it and create a new Gateway-managed key.",
+        )
+    existing_provider = str(record.get("provider") or "supremeai").strip().lower()
+    if provider != existing_provider:
+        raise HTTPException(status_code=422, detail="Changing provider requires a new Gateway-managed key.")
+
+    name, rate_limit, scopes = _validated_api_key_fields(body, existing=record)
+    updated = {**record, "name": name, "rateLimitRpm": rate_limit, "scopes": scopes}
 
     saved = _fc._user_store_call(
         _user_store_security.update_user_store_record,
@@ -362,9 +352,14 @@ async def fe_apikey_revoke(key_id: str, request: Request):
     record = _fc._user_store_call(_fc.storage.get_user_store_record, "user_api_keys", uid, key_id)
     if record is None:
         raise HTTPException(status_code=404, detail="API key not found.")
+    if record.get("status") != "revoked" and not _is_gateway_managed_key(record):
+        raise HTTPException(
+            status_code=409,
+            detail="This legacy BYOK credential is unsupported. Delete it instead of revoking it.",
+        )
     if record.get("status") != "revoked":
         record["status"] = "revoked"
-        record["revoked_at"] = datetime.now(timezone.utc).timestamp()
+        record["revoked_at"] = datetime.now(UTC).timestamp()
         saved = _fc._user_store_call(
             _user_store_security.update_user_store_record,
             "user_api_keys",
@@ -401,7 +396,10 @@ async def fe_apikey_probe(key_id: str, request: Request):
         raise HTTPException(status_code=404, detail="API key not found.")
     if record.get("status") == "revoked":
         raise HTTPException(status_code=409, detail="A revoked API key cannot be probed.")
-    raise HTTPException(status_code=501, detail="Provider connectivity probes are not implemented.")
+    raise HTTPException(
+        status_code=501,
+        detail="Selected-key provider connectivity probing is unsupported; Gateway health does not validate an API key.",
+    )
 
 
 # ---- billing ----
