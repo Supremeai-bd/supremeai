@@ -181,6 +181,7 @@ def test_allowlisted_reviewer_releases_someone_elses_pr():
 def _precheck_api(monkeypatch, pr, reasons, approver=None):
     monkeypatch.setattr(oa.guard, "_changed_files", lambda *a, **k: [{"filename": "x"}])
     monkeypatch.setattr(oa.guard, "admin_reasons", lambda *a, **k: list(reasons))
+    monkeypatch.setattr(oa.guard, "budget_reasons", lambda *a, **k: [])
     monkeypatch.setattr(oa.guard, "owner_approval", lambda *a, **k: approver)
     pr["changed_files"] = 1
     return FakeApi([pr])
@@ -197,6 +198,30 @@ def test_precheck_holds_early_before_heavy_ci(monkeypatch):
     assert "Full CI এখনো চালানো হয়নি" in body and "AI PR Review" in body and "merge conflict" not in body
     assert oa.held_for_head(REPO, 5, _pr(5)["head"]["sha"], FakeApi([], comments=[{"body": body}]))
     assert not any("/issues?" in str(args[0]) for args, _ in api.calls)  # bundle নয়
+
+
+def test_budget_overage_precheck_publishes_owner_hold(monkeypatch):
+    reason = "core/large.py: code_budget — MONOLITH_GREW"
+    api = _precheck_api(monkeypatch, _pr(5), [])
+    monkeypatch.setattr(oa.guard, "budget_reasons", lambda *a, **k: [reason])
+
+    result = oa.precheck(REPO, 5, api=api)
+
+    assert result == {"admin": True, "held": True, "reasons": [reason], "reason": "early_hold"}
+    assert (f"repos/{REPO}/issues/5/labels", {"labels": [oa.NEEDS_OWNER_REVIEW]}) in api.writes("POST")
+    body = next(payload["body"] for path, payload in api.writes("POST") if path.endswith("/comments"))
+    assert reason in body and f"{oa.HOLD_HEAD_PREFIX}{_pr(5)['head']['sha']} -->" in body
+
+
+def test_authorized_owner_approval_releases_budget_hold(monkeypatch):
+    reason = "core/large.py: code_budget — MONOLITH_GREW"
+    api = _precheck_api(monkeypatch, _pr(5, [oa.NEEDS_OWNER_REVIEW]), [], approver="itnjel")
+    monkeypatch.setattr(oa.guard, "budget_reasons", lambda *a, **k: [reason])
+
+    result = oa.precheck(REPO, 5, api=api)
+
+    assert result == {"admin": True, "held": False, "approved_by": "itnjel"}
+    assert (f"repos/{REPO}/issues/5/labels/hold%3Aowner-review", None) in api.writes("DELETE")
 
 
 def test_precheck_early_hold_flags_a_merge_conflict(monkeypatch):

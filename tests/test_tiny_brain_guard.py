@@ -428,9 +428,7 @@ def jobs():
 
 
 # Bangla (simplification 2026-12-16, continuation of #2336): the unified-pipeline PR-queue
-# lane (verify-pr / ai-evaluate-and-approve / merge-verified-pr / owner-review-hold /
-# rank-landing-gate) retired - PR CI + landing now live in ci-pr.yml (native auto-merge).
-# The retired-lane wiring tests were removed with the lane.
+# lane retired; ci-pr.yml owns native auto-merge and runs the trusted owner/budget precheck.
 
 
 def test_required_ci_and_candidate_bindings_are_from_this_run(jobs):
@@ -459,10 +457,14 @@ def test_workflow_has_one_merge_path_and_out_of_queue_owner_hold(jobs):
     ci_pr = yaml.safe_load(ci_pr_text)
     merge_job = ci_pr["jobs"]["auto-merge"]
     merge_actions = " ".join(str(merge_job["if"]).split())
-    assert '"synchronize"' in merge_actions, "new commits must re-evaluate and enable auto-merge after CI"
+    assert '"synchronize"' in merge_actions and '"submitted"' in merge_actions, (
+        "new code and owner-review submissions must re-evaluate auto-merge"
+    )
     assert "!cancelled()" in merge_actions
-    required_gates = ("fast-preflight", "priority-retry", "checks", "tests", "codeql", "edge-gateway")
+    required_gates = ("fast-preflight", "priority-retry", "checks", "tests", "codeql", "edge-gateway",
+                      "owner-approval-precheck")
     assert set(required_gates) <= set(merge_job["needs"])
+    assert "needs.owner-approval-precheck.outputs.held == 'false'" in merge_actions
     for gate in required_gates:
         assert f"needs.{gate}.result == 'success'" in merge_actions, (
             f"auto-merge must fail closed on {gate} (bare !cancelled() disables implicit success())"
