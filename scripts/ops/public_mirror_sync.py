@@ -371,7 +371,9 @@ def sync(direction: str, repo_dir: Path, public_dir: Path, *, source_sha: str = 
     dst_root.mkdir(parents=True, exist_ok=True)
     apply(src_root, dst_root, copies, deletes)
     sha = source_sha[:12] or "HEAD"
-    title = f"chore(mirror): sync from {origin.split('/')[-1]}@{sha} {SKIP_TAG}"
+    # বাংলা মন্তব্য: supremeai-public-এর trusted_sync_identity regex `<owner>/<repo>@<sha>`
+    # চায় — শুধু repo নাম নয়, পুরো `origin` (`Supremeai-bd/supremeai`) দিতে হবে।
+    title = f"chore(mirror): sync from {origin}@{sha} {SKIP_TAG}"
     body = (
         f"Automated bi-directional mirror sync ({origin} → {target}).\n\n"
         f"- copied/updated: {len(copies)}\n- deleted: {len(deletes)}\n"
