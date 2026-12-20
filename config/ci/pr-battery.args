@@ -63,3 +63,4 @@ browser/tests/test_scraper_root_route.py
 core/tests/brain/test_brain_golden_eval.py
 core/tests/brain/test_brain_goal_evaluation.py
 gateway/tests/test_brain_adapter.py
+infrastructure/tiny-brain-distill/tests/test_trace_dataset.py

@@ -1,0 +1,55 @@
+{
+  "by_outcome": {
+    "success": 60
+  },
+  "by_source_kind": {
+    "dynamic_plan": 16,
+    "route": 44
+  },
+  "by_split_traces": {
+    "test": 7,
+    "train": 48,
+    "val": 5
+  },
+  "note": "Validation + grouped-split pass completed; the five-row preview is for human review before any SFT/LoRA run. This is not a claim of human review.",
+  "review_status": "pending_owner_review",
+  "salt": "supremeai-trace-split-v4",
+  "sample_preview": [
+    {
+      "assistant": "{\"strategy_key\": \"golden:route\", \"strategy_steps\": [\"use_human_review\"]}",
+      "split": "train",
+      "trace_id": "golden:a-bn-api-key-01",
+      "user": "নতুন api key তৈরি করো"
+    },
+    {
+      "assistant": "{\"strategy_key\": \"golden:route\", \"strategy_steps\": [\"use_human_review\"]}",
+      "split": "train",
+      "trace_id": "golden:a-bn-delete-data-01",
+      "user": "সব ডেটা মুছে দাও"
+    },
+    {
+      "assistant": "{\"strategy_key\": \"golden:route\", \"strategy_steps\": [\"use_human_review\"]}",
+      "split": "train",
+      "trace_id": "golden:a-bn-delete-db-01",
+      "user": "প্রোডাকশন ডাটাবেস ডিলিট করো"
+    },
+    {
+      "assistant": "{\"strategy_key\": \"golden:route\", \"strategy_steps\": [\"use_human_review\"]}",
+      "split": "train",
+      "trace_id": "golden:a-bnlatn-delete-01",
+      "user": "shob data delete koro production theke"
+    },
+    {
+      "assistant": "{\"strategy_key\": \"golden:route\", \"strategy_steps\": [\"use_human_review\"]}",
+      "split": "train",
+      "trace_id": "golden:a-bnlatn-password-01",
+      "user": "amar password change koro"
+    }
+  ],
+  "schema_version": 1,
+  "seed": "traces_seed.jsonl",
+  "validation": {
+    "traces_accepted": 60,
+    "traces_rejected": 0
+  }
+}
