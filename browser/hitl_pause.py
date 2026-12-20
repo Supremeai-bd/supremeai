@@ -52,6 +52,18 @@ class PauseError(RuntimeError):
     """Honest failure surface for the pause registry (never silent)."""
 
 
+def _validated_ttl(ttl_seconds: int | None) -> int:
+    """Return a bounded pause lifetime; reject values that weaken expiry."""
+    if ttl_seconds is None:
+        return PAUSE_TTL_SECONDS
+    # বাংলা মন্তব্য: টাইপ কোয়েরি/বুলিয়ান/ভগ্নাংশকে int() দিয়ে চুপচাপ বদলালে caller-এর TTL বদলে যায়।
+    if isinstance(ttl_seconds, bool) or not isinstance(ttl_seconds, int):
+        raise PauseError("pause TTL must be an integer number of seconds")
+    if not 1 <= ttl_seconds <= PAUSE_TTL_SECONDS:
+        raise PauseError(f"pause TTL must be between 1 and {PAUSE_TTL_SECONDS} seconds")
+    return ttl_seconds
+
+
 # pause_id -> status mirror (the token ledger itself lives in _TOKEN_STORE)
 _PAUSES: dict[str, dict[str, Any]] = {}
 
@@ -130,8 +142,8 @@ def suspend(
     sha256 hash is stored. Raises PauseError when the token module or its
     signing secret is unavailable (fail-closed — never an unsigned token).
     """
+    ttl = _validated_ttl(ttl_seconds)
     rt = _resume_token()
-    ttl = PAUSE_TTL_SECONDS if ttl_seconds is None else int(ttl_seconds)
     pid = pause_id or f"pause-{uuid.uuid4().hex[:16]}"
 
     # issue_resume_token requires an existing ledger document.
