@@ -761,7 +761,7 @@ jobs:
           # Owner-held ও fork PR বাদ দেওয়া হয় যাতে সেগুলো কিউ আটকে না রাখে।
           ACTIVE_RANK_1=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --limit 1000 \
             --json number,isDraft,headRepository,labels,statusCheckRollup \
-            --jq --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select(.headRepository.nameWithOwner == $repo) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | select(([.statusCheckRollup[]? | select(.name != "Dynamic Rank-1 Gate") | select(.conclusion == "FAILURE" or .conclusion == "ERROR")] | length) == 0)] | sort_by(.number) | .[0].number // empty')
+            | jq -r --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select(.headRepository.nameWithOwner == $repo) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | select(([.statusCheckRollup[]? | select(.name != "Dynamic Rank-1 Gate") | select(.conclusion == "FAILURE" or .conclusion == "ERROR")] | length) == 0)] | sort_by(.number) | .[0].number // empty')
           echo "Active Rank-1 PR: ${ACTIVE_RANK_1:-none} (current: #$PR_NUMBER)"
           if [ "$ACTIVE_RANK_1" = "$PR_NUMBER" ]; then
             echo "is_rank_1=true" >> "$GITHUB_OUTPUT"
