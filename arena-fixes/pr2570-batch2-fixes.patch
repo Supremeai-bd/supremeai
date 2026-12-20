@@ -1,0 +1,2710 @@
+diff --git a/.dockerignore b/.dockerignore
+index 7c0ef68..c24cf7c 100644
+--- a/.dockerignore
++++ b/.dockerignore
+@@ -38,11 +38,11 @@ node_modules/
+ dist/
+ coverage/
+ 
+-# Heavy non-runtime directories (not copied by root-context gateway/Dockerfile)
++# Heavy non-runtime directories (not copied by root-context apps/gateway/Dockerfile)
+ docs/
+ tests/
+-core/tests/
+-gateway/tests/
++apps/core/tests/
++apps/gateway/tests/
+ reports/
+ logs/
+ *.log
+diff --git a/.github/actions/deep-audit/action.yml b/.github/actions/deep-audit/action.yml
+index 447f971..994649f 100644
+--- a/.github/actions/deep-audit/action.yml
++++ b/.github/actions/deep-audit/action.yml
+@@ -47,7 +47,7 @@ runs:
+       # C2 (#2076): caller-এর env.PYTHON_VERSION বাতিল — একমাত্র উৎস .python-version।
+       python-version-file: .python-version
+       cache: pip
+-      cache-dependency-path: core/requirements.lock
++      cache-dependency-path: apps/core/requirements.lock
+   - name: Install base dependencies
+     shell: bash
+     run: 'python -m pip install --upgrade pip
+@@ -114,7 +114,7 @@ runs:
+     shell: bash
+     id: mutation_testing
+     continue-on-error: true
+-    run: python scripts/testing/mutation_testing.py --target core/health_check.py --threshold 0
++    run: python scripts/testing/mutation_testing.py --target apps/core/health_check.py --threshold 0
+   - name: Performance Benchmark
+     shell: bash
+     id: perf_benchmark
+diff --git a/.github/actions/setup-backend/action.yml b/.github/actions/setup-backend/action.yml
+index ebdd506..cc73e08 100644
+--- a/.github/actions/setup-backend/action.yml
++++ b/.github/actions/setup-backend/action.yml
+@@ -17,7 +17,7 @@ runs:
+         # C2 (#2076): ভার্সনের একমাত্র উৎস .python-version — কোনো ইনপুট/লিটারাল নেই।
+         python-version-file: .python-version
+         cache: pip
+-        cache-dependency-path: core/requirements.lock
++        cache-dependency-path: apps/core/requirements.lock
+     - name: Install core and test dependencies
+       shell: bash
+       env:
+@@ -29,7 +29,7 @@ runs:
+           echo '::error::Only prepare mode is supported for the core test environment.'
+           exit 1
+         fi
+-        python -m pip install --prefer-binary -r core/requirements.lock pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock aiosqlite fakeredis 'mcp>=1.28.1,<2'
++        python -m pip install --prefer-binary -r apps/core/requirements.lock pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock aiosqlite fakeredis 'mcp>=1.28.1,<2'
+         if [ "$INSTALL_BROWSER" = true ]; then
+           python -m pip install 'playwright>=1.62.0,<2'
+         fi
+diff --git a/.github/workflows/_nightly-hygiene.yml b/.github/workflows/_nightly-hygiene.yml
+index 4c352b3..ff9eda6 100644
+--- a/.github/workflows/_nightly-hygiene.yml
++++ b/.github/workflows/_nightly-hygiene.yml
+@@ -311,7 +311,7 @@ jobs:
+         run: |
+           set -euo pipefail
+           # বাংলা মন্তব্য: config ও credential store-এর সরাসরি import-ও প্রয়োজন।
+-          grep -E '^(httpx|supabase|cryptography|pydantic-settings|fastapi)==' core/requirements.lock > /tmp/key-health-requirements.txt
++          grep -E '^(httpx|supabase|cryptography|pydantic-settings|fastapi)==' apps/core/requirements.lock > /tmp/key-health-requirements.txt
+           test "$(wc -l < /tmp/key-health-requirements.txt)" -eq 5
+           python -m pip install -r /tmp/key-health-requirements.txt
+       # বাংলা: একই nightly arm; user-contributed verifier-এর data/bonus বদলায় না।
+diff --git a/.github/workflows/_nightly-tests.yml b/.github/workflows/_nightly-tests.yml
+index a1c25a4..1630087 100644
+--- a/.github/workflows/_nightly-tests.yml
++++ b/.github/workflows/_nightly-tests.yml
+@@ -26,7 +26,7 @@ on:
+         type: boolean
+         default: false
+       run_browser_e2e:
+-        description: "Run real-browser E2E arm (Tier-3, browser/tests -m e2e)"
++        description: "Run real-browser E2E arm (Tier-3, apps/browser/tests -m e2e)"
+         required: false
+         type: boolean
+         default: false
+@@ -298,7 +298,7 @@ jobs:
+           tail -n 5 /tmp/chaos_output.txt >> "$GITHUB_STEP_SUMMARY"
+ 
+   # বাংলা মন্তব্য (#1580 Phase 1z): CI কোথাও পুরো suite চালাত না (PR-এ শুধু বাছাই করা ফাইল),
+-  # তাই লাল টেস্ট নীরবে জমত (753)। এই arm রাতে তিনটি suite (core/tests, gateway, tests)
++  # তাই লাল টেস্ট নীরবে জমত (753)। এই arm রাতে তিনটি suite (apps/core/tests, gateway, tests)
+   # চালায় এবং config/ci/full-suite-baseline.json-এর known-red ঋণের বাইরে নতুন ফেইলে লাল হয়।
+   # baseline-ভুক্ত টেস্ট সবুজ হলে শুধু advisory warning। রিফ্রেশ: `full-suite-current`
+   # artifact-এর JSON কমিট করুন। deps = setup-backend (core lock) + gateway lock — unified-pipeline-এর
+@@ -330,10 +330,10 @@ jobs:
+ 
+       - name: Install gateway lock and nightly-only test deps (full-suite parity)
+         run: |
+-          python -m pip install --prefer-binary -r gateway/requirements.lock
+-          # বাংলা (#2265): sqlglot (core/pyproject.toml dev-dep ^27.0.0) কেবল
++          python -m pip install --prefer-binary -r apps/gateway/requirements.lock
++          # বাংলা (#2265): sqlglot (apps/core/pyproject.toml dev-dep ^27.0.0) কেবল
+           # core/tests/models/test_ai_memory_schema_contract.py-তে লাগে; gateway/requirements.lock-এ
+-          # রাখলে সেটি প্রোডাকশন Docker ইমেজে (gateway/Dockerfile) যেত ও uv lock-coverage চেক ভাঙত।
++          # রাখলে সেটি প্রোডাকশন Docker ইমেজে (apps/gateway/Dockerfile) যেত ও uv lock-coverage চেক ভাঙত।
+           python -m pip install --prefer-binary 'sqlglot==27.29.0'
+ 
+       # বাংলা (Task 9 Phase 0, issue #1872): import-time ratchet — nightly-এই
+@@ -341,22 +341,22 @@ jobs:
+       - name: Import-time ratchet (Phase 0)
+         run: python scripts/ci/import_time_ratchet.py
+ 
+-      # বাংলা (2026-12-07, dead-code audit WIRE): একই রানেই core/ coverage মাপা হয় (--cov-append —
+-      # তিন suite মিলিয়ে একটা union), আলাদা coverage job লাগে না। Config: core/.coveragerc (repo-root path)।
+-      - name: Run full suites (with core/ coverage)
++      # বাংলা (2026-12-07, dead-code audit WIRE): একই রানেই apps/core/ coverage মাপা হয় (--cov-append —
++      # তিন suite মিলিয়ে একটা union), আলাদা coverage job লাগে না। Config: apps/core/.coveragerc (repo-root path)।
++      - name: Run full suites (with apps/core/ coverage)
+         run: |
+           # GitHub's default shell is `bash -e`; `set -uo pipefail` does not clear errexit, so the
+           # first suite with any known-red test aborted the step before its rc was recorded —
+-          # gateway/tests never ran, the ratchet gate was skipped, coverage was partial (red since 12-05).
++          # apps/gateway/tests never ran, the ratchet gate was skipped, coverage was partial (red since 12-05).
+           # The known-red ratchet gate below is the verdict; this step only collects results.
+           set -uo pipefail
+           set +e
+           rm -f .coverage .coverage.*
+-          for suite in core/tests gateway tests; do
++          for suite in apps/core/tests gateway tests; do
+             name="$(echo "$suite" | tr '/' '_')"
+             python -m pytest "$suite" -o addopts="" -q -rfE -p no:cacheprovider \
+               --timeout=60 --continue-on-collection-errors \
+-              --cov=core --cov-config=core/.coveragerc --cov-append --cov-report= > "/tmp/fs_${name}.txt" 2>&1
++              --cov=core --cov-config=apps/core/.coveragerc --cov-append --cov-report= > "/tmp/fs_${name}.txt" 2>&1
+             echo "$?" > "/tmp/fs_${name}.rc"
+             echo "${suite}: rc=$(cat "/tmp/fs_${name}.rc") — $(tail -n 1 "/tmp/fs_${name}.txt")"
+           done
+@@ -488,12 +488,12 @@ jobs:
+             echo "::error::no .coverage data — the full-suite step did not produce coverage"
+             exit 1
+           fi
+-          python -m coverage json --rcfile=core/.coveragerc -o /tmp/coverage.json
++          python -m coverage json --rcfile=apps/core/.coveragerc -o /tmp/coverage.json
+           python scripts/ci/coverage_quality_gate.py /tmp/coverage.json scripts/ci/coverage_policy.yaml \
+             --tiers overall,critical,important 2>&1 | tee /tmp/coverage_gate.txt
+           rc="${PIPESTATUS[0]}"
+           {
+-            echo "### 🧪 Coverage quality gate (core/)"
++            echo "### 🧪 Coverage quality gate (apps/core/)"
+             echo '```'
+             grep -E "Coverage|coverage|tier|Gate" /tmp/coverage_gate.txt | head -n 40
+             echo '```'
+@@ -523,7 +523,7 @@ jobs:
+     concurrency:
+       group: nightly-ops-browser-e2e
+       cancel-in-progress: false
+-    name: 🥁 Real-Browser E2E (Tier-3, browser/tests)
++    name: 🥁 Real-Browser E2E (Tier-3, apps/browser/tests)
+     runs-on: ubuntu-24.04
+     timeout-minutes: 25
+     permissions:
+@@ -539,7 +539,7 @@ jobs:
+       # fail-closed চেক অক্ষত, শুধু পথ সংশোধন।
+       - name: Require real-browser test suite
+         run: |
+-          if [ ! -d browser/tests ]; then
++          if [ ! -d apps/browser/tests ]; then
+             echo '::error::Real-browser E2E suite is missing; no E2E test was run.'
+             exit 1
+           fi
+@@ -558,7 +558,7 @@ jobs:
+ 
+       # বাংলা মন্তব্য (Tier-3): e2e-চিহ্নিত আসল-ব্রাউজার টেস্ট — সেশন-সমান্তরালতা,
+       # RSS/orphan-প্রসেস গার্ড, vision-grounding ক্যাসকেড। PR-CI deselect করে।
+-      # বাংলা: browser/ মডিউলগুলো core.* import করে — তাই repo root + core PYTHONPATH-এ।
++      # বাংলা: apps/browser/ মডিউলগুলো core.* import করে — তাই repo root + core PYTHONPATH-এ।
+       - name: Run real-browser e2e suite
+         working-directory: ./browser
+         env:
+diff --git a/.github/workflows/ci-pr.yml b/.github/workflows/ci-pr.yml
+index 76456e4..ad58c00 100644
+--- a/.github/workflows/ci-pr.yml
++++ b/.github/workflows/ci-pr.yml
+@@ -64,7 +64,7 @@ jobs:
+         with:
+           pr-number: ${{ github.event.pull_request.number }}
+       - name: Fast fatal error & syntax lint
+-        run: ruff check core/ gateway/ scripts/ci/ --select E9,F63,F7,F82 --exclude core/tests/
++        run: ruff check apps/core/ apps/gateway/ scripts/ci/ --select E9,F63,F7,F82 --exclude apps/core/tests/
+       - name: Validate GitHub workflow semantics
+         run: python scripts/ci/workflow_validity_guard.py --check
+       - name: New-code budget (bloat stopped at the door)
+@@ -113,7 +113,7 @@ jobs:
+         if: steps.discover.outputs.has_retries == 'true'
+         run: |
+           heavy_deps=(ruff pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock pytest-xdist aiosqlite fakeredis "mcp>=1.28.1,<2" "schemathesis==4.35.2")
+-          python -m pip install -q -r core/requirements.lock -r gateway/requirements.lock "${heavy_deps[@]}"
++          python -m pip install -q -r apps/core/requirements.lock -r apps/gateway/requirements.lock "${heavy_deps[@]}"
+       - name: Run previously failed checks first (fail-fast gate)
+         if: steps.discover.outputs.has_retries == 'true'
+         run: python3 scripts/ci/priority_retry_stage.py --run-mapped
+@@ -156,14 +156,14 @@ jobs:
+           checkout: false
+           cache: pip
+           cache-dependency-path: |
+-            core/requirements.lock
+-            gateway/requirements.lock
++            apps/core/requirements.lock
++            apps/gateway/requirements.lock
+ 
+       # ── fatal-gate: সস্তা fatal syntax ও workflow যাচাই ──
+       - name: Install syntax tools only
+         run: python -m pip install 'ruff==0.14.14' 'PyYAML==6.0.3'
+       - name: Fast fatal error & syntax lint
+-        run: ruff check core/ gateway/ scripts/ci/ --select E9,F63,F7,F82 --exclude core/tests/
++        run: ruff check apps/core/ apps/gateway/ scripts/ci/ --select E9,F63,F7,F82 --exclude apps/core/tests/
+       - name: Runner probe exception and exec checks
+         run: ruff check --isolated --select BLE001,S110,S102 scripts/ci/check_opportunistic_audit.py scripts/ci/resolve_execution_tier.py
+       - name: Compile-check every deploy-critical Python path
+@@ -184,7 +184,7 @@ jobs:
+       # ── fast-gate: semgrep invariants + critical/architecture suite ──
+       - name: Install minimal dependencies
+         run: |
+-          pip install -c core/requirements.lock -c gateway/requirements.lock ruff pytest pytest-asyncio pydantic pydantic-settings python-dotenv fastapi httpx pyyaml sqlalchemy redis pyjwt requests aiosqlite defusedxml
++          pip install -c apps/core/requirements.lock -c apps/gateway/requirements.lock ruff pytest pytest-asyncio pydantic pydantic-settings python-dotenv fastapi httpx pyyaml sqlalchemy redis pyjwt requests aiosqlite defusedxml
+       - name: Enforce Semgrep invariants on changed Python files
+         env:
+           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+@@ -199,7 +199,7 @@ jobs:
+       - name: Model-bump token-churn gate (model_registry.json slot changes)
+         env:
+           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+-        run: python gateway/model_churn_gate.py --diff-check --base-ref "$PR_BASE_SHA"
++        run: python apps/gateway/model_churn_gate.py --diff-check --base-ref "$PR_BASE_SHA"
+       - name: Verify Satellite Client API Contracts
+         run: python scripts/ci/nightly_repo_hygiene.py --verify-client-contracts
+ 
+@@ -297,13 +297,13 @@ jobs:
+         with:
+           filters: |
+             dependencies:
+-              - 'core/requirements.*'
+-              - 'gateway/requirements.*'
++              - 'apps/core/requirements.*'
++              - 'apps/gateway/requirements.*'
+             browser-lock:
+-              - 'browser/cloudflare-worker/package*.json'
+-              - 'browser/cloudflare-worker/src/**'
+-              - 'browser/cloudflare-worker/test/**'
+-              - 'browser/cloudflare-worker/wrangler.toml'
++              - 'apps/browser/cloudflare-worker/package*.json'
++              - 'apps/browser/cloudflare-worker/src/**'
++              - 'apps/browser/cloudflare-worker/test/**'
++              - 'apps/browser/cloudflare-worker/wrangler.toml'
+       - name: Verify Python runtime lock coverage (without upgrades)
+         if: steps.runtime-locks.outputs.dependencies == 'true'
+         run: |
+@@ -319,9 +319,9 @@ jobs:
+         run: |
+           set -euo pipefail
+           base="origin/${{ github.event.pull_request.base.ref }}"
+-          if git show "$base:core/requirements.lock" > "$RUNNER_TEMP/previous.lock" 2>/dev/null; then
++          if git show "$base:apps/core/requirements.lock" > "$RUNNER_TEMP/previous.lock" 2>/dev/null; then
+             export MANIFEST_PARITY_PREVIOUS_LOCK="$RUNNER_TEMP/previous.lock"
+-            echo "comparing against $base:core/requirements.lock"
++            echo "comparing against $base:apps/core/requirements.lock"
+           else
+             echo "no previous lock on $base — downgrade check skipped (fail-closed on the rest)"
+           fi
+@@ -347,7 +347,7 @@ jobs:
+           node-version: 24
+       - name: Verify the Browser worker npm lock
+         if: steps.runtime-locks.outputs.browser-lock == 'true'
+-        working-directory: browser/cloudflare-worker
++        working-directory: apps/browser/cloudflare-worker
+         run: |
+           npm ci --ignore-scripts --no-audit --no-fund
+           node --test test/worker.test.js
+@@ -391,11 +391,11 @@ jobs:
+         run: |
+           heavy_deps=(ruff pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock pytest-xdist aiosqlite fakeredis "mcp>=1.28.1,<2")
+           if python -m pip install -q 'uv==0.13.9' \
+-             && uv pip install --system -r core/requirements.lock -r gateway/requirements.lock "${heavy_deps[@]}"; then
++             && uv pip install --system -r apps/core/requirements.lock -r apps/gateway/requirements.lock "${heavy_deps[@]}"; then
+             echo "dependencies installed with uv"
+           else
+             echo "::warning::uv install failed — falling back to pip"
+-            python -m pip install -r core/requirements.lock -r gateway/requirements.lock "${heavy_deps[@]}"
++            python -m pip install -r apps/core/requirements.lock -r apps/gateway/requirements.lock "${heavy_deps[@]}"
+           fi
+       - name: Advisory fast-preflight (measurement only)
+         if: matrix.shard == 'guards'
+@@ -406,7 +406,7 @@ jobs:
+       - name: Critical Security & Architecture Guards Suite
+         if: matrix.shard == 'guards'
+         run: |
+-          pytest -n auto -q core/tests/unit_light/test_source_discovery.py gateway/tests/test_source_discovery_proxy.py tests/test_ai_semantic_pr_verifier.py tests/ci/test_workflow_annotation_summary.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/ci/test_owner_approval.py tests/ci/test_owner_approval_reconcile.py tests/ci/test_follower_drain_evidence.py tests/ci/test_heavy_battery_shards.py tests/ci/test_llm_audit_nightly_wiring.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py browser/tests/test_relay_session_state.py browser/tests/test_relay_streaming.py browser/tests/test_relay_kill_switch.py gateway/tests/test_web_engine_stream.py gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py tests/ci/test_pr_auto_merge_freshness.py tests/ci/test_beneficial_recovery.py tests/ci/test_writer_conflict_invariants.py
++          pytest -n auto -q apps/core/tests/unit_light/test_source_discovery.py apps/gateway/tests/test_source_discovery_proxy.py tests/test_ai_semantic_pr_verifier.py tests/ci/test_workflow_annotation_summary.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/ci/test_owner_approval.py tests/ci/test_owner_approval_reconcile.py tests/ci/test_follower_drain_evidence.py tests/ci/test_heavy_battery_shards.py tests/ci/test_llm_audit_nightly_wiring.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py apps/browser/tests/test_relay_session_state.py apps/browser/tests/test_relay_streaming.py apps/browser/tests/test_relay_kill_switch.py apps/gateway/tests/test_web_engine_stream.py apps/gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py apps/core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py tests/ci/test_pr_auto_merge_freshness.py tests/ci/test_beneficial_recovery.py tests/ci/test_writer_conflict_invariants.py
+           # বাংলা মন্তব্য: একই basename-এর test modules আলাদা pytest process-এ চালাই।
+           pytest -q scripts/ci/test_apply_cross_repo_patch.py tests/test_render_trigger_deploy_contract.py
+           python scripts/ops/wiring_atlas.py --check
+@@ -426,7 +426,7 @@ jobs:
+               --coverage-json /tmp/pr-coverage.json -- \
+               "@config/ci/pr-battery.args" -n auto --dist worksteal \
+               --junitxml=/tmp/pr-battery.xml \
+-              --cov=core --cov-config=core/.coveragerc --cov-report= --cov-report=json:/tmp/pr-coverage.json
++              --cov=core --cov-config=apps/core/.coveragerc --cov-report= --cov-report=json:/tmp/pr-coverage.json
+             rc=$?
+             set -e
+             if [ "$rc" -eq 0 ]; then
+@@ -652,9 +652,9 @@ jobs:
+               - 'infrastructure/mcp-control-plane/**'
+               - 'core/mcp_policy.py'
+               - 'core/mcp_policy_schema_generated.py'
+-              - 'core/mcp_runtime/mcp_policy.py'
+-              - 'core/mcp_runtime/mcp_policy_schema_generated.py'
+-              - 'core/config/mcp_policy_schema.json'
++              - 'apps/core/mcp_runtime/mcp_policy.py'
++              - 'apps/core/mcp_runtime/mcp_policy_schema_generated.py'
++              - 'apps/core/config/mcp_policy_schema.json'
+               - 'scripts/ci/generate_mcp_policy.py'
+               - 'scripts/ci/check_mcp_policy_parity.py'
+               - '.github/workflows/unified-pipeline.yml'
+diff --git a/.github/workflows/unified-pipeline.yml b/.github/workflows/unified-pipeline.yml
+index 0c3a08a..21fe962 100644
+--- a/.github/workflows/unified-pipeline.yml
++++ b/.github/workflows/unified-pipeline.yml
+@@ -221,8 +221,8 @@ jobs:
+           checkout: false
+           cache: pip
+           cache-dependency-path: |
+-            core/requirements.lock
+-            gateway/requirements.lock
++            apps/core/requirements.lock
++            apps/gateway/requirements.lock
+       - name: Install syntax tools + dev lock
+         # বাংলা (B1 handoff, scout #3481): dev-tooling এখন reproducible lock থেকেই
+         # ইনস্টল হয় (flat pin list, pip-compatible)। এই প্রথম রেফারেন্সের সাথেই
+@@ -231,7 +231,7 @@ jobs:
+           python -m pip install 'ruff==0.14.14' 'PyYAML==6.0.3'
+           pip install --quiet -r requirements-dev.lock
+       - name: Fast fatal error & syntax lint
+-        run: ruff check core/ gateway/ scripts/ci/ --select E9,F63,F7,F82 --exclude core/tests/
++        run: ruff check apps/core/ apps/gateway/ scripts/ci/ --select E9,F63,F7,F82 --exclude apps/core/tests/
+       - name: Runner probe exception and exec checks
+         run: ruff check --isolated --select BLE001,S110,S102 scripts/ci/check_opportunistic_audit.py scripts/ci/resolve_execution_tier.py
+       - name: Compile-check every deploy-critical Python path
+diff --git a/.gitignore b/.gitignore
+index dafa65c..6c54a90 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -101,9 +101,9 @@ apps/desktop/src-tauri/target/
+ **/package-lock.json
+ !infrastructure/mcp-control-plane/package-lock.json
+ !infrastructure/edge-gateway/package-lock.json
+-!browser/cloudflare-worker/package-lock.json
++!apps/browser/cloudflare-worker/package-lock.json
+ !.agents/skills/devtools-audit/package-lock.json
+-!vscode/package-lock.json
++!public-mirror/packages/vscode-agent-monitor/package-lock.json
+ 
+ # Firebase Functions compiled lib
+ infrastructure/firebase_functions/**/lib/
+diff --git a/apps/browser/cloudflare-worker/package-lock.json b/apps/browser/cloudflare-worker/package-lock.json
+new file mode 100644
+index 0000000..c79cf2d
+--- /dev/null
++++ b/apps/browser/cloudflare-worker/package-lock.json
+@@ -0,0 +1,101 @@
++{
++  "name": "supremeai-browser-worker",
++  "version": "1.0.0",
++  "lockfileVersion": 3,
++  "requires": true,
++  "packages": {
++    "": {
++      "name": "supremeai-browser-worker",
++      "version": "1.0.0",
++      "license": "LicenseRef-Proprietary",
++      "dependencies": {
++        "@cloudflare/puppeteer": "2.0.1"
++      }
++    },
++    "node_modules/@cloudflare/puppeteer": {
++      "version": "2.0.1",
++      "resolved": "https://registry.npmjs.org/@cloudflare/puppeteer/-/puppeteer-2.0.1.tgz",
++      "integrity": "sha512-u3rr+2iQzpA+l+LyzFO5aY0ssJyN+V1pm9xqmJXcSMldk6Uepr+hp4wunP5W0gYfuvo1N+J16xuyVIjcNpqV6Q==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@types/node": "^18.17.15",
++        "devtools-protocol": "0.0.1666840",
++        "mitt": "3.0.1",
++        "parsel-js": "1.2.2",
++        "rxjs": "7.8.2",
++        "typed-query-selector": "^2.12.1",
++        "urlpattern-polyfill": "10.1.0"
++      }
++    },
++    "node_modules/@types/node": {
++      "version": "18.19.130",
++      "resolved": "https://registry.npmjs.org/@types/node/-/node-18.19.130.tgz",
++      "integrity": "sha512-GRaXQx6jGfL8sKfaIDD6OupbIHBr9jv7Jnaml9tB7l4v068PAOXqfcujMMo5PhbIs6ggR1XODELqahT2R8v0fg==",
++      "license": "MIT",
++      "dependencies": {
++        "undici-types": "~5.26.4"
++      }
++    },
++    "node_modules/devtools-protocol": {
++      "version": "0.0.1666840",
++      "resolved": "https://registry.npmjs.org/devtools-protocol/-/devtools-protocol-0.0.1666840.tgz",
++      "integrity": "sha512-gCcO42XCHKEs7Ag0S7aGYsnJ7hlgrO3qderYqeiY0Eqk+0GFfuvT13IA0hHreJTa2KCdDVyGMeOhdMNmrrTjVg==",
++      "license": "BSD-3-Clause"
++    },
++    "node_modules/mitt": {
++      "version": "3.0.1",
++      "resolved": "https://registry.npmjs.org/mitt/-/mitt-3.0.1.tgz",
++      "integrity": "sha512-vKivATfr97l2/QBCYAkXYDbrIWPM2IIKEl7YPhjCvKlG3kE2gm+uBo6nEXK3M5/Ffh/FLpKExzOQ3JJoJGFKBw==",
++      "license": "MIT"
++    },
++    "node_modules/parsel-js": {
++      "version": "1.2.2",
++      "resolved": "https://registry.npmjs.org/parsel-js/-/parsel-js-1.2.2.tgz",
++      "integrity": "sha512-AVJMlwQ4bL2Y0VvYJGk+Fp7eX4SCH2uFoNApmn4yKWACUewZ+alwW3tyoe1r5Z3aLYQTuAuPZIyGghMfO/Tlxw==",
++      "funding": [
++        {
++          "type": "individual",
++          "url": "https://github.com/sponsors/LeaVerou"
++        },
++        {
++          "type": "opencollective",
++          "url": "https://opencollective.com/leaverou"
++        }
++      ],
++      "license": "MIT"
++    },
++    "node_modules/rxjs": {
++      "version": "7.8.2",
++      "resolved": "https://registry.npmjs.org/rxjs/-/rxjs-7.8.2.tgz",
++      "integrity": "sha512-dhKf903U/PQZY6boNNtAGdWbG85WAbjT/1xYoZIC7FAY0yWapOBQVsVrDl58W86//e1VpMNBtRV4MaXfdMySFA==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "tslib": "^2.1.0"
++      }
++    },
++    "node_modules/tslib": {
++      "version": "2.9.1",
++      "resolved": "https://registry.npmjs.org/tslib/-/tslib-2.9.1.tgz",
++      "integrity": "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==",
++      "license": "0BSD"
++    },
++    "node_modules/typed-query-selector": {
++      "version": "2.12.4",
++      "resolved": "https://registry.npmjs.org/typed-query-selector/-/typed-query-selector-2.12.4.tgz",
++      "integrity": "sha512-lF6/OY655DSWZeuNovde8TZhju6QyC0Xtav57b07oZQ1EQvfSowA3+WfLEhvFJOc9sVfAtW5hie1lGIppOqbpQ==",
++      "license": "MIT"
++    },
++    "node_modules/undici-types": {
++      "version": "5.26.5",
++      "resolved": "https://registry.npmjs.org/undici-types/-/undici-types-5.26.5.tgz",
++      "integrity": "sha512-JlCMO+ehdEIKqlFxk6IfVoAUVmgz7cU7zD/h9XZ0qzeosSHmUJVOzSQvvYSYWXkFXC+IfLKSIffhv0sVZup6pA==",
++      "license": "MIT"
++    },
++    "node_modules/urlpattern-polyfill": {
++      "version": "10.1.0",
++      "resolved": "https://registry.npmjs.org/urlpattern-polyfill/-/urlpattern-polyfill-10.1.0.tgz",
++      "integrity": "sha512-IGjKp/o0NL3Bso1PymYURCJxMPNAf/ILOpendP9f5B6e1rTJgdgiOvgfoT8VxCAdY+Wisb9uhGaJJf3yZ2V9nw==",
++      "license": "MIT"
++    }
++  }
++}
+diff --git a/apps/core/.coveragerc b/apps/core/.coveragerc
+new file mode 100644
+index 0000000..ba506e1
+--- /dev/null
++++ b/apps/core/.coveragerc
+@@ -0,0 +1,53 @@
++# Coverage configuration for SupremeAI Backend
++# বাংলা মন্তব্য: আগে শুধু core/ এর coverage মাপা হতো, ফলে api/, tools/, ws/, workers/
++# প্যাকেজগুলোর আসল লাইন-কভারেজ কখনো গণনা হতো না (ব্লাইন্ড স্পট)। এখন সব প্রডাকশন
++# প্যাকেজ একসাথে মাপা হয় যাতে রিপোর্ট সত্যিকারের কভারেজ দেখায়। CI command এবং
++# pyproject.toml উভয়ের সাথে consistent।
++
++[run]
++# 2026-12-07 (dead-code audit WIRE — coverage gate re-wired): the nightly
++# `full-suite-ratchet` job in ops-maintenance.yml now runs every suite with
++# `--cov=core --cov-config=core/.coveragerc` FROM THE REPO ROOT, and
++# scripts/ci/coverage_quality_gate.py evaluates the result against
++# scripts/ci/coverage_policy.yaml. All paths here are therefore repo-root
++# relative. The old list (core, api, tools, ws, workers, memory relative to the
++# retired backend/ root) matched nothing after the backend/ → core/ rename —
++# api/tools/ws/workers/memory all live under core/ now.
++source = core
++branch = True
++omit =
++    */site-packages/*
++    */distutils/*
++    */tests/*
++    */__pycache__/*
++    */migrations/*
++    */alembic/*
++    */alembic_migrations/*
++    */__init__.py
++
++[report]
++exclude_lines =
++    pragma: no cover
++    def __repr__
++    if self.debug
++    if settings.DEBUG
++    raise AssertionError
++    raise NotImplementedError
++    if 0:
++    if __name__ == .__main__.:
++    if TYPE_CHECKING:
++    @abstractmethod
++    @abstractproperty
++
++omit =
++    core/configuration/constants.py
++    core/base.py
++    core/logging_config.py
++    core/exceptions.py
++    core/playwright_manager.py
++
++[html]
++directory = htmlcov
++
++[json]
++output = coverage.json
+diff --git a/apps/core/agents/framework/capability_receipts.py b/apps/core/agents/framework/capability_receipts.py
+index b12f7d4..b460d01 100644
+--- a/apps/core/agents/framework/capability_receipts.py
++++ b/apps/core/agents/framework/capability_receipts.py
+@@ -31,7 +31,7 @@ from pathlib import Path
+ from typing import Any
+ 
+ CONTRACT_PATH = (
+-    Path(__file__).resolve().parents[3]
++    Path(__file__).resolve().parents[4]
+     / "public-mirror"
+     / "packages"
+     / "contracts"
+diff --git a/apps/core/config/service_topology.yaml b/apps/core/config/service_topology.yaml
+index a2eedf6..d9ad38f 100644
+--- a/apps/core/config/service_topology.yaml
++++ b/apps/core/config/service_topology.yaml
+@@ -37,7 +37,7 @@ services:
+     deploy_key: core
+     canonical_service_id_env: RENDER_CORE_SERVICE_ID
+     watch_paths:
+-      - "core/**"
++      - "apps/core/**"
+       - "backend/**"
+ 
+   worker:
+@@ -45,7 +45,7 @@ services:
+     deploy_key: worker
+     canonical_service_id_env: RENDER_WORKER_SERVICE_ID
+     watch_paths:
+-      - "core/**"
++      - "apps/core/**"
+       - "backend/**"
+ 
+   api:
+@@ -53,12 +53,12 @@ services:
+     deploy_key: api
+     canonical_service_id_env: RENDER_API_SERVICE_ID
+     watch_paths:
+-      - "gateway/**"
++      - "apps/gateway/**"
+       - "render.yaml"
+       - "scripts/runtime/infisical_bootstrap.py"
+     exclude_paths:
+       - "scripts/lib/render_client.py"
+-      - "gateway/tests/**"
++      - "apps/gateway/tests/**"
+ 
+   scraper:
+     platform: render
+diff --git a/apps/core/mcp_adapters/adapters/lovable_adapter.py b/apps/core/mcp_adapters/adapters/lovable_adapter.py
+new file mode 100644
+index 0000000..5840830
+--- /dev/null
++++ b/apps/core/mcp_adapters/adapters/lovable_adapter.py
+@@ -0,0 +1,78 @@
++"""Lovable adapter — official API/MCP client, no scraping (issue #943, MESH-5).
++
++বাংলা সারসংক্ষেপ:
++------------------
++Lovable-এর সাথে সংযোগ **অফিসিয়াল API/ MCP endpoint** দিয়ে — স্ক্র্যাপিং নয়
++(issue-র স্পষ্ট নির্দেশ)। httpx-ভিত্তিক, নেটওয়ার্ক ব্যর্থতা নীরবে গিলে না —
++(status, payload) টুপল ফেরত।
++
++Env: `LOVABLE_API_TOKEN` (required লেখা অপারেশনে), `LOVABLE_API_BASE`
++(default https://api.lovable.dev)।
++"""
++
++from __future__ import annotations
++
++import os
++from typing import Any
++
++import httpx
++
++from core.monitoring.logging_config import logger
++
++
++class LovableAdapter:
++    """Lovable প্রজেক্ট/প্রম্পট অপারেশন — অফিসিয়াল API ক্লায়েন্ট।"""
++
++    def __init__(self, api_base: str | None = None, api_token: str | None = None) -> None:
++        self.api_base = (
++            api_base or os.getenv("LOVABLE_API_BASE", "") or "https://api.lovable.dev"
++        ).rstrip("/")
++        self.api_token = api_token or os.getenv("LOVABLE_API_TOKEN", "")
++
++    @property
++    def configured(self) -> bool:
++        """লেখা অপারেশনে টোকেন লাগবেই — না থাকলে fail-closed।"""
++        return bool(self.api_token)
++
++    def _headers(self) -> dict[str, str]:
++        headers = {"Content-Type": "application/json"}
++        if self.api_token:
++            headers["Authorization"] = f"Bearer {self.api_token}"
++        return headers
++
++    async def request(
++        self, method: str, path: str, json_body: dict[str, Any] | None = None
++    ) -> tuple[int, Any]:
++        """একটি API কল — কখনো raise নয়, (status_code, parsed) রিটার্ন।"""
++        try:
++            async with httpx.AsyncClient(timeout=20) as client:
++                resp = await client.request(
++                    method, f"{self.api_base}{path}", json=json_body, headers=self._headers()
++                )
++            try:
++                return resp.status_code, resp.json()
++            except ValueError:
++                return resp.status_code, {"detail": resp.text[:200]}
++        except httpx.HTTPError as exc:
++            logger.warning(f"[LovableAdapter] {method} {path} failed: {exc}")
++            return 0, {"detail": f"lovable unreachable: {exc}"}
++
++    # ── High-level ops ───────────────────────────────────────────────────────
++    async def create_project(self, name: str, prompt: str) -> tuple[int, Any]:
++        """নতুন Lovable project — spec/prompt দিয়ে।"""
++        if not self.configured:
++            return 401, {"detail": "LOVABLE_API_TOKEN not configured (fail-closed)"}
++        return await self.request("POST", "/v1/projects", {"name": name, "prompt": prompt})
++
++    async def push_update(self, project_id: str, prompt: str) -> tuple[int, Any]:
++        """একটি বিদ্যমান project-এ পরিবর্তন-নির্দেশ পাঠাও।"""
++        if not self.configured:
++            return 401, {"detail": "LOVABLE_API_TOKEN not configured (fail-closed)"}
++        return await self.request("POST", f"/v1/projects/{project_id}/updates", {"prompt": prompt})
++
++    async def get_project(self, project_id: str) -> tuple[int, Any]:
++        """প্রজেক্ট বিবরণ — পড়া অপারেশন।"""
++        return await self.request("GET", f"/v1/projects/{project_id}")
++
++
++__all__ = ["LovableAdapter"]
+diff --git a/apps/core/mcp_adapters/adapters/playwright_bolt.py b/apps/core/mcp_adapters/adapters/playwright_bolt.py
+new file mode 100644
+index 0000000..2354025
+--- /dev/null
++++ b/apps/core/mcp_adapters/adapters/playwright_bolt.py
+@@ -0,0 +1,172 @@
++"""Bolt.new deep-link automation adapter — MESH-5 Phase C (issue #943).
++
++বাংলা সারসংক্ষেপ:
++------------------
++Tower → Bolt.new সরাসরি task-পুশ: spec টাইপ → "Export to GitHub" →
++`mesh/task-{id}` branch → PR URL সংগ্রহ। সেশন পুনঃব্যবহারের জন্য
++:class:`core.browser_session_vault.BrowserSessionVault` ব্যবহার করে।
++
++নকশা-নোট:
++- playwright **optional dependency** — না থাকলে adapter গঠন হয়, কিন্তু
++  `available` মিথ্যা; ব্যবহারের চেষ্টায় স্পষ্ট AdapterUnavailable (ভান নেই)।
++- sync API (spec অনুযায়ী) — নিজস্ব thread-বিচ্ছিন্ন প্রসেসে চালানোর জন্য
++  কলার দায়িত্ব; এখানে শুধু সরল sequential ফ্লো।
++- selectors ক্লাস-অ্যাট্রিবিউট — DOM বদলালে শুধু এগুলো বদলাবে; টেস্টে
++  fake page দিয়ে পুরো ফ্লো যাচাই করা যায় (নেটওয়ার্ক/ব্রাউজার লাগে না)।
++"""
++
++from __future__ import annotations
++
++import time
++from typing import Any
++
++from core.tools.browser.session_vault import BrowserSessionVault
++from core.monitoring.logging_config import logger
++try:
++    from . import PLAYWRIGHT_AVAILABLE
++except ImportError:
++    try:
++        import playwright  # noqa: F401
++        PLAYWRIGHT_AVAILABLE = True
++    except ImportError:
++        PLAYWRIGHT_AVAILABLE = False
++
++
++class AdapterUnavailable(RuntimeError):
++    """playwright ইনস্টল নেই — deep-link অটোমেশন অসম্ভব (fail-loud)।"""
++
++
++class BoltAdapter:
++    """Bolt.new সেশন-সচেতন deep-link অটোমেশন।"""
++
++    BOLT_NEW_URL = "https://bolt.new/new"
++    # DOM সিলেক্টর — এক জায়গায় কেন্দ্রীভূত (site পরিবর্তনে শুধু এগুলো টিউন)।
++    SELECTOR_CHAT_INPUT = "textarea, div[contenteditable='true']"
++    SELECTOR_EXPORT_BUTTON = "button:has-text('Export to GitHub')"
++    SELECTOR_BRANCH_INPUT = "input[placeholder*='branch' i]"
++    SELECTOR_PR_LINK = "a[href*='github.com']"
++
++    def __init__(
++        self,
++        session_mgr: BrowserSessionVault | None = None,
++        user_data_dir: str | None = None,
++        service: str = "bolt",
++    ) -> None:
++        self.session_mgr = session_mgr
++        self.service = service
++        self.user_data_dir = user_data_dir
++        self._playwright: Any = None
++        self._browser: Any = None
++        self._page: Any = None
++
++    @property
++    def available(self) -> bool:
++        return PLAYWRIGHT_AVAILABLE
++
++    def _require_playwright(self) -> None:
++        if not PLAYWRIGHT_AVAILABLE:
++            raise AdapterUnavailable(
++                "playwright is not installed — Bolt deep-link automation unavailable"
++            )
++
++    def start(self) -> None:
++        """ব্রাউজার চালু + ভল্টের সেশন state প্রয়োগ (থাকলে)।"""
++        self._require_playwright()
++        from playwright.sync_api import sync_playwright
++
++        self._playwright = sync_playwright().start()
++        kwargs: dict[str, Any] = {"headless": True}
++        if self.user_data_dir:
++            kwargs["user_data_dir"] = self.user_data_dir
++        self._browser = self._playwright.chromium.launch_persistent_context(**kwargs)
++        self._page = self._browser.pages[0] if self._browser.pages else self._browser.new_page()
++        if self.session_mgr and self.session_mgr.is_session_valid(self.service):
++            state = self.session_mgr.load_state(self.service)
++            self._page.context.add_cookies(state.get("cookies", []))
++            logger.info("[BoltAdapter] restored session cookies from vault")
++
++    def stop(self) -> None:
++        """ব্রাউজার বন্ধ + (ঐচ্ছিক) বর্তমান storage ভল্টে সেভ।"""
++        if self._browser:
++            try:
++                if self.session_mgr and self._page:
++                    self._capture_and_save()
++            finally:
++                self._browser.close()
++                self._browser = None
++        if self._playwright:
++            self._playwright.stop()
++            self._playwright = None
++
++    def _capture_and_save(self) -> None:
++        """বর্তমান page থেকে cookies+localStorage ভল্টে সেভ (best-effort)।"""
++        try:
++            cookies = self._page.context.cookies()
++            storage: dict[str, dict[str, str]] = {}
++            origin = None
++            try:
++                origin = self._page.url.split("/")[2] if self._page.url.count("/") >= 2 else None
++            except Exception:
++                origin = None
++            if origin:
++                raw = self._page.evaluate("() => Object.fromEntries(Object.entries(localStorage))")
++                storage[f"https://{origin}"] = raw or {}
++            if cookies or storage:
++                self.session_mgr.save_session(self.service, cookies, storage)
++        except Exception as exc:  # best-effort — সেভ-ব্যর্থতা close আটকাবে না
++            logger.warning(f"[BoltAdapter] session save failed: {exc}")
++
++    # ── Public flow (#943 spec) ──────────────────────────────────────────────
++    def is_session_valid(self) -> bool:
++        """bolt.new-এ গিয়ে লগইন-পেজ/captcha না দেখলে বৈধ।"""
++        self._require_playwright()
++        if not self._page:
++            self.start()
++        self._page.goto(self.BOLT_NEW_URL, wait_until="domcontentloaded", timeout=45000)
++        url = self._page.url.lower()
++        if "login" in url or "captcha" in url or "signin" in url:
++            return False
++        # ভল্ট heuristic সহায়ক প্রমাণ
++        if self.session_mgr and not self.session_mgr.is_session_valid(self.service):
++            return False
++        return True
++
++    def push_task(self, task_id: str, spec: str, branch: str) -> str:
++        """spec → Bolt → Export → branch → PR URL রিটার্ন।"""
++        self._require_playwright()
++        if not self._page:
++            self.start()
++        page = self._page
++        page.goto(self.BOLT_NEW_URL, wait_until="domcontentloaded", timeout=45000)
++        page.fill(self.SELECTOR_CHAT_INPUT, spec)
++        page.keyboard.press("Enter")
++        self._wait_for_export_ready(page)
++        page.click(self.SELECTOR_EXPORT_BUTTON)
++        page.fill(self.SELECTOR_BRANCH_INPUT, branch or f"mesh/task-{task_id}")
++        page.keyboard.press("Enter")
++        pr_url = self._wait_for_pr_url(page, timeout_seconds=180)
++        logger.info(f"[BoltAdapter] task {task_id} exported → {pr_url}")
++        return pr_url
++
++    # ── Internal waits (টেস্টে override-বান্ধব) ───────────────────────────────
++    def _wait_for_export_ready(self, page: Any, timeout_seconds: int = 300) -> None:
++        deadline = time.time() + timeout_seconds
++        while time.time() < deadline:
++            if page.locator(self.SELECTOR_EXPORT_BUTTON).count() > 0:
++                return
++            page.wait_for_timeout(2000)
++        raise TimeoutError("Export to GitHub button never appeared")
++
++    def _wait_for_pr_url(self, page: Any, timeout_seconds: int = 180) -> str:
++        deadline = time.time() + timeout_seconds
++        while time.time() < deadline:
++            link = page.locator(self.SELECTOR_PR_LINK).first
++            if link.count() > 0:
++                href = link.get_attribute("href")
++                if href and href.startswith("https://github.com/"):
++                    return href
++            page.wait_for_timeout(2000)
++        raise TimeoutError("PR URL never appeared after export")
++
++
++__all__ = ["AdapterUnavailable", "BoltAdapter"]
+diff --git a/apps/core/services/brain/golden_eval.py b/apps/core/services/brain/golden_eval.py
+index 8473c6b..ec94da4 100644
+--- a/apps/core/services/brain/golden_eval.py
++++ b/apps/core/services/brain/golden_eval.py
+@@ -116,7 +116,7 @@ PLAN_INPUT_KEYS: frozenset[str] = frozenset(
+     }
+ )
+ 
+-DEFAULT_DATASET = Path(__file__).resolve().parents[3] / "config" / "brain_golden_evals.jsonl"
++DEFAULT_DATASET = Path(__file__).resolve().parents[4] / "config" / "brain_golden_evals.jsonl"
+ 
+ 
+ class GoldenEvalError(ValueError):
+diff --git a/apps/core/skills/__init__.py b/apps/core/skills/__init__.py
+index b1d141d..fe938fa 100644
+--- a/apps/core/skills/__init__.py
++++ b/apps/core/skills/__init__.py
+@@ -11,7 +11,7 @@ sys.modules.setdefault("skills", sys.modules[__name__])
+ sys.modules.setdefault("core.skills", sys.modules[__name__])
+ 
+ 
+-_ROOT_SKILLS_DIR = Path(__file__).resolve().parents[2] / "skills"
++_ROOT_SKILLS_DIR = Path(__file__).resolve().parents[3] / "skills"
+ if str(_ROOT_SKILLS_DIR) not in __path__:
+     __path__.append(str(_ROOT_SKILLS_DIR))
+ 
+diff --git a/apps/core/tests/agents/test_acquire_role_slot.py b/apps/core/tests/agents/test_acquire_role_slot.py
+index fb08eec..42aa6fb 100644
+--- a/apps/core/tests/agents/test_acquire_role_slot.py
++++ b/apps/core/tests/agents/test_acquire_role_slot.py
+@@ -6,7 +6,7 @@ from pathlib import Path
+ 
+ import pytest
+ 
+-_TARGET_MODULE = Path(__file__).resolve().parents[3] / "scripts" / "agents" / "acquire_role_slot.py"
++_TARGET_MODULE = Path(__file__).resolve().parents[4] / "scripts" / "agents" / "acquire_role_slot.py"
+ # বাংলা মন্তব্য: ফাইল সরে গেলে opaque ImportError-এর বদলে স্পষ্ট assertion বার্তা পাওয়া যাবে।
+ assert _TARGET_MODULE.is_file(), f"Expected acquire_role_slot.py not found: {_TARGET_MODULE}"
+ sys.path.insert(0, str(_TARGET_MODULE.parent))
+diff --git a/apps/core/tests/conftest.py b/apps/core/tests/conftest.py
+index 73a38bd..b065202 100644
+--- a/apps/core/tests/conftest.py
++++ b/apps/core/tests/conftest.py
+@@ -74,7 +74,7 @@ for _canonical, _top in (
+ import importlib.util as _ilu
+ from pathlib import Path as _Path_nlg
+ 
+-_FIXTURES = _Path_nlg(__file__).resolve().parents[2] / "tests" / "fixtures"
++_FIXTURES = _Path_nlg(__file__).resolve().parents[3] / "tests" / "fixtures"
+ 
+ 
+ def _load_fixture_module(name: str):
+diff --git a/apps/core/tests/evaluation/test_golden_eval_http_provider.py b/apps/core/tests/evaluation/test_golden_eval_http_provider.py
+index e8e5286..0d231ce 100644
+--- a/apps/core/tests/evaluation/test_golden_eval_http_provider.py
++++ b/apps/core/tests/evaluation/test_golden_eval_http_provider.py
+@@ -17,8 +17,8 @@ import time
+ from http.server import BaseHTTPRequestHandler, HTTPServer
+ from pathlib import Path
+ 
+-REPO_ROOT = Path(__file__).resolve().parents[3]
+-RUN_EVAL = REPO_ROOT / "tooling" / "evals" / "golden" / "run_eval.py"
++REPO_ROOT = Path(__file__).resolve().parents[4]
++RUN_EVAL = REPO_ROOT / "ops" / "tooling" / "evals" / "golden" / "run_eval.py"
+ 
+ 
+ def _serve(cached_every: int):
+diff --git a/apps/core/tests/mcp/adapters/test_playwright_bolt.py b/apps/core/tests/mcp/adapters/test_playwright_bolt.py
+new file mode 100644
+index 0000000..50eb829
+--- /dev/null
++++ b/apps/core/tests/mcp/adapters/test_playwright_bolt.py
+@@ -0,0 +1,182 @@
++"""Bolt + Lovable adapter tests — MESH-5 (#943)।
++
++বাংলা: playwright সম্পূর্ণ fake page/locator দিয়ে mock — কোনো ব্রাউজার
++লঞ্চ নেই; Lovable httpx.MockTransport দিয়ে — কোনো নেটওয়ার্ক নেই।
++"""
++
++from __future__ import annotations
++
++import asyncio
++
++import httpx
++import pytest
++from core.mcp_adapters.adapters.playwright_bolt import BoltAdapter
++
++
++# ── Fake playwright objects ──────────────────────────────────────────────────
++class FakeLocator:
++    def __init__(self, href: str | None = None):
++        self._href = href
++
++    @property
++    def first(self) -> FakeLocator:
++        return self
++
++    def count(self) -> int:
++        return 1 if self._href else 0
++
++    def get_attribute(self, name: str) -> str | None:
++        return self._href if name == "href" else None
++
++
++class FakePage:
++    def __init__(self, pr_url: str | None = "https://github.com/org/repo/pull/7"):
++        self.url = "https://bolt.new/new"
++        self.filled: list[tuple[str, str]] = []
++        self.clicked: list[str] = []
++        self.keys: list[str] = []
++        self.navigated: list[str] = []
++        self._pr_url = pr_url
++        self.wait_calls = 0
++
++    def goto(self, url: str, **kwargs) -> None:
++        self.navigated.append(url)
++
++    def fill(self, selector: str, value: str) -> None:
++        self.filled.append((selector, value))
++
++    def click(self, selector: str) -> None:
++        self.clicked.append(selector)
++
++    def keyboard(self):  # pragma: no cover — attribute style
++        raise AssertionError
++
++    def press_key(self, key: str) -> None:  # unused; keyboard.press path faked below
++        self.keys.append(key)
++
++    @property
++    def keyboard_obj(self):  # noqa: ANN201
++        return self
++
++    def wait_for_timeout(self, ms: int) -> None:
++        self.wait_calls += 1
++
++    def locator(self, selector: str) -> FakeLocator:
++        if "Export" in selector:
++            return FakeLocator("present")  # count>0 → export ready
++        if "github.com" in selector:
++            return FakeLocator(self._pr_url)
++        return FakeLocator("present")
++
++    def evaluate(self, script: str) -> dict:
++        return {}
++
++
++class FakeKeyboard:
++    def __init__(self, page: FakePage):
++        self.page = page
++
++    def press(self, key: str) -> None:
++        self.page.keys.append(key)
++
++
++def make_adapter(page: FakePage, monkeypatch) -> BoltAdapter:
++    adapter = BoltAdapter()
++    adapter._page = page  # noqa: SLF001 — টেস্ট injection
++    adapter._browser = object()  # noqa: SLF001
++    page.keyboard = FakeKeyboard(page)  # type: ignore[attr-defined]
++    # playwright লাগবেই না — already started ধরা হচ্ছে
++    monkeypatch.setattr(adapter, "_require_playwright", lambda: None)
++    return adapter
++
++
++def test_push_task_full_flow(monkeypatch):
++    page = FakePage(pr_url="https://github.com/org/repo/pull/42")
++    adapter = make_adapter(page, monkeypatch)
++    url = adapter.push_task("task-42", "build a landing page", "mesh/task-task-42")
++    assert url == "https://github.com/org/repo/pull/42"
++    # ফ্লো: goto → fill spec → Enter → Export click → branch fill → Enter
++    assert page.navigated == [BoltAdapter.BOLT_NEW_URL]
++    assert any("build a landing page" in v for _sel, v in page.filled)
++    assert any("Export to GitHub" in s for s in page.clicked)
++    assert any(t == ("input[placeholder*='branch' i]", "mesh/task-task-42") for t in page.filled)
++    assert "Enter" in page.keys
++
++
++def test_push_task_default_branch_naming(monkeypatch):
++    page = FakePage()
++    adapter = make_adapter(page, monkeypatch)
++    adapter.push_task("77", "spec", branch="")
++    assert any(t[1] == "mesh/task-77" for t in page.filled)
++
++
++def test_push_task_timeout_when_no_pr_url(monkeypatch):
++    page = FakePage(pr_url=None)
++    adapter = make_adapter(page, monkeypatch)
++    adapter._wait_for_pr_url = lambda page_, timeout_seconds=180: (_ for _ in ()).throw(
++        TimeoutError("PR URL never appeared")
++    )
++    with pytest.raises(TimeoutError):
++        adapter.push_task("t1", "spec", "mesh/task-t1")
++
++
++def test_adapter_unavailable_without_playwright(monkeypatch):
++    adapter = BoltAdapter()
++    monkeypatch.setattr("core.mcp_adapters.adapters.playwright_bolt.PLAYWRIGHT_AVAILABLE", False)
++    with pytest.raises(RuntimeError, match="playwright is not installed"):
++        adapter._require_playwright()
++
++
++# ── LovableAdapter ───────────────────────────────────────────────────────────
++def test_lovable_fail_closed_without_token(monkeypatch):
++    from core.mcp_adapters.adapters.lovable_adapter import LovableAdapter
++
++    monkeypatch.delenv("LOVABLE_API_TOKEN", raising=False)
++    adapter = LovableAdapter()
++    assert adapter.configured is False
++    code, data = asyncio.run(adapter.create_project("p", "spec"))
++    assert code == 401 and "fail-closed" in data["detail"]
++
++
++def test_lovable_create_project_calls_official_api(monkeypatch):
++    from core.mcp_adapters.adapters.lovable_adapter import LovableAdapter
++
++    seen = {}
++
++    def handler(request: httpx.Request) -> httpx.Response:
++        seen["auth"] = request.headers.get("authorization")
++        seen["url"] = str(request.url)
++        return httpx.Response(201, json={"id": "proj-1"})
++
++    transport = httpx.MockTransport(handler)
++    real_client = httpx.AsyncClient
++
++    def factory(*args, **kwargs):
++        kwargs.pop("transport", None)
++        return real_client(*args, transport=transport, **kwargs)
++
++    monkeypatch.setattr("core.mcp_adapters.adapters.lovable_adapter.httpx.AsyncClient", factory)
++    adapter = LovableAdapter(api_token="tok-1")
++    code, data = asyncio.run(adapter.create_project("demo", "make a dashboard"))
++    assert code == 201 and data["id"] == "proj-1"
++    assert seen["auth"] == "Bearer tok-1"
++    assert seen["url"].endswith("/v1/projects")
++
++
++def test_lovable_network_error_never_raises(monkeypatch):
++    from core.mcp_adapters.adapters.lovable_adapter import LovableAdapter
++
++    def handler(request: httpx.Request) -> httpx.Response:
++        raise httpx.ConnectError("boom")
++
++    transport = httpx.MockTransport(handler)
++    real_client = httpx.AsyncClient
++
++    def factory(*args, **kwargs):
++        kwargs.pop("transport", None)
++        return real_client(*args, transport=transport, **kwargs)
++
++    monkeypatch.setattr("core.mcp_adapters.adapters.lovable_adapter.httpx.AsyncClient", factory)
++    adapter = LovableAdapter(api_token="t")
++    code, data = asyncio.run(adapter.get_project("p1"))
++    assert code == 0 and "unreachable" in str(data)
+diff --git a/apps/core/tests/scripts/test_gateway_context_m03.py b/apps/core/tests/scripts/test_gateway_context_m03.py
+index c29be09..7cb22df 100644
+--- a/apps/core/tests/scripts/test_gateway_context_m03.py
++++ b/apps/core/tests/scripts/test_gateway_context_m03.py
+@@ -18,7 +18,7 @@ from core.llm.llm_gateway.completion import CompletionMixin
+ from core.llm.llm_gateway.context import InferenceContext
+ from core.llm.llm_gateway.errors import GatewayError
+ 
+-REPO_ROOT = Path(__file__).resolve().parents[3]
++REPO_ROOT = Path(__file__).resolve().parents[4]
+ 
+ 
+ def _load(name: str, path: Path):
+diff --git a/apps/core/tests/scripts/test_gateway_contract_m03.py b/apps/core/tests/scripts/test_gateway_contract_m03.py
+index 05ca8ea..3eec0cd 100644
+--- a/apps/core/tests/scripts/test_gateway_contract_m03.py
++++ b/apps/core/tests/scripts/test_gateway_contract_m03.py
+@@ -19,7 +19,7 @@ from core.llm.llm_gateway.errors import (
+     ProviderUnavailableError,
+ )
+ 
+-REPO_ROOT = Path(__file__).resolve().parents[3]
++REPO_ROOT = Path(__file__).resolve().parents[4]
+ 
+ 
+ def _load(name: str, path: Path):
+diff --git a/apps/core/tests/scripts/test_resolve_production_targets.py b/apps/core/tests/scripts/test_resolve_production_targets.py
+index fdcfb68..c012ece 100644
+--- a/apps/core/tests/scripts/test_resolve_production_targets.py
++++ b/apps/core/tests/scripts/test_resolve_production_targets.py
+@@ -19,7 +19,7 @@ from __future__ import annotations
+ import importlib.util
+ from pathlib import Path
+ 
+-REPO_ROOT = Path(__file__).resolve().parents[3]
++REPO_ROOT = Path(__file__).resolve().parents[4]
+ SCRIPT_PATH = REPO_ROOT / "scripts" / "ci" / "resolve_production_targets.py"
+ 
+ _spec = importlib.util.spec_from_file_location("resolve_production_targets", SCRIPT_PATH)
+diff --git a/apps/core/tests/scripts/test_skill_bundle.py b/apps/core/tests/scripts/test_skill_bundle.py
+index 53291b5..510fd8d 100644
+--- a/apps/core/tests/scripts/test_skill_bundle.py
++++ b/apps/core/tests/scripts/test_skill_bundle.py
+@@ -16,7 +16,7 @@ from typing import Any
+ 
+ import pytest
+ 
+-SCRIPT_PATH = Path(__file__).resolve().parents[3] / "scripts" / "agents" / "skill_bundle.py"
++SCRIPT_PATH = Path(__file__).resolve().parents[4] / "scripts" / "agents" / "skill_bundle.py"
+ 
+ 
+ def _load_module() -> Any:
+diff --git a/apps/core/tests/test_audit_regressions.py b/apps/core/tests/test_audit_regressions.py
+index 578319c..a5daea1 100644
+--- a/apps/core/tests/test_audit_regressions.py
++++ b/apps/core/tests/test_audit_regressions.py
+@@ -17,12 +17,15 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException
+ 
+ from core.app_builder import router_health_check
+ 
+-REPO = Path(__file__).resolve().parents[2]
++REPO = Path(__file__).resolve().parents[3]
+ 
+ 
+ def test_factory_boots_from_repo_root_without_pytest_path_injection():
+     env = {**os.environ, "CI": "true", "TESTING": "true", "RATE_LIMIT_ENABLED": "false"}
+-    env.pop("PYTHONPATH", None)
++    # batch2: core/api packages live under apps/ — standalone boot needs them.
++    env["PYTHONPATH"] = os.pathsep.join(
++        [str(REPO), str(REPO / "apps"), str(REPO / "apps" / "core")]
++    )
+     result = subprocess.run(
+         [
+             sys.executable,
+@@ -286,7 +289,7 @@ def test_late_bound_loop_var_detector_catches_the_bug_class():
+ 
+ @pytest.mark.parametrize("route", ["branch_conversations.py", "chat_search.py", "keys.py"])
+ def test_thread_offload_callbacks_bind_loop_variables(route):
+-    source = (REPO / "core/api/routes" / route).read_text(encoding="utf-8")
++    source = (REPO / "apps/core/api/routes" / route).read_text(encoding="utf-8")
+     assert _late_bound_loop_vars(source) == []
+ 
+ 
+@@ -296,9 +299,9 @@ def test_heavy_ci_jobs_discover_all_domains_and_enforce_coverage():
+     )
+     roster = (REPO / "config/ci/pr-battery.args").read_text(encoding="utf-8").splitlines()
+     for test_path in (
+-        "core/tests/test_audit_regressions.py",
+-        "core/tests/test_no_auth_stubs.py",
+-        "gateway/tests/test_stream_first_token_timeout.py",
++        "apps/core/tests/test_audit_regressions.py",
++        "apps/core/tests/test_no_auth_stubs.py",
++        "apps/gateway/tests/test_stream_first_token_timeout.py",
+     ):
+         assert test_path in roster
+     scripts = [step.get("run", "") for step in pipeline["jobs"]["tests"]["steps"]]
+diff --git a/apps/gateway/Dockerfile b/apps/gateway/Dockerfile
+index 1727813..c33216e 100644
+--- a/apps/gateway/Dockerfile
++++ b/apps/gateway/Dockerfile
+@@ -13,10 +13,10 @@ RUN addgroup --system supremeai && adduser --system supremeai --ingroup supremea
+ 
+ # Use the reviewed resolution from the monorepo-root build context.
+ # Dependency installation must succeed; never resolve a floating fallback.
+-COPY gateway/requirements.lock /app/requirements.lock
++COPY apps/gateway/requirements.lock /app/requirements.lock
+ RUN pip install --no-cache-dir -r /app/requirements.lock
+ 
+-COPY --chown=supremeai:supremeai gateway/config/ config/
++COPY --chown=supremeai:supremeai apps/gateway/config/ config/
+ 
+ # বাংলা মন্তব্য (prod-audit P0-1): gateway code সরাসরি ১০টি `core.*` module import করে
+ # (core.security.prompt_injection, core.database.supabase_client, core.feature_flag_service,
+@@ -25,14 +25,14 @@ COPY --chown=supremeai:supremeai gateway/config/ config/
+ # বেঁচে যেত, কিন্তু /v1/moderations + /prompt-injection/scan 500, url_open context সবসময়
+ # None (fail-open), web_search মৃত হয়ে silently degrade করত; repo-root টেস্ট core/ থাকায়
+ # এই ভাঙন ধরতে পারত না। এখন core প্যাকেজটাই image-এ ship হবে (build context = repo root,
+-# .dockerignore core/tests বাদ দেয়); প্রয়োজনীয় runtime dep-গুলো requirements.lock-এ আছে।
+-COPY --chown=supremeai:supremeai core/ core/
++# .dockerignore apps/core/tests বাদ দেয়); প্রয়োজনীয় runtime dep-গুলো requirements.lock-এ আছে।
++COPY --chown=supremeai:supremeai apps/core/ core/
+ 
+ # বাংলা: #1772 মূল-কারণ সংশোধন — অ্যাপ নিজের কোডকে `gateway.*` নেমস্পেস হিসেবে
+ # ইমপোর্ট করে (app.py সহ ১৬+ ইমপোর্ট-সাইট; correlation_id/security_headers সহ)।
+ # পুরনো flat `service/` লেআউটে `uvicorn service.app:app` বুটেই ImportError করত —
+ # এখন থেকে প্যাকেজ-সত্য লেআউট: gateway/ প্যাকেজ হিসেবেই শিপ হবে, রানও সেভাবেই।
+-COPY --chown=supremeai:supremeai gateway/ gateway/
++COPY --chown=supremeai:supremeai apps/gateway/ gateway/
+ 
+ COPY --chown=supremeai:supremeai scripts/runtime/infisical_bootstrap.py runtime/infisical_bootstrap.py
+ 
+diff --git a/apps/gateway/tests/conftest.py b/apps/gateway/tests/conftest.py
+index 2fbc1b1..0319eba 100644
+--- a/apps/gateway/tests/conftest.py
++++ b/apps/gateway/tests/conftest.py
+@@ -42,7 +42,7 @@ except Exception:  # noqa: BLE001 - conftest must never break collection
+ import importlib.util as _ilu
+ from pathlib import Path as _Path_nlg
+ 
+-_FIXTURES = _Path_nlg(__file__).resolve().parents[2] / "tests" / "fixtures"
++_FIXTURES = _Path_nlg(__file__).resolve().parents[3] / "tests" / "fixtures"
+ 
+ 
+ def _load_fixture_module(name: str):
+diff --git a/apps/gateway/tests/test_edge_seam_contract.py b/apps/gateway/tests/test_edge_seam_contract.py
+index 75a63a0..5317c98 100644
+--- a/apps/gateway/tests/test_edge_seam_contract.py
++++ b/apps/gateway/tests/test_edge_seam_contract.py
+@@ -18,7 +18,7 @@ from gateway.service.auth_verification import (
+ )
+ 
+ SEAM_CONTRACT = json.loads(
+-    (Path(__file__).resolve().parents[2] / "config" / "edge-backend-seam-contract.json").read_text(
++    (Path(__file__).resolve().parents[3] / "config" / "edge-backend-seam-contract.json").read_text(
+         encoding="utf-8"
+     )
+ )
+@@ -59,7 +59,7 @@ def test_seam_contract_allowlist_matches_edge_forward_list():
+     (guard: edgeRuntime.ts ও ম্যাট্রিক্স যেন একসাথে না বদলায়; x-turnstile-token
+     ট্রানজিটে থাকে কিন্তু enforceAuthCaptcha অ-শর্তভাবে স্ট্রিপ করে — #787)।"""
+     edge_src = (
+-        Path(__file__).resolve().parents[2]
++        Path(__file__).resolve().parents[3]
+         / "infrastructure"
+         / "edge-gateway"
+         / "src"
+diff --git a/config/ci/pr-battery.args b/config/ci/pr-battery.args
+index fad6751..17132b4 100644
+--- a/config/ci/pr-battery.args
++++ b/config/ci/pr-battery.args
+@@ -1,66 +1,66 @@
+ -q
+ --timeout=90
+-core/tests/test_audit_regressions.py
+-core/tests/test_no_auth_stubs.py
+-gateway/tests/test_free_model_discovery.py
+-gateway/tests/test_adaptive_routing.py
+-gateway/tests/test_stream_first_token_timeout.py
+-gateway/tests/test_paid_avoid.py
++apps/core/tests/test_audit_regressions.py
++apps/core/tests/test_no_auth_stubs.py
++apps/gateway/tests/test_free_model_discovery.py
++apps/gateway/tests/test_adaptive_routing.py
++apps/gateway/tests/test_stream_first_token_timeout.py
++apps/gateway/tests/test_paid_avoid.py
+ tests/ci/test_plan_render_deploys.py
+ tests/ci/test_reconcile_deploy_ledger.py
+ tests/ci/test_resolve_execution_tier.py
+ tests/test_render_canary.py
+-core/tests/llm/test_advanced_model_router_regression.py
+-core/tests/api/test_health_check_redis.py
+-gateway/tests/test_model_cascades.py
+-gateway/tests/test_docker_gateway_chat.py
++apps/core/tests/llm/test_advanced_model_router_regression.py
++apps/core/tests/api/test_health_check_redis.py
++apps/gateway/tests/test_model_cascades.py
++apps/gateway/tests/test_docker_gateway_chat.py
+ tests/ci/test_nightly_vulnerability_scanner.py
+-gateway/tests/test_circuit_breaker_wiring.py
+-gateway/tests/test_provider_transport_and_limits.py
++apps/gateway/tests/test_circuit_breaker_wiring.py
++apps/gateway/tests/test_provider_transport_and_limits.py
+ tests/test_zero_cost_capacity_probe.py
+ tests/test_architecture_gap_guardian.py
+ tests/ci/test_run_all_guards_roster.py
+ tests/test_guard_inventory.py
+ tests/test_router_mount_idempotency.py
+-core/tests/tools/test_web_scraper_ssrf.py
++apps/core/tests/tools/test_web_scraper_ssrf.py
+ tests/test_no_core_browser_duplicate.py
+ tests/test_voice_intent_honesty.py
+ tests/test_recipe_schema_contract.py
+-core/tests/routes/test_browser_vault_sync.py
+-core/tests/routes/test_browser_automation_contract.py
+-core/tests/api/test_chat_upload_header_validation.py
+-gateway/tests/test_workspace_capability_honesty.py
++apps/core/tests/routes/test_browser_vault_sync.py
++apps/core/tests/routes/test_browser_automation_contract.py
++apps/core/tests/api/test_chat_upload_header_validation.py
++apps/gateway/tests/test_workspace_capability_honesty.py
+ tests/test_agent_tool_surface.py
+-gateway/tests/routes/test_agent_tools_proxy.py
++apps/gateway/tests/routes/test_agent_tools_proxy.py
+ tests/test_agent_chat_loop.py
+ tests/ci/test_lifecycle_ssot.py
+ tests/ci/test_enum_sweep_complete.py
+ tests/ci/test_anomaly_detector_names.py
+-core/tests/core/test_zero_cost_phase1_queue.py
++apps/core/tests/core/test_zero_cost_phase1_queue.py
+ tests/test_memory_graph.py
+ tests/test_studio_origin_migration.py
+ tests/ci/test_ai_memory_write_guard.py
+ tests/test_2fa_fail_closed.py
+-core/tests/middleware/test_chaos_injector.py
+-core/tests/core/test_cors_settings_compat.py
+-core/tests/core/test_api_keys_route_handlers.py
+-core/tests/core/test_token_budget.py
+-core/tests/services/test_memory_service_coverage_paths.py
+-core/tests/services/test_memory_service_public_api_paths.py
+-core/tests/agents/test_disaster_recovery_durability.py
+-core/tests/agents/test_disaster_recovery_regression.py
+-core/tests/database/test_storage_client_transfer.py
+-core/tests/agents/test_disaster_recovery_consumers.py
+-core/tests/api/test_login_chat_admin_flow.py
+-core/tests/api/test_stripe_webhook_contract.py
+-core/tests/api/test_sslcommerz_webhook_contract.py
++apps/core/tests/middleware/test_chaos_injector.py
++apps/core/tests/core/test_cors_settings_compat.py
++apps/core/tests/core/test_api_keys_route_handlers.py
++apps/core/tests/core/test_token_budget.py
++apps/core/tests/services/test_memory_service_coverage_paths.py
++apps/core/tests/services/test_memory_service_public_api_paths.py
++apps/core/tests/agents/test_disaster_recovery_durability.py
++apps/core/tests/agents/test_disaster_recovery_regression.py
++apps/core/tests/database/test_storage_client_transfer.py
++apps/core/tests/agents/test_disaster_recovery_consumers.py
++apps/core/tests/api/test_login_chat_admin_flow.py
++apps/core/tests/api/test_stripe_webhook_contract.py
++apps/core/tests/api/test_sslcommerz_webhook_contract.py
+ tests/test_dependency_health_checker.py
+ tests/test_similarity_intelligence.py
+ tests/ci/test_public_mirror_route_parity.py
+ tests/ci/test_security_scanner_inventory.py
+ tests/ci/test_nightly_audit_wiring.py
+-browser/tests/test_scraper_root_route.py
+-core/tests/brain/test_brain_golden_eval.py
+-core/tests/brain/test_brain_goal_evaluation.py
+-gateway/tests/test_brain_adapter.py
++apps/browser/tests/test_scraper_root_route.py
++apps/core/tests/brain/test_brain_golden_eval.py
++apps/core/tests/brain/test_brain_goal_evaluation.py
++apps/gateway/tests/test_brain_adapter.py
+ infrastructure/tiny-brain-distill/tests/test_trace_dataset.py
+diff --git a/config/service_registry.yaml b/config/service_registry.yaml
+index cbcbed2..31b477d 100644
+--- a/config/service_registry.yaml
++++ b/config/service_registry.yaml
+@@ -4,7 +4,7 @@
+ # Consolidates service identities, entrypoints, ports, health contracts,
+ # canonical service ID / API key environment variables, legacy aliases, and
+ # deploy watch-paths across `render.yaml`, `scripts/ci/plan_render_deploys.py`,
+-# `core/config/service_topology.yaml`, and `infrastructure/mcp-control-plane`.
++# `apps/core/config/service_topology.yaml`, and `infrastructure/mcp-control-plane`.
+ #
+ # Invariants:
+ #   1. Canonical service ID env vars strictly use `RENDER_*_SERVICE_ID`.
+@@ -15,11 +15,11 @@
+ #   1. API (`ACTIVE_API_BACKEND`):
+ #      - Slot A: `api` (`supremeai-api`, `RENDER_API_KEY_5`)
+ #      - Slot B: `core` (`supremeai-primary-node`, `RENDER_API_KEY_1`)
+-#      - Shared contract: `gateway/Dockerfile` (`/healthz`, `/readyz`)
++#      - Shared contract: `apps/gateway/Dockerfile` (`/healthz`, `/readyz`)
+ #   2. Worker (`ACTIVE_WORKER_BACKEND`):
+ #      - Slot A: `worker` (`supremeai-worker-node`, `RENDER_API_KEY_2`)
+ #      - Slot B: `scraper` (`supremeai-scraper-node`, `RENDER_API_KEY_3`)
+-#      - Shared contract: `core/Dockerfile` + `uvicorn worker:app` (`/health`)
++#      - Shared contract: `apps/core/Dockerfile` + `uvicorn worker:app` (`/health`)
+ #   3. MCP (`ACTIVE_MCP_BACKEND`):
+ #      - Slot A: `mcp` (`supremeai-mcp-tower-live`, `RENDER_API_KEY_PAYKARI`)
+ #      - Slot B: `supremeai-mcp-tower` (`RENDER_API_KEY_4`, `RENDER_MCP_BACKUP_URL`)
+@@ -58,7 +58,7 @@ services:
+     memory_budget_mb: 512
+     estimated_ram_mb: 65
+     deploy_key: api
+-    dockerfile: gateway/Dockerfile
++    dockerfile: apps/gateway/Dockerfile
+     docker_context: .
+     entrypoint: "uvicorn gateway.service.app:app --host 0.0.0.0 --port ${PORT:-8787}"
+     local_port: 8787
+@@ -78,13 +78,13 @@ services:
+       - SUPREMEAI_API_URL
+       - SUPREMEAI_GATEWAY_URL
+     watch_paths:
+-      - "gateway/**"
++      - "apps/gateway/**"
+       - "render.yaml"
+       - "scripts/runtime/infisical_bootstrap.py"
+     exclude_paths:
+       - "scripts/lib/render_client.py"
+-      # বাংলা মন্তব্য (#1502 part 3): root .dockerignore gateway/tests/ বাদ দেয় — image-এ নেই।
+-      - "gateway/tests/**"
++      # বাংলা মন্তব্য (#1502 part 3): root .dockerignore apps/gateway/tests/ বাদ দেয় — image-এ নেই।
++      - "apps/gateway/tests/**"
+ 
+   scraper:
+     render_name: supremeai-browser
+@@ -97,8 +97,8 @@ services:
+     memory_budget_mb: 512
+     estimated_ram_mb: 35
+     deploy_key: scraper
+-    dockerfile: browser/Dockerfile
+-    docker_context: browser
++    dockerfile: apps/browser/Dockerfile
++    docker_context: apps/browser
+     entrypoint: "uvicorn main:app --host 0.0.0.0 --port ${PORT:-8080}"
+     local_port: 8788
+     container_port: 8080
+@@ -120,12 +120,12 @@ services:
+     # *.py কপি করে; সাব-ফোল্ডার (tests/, scripts/, ghost_tower/ …), LICENSE,
+     # pyproject.toml image-এ যায় না। fnmatch-এ `*` স্ল্যাশও মেলায়, তাই `browser/*/**` বাদ।
+     watch_paths:
+-      - "browser/Dockerfile"
+-      - "browser/requirements.txt"
+-      - "browser/*.py"
++      - "apps/browser/Dockerfile"
++      - "apps/browser/requirements.txt"
++      - "apps/browser/*.py"
+       - "render.yaml"
+     exclude_paths:
+-      - "browser/*/**"
++      - "apps/browser/*/**"
+ 
+   mcp:
+     # বাংলা মন্তব্য (#1502): Render native node; rootDir-এর বাইরেও build/start assets নেয়।
+@@ -176,8 +176,8 @@ services:
+     memory_budget_mb: 512
+     estimated_ram_mb: 140
+     deploy_key: core
+-    dockerfile: core/Dockerfile
+-    docker_context: core
++    dockerfile: apps/core/Dockerfile
++    docker_context: apps/core
+     entrypoint: "python main.py"
+     local_port: 8000
+     container_port: 8080
+@@ -199,13 +199,13 @@ services:
+       - USER_BACKEND_URL
+     # বাংলা মন্তব্য (#1502): image-এর context ছাড়া source change rebuild নয়।
+     watch_paths:
+-      - "core/**"
++      - "apps/core/**"
+       - "render.yaml"
+-    # বাংলা মন্তব্য (#1502 part 3): core/tests/** image-এ কপি হলেও runtime কখনো
++    # বাংলা মন্তব্য (#1502 part 3): apps/core/tests/** image-এ কপি হলেও runtime কখনো
+     # পড়ে/চালায় না (Dockerfile-এ test step নেই; ci-runner suspended) — শুধু test
+-    # বদলালে core/worker rebuild নয়। mesh parity একই exclude মানে।
++    # বদলালে apps/core/worker rebuild নয়। mesh parity একই exclude মানে।
+     exclude_paths:
+-      - "core/tests/**"
++      - "apps/core/tests/**"
+ 
+   worker:
+     render_name: supremeai-worker
+@@ -215,9 +215,9 @@ services:
+     memory_budget_mb: 512
+     estimated_ram_mb: 80
+     deploy_key: worker
+-    # বাংলা মন্তব্য (#1502): live worker-ও core/Dockerfile/context ব্যবহার করে।
+-    dockerfile: core/Dockerfile
+-    docker_context: core
++    # বাংলা মন্তব্য (#1502): live worker-ও apps/core/Dockerfile/context ব্যবহার করে।
++    dockerfile: apps/core/Dockerfile
++    docker_context: apps/core
+     entrypoint: "uvicorn worker:app --host 0.0.0.0 --port 8080"
+     local_port: 8080
+     container_port: 8080
+@@ -232,13 +232,13 @@ services:
+     url_aliases: []
+     # বাংলা মন্তব্য (#1502): image-এর context ছাড়া source change rebuild নয়।
+     watch_paths:
+-      - "core/**"
++      - "apps/core/**"
+       - "render.yaml"
+-    # বাংলা মন্তব্য (#1502 part 3): core/tests/** image-এ কপি হলেও runtime কখনো
++    # বাংলা মন্তব্য (#1502 part 3): apps/core/tests/** image-এ কপি হলেও runtime কখনো
+     # পড়ে/চালায় না (Dockerfile-এ test step নেই; ci-runner suspended) — শুধু test
+-    # বদলালে core/worker rebuild নয়। mesh parity একই exclude মানে।
++    # বদলালে apps/core/worker rebuild নয়। mesh parity একই exclude মানে।
+     exclude_paths:
+-      - "core/tests/**"
++      - "apps/core/tests/**"
+ 
+   brain:
+     render_name: supremeai-brain
+@@ -249,8 +249,8 @@ services:
+     memory_budget_mb: 512
+     estimated_ram_mb: 95
+     deploy_key: brain
+-    dockerfile: core/services/brain/Dockerfile
+-    docker_context: core/services/brain
++    dockerfile: apps/core/services/brain/Dockerfile
++    docker_context: apps/core/services/brain
+     entrypoint: "python core/services/brain/main.py"
+     local_port: 8080
+     container_port: 8080
+@@ -266,7 +266,7 @@ services:
+     url_aliases: []
+     # বাংলা মন্তব্য (#1502): image-এর context ছাড়া source change rebuild নয়।
+     watch_paths:
+-      - "core/services/brain/**"
++      - "apps/core/services/brain/**"
+       - "render.yaml"
+ 
+   cloudflare:
+diff --git a/docs/ownership-table.md b/docs/ownership-table.md
+index 399e7cc..1ac540a 100644
+--- a/docs/ownership-table.md
++++ b/docs/ownership-table.md
+@@ -81,62 +81,62 @@ Each subsection: owner (decision surface) · jurisdiction · low-level I/O · al
+ callers (production import scan; tests excluded). The suite asserts this mapping
+ **matches imports** both ways (no unlisted importer, owner really imports its ledger).
+ 
+-### `core/models/pending_tasks.py` — queued worker-job approvals
++### `apps/core/models/pending_tasks.py` — queued worker-job approvals
+ 
+-- **Owner (decision surface):** `core/api/routes/approval_manager.py`
++- **Owner (decision surface):** `apps/core/api/routes/approval_manager.py`
+ - **Jurisdiction:** queued jobs (CODE_PUSH / VPN_SWITCH / …), 24h approval TTL,
+   compare-and-set transitions, tenant binding (AUD-4 hardening in the module).
+ - **Low-level I/O:** self-contained SQLite inside the module (no separate store).
+ - **Allowed callers:**
+-  - `core/api/routes/approval_manager.py`
+-  - `core/api/routes/admin_dashboard/endpoints_command.py`
+-  - `core/circles/centers/admin_center.py`
+-  - `core/services/hitl/engine.py`
++  - `apps/core/api/routes/approval_manager.py`
++  - `apps/core/api/routes/admin_dashboard/endpoints_command.py`
++  - `apps/core/circles/centers/admin_center.py`
++  - `apps/core/services/hitl/engine.py`
+ 
+-### `core/adaptive_engine/_store.py` — ecosystem storage helper
++### `apps/core/adaptive_engine/_store.py` — ecosystem storage helper
+ 
+-- **Owner (decision surface for approvals):** `core/adaptive_engine/approval_workflow.py`
++- **Owner (decision surface for approvals):** `apps/core/adaptive_engine/approval_workflow.py`
+ - **Jurisdiction:** approval *decisions* inside adaptive_engine live in
+   `approval_workflow.py`; `_store.py` itself is storage only (WAL SQLite helper,
+   auto-create, column migration) — **not** a decision surface.
+-- **Low-level I/O:** `core/adaptive_engine/_store.py`
++- **Low-level I/O:** `apps/core/adaptive_engine/_store.py`
+ - **Allowed callers:**
+-  - `core/adaptive_engine/_store.py`
+-  - `core/adaptive_engine/approval_workflow.py`
+-  - `core/adaptive_engine/capability_registry.py`
+-  - `core/adaptive_engine/deployment_tracker.py`
+-  - `core/adaptive_engine/governance.py`
+-  - `core/adaptive_engine/health_model.py`
+-  - `core/adaptive_engine/learning_loop.py`
+-  - `core/adaptive_engine/resource_registry.py`
+-  - `core/adaptive_engine/source_governance.py`
+-  - `core/adaptive_engine/task_engine.py`
+-  - `core/connection_registry.py`
+-  - `core/ecosystem/standalone_admin.py`
+-  - `core/ecosystem/standalone_deps.py`
+-  - `core/ecosystem/standalone_public.py`
+-  - `core/ecosystem/standalone_app.py`
+-  - `core/ecosystem/users.py`
+-
+-### `core/services/hitl/hitl_ledger.py` (package `core/services/hitl/`) — HITL approvals
+-
+-- **Owner (decision surface):** `core/services/hitl/engine.py`
++  - `apps/core/adaptive_engine/_store.py`
++  - `apps/core/adaptive_engine/approval_workflow.py`
++  - `apps/core/adaptive_engine/capability_registry.py`
++  - `apps/core/adaptive_engine/deployment_tracker.py`
++  - `apps/core/adaptive_engine/governance.py`
++  - `apps/core/adaptive_engine/health_model.py`
++  - `apps/core/adaptive_engine/learning_loop.py`
++  - `apps/core/adaptive_engine/resource_registry.py`
++  - `apps/core/adaptive_engine/source_governance.py`
++  - `apps/core/adaptive_engine/task_engine.py`
++  - `apps/core/connection_registry.py`
++  - `apps/core/ecosystem/standalone_admin.py`
++  - `apps/core/ecosystem/standalone_deps.py`
++  - `apps/core/ecosystem/standalone_public.py`
++  - `apps/core/ecosystem/standalone_app.py`
++  - `apps/core/ecosystem/users.py`
++
++### `apps/core/services/hitl/hitl_ledger.py` (package `apps/core/services/hitl/`) — HITL approvals
++
++- **Owner (decision surface):** `apps/core/services/hitl/engine.py`
+ - **Jurisdiction:** human-in-the-loop approvals; audit trail is an append-only
+   hash-chain ledger (Supabase → Firestore fallback).
+-- **Low-level I/O:** `core/services/hitl/hitl_ledger.py`
+-  (via `core/security/cryptographic_ledger.py`).
++- **Low-level I/O:** `apps/core/services/hitl/hitl_ledger.py`
++  (via `apps/core/security/cryptographic_ledger.py`).
+ - **Allowed callers:**
+-  - `core/services/hitl/engine.py`
+-  - `core/services/hitl/dispatch.py`
+-  - `core/services/hitl/resume_token.py`
+-  - `core/services/hitl/hitl_ledger.py`
+-  - `core/api/routes/hitl_admin.py`
+-  - `core/self_evolution/auto_skill_creator.py`
+-  - `core/services/contacts/hitl_bridge.py`
++  - `apps/core/services/hitl/engine.py`
++  - `apps/core/services/hitl/dispatch.py`
++  - `apps/core/services/hitl/resume_token.py`
++  - `apps/core/services/hitl/hitl_ledger.py`
++  - `apps/core/api/routes/hitl_admin.py`
++  - `apps/core/self_evolution/auto_skill_creator.py`
++  - `apps/core/services/contacts/hitl_bridge.py`
+ 
+ ## 4. Python version
+ 
+-- **Canonical:** `core/Dockerfile` (`FROM python:3.12-slim`).
++- **Canonical:** `apps/core/Dockerfile` (`FROM python:3.12-slim`).
+ - **CI single source:** `.python-version` (the only place a CI python version is
+   written since C2 #2076).
+ - **Owner (enforcement):** `scripts/ci/runtime_version_guard.py`
+diff --git a/infrastructure/tiny-brain-distill/evaluate_adapter.py b/infrastructure/tiny-brain-distill/evaluate_adapter.py
+index 0b75eb5..5aa22b7 100644
+--- a/infrastructure/tiny-brain-distill/evaluate_adapter.py
++++ b/infrastructure/tiny-brain-distill/evaluate_adapter.py
+@@ -39,7 +39,7 @@ from train_lora import DEFAULT_MODEL, check_dataset_integrity
+ REPO_ROOT = HERE.parents[1]
+ DEFAULT_DATASET = HERE / "problem_solving_sft.jsonl"
+ DEFAULT_MANIFEST = HERE / "split_manifest.json"
+-DEFAULT_GOLDEN = REPO_ROOT / "core" / "services" / "brain" / "golden_eval.py"
++DEFAULT_GOLDEN = REPO_ROOT / "apps" / "core" / "services" / "brain" / "golden_eval.py"
+ DEFAULT_GOLDEN_DATASET = REPO_ROOT / "config" / "brain_golden_evals.jsonl"
+ DEFAULT_OUT = HERE / "eval_report.json"
+ 
+diff --git a/render.yaml b/render.yaml
+index d9d5d58..6f27ae9 100644
+--- a/render.yaml
++++ b/render.yaml
+@@ -7,7 +7,7 @@ services:
+     # GitHub Actions owns selective deployment. Keeping Render native
+     # autoDeploy enabled would rebuild this service on every main commit.
+     autoDeploy: false
+-    dockerfilePath: gateway/Dockerfile
++    dockerfilePath: apps/gateway/Dockerfile
+     dockerContext: .
+     # বাংলা মন্তব্য (#1045, prod-audit P1-7 সংশোধন): Render health check এখন /healthz ব্যবহার করে।
+     # /readyz chat-route readiness-এর ওপর নির্ভরশীল (chat_ready=false হলে 503) — LLM key/route
+@@ -80,8 +80,8 @@ services:
+     # GitHub Actions owns selective deployment. Keeping Render native
+     # autoDeploy enabled would rebuild this service on every main commit.
+     autoDeploy: false
+-    dockerfilePath: browser/Dockerfile
+-    dockerContext: browser
++    dockerfilePath: apps/browser/Dockerfile
++    dockerContext: apps/browser
+     healthCheckPath: /health
+     envVars:
+       - key: GEMINI_PROFILE_DIR
+diff --git a/scripts/ci/_repo_bootstrap.py b/scripts/ci/_repo_bootstrap.py
+index 1a93918..755e83c 100644
+--- a/scripts/ci/_repo_bootstrap.py
++++ b/scripts/ci/_repo_bootstrap.py
+@@ -20,3 +20,8 @@ if not _sys.path or _sys.path[0] != _REPO_ROOT:
+     while _REPO_ROOT in _sys.path:
+         _sys.path.remove(_REPO_ROOT)
+     _sys.path.insert(0, _REPO_ROOT)
++# batch2: core/gateway/browser now live under apps/ — keep them importable as
++# top-level packages (core, gateway, browser) for standalone script runs.
++_APPS_ROOT = _os.path.join(_REPO_ROOT, "apps")
++if _APPS_ROOT not in _sys.path:
++    _sys.path.insert(1, _APPS_ROOT)
+diff --git a/scripts/ci/config_classification_locator.py b/scripts/ci/config_classification_locator.py
+index 0f79c4b..35179da 100755
+--- a/scripts/ci/config_classification_locator.py
++++ b/scripts/ci/config_classification_locator.py
+@@ -25,6 +25,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
+ # #2199: the config family moved into core/configuration/; the old core/ root is
+ # kept so a checkout older than that move still resolves instead of exploding.
+ CANDIDATES = (
++    # Wave 2 (#2567): core/ এখন apps/core/ — নতুন লেআউট আগে, legacy পরে।
++    REPO_ROOT / "apps" / "core" / "configuration",
++    REPO_ROOT / "apps" / "core",
+     REPO_ROOT / "core" / "configuration",
+     REPO_ROOT / "core",
+     REPO_ROOT / "backend" / "core",
+@@ -44,7 +47,13 @@ def config_dir(root: Path | None = None) -> Path:
+     """
+     base = Path(root) if root is not None else REPO_ROOT
+     candidates = (
+-        (base / "core" / "configuration", base / "core", base / "backend" / "core")
++        (
++            base / "apps" / "core" / "configuration",
++            base / "apps" / "core",
++            base / "core" / "configuration",
++            base / "core",
++            base / "backend" / "core",
++        )
+         if root is not None
+         else CANDIDATES
+     )
+diff --git a/scripts/ci/plan_render_deploys.py b/scripts/ci/plan_render_deploys.py
+index 6fee6d6..a4df6f9 100644
+--- a/scripts/ci/plan_render_deploys.py
++++ b/scripts/ci/plan_render_deploys.py
+@@ -19,11 +19,11 @@ REGISTRY = Path(__file__).resolve().parents[2] / "config" / "service_registry.ya
+ # registry metadata alone are not runtime source changes.
+ # Topology SSOT files: any of these widens verification to all registered
+ # targets (system wiring atlas §5: render.yaml, config/service_registry.yaml,
+-# scripts/ci/plan_render_deploys.py, core/config/service_topology.yaml).
++# scripts/ci/plan_render_deploys.py, apps/core/config/service_topology.yaml).
+ TOPOLOGY_FILES = {
+     "render.yaml",
+     "config/service_registry.yaml",
+-    "core/config/service_topology.yaml",
++    "apps/core/config/service_topology.yaml",
+     "scripts/ci/plan_render_deploys.py",
+ }
+ 
+diff --git a/scripts/ci/runtime_version_guard.py b/scripts/ci/runtime_version_guard.py
+index d4755bf..369777e 100644
+--- a/scripts/ci/runtime_version_guard.py
++++ b/scripts/ci/runtime_version_guard.py
+@@ -33,8 +33,8 @@ from pathlib import Path
+ ROOT = Path(__file__).resolve().parents[2]
+ 
+ # প্রোডাকশন ইমেজই SSOT — CI-তে যা চলে তা যেন ঠিক যা ডিপ্লয় হয়।
+-DOCKERFILE = ROOT / "core" / "Dockerfile"
+-PYPROJECT = ROOT / "core" / "pyproject.toml"
++DOCKERFILE = ROOT / "apps" / "core" / "Dockerfile"
++PYPROJECT = ROOT / "apps" / "core" / "pyproject.toml"
+ # C2 (#2076): CI-পক্ষের একমাত্র ভার্সন-উৎস (workflows/composites এখান থেকে পড়ে)।
+ # canonical তবুও Dockerfile — উভয় জায়গার মিল এই গার্ডই ধরে।
+ PYTHON_VERSION_FILE = ROOT / ".python-version"
+diff --git a/scripts/ops/architecture_gap_baseline.json b/scripts/ops/architecture_gap_baseline.json
+index 58b868c..c09f591 100644
+--- a/scripts/ops/architecture_gap_baseline.json
++++ b/scripts/ops/architecture_gap_baseline.json
+@@ -22,7 +22,8 @@
+   "_count": 17,
+   "unreachable_modules": [
+     "scripts.ops.auto_doctor",
+-    "scripts.tower.work_queue_query_reference"
++    "scripts.tower.work_queue_query_reference",
++    "ops.ci.root_layout_guard"
+   ],
+   "_dangling_at_freeze": 0,
+   "known_dangling": [],
+@@ -244,7 +245,7 @@
+       ],
+       "owner": "core-api",
+       "size": 20,
+-      "reason": "route package __init__ imports every endpoint, endpoints do `from . import router` — mechanical; break with one extracted _router.py (Batch 5)"
++      "reason": "route package __init__ imports every endpoint, endpoints do `from . import router` \u2014 mechanical; break with one extracted _router.py (Batch 5)"
+     },
+     {
+       "members": [
+@@ -288,7 +289,7 @@
+       ],
+       "owner": "core-api",
+       "size": 14,
+-      "reason": "route package __init__ imports every endpoint, endpoints do `from . import router` — mechanical; break with one extracted _router.py (Batch 5)"
++      "reason": "route package __init__ imports every endpoint, endpoints do `from . import router` \u2014 mechanical; break with one extracted _router.py (Batch 5)"
+     },
+     {
+       "members": [
+@@ -324,7 +325,7 @@
+       ],
+       "owner": "ci-guards",
+       "size": 9,
+-      "reason": "CI guard self-test/import chain — each script imports the runner that imports the roster; low runtime risk, held only to stop new members"
++      "reason": "CI guard self-test/import chain \u2014 each script imports the runner that imports the roster; low runtime risk, held only to stop new members"
+     },
+     {
+       "members": [
+@@ -363,7 +364,7 @@
+       ],
+       "owner": "ci-guards",
+       "size": 5,
+-      "reason": "CI guard self-test/import chain — each script imports the runner that imports the roster; low runtime risk, held only to stop new members"
++      "reason": "CI guard self-test/import chain \u2014 each script imports the runner that imports the roster; low runtime risk, held only to stop new members"
+     },
+     {
+       "members": [
+@@ -375,7 +376,7 @@
+       ],
+       "owner": "ci-guards",
+       "size": 5,
+-      "reason": "CI guard self-test/import chain — each script imports the runner that imports the roster; low runtime risk, held only to stop new members"
++      "reason": "CI guard self-test/import chain \u2014 each script imports the runner that imports the roster; low runtime risk, held only to stop new members"
+     },
+     {
+       "members": [
+@@ -449,6 +450,6 @@
+   "_cycles_note": "Frozen SCC inventory (audit 2026-12-07, Batch 2). Detect with architecture_gap_guardian.find_cycles(); --check fails on any NEW component or on a known component that gained members. Shrink-only: when a cycle is broken, delete its entry here in the same PR (the guard does not auto-prune).",
+   "_cycles_measured": "16 components / 114 modules",
+   "_orphaned_by_retirement_1906": "Reachable only through scripts/agents/continuous_agent_loop.py (#1906), so unreachable AND untested once it and its 42 dedicated tests were retired. Entries for modules since deleted outright (#1911) are dropped rather than kept as phantom baseline rows.",
+-  "_entry_unreachable_modules_note": "frozen: scripts.tower.work_queue_query_reference = tests/test_s05_unified_queue.py-এর live import (topology-contract oracle) — #1915 ট্রায়াজে ইচ্ছাকৃতভাবে রাখা (DELETE-রায় implementation-প্রমাণে উল্টে গেছে)। বাকি ২১-এর রায় বাস্তবায়িত: ১৩ হার্ড-কাট (২০২৬-12-09), ৫ বাঁতাই-লাইভ (incident_fingerprint→create_issue/issue_fingerprint ডেডাপ; role_registry→instruction_builder posture; advisory_fast_preflight + render_build_budget_guard→ops-maintenance nightly; validate_schemas→run_all_guards roster), ৩ Keep-CLI manual_tools.yml-এ নিবন্ধিত (push_as_agent, lint_plans, federation_satellite_sync — শেষটি Delete-রায় থেকে উল্টানো: ৬টি live contract test ফাইল নির্ভর করে)। নতুন unreachable module যোগ হলে পুরনো কারণ-সহ নতুন commit-এ add করুন।",
++  "_entry_unreachable_modules_note": "frozen: scripts.tower.work_queue_query_reference = tests/test_s05_unified_queue.py-\u098f\u09b0 live import (topology-contract oracle) \u2014 #1915 \u099f\u09cd\u09b0\u09be\u09af\u09bc\u09be\u099c\u09c7 \u0987\u099a\u09cd\u099b\u09be\u0995\u09c3\u09a4\u09ad\u09be\u09ac\u09c7 \u09b0\u09be\u0996\u09be (DELETE-\u09b0\u09be\u09af\u09bc implementation-\u09aa\u09cd\u09b0\u09ae\u09be\u09a3\u09c7 \u0989\u09b2\u09cd\u099f\u09c7 \u0997\u09c7\u099b\u09c7)\u0964 \u09ac\u09be\u0995\u09bf \u09e8\u09e7-\u098f\u09b0 \u09b0\u09be\u09af\u09bc \u09ac\u09be\u09b8\u09cd\u09a4\u09ac\u09be\u09af\u09bc\u09bf\u09a4: \u09e7\u09e9 \u09b9\u09be\u09b0\u09cd\u09a1-\u0995\u09be\u099f (\u09e8\u09e6\u09e8\u09ec-12-09), \u09eb \u09ac\u09be\u0981\u09a4\u09be\u0987-\u09b2\u09be\u0987\u09ad (incident_fingerprint\u2192create_issue/issue_fingerprint \u09a1\u09c7\u09a1\u09be\u09aa; role_registry\u2192instruction_builder posture; advisory_fast_preflight + render_build_budget_guard\u2192ops-maintenance nightly; validate_schemas\u2192run_all_guards roster), \u09e9 Keep-CLI manual_tools.yml-\u098f \u09a8\u09bf\u09ac\u09a8\u09cd\u09a7\u09bf\u09a4 (push_as_agent, lint_plans, federation_satellite_sync \u2014 \u09b6\u09c7\u09b7\u099f\u09bf Delete-\u09b0\u09be\u09af\u09bc \u09a5\u09c7\u0995\u09c7 \u0989\u09b2\u09cd\u099f\u09be\u09a8\u09cb: \u09ec\u099f\u09bf live contract test \u09ab\u09be\u0987\u09b2 \u09a8\u09bf\u09b0\u09cd\u09ad\u09b0 \u0995\u09b0\u09c7)\u0964 \u09a8\u09a4\u09c1\u09a8 unreachable module \u09af\u09cb\u0997 \u09b9\u09b2\u09c7 \u09aa\u09c1\u09b0\u09a8\u09cb \u0995\u09be\u09b0\u09a3-\u09b8\u09b9 \u09a8\u09a4\u09c1\u09a8 commit-\u098f add \u0995\u09b0\u09c1\u09a8\u0964",
+   "_orphaned_by_pipeline_simplification": "2026-12-16 PR-queue simplification: pr-queue-events.yml / pr-queue-controller.yml retired (PR CI is now ci-pr.yml + native auto-merge), so scripts.ci.pr_ci_dispatch and scripts.ci.ci_failure_triage lost their only workflow callers. Kept (script-level tests remain in tests/ci/) rather than deleted; candidate for full retirement in a follow-up."
+-}
+\ No newline at end of file
++}
+diff --git a/tests/ci/test_anomaly_detector_names.py b/tests/ci/test_anomaly_detector_names.py
+index 741b58e..49e99fa 100644
+--- a/tests/ci/test_anomaly_detector_names.py
++++ b/tests/ci/test_anomaly_detector_names.py
+@@ -10,14 +10,14 @@ import pytest
+ ROOT = Path(__file__).resolve().parents[2]
+ 
+ EXPECTED = {
+-    "core/scripts/devops/bug_prophet.py": "BugProphetDetector",
+-    "core/self_evolution/adversarial_defense/defense_system.py": "AdversarialAnomalyDetector",
+-    "core/evolution/performance_monitor.py": "PerformanceAnomalyDetector",
+-    "core/agents/data_trend_anomaly_agent.py": "DataTrendAnomalyDetector",
+-    "core/agents/performance_guardian.py": "GuardianAnomalyDetector",
+-    "core/agents/sentinel_agent.py": "SentinelAnomalyDetector",
+-    "core/agents/devops/multicloud_quota_monitor.py": "QuotaAnomalyDetector",
+-    "core/security/intelligence/behavioral_analyzer.py": "BehavioralAnomalyDetector",
++    "apps/core/scripts/devops/bug_prophet.py": "BugProphetDetector",
++    "apps/core/self_evolution/adversarial_defense/defense_system.py": "AdversarialAnomalyDetector",
++    "apps/core/evolution/performance_monitor.py": "PerformanceAnomalyDetector",
++    "apps/core/agents/data_trend_anomaly_agent.py": "DataTrendAnomalyDetector",
++    "apps/core/agents/performance_guardian.py": "GuardianAnomalyDetector",
++    "apps/core/agents/sentinel_agent.py": "SentinelAnomalyDetector",
++    "apps/core/agents/devops/multicloud_quota_monitor.py": "QuotaAnomalyDetector",
++    "apps/core/security/intelligence/behavioral_analyzer.py": "BehavioralAnomalyDetector",
+ }
+ 
+ SKIP_PARTS = {"__pycache__", ".git", "node_modules", "dist", "build", "target",
+@@ -64,11 +64,11 @@ def test_the_eight_names_are_distinct():
+ def test_each_detector_kept_its_own_methods():
+     """The rename must not have merged or dropped behaviour."""
+     signatures = {
+-        "core/scripts/devops/bug_prophet.py": "process_event",
+-        "core/self_evolution/adversarial_defense/defense_system.py": "detect_anomaly",
+-        "core/evolution/performance_monitor.py": "detect",
+-        "core/security/intelligence/behavioral_analyzer.py": "detect_ip_churn",
+-        "core/agents/devops/multicloud_quota_monitor.py": "add_value",
++        "apps/core/scripts/devops/bug_prophet.py": "process_event",
++        "apps/core/self_evolution/adversarial_defense/defense_system.py": "detect_anomaly",
++        "apps/core/evolution/performance_monitor.py": "detect",
++        "apps/core/security/intelligence/behavioral_analyzer.py": "detect_ip_churn",
++        "apps/core/agents/devops/multicloud_quota_monitor.py": "add_value",
+     }
+     for rel, method in signatures.items():
+         src = (ROOT / rel).read_text(encoding="utf-8")
+@@ -78,7 +78,7 @@ def test_each_detector_kept_its_own_methods():
+ @pytest.mark.tier1
+ def test_insight_mage_reexports_the_renamed_detector():
+     """বাংলা মন্তব্য: bridge ডেটা-ট্রেন্ড detector-এর নিজস্ব নাম re-export করে।"""
+-    src = (ROOT / "core/agents/insight_mage.py").read_text(encoding="utf-8")
++    src = (ROOT / "apps/core/agents/insight_mage.py").read_text(encoding="utf-8")
+     assert "DataTrendAnomalyDetector" in src
+     assert "AnomalyDetector" not in src.replace("DataTrendAnomalyDetector", "")
+ 
+@@ -87,9 +87,9 @@ def test_insight_mage_reexports_the_renamed_detector():
+ def test_the_tests_that_imported_the_old_name_still_resolve():
+     """Three test modules imported `AnomalyDetector` by name; they now alias the
+     renamed class, so the assertions inside them are unchanged."""
+-    for rel in ["core/tests/agents/test_agents_unified.py",
+-                "core/tests/services/test_phase3_evolution.py",
+-                "core/tests/agents/test_agents_insight_mage.py"]:
++    for rel in ["apps/core/tests/agents/test_agents_unified.py",
++                "apps/core/tests/services/test_phase3_evolution.py",
++                "apps/core/tests/agents/test_agents_insight_mage.py"]:
+         src = (ROOT / rel).read_text(encoding="utf-8")
+         assert "as AnomalyDetector" in src, f"{rel} no longer aliases the rename"
+ 
+@@ -111,7 +111,7 @@ def test_insight_mage_exports_its_actual_data_trend_detector(namespace):
+ @pytest.mark.tier1
+ def test_adversarial_detector_keeps_sanitizer_and_anomaly_renames():
+     # বাংলা মন্তব্য: conflict resolve-এ main-এর sanitizer fix বা PR-এর rename হারাবে না।
+-    tree = ast.parse((ROOT / "core/self_evolution/adversarial_defense/defense_system.py").read_text())
++    tree = ast.parse((ROOT / "apps/core/self_evolution/adversarial_defense/defense_system.py").read_text())
+     classes = {node.name: node for node in tree.body if isinstance(node, ast.ClassDef)}
+     assert "AdversarialInputSanitizer" in classes
+     assert "AdversarialAnomalyDetector" in classes
+diff --git a/tests/ci/test_deploy_selfheal_wiring.py b/tests/ci/test_deploy_selfheal_wiring.py
+index 0b7f2f8..ff93eca 100644
+--- a/tests/ci/test_deploy_selfheal_wiring.py
++++ b/tests/ci/test_deploy_selfheal_wiring.py
+@@ -21,7 +21,7 @@ DEPLOY = ROOT / ".github" / "workflows" / "_cd-deploy.yml"
+ # বাংলা: rollback lane এখন reusable `_cd-rollback.yml` (`unified-pipeline.yml` → `cd-rollback` দিয়ে কল হয়)।
+ ROLLBACK = ROOT / ".github" / "workflows" / "_cd-rollback.yml"
+ # #2199: health routes moved to core/api/routes/ with the other route modules
+-HEALTH = ROOT / "core" / "api" / "routes" / "health_routes.py"
++HEALTH = ROOT / "apps" / "core" / "api" / "routes" / "health_routes.py"
+ 
+ 
+ def _load(path: Path) -> dict:
+diff --git a/tests/ci/test_enum_sweep_complete.py b/tests/ci/test_enum_sweep_complete.py
+index a2f24a7..b8d9d1e 100644
+--- a/tests/ci/test_enum_sweep_complete.py
++++ b/tests/ci/test_enum_sweep_complete.py
+@@ -104,10 +104,10 @@ def test_policy_scope_keeps_the_what_axis():
+ 
+ @pytest.mark.tier1
+ @pytest.mark.parametrize("rel,name", [
+-    ("core/models/meta_ai.py", "MetricName"),
+-    ("core/models/execution_policy.py", "PolicyApplicability"),
+-    ("core/adaptive_engine/approval_workflow.py", "ApprovalProposalState"),
+-    ("core/evolution/change_proposal.py", "ChangeProposalState"),
++    ("apps/core/models/meta_ai.py", "MetricName"),
++    ("apps/core/models/execution_policy.py", "PolicyApplicability"),
++    ("apps/core/adaptive_engine/approval_workflow.py", "ApprovalProposalState"),
++    ("apps/core/evolution/change_proposal.py", "ChangeProposalState"),
+ ])
+ def test_renamed_concepts_declare_their_new_name(rel, name):
+     assert _declares(rel, name), f"{name} missing from {rel}"
+@@ -115,18 +115,18 @@ def test_renamed_concepts_declare_their_new_name(rel, name):
+ 
+ @pytest.mark.tier1
+ def test_metric_name_kept_its_metric_names():
+-    assert "response_time_ms" in _src("core/models/meta_ai.py")
++    assert "response_time_ms" in _src("apps/core/models/meta_ai.py")
+ 
+ 
+ @pytest.mark.tier1
+ def test_approval_proposal_state_kept_its_uppercase_values():
+-    src = _src("core/adaptive_engine/approval_workflow.py")
++    src = _src("apps/core/adaptive_engine/approval_workflow.py")
+     assert 'PENDING = "PENDING"' in src and 'DEFERRED = "DEFERRED"' in src
+ 
+ 
+ @pytest.mark.tier1
+ def test_change_proposal_state_kept_its_lifecycle():
+-    src = _src("core/evolution/change_proposal.py")
++    src = _src("apps/core/evolution/change_proposal.py")
+     for state in ("drafted", "validated", "canary_active", "promoted"):
+         assert state in src, state
+ 
+@@ -136,7 +136,7 @@ def test_the_two_task_type_domains_import_rather_than_redeclare():
+     """QueuedTaskType and CiTaskType already live in canonical_status; the
+     modules that used to own a `TaskType` now import them. (CiTaskType's
+     former owner, scripts/ci/task_dashboard.py, was deleted as dead code.)"""
+-    for rel, name in [("core/models/pending_tasks.py", "QueuedTaskType")]:
++    for rel, name in [("apps/core/models/pending_tasks.py", "QueuedTaskType")]:
+         assert not _declares(rel, name), f"{rel} redeclares {name}"
+         assert f"from core.contracts.canonical_status import {name}" in _src(rel)
+         assert not _declares(rel, "TaskType")
+@@ -201,9 +201,9 @@ def test_scanner_security_members_survive_canonicalization():
+ 
+ @pytest.mark.tier1
+ @pytest.mark.parametrize("rel", [
+-    "core/self_evolution/performance_oracle.py",
+-    "core/api/routes/evolution.py",
+-    "core/api/routes/agent_breeding.py",
++    "apps/core/self_evolution/performance_oracle.py",
++    "apps/core/api/routes/evolution.py",
++    "apps/core/api/routes/agent_breeding.py",
+ ])
+ def test_meta_ai_metric_name_consumers_resolve(rel):
+     # বাংলা মন্তব্য: enum rename হলে lazy route import-ও বাদ দেওয়া যাবে না।
+diff --git a/tests/ci/test_heavy_battery_shards.py b/tests/ci/test_heavy_battery_shards.py
+index 1212581..ce36ac6 100644
+--- a/tests/ci/test_heavy_battery_shards.py
++++ b/tests/ci/test_heavy_battery_shards.py
+@@ -43,7 +43,7 @@ def test_every_step_runs_on_exactly_the_intended_shard():
+         assert "matrix.shard == 'guards'" in cond and "battery" not in cond, name
+     # বাংলা: setup/install দুই shard-এই লাগে (ratchet/fuzz core import করে) — কোনো shard-শর্ত নয়
+     install = steps["Install dependencies"]
+-    assert "if" not in install and "-r core/requirements.lock" in install["run"]
++    assert "if" not in install and "-r apps/core/requirements.lock" in install["run"]
+     unscoped = [n for n, s in steps.items() if "matrix.shard" not in str(s.get("if", ""))]
+     # বাংলা (#2080 Phase 3): shard-নিরপেক্ষ ধাপ = dependency ইনস্টল + বুটস্ট্র্যাপ।
+     # আগে এখানে **সরাসরি** `actions/setup-python@` খোঁজা হতো, কিন্তু preflight এখন
+diff --git a/tests/ci/test_lifecycle_ssot.py b/tests/ci/test_lifecycle_ssot.py
+index f374a76..f246de8 100644
+--- a/tests/ci/test_lifecycle_ssot.py
++++ b/tests/ci/test_lifecycle_ssot.py
+@@ -49,7 +49,7 @@ def _only_declaration(name: str) -> list[str]:
+ @pytest.mark.tier1
+ @pytest.mark.parametrize("name", ["TaskStatus", "TaskState", "DeploymentStatus"])
+ def test_each_lifecycle_enum_has_exactly_one_declaration(name):
+-    assert _only_declaration(name) == ["core/contracts/canonical.py"]
++    assert _only_declaration(name) == ["apps/core/contracts/canonical.py"]
+ 
+ 
+ # ── TaskStatus: union of the two execution vocabularies ─────────────────────
+@@ -90,8 +90,8 @@ def test_task_state_keeps_the_lowercase_contract_and_dashboard_vocabularies():
+ 
+ @pytest.mark.tier1
+ @pytest.mark.parametrize("rel,name", [
+-    ("core/adaptive_engine/task_engine.py", "TaskEngineState"),
+-    ("core/external_agents/contracts/task_contract.py", "AgentTaskState"),
++    ("apps/core/adaptive_engine/task_engine.py", "TaskEngineState"),
++    ("apps/core/external_agents/contracts/task_contract.py", "AgentTaskState"),
+ ])
+ def test_the_rich_machines_are_renamed_not_flattened(rel, name):
+     """A 14-state engine must not be squeezed into a 5-state vocabulary."""
+@@ -101,7 +101,7 @@ def test_the_rich_machines_are_renamed_not_flattened(rel, name):
+ 
+ @pytest.mark.tier1
+ def test_the_engine_machine_kept_all_fourteen_states():
+-    src = _src("core/adaptive_engine/task_engine.py")
++    src = _src("apps/core/adaptive_engine/task_engine.py")
+     for state in ("RECEIVED", "UNDERSTANDING", "CAPABILITY_CHECK", "RESOURCE_CHECK",
+                   "PREPARING", "REPAIRING", "DELIVERING", "ESCALATED"):
+         assert state in src, state
+@@ -109,7 +109,7 @@ def test_the_engine_machine_kept_all_fourteen_states():
+ 
+ @pytest.mark.tier1
+ def test_the_agent_contract_machine_kept_its_uppercase_values():
+-    src = _src("core/external_agents/contracts/task_contract.py")
++    src = _src("apps/core/external_agents/contracts/task_contract.py")
+     assert "WAITING_FOR_CHANNEL" in src and "CHECKPOINT" in src
+ 
+ 
+@@ -145,13 +145,13 @@ def test_is_settled_is_fail_closed():
+ 
+ @pytest.mark.tier1
+ @pytest.mark.parametrize("rel,name", [
+-    ("core/task_contract.py", "TaskStatus"),
+-    ("core/task_contract.py", "TaskState"),
++    ("apps/core/task_contract.py", "TaskStatus"),
++    ("apps/core/task_contract.py", "TaskState"),
+     # P2 split: the queue phase (and its canonical import) moved to zero_cost_queue.py;
+     # the old module re-exports it (identity pinned in test_zero_cost_split_facade.py).
+-    ("core/zero_cost_architecture/zero_cost_queue.py", "TaskStatus"),
+-    ("core/adaptive_engine/deployment_tracker.py", "DeploymentStatus"),
+-    ("core/deployment/production_deploy.py", "DeploymentStatus"),
++    ("apps/core/zero_cost_architecture/zero_cost_queue.py", "TaskStatus"),
++    ("apps/core/adaptive_engine/deployment_tracker.py", "DeploymentStatus"),
++    ("apps/core/deployment/production_deploy.py", "DeploymentStatus"),
+ ])
+ def test_migrated_sites_reexport(rel, name):
+     assert not _declares(rel, name), f"{rel} declares {name} again"
+@@ -162,7 +162,7 @@ def test_migrated_sites_reexport(rel, name):
+ def test_the_approval_workflow_kept_its_own_uppercase_contract():
+     """`pending_tasks` is an APPROVAL workflow, not execution status, and its
+     UPPERCASE values are part of its contract."""
+-    rel = "core/models/pending_tasks.py"
++    rel = "apps/core/models/pending_tasks.py"
+     assert _declares(rel, "ApprovalTaskStatus")
+     assert not _declares(rel, "TaskStatus")
+     src = _src(rel)
+@@ -171,7 +171,7 @@ def test_the_approval_workflow_kept_its_own_uppercase_contract():
+ 
+ @pytest.mark.tier1
+ def test_the_swarm_machine_kept_its_auto_values():
+-    rel = "core/tier8/swarm_coordination_agent.py"
++    rel = "apps/core/tier8/swarm_coordination_agent.py"
+     assert _declares(rel, "SwarmTaskStatus")
+     assert not _declares(rel, "TaskStatus")
+     assert "auto()" in _src(rel)
+@@ -226,7 +226,11 @@ def test_contract_renames_do_not_silently_disable_existing_routers():
+         "json.dumps(app.state.router_registration['failures']))"
+     )
+     env = {**os.environ, "CI": "true", "TESTING": "true", "RATE_LIMIT_ENABLED": "false"}
+-    env.pop("PYTHONPATH", None)
++    # batch2: `core`/`api` packages now live under apps/ — keep standalone
++    # `python -c` resolvable without inheriting the outer pytest PYTHONPATH.
++    env["PYTHONPATH"] = os.pathsep.join(
++        [str(ROOT), str(ROOT / "apps"), str(ROOT / "apps" / "core")]
++    )
+     result = subprocess.run(
+         [sys.executable, "-c", code], cwd=ROOT, env=env,
+         capture_output=True, text=True, timeout=90, check=False,
+diff --git a/tests/ci/test_plan_render_deploys.py b/tests/ci/test_plan_render_deploys.py
+index 4b39ed4..2f64375 100644
+--- a/tests/ci/test_plan_render_deploys.py
++++ b/tests/ci/test_plan_render_deploys.py
+@@ -19,7 +19,7 @@ _BOOTSTRAP = "scripts/runtime/infisical_bootstrap.py"
+         (_BOOTSTRAP, True, _RUNTIME_SERVICES | {"api"}, []),
+         (_BOOTSTRAP, False, _RUNTIME_SERVICES, ["api:RENDER_API_SERVICE_ID"]),
+         ("scripts/runtime/other.py", True, set(), []),
+-        ("gateway/service/app.py", True, {"api"}, []),
++        ("apps/gateway/service/app.py", True, {"api"}, []),
+         ("docs/INDEX.md", True, set(), []),
+         ("scripts/lib/render_client.py", True, set(), []),
+     ],
+@@ -100,7 +100,7 @@ def test_cutover_must_not_reuse_inactive_auxiliary_runner(monkeypatch, capsys):
+ 
+ 
+ @pytest.mark.parametrize("service,context", [
+-    ("core", "core"), ("worker", "core"), ("brain", "core/services/brain"),
++    ("core", "apps/core"), ("worker", "apps/core"), ("brain", "apps/core/services/brain"),
+ ])
+ def test_docker_services_watch_only_their_build_context(service, context):
+     # বাংলা মন্তব্য (#1502): sibling image বদলালেই অকারণে rebuild নয়।
+@@ -112,34 +112,34 @@ def test_docker_services_watch_only_their_build_context(service, context):
+ def test_scraper_watches_only_files_its_dockerfile_copies():
+     # বাংলা মন্তব্য (#1502 part 3): browser/Dockerfile = requirements.txt + top-level *.py।
+     spec = planner.render_services()["scraper"]
+-    assert spec["docker_context"] == "browser"
+-    assert spec["watch_paths"] == ["browser/Dockerfile", "browser/requirements.txt", "browser/*.py", "render.yaml"]
+-    assert spec["exclude_paths"] == ["browser/*/**"]
+-    dockerfile = (planner.REGISTRY.parents[1] / "browser/Dockerfile").read_text()
++    assert spec["docker_context"] == "apps/browser"
++    assert spec["watch_paths"] == ["apps/browser/Dockerfile", "apps/browser/requirements.txt", "apps/browser/*.py", "render.yaml"]
++    assert spec["exclude_paths"] == ["apps/browser/*/**"]
++    dockerfile = (planner.REGISTRY.parents[1] / "apps/browser/Dockerfile").read_text()
+     copies = [line.split()[-2] for line in dockerfile.splitlines() if line.startswith("COPY")]
+     assert copies == ["requirements.txt", "*.py"]
+ 
+ 
+ @pytest.mark.parametrize("path,expected", [
+     # বাংলা মন্তব্য (#1502 part 3): image-এ না যাওয়া/runtime-এ না চলা test → rebuild নয়।
+-    ("gateway/tests/test_app.py", set()),
+-    ("core/tests/test_main.py", set()),
+-    ("core/tests/fixtures/sample.json", set()),
+-    ("browser/tests/test_main.py", set()),
+-    ("browser/ghost_tower/launch_manual_login.py", set()),
+-    ("browser/pyproject.toml", set()),
+-    ("browser/LICENSE", set()),
++    ("apps/gateway/tests/test_app.py", set()),
++    ("apps/core/tests/test_main.py", set()),
++    ("apps/core/tests/fixtures/sample.json", set()),
++    ("apps/browser/tests/test_main.py", set()),
++    ("apps/browser/ghost_tower/launch_manual_login.py", set()),
++    ("apps/browser/pyproject.toml", set()),
++    ("apps/browser/LICENSE", set()),
+     # বাস্তব build input এখনো ঠিক image বাছে।
+-    ("browser/server.py", {"scraper"}),
+-    ("browser/requirements.txt", {"scraper"}),
+-    ("browser/Dockerfile", {"scraper"}),
+-    ("gateway/service/admin_auth.py", {"api"}),
++    ("apps/browser/server.py", {"scraper"}),
++    ("apps/browser/requirements.txt", {"scraper"}),
++    ("apps/browser/Dockerfile", {"scraper"}),
++    ("apps/gateway/service/admin_auth.py", {"api"}),
+     # Dead API watch globs and uncopied files must not spend a build.
+     ("config/routing_policy_v2.yaml", set()),
+     ("scripts/lib/utility.py", set()),
+     # Native MCP runtime uses the control-plane tree and bootstrap, not these.
+     ("backend/mcp_adapters/transport.py", set()),
+-    ("core/mcp_adapters/transport.py", {"core", "worker"}),
++    ("apps/core/mcp_adapters/transport.py", {"core", "worker"}),
+     ("mcp.json", set()),
+     ("scripts/runtime/other.py", set()),
+     ("infrastructure/mcp-control-plane/test_registry.ts", set()),
+@@ -147,8 +147,8 @@ def test_scraper_watches_only_files_its_dockerfile_copies():
+     ("infrastructure/mcp-control-plane/docs/FEDERATION.md", set()),
+     ("infrastructure/mcp-control-plane/README.md", set()),
+     ("infrastructure/mcp-control-plane/src/index.ts", {"mcp"}),
+-    ("core/test_helpers.py", {"core", "worker"}),
+-    ("core/services/brain/tests_note.py", {"core", "worker", "brain"}),
++    ("apps/core/test_helpers.py", {"core", "worker"}),
++    ("apps/core/services/brain/tests_note.py", {"core", "worker", "brain"}),
+ ])
+ def test_dockerignored_or_unused_test_paths_do_not_rebuild(monkeypatch, tmp_path, path, expected):
+     for service, spec in planner.render_services().items():
+@@ -164,23 +164,23 @@ def test_dockerignored_or_unused_test_paths_do_not_rebuild(monkeypatch, tmp_path
+ def test_api_test_exclusion_is_backed_by_root_dockerignore():
+     root = planner.REGISTRY.parents[1]
+     ignored = {line.strip() for line in (root / ".dockerignore").read_text().splitlines()}
+-    assert "gateway/tests/" in ignored
+-    assert "gateway/tests/**" in planner.render_services()["api"]["exclude_paths"]
++    assert "apps/gateway/tests/" in ignored
++    assert "apps/gateway/tests/**" in planner.render_services()["api"]["exclude_paths"]
+ 
+ 
+ def test_core_tests_are_not_executed_by_the_image():
+     # বাংলা: core/.dockerignore tests রাখে, কিন্তু Dockerfile-এ কোনো test step নেই।
+-    dockerfile = (planner.REGISTRY.parents[1] / "core/Dockerfile").read_text()
++    dockerfile = (planner.REGISTRY.parents[1] / "apps/core/Dockerfile").read_text()
+     assert "pytest" not in dockerfile and "tests/" not in dockerfile
+     for name in ("core", "worker"):
+-        assert planner.render_services()[name]["exclude_paths"] == ["core/tests/**"]
++        assert planner.render_services()[name]["exclude_paths"] == ["apps/core/tests/**"]
+ 
+ 
+ @pytest.mark.parametrize("pattern", ["core/**", "../worker/**", "/browser/**", "browser-other/**", "**"])
+ def test_context_guard_rejects_unrelated_or_escaping_watch_pattern(pattern):
+     with pytest.raises(ValueError, match="watch_paths"):
+         planner.validate_build_contexts({"scraper": {
+-            "dockerfile": "browser/Dockerfile", "docker_context": "browser", "watch_paths": [pattern],
++            "dockerfile": "apps/browser/Dockerfile", "docker_context": "browser", "watch_paths": [pattern],
+         }})
+ 
+ 
+@@ -202,7 +202,7 @@ def test_finops_watch_path_topology_is_aligned():
+ 
+     root = planner.REGISTRY.parents[1]
+     registry = yaml.safe_load(planner.REGISTRY.read_text(encoding="utf-8"))["services"]
+-    topology = yaml.safe_load((root / "core/config/service_topology.yaml").read_text(encoding="utf-8"))["services"]
++    topology = yaml.safe_load((root / "apps/core/config/service_topology.yaml").read_text(encoding="utf-8"))["services"]
+     for service in ("api", "mcp"):
+         assert topology[service]["watch_paths"] == registry[service]["watch_paths"]
+         assert topology[service].get("exclude_paths", []) == registry[service].get("exclude_paths", [])
+@@ -232,12 +232,12 @@ def test_registry_loading_enforces_context_guard(monkeypatch):
+ 
+ 
+ @pytest.mark.parametrize("path,expected", [
+-    ("core/main.py", {"core", "worker"}),
+-    ("core/services/brain/main.py", {"core", "worker", "brain"}),
+-    ("core/services/worker/main.py", {"core", "worker"}),
+-    ("browser/main.py", {"scraper"}),
+-    ("gateway/service/app.py", {"api"}),
+-    ("core/requirements.lock", {"core", "worker"}),
++    ("apps/core/main.py", {"core", "worker"}),
++    ("apps/core/services/brain/main.py", {"core", "worker", "brain"}),
++    ("apps/core/services/worker/main.py", {"core", "worker"}),
++    ("apps/browser/main.py", {"scraper"}),
++    ("apps/gateway/service/app.py", {"api"}),
++    ("apps/core/requirements.lock", {"core", "worker"}),
+     ("pyproject.toml", set()),
+     ("docs/README.md", set()),
+     # Registry edits intentionally widen verification once to every production Render role.
+@@ -279,8 +279,8 @@ def test_native_runtime_exception_is_backed_by_blueprint():
+ def test_worker_tracks_live_core_image_instead_of_orphan_worker_dockerfile():
+     # বাংলা: read-only live Render config-এ worker rootDir=core + Dockerfile।
+     spec = planner.render_services()["worker"]
+-    assert spec["dockerfile"] == "core/Dockerfile"
+-    assert spec["docker_context"] == "core"
++    assert spec["dockerfile"] == "apps/core/Dockerfile"
++    assert spec["docker_context"] == "apps/core"
+     assert spec["entrypoint"] == "uvicorn worker:app --host 0.0.0.0 --port 8080"
+ 
+ 
+@@ -321,7 +321,7 @@ def test_edge_gateway_build_uses_a_complete_locked_install():
+ 
+ def test_brain_image_installs_its_runtime_manifest():
+     # বাংলা মন্তব্য (#1605): পুরনো image-এর direct pins অক্ষত; transitive lock দাবি নয়।
+-    brain = planner.REGISTRY.parents[1] / "core/services/brain"
++    brain = planner.REGISTRY.parents[1] / "apps/core/services/brain"
+     manifest = [
+         line.strip() for line in (brain / "requirements.txt").read_text().splitlines()
+         if line.strip() and not line.lstrip().startswith("#")
+diff --git a/tests/ci/test_security_scanner_inventory.py b/tests/ci/test_security_scanner_inventory.py
+index 203b16e..6994c7b 100644
+--- a/tests/ci/test_security_scanner_inventory.py
++++ b/tests/ci/test_security_scanner_inventory.py
+@@ -81,7 +81,7 @@ PINNED_KEYWORD_WORKFLOWS: dict[str, tuple[str, ...]] = {
+ # need staging authorization per #2443 — out of scope here).
+ PINNED_IDOR_PROBE_FILES: tuple[str, ...] = (
+     "tests/security/test_idor_runtime_matrix.py",
+-    "core/tests/security/test_cross_account_memory_isolation.py",
++    "apps/core/tests/security/test_cross_account_memory_isolation.py",
+ )
+ 
+ # .gitleaksignore is ALLOWED by the boundary registry but not present —
+diff --git a/tests/ci/test_writer_conflict_invariants.py b/tests/ci/test_writer_conflict_invariants.py
+index 27307fa..49969f6 100644
+--- a/tests/ci/test_writer_conflict_invariants.py
++++ b/tests/ci/test_writer_conflict_invariants.py
+@@ -63,7 +63,7 @@ def _listed_paths(section: str) -> set[str]:
+ 
+ def _prod_py_files() -> list[Path]:
+     out: list[Path] = []
+-    for root in ("core", "gateway", "scripts", "infrastructure"):
++    for root in ("apps/core", "apps/gateway", "scripts", "infrastructure"):
+         for p in (ROOT / root).rglob("*.py"):
+             s = p.relative_to(ROOT).as_posix()
+             if "/tests/" in s or "/test_" in s or s.startswith("tests/"):
+@@ -277,7 +277,7 @@ def test_python_version_single_source_holds():
+ # ── 3. approval ledgers: doc mapping ↔ imports ──────────────────────────────
+ 
+ _LEDGERS: dict[str, tuple[str, ...]] = {
+-    "core/models/pending_tasks.py": (
++    "apps/core/models/pending_tasks.py": (
+         r"from core\.models\.pending_tasks\b",
+         r"from models\.pending_tasks\b",
+         r"from core\.models import pending_tasks\b",
+@@ -285,14 +285,14 @@ _LEDGERS: dict[str, tuple[str, ...]] = {
+         r"import core\.models\.pending_tasks\b",
+         r"import models\.pending_tasks\b",
+     ),
+-    "core/adaptive_engine/_store.py": (
++    "apps/core/adaptive_engine/_store.py": (
+         r"from core\.adaptive_engine\._store\b",
+         r"from core\.adaptive_engine import _store\b",
+         r"from adaptive_engine\._store\b",
+         r"from adaptive_engine import _store\b",
+         r"import core\.adaptive_engine\._store\b",
+     ),
+-    "core/services/hitl/hitl_ledger.py": (
++    "apps/core/services/hitl/hitl_ledger.py": (
+         r"from core\.services\.hitl\b",
+         r"from services\.hitl\b",
+         r"from core\.services import hitl\b",
+@@ -303,14 +303,14 @@ _LEDGERS: dict[str, tuple[str, ...]] = {
+ # hitl package-এর ভেতরের relative importও jurisdiction-এর অংশ:
+ _HITL_PACKAGE_FILES = tuple(
+     p.relative_to(ROOT).as_posix()
+-    for p in sorted((ROOT / "core" / "services" / "hitl").glob("*.py"))
++    for p in sorted((ROOT / "apps" / "core" / "services" / "hitl").glob("*.py"))
+     if "/tests/" not in str(p)
+ )
+ 
+ 
+ def test_approval_ledger_jurisdiction_matches_imports():
+     for ledger, patterns in _LEDGERS.items():
+-        extra = _HITL_PACKAGE_FILES if ledger.startswith("core/services/hitl") else ()
++        extra = _HITL_PACKAGE_FILES if ledger.startswith("apps/core/services/hitl") else ()
+         importers = _importers(patterns, extra=extra)
+         section = _ledger_section(ledger)
+         listed = _listed_paths(section)
+diff --git a/tests/security/test_code_review_remediation_guards.py b/tests/security/test_code_review_remediation_guards.py
+index ef88bd5..d8594b9 100644
+--- a/tests/security/test_code_review_remediation_guards.py
++++ b/tests/security/test_code_review_remediation_guards.py
+@@ -17,7 +17,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
+ 
+ 
+ def test_vscode_release_workflow_has_no_hardcoded_signing_password_or_self_signed_cert() -> None:
+-    workflow = (REPO_ROOT / "vscode" / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
++    workflow = (REPO_ROOT / "public-mirror" / "packages" / "vscode-agent-monitor" / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+     assert "SupremeAI2026!" not in workflow, "Hardcoded signing password must never appear in release.yml"
+     assert "New-SelfSignedCertificate" not in workflow, "Self-signed certificate generation must not be used in release.yml"
+     assert "http://timestamp.digicert.com" not in workflow, "Insecure HTTP timestamp URL must not be used"
+@@ -25,20 +25,20 @@ def test_vscode_release_workflow_has_no_hardcoded_signing_password_or_self_signe
+ 
+ 
+ def test_cors_wildcards_and_manual_sse_wildcard_headers_removed() -> None:
+-    sse_route = (REPO_ROOT / "core" / "api" / "routes" / "stream_chat_sse.py").read_text(encoding="utf-8")
++    sse_route = (REPO_ROOT / "apps" / "core" / "api" / "routes" / "stream_chat_sse.py").read_text(encoding="utf-8")
+     assert '"Access-Control-Allow-Origin": "*"' not in sse_route
+ 
+-    origin_validator = (REPO_ROOT / "core" / "security" / "origin_validator.py").read_text(encoding="utf-8")
++    origin_validator = (REPO_ROOT / "apps" / "core" / "security" / "origin_validator.py").read_text(encoding="utf-8")
+     assert 'origin or "*"' not in origin_validator
+ 
+-    standalone_app = (REPO_ROOT / "core" / "ecosystem" / "standalone_app.py").read_text(encoding="utf-8")
++    standalone_app = (REPO_ROOT / "apps" / "core" / "ecosystem" / "standalone_app.py").read_text(encoding="utf-8")
+     assert 'allow_origins=["*"]' not in standalone_app
+     assert 'expose_headers=["*"]' not in standalone_app
+ 
+-    browser_server = (REPO_ROOT / "browser" / "server.py").read_text(encoding="utf-8")
++    browser_server = (REPO_ROOT / "apps" / "browser" / "server.py").read_text(encoding="utf-8")
+     assert 'allow_origins=["*"]' not in browser_server
+ 
+-    gateway_app = (REPO_ROOT / "gateway" / "service" / "app.py").read_text(encoding="utf-8")
++    gateway_app = (REPO_ROOT / "apps" / "gateway" / "service" / "app.py").read_text(encoding="utf-8")
+     assert r".*\.vercel\.app" not in gateway_app
+     assert r".*\.workers\.dev" not in gateway_app
+ 
+@@ -88,27 +88,27 @@ def test_hostile_origin_and_credentialed_preflight_negative_cases(monkeypatch) -
+ 
+ 
+ def test_ci_workflows_do_not_swallow_dependency_or_test_failures() -> None:
+-    browser_ci = (REPO_ROOT / "browser" / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
++    browser_ci = (REPO_ROOT / "apps" / "browser" / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+     assert "pip install -r requirements.txt || true" not in browser_ci
+ 
+-    gateway_ci = (REPO_ROOT / "gateway" / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
++    gateway_ci = (REPO_ROOT / "apps" / "gateway" / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+     assert "pip install -r service/requirements.txt || true" not in gateway_ci
+     assert "pip install -r gateway/requirements.txt || true" not in gateway_ci
+     assert "pytest gateway/tests/ -v || true" not in gateway_ci
+     assert "pytest tests/ -v || true" not in gateway_ci
+ 
+-    vscode_ci = (REPO_ROOT / "vscode" / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
++    vscode_ci = (REPO_ROOT / "public-mirror" / "packages" / "vscode-agent-monitor" / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+     assert "npm ci --ignore-scripts || npm install || true" not in vscode_ci
+     assert "continue-on-error: true" not in vscode_ci
+ 
+ 
+ def test_previously_broken_python_files_parse_cleanly_without_bom() -> None:
+     targets = [
+-        "gateway/gateway/main.py",
+-        "gateway/tests/api/_route_introspection.py",
++        "apps/gateway/gateway/main.py",
++        "apps/gateway/tests/api/_route_introspection.py",
+         "backend/__init__.py",
+-        "browser/tests/conftest.py",
+-        "core/api/__init__.py",
++        "apps/browser/tests/conftest.py",
++        "apps/core/api/__init__.py",
+         "scripts/agents/agent_solution_memory.py",
+         "tests/conftest.py",
+     ]
+@@ -161,12 +161,12 @@ def test_phase0_canonical_service_registry_and_ssot_alignment() -> None:
+         assert spec["canonical_api_key_env"].startswith("RENDER_API_")
+ 
+     # 3. Verify core/config/service_topology.yaml watches active monorepo directories (core/**, studio/**, gateway/**)
+-    topo = yaml.safe_load((REPO_ROOT / "core" / "config" / "service_topology.yaml").read_text(encoding="utf-8"))
++    topo = yaml.safe_load((REPO_ROOT / "apps" / "core" / "config" / "service_topology.yaml").read_text(encoding="utf-8"))
+     topo_services = topo.get("services") or {}
+-    assert "core/**" in topo_services["core"]["watch_paths"]
+-    assert "core/**" in topo_services["worker"]["watch_paths"]
++    assert "apps/core/**" in topo_services["core"]["watch_paths"]
++    assert "apps/core/**" in topo_services["worker"]["watch_paths"]
+     assert "studio/**" in topo_services["frontend"]["watch_paths"]
+-    assert "gateway/**" in topo_services["api"]["watch_paths"]
++    assert "apps/gateway/**" in topo_services["api"]["watch_paths"]
+ 
+     # 4. Verify MCP env.ts prefers canonical RENDER_*_SERVICE_ID over legacy *_SVC_ID
+     mcp_env_ts = (REPO_ROOT / "infrastructure" / "mcp-control-plane" / "src" / "lib" / "env.ts").read_text(encoding="utf-8")
+@@ -198,11 +198,11 @@ def test_phase3_dockerfile_hygiene_and_post_merge_release_attestation_wiring() -
+     assert "/health/release" in public_paths
+ 
+     # 2. gateway/Dockerfile (and nested if present) must not contain '|| pip install' gate-defeat
+-    gw_docker = (REPO_ROOT / "gateway" / "Dockerfile").read_text(encoding="utf-8")
++    gw_docker = (REPO_ROOT / "apps" / "gateway" / "Dockerfile").read_text(encoding="utf-8")
+     assert "|| pip install" not in gw_docker
+-    assert "COPY gateway/requirements.lock /app/requirements.lock" in gw_docker
++    assert "COPY apps/gateway/requirements.lock /app/requirements.lock" in gw_docker
+ 
+-    gw_nested = REPO_ROOT / "gateway" / "gateway" / "Dockerfile"
++    gw_nested = REPO_ROOT / "apps" / "gateway" / "gateway" / "Dockerfile"
+     if gw_nested.exists():
+         gw_nested_docker = gw_nested.read_text(encoding="utf-8")
+         assert "|| pip install" not in gw_nested_docker
+diff --git a/tests/security/test_contract_runtime_packaging.py b/tests/security/test_contract_runtime_packaging.py
+index bb09ef1..fdb85e0 100644
+--- a/tests/security/test_contract_runtime_packaging.py
++++ b/tests/security/test_contract_runtime_packaging.py
+@@ -15,9 +15,9 @@ import pytest
+ 
+ ROOT = Path(__file__).resolve().parents[2]
+ SOURCE = ROOT / "public-mirror/packages/contracts"
+-VENDOR = ROOT / "core/security/contract_data"
++VENDOR = ROOT / "apps/core/security/contract_data"
+ SPEC = importlib.util.spec_from_file_location(
+-    "contract_loader_standalone", ROOT / "core/security/contract_loader.py"
++    "contract_loader_standalone", ROOT / "apps/core/security/contract_loader.py"
+ )
+ loader = importlib.util.module_from_spec(SPEC)
+ SPEC.loader.exec_module(loader)
+diff --git a/tests/test_architecture_gap_guardian.py b/tests/test_architecture_gap_guardian.py
+index db38bbe..629b5c0 100644
+--- a/tests/test_architecture_gap_guardian.py
++++ b/tests/test_architecture_gap_guardian.py
+@@ -159,7 +159,7 @@ def _synthetic() -> Report:
+         "gateway.main",
+         "core.lifespan",
+         "core.database.supabase_client",
+-        "core.api.routes.mcp_hub",
++        "apps.core.api.routes.mcp_hub",
+         "core.orphan_module",
+         "core.tests.test_x",
+     )
+@@ -168,7 +168,7 @@ def _synthetic() -> Report:
+     rep.edges = [
+         Edge("gateway.main", "core.lifespan", "import"),
+         Edge("core.lifespan", "core.database.supabase_client", "import"),
+-        Edge("core.lifespan", "core.api.routes.mcp_hub", "string"),
++        Edge("core.lifespan", "apps.core.api.routes.mcp_hub", "string"),
+     ]
+     return compute_reachability(rep)
+ 
+@@ -178,7 +178,7 @@ def test_reachable_through_real_import():
+ 
+ 
+ def test_reachable_through_dynamic_mount():
+-    assert "core.api.routes.mcp_hub" in _synthetic().reachable
++    assert "apps.core.api.routes.mcp_hub" in _synthetic().reachable
+ 
+ 
+ def test_orphan_is_unreachable():
+@@ -218,11 +218,11 @@ def test_redis_and_supabase_are_live(real_report: Report):
+ 
+ 
+ def test_dynamically_mounted_router_is_live(real_report: Report):
+-    assert "core.api.routes.mcp_hub" not in set(real_report.unreachable)
++    assert "apps.core.api.routes.mcp_hub" not in set(real_report.unreachable)
+ 
+ 
+ def test_lazily_imported_pipeline_is_live(real_report: Report):
+-    assert "core.memory.rag_pipeline" not in set(real_report.unreachable)
++    assert "apps.core.memory.rag_pipeline" not in set(real_report.unreachable)
+ 
+ 
+ def test_entrypoints_are_derived_from_the_service_registry(real_report: Report):
+@@ -263,16 +263,16 @@ def test_every_deployed_python_service_is_an_anchor(real_report: Report):
+ 
+ 
+ def test_gateway_and_core_are_anchored(real_report: Report):
+-    assert "gateway.service.app" in real_report.entrypoints_found
+-    assert any(m.startswith("core.") for m in real_report.entrypoints_found)
++    assert "apps.gateway.service.app" in real_report.entrypoints_found
++    assert any(m.startswith("apps.core.") for m in real_report.entrypoints_found)
+ 
+ 
+ def test_gateway_http_stack_is_reachable(real_report: Report):
+     """The middlewares must be live — they are mounted by gateway.service.app."""
+     un = set(real_report.unreachable)
+     for module in (
+-        "gateway.service.app",
+-        "gateway.middleware.security_headers",
++        "apps.gateway.service.app",
++        "apps.gateway.middleware.security_headers",
+         "gateway.middleware.server_timing",
+         "gateway.middleware.http_header_middleware",
+     ):
+@@ -359,7 +359,7 @@ def test_scan_roots_are_discovered_not_listed():
+ 
+     roots = discover_scan_roots(ROOT)
+     # Must find the real source trees without being told about them.
+-    for expected in ("core", "gateway", "browser", "scripts"):
++    for expected in ("apps", "scripts", "ops"):
+         assert expected in roots, f"{expected} not discovered"
+ 
+ 
+@@ -368,7 +368,7 @@ def test_path_roots_are_derived_from_the_tree():
+     roots = compute_path_roots(ROOT)
+     assert "" in roots
+     # core/ is a sys.path root at runtime; 521 `import api.*` refs depend on it.
+-    assert "core." in roots
++    assert "apps." in roots
+     assert len(roots) > 5, "too few derived roots; derivation probably no-op"
+ 
+ 
+@@ -417,11 +417,13 @@ def test_non_python_services_are_skipped_not_failed():
+     them as gaps for the wrong reason.
+     """
+     # বাংলা মন্তব্য: F811 — derive_entrypoints/discover_modules module-top-এ imported; ডুপ্লিকেট বাদ।
++    import scripts.ci.architecture_gap_guardian as _g
++    _g._PATH_ROOTS = _g.compute_path_roots(ROOT)
+     modules = discover_modules(ROOT)
+     skipped: list[str] = []
+     found, unresolved = derive_entrypoints(ROOT, modules, skipped)
+     assert unresolved == [], f"declared services reported as gaps: {unresolved}"
+-    assert "gateway.service.app" in found
++    assert "apps.gateway.service.app" in found
+     # The non-Python services are recorded as skipped, not silently dropped.
+     assert any("cloudflare" in s for s in skipped), skipped
+     assert any("frontend" in s for s in skipped), skipped
+diff --git a/tests/test_capability_receipt_signing.py b/tests/test_capability_receipt_signing.py
+index 18434e6..ab44e70 100644
+--- a/tests/test_capability_receipt_signing.py
++++ b/tests/test_capability_receipt_signing.py
+@@ -20,6 +20,7 @@ import pytest
+ # Load the module directly (bypasses the broken core.agents package __init__ chain).
+ _MODULE_PATH = (
+     pathlib.Path(__file__).resolve().parents[1]
++    / "apps"
+     / "core"
+     / "agents"
+     / "framework"
+diff --git a/tests/test_enum_guard_fallback.py b/tests/test_enum_guard_fallback.py
+index f9a5feb..867a4ec 100644
+--- a/tests/test_enum_guard_fallback.py
++++ b/tests/test_enum_guard_fallback.py
+@@ -18,7 +18,7 @@ import pathlib
+ import sys
+ 
+ ROOT = pathlib.Path(__file__).resolve().parents[1]
+-MOD = ROOT / "core" / "enum_guard.py"
++MOD = ROOT / "apps" / "core" / "enum_guard.py"
+ 
+ 
+ def _load():
+diff --git a/tests/test_guard_roster_deps.py b/tests/test_guard_roster_deps.py
+index b4b7d15..464b5df 100644
+--- a/tests/test_guard_roster_deps.py
++++ b/tests/test_guard_roster_deps.py
+@@ -62,7 +62,9 @@ def test_there_are_roster_jobs_to_check():
+     names = [name for name, _ in roster_jobs()]
+     nightly = {path.name for path in nightly_files()}  # umbrella + its `_nightly-*.yml` parts
+     assert any(n.split(":", 1)[0] in nightly for n in names), names
+-    assert any(n.startswith("unified-pipeline.yml:") for n in names), names
++    # বাংলা (#2436): PR roster এখন ci-pr.yml-এর `checks` job-এ চলে —
++    # unified-pipeline-এর পুরনো লোকেশন সরিয়ে ফেলা হয়েছে (gate লেন #2519/#2436)।
++    assert any(n.startswith("ci-pr.yml:") for n in names), names
+ 
+ 
+ @pytest.mark.parametrize("name,scripts", list(roster_jobs()), ids=lambda v: v if ":" in str(v) else "")
+diff --git a/tests/test_phase0_recall_wiring.py b/tests/test_phase0_recall_wiring.py
+index 5d2a81c..e64be59 100644
+--- a/tests/test_phase0_recall_wiring.py
++++ b/tests/test_phase0_recall_wiring.py
+@@ -24,7 +24,7 @@ import pytest
+ 
+ _SPEC = importlib.util.spec_from_file_location(
+     "supremeai_context_compiler_under_test",
+-    Path("gateway/service/context_compiler.py"),
++    Path("apps/gateway/service/context_compiler.py"),
+ )
+ ctxc = importlib.util.module_from_spec(_SPEC)
+ _SPEC.loader.exec_module(ctxc)
+diff --git a/tests/test_rbac_repo_guard.py b/tests/test_rbac_repo_guard.py
+index f298877..ac6ae8c 100644
+--- a/tests/test_rbac_repo_guard.py
++++ b/tests/test_rbac_repo_guard.py
+@@ -2,7 +2,7 @@ import importlib.util
+ from pathlib import Path
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+-spec = importlib.util.spec_from_file_location("rbac", ROOT / "gateway" / "services" / "rbac.py")
++spec = importlib.util.spec_from_file_location("rbac", ROOT / "apps" / "gateway" / "services" / "rbac.py")
+ rbac = importlib.util.module_from_spec(spec)
+ spec.loader.exec_module(rbac)
+ 
+diff --git a/tests/test_satellite_workflow_triggers.py b/tests/test_satellite_workflow_triggers.py
+index bae36b9..6183566 100644
+--- a/tests/test_satellite_workflow_triggers.py
++++ b/tests/test_satellite_workflow_triggers.py
+@@ -41,16 +41,16 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
+ # Satellite mirror domains that carry their own .github/workflows (the
+ # open->satellite sync plane, federation_satellite_sync.py sync_workflows).
+ # Note: studio is retired to supremeai-archive.
+-MIRROR_DOMAINS = ("browser", "core", "gateway", "vscode")
++MIRROR_DOMAINS = ("apps/browser", "apps/core", "apps/gateway", "public-mirror/packages/vscode-agent-monitor")
+ 
+ # The satellite CI lanes that demonstrably trigger on push-to-main
+ # (browser, gateway, vscode release). Note:
+ # core/.github/workflows/ci.yml is legacy/disabled and studio is retired.
+ MAIN_TRIGGER_LANES = frozenset(
+     {
+-        "browser/.github/workflows/ci.yml",
+-        "gateway/.github/workflows/ci.yml",
+-        "vscode/.github/workflows/release.yml",
++        "apps/browser/.github/workflows/ci.yml",
++        "apps/gateway/.github/workflows/ci.yml",
++        "public-mirror/packages/vscode-agent-monitor/.github/workflows/release.yml",
+     }
+ )
+ 
+diff --git a/tests/test_service_topology_ssot.py b/tests/test_service_topology_ssot.py
+index 7b5278e..b36c8ae 100644
+--- a/tests/test_service_topology_ssot.py
++++ b/tests/test_service_topology_ssot.py
+@@ -21,7 +21,7 @@ from pathlib import Path
+ import yaml
+ 
+ REPO_ROOT = Path(__file__).resolve().parents[1]
+-TOPOLOGY = REPO_ROOT / "core" / "config" / "service_topology.yaml"
++TOPOLOGY = REPO_ROOT / "apps" / "core" / "config" / "service_topology.yaml"
+ REGISTRY = REPO_ROOT / "config" / "service_registry.yaml"
+ # বাংলা (অডিট ২০২৬-১২-০৯): deploy mesh এখন reusable workflow-এ (#2019) —
+ # `deploy-cloudflare`/`deploy-vercel` `unified-pipeline.yml`-এ আর নেই,
+diff --git a/tests/test_status_publication.py b/tests/test_status_publication.py
+index 039c9c4..7ad1dd7 100644
+--- a/tests/test_status_publication.py
++++ b/tests/test_status_publication.py
+@@ -21,14 +21,14 @@ import unittest
+ from pathlib import Path
+ 
+ REPO_ROOT = Path(__file__).resolve().parent.parent
+-sys.path.insert(0, str(REPO_ROOT / "gateway" / "service"))
++sys.path.insert(0, str(REPO_ROOT / "apps" / "gateway" / "service"))
+ 
+ import status_publication as sp
+ 
+-APP_PATH = REPO_ROOT / "gateway" / "service" / "app.py"
++APP_PATH = REPO_ROOT / "apps" / "gateway" / "service" / "app.py"
+ # Auth-verification cluster was extracted to .auth_verification (2026-11-24);
+ # the AST pins deliberately follow the gate wherever it lives.
+-AUTH_PATH = REPO_ROOT / "gateway" / "service" / "auth_verification.py"
++AUTH_PATH = REPO_ROOT / "apps" / "gateway" / "service" / "auth_verification.py"
+ 
+ 
+ class _SourceBundle:
+diff --git a/tests/test_url_open.py b/tests/test_url_open.py
+index 4d5e48c..90e3d03 100644
+--- a/tests/test_url_open.py
++++ b/tests/test_url_open.py
+@@ -17,8 +17,8 @@ from unittest.mock import patch
+ import pytest
+ from _ctx_loader import load_module as _load
+ 
+-uo = _load("uo_under_test", "gateway/service/url_open.py")
+-cc = _load("cc_under_test", "gateway/service/context_compiler.py")
++uo = _load("uo_under_test", "apps/gateway/service/url_open.py")
++cc = _load("cc_under_test", "apps/gateway/service/context_compiler.py")
+ 
+ from core.services.scraper import (
+     web_scraper as _ws_module,  # real module for method patching
+diff --git a/tests/test_voice_intent_honesty.py b/tests/test_voice_intent_honesty.py
+index 183caf7..fd26cbe 100644
+--- a/tests/test_voice_intent_honesty.py
++++ b/tests/test_voice_intent_honesty.py
+@@ -38,7 +38,7 @@ from typing import Any
+ 
+ import pytest
+ 
+-MODULE_PATH = Path(__file__).resolve().parents[1] / "core" / "api" / "routes" / "websocket_voice.py"
++MODULE_PATH = Path(__file__).resolve().parents[1] / "apps" / "core" / "api" / "routes" / "websocket_voice.py"
+ 
+ #: Calls that would mean the handler itself runs something outside the loop.
+ EXECUTION_PRIMITIVES = {
+diff --git a/tests/test_web_engine_providers.py b/tests/test_web_engine_providers.py
+index 0b38f90..4027dd0 100644
+--- a/tests/test_web_engine_providers.py
++++ b/tests/test_web_engine_providers.py
+@@ -37,7 +37,7 @@ from gateway.service.providers.adapters import (
+     eligible_chat_models,
+ )
+ 
+-ROUTER_SOURCE = REPO_ROOT / "gateway" / "dual_pool_priority_router.py"
++ROUTER_SOURCE = REPO_ROOT / "apps" / "gateway" / "dual_pool_priority_router.py"
+ 
+ 
+ def _providers_declared_by_the_router() -> set[str]:
+diff --git a/tests/test_web_grounding.py b/tests/test_web_grounding.py
+index 9bdd982..cb70492 100644
+--- a/tests/test_web_grounding.py
++++ b/tests/test_web_grounding.py
+@@ -15,8 +15,8 @@ from unittest.mock import patch
+ import pytest
+ from _ctx_loader import load_module as _load
+ 
+-wg = _load("wg_under_test", "gateway/service/web_grounding.py")
+-cc = _load("cc_under_test", "gateway/service/context_compiler.py")
++wg = _load("wg_under_test", "apps/gateway/service/web_grounding.py")
++cc = _load("cc_under_test", "apps/gateway/service/context_compiler.py")
+ 
+ 
+ # ── detection ────────────────────────────────────────────────────────────────

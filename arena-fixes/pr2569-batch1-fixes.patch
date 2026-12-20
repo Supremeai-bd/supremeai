@@ -1,0 +1,288 @@
+diff --git a/.github/workflows/_nightly-registries.yml b/.github/workflows/_nightly-registries.yml
+index 60b0053..abcd3ad 100644
+--- a/.github/workflows/_nightly-registries.yml
++++ b/.github/workflows/_nightly-registries.yml
+@@ -367,9 +367,9 @@ jobs:
+           persist-credentials: false
+       - uses: ./.github/actions/enforce-lf
+       - name: Scorer self-test (must stay deterministic)
+-        run: python tooling/evals/golden/run_eval.py --self-test
++        run: python ops/tooling/evals/golden/run_eval.py --self-test
+       - name: Fixture mechanics run (calibration subset, honest coverage label)
+-        run: python tooling/evals/golden/run_eval.py
++        run: python ops/tooling/evals/golden/run_eval.py
+ 
+   golden-eval-gate:
+     name: "G-GoldenEval — 90% quality regression gate (#1362)"
+@@ -399,11 +399,11 @@ jobs:
+           if [ -z "$SUPREME_EVAL_TOKEN" ] && { [ -z "$SUPREME_EVAL_EMAIL" ] || [ -z "$SUPREME_EVAL_PASSWORD" ]; }; then
+             not_measured "no eval credentials (set SUPREME_EVAL_EMAIL + SUPREME_EVAL_PASSWORD)."
+           fi
+-          if ! grep -q "GOLDEN_EVAL_VERDICT=NOT_MEASURED" tooling/evals/golden/run_eval.py; then
++          if ! grep -q "GOLDEN_EVAL_VERDICT=NOT_MEASURED" ops/tooling/evals/golden/run_eval.py; then
+             not_measured "base-branch run_eval.py predates live auth support."
+           fi
+           set +e
+-          python tooling/evals/golden/run_eval.py --provider http --min-accuracy 0.90 --summary-md "$GITHUB_STEP_SUMMARY" 2> eval_stderr.txt
++          python ops/tooling/evals/golden/run_eval.py --provider http --min-accuracy 0.90 --summary-md "$GITHUB_STEP_SUMMARY" 2> eval_stderr.txt
+           rc=$?
+           set -e
+           cat eval_stderr.txt >&2
+diff --git a/core/tests/evaluation/test_golden_eval_http_provider.py b/core/tests/evaluation/test_golden_eval_http_provider.py
+index e8e5286..7e0745e 100644
+--- a/core/tests/evaluation/test_golden_eval_http_provider.py
++++ b/core/tests/evaluation/test_golden_eval_http_provider.py
+@@ -1,4 +1,4 @@
+-"""tooling/evals/golden/run_eval.py — http provider-এর live-measurement সততা (#1748 step 3)।
++"""ops/tooling/evals/golden/run_eval.py — http provider-এর live-measurement সততা (#1748 step 3)।
+ 
+ বাংলা: live gate /api/chat/get_completion-এ যায়, যেটা prompt+session দিয়ে cache করে।
+ তাই (১) প্রতিটা run একটাই নতুন X-Session-ID পাঠাবে — আগের run-এর cache key কখনো মিলবে না;
+@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
+ from pathlib import Path
+ 
+ REPO_ROOT = Path(__file__).resolve().parents[3]
+-RUN_EVAL = REPO_ROOT / "tooling" / "evals" / "golden" / "run_eval.py"
++RUN_EVAL = REPO_ROOT / "ops" / "tooling" / "evals" / "golden" / "run_eval.py"
+ 
+ 
+ def _serve(cached_every: int):
+diff --git a/scripts/ci/bandit_sast_baseline.json b/scripts/ci/bandit_sast_baseline.json
+index a2a58f1..611286c 100644
+--- a/scripts/ci/bandit_sast_baseline.json
++++ b/scripts/ci/bandit_sast_baseline.json
+@@ -647,7 +647,7 @@
+    "B404": 1,
+    "B603": 1
+   },
+-  "tooling/evals/golden/run_eval.py": {
++  "ops/tooling/evals/golden/run_eval.py": {
+    "B105": 1,
+    "B310": 2
+   }
+@@ -710,7 +710,7 @@
+      "B105": 1,
+      "B310": 2
+     },
+-    "to": "tooling/evals/golden/run_eval.py"
++    "to": "ops/tooling/evals/golden/run_eval.py"
+    }
+   ],
+   "tool": "bandit",
+diff --git a/scripts/ci/bandit_sast_guard.py b/scripts/ci/bandit_sast_guard.py
+index 4574709..3696159 100644
+--- a/scripts/ci/bandit_sast_guard.py
++++ b/scripts/ci/bandit_sast_guard.py
+@@ -113,7 +113,7 @@ EXIT_DRIFT = 1
+ EXIT_USAGE = 2
+ 
+ PINNED_BANDIT = "1.9.4"
+-SCAN_TARGETS = ("core", "scripts", "gateway", "browser", "skills", "examples", "infrastructure", "evals", "tooling")
++SCAN_TARGETS = ("core", "scripts", "gateway", "browser", "skills", "examples", "infrastructure", "evals", "ops")
+ SCAN_TIMEOUT = 600
+ KNOWN_SAMPLE = "core/examples/sample_buggy.py"
+ 
+diff --git a/scripts/ci/federation_satellite_sync.py b/scripts/ci/federation_satellite_sync.py
+index 1f2d72c..91802da 100644
+--- a/scripts/ci/federation_satellite_sync.py
++++ b/scripts/ci/federation_satellite_sync.py
+@@ -883,7 +883,7 @@ def detect_changed_targets(
+                 targets.add("Supremeai-bd/supremeai-api")
+             elif f.startswith(("browser/", "sandbox/")):
+                 targets.add("Supremeai-bd/supremeai-browser")
+-            elif f.startswith("vscode/"):
++            elif f.startswith(("vscode/", "public-mirror/packages/vscode-agent-monitor/")):
+                 targets.add("Supremeai-bd/supremeai-vscode")
+             elif f.startswith("docs/adrs/"):
+                 targets.add(ARCHIVE_REPO)
+diff --git a/scripts/ci/nightly_repo_hygiene.py b/scripts/ci/nightly_repo_hygiene.py
+index ed0f012..e824e24 100644
+--- a/scripts/ci/nightly_repo_hygiene.py
++++ b/scripts/ci/nightly_repo_hygiene.py
+@@ -93,7 +93,7 @@ SATELLITE_CONTRACT_RULES: tuple[dict[str, Any], ...] = (
+     },
+     {
+         "client": "Satellite Hub Registry Sentinel",
+-        "file": "vscode/README.md",
++        "file": "public-mirror/packages/vscode-agent-monitor/README.md",
+         "required_tokens": (
+             "Supremeai-bd/supremeai-apk",
+             "Supremeai-bd/supremeai-desktop",
+diff --git a/scripts/ops/architecture_gap_baseline.json b/scripts/ops/architecture_gap_baseline.json
+index 58b868c..c09f591 100644
+--- a/scripts/ops/architecture_gap_baseline.json
++++ b/scripts/ops/architecture_gap_baseline.json
+@@ -22,7 +22,8 @@
+   "_count": 17,
+   "unreachable_modules": [
+     "scripts.ops.auto_doctor",
+-    "scripts.tower.work_queue_query_reference"
++    "scripts.tower.work_queue_query_reference",
++    "ops.ci.root_layout_guard"
+   ],
+   "_dangling_at_freeze": 0,
+   "known_dangling": [],
+@@ -244,7 +245,7 @@
+       ],
+       "owner": "core-api",
+       "size": 20,
+-      "reason": "route package __init__ imports every endpoint, endpoints do `from . import router` — mechanical; break with one extracted _router.py (Batch 5)"
++      "reason": "route package __init__ imports every endpoint, endpoints do `from . import router` \u2014 mechanical; break with one extracted _router.py (Batch 5)"
+     },
+     {
+       "members": [
+@@ -288,7 +289,7 @@
+       ],
+       "owner": "core-api",
+       "size": 14,
+-      "reason": "route package __init__ imports every endpoint, endpoints do `from . import router` — mechanical; break with one extracted _router.py (Batch 5)"
++      "reason": "route package __init__ imports every endpoint, endpoints do `from . import router` \u2014 mechanical; break with one extracted _router.py (Batch 5)"
+     },
+     {
+       "members": [
+@@ -324,7 +325,7 @@
+       ],
+       "owner": "ci-guards",
+       "size": 9,
+-      "reason": "CI guard self-test/import chain — each script imports the runner that imports the roster; low runtime risk, held only to stop new members"
++      "reason": "CI guard self-test/import chain \u2014 each script imports the runner that imports the roster; low runtime risk, held only to stop new members"
+     },
+     {
+       "members": [
+@@ -363,7 +364,7 @@
+       ],
+       "owner": "ci-guards",
+       "size": 5,
+-      "reason": "CI guard self-test/import chain — each script imports the runner that imports the roster; low runtime risk, held only to stop new members"
++      "reason": "CI guard self-test/import chain \u2014 each script imports the runner that imports the roster; low runtime risk, held only to stop new members"
+     },
+     {
+       "members": [
+@@ -375,7 +376,7 @@
+       ],
+       "owner": "ci-guards",
+       "size": 5,
+-      "reason": "CI guard self-test/import chain — each script imports the runner that imports the roster; low runtime risk, held only to stop new members"
++      "reason": "CI guard self-test/import chain \u2014 each script imports the runner that imports the roster; low runtime risk, held only to stop new members"
+     },
+     {
+       "members": [
+@@ -449,6 +450,6 @@
+   "_cycles_note": "Frozen SCC inventory (audit 2026-12-07, Batch 2). Detect with architecture_gap_guardian.find_cycles(); --check fails on any NEW component or on a known component that gained members. Shrink-only: when a cycle is broken, delete its entry here in the same PR (the guard does not auto-prune).",
+   "_cycles_measured": "16 components / 114 modules",
+   "_orphaned_by_retirement_1906": "Reachable only through scripts/agents/continuous_agent_loop.py (#1906), so unreachable AND untested once it and its 42 dedicated tests were retired. Entries for modules since deleted outright (#1911) are dropped rather than kept as phantom baseline rows.",
+-  "_entry_unreachable_modules_note": "frozen: scripts.tower.work_queue_query_reference = tests/test_s05_unified_queue.py-এর live import (topology-contract oracle) — #1915 ট্রায়াজে ইচ্ছাকৃতভাবে রাখা (DELETE-রায় implementation-প্রমাণে উল্টে গেছে)। বাকি ২১-এর রায় বাস্তবায়িত: ১৩ হার্ড-কাট (২০২৬-12-09), ৫ বাঁতাই-লাইভ (incident_fingerprint→create_issue/issue_fingerprint ডেডাপ; role_registry→instruction_builder posture; advisory_fast_preflight + render_build_budget_guard→ops-maintenance nightly; validate_schemas→run_all_guards roster), ৩ Keep-CLI manual_tools.yml-এ নিবন্ধিত (push_as_agent, lint_plans, federation_satellite_sync — শেষটি Delete-রায় থেকে উল্টানো: ৬টি live contract test ফাইল নির্ভর করে)। নতুন unreachable module যোগ হলে পুরনো কারণ-সহ নতুন commit-এ add করুন।",
++  "_entry_unreachable_modules_note": "frozen: scripts.tower.work_queue_query_reference = tests/test_s05_unified_queue.py-\u098f\u09b0 live import (topology-contract oracle) \u2014 #1915 \u099f\u09cd\u09b0\u09be\u09af\u09bc\u09be\u099c\u09c7 \u0987\u099a\u09cd\u099b\u09be\u0995\u09c3\u09a4\u09ad\u09be\u09ac\u09c7 \u09b0\u09be\u0996\u09be (DELETE-\u09b0\u09be\u09af\u09bc implementation-\u09aa\u09cd\u09b0\u09ae\u09be\u09a3\u09c7 \u0989\u09b2\u09cd\u099f\u09c7 \u0997\u09c7\u099b\u09c7)\u0964 \u09ac\u09be\u0995\u09bf \u09e8\u09e7-\u098f\u09b0 \u09b0\u09be\u09af\u09bc \u09ac\u09be\u09b8\u09cd\u09a4\u09ac\u09be\u09af\u09bc\u09bf\u09a4: \u09e7\u09e9 \u09b9\u09be\u09b0\u09cd\u09a1-\u0995\u09be\u099f (\u09e8\u09e6\u09e8\u09ec-12-09), \u09eb \u09ac\u09be\u0981\u09a4\u09be\u0987-\u09b2\u09be\u0987\u09ad (incident_fingerprint\u2192create_issue/issue_fingerprint \u09a1\u09c7\u09a1\u09be\u09aa; role_registry\u2192instruction_builder posture; advisory_fast_preflight + render_build_budget_guard\u2192ops-maintenance nightly; validate_schemas\u2192run_all_guards roster), \u09e9 Keep-CLI manual_tools.yml-\u098f \u09a8\u09bf\u09ac\u09a8\u09cd\u09a7\u09bf\u09a4 (push_as_agent, lint_plans, federation_satellite_sync \u2014 \u09b6\u09c7\u09b7\u099f\u09bf Delete-\u09b0\u09be\u09af\u09bc \u09a5\u09c7\u0995\u09c7 \u0989\u09b2\u09cd\u099f\u09be\u09a8\u09cb: \u09ec\u099f\u09bf live contract test \u09ab\u09be\u0987\u09b2 \u09a8\u09bf\u09b0\u09cd\u09ad\u09b0 \u0995\u09b0\u09c7)\u0964 \u09a8\u09a4\u09c1\u09a8 unreachable module \u09af\u09cb\u0997 \u09b9\u09b2\u09c7 \u09aa\u09c1\u09b0\u09a8\u09cb \u0995\u09be\u09b0\u09a3-\u09b8\u09b9 \u09a8\u09a4\u09c1\u09a8 commit-\u098f add \u0995\u09b0\u09c1\u09a8\u0964",
+   "_orphaned_by_pipeline_simplification": "2026-12-16 PR-queue simplification: pr-queue-events.yml / pr-queue-controller.yml retired (PR CI is now ci-pr.yml + native auto-merge), so scripts.ci.pr_ci_dispatch and scripts.ci.ci_failure_triage lost their only workflow callers. Kept (script-level tests remain in tests/ci/) rather than deleted; candidate for full retirement in a follow-up."
+-}
+\ No newline at end of file
++}
+diff --git a/tests/ci/test_evaluation_tooling_layout.py b/tests/ci/test_evaluation_tooling_layout.py
+index 39197c8..9a7b227 100644
+--- a/tests/ci/test_evaluation_tooling_layout.py
++++ b/tests/ci/test_evaluation_tooling_layout.py
+@@ -11,7 +11,7 @@ from scripts.ci.architecture_gap_guardian import (
+ from scripts.ci.bandit_sast_guard import in_scan_targets
+ 
+ ROOT = Path(__file__).resolve().parents[2]
+-NEW = 'tooling/evals/golden/run_eval.py'
++NEW = 'ops/tooling/evals/golden/run_eval.py'
+ OLD = 'evals/golden/run_eval.py'
+ 
+ 
+@@ -36,8 +36,8 @@ def test_python_module_workflow_invocation_is_a_live_dispatch_edge():
+ 
+ def test_moved_evaluator_and_data_are_covered():
+     assert in_scan_targets(NEW)
+-    assert (ROOT / 'tooling/evals/golden/fixtures.json').is_file()
+-    assert (ROOT / 'tooling/evals/golden/suite.json').is_file()
++    assert (ROOT / 'ops/tooling/evals/golden/fixtures.json').is_file()
++    assert (ROOT / 'ops/tooling/evals/golden/suite.json').is_file()
+     baseline = json.loads((ROOT / 'scripts/ci/bandit_sast_baseline.json').read_text())
+     assert OLD not in baseline['findings']
+     assert baseline['findings'][NEW] == {'B105': 1, 'B310': 2}
+diff --git a/tests/security/test_code_review_remediation_guards.py b/tests/security/test_code_review_remediation_guards.py
+index ef88bd5..0a75505 100644
+--- a/tests/security/test_code_review_remediation_guards.py
++++ b/tests/security/test_code_review_remediation_guards.py
+@@ -17,7 +17,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
+ 
+ 
+ def test_vscode_release_workflow_has_no_hardcoded_signing_password_or_self_signed_cert() -> None:
+-    workflow = (REPO_ROOT / "vscode" / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
++    workflow = (REPO_ROOT / "public-mirror" / "packages" / "vscode-agent-monitor" / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+     assert "SupremeAI2026!" not in workflow, "Hardcoded signing password must never appear in release.yml"
+     assert "New-SelfSignedCertificate" not in workflow, "Self-signed certificate generation must not be used in release.yml"
+     assert "http://timestamp.digicert.com" not in workflow, "Insecure HTTP timestamp URL must not be used"
+@@ -97,7 +97,7 @@ def test_ci_workflows_do_not_swallow_dependency_or_test_failures() -> None:
+     assert "pytest gateway/tests/ -v || true" not in gateway_ci
+     assert "pytest tests/ -v || true" not in gateway_ci
+ 
+-    vscode_ci = (REPO_ROOT / "vscode" / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
++    vscode_ci = (REPO_ROOT / "public-mirror" / "packages" / "vscode-agent-monitor" / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+     assert "npm ci --ignore-scripts || npm install || true" not in vscode_ci
+     assert "continue-on-error: true" not in vscode_ci
+ 
+diff --git a/tests/test_ci_supply_chain_guard.py b/tests/test_ci_supply_chain_guard.py
+index 60277e2..00fbf1b 100644
+--- a/tests/test_ci_supply_chain_guard.py
++++ b/tests/test_ci_supply_chain_guard.py
+@@ -108,7 +108,7 @@ LOCKFILE_PINS = (
+     # trim: root package.json/.npmrc gone too — no npm ci can run there), so
+     # the pin followed the file out of the tree instead of rotting red.
+     "public-mirror/packages/vscode-extension/package-lock.json",
+-    "vscode/package-lock.json",
++    "public-mirror/packages/vscode-agent-monitor/package-lock.json",
+ )
+ 
+ # A2 allowlist: (repo-relative .npmrc path) -> justification. Empty by default;
+diff --git a/tests/test_guard_roster_deps.py b/tests/test_guard_roster_deps.py
+index b4b7d15..464b5df 100644
+--- a/tests/test_guard_roster_deps.py
++++ b/tests/test_guard_roster_deps.py
+@@ -62,7 +62,9 @@ def test_there_are_roster_jobs_to_check():
+     names = [name for name, _ in roster_jobs()]
+     nightly = {path.name for path in nightly_files()}  # umbrella + its `_nightly-*.yml` parts
+     assert any(n.split(":", 1)[0] in nightly for n in names), names
+-    assert any(n.startswith("unified-pipeline.yml:") for n in names), names
++    # বাংলা (#2436): PR roster এখন ci-pr.yml-এর `checks` job-এ চলে —
++    # unified-pipeline-এর পুরনো লোকেশন সরিয়ে ফেলা হয়েছে (gate লেন #2519/#2436)।
++    assert any(n.startswith("ci-pr.yml:") for n in names), names
+ 
+ 
+ @pytest.mark.parametrize("name,scripts", list(roster_jobs()), ids=lambda v: v if ":" in str(v) else "")
+diff --git a/tests/test_satellite_workflow_triggers.py b/tests/test_satellite_workflow_triggers.py
+index bae36b9..52eddba 100644
+--- a/tests/test_satellite_workflow_triggers.py
++++ b/tests/test_satellite_workflow_triggers.py
+@@ -41,7 +41,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
+ # Satellite mirror domains that carry their own .github/workflows (the
+ # open->satellite sync plane, federation_satellite_sync.py sync_workflows).
+ # Note: studio is retired to supremeai-archive.
+-MIRROR_DOMAINS = ("browser", "core", "gateway", "vscode")
++MIRROR_DOMAINS = ("browser", "core", "gateway", "public-mirror/packages/vscode-agent-monitor")
+ 
+ # The satellite CI lanes that demonstrably trigger on push-to-main
+ # (browser, gateway, vscode release). Note:
+@@ -50,7 +50,7 @@ MAIN_TRIGGER_LANES = frozenset(
+     {
+         "browser/.github/workflows/ci.yml",
+         "gateway/.github/workflows/ci.yml",
+-        "vscode/.github/workflows/release.yml",
++        "public-mirror/packages/vscode-agent-monitor/.github/workflows/release.yml",
+     }
+ )
+ 
+diff --git a/tests/test_tiny_brain_guard.py b/tests/test_tiny_brain_guard.py
+index 5663142..258a963 100644
+--- a/tests/test_tiny_brain_guard.py
++++ b/tests/test_tiny_brain_guard.py
+@@ -603,7 +603,7 @@ def test_patch_to_files_shapes_like_github_and_rejects_binary():
+ 
+ # ── agent: hack-এর কাজে লাগতে পারে এমন পরিবর্তনে সবসময় admin (মালিকের নিয়ম, ২০২৬-১২-০৩) ──────────
+ @pytest.mark.parametrize("path", [
+-    "AGENTS.md", "core/AGENTS.md", "vscode/AGENTS.md", "CLAUDE.md", ".agents/rules/minimal-elegance.md",
++    "AGENTS.md", "core/AGENTS.md", "public-mirror/packages/vscode-agent-monitor/AGENTS.md", "CLAUDE.md", ".agents/rules/minimal-elegance.md",
+     ".agents/skills/debugger/SKILL.md", ".kilo/kilo.jsonc", "mcp.json", ".github/copilot-instructions.md",
+     ".githooks/pre-push", "scripts/git/pre-push", ".pre-commit-config.yaml",
+     ".gitleaks.toml", "scripts/ci/run_all_guards.py", "scripts/ops/activate_githooks.py",
