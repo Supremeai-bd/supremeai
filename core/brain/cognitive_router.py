@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 from typing import Any
 
@@ -27,6 +28,16 @@ COMPLEX_KEYWORDS = (
 # model that is verified live. These Core hints do not approve Gateway routes.
 GROQ_DEFAULT_MODEL = "openai/gpt-oss-20b"
 DEFAULT_GENERAL_MODEL = f"groq/{GROQ_DEFAULT_MODEL}"
+
+
+def _visual_gen_enabled() -> bool:
+    """Issue #7 procedural-visual feature flag (default off → instant rollback)।"""
+    return os.getenv("SUPREMEAI_VISUAL_GEN", "0").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
 
 
 def classify_task_complexity(prompt: str) -> dict[str, Any]:
@@ -70,6 +81,16 @@ class CognitiveRouter:
         self, prompt: str, user_id: str, budget_context: BudgetContext | None = None
     ) -> dict[str, Any]:
         prompt_lower = (prompt or "").lower()
+
+        # Zero-cost procedural / code-to-image lane (idea ledger #7, row 1):
+        # SUPREMEAI_VISUAL_GEN=1 চালু থাকলে ছবি-সৃষ্টির requirement সরাসরি
+        # Tiny AI Brain-এ যায় (JSON SceneRecipe → SVG/HTML), paid image API
+        # ছাড়াই। Default off = এক লাইন flag বন্ধ করলেই আগের flow (rollback)।
+        if _visual_gen_enabled():
+            from core.brain.visual_gen import build_visual_route, is_visual_request
+
+            if is_visual_request(prompt):
+                return build_visual_route(prompt)
 
         # Simple heuristic to determine if decomposed
         if "analyze" in prompt_lower and "implement" in prompt_lower:

@@ -53,6 +53,7 @@ flowchart TD
         @skills/task-planner-scope-manager/SKILL__md["@skills/task-planner-scope-manager/SKILL.md"]
         @skills/universal-ai-web-bridge/SKILL__md["@skills/universal-ai-web-bridge/SKILL.md"]
         @skills/verification-guardian/SKILL__md["@skills/verification-guardian/SKILL.md"]
+        @skills/visual-generation/SKILL__md["@skills/visual-generation/SKILL.md"]
         browser__main["browser.main"]
         core__main["core.main"]
         core__services__brain__main["core.services.brain.main"]
@@ -123,7 +124,7 @@ flowchart TD
         core__autonoguard_engine["core.autonoguard_engine · 1 modules"]
         core__base["core.base · 1 modules"]
         core__bg_tasks["core.bg_tasks · 1 modules"]
-        core__brain["core.brain · 12 modules"]
+        core__brain["core.brain · 17 modules"]
         core__browser_compat_store["core.browser_compat_store · 1 modules"]
         core__browser_session_catalog["core.browser_session_catalog · 1 modules"]
         core__browser_session_manager["core.browser_session_manager · 1 modules"]
@@ -281,7 +282,7 @@ flowchart TD
         core__sentinel_agent["core.sentinel_agent · 1 modules"]
         core__service_container["core.service_container · 1 modules"]
         core__service_registry["core.service_registry · 1 modules"]
-        core__services["core.services · 106 modules"]
+        core__services["core.services · 111 modules"]
         core__shutdown["core.shutdown · 1 modules"]
         core__skill_manager["core.skill_manager · 1 modules"]
         core__skills["core.skills · 19 modules"]
@@ -335,7 +336,7 @@ flowchart TD
         gateway__rate_limit["gateway.rate_limit · 1 modules"]
         gateway__sanitization["gateway.sanitization · 1 modules"]
         gateway__scripts["gateway.scripts · 1 modules"]
-        gateway__service["gateway.service · 94 modules"]
+        gateway__service["gateway.service · 95 modules"]
         gateway__services["gateway.services · 1 modules"]
         gateway__stealth_webhook["gateway.stealth_webhook · 1 modules"]
         gateway__tool_pruner["gateway.tool_pruner · 1 modules"]
@@ -356,7 +357,7 @@ flowchart TD
         scripts__knowledge["scripts.knowledge · 3 modules"]
         scripts__lib["scripts.lib · 10 modules"]
         scripts__maintenance["scripts.maintenance · 3 modules"]
-        scripts__monitoring["scripts.monitoring · 2 modules"]
+        scripts__monitoring["scripts.monitoring · 4 modules"]
         scripts__operations["scripts.operations · 2 modules"]
         scripts__ops["scripts.ops · 26 modules"]
         scripts__orchestrator["scripts.orchestrator · 2 modules"]
@@ -426,6 +427,7 @@ flowchart TD
     @skills/task-planner-scope-manager/SKILL__md --> @skills/task-planner-scope-manager/SKILL__md
     @skills/universal-ai-web-bridge/SKILL__md --> @skills/universal-ai-web-bridge/SKILL__md
     @skills/verification-guardian/SKILL__md --> @skills/verification-guardian/SKILL__md
+    @skills/visual-generation/SKILL__md --> @skills/visual-generation/SKILL__md
     browser__main --> browser__main
     core__main --> core__main
     core__services__brain__main --> core__services
@@ -499,6 +501,7 @@ flowchart TD
     class @skills/task-planner-scope-manager/SKILL__md live;
     class @skills/universal-ai-web-bridge/SKILL__md live;
     class @skills/verification-guardian/SKILL__md live;
+    class @skills/visual-generation/SKILL__md live;
     class browser__main live;
     class core__main live;
     class core__services__brain__main live;
