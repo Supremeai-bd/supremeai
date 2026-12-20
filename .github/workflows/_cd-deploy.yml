@@ -78,12 +78,11 @@ jobs:
             --targets "$DEPLOY_TARGETS" \
             --output "$GITHUB_OUTPUT"
 
-      # A changed service whose ID is not configured is UNREGISTERED (#2342):
-      # আগে warning-only ছিল, তাই খালি ম্যাট্রিক্স "কিছু বদলায়নি"-র মতো দেখাত এবং
-      # সেবাটি নীরবে ডিপ্লয় হারাত। এখন ফেইল-লাউড: প্ল্যান ধাপই থামে, যাতে মিসড
-      # ডিপ্লয় অসম্ভব হয় না পড়ে। প্ল্যান সামারি ও plan-JSON artifact সবসময় তৈরি হয়
-      # (reconciler-এর ledger উৎস)।
-      - name: Surface plan + UNREGISTERED gate
+      # A changed service whose ID is not configured is UNREGISTERED (#2342).
+      # Keep this planner successful so valid matrix siblings still deploy; the
+      # independent `no-render-deploy` job fails the overall release for missing
+      # registrations. The plan summary/artifact remains the reconciler ledger.
+      - name: Surface plan + UNREGISTERED targets
         if: ${{ !cancelled() && steps.plan.outcome == 'success' }}
         env:
           MATRIX: ${{ steps.plan.outputs.matrix }}
@@ -113,11 +112,11 @@ jobs:
               fh.write(f"- unregistered: `{', '.join(plan['unregistered']) or '(none)'}`\n")
           PY
           if [ -n "$UNREGISTERED" ] && [ "$UNREGISTERED" != "[]" ]; then
-            echo "::error::UNREGISTERED Render services (missing RENDER_*_SERVICE_ID): $UNREGISTERED"
+            echo "::warning::UNREGISTERED Render services (missing RENDER_*_SERVICE_ID): $UNREGISTERED"
             python scripts/ci/publish_ci_attestation.py || true
-            exit 1
+          else
+            echo "✅ All changed Render services are registered"
           fi
-          echo "✅ All changed Render services are registered"
 
       - name: Upload deploy plan ledger
         if: ${{ !cancelled() && steps.plan.outcome == 'success' }}
@@ -608,6 +607,8 @@ jobs:
 
   blue-green-kv-switch:
     name: "Blue-Green KV Pointer Switch"
+    # Blue-Green pointers use the canonical primary ID in Wrangler config;
+    # the tertiary replica namespace is intentionally independent.
     needs: deploy-and-verify
     if: github.ref == 'refs/heads/main' && github.event_name == 'push' && inputs.rollback_service == 'none'
     runs-on: ubuntu-24.04
@@ -624,6 +625,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # Optional legacy ID must match the canonical primary Wrangler namespace ID.
           CLOUDFLARE_KV_NAMESPACE_ID: ${{ vars.CLOUDFLARE_KV_NAMESPACE_ID || secrets.CLOUDFLARE_KV_NAMESPACE_ID }}
           RENDER_MCP_BACKUP_URL: ${{ vars.RENDER_MCP_BACKUP_URL }}
           RENDER_API_SERVICE_ID: ${{ vars.RENDER_API_SERVICE_ID || secrets.RENDER_API_SERVICE_ID }}

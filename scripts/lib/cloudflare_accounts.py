@@ -144,17 +144,49 @@ class CloudflareApi:
         sub = self.subdomain()
         return f"https://{name}.{sub}.workers.dev" if sub else None
 
-    def ensure_kv_namespace(self, title: str) -> str:
-        page = 1
-        while page <= 10:
-            items = self.call("GET", f"/storage/kv/namespaces?per_page=100&page={page}") or []
-            for item in items:
-                if item.get("title") == title:
-                    return item["id"]
+    def _list_kv_namespaces(self) -> list[dict[str, Any]]:
+        namespaces: list[dict[str, Any]] = []
+        for page in range(1, 11):
+            items = self.call("GET", f"/storage/kv/namespaces?per_page=100&page={page}")
+            if not isinstance(items, list) or any(not isinstance(item, dict) for item in items):
+                raise CloudflareApiError("KV namespace listing was malformed")
+            namespaces.extend(items)
             if len(items) < 100:
-                break
-            page += 1
-        return self.call("POST", "/storage/kv/namespaces", {"title": title})["id"]
+                return namespaces
+
+        # Probe once beyond the 1,000-item safety cap so exactly 1,000 namespaces
+        # remains valid, but never create a duplicate from a truncated listing.
+        items = self.call("GET", "/storage/kv/namespaces?per_page=100&page=11")
+        if not isinstance(items, list) or any(not isinstance(item, dict) for item in items):
+            raise CloudflareApiError("KV namespace listing was malformed")
+        if items:
+            raise CloudflareApiError("KV namespace listing exceeded the 1,000-item safety limit")
+        return namespaces
+
+    def find_kv_namespace(self, title: str) -> str | None:
+        """Find one account-scoped KV namespace by title; reject ambiguous matches."""
+        matches = [item.get("id") for item in self._list_kv_namespaces() if item.get("title") == title]
+        if any(not isinstance(namespace_id, str) or not namespace_id for namespace_id in matches):
+            raise CloudflareApiError("KV namespace record is missing its ID")
+        if len(matches) > 1:
+            raise CloudflareApiError(f"multiple KV namespaces match title {title!r}")
+        return matches[0] if matches else None
+
+    def has_kv_namespace(self, namespace_id: str) -> bool:
+        """Confirm a namespace ID belongs to this account (not another account)."""
+        if not isinstance(namespace_id, str) or not namespace_id:
+            return False
+        return any(item.get("id") == namespace_id for item in self._list_kv_namespaces())
+
+    def ensure_kv_namespace(self, title: str) -> str:
+        existing = self.find_kv_namespace(title)
+        if existing:
+            return existing
+        created = self.call("POST", "/storage/kv/namespaces", {"title": title}) or {}
+        namespace_id = created.get("id") if isinstance(created, dict) else None
+        if not isinstance(namespace_id, str) or not namespace_id:
+            raise CloudflareApiError("KV namespace creation did not return an ID")
+        return namespace_id
 
 
 def placement_by_account(config: dict) -> dict[str, list[str]]:

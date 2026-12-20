@@ -4,7 +4,7 @@
 
 বাংলা মন্তব্য: কোন Worker কোন account-এ থাকবে তা config ঠিক করে; এই script
 শুধু সেটা কার্যকর করে:
-  * home account-এ `wrangler deploy` (+ secret sync, KV namespace auto-create);
+  * home account-এ `wrangler deploy` (+ secret sync, declared home KV namespaces);
   * home ব্যর্থ হলে `fallback_account`-এ deploy (keep-warm কখনো বন্ধ হবে না);
   * `replicas` account-এ failover কপি (core-edge → tertiary);
   * নতুন জায়গায় cron সত্যিই যুক্ত হওয়ার পরেই `retire_from` account থেকে পুরনো
@@ -121,8 +121,13 @@ class Deployer:
                 variables.append(f"{var}:{url}")
         config_args: list[str] = []
         tmp_config = None
-        if spec.get("kv_namespaces"):
-            ids = {binding: api.ensure_kv_namespace(title) for binding, title in spec["kv_namespaces"].items()}
+        kv_titles = {}
+        if label == spec["account"]:
+            kv_titles.update(spec.get("kv_namespaces", {}))
+        if label in spec.get("replicas", []):
+            kv_titles.update(spec.get("replica_kv_namespaces", {}))
+        if kv_titles:
+            ids = {binding: api.ensure_kv_namespace(title) for binding, title in kv_titles.items()}
             tmp_config = workdir / f".wrangler-deploy-{label}.toml"
             tmp_config.write_text(with_kv_ids(toml_text, ids), encoding="utf-8")
             config_args = ["--config", tmp_config.name]
