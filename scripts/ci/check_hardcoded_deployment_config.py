@@ -235,6 +235,21 @@ EXCEPTION_SPECS: list[tuple[str, str, tuple[str, ...] | None]] = [
         r"supremeai-a\.web\.app|supremeai-lac\.vercel\.app|supremeai-studio\.vercel\.app",
         None,
     ),
+    # #2567 migration: config/api-schemas/ is the sanctioned PUBLIC endpoint
+    # catalog — its direct_render_origin entries are the real production Render
+    # hostnames by design (not a stale hardcoded deployment pin). Sanctioned.
+    (
+        "config/api-schemas/generated/public_endpoints.json",
+        r"\.onrender\.com",
+        None,
+    ),
+    # #2567 migration: public-mirror example client pins the public prod gateway
+    # URL as a documented usage example — not a deployment-time host pin.
+    (
+        "public-mirror/examples/gateway_client.py",
+        r"\.onrender\.com",
+        None,
+    ),
 ]
 
 

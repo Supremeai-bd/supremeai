@@ -45,9 +45,8 @@
   },
   "ANTHROPIC_API_KEY": {
     "canonical": "ANTHROPIC_API_KEY",
-    "file_count": 3,
+    "file_count": 2,
     "files": [
-      "api-schemas/fixtures/provider-registry.fixture.json",
       "core/agents/syncguard/syncguard_agent.py",
       "core/api/routes/ai_assignment.py"
     ],
@@ -512,10 +511,9 @@
   },
   "DEEPSEEK_API_KEY": {
     "canonical": "DEEPSEEK_API_KEY",
-    "file_count": 3,
+    "file_count": 2,
     "files": [
       ".github/scripts/platform_deep_audit.py",
-      "api-schemas/fixtures/provider-registry.fixture.json",
       "core/agents/syncguard/syncguard_agent.py"
     ],
     "in_vault": true,
@@ -1626,11 +1624,10 @@
   },
   "OPENROUTER_API_KEY": {
     "canonical": "OPENROUTER_API_KEY",
-    "file_count": 3,
+    "file_count": 2,
     "files": [
       ".env.example",
-      ".github/scripts/platform_deep_audit.py",
-      "api-schemas/fixtures/provider-registry.fixture.json"
+      ".github/scripts/platform_deep_audit.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2727,10 +2724,8 @@
   },
   "SUPREME_EVAL_TOKEN": {
     "canonical": "SUPREME_EVAL_TOKEN",
-    "file_count": 1,
-    "files": [
-      "tooling/evals/golden/run_eval.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
