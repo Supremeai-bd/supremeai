@@ -3,7 +3,7 @@
 
 from core.monitoring.logging_config import logger
 
-from . import router
+from ._router import router
 from ._models import RouterOverrideRequest
 
 

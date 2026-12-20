@@ -4,7 +4,7 @@ import time
 
 from core.config import settings
 
-from . import router
+from ._router import router
 
 
 @router.get("/health-map")

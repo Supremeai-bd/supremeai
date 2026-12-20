@@ -11,7 +11,7 @@ import os
 from core.errors.error_bus import with_error_bus
 from core.monitoring.logging_config import logger
 
-from . import router
+from ._router import router
 from .endpoints_crud import _load_json_data, _save_json_data
 
 

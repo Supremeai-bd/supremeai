@@ -23,7 +23,11 @@ from api.routes.admin_auth import require_admin_token
 from core.config import settings
 from core.monitoring.logging_config import logger
 
-from . import load_users, router
+import sys as _sys
+from ._router import router
+
+def load_users():
+    return _sys.modules['core.api.routes.admin_dashboard'].load_users()
 from ._models import ImpersonateRequest
 
 IMPERSONATION_TTL_SECONDS = 15 * 60

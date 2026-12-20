@@ -12,7 +12,7 @@ from fastapi import HTTPException
 from core.errors.error_bus import with_error_bus
 from core.monitoring.logging_config import logger
 
-from . import router
+from ._router import router
 
 # ── Additional Admin CRUD Endpoints (Phase 1) ────────────────────────────────
 

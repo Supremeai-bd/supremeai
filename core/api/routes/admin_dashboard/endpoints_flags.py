@@ -28,7 +28,7 @@ from core.feature_flags import RUNTIME_FLAG_NAMES, feature_flags
 from core.monitoring.logging_config import logger
 from core.services.config_errors import ConfigBackendUnavailable, ConfigWriteError
 
-from . import router
+from ._router import router
 
 _FLAG_NAME_PATTERN = r"^[a-z0-9][a-z0-9_.\-]{0,99}$"
 
