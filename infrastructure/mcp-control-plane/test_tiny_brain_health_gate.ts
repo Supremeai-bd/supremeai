@@ -34,31 +34,7 @@ function check(name: string, ok: boolean, detail = ""): void {
   }
 }
 
-/** Strip line/block comments AND keep string literals intact (URLs contain `//`),
- *  copied from test_health_hollow_guard so prose cannot satisfy assertions. */
-function stripComments(s: string): string {
-  let out = "";
-  let i = 0;
-  while (i < s.length) {
-    if (s.startsWith("//", i)) {
-      while (i < s.length && s[i] !== "\n") i++;
-    } else if (s.startsWith("/*", i)) {
-      const close = s.indexOf("*/", i + 2);
-      i = close === -1 ? s.length : close + 2;
-    } else if (s.startsWith('"', i) || s.startsWith("'", i) || s.startsWith("`", i)) {
-      const q = s[i];
-      out += s[i++];
-      while (i < s.length && s[i] !== q) {
-        if (s[i] === "\\") out += s[i++];
-        out += s[i++] ?? "";
-      }
-      if (i < s.length) out += s[i++];
-    } else {
-      out += s[i++];
-    }
-  }
-  return out;
-}
+import { stripComments } from "./_test_strip_comments.js";
 
 const health = stripComments(readFileSync(HEALTH_SRC, "utf8"));
 const server = stripComments(readFileSync(SERVER_SRC, "utf8"));
