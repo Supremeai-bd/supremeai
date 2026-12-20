@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
-from brain.model_router import ModelRouter
+from core.brain.model_router import ModelRouter
 from core.cache import get_cache
 from core.cache.config_cache import config_cache
 from core.errors.error_bus import with_error_bus
