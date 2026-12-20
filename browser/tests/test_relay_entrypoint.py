@@ -3,11 +3,32 @@
 import os
 import sys
 import unittest.mock as mock
+import pytest
 from fastapi.testclient import TestClient
 
 # Ensure parent directory is in path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import main
+import server  # same module object main.py imported from; owns _engine_latency/_session_state
+
+
+@pytest.fixture(autouse=True)
+def _clean_relay_state():
+    """Hermetic engine selection per test (same contract as test_relay_streaming).
+
+    available_engines() ranks duck before gemini on a cold module (equal default
+    latency, stable sort), so a test that leaves latency/session state behind can
+    silently flip which engine serves the next test — and an unmocked duck engine
+    would answer from the live network instead of the mock. Each test therefore
+    starts from an empty session table and neutral latency ranking.
+    """
+    server._session_state.clear()
+    saved_latency = dict(server._engine_latency)
+    server._engine_latency.clear()
+    yield
+    server._session_state.clear()
+    server._engine_latency.clear()
+    server._engine_latency.update(saved_latency)
 
 
 def test_main_app_structure() -> None:
@@ -61,6 +82,12 @@ def test_stealth_secret_auth_guard() -> None:
     """Verify STEALTH_WEBHOOK_SECRET guard behaviour."""
     client = TestClient(main.app)
 
+    # The latency-aware selector may try duck first (cold ranking); make the
+    # routing hermetic so the relay mock — not a live duck.ai call — answers.
+    duck_down = mock.patch.object(
+        main.duck_engine, "ask", side_effect=Exception("duck unavailable (hermetic test)")
+    )
+
     # 1. Without secret configured, missing header should not trigger 401
     with mock.patch.dict(os.environ, {"STEALTH_WEBHOOK_SECRET": ""}, clear=False):
         # Mock relay_engine.ask to avoid live network call
@@ -80,7 +107,7 @@ def test_stealth_secret_auth_guard() -> None:
         )
         assert resp_wrong.status_code == 401
 
-        with mock.patch.object(main.relay_engine, "ask", return_value="authenticated reply"):
+        with mock.patch.object(main.relay_engine, "ask", return_value="authenticated reply"), duck_down:
             # Valid X-Stealth-Secret
             resp_x_secret = client.post(
                 "/api/chat",
@@ -102,7 +129,15 @@ def test_stealth_secret_auth_guard() -> None:
 
 
 def test_duck_ai_routing_and_fallback() -> None:
-    """Verify Duck.ai explicit model routing and Gemini failure fallback."""
+    """Verify Duck.ai explicit model routing and Gemini failure fallback.
+
+    Contract note (#2496 N6): the response `model` field carries the deliberate
+    relay branding (`engine_brand()`: served_model "supremeai-fast", engine code
+    "dk") for both response shapes — the same contract test_relay_streaming.py
+    already locks — while the *requested* model id is what reaches
+    duck_engine.ask(). The old assertions expected the raw request id echoed in
+    `model`, which is not what any current response shape returns.
+    """
     client = TestClient(main.app)
 
     # 1. Explicit duck model routes to duck_engine
@@ -117,23 +152,27 @@ def test_duck_ai_routing_and_fallback() -> None:
         assert resp.status_code == 200
         data = resp.json()
         assert data["choices"][0]["message"]["content"] == "duck reply"
-        assert data["model"] == "duck-gpt-4o-mini"
+        assert data["model"] == "supremeai-fast"
         assert data["supremeai_engine"] == "dk"
         mock_duck.assert_called_once_with("test prompt", model="duck-gpt-4o-mini")
 
-    # 2. When Gemini fails, it seamlessly falls back to Duck.ai / $0 HTTP relay
-    with mock.patch.object(main.relay_engine, "ask", side_effect=Exception("Gemini cookie expired")):
-        with mock.patch.object(main.duck_engine, "ask", return_value="fallback reply") as mock_fallback:
-            resp = client.post(
-                "/v1/chat/completions",
-                json={"messages": [{"role": "user", "content": "prompt needing fallback"}]},
-            )
-            assert resp.status_code == 200
-            data = resp.json()
-            assert data["choices"][0]["message"]["content"] == "fallback reply"
-            assert data["model"] == "duck-gpt-4o-mini"
-            assert data["supremeai_engine"] == "dk"
-            mock_fallback.assert_called_once_with("prompt needing fallback", model="gpt-4o-mini")
+    # 2. When Gemini fails, it seamlessly falls back to Duck.ai / $0 HTTP relay.
+    # Seed the latency ranking so the cookie engine is tried first: the fallback
+    # path (relay failure -> duck) is then genuinely exercised instead of duck
+    # winning the cold-start latency tie by stable-sort order.
+    with mock.patch.dict(server._engine_latency, {"gemini": 50.0, "duck": 500.0}):
+        with mock.patch.object(main.relay_engine, "ask", side_effect=Exception("Gemini cookie expired")):
+            with mock.patch.object(main.duck_engine, "ask", return_value="fallback reply") as mock_fallback:
+                resp = client.post(
+                    "/v1/chat/completions",
+                    json={"messages": [{"role": "user", "content": "prompt needing fallback"}]},
+                )
+                assert resp.status_code == 200
+                data = resp.json()
+                assert data["choices"][0]["message"]["content"] == "fallback reply"
+                assert data["model"] == "supremeai-fast"
+                assert data["supremeai_engine"] == "dk"
+                mock_fallback.assert_called_once_with("prompt needing fallback", model="gemini-web-relay")
 
 
 def test_duck_ai_zero_auth_http_fallback_when_vqd_blocked() -> None:
