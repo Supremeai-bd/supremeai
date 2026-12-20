@@ -40,7 +40,7 @@
   ],
   "workers": {
     "supremeai-render-keepwarm": {
-      "dir": "infrastructure/cloudflare-render-keepwarm",
+      "dir": "infra/cloudflare-render-keepwarm",
       "account": "secondary",
       "fallback_account": "primary",
       "retire_from": ["primary"],
@@ -48,7 +48,7 @@
       "note": "Moved off primary to free cron slots (option A). If the secondary deploy fails it falls back to primary so Render keep-warm never stops."
     },
     "supremeai-kaggle-mcp": {
-      "dir": "infrastructure/cloudflare-kaggle-shadow",
+      "dir": "infra/cloudflare-kaggle-shadow",
       "account": "secondary",
       "retire_from": ["primary"],
       "require_env": ["KAGGLE_ACCOUNTS_JSON", "SHADOW_REGISTER_SECRET"],
@@ -58,7 +58,7 @@
       "note": "Kaggle Shadow is disabled (phone verification unavailable); it deploys only when its secrets exist."
     },
     "supremeai-core-edge": {
-      "dir": "infrastructure/edge-gateway",
+      "dir": "infra/edge-gateway",
       "account": "primary",
       "replicas": ["tertiary"],
       "npm_install": true,
@@ -82,7 +82,7 @@
       "note": "Failover copy on tertiary (option B); primary keeps the canonical Wrangler SUPREMEAI_KV namespace and tertiary gets its own account-scoped replica namespace. The studio proxy falls back to tertiary when the EDGE_GATEWAY binding throws or answers 5xx."
     },
     "supremeai-studio": {
-      "dir": "infrastructure/cloudflare-studio-proxy",
+      "dir": "infra/cloudflare-studio-proxy",
       "account": "primary",
       "replica_url_vars": {"EDGE_GATEWAY_FAILOVER_URL": "supremeai-core-edge@tertiary"}
     }
