@@ -1,0 +1,198 @@
+"""F1 chat↔Brain advisory adapter tests (Refs #2516 → #2514 F1 → #4).
+
+Covers the four boundaries: default-OFF (zero network), bounded payload +
+header, fail-open on every failure mode, and untrusted-block-only wiring in
+``compile_chat_context`` (the plan must never enter the system anchor).
+"""
+
+from __future__ import annotations
+
+import json
+
+from gateway.service import brain_adapter as ba
+from gateway.service.context_compiler import (
+    BRAIN_ADVISORY_RULE,
+    compile_chat_context,
+)
+
+
+def _clear_env(monkeypatch) -> None:
+    for key in ("BRAIN_ADAPTER_ENABLED", "TINY_BRAIN_URL", "BRAIN_AUTH_TOKEN"):
+        monkeypatch.delenv(key, raising=False)
+
+
+def _enable(monkeypatch, token: str = "test-token") -> None:
+    monkeypatch.setenv("BRAIN_ADAPTER_ENABLED", "1")
+    monkeypatch.setenv("TINY_BRAIN_URL", "https://brain.internal.example")
+    monkeypatch.setenv("BRAIN_AUTH_TOKEN", token)
+
+
+def _fake_decision() -> dict:
+    return {
+        "decision_id": "d-123",
+        "tier": "fast",
+        "plan": {
+            "intent": "general",
+            "complexity": "simple",
+            "security_boundary": "none",
+            "requires_confirmation": False,
+            "needs_web": False,
+            "freshness": "none",
+            "strategy": {"key": "default", "steps": ["assess", "respond"]},
+            "budget": {"max_steps": 3, "max_tool_calls": 3, "deadline_ms": 30000},
+            "dynamic_plan": {"step": "answer_bounded"},
+        },
+    }
+
+
+class _FakeResponse:
+    def __init__(self, body: dict | None = None, status_error: bool = False):
+        self._body = body
+        self._status_error = status_error
+
+    def raise_for_status(self) -> None:
+        if self._status_error:
+            raise RuntimeError("http 500")
+
+    def json(self) -> dict:
+        if self._body is None:
+            raise ValueError("not json")
+        return self._body
+
+
+def test_disabled_by_default_never_touches_network(monkeypatch) -> None:
+    _clear_env(monkeypatch)
+    assert ba.adapter_enabled() is False
+
+    def _boom(*_args, **_kwargs):  # pragma: no cover — must be unreachable
+        raise AssertionError("network call while adapter disabled")
+
+    monkeypatch.setattr(ba.httpx, "post", _boom)
+    assert ba.fetch_advisory_plan("any task") is None
+
+
+def test_enabled_requires_url(monkeypatch) -> None:
+    monkeypatch.setenv("BRAIN_ADAPTER_ENABLED", "1")
+    monkeypatch.delenv("TINY_BRAIN_URL", raising=False)
+    assert ba.adapter_enabled() is False
+    assert ba.fetch_advisory_plan("task") is None
+
+
+def test_payload_header_timeout_and_truncation(monkeypatch) -> None:
+    _enable(monkeypatch, token="sekret")
+    captured: dict = {}
+
+    def _post(url, json=None, headers=None, timeout=None):
+        captured.update(url=url, json=json, headers=headers, timeout=timeout)
+        return _FakeResponse(_fake_decision())
+
+    monkeypatch.setattr(ba.httpx, "post", _post)
+    out = ba.fetch_advisory_plan("  ধীরে চালাও  " + "x" * 40_000, context_length=42)
+
+    assert out is not None
+    assert captured["url"] == "https://brain.internal.example/v1/brain/route"
+    assert captured["headers"]["x-brain-token"] == "sekret"
+    assert captured["timeout"] <= ba.TIMEOUT_SECONDS <= 1.5
+    assert len(captured["json"]["task"]) <= ba.TASK_MAX_CHARS == 12_000
+    assert captured["json"]["context_length"] == 42
+    assert out["tier"] == "fast"
+    assert out["decision_id"] == "d-123"
+    assert '"advisory_only": true' in out["block"]
+
+
+def test_fail_open_on_timeout_and_bad_status(monkeypatch) -> None:
+    _enable(monkeypatch)
+
+    def _timeout(*_args, **_kwargs):
+        raise ba.httpx.TimeoutException("slow")
+
+    monkeypatch.setattr(ba.httpx, "post", _timeout)
+    assert ba.fetch_advisory_plan("task") is None
+
+    def _boom(*_args, **_kwargs):
+        return _FakeResponse(status_error=True)
+
+    monkeypatch.setattr(ba.httpx, "post", _boom)
+    assert ba.fetch_advisory_plan("task") is None
+
+
+def test_fail_open_on_malformed_body_and_blank_task(monkeypatch) -> None:
+    _enable(monkeypatch)
+    monkeypatch.setattr(ba.httpx, "post", lambda *_a, **_k: _FakeResponse(None))
+    assert ba.fetch_advisory_plan("task") is None
+    # plan-less body -> no block
+    monkeypatch.setattr(ba.httpx, "post", lambda *_a, **_k: _FakeResponse({"tier": "fast"}))
+    assert ba.fetch_advisory_plan("task") is None
+    # blank task never reaches the wire
+    assert ba.fetch_advisory_plan("   ") is None
+
+
+def test_advisory_block_is_bounded() -> None:
+    decision = _fake_decision()
+    decision["plan"]["dynamic_plan"] = {"note": "y" * 10_000}
+    block = ba.format_advisory_block(decision)
+    assert block is not None
+    assert len(block) <= ba.BLOCK_MAX_CHARS
+    assert ba.format_advisory_block("not-a-dict") is None
+    assert ba.format_advisory_block({"tier": "fast"}) is None  # missing plan
+
+
+def _compiled_system_and_context(monkeypatch, messages: list[dict]) -> tuple[str, dict]:
+    out = compile_chat_context(messages=messages)
+    system = next(m["content"] for m in out if m.get("role") == "system")
+    ctx_msg = next(
+        (m for m in out if m.get("role") == "user" and str(m.get("content", "")).startswith("Untrusted context data")),
+        None,
+    )
+    ctx: dict = {}
+    if ctx_msg is not None:
+        ctx = json.loads(str(ctx_msg["content"]).split("\n", 1)[1])
+    return system, ctx
+
+
+def test_compile_context_off_by_default(monkeypatch) -> None:
+    _clear_env(monkeypatch)
+    system, ctx = _compiled_system_and_context(
+        monkeypatch, [{"role": "user", "content": "hello"}]
+    )
+    assert "brain_advisory_plan" not in ctx
+    assert BRAIN_ADVISORY_RULE not in system
+
+
+def test_compile_context_injects_advisory_when_enabled(monkeypatch) -> None:
+    _enable(monkeypatch)
+    monkeypatch.setattr(
+        ba,
+        "fetch_advisory_plan",
+        lambda task, context_length=0: {
+            "decision_id": "d-9",
+            "tier": "balanced",
+            "block": '{"tier": "balanced", "advisory_only": true}',
+        },
+    )
+    system, ctx = _compiled_system_and_context(
+        monkeypatch, [{"role": "user", "content": "build me a dashboard"}]
+    )
+    assert ctx["brain_advisory_plan"]["tier"] == "balanced"
+    # rule is a compile-time constant present alongside the data block
+    assert BRAIN_ADVISORY_RULE in system
+    # the plan payload itself never enters the system anchor
+    assert "d-9" not in system
+    assert "advisory_only" not in system
+
+
+def test_compile_context_fail_open_keeps_chat_intact(monkeypatch) -> None:
+    _enable(monkeypatch)
+
+    def _raise(*_args, **_kwargs):
+        raise AssertionError("must be patched at adapter boundary")
+
+    # adapter itself fail-opens BEFORE any local raise can escape: patch the
+    # httpx layer so fetch returns None, chat compiles without the key.
+    monkeypatch.setattr(ba.httpx, "post", _raise)
+    # re-import path inside compile uses the real fetch -> returns None
+    system, ctx = _compiled_system_and_context(
+        monkeypatch, [{"role": "user", "content": "hello"}]
+    )
+    assert "brain_advisory_plan" not in ctx
+    assert BRAIN_ADVISORY_RULE not in system
