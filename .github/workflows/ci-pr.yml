@@ -71,9 +71,6 @@ jobs:
         env:
           GITHUB_BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: python scripts/ci/new_code_budget_guard.py --check --hold-on-overage
-      - name: Fail-fast cancel workflow on failure
-        if: failure()
-        uses: ./.github/actions/fail-fast-cancel
 
   # ── Plan A2: failure-aware priority retry — একই PR-এর আগের নির্ভরযোগ্য run-এর
   #    failed job আগে নতুন SHA-তে চলে (fail-fast); অজানা/অস্পষ্ট হলে fallback =
@@ -82,7 +79,6 @@ jobs:
     name: "PR Priority Retry (previously failed checks first)"
     needs: [rank-gate, fast-preflight]
     if: >-
-      always() && !cancelled() &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
@@ -121,16 +117,12 @@ jobs:
       - name: Run previously failed checks first (fail-fast gate)
         if: steps.discover.outputs.has_retries == 'true'
         run: python3 scripts/ci/priority_retry_stage.py --run-mapped
-      - name: Fail-fast cancel workflow on failure
-        if: failure()
-        uses: ./.github/actions/fail-fast-cancel
 
   # ── ① Tier 1: fast gates — এক job, এক runner, সব সস্তা যাচাই ────────────────
   checks:
     name: "PR Checks (Tier 1: syntax + guards + fast suite + readiness)"
     needs: [rank-gate, fast-preflight, priority-retry]
     if: >-
-      always() && !cancelled() &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
@@ -359,18 +351,14 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           node --test test/worker.test.js
-      - name: Fail-fast cancel workflow on failure
-        if: failure()
-        uses: ./.github/actions/fail-fast-cancel
 
   # ── ② Tier 2: full battery + Phase 0 guards (battery | guards shard) ─────────
   tests:
     name: "PR Tests (Tier 2 battery) (${{ matrix.shard }})"
     # Plan A2: fast-gate-এর পর বাকি required jobs সমান্তরালে (checks-এর serial
     # অপেক্ষা নেই); fail-closed স্টাব ছাড়া skip=pass ফাঁদ থেকে যায় না।
-    needs: [rank-gate, fast-preflight, priority-retry]
+    needs: [rank-gate, fast-preflight, priority-retry, checks]
     if: >-
-      always() && !cancelled() &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
@@ -532,16 +520,12 @@ jobs:
           python scripts/ci/import_time_ratchet.py
           python -m pip install "schemathesis==4.35.2" --quiet
           python scripts/ci/contract_fuzz_guard.py --check --max-time 30
-      - name: Fail-fast cancel workflow on failure
-        if: failure()
-        uses: ./.github/actions/fail-fast-cancel
 
   # ── (parallel) CodeQL — changed-language scoped, fail-closed ──────────────────
   codeql:
     name: "PR CodeQL (${{ matrix.language }})"
-    needs: [rank-gate, fast-preflight, priority-retry]
+    needs: [rank-gate, fast-preflight, priority-retry, checks]
     if: >-
-      always() && !cancelled() &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
@@ -620,16 +604,12 @@ jobs:
             python3 -c 'import json,sys;d=json.load(open(sys.argv[1],encoding="utf-8"));fs=d.get("blocking_findings") or [];ls=[(f.get("locations") or [{}])[0] for f in fs];[print("::error::CodeQL %s sink=%s:%s source=%s score=%s"%(f.get("rule"),l.get("uri"),l.get("line"),f.get("source"),f.get("security_severity"))) for f,l in zip(fs,ls)]+[print("::error::CodeQL gate error: %s"%str(e)[:200]) for e in (d.get("errors") or [])[:3]]' "$REPORT" || true
           fi
           exit "$rc"
-      - name: Fail-fast cancel workflow on failure
-        if: failure()
-        uses: ./.github/actions/fail-fast-cancel
 
   # ── (parallel) Edge-Gateway TS gate ──────────────────────────────────────────
   edge-gateway:
     name: "PR Edge-Gateway TS Gate (typecheck + vitest)"
-    needs: [rank-gate, fast-preflight, priority-retry]
+    needs: [rank-gate, fast-preflight, priority-retry, checks]
     if: >-
-      always() && !cancelled() &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
@@ -694,9 +674,6 @@ jobs:
       - name: MCP policy parity — TS Tower vs Python engine (offline)
         if: steps.tower.outputs.contracts == 'true'
         run: python3 scripts/ci/check_mcp_policy_parity.py
-      - name: Fail-fast cancel workflow on failure
-        if: failure()
-        uses: ./.github/actions/fail-fast-cancel
 
   # ── ③ Branch freshness: update behind PRs and require a new synchronize run ──
   branch-freshness:
@@ -705,7 +682,6 @@ jobs:
     # Run after every CI result (including failures/skips); this job only refreshes
     # the branch and can never merge. Auto-Merge has a separate all-success gate.
     if: >-
-      always() && !cancelled() &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
@@ -805,7 +781,7 @@ jobs:
           # Owner-held ও fork PR বাদ দেওয়া হয় যাতে সেগুলো কিউ আটকে না রাখে।
           ACTIVE_RANK_1=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --limit 1000 \
             --json number,isDraft,headRepository,labels,statusCheckRollup \
-            | jq -r --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select(.headRepository.nameWithOwner == $repo) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | select(([.statusCheckRollup[]? | select(.name != "Dynamic Rank-1 Gate") | select(.conclusion == "FAILURE" or .conclusion == "ERROR")] | length) == 0)] | sort_by(.number) | .[0].number // empty')
+            | jq -r --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select(.headRepository.nameWithOwner == $repo) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | select(([.statusCheckRollup[]? | select(.name != "Dynamic Rank-1 Gate") | select((.conclusion // "") | IN("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"))] | length) == 0)] | sort_by(.number) | .[0].number // empty')
           echo "Active Rank-1 PR: ${ACTIVE_RANK_1:-none} (current: #$PR_NUMBER)"
           if [ "$ACTIVE_RANK_1" = "$PR_NUMBER" ]; then
             echo "is_rank_1=true" >> "$GITHUB_OUTPUT"
@@ -907,7 +883,7 @@ jobs:
           fi
           NEXT_JSON=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open \
             --json number,isDraft,headRefName,headRefOid,statusCheckRollup \
-            --jq "[.[] | select(.number != ${CURRENT_PR}) | select(.isDraft == false) | select(([.statusCheckRollup[]? | select(.name != \"Dynamic Rank-1 Gate\") | select(.conclusion == \"FAILURE\" or .conclusion == \"ERROR\")] | length) == 0)] | sort_by(.number) | .[0] // empty")
+            --jq "[.[] | select(.number != ${CURRENT_PR}) | select(.isDraft == false) | select(([.statusCheckRollup[]? | select(.name != \"Dynamic Rank-1 Gate\") | select((.conclusion // \"\") | IN(\"FAILURE\", \"ERROR\", \"CANCELLED\", \"TIMED_OUT\", \"ACTION_REQUIRED\", \"STARTUP_FAILURE\"))] | length) == 0)] | sort_by(.number) | .[0] // empty")
           if [ -z "$NEXT_JSON" ]; then
             echo "No other eligible open PR found."
             exit 0
@@ -976,9 +952,6 @@ jobs:
           exit-code: "1"
           format: table
           cache: true
-      - name: Fail-fast cancel workflow on failure
-        if: failure()
-        uses: ./.github/actions/fail-fast-cancel
 
   osv-pr:
     name: "OSV-Scanner (PR — new vulns only)"
