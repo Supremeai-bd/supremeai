@@ -214,9 +214,12 @@ class ObservabilityMiddleware:
                                     "error": error_type,
                                 }
                                 await redis_manager.client.lpush(minute_key, json.dumps(payload))
-                                await redis_manager.client.expire(
-                                    minute_key, 86400
-                                )  # 24 hours retention
+                                # 35-min retention: inside the 30-min read
+                                # window + margin. Day-long retention
+                                # reintroduces the fleet-redis-quota key
+                                # bloat this write path was fixed for —
+                                # pinned by test_middleware_write_retention_source_contract.
+                                await redis_manager.client.expire(minute_key, 2100)
                             except Exception as redis_err:
                                 self._redis_metric_fail_count += 1
                                 if (

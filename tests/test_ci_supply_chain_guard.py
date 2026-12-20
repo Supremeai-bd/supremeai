@@ -104,7 +104,9 @@ LOCKFILE_PINS = (
     "browser/cloudflare-worker/package-lock.json",
     "infrastructure/edge-gateway/package-lock.json",
     "infrastructure/mcp-control-plane/package-lock.json",
-    "public-mirror/package-lock.json",
+    # public-mirror/package-lock.json removed 2026-12-09 by #1972 (W9 mirror
+    # trim: root package.json/.npmrc gone too — no npm ci can run there), so
+    # the pin followed the file out of the tree instead of rotting red.
     "public-mirror/packages/vscode-extension/package-lock.json",
     "vscode/package-lock.json",
 )
