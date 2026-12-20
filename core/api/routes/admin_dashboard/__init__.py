@@ -68,12 +68,7 @@ from tools.billing.cost_auditor import CostAuditor
 from tools.knowledge.codebase_exporter import export_codebase_to_markdown
 
 from ._models import ConfigUpdate, UserUpdate  # noqa: F401  (re-export)
-
-router = APIRouter(
-    prefix="/admin-api",
-    tags=["admin-dashboard"],
-    dependencies=[Depends(require_admin_token), Depends(admin_rate_limit)],
-)
+from ._router import router  # noqa: F401  (re-export; breaks 20-module cycle)
 
 
 # Mock user database path

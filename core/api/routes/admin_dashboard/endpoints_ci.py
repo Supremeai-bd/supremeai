@@ -5,7 +5,7 @@ from fastapi import HTTPException, Request
 from core.monitoring.logging_config import logger
 from models.ci_report import CIReportPayload, create_ci_report
 
-from . import router
+from ._router import router
 
 
 @router.get("/ci-logs")

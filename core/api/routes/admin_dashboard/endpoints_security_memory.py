@@ -15,7 +15,7 @@ now exist and read ONLY from real sources:
 from core.monitoring.logging_config import logger
 from core.utils.background_tasks import safe_create_task, security_memory_snapshot, snapshot_tasks
 
-from . import router
+from ._router import router
 
 
 @router.get("/security/tasks")

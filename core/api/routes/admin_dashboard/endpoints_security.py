@@ -7,7 +7,7 @@ from core.config import settings
 from core.monitoring.logging_config import logger
 from core.utils.time_utils import utc_now
 
-from . import router
+from ._router import router
 
 
 # CI FIX: frontend hooks.ts:376 calls POST /admin-api/security-scan.

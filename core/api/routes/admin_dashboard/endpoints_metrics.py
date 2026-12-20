@@ -5,7 +5,7 @@ from core.monitoring import get_metrics_collector
 from core.monitoring.logging_config import logger
 from core.observability.metrics_registry import get_window_metrics, metrics_engine
 
-from . import router
+from ._router import router
 
 
 def _percentile_ms(sorted_seconds: list[float], pct: float) -> float | None:

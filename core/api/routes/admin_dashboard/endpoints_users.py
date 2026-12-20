@@ -6,7 +6,14 @@ from fastapi import HTTPException
 
 from core.monitoring.logging_config import logger
 
-from . import load_users, router, save_users
+import sys as _sys
+from ._router import router
+
+def load_users():
+    return _sys.modules['core.api.routes.admin_dashboard'].load_users()
+
+def save_users(users):
+    return _sys.modules['core.api.routes.admin_dashboard'].save_users(users)
 from ._models import UserUpdate
 
 

@@ -22,7 +22,7 @@ from fastapi.responses import JSONResponse
 from core.config import settings
 from core.monitoring.logging_config import logger
 
-from . import router
+from ._router import router
 
 # Same known-weak set the security-scan endpoint enforces (single source of
 # truth duplicated structurally on purpose: both surfaces must stay in sync

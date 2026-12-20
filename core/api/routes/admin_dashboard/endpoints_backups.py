@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from core.monitoring.logging_config import logger
 from core.utils.time_utils import utc_now
 
-from . import router
+from ._router import router
 
 # বাংলা মন্তব্য (Step 0, fail-honest): আগে কিছু না করেই "success" বলত। আসল
 # deploy pipeline wired না হওয়া পর্যন্ত সৎভাবে 501 ফেরত দেয়।
