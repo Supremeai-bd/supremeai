@@ -74,10 +74,7 @@ BUDGETS: dict[str, int] = {
     # #2091: caller-resolution/auth প্রিমিটিভ src/http/auth.ts-এ সরানোর পর 862 → 827।
     # #2074 B2 (2026-12-11): admin-gate + step-up resolution src/http/admin_step_up.ts-এ
     # সরানোর পর, ও name-only denial helper src/http/common.ts-এ — এখন 806 (ratchet down)।
-    # #2545 (2026-12-20): Tiny Brain health-gate listen wiring ফিরে এসেছে এই ফাইলে
-    # (health_routes.ts-এ বডি থাকলও /health mount + boot warn hookup এখানে) — 806 → 816,
-    # deliberate raise (ceiling নতুন measured size-এ, বাড়লে fail)।
-    "infrastructure/mcp-control-plane/src/http_server.ts": 816,
+    "infrastructure/mcp-control-plane/src/http_server.ts": 806,
 }
 
 def check_budgets() -> list[str]:
