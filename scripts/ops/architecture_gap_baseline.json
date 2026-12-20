@@ -22,8 +22,10 @@
   "_count": 17,
   "unreachable_modules": [
     "scripts.ops.auto_doctor",
-    "scripts.tower.work_queue_query_reference"
+    "scripts.tower.work_queue_query_reference",
+    "ops.ci.root_layout_guard"
   ],
+  "_root_layout_guard_note": "ops.ci.root_layout_guard (#2567 Wave-1 root-layout guard) is test-only until the 9-folder migration completes (batches 2/3 move runtime->apps/, scripts->ops/, infrastructure->infra/). It is reachable from tests/ci/test_root_layout_guard.py but not from any deployment entrypoint, so the import-graph guardian flags it unreachable. Freeze it here; promote to the run_all_guards.py roster once the tree is actually 9 folders (then its main() will pass).",
   "_dangling_at_freeze": 0,
   "known_dangling": [],
   "_known_dangling_note": "Real defects: modules imported by live code that do not exist. Visible on every run; a NEW one fails the guard.",

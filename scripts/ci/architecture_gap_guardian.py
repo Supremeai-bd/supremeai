@@ -657,8 +657,9 @@ _SHELL_DISPATCHER_GLOBS = (
     "skills/**/*.sh",
 )
 
+# বাংলা মন্তব্য: ops/ ডিরেক্টরির স্ক্রিপ্টগুলোও (যেমন ops/ci/root_layout_guard.py) ডিসপ্যাচার থেকে শনাক্ত করতে ops যোগ করা হলো।
 _PY_PATH_TOKEN_RE = re.compile(
-    r"[\w./-]*(?:scripts|core|gateway|browser|skills|tests|tooling)/[\w./-]+\.py"
+    r"[\w./-]*(?:scripts|ops|core|gateway|browser|skills|tests|tooling)/[\w./-]+\.py"
 )
 _PY_MODULE_TOKEN_RE = re.compile(r"\bpython(?:\d+(?:\.\d+)*)?\s+-m\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)")
 _PY_BASENAME_RE = re.compile(r"(?<![\w.-])[\w-]+\.py\b")

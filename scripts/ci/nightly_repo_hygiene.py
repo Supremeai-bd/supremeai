@@ -93,7 +93,8 @@ SATELLITE_CONTRACT_RULES: tuple[dict[str, Any], ...] = (
     },
     {
         "client": "Satellite Hub Registry Sentinel",
-        "file": "vscode/README.md",
+        # বাংলা মন্তব্য: Wave 1 Batch 1-এ vscode/ public-mirror/packages/vscode-agent-monitor/-এ সরানো হয়েছে।
+        "file": "public-mirror/packages/vscode-agent-monitor/README.md",
         "required_tokens": (
             "Supremeai-bd/supremeai-apk",
             "Supremeai-bd/supremeai-desktop",
