@@ -298,6 +298,42 @@ def write_kv_value(
         return False
 
 
+_REUSABLE_DEPLOY_STATES = frozenset(
+    {"created", "queued", "build_in_progress", "update_in_progress", "pre_deploy_in_progress", "live"}
+)
+
+
+def _find_active_deploy_for_sha(service_id: str, api_key: str, target_sha: str) -> str | None:
+    req = urllib.request.Request(
+        f"{RENDER_API_BASE}/services/{service_id}/deploys?limit=3",
+        method="GET",
+        headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            items = json.loads(resp.read().decode("utf-8") or "[]")
+    except Exception:
+        return None
+    if not isinstance(items, list):
+        return None
+    for item in items:
+        rec = item.get("deploy", item) if isinstance(item, dict) else {}
+        if not isinstance(rec, dict):
+            continue
+        commit = rec.get("commit") if isinstance(rec.get("commit"), dict) else {}
+        sha = str(commit.get("id") or "")
+        status = str(rec.get("status") or "")
+        deploy_id = rec.get("id")
+        if (
+            sha == target_sha
+            and status in _REUSABLE_DEPLOY_STATES
+            and isinstance(deploy_id, str)
+            and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", deploy_id)
+        ):
+            return deploy_id
+    return None
+
+
 def trigger_render_deploy(service_id: str, api_key: str, target_sha: str) -> str | None:
     if (
         not re.fullmatch(r"srv-[a-z0-9]+", service_id)
@@ -320,10 +356,11 @@ def trigger_render_deploy(service_id: str, api_key: str, target_sha: str) -> str
             payload = json.loads(resp.read().decode("utf-8") or "{}")
         record = payload.get("deploy", payload) if isinstance(payload, dict) else {}
         deploy_id = record.get("id") if isinstance(record, dict) else None
-        return deploy_id if isinstance(deploy_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", deploy_id) else None
+        if isinstance(deploy_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", deploy_id):
+            return deploy_id
     except Exception as exc:
-        print(f"WARN: Render deploy trigger failed for {service_id} ({type(exc).__name__})")
-        return None
+        print(f"WARN: Render deploy trigger failed for {service_id} ({type(exc).__name__}); checking active deploys")
+    return _find_active_deploy_for_sha(service_id, api_key, target_sha)
 
 
 def _slot_creds(slot: BackendSlot) -> tuple[str, str]:

@@ -258,3 +258,23 @@ def test_update_without_a_followup_pr_ci_run_fails_closed():
             sleep=lambda _seconds: None,
             polls=2,
         )
+
+
+def test_already_merged_pr_returns_non_failing_result():
+    def api(*args, payload=None):
+        if args == (f"repos/{FRESHNESS_REPO}/pulls/{FRESHNESS_PR}",):
+            merged_pr = _freshness_pr(FRESHNESS_OLD_HEAD)
+            merged_pr["state"] = "closed"
+            merged_pr["merged"] = True
+            return merged_pr
+        raise AssertionError((args, payload))
+
+    result = auto_merge_freshness.ensure_fresh_or_update(
+        FRESHNESS_REPO,
+        FRESHNESS_PR,
+        FRESHNESS_OLD_HEAD,
+        api=api,
+    )
+    assert result["fresh"] is False
+    assert result["updated"] is False
+    assert result["merged"] is True
