@@ -14,6 +14,19 @@ router = APIRouter(
     dependencies=[Depends(get_current_admin)],
 )
 
+# ONE-command30-minute window reader (fleet-redis-quota fix): loops the
+# keys server-side so a dashboard poll is a single EVAL instead of 30
+# sequential LRANGE round-trips (~518k cmds/day at the old 5s cadence).
+# Python parses the returned raw rows (JSON) for status/duration stats.
+# Fail-honest fallbacks (EVAL unavailable / malformed shape) read per key.
+_WINDOW_READ_SCRIPT = """
+local out = {}
+for i = 1, #KEYS do
+  out[i] = redis.call('LRANGE', KEYS[i], 0, 999)
+end
+return out
+"""
+
 
 @router.get("/live")
 async def get_live_traffic(admin: dict = Depends(get_current_admin)) -> dict[str, Any]:
@@ -47,8 +60,34 @@ async def get_live_traffic(admin: dict = Depends(get_current_admin)) -> dict[str
     durations = []
 
     try:
-        for offset, key in enumerate(keys_to_fetch):
-            raw_data = await redis_manager.client.lrange(key, 0, 999)
+        # ONE eval for the whole window (see _WINDOW_READ_SCRIPT); fail-honest
+        # per-key fallback when EVAL is unavailable or returns a bad shape.
+        raw_by_key = None
+        try:
+            result = await redis_manager.client.eval(
+                _WINDOW_READ_SCRIPT, len(keys_to_fetch), *keys_to_fetch
+            )
+            if (
+                isinstance(result, list)
+                and len(result) == len(keys_to_fetch)
+                and all(isinstance(rows, list) for rows in result)
+            ):
+                raw_by_key = result
+            else:
+                logger.warning(
+                    "traffic/live: malformed EVAL window shape — per-key fallback"
+                )
+        except Exception as eval_err:
+            logger.warning(
+                f"traffic/live: EVAL unavailable — per-key fallback: {eval_err}"
+            )
+        if raw_by_key is None:
+            raw_by_key = [
+                await redis_manager.client.lrange(key, 0, 999)
+                for key in keys_to_fetch
+            ]
+
+        for offset, raw_data in enumerate(raw_by_key):
             minute_count = 0
             for item_str in raw_data:
                 try:
