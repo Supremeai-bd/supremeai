@@ -66,13 +66,18 @@ def test_fake_admin_test_harness_is_gone() -> None:
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-# #2079 — D2 split: the 102 routes moved into ``compat/*`` domain modules and
+# #2079 — D2 split: the routes moved into ``compat/*`` domain modules and
 # the facade transplants them in their original order. These guards pin the
 # *ordered* table (never a hardcoded decorator count) and the seam contract
 # that keeps ``monkeypatch.setattr(frontend_compat, …)`` working.
+#
+# বাংলা মন্তব্য (PR #2438 / security #2420): চারটি managed API-key lifecycle
+# route (PATCH/revoke/DELETE/probe) যোগ হওয়ায় snapshot 102 → 106 —
+# server-issued key-গুলোর update/revoke/delete/probe এখন facade-এ।
 # ═════════════════════════════════════════════════════════════════════════════
 
-# Snapshot taken from ``router.routes`` BEFORE the split (ordered path+method).
+# Snapshot taken from ``router.routes`` BEFORE the split (ordered path+method),
+# refreshed for the #2438 managed-API-key additions.
 # It is the acceptance artifact: any reorder, drop or duplicate fails here.
 EXPECTED_ROUTE_TABLE: list[tuple[tuple[str, ...], str]] = [
     (("POST",), "/api/v1/hitl/register"),
@@ -108,6 +113,10 @@ EXPECTED_ROUTE_TABLE: list[tuple[tuple[str, ...], str]] = [
     (("POST",), "/api/user/webhooks/{wid}/test"),
     (("GET",), "/api/api-keys"),
     (("POST",), "/api/api-keys/create"),
+    (("PATCH",), "/api/api-keys/{key_id}"),
+    (("POST",), "/api/api-keys/{key_id}/revoke"),
+    (("DELETE",), "/api/api-keys/{key_id}"),
+    (("POST",), "/api/api-keys/{key_id}/probe"),
     (("GET",), "/api/billing/wallet"),
     (("GET",), "/api/billing/summary"),
     (("GET",), "/api/billing/history"),
@@ -200,8 +209,9 @@ def test_ordered_route_table_is_byte_identical_to_the_pre_split_snapshot() -> No
 
 
 def test_route_count_matches_the_snapshot() -> None:
-    """102 runtime routes = 99 decorators + the 3 imperative speech registrations."""
-    assert len(fc.router.routes) == 102
+    """106 runtime routes = 103 decorators + the 3 imperative speech registrations
+    (was 102; +4 managed-API-key lifecycle routes from PR #2438/#2420)."""
+    assert len(fc.router.routes) == 106
 
 
 def _normalise_module(module: str) -> str:

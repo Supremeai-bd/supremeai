@@ -1,4 +1,5 @@
 docs/AGENT_OPERATING_SYSTEM.md
+docs/AUTH_AUTHORIZATION_SSOT.md
 docs/AUTONOMY_LOOP_CONTRACT.md
 docs/CAPABILITY_REALITY_MATRIX.md
 docs/CODEBASE_AUDIT_CHECKLIST.md
@@ -21,9 +22,12 @@ docs/SECURITY.md
 docs/STATEFUL_ACTIONS_PLAN_2026-11-28.md
 docs/SUPREMEAI_UNIFIED_CHAT_PIPELINE_SSOT.md
 docs/SYSTEM_WIRING_ATLAS.md
+docs/audit/2026-12-16-whole-project-reality-security-audit.md
 docs/audit/B2_2074_SHIM_RETIREMENT.md
 docs/audit/D2_2079_FRONTEND_COMPAT_SPLIT.md
 docs/audit/MCP_TOWER_NAME_AUTH_TRAPS_2026-12-11.md
+docs/audit/REORG_2297_R1_RECONCILIATION_2026-12-15.md
+docs/features/README.md
 docs/generated/LABEL_POLICY.md
 docs/operations/2026-11-19-provider-core-hardening.md
 docs/operations/RENDER_BANDWIDTH_ANALYSIS.md
@@ -31,6 +35,7 @@ docs/operations/manual-rollout-checklist.md
 docs/operations/root-release-gate.md
 docs/operations/zero-cost-capacity.md
 docs/ownership-table.md
+docs/runbooks/pr-branch-freshness.md
 docs/runbooks/rollback.md
 docs/runbooks/tenant_dogfood_runbook.md
 docs/runbooks/web_surfaces.md

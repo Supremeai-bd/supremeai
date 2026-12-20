@@ -223,8 +223,13 @@ jobs:
           cache-dependency-path: |
             core/requirements.lock
             gateway/requirements.lock
-      - name: Install syntax tools only
-        run: python -m pip install 'ruff==0.14.14' 'PyYAML==6.0.3'
+      - name: Install syntax tools + dev lock
+        # বাংলা (B1 handoff, scout #3481): dev-tooling এখন reproducible lock থেকেই
+        # ইনস্টল হয় (flat pin list, pip-compatible)। এই প্রথম রেফারেন্সের সাথেই
+        # lockfile_promise_guard-এর B1 enforce মোডে যাচাই চালু হয়ে যায়।
+        run: |
+          python -m pip install 'ruff==0.14.14' 'PyYAML==6.0.3'
+          pip install --quiet -r requirements-dev.lock
       - name: Fast fatal error & syntax lint
         run: ruff check core/ gateway/ scripts/ci/ --select E9,F63,F7,F82 --exclude core/tests/
       - name: Runner probe exception and exec checks

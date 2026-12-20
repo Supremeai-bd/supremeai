@@ -1,0 +1,21 @@
+name: "Fail-Fast Cancel Workflow Run"
+description: "Immediately cancels the current workflow run when a required PR job fails so sibling/downstream jobs stop burning runner minutes."
+
+runs:
+  using: "composite"
+  steps:
+    - name: Cancel workflow run on failure
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        # বাংলা মন্তব্য: কোনো PR জব ব্যর্থ হলে আগে স্পষ্ট ::error:: ও Step Summary-তে
+        # ব্যর্থ জবের নাম লিখে দাও (যাতে cancelled হওয়ার পরও আসল লাল জব সহজে চেনা যায়),
+        # তারপর বাকি সমান্তরাল/ডাউনস্ট্রিম জব থামাতে workflow run-টি cancel করো।
+        echo "::error::FAIL-FAST TRIGGERED: Job '${GITHUB_JOB}' failed — cancelling remaining jobs in run ${GITHUB_RUN_ID}."
+        {
+          echo "### ❌ Fail-Fast Triggered by \`${GITHUB_JOB}\`"
+          echo ""
+          echo "This job failed and cancelled the remaining parallel/downstream jobs in run \`${GITHUB_RUN_ID}\`."
+        } >> "${GITHUB_STEP_SUMMARY}"
+        gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/cancel" || true

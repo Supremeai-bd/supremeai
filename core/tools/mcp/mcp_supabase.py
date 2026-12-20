@@ -36,9 +36,17 @@ def _get_supabase_db_url() -> str:
     # This MCP has no request-scoped tenant connection, so global credentials are platform-only.
     if not is_admin_authorized():
         return ""
+    # বাংলা মন্তব্য (deps-audit #2511 চলাকালে ধরা পড়া বাগ): settings.supabase_database_url
+    # হলো SecretStr (config_fields.py) — unwrap না করলে _get_connection-এর
+    # `.startswith("sqlite")` প্রতিবার AttributeError দেয় এবং psycopg2.connect
+    # SecretStr গ্রহণ করে না। unwrap-এর পরেই str-কে ফেরানো হয়।
+    raw = getattr(settings, "supabase_database_url", None)
+    if raw:
+        val = raw.get_secret_value() if hasattr(raw, "get_secret_value") else str(raw)
+        if val.strip():
+            return val.strip()
     return (
-        getattr(settings, "supabase_database_url", "")
-        or os.environ.get("SUPABASE_DATABASE_URL", "")
+        os.environ.get("SUPABASE_DATABASE_URL", "")
         or os.environ.get("DATABASE_URL", "")
     )
 
