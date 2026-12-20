@@ -79,7 +79,14 @@ def _api_json(url: str, token: str) -> tuple[int, Any]:
         return -1, {}
 
 
-def discover_failed_jobs(repo: str, token: str, workflow: str, pr_number: int, current_sha: str) -> list[str]:
+def discover_failed_jobs(
+    repo: str,
+    token: str,
+    workflow: str,
+    pr_number: int,
+    current_sha: str,
+    head_branch: str = "",
+) -> list[str]:
     """সর্বশেষ উপযুক্ত পূর্ববর্তী run-এর failed job নাম; যেকোনো অস্পষ্টতা = []।"""
     status, runs = _api_json(
         f"https://api.github.com/repos/{repo}/actions/workflows/{workflow}/runs?event=pull_request&per_page=30",
@@ -98,7 +105,9 @@ def discover_failed_jobs(repo: str, token: str, workflow: str, pr_number: int, c
         prs = run.get("pull_requests")
         if not isinstance(prs, list):
             continue  # এই run PR-এর নয়
-        if any(isinstance(pr, dict) and pr.get("number") == pr_number for pr in prs):
+        matched_pr = any(isinstance(pr, dict) and pr.get("number") == pr_number for pr in prs)
+        matched_branch = not prs and bool(head_branch) and run.get("head_branch") == head_branch
+        if matched_pr or matched_branch:
             pr_runs.append(run)
     # Workflow-level conclusion may be `cancelled` after our failure-cancel job;
     # inspect its completed job conclusions so the failed shard is still retried.
@@ -124,6 +133,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--discover", action="store_true", help="আগের ব্যর্থ job খুঁজে ফাইলে লেখো")
     parser.add_argument("--run-mapped", action="store_true", help="ম্যাপ করা কমান্ড চালাও (fail-fast)")
     parser.add_argument("--current-sha", default="")
+    parser.add_argument("--head-branch", default="")
     parser.add_argument("--pr", type=int, default=0)
     parser.add_argument("--jobs-file", default=os.path.join(tempfile.gettempdir(), "priority-failed-jobs.json"))
     parser.add_argument("--workflow", default="ci-pr.yml")
@@ -144,9 +154,17 @@ def main(argv: list[str] | None = None) -> int:
                     _logger.warning("event parse error: %s", type(exc).__name__)
                     pr_number = 0
         names: list[str] = []
+        head_branch = args.head_branch or os.environ.get("GITHUB_HEAD_REF") or ""
         if repo and token and pr_number and args.current_sha:
             try:
-                names = discover_failed_jobs(repo, token, args.workflow, pr_number, args.current_sha)
+                names = discover_failed_jobs(
+                    repo,
+                    token,
+                    args.workflow,
+                    pr_number,
+                    args.current_sha,
+                    head_branch=head_branch,
+                )
             except Exception as exc:  # noqa: BLE001 — fallback
                 _logger.warning("discover error: %s", type(exc).__name__)
                 names = []
