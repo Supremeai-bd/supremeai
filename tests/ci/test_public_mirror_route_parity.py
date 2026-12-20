@@ -173,9 +173,22 @@ PINNED_STANDALONE_ROUTES = [
 ]
 
 PINNED_MIRROR_BLOCKED_TESTS = [
+    "_lib/honoAdapter.test.ts",
+    "api/chat.test.ts",
+    "api/geminiModelDefaults.test.ts",
+    "api/research/deep.test.ts",
+    "api/v1/sync/sync.test.ts",
+    "api/workspace/browser-proxy.test.ts",
+    "api/workspace/browser-schedules.test.ts",
+    "api/workspace/project-run.test.ts",
+    "api/workspace/terminal.test.ts",
+]
+
+PINNED_RUNNABLE_TESTS = [
+    "_lib/edge/networkPolicyParity.test.ts",
     "_lib/edgeHelpers.test.ts",
     "_lib/githubPullActions.test.ts",
-    "_lib/honoAdapter.test.ts",
+    "_lib/liveBrowserProtocol.test.ts",
     "_lib/loginSessionStamp.test.ts",
     "_lib/seamContract.test.ts",
     "_lib/turnstile.test.ts",
@@ -187,25 +200,12 @@ PINNED_MIRROR_BLOCKED_TESTS = [
     "api/admin/providerVault.test.ts",
     "api/agent/execute.test.ts",
     "api/auth.test.ts",
-    "api/chat.test.ts",
-    "api/geminiModelDefaults.test.ts",
     "api/mcp-tower.test.ts",
     "api/pool.test.ts",
-    "api/research/deep.test.ts",
     "api/user/memories/userMemories.test.ts",
     "api/user/team/userTeam.test.ts",
-    "api/v1/sync/sync.test.ts",
-    "api/workspace/browser-proxy.test.ts",
-    "api/workspace/browser-schedules.test.ts",
-    "api/workspace/project-run.test.ts",
-    "api/workspace/terminal.test.ts",
-    "v1/chat/completions.test.ts",
-]
-
-PINNED_RUNNABLE_TESTS = [
-    "_lib/edge/networkPolicyParity.test.ts",
-    "_lib/liveBrowserProtocol.test.ts",
     "api/workspace/browser-token.test.ts",
+    "v1/chat/completions.test.ts",
 ]
 
 ONREQUEST_RX = re.compile(
