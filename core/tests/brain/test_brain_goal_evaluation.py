@@ -137,3 +137,61 @@ def test_outcome_evaluation_requires_exact_criterion_coverage(monkeypatch) -> No
         }]),
     )
     assert response.status_code == 422
+
+
+def test_route_contract_emits_structural_needs_clarification(monkeypatch) -> None:
+    """F3 (Refs #2534): partial attempt + no clarification → contract state."""
+    client = _client(monkeypatch)
+    response = client.post(
+        "/v1/brain/route",
+        json={
+            "task": "Continue the deployment",
+            "previous_attempts": [
+                {"capability_name": "deploy_app", "outcome": "partial"}
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+    contract = response.json()["plan"]["goal_contract"]
+    assert contract["uncertainty_status"] == "needs_clarification"
+
+
+def test_route_contract_marks_explicit_clarification_as_clarified(monkeypatch) -> None:
+    """F3 (Refs #2534): explicit clarification field wins over partial history."""
+    client = _client(monkeypatch)
+    response = client.post(
+        "/v1/brain/route",
+        json={
+            "task": "Continue the deployment",
+            "previous_attempts": [
+                {"capability_name": "deploy_app", "outcome": "partial"}
+            ],
+            "clarification": "Target the staging environment only.",
+        },
+    )
+
+    assert response.status_code == 200
+    contract = response.json()["plan"]["goal_contract"]
+    assert contract["uncertainty_status"] == "clarified"
+
+
+def test_route_contract_blank_clarification_stays_needs_clarification(
+    monkeypatch,
+) -> None:
+    """F3 (Refs #2534): whitespace-only clarification is not a clarification."""
+    client = _client(monkeypatch)
+    response = client.post(
+        "/v1/brain/route",
+        json={
+            "task": "Continue the deployment",
+            "previous_attempts": [
+                {"capability_name": "deploy_app", "outcome": "partial"}
+            ],
+            "clarification": "   ",
+        },
+    )
+
+    assert response.status_code == 200
+    contract = response.json()["plan"]["goal_contract"]
+    assert contract["uncertainty_status"] == "needs_clarification"

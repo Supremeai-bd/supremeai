@@ -1,13 +1,61 @@
 """OpenAI-compatible /v1/models + /v1/chat/completions — moved out of gateway/service/app.py, behaviour unchanged (seam contract: route_seam)."""
 from __future__ import annotations
 
-from typing import Optional
+import json
+from typing import Any, Optional
 
 from fastapi import APIRouter, Header, Request
+from fastapi.responses import JSONResponse
 
+from . import brain_adapter as _brain_adapter
 from .route_seam import seam as _seam
 
 router = APIRouter()
+
+
+def _attach_answer_metadata(response: Any, body: Any) -> Any:
+    """Production-path answer metadata: F4 verification label + F2 hook.
+
+    F4 (Refs #2539 → #2514 F4/G4 → #4): task-like non-stream answers carry
+    the evidence-gated ``verification`` label (honest ``unverified`` —
+    never an implied fulfillment). F2 (Refs #2527): the experience hook
+    fires here too — this router is the Docker entrypoint path
+    (``gateway.service.app:app``), so the endpoint-level wiring must live
+    here, not only in the secondary ``gateway/main.py`` app.
+
+    Fail-open by contract: any failure returns the original response
+    untouched; smalltalk/error/stream responses are never rebuilt.
+    """
+    try:
+        if not isinstance(body, dict) or body.get("stream"):
+            return response
+        messages = body.get("messages")
+        if isinstance(response, dict):
+            payload: Any = response
+            is_json_response = False
+        else:
+            try:
+                payload = json.loads(bytes(response.body))
+            except Exception:  # noqa: BLE001 — non-JSON response shapes pass through
+                return response
+            if not isinstance(payload, dict):
+                return response
+            is_json_response = True
+        attached = _brain_adapter.attach_verification_label(messages, False, payload)
+        # F2: flag-gated no-op unless BRAIN_EXPERIENCE_ENABLED is configured.
+        _brain_adapter.schedule_experience_record(messages, False, payload)
+        if not attached or not is_json_response:
+            return response
+        headers = {
+            key: value
+            for key, value in response.headers.items()
+            if key.lower() not in {"content-length", "content-type"}
+        }
+        return JSONResponse(
+            status_code=response.status_code, content=payload, headers=headers
+        )
+    except Exception:  # noqa: BLE001 — metadata must never break chat
+        return response
 
 
 
@@ -104,4 +152,5 @@ async def chat_completions(
 ):
     """Main OpenAI-compatible completion endpoint."""
     body = await _seam("_read_json_body")(request)
-    return await _seam("_execute_chat_completion")(request, body, x_supremeai_key)
+    response = await _seam("_execute_chat_completion")(request, body, x_supremeai_key)
+    return _attach_answer_metadata(response, body)

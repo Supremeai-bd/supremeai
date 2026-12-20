@@ -83,20 +83,26 @@ def test_one_source_many_consumers_is_not_a_cycle():
     assert two_way_sync_violations(entries) == []
 
 
-def test_lint_registry_reports_two_way_sync_problem():
-    with tempfile.TemporaryDirectory(prefix="mirror-twoway-") as tmp:
-        root = pathlib.Path(tmp)
-        (root / "tests").mkdir()
-        (root / "tests" / "test_proof.py").write_text("# proof\n", encoding="utf-8")
-        registry = {
-            "schema": "mirror-registry/1",
-            "updated": "2026-01-01",
-            "entries": [
-                {"id": "cr/a", "kind": "cross-repo", "source_ssot": "supremeai-public:a/**", "consumer": "b/**", "sync_mechanism": "patch-lane", "proving_test": "tests/test_proof.py", "reason": "r", "expiry": "2099-01-01"},
-                {"id": "cr/b", "kind": "cross-repo", "source_ssot": "supremeai:b/**", "consumer": "a/**", "sync_mechanism": "patch-lane", "proving_test": "tests/test_proof.py", "reason": "r", "expiry": "2099-01-01"},
-            ],
-            "decommission_waves": [{"wave": "W0", "domain": "d", "expected_pair_count": 2, "owner_gate": False}],
-        }
-        allowlist = {"allowlist": [{"glob": "supremeai:b/**"}, {"glob": "supremeai-public:a/**"}]}
-        problems = lint_registry(registry, allowlist, root)
-        assert any("two-way sync" in p for p in problems), problems
+def test_lint_registry_reports_two_way_sync_problem(tmp_path):
+    proof = tmp_path / "tests" / "test_proof.py"
+    proof.parent.mkdir(parents=True, exist_ok=True)
+    proof.write_text("# proof\n", encoding="utf-8")
+    base_fields = {
+        "kind": "cross-repo",
+        "sync_mechanism": "patch-lane",
+        "proving_test": "tests/test_proof.py",
+        "reason": "test",
+        "expiry": "2099-01-01",
+    }
+    registry = {
+        "schema": "mirror-registry/1",
+        "updated": "2026-01-01",
+        "entries": [
+            {**base_fields, "id": "cr/a", "source_ssot": "supremeai-public:a/**", "consumer": "b/**"},
+            {**base_fields, "id": "cr/b", "source_ssot": "supremeai:b/**", "consumer": "a/**"},
+        ],
+        "decommission_waves": [{"wave": "W0", "domain": "d", "expected_pair_count": 2, "owner_gate": False}],
+    }
+    allowlist = {"allowlist": [{"glob": "supremeai:b/**"}, {"glob": "supremeai-public:a/**"}]}
+    problems = lint_registry(registry, allowlist, tmp_path)
+    assert any("two-way sync" in p for p in problems), problems

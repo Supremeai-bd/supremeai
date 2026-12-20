@@ -737,7 +737,7 @@ jobs:
       held: ${{ steps.owner-precheck.outputs.held }}
     permissions:
       actions: write
-      contents: read
+      contents: write
       issues: write
       pull-requests: write
     steps:
@@ -787,6 +787,9 @@ jobs:
             echo "is_rank_1=true" >> "$GITHUB_OUTPUT"
           else
             echo "is_rank_1=false" >> "$GITHUB_OUTPUT"
+            # বাংলা মন্তব্য: ওয়েটিং ছোট PR (< 10,000 diff chars, no owner hold, no conflict)
+            # main মার্জের জন্য অপেক্ষা না করে সাথে সাথেই ব্যাচ-হোস্ট PR-এ ফোল্ড করে দাও।
+            PR_CONSOLIDATION_DIFF_LIMIT=10000 python3 scripts/ci/sync_pr_queue_labels.py --live-queue --consolidate || true
             # বাংলা মন্তব্য: কনকারেন্সি গ্রুপে (ci-pr-serial-lane) Rank-1 PR-এর
             # রান ড্রপ/ক্যান্সেল হয়ে গেলে ডেডলক ভাঙতে সেটিকে স্বয়ংক্রিয়ভাবে জাগিয়ে দাও।
             if [ -n "$ACTIVE_RANK_1" ]; then
