@@ -30,8 +30,9 @@ except ImportError:  # pragma: no cover - rollout bridge
         return None
 
 ORG = "Supremeai-bd"
-# বাংলা: owner contract #1766-এর strict <100000 character ceiling; exact-boundary bundle নয়।
-DIFF_LIMIT = 100_000
+# বাংলা: owner contract #1766-এর strict <DIFF_LIMIT character ceiling (env দিয়ে
+# PR_CONSOLIDATION_DIFF_LIMIT=10000 সেট করে ছোট PR ব্যাচ রোলআপ করা যায়)।
+DIFF_LIMIT = int(os.environ.get("PR_CONSOLIDATION_DIFF_LIMIT", "100000"))
 DIFF_BUDGET = DIFF_LIMIT - 1
 MAX_FOLDS_PER_RUN = 5
 FOLD_CONFLICT_LABEL = "hold:fold-conflict"
