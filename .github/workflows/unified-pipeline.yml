@@ -22,7 +22,7 @@ on:
       - '**'
       - '!**/*.md'
       - '!config/pr_pipeline_queue.yaml'
-      - '!scripts/ops/_INDEX.md'
+      - '!ops/ops/_INDEX.md'
       - '**/AGENTS.md'
       - '.github/**'
       - 'public-mirror/**'
@@ -190,7 +190,7 @@ jobs:
           ALLOW_LOCAL_CI: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.force_deploy && !inputs.force_cloud)) }}
         run: |
           if [ "$ALLOW_LOCAL_CI" = true ]; then
-            python scripts/ci/resolve_execution_tier.py
+            python ops/ci/resolve_execution_tier.py
           else
             # Also safe while the trusted base still has the old resolver.
             printf 'execution_tier=github-ubuntu-render-backend\nis_local_online=false\n' >> "$GITHUB_OUTPUT"
@@ -231,15 +231,15 @@ jobs:
           python -m pip install 'ruff==0.14.14' 'PyYAML==6.0.3'
           pip install --quiet -r requirements-dev.lock
       - name: Fast fatal error & syntax lint
-        run: ruff check apps/core/ apps/gateway/ scripts/ci/ --select E9,F63,F7,F82 --exclude apps/core/tests/
+        run: ruff check apps/core/ apps/gateway/ ops/ci/ --select E9,F63,F7,F82 --exclude apps/core/tests/
       - name: Runner probe exception and exec checks
-        run: ruff check --isolated --select BLE001,S110,S102 scripts/ci/check_opportunistic_audit.py scripts/ci/resolve_execution_tier.py
+        run: ruff check --isolated --select BLE001,S110,S102 ops/ci/check_opportunistic_audit.py ops/ci/resolve_execution_tier.py
       - name: Compile-check every deploy-critical Python path
         run: python -m compileall -q gateway core browser scripts
       - name: SLE ledger script sanity (measurement only)
-        run: python3 scripts/ci/sle_ledger.py --help >/dev/null
+        run: python3 ops/ci/sle_ledger.py --help >/dev/null
       - name: Validate GitHub workflow semantics
-        run: python scripts/ci/workflow_validity_guard.py --check
+        run: python ops/ci/workflow_validity_guard.py --check
       # বাংলা (PR run-data 2026-12-10): ১০০ PR রানে Tier-1 ব্যর্থতার ২২টি governance roster-এ — replay-তে
       # ২১টিই এই দুই step-এ ধরা পড়ে (new-code budget একাই ১৭; বাকিগুলো stdlib, মোট ~১২s)। আগে ~২.১ মিনিটে
       # ব্যর্থ হতো আর ততক্ষণে CodeQL/Tier 1 gate ~৪-৫ মিনিট রানটাইম পোড়াত; এখানে ব্যর্থ হলে সেগুলো শুরুই হয় না।
@@ -247,7 +247,7 @@ jobs:
       - name: Obvious-failure guards (architecture gaps, silent exceptions, guard inventory, SARIF perms)
         env:
           GITHUB_BASE_REF: ${{ github.event.repository.default_branch }}
-        run: python scripts/ci/run_all_guards.py --fast --early only --jobs 4
+        run: python ops/ci/run_all_guards.py --fast --early only --jobs 4
 
   sle-receipt:
     name: "SLE Receipt (measurement)"
@@ -266,7 +266,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ github.event.repository.default_branch }}
-          sparse-checkout: scripts/ci/sle_ledger.py
+          sparse-checkout: ops/ci/sle_ledger.py
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Build SLE receipt (best-effort)
@@ -280,10 +280,10 @@ jobs:
           vis="${REPO_VISIBILITY:-private}"
           case "$vis" in public|private) ;; *) vis=private ;; esac
           extra=()
-          if python3 scripts/ci/sle_ledger.py --help 2>&1 | grep -q -- '--run-id'; then
+          if python3 ops/ci/sle_ledger.py --help 2>&1 | grep -q -- '--run-id'; then
             extra+=(--run-id "${GITHUB_RUN_ID}" --run-attempt "${GITHUB_RUN_ATTEMPT}" --pr-number "${PR_NUMBER:-}" --is-pr "${IS_PR:-}" --queue-eligible "${QUEUE_ELIGIBLE:-}" --head-sha "${GITHUB_SHA}")
           fi
-          python3 scripts/ci/sle_ledger.py \
+          python3 ops/ci/sle_ledger.py \
             --jobs-json /tmp/sle_jobs.json \
             --repo-visibility "$vis" \
             "${extra[@]}" \
@@ -336,7 +336,7 @@ jobs:
           SOURCE_RUN_ID: ${{ github.run_id }}
           SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
           SOURCE_HEAD_SHA: ${{ github.sha }}
-        run: python3 scripts/ci/workflow_annotation_summary.py
+        run: python3 ops/ci/workflow_annotation_summary.py
 
   # =========================================================================
   # STAGE 3: POST-MERGE PRODUCTION DEPLOY & CANARY (Push to Main or Manual Dispatch)
@@ -411,7 +411,7 @@ jobs:
           PR_CONSOLIDATION_DIFF_LIMIT: "10000"
         run: |
           pip install -q pyyaml
-          python3 scripts/ci/sync_pr_queue_labels.py --live-queue --consolidate
+          python3 ops/ci/sync_pr_queue_labels.py --live-queue --consolidate
       - name: Update & wake lowest eligible open PR
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || github.token }}
