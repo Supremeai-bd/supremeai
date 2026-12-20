@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -86,8 +87,12 @@ class FakeRunner:
 
     def __call__(self, cmd, cwd, env, stdin):
         acct = env.get("CLOUDFLARE_ACCOUNT_ID")
+        config_text = None
+        if "--config" in cmd:
+            config_text = (cwd / cmd[cmd.index("--config") + 1]).read_text(encoding="utf-8")
         self.calls.append({"cmd": cmd, "cwd": cwd, "acct": acct, "stdin": stdin,
-                           "token": env.get("CLOUDFLARE_API_TOKEN"), "key": env.get("CLOUDFLARE_API_KEY")})
+                           "token": env.get("CLOUDFLARE_API_TOKEN"), "key": env.get("CLOUDFLARE_API_KEY"),
+                           "config": config_text})
         if cmd[:3] == ["npx", "wrangler", "deploy"]:
             if acct in self.fail_accounts:
                 return 1
@@ -111,7 +116,10 @@ def test_config_is_consistent():
         for label in [spec["account"], *spec.get("replicas", []), *spec.get("retire_from", [])]:
             assert label in labels
     assert config["workers"]["supremeai-render-keepwarm"]["account"] == "secondary"
-    assert config["workers"]["supremeai-core-edge"]["replicas"] == ["tertiary"]
+    core_edge = config["workers"]["supremeai-core-edge"]
+    assert core_edge["replicas"] == ["tertiary"]
+    assert "kv_namespaces" not in core_edge
+    assert core_edge["replica_kv_namespaces"]["SUPREMEAI_KV"] == "SUPREMEAI_KV"
 
 
 def test_resolve_account_prefers_token_then_global_key():
@@ -132,6 +140,45 @@ def test_with_kv_ids_only_touches_matching_binding():
             '[[kv_namespaces]]\nbinding = "B"\nid = "old-b"\n')
     out = cwd_mod.with_kv_ids(toml, {"A": "new-a"})
     assert 'id = "new-a"' in out and 'id = "old-b"' in out and "old-a" not in out
+
+
+def test_find_kv_namespace_is_account_scoped_and_read_only():
+    cf = FakeCloudflare()
+    cf.kv[("acct1", "SUPREMEAI_KV")] = "kv-primary"
+    primary = cfa.CloudflareApi(cfa.resolve_account(cfa.load_config(), "primary", ENV), cf)
+    tertiary = cfa.CloudflareApi(cfa.resolve_account(cfa.load_config(), "tertiary", ENV), cf)
+    assert primary.find_kv_namespace("SUPREMEAI_KV") == "kv-primary"
+    assert primary.has_kv_namespace("kv-primary")
+    assert not tertiary.find_kv_namespace("SUPREMEAI_KV")
+    assert not tertiary.has_kv_namespace("kv-primary")
+    assert all(method == "GET" for method, _url, _headers in cf.calls)
+
+
+def test_kv_namespace_creation_fails_closed_on_malformed_or_truncated_listing():
+    account = cfa.resolve_account(cfa.load_config(), "primary", ENV)
+    calls = []
+
+    def null_result(method, _url, _headers, _body):
+        calls.append(method)
+        return {"success": True, "result": None}
+
+    api = cfa.CloudflareApi(account, null_result)
+    with pytest.raises(cfa.CloudflareApiError, match="listing was malformed"):
+        api.ensure_kv_namespace("SUPREMEAI_KV")
+    assert calls == ["GET"]  # A null listing must not trigger a duplicate POST.
+
+    pages = []
+
+    def over_limit(method, url, _headers, _body):
+        page = int(url.rsplit("page=", 1)[1])
+        pages.append((method, page))
+        result = [{"id": f"id-{page}-{index}", "title": f"namespace-{page}-{index}"} for index in range(100)]
+        return {"success": True, "result": result}
+
+    api = cfa.CloudflareApi(account, over_limit)
+    with pytest.raises(cfa.CloudflareApiError, match="exceeded the 1,000-item safety limit"):
+        api.ensure_kv_namespace("SUPREMEAI_KV")
+    assert pages == [("GET", page) for page in range(1, 12)]
 
 
 def test_keepwarm_moves_to_secondary_then_retires_primary(monkeypatch):
@@ -181,13 +228,21 @@ def test_total_failure_exits_1(capsys):
     assert "super-secret-value" not in capsys.readouterr().out
 
 
-def test_core_edge_deploys_failover_replica():
+def test_core_edge_deploys_account_scoped_kv_on_home_and_replica():
     cf = FakeCloudflare()
     runner = FakeRunner(cf=cf, worker="supremeai-core-edge", crons=[])
     env = dict(ENV, SUPABASE_URL="https://db", AUTH_SECRET="a")
     assert deployer(cf, runner, env).deploy("supremeai-core-edge", []) == 0
-    deploys = [c["acct"] for c in runner.calls if c["cmd"][:3] == ["npx", "wrangler", "deploy"]]
-    assert deploys == ["acct1", "acct3"]
+    deployments = [c for c in runner.calls if c["cmd"][:3] == ["npx", "wrangler", "deploy"]]
+    assert [call["acct"] for call in deployments] == ["acct1", "acct3"]
+    assert deployments[0]["config"] is None, "the canonical home namespace ID must not be silently replaced"
+    assert deployments[1]["config"] is not None, "replica gets its account-scoped Wrangler override"
+    home_toml = (ROOT / "infrastructure/edge-gateway/wrangler.toml").read_text(encoding="utf-8")
+    home_id = re.search(r'(?m)^id = "([^"]+)"', home_toml).group(1)
+    replica_id = re.search(r'(?m)^id = "([^"]+)"', deployments[1]["config"]).group(1)
+    assert home_id == "b22aebebee9d4f1082fd77558e73c052"
+    assert replica_id == "kv-acct3-SUPREMEAI_KV" and replica_id != home_id
+    assert cf.kv == {("acct3", "SUPREMEAI_KV"): replica_id}
     installs = [c for c in runner.calls if c["cmd"][:2] == ["npm", "install"]]
     assert len(installs) == 2
     secrets = {(c["acct"], c["cmd"][4]) for c in runner.calls if c["cmd"][:4] == ["npx", "wrangler", "secret", "put"]}

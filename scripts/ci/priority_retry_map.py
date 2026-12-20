@@ -1,47 +1,36 @@
 """PR priority-retry mapping (roadmap Plan A2) — বিশুদ্ধ সিদ্ধান্ত ইঞ্জিন।
 
 একই PR-এ নতুন commit এলে আগের **নির্ভরযোগ্য** run-এর failed job আগে নতুন
-SHA-তে চলে (priority stage); সব pass হলে বাকি required jobs parallel।
-নীতি (প্ল্যান অনুযায়ী, fail-safe):
+SHA-তে চলে (priority stage); তারপর বর্তমান CI lane-এ সব required check চালায়।
+নীতি (fail-safe):
 
-- আগের run অবশ্যই একই repo/workflow-এর **completed** ও **non-cancelled**
-  attempt হতে হবে এবং head SHA ভিন্ন হতে হবে; ambiguous/incomplete/API-ত্রুটি
-  হলে guessing নয় — স্বাভাবিক full parallel flow (খালি retry তালিকা)।
-- শুধুমাত্র জানা ম্যাপযোগ্য job (ব্যাটারি/গার্ড শার্ড) retry হয়; অজানা/CodeQL/
-  infra job = unmapped → fallback (পুরো run parallel হবেই)।
+- আগের run অবশ্যই একই PR/workflow-এর **completed** হতে হবে; failure-cancel হলে
+  job-level failure উদ্ধারে cancelled workflow-ও গ্রহণ করা হয়। PR head SHA আলাদা
+  হতে হবে; API-র `head_sha` synthetic merge commit হতে পারে, তাই nested PR head
+  `pull_requests[].head.sha` ব্যবহার হয়।
+- পরিচিত battery/guards job-গুলো তাদের সম্পূর্ণ shared runner script দিয়ে
+  retry হয়; অজানা/CodeQL/infra job-এর ক্ষেত্রে targeted retry হয় না, কিন্তু
+  বর্তমান full CI lane তবু স্বাভাবিকভাবেই চলবে।
 - prior run কেবল ordering hint — পুরোনো SHA-এর pass কখনো reuse নয়; প্রতিটি
   mapped command নতুন SHA-তে বাস্তবে চলে।
 """
 
 from __future__ import annotations
 
-import os
-import tempfile
 from typing import Any
 
-# বাংলা: sklearn-ধাঁচের scratch পথ — tempfile.gettempdir() দিয়ে প্ল্যাটফর্ম-নিরপেক্ষভাবে
-# (Linux CI-তে ঠিক `/tmp/pr-battery-status.json`-ই থাকে; wrapped-ডেটা argv-তে নয়)।
-_STATUS_JSON = os.path.join(tempfile.gettempdir(), "pr-battery-status.json")
-
 # ম্যাপ: job name → চালানোর কমান্ড (constant argv; কোনো বাইরের ডেটা argv-তে নয়)।
-# ব্যাটারি = assertion-সমতুল্য সেট (coverage ছাড়া — coverage মূল job-এই থাকে;
-# v1-এ skip-optimization নেই, মূল job আবার চলবেই)।
+# Shared scripts keep retry checks identical to the full battery/guards matrix job.
 _RETRY_COMMANDS: dict[str, list[list[str]]] = {
     "PR Tests (Tier 2 battery) (battery)": [
-        [
-            "python3", "scripts/ci/run_pytest_budgeted.py",
-            "--budget-seconds", "480", "--stall-seconds", "150",
-            "--status-json", _STATUS_JSON, "--",
-            "@config/ci/pr-battery.args", "-n", "auto", "--dist", "worksteal",
-        ],
+        ["bash", "scripts/ci/run_pr_battery_shard.sh"],
     ],
     "PR Tests (Tier 2 battery) (guards)": [
-        ["python3", "scripts/ci/import_time_ratchet.py"],
-        ["python3", "scripts/ci/contract_fuzz_guard.py", "--check", "--max-time", "30"],
+        ["bash", "scripts/ci/run_pr_guard_shard.sh"],
     ],
 }
 
-# সম্পূর্ণ/নির্ভরযোগ্য সমাপ্তি; cancelled/skipped রান = fallback (আগের মতোই full parallel)。
+# Normal selection accepts completed runs; only failure-cancel recovery opts into `cancelled`.
 _USABLE_RUN_CONCLUSIONS = {"failure", "success"}
 # job-স্তরে retry-যোগ্য সমাপ্তি; timed_out-ও পুনরায় চালানো যায় (report-এ চিহ্নিত থাকে)।
 _RETRYABLE_JOB_CONCLUSIONS = {"failure", "timed_out"}
@@ -60,11 +49,15 @@ def map_jobs_to_commands(job_names: list[str]) -> tuple[list[list[str]], list[st
     return commands, unmapped
 
 
-def select_prior_run(runs: list[Any], current_sha: str) -> dict | None:
+def select_prior_run(runs: list[Any], current_sha: str, *, allow_cancelled: bool = False) -> dict | None:
     """সর্বশেষ উপযুক্ত পূর্ববর্তী run, অথবা None (fallback)।
 
-    runs = workflow-runs API তালিকা (`workflow_runs` বা সরাসরি list)। শুধুমাত্র
-    completed+non-cancelled ও head_sha != current_sha গ্রহণযোগ্য; ambiguity = None।
+    runs = workflow-runs API তালিকা (`workflow_runs` বা সরাসরি list)। সাধারণত
+    completed+non-cancelled run-ই গ্রহণযোগ্য; failure-triggered workflow cancel-এর
+    পর terminal failed job পড়ার জন্য caller চাইলে completed+cancelled-ও বেছে নিতে
+    পারে. PR-head SHA != current_sha হতে হবে। REST-এর workflow-run `head_sha`
+    synthetic merge commit হতে পারে; PR run-এ nested `pull_requests[].head.sha`-ই
+    source head। ambiguity = None।
     """
     if not isinstance(runs, list):
         return None
@@ -75,13 +68,30 @@ def select_prior_run(runs: list[Any], current_sha: str) -> dict | None:
     for run in items:
         if not isinstance(run, dict):
             return None  # অপ্রত্যাশিত আকৃতি = ambiguous → fallback
-        head_sha = run.get("head_sha")
+        pull_requests = run.get("pull_requests")
+        if isinstance(pull_requests, list) and pull_requests:
+            pr_head_shas = []
+            for pr in pull_requests:
+                if not isinstance(pr, dict):
+                    return None
+                head = pr.get("head")
+                head_sha = head.get("sha") if isinstance(head, dict) else None
+                if not isinstance(head_sha, str):
+                    return None
+                pr_head_shas.append(head_sha)
+            if len(set(pr_head_shas)) != 1:
+                return None  # one workflow run cannot safely represent multiple PR heads
+            head_sha = pr_head_shas[0]
+        else:
+            # Preserve compatibility with the pure-policy fixtures and non-PR callers.
+            head_sha = run.get("head_sha")
         status = run.get("status")
         conclusion = run.get("conclusion")
         if not isinstance(head_sha, str) or not isinstance(status, str):
             return None
-        if status != "completed" or conclusion not in _USABLE_RUN_CONCLUSIONS:
-            continue  # incomplete/cancelled রান কখনো নির্বাচন নয়
+        usable_conclusions = _USABLE_RUN_CONCLUSIONS | ({"cancelled"} if allow_cancelled else set())
+        if status != "completed" or conclusion not in usable_conclusions:
+            continue  # queued/in-progress/skipped run নির্বাচন নয়
         if head_sha == current_sha:
             continue  # বর্তমান SHA নয়; শুধু পূর্ববর্তী
         created = run.get("created_at") or ""

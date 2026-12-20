@@ -42,6 +42,7 @@ jobs:
     if: >-
       needs.rank-gate.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      needs.rank-gate.outputs.held == 'false' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -90,7 +91,7 @@ jobs:
       actions: read
       pull-requests: read
     outputs:
-      has_failures: ${{ steps.discover.outputs.has_failures }}
+      has_retries: ${{ steps.discover.outputs.has_retries }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -106,14 +107,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/ci/priority_retry_stage.py --discover \
-            --current-sha "${{ github.event.pull_request.head.sha }}"
+            --current-sha "${{ github.event.pull_request.head.sha }}" \
+            --head-branch "${{ github.head_ref }}"
       - name: Install retry dependencies (only when retrying)
-        if: steps.discover.outputs.has_failures == 'true'
+        if: steps.discover.outputs.has_retries == 'true'
         run: |
           heavy_deps=(ruff pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock pytest-xdist aiosqlite fakeredis "mcp>=1.28.1,<2" "schemathesis==4.35.2")
           python -m pip install -q -r core/requirements.lock -r gateway/requirements.lock "${heavy_deps[@]}"
       - name: Run previously failed checks first (fail-fast gate)
-        if: steps.discover.outputs.has_failures == 'true'
+        if: steps.discover.outputs.has_retries == 'true'
         run: python3 scripts/ci/priority_retry_stage.py --run-mapped
 
   # ── ① Tier 1: fast gates — এক job, এক runner, সব সস্তা যাচাই ────────────────
@@ -675,7 +677,7 @@ jobs:
   # ── ③ Branch freshness: update behind PRs and require a new synchronize run ──
   branch-freshness:
     name: "PR Branch Freshness (live main sync)"
-    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway]
+    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, trivy, osv-pr]
     # Run after every CI result (including failures/skips); this job only refreshes
     # the branch and can never merge. Auto-Merge has a separate all-success gate.
     if: >-
@@ -729,13 +731,27 @@ jobs:
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 8
     outputs:
       is_rank_1: ${{ steps.check.outputs.is_rank_1 }}
+      held: ${{ steps.owner-precheck.outputs.held }}
     permissions:
       actions: read
-      pull-requests: read
+      contents: read
+      issues: write
+      pull-requests: write
     steps:
+      # বাংলা: trusted main-এর code-ই PR diff/API evidence পরীক্ষা করবে; PR code/token execution নয়।
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Check admin and code-budget holds from trusted base
+        id: owner-precheck
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 scripts/ci/owner_approval.py precheck --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER"
       - name: Check if this PR is active Rank-1 (lowest non-failing open PR)
         id: check
         env:
@@ -743,8 +759,16 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           CURRENT_RUN_ID: ${{ github.run_id }}
           CURRENT_BRANCH: ${{ github.head_ref }}
+          OWNER_HELD: ${{ steps.owner-precheck.outputs.held }}
         run: |
-          OPEN_BRANCHES=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --json headRefName --jq '[.[].headRefName]')
+          if [ "$OWNER_HELD" = "true" ]; then
+            echo "is_rank_1=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::PR #$PR_NUMBER held for trusted owner review; excluded from Rank-1 queue."
+            exit 0
+          fi
+          OPEN_BRANCHES=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --limit 1000 \
+            --json headRefName,isDraft,headRepository,labels \
+            | jq -c --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select(.headRepository.nameWithOwner == $repo) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | .headRefName]')
           OTHER_ACTIVE=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "PR CI" --status in_progress \
             --json databaseId,headBranch | jq -r --argjson open "$OPEN_BRANCHES" "[.[] | select(.databaseId != ${CURRENT_RUN_ID}) | select(.headBranch != \"${CURRENT_BRANCH}\") | select(.headBranch as \$b | \$open | index(\$b) != null)] | .[0].headBranch // empty")
           if [ -n "$OTHER_ACTIVE" ]; then
@@ -754,9 +778,10 @@ jobs:
           fi
           # বাংলা মন্তব্য: ওপেন থাকা non-draft PR-গুলোর মধ্যে সবচেয়ে ছোট নম্বরের
           # নন-ফেইলিং PR-টিই Rank-1; সেটি ফেইল করলে পরবর্তী PR স্বয়ংক্রিয়ভাবে Rank-1 হয়।
-          ACTIVE_RANK_1=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open \
-            --json number,isDraft,statusCheckRollup \
-            --jq '[.[] | select(.isDraft == false) | select(([.statusCheckRollup[]? | select(.name != "Dynamic Rank-1 Gate") | select(.conclusion == "FAILURE" or .conclusion == "ERROR")] | length) == 0)] | sort_by(.number) | .[0].number // empty')
+          # Owner-held ও fork PR বাদ দেওয়া হয় যাতে সেগুলো কিউ আটকে না রাখে।
+          ACTIVE_RANK_1=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --limit 1000 \
+            --json number,isDraft,headRepository,labels,statusCheckRollup \
+            | jq -r --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select(.headRepository.nameWithOwner == $repo) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | select(([.statusCheckRollup[]? | select(.name != "Dynamic Rank-1 Gate") | select(.conclusion == "FAILURE" or .conclusion == "ERROR")] | length) == 0)] | sort_by(.number) | .[0].number // empty')
           echo "Active Rank-1 PR: ${ACTIVE_RANK_1:-none} (current: #$PR_NUMBER)"
           if [ "$ACTIVE_RANK_1" = "$PR_NUMBER" ]; then
             echo "is_rank_1=true" >> "$GITHUB_OUTPUT"
@@ -766,42 +791,10 @@ jobs:
             exit 1
           fi
 
-  # ── Trusted owner/budget decision: PR code never supplies merge authority ──
-  owner-approval-precheck:
-    name: "Trusted Owner Approval Precheck"
-    needs: [rank-gate]
-    if: >-
-      needs.rank-gate.result == 'success' &&
-      needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
-      github.event.pull_request.base.ref == 'main' &&
-      !github.event.pull_request.draft &&
-      github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      issues: write
-      pull-requests: write
-    outputs:
-      held: ${{ steps.precheck.outputs.held }}
-    steps:
-      # বাংলা: trusted main-এর code-ই PR diff/API evidence পরীক্ষা করবে; PR code/token execution নয়।
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: main
-          persist-credentials: false
-      - name: Check admin and code-budget holds from trusted base
-        id: precheck
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: python3 scripts/ci/owner_approval.py precheck --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER"
-
   # ── ④ Auto-merge: all CI, trusted approval decision, and freshness must succeed ──
   auto-merge:
     name: "Auto-Merge (enable squash)"
-    needs: [fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, branch-freshness, rank-gate, owner-approval-precheck]
+    needs: [fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, trivy, osv-pr, branch-freshness, rank-gate]
     # always() disables Actions' implicit success() shortcut, so enumerate every
     # dependency explicitly. Failure, skipped, cancelled, or unknown all block.
     if: >-
@@ -812,12 +805,13 @@ jobs:
       needs.tests.result == 'success' &&
       needs.codeql.result == 'success' &&
       needs.edge-gateway.result == 'success' &&
+      needs.trivy.result == 'success' &&
+      needs.osv-pr.result == 'success' &&
       needs.branch-freshness.result == 'success' &&
       needs.branch-freshness.outputs.fresh == 'true' &&
       needs.rank-gate.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      needs.owner-approval-precheck.result == 'success' &&
-      needs.owner-approval-precheck.outputs.held == 'false' &&
+      needs.rank-gate.outputs.held == 'false' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -866,13 +860,12 @@ jobs:
   # ── ⑤ Promote Next Rank-1: inside the same run after auto-merge OR Rank-1 failure ──
   promote-next-rank-1:
     name: "Promote Next Rank-1 PR"
-    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, auto-merge]
+    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, trivy, osv-pr, auto-merge]
     if: >-
       always() &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
-      needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      (needs.auto-merge.result == 'success' || contains(needs.*.result, 'failure'))
+      (needs.rank-gate.outputs.held == 'true' || (needs.rank-gate.outputs.is_rank_1 == 'true' && (needs.auto-merge.result == 'success' || contains(needs.*.result, 'failure'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:
@@ -923,6 +916,7 @@ jobs:
     if: >-
       needs.rank-gate.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      needs.rank-gate.outputs.held == 'false' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -964,6 +958,7 @@ jobs:
     if: >-
       needs.rank-gate.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      needs.rank-gate.outputs.held == 'false' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -982,7 +977,7 @@ jobs:
     name: "Summarize Workflow Warnings"
     if: always() && needs.rank-gate.outputs.is_rank_1 == 'true'
     continue-on-error: true
-    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, branch-freshness, owner-approval-precheck, auto-merge, promote-next-rank-1, trivy, osv-pr]
+    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, branch-freshness, auto-merge, promote-next-rank-1, trivy, osv-pr]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

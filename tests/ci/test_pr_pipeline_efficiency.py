@@ -264,6 +264,14 @@ def test_sarif_failure_annotation_preserves_reason_without_source_snippet(tmp_pa
     assert security_gate._evaluate_sarif(path)[1]["errors"] == ["invalid rule index"]
 
 
+def test_pr_rank_selection_excludes_forks_and_keeps_queue_hold_skips_rerunnable():
+    workflow = (ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8")
+    assert workflow.count("headRepository.nameWithOwner == $repo") == 2
+    assert '.conclusion == "FAILURE" or .conclusion == "ERROR"' in workflow
+    assert "needs.trivy.result == 'success'" in workflow
+    assert "needs.osv-pr.result == 'success'" in workflow
+
+
 def test_cancelled_runs_do_not_create_a_second_verification_failure():
     # Bangla (queue retired): no PR-verdict aggregation lane remains - landing is
     # GitHub native auto-merge in ci-pr.yml, with an explicit success gate per dependency.
@@ -459,7 +467,7 @@ def test_live_golden_eval_runs_in_nightly_ops():
 
 
 # Bangla (queue retired): typed CI-hold recovery retired with the push-time queue lane -
-# PR CI reruns happen naturally on new pushes via ci-pr.yml (concurrency cancel-in-progress).
+# PR CI reruns happen naturally on new pushes via the non-canceling serialized ci-pr.yml lane.
 
 
 def _ancestors(jobs: dict, job_id: str) -> set[str]:
@@ -473,9 +481,30 @@ def _ancestors(jobs: dict, job_id: str) -> set[str]:
     return seen
 
 
-def test_heavy_battery_never_waits_for_tier1_gates_even_transitively():
-    ci_pr = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
-    assert "checks" not in ci_pr["tests"]["needs"]
+def test_required_ci_and_security_gates_stay_in_the_serial_rank_one_lane():
+    ci_pr = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))
+    jobs = ci_pr["jobs"]
+    assert ci_pr["concurrency"]["group"] == "ci-pr-serial-lane"
+    assert ci_pr["concurrency"]["cancel-in-progress"] is False
+
+    expected_needs = {
+        "checks": ["rank-gate", "fast-preflight", "priority-retry"],
+        "tests": ["rank-gate", "fast-preflight", "priority-retry"],
+        "codeql": ["rank-gate", "fast-preflight", "priority-retry"],
+        "edge-gateway": ["rank-gate", "fast-preflight", "priority-retry"],
+        "trivy": ["rank-gate"],
+        "osv-pr": ["rank-gate"],
+    }
+    for job_name, dependencies in expected_needs.items():
+        assert jobs[job_name]["needs"] == dependencies
+        assert "needs.rank-gate.outputs.is_rank_1 == 'true'" in jobs[job_name]["if"]
+        # Unknown/unmapped prior failures disable only the targeted retry, never
+        # the ordinary serialized checks, test, security, or merge lane.
+        assert "priority-retry.outputs.has_retries" not in jobs[job_name]["if"]
+
+    retry_steps = jobs["priority-retry"]["steps"]
+    retry_checkout = next(step for step in retry_steps if step.get("uses", "").startswith("actions/checkout@"))
+    assert retry_checkout["with"]["persist-credentials"] is False
     assert "verify-pr" not in unified_jobs()
 
 

@@ -45,16 +45,18 @@ def test_auto_merge_requires_every_ci_dependency_to_succeed():
     condition = " ".join(auto_merge["if"].split())
     assert "always()" in condition
     ci_gates = {"fast-preflight", "priority-retry", "checks", "tests", "codeql", "edge-gateway"}
+    security_gates = {"trivy", "osv-pr"}
     dependencies = auto_merge["needs"]
-    assert set(dependencies) == ci_gates | {"branch-freshness", "rank-gate", "owner-approval-precheck"}
-    assert "needs.owner-approval-precheck.outputs.held == 'false'" in condition
+    assert set(dependencies) == ci_gates | security_gates | {"branch-freshness", "rank-gate"}
+    assert "needs.rank-gate.outputs.held == 'false'" in condition
     for dependency in dependencies:
         assert re.search(rf"needs\.{re.escape(dependency)}\.result\s*==\s*'success'\s*&&", condition)
     assert "needs.branch-freshness.outputs.fresh == 'true'" in condition
 
     freshness_job = jobs["branch-freshness"]
-    assert set(freshness_job["needs"]) == ci_gates | {"rank-gate"}
+    assert set(freshness_job["needs"]) == ci_gates | security_gates | {"rank-gate"}
     assert "always()" in freshness_job["if"]  # refresh can run after a failed CI result, but never merges
+    assert security_gates <= set(jobs["promote-next-rank-1"]["needs"])
 
     # The expression above is deliberately a strict equality check: these result
     # states must all block the job, including missing/unknown evidence.
@@ -68,33 +70,22 @@ def test_auto_merge_requires_every_ci_dependency_to_succeed():
 def test_auto_merge_runs_trusted_owner_budget_precheck_and_rechecks_on_review():
     workflow = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))
     jobs = workflow["jobs"]
-    precheck = jobs["owner-approval-precheck"]
-    checkout = next(step for step in precheck["steps"] if step.get("uses", "").startswith("actions/checkout@"))
-    decision = next(step for step in precheck["steps"] if step.get("id") == "precheck")
+    assert "owner-approval-precheck" not in jobs
+    rank_gate = jobs["rank-gate"]
+    checkout = next(step for step in rank_gate["steps"] if step.get("uses", "").startswith("actions/checkout@"))
+    decision = next(step for step in rank_gate["steps"] if step.get("id") == "owner-precheck")
     assert checkout["with"]["ref"] == "main"
-    assert precheck["permissions"]["pull-requests"] == "write"
-    assert precheck["permissions"]["issues"] == "write"
+    assert rank_gate["permissions"]["pull-requests"] == "write"
+    assert rank_gate["permissions"]["issues"] == "write"
     assert "owner_approval.py precheck" in decision["run"]
-    assert precheck["outputs"]["held"] == "${{ steps.precheck.outputs.held }}"
+    assert rank_gate["outputs"]["held"] == "${{ steps.owner-precheck.outputs.held }}"
     triggers = workflow.get(True, workflow.get("on"))
     assert triggers["pull_request_review"]["types"] == ["submitted"]
     assert "github.event_name == 'pull_request_review'" in jobs["auto-merge"]["if"]
     assert '"submitted"' in jobs["auto-merge"]["if"]
     for job in ("fast-preflight", "priority-retry", "checks", "tests", "codeql", "edge-gateway",
-                "branch-freshness", "owner-approval-precheck", "rank-gate"):
+                "branch-freshness", "rank-gate"):
         assert "github.event_name == 'pull_request_review'" in jobs[job]["if"], job
-
-
-def test_failed_battery_cases_are_exposed_as_safe_check_annotations():
-    jobs = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
-    battery = jobs["tests"]
-    run = next(step for step in battery["steps"] if step.get("name") == "Run Full Unit & Component Guard Battery")
-    summary = next(step for step in battery["steps"] if "Summarize failed PR battery cases" in step.get("name", ""))
-    assert "--junitxml=/tmp/pr-battery.xml" in run["run"]
-    assert summary["if"] == "always() && matrix.shard == 'battery'"
-    assert "::error title=PR battery test failure" in summary["run"]
-    assert "failure" in summary["run"] and "error" in summary["run"]
-    assert "message" not in summary["run"]  # Do not echo assertion payloads or possible secrets.
 
 
 def test_auto_merge_step_is_conditional_on_freshness_evidence():

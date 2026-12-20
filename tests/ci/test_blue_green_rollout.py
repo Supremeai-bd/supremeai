@@ -3,10 +3,13 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import urllib.error
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
+import yaml
 
 from scripts.ci import blue_green_rollout as rollout
 
@@ -43,12 +46,47 @@ def _configure_rollout(monkeypatch: pytest.MonkeyPatch, *, current: str | None =
     monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "account-test")
     monkeypatch.setenv("CLOUDFLARE_KV_NAMESPACE_ID", "namespace-test")
     monkeypatch.setenv("GITHUB_SHA", TARGET_SHA)
+    monkeypatch.setattr(rollout, "resolve_primary_kv_namespace_id", lambda *_args: "namespace-test")
     monkeypatch.setenv("ACTIVE_ID", "srv-active123")
     monkeypatch.setenv("ACTIVE_KEY", "active-key")
     monkeypatch.setenv("STANDBY_ID", "srv-standby123")
     monkeypatch.setenv("STANDBY_KEY", "standby-key")
     monkeypatch.setattr(rollout, "build_pairs", lambda: (("ACTIVE_API_BACKEND", *_slots()),))
     monkeypatch.setattr(rollout, "read_kv_value", lambda *_args: current)
+
+
+def test_blue_green_resolves_primary_namespace_from_wrangler_and_checks_account(monkeypatch: pytest.MonkeyPatch) -> None:
+    observed = []
+    wrangler = (ROOT / "infrastructure/edge-gateway/wrangler.toml").read_text(encoding="utf-8")
+    canonical_id = re.search(r'(?m)^id = "([^"]+)"', wrangler).group(1)
+
+    class FakeCloudflareApi:
+        def __init__(self, account):
+            observed.append(("account", account.label, account.account_id))
+
+        def has_kv_namespace(self, namespace_id):
+            observed.append(("namespace", namespace_id))
+            return namespace_id == canonical_id
+
+    monkeypatch.setattr(rollout, "CloudflareApi", FakeCloudflareApi)
+    assert rollout.resolve_primary_kv_namespace_id("account-test", "cf-test", canonical_id) == canonical_id
+    assert observed == [("account", "primary", "account-test"), ("namespace", canonical_id)]
+
+    with pytest.raises(RuntimeError, match="does not match"):
+        rollout.resolve_primary_kv_namespace_id("account-test", "cf-test", "stale-namespace")
+
+
+def test_blue_green_namespace_must_exist_on_the_primary_account(monkeypatch: pytest.MonkeyPatch) -> None:
+    class MissingNamespaceApi:
+        def __init__(self, _account):
+            pass
+
+        def has_kv_namespace(self, _namespace_id):
+            return False
+
+    monkeypatch.setattr(rollout, "CloudflareApi", MissingNamespaceApi)
+    with pytest.raises(RuntimeError, match="does not belong"):
+        rollout.resolve_primary_kv_namespace_id("account-test", "cf-test")
 
 
 def test_registry_dependency_fails_closed_when_pyyaml_is_missing(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -151,6 +189,28 @@ def test_render_trigger_pins_exact_sha_and_requires_deploy_id(monkeypatch: pytes
     assert rollout.trigger_render_deploy("not-a-service", "render-key", TARGET_SHA) is None
 
 
+def test_run_rollout_requires_cloudflare_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("CLOUDFLARE_API_TOKEN", raising=False)
+    monkeypatch.delenv("CLOUDFLARE_ACCOUNT_ID", raising=False)
+    monkeypatch.setattr(rollout, "resolve_primary_kv_namespace_id", lambda *_args: pytest.fail("must not resolve without credentials"))
+
+    assert rollout.run_rollout() == 1
+
+
+def test_run_rollout_rejects_namespace_mismatch_before_reading_kv(monkeypatch: pytest.MonkeyPatch) -> None:
+    _configure_rollout(monkeypatch)
+    monkeypatch.setattr(
+        rollout,
+        "resolve_primary_kv_namespace_id",
+        lambda *_args: (_ for _ in ()).throw(RuntimeError("stale namespace")),
+    )
+    read = Mock(side_effect=AssertionError("wrong namespace must not be read"))
+    monkeypatch.setattr(rollout, "read_kv_value", read)
+
+    assert rollout.run_rollout() == 1
+    read.assert_not_called()
+
+
 def test_missing_active_pointer_is_initialized_without_starting_a_rollout(monkeypatch: pytest.MonkeyPatch) -> None:
     _configure_rollout(monkeypatch, current=None)
     deployed = []
@@ -227,7 +287,10 @@ def test_run_rollout_fails_closed_on_unknown_current_pointer(monkeypatch: pytest
     assert deployed == []
 
 
-def test_deploy_workflow_installs_registry_parser() -> None:
+def test_deploy_workflow_installs_registry_parser_and_uses_canonical_primary_kv() -> None:
     workflow = (ROOT / ".github" / "workflows" / "_cd-deploy.yml").read_text(encoding="utf-8")
     blue_green_job = workflow.split("  blue-green-kv-switch:", 1)[1].split("\n  # ", 1)[0]
     assert "python -m pip install 'PyYAML==6.0.3'" in blue_green_job
+    parsed = yaml.safe_load(workflow)["jobs"]["blue-green-kv-switch"]
+    assert parsed["needs"] == "deploy-and-verify"
+    assert "Optional legacy ID must match" in blue_green_job
