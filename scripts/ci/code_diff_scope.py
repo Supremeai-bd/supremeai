@@ -145,13 +145,21 @@ def collect(
         seen.add(path)
         if not is_tracked_path(path):
             continue
-        head_text = (root / path).read_text(encoding="utf-8", errors="replace") \
-            if (root / path).is_file() else ""
+        if status.startswith(("A", "M")):
+            target = root / path
+            try:
+                head_text = target.read_text(encoding="utf-8", errors="replace") if target.is_file() else None
+            except OSError as exc:
+                raise RuntimeError(f"cannot read head evidence for {path}: {exc}") from exc
+            if head_text is None:
+                raise RuntimeError(f"missing head evidence for {path}")
         if status.startswith("A"):
             added.append(path)
             head_sizes[path] = line_count(head_text)
         elif status.startswith("M"):
-            base_text = _read_at(base_ref, path, root=root) or ""
+            base_text = _read_at(base_ref, path, root=root)
+            if base_text is None:
+                raise RuntimeError(f"missing base evidence for {path} at {base_ref}")
             modified.append(path)
             base_sizes[path] = line_count(base_text)
             head_sizes[path] = line_count(head_text)

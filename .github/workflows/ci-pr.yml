@@ -23,6 +23,8 @@ name: PR CI
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted]
 
 permissions: {}
 
@@ -35,7 +37,7 @@ jobs:
   rank-gate:
     name: "Dynamic Rank-1 Gate"
     if: >-
-      github.event_name == 'pull_request' &&
+      (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.action != 'closed' &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -146,7 +148,7 @@ jobs:
     if: >-
       needs.rank-gate.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      github.event_name == 'pull_request' &&
+      (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
@@ -172,7 +174,7 @@ jobs:
       - name: New-code budget (bloat stopped at the door)
         env:
           GITHUB_BASE_REF: ${{ github.event.pull_request.base.ref }}
-        run: python scripts/ci/new_code_budget_guard.py --check
+        run: python scripts/ci/new_code_budget_guard.py --check --hold-on-overage
 
   # ── Plan A2: failure-aware priority retry — একই PR-এর আগের নির্ভরযোগ্য run-এর
   #    failed battery/guard shard নতুন SHA-তে আগে চলে; তারপর serial lane স্বাভাবিকভাবে
@@ -183,7 +185,7 @@ jobs:
     if: >-
       always() && !cancelled() &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      github.event_name == 'pull_request' &&
+      (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
@@ -241,7 +243,7 @@ jobs:
     if: >-
       always() && !cancelled() &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      github.event_name == 'pull_request' &&
+      (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
@@ -291,7 +293,7 @@ jobs:
       - name: New-code budget (bloat stopped at the door)
         env:
           GITHUB_BASE_REF: ${{ github.event.pull_request.base.ref }}
-        run: python scripts/ci/new_code_budget_guard.py --check
+        run: python scripts/ci/new_code_budget_guard.py --check --hold-on-overage
       - name: Obvious-failure guards (architecture gaps, silent exceptions, guard inventory, SARIF perms)
         env:
           GITHUB_BASE_REF: ${{ github.event.pull_request.base.ref }}
@@ -477,7 +479,7 @@ jobs:
     if: >-
       always() && !cancelled() &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      github.event_name == 'pull_request' &&
+      (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
@@ -535,7 +537,7 @@ jobs:
     if: >-
       always() && !cancelled() &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      github.event_name == 'pull_request' &&
+      (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
@@ -620,7 +622,7 @@ jobs:
     if: >-
       always() && !cancelled() &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      github.event_name == 'pull_request' &&
+      (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
@@ -692,11 +694,11 @@ jobs:
     if: >-
       always() && (contains(needs.*.result, 'failure') || !cancelled()) &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      github.event_name == 'pull_request' &&
+      (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      contains(fromJSON('["opened", "reopened", "ready_for_review", "synchronize"]'), github.event.action)
+      contains(fromJSON('["opened", "reopened", "ready_for_review", "synchronize", "submitted"]'), github.event.action)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -731,10 +733,42 @@ jobs:
           --expected-head "$EXPECTED_HEAD_SHA"
           --base-branch main
 
-  # ── ④ Auto-merge: all required CI jobs and freshness evidence must succeed ──
+  # ── Trusted owner/budget decision: PR code never supplies merge authority ──
+  owner-approval-precheck:
+    name: "Trusted Owner Approval Precheck"
+    needs: [rank-gate]
+    if: >-
+      needs.rank-gate.result == 'success' &&
+      needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
+      github.event.pull_request.base.ref == 'main' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    outputs:
+      held: ${{ steps.precheck.outputs.held }}
+    steps:
+      # Trusted main code checks owner/budget requirements; PR-authored code is never checked out.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Check admin and code-budget holds from trusted base
+        id: precheck
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 scripts/ci/owner_approval.py precheck --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER"
+
+  # ── ④ Auto-merge: all CI, trusted approval decision, and freshness must succeed ──
   auto-merge:
     name: "Auto-Merge (enable squash)"
-    needs: [fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, trivy, osv-pr, branch-freshness, rank-gate]
+    needs: [fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, trivy, osv-pr, branch-freshness, rank-gate, owner-approval-precheck]
     # always() disables Actions' implicit success() shortcut, so enumerate every
     # dependency explicitly. Failure, skipped, cancelled, or unknown all block.
     if: >-
@@ -751,11 +785,13 @@ jobs:
       needs.branch-freshness.outputs.fresh == 'true' &&
       needs.rank-gate.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      github.event_name == 'pull_request' &&
+      needs.owner-approval-precheck.result == 'success' &&
+      needs.owner-approval-precheck.outputs.held == 'false' &&
+      (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      contains(fromJSON('["opened", "reopened", "ready_for_review", "synchronize"]'), github.event.action)
+      contains(fromJSON('["opened", "reopened", "ready_for_review", "synchronize", "submitted"]'), github.event.action)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -799,12 +835,13 @@ jobs:
   # ── ⑤ Promote Next Rank-1: inside the same run after auto-merge OR Rank-1 failure ──
   promote-next-rank-1:
     name: "Promote Next Rank-1 PR"
-    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, trivy, osv-pr, branch-freshness, auto-merge]
+    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, trivy, osv-pr, branch-freshness, owner-approval-precheck, auto-merge]
     if: >-
       always() &&
-      github.event_name == 'pull_request' &&
+      (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       (needs.rank-gate.outputs.held == 'true' ||
+       needs.owner-approval-precheck.outputs.held == 'true' ||
        (needs.rank-gate.outputs.is_rank_1 == 'true' &&
         (needs.auto-merge.result == 'success' || contains(needs.*.result, 'failure'))))
     runs-on: ubuntu-24.04
@@ -855,7 +892,7 @@ jobs:
       needs.codeql.result == 'success' &&
       needs.edge-gateway.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      github.event_name == 'pull_request' &&
+      (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
@@ -903,7 +940,7 @@ jobs:
       needs.edge-gateway.result == 'success' &&
       needs.trivy.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      github.event_name == 'pull_request' &&
+      (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
@@ -1035,7 +1072,7 @@ jobs:
     name: "Summarize Workflow Warnings"
     if: always() && !cancelled() && needs.rank-gate.outputs.is_rank_1 == 'true'
     continue-on-error: true
-    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, branch-freshness, auto-merge, promote-next-rank-1, trivy, osv-pr]
+    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, branch-freshness, owner-approval-precheck, auto-merge, promote-next-rank-1, trivy, osv-pr]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

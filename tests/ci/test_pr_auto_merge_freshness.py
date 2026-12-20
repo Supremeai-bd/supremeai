@@ -47,7 +47,8 @@ def test_auto_merge_requires_every_ci_dependency_to_succeed():
     ci_gates = {"fast-preflight", "priority-retry", "checks", "tests", "codeql", "edge-gateway"}
     security_gates = {"trivy", "osv-pr"}
     dependencies = auto_merge["needs"]
-    assert set(dependencies) == ci_gates | security_gates | {"branch-freshness", "rank-gate"}
+    assert set(dependencies) == ci_gates | security_gates | {"branch-freshness", "rank-gate", "owner-approval-precheck"}
+    assert "needs.owner-approval-precheck.outputs.held == 'false'" in condition
     for dependency in dependencies:
         assert re.search(rf"needs\.{re.escape(dependency)}\.result\s*==\s*'success'\s*&&", condition)
     assert "needs.branch-freshness.outputs.fresh == 'true'" in condition
@@ -55,7 +56,7 @@ def test_auto_merge_requires_every_ci_dependency_to_succeed():
     freshness_job = jobs["branch-freshness"]
     assert set(freshness_job["needs"]) == ci_gates | security_gates | {"rank-gate"}
     assert "always()" in freshness_job["if"]  # refresh can run after a failed CI result, but never merges
-    assert security_gates.union({"branch-freshness"}) <= set(jobs["promote-next-rank-1"]["needs"])
+    assert security_gates.union({"branch-freshness", "owner-approval-precheck"}) <= set(jobs["promote-next-rank-1"]["needs"])
 
     # The expression above is deliberately a strict equality check: these result
     # states must all block the job, including missing/unknown evidence.
@@ -136,7 +137,28 @@ def test_failed_gates_cancel_the_run_and_keep_recovery_finalizers():
     promotion = jobs["promote-next-rank-1"]
     assert "always()" in promotion["if"]
     assert "contains(needs.*.result, 'failure')" in promotion["if"]
-    assert {"trivy", "osv-pr", "branch-freshness"} <= set(promotion["needs"])
+    assert {"trivy", "osv-pr", "branch-freshness", "owner-approval-precheck"} <= set(promotion["needs"])
+    assert "needs.owner-approval-precheck.outputs.held == 'true'" in promotion["if"]
+
+
+def test_auto_merge_runs_trusted_owner_budget_precheck_and_rechecks_on_review():
+    workflow = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))
+    jobs = workflow["jobs"]
+    precheck = jobs["owner-approval-precheck"]
+    checkout = next(step for step in precheck["steps"] if step.get("uses", "").startswith("actions/checkout@"))
+    decision = next(step for step in precheck["steps"] if step.get("id") == "precheck")
+    assert checkout["with"]["ref"] == "main"
+    assert precheck["permissions"]["pull-requests"] == "write"
+    assert precheck["permissions"]["issues"] == "write"
+    assert "owner_approval.py precheck" in decision["run"]
+    assert precheck["outputs"]["held"] == "${{ steps.precheck.outputs.held }}"
+    triggers = workflow.get(True, workflow.get("on"))
+    assert triggers["pull_request_review"]["types"] == ["submitted"]
+    assert "github.event_name == 'pull_request_review'" in jobs["auto-merge"]["if"]
+    assert '"submitted"' in jobs["auto-merge"]["if"]
+    for job in ("fast-preflight", "priority-retry", "checks", "tests", "codeql", "edge-gateway",
+                "branch-freshness", "owner-approval-precheck", "rank-gate"):
+        assert "github.event_name == 'pull_request_review'" in jobs[job]["if"], job
 
 
 def test_failed_battery_cases_are_exposed_as_safe_check_annotations():

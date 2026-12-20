@@ -86,7 +86,7 @@ on:
       run_all:
         description: "Run ALL jobs at once (manual full sweep)"
         required: false
-        default: false
+        default: true
         type: boolean
       run_garak_redteam:
         description: 'Run weekly LLM red-team garak sweep arm'
