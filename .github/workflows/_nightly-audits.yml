@@ -87,6 +87,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Setup Python
@@ -276,6 +277,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Setup Python
@@ -528,6 +530,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
+        with:
+          persist-credentials: false
 
       - name: Setup Python
         uses: ./.github/actions/python-setup
@@ -708,6 +712,7 @@ jobs:
       - name: Checkout main tree
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Set up Python
