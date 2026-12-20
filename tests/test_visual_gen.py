@@ -404,7 +404,8 @@ def test_router_ignores_non_visual_even_when_flag_on(monkeypatch):
 def test_economic_optimizer_procedural_decision_is_free():
     pytest.importorskip("pydantic_settings")
     pytest.importorskip("sqlalchemy")
-    from brain.economic_optimizer import EconomicOptimizer
+    # import-namespace guard: canonical `core.X` path, no bare `brain.` sibling.
+    from core.brain.economic_optimizer import EconomicOptimizer
 
     decision = EconomicOptimizer.procedural_visual_decision()
     assert decision.provider == "procedural-visual"
