@@ -251,7 +251,9 @@ export class TowerToolCatalog {
   }
 
   private formatZodResult(
-    parsed: z.SafeParseReturnType<unknown, Record<string, unknown>>,
+    parsed:
+      | { success: true; data: Record<string, unknown> }
+      | { success: false; error: { issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; message: string }> } },
   ): { ok: true; value: Record<string, unknown> } | { ok: false; error: string } {
     if (!parsed.success) {
       return {
