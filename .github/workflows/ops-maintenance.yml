@@ -86,8 +86,16 @@ on:
       run_all:
         description: "Run ALL jobs at once (manual full sweep)"
         required: false
-        default: true
+        # বাংলা (#1496 dispatch contract, tests/ci/test_maintenance_dispatch_selection.py):
+        # default false — অননুমোদিত manual dispatch কোনো maintenance arm নিজে থেকে
+        # চালায় না; full sweep হলে অপারেটর ঘোষণা করে দিতে হয় (run_all টিক দিয়ে)।
+        default: false
         type: boolean
+      rollback_service:
+        description: "Rollback lane marker — 'none' = normal run (pass-through to ops-sync)"
+        required: false
+        default: 'none'
+        type: string
       run_garak_redteam:
         description: 'Run weekly LLM red-team garak sweep arm'
         required: false
@@ -557,6 +565,8 @@ jobs:
        (github.event_name == 'workflow_dispatch' &&
         (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',housekeeping,'))))
     uses: ./.github/workflows/_ci-ops-sync.yml
+    with:
+      rollback_service: ${{ inputs.rollback_service || '' }}
     permissions:
       contents: read
       pull-requests: read

@@ -18,6 +18,11 @@ permissions:
   contents: read
   actions: read
 
+# বাংলা: umbrella env-র সমতা (tests/ci/test_nightly_ops_split.py) — অংশগুলো
+# নিজের Node version নিজে সেট করে, caller-এর ওপর নির্ভর করে না。
+env:
+  NODE_VERSION: '24'
+
 jobs:
   service-health:
     name: Production liveness report (advisory; API + MCP Tower)

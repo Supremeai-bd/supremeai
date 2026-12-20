@@ -122,7 +122,12 @@ jobs:
   checks:
     name: "PR Checks (Tier 1: syntax + guards + fast suite + readiness)"
     needs: [rank-gate, fast-preflight, priority-retry]
+    # বাংলা (#2519 পরেও টিকে থাকা চুক্তি, tests/ci/test_early_guard_split.py):
+    # `!cancelled()` — priority-retry-এর মতো conditionally-skipped need থাকলেও
+    # governance নিজে চলে (skipped need সরাসরি downstream দমকে দেয় না); run
+    # cancel হলেই বাদ। `always()` নেই — বাতিল run-এ অপ্রয়োজনীয় খরচ নয়।
     if: >-
+      !cancelled() &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&

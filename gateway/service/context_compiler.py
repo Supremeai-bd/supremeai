@@ -387,7 +387,24 @@ def compile_chat_context(*args, **kwargs) -> List[Dict[str, Any]]:
     # Result lands ONLY in the untrusted user-role context block below.
     last_user = next((m for m in reversed(messages) if m.get("role") == "user"), None)
     if last_user is not None:
-        from .brain_adapter import fetch_advisory_plan
+        try:
+            from .brain_adapter import fetch_advisory_plan
+        except ImportError:
+            # বাংলা: file-path loader (যেমন tests/fixtures/_ctx_loader.py) এই মডিউলকে
+            # package-বাহিত করে না — তাই relative import ব্যর্থ হয়। sibling
+            # brain_adapter.py সরাসরি লোড করি (সেটিতে কোনো relative import নেই);
+            # prod-পাথে (gateway.service.*) উপরের import-ই চলে, fallback লাগে না।
+            import importlib.util as _ilu
+
+            from pathlib import Path as _Path
+
+            _spec = _ilu.spec_from_file_location(
+                "gateway_service_brain_adapter_fallback",
+                _Path(__file__).with_name("brain_adapter.py"),
+            )
+            _mod = _ilu.module_from_spec(_spec)
+            _spec.loader.exec_module(_mod)
+            fetch_advisory_plan = _mod.fetch_advisory_plan
 
         _transcript_chars = sum(len(str(m.get("content") or "")) for m in messages)
         advisory = fetch_advisory_plan(

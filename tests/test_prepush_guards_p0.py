@@ -67,8 +67,12 @@ def test_hook_has_new_sections_and_freshness_is_warning_only() -> None:
 
 
 def test_pipeline_has_edge_gateway_gate() -> None:
-    """বাংলা মন্তব্য: Tier-1-এ edge-gateway গেট জব — typecheck + vitest।"""
-    pipeline = Path(".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8")
-    assert "edge-gateway-gate:" in pipeline
+    """বাংলা মন্তব্য: PR-পাইপলাইনে edge-gateway গেট জব — typecheck + vitest।
+
+    বাংলা (#2436): edge-gateway লেন unified-pipeline থেকে ci-pr.yml-এ সরেছে
+    (``edge-gateway:`` job) — গার্ড এখন সেটিকেই পড়ে।
+    """
+    pipeline = Path(".github/workflows/ci-pr.yml").read_text(encoding="utf-8")
+    assert "edge-gateway:" in pipeline
     assert "npm run typecheck" in pipeline
     assert "npm test" in pipeline
