@@ -8,6 +8,11 @@ I18nProvider and ProfilePage:
   free-form column) so no unknown-column 500 and no silent drops;
 - GET hoists them back to top level for backward-compatible reads;
 - offline mode (db.client None) still succeeds.
+
+বাংলা মন্তব্য (PR #2438 / security #2420): preferences handler-গুলো এখন সব
+read/write কে authenticated JWT subject-তে bind করে (_bound_user_id) — client-
+supplied user_id কেবল subject-এর সাথে match করলেই চলে। তাই handler-কে সরাসরি কল
+করা টেস্টগুলোতে user={"sub": "default"} পাস করতে হয়।
 """
 
 from __future__ import annotations
@@ -74,7 +79,9 @@ async def test_extended_prefs_persisted_in_custom_shortcuts(fake_db: _FakeClient
         notifications={"email": True, "push": False},
         verbosity="verbose",
     )
-    resp = await preferences_module.upsert_preferences(payload, user_id="default")
+    resp = await preferences_module.upsert_preferences(
+        payload, user={"sub": "default"}, user_id="default"
+    )
 
     assert resp["status"] == "success"
     assert len(fake_db.upserts) == 1
@@ -106,7 +113,7 @@ async def test_get_hoists_extended_prefs(fake_db: _FakeClient) -> None:
             },
         }
     ]
-    row = await preferences_module.get_preferences(user_id="default")
+    row = await preferences_module.get_preferences(user={"sub": "default"}, user_id="default")
     assert row["preferred_language"] == "bn"
     assert row["profile"] == {"name": "S"}
     # unrelated shortcut keys preserved
@@ -121,6 +128,7 @@ async def test_extended_prefs_merge_with_existing_shortcuts(fake_db: _FakeClient
     ]
     await preferences_module.upsert_preferences(
         preferences_module.PreferenceUpdate(security={"jit_otp_enabled": False}),
+        user={"sub": "default"},
         user_id="default",
     )
     ext = fake_db.upserts[0]["custom_shortcuts"]["_extended"]
@@ -134,6 +142,7 @@ async def test_offline_mode_still_succeeds(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setattr(preferences_module.db, "client", None)
     resp = await preferences_module.upsert_preferences(
         preferences_module.PreferenceUpdate(theme="dark", preferred_language="bn"),
+        user={"sub": "default"},
         user_id="default",
     )
     assert resp["status"] == "success"

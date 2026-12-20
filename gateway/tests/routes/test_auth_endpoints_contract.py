@@ -41,10 +41,20 @@ def auth_app(monkeypatch):
 
     # বাংলা: is_token_revoked / revoke_token patch — Redis-নির্ভরশীল ভ্যালিডেশন
     # এড়িয়ে deterministic টেস্ট হয়।
+    #
+    # বাংলা (reorg #2341-পরবর্তী চুক্তি): /auth/refresh এখন Redis-backed single-use
+    # rotation (SET NX on refresh_used:<jti>) এবং fail-closed — redis_manager.client
+    # None হলে 503 "Session rotation temporarily unavailable"। তাই টেস্ট-প্রক্রিয়ায়
+    # একটি deterministic fake Redis client বসাতে হয় (কোনো বাস্তব Redis নয়)।
+    fake_redis = AsyncMock()
+    fake_redis.get.return_value = None  # user_revoked:<sub> → রিভোক করা নয়
+    fake_redis.set.return_value = True  # refresh_used:<jti> SET NX → consume সফল
     with (
         patch("api.routes.auth.is_token_revoked", new=AsyncMock(return_value=False)) as _rev,
         patch("api.routes.auth.revoke_token", new=AsyncMock(return_value=True)) as _revoke,
+        patch("api.routes.auth.redis_manager") as _rm,
     ):
+        _rm.client = fake_redis
         app = FastAPI()
         app.include_router(auth_router)
         tc = TestClient(app)
@@ -347,6 +357,13 @@ class TestPasswordHashingAndLogin:
         mock_res.user = mock_user
 
         mock_db = MagicMock()
+        # বাংলা (PR #2438 / security #2420-র পরের চুক্তি): login এখন আর shared
+        # data-client দিয়ে sign-in করে না — প্রতি রিকোয়েস্টে db.create_auth_client()
+        # দিয়ে isolated GoTrue client বানিয়ে সেটাতেই sign_in_with_password চালায়
+        # (concurrent sign-in-এ shared Authorization state বদলে যাওয়া রোধ)।
+        # মক-এ সেই isolated client-কেই existing mock data-client-এ ম্যাপ করা হলো,
+        # যাতে নিচের sign_in_with_password অ্যাসারশনগুলো অক্ষত থাকে।
+        mock_db.create_auth_client.return_value = mock_db.client
         mock_db.client.auth.sign_in_with_password.return_value = mock_res
         monkeypatch.setattr("api.routes.auth.db", mock_db)
         return mock_db
