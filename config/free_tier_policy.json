@@ -96,6 +96,11 @@
       "owner_action": "Check Settings > Billing manually, or give a fine-grained token 'Plan: read' and expose it as GH_BILLING_TOKEN."
     },
     {
+      "id": "render.provider_usage_counters",
+      "detail": "This monitor does not collect an authoritative Render workspace instance-hour or build-pipeline-minute counter; instance hours are projected from listed services and pipeline minutes are estimated from deploy durations.",
+      "owner_action": "Verify current workspace usage and quota in the Render dashboard before making billing or capacity decisions."
+    },
+    {
       "id": "supabase.egress_mau_inactivity",
       "detail": "Supabase egress (5 GB), MAU (50k) and the 7-day inactivity pause have no read-only API without a management token.",
       "owner_action": "Check the Supabase usage page. Whether the daily db-retention arm's direct DB queries count as activity for the pause timer is not verified."

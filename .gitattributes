@@ -33,3 +33,6 @@ AGENTS.md merge=ours
 config/ci/module_layout_baseline.json merge=ours
 docs/architecture/MODULE_MAP.md merge=ours
 scripts/ops/_INDEX.md merge=ours
+
+# Unified diff artifacts contain whitespace-prefixed blank context lines by format.
+.patches/public/*.patch whitespace=-blank-at-eol

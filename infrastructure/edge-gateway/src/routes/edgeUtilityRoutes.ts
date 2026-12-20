@@ -123,95 +123,28 @@ export function createEdgeUtilityRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
   // 3. API Keys CRUD & Probe (/api/api-keys & /api/api-keys/*)
   const handleApiKeys = async (request: Request, env: Record<string, string | undefined>) => {
     const incomingUrl = new URL(request.url);
-    const path = incomingUrl.pathname;
     const upstreamOrigin = resolveUpstreamOrigin(env);
-    const isBaseListOrCreate = path === '/api/api-keys' || path === '/api/api-keys/create';
-
-    if (isBaseListOrCreate) {
-      try {
-        const res = await forwardRawUpstream(
-          request,
-          upstreamOrigin,
-          `${path}${incomingUrl.search}`,
-          7000,
-          fetchImpl
-        );
-        const text = await res.text();
-        if (res.ok) {
-          return Response.json(JSON.parse(text || '{}'), { status: res.status });
-        }
-      } catch (err) {
-        console.warn('[edge-gateway] utility upstream call failed:', err);
-        // Fall through cleanly
-      }
-      if (request.method === 'GET') {
-        return Response.json({ keys: [] }, { status: 200 });
-      }
-    }
-
-    const sub = path.replace(/^\/api\/api-keys\/?/, '');
-    const parts = sub.split('/').filter(Boolean);
-    const keyId = parts[0] ? decodeURIComponent(parts[0]) : '';
-    const action = parts[1] || '';
-
-    if (action === 'probe' && request.method === 'POST') {
-      const started = Date.now();
-      try {
-        const upProbe = await fetchWithTimeout(
-          `${upstreamOrigin}/health`,
-          { method: 'GET' },
-          4500,
-          fetchImpl
-        );
-        const latencyMs = Date.now() - started;
-        return Response.json({
-          success: upProbe.ok,
-          latencyMs,
-          message: upProbe.ok
-            ? `Key ${keyId} verified via SupremeAI gateway probe (${latencyMs}ms).`
-            : `Gateway returned HTTP ${upProbe.status} during key probe.`,
-        });
-      } catch {
-        return Response.json({
-          success: false,
-          latencyMs: Date.now() - started,
-          message: 'Upstream gateway unreachable during key probe.',
-        });
-      }
-    }
-
     try {
-      const res = await forwardRawUpstream(
+      // Pass through the Gateway response, including its error status. A health
+      // endpoint cannot validate a selected key, and local success fallbacks
+      // would lie about mutations that the Gateway never committed.
+      return await forwardRawUpstream(
         request,
         upstreamOrigin,
-        `${path}${incomingUrl.search}`,
-        6000,
+        `${incomingUrl.pathname}${incomingUrl.search}`,
+        7000,
         fetchImpl
       );
-      if (res.ok) {
-        const data = await res.json().catch(() => ({ success: true }));
-        return Response.json(data, { status: res.status });
-      }
     } catch (err) {
-      console.warn('[edge-gateway] utility action forward failed:', err);
-      // Graceful fallback below
-    }
-
-    if (action === 'revoke' && request.method === 'POST') {
-      return Response.json({ success: true, id: keyId, status: 'revoked' }, { status: 200 });
-    }
-    if (request.method === 'DELETE' && keyId) {
-      return Response.json({ success: true, deletedId: keyId }, { status: 200 });
-    }
-    if (request.method === 'PATCH' && keyId) {
-      const body = await request.json().catch(() => ({}));
+      console.warn(
+        '[edge-gateway] API-key upstream call failed:',
+        err instanceof Error ? err.name : 'Unknown upstream error'
+      );
       return Response.json(
-        { success: true, key: { id: keyId, ...(typeof body === 'object' && body ? body : {}) } },
-        { status: 200 }
+        { success: false, error: 'API-key Gateway is unavailable.' },
+        { status: 502 }
       );
     }
-
-    return Response.json({ error: 'Unsupported API key operation' }, { status: 400 });
   };
 
   app.all('/api/api-keys', (c) => handleApiKeys(c.req.raw, c.env ?? {}));

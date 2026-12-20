@@ -1,0 +1,1109 @@
+diff --git a/src/components/app/AppSubviewRouter.tsx b/src/components/app/AppSubviewRouter.tsx
+index 8159ac7..07d6c33 100644
+--- a/src/components/app/AppSubviewRouter.tsx
++++ b/src/components/app/AppSubviewRouter.tsx
+@@ -220,7 +220,6 @@ export const AppSubviewRouter: React.FC<AppSubviewRouterProps> = ({
+     updateApiKey,
+     revokeApiKey,
+     deleteApiKey,
+-    probeApiKey,
+     addWebhook,
+     deleteWebhook,
+     testWebhook,
+@@ -391,7 +390,6 @@ export const AppSubviewRouter: React.FC<AppSubviewRouterProps> = ({
+                         onUpdateApiKey={updateApiKey}
+                         onRevokeApiKey={revokeApiKey}
+                         onDeleteApiKey={deleteApiKey}
+-                        onProbeApiKey={probeApiKey}
+                         webhooks={webhooks}
+                         onAddWebhook={addWebhook}
+                         onDeleteWebhook={deleteWebhook}
+diff --git a/src/components/user/UserApiKeysView.tsx b/src/components/user/UserApiKeysView.tsx
+index 54bb080..3fdd979 100644
+--- a/src/components/user/UserApiKeysView.tsx
++++ b/src/components/user/UserApiKeysView.tsx
+@@ -12,7 +12,7 @@ import {
+   Pencil,
+   Trash2,
+ } from 'lucide-react';
+-import { ApiKeyItem, WebhookItem, GatewayProviderLatency, AiProviderId } from '../../types';
++import { ApiKeyItem, WebhookItem, GatewayProviderLatency } from '../../types';
+ import { AI_PROVIDER_DEFINITIONS } from '../../constants/aiProviders';
+ import { apiKeyService } from '../../services/apiKeyService';
+ import type { CreateApiKeyInput, CreateApiKeyResult } from '../../services/apiKeyService';
+@@ -26,10 +26,9 @@ import { useI18n } from '../../utils/i18n';
+ interface UserApiKeysViewProps {
+   apiKeys: ApiKeyItem[];
+   onAddApiKey: (newKey: CreateApiKeyInput) => Promise<CreateApiKeyResult | null>;
+-  onUpdateApiKey?: (id: string, updates: Partial<ApiKeyItem> & { rawSecret?: string }) => void;
++  onUpdateApiKey?: (id: string, updates: Partial<ApiKeyItem>) => void;
+   onRevokeApiKey: (id: string) => void;
+   onDeleteApiKey?: (id: string) => void;
+-  onProbeApiKey?: (id: string) => Promise<void> | void;
+   webhooks: WebhookItem[];
+   onAddWebhook: (newWebhook: Omit<WebhookItem, 'id' | 'lastTriggered' | 'failureCount'>) => void;
+   onDeleteWebhook: (id: string) => void;
+@@ -42,7 +41,6 @@ export const UserApiKeysView: React.FC<UserApiKeysViewProps> = ({
+   onUpdateApiKey,
+   onRevokeApiKey,
+   onDeleteApiKey,
+-  onProbeApiKey,
+   webhooks,
+   onAddWebhook,
+   onDeleteWebhook,
+@@ -52,9 +50,6 @@ export const UserApiKeysView: React.FC<UserApiKeysViewProps> = ({
+   const { t } = useI18n();
+   const [isKeyModalOpen, setIsKeyModalOpen] = useState(false);
+   const [editingKey, setEditingKey] = useState<ApiKeyItem | null>(null);
+-  const [modalDefaultProvider, setModalDefaultProvider] = useState<AiProviderId | string>(
+-    'supremeai'
+-  );
+   const [isWebhookModalOpen, setIsWebhookModalOpen] = useState(false);
+   const [isDeliveriesModalOpen, setIsDeliveriesModalOpen] = useState(false);
+ 
+@@ -63,7 +58,6 @@ export const UserApiKeysView: React.FC<UserApiKeysViewProps> = ({
+   );
+   const [latencyFetchedAt, setLatencyFetchedAt] = useState<string>('');
+   const [isRefreshingGateway, setIsRefreshingGateway] = useState(false);
+-  const [probingKeyId, setProbingKeyId] = useState<string | null>(null);
+   const [confirmDeleteKeyId, setConfirmDeleteKeyId] = useState<string | null>(null);
+ 
+   const loadLatencies = useCallback(async () => {
+@@ -86,29 +80,16 @@ export const UserApiKeysView: React.FC<UserApiKeysViewProps> = ({
+   const activeKeysCount = apiKeys.filter((k) => k.status === 'active').length;
+   const activeWebhooksCount = webhooks.filter((w) => w.active).length;
+ 
+-  const openCreateModal = (providerId: AiProviderId | string = 'supremeai') => {
++  const openCreateModal = () => {
+     setEditingKey(null);
+-    setModalDefaultProvider(providerId);
+     setIsKeyModalOpen(true);
+   };
+ 
+   const openEditModal = (key: ApiKeyItem) => {
+     setEditingKey(key);
+-    setModalDefaultProvider(key.provider || 'supremeai');
+     setIsKeyModalOpen(true);
+   };
+ 
+-  const handleProbeSingleKey = async (id: string) => {
+-    if (!onProbeApiKey) return;
+-    setProbingKeyId(id);
+-    try {
+-      await onProbeApiKey(id);
+-      await loadLatencies();
+-    } finally {
+-      setProbingKeyId(null);
+-    }
+-  };
+-
+   const renderProviderHealth = (status?: string) => {
+     if (status === 'healthy') {
+       return (
+@@ -212,8 +193,7 @@ export const UserApiKeysView: React.FC<UserApiKeysViewProps> = ({
+           onRevokeApiKey={onRevokeApiKey}
+           onEditApiKey={openEditModal}
+           onDeleteApiKey={onDeleteApiKey}
+-          onProbeApiKey={onProbeApiKey}
+-          onOpenCreateModal={() => openCreateModal('supremeai')}
++          onOpenCreateModal={openCreateModal}
+           gatewayLatencies={gatewayLatencies}
+           onLatenciesLoaded={(map, ts) => {
+             setGatewayLatencies(map);
+@@ -248,7 +228,7 @@ export const UserApiKeysView: React.FC<UserApiKeysViewProps> = ({
+               </button>
+               <button
+                 type="button"
+-                onClick={() => openCreateModal('google_ai_studio')}
++                onClick={openCreateModal}
+                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-950 hover:opacity-90 transition-opacity cursor-pointer"
+               >
+                 <Plus className="w-3.5 h-3.5" />
+@@ -357,35 +337,8 @@ export const UserApiKeysView: React.FC<UserApiKeysViewProps> = ({
+ 
+                         <td className="py-3.5 px-4 text-right">
+                           <div className="inline-flex items-center justify-end gap-1.5">
+-                            <button
+-                              type="button"
+-                              onClick={() => openCreateModal(prov.id)}
+-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-medium cursor-pointer"
+-                            >
+-                              <Plus className="w-3 h-3" />
+-                              <span>{t.addBtn}</span>
+-                            </button>
+-
+                             {primaryKey && (
+                               <>
+-                                {onProbeApiKey && primaryKey.status === 'active' && (
+-                                  <button
+-                                    type="button"
+-                                    onClick={() => handleProbeSingleKey(primaryKey.id)}
+-                                    disabled={probingKeyId === primaryKey.id}
+-                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] cursor-pointer disabled:opacity-50"
+-                                  >
+-                                    <RefreshCw
+-                                      className={`w-3 h-3 ${
+-                                        probingKeyId === primaryKey.id
+-                                          ? 'animate-spin text-cyan-500'
+-                                          : ''
+-                                      }`}
+-                                    />
+-                                    <span>{t.probeBtn}</span>
+-                                  </button>
+-                                )}
+-
+                                 {primaryKey.status === 'active' && (
+                                   <button
+                                     type="button"
+@@ -461,7 +414,6 @@ export const UserApiKeysView: React.FC<UserApiKeysViewProps> = ({
+         onAddApiKey={onAddApiKey}
+         onUpdateApiKey={onUpdateApiKey}
+         editingKey={editingKey}
+-        defaultProvider={modalDefaultProvider}
+       />
+ 
+       <CreateWebhookModal
+diff --git a/src/components/user/api-keys/ApiKeysTable.test.tsx b/src/components/user/api-keys/ApiKeysTable.test.tsx
+index 8a86da0..7e5d20c 100644
+--- a/src/components/user/api-keys/ApiKeysTable.test.tsx
++++ b/src/components/user/api-keys/ApiKeysTable.test.tsx
+@@ -36,14 +36,12 @@ describe('ApiKeysTable — expired Gateway keys', () => {
+     });
+     const onRevokeApiKey = vi.fn();
+     const onEditApiKey = vi.fn();
+-    const onProbeApiKey = vi.fn();
+ 
+     render(
+       <ApiKeysTable
+         apiKeys={[expiredKey]}
+         onRevokeApiKey={onRevokeApiKey}
+         onEditApiKey={onEditApiKey}
+-        onProbeApiKey={onProbeApiKey}
+         onDeleteApiKey={vi.fn()}
+         onOpenCreateModal={vi.fn()}
+       />
+@@ -51,11 +49,47 @@ describe('ApiKeysTable — expired Gateway keys', () => {
+ 
+     expect(await screen.findAllByText('Expired')).toHaveLength(2);
+     expect(screen.getByText(/Expires/)).toBeInTheDocument();
+-    expect(screen.queryByRole('button', { name: 'Probe' })).toBeNull();
+     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+     expect(screen.queryByRole('button', { name: 'Revoke' })).toBeNull();
+     expect(onEditApiKey).not.toHaveBeenCalled();
+-    expect(onProbeApiKey).not.toHaveBeenCalled();
++    expect(onRevokeApiKey).not.toHaveBeenCalled();
++  });
++});
++
++describe('ApiKeysTable — legacy BYOK keys', () => {
++  it('labels unsupported rows and suppresses edit/revoke while allowing cleanup', async () => {
++    vi.spyOn(apiKeyService, 'fetchGatewayProviderLatencies').mockResolvedValue({
++      gatewayStatus: 'online',
++      fetchedAt: '2026-12-16T00:00:00Z',
++      providers: {},
++      list: [],
++    });
++    const unsupportedKey: ApiKeyItem = {
++      ...expiredKey,
++      id: 'legacy-byok-1',
++      name: 'Legacy OpenAI credential',
++      provider: 'openai',
++      status: 'unsupported',
++    };
++    const onRevokeApiKey = vi.fn();
++    const onEditApiKey = vi.fn();
++    const onDeleteApiKey = vi.fn();
++
++    render(
++      <ApiKeysTable
++        apiKeys={[unsupportedKey]}
++        onRevokeApiKey={onRevokeApiKey}
++        onEditApiKey={onEditApiKey}
++        onDeleteApiKey={onDeleteApiKey}
++        onOpenCreateModal={vi.fn()}
++      />
++    );
++
++    expect(await screen.findByText('Unsupported BYOK')).toBeInTheDocument();
++    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
++    expect(screen.queryByRole('button', { name: 'Revoke' })).toBeNull();
++    expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument();
++    expect(onEditApiKey).not.toHaveBeenCalled();
+     expect(onRevokeApiKey).not.toHaveBeenCalled();
+   });
+ });
+diff --git a/src/components/user/api-keys/ApiKeysTable.tsx b/src/components/user/api-keys/ApiKeysTable.tsx
+index e65feb4..ea8a41d 100644
+--- a/src/components/user/api-keys/ApiKeysTable.tsx
++++ b/src/components/user/api-keys/ApiKeysTable.tsx
+@@ -22,7 +22,6 @@ interface ApiKeysTableProps {
+   onRevokeApiKey: (id: string) => void;
+   onEditApiKey?: (key: ApiKeyItem) => void;
+   onDeleteApiKey?: (id: string) => void;
+-  onProbeApiKey?: (id: string) => Promise<void> | void;
+   onOpenCreateModal: () => void;
+   gatewayLatencies?: Record<string, GatewayProviderLatency>;
+   onLatenciesLoaded?: (
+@@ -36,13 +35,11 @@ export const ApiKeysTable: React.FC<ApiKeysTableProps> = ({
+   onRevokeApiKey,
+   onEditApiKey,
+   onDeleteApiKey,
+-  onProbeApiKey,
+   onOpenCreateModal,
+   gatewayLatencies: externalLatencies,
+   onLatenciesLoaded,
+ }) => {
+   const [copiedKeyId, setCopiedKeyId] = useState<string | null>(null);
+-  const [probingKeyId, setProbingKeyId] = useState<string | null>(null);
+   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+   const [internalLatencies, setInternalLatencies] = useState<
+     Record<string, GatewayProviderLatency>
+@@ -81,17 +78,6 @@ export const ApiKeysTable: React.FC<ApiKeysTableProps> = ({
+     setTimeout(() => setCopiedKeyId(null), 2000);
+   };
+ 
+-  const handleProbe = async (id: string) => {
+-    if (!onProbeApiKey) return;
+-    setProbingKeyId(id);
+-    try {
+-      await onProbeApiKey(id);
+-      await loadGatewayLatencies();
+-    } finally {
+-      setProbingKeyId(null);
+-    }
+-  };
+-
+   const renderHealthStatus = (key: ApiKeyItem) => {
+     if (key.status === 'revoked') {
+       return (
+@@ -109,6 +95,14 @@ export const ApiKeysTable: React.FC<ApiKeysTableProps> = ({
+         </span>
+       );
+     }
++    if (key.status === 'unsupported') {
++      return (
++        <span className="inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-mono text-[11px]">
++          <AlertTriangle className="w-3.5 h-3.5" />
++          <span>BYOK unsupported</span>
++        </span>
++      );
++    }
+     const h = key.healthStatus || 'untested';
+     if (h === 'healthy') {
+       return (
+@@ -149,11 +143,12 @@ export const ApiKeysTable: React.FC<ApiKeysTableProps> = ({
+         <div>
+           <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+             <Key className="w-4 h-4 text-cyan-500" />
+-            Active Multi-Provider API Credentials
++            SupremeAI Gateway API Keys
+           </h3>
+           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+-            Add, edit, probe, or remove provider keys. Average response latency is streamed live
+-            from the LLM Gateway.
++            Create managed SupremeAI Gateway keys, adjust scopes, revoke, or remove them. BYOK
++            credentials and selected-key probes are unsupported; Gateway telemetry does not validate
++            an individual key.
+           </p>
+         </div>
+ 
+@@ -222,15 +217,16 @@ export const ApiKeysTable: React.FC<ApiKeysTableProps> = ({
+                     colSpan={8}
+                     className="py-10 text-center text-slate-500 dark:text-slate-400 text-xs"
+                   >
+-                    No API keys configured. Click &ldquo;Add API Key&rdquo; to register a provider
+-                    credential.
++                    No API keys configured. Click &ldquo;Add API Key&rdquo; to create a managed
++                    Gateway credential.
+                   </td>
+                 </tr>
+               ) : (
+                 apiKeys.map((key) => {
+                   const isRevoked = key.status === 'revoked';
+                   const isExpired = key.status === 'expired';
+-                  const isInactive = isRevoked || isExpired;
++                  const isUnsupported = key.status === 'unsupported';
++                  const isInactive = isRevoked || isExpired || isUnsupported;
+                   const providerId = key.provider || 'supremeai';
+                   const gatewayMetric = latencies[providerId];
+                   const avgMs = gatewayMetric?.avgLatencyMs;
+@@ -331,6 +327,11 @@ export const ApiKeysTable: React.FC<ApiKeysTableProps> = ({
+                             <AlertTriangle className="w-3.5 h-3.5" />
+                             <span>Expired</span>
+                           </span>
++                        ) : isUnsupported ? (
++                          <span className="inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-mono text-[11px]">
++                            <AlertTriangle className="w-3.5 h-3.5" />
++                            <span>Unsupported BYOK</span>
++                          </span>
+                         ) : (
+                           <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-mono text-[11px]">
+                             <CheckCircle2 className="w-3.5 h-3.5" />
+@@ -341,23 +342,6 @@ export const ApiKeysTable: React.FC<ApiKeysTableProps> = ({
+ 
+                       <td className="py-3.5 px-4 text-right">
+                         <div className="inline-flex items-center justify-end gap-1">
+-                          {!isInactive && onProbeApiKey && (
+-                            <button
+-                              type="button"
+-                              onClick={() => handleProbe(key.id)}
+-                              disabled={probingKeyId === key.id}
+-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50"
+-                              title="Probe provider health"
+-                            >
+-                              <RefreshCw
+-                                className={`w-3 h-3 ${
+-                                  probingKeyId === key.id ? 'animate-spin text-cyan-500' : ''
+-                                }`}
+-                              />
+-                              <span>Probe</span>
+-                            </button>
+-                          )}
+-
+                           {onEditApiKey && !isInactive && (
+                             <button
+                               type="button"
+diff --git a/src/components/user/api-keys/CreateKeyModal.test.tsx b/src/components/user/api-keys/CreateKeyModal.test.tsx
+index 2541789..5baa272 100644
+--- a/src/components/user/api-keys/CreateKeyModal.test.tsx
++++ b/src/components/user/api-keys/CreateKeyModal.test.tsx
+@@ -42,7 +42,6 @@ describe('CreateKeyModal — server-confirmed API-key issuance', () => {
+ 
+     expect(onAddApiKey).toHaveBeenCalledWith({
+       name: 'Production key',
+-      provider: 'supremeai',
+       rateLimitRpm: 120,
+       permissions: ['chat:write', 'models:read'],
+     });
+@@ -67,18 +66,25 @@ describe('CreateKeyModal — server-confirmed API-key issuance', () => {
+     expect(screen.queryByText(secret)).not.toBeInTheDocument();
+   });
+ 
+-  it('requires a provider secret for a new BYOK credential', () => {
++  it('offers no BYOK provider or secret input and explains that BYOK is unsupported', async () => {
+     const onAddApiKey = vi.fn().mockResolvedValue(null);
+-    render(
+-      <CreateKeyModal isOpen onClose={vi.fn()} onAddApiKey={onAddApiKey} defaultProvider="openai" />
+-    );
++    render(<CreateKeyModal isOpen onClose={vi.fn()} onAddApiKey={onAddApiKey} />);
++
++    expect(screen.getByText(/BYOK provider credentials are not supported/i)).toBeInTheDocument();
++    expect(screen.queryByLabelText(/AI provider/i)).not.toBeInTheDocument();
++    expect(screen.queryByLabelText(/provider secret/i)).not.toBeInTheDocument();
+ 
+-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'OpenAI production' } });
++    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Production key' } });
+     fireEvent.submit(screen.getByRole('button', { name: 'Add Credential' }).closest('form')!);
+ 
+-    expect(onAddApiKey).not.toHaveBeenCalled();
+-    expect(
+-      screen.getByText('A provider API secret is required for BYOK credentials.')
+-    ).toBeInTheDocument();
++    await waitFor(() =>
++      expect(onAddApiKey).toHaveBeenCalledWith({
++        name: 'Production key',
++        rateLimitRpm: 120,
++        permissions: ['chat:write', 'models:read'],
++      })
++    );
++    expect(onAddApiKey.mock.calls[0][0]).not.toHaveProperty('provider');
++    expect(onAddApiKey.mock.calls[0][0]).not.toHaveProperty('rawSecret');
+   });
+ });
+diff --git a/src/components/user/api-keys/CreateKeyModal.tsx b/src/components/user/api-keys/CreateKeyModal.tsx
+index c0f5628..34d8aa9 100644
+--- a/src/components/user/api-keys/CreateKeyModal.tsx
++++ b/src/components/user/api-keys/CreateKeyModal.tsx
+@@ -1,7 +1,6 @@
+ import React, { useState, useEffect } from 'react';
+-import { X, Key, Copy, Check, AlertCircle, Eye, EyeOff } from 'lucide-react';
+-import { ApiKeyItem, AiProviderId } from '../../../types';
+-import { AI_PROVIDER_DEFINITIONS } from '../../../constants/aiProviders';
++import { X, Key, Copy, Check, AlertCircle } from 'lucide-react';
++import { ApiKeyItem } from '../../../types';
+ import { validateApiKeyForm } from '../../../utils/validation';
+ import type { CreateApiKeyInput, CreateApiKeyResult } from '../../../services/apiKeyService';
+ 
+@@ -9,9 +8,8 @@ interface CreateKeyModalProps {
+   isOpen: boolean;
+   onClose: () => void;
+   onAddApiKey: (newKey: CreateApiKeyInput) => Promise<CreateApiKeyResult | null>;
+-  onUpdateApiKey?: (id: string, updates: Partial<ApiKeyItem> & { rawSecret?: string }) => void;
++  onUpdateApiKey?: (id: string, updates: Partial<ApiKeyItem>) => void;
+   editingKey?: ApiKeyItem | null;
+-  defaultProvider?: AiProviderId | string;
+ }
+ 
+ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({
+@@ -20,13 +18,9 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({
+   onAddApiKey,
+   onUpdateApiKey,
+   editingKey = null,
+-  defaultProvider = 'supremeai',
+ }) => {
+   const isEditing = Boolean(editingKey);
+-  const [provider, setProvider] = useState<string>(defaultProvider || 'supremeai');
+   const [keyName, setKeyName] = useState('');
+-  const [rawSecretInput, setRawSecretInput] = useState('');
+-  const [showSecret, setShowSecret] = useState(false);
+   const [keyRpm, setKeyRpm] = useState(120);
+   const [selectedPermissions, setSelectedPermissions] = useState<
+     ('chat:write' | 'models:read' | 'knowledge:read' | 'agents:invoke')[]
+@@ -43,30 +37,22 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({
+     setFormErrors({});
+     setSubmitError(null);
+     setIsSubmitting(false);
+-    setShowSecret(false);
+ 
+     if (editingKey) {
+-      setProvider(editingKey.provider || 'supremeai');
+       setKeyName(editingKey.name);
+-      setRawSecretInput('');
+       setKeyRpm(editingKey.rateLimitRpm || 120);
+       setSelectedPermissions(
+         editingKey.permissions?.length ? editingKey.permissions : ['chat:write', 'models:read']
+       );
+     } else {
+-      setProvider(defaultProvider || 'supremeai');
+       setKeyName('');
+-      setRawSecretInput('');
+       setKeyRpm(120);
+       setSelectedPermissions(['chat:write', 'models:read']);
+     }
+-  }, [isOpen, editingKey, defaultProvider]);
++  }, [isOpen, editingKey]);
+ 
+   if (!isOpen) return null;
+ 
+-  const selectedProviderMeta =
+-    AI_PROVIDER_DEFINITIONS.find((p) => p.id === provider) || AI_PROVIDER_DEFINITIONS[0];
+-
+   const handleTogglePermission = (
+     perm: 'chat:write' | 'models:read' | 'knowledge:read' | 'agents:invoke'
+   ) => {
+@@ -84,25 +70,6 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({
+       rpm: keyRpm,
+       permissions: selectedPermissions,
+     });
+-    const trimmedSecret = rawSecretInput.trim();
+-    const editingManagedKey = isEditing && editingKey?.provider === 'supremeai';
+-    const providerChanged = Boolean(
+-      editingKey && provider !== (editingKey.provider || 'supremeai')
+-    );
+-
+-    if (!isEditing && provider !== 'supremeai' && !trimmedSecret) {
+-      validation.errors.secret = 'A provider API secret is required for BYOK credentials.';
+-      validation.isValid = false;
+-    } else if (trimmedSecret && trimmedSecret.length < 8) {
+-      validation.errors.secret = 'Provided API secret must be at least 8 characters.';
+-      validation.isValid = false;
+-    } else if (editingManagedKey && trimmedSecret) {
+-      validation.errors.secret = 'Managed Gateway keys are rotated by creating a replacement key.';
+-      validation.isValid = false;
+-    } else if (providerChanged && !trimmedSecret) {
+-      validation.errors.secret = 'Enter the new provider secret when changing providers.';
+-      validation.isValid = false;
+-    }
+ 
+     if (!validation.isValid) {
+       setFormErrors(validation.errors);
+@@ -115,10 +82,8 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({
+     if (isEditing && editingKey && onUpdateApiKey) {
+       onUpdateApiKey(editingKey.id, {
+         name: keyName.trim(),
+-        provider,
+         rateLimitRpm: keyRpm,
+         permissions: selectedPermissions,
+-        ...(trimmedSecret ? { rawSecret: trimmedSecret } : {}),
+       });
+       onClose();
+       return;
+@@ -128,25 +93,18 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({
+     try {
+       const created = await onAddApiKey({
+         name: keyName.trim(),
+-        provider,
+         rateLimitRpm: keyRpm,
+         permissions: selectedPermissions,
+-        ...(provider !== 'supremeai' ? { rawSecret: trimmedSecret } : {}),
+       });
+       if (!created) {
+         setSubmitError('The server did not confirm API-key creation. No secret was issued.');
+         return;
+       }
+-      setRawSecretInput('');
+-      if (provider === 'supremeai') {
+-        if (!created.secret) {
+-          setSubmitError('The server did not return the one-time Gateway key secret.');
+-          return;
+-        }
+-        setGeneratedKeySecret(created.secret);
++      if (!created.secret) {
++        setSubmitError('The server did not return the one-time Gateway key secret.');
+         return;
+       }
+-      onClose();
++      setGeneratedKeySecret(created.secret);
+     } catch (err) {
+       setSubmitError(err instanceof Error ? err.message : 'Unable to save the API key.');
+     } finally {
+@@ -164,7 +122,6 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({
+   const handleFinish = () => {
+     setGeneratedKeySecret(null);
+     setKeyName('');
+-    setRawSecretInput('');
+     setFormErrors({});
+     setSubmitError(null);
+     onClose();
+@@ -181,12 +138,12 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({
+             </div>
+             <div>
+               <h3 className="text-base font-bold text-slate-900 dark:text-white">
+-                {isEditing ? 'Edit Provider API Key' : 'Add Provider API Key'}
++                {isEditing ? 'Edit Gateway API Key' : 'Create Gateway API Key'}
+               </h3>
+               <p className="text-xs text-slate-500 dark:text-slate-400">
+                 {isEditing
+-                  ? 'Update AI provider binding, rate limits, permissions, or rotate secret'
+-                  : 'Bind an upstream AI provider credential or generate a gateway key'}
++                  ? 'Update the key name, rate limit, or permissions'
++                  : 'Create a managed key for the SupremeAI Gateway'}
+               </p>
+             </div>
+           </div>
+@@ -247,35 +204,6 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({
+               </p>
+             )}
+ 
+-            {/* AI Provider Select */}
+-            <div>
+-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+-                AI Provider
+-              </label>
+-              <select
+-                value={provider}
+-                disabled={isEditing && editingKey?.provider === 'supremeai'}
+-                onChange={(e) => {
+-                  setProvider(e.target.value);
+-                  setRawSecretInput('');
+-                  setFormErrors({});
+-                }}
+-                className="w-full px-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 focus:border-cyan-500 text-slate-900 dark:text-white outline-none transition-colors disabled:opacity-60"
+-              >
+-                {AI_PROVIDER_DEFINITIONS.map((prov) => (
+-                  <option
+-                    key={prov.id}
+-                    value={prov.id}
+-                    disabled={
+-                      isEditing && prov.id === 'supremeai' && editingKey?.provider !== 'supremeai'
+-                    }
+-                  >
+-                    {prov.label}
+-                  </option>
+-                ))}
+-              </select>
+-            </div>
+-
+             {/* Key Name */}
+             <div>
+               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+@@ -283,7 +211,7 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({
+               </label>
+               <input
+                 type="text"
+-                placeholder={`e.g. ${selectedProviderMeta.shortLabel} Production Worker`}
++                placeholder="e.g. Production Worker"
+                 value={keyName}
+                 onChange={(e) => {
+                   setKeyName(e.target.value);
+@@ -303,60 +231,11 @@ export const CreateKeyModal: React.FC<CreateKeyModalProps> = ({
+               )}
+             </div>
+ 
+-            {/* Provider credentials are entered only for BYOK; managed keys come from the Gateway. */}
+-            {provider !== 'supremeai' ? (
+-              <div>
+-                <div className="flex items-center justify-between mb-1">
+-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+-                    {isEditing
+-                      ? 'Rotate Provider Secret (Optional)'
+-                      : 'Provider API Key Secret (Required)'}
+-                  </label>
+-                  <span className="text-[11px] font-mono text-slate-400">
+-                    {isEditing ? 'Leave blank to keep existing' : 'Encrypted by the server'}
+-                  </span>
+-                </div>
+-                <div className="relative">
+-                  <input
+-                    type={showSecret ? 'text' : 'password'}
+-                    placeholder={selectedProviderMeta.keyHint}
+-                    value={rawSecretInput}
+-                    onChange={(e) => {
+-                      setRawSecretInput(e.target.value);
+-                      if (formErrors.secret) setFormErrors((prev) => ({ ...prev, secret: '' }));
+-                    }}
+-                    className={`w-full pl-3 pr-9 py-2 text-xs font-mono rounded-lg bg-slate-50 dark:bg-slate-950 border ${
+-                      formErrors.secret
+-                        ? 'border-rose-500 focus:border-rose-500'
+-                        : 'border-slate-200 dark:border-slate-800 focus:border-cyan-500'
+-                    } text-slate-900 dark:text-white outline-none transition-colors`}
+-                  />
+-                  <button
+-                    type="button"
+-                    onClick={() => setShowSecret((prev) => !prev)}
+-                    aria-label={showSecret ? 'Hide secret' : 'Show secret'}
+-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+-                  >
+-                    {showSecret ? (
+-                      <EyeOff className="w-3.5 h-3.5" />
+-                    ) : (
+-                      <Eye className="w-3.5 h-3.5" />
+-                    )}
+-                  </button>
+-                </div>
+-                {formErrors.secret && (
+-                  <p className="mt-1 text-[11px] text-rose-500 flex items-center gap-1">
+-                    <AlertCircle className="w-3 h-3" />
+-                    {formErrors.secret}
+-                  </p>
+-                )}
+-              </div>
+-            ) : (
+-              <div className="p-3 rounded-lg border border-cyan-500/30 bg-cyan-500/5 text-xs text-slate-600 dark:text-slate-300">
+-                SupremeAI will issue and store a managed Gateway key. The complete secret is shown
+-                once only after the server confirms it has been saved.
+-              </div>
+-            )}
++            <div className="p-3 rounded-lg border border-cyan-500/30 bg-cyan-500/5 text-xs text-slate-600 dark:text-slate-300">
++              BYOK provider credentials are not supported by the Gateway inference path. The Gateway
++              generates and stores managed SupremeAI keys; the actual token is shown once only after
++              the server confirms creation.
++            </div>
+ 
+             {/* Rate Limit Slider */}
+             <div>
+diff --git a/src/data/customerWorkspaceData.ts b/src/data/customerWorkspaceData.ts
+index 7bcbaa5..8afa5ae 100644
+--- a/src/data/customerWorkspaceData.ts
++++ b/src/data/customerWorkspaceData.ts
+@@ -24,9 +24,8 @@ export const INITIAL_API_KEYS: ApiKeyItem[] = [
+     createdAt: '2026-04-01',
+     lastUsed: '5 minutes ago',
+     rateLimitRpm: 360,
+-    status: 'active',
+-    healthStatus: 'healthy',
+-    lastChecked: 'Just now',
++    status: 'unsupported',
++    healthStatus: 'untested',
+     permissions: ['chat:write', 'models:read', 'knowledge:read'],
+   },
+   {
+@@ -38,9 +37,8 @@ export const INITIAL_API_KEYS: ApiKeyItem[] = [
+     createdAt: '2026-04-08',
+     lastUsed: '18 minutes ago',
+     rateLimitRpm: 240,
+-    status: 'active',
+-    healthStatus: 'healthy',
+-    lastChecked: '12 mins ago',
++    status: 'unsupported',
++    healthStatus: 'untested',
+     permissions: ['chat:write', 'models:read'],
+   },
+   {
+@@ -52,9 +50,8 @@ export const INITIAL_API_KEYS: ApiKeyItem[] = [
+     createdAt: '2026-04-12',
+     lastUsed: '1 hour ago',
+     rateLimitRpm: 120,
+-    status: 'active',
+-    healthStatus: 'degraded',
+-    lastChecked: '1 hour ago',
++    status: 'unsupported',
++    healthStatus: 'untested',
+     permissions: ['chat:write', 'agents:invoke'],
+   },
+   {
+@@ -66,9 +63,8 @@ export const INITIAL_API_KEYS: ApiKeyItem[] = [
+     createdAt: '2026-04-20',
+     lastUsed: '25 minutes ago',
+     rateLimitRpm: 480,
+-    status: 'active',
+-    healthStatus: 'healthy',
+-    lastChecked: '4 mins ago',
++    status: 'unsupported',
++    healthStatus: 'untested',
+     permissions: ['chat:write', 'models:read'],
+   },
+   {
+@@ -350,4 +346,3 @@ export const INITIAL_WEBHOOK_DELIVERIES = [
+     success: false,
+   },
+ ];
+-
+diff --git a/src/locales/bn.ts b/src/locales/bn.ts
+index 98d12e2..988322f 100644
+--- a/src/locales/bn.ts
++++ b/src/locales/bn.ts
+@@ -352,18 +352,18 @@ export const BN_DICT: Record<TranslationKeys, string> = {
+   // Plugins View
+   pluginCategoryLabel: 'ক্যাটাগরি',
+   // API Keys View
+-  apiKeysTelemetryEyebrow: 'মাল্টি-প্রোভাইডার কী · LLM গেটওয়ে টেলিমেট্রি',
++  apiKeysTelemetryEyebrow: 'গেটওয়ে-পরিচালিত কী · সামগ্রিক টেলিমেট্রি',
+   apiKeysTitle: 'API কী ও AI প্রোভাইডার',
+   apiKeysSubtitle:
+-    'বিভিন্ন AI প্রোভাইডারের কী পরিচালনা করুন, গেটওয়ে লেটেন্সি দেখুন এবং ওয়েবহুক সেটআপ করুন।',
++    'গেটওয়ে-ইস্যু করা API কী পরিচালনা করুন, সামগ্রিক গেটওয়ে টেলিমেট্রি দেখুন এবং ওয়েবহুক সেটআপ করুন।',
+   tabApiKeys: 'API কী',
+   tabAiProvidersHealth: 'AI প্রোভাইডার ও হেলথ',
+   tabWebhooks: 'ওয়েবহুক',
+   providerMatrixTitle: 'কনফিগারকৃত AI প্রোভাইডার ডিরেক্টরি ও হেলথ ম্যাট্রিক্স',
+   providerMatrixDesc:
+-    'প্রতিটি AI প্রোভাইডারের লাইভ হেলথ এবং LLM গেটওয়ে লেটেন্সি দেখুন ও কী পরিচালনা করুন।',
++    'সামগ্রিক গেটওয়ে/প্রোভাইডার টেলিমেট্রি কোনো নির্দিষ্ট কী যাচাই করে না। BYOK সমর্থিত নয়; পুরোনো BYOK সারি API কী ট্যাব থেকে মুছুন।',
+   refreshGatewayBtn: 'গেটওয়ে রিফ্রেশ',
+-  addProviderKeyBtn: 'প্রোভাইডার কী যোগ করুন',
++  addProviderKeyBtn: 'গেটওয়ে API কী তৈরি করুন',
+   colAiProvider: 'AI প্রোভাইডার',
+   colGatewayHealth: 'গেটওয়ে হেলথ',
+   colAvgLatency: 'গড় লেটেন্সি',
+diff --git a/src/locales/en.ts b/src/locales/en.ts
+index 51b8227..de72346 100644
+--- a/src/locales/en.ts
++++ b/src/locales/en.ts
+@@ -356,18 +356,18 @@ export const EN_DICT = {
+   // Plugins View
+   pluginCategoryLabel: 'Category',
+   // API Keys View
+-  apiKeysTelemetryEyebrow: 'MULTI-PROVIDER KEYS · LLM GATEWAY TELEMETRY',
++  apiKeysTelemetryEyebrow: 'GATEWAY-MANAGED KEYS · AGGREGATE TELEMETRY',
+   apiKeysTitle: 'API Keys & AI Providers',
+   apiKeysSubtitle:
+-    'Manage credentials across AI providers, monitor LLM Gateway response latency, and configure webhooks.',
++    'Manage Gateway-issued API keys, view aggregate LLM Gateway telemetry, and configure webhooks.',
+   tabApiKeys: 'API Keys',
+   tabAiProvidersHealth: 'AI Providers & Health',
+   tabWebhooks: 'Webhooks',
+   providerMatrixTitle: 'Configured AI Provider Directory & Health Matrix',
+   providerMatrixDesc:
+-    'Live health status and average LLM Gateway response latency for each AI provider. Add, edit, or remove bound keys directly.',
++    'Aggregate Gateway/provider telemetry is separate from individual-key validation. BYOK is unsupported; legacy BYOK rows can be removed from the API Keys tab.',
+   refreshGatewayBtn: 'Refresh Gateway',
+-  addProviderKeyBtn: 'Add Provider Key',
++  addProviderKeyBtn: 'Create Gateway API Key',
+   colAiProvider: 'AI Provider',
+   colGatewayHealth: 'Gateway Health',
+   colAvgLatency: 'Avg Latency (LLM Gateway)',
+diff --git a/src/services/apiKeyService.test.ts b/src/services/apiKeyService.test.ts
+index 12b038b..bcaf992 100644
+--- a/src/services/apiKeyService.test.ts
++++ b/src/services/apiKeyService.test.ts
+@@ -46,11 +46,20 @@ describe('apiKeyService', () => {
+     expect(key).not.toHaveProperty('secret');
+   });
+ 
++  it('keeps legacy BYOK DTOs explicitly unsupported', async () => {
++    vi.spyOn(apiClient, 'get').mockResolvedValue({
++      keys: [dto({ provider: 'openai', status: 'unsupported' })],
++    } as never);
++
++    const [key] = await apiKeyService.fetchApiKeys();
++
++    expect(key).toMatchObject({ provider: 'openai', status: 'unsupported' });
++  });
++
+   it('sends creation to the server and returns only its persisted DTO plus one-time secret', async () => {
+     const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ key: dto(), secret } as never);
+     const result = await apiKeyService.createApiKey({
+       name: 'Production key',
+-      provider: 'supremeai',
+       rateLimitRpm: 120,
+       permissions: ['chat:write'],
+     });
+@@ -66,19 +75,43 @@ describe('apiKeyService', () => {
+     expect(result).toEqual({ key: expect.objectContaining({ id: 'key-1' }), secret });
+   });
+ 
++  it('rejects an incomplete creation envelope without the managed provider DTO', async () => {
++    vi.spyOn(apiClient, 'post').mockResolvedValue({
++      key: dto({ provider: undefined }),
++      secret,
++    } as never);
++
++    await expect(
++      apiKeyService.createApiKey({
++        name: 'Production key',
++        rateLimitRpm: 120,
++        permissions: ['chat:write'],
++      })
++    ).rejects.toThrow('unexpected provider');
++  });
++
+   it('does not accept a managed key without a server-issued one-time secret', async () => {
+     vi.spyOn(apiClient, 'post').mockResolvedValue({ key: dto() } as never);
+ 
+     await expect(
+       apiKeyService.createApiKey({
+         name: 'Production key',
+-        provider: 'supremeai',
+         rateLimitRpm: 120,
+         permissions: ['chat:write'],
+       })
+     ).rejects.toThrow('one-time Gateway key secret');
+   });
+ 
++  it('does not label mock BYOK samples as active credentials', async () => {
++    env.isMockEnabled = true;
++
++    const keys = await apiKeyService.fetchApiKeys();
++
++    expect(
++      keys.filter((key) => key.provider !== 'supremeai').every((key) => key.status !== 'active')
++    ).toBe(true);
++  });
++
+   it('refuses to issue keys in mock mode without making a request', async () => {
+     env.isMockEnabled = true;
+     const post = vi.spyOn(apiClient, 'post');
+@@ -86,7 +119,6 @@ describe('apiKeyService', () => {
+     await expect(
+       apiKeyService.createApiKey({
+         name: 'Production key',
+-        provider: 'supremeai',
+         rateLimitRpm: 120,
+         permissions: ['chat:write'],
+       })
+diff --git a/src/services/apiKeyService.ts b/src/services/apiKeyService.ts
+index c9045e3..4990a55 100644
+--- a/src/services/apiKeyService.ts
++++ b/src/services/apiKeyService.ts
+@@ -12,16 +12,14 @@ export interface GatewayLatencyResponse {
+ 
+ export interface CreateApiKeyInput {
+   name: string;
+-  provider: string;
+   rateLimitRpm: number;
+   permissions: ApiKeyItem['permissions'];
+-  rawSecret?: string;
+ }
+ 
+ export interface CreateApiKeyResult {
+   key: ApiKeyItem;
+-  /** Only populated for a Gateway-issued SupremeAI key; shown once after persistence. */
+-  secret: string | null;
++  /** One-time Gateway-issued secret, returned only after key persistence succeeds. */
++  secret: string;
+ }
+ 
+ const ALLOWED_PERMISSIONS = new Set<ApiKeyItem['permissions'][number]>([
+@@ -30,7 +28,12 @@ const ALLOWED_PERMISSIONS = new Set<ApiKeyItem['permissions'][number]>([
+   'knowledge:read',
+   'agents:invoke',
+ ]);
+-const API_KEY_STATUSES = new Set<ApiKeyItem['status']>(['active', 'revoked', 'expired']);
++const API_KEY_STATUSES = new Set<ApiKeyItem['status']>([
++  'active',
++  'revoked',
++  'expired',
++  'unsupported',
++]);
+ const HEALTH_STATUSES = new Set<NonNullable<ApiKeyItem['healthStatus']>>([
+   'healthy',
+   'degraded',
+@@ -124,45 +127,36 @@ export const apiKeyService = {
+       throw new Error('API-key issuance is unavailable while mock mode is enabled.');
+     }
+ 
+-    const provider = newKey.provider || 'supremeai';
++    const provider = 'supremeai';
+     const payload: Record<string, unknown> = {
+       name: newKey.name,
+       provider,
+       rateLimitRpm: newKey.rateLimitRpm,
+       scopes: newKey.permissions,
+     };
+-    if (newKey.rawSecret) payload.secret = newKey.rawSecret;
+ 
+     const response = asRecord(await apiClient.post<unknown>('/api/api-keys/create', payload));
+     if (!response) throw new Error('Unexpected API-key creation response from server');
+-    const key = parseApiKeyItem(response.key);
+-    if (key.provider !== provider) {
+-      throw new Error('The server created a key for a different provider than requested.');
++    const rawKey = asRecord(response.key);
++    if (!rawKey || rawKey.provider !== provider) {
++      throw new Error('The server created a key for an unexpected provider.');
+     }
++    const key = parseApiKeyItem(rawKey);
+ 
+-    const secret = typeof response.secret === 'string' && response.secret ? response.secret : null;
+-    if (key.provider === 'supremeai' && !secret) {
++    if (typeof response.secret !== 'string' || !response.secret) {
+       throw new Error('The server did not return the one-time Gateway key secret.');
+     }
+-    if (key.provider !== 'supremeai' && secret) {
+-      throw new Error('The server returned an unexpected provider secret.');
+-    }
+-    return { key, secret };
++    return { key, secret: response.secret };
+   },
+ 
+-  async updateApiKey(
+-    id: string,
+-    updates: Partial<ApiKeyItem> & { rawSecret?: string }
+-  ): Promise<ApiKeyItem | null> {
++  async updateApiKey(id: string, updates: Partial<ApiKeyItem>): Promise<ApiKeyItem | null> {
+     if (env.isMockEnabled) {
+       return null;
+     }
+     const payload: Record<string, unknown> = {};
+     if (typeof updates.name === 'string') payload.name = updates.name;
+-    if (typeof updates.provider === 'string') payload.provider = updates.provider;
+     if (typeof updates.rateLimitRpm === 'number') payload.rateLimitRpm = updates.rateLimitRpm;
+     if (updates.permissions) payload.scopes = updates.permissions;
+-    if (updates.rawSecret) payload.secret = updates.rawSecret;
+ 
+     const response = asRecord(
+       await apiClient.patch<unknown>(`/api/api-keys/${encodeURIComponent(id)}`, payload)
+@@ -171,35 +165,6 @@ export const apiKeyService = {
+     return parseApiKeyItem(response.key);
+   },
+ 
+-  async probeApiKey(
+-    id: string
+-  ): Promise<{ success: boolean; latencyMs: number; message: string; key?: ApiKeyItem }> {
+-    if (env.isMockEnabled) {
+-      return {
+-        success: false,
+-        latencyMs: 0,
+-        message: 'Provider probes are unavailable while mock mode is enabled.',
+-      };
+-    }
+-    const response = asRecord(
+-      await apiClient.post<unknown>(`/api/api-keys/${encodeURIComponent(id)}/probe`, {})
+-    );
+-    if (
+-      !response ||
+-      typeof response.success !== 'boolean' ||
+-      typeof response.latencyMs !== 'number' ||
+-      typeof response.message !== 'string'
+-    ) {
+-      throw new Error('Unexpected API-key probe response from server');
+-    }
+-    return {
+-      success: response.success,
+-      latencyMs: response.latencyMs,
+-      message: response.message,
+-      ...(response.key ? { key: parseApiKeyItem(response.key) } : {}),
+-    };
+-  },
+-
+   async revokeApiKey(id: string): Promise<boolean> {
+     if (env.isMockEnabled) {
+       throw new Error('API-key revocation is unavailable while mock mode is enabled.');
+diff --git a/src/stores/useCustomerStore.optimistic.test.ts b/src/stores/useCustomerStore.optimistic.test.ts
+index a3adf2e..9c65cce 100644
+--- a/src/stores/useCustomerStore.optimistic.test.ts
++++ b/src/stores/useCustomerStore.optimistic.test.ts
+@@ -65,12 +65,10 @@ describe('useCustomerStore optimistic mutations are fail-honest', () => {
+     expect(useCustomerStore.getState().apiKeys).toHaveLength(2);
+   });
+ 
+-  it('failed API key update does not fake a local "rotated / healthy" success', async () => {
++  it('failed API key update leaves the last server-confirmed state unchanged', async () => {
+     vi.spyOn(apiKeyService, 'updateApiKey').mockImplementation(down);
+     const success = vi.spyOn(toast, 'success');
+-    await useCustomerStore
+-      .getState()
+-      .updateApiKey('k1', { name: 'renamed', rawSecret: 'sk-new-secret-123456' });
++    await useCustomerStore.getState().updateApiKey('k1', { name: 'renamed' });
+     expect(useCustomerStore.getState().apiKeys.find((k) => k.id === 'k1')?.name).toBe('one');
+     expect(success).not.toHaveBeenCalled();
+   });
+diff --git a/src/stores/useCustomerStore.ts b/src/stores/useCustomerStore.ts
+index ad14f1e..2b45953 100644
+--- a/src/stores/useCustomerStore.ts
++++ b/src/stores/useCustomerStore.ts
+@@ -59,13 +59,9 @@ interface CustomerState {
+   // API Key Actions
+   fetchApiKeys: () => Promise<void>;
+   addApiKey: (newKey: CreateApiKeyInput) => Promise<CreateApiKeyResult | null>;
+-  updateApiKey: (
+-    id: string,
+-    updates: Partial<ApiKeyItem> & { rawSecret?: string }
+-  ) => Promise<void> | void;
++  updateApiKey: (id: string, updates: Partial<ApiKeyItem>) => Promise<void> | void;
+   revokeApiKey: (id: string) => Promise<void> | void;
+   deleteApiKey: (id: string) => Promise<void> | void;
+-  probeApiKey: (id: string) => Promise<void>;
+ 
+   // Webhook Actions
+   fetchWebhooks: () => Promise<void>;
+@@ -269,19 +265,7 @@ export const useCustomerStore = create<CustomerState>((set, get) => {
+         const updated = state.apiKeys.map((k) => {
+           if (k.id !== id) return k;
+           if (serverUpdated) return serverUpdated;
+-          const next = { ...k, ...updates };
+-          if (updates.rawSecret && updates.rawSecret.trim()) {
+-            const clean = updates.rawSecret.trim();
+-            next.keyPrefix = clean.slice(0, Math.min(14, clean.length));
+-            next.secretMasked =
+-              clean.length > 10
+-                ? `${clean.slice(0, 10)}••••••••••••••••${clean.slice(-4)}`
+-                : '••••••••••••';
+-            next.healthStatus = 'healthy';
+-            next.lastChecked = 'Rotated just now';
+-          }
+-          delete (next as { rawSecret?: string }).rawSecret;
+-          return next;
++          return { ...k, ...updates };
+         });
+         return { apiKeys: updated };
+       });
+@@ -306,35 +290,6 @@ export const useCustomerStore = create<CustomerState>((set, get) => {
+         failTitle: 'API Key Delete Failed',
+       }),
+ 
+-    probeApiKey: async (id: string) => {
+-      try {
+-        const res = await apiKeyService.probeApiKey(id);
+-        set((state) => {
+-          const updated = state.apiKeys.map((k) => {
+-            if (k.id !== id) return k;
+-            if (res.key) return res.key;
+-            return {
+-              ...k,
+-              healthStatus: res.success ? ('healthy' as const) : ('degraded' as const),
+-              lastChecked: `Just now (${res.latencyMs}ms)`,
+-              lastUsed: 'Just now',
+-            };
+-          });
+-          return { apiKeys: updated };
+-        });
+-        if (res.success) {
+-          toast.success('Provider Probe Healthy', `${res.message} (${res.latencyMs}ms)`);
+-        } else {
+-          toast.warning('Provider Probe Degraded', `${res.message} (${res.latencyMs}ms)`);
+-        }
+-      } catch (err) {
+-        toast.error(
+-          'Probe Failed',
+-          err instanceof Error ? err.message : 'Unable to reach provider gateway.'
+-        );
+-      }
+-    },
+-
+     fetchWebhooks: async () => {
+       try {
+         const whs = await webhookService.fetchWebhooks();
+diff --git a/src/types/index.ts b/src/types/index.ts
+index c5757f8..7738024 100644
+--- a/src/types/index.ts
++++ b/src/types/index.ts
+@@ -275,7 +275,7 @@ export interface ApiKeyItem {
+   createdAt: string;
+   lastUsed: string;
+   rateLimitRpm: number;
+-  status: 'active' | 'revoked' | 'expired';
++  status: 'active' | 'revoked' | 'expired' | 'unsupported';
+   expiresAt?: number | null;
+   hasSecret?: boolean;
+   healthStatus?: 'healthy' | 'degraded' | 'unhealthy' | 'untested';

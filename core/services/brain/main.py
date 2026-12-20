@@ -21,7 +21,7 @@ from uuid import UUID
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security.api_key import APIKeyHeader
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 if __package__ == "core.services.brain":
     from core.services.brain.brain_capability_contract import (
@@ -32,6 +32,7 @@ if __package__ == "core.services.brain":
     from core.services.brain.brain_dynamic_planner import (
         DynamicPlan,
         PreviousCapabilityAttempt,
+        ReplanBudget,
         build_dynamic_plan,
     )
     from core.services.brain.experience_store import (
@@ -45,7 +46,12 @@ else:  # The isolated Docker image runs ``uvicorn main:app`` from /app.
         CapabilitySnapshotRequest,
         build_capability_discovery,
     )
-    from brain_dynamic_planner import DynamicPlan, PreviousCapabilityAttempt, build_dynamic_plan
+    from brain_dynamic_planner import (
+        DynamicPlan,
+        PreviousCapabilityAttempt,
+        ReplanBudget,
+        build_dynamic_plan,
+    )
     from experience_store import ExperienceStoreUnavailable, get_experience_store
     from router import build_route_plan
 
@@ -189,13 +195,42 @@ def verify_experience_writer(token: str | None = Depends(experience_write_header
 
 
 # Schemas
+class AcceptanceCriterion(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    criterion_id: str = Field(..., min_length=1, max_length=32, pattern=r"^[a-z0-9][a-z0-9_-]{0,31}$")
+    statement: str = Field(..., min_length=1, max_length=280)
+
+
+class GoalContextItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["caller_fact", "assumption", "unknown"]
+    text: str = Field(..., min_length=1, max_length=280)
+
+
+class GoalContract(BaseModel):
+    schema_version: Literal[1] = 1
+    goal_ref: str
+    acceptance_criteria: list[AcceptanceCriterion] = Field(default_factory=list, max_length=8)
+    criteria_source: Literal["caller_supplied", "not_supplied"]
+    context_items: list[GoalContextItem] = Field(default_factory=list, max_length=12)
+    context_trust: Literal["untrusted_caller_input"] = "untrusted_caller_input"
+    uncertainty_status: Literal["not_assessed"] = "not_assessed"
+
+
 class RouteRequest(CapabilitySnapshotRequest):
     task: str = Field(..., min_length=1, max_length=12_000, description="Task text; never logged by the planner")
     # Caller complexity is a floor, not authority to downgrade detected risk/work.
     complexity: Literal["low", "medium", "high"] | None = Field(None, description="Optional caller hint")
     preferred_provider: str | None = Field(None, max_length=32, description="Provider preference passed to the Gateway")
     context_length: int | None = Field(None, ge=0, le=1_000_000, description="Estimated token length")
-    previous_attempts: list[PreviousCapabilityAttempt] = Field(default_factory=list, max_length=2)
+    clarification: str | None = Field(None, max_length=2_000, description="User-provided clarification for an ambiguous continuation")
+    acceptance_criteria: list[AcceptanceCriterion] = Field(default_factory=list, max_length=8)
+    goal_context: list[GoalContextItem] = Field(default_factory=list, max_length=12)
+    previous_attempts: list[PreviousCapabilityAttempt] = Field(default_factory=list, max_length=3)
+    prior_adaptation_count: int = Field(0, ge=0, le=2)
+    remaining_budget: ReplanBudget | None = None
 
     @field_validator("task")
     @classmethod
@@ -203,6 +238,13 @@ class RouteRequest(CapabilitySnapshotRequest):
         if not value.strip():
             raise ValueError("task must contain non-whitespace text")
         return value
+
+    @model_validator(mode="after")
+    def validate_goal_contract(self) -> RouteRequest:
+        ids = [criterion.criterion_id for criterion in self.acceptance_criteria]
+        if len(ids) != len(set(ids)):
+            raise ValueError("acceptance criterion IDs must be unique")
+        return self
 
 
 class RouteBudget(BaseModel):
@@ -239,6 +281,7 @@ class RoutePlan(BaseModel):
     required_capabilities: list[str]
     strategy: StrategyExperience
     strategy_selection: dict[str, Any]
+    goal_contract: GoalContract
     budget: RouteBudget
     learning_guidance: dict[str, Any] = Field(
         default_factory=lambda: {"status": "tenant_context_required", "recommended_strategy": None, "avoid_strategies": []},
@@ -253,6 +296,57 @@ class VerificationEvidence(BaseModel):
     kind: Literal["test", "metric", "user_acceptance", "external_observation"]
     reference: str = Field(..., min_length=1, max_length=64)
     sha256: str = Field(..., pattern=r"^[a-fA-F0-9]{64}$")
+
+
+class CriterionVerification(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    criterion_id: str = Field(..., min_length=1, max_length=32, pattern=r"^[a-z0-9][a-z0-9_-]{0,31}$")
+    status: Literal["satisfied", "partially_satisfied", "not_satisfied", "unverified"]
+    evidence: list[VerificationEvidence] = Field(default_factory=list, max_length=8)
+
+
+class OutcomeEvaluationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    decision_id: UUID
+    tenant_id: str = Field(..., min_length=1, max_length=64, pattern=r"^[A-Za-z0-9][A-Za-z0-9:_-]{0,63}$")
+    acceptance_criteria: list[AcceptanceCriterion] = Field(..., min_length=1, max_length=8)
+    results: list[CriterionVerification] = Field(..., min_length=1, max_length=8)
+    verified_by: str = Field(..., pattern=r"^[A-Za-z0-9][A-Za-z0-9:_-]{0,63}$")
+    blocker_code: Literal[
+        "permission_denied", "capability_unavailable", "missing_input", "budget_exhausted",
+        "user_cancelled", "external_dependency_failed",
+    ] | None = None
+
+    @model_validator(mode="after")
+    def require_exact_criterion_coverage(self) -> OutcomeEvaluationRequest:
+        criterion_ids = [item.criterion_id for item in self.acceptance_criteria]
+        result_ids = [item.criterion_id for item in self.results]
+        if len(criterion_ids) != len(set(criterion_ids)) or len(result_ids) != len(set(result_ids)):
+            raise ValueError("criterion IDs must be unique")
+        if set(criterion_ids) != set(result_ids):
+            raise ValueError("verification results must cover exactly the supplied acceptance criteria")
+        return self
+
+
+class EvaluatedCriterion(BaseModel):
+    criterion_id: str
+    status: Literal["satisfied", "partially_satisfied", "not_satisfied", "unverified"]
+    evidence_digests: list[str] = Field(default_factory=list, max_length=8)
+
+
+class OutcomeEvaluationResponse(BaseModel):
+    decision_id: str
+    status: Literal["fulfilled", "partially_fulfilled", "blocked", "unverified"]
+    verifier_trusted: bool
+    verified_by: str
+    blocker_code: str | None = None
+    criteria: list[EvaluatedCriterion] = Field(default_factory=list, max_length=8)
+    note: str = (
+        "This is a deterministic aggregation of allowlisted verifier assertions and evidence digests, "
+        "not an independent inspection of external evidence."
+    )
 
 
 class ExperienceRecordRequest(BaseModel):
@@ -378,9 +472,18 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
         req.tenant_id is None
         and not req.capabilities
         and not req.previous_attempts
+        and not req.clarification
+        and not req.acceptance_criteria
+        and not req.goal_context
         and (cached_result := DECISION_CACHE.get(cache_key))
     ):
-        return {**cached_result, "decision_id": decision_id, "cached": True}
+        cached_decision = {**cached_result, "decision_id": decision_id, "cached": True}
+        cached_plan = dict(cached_decision["plan"])
+        cached_goal_contract = dict(cached_plan["goal_contract"])
+        cached_goal_contract["goal_ref"] = decision_id
+        cached_plan["goal_contract"] = cached_goal_contract
+        cached_decision["plan"] = cached_plan
+        return cached_decision
 
     plan = build_route_plan(
         req.task,
@@ -388,6 +491,12 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
         context_length=req.context_length,
         preferred_provider=provider_hint,
     )
+    plan["goal_contract"] = GoalContract(
+        goal_ref=decision_id,
+        acceptance_criteria=req.acceptance_criteria,
+        criteria_source="caller_supplied" if req.acceptance_criteria else "not_supplied",
+        context_items=req.goal_context,
+    ).model_dump()
     learning_guidance: dict[str, Any] = {
         "status": "tenant_context_required",
         "recommended_strategy": None,
@@ -450,13 +559,23 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
         snapshot_id=req.capability_snapshot_id,
         capabilities=req.capabilities,
     )
+    planning_context = "\n".join(
+        [
+            req.clarification or "",
+            *(criterion.statement for criterion in req.acceptance_criteria),
+            *(item.text for item in req.goal_context),
+        ]
+    )
     plan["dynamic_plan"] = build_dynamic_plan(
-        goal=req.task,
+        goal=f"{req.task}\n{planning_context}",
         capabilities=req.capabilities,
         budget=plan["budget"],
         requires_confirmation=plan["requires_confirmation"],
         security_boundary=plan["security_boundary"],
         previous_attempts=req.previous_attempts,
+        prior_adaptation_count=req.prior_adaptation_count,
+        remaining_budget=req.remaining_budget.model_dump() if req.remaining_budget else None,
+        clarification_provided=bool(req.clarification and req.clarification.strip()),
     ).model_dump()
 
     decision = {
@@ -478,6 +597,55 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
             DECISION_CACHE.pop(next(iter(DECISION_CACHE)))
         DECISION_CACHE[cache_key] = decision
     return decision
+
+
+@app.post("/v1/brain/outcome/evaluate", response_model=OutcomeEvaluationResponse)
+def evaluate_goal_outcome(
+    req: OutcomeEvaluationRequest,
+    authorized: bool = Depends(verify_brain_token),
+):
+    """Aggregate a trusted verifier's criterion-level evidence without learning or execution."""
+    trusted_verifiers = {
+        item.strip()
+        for item in os.getenv("BRAIN_TRUSTED_VERIFIERS", "").split(",")
+        if item.strip()
+    }
+    verifier_trusted = req.verified_by in trusted_verifiers
+    results = {item.criterion_id: item for item in req.results}
+    evaluated = [
+        EvaluatedCriterion(
+            criterion_id=criterion.criterion_id,
+            status=results[criterion.criterion_id].status,
+            evidence_digests=[item.sha256.lower() for item in results[criterion.criterion_id].evidence],
+        )
+        for criterion in req.acceptance_criteria
+    ]
+    evidence_complete = all(
+        item.status == "unverified" or bool(item.evidence_digests)
+        for item in evaluated
+    )
+    statuses = [item.status for item in evaluated]
+    achieved = any(status in {"satisfied", "partially_satisfied"} for status in statuses)
+    if not verifier_trusted or not evidence_complete:
+        status: Literal["fulfilled", "partially_fulfilled", "blocked", "unverified"] = "unverified"
+    elif all(status == "satisfied" for status in statuses):
+        status = "fulfilled"
+    elif req.blocker_code and not achieved:
+        status = "blocked"
+    elif achieved:
+        status = "partially_fulfilled"
+    elif req.blocker_code:
+        status = "blocked"
+    else:
+        status = "unverified"
+    return OutcomeEvaluationResponse(
+        decision_id=str(req.decision_id),
+        status=status,
+        verifier_trusted=verifier_trusted,
+        verified_by=req.verified_by,
+        blocker_code=req.blocker_code,
+        criteria=evaluated,
+    )
 
 
 @app.post("/v1/brain/experience")

@@ -56,3 +56,5 @@ core/tests/api/test_stripe_webhook_contract.py
 core/tests/api/test_sslcommerz_webhook_contract.py
 tests/test_dependency_health_checker.py
 tests/test_similarity_intelligence.py
+tests/ci/test_public_mirror_route_parity.py
+tests/ci/test_security_scanner_inventory.py

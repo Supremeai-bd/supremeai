@@ -161,6 +161,7 @@ def test_failed_step_adapts_to_alternative_and_caps_replans(monkeypatch) -> None
             {"capability_name": "github_search_code", "outcome": "failure"},
             {"capability_name": "docs_search", "outcome": "failure"},
         ],
+        prior_adaptation_count=2,
     )
     assert exhausted.status_code == 200
     assert exhausted.json()["plan"]["dynamic_plan"]["status"] == "blocked"
@@ -183,6 +184,66 @@ def test_success_never_claims_fulfillment_and_partial_stops_for_clarification(mo
     assert success["execution_authorized"] is False
     assert partial["status"] == "clarification_required"
     assert partial["steps"] == []
+
+
+def test_clarification_can_resume_a_partial_run_without_repeating_attempted_capability(monkeypatch) -> None:
+    client = _client(monkeypatch)
+    stopped = _request(
+        client,
+        previous_attempts=[{"capability_name": "github_search_code", "outcome": "partial"}],
+    ).json()["plan"]["dynamic_plan"]
+    assert stopped["status"] == "clarification_required"
+
+    clarified = _request(
+        client,
+        clarification="I meant the product documentation, not repository code",
+        previous_attempts=[{"capability_name": "github_search_code", "outcome": "partial"}],
+    ).json()["plan"]["dynamic_plan"]
+    assert clarified["status"] == "proposed"
+    assert clarified["steps"][0]["capability_name"] == "docs_search"
+    assert all(step["capability_name"] != "github_search_code" for step in clarified["steps"])
+
+
+def test_failure_after_a_successful_dependency_can_replan_with_remaining_budget(monkeypatch) -> None:
+    client = _client(monkeypatch)
+    alternate = {
+        **CAPABILITIES[1],
+        "name": "docs_lookup",
+        "summary": "Lookup documentation content",
+        "description": "Search documentation pages for timeout information",
+    }
+    response = _request(
+        client,
+        task="Search GitHub repository code for timeout handling, then compare docs",
+        capabilities=[*CAPABILITIES, alternate],
+        previous_attempts=[
+            {"capability_name": "github_search_code", "outcome": "success"},
+            {"capability_name": "docs_search", "outcome": "failure"},
+        ],
+        prior_adaptation_count=1,
+        remaining_budget={"max_steps": 1, "max_tool_calls": 1},
+    )
+
+    assert response.status_code == 200
+    plan = response.json()["plan"]["dynamic_plan"]
+    assert plan["status"] == "proposed"
+    assert plan["steps"][0]["capability_name"] == "docs_lookup"
+    assert plan["adaptation_count"] == 1
+    assert plan["budget"]["max_steps"] == 1
+    assert plan["budget"]["max_tool_calls"] == 1
+
+
+def test_exhausted_deadline_blocks_further_steps(monkeypatch) -> None:
+    response = _request(
+        _client(monkeypatch),
+        remaining_budget={"max_steps": 2, "max_tool_calls": 2, "deadline_ms": 0},
+    )
+
+    assert response.status_code == 200
+    plan = response.json()["plan"]["dynamic_plan"]
+    assert plan["status"] == "blocked"
+    assert plan["steps"] == []
+    assert plan["budget"]["deadline_ms"] == 0
 
 
 def test_risk_and_destructive_boundaries_are_fail_closed(monkeypatch) -> None:
