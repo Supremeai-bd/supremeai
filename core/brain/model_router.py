@@ -36,10 +36,9 @@ try:
 except ImportError:
     CircuitBreaker = None  # type: ignore[misc,assignment]
 
-try:
-    from core.services import redis_queue
-except ImportError:
-    redis_queue = None  # type: ignore[misc,assignment]
+# বাংলা মন্তব্য (#2472): টপ-লেভেল `from core.services import redis_queue` সরানো হয়েছে
+# যাতে intent_parser ↔ model_router ↔ service_container ↔ core.services সাইকেল ভাঙে।
+redis_queue = None  # type: ignore[misc,assignment]
 
 try:
     from core.llm.free_tier_tracker import get_tracker
