@@ -767,16 +767,11 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
           try { writeJson(res, 503, { jsonrpc: "2.0", error: { code: -32000, message: "MCP session could not be established" }, id: null }); } catch (err) { console.error(err instanceof Error ? err.name : "error"); }
           return;
         }
-        // Audit fix 2026-12-07: effectiveGlobalAdmin-এর পুরোনো `|| (initAuthenticated && initRole === "admin")`
-        // শাখা সরানো হয়েছে — shared setUp/POST path-এর নিজস্ব (আরও কঠোর) principal নিয়মে।
-        // registry-admin কখনো tenant_id="*" পাবে না (tenant isolation)।
+        // Audit fix 2026-12-07: registry-admin never receives tenant_id="*" (tenant isolation).
         const effectiveGlobalAdmin = isGlobalAdmin;
         await RequestContextStore.run({ role: initRole, accessMode: initAccessMode, authenticated: initAuthenticated, tenantBound: Boolean(effectiveClient?.id), clientId: effectiveClient?.id, scopes: initScopes, toolProfile: effectiveClient?.toolProfile, isGlobalAdmin: effectiveGlobalAdmin, tenantId: effectiveGlobalAdmin ? "*" : (session.tenantId || tenantId), slotId: session.slotId, slotVerified: session.slotVerified, credentialId: session.credentialId }, async () => {
           await httpTransport.handleRequest(req, res, parsedBody);
         });
-        // The SDK assigns the session id DURING the initialize handshake; only
-        // register the entry if the handshake actually established one (and
-        // did not already tear the session down).
         if (httpTransport.sessionId && !dropped) {
           httpSessions.set(httpTransport.sessionId, { transport: httpTransport, server: sessionServer, client: effectiveClient, lastActivityMs: Date.now(), slot: slotBinding });
         }
@@ -785,30 +780,18 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
     }
 
     if (await handleGeminiRoutes(routeCtx)) return;
-
     if (await handleAdminRoutes(routeCtx)) return;
-
     res.writeHead(404);
     res.end("Not found");
   });
 
-  // #2588: no boot-time global transport/server connection anymore — every
-  // /sse and /mcp session connects its OWN fresh McpServer instance (see the
-  // session tables above). This was the root cause of the shared-transport
-  // `404 -32001 Session not found` lockout.
-
+  // #2588: per-session fresh McpServer instances (no shared boot-time transport).
   httpServer.listen(env.port, () => {
     console.error(`[MCP] SupremeAI Control Tower → http://localhost:${env.port}/mcp`);
     console.error(`[MCP] Health → http://localhost:${env.port}/health`);
-    // F5 (Refs #2544 → #2514 F5/G5 → #4): loud operator warning instead of
-    // a silent consumer disconnect. Unset TINY_BRAIN_URL keeps every
-    // tiny_brain.* tool answering DISABLED (dead endpoints are never
-    // probed — that safety rule stands); this warning makes the gap
-    // impossible to miss at boot. Additive /health key: tinyBrain.configured.
+    // F5 (Refs #2544): loud boot warning when TINY_BRAIN_URL is unset.
     if (!(process.env.TINY_BRAIN_URL || "").trim()) {
-      console.warn(
-        "[tiny-brain] WARNING: TINY_BRAIN_URL is not configured — tiny_brain.* tools will answer DISABLED (no dead endpoint is probed). Set TINY_BRAIN_URL to a live Brain deployment to enable route/execute/verify/experience tools.",
-      );
+      console.warn("[tiny-brain] WARNING: TINY_BRAIN_URL is not configured — tiny_brain.* tools will answer DISABLED (no dead endpoint is probed). Set TINY_BRAIN_URL to a live Brain deployment to enable route/execute/verify/experience tools.");
     }
   });
 }
