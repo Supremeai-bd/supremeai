@@ -38,10 +38,12 @@ jobs:
   #    মূল থেকে সরানো হয়নি — প্ল্যান A1: সরাতে হলে আলাদা equivalence প্রমাণ লাগবে)।
   fast-preflight:
     name: "PR Fast Preflight (blocking quick gate)"
-    needs: [rank-gate]
+    needs: [rank-gate, owner-approval-precheck]
     if: >-
       needs.rank-gate.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      needs.owner-approval-precheck.result == 'success' &&
+      needs.owner-approval-precheck.outputs.held == 'false' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -871,13 +873,13 @@ jobs:
   # ── ⑤ Promote Next Rank-1: inside the same run after auto-merge OR Rank-1 failure ──
   promote-next-rank-1:
     name: "Promote Next Rank-1 PR"
-    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, trivy, osv-pr, auto-merge]
+    needs: [rank-gate, owner-approval-precheck, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, trivy, osv-pr, auto-merge]
     if: >-
       always() &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      (needs.auto-merge.result == 'success' || contains(needs.*.result, 'failure'))
+      (needs.auto-merge.result == 'success' || contains(needs.*.result, 'failure') || needs.owner-approval-precheck.outputs.held == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:
@@ -916,10 +918,12 @@ jobs:
   # ── ⑥ Security Scan (Trivy + OSV-Scanner PR, folded from security-scan.yml) ──
   trivy:
     name: "Trivy (deps + Dockerfile + secrets)"
-    needs: [rank-gate]
+    needs: [rank-gate, owner-approval-precheck]
     if: >-
       needs.rank-gate.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      needs.owner-approval-precheck.result == 'success' &&
+      needs.owner-approval-precheck.outputs.held == 'false' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -957,10 +961,12 @@ jobs:
 
   osv-pr:
     name: "OSV-Scanner (PR — new vulns only)"
-    needs: [rank-gate]
+    needs: [rank-gate, owner-approval-precheck]
     if: >-
       needs.rank-gate.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      needs.owner-approval-precheck.result == 'success' &&
+      needs.owner-approval-precheck.outputs.held == 'false' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
