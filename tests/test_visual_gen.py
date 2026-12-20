@@ -329,23 +329,21 @@ def test_render_png_rejects_unknown_backend():
 
 
 def test_render_png_backend_honesty():
-    """Backend না থাকলে সৎ error; থাকলে আসলেই non-blank PNG।"""
-    try:
-        import cairosvg  # noqa: F401
+    """Backend না থাকলে সৎ error; থাকলে আসলেই non-blank PNG।
 
-        have_backend = True
-    except ImportError:
-        have_backend = False
+    playwright আমাদের declared dep (core/pyproject.toml) — নতুন manifest
+    ছাড়াই raster path; এখানে শুধু availability-র সৎ আচরণ যাচাই হয়।
+    """
     try:
         import playwright  # noqa: F401
 
         have_backend = True
     except ImportError:
-        pass
+        have_backend = False
 
     recipe = direct("glowing green orb on dark background")
     if not have_backend:
-        with pytest.raises(RasterBackendUnavailable, match="no raster backend"):
+        with pytest.raises(RasterBackendUnavailable, match="playwright"):
             render_png(recipe)
     else:
         png = render_png(recipe, backend="auto")

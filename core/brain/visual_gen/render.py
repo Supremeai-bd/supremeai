@@ -1,12 +1,13 @@
 """Renderer — SceneRecipe → SVG / standalone HTML / PNG (issue #7 ধাপ ৩)।
 
-তিনটা backend, ক্রমানুসারে:
+দুইটা output স্তর, একটাই raster backend:
 
 1. **SVG / HTML** — সবসময় কাজ করে (শুধু stdlib)। HTML টা live browser-এ
    খোলা যায়, কোনো external asset নেই।
-2. **PNG via Playwright** — headless browser screenshot (issue-এর primary
-   পথ)। dependency না থাকলে পরের backend-এ যায়।
-3. **PNG via cairosvg** — হালকা fallback।
+2. **PNG via Playwright** — headless Chromium screenshot (issue-এর primary
+   পথ)। playwright আমাদের আগে থেকেই declared dependency
+   (``core/pyproject.toml``), নতুন কোনো manifest যোগ করা হয়নি
+   (manifest_parity_guard fail-closed)।
 
 কোনো raster backend না থাকলে ``RasterBackendUnavailable`` — সেটা সৎ error,
 না করে দেওয়া ছালা ছবি নয়। ``png_has_visible_pixels`` আলাদা থাকে যাতে
@@ -29,7 +30,7 @@ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
 class RasterBackendUnavailable(RuntimeError):
-    """কোনো raster backend (playwright/cairosvg) import করা যায়নি।"""
+    """কোনো raster backend (playwright + chromium) পাওয়া/চালানো যায়নি।"""
 
 
 def render_svg(recipe: SceneRecipe) -> str:
@@ -127,53 +128,36 @@ def _playwright_png(html_doc: str, width: int, height: int, scale: float) -> byt
             browser.close()
 
 
-def _cairosvg_png(svg_doc: str, width: int, height: int, scale: float) -> bytes:
-    import cairosvg  # noqa: PLC0415 - optional backend
-
-    return cairosvg.svg2png(
-        bytestring=svg_doc.encode("utf-8"),
-        output_width=int(width * scale),
-        output_height=int(height * scale),
-    )
-
-
 def render_png(
     recipe: SceneRecipe,
     backend: str = "auto",
     scale: float = 1.0,
 ) -> bytes:
-    """Recipe → PNG bytes। ``backend``: auto | playwright | cairosvg।
+    """Recipe → PNG bytes। ``backend``: auto | playwright।
 
-    ``auto`` ক্রম: playwright → cairosvg; কিছু না পেলে
-    ``RasterBackendUnavailable`` (সৎ failure, ফাঁকা ছবি নয়)।
+    playwright import/launch ব্যর্থ হলে ``RasterBackendUnavailable``
+    (সৎ failure, ফাঁকা ছবি নয়)। SVG/HTML path কখনোই backend-এর উপর নির্ভর নয়।
     """
     if scale <= 0 or scale > 4:
         raise ValueError("scale must be in (0, 4]")
-    html_doc = render_html(recipe)
-    svg_doc = render_svg(recipe)
-    w, h = recipe.canvas.width, recipe.canvas.height
-
-    if backend == "playwright":
-        return _playwright_png(html_doc, w, h, scale)
-    if backend == "cairosvg":
-        return _cairosvg_png(svg_doc, w, h, scale)
-    if backend != "auto":
+    if backend not in ("auto", "playwright"):
         raise ValueError(f"unknown raster backend {backend!r}")
-
-    errors: list[str] = []
-    for name, fn in (("playwright", _playwright_png), ("cairosvg", _cairosvg_png)):
-        try:
-            doc = html_doc if name == "playwright" else svg_doc
-            return fn(doc, w, h, scale)
-        except ImportError as exc:
-            errors.append(f"{name}: {exc}")
-        except Exception as exc:  # backend present but broken (browser missing etc.)
-            errors.append(f"{name}: {type(exc).__name__}: {exc}")
-    raise RasterBackendUnavailable(
-        "no raster backend available — install playwright (with chromium) or "
-        "cairosvg to export PNG/WebP; SVG/HTML rendering works without them. "
-        + " | ".join(errors)
-    )
+    html_doc = render_html(recipe)
+    w, h = recipe.canvas.width, recipe.canvas.height
+    try:
+        return _playwright_png(html_doc, w, h, scale)
+    except ImportError as exc:
+        raise RasterBackendUnavailable(
+            "playwright not installed — install playwright (with chromium) to "
+            "export PNG/WebP; SVG/HTML rendering works without it"
+        ) from exc
+    except RasterBackendUnavailable:
+        raise
+    except Exception as exc:  # browser present but broken (missing chromium etc.)
+        raise RasterBackendUnavailable(
+            f"playwright raster failed: {type(exc).__name__}: {exc} — "
+            "SVG/HTML rendering still works"
+        ) from exc
 
 
 # ---------------------------------------------------------------------------

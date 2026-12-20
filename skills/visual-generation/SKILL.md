@@ -77,8 +77,8 @@ API (DALL-E / Imagen / Midjourney) ছাড়াই। এটা "পিক্
 - `core/brain/visual_gen/director.py` — rule director (EN+বাংলা), few-shot
   `build_director_prompt`, LLM adapter `direct_with_llm`, router payload
   `build_visual_route`।
-- `core/brain/visual_gen/render.py` — SVG/HTML + Playwright/cairosvg PNG backend,
-  stdlib PNG pixel assertion।
+- `core/brain/visual_gen/render.py` — SVG/HTML + Playwright PNG backend
+  (declared dep, নতুন manifest ছাড়া), stdlib PNG pixel assertion।
 - Wiring: `core/brain/cognitive_router.py` (flag `SUPREMEAI_VISUAL_GEN`),
   `core/brain/economic_optimizer.py` (`procedural_visual_decision`, $0.00)।
 - Tests: `tests/test_visual_gen.py`।
