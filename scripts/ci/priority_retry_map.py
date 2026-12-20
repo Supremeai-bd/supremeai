@@ -25,6 +25,9 @@ _RETRY_COMMANDS: dict[str, list[list[str]]] = {
     "PR Checks (Tier 1: syntax + guards + fast suite + readiness)": [
         ["bash", "scripts/ci/run_pr_checks_retry.sh"],
     ],
+    "PR Edge-Gateway TS Gate (typecheck + vitest)": [
+        ["bash", "scripts/ci/run_pr_edge_gateway_retry.sh"],
+    ],
     "PR Tests (Tier 2 battery) (battery)": [
         ["bash", "scripts/ci/run_pr_battery_shard.sh"],
     ],

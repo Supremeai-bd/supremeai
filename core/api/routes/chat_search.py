@@ -184,6 +184,34 @@ async def search_chats(
                     )
                 )
 
+                # বাংলা মন্তব্য (#2375 / N+1 ফিক্স): লুপের ভেতর প্রতি conversation-এর
+                # জন্য আলাদা title কোয়েরি না চালিয়ে, অনুপস্থিত সব id একসাথে .in_() ব্যাচে আনা হয়।
+                missing_title_ids = list(
+                    dict.fromkeys(
+                        row["conversation_id"]
+                        for row in (message_results.data or [])
+                        if row.get("conversation_id") in user_conv_ids
+                        and row.get("conversation_id") not in results_map
+                    )
+                )
+                prefetched_titles: dict[str, str | None] = {}
+                if missing_title_ids:
+                    try:
+                        batch_resp = await asyncio.to_thread(
+                            lambda ids=missing_title_ids: (
+                                db.client.table("conversations")
+                                .select("id, title")
+                                .in_("id", ids)
+                                .execute()
+                            )
+                        )
+                        for trow in batch_resp.data or []:
+                            prefetched_titles[trow["id"]] = trow.get("title")
+                    except asyncio.CancelledError:
+                        raise
+                    except Exception as e:
+                        logger.warning(f"Batch title prefetch failed: {e}")
+
                 for row in message_results.data:
                     conv_id = row["conversation_id"]
 
@@ -196,27 +224,11 @@ async def search_chats(
 
                     # Only update if this match is better than existing
                     if conv_id not in results_map or score > results_map[conv_id].relevance_score:
-                        # Get conversation title
-                        title = None
-                        if conv_id in results_map:
-                            title = results_map[conv_id].title
-                        else:
-                            try:
-                                conv_resp = await asyncio.to_thread(
-                                    lambda conv_id=conv_id: (
-                                        db.client.table("conversations")
-                                        .select("title")
-                                        .eq("id", conv_id)
-                                        .execute()
-                                    )
-                                )
-                                title = conv_resp.data[0]["title"] if conv_resp.data else None
-                            except asyncio.CancelledError:
-                                raise
-                            except Exception as e:
-                                import logging
-
-                                logging.getLogger(__name__).exception(f"Silenced error: {e}")
+                        title = (
+                            results_map[conv_id].title
+                            if conv_id in results_map
+                            else prefetched_titles.get(conv_id)
+                        )
 
                         results_map[conv_id] = SearchResultItem(
                             conversation_id=conv_id,
