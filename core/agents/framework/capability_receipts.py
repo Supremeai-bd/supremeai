@@ -21,7 +21,11 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
+import secrets
+import time
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
@@ -136,6 +140,125 @@ def aggregate_status(receipts: Iterable[Mapping[str, Any]]) -> str:
     return str(AGGREGATION["mixed"])
 
 
+class ReceiptSignatureError(ValueError):
+    """Raised when a sealed capability-receipt envelope fails verification.
+
+    Covers tampering, wrong/expired secret, tenant mismatch, and timeout.
+    """
+
+
+def _canonical(payload: Mapping[str, Any]) -> str:
+    """Deterministic JSON for signing — sorted keys, compact separators.
+
+    Nested receipt dicts are emitted with the same canonical form on both the
+    sign and verify sides, so a signature is reproducible across processes.
+    """
+    return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def sign_receipt(
+    receipt: Mapping[str, Any],
+    secret: str,
+    *,
+    tenant: str | None = None,
+    ttl_seconds: int = 300,
+    nonce: str | None = None,
+    issued_at: int | None = None,
+) -> dict[str, Any]:
+    """Seal a capability receipt so another layer (Core/Edge/Gateway) can read
+    it back and verify it without trusting the transport.
+
+    Fail-closed: a missing/empty secret or an invalid receipt is never sealed,
+    so a forged ``completed`` receipt cannot be produced by this path.
+
+    Returns an envelope::
+
+        {"v": 1, "receipt": {...}, "tenant": ..., "iat": int, "exp": int,
+         "nonce": str, "sig": "<hmac-sha256 hex>"}
+
+    The envelope is tenant-bound and time-limited (``ttl_seconds``); callers
+    enforce replay policy via the ``nonce``.
+    """
+    if not secret:
+        raise ValueError("a non-empty signing secret is required to seal a receipt")
+    problems = validate_receipt(receipt)
+    if problems:
+        raise ValueError("refusing to seal an invalid receipt: " + "; ".join(problems))
+    iat = int(issued_at if issued_at is not None else time.time())
+    nonce = nonce or secrets.token_hex(16)
+    exp = iat + int(ttl_seconds)
+    envelope: dict[str, Any] = {
+        "v": 1,
+        "receipt": dict(receipt),
+        "tenant": tenant,
+        "iat": iat,
+        "exp": exp,
+        "nonce": nonce,
+    }
+    envelope["sig"] = hmac.new(
+        secret.encode("utf-8"),
+        _canonical(envelope).encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    return envelope
+
+
+def verify_receipt_signature(
+    envelope: Mapping[str, Any],
+    secret: str,
+    *,
+    expected_tenant: str | None = None,
+    now: int | None = None,
+    max_skew_seconds: int = 0,
+) -> dict[str, Any]:
+    """Verify a sealed envelope and return the inner receipt (the read-back).
+
+    Raises :class:`ReceiptSignatureError` on any of:
+
+    * a missing envelope field or unsupported version,
+    * a signature mismatch (tampering or wrong secret),
+    * a tenant mismatch,
+    * an issue time in the future (beyond ``max_skew_seconds``), or
+    * expiry (timeout: ``now > exp``).
+
+    Stateless by design — callers enforce replay policy via the ``nonce``.
+    """
+    if not isinstance(envelope, Mapping):
+        raise ReceiptSignatureError("envelope must be a mapping")
+    if secret is None:
+        raise ReceiptSignatureError("a signing secret is required to verify")
+    for field in ("v", "receipt", "tenant", "iat", "exp", "nonce", "sig"):
+        if field not in envelope:
+            raise ReceiptSignatureError(f"envelope missing field: {field}")
+    if envelope["v"] != 1:
+        raise ReceiptSignatureError(f"unsupported envelope version: {envelope.get('v')!r}")
+    if expected_tenant is not None and envelope["tenant"] != expected_tenant:
+        raise ReceiptSignatureError("tenant mismatch")
+    candidate = {
+        "v": envelope["v"],
+        "receipt": envelope["receipt"],
+        "tenant": envelope["tenant"],
+        "iat": envelope["iat"],
+        "exp": envelope["exp"],
+        "nonce": envelope["nonce"],
+    }
+    expected_sig = hmac.new(
+        secret.encode("utf-8"),
+        _canonical(candidate).encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    if not hmac.compare_digest(expected_sig, str(envelope["sig"])):
+        raise ReceiptSignatureError("signature mismatch (tampered or wrong secret)")
+    now = int(now if now is not None else time.time())
+    if now + int(max_skew_seconds) < int(envelope["iat"]):
+        raise ReceiptSignatureError("envelope issued in the future")
+    if now > int(envelope["exp"]):
+        raise ReceiptSignatureError("envelope expired (timeout)")
+    if validate_receipt(envelope["receipt"]):
+        raise ReceiptSignatureError("inner receipt failed structural validation")
+    return dict(envelope["receipt"])
+
+
 __all__ = [
     "AGGREGATE_ONLY_STATUSES",
     "AGGREGATION",
@@ -144,10 +267,13 @@ __all__ = [
     "EXECUTORS",
     "LIFECYCLE",
     "RECEIPT_STATUSES",
+    "ReceiptSignatureError",
     "STAGE_BY_STATUS",
     "STATUSES",
     "aggregate_status",
     "load_contract",
     "make_receipt",
+    "sign_receipt",
     "validate_receipt",
+    "verify_receipt_signature",
 ]
