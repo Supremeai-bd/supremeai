@@ -1,7 +1,7 @@
 {
   "_comment": "Guards with no caller, frozen with a reason. Every entry here is a rule nobody enforces. Removing an entry (after wiring the guard) is the desired direction.",
   "_note": "Each entry is a rule nobody enforces. Prefer wiring the guard into run_all_guards.py over adding it here.",
-  "_count": 18,
+  "_count": 14,
   "known_orphans": {
     "check_ci_failures.py": "crashes: needs `gh` auth to list failed runs; not a bare-runner gate",
     "generate_gateway_keys.py": "generator: a no-arg run is its production path (writes keys)",
@@ -15,11 +15,6 @@
     "manifest_parity_helpers.py": "library, not a guard: manifest parser and import-scanner helpers imported by manifest_parity_guard.py (split to stay within new_code_budget_guard 300-line limit).",
     "openapi_servers.py": "helper, not a gate: generates the OpenAPI `servers` block (deployment manifest -> spec) and is imported by core/scripts/validate_openapi.py + gateway/scripts/validate_gateway_openapi.py. Its output IS enforced — scripts/ci/openapi_spec_parity_guard.py compares committed `servers` against the regenerated ones and fails on drift (#2080 Phase 3).",
     "cve_guard_common.py": "shared library (not a runnable gate): js/npm/py_dep_cve_guard import it via bare `from cve_guard_common import ...`; the inventory's roster/workflow regex only sees `scripts/ci/<name>.py` refs — wired transitively through the 3 dep-CVE guards (D5 #2230)",
-    "pr_ci_dispatch.py": "retired with the PR queue (2026-12-16): its only caller was pr-queue-events.yml; PR CI dispatch is no longer needed (ci-pr.yml runs directly on pull_request)",
-    "bounded_ai_fixer.py": "retired with the PR queue (2026-12-16, continuation of #2336): push-time self-heal plan/apply lived in _ci-queue-ops.yml (deleted); PR CI reruns happen naturally via ci-pr.yml on new pushes.",
-    "deterministic_pr_fixer.py": "retired with the PR queue (2026-12-16, continuation of #2336): deterministic fix lane ran from the deleted self-heal-apply job; kept as a CLI library.",
-    "pr_recovery_gate.py": "retired with the PR queue (2026-12-16, continuation of #2336): the recovery-gate step lived in the unified-pipeline PR-mode lane (deleted); failed-job-first recovery is a new push through ci-pr.yml.",
-    "superseded_run_guard.py": "retired with the PR queue (2026-12-16, continuation of #2336): per-PR superseded-run canceling is ci-pr.yml concurrency (cancel-in-progress); script kept as a library for wake/tooling.",
     "tiny_brain_pr_guard.py": "retired with the PR queue (2026-12-16, continuation of #2336): the ai-evaluate-and-approve landing lane is gone - landing is GitHub native auto-merge gated on ci-pr.yml checks; script kept as a library.",
     "priority_retry_map.py": "pure mapping/policy library imported by priority_retry_stage.py (roadmap Plan A2) — not a standalone guard; no direct caller by design"
   }
