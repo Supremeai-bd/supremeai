@@ -492,8 +492,8 @@ def test_required_ci_and_security_gates_stay_in_the_serial_rank_one_lane():
         "tests": ["rank-gate", "fast-preflight", "priority-retry"],
         "codeql": ["rank-gate", "fast-preflight", "priority-retry"],
         "edge-gateway": ["rank-gate", "fast-preflight", "priority-retry"],
-        "trivy": ["rank-gate", "owner-approval-precheck"],
-        "osv-pr": ["rank-gate", "owner-approval-precheck"],
+        "trivy": ["rank-gate"],
+        "osv-pr": ["rank-gate"],
     }
     for job_name, dependencies in expected_needs.items():
         assert jobs[job_name]["needs"] == dependencies

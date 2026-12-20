@@ -47,8 +47,8 @@ def test_auto_merge_requires_every_ci_dependency_to_succeed():
     ci_gates = {"fast-preflight", "priority-retry", "checks", "tests", "codeql", "edge-gateway"}
     security_gates = {"trivy", "osv-pr"}
     dependencies = auto_merge["needs"]
-    assert set(dependencies) == ci_gates | security_gates | {"branch-freshness", "rank-gate", "owner-approval-precheck"}
-    assert "needs.owner-approval-precheck.outputs.held == 'false'" in condition
+    assert set(dependencies) == ci_gates | security_gates | {"branch-freshness", "rank-gate"}
+    assert "needs.rank-gate.outputs.held == 'false'" in condition
     for dependency in dependencies:
         assert re.search(rf"needs\.{re.escape(dependency)}\.result\s*==\s*'success'\s*&&", condition)
     assert "needs.branch-freshness.outputs.fresh == 'true'" in condition
@@ -70,20 +70,21 @@ def test_auto_merge_requires_every_ci_dependency_to_succeed():
 def test_auto_merge_runs_trusted_owner_budget_precheck_and_rechecks_on_review():
     workflow = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))
     jobs = workflow["jobs"]
-    precheck = jobs["owner-approval-precheck"]
-    checkout = next(step for step in precheck["steps"] if step.get("uses", "").startswith("actions/checkout@"))
-    decision = next(step for step in precheck["steps"] if step.get("id") == "precheck")
+    assert "owner-approval-precheck" not in jobs
+    rank_gate = jobs["rank-gate"]
+    checkout = next(step for step in rank_gate["steps"] if step.get("uses", "").startswith("actions/checkout@"))
+    decision = next(step for step in rank_gate["steps"] if step.get("id") == "owner-precheck")
     assert checkout["with"]["ref"] == "main"
-    assert precheck["permissions"]["pull-requests"] == "write"
-    assert precheck["permissions"]["issues"] == "write"
+    assert rank_gate["permissions"]["pull-requests"] == "write"
+    assert rank_gate["permissions"]["issues"] == "write"
     assert "owner_approval.py precheck" in decision["run"]
-    assert precheck["outputs"]["held"] == "${{ steps.precheck.outputs.held }}"
+    assert rank_gate["outputs"]["held"] == "${{ steps.owner-precheck.outputs.held }}"
     triggers = workflow.get(True, workflow.get("on"))
     assert triggers["pull_request_review"]["types"] == ["submitted"]
     assert "github.event_name == 'pull_request_review'" in jobs["auto-merge"]["if"]
     assert '"submitted"' in jobs["auto-merge"]["if"]
     for job in ("fast-preflight", "priority-retry", "checks", "tests", "codeql", "edge-gateway",
-                "branch-freshness", "owner-approval-precheck", "rank-gate"):
+                "branch-freshness", "rank-gate"):
         assert "github.event_name == 'pull_request_review'" in jobs[job]["if"], job
 
 
