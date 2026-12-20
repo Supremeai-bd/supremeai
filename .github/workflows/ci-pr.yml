@@ -491,7 +491,7 @@ jobs:
               print(f"::error::PR battery reported {len(failures)} failing/error test case(s)")
           PY
       - name: Coverage gate (PR lane — floors measured on this battery)
-        if: always() && matrix.shard == 'battery'
+        if: ${{ !cancelled() && matrix.shard == 'battery' }}
         run: |
           set -uo pipefail
           if [ ! -f /tmp/pr-coverage.json ]; then
