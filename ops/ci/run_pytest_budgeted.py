@@ -65,7 +65,7 @@ from pytest_progress_beacon import describe, read_beacon
 
 EXIT_DEADLINE_ABORT = 75  # sysexits.h EX_TEMPFAIL — "Retry later; not a test failure"
 EXIT_HARD_KILL = 76  # EX_PROTOCOL — "the process refused to end"
-BEACON_PLUGIN = "scripts.ci.pytest_progress_beacon"
+BEACON_PLUGIN = "ops.ci.pytest_progress_beacon"
 MIN_RETRY_BUDGET_SECONDS = 60.0  # বাংলা: এর চেয়ে কম বাজেটে retry-এর অর্থ নেই
 
 DEFAULT_STATUS_JSON = "/tmp/pr-battery-status.json"  # nosec B108 - এই পথটাই coverage-গেট পড়ে; র‍্যাপার ডেটা নয়

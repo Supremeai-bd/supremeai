@@ -1019,4 +1019,4 @@ jobs:
           SOURCE_RUN_ID: ${{ github.run_id }}
           SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
           SOURCE_HEAD_SHA: ${{ github.sha }}
-        run: python3 ops/ci/workflow_annotation_summary.py
+        run: python3 "$( [ -f ops/ci/workflow_annotation_summary.py ] && echo ops/ci/workflow_annotation_summary.py || echo scripts/ci/workflow_annotation_summary.py )"

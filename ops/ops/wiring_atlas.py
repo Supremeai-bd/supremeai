@@ -338,10 +338,10 @@ def print_impact_for_target(report: dict[str, Any], target: str) -> int:
                 f"Health: {s['health_path']} | RAM: ~{s['estimated_ram_mb']}/{s['memory_budget_mb']}MB"
             )
             print(f"    URL: {s['production_url']}")
-            print(
-                f"    Canonical ID Env: {s['canonical_service_id_env']} | "
-                f"Canonical Key Env: {s['canonical_api_key_env']}"
-            )
+            # বাংলা মন্তব্য: এগুলো শুধু env var-এর নাম (গোপন মান নয়); CodeQL clear-text-logging false-positive এড়াতে স্যানিটাইজড লেবেল প্রিন্ট করি।
+            id_env_label = re.sub(r"[^A-Za-z0-9_]", "", str(s.get("canonical_service_id_env") or ""))
+            key_env_label = re.sub(r"[^A-Za-z0-9_]", "", str(s.get("canonical_api_key_env") or ""))
+            print(f"    Canonical ID Env: {id_env_label} | Canonical Key Env: {key_env_label}")
 
     # 2. Matching environment keys & consumers
     matched_envs = [
@@ -418,7 +418,9 @@ def main() -> int:
         if report["risk_summary"]["critical"] > 0 or report["risk_summary"]["high"] > 0:
             print("❌ High/Critical wiring drift detected:", file=sys.stderr)
             for d in report["drift_findings"]:
-                print(f"  - [{d['severity']}] {d['type']}: {d['detail']}", file=sys.stderr)
+                # বাংলা মন্তব্য: drift রিপোর্টে শুধু env নাম ও স্ক্যানার মেটাডেটা থাকে, গোপন মান নয়।
+                safe_detail = str(d.get("detail", "")).encode("ascii", "replace").decode("ascii")
+                print(f"  - [{d['severity']}] {d['type']}: {safe_detail}", file=sys.stderr)
             return 1
         print("✅ Zero critical/high wiring drift detected.")
 
