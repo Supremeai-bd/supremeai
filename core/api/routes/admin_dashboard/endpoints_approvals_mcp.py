@@ -14,7 +14,7 @@ from fastapi import HTTPException
 from core.http_client import get_shared_async_client
 from core.monitoring.logging_config import logger
 
-from . import router
+from ._router import router
 from ._models import ApprovalActionPayload
 
 

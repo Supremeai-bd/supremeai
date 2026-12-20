@@ -9,7 +9,7 @@ from fastapi import HTTPException, Query
 
 from core.monitoring.logging_config import logger
 
-from . import router
+from ._router import router
 
 
 @router.get("/events")

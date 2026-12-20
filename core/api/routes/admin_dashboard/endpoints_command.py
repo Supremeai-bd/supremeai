@@ -11,7 +11,7 @@ from api.dependencies import get_current_admin
 from core.monitoring.logging_config import logger
 from core.utils.time_utils import utc_now
 
-from . import router
+from ._router import router
 from ._models import (
     AlertAcknowledgePayload,
     ApprovalDecisionPayload,
