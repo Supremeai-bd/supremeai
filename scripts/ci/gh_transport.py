@@ -149,7 +149,7 @@ def owner_api(*args: str, payload: dict | None = None, check: bool = True) -> An
     stdin = json.dumps(payload) if payload is not None else None
     retryable = read_only(list(args), api_prefix=False)
     result = None
-    for attempt in range(2):
+    for attempt in range(3):
         try:
             result = subprocess.run(cmd, input=stdin, text=True, capture_output=True,  # nosec B603 B607 - list argv, shell=False
                                     timeout=60, check=False)
@@ -173,10 +173,11 @@ def owner_api(*args: str, payload: dict | None = None, check: bool = True) -> An
             failed = transient_failure(result.stderr) or status in TRANSIENT_STATUS
         except subprocess.TimeoutExpired:
             failed = True
-        if attempt or not retryable or not failed:
+        if attempt >= 2 or not retryable or not failed:
             break
-        print("::notice::Owner API read temporarily unavailable; retrying once (no policy bypass).", file=sys.stderr)
-        time.sleep(1)
+        delay = 2 + attempt
+        print(f"::notice::Owner API read temporarily unavailable; retrying in {delay}s (no policy bypass).", file=sys.stderr)
+        time.sleep(delay)
     if result is None:  # বাংলা: শেষ চেষ্টাও timeout — বানানো স্ট্যাটাস নয়, সত্যিকারের ত্রুটি।
         raise GitHubAPIError(args, "", reason="timeout after 60s")
     if check:
