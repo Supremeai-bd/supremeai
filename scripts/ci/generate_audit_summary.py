@@ -2,10 +2,18 @@ import os
 
 
 def generate_summary():
+    """Build a consolidated CI audit report from ci-reports/* files.
+
+    Reads summary.txt (passed checks), errors.txt, warnings.txt and hints.txt.
+    Hints are advisory notes (deprecations, capacity headroom, stale heartbeats)
+    that guards emit via scripts/ci/emit_finding.py so reviewers see and can act
+    on them — not just on hard errors.
+    """
     report_dir = "ci-reports"
     summary_file = os.path.join(report_dir, "summary.txt")
     errors_file = os.path.join(report_dir, "errors.txt")
     warnings_file = os.path.join(report_dir, "warnings.txt")
+    hints_file = os.path.join(report_dir, "hints.txt")
 
     summary_md = ["# 🛡️ SupremeAI CI Audit Report\n"]
 
@@ -18,11 +26,14 @@ def generate_summary():
     passed = read_lines(summary_file)
     errors = read_lines(errors_file)
     warnings = read_lines(warnings_file)
+    hints = read_lines(hints_file)
 
     if errors:
         summary_md.append("### ❌ Status: **FAILED**")
     elif warnings:
         summary_md.append("### ⚠️ Status: **PASSED WITH WARNINGS**")
+    elif hints:
+        summary_md.append("### 💡 Status: **PASSED WITH HINTS**")
     else:
         summary_md.append("### ✅ Status: **PASSED**")
 
@@ -32,6 +43,7 @@ def generate_summary():
     summary_md.append("|--------|-------|")
     summary_md.append(f"| ✅ Passed Checks | {len(passed)} |")
     summary_md.append(f"| ⚠️ Warnings | {len(warnings)} |")
+    summary_md.append(f"| 💡 Hints | {len(hints)} |")
     summary_md.append(f"| ❌ Errors | {len(errors)} |\n")
 
     if errors:
@@ -47,6 +59,15 @@ def generate_summary():
         summary_md.append("```text")
         for w in warnings:
             summary_md.append(w)
+        summary_md.append("```\n")
+        summary_md.append("</details>\n")
+
+    if hints:
+        summary_md.append("### 💡 Hints (advisory — safe, actionable)")
+        summary_md.append("<details><summary>Click to view hints</summary>\n")
+        summary_md.append("```text")
+        for h in hints:
+            summary_md.append(h)
         summary_md.append("```\n")
         summary_md.append("</details>\n")
 
