@@ -31,12 +31,12 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "lib"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "lib"))
 
 from render_client import RenderClient  # noqa: E402
 
 PIPELINE = REPO_ROOT / ".github" / "workflows" / "unified-pipeline.yml"
-CALLER = REPO_ROOT / "scripts" / "ci" / "render_trigger_deploy.py"
+CALLER = REPO_ROOT / "ops" / "ci" / "render_trigger_deploy.py"
 
 
 class _Stub(RenderClient):
