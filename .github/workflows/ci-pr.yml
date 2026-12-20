@@ -50,6 +50,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
+      actions: write
       contents: read
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -70,6 +71,9 @@ jobs:
         env:
           GITHUB_BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: python scripts/ci/new_code_budget_guard.py --check --hold-on-overage
+      - name: Fail-fast cancel workflow on failure
+        if: failure()
+        uses: ./.github/actions/fail-fast-cancel
 
   # ── Plan A2: failure-aware priority retry — একই PR-এর আগের নির্ভরযোগ্য run-এর
   #    failed job আগে নতুন SHA-তে চলে (fail-fast); অজানা/অস্পষ্ট হলে fallback =
@@ -88,7 +92,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      actions: read
+      actions: write
       pull-requests: read
     outputs:
       has_retries: ${{ steps.discover.outputs.has_retries }}
@@ -117,6 +121,9 @@ jobs:
       - name: Run previously failed checks first (fail-fast gate)
         if: steps.discover.outputs.has_retries == 'true'
         run: python3 scripts/ci/priority_retry_stage.py --run-mapped
+      - name: Fail-fast cancel workflow on failure
+        if: failure()
+        uses: ./.github/actions/fail-fast-cancel
 
   # ── ① Tier 1: fast gates — এক job, এক runner, সব সস্তা যাচাই ────────────────
   checks:
@@ -132,6 +139,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     permissions:
+      actions: write
       contents: read
       pull-requests: read
     steps:
@@ -351,6 +359,9 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           node --test test/worker.test.js
+      - name: Fail-fast cancel workflow on failure
+        if: failure()
+        uses: ./.github/actions/fail-fast-cancel
 
   # ── ② Tier 2: full battery + Phase 0 guards (battery | guards shard) ─────────
   tests:
@@ -367,8 +378,11 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: write
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
         shard: [battery, guards]
     steps:
@@ -518,6 +532,9 @@ jobs:
           python scripts/ci/import_time_ratchet.py
           python -m pip install "schemathesis==4.35.2" --quiet
           python scripts/ci/contract_fuzz_guard.py --check --max-time 30
+      - name: Fail-fast cancel workflow on failure
+        if: failure()
+        uses: ./.github/actions/fail-fast-cancel
 
   # ── (parallel) CodeQL — changed-language scoped, fail-closed ──────────────────
   codeql:
@@ -535,9 +552,9 @@ jobs:
     permissions:
       contents: read
       security-events: write
-      actions: read
+      actions: write
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
         language: [python, javascript-typescript]
     steps:
@@ -603,6 +620,9 @@ jobs:
             python3 -c 'import json,sys;d=json.load(open(sys.argv[1],encoding="utf-8"));fs=d.get("blocking_findings") or [];ls=[(f.get("locations") or [{}])[0] for f in fs];[print("::error::CodeQL %s sink=%s:%s source=%s score=%s"%(f.get("rule"),l.get("uri"),l.get("line"),f.get("source"),f.get("security_severity"))) for f,l in zip(fs,ls)]+[print("::error::CodeQL gate error: %s"%str(e)[:200]) for e in (d.get("errors") or [])[:3]]' "$REPORT" || true
           fi
           exit "$rc"
+      - name: Fail-fast cancel workflow on failure
+        if: failure()
+        uses: ./.github/actions/fail-fast-cancel
 
   # ── (parallel) Edge-Gateway TS gate ──────────────────────────────────────────
   edge-gateway:
@@ -618,6 +638,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
+      actions: write
       contents: read
     steps:
       - name: Fail-closed on fast-gate result (not skip)
@@ -673,6 +694,9 @@ jobs:
       - name: MCP policy parity — TS Tower vs Python engine (offline)
         if: steps.tower.outputs.contracts == 'true'
         run: python3 scripts/ci/check_mcp_policy_parity.py
+      - name: Fail-fast cancel workflow on failure
+        if: failure()
+        uses: ./.github/actions/fail-fast-cancel
 
   # ── ③ Branch freshness: update behind PRs and require a new synchronize run ──
   branch-freshness:
@@ -924,6 +948,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
+      actions: write
       contents: read
     steps:
       - name: Checkout full history (git-history secret scan)
@@ -951,6 +976,9 @@ jobs:
           exit-code: "1"
           format: table
           cache: true
+      - name: Fail-fast cancel workflow on failure
+        if: failure()
+        uses: ./.github/actions/fail-fast-cancel
 
   osv-pr:
     name: "OSV-Scanner (PR — new vulns only)"
