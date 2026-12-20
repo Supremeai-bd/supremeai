@@ -60,3 +60,4 @@ tests/ci/test_public_mirror_route_parity.py
 tests/ci/test_security_scanner_inventory.py
 tests/ci/test_nightly_audit_wiring.py
 browser/tests/test_scraper_root_route.py
+core/tests/brain/test_brain_golden_eval.py
