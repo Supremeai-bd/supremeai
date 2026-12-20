@@ -113,7 +113,7 @@ jobs:
         if: steps.discover.outputs.has_retries == 'true'
         run: |
           heavy_deps=(ruff pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock pytest-xdist aiosqlite fakeredis "mcp>=1.28.1,<2" "schemathesis==4.35.2")
-          python -m pip install -q -r core/requirements.lock -r gateway/requirements.lock "${heavy_deps[@]}"
+          python -m pip install -q -r apps/core/requirements.lock -r apps/gateway/requirements.lock "${heavy_deps[@]}"
       - name: Run previously failed checks first (fail-fast gate)
         if: steps.discover.outputs.has_retries == 'true'
         run: python3 scripts/ci/priority_retry_stage.py --run-mapped
@@ -156,8 +156,8 @@ jobs:
           checkout: false
           cache: pip
           cache-dependency-path: |
-            core/requirements.lock
-            gateway/requirements.lock
+            apps/core/requirements.lock
+            apps/gateway/requirements.lock
 
       # ── fatal-gate: সস্তা fatal syntax ও workflow যাচাই ──
       - name: Install syntax tools only
@@ -184,7 +184,7 @@ jobs:
       # ── fast-gate: semgrep invariants + critical/architecture suite ──
       - name: Install minimal dependencies
         run: |
-          pip install -c core/requirements.lock -c gateway/requirements.lock ruff pytest pytest-asyncio pydantic pydantic-settings python-dotenv fastapi httpx pyyaml sqlalchemy redis pyjwt requests aiosqlite defusedxml
+          pip install -c apps/core/requirements.lock -c apps/gateway/requirements.lock ruff pytest pytest-asyncio pydantic pydantic-settings python-dotenv fastapi httpx pyyaml sqlalchemy redis pyjwt requests aiosqlite defusedxml
       - name: Enforce Semgrep invariants on changed Python files
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -199,7 +199,7 @@ jobs:
       - name: Model-bump token-churn gate (model_registry.json slot changes)
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: python gateway/model_churn_gate.py --diff-check --base-ref "$PR_BASE_SHA"
+        run: python apps/gateway/model_churn_gate.py --diff-check --base-ref "$PR_BASE_SHA"
       - name: Verify Satellite Client API Contracts
         run: python scripts/ci/nightly_repo_hygiene.py --verify-client-contracts
 
@@ -297,13 +297,13 @@ jobs:
         with:
           filters: |
             dependencies:
-              - 'core/requirements.*'
-              - 'gateway/requirements.*'
+              - 'apps/core/requirements.*'
+              - 'apps/gateway/requirements.*'
             browser-lock:
-              - 'browser/cloudflare-worker/package*.json'
-              - 'browser/cloudflare-worker/src/**'
-              - 'browser/cloudflare-worker/test/**'
-              - 'browser/cloudflare-worker/wrangler.toml'
+              - 'apps/browser/cloudflare-worker/package*.json'
+              - 'apps/browser/cloudflare-worker/src/**'
+              - 'apps/browser/cloudflare-worker/test/**'
+              - 'apps/browser/cloudflare-worker/wrangler.toml'
       - name: Verify Python runtime lock coverage (without upgrades)
         if: steps.runtime-locks.outputs.dependencies == 'true'
         run: |
@@ -347,7 +347,7 @@ jobs:
           node-version: 24
       - name: Verify the Browser worker npm lock
         if: steps.runtime-locks.outputs.browser-lock == 'true'
-        working-directory: browser/cloudflare-worker
+        working-directory: apps/browser/cloudflare-worker
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           node --test test/worker.test.js
@@ -391,11 +391,11 @@ jobs:
         run: |
           heavy_deps=(ruff pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock pytest-xdist aiosqlite fakeredis "mcp>=1.28.1,<2")
           if python -m pip install -q 'uv==0.13.9' \
-             && uv pip install --system -r core/requirements.lock -r gateway/requirements.lock "${heavy_deps[@]}"; then
+             && uv pip install --system -r apps/core/requirements.lock -r apps/gateway/requirements.lock "${heavy_deps[@]}"; then
             echo "dependencies installed with uv"
           else
             echo "::warning::uv install failed — falling back to pip"
-            python -m pip install -r core/requirements.lock -r gateway/requirements.lock "${heavy_deps[@]}"
+            python -m pip install -r apps/core/requirements.lock -r apps/gateway/requirements.lock "${heavy_deps[@]}"
           fi
       - name: Advisory fast-preflight (measurement only)
         if: matrix.shard == 'guards'
@@ -406,7 +406,7 @@ jobs:
       - name: Critical Security & Architecture Guards Suite
         if: matrix.shard == 'guards'
         run: |
-          pytest -n auto -q core/tests/unit_light/test_source_discovery.py gateway/tests/test_source_discovery_proxy.py tests/test_ai_semantic_pr_verifier.py tests/ci/test_workflow_annotation_summary.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/ci/test_owner_approval.py tests/ci/test_owner_approval_reconcile.py tests/ci/test_follower_drain_evidence.py tests/ci/test_heavy_battery_shards.py tests/ci/test_llm_audit_nightly_wiring.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py browser/tests/test_relay_session_state.py browser/tests/test_relay_streaming.py browser/tests/test_relay_kill_switch.py gateway/tests/test_web_engine_stream.py gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py tests/ci/test_pr_auto_merge_freshness.py tests/ci/test_beneficial_recovery.py tests/ci/test_writer_conflict_invariants.py
+          pytest -n auto -q apps/core/tests/unit_light/test_source_discovery.py apps/gateway/tests/test_source_discovery_proxy.py tests/test_ai_semantic_pr_verifier.py tests/ci/test_workflow_annotation_summary.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/ci/test_owner_approval.py tests/ci/test_owner_approval_reconcile.py tests/ci/test_follower_drain_evidence.py tests/ci/test_heavy_battery_shards.py tests/ci/test_llm_audit_nightly_wiring.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py apps/browser/tests/test_relay_session_state.py apps/browser/tests/test_relay_streaming.py apps/browser/tests/test_relay_kill_switch.py apps/gateway/tests/test_web_engine_stream.py apps/gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py apps/core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py tests/ci/test_pr_auto_merge_freshness.py tests/ci/test_beneficial_recovery.py tests/ci/test_writer_conflict_invariants.py
           # বাংলা মন্তব্য: একই basename-এর test modules আলাদা pytest process-এ চালাই।
           pytest -q scripts/ci/test_apply_cross_repo_patch.py tests/test_render_trigger_deploy_contract.py
           python scripts/ops/wiring_atlas.py --check
@@ -426,7 +426,7 @@ jobs:
               --coverage-json /tmp/pr-coverage.json -- \
               "@config/ci/pr-battery.args" -n auto --dist worksteal \
               --junitxml=/tmp/pr-battery.xml \
-              --cov=core --cov-config=core/.coveragerc --cov-report= --cov-report=json:/tmp/pr-coverage.json
+              --cov=apps/core --cov-config=apps/core/.coveragerc --cov-report= --cov-report=json:/tmp/pr-coverage.json
             rc=$?
             set -e
             if [ "$rc" -eq 0 ]; then
@@ -650,11 +650,11 @@ jobs:
           filters: |
             contracts:
               - 'infrastructure/mcp-control-plane/**'
-              - 'core/mcp_policy.py'
-              - 'core/mcp_policy_schema_generated.py'
-              - 'core/mcp_runtime/mcp_policy.py'
-              - 'core/mcp_runtime/mcp_policy_schema_generated.py'
-              - 'core/config/mcp_policy_schema.json'
+              - 'apps/core/mcp_policy.py'
+              - 'apps/core/mcp_policy_schema_generated.py'
+              - 'apps/core/mcp_runtime/mcp_policy.py'
+              - 'apps/core/mcp_runtime/mcp_policy_schema_generated.py'
+              - 'apps/core/config/mcp_policy_schema.json'
               - 'scripts/ci/generate_mcp_policy.py'
               - 'scripts/ci/check_mcp_policy_parity.py'
               - '.github/workflows/unified-pipeline.yml'
