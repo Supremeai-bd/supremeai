@@ -182,6 +182,8 @@ def precheck(repo: str, number: int, *, api: Gh = gh) -> dict:
     head_sha, base_sha = pr["head"]["sha"], pr["base"]["sha"]
     files = guard._changed_files(f"repos/{repo}/pulls/{number}", pr.get("changed_files"), api)
     reasons = guard.admin_reasons(files, repo=repo, head_sha=head_sha, api=api)
+    # বাংলা (#2487): PR checkout শুধু warning দিতে পারে; trusted precheck-ই বাজেট overage-কে hold করবে।
+    reasons += guard.budget_reasons(files, repo=repo, head_sha=head_sha, api=api)
     if guard.is_unverified_bridge_pr(pr):
         reasons.append("bridge_submitter_unverified")
     if not reasons:
