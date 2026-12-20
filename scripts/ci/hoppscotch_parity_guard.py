@@ -16,9 +16,10 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = Path("api-schemas/gateway.openapi.yaml")
-EXPORT = Path("api-schemas/hoppscotch/gateway.openapi.json")
-COLLECTION = Path("api-schemas/hoppscotch/supremeai_gateway_collection.json")
+# বাংলা মন্তব্য: #2567 মাইগ্রেশন api-schemas/ → config/api-schemas/ সরিয়েছে; গার্ড পাথ আপডেট করা হলো।
+SPEC = Path("config/api-schemas/gateway.openapi.yaml")
+EXPORT = Path("config/api-schemas/hoppscotch/gateway.openapi.json")
+COLLECTION = Path("config/api-schemas/hoppscotch/supremeai_gateway_collection.json")
 METHODS = {"get", "post", "put", "patch", "delete", "options", "head", "trace"}
 
 
