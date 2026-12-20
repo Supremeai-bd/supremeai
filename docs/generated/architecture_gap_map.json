@@ -72,6 +72,7 @@
       "core.evaluation.swe_benchmark.",
       "core.evolution.",
       "core.examples.",
+      "core.execution.",
       "core.external_agents.contracts.",
       "core.external_agents.control.",
       "core.external_agents.providers.",
@@ -376,12 +377,12 @@
     ]
   },
   "graph": {
-    "modules": 2081,
-    "edges": 5599,
+    "modules": 2083,
+    "edges": 5604,
     "edge_kinds": {
-      "dispatch": 317,
+      "dispatch": 318,
       "dynamic": 53,
-      "import": 4401,
+      "import": 4405,
       "shell": 28,
       "string": 796,
       "type_checking": 4
@@ -446,7 +447,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2079,
+    "reachable": 2081,
     "unreachable": 2,
     "reachable_pct": 99.9
   },
@@ -892,7 +893,7 @@
     "core.enum_guard",
     "core.evaluation.swe_benchmark.ci_gate",
     "core.exceptions",
-    "core.execution_adapters",
+    "core.execution.execution_adapters",
     "core.execution_policy",
     "core.external_agents.control.policy_engine",
     "core.factual_verifier",
