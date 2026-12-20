@@ -1054,6 +1054,11 @@ def create_app(
         from .service.brain_adapter import schedule_experience_record
 
         schedule_experience_record(messages, wants_stream, out)
+        # F4 verification label (#2539): honest evidence-gated status on
+        # task-like answers — local only, never implies fulfillment.
+        from .service.brain_adapter import attach_verification_label
+
+        attach_verification_label(messages, wants_stream, out)
         return attach_rate_headers(request, JSONResponse(out))
 
     # ---- /v1/embeddings : OpenAI-compatible embeddings (local-first) ----

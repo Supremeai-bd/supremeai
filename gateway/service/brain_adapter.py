@@ -292,6 +292,67 @@ def _discard_experience_task(task: Any) -> None:
         task.exception()  # retrieve to avoid "never retrieved" warnings
 
 
+# ---------------------------------------------------------------------------
+# F4 verification report (Refs #2539 → #2514 F4/G4 → #4)
+# ---------------------------------------------------------------------------
+# The brain outcome/evaluate contract hands out exactly four statuses —
+# ``fulfilled | partially_fulfilled | blocked | unverified`` — and only
+# when a trusted verifier asserts exact acceptance-criteria coverage with
+# evidence digests. A chat answer has none of that, so the honest label
+# it must carry is ``unverified``: the label exists, and it can never
+# silently read as success (G4: an incomplete answer must not go out as
+# "fulfilled"). Purely local — no network, no flags, no secrets; gating
+# honesty metadata would keep the audit gap alive by default.
+
+VERIFICATION_NOTE = (
+    "No evidence-backed outcome/evaluate result exists for this answer; "
+    "fulfilled requires acceptance criteria, a trusted verifier, and "
+    "evidence digests (brain outcome/evaluate contract)."
+)
+
+
+def build_verification_report(receipts_summary: Any = None) -> dict[str, Any]:
+    """Evidence-gated verification label for a task-like chat answer.
+
+    ``capability_receipts`` (when present) is surfaced as execution
+    context only — a completed receipt aggregate is NOT goal-fulfillment
+    proof (#4: an HTTP 200 or successful tool call is not by itself
+    proof the user's goal was met).
+    """
+    report: dict[str, Any] = {
+        "status": "unverified",
+        "verifier_trusted": False,
+        "evidence_gated": True,
+        "note": VERIFICATION_NOTE,
+    }
+    if isinstance(receipts_summary, dict):
+        receipt_status = receipts_summary.get("status")
+        if isinstance(receipt_status, str) and receipt_status:
+            report["capability_receipts_status"] = receipt_status[:32]
+    return report
+
+
+def attach_verification_label(
+    messages: Any, wants_stream: bool, response_body: Any
+) -> bool:
+    """Attach ``verification`` to a completed task-like non-stream answer.
+
+    Same gates as the F2 outcome hook (completed ``choices``, task-shaped
+    last user message); smalltalk and streaming answers stay untouched.
+    """
+    if wants_stream:
+        return False
+    if not isinstance(response_body, dict) or not response_body.get("choices"):
+        return False
+    task_text = _last_user_text(messages)
+    if not task_text or not _looks_task_shaped(task_text):
+        return False
+    response_body["verification"] = build_verification_report(
+        response_body.get("capability_receipts")
+    )
+    return True
+
+
 __all__ = [
     "ADVISORY_ENDPOINT",
     "BLOCK_MAX_CHARS",
@@ -299,9 +360,12 @@ __all__ = [
     "EXPERIENCE_STRATEGY_KEY",
     "TASK_MAX_CHARS",
     "TIMEOUT_SECONDS",
+    "VERIFICATION_NOTE",
     "adapter_enabled",
+    "attach_verification_label",
     "build_experience_payload",
     "build_route_payload",
+    "build_verification_report",
     "experience_enabled",
     "fetch_advisory_plan",
     "format_advisory_block",

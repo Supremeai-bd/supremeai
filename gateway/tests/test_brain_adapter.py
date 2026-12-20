@@ -318,3 +318,63 @@ def test_schedule_experience_record_is_a_safe_noop_without_a_loop(monkeypatch) -
     _clear_experience(monkeypatch)
     ba.schedule_experience_record(messages, False, done)
     assert not ba._PENDING_EXPERIENCE
+
+
+# ---------------------------------------------------------------------------
+# F4 verification report (Refs #2539 → #2514 F4/G4 → #4)
+# ---------------------------------------------------------------------------
+
+
+def test_verification_report_shape_is_evidence_gated_unverified() -> None:
+    report = ba.build_verification_report()
+    assert report["status"] == "unverified"
+    assert report["verifier_trusted"] is False
+    assert report["evidence_gated"] is True
+    assert "outcome/evaluate" in report["note"]
+    assert "capability_receipts_status" not in report
+
+
+def test_verification_report_surfaces_receipts_as_context_not_proof() -> None:
+    # Completed receipts are execution context only — never a goal label.
+    report = ba.build_verification_report({"receipts": [], "status": "completed"})
+    assert report["status"] == "unverified"
+    assert report["capability_receipts_status"] == "completed"
+    # Non-dict / missing status receipts are ignored, not coerced.
+    assert "capability_receipts_status" not in ba.build_verification_report(None)
+    assert "capability_receipts_status" not in ba.build_verification_report("completed")
+    assert "capability_receipts_status" not in ba.build_verification_report({"status": ""})
+
+
+def test_attach_verification_label_gates_like_the_outcome_hook() -> None:
+    messages = [
+        {"role": "user", "content": "Write a script to rename all PNG files by date."}
+    ]
+    body = {"choices": [{"message": {"role": "assistant", "content": "ok"}}]}
+    # Task-like + non-stream + completed → attached in place.
+    assert ba.attach_verification_label(messages, False, body) is True
+    assert body["verification"]["status"] == "unverified"
+    # Streaming / smalltalk / missing choices → never attached.
+    stream_body = {"choices": [{"message": {"role": "assistant", "content": "ok"}}]}
+    assert ba.attach_verification_label(messages, True, stream_body) is False
+    assert "verification" not in stream_body
+    chat_body = {"choices": [{"message": {"role": "assistant", "content": "hi"}}]}
+    assert ba.attach_verification_label([{"role": "user", "content": "hi"}], False, chat_body) is False
+    assert "verification" not in chat_body
+    error_body = {"error": {"message": "upstream down"}}
+    assert ba.attach_verification_label(messages, False, error_body) is False
+    assert "verification" not in error_body
+
+
+def test_verification_label_never_claims_fulfilled() -> None:
+    # The #4 honesty core: no input upgrades the label without a real
+    # evidence-backed evaluation (which chat answers structurally lack).
+    messages = [
+        {"role": "user", "content": "Write a script to rename all PNG files by date."}
+    ]
+    body = {
+        "choices": [{"message": {"role": "assistant", "content": "all done!"}}],
+        "capability_receipts": {"receipts": [{"status": "completed"}], "status": "completed"},
+    }
+    assert ba.attach_verification_label(messages, False, body) is True
+    assert body["verification"]["status"] == "unverified"
+    assert body["verification"]["capability_receipts_status"] == "completed"
