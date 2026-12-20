@@ -30,6 +30,18 @@ function getTinyBrainHeaders(): Record<string, string> {
   return headers;
 }
 
+// /v1/brain/experience requires BOTH credentials: the route token
+// (verify_brain_token) and the separate experience-writer token
+// (verify_experience_writer → BRAIN_EXPERIENCE_WRITE_TOKEN on the Brain).
+function getTinyBrainExperienceHeaders(): Record<string, string> {
+  const headers = getTinyBrainHeaders();
+  const writer = (process.env.BRAIN_EXPERIENCE_WRITE_TOKEN || "").trim();
+  if (writer) {
+    headers["x-brain-experience-write-token"] = writer;
+  }
+  return headers;
+}
+
 type BrainCapability = {
   name: string;
   domain: string;
@@ -461,6 +473,50 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
         content: [{ type: "text", text: JSON.stringify({ ok: false, disabled: true, reason: "Kaggle Shadow disabled (phone verification unavailable)" }) }],
         isError: false,
       };
+    },
+  );
+
+  server.tool(
+    "tiny_brain.experience",
+    "Record a bounded problem-solving experience (goal, strategy, outcome) to Tiny Brain's /v1/brain/experience so future plans can learn from it. Advisory learning data only — never execution authority; Tower governance and approval gates remain in force. Writes are rejected by Brain unless consent_to_learn is explicitly true, and verified results additionally require evidence plus a trusted verifier (this tool defaults to unverified). Disabled when TINY_BRAIN_URL is unset.",
+    {
+      goal: z.string().min(1).max(12_000).describe("Task goal text; Brain uses it transiently and does not persist the raw text"),
+      strategy_key: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9:_-]{0,63}$/).describe("Bounded strategy identifier"),
+      strategy_steps: z.array(z.string().regex(/^[A-Za-z0-9][A-Za-z0-9:_-]{0,63}$/)).max(8).optional().default([]).describe("Bounded strategy step identifiers (max 8)"),
+      outcome: z.enum(["success", "failure", "partial"]).describe("Observed outcome of the attempt"),
+      consent_to_learn: z.boolean().optional().default(false).describe("Explicit consent to store this experience; Brain returns 403 without it"),
+      verified: z.boolean().optional().default(false).describe("Only true with verification evidence and a trusted verifier"),
+      verified_by: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9:_-]{0,63}$/).optional().describe("Verifier identifier when verified=true"),
+      verification_evidence: z.array(z.object({
+        kind: z.enum(["test", "metric", "user_acceptance", "external_observation"]),
+        reference: z.string().min(1).max(64),
+        sha256: z.string().regex(/^[a-fA-F0-9]{64}$/),
+      }).strict()).max(8).optional().default([]).describe("Evidence entries when verified=true (Brain rejects verified results without them)"),
+    },
+    { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    async ({ goal, strategy_key, strategy_steps, outcome, consent_to_learn, verified, verified_by, verification_evidence }) => {
+      const base = getTinyBrainBaseUrl();
+      if (!base) {
+        return { content: [{ type: "text", text: JSON.stringify(DISABLED_TINY_BRAIN) }], isError: false };
+      }
+      try {
+        const resp = await fetch(`${base}/v1/brain/experience`, {
+          method: "POST",
+          headers: getTinyBrainExperienceHeaders(),
+          body: JSON.stringify({
+            goal,
+            strategy: { key: strategy_key, steps: strategy_steps },
+            outcome,
+            consent_to_learn,
+            verified,
+            ...(verified ? { verified_by: verified_by ?? "unverified", verification_evidence } : {}),
+          }),
+        });
+        const text = await resp.text();
+        return { content: [{ type: "text", text }], isError: !resp.ok };
+      } catch {
+        return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "brain_unreachable" }) }], isError: true };
+      }
     },
   );
 }
