@@ -56,6 +56,7 @@ const testContext = {
   authenticated: true,
   tenantBound: true,
   tenantId: "tenant-alpha",
+  clientId: "goal-evaluator",
   scopes: ["github:read"],
 };
 let bindTenant = true;
@@ -81,6 +82,7 @@ const priorUrl = process.env.TINY_BRAIN_URL;
 const priorToken = process.env.BRAIN_AUTH_TOKEN;
 const priorFetch = globalThis.fetch;
 let capturedBody: Record<string, unknown> | undefined;
+let capturedVerificationBody: Record<string, unknown> | undefined;
 let invocations = 0;
 let throwInvocation = false;
 let documentationArgs: Record<string, unknown> | undefined;
@@ -90,12 +92,29 @@ try {
   process.env.TINY_BRAIN_URL = "https://brain.example.test";
   process.env.BRAIN_AUTH_TOKEN = "test-internal-token";
   globalThis.fetch = async (_input, init) => {
-    capturedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    const requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    if (String(_input).endsWith("/v1/brain/outcome/evaluate")) {
+      capturedVerificationBody = requestBody;
+      return new Response(JSON.stringify({
+        decision_id: requestBody.decision_id,
+        status: "fulfilled",
+        verifier_trusted: true,
+        verified_by: requestBody.verified_by,
+        criteria: requestBody.results,
+      }), { status: 200 });
+    }
+    capturedBody = requestBody;
     const documentationTask = String(capturedBody?.task).includes("documentation");
     const clarificationProvided = typeof capturedBody?.clarification === "string";
     return new Response(JSON.stringify({
       ok: true,
+      decision_id: "11111111-1111-4111-8111-111111111111",
       plan: {
+        goal_contract: {
+          acceptance_criteria: Array.isArray(capturedBody?.acceptance_criteria) ? capturedBody.acceptance_criteria : [],
+          criteria_source: Array.isArray(capturedBody?.acceptance_criteria) && capturedBody.acceptance_criteria.length > 0
+            ? "caller_supplied" : "not_supplied",
+        },
         budget: { max_steps: 3, max_tool_calls: 3, deadline_ms: mockDeadlineMs },
         dynamic_plan: {
           status: "proposed",
@@ -119,6 +138,7 @@ try {
     name: "tiny_brain_route",
     arguments: {
       prompt: "Search GitHub code for retry logic",
+      acceptance_criteria: [{ criterion_id: "answer_returned", statement: "Return an answer based on the search" }],
       previous_attempts: [{ capability_name: "github_search_code", outcome: "failure" }],
     },
   });
@@ -184,10 +204,28 @@ try {
   assert.equal(observed[0]?.capability_name, "github_search_code");
   assert.equal(observed[0]?.outcome, "success");
   assert.match(String(observed[0]?.evidence_ref), /^[a-f0-9]{64}$/, "structured evidence is represented by a digest");
+  assert.deepEqual(capturedBody?.acceptance_criteria, [
+    { criterion_id: "answer_returned", statement: "Return an answer based on the search" },
+  ], "continuation preserves the original goal contract");
   const remaining = capturedBody?.remaining_budget as Record<string, number>;
   assert.equal(remaining.max_steps, 2);
   assert.equal(remaining.max_tool_calls, 2);
   assert.ok(remaining.deadline_ms > 0 && remaining.deadline_ms <= 30_000, "continuations preserve the absolute deadline");
+
+  const forgedEvidence = await client.callTool({ name: "tiny_brain_verify_outcome", arguments: {
+    execution_id: routed.execution_id, prompt: "Search GitHub code for retry logic",
+    results: [{ criterion_id: "answer_returned", status: "satisfied", evidence_refs: ["f".repeat(64)] }],
+  } });
+  assert.equal(forgedEvidence.isError, true, "verifier cannot introduce an evidence digest absent from this run");
+  const verified = await client.callTool({ name: "tiny_brain_verify_outcome", arguments: {
+    execution_id: routed.execution_id, prompt: "Search GitHub code for retry logic",
+    results: [{ criterion_id: "answer_returned", status: "satisfied", evidence_refs: [String(observed[0]?.evidence_ref)] }],
+  } });
+  assert.notEqual(verified.isError, true, "only a tenant-bound verifier can submit observed criterion evidence");
+  assert.equal((capturedVerificationBody?.acceptance_criteria as Array<{ criterion_id: string }>)[0]?.criterion_id, "answer_returned");
+  assert.equal(capturedVerificationBody?.tenant_id, "tenant-alpha");
+  assert.equal(capturedVerificationBody?.verified_by, "goal-evaluator");
+  assert.equal(JSON.parse(String((verified.content as Array<{ text: string }>)[0]?.text)).status, "fulfilled");
 
   const dependencyPrompt = "Search GitHub code for retry logic and documentation";
   const dependencyRoute = await client.callTool({ name: "tiny_brain_route", arguments: { prompt: dependencyPrompt } });
