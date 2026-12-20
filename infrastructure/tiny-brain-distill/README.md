@@ -1,0 +1,69 @@
+# tiny-brain-distill — Problem-Solving Trace Dataset → SFT/LoRA (issue #4, ladder step 4)
+
+F2 experience writer (#2530 → #2527 → #2514 F2) যে schema-তে turn outcomes লেখে,
+সেই schema-তে **Problem-Solving traces** ingest করে offline SFT/LoRA training-এর
+জন্য chat-format samples + **source-trace-grouped** train/val/test split তৈরি করে।
+
+## Pipeline
+
+```bash
+# 1) Seed traces from the repo's own golden suite (golden gate embedded:
+#    any failing case → no seed written, exit 1).
+python infrastructure/tiny-brain-distill/make_seed_traces.py
+
+# 2) Validate → grouped split → SFT samples + manifests (stdlib only).
+python infrastructure/tiny-brain-distill/build_trace_dataset.py
+#    -> traces=60 train=48 val=5 test=7, review_status=pending_owner_review
+
+# 3) Tests
+python -m pytest infrastructure/tiny-brain-distill/tests/ -q
+```
+
+## Files
+
+| File | What |
+|---|---|
+| `make_seed_traces.py` | golden eval cases → `traces_seed.jsonl` (route + dynamic_plan; own corpus, license-safe) |
+| `build_trace_dataset.py` | seed → validate → split → `problem_solving_sft.jsonl` + `split_manifest.json` + `review_report.json` |
+| `traces_seed.jsonl` | 60 committed seed traces (44 route + 16 dynamic_plan) |
+| `problem_solving_sft.jsonl` | 60 SFT samples with inline `split` field (hf-tiny-brain-space convention) |
+| `split_manifest.json` | salt, ratios, trace→split map, `leakage_check: pass` |
+| `review_report.json` | validation stats, distributions, 5-row preview, `review_status: pending_owner_review` |
+
+## Trace schema (F2 core + dataset extras)
+
+```json
+{"trace_id": "golden:<case-id>", "goal": "…", "strategy": {"key": "…", "steps": ["…"]},
+ "outcome": "success|failure|partial", "consent_to_learn": true, "verified": false,
+ "source_kind": "route|dynamic_plan|export", "provenance": "…",
+ "verification": {"kind": "test", "reference": "…"}}
+```
+
+- Bounds mirror Brain `ExperienceRecordRequest` / `StrategyExperience`: goal ≤12000,
+  strategy key/steps are **bounded identifiers** (no spaces), steps ≤8.
+- **`consent_to_learn` must be true** — consentless writes are rejected exactly as
+  Brain's endpoint 403s them.
+- **`verified` stays false** (F2 writer contract: never fabricates evidence or a
+  verifier). `verification` is a provenance annotation of the *test* that checked
+  the plan — not a claim that a human or independent inspector verified the turn.
+
+## Boundaries (honest)
+
+1. **Seed outcomes are all `success`**: the 60 seed traces are *planning* turns
+   verified by the golden suite against frozen contracts — no execution occurs, so
+   no execution outcome is claimed. Real `failure`/`partial` turn outcomes arrive
+   when F2 experience exports (same schema, `source_kind: "export"`) are ingested.
+2. **`outcome_eval` / `goal_contract` golden cases are deliberately not traced**
+   — they are contract freezes, not goal→plan problem-solving traces.
+3. **Grouping**: split key is `trace_id` (`sha256(salt:trace_id)` → 80/10/10).
+   One trace never spans splits (asserted in code and in tests). The salt is part
+   of the dataset identity: changing it changes every split.
+4. **Review status is honest**: `pending_owner_review` means validation +
+   grouped-split checks passed and a 5-row preview is ready for a human to look
+   at before any SFT/LoRA run. It does **not** mean a human has reviewed it.
+5. **Golden gate**: `make_seed_traces.py` refuses to write a seed while any
+   golden case fails (ladder rule: every training step passes the golden suite).
+6. Training runs are offline (Colab/Kaggle free GPU per the ladder); execution
+   authority stays with the Gateway — a fine-tuned student only proposes plans.
+
+`Refs #4`
