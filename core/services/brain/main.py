@@ -32,6 +32,7 @@ if __package__ == "core.services.brain":
     from core.services.brain.brain_dynamic_planner import (
         DynamicPlan,
         PreviousCapabilityAttempt,
+        ReplanBudget,
         build_dynamic_plan,
     )
     from core.services.brain.experience_store import (
@@ -45,7 +46,12 @@ else:  # The isolated Docker image runs ``uvicorn main:app`` from /app.
         CapabilitySnapshotRequest,
         build_capability_discovery,
     )
-    from brain_dynamic_planner import DynamicPlan, PreviousCapabilityAttempt, build_dynamic_plan
+    from brain_dynamic_planner import (
+        DynamicPlan,
+        PreviousCapabilityAttempt,
+        ReplanBudget,
+        build_dynamic_plan,
+    )
     from experience_store import ExperienceStoreUnavailable, get_experience_store
     from router import build_route_plan
 
@@ -195,7 +201,10 @@ class RouteRequest(CapabilitySnapshotRequest):
     complexity: Literal["low", "medium", "high"] | None = Field(None, description="Optional caller hint")
     preferred_provider: str | None = Field(None, max_length=32, description="Provider preference passed to the Gateway")
     context_length: int | None = Field(None, ge=0, le=1_000_000, description="Estimated token length")
-    previous_attempts: list[PreviousCapabilityAttempt] = Field(default_factory=list, max_length=2)
+    clarification: str | None = Field(None, max_length=2_000, description="User-provided clarification for an ambiguous continuation")
+    previous_attempts: list[PreviousCapabilityAttempt] = Field(default_factory=list, max_length=3)
+    prior_adaptation_count: int = Field(0, ge=0, le=2)
+    remaining_budget: ReplanBudget | None = None
 
     @field_validator("task")
     @classmethod
@@ -378,6 +387,7 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
         req.tenant_id is None
         and not req.capabilities
         and not req.previous_attempts
+        and not req.clarification
         and (cached_result := DECISION_CACHE.get(cache_key))
     ):
         return {**cached_result, "decision_id": decision_id, "cached": True}
@@ -451,12 +461,15 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
         capabilities=req.capabilities,
     )
     plan["dynamic_plan"] = build_dynamic_plan(
-        goal=req.task,
+        goal=f"{req.task}\n{req.clarification or ''}",
         capabilities=req.capabilities,
         budget=plan["budget"],
         requires_confirmation=plan["requires_confirmation"],
         security_boundary=plan["security_boundary"],
         previous_attempts=req.previous_attempts,
+        prior_adaptation_count=req.prior_adaptation_count,
+        remaining_budget=req.remaining_budget.model_dump() if req.remaining_budget else None,
+        clarification_provided=bool(req.clarification and req.clarification.strip()),
     ).model_dump()
 
     decision = {

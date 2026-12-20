@@ -29,6 +29,7 @@ _STOP_WORDS = frozenset(
 )
 _MAX_ADAPTATIONS = 2
 _MAX_PLAN_STEPS = 3
+_MAX_OBSERVED_ATTEMPTS = 3
 
 
 class PreviousCapabilityAttempt(BaseModel):
@@ -39,6 +40,12 @@ class PreviousCapabilityAttempt(BaseModel):
     capability_name: str = Field(..., min_length=1, max_length=96, pattern=r"^[A-Za-z0-9_-]+$")
     outcome: Literal["success", "failure", "partial"]
     evidence_ref: str | None = Field(None, pattern=r"^[a-fA-F0-9]{64}$")
+
+
+class ReplanBudget(BaseModel):
+    max_steps: int = Field(..., ge=0, le=5)
+    max_tool_calls: int = Field(..., ge=0, le=3)
+    deadline_ms: int = Field(30_000, ge=0, le=30_000)
 
 
 class DynamicPlanInputBinding(BaseModel):
@@ -146,6 +153,9 @@ def build_dynamic_plan(
     requires_confirmation: bool,
     security_boundary: str,
     previous_attempts: list[PreviousCapabilityAttempt] | None = None,
+    prior_adaptation_count: int = 0,
+    remaining_budget: dict[str, int] | None = None,
+    clarification_provided: bool = False,
 ) -> DynamicPlan:
     """Rank authorized snapshot candidates and compose exact-schema dependencies."""
     live_names = {capability.name for capability in capabilities}
@@ -153,37 +163,54 @@ def build_dynamic_plan(
         item
         for item in (previous_attempts or [])
         if item.capability_name in live_names
-    ][-_MAX_ADAPTATIONS:]
+    ][-_MAX_OBSERVED_ATTEMPTS:]
     attempt_names = {item.capability_name for item in attempts}
-    remaining_budget = {
-        **budget,
-        "max_steps": max(0, budget.get("max_steps", 0) - len(attempts)),
-        "max_tool_calls": max(0, budget.get("max_tool_calls", 0) - len(attempts)),
-    }
-    adaptation_count = min(len(attempts), _MAX_ADAPTATIONS)
+    effective_budget = dict(budget)
+    if remaining_budget is None:
+        effective_budget["max_steps"] = max(0, budget.get("max_steps", 0) - len(attempts))
+        effective_budget["max_tool_calls"] = max(
+            0, budget.get("max_tool_calls", 0) - len(attempts)
+        )
+        effective_budget["deadline_ms"] = max(0, budget.get("deadline_ms", 30_000))
+    else:
+        effective_budget["max_steps"] = min(
+            max(0, budget.get("max_steps", 0)), max(0, remaining_budget.get("max_steps", 0))
+        )
+        effective_budget["max_tool_calls"] = min(
+            max(0, budget.get("max_tool_calls", 0)),
+            max(0, remaining_budget.get("max_tool_calls", 0)),
+        )
+        effective_budget["deadline_ms"] = min(
+            max(0, budget.get("deadline_ms", 30_000)),
+            max(0, remaining_budget.get("deadline_ms", budget.get("deadline_ms", 30_000))),
+        )
+    remaining_budget = effective_budget
+    observed_failures = sum(item.outcome == "failure" for item in attempts)
+    adaptation_count = min(max(prior_adaptation_count, observed_failures, 0), _MAX_ADAPTATIONS)
 
-    if security_boundary == "destructive" or requires_confirmation or budget.get("max_tool_calls", 0) <= 0:
+    if security_boundary == "destructive" or requires_confirmation:
         return DynamicPlan(
             status="approval_required",
             adaptation_count=adaptation_count,
             budget={**remaining_budget, "max_tool_calls": 0},
         )
-    if any(item.outcome == "success" for item in attempts):
+    if attempts and attempts[-1].outcome == "success":
         return DynamicPlan(
             status="awaiting_verification",
             adaptation_count=adaptation_count,
             budget=remaining_budget,
         )
-    if attempts and attempts[-1].outcome == "partial":
+    if any(item.outcome == "partial" for item in attempts) and not clarification_provided:
         return DynamicPlan(
             status="clarification_required",
             adaptation_count=adaptation_count,
             budget=remaining_budget,
         )
     if (
-        len(attempts) >= _MAX_ADAPTATIONS
+        adaptation_count >= _MAX_ADAPTATIONS
         or remaining_budget["max_tool_calls"] <= 0
         or remaining_budget["max_steps"] <= 0
+        or remaining_budget["deadline_ms"] <= 0
     ):
         return DynamicPlan(
             status="blocked",

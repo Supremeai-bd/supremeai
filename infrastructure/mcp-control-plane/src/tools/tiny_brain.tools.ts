@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { RequestContextStore } from "../policy/auth.context.js";
 import { towerToolCatalog, type TowerToolCatalog } from "./tower.catalog.js";
+import { tinyBrainExecutionState, type BrainPlanStep } from "./tiny_brain_execution_state.js";
 import { z } from "zod";
 
 // The public HF tiny-brain space (njelitltd-tiny-brain.hf.space) is dead.
@@ -100,6 +101,43 @@ function discoverForPrompt(prompt: string, catalog: TowerToolCatalog): {
   return { capabilities, capability_catalog_revision, capability_snapshot_id };
 }
 
+function hasValidatedPlanContracts(
+  steps: BrainPlanStep[],
+  snapshot: ReturnType<typeof discoverForPrompt>,
+  catalog: TowerToolCatalog,
+  attemptedCapabilities: ReadonlySet<string>,
+): boolean {
+  if (steps.length === 0 || steps.length > 3) return false;
+  const allowed = new Set(snapshot.capabilities.map((capability) => capability.name));
+  const byId = new Map<string, BrainPlanStep>();
+  const usedCapabilities = new Set<string>();
+  for (const step of steps) {
+    if (!/^step-[1-3]$/.test(step.step_id) || byId.has(step.step_id) || !allowed.has(step.capability_name)
+        || attemptedCapabilities.has(step.capability_name) || usedCapabilities.has(step.capability_name)) return false;
+    usedCapabilities.add(step.capability_name);
+    const target = catalog.describe(step.capability_name);
+    if (!target.ok) return false;
+    const params = target.tool.parameters as Record<string, { type?: unknown; required?: unknown }>;
+    const dependencies = new Set(step.dependencies);
+    const boundDependencies = new Set<string>();
+    for (const binding of step.input_bindings) {
+      const sourceStep = byId.get(binding.from_step);
+      if (!sourceStep || !dependencies.has(binding.from_step)) return false;
+      const source = catalog.describe(sourceStep.capability_name);
+      if (!source.ok) return false;
+      const outputs = source.tool.outputs as Record<string, { type?: unknown; required?: unknown }>;
+      const input = params[binding.input_name];
+      const output = outputs[binding.output_name];
+      if (binding.input_name !== binding.output_name
+          || !input || input.required !== true || !output || output.required !== true || input.type !== output.type) return false;
+      boundDependencies.add(binding.from_step);
+    }
+    if ([...dependencies].some((dependency) => !byId.has(dependency) || !boundDependencies.has(dependency))) return false;
+    byId.set(step.step_id, step);
+  }
+  return true;
+}
+
 export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCatalog = towerToolCatalog): void {
   // Both Tiny Brain calls may refresh provider state; do not advertise them as reads.
   server.tool(
@@ -108,15 +146,17 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
     {
       prompt: z.string().min(1).describe("User prompt to classify and route"),
       context: z.string().optional().default("").describe("Optional short conversation context"),
+      clarification: z.string().max(2_000).optional().describe("User clarification for a stopped/partial run"),
+      execution_id: z.string().uuid().optional().describe("Gateway-owned bounded execution handle for a continuation"),
       previous_attempts: z.array(z.object({
         capability_name: z.string().min(1).max(96).regex(/^[A-Za-z0-9_-]+$/),
         outcome: z.enum(["success", "failure", "partial"]),
         evidence_ref: z.string().regex(/^[a-fA-F0-9]{64}$/).optional(),
-      }).strict()).max(2).optional().default([])
-        .describe("Bounded Gateway observations; they inform an advisory replan only"),
+      }).strict()).max(3).optional().default([])
+        .describe("Deprecated; caller-supplied observations are ignored"),
     },
     { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-    async ({ prompt, context, previous_attempts }) => {
+    async ({ prompt, context, clarification, execution_id, previous_attempts: _untrustedAttempts }) => {
       const base = getTinyBrainBaseUrl();
       if (!base) {
         return { content: [{ type: "text", text: JSON.stringify(DISABLED_TINY_BRAIN) }], isError: false };
@@ -127,21 +167,153 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
         ? caller.tenantId
         : undefined;
       const catalogSnapshot = tenantId ? discoverForPrompt(prompt, catalog) : undefined;
+      let runState = null;
+      if (execution_id) {
+        if (!tenantId || !catalogSnapshot) {
+          return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "tenant_bound_gateway_context_required" }) }], isError: true };
+        }
+        const lookup = tinyBrainExecutionState.get({ executionId: execution_id, tenantId, prompt,
+          catalogRevision: catalogSnapshot.capability_catalog_revision, snapshotId: catalogSnapshot.capability_snapshot_id });
+        if (!lookup.ok) return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: lookup.reason }) }], isError: true };
+        if (clarification?.trim() && !tinyBrainExecutionState.resumeAfterClarification(execution_id)) {
+          return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "clarification_not_available_for_this_run" }) }], isError: true };
+        }
+        runState = lookup.state;
+      } else if (tenantId && catalogSnapshot) {
+        runState = tinyBrainExecutionState.create({ tenantId, prompt,
+          catalogRevision: catalogSnapshot.capability_catalog_revision, snapshotId: catalogSnapshot.capability_snapshot_id,
+          budget: { max_steps: 3, max_tool_calls: 3, deadline_ms: 30_000 } });
+      }
+      const observations = execution_id && runState ? tinyBrainExecutionState.continuation(runState.executionId) : null;
       const resp = await fetch(`${base}/v1/brain/route`, {
         method: "POST",
         headers: getTinyBrainHeaders(),
         body: JSON.stringify({
           task: prompt,
           context_length: context ? context.length : 0,
-          ...(previous_attempts.length ? { previous_attempts } : {}),
+          ...(clarification?.trim() ? { clarification: clarification.trim() } : {}),
+          ...(observations ? { previous_attempts: observations.attempts,
+            prior_adaptation_count: observations.adaptationCount, remaining_budget: observations.remainingBudget } : {}),
           ...(tenantId && catalogSnapshot ? { tenant_id: tenantId, ...catalogSnapshot } : {}),
         }),
       });
       const text = await resp.text();
-      return {
-        content: [{ type: "text", text }],
-        isError: !resp.ok,
-      };
+      if (!resp.ok) {
+        if (runState && !execution_id) tinyBrainExecutionState.complete(runState.executionId);
+        return { content: [{ type: "text", text }], isError: true };
+      }
+      if (!runState) return { content: [{ type: "text", text }], isError: false };
+      let responseBody: Record<string, unknown>;
+      try { responseBody = JSON.parse(text) as Record<string, unknown>; }
+      catch { tinyBrainExecutionState.complete(runState.executionId); return { content: [{ type: "text", text }], isError: false }; }
+      const routePlan = responseBody.plan as Record<string, unknown> | undefined;
+      const dynamicPlan = routePlan?.dynamic_plan as Record<string, unknown> | undefined;
+      const steps = Array.isArray(dynamicPlan?.steps) ? dynamicPlan.steps.flatMap((item) => {
+        if (!item || typeof item !== "object") return [];
+        const step = item as Record<string, unknown>;
+        if (typeof step.step_id !== "string" || typeof step.capability_name !== "string") return [];
+        const bindings = Array.isArray(step.input_bindings) ? step.input_bindings.flatMap((item) => {
+          if (!item || typeof item !== "object") return [];
+          const b = item as Record<string, unknown>;
+          if (typeof b.input_name !== "string" || typeof b.from_step !== "string" || typeof b.output_name !== "string") return [];
+          return [{ input_name: b.input_name, from_step: b.from_step, output_name: b.output_name }];
+        }).slice(0, 32) : [];
+        const dependencyValues = step.depends_on ?? step.dependencies;
+        return [{ step_id: step.step_id, capability_name: step.capability_name,
+          dependencies: Array.isArray(dependencyValues)
+            ? dependencyValues.filter((x): x is string => typeof x === "string").slice(0, 3)
+            : [],
+          input_bindings: bindings, approval_required: step.approval_required === true }];
+      }).slice(0, 3) : [];
+      const planBudget = routePlan?.budget as Record<string, unknown> | undefined;
+      const maxSteps = typeof planBudget?.max_steps === "number" && Number.isInteger(planBudget.max_steps)
+        ? Math.max(0, planBudget.max_steps) : 0;
+      const maxToolCalls = typeof planBudget?.max_tool_calls === "number" && Number.isInteger(planBudget.max_tool_calls)
+        ? Math.max(0, planBudget.max_tool_calls) : 0;
+      const deadlineMs = typeof planBudget?.deadline_ms === "number" && Number.isInteger(planBudget.deadline_ms)
+        ? Math.max(0, planBudget.deadline_ms) : 0;
+      tinyBrainExecutionState.capBudget(runState.executionId, {
+        max_steps: maxSteps, max_tool_calls: maxToolCalls, deadline_ms: deadlineMs,
+      });
+      const accepted = dynamicPlan?.status === "proposed" && catalogSnapshot
+        && hasValidatedPlanContracts(
+          steps, catalogSnapshot, catalog, new Set(runState.attempts.map((attempt) => attempt.capability_name)),
+        )
+        && tinyBrainExecutionState.setPlan(runState.executionId, steps);
+      if (!accepted) tinyBrainExecutionState.complete(runState.executionId);
+      return { content: [{ type: "text", text: JSON.stringify({ ...responseBody, execution_id: runState.executionId }) }], isError: false };
+    },
+  );
+
+  server.tool(
+    "tiny_brain.execute_step",
+    "Execute only the next read-only step from a tenant-bound Tiny Brain plan. Tower live handlers and all governance remain in force; approval-required and non-read steps stop for external approval.",
+    { execution_id: z.string().uuid(), prompt: z.string().min(1).max(12_000), tool: z.string().min(1).max(96).regex(/^[A-Za-z0-9_-]+$/), arguments: z.record(z.string(), z.unknown()).optional().default({}) },
+    { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    async ({ execution_id, prompt, tool, arguments: toolArgs }, extra) => {
+      const caller = RequestContextStore.get();
+      const tenantId = caller?.authenticated === true && caller.tenantBound === true && caller.isGlobalAdmin !== true
+        && /^[A-Za-z0-9][A-Za-z0-9:_-]{0,63}$/.test(caller.tenantId ?? "") ? caller.tenantId : undefined;
+      if (!tenantId) return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "tenant_bound_gateway_context_required" }) }], isError: true };
+      const snapshot = discoverForPrompt(prompt, catalog);
+      const lookup = tinyBrainExecutionState.get({ executionId: execution_id, tenantId, prompt,
+        catalogRevision: snapshot.capability_catalog_revision, snapshotId: snapshot.capability_snapshot_id });
+      if (!lookup.ok) return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: lookup.reason }) }], isError: true };
+      const step = tinyBrainExecutionState.readyStep(execution_id);
+      const described = catalog.describe(tool);
+      if (!step || step.capability_name !== tool || !described.ok) return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "tool_not_the_next_planned_step" }) }], isError: true };
+      const annotations = described.tool.annotations as Record<string, unknown> | undefined;
+      if (step.approval_required || described.tool.risk !== "read"
+          || annotations?.readOnlyHint !== true || annotations.destructiveHint === true) {
+        return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "approval_required" }) }], isError: true };
+      }
+      const args = { ...toolArgs };
+      for (const binding of step.input_bindings) {
+        if (Object.hasOwn(args, binding.input_name)) return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "bound_input_override_refused" }) }], isError: true };
+        const source = tinyBrainExecutionState.getStepOutput(execution_id, binding.from_step);
+        if (!source || !Object.hasOwn(source, binding.output_name)) return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "dependency_evidence_missing" }) }], isError: true };
+        args[binding.input_name] = source[binding.output_name];
+      }
+      const validated = catalog.validatePartialArguments(tool, args);
+      if (!validated.ok) return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "invalid_arguments", detail: validated.error }) }], isError: true };
+      if (!tinyBrainExecutionState.begin(execution_id)) return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "execution_in_progress" }) }], isError: true };
+      try {
+        if (!tinyBrainExecutionState.consumeStep(execution_id)) {
+          tinyBrainExecutionState.complete(execution_id);
+          return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "execution_budget_exhausted" }) }], isError: true };
+        }
+        const result = await catalog.invoke(tool, validated.value, extra, { confirm: false });
+        const failed = Boolean(result && typeof result === "object" && "isError" in result && result.isError === true);
+        const downstream = lookup.state.planSteps.some((candidate) => candidate.dependencies.includes(step.step_id));
+        let output: Record<string, unknown> | undefined;
+        const hasOutputContract = Object.keys((described.tool.outputs ?? {}) as Record<string, unknown>).length > 0;
+        if (!failed && result && typeof result === "object" && "structuredContent" in result
+            && typeof result.structuredContent === "object" && result.structuredContent !== null) {
+          const parsed = catalog.validateStructuredOutput(tool, result.structuredContent);
+          if (parsed.ok) output = parsed.value;
+        }
+        if (!failed && (downstream || hasOutputContract) && !output) {
+          tinyBrainExecutionState.record(execution_id, tool, "partial");
+          return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: downstream
+            ? "structured_dependency_evidence_unavailable" : "structured_result_evidence_unavailable" }) }], isError: true };
+        }
+        const evidenceRef = output
+          ? createHash("sha256").update(JSON.stringify(output)).digest("hex")
+          : undefined;
+        const state = tinyBrainExecutionState.record(execution_id, tool, failed ? "failure" : "success", evidenceRef);
+        if (!failed) {
+          if (output && !tinyBrainExecutionState.saveStepOutput(execution_id, step.step_id, output)) {
+            tinyBrainExecutionState.record(execution_id, tool, "partial");
+            return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "structured_output_too_large_or_unavailable" }) }], isError: true };
+          }
+          tinyBrainExecutionState.markStepCompleted(execution_id, step.step_id);
+        }
+        if (!state) return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "execution_state_expired" }) }], isError: true };
+        return result as { content: Array<{ type: "text"; text: string }> };
+      } catch {
+        tinyBrainExecutionState.record(execution_id, tool, "partial");
+        return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "execution_interrupted_clarification_required" }) }], isError: true };
+      } finally { tinyBrainExecutionState.end(execution_id); }
     },
   );
 
