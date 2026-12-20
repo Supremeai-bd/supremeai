@@ -1,6 +1,6 @@
-"""Tests for scripts/monitoring/free_tier_watch.py (two-axis free-tier report).
+"""Offline tests for scripts/monitoring/free_tier_watch.py limits and evidence reporting.
 
-বাংলা মন্তব্য: নেটওয়ার্ক ছাড়াই (fake transport) LIMIT ও UNUSED দুই অক্ষ যাচাই।
+বাংলা মন্তব্য: fake transport দিয়ে LIMIT ও repository FEATURE evidence যাচাই।
 """
 
 from __future__ import annotations
@@ -40,6 +40,15 @@ def test_level_thresholds(policy, pct, level):
     assert ftw.level_for(pct, policy["thresholds"]) == level
 
 
+def test_lower_bound_below_warning_is_not_reported_as_safe(policy):
+    partial = ftw.limit_finding(policy, "cloudflare.workers_per_account", "cloudflare:primary", 5,
+                                "lower_bound", "listing capped")
+    crossing = ftw.limit_finding(policy, "cloudflare.workers_per_account", "cloudflare:primary", 70,
+                                 "lower_bound", "listing capped")
+    assert partial["level"] == "UNKNOWN"
+    assert crossing["level"] == "WARN"
+
+
 def test_parse_wrangler_reads_crons_and_account():
     info = ftw.parse_wrangler('name = "x"\naccount_id = "abc"\n[triggers]\ncrons = ["*/10 * * * *", "0 * * * *"]\n')
     assert info == {"name": "x", "account": "abc", "crons": ["*/10 * * * *", "0 * * * *"]}
@@ -49,11 +58,18 @@ def test_parse_wrangler_reads_crons_and_account():
 def test_static_cron_count_per_account(policy):
     files = ftw.tracked_files(ROOT)
     rows = ftw.static_cron_findings(policy, ROOT, files)
-    primary = [r for r in rows if r["scope"] == "cloudflare:primary"]
-    assert len(primary) == 1
-    # #1506 B5: keep-warm/kaggle সরানো ও studio-র বাড়তি */10 বাদ — primary-তে ১টি cron।
-    assert primary[0]["used"] == 1
-    assert primary[0]["source"] == "static"
+    by_scope = {r["scope"]: r for r in rows}
+    # The primary account still declares one core-edge cron and one studio cron.
+    # Keep-warm/Kaggle are assigned to secondary; core-edge's replica is tertiary.
+    assert {scope: row["used"] for scope, row in by_scope.items()} == {
+        "cloudflare:primary": 2,
+        "cloudflare:secondary": 2,
+        "cloudflare:tertiary": 1,
+    }
+    primary = by_scope["cloudflare:primary"]
+    assert "supremeai-core-edge" in primary["detail"]
+    assert "supremeai-studio" in primary["detail"]
+    assert primary["source"] == "static"
 
 
 def test_service_registry_parser_reads_render_services():
@@ -68,6 +84,7 @@ def test_render_projection_counts_keepwarm_targets(policy):
     api = next(r for r in rows if r["scope"] == "render:api")
     # ডিসেম্বর = ৩১ দিন = ৭৪৪ ঘণ্টা; keep-warm সেবাটিকে ২৪/৭ জাগিয়ে রাখে।
     assert api["used"] == 744
+    assert api["scope_key"] == "render:key#4"
     # একটা সেবা সারা মাস চালু থাকলে ৭৪৪ঘ ≤ ৭৫০ঘ — free tier-এ নকশা অনুযায়ীই চলে, তাই OK (owner, 2026-12-04)।
     assert api["level"] == "OK"
     assert all(r["level"] == "OK" for r in rows)  # প্রতিটা workspace-এ ১টা always-on সেবা
@@ -83,13 +100,16 @@ def test_render_hours_rule_more_than_one_always_on_warns(policy, always_on, slee
     assert ftw.render_hours_level(always_on, sleep_capable, policy) == level
 
 
-def test_unused_scan_detects_presence_and_absence(policy, tmp_path):
+def test_feature_scan_separates_code_presence_from_live_use(policy, tmp_path):
     (tmp_path / "wrangler.toml").write_text('name = "w"\n[[kv_namespaces]]\nbinding = "K"\n')
-    rows = ftw.scan_unused(policy, tmp_path, ["wrangler.toml"])
-    ids = {r["id"] for r in rows}
-    assert "cloudflare.kv" not in ids
-    assert {"cloudflare.d1", "cloudflare.queues", "cloudflare.r2"} <= ids
-    assert all(r["axis"] == "UNUSED" and r["benefit"] for r in rows)
+    features = ftw.scan_features(policy, tmp_path, ["wrangler.toml"])
+    by_id = {row["id"]: row for row in features}
+    assert by_id["cloudflare.kv"]["status"] == "CODE_REFERENCE_FOUND"
+    assert by_id["cloudflare.kv"]["detail"].startswith("Text match")
+    assert by_id["cloudflare.d1"]["status"] == "NO_REPOSITORY_REFERENCE"
+    assert "live use are unverified" in by_id["cloudflare.d1"]["detail"]
+    assert all(row["axis"] == "FEATURE" and row["benefit"] for row in features)
+    assert "cloudflare.kv" not in {row["id"] for row in ftw.scan_unused(policy, tmp_path, ["wrangler.toml"])}
 
 
 def test_idle_accounts_follow_placement_and_workflows(policy, tmp_path):
@@ -156,7 +176,33 @@ def test_live_cloudflare_failure_is_unknown_not_zero(policy):
     limits, _ = ftw.live_cloudflare(policy, env, transport, NOW)
     primary = [r for r in limits if r["scope"] == "cloudflare:primary"]
     assert primary and all(r["level"] == "UNKNOWN" and r["used"] is None for r in primary)
-    assert all("boom" in r["detail"] for r in primary)
+    assert all("RuntimeError" in r["detail"] for r in primary)
+
+
+def test_live_cloudflare_missing_credentials_reports_each_metric(policy):
+    limits, _ = ftw.live_cloudflare(policy, {}, FakeTransport([]), NOW)
+    expected = {
+        "cloudflare.workers_per_account", "cloudflare.cron_triggers_account",
+        "cloudflare.workers_requests_day", "cloudflare.kv_reads_day",
+        "cloudflare.kv_writes_day", "cloudflare.pages_builds_month",
+    }
+    assert len(limits) == len(policy["cloudflare"]["accounts"]) * len(expected)
+    assert {row["id"] for row in limits} == expected
+    assert all(row["level"] == "UNKNOWN" and row["source"] == "unknown" for row in limits)
+
+
+def test_cf_list_marks_page_budget_cap_incomplete():
+    class PagedCloudflare:
+        def __call__(self, method, url, headers, body):
+            page = int(url.split("page=")[1].split("&")[0])
+            return {"success": True,
+                    "result": [{"id": f"item-{page}-1"}, {"id": f"item-{page}-2"}],
+                    "result_info": {"total_pages": 3}}
+
+    rows, complete = ftw._cf_list_all(PagedCloudflare(), {}, "/accounts/a/workers/scripts",
+                                       page_size=2, max_pages=2)
+    assert len(rows) == 4
+    assert complete is False
 
 
 def test_live_render_groups_by_workspace(policy):
@@ -173,14 +219,48 @@ def test_live_render_groups_by_workspace(policy):
     # একই workspace-এ দুইটি ২৪/৭ সেবা = ১৪৮৮ঘ > ৭৫০ঘ → সব free সেবা suspend হওয়ার ঝুঁকি।
     assert hours["used"] == 1488 and hours["level"] == "CRIT"
     assert "key#1/key#4" in hours["scope"]  # positions in policy render.api_key_envs
+    assert hours["covers_scopes"] == ["render:key#1", "render:key#4"]
     assert "RENDER_API" not in hours["scope"]
     minutes = next(r for r in rows if r["id"] == "render.pipeline_minutes_month")
     assert minutes["used"] == 12.0  # শুধু এই মাসের deploy (২ সেবা × ৬ মিনিট)
 
 
-def test_live_supabase_without_url_is_unknown(policy):
+def test_render_missing_keys_report_both_metrics_per_key(policy):
+    rows = ftw.live_render(policy, {}, FakeTransport([]), NOW, ROOT)
+    ids = {"render.instance_hours_workspace_month", "render.pipeline_minutes_month"}
+    assert len(rows) == len(policy["render"]["api_key_envs"]) * len(ids)
+    assert {row["id"] for row in rows} == ids
+    assert all(row["level"] == "UNKNOWN" and row["source"] == "unknown" for row in rows)
+    assert {row["scope"] for row in rows} == {
+        f"render:key#{position}" for position in range(1, len(policy["render"]["api_key_envs"]) + 1)
+    }
+
+
+def test_render_full_page_is_not_treated_as_complete():
+    full_page = [{"service": {"id": f"s-{n}"}} for n in range(2)]
+    transport = FakeTransport([("/services?limit=2", full_page)])
+    rows, complete = ftw._render_list_page(transport, "/services", {}, page_size=2)
+    assert rows == full_page
+    assert complete is False
+    assert "after=" not in transport.calls[0][1]
+
+
+def test_render_incomplete_inventory_does_not_report_a_safe_zero(policy):
+    page = [{"service": {"id": "s1", "ownerId": "owner-1",
+                         "serviceDetails": {"plan": "free", "url": "https://sleep.onrender.com"}}}]
+    page.extend({} for _ in range(99))
+    transport = FakeTransport([("/deploys?limit=100", []), ("/services?limit=100", page)])
+    rows = ftw.live_render(policy, {"RENDER_API_KEY_1": "key"}, transport, NOW, ROOT)
+    hours = next(row for row in rows if row["id"] == "render.instance_hours_workspace_month")
+    assert hours["source"] == "lower_bound"
+    assert hours["level"] == "UNKNOWN"
+    assert "100-item page cap" in hours["detail"]
+
+
+def test_live_supabase_without_url_reports_database_and_storage_unknown(policy):
     rows = ftw.live_supabase(policy, {})
-    assert rows[0]["level"] == "UNKNOWN"
+    assert {row["id"] for row in rows} == {"supabase.db_size_mb", "supabase.storage_mb"}
+    assert all(row["level"] == "UNKNOWN" and row["source"] == "unknown" for row in rows)
 
 
 def test_live_supabase_uses_psql(policy):
@@ -190,22 +270,44 @@ def test_live_supabase_uses_psql(policy):
     assert db["used"] == 27.0 and db["level"] == "OK"
 
 
-def test_merge_prefers_measured_live_value(policy):
-    static = [ftw.limit_finding(policy, "cloudflare.cron_triggers_account", "cloudflare:primary", 4, "static")]
-    live = [ftw.limit_finding(policy, "cloudflare.cron_triggers_account", "cloudflare:primary", 3, "live")]
-    merged = ftw.merge_limits(static, live)
-    assert [r["source"] for r in merged] == ["live"]
-    unknown = [ftw.unknown_finding(policy, "cloudflare.cron_triggers_account", "cloudflare:primary", "x")]
-    assert {r["source"] for r in ftw.merge_limits(static, unknown)} == {"static", "live"}
+def test_merge_replaces_only_measured_matching_scope(policy):
+    primary = ftw.limit_finding(policy, "cloudflare.cron_triggers_account", "cloudflare:primary", 4, "static")
+    tertiary = ftw.limit_finding(policy, "cloudflare.cron_triggers_account", "cloudflare:tertiary", 1, "static")
+    measured_primary = ftw.limit_finding(policy, "cloudflare.cron_triggers_account", "cloudflare:primary", 3, "live")
+    merged = ftw.merge_limits([primary, tertiary], [measured_primary])
+    assert {(row["scope"], row["source"]) for row in merged} == {
+        ("cloudflare:primary", "live"), ("cloudflare:tertiary", "static")
+    }
+
+    unknown = ftw.unknown_finding(policy, "cloudflare.cron_triggers_account", "cloudflare:primary", "x")
+    merged_unknown = ftw.merge_limits([primary], [unknown])
+    assert {(row["scope"], row["source"]) for row in merged_unknown} == {
+        ("cloudflare:primary", "static"), ("cloudflare:primary", "unknown")
+    }
+
+
+def test_merge_can_match_explicit_render_scope_alias(policy):
+    static = ftw.limit_finding(
+        policy, "render.instance_hours_workspace_month", "render:api", 744, "static",
+        scope_key="render:key#4",
+    )
+    live = ftw.limit_finding(
+        policy, "render.instance_hours_workspace_month", "render:owner-1 (key#1/key#4)", 744, "estimate",
+        scope_key="render:workspace:owner-1", covers_scopes=("render:key#1", "render:key#4"),
+    )
+    assert ftw.merge_limits([static], [live]) == [live]
 
 
 def test_report_markdown_and_annotations(policy):
     report = ftw.build_report(policy, ROOT, NOW, live=False, env={})
     md = ftw.to_markdown(report)
-    assert "### 1. Limits" in md and "### 2. Unused" in md and "### 3. Not measured" in md
+    assert "### 1. Limits" in md and "### 2. Repository feature evidence" in md and "### 3. Not measured" in md
+    assert "not a live-use inventory" in md
+    assert "No match does not prove the provider feature is unused" in md
+    assert "render.provider_usage_counters" in md
     notes = ftw.annotations(report)
     assert all(n.startswith("::warning ") for n in notes)
-    assert any("Unused free-tier benefits" in n for n in notes)
+    assert any("Unverified free-tier opportunities" in n for n in notes)
     json.dumps(report, default=str)
 
 
