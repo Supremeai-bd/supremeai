@@ -17,7 +17,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_vscode_release_workflow_has_no_hardcoded_signing_password_or_self_signed_cert() -> None:
-    workflow = (REPO_ROOT / "vscode" / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    workflow = (REPO_ROOT / "public-mirror" / "packages" / "vscode-agent-monitor" / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     assert "SupremeAI2026!" not in workflow, "Hardcoded signing password must never appear in release.yml"
     assert "New-SelfSignedCertificate" not in workflow, "Self-signed certificate generation must not be used in release.yml"
     assert "http://timestamp.digicert.com" not in workflow, "Insecure HTTP timestamp URL must not be used"
@@ -97,7 +97,7 @@ def test_ci_workflows_do_not_swallow_dependency_or_test_failures() -> None:
     assert "pytest gateway/tests/ -v || true" not in gateway_ci
     assert "pytest tests/ -v || true" not in gateway_ci
 
-    vscode_ci = (REPO_ROOT / "vscode" / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    vscode_ci = (REPO_ROOT / "public-mirror" / "packages" / "vscode-agent-monitor" / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "npm ci --ignore-scripts || npm install || true" not in vscode_ci
     assert "continue-on-error: true" not in vscode_ci
 

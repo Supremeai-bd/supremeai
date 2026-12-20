@@ -50,7 +50,7 @@ MAIN_TRIGGER_LANES = frozenset(
     {
         "browser/.github/workflows/ci.yml",
         "gateway/.github/workflows/ci.yml",
-        "vscode/.github/workflows/release.yml",
+        "public-mirror/packages/vscode-agent-monitor/.github/workflows/release.yml",
     }
 )
 

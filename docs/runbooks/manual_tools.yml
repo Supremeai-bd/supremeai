@@ -21,6 +21,20 @@
 #             release · db · codemod · knowledge · ops · security
 
 tools:
+  - path: ops/ci/root_layout_guard.py
+    category: audit
+    purpose: 9-folder canonical root allowlist guard preventing top-level directory sprawl (#2567).
+    when: After root restructuring or when auditing top-level tracked directories.
+    command: python ops/ci/root_layout_guard.py
+    requires: Git
+    help_safe: false
+  - path: ops/tooling/evals/golden/run_eval.py
+    category: audit
+    purpose: Run golden evaluation suite fixtures for regression verification.
+    when: Evaluating golden suite outputs locally or during release checks.
+    command: python ops/tooling/evals/golden/run_eval.py --help
+    requires: Python
+    help_safe: true
   - path: scripts/ops/public_snapshot_inventory.py
     category: audit
     purpose: Read-only Git-tree inventory of a pinned Public snapshot and Core destinations.
