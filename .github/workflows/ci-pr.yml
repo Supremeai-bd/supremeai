@@ -736,7 +736,7 @@ jobs:
       is_rank_1: ${{ steps.check.outputs.is_rank_1 }}
       held: ${{ steps.owner-precheck.outputs.held }}
     permissions:
-      actions: read
+      actions: write
       contents: read
       issues: write
       pull-requests: write
@@ -787,6 +787,25 @@ jobs:
             echo "is_rank_1=true" >> "$GITHUB_OUTPUT"
           else
             echo "is_rank_1=false" >> "$GITHUB_OUTPUT"
+            # বাংলা মন্তব্য: কনকারেন্সি গ্রুপে (ci-pr-serial-lane) Rank-1 PR-এর
+            # রান ড্রপ/ক্যান্সেল হয়ে গেলে ডেডলক ভাঙতে সেটিকে স্বয়ংক্রিয়ভাবে জাগিয়ে দাও।
+            if [ -n "$ACTIVE_RANK_1" ]; then
+              R1_META=$(gh pr view "$ACTIVE_RANK_1" --repo "$GITHUB_REPOSITORY" --json headRefName,headRefOid 2>/dev/null || echo "{}")
+              R1_BRANCH=$(echo "$R1_META" | jq -r '.headRefName // empty')
+              R1_SHA=$(echo "$R1_META" | jq -r '.headRefOid // empty')
+              if [ -n "$R1_BRANCH" ] && [ -n "$R1_SHA" ]; then
+                R1_LIVE=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "PR CI" --branch "$R1_BRANCH" --limit 5 \
+                  --json databaseId,status,headSha | jq -r --arg sha "$R1_SHA" '[.[] | select(.headSha == $sha and (.status == "in_progress" or .status == "queued"))] | .[0].databaseId // empty')
+                if [ -z "$R1_LIVE" ]; then
+                  R1_CANCELLED=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "PR CI" --branch "$R1_BRANCH" --limit 5 \
+                    --json databaseId,conclusion,headSha | jq -r --arg sha "$R1_SHA" '[.[] | select(.headSha == $sha and .conclusion == "cancelled")] | .[0].databaseId // empty')
+                  if [ -n "$R1_CANCELLED" ]; then
+                    echo "::notice::Waking deadlocked Rank-1 PR #$ACTIVE_RANK_1 (rerunning concurrency-cancelled run $R1_CANCELLED)."
+                    gh run rerun "$R1_CANCELLED" --repo "$GITHUB_REPOSITORY" || true
+                  fi
+                fi
+              fi
+            fi
             echo "::notice::PR #$PR_NUMBER held — waiting for Rank-1 PR #${ACTIVE_RANK_1:-unknown} to merge or fail."
             exit 1
           fi
