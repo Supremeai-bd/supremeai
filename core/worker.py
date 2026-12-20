@@ -7,6 +7,6 @@
 
 from __future__ import annotations
 
-from core.worker_service import app
+from core.execution.worker_service import app
 
 __all__ = ["app"]

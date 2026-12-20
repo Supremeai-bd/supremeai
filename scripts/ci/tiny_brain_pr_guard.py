@@ -153,7 +153,6 @@ AGENT_PATHS = {
     ".pre-commit-config.yaml",
     "core/agent_tool_policy.py",
     "core/mcp_runtime/mcp_allowlist.py",
-    "core/mcp_allowlist.py",
     "core/plugins/permission_manager.py",
     "core/tools/headless_agent_registry.py",
     "gateway/services/rbac.py",

@@ -229,6 +229,7 @@ APPROVED_SUBTREES = {
         "llm",
         "models",
         "orchestration",
+        "execution",  # Phase 2.1 (#2542): core/execution package (worker_service, execution_adapters)
         "pyproject.toml",
     },
     ".semgrep": {

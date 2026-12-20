@@ -1152,10 +1152,9 @@
   },
   "INTERNAL_API_KEY": {
     "canonical": "INTERNAL_API_KEY",
-    "file_count": 2,
+    "file_count": 1,
     "files": [
-      "core/configuration/config_classification.py",
-      "core/worker_service.py"
+      "core/configuration/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -3301,11 +3300,10 @@
   },
   "WORKER_AUTH_TOKEN": {
     "canonical": "WORKER_AUTH_TOKEN",
-    "file_count": 3,
+    "file_count": 2,
     "files": [
       ".env.production.example",
-      "core/configuration/config_classification.py",
-      "core/worker_service.py"
+      "core/configuration/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,

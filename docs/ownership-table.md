@@ -21,8 +21,6 @@ writer/importer must be classified here. Scan date: 2026-12-10 (`origin/main@210
   (single writer since C1 #2075: push-hold `no-pr` removal and rank-label sync live here).
 - **Allowed orchestration callers:**
   - `scripts/ci/pr_queue_consolidation.py`
-  - `scripts/ci/pr_recovery_gate.py`
-  - `scripts/ci/bounded_pr_recovery.py`
   - `scripts/ci/owner_approval.py`
   - `scripts/ci/ai_value_hold.py`
   - `.github/workflows/unified-pipeline.yml`
@@ -50,8 +48,6 @@ writer/importer must be classified here. Scan date: 2026-12-10 (`origin/main@210
   - `scripts/ci/sync_pr_queue_labels.py`
   - `scripts/ci/pr_queue_consolidation.py`
   - `scripts/ci/owner_approval.py`
-  - `scripts/ci/pr_recovery_gate.py`
-  - `scripts/ci/bounded_pr_recovery.py`
   - `scripts/ci/issue_queue_manager.py`
   - `scripts/ci/apply_cross_repo_patch.py`
   - `scripts/ci/mark_branch_state.py`
