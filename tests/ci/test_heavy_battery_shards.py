@@ -27,7 +27,7 @@ def _job():
 def test_two_shards_keep_the_heavy_check_name_contract():
     job = _job()
     assert job["strategy"]["matrix"] == {"shard": ["battery", "guards"]}
-    assert job["strategy"]["fail-fast"] is False  # বাংলা: এক shard লাল হলেও অন্যটির সংকেত হারায় না
+    assert job["strategy"]["fail-fast"] is True  # বাংলা: এক shard লাল হলে বাকি shard/workflow fail-fast cancel হয়
     for shard in job["strategy"]["matrix"]["shard"]:
         assert shard in ("battery", "guards")
 
@@ -54,4 +54,4 @@ def test_every_step_runs_on_exactly_the_intended_shard():
         for n in steps
         if str(n).startswith(("actions/checkout@", "actions/setup-python@", "./.github/actions/"))
     }
-    assert set(unscoped) <= {"Fail-closed on fast-gate result (not skip)", "Install dependencies", "./.github/actions/enforce-lf", *bootstrap}, unscoped
+    assert set(unscoped) <= {"Fail-closed on fast-gate result (not skip)", "Fail-fast cancel workflow on failure", "Install dependencies", "./.github/actions/enforce-lf", *bootstrap}, unscoped

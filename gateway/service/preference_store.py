@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import re
+import time
 from typing import Any
 from urllib.parse import quote
 
@@ -45,6 +46,57 @@ def _cloud(user_id: str) -> bool:
     if configured or production:
         raise PreferenceStoreUnavailable('Account preference storage is temporarily unavailable.')
     return False
+
+
+def _guest_uses_memory_fallback() -> bool:
+    """বাংলা মন্তব্য: production-এ unprovisioned durable SQLite path-এ local/guest
+    ইউজারের জন্য SQLite স্পর্শ নয় (#2438-এর fail-closed চুক্তি) — guest আগে থেকেই
+    ephemeral, তাই সৎ in-memory fallback (persisted=False, source='local') ব্যবহার
+    হবে; কোনো durable-save দাবি বা 500 নয়।"""
+    if not _local._is_production_storage_env():
+        return False
+    explicitly_provisioned = bool(
+        os.getenv('SUPREMEAI_DB_PATH', '').strip() or os.getenv('SUPREMEAI_DATA_DIR', '').strip()
+    )
+    return not explicitly_provisioned
+
+
+def _memory_get(user_id: str) -> dict[str, Any]:
+    """বাংলা: storage-এর _MEM_FALLBACK-এর একই semantic — কেবল non-registered ইউজারের জন্য।"""
+    stored = _local._MEM_FALLBACK['preferences'].get(user_id)
+    return {
+        'user_id': user_id,
+        'preferences': {**_local._default_prefs(), **(stored or {})},
+        'updated_at': time.time(),
+        'persisted': False,
+        'source': 'local',
+    }
+
+
+def _memory_save(user_id: str, patch: dict[str, Any]) -> dict[str, Any]:
+    """বাংলা: storage.save_user_preferences-এর মতোই merge/action semantics,
+    কেবল লক্ষ্য _MEM_FALLBACK — কোনো disk touch নয়।"""
+    current = copy.deepcopy(_memory_get(user_id)['preferences'])
+    if 'hidden_tool_cards' in patch and isinstance(patch['hidden_tool_cards'], list):
+        current['hidden_tool_cards'] = list(dict.fromkeys(patch['hidden_tool_cards']))
+    action = patch.get('action')
+    tool_id = patch.get('tool_id')
+    if action == 'hide_tool' and tool_id and tool_id not in current['hidden_tool_cards']:
+        current['hidden_tool_cards'].append(tool_id)
+    elif action == 'unhide_tool' and tool_id:
+        current['hidden_tool_cards'] = [t for t in current['hidden_tool_cards'] if t != tool_id]
+    for key, value in patch.items():
+        if key not in ('action', 'tool_id', 'user_id'):
+            current[key] = value
+    now = time.time()
+    _local._MEM_FALLBACK['preferences'][user_id] = copy.deepcopy(current)
+    return {
+        'user_id': user_id,
+        'preferences': current,
+        'updated_at': now,
+        'persisted': False,
+        'source': 'local',
+    }
 
 
 def _patch(value: Any) -> dict[str, Any]:
@@ -112,6 +164,8 @@ def _commit(user_id: str, patch: dict[str, Any]) -> dict[str, Any]:
 
 def get_user_preferences(user_id: str = 'usr-admin-primary') -> dict[str, Any]:
     if not _cloud(user_id):
+        if _guest_uses_memory_fallback():
+            return _memory_get(user_id)
         return {**_local.get_user_preferences(user_id), 'persisted': False, 'source': 'local'}
     try:
         rows = _sb_request(f'user_preferences?user_id=eq.{quote(user_id, safe="")}&select=user_id,preferences,updated_at&limit=1', 'GET')
@@ -128,6 +182,8 @@ def get_user_preferences(user_id: str = 'usr-admin-primary') -> dict[str, Any]:
 def save_user_preferences(user_id: str, patch_data: dict[str, Any]) -> dict[str, Any]:
     patch = _patch(patch_data)
     if not _cloud(user_id):
+        if _guest_uses_memory_fallback():
+            return _memory_save(user_id, patch)
         return {**_local.save_user_preferences(user_id, patch), 'persisted': False, 'source': 'local'}
     try:
         return _commit(user_id, patch)

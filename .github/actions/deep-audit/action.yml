@@ -64,9 +64,32 @@ runs:
     # Issue #990 Phase 1: anonymous public-repo snapshot + combined jscpd scan;
     # নতুন cross-repair pair হলে step-summary ও ::warning — কখনো ব্লক নয় (enforcement Phase 2, owner-gated)।
     run: python scripts/ci/detect_cross_repo_duplicates.py --report-dir ci-reports/cross-repo-clones
+  - name: Feature Parity — public frontend sparse checkout (#2474)
+    # বাংলা: এই রিপোতে frontend নেই — UI (src/*.tsx) supremeai-public-এ। #2474-এর
+    # মতোই sparse-clone করে FE_PARITY_ROOT দিলে sentinel আসল UI tree মাপে; নইলে
+    # exit 3 ("not measured") — nightly Deep Audit লাল, যেটা #2512-তে ঘটেছিল।
+    shell: bash
+    id: parity_frontend
+    env:
+      GH_TOKEN: ${{ github.token }}
+    run: |-
+      set -euo pipefail
+      dest="$RUNNER_TEMP/parity-public-frontend"
+      rm -rf "$dest"
+      git clone --depth 1 --filter=blob:none --sparse \
+        "https://x-access-token:${GH_TOKEN}@github.com/Supremeai-bd/supremeai-public.git" "$dest"
+      git -C "$dest" sparse-checkout set src functions/api
+      if [ ! -d "$dest/src" ] || [ ! -d "$dest/functions/api" ]; then
+        echo "::error::supremeai-public parity sources missing after sparse checkout — parity cannot measure"
+        exit 1
+      fi
+      echo "root=$dest" >> "$GITHUB_OUTPUT"
   - name: Feature Parity Sentinel (backend ⇄ frontend drift)
     shell: bash
     id: parity_sentinel
+    env:
+      FE_PARITY_ROOT: ${{ steps.parity_frontend.outputs.root }}
+      API_PARITY_ROOT: ${{ steps.parity_frontend.outputs.root }}
     run: "python scripts/ops/feature_parity_sentinel.py \\\n  --baseline scripts/ops/feature_parity_baseline.json \\\n  --json ci-reports/feature-parity-report.json \\\n  --markdown ci-reports/feature-parity-report.md\n"
   - name: Install Vulnerability Scanner Deps
     shell: bash

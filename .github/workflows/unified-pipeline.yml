@@ -223,8 +223,13 @@ jobs:
           cache-dependency-path: |
             core/requirements.lock
             gateway/requirements.lock
-      - name: Install syntax tools only
-        run: python -m pip install 'ruff==0.14.14' 'PyYAML==6.0.3'
+      - name: Install syntax tools + dev lock
+        # বাংলা (B1 handoff, scout #3481): dev-tooling এখন reproducible lock থেকেই
+        # ইনস্টল হয় (flat pin list, pip-compatible)। এই প্রথম রেফারেন্সের সাথেই
+        # lockfile_promise_guard-এর B1 enforce মোডে যাচাই চালু হয়ে যায়।
+        run: |
+          python -m pip install 'ruff==0.14.14' 'PyYAML==6.0.3'
+          pip install --quiet -r requirements-dev.lock
       - name: Fast fatal error & syntax lint
         run: ruff check core/ gateway/ scripts/ci/ --select E9,F63,F7,F82 --exclude core/tests/
       - name: Runner probe exception and exec checks
@@ -411,7 +416,7 @@ jobs:
           fi
           NEXT_JSON=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --limit 1000 \
             --json number,isDraft,headRefName,headRefOid,headRepository,labels,statusCheckRollup \
-            | jq -c --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select(.headRepository.nameWithOwner == $repo) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | select(([.statusCheckRollup[]? | select(.name != "Dynamic Rank-1 Gate") | select(.conclusion == "FAILURE" or .conclusion == "ERROR")] | length) == 0)] | sort_by(.number) | .[0] // empty')
+            | jq -c --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select(.headRepository.nameWithOwner == $repo) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | select(([.statusCheckRollup[]? | select(.name != "Dynamic Rank-1 Gate") | select((.conclusion // "") | IN("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"))] | length) == 0)] | sort_by(.number) | .[0] // empty')
           if [ -z "$NEXT_JSON" ]; then
             echo "No eligible open PR waiting."
             exit 0

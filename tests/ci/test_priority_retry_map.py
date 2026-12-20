@@ -22,13 +22,15 @@ from scripts.ci.priority_retry_stage import detail_text, main as stage_main
 
 def test_map_jobs_to_commands_known_and_unknown():
     commands, unmapped = map_jobs_to_commands([
+        "PR Checks (Tier 1: syntax + guards + fast suite + readiness)",
         "PR Tests (Tier 2 battery) (battery)",
         "PR Tests (Tier 2 battery) (guards)",
         "PR CodeQL (python)",
     ])
     assert unmapped == ["PR CodeQL (python)"]  # অজানা → fallback
-    # দুটো failed matrix job-ই তাদের সম্পূর্ণ shared runner script-এ rerun হয়.
+    # ব্যর্থ Tier-1 Checks ও দুটো failed matrix job-ই তাদের সম্পূর্ণ shared runner script-এ rerun হয়.
     assert commands == [
+        ["bash", "scripts/ci/run_pr_checks_retry.sh"],
         ["bash", "scripts/ci/run_pr_battery_shard.sh"],
         ["bash", "scripts/ci/run_pr_guard_shard.sh"],
     ]

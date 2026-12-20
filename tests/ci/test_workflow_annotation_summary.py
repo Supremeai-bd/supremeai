@@ -23,7 +23,7 @@ def test_report_counts_all_pages_and_excludes_untrusted_messages():
         else:
             yield [{"annotation_level": "failure", "message": "PRIVATE_FIXTURE"}]
     result = summary.report("org/repo", "5", "2", SHA, "token", fetch)
-    assert "**Total:** 1 warning, 2 failure" in result
+    assert "**Total:** 2 error, 1 warning, 0 hint" in result
     assert "Same-SHA CodeQL `12`" in result
     assert "PRIVATE_FIXTURE" not in result and "token" not in result
     assert "attempts/2" in result
@@ -89,7 +89,7 @@ def test_log_warnings_reuse_report_without_copying_sensitive_text():
         return ("WARNING: SECRET_FIXTURE\nDeprecationWarning: SECRET_FIXTURE\n"
                 "Falling back to SECRET_FIXTURE\nskipping optional SECRET_FIXTURE\nnormal output\n")
     result = summary.report("org/repo", "5", "2", SHA, "token", source_fetch, log_fetch=logs)
-    assert "**Total:** 1 warning, 0 failure" in result
+    assert "**Total:** 0 error, 1 warning, 0 hint" in result
     assert "| Actions job `10` | 1 | 1 | 1 | 1 |" in result
     assert "SECRET_FIXTURE" not in result and "token" not in result
     assert "job/10" in result
@@ -102,7 +102,7 @@ def test_unavailable_logs_cannot_look_clean_or_leak_exception():
     result = summary.report("org/repo", "5", "2", SHA, "token", source_fetch, log_fetch=logs)
     assert "INCOMPLETE LOG SCAN" in result and "1 unavailable" in result
     assert "SECRET_FIXTURE" not in result and "0 warning-like" not in result
-    assert "**Total:** 1 warning" in result  # annotation evidence remains usable
+    assert "**Total:** 0 error, 1 warning, 0 hint" in result  # annotation evidence remains usable
 
 
 def test_skipped_and_running_jobs_are_not_fetched_as_completed_logs():
@@ -212,6 +212,25 @@ def test_log_categories_do_not_expose_workflow_commands_or_html():
     result = summary.report("org/repo", "5", "2", SHA, "token", source_fetch, log_fetch=lambda *_: payload)
     assert "| Actions job `10` | 2 | 1 | 1 | 1 |" in result
     assert "SECRET_FIXTURE" not in result and "<script>" not in result and "::warning::" not in result
+
+
+def test_report_counts_notice_annotations_as_hints():
+    def fetch(path, _token):
+        if "/attempts/" in path:
+            yield {"jobs": [{"id": 10, "status": "completed", "conclusion": "success",
+                             "check_run_url": "https://api.github.com/repos/org/repo/check-runs/10"}]}
+        elif "/commits/" in path:
+            yield {"check_runs": []}
+        elif "/check-runs/10/annotations" in path:
+            # failure + warning + notice, mirroring a real advisory-laden job
+            yield [{"annotation_level": "failure"}, {"annotation_level": "warning"},
+                   {"annotation_level": "notice"}, {"annotation_level": "notice"}]
+        else:
+            raise AssertionError("unexpected path")
+    result = summary.report("org/repo", "5", "2", SHA, "token", fetch)
+    assert "**Total:** 1 error, 1 warning, 2 hint" in result
+    assert "| Actions job `10` | 1 | 1 | 2 |" in result
+    assert "Hint (notice) annotations" in result
 
 
 # বাংলা: cross-repo-issue-sync প্রতিটি issue/comment event-এ চলে (দিনে ৫০+ run) — সেখানে

@@ -30,9 +30,12 @@ async def test_verify_takeover_token_rejects_replay_when_redis_available(monkeyp
         json.dumps({"session_id": "bs_test"}),
         json.dumps({"session_id": "bs_test"}),
     ]
-    # প্রথমবার consume সফল (True), দ্বিতীয়বার token আগেই ব্যবহৃত (None/False)
-    fake_redis.set.side_effect = [True, None]
-    fake_redis.delete.return_value = 1
+    # বাংলা মন্তব্য (review-fix #2416 "burn-window"): consume এখন DELETE-first —
+    # Redis-এর atomic DELETE-ই single-use claim; প্রথম কলার deleted=1 পায়,
+    # replay করা দ্বিতীয় কলার deleted=0 (টোকেন আগেই consumed)।
+    fake_redis.delete.side_effect = [1, 0]
+    # SET এখন কেবল audit marker (takeover_used:<token>) — রিটার্ন মান ব্যবহৃত হয় না।
+    fake_redis.set.return_value = True
 
     with patch.object(
         session_takeover, "_redis_client", AsyncMock(return_value=fake_redis)
@@ -42,11 +45,13 @@ async def test_verify_takeover_token_rejects_replay_when_redis_available(monkeyp
 
     assert first is True
     assert second is False
-    assert fake_redis.set.await_args_list == [
-        call("takeover_used:tok_abc123", "1", nx=True, ex=300),
-        call("takeover_used:tok_abc123", "1", nx=True, ex=300),
+    # atomic claim: দুই কলারই DELETE চেষ্টা করেছে, প্রথমটাই জিতেছে
+    assert fake_redis.delete.await_args_list == [
+        call("takeover_token:tok_abc123"),
+        call("takeover_token:tok_abc123"),
     ]
-    fake_redis.delete.assert_awaited_once_with("takeover_token:tok_abc123")
+    # audit marker কেবল সফল প্রথম কলে লেখা হয়
+    fake_redis.set.assert_awaited_once_with("takeover_used:tok_abc123", "1", nx=True, ex=300)
 
 
 def test_is_production_flag(monkeypatch):

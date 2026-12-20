@@ -372,17 +372,25 @@ class TestTierDefaults:
 
         assert set(TIER_DEFAULTS) == {"free", "starter", "pro", "enterprise"}
         for limits in TIER_DEFAULTS.values():
+            # বাংলা (#2374 / PR #2398): max_seats (canonical team seat cap,
+            # owner সহ) এখন CODE_TIER_LIMITS-এর অংশ — TIER_DEFAULTS সেটারই alias।
             assert set(limits) == {
                 "requests_per_minute",
                 "max_tokens_per_day",
                 "max_concurrent_sessions",
+                "max_seats",
             }
 
     def test_limits_monotonically_non_decreasing_across_tiers(self):
         from api.routes.tenant_admin import TIER_DEFAULTS
 
         order = ["free", "starter", "pro", "enterprise"]
-        for key in ("requests_per_minute", "max_tokens_per_day", "max_concurrent_sessions"):
+        for key in (
+            "requests_per_minute",
+            "max_tokens_per_day",
+            "max_concurrent_sessions",
+            "max_seats",
+        ):
             values = [TIER_DEFAULTS[t][key] for t in order]
             assert values == sorted(values), f"{key} not monotonic: {values}"
 

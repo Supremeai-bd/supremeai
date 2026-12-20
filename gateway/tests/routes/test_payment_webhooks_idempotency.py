@@ -91,7 +91,16 @@ def _stripe_payment_intent_event(
                 "id": intent_id,
                 "amount_received": amount_cents,
                 "currency": "usd",  # বাংলা: verified provider currency, USD wallet contract।
-                "metadata": {"user_id": user_id},
+                "metadata": {
+                    "user_id": user_id,
+                    # বাংলা (PR #2438 / security #2420): আসল checkout flow এখন intent
+                    # metadata-তে kind ও expected_amount_cents বসায় (billing_api.py-র
+                    # create-checkout অংশ) — webhook সেই দুটোই যাচাই করে যাতে tampered/
+                    # mismatched amount দিয়ে over-credit করা না যায়। মক ইভেন্টও
+                    # আসল ইভেন্টের মতোই সেই চুক্তি বহন করবে।
+                    "kind": "wallet_topup",
+                    "expected_amount_cents": str(amount_cents),
+                },
             }
         },
     }

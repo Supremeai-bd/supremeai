@@ -22,6 +22,9 @@ from typing import Any
 # ম্যাপ: job name → চালানোর কমান্ড (constant argv; কোনো বাইরের ডেটা argv-তে নয়)।
 # Shared scripts keep retry checks identical to the full battery/guards matrix job.
 _RETRY_COMMANDS: dict[str, list[list[str]]] = {
+    "PR Checks (Tier 1: syntax + guards + fast suite + readiness)": [
+        ["bash", "scripts/ci/run_pr_checks_retry.sh"],
+    ],
     "PR Tests (Tier 2 battery) (battery)": [
         ["bash", "scripts/ci/run_pr_battery_shard.sh"],
     ],

@@ -163,7 +163,15 @@ def test_stripe_webhook_adds_credit(mock_db_session):
                     "id": "pi_test_12345",
                     "amount_received": 1000,  # 1000 cents = $10.00
                     "currency": "usd",  # বাংলা: verified provider currency, USD wallet contract।
-                    "metadata": {"user_id": "default_user_session"},
+                    "metadata": {
+                        "user_id": "default_user_session",
+                        # বাংলা (PR #2438 / security #2420): আসল checkout flow intent
+                        # metadata-তে kind ও expected_amount_cents বসায় — webhook সেটাই
+                        # যাচাই করে (mismatched amount দিয়ে over-credit রোধ)। মক ইভেন্টও
+                        # আসল ইভেন্টের মতোই সেই চুক্তি বহন করবে।
+                        "kind": "wallet_topup",
+                        "expected_amount_cents": "1000",
+                    },
                 }
             },
         }
