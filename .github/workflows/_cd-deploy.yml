@@ -289,7 +289,7 @@ jobs:
   # =========================================================================
   render-mesh-parity:
     name: "Mesh parity gate — every Render service vs its path-expected SHA"
-    needs: [deploy-and-verify, deploy-render-services]
+    needs: [deploy-and-verify, deploy-render-services, blue-green-kv-switch]
     # Audit F3 (2026-11-25): the deploy matrix above is path-scoped — a commit
     # that changes only one service leaves every sibling on an older release
     # SHA (observed live: api at 98d8cd88 while core/worker/scraper/brain ran
