@@ -70,6 +70,24 @@ class EconomicOptimizer:
         except Exception as e:
             logger.error(f"❌ Failed to sync model_cost_per_1k from DB: {e}")
 
+    @staticmethod
+    def procedural_visual_decision() -> OptimizationDecision:
+        """Zero-cost code-to-image lane (idea ledger #7, row 1).
+
+        Tiny AI Brain নিজেই JSON SceneRecipe দেয় আর SVG/HTML-তে render হয় —
+        কোনো paid image API (DALL-E/Imagen/Midjourney) নয়, তাই spend $0.00।
+        Route choice-এর জন্য ``build_visual_route`` payload দেখুন।
+        """
+        return OptimizationDecision(
+            provider="procedural-visual",
+            model="tiny-director-rules",
+            estimated_cost=0.0,
+            reasoning=(
+                "Procedural code-to-image: Tiny AI Brain emits a JSON "
+                "SceneRecipe rendered as SVG/HTML — no paid image API ($0.00)"
+            ),
+        )
+
     async def optimize_route(
         self, prompt: str, task_type: str, budget_context: BudgetContext
     ) -> OptimizationDecision:

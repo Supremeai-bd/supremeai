@@ -44,6 +44,7 @@
       "core.api.v1.",
       "core.automation.",
       "core.brain.",
+      "core.brain.visual_gen.",
       "core.byoc.",
       "core.cache.",
       "core.circles.",
@@ -376,14 +377,14 @@
     ]
   },
   "graph": {
-    "modules": 2082,
-    "edges": 5582,
+    "modules": 2095,
+    "edges": 5613,
     "edge_kinds": {
-      "dispatch": 308,
+      "dispatch": 316,
       "dynamic": 58,
-      "import": 4390,
-      "shell": 24,
-      "string": 798,
+      "import": 4413,
+      "shell": 26,
+      "string": 796,
       "type_checking": 4
     }
   },
@@ -435,6 +436,7 @@
       "@skills/task-planner-scope-manager/SKILL.md",
       "@skills/universal-ai-web-bridge/SKILL.md",
       "@skills/verification-guardian/SKILL.md",
+      "@skills/visual-generation/SKILL.md",
       "browser.main",
       "core.main",
       "core.services.brain.main",
@@ -445,7 +447,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2065,
+    "reachable": 2078,
     "unreachable": 17,
     "reachable_pct": 99.2
   },
@@ -707,8 +709,8 @@
       "core.api.routes.studio_compat -> jwt",
       "core.api.routes.websocket_hitl -> jwt",
       "core.api.routes.websocket_voice -> jwt",
-      "core.config -> pydantic_settings",
-      "core.configuration.config_fields -> pydantic_settings",
+      "core.brain.visual_gen.render -> cairosvg",
+      "core.brain.visual_gen.render -> playwright.sync_api",
       "core.ecosystem.standalone_user -> sse_starlette.sse",
       "core.errors.error_remediation -> sentence_transformers",
       "core.examples.sample_buggy -> jwt",
@@ -728,9 +730,6 @@
       "core.messaging.nats_messaging -> nats.errors",
       "core.messaging.nats_messaging -> nats.js.errors",
       "core.models.ai_memory -> pgvector.sqlalchemy",
-      "core.observability.telemetry -> opentelemetry.exporter.otlp.proto.http.trace_exporter",
-      "core.observability.telemetry -> opentelemetry.sdk.trace",
-      "core.observability.telemetry -> opentelemetry.sdk.trace.export",
       "core.scripts.import_knowledge_base -> psycopg2",
       "core.scripts.migrate_files_to_db -> psycopg2",
       "core.search -> duckduckgo_search",
@@ -771,9 +770,11 @@
       "scripts.eval.vector_store_spike -> sqlite_vec",
       "scripts.ops.master_health_check -> psycopg2"
     ],
-    "unverified_count": 86,
+    "unverified_count": 83,
     "unverified_is_environment_dependent": true,
     "string_hints": [
+      "core.brain.visual_gen.director -> core.brain.visual_gen.director.direct",
+      "core.brain.visual_gen.director -> core.brain.visual_gen.render.render_html",
       "core.circles.centers.browser_center -> browser.session.close",
       "core.circles.centers.browser_center -> browser.session.create",
       "core.circles.centers.browser_center -> browser.sessions.snapshot",
@@ -787,7 +788,7 @@
       "scripts.ci.architecture_gap_guardian -> core.tests.test_x",
       "scripts.ci.contract_fuzz_guard -> gateway.openapi.yaml"
     ],
-    "string_hint_count": 12,
+    "string_hint_count": 14,
     "unresolved_services": []
   },
   "reachable_but_unattributed": [
