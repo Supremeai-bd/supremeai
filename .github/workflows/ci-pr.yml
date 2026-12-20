@@ -64,7 +64,7 @@ jobs:
         with:
           pr-number: ${{ github.event.pull_request.number }}
       - name: Fast fatal error & syntax lint
-        run: ruff check core/ gateway/ scripts/ci/ --select E9,F63,F7,F82 --exclude core/tests/
+        run: ruff check apps/core/ apps/gateway/ scripts/ci/ --select E9,F63,F7,F82 --exclude apps/core/tests/
       - name: Validate GitHub workflow semantics
         run: python scripts/ci/workflow_validity_guard.py --check
       - name: New-code budget (bloat stopped at the door)
@@ -163,7 +163,7 @@ jobs:
       - name: Install syntax tools only
         run: python -m pip install 'ruff==0.14.14' 'PyYAML==6.0.3'
       - name: Fast fatal error & syntax lint
-        run: ruff check core/ gateway/ scripts/ci/ --select E9,F63,F7,F82 --exclude core/tests/
+        run: ruff check apps/core/ apps/gateway/ scripts/ci/ --select E9,F63,F7,F82 --exclude apps/core/tests/
       - name: Runner probe exception and exec checks
         run: ruff check --isolated --select BLE001,S110,S102 scripts/ci/check_opportunistic_audit.py scripts/ci/resolve_execution_tier.py
       - name: Compile-check every deploy-critical Python path
