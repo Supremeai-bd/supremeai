@@ -4,8 +4,8 @@
 বাংলা (অডিট ২০২৬-১২-০৯, P1-৫): এই রেপোতে একই ফাইল **তিন নামে** আমদানি হয় —
 `core.X` (৪,৬৪৪ বার), `X` (৫৫১ বার, `core/` sys.path-এ থাকলে), আর `backend.X`
 (কিছু পুরনো স্ক্রিপ্টে)। `core/api/__init__.py`-এর `_TwinNamespaceFinder` শুধু
-**প্যাকেজের** (`core.api` ↔ `api`) twin বানায় — প্যাকেজের *ভিতরের মডিউল*
-(`core.database.supabase_client` ↔ `database.supabase_client`) twin হয় না।
+**প্যাকেজের** (`apps.core.api` ↔ `api`) twin বানায় — প্যাকেজের *ভিতরের মডিউল*
+(`apps.core.database.supabase_client` ↔ `database.supabase_client`) twin হয় না।
 ফলে `database.*` নামে করা import যদি `core/` sys.path-এ না-থাকে, তাহলে
 `ModuleNotFoundError` — আর যেহেতু ১৮৭টি try-ব্লক সেটি `except Exception`-এ
 গিলে ফেলে (জলাতঙ্ক), ফল হয় **নীরব** উপসর্গ: সুপাবেজ অডিট-লগ বিচ্ছিন্ন,

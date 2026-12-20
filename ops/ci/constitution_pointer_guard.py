@@ -68,7 +68,7 @@ DEAD_CONSTITUTION_PATHS: tuple[tuple[str, str, str], ...] = (
 #                   growth ratchet: new files may never join this class
 ALLOWLIST: dict[str, tuple[str, str]] = {
     # -- enforcement: the registry source itself ----------------------------
-    "scripts/ci/constitution_pointer_guard.py": (
+    "ops/ci/constitution_pointer_guard.py": (
         "enforcement",
         "defines DEAD_CONSTITUTION_PATHS + ALLOWLIST; citations are pattern definitions",
     ),
@@ -83,7 +83,7 @@ ALLOWLIST: dict[str, tuple[str, str]] = {
     # debt ledger (10 knownExcluded), and the tests pin that contract. Their
     # citations are pattern/contract definitions, not drift — same class as
     # this guard's own registry source.
-    "scripts/ci/docs_link_integrity_guard.py": (
+    "ops/ci/docs_link_integrity_guard.py": (
         "enforcement",
         "R42 gate (#2031): EXCLUDED_TARGET_SUBSTR routes AGENT_RULES.md ghost citations to THIS guard's debt class (#1642->#1708); the citation is the interop routing definition, not drift",
     ),
@@ -91,7 +91,7 @@ ALLOWLIST: dict[str, tuple[str, str]] = {
         "enforcement",
         "R42 gate wiring (#2031, section 15): comment documents that AGENT_RULES.md ghost citations are excluded debt owned by THIS guard (#1642->#1708)",
     ),
-    "scripts/ci/docs_link_integrity_baseline.json": (
+    "ops/ci/docs_link_integrity_baseline.json": (
         "enforcement",
         "R42 baseline (#2031): knownExcluded is the machine-readable ledger of the 10 AGENT_RULES.md ghost entries this guard owns (#1642->#1708)",
     ),
@@ -100,19 +100,19 @@ ALLOWLIST: dict[str, tuple[str, str]] = {
         "R42 gate tests (#2031): fixture + knownExcluded==10 assertion pin the ghost-debt routing contract",
     ),
     # -- historical: the deletion is documented here BY DESIGN --------------
-    "core/runner/agent_runner.py": (
+    "apps/core/runner/agent_runner.py": (
         "historical",
         "step_rules comment records the #1526 re-point (#1642)",
     ),
-    "scripts/agents/skill_bundle.py": (
+    "ops/agents/skill_bundle.py": (
         "historical",
         "seed comment records the #1526 re-point (#1642)",
     ),
-    "scripts/ci/boundary_sanitization_guard.py": (
+    "ops/ci/boundary_sanitization_guard.py": (
         "historical",
         "anti-revert note explains why the root file is not approved (#1642)",
     ),
-    "scripts/ci/hourly_satellite_batcher.py": (
+    "ops/ci/hourly_satellite_batcher.py": (
         "historical",
         "quarantine pin asserts the deleted file stays unrouted (#1642)",
     ),
@@ -120,7 +120,7 @@ ALLOWLIST: dict[str, tuple[str, str]] = {
         "historical",
         "one line records 'the former AGENT_RULES.md was deleted by #1526'",
     ),
-    "scripts/agents/instruction_builder.py": (
+    "ops/agents/instruction_builder.py": (
         "historical",
         "documents the drift discovery that motivated the SSOT consolidation",
     ),

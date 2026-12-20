@@ -27,7 +27,7 @@ DEFAULTS: dict[str, Any] = {
     },
     "exempt_prefixes": ["src/evals/", "evals/", "tests/fixtures/", "tests/data/"],
     "test_markers": ["tests/", "/tests/", "/test_", ".test.", ".spec.", "conftest.py"],
-    "ci_prefixes": ["scripts/ci/", ".github/"],
+    "ci_prefixes": ["ops/ci/", ".github/"],
 }
 
 

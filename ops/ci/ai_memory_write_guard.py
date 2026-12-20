@@ -51,9 +51,9 @@ STAGING_TABLE: Final = "ai_decision_candidates"
 #: content-লেভেল static স্ক্যান নিশ্চিত করে)।
 RUNTIME_SANCTIONED_WRITERS: Final = frozenset(
     {
-        "scripts/ci/verify_decision_records.py",
-        "scripts/ci/promote_decision_record.py",
-        "scripts/ci/ingest_pr_knowledge.py",
+        "ops/ci/verify_decision_records.py",
+        "ops/ci/promote_decision_record.py",
+        "ops/ci/ingest_pr_knowledge.py",
     }
 )
 
@@ -61,8 +61,8 @@ RUNTIME_SANCTIONED_WRITERS: Final = frozenset(
 #: লেখকের সোর্সে বৈধ; এর বাইরে কোনো ফাইলে এই জুটি থাকলে `--check` exit 2।
 CONTENT_SANCTIONED_WRITERS: Final = frozenset(
     {
-        "scripts/ci/verify_decision_records.py",
-        "scripts/ci/promote_decision_record.py",
+        "ops/ci/verify_decision_records.py",
+        "ops/ci/promote_decision_record.py",
     }
 )
 
@@ -70,8 +70,8 @@ CONTENT_SANCTIONED_WRITERS: Final = frozenset(
 #: shared REST choke-point — এরা প্রকৃত লেখক নয়, শুধু বাহক)।
 _RUNTIME_PASSTHROUGH: Final = frozenset(
     {
-        "scripts/ci/ai_memory_write_guard.py",
-        "scripts/ci/supabase_rest.py",
+        "ops/ci/ai_memory_write_guard.py",
+        "ops/ci/supabase_rest.py",
     }
 )
 
@@ -205,7 +205,7 @@ def run_selftest() -> bool:
     for writer in CONTENT_SANCTIONED_WRITERS:
         assert_ai_memory_write_allowed(str(REPO_ROOT / writer))
     # R2: thin delegator runtime-এ allow
-    assert_ai_memory_write_allowed(str(REPO_ROOT / "scripts/ci/ingest_pr_knowledge.py"))
+    assert_ai_memory_write_allowed(str(REPO_ROOT / "ops/ci/ingest_pr_knowledge.py"))
     # R3: অজানা লেখক deny
     for bad in ("core/rogue.py", "gateway/evil.ts", "scripts/other_tool.py"):
         try:
@@ -228,7 +228,7 @@ def run_selftest() -> bool:
     # S1: tmp-tree স্ক্যান — planted violation ধরা হয়, clean read ও allowlisted লেখক নয়
     with tempfile.TemporaryDirectory() as tmp:
         tmp_root = Path(tmp)
-        scripts_dir = tmp_root / "scripts" / "ci"
+        scripts_dir = tmp_root / "ops" / "ci"
         scripts_dir.mkdir(parents=True)
         (scripts_dir / "verify_decision_records.py").write_text(
             f'ok = _rest_upsert(url, key, "{AI_MEMORY_TABLE}", row, on_conflict="id")\n', encoding="utf-8"

@@ -24,7 +24,7 @@ AGENTS_PATH = REPO_ROOT / "AGENTS.md"
 # বাংলা মন্তব্য (#377 অডিট রুট-ফিক্স): `core/AGENTS.md` ও `vscode/AGENTS.md`-এ ৪৯.৫ KB করে
 # পূর্ণ কপি রাখলে ~৯৮ KB (~২৫,০০০ টোকেন) কনটেক্সট অপচয় হতো এবং রুট AGENTS.md-এ CRLF ড্রিফট ছিল।
 # এখন রুট `AGENTS.md` ক্যানোনিকাল LF-এ জেনারেট হয় এবং সাবডিরেক্টরি দুটিতে সংক্ষিপ্ত SSOT পয়েন্টার থাকে।
-POINTER_PATHS = [REPO_ROOT / "core" / "AGENTS.md", REPO_ROOT / "vscode" / "AGENTS.md"]
+POINTER_PATHS = [REPO_ROOT / "apps" / "core" / "AGENTS.md", REPO_ROOT / "vscode" / "AGENTS.md"]
 
 HEADER = "<!-- GENERATED FILE — DO NOT EDIT BY HAND -->\n<!-- Source of truth: .github/constitution/rules.yml · Generator: scripts/ci/generate_agents_md.py -->\n<!-- CI drift check: unified-pipeline.yml → “AGENTS.md must match the constitution SSOT”. To change rules, edit rules.yml. -->\n"
 

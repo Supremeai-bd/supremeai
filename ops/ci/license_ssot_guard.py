@@ -429,7 +429,7 @@ def self_test() -> bool:
         assert ("PACKAGE_LICENSE_MISSING", "vscode/package.json") in by_key, by_key  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         assert ("LICENSE_FILE_ABSENT", "vscode") in by_key, by_key  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         assert ("LICENSE_FILE_ABSENT", "core") in by_key, by_key  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
-        assert ("MODEL_CONTRADICTION", "gateway/LICENSE") in by_key, by_key  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert ("MODEL_CONTRADICTION", "apps/gateway/LICENSE") in by_key, by_key  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         assert ("PACKAGE_LICENSE_MISSING", "package.json") in by_key, by_key  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         assert not any(f["code"] == "MAPPING_DRIFT" for f in findings), findings  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         assert any("absent on disk" in n for n in notes), notes  # browser/infra honest skips  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
@@ -462,7 +462,7 @@ def self_test() -> bool:
     # 6. Live wiring: roster + pre-push carry the guard (SSOT-extraction style).
     roster = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
     if roster.is_file():
-        assert "scripts/ci/license_ssot_guard.py" in roster.read_text(encoding="utf-8"), (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
+        assert "ops/ci/license_ssot_guard.py" in roster.read_text(encoding="utf-8"), (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             "guard missing from run_all_guards roster"
         )
     hook = REPO_ROOT / ".githooks" / "pre-push"

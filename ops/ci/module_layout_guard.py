@@ -152,7 +152,7 @@ def flat_importer_counts(files: Iterable[Path], flat: Iterable[str], root: Path 
     """বাংলা: প্রতিটি ফ্ল্যাট stem কতগুলো production ফাইল আমদানি করে।
 
     এখানেই প্রথম চেষ্টাটা ভুল ছিল (শিক্ষণীয়): আমদানি মূলত **ডটেড** —
-    ``from core.agent_registry import …``। শুধু শেষ-সেগমেন্ট দেখলে প্রতিটি ফ্ল্যাট
+    ``from apps.core.agent_registry import …``। শুধু শেষ-সেগমেন্ট দেখলে প্রতিটি ফ্ল্যাট
     ফাইল "কেউ import করে না" দেখাত, অর্থাৎ মানচিত্রই মিথ্যা হতো। তাই পুরো নামের
     প্রতিটি সেগমেন্ট + ``ImportFrom``-এর নাম, দুটোই গণনায় নিই; নিজের ফাইল বাদ।
     """

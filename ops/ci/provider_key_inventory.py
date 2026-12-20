@@ -117,7 +117,7 @@ _CONFIG_ONLY_HINTS = re.compile(
 CHOKEPOINT_PREFIXES = (
     "infrastructure/edge-gateway/src/lib/providerVault.ts",
     "infrastructure/edge-gateway/src/lib/poolProvidersManifest.ts",
-    "core/llm/llm_gateway/",
+    "apps/core/llm/llm_gateway/",
 )
 
 EXCLUDED_DIR_MARKERS = (
@@ -260,7 +260,7 @@ def _self_test() -> int:
         assert by_path["core/reader.py"]["role"] == "read"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         assert by_path["core/sender.py"]["role"] == "send"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         assert "plain.py" not in by_path, "key-হীন ফাইল রিপোর্টে আসবে না"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
-        assert by_path["core/llm/llm_gateway/registry.py"]["chokepoint"] is True  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert by_path["apps/core/llm/llm_gateway/registry.py"]["chokepoint"] is True  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         assert inv["totals"]["pending_migration"] == 2, inv["totals"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         assert set(inv["pending_migration_paths"]) == {"core/reader.py", "core/sender.py"}  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         # providers attribute check

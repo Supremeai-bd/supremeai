@@ -19,7 +19,7 @@ CLASSIFICATION = CONFIG_DIR / "config_classification.py"
 
 def load_registry():
     # The metadata table lives in core/configuration/config_specs_data.py since the split, so
-    # config_classification.py does `from core.configuration.config_specs_data import ...`.
+    # config_classification.py does `from apps.core.configuration.config_specs_data import ...`.
     # Loading the file by path alone does not make `core` importable -- put the
     # repo root on sys.path first, or the load fails with
     # "ModuleNotFoundError: No module named 'core'".

@@ -222,7 +222,7 @@ def reference_count(rel_path: str, repo_root: Optional[Path] = None) -> int:
         return -1  # বাংলা: git ব্যর্থ = অজানা; 0 নয় (অজানাকে dead দাবি করা যাবে না)
     if res.returncode not in (0, 1):
         return -1
-    generated = {"scripts/ops/_INDEX.md"}
+    generated = {"ops/ops/_INDEX.md"}
     count = 0
     for line in (res.stdout or "").splitlines():
         file_part, _, _hits = line.partition(":")
@@ -287,11 +287,11 @@ if __name__ == "__main__":  # self-test:  python scripts/lib/auto_adaptive.py
     print(f"repo        : {lay.root}")
     print(f"scripts     : {len(script_inventory())} tracked .py")
     g, warns = grandfathered_by_history(
-        ["scripts/lib/auto_adaptive.py", "scripts/lib/auto_discovery.py"],
-        anchor_rel_path="scripts/ci/sprawl_guard.py",
+        ["ops/lib/auto_adaptive.py", "ops/lib/auto_discovery.py"],
+        anchor_rel_path="ops/ci/sprawl_guard.py",
     )
     print(f"grandfathered: {sorted(g)}")
     for w in warns:
         print(w)
-    print(f"refs(sprawl_guard) : {reference_count('scripts/ci/sprawl_guard.py')}")
+    print(f"refs(sprawl_guard) : {reference_count('ops/ci/sprawl_guard.py')}")
     print(f"env sample         : SUPREMEAI_REPO_ROOT={env_str('SUPREMEAI_REPO_ROOT') or '—'}")

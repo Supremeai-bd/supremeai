@@ -523,7 +523,7 @@ def self_test() -> int:
             {
                 "id": "core_router",
                 "label": "ModelRouter",
-                "source_file": "core/brain/model_router.py",
+                "source_file": "apps/core/brain/model_router.py",
                 "source_location": "L10",
                 "_callable": True,
             },
@@ -573,7 +573,7 @@ def self_test() -> int:
     # বাংলা মন্তব্য: self-test fixture-এ caller-এর বাস্তব tests/ কখনো স্ক্যান নয়।
     with TemporaryDirectory(prefix="graph-self-test-") as directory:
         fixture_root = Path(directory)
-        blast = analyze_blast_radius(dummy_graph, ["core/brain/model_router.py"], root=fixture_root)
+        blast = analyze_blast_radius(dummy_graph, ["apps/core/brain/model_router.py"], root=fixture_root)
         assert blast["direct_dependent_count"] == 1  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         assert "gateway/routes/chat.py" in blast["direct_dependents"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         assert "tests/test_model_router.py" in blast["impacted_tests"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)

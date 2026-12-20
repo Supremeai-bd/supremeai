@@ -224,7 +224,7 @@ def build_atlas_report() -> dict[str, Any]:
     # Check planner vs service_registry alignment
     try:
         sys.path.insert(0, str(REPO_ROOT))
-        from scripts.ci.plan_render_deploys import SERVICE_RULES
+        from ops.ci.plan_render_deploys import SERVICE_RULES
 
         for planner_svc, (env_id, key_env, _prefixes, *_) in SERVICE_RULES.items():
             if planner_svc not in services_map:

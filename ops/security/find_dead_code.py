@@ -49,7 +49,7 @@ EXCLUDE_PATTERNS = [
 def _load_collect_provenance():
     """Shared provenance impl loader (#2120) — no sys.path mutation."""
     try:
-        from scripts.ci.inventory_provenance import collect_provenance
+        from ops.ci.inventory_provenance import collect_provenance
         return collect_provenance
     except ModuleNotFoundError:
         import importlib.util as _ilu

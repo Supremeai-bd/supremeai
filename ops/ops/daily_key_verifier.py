@@ -27,9 +27,9 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__fi
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
-# বাংলা মন্তব্য: ক্যানোনিকাল core.database.supabase_client থেকে get_db ইমপোর্ট — ফেইল-সেফ ফলব্যাকসহ
+# বাংলা মন্তব্য: ক্যানোনিকাল apps.core.database.supabase_client থেকে get_db ইমপোর্ট — ফেইল-সেফ ফলব্যাকসহ
 try:
-    from core.database.supabase_client import get_db
+    from apps.core.database.supabase_client import get_db
     _db_import_error = None
 except Exception as exc:  # বাংলা মন্তব্য: error-এর কেবল ধরন; secret বা URL লগ নয়।
     get_db = None
@@ -134,7 +134,7 @@ async def sweep() -> bool:
         provider = row["provider"]
         raw = ""
         try:
-            from core.security.secure_credential_store import RotatingFernet
+            from apps.core.security.secure_credential_store import RotatingFernet
             enc = os.getenv("ENCRYPTION_KEYS") or os.getenv("SUPREMEAI_CREDENTIAL_ENC_KEY") or os.getenv("ENCRYPTION_KEY") or ""
             keys = [key.strip() for key in enc.split(",") if key.strip()]
             if keys:

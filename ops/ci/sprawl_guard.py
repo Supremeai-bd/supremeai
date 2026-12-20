@@ -45,16 +45,16 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 #      — guard-এর জন্মের আগের ফাইল, বা যেখানে-সবাই referenced, দুটোই বৈধ।
 # ফলে তালিকা আর কখনো হাতে আপডেট করতে হবে না — rename হলে ধরা পড়ে না,
 # আর মৃত নতুন অনাথ স্ক্রিপ্ট (০ reference) ধরা পড়ে।
-GUARD_ANCHOR = "scripts/ci/sprawl_guard.py"  # বাংলা: নিজের জন্মতারিখই grandfather-মেয়াদ
+GUARD_ANCHOR = "ops/ci/sprawl_guard.py"  # বাংলা: নিজের জন্মতারিখই grandfather-মেয়াদ
 
 # বাংলা মন্তব্য: shallow clone-এ base-tree/history অজানা হলে শুধু এই বর্তমান
 # গৃহীত সেট-ই fail-open হয় (লাউড ::warning:: সহ) — অন্য সব নতুন নাম fail-closed।
 FALLBACK_LEGACY_ROOT_SCRIPTS: Set[str] = {
-    "scripts/__init__.py",
-    "scripts/pre_push_hook.py",
-    "scripts/pre_push_shared.sh",
-    "scripts/setup_git_hooks.py",
-    "scripts/validate_schemas.py",
+    "ops/__init__.py",
+    "ops/pre_push_hook.py",
+    "ops/pre_push_shared.sh",
+    "ops/setup_git_hooks.py",
+    "ops/validate_schemas.py",
 }
 
 APPROVED_DOMAINS: Set[str] = {
@@ -81,7 +81,7 @@ def is_root_sprawl_path(filepath: str) -> bool:
     """
     বাংলা মন্তব্য: ফাইলটি কি scripts/ এর সরাসরি রুটে অবস্থিত?
     e.g. 'scripts/new_script.py' -> True
-         'scripts/ci/sprawl_guard.py' -> False
+         'ops/ci/sprawl_guard.py' -> False
     """
     clean = filepath.replace("\\", "/").strip().removeprefix("./")
     parts = clean.split("/")
@@ -276,7 +276,7 @@ def main() -> int:
             print(f"  ❌ {off}")
         print("\n💡 সমাধান (Remediation Rule):")
         print("  ১. 'scripts/' রুটে সরাসরি কোনো নতুন .py, .sh বা স্ক্রিপ্ট ফাইল রাখা নিষিদ্ধ।")
-        print("  ২. ফাইলটি ডোমেন সাব-ডিরেক্টরি (যেমন: 'scripts/supremeai_toolkit/' বা 'scripts/ci/')-তে স্থানান্তর করুন।")
+        print("  ২. ফাইলটি ডোমেন সাব-ডিরেক্টরি (যেমন: 'ops/supremeai_toolkit/' বা 'ops/ci/')-তে স্থানান্তর করুন।")
         print("  ৩. পুনঃপরীক্ষা করুন: 'python scripts/ci/sprawl_guard.py'")
         return 1
 

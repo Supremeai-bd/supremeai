@@ -76,7 +76,7 @@ _NOT_A_PACKAGE = {"conftest", "setup", "main"}
 #: বাদ যায় না, 3.11-এও third-party হিসেবে ধরা পড়ে।
 #: `imp`→`importlib`, `distutils`→`packaging`, `cgi/cgitb`→`email`, `pipes`→`subprocess`,
 #: `telnetlib`→`telnetlib3`, `aifc`/`sunau`/… (PEP 594)।
-EXAMPLES_ROOT = "core/examples/sample_buggy.py"
+EXAMPLES_ROOT = "apps/core/examples/sample_buggy.py"
 REMOVED_IN_312 = {
     "aifc", "asynchat", "asyncore", "audioop", "cgi", "cgitb", "chunk", "crypt", "distutils",
     "imghdr", "imp", "lib2to3", "mailcap", "msilib", "nis", "nntplib", "ossaudiodev", "pipes",

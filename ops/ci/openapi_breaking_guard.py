@@ -408,7 +408,7 @@ def self_test() -> bool:
     roster = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
     if roster.is_file():
         text = roster.read_text(encoding="utf-8")
-        assert "scripts/ci/openapi_breaking_guard.py" in text, "guard missing from roster"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert "ops/ci/openapi_breaking_guard.py" in text, "guard missing from roster"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     hook = REPO_ROOT / ".githooks" / "pre-push"
     if hook.is_file():
         htext = hook.read_text(encoding="utf-8")

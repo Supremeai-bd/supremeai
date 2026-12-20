@@ -23,8 +23,8 @@ REGISTRY = Path(__file__).resolve().parents[2] / "config" / "service_registry.ya
 TOPOLOGY_FILES = {
     "render.yaml",
     "config/service_registry.yaml",
-    "core/config/service_topology.yaml",
-    "scripts/ci/plan_render_deploys.py",
+    "apps/core/config/service_topology.yaml",
+    "ops/ci/plan_render_deploys.py",
 }
 
 

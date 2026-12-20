@@ -3,8 +3,8 @@
 
 বাংলা: কোনো এজেন্ট টপ-লেভেলে ভারী লাইব্রেরি ইম্পোর্ট করলে Render free-tier
 cold-start সময় নীরবে বেড়ে যায় — কোনো টেস্ট ফেল হয় না, শুধু প্রোডাকশন ধীর হয়।
-এই গেট নির্দিষ্ট টার্গেট মডিউল (`gateway.main`, `core.main`,
-`gateway.service.app`) প্রতি ট্রায়ালে **পরিষ্কার ইন্টারপ্রিটারে** ইম্পোর্ট করে
+এই গেট নির্দিষ্ট টার্গেট মডিউল (`apps.gateway.main`, `apps.core.main`,
+`apps.gateway.service.app`) প্রতি ট্রায়ালে **পরিষ্কার ইন্টারপ্রিটারে** ইম্পোর্ট করে
 CPU-time (process_time — শেয়ার্ড রানারের load থেকে মুক্ত) মাপে, median নেয়
 (default ৩ ট্রায়াল) এবং `config/ci/import-time-baseline.json`-এর ceiling-এর
 সাথে মিলিয়ে দেখে।
@@ -40,7 +40,7 @@ DEFAULT_BASELINE = _REPO_ROOT / "config" / "ci" / "import-time-baseline.json"
 # বাংলা: ceiling = median × এই margin — `--update-baseline` বেসলাইন লেখার একমাত্র সূত্র।
 UPDATE_MARGIN = 2.5
 # বাংলা: bootstrap টার্গেট — বেসলাইন অনুপস্থিত থাকলে `--update-baseline` এই তালিকা থেকে শুরু করে।
-DEFAULT_TARGETS = ["core.main", "gateway.main", "gateway.service.app"]
+DEFAULT_TARGETS = ["apps.core.main", "apps.gateway.main", "apps.gateway.service.app"]
 # বাংলা: প্রতি ট্রায়ালের হার্ড টাইমআউট (সেকেন্ড) — hang = fail-closed।
 TRIAL_TIMEOUT_S = 120
 
