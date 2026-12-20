@@ -135,3 +135,77 @@ def test_committed_outputs_match_rebuilt_seed(tmp_path) -> None:
     committed_manifest = json.loads((DISTILL_DIR / "split_manifest.json").read_text(encoding="utf-8"))
     rebuilt_manifest = json.loads((tmp_path / "split_manifest.json").read_text(encoding="utf-8"))
     assert committed_manifest == rebuilt_manifest
+
+
+# ---------------------------------------------------------------------------
+# train_lora.py — dry-run, review gate, integrity (all stdlib, no torch)
+# ---------------------------------------------------------------------------
+
+
+def test_train_dry_run_passes_and_stays_stdlib() -> None:
+    import train_lora
+
+    plan = train_lora.dry_run(
+        DISTILL_DIR / "problem_solving_sft.jsonl",
+        DISTILL_DIR / "split_manifest.json",
+        DISTILL_DIR / "review_report.json",
+        train_lora.DEFAULT_MODEL,
+    )
+    assert plan["mode"] == "dry-run"
+    assert plan["data"]["samples"] >= btd.MIN_TRACES
+    assert plan["data"]["traces"] == plan["data"]["samples"]
+    assert plan["heavy_imports_loaded"] == []
+    # The committed dataset is pending review, so the dry-run must report the
+    # gate as blocked while still exiting successfully (it is a plan, not a run).
+    assert plan["review_gate"].startswith("BLOCKED")
+    assert "torch" not in sys.modules and "transformers" not in sys.modules
+
+
+def test_review_gate_blocks_pending_and_allows_approved(tmp_path) -> None:
+    import train_lora
+
+    pending = tmp_path / "pending.json"
+    pending.write_text(json.dumps({"review_status": "pending_owner_review"}), encoding="utf-8")
+    with pytest.raises(train_lora.TrainingGateError, match="approve"):
+        train_lora.check_review_gate(pending)
+    approved = tmp_path / "approved.json"
+    approved.write_text(json.dumps({"review_status": "approved"}), encoding="utf-8")
+    assert train_lora.check_review_gate(approved) == "approved"
+
+
+def test_train_run_refuses_while_review_pending() -> None:
+    import train_lora
+
+    exit_code = train_lora.main(["--run"])
+    assert exit_code == 2
+    assert "torch" not in sys.modules
+
+
+def test_dataset_integrity_detects_split_tamper(tmp_path) -> None:
+    import train_lora
+
+    committed = [
+        json.loads(line)
+        for line in (DISTILL_DIR / "problem_solving_sft.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    tampered = [dict(sample) for sample in committed]
+    # Flip one sample to a split its trace does not belong to.
+    victim = next(s for s in tampered if s["split"] == "train")
+    victim["split"] = "test"
+    bad_dataset = tmp_path / "tampered.jsonl"
+    bad_dataset.write_text(
+        "".join(json.dumps(s, ensure_ascii=False) + "\n" for s in tampered), encoding="utf-8"
+    )
+    with pytest.raises(train_lora.TrainingGateError, match="!= manifest"):
+        train_lora.check_dataset_integrity(bad_dataset, DISTILL_DIR / "split_manifest.json")
+
+
+def test_train_main_dry_run_exits_zero(capsys) -> None:
+    import train_lora
+
+    exit_code = train_lora.main([])
+    assert exit_code == 0
+    out = capsys.readouterr().out
+    assert "dry-run OK" in out
+    assert "review_gate" in out

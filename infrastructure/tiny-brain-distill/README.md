@@ -17,7 +17,28 @@ python infrastructure/tiny-brain-distill/build_trace_dataset.py
 
 # 3) Tests
 python -m pytest infrastructure/tiny-brain-distill/tests/ -q
+
+# 4) Training entry (dry-run is stdlib-only; --run is review-gated)
+python infrastructure/tiny-brain-distill/train_lora.py            # plan + gate status
+python infrastructure/tiny-brain-distill/train_lora.py --run      # refuses until review_status=approved
 ```
+
+## LoRA/SFT run (Colab/Kaggle free GPU — after owner review)
+
+`train_lora.py --run` **refuses to start** while `review_report.json` says
+`pending_owner_review` (exit 2). Once the owner flips it to `approved`:
+
+```bash
+pip install torch transformers peft trl accelerate datasets
+python train_lora.py --run --model Qwen/Qwen2.5-0.5B-Instruct --out ./adapter_out
+# -> adapter_out/ (LoRA adapter) + adapter_out/training_report.json
+```
+
+- Defaults: LoRA r=8/α=16, 3 epochs, lr 2e-4, seq len 1024 — edit the constants
+  in `train_lora.py` for experiments.
+- `training_report.json` carries **training metrics only** (train/val loss). It
+  makes no planner-behaviour claim: any behaviour claim must pass the
+  held-out/golden-suite gate separately (ladder rule).
 
 ## Files
 
