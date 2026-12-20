@@ -11,10 +11,12 @@ CI-safe by construction (g50b):
   exercised by re-running the file under ``runpy.run_module`` with a controlled
   ``sys.argv`` (and a blocked ``httpx`` entry for the ImportError arm).
 
-Two owner-code quirks are handled honestly (documented, never patched):
-- the citation cache freshness check uses ``timedelta.hours`` (the 0-23
-  component), so the stale-cache arm never fires naturally; the test
-  simulates the clock at the module seam to exercise the intended path.
+Two former owner-code quirks were fixed in production and are now covered
+as fixed contracts (review-fix, PR #2416):
+- the citation cache freshness check previously used ``timedelta.hours``
+  (which does not exist) and now uses ``timedelta.total_seconds()``; the
+  stale-cache arm therefore fires naturally and the cache actually serves
+  hits (see the three ``verify_citation`` cache tests).
 - ``SmartContextManager._calculate_importance`` floors at 0.5, so the
   ``importance > 0.3`` archive guard's false arm never fires naturally; the
   test patches the method on the instance to exercise it.
@@ -413,21 +415,21 @@ async def test_verify_citation_success_and_cache_hit(monkeypatch):
 
 
 async def test_verify_citation_cache_hit_returns_cached(monkeypatch):
-    """Intended cache-hit semantics, exercised via a module-seam clock fake.
+    """Cache-hit semantics after the PR #2416 review-fix, via a module-seam clock fake.
 
-    Owner-code quirk (documented, never patched): the freshness check reads
-    ``timedelta.hours`` — an attribute that does not exist — so with the real
-    clock the cached path always raises AttributeError (see the crash test
-    below and the owner decision item in the PR triage). The clock fake makes
-    the subtraction yield an object carrying ``hours`` so the intended
-    "serve from cache" arm stays covered."""
+    The freshness check now reads ``total_seconds()`` on the subtraction
+    result (the old ``timedelta.hours`` read raised AttributeError on every
+    cache hit, so the cache never actually served). The clock fake makes the
+    subtraction yield an object carrying ``total_seconds`` so the "serve
+    from cache" arm stays covered deterministically."""
     _install_fake_aiohttp(monkeypatch, status=200)
     verifier = CitationVerifier()
     citation = await verifier.verify_citation("https://wikipedia.org/wiki/Q")
     assert citation.id == 1
 
     class _FakeDelta:
-        hours = 5  # < 24 → entry considered fresh
+        def total_seconds(self):
+            return 5 * 3600  # 5h < 24h → entry considered fresh
 
     class _FakeNow:
         def __sub__(self, other):
@@ -445,15 +447,20 @@ async def test_verify_citation_cache_hit_returns_cached(monkeypatch):
     assert again is citation  # served from cache, not re-verified
 
 
-async def test_verify_citation_cache_hit_crashes_on_real_clock(monkeypatch):
-    """Documents the CURRENT owner-code behavior: the cached-citation path
-    raises AttributeError because ``timedelta`` has no ``.hours`` attribute.
-    Flagged as an owner decision item (wire-first: not fixed here)."""
+async def test_verify_citation_cache_hit_with_real_clock_returns_cached(monkeypatch):
+    """PR #2416 review-fix regression: with the REAL clock a fresh cache entry is
+    served from cache instead of crashing with AttributeError.
+
+    Before the fix the freshness check read ``timedelta.hours`` — an
+    attribute that does not exist — so every real-clock cache hit raised
+    AttributeError and the cache never actually worked."""
     _install_fake_aiohttp(monkeypatch, status=200)
     verifier = CitationVerifier()
-    await verifier.verify_citation("https://wikipedia.org/wiki/Q")
-    with pytest.raises(AttributeError, match="has no attribute 'hours'"):
-        await verifier.verify_citation("https://wikipedia.org/wiki/Q")
+    first = await verifier.verify_citation("https://wikipedia.org/wiki/Q")
+    # বাংলা: real clock — আর কোনো মক নয়; fresh entry (< 24h) অবশ্যই cache-hit
+    # হবে এবং AttributeError ছাড়া একই object ফেরাবে।
+    again = await verifier.verify_citation("https://wikipedia.org/wiki/Q")
+    assert again is first  # served from cache on the real clock
 
 
 async def test_verify_citation_invalid_status(monkeypatch):
@@ -516,10 +523,9 @@ def test_get_verification_stats_empty_and_populated():
 
 
 async def test_verify_citation_stale_entry_reverifies(monkeypatch):
-    """The stale-cache arm never fires via the public API because
-    ``timedelta.hours`` is the 0-23 component (owner-code quirk, documented —
-    not patched). Simulate the clock at the module seam to exercise the
-    intended re-verify path."""
+    """The stale-cache arm after the PR #2416 review-fix: an entry older than
+    24h (``total_seconds() >= 24 * 3600``) is re-verified instead of served.
+    Simulate the clock at the module seam so the staleness is deterministic."""
     _install_fake_aiohttp(monkeypatch, status=200)
     verifier = CitationVerifier()
     stale = await verifier.verify_citation("https://wikipedia.org/wiki/Q")
@@ -528,7 +534,8 @@ async def test_verify_citation_stale_entry_reverifies(monkeypatch):
     real_datetime = datetime
 
     class _FakeDelta:
-        hours = 30  # ≥24 → entry considered stale
+        def total_seconds(self):
+            return 30 * 3600  # 30h ≥ 24h → entry considered stale
 
     class _FakeNow:
         def __sub__(self, other):

@@ -262,7 +262,7 @@ def read_kv_value(account_id: str, namespace_id: str, token: str, key: str) -> s
         headers={"Authorization": f"Bearer {token}"},
     )
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             return resp.read().decode("utf-8").strip() or None
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
@@ -290,7 +290,7 @@ def write_kv_value(
         headers={"Authorization": f"Bearer {token}", "Content-Type": "text/plain"},
     )
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             print(f"KV PUT {key} (CF KV HTTP {resp.status})")
             return 200 <= resp.status < 300
     except Exception as exc:
@@ -310,7 +310,7 @@ def _find_active_deploy_for_sha(service_id: str, api_key: str, target_sha: str) 
         headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
     )
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             items = json.loads(resp.read().decode("utf-8") or "[]")
     except Exception:
         return None
@@ -352,7 +352,7 @@ def trigger_render_deploy(service_id: str, api_key: str, target_sha: str) -> str
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
+        with urllib.request.urlopen(req, timeout=20) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             payload = json.loads(resp.read().decode("utf-8") or "{}")
         record = payload.get("deploy", payload) if isinstance(payload, dict) else {}
         deploy_id = record.get("id") if isinstance(record, dict) else None
@@ -484,15 +484,15 @@ def run_rollout() -> int:
 
 def self_test() -> int:
     pairs = build_pairs()
-    assert len(pairs) == 3, f"Expected 3 Blue-Green pairs, got {len(pairs)}"
+    assert len(pairs) == 3, f"Expected 3 Blue-Green pairs, got {len(pairs)}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     slot_a = BackendSlot("slot-a", f"https://slot-a{RENDER_HOST_SUFFIX}", "/health", "ID_A", "KEY_A")
     slot_b = BackendSlot("slot-b", f"https://slot-b{RENDER_HOST_SUFFIX}", "/health", "ID_B", "KEY_B")
     sb, act = select_standby_and_active(None, slot_a, slot_b)
-    assert sb == slot_b and act == slot_a
+    assert sb == slot_b and act == slot_a  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     sb, act = select_standby_and_active(slot_a.url, slot_a, slot_b)
-    assert sb == slot_b and act == slot_a
+    assert sb == slot_b and act == slot_a  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     sb, act = select_standby_and_active(slot_b.url + "/", slot_a, slot_b)
-    assert sb == slot_a and act == slot_b
+    assert sb == slot_a and act == slot_b  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     try:
         select_standby_and_active(f"https://unknown{RENDER_HOST_SUFFIX}", slot_a, slot_b)
     except ValueError:
@@ -502,11 +502,11 @@ def self_test() -> int:
     payload = build_pending_rollout_payload(
         "ACTIVE_API_BACKEND", sb, act, "dep-123", "a" * 40, "srv-old", slot_b.url
     )
-    assert payload["standby_url"] == slot_a.url
-    assert payload["old_active_service_id"] == "srv-old"
-    assert payload["old_active_key_env"] == "KEY_B"
+    assert payload["standby_url"] == slot_a.url  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert payload["old_active_service_id"] == "srv-old"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert payload["old_active_key_env"] == "KEY_B"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     api_keys = {slot.api_key_env for _, a, b in pairs for slot in (a, b)}
-    assert len(api_keys) == 6, f"Expected 6 distinct Render API keys, got {len(api_keys)}"
+    assert len(api_keys) == 6, f"Expected 6 distinct Render API keys, got {len(api_keys)}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("blue_green_rollout self-test: PASS (3 pairs, 6 distinct workspaces, fire-and-forget)")
     return 0
 

@@ -1,6 +1,9 @@
 """Verified guest sessions are isolated; unauthenticated data is never shared."""
 from __future__ import annotations
 
+import shutil
+import uuid
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -14,15 +17,40 @@ from gateway.service.keygen import generate_key
 
 
 @pytest.fixture(autouse=True)
-def secure_config(monkeypatch, tmp_path):
+def secure_config(monkeypatch):
+    # বাংলা মন্তব্য (#2438-পরবর্তী চুক্তি): production-এ Gateway SQLite শুধু
+    # operator-provisioned durable path-এ চলে (user_store_security-র
+    # _assert_production_storage_path) এবং pytest-এর /tmp-নির্দেশিত পথ reject
+    # করে। এই ফিক্সচার production-সেমান্টিক্স (fail-closed auth/guest isolation)
+    # পরীক্ষা করে, তাই টেস্ট-DB-কেও ঠিক operator-এর মতোই provision করতে হবে —
+    # $HOME-এর নিচে per-test unique durable dir + explicit SUPREMEAI_DB_PATH।
+    durable_dir = Path.home() / ".supremeai-test-guest-dbs" / uuid.uuid4().hex
+    db_path = durable_dir / "gateway.db"
     monkeypatch.setenv("SUPREMEAI_MASTER_KEY", "fixture-signing-secret-do-not-use-in-production")
     monkeypatch.setenv("SUPREMEAI_API_KEY", "fixture-static-key")
     monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("SUPREMEAI_DB_PATH", str(db_path))
     monkeypatch.delenv("ENV", raising=False)
     monkeypatch.delenv("SUPREMEAI_TEST_GUEST_BYPASS", raising=False)
-    monkeypatch.setattr(storage, "_DB_PATH", str(tmp_path / "gateway.db"))
+    # বাংলা মন্তব্য (dual-tree): একই storage.py দুই নামে লোড হতে পারে —
+    # `gateway.service.storage` (এই টেস্টের import) এবং `service.storage`
+    # (app.py-র flat-import fallback chain)। app-এর রাউট-হ্যান্ডলাররা flat
+    # identity ব্যবহার করে, তাই _DB_PATH উভয় identity-তেই patch করতে হবে।
+    monkeypatch.setattr(storage, "_DB_PATH", str(db_path))
     monkeypatch.setattr(storage, "_USE_MEM_FALLBACK", False)
+    import sys as _sys
+
+    for _name, _mod in list(_sys.modules.items()):
+        if (
+            _name != storage.__name__
+            and _name.endswith(".storage")
+            and getattr(_mod, "__file__", None) == storage.__file__
+        ):
+            monkeypatch.setattr(_mod, "_DB_PATH", str(db_path))
+            monkeypatch.setattr(_mod, "_USE_MEM_FALLBACK", False)
     storage.init_db()
+    yield
+    shutil.rmtree(durable_dir, ignore_errors=True)
 
 
 def request(headers=None):

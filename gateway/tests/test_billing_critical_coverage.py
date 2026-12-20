@@ -136,11 +136,17 @@ class TestCheckoutRequestContract:
             )
 
     def test_missing_urls_rejected(self):
-        from pydantic import ValidationError
+        """#2438/#2420-র পরের চুক্তি: success_url/cancel_url optional —
+        server নিজেই redirect target বানায় (build_checkout_return_urls),
+        legacy client URL কখনো trust হয় না। তাই URL-হীন request-ও valid।"""
         from services.billing.billing_plans import CheckoutRequest
 
-        with pytest.raises(ValidationError):
-            CheckoutRequest(price_id="price_pro_monthly")
+        req = CheckoutRequest(price_id="price_pro_monthly")
+        # বাংলা: legacy fields থাকলে accept হয় কিন্তু অনুপস্থিত হলেও reject নয়;
+        # server-side builder-ই authoritative return URL তৈরি করে।
+        assert req.success_url == ""
+        assert req.cancel_url == ""
+        assert req.price_id == "price_pro_monthly"
 
     def test_user_id_accepted(self):
         from services.billing.billing_plans import CheckoutRequest

@@ -178,7 +178,11 @@ def test_generic_client_name_cap_and_signature_expiry_remain_enforced():
     token = keygen.generate_key(client_name='service-agent-' + 'a' * 80)
     assert len(keygen.verify_key(token)['client']) == 20
     full = keygen.generate_key(client_name=f'usr-{UID}', ttl_seconds=120)
-    assert len(keygen.verify_key(full)['client']) == 40
+    # বাংলা মন্তব্য (PR #2438 / security #2420): usr-* account-session key-এর জন্য
+    # verify_key এখন ডিফল্টে server-side session record চায় (managed keys)।
+    # এই টেস্ট ক্রিপ্টোগ্রাফিক চুক্তি (client-name cap + signature + expiry)
+    # যাচাই করে, তাই signature-only path — check_server_state=False।
+    assert len(keygen.verify_key(full, check_server_state=False)['client']) == 40
     with pytest.raises(HTTPException):
         auth_identity.resolve_user_id_from_token(full[:-1] + ('0' if full[-1] != '0' else '1'), True)
     with patch('gateway.service.keygen.time.time', return_value=time.time() + 600):
