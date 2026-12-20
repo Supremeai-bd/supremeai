@@ -216,7 +216,12 @@ class GoalContract(BaseModel):
     criteria_source: Literal["caller_supplied", "not_supplied"]
     context_items: list[GoalContextItem] = Field(default_factory=list, max_length=12)
     context_trust: Literal["untrusted_caller_input"] = "untrusted_caller_input"
-    uncertainty_status: Literal["not_assessed"] = "not_assessed"
+    # F3 (Refs #2534 → #2514 F3/G3 → #4): clarification state lives at the
+    # contract level (structural inputs only — never derived from prompt
+    # text) so route consumers can audit it without re-parsing the goal.
+    uncertainty_status: Literal["not_assessed", "needs_clarification", "clarified"] = (
+        "not_assessed"
+    )
 
 
 class RouteRequest(CapabilitySnapshotRequest):
@@ -458,6 +463,25 @@ def release():
         }
 
 
+def assess_uncertainty_status(req: RouteRequest) -> Literal[
+    "not_assessed", "needs_clarification", "clarified"
+]:
+    """Contract-level clarification state from structural inputs only.
+
+    F3 (Refs #2534 → #2514 F3/G3 → #4): never scans task/prompt text —
+    only the explicit ``clarification`` field and the caller-reported
+    attempt history. Mirrors the dynamic planner's structural rule
+    (partial attempt + no clarification → clarification needed), while
+    staying independent of the capability catalog: at contract level a
+    reported partial attempt is a fact regardless of live names.
+    """
+    if req.clarification and req.clarification.strip():
+        return "clarified"
+    if any(attempt.outcome == "partial" for attempt in req.previous_attempts):
+        return "needs_clarification"
+    return "not_assessed"
+
+
 @app.post("/v1/brain/route", response_model=RouteDecision)
 def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)):
     """Plan a task and surface tenant-scoped, verified experience as advisory input."""
@@ -496,6 +520,7 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
         acceptance_criteria=req.acceptance_criteria,
         criteria_source="caller_supplied" if req.acceptance_criteria else "not_supplied",
         context_items=req.goal_context,
+        uncertainty_status=assess_uncertainty_status(req),
     ).model_dump()
     learning_guidance: dict[str, Any] = {
         "status": "tenant_context_required",
