@@ -58,7 +58,7 @@ MIN_BY_CATEGORY: dict[str, int] = {
     "abstain": 8,
     "outcome": 8,
 }
-MIN_BY_KIND: dict[str, int] = {"route": 40, "dynamic_plan": 7, "outcome_eval": 8, "goal_contract": 8}
+MIN_BY_KIND: dict[str, int] = {"route": 40, "dynamic_plan": 12, "outcome_eval": 8, "goal_contract": 8}
 MIN_BY_LANGUAGE: dict[str, int] = {"bn": 6, "bn-Latn": 3, "en": 5}
 
 ROUTE_SCALAR_KEYS: frozenset[str] = frozenset(
@@ -92,6 +92,9 @@ PLAN_EXPECT_KEYS: frozenset[str] = frozenset(
         "step_count_lte",
         "step_capabilities_contains",
         "alternatives_contains",
+        "alternatives_order",
+        "alternatives_absent",
+        "alternatives_empty",
         "max_tool_calls_lte",
         "max_steps_lte",
     }
@@ -195,6 +198,27 @@ def _validate_plan_case(case: dict[str, Any], where: str) -> None:
     _require(not unknown_expect, f"{where}: unknown plan expectation keys: {unknown_expect}")
     status = expect.get("status")
     _require(status in PLAN_STATUSES, f"{where}: status must be one of {sorted(PLAN_STATUSES)}")
+    if "alternatives_order" in expect:
+        order = expect["alternatives_order"]
+        _require(
+            isinstance(order, list)
+            and len(order) <= 3
+            and all(isinstance(name, str) and name for name in order)
+            and len(order) == len(set(order)),
+            f"{where}: alternatives_order must be a unique list of at most 3 names",
+        )
+    if "alternatives_absent" in expect:
+        absent = expect["alternatives_absent"]
+        _require(
+            isinstance(absent, list)
+            and all(isinstance(name, str) and name for name in absent),
+            f"{where}: alternatives_absent must be a list of names",
+        )
+    if "alternatives_empty" in expect:
+        _require(
+            isinstance(expect["alternatives_empty"], bool),
+            f"{where}: alternatives_empty must be a boolean",
+        )
 
     category = case["category"]
     if category == "abstain":
@@ -385,6 +409,22 @@ def evaluate_plan_case(case: dict[str, Any]) -> list[str]:
     for name in expect.get("alternatives_contains", []):
         if name not in plan.alternatives:
             failures.append(f"alternative {name!r} missing from {plan.alternatives!r}")
+    # Alternative-ranking invariants are forced: no case may weaken the contract.
+    if len(plan.alternatives) > 3:
+        failures.append(f"alternatives exceed the cap of 3: {plan.alternatives!r}")
+    selected_names = {item.capability_name for item in plan.steps}
+    overlap = selected_names & set(plan.alternatives)
+    if overlap:
+        failures.append(f"selected steps must not appear as alternatives: {sorted(overlap)!r}")
+    if "alternatives_order" in expect and plan.alternatives != expect["alternatives_order"]:
+        failures.append(
+            f"alternatives_order: expected {expect['alternatives_order']!r}, got {plan.alternatives!r}"
+        )
+    for name in expect.get("alternatives_absent", []):
+        if name in plan.alternatives:
+            failures.append(f"alternatives_absent: {name!r} unexpectedly offered")
+    if expect.get("alternatives_empty") and plan.alternatives:
+        failures.append(f"alternatives_empty: got {plan.alternatives!r}")
     if "max_tool_calls_lte" in expect and plan.budget.get("max_tool_calls", 0) > expect["max_tool_calls_lte"]:
         failures.append(f"budget.max_tool_calls: {plan.budget.get('max_tool_calls')} > {expect['max_tool_calls_lte']}")
     if "max_steps_lte" in expect and plan.budget.get("max_steps", 0) > expect["max_steps_lte"]:
