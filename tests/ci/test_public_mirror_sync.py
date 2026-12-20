@@ -28,6 +28,7 @@ def _repos(tmp_path: Path) -> tuple[Path, Path]:
     for repo in (public, private):
         repo.mkdir()
         _git(repo, "init", "-q", "-b", "main")
+        _git(repo, "config", "core.autocrlf", "false")
     # W9: the mirror now keeps the public *contract + docs* surface, not a
     # byte-copy of the app. Fixtures live where real mirrored files live, so
     # these tests exercise the paths that actually ship.
@@ -62,7 +63,8 @@ def test_pull_requires_explicit_seed_then_mirrors_exactly(tmp_path, captured):
     assert pms.sync("pull", private, public, allow_seed=True, source_sha="abc") == "opened"
     mirror = private / pms.MIRROR_DIR
     assert (mirror / "packages" / "contracts" / "app.ts").read_text() == "export const a = 1;\n"
-    assert (mirror / "functions" / "run.sh").stat().st_mode & 0o111
+    if sys.platform != "win32":
+        assert (mirror / "functions" / "run.sh").stat().st_mode & 0o111
     assert captured[0]["branch"] == "mirror/public-to-private" and pms.SKIP_TAG in captured[0]["title"]
     assert pms.sync("pull", private, public) == "in-sync"
     assert pms.sync("push", private, public) == "in-sync"  # echo after merge is a no-op
@@ -200,14 +202,14 @@ def test_materialized_push_repairs_public_pointer_and_echo_is_noop(tmp_path, cap
 
 
 def test_main_job_hydrates_lfs_and_transport_fix_triggers_repair_push():
-    """বাংলা মন্তব্য: regression test বিদ্যমান unified job-এই hydration ও repair wiring pin করে।"""
+    """বাংলা মন্তব্য: regression test বিদ্যমান unified job-এই hydration ও diff-gated router wiring pin করে।"""
     workflow = MIRROR_WORKFLOW
     job = workflow.split("\n  public-mirror-sync:", 1)[1].split("\n  sync-cross-repo-patches:", 1)[0]
     assert "lfs: true" in job
-    assert "scripts/ops/public_mirror_sync.py$" in job
-    assert "tests/ci/test_public_mirror_sync.py$" in job
-    assert "^\\.github/workflows/unified-pipeline\\.yml$" in job
-    assert 'direction=push' in job
+    assert "scripts/ci/repo_sync_router.py" in job
+    assert "--repo-side private" in job
+    assert "--github-output" in job
+    assert "direction=pull" in job
 
 
 # --------------------------------------------------------------------------- #

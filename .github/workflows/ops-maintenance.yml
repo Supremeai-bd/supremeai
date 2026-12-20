@@ -149,7 +149,7 @@ on:
       # NOTE (2026-11-24): graph-health-sweep has NO dispatch toggle — this file is
       # already at the GitHub 25-input hard cap (test_workflow_validity_guard).
       # Manual trigger: run the whole nightly bundle via workflow_dispatch, or run
-      # locally: python scripts/ci/sync_graph_to_memory.py --audit
+      # locally: python ops/ci/sync_graph_to_memory.py --audit
       run_docs_garbage_sweep:
         description: 'Run docs garbage tree-sweep arm (#4176 — main-tree Zero-Garbage monitoring)'
         required: false
@@ -289,7 +289,7 @@ jobs:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
           ALLOW_LOCAL_CI: "true"
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: python scripts/ci/resolve_execution_tier.py
+        run: python ops/ci/resolve_execution_tier.py
 
   # =========================================================================
   # বাংলা: প্রতিটি nightly আর্ম-গোষ্ঠী এখন নিজের ছোট reusable ফাইলে (`_nightly-*.yml`, on: workflow_call)।
@@ -445,10 +445,10 @@ jobs:
           CACHE_CLEANUP_APPLY: ${{ vars.CACHE_CLEANUP_APPLY }}
         run: |
           set -uo pipefail
-          python3 scripts/ci/nightly_repo_hygiene.py --purge-gh-caches --json /tmp/cache-dry.json > /tmp/cache-dry.md || echo "::warning::cache dry-run ব্যর্থ (non-blocking)"
+          python3 ops/ci/nightly_repo_hygiene.py --purge-gh-caches --json /tmp/cache-dry.json > /tmp/cache-dry.md || echo "::warning::cache dry-run ব্যর্থ (non-blocking)"
           { echo "### Cache pressure cleanup (dry-run, nightly fallback)"; echo '```'; cat /tmp/cache-dry.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [ "${CACHE_CLEANUP_APPLY:-}" = "true" ]; then
-            python3 scripts/ci/nightly_repo_hygiene.py --purge-gh-caches --apply-cache-cleanup --json /tmp/cache-apply.json > /tmp/cache-apply.md || echo "::warning::cache apply ব্যর্থ (non-blocking)"
+            python3 ops/ci/nightly_repo_hygiene.py --purge-gh-caches --apply-cache-cleanup --json /tmp/cache-apply.json > /tmp/cache-apply.md || echo "::warning::cache apply ব্যর্থ (non-blocking)"
             { echo "### Cache pressure cleanup (apply)"; echo '```'; cat /tmp/cache-apply.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           fi
 
@@ -491,7 +491,7 @@ jobs:
           INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
           INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
           INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
-        run: python scripts/runtime/infisical_bootstrap.py python scripts/backup/pg_nightly_backup.py --out db-backup
+        run: python ops/runtime/infisical_bootstrap.py python ops/backup/pg_nightly_backup.py --out db-backup
       - name: Upload encrypted backup (30 days)
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -508,7 +508,7 @@ jobs:
           INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: >-
-          python scripts/runtime/infisical_bootstrap.py python scripts/ops/send_alert.py
+          python ops/runtime/infisical_bootstrap.py python ops/ops/send_alert.py
           --severity critical --source db-backup --title "Nightly DB backup failed"
           --body "$RUN_URL" --dedupe db-backup-failed
 
@@ -531,6 +531,8 @@ jobs:
         language: [javascript-typescript, python]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           languages: ${{ matrix.language }}
@@ -634,4 +636,4 @@ jobs:
           SOURCE_RUN_ID: ${{ github.run_id }}
           SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
           SOURCE_HEAD_SHA: ${{ github.sha }}
-        run: python3 scripts/ci/workflow_annotation_summary.py
+        run: python3 ops/ci/workflow_annotation_summary.py

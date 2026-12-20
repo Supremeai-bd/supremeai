@@ -66,19 +66,20 @@ jobs:
           HEAD_MSG: ${{ github.event.head_commit.message || '' }}
         run: |
           set -euo pipefail
-          direction=""
           if [ "$EVENT" = "push" ]; then
             case "$HEAD_MSG" in *'[skip-mirror-sync]'*) echo "mirror-bot commit — skip"; echo "direction=" >> "$GITHUB_OUTPUT"; exit 0;; esac
-            # বাংলা: persist-credentials:false — তাই git fetch নয়, compare API (read-only token) দিয়ে পাথ যাচাই।
+            # বাংলা মন্তব্য (#2555): persist-credentials:false — compare API দিয়ে বদলানো ফাইল নিয়ে
+            # repo_sync_router.py (4-zone manifest) দিয়ে diff-gated সিদ্ধান্ত নেওয়া হয়।
             if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
-              changed=$(gh api --paginate "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$GITHUB_SHA" \
-                --jq '.files[]?.filename' 2>/dev/null | grep -m1 -E '^public-mirror/|^scripts/ops/public_mirror_sync.py$|^tests/ci/test_public_mirror_sync.py$|^\.github/workflows/unified-pipeline\.yml$' || true)
-              [ -n "$changed" ] && direction=push
+              gh api --paginate "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$GITHUB_SHA" \
+                --jq '.files[]?.filename' 2>/dev/null \
+                | python3 ops/ci/repo_sync_router.py --repo-side private --github-output "$GITHUB_OUTPUT"
+            else
+              echo "direction=" >> "$GITHUB_OUTPUT"
             fi
           else
-            direction=pull
+            echo "direction=pull" >> "$GITHUB_OUTPUT"
           fi
-          echo "direction=$direction" >> "$GITHUB_OUTPUT"
       - name: Sync
         if: steps.dir.outputs.direction != ''
         env:
@@ -115,8 +116,12 @@ jobs:
           export SOURCE_SHA
           echo "SOURCE_SHA ($DIRECTION) = $SOURCE_SHA"
           # shellcheck disable=SC2086
-          python3 scripts/ops/public_mirror_sync.py "$DIRECTION" --repo-dir . --public-dir "$pub" \
+          python3 ops/ops/public_mirror_sync.py "$DIRECTION" --repo-dir . --public-dir "$pub" \
             --source-sha "$SOURCE_SHA" --require-base --batch-hours "$BATCH_HOURS" $SEED_FLAG
+          if [ "$DIRECTION" = "pull" ]; then
+            # বাংলা মন্তব্য (#2555): supremeai-public-এ কোনো private_only ফাইল ঢুকলে 1-way eviction (copy→private, delete→public)।
+            python3 ops/ops/public_mirror_sync.py evict --repo-dir . --public-dir "$pub" --source-sha "$SOURCE_SHA"
+          fi
 
   sync-cross-repo-patches:
     name: Sync cross-repo patches to supremeai-public (Auto-PR)
@@ -129,6 +134,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          persist-credentials: false
           fetch-depth: 2
       - uses: ./.github/actions/python-setup
         with:
@@ -144,7 +150,7 @@ jobs:
           if [ "$PATCH_COUNT" -gt 0 ]; then
             echo "Found $PATCH_COUNT patch file(s) in .patches/public. Syncing to supremeai-public..."
             git clone "https://x-access-token:${GH_TOKEN}@github.com/Supremeai-bd/supremeai-public.git" ../supremeai-public
-            python scripts/ci/apply_cross_repo_patch.py \
+            python ops/ci/apply_cross_repo_patch.py \
               --patch-dir .patches/public \
               --target-dir ../supremeai-public \
               --target-repo Supremeai-bd/supremeai-public \
@@ -177,7 +183,7 @@ jobs:
       - name: Install report parser
         run: python3 -m pip install 'PyYAML==6.0.3'
       - name: Generate architecture report without changing the source baseline
-        run: python3 scripts/ci/architecture_gap_guardian.py --json > "${{ runner.temp }}/architecture-gap.json"
+        run: python3 ops/ci/architecture_gap_guardian.py --json > "${{ runner.temp }}/architecture-gap.json"
       - name: Publish SHA-bound architecture report
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
@@ -231,13 +237,13 @@ jobs:
           HEAD_SUBJECT=$(git log -1 --pretty=%s)
           PR_NUM=$(printf '%s' "$HEAD_SUBJECT" | sed -nE 's/.*\(#([0-9]+)\).*/\1/p' | head -n1)
           if [ -n "$PR_NUM" ]; then
-            python3 scripts/ci/ingest_pr_knowledge.py --pr-num "$PR_NUM" --dry-run
+            python3 ops/ci/ingest_pr_knowledge.py --pr-num "$PR_NUM" --dry-run
           fi
           if [ -n "$DISPATCH_SHARE_JSON" ]; then
-            python3 scripts/ci/ai_knowledge_exchange.py --share-json "$DISPATCH_SHARE_JSON" --dry-run
+            python3 ops/ci/ai_knowledge_exchange.py --share-json "$DISPATCH_SHARE_JSON" --dry-run
           fi
           if [ -n "$DISPATCH_SCAN_ISSUE" ]; then
-            python3 scripts/ci/ai_knowledge_exchange.py --scan-issue "$DISPATCH_SCAN_ISSUE" --repo "$GH_REPO" --dry-run
+            python3 ops/ci/ai_knowledge_exchange.py --scan-issue "$DISPATCH_SCAN_ISSUE" --repo "$GH_REPO" --dry-run
           fi
 
       # owner directive 2026-11-29: supremeai-public-র AI এজেন্টরা JSON ফরম্যাটে
@@ -247,4 +253,4 @@ jobs:
       - name: Collect public-repo AI knowledge packets (validate-only, no credentials)
         run: |
           set -o pipefail
-          python3 scripts/ci/collect_public_knowledge.py --repo Supremeai-bd/supremeai-public 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 ops/ci/collect_public_knowledge.py --repo Supremeai-bd/supremeai-public 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"

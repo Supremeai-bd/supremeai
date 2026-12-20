@@ -45,6 +45,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Install service registry parser
@@ -70,7 +71,7 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "${{ inputs.rollback_service || 'none' }}" = "none" ]; then
             BG_FLAG="--skip-blue-green-pairs"
           fi
-          python scripts/ci/plan_render_deploys.py \
+          python ops/ci/plan_render_deploys.py \
             --base "${{ github.event.before }}" \
             --head "${{ github.sha }}" \
             $FORCE_FLAG \
@@ -113,7 +114,7 @@ jobs:
           PY
           if [ -n "$UNREGISTERED" ] && [ "$UNREGISTERED" != "[]" ]; then
             echo "::warning::UNREGISTERED Render services (missing RENDER_*_SERVICE_ID): $UNREGISTERED"
-            python scripts/ci/publish_ci_attestation.py || true
+            python ops/ci/publish_ci_attestation.py || true
           else
             echo "✅ All changed Render services are registered"
           fi
@@ -175,7 +176,7 @@ jobs:
           RENDER_API_KEY: ${{ secrets[matrix.api_key_env] || secrets[matrix.api_key_alias_env] }}
           RENDER_SERVICE_ID: ${{ matrix.service_id }}
           RENDER_QUOTA_STRICT: ${{ vars.RENDER_QUOTA_STRICT || '0' }}
-        run: python scripts/ci/render_build_quota_guard.py --preflight
+        run: python ops/ci/render_build_quota_guard.py --preflight
       - name: Trigger and poll the exact source revision
         id: deploy
         env:
@@ -187,7 +188,7 @@ jobs:
           RENDER_SERVICE_ID: ${{ matrix.service_id }}
           RENDER_HEALTH_PATH: ${{ matrix.health_path }}
           RENDER_WAIT_TIMEOUT_SECONDS: "900"  # বাংলা: free-tier Docker build ১০-২০ মিনিট — ১৮০সে সুস্থ-মার্জও ব্যর্থ ঘোষণা করত (brain canary-লুপ ২০২৬-১২-০১)
-        run: python scripts/ci/render_trigger_deploy.py
+        run: python ops/ci/render_trigger_deploy.py
 
       - name: Attest the triggered deploy ID and runtime SHA
         id: attest
@@ -199,7 +200,7 @@ jobs:
           EXPECTED_SHA: ${{ github.sha }}
           RELEASE_URL: ${{ steps.deploy.outputs.release_url }}
           ORIGIN_VERIFY_KEY: ${{ secrets.ORIGIN_VERIFY_KEY }}
-        run: python scripts/ci/render_deploy_attestation.py
+        run: python ops/ci/render_deploy_attestation.py
 
       # Siblings still verify after a partial failure. A canary after a
       # failed deploy checks the currently serving revision, not the release.
@@ -209,7 +210,7 @@ jobs:
         env:
           RENDER_SERVICE_NAME: ${{ matrix.service }}
           RENDER_CANARY_URL: ${{ steps.deploy.outputs.health_url }}
-        run: python scripts/ci/render_canary.py
+        run: python ops/ci/render_canary.py
 
       - name: Report the service release outcome
         if: ${{ !cancelled() }}
@@ -329,7 +330,7 @@ jobs:
           RENDER_API_KEY_PAYKARI: ${{ secrets.RENDER_API_KEY_PAYKARI }}
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           RENDER_API_KEY_API: ${{ secrets.RENDER_API_KEY_API }}
-        run: python scripts/ci/render_mesh_parity.py
+        run: python ops/ci/render_mesh_parity.py
 
   no-render-deploy:
     name: "Check Render target registration"
@@ -371,7 +372,7 @@ jobs:
         with:
           node-version: 22
       - name: Install existing edge toolchain
-        working-directory: infrastructure/edge-gateway
+        working-directory: infra/edge-gateway
         run: npm install --legacy-peer-deps --no-audit --no-fund --no-package-lock
       - name: Sync and verify canonical English dictionary
         env:
@@ -383,7 +384,7 @@ jobs:
           INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
           INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
         # বাংলা মন্তব্য: private vault/bootstrap reuse; missing config/migration/readback fail হলে job-ও fail।
-        run: python3 scripts/runtime/infisical_bootstrap.py node infrastructure/edge-gateway/scripts/sync-ui-source.mjs --write
+        run: python3 ops/runtime/infisical_bootstrap.py node infra/edge-gateway/scripts/sync-ui-source.mjs --write
 
   deploy-cloudflare:
     name: "Deploy Cloudflare Edge Mesh (path-filtered)"
@@ -421,6 +422,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          persist-credentials: false
           lfs: true
           fetch-depth: 0
 
@@ -453,25 +455,25 @@ jobs:
             else
               CHANGED="$(git diff --name-only "$BASE" "$HEAD" 2>/dev/null || true)"
             fi
-            if echo "$CHANGED" | grep -qE '^(studio/|infrastructure/cloudflare|infrastructure/edge-gateway/|config/cloudflare_accounts\.json|scripts/deploy/cf_worker_deploy\.py)'; then
+            if echo "$CHANGED" | grep -qE '^(studio/|infrastructure/cloudflare|infra/edge-gateway/|config/cloudflare_accounts\.json|ops/deploy/cf_worker_deploy\.py)'; then
               SHOULD_DEPLOY="true"
             fi
             # #1506 B5: a placement change re-deploys every Worker to its account.
-            if echo "$CHANGED" | grep -qE '^(config/cloudflare_accounts\.json|scripts/deploy/cf_worker_deploy\.py)$'; then
+            if echo "$CHANGED" | grep -qE '^(config/cloudflare_accounts\.json|ops/deploy/cf_worker_deploy\.py)$'; then
               KEEPWARM="true"; EDGE_GW="true"; PROXY="true"; KAGGLE="true"
             fi
-            if echo "$CHANGED" | grep -qE '^infrastructure/cloudflare-kaggle-shadow/'; then
+            if echo "$CHANGED" | grep -qE '^infra/cloudflare-kaggle-shadow/'; then
               KAGGLE="true"
             fi
             # Per-worker flags: deploy supremeai-core-edge before supremeai-studio
             # whenever edge-gateway or studio-proxy (which binds EDGE_GATEWAY) changes.
-            if echo "$CHANGED" | grep -qE '^infrastructure/cloudflare-render-keepwarm/'; then
+            if echo "$CHANGED" | grep -qE '^infra/cloudflare-render-keepwarm/'; then
               KEEPWARM="true"
             fi
             if echo "$CHANGED" | grep -qE '^infrastructure/(edge-gateway|cloudflare-studio-proxy)/'; then
               EDGE_GW="true"
             fi
-            if echo "$CHANGED" | grep -qE '^infrastructure/cloudflare-studio-proxy/'; then
+            if echo "$CHANGED" | grep -qE '^infra/cloudflare-studio-proxy/'; then
               PROXY="true"
             fi
           fi
@@ -491,7 +493,7 @@ jobs:
 
       # #1506 B5: which Cloudflare account hosts each Worker is decided by
       # config/cloudflare_accounts.json (keep-warm + kaggle-mcp on account 2,
-      # core-edge failover replica on account 3). scripts/deploy/cf_worker_deploy.py
+      # core-edge failover replica on account 3). ops/deploy/cf_worker_deploy.py
       # applies it; Infisical supplies the account 2-5 credentials. Keep-warm
       # falls back to account 1 if account 2 cannot be used, and an old copy is
       # retired only after the new one's crons are verified.
@@ -505,7 +507,7 @@ jobs:
           INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
           INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
           INFISICAL_ALLOW_EMPTY: "1"
-        run: python3 scripts/runtime/infisical_bootstrap.py python3 scripts/deploy/cf_worker_deploy.py deploy supremeai-render-keepwarm --var "CF_COMMIT_SHA:${{ github.sha }}"
+        run: python3 ops/runtime/infisical_bootstrap.py python3 ops/deploy/cf_worker_deploy.py deploy supremeai-render-keepwarm --var "CF_COMMIT_SHA:${{ github.sha }}"
 
       - name: Deploy Kaggle Shadow Worker
         if: steps.cf_changes.outputs.kaggle == 'true'
@@ -517,7 +519,7 @@ jobs:
           INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
           INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
           INFISICAL_ALLOW_EMPTY: "1"
-        run: python3 scripts/runtime/infisical_bootstrap.py python3 scripts/deploy/cf_worker_deploy.py deploy supremeai-kaggle-mcp
+        run: python3 ops/runtime/infisical_bootstrap.py python3 ops/deploy/cf_worker_deploy.py deploy supremeai-kaggle-mcp
 
       - name: Deploy Core Edge Gateway Worker
         if: steps.cf_changes.outputs.edge_gw == 'true'
@@ -529,7 +531,7 @@ jobs:
           INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
           INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
           INFISICAL_ALLOW_EMPTY: "1"
-        run: python3 scripts/runtime/infisical_bootstrap.py python3 scripts/deploy/cf_worker_deploy.py deploy supremeai-core-edge --var "CF_COMMIT_SHA:${{ github.sha }}"
+        run: python3 ops/runtime/infisical_bootstrap.py python3 ops/deploy/cf_worker_deploy.py deploy supremeai-core-edge --var "CF_COMMIT_SHA:${{ github.sha }}"
 
       - name: Deploy Studio Edge Proxy
         if: steps.cf_changes.outputs.proxy == 'true'
@@ -541,7 +543,7 @@ jobs:
           INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
           INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
           INFISICAL_ALLOW_EMPTY: "1"
-        run: python3 scripts/runtime/infisical_bootstrap.py python3 scripts/deploy/cf_worker_deploy.py deploy supremeai-studio --var "CF_COMMIT_SHA:${{ github.sha }}" || echo "::warning::Studio proxy deploy failed (non-blocking)"
+        run: python3 ops/runtime/infisical_bootstrap.py python3 ops/deploy/cf_worker_deploy.py deploy supremeai-studio --var "CF_COMMIT_SHA:${{ github.sha }}" || echo "::warning::Studio proxy deploy failed (non-blocking)"
 
       - name: Build & Deploy Studio to Cloudflare Pages
         if: steps.cf_changes.outputs.should_deploy == 'true'
@@ -592,6 +594,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          persist-credentials: false
           fetch-depth: 2
       - name: Trigger Vercel Deployment Preflight & API Check
         env:
@@ -599,7 +602,7 @@ jobs:
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID || secrets.VERCEL_PROJECT_ID }}
         run: |
           if [ -n "$VERCEL_TOKEN" ]; then
-            python scripts/ci/vercel_deploy_preflight.py || true
+            python ops/ci/vercel_deploy_preflight.py || true
             echo "Vercel deploy preflight checked."
           else
             echo "VERCEL_TOKEN not provided; skipping Vercel trigger."
@@ -617,6 +620,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
 
       - name: Install service registry parser
         run: python -m pip install 'PyYAML==6.0.3'
@@ -640,7 +645,7 @@ jobs:
           RENDER_API_KEY_4: ${{ secrets.RENDER_API_KEY_4 }}
           RENDER_API_KEY_5: ${{ secrets.RENDER_API_KEY_5 }}
           RENDER_API_KEY_PAYKARI: ${{ secrets.RENDER_API_KEY_PAYKARI || secrets.RENDER_API_PAYKARI }}
-        run: python scripts/ci/blue_green_rollout.py
+        run: python ops/ci/blue_green_rollout.py
 
   # =========================================================================
   # STAGE 1: SYNTAX & GOVERNANCE GATES (<15s)

@@ -70,6 +70,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
+        with:
+          persist-credentials: false
       - name: Setup Python
         uses: ./.github/actions/python-setup
         with:
@@ -77,7 +79,7 @@ jobs:
       - name: Install parser
         run: python -m pip install --disable-pip-version-check pyyaml
       - name: Validate exceptions and expiry
-        run: python scripts/ci/validate_constitution_governance.py
+        run: python ops/ci/validate_constitution_governance.py
       - name: Run constitution unit tests
         env:
           PYTHONPATH: .github/scripts
@@ -90,17 +92,19 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      with:
+        persist-credentials: false
     - name: Setup Python
       uses: ./.github/actions/python-setup
       with:
         checkout: false
     - name: Run offline self-audit scan
-      run: "python3 scripts/quality/self_audit_scan.py \\\n  --path . \\\n  --json self_audit_report.json \\\n  --fail-on-syntax-error\n"
+      run: "python3 ops/quality/self_audit_scan.py \\\n  --path . \\\n  --json self_audit_report.json \\\n  --fail-on-syntax-error\n"
     # বাংলা: full-source advisory, নতুন workflow/gate বা automatic cleanup নয়।
     - name: Full similarity advisory
       if: always()
       continue-on-error: true
-      run: python scripts/ci/detect_new_duplicates.py --scope similarity --report-dir similarity-weekly
+      run: python ops/ci/detect_new_duplicates.py --scope similarity --report-dir similarity-weekly
     - name: Upload full similarity advisory
       if: always()
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -131,6 +135,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - name: Select healthiest GitHub token from 4-way pool
         id: gh-token
         uses: ./.github/actions/select-gh-token
@@ -157,13 +163,13 @@ jobs:
           # policies. Prefer the existing narrowly scoped self-heal token for
           # workflow listing, re-arm, and dispatch operations.
           GH_REPO: ${{ github.repository }}
-        run: python scripts/ci/schedule_watchdog.py
+        run: python ops/ci/schedule_watchdog.py
 
   # ---------------------------------------------------------------------------
   # Pipeline Failure Register (revived 2026-11-24)
   # ---------------------------------------------------------------------------
   # The register runner workflow was deleted during the workflow consolidation
-  # (issue-ops.yml → ops-maintenance.yml), orphaning scripts/ci/
+  # (issue-ops.yml → ops-maintenance.yml), orphaning ops/ci/
   # pipeline_failure_register.py — issue #9 (PIPELINE-FAILURE-REGISTER) has been
   # frozen since 2026-10-09 while nightly failures went untracked. This arm
   # revives it: a cheap API-only scan on every schedule window.
@@ -180,6 +186,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - name: Select healthiest GitHub token from 4-way pool
         id: gh-token
         uses: ./.github/actions/select-gh-token
@@ -206,7 +214,7 @@ jobs:
           # বাংলা মন্তব্য: SELF_HEAL_PAT মেয়াদোত্তীর্ণ বা স্কোপ-সীমিত হলে GH_FALLBACK_TOKEN (github.token) দিয়ে স্বয়ংক্রিয় ফ্যালব্যাক হয়।
           GH_FALLBACK_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: python scripts/ci/pipeline_failure_register.py --scan
+        run: python ops/ci/pipeline_failure_register.py --scan
 
   # ---------------------------------------------------------------------------
   # Issue Template Conformance & Ops (from issue-ops.yml)
@@ -222,6 +230,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/python-setup
         with:
           checkout: false
@@ -258,6 +268,8 @@ jobs:
 
       - name: Checkout repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
 
       - name: Setup Python
         uses: ./.github/actions/python-setup
@@ -272,10 +284,10 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}
         run: |
           set -euo pipefail
-          python scripts/ci/kaggle_learning_bridge.py --self-test
+          python ops/ci/kaggle_learning_bridge.py --self-test
           if [ -n "${KAGGLE_API_TOKENS:-}" ]; then
             echo "Kaggle pool detected - executing empirical learning distillation..."
-            python scripts/ci/kaggle_learning_bridge.py --dry-run
+            python ops/ci/kaggle_learning_bridge.py --dry-run
           else
             echo "KAGGLE_API_TOKENS not configured on runner; self-test verified."
           fi
@@ -290,6 +302,8 @@ jobs:
       should_run: ${{ steps.check.outputs.should_run }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - name: Check 24h Timer
         id: check
         env:
@@ -300,7 +314,7 @@ jobs:
             echo "Force run requested. Dispatching audit."
             echo "should_run=true" >> "$GITHUB_OUTPUT"
           else
-            python scripts/ci/check_opportunistic_audit.py --timing-only
+            python ops/ci/check_opportunistic_audit.py --timing-only
           fi
 
   execute-opportunistic-audit-local:
@@ -311,14 +325,16 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - name: Run Heavy Deep Audit & Vulnerability Sweep
         shell: powershell
         run: |
           Write-Host "Executing 24h+ opportunistic audit locally on $env:COMPUTERNAME..."
           if (Test-Path .venv\Scripts\pytest.exe) { .\.venv\Scripts\pytest.exe -q tests/unit/test_telemetry_event_bus_guard.py } else { pytest -q tests/unit/test_telemetry_event_bus_guard.py }
-          python scripts/ops/wiring_atlas.py --check
-          python scripts/ci/nightly_repo_hygiene.py --clean-caches --git-optimize --audit-blobs --verify-client-contracts
-          python scripts/ci/check_opportunistic_audit.py --record
+          python ops/ops/wiring_atlas.py --check
+          python ops/ci/nightly_repo_hygiene.py --clean-caches --git-optimize --audit-blobs --verify-client-contracts
+          python ops/ci/check_opportunistic_audit.py --record
       - name: Publish Audit Attestation
         shell: powershell
         run: Write-Host "Audit completed successfully on local machine. Timestamp recorded."
@@ -331,10 +347,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/python-setup
         with:
           checkout: false
       - name: Run Cloud Emergency Audit
         run: |
           echo "Local offline / tier fallback. Executing emergency audit on cloud (tier=${{ inputs.execution_tier }})."
-          python scripts/ci/check_opportunistic_audit.py --record
+          python ops/ci/check_opportunistic_audit.py --record

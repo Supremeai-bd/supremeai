@@ -39,6 +39,7 @@ runs:
   - name: Checkout repository
     uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
     with:
+      persist-credentials: false
       fetch-depth: 0
   - name: Setup Python
     uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
@@ -57,13 +58,13 @@ runs:
   - name: Duplicate Logic Detector
     shell: bash
     id: duplicate_detector
-    run: python scripts/advanced_analysis/duplicate_detector.py --fail-on-critical --max-findings 50 --engine file_level import
+    run: python ops/advanced_analysis/duplicate_detector.py --fail-on-critical --max-findings 50 --engine file_level import
   - name: Cross-Repo Clone Watch (supremeai ↔ supremeai-public, report-only)
     shell: bash
     id: cross_repo_clones
     # Issue #990 Phase 1: anonymous public-repo snapshot + combined jscpd scan;
     # নতুন cross-repair pair হলে step-summary ও ::warning — কখনো ব্লক নয় (enforcement Phase 2, owner-gated)।
-    run: python scripts/ci/detect_cross_repo_duplicates.py --report-dir ci-reports/cross-repo-clones
+    run: python ops/ci/detect_cross_repo_duplicates.py --report-dir ci-reports/cross-repo-clones
   - name: Feature Parity — public frontend sparse checkout (#2474)
     # বাংলা: এই রিপোতে frontend নেই — UI (src/*.tsx) supremeai-public-এ। #2474-এর
     # মতোই sparse-clone করে FE_PARITY_ROOT দিলে sentinel আসল UI tree মাপে; নইলে
@@ -90,7 +91,7 @@ runs:
     env:
       FE_PARITY_ROOT: ${{ steps.parity_frontend.outputs.root }}
       API_PARITY_ROOT: ${{ steps.parity_frontend.outputs.root }}
-    run: "python scripts/ops/feature_parity_sentinel.py \\\n  --baseline scripts/ops/feature_parity_baseline.json \\\n  --json ci-reports/feature-parity-report.json \\\n  --markdown ci-reports/feature-parity-report.md\n"
+    run: "python ops/ops/feature_parity_sentinel.py \\\n  --baseline ops/ops/feature_parity_baseline.json \\\n  --json ci-reports/feature-parity-report.json \\\n  --markdown ci-reports/feature-parity-report.md\n"
   - name: Install Vulnerability Scanner Deps
     shell: bash
     id: scanner_setup
@@ -100,7 +101,7 @@ runs:
     shell: bash
     id: vuln_scanner
     if: ${{ !cancelled() && steps.scanner_setup.outcome == 'success' }}
-    run: python scripts/ops/security/auto_vulnerability_scanner.py --scan-deps --scan-code --generate-sbom
+    run: python ops/ops/security/auto_vulnerability_scanner.py --scan-deps --scan-code --generate-sbom
   - name: Upload vulnerability scan evidence
     if: ${{ !cancelled() && steps.vuln_scanner.outcome != 'skipped' }}
     uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -113,12 +114,12 @@ runs:
     shell: bash
     id: mutation_testing
     continue-on-error: true
-    run: python scripts/testing/mutation_testing.py --target core/health_check.py --threshold 0
+    run: python ops/testing/mutation_testing.py --target core/health_check.py --threshold 0
   - name: Performance Benchmark
     shell: bash
     id: perf_benchmark
     continue-on-error: true
-    run: python scripts/testing/performance_benchmark.py --target api
+    run: python ops/testing/performance_benchmark.py --target api
   - name: Performance Benchmark → Step Summary
     shell: bash
     if: always() && steps.perf_benchmark.outcome != 'skipped'
@@ -142,15 +143,15 @@ runs:
 
       # warning-only fallbacks previously made the nightly audit falsely green.
 
-      python scripts/advanced_analysis/blocking_call_detector.py
+      python ops/advanced_analysis/blocking_call_detector.py
 
-      python scripts/advanced_analysis/bola_idor_detector.py
+      python ops/advanced_analysis/bola_idor_detector.py
 
-      python scripts/ci/webhook_signature_checker.py
+      python ops/ci/webhook_signature_checker.py
 
-      python scripts/ci/rate_limit_endpoint_checker.py
+      python ops/ci/rate_limit_endpoint_checker.py
 
-      python scripts/ci/rls_rbac_auditor.py
+      python ops/ci/rls_rbac_auditor.py
 
       '
   - name: Backend dead-code scan (vulture)
@@ -158,7 +159,7 @@ runs:
     continue-on-error: true
     run: 'pip install vulture
 
-      python scripts/security/find_dead_code.py || echo "[WARN] Dead code detected"
+      python ops/security/find_dead_code.py || echo "[WARN] Dead code detected"
 
       '
   # বাংলা (#1580 audit N2): PNPM/Node setup সরানো — এই repo-তে root package.json/pnpm-lock.yaml নেই, তাই
@@ -211,9 +212,9 @@ runs:
       SUPABASE_SERVICE_ROLE_KEY: example-service-role-key
       REDIS_URL: redis://localhost:6379/0
       SUPREMEAI_BASE_URL: ${{ inputs.supremeai_base_url }}
-    run: 'chmod +x scripts/ops/ci-full-audit.sh
+    run: 'chmod +x ops/ops/ci-full-audit.sh
 
-      ./scripts/ops/ci-full-audit.sh
+      ./ops/ops/ci-full-audit.sh
 
       '
   - name: Upload CI audit reports
@@ -226,7 +227,7 @@ runs:
   - name: Generate Smart Audit Summary
     shell: bash
     if: always()
-    run: python scripts/ci/generate_audit_summary.py
+    run: python ops/ci/generate_audit_summary.py
   - name: Trigger Federation CI Watchdog on Failure
     shell: bash
     if: failure()

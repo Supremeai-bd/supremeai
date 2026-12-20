@@ -6,10 +6,10 @@
       "browser",
       "core",
       "gateway",
+      "ops",
       "scripts",
       "skills",
-      "tests",
-      "tooling"
+      "tests"
     ],
     "path_roots": [
       "",
@@ -72,6 +72,7 @@
       "core.evaluation.swe_benchmark.",
       "core.evolution.",
       "core.examples.",
+      "core.execution.",
       "core.external_agents.contracts.",
       "core.external_agents.control.",
       "core.external_agents.providers.",
@@ -271,6 +272,8 @@
       "gateway.tests.api.",
       "gateway.tests.routes.",
       "gateway.tests.routes.commandcenter.",
+      "ops.ci.",
+      "ops.tooling.evals.golden.",
       "scripts.advanced_analysis.",
       "scripts.agents.",
       "scripts.audit.",
@@ -316,7 +319,6 @@
       "tests.specs.ci.",
       "tests.specs.tower.",
       "tests.unit.",
-      "tooling.evals.golden.",
       "backend.",
       "browser._CURRENT_DIR.",
       "browser.ghost_tower.current_dir.",
@@ -352,7 +354,6 @@
       "tests._CORE.",
       "tests._FIXTURES_DIR.",
       "tests.ci._REPO.",
-      "tests.ci.p.",
       "tests.ci.tests.ci.",
       "tests.core.",
       "tests.core_str.",
@@ -377,14 +378,14 @@
     ]
   },
   "graph": {
-    "modules": 2095,
-    "edges": 5613,
+    "modules": 2087,
+    "edges": 5614,
     "edge_kinds": {
-      "dispatch": 316,
-      "dynamic": 58,
-      "import": 4413,
-      "shell": 26,
-      "string": 796,
+      "dispatch": 319,
+      "dynamic": 53,
+      "import": 4412,
+      "shell": 28,
+      "string": 798,
       "type_checking": 4
     }
   },
@@ -447,39 +448,14 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2078,
-    "unreachable": 17,
-    "reachable_pct": 99.2
+    "reachable": 2084,
+    "unreachable": 3,
+    "reachable_pct": 99.9
   },
   "cycles": {
-    "count": 17,
-    "modules": 140,
+    "count": 15,
+    "modules": 118,
     "components": [
-      {
-        "size": 20,
-        "members": [
-          "core.api.routes.admin_dashboard",
-          "core.api.routes.admin_dashboard.endpoints_approvals_mcp",
-          "core.api.routes.admin_dashboard.endpoints_backups",
-          "core.api.routes.admin_dashboard.endpoints_ci",
-          "core.api.routes.admin_dashboard.endpoints_command",
-          "core.api.routes.admin_dashboard.endpoints_config",
-          "core.api.routes.admin_dashboard.endpoints_crud",
-          "core.api.routes.admin_dashboard.endpoints_deploy",
-          "core.api.routes.admin_dashboard.endpoints_events",
-          "core.api.routes.admin_dashboard.endpoints_flags",
-          "core.api.routes.admin_dashboard.endpoints_gate",
-          "core.api.routes.admin_dashboard.endpoints_health",
-          "core.api.routes.admin_dashboard.endpoints_impersonate",
-          "core.api.routes.admin_dashboard.endpoints_metrics",
-          "core.api.routes.admin_dashboard.endpoints_router_cfg",
-          "core.api.routes.admin_dashboard.endpoints_secrets_health",
-          "core.api.routes.admin_dashboard.endpoints_security",
-          "core.api.routes.admin_dashboard.endpoints_security_memory",
-          "core.api.routes.admin_dashboard.endpoints_users",
-          "core.api.routes.admin_dashboard.endpoints_ws"
-        ]
-      },
       {
         "size": 19,
         "members": [
@@ -646,9 +622,9 @@
       {
         "size": 3,
         "members": [
-          "core.brain.model_router",
-          "core.service_container",
-          "core.services"
+          "core.api.routes.admin_dashboard",
+          "core.api.routes.admin_dashboard.endpoints_impersonate",
+          "core.api.routes.admin_dashboard.endpoints_users"
         ]
       },
       {
@@ -664,13 +640,6 @@
         "members": [
           "gateway.service.storage",
           "gateway.service.user_store_security"
-        ]
-      },
-      {
-        "size": 2,
-        "members": [
-          "scripts.ci.ci_auto_fix_plan",
-          "scripts.ci.ci_failure_classifier"
         ]
       },
       {
@@ -709,8 +678,9 @@
       "core.api.routes.studio_compat -> jwt",
       "core.api.routes.websocket_hitl -> jwt",
       "core.api.routes.websocket_voice -> jwt",
-      "core.brain.visual_gen.render -> cairosvg",
       "core.brain.visual_gen.render -> playwright.sync_api",
+      "core.config -> pydantic_settings",
+      "core.configuration.config_fields -> pydantic_settings",
       "core.ecosystem.standalone_user -> sse_starlette.sse",
       "core.errors.error_remediation -> sentence_transformers",
       "core.examples.sample_buggy -> jwt",
@@ -730,6 +700,9 @@
       "core.messaging.nats_messaging -> nats.errors",
       "core.messaging.nats_messaging -> nats.js.errors",
       "core.models.ai_memory -> pgvector.sqlalchemy",
+      "core.observability.telemetry -> opentelemetry.exporter.otlp.proto.http.trace_exporter",
+      "core.observability.telemetry -> opentelemetry.sdk.trace",
+      "core.observability.telemetry -> opentelemetry.sdk.trace.export",
       "core.scripts.import_knowledge_base -> psycopg2",
       "core.scripts.migrate_files_to_db -> psycopg2",
       "core.search -> duckduckgo_search",
@@ -770,7 +743,7 @@
       "scripts.eval.vector_store_spike -> sqlite_vec",
       "scripts.ops.master_health_check -> psycopg2"
     ],
-    "unverified_count": 83,
+    "unverified_count": 87,
     "unverified_is_environment_dependent": true,
     "string_hints": [
       "core.brain.visual_gen.director -> core.brain.visual_gen.director.direct",
@@ -896,7 +869,7 @@
     "core.enum_guard",
     "core.evaluation.swe_benchmark.ci_gate",
     "core.exceptions",
-    "core.execution_adapters",
+    "core.execution.execution_adapters",
     "core.execution_policy",
     "core.external_agents.control.policy_engine",
     "core.factual_verifier",
@@ -927,8 +900,6 @@
     "core.marketplace_registry_sync",
     "core.mcp_adapters.adapters.lovable_adapter",
     "core.mcp_adapters.adapters.playwright_bolt",
-    "core.mcp_audit",
-    "core.mcp_client",
     "core.memory.context_tiers",
     "core.middleware.anti_hacking",
     "core.middleware.idempotency",
@@ -990,6 +961,7 @@
     "core.selfcheck",
     "core.sentinel_agent",
     "core.services.ai_models_catalog",
+    "core.services.brain.golden_eval",
     "core.services.diagram_parser_service",
     "core.services.escrow_service",
     "core.services.ide_trio.gemini_writer",
@@ -1059,21 +1031,7 @@
     "core.ws.command_center"
   ],
   "unreachable_modules": [
-    "scripts.ci.bounded_ai_fixer",
-    "scripts.ci.bounded_pr_recovery",
-    "scripts.ci.ci_auto_fix_plan",
-    "scripts.ci.ci_failure_classifier",
-    "scripts.ci.ci_failure_evidence",
-    "scripts.ci.ci_failure_triage",
-    "scripts.ci.codeql_scope",
-    "scripts.ci.deterministic_pr_fixer",
-    "scripts.ci.heal_generated_conflicts",
-    "scripts.ci.landing_block_reason",
-    "scripts.ci.pr_ci_dispatch",
-    "scripts.ci.pr_recovery_gate",
-    "scripts.ci.pr_run_context",
-    "scripts.ci.self_heal_common",
-    "scripts.ci.superseded_run_guard",
+    "ops.ci.root_layout_guard",
     "scripts.ops.auto_doctor",
     "scripts.tower.work_queue_query_reference"
   ]

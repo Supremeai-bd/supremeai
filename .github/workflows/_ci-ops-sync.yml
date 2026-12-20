@@ -45,7 +45,7 @@ jobs:
       - name: Report on the two public entrypoints (advisory, not a health gate)
         run: |
           python3 -c 'import yaml' || python3 -m pip install 'PyYAML==6.0.3'
-          python3 scripts/ops/master_health_check.py --timeout 8 --quick-liveness >> "$GITHUB_STEP_SUMMARY"
+          python3 ops/ops/master_health_check.py --timeout 8 --quick-liveness >> "$GITHUB_STEP_SUMMARY"
           echo "[Full fleet and provider report — Nightly Ops]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/ops-maintenance.yml?query=event%3Aschedule)" >> "$GITHUB_STEP_SUMMARY"
 
   sync-deployment-config-check:
@@ -60,6 +60,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/python-setup
         with:
           checkout: false
@@ -67,7 +69,7 @@ jobs:
       - name: Install PyYAML
         run: pip install 'PyYAML==6.0.3'
       - name: Check sync_deployment_config drift
-        run: python scripts/ci/sync_deployment_config.py --check
+        run: python ops/ci/sync_deployment_config.py --check
       # বাংলা মন্তব্য (#1045): render.yaml (IaC) ↔ লাইভ Render কনফিগ ড্রিফট গেট —
       # healthCheckPath/plan/region/branch/autoDeploy মাঠ-বাই-মাঠ তুলনা; RENDER_API_KEY
       # না থাকলে সৎ-স্কিপ (note সহ), ড্রিফট হলে fail-closed। আগে এই জব শুধু URL SSOT
@@ -75,7 +77,7 @@ jobs:
       - name: Check render.yaml ↔ live Render config drift
         env:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
-        run: python scripts/ci/check_render_config_drift.py
+        run: python ops/ci/check_render_config_drift.py
 
   sync-public-endpoints:
     name: Sync public endpoints to supremeai-public (Auto-PR)
@@ -89,6 +91,8 @@ jobs:
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/python-setup
         with:
           checkout: false
@@ -99,7 +103,7 @@ jobs:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
         run: |
           git clone "https://x-access-token:${GH_TOKEN}@github.com/Supremeai-bd/supremeai-public.git" ../supremeai-public
-          python scripts/ci/sync_to_public_repo.py --target-dir ../supremeai-public --apply --create-pr
+          python ops/ci/sync_to_public_repo.py --target-dir ../supremeai-public --apply --create-pr
 
   cleanup-pipeline-logs:
     # hierarchy-exception: GitHub Actions API janitor uses actions:write + archive secrets; never a persistent personal runner.
@@ -178,7 +182,7 @@ jobs:
           # বাংলা (owner policy ২০২৬-১২-১২): --nightly-keep 10 = প্রতি pipeline-এর শেষ ১০
           # scheduled ইতিহাস; --dedupe-failures = একই (workflow, main/PR, ব্যর্থ job)
           # বারবার এলে প্রথম + শেষ ২ ছাড়া বাকি পুনরাবৃত্তি DELETE।
-          python scripts/ci/purge_stale_workflow_runs.py --mode full --max-deletions 50 --noise-max 400 \
+          python ops/ci/purge_stale_workflow_runs.py --mode full --max-deletions 50 --noise-max 400 \
             --nightly-keep 10 --dedupe-failures
       - name: Weekly full-history git bundle (supremeai + supremeai-public) → TelDrive
         if: matrix.repo == github.repository && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
@@ -192,7 +196,7 @@ jobs:
           git clone -q --bare "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$work/supremeai.git"
           git clone -q --bare "https://github.com/Supremeai-bd/supremeai-public.git" "$work/supremeai-public.git"
           for repo in supremeai supremeai-public; do
-            python scripts/ops/git_history_backup.py backup --repo-dir "$work/$repo.git" --label "$repo" --weekday "$WEEKDAY" \
+            python ops/ops/git_history_backup.py backup --repo-dir "$work/$repo.git" --label "$repo" --weekday "$WEEKDAY" \
               --receipt "$work/$repo-receipt.json"
             if [ -f "$work/$repo-receipt.json" ]; then
               { echo "#### git bundle: $repo"; echo '```json'; cat "$work/$repo-receipt.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -253,7 +257,7 @@ jobs:
           # বাংলা (রিভিউ-ফিক্স): pipefail ছাড়া `| tee` লেজারের fail-loud exit গিলে
           # ফেলত (tee-র ০ স্টেপের status হত) — এখন স্ক্রিপ্টের exit-code-ই সত্যি।
           set -o pipefail
-          python3 scripts/ci/reconcile_deploy_ledger.py --check --apply | tee reconcile-report.txt
+          python3 ops/ci/reconcile_deploy_ledger.py --check --apply | tee reconcile-report.txt
           { echo "### Deploy reconciliation"; echo '```'; cat reconcile-report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   # বাংলা (roadmap Plan B — storage-aware cache cleanup): GitHub Actions cache
@@ -289,12 +293,12 @@ jobs:
           CACHE_CLEANUP_APPLY: ${{ vars.CACHE_CLEANUP_APPLY }}
         run: |
           set -uo pipefail
-          python3 scripts/ci/nightly_repo_hygiene.py --purge-gh-caches --json /tmp/cache-dry.json > /tmp/cache-dry.md || echo "::warning::cache dry-run ব্যর্থ (non-blocking)"
+          python3 ops/ci/nightly_repo_hygiene.py --purge-gh-caches --json /tmp/cache-dry.json > /tmp/cache-dry.md || echo "::warning::cache dry-run ব্যর্থ (non-blocking)"
           cat /tmp/cache-dry.md
           { echo "### Cache pressure cleanup (dry-run)"; echo '```'; cat /tmp/cache-dry.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [ "${CACHE_CLEANUP_APPLY:-}" = "true" ]; then
             echo "::notice::CACHE_CLEANUP_APPLY=true — apply mode"
-            python3 scripts/ci/nightly_repo_hygiene.py --purge-gh-caches --apply-cache-cleanup --json /tmp/cache-apply.json > /tmp/cache-apply.md || echo "::warning::cache apply ব্যর্থ (non-blocking)"
+            python3 ops/ci/nightly_repo_hygiene.py --purge-gh-caches --apply-cache-cleanup --json /tmp/cache-apply.json > /tmp/cache-apply.md || echo "::warning::cache apply ব্যর্থ (non-blocking)"
             { echo "### Cache pressure cleanup (apply)"; echo '```'; cat /tmp/cache-apply.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::notice::dry-run only — apply চালু করতে repo variable CACHE_CLEANUP_APPLY=true সেট করুন"

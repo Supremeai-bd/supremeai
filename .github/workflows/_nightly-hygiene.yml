@@ -138,12 +138,12 @@ jobs:
 
           # বাংলা (#2110): ইনলাইন label-তৈরি + `|| true` ছিল bypass —
           # নীরব ব্যর্থতায় লেবেল না বানিয়ে issue-তেও লেবেল বসতে পারত। এখন
-          # canonical writer (`scripts/ci/apply_label.py`, idempotent `--force`)।
+          # canonical writer (`ops/ci/apply_label.py`, idempotent `--force`)।
           # (issue #904: GitHub label colours are 6-hex WITHOUT spaces — `"FB CA 04"`
           # was rejected by the API and cascaded into issue-creation failure.)
           # NOTE (#2110): no `|| true` — a failure here means the label would be
           # missing on the issue below, so the step must go red, not silently pass.
-          python3 scripts/ci/apply_label.py ensure --repo "$GITHUB_REPOSITORY" \
+          python3 ops/ci/apply_label.py ensure --repo "$GITHUB_REPOSITORY" \
             --name "rate-limit-alert" --color "FBCA04" \
             --description "GitHub API rate limit warning"
 
@@ -242,7 +242,7 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python scripts/ci/owner_action_queue_guard.py --self-test && python scripts/ci/owner_action_queue_guard.py --check
+        run: python ops/ci/owner_action_queue_guard.py --self-test && python ops/ci/owner_action_queue_guard.py --check
       - name: Select healthiest GitHub token from 4-way pool
         id: gh-token
         uses: ./.github/actions/select-gh-token
@@ -329,7 +329,7 @@ jobs:
           set -euo pipefail
           args=()
           if [ "$LLM_AUDIT_FREE_ACCOUNT_SMOKE" = "true" ]; then args+=(--free-account-smoke); fi
-          python scripts/ops/llm_key_model_audit.py \
+          python ops/ops/llm_key_model_audit.py \
             --output ci-reports/llm-key-model-audit.json \
             --summary "$GITHUB_STEP_SUMMARY" \
             --max-requests 80 --max-models 4 --deadline 240 "${args[@]}"
@@ -350,7 +350,7 @@ jobs:
           SUPREMEAI_CREDENTIAL_ENC_KEY: ${{ secrets.SUPREMEAI_CREDENTIAL_ENC_KEY }}
           ENCRYPTION_KEYS: ${{ secrets.ENCRYPTION_KEYS }}
           ENCRYPTION_KEY: ${{ secrets.ENCRYPTION_KEY }}
-        run: python scripts/ops/daily_key_verifier.py
+        run: python ops/ops/daily_key_verifier.py
 
   db-retention:
     name: 🗑️ DB Retention Prune (logs + learning store)
@@ -445,9 +445,9 @@ jobs:
           FORENSIC_SCHEMA_RETENTION_DAYS: "30"
         # বাংলা: incident investigation-এর forensics_YYYYMMDD স্কিমা (PII/credential
         # স্ন্যাপশট থাকতে পারে) TTL পেরোলে ড্রপ — একমাত্র বাস্তবায়ন
-        # scripts/ops/forensic_schema_retention.py (inline curl-কপি নয়), যা
+        # ops/ops/forensic_schema_retention.py (inline curl-কপি নয়), যা
         # service_role দিয়ে fn_drop_expired_forensic_schemas RPC ডাকে; শুধু মেটাডেটা লগ করে।
-        run: python3 scripts/ops/forensic_schema_retention.py
+        run: python3 ops/ops/forensic_schema_retention.py
 
       - name: Post-prune PostgreSQL planner statistics refresh (ANALYZE)
         env:
@@ -546,6 +546,8 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
+        with:
+          persist-credentials: false
 
       - name: Select healthiest GitHub token from 4-way pool
         id: gh-token
@@ -576,8 +578,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p ci-reports
-          python scripts/ci/nightly_repo_hygiene.py --self-test
-          python scripts/ci/nightly_repo_hygiene.py --all \
+          python ops/ci/nightly_repo_hygiene.py --self-test
+          python ops/ci/nightly_repo_hygiene.py --all \
             --json ci-reports/nightly-hygiene.json \
             --markdown ci-reports/nightly-hygiene.md
           cat ci-reports/nightly-hygiene.md >> "$GITHUB_STEP_SUMMARY"

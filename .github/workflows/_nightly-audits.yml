@@ -87,6 +87,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Setup Python
@@ -107,7 +108,7 @@ jobs:
       - name: Duplicate Logic Detector
         id: duplicate_detector
         shell: powershell
-        run: python scripts/advanced_analysis/duplicate_detector.py --fail-on-critical --max-findings 50 --engine file_level import
+        run: python ops/advanced_analysis/duplicate_detector.py --fail-on-critical --max-findings 50 --engine file_level import
 
       # বাংলা (audit 2026-12-07, Batch 3a): এই step আগে report-only ছিল — অর্থাৎ
       # নতুন cross-repo clone ধরা পড়লেও কখনো লাল হতো না, ঠিক mirror-drift গার্ডের
@@ -119,7 +120,7 @@ jobs:
       - name: Cross-Repo Clone Watch (supremeai ↔ supremeai-public, enforced)
         id: cross_repo_clones
         shell: powershell
-        run: python scripts/ci/detect_cross_repo_duplicates.py --report-dir ci-reports/cross-repo-clones --fail-unexplained
+        run: python ops/ci/detect_cross_repo_duplicates.py --report-dir ci-reports/cross-repo-clones --fail-unexplained
 
       # #2474 (ও #2277-A5-এর প্রস্তাবিত সমাধান): এই রিপোতে frontend নেই — UI
       # (`src/*.tsx`) থাকে supremeai-public-এ। সেখান থেকে sparse-clone করে
@@ -155,8 +156,8 @@ jobs:
           # frontend UI (`.tsx`) = ০, তাই দীর্ঘদিন কিছুই মাপা হচ্ছিল না।
           # এখন 3 কে স্পষ্ট ব্যর্থতা ধরি, কিন্তু `clean`/`drift` থেকে আলাদা বার্তা
           # দিই যাতে কেউ "ডিরেক্টরি বদলালেই ঠিক হবে" ভেবে ভুল না করে।
-          python scripts/ops/feature_parity_sentinel.py `
-            --baseline scripts/ops/feature_parity_baseline.json `
+          python ops/ops/feature_parity_sentinel.py `
+            --baseline ops/ops/feature_parity_baseline.json `
             --json ci-reports/feature-parity-report.json `
             --markdown ci-reports/feature-parity-report.md
           $sentinelExit = $LASTEXITCODE
@@ -179,7 +180,7 @@ jobs:
         id: vuln_scanner
         if: ${{ !cancelled() && steps.scanner_setup.outcome == 'success' }}
         shell: powershell
-        run: python scripts/ops/security/auto_vulnerability_scanner.py --scan-deps --scan-code --generate-sbom
+        run: python ops/ops/security/auto_vulnerability_scanner.py --scan-deps --scan-code --generate-sbom
 
       - name: Upload vulnerability scan evidence
         if: ${{ !cancelled() && steps.vuln_scanner.outcome != 'skipped' }}
@@ -194,35 +195,35 @@ jobs:
         id: mutation_testing
         continue-on-error: true
         shell: powershell
-        run: python scripts/testing/mutation_testing.py --target core/health_check.py --threshold 0 # wiring audit 2026-11-11: backend/ → core/
+        run: python ops/testing/mutation_testing.py --target core/health_check.py --threshold 0 # wiring audit 2026-11-11: backend/ → core/
 
       - name: Performance Benchmark
         id: perf_benchmark
         continue-on-error: true
         shell: powershell
-        run: python scripts/testing/performance_benchmark.py --target api
+        run: python ops/testing/performance_benchmark.py --target api
 
       - name: Blocking security detectors (P0/P1)
         id: blocking_security_detectors
         shell: powershell
         run: |
-          python scripts/advanced_analysis/blocking_call_detector.py
-          python scripts/advanced_analysis/bola_idor_detector.py
-          python scripts/ci/webhook_signature_checker.py
-          python scripts/ci/rate_limit_endpoint_checker.py
-          python scripts/ci/rls_rbac_auditor.py
+          python ops/advanced_analysis/blocking_call_detector.py
+          python ops/advanced_analysis/bola_idor_detector.py
+          python ops/ci/webhook_signature_checker.py
+          python ops/ci/rate_limit_endpoint_checker.py
+          python ops/ci/rls_rbac_auditor.py
 
       - name: Backend dead-code scan (vulture)
         continue-on-error: true
         shell: powershell
         run: |
           pip install vulture
-          python scripts/security/find_dead_code.py
+          python ops/security/find_dead_code.py
 
       - name: Generate Smart Audit Summary
         if: always()
         shell: powershell
-        run: python scripts/ci/generate_audit_summary.py
+        run: python ops/ci/generate_audit_summary.py
 
       - name: Trigger Federation CI Watchdog on Failure
         if: failure()
@@ -276,6 +277,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Setup Python
@@ -291,19 +293,19 @@ jobs:
         run: pip install requests httpx pydantic loguru
 
       - name: AI Memory Integrity Audit
-        run: python scripts/advanced_analysis/ai_memory_integrity_audit.py
+        run: python ops/advanced_analysis/ai_memory_integrity_audit.py
 
       - name: Embedding Model Drift Detector
-        run: python scripts/advanced_analysis/embedding_drift_detector.py
+        run: python ops/advanced_analysis/embedding_drift_detector.py
 
       - name: Queue Health Checker (DLQ audit)
-        run: python scripts/advanced_analysis/queue_health_checker.py
+        run: python ops/advanced_analysis/queue_health_checker.py
 
       - name: Metrics Cardinality Auditor
-        run: python scripts/advanced_analysis/metrics_cardinality_auditor.py
+        run: python ops/advanced_analysis/metrics_cardinality_auditor.py
 
       - name: Agent Loop Limiter Guard (Trap #15)
-        run: python scripts/advanced_analysis/agent_loop_limiter_check.py
+        run: python ops/advanced_analysis/agent_loop_limiter_check.py
 
   mission-passk:
     # #67 Tier 3: dispatch-only (PassK benchmarks on demand)
@@ -510,7 +512,7 @@ jobs:
           RENDER_BRAIN_SERVICE_ID: ${{ vars.RENDER_BRAIN_SERVICE_ID || secrets.RENDER_BRAIN_SERVICE_ID }}
         run: |
           python3 -m pip install --quiet --disable-pip-version-check "PyYAML==6.0.3"
-          python scripts/ci/render_build_budget_guard.py
+          python ops/ci/render_build_budget_guard.py
 
   vault-synth-check:
     # Issue #72: check_infisical_vault_synth.py was dormant (merged but never wired
@@ -528,6 +530,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
+        with:
+          persist-credentials: false
 
       - name: Setup Python
         uses: ./.github/actions/python-setup
@@ -540,7 +544,7 @@ jobs:
           INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
           INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
           INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
-        run: python scripts/maintenance/check_infisical_vault_synth.py
+        run: python ops/maintenance/check_infisical_vault_synth.py
 
   # Issue #2712: platform_deep_audit.py (PR #2460) was merged but never wired
   # to any trigger — the vault-driven discovery + classification + auto-issue
@@ -632,7 +636,7 @@ jobs:
         run: |
           mkdir -p ci-reports
           # graphify CLI GitHub runner-এ নেই — stdlib AST fallback CI-safe।
-          python scripts/ci/sync_graph_to_memory.py --refresh --audit > ci-reports/graph_health.json
+          python ops/ci/sync_graph_to_memory.py --refresh --audit > ci-reports/graph_health.json
           python - <<'PY'
           import json
           from pathlib import Path
@@ -708,6 +712,7 @@ jobs:
       - name: Checkout main tree
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Set up Python
@@ -723,7 +728,7 @@ jobs:
           # এতদিন nightly parse-ভাঙা থাকায় অদৃশ্য ছিল)। runner FS-এ একবার
           # install করলে পরের summary step-ও লাভ করে (same runner FS)।
           python3 -m pip install --quiet --disable-pip-version-check pyyaml
-          python3 scripts/ci/docs_garbage_tree_sweep.py
+          python3 ops/ci/docs_garbage_tree_sweep.py
 
       - name: Sweep summary (offender inventory on failure)
         if: failure()
@@ -731,7 +736,7 @@ jobs:
           echo "## 🧹 Docs Garbage Tree Sweep — NEW OFFENDERS (#4176)" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
-          python3 scripts/ci/docs_garbage_tree_sweep.py --list >> "$GITHUB_STEP_SUMMARY" 2>&1 || true
+          python3 ops/ci/docs_garbage_tree_sweep.py --list >> "$GITHUB_STEP_SUMMARY" 2>&1 || true
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "**Remediation:** ফাইলটি \`docs/archive/\`-এ সরাও, অথবা rules.yml \`docs_garbage_policy.allowed_patterns\`-এ (approved PR-এ) যোগ করো, অথবা liability-audit-এ সিদ্ধান্ত নাও।" >> "$GITHUB_STEP_SUMMARY"

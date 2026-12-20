@@ -338,6 +338,8 @@ firebase.json
 !/.semgrep/
 !/api-schemas/
 !/apps/
+!/infra/
+!/ops/
 !/browser/
 !/config/
 !/core/
@@ -358,3 +360,9 @@ firebase.json
 !/public-mirror/**
 # Root runtime reports stay explicitly ignored (after `/*` so check-ignore matches `/reports/`).
 /reports/
+
+# tiny-brain-distill: LoRA adapter weights are large artifacts (Colab-side)
+infrastructure/tiny-brain-distill/adapter_out/
+
+# Consolidated local/generated outputs (#2567 Wave 1)
+/artifacts/

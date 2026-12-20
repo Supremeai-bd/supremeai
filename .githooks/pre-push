@@ -2,14 +2,14 @@
 # SupremeAI pre-push hook — local mirror of the CI guard roster.
 #
 # Structure (hybrid, 2026-11-17):
-#   Sections 1-12   delegate to scripts/ci/run_all_guards.py, the roster SSOT.
+#   Sections 1-12   delegate to ops/ci/run_all_guards.py, the roster SSOT.
 #                   Add a guard THERE, never here, so this hook cannot drift
 #                   away from the roster. Via the roster this hook already runs
-#                   the openapi contract gate (scripts/ci/openapi_breaking_guard.py),
-#                   BANDIT SAST GUARD (#1809) (scripts/ci/bandit_sast_guard.py),
-#                   LICENSE SSOT GUARD (#1773) (scripts/ci/license_ssot_guard.py),
-#                   CONTRACT CODEGEN GUARD (#1846) (scripts/ci/contract_codegen_guard.py)
-#                   and the npm CVE guard (scripts/ci/npm_dep_cve_guard.py).
+#                   the openapi contract gate (ops/ci/openapi_breaking_guard.py),
+#                   BANDIT SAST GUARD (#1809) (ops/ci/bandit_sast_guard.py),
+#                   LICENSE SSOT GUARD (#1773) (ops/ci/license_ssot_guard.py),
+#                   CONTRACT CODEGEN GUARD (#1846) (ops/ci/contract_codegen_guard.py)
+#                   and the npm CVE guard (ops/ci/npm_dep_cve_guard.py).
 #   Sections 13-15  changed-file-scoped fast gates. They only run when the push
 #                   actually touches their surface, so a docs-only push does not
 #                   pay for a dependency audit and vice versa. The roster above
@@ -28,7 +28,7 @@ REMOTE_NAME="${1:-}"
 REMOTE_URL="${2:-}"
 if printf '%s %s' "$REMOTE_NAME" "$REMOTE_URL" | grep -qi 'supremeai-public'; then
     echo "BLOCKED: Direct push from 'supremeai' to 'supremeai-public' is forbidden." >&2
-    echo "Use: python scripts/ci/create_cross_repo_patch.py --target public --slug <slug>" >&2
+    echo "Use: python ops/ci/create_cross_repo_patch.py --target public --slug <slug>" >&2
     exit 1
 fi
 
@@ -49,7 +49,7 @@ if [ "${SKIP_PUSH_HISTORY_GUARD:-0}" != "1" ]; then
         exit 1
     fi
     # shellcheck disable=SC2086 -- intentional word splitting of the optional flags
-    if ! printf '%s\n' "$PUSH_REFS" | python3 scripts/ci/push_history_guard.py $HISTORY_FLAGS; then
+    if ! printf '%s\n' "$PUSH_REFS" | python3 ops/ci/push_history_guard.py $HISTORY_FLAGS; then
         echo "BLOCKED (#2080): remote commit overwrite — কিছুই push হয়নি।" >&2
         exit 1
     fi
@@ -61,7 +61,7 @@ fi
 # Configure SUPREMEAI_FRESHNESS_BASE_REMOTE explicitly; without it this reports
 # unknown rather than assuming origin/upstream or blocking offline pushes.
 if command -v python3 >/dev/null 2>&1; then
-    printf '%s\n' "$PUSH_REFS" | python3 scripts/ci/pr_branch_freshness.py \
+    printf '%s\n' "$PUSH_REFS" | python3 ops/ci/pr_branch_freshness.py \
         --push-remote "$REMOTE_NAME" --push-url "$REMOTE_URL" || \
         echo "[branch-freshness] status=unknown reason=checker_failed (push continues)"
 else
@@ -83,7 +83,7 @@ fi
 cd "$REPO_ROOT"
 
 # বাংলা মন্তব্য (#1498): একই read-only advisory; ব্যর্থ হলেও আসল guards চলবে।
-"$PY" scripts/ci/check_ci_failures.py --warn-only || \
+"$PY" ops/ci/check_ci_failures.py --warn-only || \
     echo 'PIPELINE_WARNING {"status":"unknown","reason":"warning_process_failed"}'
 
 # --- changed files for this push -------------------------------------------
@@ -96,7 +96,7 @@ else
     CHANGED="$(git diff --name-only --diff-filter=ACM 'HEAD~1' 'HEAD' 2>/dev/null || true)"
 fi
 
-echo "== Sections 1-12: guard roster (scripts/ci/run_all_guards.py — SSOT) =="
+echo "== Sections 1-12: guard roster (ops/ci/run_all_guards.py — SSOT) =="
 # বাংলা মন্তব্য: স্থানীয় প্রি-পুশের জন্য ফাস্ট-লেন এমার্জেন্সি গেট এবং ৮-থ্রেড প্যারালাল এক্সিকিউশন
 ROSTER_FLAGS="--emergency -j 8"
 if [ "${FULL_PUSH:-0}" = "1" ]; then
@@ -104,18 +104,18 @@ if [ "${FULL_PUSH:-0}" = "1" ]; then
 elif [ "${FAST_PUSH:-1}" = "0" ]; then
     ROSTER_FLAGS="--fast -j 8"
 fi
-"$PY" scripts/ci/run_all_guards.py $ROSTER_FLAGS
+"$PY" ops/ci/run_all_guards.py $ROSTER_FLAGS
 
 echo "== 13. JS-DEP CVE GUARD =="
 if printf '%s\n' "$CHANGED" | grep -Eq '(^|/)package\.json$|(^|/)package-lock\.json$'; then
-    "$PY" scripts/ci/js_dep_cve_guard.py --check
+    "$PY" ops/ci/js_dep_cve_guard.py --check
 else
     echo "skip: no JS manifest changed"
 fi
 
 echo "== 14. PY-DEP CVE GUARD =="
 if printf '%s\n' "$CHANGED" | grep -Eq 'pyproject\.toml$'; then
-    "$PY" scripts/ci/py_dep_cve_guard.py --check
+    "$PY" ops/ci/py_dep_cve_guard.py --check
 else
     echo "skip: no pyproject.toml changed"
 fi
@@ -124,15 +124,15 @@ echo "== 15. DOCS LINK INTEGRITY GUARD =="
 MD_CHANGED="$(printf '%s\n' "$CHANGED" | grep -E '\.md$' || true)"
 if [ -n "$MD_CHANGED" ]; then
     # shellcheck disable=SC2086 -- intentional word splitting into --files
-    "$PY" scripts/ci/docs_link_integrity_guard.py --files $MD_CHANGED
+    "$PY" ops/ci/docs_link_integrity_guard.py --files $MD_CHANGED
 else
     echo "skip: no markdown changed"
 fi
 
 echo "== 16. EDGE-GATEWAY TS GATE (tsc --noEmit + vitest) =="
 # Issue #996 P0.1: private TS bundle এতদিন কোনো লেনেই চলত না — বদলালেই সেকেন্ডেই টাইপ/টেস্ট।
-if printf '%s\n' "$CHANGED" | grep -q '^infrastructure/edge-gateway/'; then
-    ( cd infrastructure/edge-gateway && npm install --no-audit --no-fund --silent && npm run typecheck && npm test )
+if printf '%s\n' "$CHANGED" | grep -q '^infra/edge-gateway/'; then
+    ( cd infra/edge-gateway && npm install --no-audit --no-fund --silent && npm run typecheck && npm test )
 else
     echo "skip: edge-gateway unchanged"
 fi
@@ -142,7 +142,7 @@ echo "== 17. SECURITY PATTERN PRE-PASS (sure-hits only) =="
 JS_TS_CHANGED="$(printf '%s\n' "$CHANGED" | grep -E '\.(js|jsx|mjs|cjs|ts|tsx|mts|cts|html)$' || true)"
 if [ -n "$JS_TS_CHANGED" ]; then
     # shellcheck disable=SC2086 -- intentional word splitting into --files
-    "$PY" scripts/ci/security_pattern_prepass.py --files $JS_TS_CHANGED
+    "$PY" ops/ci/security_pattern_prepass.py --files $JS_TS_CHANGED
 else
     echo "skip: no JS/TS changed"
 fi
@@ -152,14 +152,14 @@ echo "== 18. HARDCODED-DATE TEST GUARD (warning-only) =="
 TEST_CHANGED="$(printf '%s\n' "$CHANGED" | grep -E '\.(test|spec)\.(ts|tsx|js|jsx|mjs)$|_test\.(py)$' || true)"
 if [ -n "$TEST_CHANGED" ]; then
     # shellcheck disable=SC2086 -- intentional word splitting into --files
-    "$PY" scripts/ci/test_date_guard.py --files $TEST_CHANGED
+    "$PY" ops/ci/test_date_guard.py --files $TEST_CHANGED
 else
     echo "skip: no test file changed"
 fi
 
 echo "== 19. MCP CONTROL-PLANE WIRING GUARD =="
-if printf '%s\n' "$CHANGED" | grep -qE '^infrastructure/mcp-control-plane/.*\.ts$'; then
-    ( cd infrastructure/mcp-control-plane && npm run test:wiring-guard )
+if printf '%s\n' "$CHANGED" | grep -qE '^infra/mcp-control-plane/.*\.ts$'; then
+    ( cd infra/mcp-control-plane && npm run test:wiring-guard )
 else
     echo "skip: mcp-control-plane TS unchanged"
 fi

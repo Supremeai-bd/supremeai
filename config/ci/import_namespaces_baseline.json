@@ -4,9 +4,9 @@
     "adaptive_engine": 76,
     "admin": 3,
     "agents": 21,
-    "api": 455,
-    "brain": 79,
-    "database": 120,
+    "api": 454,
+    "brain": 75,
+    "database": 119,
     "memory": 17,
     "middleware": 27,
     "models": 107,
@@ -76,10 +76,6 @@
     "core/agents/churn_prophet.py": {
       "agents": 1
     },
-    "core/agents/code_vulnerability_scanner_agent.py": {
-      "api": 1,
-      "brain": 1
-    },
     "core/agents/data_trend_anomaly_agent.py": {
       "brain": 1,
       "database": 1
@@ -94,9 +90,6 @@
       "admin": 1,
       "brain": 3,
       "tools": 1
-    },
-    "core/agents/headless_terminal_agent.py": {
-      "brain": 1
     },
     "core/agents/ide/__init__.py": {
       "agents": 1
@@ -113,15 +106,8 @@
     "core/agents/live/browser_agent.py": {
       "tools": 1
     },
-    "core/agents/performance_guardian.py": {
-      "brain": 1
-    },
     "core/agents/sentinel_agent.py": {
       "monitoring": 1
-    },
-    "core/agents/user_retention_risk_agent.py": {
-      "brain": 1,
-      "database": 1
     },
     "core/agents/vulnerability_prophet.py": {
       "agents": 1
@@ -770,6 +756,10 @@
     "core/engine/vector_db.py": {
       "services": 2
     },
+    "core/execution/worker_service.py": {
+      "database": 1,
+      "utils": 1
+    },
     "core/factual_verifier.py": {
       "tools": 1
     },
@@ -1401,10 +1391,6 @@
     "core/user_profiler.py": {
       "brain": 1
     },
-    "core/worker_service.py": {
-      "database": 1,
-      "utils": 1
-    },
     "core/workers/chaos_worker.py": {
       "tools": 1,
       "utils": 1
@@ -1760,6 +1746,7 @@
     "core/api/routes/websocket_voice.py": 1,
     "core/automation/execution_recorder.py": 3,
     "core/engine/vector_db.py": 2,
+    "core/execution/worker_service.py": 1,
     "core/factual_verifier.py": 1,
     "core/feature_flag_service.py": 1,
     "core/feature_flags.py": 1,
@@ -1825,7 +1812,6 @@
     "core/tools/social/telegram_bot/ai_engine.py": 1,
     "core/tools/social/telegram_security.py": 2,
     "core/user_profiler.py": 1,
-    "core/worker_service.py": 1,
     "core/workers/chaos_worker.py": 1,
     "core/workers/precognitive_watcher.py": 1,
     "gateway/tests/test_api.py": 1,

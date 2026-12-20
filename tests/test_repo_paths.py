@@ -53,20 +53,35 @@ class TestAliasIsJustifiedByTheTree:
         assert (REPO_ROOT / BACKEND_ALIAS).is_dir()
 
     def test_backend_existed_and_was_removed(self):
-        """Record WHY the alias exists: backend/ was real, then renamed.
-
-        An earlier version of this test asserted the directory had never
-        existed. That was wrong — the clone was shallow and `git log` showed
-        nothing. `--unshallow` revealed the deletion (commit 8c3c99e3,
-        2026-11-10). The alias is a rename migration, not a workaround for a
+        """Record WHY the alias exists: backend/ was a real package, renamed
+        to core/ — the alias is a rename migration, not a workaround for a
         path that was always wrong.
+
+        Evidence chain: the deletion commit `8c3c99e3` (2026-11-10, "Fix/
+        tools and vscode ssot convergence (#584)") was recorded by an earlier
+        version of this test after `--unshallow`. The later history squash
+        `6426811` ("chore: squash git history into clean baseline",
+        2026-12-02) left that commit with **no common ancestor with main**
+        and unreachable from every ref — so `git log --all -- backend/` is
+        empty even in a full clone. This test therefore accepts both worlds:
+        empty (post-squash, expected) or the recorded deletion (if a
+        pre-squash lineage is ever reachable again), while always pinning
+        the invariant the alias actually protects — backend/ absent, core/
+        present.
         """
         out = subprocess.run(
             ["git", "log", "--oneline", "--all", "--", "backend/"],
             cwd=REPO_ROOT, capture_output=True, text=True,
         ).stdout.strip()
-        assert out, "expected backend/ to have history (was it a shallow clone?)"
+        if out:
+            assert any("8c3c99e" in line for line in out.splitlines()), (
+                "reachable backend/ history must include the recorded deletion "
+                "commit 8c3c99e3 — unexpected lineage, re-audit the alias"
+            )
         assert not (REPO_ROOT / "backend").exists(), "backend/ was recreated"
+        assert (REPO_ROOT / repo_paths.BACKEND_ALIAS).is_dir(), (
+            "alias target must exist"
+        )
 
     def test_shallow_clone_would_hide_the_history(self):
         """Document the trap: a shallow clone makes --all look empty."""

@@ -73,12 +73,29 @@ class TestKaggleCallbackDistillation(unittest.TestCase):
         self.assertTrue(res)
 
     def test_trigger_hourly_learning_cron_response(self):
+        import os
+
         from fastapi import BackgroundTasks
 
         from core.api.routes.kaggle import trigger_hourly_learning_cron
 
-        bg = BackgroundTasks()
-        res = asyncio.run(trigger_hourly_learning_cron(background_tasks=bg, x_cron_source="cloudflare-edge"))
+        # AUDIT FIX (2026-11-13) made this endpoint fail-closed on
+        # KAGGLE_CRON_SECRET + X-Cron-Secret (503 unconfigured / 401 bad
+        # secret). Exercise the authenticated happy path ops actually runs —
+        # the gate itself stays untouched.
+        secret = "test-cron-secret-not-a-real-credential"
+        os.environ["KAGGLE_CRON_SECRET"] = secret
+        try:
+            bg = BackgroundTasks()
+            res = asyncio.run(
+                trigger_hourly_learning_cron(
+                    background_tasks=bg,
+                    x_cron_source="cloudflare-edge",
+                    x_cron_secret=secret,
+                )
+            )
+        finally:
+            os.environ.pop("KAGGLE_CRON_SECRET", None)
         self.assertEqual(res["status"], "ok")
         self.assertEqual(res["action"], "hourly_learning_sync_dispatched")
         self.assertEqual(res["cron_source"], "cloudflare-edge")
