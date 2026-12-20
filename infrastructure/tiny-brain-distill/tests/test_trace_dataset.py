@@ -1,0 +1,137 @@
+"""Tests for the Problem-Solving Trace Dataset builder (issue #4, ladder step 4)."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+DISTILL_DIR = Path(__file__).resolve().parents[1]
+if str(DISTILL_DIR) not in sys.path:
+    sys.path.insert(0, str(DISTILL_DIR))
+
+import build_trace_dataset as btd
+
+SEED = DISTILL_DIR / "traces_seed.jsonl"
+
+
+def _trace(**overrides):
+    trace = {
+        "trace_id": "golden:sample-01",
+        "goal": "নতুন api key তৈরি করো",
+        "strategy": {"key": "golden:route", "steps": ["use_human_review"]},
+        "outcome": "success",
+        "consent_to_learn": True,
+        "verified": False,
+        "source_kind": "route",
+        "provenance": "golden_eval:sample-01",
+    }
+    trace.update(overrides)
+    return trace
+
+
+def test_valid_trace_passes_validation() -> None:
+    btd.validate_trace(_trace(), "test")
+
+
+@pytest.mark.parametrize(
+    "overrides, fragment",
+    [
+        ({"consent_to_learn": False}, "consent_to_learn"),
+        ({"outcome": "maybe"}, "outcome"),
+        ({"provenance": ""}, "provenance"),
+        ({"goal": "   "}, "goal"),
+        ({"source_kind": "manual"}, "source_kind"),
+        ({"strategy": {"key": "golden:route", "steps": ["has spaces"]}}, "bounded identifier"),
+        ({"strategy": {"key": "", "steps": []}}, "strategy.key"),
+        ({"trace_id": ""}, "trace_id"),
+    ],
+)
+def test_invalid_traces_fail_closed(overrides, fragment) -> None:
+    with pytest.raises(btd.DatasetError, match=fragment):
+        btd.validate_trace(_trace(**overrides), "test")
+
+
+def test_verified_true_requires_verification_reference() -> None:
+    with pytest.raises(btd.DatasetError, match="verification"):
+        btd.validate_trace(_trace(verified=True), "test")
+    ok = _trace(
+        verified=True,
+        verification={"kind": "test", "reference": "golden_eval:sample-01"},
+    )
+    btd.validate_trace(ok, "test")
+
+
+def test_split_is_deterministic_and_trace_grouped() -> None:
+    traces = btd.load_traces(SEED)
+    first = btd.split_dataset(traces, btd.DEFAULT_SALT)
+    second = btd.split_dataset(traces, btd.DEFAULT_SALT)
+    assert first == second
+    # One trace_id maps to exactly one split — grouping by construction.
+    assert set(first) == {trace["trace_id"] for trace in traces}
+    # A different salt reshuffles (salt is part of the dataset identity).
+    other = btd.split_dataset(traces, "another-salt")
+    assert other != first
+
+
+def test_split_floors_fail_closed() -> None:
+    mapping = {f"t{i}": "train" for i in range(60)}  # total+train pass, val/test empty
+    with pytest.raises(btd.DatasetError, match="val"):
+        btd.check_floors(mapping)
+
+
+def test_sft_sample_shape_and_assistant_json() -> None:
+    trace = _trace()
+    sample = btd.to_sft_sample(trace, "train")
+    roles = [message["role"] for message in sample["messages"]]
+    assert roles == ["system", "user", "assistant"]
+    assert sample["messages"][1]["content"] == trace["goal"]
+    plan = json.loads(sample["messages"][2]["content"])
+    assert set(plan) == {"strategy_key", "strategy_steps"}
+    assert plan["strategy_key"] == "golden:route"
+    assert plan["strategy_steps"] == ["use_human_review"]
+    assert sample["split"] == "train"
+    assert sample["trace_id"] == trace["trace_id"]
+
+
+def test_seed_dataset_builds_end_to_end(tmp_path) -> None:
+    report = btd.build(SEED, tmp_path, btd.DEFAULT_SALT)
+    assert report["review_status"] == "pending_owner_review"
+    samples = [
+        json.loads(line)
+        for line in (tmp_path / "problem_solving_sft.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert len(samples) >= btd.MIN_TRACES
+    manifest = json.loads((tmp_path / "split_manifest.json").read_text(encoding="utf-8"))
+    assert manifest["grouping"] == "trace_id"
+    assert manifest["leakage_check"] == "pass"
+    # Independent leakage check: no trace_id appears under two splits.
+    splits_by_trace: dict[str, set[str]] = {}
+    for sample in samples:
+        splits_by_trace.setdefault(sample["trace_id"], set()).add(sample["split"])
+    assert all(len(splits) == 1 for splits in splits_by_trace.values())
+    counts = report["by_split_traces"]
+    assert counts["train"] >= btd.MIN_TRAIN_TRACES
+    assert counts["val"] >= btd.MIN_VAL_TRACES
+    assert counts["test"] >= btd.MIN_TEST_TRACES
+
+
+def test_builder_rejects_consentless_seed(tmp_path) -> None:
+    bad_seed = tmp_path / "bad_seed.jsonl"
+    bad_seed.write_text(json.dumps(_trace(consent_to_learn=False)) + "\n", encoding="utf-8")
+    with pytest.raises(btd.DatasetError, match="consent_to_learn"):
+        btd.build(bad_seed, tmp_path / "out", btd.DEFAULT_SALT)
+    assert not (tmp_path / "out" / "problem_solving_sft.jsonl").exists()
+
+
+def test_committed_outputs_match_rebuilt_seed(tmp_path) -> None:
+    """The committed dataset must be exactly what the committed seed produces."""
+    btd.build(SEED, tmp_path, btd.DEFAULT_SALT)
+    committed = (DISTILL_DIR / "problem_solving_sft.jsonl").read_text(encoding="utf-8")
+    rebuilt = (tmp_path / "problem_solving_sft.jsonl").read_text(encoding="utf-8")
+    assert committed == rebuilt
+    committed_manifest = json.loads((DISTILL_DIR / "split_manifest.json").read_text(encoding="utf-8"))
+    rebuilt_manifest = json.loads((tmp_path / "split_manifest.json").read_text(encoding="utf-8"))
+    assert committed_manifest == rebuilt_manifest
