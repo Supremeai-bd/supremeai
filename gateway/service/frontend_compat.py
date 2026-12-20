@@ -349,17 +349,8 @@ from .frontend_compat_speech import (  # noqa: F401 — facade re-export
 # include_router() (fastapi ≥0.141) lazy marker যোগ করে, তাই ordered
 # route-table অপরিবর্তিত রাখতে সরাসরি references বসানো হয়।
 for _domain in (
-    hitl,
-    platform,
-    chat,
-    customers,
-    workspace,
-    admin_console,
-    mcp_gateway,
-    admin_platform,
-    control_plane,
-    account,
-    github,
+    hitl, platform, chat, customers, workspace, admin_console,
+    mcp_gateway, admin_platform, control_plane, account, github,
 ):
     router.routes.extend(_domain.router.routes)
 del _domain
