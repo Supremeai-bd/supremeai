@@ -235,6 +235,7 @@ def create_access_token(data: dict) -> str:
         {
             "exp": expire,
             "jti": to_encode.get("jti") or f"jti-{uuid.uuid4().hex[:16]}",
+            "type": "access",
         }
     )
     user_email = to_encode.get("sub")
@@ -455,7 +456,7 @@ async def revoke_all_user_sessions(user_id: str) -> int:
 
 
 def _decode_jwt_payload(token: str) -> dict:
-    return jwt.decode(
+    payload = jwt.decode(
         token,
         _get_jwt_secret(),
         algorithms=[ALGORITHM],
@@ -463,6 +464,14 @@ def _decode_jwt_payload(token: str) -> dict:
         issuer=JWT_ISSUER,
         options={"require": ["exp", "iss", "aud", "jti"]},
     )
+    # Refresh credentials are longer-lived and may only be exchanged at the
+    # refresh endpoint, never used as bearer credentials (including WebSockets).
+    if payload.get("type") == "refresh":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token cannot be used as an access token",
+        )
+    return payload
 
 
 async def verify_token_async(token: str) -> dict:

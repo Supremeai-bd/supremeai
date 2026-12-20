@@ -215,6 +215,28 @@ async def test_invalid_claims_are_rejected_by_all_verifiers(jwt_contract, claim,
     assert await auth.optional_current_user(invalid) is None
 
 
+@pytest.mark.asyncio
+async def test_refresh_token_is_rejected_by_sync_and_async_access_verifiers(jwt_contract):
+    security, _, _, secret = jwt_contract
+    token = jwt.encode(
+        {
+            "sub": "audit-user",
+            "role": "user",
+            "type": "refresh",
+            "exp": security.datetime.now(security.UTC) + security.timedelta(days=7),
+            "iss": security.JWT_ISSUER,
+            "aud": security.JWT_AUDIENCE,
+            "jti": "refresh-token-regression",
+        },
+        secret,
+        algorithm="HS256",
+    )
+    with pytest.raises(HTTPException, match="Refresh token"):
+        security.verify_token(token)
+    with pytest.raises(HTTPException, match="Refresh token"):
+        await security.verify_token_async(token)
+
+
 def _late_bound_loop_vars(source: str) -> list[tuple[int, str]]:
     """B023 (ruff/flake8-bugbear) semantics, hermetic: a def/lambda inside a loop
     that reads a loop variable without binding it (e.g. as a default arg).
