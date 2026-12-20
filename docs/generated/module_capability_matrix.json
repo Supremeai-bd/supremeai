@@ -242,6 +242,7 @@
       "capability_signals": [
         "browser",
         "execute",
+        "health",
         "register"
       ],
       "classification": "human_review",
@@ -608,6 +609,16 @@
       "entrypoints": [],
       "kind": "py",
       "path": "browser/tests/test_relay_surface_wiring.py"
+    },
+    {
+      "capability_signals": [
+        "browser",
+        "health"
+      ],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "browser/tests/test_scraper_root_route.py"
     },
     {
       "capability_signals": [
@@ -12190,6 +12201,16 @@
       "path": "core/tests/brain/test_brain_experience_store.py"
     },
     {
+      "capability_signals": [
+        "capability",
+        "health"
+      ],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "core/tests/brain/test_brain_goal_evaluation.py"
+    },
+    {
       "capability_signals": [],
       "classification": "test",
       "entrypoints": [],
@@ -20308,6 +20329,13 @@
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
+      "path": "gateway/service/compat/api_key_contract.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
       "path": "gateway/service/compat/chat.py"
     },
     {
@@ -22048,6 +22076,16 @@
       "path": "gateway/tests/test_issue_2420_gateway_auth_state.py"
     },
     {
+      "capability_signals": [
+        "browser",
+        "health"
+      ],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "gateway/tests/test_issue_2476_api_key_lifecycle.py"
+    },
+    {
       "capability_signals": [],
       "classification": "test",
       "entrypoints": [],
@@ -23277,6 +23315,15 @@
       "entrypoints": [],
       "kind": "ts",
       "path": "infrastructure/edge-gateway/src/routes/controlPlaneHitl.test.ts"
+    },
+    {
+      "capability_signals": [
+        "health"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "ts",
+      "path": "infrastructure/edge-gateway/src/routes/edgeUtilityRoutes.test.ts"
     },
     {
       "capability_signals": [
@@ -25650,6 +25697,15 @@
     },
     {
       "capability_signals": [
+        "capability"
+      ],
+      "classification": "adapter",
+      "entrypoints": [],
+      "kind": "ts",
+      "path": "infrastructure/mcp-control-plane/src/tools/tiny_brain_execution_state.ts"
+    },
+    {
+      "capability_signals": [
         "capability",
         "mcp",
         "register"
@@ -26757,6 +26813,7 @@
     {
       "capability_signals": [
         "capability",
+        "execute",
         "health",
         "mcp",
         "memory",
@@ -30613,6 +30670,20 @@
       "path": "scripts/monitoring/__init__.py"
     },
     {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "scripts/monitoring/free_tier_cloudflare.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "scripts/monitoring/free_tier_render.py"
+    },
+    {
       "capability_signals": [
         "health"
       ],
@@ -31200,5 +31271,5 @@
   ],
   "schema_version": "2.0",
   "source": "main",
-  "source_file_count": 3431
+  "source_file_count": 3439
 }
