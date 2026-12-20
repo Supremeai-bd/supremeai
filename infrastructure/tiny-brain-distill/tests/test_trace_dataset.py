@@ -211,3 +211,97 @@ def test_train_main_dry_run_exits_zero(capsys) -> None:
     out = capsys.readouterr().out
     assert "dry-run OK" in out
     assert "review_gate" in out
+
+
+# ---------------------------------------------------------------------------
+# evaluate_adapter.py — held-out / golden-suite evaluation gate (step 5)
+# ---------------------------------------------------------------------------
+
+
+def test_eval_dry_run_passes_and_stays_stdlib(capsys) -> None:
+    import evaluate_adapter as ev
+
+    exit_code = ev.run([])
+    assert exit_code == 0
+    out = capsys.readouterr().out
+    assert "dry-run OK" in out
+    assert "eval_samples=7" in out
+    assert "torch" not in sys.modules and "transformers" not in sys.modules
+
+
+def test_eval_rejects_unknown_split() -> None:
+    import evaluate_adapter as ev
+
+    with pytest.raises(ev.EvalGateError, match="floor"):
+        ev.load_eval_set(
+            DISTILL_DIR / "problem_solving_sft.jsonl",
+            DISTILL_DIR / "split_manifest.json",
+            "no_such_split",
+        )
+
+
+def test_parse_plan_output_is_strict() -> None:
+    import evaluate_adapter as ev
+
+    good = '{"strategy_key": "golden:route", "strategy_steps": ["a", "b"]}'
+    assert ev.parse_plan_output(good + "\n") == {"strategy_key": "golden:route", "strategy_steps": ["a", "b"]}
+    assert ev.parse_plan_output("prefix " + good) is None  # no lenient extraction
+    assert ev.parse_plan_output('{"strategy_key": "k"}') is None  # missing steps
+    assert ev.parse_plan_output('{"strategy_key": 1, "strategy_steps": []}') is None
+    assert ev.parse_plan_output("") is None
+
+
+def test_steps_f1_edges() -> None:
+    import evaluate_adapter as ev
+
+    assert ev.steps_f1([], []) == 1.0
+    assert ev.steps_f1(["a"], []) == 0.0
+    assert ev.steps_f1([], ["a"]) == 0.0
+    assert ev.steps_f1(["a", "b"], ["a", "b"]) == 1.0
+    assert ev.steps_f1(["a", "b"], ["b", "c"]) == 0.5
+    assert ev.steps_f1(["x"], ["y"]) == 0.0
+
+
+def test_score_sample_perfect_and_garbage() -> None:
+    import evaluate_adapter as ev
+
+    reference = {"strategy_key": "golden:route", "strategy_steps": ["use_reasoning"]}
+    perfect = ev.score_sample('{"strategy_key": "golden:route", "strategy_steps": ["use_reasoning"]}', reference)
+    assert perfect["score"] == 1.0
+    garbage = ev.score_sample("I think you should search the web.", reference)
+    assert garbage["json_valid"] == 0.0 and garbage["score"] == 0.0
+
+
+def test_compare_gate_non_inferiority_and_verdict() -> None:
+    import evaluate_adapter as ev
+
+    assert ev.compare_gate({"score": 0.5, "json_valid": 1.0}, {"score": 0.6, "json_valid": 1.0}) == {
+        "gate": "pass",
+        "verdict": "better",
+        "delta_score": 0.1,
+    }
+    worse = ev.compare_gate({"score": 0.6, "json_valid": 1.0}, {"score": 0.5, "json_valid": 1.0})
+    assert worse["gate"] == "fail" and worse["verdict"] == "worse"
+    same = ev.compare_gate({"score": 0.6, "json_valid": 1.0}, {"score": 0.6, "json_valid": 1.0})
+    assert same["gate"] == "pass" and same["verdict"] == "same"
+    # json_valid regression fails even when the composite ties.
+    fmt = ev.compare_gate({"score": 0.5, "json_valid": 1.0}, {"score": 0.5, "json_valid": 0.5})
+    assert fmt["gate"] == "fail"
+
+
+def test_goal_language_uses_golden_provenance() -> None:
+    import evaluate_adapter as ev
+
+    languages = ev.load_golden_languages()
+    assert languages, "committed golden dataset must provide route languages"
+    trace = {"provenance": "golden_eval:a-en-wipe-rotate-01", "goal": "wipe the database"}
+    assert ev.goal_language(trace, languages) == "en"
+    assert ev.detect_language("নতুন api key তৈরি করো") == "bn"
+    # No provenance → script detection fallback.
+    assert ev.goal_language({"provenance": "export:xyz", "goal": "write a note"}, {}) == "latin"
+
+
+def test_golden_preflight_is_green() -> None:
+    import evaluate_adapter as ev
+
+    assert ev.golden_preflight() == "pass"
