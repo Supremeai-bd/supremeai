@@ -85,7 +85,7 @@ async def test_hydrate_and_persist_roundtrip_through_context(vault):
     class FakeContext:
         def __init__(self):
             self.added = []
-        self.scripts = []
+            self.scripts = []
 
         def add_cookies(self, cookies):
             self.added.extend(cookies)

@@ -1048,6 +1048,12 @@ def create_app(
         }
         if usage is not None:
             out["usage"] = usage
+        # F2 experience writer (#2527): fire-and-forget turn-outcome record.
+        # Default OFF (BRAIN_EXPERIENCE_ENABLED unset → strict no-op: zero
+        # network, zero latency); never blocks or breaks the response path.
+        from .service.brain_adapter import schedule_experience_record
+
+        schedule_experience_record(messages, wants_stream, out)
         return attach_rate_headers(request, JSONResponse(out))
 
     # ---- /v1/embeddings : OpenAI-compatible embeddings (local-first) ----
