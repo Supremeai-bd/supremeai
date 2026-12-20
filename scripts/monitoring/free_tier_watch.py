@@ -1,25 +1,29 @@
 #!/usr/bin/env python3
-"""free_tier_watch.py — two-axis free-tier report (#1506 follow-up).
+"""free_tier_watch.py — free-tier limits and repository-evidence report (#1506 follow-up).
 
-বাংলা মন্তব্য: এই স্ক্রিপ্ট দুই দিক থেকে free-tier দেখে:
-  ১. LIMIT  — কোনো free-tier সীমা পার হয়েছে বা কাছে এসেছে (warn ≥70%, crit ≥90%)।
-  ২. UNUSED — উপকারী free feature যা আমরা এখনো ব্যবহার করছি না (future planning)।
-কখনো আন্দাজের সংখ্যা দেখায় না: মাপা না গেলে UNKNOWN বা BLIND দেখায়,
-কারণসহ। (আগের `scripts/ops/free-tier-health-check.sh` hardcoded নকল সংখ্যা দেখাত,
+বাংলা মন্তব্য: এই স্ক্রিপ্ট LIMIT ও FEATURE evidence আলাদা করে দেখায়:
+  ১. LIMIT — সীমা পার বা কাছে এসেছে; unavailable/partial হলে UNKNOWN দেখায়।
+  ২. FEATURE — source/config-এ text reference পাওয়া গেছে কি না; deployment বা live use নয়।
+কোনো estimate-কে provider counter হিসেবে দেখায় না; source অনুযায়ী label দেয়।
+(আগের `scripts/ops/free-tier-health-check.sh` hardcoded নকল সংখ্যা দেখাত,
 তাই এটি সেটির জায়গা নিয়েছে।)
 
 Measurements and where each number comes from (``source`` column):
 
-* ``static`` — read from the repository only, no secrets needed:
-  cron triggers declared in ``wrangler.toml`` files, Render instance hours
-  projected from the keep-warm worker's target list, and the UNUSED feature
-  scan driven by ``config/free_tier_policy.json``.
-* ``live`` — read from a provider API when its credentials are present:
-  Cloudflare (Worker scripts, cron schedules, Worker/KV requests for the last
-  full UTC day, Pages builds this month) for every configured account,
-  Render (services per workspace, build minutes this month), Supabase
-  (database and storage size through a read-only connection and ``psql``).
-  A live result replaces the static estimate for the same limit.
+* ``static`` — repository declarations only: cron trigger upper bounds,
+  keep-warm projections, and source-text feature candidates.
+* ``estimate`` — derived from provider API listings, not a provider usage
+  counter (currently Render always-on hours and deploy-duration minutes).
+* ``live`` — provider-reported objects/counters or read-only database values
+  (Cloudflare scripts/schedules/analytics/Pages deployments and Supabase
+  database/storage queries). Collection failures are reported as ``UNKNOWN``.
+* ``lower_bound`` — a provider listing hit the collector's pagination cap; the
+  value is a known minimum, not an exact total. Below the warning threshold,
+  the level stays ``UNKNOWN`` because the remainder was not observed.
+* ``unknown`` — the collector could not establish a value; see the finding detail.
+
+A live value replaces a static estimate only for the same limit **and scope**.
+Repository feature matches indicate code presence, never live entitlement or use.
 
 Limits, thresholds, account env names and the feature catalogue live in
 ``config/free_tier_policy.json`` (with the official source URL per limit).
@@ -47,18 +51,19 @@ import re
 import shutil
 import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
-import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 from cloudflare_accounts import load_config as load_cf_config  # noqa: E402
 from cloudflare_accounts import placement_by_account, resolve_account  # noqa: E402
+from free_tier_cloudflare import _cf_list_all, live_cloudflare as _live_cloudflare  # noqa: E402
+from free_tier_render import _parse_ts, _render_list_page, live_render as _live_render  # noqa: E402
 
 POLICY_PATH = ROOT / "config" / "free_tier_policy.json"
-CF_API = "https://api.cloudflare.com/client/v4"
 LEVEL_ORDER = {"CRIT": 0, "WARN": 1, "UNKNOWN": 2, "OK": 3}
 RENOTIFY_AFTER = dt.timedelta(days=7)
 
@@ -122,10 +127,17 @@ def render_hours_note(always_on: int, sleep_capable: int, month_hours: int, poli
 
 
 def limit_finding(policy: dict, limit_id: str, scope: str, used: float | None,
-                  source: str, detail: str = "", level: str | None = None) -> dict:
+                  source: str, detail: str = "", level: str | None = None,
+                  *, scope_key: str | None = None,
+                  covers_scopes: tuple[str, ...] = ()) -> dict:
     spec = policy["limits"][limit_id]
     pct = None if used is None else round(used * 100.0 / spec["limit"], 1)
-    return {
+    resolved_level = level
+    if resolved_level is None:
+        resolved_level = level_for(pct, policy["thresholds"])
+        if source == "lower_bound" and resolved_level == "OK":
+            resolved_level = "UNKNOWN"
+    finding = {
         "axis": "LIMIT",
         "id": limit_id,
         "scope": scope,
@@ -133,16 +145,29 @@ def limit_finding(policy: dict, limit_id: str, scope: str, used: float | None,
         "limit": spec["limit"],
         "unit": spec["unit"],
         "pct": pct,
-        "level": level or level_for(pct, policy["thresholds"]),
+        "level": resolved_level,
         "source": source,
         "detail": detail,
         "on_exceed": spec["on_exceed"],
         "reference": spec["source"],
     }
+    if scope_key:
+        finding["scope_key"] = scope_key
+    if covers_scopes:
+        finding["covers_scopes"] = list(covers_scopes)
+    return finding
 
 
-def unknown_finding(policy: dict, limit_id: str, scope: str, reason: str) -> dict:
-    return limit_finding(policy, limit_id, scope, None, "live", reason)
+def unknown_finding(policy: dict, limit_id: str, scope: str, reason: str,
+                    *, scope_key: str | None = None) -> dict:
+    return limit_finding(policy, limit_id, scope, None, "unknown", reason,
+                         scope_key=scope_key)
+
+
+def unknown_findings(policy: dict, limit_ids: tuple[str, ...], scope: str,
+                     reason: str) -> list[dict]:
+    """Emit an explicit UNKNOWN row for every metric a failed collector owns."""
+    return [unknown_finding(policy, limit_id, scope, reason) for limit_id in limit_ids]
 
 
 # ── static: repository scan ──────────────────────────────────────────────────
@@ -224,6 +249,7 @@ def static_render_findings(policy: dict, root: Path, now: dt.datetime) -> list[d
     services = parse_service_registry((root / cfg["service_registry"]).read_text(encoding="utf-8"))
     warm = keepwarm_hosts((root / cfg["keepwarm_worker"]).read_text(encoding="utf-8"))
     month_hours = hours_in_month(now)
+    key_positions = {name: position for position, name in enumerate(cfg["api_key_envs"], start=1)}
     groups: dict[str, list[str]] = {}
     cold: dict[str, list[str]] = {}
     for name, svc in services.items():
@@ -245,13 +271,16 @@ def static_render_findings(policy: dict, root: Path, now: dt.datetime) -> list[d
         if sleepy:
             detail += f" Also in this workspace (sleep when idle, hours unknown): {', '.join(sleepy)}."
         detail += " " + render_hours_note(len(hot), len(sleepy), month_hours, policy)
+        scope_key = (f"render:key#{key_positions[key]}" if key in key_positions else f"render:{label}")
         findings.append(limit_finding(policy, "render.instance_hours_workspace_month",
                                       f"render:{label}", len(hot) * month_hours, "static", detail,
-                                      level=render_hours_level(len(hot), len(sleepy), policy)))
+                                      level=render_hours_level(len(hot), len(sleepy), policy),
+                                      scope_key=scope_key))
     return findings
 
 
-def scan_unused(policy: dict, root: Path, files: list[str]) -> list[dict]:
+def scan_features(policy: dict, root: Path, files: list[str]) -> list[dict]:
+    """Report repository text evidence without inferring deployed feature use."""
     findings = []
     for feat in policy["unused_features"]:
         pattern = re.compile(feat["pattern"], re.M)
@@ -265,16 +294,27 @@ def scan_unused(policy: dict, root: Path, files: list[str]) -> list[dict]:
             if pattern.search(text):
                 hit = rel
                 break
-        if hit is None:
-            findings.append({"axis": "UNUSED", "id": feat["id"], "title": feat["title"],
-                             "free_allowance": feat["free_allowance"],
-                             "benefit": feat["benefit"], "source": "static"})
+        findings.append({
+            "axis": "FEATURE",
+            "id": feat["id"],
+            "title": feat["title"],
+            "free_allowance": feat["free_allowance"],
+            "benefit": feat["benefit"],
+            "source": "static",
+            "status": "CODE_REFERENCE_FOUND" if hit else "NO_REPOSITORY_REFERENCE",
+            "detail": (f"Text match in {hit}; deployment and live use are unverified."
+                       if hit else "No matching text in policy-scoped tracked files; entitlement and live use are unverified."),
+        })
     return findings
 
 
+def scan_unused(policy: dict, root: Path, files: list[str]) -> list[dict]:
+    """Compatibility helper: return only no-repository-reference candidates."""
+    return [f for f in scan_features(policy, root, files) if f["status"] == "NO_REPOSITORY_REFERENCE"]
+
+
 def static_idle_accounts(policy: dict, root: Path, files: list[str]) -> list[dict]:
-    """A secondary Cloudflare account is idle when no Worker is placed on it
-    (config/cloudflare_accounts.json) and no workflow references it."""
+    """Find secondary accounts with no repository deploy target; not live idleness."""
     workflows = "\n".join((root / f).read_text(encoding="utf-8", errors="replace")
                           for f in files if f.startswith(".github/workflows/"))
     placed = placement_by_account(policy["cloudflare"])
@@ -282,11 +322,12 @@ def static_idle_accounts(policy: dict, root: Path, files: list[str]) -> list[dic
     for acct in policy["cloudflare"]["accounts"][1:]:
         if acct["label"] not in placed and acct["account_id_env"] not in workflows:
             idle.append({"axis": "UNUSED", "id": f"cloudflare.account.{acct['label']}",
-                         "title": f"Cloudflare account '{acct['label']}' has no deploy target",
+                         "title": f"No repository deploy target for Cloudflare account '{acct['label']}'",
                          "free_allowance": "100k Worker requests/day, 5 cron triggers, KV/D1/R2 quotas",
-                         "benefit": "Failover copy of the edge gateway, or host the keep-warm/cron "
+                         "benefit": "Potential failover copy of the edge gateway, or host keep-warm/cron "
                                     "Workers so account 1 keeps cron headroom.",
-                         "source": "static"})
+                         "source": "static",
+                         "detail": "No placement/workflow reference found in the repository; live account state was not checked."})
     return idle
 
 
@@ -297,172 +338,25 @@ def cf_headers(policy: dict, label: str, env: dict) -> dict | None:
     return resolve_account(policy["cloudflare"], label, env).headers or None
 
 
-def _cf_get(transport: Transport, headers: dict, path: str) -> Any:
-    data = transport("GET", f"{CF_API}{path}", headers, None)
-    if not data or not data.get("success", False):
-        raise RuntimeError(f"Cloudflare API {path} returned success=false")
-    return data.get("result")
-
-
-CF_USAGE_QUERY = """query($a: String!, $s: Time!, $e: Time!, $d: Date!) {
-  viewer { accounts(filter: {accountTag: $a}) {
-    w: workersInvocationsAdaptive(limit: 10000, filter: {datetime_geq: $s, datetime_lt: $e}) { sum { requests } }
-    kv: kvOperationsAdaptiveGroups(limit: 100, filter: {date: $d}) { sum { requests } dimensions { actionType } }
-  } }
-}"""
-
-
 def live_cloudflare(policy: dict, env: dict, transport: Transport, now: dt.datetime) -> tuple[list[dict], list[dict]]:
-    limits: list[dict] = []
-    unused: list[dict] = []
-    day_end = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    day_start = day_end - dt.timedelta(days=1)
-    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    for acct in policy["cloudflare"]["accounts"]:
-        scope = f"cloudflare:{acct['label']}"
-        account_id = env.get(acct["account_id_env"])
-        headers = cf_headers(policy, acct["label"], env)
-        if not account_id or not headers:
-            limits.append(unknown_finding(policy, "cloudflare.workers_requests_day", scope,
-                                          f"{acct['account_id_env']} or its credential is not set"))
-            continue
-        try:
-            scripts = _cf_get(transport, headers, f"/accounts/{account_id}/workers/scripts") or []
-            names = [s.get("id") for s in scripts if s.get("id")]
-            crons = []
-            for name in names:
-                sched = _cf_get(transport, headers,
-                                f"/accounts/{account_id}/workers/scripts/{name}/schedules") or {}
-                crons += [f"{name} ({c.get('cron')})" for c in sched.get("schedules", [])]
-            limits.append(limit_finding(policy, "cloudflare.workers_per_account", scope,
-                                        len(names), "live", ", ".join(names)))
-            limits.append(limit_finding(policy, "cloudflare.cron_triggers_account", scope,
-                                        len(crons), "live", ", ".join(crons) or "no cron triggers"))
-            if not names:
-                unused.append({"axis": "UNUSED", "id": f"cloudflare.account.{acct['label']}",
-                               "title": f"Cloudflare account '{acct['label']}' is reachable but runs no Worker",
-                               "free_allowance": "100k Worker requests/day, 5 cron triggers, KV/D1/R2 quotas",
-                               "benefit": "Failover copy of the edge gateway, or host keep-warm/cron Workers.",
-                               "source": "live"})
-        except Exception as exc:  # noqa: BLE001 - reported, never hidden
-            limits.append(unknown_finding(policy, "cloudflare.cron_triggers_account", scope,
-                                          f"script/schedule listing failed: {type(exc).__name__}: {exc}"))
-        try:
-            body = json.dumps({"query": CF_USAGE_QUERY, "variables": {
-                "a": account_id, "s": day_start.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "e": day_end.strftime("%Y-%m-%dT%H:%M:%SZ"), "d": day_start.strftime("%Y-%m-%d")}}).encode()
-            data = transport("POST", f"{CF_API}/graphql", headers, body) or {}
-            if data.get("errors"):
-                raise RuntimeError(str(data["errors"])[:200])
-            accounts = ((data.get("data") or {}).get("viewer") or {}).get("accounts") or [{}]
-            row = accounts[0]
-            requests = sum((g.get("sum") or {}).get("requests", 0) for g in row.get("w") or [])
-            kv_reads = kv_writes = 0
-            for g in row.get("kv") or []:
-                count = (g.get("sum") or {}).get("requests", 0)
-                if (g.get("dimensions") or {}).get("actionType") == "read":
-                    kv_reads += count
-                else:
-                    kv_writes += count
-            day = day_start.strftime("%Y-%m-%d")
-            limits.append(limit_finding(policy, "cloudflare.workers_requests_day", scope,
-                                        requests, "live", f"UTC day {day}"))
-            limits.append(limit_finding(policy, "cloudflare.kv_reads_day", scope, kv_reads, "live", f"UTC day {day}"))
-            limits.append(limit_finding(policy, "cloudflare.kv_writes_day", scope, kv_writes, "live", f"UTC day {day}"))
-        except Exception as exc:  # noqa: BLE001
-            limits.append(unknown_finding(policy, "cloudflare.workers_requests_day", scope,
-                                          f"GraphQL analytics failed: {type(exc).__name__}: {exc}"))
-        try:
-            projects = _cf_get(transport, headers, f"/accounts/{account_id}/pages/projects") or []
-            builds = 0
-            for proj in projects:
-                for page in range(1, 21):
-                    deps = _cf_get(transport, headers, f"/accounts/{account_id}/pages/projects/"
-                                   f"{proj.get('name')}/deployments?page={page}&per_page=25") or []
-                    recent = [d for d in deps if str(d.get("created_on", "")) >= month_start.isoformat()[:10]]
-                    builds += len(recent)
-                    if len(deps) < 25 or len(recent) < len(deps):
-                        break
-            if projects:
-                limits.append(limit_finding(policy, "cloudflare.pages_builds_month", scope, builds, "live",
-                                            f"{len(projects)} Pages project(s), deployments since {month_start:%Y-%m-%d}"))
-        except Exception as exc:  # noqa: BLE001
-            limits.append(unknown_finding(policy, "cloudflare.pages_builds_month", scope,
-                                          f"Pages listing failed: {type(exc).__name__}: {exc}"))
-    return limits, unused
+    return _live_cloudflare(
+        policy, env, transport, now, headers_for=cf_headers,
+        limit_finding=limit_finding, unknown_finding=unknown_finding,
+        unknown_findings=unknown_findings,
+    )
 
 
 # ── live: Render ─────────────────────────────────────────────────────────────
 
 
-def _parse_ts(value: str | None) -> dt.datetime | None:
-    if not value:
-        return None
-    try:
-        return dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-
-
 def live_render(policy: dict, env: dict, transport: Transport, now: dt.datetime, root: Path) -> list[dict]:
-    cfg = policy["render"]
-    warm = keepwarm_hosts((root / cfg["keepwarm_worker"]).read_text(encoding="utf-8"))
-    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    month_hours = hours_in_month(now)
-    workspaces: dict[str, dict] = {}
-    errors = []
-    # Keys are reported by position in policy render.api_key_envs ("key#1" = first entry),
-    # never by env name or value (CodeQL py/clear-text-logging treats *api_key* data as secret).
-    for position, key_env in enumerate(cfg["api_key_envs"], start=1):
-        key = env.get(key_env)
-        if not key:
-            continue
-        headers = {"Authorization": f"Bearer {key}", "Accept": "application/json"}
-        try:
-            items = transport("GET", "https://api.render.com/v1/services?limit=100", headers, None) or []
-        except Exception as exc:  # noqa: BLE001
-            errors.append(f"key#{position}: {type(exc).__name__}")
-            continue
-        for item in items:
-            svc = item.get("service", item)
-            owner = str(svc.get("ownerId") or f"unknown-key#{position}")
-            ws = workspaces.setdefault(owner, {"keys": set(), "services": {}, "headers": headers})
-            ws["keys"].add(position)
-            ws["services"][svc.get("id")] = svc
-    findings = []
-    for owner, ws in sorted(workspaces.items()):
-        scope = f"render:{owner} ({'/'.join(f'key#{n}' for n in sorted(ws['keys']))})"
-        free = [s for s in ws["services"].values()
-                if (s.get("serviceDetails") or {}).get("plan") == "free" and s.get("suspended") != "suspended"]
-        hot = [s for s in free if re.sub(r"^https://", "", (s.get("serviceDetails") or {}).get("url", "")) in warm]
-        sleepy = [s.get("name", "?") for s in free if s not in hot]
-        detail = (f"{len(hot)} free service(s) kept awake 24/7 by keep-warm "
-                  f"({', '.join(s.get('name', '?') for s in hot) or 'none'}) x {month_hours}h.")
-        if sleepy:
-            detail += f" Also in this workspace (sleep when idle): {', '.join(sleepy)}."
-        detail += " " + render_hours_note(len(hot), len(sleepy), month_hours, policy)
-        findings.append(limit_finding(policy, "render.instance_hours_workspace_month", scope,
-                                      len(hot) * month_hours, "live", detail,
-                                      level=render_hours_level(len(hot), len(sleepy), policy)))
-        minutes = 0.0
-        try:
-            for svc in free:
-                deploys = transport("GET", f"https://api.render.com/v1/services/{svc.get('id')}/deploys?limit=100",
-                                    ws["headers"], None) or []
-                for item in deploys:
-                    dep = item.get("deploy", item)
-                    start, end = _parse_ts(dep.get("createdAt")), _parse_ts(dep.get("finishedAt"))
-                    if start and end and start >= month_start:
-                        minutes += (end - start).total_seconds() / 60.0
-            findings.append(limit_finding(policy, "render.pipeline_minutes_month", scope, round(minutes, 1),
-                                          "live", "Sum of deploy durations this month (upper bound of build minutes)."))
-        except Exception as exc:  # noqa: BLE001
-            findings.append(unknown_finding(policy, "render.pipeline_minutes_month", scope,
-                                            f"deploy listing failed: {type(exc).__name__}"))
-    if errors:
-        findings.append(unknown_finding(policy, "render.instance_hours_workspace_month", "render:api",
-                                        "service listing failed for " + ", ".join(errors)))
-    return findings
+    return _live_render(
+        policy, env, transport, now, root,
+        keepwarm_hosts=keepwarm_hosts, hours_in_month=hours_in_month,
+        render_hours_level=render_hours_level, render_hours_note=render_hours_note,
+        level_for=level_for, limit_finding=limit_finding,
+        unknown_finding=unknown_finding, unknown_findings=unknown_findings,
+    )
 
 
 # ── live: Supabase ───────────────────────────────────────────────────────────
@@ -478,11 +372,12 @@ def _psql_scalar(url: str, sql: str) -> float:
 
 
 def live_supabase(policy: dict, env: dict, psql: Callable[[str, str], float] = _psql_scalar) -> list[dict]:
+    limit_ids = ("supabase.db_size_mb", "supabase.storage_mb")
     url = next((env[n] for n in policy["supabase"]["db_url_envs"] if env.get(n)), None)
     if not url:
-        return [unknown_finding(policy, "supabase.db_size_mb", "supabase", "DB_SCHEMA_CHECK_URL is not set")]
+        return unknown_findings(policy, limit_ids, "supabase", "DB_SCHEMA_CHECK_URL is not set")
     if psql is _psql_scalar and not shutil.which("psql"):
-        return [unknown_finding(policy, "supabase.db_size_mb", "supabase", "psql client is not installed")]
+        return unknown_findings(policy, limit_ids, "supabase", "psql client is not installed")
     findings = []
     for limit_id, sql in (
         ("supabase.db_size_mb", "select pg_database_size(current_database())"),
@@ -500,10 +395,27 @@ def live_supabase(policy: dict, env: dict, psql: Callable[[str, str], float] = _
 
 
 def merge_limits(static: list[dict], live: list[dict]) -> list[dict]:
-    """A measured live value replaces the static estimate for the same limit id."""
-    measured = {f["id"] for f in live if f["level"] != "UNKNOWN"}
-    kept = [f for f in static if f["id"] not in measured]
-    rows = kept + live
+    """Replace static rows only when a non-UNKNOWN measurement covers their scope.
+
+    ``scope_key`` is a stable identity when display scopes differ (e.g. static
+    Render API-key groups versus live workspace IDs). A live row may explicitly
+    list the static key scopes it covers; an unrelated scope never suppresses a
+    static estimate just because the limit IDs match.
+    """
+    covered: set[tuple[str, str]] = set()
+    for finding in live:
+        if finding["level"] == "UNKNOWN":
+            continue
+        limit_id = finding["id"]
+        identities = {finding["scope"], finding.get("scope_key", finding["scope"])}
+        identities.update(finding.get("covers_scopes", []))
+        covered.update((limit_id, identity) for identity in identities)
+
+    def is_covered(finding: dict) -> bool:
+        identities = {finding["scope"], finding.get("scope_key", finding["scope"])}
+        return any((finding["id"], identity) in covered for identity in identities)
+
+    rows = [finding for finding in static if not is_covered(finding)] + live
     return sorted(rows, key=lambda f: (LEVEL_ORDER[f["level"]], f["id"], f["scope"]))
 
 
@@ -511,18 +423,28 @@ def build_report(policy: dict, root: Path, now: dt.datetime, live: bool, env: di
                  transport: Transport = default_transport) -> dict:
     files = tracked_files(root)
     static_limits = static_cron_findings(policy, root, files) + static_render_findings(policy, root, now)
-    unused = scan_unused(policy, root, files)
+    feature_scan = scan_features(policy, root, files)
+    unused = [f for f in feature_scan if f["status"] == "NO_REPOSITORY_REFERENCE"]
     live_limits: list[dict] = []
+    live_observed_accounts: set[str] = set()
     if live:
         cf_limits, cf_unused = live_cloudflare(policy, env, transport, now)
         live_limits += cf_limits + live_render(policy, env, transport, now, root) + live_supabase(policy, env)
         unused += cf_unused
+        live_observed_accounts = {
+            row["scope"].removeprefix("cloudflare:")
+            for row in cf_limits
+            if row["id"] == "cloudflare.workers_per_account" and row["level"] != "UNKNOWN"
+        }
     live_idle = {u["id"] for u in unused if u["id"].startswith("cloudflare.account.")}
-    unused += [u for u in static_idle_accounts(policy, root, files) if u["id"] not in live_idle]
+    unused += [
+        u for u in static_idle_accounts(policy, root, files)
+        if u["id"] not in live_idle and u["id"].removeprefix("cloudflare.account.") not in live_observed_accounts
+    ]
     return {"generated_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "mode": "live" if live else "static",
             "verified_on": policy["verified_on"], "thresholds": policy["thresholds"],
             "limits": merge_limits(static_limits, live_limits), "unused": unused,
-            "blind_spots": policy.get("blind_spots", [])}
+            "feature_scan": feature_scan, "blind_spots": policy.get("blind_spots", [])}
 
 
 def _fmt(value: Any) -> str:
@@ -537,18 +459,30 @@ def to_markdown(report: dict) -> str:
              f"Thresholds: WARN ≥ {t['warn_pct']}%, CRIT ≥ {t['crit_pct']}%, except Render instance hours: "
              "1 always-on service per workspace is OK, 1 + other free services is WARN, 2+ is CRIT. "
              f"Limits verified against official docs on {report['verified_on']}. "
-             "Render `key#N` = N-th entry of `render.api_key_envs` in config/free_tier_policy.json.", "",
-             "### 1. Limits (crossed or approaching)", "",
+             "Render `key#N` = N-th entry of `render.api_key_envs` in config/free_tier_policy.json.",
+             "Sources: `static` = repository declaration; `estimate` = derived, not a provider usage counter; "
+             "`lower_bound` = capped listing; `unknown` = measurement unavailable.", "",
+             "### 1. Limits (crossed, approaching, or not measured)", "",
              "| Level | Limit | Scope | Used / Limit | % | Source | Detail |", "|---|---|---|---|---|---|---|"]
     for f in report["limits"]:
         detail = (f["detail"] + (f" — if exceeded: {f['on_exceed']}" if f["level"] in ("WARN", "CRIT") else ""))
         lines.append(f"| {f['level']} | [{f['id']}]({f['reference']}) | {f['scope']} | "
                      f"{_fmt(f['used'])} / {_fmt(f['limit'])} {f['unit']} | {_fmt(f['pct'])} | "
                      f"{f['source']} | {detail.replace('|', '/')} |")
-    lines += ["", "### 2. Unused free-tier benefits (planning)", "",
-              "| Feature | Free allowance | Why it would help |", "|---|---|---|"]
-    for u in report["unused"]:
-        lines.append(f"| {u['title']} | {u['free_allowance']} | {u['benefit']} |")
+    lines += ["", "### 2. Repository feature evidence (not a live-use inventory)", "",
+              "A text match proves only repository code/config presence. No match does not prove the provider feature is unused.", "",
+              "| Feature | Repository evidence | Free allowance | Potential benefit |", "|---|---|---|---|"]
+    feature_ids = set()
+    for feature in report.get("feature_scan", []):
+        feature_ids.add(feature["id"])
+        lines.append(f"| {feature['title']} | {feature['status']}: {feature['detail']} | "
+                     f"{feature['free_allowance']} | {feature['benefit']} |")
+    for observation in report["unused"]:
+        if observation["id"] in feature_ids:
+            continue
+        lines.append(f"| {observation['title']} | {observation.get('source', 'unknown')}: "
+                     f"{observation.get('detail', 'availability not verified')} | "
+                     f"{observation['free_allowance']} | {observation['benefit']} |")
     lines += ["", "### 3. Not measured (blind spots)", ""]
     lines += [f"- **{b['id']}** — {b['detail']} Owner action: {b['owner_action']}" for b in report["blind_spots"]]
     return "\n".join(lines) + "\n"
@@ -563,7 +497,8 @@ def annotations(report: dict) -> list[str]:
                        f"If exceeded: {f['on_exceed']}")
     if report["unused"]:
         names = ", ".join(u["id"] for u in report["unused"])
-        out.append(f"::warning title=Unused free-tier benefits ({len(report['unused'])})::{names}")
+        out.append(f"::warning title=Unverified free-tier opportunities ({len(report['unused'])})::{names}. "
+                   "Repository absence or limited API visibility does not prove live non-use.")
     return out
 
 
@@ -589,7 +524,8 @@ def telegram_text(report: dict) -> str:
     lines = ["Free-tier watch: limit সতর্কতা"]
     lines += [f"- {f['level']} {f['id']} [{f['scope']}] {_fmt(f['pct'])}% — {f['on_exceed']}" for f in rows]
     if report["unused"]:
-        lines.append(f"অব্যবহৃত free benefit: {len(report['unused'])}টি (বিস্তারিত workflow summary-তে)")
+        lines.append(f"Repository/account observations: {len(report['unused'])}; details in the workflow summary. "
+                     "These do not establish live provider usage.")
     return "\n".join(lines)[:4000]
 
 
