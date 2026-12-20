@@ -377,14 +377,14 @@
     ]
   },
   "graph": {
-    "modules": 2095,
-    "edges": 5613,
+    "modules": 2103,
+    "edges": 5642,
     "edge_kinds": {
-      "dispatch": 316,
+      "dispatch": 320,
       "dynamic": 58,
-      "import": 4413,
-      "shell": 26,
-      "string": 796,
+      "import": 4429,
+      "shell": 28,
+      "string": 803,
       "type_checking": 4
     }
   },
@@ -447,7 +447,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2078,
+    "reachable": 2086,
     "unreachable": 17,
     "reachable_pct": 99.2
   },
@@ -709,7 +709,6 @@
       "core.api.routes.studio_compat -> jwt",
       "core.api.routes.websocket_hitl -> jwt",
       "core.api.routes.websocket_voice -> jwt",
-      "core.brain.visual_gen.render -> cairosvg",
       "core.brain.visual_gen.render -> playwright.sync_api",
       "core.ecosystem.standalone_user -> sse_starlette.sse",
       "core.errors.error_remediation -> sentence_transformers",
@@ -770,7 +769,7 @@
       "scripts.eval.vector_store_spike -> sqlite_vec",
       "scripts.ops.master_health_check -> psycopg2"
     ],
-    "unverified_count": 83,
+    "unverified_count": 82,
     "unverified_is_environment_dependent": true,
     "string_hints": [
       "core.brain.visual_gen.director -> core.brain.visual_gen.director.direct",
@@ -990,6 +989,7 @@
     "core.selfcheck",
     "core.sentinel_agent",
     "core.services.ai_models_catalog",
+    "core.services.brain.golden_eval",
     "core.services.diagram_parser_service",
     "core.services.escrow_service",
     "core.services.ide_trio.gemini_writer",

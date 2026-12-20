@@ -172,3 +172,88 @@ def test_outcome_reject_case_rejects_bad_input() -> None:
         case = next(item for item in cases if item["id"] == case_id)
         assert case["expect"].get("rejects") is True, case_id
         assert not golden_eval.evaluate_case(case), case_id
+
+
+def test_goal_contract_cases_all_pass_and_meet_floor() -> None:
+    cases = golden_eval.load_cases()
+    contract_cases = [case for case in cases if case["kind"] == "goal_contract"]
+    assert len(contract_cases) >= golden_eval.MIN_BY_KIND["goal_contract"]
+    for case in contract_cases:
+        failures = golden_eval.evaluate_case(case)
+        assert not failures, f"{case['id']}: {failures}"
+
+
+def test_goal_contract_wrong_status_is_detected() -> None:
+    cases = golden_eval.load_cases()
+    case = dict(next(item for item in cases if item["id"] == "gc-en-roundtrip-leg1-01"))
+    case["expect"] = {**case["expect"], "uncertainty_status": "clarified"}
+    failures = golden_eval.evaluate_case(case)
+    assert failures
+    assert any("uncertainty_status" in failure for failure in failures)
+
+
+def test_goal_contract_roundtrip_is_language_independent() -> None:
+    cases = golden_eval.load_cases()
+    legs = {
+        language: [
+            item
+            for item in cases
+            if item["kind"] == "goal_contract" and item["expect"].get("language") == language
+            and "roundtrip" in item["id"]
+        ]
+        for language in ("bn", "bn-Latn", "en")
+    }
+    for language, items in legs.items():
+        assert len(items) == 2, f"{language}: expected a leg1+leg2 pair, got {len(items)}"
+    # Leg 1s carry identical structural input across languages: same status must follow.
+    leg1_structures = {
+        language: next(item for item in items if "leg1" in item["id"])["input"]
+        for language, items in legs.items()
+    }
+    assert leg1_structures["bn"] == leg1_structures["bn-Latn"] == leg1_structures["en"]
+    for language, items in legs.items():
+        statuses = {
+            "leg1": next(item for item in items if "leg1" in item["id"])["expect"]["uncertainty_status"],
+            "leg2": next(item for item in items if "leg2" in item["id"])["expect"]["uncertainty_status"],
+        }
+        assert statuses == {"leg1": "needs_clarification", "leg2": "clarified"}, language
+
+
+def test_goal_contract_structural_rule_is_pinned_in_code() -> None:
+    from core.services.brain.main import RouteRequest, assess_uncertainty_status
+
+    partial = [{"capability_name": "docs_draft", "outcome": "partial"}]
+    assert assess_uncertainty_status(RouteRequest(task="x", previous_attempts=partial)) == "needs_clarification"
+    assert (
+        assess_uncertainty_status(RouteRequest(task="x", clarification="  fix it  ", previous_attempts=partial))
+        == "clarified"
+    )
+    assert assess_uncertainty_status(RouteRequest(task="x")) == "not_assessed"
+    # Whitespace-only clarification does not count (strip rule).
+    assert (
+        assess_uncertainty_status(RouteRequest(task="x", clarification="   ", previous_attempts=partial))
+        == "needs_clarification"
+    )
+    # Clarification alone is sufficient; non-partial outcomes never trigger it.
+    assert assess_uncertainty_status(RouteRequest(task="x", clarification="done")) == "clarified"
+    assert (
+        assess_uncertainty_status(
+            RouteRequest(task="x", previous_attempts=[{"capability_name": "a", "outcome": "failure"}])
+        )
+        == "not_assessed"
+    )
+
+
+def test_goal_contract_unknown_expect_key_is_rejected() -> None:
+    cases = golden_eval.load_cases()
+    tampered = dict(next(item for item in cases if item["kind"] == "goal_contract"))
+    tampered["expect"] = {**tampered["expect"], "reads_task_text": True}
+    with pytest.raises(ValueError, match="unknown goal-contract expectation keys"):
+        golden_eval.validate_goal_contract_case(tampered)
+
+
+def test_goal_contract_kind_floor_fails_closed() -> None:
+    cases = golden_eval.load_cases()
+    shrunken = [case for case in cases if case["kind"] != "goal_contract"]
+    with pytest.raises(golden_eval.GoldenEvalError, match="goal_contract"):
+        golden_eval.assert_suite_floors(shrunken)
