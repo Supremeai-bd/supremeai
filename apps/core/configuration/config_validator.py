@@ -799,7 +799,10 @@ class SettingsValidationMixin:
             return bool(value)
 
         if self.env in {"production", "staging"}:
+            # বাংলা মন্তব্য (#2566): শুধুমাত্র SUPREMEAI_API_KEY-ই ইউজার-ফেসিং কী;
+            # এটি থাকলে কোনো 3rd-party LLM provider key (Gemini/Groq/OpenRouter/OpenAI) বাধ্যতামূলক নয়।
             _LLM_CRITICAL_KEYS = [
+                "SUPREMEAI_API_KEY",
                 "GEMINI_API_KEY",
                 "OPENROUTER_API_KEY",
                 "GROQ_API_KEY",
@@ -810,13 +813,17 @@ class SettingsValidationMixin:
             # while Pydantic is constructing the settings object. Check the
             # already-loaded in-memory cache and process environment only.
             cached_secrets = getattr(self, "_cached_secrets", {}) or {}
-            configured_llm_keys = {
-                key
-                for key in _LLM_CRITICAL_KEYS
-                if _secret_is_set(cached_secrets.get(key)) or _secret_is_set(os.getenv(key))
-            }
-            available = [k for k in _LLM_CRITICAL_KEYS if k in configured_llm_keys]
-            missing = [k for k in _LLM_CRITICAL_KEYS if k not in configured_llm_keys]
+            if _secret_is_set(cached_secrets.get("SUPREMEAI_API_KEY")) or _secret_is_set(os.getenv("SUPREMEAI_API_KEY")):
+                available = ["SUPREMEAI_API_KEY"]
+                missing = []
+            else:
+                configured_llm_keys = {
+                    key
+                    for key in _LLM_CRITICAL_KEYS
+                    if _secret_is_set(cached_secrets.get(key)) or _secret_is_set(os.getenv(key))
+                }
+                available = [k for k in _LLM_CRITICAL_KEYS if k in configured_llm_keys]
+                missing = [k for k in _LLM_CRITICAL_KEYS if k not in configured_llm_keys]
             if not available:
                 logger.warning(
                     "🚨 BOOT-TIME ALERT: কোনো LLM API key পাওয়া যায়নি! "

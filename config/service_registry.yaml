@@ -58,9 +58,9 @@ services:
     memory_budget_mb: 512
     estimated_ram_mb: 65
     deploy_key: api
-    dockerfile: gateway/Dockerfile
+    dockerfile: apps/gateway/Dockerfile
     docker_context: .
-    entrypoint: "uvicorn gateway.service.app:app --host 0.0.0.0 --port ${PORT:-8787}"
+    entrypoint: "uvicorn apps.gateway.service.app:app --host 0.0.0.0 --port ${PORT:-8787}"
     local_port: 8787
     container_port: 8787
     health_path: /healthz
@@ -78,13 +78,13 @@ services:
       - SUPREMEAI_API_URL
       - SUPREMEAI_GATEWAY_URL
     watch_paths:
-      - "gateway/**"
+      - "apps/gateway/**"
       - "render.yaml"
       - "scripts/runtime/infisical_bootstrap.py"
     exclude_paths:
       - "scripts/lib/render_client.py"
-      # বাংলা মন্তব্য (#1502 part 3): root .dockerignore gateway/tests/ বাদ দেয় — image-এ নেই।
-      - "gateway/tests/**"
+      # বাংলা মন্তব্য (#1502 part 3): root .dockerignore apps/gateway/tests/ বাদ দেয় — image-এ নেই।
+      - "apps/gateway/tests/**"
 
   scraper:
     render_name: supremeai-browser
@@ -97,8 +97,8 @@ services:
     memory_budget_mb: 512
     estimated_ram_mb: 35
     deploy_key: scraper
-    dockerfile: browser/Dockerfile
-    docker_context: browser
+    dockerfile: apps/browser/Dockerfile
+    docker_context: apps/browser
     entrypoint: "uvicorn main:app --host 0.0.0.0 --port ${PORT:-8080}"
     local_port: 8788
     container_port: 8080
@@ -120,12 +120,12 @@ services:
     # *.py কপি করে; সাব-ফোল্ডার (tests/, scripts/, ghost_tower/ …), LICENSE,
     # pyproject.toml image-এ যায় না। fnmatch-এ `*` স্ল্যাশও মেলায়, তাই `browser/*/**` বাদ।
     watch_paths:
-      - "browser/Dockerfile"
-      - "browser/requirements.txt"
-      - "browser/*.py"
+      - "apps/browser/Dockerfile"
+      - "apps/browser/requirements.txt"
+      - "apps/browser/*.py"
       - "render.yaml"
     exclude_paths:
-      - "browser/*/**"
+      - "apps/browser/*/**"
 
   mcp:
     # বাংলা মন্তব্য (#1502): Render native node; rootDir-এর বাইরেও build/start assets নেয়।
@@ -176,8 +176,8 @@ services:
     memory_budget_mb: 512
     estimated_ram_mb: 140
     deploy_key: core
-    dockerfile: core/Dockerfile
-    docker_context: core
+    dockerfile: apps/core/Dockerfile
+    docker_context: apps/core
     entrypoint: "python main.py"
     local_port: 8000
     container_port: 8080
@@ -199,13 +199,13 @@ services:
       - USER_BACKEND_URL
     # বাংলা মন্তব্য (#1502): image-এর context ছাড়া source change rebuild নয়।
     watch_paths:
-      - "core/**"
+      - "apps/core/**"
       - "render.yaml"
-    # বাংলা মন্তব্য (#1502 part 3): core/tests/** image-এ কপি হলেও runtime কখনো
+    # বাংলা মন্তব্য (#1502 part 3): apps/core/tests/** image-এ কপি হলেও runtime কখনো
     # পড়ে/চালায় না (Dockerfile-এ test step নেই; ci-runner suspended) — শুধু test
     # বদলালে core/worker rebuild নয়। mesh parity একই exclude মানে।
     exclude_paths:
-      - "core/tests/**"
+      - "apps/core/tests/**"
 
   worker:
     render_name: supremeai-worker
@@ -216,8 +216,8 @@ services:
     estimated_ram_mb: 80
     deploy_key: worker
     # বাংলা মন্তব্য (#1502): live worker-ও core/Dockerfile/context ব্যবহার করে।
-    dockerfile: core/Dockerfile
-    docker_context: core
+    dockerfile: apps/core/Dockerfile
+    docker_context: apps/core
     entrypoint: "uvicorn worker:app --host 0.0.0.0 --port 8080"
     local_port: 8080
     container_port: 8080
@@ -232,13 +232,13 @@ services:
     url_aliases: []
     # বাংলা মন্তব্য (#1502): image-এর context ছাড়া source change rebuild নয়।
     watch_paths:
-      - "core/**"
+      - "apps/core/**"
       - "render.yaml"
-    # বাংলা মন্তব্য (#1502 part 3): core/tests/** image-এ কপি হলেও runtime কখনো
+    # বাংলা মন্তব্য (#1502 part 3): apps/core/tests/** image-এ কপি হলেও runtime কখনো
     # পড়ে/চালায় না (Dockerfile-এ test step নেই; ci-runner suspended) — শুধু test
     # বদলালে core/worker rebuild নয়। mesh parity একই exclude মানে।
     exclude_paths:
-      - "core/tests/**"
+      - "apps/core/tests/**"
 
   brain:
     render_name: supremeai-brain
@@ -249,9 +249,9 @@ services:
     memory_budget_mb: 512
     estimated_ram_mb: 95
     deploy_key: brain
-    dockerfile: core/services/brain/Dockerfile
-    docker_context: core/services/brain
-    entrypoint: "python core/services/brain/main.py"
+    dockerfile: apps/core/services/brain/Dockerfile
+    docker_context: apps/core/services/brain
+    entrypoint: "python apps/core/services/brain/main.py"
     local_port: 8080
     container_port: 8080
     health_path: /health
@@ -266,7 +266,7 @@ services:
     url_aliases: []
     # বাংলা মন্তব্য (#1502): image-এর context ছাড়া source change rebuild নয়।
     watch_paths:
-      - "core/services/brain/**"
+      - "apps/core/services/brain/**"
       - "render.yaml"
 
   cloudflare:

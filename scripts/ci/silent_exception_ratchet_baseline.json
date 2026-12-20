@@ -6,6 +6,6 @@
     ".github/scripts/constitution/rules/base.py": 3,
     ".github/scripts/constitution/rules/rel001_no_silent_failure.py": 1,
     ".github/scripts/constitution/rules/sec002_no_secret_hardcoding.py": 1,
-    "core/examples/sample_buggy.py": 1
+    "apps/core/examples/sample_buggy.py": 1
   }
 }
