@@ -32,7 +32,10 @@ def _declares(rel: str, name: str) -> bool:
 def _only_declaration(name: str) -> list[str]:
     found = []
     for path in ROOT.rglob("*.py"):
-        if any(p in path.parts for p in ("__pycache__", ".git", "node_modules", "tests")):
+        # বাংলা: `make venv`-এর রিপো-রুটের `.venv/` (vendored deps-এ ওই enum থাকলেও
+        # সেটা ঘোষণা নয়) এবং site-packages কখনোই রিপো-ঘোষণা গণনায় আসবে না।
+        if any(p in path.parts for p in ("__pycache__", ".git", "node_modules", "tests",
+                                         ".venv", "venv", "site-packages")):
             continue
         try:
             tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))

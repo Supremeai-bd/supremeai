@@ -222,13 +222,15 @@ def test_owner_read_retries_one_transient_then_succeeds(monkeypatch):
     assert len(calls) == 2
 
 
-def test_owner_read_gives_up_after_one_retry_and_stays_fail_closed(monkeypatch):
+def test_owner_read_gives_up_after_two_retries_and_stays_fail_closed(monkeypatch):
+    # বাংলা: owner_api সর্বোচ্চ ৩টি attempt (2s → 3s backoff) — তিনটিই 502 হলে
+    # fail-closed: status জানা গেলেও (status=unknown) কোনো policy bypass নয়।
     calls, run = _fake_owner_run([(1, "", "gh: HTTP 502"), (1, "", "gh: HTTP 502")])
     monkeypatch.setattr(gh_transport.subprocess, "run", run)
     monkeypatch.setattr(gh_transport.time, "sleep", lambda _: None)
     with pytest.raises(owner_approval.GitHubAPIError) as error:
         gh_transport.owner_api("repos/o/r/pulls/1")
-    assert len(calls) == 2 and "status=unknown" in str(error.value)
+    assert len(calls) == 3 and "status=unknown" in str(error.value)
     assert gh_transport.owner_api("repos/o/r/pulls/1", check=False) is None
 
 
@@ -308,11 +310,12 @@ def test_5xx_with_empty_body_is_never_read_as_success(monkeypatch):
     assert len(calls) == 1  # mutation কখনো retry হয় না
 
 
-def test_a_5xx_on_a_read_is_retried_once_then_reported_with_status(monkeypatch):
+def test_a_5xx_on_a_read_is_retried_until_giving_up_then_reported_with_status(monkeypatch):
+    # বাংলা: ৩টি attempt পর্যন্ত retry (2s → 3s), তারপর status সহ fail-closed।
     calls = _stub(monkeypatch, [(1, HTTP_500, ""), (1, HTTP_500, "")])
     with pytest.raises(owner_approval.GitHubAPIError) as error:
         gh_transport.owner_api("repos/o/r/pulls/1")
-    assert "status=500" in str(error.value) and len(calls) == 2
+    assert "status=500" in str(error.value) and len(calls) == 3
 
 
 def test_headers_are_stripped_before_json_decode(monkeypatch):
