@@ -32,13 +32,14 @@ import os
 import sys
 from pathlib import Path
 
-# Ordered, validated destinations. Only these two advisory levels are supported;
+# Ordered, validated destinations. Advisory levels + unassessed/partial marker (#2443):
 # errors should fail the job directly rather than be "emitted" here.
 _LEVEL_FILES = {
     "warning": "warnings.txt",
     "hint": "hints.txt",
+    "not_assessed": "not_assessed.txt",
 }
-_GH_LEVEL = {"warning": "warning", "hint": "notice"}
+_GH_LEVEL = {"warning": "warning", "hint": "notice", "not_assessed": "warning"}
 
 
 def emit(level: str, message: str) -> None:
