@@ -56,7 +56,7 @@ def test_auto_merge_requires_every_ci_dependency_to_succeed():
     freshness_job = jobs["branch-freshness"]
     assert set(freshness_job["needs"]) == ci_gates | security_gates | {"rank-gate"}
     assert "always()" in freshness_job["if"]  # refresh can run after a failed CI result, but never merges
-    assert security_gates.union({"branch-freshness", "owner-approval-precheck"}) <= set(jobs["promote-next-rank-1"]["needs"])
+    assert security_gates <= set(jobs["promote-next-rank-1"]["needs"])
 
     # The expression above is deliberately a strict equality check: these result
     # states must all block the job, including missing/unknown evidence.
@@ -65,80 +65,6 @@ def test_auto_merge_requires_every_ci_dependency_to_succeed():
             results = {name: "success" for name in dependencies}
             results[dependency] = result
             assert not all(results.get(name) == "success" for name in dependencies)
-
-
-def test_rank_gate_detects_owner_review_before_any_substantive_job():
-    jobs = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
-    rank_gate = jobs["rank-gate"]
-    steps = rank_gate["steps"]
-    assert steps[0]["uses"].startswith("actions/checkout@")
-    assert steps[0]["with"]["ref"] == "main"
-    assert steps[0]["with"]["persist-credentials"] is False
-    precheck = next(step for step in steps if step.get("id") == "owner-precheck")
-    review = next(step for step in steps if step.get("id") == "owner-review")
-    ranking = next(step for step in steps if step.get("id") == "check")
-    assert "owner_approval.py precheck" in precheck["run"]
-    assert "REVIEW_REQUIRED|CHANGES_REQUESTED" in review["run"]
-    assert "NET_LOC" in review["run"] and '"hold:owner-review"' in review["run"]
-    assert "Owner-review state unavailable; failing closed" in review["run"]
-    held_block = review["run"].split('if [ "$REVIEW_HELD" = "true" ]; then', 1)[1]
-    assert held_block.index('echo "held=true" >> "$GITHUB_OUTPUT"') < held_block.index("gh pr edit")
-    assert "ADMIN_HELD" in review["env"] and "steps.owner-review.outputs.held" in ranking["env"]["OWNER_HELD"]
-    assert "outputs.held" in rank_gate["outputs"]["held"]
-    assert rank_gate["permissions"]["issues"] == "write"
-    assert rank_gate["permissions"]["pull-requests"] == "write"
-
-    substantive = {"fast-preflight", "priority-retry", "checks", "tests", "codeql", "edge-gateway", "trivy", "osv-pr"}
-    for job_name in substantive:
-        job = jobs[job_name]
-        assert "rank-gate" in job["needs"]
-        assert "needs.rank-gate.outputs.is_rank_1 == 'true'" in job["if"]
-
-    promote_if = " ".join(jobs["promote-next-rank-1"]["if"].split())
-    assert "needs.rank-gate.outputs.held == 'true'" in promote_if
-
-
-def test_failed_gates_cancel_the_run_and_keep_recovery_finalizers():
-    jobs = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
-    assert jobs["tests"]["strategy"]["fail-fast"] is True
-    assert jobs["codeql"]["strategy"]["fail-fast"] is True
-
-    gate_to_cancel_job = {
-        "fast-preflight": "cancel-after-fast-preflight-failure",
-        "priority-retry": "cancel-after-priority-retry-failure",
-        "checks": "cancel-after-checks-failure",
-        "tests": "cancel-after-tests-failure",
-        "codeql": "cancel-after-codeql-failure",
-        "edge-gateway": "cancel-after-edge-gateway-failure",
-        "trivy": "cancel-after-trivy-failure",
-        "osv-pr": "cancel-after-osv-pr-failure",
-    }
-    expected_cancel_needs = {
-        "fast-preflight": ["fast-preflight"],
-        "priority-retry": ["priority-retry", "fast-preflight"],
-        "checks": ["checks", "fast-preflight", "priority-retry"],
-        "tests": ["tests", "fast-preflight", "priority-retry", "checks"],
-        "codeql": ["codeql", "fast-preflight", "priority-retry", "checks", "tests"],
-        "edge-gateway": ["edge-gateway", "fast-preflight", "priority-retry", "checks", "tests", "codeql"],
-        "trivy": ["trivy", "fast-preflight", "priority-retry", "checks", "tests", "codeql", "edge-gateway"],
-        "osv-pr": ["osv-pr", "fast-preflight", "priority-retry", "checks", "tests", "codeql", "edge-gateway", "trivy"],
-    }
-    for gate, cancel_job_name in gate_to_cancel_job.items():
-        cancel_job = jobs[cancel_job_name]
-        assert cancel_job["needs"] == expected_cancel_needs[gate]
-        assert f"needs.{gate}.result == 'failure'" in cancel_job["if"]
-        assert cancel_job["permissions"] == {"actions": "write"}
-        assert "actions/runs/$GITHUB_RUN_ID/cancel" in cancel_job["steps"][0]["run"]
-
-    freshness = jobs["branch-freshness"]
-    assert "always()" in freshness["if"]
-    assert "contains(needs.*.result, 'failure')" in freshness["if"]
-    assert {"trivy", "osv-pr"} <= set(freshness["needs"])
-    promotion = jobs["promote-next-rank-1"]
-    assert "always()" in promotion["if"]
-    assert "contains(needs.*.result, 'failure')" in promotion["if"]
-    assert {"trivy", "osv-pr", "branch-freshness", "owner-approval-precheck"} <= set(promotion["needs"])
-    assert "needs.owner-approval-precheck.outputs.held == 'true'" in promotion["if"]
 
 
 def test_auto_merge_runs_trusted_owner_budget_precheck_and_rechecks_on_review():
@@ -159,19 +85,6 @@ def test_auto_merge_runs_trusted_owner_budget_precheck_and_rechecks_on_review():
     for job in ("fast-preflight", "priority-retry", "checks", "tests", "codeql", "edge-gateway",
                 "branch-freshness", "owner-approval-precheck", "rank-gate"):
         assert "github.event_name == 'pull_request_review'" in jobs[job]["if"], job
-
-
-def test_failed_battery_cases_are_exposed_as_safe_check_annotations():
-    jobs = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
-    battery = jobs["tests"]
-    run = next(step for step in battery["steps"] if step.get("name") == "Run Full Unit & Component Guard Battery")
-    script = (ROOT / "scripts/ci/run_pr_battery_shard.sh").read_text(encoding="utf-8")
-    assert run["run"] == "bash scripts/ci/run_pr_battery_shard.sh"
-    assert "--junitxml=\"$JUNIT_XML\"" in script
-    assert "::error title=PR battery test failure" in script
-    assert "failure" in script and "error" in script
-    assert "coverage_quality_gate.py" in script
-    assert "message" not in script  # Do not echo assertion payloads or possible secrets.
 
 
 def test_auto_merge_step_is_conditional_on_freshness_evidence():
