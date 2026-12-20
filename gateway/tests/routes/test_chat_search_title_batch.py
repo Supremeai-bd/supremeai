@@ -50,7 +50,7 @@ class _FakeTable:
         self._ops.append(("update", payload))
         return self
 
-    async def execute(self):
+    def execute(self):
         self._recorder.append((self._name, self._select, tuple(self._ops)))
         data = self._router(self._name, self._select, self._ops)
         return SimpleNamespace(data=data)
