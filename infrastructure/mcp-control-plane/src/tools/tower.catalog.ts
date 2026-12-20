@@ -247,7 +247,12 @@ export class TowerToolCatalog {
         ? { ok: true, value: {} }
         : { ok: false, error: `Tool '${name}' does not accept arguments.` };
     }
-    const parsed = z.object(shape).partial().strict().safeParse(args);
+    return this.formatZodResult(z.object(shape).partial().strict().safeParse(args));
+  }
+
+  private formatZodResult(
+    parsed: z.SafeParseReturnType<unknown, Record<string, unknown>>,
+  ): { ok: true; value: Record<string, unknown> } | { ok: false; error: string } {
     if (!parsed.success) {
       return {
         ok: false,
@@ -267,14 +272,7 @@ export class TowerToolCatalog {
     if (denial) return { ok: false, error: denial };
     const shape = entry.outputSchema as z.ZodRawShape | undefined;
     if (!shape) return { ok: false, error: `Tool '${name}' has no registered output schema.` };
-    const parsed = z.object(shape).safeParse(value);
-    if (!parsed.success) {
-      return {
-        ok: false,
-        error: parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; "),
-      };
-    }
-    return { ok: true, value: parsed.data };
+    return this.formatZodResult(z.object(shape).safeParse(value));
   }
 
   async invoke(
