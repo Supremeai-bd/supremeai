@@ -197,6 +197,8 @@ jobs:
       contents: read
     steps:
     - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      with:
+        persist-credentials: false
     - name: Setup Python
       uses: ./.github/actions/python-setup
       with:
@@ -296,6 +298,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      with:
+        persist-credentials: false
     - name: Setup Python
       uses: ./.github/actions/python-setup
       with:
@@ -342,6 +346,8 @@ jobs:
           exit 1
 
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
+        with:
+          persist-credentials: false
 
       - name: Validate authorized staging target syntax
         run: |
@@ -492,6 +498,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - name: Check studio surface presence
         id: check_studio
         run: |

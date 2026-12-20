@@ -120,7 +120,17 @@ class KaggleOrchestrator:
         if cls._instance is None:
             # Initialize with accounts from settings
             accounts = []
-            keys = settings.kaggle_api_keys
+            # Settings never declared `kaggle_api_keys` (extra="ignore" drops
+            # undeclared env vars), so the direct attribute access crashed
+            # get_instance() — and with it the hourly cron endpoint — with
+            # AttributeError. Read the documented KAGGLE_API_TOKENS env var
+            # directly (same idiom as KAGGLE_TASK_TIMEOUT in __init__); an
+            # absent value means zero accounts, not a 500.
+            keys = getattr(settings, "kaggle_api_keys", None) or [
+                k.strip()
+                for k in os.getenv("KAGGLE_API_TOKENS", "").split(",")
+                if k.strip()
+            ]
             for i, key in enumerate(keys):
                 # Simple extraction: normally Kaggle tokens are username:key
                 username = f"supremeai_worker_{i + 1}"

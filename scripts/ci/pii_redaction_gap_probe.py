@@ -190,26 +190,33 @@ def self_test() -> bool:
         raise AssertionError()
     print("  PASS | control lane: dict-key regex redacts proper secret keys")
 
-    # 2. The gap MUST be real on pristine main: free-text PII (person, email,
-    #    phone, address, IBAN) MUST survive redact() — entities are NOT
-    #    secret-shaped literals, so no environment hook can confound this.
-    #    (If this assert fails, the gap is closed — a GOOD failure; update #1784.)
+    # 2. Free-text entity redaction — state as pinned2026-12-20 (dossier
+    #    section "2026-12-20 update"): email/phone/IBAN (web-research) and
+    #    the browser-DOM lane are REDACTED now; person name + address still
+    #    survive. Either direction changing = state change → update dossier.
     rep = gap_report()
     text_lane = next(l for l in rep["per_lane"] if "web-research" in l["lane"])
-    if not (text_lane["survived"] == text_lane["planted"] == 5):
-        raise AssertionError("free-text PII now redacted — gap closed, update #1784")
+    if not (text_lane["planted"] == 5 and text_lane["survived"] == 2):
+        raise AssertionError(
+            "free-text survivor count changed (was planted=5 survived=2) — update dossier"
+        )
     dom_lane = next(l for l in rep["per_lane"] if "browser DOM" in l["lane"])
-    if not (dom_lane["survived"] == 2):
-        raise AssertionError("DOM free-text PII now redacted — update #1784")
-    print(f"  PASS | free-text gap is real: {text_lane['survived'] + dom_lane['survived']}/7 entity PII survived redact()")
+    if not (dom_lane["planted"] == 2 and dom_lane["survived"] == 0):
+        raise AssertionError(
+            "DOM lane state changed (was planted=2 survived=0) — update dossier"
+        )
+    print(
+        f"  PASS | free-text state pinned: "
+        f"{text_lane['survived'] + dom_lane['survived']}/7 entity PII still survives redact()"
+    )
 
     # 3. Value-side secret: measured via runtime-computed token (hook-immune).
-    #    The 647-B contract redacts by KEY name only — a secret under an
+    #    The contract still redacts by KEY name only — a secret under an
     #    innocent key ('note') MUST survive. (If this fails, value-side
-    #    redaction landed — update #1784.)
+    #    redaction landed — update the dossier.)
     token_lane = next(l for l in rep["per_lane"] if "value-side" in l["lane"])
     if not (token_lane["survived"] == 1):
-        raise AssertionError("value-side secret now redacted by the contract — gap closed, update #1784")
+        raise AssertionError("value-side secret now redacted by the contract — update dossier")
     print("  PASS | value-side gap is real: ghp_ token under key 'note' survived (runtime-built, hook-immune)")
 
     # 3. Benign lane must have zero planted PII by construction.
