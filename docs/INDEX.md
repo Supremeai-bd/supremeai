@@ -51,6 +51,7 @@ The active documents in this repository govern live production operations, archi
 | [`docs/specs/`](specs/) | Active feature specifications (Spec-Driven Development) |
 | [`.agents/`](../.agents/) | Executable agent skills, workflows, and prompts |
 | [`docs/agents/BRIDGE_WAF_SIGNATURES.md`](agents/BRIDGE_WAF_SIGNATURES.md) | Tower-WAF payload families that make a file unpushable via the bridge, plus the fragment workaround (#1197) |
+| [`docs/HONESTY_FEATURE_PARITY.md`](HONESTY_FEATURE_PARITY.md) | Honesty-feature parity ownership table — gateway-only (F1–F4 Brain adapters) vs core-only (curriculum/recall/i18n) surfaces with file:line anchors and drift-prevention rules (F6 #2547 R2, V4 mitigation) |
 
 ## Project simplification
 
