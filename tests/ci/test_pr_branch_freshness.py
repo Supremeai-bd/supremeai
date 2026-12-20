@@ -173,8 +173,9 @@ def test_checker_failures_and_ambiguous_config_never_block(monkeypatch, capsys) 
     assert "status=unknown" in capsys.readouterr().out
 
 
-def test_main_pipeline_does_not_cancel_inflight_runs_but_pr_lane_keeps_supersession() -> None:
+def test_main_and_pr_lanes_do_not_cancel_inflight_runs() -> None:
     unified = (ROOT / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8")
     pr_lane = (ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8")
     assert "cancel-in-progress: false" in unified
-    assert "cancel-in-progress: true" in pr_lane
+    assert "group: ci-pr-serial-lane" in pr_lane
+    assert "cancel-in-progress: false" in pr_lane

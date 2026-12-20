@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """PR priority-retry stage (roadmap Plan A2) — আগের ব্যর্থ চেক আগে চালায়।
 
-প্রবাহ: PR push → fast-preflight (৩০-৬০সে blocking) → **এই stage** → বাকি
-required jobs parallel। এই stage trusted GitHub API (read-only) থেকে একই PR-এর
-সর্বশেষ সম্পূর্ণ non-cancelled পূর্ববর্তী run-এর failed job খোঁজে, পরিচিত
-ম্যাপযোগ্য job (ব্যাটারি/গার্ড শার্ড) নতুন SHA-তে আগে চালায়।
+প্রবাহ: PR push → Dynamic Rank-1/owner-review gate → fast-preflight → **এই
+stage** → serial required-check lane. এই stage trusted GitHub API (read-only)
+থেকে একই PR-এর সর্বশেষ completed পূর্ববর্তী run-এর failed job খোঁজে (failure-cancel
+হওয়া workflow-সহ), পরিচিত ম্যাপযোগ্য job (ব্যাটারি/গার্ড শার্ড) বর্তমান SHA-তে
+আগে চালায়।
 
 নিরাপত্তা (প্রমাণিত CodeQL ব্যারিয়ার — render_mesh_parity নীতি):
 - API-নিয়ন্ত্রিত কোনো মান সরাসরি print/log-এ নয় — safe_token/detail_text;
   exception থেকে শুধু type(exc).__name__ (বিস্তারিত _logger.warning-এ)।
 - কমান্ড constant argv থেকে আসে (priority_retry_map) — বাইরের ডেটা argv-তে নয়।
-- API ত্রুটি/অস্পষ্টতা = খালি retry তালিকা (fallback: সব jobs parallel), exit 0।
+- API ত্রুটি/অস্পষ্টতা = খালি retry তালিকা; বর্তমান serial CI lane চলবে, exit 0।
 - mapped কমান্ড নিজে ব্যর্থ হলেই শুধু exit 1 (এটাই fail-fast গেট)।
 """
 
@@ -40,9 +41,9 @@ _logger = logging.getLogger(__name__)
 # বাংলা: tuple-of-pairs থেকে dict — dict-literal key (`retry_pass`) bandit B105-এ
 # ভুয়া "hardcoded password" ধরা পড়ে; key/মান অপরিবর্তিত।
 _DETAIL_PAIRS = (
-    ("no_prior_run", "no usable prior run (full parallel fallback)"),
-    ("unmapped", "some failed jobs unmapped (full parallel fallback)"),
-    ("api_error", "prior-run discovery failed (full parallel fallback)"),
+    ("no_prior_run", "no usable prior run (continue full CI lane)"),
+    ("unmapped", "some failed jobs unmapped (continue full CI lane)"),
+    ("api_error", "prior-run discovery failed (continue full CI lane)"),
     ("retry_pass", "mapped retries passed on this SHA"),
     ("retry_fail", "mapped retry failed on this SHA"),
     ("nothing_mapped", "no mapped failed jobs to retry"),
@@ -99,14 +100,18 @@ def discover_failed_jobs(repo: str, token: str, workflow: str, pr_number: int, c
             continue  # এই run PR-এর নয়
         if any(isinstance(pr, dict) and pr.get("number") == pr_number for pr in prs):
             pr_runs.append(run)
-    prior = select_prior_run([{"workflow_runs": pr_runs}], current_sha)
+    # Workflow-level conclusion may be `cancelled` after our failure-cancel job;
+    # inspect its completed job conclusions so the failed shard is still retried.
+    prior = select_prior_run([{"workflow_runs": pr_runs}], current_sha, allow_cancelled=True)
     if not prior:
         return []
     run_id = prior.get("id")
     if not isinstance(run_id, int):
         return []
+    # GitHub exposes the latest attempt through the workflow-run jobs endpoint;
+    # `attempts/latest` is not a valid attempt number and returns 404.
     jobs_status, jobs = _api_json(
-        f"https://api.github.com/repos/{repo}/actions/runs/{run_id}/attempts/latest/jobs?per_page=100",
+        f"https://api.github.com/repos/{repo}/actions/runs/{run_id}/jobs?filter=latest&per_page=100",
         token,
     )
     if jobs_status != 200:
@@ -148,12 +153,17 @@ def main(argv: list[str] | None = None) -> int:
         with open(args.jobs_file, "w", encoding="utf-8") as fh:
             json.dump(names, fh)
         outputs = os.environ.get("GITHUB_OUTPUT")
+        retry_commands, unmapped = map_jobs_to_commands(names)
         if outputs:
             with open(outputs, "a", encoding="utf-8") as fh:
-                fh.write(f"has_failures={'true' if names else 'false'}\n")
-        if names:
-            print(f"priority-retry: {len(names)} mapped-candidate job(s): " + ", ".join(safe_token(n) for n in names))
-        else:
+                fh.write(f"has_retries={'true' if retry_commands else 'false'}\n")
+        unmapped_set = set(unmapped)
+        mapped_names = [name for name in names if name not in unmapped_set]
+        if mapped_names:
+            print(f"priority-retry: {len(mapped_names)} mapped failed job(s): " + ", ".join(safe_token(n) for n in mapped_names))
+        if unmapped:
+            print(f"priority-retry: {detail_text('unmapped')} — " + ", ".join(safe_token(n) for n in unmapped))
+        if not names:
             print(f"priority-retry: {detail_text('no_prior_run')}")
         return 0
 
@@ -166,7 +176,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         commands, unmapped = map_jobs_to_commands(names if isinstance(names, list) else [])
         if unmapped:
-            # অজানা job = fallback: mapped retry ছাড়াই বাকি run parallel চলবে।
+            # অজানা job-এর targeted rerun হয় না; বর্তমান serial lane তা স্বাভাবিকভাবে চালাবে।
             print(f"priority-retry: {detail_text('unmapped')} — " + ", ".join(safe_token(n) for n in unmapped))
         if not commands:
             print(f"priority-retry: {detail_text('nothing_mapped')}")

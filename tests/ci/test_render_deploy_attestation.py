@@ -153,6 +153,24 @@ def test_redirected_runtime_is_not_attestation(evidence, capsys):
     assert _result(capsys)["status"] == "unverified"
 
 
+def test_unregistered_render_target_fails_release_without_blocking_registered_siblings():
+    workflows = Path(__file__).resolve().parents[2] / ".github/workflows"
+    jobs = yaml.safe_load((workflows / "_cd-deploy.yml").read_text(encoding="utf-8"))["jobs"]
+    planner = jobs["deploy-and-verify"]
+    surface = next(step for step in planner["steps"] if step.get("name") == "Surface plan + UNREGISTERED targets")
+    assert "::warning::UNREGISTERED Render services" in surface["run"]
+    assert "exit 1" not in surface["run"]
+
+    matrix = jobs["deploy-render-services"]
+    assert matrix["needs"] == "deploy-and-verify"
+    assert "no-render-deploy" not in matrix["needs"]
+
+    registration = jobs["no-render-deploy"]
+    assert registration["needs"] == "deploy-and-verify"
+    gate = registration["steps"][0]["run"]
+    assert '"$UNREGISTERED" != ' + "'[]'" in gate and "exit 1" in gate
+
+
 def test_production_release_dispatches_require_main_and_environment():
     workflows = Path(__file__).resolve().parents[2] / ".github/workflows"
     unified = yaml.safe_load((workflows / "unified-pipeline.yml").read_text(encoding="utf-8"))

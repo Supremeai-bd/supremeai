@@ -17,11 +17,15 @@ import json
 import os
 import re
 import sys
+import tomllib
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from cloudflare_accounts import CloudflareApi, load_config as load_cloudflare_config, resolve_account  # noqa: E402
 
 RENDER_API_BASE = "https://api.render.com/v1"
 CF_API_BASE = "https://api.cloudflare.com/client/v4"
@@ -366,13 +370,52 @@ def _slot_creds(slot: BackendSlot) -> tuple[str, str]:
     )
 
 
+def resolve_primary_kv_namespace_id(account_id: str, token: str, expected_id: str = "") -> str:
+    """Read the canonical primary KV ID from Wrangler and verify its account.
+
+    ``CLOUDFLARE_KV_NAMESPACE_ID`` is only a legacy consistency assertion; it
+    can never redirect the rollout to a different namespace. Replica bindings
+    use distinct IDs and are not candidates for the primary pointer store.
+    """
+    config = load_cloudflare_config()
+    worker = config.get("workers", {}).get("supremeai-core-edge", {})
+    worker_dir = worker.get("dir") if isinstance(worker, dict) else None
+    if not isinstance(worker_dir, str) or not worker_dir:
+        raise RuntimeError("core-edge Wrangler directory is not configured")
+
+    wrangler_path = Path(__file__).resolve().parents[2] / worker_dir / "wrangler.toml"
+    wrangler = tomllib.loads(wrangler_path.read_text(encoding="utf-8"))
+    matches = [item for item in wrangler.get("kv_namespaces", [])
+               if isinstance(item, dict) and item.get("binding") == "SUPREMEAI_KV"]
+    if len(matches) != 1:
+        raise RuntimeError("core-edge must have exactly one SUPREMEAI_KV Wrangler binding")
+    namespace_id = matches[0].get("id")
+    if not isinstance(namespace_id, str) or not re.fullmatch(r"[0-9a-f]{32}", namespace_id):
+        raise RuntimeError("primary SUPREMEAI_KV Wrangler ID is invalid")
+    if expected_id and expected_id != namespace_id:
+        raise RuntimeError("CLOUDFLARE_KV_NAMESPACE_ID does not match the primary Wrangler ID")
+
+    account_env = {"CLOUDFLARE_ACCOUNT_ID": account_id, "CLOUDFLARE_API_TOKEN": token}
+    account = resolve_account(config, "primary", account_env)
+    if not account.usable or account.account_id != account_id:
+        raise RuntimeError("primary Cloudflare account credentials are invalid")
+    if not CloudflareApi(account).has_kv_namespace(namespace_id):
+        raise RuntimeError("primary Wrangler KV namespace does not belong to the configured account")
+    return namespace_id
+
+
 def run_rollout() -> int:
     cf_token = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
     cf_acc = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
-    cf_ns = os.environ.get("CLOUDFLARE_KV_NAMESPACE_ID", "").strip()
-    if not (cf_token and cf_acc and cf_ns):
-        print("Cloudflare KV credentials not configured; skipping Blue-Green rollout.")
-        return 0
+    expected_ns = os.environ.get("CLOUDFLARE_KV_NAMESPACE_ID", "").strip()
+    if not (cf_token and cf_acc):
+        print("::error::Blue-Green rollout requires Cloudflare account credentials.")
+        return 1
+    try:
+        cf_ns = resolve_primary_kv_namespace_id(cf_acc, cf_token, expected_ns)
+    except Exception as exc:  # noqa: BLE001 — do not expose API response text or account details
+        print(f"::error::Blue-Green KV namespace resolution failed ({type(exc).__name__}).")
+        return 1
 
     target_sha = os.environ.get("GITHUB_SHA", "").strip().lower()
     if not re.fullmatch(r"[0-9a-f]{40}", target_sha):

@@ -38,10 +38,12 @@ jobs:
   #    মূল থেকে সরানো হয়নি — প্ল্যান A1: সরাতে হলে আলাদা equivalence প্রমাণ লাগবে)।
   fast-preflight:
     name: "PR Fast Preflight (blocking quick gate)"
-    needs: [rank-gate]
+    needs: [rank-gate, owner-approval-precheck]
     if: >-
       needs.rank-gate.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      needs.owner-approval-precheck.result == 'success' &&
+      needs.owner-approval-precheck.outputs.held == 'false' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -675,7 +677,7 @@ jobs:
   # ── ③ Branch freshness: update behind PRs and require a new synchronize run ──
   branch-freshness:
     name: "PR Branch Freshness (live main sync)"
-    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway]
+    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, trivy, osv-pr]
     # Run after every CI result (including failures/skips); this job only refreshes
     # the branch and can never merge. Auto-Merge has a separate all-success gate.
     if: >-
@@ -744,7 +746,9 @@ jobs:
           CURRENT_RUN_ID: ${{ github.run_id }}
           CURRENT_BRANCH: ${{ github.head_ref }}
         run: |
-          OPEN_BRANCHES=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --json headRefName --jq '[.[].headRefName]')
+          OPEN_BRANCHES=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --limit 1000 \
+            --json headRefName,isDraft,headRepository,labels \
+            | jq -c --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select(.headRepository.nameWithOwner == $repo) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | .headRefName]')
           OTHER_ACTIVE=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "PR CI" --status in_progress \
             --json databaseId,headBranch | jq -r --argjson open "$OPEN_BRANCHES" "[.[] | select(.databaseId != ${CURRENT_RUN_ID}) | select(.headBranch != \"${CURRENT_BRANCH}\") | select(.headBranch as \$b | \$open | index(\$b) != null)] | .[0].headBranch // empty")
           if [ -n "$OTHER_ACTIVE" ]; then
@@ -754,9 +758,10 @@ jobs:
           fi
           # বাংলা মন্তব্য: ওপেন থাকা non-draft PR-গুলোর মধ্যে সবচেয়ে ছোট নম্বরের
           # নন-ফেইলিং PR-টিই Rank-1; সেটি ফেইল করলে পরবর্তী PR স্বয়ংক্রিয়ভাবে Rank-1 হয়।
-          ACTIVE_RANK_1=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open \
-            --json number,isDraft,statusCheckRollup \
-            --jq '[.[] | select(.isDraft == false) | select(([.statusCheckRollup[]? | select(.name != "Dynamic Rank-1 Gate") | select(.conclusion == "FAILURE" or .conclusion == "ERROR")] | length) == 0)] | sort_by(.number) | .[0].number // empty')
+          # Owner-held ও fork PR বাদ দেওয়া হয় যাতে সেগুলো কিউ আটকে না রাখে।
+          ACTIVE_RANK_1=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --limit 1000 \
+            --json number,isDraft,headRepository,labels,statusCheckRollup \
+            | jq -r --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select(.headRepository.nameWithOwner == $repo) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | select(([.statusCheckRollup[]? | select(.name != "Dynamic Rank-1 Gate") | select(.conclusion == "FAILURE" or .conclusion == "ERROR")] | length) == 0)] | sort_by(.number) | .[0].number // empty')
           echo "Active Rank-1 PR: ${ACTIVE_RANK_1:-none} (current: #$PR_NUMBER)"
           if [ "$ACTIVE_RANK_1" = "$PR_NUMBER" ]; then
             echo "is_rank_1=true" >> "$GITHUB_OUTPUT"
@@ -801,7 +806,7 @@ jobs:
   # ── ④ Auto-merge: all CI, trusted approval decision, and freshness must succeed ──
   auto-merge:
     name: "Auto-Merge (enable squash)"
-    needs: [fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, branch-freshness, rank-gate, owner-approval-precheck]
+    needs: [fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, trivy, osv-pr, branch-freshness, rank-gate, owner-approval-precheck]
     # always() disables Actions' implicit success() shortcut, so enumerate every
     # dependency explicitly. Failure, skipped, cancelled, or unknown all block.
     if: >-
@@ -812,6 +817,8 @@ jobs:
       needs.tests.result == 'success' &&
       needs.codeql.result == 'success' &&
       needs.edge-gateway.result == 'success' &&
+      needs.trivy.result == 'success' &&
+      needs.osv-pr.result == 'success' &&
       needs.branch-freshness.result == 'success' &&
       needs.branch-freshness.outputs.fresh == 'true' &&
       needs.rank-gate.result == 'success' &&
@@ -866,13 +873,13 @@ jobs:
   # ── ⑤ Promote Next Rank-1: inside the same run after auto-merge OR Rank-1 failure ──
   promote-next-rank-1:
     name: "Promote Next Rank-1 PR"
-    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, auto-merge]
+    needs: [rank-gate, owner-approval-precheck, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, trivy, osv-pr, auto-merge]
     if: >-
       always() &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      (needs.auto-merge.result == 'success' || contains(needs.*.result, 'failure'))
+      (needs.auto-merge.result == 'success' || contains(needs.*.result, 'failure') || needs.owner-approval-precheck.outputs.held == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:
@@ -911,10 +918,12 @@ jobs:
   # ── ⑥ Security Scan (Trivy + OSV-Scanner PR, folded from security-scan.yml) ──
   trivy:
     name: "Trivy (deps + Dockerfile + secrets)"
-    needs: [rank-gate]
+    needs: [rank-gate, owner-approval-precheck]
     if: >-
       needs.rank-gate.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      needs.owner-approval-precheck.result == 'success' &&
+      needs.owner-approval-precheck.outputs.held == 'false' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -952,10 +961,12 @@ jobs:
 
   osv-pr:
     name: "OSV-Scanner (PR — new vulns only)"
-    needs: [rank-gate]
+    needs: [rank-gate, owner-approval-precheck]
     if: >-
       needs.rank-gate.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      needs.owner-approval-precheck.result == 'success' &&
+      needs.owner-approval-precheck.outputs.held == 'false' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&

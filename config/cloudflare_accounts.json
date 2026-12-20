@@ -62,6 +62,7 @@
       "account": "primary",
       "replicas": ["tertiary"],
       "npm_install": true,
+      "replica_kv_namespaces": {"SUPREMEAI_KV": "SUPREMEAI_KV"},
       "secrets": {
         "SUPABASE_URL": "SUPABASE_URL",
         "SUPABASE_SERVICE_ROLE_KEY": "SUPABASE_SERVICE_ROLE_KEY",
@@ -78,7 +79,7 @@
         "OPENAI_API_KEY": "OPENAI_API_KEY",
         "GITHUB_TOKEN": "GITHUB_TOKEN"
       },
-      "note": "Failover copy on tertiary (option B); the studio proxy falls back to it when the EDGE_GATEWAY binding throws or answers 5xx."
+      "note": "Failover copy on tertiary (option B); primary keeps the canonical Wrangler SUPREMEAI_KV namespace and tertiary gets its own account-scoped replica namespace. The studio proxy falls back to tertiary when the EDGE_GATEWAY binding throws or answers 5xx."
     },
     "supremeai-studio": {
       "dir": "infrastructure/cloudflare-studio-proxy",
