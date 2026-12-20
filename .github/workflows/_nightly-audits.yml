@@ -136,9 +136,9 @@ jobs:
           rm -rf "$dest"
           git clone --depth 1 --filter=blob:none --sparse \
             "https://x-access-token:${GH_TOKEN}@github.com/Supremeai-bd/supremeai-public.git" "$dest"
-          git -C "$dest" sparse-checkout set src
-          if [ ! -d "$dest/src" ]; then
-            echo "::error::supremeai-public/src missing after sparse checkout — parity cannot measure"
+          git -C "$dest" sparse-checkout set src functions/api
+          if [ ! -d "$dest/src" ] || [ ! -d "$dest/functions/api" ]; then
+            echo "::error::supremeai-public parity sources missing after sparse checkout — parity cannot measure"
             exit 1
           fi
           echo "root=$dest" >> "$GITHUB_OUTPUT"
@@ -148,6 +148,7 @@ jobs:
         shell: powershell
         env:
           FE_PARITY_ROOT: ${{ steps.parity_frontend.outputs.root }}
+          API_PARITY_ROOT: ${{ steps.parity_frontend.outputs.root }}
         run: |
           # বাংলা (#2277-A5): sentinel exit 3 দেয় যখন frontend উৎস পাওয়া যায়নি
           # ("not measured")। আগে ওই অবস্থাতেই গেট সবুজ হত — অথচ এই রেপোতে

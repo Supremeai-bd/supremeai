@@ -62,9 +62,15 @@ def test_nightly_workflow_wires_public_frontend_parity_root():
     আর sentinel `FE_PARITY_ROOT` step-output দিয়ে পায় (hardcoded studio/ নয়)।"""
     text = NIGHTLY_WF.read_text(encoding="utf-8")
     assert "supremeai-public.git" in text, "public frontend clone step missing"
-    assert "sparse-checkout set src" in text, "sparse checkout of src/ missing"
-    assert "FE_PARITY_ROOT: ${{ steps.parity_frontend.outputs.root }}" in text, (
+    assert "sparse-checkout set src functions/api" in text, (
+        "public UI and Pages API source trees must both be checked out"
+    )
+    expected_root = "${{ steps.parity_frontend.outputs.root }}"
+    assert f"FE_PARITY_ROOT: {expected_root}" in text, (
         "sentinel must consume FE_PARITY_ROOT from the clone step output"
+    )
+    assert f"API_PARITY_ROOT: {expected_root}" in text, (
+        "sentinel must compare UI calls against mounted Public API sources"
     )
     assert text.index("id: parity_frontend") < text.index("id: parity_sentinel"), (
         "frontend clone must be declared before the sentinel step"

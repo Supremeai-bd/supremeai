@@ -326,6 +326,55 @@ def scan_backend(files: list[Path]):
     return routes_by_module, router_prefixes, mount_calls, parse_errors
 
 
+def _canonical_router_module(module: str) -> str:
+    """Normalize import spellings used by mount calls to scanner module names."""
+    module = module.removesuffix(".router")
+    if module.startswith("core."):
+        module = module.removeprefix("core.")
+    return module
+
+
+def parse_nested_router_mounts(files: list[Path]) -> list[tuple[str, str]]:
+    """Find ``parent.router.include_router(imported_child.router)`` relations."""
+    mounts: list[tuple[str, str]] = []
+    for source in files:
+        try:
+            tree = ast.parse(read_text(source))
+        except SyntaxError:
+            continue
+        imported_modules: dict[str, str] = {}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module:
+                base = node.module
+                for alias in node.names:
+                    imported_modules[alias.asname or alias.name] = (
+                        f"{base}.{alias.name}" if alias.name != "*" else base
+                    )
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    imported_modules[alias.asname or alias.name.split(".")[0]] = alias.name
+        try:
+            parent_name = module_name_for(source)
+        except ValueError:
+            package_root = next((p for p in source.parents if p.name == "core"), source.parent)
+            parent_name = ".".join(source.relative_to(package_root).with_suffix("").parts)
+        parent = _canonical_router_module(parent_name)
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+                continue
+            if node.func.attr != "include_router" or not node.args:
+                continue
+            child = node.args[0]
+            if (
+                isinstance(child, ast.Attribute)
+                and child.attr == "router"
+                and isinstance(child.value, ast.Name)
+                and child.value.id in imported_modules
+            ):
+                mounts.append((parent, _canonical_router_module(imported_modules[child.value.id])))
+    return mounts
+
+
 def parse_all_routers_registry() -> dict[str, str]:
     """Parse ALL_ROUTERS = [{"path": "api.routes.x", "prefix": "..."}]."""
     registry: dict[str, str] = {}
@@ -385,7 +434,104 @@ def py_files() -> list[Path]:
 
 
 def fe_files() -> list[Path]:
-    return iter_files(FE_SRC, (".ts", ".tsx"), FE_IGNORE_DIRS)
+    """Frontend production sources only; tests and stories aren't live consumers."""
+    excluded_names = (".test.ts", ".test.tsx", ".spec.ts", ".spec.tsx", ".stories.tsx", ".d.ts")
+    return [
+        path
+        for path in iter_files(FE_SRC, (".ts", ".tsx"), FE_IGNORE_DIRS)
+        if not path.name.endswith(excluded_names)
+    ]
+
+
+def _resolve_ts_import(source: Path, specifier: str) -> Path | None:
+    """Resolve a relative TypeScript import without following package deps."""
+    base = source.parent / specifier
+    candidates = [
+        base,
+        Path(f"{base}.ts"),
+        Path(f"{base}.tsx"),
+        Path(f"{base}.js"),
+        base / "index.ts",
+        base / "index.tsx",
+        base / "index.js",
+    ]
+    return next((candidate.resolve() for candidate in candidates if candidate.is_file()), None)
+
+
+def scan_public_backend_routes(repository_root: Path) -> list[dict[str, Any]]:
+    """Find active Public API route surfaces used by the unified UI runtime.
+
+    The public UI's `/api/*` routes live in its mounted Hono/Node API and Pages
+    Functions, not in this private repo's Core FastAPI route table. Restrict the
+    source scan to modules reachable from the actual API entrypoints so an
+    orphan source file cannot make a missing endpoint look implemented.
+    """
+    root = repository_root.resolve()
+    src = root / "src"
+    if not src.is_dir():
+        return []
+
+    import_re = re.compile(r"""(?:\bfrom\s*|\bimport\s*)["'](\.{1,2}/[^"']+)["']""")
+    pending = [src / "api" / "app.ts", src / "server.ts"]
+    reachable: set[Path] = set()
+    while pending:
+        current = pending.pop()
+        if not current.is_file():
+            continue
+        current = current.resolve()
+        if current in reachable or not current.is_relative_to(src.resolve()):
+            continue
+        reachable.add(current)
+        text = read_text(current)
+        for specifier in import_re.findall(text):
+            imported = _resolve_ts_import(current, specifier)
+            if imported is not None:
+                pending.append(imported)
+
+    literal_path_re = re.compile(r"""["'`](/[^"'`\s]+)["'`]""")
+    routes: dict[str, dict[str, Any]] = {}
+    for source in sorted(reachable):
+        rel = source.relative_to(root).as_posix()
+        if "/api/routes/" not in rel and "/server/routes/" not in rel:
+            continue
+        if source.name.endswith((".test.ts", ".test.tsx", ".spec.ts", ".spec.tsx")):
+            continue
+        for raw in literal_path_re.findall(read_text(source)):
+            if not looks_like_api_path(raw):
+                continue
+            normalized = normalize_path(raw)
+            routes.setdefault(
+                normalized,
+                {"method": "ANY", "norm": normalized, "source": rel},
+            )
+
+    # Cloudflare Pages maps functions/api/** directly to /api/**; ignore helper
+    # files and turn bracket parameters into the same wildcard syntax as Python.
+    pages_api = root / "functions" / "api"
+    if pages_api.is_dir():
+        for source in sorted(pages_api.rglob("*.ts")) + sorted(pages_api.rglob("*.js")):
+            relative = source.relative_to(pages_api)
+            if any(part.startswith("_") for part in relative.parts):
+                continue
+            parts = list(relative.parts)
+            parts[-1] = Path(parts[-1]).stem
+            if parts[-1] == "index":
+                parts.pop()
+            normalized_parts = []
+            for part in parts:
+                if part.startswith("[[") and part.endswith("]]"):
+                    normalized_parts.append("*")
+                elif part.startswith("[") and part.endswith("]"):
+                    normalized_parts.append("{}")
+                else:
+                    normalized_parts.append(part)
+            route = "/api/" + "/".join(normalized_parts)
+            normalized = normalize_path(route)
+            routes.setdefault(
+                normalized,
+                {"method": "ANY", "norm": normalized, "source": rel_path(source)},
+            )
+    return list(routes.values())
 
 
 def scan_frontend(files: list[Path]):
@@ -408,6 +554,8 @@ def scan_frontend(files: list[Path]):
             route_paths.append(normalize_path(m.group(1)))
         for m in RE_API_CALL.finditer(text):
             raw = next((g for g in m.groups() if g), "")
+            # বাংলা: UI service-গুলো query suffix `${q}` যোগ করে; এটি path segment নয়।
+            raw = re.sub(r"\$\{(?:q|query|queryString|searchParams)\}$", "", raw)
             if looks_like_api_path(raw):
                 api_calls.append(
                     {
@@ -417,17 +565,20 @@ def scan_frontend(files: list[Path]):
                         "line": line_of(text, m.start()),
                     }
                 )
-        for m in RE_NAV.finditer(text):
-            raw = next((g for g in m.groups() if g), "")
-            if raw.startswith("/") and not raw.startswith("//"):
-                nav_links.append(
-                    {
-                        "target": raw,
-                        "norm": normalize_path(raw),
-                        "file": rel_path(f),
-                        "line": line_of(text, m.start()),
-                    }
-                )
+        # Navigation syntax inside ordinary .ts utilities/docs (যেমন PHP preview
+        # interpreter) actual UI links নয়; routing contract শুধু UI TSX থেকে মাপি।
+        if f.suffix == ".tsx":
+            for m in RE_NAV.finditer(text):
+                raw = next((g for g in m.groups() if g), "")
+                if raw.startswith("/") and not raw.startswith("//"):
+                    nav_links.append(
+                        {
+                            "target": raw,
+                            "norm": normalize_path(raw),
+                            "file": rel_path(f),
+                            "line": line_of(text, m.start()),
+                        }
+                    )
     return api_calls, nav_links, route_paths, import_lines
 
 
@@ -473,6 +624,7 @@ def build_findings(
     nav_links,
     route_paths,
     ghosts,
+    public_routes: list[dict[str, Any]] | None = None,
 ):
     findings: list[dict[str, Any]] = []
 
@@ -512,9 +664,23 @@ def build_findings(
             if route_module.startswith(package_module + "."):
                 mounted_prefixes.setdefault(route_module, prefix)
     for mc in mount_calls:
-        mounted_prefixes.setdefault(mc["module"], "")
+        module = _canonical_router_module(mc["module"])
+        mounted_prefixes.setdefault(module, "")
         if mc["prefix"]:
-            mounted_prefixes[mc["module"]] = mc["prefix"]
+            mounted_prefixes[module] = mc["prefix"]
+
+    # A router can be mounted through another router rather than directly on
+    # the application (e.g. live_preview.router includes preview_public.router).
+    # Carry the parent's effective prefix transitively to its child routes.
+    nested_mounts = parse_nested_router_mounts(py_files())
+    for _ in range(len(nested_mounts) + 1):
+        changed = False
+        for parent, child in nested_mounts:
+            if parent in mounted_prefixes and child not in mounted_prefixes:
+                mounted_prefixes[child] = mounted_prefixes[parent]
+                changed = True
+        if not changed:
+            break
 
     # 2) unmounted routers (defined routes but never mounted anywhere)
     for module, routes in sorted(routes_by_module.items()):
@@ -557,9 +723,12 @@ def build_findings(
                     }
                 )
 
-    # 4) missing-backend-route: every frontend call must hit a mounted route
+    # 4) missing-backend-route: compare UI calls with Core plus mounted Public
+    # API/Pages routes; these are real backend surfaces for this split-repo UI.
+    # Public routes are excluded from orphan-endpoint (Core capability audit).
+    route_match_table = [*mounted_routes, *(public_routes or [])]
     for call in api_calls:
-        if not any(paths_match(call["norm"], mr["norm"]) for mr in mounted_routes):
+        if not any(paths_match(call["norm"], mr["norm"]) for mr in route_match_table):
             findings.append(
                 {
                     "category": "missing-backend-route",
@@ -780,6 +949,15 @@ def main(argv: list[str] | None = None) -> int:
     fe = fe_files()
     api_calls, nav_links, route_paths, import_lines = scan_frontend(fe)
     ghosts = detect_ghost_ui(fe, import_lines)
+    api_root_env = os.environ.get("API_PARITY_ROOT", "").strip()
+    api_root = Path(api_root_env) if api_root_env else None
+    public_routes = scan_public_backend_routes(api_root) if api_root else []
+    api_measurement = (
+        "measured"
+        if api_root
+        and ((api_root / "src").is_dir() or (api_root / "functions" / "api").is_dir())
+        else ("not_measured" if api_root else "not_configured")
+    )
 
     findings, mounted_routes = build_findings(
         routes_by_module,
@@ -790,6 +968,7 @@ def main(argv: list[str] | None = None) -> int:
         nav_links,
         route_paths,
         ghosts,
+        public_routes,
     )
 
     print(
@@ -813,10 +992,15 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     if args.update_baseline:
-        if not fe:
+        api_required = not FE_SRC.resolve().is_relative_to(ROOT.resolve())
+        if (
+            not fe
+            or api_measurement == "not_measured"
+            or (api_required and api_measurement != "measured")
+        ):
             print(
-                "::error::refusing to write a baseline from a not-measured scan — "
-                "it would freeze 'no UI => every endpoint is an orphan' as debt.",
+                "::error::refusing to write a baseline from an unmeasured scan — "
+                "missing frontend or configured Public API evidence cannot be frozen as debt.",
                 file=sys.stderr,
             )
             return EXIT_NOT_MEASURED
@@ -838,6 +1022,13 @@ def main(argv: list[str] | None = None) -> int:
     else:
         blockers = [f for f in new if SEVERITY_ORDER[f["severity"]] >= SEVERITY_ORDER[fail_on]]
     exit_code = 1 if blockers else 0
+    if api_measurement == "not_measured":
+        print(
+            "::error::feature-parity Public API surface NOT MEASURED — "
+            "API_PARITY_ROOT is set but has neither src/ nor functions/api/.",
+            file=sys.stderr,
+        )
+        exit_code = EXIT_NOT_MEASURED
 
     # বাংলা (#2277-A5): not-measured রিপোর্টে frontend-নির্ভর findings কে
     # "নতুন সমস্যা" বলে দেখানো হয় না — সেগুলো অজানা, ভুল নয়। কিন্তু exit 3
@@ -873,6 +1064,9 @@ def main(argv: list[str] | None = None) -> int:
             "frontend_root": str(FRONTEND_DIR),
             "frontend_src": str(FE_SRC),
             "frontend_files_scanned": len(fe),
+            "public_api": api_measurement,
+            "public_api_root": str(api_root) if api_root else None,
+            "public_api_routes_scanned": len(public_routes),
             "frontend_dependent_categories": sorted(FRONTEND_DEPENDENT),
             "note": (
                 "frontend scan ran over the UI tree"
