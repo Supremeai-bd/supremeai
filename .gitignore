@@ -224,7 +224,6 @@ adapters/
 # Docs autogen, audits & reports
 docs/audits/*
 !docs/audits/evidence/
-docs/reports/
 docs/autogen/
 docs/codebase/
 docs/changes/commit_*.md
@@ -232,8 +231,8 @@ docs/master_docs/AGENT_HEARTBEAT_REGISTRY.json
 docs/master_docs/role_locks/
 docs/codebase_dump.md
 
-# Reports, outputs & baselines
-reports/
+# Reports, outputs & baselines (root-anchored so docs/reports/ stays tracked)
+/reports/
 outputs/
 baselines/
 
@@ -357,3 +356,5 @@ firebase.json
 # public-mirror/ = supremeai-public-এর হুবহু মিরর (Bi-Directional File Mirror Sync) — supremeai-র কোনো ignore
 # নিয়মে এর ভেতরের ট্র্যাকড ফাইল বাদ যাবে না (সর্বশেষ নিয়ম জেতে)।
 !/public-mirror/**
+# Root runtime reports stay explicitly ignored (after `/*` so check-ignore matches `/reports/`).
+/reports/
