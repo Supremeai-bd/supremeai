@@ -77,6 +77,52 @@ def _allowlist_covers(allowlist_entries: list[dict], repo: str, consumer: str) -
     return False
 
 
+def _mirror_node(ref: str) -> tuple[str, str]:
+    """registry path ref-কে (repo, path) node-এ normalize করে।
+
+    ``repo:path`` (cross-repo) অথবা bare ``path`` (in-repo, repo=supremeai)।
+    Cross-repo SSOT উভয় repo-তে থাকতে পারে (``supremeai:`` বা ``supremeai-public:``)।
+    """
+    if ref.startswith("supremeai-public:"):
+        return ("supremeai-public", ref.split(":", 1)[1])
+    if ref.startswith("supremeai:"):
+        return ("supremeai", ref.split(":", 1)[1])
+    return ("supremeai", ref)
+
+
+def two_way_sync_violations(entries: list[dict]) -> list[tuple[str, str, tuple, tuple]]:
+    """নিষিদ্ধ bidirectional mirror pair সনাক্ত করে (Issue #2371: no two-way sync)।
+
+    দুই-ওয়ে সিঙ্ক (split-brain) হলো একটি 2-cycle: entry X mirrors A→B আর entry Y
+    mirrors B→A — একই কন্টেন্ট দুই রিপোতেই source of truth। ঠিক একটি রিপোই SSOT
+    হতে হবে। ফেরত দেয় (entry_id_x, entry_id_y, node_a, node_b) tuple-এর লিস্ট।
+    """
+    edges: dict[tuple, list[tuple[str, str]]] = {}
+    indexed: list[tuple[str, tuple, tuple]] = []
+    for e in entries:
+        if not isinstance(e, dict):
+            continue
+        eid = str(e.get("id", "<no-id>"))
+        kind = e.get("kind")
+        ssot = _mirror_node(str(e.get("source_ssot", "")))
+        consumer = str(e.get("consumer", ""))
+        # cross-repo-তে consumer থাকে বিপরীত repo-তে; in-repo-তে একই repo-তে।
+        crepo = (
+            "supremeai"
+            if ssot[0] == "supremeai-public"
+            else ("supremeai-public" if kind == "cross-repo" else "supremeai")
+        )
+        cnode = (crepo, consumer)
+        indexed.append((eid, ssot, cnode))
+        edges.setdefault(ssot, []).append((cnode, eid))
+    violations: list[tuple[str, str, tuple, tuple]] = []
+    for eid, ssot, cnode in indexed:
+        for back_ssot, back_eid in edges.get(cnode, []):
+            if back_ssot == ssot and back_eid > eid:
+                violations.append((eid, back_eid, ssot, cnode))
+    return violations
+
+
 def lint_registry(
     registry: dict,
     allowlist: dict,
@@ -152,6 +198,14 @@ def lint_registry(
                     problems.append(
                         f"[{eid}] cross-repo mirror {ssot} ↔ {consumer} not covered by cross_repo_clone_allowlist.json"
                     )
+
+    # Issue #2371: no two-way sync — forbid bidirectional mirror 2-cycles (split-brain).
+    for eid_a, eid_b, node_a, node_b in two_way_sync_violations(entries):
+        problems.append(
+            f"[{eid_a}] two-way sync with [{eid_b}]: "
+            f"{node_a[0]}:{node_a[1]} <-> {node_b[0]}:{node_b[1]} "
+            "(split-brain — exactly one repo must be the source of truth)"
+        )
 
     waves = registry.get("decommission_waves", [])
     if not isinstance(waves, list) or not waves:
@@ -267,6 +321,21 @@ def _self_test() -> int:
         missing_file["entries"] = [dict(valid["entries"][0], proving_test="tests/does_not_exist.py")]
         problems = lint_registry(missing_file, allowlist, root)
         assert any("does not exist" in p for p in problems), problems  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+
+        # Issue #2371: no two-way sync — a bidirectional 2-cycle must be rejected.
+        twoway = {
+            "schema": "mirror-registry/1",
+            "updated": "2026-01-01",
+            "entries": [
+                {"id": "cr/a", "kind": "cross-repo", "source_ssot": "supremeai-public:a/**", "consumer": "b/**", "sync_mechanism": "patch-lane", "proving_test": "tests/test_proof.py", "reason": "r", "expiry": "2099-01-01"},
+                {"id": "cr/b", "kind": "cross-repo", "source_ssot": "supremeai:b/**", "consumer": "a/**", "sync_mechanism": "patch-lane", "proving_test": "tests/test_proof.py", "reason": "r", "expiry": "2099-01-01"},
+            ],
+            "decommission_waves": [{"wave": "W0", "domain": "d", "expected_pair_count": 2, "owner_gate": False}],
+        }
+        twoway_allow = {"allowlist": [{"glob": "supremeai:b/**"}, {"glob": "supremeai-public:a/**"}]}
+        problems = lint_registry(twoway, twoway_allow, root)
+        text = "\n".join(problems)
+        assert "two-way sync" in text, f"self-test missing two-way-sync failure: {text}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
         try:
             _load_json(root / "nope.json")
