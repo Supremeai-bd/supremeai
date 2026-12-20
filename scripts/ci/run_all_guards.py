@@ -314,6 +314,10 @@ GUARDS: list[list[str]] = [
     # ঘোষিত digest-এর সাথে মিলতে হবে; directional-twin-এর ইচ্ছাকৃত পার্থক্য
     # config/ci/ci-parity-twins.private.json sidecar-এ রেকর্ডড (drift = লাল)।
     ["python", "scripts/ci/verify_ci_parity_twins.py"],
+    # #2473 route scope verification (cross-ref #2369 / #2371): enforce that every
+    # declared API route has an explicit auth scope and sensitive prefixes
+    # (admin/internal) are never declared public. SSOT = config/ci/route-scopes.json.
+    ["python", "scripts/ci/verify_route_scopes.py"],
     # EPIC PY-R1 (#2180) / ধাপ a (#2181): বিন্যাসের shrink-only ratchet। নতুন ফ্ল্যাট
     # মডিউল, নতুন duplicate basename বা নতুন `sys.path` মিউটেশন baseline-এর বেশি হলে
     # লাল — আর `docs/architecture/MODULE_MAP.md` বাসি/হাতে-বদলালে লাল।
