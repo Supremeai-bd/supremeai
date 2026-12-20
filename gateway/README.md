@@ -46,6 +46,12 @@ The API skips a model after HTTP 402; 402 is a withdrawal signal, not a way to
 test for free usage. No startup or request-error inference probes are sent. The
 legacy shared Gateway response cache is not used for serving chat.
 
+## Studio API-key contract
+
+- **Gateway-managed key:** `POST /api/api-keys/create` accepts a `supremeai` request without a caller-supplied secret. The Gateway generates the signed `sk-supreme-...` credential, stores only its SHA-256 token hash with owner, expiry, scope, and rate-limit metadata, and returns `{ key, secret }`. `secret` is the actual usable credential and is shown only in that creation response; the public `key` DTO and `GET /api/api-keys` contain masked metadata only. Studio must display the returned `secret` once and must never mint or substitute a browser-side value.
+- **BYOK:** Provider credentials supplied as `secret`/`rawSecret`, or a non-`supremeai` provider, are not supported by the Gateway inference path. Create and update requests reject them with HTTP 501 rather than storing an active-looking credential that inference cannot use. Legacy BYOK rows are listed with `status: "unsupported"`; they cannot be edited, revoked, or converted into managed keys, but can be deleted.
+- **Probe:** `/api/api-keys/{id}/probe` returns HTTP 501 until a selected-key/provider connectivity check exists. `/health` describes Gateway process health only and must never be presented as proof that a particular API key works.
+
 ## Offline tests
 
 With `pytest` and `pytest-asyncio` installed:
