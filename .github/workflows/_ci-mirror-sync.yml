@@ -118,6 +118,10 @@ jobs:
           # shellcheck disable=SC2086
           python3 scripts/ops/public_mirror_sync.py "$DIRECTION" --repo-dir . --public-dir "$pub" \
             --source-sha "$SOURCE_SHA" --require-base --batch-hours "$BATCH_HOURS" $SEED_FLAG
+          if [ "$DIRECTION" = "pull" ]; then
+            # বাংলা মন্তব্য (#2555): supremeai-public-এ কোনো private_only ফাইল ঢুকলে 1-way eviction (copy→private, delete→public)।
+            python3 scripts/ops/public_mirror_sync.py evict --repo-dir . --public-dir "$pub" --source-sha "$SOURCE_SHA"
+          fi
 
   sync-cross-repo-patches:
     name: Sync cross-repo patches to supremeai-public (Auto-PR)
