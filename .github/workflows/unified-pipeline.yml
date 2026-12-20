@@ -383,3 +383,56 @@ jobs:
       ai_knowledge_json: ${{ inputs.ai_knowledge_json || '' }}
       rollback_service: ${{ inputs.rollback_service || '' }}
     secrets: inherit
+
+  # ── Wake Next Rank-1 PR on main push (fixes deadlocks after admin merge) ──
+  wake-next-rank-1-pr:
+    name: "Wake Next Rank-1 PR"
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Update & wake lowest eligible open PR
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || github.token }}
+        run: |
+          OPEN_BRANCHES=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --limit 1000 \
+            --json headRefName,isDraft,headRepository,labels \
+            | jq -c --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select(.headRepository.nameWithOwner == $repo) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | .headRefName]')
+          OTHER_ACTIVE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci-pr.yml/runs?status=in_progress&per_page=100" \
+            | jq -r --arg repo "$GITHUB_REPOSITORY" --argjson open "$OPEN_BRANCHES" \
+              '[.workflow_runs[]? | select(.event == "pull_request") | select(.head_repository.full_name == $repo) | select(.head_branch as $branch | $open | index($branch) != null)] | .[0].head_branch // empty')
+          if [ -n "$OTHER_ACTIVE" ]; then
+            echo "PR CI already in progress for $OTHER_ACTIVE; skipping wakeup."
+            exit 0
+          fi
+          NEXT_JSON=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --limit 1000 \
+            --json number,isDraft,headRefName,headRefOid,headRepository,labels,statusCheckRollup \
+            | jq -c --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select(.headRepository.nameWithOwner == $repo) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | select(([.statusCheckRollup[]? | select(.name != "Dynamic Rank-1 Gate") | select(.conclusion == "FAILURE" or .conclusion == "ERROR")] | length) == 0)] | sort_by(.number) | .[0] // empty')
+          if [ -z "$NEXT_JSON" ]; then
+            echo "No eligible open PR waiting."
+            exit 0
+          fi
+          NEXT_PR=$(echo "$NEXT_JSON" | jq -r '.number')
+          NEXT_BRANCH=$(echo "$NEXT_JSON" | jq -r '.headRefName')
+          NEXT_HEAD_SHA=$(echo "$NEXT_JSON" | jq -r '.headRefOid')
+          echo "Waking Rank-1 PR #$NEXT_PR ($NEXT_BRANCH @ $NEXT_HEAD_SHA)"
+          if gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$NEXT_PR/update-branch" >/dev/null 2>&1; then
+            echo "Updated branch $NEXT_BRANCH against main; fresh synchronize CI run triggered."
+            exit 0
+          fi
+          RUN_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci-pr.yml/runs?head_sha=$NEXT_HEAD_SHA&per_page=10" \
+            | jq -r '[.workflow_runs[]? | select(.event == "pull_request" or .event == "pull_request_review")] | .[0].id // empty')
+          if [ -n "$RUN_ID" ]; then
+            RUN_ATTEMPT=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq '.run_attempt // 1' 2>/dev/null || echo "1")
+            RUN_COUNT=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci-pr.yml/runs?head_sha=$NEXT_HEAD_SHA&per_page=10" --jq '.total_count // 0' 2>/dev/null || echo "0")
+            if [ "${RUN_ATTEMPT:-1}" -ge 2 ] || [ "${RUN_COUNT:-0}" -ge 2 ]; then
+              echo "::notice::PR #$NEXT_PR reached max auto-rechecks (2) for head $NEXT_HEAD_SHA; manual rerun or new commit required."
+              exit 0
+            fi
+            echo "Branch already up-to-date; rerunning PR CI run $RUN_ID for $NEXT_BRANCH (attempt=$RUN_ATTEMPT)"
+            gh run rerun "$RUN_ID" --repo "$GITHUB_REPOSITORY" || true
+          fi
