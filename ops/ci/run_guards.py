@@ -187,10 +187,13 @@ WATCH_PATHS: dict[str, tuple[str, ...]] = {
 # প্রথম ঢেউয়ে (`fatal-gate`, `--early only`) এগুলো চলে, তাই ব্যর্থ PR-এ Tier 1/CodeQL/Heavy শুরুই হয় না।
 # governance roster এগুলো বাদ দেয় (`--early skip`) — সে `needs: fatal-gate`, তাই একই রানে এগুলো পাস করেছে।
 EARLY_CHECKS = frozenset({
-    "scripts/ci/architecture_gap_guardian.py --check",
-    "scripts/ci/silent_exception_ratchet.py --check",
-    "scripts/ci/guard_inventory.py --check",
-    "scripts/ci/sarif_permission_guard.py --check",
+    # বাংলা (2026-12-21): scripts/ → ops/ restructure (#2571) পরেও পুরনো prefix থেকে যায় —
+    # `--early only` খালি হয়ে fatal-gate-এর প্রথম ঢেওয়া no-op হয়ে ছিল; roster command-এর
+    # সাথে মিলিয়ে ops/ci/ (tests/ci/test_early_guard_split.py লক-কৃত চুক্তি)।
+    "ops/ci/architecture_gap_guardian.py --check",
+    "ops/ci/silent_exception_ratchet.py --check",
+    "ops/ci/guard_inventory.py --check",
+    "ops/ci/sarif_permission_guard.py --check",
 })
 
 

@@ -373,13 +373,17 @@ def stored_review(mine: list[dict], diff_fp: str, ci: dict | None = None) -> tup
     return {**data["review"], "ci_advice_bn": ""}, str(data.get("model") or "")
 
 
-def data_marker(diff_fp: str, review: dict | None, model: str, ci: dict | None = None, hold: str = "") -> str:
+def data_marker(diff_fp: str, review: dict | None, model: str, ci: dict | None = None, hold: str = "",
+                *, final: dict | None = None, head: str = "") -> str:
     import base64
 
     if not review:
         return ""  # বাংলা: LLM রায় না পেলে পরের রানে আবার চেষ্টা হোক
     state = [(ci or {}).get("state"), (ci or {}).get("kind"), (ci or {}).get("failed_jobs")]
-    raw = json.dumps({"diff": diff_fp, "ci": state, "review": review, "model": model, "hold": hold},
+    # বাংলা (owner 2026-12-21): ai_merge_risk_verdict precheck-এ পড়ে — final রায় + যে head-এ
+    # রায় হলো তা না থাকলে verdict stale/unavailable fail-closed হয়।
+    raw = json.dumps({"diff": diff_fp, "ci": state, "review": review, "model": model, "hold": hold,
+                      "final": final or {}, "head": head},
                      ensure_ascii=False)
     return f"{DATA_PREFIX}{base64.b64encode(raw.encode('utf-8')).decode('ascii')} -->"
 
@@ -450,7 +454,9 @@ def review_pr(repo: str, pr: int, dry_run: bool, pol: dict, cwd: Path) -> str:
         (lambda _a: True) if dry_run else (lambda action: value_hold.apply(repo, pr, action, verifier.run_cmd)))
     if hold_note:
         final["overrides"].append(hold_note)
-    body = render(review, final, signals, meta, model, fp, ci, data_marker(diff_fp, review, model, ci, hold))
+    head_sha = str((meta.get("head") or {}).get("sha") or "")
+    body = render(review, final, signals, meta, model, fp, ci,
+                  data_marker(diff_fp, review, model, ci, hold, final=final, head=head_sha))
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "").strip()
     if summary_path:
         with open(summary_path, "a", encoding="utf-8") as fh:

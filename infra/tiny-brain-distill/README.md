@@ -13,7 +13,7 @@ python infra/tiny-brain-distill/make_seed_traces.py
 
 # 2) Validate → grouped split → SFT samples + manifests (stdlib only).
 python infra/tiny-brain-distill/build_trace_dataset.py
-#    -> traces=60 train=48 val=5 test=7, review_status=pending_owner_review
+#    -> traces=78 train=66 val=5 test=7, review_status=pending_owner_review
 
 # 3) Tests
 python -m pytest infra/tiny-brain-distill/tests/ -q
@@ -44,10 +44,12 @@ python train_lora.py --run --model Qwen/Qwen2.5-0.5B-Instruct --out ./adapter_ou
 
 | File | What |
 |---|---|
-| `make_seed_traces.py` | golden eval cases → `traces_seed.jsonl` (route + dynamic_plan; own corpus, license-safe) |
+| `make_seed_traces.py` | golden eval cases + security corpus → `traces_seed.jsonl` (route + dynamic_plan; own corpus, license-safe) |
 | `build_trace_dataset.py` | seed → validate → split → `problem_solving_sft.jsonl` + `split_manifest.json` + `review_report.json` |
-| `traces_seed.jsonl` | 60 committed seed traces (44 route + 16 dynamic_plan) |
-| `problem_solving_sft.jsonl` | 60 SFT samples with inline `split` field (hf-tiny-brain-space convention) |
+| `security_knowledge.json` | security-officer knowledge surfaces (knowledge + task + `verify_ref`) — generator input, CI test input, agent/human docs |
+| `tests/test_security_corpus.py` | applicability test: verify_ref exists, plans == live planner, seed↔SFT↔manifest coverage |
+| `traces_seed.jsonl` | 78 committed seed traces (60 route + 18 dynamic_plan, incl. 14 `security:*`) |
+| `problem_solving_sft.jsonl` | 78 SFT samples with inline `split` field (hf-tiny-brain-space convention) |
 | `split_manifest.json` | salt, ratios, trace→split map, `leakage_check: pass` |
 | `review_report.json` | validation stats, distributions, 5-row preview, `review_status: pending_owner_review` |
 
@@ -68,6 +70,33 @@ python train_lora.py --run --model Qwen/Qwen2.5-0.5B-Instruct --out ./adapter_ou
   verifier). `verification` is a provenance annotation of the *test* that checked
   the plan — not a claim that a human or independent inspector verified the turn.
 
+## Security-officer corpus (issue #2373 — knowledge → traces → verify)
+
+`security_knowledge.json` = deep codebase থেকে gathered security/anti-hacking
+surfaces (consent gate, edge owner-403, superadmin fail-closed, injection
+defenders, secret policy, claim/collision gates, sync anti-loop, train-lane
+isolation, manifest zones, verified-patch channel…)। প্রতিটি entry
+**multi-use** তিন জায়গায়:
+
+1. **Generator** — `make_seed_traces.py` golden gate-পরে প্রতিটি surface থেকে
+   `security:<id>` trace বানায়; strategy steps সরাসরি live `build_route_plan`
+   থেকে derive (হাতে লেখা নয়), provenance `security_corpus:<id>`,
+   `verification.reference` = corpus test।
+2. **CI applicability test** — `tests/test_security_corpus.py` প্রতিটি
+   `verify_ref`-এর file existence (+ `.py` syntax) যাচাই করে এবং প্রতিটি
+   seed plan আবার planner দিয়ে derive করে match করে (drift = fail closed)।
+3. **Docs/agent surface** — knowledge + task + verify_ref এক জায়গায়,
+   human/agent উভয়ে পড়ে ব্যবহার করতে পারে।
+
+সততা: security traces-ও F2 সীমা মেনে চলে — `outcome=success` মানে planning
+turn contract-পাস (corpus test দিয়ে checked), `verified=false` (কোনো
+fabricated turn-verification নয়), `consent_to_learn=true`। `verify_ref`
+সবসময় প্রকৃত, রিপোজিটরিতে বিদ্যমান test file — বানানো reference নয়।
+
+Regeneration note: dataset নতুন traces পেলে `review_status` আবার
+`pending_owner_review` হয় (সৎ re-lock — নতুন preview owner দেখবেন);
+`train_lora --run` সেটা না approve না করা পর্যন্ত বন্ধ থাকে।
+
 ## Boundaries (honest)
 
 1. **Seed outcomes are all `success`**: the 60 seed traces are *planning* turns
@@ -87,4 +116,20 @@ python train_lora.py --run --model Qwen/Qwen2.5-0.5B-Instruct --out ./adapter_ou
 6. Training runs are offline (Colab/Kaggle free GPU per the ladder); execution
    authority stays with the Gateway — a fine-tuned student only proposes plans.
 
-`Refs #4`
+## Training lane budget (#2596 E4 — serving ও brain-train quota চিরকাল আলাদা)
+
+বাংলা: এই pipeline-এর যেকোনো teacher/LLM কল (ভবিষ্যতে live-session trace
+বানানো হলেও) অবশ্যই **train lane** দিয়ে যেতে হবে — `LLMGateway.acompletion(...,
+lane="train")`। নিয়ম (`apps/core/llm/llm_gateway/train_lane.py`):
+
+- Train কল শুধু `SUPREMEAI_TRAIN_PROVIDER_KEY_<PROVIDER>`
+  (বা `SUPREMEAI_TRAIN_<PROVIDER>_API_KEY`) env-এর key পায় — serving pool-এ
+  **কখনো fallback নয়**; key নেই মানে সৎ `TrainLaneError`, brain-train থামে।
+- প্রতি provider-র নিজের ফিক্সড-উইন্ডো budget (ডিফল্ট ৩০ কল/ঘণ্টা;
+  `SUPREMEAI_TRAIN_BUDGET_CALLS` / `SUPREMEAI_TRAIN_BUDGET_WINDOW_S` দিয়ে টিউন)।
+  Budget শেষ হলে সৎ deny — ঠিক এই কারণেই brain-train কখনো serving-এর quota
+  খেয়ে 429-ধস ফেরাতে পারে না।
+- Serving কল (`lane` ছাড়া) আগের মতোই serving pool দেখে — দুই লেনের key/budget
+  কখনো মেশে না।
+
+`Refs #4, #2596`

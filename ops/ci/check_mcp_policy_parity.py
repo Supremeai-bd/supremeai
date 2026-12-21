@@ -14,7 +14,7 @@ schema থেকে generated — এই gate প্রমাণ করে য�
      TOOL_PROVIDER_ACTION হুবহু অভিন্ন? (নতুন টুল এক পাশেই যোগ হলে fail)
 
 Usage:
-    python3 scripts/ci/check_mcp_policy_parity.py [--json report.json]
+    python3 ops/ci/check_mcp_policy_parity.py [--json report.json]
 
 Exit codes: 0 = parity OK · 1 = drift detected · 2 = harness failure
 """
@@ -23,15 +23,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-GENERATOR = REPO_ROOT / "scripts" / "ci" / "generate_mcp_policy.py"
-TOWER_DIR = REPO_ROOT / "infrastructure" / "mcp-control-plane"
+GENERATOR = REPO_ROOT / "ops" / "ci" / "generate_mcp_policy.py"
+TOWER_DIR = REPO_ROOT / "infra" / "mcp-control-plane"
 TOWER_DUMP = TOWER_DIR / "policy_parity_dump.ts"
-BACKEND_ROOT = REPO_ROOT / "backend"
+BACKEND_ROOT = REPO_ROOT / "apps"
 
 
 def _run(cmd: list[str], cwd: Path) -> tuple[int, str]:
@@ -43,8 +44,9 @@ def _ts_dump() -> dict:
     """টাওয়ারের parity harness চালিয়ে JSON ফলাফল সংগ্রহ।"""
     # stdout আলাদা রাখি: npx-এর প্রথম-রান npm notice stderr-তে যায়, তাই
     # JSON কেবল stdout থেকেই parse করতে হবে (noise false-fail ঠেকায়)।
+    npx_bin = shutil.which("npx") or "npx"
     result = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
-        ["npx", "tsx", str(TOWER_DUMP.relative_to(TOWER_DIR))],
+        [npx_bin, "tsx", str(TOWER_DUMP.relative_to(TOWER_DIR))],
         cwd=TOWER_DIR, capture_output=True, text=True, timeout=180,
     )
     if result.returncode != 0:

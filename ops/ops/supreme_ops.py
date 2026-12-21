@@ -93,11 +93,20 @@ def run_cache_clean():
     print(f"[OK] Cleaned {cleaned_count} temporary cache files.")
 
 
-# Ghost Tower cookie tools (browser/ghost_tower). Run exactly the way the .bat
-# launchers do — `cd ghost_tower && python <script>` — so the scripts' own
+# Ghost Tower cookie tools (apps/browser/ghost_tower). Run exactly the way the
+# .bat launchers do — `cd ghost_tower && python <script>` — so the scripts' own
 # sys.path / credential_vault imports and the .bat files keep working unchanged.
 # বাংলা মন্তব্য: .bat ফাইল আর এই CLI একই স্ক্রিপ্ট একই cwd-তে চালায়; স্ক্রিপ্টে কোনো পরিবর্তন নেই।
-GHOST_TOWER_DIR = PROJECT_ROOT / "browser" / "ghost_tower"
+# FIX (2026-12-22 path-rot): apps-restructure-এর পরে Ghost Tower সরে গেছে
+# `browser/ghost_tower` → `apps/browser/ghost_tower`। পুরনো স্থান কেটে গেলে
+# `cookies status/sync` প্রতিবার "Missing Ghost Tower script" দিয়ে exit 2 করছিল।
+# নতুন স্থান আগে, legacy স্থান fallback — দুই-ই না থাকলে সৎ দুটোই-নেই বার্তা।
+_LEGACY_GHOST_TOWER_DIR = PROJECT_ROOT / "browser" / "ghost_tower"
+GHOST_TOWER_DIR = (
+    (PROJECT_ROOT / "apps" / "browser" / "ghost_tower")
+    if (PROJECT_ROOT / "apps" / "browser" / "ghost_tower").is_dir()
+    else _LEGACY_GHOST_TOWER_DIR
+)
 COOKIE_SCRIPTS = {
     "status": "check_cookies_status.py",
     "sync": "sync_cookies_to_infisical.py",
@@ -112,7 +121,9 @@ def run_cookies(action: str) -> int:
         return 2
     script_path = GHOST_TOWER_DIR / script
     if not script_path.is_file():
+        # বাংলা: দুই প্রত্যাশিত স্থানই দেখাই — অপারেটর path-rot এক নজরে ধরতে পারেন।
         print(f"[SupremeOps] Missing Ghost Tower script: {script_path}")
+        print(f"[SupremeOps] Looked in: {GHOST_TOWER_DIR} and legacy {_LEGACY_GHOST_TOWER_DIR}")
         return 2
     print(f"=== [SupremeOps] Ghost Tower cookies {action} ({script}) ===")
     completed = subprocess.run(  # noqa: S603 - fixed script path, current interpreter  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation

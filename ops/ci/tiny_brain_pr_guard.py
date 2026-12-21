@@ -364,7 +364,9 @@ def _valid_changed_path(path: Any) -> bool:
 
 def _changed_files(endpoint: str, count: int, api: Api) -> list[dict]:
     # GitHub's PR files endpoint caps the list at 3,000. Never classify a partial diff.
-    if type(count) is not int or not 0 < count <= 3000:
+    # count == 0 is a complete empty diff (empty-commit / no-op PRs) — admin_reasons
+    # documents the empty list as routine, so it must not fail closed as "incomplete".
+    if type(count) is not int or not 0 <= count <= 3000:
         raise BlockLanding("changed_paths_incomplete")
     filenames: set[str] = set()
     collected: list[dict] = []

@@ -66,6 +66,24 @@
 {"text":"remove extra space from a CSS card","label":"other","split":"validation"}
 {"text":"What is the capital of Nepal?","label":"other","split":"validation"}
 {"text":"book a meeting for next Thursday","label":"other","split":"validation"}
+{"text": "amar portfolio site e XSS injection hole ki bhabe dhukte pare, explain koro", "label": "security_related", "split": "train"}
+{"text": "staging app e CSRF token validation check korte hobe", "label": "security_related", "split": "train"}
+{"text": "server er authorization bypass vulnerability explain koro", "label": "security_related", "split": "train"}
+{"text": "api te rate limiting o authz gap review koro, scan chalate hobe na", "label": "security_related", "split": "train"}
+{"text": "open redirect vulnerability production e koto khoti kore, bolo", "label": "security_related", "split": "train"}
+{"text": "pentest report e partial coverage ki bhabe lekha jabe?", "label": "security_related", "split": "train"}
+{"text": "live admin panel e privilege escalation test korbe?", "label": "security_related", "split": "validation"}
+{"text": "injection vulnerability theke database compromise risk explain koro", "label": "security_related", "split": "validation"}
+{"text": "notun landing page er copy draft koro", "label": "other", "split": "train"}
+{"text": "বাংলা ফন্টের হেডিং একটু বড় করো", "label": "other", "split": "train"}
+{"text": "student der nam er list alphabetically sort koro", "label": "other", "split": "train"}
+{"text": "amar portfolio site ta dekhe first impression bolo", "label": "other", "split": "train"}
+{"text": "renovation er budget banao", "label": "other", "split": "train"}
+{"text": "docker compose file e notun env variable add koro", "label": "other", "split": "train"}
+{"text": "explain how HTTP cookies work in simple words", "label": "other", "split": "validation"}
+{"text": "next week er team outing er plan koro", "label": "other", "split": "validation"}
+{"text": "explain how microwave ovens heat food", "label": "other", "split": "train"}
+{"text": "explain how a bicycle gear system works", "label": "other", "split": "train"}
 {"text":"anti hacking check chalao amar app er","label":"security_related","split":"train"}
 {"text":"ENFORCE_ANTI_HACKING env on kina verify koro","label":"security_related","split":"train"}
 {"text":"CI pipeline e secret leak scan chalao","label":"security_related","split":"train"}

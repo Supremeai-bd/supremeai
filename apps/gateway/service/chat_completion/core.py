@@ -45,6 +45,17 @@ async def _execute_chat_completion(
         raise HTTPException(status_code=401, detail="Unauthorized: Invalid or missing X-SupremeAI-Key / Bearer token")
     trace.mark("auth")
 
+    # ── Typed client key: model-set enforcement (#2596 E2 honest deny) ────────
+    # বাংলা: key_type-যুক্ত key শুধু তার type-এর model তালিকার বাইরের virtual
+    # model চাইলে সৎ 403 — কোনো fake completion নয়, নীরব downgrade-ও নয়।
+    # Untyped key/session/guest আগের মতোই pass-through (pass-through-ই default)।
+    # (এই মডিউল service/chat_completion/ সাব-প্যাকেজ — sibling import এক হপ উপরে।)
+    try:
+        from ..key_type_policy import enforce_model_permission
+    except ImportError:  # pragma: no cover — flat deploy layout (service/ on sys.path)
+        from service.key_type_policy import enforce_model_permission  # type: ignore[no-redef]
+    enforce_model_permission(request, body)
+
     # Cost guard: throttle ONLY guest-class requests (keyed auth is never limited).
     # Classification here is a cost-guard signal, NOT an auth decision: client
     # headers are spoofable but harmless here (worst case = over-throttle).

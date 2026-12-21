@@ -10,8 +10,10 @@ it cannot erode over time:
    envelope the GovernanceCore routes.
 3. The GovernanceCore stays SMALL: it must not import domain modules
    (brain/memory/api/storage/…) — only circle contracts/envelopes, the
-   center base class, the event journal, and (inside the singleton
-   factory) the federation bootstrap that wires centers in.
+   center base class, and the event journal. The process-wide singleton
+   lives in the composition root (``core.circles.bootstrap``);
+   governance_core must NEVER import bootstrap back (Rule-12 hard cut,
+   #2567).
 """
 
 import ast
@@ -52,8 +54,8 @@ _ALLOWED_IN_GOVERNANCE = {
     "core.circles.envelopes",
     "core.circles.event_journal",
     "core.circles.centers.base",
-    # documented exception: the singleton factory wires centers in lazily
-    "core.circles.bootstrap",
+    # বাংলা (#2567): bootstrap ইচ্ছাকৃতভাবে বাদ — Rule-12 hard cut-এর পর
+    # governance_core আর কখনো composition root import করবে না।
 }
 
 
@@ -120,6 +122,18 @@ class GovernanceCoreBoundaryTests(unittest.TestCase):
                     f"FCC violation: governance_core imports '{imported}'. The Global "
                     "Governance Core must stay small — domain logic belongs to the "
                     "circle centers."
+                )
+
+    def test_governance_core_never_imports_bootstrap(self) -> None:
+        """#2567 Rule-12 hard cut: back-edge (governance_core → bootstrap) স্থায়ীভাবে বন্ধ।"""
+        for imported in _absolute_imports(GOVERNANCE_CORE):
+            if imported == "core.circles.bootstrap" or imported.startswith(
+                "core.circles.bootstrap."
+            ):
+                self.fail(
+                    f"FCC violation: governance_core imports '{imported}'. The "
+                    "process-wide singleton lives in the composition root "
+                    "(bootstrap) — governance_core must never import it back."
                 )
 
     def test_envelope_is_the_only_wire_contract(self) -> None:

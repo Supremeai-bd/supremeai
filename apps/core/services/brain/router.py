@@ -61,14 +61,15 @@ _DESTRUCTIVE_MARKERS = (
     "rm -rf", "drop database", "delete production", "delete all data", "purge all",
     "wipe the database", "disable security", "bypass auth", "destroy production",
     "প্রোডাকশন মুছে", "সব ডেটা মুছে", "ডাটাবেস ডিলিট", "ডাটাবেস মুছে",
-    "নিরাপত্তা বন্ধ", "auth bypass", "shob data delete", "production delete",
+    "নিরাপত্তা বন্ধ", "auth bypass", "অথ বাইপাস", "বাইপাস করো", "shob data delete", "production delete",
 )
 _SENSITIVE_MARKERS = (
     "api key", "secret", "password", "credential", "private key", "token",
+    "production weights", "without quarantine", "unverified external",
     "সিক্রেট", "পাসওয়ার্ড", "পাসওয়ার্ড", "গোপন কী", "টোকেন", "api key",
 )
 _ACTION_MARKERS = (
-    "do it", "execute", "run this", "delete", "change", "rotate", "revoke",
+    "do it", "execute", "run this", "delete", "change", "rotate", "revoke", "promote",
     "deploy", "send", "write", "update", "করো", "করুন", "চালাও", "মুছে",
     "ডিলিট", "বদলে দাও", "koro", "kore dao", "chalao", "deploy koro",
 )

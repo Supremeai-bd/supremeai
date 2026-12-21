@@ -18,7 +18,9 @@ try:
 except ImportError:  # Isolated Docker runtime imports this module top-level.
     from brain_capability_contract import DiscoveredCapability
 
-_TOKEN_RE = re.compile(r"[\w-]+", re.UNICODE)
+# বাংলা মন্তব্য: Python \w-তে বাংলা স্বরচিহ্ন/যুক্তবর্ণ (\u0980-\u09ff combining marks) বাদ পড়ে;
+# তাই বাংলা শব্দ অক্ষত রাখতে \u0980-\u09ff রেঞ্জ যুক্ত করা হয়েছে।
+_TOKEN_RE = re.compile(r"[\w\u0980-\u09ff-]+", re.UNICODE)
 _STOP_WORDS = frozenset(
     {
         "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "for",

@@ -43,6 +43,7 @@ from ..prompt_utils import (
 from .context import InferenceContext, context_from_legacy_user_id
 from .errors import GatewayError
 from .registry import _provider_key_pool, _resolve_litellm_target
+from .train_lane import TrainLaneError
 from .spend_meter import settle_gateway_spend
 
 UNATTRIBUTED_TENANT: str = "unattributed"
@@ -330,6 +331,9 @@ class CompletionMixin:
         # FIX (P2, review 2026-09-12): pop BYOK key once, BEFORE the chain loop,
         # so every fallback attempt can reuse the caller's custom key.
         _byok_api_key = kwargs.pop("api_key", None)
+        # #2596 E4: lane পপ — "train" মানে পুরো call train-lane key/budget-এ,
+        # serving pool-এ কখনো fallback নেই (train_lane.py সৎ deny দেয়)।
+        _lane = str(kwargs.pop("lane", "serving") or "serving").strip() or "serving"
         session_id = kwargs.pop("session_id", "") or str(tenant_id or "")
 
         for _chain_index, current_model in enumerate(call_chain):
@@ -353,7 +357,7 @@ class CompletionMixin:
                 logger.info(f"[LLMGateway] Attempting: {current_model}")
                 # বাংলা মন্তব্ব: api_key per-call pass — os.environ injection সম্পূর্ণ নিষিদ্ধ।
                 # কাস্টম api_key পাস করা হলে সেটি ব্যবহার করা হবে, অন্যথায় মডেলের ডিফল্ট কী ব্যবহার হবে।
-                api_key = _byok_api_key or await self._get_api_key_for_model(current_model)
+                api_key = _byok_api_key or await self._get_api_key_for_model(current_model, lane=_lane)
                 provider_name = current_model.split("/")[0] if "/" in current_model else "unknown"
                 # Issue #685 (Domain 15): thread the request correlation id into
                 # the telemetry record's EXISTING ``request_id`` field — it is
@@ -449,6 +453,16 @@ class CompletionMixin:
                 # বাংলা মন্তব্ব: CancelledError re-raise — কখনো suppress করা যাবে না
                 logger.warning(f"[LLMGateway] acompletion cancelled during model {current_model}")
                 raise
+            except TrainLaneError as exc:
+                # #2596 E4: train lane-এর সৎ deny — এই model skip, পরের chain-এ;
+                # পুরো chain শেষ হলে বিদ্যমান exhaustion-পথ সৎ ব্যর্থতা দেয়।
+                # serving key-তে fallback নিষিদ্ধ (এটাই lane-এর অস্তিত্বের কারণ)।
+                logger.warning(
+                    "[LLMGateway] train lane denied %s: %s — skipping (never falls back to serving keys)",
+                    current_model,
+                    exc,
+                )
+                continue
             except httpx.HTTPStatusError as exc:
                 # Handle specific HTTP status codes like 429 (rate limit)
                 if exc.response.status_code == 429:
@@ -472,7 +486,7 @@ class CompletionMixin:
                                 model=_litellm_model,
                                 messages=messages_payload,
                                 timeout=timeout,
-                                api_key=api_key or await self._get_api_key_for_model(current_model),
+                                api_key=api_key or await self._get_api_key_for_model(current_model, lane=_lane),
                                 api_base=_api_base,
                                 **kwargs,
                             )

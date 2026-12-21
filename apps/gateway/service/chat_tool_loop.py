@@ -28,8 +28,11 @@ import asyncio
 import json
 import logging
 import os
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable
+from typing import Any
+
+from .tool_schema_gate import validate_tool_arguments
 
 logger = logging.getLogger("supremeai.chat_tool_loop")
 
@@ -217,6 +220,14 @@ async def _execute_tool_call_with_receipt(
             "error": "invalid tool arguments: must be a JSON object"
         }, _receipt("blocked", "invalid tool arguments: must be a JSON object")
     args: dict[str, Any] = parsed
+    # বাংলা (issue #7 digest P0 #251): ঘোষিত ``parameters`` স্কিমা এখন
+    # সার্ভার-সাইডেও enforce হয় — required key, টাইপ, বাউন্ড, অজানা key ও
+    # আকার-বাজেট। Fail-closed: অবৈধ args হ্যান্ডলারে পৌঁছায় না।
+    gate_error = validate_tool_arguments(spec.parameters, args)
+    if gate_error is not None:
+        return {
+            "error": f"invalid tool arguments: {gate_error}"
+        }, _receipt("blocked", f"schema gate: {gate_error}")
     try:
         result = await asyncio.wait_for(
             asyncio.to_thread(spec.handler, **args),

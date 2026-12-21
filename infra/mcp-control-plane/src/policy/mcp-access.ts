@@ -306,7 +306,11 @@ async function dynamicPolicyDenial(toolName: string, context: McpAccessContext):
     return null;
   } catch (err) {
     // fail-closed: dynamic layer error → static decision ফেরত, deny নয় (dynamic ভুলে static বাধা দেওয়া যাবে না)
-    console.error(`[mcp-access] dynamic policy check error:`, err instanceof Error ? err.message : String(err));
+    // B4: include tool + role context so a silent dynamic-deny loss is traceable in logs/alerts.
+    console.error(
+      `[mcp-access] dynamic policy check error (tool='${toolName}', role='${context?.role ?? "unknown"}'):`,
+      err instanceof Error ? err.message : String(err),
+    );
     return null;
   }
 }
