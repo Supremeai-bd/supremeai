@@ -67,6 +67,11 @@ production test-request → `deny_production` · staging → authorization ব�
 
 ## 3. Code→image — knowledge কোথায়, advisory কীভাবে
 
+> **Owner policy (2026-12-21):** image generation-এ **ফ্রি অপশন = first priority**,
+> যেকোনো paid/HF image API থাকলেও। Router-এর zero-cost lane এখন **default ON**
+> (`SUPREMEAI_VISUAL_GEN=0` দিয়ে opt-out/rollback)। paid `/v1/images/generations`
+> (HF) শুধু explicit fallback/endpoint user-এর জন্য।
+
 - **Knowledge (PR #2513, idea #7):** `skills/visual-generation/SKILL.md`
   (rules/procedure/triggers) + `apps/core/brain/visual_gen/` (primitives-এ ১৪টা
   SVG primitive + keyword tables = "শেখার মূল অংশ", director/render/scene_recipe)।
