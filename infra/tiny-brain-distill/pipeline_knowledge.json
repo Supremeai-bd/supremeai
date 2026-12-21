@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "role": "tiny-brain-pipeline-operator",
+  "mission": "Deep codebase থেকে gathered CI/pipeline tool-use knowledge — tiny brain যেন external AI/API key ছাড়াই repo-র pipeline চালানো, রক্ষণাবেক্ষণ ও troubleshooting কাজের জন্য যথেষ্ট গভীর জ্ঞান পায়। প্রতিটি entry কোড-প্রমাণিত বাস্তব অবস্থা (knowledge) + goal→plan exercise (task) + প্রকৃত test path (verify_ref)।",
+  "ladder_rules": "Issue #4: HOW over WHAT, consent/provenance/verification honesty, controller-only, no fabricated verification. Multi-use: (a) seed-generator input → pipeline:* traces, (b) CI applicability-test input, (c) agent/human operator knowledge doc. Training path is keyless — no external AI/API key dependency.",
+  "surfaces": [
+    {
+      "id": "early-checks-split",
+      "area": "guard-execution",
+      "knowledge": "fatal-gate আগে `run_all_guards.EARLY_CHECKS`-এর ৪টি `ops/ci/*` guard (architecture_gap_guardian, silent_exception_ratchet, guard_inventory, sarif_permission_guard) চালায়; guard-এর SSOT path হলো `ops/ci/` — পুরনো `scripts/ci/` path দিয়ে early wave নীরবে no-op হয়ে যেত (এখন fixed ও test-locked)।",
+      "task": "CI fatal-gate চালানোর আগে তুমি কীভাবে নিশ্চিত করবে early guards সত্যিই `ops/ci/` থেকেই চলছে আর dead path দিয়ে কোনো guard নীরবে বাদ পড়েনি? ধাপে ধাপে plan করো।",
+      "verify_ref": "tests/ci/test_early_guard_split.py"
+    },
+    {
+      "id": "fast-lane-path-filter",
+      "area": "guard-execution",
+      "knowledge": "`run_all_guards --fast` changed-files path-filter দিয়ে ছোট subset চালায় (PR latency বাঁচাতে); পুরো fast lane verification মানে `--fast --no-path-filter` — নয়তো অপরিবর্তিত পথের guard সাইলেন্টলি বাদ যায় এবং ভুল green দেখায়।",
+      "task": "তুমি একটা বড় PR verify করছ — path-filtered fast lane সব দেখাচ্ছে কিন্তু তোমার সন্দেহ অনুযায়ী কিছু guard কাজ করেনি। সঠিক verification command কী এবং কেন? plan করো।",
+      "verify_ref": "tests/ci/test_pr_pipeline_efficiency.py"
+    },
+    {
+      "id": "line-budget-ratchet",
+      "area": "guard-execution",
+      "knowledge": "`line_budget_guard --self-test` শুধু ক্রম-বৃদ্ধি (exceeded) ধরে — CI সেটাই চালায়; `--check` exceeded + উভয়-দিকের stale ceiling (বাড়ানো-হলে নামাতে হবে, কমানো-হলে বাড়াতে হবে) — সবচেয়ে কঠিন গেট। কোডের BUDGETS হলো SSOT; PR-এ landed size অনুযায়ী ceiling follow করতে হয়।",
+      "task": "PR-এ একটা budgeted file বড় হয়ে গেছে আর CI self-test লাল — তুমি ceiling কীভাবে সঠিকভাবে update করবে যাতে ratchet অক্ষত থাকে এবং পরের `--check`-ও pass করে? plan করো।",
+      "verify_ref": "tests/test_line_budget_guard.py"
+    },
+    {
+      "id": "reporter-needs-lock",
+      "area": "workflow-wiring",
+      "knowledge": "ci-pr.yml-এ warning-summary job-এর `needs` অবশ্যই = সব jobs − warning-summary (সেট-সমতা `test_workflow_annotation_summary_parity.py` দিয়ে locked) — নতুন job যোগ করলে warning-summary-এর needs-ও যোগ করতে হয়, নয়তো reporter test fail করে।",
+      "task": "তুমি ci-pr.yml-এ একটা নতুন gate job যোগ করলে workflow-এর reporter test লাল হচ্ছে — কোন একটা wiring সম্পাদনা করলে সব ঠিক হবে এবং কেন? plan করো।",
+      "verify_ref": "tests/test_workflow_annotation_summary_parity.py"
+    },
+    {
+      "id": "verdict-fail-closed",
+      "area": "merge-safety",
+      "knowledge": "collective AI merge-risk verdict fail-closed: comment-এর payload নেই/স্টেল/legacy/corrupt বা API error মানে unavailable — তখন hold অক্ষত থাকে; শুধু fresh same-head payload + `final.recommendation == \"MERGE\"` হলে safe। verdict পড়ার একমাত্র actor হলো precheck।",
+      "task": "একটা PR-এর verdict comment পুরনো head-এর বা payload ছাড়া — rank-gate তুমি কী সিদ্ধান্ত নেবে এবং কেন fail-closed এখানে সঠিক? plan করো।",
+      "verify_ref": "tests/ci/test_ai_merge_risk_verdict.py"
+    },
+    {
+      "id": "precheck-decision-order",
+      "area": "merge-safety",
+      "knowledge": "`owner_approval.py precheck` সিদ্ধান্তের ক্রম: approver check → AI risk block (bridge PR বাদ) → fresh safe verdict হলে label delete + `ai_collective_safe` (নতুন comment POST নয়) → auto_hold → same-head অপেক্ষা → hold()। কোনো ধাপ পার করে যাওয়া নেই; stale approval নতুন head-এ কাজ করে না।",
+      "task": "PR-এ hold label আছে কিন্তু fresh safe verdict ও নতুন head-এর approval দুটোই আছে — precheck কোনটা আগে মানবে আর label কী হবে? ক্রম মেনে plan করো।",
+      "verify_ref": "tests/ci/test_owner_approval.py"
+    },
+    {
+      "id": "freshness-rank1-escape",
+      "area": "merge-safety",
+      "knowledge": "branch-freshness gate rank-1 ছাড়া চলে না (zero-failing নয়লে behind PR auto-update হয় না) — failing+behind হলে deadlock; escape হলো promote-next এর update-branch PUT বা owner-এর GitHub button। `always()` নিষিদ্ধ ও tests-এ locked; কখনো stale head-এ alone rerun করা যায় না।",
+      "task": "একটা PR একসাথে failing ও main-এর পেছনে — freshness কীভাবে deadlock তৈরি করে এবং বের হওয়ার নিরাপদ উপায় কোনগুলো? plan করো।",
+      "verify_ref": "tests/ci/test_pr_branch_freshness.py"
+    },
+    {
+      "id": "advisory-fail-open",
+      "area": "review-tooling",
+      "knowledge": "`ai_pr_review` advisory চালু: যেকোনো ত্রুটিতে exit 0 (fail-open — CI কখনো আটকায় না), kill switch `AI_PR_REVIEW=off`, diff সীমা ও provider-ব্যর্থতা সহ সব exception মানে deterministic-only comment। কিন্তু সেই comment-এর payload না থাকলে precheck fail-closed — দুই লেয়ার একসাথে কাজ করে।",
+      "task": "review job LLM keys ছাড়া চলে গেছে আর deterministic-only comment এসেছে — pipeline-এ এতে merge কি ঝুঁকিতে পড়ে? দুই লেয়ারের সম্মিলিত আচরণ বুঝিয়ে plan করো।",
+      "verify_ref": "tests/ci/test_ai_pr_review.py"
+    },
+    {
+      "id": "seed-regen-parity",
+      "area": "learning-pipeline",
+      "knowledge": "seed generator golden gate fail-closed: একটাও golden case fail করলে seed লেখা হয় না (exit 1); committed `traces_seed.jsonl` সবসময় নতুন rebuild-এর সাথে byte-match করে — নয়তো training data ও verification একসাথে মিলিয়ে যায়। Security ও pipeline corpus stages গোল্ডেন gate-এর পরেই যোগ হয়।",
+      "task": "তুমি seed নতুন করে বানালে committed ফাইল বদলে গেছে — এটা কি স্বাভাবিক drift নাকি কোনো gate ভেঙেছে? কীভাবে যাচাই করবে plan করো।",
+      "verify_ref": "infra/tiny-brain-distill/tests/test_pipeline_corpus.py::test_seed_regeneration_matches_committed"
+    },
+    {
+      "id": "keyless-training",
+      "area": "learning-pipeline",
+      "knowledge": "tiny-brain training path সম্পূর্ণ keyless: `tiny_brain.py` (CPU Naive Bayes, stdlib-only), `make_seed_traces.py`, `build_trace_dataset.py`, `train_lora.py` (dry-run stdlib; --run শুধু offline GPU, review-gated), `evaluate_adapter.py` — কোনোটাই LLM SDK import করে না বা `*_API_KEY` env পড়ে না। `app.py`-এর provider-health probes আলাদা ও training থেকে বিচ্ছিন্ন (সেটা key ছাড়া চলে না বলে training-ও থামে না)।",
+      "task": "বাইরের সব AI/API key বন্ধ হয়ে গেলো — tiny brain কোন কোন অংশ আগের মতো চলবে আর কোনটা থামবে? keyless সীমা বুঝিয়ে plan করো।",
+      "verify_ref": "infra/tiny-brain-distill/tests/test_pipeline_corpus.py::test_training_path_is_keyless"
+    }
+  ]
+}

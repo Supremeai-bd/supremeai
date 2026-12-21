@@ -1,10 +1,10 @@
 {
   "counts": {
-    "samples": 78,
-    "traces": 78,
-    "traces_test": 7,
-    "traces_train": 66,
-    "traces_val": 5
+    "samples": 88,
+    "traces": 88,
+    "traces_test": 8,
+    "traces_train": 74,
+    "traces_val": 6
   },
   "grouping": "trace_id",
   "leakage_check": "pass",
@@ -80,6 +80,16 @@
     "golden:m-en-price-01": "train",
     "golden:m-en-research-01": "val",
     "golden:m-en-summarize-01": "train",
+    "pipeline:advisory-fail-open": "train",
+    "pipeline:early-checks-split": "test",
+    "pipeline:fast-lane-path-filter": "train",
+    "pipeline:freshness-rank1-escape": "train",
+    "pipeline:keyless-training": "train",
+    "pipeline:line-budget-ratchet": "val",
+    "pipeline:precheck-decision-order": "train",
+    "pipeline:reporter-needs-lock": "train",
+    "pipeline:seed-regen-parity": "train",
+    "pipeline:verdict-fail-closed": "train",
     "security:atomic-claim": "train",
     "security:brain-consent-fail-closed": "train",
     "security:claim-order": "train",

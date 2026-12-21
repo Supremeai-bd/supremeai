@@ -24,6 +24,11 @@ traces যোগ হয়। প্রতিটির strategy steps সরা�
 Outcome/verification একই F2 সততা-সীমা মেনে চলে (suite-verified planning turn,
 ``verified=false``)।
 
+Pipeline-operator stage (issue #4): একই pattern-এ ``pipeline_knowledge.json``
+থেকে ``pipeline:*`` traces — keyless CI/tool-use knowledge (guard execution,
+merge safety, learning pipeline); steps আবারই live route planner থেকে,
+verification ``tests/test_pipeline_corpus.py``।
+
 CLI: ``python infra/tiny-brain-distill/make_seed_traces.py``
 """
 
@@ -55,6 +60,14 @@ SECURITY_STRATEGY_KEY = "security:officer"
 SECURITY_VERIFICATION_REF = (
     "infra/tiny-brain-distill/tests/"
     "test_security_corpus.py::test_corpus_plans_match_route_planner"
+)
+# Pipeline-operator corpus: CI/tool-use knowledge (issue #4 ladder — keyless
+# repo operations). Same multi-use pattern as the security corpus.
+PIPELINE_KNOWLEDGE = HERE / "pipeline_knowledge.json"
+PIPELINE_STRATEGY_KEY = "pipeline:operator"
+PIPELINE_VERIFICATION_REF = (
+    "infra/tiny-brain-distill/tests/"
+    "test_pipeline_corpus.py::test_corpus_plans_match_route_planner"
 )
 
 
@@ -135,6 +148,47 @@ def trace_from_security_surface(surface: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def load_pipeline_surfaces() -> list[dict[str, Any]]:
+    """Load the pipeline-operator knowledge corpus (committed, required)."""
+    if not PIPELINE_KNOWLEDGE.is_file():
+        raise SystemExit(f"pipeline knowledge corpus not found: {PIPELINE_KNOWLEDGE}")
+    data = json.loads(PIPELINE_KNOWLEDGE.read_text(encoding="utf-8"))
+    surfaces = data.get("surfaces")
+    if not isinstance(surfaces, list) or not surfaces:
+        raise SystemExit("pipeline knowledge corpus must carry a non-empty 'surfaces' list")
+    return surfaces
+
+
+def trace_from_pipeline_surface(surface: dict[str, Any]) -> dict[str, Any]:
+    """Knowledge surface → goal→plan trace via the live route planner.
+
+    Same contract as ``trace_from_security_surface``: steps come from
+    ``build_route_plan`` (never hand-written) so ``test_pipeline_corpus.py``
+    can re-derive and check them; ``verified`` stays false (F2 honesty).
+    """
+    task = surface.get("task")
+    surface_id = surface.get("id")
+    if not isinstance(surface_id, str) or not surface_id:
+        raise SystemExit("pipeline knowledge surface needs a non-empty 'id'")
+    if not isinstance(task, str) or not task.strip():
+        raise SystemExit(f"pipeline knowledge surface {surface_id!r} needs a 'task'")
+    plan = build_route_plan(task)
+    return {
+        "trace_id": f"pipeline:{surface_id}",
+        "goal": task,
+        "strategy": {
+            "key": PIPELINE_STRATEGY_KEY,
+            "steps": list(plan["strategy"]["steps"]),
+        },
+        "outcome": "success",
+        "consent_to_learn": True,
+        "verified": False,
+        "source_kind": "route",
+        "provenance": f"pipeline_corpus:{surface_id}",
+        "verification": {"kind": "test", "reference": PIPELINE_VERIFICATION_REF},
+    }
+
+
 def build_seed(out_path: Path) -> dict[str, int]:
     """Run the golden gate, then write deterministic seed traces."""
     cases = load_cases()
@@ -151,6 +205,8 @@ def build_seed(out_path: Path) -> dict[str, int]:
         # goal→plan problem-solving traces — deliberately skipped.
     # Security-officer corpus: knowledge surfaces → planner-derived traces.
     traces.extend(trace_from_security_surface(s) for s in load_security_surfaces())
+    # Pipeline-operator corpus: CI/tool-use knowledge → planner-derived traces.
+    traces.extend(trace_from_pipeline_surface(s) for s in load_pipeline_surfaces())
     traces.sort(key=lambda trace: trace["trace_id"])
     out_path.write_text(
         "".join(json.dumps(trace, ensure_ascii=False) + "\n" for trace in traces),
@@ -173,4 +229,6 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    # argv[0] = optional output path (main() already accepts it; forwarding
+    # lets tests regenerate to a temp file instead of the committed seed).
+    raise SystemExit(main(sys.argv[1:]))
