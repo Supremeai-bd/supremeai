@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Script Index Generator (SIL-0d) — scripts/ops/_INDEX.md is ALWAYS derived, never hand-maintained.
+"""Script Index Generator (SIL-0d) — ops/ops/_INDEX.md is ALWAYS derived, never hand-maintained.
 
 WHY THIS EXISTS (user problem): "there is many script but all of them aren't
 intelligent enough... if we change something in codebase script don't track
@@ -11,7 +11,7 @@ reflected the next time the index is regenerated (and `--check` fails CI when
 somebody forgets).
 
 What it does
-    1. Discovers every git-TRACKED script under scripts/ (SCAN_ROOT — the
+    1. Discovers every git-TRACKED script under ops/ (SCAN_ROOT — the
        full tree, fixed by #1812 which caught ops-only discovery; tracked-only
        per the 2026-10-31 phantom-row cure) via the shared auto_discovery
        lib: *.py through discover_py_files (git-aware), plus
@@ -22,16 +22,16 @@ What it does
        module docstring first line (AST) -> argparse description (AST) ->
        leading comment block (shell/js/dart).  Files with nothing get an
        explicit "(no docstring ...)" marker so the gap is visible, not silent.
-    3. Groups by top-level subdirectory (scripts/agents, scripts/ci, ...) and
+    3. Groups by top-level subdirectory (ops/agents, ops/ci, ...) and
        emits one Markdown table per group.
     4. Preserves hand-curated knowledge: any section wrapped in
        ``<!-- hand:Name --> ... <!-- /hand:Name -->`` in the target file is
        carried over verbatim.  Hand sections that reference files which no
        longer exist produce a loud warning (stdout) but are never edited.
-    5. Writes scripts/ops/_INDEX.md (or --output).  --check regenerates in
+    5. Writes ops/ops/_INDEX.md (or --output).  --check regenerates in
        memory and exits 1 when the file on disk is stale -- wired into CI via
-       scripts/ci/deploy_preflight_guard.py --step1-syntax (#1630) and the
-       scripts/ci/run_all_guards.py roster.
+       ops/ci/deploy_preflight_guard.py --step1-syntax (#1630) and the
+       ops/ci/run_all_guards.py roster.
 
 Design rules
     - stdlib only; no subprocess, no git calls of its own (discovery may use
@@ -40,9 +40,9 @@ Design rules
     - zero-byte files (empty __init__.py and friends) are skipped and counted.
 
 USAGE
-    python3 scripts/ops/generate_script_index.py            # regenerate _INDEX.md
-    python3 scripts/ops/generate_script_index.py --check    # CI gate, exit 1 if stale
-    python3 scripts/ops/generate_script_index.py --output /tmp/idx.md
+    python3 ops/ops/generate_script_index.py            # regenerate _INDEX.md
+    python3 ops/ops/generate_script_index.py --check    # CI gate, exit 1 if stale
+    python3 ops/ops/generate_script_index.py --output /tmp/idx.md
 """
 
 from __future__ import annotations
@@ -57,22 +57,22 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
-# Anchor on scripts/ (parent), not scripts/ops/ (own dir): `lib` is the
-# canonical scripts/lib. Anchoring on scripts/ops made this file depend on a
-# duplicate scripts/ops/lib tree, which is exactly the mirror class the
+# Anchor on ops/ (parent), not ops/ops/ (own dir): `lib` is the
+# canonical ops/lib. Anchoring on ops/ops made this file depend on a
+# duplicate ops/ops/lib tree, which is exactly the mirror class the
 # mirror-drift guard exists to delete.
 sys.path.insert(0, str(SCRIPTS_DIR.parent))  # so `lib.auto_discovery` resolves from any cwd
 
-# #1812 ROOT CAUSE: discovery used to pass base=SCRIPTS_DIR (= scripts/ops, the
-# generator's own directory) so "every script under scripts/" was a false claim
-# — scripts/{agents,bridge,ci,knowledge,tower} and the root validate_schemas.py
+# #1812 ROOT CAUSE: discovery used to pass base=SCRIPTS_DIR (= ops/ops, the
+# generator's own directory) so "every script under ops/" was a false claim
+# — ops/{agents,bridge,ci,knowledge,tower} and the root validate_schemas.py
 # were invisible to the index (live repro 2026-10-28: 265 rows, zero hits for
 # security_gate.py / continuous_agent_loop.py despite 20+ live CI guards), and
 # the #1630 freshness gate kept passing because it checks staleness, not
-# coverage. SCAN_ROOT decouples the scan base (scripts/) from the import/output
+# coverage. SCAN_ROOT decouples the scan base (ops/) from the import/output
 # anchor (SCRIPTS_DIR stays for the lib.auto_discovery import, DEFAULT_OUTPUT
 # and ops-relative hand-ref resolution). With this fix the generated rows are
-# truly relative to scripts/ — the header's "Paths are relative to `scripts/`"
+# truly relative to ops/ — the header's "Paths are relative to `ops/`"
 # line becomes true instead of aspirational.
 SCAN_ROOT = SCRIPTS_DIR.parent
 
@@ -85,8 +85,8 @@ try:
     )
 except ImportError as exc:  # pragma: no cover - only when repo layout is broken
     sys.stderr.write(
-        f"generate_script_index: cannot import scripts/lib/auto_discovery.py ({exc}).\n"
-        "Run this script from a full checkout (scripts/lib must exist).\n"
+        f"generate_script_index: cannot import ops/lib/auto_discovery.py ({exc}).\n"
+        "Run this script from a full checkout (ops/lib must exist).\n"
     )
     raise SystemExit(2)
 
@@ -236,7 +236,7 @@ def purpose_for_comment_file(path: Path) -> Tuple[str, str]:
 
 def discover_scripts() -> Tuple[List[Tuple[Path, str]], int]:
     """[(absolute_path, scripts_relative_posix_path)], plus empty-file count."""
-    # #1812: scan the WHOLE scripts/ tree (SCAN_ROOT), not just scripts/ops.
+    # #1812: scan the WHOLE ops/ tree (SCAN_ROOT), not just ops/ops.
     # Phantom-row cure (2026-10-31 live defect): discovery MUST be tracked-only.
     # The old untracked-inclusive scan let a stray working-tree script on the
     # regenerating machine (ops/download_all_pr_diffs.py — never in git
@@ -300,15 +300,15 @@ def compose_markdown(
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     total = len(entries)
     lines: List[str] = [
-        "# scripts/ — Script Index (AUTO-GENERATED)",
+        "# ops/ — Script Index (AUTO-GENERATED)",
         "",
-        "> **AUTO-GENERATED by `scripts/ops/generate_script_index.py` — DO NOT EDIT BY HAND.**",
-        "> Regenerate: `python3 scripts/ops/generate_script_index.py` · CI gate: `--check` (exit 1 when stale)",
+        "> **AUTO-GENERATED by `ops/ops/generate_script_index.py` — DO NOT EDIT BY HAND.**",
+        "> Regenerate: `python3 ops/ops/generate_script_index.py` · CI gate: `--check` (exit 1 when stale)",
         f"> Last generated: {now} · **{total} scripts** "
         f"({stats['py']} py · {stats['sh']} sh · {stats['js']} js/mjs · {stats['other']} other) "
         f"across {len(rows_by_group)} groups · {skipped_empty} empty files skipped · "
         f"{stats['missing_docstring']} missing docstrings.",
-        "> AI: পুরো ফোল্ডার স্ক্যান না করে এই index পড়ুন। Paths are relative to `scripts/`.",
+        "> AI: পুরো ফোল্ডার স্ক্যান না করে এই index পড়ুন। Paths are relative to `ops/`.",
         "",
         "Hand-curated sections live inside `<!-- hand:Name -->` … `<!-- /hand:Name -->` blocks",
         "at the bottom — the generator preserves them verbatim on every regeneration.",
@@ -317,7 +317,7 @@ def compose_markdown(
 
     for group in sorted(rows_by_group, key=lambda g: (g != "(root)", g)):
         rows = sorted(rows_by_group[group])
-        label = "scripts/" if group == "(root)" else f"scripts/{group}/"
+        label = "ops/" if group == "(root)" else f"ops/{group}/"
         lines.append(f"## {label}  ({len(rows)} scripts)")
         lines.append("")
         lines.append("| File | Purpose |")
@@ -358,7 +358,7 @@ def warn_stale_hand_refs(hand_blocks: List[Tuple[str, str]], target: Path) -> Li
         refs = BACKTICK_REF_RE.findall(body)
         stale = []
         for ref in refs:
-            if ref.startswith("scripts/") and (REPO_ROOT / ref).exists():
+            if ref.startswith("ops/") and (REPO_ROOT / ref).exists():
                 continue
             if (SCAN_ROOT / ref).exists():
                 continue
@@ -386,7 +386,7 @@ def _index_matches(current: str, content: str) -> bool:
 
 
 def _load_committed_index() -> Optional[str]:
-    """#4471: HEAD blob of scripts/ops/_INDEX.md, or None when unverifiable.
+    """#4471: HEAD blob of ops/ops/_INDEX.md, or None when unverifiable.
 
     Reads the committed blob instead of the workspace file so the comparison
     is immune to workspace mutations (e.g. a regen-first CI step that
@@ -397,7 +397,7 @@ def _load_committed_index() -> Optional[str]:
     """
     try:
         result = subprocess.run(  # nosec B603 B607 - subprocess.run with static list-argv tool invocation (repo-owned tools, no user input)
-            ["git", "-C", str(REPO_ROOT), "show", "HEAD:./scripts/ops/_INDEX.md"],
+            ["git", "-C", str(REPO_ROOT), "show", "HEAD:./ops/ops/_INDEX.md"],
             cwd=REPO_ROOT,
             capture_output=True,
             text=True,
@@ -420,8 +420,8 @@ def _load_committed_index() -> Optional[str]:
 # index regenerate করে commit করতে হয় (2026-12-10-এ main-এ ঠিক এভাবেই হয়েছে),
 # আর PR-লেনে `--check-committed` স্কিপ হয় (কারণ HEAD-blob কমিট-ভিত্তিক)।
 PR_BRANCH_HINT = (
-    "Regenerate and commit scripts/ops/_INDEX.md with your change "
-    "(python3 scripts/ops/generate_script_index.py) — run_all_guards.py runs "
+    "Regenerate and commit ops/ops/_INDEX.md with your change "
+    "(python3 ops/ops/generate_script_index.py) — run_all_guards.py runs "
     "--check on every PR, so a new script makes the index stale. "
     "(--check-committed is the layer PR CI skips; it is main/HEAD-based.) To fix:"
 )
@@ -429,7 +429,7 @@ PR_BRANCH_HINT = (
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Auto-generate scripts/ops/_INDEX.md from the live scripts/ inventory "
+        description="Auto-generate ops/ops/_INDEX.md from the live ops/ inventory "
         "(docstring/argparse/comment purposes, grouped by subdirectory, "
         "hand-curated sections preserved).",
     )
@@ -448,7 +448,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     target = Path(args.output).resolve()
 
     entries, skipped_empty = discover_scripts()
-    require(entries, "scripts under scripts/ -- the scan root is wrong or the tree is empty")
+    require(entries, "scripts under ops/ -- the scan root is wrong or the tree is empty")
 
     hand_blocks = extract_hand_blocks(target)
     content, _ = compose_markdown(entries, skipped_empty, hand_blocks)
@@ -477,7 +477,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         try:
             current = target.read_text(encoding="utf-8", errors="replace")
         except OSError:
-            print(f"STALE: {target} does not exist. Run: python3 scripts/ops/generate_script_index.py")
+            print(f"STALE: {target} does not exist. Run: python3 ops/ops/generate_script_index.py")
             return 1
         # the generation timestamp obviously differs between runs — compare modulo it
         if _index_matches(current, content):
@@ -486,7 +486,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(
             f"STALE: {target} differs from the regenerated index "
             f"({len(entries)} live scripts found). "
-            f"{PR_BRANCH_HINT} python3 scripts/ops/generate_script_index.py"
+            f"{PR_BRANCH_HINT} python3 ops/ops/generate_script_index.py"
         )
         return 1
 
@@ -494,20 +494,20 @@ def main(argv: Optional[List[str]] = None) -> int:
         committed = _load_committed_index()
         if committed is None:
             print(
-                "SKIP: no committed scripts/ops/_INDEX.md at HEAD (fresh/foreign checkout) — "
+                "SKIP: no committed ops/ops/_INDEX.md at HEAD (fresh/foreign checkout) — "
                 "the workspace --check layer remains active."
             )
             return 0
         if _index_matches(committed, content):
             print(
-                f"OK: committed scripts/ops/_INDEX.md matches the regenerated index "
+                f"OK: committed ops/ops/_INDEX.md matches the regenerated index "
                 f"({len(entries)} scripts, {len(hand_blocks)} hand sections)."
             )
             return 0
         print(
-            f"STALE: committed scripts/ops/_INDEX.md at HEAD differs from the regenerated "
+            f"STALE: committed ops/ops/_INDEX.md at HEAD differs from the regenerated "
             f"index ({len(entries)} live scripts found). "
-            f"{PR_BRANCH_HINT} python3 scripts/ops/generate_script_index.py && git add scripts/ops/_INDEX.md"
+            f"{PR_BRANCH_HINT} python3 ops/ops/generate_script_index.py && git add ops/ops/_INDEX.md"
         )
         return 1
 
