@@ -467,31 +467,27 @@ def run_self_test() -> int:
     # 4. decision tree (hermetic: monkeypatched OSV, temp repo)
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
-        (root / "infrastructure/mcp-control-plane").mkdir(parents=True)
-        (root / ".agents/skills/devtools-audit").mkdir(parents=True)
-        (root / "browser/cloudflare-worker").mkdir(parents=True)
-        (root / "vscode/extension").mkdir(parents=True)
-        (root / "ops/ci").mkdir(parents=True)
-        (root / "infrastructure/mcp-control-plane/package-lock.json").write_text(
-            json.dumps({"lockfileVersion": 3, "packages": {
-                "node_modules/express": {"version": "4.21.2"}}}))
-        (root / ".agents/skills/devtools-audit/package-lock.json").write_text(
-            json.dumps({"lockfileVersion": 3, "packages": {
-                "node_modules/zod": {"version": "4.6.4"}}}))
-        # R46 widened roster: the temp repo must carry ALL tracked locks,
+        # The temp repo must carry ALL tracked locks (exact LOCK_PATHS —
+        # #2567 relocation: browser/ -> apps/browser/, infrastructure/ ->
+        # infra/, vscode/ never tracked, public-mirror packages tracked),
         # else evaluate() fail-closes on a missing tracked lockfile.
-        (root / "browser/cloudflare-worker/package-lock.json").write_text(
-            json.dumps({"lockfileVersion": 3, "packages": {
-                "node_modules/tar-fs": {"version": "3.0.4"}}}))
-        (root / "vscode/package-lock.json").write_text(
-            json.dumps({"lockfileVersion": 3, "packages": {
-                "node_modules/devthing": {"version": "1.0.0", "dev": True}}}))
-        (root / "vscode/extension/package-lock.json").write_text(
-            json.dumps({"lockfileVersion": 3, "packages": {
-                "node_modules/devonly": {"version": "2.0.0", "dev": True}}}))
+        _locks = {
+            "infra/mcp-control-plane": {"node_modules/express": {"version": "4.21.2"}},
+            "infrastructure/mcp-control-plane": {"node_modules/legacy": {"version": "1.0.0"}},
+            ".agents/skills/devtools-audit": {"node_modules/zod": {"version": "4.6.4"}},
+            "apps/browser/cloudflare-worker": {"node_modules/tar-fs": {"version": "3.0.4"}},
+            "infra/edge-gateway": {"node_modules/edge": {"version": "1.0.0"}},
+            "public-mirror/packages/vscode-extension": {"node_modules/ext": {"version": "1.0.0", "dev": True}},
+            "public-mirror/packages/vscode-agent-monitor": {"node_modules/mon": {"version": "1.0.0", "dev": True}},
+        }
+        for _dir, _pkgs in _locks.items():
+            (root / _dir).mkdir(parents=True, exist_ok=True)
+            (root / _dir / "package-lock.json").write_text(
+                json.dumps({"lockfileVersion": 3, "packages": _pkgs}))
+        (root / "ops/ci").mkdir(parents=True, exist_ok=True)
 
         baseline = {"findings": {
-            "infrastructure/mcp-control-plane/package-lock.json:express@4.21.2": ["GHSA-known"],
+            "infra/mcp-control-plane/package-lock.json:express@4.21.2": ["GHSA-known"],
         }, "meta": {"dated": "2026-10-28"}}
         (root / BASELINE_PATH).write_text(json.dumps(baseline))
 
@@ -547,8 +543,7 @@ def run_self_test() -> int:
             check("off-surface --files honest skip", code == EXIT_PASS
                   and any("does not touch" in n for n in notes))
             # --files on-surface (render.yaml counts) -> full check runs
-            code, drift, _imp, notes = evaluate(
-                root, files=["infrastructure/mcp-control-plane/render.yaml"])
+            code, drift, _imp, notes = evaluate(root, files=["render.yaml"])
             check("render.yaml in surface runs check", code == EXIT_PASS and not drift)
         finally:
             globals()["query_osv_batch"] = orig_query
