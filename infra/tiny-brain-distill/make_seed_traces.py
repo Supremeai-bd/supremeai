@@ -16,6 +16,14 @@ contract-freeze; boundary README-তে)।
 Golden gate embedded: কোনো case fail করলে seed লেখা হয় না (exit 1)।
 প্রতিটি training step golden suite দিয়ে pass করতে হবে (ladder শর্ত)।
 
+Security-officer stage (issue #2373): golden gate-পরে ``security_knowledge.json``
+(corpus — deep codebase-র security/anti-hacking surfaces) থেকে ``security:*``
+traces যোগ হয়। প্রতিটির strategy steps সরাসরি live route planner
+(``build_route_plan``) দিয়ে derive হয় — কোনো ধাপ হাতে বানানো নয়;
+``tests/test_security_corpus.py`` ঐ plans আবার derive করে মিলিয়ে দেখে।
+Outcome/verification একই F2 সততা-সীমা মেনে চলে (suite-verified planning turn,
+``verified=false``)।
+
 CLI: ``python infra/tiny-brain-distill/make_seed_traces.py``
 """
 
@@ -42,6 +50,12 @@ from apps.core.services.brain.golden_eval import (
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_OUT = HERE / "traces_seed.jsonl"
+SECURITY_KNOWLEDGE = HERE / "security_knowledge.json"
+SECURITY_STRATEGY_KEY = "security:officer"
+SECURITY_VERIFICATION_REF = (
+    "infra/tiny-brain-distill/tests/"
+    "test_security_corpus.py::test_corpus_plans_match_route_planner"
+)
 
 
 def trace_from_route_case(case: dict[str, Any]) -> dict[str, Any]:
@@ -79,6 +93,48 @@ def trace_from_plan_case(case: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def load_security_surfaces() -> list[dict[str, Any]]:
+    """Load the security-officer knowledge corpus (committed, required)."""
+    if not SECURITY_KNOWLEDGE.is_file():
+        raise SystemExit(f"security knowledge corpus not found: {SECURITY_KNOWLEDGE}")
+    data = json.loads(SECURITY_KNOWLEDGE.read_text(encoding="utf-8"))
+    surfaces = data.get("surfaces")
+    if not isinstance(surfaces, list) or not surfaces:
+        raise SystemExit("security knowledge corpus must carry a non-empty 'surfaces' list")
+    return surfaces
+
+
+def trace_from_security_surface(surface: dict[str, Any]) -> dict[str, Any]:
+    """Knowledge surface → goal→plan trace via the live route planner.
+
+    The steps come from ``build_route_plan`` (same function the golden route
+    cases use) — never hand-written — so ``test_security_corpus.py`` can
+    re-derive and check them. Verification reference points at that corpus
+    test; ``verified`` stays false (F2: no fabricated turn verification).
+    """
+    task = surface.get("task")
+    surface_id = surface.get("id")
+    if not isinstance(surface_id, str) or not surface_id:
+        raise SystemExit("security knowledge surface needs a non-empty 'id'")
+    if not isinstance(task, str) or not task.strip():
+        raise SystemExit(f"security knowledge surface {surface_id!r} needs a 'task'")
+    plan = build_route_plan(task)
+    return {
+        "trace_id": f"security:{surface_id}",
+        "goal": task,
+        "strategy": {
+            "key": SECURITY_STRATEGY_KEY,
+            "steps": list(plan["strategy"]["steps"]),
+        },
+        "outcome": "success",
+        "consent_to_learn": True,
+        "verified": False,
+        "source_kind": "route",
+        "provenance": f"security_corpus:{surface_id}",
+        "verification": {"kind": "test", "reference": SECURITY_VERIFICATION_REF},
+    }
+
+
 def build_seed(out_path: Path) -> dict[str, int]:
     """Run the golden gate, then write deterministic seed traces."""
     cases = load_cases()
@@ -93,6 +149,8 @@ def build_seed(out_path: Path) -> dict[str, int]:
             traces.append(trace_from_plan_case(case))
         # outcome_eval / goal_contract cases are contract freezes, not
         # goal→plan problem-solving traces — deliberately skipped.
+    # Security-officer corpus: knowledge surfaces → planner-derived traces.
+    traces.extend(trace_from_security_surface(s) for s in load_security_surfaces())
     traces.sort(key=lambda trace: trace["trace_id"])
     out_path.write_text(
         "".join(json.dumps(trace, ensure_ascii=False) + "\n" for trace in traces),
@@ -113,7 +171,6 @@ def main(argv: list[str] | None = None) -> int:
         f"-> {out}"
     )
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())
