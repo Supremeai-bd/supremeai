@@ -405,8 +405,9 @@ def test_security_assessment_rejects_unknown_task_shape(monkeypatch):
 def test_tiny_brain_trains_from_bounded_holdout_and_reports_honest_metrics():
     brain = _HF_TINY_BRAIN.TinySecurityIntentBrain.train_from_file()
     status = brain.status
-    assert status["training_examples"] == 52
-    assert status["validation_examples"] == 16
+    # বাংলা: committed corpus-এর সীমা (2026-12-21 audit expansion: 68 → 86 rows)।
+    assert status["training_examples"] == 66
+    assert status["validation_examples"] == 20
     assert status["model_only_validation_accuracy"] >= 0.9
     assert status["guarded_route_validation_accuracy"] >= 0.95
     assert status["score_calibrated"] is False
