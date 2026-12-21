@@ -113,13 +113,19 @@ EXIT_DRIFT = 1
 EXIT_USAGE = 2
 
 PINNED_BANDIT = "1.9.4"
-SCAN_TARGETS = ("core", "scripts", "gateway", "browser", "skills", "examples", "infrastructure", "evals", "tooling")
+# #2567 relocation: code moved into apps/ (core/gateway/browser/studio) and
+# infrastructure/ -> infra/; scripts/ -> ops/ is the enforced surface now.
+# Legacy tops stay in the tuple: manifest `from` paths and in_scan_targets
+# checks still reference them (missing dirs are filtered at scan time).
+SCAN_TARGETS = ("core", "scripts", "gateway", "browser", "skills", "examples", "infrastructure", "evals", "tooling", "apps", "ops", "infra")
 SCAN_TIMEOUT = 600
 KNOWN_SAMPLE = "apps/core/examples/sample_buggy.py"
 
 # Surfaces where drift fail-closes (agent-bridge-able via the zero-credential
 # bridge). Everything else in SCAN_TARGETS is a satellite mirror: report-only.
-ENFORCED_PREFIXES = ("scripts/",)
+# #2567: scripts/ -> ops/ — the pre-relocation prefix would enforce nothing
+# (vacuous: no scripts/** findings exist on disk anymore).
+ENFORCED_PREFIXES = ("ops/",)
 
 BANDIT_ARGS = ("-q", "-r", "--exclude", "tests/conftest", "-f", "json")
 
@@ -745,7 +751,7 @@ def self_test() -> bool:
     #    report-only exit 0, honest skip when bandit is absent.
     with tempfile.TemporaryDirectory(prefix="bandit-sast-guard-") as td:
         root = Path(td)
-        (root / "scripts" / "ci").mkdir(parents=True)
+        (root / BASELINE_PATH).parent.mkdir(parents=True, exist_ok=True)  # ops/ci/ (was stale scripts/ci)
         (root / BASELINE_PATH).write_text(
             json.dumps({"meta": {"issue": 1809}, "findings": {"core/b.py": {"B324": 1}}}),
             encoding="utf-8",
@@ -755,16 +761,16 @@ def self_test() -> bool:
             g.bandit_version = lambda: "1.9.4"
             g.run_bandit_json = lambda paths, cwd: {
                 "results": [
-                    {"filename": "scripts/new.py", "test_id": "B602"},
+                    {"filename": "ops/new.py", "test_id": "B602"},
                     {"filename": "core/b.py", "test_id": "B324"},
                     {"filename": "core/c.py", "test_id": "B324"},
                 ]
             }
             code, drift, report_only, _notes = g.evaluate(root)
-            assert code == EXIT_DRIFT and drift[0]["path"] == "scripts/new.py", (code, drift)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+            assert code == EXIT_DRIFT and drift[0]["path"] == "ops/new.py", (code, drift)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             assert any(d["path"] == "core/c.py" for d in report_only), report_only  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             assert not any(d["path"] == "core/b.py" for d in drift + report_only)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
-            print("  PASS | decision tree: scripts fail-closed, satellite report-only")
+            print("  PASS | decision tree: ops (ex-scripts) fail-closed, satellite report-only")
             # --files filtering: non-.py and off-target files produce an honest skip.
             code2, drift2, _ro2, notes2 = g.evaluate(root, files=["README.md", "studio/x.py"])
             assert code2 == EXIT_PASS and not drift2 and any("nothing to scan" in n for n in notes2)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
@@ -782,7 +788,7 @@ def self_test() -> bool:
         finally:
             g.run_bandit_json, g.bandit_version = saved_run, saved_ver
     # 5. Live wiring: roster + pre-push carry the guard (when run inside the repo).
-    roster = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
+    roster = REPO_ROOT / "ops" / "ci" / "run_all_guards.py"
     if roster.is_file():
         assert "ops/ci/bandit_sast_guard.py" in roster.read_text(encoding="utf-8"), (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             "guard missing from run_all_guards roster"
@@ -878,6 +884,7 @@ def self_test() -> bool:
         _check(len(plan["ambiguous"]) == 1 and plan["ambiguous"][0]["basename"] == "twin.py", f"ambiguous detection wrong: {plan['ambiguous']}")
         _check(len(plan["unresolved"]) == 1 and plan["unresolved"][0]["from"] == "scripts/grown.py", f"unresolved detection wrong: {plan['unresolved']}")
         # apply: baseline ফাইলে লেখা হয়, ম্যানিফেস্ট রেকর্ড হয়, floor কমে/সমান থাকে।
+        (root / BASELINE_PATH).parent.mkdir(parents=True, exist_ok=True)  # ops/ci/ parent for the versioned floor file
         (root / BASELINE_PATH).write_text(json.dumps({"meta": {"issue": 1809, "tool": "bandit", "tool_version": PINNED_BANDIT}, "findings": baseline_f}), encoding="utf-8")
         result = g.apply_relocation_plan(root, plan)
         after = json.loads((root / BASELINE_PATH).read_text(encoding="utf-8"))

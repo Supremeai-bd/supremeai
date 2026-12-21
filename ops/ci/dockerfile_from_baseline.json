@@ -15,6 +15,9 @@
     ],
     "infra/ci-runner/Dockerfile": [
       "ubuntu:24.04"
+    ],
+    "infra/mcp-control-plane/Dockerfile": [
+      "node:24-alpine"
     ]
   }
 }
