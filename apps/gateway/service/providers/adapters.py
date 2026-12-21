@@ -656,6 +656,8 @@ async def stream_chat_completion_events(
         return
 
     cascade_deadline = time.monotonic() + _cascade_deadline_s(deadline_s)
+    # বাংলা (#2580 B): পুরো cascade-এ একটাও 429 না দেখলে শেষ error-কে quota বলা যাবে না।
+    saw_429 = False
     async with _pooled_http_client(timeout) as client:
         attempts = _cascade_candidate_attempts(
             candidate_models, provider, api_key, slot, vision, cascade_deadline, "stream"
@@ -684,6 +686,13 @@ async def stream_chat_completion_events(
                             logger.warning(
                                 f"[{provider}] Model {model_name} returned {status_code}; cascading to next available model..."
                             )
+                        if status_code == 429:
+                            saw_429 = True
+                            if slot is not None and getattr(slot, "remaining_free", None) is not None:
+                                # বাংলা: pool.report_injury-এর একই নিয়ম — 429 = কোটা শেষ;
+                                # key-টি র‍্যাংকিং থেকে নামে (quota-cooldown), পরের request
+                                # সুস্থ key/প্রোভাইডার দিয়ে শুরু হয়।
+                                slot.remaining_free = 0
                         continue
                     if 200 <= status_code < 300:
                         if slot and hasattr(slot, "supported_models"):
@@ -748,12 +757,23 @@ async def stream_chat_completion_events(
                 yield ("error", {"error": f"Connection error to {provider}: {exc!s}"})
                 return
 
-    err_detail = (
-        "Vision model unavailable: Gemini API quota exhausted or rate-limited"
-        if provider == "gemini"
-        else f"No models available for provider {provider}"
-    )
-    yield ("error", {"error": err_detail})
+    # বাংলা (#2580 B): "Vision" লেবেল শুধু আসলেই vision request-এ; text request-এর
+    # gemini quota-ও সৎভাবে নামে দেখায়। status payload-এ যায়, যাতে caller
+    # report_injury(slot, 429) করে key-কে cooldown দিতে পারে (পূর্বে default 500 পড়ত)।
+    if saw_429:
+        if provider == "gemini":
+            err_detail = (
+                "Vision model unavailable: Gemini API quota exhausted or rate-limited"
+                if vision
+                else "Gemini quota exhausted or rate-limited"
+            )
+        else:
+            err_detail = f"Provider {provider} rate-limited (429) on all available models"
+        err_status = 429
+    else:
+        err_detail = f"No models available for provider {provider}"
+        err_status = 503
+    yield ("error", {"error": err_detail, "status": err_status})
 
 
 async def forward_stealth_webhook(

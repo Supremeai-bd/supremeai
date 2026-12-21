@@ -734,6 +734,19 @@ def test_safe_vision_quota_reasons_surface_to_the_client(gateway, monkeypatch):
     )
 
 
+def test_safe_text_quota_reasons_surface_to_the_client(gateway, monkeypatch):
+    # বাংলা (#2580 B): ছবি না থাকলে text request-এর gemini quota error "Vision"
+    # লেবেল ছাড়াই ক্লায়েন্টে পৌঁছায় — ভুল ব্যানারের মূল কারণ এই মিসলেবেলিং ছিল।
+    client, _ = gateway
+
+    async def failing_stream(*_args, **_kwargs):
+        yield "error", {"status": 429, "error": "Gemini quota exhausted or rate-limited"}
+
+    monkeypatch.setattr(edge, "stream_chat_completion_events", failing_stream)
+    response = client.post("/v1/chat/completions", json={**_CHAT, "stream": True}, headers=_HEADERS)
+    assert _stream_frames(response)[-1]["error"] == "Gemini quota exhausted or rate-limited"
+
+
 def test_unsafe_stream_error_details_stay_generic(gateway, monkeypatch):
     client, _ = gateway
 

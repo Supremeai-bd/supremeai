@@ -58,6 +58,54 @@ async def test_model_exhaustion_does_not_reset_unsupported_set(monkeypatch):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("payload", "expect_prefix"),
+    [
+        (
+            {"model": "first-approved", "messages": [{"role": "user", "content": "hi"}]},
+            "Gemini quota exhausted or rate-limited",
+        ),
+        (
+            {
+                "model": "first-approved",
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": "describe"},
+                            {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}},
+                        ],
+                    }
+                ],
+            },
+            "Vision model unavailable: Gemini API quota exhausted",
+        ),
+    ],
+)
+async def test_gemini_quota_exhaustion_is_vision_gated_and_cools_the_key(
+    monkeypatch, payload, expect_prefix
+):
+    """#2580 B: text-এ "Vision" লেবেল নয়; 429-এ key quota-cooldown (remaining_free=0)
+    এবং error payload-তে status=429 যায়, যাতে caller injury report করতে পারে।"""
+    posted = Mock(
+        side_effect=[httpx.Response(429), httpx.Response(429)]
+    )
+    monkeypatch.setattr(adapters, "_pooled_http_client", _mock_http_client(posted))
+    slot = KeySlot("fixture-slot", "fixture-key", "gemini", remaining_free=3)
+    events = [
+        item
+        async for item in adapters.stream_chat_completion_events(
+            "gemini", slot.key, payload, slot=slot
+        )
+    ]
+    kind, data = events[-1]
+    assert kind == "error"
+    assert data["error"].startswith(expect_prefix)
+    assert data["status"] == 429
+    assert slot.remaining_free == 0
+
+
+@pytest.mark.asyncio
 async def test_cascade_deadline_stops_before_next_model(monkeypatch):
     """Direct adapter callers share a bounded budget, not N×per-model timeout."""
     posted = Mock()
