@@ -13,7 +13,7 @@ python infra/tiny-brain-distill/make_seed_traces.py
 
 # 2) Validate → grouped split → SFT samples + manifests (stdlib only).
 python infra/tiny-brain-distill/build_trace_dataset.py
-#    -> traces=78 train=66 val=5 test=7, review_status=pending_owner_review
+#    -> traces=93 train=78 val=6 test=9, review_status=pending_owner_review
 
 # 3) Tests
 python -m pytest infra/tiny-brain-distill/tests/ -q
@@ -46,10 +46,11 @@ python train_lora.py --run --model Qwen/Qwen2.5-0.5B-Instruct --out ./adapter_ou
 |---|---|
 | `make_seed_traces.py` | golden eval cases + security corpus → `traces_seed.jsonl` (route + dynamic_plan; own corpus, license-safe) |
 | `build_trace_dataset.py` | seed → validate → split → `problem_solving_sft.jsonl` + `split_manifest.json` + `review_report.json` |
-| `security_knowledge.json` | security-officer knowledge surfaces (knowledge + task + `verify_ref`) — generator input, CI test input, agent/human docs |
-| `tests/test_security_corpus.py` | applicability test: verify_ref exists, plans == live planner, seed↔SFT↔manifest coverage |
-| `traces_seed.jsonl` | 78 committed seed traces (60 route + 18 dynamic_plan, incl. 14 `security:*`) |
-| `problem_solving_sft.jsonl` | 78 SFT samples with inline `split` field (hf-tiny-brain-space convention) |
+| `security_knowledge.json` | security-officer surfaces (anti-hacking) — declares `trace_prefix`/`strategy_key`/`verification_reference`; generator input, CI test input, agent/human docs |
+| `repo_ops_knowledge.json` | repo-ops steward surfaces (claim/CI/boundary/sync/patch discipline, same shape — multi-corpus by glob `*_knowledge.json`) |
+| `tests/test_security_corpus.py` | applicability test over ALL corpora: verify_ref exists, plans == live planner, seed↔SFT↔manifest coverage |
+| `traces_seed.jsonl` | 93 committed seed traces (75 route + 18 dynamic_plan, incl. 14 `security:*` + 15 `ops:*`) |
+| `problem_solving_sft.jsonl` | 93 SFT samples with inline `split` field (hf-tiny-brain-space convention) |
 | `split_manifest.json` | salt, ratios, trace→split map, `leakage_check: pass` |
 | `review_report.json` | validation stats, distributions, 5-row preview, `review_status: pending_owner_review` |
 
@@ -70,18 +71,30 @@ python train_lora.py --run --model Qwen/Qwen2.5-0.5B-Instruct --out ./adapter_ou
   verifier). `verification` is a provenance annotation of the *test* that checked
   the plan — not a claim that a human or independent inspector verified the turn.
 
-## Security-officer corpus (issue #2373 — knowledge → traces → verify)
+## Knowledge corpora (issue #2373 — knowledge → traces → verify)
 
-`security_knowledge.json` = deep codebase থেকে gathered security/anti-hacking
-surfaces (consent gate, edge owner-403, superadmin fail-closed, injection
-defenders, secret policy, claim/collision gates, sync anti-loop, train-lane
-isolation, manifest zones, verified-patch channel…)। প্রতিটি entry
-**multi-use** তিন জায়গায়:
+দুটো corpus, একটাই shape (glob `*_knowledge.json` — নতুন corpus যোগ করলে
+generator ও test দুটোই স্বয়ংক্রিয়ভাবে ধরে নেয়):
 
-1. **Generator** — `make_seed_traces.py` golden gate-পরে প্রতিটি surface থেকে
-   `security:<id>` trace বানায়; strategy steps সরাসরি live `build_route_plan`
-   থেকে derive (হাতে লেখা নয়), provenance `security_corpus:<id>`,
-   `verification.reference` = corpus test।
+- **`security_knowledge.json`** (14 surfaces, `security:*` / `security:officer`)
+  = deep codebase থেকে gathered security/anti-hacking (consent gate, edge
+  owner-403, superadmin fail-closed, injection defenders, secret policy,
+  claim/collision gates, sync anti-loop, train-lane isolation, manifest
+  zones, verified-patch channel…)।
+- **`repo_ops_knowledge.json`** (15 surfaces, `ops:*` / `ops:steward`)
+  = এজেন্ট-ওয়ার্কস্পেস-থেকে gathered repo-ops/tool-use discipline
+  (freshness gate, claim-before-branch, no-skip gaming, rerun-then-fix,
+  stale-claim/quota, cross-repo duplicates, boundary/MCP guards, mirror
+  parity, reorg ownership, dead-code provenance, secret parity, golden gate,
+  byte-exact patch delivery)।
+
+প্রতিটি entry **multi-use** তিন জায়গায়:
+
+1. **Generator** — `make_seed_traces.py` golden gate-পরে প্রতিটি corpus-এর
+   প্রতিটি surface থেকে `<prefix><id>` trace বানায় (যেমন `security:*`,
+   `ops:*`); strategy steps সরাসরি live `build_route_plan` থেকে derive
+   (হাতে লেখা নয়), provenance `<prefix>_corpus:<id>`,
+   `verification.reference` = corpus test (corpus-এর নিজের top-level ফিল্ড)।
 2. **CI applicability test** — `tests/test_security_corpus.py` প্রতিটি
    `verify_ref`-এর file existence (+ `.py` syntax) যাচাই করে এবং প্রতিটি
    seed plan আবার planner দিয়ে derive করে match করে (drift = fail closed)।
