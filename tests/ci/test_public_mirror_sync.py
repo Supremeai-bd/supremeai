@@ -206,7 +206,8 @@ def test_main_job_hydrates_lfs_and_transport_fix_triggers_repair_push():
     workflow = MIRROR_WORKFLOW
     job = workflow.split("\n  public-mirror-sync:", 1)[1].split("\n  sync-cross-repo-patches:", 1)[0]
     assert "lfs: true" in job
-    assert "scripts/ci/repo_sync_router.py" in job
+    # বাংলা (#2571 relocation, #2577 merged পরে নিশ্চিত): router এখন ops/ci/-তে।
+    assert "ops/ci/repo_sync_router.py" in job
     assert "--repo-side private" in job
     assert "--github-output" in job
     assert "direction=pull" in job
