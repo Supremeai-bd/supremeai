@@ -32,13 +32,19 @@ def domain_for(path: str) -> str:
 
 
 def py_files() -> list[Path]:
-    return sorted(p for base in (ROOT / "backend", ROOT / "scripts") if base.exists() for p in base.rglob("*.py") if not any(part in EXCLUDED for part in p.parts))
+    # #2567 relocation: backend/ -> apps/, scripts/ -> ops/ (infra/ has no py
+    # modules in the old backend+scripts scope). Scanning the removed dirs
+    # silently yielded edges=0 (vacuous graph) after the restructure.
+    return sorted(p for base in (ROOT / "apps", ROOT / "ops") if base.exists() for p in base.rglob("*.py") if not any(part in EXCLUDED for part in p.parts))
 
 
 def module_names(path: Path) -> set[str]:
     rel = path.relative_to(ROOT).with_suffix("")
     dotted = ".".join(rel.parts)
-    return {dotted, dotted.removeprefix("backend.")}
+    # importers use the on-path form: `core.x` (PYTHONPATH apps/) and
+    # `ops.x` (repo root) — full dotted `apps.core.x` only when the root
+    # is on the path. Register every historical spelling.
+    return {dotted, dotted.removeprefix("apps."), dotted.removeprefix("backend.")}
 
 
 def imports(path: Path) -> list[tuple[int, str]]:

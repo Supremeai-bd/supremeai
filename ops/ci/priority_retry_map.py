@@ -1,13 +1,14 @@
 """PR priority-retry mapping (roadmap Plan A2) — বিশুদ্ধ সিদ্ধান্ত ইঞ্জিন।
 
-একই PR-এ নতুন commit এলে আগের **নির্ভরযোগ্য** run-এর failed job আগে নতুন
-SHA-তে চলে (priority stage); তারপর বর্তমান CI lane-এ সব required check চালায়।
-নীতি (fail-safe):
+একই PR-এ নতুন commit বা re-trigger এলে আগের **নির্ভরযোগ্য** run-এর failed job
+(একই SHA-এর পূর্ববর্তী attempt সহ) আগে বর্তমান SHA-তে চলে (priority stage); তারপর
+rank-gate হয়ে বর্তমান CI lane-এ সব required check চালায়। নীতি (fail-safe):
 
 - আগের run অবশ্যই একই PR/workflow-এর **completed** হতে হবে; failure-cancel হলে
-  job-level failure উদ্ধারে cancelled workflow-ও গ্রহণ করা হয়। PR head SHA আলাদা
-  হতে হবে; API-র `head_sha` synthetic merge commit হতে পারে, তাই nested PR head
-  `pull_requests[].head.sha` ব্যবহার হয়।
+  job-level failure উদ্ধারে cancelled workflow-ও গ্রহণ করা হয়। একই head SHA-এর
+  prior attempt গ্রহণযোগ্য (owner direction ২০২৬-১২-২১) — re-trigger/review re-run-এ
+  discovery খালি পড়ত না। API-র `head_sha` synthetic merge commit হতে পারে, তাই
+  nested PR head `pull_requests[].head.sha` ব্যবহার হয়।
 - পরিচিত battery/guards job-গুলো তাদের সম্পূর্ণ shared runner script দিয়ে
   retry হয়; অজানা/CodeQL/infra job-এর ক্ষেত্রে targeted retry হয় না, কিন্তু
   বর্তমান full CI lane তবু স্বাভাবিকভাবেই চলবে।
@@ -21,6 +22,7 @@ from typing import Any
 
 # ম্যাপ: job name → চালানোর কমান্ড (constant argv; কোনো বাইরের ডেটা argv-তে নয়)।
 # Shared scripts keep retry checks identical to the full battery/guards matrix job.
+# বাংলা (#2571 relocation): scripts/ci → ops/ci; পুরনো path = bash "no such file"।
 _RETRY_COMMANDS: dict[str, list[list[str]]] = {
     "PR Checks (Tier 1: syntax + guards + fast suite + readiness)": [
         ["bash", "ops/ci/run_pr_checks_retry.sh"],
@@ -61,7 +63,7 @@ def select_prior_run(runs: list[Any], current_sha: str, *, allow_cancelled: bool
     runs = workflow-runs API তালিকা (`workflow_runs` বা সরাসরি list)। সাধারণত
     completed+non-cancelled run-ই গ্রহণযোগ্য; failure-triggered workflow cancel-এর
     পর terminal failed job পড়ার জন্য caller চাইলে completed+cancelled-ও বেছে নিতে
-    পারে. PR-head SHA != current_sha হতে হবে। REST-এর workflow-run `head_sha`
+    পারে। **একই head SHA-এর completed prior runও গ্রহণযোগ্য** (owner direction ২০২৬-১২-২১): একই commit-এর পূর্ববর্তী attempt/re-triggered run-ই "আগের failed job"-এর প্রাথমিক উৎস; বাদ দিলে re-trigger/review re-run-এ discovery খালি পড়ত। discover-এর সময় বর্তমান run in_progress বলে নিজেকে বাছে না। REST-এর workflow-run `head_sha`
     synthetic merge commit হতে পারে; PR run-এ nested `pull_requests[].head.sha`-ই
     source head। ambiguity = None।
     """
@@ -98,8 +100,10 @@ def select_prior_run(runs: list[Any], current_sha: str, *, allow_cancelled: bool
         usable_conclusions = _USABLE_RUN_CONCLUSIONS | ({"cancelled"} if allow_cancelled else set())
         if status != "completed" or conclusion not in usable_conclusions:
             continue  # queued/in-progress/skipped run নির্বাচন নয়
-        if head_sha == current_sha:
-            continue  # বর্তমান SHA নয়; শুধু পূর্ববর্তী
+        # একই SHA-এর completed prior run = একই commit-এর আগের attempt — সেটাই
+        # priority-retry-এর প্রাথমিক উৎস (owner direction ২০২৬-১২-২১); বাদ দেওয়া
+        # হলো re-trigger/review re-run-এ discovery খালি পড়ত। বর্তমান run নিজে
+        # in_progress বলে এখানে আসেই না।
         created = run.get("created_at") or ""
         candidates.append((created, run))
     if not candidates:

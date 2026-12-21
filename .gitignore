@@ -367,6 +367,8 @@ firebase.json
 /reports/
 
 # tiny-brain-distill: LoRA adapter weights are large artifacts (Colab-side)
+# Keep the legacy location too for any existing local artifacts.
+infrastructure/tiny-brain-distill/adapter_out/
 infra/tiny-brain-distill/adapter_out/
 
 # Consolidated local/generated outputs (#2567 Wave 1)

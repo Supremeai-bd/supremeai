@@ -39,6 +39,7 @@ from train_lora import DEFAULT_MODEL, check_dataset_integrity
 REPO_ROOT = HERE.parents[1]
 DEFAULT_DATASET = HERE / "problem_solving_sft.jsonl"
 DEFAULT_MANIFEST = HERE / "split_manifest.json"
+# বাংলা: #2570 relocation-এর পর runtime apps/-এ; golden CLIও নতুন পথে।
 DEFAULT_GOLDEN = REPO_ROOT / "apps" / "core" / "services" / "brain" / "golden_eval.py"
 DEFAULT_GOLDEN_DATASET = REPO_ROOT / "config" / "brain_golden_evals.jsonl"
 DEFAULT_OUT = HERE / "eval_report.json"

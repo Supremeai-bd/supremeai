@@ -50,6 +50,7 @@ import {
 } from './components/app/liveVoiceTurnPlan';
 import { AppMaintenanceOverlay, AppSystemBanners } from './components/app/AppSystemBannersAndLock';
 import { AppChatWorkspace } from './components/app/AppChatWorkspace';
+import { writeVideoStudioPrefill } from './components/video/videoPromptPrefill';
 import { AppSubviewRouter } from './components/app/AppSubviewRouter';
 import { AppGlobalModals } from './components/app/AppGlobalModals';
 import { prepareGroundedProjectPrompt } from './services/projectService';
@@ -845,6 +846,10 @@ export default function App() {
               isLiveVoiceOpen={isLiveVoiceOpen}
               jarvisEnabled={jarvisEnabled}
               onToggleJarvis={handleToggleJarvis}
+              onOpenVideoStudio={(prefill) => {
+                if (prefill) writeVideoStudioPrefill(prefill);
+                handleSelectTab('video-studio');
+              }}
               liveVoice={liveVoice}
             />
           ) : (

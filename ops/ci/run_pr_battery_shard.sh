@@ -2,6 +2,9 @@
 # Shared PR battery shard entrypoint for both the full CI lane and priority retry.
 # Keep this whole job-level check in one place so a retry cannot omit coverage.
 set -euo pipefail
+# বাংলা (fidelity): রিয়েল Tier-2 battery step-এর env হুবুহু।
+export CORE_API_URL=""
+export SUPREMEAI_AGENT_TOOLS=""
 
 STATUS_JSON=/tmp/pr-battery-status.json
 COVERAGE_JSON=/tmp/pr-coverage.json
@@ -18,7 +21,7 @@ for attempt in 1 2; do
     --coverage-json "$COVERAGE_JSON" -- \
     "@config/ci/pr-battery.args" -n auto --dist worksteal \
     --junitxml="$JUNIT_XML" \
-    --cov=core --cov-config=core/.coveragerc --cov-report= --cov-report=json:"$COVERAGE_JSON"
+    --cov=apps/core --cov-config=apps/core/.coveragerc --cov-report= --cov-report=json:"$COVERAGE_JSON"
   rc=$?
   set -e
   if [ "$rc" -eq 0 ]; then
