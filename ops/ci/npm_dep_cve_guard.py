@@ -113,14 +113,18 @@ if hasattr(sys.stdout, "reconfigure"):
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GUARD_TAG = "[npm-dep-cve-guard]"
 BASELINE_PATH = Path("ops/ci/npm_dep_cve_baseline.json")
+# #2567 relocation refresh: infrastructure/ -> infra/, browser/ -> apps/browser/;
+# `vscode/package-lock.json` was never tracked (followed the R46 pin out of the
+# tree) — the set below is exactly `git ls-files '*package-lock.json'`, which is
+# also what tests/test_ci_supply_chain_guard.py::LOCKFILE_PINS pins.
 LOCK_PATHS = (
-    Path("infrastructure/mcp-control-plane/package-lock.json"),
+    Path("infra/mcp-control-plane/package-lock.json"),
+    Path("infrastructure/mcp-control-plane/package-lock.json"),  # legacy tracked copy, still scanned
     Path(".agents/skills/devtools-audit/package-lock.json"),
-    # R46 widening (#2075): the remaining tracked npm lockfiles. The worker
-    # lock is the headline (wrangler-deployed edge worker, 87 production
-    # pairs, dev-zero); the vscode editor-plane lock is an honest zero.
-    Path("browser/cloudflare-worker/package-lock.json"),
-    Path("vscode/package-lock.json"),
+    Path("apps/browser/cloudflare-worker/package-lock.json"),
+    Path("infra/edge-gateway/package-lock.json"),
+    Path("public-mirror/packages/vscode-extension/package-lock.json"),
+    Path("public-mirror/packages/vscode-agent-monitor/package-lock.json"),
 )
 # render.yaml carries the buildCommand that consumes both locks; its
 # supply-chain claims (#707 uv pin comment vs command) are part of this
@@ -128,8 +132,8 @@ LOCK_PATHS = (
 # is the worker's deploy blueprint (#2075 deploy-surface identity) — same
 # reasoning, same ratchet.
 SURFACE_PATHS = tuple(str(p) for p in LOCK_PATHS) + (
-    "infrastructure/mcp-control-plane/render.yaml",
-    "browser/cloudflare-worker/wrangler.toml",
+    "render.yaml",  # root blueprint: buildCommand consumes both lock planes
+    "apps/browser/cloudflare-worker/wrangler.toml",
 )
 
 EXIT_PASS = 0
