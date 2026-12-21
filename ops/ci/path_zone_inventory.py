@@ -110,9 +110,10 @@ def classify(path: str, side: str, manifest: dict[str, Any]) -> dict[str, str]:
     """একটিমাত্র ফলাফল: zone + gap-kind (ok | unclassified | side_conflict).
 
     - ignore_both: দুই পাশেই প্রযোজ্য।
+    - unsynced: engine কখনো sync করে না — দুই পাশেই বৈধ, drift প্রত্যাশিত (Phase 2)।
     - two_way: public-পাশে root path; private-পাশে `public-mirror/` strip করে
-      (mirror-এর বাইরের raw two_way dir = side_conflict — private-এ সেই dir
-      আসলে নেই, থাকলে contract ভাঙা)।
+      (private raw two_way dir = ok — docs/-এর মতো canonical private content
+      একই নামে থাকতে পারে; অসম্ভব raw dirs root_layout_guard বন্ধ রাখে)।
     - public_only: শুধু public-পাশে valid; private raw path মিললে side_conflict।
     - private_only: শুধু private-পাশে valid; public path মিললে side_conflict
       (e.g. public-এর `ops/` D1-এর পরও private_only পড়ে — Phase 2 contract)।
@@ -130,11 +131,19 @@ def classify(path: str, side: str, manifest: dict[str, Any]) -> dict[str, str]:
             return {"zone": "unclassified", "gap": "unclassified"}
 
     if _match_two_way(core, manifest):
-        if side == "public":
-            return {"zone": "two_way", "gap": "ok"}
-        if mirrored:
-            return {"zone": "two_way", "gap": "ok"}
-        return {"zone": "two_way", "gap": "side_conflict"}
+        # Private may keep its OWN same-named dir beside the mirror copy (docs/
+        # is canonical private content AND a mirror-synced public dir). The
+        # impossible-raw dirs (src/, functions/, …) are blocked upstream by
+        # root_layout_guard's canonical-roots allowlist — not here.
+        return {"zone": "two_way", "gap": "ok"}
+
+    # Phase 2: `unsynced` — engine never syncs it, so BOTH sides are valid and
+    # drift is expected (no side_conflict, no gap).
+    uns = manifest.get("unsynced") or {}
+    if any(core == str(d) or core.startswith(str(d) + "/") for d in uns.get("dirs") or []):
+        return {"zone": "unsynced", "gap": "ok"}
+    if core in {str(f) for f in uns.get("files") or []}:
+        return {"zone": "unsynced", "gap": "ok"}
 
     for pat in manifest.get("public_only") or []:
         if _match_glob(core, str(pat)):

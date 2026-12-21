@@ -27,6 +27,17 @@ def test_two_way_dir_and_file():
     assert classify("packages/x/y.ts", "public", MANIFEST) == {"zone": "two_way", "gap": "ok"}
 
 
+def test_unsynced_zone_is_ok_on_both_sides():
+    """Phase 2 (#2371): `unsynced` = engine never syncs — no gap, no conflict."""
+    m = {**MANIFEST, "unsynced": {"dirs": ["e2e", "src-tauri"], "files": ["AGENTS.md"]}}
+    assert classify("e2e/x.test.ts", "public", m) == {"zone": "unsynced", "gap": "ok"}
+    assert classify("src-tauri/main.rs", "private", m) == {"zone": "unsynced", "gap": "ok"}
+    assert classify("AGENTS.md", "private", m) == {"zone": "unsynced", "gap": "ok"}
+    # private raw two_way dir is OK (docs/-style dual content; root_layout_guard
+    # keeps the impossible-raw dirs out)
+    assert classify("src/app.ts", "private", m) == {"zone": "two_way", "gap": "ok"}
+
+
 def test_ignore_both_wins():
     assert classify("node_modules/a/b.js", "public", MANIFEST)["zone"] == "ignore_both"
     assert classify(".git/config", "private", MANIFEST)["zone"] == "ignore_both"
