@@ -122,42 +122,16 @@ jobs:
             # বাংলা মন্তব্য (#2555): supremeai-public-এ কোনো private_only ফাইল ঢুকলে 1-way eviction (copy→private, delete→public)।
             python3 ops/ops/public_mirror_sync.py evict --repo-dir . --public-dir "$pub" --source-sha "$SOURCE_SHA"
           fi
-
-  sync-cross-repo-patches:
-    name: Sync cross-repo patches to supremeai-public (Auto-PR)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    # বাংলা মন্তব্য (#2226 F1): public-auto-pr গ্রুপ — অন্য দুই auto-PR লেখকের সাথে সারিবদ্ধ।
-    concurrency:
-      group: public-auto-pr
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          persist-credentials: false
-          fetch-depth: 2
-      - uses: ./.github/actions/python-setup
-        with:
-          checkout: false
-      - name: Apply patches to supremeai-public
-        if: env.GH_TOKEN != ''
-        env:
-          # বাংলা মন্তব্য (exception): supremeai-public ক্রস-রেপো PR-এর জন্য ক্রস-রেপো PAT দরকার।
-          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
-        run: |
-          # বাংলা মন্তব্য: শুধুমাত্র .patches/public ডিরেক্টরিতে .patch/.diff ফাইল থাকলেই এক্সিকিউট হবে
-          PATCH_COUNT=$(find .patches/public -maxdepth 1 -name '*.patch' -o -name '*.diff' 2>/dev/null | wc -l)
-          if [ "$PATCH_COUNT" -gt 0 ]; then
-            echo "Found $PATCH_COUNT patch file(s) in .patches/public. Syncing to supremeai-public..."
-            git clone "https://x-access-token:${GH_TOKEN}@github.com/Supremeai-bd/supremeai-public.git" ../supremeai-public
-            python ops/ci/apply_cross_repo_patch.py \
-              --patch-dir .patches/public \
-              --target-dir ../supremeai-public \
-              --target-repo Supremeai-bd/supremeai-public \
-              --source-repo Supremeai-bd/supremeai \
-              --apply --create-pr
+          # বাংলা (#2598 Phase 4): knowledge-share packet quarantine-intake —
+          # public-ক্লোনে packet থাকলে parse-as-data যাচাই + receipt-dedupe
+          # (এখানে inbox ephemeral; persist/human-promote পরবর্তী ধাপ)।
+          # এই invocation-টাই moduleটির CI reachability (architecture_gap_guardian)।
+          if [ -d "$pub/knowledge-share" ]; then
+            python3 ops/ci/knowledge_inbox_intake.py \
+              --source "$pub/knowledge-share" \
+              --inbox "$RUNNER_TEMP/knowledge-inbox-public"
           else
-            echo "::notice title=Cross-Repo Sync::No cross-repo patches (*.patch, *.diff) in .patches/public; clean state."
+            echo "No knowledge-share/ in public clone; quarantine intake skipped."
           fi
 
   regenerate-architecture-gap-baseline:

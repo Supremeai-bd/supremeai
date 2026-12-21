@@ -204,7 +204,7 @@ def test_materialized_push_repairs_public_pointer_and_echo_is_noop(tmp_path, cap
 def test_main_job_hydrates_lfs_and_transport_fix_triggers_repair_push():
     """বাংলা মন্তব্য: regression test বিদ্যমান unified job-এই hydration ও diff-gated router wiring pin করে।"""
     workflow = MIRROR_WORKFLOW
-    job = workflow.split("\n  public-mirror-sync:", 1)[1].split("\n  sync-cross-repo-patches:", 1)[0]
+    job = workflow.split("\n  public-mirror-sync:", 1)[1].split("\n  regenerate-architecture-gap-baseline:", 1)[0]
     assert "lfs: true" in job
     assert "ops/ci/repo_sync_router.py" in job
     assert "--repo-side private" in job
@@ -533,7 +533,7 @@ def test_hydrated_binary_matches_its_lfs_pointer_base():
 
 def test_mirror_job_runs_with_require_base():
     workflow = MIRROR_WORKFLOW
-    job = workflow.split("\n  public-mirror-sync:", 1)[1].split("\n  sync-cross-repo-patches:", 1)[0]
+    job = workflow.split("\n  public-mirror-sync:", 1)[1].split("\n  regenerate-architecture-gap-baseline:", 1)[0]
     assert "--require-base" in job
 
 
@@ -568,7 +568,7 @@ def test_pull_batching_defers_only_a_new_pr_inside_the_window():
 
 def test_mirror_job_batches_dispatch_pulls_and_sweeps_nightly():
     workflow = MIRROR_WORKFLOW
-    job = workflow.split("\n  public-mirror-sync:", 1)[1].split("\n  sync-cross-repo-patches:", 1)[0]
+    job = workflow.split("\n  public-mirror-sync:", 1)[1].split("\n  regenerate-architecture-gap-baseline:", 1)[0]
     assert "github.event_name == 'schedule'" in job
     assert "BATCH_HOURS: ${{ github.event_name == 'repository_dispatch' && '6' || '0' }}" in job
     assert '--batch-hours "$BATCH_HOURS"' in job
