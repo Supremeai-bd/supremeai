@@ -28,8 +28,10 @@ def test_disallowed_root_dir_detected(monkeypatch):
 
 def test_frozen_legacy_roots_are_exempt_but_new_sprawl_still_fails(monkeypatch):
     """#2567-এর পরও infrastructure/ + vscode/ ইচ্ছাকৃতভাবে tracked থেকে যায়
-    (twin-policy SSOT #2605 + legacy npm lock #2059) — ওরা allowlist-এর
-    বাইরে, কিন্তু নতুন যেকোনো root dir এখনো fail-close হবে।"""
+    (twin-policy SSOT + legacy npm lock #2059) — ওরা allowlist-এর
+    বাইরে, কিন্তু নতুন যেকোনো root dir এখনো fail-close হবে।
+    A5 (#2371) দুটো root খালি করেছে (LEGACY_ROOT_DIRS = ∅) — র্যাচেট
+    মেকানিজম অক্ষত, shrink-to-empty সম্পন্ন।"""
     monkeypatch.setattr(
         "ops.ci.root_layout_guard.tracked_top_level_dirs",
         lambda _root: set(CANONICAL_ROOT_DIRS) | set(LEGACY_ROOT_DIRS),
