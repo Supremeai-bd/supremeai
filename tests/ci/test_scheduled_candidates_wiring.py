@@ -127,7 +127,7 @@ def test_mock_mode_is_still_offline(monkeypatch):
 
 
 def test_dead_heroku_endpoint_is_gone():
-    source = (ROOT / "core/ecosystem_scout/sources/github_trending.py").read_text(encoding="utf-8")
+    source = (ROOT / "apps/core/ecosystem_scout/sources/github_trending.py").read_text(encoding="utf-8")  # #2567
     assert "herokuapp.com/repositories" not in source
     assert "import httpx" not in source
 

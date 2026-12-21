@@ -85,10 +85,14 @@ WATCH_PATHS: dict[str, tuple[str, ...]] = {
     "openapi_breaking_guard.py": ("api-schemas/", "gateway/", "core/"),
     "contract_codegen_guard.py": ("api-schemas/", "core/", "gateway/"),
     "contract_parity_guard.py": (
-        "core/",
-        "gateway/",
-        "api-schemas/",
-        "examples/gateway_client.py",
+        # #2567/#2578: core/→apps/core/, gateway/→apps/gateway/,
+        # api-schemas/→config/api-schemas/, examples/→public-mirror/examples/
+        # (পুরনো prefix দিয়ে _matches কখনো match করত না — guard নিজেই নিভে ছিল;
+        #  tests/security/test_runtime_policy_guard.py এই চারটি পথ lock করে)।
+        "apps/core/",
+        "apps/gateway/",
+        "config/api-schemas/",
+        "public-mirror/examples/gateway_client.py",
         "public-mirror/packages/contracts/",
         "ops/ci/contract_parity_guard.py",
     ),
