@@ -57,7 +57,7 @@ from typing import Any, Callable
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(0, str(ROOT / "scripts" / "lib"))
+sys.path.insert(0, str(ROOT / "ops" / "lib"))  # #2567: scripts/lib -> ops/lib (cloudflare_accounts lives here)
 from cloudflare_accounts import load_config as load_cf_config  # noqa: E402
 from cloudflare_accounts import placement_by_account, resolve_account  # noqa: E402
 from free_tier_cloudflare import _cf_list_all, live_cloudflare as _live_cloudflare  # noqa: E402

@@ -156,6 +156,14 @@ def _docstring_lines(source: str) -> Set[int]:
     return lines
 
 
+# Heads that count as first-party import targets for orphan detection
+# (relocation heads + their post-#2567 canonical root + data/config roots
+# that are real packages in this tree).
+_FIRST_PARTY_HEADS = frozenset({
+    "scripts", "ops", "core", "gateway", "browser",
+    "infra", "infrastructure", "tooling", "evals", "config",
+})
+
 _RELOCATED_PREFIXES = (
     ("scripts", ("ops",)),
     ("core", ("apps", "core")),
@@ -214,16 +222,23 @@ def orphan_tests(root: Path, tests: List[Path]) -> List[IntrospectFinding]:
             elif isinstance(node, ast.Import):
                 for a in node.names:
                     targets.add(a.name)
-        # A test is orphaned if EVERY scripts.* import points at a missing file
-        scripts_targets = [m for m in targets if m.startswith("scripts.")]
-        if not scripts_targets:
+        # A test is orphaned if EVERY first-party import points at a missing
+        # file. #2567: the filter used to be scripts.*-only — post-relocation
+        # tests import ops.* (and legacy core./gateway./browser. heads still
+        # need _module_exists' relocation variants), so orphan detection was
+        # silently dead for the new naming.
+        first_party = [
+            m for m in targets
+            if m.split(".", 1)[0] in _FIRST_PARTY_HEADS
+        ]
+        if not first_party:
             continue
-        missing = [m for m in scripts_targets if not _module_exists(root, m)]
-        if scripts_targets and len(missing) == len(scripts_targets):
+        missing = [m for m in first_party if not _module_exists(root, m)]
+        if len(missing) == len(first_party):
             findings.append(IntrospectFinding(
                 kind="orphan_test",
                 target=t.relative_to(root).as_posix(),
-                detail="all scripts.* imports missing: " + ", ".join(sorted(missing)[:5]),
+                detail="all first-party imports missing: " + ", ".join(sorted(missing)[:5]),
                 confidence="high",
                 hint="delete the test or re-point it at the renamed module",
             ))

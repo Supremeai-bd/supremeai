@@ -4,7 +4,7 @@ check_hardcoded_deployment_config.py
 Scans the codebase for hardcoded production hostnames (e.g. .onrender.com).
 Enforces zero-hardcode configuration policy.
 
-SCRIPT-INTELLIGENCE v9: auto-discovers targets via scripts/lib/auto_discovery.py — no hardcoded file inventories.
+SCRIPT-INTELLIGENCE v9: auto-discovers targets via ops/lib/auto_discovery.py — no hardcoded file inventories.
 Scan root, the frontend tree and exception anchors are resolved from the live
 filesystem; a stale anchor (like the old "frontend/src/api.ts" example, which no
 longer exists) is skipped with a clear "[discovery] ... skipping" warning instead
@@ -12,7 +12,7 @@ of silently disabling its exception.
 
 Environment overrides:
   SCAN_ROOT            scan root pin (default: auto-discovered repo root)
-  SUPREMEAI_REPO_ROOT  repo root pin (scripts/lib/auto_discovery.py)
+  SUPREMEAI_REPO_ROOT  repo root pin (ops/lib/auto_discovery.py)
 
 Exit codes: 0 = pass, 1 = violations found, 2 = discovery/error (fail-loud)
 """
@@ -522,7 +522,7 @@ def _print_usage() -> None:
 
 Environment:
   SCAN_ROOT            স্ক্যান রুট ওভাররাইড (ডিফল্ট: auto-discovered repo root)
-  SUPREMEAI_REPO_ROOT  রিপো রুট ওভাররাইড (scripts/lib/auto_discovery.py)
+  SUPREMEAI_REPO_ROOT  রিপো রুট ওভাররাইড (ops/lib/auto_discovery.py)
 
 Exit codes: 0 = pass | 1 = violations found | 2 = discovery/error (fail-loud)"""
     )

@@ -815,8 +815,8 @@ def probe_keepwarm_live(base_url: str = "") -> list[dict]:
 
 
 def _cf_lib():
-    """Repo-local shared Cloudflare account helpers (scripts/lib/cloudflare_accounts.py)."""
-    lib = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts", "lib")
+    """Repo-local shared Cloudflare account helpers (ops/lib/cloudflare_accounts.py)."""
+    lib = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "ops", "lib")  # #2567
     if lib not in sys.path:
         sys.path.insert(0, lib)
     import cloudflare_accounts  # noqa: PLC0415
