@@ -1,0 +1,48 @@
+# Coverage configuration for SupremeAI Backend (relocated: core/ -> apps/core/)
+# বাংলা মন্তব্য: #2567 relocation (commit 1aa586c, PR #2570) moved core/ -> apps/core/
+# কিন্তু এই .coveragerc ফাইলটি relocate হয়নি — তাই PR battery job pytest_cov init-এ
+# 'Couldn't read apps/core/.coveragerc' ConfigError দিয়ে মারা যাচ্ছিল। এখানে নতুন
+# path-এ recreate করা হলো। CI battery command (ci-pr.yml) --cov=apps/core এর সাথে
+# consistent। সব path repo-root relative।
+
+[run]
+# After relocation the production package lives at apps/core, so the measured
+# source is apps/core (matches the --cov=apps/core passed on the CI command line).
+source = apps/core
+branch = True
+omit =
+    */site-packages/*
+    */distutils/*
+    */tests/*
+    */__pycache__/*
+    */migrations/*
+    */alembic/*
+    */alembic_migrations/*
+    */__init__.py
+
+[report]
+exclude_lines =
+    pragma: no cover
+    def __repr__
+    if self.debug
+    if settings.DEBUG
+    raise AssertionError
+    raise NotImplementedError
+    if 0:
+    if __name__ == .__main__.:
+    if TYPE_CHECKING:
+    @abstractmethod
+    @abstractproperty
+
+omit =
+    apps/core/configuration/constants.py
+    apps/core/base.py
+    apps/core/logging_config.py
+    apps/core/exceptions.py
+    apps/core/playwright_manager.py
+
+[html]
+directory = htmlcov
+
+[json]
+output = coverage.json
