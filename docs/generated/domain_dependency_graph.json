@@ -58,18 +58,7 @@
       "owner": "Observability"
     }
   ],
-  "edges": [
-    {
-      "evidence": [
-        {
-          "line": 97,
-          "path": "scripts/ci/sync_pr_queue_labels.py"
-        }
-      ],
-      "source": "execution",
-      "target": "security"
-    }
-  ],
+  "edges": [],
   "notes": [
     "Heuristic domain classification is evidence for review, not a replacement for ownership metadata.",
     "MODULES_LIST.md remains governed by module_wiring_audit.json."
