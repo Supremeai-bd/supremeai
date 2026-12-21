@@ -96,7 +96,7 @@ class LLMGateway(
             self._performance_optimizer = get_performance_optimizer()
         return self._performance_optimizer
 
-    async def _get_api_key_for_model(self, model: str) -> str | None:
+    async def _get_api_key_for_model(self, model: str, lane: str = "serving") -> str | None:
         """
         FIX (P0, review 2026-09-12): comma-separated multi-key env strings are
         now split and rotated via _provider_key_pool. Previously the raw
@@ -104,6 +104,11 @@ class LLMGateway(
         failed with 401/403 and the zero-cost fallback chain was dead.
         Longest-prefix provider matching also fixes misrouting
         (openrouter/deepseek/* used to grab the deepseek key).
+
+        #2596 E4: ``lane="train"`` resolves ONLY the train-lane key pool
+        (SUPREMEAI_TRAIN_PROVIDER_KEY_<P>) under its own budget and raises
+        ``TrainLaneError`` on deny — the serving pool is never a fallback for
+        training traffic, and serving traffic never sees train keys.
         """
         if not model:
             return None
@@ -116,6 +121,10 @@ class LLMGateway(
             if "/" in model
             else attr_name.replace("_api_key", "").lower()
         )
+        if lane == "train":
+            from .train_lane import acquire_train_key
+
+            return await acquire_train_key(provider)
         try:
             return await _provider_key_pool.next_key(provider, raw_key)
         except Exception:

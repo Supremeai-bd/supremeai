@@ -104,6 +104,14 @@ class ApiKeyRecord:
     env: str | None = None
     max_requests: int | None = None
     window_seconds: int | None = None
+    key_type: str | None = None
+
+    # `key_type` (#2596 E2): preset name from the SSOT catalog
+    # (config/api_key_types.json: unified / vision / task-coding / task-chat /
+    # task-audit-lowtoken / train). It may only *narrow*: the entry's scopes
+    # must stay inside the type's scopes, and serving enforces the type's
+    # model list with an honest 403 (service/key_type_policy.py). `None` =
+    # untyped key — today's behaviour unchanged.
 
 
 @dataclass(frozen=True, slots=True)
@@ -239,9 +247,9 @@ def parse_routing_policy(
         )
         _require(
             isinstance(meta, dict) and {"owner", "scopes"} <= set(meta)
-            and set(meta) <= {"owner", "scopes", "env", "rate_limit"},
+            and set(meta) <= {"owner", "scopes", "env", "rate_limit", "key_type"},
             f"api_keys entry {key_id[:14]}…: allowed fields are "
-            "owner, scopes, and optional env / rate_limit",
+            "owner, scopes, and optional env / rate_limit / key_type",
         )
         scopes_raw = meta["scopes"]
         _require(
@@ -274,6 +282,41 @@ def parse_routing_policy(
             key_max = rate_limit_meta.get("max_requests")
             key_window = rate_limit_meta.get("window_seconds")
 
+        # ── Typed key (#2596 E2): validate against the SSOT catalog, and let the
+        # type's default budget apply when the entry declares none of its own.
+        # A type may only narrow — scopes outside the type's scopes is a
+        # widening attempt and fails closed here.
+        key_type = meta.get("key_type")
+        if key_type is not None:
+            _require(
+                isinstance(key_type, str) and bool(key_type.strip()) and key_type.strip() == key_type,
+                f"api_keys entry {key_id[:14]}…: key_type must be a non-empty catalog name",
+            )
+            try:
+                from .service.key_type_policy import type_entry
+            except ImportError:  # pragma: no cover - flat deploy layout
+                from service.key_type_policy import type_entry  # type: ignore[no-redef]
+            try:
+                entry = type_entry(key_type)
+            except ValueError as exc:
+                raise ConfigError(
+                    f"api_keys entry {key_id[:14]}…: key-type catalog unreadable ({exc})"
+                ) from None
+            _require(
+                entry is not None,
+                f"api_keys entry {key_id[:14]}…: unknown key_type {key_type!r} "
+                "(catalog: apps/gateway/config/api_key_types.json)",
+            )
+            type_scopes = set(entry["scopes"])
+            _require(
+                set(scopes_raw) <= type_scopes,
+                f"api_keys entry {key_id[:14]}…: scopes {sorted(scopes_raw)} leave the "
+                f"{key_type} type's scopes {sorted(type_scopes)} — a key type may only narrow",
+            )
+            if rate_limit_meta is None and entry.get("rate_limit"):
+                key_max = entry["rate_limit"].get("max_requests")
+                key_window = entry["rate_limit"].get("window_seconds")
+
         # Secret material: in production the VALUE rides the environment; a
         # literal value field in the JSON is rejected (never commit secrets).
         env_name = meta.get("env") or f"SUPREMEAI_API_KEY_{str(meta['owner']).upper().replace('-', '_')}"
@@ -298,6 +341,7 @@ def parse_routing_policy(
             env=env_name,
             max_requests=key_max,
             window_seconds=key_window,
+            key_type=key_type,
         )
 
     return GatewayConfig(

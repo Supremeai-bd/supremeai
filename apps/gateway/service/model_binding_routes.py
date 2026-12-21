@@ -38,10 +38,15 @@ async def admin_model_bindings(
 ):
     """Full view: bindings + provider catalog ("kon key te kon model") + relay state."""
     _require_superadmin(x_superadmin_key)
+    try:
+        from .key_type_policy import admin_summary as key_type_summary
+    except ImportError:  # pragma: no cover — flat deploy layout
+        from key_type_policy import admin_summary as key_type_summary  # type: ignore[no-redef]
     return {
         "status": store.status_snapshot(),
         "bindings": store.list_bindings(),
         "catalog": store.catalog_summary(),
+        "key_types": key_type_summary(),
         "audit_tail": store.recent_audit(20),
         "relay": relay_health.snapshot(),
         "relay_cooldown_s": relay_health._cooldown_s(),
@@ -176,6 +181,11 @@ _DASHBOARD_HTML = """<!doctype html>
 </div>
 
 <div class="panel">
+  <b>Key types — কোন type-এর key-তে কোন কোন model</b> (#2596 E2 catalog SSOT)
+  <table id="typeTable"><thead><tr><th>type</th><th>lane</th><th>models</th><th>budget</th><th>বিবরণ</th></tr></thead><tbody></tbody></table>
+</div>
+
+<div class="panel">
   <b>Provider catalog — কোন key-তে কোন model</b>
   <div id="catalog" class="grid"></div>
 </div>
@@ -198,6 +208,14 @@ async function load() {
     const bb = document.querySelector("#bindTable tbody"); bb.innerHTML = "";
     (data.bindings || []).forEach(b => { bb.innerHTML += `<tr><td><code>${esc(b.binding_key)}</code></td><td>${esc(b.provider)}</td><td>${esc((b.models||[]).join(", "))}</td><td>${esc(b.default_model)}</td><td class="${b.enabled?'ok':'muted'}">${b.enabled?'yes':'no'}</td><td><button onclick="delBinding('${esc(b.binding_key)}')">delete</button></td></tr>`; });
     if (!(data.bindings||[]).length) bb.innerHTML = `<tr><td colspan="6" class="muted">binding নেই — env default চলছে (zero-risk overlay)</td></tr>`;
+    const tb = document.querySelector("#typeTable tbody"); tb.innerHTML = "";
+    const types = (data.key_types && data.key_types.types) || {};
+    Object.entries(types).forEach(([name, t]) => {
+      const models = (t.models || []).join(", ") || "<span class='muted'>(none — train-lane key, no chat serving)</span>";
+      const budget = t.rate_limit ? `${t.rate_limit.max_requests}/${t.rate_limit.window_seconds || 60}s` : "(global)";
+      tb.innerHTML += `<tr><td><code>${esc(name)}</code></td><td>${esc(t.lane)}</td><td>${models} <span class="muted">(${esc(t.model_count)})</span></td><td>${esc(budget)}</td><td>${esc(t.description_bn || "")}</td></tr>`;
+    });
+    if (!Object.keys(types).length) tb.innerHTML = `<tr><td colspan="5" class="muted">${esc((data.key_types && data.key_types.error) || "catalog খালি")}</td></tr>`;
     const cat = document.getElementById("catalog"); cat.innerHTML = "";
     Object.entries(data.catalog || {}).forEach(([p, c]) => {
       const keys = Object.entries(c.key_env_vars || {}).map(([k,v]) => `${k}: ${v ? '<span class="ok">set</span>' : '<span class="muted">unset</span>'}`).join("<br>") || "<span class='muted'>—</span>";
