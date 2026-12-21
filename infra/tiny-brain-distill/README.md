@@ -87,4 +87,20 @@ python train_lora.py --run --model Qwen/Qwen2.5-0.5B-Instruct --out ./adapter_ou
 6. Training runs are offline (Colab/Kaggle free GPU per the ladder); execution
    authority stays with the Gateway — a fine-tuned student only proposes plans.
 
-`Refs #4`
+## Training lane budget (#2596 E4 — serving ও brain-train quota চিরকাল আলাদা)
+
+বাংলা: এই pipeline-এর যেকোনো teacher/LLM কল (ভবিষ্যতে live-session trace
+বানানো হলেও) অবশ্যই **train lane** দিয়ে যেতে হবে — `LLMGateway.acompletion(...,
+lane="train")`। নিয়ম (`apps/core/llm/llm_gateway/train_lane.py`):
+
+- Train কল শুধু `SUPREMEAI_TRAIN_PROVIDER_KEY_<PROVIDER>`
+  (বা `SUPREMEAI_TRAIN_<PROVIDER>_API_KEY`) env-এর key পায় — serving pool-এ
+  **কখনো fallback নয়**; key নেই মানে সৎ `TrainLaneError`, brain-train থামে।
+- প্রতি provider-র নিজের ফিক্সড-উইন্ডো budget (ডিফল্ট ৩০ কল/ঘণ্টা;
+  `SUPREMEAI_TRAIN_BUDGET_CALLS` / `SUPREMEAI_TRAIN_BUDGET_WINDOW_S` দিয়ে টিউন)।
+  Budget শেষ হলে সৎ deny — ঠিক এই কারণেই brain-train কখনো serving-এর quota
+  খেয়ে 429-ধস ফেরাতে পারে না।
+- Serving কল (`lane` ছাড়া) আগের মতোই serving pool দেখে — দুই লেনের key/budget
+  কখনো মেশে না।
+
+`Refs #4, #2596`
