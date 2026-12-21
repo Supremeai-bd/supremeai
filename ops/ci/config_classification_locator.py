@@ -25,6 +25,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # #2199: the config family moved into core/configuration/; the old core/ root is
 # kept so a checkout older than that move still resolves instead of exploding.
 CANDIDATES = (
+    REPO_ROOT / "apps" / "core" / "configuration",
     REPO_ROOT / "core" / "configuration",
     REPO_ROOT / "core",
     REPO_ROOT / "backend" / "core",
@@ -44,7 +45,7 @@ def config_dir(root: Path | None = None) -> Path:
     """
     base = Path(root) if root is not None else REPO_ROOT
     candidates = (
-        (base / "core" / "configuration", base / "core", base / "backend" / "core")
+        (base / "apps" / "core" / "configuration", base / "core" / "configuration", base / "core", base / "backend" / "core")
         if root is not None
         else CANDIDATES
     )

@@ -5,7 +5,7 @@ import socket
 
 import pytest
 
-from scripts.eval import feedback_to_eval as converter
+from ops.eval import feedback_to_eval as converter
 
 
 @pytest.mark.parametrize("signal", ["thumbs_down", "correction"])

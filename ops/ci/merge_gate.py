@@ -233,7 +233,7 @@ def required_checks_verdict(
 
 def evaluator_verdict(gw: Gateway, pr_number: int) -> tuple[str, list[str]]:
     """Fresh read-only রায় (কোনো --apply নেই — লেখা Merge Gate-এর কাজ নয়)।"""
-    script = Path("scripts/ci/ai_pr_evaluator.py")
+    script = Path("ops/ci/ai_pr_evaluator.py")
     if not script.exists():
         return "", ["evidence-missing: scripts/ci/ai_pr_evaluator.py not on main checkout"]
     try:

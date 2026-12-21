@@ -4,9 +4,9 @@ import sys
 from pathlib import Path
 
 
-from scripts.advanced_analysis import ai_memory_integrity_audit
-from scripts.quality import self_audit_scan
-from scripts.ops import detect_silent_errors
+from ops.advanced_analysis import ai_memory_integrity_audit
+from ops.quality import self_audit_scan
+from ops.ops import detect_silent_errors
 sys.path.insert(0, str(Path(__file__).resolve().parent / "ci"))  # nightly_ops_support
 from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
 
@@ -104,7 +104,7 @@ def test_browser_e2e_targets_existing_suite():
 
 
 def test_mission_harness_rejects_partial_xml_on_infrastructure_error(monkeypatch, tmp_path):
-    from scripts.ci import mission_passk
+    from ops.ci import mission_passk
     import pytest
 
     monkeypatch.setattr(mission_passk, 'CORE_DIR', tmp_path)
@@ -128,7 +128,7 @@ def test_mission_harness_rejects_partial_xml_on_infrastructure_error(monkeypatch
 def test_mission_gate_counts_same_tests_passing_every_run(monkeypatch, tmp_path):
     import json
     import sys
-    from scripts.ci import mission_passk
+    from ops.ci import mission_passk
 
     all_ids = frozenset({('module', 'a'), ('module', 'b')})
     outcomes = iter([
@@ -147,7 +147,7 @@ def test_mission_gate_counts_same_tests_passing_every_run(monkeypatch, tmp_path)
 def test_mission_gate_rejects_changed_test_identity(monkeypatch, tmp_path):
     import sys
     import pytest
-    from scripts.ci import mission_passk
+    from ops.ci import mission_passk
     first = frozenset({('module', 'a')})
     second = frozenset({('module', 'b')})
     outcomes = iter([(1, 1, first, first), (1, 1, second, second)])

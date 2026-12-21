@@ -9,7 +9,7 @@
 iframe-এ চলে, প্রতিটি স্টুডিও-এডিটর-সহ।
 
 এই বাড়তি রুটটি **কেবল এই ডেভ-স্ক্রিপ্টে** অ্যাড হয় (``app.router``-এ runtime
-সংযোজন) — ``core.app``/প্রোডাকশন সারফেসে কোনো নতুন পাবলিক পেজ যোগ হয় না।
+সংযোজন) — ``apps.core.app``/প্রোডাকশন সারফেসে কোনো নতুন পাবলিক পেজ যোগ হয় না।
 ব্রাউজার-প্রিভিউ হোস্ট (``*.e2b.app``) সামলাতে ``ALLOWED_HOSTS``/``ALLOWED_ORIGINS``
 env runtime-এ সেট করা হয়, কেবল dev-এ।
 
@@ -152,8 +152,8 @@ def main() -> int:
 
     import uvicorn
 
-    from core.app import app
-    from core.config import settings
+    from apps.core.app import app
+    from apps.core.config import settings
 
     _install_lab_route(app)
     # dev-only: lab পেজটি public-paths-এ যোগ (auth/CSRF middleware 403 না দেয়)

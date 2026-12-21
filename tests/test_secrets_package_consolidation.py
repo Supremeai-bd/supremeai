@@ -13,8 +13,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
-from scripts.ci.secret_tools import guard as g_engine  # noqa: E402
-from scripts.ci.secret_tools import registry as r_engine  # noqa: E402
+from ops.ci.secret_tools import guard as g_engine  # noqa: E402
+from ops.ci.secret_tools import registry as r_engine  # noqa: E402
 
 
 def test_naming_engine_exposes_the_documented_surface():

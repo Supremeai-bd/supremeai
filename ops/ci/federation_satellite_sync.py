@@ -116,7 +116,7 @@ ARCHIVE_MIRROR_PAIRS: list[tuple[str, str]] = []
 # Post-sync sentinel verification (#1689): mirror<->satellite pairs that must stay
 # byte-identical. The manifest scripts/ci/satellite_sentinels.json is config-driven;
 # the built-in defaults below are used when the manifest is absent or unreadable.
-SENTINEL_MANIFEST_PATH = Path("scripts/ci/satellite_sentinels.json")
+SENTINEL_MANIFEST_PATH = Path("ops/ci/satellite_sentinels.json")
 DEFAULT_SENTINEL_PAIRS: list[dict[str, str]] = [
     {
         "open": "studio/package.json",
@@ -407,12 +407,12 @@ def sync_satellite(
                     return False
             # (#1772 root cause) Retire the legacy flat 'service/' sync: the app
             # imports its own code as the 'gateway.*' package namespace (16+ import
-            # sites incl. gateway.middleware.correlation_id / security_headers), so
+            # sites incl. apps.gateway.middleware.correlation_id / security_headers), so
             # 'uvicorn service.app:app' over a flat copy crashed at boot — every
             # deploy since 09dec15 (2026-10-27) died as Render update_failed while
             # the edge froze on a pre-09:14Z build. The package-true layout ships
             # gateway/ as a package (block above) and the Dockerfile CMD runs
-            # 'uvicorn gateway.service.app:app'. One-time cleanup of the stale
+            # 'uvicorn apps.gateway.service.app:app'. One-time cleanup of the stale
             # flat tree this sync used to create:
             legacy_service = tmp_repo / "service"
             if legacy_service.exists():

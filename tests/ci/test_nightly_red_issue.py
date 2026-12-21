@@ -12,8 +12,8 @@ from pathlib import Path
 import yaml
 from nightly_ops_support import nightly_workflow
 
-from scripts.ci import full_suite_ratchet_gate as gate
-from scripts.ci import nightly_red_issue as nri
+from ops.ci import full_suite_ratchet_gate as gate
+from ops.ci import nightly_red_issue as nri
 
 REPO = "Supremeai-bd/supremeai"
 ROOT = Path(__file__).resolve().parents[2]

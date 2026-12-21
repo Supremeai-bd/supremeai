@@ -1,6 +1,6 @@
 import json
 
-from scripts.ci.ci_metrics_report import compute_pr_metrics
+from ops.ci.ci_metrics_report import compute_pr_metrics
 
 
 def test_ttfg_and_reruns():

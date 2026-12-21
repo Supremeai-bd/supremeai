@@ -13,8 +13,8 @@ import yaml
 from nightly_ops_support import nightly_workflow
 from workflow_split_support import unified_jobs, unified_text
 
-from scripts.ci import security_gate
-from scripts.ci import tiny_brain_pr_guard as guard
+from ops.ci import security_gate
+from ops.ci import tiny_brain_pr_guard as guard
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/unified-pipeline.yml"
@@ -181,7 +181,7 @@ def test_reviews_paginate_and_preserve_other_reviewers_hold():
     ("http 504", True), ("connection reset", True), ("HTTP 401", False),
     ("HTTP 403", False), ("HTTP 422", False), ("HTTP 429", False)])
 def test_queue_read_transport_repairs_are_bounded(monkeypatch, failure, retry):
-    from scripts.ci import sync_pr_queue_labels as queue
+    from ops.ci import sync_pr_queue_labels as queue
     calls, waits = [], []
     def read(*args, **kwargs):
         calls.append(kwargs)
@@ -200,7 +200,7 @@ def test_queue_read_transport_repairs_are_bounded(monkeypatch, failure, retry):
 
 
 def test_queue_retry_never_mutates_or_retries_forever(monkeypatch):
-    from scripts.ci import sync_pr_queue_labels as queue
+    from ops.ci import sync_pr_queue_labels as queue
     calls = []
     def timeout(*args, **kwargs):
         calls.append(args)
@@ -215,7 +215,7 @@ def test_queue_retry_never_mutates_or_retries_forever(monkeypatch):
 
 
 def test_edge_metadata_approval_is_not_a_source_or_secret_allowlist(tmp_path):
-    from scripts.ci import boundary_sanitization_guard as boundary
+    from ops.ci import boundary_sanitization_guard as boundary
     manifest = "infrastructure/edge-gateway/package.json"
     assert boundary.surface_violation(manifest) is None
     for name in ("src/auth.ts", "package-lock.json", "package.json/secret", "../other/package.json"):
@@ -227,7 +227,7 @@ def test_edge_metadata_approval_is_not_a_source_or_secret_allowlist(tmp_path):
 
 
 def test_hosted_only_exceptions_are_specific_and_other_heavy_jobs_stay_guarded():
-    from scripts.ci import runner_hierarchy_guard as hierarchy
+    from ops.ci import runner_hierarchy_guard as hierarchy
     text = (ROOT / ".github/workflows/ops-maintenance.yml").read_text(encoding="utf-8")
     jobs = hierarchy.split_jobs(text)
     assert "codeql-weekly" in jobs and "db-backup" in jobs
@@ -402,7 +402,7 @@ def test_main_push_ignores_housekeeping_but_keeps_governance_and_mirror():
 @pytest.mark.parametrize("suppress", [False, True])
 def test_main_refresh_can_disable_hidden_follower_drain(monkeypatch, suppress):
     """বাংলা: দৃশ্যমান shell সীমিত করলেই নয়, sync CLI-র গোপন follower update-ও বন্ধ।"""
-    from scripts.ci import sync_pr_queue_labels as queue
+    from ops.ci import sync_pr_queue_labels as queue
 
     entries = [{"repo": "supremeai", "pr": 1}, {"repo": "supremeai", "pr": 2}]
     monkeypatch.setattr(sys, "argv", ["sync_pr_queue_labels.py", "--live-queue"] + (
@@ -511,7 +511,7 @@ def test_required_ci_and_security_gates_stay_in_the_serial_rank_one_lane():
 def test_duplicate_guard_runs_once_per_pr_and_stays_fail_closed():
     import os
 
-    from scripts.ci import run_all_guards
+    from ops.ci import run_all_guards
 
     ci_pr = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
     steps = [s for s in ci_pr["checks"]["steps"] if "detect_new_duplicates.py" in str(s.get("run", ""))]
@@ -523,7 +523,7 @@ def test_duplicate_guard_runs_once_per_pr_and_stays_fail_closed():
 
 
 def test_pr_lane_roster_listing_omits_only_the_dedicated_duplicate_entry(monkeypatch, capsys):
-    from scripts.ci import run_all_guards
+    from ops.ci import run_all_guards
 
     monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
     run_all_guards.main(["--fast", "--no-path-filter", "--list"])

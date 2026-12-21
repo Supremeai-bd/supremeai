@@ -20,8 +20,8 @@ sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
 
 import _repo_bootstrap  # noqa: F401 — import-সাইড-ইফেক্ট (repo root on sys.path)
 
-from scripts.ci import supabase_rest
-from scripts.ci.ai_memory_write_guard import (
+from ops.ci import supabase_rest
+from ops.ci.ai_memory_write_guard import (
     AI_MEMORY_TABLE,
     STAGING_TABLE,
     AiMemoryWriteBlocked,

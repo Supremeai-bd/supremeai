@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from scripts.ci import resolve_execution_tier as ret
+from ops.ci import resolve_execution_tier as ret
 
 
 @pytest.fixture(autouse=True)

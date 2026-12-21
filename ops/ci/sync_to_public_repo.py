@@ -26,7 +26,7 @@ def load_manifest() -> dict:
     if not MANIFEST_PATH.exists():
         # Auto-generate if missing
         print(f"[sync_to_public] Generating manifest via sync_deployment_config.py...")
-        from scripts.ci.sync_deployment_config import main as sync_main
+        from ops.ci.sync_deployment_config import main as sync_main
         sync_main()
     with open(MANIFEST_PATH, "r", encoding="utf-8") as f:
         return json.load(f)

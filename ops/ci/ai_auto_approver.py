@@ -27,7 +27,7 @@ try:
     from ai_pr_evaluator import classify_pr_risk, checks_verdict, checks_pending, real_api as _eval_real_api
 except Exception:  # noqa: BLE001
     try:
-        from scripts.ci.ai_pr_evaluator import classify_pr_risk, checks_verdict, checks_pending, real_api as _eval_real_api
+        from ops.ci.ai_pr_evaluator import classify_pr_risk, checks_verdict, checks_pending, real_api as _eval_real_api
     except Exception:  # noqa: BLE001
         classify_pr_risk = None
         checks_verdict = None

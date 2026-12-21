@@ -5,7 +5,7 @@ import json
 import httpx
 import pytest
 
-from scripts.ops import llm_key_model_audit as audit
+from ops.ops import llm_key_model_audit as audit
 
 KEY = "fixture-audit-provider-secret"
 

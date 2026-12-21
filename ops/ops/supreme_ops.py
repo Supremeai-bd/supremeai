@@ -33,7 +33,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "backend"))
 def run_health_check():
     """Run comprehensive system health check and failure predictions."""
     print("=== [SupremeOps] Running Comprehensive Health & Predictive Check ===")
-    from core.health.comprehensive_check import ComprehensiveHealthChecker
+    from apps.core.health.comprehensive_check import ComprehensiveHealthChecker
     checker = ComprehensiveHealthChecker()
     res = asyncio.run(checker.check_all())
     print(f"Health Status: {res.get('status')}")
@@ -45,8 +45,8 @@ def run_knowledge_ops(inject: bool = False, verify: bool = True):
     """Run knowledge base verification and vector injection."""
     print("=== [SupremeOps] Knowledge Operations ===")
     # বাংলা মন্তব্য: ডিলিট হওয়া tools.tool_knowledge_injector-এর বদলে ক্যানোনিকাল KnowledgeBaseIndexer ও TOOLS রেজিস্ট্রি ব্যবহার
-    from core.scripts.seed_tools_registry import TOOLS
-    from core.tools.knowledge.knowledge_base_indexer import KnowledgeBaseIndexer
+    from apps.core.scripts.seed_tools_registry import TOOLS
+    from apps.core.tools.knowledge.knowledge_base_indexer import KnowledgeBaseIndexer
 
     indexer = KnowledgeBaseIndexer()
     print(f"Total Knowledge Matrix Cards: {len(TOOLS)}")
@@ -71,7 +71,7 @@ def run_knowledge_ops(inject: bool = False, verify: bool = True):
 def run_audit():
     """Run configuration, security, and environment audit."""
     print("=== [SupremeOps] Running System & Environment Audit ===")
-    from core.feature_flags import feature_flags
+    from apps.core.feature_flags import feature_flags
     status = feature_flags.status()
     print("Feature Flags Status:", status)
     print("[OK] Audit completed successfully.")

@@ -62,30 +62,30 @@ CACHE_DIRS_TO_CLEAN = (
 SATELLITE_CONTRACT_RULES: tuple[dict[str, Any], ...] = (
     {
         "client": "supremeai-apk (Mobile BFF)",
-        "file": "core/api/routes/mobile_bff.py",
+        "file": "apps/core/api/routes/mobile_bff.py",
         "required_tokens": ("/api/mobile/bff", "/orchestrate", "MobileChatRequest"),
     },
     {
         # The mobile BFF is mounted by Core, not by a Gateway re-export.
         "client": "supremeai-apk (Core Mobile BFF registration)",
-        "file": "core/api/routers.py",
+        "file": "apps/core/api/routers.py",
         "required_tokens": ('"path": "api.routes.mobile_bff"',),
     },
     {
         "client": "supremeai-apk & supremeai-desktop (SSE Chat Stream)",
-        "file": "core/api/routes/stream_chat_sse.py",
+        "file": "apps/core/api/routes/stream_chat_sse.py",
         "required_tokens": ("stream", "chat"),
     },
     {
         # বাংলা (#1984 gateway split): route এখন model_routes-এ; app.py শুধু router mount করে —
         # mobile BFF-এর মতোই route + registration দুটো আলাদা contract।
         "client": "supremeai-apk, supremeai-desktop & supremeai-vscode (OpenAI Gateway)",
-        "file": "gateway/service/model_routes.py",
+        "file": "apps/gateway/service/model_routes.py",
         "required_tokens": ('@router.post("/v1/chat/completions")',),
     },
     {
         "client": "supremeai-apk, supremeai-desktop & supremeai-vscode (OpenAI Gateway registration)",
-        "file": "gateway/service/app.py",
+        "file": "apps/gateway/service/app.py",
         "required_tokens": (
             "from .model_routes import router as _model_routes_router",
             "app.include_router(_model_routes_router)",

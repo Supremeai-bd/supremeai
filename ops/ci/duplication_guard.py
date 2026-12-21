@@ -14,7 +14,7 @@ from typing import Iterable
 
 ROOT = Path(__file__).resolve().parents[2]
 CANONICAL_HOMES = dict.fromkeys(
-    ("HealthStatus", "TaskType"), "core/contracts/canonical_status.py"
+    ("HealthStatus", "TaskType"), "apps/core/contracts/canonical_status.py"
 )
 SCAN_ROOTS = ("core", "gateway", "browser", "scripts")
 EXCLUDED = {"tests", "test", "archive", "__pycache__", ".venv", "venv", "node_modules"}

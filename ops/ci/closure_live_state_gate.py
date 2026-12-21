@@ -81,7 +81,7 @@ from typing import Any
 try:
     from tower_name_tolerance import tolerant_tool_call  # flat: scripts/ci on sys.path
 except ImportError:  # pragma: no cover — package-style load (tests, CI runner)
-    from scripts.ci.tower_name_tolerance import tolerant_tool_call
+    from ops.ci.tower_name_tolerance import tolerant_tool_call
 
 DEFAULT_TOWER_URL = _svc("mcp", "/mcp")
 # #2925 scope note: গেট কেবল platform-audit পরিবারের সাবজেক্টে ফায়ার করে

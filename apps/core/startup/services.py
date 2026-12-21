@@ -78,7 +78,7 @@ async def initialize_independent_services(app):
                 # production would allow the live schema to drift from the application.
                 if os.getenv("AUTO_MIGRATE", "true").lower() == "true":
                     try:
-                        from scripts.db.auto_migrate import run_migrations
+                        from ops.db.auto_migrate import run_migrations
                     except ModuleNotFoundError as import_err:
                         # Render's core service uses rootDir=core, so the
                         # repository-level scripts/ package is not present in

@@ -59,7 +59,7 @@ from loguru import logger
 # **নেই** (ফল: sys.path-এ একটি অস্তিত্বহীন পাথ, আর `from backend.core.config`
 # ফলব্যাক কখনোই কাজ করতে পারে না)। দ্বিতীয় fallback-টি `except ImportError`-এ
 # নীরব হয়ে settings=None বসিয়ে দিত, তাই ভাঙা import-ও "সফল" দেখাত।
-# এখন একক নাম: `core.*` (repo root sys.path-এ — `python -m scripts.testing...`
+# এখন একক নাম: `core.*` (repo root sys.path-এ — `python -m ops.testing...`
 # বা `pip install -e .` দুই ভাবেই ঠিক)। ব্যর্থ হলে নীরব নয় — স্পষ্ট বার্তা।
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -67,8 +67,8 @@ if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
 
 try:
-    from core.config import settings
-    from core.llm.llm_gateway import get_llm_gateway
+    from apps.core.config import settings
+    from apps.core.llm.llm_gateway import get_llm_gateway
 except ImportError as exc:  # pragma: no cover - env-নির্ভর, CI-তে installed
     # stub রাখা হচ্ছে যাতে নেটওয়ার্ক-বেঞ্চমার্ক (মূল কাজ) চলে; কিন্তু কেন
     # stub-এ নামা হলো তা লগে থাকবে — নীরব নয়।

@@ -1,7 +1,7 @@
 """Offline tracker parsing and dry-run contracts."""
 from __future__ import annotations
 
-from scripts.ci import tracker_freshness as tracker
+from ops.ci import tracker_freshness as tracker
 
 
 def test_scan_detects_heading_missing_file_and_size_drift(tmp_path):

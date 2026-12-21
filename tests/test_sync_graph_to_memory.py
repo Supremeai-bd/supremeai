@@ -3,7 +3,7 @@ import unittest
 
 import pytest
 
-from scripts.ci.sync_graph_to_memory import (
+from ops.ci.sync_graph_to_memory import (
     analyze_blast_radius,
     audit_graph_health,
     build_stdlib_fallback_graph,
@@ -211,7 +211,7 @@ def test_existing_cached_graph_is_loaded_without_fallback_rebuild(tmp_path, monk
     path.parent.mkdir()
     cached = {"nodes": [{"id": "cached"}], "links": [], "provenance": "fixture-cache"}
     path.write_text(json.dumps(cached), encoding="utf-8")
-    import scripts.ci.sync_graph_to_memory as engine
+    import ops.ci.sync_graph_to_memory as engine
 
     def unexpected_rebuild(*args, **kwargs):
         raise AssertionError("বাংলা মন্তব্য: cached graph lifecycle বদলানো যাবে না")

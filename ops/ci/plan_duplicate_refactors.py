@@ -73,7 +73,7 @@ def path_score(path: str) -> int:
     score = 0
     if path.startswith(("src/", "core/", "skills/", "browser/", "gateway/", "studio/")):
         score += 30
-    if path.startswith("scripts/ops/"):
+    if path.startswith("ops/ops/"):
         score += 25
     if path.startswith("scripts/"):
         score += 15
@@ -104,7 +104,7 @@ def category(paths: Iterable[str]) -> str:
         return "browser/core mirror"
     if any(p.startswith("api-schemas/") for p in paths) and any("gateway/contracts" in p for p in paths):
         return "contract mirror"
-    if any(p.startswith("skills/") for p in paths) and any("core/skills" in p or "gateway/skills" in p for p in paths):
+    if any(p.startswith("skills/") for p in paths) and any("apps/core/skills" in p or "gateway/skills" in p for p in paths):
         return "skills mirror"
     return "active implementation duplicate"
 

@@ -41,7 +41,7 @@ def check_issue_ref(text):
 def check_boundary(files):
     existing = [f for f in files if Path(f).exists()]
     if not existing: return []
-    r = run([sys.executable, "scripts/ci/boundary_sanitization_guard.py", "--files", *existing])
+    r = run([sys.executable, "ops/ci/boundary_sanitization_guard.py", "--files", *existing])
     return [l for l in (r.stdout+r.stderr).splitlines() if l.strip()] if r.returncode != 0 else []
 
 def check_lint(files):
@@ -129,7 +129,7 @@ def check_ast_regressions(files: list[str]) -> list[str]:
 def check_semgrep(files: list[str]) -> list[str]:
     # বাংলা: CLI ও mandatory CI একই scanner ব্যবহার করে; missing engine clean নয়।
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from scripts.ci.semgrep_guard import scan
+    from ops.ci.semgrep_guard import scan
     return scan(files)
 
 def check_runner_hierarchy(files: list[str]) -> list[str]:

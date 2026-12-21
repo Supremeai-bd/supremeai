@@ -19,8 +19,8 @@ try:
     from code_budget_policy import categorize, load_policy, monolith_problem, new_file_problems
     from code_diff_scope import DECLARED_GROWTH, is_tracked_path, line_count, longest_function_lines
 except ImportError:
-    from scripts.ci.code_budget_policy import categorize, load_policy, monolith_problem, new_file_problems
-    from scripts.ci.code_diff_scope import DECLARED_GROWTH, is_tracked_path, line_count, longest_function_lines
+    from ops.ci.code_budget_policy import categorize, load_policy, monolith_problem, new_file_problems
+    from ops.ci.code_diff_scope import DECLARED_GROWTH, is_tracked_path, line_count, longest_function_lines
 
 Api = Callable[[str], Any]
 REASON = "code_budget"

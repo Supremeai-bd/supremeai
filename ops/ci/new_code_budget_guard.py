@@ -180,9 +180,9 @@ def self_test() -> int:
             check(f"declared growth for {path} has no reason", bool(reason.strip()))
 
     # Exclusions must actually exclude.
-    check("alembic migration in scope", not is_tracked_path("core/alembic_migrations/versions/x.py"))
+    check("alembic migration in scope", not is_tracked_path("apps/core/alembic_migrations/versions/x.py"))
     check("public-mirror in scope", not is_tracked_path("public-mirror/src/a.ts"))
-    check("real source out of scope", is_tracked_path("core/api/routes/chat.py"))
+    check("real source out of scope", is_tracked_path("apps/core/api/routes/chat.py"))
 
     for item in failures:
         print(f"  [FAIL] {item}")

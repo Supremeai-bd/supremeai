@@ -470,8 +470,8 @@ def detect_import_duplicates(files: list[Path]) -> list[DuplicateFinding]:
     """Detect same symbol imported from different paths.
     
     Example:
-        from core.cache import Redis       # file_a.py
-        from core.cache.redis_manager import Redis  # file_b.py
+        from apps.core.cache import Redis       # file_a.py
+        from apps.core.cache.redis_manager import Redis  # file_b.py
     → same class, different import paths → maintenance risk
     """
     findings: list[DuplicateFinding] = []

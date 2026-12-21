@@ -42,7 +42,7 @@ Usage
 -----
     from repo_paths import REPO_ROOT, resolve, require
 
-    path = resolve("backend/api/routes")   # -> Path("core/api/routes") or None
+    path = resolve("backend/api/routes")   # -> Path("apps/core/api/routes") or None
     path = require("backend/api/routes")   # -> raises RepoPathError with advice
 
     python scripts/ci/repo_paths.py --check   # report dead paths repo-wide
@@ -220,7 +220,7 @@ def self_test() -> int:
         [c.relative_to(REPO_ROOT).as_posix() for c in candidates("backend/api/routes")][:2]
         == ["backend/api/routes", "api/routes"]
         or [c.relative_to(REPO_ROOT).as_posix() for c in candidates("backend/api/routes")][:2]
-        == ["backend/api/routes", "core/api/routes"],
+        == ["backend/api/routes", "apps/core/api/routes"],
     )
     check("alias resolves a real subpath", resolve("backend/api/routes") is not None)
     check("empty path yields no candidates", candidates("") == [])

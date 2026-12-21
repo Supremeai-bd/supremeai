@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from scripts.ci import pr_auto_merge_freshness as auto_merge_freshness
+from ops.ci import pr_auto_merge_freshness as auto_merge_freshness
 
 ROOT = Path(__file__).resolve().parents[2]
 

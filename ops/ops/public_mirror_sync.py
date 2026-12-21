@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 try:
-    from scripts.ci.repo_sync_router import plan_diff_sync  # noqa: F401
+    from ops.ci.repo_sync_router import plan_diff_sync  # noqa: F401
 except ImportError:  # pragma: no cover - direct script execution
     plan_diff_sync = None  # type: ignore[assignment]
 

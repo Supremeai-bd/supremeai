@@ -57,7 +57,7 @@ SLEEP_BETWEEN_BATCHES = float(os.getenv("REINDEX_SLEEP", "0.5") or "0.5")
 def get_supabase_client():
     """Return a service-role Supabase client (bypasses RLS)."""
     try:
-        from core.config import settings
+        from apps.core.config import settings
         # canonical attribute is the lowercase property (settings.SUPABASE_URL
         # raised AttributeError and was silently swallowed — the old fallback
         # always won, making the "canonical settings" routing a no-op).
@@ -107,7 +107,7 @@ def row_text(row: dict) -> str:
 
 def embed_content(text: str) -> tuple[list[float], str]:
     """Return (vector, provider_label) using the current provider chain."""
-    from core.knowledge.embeddings import (
+    from apps.core.knowledge.embeddings import (
         _PG_DIM,
         hash_vectorize,
         local_embed,

@@ -12,7 +12,7 @@ from typing import Any
 try:
     from pr_github_status_labels import gating_checks
 except ImportError:
-    from scripts.ci.pr_github_status_labels import gating_checks
+    from ops.ci.pr_github_status_labels import gating_checks
 
 OWNER_REVIEW_LABEL = "hold:owner-review"
 FOLD_CONFLICT_LABEL = "hold:fold-conflict"

@@ -8,7 +8,7 @@ structural failure must be reported, never silently skipped.
 
 from pathlib import Path
 
-from scripts.ci.wiring_integrity_guard import _extract_scripts_from_source, check_tree
+from ops.ci.wiring_integrity_guard import _extract_scripts_from_source, check_tree
 
 GOOD = '''\
 GUARDS = [

@@ -39,7 +39,7 @@ async def analyze(req: CodeFlowRequest) -> CodeFlowResponse:
     1-hop dependents/dependencies রেসপন্স হিসেবে দেয়; ইঞ্জিন ব্যর্থ হলে সৎভাবে
     খালি গ্রাফ দেয়, ভান নয়।"""
     try:
-        from scripts.ci.sync_graph_to_memory import analyze_blast_radius, load_or_build_graph
+        from ops.ci.sync_graph_to_memory import analyze_blast_radius, load_or_build_graph
 
         graph = load_or_build_graph()
         blast = analyze_blast_radius(graph, [req.path])

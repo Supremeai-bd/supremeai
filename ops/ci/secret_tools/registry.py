@@ -23,7 +23,7 @@ except ModuleNotFoundError:  # package-import lane
     sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent.parent))
     import _repo_bootstrap  # noqa: F401
 
-from scripts.ci.secret_tools._common import (  # noqa: E402
+from ops.ci.secret_tools._common import (  # noqa: E402
     DEFAULT_REGISTRY as CANON,
     build_alias_map,
     is_fake,
@@ -32,7 +32,7 @@ from scripts.ci.secret_tools._common import (  # noqa: E402
 
 AUDIT = "scratchpad/audit_keys_output.txt"
 RECONCILE = "scratchpad/vault_reconcile.json"
-OUT = "scripts/ci/env_registry.json"
+OUT = "ops/ci/env_registry.json"
 
 __all__ = ["AUDIT", "RECONCILE", "CANON", "OUT", "parse_audit", "load_canonical_aliases",
            "is_fake", "build_registry", "stale_paths", "prune_missing", "write_registry", "main"]

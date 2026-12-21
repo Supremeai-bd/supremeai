@@ -9,8 +9,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo-root import path, one-liner
 
-from scripts.ci import security_pattern_prepass as prepass
-from scripts.ci import test_date_guard as date_guard
+from ops.ci import security_pattern_prepass as prepass
+from ops.ci import test_date_guard as date_guard
 
 
 def _write(tmp_path: Path, name: str, text: str) -> Path:

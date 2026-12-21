@@ -94,7 +94,7 @@ def test_provenance_degrades_gracefully_outside_git():
     """git-বিহীন ডিরেক্টরিতেও ক্র্যাশ নেই — ঘাটতি স্পষ্ট null হিসেবে থাকে।"""
     import tempfile
 
-    from scripts.ci.b2_shim_inventory import _provenance
+    from ops.ci.b2_shim_inventory import _provenance
 
     with tempfile.TemporaryDirectory() as tmp:
         prov = _provenance(Path(tmp))

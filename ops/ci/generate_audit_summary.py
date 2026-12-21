@@ -1,7 +1,7 @@
 import os
 
 try:
-    from scripts.ci.emit_finding import _LEVEL_FILES
+    from ops.ci.emit_finding import _LEVEL_FILES
 except ImportError:  # pragma: no cover - direct script execution
     from emit_finding import _LEVEL_FILES
 
