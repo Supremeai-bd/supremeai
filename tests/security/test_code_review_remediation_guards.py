@@ -31,14 +31,14 @@ def test_cors_wildcards_and_manual_sse_wildcard_headers_removed() -> None:
     origin_validator = (REPO_ROOT / "apps" / "core" / "security" / "origin_validator.py").read_text(encoding="utf-8")
     assert 'origin or "*"' not in origin_validator
 
-    standalone_app = (REPO_ROOT / "core" / "ecosystem" / "standalone_app.py").read_text(encoding="utf-8")
+    standalone_app = (REPO_ROOT / "apps" / "core" / "ecosystem" / "standalone_app.py").read_text(encoding="utf-8")
     assert 'allow_origins=["*"]' not in standalone_app
     assert 'expose_headers=["*"]' not in standalone_app
 
-    browser_server = (REPO_ROOT / "browser" / "server.py").read_text(encoding="utf-8")
+    browser_server = (REPO_ROOT / "apps" / "browser" / "server.py").read_text(encoding="utf-8")
     assert 'allow_origins=["*"]' not in browser_server
 
-    gateway_app = (REPO_ROOT / "gateway" / "service" / "app.py").read_text(encoding="utf-8")
+    gateway_app = (REPO_ROOT / "apps" / "gateway" / "service" / "app.py").read_text(encoding="utf-8")
     assert r".*\.vercel\.app" not in gateway_app
     assert r".*\.workers\.dev" not in gateway_app
 
@@ -88,10 +88,10 @@ def test_hostile_origin_and_credentialed_preflight_negative_cases(monkeypatch) -
 
 
 def test_ci_workflows_do_not_swallow_dependency_or_test_failures() -> None:
-    browser_ci = (REPO_ROOT / "browser" / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    browser_ci = (REPO_ROOT / "apps" / "browser" / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "pip install -r requirements.txt || true" not in browser_ci
 
-    gateway_ci = (REPO_ROOT / "gateway" / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    gateway_ci = (REPO_ROOT / "apps" / "gateway" / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "pip install -r service/requirements.txt || true" not in gateway_ci
     assert "pip install -r gateway/requirements.txt || true" not in gateway_ci
     assert "pytest gateway/tests/ -v || true" not in gateway_ci
@@ -168,17 +168,19 @@ def test_phase0_canonical_service_registry_and_ssot_alignment() -> None:
     assert "studio/**" in topo_services["frontend"]["watch_paths"]
     assert "gateway/**" in topo_services["api"]["watch_paths"]
 
-    # 4. Verify MCP env.ts prefers canonical RENDER_*_SERVICE_ID over legacy *_SVC_ID
-    mcp_env_ts = (REPO_ROOT / "infrastructure" / "mcp-control-plane" / "src" / "lib" / "env.ts").read_text(encoding="utf-8")
-    for canonical_id in (
-        "RENDER_CORE_SERVICE_ID",
-        "RENDER_WORKER_SERVICE_ID",
-        "RENDER_SCRAPER_SERVICE_ID",
-        "RENDER_MCP_SERVICE_ID",
-        "RENDER_API_SERVICE_ID",
-        "RENDER_BRAIN_SERVICE_ID",
-    ):
-        assert f'optional("{canonical_id}"' in mcp_env_ts, f"MCP env.ts must prefer canonical {canonical_id} first"
+    # 4. Verify MCP env.ts prefers canonical RENDER_*_SERVICE_ID over legacy *_SVC_ID (if present in checkout)
+    mcp_env_path = REPO_ROOT / "infrastructure" / "mcp-control-plane" / "src" / "lib" / "env.ts"
+    if mcp_env_path.exists():
+        mcp_env_ts = mcp_env_path.read_text(encoding="utf-8")
+        for canonical_id in (
+            "RENDER_CORE_SERVICE_ID",
+            "RENDER_WORKER_SERVICE_ID",
+            "RENDER_SCRAPER_SERVICE_ID",
+            "RENDER_MCP_SERVICE_ID",
+            "RENDER_API_SERVICE_ID",
+            "RENDER_BRAIN_SERVICE_ID",
+        ):
+            assert f'optional("{canonical_id}"' in mcp_env_ts, f"MCP env.ts must prefer canonical {canonical_id} first"
 
     # 5. Verify canonical_name_registry.json maps all legacy *_SVC_ID aliases
     canon_reg = json.loads((REPO_ROOT / "ops" / "ci" / "canonical_name_registry.json").read_text(encoding="utf-8"))
@@ -236,6 +238,8 @@ def test_mcp_tower_production_readiness_guards() -> None:
     - Deploy trigger never fetches or modifies runtime credentials
     """
     mcp_root = REPO_ROOT / "infrastructure" / "mcp-control-plane" / "src"
+    if not (mcp_root / "lib" / "env.ts").exists():
+        pytest.skip("mcp-control-plane source removed from this repo in #2571")
     env_ts = (mcp_root / "lib" / "env.ts").read_text(encoding="utf-8")
     assert "srv-dau7c9ek1f9s73almn0g" in env_ts
     assert 'optional("RENDER_MCP_SERVICE_ID")' in env_ts

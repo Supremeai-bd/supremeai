@@ -216,10 +216,10 @@ def test_queue_retry_never_mutates_or_retries_forever(monkeypatch):
 
 def test_edge_metadata_approval_is_not_a_source_or_secret_allowlist(tmp_path):
     from ops.ci import boundary_sanitization_guard as boundary
-    manifest = "infra/edge-gateway/package.json"
+    manifest = "infrastructure/edge-gateway/package.json"
     assert boundary.surface_violation(manifest) is None
     for name in ("src/auth.ts", "package-lock.json", "package.json/secret", "../other/package.json"):
-        assert boundary.surface_violation("infra/edge-gateway/" + name)
+        assert boundary.surface_violation("infrastructure/edge-gateway/" + name)
     path = tmp_path / manifest
     path.parent.mkdir(parents=True)
     path.write_text(json.dumps({"synthetic": "sb_" + "secret_" + "a" * 16}))

@@ -63,7 +63,7 @@ def _listed_paths(section: str) -> set[str]:
 
 def _prod_py_files() -> list[Path]:
     out: list[Path] = []
-    for root in ("core", "gateway", "scripts", "infrastructure"):
+    for root in ("apps/core", "apps/gateway", "ops", "infra"):
         for p in (ROOT / root).rglob("*.py"):
             s = p.relative_to(ROOT).as_posix()
             if "/tests/" in s or "/test_" in s or s.startswith("tests/"):
@@ -202,7 +202,7 @@ _SILENT_FAILURE = re.compile(r"\|\|\s*true|2>\s*/dev/null\s*(;|$|\|)")
 _LABEL_WRITER_FILES = (
     "ops/ci/owner_approval.py",
     "ops/ci/sync_pr_queue_labels.py",
-    "scripts/ci/label_github_io.py",
+    "ops/ci/label_github_io.py",
     "ops/ci/apply_label.py",
 )
 
@@ -277,40 +277,40 @@ def test_python_version_single_source_holds():
 # ── 3. approval ledgers: doc mapping ↔ imports ──────────────────────────────
 
 _LEDGERS: dict[str, tuple[str, ...]] = {
-    "core/models/pending_tasks.py": (
-        r"from core\.models\.pending_tasks\b",
+    "apps/core/models/pending_tasks.py": (
+        r"from (?:apps\.)?core\.models\.pending_tasks\b",
         r"from models\.pending_tasks\b",
-        r"from core\.models import pending_tasks\b",
+        r"from (?:apps\.)?core\.models import pending_tasks\b",
         r"from models import pending_tasks\b",
-        r"import core\.models\.pending_tasks\b",
+        r"import (?:apps\.)?core\.models\.pending_tasks\b",
         r"import models\.pending_tasks\b",
     ),
-    "core/adaptive_engine/_store.py": (
-        r"from core\.adaptive_engine\._store\b",
-        r"from core\.adaptive_engine import _store\b",
+    "apps/core/adaptive_engine/_store.py": (
+        r"from (?:apps\.)?core\.adaptive_engine\._store\b",
+        r"from (?:apps\.)?core\.adaptive_engine import _store\b",
         r"from adaptive_engine\._store\b",
         r"from adaptive_engine import _store\b",
-        r"import core\.adaptive_engine\._store\b",
+        r"import (?:apps\.)?core\.adaptive_engine\._store\b",
     ),
-    "core/services/hitl/hitl_ledger.py": (
-        r"from core\.services\.hitl\b",
+    "apps/core/services/hitl/hitl_ledger.py": (
+        r"from (?:apps\.)?core\.services\.hitl\b",
         r"from services\.hitl\b",
-        r"from core\.services import hitl\b",
-        r"import core\.services\.hitl\b",
+        r"from (?:apps\.)?core\.services import hitl\b",
+        r"import (?:apps\.)?core\.services\.hitl\b",
         r"import services\.hitl\b",
     ),
 }
 # hitl package-এর ভেতরের relative importও jurisdiction-এর অংশ:
 _HITL_PACKAGE_FILES = tuple(
     p.relative_to(ROOT).as_posix()
-    for p in sorted((ROOT / "core" / "services" / "hitl").glob("*.py"))
+    for p in sorted((ROOT / "apps" / "core" / "services" / "hitl").glob("*.py"))
     if "/tests/" not in str(p)
 )
 
 
 def test_approval_ledger_jurisdiction_matches_imports():
     for ledger, patterns in _LEDGERS.items():
-        extra = _HITL_PACKAGE_FILES if ledger.startswith("core/services/hitl") else ()
+        extra = _HITL_PACKAGE_FILES if ledger.startswith("apps/core/services/hitl") else ()
         importers = _importers(patterns, extra=extra)
         section = _ledger_section(ledger)
         listed = _listed_paths(section)
