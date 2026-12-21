@@ -13,7 +13,7 @@ queue:* label সরে। Pure-কোর টেস্টেবল: tests/ci/tes
 (level 2 ডিফল্ট); (৩) বিদ্যমান manual order অক্ষত; নতুন PR শেষে repo/number-ক্রমে যোগ; (৪) ফাইল-পুনর্লেখন হেডার অক্ষত রেখে। gh-অনুপলব্ধ হলে
 fail-safe no-op — তবে eligibility check অসম্পূর্ণ snapshot-এ fail-closed।
 
-ব্যবহার: python3 scripts/ci/sync_pr_queue_labels.py [--dry-run] [--no-reconcile]
+ব্যবহার: python3 ops/ci/sync_pr_queue_labels.py [--dry-run] [--no-reconcile]
 """
 
 from __future__ import annotations
@@ -1257,7 +1257,7 @@ def main() -> int:
     parser.add_argument("--no-follower-drain", action="store_true",
                         help="শুধু queue sync/consolidation; lower-rank merge/update side-effect নয়")
     parser.add_argument("--consolidate", action="store_true",
-                        help="Rank 3+ PR → Rank-2 ব্রাঞ্চে auto-consolidate (scripts/ci/pr_queue_consolidation.py)")
+                        help="Rank 3+ PR → Rank-2 ব্রাঞ্চে auto-consolidate (ops/ci/pr_queue_consolidation.py)")
     # বাংলা (#1468): PR preflight আগে একই live queue দুবার লোড করত (sync/drain + --check-pr)।
     # এই flag-এ এক call-এই verdict + label sync + follower drain/wake। exit code চুক্তি:
     # 0 = eligible, 1 = WAITING (verified নয়), 2 = evidence/label লেখা ব্যর্থ (step fail-closed)।

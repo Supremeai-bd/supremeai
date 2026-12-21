@@ -19,8 +19,8 @@ runners that install nothing, and the failure class is structural — indentatio
 plus a literal key — not something that needs a full YAML model.
 
 Usage:
-    python scripts/ci/sarif_permission_guard.py --check
-    python scripts/ci/sarif_permission_guard.py --self-test
+    python ops/ci/sarif_permission_guard.py --check
+    python ops/ci/sarif_permission_guard.py --self-test
 """
 
 from __future__ import annotations

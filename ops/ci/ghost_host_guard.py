@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/ci/ghost_host_guard.py — retire dead hosts, permanently (multi-target).
+"""ops/ci/ghost_host_guard.py — retire dead hosts, permanently (multi-target).
 
 Two hosts have been retired from this repo's runtime surfaces, and both were
 re-introduced *silently* after being cleaned up once. The guard exists because
@@ -268,7 +268,7 @@ def run_self_test() -> int:
     expect("banner beyond 20-line window does not whitewash", len(scan(stripped)) == 1)
 
     marker_on_code = _make_tree({
-        "scripts/probe.py": (
+        "ops/probe.py": (
             f"# {BANNER_MARKER}\nURL = 'https://{GHOST_HOST}/healthz'\n"
         ),
     })
@@ -286,7 +286,7 @@ def run_self_test() -> int:
            len(scan(tower_trap)) == 1)
 
     tower_probe = _make_tree({
-        "scripts/probe.py": f'BASE = "https://{TOWER_HOST}/health"\n',
+        "ops/probe.py": f'BASE = "https://{TOWER_HOST}/health"\n',
     })
     expect("suspended tower in python probe fails", len(scan(tower_probe)) == 1)
 

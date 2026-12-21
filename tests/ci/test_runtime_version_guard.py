@@ -26,7 +26,7 @@ from pathlib import Path
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = REPO_ROOT / "scripts" / "ci" / "runtime_version_guard.py"
+SCRIPT = REPO_ROOT / "ops" / "ci" / "runtime_version_guard.py"
 
 
 def _run(*args: str, cwd: Path = REPO_ROOT, script: Path | None = None):
@@ -53,7 +53,7 @@ def _fixture(
     (repo / "scripts" / "ci").mkdir(parents=True)
     (repo / ".github" / "workflows").mkdir(parents=True)
     (repo / ".github" / "actions" / "setup-backend").mkdir(parents=True)
-    shutil.copy(SCRIPT, repo / "scripts" / "ci" / "runtime_version_guard.py")
+    shutil.copy(SCRIPT, repo / "ops" / "ci" / "runtime_version_guard.py")
     (repo / "core" / "Dockerfile").write_text(
         f"FROM python:{docker}-slim\n", encoding="utf-8"
     )
@@ -89,7 +89,7 @@ def test_canonical_comes_from_the_production_image_not_from_ci() -> None:
 def test_missing_dockerfile_fails_closed(tmp_path: Path) -> None:
     repo = _fixture(tmp_path)
     (repo / "core" / "Dockerfile").unlink()
-    result = _run(cwd=repo, script=repo / "scripts" / "ci" / "runtime_version_guard.py")
+    result = _run(cwd=repo, script=repo / "ops" / "ci" / "runtime_version_guard.py")
     assert result.returncode == 2, result.stdout + result.stderr
 
 
@@ -102,7 +102,7 @@ def test_a_single_stale_workflow_pin_is_caught(tmp_path: Path) -> None:
             ".github/workflows/stale.yml": "3.11",
         },
     )
-    result = _run(cwd=repo, script=repo / "scripts" / "ci" / "runtime_version_guard.py")
+    result = _run(cwd=repo, script=repo / "ops" / "ci" / "runtime_version_guard.py")
     assert result.returncode == 1, result.stdout + result.stderr
     assert "stale.yml" in result.stderr
     assert "3.11 != 3.12" in result.stderr
@@ -115,7 +115,7 @@ def test_action_default_pin_is_covered(tmp_path: Path) -> None:
     action.write_text(
         "inputs:\n  python-version:\n    default: '3.11'\n", encoding="utf-8"
     )
-    result = _run(cwd=repo, script=repo / "scripts" / "ci" / "runtime_version_guard.py")
+    result = _run(cwd=repo, script=repo / "ops" / "ci" / "runtime_version_guard.py")
     assert result.returncode == 1
     assert "setup-backend/action.yml" in result.stderr
 
@@ -123,7 +123,7 @@ def test_action_default_pin_is_covered(tmp_path: Path) -> None:
 def test_poetry_minimum_below_canonical_is_a_note_not_a_failure(tmp_path: Path) -> None:
     """`python = "^3.11"` মানে ">=3.11" — 3.12 এই ব্যাপ্তিতে বৈধ, তাই লাল নয়।"""
     repo = _fixture(tmp_path, poetry="^3.11")
-    result = _run(cwd=repo, script=repo / "scripts" / "ci" / "runtime_version_guard.py")
+    result = _run(cwd=repo, script=repo / "ops" / "ci" / "runtime_version_guard.py")
     assert result.returncode == 0, result.stdout + result.stderr
     assert "minimum" in result.stdout
 
@@ -131,7 +131,7 @@ def test_poetry_minimum_below_canonical_is_a_note_not_a_failure(tmp_path: Path) 
 def test_poetry_minimum_above_canonical_fails(tmp_path: Path) -> None:
     """`python = "^3.13"` হলে CI/ডকার যা চালায় তা constraint-এ অবৈধ — লাল।"""
     repo = _fixture(tmp_path, poetry="^3.13")
-    result = _run(cwd=repo, script=repo / "scripts" / "ci" / "runtime_version_guard.py")
+    result = _run(cwd=repo, script=repo / "ops" / "ci" / "runtime_version_guard.py")
     assert result.returncode == 1
     assert "3.13" in result.stderr
 
@@ -139,7 +139,7 @@ def test_poetry_minimum_above_canonical_fails(tmp_path: Path) -> None:
 def test_mypy_target_must_match_exactly(tmp_path: Path) -> None:
     """mypy-র python_version ভুল হলে 3.12-এর stdlib সিগনেচার ধরা পড়ে না।"""
     repo = _fixture(tmp_path, mypy="3.11")
-    result = _run(cwd=repo, script=repo / "scripts" / "ci" / "runtime_version_guard.py")
+    result = _run(cwd=repo, script=repo / "ops" / "ci" / "runtime_version_guard.py")
     assert result.returncode == 1
     assert "mypy" in result.stderr
 
@@ -148,7 +148,7 @@ def test_zero_pins_fails_closed(tmp_path: Path) -> None:
     repo = _fixture(tmp_path)
     for path in (repo / ".github" / "workflows").glob("*.yml"):
         path.unlink()
-    result = _run(cwd=repo, script=repo / "scripts" / "ci" / "runtime_version_guard.py")
+    result = _run(cwd=repo, script=repo / "ops" / "ci" / "runtime_version_guard.py")
     assert result.returncode == 2, (
         "no pins at all means the globs are wrong, not that everything is fine"
     )
@@ -158,7 +158,7 @@ def test_missing_python_version_file_fails_closed(tmp_path: Path) -> None:
     """C2 (#2076): .python-version না থাকলে CI কোন ভার্সন পাবে না — fail-closed।"""
     repo = _fixture(tmp_path)
     (repo / ".python-version").unlink()
-    result = _run(cwd=repo, script=repo / "scripts" / "ci" / "runtime_version_guard.py")
+    result = _run(cwd=repo, script=repo / "ops" / "ci" / "runtime_version_guard.py")
     assert result.returncode == 2, result.stdout + result.stderr
     assert ".python-version" in result.stderr
 
@@ -167,14 +167,14 @@ def test_stale_python_version_file_is_caught(tmp_path: Path) -> None:
     """Dockerfile 3.12, কিন্তু .python-version 3.11 — গার্ডকে ধরতে হবে।"""
     repo = _fixture(tmp_path)
     (repo / ".python-version").write_text("3.11\n", encoding="utf-8")
-    result = _run(cwd=repo, script=repo / "scripts" / "ci" / "runtime_version_guard.py")
+    result = _run(cwd=repo, script=repo / "ops" / "ci" / "runtime_version_guard.py")
     assert result.returncode == 1, result.stdout + result.stderr
     assert ".python-version" in result.stderr
     assert "3.11 != 3.12" in result.stderr
 
 
 def test_guard_is_wired_into_the_roster() -> None:
-    roster = (REPO_ROOT / "scripts" / "ci" / "run_all_guards.py").read_text(
+    roster = (REPO_ROOT / "ops" / "ci" / "run_all_guards.py").read_text(
         encoding="utf-8"
     )
     assert "runtime_version_guard.py" in roster

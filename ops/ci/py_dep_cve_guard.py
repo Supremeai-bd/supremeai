@@ -9,7 +9,7 @@ Mission (issue #1969, scout radar lane R37):
     (#1913) — and omitted exactly one plane: the Python dependency manifests
     that `pip install -r` consumes at image-build time. `.github/workflows/`
     has zero pip-audit/safety wiring; the in-tree consumers
-    (scripts/ops/security/auto_vulnerability_scanner.py, sentinel_agent.py,
+    (ops/ops/security/auto_vulnerability_scanner.py, sentinel_agent.py,
     dependency_manager_agent.py) are designed-but-never-fed (#1913 pattern).
     This guard closes that plane with the PyPA-blessed primitive: pip-audit
     (Apache-2.0, zero-credential, bare-runner requirements mode — no Docker,
@@ -24,7 +24,7 @@ Behavior contract (the #1796/#1829/#1913 shrink-only ratchet):
        reimplements a resolver (alternative 1 in #1969, rejected).
     1b. Poetry runtime plane (#2101, radar R49): every tracked
        `pyproject.toml` with a `[tool.poetry.dependencies]` main group is
-       ALSO on the surface — that plane is what `scripts/ci/run_tests.sh`
+       ALSO on the surface — that plane is what `ops/ci/run_tests.sh`
        actually executes against (`poetry run ruff/mypy/pytest`), while the
        requirements fragments the guard previously saw are 2-line test
        stubs with zero consumers. Poetry constraints are synthesized to
@@ -47,7 +47,7 @@ Behavior contract (the #1796/#1829/#1913 shrink-only ratchet):
        adds a new id -> drift fires). Duplicate advisory entries within one
        dependency (observed live: the same PYSEC id emitted twice) are
        deduplicated.
-    3. Compares against scripts/ci/py_dep_cve_baseline.json:
+    3. Compares against ops/ci/py_dep_cve_baseline.json:
          - a pair absent from the baseline, or an id inside a baselined
            pair that the baseline does not list, is DRIFT (fail-close);
          - ids at or below the baseline are compliant (fewer ids is an
@@ -90,12 +90,12 @@ vs source-plane boundary (#1735); no secret values involved (advisory ids
 and package coordinates only).
 
 Usage:
-    python scripts/ci/py_dep_cve_guard.py --check            # roster mode
-    python scripts/ci/py_dep_cve_guard.py --files a b        # pre-push mode
-    python scripts/ci/py_dep_cve_guard.py --baseline         # regenerate floor
-    python scripts/ci/py_dep_cve_guard.py --json             # machine report
-    python scripts/ci/py_dep_cve_guard.py --self-test        # hermetic
-    python scripts/ci/py_dep_cve_guard.py --dockerfile-scan  # blindspot report (R43)
+    python ops/ci/py_dep_cve_guard.py --check            # roster mode
+    python ops/ci/py_dep_cve_guard.py --files a b        # pre-push mode
+    python ops/ci/py_dep_cve_guard.py --baseline         # regenerate floor
+    python ops/ci/py_dep_cve_guard.py --json             # machine report
+    python ops/ci/py_dep_cve_guard.py --self-test        # hermetic
+    python ops/ci/py_dep_cve_guard.py --dockerfile-scan  # blindspot report (R43)
 
 Exit codes: 0 = pass / known-floor / honest skip / report-only scan ·
 1 = new drift · 2 = usage error.

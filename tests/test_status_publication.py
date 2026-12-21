@@ -21,14 +21,14 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT / "gateway" / "service"))
+sys.path.insert(0, str(REPO_ROOT / "apps" / "gateway" / "service"))
 
 import status_publication as sp
 
-APP_PATH = REPO_ROOT / "gateway" / "service" / "app.py"
+APP_PATH = REPO_ROOT / "apps" / "gateway" / "service" / "app.py"
 # Auth-verification cluster was extracted to .auth_verification (2026-11-24);
 # the AST pins deliberately follow the gate wherever it lives.
-AUTH_PATH = REPO_ROOT / "gateway" / "service" / "auth_verification.py"
+AUTH_PATH = REPO_ROOT / "apps" / "gateway" / "service" / "auth_verification.py"
 
 
 class _SourceBundle:

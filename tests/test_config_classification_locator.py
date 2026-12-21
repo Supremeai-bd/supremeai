@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
 import config_classification_locator as locator
 
@@ -61,6 +61,6 @@ def test_missing_source_fails_loudly(tmp_path):
 def test_both_config_guards_use_the_shared_locator():
     """A private copy is how the drift started; the clone gate flagged it too."""
     for name in ("validate_config_registry.py", "check_config_contract.py"):
-        text = (REPO_ROOT / "scripts" / "ci" / name).read_text(encoding="utf-8")
+        text = (REPO_ROOT / "ops" / "ci" / name).read_text(encoding="utf-8")
         assert "config_classification_locator" in text, name
         assert 'def _config_dir()' not in text, name

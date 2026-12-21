@@ -35,8 +35,8 @@ Per Federation Charter (§329 consolidation), several historical standalone repo
 | **`supremeai-skills`** | Consolidated into `supremeai-studio` / Studio Marketplace | `skills/**` | Consolidated domain |
 | **`supremeai-agents`** | Consolidated into `supremeai-core` / Agent Loops | `agents/**`, `runner/**` | Consolidated domain |
 | **`supremeai-sdk`** | Consolidated into `sdk/**` + `api-schemas/**` (historic home `studio/packages/shared-services` retired with Studio) | `sdk/**`, `api-schemas/**` | Consolidated contracts |
-| **`supremeai-infrastructure`** | Consolidated into Core Monorepo Infrastructure | `infrastructure/**`, `infra/**` | Internal ops |
-| **`supremeai-mcp-control-plane`** | MCP Control Tower & Policy Plane | `infrastructure/mcp-control-plane/**` | Governed control plane |
+| **`supremeai-infrastructure`** | Consolidated into Core Monorepo Infrastructure | `infra/**`, `infra/**` | Internal ops |
+| **`supremeai-mcp-control-plane`** | MCP Control Tower & Policy Plane | `infra/mcp-control-plane/**` | Governed control plane |
 
 ### 2.3 Licensing & Intellectual Property Policy (SSOT)
 
@@ -65,7 +65,7 @@ Agent Forks/Clones supremeai
 
 ### 3.1 Definitive Federation File & Domain Routing Matrix:
 
-When a PR is merged in `supremeai`, the single unified `pipeline.yml` lands and dispatches it: the `auto-landing` job performs the autonomous squash-merge on full gate success, then on push to `main` the `satellite-dispatch-and-sync` job runs `scripts/ci/federation_satellite_sync.py --detect-changed`, which evaluates the touched file patterns of the landing diff (`git diff HEAD~1..HEAD`) to dispatch code to the appropriate federation repository (the central monorepo is always synced):
+When a PR is merged in `supremeai`, the single unified `pipeline.yml` lands and dispatches it: the `auto-landing` job performs the autonomous squash-merge on full gate success, then on push to `main` the `satellite-dispatch-and-sync` job runs `ops/ci/federation_satellite_sync.py --detect-changed`, which evaluates the touched file patterns of the landing diff (`git diff HEAD~1..HEAD`) to dispatch code to the appropriate federation repository (the central monorepo is always synced):
 
 | Target Repository | Functional Domain | File Path Patterns in `supremeai` | PR Label | Automated Dispatch |
 |---|---|---|---|---|
@@ -78,10 +78,10 @@ When a PR is merged in `supremeai`, the single unified `pipeline.yml` lands and 
 | **`Supremeai-bd/supremeai-agents`** | Stateless Agent Runner & Loops | `agents/**`, `runner/**`, `api-schemas/agent-runner.*` | `repo:agents` | `pipeline.yml` |
 | **`Supremeai-bd/supremeai-browser`** | Anti-Detect Stealth Browser | `browser/**`, `sandbox/**` | `repo:browser` | `pipeline.yml` |
 | **`Supremeai-bd/supremeai-sdk`** | Schema Contracts & Client SDK | `sdk/**`, `examples/sdk-*`, `api-schemas/telemetry-log.*` | `repo:sdk` | `pipeline.yml` |
-| **`Supremeai-bd/supremeai-mcp-control-plane`** | MCP Control Tower & Policy | `infrastructure/mcp-control-plane/**`, `api-schemas/heartbeat.*` | `repo:mcp` | `pipeline.yml` |
+| **`Supremeai-bd/supremeai-mcp-control-plane`** | MCP Control Tower & Policy | `infra/mcp-control-plane/**`, `api-schemas/heartbeat.*` | `repo:mcp` | `pipeline.yml` |
 | **`Supremeai-bd/supremeai-infrastructure`** | Cloud Ops, Docker & Terraform | `deployments/**`, `infra/**` | `repo:infra` | `pipeline.yml` |
 | **`Supremeai-bd/supremeai`** | Append-Only Worklogs & Memory | `docs/archive/**`, `docs/ledger/**` | `repo:archive` | `pipeline.yml` |
-| **`Supremeai-bd/supremeai`** | Central Monorepo Anchor | `scripts/agents/**`, `docs/**`, `patches/**`, `AGENTS.md` | `repo:monorepo` | `pipeline.yml` (Always synced) |
+| **`Supremeai-bd/supremeai`** | Central Monorepo Anchor | `ops/agents/**`, `docs/**`, `patches/**`, `AGENTS.md` | `repo:monorepo` | `pipeline.yml` (Always synced) |
 
 ---
 
@@ -177,7 +177,7 @@ Because landed public work is **automatically bridged** into `Supremeai-bd/supre
 - **Zero-Workload Decoupled Umbrella:** `Supremeai-bd/supremeai` executes zero active CI workloads, zero nightly cron jobs, and zero deploy scripts. Each satellite operates completely independently, and any cross-federation telemetry is managed from `supremeai`. `supremeai` serves purely as an aggregated passive mirror.
 
 
-Reusable building blocks (cross-federation SSOT): `scripts/ci/boundary_sanitization_guard.py` (stdlib-only, identical on both sides) and `.github/actions/` composite actions (`setup-node-tower`, `gitleaks-scan`). Full doctrine: `AGENTS.md` §2.3.
+Reusable building blocks (cross-federation SSOT): `ops/ci/boundary_sanitization_guard.py` (stdlib-only, identical on both sides) and `.github/actions/` composite actions (`setup-node-tower`, `gitleaks-scan`). Full doctrine: `AGENTS.md` §2.3.
 
 ---
 

@@ -88,11 +88,11 @@ Regressions: `gateway/tests/test_admin_vault_cache.py`.
 
 ## 4. Landing decision: advisor wired, downgrade-only
 
-`scripts/ci/ai_pr_evaluator.py` (Value/Safety engine, 1 350 lines) was never
+`ops/ci/ai_pr_evaluator.py` (Value/Safety engine, 1 350 lines) was never
 consulted by the pipeline. Wiring it as an equal would let a heuristic widen
 its own blast radius into an auto-merge.
 
-`scripts/ci/landing_decision_compose.py` defines the only permitted rule —
+`ops/ci/landing_decision_compose.py` defines the only permitted rule —
 the trusted-base `tiny_brain_pr_guard.py` decides; the advisor may turn
 `AUTO_MERGE` into `OWNER_REVIEW`, never the reverse, and any advisor failure
 (crash, timeout, unparsable output, `PENDING`) is a no-op. Wired into
@@ -117,14 +117,14 @@ decision runs from the trusted base commit" and "the gate cannot merge".
 
 ## 6. Guards — make the classes un-reintroducible
 
-- `scripts/ci/ghost_host_guard.py` generalized from one retired host to a
+- `ops/ci/ghost_host_guard.py` generalized from one retired host to a
   **list** of retired hosts (`ghost host`, `suspended Tower host`), each with
   its own banner marker, evidence-lane allowance, and zero-tolerance rule for
   executable/config surfaces. Its self-test now proves 13 scenarios, including
   "one target's banner cannot whitewash another target".
   *It was already red on `main`*: `core/tests/core/test_allowed_hosts_policy.py`
   asserted the ghost host as its fixture — fixed to the live host.
-- `scripts/ci/tiny_brain_pr_guard.py`: provider core is now owner-review
+- `ops/ci/tiny_brain_pr_guard.py`: provider core is now owner-review
   surface — `gateway/provider_chain.py`, `gateway/circuit_breaker.py`,
   `gateway/routing_policy.json`, `gateway/config.py`, `gateway/main.py`,
   `gateway/service/providers/{adapters,pool}.py`.
@@ -146,7 +146,7 @@ decision runs from the trusted base commit" and "the gate cannot merge".
   what exhausted the free-tier quota. Switching Render to the published image
   is a one-line blueprint change plus a registry credential (manual, §8).
 - `.github/workflows/container-security.yml` (new): the Trivy contract that
-  `scripts/ci/security_gate.py` had documented for itself but nothing executed,
+  `ops/ci/security_gate.py` had documented for itself but nothing executed,
   now running against the lockfiles. Both scans are report-only stage 1
   (`exit-code: 0`) so the first run is a baseline; promoting them to blocking is
   a one-line change once the baseline is clean.

@@ -10,7 +10,7 @@ from ops.ci import plan_render_deploys as planner
 # বাংলা মন্তব্য (#1502): শুধু native MCP repo-root runtime assets নেয়;
 # Docker core/scraper/worker images-এর context-এর বাইরে bootstrap কপি হয় না।
 _RUNTIME_SERVICES = {"mcp"}
-_BOOTSTRAP = "scripts/runtime/infisical_bootstrap.py"
+_BOOTSTRAP = "ops/runtime/infisical_bootstrap.py"
 
 
 @pytest.mark.parametrize(
@@ -18,10 +18,10 @@ _BOOTSTRAP = "scripts/runtime/infisical_bootstrap.py"
     [
         (_BOOTSTRAP, True, _RUNTIME_SERVICES | {"api"}, []),
         (_BOOTSTRAP, False, _RUNTIME_SERVICES, ["api:RENDER_API_SERVICE_ID"]),
-        ("scripts/runtime/other.py", True, set(), []),
-        ("gateway/service/app.py", True, {"api"}, []),
+        ("ops/runtime/other.py", True, set(), []),
+        ("apps/gateway/service/app.py", True, {"api"}, []),
         ("docs/INDEX.md", True, set(), []),
-        ("scripts/lib/render_client.py", True, set(), []),
+        ("ops/lib/render_client.py", True, set(), []),
     ],
     ids=["copied-bootstrap", "missing-api-id", "other-runtime-file", "gateway-only", "docs-only", "ci-client-only"],
 )
@@ -58,7 +58,7 @@ def test_mcp_cutover_uses_the_same_target_and_only_paykari_key(monkeypatch, tmp_
     monkeypatch.setenv("RENDER_MCP_SERVICE_ID", "srv-replacement")
     monkeypatch.setenv("RENDER_MCP_SVC_ID", "srv-retired")
     monkeypatch.setenv("RENDER_MCP_URL", "https://stale.onrender.com")
-    monkeypatch.setattr(planner, "changed_files", lambda *_: ["infrastructure/mcp-control-plane/src/index.ts"])
+    monkeypatch.setattr(planner, "changed_files", lambda *_: ["infra/mcp-control-plane/src/index.ts"])
     out = tmp_path / "matrix"
     args = ["plan_render_deploys.py", "--targets", "mcp", "--output", str(out)]
     if force:
@@ -84,7 +84,7 @@ def test_mcp_rollback_does_not_fall_back_to_the_old_id(monkeypatch, capsys):
 def test_production_push_does_not_deploy_ci_runner(monkeypatch, tmp_path):
     out = tmp_path / "matrix"
     monkeypatch.setenv("RENDER_CI_RUNNER_SERVICE_ID", "srv-inactive")
-    monkeypatch.setattr(planner, "changed_files", lambda *_: ["scripts/ci/render_trigger_deploy.py"])
+    monkeypatch.setattr(planner, "changed_files", lambda *_: ["ops/ci/render_trigger_deploy.py"])
     monkeypatch.setattr(sys, "argv", ["plan_render_deploys.py", "--output", str(out)])
     assert planner.main() == 0
     assert "matrix={\"include\":[]}" in out.read_text()
@@ -100,7 +100,7 @@ def test_cutover_must_not_reuse_inactive_auxiliary_runner(monkeypatch, capsys):
 
 
 @pytest.mark.parametrize("service,context", [
-    ("core", "core"), ("worker", "core"), ("brain", "core/services/brain"),
+    ("core", "apps/core"), ("worker", "apps/core"), ("brain", "apps/core/services/brain"),
 ])
 def test_docker_services_watch_only_their_build_context(service, context):
     # বাংলা মন্তব্য (#1502): sibling image বদলালেই অকারণে rebuild নয়।
@@ -112,43 +112,43 @@ def test_docker_services_watch_only_their_build_context(service, context):
 def test_scraper_watches_only_files_its_dockerfile_copies():
     # বাংলা মন্তব্য (#1502 part 3): browser/Dockerfile = requirements.txt + top-level *.py।
     spec = planner.render_services()["scraper"]
-    assert spec["docker_context"] == "browser"
-    assert spec["watch_paths"] == ["browser/Dockerfile", "browser/requirements.txt", "browser/*.py", "render.yaml"]
-    assert spec["exclude_paths"] == ["browser/*/**"]
-    dockerfile = (planner.REGISTRY.parents[1] / "browser/Dockerfile").read_text()
+    assert spec["docker_context"] == "apps/browser"
+    assert spec["watch_paths"] == ["apps/browser/Dockerfile", "apps/browser/requirements.txt", "apps/browser/*.py", "render.yaml"]
+    assert spec["exclude_paths"] == ["apps/browser/*/**"]
+    dockerfile = (planner.REGISTRY.parents[1] / "apps/browser/Dockerfile").read_text()
     copies = [line.split()[-2] for line in dockerfile.splitlines() if line.startswith("COPY")]
     assert copies == ["requirements.txt", "*.py"]
 
 
 @pytest.mark.parametrize("path,expected", [
     # বাংলা মন্তব্য (#1502 part 3): image-এ না যাওয়া/runtime-এ না চলা test → rebuild নয়।
-    ("gateway/tests/test_app.py", set()),
-    ("core/tests/test_main.py", set()),
-    ("core/tests/fixtures/sample.json", set()),
-    ("browser/tests/test_main.py", set()),
-    ("browser/ghost_tower/launch_manual_login.py", set()),
-    ("browser/pyproject.toml", set()),
-    ("browser/LICENSE", set()),
+    ("apps/gateway/tests/test_app.py", set()),
+    ("apps/core/tests/test_main.py", set()),
+    ("apps/core/tests/fixtures/sample.json", set()),
+    ("apps/browser/tests/test_main.py", set()),
+    ("apps/browser/ghost_tower/launch_manual_login.py", set()),
+    ("apps/browser/pyproject.toml", set()),
+    ("apps/browser/LICENSE", set()),
     # বাস্তব build input এখনো ঠিক image বাছে।
-    ("browser/server.py", {"scraper"}),
-    ("browser/requirements.txt", {"scraper"}),
-    ("browser/Dockerfile", {"scraper"}),
-    ("gateway/service/admin_auth.py", {"api"}),
+    ("apps/browser/server.py", {"scraper"}),
+    ("apps/browser/requirements.txt", {"scraper"}),
+    ("apps/browser/Dockerfile", {"scraper"}),
+    ("apps/gateway/service/admin_auth.py", {"api"}),
     # Dead API watch globs and uncopied files must not spend a build.
     ("config/routing_policy_v2.yaml", set()),
-    ("scripts/lib/utility.py", set()),
+    ("ops/lib/utility.py", set()),
     # Native MCP runtime uses the control-plane tree and bootstrap, not these.
     ("backend/mcp_adapters/transport.py", set()),
-    ("core/mcp_adapters/transport.py", {"core", "worker"}),
+    ("apps/core/mcp_adapters/transport.py", {"core", "worker"}),
     ("mcp.json", set()),
-    ("scripts/runtime/other.py", set()),
-    ("infrastructure/mcp-control-plane/test_registry.ts", set()),
-    ("infrastructure/mcp-control-plane/test/test_semantic_router.ts", set()),
-    ("infrastructure/mcp-control-plane/docs/FEDERATION.md", set()),
-    ("infrastructure/mcp-control-plane/README.md", set()),
-    ("infrastructure/mcp-control-plane/src/index.ts", {"mcp"}),
-    ("core/test_helpers.py", {"core", "worker"}),
-    ("core/services/brain/tests_note.py", {"core", "worker", "brain"}),
+    ("ops/runtime/other.py", set()),
+    ("infra/mcp-control-plane/test_registry.ts", set()),
+    ("infra/mcp-control-plane/test/test_semantic_router.ts", set()),
+    ("infra/mcp-control-plane/docs/FEDERATION.md", set()),
+    ("infra/mcp-control-plane/README.md", set()),
+    ("infra/mcp-control-plane/src/index.ts", {"mcp"}),
+    ("apps/core/test_helpers.py", {"core", "worker"}),
+    ("apps/core/services/brain/tests_note.py", {"core", "worker", "brain"}),
 ])
 def test_dockerignored_or_unused_test_paths_do_not_rebuild(monkeypatch, tmp_path, path, expected):
     for service, spec in planner.render_services().items():
@@ -164,23 +164,23 @@ def test_dockerignored_or_unused_test_paths_do_not_rebuild(monkeypatch, tmp_path
 def test_api_test_exclusion_is_backed_by_root_dockerignore():
     root = planner.REGISTRY.parents[1]
     ignored = {line.strip() for line in (root / ".dockerignore").read_text().splitlines()}
-    assert "gateway/tests/" in ignored
-    assert "gateway/tests/**" in planner.render_services()["api"]["exclude_paths"]
+    assert "apps/gateway/tests/" in ignored
+    assert "apps/gateway/tests/**" in planner.render_services()["api"]["exclude_paths"]
 
 
 def test_core_tests_are_not_executed_by_the_image():
     # বাংলা: core/.dockerignore tests রাখে, কিন্তু Dockerfile-এ কোনো test step নেই।
-    dockerfile = (planner.REGISTRY.parents[1] / "core/Dockerfile").read_text()
+    dockerfile = (planner.REGISTRY.parents[1] / "apps/core/Dockerfile").read_text()
     assert "pytest" not in dockerfile and "tests/" not in dockerfile
     for name in ("core", "worker"):
-        assert planner.render_services()[name]["exclude_paths"] == ["core/tests/**"]
+        assert planner.render_services()[name]["exclude_paths"] == ["apps/core/tests/**"]
 
 
 @pytest.mark.parametrize("pattern", ["core/**", "../worker/**", "/browser/**", "browser-other/**", "**"])
 def test_context_guard_rejects_unrelated_or_escaping_watch_pattern(pattern):
     with pytest.raises(ValueError, match="watch_paths"):
         planner.validate_build_contexts({"scraper": {
-            "dockerfile": "browser/Dockerfile", "docker_context": "browser", "watch_paths": [pattern],
+            "dockerfile": "apps/browser/Dockerfile", "docker_context": "browser", "watch_paths": [pattern],
         }})
 
 
@@ -202,7 +202,7 @@ def test_finops_watch_path_topology_is_aligned():
 
     root = planner.REGISTRY.parents[1]
     registry = yaml.safe_load(planner.REGISTRY.read_text(encoding="utf-8"))["services"]
-    topology = yaml.safe_load((root / "core/config/service_topology.yaml").read_text(encoding="utf-8"))["services"]
+    topology = yaml.safe_load((root / "apps/core/config/service_topology.yaml").read_text(encoding="utf-8"))["services"]
     for service in ("api", "mcp"):
         assert topology[service]["watch_paths"] == registry[service]["watch_paths"]
         assert topology[service].get("exclude_paths", []) == registry[service].get("exclude_paths", [])
@@ -212,13 +212,13 @@ def test_native_mcp_and_suspended_runner_are_not_misclassified_as_docker():
     # বাংলা: node build/start rootDir-এর বাইরেও runtime assets নেয়; শুধু ব্যবহৃত bootstrap-টি দেখা হবে।
     specs = planner.render_services()
     planner.validate_build_contexts({n: specs[n] for n in ("mcp",)})
-    assert "scripts/runtime/infisical_bootstrap.py" in specs["mcp"]["watch_paths"]
-    assert "scripts/runtime/**" not in specs["mcp"]["watch_paths"]
+    assert "ops/runtime/infisical_bootstrap.py" in specs["mcp"]["watch_paths"]
+    assert "ops/runtime/**" not in specs["mcp"]["watch_paths"]
     assert specs["mcp"]["exclude_paths"] == [
-        "infrastructure/mcp-control-plane/test_*.ts",
-        "infrastructure/mcp-control-plane/test/**",
-        "infrastructure/mcp-control-plane/*.md",
-        "infrastructure/mcp-control-plane/**/*.md",
+        "infra/mcp-control-plane/test_*.ts",
+        "infra/mcp-control-plane/test/**",
+        "infra/mcp-control-plane/*.md",
+        "infra/mcp-control-plane/**/*.md",
     ]
 
 
@@ -232,12 +232,12 @@ def test_registry_loading_enforces_context_guard(monkeypatch):
 
 
 @pytest.mark.parametrize("path,expected", [
-    ("core/main.py", {"core", "worker"}),
-    ("core/services/brain/main.py", {"core", "worker", "brain"}),
-    ("core/services/worker/main.py", {"core", "worker"}),
-    ("browser/main.py", {"scraper"}),
-    ("gateway/service/app.py", {"api"}),
-    ("core/requirements.lock", {"core", "worker"}),
+    ("apps/core/main.py", {"core", "worker"}),
+    ("apps/core/services/brain/main.py", {"core", "worker", "brain"}),
+    ("apps/core/services/worker/main.py", {"core", "worker"}),
+    ("apps/browser/main.py", {"scraper"}),
+    ("apps/gateway/service/app.py", {"api"}),
+    ("apps/core/requirements.lock", {"core", "worker"}),
     ("pyproject.toml", set()),
     ("docs/README.md", set()),
     # Registry edits intentionally widen verification once to every production Render role.
@@ -279,8 +279,8 @@ def test_native_runtime_exception_is_backed_by_blueprint():
 def test_worker_tracks_live_core_image_instead_of_orphan_worker_dockerfile():
     # বাংলা: read-only live Render config-এ worker rootDir=core + Dockerfile।
     spec = planner.render_services()["worker"]
-    assert spec["dockerfile"] == "core/Dockerfile"
-    assert spec["docker_context"] == "core"
+    assert spec["dockerfile"] == "apps/core/Dockerfile"
+    assert spec["docker_context"] == "apps/core"
     assert spec["entrypoint"] == "uvicorn worker:app --host 0.0.0.0 --port 8080"
 
 
@@ -291,7 +291,7 @@ def test_edge_gateway_build_uses_a_complete_locked_install():
     import yaml
 
     root = planner.REGISTRY.parents[1]
-    edge = root / "infrastructure/edge-gateway"
+    edge = root / "infra/edge-gateway"
     lock_path = edge / "package-lock.json"
     assert lock_path.is_file(), "edge install needs a committed lockfile"
     assert subprocess.run(
@@ -311,7 +311,7 @@ def test_edge_gateway_build_uses_a_complete_locked_install():
     workflow = yaml.safe_load((root / ".github/workflows/ci-pr.yml").read_text())
     steps = workflow["jobs"]["edge-gateway"]["steps"]
     setup = next(step for step in steps if step.get("uses", "").startswith("actions/setup-node@"))
-    assert setup["with"]["cache-dependency-path"] == "infrastructure/edge-gateway/package-lock.json"
+    assert setup["with"]["cache-dependency-path"] == "infra/edge-gateway/package-lock.json"
     commands = next(step["run"] for step in steps if "npm test" in step.get("run", ""))
     lines = [line.strip() for line in commands.splitlines()]
     assert "npm ci --no-audit --no-fund" in lines
@@ -321,7 +321,7 @@ def test_edge_gateway_build_uses_a_complete_locked_install():
 
 def test_brain_image_installs_its_runtime_manifest():
     # বাংলা মন্তব্য (#1605): পুরনো image-এর direct pins অক্ষত; transitive lock দাবি নয়।
-    brain = planner.REGISTRY.parents[1] / "core/services/brain"
+    brain = planner.REGISTRY.parents[1] / "apps/core/services/brain"
     manifest = [
         line.strip() for line in (brain / "requirements.txt").read_text().splitlines()
         if line.strip() and not line.lstrip().startswith("#")

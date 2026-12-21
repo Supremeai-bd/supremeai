@@ -138,7 +138,7 @@ def test_dead_heroku_endpoint_is_gone():
 def _load_run_scout():
     import importlib.util
 
-    spec = importlib.util.spec_from_file_location("run_scout_cli", ROOT / "scripts/scout/run_scout.py")
+    spec = importlib.util.spec_from_file_location("run_scout_cli", ROOT / "ops/scout/run_scout.py")
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
@@ -219,7 +219,7 @@ def test_capacity_probe_is_live_strict_and_spends_no_tokens():
     assert "zero_cost_capacity_probe.py --live --json --strict" in runs
     assert "infisical_bootstrap.py" in runs
     # বাংলা: probe শুধু models endpoint GET করে — completion URL কখনো নয়।
-    probe = (ROOT / "scripts/ops/zero_cost_capacity_probe.py").read_text(encoding="utf-8")
+    probe = (ROOT / "ops/ops/zero_cost_capacity_probe.py").read_text(encoding="utf-8")
     assert "chat/completions" not in probe and ":generateContent" not in probe
 
 
@@ -236,12 +236,12 @@ def test_scout_job_is_real_fetch_and_report_only():
 
 
 def test_eval_transform_self_tests_are_in_guard_roster_and_watched():
-    sys.path.insert(0, str(ROOT / "scripts/ci"))
+    sys.path.insert(0, str(ROOT / "ops/ci"))
     import run_all_guards
     import run_guards
 
     roster = [tuple(cmd) for cmd in run_all_guards.GUARDS]
-    for script in ("scripts/eval/cost_per_task.py", "scripts/eval/feedback_to_eval.py"):
+    for script in ("ops/eval/cost_per_task.py", "ops/eval/feedback_to_eval.py"):
         assert ("python", script, "--self-test") in roster
         assert run_all_guards.is_fast(["python", script, "--self-test"])
         assert run_guards.WATCH_PATHS[Path(script).name] == (script,)

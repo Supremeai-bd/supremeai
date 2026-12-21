@@ -104,9 +104,9 @@ class ClaimParsingTests(unittest.TestCase):
         self.assertEqual(len(declared), 2)
 
     def test_inline_comma_format(self):
-        comment = "Claiming. Touching files: scripts/ci/verify.py, docs/plan.md"
+        comment = "Claiming. Touching files: ops/ci/verify.py, docs/plan.md"
         declared = parse_declared_files([comment])
-        self.assertEqual(declared, {"scripts/ci/verify.py", "docs/plan.md"})
+        self.assertEqual(declared, {"ops/ci/verify.py", "docs/plan.md"})
 
     def test_non_claim_comments_ignored(self):
         declared = parse_declared_files(["random comment", "lgtm"])
@@ -174,21 +174,21 @@ class UndeclaredFileTests(unittest.TestCase):
         self.assertEqual(undeclared, ["outside.py"])
 
     def test_auto_generated_script_index_allowlisted(self):
-        # বাংলা মন্তব্য (#2842): scripts/_INDEX.md হেডারেই ঘোষিত AUTO-GENERATED
-        # artifact (scripts/generate_script_index.py)। নতুন script যোগ/রিনেম
+        # বাংলা মন্তব্য (#2842): ops/_INDEX.md হেডারেই ঘোষিত AUTO-GENERATED
+        # artifact (ops/generate_script_index.py)। নতুন script যোগ/রিনেম
         # করা যেকোনো PR-এ এটি অনিবার্যভাবে regenerate হয় — ঘোষণা-বিহীন হলেও
         # কখনো undeclared গণ্য হওয়া যাবে না (লাইভ প্রমাণ: PR #2839 false-BLOCK)।
-        changed = ["scripts/ci/new_gadget.py", "scripts/_INDEX.md"]
-        undeclared = find_undeclared_files(changed, {"scripts/ci/new_gadget.py"},
+        changed = ["ops/ci/new_gadget.py", "ops/_INDEX.md"]
+        undeclared = find_undeclared_files(changed, {"ops/ci/new_gadget.py"},
                                            DEFAULT_SCOPE_POLICY["allowlist"])
         self.assertEqual(undeclared, [])
 
     def test_script_index_not_sweeping_siblings(self):
-        # allowlist এন্ট্রি literal — scripts/_INDEX.md এর প্রতিবেশী ফাইল
+        # allowlist এন্ট্রি literal — ops/_INDEX.md এর প্রতিবেশী ফাইল
         # রক্ষা পাবে না (গেটের অন্যথা-ধরার ক্ষমতা অটুট থাকবে)।
-        changed = ["scripts/_INDEX.md", "scripts/generate_script_index.py"]
+        changed = ["ops/_INDEX.md", "ops/generate_script_index.py"]
         undeclared = find_undeclared_files(changed, set(), DEFAULT_SCOPE_POLICY["allowlist"])
-        self.assertEqual(undeclared, ["scripts/generate_script_index.py"])
+        self.assertEqual(undeclared, ["ops/generate_script_index.py"])
 
     def test_rules_yml_scope_allowlist_in_sync(self):
         # বাংলা (#2842): DEFAULT_SCOPE_POLICY কেবল PyYAML-অনুপস্থিত fallback —
@@ -201,8 +201,8 @@ class UndeclaredFileTests(unittest.TestCase):
         rules = yaml.safe_load(RULES_PATH.read_text(encoding="utf-8")) or {}
         live = set((rules.get("scope_policy") or {}).get("allowlist") or [])
         fallback = set(DEFAULT_SCOPE_POLICY["allowlist"])
-        self.assertTrue("scripts/_INDEX.md" in live, "rules.yml allowlist missing scripts/_INDEX.md")
-        self.assertTrue("scripts/_INDEX.md" in fallback, "DEFAULT_SCOPE_POLICY missing scripts/_INDEX.md")
+        self.assertTrue("ops/_INDEX.md" in live, "rules.yml allowlist missing ops/_INDEX.md")
+        self.assertTrue("ops/_INDEX.md" in fallback, "DEFAULT_SCOPE_POLICY missing ops/_INDEX.md")
         self.assertTrue(fallback <= live,
                         f"fallback allowlist drifted from rules.yml: {fallback - live}")
 
@@ -412,7 +412,7 @@ class ClaimAgentExtractionTests(unittest.TestCase):
                 "- **Agent:** `supremeai-coder-1-bot`\n"
                 "- **Issue:** #2630\n"
                 "- **Branch:** `coder-1-2630-safe-auto-merge`\n"
-                "- **Touching files:** scripts/ci/x.py"
+                "- **Touching files:** ops/ci/x.py"
             )
         }]
         self.assertEqual(extract_claim_agents(comments), {"supremeai-coder-1-bot"})

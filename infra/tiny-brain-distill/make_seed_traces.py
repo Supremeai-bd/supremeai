@@ -16,7 +16,7 @@ contract-freeze; boundary README-তে)।
 Golden gate embedded: কোনো case fail করলে seed লেখা হয় না (exit 1)।
 প্রতিটি training step golden suite দিয়ে pass করতে হবে (ladder শর্ত)।
 
-CLI: ``python infrastructure/tiny-brain-distill/make_seed_traces.py``
+CLI: ``python infra/tiny-brain-distill/make_seed_traces.py``
 """
 
 from __future__ import annotations

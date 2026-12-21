@@ -56,9 +56,9 @@ Zero credentials, read-only GET, stdlib-only, no production mutation.
 
 from __future__ import annotations
 
-from repo_paths import svc as _svc  # noqa: E402  (sibling module; scripts/ci is sys.path[0] on direct run)
+from repo_paths import svc as _svc  # noqa: E402  (sibling module; ops/ci is sys.path[0] on direct run)
 
-from repo_paths import svc as _svc  # noqa: E402  (sibling module; direct run puts scripts/ci on sys.path)
+from repo_paths import svc as _svc  # noqa: E402  (sibling module; direct run puts ops/ci on sys.path)
 
 import argparse
 import json

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/eval/feedback_to_eval.py — Convert user feedback into sanitized candidate eval cases (#1363, AIQ-107).
+"""ops/eval/feedback_to_eval.py — Convert user feedback into sanitized candidate eval cases (#1363, AIQ-107).
 
 CONTRACT:
   - Durable learning_events (feedback=thumbs_down/correction) produce metadata

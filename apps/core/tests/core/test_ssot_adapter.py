@@ -36,7 +36,7 @@ class TestOwnerDerivation:
         assert resolve_owner_id("  ") == tenant_owner_id("tenant_default")
 
     def test_sidecar_formula_stable(self):
-        # Same formula as infrastructure/.../mcp_server.py::_tenant_owner_id
+        # Same formula as infra/.../mcp_server.py::_tenant_owner_id
         t = "tenant_default"
         expected = str(uuid.uuid5(uuid.NAMESPACE_DNS, f"supremeai.memory.owner:{t}"))
         assert tenant_owner_id(t) == expected

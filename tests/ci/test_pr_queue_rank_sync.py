@@ -576,7 +576,7 @@ def test_drain_follower_prs_skips_rank1_protected_and_merges_clean_verified_foll
         ("supremeai", 1209): ({"x.py"}, "CONFLICTING", False),
         ("supremeai", 1220): ({".github/workflows/unified-pipeline.yml"}, "MERGEABLE", False),
         ("supremeai", 1223): ({"core/services/scraper/web_scraper.py"}, "MERGEABLE", False),
-        ("supremeai", 1225): ({"scripts/agents/task_contract_schema.py"}, "MERGEABLE", False),
+        ("supremeai", 1225): ({"ops/agents/task_contract_schema.py"}, "MERGEABLE", False),
     }
     monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: meta[(repo, pr)])
     views = {
@@ -601,7 +601,7 @@ def test_drain_follower_prs_skips_rank1_protected_and_merges_clean_verified_foll
             "isDraft": False,
             "mergeable": "MERGEABLE",
             "mergeStateStatus": "BEHIND",
-            "files": [{"path": "scripts/agents/task_contract_schema.py"}],
+            "files": [{"path": "ops/agents/task_contract_schema.py"}],
             "statusCheckRollup": [{"name": "PR Verification", "status": "COMPLETED", "conclusion": "SUCCESS"}],
         },
     }

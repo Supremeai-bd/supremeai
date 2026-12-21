@@ -18,8 +18,8 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-DRILL = REPO_ROOT / "scripts" / "backup" / "drill_preflight.py"
-REHEARSAL = REPO_ROOT / "scripts" / "deploy" / "rollback_rehearsal_preflight.py"
+DRILL = REPO_ROOT / "ops" / "backup" / "drill_preflight.py"
+REHEARSAL = REPO_ROOT / "ops" / "deploy" / "rollback_rehearsal_preflight.py"
 
 
 def _load(path: Path, name: str):
@@ -83,10 +83,10 @@ def test_phantom_targets_are_gone(path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "script", ["scripts/backup/drill_preflight.py", "scripts/deploy/rollback_rehearsal_preflight.py"]
+    "script", ["ops/backup/drill_preflight.py", "ops/deploy/rollback_rehearsal_preflight.py"]
 )
 def test_wired_into_the_fast_guard_roster(script: str) -> None:
-    roster = _load(REPO_ROOT / "scripts" / "ci" / "run_all_guards.py", "_run_all_guards_under_test")
+    roster = _load(REPO_ROOT / "ops" / "ci" / "run_all_guards.py", "_run_all_guards_under_test")
     entry = ["python", script, "--check"]
     assert entry in roster.GUARDS
     assert roster.is_fast(entry)

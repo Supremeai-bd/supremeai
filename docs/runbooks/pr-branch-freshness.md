@@ -4,7 +4,7 @@ Both supported pre-push hook implementations run a warning-only comparison of th
 
 ## Opt in
 
-The repository has two legacy opt-in hook installers: `python scripts/ops/activate_githooks.py --activate` enables `.githooks/pre-push`, while `python scripts/setup_git_hooks.py` installs `scripts/pre_push_shared.sh` in `.git/hooks`. Both shipped pre-push hooks now invoke the same checker and preserve the four-column ref input. Prefer the `.githooks/` activation command for the shared guard roster; do not install both into competing `core.hooksPath` values. Hooks remain opt-in.
+The repository has two legacy opt-in hook installers: `python ops/ops/activate_githooks.py --activate` enables `.githooks/pre-push`, while `python ops/setup_git_hooks.py` installs `ops/pre_push_shared.sh` in `.git/hooks`. Both shipped pre-push hooks now invoke the same checker and preserve the four-column ref input. Prefer the `.githooks/` activation command for the shared guard roster; do not install both into competing `core.hooksPath` values. Hooks remain opt-in.
 
 Choose the trusted base remote explicitly for this clone/worktree:
 

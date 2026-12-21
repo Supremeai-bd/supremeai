@@ -11,8 +11,8 @@ Sure-hit তালিকা (প্রতিটি ইচ্ছাকৃত ব�
   * ডাবল-ইউনেস্কেপ `decodeURIComponent(decodeURIComponent(`
 
 ব্যবহার:
-    python scripts/ci/security_pattern_prepass.py --files a.ts b.js
-    python scripts/ci/security_pattern_prepass.py --self-test
+    python ops/ci/security_pattern_prepass.py --files a.ts b.js
+    python ops/ci/security_pattern_prepass.py --self-test
 """
 from __future__ import annotations
 

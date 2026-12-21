@@ -4,7 +4,7 @@
 বাংলা মন্তব্য: শুধু stdlib। টোকেন (SUPREMEAI_API_TOKEN) infisical_bootstrap থেকে আসে।
 সবসময় exit 0 — অ্যালার্ট পাঠাতে না পারলে মূল job-এর ফলাফল বদলায় না।
 
-    python scripts/runtime/infisical_bootstrap.py python scripts/ops/send_alert.py \
+    python ops/runtime/infisical_bootstrap.py python ops/ops/send_alert.py \
         --severity critical --source db-backup --title "Nightly DB backup failed" \
         --body "$RUN_URL" --dedupe db-backup-failed
 """

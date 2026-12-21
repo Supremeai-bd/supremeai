@@ -11,22 +11,22 @@ MCP Tower-এর লাইভ fleet-state টুলসকে ডাটাবে�
 
 Usage:
     # Tower → DB sync (state pull):
-    python scripts/operations/tower_db_bridge.py sync --sqlite data/operational_truth.db
+    python ops/operations/tower_db_bridge.py sync --sqlite data/operational_truth.db
 
     # Dry-run (tower থেকে পড়ে, DB-তে লেখে না):
-    python scripts/operations/tower_db_bridge.py sync --dry-run
+    python ops/operations/tower_db_bridge.py sync --dry-run
 
     # #48 Verified Slot Architecture — slot state pull → client_slots:
-    python scripts/operations/tower_db_bridge.py sync-slots --sqlite data/operational_truth.db
+    python ops/operations/tower_db_bridge.py sync-slots --sqlite data/operational_truth.db
 
     # Heartbeat mirror — tower-এ ping + DB-তে truth একসাথে:
-    python scripts/operations/tower_db_bridge.py mirror-heartbeat \
+    python ops/operations/tower_db_bridge.py mirror-heartbeat \
         --slot agent-3 --name z.ai-1 --issue 2377 \
         --branch agent-arch-foundation/issue-2377-database-operational-truth \
         --sqlite data/operational_truth.db
 
 Tower URL resolution: MCP_TOWER_URL env var → mcp.json (fail-closed,
-scripts/agents/mcp_tower_client.py-র একই চুক্তি)।
+ops/agents/mcp_tower_client.py-র একই চুক্তি)।
 """
 
 from __future__ import annotations
@@ -84,7 +84,7 @@ def _resolve_tower_url() -> str:
     if not url:
         raise SystemExit(
             "Tower URL পাওয়া যায়নি — MCP_TOWER_URL env var সেট করুন "
-            "(fail-closed, scripts/agents/mcp_tower_client.py চুক্তি)"
+            "(fail-closed, ops/agents/mcp_tower_client.py চুক্তি)"
         )
     # Share the helper rather than re-deriving the rule: the private copy here
     # only stripped /sse, so an MCP_TOWER_URL ending in /mcp (the documented

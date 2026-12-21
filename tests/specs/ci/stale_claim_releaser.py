@@ -27,7 +27,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 # #57 thresholds: the 30-minute lease and the 5-minute fresh-claim floor. They
-# came from scripts/agents/claim_thresholds.py, which #1911 retired (this
+# came from ops/agents/claim_thresholds.py, which #1911 retired (this
 # reference spec was its only importer), so the two values now live here.
 # Moved to tests/specs/ci/ in dead-code batch 12 (#892).
 ORPHAN_RELEASE_MINUTES = 30

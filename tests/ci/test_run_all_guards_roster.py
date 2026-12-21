@@ -2,7 +2,7 @@
 
 Why this file exists
 --------------------
-`scripts/ci/run_all_guards.py` documents its purpose as "the same list CI runs in
+`ops/ci/run_all_guards.py` documents its purpose as "the same list CI runs in
 Tier 1/2". On 2026-11-20 that was false: ``grep -rn run_all_guards .github/``
 returned zero hits. Fifty-six guards were written, reviewed, listed — and never
 run. Every one of them passed locally and gated nothing.
@@ -28,7 +28,7 @@ import pytest
 from nightly_ops_support import nightly_text  # noqa: E402 — split nightly workflow loader
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-ROSTER = REPO_ROOT / "scripts/ci/run_all_guards.py"
+ROSTER = REPO_ROOT / "ops/ci/run_all_guards.py"
 WORKFLOWS = REPO_ROOT / ".github/workflows"
 
 
@@ -56,7 +56,7 @@ def test_some_workflow_actually_invokes_the_roster():
     """
     text = _workflow_text()
     assert "run_all_guards.py" in text, (
-        "No workflow invokes scripts/ci/run_all_guards.py — the roster is "
+        "No workflow invokes ops/ci/run_all_guards.py — the roster is "
         "documentation again, not a gate. Wire it into unified-pipeline.yml "
         "(fast lane) and ops-maintenance.yml (full lane)."
     )
@@ -81,7 +81,7 @@ def test_full_lane_runs_on_schedule():
 def test_every_roster_entry_points_at_a_real_file():
     """A roster entry naming a deleted script fails the whole lane."""
     source = _roster_source()
-    referenced = set(re.findall(r'"(scripts/[a-zA-Z0-9_/]+\.py)"', source))
+    referenced = set(re.findall(r'"(ops/[a-zA-Z0-9_/]+\.py)"', source))
     assert referenced, "could not parse any script paths out of the roster"
     missing = sorted(r for r in referenced if not (REPO_ROOT / r).exists())
     assert not missing, f"roster references scripts that do not exist: {missing}"

@@ -56,7 +56,7 @@ Zero credentials, read-only GET/HEAD/OPTIONS, no browser, no production mutation
 from __future__ import annotations
 
 # Host resolved from config/service_registry.yaml (env wins) — never a literal.
-from repo_paths import svc as _svc  # noqa: E402  (sibling module; scripts/ci is sys.path[0] on direct run)
+from repo_paths import svc as _svc  # noqa: E402  (sibling module; ops/ci is sys.path[0] on direct run)
 
 
 import argparse
@@ -87,7 +87,7 @@ SECURITY_HEADERS: dict[str, tuple[str, ...]] = {
 # Operator-only field SSOT (gateway/service/status_publication.py — stdlib-only,
 # import-safe without fastapi; satellite fallback mirrors the test-suite layout).
 try:
-    sys.path.insert(0, str(REPO_ROOT / "gateway" / "service"))
+    sys.path.insert(0, str(REPO_ROOT / "apps" / "gateway" / "service"))  # #2567
     from status_publication import (
         OPERATOR_ONLY_FIELDS,  # type: ignore[import-not-found]
     )

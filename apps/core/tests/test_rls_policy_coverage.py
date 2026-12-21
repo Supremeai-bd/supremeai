@@ -58,7 +58,7 @@ GROUP_B_CALL_SITES = {
     # insert_feedback() moved verbatim from supabase_client.py into the mixin module.
     "database/supabase_learning_store.py": ["feedback_loop"],
     "api/routes/tools_registry.py": ["tools_registry"],
-    "scripts/seed_tools_registry.py": ["tools_registry"],
+    "ops/seed_tools_registry.py": ["tools_registry"],
     "tools/learning/skill_recommender.py": ["tools_registry"],
     "tools/social/viral_referral_engine.py": ["referral_codes", "referral_redemptions"],
 }

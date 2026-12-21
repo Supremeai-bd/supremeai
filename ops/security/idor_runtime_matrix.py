@@ -20,7 +20,7 @@ Configuration — all dynamic via environment (zero hardcoding):
     IDOR_TIMEOUT           per-request timeout seconds (default 15)
 
 Usage:
-    python scripts/security/idor_runtime_matrix.py
+    python ops/security/idor_runtime_matrix.py
 Output: JSON report under reports/idor_matrix_<timestamp>.json + console table.
 Exit codes: 0 complete with no confirmed findings · 1 not assessed/partial/failed · 2 confirmed access-control findings.
 

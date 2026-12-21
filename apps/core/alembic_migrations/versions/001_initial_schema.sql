@@ -10,7 +10,7 @@
 -- The single source of truth for what must exist in production is:
 --   backend/database/contracts/schema_contract.yaml
 -- enforced by:
---   scripts/ci/check_database_schema.py (CI job: db-schema-check)
+--   ops/ci/check_database_schema.py (CI job: db-schema-check)
 --
 -- See audit findings 2026-08-30 (commit 627bec68db) for full context.
 -- ============================================================

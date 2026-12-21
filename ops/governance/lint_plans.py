@@ -14,10 +14,10 @@ promotes findings to exit-code failures and is reserved for CI blocking mode
 (Stage 2) after drift reaches a zero false-positive rate.
 
 Usage:
-    python scripts/governance/lint_plans.py                    # warn-only summary
-    python scripts/governance/lint_plans.py --report out.md    # inventory report
-    python scripts/governance/lint_plans.py --json out.json    # machine registry
-    python scripts/governance/lint_plans.py --check            # blocking (Stage 2)
+    python ops/governance/lint_plans.py                    # warn-only summary
+    python ops/governance/lint_plans.py --report out.md    # inventory report
+    python ops/governance/lint_plans.py --json out.json    # machine registry
+    python ops/governance/lint_plans.py --check            # blocking (Stage 2)
 """
 
 from __future__ import annotations
@@ -535,7 +535,7 @@ def render_readme_catalog(docs: list[PlanDocument]) -> str:
         groups[doc.status or "unmarked"].append(doc)
 
     order = ["active", "proposed", "blocked", "complete", "superseded", "historical", "unmarked"]
-    lines = ["<!-- BEGIN GENERATED PLAN CATALOG (scripts/governance/lint_plans.py --readme; do not hand-edit between markers) -->", ""]
+    lines = ["<!-- BEGIN GENERATED PLAN CATALOG (ops/governance/lint_plans.py --readme; do not hand-edit between markers) -->", ""]
     for status in order:
         members = groups.get(status, [])
         if not members:

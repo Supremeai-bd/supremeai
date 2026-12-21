@@ -37,7 +37,7 @@ _REFUSAL_MARKERS: tuple[str, ...] = (
 
 def load_surface_concurrency(config_path: Path | None = None) -> dict[str, int]:
     """Read per-engine max_concurrency from config/web_surfaces.yaml (H1)."""
-    path = config_path or (Path(__file__).resolve().parents[1] / "config" / "web_surfaces.yaml")
+    path = config_path or (Path(__file__).resolve().parents[2] / "config" / "web_surfaces.yaml")
     if not path.exists():
         return dict(_DEFAULT_CONCURRENCY)
     try:

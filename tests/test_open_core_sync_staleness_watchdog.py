@@ -32,8 +32,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-WATCHDOG = REPO_ROOT / "scripts" / "ci" / "open_core_sync_staleness_watchdog.py"
-ROSTER = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
+WATCHDOG = REPO_ROOT / "ops" / "ci" / "open_core_sync_staleness_watchdog.py"
+ROSTER = REPO_ROOT / "ops" / "ci" / "run_all_guards.py"
 
 PASS = 0
 FAIL = 1
@@ -157,7 +157,7 @@ def _roster_wired() -> tuple[bool, str]:
         text = ROSTER.read_text(encoding="utf-8")
     except OSError as exc:
         return False, f"roster unreadable: {exc}"
-    needle = "scripts/ci/open_core_sync_staleness_watchdog.py"
+    needle = "ops/ci/open_core_sync_staleness_watchdog.py"
     if needle not in text:
         return False, f"roster missing {needle}"
     if not WATCHDOG.exists():

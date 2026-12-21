@@ -81,7 +81,7 @@ def default_manifests() -> tuple[CircleManifest, ...]:
         CircleManifest(
             name=CircleName.MCP,
             display_name="MCP external tools",
-            owner="infrastructure/mcp-control-plane",
+            owner="infra/mcp-control-plane",
             capabilities=(
                 CapabilityRef(name="mcp.server.status", owner_circle=CircleName.MCP),
                 CapabilityRef(

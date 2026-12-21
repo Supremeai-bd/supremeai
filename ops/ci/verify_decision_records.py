@@ -3,7 +3,7 @@
 
 Flow, attached to the PR/issue that did the work:
   read ai-decision-record blocks (body + comments, same hashing as
-  scripts/ci/decision_records.py) -> deterministic checks
+  ops/ci/decision_records.py) -> deterministic checks
     -> SupremeAI API-pool AI verdict (same pool as the semantic PR gate)
         database -> candidate row `promoted` + row in ai_verified_memories
         trash    -> candidate row `rejected` (tombstone kept for audit)

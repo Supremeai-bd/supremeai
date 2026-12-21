@@ -156,7 +156,7 @@ def test_merge_non_scope_failure_and_injected_gateway_do_not_retry(fake_gh, monk
 def test_standalone_cli_imports_without_pythonpath(tmp_path, script):
     env = dict(os.environ)
     env.pop("PYTHONPATH", None)
-    result = subprocess.run([sys.executable, str(ROOT / "scripts/ci" / script), "--help"],
+    result = subprocess.run([sys.executable, str(ROOT / "ops/ci" / script), "--help"],
                             env=env, cwd=tmp_path, text=True, capture_output=True, timeout=20)
     assert result.returncode == 0, result.stderr
 
@@ -263,14 +263,14 @@ def test_owner_mutation_and_graphql_never_retry_timeout(monkeypatch, args):
 @pytest.mark.parametrize("script", ["merge_gate.py", "owner_approval.py", "sync_pr_queue_labels.py", "tracker_freshness.py"])
 def test_standalone_uses_sibling_not_hostile_pythonpath(tmp_path, script):
     hostile = tmp_path / "hostile"
-    package = hostile / "scripts/ci"
+    package = hostile / "ops/ci"
     package.mkdir(parents=True)
     (package.parent / "__init__.py").touch()
     (package / "__init__.py").touch()
     (package / "gh_transport.py").write_text('raise RuntimeError("UNTRUSTED_GH_TRANSPORT_EXECUTED")\n')
     (hostile / "gh_transport.py").write_text('raise RuntimeError("UNTRUSTED_GH_TRANSPORT_EXECUTED")\n')
     env = {**os.environ, "PYTHONPATH": str(hostile)}
-    result = subprocess.run([sys.executable, str(ROOT / "scripts/ci" / script), "--help"],
+    result = subprocess.run([sys.executable, str(ROOT / "ops/ci" / script), "--help"],
                             env=env, cwd=tmp_path, text=True, capture_output=True, timeout=20)
     assert result.returncode == 0, result.stderr
     assert "UNTRUSTED_GH_TRANSPORT_EXECUTED" not in result.stderr

@@ -5,5 +5,5 @@
 set -euo pipefail
 
 python -m compileall -q gateway core browser scripts
-python scripts/ci/workflow_validity_guard.py --check
-python scripts/ci/run_all_guards.py --fast --jobs 4
+python ops/ci/workflow_validity_guard.py --check
+python ops/ci/run_all_guards.py --fast --jobs 4

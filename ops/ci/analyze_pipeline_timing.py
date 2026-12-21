@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Actions run/job JSON-এর offline timing baseline (#1760)।
 
-Usage: python scripts/ci/analyze_pipeline_timing.py --input INPUT.json
+Usage: python ops/ci/analyze_pipeline_timing.py --input INPUT.json
 Input: {"schema": "pipeline-timing-input/1", "runs": [run metadata +
         "jobs": attempt-scoped GitHub jobs, "jobs_complete": pagination proof]}.
 Raw metadata ignored .cache-এ থাকে; collector transport/auth এই pure tool-এর বাইরে।

@@ -97,7 +97,7 @@ Never-do (from #2091):
     counter — এটি দ্বিতীয় registry নয়, mechanical backstop মাত্র; কোনো
     .github/** লেখা নয় (#1643); কোনো network call নয় (offline stdlib)।
 
-Run: python3 scripts/ci/radar_index_freshness_guard.py --check
+Run: python3 ops/ci/radar_index_freshness_guard.py --check
 """
 
 from __future__ import annotations

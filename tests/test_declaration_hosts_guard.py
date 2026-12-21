@@ -5,7 +5,7 @@
 declarations: an external client reads the URL out of the file, so the host has
 to be written down there. Banning them outright pushed the repo toward blind
 file exemptions — and exempting whole files is exactly how the retired
-`supremeai-primary-node` host survived in `scripts/ci` for so long.
+`supremeai-primary-node` host survived in `ops/ci` for so long.
 
 The rule these tests pin, through `scan_file` (the real entry point): a JSON
 line is accepted only when EVERY host on it is already declared by
@@ -19,7 +19,7 @@ import importlib.util
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-GUARD_PATH = REPO_ROOT / "scripts" / "ci" / "check_hardcoded_deployment_config.py"
+GUARD_PATH = REPO_ROOT / "ops" / "ci" / "check_hardcoded_deployment_config.py"
 
 TOWER = "https://supremeai-mcp-tower-live.onrender.com/webhooks/github"
 

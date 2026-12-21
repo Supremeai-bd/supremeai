@@ -2,7 +2,7 @@
 
 `MCPSecurityGuard.is_safe_url` DNS resolve করে প্রতিটি ফেরত আসা address যাচাই করে
 (Edge এটি platform-সীমার কারণে করতে পারে না — বিস্তারিত
-`infrastructure/edge-gateway/src/lib/networkBoundary.test.ts` হেডারে)। এখানেই
+`infra/edge-gateway/src/lib/networkBoundary.test.ts` হেডারে)। এখানেই
 সেই expected behavior অনুযায়ী matrix: public answer allow, private/loopback/
 link-local/metadata answer deny, mixed rebinding answer deny, resolve-ব্যর্থ deny।
 """

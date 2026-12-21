@@ -30,7 +30,7 @@ from __future__ import annotations
 
 from typing import Any
 
-try:  # flat context (python scripts/agents/… চালানো হলে / tests-এর sys.path.insert)
+try:  # flat context (python ops/agents/… চালানো হলে / tests-এর sys.path.insert)
     from role_trigger_matrix import ROLE_CONTRACTS
 except ImportError:  # package context (ops.agents.… হিসেবে import হলে)
     from ops.agents.role_trigger_matrix import ROLE_CONTRACTS

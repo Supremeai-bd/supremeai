@@ -66,7 +66,7 @@ class TestPricingSingleSourceOfTruth:
         import services.billing.billing_plans as bp
         from services.billing.billing_plans import SUBSCRIPTION_PLANS
 
-        config_path = Path(bp.__file__).resolve().parents[2] / "config" / "pricing_tiers.json"
+        config_path = Path(bp.__file__).resolve().parents[3] / "config" / "pricing_tiers.json"
         data = json.loads(config_path.read_text(encoding="utf-8"))
         tiers = data["tiers"]
         for tier in ("free", "pro", "enterprise"):

@@ -13,7 +13,7 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-GUARD = REPO / "scripts" / "ci" / "verify_ci_parity_twins.py"
+GUARD = REPO / "ops" / "ci" / "verify_ci_parity_twins.py"
 MANIFEST = REPO / "public-mirror" / "packages" / "contracts" / "ci-parity-twins.json"
 SIDECAR = REPO / "config" / "ci" / "ci-parity-twins.private.json"
 

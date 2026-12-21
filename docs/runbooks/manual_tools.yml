@@ -35,11 +35,11 @@ tools:
     command: python ops/tooling/evals/golden/run_eval.py --help
     requires: Python
     help_safe: true
-  - path: scripts/ops/public_snapshot_inventory.py
+  - path: ops/ops/public_snapshot_inventory.py
     category: audit
     purpose: Read-only Git-tree inventory of a pinned Public snapshot and Core destinations.
     when: Before reviewing or preparing a Public snapshot; output is not sync authorization.
-    command: python scripts/ops/public_snapshot_inventory.py --help
+    command: python ops/ops/public_snapshot_inventory.py --help
     requires: Git; local Core and Public repositories for inventory
     help_safe: true
 
@@ -95,273 +95,273 @@ tools:
     help_safe: true
 
   # ── dev-setup ───────────────────────────────────────────────────────────
-  - path: scripts/setup_git_hooks.py
+  - path: ops/setup_git_hooks.py
     category: dev-setup
     purpose: লোকাল pre-push hook (behind-main চেক + zero-regression gate) ইনস্টল করে।
     when: রেপো clone করার পর একবার।
-    command: python scripts/setup_git_hooks.py
+    command: python ops/setup_git_hooks.py
     help_safe: false
   # বাংলা: লাইভ-প্রিভিউ ও ডেমো-গ্যালারি হাতে দেখার একমাত্র রুট। এটা কোনো
   # workflow/সার্ভিস রেজিস্ট্রি থেকে ইমপোর্ট হয় না (dev-only, প্রোডাকশনে
   # রেজিস্টারই হয় না) — তাই guardian-এ "unreachable" দেখাচ্ছিল, যদিও টুলটি
   # জীবন্ত ও দরকারি। এই তালিকাই তার entrypoint-প্রমাণ।
-  - path: scripts/dev/live_preview_server.py
+  - path: ops/dev/live_preview_server.py
     category: dev-setup
     purpose: লাইভ-প্রিভিউ ল্যাব (`/preview-lab`) + ডেমো-গ্যালারি লোকালি চালায় (sandbox/split-screen চোখে দেখতে)।
     when: প্রিভিউ/স্টুডিও/ডেমো-টেমপ্লেট বদলানোর পর ব্রাউজারে যাচাই করতে।
-    command: python scripts/dev/live_preview_server.py --port 8010
+    command: python ops/dev/live_preview_server.py --port 8010
     requires: uvicorn, fastapi; UMD ডিরেক্টরি (SUPREMEAI_PREVIEW_UMD_DIR) অফলাইন টেস্টে
     help_safe: true
-  - path: scripts/pre_push_hook.py
+  - path: ops/pre_push_hook.py
     category: dev-setup
     purpose: ইনস্টল করা pre_push_shared.sh-এর Python অংশ (staged .py py_compile)।
     when: hook নিজেই চালায়; হাতে ডিবাগ করতে ফাইলনাম দিন।
-    command: python scripts/pre_push_hook.py core/main.py
+    command: python ops/pre_push_hook.py core/main.py
     help_safe: false
-  - path: scripts/security/generate_secrets.py
+  - path: ops/security/generate_secrets.py
     category: dev-setup
     purpose: .env-এর শুধু খালি entry-তে cryptographically-secure secret বসায়।
     when: নতুন লোকাল dev setup-এ।
-    command: python scripts/security/generate_secrets.py .env
+    command: python ops/security/generate_secrets.py .env
     help_safe: true
 
   # ── agent: agent session টুল ─────────────────────────────────────────────
-  - path: scripts/agents/agent_identity.py
+  - path: ops/agents/agent_identity.py
     category: agent
     purpose: agent identity CLI (slot/agent-id নিবন্ধন ও যাচাই)।
     when: agent session শুরুতে identity ঠিক করতে।
-    command: python scripts/agents/agent_identity.py --help
+    command: python ops/agents/agent_identity.py --help
     help_safe: true
-  - path: scripts/agents/credential_manager.py
+  - path: ops/agents/credential_manager.py
     category: agent
     purpose: scoped just-in-time credential manager (প্রয়োজনীয় key অডিট/ইস্যু)।
     when: agent session-এ নির্দিষ্ট scope-এর credential লাগলে।
-    command: python scripts/agents/credential_manager.py --help
+    command: python ops/agents/credential_manager.py --help
     help_safe: true
-  - path: scripts/agents/heartbeat_ping.py
+  - path: ops/agents/heartbeat_ping.py
     category: agent
     purpose: agent-side heartbeat (core/agent_heartbeat.py ও tower registry-র ক্লায়েন্ট)।
     when: লম্বা agent session চলাকালীন liveness জানাতে (বা heartbeat_ping.sh দিয়ে)।
-    command: python scripts/agents/heartbeat_ping.py --slot agent-1 --agent-id NAME --once
+    command: python ops/agents/heartbeat_ping.py --slot agent-1 --agent-id NAME --once
     requires: tower/backend URL ও token
     help_safe: false
-  - path: scripts/agents/rules_breaker.py
+  - path: ops/agents/rules_breaker.py
     category: agent
     purpose: red-team/pentest স্ক্যানার — নিয়ম-ভাঙা প্যাটার্ন খুঁজে issue তৈরি করে।
     when: মাঝে মাঝে নিরাপত্তা sweep-এ (প্রথমে --limit ছোট রাখুন)।
-    command: python scripts/agents/rules_breaker.py --help
+    command: python ops/agents/rules_breaker.py --help
     requires: GITHUB_TOKEN (issue তৈরি করলে)
     help_safe: true
-  # (scripts/agents/credential_bootstrap.py — মডিউল আগেই মুছে ফেলা, এন্ট্রি
+  # (ops/agents/credential_bootstrap.py — মডিউল আগেই মুছে ফেলা, এন্ট্রি
   #  ভাঙা অবস্থায় পড়ে ছিল; #1915 ট্রায়াজ-বাস্তবায়নে registry নিয়ম অনুযায়ী সরানো।)
-  - path: scripts/agents/self_healing_reporter.py
+  - path: ops/agents/self_healing_reporter.py
     category: agent
     purpose: ফেল করা PR check থেকে healing work-order issue ফাইল করে (WO #488) যাতে runway আগে পরিষ্কার হয়।
     when: CI লাল জমলে; আগে --dry-run, তারপর --execute।
-    command: python scripts/agents/self_healing_reporter.py --dry-run
+    command: python ops/agents/self_healing_reporter.py --dry-run
     requires: gh CLI (dry-run/execute)
     help_safe: true
 
   # ── audit ───────────────────────────────────────────────────────────────
-  - path: scripts/audit/system_deep_scan.py
+  - path: ops/audit/system_deep_scan.py
     category: audit
     purpose: read-only deep audit — route/call/stub evidence `.audit_out/`-এ লেখে।
     when: পূর্ণ-প্রজেক্ট অডিটের আগে evidence সংগ্রহে।
-    command: python scripts/audit/system_deep_scan.py
+    command: python ops/audit/system_deep_scan.py
     help_safe: false
-  - path: scripts/audit/system_defect_scan.py
+  - path: ops/audit/system_defect_scan.py
     category: audit
     purpose: read-only defect census (escape hatch, TODO, swallowed error ইত্যাদি গণনা)।
     when: অডিট রিপোর্ট বা ক্লিনআপ পরিকল্পনার আগে।
-    command: python scripts/audit/system_defect_scan.py
+    command: python ops/audit/system_defect_scan.py
     help_safe: false
-  - path: scripts/quality/regression_scanner.py
+  - path: ops/quality/regression_scanner.py
     category: audit
     purpose: এই প্রজেক্টে বারবার ফিরে আসা নির্দিষ্ট bug-class খোঁজে (learned regressions; self_audit_scan-এর পরিপূরক)।
     when: অন্য agent-এর কোড pull করার পরে push-এর আগে (MASTER_KICKOFF_PROMPT ধাপ ৫)।
-    command: python scripts/quality/regression_scanner.py --path core --fail-on critical,high
+    command: python ops/quality/regression_scanner.py --path core --fail-on critical,high
     help_safe: true
 
   # ── backup ──────────────────────────────────────────────────────────────
-  - path: scripts/backup/superai_backup_manager.py
+  - path: ops/backup/superai_backup_manager.py
     category: backup
     purpose: সাধারণ backup manager (create/list/restore/schedule); drill_preflight.py EXPECTED_BACKUP_TOOLS-এ আছে।
     when: DR drill বা হাতে backup নিতে। নিয়মিত DB backup — pg_nightly_backup + db-backup.yml।
-    command: python scripts/backup/superai_backup_manager.py --help
+    command: python ops/backup/superai_backup_manager.py --help
     help_safe: true
 
   # ── bridge ──────────────────────────────────────────────────────────────
-  # (scripts/bridge/bridge_intake.py — bridge v1 intake মডিউল আগেই মুছে ফেলা;
+  # (ops/bridge/bridge_intake.py — bridge v1 intake মডিউল আগেই মুছে ফেলা;
   #  ভাঙা এন্ট্রি #1915 ট্রায়াজ-বাস্তবায়নে registry নিয়ম অনুযায়ী সরানো।)
 
   # ── release ─────────────────────────────────────────────────────────────
-  - path: scripts/ci/mcp_registry_publisher.py
+  - path: ops/ci/mcp_registry_publisher.py
     category: release
     purpose: Official MCP Registry-তে server.json publish/validate।
     when: MCP Tower রিলিজের সময় (প্রথমে --validate)।
-    command: python scripts/ci/mcp_registry_publisher.py --validate
+    command: python ops/ci/mcp_registry_publisher.py --validate
     help_safe: true
-  - path: scripts/ci/generate_gateway_keys.py
+  - path: ops/ci/generate_gateway_keys.py
     category: release
     purpose: gateway client key pool তৈরি।
     when: নতুন client/tenant onboarding বা key rotation-এ (প্রথমে --dry-run)।
-    command: python scripts/ci/generate_gateway_keys.py --dry-run
+    command: python ops/ci/generate_gateway_keys.py --dry-run
     help_safe: true
 
   # ── db ──────────────────────────────────────────────────────────────────
-  - path: scripts/db/verify_pgvector.py
+  - path: ops/db/verify_pgvector.py
     category: db
     purpose: pgvector extension ও vector table যাচাই।
     when: DB সেটআপ, মাইগ্রেশন বা DR restore-এর পরে।
-    command: python scripts/db/verify_pgvector.py --help
+    command: python ops/db/verify_pgvector.py --help
     requires: psycopg/psycopg2; DATABASE_URL
     help_safe: true
-  - path: scripts/maintenance/reindex_ai_memory_embeddings.py
+  - path: ops/maintenance/reindex_ai_memory_embeddings.py
     category: db
     purpose: ai_memory-র hash-fallback embedding re-index (issue #442 backfill)।
     when: embedding মডেল বদলালে বা fallback row জমলে।
-    command: python scripts/maintenance/reindex_ai_memory_embeddings.py
+    command: python ops/maintenance/reindex_ai_memory_embeddings.py
     requires: Supabase credentials; embedding provider
     help_safe: false
-  - path: scripts/operations/operational_truth_db.py
+  - path: ops/operations/operational_truth_db.py
     category: db
     purpose: Operational Truth DB helper CLI (slot.tools.ts এর consumer)।
     when: operational truth টেবিল হাতে পড়া/লেখা/ডিবাগে।
-    command: python scripts/operations/operational_truth_db.py --help
+    command: python ops/operations/operational_truth_db.py --help
     help_safe: true
-  - path: scripts/operations/tower_db_bridge.py
+  - path: ops/operations/tower_db_bridge.py
     category: db
     purpose: Tower ↔ Operational Truth DB bridge।
     when: tower slot state DB-তে sync/ডিবাগ করতে।
-    command: python scripts/operations/tower_db_bridge.py --help
+    command: python ops/operations/tower_db_bridge.py --help
     requires: requests; tower URL ও token
     help_safe: true
 
   # ── codemod ─────────────────────────────────────────────────────────────
-  - path: scripts/quality/script_health_auditor.py
+  - path: ops/quality/script_health_auditor.py
     category: codemod
     purpose: স্ক্রিপ্ট-পুলের স্বয়ংক্রিয় স্বাস্থ্য-অডিট ও বয়লারপ্লেট র‍্যাচেট (smart_common)।
     when: নতুন স্ক্রিপ্ট যোগ/রিফ্যাক্টর বা র‍্যাচেট যাচাইয়ে।
-    command: python scripts/quality/script_health_auditor.py --check
+    command: python ops/quality/script_health_auditor.py --check
     help_safe: true
-  - path: scripts/ci/plan_duplicate_refactors.py
+  - path: ops/ci/plan_duplicate_refactors.py
     category: codemod
     purpose: duplication রিপোর্ট থেকে refactor প্ল্যান তৈরি।
     when: duplicate-কোড ক্লিনআপ সেশনে।
-    command: python scripts/ci/plan_duplicate_refactors.py --help
+    command: python ops/ci/plan_duplicate_refactors.py --help
     help_safe: true
-  - path: scripts/supremeai_toolkit/plan_guard.py
+  - path: ops/supremeai_toolkit/plan_guard.py
     category: codemod
     purpose: duplicate-plan scanner (scan_duplicate_plans-এর উত্তরসূরি)।
     when: নতুন plan/roadmap ফাইল যোগের সময়।
-    command: python scripts/supremeai_toolkit/plan_guard.py --help
+    command: python ops/supremeai_toolkit/plan_guard.py --help
     help_safe: true
 
   # ── knowledge: Tiny Core Brain ডেটা ──────────────────────────────────────
-  - path: scripts/knowledge/augment_curriculum_data.py
+  - path: ops/knowledge/augment_curriculum_data.py
     category: knowledge
     purpose: Tiny Core Brain curriculum ডেটা augmentation।
     when: মডেল ট্রেনিং সেশনের আগে।
-    command: python scripts/knowledge/augment_curriculum_data.py --help
+    command: python ops/knowledge/augment_curriculum_data.py --help
     help_safe: true
-  - path: scripts/knowledge/convert_curriculum_to_jsonl.py
+  - path: ops/knowledge/convert_curriculum_to_jsonl.py
     category: knowledge
     purpose: curriculum → training JSONL রূপান্তর।
     when: augmentation-এর পরে, ট্রেনিংয়ের আগে।
-    command: python scripts/knowledge/convert_curriculum_to_jsonl.py --help
+    command: python ops/knowledge/convert_curriculum_to_jsonl.py --help
     help_safe: true
-  - path: scripts/knowledge/ingest_project_docs.py
+  - path: ops/knowledge/ingest_project_docs.py
     category: knowledge
     purpose: project docs → knowledge store ingest।
     when: বড় ডক পরিবর্তনের পরে knowledge refresh-এ।
-    command: python scripts/knowledge/ingest_project_docs.py --help
+    command: python ops/knowledge/ingest_project_docs.py --help
     help_safe: true
 
   # ── ops ─────────────────────────────────────────────────────────────────
-  - path: scripts/ops/sync_url_policy_mirror.py
+  - path: ops/ops/sync_url_policy_mirror.py
     category: ops
     purpose: Check or explicitly refresh the standalone browser SSRF policy mirror.
     when: After an intentional review of a core URL policy change.
-    command: python scripts/ops/sync_url_policy_mirror.py --help
+    command: python ops/ops/sync_url_policy_mirror.py --help
     requires: existing Core and browser policy files; --write modifies browser mirror
     help_safe: true
-  - path: scripts/ops/free_route_policy_tool.py
+  - path: ops/ops/free_route_policy_tool.py
     category: ops
     purpose: SUPREMEAI_FREE_ROUTE_POLICY entry তৈরি/যাচাই (docs/runbooks/web_surfaces.md)।
     when: নতুন free route যোগ করতে।
-    command: python scripts/ops/free_route_policy_tool.py --help
+    command: python ops/ops/free_route_policy_tool.py --help
     help_safe: true
-  - path: scripts/ops/resource_scraping/scrape.py
+  - path: ops/ops/resource_scraping/scrape.py
     category: ops
     purpose: awesome-list scraper — resource catalog রিফ্রেশ।
     when: resource catalog হালনাগাদ করতে।
-    command: python scripts/ops/resource_scraping/scrape.py --help
+    command: python ops/ops/resource_scraping/scrape.py --help
     help_safe: true
-  - path: scripts/ops/supreme_ops.py
+  - path: ops/ops/supreme_ops.py
     category: ops
     purpose: অপারেটর CLI (cookie ও ops সাব-কমান্ড; tests/test_supreme_ops_cookies.py)।
     when: হাতে ops কাজে; নিয়মিত কাজের জন্য Makefile target পছন্দনীয়।
-    command: python scripts/ops/supreme_ops.py --help
+    command: python ops/ops/supreme_ops.py --help
     help_safe: true
-  - path: scripts/ci/service_latency_probe.py
+  - path: ops/ci/service_latency_probe.py
     category: ops
     purpose: Render/Cloudflare/Supabase endpoint-এর read-only HTTP latency probe (p95 সহ JSON); credential পাঠায় না।
     when: ধীরগতি/ডাউনটাইম তদন্তে।
-    command: python scripts/ci/service_latency_probe.py --url api=https://example/health
+    command: python ops/ci/service_latency_probe.py --url api=https://example/health
     help_safe: true
 
   # ── security ────────────────────────────────────────────────────────────
-  - path: scripts/security/delete_vault_stale_keys.py
+  - path: ops/security/delete_vault_stale_keys.py
     category: security
     purpose: Infisical vault থেকে stale key মুছে ফেলে।
     when: key rotation/অডিটের পরে (ধ্বংসাত্মক — আগে তালিকা দেখে নিন)।
-    command: python scripts/security/delete_vault_stale_keys.py
+    command: python ops/security/delete_vault_stale_keys.py
     requires: INFISICAL credentials
     help_safe: false
-  - path: scripts/security/repair_and_federate_cloudflare.py
+  - path: ops/security/repair_and_federate_cloudflare.py
     category: security
     purpose: Cloudflare token permission repair/federation।
     when: Cloudflare অ্যাকাউন্ট/টোকেন সেটআপ বা permission ভাঙলে।
-    command: python scripts/security/repair_and_federate_cloudflare.py
+    command: python ops/security/repair_and_federate_cloudflare.py
     requires: Cloudflare API token
     help_safe: false
 
   # ── #1915 অডিট-রায়: Keep-CLI — হাতে চালানো সরঞ্জাম হিসেবে নিবন্ধিত ──────────
-  - path: scripts/git/push_as_agent.py
+  - path: ops/git/push_as_agent.py
     category: agent
     purpose: GitHub App-বট পরিচয়ে HEAD push (JIT-mint token + vault slot mapping)।
     when: এজেন্ট/অপারেটরের কমিট অ্যাপ-পরিচয়ে upstream-এ পাঠাতে হলে (PAT ছাড়াই)।
-    command: python scripts/git/push_as_agent.py
+    command: python ops/git/push_as_agent.py
     requires: vault.env; GitHub App credentials
     help_safe: true
-  - path: scripts/governance/lint_plans.py
+  - path: ops/governance/lint_plans.py
     category: audit
     purpose: docs/plans/ governance linter + plan_registry.json জেনারেটর (warn-only contract)।
     when: নতুন/সম্পাদিত plan লেখার পরে, বা plan-স্বাস্থ্য অডিট করার সময়।
-    command: python scripts/governance/lint_plans.py
+    command: python ops/governance/lint_plans.py
     help_safe: true
-  - path: scripts/ci/federation_satellite_sync.py
+  - path: ops/ci/federation_satellite_sync.py
     category: ops
     purpose: স্কোপড ডোমেইন-ফাইল satellite/monorepo রিপোতে সরাসরি সিঙ্ক (idempotent, no-op স্কিপ)।
     when: main-এ কমিট/PR ল্যান্ডের পরে satellite রিপোগুলো হাতে সিঙ্ক করতে হলে।
-    command: python scripts/ci/federation_satellite_sync.py
+    command: python ops/ci/federation_satellite_sync.py
     requires: satellite repo credentials
     help_safe: true
-  - path: scripts/eval/vector_store_spike.py
+  - path: ops/eval/vector_store_spike.py
     category: knowledge
     purpose: Vector store latency/recall spike benchmark (sqlite-vec vs qdrant vs pgvector).
     when: Vector store evaluation or benchmarking.
-    command: python scripts/eval/vector_store_spike.py --help
+    command: python ops/eval/vector_store_spike.py --help
     help_safe: true
-  - path: scripts/ci/ci_metrics_report.py
+  - path: ops/ci/ci_metrics_report.py
     category: ops
     purpose: "#2278 merged-PR CI metrics report (TTFG/reruns/false-green/actions-minutes)."
     when: After PR merges or during CI waste audit.
-    command: python scripts/ci/ci_metrics_report.py --input metrics_input.json
+    command: python ops/ci/ci_metrics_report.py --input metrics_input.json
     help_safe: true
-  - path: scripts/ci/ci_basic_autofix.py
+  - path: ops/ci/ci_basic_autofix.py
     category: ops
     purpose: "Fail-closed deterministic CI auto-fix (allowlisted generated-file refresh only)."
     when: Known stale generated baseline/map guard failure; dry-run first.
-    command: python scripts/ci/ci_basic_autofix.py --action module_layout_guard
+    command: python ops/ci/ci_basic_autofix.py --action module_layout_guard
     help_safe: true

@@ -56,7 +56,7 @@ def test_same_path_on_both_sides_needs_full_ci(main_name, previous):
 
 @pytest.mark.parametrize("path", [
     "requirements.txt", "requirements-dev.txt", "pyproject.toml", "package-lock.json", "core/sub/conftest.py",
-    ".github/workflows/unified-pipeline.yml", "scripts/ci/gh_transport.py", "tests/fixtures/x.json",
+    ".github/workflows/unified-pipeline.yml", "ops/ci/gh_transport.py", "tests/fixtures/x.json",
     "Dockerfile.api", "config/owner_approvers.json", "web/tsconfig.base.json",
 ])
 def test_shared_or_core_change_in_main_needs_full_ci(path):
@@ -68,12 +68,12 @@ def test_shared_or_core_change_in_main_needs_full_ci(path):
 
 
 @pytest.mark.parametrize("path", [
-    "scripts/ci/base_refresh_reuse.py", "scripts/ci/run_all_guards.py", "scripts/ci/gh_transport.py",
-    "scripts/ci/landing_decision_compose.py", "scripts/ci/pr_recovery_gate.py",
-    "scripts/ci/tiny_brain_pr_guard.py", "scripts/ci/line_budget_guard.py",
-    "scripts/ci/architecture_gap_guardian.py", "scripts/ci/deploy_preflight_gate.py",
-    "scripts/ci/check_dockerfile_security.py", "scripts/ci/detect_new_duplicates.py",
-    "scripts/ci/audit_something.py",
+    "ops/ci/base_refresh_reuse.py", "ops/ci/run_all_guards.py", "ops/ci/gh_transport.py",
+    "ops/ci/landing_decision_compose.py", "ops/ci/pr_recovery_gate.py",
+    "ops/ci/tiny_brain_pr_guard.py", "ops/ci/line_budget_guard.py",
+    "ops/ci/architecture_gap_guardian.py", "ops/ci/deploy_preflight_gate.py",
+    "ops/ci/check_dockerfile_security.py", "ops/ci/detect_new_duplicates.py",
+    "ops/ci/audit_something.py",
 ])
 def test_gate_core_in_scripts_ci_stays_global(path):
     """বাংলা: গেট-কোর স্ক্রিপ্টের বদল কখনোই disjoint নয় — প্রমাণ সবসময় FULL।"""
@@ -93,8 +93,8 @@ def test_guard_read_config_stays_global(path):
 
 
 @pytest.mark.parametrize("path", [
-    "scripts/ci/issue_lifecycle_categories.py", "scripts/ci/b2_shim_inventory.py",
-    "scripts/ci/apply_label.py", "scripts/ci/label_policy.py",
+    "ops/ci/issue_lifecycle_categories.py", "ops/ci/b2_shim_inventory.py",
+    "ops/ci/apply_label.py", "ops/ci/label_policy.py",
 ])
 def test_non_gate_script_in_ci_is_judged_by_import_and_reference(path):
     """বাংলা (#2094 C): গেট-কোর নয় এমন স্ক্রিপ্ট আর স্বয়ংক্রিয়ভাবে global নয়।
@@ -127,24 +127,24 @@ def test_non_guard_config_referenced_by_pr_still_needs_full_ci():
 
 def test_non_gate_script_imported_by_pr_still_needs_full_ci():
     """বাংলা: গেট-কোর নয় এমন স্ক্রিপ্ট Δmain-এ বদলালেও, PR সেটি import করলে FULL।"""
-    pr, main = [f("core/learning/planner.py")], [f("scripts/ci/label_policy.py")]
+    pr, main = [f("core/learning/planner.py")], [f("ops/ci/label_policy.py")]
     contents = {
-        "core/learning/planner.py": "from scripts.ci import label_policy\n",
-        "scripts/ci/label_policy.py": "X = 1\n",
+        "core/learning/planner.py": "from ops.ci import label_policy\n",
+        "ops/ci/label_policy.py": "X = 1\n",
     }
     reused, reason = reuse.classify(pr, main, contents)
     assert not reused and reason.startswith("import:pr:core/learning/planner.py:")
 
 
 def test_narrowed_prefixes_are_not_widened_by_accident():
-    """বাংলা: mutation-kill — কেউ `scripts/ci/` বা `config/` পুরোটা ফিরিয়ে দিলে এখানে ধরা পড়বে।"""
-    assert not reuse.is_shared("scripts/ci/issue_lifecycle_categories.py")
+    """বাংলা: mutation-kill — কেউ `ops/ci/` বা `config/` পুরোটা ফিরিয়ে দিলে এখানে ধরা পড়বে।"""
+    assert not reuse.is_shared("ops/ci/issue_lifecycle_categories.py")
     assert not reuse.is_shared("config/web_surfaces.yaml")
-    assert reuse.is_shared("scripts/ci/line_budget_guard.py")
+    assert reuse.is_shared("ops/ci/line_budget_guard.py")
     assert reuse.is_shared("config/ci/module_layout_baseline.json")
-    assert "scripts/ci/" not in reuse.SHARED_PREFIXES
+    assert "ops/ci/" not in reuse.SHARED_PREFIXES
     assert "config/" not in reuse.SHARED_PREFIXES
-    assert ".github/" in reuse.SHARED_PREFIXES and "scripts/lib/" in reuse.SHARED_PREFIXES
+    assert ".github/" in reuse.SHARED_PREFIXES and "ops/lib/" in reuse.SHARED_PREFIXES
 
 
 def test_shared_basenames_still_global_after_narrowing():
@@ -353,7 +353,7 @@ def test_guard_evaluate_reproves_reuse_with_its_own_api(monkeypatch):
                             repo=REPO, api=past_ci_gate)
     assert result["reason"] != "reuse_evidence_invalid" and result["reason"] != "ci_not_success:codeql"
     monkeypatch.setitem(sys.modules, "base_refresh_reuse", None)
-    monkeypatch.setitem(sys.modules, "scripts.ci.base_refresh_reuse", None)
+    monkeypatch.setitem(sys.modules, "ops.ci.base_refresh_reuse", None)
     missing = guard.evaluate(7, needs=hosted_results(), head_sha=HEAD, base_sha=BASE, merge_sha=MERGE,
                              repo=REPO, api=past_ci_gate)
     assert missing == {"decision": guard.BLOCKED, "reason": "reuse_evidence_invalid"}

@@ -6,7 +6,7 @@ CI executes branch-controlled code past the .github/ gate —
 
   V1  bridge-intake-instant checks out the PUSHED branch
       (refs/heads/bridge/**, content-controlled by the pushing agent) and
-      runs scripts/ci/auto_bridge_pr_opener.py FROM that checkout with
+      runs ops/ci/auto_bridge_pr_opener.py FROM that checkout with
       GH_TOKEN: MERGE_PAT in env. Branch-controlled python executes with
       a merge-capable token.
   V2  PR CI installs dependencies from branch-controlled manifests:
@@ -58,7 +58,7 @@ constitution_pointer_guard.py documents):
      so the pin cannot silently rot into a controlled value.
   2. Harden the tower install (composite setup-node-tower):
      `npm ci --ignore-scripts` plus `npm rebuild <allowlist>` for
-     esbuild-class native deps, OR a committed infrastructure/
+     esbuild-class native deps, OR a committed infra/
      mcp-control-plane/.npmrc with ignore-scripts=true plus documented
      exceptions. Landing either makes B2 activate.
   3. Keep lockfiles under review for PRs that touch them (pnpm plane is
@@ -102,22 +102,22 @@ HOOK_ALLOWLIST: dict[str, dict[str, str]] = {
 LOCKFILE_PINS = (
     ".agents/skills/devtools-audit/package-lock.json",
     "browser/cloudflare-worker/package-lock.json",
-    "infrastructure/edge-gateway/package-lock.json",
-    "infrastructure/mcp-control-plane/package-lock.json",
+    "infra/edge-gateway/package-lock.json",
+    "infra/mcp-control-plane/package-lock.json",
     # public-mirror/package-lock.json removed 2026-12-09 by #1972 (W9 mirror
     # trim: root package.json/.npmrc gone too — no npm ci can run there), so
     # the pin followed the file out of the tree instead of rotting red.
     "public-mirror/packages/vscode-extension/package-lock.json",
-    "vscode/package-lock.json",
+    "public-mirror/packages/vscode-agent-monitor/package-lock.json",
 )
 
 # A2 allowlist: (repo-relative .npmrc path) -> justification. Empty by default;
 # any entry MUST carry a written justification — this map is the audit trail.
 # The two known files carry no registry/auth/script surface (verified content):
-#   infrastructure/edge-gateway/.npmrc — format-package-lock=false only
+#   infra/edge-gateway/.npmrc — format-package-lock=false only
 #   public-mirror/.npmrc              — legacy-peer-deps=true only
 NPMRC_ALLOWLIST: dict[str, str] = {
-    "infrastructure/edge-gateway/.npmrc": "format-package-lock=false only — serialization preference; no registry/auth/script surface",
+    "infra/edge-gateway/.npmrc": "format-package-lock=false only — serialization preference; no registry/auth/script surface",
     "public-mirror/.npmrc": "legacy-peer-deps=true only — tolerates peer-dep conflicts in the public-site install; no registry/auth/script surface",
 }
 

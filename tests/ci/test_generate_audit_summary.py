@@ -1,4 +1,4 @@
-"""Tests for scripts.ci.generate_audit_summary — organized errors/warnings/hints."""
+"""Tests for ops.ci.generate_audit_summary — organized errors/warnings/hints."""
 from __future__ import annotations
 
 import importlib
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-SUM = importlib.import_module("scripts.ci.generate_audit_summary")
+SUM = importlib.import_module("ops.ci.generate_audit_summary")
 
 
 def _write(report_dir: Path, name: str, lines):

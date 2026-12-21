@@ -199,7 +199,7 @@ on:
         default: false
         type: boolean
       run_browser_e2e:
-        description: 'Run real-browser E2E arm (Tier-3, browser/tests -m e2e)'
+        description: 'Run real-browser E2E arm (Tier-3, apps/browser/tests -m e2e)'
         required: false
         default: false
         type: boolean
@@ -590,7 +590,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os, subprocess
-          from scripts.ci.ci_metrics_report import compute_pr_metrics
+          from ops.ci.ci_metrics_report import compute_pr_metrics
 
           repo = os.environ["GITHUB_REPOSITORY"]
           prs = json.loads(subprocess.check_output(["gh","api",f"repos/{repo}/pulls?state=closed&per_page=5"], text=True))

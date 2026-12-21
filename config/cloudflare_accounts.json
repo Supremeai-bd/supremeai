@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "CI_CLOUDFLARE_API_TOKEN is the repo secret re-exported by deploy jobs so it keeps priority over the Infisical copy. SSOT for the 5 Cloudflare free accounts and where each Worker lives (#1506 B5). Read by scripts/deploy/cf_worker_deploy.py (CI deploy), scripts/monitoring/free_tier_watch.py (limits/unused) and .github/scripts/platform_deep_audit.py (keep-warm probe). Account IDs and keys are never stored here, only the env names that carry them (Infisical / repo secrets).",
+  "description": "CI_CLOUDFLARE_API_TOKEN is the repo secret re-exported by deploy jobs so it keeps priority over the Infisical copy. SSOT for the 5 Cloudflare free accounts and where each Worker lives (#1506 B5). Read by ops/deploy/cf_worker_deploy.py (CI deploy), ops/monitoring/free_tier_watch.py (limits/unused) and .github/scripts/platform_deep_audit.py (keep-warm probe). Account IDs and keys are never stored here, only the env names that carry them (Infisical / repo secrets).",
   "accounts": [
     {
       "label": "primary",

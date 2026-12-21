@@ -14,7 +14,7 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ci"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ops" / "ci"))
 
 import cross_platform_invariant_guard as guard
 

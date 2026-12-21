@@ -1,6 +1,6 @@
 """MCP Policy Engine — Python mirror of the TypeScript RiskEngine + PolicyEngine.
 
-বাংলা মন্তব্য: এই মডিউলটি infrastructure/mcp-control-plane/src/policy/risk.engine.ts
+বাংলা মন্তব্য: এই মডিউলটি infra/mcp-control-plane/src/policy/risk.engine.ts
 এবং policy.engine.ts এর Python mirror। সমস্ত MCP tool call এখানের মাধ্যমে evaluate হয়।
 
 Risk Levels (R0-R6):
@@ -31,7 +31,7 @@ PolicyDecision = Literal["ALLOW", "REQUIRE_APPROVAL", "DENY"]
 
 
 class RiskEngine:
-    """Mirror of infrastructure/mcp-control-plane/src/policy/risk.engine.ts"""
+    """Mirror of infra/mcp-control-plane/src/policy/risk.engine.ts"""
 
     _READ_ONLY_KEYWORDS = (
         "read",
@@ -158,7 +158,7 @@ class RiskEngine:
 
 
 class PolicyEngine:
-    """Mirror of infrastructure/mcp-control-plane/src/policy/policy.engine.ts"""
+    """Mirror of infra/mcp-control-plane/src/policy/policy.engine.ts"""
 
     def __init__(self) -> None:
         self.risk_engine = RiskEngine()

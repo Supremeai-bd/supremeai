@@ -11,8 +11,8 @@
 #    force-push window with the team.
 #
 # Usage:
-#   bash scripts/security/purge_history_secrets.sh --dry-run   # default
-#   FORCE_PURGE=1 bash scripts/security/purge_history_secrets.sh
+#   bash ops/security/purge_history_secrets.sh --dry-run   # default
+#   FORCE_PURGE=1 bash ops/security/purge_history_secrets.sh
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
@@ -43,17 +43,17 @@ fi
 # --- Known files that carried real credentials ----------------------------
 PATHS=(
   'docs/Enviorment vs secret key/env_security_auth.md'
-  'scripts/sync_secrets_to_frontend.py'
-  'scripts/sync_secrets_to_render.py'
-  'scripts/check_deploys.py'
-  'scripts/check_health_path.py'
-  'scripts/check_key.py'
-  'scripts/fetch_logs.py'
-  'scripts/status.py'
-  'scripts/sync_both.py'
-  'scripts/test_render_api.py'
-  'scripts/trigger.py'
-  'scripts/trigger_deploys.py'
+  'ops/sync_secrets_to_frontend.py'
+  'ops/sync_secrets_to_render.py'
+  'ops/check_deploys.py'
+  'ops/check_health_path.py'
+  'ops/check_key.py'
+  'ops/fetch_logs.py'
+  'ops/status.py'
+  'ops/sync_both.py'
+  'ops/test_render_api.py'
+  'ops/trigger.py'
+  'ops/trigger_deploys.py'
 )
 INVERT_PATHS=()
 for p in "${PATHS[@]}"; do INVERT_PATHS+=(--invert-paths "$p"); done

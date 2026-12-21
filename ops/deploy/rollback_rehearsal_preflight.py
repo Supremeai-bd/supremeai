@@ -14,7 +14,7 @@ preflight-এর সাথে জোড়া লাগানো প্যাট
 * ``--self-test`` synthetic fixture-এ হার্নেসের নিজের লজিক যাচাই করে
   (network-free, CI-safe)।
 * ``--check`` = self-test + আসল tree-তে blocking preflight (read-only,
-  network-free) — ``scripts/ci/run_all_guards.py``-র fast lane এটা চালায়
+  network-free) — ``ops/ci/run_all_guards.py``-র fast lane এটা চালায়
   (2026-12-07 dead-code audit WIRE)।
 
 2026-12-07: আগের target গুলো (``docs/deployment/ROLLBACK_PROCEDURE.md``,
@@ -27,10 +27,10 @@ dispatch input — আগের ``deploy-rollback.yml`` এখানে merge �
 Rehearsal execution নিজে owner-side (non-production Render service লাগবে)।
 
 Usage:
-    python scripts/deploy/rollback_rehearsal_preflight.py             # preflight
-    python scripts/deploy/rollback_rehearsal_preflight.py --template  # log template
-    python scripts/deploy/rollback_rehearsal_preflight.py --self-test # verify harness
-    python scripts/deploy/rollback_rehearsal_preflight.py --check     # self-test + preflight (CI)
+    python ops/deploy/rollback_rehearsal_preflight.py             # preflight
+    python ops/deploy/rollback_rehearsal_preflight.py --template  # log template
+    python ops/deploy/rollback_rehearsal_preflight.py --self-test # verify harness
+    python ops/deploy/rollback_rehearsal_preflight.py --check     # self-test + preflight (CI)
 """
 
 from __future__ import annotations

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Universal shell heartbeat pinger for agent slots (issue #1402).
 # Dependencies: curl + python3 (payload builder only). Same Redis contract as
-# scripts/agents/heartbeat_ping.py.
+# ops/agents/heartbeat_ping.py.
 #
 # Usage:
 #   HEARTBEAT_SLOT=agent-1 HEARTBEAT_AGENT_ID=Antigravity \

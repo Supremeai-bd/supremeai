@@ -2,7 +2,7 @@
   "schema": "duplication-baseline/1",
   "updated": "2026-12-01",
   "authority": "Issue #1102 root duplication audit — permanent guards. Every counter is a CEILING: it may only fall.",
-  "notes": "Measured by scripts/ci/duplication_guard.py. Regenerate ONLY to lower a number. Raising one requires an explicit, reviewed justification — that is the whole point of the ratchet.",
+  "notes": "Measured by ops/ci/duplication_guard.py. Regenerate ONLY to lower a number. Raising one requires an explicit, reviewed justification — that is the whole point of the ratchet.",
   "counts": {
     "duplicate_class_names": 240,
     "divergent_enums": 17,
@@ -278,10 +278,10 @@
     "core/evaluation/scorers/__init__.py",
     "core/monitoring/metrics_collector.py",
     "gateway/service/app.py",
-    "scripts/ai/conftest.py",
-    "scripts/ci/ai_pr_evaluator.py",
-    "scripts/ci/ai_semantic_pr_verifier.py",
-    "scripts/testing/conftest.py"
+    "ops/ai/conftest.py",
+    "ops/ci/ai_pr_evaluator.py",
+    "ops/ci/ai_semantic_pr_verifier.py",
+    "ops/testing/conftest.py"
   ],
   "measured_at": "2026-12-02T00:00:00Z",
   "unregistered_mirrors": [],

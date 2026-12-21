@@ -21,7 +21,7 @@ from pathlib import Path
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-TOPOLOGY = REPO_ROOT / "core" / "config" / "service_topology.yaml"
+TOPOLOGY = REPO_ROOT / "apps" / "core" / "config" / "service_topology.yaml"
 REGISTRY = REPO_ROOT / "config" / "service_registry.yaml"
 # বাংলা (অডিট ২০২৬-১২-০৯): deploy mesh এখন reusable workflow-এ (#2019) —
 # `deploy-cloudflare`/`deploy-vercel` `unified-pipeline.yml`-এ আর নেই,
@@ -77,8 +77,8 @@ def test_cloudflare_deploy_runs_on_push_when_the_proxy_changes():
     assert 'git diff --name-only "$BASE" "$HEAD"' in detect
     # Per-worker flags: each worker deploys when ITS directory changed
     # (added/modified/removed all show up in git diff --name-only).
-    for flag, path in (("KEEPWARM", "infrastructure/cloudflare-render-keepwarm/"),
-                       ("PROXY", "infrastructure/cloudflare-studio-proxy/")):
+    for flag, path in (("KEEPWARM", "infra/cloudflare-render-keepwarm/"),
+                       ("PROXY", "infra/cloudflare-studio-proxy/")):
         assert f"grep -qE '^{path}'" in detect, f"detect step ignores {path}"
         assert f'{flag}="true"' in detect
     assert steps["Deploy Keep-Warm Worker"].get("if") == "steps.cf_changes.outputs.keepwarm == 'true'"

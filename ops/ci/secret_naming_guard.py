@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DEPRECATED shim — ইঞ্জিন এখন scripts/ci/secret_tools/guard.py-তে (Issue #1092 ফেজ ১)।
+"""DEPRECATED shim — ইঞ্জিন এখন ops/ci/secret_tools/guard.py-তে (Issue #1092 ফেজ ১)।
 
 বাংলা মন্তব্য: CLI চুক্তি অক্ষত — ops-maintenance.yml-এর `--check`, pytest
 harness-এর `--self-test` ও রোস্টার কল-সাইট পুরনো পাথেই চলবে; ফাইল-ডিলিট
@@ -12,7 +12,7 @@ from pathlib import Path
 
 try:
     import _repo_bootstrap  # noqa: F401  — repo-root import path SSOT (direct-run lane)
-except ModuleNotFoundError:  # package-import lane: scripts/ci এখনো sys.path-এ নেই
+except ModuleNotFoundError:  # package-import lane: ops/ci এখনো sys.path-এ নেই
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import _repo_bootstrap  # noqa: F401
 

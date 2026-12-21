@@ -52,7 +52,7 @@ def _only_declaration(name: str) -> list[str]:
 @pytest.mark.tier1
 @pytest.mark.parametrize("name", ["TaskStatus", "TaskState", "DeploymentStatus"])
 def test_each_lifecycle_enum_has_exactly_one_declaration(name):
-    assert _only_declaration(name) == ["core/contracts/canonical.py"]
+    assert _only_declaration(name) == ["apps/core/contracts/canonical.py"]
 
 
 # ── TaskStatus: union of the two execution vocabularies ─────────────────────
@@ -93,8 +93,8 @@ def test_task_state_keeps_the_lowercase_contract_and_dashboard_vocabularies():
 
 @pytest.mark.tier1
 @pytest.mark.parametrize("rel,name", [
-    ("core/adaptive_engine/task_engine.py", "TaskEngineState"),
-    ("core/external_agents/contracts/task_contract.py", "AgentTaskState"),
+    ("apps/core/adaptive_engine/task_engine.py", "TaskEngineState"),
+    ("apps/core/external_agents/contracts/task_contract.py", "AgentTaskState"),
 ])
 def test_the_rich_machines_are_renamed_not_flattened(rel, name):
     """A 14-state engine must not be squeezed into a 5-state vocabulary."""
@@ -104,7 +104,7 @@ def test_the_rich_machines_are_renamed_not_flattened(rel, name):
 
 @pytest.mark.tier1
 def test_the_engine_machine_kept_all_fourteen_states():
-    src = _src("core/adaptive_engine/task_engine.py")
+    src = _src("apps/core/adaptive_engine/task_engine.py")
     for state in ("RECEIVED", "UNDERSTANDING", "CAPABILITY_CHECK", "RESOURCE_CHECK",
                   "PREPARING", "REPAIRING", "DELIVERING", "ESCALATED"):
         assert state in src, state
@@ -112,7 +112,7 @@ def test_the_engine_machine_kept_all_fourteen_states():
 
 @pytest.mark.tier1
 def test_the_agent_contract_machine_kept_its_uppercase_values():
-    src = _src("core/external_agents/contracts/task_contract.py")
+    src = _src("apps/core/external_agents/contracts/task_contract.py")
     assert "WAITING_FOR_CHANNEL" in src and "CHECKPOINT" in src
 
 
@@ -148,13 +148,13 @@ def test_is_settled_is_fail_closed():
 
 @pytest.mark.tier1
 @pytest.mark.parametrize("rel,name", [
-    ("core/task_contract.py", "TaskStatus"),
-    ("core/task_contract.py", "TaskState"),
+    ("apps/core/task_contract.py", "TaskStatus"),
+    ("apps/core/task_contract.py", "TaskState"),
     # P2 split: the queue phase (and its canonical import) moved to zero_cost_queue.py;
     # the old module re-exports it (identity pinned in test_zero_cost_split_facade.py).
-    ("core/zero_cost_architecture/zero_cost_queue.py", "TaskStatus"),
-    ("core/adaptive_engine/deployment_tracker.py", "DeploymentStatus"),
-    ("core/deployment/production_deploy.py", "DeploymentStatus"),
+    ("apps/core/zero_cost_architecture/zero_cost_queue.py", "TaskStatus"),
+    ("apps/core/adaptive_engine/deployment_tracker.py", "DeploymentStatus"),
+    ("apps/core/deployment/production_deploy.py", "DeploymentStatus"),
 ])
 def test_migrated_sites_reexport(rel, name):
     assert not _declares(rel, name), f"{rel} declares {name} again"
@@ -165,7 +165,7 @@ def test_migrated_sites_reexport(rel, name):
 def test_the_approval_workflow_kept_its_own_uppercase_contract():
     """`pending_tasks` is an APPROVAL workflow, not execution status, and its
     UPPERCASE values are part of its contract."""
-    rel = "core/models/pending_tasks.py"
+    rel = "apps/core/models/pending_tasks.py"
     assert _declares(rel, "ApprovalTaskStatus")
     assert not _declares(rel, "TaskStatus")
     src = _src(rel)
@@ -174,7 +174,7 @@ def test_the_approval_workflow_kept_its_own_uppercase_contract():
 
 @pytest.mark.tier1
 def test_the_swarm_machine_kept_its_auto_values():
-    rel = "core/tier8/swarm_coordination_agent.py"
+    rel = "apps/core/tier8/swarm_coordination_agent.py"
     assert _declares(rel, "SwarmTaskStatus")
     assert not _declares(rel, "TaskStatus")
     assert "auto()" in _src(rel)
@@ -229,7 +229,11 @@ def test_contract_renames_do_not_silently_disable_existing_routers():
         "json.dumps(app.state.router_registration['failures']))"
     )
     env = {**os.environ, "CI": "true", "TESTING": "true", "RATE_LIMIT_ENABLED": "false"}
-    env.pop("PYTHONPATH", None)
+    # batch2: `core`/`api` packages now live under apps/ — keep standalone
+    # `python -c` resolvable without inheriting the outer pytest PYTHONPATH.
+    env["PYTHONPATH"] = os.pathsep.join(
+        [str(ROOT), str(ROOT / "apps"), str(ROOT / "apps" / "core")]
+    )
     result = subprocess.run(
         [sys.executable, "-c", code], cwd=ROOT, env=env,
         capture_output=True, text=True, timeout=90, check=False,

@@ -8,7 +8,7 @@
 #
 # Occurrences that are genuinely unavoidable (live config for running services,
 # test fixtures, detection tooling, point-in-time audit artifacts) are pinned in
-# scripts/security/internal_topology_baseline.txt as "path:count" lines.
+# ops/security/internal_topology_baseline.txt as "path:count" lines.
 # The baseline only shrinks over time — remove lines as scrubbing completes.
 #
 # Failure modes:
@@ -21,8 +21,8 @@ set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
 
-BASELINE="scripts/security/internal_topology_baseline.txt"
-SELF="scripts/security/check_internal_topology.sh"
+BASELINE="ops/security/internal_topology_baseline.txt"
+SELF="ops/security/check_internal_topology.sh"
 
 # Combined POSIX ERE. The 32-hex branch is boundary-guarded so 40-hex commit
 # SHAs and 64-hex hashes never match, while bare 32-hex IDs still do.

@@ -5,20 +5,20 @@
 এক ফাইলে; আচরণ আগের মতোই, শুধু `--type` দিয়ে লেন নির্বাচন:
 
     # Blocker: প্রয়োজনীয় পূর্বশর্ত — বর্তমান ইস্যু শেষ হওয়ার আগে যেটা মেরামত বাধ্যতামূলক
-    python scripts/agents/create_issue.py --type blocker \\
+    python ops/agents/create_issue.py --type blocker \\
         --parent-issue 1690 \\
         --title "fix(db): Missing tenant isolation check in mesh registry" \\
         --body "Mesh registry queries fail under multi-tenant isolation..." \\
         --role platform
 
     # Discovery: কাজের সময় পাওয়া অসম্পর্কিত বাগ/গ্যাপ — Charter Rule #7
-    python scripts/agents/create_issue.py --type discovery \\
+    python ops/agents/create_issue.py --type discovery \\
         --parent-issue 1690 \\
         --title "fix(db): vector store leaks across tenants on pagination" \\
         --body "While fixing #1690, discovered pagination doesn't enforce tenant_id..." \\
         --role coder --severity high
 
-    # Dry-run (উভয় টাইপে): python scripts/agents/create_issue.py --type discovery ... --dry-run
+    # Dry-run (উভয় টাইপে): python ops/agents/create_issue.py --type discovery ... --dry-run
 
 পার্থক্য (আগের চুক্তি অক্ষত):
     - Blocker  : prerequisite — `type:blocker` + `handoff:<role>` + exact-title dedup (#1997)
@@ -140,7 +140,7 @@ def append_living_observation(
         f"- **Would-be title:** {title.strip()}\n"
         + (f"- **Lane:** `{role}`\n" if role else "")
         + f"\n**Observation:**\n\n{body.strip()}\n\n"
-        f"_Automated by scripts/agents/create_issue.py — duplicate প্রতিরোধ, context এক জায়গায়।_"
+        f"_Automated by ops/agents/create_issue.py — duplicate প্রতিরোধ, context এক জায়গায়।_"
     )
     try:
         res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
@@ -243,7 +243,7 @@ def format_blocker_body(parent_issue: int, description: str, role: str) -> str:
 P1-high (upstream prerequisite — এটি না মিটলে #{parent_issue} স্তব্ধ)
 
 ### Touching Files (Scope Gate Boundary)
-ক্লেইম-সময় ঘোষিত হবে — `scripts/ci/atomic_claim.sh <this-issue> <agent> --files "…"` (coder সঠিক ফাইল-তালিকা ঘোষণা করবে; Scope Gate সেটিই যাচাই করবে)।
+ক্লেইম-সময় ঘোষিত হবে — `ops/ci/atomic_claim.sh <this-issue> <agent> --files "…"` (coder সঠিক ফাইল-তালিকা ঘোষণা করবে; Scope Gate সেটিই যাচাই করবে)।
 
 ### 3-Tier Verification Contract
 1. Reflection Check: `git grep -n "<symbol>"`
@@ -256,7 +256,7 @@ P1-high (upstream prerequisite — এটি না মিটলে #{parent_iss
 - **Blocks:** #{parent_issue}
 - **Action Required:** Resolve and merge this issue before completing #{parent_issue}.
 
-_Automated by `scripts/agents/create_issue.py --type blocker` per AGENTS.md Constitution Invariant 9 + Fixed Template Mandate (#2912)._"""
+_Automated by `ops/agents/create_issue.py --type blocker` per AGENTS.md Constitution Invariant 9 + Fixed Template Mandate (#2912)._"""
 
 
 def format_parent_comment(new_issue_number: int, title: str, role: str) -> str:
@@ -459,7 +459,7 @@ def format_discovery_body(
 {priority} (severity `{severity}` থেকে ম্যাপড)
 
 ### Touching Files (Scope Gate Boundary)
-ক্লেইম-সময় ঘোষিত হবে — `scripts/ci/atomic_claim.sh <this-issue> <agent> --files "…"` (যে agent ক্লেইম করবে সে-ই সঠিক ফাইল-তালিকা ঘোষণা করবে; Scope Gate সেটিই যাচাই করবে)।
+ক্লেইম-সময় ঘোষিত হবে — `ops/ci/atomic_claim.sh <this-issue> <agent> --files "…"` (যে agent ক্লেইম করবে সে-ই সঠিক ফাইল-তালিকা ঘোষণা করবে; Scope Gate সেটিই যাচাই করবে)।
 
 ### 3-Tier Verification Contract
 1. Reflection Check: `git grep -n "<symbol>"`
@@ -473,7 +473,7 @@ def format_discovery_body(
 - **Discovering agent:** `{role}` role
 - **Action Required:** This issue is available for any agent in the appropriate role lane to claim. The discovering agent should NOT fix it unless they claim it after their current PR merges.
 
-_Automated by `scripts/agents/create_issue.py --type discovery` per Charter Rule #7 (Discovery-Driven Issue Creation) + Fixed Template Mandate (#2912)._"""
+_Automated by `ops/agents/create_issue.py --type discovery` per Charter Rule #7 (Discovery-Driven Issue Creation) + Fixed Template Mandate (#2912)._"""
 
 
 def create_discovery_issue(

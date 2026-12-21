@@ -19,9 +19,9 @@ Group invariants (#3088 §2):
     hard-enforcement follow-up slice-এ (guard-wiring)।
 
 Usage (CLI — subcommand-ভিত্তিক):
-    python scripts/agents/group_taxonomy.py list
-    python scripts/agents/group_taxonomy.py validate governance
-    python scripts/agents/group_taxonomy.py lookup pipeline --json
+    python ops/agents/group_taxonomy.py list
+    python ops/agents/group_taxonomy.py validate governance
+    python ops/agents/group_taxonomy.py lookup pipeline --json
 """
 
 from __future__ import annotations

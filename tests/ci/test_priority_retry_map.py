@@ -30,22 +30,22 @@ def test_map_jobs_to_commands_known_and_unknown():
     assert unmapped == ["PR CodeQL (python)"]  # অজানা → fallback
     # ব্যর্থ Tier-1 Checks ও দুটো failed matrix job-ই তাদের সম্পূর্ণ shared runner script-এ rerun হয়.
     assert commands == [
-        ["bash", "scripts/ci/run_pr_checks_retry.sh"],
-        ["bash", "scripts/ci/run_pr_battery_shard.sh"],
-        ["bash", "scripts/ci/run_pr_guard_shard.sh"],
+        ["bash", "ops/ci/run_pr_checks_retry.sh"],
+        ["bash", "ops/ci/run_pr_battery_shard.sh"],
+        ["bash", "ops/ci/run_pr_guard_shard.sh"],
     ]
     # সুনির্দিষ্ট ক্রম (sorted set) — পুনরাবৃত্তি নেই
     commands2, unmapped2 = map_jobs_to_commands([
         "PR Tests (Tier 2 battery) (guards)",
         "PR Tests (Tier 2 battery) (guards)",
     ])
-    assert unmapped2 == [] and commands2 == [["bash", "scripts/ci/run_pr_guard_shard.sh"]]
+    assert unmapped2 == [] and commands2 == [["bash", "ops/ci/run_pr_guard_shard.sh"]]
 
 
 def test_shared_retry_scripts_cover_the_full_matrix_job_checks():
     root = Path(__file__).resolve().parents[2]
-    battery = (root / "scripts/ci/run_pr_battery_shard.sh").read_text(encoding="utf-8")
-    guards = (root / "scripts/ci/run_pr_guard_shard.sh").read_text(encoding="utf-8")
+    battery = (root / "ops/ci/run_pr_battery_shard.sh").read_text(encoding="utf-8")
+    guards = (root / "ops/ci/run_pr_guard_shard.sh").read_text(encoding="utf-8")
 
     assert "--budget-seconds 240 --stall-seconds 90" in battery
     assert "--coverage-json" in battery and "--junitxml" in battery
@@ -53,9 +53,9 @@ def test_shared_retry_scripts_cover_the_full_matrix_job_checks():
     assert "core/tests/unit_light/test_source_discovery.py" in guards
     assert "tests/ci/test_owner_approval.py" in guards
     assert "tests/ci/test_pr_pipeline_efficiency.py" in guards
-    assert "scripts/ops/wiring_atlas.py --check" in guards
-    assert "scripts/ci/import_time_ratchet.py" in guards
-    assert "scripts/ci/contract_fuzz_guard.py --check --max-time 30" in guards
+    assert "ops/ops/wiring_atlas.py --check" in guards
+    assert "ops/ci/import_time_ratchet.py" in guards
+    assert "ops/ci/contract_fuzz_guard.py --check --max-time 30" in guards
 
 
 def test_select_prior_run_policy():
@@ -224,8 +224,8 @@ def test_run_mapped_executes_the_complete_shared_shard_runners(tmp_path, monkeyp
     monkeypatch.setattr(stage.subprocess, "run", fake_run)
     assert stage_main(["--run-mapped", "--jobs-file", str(jobs_file)]) == 0
     assert calls == [
-        (["bash", "scripts/ci/run_pr_battery_shard.sh"], False),
-        (["bash", "scripts/ci/run_pr_guard_shard.sh"], False),
+        (["bash", "ops/ci/run_pr_battery_shard.sh"], False),
+        (["bash", "ops/ci/run_pr_guard_shard.sh"], False),
     ]
 
 

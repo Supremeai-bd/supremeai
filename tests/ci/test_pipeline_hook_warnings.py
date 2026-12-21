@@ -149,10 +149,10 @@ def test_hooks_wire_same_nonblocking_warning_and_keep_blocking_guards():
     hooks = yaml.safe_load((ROOT / ".pre-commit-config.yaml").read_text())["repos"][0]["hooks"]
     warning = next(h for h in hooks if h["id"] == "pipeline-failure-warning")
     assert warning["always_run"] and warning["verbose"] and not warning["pass_filenames"]
-    assert warning["entry"] == "python3 scripts/ci/check_ci_failures.py --warn-only"
+    assert warning["entry"] == "python3 ops/ci/check_ci_failures.py --warn-only"
     push = (ROOT / ".githooks/pre-push").read_text()
-    assert 'scripts/ci/check_ci_failures.py --warn-only ||' in push
-    assert '"$PY" scripts/ci/run_all_guards.py $ROSTER_FLAGS' in push
+    assert 'ops/ci/check_ci_failures.py --warn-only ||' in push
+    assert '"$PY" ops/ci/run_all_guards.py $ROSTER_FLAGS' in push
 
 
 def test_incomplete_rerun_is_not_a_confirmed_failure():

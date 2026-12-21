@@ -34,9 +34,9 @@ FIRST_PARTY_PACKAGES = {
     # `golden_goal_contract` flat import করে — repo-local source, PyPI dependency নয়
     # (Docker COPY-তে নেই)।
     "golden_outcomes", "golden_goal_contract",
-    # বাংলা (#2080 Phase 3): `scripts/ci/openapi_servers.py` — OpenAPI স্পেকের `servers`
+    # বাংলা (#2080 Phase 3): `ops/ci/openapi_servers.py` — OpenAPI স্পেকের `servers`
     # উৎপন্ন করে (`config/service_registry.yaml` থেকে)। দুটো জেনারেটর এটা flat নামেই
-    # আমদানি করে (`sys.path`-এ `scripts/ci` বসিয়ে), কারণ core স্ক্রিপ্ট থেকে
+    # আমদানি করে (`sys.path`-এ `ops/ci` বসিয়ে), কারণ core স্ক্রিপ্ট থেকে
     # `gateway.*` প্যাকেজ রিজলভ হয় না — আর দুটো আলাদা কপি রাখলে দুই স্পেকে দুই ঠিকানা
     # লেখা হতে পারত, যেটা ঠিক যে বিভ্রান্তি এই ফাইলটা দূর করতে বানানো।
     "openapi_servers",

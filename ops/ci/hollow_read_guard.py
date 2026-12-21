@@ -55,7 +55,7 @@ Verdict contract:
     exit 2  USAGE/INTERNAL  — bad invocation or internal error, never silent
 
 Usage:
-    python3 scripts/ci/hollow_read_guard.py --probe live \
+    python3 ops/ci/hollow_read_guard.py --probe live \
         [--tower-url https://supremeai-mcp-tower-live.onrender.com/mcp] \
         [--evidence-out /tmp/hollow_probe.json]
     (offline tests inject fakes directly; see tests/test_hollow_read_guard.py)
@@ -64,7 +64,7 @@ Usage:
 from __future__ import annotations
 
 # Host resolved from config/service_registry.yaml (env wins) — never a literal.
-from repo_paths import svc as _svc  # noqa: E402  (sibling module; scripts/ci is sys.path[0] on direct run)
+from repo_paths import svc as _svc  # noqa: E402  (sibling module; ops/ci is sys.path[0] on direct run)
 
 
 import argparse
@@ -75,7 +75,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 try:
-    from tower_name_tolerance import tolerant_tool_call  # flat: scripts/ci on sys.path
+    from tower_name_tolerance import tolerant_tool_call  # flat: ops/ci on sys.path
 except ImportError:  # pragma: no cover — package-style load (tests, CI runner)
     from ops.ci.tower_name_tolerance import tolerant_tool_call
 
@@ -519,7 +519,7 @@ def main(argv: list | None = None) -> int:
     def fetch(tool, arguments):
         # নাম-ঢেউ সহনশীল (U6): bridge.work_queue ↔ bridge_work_queue দোলনে
         # এক-বানান hardcode প্রোব-প্লেন অন্ধ করে — যুগ-লেজার ক্রমে চেষ্টা
-        # (scripts/ci/tower_name_tolerance.py, shared cure)।
+        # (ops/ci/tower_name_tolerance.py, shared cure)।
         return tolerant_tool_call(
             lambda n, a: tower_call(n, a, args.tower_url), tool, arguments)
 
