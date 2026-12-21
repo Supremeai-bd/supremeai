@@ -179,9 +179,9 @@ def run_live_fuzz(max_time: int, seed: int) -> tuple[dict[str, int], int, list[s
 
     # ops/ci/<guard>.py execution puts ops/ci on sys.path, not the
     # repo root — the in-repo gateway package lives at the root.
-    # বাংলা (#2567): gateway/ → apps/gateway, core/ → apps/core — parent dir
-    # (apps) ছাড়া `import gateway...`/`import core...` CI-তে ModuleNotFoundError।
-    for _p in (str(REPO_ROOT / "apps"), str(REPO_ROOT)):
+    # বাংলা (#2567): relocated packages require both the repository root and
+    # apps/; apps/core/ also preserves the #2373 absolute-import CI fix.
+    for _p in (str(REPO_ROOT / "apps" / "core"), str(REPO_ROOT / "apps"), str(REPO_ROOT)):
         if _p not in sys.path:
             sys.path.insert(0, _p)
     from schemathesis import openapi as st_openapi
