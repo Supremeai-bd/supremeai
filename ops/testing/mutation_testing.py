@@ -399,9 +399,14 @@ class ParallelMutantExecutor:
     def __init__(self, max_workers: int = DEFAULT_PARALLEL):
         self.max_workers = max_workers
 
-    def execute_all(self, mutants: list[Mutant], test_command: list[str] | None = None) -> list[Mutant]:
+    def execute_all(
+        self,
+        mutants: list[Mutant],
+        test_command: list[str] | None = None,
+        timeout: int = MUTANT_TIMEOUT,
+    ) -> list[Mutant]:
         """বাংলা মন্তব্য: সব mutant parallel-এ execute করে"""
-        executor = MutantExecutor(test_command)
+        executor = MutantExecutor(test_command, timeout=timeout)
         results = []
 
         with ProcessPoolExecutor(max_workers=self.max_workers) as pool:
@@ -547,12 +552,17 @@ class MutationTestRunner:
         test_command: list[str] | None = None,
         only_files: set[str] | None = None,
         max_mutants: int | None = None,
+        timeout: int = MUTANT_TIMEOUT,
     ):
         self.threshold = threshold
         self.parallel = parallel
         self.test_command = test_command
         self.only_files = only_files
         self.max_mutants = max_mutants
+        # run_cli (mutation_critical_paths) always passes timeout=… — the flag
+        # was added for _nightly-tests `--timeout 60` but the kwarg never landed
+        # here → TypeError crash (Deep Audit mutation step exit 1).
+        self.timeout = timeout
         self._mutants_used = 0
         self.report_generator = MutationReportGenerator()
 
@@ -589,10 +599,12 @@ class MutationTestRunner:
         if self.parallel > 1:
             logger.info(f"Executing mutants with {self.parallel} workers...")
             executor = ParallelMutantExecutor(self.parallel)
-            executed = executor.execute_all(mutants, test_command=self.test_command)
+            executed = executor.execute_all(
+                mutants, test_command=self.test_command, timeout=self.timeout
+            )
         else:
             logger.info("Executing mutants sequentially...")
-            executor = MutantExecutor(test_command=self.test_command)
+            executor = MutantExecutor(test_command=self.test_command, timeout=self.timeout)
             executed = [executor.execute(m) for m in mutants]
 
         result.mutants = executed
