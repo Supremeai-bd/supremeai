@@ -30,7 +30,7 @@ writer/importer must be classified here. Scan date: 2026-12-10 (`origin/main@210
 ## 2. Label set
 
 - **Decision (what labels exist / mean):** `config/labels.yml` (SSOT) →
-  `ops/ci/generate_label_policy.py` → `infrastructure/mcp-control-plane/sidecars/issue_label_policy.json`.
+  `ops/ci/generate_label_policy.py` → `infra/mcp-control-plane/sidecars/issue_label_policy.json`.
 - **Owner (enforcement):** `ops/ci/label_invariant_guard.py` (reuse — C3 adds **no**
   second registry).
 - **Low-level I/O:** `ops/ci/label_github_io.py`.
