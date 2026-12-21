@@ -28,7 +28,7 @@ def test_cors_wildcards_and_manual_sse_wildcard_headers_removed() -> None:
     sse_route = (REPO_ROOT / "apps" / "core" / "api" / "routes" / "stream_chat_sse.py").read_text(encoding="utf-8")
     assert '"Access-Control-Allow-Origin": "*"' not in sse_route
 
-    origin_validator = (REPO_ROOT / "core" / "security" / "origin_validator.py").read_text(encoding="utf-8")
+    origin_validator = (REPO_ROOT / "apps" / "core" / "security" / "origin_validator.py").read_text(encoding="utf-8")
     assert 'origin or "*"' not in origin_validator
 
     standalone_app = (REPO_ROOT / "core" / "ecosystem" / "standalone_app.py").read_text(encoding="utf-8")

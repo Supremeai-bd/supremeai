@@ -722,7 +722,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: >-
-          python3 -m scripts.ci.pr_auto_merge_freshness
+          python3 -m ops.ci.pr_auto_merge_freshness
           --repo "$GITHUB_REPOSITORY"
           --pr-number "$PR_NUMBER"
           --expected-head "$EXPECTED_HEAD_SHA"
@@ -866,7 +866,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: >-
-          python3 -m scripts.ci.pr_auto_merge_freshness
+          python3 -m ops.ci.pr_auto_merge_freshness
           --repo "$GITHUB_REPOSITORY"
           --pr-number "$PR_NUMBER"
           --expected-head "$EXPECTED_HEAD_SHA"
