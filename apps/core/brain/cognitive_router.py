@@ -31,15 +31,12 @@ DEFAULT_GENERAL_MODEL = f"groq/{GROQ_DEFAULT_MODEL}"
 
 
 def _visual_gen_enabled() -> bool:
-    """Issue #7 procedural-visual flag — default **on** (owner policy 2026-12-21:
-    free option = first priority, যদি paid image API থাকতেও)। Rollback:
-    ``SUPREMEAI_VISUAL_GEN=0``।"""
-    return os.getenv("SUPREMEAI_VISUAL_GEN", "1").strip().lower() in {
-        "1",
-        "true",
-        "yes",
-        "on",
-    }
+    """Issue #7 procedural-visual flag — single source: ``visual_gen.visual_gen_enabled``
+    (default **on**, owner policy 2026-12-21: free = first priority; rollback
+    ``SUPREMEAI_VISUAL_GEN=0``)। Lazy import = router boot-এ ভারী নয়।"""
+    from core.brain.visual_gen import visual_gen_enabled
+
+    return visual_gen_enabled()
 
 
 def classify_task_complexity(prompt: str) -> dict[str, Any]:
