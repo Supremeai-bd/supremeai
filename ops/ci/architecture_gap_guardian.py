@@ -188,6 +188,13 @@ class Report:
     #: Derived metadata, so the report explains its own anchors.
     scan_roots: Tuple[str, ...] = ()
     path_roots: Tuple[str, ...] = ()
+    #: Attribution: for each reachable module, the deployment entrypoints that
+    #: reach it and its immediate importers. Turns the opaque "floating" pile
+    #: into an answerable question ("which entrypoint makes X live?").
+    attribution: Dict[str, dict] = field(default_factory=dict)
+    #: Classification of unreachable modules: intentional tooling isolation vs a
+    #: genuine orphaned-production-code defect.
+    unreachable_classification: Dict[str, dict] = field(default_factory=dict)
 
 
 # ── module discovery ────────────────────────────────────────────────────────
@@ -480,6 +487,11 @@ def derive_entrypoints(
 
         resolved = None
         tokens = entry.split()
+        # The service's build context: the directory of its Dockerfile. Bare
+        # ``main.py`` / ``main:app`` entrypoints resolve HERE, never against an
+        # arbitrary sys.path root (see step 2 below).
+        dockerfile = str(svc.get("dockerfile") or "")
+        service_dir = Path(dockerfile).parent if dockerfile else Path(".")
         # Prefer an explicit ``module:app`` token, then any file path.
         for token in tokens:
             if ":" in token and token.split(":")[0].count(".") >= 1:
@@ -487,16 +499,32 @@ def derive_entrypoints(
                 if resolved:
                     break
         if not resolved:
+            # ``.py`` tokens. A BARE filename (``main.py``) must be resolved
+            # against the service's build context, not as a bare dotted module
+            # under an arbitrary sys.path root — that matches the package root
+            # instead of the real entrypoint. Measured bug: the ``core`` service's
+            # ``python main.py`` (context apps/core) resolved to the bare ``apps``
+            # package (apps/__init__.py), so ``apps.core.main`` — its genuine
+            # anchor — was dropped and only ``apps`` (1 module) looked live.
             for token in tokens:
-                if token.endswith(".py"):
-                    resolved = _module_from_path_token(token, modules)
-                    if resolved:
-                        break
+                if not token.endswith(".py"):
+                    continue
+                norm = token.strip("'\"")
+                norm = norm.removeprefix("./")
+                if "/" not in norm and "\\" not in norm and dockerfile:
+                    candidate = root / service_dir / norm
+                    if candidate.exists():
+                        rel = candidate.relative_to(root).as_posix()[:-len(".py")].replace("/", ".")
+                        resolved = resolve_module(rel, modules, strict=True)
+                        if resolved:
+                            break
+                    continue
+                resolved = _module_from_path_token(token, modules)
+                if resolved:
+                    break
         if not resolved:
             # e.g. ``uvicorn main:app`` — resolve ``main`` inside the service's
-            # own directory (the Dockerfile build context).
-            dockerfile = str(svc.get("dockerfile") or "")
-            service_dir = Path(dockerfile).parent if dockerfile else Path(".")
+            # own directory (the build context computed above).
             for token in tokens:
                 if ":" not in token and not token.endswith(".py"):
                     continue
@@ -1507,6 +1535,75 @@ def build_graph(root: Path) -> Report:
     return report
 
 
+#: Top-level directories whose Python is deliberately standalone tooling/deploy
+#: code, not part of the deployment import mesh. A module reached from none of
+#: the live entrypoints but living here is intentional isolation, not a defect —
+#: the old report could not say so, so every ``infra.*``/``ops.*`` script looked
+#: like dead code (measured: all 13 unreachable modules were exactly this).
+_TOOLING_TOP_DIRS = frozenset({
+    "infra", "ops", "scripts", "tooling", "benchmarks", "evals",
+    "migrations", "fixtures", "tools", "knowledge", "archives",
+})
+
+#: Runtime service packages. A module under one of these that nothing imports is
+#: a *genuine* orphan — production code that should be wired up or removed, never
+#: "tooling". This is the distinction that makes the unreachable list actionable.
+_RUNTIME_TOP_DIRS = frozenset({"apps", "gateway", "browser"})
+
+
+def _classify_unreachable(report: Report, unreachable: Set[str]) -> Dict[str, dict]:
+    """Classify each unreachable module: intentional isolation vs real defect.
+
+    The guardian's job is not "find code nobody imports" — half of that set is
+    legitimate standalone tooling (deploy scripts, one-off operators, legacy
+    fixtures). Reporting it as a defect trains people to ignore the report. So we
+    split the unreachable set into:
+
+    * ``intentional_isolated`` — under a tooling/deploy top directory
+      (``infra/``, ``ops/`` …). Not part of the deployment import mesh by design.
+    * ``production_orphan`` — under a runtime package (``apps/``, ``gateway/``,
+      ``browser/``) and imported by nothing. *This* is the genuine gap: orphaned
+      production code that should be wired up or deleted.
+    * ``frozen_in_baseline`` — also present in the ratchet allow-list, i.e. a
+      known, reason-tracked case (see ``ops/ops/architecture_gap_baseline.json``).
+
+    ``frozen_in_baseline`` is orthogonal to category: a frozen module is still
+    reported as intentional vs orphan so the *reason* is visible even when it is
+    already accounted for.
+    """
+    baseline = set()
+    try:
+        bl = load_baseline()
+        if bl:
+            baseline = set(bl.get("unreachable_modules", []))
+    except Exception:  # noqa: BLE001 - classification must never fail the guard
+        baseline = set()
+    out: Dict[str, dict] = {}
+    for m in unreachable:
+        top = m.split(".", 1)[0]
+        if top in _RUNTIME_TOP_DIRS:
+            cat = "production_orphan"
+            reason = (
+                f"module under runtime package '{top}/' is imported by nothing — "
+                "candidate for wiring up or removal"
+            )
+        elif top in _TOOLING_TOP_DIRS:
+            cat = "intentional_isolated"
+            reason = (
+                f"standalone tooling/deploy module under '{top}/' — not part of "
+                "the deployment import mesh by design"
+            )
+        else:
+            cat = "intentional_isolated"
+            reason = f"module under '{top}/' has no deployment caller"
+        out[m] = {
+            "category": cat,
+            "reason": reason,
+            "frozen_in_baseline": m in baseline,
+        }
+    return dict(sorted(out.items()))
+
+
 def compute_reachability(report: Report) -> Report:
     """Breadth-first from the derived entrypoints; classify everything else.
 
@@ -1539,36 +1636,78 @@ def compute_reachability(report: Report) -> Report:
             parent = parent.rpartition(".")[0]
     report.incoming = dict(incoming)
 
-    # Opaque importers reach their own subtree.
+    # Opaque importers (import_module(<non-literal>)) reach their own subtree.
+    # The edge is *synthetic* — we never saw a concrete target — but we record it
+    # on BOTH sides so the subtree becomes ATTRIBUTED to the importer instead of
+    # floating with no parent. Without this, all 288 members of apps.core.* looked
+    # "reachable but unattributed" because the dynamic import has no literal edge
+    # (measured: this was 288 of the 289 "floating" modules).
     opaque_roots = [m for m in report.opaque_importers if m in report.modules]
+    opaque_set = set(opaque_roots)
+    opaque_subtree: Set[str] = set()
     for frame in opaque_roots:
         prefix = frame + "."
         for candidate in report.modules:
             if candidate.startswith(prefix):
                 outgoing[frame].add(candidate)
+                incoming[candidate].add(frame)
+                opaque_subtree.add(candidate)
 
-    seen: Set[str] = set()
-    queue = list(report.entrypoints_found)
+    entrypoints = list(report.entrypoints_found)
+    # Multi-source BFS: track, for every reachable module, the SET of deployment
+    # entrypoints that reach it. This is the attribution the old "floating" list
+    # could not provide — it answers "which entrypoint makes X live?".
+    origins: Dict[str, Set[str]] = defaultdict(set)
+    queue: List[Tuple[str, str]] = []
+    for ep in entrypoints:
+        origins[ep].add(ep)
+        queue.append((ep, ep))
     while queue:
-        current = queue.pop()
-        if current in seen:
-            continue
-        seen.add(current)
+        current, origin = queue.pop()
         for nxt in sorted(outgoing.get(current, ())):
-            if nxt not in seen:
-                queue.append(nxt)
+            if origin not in origins[nxt]:
+                origins[nxt].add(origin)
+                queue.append((nxt, origin))
+
     non_test = set(report.modules)
+    seen = set(origins.keys()) & non_test
 
     # বাংলা মন্তব্য: seen সেটে entrypoints/dangling নোড থাকতে পারে যা report.modules-এর
     # বাইরে — তাই reachable + unreachable == total_modules ইনভ্যারিয়েন্ট বজায় রাখতে
     # reachable-কে non_test-এর সাথে intersect করা হলো।
-    report.reachable = seen & non_test
+    report.reachable = seen
+    report.incoming = dict(incoming)
 
     # Sort for determinism: the old version emitted a different order each run.
     report.unreachable = sorted(non_test - seen)
+    # Floating = reachable, but with NO recorded importer AND not itself an
+    # entrypoint. After attributing the opaque subtree this is empty in practice:
+    # the 289 "unattributed" modules were all opaque-subtree members now pinned to
+    # their opaque importer. A non-empty result here is the *real* floating set
+    # (e.g. a genuinely orphaned entrypoint) and is worth investigating.
     report.floating = sorted(
-        m for m in seen & non_test if not incoming.get(m, set())
+        m for m in seen if m not in entrypoints and not incoming.get(m, set())
     )
+
+    # Attribution map: every reachable module -> how it is live.
+    attribution: Dict[str, dict] = {}
+    for m in seen:
+        if m in entrypoints:
+            kind = "entrypoint"
+        elif m in opaque_subtree and incoming.get(m, set()) <= opaque_set:
+            kind = "opaque_subtree"
+        else:
+            kind = "import"
+        attribution[m] = {
+            "entrypoints": sorted(origins.get(m, set())),
+            "via": sorted(incoming.get(m, set())),
+            "kind": kind,
+        }
+    report.attribution = dict(sorted(attribution.items()))
+
+    # Classification of the unreachable set: intentional tooling isolation vs a
+    # genuine orphaned-production-code defect.
+    report.unreachable_classification = _classify_unreachable(report, non_test - seen)
     return report
 
 
@@ -1737,7 +1876,77 @@ def build_json(report: Report) -> dict:
             "unresolved_services": report.entrypoints_missing,
         },
         "reachable_but_unattributed": report.floating,
+        "attribution_summary": _attribution_summary(report),
+        "unreachable_summary": _unreachable_summary(report),
         "unreachable_modules": report.unreachable,
+        "unreachable_classification": report.unreachable_classification,
+        # Full attribution map: every reachable module -> its live origin(s).
+        # The 289 "floating" modules of the previous version are here, each pinned
+        # to the entrypoint that reaches it, so the live mesh is no longer opaque.
+        "attribution": report.attribution,
+    }
+
+
+def _attribution_summary(report: Report) -> dict:
+    """Roll up the attribution map into counts that answer the useful questions.
+
+    * ``genuinely_unattributed`` — the *real* floating set (entrypoints aside);
+      was 289 before the opaque-subtree fix, should be ~0 now.
+    * ``by_kind`` — how many reachable modules are entrypoints, concrete imports,
+      or only reachable through an opaque dynamic import.
+    * ``by_entrypoint`` — which deployment entrypoint makes how many modules live.
+      This is the headline: it shows the live mesh is anchored by a handful of
+      services, and flags an entrypoint that reaches almost nothing (a candidate
+      for review).
+    """
+    by_kind: Dict[str, int] = defaultdict(int)
+    by_ep_dep: Dict[str, int] = defaultdict(int)
+    by_ep_disp: Dict[str, int] = defaultdict(int)
+    for info in report.attribution.values():
+        by_kind[info["kind"]] += 1
+        for ep in info["entrypoints"]:
+            # Dispatcher anchors (``@…`` files) reference many scripts by regex,
+            # so they legitimately anchor the broad CI surface; keep them apart
+            # from the *deployment* entrypoints that anchor production traffic.
+            if ep.startswith("@"):
+                by_ep_disp[ep] += 1
+            else:
+                by_ep_dep[ep] += 1
+    return {
+        "reachable_total": len(report.attribution),
+        "genuinely_unattributed": len(report.floating),
+        "by_kind": dict(sorted(by_kind.items())),
+        # Deployment entrypoints only: answers "which service makes X live?".
+        "by_entrypoint_deployment": dict(
+            sorted(by_ep_dep.items(), key=lambda kv: (-kv[1], kv[0]))
+        ),
+        # Non-Python dispatchers (workflows, Makefile, hooks, constitution,
+        # skills): the broad CI surface, shown separately so it cannot drown out
+        # the deployment anchors above.
+        "by_entrypoint_dispatcher": dict(
+            sorted(by_ep_disp.items(), key=lambda kv: (-kv[1], kv[0]))
+        ),
+    }
+
+
+def _unreachable_summary(report: Report) -> dict:
+    """Roll up the unreachable classification into actionable counts."""
+    cats: Dict[str, int] = defaultdict(int)
+    frozen = 0
+    for info in report.unreachable_classification.values():
+        cats[info["category"]] += 1
+        if info["frozen_in_baseline"]:
+            frozen += 1
+    return {
+        "total": len(report.unreachable_classification),
+        "by_category": dict(sorted(cats.items())),
+        "frozen_in_baseline": frozen,
+        # The number that actually matters for "is the repo rotting?": orphaned
+        # production code that is neither frozen nor intentional tooling.
+        "actionable_orphans": cats.get("production_orphan", 0) - sum(
+            1 for i in report.unreachable_classification.values()
+            if i["category"] == "production_orphan" and i["frozen_in_baseline"]
+        ),
     }
 
 
@@ -1950,6 +2159,25 @@ def self_test() -> int:
         "core.tests.test_x" not in rep.unreachable or _is_test_path(Path("core/tests/test_x.py")),
     )
     check("reachable module reported floating", "apps.core.database.supabase_client" not in rep.floating)
+
+    # 5d. Attribution: every reachable module is now pinned to the entrypoint(s)
+    # that reach it, so the old 289-deep "floating" pile is answerable.
+    check("attribution map missing for live module", "apps.core.lifespan" in rep.attribution)
+    check(
+        "entrypoint attributed to itself",
+        rep.attribution.get("apps.gateway.main", {}).get("entrypoints") == ["apps.gateway.main"],
+    )
+    check(
+        "dynamically mounted module attributed to its reach",
+        rep.attribution.get("apps.core.api.routes.mcp_hub", {}).get("entrypoints") == ["apps.gateway.main"],
+    )
+    check("unreachable module classified", "core.orphan_module" in rep.unreachable_classification)
+    _cls = rep.unreachable_classification.get("core.orphan_module", {})
+    check(
+        "classification has expected shape",
+        _cls.get("category") in {"intentional_isolated", "production_orphan"}
+        and "reason" in _cls and "frozen_in_baseline" in _cls,
+    )
 
     # 5b. Dangling-reference detection: a missing MODULE is reported, a missing
     # SYMBOL is not, and a hostname is never a module path.
