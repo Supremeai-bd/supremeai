@@ -29,15 +29,21 @@ POINTER_PATHS = [REPO_ROOT / "apps" / "core" / "AGENTS.md", REPO_ROOT / "vscode"
 HEADER = "<!-- GENERATED FILE — DO NOT EDIT BY HAND -->\n<!-- Source of truth: .github/constitution/rules.yml · Generator: ops/ci/generate_agents_md.py -->\n<!-- CI drift check: unified-pipeline.yml → “AGENTS.md must match the constitution SSOT”. To change rules, edit rules.yml. -->\n"
 
 
-def render_pointer(scope_dir: str) -> str:
-    """Render a compact (<1 KB) SSOT pointer stub for subdirectory workspaces."""
+def render_pointer(scope_dir: str, depth: int = 1) -> str:
+    """Render a compact (<1 KB) SSOT pointer stub for subdirectory workspaces.
+
+    depth = directory levels below the repo root (vscode/ → 1, apps/core/ → 2);
+    the `../`-chain must match it or docs-link-integrity finds dead links
+    (#2567 relocation: core/AGENTS.md → apps/core/AGENTS.md doubled the depth).
+    """
+    up = "../" * depth
     return (
         "<!-- GENERATED POINTER — DO NOT EDIT BY HAND -->\n"
         "<!-- Source of truth: .github/constitution/rules.yml · Generator: ops/ci/generate_agents_md.py -->\n\n"
         f"# SupremeAI `{scope_dir}/` — Canonical Constitution Pointer\n\n"
         "> বাংলা নির্দেশিকা: ডুপ্লিকেট টোকেন অপচয় ও রুল-ড্রিফট রোধে পূর্ণ সংবিধান শুধুমাত্র রিপো রুটে সংরক্ষিত।\n\n"
-        "- **Single Source of Truth (Human/Agent Readable):** [`../AGENTS.md`](../AGENTS.md)\n"
-        "- **Machine-Readable Gate Registry:** [`../.github/constitution/rules.yml`](../.github/constitution/rules.yml)\n"
+        f"- **Single Source of Truth (Human/Agent Readable):** [`{up}AGENTS.md`]({up}AGENTS.md)\n"
+        f"- **Machine-Readable Gate Registry:** [`{up}.github/constitution/rules.yml`]({up}.github/constitution/rules.yml)\n"
         "- সাবডিরেক্টরিতে কাজ শুরুর আগে রুট `AGENTS.md` পড়ো (`cat AGENTS.md`); এই ফাইল হাতে এডিট করবে না।\n"
     )
 
@@ -216,7 +222,8 @@ def main() -> int:
     expected_pairs: list[tuple[Path, str]] = [(out_path, rendered)]
     if out_path.resolve() == AGENTS_PATH.resolve():
         for ptr in POINTER_PATHS:
-            expected_pairs.append((ptr, render_pointer(ptr.parent.name)))
+            depth = len(ptr.parent.relative_to(REPO_ROOT).parts)
+            expected_pairs.append((ptr, render_pointer(ptr.parent.name, depth=depth)))
 
     def _rel(p: Path) -> str:
         return p.relative_to(REPO_ROOT).as_posix() if p.is_relative_to(REPO_ROOT) else p.as_posix()
