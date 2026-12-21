@@ -156,9 +156,9 @@ export function markAccountQuotaExhausted(label: string, untilMs: number = nextQ
     if (!currentUsage || currentUsage.count < upstashSoftThreshold() || currentUsage.windowStartMs !== windowStartMs) {
       quotaUsageCount.set(label, { count: upstashSoftThreshold(), windowStartMs });
     }
-    console.warn(
-      `[redis-chain] Upstash account "${label}" কোটা শেষ — ` +
-        `cooldown until ${new Date(untilMs).toISOString()} (স্বয়ংক্রিয় auto-rotate সক্রিয়)।`,
+// বাংলা (CodeQL js/clear-text-logging): tainted মান লগে যাবে না — static tag।
+      console.warn(
+      "[redis-chain] Upstash account quota exhausted — cooldown active (auto-rotate on).",
     );
     const stampedUsage = quotaUsageCount.get(label);
     if (stampedUsage) {
@@ -296,10 +296,9 @@ export function assertCooldownInvariant(label: string, nowMs: number = Date.now(
   const entry = quotaUsageCount.get(label);
   const count = entry && entry.windowStartMs === currentQuotaWindowStartMs(nowMs) ? entry.count : 0;
   if (count >= upstashSoftThreshold()) return true;
-  console.warn(
-    `[redis-chain] COOLDOWN INVARIANT VIOLATION (#1345): "${label}" is cooling until ` +
-      `${new Date(until).toISOString()} but own usage is ${count}/${upstashCommandLimit()} ` +
-      `(< soft threshold ${upstashSoftThreshold()}) — mis-stamped slot self-healed.`,
+// বাংলা (CodeQL js/clear-text-logging): tainted মান লগে যাবে না — static tag।
+        console.warn(
+    "[redis-chain] COOLDOWN INVARIANT VIOLATION (#1345): mis-stamped slot self-healed (details withheld).",
   );
   quotaCooldownUntil.delete(label);
   persistCooldownClear(label);
@@ -512,10 +511,9 @@ export function maybePreemptiveRotate(label: string, nowMs: number = Date.now())
   if (count < upstashSoftThreshold()) return false;
   if (isAccountQuotaExhausted(label, nowMs)) return false;
   markAccountQuotaExhausted(label, nextQuotaResetEpochMs(nowMs));
-  console.warn(
-    `[redis-chain] PREEMPTIVE ROTATION (#646): "${label}" সফট থ্রেশহোল্ড ${upstashSoftThreshold()} ` +
-      `অতিক্রম করেছে (local estimate: ${count}/${upstashCommandLimit()}) — 500k error হওয়ার আগেই ` +
-      `পরের account-এ rotate করা হলো (zero rejected requests)।`,
+// বাংলা (CodeQL js/clear-text-logging): tainted মান লগে যাবে না — static tag।
+        console.warn(
+    "[redis-chain] PREEMPTIVE ROTATION (#646): soft threshold exceeded — rotated to next account (zero rejected requests).",
   );
   return true;
 }

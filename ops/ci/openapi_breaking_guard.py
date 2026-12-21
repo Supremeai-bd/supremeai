@@ -57,7 +57,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-CONTRACT_FILE = "api-schemas/gateway.openapi.yaml"
+CONTRACT_FILE = "config/api-schemas/gateway.openapi.yaml"  # #2567
 OASDIFF_BINARY = "oasdiff"
 # Single SSOT pin for the differ version (issue #1711 adoption path step 3):
 # OpenAPI 3.1 is GA since oasdiff v1.15.0 (official docs/OPENAPI-31.md), and the
@@ -380,7 +380,7 @@ def self_test() -> bool:
         git("init", "-q")
         git("config", "user.email", "guard@example.invalid")
         git("config", "user.name", "Guard Self-Test")
-        (repo / "api-schemas").mkdir()
+        (repo / "config" / "api-schemas").mkdir(parents=True)  # #2567: CONTRACT_FILE=config/api-schemas/…
         cfile = repo / CONTRACT_FILE
         cfile.write_text("openapi: 3.1.0\ninfo:\n  title: t\n  version: 1.0.0\npaths: {}\n", encoding="utf-8")
         git("add", "-A")

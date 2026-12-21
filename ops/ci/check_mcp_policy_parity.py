@@ -31,8 +31,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 GENERATOR = REPO_ROOT / "ops" / "ci" / "generate_mcp_policy.py"
 TOWER_DIR = REPO_ROOT / "infra" / "mcp-control-plane"
 TOWER_DUMP = TOWER_DIR / "policy_parity_dump.ts"
-# বাংলা (#2567): backend/ → apps/core — core.* package এখান থেকেই আসে।
-BACKEND_ROOT = REPO_ROOT / "apps" / "core"
+# বাংলা (#2567): core.* package-এর parent = apps/ (sys.path-এ apps থাকলেই
+# `import core.mcp_runtime...` → apps/core/mcp_runtime হয়; apps/core নিজে
+# দিলে core/ খোঁজে না — CI-তে PYTHONPATH নেই, তাই এই path-ই একমাত্র ভরসা।
+BACKEND_ROOT = REPO_ROOT / "apps"
 
 
 def _run(cmd: list[str], cwd: Path) -> tuple[int, str]:

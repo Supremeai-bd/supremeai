@@ -4,7 +4,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts' / 'ci'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'ops' / 'ci'))  # #2567: scripts/ci → ops/ci
 import run_guards as runner
 
 
@@ -15,7 +15,7 @@ def test_unknown_guards_and_constitution_guards_are_never_filtered():
 
 def test_watch_paths_filter_only_unrelated_changes():
     cmd = ['python', 'ops/ci/check_gateway_bypass.py', '--check']
-    assert runner._matches(['gateway/main.py'], runner._paths_for(cmd))
+    assert runner._matches(['apps/gateway/main.py'], runner._paths_for(cmd))  # #2567
     assert not runner._matches(['docs/example.md'], runner._paths_for(cmd))
     assert runner._matches([], runner._paths_for(cmd))
 

@@ -307,7 +307,8 @@ async function persist(task: TaskRecord): Promise<void> {
     if (!client) return;
     await client.hset(String(task.issue), JSON.stringify(task));
   } catch (err) {
-    console.warn(`[task-registry] persist(${task.issue}) skipped: ${(err as Error).message}`);
+    // বাংলা (CodeQL js/clear-text-logging): tainted মান লগে যাবে না — static tag।
+      console.warn("[task-registry] persist skipped (details withheld).");
   }
 }
 
@@ -317,7 +318,8 @@ async function persistDelete(issue: number): Promise<void> {
     if (!client) return;
     await client.hdel(String(issue));
   } catch (err) {
-    console.warn(`[task-registry] hdel(${issue}) skipped: ${(err as Error).message}`);
+    // বাংলা (CodeQL js/clear-text-logging): tainted মান লগে যাবে না — static tag।
+      console.warn("[task-registry] hdel skipped (details withheld).");
   }
 }
 
@@ -647,7 +649,8 @@ export async function refreshFromGitHub(): Promise<{ ok: boolean; error?: string
       lastSyncAtMs = Date.now();
       lastSyncOk = false;
       const message = (err as Error).message;
-      console.warn(`[task-registry] GitHub sync failed (queue keeps last known state): ${message}`);
+      // বাংলা (CodeQL js/clear-text-logging): tainted মান লগে যাবে না — static tag।
+      console.warn("[task-registry] GitHub sync failed (queue keeps last known state; details withheld).");
       return { ok: false, error: message };
     } finally {
       syncInFlight = null;
@@ -691,7 +694,8 @@ export async function initTaskRegistry(): Promise<{ hydrated: number; memoryOnly
     console.log(`[task-registry] hydrated ${hydrated} task record(s) from Redis`);
     return { hydrated, memoryOnly: false };
   } catch (err) {
-    console.warn(`[task-registry] hydrate failed (memory-only continues): ${(err as Error).message}`);
+    // বাংলা (CodeQL js/clear-text-logging): tainted মান লগে যাবে না — static tag।
+      console.warn("[task-registry] hydrate failed (memory-only continues; details withheld).");
     return { hydrated: 0, memoryOnly: true };
   }
 }

@@ -164,8 +164,10 @@ SOURCE_EXTENSIONS = frozenset({
 # gate. A clone only qualifies as test noise when BOTH sides are test files and
 # it is shorter than --test-min-lines (default 15). Longer test clones and any
 # implementation-side clone are still reported.
+# #2567-পরবর্তী naming: infra/mcp-control-plane-এর সুইট test_*.ts / *_test.ts
+# (.py-এর পাশে) — নয়তো test-symmetry filter সেই সুইটের জন্য নিভৃত থাকে।
 TEST_FILE_RE = re.compile(
-    r"(^|/)(tests?/|__tests?__/)|(^|/)(test_[^/]*\.py|[^/]*_test\.py|[^/]*\.test\.[jt]sx?)$",
+    r"(^|/)(tests?/|__tests?__/)|(^|/)(test_[^/]*\.(py|js|jsx|ts|tsx)|[^/]*_test\.(py|js|jsx|ts|tsx)|[^/]*\.test\.[jt]sx?)$",
     re.IGNORECASE,
 )
 

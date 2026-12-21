@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-ROUTES_DIR = REPO_ROOT / "core" / "api" / "routes"
+ROUTES_DIR = REPO_ROOT / "apps" / "core" / "api" / "routes"  # #2567: core/ → apps/core/
 
 #: গেটওয়ে-ইনস্ট্যান্স মনে রাখা নাম — `from core.llm.llm_gateway import <n>`।
 GATEWAY_IMPORT_NAMES = {"llm_gateway", "get_llm_gateway", "GatewayManager"}

@@ -76,16 +76,16 @@ WATCH_PATHS: dict[str, tuple[str, ...]] = {
     ),
     "cost_per_task.py": ("ops/eval/cost_per_task.py",),
     "feedback_to_eval.py": ("ops/eval/feedback_to_eval.py",),
-    "openapi_breaking_guard.py": ("api-schemas/", "gateway/", "core/"),
-    "contract_codegen_guard.py": ("api-schemas/", "core/", "gateway/"),
+    "openapi_breaking_guard.py": ("config/api-schemas/", "apps/gateway/", "apps/core/"),  # #2567
+    "contract_codegen_guard.py": ("config/api-schemas/", "apps/core/", "apps/gateway/"),  # #2567
     "contract_parity_guard.py": (
-        "core/",
-        "gateway/",
-        "api-schemas/",
-        "examples/gateway_client.py",
+        "apps/core/",
+        "apps/gateway/",
+        "config/api-schemas/",
+        "public-mirror/examples/gateway_client.py",
         "public-mirror/packages/contracts/",
         "ops/ci/contract_parity_guard.py",
-    ),
+    ),  # #2567
     "core_gateway_parity_guard.py": ("core/", "gateway/"),
     "skill_conformance_guard.py": ("ops/", ".agents/", "skills/"),
     "docs_link_integrity_guard.py": ("docs/", "README.md", ".github/"),
@@ -94,11 +94,11 @@ WATCH_PATHS: dict[str, tuple[str, ...]] = {
     "env_mode_guard.py": ("core/", "gateway/"),
     "check_migration_safety.py": ("core/alembic_migrations/", "gateway/"),
     "migration_contract.py": ("core/alembic_migrations/", "gateway/"),
-    "check_database_schema.py": ("core/", "supabase/"),
+    "check_database_schema.py": ("apps/core/", "supabase/"),  # #2567
     "check_frontend_secrets.py": ("studio/", "frontend/", "src/", "public/"),
     "check_react_cleanup.py": ("studio/", "frontend/", "src/"),
     "check_single_frontend.py": ("studio/", "frontend/", "src/"),
-    "check_gateway_bypass.py": ("gateway/", "core/"),
+    "check_gateway_bypass.py": ("apps/gateway/", "apps/core/"),  # #2567
     "check_import_budget.py": ("core/", "gateway/"),
     "check_singleton_inits.py": ("core/", "gateway/"),
     "check_truthy_env_var.py": ("core/", "gateway/", "ops/"),
@@ -167,7 +167,7 @@ WATCH_PATHS: dict[str, tuple[str, ...]] = {
     "fleet_contract_probe.py": ("core/", "gateway/", "infra/"),
     "check_critical_invariants.py": ("core/", "gateway/", "ops/"),
     "service_entrypoint_census.py": ("core/", "gateway/", "ops/"),
-    "contract_fuzz_guard.py": ("api-schemas/", "core/", "gateway/"),
+    "contract_fuzz_guard.py": ("config/api-schemas/", "apps/core/", "apps/gateway/"),  # #2567
     "check_hardcoded_deployment_config.py": ("core/", "gateway/", "ops/"),
     "push_history_guard.py": ("ops/ci/", ".githooks/"),
 }

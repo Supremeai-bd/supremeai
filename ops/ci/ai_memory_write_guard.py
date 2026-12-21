@@ -76,7 +76,7 @@ _RUNTIME_PASSTHROUGH: Final = frozenset(
 )
 
 #: Static স্ক্যানের ডিফল্ট রুট ও সাফিক্স (টেস্ট/ডকস/মিরর বাদ — ওরা লেখক নয়)।
-SCAN_ROOTS: Final = ("core", "gateway", "ops", "browser", "api-schemas", "supabase")
+SCAN_ROOTS: Final = ("core", "gateway", "ops", "browser", "config/api-schemas", "supabase")  # #2567
 SCAN_SUFFIXES: Final = (".py", ".ts", ".js", ".mjs", ".cjs", ".sql")
 SCAN_EXCLUDED_DIR_PARTS: Final = frozenset(
     {"tests", "__pycache__", "node_modules", ".git", ".patches", "public-mirror"}

@@ -38,7 +38,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 GUARD = REPO_ROOT / "ops" / "ci" / "openapi_breaking_guard.py"
-CONTRACT = "api-schemas/gateway.openapi.yaml"
+CONTRACT = "config/api-schemas/gateway.openapi.yaml"  # #2567
 TRAILER = "contract-break-approved:"
 TAG = "[openapi-breaking-guard]"
 
@@ -197,7 +197,7 @@ def _sandbox_repo() -> tuple[Path, str, Path]:
     _git(repo, "init", "-q")
     _git(repo, "config", "user.email", "guard-test@example.invalid")
     _git(repo, "config", "user.name", "Guard Test")
-    (repo / "api-schemas").mkdir()
+    (repo / "config" / "api-schemas").mkdir(parents=True)  # #2567
     cfile = repo / CONTRACT
     cfile.write_text("openapi: 3.1.0\ninfo:\n  title: t\n  version: 1.0.0\npaths: {}\n", encoding="utf-8")
     _git(repo, "add", "-A")

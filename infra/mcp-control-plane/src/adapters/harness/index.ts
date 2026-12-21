@@ -41,8 +41,9 @@ export class HarnessAdapter {
       });
       return { ok: res.data?.status === "SUCCESS", message: "Harness API connected successfully" };
     } catch (err: any) {
-  console.error(err instanceof Error ? err.name : "error");
-      return { ok: false, message: `Harness ping failed: ${err?.message || err}` };
+      // বাংলা (CodeQL js/clear-text-logging): tainted err property log-এ যাবে না।
+      console.error("[harness] ping failed");
+      return { ok: false, message: "Harness ping failed (details withheld)" };
     }
   }
 
@@ -73,7 +74,8 @@ export class HarnessAdapter {
       });
       return res?.data?.pipelineExecutionSummary || null;
     } catch (err) {
-  console.error(err instanceof Error ? err.name : "error");
+      // বাংলা (CodeQL js/clear-text-logging): tainted err property log-এ যাবে না।
+      console.error("[harness] pipeline summary fetch failed");
       return null;
     }
   }

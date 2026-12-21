@@ -422,12 +422,12 @@ def sync_satellite(
                     f"({target_repo}) — package-true layout is 'gateway/' (#1772)"
                 )
             # Sync workflows cleanly with pruning for supremeai-api
-            api_wf_src = repo_root / "gateway" / ".github" / "workflows"
+            api_wf_src = repo_root / "apps" / "gateway" / ".github" / "workflows"  # #2567
             if api_wf_src.exists():
                 sync_workflows(api_wf_src, tmp_repo / ".github" / "workflows")
                 print(f"📋 Synchronized workflows (with stale pruning) in {target_repo}")
             # Sync clean admin_auth into root of supremeai-api
-            root_auth = repo_root / "gateway" / "admin_auth.py"
+            root_auth = repo_root / "apps" / "gateway" / "admin_auth.py"  # #2567
             if root_auth.exists():
                 shutil.copy2(root_auth, tmp_repo / "admin_auth.py")
                 print(f"📋 Synced clean admin_auth.py to root in {target_repo}")
@@ -436,12 +436,12 @@ def sync_satellite(
             # byte-identically, or the root surface silently drifts to an older
             # unsanitized revision (observed live: satellite root main.py was 90 lines
             # behind, missing the entire sanitization hardening).
-            root_main = repo_root / "gateway" / "main.py"
+            root_main = repo_root / "apps" / "gateway" / "main.py"  # #2567
             if root_main.exists():
                 shutil.copy2(root_main, tmp_repo / "main.py")
                 print(f"📋 Synced root entrypoint gateway/main.py -> main.py (root) in {target_repo}")
             # Sync central API schemas into contracts/schemas/ in supremeai-api
-            schemas_src = repo_root / "api-schemas"
+            schemas_src = repo_root / "config" / "api-schemas"  # #2567
             if schemas_src.exists():
                 copy_tree_contents(schemas_src, tmp_repo / "contracts" / "schemas", prune=True)
                 print(f"📋 Synced API schemas -> contracts/schemas in {target_repo}")

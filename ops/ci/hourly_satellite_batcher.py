@@ -64,10 +64,10 @@ _SHA_RE: Final = re.compile(r"^[0-9a-f]{40}$")
 ROUTING_MATRIX: Final = (
     ("examples/dashboard-preview/", "studio"),
     ("infra/mcp-control-plane/", "mcp"),
-    ("api-schemas/dashboard.", "studio"),
-    ("api-schemas/gateway.", "api"),
-    ("api-schemas/task-router.", "core"),
-    ("api-schemas/command.", "command"),
+    ("config/api-schemas/dashboard.", "studio"),
+    ("config/api-schemas/gateway.", "api"),
+    ("config/api-schemas/task-router.", "core"),
+    ("config/api-schemas/command.", "command"),
     ("api-schemas/agent-runner.", "agents"),
     ("api-schemas/heartbeat.", "mcp"),
     ("api-schemas/telemetry-log.", "sdk"),
@@ -419,7 +419,7 @@ def self_test() -> bool:
     assert route_path("studio/app.tsx") == "studio"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert route_path("examples/dashboard-preview/x.html") == "studio"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert route_path("api/gateway.ts") == "api"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
-    assert route_path("api-schemas/gateway.openapi.yaml") == "api"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert route_path("config/api-schemas/gateway.openapi.yaml") == "api"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert route_path("core/router.py") == "core"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert route_path("command/telegram.py") == "command"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert route_path("handlers/telegram_bot.py") == "command"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)

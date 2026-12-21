@@ -74,7 +74,7 @@ class SentinelPairLoading(unittest.TestCase):
         """Regression pin: the sync must map gateway/main.py to the api satellite root."""
         src = inspect.getsource(sync)
         self.assertIn('tmp_repo / "main.py"', src)
-        self.assertIn('repo_root / "gateway" / "main.py"', src)
+        self.assertIn('repo_root / "apps" / "gateway" / "main.py"', src)  # #2567
 
 
 class SentinelVerification(unittest.TestCase):

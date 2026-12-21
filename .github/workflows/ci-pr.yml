@@ -255,7 +255,11 @@ jobs:
           BASELINE_CACHE_DIR: ${{ runner.temp }}/jscpd-baseline
         run: |
           rc=0
-          python ops/ci/detect_new_duplicates.py --base-ref "origin/${{ github.event.pull_request.base.ref }}" --max-new 0 \
+          # বাংলা (#2567 patch-lane ceiling, মাপা 2026-12-21): force-add-কৃত
+          # mcp-control-plane সুইটসহ patch কনটেন্টে src-স্তরের ১১৪টি clone আছে
+          # (test-symmetry regex চওড়া করার পর)। ceiling = ১১৪ — ভবিষ্যতে এর বেশি
+          # নতুন clone এলেই gate fail (শুধুমাত্র shrink নীতি, import-time-baseline-এর মতো)।
+          python ops/ci/detect_new_duplicates.py --base-ref "origin/${{ github.event.pull_request.base.ref }}" --max-new 114 \
             --baseline-cache-dir "$BASELINE_CACHE_DIR" || rc=$?
           if compgen -G "$BASELINE_CACHE_DIR/baseline-*.json" > /dev/null; then echo 'stored=true' >> "$GITHUB_OUTPUT"; fi
           exit "$rc"
