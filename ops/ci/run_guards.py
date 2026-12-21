@@ -66,6 +66,12 @@ WATCH_PATHS: dict[str, tuple[str, ...]] = {
         "core/", "gateway/", "browser/", "scripts/", "skills/", "infrastructure/", ".github/scripts/",
     ),
     "drill_preflight.py": ("ops/backup/", "ops/deploy/", "docs/DISASTER_RECOVERY_RUNBOOK.md", "docs/runbooks/"),
+    "path_zone_inventory.py": (
+        "ops/ci/repo_sync_manifest.yml",
+        "config/ci/path_zone_gaps.baseline.json",
+        "ops/ci/path_zone_inventory.py",
+        "tests/ci/test_path_zone_inventory.py",
+    ),
     "rollback_rehearsal_preflight.py": (
         "ops/deploy/", "ops/ci/render_trigger_deploy.py", "docs/DISASTER_RECOVERY_RUNBOOK.md",
         "docs/runbooks/", "docs/reviews/", ".github/workflows/unified-pipeline.yml",

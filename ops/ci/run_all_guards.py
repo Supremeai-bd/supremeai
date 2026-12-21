@@ -19,6 +19,9 @@ GUARDS: list[list[str]] = [
     ["python", "ops/ci/wiring_integrity_guard.py", "--self-test"],
     ["python", "ops/ci/wiring_integrity_guard.py", "--check"],
     ["python", "ops/ci/root_layout_guard.py"],
+    # Phase 1 (#2371): প্রতিটি tracked path manifest zone-এ classify; নতুন
+    # unclassified GROUP fail-close (dated shrink-only baseline, group-key ratchet)।
+    ["python", "ops/ci/path_zone_inventory.py", "--side", "private", "--guard"],
     ["python", "ops/ci/boundary_sanitization_guard.py", "--self-test"],
     ["python", "ops/ci/cross_platform_invariant_guard.py", "--self-test"],
     ["python", "ops/ci/admin_sovereignty_guard.py", "--self-test"],
