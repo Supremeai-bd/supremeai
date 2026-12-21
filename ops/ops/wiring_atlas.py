@@ -4,15 +4,15 @@
 Scans the repository for:
   1. Canonical services from `config/service_registry.yaml` vs `render.yaml` & `plan_render_deploys.py`
   2. Environment variable consumers (`os.getenv`, `os.environ`, `process.env`, `import.meta.env`)
-     mapped against `ops/ci/canonical_name_registry.json` and `ops/ci/env_registry.json`
+     mapped against `scripts/ci/canonical_name_registry.json` and `scripts/ci/env_registry.json`
   3. Port declarations, health routes, and deploy edges
   4. Drift findings (alias usage, unregistered planner services, health path mismatches)
 
 Usage:
-  python ops/ops/wiring_atlas.py --summary
-  python ops/ops/wiring_atlas.py --impact STEALTH_WEBHOOK_URL
-  python ops/ops/wiring_atlas.py --json-out reports/wiring_atlas_snapshot.json
-  python ops/ops/wiring_atlas.py --check
+  python scripts/ops/wiring_atlas.py --summary
+  python scripts/ops/wiring_atlas.py --impact STEALTH_WEBHOOK_URL
+  python scripts/ops/wiring_atlas.py --json-out reports/wiring_atlas_snapshot.json
+  python scripts/ops/wiring_atlas.py --check
 """
 
 from __future__ import annotations

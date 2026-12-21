@@ -6,7 +6,7 @@ Removes expired/stale keys:
 - RENDER_BACKUP_API_KEY_2 (Duplicate of RENDER_API_KEY_3)
 
 Usage:
-  python ops/security/delete_vault_stale_keys.py
+  python scripts/security/delete_vault_stale_keys.py
 """
 
 import json

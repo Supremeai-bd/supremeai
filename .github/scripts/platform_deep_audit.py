@@ -46,7 +46,7 @@ TRACKER_PREFIX = "[deep-audit]"
 FP_MARK = "deep-audit-fp:"  # issue-তে fingerprint-এর hidden marker
 HTTP_TIMEOUT_DEFAULT = 20
 # #1339: old mirror target/origin repos are gone (HTTP 404); live pair is
-# supremeai <-> supremeai-public (ops/ops/public_mirror_sync.py).
+# supremeai <-> supremeai-public (scripts/ops/public_mirror_sync.py).
 MIRROR_TARGET_REPO = os.environ.get("MIRROR_TARGET_REPO", "Supremeai-bd/supremeai-public")
 MIRROR_ORIGIN_REPO = os.environ.get("MIRROR_ORIGIN_REPO", os.environ.get("GITHUB_REPOSITORY", "Supremeai-bd/supremeai"))
 
@@ -815,7 +815,7 @@ def probe_keepwarm_live(base_url: str = "") -> list[dict]:
 
 
 def _cf_lib():
-    """Repo-local shared Cloudflare account helpers (ops/lib/cloudflare_accounts.py)."""
+    """Repo-local shared Cloudflare account helpers (scripts/lib/cloudflare_accounts.py)."""
     lib = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts", "lib")
     if lib not in sys.path:
         sys.path.insert(0, lib)

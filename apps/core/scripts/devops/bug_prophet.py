@@ -37,8 +37,8 @@ try:
     from core.config import settings
 except ImportError:
     # বাংলা: এই ফলব্যাক পাথটি আগে ভুল ছিল — Path(__file__).parent মানে
-    # ops/devops/ ডিরেক্টরি, যেখানে backend/ সাবফোল্ডার আদৌ নেই। রিপো-রুট
-    # খুঁজতে .parent.parent.parent দরকার (ops/devops/ → ops/ → repo root)।
+    # scripts/devops/ ডিরেক্টরি, যেখানে backend/ সাবফোল্ডার আদৌ নেই। রিপো-রুট
+    # খুঁজতে .parent.parent.parent দরকার (scripts/devops/ → scripts/ → repo root)।
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "backend"))
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "scripts"))
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))

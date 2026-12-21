@@ -1,4 +1,4 @@
-﻿# SupremeAI Unified Monorepo - Render Blueprint
+# SupremeAI Unified Monorepo - Render Blueprint
 services:
   - type: web
     name: supremeai-api

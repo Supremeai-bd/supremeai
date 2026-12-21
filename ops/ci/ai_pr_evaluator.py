@@ -31,10 +31,10 @@
 # যাবে — verdict-চুক্তি অপরিবর্তিত থাকবে।
 #
 # Usage:
-#   python ops/ci/ai_pr_evaluator.py --pr 2926                # এক PR
-#   python ops/ci/ai_pr_evaluator.py --pr 2926 --apply        # verdict-কমেন্ট + hold-issue
-#   python ops/ci/ai_pr_evaluator.py --scan --apply           # সব open PR
-#   python ops/ci/ai_pr_evaluator.py --pr 2926 --strict-exit  # টেস্ট: exit=verdict
+#   python scripts/ci/ai_pr_evaluator.py --pr 2926                # এক PR
+#   python scripts/ci/ai_pr_evaluator.py --pr 2926 --apply        # verdict-কমেন্ট + hold-issue
+#   python scripts/ci/ai_pr_evaluator.py --scan --apply           # সব open PR
+#   python scripts/ci/ai_pr_evaluator.py --pr 2926 --strict-exit  # টেস্ট: exit=verdict
 #
 # Exit codes (default: bookkeeping-সফলতা = 0, রায় যাই হোক):
 #   --strict-exit হলে: 0=AUTO_MERGE · 3=HOLD_AND_FIX · 4=CLOSE · 5=PENDING
@@ -1026,7 +1026,7 @@ def render_hold_issue_body(result: dict, pol: dict) -> str:
         f"```\n\n"
         f"## Verification\n\n"
         f"1. প্রতিটি hold-কারণ সারা হলে চেকবক্স টিক দিন + প্রমাণ-লিংক\n"
-        f"2. `python ops/ci/ai_pr_evaluator.py --pr {pr_number}` → AUTO_MERGE রায় নিশ্চিত\n"
+        f"2. `python scripts/ci/ai_pr_evaluator.py --pr {pr_number}` → AUTO_MERGE রায় নিশ্চিত\n"
         f"3. PR-গেট সবুজ + Freshness Gate PASS (নতুন main-এর সাথে synced)\n\n"
         f"**Priority:** P2-medium\n"
     )
@@ -1256,7 +1256,7 @@ def _is_high_risk_path(path: Any) -> bool:
     # Only block workflow changes that touch security-critical files (not pip cache, timeouts, etc.)
     if p.startswith(".github/workflows/") and any(k in p for k in ("security", "auth", "secret", "keygen", "migration")):
         return True
-    if p.startswith("infra/supabase/"):
+    if p.startswith("infrastructure/supabase/"):
         return True
     if p.startswith("migrations/"):
         return True

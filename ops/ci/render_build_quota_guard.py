@@ -10,10 +10,10 @@ Monitors monthly build minutes for each specific Render account / service.
     image deploy on Render consuming 0 build minutes).
 
 Usage:
-  python3 ops/ci/render_build_quota_guard.py --service supremeai-primary-node
-  python3 ops/ci/render_build_quota_guard.py --all --threshold 450
-  python3 ops/ci/render_build_quota_guard.py --self-test
-  python3 ops/ci/render_build_quota_guard.py --preflight   # deploy lane (#2370)
+  python3 scripts/ci/render_build_quota_guard.py --service supremeai-primary-node
+  python3 scripts/ci/render_build_quota_guard.py --all --threshold 450
+  python3 scripts/ci/render_build_quota_guard.py --self-test
+  python3 scripts/ci/render_build_quota_guard.py --preflight   # deploy lane (#2370)
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ DEPLOY_WINDOW_MAX_PAGES = 12
 
 # বাংলা মন্তব্য (#1506 A3, #1534): সার্ভিস-নাম → registry-রোল ম্যাপ এখানেই; কি-নাম ও
 # alias আর এখানে হার্ডকোড নয় — একমাত্র উৎস config/service_registry.yaml (SSOT)
-# এবং ops/ci/render_service_keys.py একমাত্র রেজলভার। আগে এখানে দুটি ডুপ্লিকেট
+# এবং scripts/ci/render_service_keys.py একমাত্র রেজলভার। আগে এখানে দুটি ডুপ্লিকেট
 # ম্যাপ (SERVICE_ACCOUNT_MAP + ACCOUNT_KEY_ALIASES) ছিল — registry আপডেট হলে এই
 # ফাইলেও হাতে মেলাতে হত; ভুল অ্যাকাউন্টে চেক চলার রুট-কজ সেটাই। পুরনো
 # `supremeai-mcp-tower` + RENDER_API_KEY_4 + RENDER_MCP_SVC_ID retired।

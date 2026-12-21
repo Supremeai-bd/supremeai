@@ -10,7 +10,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 VAULT_ENV_PATH = SCRIPTS_DIR.parent / "vault.env"
 
 # (#2644) SSOT refactor: slot → GitHub App mapping + vault fetch + JIT mint
-# এখন ops/agents/credential_manager.py-তে (SSOT) — এই স্ক্রিপ্ট আর inline
+# এখন scripts/agents/credential_manager.py-তে (SSOT) — এই স্ক্রিপ্ট আর inline
 # কপি রাখে না; #1821-এর নোট করা ৫ম-registry-copy drift ঝুঁকি এখানেই বন্ধ।
 # push_as_agent থাকলো push-এর একক দায়িত্বে (single responsibility)।
 sys.path.insert(0, str(SCRIPTS_DIR.parent))

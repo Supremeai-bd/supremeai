@@ -1,4 +1,4 @@
-﻿import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { pingRedis, getRedisStats, readRedisKey } from "../adapters/redis/index.js";
 import { quotaChainStatus, nextQuotaResetEpochMs, upstashCommandLimit, quotaTierFor, quotaWarnPct, quotaCritPct } from "../lib/redis_chain.js";
