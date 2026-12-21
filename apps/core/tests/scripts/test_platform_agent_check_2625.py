@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[4]
 SCRIPT = REPO_ROOT / ".github" / "scripts" / "platform_agent_check.py"
 
 
@@ -219,12 +219,27 @@ class TestRecoveryAutoClose:
     def test_green_sweep_comments_and_closes_tracker(self, pac, monkeypatch):
         fake, calls = self._close_http()
         monkeypatch.setattr(pac, "gh_api", fake)
-        pac.close_recovered_tracker("https://github.example/actions/runs/1")
+        pac.close_recovered_tracker("https://github.example/actions/runs/1", render_pass=True)
         methods = [m for m, _, _ in calls]
         assert methods == ["GET", "POST", "PATCH"]
         assert "/issues/46/comments" in calls[1][1]
         assert calls[2][2] == {"state": "closed", "state_reason": "completed"}
         assert "recovered" in calls[1][2]["body"].lower()
+
+    def test_no_render_evidence_never_closes(self, pac, monkeypatch):
+        """#2617: credential-শূন্য রান (সব render probe SKIP) → সাক্ষ্যহীন close নয়।
+
+        কোনো gh_api কলই হবে না — না-সবুজ রান "recovered" দাবি করতে পারে না।
+        """
+        calls: list[tuple] = []
+
+        def fake_gh_api(method, path, payload=None):
+            calls.append((method, path))
+            return 200, {"items": []}
+
+        monkeypatch.setattr(pac, "gh_api", fake_gh_api)
+        pac.close_recovered_tracker("https://github.example/actions/runs/1", render_pass=False)
+        assert calls == [], "render-প্রমাণহীন রানে tracker-এ কোনো write হওয়া উচিত নয়"
 
     def test_no_open_tracker_no_write(self, pac, monkeypatch):
         """কোনো ওপেন tracker নেই → শুধু সার্চ, কোনো comment/close কল নয়।"""
@@ -235,14 +250,14 @@ class TestRecoveryAutoClose:
             return 200, {"items": []}
 
         monkeypatch.setattr(pac, "gh_api", fake_gh_api)
-        pac.close_recovered_tracker("")
+        pac.close_recovered_tracker("", render_pass=True)
         assert [m for m, _ in calls] == ["GET"]
 
     def test_comment_failure_blocks_close(self, pac, monkeypatch):
         """recovery-comment ব্যর্থ → close PATCH কখনো নয় (আংশিক-প্রমাণ নয়)।"""
         fake, calls = self._close_http(comment_status=403)
         monkeypatch.setattr(pac, "gh_api", fake)
-        pac.close_recovered_tracker("")
+        pac.close_recovered_tracker("", render_pass=True)
         assert [m for m, _, _ in calls] == ["GET", "POST"], "PATCH যেন না-হয়"
 
 

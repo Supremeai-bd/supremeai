@@ -105,8 +105,8 @@ class TestQuotaEnforcerScheduler:
 
     def test_enforcer_cli_supports_enforce_all(self):
         """CLI contract the scheduler relies on (--enforce-all + --notify)."""
-        repo_root = Path(__file__).resolve().parents[3]
-        cli = repo_root / "scripts" / "billing" / "quota_enforcer.py"
+        repo_root = Path(__file__).resolve().parents[4]
+        cli = repo_root / "ops" / "billing" / "quota_enforcer.py"  # #2578: scripts/ → ops/
         text = cli.read_text(encoding="utf-8")
         assert '"--enforce-all"' in text
         assert '"--notify"' in text

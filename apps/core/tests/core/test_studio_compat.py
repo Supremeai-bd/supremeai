@@ -121,7 +121,7 @@ def test_auths_index_has_no_mock_operator_fallback():
     # frontend source (ts/tsx/js/jsx/svelte/vue) স্ক্যান — কোথাও privileged mock operator নেই।
     import subprocess
 
-    repo_root = Path(__file__).resolve().parents[3]
+    repo_root = Path(__file__).resolve().parents[4]
     listed = subprocess.run(
         ["git", "ls-files", "-z", "--", "*.ts", "*.tsx", "*.js", "*.jsx", "*.svelte", "*.vue"],
         cwd=repo_root,

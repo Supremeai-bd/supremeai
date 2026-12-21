@@ -30,9 +30,9 @@ regress:
 import json
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-MCP_CONFIG = REPO_ROOT / "infrastructure" / "mcp-control-plane" / "mcp_config.local.json"
-RENDER_YAML = REPO_ROOT / "infrastructure" / "mcp-control-plane" / "render.yaml"
+REPO_ROOT = Path(__file__).resolve().parents[4]
+MCP_CONFIG = REPO_ROOT / "infra" / "mcp-control-plane" / "mcp_config.local.json"  # #2567: infrastructure/ → infra/
+RENDER_YAML = REPO_ROOT / "infra" / "mcp-control-plane" / "render.yaml"
 
 # Launch contract fixed by #1441: poetry -C backend run python memory/mcp_server.py
 _EXPECTED_LAUNCH = ["-C", "backend", "run", "python", "memory/mcp_server.py"]

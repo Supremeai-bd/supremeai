@@ -15,11 +15,13 @@ from typing import Any
 
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[4]
 
 # বাংলা: client inject করা হয় (prod constructor নেই) ও টেস্ট contract async fake — sync
 # client-এর প্রমাণিত বাগ নয়; তাই সচেতনভাবে বাদ (#1580 claim 7403169313)।
-_INJECTED_CLIENT_ALLOWLIST = {"core/database/db_repository.py"}
+# #2567: core/ → apps/core/ — allowlist পথও repo-root-relative, নইলে
+# restructure-পরে ছাড় মিলে যায় ও injected-client ফাইল ভুল-অফেন্ডার হয়।
+_INJECTED_CLIENT_ALLOWLIST = {"apps/core/database/db_repository.py"}
 
 
 class _SyncResult:

@@ -151,9 +151,11 @@ if not (_REPO_ROOT / "frontend").exists():
     collect_ignore.append("test_frontend_satellite_contract.py")
 
 # deploy-plane আর্টিফ্যাক্ট — sidecar config/render চুক্তি ওখানেই যাচাইযোগ্য।
+# #2567: infrastructure/ → infra/ (docstring-এর কানোনিকাল পথ ধরে; artifacts
+# স্থানীয়-মাত্র বলে CI-তে শর্ত সবসময় False → suite সৎভাবে collect-হয় না।)
 if not (
-    (_REPO_ROOT / "infrastructure" / "mcp-control-plane" / "mcp_config.local.json").exists()
-    and (_REPO_ROOT / "infrastructure" / "mcp-control-plane" / "render.yaml").exists()
+    (_REPO_ROOT / "infra" / "mcp-control-plane" / "mcp_config.local.json").exists()
+    and (_REPO_ROOT / "infra" / "mcp-control-plane" / "render.yaml").exists()
 ):
     collect_ignore.append("unit_light/test_memory_sidecar_infra_contracts.py")
 

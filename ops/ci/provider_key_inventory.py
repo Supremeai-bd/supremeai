@@ -115,8 +115,10 @@ _CONFIG_ONLY_HINTS = re.compile(
 
 # অনুমোদিত key-বাসস্থান (choke-points): এখানে read/send বৈধ — এটাই SSOT হোম।
 CHOKEPOINT_PREFIXES = (
-    "infrastructure/edge-gateway/src/lib/providerVault.ts",
-    "infrastructure/edge-gateway/src/lib/poolProvidersManifest.ts",
+    # #2567: infrastructure/ → infra/ (লাইভ ট্রি সত্যি পথ; পুরনো prefix দিলে
+    # providerVault/poolProvidersManifest chokepoint হিসেবে চিহ্নিতই হত না)।
+    "infra/edge-gateway/src/lib/providerVault.ts",
+    "infra/edge-gateway/src/lib/poolProvidersManifest.ts",
     "apps/core/llm/llm_gateway/",
 )
 
