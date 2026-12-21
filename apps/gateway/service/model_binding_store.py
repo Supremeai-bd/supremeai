@@ -172,8 +172,15 @@ def _load_all() -> Dict[str, Dict[str, Any]]:
             _set_error("")
             return table
     except Exception as exc:  # noqa: BLE001 — fail-open for both SQLite and Postgres
-        _set_error(f"{type(exc).__name__}: {exc}")
-        logger.warning("model_bindings: store unavailable, falling back to env defaults (%s)", type(exc).__name__)
+        # বাংলা (CodeQL py/stack-trace-exposure): admin HTTP response-এ শুধু
+        # exception type যায়; পূর্ণ message শুধু server log-এ থাকে (raw exc text
+        # state-এ জমা হলে status_snapshot দিয়ে stack/ internals ফাঁস হত)।
+        logger.warning(
+            "model_bindings: store unavailable, falling back to env defaults (%s: %s)",
+            type(exc).__name__,
+            exc,
+        )
+        _set_error(type(exc).__name__)
         _CACHE = {}
         _CACHE_AT = time.monotonic()
         return _CACHE
@@ -401,7 +408,9 @@ def recent_audit(limit: int = 50) -> List[Dict[str, Any]]:
                 conn.close()
         return [dict(r) for r in rows]
     except Exception as exc:  # noqa: BLE001
-        _set_error(f"{type(exc).__name__}: {exc}")
+        # বাংলা: audit read-ও same contract — state-এ type-only, detail log-এ।
+        logger.warning("model_bindings: audit read failed (%s: %s)", type(exc).__name__, exc)
+        _set_error(type(exc).__name__)
         return []
 
 
