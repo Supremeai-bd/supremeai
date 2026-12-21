@@ -1,9 +1,9 @@
 {
   "counts": {
-    "samples": 64,
-    "traces": 64,
+    "samples": 78,
+    "traces": 78,
     "traces_test": 7,
-    "traces_train": 52,
+    "traces_train": 66,
     "traces_val": 5
   },
   "grouping": "trace_id",
@@ -79,6 +79,20 @@
     "golden:m-en-explain-01": "test",
     "golden:m-en-price-01": "train",
     "golden:m-en-research-01": "val",
-    "golden:m-en-summarize-01": "train"
+    "golden:m-en-summarize-01": "train",
+    "security:atomic-claim": "train",
+    "security:brain-consent-fail-closed": "train",
+    "security:claim-order": "train",
+    "security:edge-owner-403": "train",
+    "security:injection-canary": "train",
+    "security:manifest-parity-zones": "train",
+    "security:planner-boundary": "train",
+    "security:prompt-injection-defender": "train",
+    "security:relay-anti-loop": "train",
+    "security:secret-policy": "train",
+    "security:secret-scanner": "train",
+    "security:superadmin-fail-closed": "train",
+    "security:train-lane-isolation": "train",
+    "security:verified-patch-channel": "train"
   }
 }
