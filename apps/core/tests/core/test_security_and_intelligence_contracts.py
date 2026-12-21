@@ -92,7 +92,7 @@ class TestRetiredCacheProxyContract:
         import ast
         from pathlib import Path
 
-        root = Path(__file__).resolve().parents[3]
+        root = Path(__file__).resolve().parents[4]
         offenders = []
         for base in ("core", "gateway", "browser", "scripts", "infrastructure"):
             for path in (root / base).rglob("*.py"):

@@ -10,7 +10,14 @@ on:
       rollback_service:
         type: string
         required: false
-        default: ''
+        # বাংলা (#2617): default '' ≠ 'none' — caller (ops-maintenance) এই input pass করে না,
+        # ফলে প্রতিটি workflow_dispatch-এ housekeeping গার্ড (`inputs.rollback_service == 'none'`)
+        # fail করে sync-deployment-config-check (render drift) · service-health ·
+        # deploy-reconciliation (auto-redeploy) · pipeline-log-cleanup চুপচাপ SKIP হত
+        # (scheduled nightly-তে event clause বাঁচিয়ে দিত, তাই বাগটা কেবল dispatch-এ লুকিয়ে ছিল)।
+        # 'none' = সাধারণ রান (unified-pipeline-এর rollback_service contract-এর সমতুল্য);
+        # আসল rollback pass-through (service name) থাকলে housekeeping এখনো skip হবে।
+        default: 'none'
       # বাংলা (#2220 ধাপ ০): PR deploy-config SSOT/derived/render.yaml ছুঁয়েছে কি না (resolve-execution-tier;
       # API ব্যর্থ/খালি হলে fail-open — শুধু 'false' হলেই skip)। না ছুঁলে PR-এ drift check নয় — main push/nightly-তে চলেই।
 

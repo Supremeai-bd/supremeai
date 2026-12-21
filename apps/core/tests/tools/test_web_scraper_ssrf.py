@@ -16,9 +16,10 @@ from pathlib import Path
 import importlib.util
 
 # Import by file path so the test always exercises the canonical
-# ``core/tools/browser/web_scraper.py`` regardless of sys.path order (the old
+# ``apps/core/tools/browser/web_scraper.py`` regardless of sys.path order (the old
 # ``browser/tools`` shadow copy that once made ``tools`` ambiguous is removed).
-_MODULE_PATH = Path(__file__).resolve().parents[3] / "core" / "tools" / "browser" / "web_scraper.py"
+# #2567: core/ → apps/core/ (parents[4] = repo root).
+_MODULE_PATH = Path(__file__).resolve().parents[4] / "apps" / "core" / "tools" / "browser" / "web_scraper.py"
 _spec = importlib.util.spec_from_file_location("supremeai_core_tools_browser_web_scraper", _MODULE_PATH)
 ws = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ws)

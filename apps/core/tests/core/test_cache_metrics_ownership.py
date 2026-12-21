@@ -28,7 +28,7 @@ import core.cache.intelligent_cache as ic
 from core.cache.multi_layer_cache import MultiLayerCache
 from core.cache.intelligent_cache import CacheConfig, CacheTier, IntelligentCache
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[4]
 BRIDGE_ISSUE = 1487
 
 
@@ -192,10 +192,10 @@ async def test_multi_layer_session_hit_miss_and_statistics_math():
 def test_telemetry_and_admin_read_the_multi_layer_owner():
     """telemetry.get_cache_metrics ও endpoints_command সরাসরি MultiLayerCache owner-কেই পড়ে
     — মেট্রিক্স সারফেস অন্য কোথাও সরে গেলে এই চুক্তি ভাঙবে (source-contract)।"""
-    tel = (REPO_ROOT / "core/api/v1/telemetry.py").read_text(encoding="utf-8")
+    tel = (REPO_ROOT / "apps/core/api/v1/telemetry.py").read_text(encoding="utf-8")
     assert "from core.cache.multi_layer_cache import multi_layer_cache" in tel
     assert "multi_layer_cache.get_cache_statistics()" in tel
-    cmd = (REPO_ROOT / "core/api/routes/admin_dashboard/endpoints_command.py").read_text(encoding="utf-8")
+    cmd = (REPO_ROOT / "apps/core/api/routes/admin_dashboard/endpoints_command.py").read_text(encoding="utf-8")
     assert "from core.cache.multi_layer_cache import multi_layer_cache" in cmd
     assert "get_cache_statistics()" in cmd
 
@@ -206,10 +206,10 @@ def test_telemetry_and_admin_read_the_multi_layer_owner():
 def test_semantic_cache_keeps_no_independent_counters():
     """semantic_cache.py-তে কোনো hits/misses counter নেই — accounting একমাত্র
     IntelligentCache.stats-এ (single-owner চুক্তি; duplicate accounting regression-নিষিদ্ধ)।"""
-    src = (REPO_ROOT / "core/cache/semantic_cache.py").read_text(encoding="utf-8")
+    src = (REPO_ROOT / "apps/core/cache/semantic_cache.py").read_text(encoding="utf-8")
     assert "self.stats" not in src
     assert 'stats["hits"]' not in src and "hits +=" not in src
-    fac = (REPO_ROOT / "core/cache/intelligent_cache.py").read_text(encoding="utf-8")
+    fac = (REPO_ROOT / "apps/core/cache/intelligent_cache.py").read_text(encoding="utf-8")
     assert "self.stats.hits += 1" in fac  # semantic hit-ও facade-এই গোনা হয়
 
 
