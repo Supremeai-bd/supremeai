@@ -41,11 +41,11 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-GUARD = REPO_ROOT / "scripts" / "ci" / "js_dep_cve_guard.py"
-BASELINE = "scripts/ci/js_dep_cve_baseline.json"
+GUARD = REPO_ROOT / "ops" / "ci" / "js_dep_cve_guard.py"
+BASELINE = "ops/ci/js_dep_cve_baseline.json"
 TAG = "[js-dep-cve-guard]"
 
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 import js_dep_cve_guard as guard
 
 FIXTURE_LOCK = """lockfileVersion: '9.0'
@@ -79,7 +79,7 @@ snapshots:
 
 def _sandbox(tmp: Path, findings: dict[str, list[str]]) -> Path:
     """Sandbox repo: fixture lockfile + baseline of the given findings."""
-    (tmp / "scripts" / "ci").mkdir(parents=True)
+    (tmp / "ops" / "ci").mkdir(parents=True)
     (tmp / "studio").mkdir(parents=True)
     (tmp / guard.LOCK_PATH).write_text(FIXTURE_LOCK, encoding="utf-8")
     (tmp / guard.BASELINE_PATH).write_text(
@@ -118,8 +118,8 @@ def test_guard_module_reachable_and_pinned() -> None:
 
 
 def test_guard_in_roster_and_pre_push() -> None:
-    roster = (REPO_ROOT / "scripts" / "ci" / "run_all_guards.py").read_text(encoding="utf-8")
-    assert "scripts/ci/js_dep_cve_guard.py" in roster, "guard missing from roster"
+    roster = (REPO_ROOT / "ops" / "ci" / "run_all_guards.py").read_text(encoding="utf-8")
+    assert "ops/ci/js_dep_cve_guard.py" in roster, "guard missing from roster"
     hook = (REPO_ROOT / ".githooks" / "pre-push").read_text(encoding="utf-8")
     assert "js_dep_cve_guard.py" in hook, "guard missing from pre-push hook"
     assert "13. JS-DEP CVE GUARD" in hook, "pre-push section header drifted"

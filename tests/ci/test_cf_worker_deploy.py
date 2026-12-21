@@ -1,4 +1,4 @@
-"""Tests for scripts/deploy/cf_worker_deploy.py + scripts/lib/cloudflare_accounts.py (#1506 B5).
+"""Tests for ops/deploy/cf_worker_deploy.py + ops/lib/cloudflare_accounts.py (#1506 B5).
 
 বাংলা মন্তব্য: নেটওয়ার্ক/wrangler ছাড়াই (fake transport + fake runner) যাচাই:
 home deploy, fallback, replica, যাচাই-পরে-retire, secret কখনো print নয়।
@@ -15,10 +15,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts" / "lib"))
+sys.path.insert(0, str(ROOT / "ops" / "lib"))
 import cloudflare_accounts as cfa  # noqa: E402
 
-SPEC = importlib.util.spec_from_file_location("cf_worker_deploy", ROOT / "scripts/deploy/cf_worker_deploy.py")
+SPEC = importlib.util.spec_from_file_location("cf_worker_deploy", ROOT / "ops/deploy/cf_worker_deploy.py")
 cwd_mod = importlib.util.module_from_spec(SPEC)
 sys.modules["cf_worker_deploy"] = cwd_mod
 SPEC.loader.exec_module(cwd_mod)
@@ -237,7 +237,7 @@ def test_core_edge_deploys_account_scoped_kv_on_home_and_replica():
     assert [call["acct"] for call in deployments] == ["acct1", "acct3"]
     assert deployments[0]["config"] is None, "the canonical home namespace ID must not be silently replaced"
     assert deployments[1]["config"] is not None, "replica gets its account-scoped Wrangler override"
-    home_toml = (ROOT / "infrastructure/edge-gateway/wrangler.toml").read_text(encoding="utf-8")
+    home_toml = (ROOT / "infra/edge-gateway/wrangler.toml").read_text(encoding="utf-8")
     home_id = re.search(r'(?m)^id = "([^"]+)"', home_toml).group(1)
     replica_id = re.search(r'(?m)^id = "([^"]+)"', deployments[1]["config"]).group(1)
     assert home_id == "b22aebebee9d4f1082fd77558e73c052"
@@ -280,7 +280,7 @@ def test_kaggle_creates_kv_and_self_url_on_secondary():
     deploy = next(c for c in runner.calls if c["cmd"][:3] == ["npx", "wrangler", "deploy"])
     assert deploy["cmd"][3:5] == ["--config", ".wrangler-deploy-secondary.toml"]
     assert "WORKER_PUBLIC_URL:https://supremeai-kaggle-mcp.supremeai-secondary.workers.dev" in deploy["cmd"]
-    assert not (ROOT / "infrastructure/cloudflare-kaggle-shadow/.wrangler-deploy-secondary.toml").exists()
+    assert not (ROOT / "infra/cloudflare-kaggle-shadow/.wrangler-deploy-secondary.toml").exists()
 
 
 def test_unknown_worker_is_usage_error():
@@ -292,13 +292,13 @@ def test_plan_lists_every_worker():
     assert len(lines) == len(cfa.load_config()["workers"])
 
 
-@pytest.mark.parametrize("path", ["infrastructure/cloudflare-studio-proxy/wrangler.toml"])
+@pytest.mark.parametrize("path", ["infra/cloudflare-studio-proxy/wrangler.toml"])
 def test_studio_proxy_has_single_hourly_cron(path):
     assert cwd_mod.parse_crons((ROOT / path).read_text()) == ["0 * * * *"]
 
 
 def test_proxy_failover_code_present():
-    src = (ROOT / "infrastructure/cloudflare-studio-proxy/src/index.js").read_text()
+    src = (ROOT / "infra/cloudflare-studio-proxy/src/index.js").read_text()
     assert "EDGE_GATEWAY_FAILOVER_URL" in src
     # POST কখনো replay নয়: 5xx-এ failover শুধু bodyless (GET/HEAD) অনুরোধে।
     assert "edgeResp.status >= 500 && isBodyless" in src

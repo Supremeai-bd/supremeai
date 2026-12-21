@@ -1,4 +1,4 @@
-"""Tests for Infisical key-name syncing in scripts/ci/generate_env_example.py."""
+"""Tests for Infisical key-name syncing in ops/ci/generate_env_example.py."""
 
 import core.security.infisical_loader as infisical_loader
 import ops.ci.generate_env_example as gen_env

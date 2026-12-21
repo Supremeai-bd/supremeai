@@ -50,7 +50,7 @@ $$\text{Continuous Bandwidth Rate} = \frac{11.85\text{ MB}}{60\text{ minutes}} \
 By auditing the repository source code and automation pipelines, five primary contributors to this 200 KB/min rate were identified:
 
 ### Driver 1: Autonomous 5-Minute Health Sweeps (`runFullSweep`)
-- **Location:** `infrastructure/mcp-control-plane/src/index.ts` & `engine.ts`
+- **Location:** `infra/mcp-control-plane/src/index.ts` & `engine.ts`
 - **Mechanism:** A recurring timer triggers `globalHealthEngine.runFullSweep()` every 5 minutes (300,000 ms), 24 hours a day, 7 days a week:
   - Sweeps per day: $\frac{24 \times 60}{5} = \mathbf{288\text{ sweeps/day}}$
   - Sweeps in 18 days: $288 \times 18 = \mathbf{5,184\text{ sweeps}}$
@@ -80,7 +80,7 @@ By auditing the repository source code and automation pipelines, five primary co
 - **Payload:** The `/health` endpoint in `http_server.ts` computes the aggregated snapshot, service health, and watchdog state, serializing full JSON payloads on every ping.
 
 ### Driver 3: CI/CD Pipeline Watchdogs & Probes
-- **Location:** Multiple scripts in `scripts/ci/`:
+- **Location:** Multiple scripts in `ops/ci/`:
   - `render_canary.py`
   - `fleet_contract_probe.py`
   - `deploy_doctor.py`
@@ -91,7 +91,7 @@ By auditing the repository source code and automation pipelines, five primary co
 - **Mechanism:** Every push to `main` and every pull request runs end-to-end integration probes hitting `https://supremeai-mcp-tower-live.onrender.com/health`, `/release`, and `/mcp`. High PR velocity multiplies request counts exponentially.
 
 ### Driver 4: Absence of HTTP Response Compression (Gzip/Brotli)
-- **Location:** `infrastructure/mcp-control-plane/src/http_server.ts`
+- **Location:** `infra/mcp-control-plane/src/http_server.ts`
 - **Mechanism:** The server uses raw Node.js `http.createServer` without a compression middleware layer.
 - **Impact:** All diagnostic JSON objects, MCP tool schemas, and release metadata are sent as plain uncompressed ASCII/UTF-8 text. JSON is typically 70% to 80% compressible. Sending uncompressed text triples the egress cost.
 
@@ -127,7 +127,7 @@ flowchart TD
 ```
 
 ### Action Plan 1: Background Sweep Interval Tuning
-- **Action:** Increase the sweep interval in `infrastructure/mcp-control-plane/src/index.ts` from 5 minutes to 30 minutes (or trigger provider sweeps on-demand when user requests telemetry).
+- **Action:** Increase the sweep interval in `infra/mcp-control-plane/src/index.ts` from 5 minutes to 30 minutes (or trigger provider sweeps on-demand when user requests telemetry).
 - **Projected Savings:** Reduces background API polling from 288 sweeps/day to 48 sweeps/day — **an 83.3% reduction**.
 
 ### Action Plan 2: Optimize Keepwarm Cron (`keepwarm.yml`)
@@ -170,7 +170,7 @@ Because Render placed `suspenders: ['billing']` on the service, API `/resume` ca
    - Click **"Remove usage limits"** or **"Add card"** in the workspace banner.
    - Overage is billed at **$0.15 per 1 GB**. Even consuming 2 extra GB for the rest of November will cost only **~$0.30 (approx 35 BDT)**.
 2. **Option B: Migrate Service to an Alternate Workspace**
-   - Create a secondary free Render workspace using an alternate email and deploy `infrastructure/mcp-control-plane`.
+   - Create a secondary free Render workspace using an alternate email and deploy `infra/mcp-control-plane`.
    - Update `RENDER_MCP_SERVICE_ID` and the Canary URL.
 3. **Option C: Await Monthly Reset**
    - The bandwidth quota automatically resets to 0 GB on the 1st of next month (December 1, 2026).

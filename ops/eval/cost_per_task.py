@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/eval/cost_per_task.py — Aggregate cost per successful task from telemetry (#1363, AIQ-090).
+"""ops/eval/cost_per_task.py — Aggregate cost per successful task from telemetry (#1363, AIQ-090).
 
 CONTRACT:
   - Offline, stdlib only; no live telemetry/DB/billing integration.

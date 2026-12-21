@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tests/test_bump_candidate_probe.py — tests for scripts/ci/bump_candidate_probe.py.
+"""tests/test_bump_candidate_probe.py — tests for ops/ci/bump_candidate_probe.py.
 
 Issue #2106 R50 option C: the dependency freshness probe is REPORT-ONLY.
 These tests pin the three contracts that make that safe:
@@ -31,8 +31,8 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-PROBE = REPO_ROOT / "scripts" / "ci" / "bump_candidate_probe.py"
-NPM_GUARD = REPO_ROOT / "scripts" / "ci" / "npm_dep_cve_guard.py"
+PROBE = REPO_ROOT / "ops" / "ci" / "bump_candidate_probe.py"
+NPM_GUARD = REPO_ROOT / "ops" / "ci" / "npm_dep_cve_guard.py"
 
 
 def _load_probe():
@@ -178,8 +178,8 @@ class TestNeverDoContracts(unittest.TestCase):
         self.assertNotIn(".github", live_src)
 
     def test_guard_baselines_byte_identical_after_full_collection(self):
-        baselines = [REPO_ROOT / "scripts/ci/npm_dep_cve_baseline.json",
-                     REPO_ROOT / "scripts/ci/py_dep_cve_baseline.json"]
+        baselines = [REPO_ROOT / "ops/ci/npm_dep_cve_baseline.json",
+                     REPO_ROOT / "ops/ci/py_dep_cve_baseline.json"]
         before = {b: b.read_bytes() for b in baselines if b.is_file()}
         self.assertEqual(len(before), 2)
         P.collect_surfaces(REPO_ROOT)
@@ -189,12 +189,12 @@ class TestNeverDoContracts(unittest.TestCase):
     def test_surfaces_ssot_from_guard_not_private_copy(self):
         self.assertTrue(NPM_GUARD.is_file())
         self.assertTrue(
-            Path("infrastructure/mcp-control-plane/package-lock.json") in tuple(P._load_npm_guard().LOCK_PATHS)
+            Path("infra/mcp-control-plane/package-lock.json") in tuple(P._load_npm_guard().LOCK_PATHS)
         )
         # the probe module must not re-declare a lock list of its own
         live_src = PROBE.read_text(encoding="utf-8").split("def _selftest", 1)[0]
         self.assertNotIn("package-lock.json\"", live_src.replace(
-            'GUARD_REL = Path("scripts/ci/npm_dep_cve_guard.py")', ""))
+            'GUARD_REL = Path("ops/ci/npm_dep_cve_guard.py")', ""))
 
 
 class TestPoetryPlaneParsing(TmpCase):

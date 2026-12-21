@@ -17,7 +17,7 @@
 * **নির্বাহ**: ``core.tool_loop.execute_tool_decision`` — flag → রেজিস্ট্রি →
   MCP পলিসি; এই তিন গেট এখানে কখনো কপি হয় না;
 * **সংশ্লেষণ**: ``LLMGateway.acompletion`` (stream) — বাধ্যতামূলক
-  ``InferenceContext`` attribution (scripts/ci/check_gateway_context.py চুক্তি)।
+  ``InferenceContext`` attribution (ops/ci/check_gateway_context.py চুক্তি)।
 
 ইভেন্ট-চুক্তি (``run_stream`` যা yield করে):
 

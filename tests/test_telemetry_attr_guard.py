@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tests/test_telemetry_attr_guard.py — contract tests for scripts/ci/telemetry_attr_guard.py.
+"""tests/test_telemetry_attr_guard.py — contract tests for ops/ci/telemetry_attr_guard.py.
 
 The span-attribute census guard (issue #1012, AC5) AST-scans production
 call-sites (core/ + gateway/), collects span-attribute keys and requires every
@@ -28,7 +28,7 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "ci"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ops" / "ci"))
 
 import telemetry_attr_guard as tag
 

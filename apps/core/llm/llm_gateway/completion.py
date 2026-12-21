@@ -95,7 +95,7 @@ class CompletionMixin:
         """বাংলা মন্তব্ব: Main async completion interface।
 
         M03 P0-পূর্ণাংশ: serving route-গুলো ``context=InferenceContext(...)``
-        বাধ্যতামূলকভাবে পাস করে (scripts/ci/check_gateway_context.py ratchet) —
+        বাধ্যতামূলকভাবে পাস করে (ops/ci/check_gateway_context.py ratchet) —
         টেন্যান্ট/টাস্ক/টিয়ার/ট্রেস অ্যাট্রিবিউশন এখন এক-কাঠামোয় আসে, ফলে
         CostGuard-বাইপাসড অদৃশ্য-খরচ পথ কাঠামোগতভাবে বন্ধ।
         """

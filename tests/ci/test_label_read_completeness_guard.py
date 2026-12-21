@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts/ci"))
+sys.path.insert(0, str(ROOT / "ops/ci"))
 
 import label_read_completeness_guard as guard  # noqa: E402
 from label_invariant_guard import Policy  # noqa: E402

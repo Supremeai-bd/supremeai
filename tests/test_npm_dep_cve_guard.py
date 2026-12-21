@@ -52,11 +52,11 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-GUARD = REPO_ROOT / "scripts" / "ci" / "npm_dep_cve_guard.py"
-BASELINE = "scripts/ci/npm_dep_cve_baseline.json"
+GUARD = REPO_ROOT / "ops" / "ci" / "npm_dep_cve_guard.py"
+BASELINE = "ops/ci/npm_dep_cve_baseline.json"
 TAG = "[npm-dep-cve-guard]"
 
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 import npm_dep_cve_guard as guard  # the importable copy (same source file)
 
 # ---------------------------------------------------------------------------
@@ -69,7 +69,7 @@ def write_lock(root: Path, rel: str, packages: dict) -> None:
     path.write_text(json.dumps({"lockfileVersion": 3, "packages": packages}))
 
 
-TOWER_LOCK = "infrastructure/mcp-control-plane/package-lock.json"
+TOWER_LOCK = "infra/mcp-control-plane/package-lock.json"
 AUDIT_LOCK = ".agents/skills/devtools-audit/package-lock.json"
 WORKER_LOCK = "browser/cloudflare-worker/package-lock.json"
 VSCODE_LOCK = "vscode/package-lock.json"
@@ -86,16 +86,16 @@ def make_temp_repo(tmp: Path, baseline_pairs: dict | None = None) -> Path:
         "node_modules/devthing": {"version": "1.0.0", "dev": True}})
     write_lock(tmp, VSCODE_EXT_LOCK, {
         "node_modules/devonly": {"version": "2.0.0", "dev": True}})
-    (tmp / "infrastructure/mcp-control-plane/render.yaml").parent.mkdir(
+    (tmp / "infra/mcp-control-plane/render.yaml").parent.mkdir(
         parents=True, exist_ok=True
     )
-    (tmp / "infrastructure/mcp-control-plane/render.yaml").write_text("services: []\n")
+    (tmp / "infra/mcp-control-plane/render.yaml").write_text("services: []\n")
     (tmp / "browser/cloudflare-worker/wrangler.toml").parent.mkdir(
         parents=True, exist_ok=True
     )
     (tmp / "browser/cloudflare-worker/wrangler.toml").write_text(
         'name = "temp-worker"\n')
-    (tmp / "scripts/ci").mkdir(parents=True, exist_ok=True)
+    (tmp / "ops/ci").mkdir(parents=True, exist_ok=True)
     if baseline_pairs is not None:
         (tmp / BASELINE).write_text(json.dumps({
             "meta": {"dated": "2026-10-28"},
@@ -278,7 +278,7 @@ def test_decision_tree_hermetic() -> None:
             assert any("does not touch" in n for n in notes)
 
             code, drift, imp, notes = guard.evaluate(
-                root, files=["infrastructure/mcp-control-plane/render.yaml"])
+                root, files=["infra/mcp-control-plane/render.yaml"])
             assert code == guard.EXIT_PASS and drift == []
 
             # wrangler.toml (R46) is on the surface too
@@ -345,13 +345,13 @@ def test_widened_surface_constants() -> None:
     # entry — no package.json there — was dropped).
     paths = [p.as_posix() for p in guard.LOCK_PATHS]
     assert paths == [
-        "infrastructure/mcp-control-plane/package-lock.json",
+        "infra/mcp-control-plane/package-lock.json",
         ".agents/skills/devtools-audit/package-lock.json",
         "browser/cloudflare-worker/package-lock.json",
         "vscode/package-lock.json",
     ]
     assert "browser/cloudflare-worker/wrangler.toml" in guard.SURFACE_PATHS
-    assert "infrastructure/mcp-control-plane/render.yaml" in guard.SURFACE_PATHS
+    assert "infra/mcp-control-plane/render.yaml" in guard.SURFACE_PATHS
 
 
 def _worker_floor(pairs):
@@ -403,8 +403,8 @@ def test_wiring_ssot() -> None:
     # 2026-11-17: the pre-push hook delegates the guard roster to
     # run_all_guards.py (SSOT) instead of inlining each guard. Assert the roster
     # wiring and that the hook invokes the roster — not a stale inline marker.
-    roster = (REPO_ROOT / "scripts/ci/run_all_guards.py").read_text()
-    assert "scripts/ci/npm_dep_cve_guard.py" in roster, \
+    roster = (REPO_ROOT / "ops/ci/run_all_guards.py").read_text()
+    assert "ops/ci/npm_dep_cve_guard.py" in roster, \
         "guard must be wired into the run_all_guards roster"
     prepush = (REPO_ROOT / ".githooks/pre-push").read_text()
     assert "run_all_guards" in prepush, \

@@ -13,8 +13,8 @@ admin তথ্যসহ Approve বা Close সিদ্ধান্ত নি
   LLM-রায়কে শুধু কঠোরতর দিকে বদলাতে পারে — diff-এর ভেতরের prompt-injection কখনো রায় নরম করে না।
 
 Usage:
-  python scripts/ci/ai_pr_review.py --pr 2040            # review + upsert কমেন্ট
-  python scripts/ci/ai_pr_review.py --pr 2040 --dry-run  # কমেন্ট শুধু stdout-এ
+  python ops/ci/ai_pr_review.py --pr 2040            # review + upsert কমেন্ট
+  python ops/ci/ai_pr_review.py --pr 2040 --dry-run  # কমেন্ট শুধু stdout-এ
 """
 
 from __future__ import annotations

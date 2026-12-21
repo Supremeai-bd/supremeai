@@ -112,12 +112,12 @@ def test_live_repo_cycles_are_baselined() -> None:
 
     If this fails after a legitimate new cycle appears, the fix is to break the
     cycle — or, if it is genuinely intended, add it to known_cycles **with an
-    owner and a reason** in scripts/ops/architecture_gap_baseline.json. Editing
+    owner and a reason** in ops/ops/architecture_gap_baseline.json. Editing
     the baseline without breaking anything is how this gate becomes decorative
     again.
     """
     baseline = json.loads(
-        (ROOT / "scripts" / "ops" / "architecture_gap_baseline.json").read_text(encoding="utf-8")
+        (ROOT / "ops" / "ops" / "architecture_gap_baseline.json").read_text(encoding="utf-8")
     )
     assert baseline.get("known_cycles"), "cycle baseline is missing"
     assert baseline.get("_cycles_measured")
@@ -128,7 +128,7 @@ def test_live_repo_cycles_are_baselined() -> None:
 
 def test_line_budget_covers_the_real_hotspots() -> None:
     """The whole point: budgets must sit on the files that actually bloat."""
-    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    sys.path.insert(0, str(ROOT / "ops" / "ci"))
     import line_budget_guard as lbg
 
     hotspots = {
@@ -139,17 +139,17 @@ def test_line_budget_covers_the_real_hotspots() -> None:
         # 2026-12-14 (#2265): chat_completion flat-ফাইল #2202 (E1)-এ প্যাকেজে গেছে —
         # আসল hotspot এখন প্যাকেজের engine module core.py (মাপা 1,118 L)।
         "gateway/service/app.py",
-        "scripts/ci/architecture_gap_guardian.py",
+        "ops/ci/architecture_gap_guardian.py",
         "core/database/supabase_client.py",
         "gateway/service/chat_completion/core.py",
-        "infrastructure/mcp-control-plane/src/http_server.ts",
+        "infra/mcp-control-plane/src/http_server.ts",
     }
     assert hotspots.issubset(set(lbg.BUDGETS)), "a real hotspot lost its shrink-only budget"
 
 
 def test_line_budget_ratchet_is_intact_now() -> None:
     """Neither direction may be violated on a clean tree."""
-    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    sys.path.insert(0, str(ROOT / "ops" / "ci"))
     import line_budget_guard as lbg
 
     assert lbg.check_budgets() == [], "a budgeted file already exceeds its budget"
@@ -158,7 +158,7 @@ def test_line_budget_ratchet_is_intact_now() -> None:
 
 def test_line_budget_migrations_are_excluded() -> None:
     """Alembic migrations are historical: rewriting them is never the fix."""
-    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    sys.path.insert(0, str(ROOT / "ops" / "ci"))
     import line_budget_guard as lbg
 
     assert not any("alembic" in path for path in lbg.BUDGETS), (
@@ -172,7 +172,7 @@ def test_line_budget_migrations_are_excluded() -> None:
 
 def test_mirror_drift_guard_has_a_strict_mode() -> None:
     """``--strict`` is what turns the report into a gate."""
-    source = (ROOT / "scripts" / "ci" / "mirror_drift_guard.py").read_text(encoding="utf-8")
+    source = (ROOT / "ops" / "ci" / "mirror_drift_guard.py").read_text(encoding="utf-8")
     assert '"--strict"' in source or "'--strict'" in source
     assert ("if args.strict and drift:" in source or "return 1 if args.strict else 0" in source), (
         "strict mode no longer fails on drift"
@@ -186,7 +186,7 @@ def test_mirror_drift_excludes_package_markers() -> None:
     ``__init__.py`` as drift (measured: the only "drift" on main was this
     false positive, since empty ones all hash to the empty-string sha256).
     """
-    source = (ROOT / "scripts" / "ci" / "mirror_drift_guard.py").read_text(encoding="utf-8")
+    source = (ROOT / "ops" / "ci" / "mirror_drift_guard.py").read_text(encoding="utf-8")
     assert "BULKHEAD_TRIVIAL" in source
     assert '"__init__.py"' in source or "'__init__.py'" in source
 
@@ -200,7 +200,7 @@ def test_import_contract_guard_refuses_to_pass_without_engine(monkeypatch) -> No
     This is the exact failure mode that let `.importlinter` rot for six weeks:
     nothing ran it, so nothing could notice it was broken.
     """
-    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    sys.path.insert(0, str(ROOT / "ops" / "ci"))
     import import_contract_guard as icg
 
     monkeypatch.setattr(icg, "_engine", lambda: None)
@@ -227,7 +227,7 @@ def test_new_code_guard_has_real_limits() -> None:
     """The report asked for 300L files / 60L functions. 60L was softened on
     purpose: 578 existing functions are already >=80L, so "modified function >
     60L" would fail on every touch and teach people to bypass the gate."""
-    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    sys.path.insert(0, str(ROOT / "ops" / "ci"))
     import new_code_budget_guard as ncb
 
     # বাংলা (#2034): সীমা এক জায়গায় — rules.yml `code_budget_policy` (source শ্রেণি = 450)।
@@ -239,7 +239,7 @@ def test_new_code_guard_has_real_limits() -> None:
 
 
 def test_new_code_guard_flags_oversized_new_file(tmp_path) -> None:
-    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    sys.path.insert(0, str(ROOT / "ops" / "ci"))
     import new_code_budget_guard as ncb
 
     # বাংলা: ফিক্সচারের আকার ধ্রুবক থেকেই (সীমার ঠিক এক লাইন উপরে) — সীমা বদলালেও মিথ্যা-সবুজ নয়।
@@ -250,7 +250,7 @@ def test_new_code_guard_flags_oversized_new_file(tmp_path) -> None:
 
 
 def test_new_code_guard_flags_long_new_function(tmp_path) -> None:
-    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    sys.path.insert(0, str(ROOT / "ops" / "ci"))
     import new_code_budget_guard as ncb
 
     body = "def f():\n" + "    pass\n" * 200
@@ -260,7 +260,7 @@ def test_new_code_guard_flags_long_new_function(tmp_path) -> None:
 
 
 def test_new_code_guard_allows_monolith_shrink(tmp_path) -> None:
-    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    sys.path.insert(0, str(ROOT / "ops" / "ci"))
     import new_code_budget_guard as ncb
 
     assert ncb.evaluate([], ["m.py"], {"m.py": 900}, {"m.py": 500}, tmp_path) == []
@@ -268,7 +268,7 @@ def test_new_code_guard_allows_monolith_shrink(tmp_path) -> None:
 
 def test_new_code_guard_excludes_migrations_and_mirror() -> None:
     """Immutable history and the vendored mirror must not be ratcheted."""
-    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    sys.path.insert(0, str(ROOT / "ops" / "ci"))
     import new_code_budget_guard as ncb
 
     assert not ncb.is_tracked_path("core/alembic_migrations/versions/x.py")
@@ -278,7 +278,7 @@ def test_new_code_guard_excludes_migrations_and_mirror() -> None:
 
 def test_declared_growth_always_has_a_reason() -> None:
     """No silent escapes: every declared ceiling must justify itself."""
-    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    sys.path.insert(0, str(ROOT / "ops" / "ci"))
     import new_code_budget_guard as ncb
 
     for path, (ceiling, reason) in ncb.DECLARED_GROWTH.items():

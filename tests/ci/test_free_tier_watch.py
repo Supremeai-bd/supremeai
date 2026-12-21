@@ -1,4 +1,4 @@
-"""Offline tests for scripts/monitoring/free_tier_watch.py limits and evidence reporting.
+"""Offline tests for ops/monitoring/free_tier_watch.py limits and evidence reporting.
 
 বাংলা মন্তব্য: fake transport দিয়ে LIMIT ও repository FEATURE evidence যাচাই।
 """
@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location("free_tier_watch", ROOT / "scripts/monitoring/free_tier_watch.py")
+SPEC = importlib.util.spec_from_file_location("free_tier_watch", ROOT / "ops/monitoring/free_tier_watch.py")
 ftw = importlib.util.module_from_spec(SPEC)
 sys.modules["free_tier_watch"] = ftw
 SPEC.loader.exec_module(ftw)

@@ -96,7 +96,7 @@ def apply_proposal(row: dict[str, Any], create_pr: bool) -> int:
             ("Applies an admin-dashboard rule proposal into the constitution SSOT.\n\n"
             f"- proposal_id: `{proposal_id}`\n- rule_key: `{rule_key}`\n"
             f"- content_sha256 (first 12): `{sha}`\n- source: Supabase `agent_rule_updates`\n\n"
-            "AGENTS.md regenerated from rules.yml by `scripts/ci/generate_agents_md.py`."),
+            "AGENTS.md regenerated from rules.yml by `ops/ci/generate_agents_md.py`."),
         ]
     ).rsplit("/", 1)[-1]
     print(f"[applied] {rule_key} -> PR {pr_number}")

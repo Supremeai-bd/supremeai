@@ -513,7 +513,7 @@ async def create_system_alert(payload: AlertCreate, x_api_key: str = Header(None
     """Deprecated legacy ingestion alias (issue #1497).
 
     Canonical internal alert ingestion is POST /api/v1/admin/alerts
-    (api/routes/internal.py) — the AI Log Analyzer caller (scripts/devops/
+    (api/routes/internal.py) — the AI Log Analyzer caller (ops/devops/
     ai_log_analyzer.py) already uses it. This DB-persist variant is retained
     only for legacy-contract compatibility; new callers must use the
     canonical endpoint.

@@ -30,7 +30,7 @@ ReAct tool-calling loop ইতিমধ্যে চলে** —
 - `core/agent_chat_loop.AgentChatLoop` → `POST /api/agent/chat` (core) + gateway relay
   `/api/v1/agent/chat` (180s timeout, ReAct মাল্টি-স্টেপ)
 - Voice socket `simulated: False` — একই governed লুপ (`tests/test_voice_intent_honesty.py` pin)
-- Risk engine R0–R6: `core/mcp_policy.py` ↔ `infrastructure/mcp-control-plane/src/policy/risk.engine.ts` mirror
+- Risk engine R0–R6: `core/mcp_policy.py` ↔ `infra/mcp-control-plane/src/policy/risk.engine.ts` mirror
 
 অর্থাৎ প্ল্যানের ধাপ ১+৩+৪-এর মেরুদণ্ড (intent → governed execution → HITL resume) **হাজির**;
 দরকার শুধু contacts domain + deterministic gate + চ্যানেল-বিস্তার।

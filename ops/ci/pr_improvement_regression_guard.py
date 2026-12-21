@@ -465,7 +465,7 @@ def _self_test() -> int:
     # Tier 1 case 1: valid PR (adds test + functional code) -> PASS
     good = req(
         [
-            cf("scripts/ci/guard.py", ["def check(x):\n    return x > 0"]),
+            cf("ops/ci/guard.py", ["def check(x):\n    return x > 0"]),
             cf(
                 "tests/test_guard.py",
                 ["def test_check():", "    assert check(1) is True"],
@@ -478,7 +478,7 @@ def _self_test() -> int:
 
     # Tier 1 case 2: cosmetic churn (comments/whitespace only) -> FAIL
     churn = req(
-        [cf("scripts/ci/guard.py", ["# a new shiny comment", "x = 1  "], ["x = 1"])]
+        [cf("ops/ci/guard.py", ["# a new shiny comment", "x = 1  "], ["x = 1"])]
     )
     r = evaluate(churn)
     assert r["verdict"] == FAIL and any(  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
@@ -486,7 +486,7 @@ def _self_test() -> int:
     ), r
 
     # rename-only diff also fails as churn
-    ren = req([cf("scripts/ci/guard.py", ["total = count + 1"], ["sum_ = count + 1"])])
+    ren = req([cf("ops/ci/guard.py", ["total = count + 1"], ["sum_ = count + 1"])])
     r = evaluate(ren)
     assert r["verdict"] == FAIL, r  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
@@ -519,7 +519,7 @@ def _self_test() -> int:
 
     # Tier 1 case 4: out-of-scope file -> FAIL
     leak = req(
-        [cf("scripts/ci/guard.py", ["assert True"])], declared=["scripts/ci/other.py"]
+        [cf("ops/ci/guard.py", ["assert True"])], declared=["ops/ci/other.py"]
     )
     r = evaluate(leak)
     assert r["verdict"] == FAIL and any(  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
@@ -558,7 +558,7 @@ def _self_test() -> int:
     # public API removal without migration note -> FAIL
     api = req(
         [
-            cf("scripts/ci/guard.py", [], ["def old_check(x):", "    return x"]),
+            cf("ops/ci/guard.py", [], ["def old_check(x):", "    return x"]),
             cf("tests/test_guard.py", ["assert True"]),
         ]
     )
@@ -569,7 +569,7 @@ def _self_test() -> int:
     # ...but allowed with a migration note naming the symbol
     api2 = req(
         [
-            cf("scripts/ci/guard.py", [], ["def old_check(x):", "    return x"]),
+            cf("ops/ci/guard.py", [], ["def old_check(x):", "    return x"]),
             cf("tests/test_guard.py", ["assert True"]),
         ],
         migration_notes=["old_check replaced by new_check (#486)"],
@@ -580,7 +580,7 @@ def _self_test() -> int:
     api3 = req(
         [
             cf(
-                "scripts/ci/guard.py",
+                "ops/ci/guard.py",
                 ["def old_check(x):  # moved", "    return x"],
                 ["def old_check(x):", "    return x"],
             ),
@@ -610,13 +610,13 @@ def _self_test() -> int:
     assert evaluate(sch2)["verdict"] == PASS  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # no test gain and no fixed failing test -> FAIL; with fixed list -> PASS
-    nt = req([cf("scripts/ci/guard.py", ["def f():\n    return 1"])])
+    nt = req([cf("ops/ci/guard.py", ["def f():\n    return 1"])])
     r = evaluate(nt)
     assert r["verdict"] == FAIL and any(  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         v["check"] == "positive_test_gain" for v in r["violations"]
     ), r
     nt2 = req(
-        [cf("scripts/ci/guard.py", ["def f():\n    return 1"])],
+        [cf("ops/ci/guard.py", ["def f():\n    return 1"])],
         fixed_failing_tests=["tests/test_guard.py::test_f"],
     )
     assert evaluate(nt2)["verdict"] == PASS  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)

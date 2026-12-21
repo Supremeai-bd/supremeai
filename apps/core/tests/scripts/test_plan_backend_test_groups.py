@@ -21,7 +21,7 @@ PLANNER_PATH = REPO_ROOT / "scripts" / "ci" / "plan_backend_test_groups.py"
 
 if not PLANNER_PATH.is_file():
     pytest.skip(
-        "scripts/ci/plan_backend_test_groups.py was pruned in pipeline consolidation",
+        "ops/ci/plan_backend_test_groups.py was pruned in pipeline consolidation",
         allow_module_level=True,
     )
 
@@ -51,7 +51,7 @@ def test_core_trigger_change_is_full() -> None:
         ".github/workflows/pr.yml",
         ".github/workflows/main.yml",
         ".github/actions/setup-backend/action.yml",
-        "scripts/ci/coverage_policy.yaml",
+        "ops/ci/coverage_policy.yaml",
     ):
         plan = planner.classify([trigger])
         assert plan["mode"] == "full", trigger
@@ -83,7 +83,7 @@ def test_tests_root_conftest_is_full() -> None:
 
 
 def test_scripts_change_v1_is_full() -> None:
-    plan = planner.classify(["scripts/ci/build_release_evidence.py"])
+    plan = planner.classify(["ops/ci/build_release_evidence.py"])
     assert plan["mode"] == "full"
 
 

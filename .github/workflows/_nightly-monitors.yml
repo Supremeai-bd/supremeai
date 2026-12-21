@@ -97,7 +97,7 @@ jobs:
         env:
           PRODUCTION_URL: ${{ vars.PRODUCTION_URL || secrets.PRODUCTION_URL }}
         run: |
-          python3 -c 'import os; from scripts.ops.zap_passive_production import validate_origin; validate_origin(os.environ.get("PRODUCTION_URL", ""))'
+          python3 -c 'import os; from ops.ops.zap_passive_production import validate_origin; validate_origin(os.environ.get("PRODUCTION_URL", ""))'
       - name: Start ZAP passive proxy
         run: |
           docker run -d --rm --name zap-passive -p 127.0.0.1:8090:8090 ghcr.io/zaproxy/zaproxy:stable zap.sh -daemon -host 0.0.0.0 -port 8090 -config api.disablekey=true -config 'api.addrs.addr.name=.*' -config api.addrs.addr.regex=true

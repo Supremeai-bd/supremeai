@@ -9,7 +9,7 @@
    harness-এর CLI চুক্তি অক্ষত রাখতে main()/argparse ইচ্ছাকৃতভাবে অপরিবর্তিত।
 2. প্রয়োজনীয়তা-চেক (check_required_secrets.py + check_frontend_secrets.py থেকে, ফেজ ২) —
    শুধু ফাংশন হিসেবে এক্সপোর্ট করা (run_required_secrets_check, run_frontend_secrets_check);
-   এই ফাইলের নিজস্ব CLI dispatch এগুলো কল করে না, বরং scripts/ci/check_frontend_secrets.py
+   এই ফাইলের নিজস্ব CLI dispatch এগুলো কল করে না, বরং ops/ci/check_frontend_secrets.py
    শিম সরাসরি import করে ব্যবহার করে (check_required_secrets শিম #1915-এ হার্ড-কাট —
    কল-সাইটরা সরাসরি এখানকার ফাংশনে চলে এসেছে)। দুটো ভিন্ন
    merge-গোষ্ঠীর CLI argv-parsing এক জায়গায় মিশিয়ে কোনোটারই বিদ্যমান চুক্তি ভাঙার ঝুঁকি
@@ -28,7 +28,7 @@ import sys
 
 try:
     import _repo_bootstrap  # noqa: F401  — repo-root import path SSOT (direct-run lane)
-except ModuleNotFoundError:  # package-import lane: scripts/ci এখনো sys.path-এ নেই
+except ModuleNotFoundError:  # package-import lane: ops/ci এখনো sys.path-এ নেই
     sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent.parent))
     import _repo_bootstrap  # noqa: F401
 

@@ -1,4 +1,4 @@
-"""Unit & end-to-end tests for scripts/ci/nightly_bisect.py."""
+"""Unit & end-to-end tests for ops/ci/nightly_bisect.py."""
 
 from __future__ import annotations
 

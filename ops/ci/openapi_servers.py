@@ -22,7 +22,7 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-#: বাংলা: রেন্ডার হোস্টের একমাত্র SSOT — `scripts/ci/sync_deployment_config.py` উৎপন্ন করে।
+#: বাংলা: রেন্ডার হোস্টের একমাত্র SSOT — `ops/ci/sync_deployment_config.py` উৎপন্ন করে।
 #: এখানে লিটারেল হোস্ট লেখা নিষিদ্ধ (`check_hardcoded_deployment_config.py` ধরবে),
 #: কারণ তখন deployments বদলালে স্পেক পুরোনো ঠিকানা বলত — ঠিক যে চুপচাপ-অসত্য এই
 #: ফাইলটা দূর করতে বানানো।

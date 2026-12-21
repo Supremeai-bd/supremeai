@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hermetic tests for scripts/ci/satellite_trigger_integrity_guard.py (#3665).
+"""Hermetic tests for ops/ci/satellite_trigger_integrity_guard.py (#3665).
 
 Pins the push-branches census verdict matrix on inline workflow fixtures —
 zero filesystem, zero network: the guard exists so a satellite workflow's

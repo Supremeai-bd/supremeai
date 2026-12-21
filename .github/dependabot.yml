@@ -162,7 +162,7 @@ updates:
   # বাংলা (#1132): `/` ছিল স্টেল; ইনভেন্টরি-প্রমাণিত প্রোড Dockerfile ডিরেক্টরি:
   # core (api + worker), gateway, browser, brain। non-prod বার্যতালিকা:
   # core/Dockerfile.ci, core/ecosystem/Dockerfile.test,
-  # infrastructure/ci-runner (CI-only), infrastructure/mcp-control-plane (Render
+  # infra/ci-runner (CI-only), infra/mcp-control-plane (Render
   # env:node — Docker রানটাইম নয়)। risk:medium — বেস-ইমেজ bump রানটাইম ভাঙে।
   # বাংলা মন্তব্য: (#1636) মৃত scraper/swarm-worker Dockerfile মুছে ফেলা হয়েছে —
   # তাদের dedicated docker এন্ট্রি সরানো হয়েছে; লাইভ এন্ট্রি অক্ষত।

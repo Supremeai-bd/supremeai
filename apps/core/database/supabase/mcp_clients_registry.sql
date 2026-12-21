@@ -2,7 +2,7 @@
 -- SupremeAI — Supabase `mcp_clients` registry setup (#1135 ফেজ P1/P2, idempotent)
 -- ═══════════════════════════════════════════════════════════════════════════════
 -- #1135: client identity/role-এর একক authoritative DB source of truth। Tower-এর
--- SupabaseClientRegistryStore (infrastructure/mcp-control-plane/src/policy/
+-- SupabaseClientRegistryStore (infra/mcp-control-plane/src/policy/
 -- client-registry.store.ts — MCP_CLIENT_REGISTRY_BACKEND=supabase) এই টেবিলেই
 -- registry snapshot upsert (on_conflict=id) ও hydration করে।
 --

@@ -109,7 +109,7 @@ def test_retry_decorator_backoff_and_raise() -> None:
 def test_self_test_passes() -> None:
     """মডিউলের নিজস্ব --self-test আসলে পাস করে।"""
     result = subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "lib" / "smart_common.py")],
+        [sys.executable, str(ROOT / "ops" / "lib" / "smart_common.py")],
         cwd=ROOT, capture_output=True, text=True, timeout=120, check=False,
     )
     assert result.returncode == 0, (result.stdout + result.stderr)[-1500:]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hermetic tests for scripts/ci/wiring_integrity_guard.py (#3665).
+"""Hermetic tests for ops/ci/wiring_integrity_guard.py (#3665).
 
 Pins the roster AST extraction contract — the wired-but-absent class guard
 (wiring #3268 merged while carrier PR #3257 still sat in the gate): every
@@ -12,21 +12,21 @@ from ops.ci.wiring_integrity_guard import _extract_scripts_from_source, check_tr
 
 GOOD = '''\
 GUARDS = [
-    ["python", "scripts/ci/alpha_guard.py", "--check"],
-    ["bash", "scripts/ci/beta.sh"],
+    ["python", "ops/ci/alpha_guard.py", "--check"],
+    ["bash", "ops/ci/beta.sh"],
 ]
 '''
 
-NO_GUARDS = 'GUARDZ = ["python", "scripts/ci/alpha_guard.py"]\n'
+NO_GUARDS = 'GUARDZ = ["python", "ops/ci/alpha_guard.py"]\n'
 
-NON_LIST_ENTRY = 'GUARDS = ["python", "scripts/ci/alpha_guard.py"]\n'  # bare strings, not lists
+NON_LIST_ENTRY = 'GUARDS = ["python", "ops/ci/alpha_guard.py"]\n'  # bare strings, not lists
 
 SYNTAX_ERR = "GUARDS = [\n"
 
 
 def test_extract_scripts_from_good_roster():
     scripts, errors = _extract_scripts_from_source(GOOD)
-    assert scripts == ["scripts/ci/alpha_guard.py", "scripts/ci/beta.sh"]
+    assert scripts == ["ops/ci/alpha_guard.py", "ops/ci/beta.sh"]
     assert errors == []
 
 
@@ -43,20 +43,20 @@ def test_extract_flags_syntax_error_fail_closed():
 
 
 def test_extract_ignores_flags_and_bare_names():
-    src = 'GUARDS = [["python", "-m", "pytest", "scripts/ci/g.py", "-x"]]\n'
+    src = 'GUARDS = [["python", "-m", "pytest", "ops/ci/g.py", "-x"]]\n'
     scripts, errors = _extract_scripts_from_source(src)
-    assert scripts == ["scripts/ci/g.py"]
+    assert scripts == ["ops/ci/g.py"]
     assert errors == []
 
 
 def test_check_tree_reports_missing_scripts(tmp_path: Path):
-    (tmp_path / "scripts" / "ci").mkdir(parents=True)
-    (tmp_path / "scripts" / "ci" / "alpha_guard.py").write_text("# ok\n")
+    (tmp_path / "ops" / "ci").mkdir(parents=True)
+    (tmp_path / "ops" / "ci" / "alpha_guard.py").write_text("# ok\n")
     missing, errors = check_tree(tmp_path, source=GOOD)
     assert errors == []
-    assert missing == ["scripts/ci/beta.sh"]  # beta.sh absent on disk
+    assert missing == ["ops/ci/beta.sh"]  # beta.sh absent on disk
 
-    (tmp_path / "scripts" / "ci" / "beta.sh").write_text("#!/usr/bin/env bash\n")
+    (tmp_path / "ops" / "ci" / "beta.sh").write_text("#!/usr/bin/env bash\n")
     missing, errors = check_tree(tmp_path, source=GOOD)
     assert missing == [] and errors == []
 

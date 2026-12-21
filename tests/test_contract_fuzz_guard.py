@@ -22,9 +22,9 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-GUARD = REPO_ROOT / "scripts" / "ci" / "contract_fuzz_guard.py"
-ROSTER = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
-BASELINE = REPO_ROOT / "scripts" / "ci" / "contract_fuzz_baseline.json"
+GUARD = REPO_ROOT / "ops" / "ci" / "contract_fuzz_guard.py"
+ROSTER = REPO_ROOT / "ops" / "ci" / "run_all_guards.py"
+BASELINE = REPO_ROOT / "ops" / "ci" / "contract_fuzz_baseline.json"
 
 # The floor, shrink-only. Landed 2026-10-28 (seed 42, 60s, 8165 interactions)
 # with four classes: ignored_auth, missing_required_header,
@@ -75,7 +75,7 @@ def test_baseline_floor_pinned() -> None:
 def test_roster_wiring_pinned() -> None:
     """The guard is discoverable/executable via the run_all_guards roster."""
     roster = ROSTER.read_text(encoding="utf-8")
-    assert "scripts/ci/contract_fuzz_guard.py" in roster, (
+    assert "ops/ci/contract_fuzz_guard.py" in roster, (
         "guard unwired from roster — the #1735 zero-callers death mode repeats"
     )
 
@@ -156,7 +156,7 @@ if __name__ == "__main__":
 def test_gateway_spec_documents_actual_public_models_and_bad_json() -> None:
     """বাংলা মন্তব্য: কন্ট্রাক্টে বর্তমান public discovery ও JSON 400 উল্লেখ আছে।"""
     import yaml
-    spec = yaml.safe_load((REPO_ROOT / "api-schemas/gateway.openapi.yaml").read_text(encoding="utf-8"))
+    spec = yaml.safe_load((REPO_ROOT / "config" / "api-schemas" / "gateway.openapi.yaml").read_text(encoding="utf-8"))
     assert spec["paths"]["/v1/models"]["get"]["security"] == []
     assert "400" in spec["paths"]["/v1/chat/completions"]["post"]["responses"]
     assert spec["paths"]["/v1/chat/completions"]["post"].get("security", spec["security"]) == spec["security"]

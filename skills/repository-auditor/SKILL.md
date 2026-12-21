@@ -31,4 +31,4 @@ Finding, evidence/location, impact, confidence, duplicate check, recommended act
 Read-only by default; issue creation is allowed only with the configured permission.
 
 ## Existing implementation
-Thin wrapper over `scripts/agents/ecosystem_scout_reference.py` and `scripts/agents/scout_extractor.py` (Surgical Code & Pattern Extraction). Logic remains in scripts/agents; this skill provides the reusable procedure and metadata contract.
+Thin wrapper over `ops/agents/ecosystem_scout_reference.py` and `ops/agents/scout_extractor.py` (Surgical Code & Pattern Extraction). Logic remains in ops/agents; this skill provides the reusable procedure and metadata contract.

@@ -40,8 +40,8 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-GUARD = REPO_ROOT / "scripts" / "ci" / "contract_codegen_guard.py"
-ROSTER = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
+GUARD = REPO_ROOT / "ops" / "ci" / "contract_codegen_guard.py"
+ROSTER = REPO_ROOT / "ops" / "ci" / "run_all_guards.py"
 HOOK = REPO_ROOT / ".githooks" / "pre-push"
 CONTRACT = REPO_ROOT / "config" / "api-schemas" / "gateway.openapi.yaml"
 ARTIFACT = REPO_ROOT / "config" / "api-schemas" / "generated" / "gateway_models.py"
@@ -171,7 +171,7 @@ def test_determinism_two_regenerations_byte_identical():
 def test_roster_wiring_live():
     """The guard is in the LIVE run_all_guards roster (wiring SSOT)."""
     roster = ROSTER.read_text(encoding="utf-8")
-    assert "scripts/ci/contract_codegen_guard.py" in roster, "guard missing from run_all_guards roster"
+    assert "ops/ci/contract_codegen_guard.py" in roster, "guard missing from run_all_guards roster"
     assert "--check" in roster.split("contract_codegen_guard.py")[1][:40], "roster line must run --check"
 
 
@@ -185,7 +185,7 @@ def test_pre_push_wiring_live():
     hook = HOOK.read_text(encoding="utf-8")
     assert "run_all_guards" in hook, "pre-push must delegate the guard roster to run_all_guards (SSOT)"
     roster = ROSTER.read_text(encoding="utf-8")
-    assert "scripts/ci/contract_codegen_guard.py" in roster, "guard missing from run_all_guards roster"
+    assert "ops/ci/contract_codegen_guard.py" in roster, "guard missing from run_all_guards roster"
 
 
 def test_contract_yaml_still_intact():

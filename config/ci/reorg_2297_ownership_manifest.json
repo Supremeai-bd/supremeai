@@ -48,14 +48,14 @@
     },
     {
       "id": "tower",
-      "current": "infrastructure/mcp-control-plane/",
+      "current": "infra/mcp-control-plane/",
       "proposed": "services/mcp-tower/",
       "phase": "tower-and-infrastructure",
       "responsibility": "Tower control-plane; security reviewer",
       "disposition": "not_approved",
       "evidence": [
-        "infrastructure/mcp-control-plane/package.json",
-        "infrastructure/mcp-control-plane/src/index.ts",
+        "infra/mcp-control-plane/package.json",
+        "infra/mcp-control-plane/src/index.ts",
         "render.yaml"
       ],
       "notes": "Render rootDir and relative bootstrap path are coupled; do not infer Dockerfile is Render runtime."
@@ -69,39 +69,39 @@
       "disposition": "not_approved",
       "evidence": [
         "api-schemas/gateway.openapi.yaml",
-        "scripts/ci/contract_codegen_guard.py"
+        "ops/ci/contract_codegen_guard.py"
       ],
       "notes": "Authoritative Gateway spec exists; ownership of other schemas and generator/delivery decision remain unresolved."
     },
     {
       "id": "ci",
-      "current": "scripts/ci/",
+      "current": "ops/ci/",
       "proposed": "tooling/ci/",
       "phase": "tooling-and-config",
       "responsibility": "CI and governance",
       "disposition": "not_approved",
       "evidence": [
-        "scripts/ci/run_all_guards.py",
-        "scripts/ci/boundary_sanitization_guard.py"
+        "ops/ci/run_all_guards.py",
+        "ops/ci/boundary_sanitization_guard.py"
       ],
       "notes": "Preserve trusted-base guard loading, gate authority and fail-closed scanner scope; no policy exemptions."
     },
     {
       "id": "ops",
-      "current": "scripts/ops/",
+      "current": "ops/ops/",
       "proposed": "tooling/ops/",
       "phase": "tooling-and-config",
       "responsibility": "Operations and release",
       "disposition": "not_approved",
       "evidence": [
-        "scripts/ops/_INDEX.md"
+        "ops/ops/_INDEX.md"
       ],
       "notes": "Audit executable entrypoints, remote workflows, file permissions and CLI compatibility before moving."
     },
     {
       "id": "infra",
-      "current": "infrastructure/",
-      "proposed": "infrastructure/",
+      "current": "infra/",
+      "proposed": "infra/",
       "phase": "tower-and-infrastructure",
       "responsibility": "Infrastructure and deploy",
       "disposition": "retain_review",
@@ -173,13 +173,13 @@
     },
     {
       "id": "schemas-edge",
-      "current": "infrastructure/edge-gateway/",
-      "proposed": "infrastructure/edge-gateway/",
+      "current": "infra/edge-gateway/",
+      "proposed": "infra/edge-gateway/",
       "phase": "tower-and-infrastructure",
       "responsibility": "Edge gateway and security",
       "disposition": "retain_review",
       "evidence": [
-        "infrastructure/edge-gateway/package.json"
+        "infra/edge-gateway/package.json"
       ],
       "notes": "Separate edge runtime; do not treat as equivalent to Gateway or Tower."
     },

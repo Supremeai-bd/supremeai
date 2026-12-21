@@ -1,7 +1,7 @@
 {
   "_meta": {
     "purpose": "উদ্দেশ্যপ্রণোদিত ঋণ — এই এন্ট্রিগুলো কোডে আমদানি হয় বা poetry-তে ঘোষিত।",
-    "regenerate": "python scripts/ci/manifest_parity_guard.py --write-baseline"
+    "regenerate": "python ops/ci/manifest_parity_guard.py --write-baseline"
   },
   "undeclared_imports": [
     "RestrictedPython",

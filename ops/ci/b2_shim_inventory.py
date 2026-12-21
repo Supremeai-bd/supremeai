@@ -18,9 +18,9 @@ Definition used (deliberately narrow, then widened on purpose):
      `importlib.import_module("<mod>")`, or the literal string "<mod>".
 
 Usage:
-    python scripts/ci/b2_shim_inventory.py                 # summary + buckets
-    python scripts/ci/b2_shim_inventory.py --json          # machine-readable
-    python scripts/ci/b2_shim_inventory.py --max-refs 2    # the #2074 ≤2-ref set
+    python ops/ci/b2_shim_inventory.py                 # summary + buckets
+    python ops/ci/b2_shim_inventory.py --json          # machine-readable
+    python ops/ci/b2_shim_inventory.py --max-refs 2    # the #2074 ≤2-ref set
 """
 from __future__ import annotations
 
@@ -61,7 +61,7 @@ def _provenance(root: Path | None = None) -> dict:
     একটি inventory-র সংখ্যা তখনই ভরসাযোগ্য যখন প্রমাণ থাকে কোন commit/tree-এ
     মাপা হলো এবং কখন মাপা হলো — পুরনো inventory কখনোই deletion decision
     নিতে পারবে না। Best-effort: git না থাকলেও টুল ক্র্যাশ করবে না, ঘাটতি স্পষ্ট
-    থাকবে (null ফিল্ড)। Shared impl: scripts/ci/inventory_provenance.py
+    থাকবে (null ফিল্ড)। Shared impl: ops/ci/inventory_provenance.py
     """
     return collect_provenance(root or REPO)
 

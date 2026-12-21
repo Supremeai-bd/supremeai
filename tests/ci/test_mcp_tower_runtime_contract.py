@@ -29,7 +29,7 @@ def _flat(command: str) -> str:
 
 def test_render_pins_node_runtime_and_rootdir():
     assert TOWER["env"] == "node"
-    assert TOWER["rootDir"] == "infrastructure/mcp-control-plane"
+    assert TOWER["rootDir"] == "infra/mcp-control-plane"
     assert TOWER["autoDeploy"] is False
     assert TOWER["healthCheckPath"] == "/health"
     assert TOWER_DIR.is_dir()

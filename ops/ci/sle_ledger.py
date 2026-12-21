@@ -7,8 +7,8 @@
  unknown SKU fail-closed (None -> treated as unclassified; caller decides).
 
 Usage:
-  python3 scripts/ci/sle_ledger.py --jobs jobs.json --repo-visibility private
-  python3 scripts/ci/sle_ledger.py --run-json run.json --jobs-json jobs.json
+  python3 ops/ci/sle_ledger.py --jobs jobs.json --repo-visibility private
+  python3 ops/ci/sle_ledger.py --run-json run.json --jobs-json jobs.json
 """
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Offline pytest coverage for scripts/ci/issue_template_guard.py (v2, 2026-12).
+"""Offline pytest coverage for ops/ci/issue_template_guard.py (v2, 2026-12).
 
 The guard shipped with a ``--self-test`` but no pytest module, so the
 test-parity guard correctly flagged it as uncovered debt.  This suite locks
@@ -28,7 +28,7 @@ import pytest
 
 _HERE = Path(__file__).resolve()
 _ROOT = _HERE.parents[2]
-_GUARD = _ROOT / "scripts" / "ci" / "issue_template_guard.py"
+_GUARD = _ROOT / "ops" / "ci" / "issue_template_guard.py"
 
 _spec = importlib.util.spec_from_file_location("issue_template_guard", _GUARD)
 itg = importlib.util.module_from_spec(_spec)
@@ -195,7 +195,7 @@ class TestCli:
 
 class TestIntakeLabelSsot:
     def test_pass_plan_uses_generated_live_projection_not_bridge(self):
-        path = _ROOT / 'infrastructure/mcp-control-plane/sidecars/issue_label_policy.json'
+        path = _ROOT / 'infra/mcp-control-plane/sidecars/issue_label_policy.json'
         policy = json.loads(path.read_text(encoding='utf-8'))
         assert itg.LABEL_PASS == policy['issue_intake_pass']
         assert itg.LABEL_PASS == ['status:unclaimed']
@@ -214,7 +214,7 @@ class TestIntakeLabelSsot:
                                           ['missing:label'], ['bridge:queued'],
                                           ['status:unclaimed', 'status:unclaimed'], [None]])
     def test_loader_rejects_missing_malformed_or_dead_projection(self, tmp_path, projection):
-        path = _ROOT / 'infrastructure/mcp-control-plane/sidecars/issue_label_policy.json'
+        path = _ROOT / 'infra/mcp-control-plane/sidecars/issue_label_policy.json'
         policy = json.loads(path.read_text(encoding='utf-8'))
         policy['issue_intake_pass'] = projection
         target = tmp_path / 'policy.json'
@@ -251,7 +251,7 @@ class TestIntakeLabelSsot:
 
         import yaml
 
-        spec = importlib.util.spec_from_file_location('intake_generator', _ROOT / 'scripts/ci/generate_label_policy.py')
+        spec = importlib.util.spec_from_file_location('intake_generator', _ROOT / 'ops/ci/generate_label_policy.py')
         generator = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(generator)
         data = yaml.safe_load((_ROOT / 'config/labels.yml').read_text(encoding='utf-8'))

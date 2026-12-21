@@ -45,10 +45,10 @@ a generator binary into the repo, and never reverses the authoritative
 direction (yaml -> artifact, never the reverse).
 
 Usage:
-    python scripts/ci/contract_codegen_guard.py --check          # roster mode
-    python scripts/ci/contract_codegen_guard.py --files a b ...  # pre-push mode
-    python scripts/ci/contract_codegen_guard.py --base REF --head REF
-    python scripts/ci/contract_codegen_guard.py --self-test      # hermetic
+    python ops/ci/contract_codegen_guard.py --check          # roster mode
+    python ops/ci/contract_codegen_guard.py --files a b ...  # pre-push mode
+    python ops/ci/contract_codegen_guard.py --base REF --head REF
+    python ops/ci/contract_codegen_guard.py --self-test      # hermetic
 
 Exit codes: 0 = pass or honest skip · 1 = drift / missing artifact · 2 = usage error.
 

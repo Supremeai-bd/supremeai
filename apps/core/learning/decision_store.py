@@ -7,7 +7,7 @@
 
 U4 (Existing Work First): নতুন learning system তৈরি হয়নি —
   * পার্সিস্টেন্স: বিদ্যমান models/Base + database/session ব্যবহার করে;
-  * (তথ্য 2026-12-09) পুরনো trace-producer ``scripts/agents/ecosystem_learning.py``
+  * (তথ্য 2026-12-09) পুরনো trace-producer ``ops/agents/ecosystem_learning.py``
     2026-12-07 unreachable-modules audit-এ মুছে ফেলা হয়েছে ("কেউ চালায় না") —
     trace granularity এখন telemetry/FitnessEngine-এ; decision store মানে
     নাম-স্তরের সিদ্ধান্ত + verification/supersession, duplicate নয়।

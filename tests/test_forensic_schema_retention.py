@@ -1,4 +1,4 @@
-"""Unit tests for scripts/ops/forensic_schema_retention.py (Issue #1193/#1047).
+"""Unit tests for ops/ops/forensic_schema_retention.py (Issue #1193/#1047).
 
 The RPC itself (fn_drop_expired_forensic_schemas) is exercised live against
 the Supabase instance before this PR: a throwaway forensics_20260101 schema
@@ -18,7 +18,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ops"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ops" / "ops"))
 import forensic_schema_retention as mod
 
 

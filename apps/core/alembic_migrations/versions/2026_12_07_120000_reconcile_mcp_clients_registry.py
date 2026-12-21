@@ -3,7 +3,7 @@
 পটভূমি (live ডেটাবেসে যাচাই করা drift):
 ------------------------------------
 Tower-এর authoritative client registry চালাতে `MCP_CLIENT_REGISTRY_BACKEND=supabase`
-সেট করলে `SupabaseClientRegistryStore` (infrastructure/mcp-control-plane/src/policy/
+সেট করলে `SupabaseClientRegistryStore` (infra/mcp-control-plane/src/policy/
 client-registry.store.ts) `public.mcp_clients`-এ upsert করে। কিন্তু লাইভ টেবিল
 (`mcp_gw_0001`) আর `core/database/supabase/mcp_clients_registry.sql`-এর চুক্তি আলাদা:
 

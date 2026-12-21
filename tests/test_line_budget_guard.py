@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tests/test_line_budget_guard.py — contract tests for scripts/ci/line_budget_guard.py.
+"""tests/test_line_budget_guard.py — contract tests for ops/ci/line_budget_guard.py.
 
 The anti-bloat budget guard landed in PR #4311 with NO test face - flagged
 by the test parity guard's fail-closed sweep, the same defect family as
@@ -28,7 +28,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "ci"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ops" / "ci"))
 
 import line_budget_guard as lbg
 

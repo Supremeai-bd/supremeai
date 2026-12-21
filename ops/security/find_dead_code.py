@@ -8,7 +8,7 @@ SupremeAI 2.0 প্রজেক্টের জন্য একটি স্ব
 অব্যবহৃত কোড (unused functions, classes, variables) খুঁজে বের করে রিপোর্ট করে।
 
 ব্যবহার:
-python scripts/quality/find_dead_code.py
+python ops/quality/find_dead_code.py
 
 পূর্বশর্ত:
 এই স্ক্রিপ্টটি চালানোর আগে আপনাকে `vulture` ইনস্টল করতে হবে:
@@ -70,7 +70,7 @@ def _provenance(root: Path | None = None) -> dict:
 
     vulture চলার আগেই প্রিন্ট হয় — vulture ইনস্টল না থাকলেও প্রমাণ থাকে
     কোন commit/tree-এ, কখন স্ক্যান চেষ্টা হলো। git না থাকলে null ফিল্ড,
-    কোনো ক্র্যাশ নেই। Shared impl: scripts/ci/inventory_provenance.py
+    কোনো ক্র্যাশ নেই। Shared impl: ops/ci/inventory_provenance.py
     """
     return collect_provenance(root or PROJECT_ROOT)
 

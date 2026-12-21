@@ -4,7 +4,7 @@
 memories SSOT)। এই অ্যাডাপ্টার পুরনো API shape না ভেঙে route-লেকে SSOT-এ
 **best-effort dual-write** দেয় (status=candidate, HITL confirm পরে)।
 
-Contracts (mirror of sidecar `save_memory` — infrastructure/.../mcp_server.py):
+Contracts (mirror of sidecar `save_memory` — infra/.../mcp_server.py):
   * PII stripped before insert (email/phone/card);
   * owner_id must be a UUID — derived deterministically when caller has none
     (same uuid5 namespace as the sidecar so tenant isolation matches);

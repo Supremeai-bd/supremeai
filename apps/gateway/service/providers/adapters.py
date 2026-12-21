@@ -71,12 +71,12 @@ def _default_referer() -> str:
     the caller then omits the header rather than advertising a wrong host.
     """
     try:
-        from repo_paths import service_endpoint  # scripts/ci on sys.path in tooling
+        from repo_paths import service_endpoint  # ops/ci on sys.path in tooling
     except ImportError:
         try:
             import sys as _sys
             from pathlib import Path as _Path
-            _sys.path.insert(0, str(_Path(__file__).resolve().parents[3] / "scripts" / "ci"))
+            _sys.path.insert(0, str(_Path(__file__).resolve().parents[4] / "ops" / "ci"))
             from repo_paths import service_endpoint
         except Exception:  # pragma: no cover - defensive
             return ""

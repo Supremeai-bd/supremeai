@@ -1,7 +1,7 @@
 # বাংলা মন্তব্য: EDGE ↔ BACKEND SEAM CONTRACT — gateway (এই পাশ) assert
 # (Task 9 Phase 1, issue #1872)। এক ফাইল (config/edge-backend-seam-contract.json)
 # দুই পাশের সত্য-সূত্র: edge-টেস্ট যা পাঠায় তা assert করে
-# (infrastructure/edge-gateway/src/seamContract.test.ts), এই টেস্ট আশা করা
+# (infra/edge-gateway/src/seamContract.test.ts), এই টেস্ট আশা করা
 # আচরণ assert করে। হপ-চুক্তি বদলালে ঠিক একটি পাশ লাল হয়।
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from gateway.service.auth_verification import (
 )
 
 SEAM_CONTRACT = json.loads(
-    (Path(__file__).resolve().parents[2] / "config" / "edge-backend-seam-contract.json").read_text(
+    (Path(__file__).resolve().parents[3] / "config" / "edge-backend-seam-contract.json").read_text(
         encoding="utf-8"
     )
 )
@@ -59,7 +59,7 @@ def test_seam_contract_allowlist_matches_edge_forward_list():
     (guard: edgeRuntime.ts ও ম্যাট্রিক্স যেন একসাথে না বদলায়; x-turnstile-token
     ট্রানজিটে থাকে কিন্তু enforceAuthCaptcha অ-শর্তভাবে স্ট্রিপ করে — #787)।"""
     edge_src = (
-        Path(__file__).resolve().parents[2]
+        Path(__file__).resolve().parents[3]
         / "infrastructure"
         / "edge-gateway"
         / "src"

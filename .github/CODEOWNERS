@@ -27,8 +27,8 @@ backend/core/firebase_auth.py       @SaifulHaqueNiloy
 backend/api/dependencies.py         @SaifulHaqueNiloy
 backend/services/hitl/**            @SaifulHaqueNiloy
 backend/**/billing/** @SaifulHaqueNiloy
-infrastructure/**     @SaifulHaqueNiloy
-scripts/ci/**          @SaifulHaqueNiloy
+infra/**     @SaifulHaqueNiloy
+ops/ci/**          @SaifulHaqueNiloy
 
 # Default: all other files
 # এটি নিশ্চিত করে যে require_code_owner_reviews (branch protection) সব

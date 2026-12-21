@@ -28,7 +28,7 @@ import json
 import sys
 from pathlib import Path
 
-# root = scripts/ci/ -> repo root is three levels up
+# root = ops/ci/ -> repo root is three levels up
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST_PATH = ROOT / "config" / "ci" / "route-scopes.json"
 

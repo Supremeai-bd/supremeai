@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tests/test_cleanup_stale_branches.py — contract tests for scripts/ci/cleanup_stale_branches.py.
+"""tests/test_cleanup_stale_branches.py — contract tests for ops/ci/cleanup_stale_branches.py.
 
 The stale-branch pruner is wired twice into .github/workflows/pipeline.yml
 (best-effort `|| true`) and deletes remote branches, yet shipped with no test
@@ -33,7 +33,7 @@ from pathlib import Path
 from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
 import cleanup_stale_branches as cleanup
 

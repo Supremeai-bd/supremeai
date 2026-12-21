@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ci"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ops" / "ci"))
 import mcp_boundary_guard as g
 
 
@@ -95,7 +95,7 @@ def test_self_test_passes():
 
 def test_check_fails_when_a_real_violation_is_planted(monkeypatch, tmp_path: Path):
     """The proof that matters: a live violation must be rc=1, not a warning."""
-    src = tmp_path / "infrastructure" / "mcp-control-plane" / "src"
+    src = tmp_path / "infra" / "mcp-control-plane" / "src"
     src.mkdir(parents=True)
     (src / "leak.ts").write_text("import { c } from '../../core/config';\n", encoding="utf-8")
     monkeypatch.setattr(g, "MCP_SRC", src)
@@ -103,7 +103,7 @@ def test_check_fails_when_a_real_violation_is_planted(monkeypatch, tmp_path: Pat
 
 
 def test_check_passes_on_a_clean_tree(monkeypatch, tmp_path: Path):
-    src = tmp_path / "infrastructure" / "mcp-control-plane" / "src"
+    src = tmp_path / "infra" / "mcp-control-plane" / "src"
     src.mkdir(parents=True)
     (src / "ok.ts").write_text("import { x } from './local';\n", encoding="utf-8")
     monkeypatch.setattr(g, "MCP_SRC", src)

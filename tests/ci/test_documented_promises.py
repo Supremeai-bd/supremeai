@@ -24,7 +24,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEV_TXT = REPO_ROOT / "requirements-dev.txt"
 DEV_LOCK = REPO_ROOT / "requirements-dev.lock"
 PIPELINE = REPO_ROOT / ".github" / "workflows" / "unified-pipeline.yml"
-LOCK_GUARD = REPO_ROOT / "scripts" / "ci" / "lockfile_promise_guard.py"
+LOCK_GUARD = REPO_ROOT / "ops" / "ci" / "lockfile_promise_guard.py"
 
 
 def _steps(path: Path) -> list[dict]:

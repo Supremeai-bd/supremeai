@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 ROOT = Path(__file__).resolve().parents[2]
-POLICY_JSON = ROOT / "infrastructure" / "mcp-control-plane" / "sidecars" / "issue_label_policy.json"
+POLICY_JSON = ROOT / "infra" / "mcp-control-plane" / "sidecars" / "issue_label_policy.json"
 
 FALLBACK_CLAIMED = frozenset({"status:claimed", "status:in-progress"})
 FALLBACK_PRIORITIES = ("P0-critical", "P1-high", "P2-medium", "P3-low")

@@ -38,11 +38,11 @@ node_modules/
 dist/
 coverage/
 
-# Heavy non-runtime directories (not copied by root-context gateway/Dockerfile)
+# Heavy non-runtime directories (not copied by root-context apps/gateway/Dockerfile)
 docs/
 tests/
-core/tests/
-gateway/tests/
+apps/core/tests/
+apps/gateway/tests/
 reports/
 logs/
 *.log

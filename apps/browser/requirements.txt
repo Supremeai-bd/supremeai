@@ -18,7 +18,7 @@ certifi==2026.10.23
 click==8.5.0
 # 2026-10-31 (GLM Agent 24, task #3538): add the missing declared dependency.
 # pyproject.toml [project] declares cryptography>=41.0 and first-party code
-# imports it (scripts/webbotauth/probe.py Ed25519 probe tests; the
+# imports it (ops/webbotauth/probe.py Ed25519 probe tests; the
 # ghost_tower/credential_vault.py Fernet fallback in server.py's import
 # chain), but this manifest - the ONLY dependency surface the satellite
 # CI installs from (ci.yml: pip install -r requirements.txt) - never

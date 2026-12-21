@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _load():
-    spec = importlib.util.spec_from_file_location("gemini_embedding", ROOT / "scripts" / "ci" / "gemini_embedding.py")
+    spec = importlib.util.spec_from_file_location("gemini_embedding", ROOT / "ops" / "ci" / "gemini_embedding.py")
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

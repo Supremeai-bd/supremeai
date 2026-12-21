@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 
-SCRIPT_PATH = Path(__file__).resolve().parents[3] / "scripts" / "agents" / "skill_bundle.py"
+SCRIPT_PATH = Path(__file__).resolve().parents[4] / "ops" / "agents" / "skill_bundle.py"
 
 
 def _load_module() -> Any:
@@ -134,7 +134,7 @@ def test_mandatory_rules_always_injected_and_foreign_roles_excluded(env):
     Rule ids changed when the former rules document was consolidated into
     AGENTS.md (#1526/#1642): every `## ` section of the Single Door becomes
     `agents-md:<slug>` with scope `universal` and mandatory=1
-    (scripts/agents/skill_bundle.py:158). Role rules now come from the DB.
+    (ops/agents/skill_bundle.py:158). Role rules now come from the DB.
     """
     _seed(env)
     conn = sqlite3.connect(str(env["db"]))

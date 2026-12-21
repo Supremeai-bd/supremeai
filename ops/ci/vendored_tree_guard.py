@@ -23,7 +23,7 @@ Exit codes: 0 = clean, 2 = vendored-tree violation (fail-closed on
 malformed input as well). Any single violation lists every offending
 record; the guard never passes partially.
 
-Pure stdlib. Run: python3 scripts/ci/vendored_tree_guard.py --self-test
+Pure stdlib. Run: python3 ops/ci/vendored_tree_guard.py --self-test
 """
 
 from __future__ import annotations

@@ -10,7 +10,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ci"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ops" / "ci"))
 
 import mirror_pair_policy as policy  # noqa: E402
 

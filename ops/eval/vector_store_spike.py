@@ -27,9 +27,9 @@ Honesty notes baked into the numbers:
     scratch-table opt-in; production ``ai_memory`` data is never touched.
 
 Usage:
-  python scripts/eval/vector_store_spike.py --self-test
-  python scripts/eval/vector_store_spike.py --vectors 10000 --queries 200
-  python scripts/eval/vector_store_spike.py --stores sqlite-vec --json /tmp/out.json
+  python ops/eval/vector_store_spike.py --self-test
+  python ops/eval/vector_store_spike.py --vectors 10000 --queries 200
+  python ops/eval/vector_store_spike.py --stores sqlite-vec --json /tmp/out.json
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ def make_texts(n: int, seed: int = 42) -> list[str]:
     """Deterministic pseudo-corpus with lexical variety (stream-load input).
 
     numpy's seeded Generator — never stdlib ``random`` (bandit B311 is
-    fail-closed on new scripts/** files; this is data generation, never crypto).
+    fail-closed on new ops/** files; this is data generation, never crypto).
     """
     import numpy as np
 

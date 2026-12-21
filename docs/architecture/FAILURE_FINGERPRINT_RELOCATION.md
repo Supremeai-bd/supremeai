@@ -8,7 +8,7 @@ Local validation:
 
 ```sh
 python -m pytest -q -o filterwarnings= tests/ops/test_failure_fingerprint_relocation.py
-python scripts/ci/module_layout_guard.py --check
+python ops/ci/module_layout_guard.py --check
 python -m compileall -q core/errors/fingerprint.py core/failure_fingerprint.py
 ```
 

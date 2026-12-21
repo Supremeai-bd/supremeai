@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-scripts/ci/core_gateway_parity_guard.py — Parity & Split-Brain Prevention Guard (#761).
+ops/ci/core_gateway_parity_guard.py — Parity & Split-Brain Prevention Guard (#761).
 
 Mission (বাংলা):
   core/ এবং gateway/ ডোমেনের মধ্যকার কমন সার্ভিস ও মিডলওয়্যার যেন সর্বদা

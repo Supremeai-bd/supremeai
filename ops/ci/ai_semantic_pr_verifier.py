@@ -17,9 +17,9 @@ Purpose:
   5. Fails closed (exit 1) if security is violated or unapproved; exits 0 on approval.
 
 Usage:
-  python scripts/ci/ai_semantic_pr_verifier.py --pr 548
-  python scripts/ci/ai_semantic_pr_verifier.py --files core/security/auth.py
-  python scripts/ci/ai_semantic_pr_verifier.py --dry-run
+  python ops/ci/ai_semantic_pr_verifier.py --pr 548
+  python ops/ci/ai_semantic_pr_verifier.py --files core/security/auth.py
+  python ops/ci/ai_semantic_pr_verifier.py --dry-run
 """
 
 from __future__ import annotations
@@ -49,19 +49,19 @@ if str(REPO_ROOT) not in sys.path:
 from apps.core.utils.api_key_resolver import iter_numbered_keys, UNIFIED_TOKEN_ENV, unified_llm_route
 try:
     from . import semantic_verdict_cache as verdict_cache
-except ImportError:  # বাংলা: সরাসরি-রানে sys.path[0] = scripts/ci
+except ImportError:  # বাংলা: সরাসরি-রানে sys.path[0] = ops/ci
     import semantic_verdict_cache as verdict_cache  # type: ignore[no-redef]
 
 HIGH_RISK_PATTERNS = [
     r"^core/security/.*",
     r"^core/api/routes/(auth|keys|tokens|admin|session).*",
-    r"^infrastructure/supabase/migrations/.*",
+    r"^infra/supabase/migrations/.*",
     r"^migrations/.*",
     r"^core/db\.py$",
     r"^core/config\.py$",
     r"^gateway/.*security.*",
     r"^\.github/workflows/.*",
-    r"^infrastructure/.*keepwarm.*",
+    r"^infra/.*keepwarm.*",
 ]
 
 SECRET_PATTERNS = [
@@ -575,7 +575,7 @@ GATE_EXAMPLES = (
     "Calibration examples:\n"
     "Example 1 diff:\n"
     "+      - uses: actions/checkout@v5\n+        with:\n+          ref: main\n"
-    "+      - run: python3 scripts/ci/sync_pr_queue_labels.py --wake-waiting\n"
+    "+      - run: python3 ops/ci/sync_pr_queue_labels.py --wake-waiting\n"
     "+        env:\n+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT }}\n"
     'Example 1 verdict: {"approved": true, "security_verdict": "PASS", "anti_bloat_verdict": "PASS",'
     ' "findings": [], "reasons": ["PAT used only with a trusted main checkout running repository scripts"]}\n'

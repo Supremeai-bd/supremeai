@@ -29,10 +29,10 @@ Verdict table (pure function, exercised offline by --self-test):
   annotated > baseline          -> LAND_VERIFIED          (exit 0)
 
 Usage:
-  python scripts/ci/annotations_census_guard.py --self-test
-  python scripts/ci/annotations_census_guard.py --check
-  python scripts/ci/annotations_census_guard.py --check --census-json /tmp/tl.json
-  python scripts/ci/annotations_census_guard.py --check --baseline 33 --tower-url https://supremeai-mcp-tower-live.onrender.com
+  python ops/ci/annotations_census_guard.py --self-test
+  python ops/ci/annotations_census_guard.py --check
+  python ops/ci/annotations_census_guard.py --check --census-json /tmp/tl.json
+  python ops/ci/annotations_census_guard.py --check --baseline 33 --tower-url https://supremeai-mcp-tower-live.onrender.com
 
 Exit codes: 0 = close justified; 1 = usage/infra error; 2 = fail-closed
 (the close is NOT justified by the live plane).
@@ -41,7 +41,7 @@ Exit codes: 0 = close justified; 1 = usage/infra error; 2 = fail-closed
 from __future__ import annotations
 
 # Host resolved from config/service_registry.yaml (env wins) — never a literal.
-from repo_paths import svc as _svc  # noqa: E402  (sibling module; scripts/ci is sys.path[0] on direct run)
+from repo_paths import svc as _svc  # noqa: E402  (sibling module; ops/ci is sys.path[0] on direct run)
 
 
 import argparse

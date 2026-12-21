@@ -21,7 +21,7 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "agents"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ops" / "agents"))
 
 import role_trigger_matrix as rtm
 

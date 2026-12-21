@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-CHECKER = REPO_ROOT / "scripts" / "agents" / "check_loop_contract_parity.py"
+CHECKER = REPO_ROOT / "ops" / "agents" / "check_loop_contract_parity.py"
 
 # The verbatim sentence quoted inside a comment of the EXCLUDED_LABELS block.
 # Before the fix it leaked into the label set as a ghost; it must never appear

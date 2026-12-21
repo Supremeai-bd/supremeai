@@ -22,12 +22,12 @@ Message Queue, এবং External Services সব মিলিয়ে।
   - HTML + JSON report generation
 
 ব্যবহার:
-  python scripts/testing/integration_test_runner.py
-  python scripts/testing/integration_test_runner.py --env staging
-  python scripts/testing/integration_test_runner.py --suite auth,api,payment
-  python scripts/testing/integration_test_runner.py --parallel 4 --coverage
+  python ops/testing/integration_test_runner.py
+  python ops/testing/integration_test_runner.py --env staging
+  python ops/testing/integration_test_runner.py --suite auth,api,payment
+  python ops/testing/integration_test_runner.py --parallel 4 --coverage
 
-SCRIPT-INTELLIGENCE v9: auto-discovers targets via scripts/lib/auto_discovery.py - no hardcoded file inventories.
+SCRIPT-INTELLIGENCE v9: auto-discovers targets via ops/lib/auto_discovery.py - no hardcoded file inventories.
 Test files are resolved at runtime from discovery patterns (tests/**,
 backend/tests/**, frontend/**/*.test.*, frontend/**/*.spec.*); suites with
 no surviving files are skipped with a "[discovery]" note instead of running
@@ -56,7 +56,7 @@ from typing import Any
 from loguru import logger
 
 # SCRIPT-INTELLIGENCE v9: shared discovery lib (stdlib only, first-party).
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # -> scripts/
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # -> ops/
 from lib.auto_discovery import (
     discover_core_modules,
     discover_files,
@@ -710,7 +710,7 @@ Checks Performed:
 ✅ Code quality (lint, type check)
 ✅ Dependencies (all installed)
 
-SCRIPT-INTELLIGENCE v9: auto-discovers targets via scripts/lib/auto_discovery.py - no hardcoded file inventories.
+SCRIPT-INTELLIGENCE v9: auto-discovers targets via ops/lib/auto_discovery.py - no hardcoded file inventories.
 Modules that were renamed/deleted are skipped with a "[discovery] skipping
 N missing optional modules" note instead of failing forever.
 
@@ -1328,7 +1328,7 @@ class SuperAIVerifier:
 def smoketest_main():
     """Entry point of the merged-in SuperAI verification suite.
 
-    Renamed from a second ``main`` (scripts/ci/audit_definition_shadowing.py):
+    Renamed from a second ``main`` (ops/ci/audit_definition_shadowing.py):
     the two merged scripts each defined ``main`` and the later one silently
     replaced the earlier for importers. Script behaviour is unchanged — each
     ``if __name__ == "__main__"`` block still calls its own entry point.

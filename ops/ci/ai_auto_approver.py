@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """AI Auto-Approver for gated production deployments (AI-Gated Auto-Merge).
 
-Classifies a PR as LOW/HIGH risk using scripts.ci.ai_pr_evaluator.classify_pr_risk.
+Classifies a PR as LOW/HIGH risk using ops.ci.ai_pr_evaluator.classify_pr_risk.
 For LOW risk + green CI, approves the pending production deployment via GitHub API
 and posts an audit-trail comment. For HIGH risk, escalates to human reviewers.
 """

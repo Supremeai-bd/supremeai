@@ -34,7 +34,7 @@ def _sarif(*, level="error", severity="8.0", suppressions=None) -> dict:
         "message": {"text": "sensitive data logged"},
         "locations": [{
             "physicalLocation": {
-                "artifactLocation": {"uri": "scripts/ci/x.py"},
+                "artifactLocation": {"uri": "ops/ci/x.py"},
                 "region": {"startLine": 10},
             }
         }],

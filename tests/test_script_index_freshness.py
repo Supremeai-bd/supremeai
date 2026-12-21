@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tests/test_script_index_freshness.py — #1630 CI gate for scripts/ops/_INDEX.md.
+"""tests/test_script_index_freshness.py — #1630 CI gate for ops/ops/_INDEX.md.
 
 Background (issue #1630): the ops script index advertises a ``--check`` CI
 gate that was never wired into any workflow, so the index drifted 47 days
@@ -7,15 +7,15 @@ gate that was never wired into any workflow, so the index drifted 47 days
 documenting scripts that no longer exist and hiding new ones from agents.
 
 Landed contract (this suite pins it):
-  1. ``scripts/ops/generate_script_index.py --check`` exits 0 on a fresh repo
+  1. ``ops/ops/generate_script_index.py --check`` exits 0 on a fresh repo
      (the index is derived and regenerated, hand sections preserved).
   2. The generator's self-referenced paths point at the REAL location
-     (``scripts/ops/generate_script_index.py``) — the pre-#1630 docstring and
-     generated header pointed at ``scripts/generate_script_index.py`` which
+     (``ops/ops/generate_script_index.py``) — the pre-#1630 docstring and
+     generated header pointed at ``ops/generate_script_index.py`` which
      does not exist (agents following the hint hit FileNotFoundError).
-  3. The freshness gate is actually WIRED: ``scripts/ci/run_all_guards.py``
+  3. The freshness gate is actually WIRED: ``ops/ci/run_all_guards.py``
      roster carries the ``--check`` invocation, and
-     ``scripts/ci/deploy_preflight_guard.py --step1-syntax`` (CI Step 1, run
+     ``ops/ci/deploy_preflight_guard.py --step1-syntax`` (CI Step 1, run
      on every PR and push-to-main by pipeline.yml) fails closed when the
      index is stale — enforced in full-repo mode only, never in the offline
      self-test fixture path.
@@ -32,13 +32,13 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-GENERATOR = REPO_ROOT / "scripts" / "ops" / "generate_script_index.py"
-INDEX = REPO_ROOT / "scripts" / "ops" / "_INDEX.md"
-ROSTER = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
-PREFLIGHT = REPO_ROOT / "scripts" / "ci" / "deploy_preflight_guard.py"
+GENERATOR = REPO_ROOT / "ops" / "ops" / "generate_script_index.py"
+INDEX = REPO_ROOT / "ops" / "ops" / "_INDEX.md"
+ROSTER = REPO_ROOT / "ops" / "ci" / "run_all_guards.py"
+PREFLIGHT = REPO_ROOT / "ops" / "ci" / "deploy_preflight_guard.py"
 
-STALE_PATH_REF = "scripts/generate_script_index.py"
-CANONICAL_PATH_REF = "scripts/ops/generate_script_index.py"
+STALE_PATH_REF = "ops/generate_script_index.py"
+CANONICAL_PATH_REF = "ops/ops/generate_script_index.py"
 
 
 @unittest.skipUnless(
@@ -73,7 +73,7 @@ class TestScriptIndexFreshness(unittest.TestCase):
         Mechanical cure: discovery is tracked-only, so this pin creates an
         untracked stray and demands --check stays green with it present.
         """
-        stray = REPO_ROOT / "scripts" / "ops" / "_stray_poison_probe.py"
+        stray = REPO_ROOT / "ops" / "ops" / "_stray_poison_probe.py"
         original = INDEX.read_text(encoding="utf-8")
         try:
             stray.write_text(
@@ -126,7 +126,7 @@ class TestScriptIndexFreshness(unittest.TestCase):
         import contextlib
         import io
 
-        sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+        sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
         try:
             import deploy_preflight_guard as dpg
         finally:
@@ -156,14 +156,14 @@ class TestScriptIndexFreshness(unittest.TestCase):
             # পরামর্শটি সেই লাল ঠিক করার কোনো পথই দিত না। এখন হিন্টটি regenerate +
             # commit-ই বলে, আর `--check-committed`-কে আলাদা (main/HEAD-ভিত্তিক)
             # স্তর হিসেবে চিহ্নিত করে।
-            self.assertIn("Regenerate and commit scripts/ops/_INDEX.md", out)
+            self.assertIn("Regenerate and commit ops/ops/_INDEX.md", out)
             self.assertNotIn("do NOT commit", out)
         finally:
             INDEX.write_text(original, encoding="utf-8")
 
     def test_step1_syntax_self_test_ignores_index(self):
         """Explicit-target mode (self-test fixtures) must NOT consult the index."""
-        sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+        sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
         try:
             import deploy_preflight_guard as dpg
         finally:
@@ -178,7 +178,7 @@ class TestScriptIndexFreshness(unittest.TestCase):
 
         বাংলা (অডিট ২০২৬-১২-০৯): এই টেস্টগুলো `--shared` ক্লোনে চলে ঠিকই, কিন্তু
         compose/regen ধাপে ডিফল্ট আউটপুট-পাথ ব্যবহার হলে **আসল repo-র**
-        `scripts/ops/_INDEX.md` timestamp বদলে যায় → পুরো স্যুট রানের পরে ট্রি
+        `ops/ops/_INDEX.md` timestamp বদলে যায় → পুরো স্যুট রানের পরে ট্রি
         নোংরা, আর পরের `--check` মিথ্যা-লাল। এখন clobber ধরা পড়লে স্পষ্ট বার্তা।
         """
         import hashlib
@@ -251,22 +251,22 @@ class TestScriptIndexFreshness(unittest.TestCase):
                 timeout=300,
             )
             self.assertEqual(setup.returncode, 0, f"clone failed: {setup.stderr[:300]}")
-            gen_in_clone = Path(clone) / "scripts" / "ops" / "generate_script_index.py"
-            index_in_clone = Path(clone) / "scripts" / "ops" / "_INDEX.md"
+            gen_in_clone = Path(clone) / "ops" / "ops" / "generate_script_index.py"
+            index_in_clone = Path(clone) / "ops" / "ops" / "_INDEX.md"
             # A clone carries committed state only, so the clone's generator is
             # the pre-change blob; overlay THIS checkout's generator (the one
             # under test, with --check-committed) onto the clone. The clone's
             # lib.auto_discovery and SCAN_ROOT resolve inside the clone, so the
             # regen basis stays the clone's own tree.
             shutil.copy2(GENERATOR, gen_in_clone)
-            # `lib` is scripts/lib, and the generator anchors on scripts/ (its
+            # `lib` is ops/lib, and the generator anchors on ops/ (its
             # parent) for exactly that reason — it documents why it does NOT
-            # depend on a scripts/ops/lib duplicate. This copy step still assumed
-            # the deleted scripts/ops/lib tree, so the test raised
+            # depend on a ops/ops/lib duplicate. This copy step still assumed
+            # the deleted ops/ops/lib tree, so the test raised
             # FileNotFoundError instead of testing anything.
             shutil.copy2(
                 GENERATOR.parent.parent / "lib" / "auto_discovery.py",
-                Path(clone) / "scripts" / "lib" / "auto_discovery.py",
+                Path(clone) / "ops" / "lib" / "auto_discovery.py",
             )
             fresh = subprocess.run(
                 [sys.executable, str(gen_in_clone), "--check-committed"],
@@ -324,7 +324,7 @@ class TestScriptIndexFreshness(unittest.TestCase):
                 f"(ordering hole reopened):\n{stale.stdout}\n{stale.stderr}",
             )
             self.assertIn("STALE", stale.stdout + stale.stderr)
-            self.assertIn("Regenerate and commit scripts/ops/_INDEX.md", stale.stdout)
+            self.assertIn("Regenerate and commit ops/ops/_INDEX.md", stale.stdout)
 
     def test_check_fails_closed_on_stale_hand_refs(self):
         """Prune-wave residue class (2026-11-02): a hand block referencing a

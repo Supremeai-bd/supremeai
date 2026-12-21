@@ -342,7 +342,7 @@ def _regenerate_indexes(tmp: str, git: Callable[..., subprocess.CompletedProcess
         # বাংলা: PAT-সহ PR-এর executable code নয়; generator ও import-library main-এর সমান চাই।
         if git("diff", "--quiet", "refs/remotes/main", "HEAD", "--", generator, "ops/lib").returncode != 0:
             return False
-        # বাংলা: trusted lib-এর stdlib import scripts/<name> দিয়ে shadow করাও নিষিদ্ধ।
+        # বাংলা: trusted lib-এর stdlib import ops/<name> দিয়ে shadow করাও নিষিদ্ধ।
         if any(name.partition(".")[0] in sys.stdlib_module_names
                or (name != "lib" and name.partition(".")[0] == "lib")
                for name in os.listdir(os.path.join(tmp, "scripts"))):
