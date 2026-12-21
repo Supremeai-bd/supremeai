@@ -101,7 +101,7 @@ HOOK_ALLOWLIST: dict[str, dict[str, str]] = {
 # A3 presence pins: lockfiles that must never silently disappear.
 LOCKFILE_PINS = (
     ".agents/skills/devtools-audit/package-lock.json",
-    "browser/cloudflare-worker/package-lock.json",
+    "apps/browser/cloudflare-worker/package-lock.json",
     "infra/edge-gateway/package-lock.json",
     "infra/mcp-control-plane/package-lock.json",
     # public-mirror/package-lock.json removed 2026-12-09 by #1972 (W9 mirror

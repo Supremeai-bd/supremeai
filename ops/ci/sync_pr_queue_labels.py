@@ -387,9 +387,21 @@ def _set_labels(repo: str, pr: int, labels: list[str], dry: bool) -> None:
         )
         if result.returncode == 0:
             return
+        detail = (result.stderr or "").strip().replace("\n", " ")[-300:]
+        # বাংলা (2026-12-21, run 50749537979): token pool স্বাস্থ্য-ভিত্তিকভাবে বেছে দেয়,
+        # repo-scope নয় — public mirror-এ "Resource not accessible by integration"
+        # (403) = নির্দিষ্ট token-scope সীমা, retry দিয়ে সেরানো যায় না। Main-repo
+        # (supremeai) label-write তবু fail-closed; mirror-এর জন্য warning-এ নেমে
+        # আসি যাতে rank-visibility চাকতি অক্ষত থাকে আর nightly স্থায়ীভাবে লাল না হয়।
+        if repo != "supremeai" and "Resource not accessible" in detail:
+            print(
+                f"::warning::{repo}#{pr}: queue label লেখা হয়নি — token cross-repo label "
+                f"স্কোপে নেই (deterministic 403, retry নিষ্ফল); main-repo visibility অক্ষত",
+                file=sys.stderr,
+            )
+            return
         if attempt < 2:
             time.sleep(2 * (attempt + 1))
-    detail = (result.stderr or "").strip().replace("\n", " ")[-300:]
     print(f"::error::{repo}#{pr}: queue label লেখা ৩ বার ব্যর্থ — {detail or 'no gh message'}", file=sys.stderr)
     raise subprocess.CalledProcessError(result.returncode, "gh api PUT issues/labels", stderr=detail)
 
