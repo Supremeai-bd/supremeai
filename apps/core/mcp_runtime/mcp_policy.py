@@ -199,6 +199,72 @@ def evaluate_tool(tool_name: str) -> tuple[PolicyDecision, RiskLevel]:
     return engine.evaluate(provider, action)
 
 
+_DYNAMIC_POLICY_TTL_S = 15.0
+_DYNAMIC_POLICY_CACHE: tuple[float, list[tuple[str, str, str, str, int]]] | None = None
+
+
+def _load_dynamic_grants() -> list[tuple[str, str, str, str, int]]:
+    """TTL-cached read of `tool_access_policy` (TASK 12b B2). Fail-open to empty."""
+    import os
+    import time
+
+    global _DYNAMIC_POLICY_CACHE
+    now = time.monotonic()
+    if _DYNAMIC_POLICY_CACHE is not None and now - _DYNAMIC_POLICY_CACHE[0] <= _DYNAMIC_POLICY_TTL_S:
+        return _DYNAMIC_POLICY_CACHE[1]
+
+    dsn = (os.getenv("SUPABASE_DATABASE_URL") or os.getenv("DATABASE_URL") or "").strip()
+    if not dsn.startswith(("postgres://", "postgresql://")):
+        _DYNAMIC_POLICY_CACHE = (now, [])
+        return []
+    try:
+        import psycopg2
+
+        conn = psycopg2.connect(dsn, connect_timeout=3)
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT scope_type, scope_value, tool_name, effect, priority "
+                    "FROM tool_access_policy ORDER BY priority DESC"
+                )
+                rows = [(str(r[0]), str(r[1]), str(r[2]), str(r[3]), int(r[4] or 0)) for r in cur.fetchall()]
+        finally:
+            conn.close()
+        _DYNAMIC_POLICY_CACHE = (now, rows)
+        return rows
+    except Exception:
+        _DYNAMIC_POLICY_CACHE = (now, [])
+        return []
+
+
+def evaluate_tool_with_dynamic_policy(
+    tool_name: str,
+    *,
+    role: str = "",
+    client_id: str = "",
+    grants: list[tuple[str, str, str, str, int]] | None = None,
+) -> tuple[PolicyDecision, RiskLevel]:
+    """Evaluate static policy plus dynamic `tool_access_policy` deny overlay (TASK 12b B2).
+
+    বাংলা মন্তব্য: static DENY কখনোই dynamic allow দিয়ে ওভাররাইড হয় না; শুধু dynamic
+    deny (client > role precedence) static ALLOW/REQUIRE_APPROVAL-কে DENY-এ নামাতে পারে।
+    """
+    decision, risk = evaluate_tool(tool_name)
+    if decision == "DENY":
+        return decision, risk
+
+    rows = _load_dynamic_grants() if grants is None else sorted(grants, key=lambda r: r[4], reverse=True)
+    for scope_type, scope_value in (("client", client_id), ("role", role)):
+        if not scope_value:
+            continue
+        for g_type, g_val, g_tool, g_effect, _ in rows:
+            if g_type == scope_type and g_val == scope_value and g_tool == tool_name:
+                if g_effect == "deny":
+                    return "DENY", risk
+                return decision, risk
+    return decision, risk
+
+
 def is_tool_allowed(tool_name: str) -> bool:
     """Quick check: is this tool auto-allowed (R0/R1)?"""
     decision, _ = evaluate_tool(tool_name)
