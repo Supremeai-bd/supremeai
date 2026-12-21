@@ -119,20 +119,20 @@ flowchart LR
 ## 5. Detailed Implementation Roadmap & Tasks
 
 ### Phase 1: Redis Fleet Aggregation Engine (MCP Control Plane & Core)
-- [ ] **Task 1.1:** `infrastructure/mcp-control-plane/src/lib/redis_chain.ts` ফাইলে `getFleetQuotaSummary()` ফাংশন তৈরি করা।
+- [ ] **Task 1.1:** `infra/mcp-control-plane/src/lib/redis_chain.ts` ফাইলে `getFleetQuotaSummary()` ফাংশন তৈরি করা।
   - মোট ক্ষমতা `2,500,000` কমান্ড কনফিগার করা।
   - প্রতিটি অ্যাকাউন্টের রানিং কমান্ড এবং স্ট্যাটাস (`active`, `cooldown`, `idle`) এগ্রিগেট করা।
-- [ ] **Task 1.2:** `infrastructure/mcp-control-plane/src/tools/redis.tools.ts`-এ `redis.fleet_status` যোগ করা এবং ফলস অ্যালার্ম বন্ধ করা।
+- [ ] **Task 1.2:** `infra/mcp-control-plane/src/tools/redis.tools.ts`-এ `redis.fleet_status` যোগ করা এবং ফলস অ্যালার্ম বন্ধ করা।
 - [ ] **Task 1.3:** `core/cache/redis_manager.py`-এ পাইথন লেভেলে `REDIS_URL` ফেইল করলে অটো-রোটেশন হিসেবে `REDIS_SECONDARY_URL` এবং পরবর্তীগুলোতে অটোমেটিক স্লিপলেস সুইচিং সুসংহত করা।
 
 ### Phase 2: Per-Service Commit Parity Engine (Real Data Health)
-- [ ] **Task 2.1:** `infrastructure/mcp-control-plane/src/tools/parity.tools.ts` রিফ্যাক্টর করা:
+- [ ] **Task 2.1:** `infra/mcp-control-plane/src/tools/parity.tools.ts` রিফ্যাক্টর করা:
   - শুধুমাত্র একটি সার্ভিস নয়, `config/service_registry.yaml`-এ সংজ্ঞায়িত সমস্ত সার্ভিস (`core`, `api`, `worker`, `scraper`, `mcp`, `brain`) লুপের মাধ্যমে চেক করা।
   - প্রতিটি সার্ভিসের লাইভ `/release` এন্ডপয়েন্ট থেকে রানিং Commit SHA এক্সট্রাক্ট করা।
 - [ ] **Task 2.2:** GitHub `main` ব্রাঞ্চের সাথে প্রতিটি সার্ভিসের Commit SHA তুলনা করে আলাদা স্ট্যাটাস দেওয়া (`parity_verified`, `drift_detected`, `offline`)।
 
 ### Phase 3: Render 750h Free-Tier Rule Enforcer
-- [ ] **Task 3.1:** `infrastructure/mcp-control-plane/src/diagnostics/service_manifest.ts`-এ অ্যাকাউন্ট-ম্যাপিং ভ্যালিডেশন যোগ করা।
+- [ ] **Task 3.1:** `infra/mcp-control-plane/src/diagnostics/service_manifest.ts`-এ অ্যাকাউন্ট-ম্যাপিং ভ্যালিডেশন যোগ করা।
   - ভেরিফাই করা যে একই Render API Key একাধিক সার্ভিসে শেয়ার হচ্ছে না।
 - **Task 3.2 (revised):** Render quota অজানা থাকলে Priority 2 স্থগিত। অনুমান করা budget দিয়ে build চালানো হবে না।
 

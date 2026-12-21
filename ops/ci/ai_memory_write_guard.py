@@ -25,7 +25,7 @@ Residual risk (সৎ সীমাবদ্ধতা): dynamic table-name constr
 choke-point তবু শুধু allowlisted caller-কেই লেখতে দেয়।
 
 Exit codes: 0 = clean/allow; 2 = violation/block; 3 = malformed input.
-Pure stdlib. Run: python3 scripts/ci/ai_memory_write_guard.py --self-test
+Pure stdlib. Run: python3 ops/ci/ai_memory_write_guard.py --self-test
 """
 from __future__ import annotations
 
@@ -51,9 +51,9 @@ STAGING_TABLE: Final = "ai_decision_candidates"
 #: content-লেভেল static স্ক্যান নিশ্চিত করে)।
 RUNTIME_SANCTIONED_WRITERS: Final = frozenset(
     {
-        "scripts/ci/verify_decision_records.py",
-        "scripts/ci/promote_decision_record.py",
-        "scripts/ci/ingest_pr_knowledge.py",
+        "ops/ci/verify_decision_records.py",
+        "ops/ci/promote_decision_record.py",
+        "ops/ci/ingest_pr_knowledge.py",
     }
 )
 
@@ -61,8 +61,8 @@ RUNTIME_SANCTIONED_WRITERS: Final = frozenset(
 #: লেখকের সোর্সে বৈধ; এর বাইরে কোনো ফাইলে এই জুটি থাকলে `--check` exit 2।
 CONTENT_SANCTIONED_WRITERS: Final = frozenset(
     {
-        "scripts/ci/verify_decision_records.py",
-        "scripts/ci/promote_decision_record.py",
+        "ops/ci/verify_decision_records.py",
+        "ops/ci/promote_decision_record.py",
     }
 )
 
@@ -70,13 +70,13 @@ CONTENT_SANCTIONED_WRITERS: Final = frozenset(
 #: shared REST choke-point — এরা প্রকৃত লেখক নয়, শুধু বাহক)।
 _RUNTIME_PASSTHROUGH: Final = frozenset(
     {
-        "scripts/ci/ai_memory_write_guard.py",
-        "scripts/ci/supabase_rest.py",
+        "ops/ci/ai_memory_write_guard.py",
+        "ops/ci/supabase_rest.py",
     }
 )
 
 #: Static স্ক্যানের ডিফল্ট রুট ও সাফিক্স (টেস্ট/ডকস/মিরর বাদ — ওরা লেখক নয়)।
-SCAN_ROOTS: Final = ("core", "gateway", "scripts", "browser", "api-schemas", "supabase")
+SCAN_ROOTS: Final = ("core", "gateway", "ops", "browser", "config/api-schemas", "supabase")  # #2567
 SCAN_SUFFIXES: Final = (".py", ".ts", ".js", ".mjs", ".cjs", ".sql")
 SCAN_EXCLUDED_DIR_PARTS: Final = frozenset(
     {"tests", "__pycache__", "node_modules", ".git", ".patches", "public-mirror"}
@@ -141,7 +141,7 @@ def assert_ai_memory_write_allowed(caller_file: str | None = None) -> None:
         raise AiMemoryWriteBlocked(
             f"direct write to {AI_MEMORY_TABLE} blocked (caller={caller or 'unresolvable'}); "
             f"stage to {STAGING_TABLE} first, or route through "
-            f"scripts/ci/verify_decision_records.py / scripts/ci/promote_decision_record.py (#1561)"
+            f"ops/ci/verify_decision_records.py / ops/ci/promote_decision_record.py (#1561)"
         )
 
 
@@ -205,9 +205,9 @@ def run_selftest() -> bool:
     for writer in CONTENT_SANCTIONED_WRITERS:
         assert_ai_memory_write_allowed(str(REPO_ROOT / writer))
     # R2: thin delegator runtime-এ allow
-    assert_ai_memory_write_allowed(str(REPO_ROOT / "scripts/ci/ingest_pr_knowledge.py"))
+    assert_ai_memory_write_allowed(str(REPO_ROOT / "ops/ci/ingest_pr_knowledge.py"))
     # R3: অজানা লেখক deny
-    for bad in ("core/rogue.py", "gateway/evil.ts", "scripts/other_tool.py"):
+    for bad in ("core/rogue.py", "gateway/evil.ts", "ops/other_tool.py"):
         try:
             assert_ai_memory_write_allowed(str(REPO_ROOT / bad))
         except AiMemoryWriteBlocked:
@@ -228,7 +228,7 @@ def run_selftest() -> bool:
     # S1: tmp-tree স্ক্যান — planted violation ধরা হয়, clean read ও allowlisted লেখক নয়
     with tempfile.TemporaryDirectory() as tmp:
         tmp_root = Path(tmp)
-        scripts_dir = tmp_root / "scripts" / "ci"
+        scripts_dir = tmp_root / "ops" / "ci"
         scripts_dir.mkdir(parents=True)
         (scripts_dir / "verify_decision_records.py").write_text(
             f'ok = _rest_upsert(url, key, "{AI_MEMORY_TABLE}", row, on_conflict="id")\n', encoding="utf-8"
@@ -242,7 +242,7 @@ def run_selftest() -> bool:
             f'endpoint = f"{{url}}/rest/v1/{AI_MEMORY_TABLE}?select=id"\nreq = urllib.request.Request(endpoint, method="GET")\n',
             encoding="utf-8",
         )
-        violations = find_direct_write_violations(root=tmp_root, scan_roots=("scripts", "core"))
+        violations = find_direct_write_violations(root=tmp_root, scan_roots=("ops", "core"))
         got = {v.path for v in violations}
         assert got == {"core/planted_violation.py"}, f"scan mismatch: {violations}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # S2: আসল রিপো আজ ক্লিন — নতুন violation থাকলে self-test লাল

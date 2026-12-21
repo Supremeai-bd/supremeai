@@ -12,8 +12,8 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts" / "ops"))
-_spec = importlib.util.spec_from_file_location("purge_runs", ROOT / "scripts/ci/purge_stale_workflow_runs.py")
+sys.path.insert(0, str(ROOT / "ops" / "ops"))
+_spec = importlib.util.spec_from_file_location("purge_runs", ROOT / "ops/ci/purge_stale_workflow_runs.py")
 purge = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(purge)
 

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from scripts.ci.ci_basic_autofix import _is_protected, run_action
+from ops.ci.ci_basic_autofix import _is_protected, run_action
 
 
 def test_protected_paths():

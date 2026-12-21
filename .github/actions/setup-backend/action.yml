@@ -17,7 +17,7 @@ runs:
         # C2 (#2076): ভার্সনের একমাত্র উৎস .python-version — কোনো ইনপুট/লিটারাল নেই।
         python-version-file: .python-version
         cache: pip
-        cache-dependency-path: core/requirements.lock
+        cache-dependency-path: apps/core/requirements.lock
     - name: Install core and test dependencies
       shell: bash
       env:
@@ -29,7 +29,7 @@ runs:
           echo '::error::Only prepare mode is supported for the core test environment.'
           exit 1
         fi
-        python -m pip install --prefer-binary -r core/requirements.lock pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock aiosqlite fakeredis 'mcp>=1.28.1,<2'
+        python -m pip install --prefer-binary -r apps/core/requirements.lock pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock aiosqlite fakeredis 'mcp>=1.28.1,<2'
         if [ "$INSTALL_BROWSER" = true ]; then
           python -m pip install 'playwright>=1.62.0,<2'
         fi

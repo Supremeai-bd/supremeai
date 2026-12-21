@@ -11,7 +11,7 @@ from core.routing.capability_gateway import HEALTH_CAPABILITY, execute_capabilit
 
 router = APIRouter(prefix="/api/v1/capabilities", tags=["capabilities"])
 
-# Mirror of scripts/ci/check_free_tier_limits.py HEAVY_PACKAGES — the deps the
+# Mirror of ops/ci/check_free_tier_limits.py HEAVY_PACKAGES — the deps the
 # free-tier dependency policy deliberately excludes from production builds.
 # Issue #450: silent degradations must be REPORTED, not just enforced in CI.
 _HEAVY_PACKAGES = {
@@ -146,7 +146,7 @@ async def runtime_capabilities(user: dict = Depends(get_current_user_token)) -> 
         "features": features,
         "integrations": integrations,
         "note": "availability truth-source: importlib at request time; "
-        "policy exclusions mirror scripts/ci/check_free_tier_limits.py",
+        "policy exclusions mirror ops/ci/check_free_tier_limits.py",
     }
 
 

@@ -10,14 +10,14 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 
 EXPECTED = {
-    "core/scripts/devops/bug_prophet.py": "BugProphetDetector",
-    "core/self_evolution/adversarial_defense/defense_system.py": "AdversarialAnomalyDetector",
-    "core/evolution/performance_monitor.py": "PerformanceAnomalyDetector",
-    "core/agents/data_trend_anomaly_agent.py": "DataTrendAnomalyDetector",
-    "core/agents/performance_guardian.py": "GuardianAnomalyDetector",
-    "core/agents/sentinel_agent.py": "SentinelAnomalyDetector",
-    "core/agents/devops/multicloud_quota_monitor.py": "QuotaAnomalyDetector",
-    "core/security/intelligence/behavioral_analyzer.py": "BehavioralAnomalyDetector",
+    "apps/core/scripts/devops/bug_prophet.py": "BugProphetDetector",
+    "apps/core/self_evolution/adversarial_defense/defense_system.py": "AdversarialAnomalyDetector",
+    "apps/core/evolution/performance_monitor.py": "PerformanceAnomalyDetector",
+    "apps/core/agents/data_trend_anomaly_agent.py": "DataTrendAnomalyDetector",
+    "apps/core/agents/performance_guardian.py": "GuardianAnomalyDetector",
+    "apps/core/agents/sentinel_agent.py": "SentinelAnomalyDetector",
+    "apps/core/agents/devops/multicloud_quota_monitor.py": "QuotaAnomalyDetector",
+    "apps/core/security/intelligence/behavioral_analyzer.py": "BehavioralAnomalyDetector",
 }
 
 SKIP_PARTS = {"__pycache__", ".git", "node_modules", "dist", "build", "target",
@@ -64,11 +64,11 @@ def test_the_eight_names_are_distinct():
 def test_each_detector_kept_its_own_methods():
     """The rename must not have merged or dropped behaviour."""
     signatures = {
-        "core/scripts/devops/bug_prophet.py": "process_event",
-        "core/self_evolution/adversarial_defense/defense_system.py": "detect_anomaly",
-        "core/evolution/performance_monitor.py": "detect",
-        "core/security/intelligence/behavioral_analyzer.py": "detect_ip_churn",
-        "core/agents/devops/multicloud_quota_monitor.py": "add_value",
+        "apps/core/scripts/devops/bug_prophet.py": "process_event",
+        "apps/core/self_evolution/adversarial_defense/defense_system.py": "detect_anomaly",
+        "apps/core/evolution/performance_monitor.py": "detect",
+        "apps/core/security/intelligence/behavioral_analyzer.py": "detect_ip_churn",
+        "apps/core/agents/devops/multicloud_quota_monitor.py": "add_value",
     }
     for rel, method in signatures.items():
         src = (ROOT / rel).read_text(encoding="utf-8")
@@ -78,7 +78,7 @@ def test_each_detector_kept_its_own_methods():
 @pytest.mark.tier1
 def test_insight_mage_reexports_the_renamed_detector():
     """বাংলা মন্তব্য: bridge ডেটা-ট্রেন্ড detector-এর নিজস্ব নাম re-export করে।"""
-    src = (ROOT / "core/agents/insight_mage.py").read_text(encoding="utf-8")
+    src = (ROOT / "apps/core/agents/insight_mage.py").read_text(encoding="utf-8")
     assert "DataTrendAnomalyDetector" in src
     assert "AnomalyDetector" not in src.replace("DataTrendAnomalyDetector", "")
 
@@ -87,9 +87,9 @@ def test_insight_mage_reexports_the_renamed_detector():
 def test_the_tests_that_imported_the_old_name_still_resolve():
     """Three test modules imported `AnomalyDetector` by name; they now alias the
     renamed class, so the assertions inside them are unchanged."""
-    for rel in ["core/tests/agents/test_agents_unified.py",
-                "core/tests/services/test_phase3_evolution.py",
-                "core/tests/agents/test_agents_insight_mage.py"]:
+    for rel in ["apps/core/tests/agents/test_agents_unified.py",
+                "apps/core/tests/services/test_phase3_evolution.py",
+                "apps/core/tests/agents/test_agents_insight_mage.py"]:
         src = (ROOT / rel).read_text(encoding="utf-8")
         assert "as AnomalyDetector" in src, f"{rel} no longer aliases the rename"
 
@@ -111,7 +111,7 @@ def test_insight_mage_exports_its_actual_data_trend_detector(namespace):
 @pytest.mark.tier1
 def test_adversarial_detector_keeps_sanitizer_and_anomaly_renames():
     # বাংলা মন্তব্য: conflict resolve-এ main-এর sanitizer fix বা PR-এর rename হারাবে না।
-    tree = ast.parse((ROOT / "core/self_evolution/adversarial_defense/defense_system.py").read_text())
+    tree = ast.parse((ROOT / "apps/core/self_evolution/adversarial_defense/defense_system.py").read_text())
     classes = {node.name: node for node in tree.body if isinstance(node, ast.ClassDef)}
     assert "AdversarialInputSanitizer" in classes
     assert "AdversarialAnomalyDetector" in classes

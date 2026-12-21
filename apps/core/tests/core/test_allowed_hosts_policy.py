@@ -99,7 +99,7 @@ def test_prod_render_external_url_derived(monkeypatch):
     # Fixture host is the live gateway (README service-table SSOT). The
     # unsuffixed service-name form is a no-server ghost host
     # (x-render-routing: no-server) — asserting on it would enshrine a dead
-    # hostname in the suite that scripts/ci/ghost_host_guard.py protects.
+    # hostname in the suite that ops/ci/ghost_host_guard.py protects.
     monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://supremeai-api-ulw0.onrender.com/")
     settings = _prod_settings(monkeypatch, ALLOWED_HOSTS=[])
     assert settings.allowed_hosts == ["supremeai-api-ulw0.onrender.com"]

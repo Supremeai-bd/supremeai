@@ -22,20 +22,20 @@
 #
 # Usage:
 #   # 0. প্রথমবার bootstrap — canonical ফাইল থেকে DB seed (idempotent):
-#   python scripts/agents/skill_bundle.py seed
+#   python ops/agents/skill_bundle.py seed
 #
 #   # 1. টাস্ক শুরুর আগে bundle তৈরি:
-#   python scripts/agents/skill_bundle.py generate --role coder --task-id 3194 \
+#   python ops/agents/skill_bundle.py generate --role coder --task-id 3194 \
 #       --task-type coding --out /tmp/bundle-3194.json
 #
 #   # 2. U8 decision ledger-এ bundle hash যুক্ত করা:
-#   python scripts/agents/skill_bundle.py stamp --bundle b.json --decision d.json
+#   python ops/agents/skill_bundle.py stamp --bundle b.json --decision d.json
 #
 #   # 3. Bundle integrity verify (hash recompute):
-#   python scripts/agents/skill_bundle.py verify --bundle b.json
+#   python ops/agents/skill_bundle.py verify --bundle b.json
 #
 #   # 4. Admin policy write (guard ছাড়া reject হবে):
-#   python scripts/agents/skill_bundle.py rule-upsert --rule-id U9 \
+#   python ops/agents/skill_bundle.py rule-upsert --rule-id U9 \
 #       --scope universal --category universal --title "..." --body "..." \
 #       --mandatory --confirm-policy-write
 """

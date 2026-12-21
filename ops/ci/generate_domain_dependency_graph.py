@@ -32,13 +32,19 @@ def domain_for(path: str) -> str:
 
 
 def py_files() -> list[Path]:
-    return sorted(p for base in (ROOT / "backend", ROOT / "scripts") if base.exists() for p in base.rglob("*.py") if not any(part in EXCLUDED for part in p.parts))
+    # #2567 relocation: backend/ -> apps/, scripts/ -> ops/ (infra/ has no py
+    # modules in the old backend+scripts scope). Scanning the removed dirs
+    # silently yielded edges=0 (vacuous graph) after the restructure.
+    return sorted(p for base in (ROOT / "apps", ROOT / "ops") if base.exists() for p in base.rglob("*.py") if not any(part in EXCLUDED for part in p.parts))
 
 
 def module_names(path: Path) -> set[str]:
     rel = path.relative_to(ROOT).with_suffix("")
     dotted = ".".join(rel.parts)
-    return {dotted, dotted.removeprefix("backend.")}
+    # importers use the on-path form: `core.x` (PYTHONPATH apps/) and
+    # `ops.x` (repo root) — full dotted `apps.core.x` only when the root
+    # is on the path. Register every historical spelling.
+    return {dotted, dotted.removeprefix("apps."), dotted.removeprefix("backend.")}
 
 
 def imports(path: Path) -> list[tuple[int, str]]:
@@ -83,7 +89,7 @@ def build() -> dict:
                     violations.append({"source": source.relative_to(ROOT).as_posix(), "target": target.relative_to(ROOT).as_posix(), "line": line, "reason": "private cross-domain import"})
     domain_nodes = [{"id": key, "name": name, "owner": key.title(), "lifecycle": "operational" if key not in {"billing"} else "owner-review"} for key, (name, _) in DOMAINS.items()]
     edge_records = [{"source": s, "target": t, "evidence": [{"path": path, "line": line}]} for s, t, path, line in sorted(edges)]
-    return {"schema_version": "1.0", "source": "scripts/ci/generate_domain_dependency_graph.py", "domain_count": len(domain_nodes), "domains": domain_nodes, "edges": edge_records, "cycles": [], "boundary_violations": sorted(violations, key=lambda item: (item["source"], item["line"])), "notes": ["Heuristic domain classification is evidence for review, not a replacement for ownership metadata.", "MODULES_LIST.md remains governed by module_wiring_audit.json."]}
+    return {"schema_version": "1.0", "source": "ops/ci/generate_domain_dependency_graph.py", "domain_count": len(domain_nodes), "domains": domain_nodes, "edges": edge_records, "cycles": [], "boundary_violations": sorted(violations, key=lambda item: (item["source"], item["line"])), "notes": ["Heuristic domain classification is evidence for review, not a replacement for ownership metadata.", "MODULES_LIST.md remains governed by module_wiring_audit.json."]}
 
 
 def mermaid(data: dict) -> str:

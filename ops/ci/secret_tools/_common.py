@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-DEFAULT_REGISTRY = "scripts/ci/canonical_name_registry.json"
+DEFAULT_REGISTRY = "ops/ci/canonical_name_registry.json"
 
 
 def load_canonical_registry(path: str | Path | None = None) -> dict[str, Any]:

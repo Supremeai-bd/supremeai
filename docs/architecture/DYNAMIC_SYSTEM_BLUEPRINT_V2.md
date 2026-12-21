@@ -167,7 +167,7 @@ Each section gets one storage class: **KV** (registry key), **REL** (one of the 
 ## 6. What stays in git (not DB)
 
 - `.github/constitution/rules.yml`, gates, `owner_approvers.json`, `config/ci/*`, branch/merge policy, `pr_pipeline_queue.yaml`.
-- These change through the existing **auto-PR** pattern: `agent_rule_updates` → `scripts/ci/apply_agent_rule_proposals.py` → PR → owner review.
+- These change through the existing **auto-PR** pattern: `agent_rule_updates` → `ops/ci/apply_agent_rule_proposals.py` → PR → owner review.
 - Secrets never go in the KV table. Schemas and migrations stay in git.
 
 ---

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from scripts.ci import owner_approval as oa
+from ops.ci import owner_approval as oa
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -143,7 +143,7 @@ def test_owner_approval_releases_hold_and_never_reruns_itself_only_wakes_rank1()
     ([], ("run", None)),
 ])
 def test_landing_rerun_plan_reruns_full_ci_only_when_it_never_ran(jobs, plan):
-    from scripts.ci.queue_landing_hold import landing_rerun_plan
+    from ops.ci.queue_landing_hold import landing_rerun_plan
 
     assert landing_rerun_plan(jobs) == plan
 

@@ -43,11 +43,11 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-GUARD = REPO_ROOT / "scripts" / "ci" / "license_ssot_guard.py"
+GUARD = REPO_ROOT / "ops" / "ci" / "license_ssot_guard.py"
 MAP = "ECOSYSTEM_MAP.md"
 TAG = "[license-ssot-guard]"
 
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 import license_ssot_guard as guard
 
 # --------------------------------------------------------------------------- #
@@ -63,9 +63,9 @@ def test_guard_module_reachable_and_pinned() -> None:
 
 
 def test_live_roster_and_hook_wiring() -> None:
-    roster = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
+    roster = REPO_ROOT / "ops" / "ci" / "run_all_guards.py"
     assert roster.is_file(), "run_all_guards.py must exist"
-    assert "scripts/ci/license_ssot_guard.py" in roster.read_text(encoding="utf-8"), (
+    assert "ops/ci/license_ssot_guard.py" in roster.read_text(encoding="utf-8"), (
         "guard missing from the run_all_guards roster"
     )
     hook = REPO_ROOT / ".githooks" / "pre-push"
@@ -191,10 +191,10 @@ def test_surface_assignment_longest_prefix_wins() -> None:
         root = Path(td)
         mapping, _ = guard.parse_ssot(SSOT_FIXTURE)
         assert mapping is not None
-        # A manifest under infrastructure/mcp-control-plane must map to the
+        # A manifest under infra/mcp-control-plane must map to the
         # mcp-control-plane row, not the infrastructure prefix.
-        (root / "infrastructure" / "mcp-control-plane").mkdir(parents=True)
-        (root / "infrastructure" / "mcp-control-plane" / "package.json").write_text(
+        (root / "infra" / "mcp-control-plane").mkdir(parents=True)
+        (root / "infra" / "mcp-control-plane" / "package.json").write_text(
             '{"name":"m","license":"MIT"}', encoding="utf-8"
         )
         findings, _ = guard.classify_findings(root, mapping)
@@ -261,11 +261,11 @@ def test_live_repo_reports_exactly_the_baselined_drifts() -> None:
     )
     assert keys == baseline, (
         "live findings diverge from the dated baseline. If a drift was FIXED, "
-        "shrink KNOWN_DRIFTS in scripts/ci/license_ssot_guard.py in the same "
+        "shrink KNOWN_DRIFTS in ops/ci/license_ssot_guard.py in the same "
         "change (shrink-only ratchet); if drift was ADDED, fix it instead."
     )
     # The WO acceptance core, post-#1640/#1691: the 4 proprietary mirrors
-    # (core, browser, infrastructure, infrastructure/mcp-control-plane) now
+    # (core, browser, infrastructure, infra/mcp-control-plane) now
     # carry §2.3 LICENSE notices and the mcp-control-plane package.json declares
     # LicenseRef-Proprietary. Zero LICENSE_FILE_ABSENT remains.
     missing = {p for c, p in keys if c == "PACKAGE_LICENSE_MISSING"}

@@ -58,11 +58,5052 @@
       "owner": "Observability"
     }
   ],
-  "edges": [],
+  "edges": [
+    {
+      "evidence": [
+        {
+          "line": 283,
+          "path": "apps/core/llm/free_tier_tracker.py"
+        }
+      ],
+      "source": "ai",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 23,
+          "path": "apps/core/llm/model_router.py"
+        }
+      ],
+      "source": "ai",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 192,
+          "path": "apps/core/service_container.py"
+        }
+      ],
+      "source": "ai",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 26,
+          "path": "apps/core/services/ai_models_catalog.py"
+        }
+      ],
+      "source": "ai",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 56,
+          "path": "apps/core/services/ai_models_catalog.py"
+        }
+      ],
+      "source": "ai",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 32,
+          "path": "ops/ops/daily_key_verifier.py"
+        }
+      ],
+      "source": "ai",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 24,
+          "path": "ops/ops/llm_key_model_audit.py"
+        }
+      ],
+      "source": "ai",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 7,
+          "path": "apps/core/brain/autonomous_agent.py"
+        }
+      ],
+      "source": "ai",
+      "target": "execution"
+    },
+    {
+      "evidence": [
+        {
+          "line": 8,
+          "path": "apps/core/brain/langgraph_agent.py"
+        }
+      ],
+      "source": "ai",
+      "target": "execution"
+    },
+    {
+      "evidence": [
+        {
+          "line": 6,
+          "path": "apps/core/brain/parallel_cloud_router.py"
+        }
+      ],
+      "source": "ai",
+      "target": "execution"
+    },
+    {
+      "evidence": [
+        {
+          "line": 299,
+          "path": "apps/core/brain/reasoning_orchestrator.py"
+        }
+      ],
+      "source": "ai",
+      "target": "execution"
+    },
+    {
+      "evidence": [
+        {
+          "line": 106,
+          "path": "apps/core/service_container.py"
+        }
+      ],
+      "source": "ai",
+      "target": "execution"
+    },
+    {
+      "evidence": [
+        {
+          "line": 200,
+          "path": "apps/core/service_container.py"
+        }
+      ],
+      "source": "ai",
+      "target": "execution"
+    },
+    {
+      "evidence": [
+        {
+          "line": 15,
+          "path": "apps/core/services/dynamic_ai/orchestrator.py"
+        }
+      ],
+      "source": "ai",
+      "target": "execution"
+    },
+    {
+      "evidence": [
+        {
+          "line": 18,
+          "path": "apps/core/tests/core/test_upstash_daily_softcap.py"
+        }
+      ],
+      "source": "ai",
+      "target": "execution"
+    },
+    {
+      "evidence": [
+        {
+          "line": 21,
+          "path": "apps/core/api/routes/web_ai_proxy.py"
+        }
+      ],
+      "source": "ai",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 454,
+          "path": "apps/core/services/brain/main.py"
+        }
+      ],
+      "source": "ai",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 138,
+          "path": "apps/core/tests/core/test_prompt_enhancement_engine.py"
+        }
+      ],
+      "source": "ai",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 174,
+          "path": "apps/core/tests/core/test_prompt_enhancement_engine.py"
+        }
+      ],
+      "source": "ai",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 298,
+          "path": "apps/core/tests/core/test_prompt_enhancement_engine.py"
+        }
+      ],
+      "source": "ai",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 9,
+          "path": "apps/core/brain/reasoning_orchestrator.py"
+        }
+      ],
+      "source": "ai",
+      "target": "knowledge"
+    },
+    {
+      "evidence": [
+        {
+          "line": 10,
+          "path": "apps/core/brain/reasoning_orchestrator.py"
+        }
+      ],
+      "source": "ai",
+      "target": "knowledge"
+    },
+    {
+      "evidence": [
+        {
+          "line": 7,
+          "path": "apps/core/tests/test_stream_terminal_failures.py"
+        }
+      ],
+      "source": "ai",
+      "target": "knowledge"
+    },
+    {
+      "evidence": [
+        {
+          "line": 47,
+          "path": "apps/core/agents/runtime/agent_mailbox.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 28,
+          "path": "apps/core/api/routes/admin_llm.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 25,
+          "path": "apps/core/api/routes/ai_assignment.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 45,
+          "path": "apps/core/api/routes/living_brain.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 19,
+          "path": "apps/core/api/routes/prompt_templates.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 20,
+          "path": "apps/core/api/routes/web_ai_proxy.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 19,
+          "path": "apps/core/api/routes/webhooks_ai.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 7,
+          "path": "apps/core/brain/gcp_router.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 18,
+          "path": "apps/core/brain/mcp_client.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 30,
+          "path": "apps/core/brain/model_router.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 7,
+          "path": "apps/core/brain/parallel_cloud_router.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 7,
+          "path": "apps/core/brain/reasoning_orchestrator.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 7,
+          "path": "apps/core/byoc/container_orchestrator.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 5,
+          "path": "apps/core/competitive_kit/__main__.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 22,
+          "path": "apps/core/llm/advanced_model_router.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 20,
+          "path": "apps/core/llm/free_tier_tracker.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 34,
+          "path": "apps/core/llm/llm_gateway/__init__.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 35,
+          "path": "apps/core/llm/llm_gateway/__init__.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 24,
+          "path": "apps/core/llm/llm_gateway/completion.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 25,
+          "path": "apps/core/llm/llm_gateway/completion.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 14,
+          "path": "apps/core/llm/llm_gateway/gateway.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 12,
+          "path": "apps/core/llm/llm_gateway/litellm_runtime.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 13,
+          "path": "apps/core/llm/llm_gateway/resilience.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 13,
+          "path": "apps/core/llm/llm_gateway/routing.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 23,
+          "path": "apps/core/llm/llm_gateway/spend_meter.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 17,
+          "path": "apps/core/llm/llm_gateway/streaming.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 4,
+          "path": "apps/core/llm/providers/cloud_adapter.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 7,
+          "path": "apps/core/llm/providers/ollama_adapter.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 26,
+          "path": "apps/core/llm/token_budget.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 21,
+          "path": "apps/core/llm/token_deductor.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 65,
+          "path": "apps/core/main.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 97,
+          "path": "apps/core/main.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 22,
+          "path": "apps/core/maintenance_pipeline.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 136,
+          "path": "apps/core/maintenance_pipeline.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 5,
+          "path": "apps/core/scripts/devops/ai_log_analyzer.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 26,
+          "path": "apps/core/self_evolution/daily_learner.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 23,
+          "path": "apps/core/services/dynamic_ai/learning_engine.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 14,
+          "path": "apps/core/services/dynamic_ai/local_fallback.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 14,
+          "path": "apps/core/services/dynamic_ai/orchestrator.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 12,
+          "path": "apps/core/services/dynamic_ai/provider_registry.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 27,
+          "path": "apps/core/services/email/email_service.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 168,
+          "path": "apps/core/tests/missions/test_mission_failure_modes.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 6,
+          "path": "apps/core/tools/code/ai_pair_programmer.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 6,
+          "path": "apps/core/tools/code/pre_commit_ai.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 22,
+          "path": "apps/core/tools/comment_thread_ai.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 5,
+          "path": "apps/core/tools/learning/domain_adapter.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 8,
+          "path": "apps/core/tools/learning/model_trainer.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 8,
+          "path": "apps/core/tools/social/email_agent.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 12,
+          "path": "apps/core/tools/social/telegram_bot/ai_engine.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 4,
+          "path": "apps/core/api/routes/email.py"
+        }
+      ],
+      "source": "ai",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 106,
+          "path": "apps/core/services/brain/main.py"
+        }
+      ],
+      "source": "ai",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 3,
+          "path": "apps/core/tests/llm/test_provider_key_pool_and_vault.py"
+        }
+      ],
+      "source": "ai",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 9,
+          "path": "apps/core/tools/social/email_agent.py"
+        }
+      ],
+      "source": "ai",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 3,
+          "path": "apps/gateway/tests/test_paid_avoid.py"
+        }
+      ],
+      "source": "ai",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 19,
+          "path": "apps/gateway/tests/test_quality_guard_failover.py"
+        }
+      ],
+      "source": "ai",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 137,
+          "path": "ops/ops/daily_key_verifier.py"
+        }
+      ],
+      "source": "ai",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 25,
+          "path": "ops/ops/llm_key_model_audit.py"
+        }
+      ],
+      "source": "ai",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 24,
+          "path": "apps/core/api/routes/billing_api.py"
+        }
+      ],
+      "source": "billing",
+      "target": "ai"
+    },
+    {
+      "evidence": [
+        {
+          "line": 18,
+          "path": "apps/core/tests/core/test_billing_system.py"
+        }
+      ],
+      "source": "billing",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 208,
+          "path": "apps/core/tests/scripts/test_billing_quota_enforcer.py"
+        }
+      ],
+      "source": "billing",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 246,
+          "path": "apps/core/tests/scripts/test_billing_quota_enforcer.py"
+        }
+      ],
+      "source": "billing",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 311,
+          "path": "apps/core/tests/scripts/test_billing_quota_enforcer.py"
+        }
+      ],
+      "source": "billing",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 335,
+          "path": "apps/core/tests/scripts/test_billing_quota_enforcer.py"
+        }
+      ],
+      "source": "billing",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 369,
+          "path": "apps/core/tests/scripts/test_billing_quota_enforcer.py"
+        }
+      ],
+      "source": "billing",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 25,
+          "path": "apps/core/tests/core/test_upstash_monthly_quota_window.py"
+        }
+      ],
+      "source": "billing",
+      "target": "execution"
+    },
+    {
+      "evidence": [
+        {
+          "line": 17,
+          "path": "apps/core/tests/core/test_billing_system.py"
+        }
+      ],
+      "source": "billing",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 27,
+          "path": "apps/core/agents/devops/multicloud_quota_monitor.py"
+        }
+      ],
+      "source": "billing",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 25,
+          "path": "apps/core/api/routes/billing_api.py"
+        }
+      ],
+      "source": "billing",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 558,
+          "path": "apps/core/api/routes/billing_api.py"
+        }
+      ],
+      "source": "billing",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 6,
+          "path": "apps/core/api/routes/payments.py"
+        }
+      ],
+      "source": "billing",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 93,
+          "path": "apps/core/api/routes/payments.py"
+        }
+      ],
+      "source": "billing",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 14,
+          "path": "apps/core/limits/rate_limit_quota.py"
+        }
+      ],
+      "source": "billing",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 24,
+          "path": "apps/core/services/billing/billing_plans.py"
+        }
+      ],
+      "source": "billing",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 9,
+          "path": "apps/core/tools/billing/monthly_cost_reporter.py"
+        }
+      ],
+      "source": "billing",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 14,
+          "path": "apps/core/tests/core/test_rate_limit_quota_fallback.py"
+        }
+      ],
+      "source": "billing",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 8,
+          "path": "apps/core/tests/database/test_secretstr_runtime.py"
+        }
+      ],
+      "source": "data",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 7,
+          "path": "apps/core/database/db_repository.py"
+        }
+      ],
+      "source": "data",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 20,
+          "path": "apps/core/database/multi_db_router.py"
+        }
+      ],
+      "source": "data",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 8,
+          "path": "apps/core/database/pgbouncer_pool.py"
+        }
+      ],
+      "source": "data",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 5,
+          "path": "apps/core/database/storage_client.py"
+        }
+      ],
+      "source": "data",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 9,
+          "path": "apps/core/database/supabase_client.py"
+        }
+      ],
+      "source": "data",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 11,
+          "path": "apps/core/database/supabase_learning_store.py"
+        }
+      ],
+      "source": "data",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 13,
+          "path": "apps/core/database/supabase_ops_store.py"
+        }
+      ],
+      "source": "data",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 16,
+          "path": "apps/core/database/supabase_query_helpers.py"
+        }
+      ],
+      "source": "data",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 13,
+          "path": "apps/core/database/supabase_retry.py"
+        }
+      ],
+      "source": "data",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 14,
+          "path": "apps/core/database/tenant_db.py"
+        }
+      ],
+      "source": "data",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 7,
+          "path": "apps/core/models/error_remediation.py"
+        }
+      ],
+      "source": "data",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 18,
+          "path": "apps/core/services/storage/cloud_storage.py"
+        }
+      ],
+      "source": "data",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 27,
+          "path": "apps/core/services/storage/gcp_firestore.py"
+        }
+      ],
+      "source": "data",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 4,
+          "path": "apps/core/storage/asset_manager.py"
+        }
+      ],
+      "source": "data",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 6,
+          "path": "apps/core/storage/r2_storage_client.py"
+        }
+      ],
+      "source": "data",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 4,
+          "path": "apps/core/storage/service.py"
+        }
+      ],
+      "source": "data",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 7,
+          "path": "apps/core/tools/media/threed_model_generator.py"
+        }
+      ],
+      "source": "data",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 19,
+          "path": "apps/core/tools/social/teldrive_storage.py"
+        }
+      ],
+      "source": "data",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 32,
+          "path": "apps/gateway/service/storage.py"
+        }
+      ],
+      "source": "data",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 16,
+          "path": "apps/gateway/tests/test_free_model_discovery.py"
+        }
+      ],
+      "source": "data",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 10,
+          "path": "apps/gateway/tests/test_model_cascades.py"
+        }
+      ],
+      "source": "data",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 10,
+          "path": "apps/core/agents/framework/autonomous_task_orchestrator.py"
+        }
+      ],
+      "source": "execution",
+      "target": "ai"
+    },
+    {
+      "evidence": [
+        {
+          "line": 191,
+          "path": "apps/core/api/routes/scheduled_tasks.py"
+        }
+      ],
+      "source": "execution",
+      "target": "ai"
+    },
+    {
+      "evidence": [
+        {
+          "line": 26,
+          "path": "apps/core/api/routes/task.py"
+        }
+      ],
+      "source": "execution",
+      "target": "ai"
+    },
+    {
+      "evidence": [
+        {
+          "line": 459,
+          "path": "apps/core/api/routes/task.py"
+        }
+      ],
+      "source": "execution",
+      "target": "ai"
+    },
+    {
+      "evidence": [
+        {
+          "line": 6,
+          "path": "apps/core/api/routes/task_workspace.py"
+        }
+      ],
+      "source": "execution",
+      "target": "ai"
+    },
+    {
+      "evidence": [
+        {
+          "line": 23,
+          "path": "apps/core/api/routes/scheduled_tasks.py"
+        }
+      ],
+      "source": "execution",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 137,
+          "path": "apps/core/automation/execution_recorder.py"
+        }
+      ],
+      "source": "execution",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 38,
+          "path": "apps/core/execution/worker_service.py"
+        }
+      ],
+      "source": "execution",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 228,
+          "path": "apps/core/scheduled_task_sweep.py"
+        }
+      ],
+      "source": "execution",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 5,
+          "path": "apps/core/services/demos/tasks.py"
+        }
+      ],
+      "source": "execution",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 31,
+          "path": "apps/core/tests/core/automation/test_execution_recorder_run_bridge.py"
+        }
+      ],
+      "source": "execution",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 32,
+          "path": "apps/core/tests/core/automation/test_execution_recorder_run_bridge.py"
+        }
+      ],
+      "source": "execution",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 33,
+          "path": "apps/core/tests/core/automation/test_execution_recorder_run_bridge.py"
+        }
+      ],
+      "source": "execution",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 35,
+          "path": "apps/core/tests/core/automation/test_execution_recorder_run_bridge.py"
+        }
+      ],
+      "source": "execution",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 68,
+          "path": "apps/core/tests/runs/test_run_execution.py"
+        }
+      ],
+      "source": "execution",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 69,
+          "path": "apps/core/tests/runs/test_run_execution.py"
+        }
+      ],
+      "source": "execution",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 163,
+          "path": "apps/core/tests/runs/test_run_execution.py"
+        }
+      ],
+      "source": "execution",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 164,
+          "path": "apps/core/tests/runs/test_run_execution.py"
+        }
+      ],
+      "source": "execution",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 165,
+          "path": "apps/core/tests/runs/test_run_execution.py"
+        }
+      ],
+      "source": "execution",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 64,
+          "path": "apps/core/workers/synaptic_dream.py"
+        }
+      ],
+      "source": "execution",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 387,
+          "path": "apps/gateway/tests/test_scheduled_task_sweep.py"
+        }
+      ],
+      "source": "execution",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 388,
+          "path": "apps/gateway/tests/test_scheduled_task_sweep.py"
+        }
+      ],
+      "source": "execution",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 435,
+          "path": "apps/gateway/tests/test_scheduled_task_sweep.py"
+        }
+      ],
+      "source": "execution",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 39,
+          "path": "apps/core/execution/worker_service.py"
+        }
+      ],
+      "source": "execution",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 45,
+          "path": "apps/core/execution/worker_service.py"
+        }
+      ],
+      "source": "execution",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 403,
+          "path": "apps/core/execution/worker_service.py"
+        }
+      ],
+      "source": "execution",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 126,
+          "path": "apps/core/runs/execution.py"
+        }
+      ],
+      "source": "execution",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 151,
+          "path": "apps/core/scheduled_task_sweep.py"
+        }
+      ],
+      "source": "execution",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 183,
+          "path": "apps/core/scheduled_task_sweep.py"
+        }
+      ],
+      "source": "execution",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 460,
+          "path": "apps/gateway/tests/test_scheduled_task_sweep.py"
+        }
+      ],
+      "source": "execution",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 11,
+          "path": "apps/core/agents/framework/autonomous_task_orchestrator.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 10,
+          "path": "apps/core/agents/framework/task_runner_agent.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 15,
+          "path": "apps/core/api/routes/agent_tasks.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 6,
+          "path": "apps/core/api/routes/async_task_router.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 9,
+          "path": "apps/core/api/routes/execution_policies.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 22,
+          "path": "apps/core/api/routes/scheduled_tasks.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 25,
+          "path": "apps/core/api/routes/task.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 14,
+          "path": "apps/core/api/routes/task_gateway.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 7,
+          "path": "apps/core/api/routes/task_workspace.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 24,
+          "path": "apps/core/automation/execution_recorder.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 28,
+          "path": "apps/core/bg_tasks.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 6,
+          "path": "apps/core/brain/task_execution_engine.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 9,
+          "path": "apps/core/engine/worker_node.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 11,
+          "path": "apps/core/messaging/gcp_pubsub_queue.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 11,
+          "path": "apps/core/messaging/upstash_redis_queue.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 19,
+          "path": "apps/core/orchestration/periodic_task_scheduler.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 20,
+          "path": "apps/core/orchestration/periodic_task_scheduler.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 120,
+          "path": "apps/core/routing/_task_router_models.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 40,
+          "path": "apps/core/routing/task_router.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 37,
+          "path": "apps/core/runs/execution.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 32,
+          "path": "apps/core/runs/graph_job_runner.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 10,
+          "path": "apps/core/runtime/task_executor.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 16,
+          "path": "apps/core/runtime/task_runtime.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 30,
+          "path": "apps/core/scheduled_task_sweep.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 9,
+          "path": "apps/core/task_queue/task_queue.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 23,
+          "path": "apps/core/task_queue/task_queue_enhanced.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 20,
+          "path": "apps/core/tests/core/task_queue/test_task_queue_enhanced.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 16,
+          "path": "apps/core/workers/chaos_worker.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 104,
+          "path": "apps/core/workers/precognitive_watcher.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 135,
+          "path": "apps/core/workers/precognitive_watcher.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 18,
+          "path": "apps/core/workers/synaptic_dream.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 21,
+          "path": "apps/core/zero_cost_architecture/zero_cost_queue.py"
+        }
+      ],
+      "source": "execution",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 13,
+          "path": "apps/core/execution/execution_adapters.py"
+        }
+      ],
+      "source": "execution",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 40,
+          "path": "apps/core/execution/worker_service.py"
+        }
+      ],
+      "source": "execution",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 105,
+          "path": "apps/core/execution/worker_service.py"
+        }
+      ],
+      "source": "execution",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 108,
+          "path": "apps/core/execution/worker_service.py"
+        }
+      ],
+      "source": "execution",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 7,
+          "path": "apps/core/tests/core/test_execution_adapters.py"
+        }
+      ],
+      "source": "execution",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 97,
+          "path": "ops/ci/sync_pr_queue_labels.py"
+        }
+      ],
+      "source": "execution",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 25,
+          "path": "apps/core/agents/user_retention_risk_agent.py"
+        }
+      ],
+      "source": "identity",
+      "target": "ai"
+    },
+    {
+      "evidence": [
+        {
+          "line": 300,
+          "path": "apps/core/tests/core/test_web_ai_session_bridge.py"
+        }
+      ],
+      "source": "identity",
+      "target": "ai"
+    },
+    {
+      "evidence": [
+        {
+          "line": 512,
+          "path": "apps/core/tests/core/test_web_ai_session_bridge.py"
+        }
+      ],
+      "source": "identity",
+      "target": "ai"
+    },
+    {
+      "evidence": [
+        {
+          "line": 93,
+          "path": "apps/core/tests/middleware/test_docs_auth_contract.py"
+        }
+      ],
+      "source": "identity",
+      "target": "ai"
+    },
+    {
+      "evidence": [
+        {
+          "line": 49,
+          "path": "apps/gateway/tests/test_admin_auth.py"
+        }
+      ],
+      "source": "identity",
+      "target": "ai"
+    },
+    {
+      "evidence": [
+        {
+          "line": 29,
+          "path": "apps/core/agents/user_retention_risk_agent.py"
+        }
+      ],
+      "source": "identity",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 101,
+          "path": "apps/core/database/session.py"
+        }
+      ],
+      "source": "identity",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 72,
+          "path": "apps/gateway/service/admin_auth.py"
+        }
+      ],
+      "source": "identity",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 130,
+          "path": "apps/gateway/service/auth_routes.py"
+        }
+      ],
+      "source": "identity",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 15,
+          "path": "apps/gateway/tests/test_passkey_auth.py"
+        }
+      ],
+      "source": "identity",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 64,
+          "path": "apps/core/api/routes/session_stream.py"
+        }
+      ],
+      "source": "identity",
+      "target": "execution"
+    },
+    {
+      "evidence": [
+        {
+          "line": 65,
+          "path": "apps/core/tests/middleware/test_docs_auth_contract.py"
+        }
+      ],
+      "source": "identity",
+      "target": "execution"
+    },
+    {
+      "evidence": [
+        {
+          "line": 28,
+          "path": "apps/core/agents/user_retention_risk_agent.py"
+        }
+      ],
+      "source": "identity",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 12,
+          "path": "apps/core/api/routes/admin_auth.py"
+        }
+      ],
+      "source": "identity",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 7,
+          "path": "apps/core/api/routes/admin_dashboard/endpoints_users.py"
+        }
+      ],
+      "source": "identity",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 19,
+          "path": "apps/core/api/routes/auth.py"
+        }
+      ],
+      "source": "identity",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 7,
+          "path": "apps/core/api/routes/session_stream.py"
+        }
+      ],
+      "source": "identity",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 8,
+          "path": "apps/core/api/routes/session_stream.py"
+        }
+      ],
+      "source": "identity",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 32,
+          "path": "apps/core/api/routes/session_takeover.py"
+        }
+      ],
+      "source": "identity",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 107,
+          "path": "apps/core/api/routes/session_takeover.py"
+        }
+      ],
+      "source": "identity",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 111,
+          "path": "apps/core/api/routes/session_takeover.py"
+        }
+      ],
+      "source": "identity",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 21,
+          "path": "apps/core/database/session.py"
+        }
+      ],
+      "source": "identity",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 30,
+          "path": "apps/core/middleware/docs_auth.py"
+        }
+      ],
+      "source": "identity",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 15,
+          "path": "apps/core/security/authentication/auth_middleware.py"
+        }
+      ],
+      "source": "identity",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 6,
+          "path": "apps/core/user_profiler.py"
+        }
+      ],
+      "source": "identity",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 42,
+          "path": "apps/core/web_ai_session_bridge.py"
+        }
+      ],
+      "source": "identity",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 37,
+          "path": "apps/gateway/tests/routes/test_session_stream.py"
+        }
+      ],
+      "source": "identity",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 462,
+          "path": "apps/core/api/routes/session_takeover.py"
+        }
+      ],
+      "source": "identity",
+      "target": "research"
+    },
+    {
+      "evidence": [
+        {
+          "line": 16,
+          "path": "apps/core/tests/core/test_web_ai_session_bridge.py"
+        }
+      ],
+      "source": "identity",
+      "target": "research"
+    },
+    {
+      "evidence": [
+        {
+          "line": 41,
+          "path": "apps/core/web_ai_session_bridge.py"
+        }
+      ],
+      "source": "identity",
+      "target": "research"
+    },
+    {
+      "evidence": [
+        {
+          "line": 263,
+          "path": "apps/gateway/tests/test_session_takeover.py"
+        }
+      ],
+      "source": "identity",
+      "target": "research"
+    },
+    {
+      "evidence": [
+        {
+          "line": 284,
+          "path": "apps/gateway/tests/test_session_takeover.py"
+        }
+      ],
+      "source": "identity",
+      "target": "research"
+    },
+    {
+      "evidence": [
+        {
+          "line": 21,
+          "path": "apps/core/api/routes/auth.py"
+        }
+      ],
+      "source": "identity",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 775,
+          "path": "apps/core/api/routes/auth.py"
+        }
+      ],
+      "source": "identity",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 75,
+          "path": "apps/core/tests/core/test_auth_middleware.py"
+        }
+      ],
+      "source": "identity",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 98,
+          "path": "apps/core/tests/core/test_auth_middleware.py"
+        }
+      ],
+      "source": "identity",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 128,
+          "path": "apps/core/tests/core/test_auth_middleware.py"
+        }
+      ],
+      "source": "identity",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 47,
+          "path": "apps/core/tests/middleware/test_docs_auth_contract.py"
+        }
+      ],
+      "source": "identity",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 56,
+          "path": "apps/core/tests/middleware/test_docs_auth_contract.py"
+        }
+      ],
+      "source": "identity",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 534,
+          "path": "apps/gateway/service/admin_auth.py"
+        }
+      ],
+      "source": "identity",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 33,
+          "path": "apps/core/memory/context_tiers.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "ai"
+    },
+    {
+      "evidence": [
+        {
+          "line": 9,
+          "path": "apps/core/memory/long_term_memory.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "ai"
+    },
+    {
+      "evidence": [
+        {
+          "line": 29,
+          "path": "apps/gateway/service/embeddings.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "ai"
+    },
+    {
+      "evidence": [
+        {
+          "line": 10,
+          "path": "apps/core/memory/long_term_memory.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 17,
+          "path": "apps/core/ai_memory/repository.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 30,
+          "path": "apps/core/ai_memory/retention.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 13,
+          "path": "apps/core/ai_memory/vector_store.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 17,
+          "path": "apps/core/api/routes/global_memory.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 17,
+          "path": "apps/core/api/routes/knowledge.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 40,
+          "path": "apps/core/api/routes/memory_mcp_http.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 23,
+          "path": "apps/core/knowledge/code_indexer.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 32,
+          "path": "apps/core/knowledge/embeddings.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 15,
+          "path": "apps/core/knowledge/markdown_indexer.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 5,
+          "path": "apps/core/knowledge/memory_vault.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 22,
+          "path": "apps/core/knowledge/unified_memory.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 26,
+          "path": "apps/core/memory/auto_rag_injector.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 11,
+          "path": "apps/core/memory/chromadb_store.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 34,
+          "path": "apps/core/memory/context_tiers.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 19,
+          "path": "apps/core/memory/episodic_memory.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 6,
+          "path": "apps/core/memory/long_term_memory.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 66,
+          "path": "apps/core/memory/mcp_server.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 4,
+          "path": "apps/core/memory/rag_pipeline.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 7,
+          "path": "apps/core/memory/sliding_window.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 23,
+          "path": "apps/core/memory/ssot_adapter.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 64,
+          "path": "apps/core/memory/supabase_store.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 69,
+          "path": "apps/core/memory/supabase_store.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 75,
+          "path": "apps/core/memory/supabase_store.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 108,
+          "path": "apps/core/memory/supabase_store.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 157,
+          "path": "apps/core/memory/supabase_store.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 162,
+          "path": "apps/core/memory/supabase_store.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 170,
+          "path": "apps/core/memory/supabase_store.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 230,
+          "path": "apps/core/memory/supabase_store.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 323,
+          "path": "apps/core/memory/supabase_store.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 329,
+          "path": "apps/core/memory/supabase_store.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 380,
+          "path": "apps/core/memory/supabase_store.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 408,
+          "path": "apps/core/memory/supabase_store.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 461,
+          "path": "apps/core/memory/supabase_store.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 14,
+          "path": "apps/core/memory_manager.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 6,
+          "path": "apps/core/scripts/migrate_embeddings.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 6,
+          "path": "apps/core/scripts/store_ci_roadmap_to_memory.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 19,
+          "path": "apps/core/services/knowledge/recall.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 15,
+          "path": "apps/core/services/knowledge_qa.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 34,
+          "path": "apps/core/services/memory_graph.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 14,
+          "path": "apps/core/services/memory_service.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 5,
+          "path": "apps/core/skills/core_knowledge_qa.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 161,
+          "path": "apps/core/tests/core/test_memory_service.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 180,
+          "path": "apps/core/tests/core/test_memory_service.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 20,
+          "path": "apps/core/tests/services/test_bounded_memory_contract.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 7,
+          "path": "apps/core/tools/knowledge/codebase_exporter.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 21,
+          "path": "apps/core/tools/knowledge/git_knowledge_extractor.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 17,
+          "path": "apps/core/tools/knowledge/knowledge_base_indexer.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 16,
+          "path": "apps/core/tools/knowledge/local_search_rag.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 12,
+          "path": "apps/core/tools/knowledge/pdf_to_sdk.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 7,
+          "path": "apps/core/tools/knowledge/repo_deep_indexer.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 10,
+          "path": "apps/core/tools/learning/agent_knowledge_store.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 5,
+          "path": "apps/core/tools/preference_memory.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 111,
+          "path": "apps/core/tests/services/test_bounded_memory_contract.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "research"
+    },
+    {
+      "evidence": [
+        {
+          "line": 64,
+          "path": "apps/core/memory/mcp_server.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 65,
+          "path": "apps/core/memory/mcp_server.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 13,
+          "path": "apps/core/memory/pii_sanitizer.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 13,
+          "path": "apps/core/services/knowledge_qa.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 38,
+          "path": "apps/gateway/service/memory_store.py"
+        }
+      ],
+      "source": "knowledge",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 244,
+          "path": "apps/core/observability/observability_middleware.py"
+        }
+      ],
+      "source": "observability",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 111,
+          "path": "apps/core/startup/usage_metrics_aggregator.py"
+        }
+      ],
+      "source": "observability",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 90,
+          "path": "apps/core/tests/unit/test_observability_probe_log_skip.py"
+        }
+      ],
+      "source": "observability",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 16,
+          "path": "apps/core/api/routes/metrics.py"
+        }
+      ],
+      "source": "observability",
+      "target": "execution"
+    },
+    {
+      "evidence": [
+        {
+          "line": 30,
+          "path": "apps/core/observability/telemetry.py"
+        }
+      ],
+      "source": "observability",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 294,
+          "path": "ops/ci/telemetry_attr_guard.py"
+        }
+      ],
+      "source": "observability",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 307,
+          "path": "apps/core/api/routes/browser/_crown_jewel.py"
+        }
+      ],
+      "source": "research",
+      "target": "ai"
+    },
+    {
+      "evidence": [
+        {
+          "line": 208,
+          "path": "apps/core/api/routes/deep_research.py"
+        }
+      ],
+      "source": "research",
+      "target": "ai"
+    },
+    {
+      "evidence": [
+        {
+          "line": 66,
+          "path": "apps/core/api/routes/browser/__init__.py"
+        }
+      ],
+      "source": "research",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 69,
+          "path": "apps/core/api/routes/browser/__init__.py"
+        }
+      ],
+      "source": "research",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 72,
+          "path": "apps/core/api/routes/browser/__init__.py"
+        }
+      ],
+      "source": "research",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 75,
+          "path": "apps/core/api/routes/browser/__init__.py"
+        }
+      ],
+      "source": "research",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 78,
+          "path": "apps/core/api/routes/browser/__init__.py"
+        }
+      ],
+      "source": "research",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 81,
+          "path": "apps/core/api/routes/browser/__init__.py"
+        }
+      ],
+      "source": "research",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 19,
+          "path": "apps/core/api/routes/browser/_tasks.py"
+        }
+      ],
+      "source": "research",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 20,
+          "path": "apps/core/api/routes/browser/_tasks.py"
+        }
+      ],
+      "source": "research",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 21,
+          "path": "apps/core/api/routes/browser/_tasks.py"
+        }
+      ],
+      "source": "research",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 21,
+          "path": "apps/browser/semantic_dom.py"
+        }
+      ],
+      "source": "research",
+      "target": "knowledge"
+    },
+    {
+      "evidence": [
+        {
+          "line": 73,
+          "path": "apps/core/api/routes/browser/_health.py"
+        }
+      ],
+      "source": "research",
+      "target": "knowledge"
+    },
+    {
+      "evidence": [
+        {
+          "line": 30,
+          "path": "apps/core/api/routes/deep_research.py"
+        }
+      ],
+      "source": "research",
+      "target": "knowledge"
+    },
+    {
+      "evidence": [
+        {
+          "line": 30,
+          "path": "apps/browser/action_cascade.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 29,
+          "path": "apps/browser/autonomous_browser.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 39,
+          "path": "apps/browser/browser_agent.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 21,
+          "path": "apps/browser/browser_session.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 14,
+          "path": "apps/browser/browsing_memory.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 15,
+          "path": "apps/browser/semantic_dom.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 32,
+          "path": "apps/browser/session_manager.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 25,
+          "path": "apps/browser/swarm_browser.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 27,
+          "path": "apps/browser/vision_grounding.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 23,
+          "path": "apps/browser/web_scraper.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 12,
+          "path": "apps/core/agents/live/browser_agent.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 65,
+          "path": "apps/core/api/routes/browser/__init__.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 400,
+          "path": "apps/core/api/routes/browser/_automation.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 23,
+          "path": "apps/core/api/routes/browser/_health.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 17,
+          "path": "apps/core/api/routes/browser/_render_proxy.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 21,
+          "path": "apps/core/api/routes/browser/_scraping.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 47,
+          "path": "apps/core/api/routes/browser/_session_store.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 28,
+          "path": "apps/core/api/routes/crawler_admin.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 24,
+          "path": "apps/core/api/routes/deep_research.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 370,
+          "path": "apps/core/api/routes/deep_research.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 11,
+          "path": "apps/core/scout/crawler.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 20,
+          "path": "apps/core/tools/browser/browser_stealth.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 16,
+          "path": "apps/core/tools/browser/playwright_browser_agent.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 15,
+          "path": "apps/core/tools/browser/session_manager.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 35,
+          "path": "apps/core/tools/browser/session_vault.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 6,
+          "path": "apps/core/tools/browser/stealth_http_client.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 31,
+          "path": "apps/core/tools/browser/web_scraper.py"
+        }
+      ],
+      "source": "research",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 56,
+          "path": "apps/browser/browser_agent.py"
+        }
+      ],
+      "source": "research",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 89,
+          "path": "apps/browser/main.py"
+        }
+      ],
+      "source": "research",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 39,
+          "path": "apps/browser/runtime/content_screen.py"
+        }
+      ],
+      "source": "research",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 93,
+          "path": "apps/browser/web_scraper.py"
+        }
+      ],
+      "source": "research",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 62,
+          "path": "apps/core/api/routes/browser/__init__.py"
+        }
+      ],
+      "source": "research",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 64,
+          "path": "apps/core/api/routes/browser/__init__.py"
+        }
+      ],
+      "source": "research",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 84,
+          "path": "apps/core/api/routes/browser/__init__.py"
+        }
+      ],
+      "source": "research",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 87,
+          "path": "apps/core/api/routes/browser/__init__.py"
+        }
+      ],
+      "source": "research",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 31,
+          "path": "apps/core/api/routes/browser/_automation.py"
+        }
+      ],
+      "source": "research",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 29,
+          "path": "apps/core/api/routes/browser/_crown_jewel.py"
+        }
+      ],
+      "source": "research",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 50,
+          "path": "apps/core/api/routes/browser/_health.py"
+        }
+      ],
+      "source": "research",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 51,
+          "path": "apps/core/api/routes/browser/_health.py"
+        }
+      ],
+      "source": "research",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 18,
+          "path": "apps/core/api/routes/browser/_render_proxy.py"
+        }
+      ],
+      "source": "research",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 24,
+          "path": "apps/core/api/routes/browser/_render_proxy.py"
+        }
+      ],
+      "source": "research",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 127,
+          "path": "apps/core/api/routes/browser/_scraping.py"
+        }
+      ],
+      "source": "research",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 22,
+          "path": "apps/core/api/routes/browser/_tasks.py"
+        }
+      ],
+      "source": "research",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 27,
+          "path": "apps/core/tools/browser/playwright_browser_agent.py"
+        }
+      ],
+      "source": "research",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 17,
+          "path": "apps/core/tools/browser/session_manager.py"
+        }
+      ],
+      "source": "research",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 83,
+          "path": "apps/core/tools/browser/session_manager.py"
+        }
+      ],
+      "source": "research",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 52,
+          "path": "apps/core/tools/browser/web_scraper.py"
+        }
+      ],
+      "source": "research",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
+          "line": 26,
+          "path": "apps/gateway/tests/test_multi_key_policy.py"
+        }
+      ],
+      "source": "security",
+      "target": "ai"
+    },
+    {
+      "evidence": [
+        {
+          "line": 27,
+          "path": "apps/gateway/tests/test_multi_key_policy.py"
+        }
+      ],
+      "source": "security",
+      "target": "ai"
+    },
+    {
+      "evidence": [
+        {
+          "line": 209,
+          "path": "apps/gateway/tests/test_security_review_hardening.py"
+        }
+      ],
+      "source": "security",
+      "target": "ai"
+    },
+    {
+      "evidence": [
+        {
+          "line": 9,
+          "path": "apps/core/tests/api/test_billing_checkout_security.py"
+        }
+      ],
+      "source": "security",
+      "target": "billing"
+    },
+    {
+      "evidence": [
+        {
+          "line": 126,
+          "path": "apps/core/tests/security/test_dead_route_wiring.py"
+        }
+      ],
+      "source": "security",
+      "target": "billing"
+    },
+    {
+      "evidence": [
+        {
+          "line": 14,
+          "path": "apps/core/api/routes/browser/_policy.py"
+        }
+      ],
+      "source": "security",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 15,
+          "path": "apps/core/api/routes/browser/_policy.py"
+        }
+      ],
+      "source": "security",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 16,
+          "path": "apps/core/api/routes/browser/_policy.py"
+        }
+      ],
+      "source": "security",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 116,
+          "path": "apps/core/mcp_runtime/mcp_audit.py"
+        }
+      ],
+      "source": "security",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 139,
+          "path": "apps/core/mcp_runtime/mcp_audit.py"
+        }
+      ],
+      "source": "security",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 19,
+          "path": "apps/core/security/api_key_middleware.py"
+        }
+      ],
+      "source": "security",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 21,
+          "path": "apps/core/security/api_key_middleware.py"
+        }
+      ],
+      "source": "security",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 85,
+          "path": "apps/core/security/api_key_vault.py"
+        }
+      ],
+      "source": "security",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 23,
+          "path": "apps/core/tests/core/test_mcp_audit_chain.py"
+        }
+      ],
+      "source": "security",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 186,
+          "path": "apps/core/tests/security/test_api_key_principal_and_metrics.py"
+        }
+      ],
+      "source": "security",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 208,
+          "path": "apps/core/tests/security/test_api_key_principal_and_metrics.py"
+        }
+      ],
+      "source": "security",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 223,
+          "path": "apps/core/tests/security/test_api_key_principal_and_metrics.py"
+        }
+      ],
+      "source": "security",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 216,
+          "path": "apps/core/tests/security/test_patch_v4_render_log_fixes.py"
+        }
+      ],
+      "source": "security",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 16,
+          "path": "apps/core/api/routes/admin_dashboard/endpoints_security_memory.py"
+        }
+      ],
+      "source": "security",
+      "target": "execution"
+    },
+    {
+      "evidence": [
+        {
+          "line": 206,
+          "path": "apps/core/mcp_runtime/mcp_audit.py"
+        }
+      ],
+      "source": "security",
+      "target": "execution"
+    },
+    {
+      "evidence": [
+        {
+          "line": 18,
+          "path": "apps/core/tests/security/test_cross_tenant_isolation.py"
+        }
+      ],
+      "source": "security",
+      "target": "execution"
+    },
+    {
+      "evidence": [
+        {
+          "line": 17,
+          "path": "apps/core/tests/security/test_hitl_state_machine.py"
+        }
+      ],
+      "source": "security",
+      "target": "execution"
+    },
+    {
+      "evidence": [
+        {
+          "line": 179,
+          "path": "apps/core/tests/security/test_hitl_state_machine.py"
+        }
+      ],
+      "source": "security",
+      "target": "execution"
+    },
+    {
+      "evidence": [
+        {
+          "line": 5,
+          "path": "apps/core/tests/services/test_task_and_evolution_governance.py"
+        }
+      ],
+      "source": "security",
+      "target": "execution"
+    },
+    {
+      "evidence": [
+        {
+          "line": 43,
+          "path": "apps/gateway/tests/routes/test_admin_security_telemetry.py"
+        }
+      ],
+      "source": "security",
+      "target": "execution"
+    },
+    {
+      "evidence": [
+        {
+          "line": 8,
+          "path": "apps/core/tests/core/test_auth_security_extension.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 13,
+          "path": "apps/core/tests/core/test_docs_exposure_policy.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 36,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 65,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 74,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 84,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 98,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 110,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 136,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 146,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 155,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 164,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 173,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 189,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 196,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 202,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 208,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 223,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 230,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 236,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 242,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 248,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 262,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 269,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 278,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 285,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 388,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 394,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 400,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 406,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 412,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 419,
+          "path": "apps/core/tests/core/test_security_critical_coverage.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 9,
+          "path": "apps/core/tests/core/test_security_regression.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 28,
+          "path": "apps/core/tests/security/test_admin_portal_stepup.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 35,
+          "path": "apps/core/tests/security/test_admin_portal_stepup.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 44,
+          "path": "apps/core/tests/security/test_admin_portal_stepup.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 52,
+          "path": "apps/core/tests/security/test_admin_portal_stepup.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 80,
+          "path": "apps/core/tests/security/test_admin_portal_stepup.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 113,
+          "path": "apps/core/tests/security/test_admin_portal_stepup.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 125,
+          "path": "apps/core/tests/security/test_admin_portal_stepup.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 16,
+          "path": "apps/core/tests/security/test_api_key_principal_and_metrics.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 33,
+          "path": "apps/core/tests/security/test_refresh_path_regression.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 50,
+          "path": "apps/core/tests/security/test_refresh_path_regression.py"
+        }
+      ],
+      "source": "security",
+      "target": "identity"
+    },
+    {
+      "evidence": [
+        {
+          "line": 6,
+          "path": "apps/core/tools/billing/cost_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "knowledge"
+    },
+    {
+      "evidence": [
+        {
+          "line": 29,
+          "path": "apps/core/agents/runtime/agent_tool_policy.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 7,
+          "path": "apps/core/api/routes/admin_dashboard/endpoints_security.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 15,
+          "path": "apps/core/api/routes/admin_dashboard/endpoints_security_memory.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 23,
+          "path": "apps/core/container_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 22,
+          "path": "apps/core/governance/policy_engine.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 34,
+          "path": "apps/core/kernel/audit_chain.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 8,
+          "path": "apps/core/kernel/audit_logger.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 38,
+          "path": "apps/core/mcp_runtime/mcp_audit.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 16,
+          "path": "apps/core/middleware/security.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 134,
+          "path": "apps/core/observability/attr_policy.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 41,
+          "path": "apps/core/security/__init__.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 15,
+          "path": "apps/core/security/api_key_limiter.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 16,
+          "path": "apps/core/security/api_key_middleware.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 23,
+          "path": "apps/core/security/api_key_vault.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 6,
+          "path": "apps/core/security/ast_security_scanner.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 31,
+          "path": "apps/core/security/audit/compliance_bot.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 26,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 430,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 471,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 673,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 676,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 679,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 683,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 686,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 691,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 694,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 697,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 700,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 703,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 706,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 709,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 712,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 717,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 720,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 733,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 736,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 739,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 742,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 747,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 751,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 755,
+          "path": "apps/core/security/audit/security_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 12,
+          "path": "apps/core/security/audit_logger.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 15,
+          "path": "apps/core/security/authentication/rbac.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 24,
+          "path": "apps/core/security/autonoguard_middleware.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 28,
+          "path": "apps/core/security/codegen_gate.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 8,
+          "path": "apps/core/security/cryptographic_ledger.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 18,
+          "path": "apps/core/security/enhanced_ast_scanner.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 10,
+          "path": "apps/core/security/governance_policy.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 28,
+          "path": "apps/core/security/injections/sql_prevention.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 16,
+          "path": "apps/core/security/intelligence/behavioral_analyzer.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 30,
+          "path": "apps/core/security/intelligence/guardian_ai.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 1,
+          "path": "apps/core/security/ip_blocklist_manager.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 12,
+          "path": "apps/core/security/origin_validator.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 12,
+          "path": "apps/core/security/protection/honeypot.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 21,
+          "path": "apps/core/security/protection/prompt_firewall.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 38,
+          "path": "apps/core/security/protection/ssrf_protection.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 17,
+          "path": "apps/core/security/rate_limiter.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 4,
+          "path": "apps/core/security/resource_guard.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 32,
+          "path": "apps/core/security/scanning/secret_scanner.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 17,
+          "path": "apps/core/security/secret_vault.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 35,
+          "path": "apps/core/security/secret_vault.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 8,
+          "path": "apps/core/security/secure_credential_store.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 18,
+          "path": "apps/core/security/security_pipeline.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 43,
+          "path": "apps/core/security/tool_gateway.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 25,
+          "path": "apps/core/security/workload_admission.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 20,
+          "path": "apps/core/security/ws_auth.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 118,
+          "path": "apps/core/tests/core/test_security_and_intelligence_contracts.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 13,
+          "path": "apps/core/tests/security/test_api_key_principal_and_metrics.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 3,
+          "path": "apps/core/tools/billing/cost_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 7,
+          "path": "apps/core/tools/devops/coverage_auditor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 21,
+          "path": "apps/core/tools/security_tools/multi_account_rotator.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 5,
+          "path": "apps/core/tools/security_tools/proxy_manager.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 7,
+          "path": "apps/core/tools/security_tools/vpn_switcher.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 7,
+          "path": "apps/core/tools/security_tools/vulnerability_predictor.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 19,
+          "path": "apps/core/tools/social/telegram_security.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 18,
+          "path": "apps/core/web_learning_policy.py"
+        }
+      ],
+      "source": "security",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 23,
+          "path": "apps/core/tests/security/test_render_ticket_auth.py"
+        }
+      ],
+      "source": "security",
+      "target": "research"
+    },
+    {
+      "evidence": [
+        {
+          "line": 138,
+          "path": "apps/core/tests/security/test_url_threat_feed.py"
+        }
+      ],
+      "source": "security",
+      "target": "research"
+    }
+  ],
   "notes": [
     "Heuristic domain classification is evidence for review, not a replacement for ownership metadata.",
     "MODULES_LIST.md remains governed by module_wiring_audit.json."
   ],
   "schema_version": "1.0",
-  "source": "scripts/ci/generate_domain_dependency_graph.py"
+  "source": "ops/ci/generate_domain_dependency_graph.py"
 }

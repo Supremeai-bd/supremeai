@@ -5,10 +5,10 @@ Any agent tool that can run a subprocess can announce real-time liveness for
 its assigned slot with this dependency-free script (stdlib only):
 
     # loop mode (default) — pings every 45s while the tool runs:
-    python3 scripts/agents/heartbeat_ping.py --slot agent-1 --agent-id Antigravity
+    python3 ops/agents/heartbeat_ping.py --slot agent-1 --agent-id Antigravity
 
     # single ping (cron, CI job, session-start hook):
-    python3 scripts/agents/heartbeat_ping.py --slot agent-2 --agent-id "Claude Code" --once
+    python3 ops/agents/heartbeat_ping.py --slot agent-2 --agent-id "Claude Code" --once
 
 Transports (--mode):
     rest   Upstash REST (default). Env: UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN.
@@ -18,7 +18,7 @@ Transports (--mode):
            handshake). Env: MCP_URL + MCP_API_KEY (+ optional client label).
            Use this when the tool is already MCP-connected but has no Redis creds.
 
-Storage contract (must stay in sync with infrastructure/mcp-control-plane
+Storage contract (must stay in sync with infra/mcp-control-plane
 src/registry/agent_heartbeat.ts and backend/core/agent_heartbeat.py):
     Key   supremeai:agent-heartbeat:<slot>      (slot = "agent-N")
     Value JSON {slot, agentId, source, clientId?, updatedAtMs, updatedAt}
@@ -35,7 +35,7 @@ import time
 import urllib.error
 import urllib.request
 
-from core.utils.api_key_resolver import resolve_numbered_key
+from apps.core.utils.api_key_resolver import resolve_numbered_key
 
 SLOT_RULES = "slot must match agent-N (e.g. agent-4)"
 TTL_SECONDS = 300

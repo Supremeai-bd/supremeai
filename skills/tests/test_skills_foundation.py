@@ -34,7 +34,7 @@ name: demo-greeter
 version: 0.1.0
 description: Fixture skill for progressive-loader tests.
 triggers: [greet, hello, greeter]
-entry: scripts/greet.py
+entry: ops/greet.py
 ---
 
 # Demo Greeter
@@ -50,7 +50,7 @@ name: sample-skill
 version: 1.2.3
 description: A sample capability for tests.
 triggers: [alpha, beta]
-entry: scripts/run.py
+entry: ops/run.py
 ---
 
 Full instructions live here and load only at dispatch.
@@ -73,7 +73,7 @@ def make_skill(root: Path, name: str = "packme") -> Path:
     skill_dir = root / name
     (skill_dir / "scripts").mkdir(parents=True)
     (skill_dir / "SKILL.md").write_text(
-        f"---\nname: {name}\nversion: 0.1.0\ndescription: pack test\nentry: scripts/go.py\n---\nbody\n",
+        f"---\nname: {name}\nversion: 0.1.0\ndescription: pack test\nentry: ops/go.py\n---\nbody\n",
         encoding="utf-8",
     )
     (skill_dir / "scripts" / "go.py").write_text(
@@ -88,7 +88,7 @@ class TestManifestSchema(unittest.TestCase):
         self.assertEqual(descriptor.name, "sample-skill")
         self.assertEqual(descriptor.version, "1.2.3")
         self.assertEqual(descriptor.triggers, ["alpha", "beta"])
-        self.assertEqual(descriptor.entry, "scripts/run.py")
+        self.assertEqual(descriptor.entry, "ops/run.py")
         self.assertEqual(descriptor.source_format, "skill-md")
         self.assertIn("dispatch", body)
 
@@ -129,7 +129,7 @@ class TestProgressiveLoader(unittest.TestCase):
     def test_discover_indexes_fixture_skill(self):
         index = self.loader.discover()
         self.assertIn("demo-greeter", index)
-        self.assertEqual(index["demo-greeter"].entry, "scripts/greet.py")
+        self.assertEqual(index["demo-greeter"].entry, "ops/greet.py")
 
     def test_summaries_are_lightweight(self):
         self.loader.discover()
@@ -141,7 +141,7 @@ class TestProgressiveLoader(unittest.TestCase):
         self.loader.discover()
         loaded = self.loader.load("demo-greeter")
         self.assertIn("Instructions", loaded["instructions"])
-        self.assertEqual(loaded["entry"], "scripts/greet.py")
+        self.assertEqual(loaded["entry"], "ops/greet.py")
 
     def test_load_unknown_raises(self):
         self.loader.discover()
@@ -254,7 +254,7 @@ class TestSandbox(unittest.TestCase):
 
     def test_runs_entry_script(self):
         sandbox = SkillSandbox(self.skill)
-        result = sandbox.run("scripts/go.py")
+        result = sandbox.run("ops/go.py")
         self.assertEqual(result.returncode, 0)
         self.assertIn("packed ok", result.stdout)
         self.assertFalse(result.timed_out)
@@ -263,14 +263,14 @@ class TestSandbox(unittest.TestCase):
         (self.skill / "scripts" / "slow.py").write_text(
             "import time; time.sleep(30)\n", encoding="utf-8"
         )
-        result = SkillSandbox(self.skill).run("scripts/slow.py", timeout_s=1.0)
+        result = SkillSandbox(self.skill).run("ops/slow.py", timeout_s=1.0)
         self.assertTrue(result.timed_out)
         self.assertIn("timeout", result.stderr)
 
     def test_missing_script_and_escape(self):
         sandbox = SkillSandbox(self.skill)
         with self.assertRaises(FileNotFoundError):
-            sandbox.run("scripts/nope.py")
+            sandbox.run("ops/nope.py")
         with self.assertRaises(ValueError):
             sandbox.run("../outside.py")
 
@@ -278,7 +278,7 @@ class TestSandbox(unittest.TestCase):
         (self.skill / "scripts" / "env.py").write_text(
             "import os; print(os.environ.get('SKILL_SANDBOX'))", encoding="utf-8"
         )
-        result = SkillSandbox(self.skill).run("scripts/env.py")
+        result = SkillSandbox(self.skill).run("ops/env.py")
         self.assertEqual(result.stdout.strip(), "1")
 
 

@@ -72,7 +72,7 @@ def _ensure_schema() -> None:
     if not supabase_db.client:
         raise HTTPException(status_code=503, detail="Database is not available.")
     try:
-        # Schema is managed by versioned migrations (scripts.db guard); exec_sql
+        # Schema is managed by versioned migrations (ops.db guard); exec_sql
         # RPC is intentionally not used (see schema_contract.yaml).
         import logging
 

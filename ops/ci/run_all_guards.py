@@ -18,6 +18,7 @@ GUARDS: list[list[str]] = [
     # while carrying PR #3257 still waited in the gate).
     ["python", "ops/ci/wiring_integrity_guard.py", "--self-test"],
     ["python", "ops/ci/wiring_integrity_guard.py", "--check"],
+    ["python", "ops/ci/root_layout_guard.py"],
     ["python", "ops/ci/boundary_sanitization_guard.py", "--self-test"],
     ["python", "ops/ci/cross_platform_invariant_guard.py", "--self-test"],
     ["python", "ops/ci/admin_sovereignty_guard.py", "--self-test"],
@@ -101,6 +102,7 @@ GUARDS: list[list[str]] = [
     ["python", "ops/ci/mcp_boundary_guard.py", "--check"],
     ["python", "ops/ci/contract_codegen_guard.py", "--check"],
     ["python", "ops/ci/bandit_sast_guard.py", "--check"],
+    ["python", "ops/ci/check_frontend_secrets.py"],
     ["python", "ops/ci/js_dep_cve_guard.py", "--check"],
     ["python", "ops/ci/py_dep_cve_guard.py", "--check"],
     ["python", "ops/ci/check_dockerfile_security.py", "--from-strict"],
@@ -204,7 +206,7 @@ GUARDS: list[list[str]] = [
     # bumps (#1662). `--check` re-validates the committed ledger and every
     # candidate artifact in gateway/model_churn_candidates/; the per-PR bump
     # detection (`--diff-check --base-ref`) runs as its own Tier 1 step.
-    ["python", "gateway/model_churn_gate.py", "--check"],
+    ["python", "apps/gateway/model_churn_gate.py", "--check"],
     # 2026-12-07 (dead-code audit, WIRE verdict): eval-pipeline transforms
     # (#1363 AIQ-090 / AIQ-107). Stdlib, offline, deterministic — the
     # `--self-test` probes pin the cost-per-success arithmetic and the PII
@@ -252,7 +254,6 @@ GUARDS: list[list[str]] = [
     # বাংলা (#2110): workflow-এর একমাত্র লেবেল-লেখক — নিজের চুক্তি (404=সফল,
     # 403=লাল, `add`-এ optional নেই) offline self-test-এ প্রমাণ করে।
     ["python", "ops/ci/apply_label.py", "self-test"],
-    ["python", "ops/ci/check_frontend_secrets.py", "--check"],
     ["python", "ops/ci/check_gateway_bypass.py", "--check"],
     ["python", "ops/ci/check_import_budget.py", "--check"],
     ["python", "ops/ci/check_react_cleanup.py", "--check"],
@@ -279,7 +280,7 @@ GUARDS: list[list[str]] = [
     # read-only --check, green now:
     # Audit 2026-12-07 (Batch 1.4): mirror drift was "report-only" in
     # ops-maintenance.yml with --strict never passed — it found 1 real drift
-    # (`create_issue.py` between scripts/agents and scripts/maintenance) and
+    # (`create_issue.py` between ops/agents and ops/maintenance) and
     # exited 0 anyway. `--self-test` proves the mechanics; the live `--strict`
     # run is the actual gate.
     ["python", "ops/ci/mirror_drift_guard.py", "--self-test"],

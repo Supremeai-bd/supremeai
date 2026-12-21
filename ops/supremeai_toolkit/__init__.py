@@ -7,10 +7,10 @@
 # এখন শুধু Plan Guard (duplicate-plan স্ক্যান — scan_duplicate_plans.py-এর পোর্টেবল
 # উত্তরাধিকার) বাকি। cli / harvest / reusability_audit / standalone_check কোনো caller
 # ছাড়াই পড়ে ছিল; ২০২৬-১২ dead-code অডিটে (ব্যাচ ৭) মোছা হয়েছে — সেই কাজ এখন
-# scripts/ci/architecture_gap_guardian.py + docs/reviews/2026-12-07-unreachable-modules-audit.csv করে।
+# ops/ci/architecture_gap_guardian.py + docs/reviews/2026-12-07-unreachable-modules-audit.csv করে।
 
 Usage:
-    python scripts/supremeai_toolkit/plan_guard.py --help
+    python ops/supremeai_toolkit/plan_guard.py --help
 """
 
 __version__ = "0.4.0"

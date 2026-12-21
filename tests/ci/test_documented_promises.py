@@ -24,7 +24,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEV_TXT = REPO_ROOT / "requirements-dev.txt"
 DEV_LOCK = REPO_ROOT / "requirements-dev.lock"
 PIPELINE = REPO_ROOT / ".github" / "workflows" / "unified-pipeline.yml"
-LOCK_GUARD = REPO_ROOT / "scripts" / "ci" / "lockfile_promise_guard.py"
+LOCK_GUARD = REPO_ROOT / "ops" / "ci" / "lockfile_promise_guard.py"
 
 
 def _steps(path: Path) -> list[dict]:
@@ -54,7 +54,7 @@ def test_header_no_longer_claims_a_job_that_does_not_exist() -> None:
 
 def test_lockfile_guard_targets_a_file_that_exists() -> None:
     """গার্ডের লক্ষ্য ভুল ফাইল হলে সে চিরকাল SKIP করে — তাই পাথটাই যাচাই।"""
-    from scripts.ci import lockfile_promise_guard as guard  # noqa: PLC0415
+    from ops.ci import lockfile_promise_guard as guard  # noqa: PLC0415
 
     target = REPO_ROOT / guard.PIPELINE_REL
     assert target.is_file(), (

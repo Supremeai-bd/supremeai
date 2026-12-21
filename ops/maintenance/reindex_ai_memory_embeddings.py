@@ -5,13 +5,13 @@ Issue #442 — Module 01 backfill step.
 
 Usage:
     # With Render env vars loaded (or .env present):
-    python scripts/maintenance/reindex_ai_memory_embeddings.py
+    python ops/maintenance/reindex_ai_memory_embeddings.py
 
     # Dry-run (show plan, don't write):
-    REINDEX_DRY_RUN=true python scripts/maintenance/reindex_ai_memory_embeddings.py
+    REINDEX_DRY_RUN=true python ops/maintenance/reindex_ai_memory_embeddings.py
 
     # Limit rows (smoke-test before full backfill):
-    REINDEX_LIMIT=10 python scripts/maintenance/reindex_ai_memory_embeddings.py
+    REINDEX_LIMIT=10 python ops/maintenance/reindex_ai_memory_embeddings.py
 
 Requirements:
     - SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY  (service-role bypasses RLS)
@@ -57,7 +57,7 @@ SLEEP_BETWEEN_BATCHES = float(os.getenv("REINDEX_SLEEP", "0.5") or "0.5")
 def get_supabase_client():
     """Return a service-role Supabase client (bypasses RLS)."""
     try:
-        from core.config import settings
+        from apps.core.config import settings
         # canonical attribute is the lowercase property (settings.SUPABASE_URL
         # raised AttributeError and was silently swallowed — the old fallback
         # always won, making the "canonical settings" routing a no-op).
@@ -107,7 +107,7 @@ def row_text(row: dict) -> str:
 
 def embed_content(text: str) -> tuple[list[float], str]:
     """Return (vector, provider_label) using the current provider chain."""
-    from core.knowledge.embeddings import (
+    from apps.core.knowledge.embeddings import (
         _PG_DIM,
         hash_vectorize,
         local_embed,

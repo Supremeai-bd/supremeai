@@ -7,7 +7,7 @@ fails, this reporter files a healing work-order issue so the existing
 deterministic priority ladder (P0 > P1 > P2 > P3) naturally sorts runway
 clearance above all backlog features — unblocking in-flight work first.
 
-Deliverable 2 (loop-side wiring) is operator-side: scripts/agents/
+Deliverable 2 (loop-side wiring) is operator-side: ops/agents/
 continuous_agent_loop.py already exposes classify_task_role (line 201)
 which maps CI-keyword issues to the ci-fixer role; the loop's
 pick_next_issue needs no new logic — it simply picks up the P0/P1
@@ -27,9 +27,9 @@ issue already carries the marker. Fingerprinting is collision-free by
 construction (truncated sha256 over a canonical tuple) and idempotent.
 
 CLI:
-  python3 scripts/agents/self_healing_reporter.py --self-test   (offline)
-  python3 scripts/agents/self_healing_reporter.py --dry-run     (uses gh CLI, files nothing)
-  python3 scripts/agents/self_healing_reporter.py --execute     (files via gh; needs gh)
+  python3 ops/agents/self_healing_reporter.py --self-test   (offline)
+  python3 ops/agents/self_healing_reporter.py --dry-run     (uses gh CLI, files nothing)
+  python3 ops/agents/self_healing_reporter.py --execute     (files via gh; needs gh)
 
 stdlib-only. gh CLI absent -> graceful no-op with clear exit code (loop
 precedent run_cmd: 127), never a crash.

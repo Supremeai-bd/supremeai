@@ -68,7 +68,7 @@ def test_token_action_executes_script_from_its_own_checkout(tmp_path, checkout):
     action = yaml.safe_load((ROOT / ".github/actions/select-gh-token/action.yml").read_text())
     script = action["runs"]["steps"][0]["run"]
     assert action["runs"]["steps"][0]["env"]["ACTION_PATH"] == "${{ github.action_path }}"
-    target = tmp_path / checkout / "scripts/ci/gh_token_pool.py"
+    target = tmp_path / checkout / "ops/ci/gh_token_pool.py"
     target.parent.mkdir(parents=True)
     target.touch()
     action_path = tmp_path / checkout / ".github/actions/select-gh-token"
@@ -81,7 +81,7 @@ def test_token_action_executes_script_from_its_own_checkout(tmp_path, checkout):
     capture = tmp_path / "capture"
     # বাংলা: nested checkout-এর পাশে অন্য root checkout থাকলেও সেটির script চলবে না।
     if checkout != ".":
-        untrusted = tmp_path / "scripts/ci/gh_token_pool.py"
+        untrusted = tmp_path / "ops/ci/gh_token_pool.py"
         untrusted.parent.mkdir(parents=True)
         untrusted.touch()
     env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "ACTION_PATH": str(action_path), "CAPTURE": str(capture)}

@@ -5,7 +5,7 @@ r2 (#2115/#2123) adds the completeness contract: pagination + merge-dedupe.
 Executable spec for bridge.work_queue's GitHub query building, pagination,
 and issue normalization. The TS handler in bridge.tools.ts must behave
 identically; tests/test_s05_unified_queue.py asserts the contract offline,
-infrastructure/mcp-control-plane/test_queue_fidelity.ts mirrors it TS-side.
+infra/mcp-control-plane/test_queue_fidelity.ts mirrors it TS-side.
 
 Contract (from docs/S05_UNIFIED_QUEUE_SPEC.md r2):
 - No label (or empty/whitespace) -> query ALL open issues, label=null.

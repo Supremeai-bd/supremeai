@@ -13,9 +13,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from scripts.ci import code_budget_landing as landing
-from scripts.ci import code_budget_policy as policy_mod
-from scripts.ci import tiny_brain_pr_guard as guard
+from ops.ci import code_budget_landing as landing
+from ops.ci import code_budget_policy as policy_mod
+from ops.ci import tiny_brain_pr_guard as guard
 from workflow_split_support import unified_jobs  # noqa: E402 — unified umbrella + _ci-*.yml অংশ
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -51,7 +51,7 @@ def test_rules_yml_overrides_are_honoured(tmp_path):
     ("core/api/routes/chat.py", "source"), ("gateway/main.py", "source"),
     ("tests/ci/test_x.py", "test"), ("core/tests/test_y.py", "test"), ("tests/conftest.py", "test"),
     ("public-mirror/src/a.test.ts", "test"), ("web/src/b.spec.tsx", "test"),
-    ("scripts/ci/sync_pr_queue_labels.py", "ci"), (".github/scripts/constitution/gate.py", "ci"),
+    ("ops/ci/sync_pr_queue_labels.py", "ci"), (".github/scripts/constitution/gate.py", "ci"),
     ("src/evals/routing/run.py", "exempt"), ("tests/fixtures/big.py", "exempt"),
     ("./.github/workflows/x.py", "ci"), ("./core/a.py", "source"),
 ])
@@ -96,7 +96,7 @@ def test_declared_growth_ceiling_still_wins():
     (["--hold-on-overage"], 0, "::warning title=new-code-budget::"),
 ])
 def test_guard_overage_is_a_hold_in_ci_and_red_locally(monkeypatch, capsys, flags, rc, annotation):
-    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    sys.path.insert(0, str(ROOT / "ops" / "ci"))
     import new_code_budget_guard as ncb
 
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
@@ -107,7 +107,7 @@ def test_guard_overage_is_a_hold_in_ci_and_red_locally(monkeypatch, capsys, flag
 
 
 def test_guard_operational_failure_is_still_exit_2_even_in_hold_mode(monkeypatch):
-    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    sys.path.insert(0, str(ROOT / "ops" / "ci"))
     import new_code_budget_guard as ncb
 
     def broken(base):
@@ -129,7 +129,7 @@ def test_both_pr_budget_steps_use_hold_mode_and_landing_modules_are_gate_authori
     }
     assert all("--check" in commands[0] and "--hold-on-overage" in commands[0]
                for commands in invocations.values())
-    for path in ("scripts/ci/code_budget_landing.py", "scripts/ci/code_budget_policy.py", "scripts/ci/code_diff_scope.py"):
+    for path in ("ops/ci/code_budget_landing.py", "ops/ci/code_budget_policy.py", "ops/ci/code_diff_scope.py"):
         assert guard.admin_path_reason(path) == "gate"
 
 
@@ -221,7 +221,7 @@ def test_calibration_replays_history_with_the_same_policy(tmp_path, monkeypatch)
     """বাংলা: calibrator নিজের সংখ্যা বানায় না — ইতিহাস একই নীতিতে আবার বিচার করে hold rate মাপে।"""
     import subprocess
 
-    from scripts.ci import calibrate_code_budgets as cal
+    from ops.ci import calibrate_code_budgets as cal
 
     def git(*args):
         subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True)

@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from core.configuration.config_control_plane import ALIAS_TO_CANONICAL, BY_NAME
+from apps.core.configuration.config_control_plane import ALIAS_TO_CANONICAL, BY_NAME
 
 PATTERNS = (
     re.compile(r"os\.getenv\(\s*['\"]([A-Z][A-Z0-9_]*)['\"]"),
@@ -47,7 +47,7 @@ def scan() -> set[str]:
 # ── Scattered endpoint-env ratchet (2026-12-07 audit backlog, ex-hardcode_config_scanner rule) ──
 # বাংলা মন্তব্য: canonical endpoint ENV (SUPABASE_URL ইত্যাদি) রানটাইম কোডে (core/, gateway/;
 # টেস্ট বাদে) সরাসরি os.getenv দিয়ে পড়া নিষেধ — এক নিয়মে এক পাঠক। SUPABASE_URL শূন্যে নামানো
-# হয়েছে (core.utils.environment / gateway.service.supabase_settings)। বাকিগুলোর ক্যাপ shrink-only:
+# হয়েছে (apps.core.utils.environment / apps.gateway.service.supabase_settings)। বাকিগুলোর ক্যাপ shrink-only:
 # সংখ্যা বাড়লে FAIL; কমলে ক্যাপ কমাতে notice। নতুন পাঠ দরকার হলে canonical reader ব্যবহার করো।
 ENDPOINT_ENV_CAPS: dict[str, int] = {
     "SUPABASE_URL": 0,
@@ -60,12 +60,12 @@ ENDPOINT_ENV_CAPS: dict[str, int] = {
 ENDPOINT_RUNTIME_ROOTS = ("core", "gateway")
 # canonical readers — the only files allowed to read these vars directly.
 ENDPOINT_ENV_READERS = frozenset({
-    "core/config.py",
-    "core/configuration/config_fields.py",
-    "core/utils/environment.py",
-    # Brain runs as an isolated flat-module image without core.utils installed.
-    "core/services/brain/experience_store.py",
-    "gateway/service/supabase_settings.py",
+    "apps/core/config.py",
+    "apps/core/configuration/config_fields.py",
+    "apps/core/utils/environment.py",
+    # Brain runs as an isolated flat-module image without apps.core.utils installed.
+    "apps/core/services/brain/experience_store.py",
+    "apps/gateway/service/supabase_settings.py",
 })
 _ENDPOINT_READ = re.compile(
     r"os\.(?:getenv|environ\.get)\(\s*['\"]([A-Z][A-Z0-9_]*)['\"]|os\.environ\[\s*['\"]([A-Z][A-Z0-9_]*)['\"]\s*\]"
@@ -101,7 +101,7 @@ def endpoint_env_failures(hits: dict[str, list[str]]) -> list[str]:
             failures.append(
                 f"scattered os.getenv('{var}') in runtime code: {len(found)} > cap {cap} "
                 f"({', '.join(found[:6])}) — read it via the canonical reader "
-                "(core.utils.environment / gateway.service.supabase_settings / core.config)"
+                "(apps.core.utils.environment / apps.gateway.service.supabase_settings / apps.core.config)"
             )
         elif len(found) < cap:
             print(f"::notice::{var} scattered reads {len(found)} < cap {cap} — lower ENDPOINT_ENV_CAPS (shrink-only)")

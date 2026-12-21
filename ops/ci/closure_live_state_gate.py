@@ -68,7 +68,7 @@ Zero credentials, read-only (Tower queries only). No mutation. Stdlib only.
 from __future__ import annotations
 
 # Host resolved from config/service_registry.yaml (env wins) — never a literal.
-from repo_paths import svc as _svc  # noqa: E402  (sibling module; scripts/ci is sys.path[0] on direct run)
+from repo_paths import svc as _svc  # noqa: E402  (sibling module; ops/ci is sys.path[0] on direct run)
 
 
 import argparse
@@ -79,9 +79,9 @@ import urllib.request
 from typing import Any
 
 try:
-    from tower_name_tolerance import tolerant_tool_call  # flat: scripts/ci on sys.path
+    from tower_name_tolerance import tolerant_tool_call  # flat: ops/ci on sys.path
 except ImportError:  # pragma: no cover — package-style load (tests, CI runner)
-    from scripts.ci.tower_name_tolerance import tolerant_tool_call
+    from ops.ci.tower_name_tolerance import tolerant_tool_call
 
 DEFAULT_TOWER_URL = _svc("mcp", "/mcp")
 # #2925 scope note: গেট কেবল platform-audit পরিবারের সাবজেক্টে ফায়ার করে
@@ -177,7 +177,7 @@ class TowerClient:
     def read_subject(self, issue: int) -> dict[str, Any]:
         # নাম-ঢেউ সহনশীল (U6, rename-wave caller debt): bridge_work_order ↔
         # bridge.work_order দোলনে এক-বানান hardcode অন্ধ হয় — যুগ-লেজার ক্রমে
-        # চেষ্টা (scripts/ci/tower_name_tolerance.py, shared cure)।
+        # চেষ্টা (ops/ci/tower_name_tolerance.py, shared cure)।
         return tolerant_tool_call(self.call, "bridge.work_order", {"number": issue})
 
     def resource_inventory(self) -> dict[str, str]:

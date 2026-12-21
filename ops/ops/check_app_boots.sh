@@ -4,7 +4,7 @@
 # Verifies that the SupremeAI backend app boots cleanly with ALL routers loaded.
 # Run this BEFORE every push to main.
 #
-# Usage: bash scripts/check_app_boots.sh
+# Usage: bash ops/check_app_boots.sh
 # Exit code: 0 = success, 1 = failure
 
 set -euo pipefail
@@ -90,11 +90,11 @@ echo ""
 # Verify R2 lint (no blocking requests lib)
 echo "5. R2 lint check:"
 cd "$(git rev-parse --show-toplevel)"
-if bash scripts/check_no_requests_in_backend.sh 2>&1 | grep -q "✅"; then
+if bash ops/check_no_requests_in_backend.sh 2>&1 | grep -q "✅"; then
     echo "   ✅ No blocking 'requests' usage"
 else
     echo "   ❌ Blocking 'requests' lib found"
-    bash scripts/check_no_requests_in_backend.sh
+    bash ops/check_no_requests_in_backend.sh
     exit 1
 fi
 echo ""

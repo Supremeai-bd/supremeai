@@ -19,7 +19,7 @@ class ContainerOrchestrator:
     asyncio.to_thread-এ চলে (event-loop ব্লক বন্ধ)।
     """
 
-    def __init__(self, tf_dir: str = "infrastructure/terraform/byoc_gcp"):
+    def __init__(self, tf_dir: str = "infra/terraform/byoc_gcp"):
         self.tf_dir = tf_dir
 
     async def deploy(self, user_id: str, skill: str) -> dict[str, Any]:

@@ -24,7 +24,7 @@ Resurrection (issue #1735, scout radar VIII lane R26 — classification: adapt):
                  scan-type: fs
                  format: json
                  output: trivy-report.json
-             - run: python scripts/ci/security_gate.py --trivy trivy-report.json --output security-report.json
+             - run: python ops/ci/security_gate.py --trivy trivy-report.json --output security-report.json
 
          until that step lands, the live gate runs hermetically via
          `--self-test` and honestly reports the report-absent error path.

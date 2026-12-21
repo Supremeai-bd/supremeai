@@ -15,9 +15,9 @@ REPO = Path(__file__).resolve().parents[2]
 SURFACES = [
     "core/api/routes/pool.py",
     "core/api/routes/ide_trio.py",
-    "scripts/ops/daily_key_verifier.py",
-    "infrastructure/edge-gateway/src/lib/poolStore.ts",
-    "infrastructure/edge-gateway/src/lib/poolProvidersManifest.ts",
+    "ops/ops/daily_key_verifier.py",
+    "infra/edge-gateway/src/lib/poolStore.ts",
+    "infra/edge-gateway/src/lib/poolProvidersManifest.ts",
     ".env.example",
 ]
 

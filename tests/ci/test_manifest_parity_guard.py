@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "ci" / "manifest_parity_guard.py"
+SCRIPT = ROOT / "ops" / "ci" / "manifest_parity_guard.py"
 BASELINE = ROOT / "config" / "ci" / "undeclared-deps-baseline.json"
 
 

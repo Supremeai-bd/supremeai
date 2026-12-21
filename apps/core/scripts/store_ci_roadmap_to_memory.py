@@ -33,7 +33,7 @@ async def inject_roadmap_to_memory():
         {
             "step": 3,
             "title": "Import and Collection Level Bug Check",
-            "command": "poetry run python scripts/ci/validate_router_imports.py --strict && poetry run pytest --collect-only -q",
+            "command": "poetry run python ops/ci/validate_router_imports.py --strict && poetry run pytest --collect-only -q",
             "description": "Catch syntax, missing import, and module-level collection errors instantly before running heavy tests.",
             "category": "ci_triage_step_3",
         },

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from scripts.ci.cache_pressure_policy import (
+from ops.ci.cache_pressure_policy import (
     CachePolicy,
     CacheRecord,
     classify,
@@ -130,7 +130,7 @@ def test_select_plan_ordering_stop_at_target_and_insufficient():
 
 def test_dry_run_never_deletes_and_apply_rechecks(tmp_path):
     """orchestration: ড্রাই-রানে শূন্য DELETE; apply-এ re-check-ব্যর্থ হলে DELETE নয়।"""
-    from scripts.ci.nightly_repo_hygiene import purge_github_actions_caches
+    from ops.ci.nightly_repo_hygiene import purge_github_actions_caches
 
     delete_calls: list[str] = []
     cache_pages = {

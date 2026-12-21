@@ -13,10 +13,10 @@ RUN addgroup --system supremeai && adduser --system supremeai --ingroup supremea
 
 # Use the reviewed resolution from the monorepo-root build context.
 # Dependency installation must succeed; never resolve a floating fallback.
-COPY gateway/requirements.lock /app/requirements.lock
+COPY apps/gateway/requirements.lock /app/requirements.lock
 RUN pip install --no-cache-dir -r /app/requirements.lock
 
-COPY --chown=supremeai:supremeai gateway/config/ config/
+COPY --chown=supremeai:supremeai apps/gateway/config/ config/
 
 # বাংলা মন্তব্য (prod-audit P0-1): gateway code সরাসরি ১০টি `core.*` module import করে
 # (core.security.prompt_injection, core.database.supabase_client, core.feature_flag_service,
@@ -25,16 +25,16 @@ COPY --chown=supremeai:supremeai gateway/config/ config/
 # বেঁচে যেত, কিন্তু /v1/moderations + /prompt-injection/scan 500, url_open context সবসময়
 # None (fail-open), web_search মৃত হয়ে silently degrade করত; repo-root টেস্ট core/ থাকায়
 # এই ভাঙন ধরতে পারত না। এখন core প্যাকেজটাই image-এ ship হবে (build context = repo root,
-# .dockerignore core/tests বাদ দেয়); প্রয়োজনীয় runtime dep-গুলো requirements.lock-এ আছে।
-COPY --chown=supremeai:supremeai core/ core/
+# .dockerignore apps/core/tests বাদ দেয়); প্রয়োজনীয় runtime dep-গুলো requirements.lock-এ আছে।
+COPY --chown=supremeai:supremeai apps/core/ core/
 
 # বাংলা: #1772 মূল-কারণ সংশোধন — অ্যাপ নিজের কোডকে `gateway.*` নেমস্পেস হিসেবে
 # ইমপোর্ট করে (app.py সহ ১৬+ ইমপোর্ট-সাইট; correlation_id/security_headers সহ)।
 # পুরনো flat `service/` লেআউটে `uvicorn service.app:app` বুটেই ImportError করত —
 # এখন থেকে প্যাকেজ-সত্য লেআউট: gateway/ প্যাকেজ হিসেবেই শিপ হবে, রানও সেভাবেই।
-COPY --chown=supremeai:supremeai gateway/ gateway/
+COPY --chown=supremeai:supremeai apps/gateway/ gateway/
 
-COPY --chown=supremeai:supremeai scripts/runtime/infisical_bootstrap.py runtime/infisical_bootstrap.py
+COPY --chown=supremeai:supremeai ops/runtime/infisical_bootstrap.py runtime/infisical_bootstrap.py
 
 USER supremeai
 EXPOSE 8787

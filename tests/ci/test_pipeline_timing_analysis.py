@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-MODULE = Path(__file__).resolve().parents[2] / "scripts/ci/analyze_pipeline_timing.py"
+MODULE = Path(__file__).resolve().parents[2] / "ops/ci/analyze_pipeline_timing.py"
 spec = importlib.util.spec_from_file_location("pipeline_timing", MODULE)
 timing = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(timing)

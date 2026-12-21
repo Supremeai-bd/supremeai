@@ -1,4 +1,4 @@
-# বাংলা মন্তব্য: contract_fuzz_guard (scripts/ci/contract_fuzz_guard.py) যে
+# বাংলা মন্তব্য: contract_fuzz_guard (ops/ci/contract_fuzz_guard.py) যে
 # ক্র্যাশ-শ্রেণিটি ধরেছিল তার রিগ্রেশন কন্ট্র্যাক্ট — JSON বডি অবজেক্ট না হলে
 # (array / number / string / null / bool) কোনো রুটই যেন 500 না দেয়। আগে
 # POST /v1/chat/completions-এ non-object বডিতে `body.get(...)` AttributeError

@@ -73,7 +73,7 @@ $$;
 COMMENT ON FUNCTION fn_drop_expired_forensic_schemas(integer) IS
     'Issue #1193/#1047: drops forensics_YYYYMMDD schemas older than p_days (default 30). '
     'Returns only metadata (schema name, table count, age) — never row content. '
-    'Scheduled from ops-maintenance.yml via scripts/ops/forensic_schema_retention.py.';
+    'Scheduled from ops-maintenance.yml via ops/ops/forensic_schema_retention.py.';
 
 -- গ্র্যান্ট: শুধু service_role কল করতে পারবে (অন্যান্য retention RPC-এর মতোই)।
 REVOKE ALL ON FUNCTION fn_drop_expired_forensic_schemas(integer) FROM PUBLIC, anon, authenticated;

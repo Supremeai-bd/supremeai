@@ -1,4 +1,4 @@
-"""tooling/evals/golden/run_eval.py — http provider-এর live-measurement সততা (#1748 step 3)।
+"""ops/ops/tooling/evals/golden/run_eval.py — http provider-এর live-measurement সততা (#1748 step 3)।
 
 বাংলা: live gate /api/chat/get_completion-এ যায়, যেটা prompt+session দিয়ে cache করে।
 তাই (১) প্রতিটা run একটাই নতুন X-Session-ID পাঠাবে — আগের run-এর cache key কখনো মিলবে না;
@@ -17,8 +17,8 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-RUN_EVAL = REPO_ROOT / "tooling" / "evals" / "golden" / "run_eval.py"
+REPO_ROOT = Path(__file__).resolve().parents[4]
+RUN_EVAL = REPO_ROOT / "ops" / "tooling" / "evals" / "golden" / "run_eval.py"
 
 
 def _serve(cached_every: int):

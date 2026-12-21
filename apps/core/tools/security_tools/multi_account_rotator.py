@@ -430,7 +430,7 @@ class MultiAccountRotator:
         """Create a blank configuration skeleton — fill providers via rotation_config.json."""
         logger.warning(
             "[ROTATOR] No rotation_config.json found. "
-            "Admin must populate providers and routing via scripts/rotation_config.json. "
+            "Admin must populate providers and routing via ops/rotation_config.json. "
             "Creating a blank config file as a template."
         )
         skeleton = {"providers": [], "task_preferences": {}}

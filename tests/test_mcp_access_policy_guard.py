@@ -23,9 +23,9 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-GUARD = REPO_ROOT / "scripts" / "ci" / "mcp_access_policy_guard.py"
-ROSTER = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
-POLICY = REPO_ROOT / "infrastructure" / "mcp-control-plane" / "src" / "policy" / "mcp-access.ts"
+GUARD = REPO_ROOT / "ops" / "ci" / "mcp_access_policy_guard.py"
+ROSTER = REPO_ROOT / "ops" / "ci" / "run_all_guards.py"
+POLICY = REPO_ROOT / "infra" / "mcp-control-plane" / "src" / "policy" / "mcp-access.ts"
 
 # The five tools witnessed executing anonymously against the deployed tower (#1843).
 OVEREXPOSED_TOOLS = [
@@ -87,7 +87,7 @@ def test_tampered_copy_fails() -> None:
 def test_roster_wiring_pinned() -> None:
     """The guard is discoverable/executable via the run_all_guards roster."""
     roster = ROSTER.read_text(encoding="utf-8")
-    assert "scripts/ci/mcp_access_policy_guard.py" in roster, (
+    assert "ops/ci/mcp_access_policy_guard.py" in roster, (
         "guard unwired from roster - the #1735 zero-callers death mode repeats"
     )
 

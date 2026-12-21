@@ -24,9 +24,9 @@ Dedup (#4168: no issue storms):
   issue auto-close (fp marker দিয়ে খুঁজে)।
 
 Usage:
-    python scripts/agents/automation_watchdog.py --report-json        # শুধু রিপোর্ট
-    python scripts/agents/automation_watchdog.py --report-only        # schedule-safe (ops-maintenance nightly arm)
-    python scripts/agents/automation_watchdog.py --create-issues      # খুঁজে ইস্যু-ও বানায়/বন্ধ করে
+    python ops/agents/automation_watchdog.py --report-json        # শুধু রিপোর্ট
+    python ops/agents/automation_watchdog.py --report-only        # schedule-safe (ops-maintenance nightly arm)
+    python ops/agents/automation_watchdog.py --create-issues      # খুঁজে ইস্যু-ও বানায়/বন্ধ করে
 """
 from __future__ import annotations
 
@@ -209,7 +209,7 @@ def _first_run_epoch(payload: object) -> float | None:
 def _pr_ci_only(payload: object) -> object:
     """বাংলা (#2220 ধাপ ৪খ): PR CI = পুরনো `pull_request` run বা PR-mode dispatch (`PR CI #<n> · <head>`)।
 
-    `scripts/ci/pr_ci_runs.is_pr_run`-এর আয়না (agents package scripts/ci import করে না)। server-side
+    `ops/ci/pr_ci_runs.is_pr_run`-এর আয়না (agents package ops/ci import করে না)। server-side
     `event=pull_request` আর চলে না — নইলে evaluator চিরকাল idle দেখাত।
     """
     if not isinstance(payload, dict) or not isinstance(payload.get("workflow_runs"), list):

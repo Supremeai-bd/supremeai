@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from scripts.security import idor_runtime_matrix as matrix
+from ops.security import idor_runtime_matrix as matrix
 
 
 def test_only_explicit_expected_statuses_prove_a_clean_row() -> None:

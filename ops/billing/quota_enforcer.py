@@ -45,7 +45,7 @@ from typing import Any, Self
 from loguru import logger
 from sqlalchemy import select
 
-from core.config import settings
+from apps.core.config import settings
 
 try:
     from models.wallet import TransactionLedgerEntry, UserWallet
@@ -101,7 +101,7 @@ class QuotaEnforcer:
         else:
             # SSOT: single shared loader resolves the real core/config file
             # (was silently broken: pointed at non-existent backend/config).
-            from core.services.billing.pricing_tiers_ssot import pricing_tiers_path
+            from apps.core.services.billing.pricing_tiers_ssot import pricing_tiers_path
             self.pricing_path = pricing_tiers_path()
 
         self.pricing_tiers = self._load_pricing_tiers()

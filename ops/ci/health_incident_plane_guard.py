@@ -42,17 +42,17 @@ Verdict contract (mirrors hollow_read_guard):
     exit 2  USAGE/INTERNAL   — bad invocation or internal error, never silent
 
 Usage:
-    python3 scripts/ci/health_incident_plane_guard.py --probe live \
+    python3 ops/ci/health_incident_plane_guard.py --probe live \
         [--tower-url https://supremeai-mcp-tower-live.onrender.com/mcp] \
         [--evidence-out /tmp/incident_plane_probe.json]
-    python3 scripts/ci/health_incident_plane_guard.py --sweep-file sweep.json
+    python3 ops/ci/health_incident_plane_guard.py --sweep-file sweep.json
     (offline tests inject fakes directly; see tests/test_health_incident_plane_guard.py)
 """
 
 from __future__ import annotations
 
 # Host resolved from config/service_registry.yaml (env wins) — never a literal.
-from repo_paths import svc as _svc  # noqa: E402  (sibling module; scripts/ci is sys.path[0] on direct run)
+from repo_paths import svc as _svc  # noqa: E402  (sibling module; ops/ci is sys.path[0] on direct run)
 
 
 import argparse

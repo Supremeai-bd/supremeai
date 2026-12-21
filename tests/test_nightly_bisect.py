@@ -1,4 +1,4 @@
-"""Unit & end-to-end tests for scripts/ci/nightly_bisect.py."""
+"""Unit & end-to-end tests for ops/ci/nightly_bisect.py."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from scripts.ci.nightly_bisect import (
+from ops.ci.nightly_bisect import (
     BisectResult,
     bisect_nodeid,
     extract_pr_number,

@@ -18,7 +18,7 @@ import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-MOD = ROOT / "core" / "enum_guard.py"
+MOD = ROOT / "apps" / "core" / "enum_guard.py"
 
 
 def _load():

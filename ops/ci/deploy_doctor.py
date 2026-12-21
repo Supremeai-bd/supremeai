@@ -14,8 +14,8 @@ root cause analyze করে, এবং স্বয়ংক্রিয়ভ�
   6. যদি আগের issue আছে → শুধু comment করে (duplicate প্রতিরোধ)
 
 Run:
-  python scripts/ci/deploy_doctor.py            # check সব 4 service
-  python scripts/ci/deploy_doctor.py --dry-run  # শুধু দেখাবে, issue খুলবে না
+  python ops/ci/deploy_doctor.py            # check সব 4 service
+  python ops/ci/deploy_doctor.py --dry-run  # শুধু দেখাবে, issue খুলবে না
 
 GitHub Actions env:
   GITHUB_TOKEN, GH_REPO (gh CLI-র জন্য)
@@ -25,7 +25,7 @@ GitHub Actions env:
 
 from __future__ import annotations
 
-from repo_paths import svc as _svc  # noqa: E402  (sibling module; direct run puts scripts/ci on sys.path)
+from repo_paths import svc as _svc  # noqa: E402  (sibling module; direct run puts ops/ci on sys.path)
 
 import argparse
 import json
@@ -43,7 +43,7 @@ if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8")
 
 
-from repo_paths import svc as _svc  # noqa: E402  (sibling module; scripts/ci is sys.path[0] on direct run)
+from repo_paths import svc as _svc  # noqa: E402  (sibling module; ops/ci is sys.path[0] on direct run)
 
 
 # ──────────────────────────────────────────────────────────────────────────

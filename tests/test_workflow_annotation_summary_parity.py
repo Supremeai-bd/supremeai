@@ -1,4 +1,4 @@
-"""বাংলা মন্তব্য: scripts/ci/workflow_annotation_summary.py-এর জন্য হার্মেটিক ইউনিট টেস্ট (test_parity_guard পরিপূরক)।"""
+"""বাংলা মন্তব্য: ops/ci/workflow_annotation_summary.py-এর জন্য হার্মেটিক ইউনিট টেস্ট (test_parity_guard পরিপূরক)।"""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import importlib.util
 from pathlib import Path
 import pytest
 
-SCRIPT_PATH = Path(__file__).resolve().parents[1] / "scripts" / "ci" / "workflow_annotation_summary.py"
+SCRIPT_PATH = Path(__file__).resolve().parents[1] / "ops" / "ci" / "workflow_annotation_summary.py"
 _SPEC = importlib.util.spec_from_file_location("workflow_annotation_summary", SCRIPT_PATH)
 assert _SPEC and _SPEC.loader
 mod = importlib.util.module_from_spec(_SPEC)

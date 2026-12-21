@@ -117,7 +117,7 @@ fails `test_ordered_route_table_is_byte_identical_to_the_pre_split_snapshot`.
 
 ## Two neighbouring guards had to follow the code (extended, not weakened)
 
-1. `scripts/ci/line_budget_guard.py` — the shrink-only ratchet **requires** the ceiling to follow
+1. `ops/ci/line_budget_guard.py` — the shrink-only ratchet **requires** the ceiling to follow
    the file down: `1336 → 361`.
 2. `tests/test_release_info_ssot.py::test_fake_sha_fallback_eradicated_from_source` — read
    `resolve_commit()` out of the facade; the code now lives in `compat/control_plane.py`. It now

@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "ci" / "sync_pr_queue_labels.py"
+SCRIPT = ROOT / "ops" / "ci" / "sync_pr_queue_labels.py"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from workflow_split_support import unified_jobs  # noqa: E402 — unified umbrella + _ci-*.yml অংশ (একই রান)
 
@@ -161,7 +161,7 @@ def test_no_landing_rerun_without_a_green_held_gate(monkeypatch, kwargs):
 
 
 def test_the_gate_is_a_protected_landing_job():
-    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    sys.path.insert(0, str(ROOT / "ops" / "ci"))
     import tiny_brain_pr_guard as guard
 
     assert "rank-landing-gate" in guard.LANDING_JOBS

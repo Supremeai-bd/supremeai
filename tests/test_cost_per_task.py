@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from scripts.eval import cost_per_task as cost
+from ops.eval import cost_per_task as cost
 
 
 def test_failed_retry_spend_counts_per_logical_success():

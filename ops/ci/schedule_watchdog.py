@@ -17,8 +17,8 @@
 
 Zero-dependency (urllib + PyYAML only)। GH_TOKEN + GH_REPO env প্রত্যাশিত।
 Usage:
-  python scripts/ci/schedule_watchdog.py            # re-arm + compensate (CI)
-  python scripts/ci/schedule_watchdog.py --dry-run  # report only, no writes
+  python ops/ci/schedule_watchdog.py            # re-arm + compensate (CI)
+  python ops/ci/schedule_watchdog.py --dry-run  # report only, no writes
 """
 from __future__ import annotations
 

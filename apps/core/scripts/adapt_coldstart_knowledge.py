@@ -13,8 +13,8 @@ HITL সীমা-সত্য: সব রেকর্ড `status="draft"` জ�
 মোডে কোনো ফাইল লেখা হয় না — প্রতিবেদন stdout-এ যায় (CI/pytest গেট)।
 
 ব্যবহার:
-    python scripts/adapt_coldstart_knowledge.py --validate-only
-    python scripts/adapt_coldstart_knowledge.py --out /tmp/knowledge_manifest.json
+    python ops/adapt_coldstart_knowledge.py --validate-only
+    python ops/adapt_coldstart_knowledge.py --out /tmp/knowledge_manifest.json
 """
 
 from __future__ import annotations

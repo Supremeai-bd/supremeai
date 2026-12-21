@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from scripts.ci import ai_pr_review, pr_title_tag
-from scripts.ci import sync_pr_queue_labels as spql
+from ops.ci import ai_pr_review, pr_title_tag
+from ops.ci import sync_pr_queue_labels as spql
 
 ROOT = Path(__file__).resolve().parents[2]
 TITLE = "chore(mirror): sync from supremeai-public@04924ef879e1 [skip-mirror-sync]"

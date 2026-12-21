@@ -1,4 +1,4 @@
-# scripts/ci/check_gateway_bypass.py
+# ops/ci/check_gateway_bypass.py
 """M03 P0 — Zero-Bypass inference gate (static analysis, ratchet-style).
 
 বাংলা মন্তব্য: নীতি — সব LLM inference গেটওয়ের এক-দরজায় যায়; ব্যতিক্রম কেবল
@@ -29,8 +29,8 @@ PROVIDER_DIRECT_PATTERNS = re.compile(
 
 #: এই ডিরেক্টরিগুলো গেটওয়ের নিজস্ব-ভূমি — সরাসরি provider-কল বৈধ।
 ALLOWED_PREFIXES = (
-    "core/llm/llm_gateway/",
-    "core/llm/providers/",  # provider adapters — গেটওয়ের অংশ হিসেবে ঘোষিত
+    "apps/core/llm/llm_gateway/",
+    "apps/core/llm/providers/",  # provider adapters — গেটওয়ের অংশ হিসেবে ঘোষিত
 )
 
 #: টেস্ট ও টুলিং-স্ক্রিপ্ট স্ক্যান-বহির্ভূত (নিজেরাই প্রমাণ-যন্ত্র)।
@@ -40,7 +40,7 @@ EXCLUDED_PREFIXES = (
     # #1340) — not production runtime; same skip policy as
     # check_hardcoded_deployment_config.py.
     "_archive/",
-    "scripts/",
+    "ops/",
     ".venv/",
     "venv/",
     ".env/",
@@ -50,8 +50,8 @@ EXCLUDED_PREFIXES = (
 
 #: স্ক্যান-বহির্ভূত একক ফাইল (প্রতিটির কারণ ঘোষিত — P0 follow-up গেটওয়ে-স্থানান্তর)।
 EXCLUDED_FILES: dict[str, str] = {
-    "core/self_evolution/agent_breeder.py": "gateway migration pending",
-    "core/knowledge/embeddings.py": "embedding path migration pending",
+    "apps/core/self_evolution/agent_breeder.py": "gateway migration pending",
+    "apps/core/knowledge/embeddings.py": "embedding path migration pending",
     "memory/supabase_store.py": "embedding path migration pending",
     "tools/launchdarkly_agent_adapter.py": "gateway migration pending",
 }

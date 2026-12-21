@@ -49,12 +49,12 @@ def test_schema_scanner_tracks_canonical_finding():
     """Relocation must not silently unbaseline or exclude the schema probe."""
     import json
     from pathlib import Path
-    from scripts.ci.bandit_sast_guard import in_scan_targets
+    from ops.ci.bandit_sast_guard import in_scan_targets
 
     root = Path(__file__).resolve().parents[2]
     old = 'core/db_schema_gate.py'
     new = 'core/database/db_schema_gate.py'
-    baseline = json.loads((root / 'scripts/ci/bandit_sast_baseline.json').read_text())
+    baseline = json.loads((root / 'ops/ci/bandit_sast_baseline.json').read_text())
     assert in_scan_targets(old) and in_scan_targets(new)
     assert old not in baseline['findings']
     assert baseline['findings'][new] == {'B310': 1}
@@ -63,7 +63,7 @@ def test_schema_scanner_tracks_canonical_finding():
 def test_schema_contract_rejects_invalid_canonical_even_with_legacy_decoy(tmp_path, monkeypatch, capsys):
     """Do not let legacy shim contents masquerade as canonical table registry."""
     import sys
-    from scripts.ci import schema_contract
+    from ops.ci import schema_contract
 
     core = tmp_path / 'core'
     (core / 'database').mkdir(parents=True)

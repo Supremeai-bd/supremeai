@@ -74,7 +74,7 @@ DEFAULT_BRANCH_CREATION_POLICY: dict = {
     "pr_gated_branch_patterns": [
         "group/*",  # গ্রুপ-গভর্নেন্স lease-gate-এ আলাদা (#2378)
         "docs/*",  # lease-parity: docs_branch_prefix docs/ sanctioned
-        # ── Bridge v1 (scripts/bridge/README.md): external-agent land-branch —
+        # ── Bridge v1 (ops/bridge/README.md): external-agent land-branch —
         # intake fail-closed validate করার পরেই bridge_intake.py জন্ম দেয়;
         # birth allowed, PR-টাইম gate chain অনিবার্য (group/*-এর মতোই lane-শৃঙ্খলা)।
         "bridge-land/*",
@@ -480,7 +480,7 @@ VIOLATION_COMMENT_DELETED = """## 🌿 Branch Creation Guard — violation: bran
 ### সঠিক পথ (২ ধাপ)
 ```bash
 # ১) আগে claim — atomic, ফাইল-ঘোষণাসহ:
-scripts/ci/atomic_claim.sh {issue_num} <agent-name> --skip-assign --files "<ফাইল-তালিকা>"
+ops/ci/atomic_claim.sh {issue_num} <agent-name> --skip-assign --files "<ফাইল-তালিকা>"
 # ২) তারপর branch — নামে issue-number-সহ (coder-1-{issue_num}-<slug> প্যাটার্ন):
 git checkout -b <lane>-<slot>-{issue_num}-<slug>
 ```
@@ -501,7 +501,7 @@ VIOLATION_COMMENT_KEPT = """## 🌿 Branch Creation Guard — violation: branch 
 ### সঠিক পথ (২ ধাপ)
 ```bash
 # ১) আগে claim — atomic, ফাইল-ঘোষণাসহ:
-scripts/ci/atomic_claim.sh {issue_num} <agent-name> --skip-assign --files "<ফাইল-তালিকা>"
+ops/ci/atomic_claim.sh {issue_num} <agent-name> --skip-assign --files "<ফাইল-তালিকা>"
 # ২) তারপর branch — নামে issue-number-সহ (coder-1-{issue_num}-<slug> প্যাটার্ন):
 git checkout -b <lane>-<slot>-{issue_num}-<slug>
 ```

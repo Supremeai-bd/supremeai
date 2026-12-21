@@ -145,7 +145,7 @@ playwright = "^1.62.0"
 # Issue #543 (BE-11): psycopg2-binary was a core dependency but is unused on
 # the FastAPI/worker runtime path (runtime driver is asyncpg, core/db.py).
 # Only backend/tools/mcp/mcp_supabase.py, mcp_neon.py and
-# scripts/migrate_files_to_db.py hard-import it; runtime-adjacent callers
+# ops/migrate_files_to_db.py hard-import it; runtime-adjacent callers
 # (core/persistence/pooled_pg.py, database/supabase_client.py) use safe
 # imports with graceful fallback. Moved to this optional group so the prod
 # image (`poetry install --only main`) no longer ships ~5MB + libpq.

@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
 import detect_new_duplicates as dupes  # noqa: E402
 
@@ -58,7 +58,7 @@ def test_missing_optional_fields_degrade_to_zero_not_crash():
 def test_build_ignores_appends_registry_mirror_globs():
     """#990 Phase 3: mirror ignores now come from mirror_registry.json, not code."""
     globs = dupes.build_ignores().split(",")
-    for mirror in ("browser/url_policy.py", "scripts/ops/**"):
+    for mirror in ("browser/url_policy.py", "ops/ops/**"):
         assert mirror in globs, f"registry mirror {mirror} missing from build_ignores()"
     # technical ignores unchanged
     for tech in ("**/archive/**", "**/node_modules/**", "**/*.md", "tests/fixtures/**"):

@@ -38,10 +38,10 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-GUARD = REPO_ROOT / "scripts" / "ci" / "ghost_host_guard.py"
-ROSTER = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
+GUARD = REPO_ROOT / "ops" / "ci" / "ghost_host_guard.py"
+ROSTER = REPO_ROOT / "ops" / "ci" / "run_all_guards.py"
 
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 import ghost_host_guard as guard
 
 
@@ -65,8 +65,8 @@ MARKER = guard.BANNER_MARKER
 
 def test_guard_module_is_pinned_in_live_roster() -> None:
     roster = ROSTER.read_text(encoding="utf-8")
-    assert f'"scripts/ci/{GUARD.name}", "--self-test"' in roster
-    assert f'"scripts/ci/{GUARD.name}", "--check"' in roster
+    assert f'"ops/ci/{GUARD.name}", "--self-test"' in roster
+    assert f'"ops/ci/{GUARD.name}", "--check"' in roster
 
 
 # --------------------------------------------------------------------------- #
@@ -96,7 +96,7 @@ def test_ghost_in_executable_surface_fails() -> None:
 
 def test_banner_marker_cannot_whitewash_executable() -> None:
     tree = make_tree({
-        "scripts/probe.py": f"# {MARKER}\nURL = 'https://{GHOST}/healthz'\n",
+        "ops/probe.py": f"# {MARKER}\nURL = 'https://{GHOST}/healthz'\n",
     })
     violations = guard.scan(tree)
     assert len(violations) == 1
@@ -134,7 +134,7 @@ def test_late_banner_outside_window_does_not_whitewash() -> None:
 def test_real_host_never_matches_ghost_pattern() -> None:
     tree = make_tree({
         "README.md": f"| API Gateway | https://{REAL} |\n",
-        "scripts/probe.py": f'URL = "https://{REAL}"\n',
+        "ops/probe.py": f'URL = "https://{REAL}"\n',
         "studio/public/_redirects": f"/api/* https://{REAL}/api/:splat 200\n",
     })
     assert guard.scan(tree) == []

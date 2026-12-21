@@ -18,8 +18,8 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-GUARD = REPO_ROOT / "scripts" / "ci" / "check_dockerfile_security.py"
-BASELINE = REPO_ROOT / "scripts" / "ci" / "dockerfile_from_baseline.json"
+GUARD = REPO_ROOT / "ops" / "ci" / "check_dockerfile_security.py"
+BASELINE = REPO_ROOT / "ops" / "ci" / "dockerfile_from_baseline.json"
 
 _spec = importlib.util.spec_from_file_location("cds", GUARD)
 cds = importlib.util.module_from_spec(_spec)
@@ -81,7 +81,7 @@ def test_parse_froms_multi_stage_names_not_confused_with_image():
         ("core/ecosystem/Dockerfile.test", True),
         ("gateway/Dockerfile", False),
         ("studio/Dockerfile", False),
-        ("infrastructure/mcp-control-plane/Dockerfile", False),
+        ("infra/mcp-control-plane/Dockerfile", False),
     ],
 )
 def test_allowlist_routing(rel, expected):

@@ -21,13 +21,13 @@ Contract (machine-checked by ``tests/test_config_registry.py``):
   never a copy. If a future edit copies data into this module, the identity
   tests fail loudly.
 * **Secrets coverage** — ``secret_specs()`` / ``is_secret_key()`` /
-  ``secrets_registry_gaps()`` let CI and ``scripts/ci/generate_env_example.py``
+  ``secrets_registry_gaps()`` let CI and ``ops/ci/generate_env_example.py``
   keep ``secrets_registry.yaml`` in sync with the SSOT's secret class.
 
 Related docs: ``backend/core/configuration/config_classification.py`` (SSOT data),
 ``backend/core/configuration/config_validator.py`` (derived schema view),
 ``backend/core/config.py`` (Settings — separate concern, do not merge),
-``scripts/ci/generate_env_example.py`` (template + secrets-registry generator).
+``ops/ci/generate_env_example.py`` (template + secrets-registry generator).
 """
 
 from __future__ import annotations

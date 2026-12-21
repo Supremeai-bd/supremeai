@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from scripts.ci.memory_consolidation_guard import (
+from ops.ci.memory_consolidation_guard import (
     audit_memory,
     find_contradictions,
     find_exact_duplicates,

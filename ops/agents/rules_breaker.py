@@ -17,8 +17,8 @@ Scope (audit-only, no code changes):
   10. Docs garbage (new .md outside allowlist)
 
 Usage:
-    python scripts/agents/rules_breaker.py --agent-name rules-breaker-1
-    python scripts/agents/rules_breaker.py --agent-name rules-breaker-1 --limit 20
+    python ops/agents/rules_breaker.py --agent-name rules-breaker-1
+    python ops/agents/rules_breaker.py --agent-name rules-breaker-1 --limit 20
 """
 
 from __future__ import annotations
@@ -53,7 +53,7 @@ def gh_issue_create(title: str, body: str, labels: list[str]) -> None:
     # করে (৩৩ security-finding silent-loss-এর কারণ)। তাই create-এর আগে
     # shared label-ensure — অনুপস্থিত লেবেল idempotently সৃষ্টি হয়।
     try:
-        # বাংলা: core.agents-এর সঙ্গে package-name collision নয়।
+        # বাংলা: apps.core.agents-এর সঙ্গে package-name collision নয়।
         if __package__:
             from .gh_label_ensure import ensure_labels
         else:
@@ -246,7 +246,7 @@ def scan_localhost_binding(limit: int) -> list[dict]:
 _RENDER_SERVICE_ID_RE = re.compile(r"srv-[a-z0-9]{12,}")
 
 # এই ফাইলগুলোতে ID-প্যাটার্ন থাকা বৈধ (scanner নিজের সোর্স + regression tests)।
-_SERVICE_ID_ALLOWED_PREFIXES = ("scripts/agents/rules_breaker.py", "tests/")
+_SERVICE_ID_ALLOWED_PREFIXES = ("ops/agents/rules_breaker.py", "tests/")
 
 
 def scan_render_service_ids(limit: int, root: Path | None = None) -> list[dict]:
@@ -256,8 +256,8 @@ def scan_render_service_ids(limit: int, root: Path | None = None) -> list[dict]:
     RENDER_API_KEY) — কিন্তু public repo-তে এরা production topology প্রকাশ করে
     (roadmap §8: private-plane material)। সব ID env থেকে আসবে:
     RENDER_SERVICE_ID / RENDER_IMAGE_SERVICE_ID — fallback hardcoded নিষিদ্ধ।
-    Scope (#4091 — detector scope এখন পুরো ক্লাস-সারফেস): scripts/deploy/** +
-    .github/scripts/** + infrastructure/** + root Dockerfile। #3774-পরবর্তী
+    Scope (#4091 — detector scope এখন পুরো ক্লাস-সারফেস): ops/deploy/** +
+    .github/scripts/** + infra/** + root Dockerfile। #3774-পরবর্তী
     লাইভ-প্রমাণ: ৮টি hardcoded srv- ID গেট-স্কোপের বাইরে .github/scripts ও
     mcp-control-plane TS-এ টিকে ছিল — scope < surface ক্লাস-ত্রুটি।
     কমেন্ট-লাইনও ফ্ল্যাগ হয় — comment-এ লাইভ ID থাকলেও topology লিক হয়
@@ -270,7 +270,7 @@ def scan_render_service_ids(limit: int, root: Path | None = None) -> list[dict]:
         ".py", ".ts", ".js", ".json", ".sh", ".yml", ".yaml", ".toml",
     }
     # (#4091) topology-bearing ডিরেক্ট্রি-সারফেস — প্রতিটি recursive:
-    for rel_dir in ("scripts/deploy", ".github/scripts", "infrastructure"):
+    for rel_dir in ("ops/deploy", ".github/scripts", "infrastructure"):
         base = scan_root / rel_dir
         if not base.is_dir():
             continue

@@ -28,8 +28,8 @@ if __package__ in (None, ""):
     from render_client import RenderClient
     from render_service_keys import load_registry, resolve_api_key
 else:
-    from scripts.ci.render_service_keys import load_registry, resolve_api_key
-    from scripts.lib.render_client import RenderClient
+    from ops.ci.render_service_keys import load_registry, resolve_api_key
+    from ops.lib.render_client import RenderClient
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")

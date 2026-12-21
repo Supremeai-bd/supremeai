@@ -60,9 +60,9 @@ def test_engine_is_still_a_hotspot_not_a_free_pass():
     """Budgeted from day one: the move must not create an unbudgeted monolith."""
     from importlib import util as _util
 
-    sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+    sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
     spec = _util.spec_from_file_location(
-        "line_budget_guard_probe", REPO_ROOT / "scripts" / "ci" / "line_budget_guard.py"
+        "line_budget_guard_probe", REPO_ROOT / "ops" / "ci" / "line_budget_guard.py"
     )
     mod = _util.module_from_spec(spec)
     spec.loader.exec_module(mod)

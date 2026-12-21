@@ -7,13 +7,13 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(ROOT / "ops" / "ci"))
 
 import check_free_tier_limits as guard
 
 
 def _seed_safe_tree(base: Path) -> None:
-    mcp_src = base / "infrastructure" / "mcp-control-plane" / "src"
+    mcp_src = base / "infra" / "mcp-control-plane" / "src"
     (mcp_src / "health").mkdir(parents=True, exist_ok=True)
     (base / ".github" / "workflows").mkdir(parents=True, exist_ok=True)
 
@@ -45,7 +45,7 @@ def test_repo_passes_bandwidth_and_polling_guard() -> None:
 
 def test_blocks_aggressive_sweep_interval(tmp_path: Path) -> None:
     _seed_safe_tree(tmp_path)
-    index_ts = tmp_path / "infrastructure" / "mcp-control-plane" / "src" / "index.ts"
+    index_ts = tmp_path / "infra" / "mcp-control-plane" / "src" / "index.ts"
     index_ts.write_text(
         "setInterval(() => {\n"
         "  globalHealthEngine.runFullSweep().catch((e) => console.error(e));\n"
@@ -57,14 +57,14 @@ def test_blocks_aggressive_sweep_interval(tmp_path: Path) -> None:
 
 def test_blocks_missing_optional_provider_ttl(tmp_path: Path) -> None:
     _seed_safe_tree(tmp_path)
-    engine_ts = tmp_path / "infrastructure" / "mcp-control-plane" / "src" / "health" / "engine.ts"
+    engine_ts = tmp_path / "infra" / "mcp-control-plane" / "src" / "health" / "engine.ts"
     engine_ts.write_text("export const CHECK_TIMEOUT_MS = 15000;\n", encoding="utf-8")
     assert guard.check_bandwidth_and_polling_guard(tmp_path) is True
 
 
 def test_blocks_missing_gzip_compression(tmp_path: Path) -> None:
     _seed_safe_tree(tmp_path)
-    http_ts = tmp_path / "infrastructure" / "mcp-control-plane" / "src" / "http_server.ts"
+    http_ts = tmp_path / "infra" / "mcp-control-plane" / "src" / "http_server.ts"
     http_ts.write_text("res.end(JSON.stringify({ ok: true }));\n", encoding="utf-8")
     assert guard.check_bandwidth_and_polling_guard(tmp_path) is True
 
@@ -73,7 +73,7 @@ def test_gzip_writer_in_http_common_module_counts(tmp_path: Path) -> None:
     """বাংলা: writeJson (gzipSync + Content-Encoding) src/http/common.ts-এ সরেছে — guard সেটাও দেখে,
     আর server ও common দুটোতেই না থাকলে আগের মতোই BLOCK।"""
     _seed_safe_tree(tmp_path)
-    src = tmp_path / "infrastructure" / "mcp-control-plane" / "src"
+    src = tmp_path / "infra" / "mcp-control-plane" / "src"
     (src / "http_server.ts").write_text('import { writeJson } from "./http/common.js";\n', encoding="utf-8")
     assert guard.check_bandwidth_and_polling_guard(tmp_path) is True
     (src / "http").mkdir()
@@ -93,6 +93,6 @@ def test_blocks_duplicate_high_freq_keepwarm_cron(tmp_path: Path) -> None:
 
 
 def test_worker_advertises_configured_cron():
-    worker = ROOT / "infrastructure" / "cloudflare-render-keepwarm"
+    worker = ROOT / "infra" / "cloudflare-render-keepwarm"
     cron, = tomllib.loads((worker / "wrangler.toml").read_text())["triggers"]["crons"]
     assert f'schedule: "{cron}"' in (worker / "worker.js").read_text()

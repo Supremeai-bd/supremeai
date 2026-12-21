@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """tests/test_security_gate_selftest.py — pin the resurrected dependency-CVE gate (#1735).
 
-Auditor finding (scout radar VIII, R26): scripts/ci/security_gate.py was a
+Auditor finding (scout radar VIII, R26): ops/ci/security_gate.py was a
 pre-built-but-unwired contract — a live Trivy JSON parser with zero callers
 anywhere in the repo (pipeline.yml, run_all_guards.py, audit_suite.py). The
 dependency-CVE class had no gate running at all.
@@ -36,8 +36,8 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-GATE = REPO_ROOT / "scripts" / "ci" / "security_gate.py"
-ROSTER = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
+GATE = REPO_ROOT / "ops" / "ci" / "security_gate.py"
+ROSTER = REPO_ROOT / "ops" / "ci" / "run_all_guards.py"
 
 
 def _run_gate(*extra: str) -> tuple[int, str]:
@@ -132,7 +132,7 @@ def test_gate_is_roster_wired() -> None:
     (#1735) — if someone removes the roster line, this test goes red.
     """
     roster_src = ROSTER.read_text(encoding="utf-8")
-    assert "scripts/ci/security_gate.py" in roster_src, (
+    assert "ops/ci/security_gate.py" in roster_src, (
         "security_gate.py vanished from run_all_guards.py roster — dependency-CVE "
         "gate would be dead again (the #1735 failure mode)"
     )

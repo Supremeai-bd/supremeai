@@ -6,8 +6,8 @@ Single source of truth: `.github/constitution/rules.yml` (`constitution`,
 `bootstrap`, `gates`, `hard_rules`, `freedoms` sections).
 
 Usage:
-    python scripts/ci/generate_agents_md.py             # write AGENTS.md + compact pointers
-    python scripts/ci/generate_agents_md.py --check     # drift check (CI): exit 1 if drifted
+    python ops/ci/generate_agents_md.py             # write AGENTS.md + compact pointers
+    python ops/ci/generate_agents_md.py --check     # drift check (CI): exit 1 if drifted
 
 Part of Phase-5 governance flip (Issue #2251): prose → gate.
 """
@@ -24,16 +24,16 @@ AGENTS_PATH = REPO_ROOT / "AGENTS.md"
 # বাংলা মন্তব্য (#377 অডিট রুট-ফিক্স): `core/AGENTS.md` ও `vscode/AGENTS.md`-এ ৪৯.৫ KB করে
 # পূর্ণ কপি রাখলে ~৯৮ KB (~২৫,০০০ টোকেন) কনটেক্সট অপচয় হতো এবং রুট AGENTS.md-এ CRLF ড্রিফট ছিল।
 # এখন রুট `AGENTS.md` ক্যানোনিকাল LF-এ জেনারেট হয় এবং সাবডিরেক্টরি দুটিতে সংক্ষিপ্ত SSOT পয়েন্টার থাকে।
-POINTER_PATHS = [REPO_ROOT / "core" / "AGENTS.md", REPO_ROOT / "vscode" / "AGENTS.md"]
+POINTER_PATHS = [REPO_ROOT / "apps" / "core" / "AGENTS.md", REPO_ROOT / "vscode" / "AGENTS.md"]
 
-HEADER = "<!-- GENERATED FILE — DO NOT EDIT BY HAND -->\n<!-- Source of truth: .github/constitution/rules.yml · Generator: scripts/ci/generate_agents_md.py -->\n<!-- CI drift check: unified-pipeline.yml → “AGENTS.md must match the constitution SSOT”. To change rules, edit rules.yml. -->\n"
+HEADER = "<!-- GENERATED FILE — DO NOT EDIT BY HAND -->\n<!-- Source of truth: .github/constitution/rules.yml · Generator: ops/ci/generate_agents_md.py -->\n<!-- CI drift check: unified-pipeline.yml → “AGENTS.md must match the constitution SSOT”. To change rules, edit rules.yml. -->\n"
 
 
 def render_pointer(scope_dir: str) -> str:
     """Render a compact (<1 KB) SSOT pointer stub for subdirectory workspaces."""
     return (
         "<!-- GENERATED POINTER — DO NOT EDIT BY HAND -->\n"
-        "<!-- Source of truth: .github/constitution/rules.yml · Generator: scripts/ci/generate_agents_md.py -->\n\n"
+        "<!-- Source of truth: .github/constitution/rules.yml · Generator: ops/ci/generate_agents_md.py -->\n\n"
         f"# SupremeAI `{scope_dir}/` — Canonical Constitution Pointer\n\n"
         "> বাংলা নির্দেশিকা: ডুপ্লিকেট টোকেন অপচয় ও রুল-ড্রিফট রোধে পূর্ণ সংবিধান শুধুমাত্র রিপো রুটে সংরক্ষিত।\n\n"
         "- **Single Source of Truth (Human/Agent Readable):** [`../AGENTS.md`](../AGENTS.md)\n"
@@ -111,7 +111,7 @@ def render(rules: dict) -> str:
         "— উপরের ১–৫ ধাপ একসাথে চালায় (গেট bypass নয়; dry-run: `--dry-run`)।"
     )
     lines.append(
-        "PR-এর আগে Test Evidence: `scripts/ci/capture_test_evidence.sh` চালিয়ে "
+        "PR-এর আগে Test Evidence: `ops/ci/capture_test_evidence.sh` চালিয়ে "
         "pytest/tsc/vitest output PR body-তে পেস্ট করো (manual copy নয়)।"
     )
     lines.append("")
@@ -231,7 +231,7 @@ def main() -> int:
             print(f"[PASSED] AGENTS.md + {len(expected_pairs) - 1} compact pointer(s) byte-identical (LF) with rules.yml")
             return 0
         print(f"[FAILED] drifted from rules.yml: {', '.join(drifted)} — "
-              "run `python scripts/ci/generate_agents_md.py` and commit")
+              "run `python ops/ci/generate_agents_md.py` and commit")
         return 1
 
     for target, expected in expected_pairs:

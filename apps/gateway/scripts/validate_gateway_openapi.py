@@ -25,10 +25,12 @@ import os
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "apps"))
+sys.path.insert(0, str(ROOT / "ops" / "ci"))
 
-SPEC = ROOT / "gateway/openapi.json"
+SPEC = ROOT / "apps/gateway/openapi.json"
 #: বাংলা: `--check` = কখনো লেখা নয় (core-এর `validate_openapi.py`-এর মতোই নীতি)।
 CHECK_ONLY = "--check" in sys.argv[1:]
 METHODS = {"get", "post", "put", "patch", "delete", "head", "options", "trace"}
@@ -55,7 +57,7 @@ def build_schema() -> dict:
     schema = get_openapi(title=app.title, version=app.version, routes=app.routes)
     # বাংলা (#2080 Phase 3): ঠিকানা `config/service_registry.yaml` থেকে — `get_openapi()`
     # নিজে `servers` লেখে না, ফলে ZAP-এর মতো স্ক্যানার জানে না কোথায় আঘাত করতে হবে।
-    sys.path.insert(0, str(ROOT / "scripts/ci"))
+    sys.path.insert(0, str(ROOT / "ops/ci"))
     from openapi_servers import with_servers  # noqa: PLC0415
 
     return with_servers(schema, "gateway")

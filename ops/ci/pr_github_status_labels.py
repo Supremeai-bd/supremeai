@@ -48,6 +48,12 @@ QUEUE_META_CHECK_NAMES = frozenset({
     # queue নিজেই লেখে। ওটা না-থাকায় queue নিজের verdict খেয়ে চিরকাল needs-fix-এ
     # থাকত। (fatal-gate ইচ্ছাকৃতভাবে এখানে নেই — ওটা আসল যাচাইয়ের ফল।)
     "PR Landing Decision",
+    # বাংলা (২০২৬-১২-২০): rank-gate "waiting/not-rank-1" হলে নিজের সিদ্ধান্তের
+    # প্রতিধ্বনি হিসেবে exit 1 দেয় — কোড-ব্যর্থতা নয়। এটা লাল ধরে নিলে
+    # (derive/quarantine পথ) স্বাস্থ্যকর PR নিজেকেই hold:ci-failed-এ আটকিয়ে
+    # #2089-এর মতো চিরকালীন বৃত্ত তৈরি হয় — "Dynamic Rank-1 Gate" নিজেও queue-র
+    # নিজের আউটপুট (ci-pr.yml rank-gate job)।
+    "Dynamic Rank-1 Gate",
 })
 
 
@@ -131,11 +137,14 @@ def derive_github_status_labels(pr_info: dict[str, Any]) -> set[str]:
     # not silently wave through a 2,000-line diff. Net, not gross (see above).
     if is_large_pr(pr_info):
         labels.add(NEEDS_OWNER_REVIEW_LABEL)
+    # বাংলা (২০২৬-১২-২০): queue-meta check (এখন rank-gate-সহ) কখনো "কোড লাল" নয় —
+    # derive-ও #2089 ডকট্রিন মানে: শুধু আসল কাজের check লাল হলে hold:ci-failed।
     if any(
         (str(c.get("status") or "").upper() == "COMPLETED"
          and str(c.get("conclusion") or "").upper() in FAIL_CONCLUSIONS)
         or str(c.get("state") or "").upper() in {"FAILURE", "ERROR"}
         for c in checks
+        if str(c.get("name") or c.get("context") or "") not in QUEUE_META_CHECK_NAMES
     ):
         labels.add(STATUS_LABELS_EXTRA["ci-failed"])
     return labels

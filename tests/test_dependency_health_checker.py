@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from scripts.security import check_dependencies as checker
+from ops.security import check_dependencies as checker
 
 
 @pytest.mark.parametrize("args", [[], "echo unsafe", [""], [None], ["python", 1]])
@@ -123,5 +123,5 @@ def test_poetry_consistency_is_not_claimed_as_vulnerability_clearance(monkeypatc
 
 def test_retired_cli_path_is_not_advertised():
     source = Path(checker.__file__).read_text()
-    assert "python scripts/security/check_dependencies.py" in source
-    assert "python scripts/quality/check_dependencies.py" not in source
+    assert "python ops/security/check_dependencies.py" in source
+    assert "python ops/quality/check_dependencies.py" not in source

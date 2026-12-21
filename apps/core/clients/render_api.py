@@ -14,7 +14,7 @@ Error semantics: raises `urllib.error.HTTPError` / `urllib.error.URLError`
 verbatim — callers keep their own business policy (e.g. preflight-এর
 429 → cooldown). এখানে কোনো retry/policy নেই, শুধু একক transport।
 
-stdlib-only — scripts/lib/render_client.py-এর সাথে সামঞ্জস্যপূর্ণ; তবে
+stdlib-only — ops/lib/render_client.py-এর সাথে সামঞ্জস্যপূর্ণ; তবে
 backend package boundary রক্ষা করতে scripts থেকে import করা হয়নি।
 """
 

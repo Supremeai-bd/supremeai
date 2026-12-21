@@ -9,10 +9,10 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from scripts.ci import ai_pr_review as review
-from scripts.ci import pr_title_tag
+from ops.ci import ai_pr_review as review
+from ops.ci import pr_title_tag
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ci"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ops" / "ci"))
 import pr_queue_consolidation as pqc  # noqa: E402
 
 GOOD = {"recommendation": "MERGE", "value": 96, "security_risk": 2, "summary_bn": "s", "ci_advice_bn": "পুরোনো"}

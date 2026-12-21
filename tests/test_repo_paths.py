@@ -13,7 +13,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ci"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ops" / "ci"))
 
 import repo_paths  # noqa: E402
 from repo_paths import (  # noqa: E402
@@ -28,7 +28,7 @@ from repo_paths import (  # noqa: E402
 
 class TestRoot:
     def test_root_is_a_repository(self):
-        assert (REPO_ROOT / "scripts" / "ci").is_dir()
+        assert (REPO_ROOT / "ops" / "ci").is_dir()
 
     def test_root_is_found_by_walking_not_counting(self):
         # `.git` is the same rule git itself uses; counting parents breaks when
@@ -98,7 +98,7 @@ class TestAliasIsJustifiedByTheTree:
 
 class TestResolution:
     def test_resolves_existing_path(self):
-        assert resolve("scripts/ci") is not None
+        assert resolve("ops/ci") is not None
 
     def test_returns_none_for_missing(self):
         assert resolve("no_such_dir_xyz/deeper") is None
@@ -127,7 +127,7 @@ class TestResolution:
         assert resolve("backend/api/routes") is not None
 
     def test_non_backend_paths_get_no_alias(self):
-        assert len(candidates("scripts/ci")) == 1
+        assert len(candidates("ops/ci")) == 1
 
     def test_empty_path_has_no_candidates(self):
         assert candidates("") == []
@@ -220,16 +220,16 @@ class TestServiceEndpoints:
         assert repo_paths.service_endpoint("api") is None
 
     #: Scripts converted from host literals to registry lookups in this change.
-    #: Deliberately narrow: `scripts/ci` still holds ~30 references, most of
+    #: Deliberately narrow: `ops/ci` still holds ~30 references, most of
     #: them CLI usage examples inside docstrings, and a few genuine defaults
     #: (service_latency_probe, probe_live_status, deploy_doctor). Converting
     #: those is separate work with its own blast radius — this test locks in
     #: the ones actually fixed so they cannot regress.
     CONVERTED = (
-        "scripts/ops/master_health_check.py",
-        "scripts/ops/redis_quota_monitor.py",
-        "scripts/agents/mcp_tower_client.py",
-        "scripts/knowledge/ingest_project_docs.py",
+        "ops/ops/master_health_check.py",
+        "ops/ops/redis_quota_monitor.py",
+        "ops/agents/mcp_tower_client.py",
+        "ops/knowledge/ingest_project_docs.py",
     )
 
     def test_converted_scripts_have_no_production_host_literal(self):
@@ -263,7 +263,7 @@ class TestServiceEndpoints:
 class TestGuardDoesNotExemptItself:
     """The policy guard must scan its own directory.
 
-    `scripts/ci` was in the guard's IGNORE_PATHS, so the directory where the
+    `ops/ci` was in the guard's IGNORE_PATHS, so the directory where the
     policy lives was the one directory exempt from it. That is how
     `supremeai-primary-node` (retired; live host is `supremeai-primary-node-5xso`)
     survived in deploy_doctor.py and service_latency_probe.py: the probes were
@@ -274,7 +274,7 @@ class TestGuardDoesNotExemptItself:
         import importlib.util
 
         spec = importlib.util.spec_from_file_location(
-            "hc_guard", REPO_ROOT / "scripts" / "ci" / "check_hardcoded_deployment_config.py"
+            "hc_guard", REPO_ROOT / "ops" / "ci" / "check_hardcoded_deployment_config.py"
         )
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
@@ -282,11 +282,11 @@ class TestGuardDoesNotExemptItself:
 
     def test_scripts_ci_is_not_blanket_ignored(self):
         guard = self._guard()
-        assert "scripts/ci" not in guard.IGNORE_PATHS
+        assert "ops/ci" not in guard.IGNORE_PATHS
 
     def test_scripts_ci_files_are_scanned(self):
         guard = self._guard()
-        target = (REPO_ROOT / "scripts" / "ci" / "deploy_doctor.py").resolve()
+        target = (REPO_ROOT / "ops" / "ci" / "deploy_doctor.py").resolve()
         assert not guard.should_ignore(target, REPO_ROOT)
 
     def test_doc_example_exception_covers_examples_not_defaults(self):
@@ -326,8 +326,8 @@ class TestGuardDoesNotExemptItself:
 
         Five of them had accumulated: `vercel.json`, `frontend/nginx.conf` and
         `firebase.template.json` no longer exist at all, while
-        `scripts/update_cors_hosts.py` and `gateway/middleware/cors_policy.py`
-        moved to scripts/ops/ and core/middleware/. Each entry was written to
+        `ops/update_cors_hosts.py` and `gateway/middleware/cors_policy.py`
+        moved to ops/ops/ and core/middleware/. Each entry was written to
         stop a false positive; once the target moved, the false positive came
         back and nothing said so.
 

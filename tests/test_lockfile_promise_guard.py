@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """tests/test_lockfile_promise_guard.py — standing suite for the lockfile promise guard.
 
-বাংলা: scripts/ci/lockfile_promise_guard.py হলো #3481 (scout R83) / #1745 (R29
+বাংলা: ops/ci/lockfile_promise_guard.py হলো #3481 (scout R83) / #1745 (R29
 uv lane)-এর U6 ট্রিপওয়্যার — requirements-dev.txt হেডারের দুটো প্রতিশ্রুতি
 (P1: CI lock থেকে ইনস্টল করে; P2: freshness recompile+diff) কে মেকানিক্যালি
 যাচাই করে, যাতে "promised-but-absent surface" ক্লাস (U4 doc-plane variant)
@@ -33,7 +33,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[1]
-GUARD = REPO / "scripts" / "ci" / "lockfile_promise_guard.py"
+GUARD = REPO / "ops" / "ci" / "lockfile_promise_guard.py"
 
 _spec = importlib.util.spec_from_file_location("lpg", GUARD)
 lpg = importlib.util.module_from_spec(_spec)

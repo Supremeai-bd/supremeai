@@ -7,7 +7,7 @@ hold rate আর বণ্টন (p50/p75/p90) দেখায়। লক্�
 (bloat ঢুকছে), বেশি হলে ঘর্ষণ (কৃত্রিম split-এর চাপ)। স্ক্রিপ্ট কিছু বদলায় না; rules.yml বদলানো
 admin-reviewed PR-এ (GATE_LIST_PATHS)।
 
-    python scripts/ci/calibrate_code_budgets.py [--commits 300] [--json]
+    python ops/ci/calibrate_code_budgets.py [--commits 300] [--json]
 """
 from __future__ import annotations
 

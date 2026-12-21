@@ -3,7 +3,7 @@
 Unlike the `InputSanitizer` collision (Issue #1102), these 13 classes genuinely
 are the same *kind* of thing: a one-line static-analysis finding with a
 severity, a message, and a location. They were not merged into one shared
-dataclass, because they are 13 independent, standalone CLI scripts/modules that
+dataclass, because they are 13 independent, standalone CLI ops/modules that
 never call each other and never pass a `Finding` across a module boundary —
 merging them would buy nothing but a shared name, at the cost of every script
 now depending on a module it has no other reason to import. The duplication was
@@ -28,12 +28,12 @@ import pytest
 from class_rename_support import ROOT, classes_in, modules_declaring
 
 RENAMED = {
-    "scripts/validate_schemas.py": "SchemaValidationFinding",
-    "scripts/quality/regression_scanner.py": "RegressionFinding",
-    "scripts/governance/lint_plans.py": "PlanLintFinding",
+    "ops/validate_schemas.py": "SchemaValidationFinding",
+    "ops/quality/regression_scanner.py": "RegressionFinding",
+    "ops/governance/lint_plans.py": "PlanLintFinding",
     "core/self_evolution/red_team_gate.py": "RedTeamFinding",
     "core/tools/gap_miner/tools/gap_miner.py": "GapMinerFinding",
-    "scripts/lib/introspect_checks.py": "IntrospectFinding",
+    "ops/lib/introspect_checks.py": "IntrospectFinding",
 }
 
 # This one stays `Finding` on purpose — see the module docstring.

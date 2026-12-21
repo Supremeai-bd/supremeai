@@ -1,14 +1,14 @@
-"""বাংলা: checkout ভিন্ন ডিরেক্টরিতে হলে প্রতিটি `scripts/…` step-কে সেখানে যেতে হবে।
+"""বাংলা: checkout ভিন্ন ডিরেক্টরিতে হলে প্রতিটি `ops/…` step-কে সেখানে যেতে হবে।
 
 মাপা ঘটনা (২০২৬-১২-১১, PR #2185): `merge-verified-pr` জবে checkout হয়
 `path: _verifier-base`-এ, কিন্তু "Release the owner-review hold" step-এ
-`working-directory` ছিল না। ফলে `python3 scripts/ci/apply_label.py` রুট থেকে
+`working-directory` ছিল না। ফলে `python3 ops/ci/apply_label.py` রুট থেকে
 খোঁজা হচ্ছিল ⇒ python `exit 2` (ফাইল নেই) ⇒ step লাল ⇒ "Merge Verified PR"
 লাল ⇒ PR-এ `hold:ci-failed` — অথচ লেবেল লেখার অনুমতি ঠিকই ছিল।
 
 এই টেস্ট সেই শ্রেণির বাগ ধরে: কোনো job-এর **সব** checkout একই সাবডিরে-তে গেলে,
 আর কোনো step-এ `defaults.run.working-directory` না থাকলে, যে step রিপো-আপেক্ষিক
-পাথ (`scripts/`, `tests/`, `core/`, …) চালায় তার নিজের `working-directory`
+পাথ (`ops/`, `tests/`, `core/`, …) চালায় তার নিজের `working-directory`
 থাকতেই হবে — অথবা স্পষ্ট পূর্ণ পাথ (`$GITHUB_WORKSPACE/...`) ব্যবহার করতে হবে।
 
 Job-লেভেল `defaults.run.working-directory` থাকলে সেই job বাদ (সেখানে ইতিমধ্যেই
@@ -25,7 +25,7 @@ from workflow_split_support import unified_jobs  # noqa: E402 — split workflow
 REPO_RELATIVE = (
     r"scripts|tests|core|gateway|browser|config|docs|deploy|frontend|supabase|\.github"
 )
-# বাংলা: `python3 scripts/x.py`, `bash scripts/y.sh`, `npx --prefix . ...`
+# বাংলা: `python3 ops/x.py`, `bash ops/y.sh`, `npx --prefix . ...`
 PATH_CALL = re.compile(rf"(?:^|[\s\"'])(?:{REPO_RELATIVE})/")
 
 
@@ -86,7 +86,7 @@ def test_guard_can_actually_fail():
     broken = {
         "steps": [
             {"uses": "actions/checkout@v5", "with": {"path": "_verifier-base"}},
-            {"name": "no wd", "run": "python3 scripts/ci/apply_label.py remove"},
+            {"name": "no wd", "run": "python3 ops/ci/apply_label.py remove"},
         ]
     }
     assert _offenders("jm", broken) == ["jm:no wd"]
@@ -96,7 +96,7 @@ def test_guard_can_actually_fail():
             {
                 "name": "ok",
                 "working-directory": "_verifier-base",
-                "run": "python3 scripts/ci/apply_label.py remove",
+                "run": "python3 ops/ci/apply_label.py remove",
             },
         ]
     }
@@ -104,7 +104,7 @@ def test_guard_can_actually_fail():
     root_checkout = {
         "steps": [
             {"uses": "actions/checkout@v5"},
-            {"name": "root ok", "run": "python3 scripts/ci/apply_label.py remove"},
+            {"name": "root ok", "run": "python3 ops/ci/apply_label.py remove"},
         ]
     }
     assert _offenders("jm", root_checkout) == []

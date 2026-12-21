@@ -77,8 +77,8 @@ USER_AGENT = (
 # moves/renames, --plan/--live fail loudly rather than silently probing a
 # stale surface list (the R51/#2122 drift class: the py side WAS a private
 # copy here and the SSOT widened one commit before this probe landed).
-GUARD_REL = Path("scripts/ci/npm_dep_cve_guard.py")
-PY_GUARD_REL = Path("scripts/ci/py_dep_cve_guard.py")
+GUARD_REL = Path("ops/ci/npm_dep_cve_guard.py")
+PY_GUARD_REL = Path("ops/ci/py_dep_cve_guard.py")
 
 _REQ_PIN_RE = re.compile(
     r"^(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?==(?P<ver>[^\s;]+)"
@@ -593,7 +593,7 @@ def _selftest() -> int:
     #    tuple may legitimately widen like R46 did)
     try:
         guard = _load_npm_guard()
-        checks.append(("SSOT LOCK_PATHS", Path("infrastructure/mcp-control-plane/package-lock.json") in tuple(guard.LOCK_PATHS)))
+        checks.append(("SSOT LOCK_PATHS", Path("infra/mcp-control-plane/package-lock.json") in tuple(guard.LOCK_PATHS)))
     except Exception:
         checks.append(("SSOT LOCK_PATHS", False))
 
@@ -616,8 +616,8 @@ def _selftest() -> int:
 
     # 9. real-repo never-writes proof: guard baselines byte-identical after
     #    a full offline surface collection
-    baselines = [REPO_ROOT / "scripts/ci/npm_dep_cve_baseline.json",
-                 REPO_ROOT / "scripts/ci/py_dep_cve_baseline.json"]
+    baselines = [REPO_ROOT / "ops/ci/npm_dep_cve_baseline.json",
+                 REPO_ROOT / "ops/ci/py_dep_cve_baseline.json"]
     before = {b: b.read_bytes() for b in baselines if b.is_file()}
     live_rows = collect_surfaces(REPO_ROOT)
     checks.append(("baselines untouched", all(b.read_bytes() == data for b, data in before.items()) and len(before) == 2))

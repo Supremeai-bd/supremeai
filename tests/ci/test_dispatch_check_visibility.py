@@ -16,11 +16,11 @@ import sys
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(ROOT / "ops" / "ci"))
 
 import pr_ci_runs as runs  # noqa: E402
-from scripts.ci import sync_pr_queue_labels as queue  # noqa: E402
-from scripts.ci.pr_github_status_labels import ci_failure_state  # noqa: E402
+from ops.ci import sync_pr_queue_labels as queue  # noqa: E402
+from ops.ci.pr_github_status_labels import ci_failure_state  # noqa: E402
 
 REPO = "Supremeai-bd/supremeai"
 HEAD = "a" * 40

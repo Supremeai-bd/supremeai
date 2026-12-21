@@ -14,12 +14,12 @@ Unifies Steps 1-4 of the Shift-Left Validation Doctrine:
       Validates database migration safety across pending SQL/Alembic changes.
 
 Usage:
-  python3 scripts/ci/deploy_preflight_guard.py --all
-  python3 scripts/ci/deploy_preflight_guard.py --step1-syntax
-  python3 scripts/ci/deploy_preflight_guard.py --step2-secrets
-  python3 scripts/ci/deploy_preflight_guard.py --step3-quota --service supremeai-primary-node
-  python3 scripts/ci/deploy_preflight_guard.py --step4-migrations
-  python3 scripts/ci/deploy_preflight_guard.py --self-test
+  python3 ops/ci/deploy_preflight_guard.py --all
+  python3 ops/ci/deploy_preflight_guard.py --step1-syntax
+  python3 ops/ci/deploy_preflight_guard.py --step2-secrets
+  python3 ops/ci/deploy_preflight_guard.py --step3-quota --service supremeai-primary-node
+  python3 ops/ci/deploy_preflight_guard.py --step4-migrations
+  python3 ops/ci/deploy_preflight_guard.py --self-test
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ except ImportError:
 
 
 def _script_index_freshness() -> list[str]:
-    """#1630: fail-closed freshness gate for scripts/ops/_INDEX.md.
+    """#1630: fail-closed freshness gate for ops/ops/_INDEX.md.
 
     The index advertises a --check CI gate that was never wired anywhere, so
     it drifted 47 days unchecked (269->253 scripts). This sub-check runs the
@@ -81,8 +81,8 @@ def _script_index_freshness() -> list[str]:
     is stale, killing the ordering class regardless of workflow ordering.
     """
     errors: list[str] = []
-    gen = REPO_ROOT / "scripts" / "ops" / "generate_script_index.py"
-    index = REPO_ROOT / "scripts" / "ops" / "_INDEX.md"
+    gen = REPO_ROOT / "ops" / "ops" / "generate_script_index.py"
+    index = REPO_ROOT / "ops" / "ops" / "_INDEX.md"
     if not gen.is_file() or not index.is_file():
         # Mirror layouts without the ops index tree: nothing to guard here.
         return errors
@@ -96,13 +96,13 @@ def _script_index_freshness() -> list[str]:
         )
         if result.returncode != 0:
             errors.append(
-                "scripts/ops/_INDEX.md is STALE — regenerate: "
-                "python3 scripts/ops/generate_script_index.py"
+                "ops/ops/_INDEX.md is STALE — regenerate: "
+                "python3 ops/ops/generate_script_index.py"
             )
             for line in (result.stdout + result.stderr).strip().splitlines()[:3]:
                 errors.append(f"  index: {line}")
     except subprocess.TimeoutExpired:
-        errors.append("scripts/ops/generate_script_index.py --check timed out (60s)")
+        errors.append("ops/ops/generate_script_index.py --check timed out (60s)")
     # #4471 layer 2: committed-blob check — immune to regen-first CI mutation.
     try:
         result = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
@@ -114,13 +114,13 @@ def _script_index_freshness() -> list[str]:
         )
         if result.returncode != 0:
             errors.append(
-                "scripts/ops/_INDEX.md at HEAD is STALE (committed-blob check, "
+                "ops/ops/_INDEX.md at HEAD is STALE (committed-blob check, "
                 "immune to regen-first CI mutation) — regenerate AND commit the index"
             )
             for line in (result.stdout + result.stderr).strip().splitlines()[:3]:
                 errors.append(f"  index@HEAD: {line}")
     except subprocess.TimeoutExpired:
-        errors.append("scripts/ops/generate_script_index.py --check-committed timed out (60s)")
+        errors.append("ops/ops/generate_script_index.py --check-committed timed out (60s)")
     return errors
 
 
