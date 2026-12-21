@@ -1,6 +1,6 @@
 """Memory sidecar deploy-plane artifact contracts (#1441).
 
-বাংলা: infrastructure/mcp-control-plane-এর স্থানীয় আর্টিফ্যাক্ট
+বাংলা: infra/mcp-control-plane-এর স্থানীয় আর্টিফ্যাক্ট
 (``mcp_config.local.json``, ``render.yaml``) deploy-plane ফাইল — গিট-ট্রিতে
 সবসময় নেই। এই suite-টি ``core/tests/conftest.py``-এর collection-gate দ্বারা
 গেট করা: আর্টিফ্যাক্ট থাকলে স্বাভাবিকভাবেই collect+run হয়, না থাকলে collect-ই
@@ -8,7 +8,7 @@
 
 The documented launch path for ``backend/memory/mcp_server.py`` broke twice:
 
-* ``infrastructure/mcp-control-plane/mcp_config.local.json`` pointed at
+* ``infra/mcp-control-plane/mcp_config.local.json`` pointed at
   ``uv run --directory backend``, but the backend ``pyproject.toml`` declares
   dependencies only in the Poetry ``[tool.poetry.dependencies]`` table
   (``package-mode = false``). uv reads the PEP 621 ``[project]`` table —

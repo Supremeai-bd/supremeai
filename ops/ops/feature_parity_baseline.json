@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "description": "Known/accepted feature-parity debt (Feature Parity Sentinel baseline). Nightly CI fails only on findings NOT in this list. Refresh intentionally via: python scripts/feature_parity_sentinel.py --update-baseline",
+  "description": "Known/accepted feature-parity debt (Feature Parity Sentinel baseline). Nightly CI fails only on findings NOT in this list. Refresh intentionally via: python ops/feature_parity_sentinel.py --update-baseline",
   "finding_count": 785,
   "finding_keys": [
     "dead-nav-link|/activity",

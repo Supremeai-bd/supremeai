@@ -28,7 +28,7 @@ SupremeAI follows a microservices-in-monorepo pattern:
 - `browser/` — Standalone scraper and cookie relay entrypoint with optional Playwright-based browsing routes.
 - `skills/` — Plugin manifest schema, progressive loader, and registry abstractions for skills and extensions.
 - `api-schemas/` — Stable external contracts such as the Gateway OpenAPI surface.
-- `infrastructure/`, `vscode/`, `studio/`, etc. — Clients, edge workers, and control planes.
+- `infra/`, `vscode/`, `studio/`, etc. — Clients, edge workers, and control planes.
 
 ```mermaid
 graph TB

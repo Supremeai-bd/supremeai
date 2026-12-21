@@ -14,7 +14,7 @@ from pathlib import Path
 
 try:
     import _repo_bootstrap  # noqa: F401  — repo-root import path SSOT (direct-run lane)
-except ModuleNotFoundError:  # package-import lane: scripts/ci এখনো sys.path-এ নেই
+except ModuleNotFoundError:  # package-import lane: ops/ci এখনো sys.path-এ নেই
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import _repo_bootstrap  # noqa: F401
 
@@ -45,7 +45,7 @@ from ops.ci.detect_new_duplicates import (  # noqa: E402
 DEFAULT_IGNORES = XR_DEFAULT_IGNORES
 
 _DEPRECATION = (
-    "[cross-repo-clones] DEPRECATED: engine merged into scripts/ci/detect_new_duplicates.py "
+    "[cross-repo-clones] DEPRECATED: engine merged into ops/ci/detect_new_duplicates.py "
     "--scope cross-repo (Issue #1090); this shim delegates and will be deleted by the landing lane."
 )
 

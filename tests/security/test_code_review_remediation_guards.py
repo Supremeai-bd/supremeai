@@ -163,10 +163,10 @@ def test_phase0_canonical_service_registry_and_ssot_alignment() -> None:
     # 3. Verify core/config/service_topology.yaml watches active monorepo directories (core/**, studio/**, gateway/**)
     topo = yaml.safe_load((REPO_ROOT / "apps" / "core" / "config" / "service_topology.yaml").read_text(encoding="utf-8"))
     topo_services = topo.get("services") or {}
-    assert "core/**" in topo_services["core"]["watch_paths"]
-    assert "core/**" in topo_services["worker"]["watch_paths"]
+    assert "apps/core/**" in topo_services["core"]["watch_paths"]
+    assert "apps/core/**" in topo_services["worker"]["watch_paths"]
     assert "studio/**" in topo_services["frontend"]["watch_paths"]
-    assert "gateway/**" in topo_services["api"]["watch_paths"]
+    assert "apps/gateway/**" in topo_services["api"]["watch_paths"]
 
     # 4. Verify MCP env.ts prefers canonical RENDER_*_SERVICE_ID over legacy *_SVC_ID (if present in checkout)
     mcp_env_path = REPO_ROOT / "infrastructure" / "mcp-control-plane" / "src" / "lib" / "env.ts"
@@ -202,7 +202,7 @@ def test_phase3_dockerfile_hygiene_and_post_merge_release_attestation_wiring() -
     # 2. gateway/Dockerfile (and nested if present) must not contain '|| pip install' gate-defeat
     gw_docker = (REPO_ROOT / "apps" / "gateway" / "Dockerfile").read_text(encoding="utf-8")
     assert "|| pip install" not in gw_docker
-    assert "COPY gateway/requirements.lock /app/requirements.lock" in gw_docker
+    assert "COPY apps/gateway/requirements.lock /app/requirements.lock" in gw_docker
 
     gw_nested = REPO_ROOT / "gateway" / "apps" / "gateway" / "Dockerfile"
     if gw_nested.exists():

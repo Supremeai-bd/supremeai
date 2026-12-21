@@ -1,5 +1,5 @@
 <!-- GENERATED POINTER — DO NOT EDIT BY HAND -->
-<!-- Source of truth: .github/constitution/rules.yml · Generator: scripts/ci/generate_agents_md.py -->
+<!-- Source of truth: .github/constitution/rules.yml · Generator: ops/ci/generate_agents_md.py -->
 
 # SupremeAI `vscode/` — Canonical Constitution Pointer
 

@@ -15,16 +15,16 @@ echo "=================================================================="
 # 1. Database Migration & RLS Contract Guards
 echo ""
 echo "[1/6] Running Database Migration & RLS Contracts..."
-if [ -f scripts/ci/migration_contract.py ]; then
-  python scripts/ci/migration_contract.py --check --disposable-db
+if [ -f ops/ci/migration_contract.py ]; then
+  python ops/ci/migration_contract.py --check --disposable-db
 elif [ -f ../scripts/ci/migration_contract.py ]; then
   python ../scripts/ci/migration_contract.py --check --disposable-db
 else
   echo "[WARN] migration_contract.py not found, skipping."
 fi
 
-if [ -f scripts/ci/schema_contract.py ]; then
-  python scripts/ci/schema_contract.py --check --rls
+if [ -f ops/ci/schema_contract.py ]; then
+  python ops/ci/schema_contract.py --check --rls
 elif [ -f ../scripts/ci/schema_contract.py ]; then
   python ../scripts/ci/schema_contract.py --check --rls
 else

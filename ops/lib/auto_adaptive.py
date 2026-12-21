@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""AUTO-ADAPTIVE SCRIPT LIB (v1): dynamic-behaviour helpers for scripts/.
+"""AUTO-ADAPTIVE SCRIPT LIB (v1): dynamic-behaviour helpers for ops/.
 
 বাংলা মন্তব্য (user problem): অনেক স্ক্রিপ্টে হার্ডকোড তালিকা (ফাইল ইনভেন্টরি,
 satellite roster, টেবিলের নাম, baseline allowlist) থাকে — কোডবেস বদলালে সেগুলো
-নিঃশব্দে পচে যায় (silent rot) এবং প্রতিবার হাতে আপডেট করতে হয়। scripts/lib/
+নিঃশব্দে পচে যায় (silent rot) এবং প্রতিবার হাতে আপডেট করতে হয়। ops/lib/
 auto_discovery.py যা "খুঁজে বের করে" (discovery), এই লিব তার ওপরে বসে
 "স্বয়ংক্রিয় অভিযোজন" (adaptation) দেয় — তালিকা ম্যানুয়েলি রাখার বদলে
 git-history, live DB, env বা registry SSOT থেকে derive করে।
@@ -14,11 +14,11 @@ DESIGN RULES (auto_discovery.py-এর চুক্তির ধারাবা�
     3. fail-loud ডিফল্ট (require() চুক্তি): খালি ফলাফল নিঃশব্দে green হতে দেওয়া হয় না।
     4. সব কমান্ড static list-argv subprocess (shell=False), timeout সহ।
 
-USAGE (যেকোনো scripts/ ফাইল থেকে):
+USAGE (যেকোনো ops/ ফাইল থেকে):
 
     import sys
     from pathlib import Path
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # ops/
     from lib.auto_adaptive import (
         grandfathered_by_history, env_bool, env_list, load_json_registry,
         atomic_write_json, reference_count, pg_vector_columns, script_inventory,
@@ -36,9 +36,9 @@ import time
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
-# বাংলা মন্তব্য: সরাসরি চালালে (self-test) scripts/ path-এ নেই — bootstrap; package import-এ নীরব।
+# বাংলা মন্তব্য: সরাসরি চালালে (self-test) ops/ path-এ নেই — bootstrap; package import-এ নীরব।
 if __package__ in (None, ""):
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # ops/
 
 from lib.adaptive_settings import env_bool, env_int, env_list, env_str
 from lib.auto_discovery import DiscoveryError, get_layout, require
@@ -207,7 +207,7 @@ def reference_count(rel_path: str, repo_root: Optional[Path] = None) -> int:
     """একটি পাথের নাম রিপোর আর কোথায় কোথায় উল্লিখিত (git grep, tracked মাত্র)।
 
     বাংলা মন্তব্য: "dead script" প্রমাণের স্ট্যান্ডার্ড যন্ত্র — নিজের ফাইল,
-    generated index (scripts/ops/_INDEX.md) ও generated docs বাদ দিয়ে গণনা;
+    generated index (ops/ops/_INDEX.md) ও generated docs বাদ দিয়ে গণনা;
     0 = কোনো wiring নেই। ডিলিটের আগে এটি চালানো বাধ্যতামূলক (verify-first)।
     """
     root = (repo_root or get_layout().root).resolve()
@@ -263,7 +263,7 @@ def pg_vector_columns(cursor: object) -> List[Dict[str, str]]:
 
 
 # --------------------------------------------------------------------------- #
-# Script inventory — scripts/ গাছের জীবন্ত তালিকা
+# Script inventory — ops/ গাছের জীবন্ত তালিকা
 # --------------------------------------------------------------------------- #
 
 def script_inventory(subdir: str = "scripts", tracked_only: bool = True) -> List[Path]:
@@ -282,7 +282,7 @@ def script_inventory(subdir: str = "scripts", tracked_only: bool = True) -> List
     return discover_py_files(base=base, env="", tracked_only=tracked_only)
 
 
-if __name__ == "__main__":  # self-test:  python scripts/lib/auto_adaptive.py
+if __name__ == "__main__":  # self-test:  python ops/lib/auto_adaptive.py
     lay = get_layout()
     print(f"repo        : {lay.root}")
     print(f"scripts     : {len(script_inventory())} tracked .py")

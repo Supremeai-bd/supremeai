@@ -35,7 +35,7 @@ class CodeFlowResponse(BaseModel):
 async def analyze(req: CodeFlowRequest) -> CodeFlowResponse:
     """বাংলা মন্তব্য (2026-11-24 audit): আগে এই endpoint হার্ডকোডেড ডামি রেসপন্স
     (single node + 'stdlib' edge) দিত — বাস্তব কোনো গ্রাফ বিশ্লেষণ ছাড়াই।
-    এখন Graphify AST ইঞ্জিন (scripts/ci/sync_graph_to_memory.py) থেকে সত্যিকারের
+    এখন Graphify AST ইঞ্জিন (ops/ci/sync_graph_to_memory.py) থেকে সত্যিকারের
     1-hop dependents/dependencies রেসপন্স হিসেবে দেয়; ইঞ্জিন ব্যর্থ হলে সৎভাবে
     খালি গ্রাফ দেয়, ভান নয়।"""
     try:

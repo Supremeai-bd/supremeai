@@ -7,7 +7,7 @@ lock; it never asks whether the CALLING agent already holds a live claim
 on another open issue, so one agent can hoard the whole board. This
 module is the executable, network-free reference for the guard specified
 in docs/S06_CLAIM_QUOTA_SPEC.md. The production implementation
-(TypeScript, infrastructure/mcp-control-plane bridge.tools.ts) must
+(TypeScript, infra/mcp-control-plane bridge.tools.ts) must
 satisfy the same decision matrix and the exact rejection envelope.
 
 Claim identity reuses the S0.1 atomic-claim ledger (single line, the

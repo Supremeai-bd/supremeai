@@ -15,9 +15,9 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "public-mirror/packages/contracts"
-VENDOR = ROOT / "core/security/contract_data"
+VENDOR = ROOT / "apps/core/security/contract_data"
 SPEC = importlib.util.spec_from_file_location(
-    "contract_loader_standalone", ROOT / "core/security/contract_loader.py"
+    "contract_loader_standalone", ROOT / "apps/core/security/contract_loader.py"
 )
 loader = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(loader)
@@ -60,12 +60,12 @@ def test_unknown_contract_and_missing_vendored_copy_fail_closed(tmp_path, monkey
 
 
 def test_core_and_gateway_images_include_contract_data():
-    core_docker = (ROOT / "core/Dockerfile").read_text(encoding="utf-8")
-    gateway_docker = (ROOT / "gateway/Dockerfile").read_text(encoding="utf-8")
+    core_docker = (ROOT / "apps/core/Dockerfile").read_text(encoding="utf-8")
+    gateway_docker = (ROOT / "apps/gateway/Dockerfile").read_text(encoding="utf-8")
     assert "COPY --chown=supremeai:supremeai . ." in core_docker
-    assert "COPY --chown=supremeai:supremeai core/ core/" in gateway_docker
-    assert (ROOT / "core/security/contract_data/network-policy.json").is_file()
-    assert (ROOT / "core/security/contract_data/pii-policy.json").is_file()
+    assert "COPY --chown=supremeai:supremeai apps/core/ apps/core/" in gateway_docker
+    assert (ROOT / "apps/core/security/contract_data/network-policy.json").is_file()
+    assert (ROOT / "apps/core/security/contract_data/pii-policy.json").is_file()
 
 
 def test_real_python_consumers_work_in_standalone_layout(tmp_path, monkeypatch):

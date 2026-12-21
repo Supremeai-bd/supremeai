@@ -274,7 +274,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             for node in flaky_confirmed:
                 print(f"   {node}")
-            print("   scripts/ci/flaky_quarantine.json-এ যোগ করে ঋণ থেকে আলাদা রাখুন।")
+            print("   ops/ci/flaky_quarantine.json-এ যোগ করে ঋণ থেকে আলাদা রাখুন।")
     if args.write_flaky_report:
         Path(args.write_flaky_report).write_text(
             json.dumps(

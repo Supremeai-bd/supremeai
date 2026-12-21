@@ -1,0 +1,155 @@
+// F2 experience writer (#2527, #2514 F2) — `tiny_brain.experience` contract:
+// registration, disabled-by-default, ExperienceRecordRequest-shaped payload,
+// BOTH auth headers (route token + experience-writer token), honest defaults
+// (consent_to_learn=false, verified=false → no verified_by key), and the
+// fail-open brain_unreachable path. Fully offline: fetch is mocked per call.
+import assert from "node:assert/strict";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { registerTinyBrainTools } from "./src/tools/tiny_brain.tools.js";
+
+const priorUrl = process.env.TINY_BRAIN_URL;
+const priorToken = process.env.BRAIN_AUTH_TOKEN;
+const priorWriter = process.env.BRAIN_EXPERIENCE_WRITE_TOKEN;
+const priorFetch = globalThis.fetch;
+
+type ToolResult = { isError?: boolean; content: Array<{ type: string; text: string }> };
+
+async function callExperience(
+  client: Client,
+  args: Record<string, unknown>,
+): Promise<ToolResult> {
+  try {
+    return (await client.callTool({
+      name: "tiny_brain.experience",
+      arguments: args,
+    })) as ToolResult;
+  } catch (error) {
+    // zod validation failures may surface as a protocol error instead of a
+    // result; either shape counts as a rejection for the caller.
+    return { isError: true, content: [{ type: "text", text: String(error) }] };
+  }
+}
+
+async function main(): Promise<void> {
+  const server = new McpServer({ name: "tiny-brain-experience-test", version: "1.0.0" });
+  registerTinyBrainTools(server);
+  const client = new Client({ name: "tiny-brain-experience-test-client", version: "1.0.0" });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
+  try {
+    // ── 1. Registered + DISABLED by default (no TINY_BRAIN_URL) ──
+    delete process.env.TINY_BRAIN_URL;
+    delete process.env.BRAIN_AUTH_TOKEN;
+    delete process.env.BRAIN_EXPERIENCE_WRITE_TOKEN;
+    await server.connect(serverTransport);
+    await client.connect(clientTransport);
+
+    const listed = await client.listTools();
+    assert.ok(
+      listed.tools.some((tool) => tool.name === "tiny_brain.experience"),
+      "tiny_brain.experience must be registered",
+    );
+
+    const disabled = await callExperience(client, {
+      goal: "ship the release",
+      strategy_key: "chat:turn",
+      outcome: "success",
+    });
+    assert.notEqual(disabled.isError, true, "disabled path is not an error");
+    const disabledBody = JSON.parse(disabled.content[0].text) as Record<string, unknown>;
+    assert.equal(disabledBody.disabled, true, "no URL → DISABLED_TINY_BRAIN");
+    assert.equal(disabledBody.reason?.includes("TINY_BRAIN_URL"), true);
+
+    // ── 2. Blank goal rejected by the schema (brain rule: non-blank goal) ──
+    const blankGoal = await callExperience(client, {
+      goal: "",
+      strategy_key: "chat:turn",
+      outcome: "success",
+    });
+    assert.equal(blankGoal.isError, true, "blank goal must be rejected");
+
+    // ── 3. Enabled: payload shape + both headers + honest defaults ──
+    process.env.TINY_BRAIN_URL = "https://brain.example.test";
+    process.env.BRAIN_AUTH_TOKEN = "route-token-value";
+    process.env.BRAIN_EXPERIENCE_WRITE_TOKEN = "writer-token-value";
+    let capturedUrl = "";
+    let capturedInit: RequestInit | undefined;
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+      capturedUrl = String(input);
+      capturedInit = init;
+      return new Response(JSON.stringify({ ok: true, id: "exp-1" }), { status: 200 });
+    }) as typeof fetch;
+
+    const recorded = await callExperience(client, {
+      goal: "deploy the marketing site",
+      strategy_key: "chat:turn",
+      strategy_steps: ["plan", "apply"],
+      outcome: "success",
+    });
+    assert.notEqual(recorded.isError, true, "200 → success result");
+    assert.ok(capturedUrl.endsWith("/v1/brain/experience"), "posts to the experience endpoint");
+    const headers = (capturedInit?.headers ?? {}) as Record<string, string>;
+    assert.equal(headers["Content-Type"], "application/json");
+    assert.equal(headers["x-brain-token"], "route-token-value", "verify_brain_token header");
+    assert.equal(
+      headers["x-brain-experience-write-token"],
+      "writer-token-value",
+      "verify_experience_writer header",
+    );
+    const body = JSON.parse(String(capturedInit?.body)) as Record<string, unknown>;
+    assert.equal(body.goal, "deploy the marketing site");
+    assert.deepEqual(body.strategy, { key: "chat:turn", steps: ["plan", "apply"] });
+    assert.equal(body.outcome, "success");
+    assert.equal(body.consent_to_learn, false, "consent defaults to false (Brain 403s honestly)");
+    assert.equal(body.verified, false, "never auto-verified");
+    assert.equal(
+      Object.hasOwn(body, "verified_by"),
+      false,
+      "no verified_by without verified=true (no fabricated verifier)",
+    );
+
+    // ── 4. Explicit consent passes through (the only way Brain stores) ──
+    const consented = await callExperience(client, {
+      goal: "deploy the marketing site",
+      strategy_key: "chat:turn",
+      outcome: "partial",
+      consent_to_learn: true,
+    });
+    assert.notEqual(consented.isError, true);
+    const consentBody = JSON.parse(String(capturedInit?.body)) as Record<string, unknown>;
+    assert.equal(consentBody.consent_to_learn, true);
+    assert.equal(consentBody.outcome, "partial");
+
+    // ── 5. Network failure → fail-open brain_unreachable (never throws) ──
+    globalThis.fetch = (async () => {
+      throw new TypeError("network disabled in hermetic test run");
+    }) as typeof fetch;
+    const unreachable = await callExperience(client, {
+      goal: "deploy the marketing site",
+      strategy_key: "chat:turn",
+      outcome: "success",
+    });
+    assert.equal(unreachable.isError, true, "fetch throw → isError result");
+    const unreachableBody = JSON.parse(unreachable.content[0].text) as Record<string, unknown>;
+    assert.equal(unreachableBody.reason, "brain_unreachable");
+
+    console.log("test_tiny_brain_experience: all assertions passed");
+  } finally {
+    globalThis.fetch = priorFetch;
+    if (priorUrl === undefined) delete process.env.TINY_BRAIN_URL;
+    else process.env.TINY_BRAIN_URL = priorUrl;
+    if (priorToken === undefined) delete process.env.BRAIN_AUTH_TOKEN;
+    else process.env.BRAIN_AUTH_TOKEN = priorToken;
+    if (priorWriter === undefined) delete process.env.BRAIN_EXPERIENCE_WRITE_TOKEN;
+    else process.env.BRAIN_EXPERIENCE_WRITE_TOKEN = priorWriter;
+    await client.close();
+    await server.close();
+  }
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

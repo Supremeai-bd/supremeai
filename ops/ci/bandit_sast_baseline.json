@@ -552,102 +552,102 @@
   "gateway/service/user_memory_engine.py": {
    "B310": 1
   },
-  "infrastructure/hf-tiny-brain-space/app.py": {
+  "infra/hf-tiny-brain-space/app.py": {
    "B104": 1
   },
-  "infrastructure/mcp-control-plane/sidecars/memory/mcp_server.py": {
+  "infra/mcp-control-plane/sidecars/memory/mcp_server.py": {
    "B310": 3
   },
-  "infrastructure/mcp-control-plane/sidecars/release_stale_holds.py": {
+  "infra/mcp-control-plane/sidecars/release_stale_holds.py": {
    "B310": 1
   },
-  "scripts/agents/acquire_role_slot.py": {
+  "ops/agents/acquire_role_slot.py": {
    "B603": 2,
    "B607": 6
   },
-  "scripts/agents/agent_identity.py": {
+  "ops/agents/agent_identity.py": {
    "B607": 9
   },
-  "scripts/agents/create_issue.py": {
+  "ops/agents/create_issue.py": {
    "B603": 1,
    "B607": 7
   },
-  "scripts/audit/system_deep_scan.py": {
+  "ops/audit/system_deep_scan.py": {
    "B607": 1
   },
-  "scripts/audit/system_defect_scan.py": {
+  "ops/audit/system_defect_scan.py": {
    "B607": 1
   },
-  "scripts/ci/ai_pr_evaluator.py": {
+  "ops/ci/ai_pr_evaluator.py": {
    "B607": 1
   },
-  "scripts/ci/bandit_sast_guard.py": {
+  "ops/ci/bandit_sast_guard.py": {
    "B607": 1
   },
-  "scripts/ci/bisect_lesson_feed.py": {
+  "ops/ci/bisect_lesson_feed.py": {
    "B101": 7
   },
-  "scripts/ci/boundary_sanitization_guard.py": {
+  "ops/ci/boundary_sanitization_guard.py": {
    "B607": 3
   },
-  "scripts/ci/check_commit_sizing.py": {
+  "ops/ci/check_commit_sizing.py": {
    "B607": 2
   },
-  "scripts/ci/check_free_tier_limits.py": {
+  "ops/ci/check_free_tier_limits.py": {
    "B607": 1
   },
-  "scripts/ci/cleanup_stale_branches.py": {
+  "ops/ci/cleanup_stale_branches.py": {
    "B603": 2,
    "B607": 2
   },
-  "scripts/ci/constitution_pointer_guard.py": {
+  "ops/ci/constitution_pointer_guard.py": {
    "B607": 1
   },
-  "scripts/ci/deploy_doctor.py": {
+  "ops/ci/deploy_doctor.py": {
    "B607": 1
   },
-  "scripts/ci/docs_garbage_tree_sweep.py": {
+  "ops/ci/docs_garbage_tree_sweep.py": {
    "B607": 1
   },
-  "scripts/ci/federation_anchors.py": {
+  "ops/ci/federation_anchors.py": {
    "B607": 1
   },
-  "scripts/ci/federation_satellite_sync.py": {
+  "ops/ci/federation_satellite_sync.py": {
    "B603": 9,
    "B607": 21
   },
-  "scripts/ci/mark_branch_state.py": {
+  "ops/ci/mark_branch_state.py": {
    "B607": 2
   },
-  "scripts/ci/merge_gate.py": {
+  "ops/ci/merge_gate.py": {
    "B607": 1
   },
-  "scripts/ci/openapi_breaking_guard.py": {
+  "ops/ci/openapi_breaking_guard.py": {
    "B607": 2
   },
-  "scripts/ci/pipeline_failure_register.py": {
+  "ops/ci/pipeline_failure_register.py": {
    "B607": 1
   },
-  "scripts/ci/purge_stale_workflow_runs.py": {
+  "ops/ci/purge_stale_workflow_runs.py": {
    "B603": 1
   },
-  "scripts/ci/sprawl_guard.py": {
+  "ops/ci/sprawl_guard.py": {
    "B607": 4
   },
-  "scripts/db/auto_migrate.py": {
+  "ops/db/auto_migrate.py": {
    "B607": 1
   },
-  "scripts/git/push_as_agent.py": {
+  "ops/git/push_as_agent.py": {
    "B607": 2
   },
-  "scripts/ops/master_health_check.py": {
+  "ops/ops/master_health_check.py": {
    "B607": 1
   },
   "skills/installer.py": {
    "B404": 1,
    "B603": 1
   },
-  "tooling/evals/golden/run_eval.py": {
+  "ops/tooling/evals/golden/run_eval.py": {
    "B105": 1,
    "B310": 2
   }
@@ -710,7 +710,7 @@
      "B105": 1,
      "B310": 2
     },
-    "to": "tooling/evals/golden/run_eval.py"
+    "to": "ops/tooling/evals/golden/run_eval.py"
    }
   ],
   "tool": "bandit",

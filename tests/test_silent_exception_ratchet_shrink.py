@@ -17,8 +17,8 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-RATCHET = REPO_ROOT / "scripts/ci/silent_exception_ratchet.py"
-BASELINE = REPO_ROOT / "scripts/ci/silent_exception_ratchet_baseline.json"
+RATCHET = REPO_ROOT / "ops/ci/silent_exception_ratchet.py"
+BASELINE = REPO_ROOT / "ops/ci/silent_exception_ratchet_baseline.json"
 GATEWAY_EXAMPLE = REPO_ROOT / "examples/gateway_client.py"
 
 
@@ -52,7 +52,7 @@ def test_gateway_example_has_zero_silent_sites():
 
 
 def test_ratchet_and_guard_checks_pass():
-    for script in (RATCHET, REPO_ROOT / "scripts/ci/silent_failure_guard.py"):
+    for script in (RATCHET, REPO_ROOT / "ops/ci/silent_failure_guard.py"):
         r = subprocess.run(
             [sys.executable, str(script), "--check"],
             cwd=REPO_ROOT, capture_output=True, text=True, timeout=180, check=False,

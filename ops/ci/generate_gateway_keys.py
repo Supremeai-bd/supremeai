@@ -22,12 +22,12 @@ secret VALUES are printed once, to stdout, for you to paste into the secret
 manager — they are never written into the repository.
 
 Usage:
-    python scripts/ci/generate_gateway_keys.py --count 6
-    python scripts/ci/generate_gateway_keys.py --count 6 --scopes chat,models \
+    python ops/ci/generate_gateway_keys.py --count 6
+    python ops/ci/generate_gateway_keys.py --count 6 --scopes chat,models \
         --max-requests 120 --write-policy        # patch routing_policy.json (no secrets)
-    python scripts/ci/generate_gateway_keys.py --count 6 \
+    python ops/ci/generate_gateway_keys.py --count 6 \
         --secrets-out ~/gateway-keys.env         # 0600 file to import, never stdout
-    python scripts/ci/generate_gateway_keys.py --write-policy --dry-run
+    python ops/ci/generate_gateway_keys.py --write-policy --dry-run
 
 The key id is random and looks like `supremeai-key-<32 url-safe chars>`; it is
 the credential itself (the gateway compares it by exact match, and the limiter

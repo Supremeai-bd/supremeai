@@ -60,7 +60,7 @@ def test_hook_has_new_sections_and_freshness_is_warning_only() -> None:
     assert "pr_branch_freshness.py" in hook
     assert "SUPREMEAI_AUTOREBASE" not in hook
     assert "git rebase" not in hook
-    shared_hook = Path("scripts/pre_push_shared.sh").read_text(encoding="utf-8")
+    shared_hook = Path("ops/pre_push_shared.sh").read_text(encoding="utf-8")
     assert "pr_branch_freshness.py" in shared_hook
     assert "git rev-list --count HEAD..origin/main" not in shared_hook
     assert "git rebase" not in shared_hook

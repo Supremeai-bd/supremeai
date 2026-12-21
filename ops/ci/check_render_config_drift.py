@@ -24,8 +24,8 @@ Behavior contract (#1045):
        visible always gets a full comparison.
 
 Usage:
-    python scripts/ci/check_render_config_drift.py            # CI/roster mode
-    python scripts/ci/check_render_config_drift.py --self-test # hermetic (offline)
+    python ops/ci/check_render_config_drift.py            # CI/roster mode
+    python ops/ci/check_render_config_drift.py --self-test # hermetic (offline)
 
 Exit codes: 0 = pass / honest skip · 1 = drift · 2 = usage error.
 """

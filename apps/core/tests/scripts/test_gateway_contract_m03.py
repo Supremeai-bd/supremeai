@@ -1,7 +1,7 @@
 """M03 P0/P1 tests — InferenceContext contract + gateway bypass ratchet.
 
 বাংলা: চুক্তি (context.py), স্ট্রাকচার্ড এরর (errors.py) এবং zero-bypass
-ratchet (scripts/ci/check_gateway_bypass.py) — তিনটিরই CI-টেনাবল প্রমাণ।
+ratchet (ops/ci/check_gateway_bypass.py) — তিনটিরই CI-টেনাবল প্রমাণ।
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from core.llm.llm_gateway.errors import (
     ProviderUnavailableError,
 )
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[4]
 
 
 def _load(name: str, path: Path):
@@ -32,7 +32,7 @@ def _load(name: str, path: Path):
 
 
 bypass_gate = _load(
-    "check_gateway_bypass", REPO_ROOT / "scripts" / "ci" / "check_gateway_bypass.py"
+    "check_gateway_bypass", REPO_ROOT / "ops" / "ci" / "check_gateway_bypass.py"
 )
 
 

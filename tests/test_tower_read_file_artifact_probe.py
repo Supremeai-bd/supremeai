@@ -1,6 +1,6 @@
 """U6 wiring: the tower read-file artifact classifier under standing pytest.
 
-scripts/ci/tower_read_file_artifact_probe.py (#3467) ships an 8-case
+ops/ci/tower_read_file_artifact_probe.py (#3467) ships an 8-case
 ``--self-test`` but no standing suite invoked it — a classifier regression
 would not trip any CI. This module wires the hermetic half of the probe
 (classifier, suspect-stripper model, mojibake undo, blob-sha helper) into

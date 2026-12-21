@@ -4,7 +4,7 @@ Post-#4934 role: the canary corpus (browser/runtime/injection_canaries.py)
 and its screening seam (browser/runtime/content_screen.py) are OWNED by the
 sovereign satellite repo ``Supremeai-bd/supremeai-browser`` and are pruned
 from the open monorepo. This file remains in the open repo ONLY as the
-registered open-side sentinel mirror (scripts/ci/satellite_sentinels.json) —
+registered open-side sentinel mirror (ops/ci/satellite_sentinels.json) —
 so its open-side duty is the sentinel contract itself, not corpus screening:
 
   1. the open<->satellite mirror entry for this very file stays registered;

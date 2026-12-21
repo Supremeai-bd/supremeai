@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://supremeai.ai/schemas/permissions.schema.json",
   "title": "SupremeAI Federation RBAC, Zero-Trust MFA and Memorable Key Contracts",
-  "description": "Layer-1 permission contracts for the SupremeAI Federation. Models the 4-tier RBAC hierarchy (Viewer, Agent, Admin, Super Admin), least-privilege agent boundaries via AgentSubRole, the zero-trust Super Admin MFA barrier (live TOTP challenge), the human-memorable root credential format paired with that challenge, standardized append-only permission audit logging, and fail-closed defaults on unknown actions or unverified MFA. Reconciliation note: the MCP Tower ships a 6-tier OPERATIONAL ladder (viewer, restricted_viewer, repo_viewer, agent, admin, supremeadmin — SSOT infrastructure/mcp-control-plane/src/policy/auth.context.ts from #110); each contract tier below declares maps_to_operational_roles so this Layer-1 contract and the runtime ladder cannot drift. See issue #28.",
+  "description": "Layer-1 permission contracts for the SupremeAI Federation. Models the 4-tier RBAC hierarchy (Viewer, Agent, Admin, Super Admin), least-privilege agent boundaries via AgentSubRole, the zero-trust Super Admin MFA barrier (live TOTP challenge), the human-memorable root credential format paired with that challenge, standardized append-only permission audit logging, and fail-closed defaults on unknown actions or unverified MFA. Reconciliation note: the MCP Tower ships a 6-tier OPERATIONAL ladder (viewer, restricted_viewer, repo_viewer, agent, admin, supremeadmin — SSOT infra/mcp-control-plane/src/policy/auth.context.ts from #110); each contract tier below declares maps_to_operational_roles so this Layer-1 contract and the runtime ladder cannot drift. See issue #28.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -162,7 +162,7 @@
       "properties": {
         "sub_role": {
           "enum": ["coder", "auditor", "ci-fixer", "security-breaker", "browser-qa", "planner", "watcher"],
-          "description": "Specialist roles from the dispatch registry (scripts/agents/continuous_agent_loop.py)."
+          "description": "Specialist roles from the dispatch registry (ops/agents/continuous_agent_loop.py)."
         },
         "description": {
           "type": "string",

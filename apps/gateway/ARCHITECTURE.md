@@ -74,7 +74,7 @@ create/revoke/rotate monolith-এই থাকবে। ব্যর্থতা
 P2 deploy-এ `FEDERATION_WIRING.md` §৭-এর ৩-জায়গা নিবন্ধন (infra রেপো)।
 
 P3 (সম্পন্ন): consumer-kit — `docs/CONSUMERS.md` (§15/§16 চুক্তি + deterministic-protections
-লৌহদণ্ড) + `scripts/clients/gateway_client.py` (zero-dep, typed errors, retry-নীতি)।
+লৌহদণ্ড) + `ops/clients/gateway_client.py` (zero-dep, typed errors, retry-নীতি)।
 
 P4 (সম্পন্ন): ① `strategy=cost` — fallback-chain খরচ-ক্রমে পুনঃসাজানো (config-driven,
 ordering-heuristic; metering সত্য provider-ই দেয়) ② provider-health circuit — ৩ টানা

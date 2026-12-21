@@ -1,6 +1,6 @@
 """Tests for the CI test-failure trend report builder (Gap 8).
 
-`scripts/ci/build_test_failure_trend.py` converts a pytest JUnit XML report
+`ops/ci/build_test_failure_trend.py` converts a pytest JUnit XML report
 into a machine-readable per-run failure trend report that CI archives as an
 evidence artifact. These tests cover parsing, report building, and the CLI
 exit-code contract — no network, no live CI required.
@@ -14,12 +14,12 @@ from pathlib import Path
 
 import pytest
 
-_ci_dir = Path(__file__).resolve().parents[3] / "scripts" / "ci"
+_ci_dir = Path(__file__).resolve().parents[4] / "ops" / "ci"
 sys.path.insert(0, str(_ci_dir))
 
 if not (_ci_dir / "build_test_failure_trend.py").is_file():
     pytest.skip(
-        "scripts/ci/build_test_failure_trend.py not found — un-skip once restored.",
+        "ops/ci/build_test_failure_trend.py not found — un-skip once restored.",
         allow_module_level=True,
     )
 

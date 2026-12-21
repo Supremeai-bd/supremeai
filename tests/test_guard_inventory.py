@@ -84,7 +84,7 @@ def test_register_entries_are_really_orphans_or_already_wired():
     stale = known & set(wired)
     assert not stale, (
         f"these guards are wired but still frozen as orphans: {sorted(stale)}. "
-        "Run `python scripts/ci/guard_inventory.py --baseline` to shrink the register."
+        "Run `python ops/ci/guard_inventory.py --baseline` to shrink the register."
     )
     unexpected = set(orphans) - known
     assert not unexpected, f"unregistered orphans: {sorted(unexpected)}"

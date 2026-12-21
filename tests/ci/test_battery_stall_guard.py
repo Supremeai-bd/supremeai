@@ -20,7 +20,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(ROOT / "ops" / "ci"))
 
 import pytest_progress_beacon as beacon
 import run_pytest_budgeted as budgeted
@@ -29,7 +29,7 @@ WORKFLOW = ROOT / ".github" / "workflows" / "ci-pr.yml"
 BATTERY_ARGS = ROOT / "config" / "ci" / "pr-battery.args"
 BATTERY_STEP = "Run Full Unit & Component Guard Battery"
 JOBS = ("tests",)
-RUNNER = ROOT / "scripts" / "ci" / "run_pytest_budgeted.py"
+RUNNER = ROOT / "ops" / "ci" / "run_pytest_budgeted.py"
 
 
 def _battery_run(job_name: str) -> str:

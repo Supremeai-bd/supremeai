@@ -34,7 +34,7 @@ Rules:
   belongs to the calling workflow; this script only resolves + reports provenance.
 
 Usage:
-    python3 scripts/ci/resolve_production_targets.py --env-file "$GITHUB_ENV"
+    python3 ops/ci/resolve_production_targets.py --env-file "$GITHUB_ENV"
 
 Env inputs (as passed by the workflows):
     EXPLICIT_URL / PRODUCTION_URL   API owner override (PRODUCTION_URL preferred)

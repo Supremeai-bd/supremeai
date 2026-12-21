@@ -19,10 +19,10 @@ SupremeAI 2.0 — Performance Benchmark Suite
   - Auto-regression detection
 
 ব্যবহার:
-  python scripts/testing/performance_benchmark.py --target api
-  python scripts/testing/performance_benchmark.py --target llm --providers gemini,deepseek,groq
-  python scripts/testing/performance_benchmark.py --target db --duration 300
-  python scripts/testing/performance_benchmark.py --load-test --users 100 --spawn-rate 10
+  python ops/testing/performance_benchmark.py --target api
+  python ops/testing/performance_benchmark.py --target llm --providers gemini,deepseek,groq
+  python ops/testing/performance_benchmark.py --target db --duration 300
+  python ops/testing/performance_benchmark.py --load-test --users 100 --spawn-rate 10
 
 লেখক: SupremeAI Architecture Team
 তারিখ: July 20, 2026

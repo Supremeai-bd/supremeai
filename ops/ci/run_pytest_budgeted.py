@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/ci/run_pytest_budgeted.py — pytest-কে job-ceiling-এর *ভেতরে* মেরে ফেলো (#2139)।
+"""ops/ci/run_pytest_budgeted.py — pytest-কে job-ceiling-এর *ভেতরে* মেরে ফেলো (#2139)।
 
 কেন (মাপা, CI run `48688624477` attempt 1 **ও** 2 — দুবারই):
     `render-heavy-gate-fallback`-এর `timeout-minutes: 15`, কিন্তু
@@ -26,7 +26,7 @@ signal আর `pytest`-এর exit code একে মিশিয়ে দে�
 রানার কিছুই করে না — শুধু pytest চালায় (লোকাল ডিবাগ সহজ থাকে)।
 
 ব্যবহার:
-    python scripts/ci/run_pytest_budgeted.py --budget-seconds 480 \
+    python ops/ci/run_pytest_budgeted.py --budget-seconds 480 \
         --status-json /tmp/pr-battery-status.json --coverage-json /tmp/pr-coverage.json \
         -- "@config/ci/pr-battery.args" -n auto --dist worksteal --cov=core ...
 

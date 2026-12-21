@@ -62,7 +62,7 @@ def test_post_merge_and_dispatch_are_explicitly_validation_only(tmp_path):
     assert result.returncode == 0
     assert len(calls) == 3
     assert all(call.endswith(' --dry-run') for call in calls)
-    assert calls[0] == 'scripts/ci/ingest_pr_knowledge.py --pr-num 917 --dry-run'
+    assert calls[0] == 'ops/ci/ingest_pr_knowledge.py --pr-num 917 --dry-run'
     assert 'nothing is stored, reviewed, or approved' in summary
     assert 'summary-md' not in workflow_step()
     assert 'SUPABASE_SERVICE_ROLE_KEY' not in _mirror_job_text()

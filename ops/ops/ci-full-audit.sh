@@ -183,8 +183,8 @@ check_dangerous_patterns() {
     -- '*.py' '*.ts' '*.tsx' '*.js' '*.jsx' \
     ':!examples/**' \
     ':!**/tests/**' \
-    ':!scripts/quality/regression_scanner.py' \
-    ':!scripts/ops/ci-full-audit.sh' \
+    ':!ops/quality/regression_scanner.py' \
+    ':!ops/ops/ci-full-audit.sh' \
     ':!.github/scripts/**' \
     >/tmp/dangerous-security-patterns.txt 2>/dev/null; then
     cat /tmp/dangerous-security-patterns.txt
@@ -285,7 +285,7 @@ run_check "Python service structure (core + gateway lock files)" check_backend_f
 if command_exists ruff; then
   # Same fatal-error selection as unified-pipeline (syntax errors / undefined names), repo-root ruff.toml.
   run_check "Python fatal-error lint (ruff E9,F63,F7,F82)" \
-    ruff check core/ gateway/ scripts/ci/ --select E9,F63,F7,F82 --exclude core/tests/
+    ruff check core/ gateway/ ops/ci/ --select E9,F63,F7,F82 --exclude core/tests/
 else
   warning "ruff is not installed; Python fatal-error lint skipped"
 fi
@@ -315,7 +315,7 @@ run_check "No SQLite fallback in production runtime" check_sqlite_fallback
 # ------------------------------------------------------------
 # 9-10. JavaScript surfaces
 # ------------------------------------------------------------
-# বাংলা: এই repo-তে root package.json / frontend/ নেই — JS প্যাকেজগুলো (vscode/, infrastructure/*, browser/*)
+# বাংলা: এই repo-তে root package.json / frontend/ নেই — JS প্যাকেজগুলো (vscode/, infra/*, browser/*)
 # নিজ নিজ workflow-তে বিল্ড/টেস্ট হয়। ভবিষ্যতে root pnpm workspace এলে চেকগুলো আপনিই চালু হবে।
 
 if [[ -f "${ROOT_DIR}/package.json" && -f "${ROOT_DIR}/pnpm-lock.yaml" ]]; then

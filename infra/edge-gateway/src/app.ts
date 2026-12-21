@@ -1,6 +1,6 @@
 import { createI18nRoutes } from './routes/i18n';
 /**
- * বাংলা মন্তব্য: SupremeAI প্রাইভেট এজ গেটওয়ে অ্যাপ (`infrastructure/edge-gateway/src/app.ts`)।
+ * বাংলা মন্তব্য: SupremeAI প্রাইভেট এজ গেটওয়ে অ্যাপ (`infra/edge-gateway/src/app.ts`)।
  * Batch 1–5 (Complete Private Edge Gateway): Health, Passkey, TOTP 2FA, Remote MCP Memory, Model Registry,
  * Infisical Vault, Admin Suite, Control Plane, MCP Tower, Pool Vault, Deep Research, ReAct Agent, User Team,
  * Credit Packages, Latency Probes, API Keys, Workspace Shell, Share, Feedback, Telemetry, এবং কোর ব্যাকএন্ডের

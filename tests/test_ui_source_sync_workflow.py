@@ -76,5 +76,5 @@ def test_checkout_does_not_persist_credentials_and_mutation_is_explicit():
     steps = job()["steps"]
     assert steps[0]["with"]["persist-credentials"] is False
     sync = next(step for step in steps if step.get("name") == "Sync and verify canonical English dictionary")
-    assert sync["run"].rstrip().endswith("node infrastructure/edge-gateway/scripts/sync-ui-source.mjs --write")
-    assert "scripts/runtime/infisical_bootstrap.py" in sync["run"]
+    assert sync["run"].rstrip().endswith("node infra/edge-gateway/scripts/sync-ui-source.mjs --write")
+    assert "ops/runtime/infisical_bootstrap.py" in sync["run"]

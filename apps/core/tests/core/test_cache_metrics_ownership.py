@@ -220,7 +220,7 @@ def test_tower_semantic_capacity_default_is_20():
     """#1487 checklist: Tower semantic-cache capacity historical maxEntries=20 —
     বর্তমান source অনুযায়ী DEFAULT_MAX_ENTRIES=20 (env SEMANTIC_CACHE_MAX_ENTRIES
     override; topK clamp 3–10)।"""
-    src = (REPO_ROOT / "infrastructure/mcp-control-plane/src/lib/semantic_cache.ts").read_text(encoding="utf-8")
+    src = (REPO_ROOT / "infra/mcp-control-plane/src/lib/semantic_cache.ts").read_text(encoding="utf-8")
     assert "const DEFAULT_MAX_ENTRIES = 20;" in src
     assert "SEMANTIC_CACHE_MAX_ENTRIES" in src
     assert "Math.max(3, Math.min(10, maxEntries()))" in src

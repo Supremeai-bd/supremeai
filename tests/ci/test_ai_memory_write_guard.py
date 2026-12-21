@@ -15,8 +15,8 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-# বাংলা মন্তব্য: pytest-রানেও standalone-bootstrap-এর একই SSOT — scripts/ci path-এ এনে _repo_bootstrap import।
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+# বাংলা মন্তব্য: pytest-রানেও standalone-bootstrap-এর একই SSOT — ops/ci path-এ এনে _repo_bootstrap import।
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
 import _repo_bootstrap  # noqa: F401 — import-সাইড-ইফেক্ট (repo root on sys.path)
 
@@ -37,9 +37,9 @@ from ops.ci.ai_memory_write_guard import (
 def test_sanctioned_writers_are_allowed():
     # বাংলা মন্তব্য: দুই SSOT লেখক + thin delegator — runtime allowlist এই তিনটিকে চেনে।
     for writer in (
-        "scripts/ci/verify_decision_records.py",
-        "scripts/ci/promote_decision_record.py",
-        "scripts/ci/ingest_pr_knowledge.py",
+        "ops/ci/verify_decision_records.py",
+        "ops/ci/promote_decision_record.py",
+        "ops/ci/ingest_pr_knowledge.py",
     ):
         assert_ai_memory_write_allowed(str(REPO_ROOT / writer))
 
@@ -140,7 +140,7 @@ def test_static_scan_planted_violation_detected():
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_root = Path(tmp)
-        scripts_dir = tmp_root / "scripts" / "ci"
+        scripts_dir = tmp_root / "ops" / "ci"
         scripts_dir.mkdir(parents=True)
         (scripts_dir / "verify_decision_records.py").write_text(
             f'ok = _rest_upsert(url, key, "{AI_MEMORY_TABLE}", row, on_conflict="id")\n', encoding="utf-8"
@@ -172,7 +172,7 @@ def test_selftest_entry_passes():
 
 
 def test_normalize_rel_path_posix():
-    assert normalize_rel_path(REPO_ROOT / "scripts" / "ci" / "supabase_rest.py") == "scripts/ci/supabase_rest.py"
+    assert normalize_rel_path(REPO_ROOT / "ops" / "ci" / "supabase_rest.py") == "ops/ci/supabase_rest.py"
     assert normalize_rel_path("/outside/file.py") == "outside/file.py" or normalize_rel_path(
         "/outside/file.py"
     ).endswith("outside/file.py")

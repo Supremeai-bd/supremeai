@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts/ci"))
+sys.path.insert(0, str(ROOT / "ops/ci"))
 
 import label_usage_audit as audit  # noqa: E402
 
@@ -44,19 +44,19 @@ def test_classification_distinguishes_written_from_merely_named():
 
 def test_write_vs_read_is_decided_by_context_not_by_presence():
     """বাংলা: একই নাম এক লাইনে লেখা, আরেক লাইনে কেবল পড়া — দুটো আলাদা মাপ।"""
-    files = [(Path("scripts/agents/x.py"), [
+    files = [(Path("ops/agents/x.py"), [
         'labels = ["handoff:coder", "status:unclaimed"]',
         'if "handoff:coder" in labels:',
         '# handoff:coder কেবল মন্তব্যে',
     ])]
     writes, reads = classify("handoff:coder", files)
-    assert writes == ["scripts/agents/x.py:1"]
-    assert reads == ["scripts/agents/x.py:2"]  # মন্তব্য আচরণ নয় — গণনায় নেই
+    assert writes == ["ops/agents/x.py:1"]
+    assert reads == ["ops/agents/x.py:2"]  # মন্তব্য আচরণ নয় — গণনায় নেই
 
 
 def test_a_missing_literal_is_not_declared_dead_when_its_family_exists():
     """বাংলা: `repo:supremeai-public` হয়তো f-string-এ (`f"repo:{repo}"`) — হুবহু নাম না পেলেও মৃত নয়।"""
-    files = [(Path("scripts/agents/self_healing_reporter.py"), [
+    files = [(Path("ops/agents/self_healing_reporter.py"), [
         'return ["bridge:queued", f"repo:{repo}", "area:ci"]',
     ])]
     writes, reads = classify("repo:supremeai-public", files)

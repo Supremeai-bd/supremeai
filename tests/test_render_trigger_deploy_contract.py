@@ -3,10 +3,10 @@
 
 The failure this pins (real, 2026-11-20)
 ----------------------------------------
-Commit e24921b92d36 refactored typing in scripts/lib/render_client.py and, in the
+Commit e24921b92d36 refactored typing in ops/lib/render_client.py and, in the
 same edit, dropped `commit_id` from `trigger_deploy`'s signature.
 
-`scripts/ci/render_trigger_deploy.py` calls it as
+`ops/ci/render_trigger_deploy.py` calls it as
 `client.trigger_deploy(svc_id, commit_id=commit_id)` under
 REQUIRE_EXPECTED_SHA=1. With the parameter gone, every call raised TypeError.
 The caller's `except (OSError, ValueError)` did not catch TypeError, so the
@@ -139,11 +139,11 @@ if __name__ == "__main__":
 # Deploy-id recovery (2026-11-21: the `mcp` deploy job failed rc 2 because the
 # trigger body carried no id — the deploy existed, we just never learned its id)
 # ---------------------------------------------------------------------------
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
 
 def _caller():
-    """Import the caller script (scripts/lib is already on sys.path)."""
+    """Import the caller script (ops/lib is already on sys.path)."""
     import importlib.util
 
     spec = importlib.util.spec_from_file_location("render_trigger_deploy_t", CALLER)

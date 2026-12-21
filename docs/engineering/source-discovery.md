@@ -35,7 +35,7 @@ publisher links, licensing, accuracy, currency and operating cost are not verifi
 * An explicit `consent: true` is required on each call. The query is sent to the
   named third party and may be retained by it; do not include personal data or
   secrets. HTTPX request-status log messages for this task are redacted; broader
-  infrastructure/proxy/provider logging is outside that guarantee. Chat messages,
+  infra/proxy/provider logging is outside that guarantee. Chat messages,
   result text and cited links can enter the existing owner-scoped conversation
   storage if a conversation ID is supplied. This feature does not grant long-term
   memory consent. Existing retention and deletion rules apply.

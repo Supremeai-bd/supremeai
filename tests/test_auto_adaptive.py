@@ -1,4 +1,4 @@
-"""Tests for scripts/lib/auto_adaptive.py — the auto-adaptive script helpers.
+"""Tests for ops/lib/auto_adaptive.py — the auto-adaptive script helpers.
 
 বাংলা মন্তব্য: এই লিব হার্ডকোড তালিকার বদলে git-history, live DB ও registry
 SSOT থেকে behavior derive করে; এর চুক্তিগুলো (grandfather-by-history,
@@ -52,43 +52,43 @@ def _commit_file(repo: Path, rel: str, content: str = "x\n") -> None:
 # --------------------------------------------------------------------------- #
 
 def test_git_first_add_epoch_returns_time_for_tracked_file(git_repo):
-    _commit_file(git_repo, "scripts/old_tool.py")
-    epoch = aa.git_first_add_epoch("scripts/old_tool.py", git_repo)
+    _commit_file(git_repo, "ops/old_tool.py")
+    epoch = aa.git_first_add_epoch("ops/old_tool.py", git_repo)
     assert epoch is not None and epoch > 0
 
 
 def test_git_first_add_epoch_none_for_untracked(git_repo):
-    (git_repo / "scripts" / "rogue.py").write_text("x\n", encoding="utf-8")
-    assert aa.git_first_add_epoch("scripts/rogue.py", git_repo) is None
+    (git_repo / "ops" / "rogue.py").write_text("x\n", encoding="utf-8")
+    assert aa.git_first_add_epoch("ops/rogue.py", git_repo) is None
 
 
 def test_grandfathered_by_history_older_than_anchor(git_repo):
     # বাংলা: legacy ফাইল আগে commit, anchor guard পরে — তখনই grandfather হবে।
-    _commit_file(git_repo, "scripts/legacy_tool.py")
-    _commit_file(git_repo, "scripts/anchor_guard.py")
+    _commit_file(git_repo, "ops/legacy_tool.py")
+    _commit_file(git_repo, "ops/anchor_guard.py")
     gf, warns = aa.grandfathered_by_history(
-        ["scripts/legacy_tool.py", "scripts/brand_new.py"],
-        anchor_rel_path="scripts/anchor_guard.py",
+        ["ops/legacy_tool.py", "ops/brand_new.py"],
+        anchor_rel_path="ops/anchor_guard.py",
         repo_root=git_repo,
         fallback=set(),
     )
-    assert "scripts/legacy_tool.py" in gf
-    assert "scripts/brand_new.py" not in gf
+    assert "ops/legacy_tool.py" in gf
+    assert "ops/brand_new.py" not in gf
     # বাংলা: অজানা ফাইলের জন্য সৎ warning থাকা বাধ্যতামূলক — নিঃশব্দ fail-open নয়।
     assert any("brand_new" in w for w in warns)
 
 
 def test_grandfathered_fallback_used_when_history_missing(git_repo):
     # anchor ও ফাইল দুটোই untracked → fallback-এ থাকলে grandfathered।
-    (git_repo / "scripts" / "known.py").write_text("x\n", encoding="utf-8")
-    (git_repo / "scripts" / "anchor.py").write_text("x\n", encoding="utf-8")
+    (git_repo / "ops" / "known.py").write_text("x\n", encoding="utf-8")
+    (git_repo / "ops" / "anchor.py").write_text("x\n", encoding="utf-8")
     gf, warns = aa.grandfathered_by_history(
-        ["scripts/known.py"],
-        anchor_rel_path="scripts/anchor.py",
+        ["ops/known.py"],
+        anchor_rel_path="ops/anchor.py",
         repo_root=git_repo,
-        fallback={"scripts/known.py"},
+        fallback={"ops/known.py"},
     )
-    assert gf == {"scripts/known.py"}
+    assert gf == {"ops/known.py"}
     assert warns, "fallback ব্যবহারের সময় লাউড warning জারি হতে হবে"
 
 
@@ -175,7 +175,7 @@ def test_atomic_write_json_overwrites_atomically(tmp_path):
 def test_reference_counts_self_and_generated_index_excluded():
     # বাংলা: এই টেস্ট ফাইলটি নিজেই sprawl_guard-কে reference করে; generated
     # index (_INDEX.md) ও নিজের ফাইল বাদ পড়া চুক্তি এখানেই যাচাই হয়।
-    count = aa.reference_count("scripts/ci/sprawl_guard.py")
+    count = aa.reference_count("ops/ci/sprawl_guard.py")
     assert count > 0, "wired guard-এর reference count > 0 হওয়া চাই"
 
 
@@ -183,7 +183,7 @@ def test_reference_count_unknown_path_is_zero_not_error():
     # বাংলা: uuid দিয়ে নাম — টেস্ট ফাইল নিজেই স্ট্রিং mention করলে গণনা self-poison হয়।
     import uuid
 
-    assert aa.reference_count(f"scripts/nonexistent_{uuid.uuid4().hex}.py") == 0
+    assert aa.reference_count(f"ops/nonexistent_{uuid.uuid4().hex}.py") == 0
 
 
 # --------------------------------------------------------------------------- #

@@ -18,7 +18,7 @@ if not os.getenv("ENV"):
 print(f">>> SUPREMEAI BOOTSTRAP STARTING (ENV={os.getenv('ENV')}) <<<", flush=True)
 
 # Infisical → process env, BEFORE settings/gateway read it. The gateway image
-# does this via scripts/runtime/infisical_bootstrap.py; the core image never
+# does this via ops/runtime/infisical_bootstrap.py; the core image never
 # did, so Infisical-held LLM provider keys never reached core (every chat call
 # failed `auth`, golden eval 0/100 on 2026-12-06). Non-fatal; counts only.
 # Loaded by file path: importing the `core.security` package would build

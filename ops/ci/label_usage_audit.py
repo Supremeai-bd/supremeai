@@ -18,9 +18,9 @@
   * **retired**   — SSOT-এ অবসর ঘোষিত (alias দিয়ে ক্যাননে যায়)
 
 Usage:
-    python3 scripts/ci/label_usage_audit.py              # মানুষের জন্য টেবিল
-    python3 scripts/ci/label_usage_audit.py --json r.json
-    python3 scripts/ci/label_usage_audit.py --unused     # কেবল অপসারণ-প্রার্থী (exit 1 যদি থাকে)
+    python3 ops/ci/label_usage_audit.py              # মানুষের জন্য টেবিল
+    python3 ops/ci/label_usage_audit.py --json r.json
+    python3 ops/ci/label_usage_audit.py --unused     # কেবল অপসারণ-প্রার্থী (exit 1 যদি থাকে)
 
 Exit codes: 0 = ok · 1 = --unused-এ প্রার্থী পাওয়া গেছে · 2 = SSOT/gh সমস্যা
 """

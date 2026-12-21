@@ -19,11 +19,11 @@
 লাইভ কোডবেস (`main` @ `3058d2f`) এবং ওপেন PR-গুলো (`#1143..#1215`, `#1209`, `#1211`, `#1214`) অডিট করে নিচের ৬টি প্রকৃত সমস্যা শনাক্ত করা হয়েছে:
 
 ### সমস্যা ১: Head-of-Line (HoL) Queue Deadlock
-- **কী ঘটছিল:** Rank-1 PR (যেমন `#1157` বা `#1209`) যদি কোনো Tier-1/Tier-2 চেক ফেইল করত, তবুও `scripts/ci/sync_pr_queue_labels.py` সেটিকে `status: open` হিসেবেই ধরে রাখত। ফলে তার পেছনে থাকা সম্পূর্ণ সুস্থ ও মার্জযোগ্য PR-গুলো (`eligible=false`) ঘণ্টার পর ঘণ্টা আটকে থাকত।
+- **কী ঘটছিল:** Rank-1 PR (যেমন `#1157` বা `#1209`) যদি কোনো Tier-1/Tier-2 চেক ফেইল করত, তবুও `ops/ci/sync_pr_queue_labels.py` সেটিকে `status: open` হিসেবেই ধরে রাখত। ফলে তার পেছনে থাকা সম্পূর্ণ সুস্থ ও মার্জযোগ্য PR-গুলো (`eligible=false`) ঘণ্টার পর ঘণ্টা আটকে থাকত।
 - **প্রমাণ:** `#1209` `AI Semantic PR Verification Gate`-এ ফেইল করার পরেও Rank-1 স্লট দখল করে `#1211` ও `#1214`-কে ব্লক করে রেখেছিল।
 
 ### সমস্যা ২: মাল্টি-ফাইল PR-এ `DIFF_CHAR_LIMIT = 100,000` ও টেস্ট-ফিক্সচার ফলস পজিটিভ
-- **কী ঘটছিল:** `scripts/ci/ai_semantic_pr_verifier.py` কেবল ১-২টি `core/security/*` ফাইল স্পর্শ করলেও `--pr` মোডে পুরো `gh pr diff` (সব টেস্ট ও নন-রিস্ক ফাইলসহ) লোড করত। এছাড়া CRLF ফাইল ভুলবশত LF-এ রূপান্তরিত হলে পুরো ফাইল `+` ডিফ হিসেবে গণ্য হয়ে ডিফ `200,000+` ক্যারেক্টারে চলে যেত এবং পুরনো টেস্ট ফিক্সচার নতুন সিক্রেট হিসেবে রিজেক্ট হতো।
+- **কী ঘটছিল:** `ops/ci/ai_semantic_pr_verifier.py` কেবল ১-২টি `core/security/*` ফাইল স্পর্শ করলেও `--pr` মোডে পুরো `gh pr diff` (সব টেস্ট ও নন-রিস্ক ফাইলসহ) লোড করত। এছাড়া CRLF ফাইল ভুলবশত LF-এ রূপান্তরিত হলে পুরো ফাইল `+` ডিফ হিসেবে গণ্য হয়ে ডিফ `200,000+` ক্যারেক্টারে চলে যেত এবং পুরনো টেস্ট ফিক্সচার নতুন সিক্রেট হিসেবে রিজেক্ট হতো।
 - **প্রমাণ:** `#1209` (`110,803` chars + `test_agents_unified.py` CRLF->LF ফলস হিট), `#1211` (`199,947` chars), `#1214` (`203,562` chars)।
 
 ### সমস্যা ৩: `main` পুশের পর `mergeStateStatus == BEHIND` রেস-কন্ডিশন ও ল্যাগ
@@ -69,19 +69,19 @@
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-### সমাধান ১: CI-Failure ও Conflict বাইপাসসহ নন-ব্লকিং কিউ (`scripts/ci/sync_pr_queue_labels.py`)
+### সমাধান ১: CI-Failure ও Conflict বাইপাসসহ নন-ব্লকিং কিউ (`ops/ci/sync_pr_queue_labels.py`)
 - `_pr_live_meta(repo, pr_num)` ফাংশনটি প্রতিটি খোলা PR-এর `files`, `mergeable`, এবং `statusCheckRollup` একসাথে পরিদর্শন করে।
 - কোনো উচ্চ-র‍্যাঙ্কের PR যদি `CONFLICTING` হয় **অথবা** তার সর্বশেষ কমিটে কোনো সম্পন্ন চেক `FAILURE` / `TIMED_OUT` / `ACTION_REQUIRED` হয়:
   1. `effective_head()` (`--check-pr` ও `--next-pr` উভয়ের selector) ওই ভাঙা PR-কে স্কিপ করে ও `hold:needs-fix` দেয় (PR-টি ক্লোজ না করেই!)।
   2. পেছনের সুস্থ `MERGEABLE` PR Rank-1 হয়; `queue-advance` job তাকে full CI-তে জাগায়, সবুজ হলে অটো-মার্জ।
   3. ভাঙা PR-এ এজেন্ট নতুন ফিক্স কমিট পুশ করামাত্র (`headRefOid` বদলে গেলে) সেটি আবার স্বয়ংক্রিয়ভাবে সক্রিয় লেনে ফিরে আসে।
 
-### সমাধান ২: এজেন্টদের প্রাক-কাজ রাডার — `--flight-deck` (`scripts/ci/sync_pr_queue_labels.py`)
+### সমাধান ২: এজেন্টদের প্রাক-কাজ রাডার — `--flight-deck` (`ops/ci/sync_pr_queue_labels.py`)
 যেকোনো এজেন্ট কোড পরিবর্তনের **আগেই** নিচের এক কমান্ডে চলমান সব PR ও নিজের টার্গেট ফাইলের ওভারল্যাপ দেখে নিতে পারবে:
 
 ```bash
-python3 scripts/ci/sync_pr_queue_labels.py --live-queue --flight-deck \
-  --files core/security/input_sanitizer.py infrastructure/mcp-control-plane/src/tools/integrations.tools.ts
+python3 ops/ci/sync_pr_queue_labels.py --live-queue --flight-deck \
+  --files core/security/input_sanitizer.py infra/mcp-control-plane/src/tools/integrations.tools.ts
 ```
 
 আউটপুট JSON-এ প্রতিটি খোলা PR-এর `rank`, `mergeable`, `ci_failed`, `file_count`, এবং `overlapping_files` তাৎক্ষণিকভাবে পাওয়া যায় — ফলে এজেন্টরা:
@@ -89,7 +89,7 @@ python3 scripts/ci/sync_pr_queue_labels.py --live-queue --flight-deck \
 2. ডুপ্লিকেট ইস্যুতে পুনরায় PR ওপেন করা এড়াতে পারবে;
 3. পরবর্তী রিরানের সময় মার্জ কনফ্লিক্ট বা সেমান্টিক ভাঙন শূন্যে নামিয়ে আনতে পারবে।
 
-### সমাধান ৩: High-Risk ফাইল-স্কোপড সেমান্টিক ভেরিফায়ার (`scripts/ci/ai_semantic_pr_verifier.py`)
+### সমাধান ৩: High-Risk ফাইল-স্কোপড সেমান্টিক ভেরিফায়ার (`ops/ci/ai_semantic_pr_verifier.py`)
 - `get_diff_text(risky_files, pr_number)` এখন মাল্টি-ফাইল PR থেকে কেবল `HIGH_RISK_PATTERNS`-এ মেলা ফাইলগুলোর `diff --git` চাঙ্ক এক্সট্র্যাক্ট করে। ফলে বড় টেস্ট সুইট বা নন-সিকিউরিটি রিফ্যাক্টরের কারণে ভুয়া `DIFF_CHAR_LIMIT` রিজেকশন চিরতরে বন্ধ হয়েছে।
 
 ### সমাধান ৪: নির্ভুল SHA-ভিত্তিক ব্রাঞ্চ অটো-আপডেট ও স্বয়ংক্রিয় WAITING ওয়েক-আপ (`.github/workflows/unified-pipeline.yml`)
@@ -105,17 +105,17 @@ python3 scripts/ci/sync_pr_queue_labels.py --live-queue --flight-deck \
 
 1. **ধাপ ১ — লাইভ ফ্লাইট-ডেক স্ক্যান (কাজ শুরুর আগে):**
    - `git fetch origin main` চালিয়ে সর্বশেষ `origin/main` থেকে কাজ শুরু করুন।
-   - `python3 scripts/ci/sync_pr_queue_labels.py --live-queue --flight-deck --files <target_files>` চালিয়ে দেখুন অন্য কোনো খোলা PR ওই ফাইলগুলোতে কাজ করছে কি না।
+   - `python3 ops/ci/sync_pr_queue_labels.py --live-queue --flight-deck --files <target_files>` চালিয়ে দেখুন অন্য কোনো খোলা PR ওই ফাইলগুলোতে কাজ করছে কি না।
 2. **ধাপ ২ — অ্যাটমিক ইস্যু ক্লেইম যাচাই:**
-   - `GH_REPO=Supremeai-bd/supremeai bash scripts/ops/atomic_claim.sh claim <ISSUE> <AGENT_ID>` দিয়ে নিশ্চিত হোন অন্য এজেন্ট ইস্যুটি ইতিমধ্যে নিচ্ছে না।
+   - `GH_REPO=Supremeai-bd/supremeai bash ops/ops/atomic_claim.sh claim <ISSUE> <AGENT_ID>` দিয়ে নিশ্চিত হোন অন্য এজেন্ট ইস্যুটি ইতিমধ্যে নিচ্ছে না।
 3. **ধাপ ৩ — লাইন-এন্ডিং (CRLF বনাম LF) সংরক্ষণ (অত্যন্ত গুরুত্বপূর্ণ):**
    - রিপোজিটরির `.github/workflows/*.yml` এবং বহু `.ts`/`.py` ফাইল CRLF (`\r\n`) ফরম্যাটে রয়েছে। ফাইল রাইট করার সময় মূল ফাইলের লাইন-এন্ডিং অক্ষুণ্ণ রাখুন (`newline=""` বা বাইট-লেভেল রিপ্লেসমেন্ট), যাতে ১ লাইনের পরিবর্তনে ১০০০ লাইনের নকল ডিফ তৈরি না হয়।
 4. **ধাপ ৪ — সম্পূর্ণ কলার গ্রাফ ও অ্যানোটেশন যাচাই:**
-   - কোনো ক্লাস বা ইনাম রিনেম করলে `grep -rn "<OldName>" core/ gateway/ browser/ scripts/ tests/` চালিয়ে সব কলার আপডেট করুন এবং প্রয়োজন হলে ব্যাকওয়ার্ড-কম্প্যাট রি-এক্সপোর্ট রাখুন।
+   - কোনো ক্লাস বা ইনাম রিনেম করলে `grep -rn "<OldName>" core/ gateway/ browser/ ops/ tests/` চালিয়ে সব কলার আপডেট করুন এবং প্রয়োজন হলে ব্যাকওয়ার্ড-কম্প্যাট রি-এক্সপোর্ট রাখুন।
    - MCP কন্ট্রোল প্লেনে নতুন `server.tool(...)` যোগ করলে অবশ্যই ৪র্থ আর্গুমেন্টে `{ readOnlyHint, destructiveHint }` অ্যানোটেশন এবং শুরুতে `requireAgentOrAbove()` / `assertSupabaseToolAccess()` যোগ করুন।
 5. **ধাপ ৫ — লোকাল প্রি-সাবমিট ভেরিফিকেশন গেট:**
-   - `python3 scripts/ci/run_all_guards.py --fast`
+   - `python3 ops/ci/run_all_guards.py --fast`
    - `PYTHONPATH=.:core pytest -q <touched_test_files> tests/ci/`
-   - MCP পরিবর্তন থাকলে: `npm --prefix infrastructure/mcp-control-plane run typecheck && npm --prefix infrastructure/mcp-control-plane run test:annotations-floor`
+   - MCP পরিবর্তন থাকলে: `npm --prefix infra/mcp-control-plane run typecheck && npm --prefix infra/mcp-control-plane run test:annotations-floor`
 6. **ধাপ ৬ — পূর্ণাঙ্গ PR বডি (`pr_preflight_guard.py` কমপ্লায়েন্স):**
    - প্রতিটি PR বডিতে স্পষ্ট `Fixes #<N>` / `Refs #<N>`, `## Reflection Evidence` (`why` এবং `alternatives_rejected`), এবং বাস্তব লোকাল টেস্ট আউটপুট যুক্ত করুন।

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Typed, override-friendly env readers for scripts/ (split out of auto_adaptive, line budget).
+"""Typed, override-friendly env readers for ops/ (split out of auto_adaptive, line budget).
 
 বাংলা মন্তব্য: stdlib only; lib.auto_adaptive এগুলো re-export করে, তাই পুরনো import অক্ষত।
 """

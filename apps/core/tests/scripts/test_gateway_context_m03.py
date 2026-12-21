@@ -2,7 +2,7 @@
 """M03 P0-পূর্ণাংশ — ১৩-route বাধ্যতামূলক context-passing প্রমাণ।
 
 বাংলা: (১) InferenceContext.validate_attribution চুক্তি, (২) acompletion-এ
-fail-closed attribution-যাচাই, (৩) scripts/ci/check_gateway_context.py
+fail-closed attribution-যাচাই, (৩) ops/ci/check_gateway_context.py
 ratchet — বর্তমান গাছে ০ লঙ্ঘন + সিনথেটিক লঙ্ঘন-শনাক্তকরণ।
 """
 
@@ -18,7 +18,7 @@ from core.llm.llm_gateway.completion import CompletionMixin
 from core.llm.llm_gateway.context import InferenceContext
 from core.llm.llm_gateway.errors import GatewayError
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[4]
 
 
 def _load(name: str, path: Path):
@@ -31,7 +31,7 @@ def _load(name: str, path: Path):
 
 
 context_gate = _load(
-    "check_gateway_context", REPO_ROOT / "scripts" / "ci" / "check_gateway_context.py"
+    "check_gateway_context", REPO_ROOT / "ops" / "ci" / "check_gateway_context.py"
 )
 
 

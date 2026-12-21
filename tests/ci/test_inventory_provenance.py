@@ -1,4 +1,4 @@
-"""বাংলা: `scripts/ci/inventory_provenance.py`-এর চুক্তি — best-effort provenance stamp।
+"""বাংলা: `ops/ci/inventory_provenance.py`-এর চুক্তি — best-effort provenance stamp।
 
 দুটি inventory টুল (`b2_shim_inventory`, `find_dead_code`) এই helper-এর ওপর নির্ভর
 করে, অথচ কোনো টেস্ট ছিল না (test_parity_guard ধরেছিল)। মূল চুক্তি: **কখনোই
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ci"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ops" / "ci"))
 
 import inventory_provenance as ip  # noqa: E402
 

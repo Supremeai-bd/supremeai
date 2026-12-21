@@ -198,7 +198,7 @@ def test_frontend_polling_cadence_source_contract():
     """TrafficMonitor must poll at 30s — 5s cadence was the quota burner.
 
     The monitor source left this tree with the studio/ frontend (ghost-ui
-    debt in scripts/ops/feature_parity_baseline.json); conditional idiom as
+    debt in ops/ops/feature_parity_baseline.json); conditional idiom as
     in test_api_contract_docs — contract re-arms if the file returns. The
     path below was also off by one parent (BACKEND_ROOT.parent escaped the
     repo entirely).

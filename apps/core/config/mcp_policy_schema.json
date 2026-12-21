@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "schema_version": "1.0.0",
-  "description": "SupremeAI MCP Policy SSoT — টাওয়ার (TypeScript) ও ব্যাকএন্ড (Python) উভয় পলিসি ইঞ্জিনের একমাত্র canonical উৎস (#2429)। scripts/ci/generate_mcp_policy.py এটি থেকে উভয় embedded snapshot generate করে; scripts/ci/check_mcp_policy_parity.py drift ধরে।",
+  "description": "SupremeAI MCP Policy SSoT — টাওয়ার (TypeScript) ও ব্যাকএন্ড (Python) উভয় পলিসি ইঞ্জিনের একমাত্র canonical উৎস (#2429)। ops/ci/generate_mcp_policy.py এটি থেকে উভয় embedded snapshot generate করে; ops/ci/check_mcp_policy_parity.py drift ধরে।",
   "risk_levels": {
     "R0": "Safe Read-Only — Auto-allow",
     "R1": "Safe Write — Auto-allow",

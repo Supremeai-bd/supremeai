@@ -3,7 +3,7 @@
 বাংলা মন্তব্য (scattered-env ratchet): gateway আলাদা ইমেজ (core import করে না), তাই
 core/utils/environment.py-এর সমতুল্য এখানে। আগে context_compiler, passkey_store,
 studio_data, sync_hub, user_memory_engine প্রত্যেকে আলাদা করে os.getenv("SUPABASE_URL")
-পড়ত। কল-টাইমে পড়া হয় (cache নয়)। গার্ড: scripts/ci/check_config_control_plane.py।
+পড়ত। কল-টাইমে পড়া হয় (cache নয়)। গার্ড: ops/ci/check_config_control_plane.py।
 """
 
 from __future__ import annotations

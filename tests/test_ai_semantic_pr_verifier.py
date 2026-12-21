@@ -22,7 +22,7 @@ class TestAiSemanticPrVerifier(unittest.TestCase):
             "core/security/secret_vault.py",
             "core/api/routes/auth.py",
             "core/api/routes/keys.py",
-            "infrastructure/supabase/migrations/20261101_init.sql",
+            "infra/supabase/migrations/20261101_init.sql",
             "migrations/001_initial.py",
             "core/db.py",
             "core/config.py",

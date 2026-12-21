@@ -21,10 +21,10 @@ WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.y*ml"))
 sys.path.insert(0, str(ROOT / "tests" / "ci"))
 from nightly_ops_support import nightly_files  # noqa: E402 — split nightly workflow loader
 
-ROSTER_RE = re.compile(r"scripts/ci/run_all_guards\.py\s+--(?:full|fast)")
+ROSTER_RE = re.compile(r"ops/ci/run_all_guards\.py\s+--(?:full|fast)")
 # বাংলা: `--early only` পুরো roster নয় — শুধু run_guards.EARLY_CHECKS (fatal-gate)। নিচের টেস্ট নিশ্চিত করে
 # সেই সেটে import-linter-নির্ভর guard কখনো ঢোকে না; ঢুকলে এই ছাড় বাতিল হয়ে টেস্ট লাল হবে।
-EARLY_ONLY_RE = re.compile(r"scripts/ci/run_all_guards\.py\s+--fast\s+--early\s+only\b")
+EARLY_ONLY_RE = re.compile(r"ops/ci/run_all_guards\.py\s+--fast\s+--early\s+only\b")
 
 
 def _pin(package: str) -> str:
@@ -73,7 +73,7 @@ def test_roster_job_installs_import_linter_pin(name, scripts):
 
 
 def test_early_only_lane_needs_no_roster_tool_deps():
-    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    sys.path.insert(0, str(ROOT / "ops" / "ci"))
     from run_guards import EARLY_CHECKS
 
     assert EARLY_CHECKS and not any("import_contract_guard" in check for check in EARLY_CHECKS)

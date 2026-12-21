@@ -195,7 +195,7 @@ jobs:
         id: mutation_testing
         continue-on-error: true
         shell: powershell
-        run: python ops/testing/mutation_testing.py --target core/health_check.py --threshold 0 # wiring audit 2026-11-11: backend/ → core/
+        run: python ops/testing/mutation_testing.py --target apps/core/health_check.py --threshold 0 # wiring audit 2026-11-11: backend/ → core/
 
       - name: Performance Benchmark
         id: perf_benchmark
@@ -347,7 +347,7 @@ jobs:
           PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/core
           DATABASE_URL: "sqlite+aiosqlite:///./test.db"
         run: |
-          python ../scripts/ci/mission_passk.py --k 3 --min-pass-hat-k 0.8
+          python ../ops/ci/mission_passk.py --k 3 --min-pass-hat-k 0.8
 
       - name: Publish gate result to step summary
         if: always()

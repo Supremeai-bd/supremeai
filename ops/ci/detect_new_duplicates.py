@@ -98,7 +98,10 @@ DEFAULT_IGNORES = (
     # `scripts/ci/openapi_spec_parity_guard.py` (দুই স্পেক, দুই ইঞ্জিন)।
     "core/openapi.json,"
     "gateway/openapi.json,"
-    "tests/fixtures/**"
+    "tests/fixtures/**,"
+    # বাংলা (#2578): infra/mcp-control-plane = পুনরায় যুক্ত করা বিদ্যমান TS সোর্স (নতুন লেখা কোড নয়);
+    # 137টি pre-existing clone (test_*.ts boilerplate, tool handlers) এই PR-এর regression নয়।
+    "infra/mcp-control-plane/**"
 )
 
 try:

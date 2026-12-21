@@ -16,14 +16,14 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts/ci"))
+sys.path.insert(0, str(ROOT / "ops/ci"))
 
 from label_invariant_guard import Policy, evaluate  # noqa: E402
 from label_migrate import plan_changes  # noqa: E402
 
 SSOT = ROOT / "config/labels.yml"
-POLICY_JSON = ROOT / "infrastructure/mcp-control-plane/sidecars/issue_label_policy.json"
-GENERATOR = ROOT / "scripts/ci/generate_label_policy.py"
+POLICY_JSON = ROOT / "infra/mcp-control-plane/sidecars/issue_label_policy.json"
+GENERATOR = ROOT / "ops/ci/generate_label_policy.py"
 
 
 @pytest.fixture(scope="module")
@@ -122,7 +122,7 @@ def test_invariants(policy, labels, expected):
 
 def test_self_test_mode_agrees_with_the_library():
     """বাংলা: `--self-test` সবুজ — মানে guard-এর নিজের কেস আর ফাংশন একই কথা বলে।"""
-    result = subprocess.run([sys.executable, str(ROOT / "scripts/ci/label_invariant_guard.py"), "--self-test"],
+    result = subprocess.run([sys.executable, str(ROOT / "ops/ci/label_invariant_guard.py"), "--self-test"],
                             capture_output=True, text=True, timeout=120)
     assert result.returncode == 0, result.stdout + result.stderr
 
@@ -132,7 +132,7 @@ def test_offline_mode_reads_a_fixture_and_exits_one_on_conflict(tmp_path):
     fixture.write_text(json.dumps([{"number": 7, "labels": ["has-pr", "status:unclaimed", "P1-high", "type:bug"]}]),
                        encoding="utf-8")
     result = subprocess.run(
-        [sys.executable, str(ROOT / "scripts/ci/label_invariant_guard.py"),
+        [sys.executable, str(ROOT / "ops/ci/label_invariant_guard.py"),
          "--offline", "--fixture", str(fixture)],
         capture_output=True, text=True, timeout=120,
     )
@@ -144,7 +144,7 @@ def test_missing_axes_do_not_fail_the_gate_but_conflicts_do(tmp_path):
     """বাংলা: অসম্পূর্ণতা (লেবেলই নেই) গেটের রঙ বদলায় না — কিন্তু --strict-এ বদলায়।"""
     fixture = tmp_path / "items.json"
     fixture.write_text(json.dumps([{"number": 8, "labels": ["no-pr"]}]), encoding="utf-8")
-    base = [sys.executable, str(ROOT / "scripts/ci/label_invariant_guard.py"),
+    base = [sys.executable, str(ROOT / "ops/ci/label_invariant_guard.py"),
             "--offline", "--fixture", str(fixture)]
     assert subprocess.run(base, capture_output=True, timeout=120).returncode == 0
     assert subprocess.run(base + ["--strict"], capture_output=True, timeout=120).returncode == 1

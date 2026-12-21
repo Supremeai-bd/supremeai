@@ -23,7 +23,7 @@ the first-ever isolation test.
    (claim → implement → submit → verdict) using only the customer tenant's
    credentials.
 3. Each day: run the negative battery
-   (`SUPREMEAI_API_URL=... CUSTOMER_TOKEN=... python scripts/ci/tenant_negative_battery.py`)
+   (`SUPREMEAI_API_URL=... CUSTOMER_TOKEN=... python ops/ci/tenant_negative_battery.py`)
    and paste the JSON report into the Evidence table.
 
 ## Evidence table

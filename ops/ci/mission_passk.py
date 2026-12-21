@@ -123,7 +123,7 @@ def run_mission_suite(run_index: int) -> tuple[int, int, frozenset[tuple[str, st
         finally:
             junit.unlink(missing_ok=True)
     if proc.returncode not in (0, 1):
-        print(f"[pass^k] run {run_index}: pytest infrastructure/collection error (exit={proc.returncode})", file=sys.stderr)
+        print(f"[pass^k] run {run_index}: pytest infra/collection error (exit={proc.returncode})", file=sys.stderr)
         print((stdout or "")[-2000:] or (stderr or "")[-2000:], file=sys.stderr)
         raise SystemExit(2)
     if total == 0:

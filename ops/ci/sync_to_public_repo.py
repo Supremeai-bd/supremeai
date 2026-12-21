@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-scripts/ci/sync_to_public_repo.py
+ops/ci/sync_to_public_repo.py
 Automates synchronization of canonical endpoints, contracts, and schemas from
 SupremeAI Monorepo into SupremeAI Public Repo (Supremeai-bd/supremeai-public).
 
 Usage:
-    python scripts/ci/sync_to_public_repo.py --target-dir F:/supremeai-public [--dry-run | --apply | --create-pr]
+    python ops/ci/sync_to_public_repo.py --target-dir F:/supremeai-public [--dry-run | --apply | --create-pr]
 """
 
 from __future__ import annotations

@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
 from provider_key_inventory import (  # noqa: E402
     build_inventory,
@@ -60,7 +60,7 @@ def test_classify_read_and_send():
 
 def test_chokepoint_prefixes():
     assert is_chokepoint("core/llm/llm_gateway/registry.py")
-    assert is_chokepoint("infrastructure/edge-gateway/src/lib/providerVault.ts")
+    assert is_chokepoint("infra/edge-gateway/src/lib/providerVault.ts")
     assert not is_chokepoint("core/api/routes/chat.py")
 
 
@@ -106,7 +106,7 @@ def test_inventory_shape_contract(tmp_path: Path):
 
 
 def test_committed_baseline_is_valid_schema_and_consistent():
-    baseline_path = REPO_ROOT / "scripts" / "ci" / "provider_key_inventory.json"
+    baseline_path = REPO_ROOT / "ops" / "ci" / "provider_key_inventory.json"
     inv = json.loads(baseline_path.read_text(encoding="utf-8"))
     assert inv["schema"] == "provider-key-inventory/1"
     assert inv["totals"]["files_with_provider_keys"] == len(inv["files"])
@@ -127,7 +127,7 @@ def test_committed_baseline_is_valid_schema_and_consistent():
 
 def test_script_self_test_passes():
     proc = subprocess.run(
-        [sys.executable, str(REPO_ROOT / "scripts" / "ci" / "provider_key_inventory.py"), "--self-test"],
+        [sys.executable, str(REPO_ROOT / "ops" / "ci" / "provider_key_inventory.py"), "--self-test"],
         capture_output=True,
         text=True,
         timeout=120,

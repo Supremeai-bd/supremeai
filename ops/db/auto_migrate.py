@@ -22,7 +22,7 @@ _MIGRATION_ROOT = Path(os.getenv("SUPREMEAI_MIGRATION_ROOT", Path(__file__).reso
 
 
 def _find_migration_root() -> Path | None:
-    """alembic.ini কোথায়? রুট → scripts/db → env দেওয়া রুট, এই ক্রমে খোঁজে।"""
+    """alembic.ini কোথায়? রুট → ops/db → env দেওয়া রুট, এই ক্রমে খোঁজে।"""
     candidates = [_MIGRATION_ROOT, _MIGRATION_ROOT / "scripts" / "db", Path.cwd()]
     for candidate in candidates:
         if (candidate / "alembic.ini").is_file():
@@ -37,7 +37,7 @@ def run_migrations() -> None:
         # বাংলা: chdir-crash নয় — সৎ fail-loud। Supabase DDL ফ্লো-তে স্কিমা এখন
         # core/database/supabase_ddl_agents.py সামলায়; alembic না থাকলে এই স্ক্রিপ্ট
         # চালানোর দরকারই নেই।
-        print("Error: alembic.ini not found (searched project root, scripts/db, cwd).")
+        print("Error: alembic.ini not found (searched project root, ops/db, cwd).")
         print("SupremeAI schema now ships via Supabase migrations — this runner is")
         print("only for repos that still carry an Alembic setup (set SUPREMEAI_MIGRATION_ROOT).")
         sys.exit(1)

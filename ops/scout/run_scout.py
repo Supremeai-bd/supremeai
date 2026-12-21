@@ -14,10 +14,10 @@ Hard governance rule (Roadmap v2 §4.2):
   Only governed issue-generation workflow may create issues.
 
 Usage:
-  python scripts/scout/run_scout.py
-  python scripts/scout/run_scout.py --limit 5 --no-mock
-  python scripts/scout/run_scout.py --json  # output as JSON
-  python scripts/scout/run_scout.py --no-mock --since weekly --json --output scout.json
+  python ops/scout/run_scout.py
+  python ops/scout/run_scout.py --limit 5 --no-mock
+  python ops/scout/run_scout.py --json  # output as JSON
+  python ops/scout/run_scout.py --no-mock --since weekly --json --output scout.json
 
 ``--no-mock`` uses the official GitHub REST Search API (``GITHUB_TOKEN`` optional).
 Exit codes: 0 ok, 3 real fetch failed (never silently replaced by mock data).

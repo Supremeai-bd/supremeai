@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-_TARGET_MODULE = Path(__file__).resolve().parents[3] / "scripts" / "agents" / "acquire_role_slot.py"
+_TARGET_MODULE = Path(__file__).resolve().parents[4] / "ops" / "agents" / "acquire_role_slot.py"
 # বাংলা মন্তব্য: ফাইল সরে গেলে opaque ImportError-এর বদলে স্পষ্ট assertion বার্তা পাওয়া যাবে।
 assert _TARGET_MODULE.is_file(), f"Expected acquire_role_slot.py not found: {_TARGET_MODULE}"
 sys.path.insert(0, str(_TARGET_MODULE.parent))

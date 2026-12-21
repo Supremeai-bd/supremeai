@@ -26,8 +26,8 @@ Design contract (issue #489, acceptance criteria):
 Pure stdlib. Dual-mode: ``python3 -m unittest`` compatible and runnable
 directly:
 
-    python3 scripts/agents/role_trigger_matrix.py --self-test
-    python3 scripts/agents/role_trigger_matrix.py --dispatch-event \
+    python3 ops/agents/role_trigger_matrix.py --self-test
+    python3 ops/agents/role_trigger_matrix.py --dispatch-event \
         event:task.claimed --labels status:claimed,P1-high
 """
 

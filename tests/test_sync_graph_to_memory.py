@@ -122,11 +122,11 @@ def test_unique_legacy_alias_still_resolves(tmp_path):
 def test_explicit_cross_layer_imports_remain_real_findings(tmp_path):
     graph = _fixture_graph(tmp_path, {
         "core/use.py": "import gateway.config\nfrom scripts.tool import run",
-        "gateway/config.py": "value = 1", "scripts/tool.py": "def run(): pass",
+        "gateway/config.py": "value = 1", "ops/tool.py": "def run(): pass",
     })
     report = audit_graph_health(graph, tmp_path)
     assert report["layer_violations"] == [
-        "core/use.py -> gateway/config.py", "core/use.py -> scripts/tool.py",
+        "core/use.py -> gateway/config.py", "core/use.py -> ops/tool.py",
     ]
 
 
@@ -142,7 +142,7 @@ def test_repeated_imports_produce_only_one_file_edge(tmp_path):
 def test_scan_order_does_not_change_graph_or_ambiguity(tmp_path):
     files = {
         "core/use.py": "import config", "core/config.py": "value = 1",
-        "gateway/config.py": "value = 2", "scripts/use.py": "import core.config",
+        "gateway/config.py": "value = 2", "ops/use.py": "import core.config",
     }
     forward = _fixture_graph(tmp_path, files)
     reverse = build_stdlib_fallback_graph(tmp_path, scan_dirs=("tests", "scripts", "gateway", "core", "core"))

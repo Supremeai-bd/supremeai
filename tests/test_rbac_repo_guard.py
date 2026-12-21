@@ -2,7 +2,7 @@ import importlib.util
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("rbac", ROOT / "gateway" / "services" / "rbac.py")
+spec = importlib.util.spec_from_file_location("rbac", ROOT / "apps" / "gateway" / "services" / "rbac.py")
 rbac = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rbac)
 

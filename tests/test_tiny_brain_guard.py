@@ -629,7 +629,7 @@ def test_every_script_a_hook_runs_needs_owner_and_the_list_comes_from_trusted_fi
     assert "scripts/ci/new_guard.py" in surface and "scripts/ci/only_mentioned.py" not in surface
     assert ".github/scripts/x/y.py" in surface and "scripts/x/y.py" not in surface
     real = guard.hook_surface()
-    assert {"ops/ci/bandit_sast_guard.py", "scripts/ci/scan_secret_logs.py"} <= real
+    assert {"ops/ci/bandit_sast_guard.py", "ops/ci/scan_secret_logs.py"} <= real
     assert guard.admin_path_reason("ops/ci/bandit_sast_guard.py") == "agent"
 
 

@@ -44,8 +44,8 @@ pytest -n auto -q \
   tests/ci/test_writer_conflict_invariants.py
 
 # These modules share a basename, so intentionally run them in a separate pytest process.
-pytest -q scripts/ci/test_apply_cross_repo_patch.py tests/test_render_trigger_deploy_contract.py
-python scripts/ops/wiring_atlas.py --check
-python scripts/ci/import_time_ratchet.py
+pytest -q ops/ci/test_apply_cross_repo_patch.py tests/test_render_trigger_deploy_contract.py
+python ops/ops/wiring_atlas.py --check
+python ops/ci/import_time_ratchet.py
 python -m pip install "schemathesis==4.35.2" --quiet
-python scripts/ci/contract_fuzz_guard.py --check --max-time 30
+python ops/ci/contract_fuzz_guard.py --check --max-time 30

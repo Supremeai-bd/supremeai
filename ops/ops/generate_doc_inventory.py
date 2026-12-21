@@ -31,7 +31,7 @@ _MD_LINK_RE = re.compile(r'\[([^\]]*)\]\([^)]*\)')
 
 
 def _github_slug(text: str) -> str:
-    """GitHub heading anchor (same rule as scripts/ci/docs_link_integrity_guard.github_slug)."""
+    """GitHub heading anchor (same rule as ops/ci/docs_link_integrity_guard.github_slug)."""
     t = unicodedata.normalize('NFKD', text.strip().lower())
     t = re.sub(r'[^\w\s-]', '', t, flags=re.UNICODE)
     return re.sub(r'\s+', '-', t).strip('-')

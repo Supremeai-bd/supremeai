@@ -38,7 +38,7 @@ from typing import Any
 
 import pytest
 
-MODULE_PATH = Path(__file__).resolve().parents[1] / "core" / "api" / "routes" / "websocket_voice.py"
+MODULE_PATH = Path(__file__).resolve().parents[1] / "apps" / "core" / "api" / "routes" / "websocket_voice.py"
 
 #: Calls that would mean the handler itself runs something outside the loop.
 EXECUTION_PRIMITIVES = {
