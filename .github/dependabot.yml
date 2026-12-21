@@ -17,7 +17,7 @@ updates:
   # Fix (wiring audit 2026-11-11): "/backend" no longer exists — the Python
   # manifest lives at core/pyproject.toml, so pip updates were silently dead.
   - package-ecosystem: "pip"
-    directory: "/core"
+    directory: "/apps/core"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -43,7 +43,7 @@ updates:
   # বাংলা (#1132): `/` ছিল স্টেল — প্রকৃত manifest এই পাঁচ পথে। প্রতিটি আলাদা ব্লক
   # কারণ Dependabot প্রতি-ব্লকেই একটি lock জগৎ দেখে; লাইভ সারফেস বেশি সতর্ক label।
   - package-ecosystem: "npm"
-    directory: "/infrastructure/mcp-control-plane"
+    directory: "/infra/mcp-control-plane"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -62,7 +62,7 @@ updates:
       - "risk:medium"  # লাইভ Tower — deploy স্পর্শ করে
 
   - package-ecosystem: "npm"
-    directory: "/infrastructure/edge-gateway"
+    directory: "/infra/edge-gateway"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -81,7 +81,7 @@ updates:
       - "risk:medium"  # লাইভ edge proxy
 
   - package-ecosystem: "npm"
-    directory: "/browser/cloudflare-worker"
+    directory: "/apps/browser/cloudflare-worker"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -100,7 +100,7 @@ updates:
       - "risk:medium"  # লাইভ worker
 
   - package-ecosystem: "npm"
-    directory: "/infrastructure/cloudflare-studio-proxy"
+    directory: "/infra/cloudflare-studio-proxy"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -118,25 +118,6 @@ updates:
       - "dependencies"
       - "risk:medium"  # লাইভ pages-proxy
 
-  # ─── npm: ডেভ-সারফেস (vscode এক্সটেনশন) ───
-  - package-ecosystem: "npm"
-    directory: "/vscode"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 2
-    groups:
-      vscode-patch-minor:
-        update-types:
-          - "patch"
-          - "minor"
-        patterns:
-          - "*"
-    reviewers:
-      - "SaifulHaqueNiloy"
-    labels:
-      - "dependencies"
-      - "risk:low"  # ডেভ-সারফেস — লাইভ ট্রাফিক স্পর্শ করে না
   # নোট (#1132): examples/* ও .agents/skills/* বাদ — শুধুমাত্র রেফারেন্স/টুলিং কপি,
   # রানটাইম-ভোক্তা নেই; নতুন ব্লক যোগ করা হবে কেবল সেগুলি লাইভ হলে (prudence)।
 
@@ -162,12 +143,12 @@ updates:
   # বাংলা (#1132): `/` ছিল স্টেল; ইনভেন্টরি-প্রমাণিত প্রোড Dockerfile ডিরেক্টরি:
   # core (api + worker), gateway, browser, brain। non-prod বার্যতালিকা:
   # core/Dockerfile.ci, core/ecosystem/Dockerfile.test,
-  # infra/ci-runner (CI-only), infra/mcp-control-plane (Render
+  # infrastructure/ci-runner (CI-only), infrastructure/mcp-control-plane (Render
   # env:node — Docker রানটাইম নয়)। risk:medium — বেস-ইমেজ bump রানটাইম ভাঙে।
   # বাংলা মন্তব্য: (#1636) মৃত scraper/swarm-worker Dockerfile মুছে ফেলা হয়েছে —
   # তাদের dedicated docker এন্ট্রি সরানো হয়েছে; লাইভ এন্ট্রি অক্ষত।
   - package-ecosystem: "docker"
-    directory: "/core"
+    directory: "/apps/core"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -178,7 +159,7 @@ updates:
       - "risk:medium"
 
   - package-ecosystem: "docker"
-    directory: "/gateway"
+    directory: "/apps/gateway"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -189,7 +170,7 @@ updates:
       - "risk:medium"
 
   - package-ecosystem: "docker"
-    directory: "/browser"
+    directory: "/apps/browser"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -200,7 +181,7 @@ updates:
       - "risk:medium"
 
   - package-ecosystem: "docker"
-    directory: "/core/services/brain"
+    directory: "/apps/core/services/brain"
     schedule:
       interval: "weekly"
       day: "monday"
