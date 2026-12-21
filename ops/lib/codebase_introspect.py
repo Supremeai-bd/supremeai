@@ -56,7 +56,7 @@ try:
     from auto_discovery import discover_files, discover_py_files, find_repo_root  # type: ignore
 except ImportError:  # pragma: no cover - direct execution from elsewhere
     _REPO = Path(__file__).resolve().parents[2]
-    sys.path.insert(0, str(_REPO / "scripts" / "lib"))
+    sys.path.insert(0, str(_REPO / "ops" / "lib"))  # #2567: scripts/lib -> ops/lib
     from auto_discovery import discover_files, discover_py_files, find_repo_root  # type: ignore
 
 # বাংলা (line budget): একক-ফাইল চেকগুলো introspect_checks-এ; এখানে re-export (পুরনো API অক্ষত)।
