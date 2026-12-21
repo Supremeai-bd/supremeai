@@ -69,6 +69,12 @@ GUARDS: list[list[str]] = [
     # chokepoints FAILs (self-test proves the four fail-closed rules).
     ["python", "ops/ci/provider_key_growth_guard.py", "--self-test"],
     ["python", "ops/ci/provider_key_growth_guard.py"],
+    # #2596 E1: operator-facing surfaces must carry no 3rd-party provider
+    # keys (#2566 invariant) — .env.example / boot-critical list / fix
+    # suggestions / specs required_when; hermetic self-test proves the
+    # fail-closed rules on fixture repos.
+    ["python", "ops/ci/provider_key_operator_guard.py", "--self-test"],
+    ["python", "ops/ci/provider_key_operator_guard.py"],
     # Issue #1051 step 3: silent-exception ratchet. The nightly detector fails
     # only on HIGH, so bare `except:` / `except Exception: pass` (MEDIUM) could
     # grow unchecked. AST count per file, shrink-only committed baseline.

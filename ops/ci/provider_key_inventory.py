@@ -60,6 +60,51 @@ PROVIDER_PATTERNS = {
 }
 _ANY_KEY_RE = re.compile("|".join(PROVIDER_PATTERNS.values()))
 
+# বাংলা (#2566 / #2596 E1): operator-facing surface থেকে provider key বাদ দেওয়ার
+# জন্য anchored matcher — শুধুমাত্র পুরো identifier-এর সাথে মিললেই True।
+# GOOGLE_API_KEY = GEMINI-র alias twin (config_fields AliasChoices) — নতুন
+# call-site class নয়, শুধু template-বর্জনের অতিরিক্ত নাম।
+_ANCHORED_PROVIDER_RES = tuple(
+    re.compile(rf"^(?:{pattern})$") for pattern in PROVIDER_PATTERNS.values()
+)
+_GOOGLE_TWIN_RES = re.compile(rf"^GOOGLE_API_KEY{_SFX}$")
+
+# Family bases: every inventory pattern is ``<BASE><_SFX>`` (hf = three bases).
+# Suffix variants like GROQ_API_KEY_DEPLOYMENT_MONITOR are the same oil —
+# template-excluded too. ANTHROPIC_API_KEY: LLM provider outside the inventory
+# roster but inside the #2566 spirit (operator never asked for provider keys).
+_PROVIDER_BASES: tuple[str, ...] = (
+    "GEMINI_API_KEY",
+    "GROQ_API_KEY",
+    "OPENROUTER_API_KEY",
+    "OPENAI_API_KEY",
+    "DEEPSEEK_API_KEY",
+    "HF_API_KEY",
+    "HUGGINGFACE_API_KEY",
+    "HUGGING_FACE_API_KEY",
+    "COHERE_API_KEY",
+    "CEREBRAS_API_KEY",
+    "KILO_API_KEY",
+    "NVIDIA_API_KEY",
+    "MISTRAL_API_KEY",
+    "TOGETHER_API_KEY",
+    "MOONSHOT_API_KEY",
+    "V0_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "GOOGLE_AI_API_KEY",
+    "TOGETHER_AI_API_KEY",
+)
+
+
+def is_provider_key(name: str) -> bool:
+    """LLM provider key identifier? (server-side oil — never operator-template-listed)."""
+    if _GOOGLE_TWIN_RES.match(name):
+        return True
+    if any(rx.match(name) for rx in _ANCHORED_PROVIDER_RES):
+        return True
+    # base or family suffix: GROQ_API_KEY_DEPLOYMENT_MONITOR, ANTHROPIC_API_KEY…
+    return any(name.startswith(base) for base in _PROVIDER_BASES)
+
 # বাংলা (audit 2026-12-07): একটা provider-নাম **string literal**-এ থাকা মানেই
 # key-পড়া নয়। `gateway/service/app.py` এই কারণে ভুলভাবে ধরা পড়ছিল — ওখানে
 # শুধু error message ছিল:
@@ -120,6 +165,11 @@ CHOKEPOINT_PREFIXES = (
     "infra/edge-gateway/src/lib/providerVault.ts",
     "infra/edge-gateway/src/lib/poolProvidersManifest.ts",
     "apps/core/llm/llm_gateway/",
+)
+
+# Meta-tooling: guards ABOUT provider keys are not key call-sites (#2596 E1).
+EXCLUDED_FILE_MARKERS = (
+    "/ops/ci/provider_key_operator_guard.py",
 )
 
 EXCLUDED_DIR_MARKERS = (
@@ -202,6 +252,8 @@ def build_inventory(root: Path, now: _dt.datetime | None = None) -> dict:
     now = now or _dt.datetime.now(_dt.UTC)
     files = []
     for rel, path in _iter_repo_files(root):
+        if any(marker in f"/{rel}" for marker in EXCLUDED_FILE_MARKERS):
+            continue
         try:
             text = path.read_text(encoding="utf-8", errors="ignore")
         except OSError:

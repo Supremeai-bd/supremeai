@@ -135,7 +135,7 @@ def run_training(dataset_path: Path, manifest_path: Path, review_path: Path, mod
         from datasets import Dataset
         from peft import LoraConfig
         from transformers import AutoModelForCausalLM, AutoTokenizer, TrainingArguments
-        from trl import SFTTrainer
+        from trl import SFTConfig, SFTTrainer
     except ImportError as exc:
         raise TrainingGateError(
             f"training dependencies missing ({exc}) — install with: pip install {TRAIN_DEPS}"
@@ -175,7 +175,7 @@ def run_training(dataset_path: Path, manifest_path: Path, review_path: Path, mod
         target_modules=["q_proj", "k_proj", "v_proj", "o_proj"],
     )
     out_dir.mkdir(parents=True, exist_ok=True)
-    args = TrainingArguments(
+    args = SFTConfig(
         output_dir=str(out_dir / "checkpoints"),
         num_train_epochs=DEFAULT_EPOCHS,
         per_device_train_batch_size=1,
@@ -184,7 +184,9 @@ def run_training(dataset_path: Path, manifest_path: Path, review_path: Path, mod
         logging_steps=5,
         save_strategy="no",
         report_to=[],
-        remove_unused_columns=False,
+        remove_unused_columns=True,
+        dataset_text_field="text",
+        max_seq_length=DEFAULT_MAX_SEQ_LEN,
     )
     trainer = SFTTrainer(
         model=base,
@@ -193,8 +195,6 @@ def run_training(dataset_path: Path, manifest_path: Path, review_path: Path, mod
         eval_dataset=eval_dataset,
         peft_config=lora,
         processing_class=tokenizer,
-        dataset_text_field="text",
-        max_seq_length=DEFAULT_MAX_SEQ_LEN,
     )
     train_result = trainer.train()
     trainer.save_model(str(out_dir))

@@ -78,8 +78,9 @@ def test_committed_minimap_fresh_and_valid():
     mm = json.loads(committed.read_text(encoding="utf-8"))
     assert mm["schema"] == "key-surface-minimap/1"
     assert mm["trend"]["live_pending"] <= mm["trend"]["baseline_pending"]  # ratchet honest
+    # reorg-পরবর্তী canonical path (#2596 E1: artifact পুনর্জন্মে পুরনো path-drift ধরা)
     assert set(mm["chokepoints"]) == {
-        "core/llm/llm_gateway/registry.py",
+        "apps/core/llm/llm_gateway/registry.py",
         "infra/edge-gateway/src/lib/providerVault.ts",
     }
     assert "ops/ci/ai_pr_evaluator.py" in mm["ci_unified_first_lanes"]
