@@ -43,8 +43,9 @@ DEFAULT_REPO = "Supremeai-bd/supremeai"
 
 #: বাংলা: যে ফাইলগুলো স্ক্যান হবে — বাস্তব কোড। docs/ বাদ, কারণ ডকুমেন্টেশনে নাম থাকা
 #: মানে "ব্যবহৃত" নয়; আর SSOT নিজেই বাদ (নইলে প্রতিটি লেবেল আত্ম-প্রমাণ হয়ে যায়)।
-# `.json` — বিশেষত `infrastructure/mcp-control-plane/sidecars/issue_label_policy.json`
-# (control-plane-এর লেবেল-নীতি): `cross-repo-mirror`/`possible-duplicate`-এর একমাত্র
+# `.json` — বিশেষত `infra/mcp-control-plane/sidecars/issue_label_policy.json`
+# (control-plane-এর লেবেল-নীতি; #2571 relocation, legacy `infrastructure/` copy
+# A5-তে অবসান): `cross-repo-mirror`/`possible-duplicate`-এর একমাত্র
 # প্রকৃত রিফারেন্স সেখানেই; .json স্ক্যান না থাকলে দুটো ভুলভাবে "unused" দেখাত।
 SCAN_SUFFIXES = (".py", ".sh", ".yml", ".yaml", ".ts", ".tsx", ".js", ".json")
 SKIP_PREFIXES = ("docs/", "public-mirror/", "node_modules/", ".patches/")

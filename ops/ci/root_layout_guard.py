@@ -33,7 +33,11 @@ CANONICAL_ROOT_DIRS: frozenset[str] = frozenset(
 # depend on their files fail-close if a file vanishes) — they never
 # justify a new root dir, so they are exempt from the allowlist check
 # but not from it existing.
-LEGACY_ROOT_DIRS: frozenset[str] = frozenset({"infrastructure", "vscode"})
+# A5 (#2371, 2026-12-21): both roots shrunk to EMPTY — the 6 infra files
+# (byte-identical policy/sidecar duplicates + legacy npm lock + LICENSEs)
+# and the 2 vscode files (generated pointer + LICENSE) retired to their
+# canonical homes; the set stays as the shrink-only ratchet mechanism.
+LEGACY_ROOT_DIRS: frozenset[str] = frozenset()
 
 
 def tracked_top_level_dirs(repo_root: Path) -> set[str]:

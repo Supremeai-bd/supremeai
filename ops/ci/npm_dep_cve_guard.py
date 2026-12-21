@@ -115,11 +115,11 @@ GUARD_TAG = "[npm-dep-cve-guard]"
 BASELINE_PATH = Path("ops/ci/npm_dep_cve_baseline.json")
 # #2567 relocation refresh: infrastructure/ -> infra/, browser/ -> apps/browser/;
 # `vscode/package-lock.json` was never tracked (followed the R46 pin out of the
-# tree) — the set below is exactly `git ls-files '*package-lock.json'`, which is
-# also what tests/test_ci_supply_chain_guard.py::LOCKFILE_PINS pins.
+# tree) and the legacy `infrastructure/` lock retired with the frozen root (A5,
+# #2371 shrink-to-empty) — the set below is exactly `git ls-files '*package-lock.json'`,
+# which is also what tests/test_ci_supply_chain_guard.py::LOCKFILE_PINS pins.
 LOCK_PATHS = (
     Path("infra/mcp-control-plane/package-lock.json"),
-    Path("infrastructure/mcp-control-plane/package-lock.json"),  # legacy tracked copy, still scanned
     Path(".agents/skills/devtools-audit/package-lock.json"),
     Path("apps/browser/cloudflare-worker/package-lock.json"),
     Path("infra/edge-gateway/package-lock.json"),
@@ -469,11 +469,11 @@ def run_self_test() -> int:
         root = Path(td)
         # The temp repo must carry ALL tracked locks (exact LOCK_PATHS —
         # #2567 relocation: browser/ -> apps/browser/, infrastructure/ ->
-        # infra/, vscode/ never tracked, public-mirror packages tracked),
+        # infra/ + legacy infrastructure/ lock retired by A5 (#2371),
+        # vscode/ never tracked, public-mirror packages tracked),
         # else evaluate() fail-closes on a missing tracked lockfile.
         _locks = {
             "infra/mcp-control-plane": {"node_modules/express": {"version": "4.21.2"}},
-            "infrastructure/mcp-control-plane": {"node_modules/legacy": {"version": "1.0.0"}},
             ".agents/skills/devtools-audit": {"node_modules/zod": {"version": "4.6.4"}},
             "apps/browser/cloudflare-worker": {"node_modules/tar-fs": {"version": "3.0.4"}},
             "infra/edge-gateway": {"node_modules/edge": {"version": "1.0.0"}},
