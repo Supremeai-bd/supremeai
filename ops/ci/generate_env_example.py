@@ -54,6 +54,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # locator; this call site was the last copy of the stale literal.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config_classification_locator import config_spec_path, repo_root  # noqa: E402
+from provider_key_inventory import is_provider_key  # noqa: E402  (#2566 oil filter)
 
 CLASSIFICATION = config_spec_path()
 ENV_EXAMPLE = ROOT / ".env.example"
@@ -81,6 +82,9 @@ CANONICAL_BANNER = f"""\
 # Verify with:     python3 ops/ci/generate_env_example.py --check
 # Values are example placeholders inherited from the previous template — never
 # commit real secret values.
+# Server-side oil (#2566 / #2596 E1): LLM provider keys (GEMINI/GROQ/OPENAI/…)
+# are intentionally NOT listed here — vault/Render only, never an
+# operator-facing requirement.
 # ============================================================================="""
 
 LEGACY_BANNER = """\
@@ -248,6 +252,11 @@ def generate(by_name: dict, aliases: dict, current: str) -> str:
     # --- canonical section, grouped by primary scope -------------------------
     groups: dict[str, list] = {}
     for spec in by_name.values():
+        # #2566 / #2596 E1: provider keys are server-side oil — never rendered
+        # into the operator template (registry keeps them; the guard enforces
+        # their absence from .env.example).
+        if is_provider_key(spec.name) or any(is_provider_key(a) for a in spec.aliases):
+            continue
         groups.setdefault(category_for(spec.scopes), []).append(spec)
 
     out: list[str] = list(preamble)
@@ -283,7 +292,11 @@ def generate(by_name: dict, aliases: dict, current: str) -> str:
             out.append(line)
 
     # --- legacy / extra section ----------------------------------------------
-    legacy_keys = [k for k in prev_entries if k not in by_name]
+    # #2566: legacy provider-key placeholders are dropped too (same rule as
+    # the canonical section — operator template never asks for provider oil).
+    legacy_keys = [
+        k for k in prev_entries if k not in by_name and not is_provider_key(k)
+    ]
     out.append("")
     out.append(LEGACY_BANNER)
     out.append(
@@ -333,7 +346,7 @@ def sync_infisical_key_names(current: str, environment: str | None = None) -> st
     for k in sorted(all_keys):
         if k != k.upper() and k.upper() in all_keys:
             continue  # skip lowercase-only duplicate (e.g. routeme_api_key vs ROUTEME_API_KEY)
-        if k not in existing:
+        if k not in existing and not is_provider_key(k):  # #2566: vault oil never template-listed
             missing.append(k)
 
     if not missing:

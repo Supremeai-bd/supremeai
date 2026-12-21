@@ -156,7 +156,12 @@ def main() -> int:
         warnings.append(f"code uses security-sensitive env key not yet classified: {key}")
 
     documented = env_example_names()
+    # #2566 / #2596 E1: provider keys are server-side oil — intentionally absent
+    # from the operator template (generate_env_example filters them); do not warn.
+    from provider_key_inventory import is_provider_key
     for key in sorted(by_name):
+        if is_provider_key(key):
+            continue
         aliases_for_key = next((s.aliases for s in by_name.values() if s.name == key), ())
         if key not in documented and not any(alias in documented for alias in aliases_for_key):
             warnings.append(f"canonical key is absent from .env.example: {key}")

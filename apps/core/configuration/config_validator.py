@@ -604,7 +604,6 @@ class SettingsValidationMixin:
     FIX_SUGGESTIONS = {
         "supabase_database_url": "Set SUPABASE_DATABASE_URL in Render dashboard. Format: postgresql://:@:/",
         "redis_url": "Set REDIS_URL for Upstash Redis. Get URL from: https://console.upstash.io/redis",
-        "openai_api_key": "Set OPENAI_API_KEY for OpenAI integration. Get key from: https://platform.openai.com/api-keys",
     }
 
     _QUOTA_EXHAUSTED_OR_RETIRED_GEMINI_MODELS: frozenset[str] = frozenset(
@@ -799,10 +798,15 @@ class SettingsValidationMixin:
             return bool(value)
 
         if self.env in {"production", "staging"}:
-            # বাংলা মন্তব্য (#2566): শুধুমাত্র SUPREMEAI_API_KEY-ই ইউজার-ফেসিং কী;
-            # এটি থাকলে কোনো 3rd-party LLM provider key (Gemini/Groq/OpenRouter/OpenAI) বাধ্যতামূলক নয়।
+            # বাংলা মন্তব্য (#2566 / #2596 E1): শুধুমাত্র SUPREMEAI_API_KEY-ই
+            # operator-facing critical key। 3rd-party provider keys
+            # (Gemini/Groq/OpenRouter/OpenAI) server-side oil — vault/env-এ
+            # বসে, operatorকে কখনো চাওয়া/চাল্টানো হয় না; boot "critical/missing"
+            # ভাষায় তাদের আর গোনা হয় না।
             _LLM_CRITICAL_KEYS = [
                 "SUPREMEAI_API_KEY",
+            ]
+            _PROVIDER_OIL_KEYS = [
                 "GEMINI_API_KEY",
                 "OPENROUTER_API_KEY",
                 "GROQ_API_KEY",
@@ -813,29 +817,25 @@ class SettingsValidationMixin:
             # while Pydantic is constructing the settings object. Check the
             # already-loaded in-memory cache and process environment only.
             cached_secrets = getattr(self, "_cached_secrets", {}) or {}
-            if _secret_is_set(cached_secrets.get("SUPREMEAI_API_KEY")) or _secret_is_set(os.getenv("SUPREMEAI_API_KEY")):
-                available = ["SUPREMEAI_API_KEY"]
-                missing = []
-            else:
-                configured_llm_keys = {
-                    key
-                    for key in _LLM_CRITICAL_KEYS
-                    if _secret_is_set(cached_secrets.get(key)) or _secret_is_set(os.getenv(key))
-                }
-                available = [k for k in _LLM_CRITICAL_KEYS if k in configured_llm_keys]
-                missing = [k for k in _LLM_CRITICAL_KEYS if k not in configured_llm_keys]
+
+            def _key_present(name: str) -> bool:
+                return _secret_is_set(cached_secrets.get(name)) or _secret_is_set(os.getenv(name))
+
+            available = [k for k in _LLM_CRITICAL_KEYS if _key_present(k)]
+            missing = [k for k in _LLM_CRITICAL_KEYS if k not in available]
+            oil_present = [k for k in _PROVIDER_OIL_KEYS if _key_present(k)]
             if not available:
                 logger.warning(
-                    "🚨 BOOT-TIME ALERT: কোনো LLM API key পাওয়া যায়নি! "
+                    "🚨 BOOT-TIME ALERT: SUPREMEAI_API_KEY পাওয়া যায়নি (operator key)! "
                     f"Missing: {missing}. সব AI feature কাজ করবে না। Infisical / env var চেক করুন।"
                 )
-            elif missing:
-                logger.info(
-                    f"ℹ️ BOOT-TIME: {len(missing)} LLM key optional but missing ({missing}). "
-                    f"Available: {available}. Partial AI functionality only."
-                )
             else:
-                logger.info(f"✅ BOOT-TIME: সব {len(available)} LLM API key সফলভাবে লোড হয়েছে।")
+                logger.info("✅ BOOT-TIME: SUPREMEAI_API_KEY লোড হয়েছে (operator key ✓)।")
+            if oil_present:
+                logger.info(
+                    f"ℹ️ BOOT-TIME: server-side provider oil configured: {oil_present} "
+                    "(vault/env — operator-কোনো action নয়, #2566)।"
+                )
 
         if self.env in {"production", "staging"}:
             # Older Settings variants expose these as SecretStr properties;
