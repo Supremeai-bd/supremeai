@@ -520,7 +520,7 @@ def test_push_dismissed_review_on_head_still_needs_the_fingerprint(snapshot):
 
 def test_generated_index_changes_do_not_require_reapproval(snapshot):
     files, same = _same_change_files()
-    files = [*files, {"filename": "scripts/ops/_INDEX.md", "status": "modified", "patch": "@@ -1 +1 @@\n-a\n+b"},
+    files = [*files, {"filename": "ops/ops/_INDEX.md", "status": "modified", "patch": "@@ -1 +1 @@\n-a\n+b"},
              {"filename": "docs/generated/architecture_gap_map.json", "status": "modified", "patch": "@@ -1 +1 @@\n-1\n+2"}]
     snapshot["changed_files"] = len(files)
     assert decide(snapshot, files, reviews=[_review(OWNER, OTHER)], compare=same)["reason"] == "owner_approved"
@@ -629,8 +629,8 @@ def test_every_script_a_hook_runs_needs_owner_and_the_list_comes_from_trusted_fi
     assert "scripts/ci/new_guard.py" in surface and "scripts/ci/only_mentioned.py" not in surface
     assert ".github/scripts/x/y.py" in surface and "scripts/x/y.py" not in surface
     real = guard.hook_surface()
-    assert {"scripts/ci/bandit_sast_guard.py", "scripts/ci/scan_secret_logs.py"} <= real
-    assert guard.admin_path_reason("scripts/ci/bandit_sast_guard.py") == "agent"
+    assert {"ops/ci/bandit_sast_guard.py", "scripts/ci/scan_secret_logs.py"} <= real
+    assert guard.admin_path_reason("ops/ci/bandit_sast_guard.py") == "agent"
 
 
 @pytest.mark.parametrize("path", ["docs/INDEX.md", "core/services/foo.py", "scripts/ci/sync_pr_queue_labels.py",
