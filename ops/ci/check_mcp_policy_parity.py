@@ -28,10 +28,11 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-GENERATOR = REPO_ROOT / "scripts" / "ci" / "generate_mcp_policy.py"
+GENERATOR = REPO_ROOT / "ops" / "ci" / "generate_mcp_policy.py"
 TOWER_DIR = REPO_ROOT / "infra" / "mcp-control-plane"
 TOWER_DUMP = TOWER_DIR / "policy_parity_dump.ts"
-BACKEND_ROOT = REPO_ROOT / "backend"
+# বাংলা (#2567): backend/ → apps/core — core.* package এখান থেকেই আসে।
+BACKEND_ROOT = REPO_ROOT / "apps" / "core"
 
 
 def _run(cmd: list[str], cwd: Path) -> tuple[int, str]:
@@ -62,6 +63,7 @@ def _ts_dump() -> dict:
 def _load_py_tool_map() -> dict:
     """Python SSoT-এর TOOL_PROVIDER_ACTION পড় (REPO_ROOT থেকে import)।"""
     sys.path.insert(0, str(REPO_ROOT))
+    sys.path.insert(0, str(BACKEND_ROOT))
     from core.mcp_runtime.mcp_policy import TOOL_PROVIDER_ACTION  # noqa: PLC0415
 
     return TOOL_PROVIDER_ACTION
@@ -162,7 +164,7 @@ def main() -> int:
     # বাংলা: TOOL_PROVIDER_ACTION (core/mcp_policy.py) আর schema-র
     # tool_provider_action দুটিকে হুবহু মিলতে হবে — নতুন টুল কোনো এক পাশে
     # যোগ হলেই gate fail (drift নিষিদ্ধ, Law #4)।
-    schema_path = REPO_ROOT / "core" / "config" / "mcp_policy_schema.json"
+    schema_path = REPO_ROOT / "apps" / "core" / "config" / "mcp_policy_schema.json"
     try:
         schema_map = json.loads(schema_path.read_text(encoding="utf-8"))["tool_provider_action"]
         py_map = {

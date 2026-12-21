@@ -659,7 +659,10 @@ _SHELL_DISPATCHER_GLOBS = (
 
 # বাংলা মন্তব্য: ops/ ও apps/ ডিরেক্টরির স্ক্রিপ্টগুলোও ডিসপ্যাচার থেকে শনাক্ত করতে ops ও apps যোগ করা হলো।
 _PY_PATH_TOKEN_RE = re.compile(
-    r"[\w./-]*(?:scripts|ops|apps|core|gateway|browser|skills|tests|tooling)/[\w./-]+\.py"
+    # বাংলা (২০২৬-১২-২০): `infra` যোগ — #2567 restructure-এর পরও regex-এ ছিল না,
+    # ফলে workflows-এ `python infra/.../x.py` dispatch (sidecar ইত্যাদি) edge
+    # হিসেবে ধরাই হত না → ভুল "unreachable"।
+    r"[\w./-]*(?:scripts|ops|apps|infra|core|gateway|browser|skills|tests|tooling)/[\w./-]+\.py"
 )
 _PY_MODULE_TOKEN_RE = re.compile(r"\bpython(?:\d+(?:\.\d+)*)?\s+-m\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)")
 _PY_BASENAME_RE = re.compile(r"(?<![\w.-])[\w-]+\.py\b")

@@ -70,7 +70,9 @@ export async function initClientRegistry(): Promise<{ backend: string; loaded: n
     for (const record of records) clients.set(record.id, normaliseTenant(record as StoredClient));
     loaded = records.length;
   } catch (err) {
-    console.error(`[client-registry] hydration FAILED (${err instanceof Error ? err.message : String(err)}) — continuing with current snapshot`);
+    // বাংলা (CodeQL js/clear-text-logging): err.message Upstash REST URL
+    // (userinfo-তে token) বহন করতে পারে — শুধু static বার্তা লগ হয়।
+    console.error("[client-registry] hydration FAILED — continuing with current snapshot");
   }
 
   let seeded = 0;
@@ -431,7 +433,9 @@ export async function refreshRegistryFromStore(): Promise<{ ok: boolean; source:
     lastRefreshResult = result;
     return result;
   } catch (err) {
-  console.error(err instanceof Error ? err.name : "error");
+    // বাংলা (CodeQL js/clear-text-logging): tainted err object-এর যেকোনো
+    // property read (name/message) log-এ গেলে alert — static tag রাখি।
+    console.error("[client-registry] refresh failed");
     const result = { ok: false, source: "store" as const, error: err instanceof Error ? err.message : String(err), clients: clients.size };
     // A failed verification must NOT be cached as fresh — next call retries.
     lastRefreshResult = null;

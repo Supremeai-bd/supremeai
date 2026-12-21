@@ -695,12 +695,15 @@ export async function runWithAccountChain<T>(
       // naming THIS account, or an anonymous quota-shaped message that names
       // no other chain label. Everything else is recorded as a plain failure.
       let stamp = false;
+      // বাংলা (CodeQL js/clear-text-logging, source=chain build-এর restToken):
+      // tainted err/account object-এর property (accountLabel/label) ইন্টারপোলেট
+      // করলে alert — guard-এর সিদ্ধান্ত (stamp/not-stamp) আগের মতোই থাকে, শুধু
+      // লগ-বার্তা static।
       if (err instanceof RedisQuotaExhaustedError) {
         stamp = err.accountLabel === account.label;
         if (!stamp) {
           console.warn(
-            `[redis-chain] ATTRIBUTION GUARD: RedisQuotaExhaustedError names "${err.accountLabel}" ` +
-              `but walked account is "${account.label}" — NOT stamping (cross-slot contagion blocked).`,
+            "[redis-chain] ATTRIBUTION GUARD: RedisQuotaExhaustedError names a different account — NOT stamping (cross-slot contagion blocked).",
           );
         }
       } else if (responseIndicatesQuotaExhaustion(0, message)) {
@@ -710,8 +713,7 @@ export async function runWithAccountChain<T>(
         stamp = !mentionsOther;
         if (!stamp) {
           console.warn(
-            `[redis-chain] ATTRIBUTION GUARD: quota-shaped error names another account, ` +
-              `not "${account.label}" — NOT stamping (aggregated sibling failure).`,
+            "[redis-chain] ATTRIBUTION GUARD: quota-shaped error names another account — NOT stamping (aggregated sibling failure).",
           );
         }
       }

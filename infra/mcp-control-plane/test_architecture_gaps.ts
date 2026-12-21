@@ -36,7 +36,7 @@ assert.equal(typeof liveNormalized.counts?.unreachable, "number");
 assert.equal(liveNormalized.counts?.danglingCount, 0);
 
 // বাংলা মন্তব্য: ২) ফ্যালব্যাক `ops/ops/architecture_gap_baseline.json` স্কিমা পরীক্ষা।
-const baselinePath = path.join(REPO_ROOT, "scripts", "ops", "architecture_gap_baseline.json");
+const baselinePath = path.join(REPO_ROOT, "ops", "ops", "architecture_gap_baseline.json");
 const baselineRaw = JSON.parse(readFileSync(baselinePath, "utf-8")) as Record<string, unknown>;
 const baselineNormalized = normalizeArchitectureGapReport(baselineRaw, baselinePath, 10);
 assert.ok(baselineNormalized.totalFindings > 0);

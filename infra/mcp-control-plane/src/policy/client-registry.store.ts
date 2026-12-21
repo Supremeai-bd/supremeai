@@ -305,11 +305,11 @@ export class UpstashClientRegistryStore extends NetworkRegistrySnapshot implemen
       );
       return value;
     } catch (err) {
+      // বাংলা (CodeQL js/clear-text-logging): err.message থেকে নয় — শুধু
+      // static কারণ লগ হয় (chain-less config বনাম redis-chain failure পার্থক্য থাকে)。
       const reason = chainLength === 0
         ? "no reachable Upstash account configured (set UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN)"
-        : err instanceof Error
-          ? err.message
-          : String(err);
+        : "redis chain error (details withheld: error text may embed REST credentials)";
       console.error(`[client-registry] hydration failed (${reason})`);
       this.hydrationVerified = false;
       throw new Error(`Client registry store unverifiable: ${reason}`);

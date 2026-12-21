@@ -247,7 +247,7 @@ export const PUSH_FILE_GOVERNANCE_PATH_PATTERNS: readonly RegExp[] = [
   /(?:^|\/)AGENTS\.md$/i,
   /^config\/owner_approvers\.json$/i,
   /^render\.yaml$/i,
-  /^infrastructure\/mcp-control-plane\/src\/policy\//i, // the Tower's own approval/RBAC code
+  /^infra\/mcp-control-plane\/src\/policy\//i, // the Tower's own approval/RBAC code (#2567: infrastructure/ → infra/)
 ];
 
 export type PushFileHitlMode = "scoped" | "always";

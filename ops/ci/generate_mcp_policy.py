@@ -30,15 +30,16 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-# Root-fix: canonical schema lives at core/config/ (config/ has no schema file).
+# #2567: core/ → apps/core/; config/ legacy fallback রাখা হলো।
 _SCHEMA_CANDIDATES = (
+    REPO_ROOT / "apps" / "core" / "config" / "mcp_policy_schema.json",
     REPO_ROOT / "core" / "config" / "mcp_policy_schema.json",
     REPO_ROOT / "config" / "mcp_policy_schema.json",
 )
 SCHEMA_PATH = next((p for p in _SCHEMA_CANDIDATES if p.exists()), _SCHEMA_CANDIDATES[0])
 TS_OUT = REPO_ROOT / "infra" / "mcp-control-plane" / "src" / "policy" / "policy.schema.generated.ts"
 # #2297 R3-3b: canonical generated module lives under core/mcp_runtime/ (core/mcp_policy_schema_generated.py is a sys.modules shim).
-PY_OUT = REPO_ROOT / "core" / "mcp_runtime" / "mcp_policy_schema_generated.py"
+PY_OUT = REPO_ROOT / "apps" / "core" / "mcp_runtime" / "mcp_policy_schema_generated.py"
 
 
 def _schema_hash(schema: dict) -> str:

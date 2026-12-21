@@ -74,8 +74,9 @@ function testPathMatchesAnyGlob(): void {
   assert.equal(pathIsRelevant("infra/mcp-control-plane/README.md", mcpWatchPaths, mcpExcludePaths), false);
 
   const targets = loadAuthoritativeServices();
-  assert.deepEqual(targets.api.watchPaths, ["gateway/**", "render.yaml", "ops/runtime/infisical_bootstrap.py"]);
-  assert.deepEqual(targets.api.excludePaths, ["ops/lib/render_client.py", "gateway/tests/**"]);
+  // #2567 রি-স্ট্রাকচার: SSOT yaml-এ apps/gateway/** — expectation ও নতুন layout-এ।
+  assert.deepEqual(targets.api.watchPaths, ["apps/gateway/**", "render.yaml", "ops/runtime/infisical_bootstrap.py"]);
+  assert.deepEqual(targets.api.excludePaths, ["ops/lib/render_client.py", "apps/gateway/tests/**"]);
   assert.deepEqual(targets.mcp.watchPaths, mcpWatchPaths);
   assert.deepEqual(targets.mcp.excludePaths, mcpExcludePaths);
 }

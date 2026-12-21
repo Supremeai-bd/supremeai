@@ -75,8 +75,9 @@ export const CANONICAL_TOPOLOGY_DEFAULTS: Record<string, AuthoritativeServiceTar
     releasePath: "/release",
     repo: "Supremeai-bd/supremeai",
     branch: "main",
-    watchPaths: ["gateway/**", "render.yaml", "ops/runtime/infisical_bootstrap.py"],
-    excludePaths: ["gateway/tests/**", "ops/lib/render_client.py"],
+    // #2567 রি-স্ট্রাকচার: gateway/ → apps/gateway/ (config/service_registry.yaml SSOT-সহ sync)
+    watchPaths: ["apps/gateway/**", "render.yaml", "ops/runtime/infisical_bootstrap.py"],
+    excludePaths: ["ops/lib/render_client.py", "apps/gateway/tests/**"],
     source: "default",
   },
   core: {
@@ -91,7 +92,9 @@ export const CANONICAL_TOPOLOGY_DEFAULTS: Record<string, AuthoritativeServiceTar
     releasePath: "/release",
     repo: "Supremeai-bd/supremeai",
     branch: "main",
-    watchPaths: ["core/**", "backend/**", "requirements*", "pyproject.toml", "Dockerfile", "ops/lib/**", "ops/runtime/**"],
+    // #2567: backend/→apps/core; SSOT yaml-এর সাথে হুবহু
+    watchPaths: ["apps/core/**", "render.yaml"],
+    excludePaths: ["apps/core/tests/**"],
     source: "default",
   },
   worker: {
@@ -106,7 +109,8 @@ export const CANONICAL_TOPOLOGY_DEFAULTS: Record<string, AuthoritativeServiceTar
     releasePath: "/release",
     repo: "Supremeai-bd/supremeai",
     branch: "main",
-    watchPaths: ["core/**", "render.yaml", "ops/lib/**"],
+    watchPaths: ["apps/core/**", "render.yaml"],
+    excludePaths: ["apps/core/tests/**"],
     source: "default",
   },
   scraper: {
@@ -121,7 +125,8 @@ export const CANONICAL_TOPOLOGY_DEFAULTS: Record<string, AuthoritativeServiceTar
     releasePath: "/release",
     repo: "Supremeai-bd/supremeai",
     branch: "main",
-    watchPaths: ["browser/**", "core/**", "render.yaml", "ops/lib/**", "ops/runtime/**"],
+    watchPaths: ["apps/browser/Dockerfile", "apps/browser/requirements.txt", "apps/browser/*.py", "render.yaml"],
+    excludePaths: ["apps/browser/*/**"],
     source: "default",
   },
   mcp: {
@@ -157,7 +162,7 @@ export const CANONICAL_TOPOLOGY_DEFAULTS: Record<string, AuthoritativeServiceTar
     releasePath: "/release",
     repo: "Supremeai-bd/supremeai",
     branch: "main",
-    watchPaths: ["brain/**", "core/**", "render.yaml", "ops/lib/**"],
+    watchPaths: ["apps/core/services/brain/**", "render.yaml"],
     source: "default",
   },
   frontend: {

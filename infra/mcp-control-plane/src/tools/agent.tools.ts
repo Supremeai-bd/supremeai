@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 import { RequestContextStore } from "../policy/auth.context.js";
+import { redactSecretsInText } from "../lib/masking.js";
 import {
   listHeartbeats,
   recordHeartbeat,
@@ -78,10 +79,12 @@ export async function registerAgentTools(server: McpServer): Promise<void> {
           content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
         };
       } catch (err) {
-  console.error(err instanceof Error ? err.name : "error");
+        // বাংলা (CodeQL js/clear-text-logging): tainted err-এর property read
+        // log-এ যাবে না — static tag; agent-facing text ও masking দিয়ে যায়।
+        console.error("[agent-tools] tool execution failed");
         return {
           isError: true,
-          content: [{ type: "text", text: `Error: ${(err as Error).message}` }],
+          content: [{ type: "text", text: `Error: ${redactSecretsInText((err as Error).message)}` }],
         };
       }
     }

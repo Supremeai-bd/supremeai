@@ -284,7 +284,7 @@ for (const [name, run] of regressions) {
 }
 
 // বাংলা (#1135): fresh CREATE যথেষ্ট নয় — পুরোনো registry-ও নিরাপদে reconcile হবে।
-const ddl = readFileSync(new URL("../../core/database/supabase/mcp_clients_registry.sql", import.meta.url), "utf8")
+const ddl = readFileSync(new URL("../../apps/core/database/supabase/mcp_clients_registry.sql", import.meta.url), "utf8")
   .replace(/--[^\n]*/g, "");
 check("registry migration is atomic", /^\s*BEGIN;/i.test(ddl) && /COMMIT;\s*$/i.test(ddl));
 for (const [column, type] of [["tool_profile", "TEXT"], ["suspended_reason", "TEXT"], ["rotated_at", "TIMESTAMPTZ"]]) {
