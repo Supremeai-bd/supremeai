@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(ROOT / "ops" / "ci"))
 import yaml  # noqa: E402
 
 BATTERY_ONLY = {"Run Full Unit & Component Guard Battery", "Coverage gate (PR lane — floors measured on this battery)"}
@@ -43,7 +43,7 @@ def test_every_step_runs_on_exactly_the_intended_shard():
         assert "matrix.shard == 'guards'" in cond and "battery" not in cond, name
     # বাংলা: setup/install দুই shard-এই লাগে (ratchet/fuzz core import করে) — কোনো shard-শর্ত নয়
     install = steps["Install dependencies"]
-    assert "if" not in install and "-r core/requirements.lock" in install["run"]
+    assert "if" not in install and "-r apps/core/requirements.lock" in install["run"]
     unscoped = [n for n, s in steps.items() if "matrix.shard" not in str(s.get("if", ""))]
     # বাংলা (#2080 Phase 3): shard-নিরপেক্ষ ধাপ = dependency ইনস্টল + বুটস্ট্র্যাপ।
     # আগে এখানে **সরাসরি** `actions/setup-python@` খোঁজা হতো, কিন্তু preflight এখন

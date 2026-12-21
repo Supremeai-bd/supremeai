@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-ROUTES_DIR = REPO_ROOT / "core" / "api" / "routes"
+ROUTES_DIR = REPO_ROOT / "apps" / "core" / "api" / "routes"
 
 #: গেটওয়ে-ইনস্ট্যান্স মনে রাখা নাম — `from apps.core.llm.llm_gateway import <n>`।
 GATEWAY_IMPORT_NAMES = {"llm_gateway", "get_llm_gateway", "GatewayManager"}
@@ -35,7 +35,7 @@ def _collect_gateway_names(tree: ast.AST) -> set[str]:
     names: set[str] = set()
     for node in ast.walk(tree):
         # from apps.core.llm.llm_gateway import llm_gateway → instance alias
-        if isinstance(node, ast.ImportFrom) and node.module == "apps.core.llm.llm_gateway":
+        if isinstance(node, ast.ImportFrom) and node.module in ("apps.core.llm.llm_gateway", "core.llm.llm_gateway"):
             for alias in node.names:
                 if alias.name in GATEWAY_IMPORT_NAMES and alias.name != "get_llm_gateway":
                     names.add(alias.asname or alias.name)

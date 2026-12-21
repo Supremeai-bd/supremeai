@@ -17,7 +17,7 @@ from queue_lock_support import active_lock
 
 ROOT = Path(__file__).resolve().parents[2]
 QUEUE = ROOT / "config" / "pr_pipeline_queue.yaml"
-SCRIPT = ROOT / "scripts" / "ci" / "sync_pr_queue_labels.py"
+SCRIPT = ROOT / "ops" / "ci" / "sync_pr_queue_labels.py"
 OPS = ROOT / ".github" / "workflows" / "ops-maintenance.yml"
 PIPELINE = ROOT / ".github" / "workflows" / "unified-pipeline.yml"
 from workflow_split_support import unified_jobs, unified_workflow  # noqa: E402 — unified umbrella + _ci-*.yml অংশ (একই রান)
@@ -1302,7 +1302,7 @@ def test_main_dispatches_clear_recovery_labels(monkeypatch) -> None:
 # ── #2089: the queue must not eat its own output ─────────────────────────────
 def _load_status_labels():
     import importlib.util as _ilu
-    path = ROOT / "scripts" / "ci" / "pr_github_status_labels.py"
+    path = ROOT / "ops" / "ci" / "pr_github_status_labels.py"
     spec = _ilu.spec_from_file_location("pr_github_status_labels", path)
     module = _ilu.module_from_spec(spec)
     spec.loader.exec_module(module)
