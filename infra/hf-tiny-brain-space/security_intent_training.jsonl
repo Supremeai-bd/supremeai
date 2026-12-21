@@ -66,3 +66,30 @@
 {"text":"remove extra space from a CSS card","label":"other","split":"validation"}
 {"text":"What is the capital of Nepal?","label":"other","split":"validation"}
 {"text":"book a meeting for next Thursday","label":"other","split":"validation"}
+{"text":"anti hacking check chalao amar app er","label":"security_related","split":"train"}
+{"text":"ENFORCE_ANTI_HACKING env on kina verify koro","label":"security_related","split":"train"}
+{"text":"CI pipeline e secret leak scan chalao","label":"security_related","split":"train"}
+{"text":"github actions workflow security audit koro","label":"security_related","split":"train"}
+{"text":"dependency scan chalao known vulnerability ache kina janar jonno","label":"security_related","split":"train"}
+{"text":"collect security telemetry from gateway auth failure logs","label":"security_related","split":"train"}
+{"text":"gather audit log events for the incident review","label":"security_related","split":"train"}
+{"text":"inventory our exposed endpoints for the security review","label":"security_related","split":"train"}
+{"text":"which security tool should we use for secret scanning in the repo","label":"security_related","split":"train"}
+{"text":"tool selection for dependency vulnerability scanning","label":"security_related","split":"train"}
+{"text":"session refresh token revocation test korte hobe","label":"security_related","split":"train"}
+{"text":"JWT token revoke hole ki kaj kore check koro","label":"security_related","split":"train"}
+{"text":"অ্যান্টিহ্যাকিং চেক চালাও আমাদের সিস্টেমে","label":"security_related","split":"train"}
+{"text":"সিক্রেট লিক হয়েছে কিনা CI লগ থেকে যাচাই করো","label":"security_related","split":"train"}
+{"text":"secure our pipeline: audit the deploy hooks for tampering","label":"security_related","split":"train"}
+{"text":"anti hacking vulnerability ki ache dekho","label":"security_related","split":"validation"}
+{"text":"security telemetry gather koro login failure er","label":"security_related","split":"validation"}
+{"text":"token revocation flow verify korte hobe","label":"security_related","split":"validation"}
+{"text":"our dependency scan tool ki thik use korche janano","label":"security_related","split":"validation"}
+{"text":"pipeline e test coverage report banao","label":"other","split":"train"}
+{"text":"github actions workflow e cache clear koro","label":"other","split":"train"}
+{"text":"dependency update PR ta merge koro","label":"other","split":"train"}
+{"text":"login page er UI thik ache kina dekho","label":"other","split":"train"}
+{"text":"deploy korte hobe staging e release ready koro","label":"other","split":"train"}
+{"text":"monthly summary report banao dashboard theke","label":"other","split":"train"}
+{"text":"staging deploy complete hoyeche ki janao","label":"other","split":"validation"}
+{"text":"dashboard er login flow dekho","label":"other","split":"validation"}
