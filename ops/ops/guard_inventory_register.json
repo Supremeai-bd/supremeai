@@ -1,7 +1,7 @@
 {
   "_comment": "Guards with no caller, frozen with a reason. Every entry here is a rule nobody enforces. Removing an entry (after wiring the guard) is the desired direction.",
   "_note": "Each entry is a rule nobody enforces. Prefer wiring the guard into run_all_guards.py over adding it here.",
-  "_count": 13,
+  "_count": 14,
   "known_orphans": {
     "check_ci_failures.py": "crashes: needs `gh` auth to list failed runs; not a bare-runner gate",
     "generate_gateway_keys.py": "generator: a no-arg run is its production path (writes keys)",
@@ -15,6 +15,7 @@
     "manifest_parity_helpers.py": "library, not a guard: manifest parser and import-scanner helpers imported by manifest_parity_guard.py (split to stay within new_code_budget_guard 300-line limit).",
     "openapi_servers.py": "helper, not a gate: generates the OpenAPI `servers` block (deployment manifest -> spec) and is imported by core/scripts/validate_openapi.py + gateway/scripts/validate_gateway_openapi.py. Its output IS enforced — ops/ci/openapi_spec_parity_guard.py compares committed `servers` against the regenerated ones and fails on drift (#2080 Phase 3).",
     "cve_guard_common.py": "shared library (not a runnable gate): js/npm/py_dep_cve_guard import it via bare `from cve_guard_common import ...`; the inventory's roster/workflow regex only sees `ops/ci/<name>.py` refs — wired transitively through the 3 dep-CVE guards (D5 #2230)",
-    "tiny_brain_pr_guard.py": "retired with the PR queue (2026-12-16, continuation of #2336): the ai-evaluate-and-approve landing lane is gone - landing is GitHub native auto-merge gated on ci-pr.yml checks; script kept as a library."
+    "tiny_brain_pr_guard.py": "retired with the PR queue (2026-12-16, continuation of #2336): the ai-evaluate-and-approve landing lane is gone - landing is GitHub native auto-merge gated on ci-pr.yml checks; script kept as a library.",
+    "apply_cross_repo_patch.py": "retired caller with the sync-cross-repo-patches job (Phase 4, #2598/PR #2628): Rule #10 loop-stop consumed every .patches/public file (#2620/#2628), so no workflow runs it anymore; CLI kept for manual re-application, covered by tests/test_apply_cross_repo_patch.py."
   }
 }

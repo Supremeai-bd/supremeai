@@ -20,10 +20,10 @@ from pathlib import Path
 
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-BACKEND_DIR = REPO_ROOT / "core"
+REPO_ROOT = Path(__file__).resolve().parents[4]  # repo root (#2567: parents[4])
+BACKEND_DIR = REPO_ROOT / "apps" / "core"  # core/ → apps/core/
 POLICY_PATH = BACKEND_DIR / "config" / "routing_policy.json"
-ENV_EXAMPLE = REPO_ROOT / ".env.example"
+ENV_EXAMPLE = REPO_ROOT / ".env.example"  # repo-root file (যেটা parents[3]=apps হলে ভাঙত)
 VISION_SERVICE = BACKEND_DIR / "services" / "vision_service.py"
 VOICE_SERVICE = BACKEND_DIR / "services" / "voice_service.py"
 

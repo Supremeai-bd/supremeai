@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
+REPO_ROOT = Path(__file__).resolve().parents[4]
 PLANNER_PATH = REPO_ROOT / "scripts" / "ci" / "plan_backend_test_groups.py"
 
 if not PLANNER_PATH.is_file():

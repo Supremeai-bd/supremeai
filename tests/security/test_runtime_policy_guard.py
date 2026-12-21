@@ -26,6 +26,11 @@ def test_guard_rejects_missing_and_drift(tmp_path):
         (src / name).write_bytes(b'{"v": 1}\n')
         (vendor / name).write_bytes(b'{"v": 1}\n')
     assert guard.check_runtime_policy_copies(tmp_path) == []
+    # #2630: public-mirror byte-faithful (-text) → CRLF canonical ≠ LF vendored
+    # হলেও কনটেন্ট-সমান মানেই pass (line-ending noise false-red নয়)।
+    (src / "network-policy.json").write_bytes(b'{"v": 1}\r\n')
+    assert guard.check_runtime_policy_copies(tmp_path) == []
+    (src / "network-policy.json").write_bytes(b'{"v": 1}\n')
     (vendor / "network-policy.json").write_bytes(b'{"v": 2}\n')
     assert any("differs" in e for e in guard.check_runtime_policy_copies(tmp_path))
     (vendor / "pii-policy.json").unlink()

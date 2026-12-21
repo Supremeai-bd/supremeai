@@ -59,9 +59,9 @@ def test_classify_read_and_send():
 
 
 def test_chokepoint_prefixes():
-    assert is_chokepoint("core/llm/llm_gateway/registry.py")
+    assert is_chokepoint("apps/core/llm/llm_gateway/registry.py")  # #2567: core/ → apps/core/
     assert is_chokepoint("infra/edge-gateway/src/lib/providerVault.ts")
-    assert not is_chokepoint("core/api/routes/chat.py")
+    assert not is_chokepoint("apps/core/api/routes/chat.py")
 
 
 def test_inventory_excludes_test_and_schema_dirs(tmp_path: Path):

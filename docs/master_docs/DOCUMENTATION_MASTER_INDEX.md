@@ -2,7 +2,7 @@
 
 This document provides a comprehensive, centralized index of all documentation, specification, and operational markdown (`.md`) files in the SupremeAI repository.
 
-**Total Document Files Tracked:** `252`  
+**Total Document Files Tracked:** `249`  
 **Generated Date:** `2026-09-12`  
 
 ---
@@ -30,7 +30,6 @@ This document provides a comprehensive, centralized index of all documentation, 
 | [infra](#infra) | 9 |
 | [ops](#ops) | 1 |
 | [public-mirror](#public-mirror) | 39 |
-| [reports](#reports) | 3 |
 | [skills](#skills) | 17 |
 | [tests](#tests) | 2 |
 
@@ -361,40 +360,32 @@ This document provides a comprehensive, centralized index of all documentation, 
 | 229 | [`public-mirror/src/evals/data/DATA_READINESS.md`](../../public-mirror/src/evals/data/DATA_READINESS.md) | **Phase-0 data readiness** | Verified by reading this repository on 2026-12-09. Every claim below is a command you can |
 | 230 | [`public-mirror/src/evals/routing/BASELINE.md`](../../public-mirror/src/evals/routing/BASELINE.md) | **Phase-0 routing baseline — what is measured, and what it is worth** | Two independent sets. `held-out-v7` was run once and never tuned against — it still reads 66.7% |
 
-## reports
-
-| # | File Path / Name | Title / Header | Purpose & Summary |
-| :--- | :--- | :--- | :--- |
-| 231 | [`reports/security/vuln-scan-2a7dfa25921a.md`](../../reports/security/vuln-scan-2a7dfa25921a.md) | **🔒 SupremeAI Security Scan Report** | System documentation and operational guidance file. |
-| 232 | [`reports/security/vuln-scan-f1d7a81b3a68.md`](../../reports/security/vuln-scan-f1d7a81b3a68.md) | **🔒 SupremeAI Security Scan Report** | System documentation and operational guidance file. |
-| 233 | [`reports/security/vuln-scan-fbbfb1875918.md`](../../reports/security/vuln-scan-fbbfb1875918.md) | **🔒 SupremeAI Security Scan Report** | System documentation and operational guidance file. |
-
 ## skills
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 234 | [`skills/ai-knowledge-acquisition/SKILL.md`](../../skills/ai-knowledge-acquisition/SKILL.md) | **AI Knowledge Acquisition, Understanding & Learning** | Collect, compare, verify and store knowledge from other AI models and agents (ChatGPT, Claude, Gemini, DeepSeek, Grok, SupremeAI agents) as structured, prove... |
-| 235 | [`skills/ai-knowledge-acquisition/references/conflict-and-trust.md`](../../skills/ai-knowledge-acquisition/references/conflict-and-trust.md) | **Comparing sources, resolving conflicts, assigning trust** | Three AIs repeating one unsupported claim is still one unsupported claim. |
-| 236 | [`skills/ai-knowledge-acquisition/references/decision-and-human-context.md`](../../skills/ai-knowledge-acquisition/references/decision-and-human-context.md) | **Decision reasoning and human context (use only when knowledge will drive an action)** | Scale effort to risk and reversibility. A routine, reversible, low-risk action needs one line of reasoning. Do not invent arguments for both sides when evide... |
-| 237 | [`skills/ai-knowledge-acquisition/references/elicitation-protocol.md`](../../skills/ai-knowledge-acquisition/references/elicitation-protocol.md) | **Elicitation protocol (asking other AIs)** | Question: {question} |
-| 238 | [`skills/ai-knowledge-acquisition/references/storage-routing.md`](../../skills/ai-knowledge-acquisition/references/storage-routing.md) | **Storage routing (verify before use)** | Never assume a tool works. Probe with a read-only call first and report the real result. A tool that is listed but returns an error is **unavailable**. |
-| 239 | [`skills/autonomous-developer/SKILL.md`](../../skills/autonomous-developer/SKILL.md) | **Autonomous Developer** | Implement a narrowly scoped task safely with smallest suitable change, tests, and rollback approach. |
-| 240 | [`skills/ci-self-healing/SKILL.md`](../../skills/ci-self-healing/SKILL.md) | **CI Failure & Self-Healing** | Diagnose failing builds and tests, search prior incidents, propose or implement a safe fix, and rerun verification. |
-| 241 | [`skills/cost-resource-optimizer/SKILL.md`](../../skills/cost-resource-optimizer/SKILL.md) | **Cost & Resource Optimizer** | Measure resource consumption, latency, failures, and provider cost; recommend evidence-based simplification. |
-| 242 | [`skills/documentation-contract-keeper/SKILL.md`](../../skills/documentation-contract-keeper/SKILL.md) | **Documentation & API Contract Keeper** | Update docs, schemas, examples, and integration contracts when implementation changes. |
-| 243 | [`skills/mcp-tower-operator/SKILL.md`](../../skills/mcp-tower-operator/SKILL.md) | **MCP Tower Operator** | Discover and operate approved tools and services through capability contracts. |
-| 244 | [`skills/provider-pool-failover/SKILL.md`](../../skills/provider-pool-failover/SKILL.md) | **Provider Pool & Failover** | Give agents a stable logical capability while infrastructure selects a healthy configured account/provider. |
-| 245 | [`skills/repository-auditor/SKILL.md`](../../skills/repository-auditor/SKILL.md) | **Repository Auditor & Ecosystem Scout** | Inspect repositories and connected project components, discover actionable risks and opportunities, and create evidence-backed findings. Read-only by default. |
-| 246 | [`skills/security-secret-hygiene/SKILL.md`](../../skills/security-secret-hygiene/SKILL.md) | **Security & Secret Hygiene** | Detect exposed credentials, unsafe configuration, overbroad permissions, and risky changes. |
-| 247 | [`skills/task-planner-scope-manager/SKILL.md`](../../skills/task-planner-scope-manager/SKILL.md) | **Task Planner & Scope Manager** | Break a task into small verifiable steps, select skills and tools, define acceptance criteria, and stop when scope is exceeded. |
-| 248 | [`skills/universal-ai-web-bridge/SKILL.md`](../../skills/universal-ai-web-bridge/SKILL.md) | **Universal AI Web Bridge** | Send prompts to an AI web interface through an authorized browser session and retrieve replies. |
-| 249 | [`skills/verification-guardian/SKILL.md`](../../skills/verification-guardian/SKILL.md) | **Verification & Release Guardian** | Independently verify changes before merge or release (scope, tests, regression, security, secrets, rollback). |
-| 250 | [`skills/visual-generation/SKILL.md`](../../skills/visual-generation/SKILL.md) | **Visual Generation (Zero-Cost Code-to-Image)** | Convert any user image/visual requirement into a zero-cost JSON Scene Recipe (code-to-image via the Tiny AI Brain) and render it as SVG/HTML/PNG — no paid im... |
+| 231 | [`skills/ai-knowledge-acquisition/SKILL.md`](../../skills/ai-knowledge-acquisition/SKILL.md) | **AI Knowledge Acquisition, Understanding & Learning** | Collect, compare, verify and store knowledge from other AI models and agents (ChatGPT, Claude, Gemini, DeepSeek, Grok, SupremeAI agents) as structured, prove... |
+| 232 | [`skills/ai-knowledge-acquisition/references/conflict-and-trust.md`](../../skills/ai-knowledge-acquisition/references/conflict-and-trust.md) | **Comparing sources, resolving conflicts, assigning trust** | Three AIs repeating one unsupported claim is still one unsupported claim. |
+| 233 | [`skills/ai-knowledge-acquisition/references/decision-and-human-context.md`](../../skills/ai-knowledge-acquisition/references/decision-and-human-context.md) | **Decision reasoning and human context (use only when knowledge will drive an action)** | Scale effort to risk and reversibility. A routine, reversible, low-risk action needs one line of reasoning. Do not invent arguments for both sides when evide... |
+| 234 | [`skills/ai-knowledge-acquisition/references/elicitation-protocol.md`](../../skills/ai-knowledge-acquisition/references/elicitation-protocol.md) | **Elicitation protocol (asking other AIs)** | Question: {question} |
+| 235 | [`skills/ai-knowledge-acquisition/references/storage-routing.md`](../../skills/ai-knowledge-acquisition/references/storage-routing.md) | **Storage routing (verify before use)** | Never assume a tool works. Probe with a read-only call first and report the real result. A tool that is listed but returns an error is **unavailable**. |
+| 236 | [`skills/autonomous-developer/SKILL.md`](../../skills/autonomous-developer/SKILL.md) | **Autonomous Developer** | Implement a narrowly scoped task safely with smallest suitable change, tests, and rollback approach. |
+| 237 | [`skills/ci-self-healing/SKILL.md`](../../skills/ci-self-healing/SKILL.md) | **CI Failure & Self-Healing** | Diagnose failing builds and tests, search prior incidents, propose or implement a safe fix, and rerun verification. |
+| 238 | [`skills/cost-resource-optimizer/SKILL.md`](../../skills/cost-resource-optimizer/SKILL.md) | **Cost & Resource Optimizer** | Measure resource consumption, latency, failures, and provider cost; recommend evidence-based simplification. |
+| 239 | [`skills/documentation-contract-keeper/SKILL.md`](../../skills/documentation-contract-keeper/SKILL.md) | **Documentation & API Contract Keeper** | Update docs, schemas, examples, and integration contracts when implementation changes. |
+| 240 | [`skills/mcp-tower-operator/SKILL.md`](../../skills/mcp-tower-operator/SKILL.md) | **MCP Tower Operator** | Discover and operate approved tools and services through capability contracts. |
+| 241 | [`skills/provider-pool-failover/SKILL.md`](../../skills/provider-pool-failover/SKILL.md) | **Provider Pool & Failover** | Give agents a stable logical capability while infrastructure selects a healthy configured account/provider. |
+| 242 | [`skills/repository-auditor/SKILL.md`](../../skills/repository-auditor/SKILL.md) | **Repository Auditor & Ecosystem Scout** | Inspect repositories and connected project components, discover actionable risks and opportunities, and create evidence-backed findings. Read-only by default. |
+| 243 | [`skills/security-secret-hygiene/SKILL.md`](../../skills/security-secret-hygiene/SKILL.md) | **Security & Secret Hygiene** | Detect exposed credentials, unsafe configuration, overbroad permissions, and risky changes. |
+| 244 | [`skills/task-planner-scope-manager/SKILL.md`](../../skills/task-planner-scope-manager/SKILL.md) | **Task Planner & Scope Manager** | Break a task into small verifiable steps, select skills and tools, define acceptance criteria, and stop when scope is exceeded. |
+| 245 | [`skills/universal-ai-web-bridge/SKILL.md`](../../skills/universal-ai-web-bridge/SKILL.md) | **Universal AI Web Bridge** | Send prompts to an AI web interface through an authorized browser session and retrieve replies. |
+| 246 | [`skills/verification-guardian/SKILL.md`](../../skills/verification-guardian/SKILL.md) | **Verification & Release Guardian** | Independently verify changes before merge or release (scope, tests, regression, security, secrets, rollback). |
+| 247 | [`skills/visual-generation/SKILL.md`](../../skills/visual-generation/SKILL.md) | **Visual Generation (Zero-Cost Code-to-Image)** | Convert any user image/visual requirement into a zero-cost JSON Scene Recipe (code-to-image via the Tiny AI Brain) and render it as SVG/HTML/PNG — no paid im... |
 
 ## tests
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 251 | [`tests/specs/ci/README.md`](../../tests/specs/ci/README.md) | **CI pipeline: Python executable specs** | They moved here from `ops/ci/` in dead-code audit batch 12 (#892) because no workflow, hook or module runs them. The live counterparts are: |
-| 252 | [`tests/specs/tower/README.md`](../../tests/specs/tower/README.md) | **MCP Tower: Python executable specs** | These are **test oracles, not production code**. The real implementation is the TypeScript MCP Tower in `infra/mcp-control-plane/`. Each file pins one contra... |
+| 248 | [`tests/specs/ci/README.md`](../../tests/specs/ci/README.md) | **CI pipeline: Python executable specs** | They moved here from `ops/ci/` in dead-code audit batch 12 (#892) because no workflow, hook or module runs them. The live counterparts are: |
+| 249 | [`tests/specs/tower/README.md`](../../tests/specs/tower/README.md) | **MCP Tower: Python executable specs** | These are **test oracles, not production code**. The real implementation is the TypeScript MCP Tower in `infra/mcp-control-plane/`. Each file pins one contra... |
 

@@ -1,14 +1,27 @@
 """SupremeAI stealth web-relay forwarder (Priority-1 $0 engine).
 
 Mirrors the contract in docs/SUPREMEAI_BROWSER_INTEGRATION.md §9.6:
-  POST <STEALTH_WEBHOOK_URL>/api/chat   (or configured path)
+  POST <STEALTH_WEBHOOK_URL>/api/chat   (or configured path — always rewritten
+                                        to the OpenAI-compatible
+                                        /v1/chat/completions target)
   headers: X-Stealth-Secret (when configured)
   body:    the OpenAI chat-completion request body (messages, model, ...)
   returns: (status, parsed_json_or_none, latency_ms)
 
-Transport is stdlib asyncio (no third-party client) so the gateway stays
-dependency-light and offline-testable. The function is injectable into
-create_app so tests can stub it deterministically.
+Transport (2026-12-21 speed audit):
+- Primary: the shared pooled httpx.AsyncClient (keep-alive + HTTP/2 + TLS
+  session reuse) — the old transport opened a fresh TCP+TLS handshake and sent
+  ``Connection: close`` per request, paying full handshake RTT every call.
+  httpx is already a hard gateway dependency (provider_chain / adapters), so
+  this adds no new package.
+- Fallback: the original stdlib asyncio transport, kept verbatim for
+  dependency-light/offline environments (and as the honest fallback if the
+  pooled client cannot be constructed).
+- Negative-result cache (``service.relay_health``): a relay that just answered
+  404/5xx or timed out is fast-skipped with (0, None, 0) during its cooldown
+  instead of paying the full RTT again. Admin purge: POST /admin/relay/refresh.
+
+The function is injectable into create_app so tests can stub it deterministically.
 """
 
 from __future__ import annotations
@@ -67,32 +80,98 @@ def assemble_sse_completion(text: str) -> dict[str, Any] | None:
     return parsed
 
 
-async def forward_stealth_webhook(
+def _normalize_target(url: str) -> str:
+    """Rewrite the operator URL to the exact /v1/chat/completions target.
+
+    বাংলা: operators STEALTH_WEBHOOK_URL-এ base host, /api/chat বা /chat
+    লিখতে পারেন — ব্রিজ বোঝে শুধু OpenAI-compatible path। (adapters.
+    normalize_stealth_url-এর হালকা প্রতিরূপ; এই মডিউল dependency-light থাকুক।)
+    """
+    full = url if "://" in url else "http://" + url
+    base = full.split("?", 1)[0].rstrip("/")
+    if base.endswith(("/api/chat", "/chat", "/dispatch", "/mcp")):
+        base = base.rsplit("/", 1)[0].rstrip("/")
+    if not base.endswith("/v1/chat/completions"):
+        if base.endswith("/v1"):
+            base = base + "/chat/completions"
+        else:
+            base = base + "/v1/chat/completions"
+    return base + (full[len(full.split("?", 1)[0]):] if "?" in full else "")
+
+
+async def _forward_pooled(
+    target: str,
+    secret: str | None,
+    body: bytes,
+    timeout: float,
+) -> tuple[int, Any, int] | None:
+    """Pooled-httpx transport; None means "unavailable, use the stdlib path"."""
+    try:
+        import httpx
+
+        try:
+            from gateway.service.relay_health import is_relay_down, note_relay_failure, note_relay_success
+        except ImportError:  # flat namespace (gateway/ on sys.path)
+            from service.relay_health import is_relay_down, note_relay_failure, note_relay_success  # type: ignore[no-redef]
+
+        # বাংলা: সাম্প্রতে 404/5xx/timeout দেখা রিলে — শূন্য RTT-তে সৎ
+        # transport failure (কলার তখন সরাসরি পরের উৎসে fail over করে)।
+        if is_relay_down(target):
+            return 0, None, 0
+
+        started = time.monotonic()
+        # বাংলা: adapters-এর shared stealth client পুনঃব্যবহার — এক পুল, এক
+        # জীবনচক্র; import ফাংশনের ভিতরে (module-load cycle এড়াতে)।
+        try:
+            from gateway.service.providers.adapters import _get_stealth_client
+        except ImportError:
+            from service.providers.adapters import _get_stealth_client  # type: ignore[no-redef]
+        client = _get_stealth_client()
+        headers = {"Content-Type": "application/json"}
+        if secret:
+            headers["X-Stealth-Secret"] = secret
+            headers["Authorization"] = f"Bearer {secret}"
+        try:
+            resp = await client.post(
+                target,
+                content=body,
+                headers=headers,
+                timeout=httpx.Timeout(timeout, connect=5.0),
+            )
+        except (httpx.HTTPError, OSError, asyncio.TimeoutError):
+            note_relay_failure(target, 0, "connect")
+            return 0, None, int((time.monotonic() - started) * 1000)
+        status = resp.status_code
+        parsed: Any = None
+        if resp.content:
+            try:
+                parsed = json.loads(resp.content)
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                try:
+                    parsed = assemble_sse_completion(resp.content.decode("utf-8", errors="replace"))
+                except Exception:
+                    parsed = None
+        if 200 <= status < 300:
+            note_relay_success(target)
+        else:
+            note_relay_failure(target, status, f"http_{status}")
+        return status, parsed, int((time.monotonic() - started) * 1000)
+    except Exception:
+        # বাংলা: pooled পথে অপ্রত্যাশিত সমস্যা হলে stdlib পথই চুক্তি বহন করবে।
+        return None
+
+
+async def _forward_stdlib(
     url: str,
     secret: str | None,
     body: bytes,
     timeout: float = 10.0,
 ) -> tuple[int, Any, int]:
-    """Forward a chat-completion request to the stealth (browser) relay.
-
-    Returns (http_status, parsed_json_or_None, latency_ms). On transport
-    failure returns (0, None, latency_ms) so callers can fail over honestly
-    without fabricating a response.
-    """
+    """Original stdlib asyncio transport (verbatim behaviour, no pooling)."""
     if not url:
         return 0, None, 0
     started = time.monotonic()
-    # Normalise: ensure a path.
-    full = url if "://" in url else "http://" + url
-    # The bridge exposes an OpenAI-compatible endpoint at /v1/chat/completions.
-    # Always target that (it understands the messages[] body we send). If the
-    # operator pointed at /api/chat or /chat, rewrite to the compatible path.
-    base = full.split("?", 1)[0].rstrip("/")
-    if base.endswith(("/api/chat", "/chat")):
-        base = base.rsplit("/", 1)[0].rstrip("/")
-    if not base.endswith("/v1/chat/completions"):
-        base = base + "/v1/chat/completions"
-    full = base + (full[len(full.split("?", 1)[0]) :] if "?" in full else "")
+    full = _normalize_target(url)
     rest = full.split("://", 1)[1]
     host_port, _, path = rest.partition("/")
     host, _, port_s = host_port.partition(":")
@@ -165,3 +244,24 @@ async def forward_stealth_webhook(
         writer.close()
         with contextlib.suppress(Exception):
             await writer.wait_closed()
+
+
+async def forward_stealth_webhook(
+    url: str,
+    secret: str | None,
+    body: bytes,
+    timeout: float = 10.0,
+) -> tuple[int, Any, int]:
+    """Forward a chat-completion request to the stealth (browser) relay.
+
+    Returns (http_status, parsed_json_or_None, latency_ms). On transport
+    failure returns (0, None, latency_ms) so callers can fail over honestly
+    without fabricating a response.
+    """
+    if not url:
+        return 0, None, 0
+    target = _normalize_target(url)
+    pooled = await _forward_pooled(target, secret, body, timeout)
+    if pooled is not None:
+        return pooled
+    return await _forward_stdlib(url, secret, body, timeout)
