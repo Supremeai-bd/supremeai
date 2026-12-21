@@ -44,7 +44,7 @@ def run_health_check():
 def run_knowledge_ops(inject: bool = False, verify: bool = True):
     """Run knowledge base verification and vector injection."""
     print("=== [SupremeOps] Knowledge Operations ===")
-    # বাংলা মন্তব্য: ডিলিট হওয়া tools.tool_knowledge_injector-এর বদলে ক্যানোনিকাল KnowledgeBaseIndexer ও TOOLS রেজিস্ট্রি ব্যবহার
+    # বাংলা মন্তব্য: ডিলিট হওয়া tools.tool_knowledge_injector-এর বদলে ক্যানোনিকাল KnowledgeBaseIndexer ও TOOLS রেজিস্ট্রি ব্যবহার
     from apps.core.scripts.seed_tools_registry import TOOLS
     from apps.core.tools.knowledge.knowledge_base_indexer import KnowledgeBaseIndexer
 
@@ -93,11 +93,11 @@ def run_cache_clean():
     print(f"[OK] Cleaned {cleaned_count} temporary cache files.")
 
 
-# Ghost Tower cookie tools (browser/ghost_tower). Run exactly the way the .bat
+# Ghost Tower cookie tools (apps/browser/ghost_tower). Run exactly the way the .bat
 # launchers do — `cd ghost_tower && python <script>` — so the scripts' own
 # sys.path / credential_vault imports and the .bat files keep working unchanged.
 # বাংলা মন্তব্য: .bat ফাইল আর এই CLI একই স্ক্রিপ্ট একই cwd-তে চালায়; স্ক্রিপ্টে কোনো পরিবর্তন নেই।
-GHOST_TOWER_DIR = PROJECT_ROOT / "browser" / "ghost_tower"
+GHOST_TOWER_DIR = PROJECT_ROOT / "apps" / "browser" / "ghost_tower"
 COOKIE_SCRIPTS = {
     "status": "check_cookies_status.py",
     "sync": "sync_cookies_to_infisical.py",

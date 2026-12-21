@@ -172,8 +172,30 @@ async def _default_attempt(endpoint: Endpoint, payload: bytes) -> AttemptResult:
             "messages": json.loads(payload).get("messages", []),
             "stream": False,
         }
+        # The cookie relay (apps/browser/server.py `_verify_stealth_secret`)
+        # enforces STEALTH_WEBHOOK_SECRET on every chat route — a bare POST is
+        # answered 401 and the whole web slot cools down for a config reason.
+        # adapters.forward_stealth_webhook already sends these headers; this is
+        # that contract on the chain transport.
+        # বাংলা: relay-এ secret সেট থাকলে header-ছাড়া POST → 401 → নিরর্থক failover।
+        relay_headers: dict[str, str] = {}
+        stealth_secret = os.environ.get("STEALTH_WEBHOOK_SECRET", "").strip()
+        if stealth_secret:
+            relay_headers["X-Stealth-Secret"] = stealth_secret
+            relay_headers["Authorization"] = f"Bearer {stealth_secret}"
         client = _http_client()
-        resp = await client.post(url, json=body, timeout=60.0)
+        resp = await client.post(url, json=body, headers=relay_headers, timeout=60.0)
+        if resp.status_code == 404:
+            # A relay that does not serve /v1/chat/completions is not "the
+            # provider said 404" — it is a mispointed relay URL (e.g. the async
+            # worker node, which answers 404 there). execute_chain passes an
+            # honest 4xx straight through to the client, so surface it as a
+            # transport error instead and let the chain fail over honestly.
+            raise RuntimeError(
+                "web relay 404 on /v1/chat/completions — check"
+                " SUPREMEAI_WEB_RELAY_URL / STEALTH_WEBHOOK_URL points at the"
+                " browser relay, not the worker node"
+            )
         return AttemptResult(
             endpoint=endpoint,
             status=resp.status_code,
@@ -264,7 +286,7 @@ async def _default_attempt(endpoint: Endpoint, payload: bytes) -> AttemptResult:
 
     if not api_base or not keys:
         raise RuntimeError(
-            f"provider {endpoint.provider} not configured (set SUPREMEAI_PROVIDER_BASE_/KEY_)"
+            f"provider {endpoint.provider} not configured (set SUPREMEAI_PROVIDER_BASE_/KEY_"
         )
 
     url = _completions_url(api_base)

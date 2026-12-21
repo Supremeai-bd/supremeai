@@ -1,4 +1,4 @@
-"""supreme_ops.py `cookies status|sync` wiring for browser/ghost_tower.
+"""supreme_ops.py `cookies status|sync` wiring for apps/browser/ghost_tower.
 
 বাংলা মন্তব্য: CLI ঠিক .bat ফাইলের মতো (cwd=ghost_tower, একই স্ক্রিপ্ট) চালায় কিনা যাচাই।
 """
@@ -14,7 +14,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 OPS = ROOT / "ops" / "ops" / "supreme_ops.py"
-GHOST = ROOT / "browser" / "ghost_tower"
+GHOST = ROOT / "apps" / "browser" / "ghost_tower"
 
 
 def _load():
