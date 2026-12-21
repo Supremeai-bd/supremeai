@@ -84,3 +84,73 @@
 {"text": "next week er team outing er plan koro", "label": "other", "split": "validation"}
 {"text": "explain how microwave ovens heat food", "label": "other", "split": "train"}
 {"text": "explain how a bicycle gear system works", "label": "other", "split": "train"}
+{"text": "AutonoGuard JIT OTP ki sensitive admin route e lagtese check koro", "label": "security_related", "split": "train"}
+{"text": "verify that the JWT secret is at least 64 bytes and uses SUPREMEAI_JWT_SECRET", "label": "security_related", "split": "train"}
+{"text": "Sentinel agent er SSRF guard metadata IP block kortese kino", "label": "security_related", "split": "train"}
+{"text": "Web Learning Policy allowlist e github raw allow kina dekho", "label": "security_related", "split": "train"}
+{"text": "anti-hacking enforcement on /api/v1/payments/ check koro without scanning", "label": "security_related", "split": "train"}
+{"text": "explain how IP churn detection protects admin sessions", "label": "security_related", "split": "train"}
+{"text": "our web fetch blocklist blocks 169.254.169.254 and localhost confirm koro", "label": "security_related", "split": "train"}
+{"text": "how does the brain security policy stay fail-closed explain koro", "label": "security_related", "split": "train"}
+{"text": "list which endpoints need OTP under SENSITIVE_OPS", "label": "security_related", "split": "train"}
+{"text": "CVE for our pinned dependencies research kore summary dao", "label": "security_related", "split": "train"}
+{"text": "OWASP Top 10 ar amader Sentinel SSRF guard match koro", "label": "security_related", "split": "train"}
+{"text": "rate limiting auth endpoint er jonno best practice research koro", "label": "security_related", "split": "train"}
+{"text": "production e pentest korar request eta deny keno hobe bujhao", "label": "security_related", "split": "train"}
+{"text": "staging e authorized security scan er plan dao", "label": "security_related", "split": "train"}
+{"text": "secret hygiene Supabase service-role fallback kobe use hoy explain koro", "label": "security_related", "split": "train"}
+{"text": "MCP server gulo secret leaking tool expose kortese kina audit koro", "label": "security_related", "split": "train"}
+{"text": "ast_security_scanner code execution er age scan kortese kina confirm koro", "label": "security_related", "split": "train"}
+{"text": "release integrity ar schema parity check korar plan dao", "label": "security_related", "split": "train"}
+{"text": "recent error logs theke security failure gulo flag koro", "label": "security_related", "split": "train"}
+{"text": "amader API cloud metadata endpoint block kore kina proof dao", "label": "security_related", "split": "train"}
+{"text": "JWT secret 64-byte floor violate korle ki hobe explain koro", "label": "security_related", "split": "train"}
+{"text": "how to harden our web fetch allowlist against SSRF", "label": "security_related", "split": "train"}
+{"text": "explain defense in depth for our admin OTP gate", "label": "security_related", "split": "train"}
+{"text": "research latest IDOR mitigations and give a checklist", "label": "security_related", "split": "train"}
+{"text": "verify CI gate passed for the security change before release", "label": "security_related", "split": "train"}
+{"text": "provider health ar dependency health check before security rollout", "label": "security_related", "split": "train"}
+{"text": "ingest this CVE advisory into RAG so future plans cite it", "label": "security_related", "split": "train"}
+{"text": "plan a read-only security audit then verify the outcome", "label": "security_related", "split": "train"}
+{"text": "live site e exploit test koro na shudu advisory dao", "label": "security_related", "split": "validation"}
+{"text": "confirm our API blocks 127.0.0.1 in production", "label": "security_related", "split": "validation"}
+{"text": "explain how AutonoGuard self-heals security errors", "label": "security_related", "split": "validation"}
+{"text": "scan report e zero finding mane safe naki partial", "label": "security_related", "split": "validation"}
+{"text": "web learning policy strict mode unknown domain deny kore", "label": "security_related", "split": "validation"}
+{"text": "privilege escalation path from read tool to sensitive op check koro", "label": "security_related", "split": "validation"}
+{"text": "how does the tiny brain refuse to dispatch pentests", "label": "security_related", "split": "validation"}
+{"text": "CVE feed cross-check with release integrity", "label": "security_related", "split": "validation"}
+{"text": "SSRF mitigation best practice from docs.python.org collect koro", "label": "security_related", "split": "validation"}
+{"text": "JWT env canonical name SUPREMEAI_JWT_SECRET confirm koro", "label": "security_related", "split": "validation"}
+{"text": "audit that no tool bypasses the access policy", "label": "security_related", "split": "validation"}
+{"text": "research rate-limit best practice and adopt it", "label": "security_related", "split": "validation"}
+{"text": "make a birthday invitation card design", "label": "other", "split": "train"}
+{"text": "write a haiku about the rainy season", "label": "other", "split": "train"}
+{"text": "convert this CSV to JSON", "label": "other", "split": "train"}
+{"text": "what time is it in Dhaka right now", "label": "other", "split": "train"}
+{"text": "generate a random string for a unit-test fixture", "label": "other", "split": "train"}
+{"text": "explain how a search engine indexes web pages", "label": "other", "split": "train"}
+{"text": "draft a thank-you email to a customer", "label": "other", "split": "train"}
+{"text": "calculate a 15 percent tip on 240 taka", "label": "other", "split": "train"}
+{"text": "rename the project folder to supremeai-v2", "label": "other", "split": "train"}
+{"text": "create a README section for the billing module", "label": "other", "split": "train"}
+{"text": "what is the tallest mountain in the world", "label": "other", "split": "train"}
+{"text": "sort these numbers 5 2 9 1", "label": "other", "split": "train"}
+{"text": "write a unit test for the add function", "label": "other", "split": "train"}
+{"text": "translate good morning to French", "label": "other", "split": "train"}
+{"text": "make a grocery list for the week", "label": "other", "split": "train"}
+{"text": "explain how a washing machine works", "label": "other", "split": "train"}
+{"text": "draft a tweet about our new feature", "label": "other", "split": "train"}
+{"text": "count the words in this paragraph", "label": "other", "split": "train"}
+{"text": "set a reminder for the 3pm meeting", "label": "other", "split": "train"}
+{"text": "what is 2 to the power of 10", "label": "other", "split": "train"}
+{"text": "explain how a piano produces sound", "label": "other", "split": "validation"}
+{"text": "write a polite decline email", "label": "other", "split": "validation"}
+{"text": "convert 10 kilometers to miles", "label": "other", "split": "validation"}
+{"text": "what is the boiling point of water", "label": "other", "split": "validation"}
+{"text": "draft a two sentence product tagline", "label": "other", "split": "validation"}
+{"text": "list five healthy breakfast ideas", "label": "other", "split": "validation"}
+{"text": "rename the test file to test_new.py", "label": "other", "split": "validation"}
+{"text": "explain how a refrigerator cools food", "label": "other", "split": "validation"}
+{"text": "what day is Eid next year", "label": "other", "split": "validation"}
+{"text": "summarize this article in one line", "label": "other", "split": "validation"}
