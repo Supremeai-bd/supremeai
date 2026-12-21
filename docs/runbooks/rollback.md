@@ -5,7 +5,7 @@
 `supremeai-mcp-tower` (Node, `infrastructure/mcp-control-plane`). Render has
 `autoDeploy: false` on every service, so a rollback is a **re-deploy of a
 known-good commit SHA** through
-[`scripts/ci/render_trigger_deploy.py`](../../scripts/ci/render_trigger_deploy.py),
+[`scripts/ci/render_trigger_deploy.py`](../../ops/ci/render_trigger_deploy.py),
 not a Render-native "rollback" button.
 
 Database recovery (Supabase PITR, data corruption) is a different procedure —

@@ -14,4 +14,4 @@ Any satellite release belongs to the repository that tracks the corresponding
 package, dependency lock, and release workflow.
 
 The [agent monitor example](examples/vscode-agent-monitor/) is not the released
-client. For the supported Gateway API, see the [consumer guide](../docs/CONSUMERS.md).
+client. For the supported Gateway API, see the [consumer guide](../../../docs/CONSUMERS.md).
