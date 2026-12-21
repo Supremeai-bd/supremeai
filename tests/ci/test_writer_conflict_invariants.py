@@ -18,9 +18,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DOC = ROOT / "docs" / "ownership-table.md"
-RUNTIME_GUARD = ROOT / "scripts" / "ci" / "runtime_version_guard.py"
-WIRING_ATLAS = ROOT / "scripts" / "ops" / "wiring_atlas.py"
-ENV_REGISTRY = ROOT / "scripts" / "ci" / "env_registry.json"
+RUNTIME_GUARD = ROOT / "ops" / "ci" / "runtime_version_guard.py"
+WIRING_ATLAS = ROOT / "ops" / "ops" / "wiring_atlas.py"
+ENV_REGISTRY = ROOT / "ops" / "ci" / "env_registry.json"
 
 # ── doc parsing ──────────────────────────────────────────────────────────────
 
@@ -99,7 +99,7 @@ _LABEL_MUTATION_PATTERNS = tuple(
 
 #: বাংলা (#2110): একমাত্র অনুমোদিত লেবেল-লেখক। এর **বাইরে** কোনো writer = violation।
 #: এতদিন এই তালিকা ছিল শুধু detection — এখন এটাই invariant।
-CANONICAL_LABEL_WRITER = "scripts/ci/apply_label.py"
+CANONICAL_LABEL_WRITER = "ops/ci/apply_label.py"
 
 
 def _is_self_test_builder(path: Path) -> bool:
@@ -179,7 +179,7 @@ def test_workflows_never_mutate_labels_inline():
         `gh api -X DELETE .../labels/hold:owner-review || true` → 403, step সবুজ,
     লেবেল থেকে গেল; "Owner Review Hold" আলাদা ইনলাইন POST-এ 403 খেয়ে PR-এ
     `hold:ci-failed` বসাল — অর্থাৎ লেবেল-বাগ "CI ব্যর্থ" নাম নিল। একটাই পথ
-    (`scripts/ci/apply_label.py`) এবং শূন্য `|| true` — এটাই চুক্তি।
+    (`ops/ci/apply_label.py`) এবং শূন্য `|| true` — এটাই চুক্তি।
     """
     offenders: list[str] = []
     for wf in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
@@ -190,7 +190,7 @@ def test_workflows_never_mutate_labels_inline():
                 offenders.append(f"{wf.name}:{line}: {match.group(0)}")
     assert not offenders, (
         "workflow-এ ইনলাইন লেবেল লেখা (#2110 bypass) — "
-        f"`python3 scripts/ci/apply_label.py` ব্যবহার করুন: {offenders}"
+        f"`python3 ops/ci/apply_label.py` ব্যবহার করুন: {offenders}"
     )
 
 
@@ -200,10 +200,10 @@ _SILENT_FAILURE = re.compile(r"\|\|\s*true|2>\s*/dev/null\s*(;|$|\|)")
 #: `check=False` থাকলে বুঝতে হবে call-site তাতে সম্মত (আগেই fail-closed করছে বা
 #: স্কিপ-ই কাঙ্ক্ষিত), নাহলে সেটা invariant ভাঙে।
 _LABEL_WRITER_FILES = (
-    "scripts/ci/owner_approval.py",
-    "scripts/ci/sync_pr_queue_labels.py",
+    "ops/ci/owner_approval.py",
+    "ops/ci/sync_pr_queue_labels.py",
     "scripts/ci/label_github_io.py",
-    "scripts/ci/apply_label.py",
+    "ops/ci/apply_label.py",
 )
 
 

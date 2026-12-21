@@ -25,7 +25,7 @@ def test_vscode_release_workflow_has_no_hardcoded_signing_password_or_self_signe
 
 
 def test_cors_wildcards_and_manual_sse_wildcard_headers_removed() -> None:
-    sse_route = (REPO_ROOT / "core" / "api" / "routes" / "stream_chat_sse.py").read_text(encoding="utf-8")
+    sse_route = (REPO_ROOT / "apps" / "core" / "api" / "routes" / "stream_chat_sse.py").read_text(encoding="utf-8")
     assert '"Access-Control-Allow-Origin": "*"' not in sse_route
 
     origin_validator = (REPO_ROOT / "core" / "security" / "origin_validator.py").read_text(encoding="utf-8")
@@ -161,7 +161,7 @@ def test_phase0_canonical_service_registry_and_ssot_alignment() -> None:
         assert spec["canonical_api_key_env"].startswith("RENDER_API_")
 
     # 3. Verify core/config/service_topology.yaml watches active monorepo directories (core/**, studio/**, gateway/**)
-    topo = yaml.safe_load((REPO_ROOT / "core" / "config" / "service_topology.yaml").read_text(encoding="utf-8"))
+    topo = yaml.safe_load((REPO_ROOT / "apps" / "core" / "config" / "service_topology.yaml").read_text(encoding="utf-8"))
     topo_services = topo.get("services") or {}
     assert "core/**" in topo_services["core"]["watch_paths"]
     assert "core/**" in topo_services["worker"]["watch_paths"]
@@ -181,7 +181,7 @@ def test_phase0_canonical_service_registry_and_ssot_alignment() -> None:
         assert f'optional("{canonical_id}"' in mcp_env_ts, f"MCP env.ts must prefer canonical {canonical_id} first"
 
     # 5. Verify canonical_name_registry.json maps all legacy *_SVC_ID aliases
-    canon_reg = json.loads((REPO_ROOT / "scripts" / "ci" / "canonical_name_registry.json").read_text(encoding="utf-8"))
+    canon_reg = json.loads((REPO_ROOT / "ops" / "ci" / "canonical_name_registry.json").read_text(encoding="utf-8"))
     render_canon = canon_reg["families"]["RENDER"]["canonical"]
     assert "RENDER_PRIMARY_SVC_ID" in render_canon["RENDER_CORE_SERVICE_ID"]
     assert "RENDER_BROWSER_SERVICE_ID" in render_canon["RENDER_SCRAPER_SERVICE_ID"]
@@ -198,11 +198,11 @@ def test_phase3_dockerfile_hygiene_and_post_merge_release_attestation_wiring() -
     assert "/health/release" in public_paths
 
     # 2. gateway/Dockerfile (and nested if present) must not contain '|| pip install' gate-defeat
-    gw_docker = (REPO_ROOT / "gateway" / "Dockerfile").read_text(encoding="utf-8")
+    gw_docker = (REPO_ROOT / "apps" / "gateway" / "Dockerfile").read_text(encoding="utf-8")
     assert "|| pip install" not in gw_docker
     assert "COPY gateway/requirements.lock /app/requirements.lock" in gw_docker
 
-    gw_nested = REPO_ROOT / "gateway" / "gateway" / "Dockerfile"
+    gw_nested = REPO_ROOT / "gateway" / "apps" / "gateway" / "Dockerfile"
     if gw_nested.exists():
         gw_nested_docker = gw_nested.read_text(encoding="utf-8")
         assert "|| pip install" not in gw_nested_docker
@@ -213,7 +213,7 @@ def test_phase3_dockerfile_hygiene_and_post_merge_release_attestation_wiring() -
     deploy_wf = (REPO_ROOT / ".github" / "workflows" / "_cd-deploy.yml").read_text(encoding="utf-8")
     assert "uses: ./.github/workflows/_cd-deploy.yml" in unified_wf
     assert "RELEASE_URL: ${{ steps.deploy.outputs.release_url }}" in deploy_wf
-    assert "python scripts/ops/wiring_atlas.py --check" in ci_pr_wf
+    assert "python ops/ops/wiring_atlas.py --check" in ci_pr_wf
 
     # 4. render_canary.py must parse both quoted JSON and CLI-stripped unquoted RENDER_CANARY_URLS_JSON
     from ops.ci.render_canary import parse_canary_targets
@@ -256,7 +256,7 @@ def test_mcp_tower_production_readiness_guards() -> None:
     assert "areCoreDependenciesVerified" in killswitch_ts
     assert "getEffectiveMode" in killswitch_ts
 
-    trigger_py = (REPO_ROOT / "scripts" / "ci" / "render_trigger_deploy.py").read_text(encoding="utf-8")
+    trigger_py = (REPO_ROOT / "ops" / "ci" / "render_trigger_deploy.py").read_text(encoding="utf-8")
     assert "get_env_vars(" not in trigger_py
     assert "update_env_vars(" not in trigger_py
     assert "REQUIRE_EXPECTED_SHA" in trigger_py
