@@ -86,8 +86,7 @@ export function resolveRenderApiKey(accountId: string): string {
   const account = accounts.find((a) => a.id === accountId && a.provider === "render");
   if (!account) throw new Error(`Render account not found: ${accountId}`);
   if (!account.available) {
-    const refs = [account.apiKeyRef, ...(account.apiKeyRefs ?? [])].join(", ");
-    throw new Error(`Render account is not configured/available: ${accountId} (checked env vars: ${refs})`);
+    throw new Error(`Render account is not configured/available: ${accountId}`);
   }
 
   const refs = [account.apiKeyRef, ...(account.apiKeyRefs ?? [])];
@@ -96,7 +95,7 @@ export function resolveRenderApiKey(accountId: string): string {
     if (apiKey) return apiKey;
   }
   // available=true but key vanished between checks — still fail honestly.
-  throw new Error(`Missing Render API Key in env for: ${refs.join(", ")}`);
+  throw new Error(`Missing Render API Key in env for account: ${accountId}`);
 }
 
 function getApiKey(accountId: string): string {

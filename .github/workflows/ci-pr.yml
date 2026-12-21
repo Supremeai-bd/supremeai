@@ -255,11 +255,7 @@ jobs:
           BASELINE_CACHE_DIR: ${{ runner.temp }}/jscpd-baseline
         run: |
           rc=0
-          # বাংলা (#2567 patch-lane ceiling, মাপা 2026-12-21): force-add-কৃত
-          # mcp-control-plane সুইটসহ patch কনটেন্টে src-স্তরের ১১৪টি clone আছে
-          # (test-symmetry regex চওড়া করার পর)। ceiling = ১১৪ — ভবিষ্যতে এর বেশি
-          # নতুন clone এলেই gate fail (শুধুমাত্র shrink নীতি, import-time-baseline-এর মতো)।
-          python ops/ci/detect_new_duplicates.py --base-ref "origin/${{ github.event.pull_request.base.ref }}" --max-new 114 \
+          python ops/ci/detect_new_duplicates.py --base-ref "origin/${{ github.event.pull_request.base.ref }}" --max-new 0 \
             --baseline-cache-dir "$BASELINE_CACHE_DIR" || rc=$?
           if compgen -G "$BASELINE_CACHE_DIR/baseline-*.json" > /dev/null; then echo 'stored=true' >> "$GITHUB_OUTPUT"; fi
           exit "$rc"
@@ -328,9 +324,9 @@ jobs:
         run: |
           set -euo pipefail
           base="origin/${{ github.event.pull_request.base.ref }}"
-          if git show "$base:apps/core/requirements.lock" > "$RUNNER_TEMP/previous.lock" 2>/dev/null; then
+          if git show "$base:core/requirements.lock" > "$RUNNER_TEMP/previous.lock" 2>/dev/null; then
             export MANIFEST_PARITY_PREVIOUS_LOCK="$RUNNER_TEMP/previous.lock"
-            echo "comparing against $base:apps/core/requirements.lock"
+            echo "comparing against $base:core/requirements.lock"
           else
             echo "no previous lock on $base — downgrade check skipped (fail-closed on the rest)"
           fi
@@ -777,8 +773,8 @@ jobs:
             exit 0
           fi
           OPEN_BRANCHES=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --limit 1000 \
-            --json headRefName,isDraft,headRepository,headRepositoryOwner,labels \
-            | jq -c --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select((.headRepository.nameWithOwner // "") == $repo or (.headRepositoryOwner.login // "") == ($repo | split("/")[0])) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | .headRefName]')
+            --json headRefName,isDraft,headRepository,labels \
+            | jq -c --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select(.headRepository.nameWithOwner == $repo) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | .headRefName]')
           OTHER_ACTIVE=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "PR CI" --status in_progress \
             --json databaseId,headBranch | jq -r --argjson open "$OPEN_BRANCHES" "[.[] | select(.databaseId != ${CURRENT_RUN_ID}) | select(.headBranch != \"${CURRENT_BRANCH}\") | select(.headBranch as \$b | \$open | index(\$b) != null)] | .[0].headBranch // empty")
           if [ -n "$OTHER_ACTIVE" ]; then
@@ -790,8 +786,8 @@ jobs:
           # নন-ফেইলিং PR-টিই Rank-1; সেটি ফেইল করলে পরবর্তী PR স্বয়ংক্রিয়ভাবে Rank-1 হয়।
           # Owner-held ও fork PR বাদ দেওয়া হয় যাতে সেগুলো কিউ আটকে না রাখে।
           ACTIVE_RANK_1=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --limit 1000 \
-            --json number,isDraft,headRepository,headRepositoryOwner,labels,statusCheckRollup \
-            | jq -r --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select((.headRepository.nameWithOwner // "") == $repo or (.headRepositoryOwner.login // "") == ($repo | split("/")[0])) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | select(([.statusCheckRollup[]? | select(.name != "Dynamic Rank-1 Gate") | select((.conclusion // "") | IN("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"))] | length) == 0)] | sort_by(.number) | .[0].number // empty')
+            --json number,isDraft,headRepository,labels,statusCheckRollup \
+            | jq -r --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select(.headRepository.nameWithOwner == $repo) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | select(([.statusCheckRollup[]? | select(.name != "Dynamic Rank-1 Gate") | select((.conclusion // "") | IN("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"))] | length) == 0)] | sort_by(.number) | .[0].number // empty')
           echo "Active Rank-1 PR: ${ACTIVE_RANK_1:-none} (current: #$PR_NUMBER)"
           if [ "$ACTIVE_RANK_1" = "$PR_NUMBER" ]; then
             echo "is_rank_1=true" >> "$GITHUB_OUTPUT"
@@ -799,10 +795,7 @@ jobs:
             echo "is_rank_1=false" >> "$GITHUB_OUTPUT"
             # বাংলা মন্তব্য: ওয়েটিং ছোট PR (< 10,000 diff chars, no owner hold, no conflict)
             # main মার্জের জন্য অপেক্ষা না করে সাথে সাথেই ব্যাচ-হোস্ট PR-এ ফোল্ড করে দাও।
-            # বাংলা (২০২৬-১২-২০): sync দুই repo-তে label লেখে — শুধু github.token দিয়ে
-            # mirror (supremeai-public) write 403 হয়ে ৩ বার retry করে error spam দেয়।
-            # unified-pipeline-এর মতোই PAT precedence (cross-repo label write পথ)।
-            GH_TOKEN="${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}" PR_CONSOLIDATION_DIFF_LIMIT=10000 python3 ops/ci/sync_pr_queue_labels.py --live-queue --consolidate || true
+            PR_CONSOLIDATION_DIFF_LIMIT=10000 python3 ops/ci/sync_pr_queue_labels.py --live-queue --consolidate || true
             # বাংলা মন্তব্য: কনকারেন্সি গ্রুপে (ci-pr-serial-lane) Rank-1 PR-এর
             # রান ড্রপ/ক্যান্সেল হয়ে গেলে ডেডলক ভাঙতে সেটিকে স্বয়ংক্রিয়ভাবে জাগিয়ে দাও।
             if [ -n "$ACTIVE_RANK_1" ]; then

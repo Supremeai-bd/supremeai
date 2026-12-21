@@ -725,8 +725,5 @@ export async function runWithAccountChain<T>(
   if (opts.aggregateError) {
     throw opts.aggregateError(attempts);
   }
-  const failures = attempts
-    .map((a) => `${a.account}: ${a.error ?? "unknown error"}`)
-    .join(" | ");
-  throw new Error(`All ${attempts.length} Redis account(s) failed: ${failures}`);
+  throw new Error(`All ${attempts.length} Redis account(s) failed`);
 }

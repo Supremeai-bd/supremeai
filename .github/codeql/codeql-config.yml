@@ -33,6 +33,7 @@ paths-ignore:
   # (test_coverage_gap_mapper.py ছিল অন্য উদাহরণ — কখনো wiring ছাড়া মৃত ছিল, হার্ড-কাট হয়েছে।)
   - "**/tests/**"
   - "**/test/**"
+  - "infra/mcp-control-plane/test_*.ts"
   - "**/conftest.py"
   - "**/*.generated.*"
   # বাংলা: public-mirror/ = supremeai-public-এর হুবহু মিরর (ops/ops/public_mirror_sync.py)।
