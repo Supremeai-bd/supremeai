@@ -13,7 +13,7 @@ goal completion-এর প্রমাণ নয়। Execution সবসময
 Dependencies: route/plan cases are stdlib+pydantic only; ``outcome_eval``
 cases pull the service stack (fastapi) through ``golden_outcomes`` — present
 in the brain image, the PR battery, and nightly ``core/tests``. Network-free.
-CLI: ``python core/services/brain/golden_eval.py`` (exit 0 = all green).
+CLI: ``python apps/core/services/brain/golden_eval.py`` (exit 0 = all green).
 """
 
 from __future__ import annotations
@@ -116,7 +116,17 @@ PLAN_INPUT_KEYS: frozenset[str] = frozenset(
     }
 )
 
-DEFAULT_DATASET = Path(__file__).resolve().parents[4] / "config" / "brain_golden_evals.jsonl"
+def _repo_root_with_dataset() -> Path:
+    """#2570 relocation-এর পরও dataset-সহ repo root খুঁজে নেয় (fail-closed নয়, upward scan)।"""
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        if (parent / "config" / "brain_golden_evals.jsonl").is_file():
+            return parent
+    # পুরনো layout fallback: core/services/brain (3 ধাপ) / apps/core/services/brain (4 ধাপ)।
+    return here.parents[4]
+
+
+DEFAULT_DATASET = _repo_root_with_dataset() / "config" / "brain_golden_evals.jsonl"
 
 
 class GoldenEvalError(ValueError):
