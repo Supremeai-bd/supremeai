@@ -121,9 +121,22 @@ def check_openapi_schema(path: Path) -> list[str]:
 RUNTIME_POLICY_FILES = ("network-policy.json", "pii-policy.json")
 
 
+def _lf_only(raw: bytes) -> bytes:
+    """CRLF → LF (content comparison; line endings are not contract content).
+
+    বাংলা (#2630): public-mirror/ সচেতনভাবে byte-faithful (`.gitattributes` →
+    `public-mirror/** -text`, loop-guard = byte-equality), আর vendored path
+    `* text=auto eol=lf` দিয়ে LF-এ নরমালাইজ হয় — তাই public-পক্ষ CRLF এলে
+    খাঁটি বাইট-তুলনা অসম্ভব ও false-red দেয়। চুক্তি = কনটেন্ট সমতা (JSON
+    contract), লাইন-এন্ডিং নয়।
+    """
+    return raw.replace(b"\r\n", b"\n")
+
+
 def check_runtime_policy_copies(repo_root: Path) -> list[str]:
-    """Fail on missing or byte-drifted policy copies used by isolated images."""
-    # বাংলা মন্তব্য (#2297 DEC-2): vendored policy ফাইলগুলো canonical উৎসের সঙ্গে বাইট-সমান থাকতে হবে।
+    """Fail on missing or content-drifted policy copies used by isolated images."""
+    # বাংলা মন্তব্য (#2297 DEC-2): vendored policy ফাইলগুলো canonical উৎসের সঙ্গে
+    # সমান থাকতে হবে (content-wise; CRLF noise #2630 থেকে বাদ)।
     errors: list[str] = []
     source = repo_root / "public-mirror" / "packages" / "contracts"
     runtime = repo_root / "apps" / "core" / "security" / "contract_data"
@@ -134,7 +147,7 @@ def check_runtime_policy_copies(repo_root: Path) -> list[str]:
         except OSError as exc:
             errors.append(f"Runtime policy copy unavailable: {name}: {exc}")
             continue
-        if canonical != vendored:
+        if _lf_only(canonical) != _lf_only(vendored):
             errors.append(f"Runtime policy copy differs from canonical contract: {name}")
     return errors
 
