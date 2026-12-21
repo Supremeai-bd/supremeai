@@ -1,40 +1,38 @@
 {
   "chokepoints": [
-    "core/llm/llm_gateway/registry.py",
+    "apps/core/llm/llm_gateway/registry.py",
     "infra/edge-gateway/src/lib/providerVault.ts"
   ],
   "ci_unified_first_lanes": [
     "ops/ci/ai_pr_evaluator.py",
     "ops/ci/ai_semantic_pr_verifier.py"
   ],
-  "generated_at": "2026-12-09T00:09:31.912710+00:00",
+  "generated_at": "2026-12-21T16:02:27.625220+00:00",
   "pending_by_top_dir": {
-    "browser": 1,
-    "core": 17,
-    "gateway": 1,
-    "infrastructure": 1,
-    "public-mirror": 10,
-    "scripts": 4
+    "apps": 19,
+    "infra": 1,
+    "ops": 4,
+    "public-mirror": 12
   },
   "schema": "key-surface-minimap/1",
   "totals": {
     "chokepoint_files": 2,
-    "files_with_provider_keys": 100,
-    "pending_migration": 34,
+    "files_with_provider_keys": 106,
+    "pending_migration": 36,
     "roles": {
-      "config": 66,
+      "config": 70,
       "read": 10,
-      "send": 24
+      "send": 26
     }
   },
   "trend": {
     "baseline_files": 106,
     "baseline_pending": 36,
-    "live_files": 100,
-    "live_pending": 34
+    "live_files": 106,
+    "live_pending": 36
   },
   "unified_key_consumers": {
-    "count": 30,
+    "count": 34,
     "declared": [
       "gateway webhook ingest",
       "gateway alert ingest",
@@ -44,36 +42,40 @@
       "key migration tool"
     ],
     "files_referencing": [
-      "core/api/routes/mesh_tasks.py",
-      "core/config.py",
-      "core/scripts/devops/ai_log_analyzer.py",
-      "core/security/secret_vault.py",
-      "core/utils/api_key_resolver.py",
-      "core/worker_service.py",
-      "gateway/config.py",
-      "gateway/main.py",
-      "gateway/service/auth_verification.py",
+      "apps/core/api/routes/mesh_tasks.py",
+      "apps/core/config.py",
+      "apps/core/configuration/config_validator.py",
+      "apps/core/execution/worker_service.py",
+      "apps/core/scripts/devops/ai_log_analyzer.py",
+      "apps/core/security/secret_vault.py",
+      "apps/core/utils/api_key_resolver.py",
+      "apps/gateway/config.py",
+      "apps/gateway/main.py",
+      "apps/gateway/service/auth_verification.py",
       "infra/edge-gateway/src/lib/coreAdminBridge.ts",
       "infra/edge-gateway/src/lib/webhookIngest.test.ts",
       "infra/edge-gateway/src/lib/webhookIngest.ts",
       "infra/mcp-control-plane/src/service-circles.ts",
-      "public-mirror/functions/_lib/edgeHelpers.test.ts",
-      "public-mirror/functions/_lib/edgeHelpers.ts",
-      "public-mirror/functions/v1/chat/completions.ts",
-      "public-mirror/packages/vscode-extension/src/chat_view.ts",
-      "public-mirror/packages/vscode-extension/src/commands/apply_workspace_diff.ts",
-      "public-mirror/packages/vscode-extension/src/commands/inline_chat.ts",
-      "public-mirror/packages/vscode-extension/src/extension.ts",
-      "public-mirror/packages/vscode-extension/src/inline_completion.ts",
-      "public-mirror/src/server/routes/media.test.ts",
-      "public-mirror/src/utils/__tests__/platformScreenAvatarVsixFixes.test.ts",
       "ops/ci/ai_pr_evaluator.py",
       "ops/ci/ai_semantic_pr_verifier.py",
       "ops/ci/generate_gateway_keys.py",
       "ops/ci/key_surface_minimap.py",
       "ops/ci/provider_key_growth_guard.py",
       "ops/ci/provider_key_inventory.py",
-      "ops/ops/send_alert.py"
+      "ops/ci/provider_key_operator_guard.py",
+      "ops/ops/send_alert.py",
+      "public-mirror/functions/_lib/edge/http.ts",
+      "public-mirror/functions/_lib/edgeHelpers.test.ts",
+      "public-mirror/functions/v1/chat/completions.ts",
+      "public-mirror/packages/vscode-extension/out/chat_view.js",
+      "public-mirror/packages/vscode-extension/out/commands/inline_chat.js",
+      "public-mirror/packages/vscode-extension/src/chat_view.ts",
+      "public-mirror/packages/vscode-extension/src/commands/apply_workspace_diff.ts",
+      "public-mirror/packages/vscode-extension/src/commands/inline_chat.ts",
+      "public-mirror/packages/vscode-extension/src/extension.ts",
+      "public-mirror/packages/vscode-extension/src/inline_completion.ts",
+      "public-mirror/src/server/routes/media.test.ts",
+      "public-mirror/src/utils/__tests__/platformScreenAvatarVsixFixes.test.ts"
     ]
   }
 }

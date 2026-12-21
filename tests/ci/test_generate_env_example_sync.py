@@ -1,6 +1,9 @@
 """Tests for Infisical key-name syncing in ops/ci/generate_env_example.py."""
 
-import core.security.infisical_loader as infisical_loader
+# বাংলা (#2596 E1 fix): generator `apps.core.security.infisical_loader` থেকে
+# import করে — patch সেই module-এ না করলে monkeypatch নিভৃতে বাইপাস হয়ে যেত
+# (পুরনো `core.` reorg-পূর্ববর্তী path; ফলে "sync skipped" দেখিয়ে assertion fail হত)।
+import apps.core.security.infisical_loader as infisical_loader
 import ops.ci.generate_env_example as gen_env
 
 
