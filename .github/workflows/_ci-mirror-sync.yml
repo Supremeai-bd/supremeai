@@ -122,6 +122,17 @@ jobs:
             # বাংলা মন্তব্য (#2555): supremeai-public-এ কোনো private_only ফাইল ঢুকলে 1-way eviction (copy→private, delete→public)।
             python3 ops/ops/public_mirror_sync.py evict --repo-dir . --public-dir "$pub" --source-sha "$SOURCE_SHA"
           fi
+          # বাংলা (#2598 Phase 4): knowledge-share packet quarantine-intake —
+          # public-ক্লোনে packet থাকলে parse-as-data যাচাই + receipt-dedupe
+          # (এখানে inbox ephemeral; persist/human-promote পরবর্তী ধাপ)।
+          # এই invocation-টাই moduleটির CI reachability (architecture_gap_guardian)।
+          if [ -d "$pub/knowledge-share" ]; then
+            python3 ops/ci/knowledge_inbox_intake.py \
+              --source "$pub/knowledge-share" \
+              --inbox "$RUNNER_TEMP/knowledge-inbox-public"
+          else
+            echo "No knowledge-share/ in public clone; quarantine intake skipped."
+          fi
 
   regenerate-architecture-gap-baseline:
     name: Architecture gap report (artifact only)
