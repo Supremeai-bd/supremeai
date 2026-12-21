@@ -31,12 +31,12 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "lib"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "lib"))
 
 from render_client import RenderClient  # noqa: E402
 
 PIPELINE = REPO_ROOT / ".github" / "workflows" / "unified-pipeline.yml"
-CALLER = REPO_ROOT / "scripts" / "ci" / "render_trigger_deploy.py"
+CALLER = REPO_ROOT / "ops" / "ci" / "render_trigger_deploy.py"
 
 
 class _Stub(RenderClient):
@@ -98,7 +98,7 @@ def test_caller_fails_fast_on_a_signature_mismatch():
 
 def test_http_client_has_a_timeout():
     """Without a timeout a hung API stalls the job until the workflow timeout."""
-    src = (REPO_ROOT / "scripts" / "lib" / "render_client.py").read_text(encoding="utf-8")
+    src = (REPO_ROOT / "ops" / "lib" / "render_client.py").read_text(encoding="utf-8")
     assert "urlopen(req, timeout=" in src, (
         "the Render transport lost its per-request timeout (dropped in "
         "e24921b92d36, restored here)"

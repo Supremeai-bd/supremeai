@@ -1,14 +1,19 @@
-# Coverage configuration for SupremeAI Backend (relocated: core/ -> apps/core/)
-# বাংলা মন্তব্য: #2567 relocation (commit 1aa586c, PR #2570) moved core/ -> apps/core/
-# কিন্তু এই .coveragerc ফাইলটি relocate হয়নি — তাই PR battery job pytest_cov init-এ
-# 'Couldn't read apps/core/.coveragerc' ConfigError দিয়ে মারা যাচ্ছিল। এখানে নতুন
-# path-এ recreate করা হলো। CI battery command (ci-pr.yml) --cov=apps/core এর সাথে
-# consistent। সব path repo-root relative।
+# Coverage configuration for SupremeAI Backend
+# বাংলা মন্তব্য: আগে শুধু core/ এর coverage মাপা হতো, ফলে api/, tools/, ws/, workers/
+# প্যাকেজগুলোর আসল লাইন-কভারেজ কখনো গণনা হতো না (ব্লাইন্ড স্পট)। এখন সব প্রডাকশন
+# প্যাকেজ একসাথে মাপা হয় যাতে রিপোর্ট সত্যিকারের কভারেজ দেখায়। CI command এবং
+# pyproject.toml উভয়ের সাথে consistent।
 
 [run]
-# After relocation the production package lives at apps/core, so the measured
-# source is apps/core (matches the --cov=apps/core passed on the CI command line).
-source = apps/core
+# 2026-12-07 (dead-code audit WIRE — coverage gate re-wired): the nightly
+# `full-suite-ratchet` job in ops-maintenance.yml now runs every suite with
+# `--cov=core --cov-config=core/.coveragerc` FROM THE REPO ROOT, and
+# scripts/ci/coverage_quality_gate.py evaluates the result against
+# scripts/ci/coverage_policy.yaml. All paths here are therefore repo-root
+# relative. The old list (core, api, tools, ws, workers, memory relative to the
+# retired backend/ root) matched nothing after the backend/ → core/ rename —
+# api/tools/ws/workers/memory all live under core/ now.
+source = core
 branch = True
 omit =
     */site-packages/*
@@ -35,11 +40,11 @@ exclude_lines =
     @abstractproperty
 
 omit =
-    apps/core/configuration/constants.py
-    apps/core/base.py
-    apps/core/logging_config.py
-    apps/core/exceptions.py
-    apps/core/playwright_manager.py
+    core/configuration/constants.py
+    core/base.py
+    core/logging_config.py
+    core/exceptions.py
+    core/playwright_manager.py
 
 [html]
 directory = htmlcov

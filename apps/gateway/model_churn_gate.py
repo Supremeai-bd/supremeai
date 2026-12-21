@@ -87,10 +87,10 @@ DIFF_CHURN_RATIO_MAX = 2.0      # >2x diff churn blocks
 ALLOW = "allow"
 BLOCK = "block"
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-LEDGER_PATH = Path("gateway/model_churn_baseline.json")
-REGISTRY_PATH = Path("gateway/model_registry.json")
-CANDIDATE_DIR = Path("gateway/model_churn_candidates")
+REPO_ROOT = Path(__file__).resolve().parents[2]
+LEDGER_PATH = Path("apps/gateway/model_churn_baseline.json")
+REGISTRY_PATH = Path("apps/gateway/model_registry.json")
+CANDIDATE_DIR = Path("apps/gateway/model_churn_candidates")
 #: Registry slots whose model id is a bump when it changes.
 GATED_SLOTS = ("default", "fast", "coding", "vision")
 
