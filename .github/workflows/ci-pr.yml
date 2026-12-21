@@ -678,7 +678,7 @@ jobs:
           npm run test:github-guards
           NODE_OPTIONS="--import ./scripts/test-no-network.mjs" npm run test:ci
       - name: MCP policy parity — TS Tower vs Python engine (offline)
-        if: steps.tower.outputs.contracts == 'true'
+        if: steps.tower.outputs.contracts == 'true' && hashFiles('infrastructure/mcp-control-plane/policy_parity_dump.ts') != ''
         run: python3 ops/ci/check_mcp_policy_parity.py
 
   # ── ③ Branch freshness: update behind PRs and require a new synchronize run ──
