@@ -11,8 +11,10 @@ This is the SMALL center-of-centers. It owns ONLY cross-cutting concerns:
     cross-circle events subscriber fan-out (realtime sync)
 
 It must NEVER import domain modules or individual centers — centers are
-wired in by ``core.circles.bootstrap.build_federation``. This constraint
-is enforced by ``tests/test_fcc_boundaries.py``.
+wired in by ``core.circles.bootstrap.build_federation``. The process-wide
+singleton also lives in ``core.circles.bootstrap`` (composition root):
+this module must never import bootstrap back (Rule-12 hard cut, #2567),
+enforced by ``apps/core/tests/test_fcc_boundaries.py``.
 
 Hot path (zero infrastructure):
 
@@ -27,7 +29,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import threading
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -304,34 +305,13 @@ class GovernanceCore:
                     continue
 
 
-# ── process-wide federation singleton ────────────────────────────────
-_governance_core: GovernanceCore | None = None
-_governance_lock = threading.Lock()
-
-
-def get_governance_core() -> GovernanceCore:
-    """Process-wide GovernanceCore; wired with all default centers once."""
-    global _governance_core
-    if _governance_core is None:
-        with _governance_lock:
-            if _governance_core is None:
-                from core.circles.bootstrap import build_federation
-
-                _governance_core = build_federation()
-    return _governance_core
-
-
-def reset_governance_core() -> None:
-    """Test helper: drop the singleton so the next access rebuilds."""
-    global _governance_core
-    with _governance_lock:
-        _governance_core = None
-
+# বাংলা (#2567 Rule-12 hard cut): process-wide federation singleton এখন
+# composition root (core/circles/bootstrap.py)-এ — এই মডিউল আর কখনো
+# bootstrap import করবে না (back-edge স্থায়ীভাবে বন্ধ;
+# apps/core/tests/test_fcc_boundaries.py এটা যান্ত্রিকভাবে ধরে)।
 
 __all__ = [
     "GovernanceCore",
     "default_global_policy",
-    "get_governance_core",
-    "reset_governance_core",
     "result_envelope_from_execution",
 ]

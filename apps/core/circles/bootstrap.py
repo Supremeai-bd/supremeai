@@ -4,6 +4,7 @@ The FCC construction rule: the Global Governance Core stays domain-free;
 ONLY this module knows both the core and the concrete centers.
 """
 
+import threading
 from collections.abc import Iterable
 
 from core.circles.centers import CircleCenter, build_default_centers
@@ -46,11 +47,34 @@ def build_federation(
     return core
 
 
-# Fix (ruff F401 regression b1ebe2753): the import was dropped as "unused", but
-# it is a deliberate re-export — composition-root singleton API consumed by
-# core/tests/test_governance_core.py (issue #2476). Single source of logic: the
-# implementation lives in governance_core; bootstrap only re-exports it.
-from core.circles.governance_core import get_governance_core, reset_governance_core  # noqa: F401
+# ── process-wide federation singleton (composition root) ────────────
+# বাংলা (#2567, Rule-12 hard cut): singleton-এর একমাত্র ঘর এখন এই composition
+# root। আগে এটি governance_core.py-তে ছিল এবং get_governance_core()-এর ভেতরে
+# lazy `from core.circles.bootstrap import build_federation` ছিল — সেটাই
+# 2-মডিউল সাইকেল তৈরি করত। এখন নির্ভরতা একমুখী (bootstrap → governance_core);
+# governance_core আর কখনো bootstrap import করবে না — regression guard:
+# apps/core/tests/test_fcc_boundaries.py। (issue #2476/#2472-এর প্রত্যাশিত
+# চূড়ান্ত অবস্থাও এটিই।)
+_governance_core: GovernanceCore | None = None
+_governance_lock = threading.Lock()
+
+
+def get_governance_core() -> GovernanceCore:
+    """Process-wide GovernanceCore; wired with all default centers once."""
+    global _governance_core
+    if _governance_core is None:
+        with _governance_lock:
+            if _governance_core is None:
+                _governance_core = build_federation()
+    return _governance_core
+
+
+def reset_governance_core() -> None:
+    """Test helper: drop the singleton so the next access rebuilds."""
+    global _governance_core
+    with _governance_lock:
+        _governance_core = None
+
 
 __all__ = ["build_circle_registry", "build_federation", "get_governance_core", "reset_governance_core"]
 

@@ -155,9 +155,18 @@ def test_train_dry_run_passes_and_stays_stdlib() -> None:
     assert plan["data"]["samples"] >= btd.MIN_TRACES
     assert plan["data"]["traces"] == plan["data"]["samples"]
     assert plan["heavy_imports_loaded"] == []
-    # The committed dataset has been owner-approved, so dry-run reports the
-    # gate as passed while still avoiding heavy ML imports.
-    assert plan["review_gate"] == "passed (approved)"
+    # The gate must mirror the committed review report exactly — whatever
+    # state the owner has set. Approved → passed; pending → BLOCKED (dry-run
+    # still runs and reports; only --run is refused). The gate semantics are
+    # train_lora's, not the test's: this assertion tracks the artifact.
+    committed_status = json.loads(
+        (DISTILL_DIR / "review_report.json").read_text(encoding="utf-8")
+    )["review_status"]
+    assert committed_status in plan["review_gate"]
+    if committed_status == "approved":
+        assert plan["review_gate"] == "passed (approved)"
+    else:
+        assert plan["review_gate"].startswith("BLOCKED")
     assert "torch" not in sys.modules and "transformers" not in sys.modules
 
 
