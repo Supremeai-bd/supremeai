@@ -48,7 +48,8 @@ _LAST_ERROR: str = ""
 
 _VALID_SCOPES = frozenset({"provider", "key", "web"})
 
-_SCHEMA = """
+def _build_schema(now_expr: str, auto_pk: str) -> str:
+    return f"""
 CREATE TABLE IF NOT EXISTS model_bindings (
   binding_key    TEXT PRIMARY KEY,
   scope          TEXT NOT NULL,
@@ -62,11 +63,11 @@ CREATE TABLE IF NOT EXISTS model_bindings (
   priority       INTEGER NOT NULL DEFAULT 100,
   note           TEXT NOT NULL DEFAULT '',
   updated_by     TEXT NOT NULL DEFAULT '',
-  updated_at     TEXT NOT NULL DEFAULT (datetime('now'))
+  updated_at     TEXT NOT NULL DEFAULT ({now_expr})
 );
 CREATE TABLE IF NOT EXISTS binding_audit (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  ts TEXT NOT NULL DEFAULT (datetime('now')),
+  id {auto_pk},
+  ts TEXT NOT NULL DEFAULT ({now_expr}),
   action TEXT NOT NULL,
   binding_key TEXT NOT NULL,
   actor TEXT NOT NULL DEFAULT '',
@@ -74,31 +75,9 @@ CREATE TABLE IF NOT EXISTS binding_audit (
 );
 """
 
-_PG_SCHEMA = """
-CREATE TABLE IF NOT EXISTS model_bindings (
-  binding_key    TEXT PRIMARY KEY,
-  scope          TEXT NOT NULL,
-  provider       TEXT NOT NULL,
-  key_label      TEXT NOT NULL DEFAULT '',
-  models_json    TEXT NOT NULL,
-  default_model  TEXT NOT NULL DEFAULT '',
-  vision_json    TEXT NOT NULL DEFAULT '[]',
-  rate_limit_per_min INTEGER,
-  enabled        INTEGER NOT NULL DEFAULT 1,
-  priority       INTEGER NOT NULL DEFAULT 100,
-  note           TEXT NOT NULL DEFAULT '',
-  updated_by     TEXT NOT NULL DEFAULT '',
-  updated_at     TEXT NOT NULL DEFAULT (NOW()::text)
-);
-CREATE TABLE IF NOT EXISTS binding_audit (
-  id SERIAL PRIMARY KEY,
-  ts TEXT NOT NULL DEFAULT (NOW()::text),
-  action TEXT NOT NULL,
-  binding_key TEXT NOT NULL,
-  actor TEXT NOT NULL DEFAULT '',
-  payload TEXT NOT NULL DEFAULT ''
-);
-"""
+
+_SCHEMA = _build_schema("datetime('now')", "INTEGER PRIMARY KEY AUTOINCREMENT")
+_PG_SCHEMA = _build_schema("NOW()::text", "SERIAL PRIMARY KEY")
 
 
 def _postgres_dsn() -> str:
