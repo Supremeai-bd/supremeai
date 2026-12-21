@@ -29,7 +29,11 @@ def test_two_way_dir_and_file():
 
 def test_unsynced_zone_is_ok_on_both_sides():
     """Phase 2 (#2371): `unsynced` = engine never syncs — no gap, no conflict."""
-    m = {**MANIFEST, "unsynced": {"dirs": ["e2e", "src-tauri"], "files": ["AGENTS.md"]}}
+    m = {**MANIFEST, "unsynced": {"dirs": ["e2e", "src-tauri", "ops/ci", ".patches"], "files": ["AGENTS.md"]}}
+    # B1 twin surface: both sides valid, never a gap/conflict
+    assert classify("ops/ci/repo_sync_router.py", "public", m) == {"zone": "unsynced", "gap": "ok"}
+    assert classify("ops/ci/tool.py", "private", m) == {"zone": "unsynced", "gap": "ok"}
+    assert classify(".patches/private/p.patch", "public", m) == {"zone": "unsynced", "gap": "ok"}
     assert classify("e2e/x.test.ts", "public", m) == {"zone": "unsynced", "gap": "ok"}
     assert classify("src-tauri/main.rs", "private", m) == {"zone": "unsynced", "gap": "ok"}
     assert classify("AGENTS.md", "private", m) == {"zone": "unsynced", "gap": "ok"}

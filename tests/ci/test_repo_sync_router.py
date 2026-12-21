@@ -43,6 +43,25 @@ def test_public_two_way_change_triggers_two_way():
     assert plan.two_way_paths == ("functions/components/ChatThread.tsx", "vite.config.ts")
 
 
+def test_twin_and_patch_dirs_are_never_evicted():
+    """B1 (#1142): public ops/ci + .patches are unsynced — eviction would undo B1."""
+    plan = plan_diff_sync(
+        [
+            "ops/ci/repo_sync_router.py",
+            "ops/ci/check_root_config_drift.py",
+            ".patches/private/deferred/voice-intelligence-layer.patch",
+            "core/secret_logic.py",  # still a real private_only leak
+        ],
+        repo_side="public",
+    )
+    evict = set(plan.evict_to_private_paths)
+    assert "ops/ci/repo_sync_router.py" not in evict
+    assert "ops/ci/check_root_config_drift.py" not in evict
+    assert ".patches/private/deferred/voice-intelligence-layer.patch" not in evict
+    assert evict == {"core/secret_logic.py"}
+    assert plan.trigger_one_way_evict  # the real leak still triggers
+
+
 def test_unsynced_paths_never_trigger_sync():
     """Phase 2 (#2371): `unsynced` = engine never syncs — no trigger, no evict."""
     for side, paths in (

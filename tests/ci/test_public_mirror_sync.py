@@ -320,7 +320,9 @@ def test_shipped_scope_is_the_contract_surface():
 def _write_manifest(tmp_path: Path, two_way: dict) -> Path:
     import yaml
     path = tmp_path / "repo_sync_manifest.yml"
-    path.write_text(yaml.safe_dump({"two_way": two_way}), encoding="utf-8")
+    path.write_text(
+        yaml.safe_dump({"schema": "repo-sync-manifest/1", "two_way": two_way}), encoding="utf-8"
+    )
     return path
 
 
@@ -336,7 +338,7 @@ def test_scope_derives_from_manifest_two_way(tmp_path):
     # ADD a dir + a root file
     base["dirs"].append("docs")
     base["files"].append("version.json")
-    path.write_text(yaml.safe_dump({"two_way": base}), encoding="utf-8")
+    path.write_text(yaml.safe_dump({"schema": "repo-sync-manifest/1", "two_way": base}), encoding="utf-8")
     assert pms.derive_scope(path) == (
         ("functions/**", "packages/**", "docs/**"),
         ("README.md", "server.ts", "version.json"),
@@ -345,7 +347,7 @@ def test_scope_derives_from_manifest_two_way(tmp_path):
     base["dirs"][0] = "edge"
     # DELETE a root file
     base["files"].remove("server.ts")
-    path.write_text(yaml.safe_dump({"two_way": base}), encoding="utf-8")
+    path.write_text(yaml.safe_dump({"schema": "repo-sync-manifest/1", "two_way": base}), encoding="utf-8")
     assert pms.derive_scope(path) == (
         ("edge/**", "packages/**", "docs/**"),
         ("README.md", "version.json"),

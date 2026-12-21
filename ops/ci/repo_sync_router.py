@@ -100,6 +100,27 @@ def _matches_any(rel_path: str, patterns: list[str]) -> bool:
     return False
 
 
+def _match_unsynced(rel_path: str, manifest: dict[str, Any]) -> bool:
+    """Phase 2 (#2371): `unsynced` — engine/evictor never touches it (both sides valid).
+
+    `rel_path` arrives already normalized by plan_diff_sync (`lstrip("./")`), so
+    entries are normalized the same way — otherwise `.patches` never matches the
+    dot-stripped `patches/...` (and the evictor would try to delete public's
+    inbound patch files).
+    """
+    uns = manifest.get("unsynced") or {}
+    if isinstance(uns, dict):
+        norm = rel_path.lstrip("./")
+        for d in uns.get("dirs") or []:
+            d_norm = str(d).lstrip("./")
+            if norm == d_norm or norm.startswith(d_norm + "/"):
+                return True
+        return norm in {str(f).lstrip("./") for f in uns.get("files") or []}
+    if isinstance(uns, list):
+        return _matches_any(rel_path, [str(x) for x in uns])
+    return False
+
+
 def _is_two_way(rel_path: str, manifest: dict[str, Any], repo_side: str) -> bool:
     norm = rel_path.replace("\\", "/").lstrip("./")
     mirror_root = str(manifest.get("private_mirror_root") or "public-mirror").strip("/")
@@ -141,6 +162,10 @@ def plan_diff_sync(
         if not path:
             continue
         if _matches_any(path, ignore_both):
+            ignored_hits.append(path)
+            continue
+        # unsynced before public_only/private_only (same order as path_zone_inventory)
+        if _match_unsynced(path, cfg):
             ignored_hits.append(path)
             continue
         if repo_side == "public" and _matches_any(path, public_only):
