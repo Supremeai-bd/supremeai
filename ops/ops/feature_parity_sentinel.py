@@ -62,7 +62,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
-BACKEND_DIR = ROOT / "core"
+BACKEND_DIR = ROOT / "apps" / "core"  # #2567: core/ -> apps/core (scan was reading a nonexistent dir → 0 mounted routes)
 # বাংলা (#2277-A5): আগে FRONTEND_DIR হার্ডকোড করা ছিল ROOT/"studio" — কিন্তু এই
 # রেপোতে studio/ আছে-ই না (মাপা: `.tsx` ফাইল = ০)। ফলে fe_files() সবসময় খালি
 # হত, api_calls শূন্য হত, আর সব mounted route "orphan-endpoint" হয়ে **ফাঁপা**

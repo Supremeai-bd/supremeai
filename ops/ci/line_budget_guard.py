@@ -70,7 +70,12 @@ BUDGETS: dict[str, int] = {
     #   regex token + the _unreachable_2026_12_20_note audit annotation (+2).
     #   Deliberate ceiling raise, not drift: relocation-audit content that
     #   must sit beside the extractor it documents.
-    "ops/ci/architecture_gap_guardian.py": 2142,
+    # 2142 -> 2370: #2604 (24c58298) live-mesh attribution + intra-repo gap
+    # classification landed inside the guardian (+~228 lines of feature code).
+    # Documented raise per this file's precedent (2140 -> 2142 for #2578);
+    # the ratchet still forbids growth beyond the new ceiling without a
+    # reviewable reason.
+    "ops/ci/architecture_gap_guardian.py": 2370,
     # বাংলা: DDL (supabase_ddl_*.py), retry wrapper (supabase_retry.py) ও repository mixin
     # (supabase_*_store.py) আলাদা হওয়ার পর 1902 → 495 (ratchet); একই try/except ব্লক supabase_query_helpers.py-তে একীভূত।
     "apps/core/database/supabase_client.py": 495,
