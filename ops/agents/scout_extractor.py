@@ -605,7 +605,7 @@ def self_test() -> bool:
     assert "github.com/morluto/rea" in stub and "MIT" in stub  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     verify_stub_standalone(stub)
     ns: dict = {}
-    exec(compile(stub, "<stub>", "exec"), ns)  # noqa: S102 — স্থানীয় self-test fixture  # nosec B102 - audited
+    exec(compile(stub, "<stub>", "exec"), ns)  # noqa: S102 — স্থানীয় self-test fixture  # nosec B102 - audited  # nosemgrep: semgrep.supremeai-no-raw-eval
     assert ns["evidence_fingerprint"](b"abc").startswith("0x") is False  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert len(ns["evidence_fingerprint"](b"abc")) == 64  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
