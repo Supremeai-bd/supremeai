@@ -35,7 +35,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-CORE_DIR = REPO_ROOT / "core"
+CORE_DIR = REPO_ROOT / "apps" / "core"  # #2567: core/ -> apps/core/
 REPORT_DIR = REPO_ROOT / "reports"
 MISSION_DIR = "tests/missions"
 

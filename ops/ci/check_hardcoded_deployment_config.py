@@ -250,6 +250,60 @@ EXCEPTION_SPECS: list[tuple[str, str, tuple[str, ...] | None]] = [
         r"\.onrender\.com",
         None,
     ),
+    # Root mcp.json is an MCP *client descriptor* (schema: json.schemastore.org/mcp):
+    # its `servers[].url` fields must be literal endpoints for the client to dial —
+    # the format has no env interpolation. Declaring the live MCP-tower endpoint is
+    # the file's job, not a code-level deployment pin.
+    (
+        "mcp.json",
+        r"supremeai-mcp-tower-live\.onrender\.com",
+        None,
+    ),
+    # Mirrored from supremeai-public by the public→private sync (#2568): contract
+    # spec + extension manifest carry their default origins as published contract
+    # content. Editing them here would be reverted by the next sync (MIRROR_SCOPE
+    # keeps public-mirror/packages/** byte-identical) — the endpoint values belong
+    # to the public repo's source of truth.
+    (
+        "public-mirror/packages/contracts/studio-runtime-spec.json",
+        r"\.onrender\.com",
+        None,
+    ),
+    (
+        "public-mirror/packages/vscode-extension/package.json",
+        r"supremeai-mcp-tower-live\.onrender\.com",
+        None,
+    ),
+    # Spec/manifest-by-design hosts — same sanctioned class as the
+    # config/api-schemas/generated/public_endpoints.json entry above: these
+    # files DECLARE the published endpoint surface (OpenAPI `servers`, A2A
+    # well-known agent-card, GitHub App webhook manifest, hoppscotch env
+    # catalog). The URL IS the contract content; there is no runtime pin.
+    (
+        "apps/core/openapi.json",
+        r"\.onrender\.com",
+        None,
+    ),
+    (
+        "apps/gateway/openapi.json",
+        r"\.onrender\.com",
+        None,
+    ),
+    (
+        "apps/gateway/well-known/agent-card.json",
+        r"\.onrender\.com",
+        None,
+    ),
+    (
+        "apps/core/config/github-app-manifest.json",
+        r"supremeai-mcp-tower-live\.onrender\.com",
+        None,
+    ),
+    (
+        "config/api-schemas/hoppscotch/supremeai_environments.json",
+        r"\.onrender\.com",
+        None,
+    ),
 ]
 
 

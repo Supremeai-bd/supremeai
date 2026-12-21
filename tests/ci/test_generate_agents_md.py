@@ -62,7 +62,8 @@ def test_committee_rules_render_and_current_ssot_passes_check():
         "AGENTS.md is drifted or has CRLF noise — run: python3 ops/ci/generate_agents_md.py"
     )
     for ptr in gen.POINTER_PATHS:
-        expected_ptr = gen.render_pointer(ptr.parent.name).encode("utf-8")
+        depth = len(ptr.parent.relative_to(gen.REPO_ROOT).parts)
+        expected_ptr = gen.render_pointer(ptr.parent.name, depth=depth).encode("utf-8")
         assert ptr.read_bytes() == expected_ptr
         assert len(expected_ptr) < 1024
 
