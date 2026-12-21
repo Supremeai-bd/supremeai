@@ -8,9 +8,11 @@ integer বাউন্ড, bool≠int, string/array বাজেট ও fail-cl
 from __future__ import annotations
 
 import json
+import sys
+import types
+from collections.abc import Callable
 
 import pytest
-
 from gateway.service.chat_tool_loop import _execute_tool_call_with_receipt
 from gateway.service.tool_schema_gate import (
     MAX_ARG_BYTES,
@@ -132,13 +134,16 @@ async def test_gate_blocks_before_handler_runs(monkeypatch) -> None:
     def _stub_receipt(capability: str, status: str, *, executor: str, detail: str | None = None, **_kw) -> dict:
         return {"capability": capability, "status": status, "executor": executor, "detail": detail}
 
-    import sys
-    import types
+    class _ReceiptsStub(types.ModuleType):
+        """typed stub — make_receipt attribute ক্লাসে ডিক্লেয়ার্ড, suppression-মুক্ত।"""
+
+        make_receipt: Callable[..., dict]
 
     for mod_name in ("core.agents", "core.agents.framework", "core.agents.framework.capability_receipts"):
         monkeypatch.setitem(sys.modules, mod_name, types.ModuleType(mod_name))
-    receipt_stub = sys.modules["core.agents.framework.capability_receipts"]
-    receipt_stub.make_receipt = _stub_receipt  # type: ignore[attr-defined]
+    receipt_stub = _ReceiptsStub("core.agents.framework.capability_receipts")
+    receipt_stub.make_receipt = _stub_receipt
+    monkeypatch.setitem(sys.modules, "core.agents.framework.capability_receipts", receipt_stub)
 
     import gateway.service.chat_tool_loop as loop
 
