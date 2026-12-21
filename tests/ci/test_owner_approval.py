@@ -243,6 +243,78 @@ def test_precheck_keeps_the_hold_for_the_same_reviewed_head(monkeypatch):
     assert not api.writes("DELETE") and not api.writes("POST")
 
 
+# ── Collective AI verdict (owner 2026-12-21): tiny AI + LLM panel decide admin need ──
+
+def _ai_comment(head_sha, recommendation="MERGE"):
+    from ops.ci import ai_pr_review as review
+
+    marker = review.data_marker(
+        "d1", {"recommendation": recommendation, "value": 80, "security_risk": 5},
+        "vendor/model-a", None, "",
+        final={"recommendation": recommendation, "overrides": [], "risks": []},
+        head=head_sha,
+    )
+    return {"body": f"### 🤖 AI PR Review\n{marker}\npanel"}
+
+
+def test_ai_collective_safe_releases_the_auto_hold(monkeypatch):
+    """auto-hold + fresh panel MERGE → admin hold নয়; লেবেলও সরে যায় (সবুজ CI-র পথ)।"""
+    pr = _pr(5, [oa.NEEDS_OWNER_REVIEW])
+    api = _precheck_api(monkeypatch, pr, ["ops/ci/x.py: gate"])
+    api.comments = [{"body": oa.hold_comment(["x"], set(), head_sha=pr["head"]["sha"])},
+                    _ai_comment(pr["head"]["sha"], "MERGE")]
+    result = oa.precheck(REPO, 5, api=api)
+    assert result["admin"] is False and result["held"] is False
+    assert result["reason"] == "ai_collective_safe"
+    assert result["ai"]["verdict"] == "safe"
+    assert (f"repos/{REPO}/issues/5/labels/hold%3Aowner-review", None) in api.writes("DELETE")
+    assert not [p for p, _ in api.writes("POST") if p.endswith("/comments")]
+
+
+def test_ai_collective_risky_keeps_the_admin_hold(monkeypatch):
+    """panel CHANGES = regression/security আশঙ্কা → admin manually approve হই একমাত্র পথ।"""
+    pr = _pr(5, [oa.NEEDS_OWNER_REVIEW])
+    api = _precheck_api(monkeypatch, pr, ["ops/ci/x.py: gate"])
+    api.comments = [{"body": oa.hold_comment(["x"], set(), head_sha=pr["head"]["sha"])},
+                    _ai_comment(pr["head"]["sha"], "CHANGES")]
+    result = oa.precheck(REPO, 5, api=api)
+    assert result["held"] is True
+    assert result["reason"] == "awaiting_owner_review_same_head"
+    assert not api.writes("DELETE")
+
+
+def test_ai_collective_safe_skips_the_first_hold_entirely(monkeypatch):
+    """নতুন gate-PR (label নেই) + fresh MERGE → প্রথম ধাপেই hold লাগে না।"""
+    pr = _pr(5)
+    api = _precheck_api(monkeypatch, pr, ["ops/ci/x.py: gate"])
+    api.comments = [_ai_comment(pr["head"]["sha"], "MERGE")]
+    result = oa.precheck(REPO, 5, api=api)
+    assert result["reason"] == "ai_collective_safe" and result["held"] is False
+    assert not [p for p, _ in api.writes("POST")]  # না label, না hold-মন্তব্য
+
+
+def test_ai_verdict_missing_or_stale_fails_closed_to_hold(monkeypatch):
+    """verdict অনুপস্থিত/পুরনো head → আগের মতোই early hold (fail-closed, admin manual)।"""
+    for comments in ([], [_ai_comment("f" * 40, "MERGE")]):
+        pr = _pr(5)
+        api = _precheck_api(monkeypatch, pr, ["ops/ci/x.py: gate"])
+        api.comments = comments
+        result = oa.precheck(REPO, 5, api=api)
+        assert result["held"] is True and result["reason"] == "early_hold"
+        assert (f"repos/{REPO}/issues/5/labels", {"labels": [oa.NEEDS_OWNER_REVIEW]}) in api.writes("POST")
+
+
+def test_unverified_bridge_pr_never_released_by_ai_safe_verdict(monkeypatch):
+    """bridge = identity risk; AIরায় MERGE হলেও admin hold অক্ষত থাকে।"""
+    pr = _pr(5)
+    pr["head"]["ref"] = "bridge/sync-bot"
+    api = _precheck_api(monkeypatch, pr, ["render.yaml: deploy"])
+    api.comments = [_ai_comment(pr["head"]["sha"], "MERGE")]
+    result = oa.precheck(REPO, 5, api=api)
+    assert result["held"] is True
+    assert "bridge_submitter_unverified" in result["reasons"]
+
+
 @pytest.mark.parametrize("comment", ["other_head", "legacy_no_head", "none"])
 def test_new_commit_keeps_the_hold_and_moves_the_comment_to_the_new_head(monkeypatch, comment):
     pr = _pr(5, [oa.NEEDS_OWNER_REVIEW])
