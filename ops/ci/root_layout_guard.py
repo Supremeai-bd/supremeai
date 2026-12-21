@@ -26,6 +26,16 @@ CANONICAL_ROOT_DIRS: frozenset[str] = frozenset(
 )
 
 
+# #2567 restructure left a frozen legacy tail tracked on purpose: the
+# twin policy sources + sidecar + legacy lock (exact-twin SSOT #2605;
+# npm_dep_cve_guard LOCK_PATHS scans the legacy lock, #2059) plus
+# LICENSE/AGENTS files. These two roots may only SHRINK (the guards that
+# depend on their files fail-close if a file vanishes) — they never
+# justify a new root dir, so they are exempt from the allowlist check
+# but not from it existing.
+LEGACY_ROOT_DIRS: frozenset[str] = frozenset({"infrastructure", "vscode"})
+
+
 def tracked_top_level_dirs(repo_root: Path) -> set[str]:
     out = subprocess.run(
         ["git", "ls-files"],
@@ -46,7 +56,9 @@ def tracked_top_level_dirs(repo_root: Path) -> set[str]:
 
 
 def find_disallowed_root_dirs(repo_root: Path) -> list[str]:
-    return sorted(tracked_top_level_dirs(repo_root) - CANONICAL_ROOT_DIRS)
+    return sorted(
+        tracked_top_level_dirs(repo_root) - CANONICAL_ROOT_DIRS - LEGACY_ROOT_DIRS
+    )
 
 
 def main() -> int:
@@ -55,7 +67,8 @@ def main() -> int:
     if bad:
         print(
             f"[root-layout-guard] FAIL: disallowed tracked root dir(s): {', '.join(bad)}\n"
-            f"Allowed canonical root dirs (9): {', '.join(sorted(CANONICAL_ROOT_DIRS))}",
+            f"Allowed canonical root dirs (9): {', '.join(sorted(CANONICAL_ROOT_DIRS))}\n"
+            f"Frozen legacy roots (shrink-only, exempt): {', '.join(sorted(LEGACY_ROOT_DIRS))}",
             file=sys.stderr,
         )
         return 1
