@@ -637,6 +637,11 @@
   "ops/ci/openapi_breaking_guard.py": {
    "B607": 2
   },
+  "ops/ci/path_zone_inventory.py": {
+   "B404": 1,
+   "B603": 1,
+   "B607": 1
+  },
   "ops/ci/pipeline_failure_register.py": {
    "B607": 1
   },
@@ -678,14 +683,14 @@
    "apps/core/examples/sample_buggy.py (labeled teaching sample)",
    "paths outside the scan targets"
   ],
-  "head": "bb7fa62e 2026-12-21",
+  "head": "a1d1ce55 2026-12-21",
   "issue": 1809,
   "tool": "bandit",
   "tool_version": "1.9.4",
   "totals": {
-   "files": 201,
-   "findings_in_baseline": 621,
-   "pairs": 266
+   "files": 202,
+   "findings_in_baseline": 624,
+   "pairs": 269
   }
  }
 }
