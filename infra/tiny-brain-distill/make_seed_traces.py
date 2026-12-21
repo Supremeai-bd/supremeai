@@ -27,10 +27,13 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
+APPS_ROOT = REPO_ROOT / "apps"
+BRAIN_ROOT = APPS_ROOT / "core" / "services" / "brain"
+for _p in (str(REPO_ROOT), str(APPS_ROOT), str(BRAIN_ROOT)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from core.services.brain.golden_eval import (
+from apps.core.services.brain.golden_eval import (
     _build_plan_kwargs,
     build_route_plan,
     evaluate_case,
