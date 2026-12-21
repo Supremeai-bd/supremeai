@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(_ROOT / "ops" / "ci"))
 
 import hollow_read_guard as hrg  # noqa: E402
 

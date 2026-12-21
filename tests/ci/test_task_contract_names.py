@@ -2,7 +2,7 @@
 
 Four classes declared `TaskContract` for four different jobs:
 
-    scripts/agents/task_contract_schema.py      the NEW canonical envelope
+    ops/agents/task_contract_schema.py      the NEW canonical envelope
                                                  (#3088) — explicitly not yet
                                                  adopted by the other three;
                                                  its own docstring says so
@@ -16,7 +16,7 @@ Four classes declared `TaskContract` for four different jobs:
     core/external_agents/contracts/task_contract.py   the work order handed
                                                  to an external agent
 
-scripts/agents/task_contract_schema.py's own docstring says three different
+ops/agents/task_contract_schema.py's own docstring says three different
 TaskContract lineages were active when it was written and explicitly declares
 itself their future replacement target, not a fourth unrelated one — so it
 keeps the name `TaskContract`, and the other three are renamed to the job each
@@ -36,7 +36,7 @@ RENAMED = {
 }
 
 # Keeps the name on purpose — see the module docstring.
-CANONICAL_FUTURE_ENVELOPE = "scripts/agents/task_contract_schema.py"
+CANONICAL_FUTURE_ENVELOPE = "ops/agents/task_contract_schema.py"
 
 
 @pytest.mark.tier1

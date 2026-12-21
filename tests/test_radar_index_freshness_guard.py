@@ -44,11 +44,11 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-GUARD = REPO_ROOT / "scripts" / "ci" / "radar_index_freshness_guard.py"
-BASELINE = "scripts/ci/radar_index_freshness_baseline.json"
+GUARD = REPO_ROOT / "ops" / "ci" / "radar_index_freshness_guard.py"
+BASELINE = "ops/ci/radar_index_freshness_baseline.json"
 TAG = "[radar-index-freshness-guard]"
 
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 import radar_index_freshness_guard as guard
 
 # --------------------------------------------------------------------------- #
@@ -374,7 +374,7 @@ def test_live_repo_sweep_passes() -> None:
     # heal r2): the index legitimately advanced past the landed R88/R89 rows while
     # this literal stayed at 87 — the exact #3624 pointer⇄pin co-obligation class
     # (guard fired report-only, main CI runs no pytest). Regenerated WITH the index
-    # per the #3483 rule; scripts/ci/radar_pointer_pin_guard.py now mechanizes the
+    # per the #3483 rule; ops/ci/radar_pointer_pin_guard.py now mechanizes the
     # co-obligation for future advances.
     # and after pass 46 (GLM Agent 18, Job 486801, cycle 05:18+08 2026-10-31): this pin co-advances
     # 89 -> 90 in the SAME change that advances the index pointer 89 -> 90 (invariant P2 by
@@ -526,8 +526,8 @@ def test_wiring_roster_and_pre_push() -> None:
     # 2026-11-17: the pre-push hook delegates the guard roster to
     # run_all_guards.py (SSOT) instead of inlining each guard. Assert the roster
     # wiring and that the hook invokes the roster — not a stale inline marker.
-    roster = (REPO_ROOT / "scripts" / "ci" / "run_all_guards.py").read_text(encoding="utf-8")
-    assert "scripts/ci/radar_index_freshness_guard.py" in roster, "guard missing from the live roster"
+    roster = (REPO_ROOT / "ops" / "ci" / "run_all_guards.py").read_text(encoding="utf-8")
+    assert "ops/ci/radar_index_freshness_guard.py" in roster, "guard missing from the live roster"
     hook = (REPO_ROOT / ".githooks" / "pre-push").read_text(encoding="utf-8")
     assert "run_all_guards" in hook, "pre-push must delegate the guard roster to run_all_guards (SSOT)"
 

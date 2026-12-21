@@ -28,7 +28,7 @@ Decision surface (all deterministic, fail-closed):
 
 Exit codes: 0 = allow; 2 = deny (fail-closed); 3 = malformed input.
 
-Pure stdlib. Run: python3 scripts/ci/admin_sovereignty_guard.py --self-test
+Pure stdlib. Run: python3 ops/ci/admin_sovereignty_guard.py --self-test
 """
 
 from __future__ import annotations

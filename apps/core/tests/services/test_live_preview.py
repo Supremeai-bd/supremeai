@@ -140,7 +140,7 @@ def test_oversized_and_blocked_files_fail_fast():
             [
                 {"path": "index.html", "content": "<html><body></body></html>"},
                 {"path": "src/main.tsx", "content": "console.log(1)"},
-                {"path": "scripts/run.sh", "content": "rm -rf /"},
+                {"path": "ops/run.sh", "content": "rm -rf /"},
             ]
         )
 

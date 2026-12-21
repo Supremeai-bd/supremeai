@@ -124,7 +124,12 @@ jobs:
   checks:
     name: "PR Checks (Tier 1: syntax + guards + fast suite + readiness)"
     needs: [rank-gate, fast-preflight, priority-retry]
+    # বাংলা (#2519 পরেও টিকে থাকা চুক্তি, tests/ci/test_early_guard_split.py):
+    # `!cancelled()` — priority-retry-এর মতো conditionally-skipped need থাকলেও
+    # governance নিজে চলে (skipped need সরাসরি downstream দমকে দেয় না); run
+    # cancel হলেই বাদ। `always()` নেই — বাতিল run-এ অপ্রয়োজনীয় খরচ নয়।
     if: >-
+      !cancelled() &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
@@ -169,7 +174,7 @@ jobs:
       - name: Runner probe exception and exec checks
         run: ruff check --isolated --select BLE001,S110,S102 ops/ci/check_opportunistic_audit.py ops/ci/resolve_execution_tier.py
       - name: Compile-check every deploy-critical Python path
-        run: python -m compileall -q gateway core browser scripts
+        run: python -m compileall -q apps/gateway apps/core apps/browser ops
       - name: SLE ledger script sanity (measurement only)
         run: python3 ops/ci/sle_ledger.py --help >/dev/null
       - name: Validate GitHub workflow semantics
@@ -651,7 +656,7 @@ jobs:
         with:
           filters: |
             contracts:
-              - 'infra/mcp-control-plane/**'
+              - 'infrastructure/mcp-control-plane/**'
               - 'apps/core/mcp_policy.py'
               - 'apps/core/mcp_policy_schema_generated.py'
               - 'apps/core/mcp_runtime/mcp_policy.py'
@@ -662,8 +667,8 @@ jobs:
               - '.github/workflows/unified-pipeline.yml'
               - '.github/workflows/ci-pr.yml'
       - name: Build and verify Tower tool contracts (offline)
-        if: steps.tower.outputs.contracts == 'true'
-        working-directory: infra/mcp-control-plane
+        if: steps.tower.outputs.contracts == 'true' && hashFiles('infrastructure/mcp-control-plane/package.json') != ''
+        working-directory: infrastructure/mcp-control-plane
         run: |
           npm ci
           npm run build
@@ -675,7 +680,7 @@ jobs:
           npm run test:github-guards
           NODE_OPTIONS="--import ./scripts/test-no-network.mjs" npm run test:ci
       - name: MCP policy parity — TS Tower vs Python engine (offline)
-        if: steps.tower.outputs.contracts == 'true'
+        if: steps.tower.outputs.contracts == 'true' && hashFiles('infrastructure/mcp-control-plane/policy_parity_dump.ts') != ''
         run: python3 ops/ci/check_mcp_policy_parity.py
 
   # ── ③ Branch freshness: update behind PRs and require a new synchronize run ──
@@ -719,7 +724,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: >-
-          python3 -m scripts.ci.pr_auto_merge_freshness
+          python3 -m ops.ci.pr_auto_merge_freshness
           --repo "$GITHUB_REPOSITORY"
           --pr-number "$PR_NUMBER"
           --expected-head "$EXPECTED_HEAD_SHA"
@@ -757,7 +762,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: python3 "$( [ -f ops/ci/owner_approval.py ] && echo ops/ci/owner_approval.py || echo ops/ci/owner_approval.py )" precheck --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER"
+        run: python3 ops/ci/owner_approval.py precheck --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER"
       - name: Check if this PR is active Rank-1 (lowest non-failing open PR)
         id: check
         env:
@@ -866,7 +871,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: >-
-          python3 -m scripts.ci.pr_auto_merge_freshness
+          python3 -m ops.ci.pr_auto_merge_freshness
           --repo "$GITHUB_REPOSITORY"
           --pr-number "$PR_NUMBER"
           --expected-head "$EXPECTED_HEAD_SHA"
@@ -1024,4 +1029,4 @@ jobs:
           SOURCE_RUN_ID: ${{ github.run_id }}
           SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
           SOURCE_HEAD_SHA: ${{ github.sha }}
-        run: python3 "$( [ -f ops/ci/workflow_annotation_summary.py ] && echo ops/ci/workflow_annotation_summary.py || echo ops/ci/workflow_annotation_summary.py )"
+        run: python3 ops/ci/workflow_annotation_summary.py

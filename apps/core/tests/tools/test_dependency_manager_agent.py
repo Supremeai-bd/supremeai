@@ -2,7 +2,7 @@
 
 Wire-first coverage ramp: the module previously sat at 0% (122 statements +
 36 branches unreachable-by-tests; its only entry point is the manual
-scripts/run_dependency_check.py). This suite locks the behaviour of every
+ops/run_dependency_check.py). This suite locks the behaviour of every
 public method and the _run_command containment core.
 
 CI-safety by construction (no environment assumptions, per the module's own

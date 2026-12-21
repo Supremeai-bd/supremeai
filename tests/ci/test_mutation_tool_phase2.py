@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-TOOL_PATH = REPO_ROOT / "scripts" / "testing" / "mutation_testing.py"
+TOOL_PATH = REPO_ROOT / "ops" / "testing" / "mutation_testing.py"
 
 
 def _load_tool():

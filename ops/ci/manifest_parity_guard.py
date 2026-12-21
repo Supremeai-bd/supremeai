@@ -193,7 +193,7 @@ def write_baseline(root: Path, path: Path) -> int:
     payload = {
         "_meta": {
             "purpose": "উদ্দেশ্যপ্রণোদিত ঋণ — এই এন্ট্রিগুলো কোডে আমদানি হয় বা poetry-তে ঘোষিত।",
-            "regenerate": "python scripts/ci/manifest_parity_guard.py --write-baseline",
+            "regenerate": "python ops/ci/manifest_parity_guard.py --write-baseline",
         },
         "undeclared_imports": sorted(undeclared),
         "missing_from_lock": sorted(missing_from_lock),

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # next_claimable.sh — the priority-ordered claim queue for your lane.
 # ============================================================================
-# Claim order comes from ONE place — scripts/ci/claim_order.py, derived from the
+# Claim order comes from ONE place — ops/ci/claim_order.py, derived from the
 # label SSOT (config/labels.yml → issue_label_policy.json) (#2049 step E):
 #   GSPQ: P0 → group:step-2 (seq) → P1 → group:step-3 (seq) → P2 → rest, oldest first.
 #   Missing priority label = lowest (unlabeled issues never jump the queue).
@@ -74,7 +74,7 @@ if not rows:
     print("Never idle — check adjacent lanes' backlogs with the auditor before sitting silent.")
     sys.exit(0)
 
-print(f"Next claimable for lane '{lane}' (claim order — scripts/ci/claim_order.py, label SSOT)\n")
+print(f"Next claimable for lane '{lane}' (claim order — ops/ci/claim_order.py, label SSOT)\n")
 print(f"  {'PRIORITY':<12} {'#':<6} {'CREATED':<11} {'POOL':<8} TITLE")
 for rank, created, p, i, pool in rows[:limit]:
     marker = "  <-- CLAIM THIS" if i["number"] == rows[0][3]["number"] else ""

@@ -17,7 +17,7 @@ Database as Operational Truth-এর shared infrastructure:
     upsert_rows(conn, flavor, "agent_leases", rows, conflict_cols=["slot_id"])
 
 CLI (self-check):
-    python scripts/operations/operational_truth_db.py ensure-schema --sqlite data/operational_truth.db
+    python ops/operations/operational_truth_db.py ensure-schema --sqlite data/operational_truth.db
 """
 
 from __future__ import annotations

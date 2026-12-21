@@ -4,9 +4,9 @@ Rebuilds nodes/edges from scratchpad/audit_keys_output.txt and compares to commi
 Exit 0 if in sync (or audit missing); --strict fails on drift.
 
 Usage:
-  python scripts/ci/secret_graph_regen.py --check
-  python scripts/ci/secret_graph_regen.py --regen   (rewrite graph files)
-  python scripts/ci/secret_graph_regen.py --self-test
+  python ops/ci/secret_graph_regen.py --check
+  python ops/ci/secret_graph_regen.py --regen   (rewrite graph files)
+  python ops/ci/secret_graph_regen.py --self-test
 """
 import argparse
 import hashlib

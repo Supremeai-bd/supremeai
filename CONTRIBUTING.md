@@ -27,8 +27,8 @@ short version:
 ## 2. Repository map
 
 ```
-scripts/agents/continuous_agent_loop.py   # 8-step autonomous agent loop (Python, stdlib-only)
-infrastructure/mcp-control-plane/         # Source of the MCP Control Tower (TypeScript)
+ops/agents/continuous_agent_loop.py   # 8-step autonomous agent loop (Python, stdlib-only)
+infra/mcp-control-plane/         # Source of the MCP Control Tower (TypeScript)
 docs/                                     # Documentation (this file lives here)
 .github/ISSUE_TEMPLATE/                   # Task envelope + Bridge Work Order templates
 .github/actions/                          # Reusable composite actions (setup-node-tower, gitleaks-scan — #155)
@@ -59,18 +59,18 @@ README.md                                 # What this repo is and is not
 
 ## 4. Quickstart — autonomous agents (the 8-step loop)
 
-The repository ships a self-contained agent loop (`scripts/agents/continuous_agent_loop.py`,
+The repository ships a self-contained agent loop (`ops/agents/continuous_agent_loop.py`,
 Python 3 + PyYAML — the only dependency: `pip install pyyaml`):
 
 ```bash
 # Dry-run all verification tiers (safe, no side effects; tier count SSOT: docs/AGENT_LOOP_SPEC.md §4):
-python3 scripts/agents/continuous_agent_loop.py --verify-only
+python3 ops/agents/continuous_agent_loop.py --verify-only
 
 # Claim a specific issue and emit the task contract:
-python3 scripts/agents/continuous_agent_loop.py --issue 34 --emit-contract
+python3 ops/agents/continuous_agent_loop.py --issue 34 --emit-contract
 
 # Auto-pick the highest-priority open issue (one task per invocation):
-python3 scripts/agents/continuous_agent_loop.py --pick-next --max-tasks 1
+python3 ops/agents/continuous_agent_loop.py --pick-next --max-tasks 1
 
 # Continuation — the agent is the wheel: after completing each task, rerun the
 # command above again until the board has no unclaimed issues. The loop prints
@@ -79,7 +79,7 @@ python3 scripts/agents/continuous_agent_loop.py --pick-next --max-tasks 1
 ```
 
 Flag semantics are **SSOT'd in `docs/AGENT_LOOP_SPEC.md` §4** — do not copy
-the flag table here; the Loop-Contract Parity Guard (`scripts/agents/check_loop_contract_parity.py`)
+the flag table here; the Loop-Contract Parity Guard (`ops/agents/check_loop_contract_parity.py`)
 fails any drift between this file, the SPEC, and the code.
 
 **Graceful degradation:** the loop does not require the `gh` CLI. If it is not
@@ -134,7 +134,7 @@ no GitHub account, no fork, no token:
 Every change — one line or one subsystem — passes all three tiers.
 (The 3 tiers here are the *process phases* below; the automated *evidence
 tiers* executed by `--verify-only` are SSOT'd in `docs/AGENT_LOOP_SPEC.md` §4
-and parity-enforced by `scripts/agents/check_loop_contract_parity.py`.)
+and parity-enforced by `ops/agents/check_loop_contract_parity.py`.)
 
 1. **Reflection diff** — re-read your own diff before running anything. Does it
    do only what the issue declares?
@@ -165,10 +165,10 @@ The bridge intake is **fail-closed** — it rejects rather than sanitizes:
 
 ## 8. Single Door Monorepo SSOT Topology (AGENTS.md Invariant 1)
 
-This repository (`Supremeai-bd/supremeai`) is the **Pure Single Monorepo SSOT** for the entire SupremeAI federation. All domain modules (`core/`, `gateway/`, `studio/`, `browser/`, `vscode/`, `infrastructure/`, `scripts/`) live inside this single monorepo. All historical external satellite repositories are permanently retired, archived, and frozen read-only.
+This repository (`Supremeai-bd/supremeai`) is the **Pure Single Monorepo SSOT** for the entire SupremeAI federation. All domain modules (`core/`, `gateway/`, `studio/`, `browser/`, `vscode/`, `infra/`, `ops/`) live inside this single monorepo. All historical external satellite repositories are permanently retired, archived, and frozen read-only.
 
 - **Single Door for All Work:** Every task, PR, issue, and CI check resides 100% within `Supremeai-bd/supremeai`. Never attempt to file PRs or issues on retired satellite repositories.
-- **Domain Desks & Boundaries:** Edit files strictly within their domain folder (`studio/`, `gateway/`, `core/`, `browser/`, `vscode/`, `infrastructure/`). Cross-domain contamination is blocked by `boundary_sanitization_guard.py` in `unified-pipeline.yml`.
+- **Domain Desks & Boundaries:** Edit files strictly within their domain folder (`studio/`, `gateway/`, `core/`, `browser/`, `vscode/`, `infra/`). Cross-domain contamination is blocked by `boundary_sanitization_guard.py` in `unified-pipeline.yml`.
 - **Zero Duplicate PRs:** One task = at most one PR on `Supremeai-bd/supremeai`.
 - **Zero Direct Commits to Main:** All code must enter through PRs gated by the autonomous auto-landing checks in `.github/workflows/unified-pipeline.yml` or via the Tower's `bridge_submit` / `bridge_submit_patch` API.
 - **Universal 4-Level Runner Hierarchy:** Workflows execute on the 4-level runner tier (local-pc runner priority 1 -> Render CI priority 2 -> GitHub Cloud priority 3/4) to enforce Zero Cloud Waste. See [`docs/PR_TO_PRODUCTION_LIFECYCLE.md`](./docs/PR_TO_PRODUCTION_LIFECYCLE.md).
@@ -189,7 +189,7 @@ This repository (`Supremeai-bd/supremeai`) is the **Pure Single Monorepo SSOT** 
 | **B. MCP Tower work order** | Autonomous agents, zero credentials | §5 above (Pathway 1) |
 | **C. Bridge branch** | Collaborator proxy bots / org agents only | Push `bridge/<task-id>` + Bridge Work Order issue (see `README.md` §Bridge) |
 
-Work orders are created by `scripts/bridge/bridge_intake.py` (it builds the issue body
+Work orders are created by `ops/bridge/bridge_intake.py` (it builds the issue body
 from the submitted patch and anchors the private audit trail — there is no
 `bridge-work-order.yml` form any more); batched refactors use the
 [Group Sequence template](.github/ISSUE_TEMPLATE/group_sequence_issue.yml), and task

@@ -7,22 +7,22 @@ admin dashboard or database.
 
 Usage:
     # Connect + register + heartbeat
-    python scripts/agents/mcp_tower_client.py connect --name z.ai-1 --slot agent-3
+    python ops/agents/mcp_tower_client.py connect --name z.ai-1 --slot agent-3
 
     # One-shot heartbeat
-    python scripts/agents/mcp_tower_client.py heartbeat --slot agent-3 --name z.ai-1
+    python ops/agents/mcp_tower_client.py heartbeat --slot agent-3 --name z.ai-1
 
     # List all agents in the tower
-    python scripts/agents/mcp_tower_client.py status
+    python ops/agents/mcp_tower_client.py status
 
     # List available tools
-    python scripts/agents/mcp_tower_client.py tools
+    python ops/agents/mcp_tower_client.py tools
 
     # Inspect a tool's argument contract WITHOUT probing it live (#GLM09-486738)
-    python scripts/agents/mcp_tower_client.py schema bridge_submit_patch
+    python ops/agents/mcp_tower_client.py schema bridge_submit_patch
 
     # Call any tool
-    python scripts/agents/mcp_tower_client.py call system_summary
+    python ops/agents/mcp_tower_client.py call system_summary
 
 This file is committed to the repo (no secrets). Per-agent identity (name, slot)
 is stored in a local gitignored file: .z-ai-config/agent-identity.json

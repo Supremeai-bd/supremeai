@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "ci" / "sync_pr_queue_labels.py"
+SCRIPT = ROOT / "ops" / "ci" / "sync_pr_queue_labels.py"
 
 
 def _load_module():

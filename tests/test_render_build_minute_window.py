@@ -18,7 +18,7 @@ Pinned here, offline and deterministic:
   rule shared by the guards and the tower adapter's render_build_window.ts);
 - both guards cursor-paginate (limit=100 + after=<id>) until the month window
   is saturated, with the page cap as the last-resort bound;
-- render_build_budget_guard imports again at all (its scripts/lib path died in
+- render_build_budget_guard imports again at all (its ops/lib path died in
   the ops/ relocation and crashed the module in every context).
 """
 
@@ -33,8 +33,8 @@ from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent
-QUOTA_PATH = REPO_ROOT / "scripts" / "ci" / "render_build_quota_guard.py"
-BUDGET_PATH = REPO_ROOT / "scripts" / "ci" / "render_build_budget_guard.py"
+QUOTA_PATH = REPO_ROOT / "ops" / "ci" / "render_build_quota_guard.py"
+BUDGET_PATH = REPO_ROOT / "ops" / "ci" / "render_build_budget_guard.py"
 
 MONTH_START = datetime(2026, 10, 1, tzinfo=timezone.utc)
 
@@ -187,7 +187,7 @@ class BudgetGuardWindow(unittest.TestCase):
     """Same window class in the autoDeploy-acting guard — plus the import fix."""
 
     def test_module_imports_again(self):
-        """Regression: scripts/lib/ vanished in the ops/ relocation; the guard
+        """Regression: ops/lib/ vanished in the ops/ relocation; the guard
         crashed at import in every context. Loading it above in module scope is
         itself the assertion — reaching this test proves the import path works."""
         self.assertTrue(hasattr(budget, "calculate_monthly_build_minutes"))

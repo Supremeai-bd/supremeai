@@ -1,4 +1,4 @@
-"""Behaviour of `scripts/ops/zero_cost_capacity_probe.py`.
+"""Behaviour of `ops/ops/zero_cost_capacity_probe.py`.
 
 The probe exists to answer "how many free surfaces do we actually have?" before
 any routing is built on top of them. Two failure modes are silent and expensive,
@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ops"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ops"))
 
 import zero_cost_capacity_probe as probe  # noqa: E402
 

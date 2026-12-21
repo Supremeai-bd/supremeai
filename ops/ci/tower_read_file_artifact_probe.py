@@ -37,7 +37,7 @@ Report-only contract:
     - NO decisions: the probe classifies evidence; what to file, fix, or
       close remains with the caller/agent/admin lanes.
     - NO duplication: no existing repo surface validates tower read bytes
-      (scanned scripts/ci on 2026-10-30); this is the first evidence-quality
+      (scanned ops/ci on 2026-10-30); this is the first evidence-quality
       guard for the read_file lane. mcp_tower_conformance_probe checks the
       WIRE (protocol/headers), not PAYLOAD fidelity — complementary.
 
@@ -72,12 +72,12 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 # v2 SELF-ADAPTING DEFAULT: the canonical fixture file was removed with the
-# scripts/ci/fixtures/ tree, which left the --path default pointing at a
+# ops/ci/fixtures/ tree, which left the --path default pointing at a
 # phantom file (live mode failed with defaults).  The default is now resolved
 # at runtime: canonical fixture when present, else this probe's own tracked
 # source — a file that always exists, so the tower-read wiring check can run
 # with zero arguments on any checkout, forever, with no fixture to maintain.
-CANONICAL_FIXTURE = "scripts/ci/fixtures/tower_read_probe_fixture.txt"
+CANONICAL_FIXTURE = "ops/ci/fixtures/tower_read_probe_fixture.txt"
 DEFAULT_REPO = "Supremeai-bd/supremeai"
 TOWER_CLIENT = REPO_ROOT / "scripts" / "agents" / "mcp_tower_client.py"
 
@@ -173,7 +173,7 @@ def run_self_test() -> int:
     sha = git_blob_sha(b"hello\n")
     assert re.fullmatch(r"[0-9a-f]{40}", sha), sha  # nosec B101 - hermetic self-test sanity fixture
     # fixture sanity (offline): the self-test is hermetic, so it must not depend
-    # on an uncommitted fixture file (scripts/ci/fixtures/ is gitignored). Use the
+    # on an uncommitted fixture file (ops/ci/fixtures/ is gitignored). Use the
     # canonical tracked fixture when present; otherwise synthesise a temp one that
     # carries a suspect span so live mode still has a shape to catch.
     # (v2: the zero-arg --path default is resolved separately by

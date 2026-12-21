@@ -24,8 +24,8 @@ client/
 **/*.scss
 
 # 2. Infrastructure, Deployment & DevOps Configs
-infrastructure/
-!infrastructure/mcp-control-plane/src/**
+infra/
+!infra/mcp-control-plane/src/**
 **/infrastructure/**
 !**/infrastructure/mcp-control-plane/src/**
 infra/
@@ -48,7 +48,7 @@ backend/tests/
 **/fixtures/
 
 # 4. Automation Scripts, Tooling & Internal Pipelines
-scripts/
+ops/
 backend/scripts/
 tools/
 .github/

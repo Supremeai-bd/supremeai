@@ -2,7 +2,7 @@
 
 Centralized, non-secret default values exposed via the public `/config/public`
 endpoint. Intentionally metadata-only and free of any hardcoded deployment
-hostname (see scripts/ci/check_hardcoded_deployment_config.py) — the actual
+hostname (see ops/ci/check_hardcoded_deployment_config.py) — the actual
 value always comes from the canonical `SUPREMEAI_USER_BACKEND_URL` /
 `USER_BACKEND_URL` environment variables, configured per-environment in
 deployment settings.

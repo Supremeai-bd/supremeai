@@ -42,7 +42,7 @@ def _load_servers() -> dict[str, dict[str, Any]]:
 class MCPCenter(CircleCenter):
     circle = CircleName.MCP
     display_name = "MCP external tools"
-    owner = "infrastructure/mcp-control-plane"
+    owner = "infra/mcp-control-plane"
 
     def __init__(self) -> None:
         super().__init__()

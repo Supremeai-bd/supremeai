@@ -22,7 +22,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts" / "ci" / "import_namespace_guard.py"
+SCRIPT = ROOT / "ops" / "ci" / "import_namespace_guard.py"
 BASELINE = ROOT / "config" / "ci" / "import_namespaces_baseline.json"
 
 
@@ -79,9 +79,9 @@ def test_report_counts_are_not_trivially_zero() -> None:
 def test_new_short_name_import_is_caught(tmp_path: Path) -> None:
     """আসল রিগ্রেশন-শেপ: নতুন ফাইলে `from database.x import y` — নতুন offender।"""
     repo = tmp_path / "repo"
-    (repo / "scripts" / "ci").mkdir(parents=True)
+    (repo / "ops" / "ci").mkdir(parents=True)
     (repo / "config" / "ci").mkdir(parents=True)
-    copied = repo / "scripts" / "ci" / "import_namespace_guard.py"
+    copied = repo / "ops" / "ci" / "import_namespace_guard.py"
     copied.write_text(SCRIPT.read_text(encoding="utf-8"), encoding="utf-8")
     baseline = json.loads(BASELINE.read_text(encoding="utf-8"))
     (repo / "config" / "ci" / "import_namespaces_baseline.json").write_text(
@@ -108,9 +108,9 @@ def test_new_short_name_import_is_caught(tmp_path: Path) -> None:
 
 def test_virtualenv_python_is_not_counted_as_repo_code(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
-    (repo / "scripts" / "ci").mkdir(parents=True)
+    (repo / "ops" / "ci").mkdir(parents=True)
     (repo / "config" / "ci").mkdir(parents=True)
-    copied = repo / "scripts" / "ci" / "import_namespace_guard.py"
+    copied = repo / "ops" / "ci" / "import_namespace_guard.py"
     copied.write_text(SCRIPT.read_text(encoding="utf-8"), encoding="utf-8")
     (repo / "config" / "ci" / "import_namespaces_baseline.json").write_text(
         json.dumps(json.loads(BASELINE.read_text(encoding="utf-8"))), encoding="utf-8"
@@ -126,9 +126,9 @@ def test_virtualenv_python_is_not_counted_as_repo_code(tmp_path: Path) -> None:
 def test_dead_backend_prefix_is_caught(tmp_path: Path) -> None:
     """`backend/` ডিরেক্টরি নেই — এই import কেবল ব্যর্থ হতে পারে, তাই FAIL।"""
     repo = tmp_path / "repo2"
-    (repo / "scripts" / "ci").mkdir(parents=True)
+    (repo / "ops" / "ci").mkdir(parents=True)
     (repo / "config" / "ci").mkdir(parents=True)
-    copied = repo / "scripts" / "ci" / "import_namespace_guard.py"
+    copied = repo / "ops" / "ci" / "import_namespace_guard.py"
     copied.write_text(SCRIPT.read_text(encoding="utf-8"), encoding="utf-8")
     (repo / "config" / "ci" / "import_namespaces_baseline.json").write_text(
         json.dumps(json.loads(BASELINE.read_text(encoding="utf-8"))), encoding="utf-8"
@@ -144,8 +144,8 @@ def test_dead_backend_prefix_is_caught(tmp_path: Path) -> None:
 
 def test_missing_baseline_fails_closed(tmp_path: Path) -> None:
     repo = tmp_path / "repo3"
-    (repo / "scripts" / "ci").mkdir(parents=True)
-    copied = repo / "scripts" / "ci" / "import_namespace_guard.py"
+    (repo / "ops" / "ci").mkdir(parents=True)
+    copied = repo / "ops" / "ci" / "import_namespace_guard.py"
     copied.write_text(SCRIPT.read_text(encoding="utf-8"), encoding="utf-8")
     result = _run("--check", cwd=repo, script=copied)
     assert result.returncode == 2, (
@@ -155,7 +155,7 @@ def test_missing_baseline_fails_closed(tmp_path: Path) -> None:
 
 def test_guard_is_wired_into_the_roster() -> None:
     """যে গার্ড roster-এ নেই, সেটি চলে না — ৬টি ডেড গার্ডের পাঠ (অডিট ২০২৬-১২-০৯)।"""
-    roster = (ROOT / "scripts" / "ci" / "run_all_guards.py").read_text(encoding="utf-8")
+    roster = (ROOT / "ops" / "ci" / "run_all_guards.py").read_text(encoding="utf-8")
     assert "import_namespace_guard.py" in roster
 
 

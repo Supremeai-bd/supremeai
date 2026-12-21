@@ -9,7 +9,7 @@ import importlib.util
 import sys
 from pathlib import Path
 
-CI = Path(__file__).resolve().parents[2] / "scripts" / "ci"
+CI = Path(__file__).resolve().parents[2] / "ops" / "ci"
 sys.path.insert(0, str(CI))
 import check_secret_parity as csp  # noqa: E402
 

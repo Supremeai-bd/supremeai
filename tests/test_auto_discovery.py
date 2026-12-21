@@ -1,4 +1,4 @@
-"""Dedicated tests for scripts/lib/auto_discovery.py (SCRIPT-INTELLIGENCE LIB v9).
+"""Dedicated tests for ops/lib/auto_discovery.py (SCRIPT-INTELLIGENCE LIB v9).
 
 বাংলা মন্তব্য: ৫২২-লাইনের এই কোর লাইবের নিজস্ব কোনো টেস্ট ছিল না —
 test_script_index_freshness.py শুধু এর ফাইলটাই ক্লোনে কপি করে (আচরণ নয়)।
@@ -35,7 +35,7 @@ from lib.auto_discovery import (
 
 def test_find_repo_root_from_this_file_is_repo_root():
     root = find_repo_root(start=Path(__file__))
-    assert (root / "scripts" / "lib" / "auto_discovery.py").is_file()
+    assert (root / "ops" / "lib" / "auto_discovery.py").is_file()
 
 
 def test_find_repo_root_env_override(monkeypatch, tmp_path):

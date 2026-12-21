@@ -223,7 +223,7 @@ def test_guard_exempts_a_name_only_while_its_canonical_module_exists():
     import importlib.util
 
     spec = importlib.util.spec_from_file_location(
-        "dg", ROOT / "scripts" / "ci" / "duplication_guard.py")
+        "dg", ROOT / "ops" / "ci" / "duplication_guard.py")
     dg = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(dg)  # type: ignore[union-attr]
 
@@ -477,11 +477,11 @@ def test_guard_cli_blocks_regression_and_is_in_fast_roster(canonical_guard_tree)
     from ops.ci.run_all_guards import GUARDS, is_fast
 
     guard, root, _ = canonical_guard_tree
-    script = ROOT / "scripts/ci/duplication_guard.py"
+    script = ROOT / "ops/ci/duplication_guard.py"
     assert subprocess.run([sys.executable, str(script), "--check", "--root", str(root)], capture_output=True).returncode == 0
     (root / "core/regression.py").write_text("class TaskType: pass\n")
     assert subprocess.run([sys.executable, str(script), "--check", "--root", str(root)], capture_output=True).returncode == 1
-    entry = ["python", "scripts/ci/duplication_guard.py", "--check"]
+    entry = ["python", "ops/ci/duplication_guard.py", "--check"]
     assert entry in GUARDS
     assert is_fast(entry)
 

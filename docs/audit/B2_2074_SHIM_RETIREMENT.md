@@ -1,7 +1,7 @@
 # B2 (#2074) — shim retirement, Phase 2: decision record
 
 **Scope:** the re-export/bridge shims with **≤2 referencing files** (parent #2069, source Wave 3 #2064).
-**Remeasured at execution time** (the issue forbids trusting the inherited 26): `scripts/ci/b2_shim_inventory.py`.
+**Remeasured at execution time** (the issue forbids trusting the inherited 26): `ops/ci/b2_shim_inventory.py`.
 
 ## Measurement, and why the first number was wrong
 
@@ -14,11 +14,11 @@ modules that are imported. Both errors came from the scanner, not the repo:
 2. **relative imports.** `from .admin_auth import router` inside `gateway/main.py`
    resolves to `gateway/admin_auth.py` — also invisible.
 3. **string / dynamic consumers.** `run_all_guards.py` and `_nightly-monitors.yml`
-   invoke `scripts/ci/build_secret_registry.py` and `secret_naming_guard.py` **by argv
+   invoke `ops/ci/build_secret_registry.py` and `secret_naming_guard.py` **by argv
    path**; no `import` line exists anywhere.
 
 All three are now part of the tool, pinned by `tests/test_b2_shim_inventory.py`
-(`--self-test` runs on synthetic fixtures, wired into `scripts/ci/run_all_guards.py`).
+(`--self-test` runs on synthetic fixtures, wired into `ops/ci/run_all_guards.py`).
 
 ## Verdict per shim (remeasured, honest refcount)
 
@@ -51,8 +51,8 @@ identically on pristine `main` (missing optional deps).
 
 | shim | refs | why it stays |
 |---|---|---|
-| `scripts/ci/build_secret_registry.py` | 3 | **CLI entrypoint** in `.github/workflows`: `python scripts/ci/build_secret_registry.py --check` |
-| `scripts/ci/secret_naming_guard.py` | 3 | **CLI entrypoint** in `_nightly-monitors.yml` + `run_all_guards.py` |
+| `ops/ci/build_secret_registry.py` | 3 | **CLI entrypoint** in `.github/workflows`: `python ops/ci/build_secret_registry.py --check` |
+| `ops/ci/secret_naming_guard.py` | 3 | **CLI entrypoint** in `_nightly-monitors.yml` + `run_all_guards.py` |
 | `core/services/rider_tracker.py` | 1 → 0 | kept one round: deleting it also removed the last import anchor of `services.delivery_fleet_tracker`, which the gap guardian flagged as newly unreachable (coverage visibility, not behaviour) |
 | `core/skills/marketplace.py` | 0 | same anchor effect for `skills.marketplace` |
 | `core/skills/sandbox/executor.py` | 0 | same anchor effect for `skills.sandbox.executor` |
@@ -67,7 +67,7 @@ without changing behaviour (verified by import smoke + the gateway suites above)
 
 ## Acceptance evidence
 
-* `python scripts/ci/b2_shim_inventory.py --max-refs 2` → **12** module(s) left (was 26); `--self-test` green.
+* `python ops/ci/b2_shim_inventory.py --max-refs 2` → **12** module(s) left (was 26); `--self-test` green.
   The bucket also shrank because two `2-ref` entries became `1-ref`/`0-ref` after their importer
   was rewired, which is the intent — the count is remeasured, never assumed.
 * `from <deleted shim>` count: **0** for all 14 (reflection grep, incl. `.md`/`.json`/`.yml`/`.ts`).
@@ -99,7 +99,7 @@ regenerated, and the canonical targets are still imported directly by
 
 ## Deferred (next round, explicitly not silently dropped)
 
-The two `scripts/ci/secret_tools` CLI shims (`build_secret_registry.py`,
+The two `ops/ci/secret_tools` CLI shims (`build_secret_registry.py`,
 `secret_naming_guard.py`) stay: deleting them breaks protected `.github/**` workflow
 entrypoints, which is an admin-side change. The `core/skills/**` + `services/rider_tracker`
 anchors stay until the skills tree itself is reachable from a live entrypoint — deleting

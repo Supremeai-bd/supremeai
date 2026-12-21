@@ -2,7 +2,7 @@
 -- #1668 — License + provenance gate: catalog metadata columns for mcp_plugins
 -- Additive follow-up to 20261030_mcp_plugins_registry.sql (#1523 Phase-1 MVP).
 --
--- The control-plane gate (infrastructure/mcp-control-plane
+-- The control-plane gate (infra/mcp-control-plane
 -- src/registry/license-gate.ts) rejects GPL-family licenses, unknown/
 -- unverifiable licenses (S10: never accept a plugin whose upstream license
 -- cannot be verified), and non-repository upstreams at catalog INGRESS.

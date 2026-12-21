@@ -28,8 +28,8 @@
 `tests/test_import_contract_guard.py` (import-linter) আর বাস্তব টেস্ট-স্যুট।
 
 ব্যবহার:
-    python3 scripts/ci/import_namespace_guard.py --check      # CI: বেসলাইন মেনে
-    python3 scripts/ci/import_namespace_guard.py --update     # বেসলাইন নতুন করে লেখা
+    python3 ops/ci/import_namespace_guard.py --check      # CI: বেসলাইন মেনে
+    python3 ops/ci/import_namespace_guard.py --update     # বেসলাইন নতুন করে লেখা
 
 Exit: 0 = বেসলাইনের মধ্যে; 1 = রিগ্রেশন; 2 = বেসলাইন নেই/পড়া যায়নি।
 """
@@ -185,7 +185,7 @@ def write_baseline(
     payload = {
         "_comment": (
             "অডিট ২০২৬-১২-০৯ (P1-৫) — short-name sibling imports ও নীরব try-ব্লকের "
-            "বর্তমান সংখ্যা। বাড়লে scripts/ci/import_namespace_guard.py --check ব্যর্থ হয়; "
+            "বর্তমান সংখ্যা। বাড়লে ops/ci/import_namespace_guard.py --check ব্যর্থ হয়; "
             "কমালে --update দিয়ে বেসলাইন নামাতে হয় (ratchet)।"
         ),
         "siblings": {k: totals[k] for k in sorted(totals)},

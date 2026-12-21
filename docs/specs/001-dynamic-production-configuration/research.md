@@ -68,7 +68,7 @@ the wrong project — fail loud instead.
 
 ## D6 — Static hostname scan (FR-011)
 
-**Decision**: Extend the **existing** scanner `scripts/ci/check_hardcoded_deployment_config.py`
+**Decision**: Extend the **existing** scanner `ops/ci/check_hardcoded_deployment_config.py`
 (already implements `.onrender.com` / `.vercel.app` / `.firebaseapp.com` / `.web.app`
 patterns with ignore lists and non-zero CI exit). Required extensions: add `specs/`
 (feature artifacts legitimately cite hostnames as evidence — they contain no
@@ -76,7 +76,7 @@ secret values) and `backend/pyerrorfix/` (detector knowledge base) to
 `IGNORE_PATHS`; wire into pre-commit as advisory until baseline reaches zero.
 
 **Rationale**: The scanner already exists with the right design (Principle VI);
-duplicating it as a new `scripts/check_hardcoded_hosts.py` was rejected.
+duplicating it as a new `ops/check_hardcoded_hosts.py` was rejected.
 
 **Alternatives**: new standalone script — rejected as duplication; third-party
 linter — rejected: new dependency for an existing 130-line check (Principle X).

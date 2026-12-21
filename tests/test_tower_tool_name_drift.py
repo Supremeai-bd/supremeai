@@ -85,12 +85,12 @@ ALLOWLISTED_PREFIXES: tuple[tuple[str, str], ...] = (
      "this guard's own pin data quotes the dead names as data"),
     ("tests/test_tower_name_tolerance.py",
      ("contract tests for the shared rename-wave tolerance cure "
-     "(scripts/ci/tower_name_tolerance.py) — assert the epoch ledger contains "
+     "(ops/ci/tower_name_tolerance.py) — assert the epoch ledger contains "
      "BOTH documented spellings per oscillating family (wave-1 dotted / "
      "wave-3 underscore, live-verified 2026-10-31) and that first-live-wins "
      "crosses a dead spelling; same name-as-data doctrine as this guard's "
      "own self-allowlist above")),
-    ("scripts/ci/tower_name_tolerance.py",
+    ("ops/ci/tower_name_tolerance.py",
      ("shared rename-wave tolerance cure (caller-side try-in-order across "
      "documented name epochs) — its TOOL_NAME_EPOCHS map IS the name-as-data "
      "ledger: every spelling it quotes is one of the two live-in-some-wave "
@@ -99,7 +99,7 @@ ALLOWLISTED_PREFIXES: tuple[tuple[str, str], ...] = (
      "names both forms as history")),
     ("tests/specs/tower/tool_consolidation_reference.py",
      "historical consolidation-mapping SSOT (MERGED records of old->new)"),
-    ("scripts/ci/mcp_access_policy_guard.py",
+    ("ops/ci/mcp_access_policy_guard.py",
      "guards the control-plane's OWN registry source (embedded strings)"),
     ("tests/test_mcp_access_policy_guard.py",
      "tests the control-plane registry guard, quotes its embedded pins"),
@@ -107,7 +107,7 @@ ALLOWLISTED_PREFIXES: tuple[tuple[str, str], ...] = (
      ("core satellite's OWN MCP tool surface — its own registry names, calls "
      "GitHub REST directly, never the tower (same doctrine as the "
      "control-plane pins, #2493 scope note)")),
-    ("infrastructure/mcp-control-plane/",
+    ("infra/mcp-control-plane/",
      ("control-plane's OWN registry/policy pins + tombstones that exist "
      "precisely to record retired names (#2493: self-consistent, out of scope)")),
     ("docs/",
@@ -251,7 +251,7 @@ def test_scanner_detects_planted_violation_but_not_history_comments() -> None:
     """Tamper proof: real quoted calls are caught; bare history comments are not.
 
     Vacuously-green guard prevention (same doctrine as the tampered-case in
-    scripts/ci/mcp_access_policy_guard.py): if the matcher ever stops matching
+    ops/ci/mcp_access_policy_guard.py): if the matcher ever stops matching
     quoted dead names, this test fails.
     """
     caller = [

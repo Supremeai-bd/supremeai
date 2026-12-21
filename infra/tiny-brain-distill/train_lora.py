@@ -16,7 +16,7 @@ Review gate (সততা নিয়ম): ``--run`` চালাতে ``revie
 শুরু হয় না। Training metrics-এর বাইরে কোনো planner-behaviour দাবি এই script
 করে না; post-training held-out/golden gate আলাদা ধাপ (README-তে লেখা)।
 
-CLI: ``python infrastructure/tiny-brain-distill/train_lora.py [--run]``
+CLI: ``python infra/tiny-brain-distill/train_lora.py [--run]``
 """
 
 from __future__ import annotations

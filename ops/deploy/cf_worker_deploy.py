@@ -11,10 +11,10 @@
     কপি মুছে cron slot খালি করা — যাচাই ছাড়া কখনো মুছবে না।
 Secret-এর মান কখনো print হয় না; শুধু নাম/সংখ্যা।
 
-Usage (CI wraps it with scripts/runtime/infisical_bootstrap.py so accounts 2–5
+Usage (CI wraps it with ops/runtime/infisical_bootstrap.py so accounts 2–5
 credentials come from Infisical):
-    python scripts/deploy/cf_worker_deploy.py deploy supremeai-render-keepwarm --var CF_COMMIT_SHA:abc
-    python scripts/deploy/cf_worker_deploy.py plan
+    python ops/deploy/cf_worker_deploy.py deploy supremeai-render-keepwarm --var CF_COMMIT_SHA:abc
+    python ops/deploy/cf_worker_deploy.py plan
 
 Exit codes: 0 deployed (possibly on the fallback) or skipped by design ·
 1 the worker could not be deployed anywhere · 2 usage/config error.

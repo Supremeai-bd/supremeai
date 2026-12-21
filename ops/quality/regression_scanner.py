@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """বাংলা মন্তব্য: SupremeAI Learned-Regression Scanner (regression_scanner.py)
 
-উদ্দেশ্য: এই স্ক্রিপ্ট generic bug pattern খোঁজে না (সেটা scripts/quality/self_audit_scan.py
+উদ্দেশ্য: এই স্ক্রিপ্ট generic bug pattern খোঁজে না (সেটা ops/quality/self_audit_scan.py
 আগে থেকেই করে) — এটা খুঁজে বের করে সেই নির্দিষ্ট bug-class গুলো যেগুলো এই প্রজেক্টে
 *বাস্তবে বারবার ফিরে এসেছে*, একাধিক audit সেশন জুড়ে। প্রতিটা চেক একটা রিয়েল, আগে-পাওয়া
 production bug থেকে শেখা — অনুমান না, ইতিহাস। যতবার নতুন কোড যোগ হবে, একই ভুল প্যাটার্ন
@@ -27,7 +27,7 @@ Zero-Cost নীতি মেনে: শুধু stdlib (ast, re, pathlib) ব�
   9. bare-except-pass      — সম্পূর্ণ silent exception swallow (observability audit gap)
 
 ব্যবহার:
-    python3 scripts/quality/regression_scanner.py [--path .] [--json report.json] [--fail-on critical,high]
+    python3 ops/quality/regression_scanner.py [--path .] [--json report.json] [--fail-on critical,high]
 
 Exit code: 1 যদি --fail-on এ উল্লেখিত severity-র কোনো finding থাকে, নাহলে 0।
 """

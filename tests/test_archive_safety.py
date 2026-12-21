@@ -1,4 +1,4 @@
-"""Direct tests for scripts/lib/archive_safety.py — the archive trust boundary.
+"""Direct tests for ops/lib/archive_safety.py — the archive trust boundary.
 
 বাংলা মন্তব্য: এই ৮১-লাইনের security-critical লিবের আগে কোনো সরাসরি টেস্ট ছিল
 না — লজিক শুধু backup manager-এর ইন্ডাইরেক্ট পথে চলতো। tar সীমানা চুক্তিগুলো

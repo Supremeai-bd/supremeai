@@ -1,6 +1,6 @@
 """Regression tests for ``admin_sovereignty_guard`` pure decision functions.
 
-`scripts/ci/admin_sovereignty_guard.py` enforces the authority boundary: admin-only
+`ops/ci/admin_sovereignty_guard.py` enforces the authority boundary: admin-only
 issues are reserved for humans, and swarm agents may only claim issues inside their
 allowed domains. Its decision functions are pure and fail-closed, so their behaviour
 must stay locked down reproducibly (stdlib only; importlib-loaded — never imports
@@ -17,7 +17,7 @@ import sys
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-GUARD = ROOT / "scripts" / "ci" / "admin_sovereignty_guard.py"
+GUARD = ROOT / "ops" / "ci" / "admin_sovereignty_guard.py"
 
 
 def _load():

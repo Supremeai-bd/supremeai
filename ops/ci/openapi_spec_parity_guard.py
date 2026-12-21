@@ -25,9 +25,9 @@
 পূর্ণ সত্যের জন্য `--live`।
 
 Usage:
-    python3 scripts/ci/openapi_spec_parity_guard.py --check
-    python3 scripts/ci/openapi_spec_parity_guard.py --check --live
-    python3 scripts/ci/openapi_spec_parity_guard.py --self-test
+    python3 ops/ci/openapi_spec_parity_guard.py --check
+    python3 ops/ci/openapi_spec_parity_guard.py --check --live
+    python3 ops/ci/openapi_spec_parity_guard.py --self-test
 """
 
 from __future__ import annotations

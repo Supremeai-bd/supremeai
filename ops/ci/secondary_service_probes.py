@@ -16,7 +16,7 @@ Contract (mirrors 09-post-deploy-smoke.yml's honesty rules):
   script only asserts what it actually probed in this run.
 
 Usage (CI or local):
-    python3 scripts/ci/secondary_service_probes.py
+    python3 ops/ci/secondary_service_probes.py
 Env:
     WORKER_PRODUCTION_URL      https://<worker>/  (probes /health/live, /health/ready)
     MCP_PRODUCTION_URL         https://<mcp>/     (probes /health)

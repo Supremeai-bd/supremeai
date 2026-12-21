@@ -5,7 +5,7 @@
 "Apply admin rule proposals from Supabase (Auto-PR)" জব ক্র্যাশ।
 
 চুক্তি (single-path, boundary-guard-নির্দেশিত):
-  ১. bootstrap-এর একমাত্র SSOT = scripts/ci/_repo_bootstrap.py — import-সাইড-ইফেক্ট;
+  ১. bootstrap-এর একমাত্র SSOT = ops/ci/_repo_bootstrap.py — import-সাইড-ইফেক্ট;
   ২. যে-কোনো scripts/ci মডিউলে top-level `scripts.*`-import থাকলে অবশ্যই
      `import _repo_bootstrap` আগে থাকতে হবে — ইনলাইন-ব্লক কপি নিষিদ্ধ
      (detect_new_duplicates-র‌্যাচেট ইনলাইন-কপিকে ব্লক করে, লাইভ-প্রমাণিত);
@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-CI_DIR = ROOT / "scripts" / "ci"
+CI_DIR = ROOT / "ops" / "ci"
 
 _IMPORT_RE = re.compile(r"^(?:from|import)\s+scripts\.", re.MULTILINE)
 _BOOTSTRAP_MODULE = "_repo_bootstrap.py"
@@ -47,7 +47,7 @@ def test_bootstrap_helper_is_the_only_repo_root_definer_for_importers() -> None:
     স্বাধীন-উদ্দেশ্য, এই-শ্রেণির বাইরে।)
     """
     helper = CI_DIR / _BOOTSTRAP_MODULE
-    assert helper.exists(), "scripts/ci/_repo_bootstrap.py অনুপস্থিত — bootstrap-SSOT"
+    assert helper.exists(), "ops/ci/_repo_bootstrap.py অনুপস্থিত — bootstrap-SSOT"
     for path in sorted(CI_DIR.glob("*.py")):
         if path.name == _BOOTSTRAP_MODULE:
             continue
@@ -120,7 +120,7 @@ def test_bootstrap_promotes_checkout_root_ahead_of_existing_pythonpath(tmp_path)
     import os
 
     hostile = tmp_path / "hostile"
-    package = hostile / "scripts" / "ci"
+    package = hostile / "ops" / "ci"
     package.mkdir(parents=True)
     (package.parent / "__init__.py").touch()
     (package / "__init__.py").touch()

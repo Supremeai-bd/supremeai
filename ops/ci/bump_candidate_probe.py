@@ -593,7 +593,7 @@ def _selftest() -> int:
     #    tuple may legitimately widen like R46 did)
     try:
         guard = _load_npm_guard()
-        checks.append(("SSOT LOCK_PATHS", Path("infrastructure/mcp-control-plane/package-lock.json") in tuple(guard.LOCK_PATHS)))
+        checks.append(("SSOT LOCK_PATHS", Path("infra/mcp-control-plane/package-lock.json") in tuple(guard.LOCK_PATHS)))
     except Exception:
         checks.append(("SSOT LOCK_PATHS", False))
 

@@ -1,6 +1,6 @@
 """The queue heals PR conflicts that sit only in generated files, and never touches real conflicts.
 
-2026-12-09: #1999, #2001 and #2002 all went hold:merge-conflict on scripts/ops/_INDEX.md alone (the
+2026-12-09: #1999, #2001 and #2002 all went hold:merge-conflict on ops/ops/_INDEX.md alone (the
 generated header carries a timestamp and counts). These tests run the real healer against a local bare
 remote, so the git behaviour itself is what is checked.
 """
@@ -13,13 +13,13 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(ROOT / "ops" / "ci"))
 from workflow_split_support import unified_workflow  # noqa: E402 — unified umbrella + _ci-*.yml অংশ (একই রান)
-_spec = importlib.util.spec_from_file_location("heal_generated_conflicts", ROOT / "scripts/ci/heal_generated_conflicts.py")
+_spec = importlib.util.spec_from_file_location("heal_generated_conflicts", ROOT / "ops/ci/heal_generated_conflicts.py")
 heal_mod = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(heal_mod)
 
-INDEX = "scripts/ops/_INDEX.md"
+INDEX = "ops/ops/_INDEX.md"
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -139,7 +139,7 @@ def test_a_clean_merge_pushes_nothing(tmp_path):
 
 
 def test_pr_branch_dispatch_skips_the_index_check_like_the_pr_lane():
-    spec = importlib.util.spec_from_file_location("run_all_guards", ROOT / "scripts/ci/run_all_guards.py")
+    spec = importlib.util.spec_from_file_location("run_all_guards", ROOT / "ops/ci/run_all_guards.py")
     rag = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(rag)
     assert rag.is_pr_lane({"GITHUB_EVENT_NAME": "pull_request"})

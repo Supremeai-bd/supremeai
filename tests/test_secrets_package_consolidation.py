@@ -18,7 +18,7 @@ from ops.ci.secret_tools import registry as r_engine  # noqa: E402
 
 
 def test_naming_engine_exposes_the_documented_surface():
-    """B2 (#2074): the thin CLI shim `scripts/ci/secret_naming_guard.py` is gone;
+    """B2 (#2074): the thin CLI shim `ops/ci/secret_naming_guard.py` is gone;
     the canonical engine must keep every name that shim used to re-export, and the
     CLI path is asserted separately below (subprocess contract, not object identity).
     """
@@ -63,7 +63,7 @@ def test_parse_audit_core_parity(tmp_path):
 def test_naming_shim_harness_still_green():
     # বাংলা: পুরনো পাথেই harness চলে (ops-maintenance.yml-এর চুক্তি)
     result = subprocess.run(
-        [sys.executable, str(REPO_ROOT / "scripts/ci/secret_naming_guard.py"), "--self-test"],
+        [sys.executable, str(REPO_ROOT / "ops/ci/secret_naming_guard.py"), "--self-test"],
         cwd=REPO_ROOT, capture_output=True, text=True, timeout=180, check=False,
     )
     assert result.returncode == 0, (result.stdout + result.stderr)[-2000:]
@@ -71,7 +71,7 @@ def test_naming_shim_harness_still_green():
 
 def test_registry_shim_harness_audit_missing_is_honest_skip():
     result = subprocess.run(
-        [sys.executable, str(REPO_ROOT / "scripts/ci/build_secret_registry.py"), "--check"],
+        [sys.executable, str(REPO_ROOT / "ops/ci/build_secret_registry.py"), "--check"],
         cwd=REPO_ROOT, capture_output=True, text=True, timeout=180, check=False,
     )
     # scratchpad/audit না থাকলে সৎ skip; থাকলে sync/DRIFT রায় — দুটোই বৈধ চুক্তি

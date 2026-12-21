@@ -15,7 +15,7 @@ instrument (training ladder-এর held-out metrics discipline; ইউজার-
 - ``--run``-এর শুরুতে golden suite preflight (৮৩/৮৩ না হলে exit 2)।
 - Review gate নেই: এটা measurement, training নয় (gate ``train_lora --run``-এ)।
 
-CLI: ``python infrastructure/tiny-brain-distill/evaluate_adapter.py`` (dry-run,
+CLI: ``python infra/tiny-brain-distill/evaluate_adapter.py`` (dry-run,
 stdlib) · ``… --run [--adapter ./adapter_out]`` (Colab/GPU, lazy heavy imports)。
 """
 

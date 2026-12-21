@@ -11,30 +11,30 @@
       "expiry": "2027-05-31"
     },
     {
-      "glob": "supremeai-public:scripts/ci/*cross_repo_patch*.py",
+      "glob": "supremeai-public:ops/ci/*cross_repo_patch*.py",
       "reason": "Rule 10 bidirectional patch-lane parity twins (apply/create/test_apply_cross_repo_patch.py) verified by packages/contracts/ci-parity-twins.json & verify_ci_parity_twins.py (#251)",
       "source_of_truth": "supremeai",
       "sync_via": "patch-lane",
       "expiry": "2027-05-31"
     },
     {
-      "glob": "supremeai-public:scripts/ci/detect_new_duplicates.py",
-      "reason": "Declared CI duplicate-regression parity twin verified by scripts/ci/verify_ci_parity_twins.py in public CI (#251)",
+      "glob": "supremeai-public:ops/ci/detect_new_duplicates.py",
+      "reason": "Declared CI duplicate-regression parity twin verified by ops/ci/verify_ci_parity_twins.py in public CI (#251)",
       "source_of_truth": "supremeai",
       "sync_via": "patch-lane",
       "expiry": "2027-05-31"
     },
     {
-      "glob": "supremeai-public:scripts/ci/workflow_annotation_summary.py",
-      "reason": "Declared CI workflow-annotation summary exact parity twin verified byte-for-byte by scripts/ci/verify_ci_parity_twins.py in public CI (#251)",
+      "glob": "supremeai-public:ops/ci/workflow_annotation_summary.py",
+      "reason": "Declared CI workflow-annotation summary exact parity twin verified byte-for-byte by ops/ci/verify_ci_parity_twins.py in public CI (#251)",
       "source_of_truth": "supremeai",
       "sync_via": "patch-lane",
       "expiry": "2027-05-31"
     },
     {
-      "glob": "supremeai:infrastructure/edge-gateway/**",
+      "glob": "supremeai:infra/edge-gateway/**",
       "classification": "debt",
-      "reason": "Edge runtime primitives (timingSafeEqualStrings, CORS header application, TOTP replay floor) are implemented TWICE: infrastructure/edge-gateway/ here and functions/ + src/api/ in supremeai-public. Neither is a vendored copy of the other (39 vs 43 exports, 1153 vs 1412 lines, different import roots), so this is not a mirror to pin -- it is the same security logic maintained in two repos. Risk: a fix to constant-time comparison or replay protection lands on one side only. Declared as debt, NOT intentional: the end state is one shared module or one side importing the other. 5 pairs / 94 lines.",
+      "reason": "Edge runtime primitives (timingSafeEqualStrings, CORS header application, TOTP replay floor) are implemented TWICE: infra/edge-gateway/ here and functions/ + src/api/ in supremeai-public. Neither is a vendored copy of the other (39 vs 43 exports, 1153 vs 1412 lines, different import roots), so this is not a mirror to pin -- it is the same security logic maintained in two repos. Risk: a fix to constant-time comparison or replay protection lands on one side only. Declared as debt, NOT intentional: the end state is one shared module or one side importing the other. 5 pairs / 94 lines.",
       "source_of_truth": "unresolved",
       "sync_via": "none",
       "expiry": "2027-03-31",

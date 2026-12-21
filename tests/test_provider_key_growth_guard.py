@@ -15,9 +15,9 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-GUARD = REPO_ROOT / "scripts" / "ci" / "provider_key_growth_guard.py"
+GUARD = REPO_ROOT / "ops" / "ci" / "provider_key_growth_guard.py"
 
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
 from provider_key_growth_guard import check_growth  # noqa: E402
 
@@ -31,7 +31,7 @@ def _ledger() -> dict:
         "files": [
             {"path": "ops/writer.py", "role": "send", "providers": ["groq"], "chokepoint": False},
             {"path": "ops/reader.py", "role": "read", "providers": ["gemini"], "chokepoint": False},
-            {"path": "infrastructure/edge-gateway/src/lib/providerVault.ts", "role": "send", "providers": ["groq"], "chokepoint": True},
+            {"path": "infra/edge-gateway/src/lib/providerVault.ts", "role": "send", "providers": ["groq"], "chokepoint": True},
         ],
         "pending_migration_paths": ["ops/writer.py", "ops/reader.py"],
     }
@@ -72,7 +72,7 @@ def test_four_fail_closed_rules():
 
 
 def test_run_guard_fails_closed_without_baseline(tmp_path: Path):
-    sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+    sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
     from provider_key_growth_guard import run_guard
 
     ok, fails = run_guard(tmp_path, tmp_path / "absent.json")

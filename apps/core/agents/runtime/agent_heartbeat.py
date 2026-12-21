@@ -11,7 +11,7 @@ while the backend was running, because only the Z.ai dashboard (agent-11)
 pinged. This module closes that gap for the self-development slot.
 
 Storage contract (shared with the MCP tower `agent_heartbeat` tool, the
-dashboard API route, and scripts/agents/heartbeat_ping.*):
+dashboard API route, and ops/agents/heartbeat_ping.*):
 
     Key:   supremeai:agent-heartbeat:agent-10
     Value: JSON {slot, agentId, source, updatedAtMs, updatedAt}

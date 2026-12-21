@@ -584,7 +584,7 @@ def run_self_test() -> int:
             "claim_marker_id": "atomic-claim:123",
             "reflection_why": "Structured envelopes prevent text scraping failures",
             "alternatives_rejected": ["regex parsing", "external service"],
-            "scope_paths": ["scripts/test.py"],
+            "scope_paths": ["ops/test.py"],
         })
         + f"\n{MARKER_CLOSE_V1}"
     )

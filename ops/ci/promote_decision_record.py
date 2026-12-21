@@ -1,7 +1,7 @@
 """Stage validated AI decision records into Candidate DB and promote only after verification.
 
 Stage 1 (stage_candidate): extracts `<!-- ai-decision-record v1 -->` JSON from commit/PR text,
-validates via `scripts/ci/decision_records.py`, and writes to `ai_decision_candidates` with
+validates via `ops/ci/decision_records.py`, and writes to `ai_decision_candidates` with
 `status = 'pending_verification'` (never directly to `ai_verified_memories`).
 
 Stage 2 (promote_candidate): promotes a candidate to `ai_verified_memories` only when

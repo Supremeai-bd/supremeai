@@ -14,7 +14,7 @@ service_role-মালিকানাধীন, শুধু মেটাডে�
 দেয়, কখনো row payload নয়।
 
 Usage:
-    python3 scripts/ops/forensic_schema_retention.py [--ttl-days N] [--dry-run]
+    python3 ops/ops/forensic_schema_retention.py [--ttl-days N] [--dry-run]
 
 Env:
     SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY — required unless --dry-run.

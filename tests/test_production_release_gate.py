@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for scripts/ci/production_release_gate.py (Phase 5)."""
+"""Unit tests for ops/ci/production_release_gate.py (Phase 5)."""
 
 from __future__ import annotations
 

@@ -105,10 +105,10 @@ DEFAULT_CAPABILITIES: tuple[CapabilitySpec, ...] = (
     CapabilitySpec(
         capability_id="cloudflare-keepwarm-health",
         title="Cloudflare Render Keep-Warm Worker Health & Release Routes",
-        target_path="infrastructure/cloudflare-render-keepwarm/worker.js",
+        target_path="infra/cloudflare-render-keepwarm/worker.js",
         required_markers=("/health", "/healthz", "/release"),
-        verification_method="node --check infrastructure/cloudflare-render-keepwarm/worker.js",
-        evidence_location="infrastructure/cloudflare-render-keepwarm/worker.js",
+        verification_method="node --check infra/cloudflare-render-keepwarm/worker.js",
+        evidence_location="infra/cloudflare-render-keepwarm/worker.js",
         recovery_playbook="Redeploy cloudflare-render-keepwarm worker via unified-pipeline.yml deploy-cloudflare-workers.",
     ),
     CapabilitySpec(

@@ -4,7 +4,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-_ROOT_TESTS = str(Path(__file__).resolve().parents[2] / "tests")
+_ROOT_TESTS = str(Path(__file__).resolve().parents[3] / "tests")
 if _ROOT_TESTS not in sys.path:
     sys.path.insert(0, _ROOT_TESTS)
 

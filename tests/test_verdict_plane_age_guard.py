@@ -43,11 +43,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-GUARD = REPO_ROOT / "scripts" / "ci" / "verdict_plane_age_guard.py"
-ROSTER = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
+GUARD = REPO_ROOT / "ops" / "ci" / "verdict_plane_age_guard.py"
+ROSTER = REPO_ROOT / "ops" / "ci" / "run_all_guards.py"
 TAG = "[verdict-plane-age-guard]"
 
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 import verdict_plane_age_guard as guard
 
 NOW = guard.parse_ts("2026-10-30T12:00:00Z")
@@ -71,7 +71,7 @@ def row(number: int, created: str, title: str = "t") -> dict:
 def test_guard_wired_in_roster() -> None:
     assert GUARD.is_file(), f"guard script missing: {GUARD}"
     roster = ROSTER.read_text(encoding="utf-8")
-    assert "scripts/ci/verdict_plane_age_guard.py" in roster and \
+    assert "ops/ci/verdict_plane_age_guard.py" in roster and \
         "--self-test" in roster, \
         "guard must be wired into the LIVE run_all_guards.py roster"
 

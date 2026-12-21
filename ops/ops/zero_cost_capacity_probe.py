@@ -42,9 +42,9 @@ What this does
 Exit codes: 0 ok · 1 unexpected error · 2 `--strict` and nothing configured.
 
 Usage:
-    python scripts/ops/zero_cost_capacity_probe.py
-    python scripts/ops/zero_cost_capacity_probe.py --live
-    python scripts/ops/zero_cost_capacity_probe.py --self-test
+    python ops/ops/zero_cost_capacity_probe.py
+    python ops/ops/zero_cost_capacity_probe.py --live
+    python ops/ops/zero_cost_capacity_probe.py --self-test
 """
 
 from __future__ import annotations

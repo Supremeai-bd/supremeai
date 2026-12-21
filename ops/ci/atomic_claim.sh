@@ -17,7 +17,7 @@
 # the canonical lock per AGENTS.md §3).
 #
 # Usage:
-#   scripts/ci/atomic_claim.sh <issue_number> <agent_name> [--status-label <label>] [--skip-assign]
+#   ops/ci/atomic_claim.sh <issue_number> <agent_name> [--status-label <label>] [--skip-assign]
 #
 # Exit codes:
 #   0 = claim successful (this agent owns the issue now)
@@ -125,7 +125,7 @@ except:
 if [ -n "$OPEN_PR_FOR_ISSUE" ]; then
   echo "⚠️  Open PR(s) found referencing issue #$ISSUE_NUMBER: $OPEN_PR_FOR_ISSUE"
   # বাংলা মন্তব্য (#2226 F4): 'has-pr' backfill-লেখা এখান থেকে সরানো হয়েছে —
-  # canonical writer = issue lifecycle reconciler (infrastructure/mcp-control-plane/
+  # canonical writer = issue lifecycle reconciler (infra/mcp-control-plane/
   # sidecars/issue_lifecycle.py, Refs #N থেকে স্বয়ংক্রিয়)। এখানে শুধু READ + abort।
   echo "❌ Duplicate PR prevention (GAP-DUPLICATE-01): aborting claim."
   exit 1
@@ -133,9 +133,9 @@ fi
 
 # ─── Sequential Integrity Check (Rule #26: GSPQ Contiguous Order) ───────
 echo "🚂 Checking sequential integrity for issue #$ISSUE_NUMBER..."
-if python3 scripts/ci/issue_queue_manager.py verify-claim --issue "$ISSUE_NUMBER" 2>/dev/null; then
+if python3 ops/ci/issue_queue_manager.py verify-claim --issue "$ISSUE_NUMBER" 2>/dev/null; then
   echo "✅ Sequential constraint verified."
-elif python scripts/ci/issue_queue_manager.py verify-claim --issue "$ISSUE_NUMBER" 2>/dev/null; then
+elif python ops/ci/issue_queue_manager.py verify-claim --issue "$ISSUE_NUMBER" 2>/dev/null; then
   echo "✅ Sequential constraint verified."
 else
   echo "❌ Sequential constraint violation! You cannot claim out of sequence."
@@ -363,7 +363,7 @@ CLAIM_COMMENT="### 🔒 Atomic Claim Established (GAP-01)
 - **Claimed at:** $CLAIM_TIME
 - **Branch:** \`${BRANCH_NAME:-not-yet-created}\`
 - **Method:** Claim-then-Verify (Compare-And-Swap) + has-pr guard (GAP-DUPLICATE-01)
-- **Verifier:** \`scripts/ci/atomic_claim.sh\`
+- **Verifier:** \`ops/ci/atomic_claim.sh\`
 
 _Automated by atomic_claim.sh — Race-safe mutex establishment per ARCH-GAP-01_"
 
@@ -380,7 +380,7 @@ if [ "$CREATE_BRANCH" = "true" ] && [ -n "${BRANCH_NAME:-}" ]; then
 fi
 
 # GAP-DUPLICATE-01: 'has-pr' is now set automatically by the issue lifecycle reconciler
-# (infrastructure/mcp-control-plane/sidecars/issue_lifecycle.py — Tower watchdog + nightly
+# (infra/mcp-control-plane/sidecars/issue_lifecycle.py — Tower watchdog + nightly
 # hygiene) once an open PR links the issue with `Refs #N` (AGENTS.md Living Protocol 3).
 # The claim (status:claimed) already blocks a second claimant; labelling by hand is optional.
 echo "📌 REMINDER (GAP-DUPLICATE-01): PR body-তে 'Refs #$ISSUE_NUMBER' দাও — has-pr লেবেল"
@@ -388,7 +388,7 @@ echo "   reconciler (issue_lifecycle.py) নিজেই বসাবে; হা
 
 # ─── STEP 5: AUTO-SYNC WORKSPACE (Zero Drift Protection) ─────────────────
 echo "🔄 Auto-syncing workspace with latest origin/main..."
-python3 scripts/git/auto_sync_main.py 2>/dev/null || python scripts/git/auto_sync_main.py 2>/dev/null || true
+python3 ops/git/auto_sync_main.py 2>/dev/null || python ops/git/auto_sync_main.py 2>/dev/null || true
 
 # ─── STEP 6: GRAPHIFY BLAST-RADIUS & IMPACTED PYTEST PREFLIGHT ───────────
 # বাংলা মন্তব্য: ইস্যুর বডি থেকে ঘোষিত Touching files বের করে Graphify AST গ্রাফের মাধ্যমে
@@ -405,8 +405,8 @@ if m:
 if [ -n "$TOUCHED_FILES_RAW" ]; then
   echo "🧭 Graphify Blast-Radius Preflight for declared Touching files ($TOUCHED_FILES_RAW):"
   # shellcheck disable=SC2086
-  python3 scripts/ci/sync_graph_to_memory.py --blast-radius $TOUCHED_FILES_RAW 2>/dev/null || \
-  python scripts/ci/sync_graph_to_memory.py --blast-radius $TOUCHED_FILES_RAW 2>/dev/null || true
+  python3 ops/ci/sync_graph_to_memory.py --blast-radius $TOUCHED_FILES_RAW 2>/dev/null || \
+  python ops/ci/sync_graph_to_memory.py --blast-radius $TOUCHED_FILES_RAW 2>/dev/null || true
 
   # ─── STEP 6.5: WIRING ATLAS SECRET/INFRA IMPACT PREFLIGHT (2026-11-24) ──
   # বাংলা: স্পর্শকৃত ফাইলগুলো যদি secret/infra ওয়্যারিং ফাইল হয় (vault/render/
@@ -415,8 +415,8 @@ if [ -n "$TOUCHED_FILES_RAW" ]; then
   if echo "$TOUCHED_FILES_RAW" | grep -qiE 'vault|secret|credential|render|infisical'; then
     echo "🔐 Secret/infra wiring preflight (wiring_atlas --impact):"
     for SVC in $(echo "$TOUCHED_FILES_RAW" | tr ' ' '\n' | grep -oE '(STEALTH_WEBHOOK|SUPREMEAI_[A-Z_]+|CORE_API_URL|SCRAPER)[A-Z_]*' | sort -u | head -5); do
-      python3 scripts/ops/wiring_atlas.py --impact "$SVC" 2>/dev/null || \
-      python scripts/ops/wiring_atlas.py --impact "$SVC" 2>/dev/null || true
+      python3 ops/ops/wiring_atlas.py --impact "$SVC" 2>/dev/null || \
+      python ops/ops/wiring_atlas.py --impact "$SVC" 2>/dev/null || true
     done
     echo "   (impact রিপোর্টে প্রভাবিত সার্ভিসগুলোর টেস্ট চালানো বাধ্যতামূলক — docs/SYSTEM_WIRING_ATLAS.md)"
   fi

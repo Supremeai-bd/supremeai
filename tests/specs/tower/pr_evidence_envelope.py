@@ -185,7 +185,7 @@ def demo() -> int:
         alternatives_rejected=["keep regex ladders", "external validation service"],
         scope_paths=[
             "docs/S02_STRUCTURED_EVIDENCE_SPEC.md",
-            "scripts/tower/pr_evidence_envelope.py",
+            "ops/tower/pr_evidence_envelope.py",
         ],
         file_digests={},
     )
@@ -201,7 +201,7 @@ def demo() -> int:
     print(
         "protected catch:",
         check_protected("prisma/schema.prisma"),
-        check_protected("scripts/tower/x.py"),
+        check_protected("ops/tower/x.py"),
     )
     return 0
 

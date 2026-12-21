@@ -2,7 +2,7 @@
   "schema": "docs-link-integrity-baseline/1",
   "generatedAt": "2026-12-07",
   "headAtGeneration": "ddb679b (feat(agent): wire PLAN-002 history compaction + close dual-import audit (DIFF 0) (#1810))",
-  "probe": "scripts/ci/docs_link_integrity_guard.py",
+  "probe": "ops/ci/docs_link_integrity_guard.py",
   "note": "shrink-only floor: ratchetedFloor is an entry list; each entry pins (file, target, reason) -> allowed occurrence count; report_only = vendored .agents/skills (#1725 lane); excluded = AGENT_RULES.md ghosts (#1642->#1708). The floor may never grow. Lineage: bridge-20261028-r42-docs-link-integrity-r3 -> bridge-20261028-r42-manifest-satellite-fix (bc810e7) reached SHRUNK TO 0 on its lane; re-anchored on current main 2026-12-07 — guard now validates #L line-range anchors by existence, generated-index dead links unlinked, workflow links repointed to unified-pipeline.yml.",
   "ratchetedFloor": [],
   "knownReportOnly": [

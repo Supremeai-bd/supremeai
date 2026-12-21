@@ -15,7 +15,7 @@ import pytest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
 import tiny_brain_pr_guard as guard  # noqa: E402
 
@@ -23,7 +23,7 @@ import tiny_brain_pr_guard as guard  # noqa: E402
 def test_admin_critical_paths_require_a_human():
     """বাংলা (#1420): শুধু gate / secret / data / deploy path-এ path দেখেই admin।"""
     for path, category in (
-        ("scripts/ci/tiny_brain_pr_guard.py", "gate"),
+        ("ops/ci/tiny_brain_pr_guard.py", "gate"),
         ("config/owner_approvers.json", "gate"),
         (".github/workflows/pr-queue-controller.yml", "gate"),
         ("core/security/vault.py", "secret"),
@@ -43,8 +43,8 @@ def test_routine_surfaces_no_longer_need_a_human():
         # বাংলা: .github/scripts/constitution/ ও Tower tools/ আর রুটিন নয় — `agent` শ্রেণি (মালিকের নিয়ম, ২০২৬-১২-০৩)
         "gateway/provider_chain.py",
         "gateway/main.py",
-        "infrastructure/mcp-control-plane/src/health/x.ts",
-        "scripts/ci/sync_pr_queue_labels.py",
+        "infra/mcp-control-plane/src/health/x.ts",
+        "ops/ci/sync_pr_queue_labels.py",
         "tests/test_tiny_brain_guard.py",
         ".env.example",
     ):
@@ -60,8 +60,8 @@ def test_secret_files_are_protected_by_suffix():
 def test_ordinary_paths_are_not_protected():
     for path in (
         "docs/README.md",
-        # বাংলা: scripts/ci/sarif_permission_guard.py pre-push roster-এ চলে → এখন `agent` (admin)
-        "scripts/ci/sync_pr_queue_labels.py",
+        # বাংলা: ops/ci/sarif_permission_guard.py pre-push roster-এ চলে → এখন `agent` (admin)
+        "ops/ci/sync_pr_queue_labels.py",
         "tests/test_sarif_permission_guard.py",
     ):
         assert not guard.is_protected_path(path), f"{path} must not need review"
@@ -80,12 +80,12 @@ def test_classify_tier_is_a_path_only_preview():
 def test_tower_session_auth_is_protected():
     """বাংলা মন্তব্য: Tower-এর session auth fail-open হলে anonymous admin পায় — মানুষ লাগবে।"""
     for path in (
-        "infrastructure/mcp-control-plane/src/http_server.ts",
-        "infrastructure/mcp-control-plane/src/lib/session_principal.ts",
+        "infra/mcp-control-plane/src/http_server.ts",
+        "infra/mcp-control-plane/src/lib/session_principal.ts",
         # বাংলা: http_server.ts থেকে সরানো admin route-গুলোও একই রিভিউ পায়।
-        "infrastructure/mcp-control-plane/src/http/client_routes.ts",
-        "infrastructure/mcp-control-plane/src/http/admin_routes.ts",
-        "infrastructure/mcp-control-plane/src/http/common.ts",
+        "infra/mcp-control-plane/src/http/client_routes.ts",
+        "infra/mcp-control-plane/src/http/admin_routes.ts",
+        "infra/mcp-control-plane/src/http/common.ts",
     ):
         assert guard.is_protected_path(path), f"{path} must need review"
 
@@ -158,5 +158,5 @@ def test_renamed_rules_file_keeps_review():
 
 def test_guards_that_hooks_run_need_a_human():
     """বাংলা: pre-push roster-এর guard বদলানো = প্রতিটি dev মেশিনে চলা কোড বদলানো → admin।"""
-    assert guard.admin_path_reason("scripts/ci/sarif_permission_guard.py") == "agent"
-    assert guard.admin_path_reason("infrastructure/mcp-control-plane/src/tools/x.ts") == "agent"
+    assert guard.admin_path_reason("ops/ci/sarif_permission_guard.py") == "agent"
+    assert guard.admin_path_reason("infra/mcp-control-plane/src/tools/x.ts") == "agent"

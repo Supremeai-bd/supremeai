@@ -83,7 +83,7 @@ BOT_AUTHORS = {
     "renovate-release[bot]",
 }
 
-POLICY_PATH = (Path(__file__).resolve().parents[2] / "infrastructure" /
+POLICY_PATH = (Path(__file__).resolve().parents[2] / "infra" /
                "mcp-control-plane" / "sidecars" / "issue_label_policy.json")
 
 

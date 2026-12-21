@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Unified awesome-list README scraper — SSOT for the three former scrape.py copies.
 
-Replaces scripts/ops/resource_scraping/{awesome_go,awesome_python,awesome_selfhosted}/scrape.py,
+Replaces ops/ops/resource_scraping/{awesome_go,awesome_python,awesome_selfhosted}/scrape.py,
 which were byte-similar except for the source URL and output filename
 (awesome_go additionally carried a second fallback URL — preserved here).
 
 Usage:
-    python3 scripts/ops/resource_scraping/scrape.py --source awesome_go
-    python3 scripts/ops/resource_scraping/scrape.py            # all three, in order
+    python3 ops/ops/resource_scraping/scrape.py --source awesome_go
+    python3 ops/ops/resource_scraping/scrape.py            # all three, in order
 """
 
 import argparse

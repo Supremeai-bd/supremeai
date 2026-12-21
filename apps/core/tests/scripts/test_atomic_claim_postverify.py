@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "ci" / "atomic_claim.sh"
+SCRIPT = Path(__file__).resolve().parents[4] / "ops" / "ci" / "atomic_claim.sh"
 
 
 class TestPostVerifyHardening:

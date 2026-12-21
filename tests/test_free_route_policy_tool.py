@@ -1,6 +1,6 @@
 """The approval tooling must produce what the gateway actually accepts.
 
-`scripts/ops/free_route_policy_tool.py` re-implements the fingerprint instead of
+`ops/ops/free_route_policy_tool.py` re-implements the fingerprint instead of
 importing it, so it can run where the gateway's dependencies are not installed
 (CI guards run without fastapi). That duplication is only safe if drift fails
 loudly — hence the equality test below, which compares the tool's tag with
@@ -21,7 +21,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ops"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ops"))
 
 import free_route_policy_tool as tool  # noqa: E402
 

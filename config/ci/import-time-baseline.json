@@ -6,8 +6,8 @@
     "margin_on_update": 2.5
   },
   "targets": {
-    "core.main": 648,
-    "gateway.main": 718,
-    "gateway.service.app": 1690
+    "apps.core.main": 648,
+    "apps.gateway.main": 718,
+    "apps.gateway.service.app": 1690
   }
 }

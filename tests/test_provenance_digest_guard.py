@@ -7,7 +7,7 @@ federation's autonomous supply chain; trust rests on narrative identity
 EXTRACT_PATTERNS_ONLY — sigstore itself is NOT vendored) ships a
 machine-readable receipt at ``docs/provenance/bridge-<taskId>.json``
 listing per-file sha256 digests of the full_file contents AS SUBMITTED;
-``scripts/ci/deploy_preflight_guard.py --step1-syntax`` (CI Step 1, run on
+``ops/ci/deploy_preflight_guard.py --step1-syntax`` (CI Step 1, run on
 every PR and push-to-main) recomputes the digests on the checked-out
 branch and fails closed on mismatch — any post-receipt edit of a listed
 file breaks the match, detecting post-review mutation of agent patches.
@@ -39,14 +39,14 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-PREFLIGHT = REPO_ROOT / "scripts" / "ci" / "deploy_preflight_guard.py"
+PREFLIGHT = REPO_ROOT / "ops" / "ci" / "deploy_preflight_guard.py"
 LIVE_RECEIPT = (
     REPO_ROOT / "docs" / "provenance" / "bridge-20261030-provenance-digest-lane.json"
 )
 
 
 def _import_guard():
-    sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+    sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
     try:
         import deploy_preflight_guard as dpg
     finally:
@@ -88,7 +88,7 @@ class TestProvenanceDigestGuard(unittest.TestCase):
                         "algorithm": "sha256",
                         "files": [
                             {
-                                "path": "scripts/ci/deploy_preflight_guard.py",
+                                "path": "ops/ci/deploy_preflight_guard.py",
                                 "sha256": digest,
                             }
                         ],
@@ -110,7 +110,7 @@ class TestProvenanceDigestGuard(unittest.TestCase):
                         "algorithm": "sha256",
                         "files": [
                             {
-                                "path": "scripts/ci/deploy_preflight_guard.py",
+                                "path": "ops/ci/deploy_preflight_guard.py",
                                 "sha256": "0" * 64,
                             }
                         ],
@@ -136,7 +136,7 @@ class TestProvenanceDigestGuard(unittest.TestCase):
                         "taskId": "bridge-19700101-missing",
                         "algorithm": "sha256",
                         "files": [
-                            {"path": "scripts/ci/does_not_exist.py", "sha256": "a" * 64}
+                            {"path": "ops/ci/does_not_exist.py", "sha256": "a" * 64}
                         ],
                     }
                 ),

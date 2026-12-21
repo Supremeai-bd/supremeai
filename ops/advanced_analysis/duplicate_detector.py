@@ -12,13 +12,13 @@ Multi-engine duplicate detection system that finds:
   6. FILE-LEVEL duplicates (files that are >90% identical)
 
 Usage:
-    python scripts/advanced_analysis/duplicate_detector.py
-    python scripts/advanced_analysis/duplicate_detector.py --json
-    python scripts/advanced_analysis/duplicate_detector.py --threshold 0.85
-    python scripts/advanced_analysis/duplicate_detector.py --fail-on-critical
-    python scripts/advanced_analysis/duplicate_detector.py --engine exact
-    python scripts/advanced_analysis/duplicate_detector.py --engine structural
-    python scripts/advanced_analysis/duplicate_detector.py --engine import
+    python ops/advanced_analysis/duplicate_detector.py
+    python ops/advanced_analysis/duplicate_detector.py --json
+    python ops/advanced_analysis/duplicate_detector.py --threshold 0.85
+    python ops/advanced_analysis/duplicate_detector.py --fail-on-critical
+    python ops/advanced_analysis/duplicate_detector.py --engine exact
+    python ops/advanced_analysis/duplicate_detector.py --engine structural
+    python ops/advanced_analysis/duplicate_detector.py --engine import
 
 Exit codes:
     0 = no critical duplicates found

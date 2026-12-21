@@ -2,10 +2,10 @@
 #  লেবেল নীতির একক সত্য (Single Source of Truth) — #2049
 # ═══════════════════════════════════════════════════════════════════════════════
 #  বাংলা: আগে লেবেল-নীতি আট জায়গায় আলাদা করে লেখা ছিল — একটাও অন্যটাকে জানত না।
-#  এই ফাইলই এখন একমাত্র সত্য। `python3 scripts/ci/generate_label_policy.py`
+#  এই ফাইলই এখন একমাত্র সত্য। `python3 ops/ci/generate_label_policy.py`
 #  এখান থেকে সব যন্ত্র-পাঠ্য জিনিস তৈরি করে:
 #
-#     infrastructure/mcp-control-plane/sidecars/issue_label_policy.json   (TS + Py দুটোই পড়ে)
+#     infra/mcp-control-plane/sidecars/issue_label_policy.json   (TS + Py দুটোই পড়ে)
 #     docs/generated/LABEL_POLICY.md                                      (মানুষের জন্য)
 #
 #  বদলানোর নিয়ম: শুধু এই ফাইলে লিখুন, তারপর generator চালান।

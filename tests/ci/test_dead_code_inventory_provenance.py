@@ -5,9 +5,9 @@
 নিতে পারে যেটা আজকের tree-তে ভুল (#2120-র মূল ঝুঁকি)। এই টেস্ট দুটি টুলের
 provenance চুক্তি pin করে:
 
-  * `scripts/ci/b2_shim_inventory.py` — `--json` মোডে stdout আগের মতোই খালি
+  * `ops/ci/b2_shim_inventory.py` — `--json` মোডে stdout আগের মতোই খালি
     list (backward-compat pin); provenance একটি এক-লাইন JSON হিসেবে stderr-এ।
-  * `scripts/security/find_dead_code.py` — vulture চলার আগেই stdout-এ
+  * `ops/security/find_dead_code.py` — vulture চলার আগেই stdout-এ
     `PROVENANCE {...}` হেডার (vulture অনুপস্থিত থাকলেও provenance থাকবে)।
 
 উভয় স্ট্যাম্প best-effort: git-বিহীন পরিবেশে ক্র্যাশ নয়, স্পষ্ট null।
@@ -50,7 +50,7 @@ def _run(cmd: list[str], timeout: int = 300) -> subprocess.CompletedProcess:
 def test_b2_json_stdout_stays_a_bare_list():
     """Backward-compat pin: `--json` stdout আগের মতোই bare list — existing
     consumer-দের ভাঙা যাবে না; provenance শুধু stderr-এ যোগ হয়।"""
-    r = _run([PY, "scripts/ci/b2_shim_inventory.py", "--json"])
+    r = _run([PY, "ops/ci/b2_shim_inventory.py", "--json"])
     assert r.returncode == 0, r.stderr[-400:]
     payload = json.loads(r.stdout)
     assert isinstance(payload, list), "stdout shape changed — consumer pin broken"
@@ -58,7 +58,7 @@ def test_b2_json_stdout_stays_a_bare_list():
 
 
 def test_b2_json_stderr_carries_fresh_provenance():
-    r = _run([PY, "scripts/ci/b2_shim_inventory.py", "--json"])
+    r = _run([PY, "ops/ci/b2_shim_inventory.py", "--json"])
     assert r.returncode == 0, r.stderr[-400:]
     prov = json.loads(r.stderr.strip().splitlines()[-1])
     assert PROV_KEYS <= set(prov), f"missing provenance keys: {prov}"
@@ -68,7 +68,7 @@ def test_b2_json_stderr_carries_fresh_provenance():
 
 
 def test_b2_text_mode_prints_provenance_header():
-    r = _run([PY, "scripts/ci/b2_shim_inventory.py"])
+    r = _run([PY, "ops/ci/b2_shim_inventory.py"])
     assert r.returncode == 0, r.stderr[-400:]
     first = r.stdout.splitlines()[0]
     assert first.startswith("PROVENANCE "), f"text mode lost its header: {first!r}"
@@ -81,7 +81,7 @@ def test_find_dead_code_prints_provenance_before_vulture():
     """provenance হেডার vulture-এর আগে আসবে — vulture ইনস্টল না থাকলেও রান
     তার কোন commit/tree-এ চেষ্টা হলো সেই প্রমাণ রেখে যাবে (স্যান্ডবক্স/CI-তে
     vulture না থাকা সাধারণ; exit code হয়তো 1 — সেটা এই টেস্টের বিষয় নয়)।"""
-    r = _run([PY, "scripts/security/find_dead_code.py"])
+    r = _run([PY, "ops/security/find_dead_code.py"])
     first = r.stdout.splitlines()[0]
     assert first.startswith("PROVENANCE "), f"missing header: {r.stdout[:200]!r}"
     prov = json.loads(first[len("PROVENANCE "):])

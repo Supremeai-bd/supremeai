@@ -7,7 +7,7 @@
 
 ## 1. Why this is safe (verified mechanism)
 
-`scripts/ci/module_layout_guard.py` ratchets `flat_core_modules` against
+`ops/ci/module_layout_guard.py` ratchets `flat_core_modules` against
 `config/ci/module_layout_baseline.json`. The rule is **"বাড়লে লাল" (red if it grows)**:
 
 - Moving a flat module **into** a package shrinks `flat_core_modules` → green (only a `note`).
@@ -30,10 +30,10 @@ Each batch = ONE domain (~5–12 files), ONE commit, guardian-gated.
    `core.X` → `core.<domain>.X`, `from core import X` → `from core.<domain> import X`.
    Also catch **script-mode `sys.path` inserts** (the guard tracks `sys_path_mutations`)
    and bare-name imports inside `tests/` (`sys.path.insert(0, …)` then `import X`).
-4. **Regenerate baseline** — `python scripts/ci/module_layout_guard.py --update`.
+4. **Regenerate baseline** — `python ops/ci/module_layout_guard.py --update`.
 5. **Verify (all must pass):**
-   - `python scripts/ci/module_layout_guard.py --check` → exit 0
-   - `python scripts/ci/architecture_gap_guardian.py --check` → exit 0 (no new unreachable)
+   - `python ops/ci/module_layout_guard.py --check` → exit 0
+   - `python ops/ci/architecture_gap_guardian.py --check` → exit 0 (no new unreachable)
    - `pytest` on the moved modules' tests + a `tests/ci` smoke
 6. **Commit + push** (`arena/de3954d4-supremeai`); note in PR #2531.
 

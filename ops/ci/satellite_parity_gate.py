@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""scripts/ci/satellite_parity_gate.py — scheduled mirror<->satellite drift gate (#1792).
+"""ops/ci/satellite_parity_gate.py — scheduled mirror<->satellite drift gate (#1792).
 
 Report-only scheduled counterpart of federation_satellite_sync.py --verify-only
-(#1689). Reads scripts/ci/satellite_sentinels.json and verifies every sentinel
+(#1689). Reads ops/ci/satellite_sentinels.json and verifies every sentinel
 pair byte-identical between this open monorepo mirror and the GitHub satellite
 repos (supremeai-api / -core / -browser / -studio / -vscode).
 
@@ -12,7 +12,7 @@ Design contract (verbatim from #1792):
     authority stays with humans/admins per the bridge contract.
   - fail-closed: infrastructure errors (auth, network, rate limit) are exit 2,
     never silently reported as "clean". A gate that cannot see must not vote.
-  - config-driven: pairs come from scripts/ci/satellite_sentinels.json (the
+  - config-driven: pairs come from ops/ci/satellite_sentinels.json (the
     #1689 manifest). Extend the manifest to grow the sweep — no code edit.
 
 Modes:
@@ -256,11 +256,11 @@ def build_issue_body(report: dict) -> str:
     lines = [
         f"## {title}",
         "",
-        (f"- Gate: `scripts/ci/satellite_parity_gate.py` (#1792, scheduled; kernel: "
+        (f"- Gate: `ops/ci/satellite_parity_gate.py` (#1792, scheduled; kernel: "
         f"#1689 sentinel SHA method). Ref `{report['ref']}`."),
         ("- **Report-only**: no push, no merge, no dispatch was performed by this "
         "gate. Dispatch authority stays with humans/admins per the bridge contract."),
-        ("- Fail-closed note: `errors` are infrastructure/verification failures — "
+        ("- Fail-closed note: `errors` are infra/verification failures — "
         "the gate could NOT see; treat as blind, not clean."),
         "",
         "### Drift detail (byte-size delta + hunk summary)",

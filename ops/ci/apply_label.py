@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/ci/apply_label.py — workflow-এর একমাত্র লেবেল-লেখক পথ (#2110)।
+"""ops/ci/apply_label.py — workflow-এর একমাত্র লেবেল-লেখক পথ (#2110)।
 
 কেন
 ---
@@ -29,11 +29,11 @@ PR-এ `hold:ci-failed` বসে (অর্থাৎ লেবেল-সংক�
 
 ব্যবহার
 ------
-    python scripts/ci/apply_label.py add  --repo R --number N --label hold:owner-review
-    python scripts/ci/apply_label.py remove --repo R --number N --label hold%3Aci-failed
-    python scripts/ci/apply_label.py ensure --repo R --name rate-limit-alert \\
+    python ops/ci/apply_label.py add  --repo R --number N --label hold:owner-review
+    python ops/ci/apply_label.py remove --repo R --number N --label hold%3Aci-failed
+    python ops/ci/apply_label.py ensure --repo R --name rate-limit-alert \\
         --color FBCA04 --description "..."        # ঘাটতি+= ১ম লেবেল তৈরি
-    python scripts/ci/apply_label.py self-test
+    python ops/ci/apply_label.py self-test
 
 `--label` একাধিকবার দেওয়া যায়। `%3A` নিজেই ডিকোড হয় (এক পুরনো byte-encoded
 call-site সরাসরি এই CLI-তে বদলানো যাবে)। `--optional` = 403 নিরব (শুধু `ensure`/

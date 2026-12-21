@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ops"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ops" / "ops"))
 import public_mirror_sync as pms
 
 MIRROR_WORKFLOW = (Path(__file__).resolve().parents[2] / ".github/workflows/_ci-mirror-sync.yml").read_text(encoding="utf-8")
@@ -206,7 +206,6 @@ def test_main_job_hydrates_lfs_and_transport_fix_triggers_repair_push():
     workflow = MIRROR_WORKFLOW
     job = workflow.split("\n  public-mirror-sync:", 1)[1].split("\n  sync-cross-repo-patches:", 1)[0]
     assert "lfs: true" in job
-    # বাংলা (#2571 relocation, #2577 merged পরে নিশ্চিত): router এখন ops/ci/-তে।
     assert "ops/ci/repo_sync_router.py" in job
     assert "--repo-side private" in job
     assert "--github-output" in job
@@ -292,7 +291,7 @@ def test_shipped_scope_is_the_contract_surface():
     )
     assert pms.MIRROR_ROOT_FILES == (".md",)
     # the app tree must NOT be mirrored
-    for rel in ("src/app.ts", "src-tauri/main.rs", "knowledge-share/x.md", "scripts/build.py"):
+    for rel in ("src/app.ts", "src-tauri/main.rs", "knowledge-share/x.md", "ops/build.py"):
         assert not pms.in_scope(rel), f"{rel} should not be in the mirror any more"
 
 

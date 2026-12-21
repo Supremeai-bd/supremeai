@@ -19,7 +19,7 @@ REGISTRY = Path(__file__).resolve().parents[2] / "config" / "service_registry.ya
 # registry metadata alone are not runtime source changes.
 # Topology SSOT files: any of these widens verification to all registered
 # targets (system wiring atlas §5: render.yaml, config/service_registry.yaml,
-# scripts/ci/plan_render_deploys.py, core/config/service_topology.yaml).
+# ops/ci/plan_render_deploys.py, apps/core/config/service_topology.yaml).
 TOPOLOGY_FILES = {
     "render.yaml",
     "config/service_registry.yaml",

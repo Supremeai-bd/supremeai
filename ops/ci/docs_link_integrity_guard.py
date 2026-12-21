@@ -45,7 +45,7 @@ Modes:
     --json         machine-readable auditor report on stdout
     --self-test    hermetic offline fixture suite (guard-the-guard)
 
-Run: python3 scripts/ci/docs_link_integrity_guard.py --check
+Run: python3 ops/ci/docs_link_integrity_guard.py --check
 """
 
 from __future__ import annotations

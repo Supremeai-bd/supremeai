@@ -35,11 +35,11 @@ def test_gateway_image_ships_core_and_bootstrap():
     assert "COPY gateway/requirements.lock" in dockerfile
     assert re.search(r"COPY --chown=supremeai:supremeai core/ core/", dockerfile)
     assert re.search(r"COPY --chown=supremeai:supremeai gateway/ gateway/", dockerfile)
-    assert "scripts/runtime/infisical_bootstrap.py" in dockerfile
+    assert "ops/runtime/infisical_bootstrap.py" in dockerfile
     assert "USER supremeai" in dockerfile
     assert "HEALTHCHECK" in dockerfile
     assert "gateway.service.app:app" in dockerfile
-    assert (ROOT / "scripts/runtime/infisical_bootstrap.py").is_file()
+    assert (ROOT / "ops/runtime/infisical_bootstrap.py").is_file()
 
 
 def test_browser_image_stays_flat_nonroot_and_separate():

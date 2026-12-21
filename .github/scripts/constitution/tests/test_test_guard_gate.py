@@ -54,19 +54,19 @@ class EvaluateTestGuardTests(unittest.TestCase):
         self.assertIn("deleted", reason)
 
     def test_deleted_test_named_tool_outside_tests_passes(self):
-        tool = _file("scripts/analysis/test_coverage_mapper.py", status="removed",
+        tool = _file("ops/analysis/test_coverage_mapper.py", status="removed",
                      removed=["def main():", "    return 0"])
         ok, reason = self.check([tool])
         self.assertTrue(ok, reason)
 
     def test_deleted_test_named_file_with_tests_outside_tests_blocks(self):
         for body in ("def test_x(): ...", "    async def test_y(): ...", "class TestThing:"):
-            ok, reason = self.check([_file("scripts/ci/test_guard.py", status="removed", removed=[body])])
+            ok, reason = self.check([_file("ops/ci/test_guard.py", status="removed", removed=[body])])
             self.assertFalse(ok, body)
-            self.assertIn("scripts/ci/test_guard.py", reason)
+            self.assertIn("ops/ci/test_guard.py", reason)
 
     def test_deleted_test_named_file_without_patch_fails_closed(self):
-        ok, _ = self.check([_file("scripts/ci/test_guard.py", status="removed", patch=None)])
+        ok, _ = self.check([_file("ops/ci/test_guard.py", status="removed", patch=None)])
         self.assertFalse(ok)
 
     def test_deleted_file_in_tests_dir_blocks_even_without_test_defs(self):
@@ -79,10 +79,10 @@ class EvaluateTestGuardTests(unittest.TestCase):
         self.assertTrue(ok)
 
     def test_rename_out_of_test_path_counts_as_deletion(self):
-        ok, reason = self.check([_file("scripts/attic/a.py", status="renamed",
+        ok, reason = self.check([_file("ops/attic/a.py", status="renamed",
                                        previous_filename="tests/test_a.py")])
         self.assertFalse(ok)
-        self.assertIn("tests/test_a.py -> scripts/attic/a.py", reason)
+        self.assertIn("tests/test_a.py -> ops/attic/a.py", reason)
 
     def test_rename_within_tests_is_fine(self):
         ok, _ = self.check([_file("tests/unit/test_a.py", status="renamed",
@@ -115,7 +115,7 @@ class EvaluateTestGuardTests(unittest.TestCase):
 
     def test_marker_removed_from_non_test_file_does_not_offset(self):
         files = [
-            _file("scripts/tool.py", removed=[PYTEST_MARK_SKIP]),
+            _file("ops/tool.py", removed=[PYTEST_MARK_SKIP]),
             _file("tests/test_a.py", added=[PYTEST_MARK_SKIP]),
         ]
         ok, _ = self.check(files)
@@ -224,7 +224,7 @@ class WeakenedStandardsTests(unittest.TestCase):
         self.assertIn("coverage.lines lowered 70 -> 40", reason)
 
     def test_threshold_words_in_source_code_ignored(self):
-        ok, reason = self.check([_file("scripts/ci/tool.py", removed=["fail_under = 80"], added=["fail_under = 10"])])
+        ok, reason = self.check([_file("ops/ci/tool.py", removed=["fail_under = 80"], added=["fail_under = 10"])])
         self.assertTrue(ok, reason)
 
     def test_known_red_baseline_growth_blocks(self):
@@ -253,7 +253,7 @@ class WeakenedStandardsTests(unittest.TestCase):
         line = f"{DESELECT}=tests/test_a.py::test_x"
         ok, reason = self.check([
             _file("config/ci/pr-battery.args", removed=[line]),
-            _file("scripts/ci/run.sh", added=[line]),
+            _file("ops/ci/run.sh", added=[line]),
         ])
         self.assertTrue(ok, reason)
 

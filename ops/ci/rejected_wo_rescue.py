@@ -24,9 +24,9 @@ Real-world triage targets (all healable, all operator re-queued on the board):
     need bridge-YYYYMMDD-<slug>".
 
 CLI:
-    python3 scripts/ci/rejected_wo_rescue.py --comment-file rejection.txt \
+    python3 ops/ci/rejected_wo_rescue.py --comment-file rejection.txt \
         [--issue 546] [--json]
-    python3 scripts/ci/rejected_wo_rescue.py --self-test
+    python3 ops/ci/rejected_wo_rescue.py --self-test
 
 Exit codes: 0 = triage emitted (healable or not is in the payload),
 2 = fatal/not-rescuable classification, 3 = usage error.
@@ -396,12 +396,12 @@ def _self_test() -> int:
     # Real historical sample: WO #523 mode mismatch on pre-existing loop file.
     sample_523 = (
         "reason: patch failed to apply on Supremeai-bd/supremeai@main: "
-        "error: patch failed: scripts/agents/continuous_agent_loop.py:882"
+        "error: patch failed: ops/agents/continuous_agent_loop.py:882"
     )
     t3 = triage(sample_523, 523)
     check("523-mode", t3["mode"] == MODE_PATCH_APPLY_CONFLICT)
     check(
-        "523-path", t3["conflictPaths"] == ["scripts/agents/continuous_agent_loop.py"]
+        "523-path", t3["conflictPaths"] == ["ops/agents/continuous_agent_loop.py"]
     )
 
     # Fatal: secret detection (marker built at runtime, never literal).

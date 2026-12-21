@@ -1,9 +1,9 @@
 """tests/test_brain_curriculum.py — verification for curriculum conversion.
 
-History: the original version pinned `scripts/brain/…` and the proprietary
+History: the original version pinned `ops/brain/…` and the proprietary
 `knowledge/sonet.json` input. #1935 landed the scripts at the
-boundary-guard-sanctioned path `scripts/knowledge/` (the constitutional
-boundary guard rejected `scripts/brain/`) and deliberately kept the
+boundary-guard-sanctioned path `ops/knowledge/` (the constitutional
+boundary guard rejected `ops/brain/`) and deliberately kept the
 proprietary curriculum OUT of the public tree. Result: this test was doubly
 unrunnable on clean main (missing script path AND missing input fixture) and
 redded the suite. Superior replacement (#1908 red-main precedent): pin the
@@ -20,8 +20,8 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-CONVERTER = REPO_ROOT / "scripts" / "knowledge" / "convert_curriculum_to_jsonl.py"
-AUGMENTER = REPO_ROOT / "scripts" / "knowledge" / "augment_curriculum_data.py"
+CONVERTER = REPO_ROOT / "ops" / "knowledge" / "convert_curriculum_to_jsonl.py"
+AUGMENTER = REPO_ROOT / "ops" / "knowledge" / "augment_curriculum_data.py"
 
 
 def _synthetic_curriculum(path: Path) -> Path:

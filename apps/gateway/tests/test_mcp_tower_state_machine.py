@@ -1,7 +1,7 @@
 # বাংলা মন্তব্য: Issue #2761 — MCP Control Tower task state machine contract টেস্ট।
 """Contract tests for MCP Control Tower task-queue state machine (issue #2761).
 
-বাংলা মন্তব্য: `infrastructure/mcp-control-plane/src/tasks/task-registry.ts`-
+বাংলা মন্তব্য: `infra/mcp-control-plane/src/tasks/task-registry.ts`-
 এর pure state machine logic এই ফাইলে একটি faithful Python port-এ পরীক্ষা
 করা হয়। চুক্তিগত আচরণ (transition rules, lease expiry, concurrent claim
 race-safety) TypeScript সোর্সের সাথে অভিন্ন — শুধু implementation language
@@ -29,7 +29,7 @@ import pytest
 
 # ---------------------------------------------------------------------------
 # বাংলা মন্তব্য: Pure-Python port of MCP Control Tower task state machine.
-# Faithful to `infrastructure/mcp-control-plane/src/tasks/task-registry.ts`:
+# Faithful to `infra/mcp-control-plane/src/tasks/task-registry.ts`:
 #   - TaskState = "UNCLAIMED" | "LEASED" | "COMPLETED"
 #   - LEASE_TTL_MS = 20 * 60 * 1000 (20 minutes)
 #   - claim/heartbeat/complete — race-safe in-process CAS

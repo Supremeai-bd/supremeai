@@ -1,6 +1,6 @@
 # লেবেল নীতি (generated) — সম্পাদনা করবেন না
 
-> এই ফাইল `config/labels.yml` থেকে `scripts/ci/generate_label_policy.py` দিয়ে
+> এই ফাইল `config/labels.yml` থেকে `ops/ci/generate_label_policy.py` দিয়ে
 > তৈরি। হাতে বদলালে `--check` ব্যর্থ হবে। বদলাতে চাইলে SSOT বদলান।
 
 * মোট লেবেল: **61**

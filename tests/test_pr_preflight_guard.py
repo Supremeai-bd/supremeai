@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tests/test_pr_preflight_guard.py — contract tests for scripts/ci/pr_preflight_guard.py.
+"""tests/test_pr_preflight_guard.py — contract tests for ops/ci/pr_preflight_guard.py.
 
 The guard (branch-naming contract, PR-body verification signatures, python/json
 lint preflight) existed with NO test face — flagged by the test parity guard's
@@ -23,7 +23,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "ci"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ops" / "ci"))
 
 import pr_preflight_guard as ppg
 

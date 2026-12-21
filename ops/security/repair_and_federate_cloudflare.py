@@ -6,7 +6,7 @@ Cloudflare Permission Repair & Federation Provisioning Engine:
 4. Generates deployment rotation configuration for Edge Federation.
 
 Usage:
-  python scripts/security/repair_and_federate_cloudflare.py
+  python ops/security/repair_and_federate_cloudflare.py
 """
 
 import json
