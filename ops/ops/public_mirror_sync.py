@@ -349,7 +349,13 @@ def sync(direction: str, repo_dir: Path, public_dir: Path, *, source_sha: str = 
         if not mirror_root.is_dir() and not allow_seed:
             return f"skipped: {MIRROR_DIR}/ not seeded yet (run once with --allow-seed via workflow_dispatch)"
         src_root, src_files = public_dir, {f for f in tracked_files(public_dir) if in_scope(f)}
-        dst_root, dst_files = mirror_root, tracked_files(repo_dir, MIRROR_DIR)
+        # dst MUST be scope-filtered exactly like src (W9 contract): with a raw
+        # dst set, `deletes = dst - src` treats every MIRROR_SCOPE-excluded file
+        # (src/**, src-tauri/**, public/** …) as "missing from source" and wipes
+        # it — #2568 deleted 72 out-of-scope files this way. Out-of-scope dst
+        # files are invisible to the sync: never copied, never deleted; changing
+        # that is an explicit MIRROR_SCOPE (cross-repo contract) edit.
+        dst_root, dst_files = mirror_root, {f for f in tracked_files(repo_dir, MIRROR_DIR) if in_scope(f)}
         git_root, pathspec, target, origin = repo_dir, MIRROR_DIR, PRIVATE_REPO, PUBLIC_REPO
     else:
         src_root, src_files = mirror_root, {f for f in tracked_files(repo_dir, MIRROR_DIR) if in_scope(f)}
