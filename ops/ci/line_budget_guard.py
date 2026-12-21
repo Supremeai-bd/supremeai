@@ -64,9 +64,13 @@ BUDGETS: dict[str, int] = {
     # 2103 -> 2139: #1969 cycle-fix added a net +36 — TYPE_CHECKING edge kind
     # 2139 -> 2140: #2567 migration added the ops/ dispatcher token to
     #   architecture_gap_guardian.py's _PY_PATH_TOKEN_RE (1-line comment + regex edit)    # (collection + kind filter), the stdlib-alias guard in resolve_module, and
-    # their audit comments. Deliberate ceiling raise, not drift: all three are
-    # audit logic that must live next to the extractor it changes.
-    "ops/ci/architecture_gap_guardian.py": 2140,
+    #   their audit comments. Deliberate ceiling raise, not drift: all three are
+    #   audit logic that must live next to the extractor it changes.
+    # 2140 -> 2142: #2578 (5e55c9ab) guardian relocation pass — the `infra`
+    #   regex token + the _unreachable_2026_12_20_note audit annotation (+2).
+    #   Deliberate ceiling raise, not drift: relocation-audit content that
+    #   must sit beside the extractor it documents.
+    "ops/ci/architecture_gap_guardian.py": 2142,
     # বাংলা: DDL (supabase_ddl_*.py), retry wrapper (supabase_retry.py) ও repository mixin
     # (supabase_*_store.py) আলাদা হওয়ার পর 1902 → 495 (ratchet); একই try/except ব্লক supabase_query_helpers.py-তে একীভূত।
     "apps/core/database/supabase_client.py": 495,

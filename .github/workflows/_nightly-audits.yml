@@ -342,12 +342,12 @@ jobs:
 
       - name: Mission suite pass^k nightly gate
         id: mission_gate
-        working-directory: ./core
+        working-directory: ./apps/core
         env:
-          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/core
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/apps:${{ github.workspace }}/apps/core
           DATABASE_URL: "sqlite+aiosqlite:///./test.db"
         run: |
-          python ../ops/ci/mission_passk.py --k 3 --min-pass-hat-k 0.8
+          python ../../ops/ci/mission_passk.py --k 3 --min-pass-hat-k 0.8
 
       - name: Publish gate result to step summary
         if: always()
