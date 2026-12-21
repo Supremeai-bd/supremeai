@@ -11,13 +11,14 @@ from pathlib import Path
 
 import pytest
 
-from scripts.ci.priority_retry_map import (
+from ops.ci import priority_retry_stage as stage
+from ops.ci.priority_retry_map import (
     failed_job_names,
     map_jobs_to_commands,
     select_prior_run,
 )
-from scripts.ci import priority_retry_stage as stage
-from scripts.ci.priority_retry_stage import detail_text, main as stage_main
+from ops.ci.priority_retry_stage import detail_text
+from ops.ci.priority_retry_stage import main as stage_main
 
 
 def test_map_jobs_to_commands_known_and_unknown():
@@ -30,53 +31,56 @@ def test_map_jobs_to_commands_known_and_unknown():
     assert unmapped == ["PR CodeQL (python)"]  # অজানা → fallback
     # ব্যর্থ Tier-1 Checks ও দুটো failed matrix job-ই তাদের সম্পূর্ণ shared runner script-এ rerun হয়.
     assert commands == [
-        ["bash", "scripts/ci/run_pr_checks_retry.sh"],
-        ["bash", "scripts/ci/run_pr_battery_shard.sh"],
-        ["bash", "scripts/ci/run_pr_guard_shard.sh"],
+        ["bash", "ops/ci/run_pr_checks_retry.sh"],
+        ["bash", "ops/ci/run_pr_battery_shard.sh"],
+        ["bash", "ops/ci/run_pr_guard_shard.sh"],
     ]
     # সুনির্দিষ্ট ক্রম (sorted set) — পুনরাবৃত্তি নেই
     commands2, unmapped2 = map_jobs_to_commands([
         "PR Tests (Tier 2 battery) (guards)",
         "PR Tests (Tier 2 battery) (guards)",
     ])
-    assert unmapped2 == [] and commands2 == [["bash", "scripts/ci/run_pr_guard_shard.sh"]]
+    assert unmapped2 == [] and commands2 == [["bash", "ops/ci/run_pr_guard_shard.sh"]]
 
 
 def test_shared_retry_scripts_cover_the_full_matrix_job_checks():
     root = Path(__file__).resolve().parents[2]
-    battery = (root / "scripts/ci/run_pr_battery_shard.sh").read_text(encoding="utf-8")
-    guards = (root / "scripts/ci/run_pr_guard_shard.sh").read_text(encoding="utf-8")
+    battery = (root / "ops/ci/run_pr_battery_shard.sh").read_text(encoding="utf-8")
+    guards = (root / "ops/ci/run_pr_guard_shard.sh").read_text(encoding="utf-8")
 
     assert "--budget-seconds 240 --stall-seconds 90" in battery
     assert "--coverage-json" in battery and "--junitxml" in battery
     assert "coverage_quality_gate.py" in battery
-    assert "core/tests/unit_light/test_source_discovery.py" in guards
+    assert "apps/core/tests/unit_light/test_source_discovery.py" in guards
     assert "tests/ci/test_owner_approval.py" in guards
     assert "tests/ci/test_pr_pipeline_efficiency.py" in guards
-    assert "scripts/ops/wiring_atlas.py --check" in guards
-    assert "scripts/ci/import_time_ratchet.py" in guards
-    assert "scripts/ci/contract_fuzz_guard.py --check --max-time 30" in guards
+    assert "ops/ops/wiring_atlas.py --check" in guards
+    assert "ops/ci/import_time_ratchet.py" in guards
+    assert "ops/ci/contract_fuzz_guard.py --check --max-time 30" in guards
 
 
 def test_select_prior_run_policy():
     current = "b" * 40
     runs = {"workflow_runs": [
         {"id": 1, "head_sha": "a" * 40, "status": "completed", "conclusion": "failure", "created_at": "2026-12-16T10:00:00Z"},
-        {"id": 2, "head_sha": "c" * 40, "status": "completed", "conclusion": "cancelled", "created_at": "2026-12-16T11:00:00Z"},
+        {"id": 2, "head_sha": "c" * 40, "status": "completed", "conclusion": "cancelled", "created_at": "2026-12-16T14:00:00Z"},
         {"id": 3, "head_sha": current, "status": "completed", "conclusion": "failure", "created_at": "2026-12-16T12:00:00Z"},
         {"id": 4, "head_sha": "d" * 40, "status": "in_progress", "conclusion": None, "created_at": "2026-12-16T13:00:00Z"},
         {"id": 5, "head_sha": "e" * 40, "status": "completed", "conclusion": "success", "created_at": "2026-12-16T09:00:00Z"},
     ]}
-    # উপযুক্ত: id1 (failure) ও id5 (success) — নির্বাচন সর্বশেষ তৈরি: id1
+    # একই current-sha-এর completed prior run (id3) এখন গ্রহণযোগ্য (owner direction
+    # ২০২৬-১২-২১) — সর্বশেষ তৈরি সেটাই; re-trigger/review re-run-এ discovery এখানেই
+    # পড়ে। সর্বশেষ eligible: id3 (12:00) > id1 (10:00) > id5 (09:00)।
     picked = select_prior_run([runs], current)
-    assert picked is not None and picked["id"] == 1
+    assert picked is not None and picked["id"] == 3
     # Workflow-level cancellation can still contain a completed failed job; the
-    # discovery stage opts in to inspect that run after cancellation.
+    # discovery stage opts in to inspect that run after cancellation — id2 (14:00)
+    # তখনই সর্বশেষ eligible হয়।
     cancelled_pick = select_prior_run([runs], current, allow_cancelled=True)
     assert cancelled_pick is not None and cancelled_pick["id"] == 2
-    # cancelled (id2) is excluded by default; current-sha (id3) and incomplete (id4) never qualify.
+    # default-এ cancelled (id2) বাদ; in_progress (id4) কখনো নয়।
     # সব অনুপযুক্ত হলে None (fallback)
-    none_runs = {"workflow_runs": [runs["workflow_runs"][1], runs["workflow_runs"][2], runs["workflow_runs"][3]]}
+    none_runs = {"workflow_runs": [runs["workflow_runs"][1], runs["workflow_runs"][3]]}
     assert select_prior_run([none_runs], current) is None
     # অপ্রত্যাশিত আকৃতি = ambiguity → None
     assert select_prior_run([{"workflow_runs": ["oops"]}], current) is None
@@ -156,7 +160,9 @@ def test_discover_retries_failed_jobs_from_a_failure_cancelled_run(monkeypatch):
     ]
 
 
-def test_discover_does_not_mistake_same_pr_head_for_an_older_run(monkeypatch):
+def test_discover_uses_same_head_prior_attempt(monkeypatch):
+    """একই head SHA-এর completed failure run = একই commit-এর আগের attempt —
+    সেটাই priority-retry-এর প্রাথমিক উৎস (owner direction ২০২৬-১২-২১)।"""
     run_for_current_head = {
         "id": 102, "head_sha": "synthetic-merge-sha", "status": "completed", "conclusion": "failure",
         "created_at": "2026-12-14T10:00:00Z",
@@ -166,10 +172,46 @@ def test_discover_does_not_mistake_same_pr_head_for_an_older_run(monkeypatch):
     def fake_api(url, _token):
         if "/actions/workflows/ci-pr.yml/runs?" in url:
             return 200, {"workflow_runs": [run_for_current_head]}
-        raise AssertionError("same-head workflow must not request job details")
+        if url.endswith("/actions/runs/102/jobs?filter=latest&per_page=100"):
+            return 200, {"jobs": [
+                {"name": "PR Tests (Tier 2 battery) (guards)", "conclusion": "failure"},
+                {"name": "PR CodeQL (python)", "conclusion": "cancelled"},
+            ]}
+        raise AssertionError(url)
 
     monkeypatch.setattr(stage, "_api_json", fake_api)
-    assert stage.discover_failed_jobs("org/repo", "read-token", "ci-pr.yml", 7, "b" * 40) == []
+    assert stage.discover_failed_jobs("org/repo", "read-token", "ci-pr.yml", 7, "b" * 40) == [
+        "PR Tests (Tier 2 battery) (guards)"
+    ]
+
+
+def test_discover_uses_branch_scoped_window_without_event_filter(monkeypatch):
+    """head_branch থাকলে `branch=` window (event filter নয়) — pull_request_review
+    run-ও আসে, ৩০-run unscoped window-তে অন্য PR এই PR-এর prior run ঢাকত না।"""
+    calls = []
+    prior = {
+        "id": 105, "head_sha": "merge-sha", "status": "completed", "conclusion": "failure",
+        "created_at": "2026-12-14T10:00:00Z",
+        "pull_requests": [{"number": 7, "head": {"sha": "a" * 40}}],
+    }
+
+    def fake_api(url, _token):
+        calls.append(url)
+        if "/actions/workflows/ci-pr.yml/runs?" in url:
+            return 200, {"workflow_runs": [prior]}
+        if url.endswith("/actions/runs/105/jobs?filter=latest&per_page=100"):
+            return 200, {"jobs": [{"name": "PR Tests (Tier 2 battery) (battery)", "conclusion": "failure"}]}
+        raise AssertionError(url)
+
+    monkeypatch.setattr(stage, "_api_json", fake_api)
+    assert stage.discover_failed_jobs(
+        "org/repo", "read-token", "ci-pr.yml", 7, "b" * 40, head_branch="arena/xyz"
+    ) == ["PR Tests (Tier 2 battery) (battery)"]
+    assert calls[0] == (
+        "https://api.github.com/repos/org/repo/actions/workflows/ci-pr.yml/runs"
+        "?branch=arena%2Fxyz&per_page=10"
+    )
+    assert "event=pull_request" not in calls[0]
 
 
 @pytest.mark.parametrize(
@@ -224,8 +266,8 @@ def test_run_mapped_executes_the_complete_shared_shard_runners(tmp_path, monkeyp
     monkeypatch.setattr(stage.subprocess, "run", fake_run)
     assert stage_main(["--run-mapped", "--jobs-file", str(jobs_file)]) == 0
     assert calls == [
-        (["bash", "scripts/ci/run_pr_battery_shard.sh"], False),
-        (["bash", "scripts/ci/run_pr_guard_shard.sh"], False),
+        (["bash", "ops/ci/run_pr_battery_shard.sh"], False),
+        (["bash", "ops/ci/run_pr_guard_shard.sh"], False),
     ]
 
 

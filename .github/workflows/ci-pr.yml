@@ -38,11 +38,10 @@ jobs:
   #    মূল থেকে সরানো হয়নি — প্ল্যান A1: সরাতে হলে আলাদা equivalence প্রমাণ লাগবে)।
   fast-preflight:
     name: "PR Fast Preflight (blocking quick gate)"
-    needs: [rank-gate]
+    # বাংলা (priority-retry reorder, ২০২৬-১২-২১): ক্রমের শুরু — rank-gate-এর ওপর
+    # নির্ভর নয়। প্রবাহ: fast-preflight → priority-retry (failed job recheck) →
+    # rank-gate (pass হলেই rank list) → ভারী lane।
     if: >-
-      needs.rank-gate.result == 'success' &&
-      needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      needs.rank-gate.outputs.held == 'false' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -72,14 +71,17 @@ jobs:
           GITHUB_BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: python ops/ci/new_code_budget_guard.py --check --hold-on-overage
 
-  # ── Plan A2: failure-aware priority retry — একই PR-এর আগের নির্ভরযোগ্য run-এর
-  #    failed job আগে নতুন SHA-তে চলে (fail-fast); অজানা/অস্পষ্ট হলে fallback =
-  #    সব jobs parallel। prior run শুধু ordering hint; কোনো পুরনো pass reuse নয়।
+  # ── Plan A2: failure-aware priority retry — একই PR-এর আগের completed run-এর
+  #    (একই SHA-এর পূর্ববর্তী attempt সহ) failed job recheck হয় সবচেয়ে আগে;
+  #    fail → rank-gate + ভারী lane skip (fail-fast), pass → rank list → full lane।
+  #    অজানা/অস্পষ্ট হলে fallback = সব jobs parallel। prior run শুধু ordering
+  #    hint; কোনো পুরনো pass reuse নয়।
   priority-retry:
     name: "PR Priority Retry (previously failed checks first)"
-    needs: [rank-gate, fast-preflight]
+    # বাংলা (priority-retry reorder): rank-1 হওয়ার জন্যও অপেক্ষা করে না —
+    # শুধু আগের failed job recheck; fail → নিচের সব skip (fail-fast)।
+    needs: [fast-preflight]
     if: >-
-      needs.rank-gate.outputs.is_rank_1 == 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -726,6 +728,9 @@ jobs:
   # ── ③.5 Dynamic Rank-1 Gate: only lowest-numbered non-failing open PR may merge ──
   rank-gate:
     name: "Dynamic Rank-1 Gate"
+    # বাংলা (priority-retry reorder): failed-job recheck pass হলেই rank list-এ
+    # যায়; retry fail হলে rank-gate + ভারী lane skip = সস্তা লাল run।
+    needs: [fast-preflight, priority-retry]
     if: >-
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.action != 'closed' &&
