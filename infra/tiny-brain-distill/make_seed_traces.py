@@ -16,13 +16,15 @@ contract-freeze; boundary README-তে)।
 Golden gate embedded: কোনো case fail করলে seed লেখা হয় না (exit 1)।
 প্রতিটি training step golden suite দিয়ে pass করতে হবে (ladder শর্ত)।
 
-Security-officer stage (issue #2373): golden gate-পরে ``security_knowledge.json``
-(corpus — deep codebase-র security/anti-hacking surfaces) থেকে ``security:*``
-traces যোগ হয়। প্রতিটির strategy steps সরাসরি live route planner
-(``build_route_plan``) দিয়ে derive হয় — কোনো ধাপ হাতে বানানো নয়;
+Knowledge-corpus stage (issue #2373): golden gate-পরে ``*_knowledge.json``
+corpora (``security_knowledge.json`` — anti-hacking surfaces,
+``repo_ops_knowledge.json`` — claim/CI/boundary/sync ops) থেকে
+``<prefix>*`` traces যোগ হয়। প্রতিটির strategy steps সরাসরি live route
+planner (``build_route_plan``) দিয়ে derive হয় — কোনো ধাপ হাতে বানানো নয়;
 ``tests/test_security_corpus.py`` ঐ plans আবার derive করে মিলিয়ে দেখে।
 Outcome/verification একই F2 সততা-সীমা মেনে চলে (suite-verified planning turn,
-``verified=false``)।
+``verified=false``)। প্রতিটি corpus নিজের ``trace_prefix``/``strategy_key``/
+``verification_reference`` declare করে — generator ও test দুটোই সেটা থেকেই পড়ে।
 
 CLI: ``python infra/tiny-brain-distill/make_seed_traces.py``
 """
@@ -50,12 +52,10 @@ from apps.core.services.brain.golden_eval import (
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_OUT = HERE / "traces_seed.jsonl"
-SECURITY_KNOWLEDGE = HERE / "security_knowledge.json"
-SECURITY_STRATEGY_KEY = "security:officer"
-SECURITY_VERIFICATION_REF = (
-    "infra/tiny-brain-distill/tests/"
-    "test_security_corpus.py::test_corpus_plans_match_route_planner"
-)
+#: Every knowledge corpus file declares trace_prefix/strategy_key/
+#: verification_reference + surfaces; the generator globs them all.
+CORPUS_GLOB = "*_knowledge.json"
+CORPUS_REQUIRED_FIELDS = ("trace_prefix", "strategy_key", "verification_reference", "surfaces")
 
 
 def trace_from_route_case(case: dict[str, Any]) -> dict[str, Any]:
@@ -93,45 +93,63 @@ def trace_from_plan_case(case: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def load_security_surfaces() -> list[dict[str, Any]]:
-    """Load the security-officer knowledge corpus (committed, required)."""
-    if not SECURITY_KNOWLEDGE.is_file():
-        raise SystemExit(f"security knowledge corpus not found: {SECURITY_KNOWLEDGE}")
-    data = json.loads(SECURITY_KNOWLEDGE.read_text(encoding="utf-8"))
-    surfaces = data.get("surfaces")
-    if not isinstance(surfaces, list) or not surfaces:
-        raise SystemExit("security knowledge corpus must carry a non-empty 'surfaces' list")
-    return surfaces
+def load_knowledge_corpora() -> list[dict[str, Any]]:
+    """Load every committed ``*_knowledge.json`` corpus (required, validated)."""
+    files = sorted(HERE.glob(CORPUS_GLOB))
+    if not files:
+        raise SystemExit(f"no knowledge corpus files ({CORPUS_GLOB}) in {HERE}")
+    corpora: list[dict[str, Any]] = []
+    seen_prefixes: set[str] = set()
+    for path in files:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for field in CORPUS_REQUIRED_FIELDS:
+            if field not in data:
+                raise SystemExit(f"{path.name}: missing required field {field!r}")
+        prefix = data["trace_prefix"]
+        if not isinstance(prefix, str) or not prefix.endswith(":"):
+            raise SystemExit(f"{path.name}: trace_prefix must end with ':'")
+        if prefix in seen_prefixes:
+            raise SystemExit(f"{path.name}: duplicate trace_prefix {prefix!r}")
+        seen_prefixes.add(prefix)
+        if not isinstance(data["surfaces"], list) or not data["surfaces"]:
+            raise SystemExit(f"{path.name}: 'surfaces' must be a non-empty list")
+        data["_file"] = path.name
+        corpora.append(data)
+    return corpora
 
 
-def trace_from_security_surface(surface: dict[str, Any]) -> dict[str, Any]:
+def trace_from_knowledge_surface(
+    surface: dict[str, Any], corpus: dict[str, Any]
+) -> dict[str, Any]:
     """Knowledge surface → goal→plan trace via the live route planner.
 
     The steps come from ``build_route_plan`` (same function the golden route
     cases use) — never hand-written — so ``test_security_corpus.py`` can
-    re-derive and check them. Verification reference points at that corpus
-    test; ``verified`` stays false (F2: no fabricated turn verification).
+    re-derive and check them. The corpus declares its own trace prefix,
+    strategy key, and verification reference; ``verified`` stays false
+    (F2: no fabricated turn verification).
     """
-    task = surface.get("task")
+    prefix: str = corpus["trace_prefix"]
     surface_id = surface.get("id")
+    task = surface.get("task")
     if not isinstance(surface_id, str) or not surface_id:
-        raise SystemExit("security knowledge surface needs a non-empty 'id'")
+        raise SystemExit(f"{corpus['_file']}: surface needs a non-empty 'id'")
     if not isinstance(task, str) or not task.strip():
-        raise SystemExit(f"security knowledge surface {surface_id!r} needs a 'task'")
+        raise SystemExit(f"{corpus['_file']}: surface {surface_id!r} needs a 'task'")
     plan = build_route_plan(task)
     return {
-        "trace_id": f"security:{surface_id}",
+        "trace_id": f"{prefix}{surface_id}",
         "goal": task,
         "strategy": {
-            "key": SECURITY_STRATEGY_KEY,
+            "key": corpus["strategy_key"],
             "steps": list(plan["strategy"]["steps"]),
         },
         "outcome": "success",
         "consent_to_learn": True,
         "verified": False,
         "source_kind": "route",
-        "provenance": f"security_corpus:{surface_id}",
-        "verification": {"kind": "test", "reference": SECURITY_VERIFICATION_REF},
+        "provenance": f"{prefix.rstrip(':')}_corpus:{surface_id}",
+        "verification": {"kind": "test", "reference": corpus["verification_reference"]},
     }
 
 
@@ -149,8 +167,12 @@ def build_seed(out_path: Path) -> dict[str, int]:
             traces.append(trace_from_plan_case(case))
         # outcome_eval / goal_contract cases are contract freezes, not
         # goal→plan problem-solving traces — deliberately skipped.
-    # Security-officer corpus: knowledge surfaces → planner-derived traces.
-    traces.extend(trace_from_security_surface(s) for s in load_security_surfaces())
+    # Knowledge corpora: surfaces → planner-derived traces.
+    for corpus in load_knowledge_corpora():
+        traces.extend(
+            trace_from_knowledge_surface(surface, corpus)
+            for surface in corpus["surfaces"]
+        )
     traces.sort(key=lambda trace: trace["trace_id"])
     out_path.write_text(
         "".join(json.dumps(trace, ensure_ascii=False) + "\n" for trace in traces),
