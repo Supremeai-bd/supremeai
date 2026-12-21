@@ -2,7 +2,7 @@
 
 This document provides a comprehensive, centralized index of all documentation, specification, and operational markdown (`.md`) files in the SupremeAI repository.
 
-**Total Document Files Tracked:** `239`  
+**Total Document Files Tracked:** `249`  
 **Generated Date:** `2026-09-12`  
 
 ---
@@ -14,8 +14,8 @@ This document provides a comprehensive, centralized index of all documentation, 
 | [.agents](#agents) | 66 |
 | [.github](#github) | 1 |
 | [Root Documents](#root-documents) | 6 |
-| [core](#core) | 5 |
-| [docs (Root)](#docs-root) | 29 |
+| [apps](#apps) | 10 |
+| [docs (Root)](#docs-root) | 31 |
 | [docs/agents](#docsagents) | 1 |
 | [docs/architecture](#docsarchitecture) | 17 |
 | [docs/audit](#docsaudit) | 5 |
@@ -24,16 +24,15 @@ This document provides a comprehensive, centralized index of all documentation, 
 | [docs/generated](#docsgenerated) | 1 |
 | [docs/master_docs](#docsmaster_docs) | 1 |
 | [docs/operations](#docsoperations) | 5 |
-| [docs/reviews](#docsreviews) | 5 |
+| [docs/reviews](#docsreviews) | 6 |
 | [docs/runbooks](#docsrunbooks) | 4 |
 | [docs/specs](#docsspecs) | 16 |
-| [gateway](#gateway) | 5 |
-| [infrastructure](#infrastructure) | 8 |
-| [public-mirror](#public-mirror) | 32 |
-| [scripts](#scripts) | 1 |
-| [skills](#skills) | 16 |
+| [infra](#infra) | 9 |
+| [ops](#ops) | 1 |
+| [public-mirror](#public-mirror) | 38 |
+| [skills](#skills) | 17 |
 | [tests](#tests) | 2 |
-| [vscode](#vscode) | 2 |
+| [vscode](#vscode) | 1 |
 
 ---
 
@@ -125,269 +124,274 @@ This document provides a comprehensive, centralized index of all documentation, 
 | 72 | [`README.md`](../../README.md) | **SupremeAI — Single Door Monorepo SSOT** | This repository (`Supremeai-bd/supremeai`) is the **Single Door Monorepo SSOT** for Core, Gateway, Browser relay, and the MCP Control Plane. The former `stud... |
 | 73 | [`SECURITY.md`](../../SECURITY.md) | **Security Policy** | আমরা সিকিউরিটিকে সর্বোচ্চ গুরুত্ব দিই। কোনো নিরাপত্তা ত্রুটি বা ভালনারেবিলিটি শনাক্ত হলে অনুগ্রহ করে পাবলিক GitHub Issue না খুলে সরাসরি আমাদের সিকিউরিটি টিমক... |
 
-## core
+## apps
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 74 | [`core/AGENTS.md`](../../apps/core/AGENTS.md) | **SupremeAI `core/` — Canonical Constitution Pointer** | <!-- GENERATED POINTER — DO NOT EDIT BY HAND --> |
-| 75 | [`core/README.md`](../../apps/core/README.md) | **SupremeAI Core — Proprietary Decision Moat** | Deterministic task DAG planner, agent finite state machine (FSM), role arbiter, and context budget synthesizer. |
-| 76 | [`core/RETRY_HANDLER_DOCS.md`](../../apps/core/RETRY_HANDLER_DOCS.md) | **রিট্রাই হ্যান্ডলার ডকুমেন্টেশন (Retry Handler Documentation)** | ছাড়া কেউ import করে না। তাই এই ডকের পুরনো `backend.core.retry_handler` পাথগুলো |
-| 77 | [`core/_INDEX.md`](../../apps/core/_INDEX.md) | **backend/core/ — File Index** | System documentation and operational guidance file. |
-| 78 | [`core/cache/README.md`](../../apps/core/cache/README.md) | **Cache Management** | This directory provides the core caching infrastructure for the SupremeAI project, designed to significantly optimize performance, reduce operational costs, ... |
+| 74 | [`apps/core/AGENTS.md`](../../apps/core/AGENTS.md) | **SupremeAI `core/` — Canonical Constitution Pointer** | <!-- GENERATED POINTER — DO NOT EDIT BY HAND --> |
+| 75 | [`apps/core/README.md`](../../apps/core/README.md) | **SupremeAI Core — Proprietary Decision Moat** | Deterministic task DAG planner, agent finite state machine (FSM), role arbiter, and context budget synthesizer. |
+| 76 | [`apps/core/RETRY_HANDLER_DOCS.md`](../../apps/core/RETRY_HANDLER_DOCS.md) | **রিট্রাই হ্যান্ডলার ডকুমেন্টেশন (Retry Handler Documentation)** | ছাড়া কেউ import করে না। তাই এই ডকের পুরনো `backend.core.retry_handler` পাথগুলো |
+| 77 | [`apps/core/_INDEX.md`](../../apps/core/_INDEX.md) | **backend/core/ — File Index** | System documentation and operational guidance file. |
+| 78 | [`apps/core/cache/README.md`](../../apps/core/cache/README.md) | **Cache Management** | This directory provides the core caching infrastructure for the SupremeAI project, designed to significantly optimize performance, reduce operational costs, ... |
+| 79 | [`apps/gateway/ARCHITECTURE.md`](../../apps/gateway/ARCHITECTURE.md) | **ARCHITECTURE — Plan v1.0 বিশ্লেষণ ও v1.1 বাস্তবায়ন-স্থাপত্য** | CLIENT (Cursor/Aider/agent/GitHub-automation) |
+| 80 | [`apps/gateway/README.md`](../../apps/gateway/README.md) | **SupremeAI Gateway** | The Gateway Dockerfile runs `gateway.service.app:app`. Use the same app for local development and chat contract tests. |
+| 81 | [`apps/gateway/SECRETS_MODEL.md`](../../apps/gateway/SECRETS_MODEL.md) | **SECRETS_MODEL — supremeai-api** | 1. **Provider credential client-কে কখনো ফেরত যায় না** — `SUPREMEAI_API_KEY` হলো gateway-র |
+| 82 | [`apps/gateway/SYSTEM_CHAT_AND_DEPLOYMENT_ARCHITECTURE.md`](../../apps/gateway/SYSTEM_CHAT_AND_DEPLOYMENT_ARCHITECTURE.md) | **SupremeAI 24/7 Guest Chat, Webshare Residential Relay & Autonomous Deployment Architecture** | পুরো সিস্টেমটি এমনভাবে আর্কিটেক্ট করা হয়েছে যাতে লোকাল পিসি বা কোনো ক্ষণস্থায়ী টানেলের ওপর কোনো নির্ভরতা না থাকে। ব্যবহারকারী যখন চ্যাটবক্সে মেসেজ পাঠান, তখ... |
+| 83 | [`apps/gateway/model_churn_candidates/README.md`](../../apps/gateway/model_churn_candidates/README.md) | **Model-bump candidate artifacts (token-churn gate, #1662)** | A PR that changes a selection slot (`default`, `fast`, `coding`, `vision`) of |
 
 ## docs (Root)
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 79 | [`docs/AGENT_LOOP_SPEC.md`](../../docs/AGENT_LOOP_SPEC.md) | **AGENT LOOP SPEC — Single Deterministic Task Envelope (task-envelope-v1)** | Before #63 the loop runner produced **4 disparate output formats** that external |
-| 80 | [`docs/AGENT_OPERATING_SYSTEM.md`](../../docs/AGENT_OPERATING_SYSTEM.md) | **Agent Operating System — Freedom × Safety × Self-Healing** | This document does not replace any SSOT — it maps and connects them: |
-| 81 | [`docs/AUTH_AUTHORIZATION_SSOT.md`](../../docs/AUTH_AUTHORIZATION_SSOT.md) | **SupremeAI Authentication & Authorization SSOT** | সব ক্ষেত্রে সিদ্ধান্ত **ডাটাবেস থেকেই** আসে — কোডে কোনো হার্ডকোড কী/তালিকা/role-লুকআপ নেই। |
-| 82 | [`docs/AUTONOMY_LOOP_CONTRACT.md`](../../docs/AUTONOMY_LOOP_CONTRACT.md) | **Autonomy Loop Integration Contract** | id: autonomy-loop-contract |
-| 83 | [`docs/CAPABILITY_REALITY_MATRIX.md`](../../docs/CAPABILITY_REALITY_MATRIX.md) | **Capability Reality Matrix** | This document exists because three surfaces describe capabilities differently: |
-| 84 | [`docs/CODEBASE_AUDIT_CHECKLIST.md`](../../docs/CODEBASE_AUDIT_CHECKLIST.md) | **SupremeAI — Static Codebase Checking Checklist** | ﻿> ARCHIVED — superseded by docs/INDEX.md #Living Backlog (audit B6, 2026-11-26). এই ফাইল আর 'current' নয় — সিদ্ধান্ত-ইতিহাস হিসেবে রাখা হয়েছে; লাইভ স্টেটা... |
-| 85 | [`docs/CONSUMERS.md`](../../docs/CONSUMERS.md) | **API Consumers** | This document tracks known consumers of the SupremeAI API surface. |
-| 86 | [`docs/DATABASE_AUDIT_CHECKLIST.md`](../../docs/DATABASE_AUDIT_CHECKLIST.md) | **SupremeAI — Database Audit Checklist** | ﻿> ARCHIVED — superseded by docs/INDEX.md #Living Backlog (audit B6, 2026-11-26). এই ফাইল আর 'current' নয় — সিদ্ধান্ত-ইতিহাস হিসেবে রাখা হয়েছে; লাইভ স্টেটা... |
-| 87 | [`docs/DEEP_AUDIT_2026-11-28.md`](../../docs/DEEP_AUDIT_2026-11-28.md) | **Deep System Audit — 2026-11-28** | app.py:551-554) — সব active import path-এ। |
-| 88 | [`docs/DEPENDENCY_CHAIN_2026-12-10.md`](../../docs/DEPENDENCY_CHAIN_2026-12-10.md) | **কোন কাজ আগে — নির্ভরতার ক্রম (২০২৬-১২-১০)** | প্রমাণ সরাসরি পেয়েছি: `PR Landing Decision` সব সবুজ PR-এ লাল হচ্ছিল, কারণ |
-| 89 | [`docs/DISASTER_RECOVERY_RUNBOOK.md`](../../docs/DISASTER_RECOVERY_RUNBOOK.md) | **Disaster Recovery & Supabase Point-in-Time Recovery (PITR) Runbook** | Supabase প্রোডাকশনে দুই ধরনের ব্যাকআপ মেকানিজম প্রদান করে: |
-| 90 | [`docs/ENVIRONMENT_SECRETS_RUNBOOK.md`](../../docs/ENVIRONMENT_SECRETS_RUNBOOK.md) | **SupremeAI Master Environment Variables & Secrets Runbook** | SupremeAI operates on a **Local-First, Cloud-Optional** and **Zero-Trust Federation** architecture: |
-| 91 | [`docs/INDEX.md`](../../docs/INDEX.md) | **SupremeAI Documentation Index & Archive SSOT** | This repository (`Supremeai-bd/supremeai`) maintains an ultra-light, active documentation footprint. Historical planning documents, legacy audits, satellite ... |
-| 92 | [`docs/LOOP_ALIGNMENT.md`](../../docs/LOOP_ALIGNMENT.md) | **📋 SupremeAI: Core Alignment Tracker** | System documentation and operational guidance file. |
-| 93 | [`docs/MAINTAINABILITY_AUDIT_2026-11-20.md`](../../docs/MAINTAINABILITY_AUDIT_2026-11-20.md) | **Maintainability Audit & Token-Efficiency Plan** | ﻿> ARCHIVED — superseded by docs/INDEX.md #Living Backlog (audit B6, 2026-11-26). এই ফাইল আর 'current' নয় — সিদ্ধান্ত-ইতিহাস হিসেবে রাখা হয়েছে; লাইভ স্টেটা... |
-| 94 | [`docs/MASTER_SIMPLIFICATION_PLAN.md`](../../docs/MASTER_SIMPLIFICATION_PLAN.md) | **SupremeAI Master Simplification & Quality Plan** | ﻿> ARCHIVED — superseded by docs/INDEX.md #Living Backlog (audit B6, 2026-11-26). এই ফাইল আর 'current' নয় — সিদ্ধান্ত-ইতিহাস হিসেবে রাখা হয়েছে; লাইভ স্টেটা... |
-| 95 | [`docs/MCP_TOWER_ROLE_INTEGRATION.md`](../../docs/MCP_TOWER_ROLE_INTEGRATION.md) | **MCP Tower integration contract for the four role skills** | This is an integration design, not a deployed change. At review time the SupremeAI MCP Tower exposed no skill-registration or MCP prompt-management tool in t... |
-| 96 | [`docs/MULTI_AGENT_PR_PIPELINE_ARCHITECTURE.md`](../../docs/MULTI_AGENT_PR_PIPELINE_ARCHITECTURE.md) | **মাল্টি-এজেন্ট অটোমেটেড PR পাইপলাইন আর্কিটেকচার ও অপারেশনাল গাইড (SupremeAI)** | যখন একাধিক AI এজেন্ট (`arena/*`, `agent/*`, `bridge/*`, `claude/*`) একই সময়ে `Supremeai-bd/supremeai` এবং `Supremeai-bd/supremeai-public` রিপোজিটরিতে সমান্তর... |
-| 97 | [`docs/PIPELINE_ARCHITECTURE_AND_EXECUTION_SSOT.md`](../../docs/PIPELINE_ARCHITECTURE_AND_EXECUTION_SSOT.md) | **SupremeAI Pipeline Architecture & Execution SSOT** | This document preserves the earlier architecture proposal. For the current PR, |
-| 98 | [`docs/PRODUCTION_READINESS_CHECKLIST.md`](../../docs/PRODUCTION_READINESS_CHECKLIST.md) | **SupremeAI — Production Readiness Checklist** | System documentation and operational guidance file. |
-| 99 | [`docs/PROJECT_SIMPLIFICATION_MASTER_PLAN.md`](../../docs/PROJECT_SIMPLIFICATION_MASTER_PLAN.md) | **SupremeAI — সরলীকরণের মাস্টার প্ল্যান** | ﻿> ARCHIVED — superseded by docs/INDEX.md #Living Backlog (audit B6, 2026-11-26). এই ফাইল আর 'current' নয় — সিদ্ধান্ত-ইতিহাস হিসেবে রাখা হয়েছে; লাইভ স্টেটা... |
-| 100 | [`docs/PR_TO_PRODUCTION_LIFECYCLE.md`](../../docs/PR_TO_PRODUCTION_LIFECYCLE.md) | **SupremeAI Universal CI/CD, Lowest-Runtime & Production Deployment Architecture (Single Door SSOT)** | Current release policy for this monorepo. PRs run on GitHub-hosted runners; |
-| 101 | [`docs/REPO_HEALTH_AUDIT_2026-12-09.md`](../../docs/REPO_HEALTH_AUDIT_2026-12-09.md) | **SupremeAI রিপো — "কী আছে কিন্তু ঠিকভাবে কাজ করে না / ভবিষ্যতে ভাঙবে"** | System documentation and operational guidance file. |
-| 102 | [`docs/SCOUT_RADAR_INDEX.md`](../../docs/SCOUT_RADAR_INDEX.md) | **Scout Radar Index — R-Number SSOT** | System documentation and operational guidance file. |
-| 103 | [`docs/SECURITY.md`](../../docs/SECURITY.md) | **SECURITY Policy — SupremeAI** | Every outbound URL — scraper fetches, browser automation navigation, recipe |
-| 104 | [`docs/STATEFUL_ACTIONS_PLAN_2026-11-28.md`](../../docs/STATEFUL_ACTIONS_PLAN_2026-11-28.md) | **Stateful Actions Plan — Tool-Calling, Disambiguation Gate & Universal Inbox (মাঠ-যাচাই, 2026-11-28)** | ReAct tool-calling loop ইতিমধ্যে চলে** — |
-| 105 | [`docs/SUPREMEAI_UNIFIED_CHAT_PIPELINE_SSOT.md`](../../docs/SUPREMEAI_UNIFIED_CHAT_PIPELINE_SSOT.md) | **SupremeAI — Unified Chat & Stealth Webhook Pipeline SSOT** | System documentation and operational guidance file. |
-| 106 | [`docs/SYSTEM_WIRING_ATLAS.md`](../../docs/SYSTEM_WIRING_ATLAS.md) | **SupremeAI Master System Wiring & Impact Atlas** | ├── supremeai-studio.pages.dev / Cloudflare Pages Edge (0 MB RAM) |
-| 107 | [`docs/ownership-table.md`](../../docs/ownership-table.md) | **Ownership table — writer-conflict invariants (#2077)** | only low-level I/O* — so two writers can never silently fight over the same state. |
+| 84 | [`docs/AGENT_LOOP_SPEC.md`](../../docs/AGENT_LOOP_SPEC.md) | **AGENT LOOP SPEC — Single Deterministic Task Envelope (task-envelope-v1)** | Before #63 the loop runner produced **4 disparate output formats** that external |
+| 85 | [`docs/AGENT_OPERATING_SYSTEM.md`](../../docs/AGENT_OPERATING_SYSTEM.md) | **Agent Operating System — Freedom × Safety × Self-Healing** | This document does not replace any SSOT — it maps and connects them: |
+| 86 | [`docs/AUTH_AUTHORIZATION_SSOT.md`](../../docs/AUTH_AUTHORIZATION_SSOT.md) | **SupremeAI Authentication & Authorization SSOT** | সব ক্ষেত্রে সিদ্ধান্ত **ডাটাবেস থেকেই** আসে — কোডে কোনো হার্ডকোড কী/তালিকা/role-লুকআপ নেই। |
+| 87 | [`docs/AUTONOMY_LOOP_CONTRACT.md`](../../docs/AUTONOMY_LOOP_CONTRACT.md) | **Autonomy Loop Integration Contract** | id: autonomy-loop-contract |
+| 88 | [`docs/CAPABILITY_REALITY_MATRIX.md`](../../docs/CAPABILITY_REALITY_MATRIX.md) | **Capability Reality Matrix** | This document exists because three surfaces describe capabilities differently: |
+| 89 | [`docs/CODEBASE_AUDIT_CHECKLIST.md`](../../docs/CODEBASE_AUDIT_CHECKLIST.md) | **SupremeAI — Static Codebase Checking Checklist** | ﻿> ARCHIVED — superseded by docs/INDEX.md #Living Backlog (audit B6, 2026-11-26). এই ফাইল আর 'current' নয় — সিদ্ধান্ত-ইতিহাস হিসেবে রাখা হয়েছে; লাইভ স্টেটা... |
+| 90 | [`docs/CONSUMERS.md`](../../docs/CONSUMERS.md) | **API Consumers** | This document tracks known consumers of the SupremeAI API surface. |
+| 91 | [`docs/DATABASE_AUDIT_CHECKLIST.md`](../../docs/DATABASE_AUDIT_CHECKLIST.md) | **SupremeAI — Database Audit Checklist** | ﻿> ARCHIVED — superseded by docs/INDEX.md #Living Backlog (audit B6, 2026-11-26). এই ফাইল আর 'current' নয় — সিদ্ধান্ত-ইতিহাস হিসেবে রাখা হয়েছে; লাইভ স্টেটা... |
+| 92 | [`docs/DEEP_AUDIT_2026-11-28.md`](../../docs/DEEP_AUDIT_2026-11-28.md) | **Deep System Audit — 2026-11-28** | app.py:551-554) — সব active import path-এ। |
+| 93 | [`docs/DEPENDENCY_CHAIN_2026-12-10.md`](../../docs/DEPENDENCY_CHAIN_2026-12-10.md) | **কোন কাজ আগে — নির্ভরতার ক্রম (২০২৬-১২-১০)** | প্রমাণ সরাসরি পেয়েছি: `PR Landing Decision` সব সবুজ PR-এ লাল হচ্ছিল, কারণ |
+| 94 | [`docs/DISASTER_RECOVERY_RUNBOOK.md`](../../docs/DISASTER_RECOVERY_RUNBOOK.md) | **Disaster Recovery & Supabase Point-in-Time Recovery (PITR) Runbook** | Supabase প্রোডাকশনে দুই ধরনের ব্যাকআপ মেকানিজম প্রদান করে: |
+| 95 | [`docs/ENVIRONMENT_SECRETS_RUNBOOK.md`](../../docs/ENVIRONMENT_SECRETS_RUNBOOK.md) | **SupremeAI Master Environment Variables & Secrets Runbook** | SupremeAI operates on a **Local-First, Cloud-Optional** and **Zero-Trust Federation** architecture: |
+| 96 | [`docs/EVAL_2026-10-28-pii-redaction-gap.md`](../../docs/EVAL_2026-10-28-pii-redaction-gap.md) | **PII Redaction Gap — Evaluation Dossier (R36 / #1784 lineage)** | value replaced with `[REDACTED]`. Control lane, always must hold. |
+| 97 | [`docs/HONESTY_FEATURE_PARITY.md`](../../docs/HONESTY_FEATURE_PARITY.md) | **Honesty-Feature Parity — Gateway vs Core** | The two live chat surfaces carry honesty-adjacent behavior in **different places**: |
+| 98 | [`docs/INDEX.md`](../../docs/INDEX.md) | **SupremeAI Documentation Index & Archive SSOT** | This repository (`Supremeai-bd/supremeai`) maintains an ultra-light, active documentation footprint. Historical planning documents, legacy audits, satellite ... |
+| 99 | [`docs/LOOP_ALIGNMENT.md`](../../docs/LOOP_ALIGNMENT.md) | **📋 SupremeAI: Core Alignment Tracker** | System documentation and operational guidance file. |
+| 100 | [`docs/MAINTAINABILITY_AUDIT_2026-11-20.md`](../../docs/MAINTAINABILITY_AUDIT_2026-11-20.md) | **Maintainability Audit & Token-Efficiency Plan** | ﻿> ARCHIVED — superseded by docs/INDEX.md #Living Backlog (audit B6, 2026-11-26). এই ফাইল আর 'current' নয় — সিদ্ধান্ত-ইতিহাস হিসেবে রাখা হয়েছে; লাইভ স্টেটা... |
+| 101 | [`docs/MASTER_SIMPLIFICATION_PLAN.md`](../../docs/MASTER_SIMPLIFICATION_PLAN.md) | **SupremeAI Master Simplification & Quality Plan** | ﻿> ARCHIVED — superseded by docs/INDEX.md #Living Backlog (audit B6, 2026-11-26). এই ফাইল আর 'current' নয় — সিদ্ধান্ত-ইতিহাস হিসেবে রাখা হয়েছে; লাইভ স্টেটা... |
+| 102 | [`docs/MCP_TOWER_ROLE_INTEGRATION.md`](../../docs/MCP_TOWER_ROLE_INTEGRATION.md) | **MCP Tower integration contract for the four role skills** | This is an integration design, not a deployed change. At review time the SupremeAI MCP Tower exposed no skill-registration or MCP prompt-management tool in t... |
+| 103 | [`docs/MULTI_AGENT_PR_PIPELINE_ARCHITECTURE.md`](../../docs/MULTI_AGENT_PR_PIPELINE_ARCHITECTURE.md) | **মাল্টি-এজেন্ট অটোমেটেড PR পাইপলাইন আর্কিটেকচার ও অপারেশনাল গাইড (SupremeAI)** | যখন একাধিক AI এজেন্ট (`arena/*`, `agent/*`, `bridge/*`, `claude/*`) একই সময়ে `Supremeai-bd/supremeai` এবং `Supremeai-bd/supremeai-public` রিপোজিটরিতে সমান্তর... |
+| 104 | [`docs/PIPELINE_ARCHITECTURE_AND_EXECUTION_SSOT.md`](../../docs/PIPELINE_ARCHITECTURE_AND_EXECUTION_SSOT.md) | **SupremeAI Pipeline Architecture & Execution SSOT** | This document preserves the earlier architecture proposal. For the current PR, |
+| 105 | [`docs/PRODUCTION_READINESS_CHECKLIST.md`](../../docs/PRODUCTION_READINESS_CHECKLIST.md) | **SupremeAI — Production Readiness Checklist** | System documentation and operational guidance file. |
+| 106 | [`docs/PROJECT_SIMPLIFICATION_MASTER_PLAN.md`](../../docs/PROJECT_SIMPLIFICATION_MASTER_PLAN.md) | **SupremeAI — সরলীকরণের মাস্টার প্ল্যান** | ﻿> ARCHIVED — superseded by docs/INDEX.md #Living Backlog (audit B6, 2026-11-26). এই ফাইল আর 'current' নয় — সিদ্ধান্ত-ইতিহাস হিসেবে রাখা হয়েছে; লাইভ স্টেটা... |
+| 107 | [`docs/PR_TO_PRODUCTION_LIFECYCLE.md`](../../docs/PR_TO_PRODUCTION_LIFECYCLE.md) | **SupremeAI Universal CI/CD, Lowest-Runtime & Production Deployment Architecture (Single Door SSOT)** | Current release policy for this monorepo. PRs run on GitHub-hosted runners; |
+| 108 | [`docs/REPO_HEALTH_AUDIT_2026-12-09.md`](../../docs/REPO_HEALTH_AUDIT_2026-12-09.md) | **SupremeAI রিপো — "কী আছে কিন্তু ঠিকভাবে কাজ করে না / ভবিষ্যতে ভাঙবে"** | System documentation and operational guidance file. |
+| 109 | [`docs/SCOUT_RADAR_INDEX.md`](../../docs/SCOUT_RADAR_INDEX.md) | **Scout Radar Index — R-Number SSOT** | System documentation and operational guidance file. |
+| 110 | [`docs/SECURITY.md`](../../docs/SECURITY.md) | **SECURITY Policy — SupremeAI** | Every outbound URL — scraper fetches, browser automation navigation, recipe |
+| 111 | [`docs/STATEFUL_ACTIONS_PLAN_2026-11-28.md`](../../docs/STATEFUL_ACTIONS_PLAN_2026-11-28.md) | **Stateful Actions Plan — Tool-Calling, Disambiguation Gate & Universal Inbox (মাঠ-যাচাই, 2026-11-28)** | ReAct tool-calling loop ইতিমধ্যে চলে** — |
+| 112 | [`docs/SUPREMEAI_UNIFIED_CHAT_PIPELINE_SSOT.md`](../../docs/SUPREMEAI_UNIFIED_CHAT_PIPELINE_SSOT.md) | **SupremeAI — Unified Chat & Stealth Webhook Pipeline SSOT** | System documentation and operational guidance file. |
+| 113 | [`docs/SYSTEM_WIRING_ATLAS.md`](../../docs/SYSTEM_WIRING_ATLAS.md) | **SupremeAI Master System Wiring & Impact Atlas** | ├── supremeai-studio.pages.dev / Cloudflare Pages Edge (0 MB RAM) |
+| 114 | [`docs/ownership-table.md`](../../docs/ownership-table.md) | **Ownership table — writer-conflict invariants (#2077)** | only low-level I/O* — so two writers can never silently fight over the same state. |
 
 ## docs/agents
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 108 | [`docs/agents/BRIDGE_WAF_SIGNATURES.md`](../../docs/agents/BRIDGE_WAF_SIGNATURES.md) | **Bridge WAF signatures — why some files can't be pushed by agents** | Cloudflare's managed WAF sits in front of the MCP Tower and inspects every request |
+| 115 | [`docs/agents/BRIDGE_WAF_SIGNATURES.md`](../../docs/agents/BRIDGE_WAF_SIGNATURES.md) | **Bridge WAF signatures — why some files can't be pushed by agents** | Cloudflare's managed WAF sits in front of the MCP Tower and inspects every request |
 
 ## docs/architecture
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 109 | [`docs/architecture/BROWSER_AUTOMATION_SUBSYSTEM.md`](../../docs/architecture/BROWSER_AUTOMATION_SUBSYSTEM.md) | **Browser Automation** | This document explains the SupremeAI Browser Automation service, focusing on headless browser architecture, session management, stealth capabilities, cookie ... |
-| 110 | [`docs/architecture/CACHE_MODULE_OWNERSHIP.md`](../../docs/architecture/CACHE_MODULE_OWNERSHIP.md) | **Cache Module Ownership & Reuse-Benefit Graph (#1487)** | 1. **IntelligentCache.stats** = একমাত্র জেনারেল-ফেসাড হিসাব (exact hit/miss/TTL-eviction, semantic hit-ও এখানে; `get_stats()`/`hit_rate` পাবলিক সারফেস)। |
-| 111 | [`docs/architecture/COMPONENT_ARCHITECTURE_AND_BOUNDARIES.md`](../../docs/architecture/COMPONENT_ARCHITECTURE_AND_BOUNDARIES.md) | **Component Architecture & Boundaries** | This document explains SupremeAI’s component architecture and service boundaries across the Core engine, API Gateway, Browser automation, and Client applicat... |
-| 112 | [`docs/architecture/CORE_DOMAIN_RELOCATION_BATCH.md`](../../docs/architecture/CORE_DOMAIN_RELOCATION_BATCH.md) | **Core domain relocation batch (#2297)** | This branch groups three existing implementations into their relevant domains: |
-| 113 | [`docs/architecture/DYNAMIC_SYSTEM_BLUEPRINT_V2.md`](../../docs/architecture/DYNAMIC_SYSTEM_BLUEPRINT_V2.md) | **SupremeAI — Dynamic System Blueprint v2** | v1-এ ৮৫টা নতুন টেবিলের প্রস্তাব ছিল। v2 সেটাকে নামিয়ে এনেছে: |
-| 114 | [`docs/architecture/FAILURE_FINGERPRINT_RELOCATION.md`](../../docs/architecture/FAILURE_FINGERPRINT_RELOCATION.md) | **Failure fingerprint error-domain relocation (#2297)** | The implementation of `core.failure_fingerprint` now lives at `core.errors.fingerprint`; the historic module remains as a compatibility re-export of `make_fi... |
-| 115 | [`docs/architecture/FREE_TIER_SAFEGUARD_AND_PARITY_SPEC.md`](../../docs/architecture/FREE_TIER_SAFEGUARD_AND_PARITY_SPEC.md) | **SupremeAI Free-Tier Safeguards & Real-Data Parity Architecture Specification** | SupremeAI-এর অপারেশনাল দর্শনের একটি প্রধান ভিত্তি হলো **Zero-Cost Sustainability** (সম্পূর্ণ বিনামূল্যে সর্বোচ্চ মানের সার্ভিস নিশ্চিত করা)। আমাদের ইকোসিস্টে... |
-| 116 | [`docs/architecture/HEALTH_OWNERSHIP_1087.md`](../../docs/architecture/HEALTH_OWNERSHIP_1087.md) | **HEALTH Cluster Ownership & Bounded Convergence Order (#1087)** | 1. **`is_ready()` unconditional True** — degraded-এও True (`health_monitor.py:139-144`; বিদ্যমান `test_is_ready_degraded`-ও পিন করে)। K8s readiness-অর্থ বদলা... |
-| 117 | [`docs/architecture/MCP_BRIDGE_SYSTEM.md`](../../docs/architecture/MCP_BRIDGE_SYSTEM.md) | **Bridge System** | This document explains the MCP bridge system that enables external agent communication with SupremeAI’s internal orchestration and work queue. It covers: |
-| 118 | [`docs/architecture/MEMORY_OWNERSHIP_1093.md`](../../docs/architecture/MEMORY_OWNERSHIP_1093.md) | **MEMORY Cluster Ownership & Write-Path Map (#1093)** | System documentation and operational guidance file. |
-| 119 | [`docs/architecture/MODULE_MAP.md`](../../docs/architecture/MODULE_MAP.md) | **MODULE MAP — কোডবেসের বিন্যাস, এক-নজরে** | <!-- GENERATED by scripts/ci/module_layout_guard.py --update — হাতে এডিট করবেন না --> |
-| 120 | [`docs/architecture/MONOREPO_TRANSITION_2297.md`](../../docs/architecture/MONOREPO_TRANSITION_2297.md) | **Monorepo transition inventory — issue #2297, phase 1** | Status: **proposed, not an approved folder move**. Snapshot inspected on 2026-12-14: |
-| 121 | [`docs/architecture/PUBLIC_SNAPSHOT_CONFLICT_REVIEW.md`](../../docs/architecture/PUBLIC_SNAPSHOT_CONFLICT_REVIEW.md) | **Public snapshot: pinned conflict triage (#2296)** | Status: **HELD / candidate review**, not owner or security approval. Core `3cdfa444ee0b95af378a085a5149c26fb180b11f`; Public `adc023083eef9995ef53f21179fac28... |
-| 122 | [`docs/architecture/PUBLIC_SNAPSHOT_INVENTORY.md`](../../docs/architecture/PUBLIC_SNAPSHOT_INVENTORY.md) | **Read-only Public snapshot inventory (#2296)** | Core and Public at explicitly supplied revisions. It does not use uncommitted files, |
-| 123 | [`docs/architecture/REST_API_ENDPOINTS_CATALOG.md`](../../docs/architecture/REST_API_ENDPOINTS_CATALOG.md) | **REST API Endpoints** | This document provides comprehensive REST API documentation for the gateway endpoints exposed by the SupremeAI system. It covers authentication, rate limitin... |
-| 124 | [`docs/architecture/TINY_BRAIN_PROBLEM_SOLVING_CONTROLLER.md`](../../docs/architecture/TINY_BRAIN_PROBLEM_SOLVING_CONTROLLER.md) | **SupremeAI Tiny Brain: Problem-Solving Controller** | Center the system on this question: |
-| 125 | [`docs/architecture/UNIVERSAL_PIPELINE_AND_GUARDS_CATALOG.md`](../../docs/architecture/UNIVERSAL_PIPELINE_AND_GUARDS_CATALOG.md) | **SupremeAI Universal CI/CD Pipeline & Guard Architecture (SSOT)** | To prevent GitHub Action runner timeouts and eliminate Render build-minute exhaustion (avoiding the 450+ minute threshold), all CI/CD checks are partitioned ... |
+| 116 | [`docs/architecture/BROWSER_AUTOMATION_SUBSYSTEM.md`](../../docs/architecture/BROWSER_AUTOMATION_SUBSYSTEM.md) | **Browser Automation** | This document explains the SupremeAI Browser Automation service, focusing on headless browser architecture, session management, stealth capabilities, cookie ... |
+| 117 | [`docs/architecture/CACHE_MODULE_OWNERSHIP.md`](../../docs/architecture/CACHE_MODULE_OWNERSHIP.md) | **Cache Module Ownership & Reuse-Benefit Graph (#1487)** | 1. **IntelligentCache.stats** = একমাত্র জেনারেল-ফেসাড হিসাব (exact hit/miss/TTL-eviction, semantic hit-ও এখানে; `get_stats()`/`hit_rate` পাবলিক সারফেস)। |
+| 118 | [`docs/architecture/COMPONENT_ARCHITECTURE_AND_BOUNDARIES.md`](../../docs/architecture/COMPONENT_ARCHITECTURE_AND_BOUNDARIES.md) | **Component Architecture & Boundaries** | This document explains SupremeAI’s component architecture and service boundaries across the Core engine, API Gateway, Browser automation, and Client applicat... |
+| 119 | [`docs/architecture/CORE_DOMAIN_RELOCATION_BATCH.md`](../../docs/architecture/CORE_DOMAIN_RELOCATION_BATCH.md) | **Core domain relocation batch (#2297)** | This branch groups three existing implementations into their relevant domains: |
+| 120 | [`docs/architecture/DYNAMIC_SYSTEM_BLUEPRINT_V2.md`](../../docs/architecture/DYNAMIC_SYSTEM_BLUEPRINT_V2.md) | **SupremeAI — Dynamic System Blueprint v2** | v1-এ ৮৫টা নতুন টেবিলের প্রস্তাব ছিল। v2 সেটাকে নামিয়ে এনেছে: |
+| 121 | [`docs/architecture/FAILURE_FINGERPRINT_RELOCATION.md`](../../docs/architecture/FAILURE_FINGERPRINT_RELOCATION.md) | **Failure fingerprint error-domain relocation (#2297)** | The implementation of `core.failure_fingerprint` now lives at `core.errors.fingerprint`; the historic module remains as a compatibility re-export of `make_fi... |
+| 122 | [`docs/architecture/FREE_TIER_SAFEGUARD_AND_PARITY_SPEC.md`](../../docs/architecture/FREE_TIER_SAFEGUARD_AND_PARITY_SPEC.md) | **SupremeAI Free-Tier Safeguards & Real-Data Parity Architecture Specification** | SupremeAI-এর অপারেশনাল দর্শনের একটি প্রধান ভিত্তি হলো **Zero-Cost Sustainability** (সম্পূর্ণ বিনামূল্যে সর্বোচ্চ মানের সার্ভিস নিশ্চিত করা)। আমাদের ইকোসিস্টে... |
+| 123 | [`docs/architecture/HEALTH_OWNERSHIP_1087.md`](../../docs/architecture/HEALTH_OWNERSHIP_1087.md) | **HEALTH Cluster Ownership & Bounded Convergence Order (#1087)** | 1. **`is_ready()` unconditional True** — degraded-এও True (`health_monitor.py:139-144`; বিদ্যমান `test_is_ready_degraded`-ও পিন করে)। K8s readiness-অর্থ বদলা... |
+| 124 | [`docs/architecture/MCP_BRIDGE_SYSTEM.md`](../../docs/architecture/MCP_BRIDGE_SYSTEM.md) | **Bridge System** | This document explains the MCP bridge system that enables external agent communication with SupremeAI’s internal orchestration and work queue. It covers: |
+| 125 | [`docs/architecture/MEMORY_OWNERSHIP_1093.md`](../../docs/architecture/MEMORY_OWNERSHIP_1093.md) | **MEMORY Cluster Ownership & Write-Path Map (#1093)** | System documentation and operational guidance file. |
+| 126 | [`docs/architecture/MODULE_MAP.md`](../../docs/architecture/MODULE_MAP.md) | **MODULE MAP — কোডবেসের বিন্যাস, এক-নজরে** | <!-- GENERATED by ops/ci/module_layout_guard.py --update — হাতে এডিট করবেন না --> |
+| 127 | [`docs/architecture/MONOREPO_TRANSITION_2297.md`](../../docs/architecture/MONOREPO_TRANSITION_2297.md) | **Monorepo transition inventory — issue #2297, phase 1** | Status: **proposed, not an approved folder move**. Snapshot inspected on 2026-12-14: |
+| 128 | [`docs/architecture/PUBLIC_SNAPSHOT_CONFLICT_REVIEW.md`](../../docs/architecture/PUBLIC_SNAPSHOT_CONFLICT_REVIEW.md) | **Public snapshot: pinned conflict triage (#2296)** | Status: **HELD / candidate review**, not owner or security approval. Core `3cdfa444ee0b95af378a085a5149c26fb180b11f`; Public `adc023083eef9995ef53f21179fac28... |
+| 129 | [`docs/architecture/PUBLIC_SNAPSHOT_INVENTORY.md`](../../docs/architecture/PUBLIC_SNAPSHOT_INVENTORY.md) | **Read-only Public snapshot inventory (#2296)** | Core and Public at explicitly supplied revisions. It does not use uncommitted files, |
+| 130 | [`docs/architecture/REST_API_ENDPOINTS_CATALOG.md`](../../docs/architecture/REST_API_ENDPOINTS_CATALOG.md) | **REST API Endpoints** | This document provides comprehensive REST API documentation for the gateway endpoints exposed by the SupremeAI system. It covers authentication, rate limitin... |
+| 131 | [`docs/architecture/TINY_BRAIN_PROBLEM_SOLVING_CONTROLLER.md`](../../docs/architecture/TINY_BRAIN_PROBLEM_SOLVING_CONTROLLER.md) | **SupremeAI Tiny Brain: Problem-Solving Controller** | Center the system on this question: |
+| 132 | [`docs/architecture/UNIVERSAL_PIPELINE_AND_GUARDS_CATALOG.md`](../../docs/architecture/UNIVERSAL_PIPELINE_AND_GUARDS_CATALOG.md) | **SupremeAI Universal CI/CD Pipeline & Guard Architecture (SSOT)** | To prevent GitHub Action runner timeouts and eliminate Render build-minute exhaustion (avoiding the 450+ minute threshold), all CI/CD checks are partitioned ... |
 
 ## docs/audit
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 126 | [`docs/audit/2026-12-16-whole-project-reality-security-audit.md`](../../docs/audit/2026-12-16-whole-project-reality-security-audit.md) | **SupremeAI — সম্পূর্ণ Reality, Security ও Durability Audit** | রিপোর configuration-এ Studio API-র দুইটি পথ আছে: |
-| 127 | [`docs/audit/B2_2074_SHIM_RETIREMENT.md`](../../docs/audit/B2_2074_SHIM_RETIREMENT.md) | **B2 (#2074) — shim retirement, Phase 2: decision record** | The first pass reported "26 shims, 14 with zero importers" — and would have deleted |
-| 128 | [`docs/audit/D2_2079_FRONTEND_COMPAT_SPLIT.md`](../../docs/audit/D2_2079_FRONTEND_COMPAT_SPLIT.md) | **2079 — D2 split of `gateway/service/frontend_compat.py`, decision record** | endpoint identity) must be identical — *not* a hardcoded 99 — and the existing guard tests must be |
-| 129 | [`docs/audit/MCP_TOWER_NAME_AUTH_TRAPS_2026-12-11.md`](../../docs/audit/MCP_TOWER_NAME_AUTH_TRAPS_2026-12-11.md) | **MCP Tower name-only auth — hidden-trap audit (2026-12-11)** | Target: `https://supremeai-mcp-tower-live.onrender.com` + client name (`/mcp?client=<name>`, |
-| 130 | [`docs/audit/REORG_2297_R1_RECONCILIATION_2026-12-15.md`](../../docs/audit/REORG_2297_R1_RECONCILIATION_2026-12-15.md) | **Folder Organization (#2297) — Phase R1 Reconciliation & Ownership Audit (2026-12-15)** | Status: **proposal only — কোনো ownership, folder move বা surface approval নয়**। |
+| 133 | [`docs/audit/2026-12-16-whole-project-reality-security-audit.md`](../../docs/audit/2026-12-16-whole-project-reality-security-audit.md) | **SupremeAI — সম্পূর্ণ Reality, Security ও Durability Audit** | রিপোর configuration-এ Studio API-র দুইটি পথ আছে: |
+| 134 | [`docs/audit/B2_2074_SHIM_RETIREMENT.md`](../../docs/audit/B2_2074_SHIM_RETIREMENT.md) | **B2 (#2074) — shim retirement, Phase 2: decision record** | The first pass reported "26 shims, 14 with zero importers" — and would have deleted |
+| 135 | [`docs/audit/D2_2079_FRONTEND_COMPAT_SPLIT.md`](../../docs/audit/D2_2079_FRONTEND_COMPAT_SPLIT.md) | **2079 — D2 split of `gateway/service/frontend_compat.py`, decision record** | endpoint identity) must be identical — *not* a hardcoded 99 — and the existing guard tests must be |
+| 136 | [`docs/audit/MCP_TOWER_NAME_AUTH_TRAPS_2026-12-11.md`](../../docs/audit/MCP_TOWER_NAME_AUTH_TRAPS_2026-12-11.md) | **MCP Tower name-only auth — hidden-trap audit (2026-12-11)** | Target: `https://supremeai-mcp-tower-live.onrender.com` + client name (`/mcp?client=<name>`, |
+| 137 | [`docs/audit/REORG_2297_R1_RECONCILIATION_2026-12-15.md`](../../docs/audit/REORG_2297_R1_RECONCILIATION_2026-12-15.md) | **Folder Organization (#2297) — Phase R1 Reconciliation & Ownership Audit (2026-12-15)** | Status: **proposal only — কোনো ownership, folder move বা surface approval নয়**। |
 
 ## docs/engineering
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 131 | [`docs/engineering/api-key-revocation-review.md`](../../docs/engineering/api-key-revocation-review.md) | **API-key revocation: স্থানীয় নিরাপত্তা সংশোধন ও rollout সীমা** | Core API-key middleware আগে Redis-এ পাওয়া সক্রিয় key row-কে সর্বোচ্চ পাঁচ মিনিট authentication-এর ভিত্তি হিসেবে ব্যবহার করত। Revoke/delete/rotate-এর পরে cach... |
-| 132 | [`docs/engineering/ci-warning-summaries.md`](../../docs/engineering/ci-warning-summaries.md) | **CI annotation summaries** | read permissions and code from the default branch. It reports warning/failure |
-| 133 | [`docs/engineering/dast-mcp-maintenance.md`](../../docs/engineering/dast-mcp-maintenance.md) | **DAST স্থগিত ও MCP Tower failure handling** | System documentation and operational guidance file. |
-| 134 | [`docs/engineering/landing-risk-decisions.md`](../../docs/engineering/landing-risk-decisions.md) | **Landing decisions and their limits** | The trusted-base `tiny_brain_pr_guard.py` is the existing landing authority; this |
-| 135 | [`docs/engineering/legacy-knowledge-safety.md`](../../docs/engineering/legacy-knowledge-safety.md) | **Legacy shared-knowledge পথের fail-closed পরিবর্তন** | সম্পর্কিত পরিকল্পনা: zero-cost-learning-plan.md। |
-| 136 | [`docs/engineering/nightly-hitl-review.md`](../../docs/engineering/nightly-hitl-review.md) | **Nightly Actions ও HITL fail-closed পর্যালোচনা** | Gateway `frontend_compat`-এর `/api/admin/control-plane/hitl/{hid}/resolve` এখন JSON object-এ explicit `approved`/`rejected` ছাড়া কিছু গ্রহণ করে না। অজানা, পু... |
-| 137 | [`docs/engineering/production-zap-passive.md`](../../docs/engineering/production-zap-passive.md) | **Production ZAP: সীমিত passive পরীক্ষা** | ব্যবহারকারীর অনুমোদনে `run_dast` manual dispatch-এর একটি **branch-only** পরীক্ষামূলক job `PRODUCTION_URL`-এর একক HTTPS origin-এর `/`-এ দুটি unauthenticated G... |
-| 138 | [`docs/engineering/source-discovery.md`](../../docs/engineering/source-discovery.md) | **Consent-based source discovery (preview, default off)** | This is a **source discovery**, not an autonomous research or verified-answer feature. |
-| 139 | [`docs/engineering/sse-safety-review.md`](../../docs/engineering/sse-safety-review.md) | **Core SSE: ব্যর্থতা ও memory boundary** | এই branch-এর পরিবর্তন deploy বা security approval নয়। প্রাথমিক `GET/POST /api/v1/stream/chat`-এ `core/api/routes/stream_chat_sse.py` ব্যবহৃত হয়। একই ফাইল leg... |
-| 140 | [`docs/engineering/zero-cost-learning-plan.md`](../../docs/engineering/zero-cost-learning-plan.md) | **SupremeAI: নিরাপদ শেখা, মানুষ বোঝা ও শূন্য-অতিরিক্ত-খরচ পরিকল্পনা** | প্রাধান্য: (১) ব্যক্তিগত তথ্য ও নিরাপত্তা, (২) সত্যতা ও পরিমাপযোগ্য quality, (৩) ছোট ও নিয়ন্ত্রিত latency, (৪) **অতিরিক্ত নগদ খরচের লক্ষ্য $0**। খরচ অস্পষ্ট ... |
+| 138 | [`docs/engineering/api-key-revocation-review.md`](../../docs/engineering/api-key-revocation-review.md) | **API-key revocation: স্থানীয় নিরাপত্তা সংশোধন ও rollout সীমা** | Core API-key middleware আগে Redis-এ পাওয়া সক্রিয় key row-কে সর্বোচ্চ পাঁচ মিনিট authentication-এর ভিত্তি হিসেবে ব্যবহার করত। Revoke/delete/rotate-এর পরে cach... |
+| 139 | [`docs/engineering/ci-warning-summaries.md`](../../docs/engineering/ci-warning-summaries.md) | **CI annotation summaries** | read permissions and code from the default branch. It reports warning/failure |
+| 140 | [`docs/engineering/dast-mcp-maintenance.md`](../../docs/engineering/dast-mcp-maintenance.md) | **DAST স্থগিত ও MCP Tower failure handling** | System documentation and operational guidance file. |
+| 141 | [`docs/engineering/landing-risk-decisions.md`](../../docs/engineering/landing-risk-decisions.md) | **Landing decisions and their limits** | The trusted-base `tiny_brain_pr_guard.py` is the existing landing authority; this |
+| 142 | [`docs/engineering/legacy-knowledge-safety.md`](../../docs/engineering/legacy-knowledge-safety.md) | **Legacy shared-knowledge পথের fail-closed পরিবর্তন** | সম্পর্কিত পরিকল্পনা: zero-cost-learning-plan.md। |
+| 143 | [`docs/engineering/nightly-hitl-review.md`](../../docs/engineering/nightly-hitl-review.md) | **Nightly Actions ও HITL fail-closed পর্যালোচনা** | Gateway `frontend_compat`-এর `/api/admin/control-plane/hitl/{hid}/resolve` এখন JSON object-এ explicit `approved`/`rejected` ছাড়া কিছু গ্রহণ করে না। অজানা, পু... |
+| 144 | [`docs/engineering/production-zap-passive.md`](../../docs/engineering/production-zap-passive.md) | **Production ZAP: সীমিত passive পরীক্ষা** | ব্যবহারকারীর অনুমোদনে `run_dast` manual dispatch-এর একটি **branch-only** পরীক্ষামূলক job `PRODUCTION_URL`-এর একক HTTPS origin-এর `/`-এ দুটি unauthenticated G... |
+| 145 | [`docs/engineering/source-discovery.md`](../../docs/engineering/source-discovery.md) | **Consent-based source discovery (preview, default off)** | This is a **source discovery**, not an autonomous research or verified-answer feature. |
+| 146 | [`docs/engineering/sse-safety-review.md`](../../docs/engineering/sse-safety-review.md) | **Core SSE: ব্যর্থতা ও memory boundary** | এই branch-এর পরিবর্তন deploy বা security approval নয়। প্রাথমিক `GET/POST /api/v1/stream/chat`-এ `core/api/routes/stream_chat_sse.py` ব্যবহৃত হয়। একই ফাইল leg... |
+| 147 | [`docs/engineering/zero-cost-learning-plan.md`](../../docs/engineering/zero-cost-learning-plan.md) | **SupremeAI: নিরাপদ শেখা, মানুষ বোঝা ও শূন্য-অতিরিক্ত-খরচ পরিকল্পনা** | প্রাধান্য: (১) ব্যক্তিগত তথ্য ও নিরাপত্তা, (২) সত্যতা ও পরিমাপযোগ্য quality, (৩) ছোট ও নিয়ন্ত্রিত latency, (৪) **অতিরিক্ত নগদ খরচের লক্ষ্য $0**। খরচ অস্পষ্ট ... |
 
 ## docs/features
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 141 | [`docs/features/README.md`](../../docs/features/README.md) | **Feature navigation — current paths** | This catalog is an initial navigation aid for #2297, not a complete deployment or |
+| 148 | [`docs/features/README.md`](../../docs/features/README.md) | **Feature navigation — current paths** | This catalog is an initial navigation aid for #2297, not a complete deployment or |
 
 ## docs/generated
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 142 | [`docs/generated/LABEL_POLICY.md`](../../docs/generated/LABEL_POLICY.md) | **লেবেল নীতি (generated) — সম্পাদনা করবেন না** | কোন সাবসিস্টেম। (বিকল্প axis — একাধিক বৈধ) |
+| 149 | [`docs/generated/LABEL_POLICY.md`](../../docs/generated/LABEL_POLICY.md) | **লেবেল নীতি (generated) — সম্পাদনা করবেন না** | কোন সাবসিস্টেম। (বিকল্প axis — একাধিক বৈধ) |
 
 ## docs/master_docs
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 143 | [`docs/master_docs/DOCUMENTATION_MASTER_INDEX.md`](../../docs/master_docs/DOCUMENTATION_MASTER_INDEX.md) | **SupremeAI — Master Documentation Inventory & Index** | This document provides a comprehensive, centralized index of all documentation, specification, and operational markdown (`.md`) files in the SupremeAI reposi... |
+| 150 | [`docs/master_docs/DOCUMENTATION_MASTER_INDEX.md`](../../docs/master_docs/DOCUMENTATION_MASTER_INDEX.md) | **SupremeAI — Master Documentation Inventory & Index** | This document provides a comprehensive, centralized index of all documentation, specification, and operational markdown (`.md`) files in the SupremeAI reposi... |
 
 ## docs/operations
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 144 | [`docs/operations/2026-11-19-provider-core-hardening.md`](../../docs/operations/2026-11-19-provider-core-hardening.md) | **Provider Core Hardening — 2026-11-19** | (`.github/workflows/unified-pipeline.yml`), and the guards that keep both |
-| 145 | [`docs/operations/RENDER_BANDWIDTH_ANALYSIS.md`](../../docs/operations/RENDER_BANDWIDTH_ANALYSIS.md) | **Render Free Tier Quota & Bandwidth Exhaustion Analysis** | On November 18, 2026, the `supremeai-mcp-tower` service hosted on Render entered a suspended state, returning `HTTP 503: Service Unavailable` to incoming req... |
-| 146 | [`docs/operations/manual-rollout-checklist.md`](../../docs/operations/manual-rollout-checklist.md) | **Automated verification and owner-only setup** | Baseline: `53b8612` (`main`). A local test or a green merge check is not proof of a live rollout. The jobs below emit evidence when the audited revision actu... |
-| 147 | [`docs/operations/root-release-gate.md`](../../docs/operations/root-release-gate.md) | **Root release gate** | The root release gate is open only when all of the following are true: |
-| 148 | [`docs/operations/zero-cost-capacity.md`](../../docs/operations/zero-cost-capacity.md) | **শূন্য-খরচ সক্ষমতা: এক অ্যাকাউন্ট থেকে কতটা, আর কোথায় থামতে হয়** | "একটি Google অ্যাকাউন্ট = ১টি API key, কিন্তু web session দিয়ে আরও ~২.৫ key-এর সমান" — হিসাবটা গঠনগতভাবে ঠিক, কারণ কোটা **surface** ধরে গোনা হয়: |
+| 151 | [`docs/operations/2026-11-19-provider-core-hardening.md`](../../docs/operations/2026-11-19-provider-core-hardening.md) | **Provider Core Hardening — 2026-11-19** | (`.github/workflows/unified-pipeline.yml`), and the guards that keep both |
+| 152 | [`docs/operations/RENDER_BANDWIDTH_ANALYSIS.md`](../../docs/operations/RENDER_BANDWIDTH_ANALYSIS.md) | **Render Free Tier Quota & Bandwidth Exhaustion Analysis** | On November 18, 2026, the `supremeai-mcp-tower` service hosted on Render entered a suspended state, returning `HTTP 503: Service Unavailable` to incoming req... |
+| 153 | [`docs/operations/manual-rollout-checklist.md`](../../docs/operations/manual-rollout-checklist.md) | **Automated verification and owner-only setup** | Baseline: `53b8612` (`main`). A local test or a green merge check is not proof of a live rollout. The jobs below emit evidence when the audited revision actu... |
+| 154 | [`docs/operations/root-release-gate.md`](../../docs/operations/root-release-gate.md) | **Root release gate** | The root release gate is open only when all of the following are true: |
+| 155 | [`docs/operations/zero-cost-capacity.md`](../../docs/operations/zero-cost-capacity.md) | **শূন্য-খরচ সক্ষমতা: এক অ্যাকাউন্ট থেকে কতটা, আর কোথায় থামতে হয়** | "একটি Google অ্যাকাউন্ট = ১টি API key, কিন্তু web session দিয়ে আরও ~২.৫ key-এর সমান" — হিসাবটা গঠনগতভাবে ঠিক, কারণ কোটা **surface** ধরে গোনা হয়: |
 
 ## docs/reviews
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 149 | [`docs/reviews/2026-11-19-provider-readiness-review.md`](../../docs/reviews/2026-11-19-provider-readiness-review.md) | **SupremeAI Provider Stack — Production Readiness Review** | The project has an unusually strong *operational shell* (work-order pipeline, contract guards, deployment attestation) wrapped around a **provider core that ... |
-| 150 | [`docs/reviews/2026-12-03-issue-1029-sync-endpoints-verification.md`](../../docs/reviews/2026-12-03-issue-1029-sync-endpoints-verification.md) | **Verification Receipt — Issue #1029 (P0) — /api/v1/sync/stream ও /api/v1/sync/state লাইভ-ভেরিফায়েড** | ইস্যুর প্রতিকার **ক** (এই রেপোতে `/api/v1/sync/stream` (SSE) + `/api/v1/sync/state` (POST) বাস্তবায়ন) |
-| 151 | [`docs/reviews/2026-12-03-issue-1189-correction-receipt.md`](../../docs/reviews/2026-12-03-issue-1189-correction-receipt.md) | **Correction Receipt — Issue #1189 (P1) — #1057/#1058 সংশোধন ও ইস্যু-লাইফসাইকেল ফাঁক বন্ধ** | এই রিসিট সেই লুপটি ভাঙার প্রথম লাইভ-প্রদর্শন: **`github_comment_issue` দিয়ে পুরোনো ইস্যুতে সংশোধন পোস্ট করা গেল** — নতুন ইস্যু-ভাঙন ছাড়াই। |
-| 152 | [`docs/reviews/2026-12-07-maintainability-plan-verified.md`](../../docs/reviews/2026-12-07-maintainability-plan-verified.md) | **Maintainability Plan — verified review & execution order (2026-12-07)** | দুটি রিপোর্টের **দিক সঠিক, কিছু তথ্য বাসি বা ভুল**। মাপার পর চিত্রটা বদলে যায়: |
-| 153 | [`docs/reviews/2026-12-07-unreachable-modules-audit.md`](../../docs/reviews/2026-12-07-unreachable-modules-audit.md) | **Unreachable মডিউল অডিট: প্রতিটা ফাইলের রায় (২০২৬-১২-০৭)** | ফলে `__init__` থেকে re-export হওয়া ৯টা লাইভ মডিউল ভুলভাবে "unreachable" দেখাত: `browser.runtime.{config, content_pruner, cookie_bridge, infinite_scanner, se... |
+| 156 | [`docs/reviews/2026-11-19-provider-readiness-review.md`](../../docs/reviews/2026-11-19-provider-readiness-review.md) | **SupremeAI Provider Stack — Production Readiness Review** | The project has an unusually strong *operational shell* (work-order pipeline, contract guards, deployment attestation) wrapped around a **provider core that ... |
+| 157 | [`docs/reviews/2026-12-03-issue-1029-sync-endpoints-verification.md`](../../docs/reviews/2026-12-03-issue-1029-sync-endpoints-verification.md) | **Verification Receipt — Issue #1029 (P0) — /api/v1/sync/stream ও /api/v1/sync/state লাইভ-ভেরিফায়েড** | ইস্যুর প্রতিকার **ক** (এই রেপোতে `/api/v1/sync/stream` (SSE) + `/api/v1/sync/state` (POST) বাস্তবায়ন) |
+| 158 | [`docs/reviews/2026-12-03-issue-1189-correction-receipt.md`](../../docs/reviews/2026-12-03-issue-1189-correction-receipt.md) | **Correction Receipt — Issue #1189 (P1) — #1057/#1058 সংশোধন ও ইস্যু-লাইফসাইকেল ফাঁক বন্ধ** | এই রিসিট সেই লুপটি ভাঙার প্রথম লাইভ-প্রদর্শন: **`github_comment_issue` দিয়ে পুরোনো ইস্যুতে সংশোধন পোস্ট করা গেল** — নতুন ইস্যু-ভাঙন ছাড়াই। |
+| 159 | [`docs/reviews/2026-12-07-maintainability-plan-verified.md`](../../docs/reviews/2026-12-07-maintainability-plan-verified.md) | **Maintainability Plan — verified review & execution order (2026-12-07)** | দুটি রিপোর্টের **দিক সঠিক, কিছু তথ্য বাসি বা ভুল**। মাপার পর চিত্রটা বদলে যায়: |
+| 160 | [`docs/reviews/2026-12-07-unreachable-modules-audit.md`](../../docs/reviews/2026-12-07-unreachable-modules-audit.md) | **Unreachable মডিউল অডিট: প্রতিটা ফাইলের রায় (২০২৬-১২-০৭)** | ফলে `__init__` থেকে re-export হওয়া ৯টা লাইভ মডিউল ভুলভাবে "unreachable" দেখাত: `browser.runtime.{config, content_pruner, cookie_bridge, infinite_scanner, se... |
+| 161 | [`docs/reviews/2026-12-20-phase2-core-regroup-plan.md`](../../docs/reviews/2026-12-20-phase2-core-regroup-plan.md) | **Phase 2.1 Plan — `core/` flat sprawl → domain packages** | So the existing tooling was **built for exactly this refactor**. The guard fails closed on *growth*, not on *shrink* — Phase 2.1 moves files out, which the r... |
 
 ## docs/runbooks
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 154 | [`docs/runbooks/pr-branch-freshness.md`](../../docs/runbooks/pr-branch-freshness.md) | **PR branch freshness: warning-only pilot** | Both supported pre-push hook implementations run a warning-only comparison of the exact branch SHA in Git's pre-push input against a configured base branch. ... |
-| 155 | [`docs/runbooks/rollback.md`](../../docs/runbooks/rollback.md) | **Rollback Runbook (Render application rollback)** | (`gateway/Dockerfile`), `supremeai-browser` (`browser/Dockerfile`), and |
-| 156 | [`docs/runbooks/tenant_dogfood_runbook.md`](../../docs/runbooks/tenant_dogfood_runbook.md) | **Tenant Dogfood Runbook (#1343)** | tested invariant before the first real customer touches it. |
-| 157 | [`docs/runbooks/web_surfaces.md`](../../docs/runbooks/web_surfaces.md) | **Web Surfaces Operations Runbook (H4)** | Web-engine surfaces (`duck`, `gemini-web`) are **fallback-only** lanes routed through the browser relay (`browser/server.py`) and governed by `config/web_sur... |
+| 162 | [`docs/runbooks/pr-branch-freshness.md`](../../docs/runbooks/pr-branch-freshness.md) | **PR branch freshness: warning-only pilot** | Both supported pre-push hook implementations run a warning-only comparison of the exact branch SHA in Git's pre-push input against a configured base branch. ... |
+| 163 | [`docs/runbooks/rollback.md`](../../docs/runbooks/rollback.md) | **Rollback Runbook (Render application rollback)** | (`gateway/Dockerfile`), `supremeai-browser` (`browser/Dockerfile`), and |
+| 164 | [`docs/runbooks/tenant_dogfood_runbook.md`](../../docs/runbooks/tenant_dogfood_runbook.md) | **Tenant Dogfood Runbook (#1343)** | tested invariant before the first real customer touches it. |
+| 165 | [`docs/runbooks/web_surfaces.md`](../../docs/runbooks/web_surfaces.md) | **Web Surfaces Operations Runbook (H4)** | Web-engine surfaces (`duck`, `gemini-web`) are **fallback-only** lanes routed through the browser relay (`browser/server.py`) and governed by `config/web_sur... |
 
 ## docs/specs
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 158 | [`docs/specs/001-dynamic-production-configuration/checklists/configuration.md`](../../docs/specs/001-dynamic-production-configuration/checklists/configuration.md) | **Configuration Governance Requirements Checklist: 001-dynamic-production-configuration** | System documentation and operational guidance file. |
-| 159 | [`docs/specs/001-dynamic-production-configuration/contracts/config-contract.md`](../../docs/specs/001-dynamic-production-configuration/contracts/config-contract.md) | **Interface Contract — Canonical Configuration Keys** | Feature: 001-dynamic-production-configuration · Date: 2026-08-29 |
-| 160 | [`docs/specs/001-dynamic-production-configuration/data-model.md`](../../docs/specs/001-dynamic-production-configuration/data-model.md) | **Phase 1 — Data Model (configuration domain)** | Feature: 001-dynamic-production-configuration · Date: 2026-08-29 |
-| 161 | [`docs/specs/001-dynamic-production-configuration/plan.md`](../../docs/specs/001-dynamic-production-configuration/plan.md) | **Implementation Plan: Production Configuration & Dynamic Endpoint Hardening** | Make SupremeAI's production configuration deployment-agnostic by establishing one |
-| 162 | [`docs/specs/001-dynamic-production-configuration/quickstart.md`](../../docs/specs/001-dynamic-production-configuration/quickstart.md) | **Quickstart — Validation Drills** | Feature: 001-dynamic-production-configuration · Date: 2026-08-29 |
-| 163 | [`docs/specs/001-dynamic-production-configuration/research.md`](../../docs/specs/001-dynamic-production-configuration/research.md) | **Phase 0 — Research & Decisions** | Feature: 001-dynamic-production-configuration · Date: 2026-08-29 |
-| 164 | [`docs/specs/001-dynamic-production-configuration/spec.md`](../../docs/specs/001-dynamic-production-configuration/spec.md) | **Feature Specification: Production Configuration & Dynamic Endpoint Hardening** | Make SupremeAI production configuration deployment-agnostic. Users and admins must be able to use the correct backend without hardcoded deployment URLs in ap... |
-| 165 | [`docs/specs/001-dynamic-production-configuration/tasks.md`](../../docs/specs/001-dynamic-production-configuration/tasks.md) | **Tasks: 001-dynamic-production-configuration** | System documentation and operational guidance file. |
-| 166 | [`docs/specs/001-dynamic-production-configuration/verification.md`](../../docs/specs/001-dynamic-production-configuration/verification.md) | **Verification Evidence: 001-dynamic-production-configuration** | python scripts/ci/check_hardcoded_deployment_config.py |
-| 167 | [`docs/specs/002-policy-driven-web-crawler/contracts/python-interface.md`](../../docs/specs/002-policy-driven-web-crawler/contracts/python-interface.md) | **Python Interface Contracts: `backend/scout/`** | class CrawlRequest(BaseModel): |
-| 168 | [`docs/specs/002-policy-driven-web-crawler/data-model.md`](../../docs/specs/002-policy-driven-web-crawler/data-model.md) | **Data Model: Policy-Driven Web Crawler Upgrade** | Defines the boundary, limits, and pacing rules for all crawling within a tenant workspace. |
-| 169 | [`docs/specs/002-policy-driven-web-crawler/plan.md`](../../docs/specs/002-policy-driven-web-crawler/plan.md) | **Implementation Plan: Policy-Driven Web Crawler Upgrade** | Upgrade `backend/scout/` from a minimal 14-line stub and single-page fetcher into a robust, policy-driven web crawler: |
-| 170 | [`docs/specs/002-policy-driven-web-crawler/quickstart.md`](../../docs/specs/002-policy-driven-web-crawler/quickstart.md) | **Quickstart Validation Guide: Policy-Driven Web Crawler** | Run the dedicated test suite for the crawler components: |
-| 171 | [`docs/specs/002-policy-driven-web-crawler/research.md`](../../docs/specs/002-policy-driven-web-crawler/research.md) | **Research & Architecture Decisions: Policy-Driven Web Crawler Upgrade** | Store `CrawlPolicy`, `DomainRule`, and `CrawlHistory` using PostgreSQL (via the existing SQLAlchemy 2.0 async session and tenant models in `backend/database/... |
-| 172 | [`docs/specs/002-policy-driven-web-crawler/spec.md`](../../docs/specs/002-policy-driven-web-crawler/spec.md) | **Feature Specification: Policy-Driven Web Crawler Upgrade** | Upgrade the existing web-crawling capability (currently a minimal stub plus a single-page fetcher) into a policy-driven crawler: operator-configurable crawl ... |
-| 173 | [`docs/specs/002-policy-driven-web-crawler/tasks.md`](../../docs/specs/002-policy-driven-web-crawler/tasks.md) | **Tasks: Policy-Driven Web Crawler Upgrade** | System documentation and operational guidance file. |
+| 166 | [`docs/specs/001-dynamic-production-configuration/checklists/configuration.md`](../../docs/specs/001-dynamic-production-configuration/checklists/configuration.md) | **Configuration Governance Requirements Checklist: 001-dynamic-production-configuration** | System documentation and operational guidance file. |
+| 167 | [`docs/specs/001-dynamic-production-configuration/contracts/config-contract.md`](../../docs/specs/001-dynamic-production-configuration/contracts/config-contract.md) | **Interface Contract — Canonical Configuration Keys** | Feature: 001-dynamic-production-configuration · Date: 2026-08-29 |
+| 168 | [`docs/specs/001-dynamic-production-configuration/data-model.md`](../../docs/specs/001-dynamic-production-configuration/data-model.md) | **Phase 1 — Data Model (configuration domain)** | Feature: 001-dynamic-production-configuration · Date: 2026-08-29 |
+| 169 | [`docs/specs/001-dynamic-production-configuration/plan.md`](../../docs/specs/001-dynamic-production-configuration/plan.md) | **Implementation Plan: Production Configuration & Dynamic Endpoint Hardening** | Make SupremeAI's production configuration deployment-agnostic by establishing one |
+| 170 | [`docs/specs/001-dynamic-production-configuration/quickstart.md`](../../docs/specs/001-dynamic-production-configuration/quickstart.md) | **Quickstart — Validation Drills** | Feature: 001-dynamic-production-configuration · Date: 2026-08-29 |
+| 171 | [`docs/specs/001-dynamic-production-configuration/research.md`](../../docs/specs/001-dynamic-production-configuration/research.md) | **Phase 0 — Research & Decisions** | Feature: 001-dynamic-production-configuration · Date: 2026-08-29 |
+| 172 | [`docs/specs/001-dynamic-production-configuration/spec.md`](../../docs/specs/001-dynamic-production-configuration/spec.md) | **Feature Specification: Production Configuration & Dynamic Endpoint Hardening** | Make SupremeAI production configuration deployment-agnostic. Users and admins must be able to use the correct backend without hardcoded deployment URLs in ap... |
+| 173 | [`docs/specs/001-dynamic-production-configuration/tasks.md`](../../docs/specs/001-dynamic-production-configuration/tasks.md) | **Tasks: 001-dynamic-production-configuration** | System documentation and operational guidance file. |
+| 174 | [`docs/specs/001-dynamic-production-configuration/verification.md`](../../docs/specs/001-dynamic-production-configuration/verification.md) | **Verification Evidence: 001-dynamic-production-configuration** | python ops/ci/check_hardcoded_deployment_config.py |
+| 175 | [`docs/specs/002-policy-driven-web-crawler/contracts/python-interface.md`](../../docs/specs/002-policy-driven-web-crawler/contracts/python-interface.md) | **Python Interface Contracts: `backend/scout/`** | class CrawlRequest(BaseModel): |
+| 176 | [`docs/specs/002-policy-driven-web-crawler/data-model.md`](../../docs/specs/002-policy-driven-web-crawler/data-model.md) | **Data Model: Policy-Driven Web Crawler Upgrade** | Defines the boundary, limits, and pacing rules for all crawling within a tenant workspace. |
+| 177 | [`docs/specs/002-policy-driven-web-crawler/plan.md`](../../docs/specs/002-policy-driven-web-crawler/plan.md) | **Implementation Plan: Policy-Driven Web Crawler Upgrade** | Upgrade `backend/scout/` from a minimal 14-line stub and single-page fetcher into a robust, policy-driven web crawler: |
+| 178 | [`docs/specs/002-policy-driven-web-crawler/quickstart.md`](../../docs/specs/002-policy-driven-web-crawler/quickstart.md) | **Quickstart Validation Guide: Policy-Driven Web Crawler** | Run the dedicated test suite for the crawler components: |
+| 179 | [`docs/specs/002-policy-driven-web-crawler/research.md`](../../docs/specs/002-policy-driven-web-crawler/research.md) | **Research & Architecture Decisions: Policy-Driven Web Crawler Upgrade** | Store `CrawlPolicy`, `DomainRule`, and `CrawlHistory` using PostgreSQL (via the existing SQLAlchemy 2.0 async session and tenant models in `backend/database/... |
+| 180 | [`docs/specs/002-policy-driven-web-crawler/spec.md`](../../docs/specs/002-policy-driven-web-crawler/spec.md) | **Feature Specification: Policy-Driven Web Crawler Upgrade** | Upgrade the existing web-crawling capability (currently a minimal stub plus a single-page fetcher) into a policy-driven crawler: operator-configurable crawl ... |
+| 181 | [`docs/specs/002-policy-driven-web-crawler/tasks.md`](../../docs/specs/002-policy-driven-web-crawler/tasks.md) | **Tasks: Policy-Driven Web Crawler Upgrade** | System documentation and operational guidance file. |
 
-## gateway
-
-| # | File Path / Name | Title / Header | Purpose & Summary |
-| :--- | :--- | :--- | :--- |
-| 174 | [`gateway/ARCHITECTURE.md`](../../apps/gateway/ARCHITECTURE.md) | **ARCHITECTURE — Plan v1.0 বিশ্লেষণ ও v1.1 বাস্তবায়ন-স্থাপত্য** | CLIENT (Cursor/Aider/agent/GitHub-automation) |
-| 175 | [`gateway/README.md`](../../apps/gateway/README.md) | **SupremeAI Gateway** | The Gateway Dockerfile runs `gateway.service.app:app`. Use the same app for local development and chat contract tests. |
-| 176 | [`gateway/SECRETS_MODEL.md`](../../apps/gateway/SECRETS_MODEL.md) | **SECRETS_MODEL — supremeai-api** | 1. **Provider credential client-কে কখনো ফেরত যায় না** — `SUPREMEAI_API_KEY` হলো gateway-র |
-| 177 | [`gateway/SYSTEM_CHAT_AND_DEPLOYMENT_ARCHITECTURE.md`](../../apps/gateway/SYSTEM_CHAT_AND_DEPLOYMENT_ARCHITECTURE.md) | **SupremeAI 24/7 Guest Chat, Webshare Residential Relay & Autonomous Deployment Architecture** | পুরো সিস্টেমটি এমনভাবে আর্কিটেক্ট করা হয়েছে যাতে লোকাল পিসি বা কোনো ক্ষণস্থায়ী টানেলের ওপর কোনো নির্ভরতা না থাকে। ব্যবহারকারী যখন চ্যাটবক্সে মেসেজ পাঠান, তখ... |
-| 178 | [`gateway/model_churn_candidates/README.md`](../../apps/gateway/model_churn_candidates/README.md) | **Model-bump candidate artifacts (token-churn gate, #1662)** | A PR that changes a selection slot (`default`, `fast`, `coding`, `vision`) of |
-
-## infrastructure
+## infra
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 179 | [`infrastructure/cloudflare-kaggle-shadow/README.md`](../../infra/cloudflare-kaggle-shadow/README.md) | **SupremeAI Kaggle 24/7 Shadow Node (Cloudflare Worker)** | This Cloudflare Worker automates 24/7 rotation across up to 6 Kaggle accounts using Kaggle's REST API and acts as a permanent reverse-proxy URL for the activ... |
-| 180 | [`infrastructure/hf-tiny-brain-space/README.md`](../../infra/hf-tiny-brain-space/README.md) | **SupremeAI Tiny Brain + Hybrid Top AI Detector** | title: SupremeAI Tiny Brain |
-| 181 | [`infrastructure/mcp-control-plane/PROVIDER_NEUTRAL_CONNECTIONS.md`]() | **Provider-neutral MCP connections** | SupremeAI exposes one provider-neutral MCP endpoint. Customers may connect any MCP-compatible AI client; the server does not assume Claude, Cursor, or a spec... |
-| 182 | [`infrastructure/mcp-control-plane/docs/BRIDGE_INTAKE.md`]() | **Event-Driven Bridge Intake (#69)** | Webhook → workflow-dispatch wake-up path that replaces high-frequency **polling** |
-| 183 | [`infrastructure/mcp-control-plane/docs/FEDERATION.md`]() | **MCP Federation Contract** | The control tower federates tenant-approved MCP servers without exposing their credentials to callers. |
-| 184 | [`infrastructure/mcp-control-plane/docs/REDIS_QUOTA_PREEMPTIVE_ROTATION.md`]() | **Redis Quota — Preemptive Rotation & Command-Burn Reduction (#646)** | monthly command ceiling. Reactive-only rotation (#26/#2613) still let the one |
-| 185 | [`infrastructure/mcp-control-plane/docs/TOOL-EXPOSURE.md`]() | **Tool Exposure Policy — Capability Registry vs Client-Visible Tool Surface** | The tower registers ~90 internal tools, and the MCP SDK's default `tools/list` |
-| 186 | [`infrastructure/monitoring/prometheus/secrets/README.md`](../../infra/monitoring/prometheus/secrets/README.md) | **Prometheus scrape token for the admin-gated metrics endpoint** | The backend exposes Prometheus metrics at `GET /api/admin/metrics`, which is |
+| 182 | [`infra/cloudflare-kaggle-shadow/README.md`](../../infra/cloudflare-kaggle-shadow/README.md) | **SupremeAI Kaggle 24/7 Shadow Node (Cloudflare Worker)** | This Cloudflare Worker automates 24/7 rotation across up to 6 Kaggle accounts using Kaggle's REST API and acts as a permanent reverse-proxy URL for the activ... |
+| 183 | [`infra/hf-tiny-brain-space/README.md`](../../infra/hf-tiny-brain-space/README.md) | **SupremeAI Tiny Brain + Hybrid Top AI Detector** | title: SupremeAI Tiny Brain |
+| 184 | [`infra/mcp-control-plane/PROVIDER_NEUTRAL_CONNECTIONS.md`](../../infra/mcp-control-plane/PROVIDER_NEUTRAL_CONNECTIONS.md) | **Provider-neutral MCP connections** | SupremeAI exposes one provider-neutral MCP endpoint. Customers may connect any MCP-compatible AI client; the server does not assume Claude, Cursor, or a spec... |
+| 185 | [`infra/mcp-control-plane/docs/BRIDGE_INTAKE.md`](../../infra/mcp-control-plane/docs/BRIDGE_INTAKE.md) | **Event-Driven Bridge Intake (#69)** | Webhook → workflow-dispatch wake-up path that replaces high-frequency **polling** |
+| 186 | [`infra/mcp-control-plane/docs/FEDERATION.md`](../../infra/mcp-control-plane/docs/FEDERATION.md) | **MCP Federation Contract** | The control tower federates tenant-approved MCP servers without exposing their credentials to callers. |
+| 187 | [`infra/mcp-control-plane/docs/REDIS_QUOTA_PREEMPTIVE_ROTATION.md`](../../infra/mcp-control-plane/docs/REDIS_QUOTA_PREEMPTIVE_ROTATION.md) | **Redis Quota — Preemptive Rotation & Command-Burn Reduction (#646)** | monthly command ceiling. Reactive-only rotation (#26/#2613) still let the one |
+| 188 | [`infra/mcp-control-plane/docs/TOOL-EXPOSURE.md`](../../infra/mcp-control-plane/docs/TOOL-EXPOSURE.md) | **Tool Exposure Policy — Capability Registry vs Client-Visible Tool Surface** | The tower registers ~90 internal tools, and the MCP SDK's default `tools/list` |
+| 189 | [`infra/monitoring/prometheus/secrets/README.md`](../../infra/monitoring/prometheus/secrets/README.md) | **Prometheus scrape token for the admin-gated metrics endpoint** | The backend exposes Prometheus metrics at `GET /api/admin/metrics`, which is |
+| 190 | [`infra/tiny-brain-distill/README.md`](../../infra/tiny-brain-distill/README.md) | **tiny-brain-distill — Problem-Solving Trace Dataset → SFT/LoRA (issue #4, ladder step 4)** | F2 experience writer (#2530 → #2527 → #2514 F2) যে schema-তে turn outcomes লেখে, |
+
+## ops
+
+| # | File Path / Name | Title / Header | Purpose & Summary |
+| :--- | :--- | :--- | :--- |
+| 191 | [`ops/ops/_INDEX.md`](../../ops/ops/_INDEX.md) | **ops/ — Script Index (AUTO-GENERATED)** | Hand-curated sections live inside `<!-- hand:Name -->` … `<!-- /hand:Name -->` blocks |
 
 ## public-mirror
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 187 | [`public-mirror/.github/pull_request_template.md`](../../public-mirror/.github/pull_request_template.md) | **What changed** | <!-- One or two sentences. Link the issue if there is one. --> |
-| 188 | [`public-mirror/ADMIN_DASHBOARD.md`](../../public-mirror/ADMIN_DASHBOARD.md) | **SupremeAI Desktop Admin Console** | The desktop console is currently **platform-owner-only and read-only**. It displays the existing service health map and tenant usage overview. There are no c... |
-| 189 | [`public-mirror/AGENTS.md`](../../public-mirror/AGENTS.md) | **SupremeAI — AGENTS.md (Universal Operating Constitution & Agent Bootstrap — Unified v3.1)** | <!-- GENERATED FILE — DO NOT EDIT BY HAND --> |
-| 190 | [`public-mirror/CI-REVIEW-2026-11-23-bn.md`](../../public-mirror/CI-REVIEW-2026-11-23-bn.md) | **🔍 SupremeAI — দুই রেপোর GitHub Actions অডিট রিপোর্ট** | System documentation and operational guidance file. |
-| 191 | [`public-mirror/CONTRIBUTING.md`](../../public-mirror/CONTRIBUTING.md) | **Contributing to SupremeAI Studio** | স্বাগতম! SupremeAI ওপেন সোর্স প্রজেক্টে অবদান রাখার জন্য আপনাকে ধন্যবাদ। |
-| 192 | [`public-mirror/MONOREPO_ARCHITECTURE.md`](../../public-mirror/MONOREPO_ARCHITECTURE.md) | **SupremeAI Studio — Unified Single-Source Architecture (Web + Desktop + Android + VS Code)** | All four SupremeAI surfaces (**Web**, **Windows Desktop**, **Android APK**, and **VS Code Extension**) share one repository and release pipeline (`packages/c... |
-| 193 | [`public-mirror/README.md`](../../public-mirror/README.md) | **SupremeAI Studio** | SupremeAI Studio shares a React and TypeScript frontend across the web app, Tauri desktop app, and Tauri Android app. The local web server uses Express and V... |
-| 194 | [`public-mirror/SECURITY.md`](../../public-mirror/SECURITY.md) | **Security Policy** | আমরা সিকিউরিটিকে সর্বোচ্চ গুরুত্ব দিই। কোনো নিরাপত্তা ত্রুটি বা ভালনারেবিলিটি শনাক্ত হলে অনুগ্রহ করে পাবলিক GitHub Issue না খুলে সরাসরি আমাদের সিকিউরিটি টিমক... |
-| 195 | [`public-mirror/TASK_LIST_SUPREMEAI_PUBLIC.md`](../../public-mirror/TASK_LIST_SUPREMEAI_PUBLIC.md) | **SupremeAI Public — `supremeai-public` (ফ্রন্টএন্ড) কাজ তালিকা** | System documentation and operational guidance file. |
-| 196 | [`public-mirror/docs/ADMIN-DATA-HONESTY.md`](../../public-mirror/docs/ADMIN-DATA-HONESTY.md) | **Admin কনসোল — ডেটা-উৎসের সত্যতা (Audit + Fix)** | প্ল্যান ছিল "admin ভিউতে DEMO ব্যাজ বসানো"। কিন্তু অডিট করতে গিয়ে দেখা গেল |
-| 197 | [`public-mirror/docs/ANDROID-RELEASE-SIGNING.md`](../../public-mirror/docs/ANDROID-RELEASE-SIGNING.md) | **Android Release Signing (APK)** | keytool -genkeypair -v -keystore supremeai-release.keystore -alias supremeai \ |
-| 198 | [`public-mirror/docs/CORRECTION-TOWER-AND-FREE-TIER.md`](../../public-mirror/docs/CORRECTION-TOWER-AND-FREE-TIER.md) | **সংশোধনী — Tower push সক্ষমতা ও Render free-tier গণিত** | আপনি দুটি নির্দিষ্ট দাবি দিয়ে আমার দুটি সিদ্ধান্ত চ্যালেঞ্জ করেছিলেন। **দুটোই যাচাই করেছি। |
-| 199 | [`public-mirror/docs/CROSS-REPO-VERIFICATION.md`](../../public-mirror/docs/CROSS-REPO-VERIFICATION.md) | **Cross-Repo Contract & Schema Verification** | Automated schema and contract verification between **`Supremeai-bd/supremeai-public`** (`packages/contracts/`) and **`Supremeai-bd/supremeai`** (`api-schemas... |
-| 200 | [`public-mirror/docs/DEPENDABOT-STRATEGY.md`](../../public-mirror/docs/DEPENDABOT-STRATEGY.md) | **Dependabot — কীভাবে "smarter" হলো (ও কেন)** | GitHub-এর অফিসিয়াল ডকুমেন্টেশন যাচাই করে পাওয়া গেল: |
-| 201 | [`public-mirror/docs/FREE-TIER-TEXTBOOK-STRATEGY.md`](../../public-mirror/docs/FREE-TIER-TEXTBOOK-STRATEGY.md) | **SupremeAI — "Textbook Free-Tier Project" ব্যবস্থাপত্র** | Tower নিজেই বলছে `total: 25 services`। কিন্তু Render free tier-এর নিয়ম: |
-| 202 | [`public-mirror/docs/HONO_MIGRATION.md`](../../public-mirror/docs/HONO_MIGRATION.md) | **এক ব্যাকএন্ড — Hono মাইগ্রেশন (অডিট-প্ল্যান ২.১, সপ্তাহ ৩–৪)** | একই API দুই জায়গায় আলাদা করে লেখা ছিল: |
-| 203 | [`public-mirror/docs/LOCAL-DEV-ARCHITECTURE.md`](../../public-mirror/docs/LOCAL-DEV-ARCHITECTURE.md) | **Local Dev & Security Architecture** | This guide maps the moving pieces of **SupremeAI Studio** (`supremeai-public`) so contributors can run, debug, and test every surface locally with parity to ... |
-| 204 | [`public-mirror/docs/MCP-TOWER-PUSH-CAPABILITY.md`](../../public-mirror/docs/MCP-TOWER-PUSH-CAPABILITY.md) | **MCP Tower দিয়ে `supremeai`→`supremeai-public` push করা যায় কি?** | ইচ্ছাকৃতভাবে। কিন্তু এটা ব্যর্থতা নয়: Tower ইতিমধ্যেই আপনার সমস্যার **অর্ধেক** |
-| 205 | [`public-mirror/docs/PHASE-0-TO-1-PLAN.md`](../../public-mirror/docs/PHASE-0-TO-1-PLAN.md) | **Phase 0 → Phase 1 plan (as of 2026-12-09)** | This document turns the readiness audit (`docs/reviews/2026-12-09-capability-readiness-and-composition-audit.md`) |
-| 206 | [`public-mirror/docs/SERVER_TS_SPLIT_PLAN.md`](../../public-mirror/docs/SERVER_TS_SPLIT_PLAN.md) | **Splitting `server.ts` — group map, method and current status** | and the Android WebView bridge. Previously **11,782 lines** with **149 inline |
-| 207 | [`public-mirror/docs/WIRING_AUDIT_GITDIAGRAM.md`](../../public-mirror/docs/WIRING_AUDIT_GITDIAGRAM.md) | **GitDiagram wiring audit — SupremeAI Public (2026-11-21)** | GitDiagram renders `src/**` static imports. It correctly infers the static |
-| 208 | [`public-mirror/docs/audit/2026-12-12-open-issue-lifecycle-audit.md`](../../public-mirror/docs/audit/2026-12-12-open-issue-lifecycle-audit.md) | **Open-Issue Lifecycle Audit & Verified Closure Queue** | The first authorized close attempt on Core #2197 failed through both supported GitHub paths: |
-| 209 | [`public-mirror/docs/audit/2026-12-12-studio-public-canonical-folder-migration-plan.md`](../../public-mirror/docs/audit/2026-12-12-studio-public-canonical-folder-migration-plan.md) | **SupremeAI ↔ supremeai-public: Multi-Client Canonical Folder, Fixed-Branch PR Sync ও Clean-History পরিকল্পনা (v2.2)** | তবে সফলতার সাতটি শর্ত: |
-| 210 | [`public-mirror/docs/audit/2026-12-12-universal-team-messenger-design-review.md`](../../public-mirror/docs/audit/2026-12-12-universal-team-messenger-design-review.md) | **Universal Messenger: Team Create, Secure Invite Code ও Mini Games — Plan Validation + Technical Design** | ফিচারটা করা **যুক্তিসঙ্গত ও মূল্যবান**, তবে পূর্বের পরিকল্পনাটি সরাসরি implementation-এর জন্য প্রস্তুত নয়। মূল ভিত্তি (roster + team room + chat RPC + UI) আ... |
-| 211 | [`public-mirror/docs/audit/2026-12-12-whole-project-reality-security-audit.md`](../../public-mirror/docs/audit/2026-12-12-whole-project-reality-security-audit.md) | **SupremeAI সম্পূর্ণ প্রকল্পের Reality, Security, Durability ও Verification Audit** | System documentation and operational guidance file. |
-| 212 | [`public-mirror/docs/audit/2026-12-13-open-issue-lifecycle-reaudit.md`](../../public-mirror/docs/audit/2026-12-13-open-issue-lifecycle-reaudit.md) | **Open-Issue Lifecycle Re-audit — Current Codebase & Mutation Queue** | Although repository metadata reports `admin: true`, the active Arena integration credential lacks effective issue-write access: |
-| 213 | [`public-mirror/docs/audit/2026-12-13-unified-pipeline-runtime-reduction-runbook.md`](../../public-mirror/docs/audit/2026-12-13-unified-pipeline-runtime-reduction-runbook.md) | **SupremeAI `unified-pipeline` Runtime, Runner-Minute ও Private-Billing Reduction Runbook (v1.0)** | 1. **শুধু test দ্রুত করলে Private Actions budget মেটে না।** Frozen 24-hour reconstruction-এ completed GitHub-hosted Linux execution ছিল **1,537.0 actual runn... |
-| 214 | [`public-mirror/docs/reviews/2026-12-03-issue-1064-correction-receipt.md`](../../public-mirror/docs/reviews/2026-12-03-issue-1064-correction-receipt.md) | **Correction Receipt — Issue #1064 (P1, supremeai-public; #1189-এর মিরর) — #1057/#1058 সংশোধন ও ইস্যু-লাইফসাইকেল ফাঁক বন্ধ** | এই রিসিট সেই লুপটি ভাঙার প্রথম লাইভ-প্রদর্শন: **`github_comment_issue` দিয়ে পুরোনো ইস্যুতে সংশোধন পোস্ট করা গেল** — নতুন ইস্যু-ভাঙন ছাড়াই। |
-| 215 | [`public-mirror/docs/reviews/2026-12-09-capability-readiness-and-composition-audit.md`](../../public-mirror/docs/reviews/2026-12-09-capability-readiness-and-composition-audit.md) | **Capability Readiness & Composition Audit — 2026-12-09** | This document exists to stop the gap between _what the product says it does_ and _what the code actually does_ from being invisible. It was produced after tw... |
-| 216 | [`public-mirror/docs/reviews/AUTH_AUTHORIZATION_TENANT_ISOLATION_EVIDENCE.md`](../../public-mirror/docs/reviews/AUTH_AUTHORIZATION_TENANT_ISOLATION_EVIDENCE.md) | **Auth, authorization, and tenant-isolation evidence matrix (#923)** | System documentation and operational guidance file. |
-| 217 | [`public-mirror/examples/webhook-verification/README.md`](../../public-mirror/examples/webhook-verification/README.md) | **SupremeAI Webhook Verification & Inbound Stealth Ingest (`K2.1` / `K2.2`)** | Zero-dependency Python 3 reference verifier and producer demo for [`packages/contracts/webhook-ingest.schema.json`](../../packages/contracts/webhook-ingest.s... |
-| 218 | [`public-mirror/packages/vscode-extension/README.md`](../../public-mirror/packages/vscode-extension/README.md) | **SupremeAI VS Code Extension (`packages/vscode-extension`)** | Unified VS Code `.vsix` extension inside the `Supremeai-bd/supremeai-public` single-source repository. |
-
-## scripts
-
-| # | File Path / Name | Title / Header | Purpose & Summary |
-| :--- | :--- | :--- | :--- |
-| 219 | [`scripts/ops/_INDEX.md`](../../ops/ops/_INDEX.md) | **scripts/ — Script Index (AUTO-GENERATED)** | Hand-curated sections live inside `<!-- hand:Name -->` … `<!-- /hand:Name -->` blocks |
+| 192 | [`public-mirror/.github/pull_request_template.md`](../../public-mirror/.github/pull_request_template.md) | **What changed** | <!-- One or two sentences. Link the issue if there is one. --> |
+| 193 | [`public-mirror/ADMIN_DASHBOARD.md`](../../public-mirror/ADMIN_DASHBOARD.md) | **SupremeAI Desktop Admin Console** | The desktop console is currently **platform-owner-only and read-only**. It displays the existing service health map and tenant usage overview. There are no c... |
+| 194 | [`public-mirror/AGENTS.md`](../../public-mirror/AGENTS.md) | **SupremeAI — AGENTS.md (Universal Operating Constitution & Agent Bootstrap — Unified v3.1)** | <!-- GENERATED FILE — DO NOT EDIT BY HAND --> |
+| 195 | [`public-mirror/CI-REVIEW-2026-11-23-bn.md`](../../public-mirror/CI-REVIEW-2026-11-23-bn.md) | **🔍 SupremeAI — দুই রেপোর GitHub Actions অডিট রিপোর্ট** | System documentation and operational guidance file. |
+| 196 | [`public-mirror/CONTRIBUTING.md`](../../public-mirror/CONTRIBUTING.md) | **Contributing to SupremeAI Studio** | স্বাগতম! SupremeAI ওপেন সোর্স প্রজেক্টে অবদান রাখার জন্য আপনাকে ধন্যবাদ। |
+| 197 | [`public-mirror/MONOREPO_ARCHITECTURE.md`](../../public-mirror/MONOREPO_ARCHITECTURE.md) | **SupremeAI Studio — Unified Single-Source Architecture (Web + Desktop + Android + VS Code)** | All four SupremeAI surfaces (**Web**, **Windows Desktop**, **Android APK**, and **VS Code Extension**) share one repository and release pipeline (`packages/c... |
+| 198 | [`public-mirror/README.md`](../../public-mirror/README.md) | **SupremeAI Studio** | SupremeAI Studio shares a React and TypeScript frontend across the web app, Tauri desktop app, and Tauri Android app. The local web server uses Express and V... |
+| 199 | [`public-mirror/SECURITY.md`](../../public-mirror/SECURITY.md) | **Security Policy** | আমরা সিকিউরিটিকে সর্বোচ্চ গুরুত্ব দিই। কোনো নিরাপত্তা ত্রুটি বা ভালনারেবিলিটি শনাক্ত হলে অনুগ্রহ করে পাবলিক GitHub Issue না খুলে সরাসরি আমাদের সিকিউরিটি টিমক... |
+| 200 | [`public-mirror/TASK_LIST_SUPREMEAI_PUBLIC.md`](../../public-mirror/TASK_LIST_SUPREMEAI_PUBLIC.md) | **SupremeAI Public — `supremeai-public` (ফ্রন্টএন্ড) কাজ তালিকা** | System documentation and operational guidance file. |
+| 201 | [`public-mirror/docs/ADMIN-DATA-HONESTY.md`](../../public-mirror/docs/ADMIN-DATA-HONESTY.md) | **Admin কনসোল — ডেটা-উৎসের সত্যতা (Audit + Fix)** | প্ল্যান ছিল "admin ভিউতে DEMO ব্যাজ বসানো"। কিন্তু অডিট করতে গিয়ে দেখা গেল |
+| 202 | [`public-mirror/docs/ANDROID-RELEASE-SIGNING.md`](../../public-mirror/docs/ANDROID-RELEASE-SIGNING.md) | **Android Release Signing (APK)** | keytool -genkeypair -v -keystore supremeai-release.keystore -alias supremeai \ |
+| 203 | [`public-mirror/docs/CORRECTION-TOWER-AND-FREE-TIER.md`](../../public-mirror/docs/CORRECTION-TOWER-AND-FREE-TIER.md) | **সংশোধনী — Tower push সক্ষমতা ও Render free-tier গণিত** | আপনি দুটি নির্দিষ্ট দাবি দিয়ে আমার দুটি সিদ্ধান্ত চ্যালেঞ্জ করেছিলেন। **দুটোই যাচাই করেছি। |
+| 204 | [`public-mirror/docs/CROSS-REPO-VERIFICATION.md`](../../public-mirror/docs/CROSS-REPO-VERIFICATION.md) | **Cross-Repo Contract & Schema Verification** | Automated schema and contract verification between **`Supremeai-bd/supremeai-public`** (`packages/contracts/`) and **`Supremeai-bd/supremeai`** (`api-schemas... |
+| 205 | [`public-mirror/docs/DEPENDABOT-STRATEGY.md`](../../public-mirror/docs/DEPENDABOT-STRATEGY.md) | **Dependabot — কীভাবে "smarter" হলো (ও কেন)** | GitHub-এর অফিসিয়াল ডকুমেন্টেশন যাচাই করে পাওয়া গেল: |
+| 206 | [`public-mirror/docs/FREE-TIER-TEXTBOOK-STRATEGY.md`](../../public-mirror/docs/FREE-TIER-TEXTBOOK-STRATEGY.md) | **SupremeAI — "Textbook Free-Tier Project" ব্যবস্থাপত্র** | Tower নিজেই বলছে `total: 25 services`। কিন্তু Render free tier-এর নিয়ম: |
+| 207 | [`public-mirror/docs/HONO_MIGRATION.md`](../../public-mirror/docs/HONO_MIGRATION.md) | **এক ব্যাকএন্ড — Hono মাইগ্রেশন (অডিট-প্ল্যান ২.১, সপ্তাহ ৩–৪)** | একই API দুই জায়গায় আলাদা করে লেখা ছিল: |
+| 208 | [`public-mirror/docs/LOCAL-DEV-ARCHITECTURE.md`](../../public-mirror/docs/LOCAL-DEV-ARCHITECTURE.md) | **Local Dev & Security Architecture** | This guide maps the moving pieces of **SupremeAI Studio** (`supremeai-public`) so contributors can run, debug, and test every surface locally with parity to ... |
+| 209 | [`public-mirror/docs/MCP-TOWER-PUSH-CAPABILITY.md`](../../public-mirror/docs/MCP-TOWER-PUSH-CAPABILITY.md) | **MCP Tower দিয়ে `supremeai`→`supremeai-public` push করা যায় কি?** | ইচ্ছাকৃতভাবে। কিন্তু এটা ব্যর্থতা নয়: Tower ইতিমধ্যেই আপনার সমস্যার **অর্ধেক** |
+| 210 | [`public-mirror/docs/PHASE-0-TO-1-PLAN.md`](../../public-mirror/docs/PHASE-0-TO-1-PLAN.md) | **Phase 0 → Phase 1 plan (as of 2026-12-09)** | This document turns the readiness audit (`docs/reviews/2026-12-09-capability-readiness-and-composition-audit.md`) |
+| 211 | [`public-mirror/docs/SERVER_TS_SPLIT_PLAN.md`](../../public-mirror/docs/SERVER_TS_SPLIT_PLAN.md) | **Splitting `server.ts` — group map, method and current status** | and the Android WebView bridge. Previously **11,782 lines** with **149 inline |
+| 212 | [`public-mirror/docs/WIRING_AUDIT_GITDIAGRAM.md`](../../public-mirror/docs/WIRING_AUDIT_GITDIAGRAM.md) | **GitDiagram wiring audit — SupremeAI Public (2026-11-21)** | GitDiagram renders `src/**` static imports. It correctly infers the static |
+| 213 | [`public-mirror/docs/audit/2026-12-12-open-issue-lifecycle-audit.md`](../../public-mirror/docs/audit/2026-12-12-open-issue-lifecycle-audit.md) | **Open-Issue Lifecycle Audit & Verified Closure Queue** | The first authorized close attempt on Core #2197 failed through both supported GitHub paths: |
+| 214 | [`public-mirror/docs/audit/2026-12-12-studio-public-canonical-folder-migration-plan.md`](../../public-mirror/docs/audit/2026-12-12-studio-public-canonical-folder-migration-plan.md) | **SupremeAI ↔ supremeai-public: Multi-Client Canonical Folder, Fixed-Branch PR Sync ও Clean-History পরিকল্পনা (v2.2)** | তবে সফলতার সাতটি শর্ত: |
+| 215 | [`public-mirror/docs/audit/2026-12-12-universal-team-messenger-design-review.md`](../../public-mirror/docs/audit/2026-12-12-universal-team-messenger-design-review.md) | **Universal Messenger: Team Create, Secure Invite Code ও Mini Games — Plan Validation + Technical Design** | ফিচারটা করা **যুক্তিসঙ্গত ও মূল্যবান**, তবে পূর্বের পরিকল্পনাটি সরাসরি implementation-এর জন্য প্রস্তুত নয়। মূল ভিত্তি (roster + team room + chat RPC + UI) আ... |
+| 216 | [`public-mirror/docs/audit/2026-12-12-whole-project-reality-security-audit.md`](../../public-mirror/docs/audit/2026-12-12-whole-project-reality-security-audit.md) | **SupremeAI সম্পূর্ণ প্রকল্পের Reality, Security, Durability ও Verification Audit** | System documentation and operational guidance file. |
+| 217 | [`public-mirror/docs/audit/2026-12-13-open-issue-lifecycle-reaudit.md`](../../public-mirror/docs/audit/2026-12-13-open-issue-lifecycle-reaudit.md) | **Open-Issue Lifecycle Re-audit — Current Codebase & Mutation Queue** | Although repository metadata reports `admin: true`, the active Arena integration credential lacks effective issue-write access: |
+| 218 | [`public-mirror/docs/audit/2026-12-13-unified-pipeline-runtime-reduction-runbook.md`](../../public-mirror/docs/audit/2026-12-13-unified-pipeline-runtime-reduction-runbook.md) | **SupremeAI `unified-pipeline` Runtime, Runner-Minute ও Private-Billing Reduction Runbook (v1.0)** | 1. **শুধু test দ্রুত করলে Private Actions budget মেটে না।** Frozen 24-hour reconstruction-এ completed GitHub-hosted Linux execution ছিল **1,537.0 actual runn... |
+| 219 | [`public-mirror/docs/reviews/2026-12-03-issue-1064-correction-receipt.md`](../../public-mirror/docs/reviews/2026-12-03-issue-1064-correction-receipt.md) | **Correction Receipt — Issue #1064 (P1, supremeai-public; #1189-এর মিরর) — #1057/#1058 সংশোধন ও ইস্যু-লাইফসাইকেল ফাঁক বন্ধ** | এই রিসিট সেই লুপটি ভাঙার প্রথম লাইভ-প্রদর্শন: **`github_comment_issue` দিয়ে পুরোনো ইস্যুতে সংশোধন পোস্ট করা গেল** — নতুন ইস্যু-ভাঙন ছাড়াই। |
+| 220 | [`public-mirror/docs/reviews/2026-12-09-capability-readiness-and-composition-audit.md`](../../public-mirror/docs/reviews/2026-12-09-capability-readiness-and-composition-audit.md) | **Capability Readiness & Composition Audit — 2026-12-09** | This document exists to stop the gap between _what the product says it does_ and _what the code actually does_ from being invisible. It was produced after tw... |
+| 221 | [`public-mirror/docs/reviews/AUTH_AUTHORIZATION_TENANT_ISOLATION_EVIDENCE.md`](../../public-mirror/docs/reviews/AUTH_AUTHORIZATION_TENANT_ISOLATION_EVIDENCE.md) | **Auth, authorization, and tenant-isolation evidence matrix (#923)** | System documentation and operational guidance file. |
+| 222 | [`public-mirror/examples/webhook-verification/README.md`](../../public-mirror/examples/webhook-verification/README.md) | **SupremeAI Webhook Verification & Inbound Stealth Ingest (`K2.1` / `K2.2`)** | Zero-dependency Python 3 reference verifier and producer demo for [`packages/contracts/webhook-ingest.schema.json`](../../packages/contracts/webhook-ingest.s... |
+| 223 | [`public-mirror/packages/vscode-agent-monitor/AGENTS.md`](../../public-mirror/packages/vscode-agent-monitor/AGENTS.md) | **SupremeAI `vscode/` — Canonical Constitution Pointer** | <!-- GENERATED POINTER — DO NOT EDIT BY HAND --> |
+| 224 | [`public-mirror/packages/vscode-agent-monitor/README.md`](../../public-mirror/packages/vscode-agent-monitor/README.md) | **VS Code client references** | This directory holds client examples and compatibility reference material. The |
+| 225 | [`public-mirror/packages/vscode-extension/README.md`](../../public-mirror/packages/vscode-extension/README.md) | **SupremeAI VS Code Extension (`packages/vscode-extension`)** | Unified VS Code `.vsix` extension inside the `Supremeai-bd/supremeai-public` single-source repository. |
+| 226 | [`public-mirror/src/evals/answerQuality/README.md`](../../public-mirror/src/evals/answerQuality/README.md) | **Answer-quality evaluation — held-out v1** | This is the first **answer task-success** instrument. It is deliberately separate from |
+| 227 | [`public-mirror/src/evals/budget/BUDGET.md`](../../public-mirror/src/evals/budget/BUDGET.md) | **Phase-0 budget sheet** | usage ledger, no invoice, no provider price list, and no spend counter. Any dollar figure for |
+| 228 | [`public-mirror/src/evals/data/DATA_READINESS.md`](../../public-mirror/src/evals/data/DATA_READINESS.md) | **Phase-0 data readiness** | Verified by reading this repository on 2026-12-09. Every claim below is a command you can |
+| 229 | [`public-mirror/src/evals/routing/BASELINE.md`](../../public-mirror/src/evals/routing/BASELINE.md) | **Phase-0 routing baseline — what is measured, and what it is worth** | Two independent sets. `held-out-v7` was run once and never tuned against — it still reads 66.7% |
 
 ## skills
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 220 | [`skills/ai-knowledge-acquisition/SKILL.md`](../../skills/ai-knowledge-acquisition/SKILL.md) | **AI Knowledge Acquisition, Understanding & Learning** | Collect, compare, verify and store knowledge from other AI models and agents (ChatGPT, Claude, Gemini, DeepSeek, Grok, SupremeAI agents) as structured, prove... |
-| 221 | [`skills/ai-knowledge-acquisition/references/conflict-and-trust.md`](../../skills/ai-knowledge-acquisition/references/conflict-and-trust.md) | **Comparing sources, resolving conflicts, assigning trust** | Three AIs repeating one unsupported claim is still one unsupported claim. |
-| 222 | [`skills/ai-knowledge-acquisition/references/decision-and-human-context.md`](../../skills/ai-knowledge-acquisition/references/decision-and-human-context.md) | **Decision reasoning and human context (use only when knowledge will drive an action)** | Scale effort to risk and reversibility. A routine, reversible, low-risk action needs one line of reasoning. Do not invent arguments for both sides when evide... |
-| 223 | [`skills/ai-knowledge-acquisition/references/elicitation-protocol.md`](../../skills/ai-knowledge-acquisition/references/elicitation-protocol.md) | **Elicitation protocol (asking other AIs)** | Question: {question} |
-| 224 | [`skills/ai-knowledge-acquisition/references/storage-routing.md`](../../skills/ai-knowledge-acquisition/references/storage-routing.md) | **Storage routing (verify before use)** | Never assume a tool works. Probe with a read-only call first and report the real result. A tool that is listed but returns an error is **unavailable**. |
-| 225 | [`skills/autonomous-developer/SKILL.md`](../../skills/autonomous-developer/SKILL.md) | **Autonomous Developer** | Implement a narrowly scoped task safely with smallest suitable change, tests, and rollback approach. |
-| 226 | [`skills/ci-self-healing/SKILL.md`](../../skills/ci-self-healing/SKILL.md) | **CI Failure & Self-Healing** | Diagnose failing builds and tests, search prior incidents, propose or implement a safe fix, and rerun verification. |
-| 227 | [`skills/cost-resource-optimizer/SKILL.md`](../../skills/cost-resource-optimizer/SKILL.md) | **Cost & Resource Optimizer** | Measure resource consumption, latency, failures, and provider cost; recommend evidence-based simplification. |
-| 228 | [`skills/documentation-contract-keeper/SKILL.md`](../../skills/documentation-contract-keeper/SKILL.md) | **Documentation & API Contract Keeper** | Update docs, schemas, examples, and integration contracts when implementation changes. |
-| 229 | [`skills/mcp-tower-operator/SKILL.md`](../../skills/mcp-tower-operator/SKILL.md) | **MCP Tower Operator** | Discover and operate approved tools and services through capability contracts. |
-| 230 | [`skills/provider-pool-failover/SKILL.md`](../../skills/provider-pool-failover/SKILL.md) | **Provider Pool & Failover** | Give agents a stable logical capability while infrastructure selects a healthy configured account/provider. |
-| 231 | [`skills/repository-auditor/SKILL.md`](../../skills/repository-auditor/SKILL.md) | **Repository Auditor & Ecosystem Scout** | Inspect repositories and connected project components, discover actionable risks and opportunities, and create evidence-backed findings. Read-only by default. |
-| 232 | [`skills/security-secret-hygiene/SKILL.md`](../../skills/security-secret-hygiene/SKILL.md) | **Security & Secret Hygiene** | Detect exposed credentials, unsafe configuration, overbroad permissions, and risky changes. |
-| 233 | [`skills/task-planner-scope-manager/SKILL.md`](../../skills/task-planner-scope-manager/SKILL.md) | **Task Planner & Scope Manager** | Break a task into small verifiable steps, select skills and tools, define acceptance criteria, and stop when scope is exceeded. |
-| 234 | [`skills/universal-ai-web-bridge/SKILL.md`](../../skills/universal-ai-web-bridge/SKILL.md) | **Universal AI Web Bridge** | Send prompts to an AI web interface through an authorized browser session and retrieve replies. |
-| 235 | [`skills/verification-guardian/SKILL.md`](../../skills/verification-guardian/SKILL.md) | **Verification & Release Guardian** | Independently verify changes before merge or release (scope, tests, regression, security, secrets, rollback). |
+| 230 | [`skills/ai-knowledge-acquisition/SKILL.md`](../../skills/ai-knowledge-acquisition/SKILL.md) | **AI Knowledge Acquisition, Understanding & Learning** | Collect, compare, verify and store knowledge from other AI models and agents (ChatGPT, Claude, Gemini, DeepSeek, Grok, SupremeAI agents) as structured, prove... |
+| 231 | [`skills/ai-knowledge-acquisition/references/conflict-and-trust.md`](../../skills/ai-knowledge-acquisition/references/conflict-and-trust.md) | **Comparing sources, resolving conflicts, assigning trust** | Three AIs repeating one unsupported claim is still one unsupported claim. |
+| 232 | [`skills/ai-knowledge-acquisition/references/decision-and-human-context.md`](../../skills/ai-knowledge-acquisition/references/decision-and-human-context.md) | **Decision reasoning and human context (use only when knowledge will drive an action)** | Scale effort to risk and reversibility. A routine, reversible, low-risk action needs one line of reasoning. Do not invent arguments for both sides when evide... |
+| 233 | [`skills/ai-knowledge-acquisition/references/elicitation-protocol.md`](../../skills/ai-knowledge-acquisition/references/elicitation-protocol.md) | **Elicitation protocol (asking other AIs)** | Question: {question} |
+| 234 | [`skills/ai-knowledge-acquisition/references/storage-routing.md`](../../skills/ai-knowledge-acquisition/references/storage-routing.md) | **Storage routing (verify before use)** | Never assume a tool works. Probe with a read-only call first and report the real result. A tool that is listed but returns an error is **unavailable**. |
+| 235 | [`skills/autonomous-developer/SKILL.md`](../../skills/autonomous-developer/SKILL.md) | **Autonomous Developer** | Implement a narrowly scoped task safely with smallest suitable change, tests, and rollback approach. |
+| 236 | [`skills/ci-self-healing/SKILL.md`](../../skills/ci-self-healing/SKILL.md) | **CI Failure & Self-Healing** | Diagnose failing builds and tests, search prior incidents, propose or implement a safe fix, and rerun verification. |
+| 237 | [`skills/cost-resource-optimizer/SKILL.md`](../../skills/cost-resource-optimizer/SKILL.md) | **Cost & Resource Optimizer** | Measure resource consumption, latency, failures, and provider cost; recommend evidence-based simplification. |
+| 238 | [`skills/documentation-contract-keeper/SKILL.md`](../../skills/documentation-contract-keeper/SKILL.md) | **Documentation & API Contract Keeper** | Update docs, schemas, examples, and integration contracts when implementation changes. |
+| 239 | [`skills/mcp-tower-operator/SKILL.md`](../../skills/mcp-tower-operator/SKILL.md) | **MCP Tower Operator** | Discover and operate approved tools and services through capability contracts. |
+| 240 | [`skills/provider-pool-failover/SKILL.md`](../../skills/provider-pool-failover/SKILL.md) | **Provider Pool & Failover** | Give agents a stable logical capability while infrastructure selects a healthy configured account/provider. |
+| 241 | [`skills/repository-auditor/SKILL.md`](../../skills/repository-auditor/SKILL.md) | **Repository Auditor & Ecosystem Scout** | Inspect repositories and connected project components, discover actionable risks and opportunities, and create evidence-backed findings. Read-only by default. |
+| 242 | [`skills/security-secret-hygiene/SKILL.md`](../../skills/security-secret-hygiene/SKILL.md) | **Security & Secret Hygiene** | Detect exposed credentials, unsafe configuration, overbroad permissions, and risky changes. |
+| 243 | [`skills/task-planner-scope-manager/SKILL.md`](../../skills/task-planner-scope-manager/SKILL.md) | **Task Planner & Scope Manager** | Break a task into small verifiable steps, select skills and tools, define acceptance criteria, and stop when scope is exceeded. |
+| 244 | [`skills/universal-ai-web-bridge/SKILL.md`](../../skills/universal-ai-web-bridge/SKILL.md) | **Universal AI Web Bridge** | Send prompts to an AI web interface through an authorized browser session and retrieve replies. |
+| 245 | [`skills/verification-guardian/SKILL.md`](../../skills/verification-guardian/SKILL.md) | **Verification & Release Guardian** | Independently verify changes before merge or release (scope, tests, regression, security, secrets, rollback). |
+| 246 | [`skills/visual-generation/SKILL.md`](../../skills/visual-generation/SKILL.md) | **Visual Generation (Zero-Cost Code-to-Image)** | Convert any user image/visual requirement into a zero-cost JSON Scene Recipe (code-to-image via the Tiny AI Brain) and render it as SVG/HTML/PNG — no paid im... |
 
 ## tests
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 236 | [`tests/specs/ci/README.md`](../../tests/specs/ci/README.md) | **CI pipeline: Python executable specs** | They moved here from `scripts/ci/` in dead-code audit batch 12 (#892) because no workflow, hook or module runs them. The live counterparts are: |
-| 237 | [`tests/specs/tower/README.md`](../../tests/specs/tower/README.md) | **MCP Tower: Python executable specs** | These are **test oracles, not production code**. The real implementation is the TypeScript MCP Tower in `infrastructure/mcp-control-plane/`. Each file pins o... |
+| 247 | [`tests/specs/ci/README.md`](../../tests/specs/ci/README.md) | **CI pipeline: Python executable specs** | They moved here from `ops/ci/` in dead-code audit batch 12 (#892) because no workflow, hook or module runs them. The live counterparts are: |
+| 248 | [`tests/specs/tower/README.md`](../../tests/specs/tower/README.md) | **MCP Tower: Python executable specs** | These are **test oracles, not production code**. The real implementation is the TypeScript MCP Tower in `infra/mcp-control-plane/`. Each file pins one contra... |
 
 ## vscode
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 238 | [`vscode/AGENTS.md`](../../vscode/AGENTS.md) | **SupremeAI `vscode/` — Canonical Constitution Pointer** | <!-- GENERATED POINTER — DO NOT EDIT BY HAND --> |
-| 239 | [`vscode/README.md`]( | **VS Code client references** | This directory holds client examples and compatibility reference material. The |
+| 249 | [`vscode/AGENTS.md`](../../vscode/AGENTS.md) | **SupremeAI `vscode/` — Canonical Constitution Pointer** | <!-- GENERATED POINTER — DO NOT EDIT BY HAND --> |
 

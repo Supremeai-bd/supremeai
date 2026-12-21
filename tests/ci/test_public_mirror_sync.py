@@ -483,3 +483,34 @@ def test_mirror_job_batches_dispatch_pulls_and_sweeps_nightly():
     assert "github.event_name == 'schedule'" in job
     assert "BATCH_HOURS: ${{ github.event_name == 'repository_dispatch' && '6' || '0' }}" in job
     assert '--batch-hours "$BATCH_HOURS"' in job
+
+
+def test_pull_never_deletes_out_of_scope_dst_files(tmp_path, merged):
+    """#2568 regression — pull-side dst_files must be scope-filtered like src_files.
+
+    run() pull branch built src_files with `if in_scope(f)` but dst_files raw;
+    `deletes = dst_files - src_files` therefore classified every MIRROR_SCOPE
+    excluded mirror file (src/**, src-tauri/**, public/** …) as removed-upstream
+    and deleted it (72 files in #2568, breaking 5 admin tests' import closure).
+    The file still exists upstream — the scope filter on the src side alone
+    makes it look missing. Out-of-scope dst files must be invisible to the
+    sync; in-scope deletions must still propagate.
+    """
+    public, private = _repos(tmp_path)
+    # out-of-scope file exists on BOTH sides (legacy app content, pre-W9)
+    upstream = public / "src" / "assets" / "img.jpg"
+    upstream.parent.mkdir(parents=True)
+    upstream.write_bytes(b"\xff\xd8\xff\xe0 legacy")
+    _commit_all(public)
+    pms.sync("pull", private, public, allow_seed=True, source_sha=_head(public))
+    mirror = private / pms.MIRROR_DIR
+    legacy = mirror / "src" / "assets" / "img.jpg"
+    legacy.parent.mkdir(parents=True, exist_ok=True)
+    legacy.write_bytes(upstream.read_bytes())
+    _commit_all(private)
+    # upstream removes an in-scope file → that deletion must still propagate
+    (public / "functions" / "run.sh").unlink()
+    _commit_all(public)
+    pms.sync("pull", private, public, source_sha=_head(public))
+    assert legacy.is_file(), "pull deleted an out-of-scope dst file (MIRROR_SCOPE contract broken)"
+    assert not (mirror / "functions" / "run.sh").exists(), "in-scope deletion must still propagate"
