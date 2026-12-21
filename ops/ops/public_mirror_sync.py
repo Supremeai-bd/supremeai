@@ -28,6 +28,15 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+# Script mode (`python3 ops/ops/public_mirror_sync.py`) puts ONLY ops/ops on
+# sys.path — `from ops.ci.repo_sync_router import …` then fails silently and
+# evict refuses with "repo_sync_router unavailable" (pull-lane red since the
+# evict step landed; pre-existing, exposed by the post-#2622 pull run).
+# Repo root must be on sys.path BEFORE the router import below.
+_ROOT = Path(__file__).resolve().parents[2]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
 try:
     from ops.ci.repo_sync_router import plan_diff_sync  # noqa: F401
 except ImportError:  # pragma: no cover - direct script execution
@@ -50,13 +59,18 @@ SKIP_TAG = "[skip-mirror-sync]"
 
 
 def derive_scope(manifest_path: Path | None = None) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """manifest `two_way` → (dir patterns, exact root file names). Fail-closed."""
-    import yaml  # CI installs PyYAML in the mirror lane (_ci-mirror-sync.yml)
-    path = manifest_path or Path(__file__).resolve().parent.parent / "ci" / "repo_sync_manifest.yml"
+    """manifest `two_way` → (dir patterns, exact root file names). Fail-closed.
+
+    Uses `repo_sync_router.load_sync_manifest` (PyYAML when present, stdlib
+    fallback otherwise) — one manifest parser, no new dependency for the lane.
+    """
+    from ops.ci.repo_sync_router import load_sync_manifest
+
+    path = Path(manifest_path) if manifest_path else None
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data = load_sync_manifest(path) if path else load_sync_manifest()
     except Exception as exc:  # noqa: BLE001 - any parse/IO failure must stop sync
-        raise RuntimeError(f"mirror scope derivation failed ({path}): {exc}") from exc
+        raise RuntimeError(f"mirror scope derivation failed ({path or 'repo manifest'}): {exc}") from exc
     tw = (data or {}).get("two_way") or {}
     dirs = tuple(f"{d}/**" for d in tw.get("dirs") or [])
     files = tuple(str(f) for f in tw.get("files") or [])

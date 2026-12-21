@@ -32,12 +32,10 @@
  ],
  "public": [
   ".githooks",
-  ".patches",
   "<root>/.prettierignore",
   "<root>/CI-REVIEW-2026-11-23-bn.md",
   "<root>/FEATURE_ANALYSIS.md",
   "config",
-  "ops",
   "scripts",
   "supabase"
  ]

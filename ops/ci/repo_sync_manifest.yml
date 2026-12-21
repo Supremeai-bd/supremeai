@@ -46,6 +46,11 @@ unsynced:
     - src-tauri
     - e2e
     - public
+    # B1 twin surface (public ops/ci) + patch protocol dirs — exist on both
+    # sides by design, managed by the twin guard / patch lane, NEVER auto-synced
+    # or evicted (evicting public ops/ci would undo B1 #1142).
+    - ops/ci
+    - .patches
   files:
     - AGENTS.md
     - LICENSE
