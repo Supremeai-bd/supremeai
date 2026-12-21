@@ -665,7 +665,7 @@ jobs:
               - '.github/workflows/unified-pipeline.yml'
               - '.github/workflows/ci-pr.yml'
       - name: Build and verify Tower tool contracts (offline)
-        if: steps.tower.outputs.contracts == 'true'
+        if: steps.tower.outputs.contracts == 'true' && hashFiles('infrastructure/mcp-control-plane/package.json') != ''
         working-directory: infrastructure/mcp-control-plane
         run: |
           npm ci

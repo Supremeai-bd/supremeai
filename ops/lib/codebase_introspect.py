@@ -196,7 +196,7 @@ def orphans(root: Path, refs: Dict[str, Set[str]],
 
 def build_report(root: Optional[Path] = None) -> IntrospectionReport:
     root = (root or find_repo_root(start=Path(__file__))).resolve()
-    scripts = discover_py_files(base=root / "scripts", root=root)
+    scripts = discover_py_files(base=root / "ops", root=root)
     tests = discover_py_files(base=root / "tests", root=root)
     corpus = _candidate_reference_files(root)
     refs = _build_reference_index(corpus)
