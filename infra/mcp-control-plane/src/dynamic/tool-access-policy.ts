@@ -13,6 +13,7 @@
  * কিন্তু admin দিয়ে runtime-তে role/client tool grant বদলাতে পারেন।
  */
 import {
+  listToolAccessGrants,
   resolveToolAccess,
   getControlPlaneHealth,
   type ControlPlaneHealth,
@@ -48,6 +49,55 @@ export async function decideToolAccess(req: ToolAccessRequest): Promise<ToolAcce
     req.staticAllows ? "allow" : "deny",
     req.profile
   );
+}
+
+/**
+ * Per-request batch dynamic deny resolver (TASK 12b B1 + D1).
+ *
+ * বাংলা মন্তব্য: tower_catalog-এ ~১৭৮টি টুলের প্রতিটির জন্য আলাদা করে
+ * DB/Redis কল না করে একবারেই `listToolAccessGrants()` পড়ে per-request
+ * denied সেট তৈরি করে (client > role > profile precedence অক্ষত)।
+ */
+export async function resolveDynamicDeniedTools(
+  role: string | undefined,
+  clientId: string | undefined,
+  profile: string | undefined,
+  toolNames: readonly string[],
+): Promise<Set<string>> {
+  const denied = new Set<string>();
+  if (toolNames.length === 0) return denied;
+  try {
+    const health = await getControlPlaneHealth();
+    if (!health.ssotAvailable || health.denyMode) return denied;
+    const grants = await listToolAccessGrants();
+    if (grants.length === 0) return denied;
+    const sorted = [...grants].sort((a, b) => b.priority - a.priority);
+    const scopes = [
+      ["client", clientId],
+      ["role", role],
+      ["profile", profile],
+    ] as const;
+
+    for (const toolName of toolNames) {
+      let decided: ToolAccessDecision | null = null;
+      for (const [scopeType, scopeValue] of scopes) {
+        if (!scopeValue) continue;
+        const match = sorted.find(
+          (g) => g.scopeType === scopeType && g.scopeValue === scopeValue && g.toolName === toolName,
+        );
+        if (match) {
+          decided = match.effect;
+          break;
+        }
+      }
+      if (decided === "deny") {
+        denied.add(toolName);
+      }
+    }
+  } catch {
+    // Fail-open on transient control-plane read failure (matches dynamicPolicyDenial)
+  }
+  return denied;
 }
 
 /** Health passthrough for observability (tooling/dashboards). */

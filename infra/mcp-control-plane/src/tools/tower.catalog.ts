@@ -39,8 +39,10 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { toolAccessError } from "../policy/mcp-access.js";
+import { RequestContextStore } from "../policy/auth.context.js";
+import { toolAccessError, toolAccessErrorAsync } from "../policy/mcp-access.js";
 import { toolListAccessError } from "../policy/tool-visibility.js";
+import { resolveDynamicDeniedTools } from "../dynamic/tool-access-policy.js";
 
 export type ToolRisk = "read" | "write" | "destructive";
 
@@ -172,16 +174,48 @@ export class TowerToolCatalog {
     return this.entries.size;
   }
 
-  /** Tools the CURRENT caller may both see and call (list ⊆ call invariant). */
+  /** Tools the CURRENT caller may both see and call (static gate). */
   private visible(): CatalogEntry[] {
     return [...this.entries.values()].filter((entry) => toolListAccessError(entry.name) === null);
   }
 
+  /** Async visible() enforcing dynamic tool_access_policy via single per-request read (B1 + D1). */
+  private async visibleAsync(): Promise<CatalogEntry[]> {
+    const staticVisible = this.visible();
+    if (staticVisible.length === 0) return staticVisible;
+    const ctx = RequestContextStore.getStore();
+    const denied = await resolveDynamicDeniedTools(
+      ctx?.role,
+      ctx?.clientId,
+      ctx?.toolProfile,
+      staticVisible.map((e) => e.name),
+    );
+    return denied.size === 0 ? staticVisible : staticVisible.filter((e) => !denied.has(e.name));
+  }
+
+  async searchAsync(options: {
+    query?: string;
+    domain?: string;
+    risk?: ToolRisk;
+    limit?: number;
+    cursor?: string;
+  }): Promise<CatalogPage> {
+    const visibleEntries = await this.visibleAsync();
+    return this.paginateEntries(visibleEntries, options);
+  }
+
   search(options: { query?: string; domain?: string; risk?: ToolRisk; limit?: number; cursor?: string }): CatalogPage {
+    return this.paginateEntries(this.visible(), options);
+  }
+
+  private paginateEntries(
+    entries: CatalogEntry[],
+    options: { query?: string; domain?: string; risk?: ToolRisk; limit?: number; cursor?: string },
+  ): CatalogPage {
     const query = (options.query ?? "").trim().toLowerCase();
     const domain = (options.domain ?? "").trim().toLowerCase();
     const limit = Math.min(Math.max(options.limit ?? 25, 1), 100);
-    const all = this.visible()
+    const all = entries
       .filter((entry) => (domain ? entry.domain === domain : true))
       .filter((entry) => (options.risk ? entry.risk === options.risk : true))
       .filter((entry) => {
@@ -211,6 +245,14 @@ export class TowerToolCatalog {
         "Call tower_describe({tool}) for the exact parameter contract before tower_invoke. " +
         "Summaries are truncated descriptions; the authoritative contract is the registered schema.",
     };
+  }
+
+  async describeAsync(name: string): Promise<{ ok: true; tool: Record<string, unknown> } | { ok: false; error: string }> {
+    const base = this.describe(name);
+    if (!base.ok) return base;
+    const dynDenial = await toolAccessErrorAsync(name);
+    if (dynDenial) return { ok: false, error: dynDenial };
+    return base;
   }
 
   describe(name: string): { ok: true; tool: Record<string, unknown> } | { ok: false; error: string } {
@@ -301,7 +343,7 @@ export class TowerToolCatalog {
     // client toolProfile is a curation layer ("visibility curates, RBAC
     // enforces"), so a tool hidden from tools/list stays callable here exactly
     // as it would on a direct call.
-    const denial = toolAccessError(entry.name);
+    const denial = (await toolAccessErrorAsync(entry.name)) ?? toolAccessError(entry.name);
     if (denial) return errorResult(denial);
 
     // Destructive targets need an explicit second signal at the master layer,
@@ -377,7 +419,7 @@ export function registerTowerCatalogTools(server: McpServer, catalog: TowerToolC
     },
     { readOnlyHint: true, idempotentHint: true },
     async (args) => {
-      const page = catalog.search(args as Parameters<TowerToolCatalog["search"]>[0]);
+      const page = await catalog.searchAsync(args as Parameters<TowerToolCatalog["search"]>[0]);
       return { content: [{ type: "text" as const, text: JSON.stringify(page, null, 2) }] };
     },
   );
@@ -391,7 +433,7 @@ export function registerTowerCatalogTools(server: McpServer, catalog: TowerToolC
     },
     { readOnlyHint: true, idempotentHint: true },
     async ({ tool }) => {
-      const described = catalog.describe(tool);
+      const described = await catalog.describeAsync(tool);
       if (!described.ok) return errorResult(described.error);
       return { content: [{ type: "text" as const, text: JSON.stringify(described.tool, null, 2) }] };
     },
