@@ -76,7 +76,7 @@ class TestAiSemanticPrVerifier(unittest.TestCase):
     def test_run_semantic_verification_fallback(self) -> None:
         files = ["core/security/auth.py"]
         diff = "+# clean security patch\n+def verify_token(): pass"
-        with patch("scripts.ci.ai_semantic_pr_verifier._get_api_providers", return_value=[]):
+        with patch("ops.ci.ai_semantic_pr_verifier._get_api_providers", return_value=[]):
             verdict = run_semantic_verification(files, diff)
         self.assertFalse(verdict["approved"])
         self.assertEqual(verdict["security_verdict"], "UNKNOWN")
@@ -88,15 +88,15 @@ class TestAiSemanticPrVerifier(unittest.TestCase):
 
     def test_inconsistent_llm_verdict_does_not_approve(self) -> None:
         with patch.dict("os.environ", {"SEMANTIC_VERIFIER_ALLOW_EXTERNAL_DIFF": "true"}), \
-             patch("scripts.ci.ai_semantic_pr_verifier._get_api_providers", return_value=[{"name": "fixture", "model": "m"}]), \
-             patch("scripts.ci.ai_semantic_pr_verifier.call_llm_provider", return_value='{"approved": true, "security_verdict": "FAIL", "anti_bloat_verdict": "PASS"}'):
+             patch("ops.ci.ai_semantic_pr_verifier._get_api_providers", return_value=[{"name": "fixture", "model": "m"}]), \
+             patch("ops.ci.ai_semantic_pr_verifier.call_llm_provider", return_value='{"approved": true, "security_verdict": "FAIL", "anti_bloat_verdict": "PASS"}'):
             verdict = run_semantic_verification(["core/security/auth.py"], "+change")
         self.assertFalse(verdict["approved"])
 
     def test_invalid_boolean_does_not_approve(self) -> None:
         with patch.dict("os.environ", {"SEMANTIC_VERIFIER_ALLOW_EXTERNAL_DIFF": "true"}), \
-             patch("scripts.ci.ai_semantic_pr_verifier._get_api_providers", return_value=[{"name": "fixture", "model": "m"}]), \
-             patch("scripts.ci.ai_semantic_pr_verifier.call_llm_provider", return_value='{"approved": "false", "security_verdict": "PASS", "anti_bloat_verdict": "PASS"}'):
+             patch("ops.ci.ai_semantic_pr_verifier._get_api_providers", return_value=[{"name": "fixture", "model": "m"}]), \
+             patch("ops.ci.ai_semantic_pr_verifier.call_llm_provider", return_value='{"approved": "false", "security_verdict": "PASS", "anti_bloat_verdict": "PASS"}'):
             verdict = run_semantic_verification(["core/security/auth.py"], "+change")
         self.assertFalse(verdict["approved"])
 
@@ -148,7 +148,7 @@ def test_pr_file_count_and_renamed_sensitive_path(monkeypatch):
 
 def test_no_external_diff_or_paid_calls_by_default(monkeypatch):
     monkeypatch.delenv("SEMANTIC_VERIFIER_ALLOW_EXTERNAL_DIFF", raising=False)
-    with patch("scripts.ci.ai_semantic_pr_verifier.call_llm_provider") as call:
+    with patch("ops.ci.ai_semantic_pr_verifier.call_llm_provider") as call:
         verdict = run_semantic_verification(["core/security/auth.py"], "+safe change")
     assert not verdict["approved"]
     call.assert_not_called()

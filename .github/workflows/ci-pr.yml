@@ -665,7 +665,7 @@ jobs:
               - '.github/workflows/unified-pipeline.yml'
               - '.github/workflows/ci-pr.yml'
       - name: Build and verify Tower tool contracts (offline)
-        if: steps.tower.outputs.contracts == 'true'
+        if: steps.tower.outputs.contracts == 'true' && hashFiles('infrastructure/mcp-control-plane/package.json') != ''
         working-directory: infrastructure/mcp-control-plane
         run: |
           npm ci
@@ -678,7 +678,7 @@ jobs:
           npm run test:github-guards
           NODE_OPTIONS="--import ./scripts/test-no-network.mjs" npm run test:ci
       - name: MCP policy parity — TS Tower vs Python engine (offline)
-        if: steps.tower.outputs.contracts == 'true'
+        if: steps.tower.outputs.contracts == 'true' && hashFiles('infrastructure/mcp-control-plane/policy_parity_dump.ts') != ''
         run: python3 ops/ci/check_mcp_policy_parity.py
 
   # ── ③ Branch freshness: update behind PRs and require a new synchronize run ──
@@ -722,7 +722,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: >-
-          python3 -m scripts.ci.pr_auto_merge_freshness
+          python3 -m ops.ci.pr_auto_merge_freshness
           --repo "$GITHUB_REPOSITORY"
           --pr-number "$PR_NUMBER"
           --expected-head "$EXPECTED_HEAD_SHA"
@@ -757,7 +757,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: python3 "$( [ -f ops/ci/owner_approval.py ] && echo ops/ci/owner_approval.py || echo ops/ci/owner_approval.py )" precheck --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER"
+        run: python3 ops/ci/owner_approval.py precheck --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER"
       - name: Check if this PR is active Rank-1 (lowest non-failing open PR)
         id: check
         env:
@@ -866,7 +866,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: >-
-          python3 -m scripts.ci.pr_auto_merge_freshness
+          python3 -m ops.ci.pr_auto_merge_freshness
           --repo "$GITHUB_REPOSITORY"
           --pr-number "$PR_NUMBER"
           --expected-head "$EXPECTED_HEAD_SHA"
@@ -1024,4 +1024,4 @@ jobs:
           SOURCE_RUN_ID: ${{ github.run_id }}
           SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
           SOURCE_HEAD_SHA: ${{ github.sha }}
-        run: python3 "$( [ -f ops/ci/workflow_annotation_summary.py ] && echo ops/ci/workflow_annotation_summary.py || echo ops/ci/workflow_annotation_summary.py )"
+        run: python3 ops/ci/workflow_annotation_summary.py

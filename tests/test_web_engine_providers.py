@@ -37,7 +37,7 @@ from gateway.service.providers.adapters import (
     eligible_chat_models,
 )
 
-ROUTER_SOURCE = REPO_ROOT / "gateway" / "dual_pool_priority_router.py"
+ROUTER_SOURCE = REPO_ROOT / "apps" / "gateway" / "dual_pool_priority_router.py"
 
 
 def _providers_declared_by_the_router() -> set[str]:

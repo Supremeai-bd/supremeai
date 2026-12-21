@@ -51,7 +51,7 @@ def test_edge_gateway_has_one_owner_and_compatible_workers_types():
     assert "npm run typecheck" in edge_run
     assert "Typecheck and test Private Core Edge Gateway" not in unified_text()
     assert any(s.get("with", {}).get("cache") == "npm" for s in ci_pr["edge-gateway"]["steps"]) or "npm ci" in edge_run
-    manifest = json.loads((ROOT / "infrastructure/edge-gateway/package.json").read_text())
+    manifest = json.loads((ROOT / "infra/edge-gateway/package.json").read_text())
     assert manifest["devDependencies"]["@cloudflare/workers-types"] == "5.20261201.1"
     assert manifest["devDependencies"]["wrangler"] == "4.171.0"
     assert "--force" not in edge_run
@@ -135,7 +135,7 @@ def test_clean_scan_and_cli_error_report(tmp_path):
     assert security_gate._evaluate_sarif(path)[0] == 0
     path.write_text(json.dumps(sarif("9")))
     output = tmp_path / "result.json"
-    r = subprocess.run([sys.executable, str(ROOT / "scripts/ci/security_gate.py"), "--sarif", str(tmp_path),
+    r = subprocess.run([sys.executable, str(ROOT / "ops/ci/security_gate.py"), "--sarif", str(tmp_path),
                         "--output", str(output)], capture_output=True, text=True, timeout=10, check=False)
     assert r.returncode == 1
     assert json.loads(output.read_text())["blocking_findings"]
@@ -237,7 +237,7 @@ def test_hosted_only_exceptions_are_specific_and_other_heavy_jobs_stay_guarded()
 
 def test_guardian_job_is_documented_and_live_contract_guard_passes():
     # বাংলা: workflow-only নাম যোগ করে SPEC parity ভাঙলে local focused suite-এই block।
-    result = subprocess.run([sys.executable, str(ROOT / "scripts/agents/check_loop_contract_parity.py")],
+    result = subprocess.run([sys.executable, str(ROOT / "ops/agents/check_loop_contract_parity.py")],
                             cwd=ROOT, capture_output=True, text=True, timeout=30, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Loop-contract parity OK" in result.stdout
@@ -251,7 +251,7 @@ def test_sarif_failure_annotation_preserves_reason_without_source_snippet(tmp_pa
                                                   "region": {"startLine": 12}}}]
     path, output = tmp_path / "scan.sarif", tmp_path / "gate.json"
     path.write_text(json.dumps(doc))
-    run = subprocess.run([sys.executable, str(ROOT / "scripts/ci/security_gate.py"),
+    run = subprocess.run([sys.executable, str(ROOT / "ops/ci/security_gate.py"),
                           "--sarif", str(path), "--output", str(output)],
                          env={**os.environ, "GITHUB_ACTIONS": "true"}, capture_output=True, text=True, timeout=10, check=False)
     assert run.returncode == 1
@@ -381,7 +381,7 @@ def test_main_push_ignores_housekeeping_but_keeps_governance_and_mirror():
     doc = yaml.safe_load(WORKFLOW.read_text())
     triggers = doc.get("on", doc.get(True))
     assert triggers["push"]["paths"] == [
-        "**", "!**/*.md", "!config/pr_pipeline_queue.yaml", "!scripts/ops/_INDEX.md",
+        "**", "!**/*.md", "!config/pr_pipeline_queue.yaml", "!ops/ops/_INDEX.md",
         "**/AGENTS.md", ".github/**", "public-mirror/**"]
     # Bangla (queue retired, continuation of #2336): PR-mode dispatch inputs are gone;
     # PR CI = ci-pr.yml (pull_request trigger, no path filter on PR coverage).
@@ -516,7 +516,7 @@ def test_duplicate_guard_runs_once_per_pr_and_stays_fail_closed():
     ci_pr = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
     steps = [s for s in ci_pr["checks"]["steps"] if "detect_new_duplicates.py" in str(s.get("run", ""))]
     assert len(steps) == 1 and "--allow-missing-engine" not in steps[0]["run"] and "--max-new 0" in steps[0]["run"]
-    entry = ["python", "scripts/ci/detect_new_duplicates.py", "--allow-missing-engine"]
+    entry = ["python", "ops/ci/detect_new_duplicates.py", "--allow-missing-engine"]
     assert entry in run_all_guards.GUARDS and entry in run_all_guards.PR_GATE_DEDICATED
     env = dict(os.environ, GITHUB_EVENT_NAME="pull_request")
     assert run_all_guards.is_pr_lane(env) and not run_all_guards.is_pr_lane({"GITHUB_EVENT_NAME": "schedule"})
@@ -532,6 +532,6 @@ def test_pr_lane_roster_listing_omits_only_the_dedicated_duplicate_entry(monkeyp
     run_all_guards.main(["--fast", "--no-path-filter", "--list"])
     pr = capsys.readouterr().out.splitlines()
     dropped = set(nightly) - set(pr)
-    assert dropped <= {"python scripts/ci/detect_new_duplicates.py --allow-missing-engine",
+    assert dropped <= {"python ops/ci/detect_new_duplicates.py --allow-missing-engine",
                        "python scripts/ops/generate_script_index.py --check"}
-    assert "python scripts/ci/detect_new_duplicates.py --allow-missing-engine" in dropped
+    assert "python ops/ci/detect_new_duplicates.py --allow-missing-engine" in dropped

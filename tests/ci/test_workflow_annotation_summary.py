@@ -275,7 +275,7 @@ def test_every_workflow_reporter_is_always_nonblocking_readonly_and_terminal(pat
     assert checkout["with"]["ref"] == "${{ github.event.repository.default_branch }}"
     assert checkout["with"]["persist-credentials"] is False
     assert checkout["uses"].startswith("actions/checkout@")
-    assert run["run"] == "python3 scripts/ci/workflow_annotation_summary.py"
+    assert run["run"] == "python3 ops/ci/workflow_annotation_summary.py"
     assert run["env"] == {
         "GH_TOKEN": "${{ github.token }}", "SOURCE_RUN_ID": "${{ github.run_id }}",
         "SOURCE_RUN_ATTEMPT": "${{ github.run_attempt }}", "SOURCE_HEAD_SHA": "${{ github.sha }}",

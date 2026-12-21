@@ -85,7 +85,7 @@ def test_api_failure_is_not_current():
 
 
 def _sync_module():
-    spec = importlib.util.spec_from_file_location("sync_drain_f", ROOT / "scripts/ci/sync_pr_queue_labels.py")
+    spec = importlib.util.spec_from_file_location("sync_drain_f", ROOT / "ops/ci/sync_pr_queue_labels.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
