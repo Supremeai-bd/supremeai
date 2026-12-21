@@ -139,7 +139,51 @@ def test_filter_matches_engine_local_only_contract():
     doc = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
     triggers = doc.get("on", doc.get(True)) or {}
     assert set(triggers["issues"]["types"]) == {"opened", "closed", "reopened"}
-    assert doc["concurrency"]["cancel-in-progress"] is True
+
+
+def _gh_expr(val: str) -> str:
+    """`${{ … }}` কভার ছাড়িয়ে অন্তর্নিহিত expression ফেরত দেয় (পূর্বে prefix থাকতে পারে)।"""
+    v = val.strip()
+    start = v.find("${{")
+    end = v.rfind("}}")
+    assert start != -1 and end > start, v
+    return v[start + 3 : end].strip()
+
+
+def test_cancel_in_progress_only_for_state_lane():
+    """বাংলা (#1071): state-batch lane cancel করে (burst coalesce), কিন্তু opened/manual lane কখনো নয়।"""
+    doc = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    expr = _gh_expr(doc["concurrency"]["cancel-in-progress"])
+    assert _evaluate(expr, _issues("closed")) is True
+    assert _evaluate(expr, _issues("reopened")) is True
+    assert _evaluate(expr, _issues("opened")) is False
+    assert _evaluate(expr, {"event_name": "workflow_dispatch", "event": {}}) is False
+
+
+def test_concurrency_groups_split_manual_immediate_and_state_lanes():
+    """বাংলা (#1071): তিনটি আলাদা গ্রুপ — manual, immediate (opened), state-batch (closed/reopened)।"""
+    doc = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    group = _gh_expr(doc["concurrency"]["group"])
+    for lane in ("'manual'", "'immediate'", "'state-batch'"):
+        assert lane in group, lane
+
+
+def test_state_lane_debounces_and_dispatches_coalesced_reconcile():
+    """বাংলা (#1071): closed/reopen burst → debounce → issue_number-হীন state-reconcile একটিই dispatch।"""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "RELAY_DEBOUNCE_SECONDS" in text
+    assert "github.event.action != 'opened'" in text
+    assert "client_payload[action]=state-reconcile" in text
+    # coalesced শাখায় issue_number যায় না — পাবলিক পাশে পূর্ণ reconcile চলে।
+    state_branch = text.split("else", 1)[-1]
+    assert "client_payload[issue_number]" not in state_branch
+
+
+def test_opened_lane_keeps_targeted_payload():
+    """বাংলা (#1071): opened ইভেন্ট এখনো targeted payload পায় — duplicate-স্ক্যান নীতি অক্ষত।"""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "client_payload[issue_number]=$ISSUE_NUM" in text
+    assert "client_payload[action]=$ISSUE_ACTION" in text
 
 
 def test_manual_dispatch_honours_reconcile_input():

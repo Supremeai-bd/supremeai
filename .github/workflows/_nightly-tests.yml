@@ -194,12 +194,12 @@ jobs:
       # backend/pyproject.toml-এর locust-কমেন্টে)।
       - name: Install Locust (isolated to this runner)
         if: steps.target.outputs.skip != 'true'
-        working-directory: ./core
+        working-directory: ./apps/core
         run: python -m pip install --disable-pip-version-check "locust>=2.29,<3.0"
 
       - name: Run Locust (100 users, 15 minutes)
         if: steps.target.outputs.skip != 'true'
-        working-directory: ./core
+        working-directory: ./apps/core
         run: |
           set -euo pipefail
           locust -f tests/load/locustfile.py \
@@ -210,7 +210,7 @@ jobs:
 
       - name: SLO verdict from Locust CSV (p95 + failure ratio)
         if: steps.target.outputs.skip != 'true'
-        working-directory: ./core
+        working-directory: ./apps/core
         run: |
           set -euo pipefail
           python - <<'PY'
@@ -288,9 +288,9 @@ jobs:
       # job-ই একমাত্র জায়গা যেখানে কেওস-চিহ্নিত ড্রিল (429-storm breaker,
       # memory-pressure hold) চলে। সব লোকাল/mocked — নেটওয়ার্ক নেই।
       - name: Run chaos-marked tests
-        working-directory: ./core
+        working-directory: ./apps/core
         env:
-          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/core
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/apps:${{ github.workspace }}/apps/core
         run: |
           set -euo pipefail
           python -m pytest tests/chaos -m chaos --no-cov -q --timeout=60 -p no:cacheprovider 2>&1 | tee /tmp/chaos_output.txt
@@ -553,16 +553,16 @@ jobs:
           mode: prepare
 
       - name: Install Chromium binary
-        working-directory: ./core
+        working-directory: ./apps/core
         run: playwright install chromium --with-deps
 
       # বাংলা মন্তব্য (Tier-3): e2e-চিহ্নিত আসল-ব্রাউজার টেস্ট — সেশন-সমান্তরালতা,
       # RSS/orphan-প্রসেস গার্ড, vision-grounding ক্যাসকেড। PR-CI deselect করে।
       # বাংলা: browser/ মডিউলগুলো core.* import করে — তাই repo root + core PYTHONPATH-এ।
       - name: Run real-browser e2e suite
-        working-directory: ./browser
+        working-directory: ./apps/browser
         env:
-          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/core
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/apps:${{ github.workspace }}/apps/core
         run: |
           set -euo pipefail
           python -m pytest tests -m e2e -q --timeout=120 -p no:cacheprovider 2>&1 | tee /tmp/browser_e2e_output.txt
