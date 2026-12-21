@@ -172,7 +172,7 @@ jobs:
       - name: Runner probe exception and exec checks
         run: ruff check --isolated --select BLE001,S110,S102 ops/ci/check_opportunistic_audit.py ops/ci/resolve_execution_tier.py
       - name: Compile-check every deploy-critical Python path
-        run: python -m compileall -q gateway core browser scripts
+        run: python -m compileall -q apps/gateway apps/core apps/browser ops
       - name: SLE ledger script sanity (measurement only)
         run: python3 ops/ci/sle_ledger.py --help >/dev/null
       - name: Validate GitHub workflow semantics
