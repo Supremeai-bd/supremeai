@@ -264,6 +264,13 @@ def test_every_deployed_python_service_is_an_anchor(real_report: Report):
 
 def test_gateway_and_core_are_anchored(real_report: Report):
     assert "apps.gateway.service.app" in real_report.entrypoints_found
+    # The `core` service (entrypoint `python main.py`, build context apps/core) must
+    # anchor `apps.core.main`, NOT the bare `apps` package root. A regression here
+    # silently drops the core runtime's real entrypoint (seen: `apps` anchored 1
+    # module while `apps.core.main` anchored the whole core subtree — the live mesh
+    # looked anchored by a package, not a service).
+    assert "apps.core.main" in real_report.entrypoints_found
+    assert "apps" not in real_report.entrypoints_found
     assert any(m.startswith("apps.core.") for m in real_report.entrypoints_found)
 
 
@@ -853,3 +860,62 @@ def test_protocol_dispatchers_and_live_shell_chain(tmp_path: Path):
     assert "ops.ci.via_dead_shell" in rep.unreachable, "an unreached .sh must not resurrect its targets"
     assert "ops.ci.excluded" in rep.unreachable, "git pathspec exclusion ':!x.py' is not a call"
     assert "ops.ci.prose_only" in rep.unreachable, "SKILL.md prose is documentation, not an entry"
+
+
+def test_reachable_modules_are_fully_attributed(real_report: Report):
+    """Every reachable module is pinned to the entrypoint(s) that make it live.
+
+    The old guardian left 289 "reachable but unattributed" modules (the
+    apps.core.* opaque-subtree members had no incoming edge, so they formed an
+    opaque floating pile). After attribution they are each mapped to their opaque
+    importer and, transitively, to the entrypoints that reach it. The genuine
+    floating set (reachable, no importer, not an entrypoint itself) must be empty.
+    """
+    assert real_report.floating == [], real_report.floating
+    # Every reachable module has an attribution entry, and entrypoints attribute to
+    # themselves.
+    assert set(real_report.attribution) == real_report.reachable
+    for ep in (e for e in real_report.entrypoints_found if not e.startswith("@")):
+        info = real_report.attribution.get(ep)
+        assert info is not None, f"entrypoint {ep} missing from attribution"
+        assert ep in info["entrypoints"], f"{ep} must originate from itself"
+        assert info["kind"] == "entrypoint"
+
+
+def test_unreachable_modules_are_classified_intentional_or_orphan(real_report: Report):
+    """The unreachable set is split into intentional isolation vs real defects.
+
+    A module under a tooling/deploy tree (infra/, ops/ …) that nothing imports is
+    intentional isolation, not a gap; a module under a runtime package that nothing
+    imports is a genuine orphan. The classifier must tag every unreachable module
+    with one of these two categories and a human-readable reason.
+    """
+    assert real_report.unreachable_classification, "no unreachable modules to classify"
+    for module, info in real_report.unreachable_classification.items():
+        assert info["category"] in {"intentional_isolated", "production_orphan"}, info
+        assert info["reason"], f"{module} has no classification reason"
+        assert "frozen_in_baseline" in info
+    # No genuinely orphaned *production* code is currently live-unreachable: the
+    # 13 unreachable modules are all standalone infra/ops tooling by design.
+    orphans = [
+        m for m, i in real_report.unreachable_classification.items()
+        if i["category"] == "production_orphan" and not i["frozen_in_baseline"]
+    ]
+    assert orphans == [], f"actionable production orphans: {orphans}"
+
+
+def test_attribution_summary_splits_deployment_from_dispatcher(real_report: Report):
+    """Deployment anchors and CI dispatchers are reported separately.
+
+    The broad dispatcher regex (workflows, Makefile, hooks, constitution, skills)
+    names many scripts, so it would otherwise drown out the deployment entrypoints
+    that actually anchor production traffic. The summary must keep the two apart.
+    """
+    payload = build_json(real_report)
+    summary = payload["attribution_summary"]
+    assert "by_entrypoint_deployment" in summary
+    assert "by_entrypoint_dispatcher" in summary
+    # The core deployment service anchors the bulk of the production mesh.
+    dep = summary["by_entrypoint_deployment"]
+    assert dep.get("apps.core.main", 0) > 1000
+    assert dep.get("apps.gateway.service.app", 0) > 1000
