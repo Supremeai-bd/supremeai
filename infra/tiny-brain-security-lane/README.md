@@ -41,6 +41,28 @@ python infra/tiny-brain-distill/train_lora.py \
     --run --model Qwen/Qwen2.5-0.5B-Instruct --out ./adapter_security_out
 ```
 
+## Headless free-GPU Colab run (no browser kept open)
+
+Kaggle GPU needs phone/ID verification (pre-tier gate), so Colab is the free-GPU path.
+Free Colab still requires **one** browser-based Google sign-in (OAuth) the first time —
+you cannot get a free Colab GPU without ever opening a browser. After that:
+
+1. Open `colab_train_security_lane.ipynb` (this dir) in Colab.
+2. **Runtime → Change runtime type → GPU (T4)**.
+3. Run the cells. The notebook mounts GDrive (so the adapter survives Colab's
+   ephemeral `/content`), clones the training branch, installs deps (it does **not**
+   reinstall Colab's CUDA `torch`), flips `review_status` to `approved` in your local
+   copy, and trains to GDrive.
+4. **Enable background execution** (Runtime ▸ background toggle / the background icon)
+   and **close the browser tab** — the runtime keeps training. Reconnect later to read
+   the `adapter saved -> ...` line.
+5. Limits: free Colab caps a session ~12h and may idle-disconnect ~90 min; GDrive mount
+   keeps the adapter. Push to Hugging Face via the optional cell if you want it off-Colab.
+
+> Why not reinstall torch: Colab already ships a CUDA-enabled torch; `pip install torch`
+> would clobber the GPU build. The notebook installs only `transformers peft trl
+> accelerate datasets`.
+
 ## নিয়ম
 - `strategy.steps` = dot-free capability identifiers (manifest-এর `step_id`); dots নিষিদ্ধ (`build_trace_dataset._is_identifier`)।
 - `consent_to_learn` সবসময় true; `verified` সবসময় false (F2 contract)।
