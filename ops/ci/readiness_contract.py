@@ -52,7 +52,7 @@ def main() -> int:
 
     # 3. Check required secret names definition in secret_vault
     if args.check_required_names or not args.self_test:
-        vault_path = REPO_ROOT / "core" / "security" / "secret_vault.py"
+        vault_path = REPO_ROOT / "apps" / "core" / "security" / "secret_vault.py"
         if not vault_path.is_file():
             errors.append(f"Missing secret vault: {vault_path}")
         else:
