@@ -653,6 +653,8 @@ _PROTOCOL_DISPATCHERS = (
 #: the dead scripts that only a dead shell wrapper still mentions.
 _SHELL_DISPATCHER_GLOBS = (
     "scripts/**/*.sh",
+    "ops/**/*.sh",
+    "apps/**/*.sh",
     ".github/**/*.sh",
     "skills/**/*.sh",
 )

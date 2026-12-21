@@ -20,7 +20,7 @@ DESIGN PRINCIPLES
   - Byte-identity by blob SHA: git blob sha কনটেন্ট-অ্যাড্রেসড — sha সমান = বাইট
     সমান (studio-parity closeout sweep ও parity gate-এর একই পদ্ধতি)।
   - Calibrated: কেবল স্যাটেলাইটের নিজের anchor dir-ই residue; অন্য বৈধ root dir
-    (যেমন studio-র `infra/cloudflare-studio-proxy` — closeout-প্রমাণিত
+    (যেমন studio-র `infrastructure/cloudflare-studio-proxy` — closeout-প্রমাণিত
     intended) কখনো পতাকাঙ্কিত হয় না।
 
 MODES
@@ -95,7 +95,7 @@ def classify_residue(entries: list[dict], anchor: str) -> dict:
     বাংলা: root twin index = anchor/ ছাড়া সব blob। `<anchor>/<rest>` ফাইলের
     twin `<rest>`; blob-SHA সমান → identical, ভিন্ন → diverged (split-brain),
     twin অনুপস্থিত → nested-only। `anchor/`-এর বাইরের কিছুই স্পর্শ করা হয় না
-    (calibration: বৈধ infra/ ইত্যাদি অস্পৃষ্ট)।
+    (calibration: বৈধ infrastructure/ ইত্যাদি অস্পৃষ্ট)।
     """
     blobs = [e for e in entries if e.get("type") == "blob" and isinstance(e.get("path"), str)]
     prefix = anchor.rstrip("/") + "/"
@@ -193,7 +193,7 @@ def render_human(report: dict) -> str:
             "verdict: RESIDUE FOUND — deletion worklist above (per-file satellite blob SHAs "
             "pin the fail-closed apply preimage). Cleanup rides the satellite/admin lane "
             f"(governing issue #{GOVERNING_ISSUE}); dispatch-time prevention already lives in "
-            "ops/bridge/bridge_intake.py split_brain_duplicates."
+            "scripts/bridge/bridge_intake.py split_brain_duplicates."
         )
     elif report["verdict"] == "clean":
         lines.append("verdict: CLEAN — no #1676-class residue on any scanned satellite")
@@ -264,12 +264,12 @@ def self_test() -> int:
         return f"sha{i:03d}"
 
     # ফিক্সচার A — studio-শ্রেনির satellite: ১ identical, ১ diverged, ২ nested-only;
-    # বৈধ infra/ dir (closeout-প্রমাণিত intended) অবশ্যই অস্পৃষ্ট থাকবে।
+    # বৈধ infrastructure/ dir (closeout-প্রমাণিত intended) অবশ্যই অস্পৃষ্ট থাকবে।
     fixture_a = [
         {"path": "package.json", "type": "blob", "sha": sha(1)},
         {"path": "src/utils/api.ts", "type": "blob", "sha": sha(2)},
         {"path": "src/styles/cockpit.css", "type": "blob", "sha": sha(3)},
-        {"path": "infra/cloudflare-studio-proxy/wrangler.toml", "type": "blob", "sha": sha(4)},
+        {"path": "infrastructure/cloudflare-studio-proxy/wrangler.toml", "type": "blob", "sha": sha(4)},
         {"path": "studio", "type": "tree", "sha": sha(5)},
         {"path": "studio/package.json", "type": "blob", "sha": sha(1)},      # identical twin
         {"path": "studio/src/utils/api.ts", "type": "blob", "sha": sha(9)},  # diverged twin
@@ -285,7 +285,7 @@ def self_test() -> int:
     expect(by_path["studio/src/utils/api.ts"]["classification"] == "diverged", "A: diverged class")
     expect(by_path["studio/src/services/apiClient.ts"]["classification"] == "nested-only", "A: nested-only class")
     expect(by_path["studio/infrastructure/cloudflare-studio-proxy/wrangler.toml"]["classification"] == "identical", "A: nested infrastructure twin matched")
-    expect(all(not r["path"].startswith("infra/") for r in got["residue"]), "A: legitimate root infra/ untouched")
+    expect(all(not r["path"].startswith("infrastructure/") for r in got["residue"]), "A: legitimate root infrastructure/ untouched")
     expect(by_path["studio/src/utils/api.ts"]["twin"] == "src/utils/api.ts", "A: twin strips exactly one anchor segment")
 
     # ফিক্সচার B — পরিষ্কার satellite: anchor dir নেই।
