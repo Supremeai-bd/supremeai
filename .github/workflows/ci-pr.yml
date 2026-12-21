@@ -1006,12 +1006,68 @@ jobs:
       upload-sarif: false
       fail-on-vuln: true
 
+  # ── ⑥.5 Advisory AI PR review (non-blocking, admin-HITL input) ───────────────
+  # বাংলা: প্রতিটি rank-1 same-repo PR-এ ops/ci/ai_pr_review.py-এর benefit/risk
+  # পরামর্শ-কমেন্ট। Constitution-এ নীতিটা ছিল (rules.yml :: ai_pr_review_policy),
+  # invocation-ওয়্যার ছিল না — এই job-ই সেই গ্যাপ বন্ধ করে। কঠোর সীমা অপরিবর্তিত:
+  # শুধু পরামর্শ (কখনো approve/close/merge করে না), fail-open (continue-on-error —
+  # advisory কখনো CI আটকায় না), kill switch রেপো-ভেরিয়েবল AI_PR_REVIEW=off,
+  # diff-fingerprint cache (একই diff-এ LLM খরচ দ্বিতীয়বার নয়), secret redaction
+  # LLM-পাঠানোর আগেই।
+  ai-pr-review:
+    name: "Advisory AI PR Review (benefit/risk, non-blocking)"
+    needs: [rank-gate]
+    if: >-
+      !cancelled() &&
+      needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      needs.rank-gate.outputs.held == 'false' &&
+      (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
+      github.event.pull_request.base.ref == 'main' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    continue-on-error: true # advisory: a broken review must never redden the PR
+    permissions:
+      contents: read
+      pull-requests: write # posting the advisory comment via gh api
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0 # ai_pr_review reads main's recent blob history (revert/resurrect signals)
+          persist-credentials: false
+      - uses: ./.github/actions/python-setup
+        with:
+          checkout: "false"
+      - name: Post advisory benefit/risk review comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          # Infisical supplies the LLM key pools; repo secrets are the fallback
+          # (same convention as _nightly-monitors.yml).
+          INFISICAL_HOST: https://app.infisical.com
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+          INFISICAL_ALLOW_EMPTY: "1"
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
+          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+          SAMBANOVA_API_KEY: ${{ secrets.SAMBANOVA_API_KEY }}
+          COHERE_API_KEY: ${{ secrets.COHERE_API_KEY }}
+          TOGETHER_API_KEY: ${{ secrets.TOGETHER_API_KEY }}
+        run: |
+          python ops/runtime/infisical_bootstrap.py \
+            python ops/ci/ai_pr_review.py --pr "${{ github.event.pull_request.number }}"
+
   # ── ⑦ Summarize Workflow Warnings (surface hidden warnings in Summary) ──
   warning-summary:
     name: "Summarize Workflow Warnings"
     if: always() && needs.rank-gate.outputs.is_rank_1 == 'true'
     continue-on-error: true
-    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, branch-freshness, auto-merge, promote-next-rank-1, trivy, osv-pr]
+    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, branch-freshness, auto-merge, promote-next-rank-1, trivy, osv-pr, ai-pr-review]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

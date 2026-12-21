@@ -127,12 +127,24 @@ def api_key_auth_record(entropy: str, token: str) -> Dict[str, Any] | None:
         or not 1 <= rate_limit_rpm <= 60_000
     ):
         return None
+    # #2596 E2: a minted key may carry a catalog key_type (unified / vision /
+    # task-* / train). Pass it through when present and well-formed so the
+    # serving path can enforce the type's model set (honest deny); anything
+    # else stays untyped — old records keep today's behaviour unchanged.
+    key_type = record.get("key_type")
+    if key_type is not None and (
+        not isinstance(key_type, str)
+        or not key_type.strip()
+        or key_type.strip() != key_type
+    ):
+        return None
     return {
         "id": record_id,
         "user_id": str(row["user_id"]),
         "scopes": list(scopes),
         "expires_at": float(expires_at),
         "rate_limit_rpm": rate_limit_rpm,
+        "key_type": key_type,
     }
 
 

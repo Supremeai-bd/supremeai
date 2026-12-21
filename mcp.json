@@ -29,7 +29,7 @@
     "supremeai-mcp-tower": {
       "command": "node",
       "args": [
-        "${SUPREMEAI_ROOT}/infrastructure/mcp-control-plane/dist/index.js"
+        "${SUPREMEAI_ROOT}/infra/mcp-control-plane/dist/index.js"
       ],
       "env": {
         "MCP_MODE": "stdio",

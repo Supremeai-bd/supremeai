@@ -1,0 +1,64 @@
+{
+  "_comment": "Key-type catalog SSOT (#2596 E2) — typed SUPREMEAI_API_KEY presets. 'kon api key er jonno kon and koto gulo free model kaj kore' er ek-nokhor-e uttor: ekhane protita type-er scope × models × rate-limit ache. Mint: ops/ci/generate_gateway_keys.py --type <name>. Serving: service/key_type_policy.py (honest deny, never-widen). Admin UI: GET /admin/model-bindings → key_types. Fail-closed schema: unknown field/unknown type = ConfigError (loader).",
+  "schema_version": "gateway-key-types/1",
+  "types": {
+    "unified": {
+      "description": "One key = every provider / every model (broad scope, strictest budget — blast radius is maximal).",
+      "description_bn": "এক key-তে সব provider/সব model; blast radius সর্বোচ্চ বলে budget সর্বনিম্ন।",
+      "lane": "serving",
+      "scopes": ["chat", "models"],
+      "models": [
+        "supreme-core",
+        "supreme-spark",
+        "supreme-reason",
+        "supreme-deep",
+        "supremeai-web",
+        "supremeai-api",
+        "supremeai-webhook",
+        "supremeai-turbo",
+        "auto"
+      ],
+      "rate_limit": {"max_requests": 60, "window_seconds": 60}
+    },
+    "vision": {
+      "description": "Vision-capable models only; image endpoints stay in scope, cheap text lanes do not.",
+      "description_bn": "শুধু vision-capable model — ছবি-প্রশ্নের key সস্তা টেক্সট-লেনে খরচ হবে না।",
+      "lane": "serving",
+      "scopes": ["chat", "models"],
+      "models": ["supreme-core", "supreme-deep"],
+      "rate_limit": {"max_requests": 30, "window_seconds": 60}
+    },
+    "task-coding": {
+      "description": "Coding-task lane: reasoning-grade models, no ultra-cheap spark tier.",
+      "description_bn": "কোডিং-কাজের key — reasoning-grade model; spark-শ্রেণি বাদ।",
+      "lane": "serving",
+      "scopes": ["chat", "models"],
+      "models": ["supreme-core", "supreme-reason", "auto"],
+      "rate_limit": {"max_requests": 40, "window_seconds": 60}
+    },
+    "task-chat": {
+      "description": "High-volume chat lane on the cheap/fast tiers.",
+      "description_bn": "বেশি-ভলিউম চ্যাট key — সস্তা/দ্রুত tier-এ সীমাবদ্ধ।",
+      "lane": "serving",
+      "scopes": ["chat", "models"],
+      "models": ["supreme-spark", "supremeai-web", "supremeai-turbo", "auto"],
+      "rate_limit": {"max_requests": 120, "window_seconds": 60}
+    },
+    "task-audit-lowtoken": {
+      "description": "Low-token audit lane: cheapest tier, tightest budget, nothing else.",
+      "description_bn": "অল্প-token অডিট key — সবচেয়ে সস্তা tier, সবচেয়ে টাইট budget।",
+      "lane": "serving",
+      "scopes": ["chat", "models"],
+      "models": ["supreme-spark"],
+      "rate_limit": {"max_requests": 20, "window_seconds": 60}
+    },
+    "train": {
+      "description": "Tiny AI Brain training lane. Never serves /v1/chat/completions (empty model set = honest deny); consumes its own provider-key budget via core train_lane.py so brain training can never drain serving quota (#2596 E4).",
+      "description_bn": "Tiny AI Brain ট্রেনিং-লেন — chat serving-এ কখনো বসে না (models খালি = সৎ deny); core train_lane.py-র আলাদা budget খরচ করে, তাই brain-train কখনো serving quota খেয়ে ফেলে না।",
+      "lane": "train",
+      "scopes": ["chat", "models"],
+      "models": [],
+      "rate_limit": {"max_requests": 30, "window_seconds": 3600}
+    }
+  }
+}

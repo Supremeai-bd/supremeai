@@ -62,8 +62,13 @@ def _attach_answer_metadata(response: Any, body: Any) -> Any:
 # ── OpenAI Surface ───────────────────────────────────────────────────────────
 
 @router.get("/v1/models")
-async def list_models():
-    """Returns available virtual models list (SupremeAI Sole Identity Tiers)."""
+async def list_models(request: Request):
+    """Returns available virtual models list (SupremeAI Sole Identity Tiers).
+
+    #2596 E2: a key_type-typed credential sees only its type's models —
+    "কোন API key-এ কোন কোন model চলে" এদেরই সৎ সংকুচিত দৃশ্য। Untyped
+    key/session/guest আগের মতোই পুরো তালিকা (fail-open pass-through)।
+    """
     healthy_total = _seam("squad").stats()["total_healthy_keys"] if _seam("squad") else 0
     models_data = [
         {
@@ -139,6 +144,13 @@ async def list_models():
             "healthy_keys": healthy_total + 1,
         },
     ]
+    try:
+        from .key_type_policy import filter_models_list
+    except ImportError:  # pragma: no cover — flat deploy layout
+        from key_type_policy import filter_models_list  # type: ignore[no-redef]
+    state = getattr(request, "state", None)
+    record = getattr(state, "api_key_auth", None) or getattr(state, "key_record", None)
+    models_data = filter_models_list(record, models_data)
     return {"object": "list", "data": models_data}
 
 

@@ -57,6 +57,7 @@ def build_keys(
     owner_prefix: str,
     max_requests: int | None,
     window_seconds: int | None,
+    key_type: str | None = None,
     token_factory=secrets.token_urlsafe,
 ) -> list[dict]:
     """Return `count` key entries: public policy metadata + the secret value."""
@@ -81,6 +82,8 @@ def build_keys(
             "scopes": list(scopes),
             "secret": KEY_PREFIX + token_factory(32),
         }
+        if key_type:
+            entry["key_type"] = key_type
         if rate_limit:
             entry["rate_limit"] = rate_limit
         keys.append(entry)
@@ -96,6 +99,8 @@ def policy_block(keys: list[dict]) -> dict[str, dict]:
             "scopes": key["scopes"],
             "env": key["env"],
         }
+        if key.get("key_type"):
+            meta["key_type"] = key["key_type"]
         if key.get("rate_limit"):
             meta["rate_limit"] = key["rate_limit"]
         block[key["key_id"]] = meta
@@ -136,10 +141,91 @@ def generated_by_owner(block: dict[str, dict]) -> dict[str, str]:
     return {meta["owner"]: meta["env"] for meta in block.values()}
 
 
+# ── Typed-key presets (#2596 E2) ─────────────────────────────────────────────
+
+def _load_type_entry(name: str) -> dict:
+    """Validated catalog entry for `name` (raises ValueError with the honest reason)."""
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+    from apps.gateway.service.key_type_policy import type_entry  # noqa: E402
+
+    try:
+        entry = type_entry(name)
+    except ValueError as exc:
+        raise ValueError(f"key-type catalog unreadable: {exc}") from None
+    if entry is None:
+        raise ValueError(
+            f"unknown key type {name!r} — pick from --list-types "
+            "(catalog: apps/gateway/config/api_key_types.json)"
+        )
+    return entry
+
+
+def resolve_type_preset(
+    name: str,
+    *,
+    scopes_override: tuple[str, ...] | None,
+    max_requests: int | None,
+    window_seconds: int | None,
+) -> tuple[tuple[str, ...], int | None, int | None]:
+    """Preset (scopes, max_requests, window_seconds) for a mint --type.
+
+    Rules (never-widen, explicit-CLI-wins-but-only-narrower):
+    - scopes default to the type's scopes; an explicit --scopes must stay a
+      SUBSET of the type's scopes (a key type may only narrow).
+    - budget defaults to the type's rate_limit; explicit --max-requests /
+      --window-seconds override (still the owner's own bucket, never wider
+      than the type's intent — budgets are per-owner, not a model gate).
+    """
+    entry = _load_type_entry(name)
+    if scopes_override:
+        outside = set(scopes_override) - set(entry["scopes"])
+        if outside:
+            raise ValueError(
+                f"--scopes {sorted(scopes_override)} leave the {name} type's scopes "
+                f"{sorted(entry['scopes'])} — a key type may only narrow"
+            )
+        scopes = scopes_override
+    else:
+        scopes = tuple(entry["scopes"])
+    preset = entry.get("rate_limit") or {}
+    return scopes, (max_requests or preset.get("max_requests")), (window_seconds or preset.get("window_seconds"))
+
+
+def list_types() -> int:
+    """Print the catalog one-per-line with models + budget (operator surface)."""
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+    from apps.gateway.service.key_type_policy import load_catalog  # noqa: E402
+
+    try:
+        catalog = load_catalog()
+    except ValueError as exc:
+        print(f"::error::key-type catalog unreadable: {exc}", file=sys.stderr)
+        return 2
+    for name in sorted(catalog):
+        entry = catalog[name]
+        budget = entry.get("rate_limit") or {}
+        per_min = budget.get("max_requests")
+        models = ", ".join(entry["models"]) or "(none — train-lane key, no chat serving)"
+        print(f"{name:22} lane={entry['lane']:7} models=[{models}]")
+        if per_min:
+            window = budget.get("window_seconds", 60)
+            print(f"{'':22} budget={per_min}/{window}s  {entry['description_bn']}")
+        else:
+            print(f"{'':22} budget=(global)  {entry['description_bn']}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Generate SupremeAI gateway client keys")
     ap.add_argument("--count", type=int, default=6, help="how many keys (default 6)")
-    ap.add_argument("--scopes", default="chat", help="comma-separated scopes")
+    ap.add_argument("--scopes", default="", help="comma-separated scopes (default: the type's scopes)")
+    ap.add_argument("--type", dest="key_type", default=None,
+                    help="mint from a catalog preset (#2596 E2): unified, vision, "
+                         "task-coding, task-chat, task-audit-lowtoken, train")
+    ap.add_argument("--list-types", action="store_true",
+                    help="print the key-type catalog (models × budget per type) and exit")
     ap.add_argument("--owner-prefix", default="client", help="owner label prefix")
     ap.add_argument("--max-requests", type=int, default=None,
                     help="per-key budget (max requests per window)")
@@ -158,13 +244,35 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dry-run", action="store_true", help="print, write nothing")
     args = ap.parse_args(argv)
 
-    scopes = tuple(s.strip() for s in args.scopes.split(",") if s.strip())
+    if args.list_types:
+        return list_types()
+
+    # #2596 E2: a typed mint fills scopes/budget from the catalog preset;
+    # untyped minting keeps its legacy default (chat) exactly as before.
+    if args.key_type:
+        try:
+            preset_scopes, preset_max, preset_window = resolve_type_preset(
+                args.key_type,
+                scopes_override=tuple(s.strip() for s in args.scopes.split(",") if s.strip()) or None,
+                max_requests=args.max_requests,
+                window_seconds=args.window_seconds,
+            )
+        except ValueError as exc:
+            print(f"::error::{exc}", file=sys.stderr)
+            return 2
+        scopes = preset_scopes
+        args.max_requests = preset_max
+        args.window_seconds = preset_window
+    else:
+        scopes = tuple(s.strip() for s in args.scopes.split(",") if s.strip()) or ("chat",)
+
     keys = build_keys(
         args.count,
         scopes=scopes,
         owner_prefix=args.owner_prefix,
         max_requests=args.max_requests,
         window_seconds=args.window_seconds,
+        key_type=args.key_type,
     )
 
     print("# --- routing_policy.json: api_keys (public, commit this) ---")
