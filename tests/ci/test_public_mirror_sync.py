@@ -278,21 +278,108 @@ def test_narrowing_scope_makes_check_report_drift(tmp_path, captured):
 def test_shipped_scope_is_the_contract_surface():
     """W9 tripwire: the mirror keeps the contract + docs surface, not the app.
 
-    This test exists so that silently re-widening the scope (back to a full
-    18 MB byte-copy) or silently shrinking it further both fail loudly. The
-    exact numbers are measured, not aspirational.
+    Phase 2 (#2371): the scope is DERIVED from repo_sync_manifest.yml's
+    `two_way` zone — this test pins the derivation result so a manifest edit
+    that silently re-widens the scope (back to a full 18 MB byte-copy) or
+    drops a declared surface file fails loudly. Exact tuples, not aspirational.
     """
     assert pms.MIRROR_SCOPE == (
-        "packages/**",
         "functions/**",
+        "packages/**",
         "docs/**",
-        ".github/**",
         "examples/**",
     )
-    assert pms.MIRROR_ROOT_FILES == (".md",)
-    # the app tree must NOT be mirrored
-    for rel in ("src/app.ts", "src-tauri/main.rs", "knowledge-share/x.md", "ops/build.py"):
+    assert pms.MIRROR_ROOT_FILES == (
+        "index.html",
+        "server.ts",
+        "package.json",
+        "vite.config.ts",
+        "vitest.config.ts",
+        "playwright.config.ts",
+        "tsconfig.json",
+        "tsconfig.edge.json",
+        "eslint.config.js",
+        ".prettierrc.json",
+        "version.json",
+        "README.md",
+        "SECURITY.md",
+        "CONTRIBUTING.md",
+    )
+    # the app tree, workflow isolation, and non-surface root files stay OUT
+    for rel in (
+        "src/app.ts", "src-tauri/main.rs", "knowledge-share/x.md", "ops/build.py",
+        ".github/workflows/unified-pipeline.yml", "AGENTS.md", "CHANGELOG.md",
+        "ADMIN_DASHBOARD.md", "package-lock.json",
+    ):
         assert not pms.in_scope(rel), f"{rel} should not be in the mirror any more"
+    # declared two_way surface IS in scope
+    for rel in ("README.md", "functions/api/x.ts", "docs/guide.md", "package.json"):
+        assert pms.in_scope(rel), f"{rel} is declared two_way and must be mirrored"
+
+
+def _write_manifest(tmp_path: Path, two_way: dict) -> Path:
+    import yaml
+    path = tmp_path / "repo_sync_manifest.yml"
+    path.write_text(yaml.safe_dump({"two_way": two_way}), encoding="utf-8")
+    return path
+
+
+def test_scope_derives_from_manifest_two_way(tmp_path):
+    """Phase 2 (#2371): add/change/delete a manifest entry → scope follows it."""
+    import yaml
+    base = {"dirs": ["functions", "packages"], "files": ["README.md", "server.ts"]}
+    path = _write_manifest(tmp_path, base)
+    assert pms.derive_scope(path) == (
+        ("functions/**", "packages/**"),
+        ("README.md", "server.ts"),
+    )
+    # ADD a dir + a root file
+    base["dirs"].append("docs")
+    base["files"].append("version.json")
+    path.write_text(yaml.safe_dump({"two_way": base}), encoding="utf-8")
+    assert pms.derive_scope(path) == (
+        ("functions/**", "packages/**", "docs/**"),
+        ("README.md", "server.ts", "version.json"),
+    )
+    # CHANGE (rename a dir)
+    base["dirs"][0] = "edge"
+    # DELETE a root file
+    base["files"].remove("server.ts")
+    path.write_text(yaml.safe_dump({"two_way": base}), encoding="utf-8")
+    assert pms.derive_scope(path) == (
+        ("edge/**", "packages/**", "docs/**"),
+        ("README.md", "version.json"),
+    )
+
+
+def test_scope_derivation_fails_closed(tmp_path):
+    """Missing/unreadable/empty manifest must stop the engine, never guess."""
+    import pytest as _pytest
+    with _pytest.raises(RuntimeError, match="derivation failed"):
+        pms.derive_scope(tmp_path / "missing.yml")
+    empty = _write_manifest(tmp_path, {"dirs": [], "files": []})
+    with _pytest.raises(RuntimeError, match="empty"):
+        pms.derive_scope(empty)
+
+
+def test_derived_scope_matches_the_shipped_manifest():
+    """The live engine scope IS the repo manifest (single source of truth)."""
+    import yaml
+    manifest = yaml.safe_load(
+        (Path(__file__).resolve().parents[2] / "ops" / "ci" / "repo_sync_manifest.yml").read_text(encoding="utf-8")
+    )
+    dirs, files = pms.derive_scope()
+    assert dirs == tuple(f"{d}/**" for d in manifest["two_way"]["dirs"])
+    assert files == tuple(manifest["two_way"]["files"])
+    assert pms.MIRROR_SCOPE == dirs and pms.MIRROR_ROOT_FILES == files
+
+
+def test_root_scope_is_exact_names_not_suffixes():
+    """Suffix sync (any *.md) is gone — only declared root files mirror."""
+    assert pms.in_scope("README.md")
+    assert pms.in_scope("package.json")
+    for rel in ("AGENTS.md", "CHANGELOG.md", "ECOSYSTEM_MAP.md", "admin_notes.md"):
+        assert not pms.in_scope(rel), f"{rel} is not in two_way.files"
 
 
 def test_scope_aware_check_still_sees_real_drift_inside_scope(tmp_path, captured):

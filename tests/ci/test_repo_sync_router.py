@@ -23,24 +23,38 @@ def test_private_core_only_change_is_noop():
 
 def test_private_public_mirror_change_triggers_two_way():
     plan = plan_diff_sync(
-        ["public-mirror/src/App.tsx", "core/main.py"],
+        ["public-mirror/functions/api.ts", "core/main.py"],
         repo_side="private",
     )
     assert plan.should_run
     assert plan.trigger_two_way
     assert not plan.trigger_one_way_evict
-    assert plan.two_way_paths == ("public-mirror/src/App.tsx",)
+    assert plan.two_way_paths == ("public-mirror/functions/api.ts",)
 
 
 def test_public_two_way_change_triggers_two_way():
     plan = plan_diff_sync(
-        ["src/components/ChatThread.tsx", "vite.config.ts"],
+        ["functions/components/ChatThread.tsx", "vite.config.ts"],
         repo_side="public",
     )
     assert plan.should_run
     assert plan.trigger_two_way
     assert not plan.trigger_one_way_evict
-    assert plan.two_way_paths == ("src/components/ChatThread.tsx", "vite.config.ts")
+    assert plan.two_way_paths == ("functions/components/ChatThread.tsx", "vite.config.ts")
+
+
+def test_unsynced_paths_never_trigger_sync():
+    """Phase 2 (#2371): `unsynced` = engine never syncs — no trigger, no evict."""
+    for side, paths in (
+        # README.md is deliberately NOT here: root public-surface docs are
+        # two_way.files (engine-synced) — only unsynced roots like AGENTS.md
+        # must be a no-op.
+        ("public", ["src/App.tsx", "src-tauri/main.rs", "e2e/x.test.ts", "AGENTS.md", "LICENSE"]),
+        ("private", ["public-mirror/src/App.tsx"]),
+    ):
+        plan = plan_diff_sync(paths, repo_side=side)
+        assert not plan.should_run, f"{side} {paths} must be a no-op (unsynced)"
+        assert not plan.trigger_two_way and not plan.trigger_one_way_evict
 
 
 def test_public_only_and_ignore_both_are_noop():
@@ -78,7 +92,7 @@ def test_manifest_schema_valid():
 
 def test_cli_github_output_private_and_public(tmp_path):
     out_priv = tmp_path / "priv.out"
-    rc = main(["--repo-side", "private", "--github-output", str(out_priv), "--files", "public-mirror/src/App.tsx"])
+    rc = main(["--repo-side", "private", "--github-output", str(out_priv), "--files", "public-mirror/functions/api.ts"])
     assert rc == 0
     text_priv = out_priv.read_text(encoding="utf-8")
     assert "direction=push" in text_priv
@@ -101,5 +115,8 @@ def test_cli_github_output_private_and_public(tmp_path):
 def test_stdlib_fallback_parser_matches_manifest():
     fallback = _parse_simple_manifest_fallback(DEFAULT_MANIFEST.read_text(encoding="utf-8"))
     assert fallback["schema"] == "repo-sync-manifest/1"
-    assert "src" in fallback["two_way"]["dirs"]
+    assert fallback["two_way"]["dirs"] == ["functions", "packages", "docs", "examples"]
+    assert "README.md" in fallback["two_way"]["files"]
+    assert "src" in fallback["unsynced"]["dirs"]
+    assert "AGENTS.md" in fallback["unsynced"]["files"]
     assert "core/**" in fallback["private_only"]

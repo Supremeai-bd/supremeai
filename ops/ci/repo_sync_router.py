@@ -60,15 +60,16 @@ def _parse_simple_manifest_fallback(text: str) -> dict[str, Any]:
                 data[key] = val
                 section = None
             else:
-                data[key] = {} if key == "two_way" else []
+                # nested dict zones (two_way, unsynced — Phase 2 #2371) vs list zones
+                data[key] = {} if key in ("two_way", "unsynced") else []
                 section = key
-        elif indent == 2 and section == "two_way" and line.endswith(":"):
+        elif indent == 2 and section and line.endswith(":") and isinstance(data.get(section), dict):
             subsection = line[:-1].strip()
-            data["two_way"][subsection] = []
+            data[section][subsection] = []
         elif line.startswith("- ") and section:
             item = line[2:].strip().strip('"').strip("'")
-            if section == "two_way" and subsection:
-                data["two_way"][subsection].append(item)
+            if subsection and isinstance(data.get(section), dict) and subsection in data[section]:
+                data[section][subsection].append(item)
             elif isinstance(data.get(section), list):
                 data[section].append(item)
     return data

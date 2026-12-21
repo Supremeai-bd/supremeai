@@ -39,42 +39,36 @@ except ImportError:  # pragma: no cover - direct script execution
 MIRROR_DIR = "public-mirror"
 SKIP_TAG = "[skip-mirror-sync]"
 
-# ── MIRROR_SCOPE (Batch 3b) ─────────────────────────────────────────────────
-# বাংলা: কপিটা কতটা রাখব — এটা একটা পণ্য-সিদ্ধান্ত, তাই কোডে চিহ্নিত।
-#
-# পরিমাপ (2026-12-09, এই রিপোতে): public-mirror/ = ১,২১২ ফাইল / ১৮ MB,
-# যার src/ একাই ৭৬১ ফাইল · ১১ MB (≈৬১%)। মনোরেপোর কোনো *কোড* ওই src/ পড়ে না
-# (৪টি হিট, সবই কমেন্ট বা test-fixture)। src/ বাদ দিলে ~৬১% কপি চলে যায়।
-#
-# কিন্তু src/ বাদ দেওয়া মানে duplicate-guard-এর চোখ বন্ধ করা: jscpd-এর
-# in-repo exemption আসে mirror_registry.json → build_ignores() থেকে, আর
-# `public-mirror/**` globe-টাই ওই কপিকে ক্লোন-গণনার বাইরে রাখে। কপি না থাকলে
-# ignore-glob অর্থহীন — অর্থাৎ scope কমানো আর ignore বাড়ানো একসাথে করতে হবে।
-#
-# তাই এই ধাপে ইচ্ছাকৃতভাবে যা করা হলো:
-#   * scope EXPLICIT ও যাচাইযোগ্য করা হলো (MIRROR_SCOPE + scope_counts)
-#   * `check` এখন scope-aware — কেউ scope বদলালে ফাঁক ধরা পড়বে
-#   * pull/push এখনো FULL sync করে (ডিফল্ট অপরিবর্তিত) — অর্থাৎ *পুরোনো
-#     scope-এ থাকা ফাইল কেউ নীরে মুছবে না
-#   * src/ বাদ দেওয়া ইচ্ছাকৃতভাবে বাকি, কারণ ওটা cross-repo চুক্তি বদলায়
-#     (plan §12.4) — owner go/no-go ছাড়া করা হচ্ছে না।
-#
-# কেউ টাইট করতে চাইলে: MIRROR_SCOPE-এ "src/**" যোগ করুন, তারপর
-# mirror_registry.json → decommission_waves-এ একটা নতুন wave লিখুন যাতে
-# ignore-glob আর sync-scope একসাথে নামে। test_public_mirror_sync-এর
-# test_scope_* টেস্ট দুটোই সেটা ধরে ফেলবে।
-MIRROR_SCOPE: tuple[str, ...] = (
-    # W9 (2026-12-09): the mirror keeps the *public contract surface*, not a
-    # byte-copy of an 18 MB app. Rationale, measured — see the block below.
-    "packages/**",     # public contracts (schema + DTOs) — the actual contract
-    "functions/**",    # edge functions the public repo runs
-    "docs/**",         # monorepo documentation links INTO these (21 links)
-    ".github/**",      # PR template linked from the doc index
-    "examples/**",     # example code the docs reference
-)
-# Root-level markdown is part of the public surface too (README, SECURITY,
-# CONTRIBUTING, ...) and is likewise linked from the doc index.
-MIRROR_ROOT_FILES = (".md",)
+# ── MIRROR_SCOPE (Phase 2, #2371) ────────────────────────────────────────────
+# বাংলা: effective-scope এখন manifest `two_way` থেকে derive হয় (engine SSOT)।
+# আগের hardcoded tuple (Batch 3b, W9) বাতিল: manifest-এ যা declared আর engine
+# যা সত্যিই কপি করে — দুটো এক জায়গায়, তাই scope drift কাঠামোগতভাবে অসম্ভব।
+# `.github/**` copy বন্ধ (manifest `public_only`), `src/**, src-tauri/**, e2e/**,
+# public/**` = `unsynced` (engine never copies), root scope = exact file names
+# (সাফিক্স ম্যাচ নয় — AGENTS.md/CHANGELOG.md আর চুপচাপ কপি হবে না)।
+# Fail-closed: manifest না পড়া গেলে import-ই বন্ধ (sync চলবে না)।
+
+
+def derive_scope(manifest_path: Path | None = None) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """manifest `two_way` → (dir patterns, exact root file names). Fail-closed."""
+    import yaml  # CI installs PyYAML in the mirror lane (_ci-mirror-sync.yml)
+    path = manifest_path or Path(__file__).resolve().parent.parent / "ci" / "repo_sync_manifest.yml"
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except Exception as exc:  # noqa: BLE001 - any parse/IO failure must stop sync
+        raise RuntimeError(f"mirror scope derivation failed ({path}): {exc}") from exc
+    tw = (data or {}).get("two_way") or {}
+    dirs = tuple(f"{d}/**" for d in tw.get("dirs") or [])
+    files = tuple(str(f) for f in tw.get("files") or [])
+    if not dirs and not files:
+        raise RuntimeError(f"manifest two_way is empty — refusing to derive scope: {path}")
+    return dirs, files
+
+
+MIRROR_SCOPE: tuple[str, ...]
+MIRROR_ROOT_FILES: tuple[str, ...]
+MIRROR_SCOPE, MIRROR_ROOT_FILES = derive_scope()
+
 _TECHNICAL_IGNORES = (
     "**/node_modules/**", "**/__pycache__/**", "**/dist/**", "**/build/**",
     "**/.next/**", "**/coverage/**",
@@ -106,7 +100,7 @@ def in_scope(rel: str, patterns: tuple[str, ...] | None = None) -> bool:
     if any(_matches(rel, pat) for pat in _TECHNICAL_IGNORES):
         return False
     rel = rel.lstrip("/")
-    if "/" not in rel and any(rel.endswith(ext) for ext in MIRROR_ROOT_FILES):
+    if "/" not in rel and rel in MIRROR_ROOT_FILES:
         return True
     return any(_matches(rel, pat) for pat in (patterns or MIRROR_SCOPE))
 
@@ -475,6 +469,8 @@ def main(argv: list[str] | None = None) -> int:
             dst_files = {r for r in dst_all if in_scope(r)}
             copies, deletes = plan(public_dir, src_files, repo_dir / MIRROR_DIR, dst_files)
             sc = scope_counts(dst_all)
+            print(f"scope dirs: {', '.join(MIRROR_SCOPE)}")
+            print(f"scope roots: {', '.join(MIRROR_ROOT_FILES)}")
             print(f"scope: {len(MIRROR_SCOPE)} pattern(s) | in_scope={sc['in_scope']} "
                   f"out_of_scope={sc['out_of_scope']} of {len(dst_all)} mirrored files")
             print(f"drift: copy={len(copies)} delete={len(deletes)}")
