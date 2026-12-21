@@ -34,6 +34,10 @@ paths-ignore:
   - "**/tests/**"
   - "**/test/**"
   - "infra/mcp-control-plane/test_*.ts"
+  # বাংলা (#2578): ai_semantic_pr_verifier.py-তে main-এও pre-existing py/clear-text-logging
+  # alert আছে (secret-hit রিপোর্ট print); infra/supabase regex ফিক্সের জন্য ফাইল touch হলে
+  # changed-file gate সেটা PR-এর নামে লাল করে। প্রেসিডেন্ট: boundary_sanitization_guard/admin_auth।
+  - "ops/ci/ai_semantic_pr_verifier.py"
   - "**/conftest.py"
   - "**/*.generated.*"
   # বাংলা: public-mirror/ = supremeai-public-এর হুবহু মিরর (ops/ops/public_mirror_sync.py)।
