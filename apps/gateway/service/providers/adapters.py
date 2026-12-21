@@ -35,6 +35,7 @@ except ImportError:  # flat service.* namespace
 from ..response_guard import is_degenerate_repetition
 
 from ..free_route_policy import CATALOG_REQUIRED, approved_route
+from ..relay_health import is_relay_down, note_relay_failure, note_relay_success
 from .web_engines import provider_configs as _web_provider_configs
 
 logger = logging.getLogger("supremeai.adapters")
@@ -808,6 +809,19 @@ async def forward_stealth_webhook(
         logger.warning(f"Stealth webhook target ({target_url}) is async worker node (not chat completions).")
         return 405, {"error": "Configured stealth URL points to worker-node instead of chat completions relay"}
 
+    # বাংলা (relay_health): সাম্প্রতে 404/5xx/timeout দেখা রিলেকে আবার পুরো RTT
+    # দিতে নেই — quarantine চলাকালীন শূন্য-ব্যয় সৎ transport failure ফেরত,
+    # যাতে hot path (chat core) সাথে সাথে squad failover-এ যায়। Admin
+    # POST /admin/relay/refresh দিয়ে সাথে সাথে half-open probe চালাতে পারেন।
+    if is_relay_down(target_url):
+        logger.info("Stealth relay quarantined (recent failures); fast-skipping RTT: %s", _mask_host(target_url))
+        return 502, {
+            "error": "Stealth relay temporarily quarantined after recent failures (fast-fail; not probed)",
+            "host": _mask_host(target_url),
+            "reason": "relay_cooldown",
+            "latency_ms": 0,
+        }
+
     headers = {
         "Content-Type": "application/json",
         "User-Agent": "SupremeAI-Stealth-Gateway/2.0",
@@ -851,6 +865,12 @@ async def forward_stealth_webhook(
             logger.info("Stealth webhook OK status=%s latency=%sms attempt=%s", response.status_code, latency, attempt + 1)
             if isinstance(data, dict):
                 data.setdefault("latency_ms", latency)
+            # বাংলা (relay_health): সুস্থ round-trip quarantine মুছে দেয়; 404/5xx/
+            # auth-ব্যর্থতা গোনা হয় — 404 সাথে সাথে cooldown খোলে (route missing)।
+            if 200 <= response.status_code < 300:
+                note_relay_success(target_url)
+            else:
+                note_relay_failure(target_url, response.status_code, f"http_{response.status_code}")
             return response.status_code, data
         except (httpx.TimeoutException, httpx.ConnectError) as exc:
             last_exc = exc
@@ -881,6 +901,7 @@ async def forward_stealth_webhook(
         _exc_text,
         latency,
     )
+    note_relay_failure(target_url, 0, _errno)
     body = {"error": f"Stealth webhook connection error for host {_host} ({_errno}): {_exc_text}", "host": _host, "reason": _errno, "latency_ms": latency}
     if _errno == "timeout":
         body["error"] = "Stealth webhook timed out"

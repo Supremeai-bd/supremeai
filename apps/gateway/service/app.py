@@ -1568,6 +1568,15 @@ from .admin_squad_routes import (  # noqa: E402,F401 — re-export for remaining
 app.include_router(_admin_squad_routes_router)
 
 
+# ── Model-binding + relay-health admin routes (dashboard-editable key→model map) ──
+# বাংলা: DB overlay (SQLite, TTL 5s) — admin dashboard থেকে "কোন API key-তে
+# কোন model চলবে" বদলানো যায়, redeploy ছাড়াই। Binding কখনো route-approval
+# প্রশস্ত করে না (সৎ-deny চুক্তি — model_binding_store.bound_models)। সাথে
+# stealth relay quarantine-এর দেখা/পরিষ্কার (relay_health)।
+from .model_binding_routes import router as _model_binding_routes_router  # noqa: E402
+app.include_router(_model_binding_routes_router)
+
+
 # ── Agent Tool Surface Proxy (audit item ⑯, 2026-11-24) ─────────────────────
 # Chat tool-calling lives in CORE, not here: the governed registry, the MCP
 # policy gate and the per-tenant allowlist are all core concerns, and this image
