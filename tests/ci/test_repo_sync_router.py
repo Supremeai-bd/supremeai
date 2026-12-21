@@ -43,6 +43,21 @@ def test_public_two_way_change_triggers_two_way():
     assert plan.two_way_paths == ("functions/components/ChatThread.tsx", "vite.config.ts")
 
 
+def test_dotfile_two_way_membership_survives_normalization():
+    """Public #1149 parity: `.prettierrc.json` must stay a two_way member.
+
+    The old `lstrip("./")` ate the leading dot (`.prettierrc.json` →
+    `prettierrc.json`), so changes to manifest-declared dotfiles never
+    triggered two-way sync.
+    """
+    plan = plan_diff_sync([".prettierrc.json"], repo_side="public")
+    assert plan.trigger_two_way, "manifest two_way dotfile must trigger"
+    assert plan.two_way_paths == (".prettierrc.json",)
+    # `./` prefix still strips (the only thing _norm_rel removes)
+    plan2 = plan_diff_sync(["./vite.config.ts"], repo_side="public")
+    assert plan2.two_way_paths == ("vite.config.ts",)
+
+
 def test_twin_and_patch_dirs_are_never_evicted():
     """B1 (#1142): public ops/ci + .patches are unsynced — eviction would undo B1."""
     plan = plan_diff_sync(

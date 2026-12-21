@@ -83,10 +83,23 @@ def load_sync_manifest(path: Path = DEFAULT_MANIFEST) -> dict[str, Any]:
     return data
 
 
+def _norm_rel(value: str) -> str:
+    """Slash-normalize and strip a literal `./` prefix ONLY.
+
+    Public #1149 parity: the old `.lstrip("./")` also ate the leading dot of
+    dotfiles (`.prettierrc.json` → `prettierrc.json`), so manifest-declared
+    `two_way` dotfiles never matched their membership check.
+    """
+    v = value.replace("\\", "/").strip()
+    while v.startswith("./"):
+        v = v[2:]
+    return v
+
+
 def _matches_any(rel_path: str, patterns: list[str]) -> bool:
-    norm = rel_path.replace("\\", "/").lstrip("./")
+    norm = _norm_rel(rel_path)
     for pat in patterns:
-        p = pat.replace("\\", "/").lstrip("./")
+        p = _norm_rel(pat)
         if p.endswith("/**"):
             prefix = p[:-3]
             if norm == prefix or norm.startswith(prefix + "/"):
@@ -103,26 +116,24 @@ def _matches_any(rel_path: str, patterns: list[str]) -> bool:
 def _match_unsynced(rel_path: str, manifest: dict[str, Any]) -> bool:
     """Phase 2 (#2371): `unsynced` — engine/evictor never touches it (both sides valid).
 
-    `rel_path` arrives already normalized by plan_diff_sync (`lstrip("./")`), so
-    entries are normalized the same way — otherwise `.patches` never matches the
-    dot-stripped `patches/...` (and the evictor would try to delete public's
-    inbound patch files).
+    Both sides use `_norm_rel` (dot-preserving) — `.patches` matches
+    `.patches/...` exactly, and dotfiles keep their leading dot.
     """
     uns = manifest.get("unsynced") or {}
     if isinstance(uns, dict):
-        norm = rel_path.lstrip("./")
+        norm = _norm_rel(rel_path)
         for d in uns.get("dirs") or []:
-            d_norm = str(d).lstrip("./")
+            d_norm = _norm_rel(str(d))
             if norm == d_norm or norm.startswith(d_norm + "/"):
                 return True
-        return norm in {str(f).lstrip("./") for f in uns.get("files") or []}
+        return norm in {_norm_rel(str(f)) for f in uns.get("files") or []}
     if isinstance(uns, list):
         return _matches_any(rel_path, [str(x) for x in uns])
     return False
 
 
 def _is_two_way(rel_path: str, manifest: dict[str, Any], repo_side: str) -> bool:
-    norm = rel_path.replace("\\", "/").lstrip("./")
+    norm = _norm_rel(rel_path)
     mirror_root = str(manifest.get("private_mirror_root") or "public-mirror").strip("/")
     if repo_side == "private":
         if not norm.startswith(mirror_root + "/"):
@@ -158,7 +169,7 @@ def plan_diff_sync(
     ignored_hits: list[str] = []
 
     for raw in changed_files:
-        path = raw.replace("\\", "/").strip().lstrip("./")
+        path = _norm_rel(raw)
         if not path:
             continue
         if _matches_any(path, ignore_both):
