@@ -246,8 +246,8 @@ def retry(times: int = 3, base: float = 0.5) -> Callable:
 def _self_test() -> int:
     """python ops/lib/smart_common.py — পরিবেশ-নিরপেক্ষ আত্মযাচাই।"""
     assert ROOT.name, "ROOT খালি নয়"  # nosec B101 - hermetic self-test sanity assert, no untrusted input
-    assert (ROOT / "scripts").is_dir(), f"repo-root ভুল: {ROOT}"  # nosec B101 - hermetic self-test sanity assert, no untrusted input
-    assert repo_path("scripts", "lib", "smart_common.py").is_file()  # nosec B101 - hermetic self-test sanity assert, no untrusted input
+    assert (ROOT / "ops").is_dir(), f"repo-root ভুল: {ROOT}"  # nosec B101 - hermetic self-test sanity assert, no untrusted input
+    assert repo_path("ops", "lib", "smart_common.py").is_file()  # nosec B101 - hermetic self-test sanity assert, no untrusted input (file lives at ops/lib since #2567)
     assert env_int("SUPREMEAI_SELF_TEST_INT", 7) == 7  # nosec B101 - hermetic self-test sanity assert, no untrusted input
     assert env_bool("SUPREMEAI_SELF_TEST_BOOL", False) is False  # nosec B101 - hermetic self-test sanity assert, no untrusted input
     probe = run([sys.executable, "-c", "print('pong')"], timeout=30)

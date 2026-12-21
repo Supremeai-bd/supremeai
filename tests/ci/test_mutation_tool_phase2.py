@@ -43,19 +43,21 @@ def test_classify_changed_paths_reuses_tiny_brain_and_billing(tool):
     Then সঠিক শ্রেণিতে পড়ে; সাধারণ ফাইল কোনো শ্রেণিতে নয়।"""
     classes = tool.load_critical_path_classes()
     assert "auth_security" in classes
-    assert "core/api/routes/auth.py" in classes["auth_security"]
+    # #2567 relocation: tiny_brain SECRET_PATHS এখন apps/-prefixed — খালি
+    # class (loader path stale) না হলেই ম্যাচ হবে।
+    assert "apps/core/api/routes/auth.py" in classes["auth_security"]
 
     changed = {
-        "core/api/routes/auth.py",
-        "gateway/service/billing/invoices.py",
+        "apps/core/api/routes/auth.py",
+        "apps/gateway/service/billing/invoices.py",
         "docs/notes.md".replace(".md", ".py"),
-        "core/services/llm_router.py",
+        "apps/core/services/llm_router.py",
     }
     hits = tool.classify_changed_paths(changed, classes)
-    assert "core/api/routes/auth.py" in hits.get("auth_security", [])
-    assert "gateway/service/billing/invoices.py" in hits.get("billing", [])
+    assert "apps/core/api/routes/auth.py" in hits.get("auth_security", [])
+    assert "apps/gateway/service/billing/invoices.py" in hits.get("billing", [])
     flat = {p for paths in hits.values() for p in paths}
-    assert "core/services/llm_router.py" not in flat
+    assert "apps/core/services/llm_router.py" not in flat
 
 
 def test_classify_prefixes_match_secret_prefixes(tool):
@@ -63,8 +65,8 @@ def test_classify_prefixes_match_secret_prefixes(tool):
     When শ্রেণিবিন্যাস হয়
     Then auth_security শ্রেণিতে পড়ে (প্রিফিক্স ম্যাচ)।"""
     classes = tool.load_critical_path_classes()
-    hits = tool.classify_changed_paths({"core/security/token_guard.py"}, classes)
-    assert "core/security/token_guard.py" in hits.get("auth_security", [])
+    hits = tool.classify_changed_paths({"apps/core/security/token_guard.py"}, classes)
+    assert "apps/core/security/token_guard.py" in hits.get("auth_security", [])
 
 
 # ---------------------------------------------------------------------------
@@ -176,3 +178,17 @@ def test_cli_bad_changed_since_ref_fails_closed():
         check=False,
     )
     assert proc.returncode == 2
+
+
+def test_runner_accepts_timeout_kwarg_from_run_cli(tool):
+    """run_cli (mutation_critical_paths) সবসময় timeout= পাঠায় — _nightly-tests
+    `--timeout 60` flag-এর সঙ্গে runner-এ param ছিল না → TypeError crash
+    (Deep Audit mutation step exit 1, nightly 50776383457)."""
+    import inspect
+
+    params = inspect.signature(tool.MutationTestRunner.__init__).parameters
+    assert "timeout" in params
+    runner = tool.MutationTestRunner(threshold=0, parallel=1, timeout=60)
+    assert runner.timeout == 60
+    default_runner = tool.MutationTestRunner()
+    assert default_runner.timeout == params["timeout"].default

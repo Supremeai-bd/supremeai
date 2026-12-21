@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "ops"))  # #2567: scripts/ -> ops/ (lib.smart_common lives at ops/lib/)
 
 from lib.smart_common import (  # noqa: E402
     ROOT,
@@ -31,9 +31,9 @@ import pytest  # noqa: E402
 @pytest.mark.tier1
 def test_paths_point_at_real_repo() -> None:
     """ROOT/SCRIPTS আসল চেকআউটে নির্দেশ করে — cwd যেখানেই হোক।"""
-    assert (ROOT / "scripts").is_dir()
+    assert (ROOT / "ops").is_dir()  # #2567: scripts/ retired; ops/ is the canonical root
     assert (SCRIPTS / "lib" / "smart_common.py").is_file()
-    assert repo_path("scripts", "quality", "script_health_auditor.py").is_file()
+    assert repo_path("ops", "quality", "script_health_auditor.py").is_file()  # #2567: scripts/quality -> ops/quality
 
 
 @pytest.mark.tier1

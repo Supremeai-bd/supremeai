@@ -60,7 +60,7 @@ MIRROR_PREFIX = "public-mirror/"
 #: (#2094 C) আগে পুরো `scripts/ci/` আর পুরো `config/` global ছিল; মাপা ডেটায় ৪৫টি main commit-এর
 #: ৩৪টি এই prefix ছুঁত, তাই প্রায় প্রতিটি PR-এ FULL হতো। এখন দুটোই ভেঙে **গেট-কোর** আলাদা করে
 #: চেনা হয় (`is_guard_script` / `is_global_config`), বাকি স্ক্রিপ্ট/config সাধারণ import-graph +
-#: reference নিয়মে বিচার হয়। workflow/action/constitution/codeql, `scripts/lib/` ও test-infra
+#: reference নিয়মে বিচার হয়। workflow/action/constitution/codeql, `ops/lib/` ও test-infra
 #: পুরোটা global-ই থাকে — guard নিজেই এগুলো পড়ে, তাই ওখানে ছাড় নেই।
 SHARED_PREFIXES = (
     ".github/", "ops/lib/", "tests/fixtures/", "tests/data/", "tests/helpers/",
