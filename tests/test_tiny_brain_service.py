@@ -405,8 +405,8 @@ def test_security_assessment_rejects_unknown_task_shape(monkeypatch):
 def test_tiny_brain_trains_from_bounded_holdout_and_reports_honest_metrics():
     brain = _HF_TINY_BRAIN.TinySecurityIntentBrain.train_from_file()
     status = brain.status
-    assert status["training_examples"] == 52
-    assert status["validation_examples"] == 16
+    assert status["training_examples"] == 73
+    assert status["validation_examples"] == 22
     assert status["model_only_validation_accuracy"] >= 0.9
     assert status["guarded_route_validation_accuracy"] >= 0.95
     assert status["score_calibrated"] is False
@@ -436,3 +436,78 @@ def test_trained_tiny_brain_routes_security_without_tool_dispatch():
     assert guidance["intent"] == "security_guidance"
     assert guidance["execution_allowed"] is False
     assert _HF_TINY_BRAIN.classify_security_prompt("Please release the website to the live production environment") is None
+
+
+# ---------------------------------------------------------------------------
+# #2598 permanent-todo 1 + 3 (path ক): code→image advisory wire —
+# isolated image-এ core package নেই বলে flat parity-copy, dispatch platform-এ।
+# ---------------------------------------------------------------------------
+def test_visual_advisory_parity_with_director():
+    """flat copy আর platform director একই verdict দেবে (EN + বাংলা)।"""
+    from core.brain.visual_gen import is_visual_request as director_is_visual
+    from core.brain.visual_gen import build_visual_route
+    from core.services.brain.visual_advisory import (
+        build_visual_advisory,
+        is_visual_request as advisory_is_visual,
+    )
+
+    fixtures = [
+        "create an image of a crystal orb",
+        "design a banner for the launch",
+        "ছবি বানাও একটা পোস্টার",
+        "ডিজাইন করো একটা লোগো",
+        "chart আঁকা দাও",
+        "generate a wallpaper for my desk",
+        "summarize this document",
+        "run the nightly pipeline",
+        "deploy the service to staging",
+        "",
+    ]
+    for prompt in fixtures:
+        assert advisory_is_visual(prompt) == director_is_visual(prompt), prompt
+
+    # advisory payload-এর মূল keys platform build_visual_route-এর সাথে মিলবে
+    ref = build_visual_route("create an image of an orb")
+    adv = build_visual_advisory("create an image of an orb")
+    assert adv is not None
+    for key in ("routing_mode", "execution", "renderer", "provider", "model",
+                "estimated_cost", "reasoning"):
+        assert adv[key] == ref[key], key
+    assert adv["advisory_only"] is True
+    assert adv["source"] == "visual_gen_advisory"
+
+
+def test_route_task_returns_visual_advisory_for_image_prompt():
+    """permanent-todo 3: image intent-এ non-empty positive response বাধ্যতামূলক।"""
+    DECISION_CACHE.clear()
+    payload = {
+        "task": "create an image of a crystal orb banner",
+        "complexity": "low",
+        "preferred_provider": "auto",
+        "context_length": 60,
+    }
+    res = client.post("/v1/brain/route", json=payload)
+    assert res.status_code == 200
+    data = res.json()
+    visual = data.get("visual_route")
+    assert visual is not None, "image prompt must carry a non-empty visual_route"
+    assert visual["routing_mode"] == "procedural_visual"
+    assert visual["execution"] == "core.brain.visual_gen.director.direct"
+    assert visual["advisory_only"] is True
+    assert visual["source"] == "visual_gen_advisory"
+    assert visual["estimated_cost"] == 0.0
+
+    # cached path-ও advisory রাখে
+    res2 = client.post("/v1/brain/route", json=payload)
+    assert res2.status_code == 200
+    assert res2.json()["cached"] is True
+    assert res2.json()["visual_route"] is not None
+
+    # non-image task-এ advisory থাকবে না
+    DECISION_CACHE.clear()
+    res3 = client.post(
+        "/v1/brain/route",
+        json={"task": "summarize simple text", "complexity": "low"},
+    )
+    assert res3.status_code == 200
+    assert res3.json().get("visual_route") is None

@@ -40,6 +40,7 @@ if __package__ == "core.services.brain":
         get_experience_store,
     )
     from core.services.brain.router import build_route_plan
+    from core.services.brain.visual_advisory import build_visual_advisory
 else:  # The isolated Docker image runs ``uvicorn main:app`` from /app.
     from brain_capability_contract import (
         CapabilityDiscovery,
@@ -54,6 +55,7 @@ else:  # The isolated Docker image runs ``uvicorn main:app`` from /app.
     )
     from experience_store import ExperienceStoreUnavailable, get_experience_store
     from router import build_route_plan
+    from visual_advisory import build_visual_advisory
 
 if __package__:
     from .security_policy import evaluate_security_assessment
@@ -390,6 +392,9 @@ class RouteDecision(BaseModel):
     plan: RoutePlan
     capability_discovery: CapabilityDiscovery = Field(default_factory=lambda: CapabilityDiscovery(status="tenant_context_required"))
     cached: bool = False
+    # #2598 permanent-todo 1 (path ক): code→image advisory — isolated image-এ
+    # core package নেই, তাই flat parity-copy থেকে advisory; dispatch platform-এ।
+    visual_route: dict[str, Any] | None = None
 
 
 class CognitiveEvalRequest(BaseModel):
@@ -614,6 +619,12 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
         "capability_discovery": discovery.model_dump(),
         "cached": False,
     }
+
+    # #2598 permanent-todo 1 (path ক): image intent থাকলে advisory route যোগ —
+    # render/dispatch কখনো এখানে নয় (advisory_only), caller platform-এ পাঠায়।
+    visual_advisory = build_visual_advisory(req.task)
+    if visual_advisory is not None:
+        decision["visual_route"] = visual_advisory
 
     # Only tenant-free deterministic plans enter this cache. It stores a one-way
     # task digest and never stores raw task text or tenant-specific experience.
