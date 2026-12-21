@@ -2,16 +2,16 @@
 
 <cite>
 **Referenced Files in This Document**
-- [main.py](../../browser/main.py)
-- [server.py](../../browser/server.py)
-- [autonomous_browser.py](../../browser/autonomous_browser.py)
-- [browser_session.py](../../browser/browser_session.py)
-- [browser_session_manager.py](../../core/tools/browser/session_manager.py)
-- [playwright_manager.py](../../core/playwright_manager.py)
-- [web_scraper.py](../../browser/web_scraper.py)
-- [session_manager.py](../../browser/runtime/session_manager.py)
-- [stealth_profile.py](../../browser/runtime/stealth_profile.py)
-- [cookie_bridge.py](../../browser/runtime/cookie_bridge.py)
+- [main.py](../../apps/browser/main.py)
+- [server.py](../../apps/browser/server.py)
+- [autonomous_browser.py](../../apps/browser/autonomous_browser.py)
+- [browser_session.py](../../apps/browser/browser_session.py)
+- [browser_session_manager.py](../../apps/core/tools/browser/session_manager.py)
+- [playwright_manager.py](../../apps/core/playwright_manager.py)
+- [web_scraper.py](../../apps/browser/web_scraper.py)
+- [session_manager.py](../../apps/browser/runtime/session_manager.py)
+- [stealth_profile.py](../../apps/browser/runtime/stealth_profile.py)
+- [cookie_bridge.py](../../apps/browser/runtime/cookie_bridge.py)
 </cite>
 
 ## Introduction (Browser Automation)
@@ -59,20 +59,20 @@ CB --> Auto
 ```
 
 **Diagram sources**
-- [main.py:21-97](../../browser/main.py#L21-L97)
-- [server.py:34-59](../../browser/server.py#L34-L59)
-- [autonomous_browser.py:39-54](../../browser/autonomous_browser.py#L39-L54)
-- [web_scraper.py:76-146](../../browser/web_scraper.py#L76-L146)
-- [playwright_manager.py:23-56](../../core/playwright_manager.py#L23-L56)
-- [core/tools/browser/session_manager.py](../../core/tools/browser/session_manager.py)
-- [browser_session.py:56-78](../../browser/browser_session.py#L56-L78)
-- [session_manager.py:40-105](../../browser/runtime/session_manager.py#L40-L105)
-- [stealth_profile.py:55-85](../../browser/runtime/stealth_profile.py#L55-L85)
-- [cookie_bridge.py:54-91](../../browser/runtime/cookie_bridge.py#L54-L91)
+- [main.py:21-97](../../apps/browser/main.py#L21-L97)
+- [server.py:34-59](../../apps/browser/server.py#L34-L59)
+- [autonomous_browser.py:39-54](../../apps/browser/autonomous_browser.py#L39-L54)
+- [web_scraper.py:76-146](../../apps/browser/web_scraper.py#L76-L146)
+- [playwright_manager.py:23-56](../../apps/core/playwright_manager.py#L23-L56)
+- [core/tools/browser/session_manager.py](../../apps/core/tools/browser/session_manager.py)
+- [browser_session.py:56-78](../../apps/browser/browser_session.py#L56-L78)
+- [session_manager.py:40-105](../../apps/browser/runtime/session_manager.py#L40-L105)
+- [stealth_profile.py:55-85](../../apps/browser/runtime/stealth_profile.py#L55-L85)
+- [cookie_bridge.py:54-91](../../apps/browser/runtime/cookie_bridge.py#L54-L91)
 
 **Section sources**
-- [main.py:21-97](../../browser/main.py#L21-L97)
-- [server.py:34-59](../../browser/server.py#L34-L59)
+- [main.py:21-97](../../apps/browser/main.py#L21-L97)
+- [server.py:34-59](../../apps/browser/server.py#L34-L59)
 
 ## Core Components
 - FastAPI entrypoint registers optional scraping and browsing routes and integrates the lightweight Gemini Cookie Relay engine when available.
@@ -89,14 +89,14 @@ Key responsibilities:
 - Lightweight HTTP scraping with SSRF protection and redirect walking.
 
 **Section sources**
-- [main.py:21-97](../../browser/main.py#L21-L97)
-- [server.py:84-477](../../browser/server.py#L84-L477)
-- [playwright_manager.py:23-56](../../core/playwright_manager.py#L23-L56)
-- [core/tools/browser/session_manager.py](../../core/tools/browser/session_manager.py)
-- [browser_session.py:56-78](../../browser/browser_session.py#L56-L78)
-- [stealth_profile.py:55-85](../../browser/runtime/stealth_profile.py#L55-L85)
-- [cookie_bridge.py:54-91](../../browser/runtime/cookie_bridge.py#L54-L91)
-- [web_scraper.py:76-146](../../browser/web_scraper.py#L76-L146)
+- [main.py:21-97](../../apps/browser/main.py#L21-L97)
+- [server.py:84-477](../../apps/browser/server.py#L84-L477)
+- [playwright_manager.py:23-56](../../apps/core/playwright_manager.py#L23-L56)
+- [core/tools/browser/session_manager.py](../../apps/core/tools/browser/session_manager.py)
+- [browser_session.py:56-78](../../apps/browser/browser_session.py#L56-L78)
+- [stealth_profile.py:55-85](../../apps/browser/runtime/stealth_profile.py#L55-L85)
+- [cookie_bridge.py:54-91](../../apps/browser/runtime/cookie_bridge.py#L54-L91)
+- [web_scraper.py:76-146](../../apps/browser/web_scraper.py#L76-L146)
 
 ## Architecture Overview
 The system supports two primary execution modes:
@@ -129,11 +129,11 @@ Note over Browser,Sessions : Optional headless automation path used by autonomou
 ```
 
 **Diagram sources**
-- [main.py:62-95](../../browser/main.py#L62-L95)
-- [server.py:367-477](../../browser/server.py#L367-L477)
-- [server.py:594-663](../../browser/server.py#L594-L663)
-- [playwright_manager.py:23-56](../../core/playwright_manager.py#L23-L56)
-- [core/tools/browser/session_manager.py](../../core/tools/browser/session_manager.py)
+- [main.py:62-95](../../apps/browser/main.py#L62-L95)
+- [server.py:367-477](../../apps/browser/server.py#L367-L477)
+- [server.py:594-663](../../apps/browser/server.py#L594-L663)
+- [playwright_manager.py:23-56](../../apps/core/playwright_manager.py#L23-L56)
+- [core/tools/browser/session_manager.py](../../apps/core/tools/browser/session_manager.py)
 
 ## Detailed Component Analysis
 
@@ -155,14 +155,14 @@ Release --> End(["Response"])
 ```
 
 **Diagram sources**
-- [playwright_manager.py:23-56](../../core/playwright_manager.py#L23-L56)
-- [playwright_manager.py:59-71](../../core/playwright_manager.py#L59-L71)
-- [playwright_manager.py:74-103](../../core/playwright_manager.py#L74-L103)
+- [playwright_manager.py:23-56](../../apps/core/playwright_manager.py#L23-L56)
+- [playwright_manager.py:59-71](../../apps/core/playwright_manager.py#L59-L71)
+- [playwright_manager.py:74-103](../../apps/core/playwright_manager.py#L74-L103)
 
 **Section sources**
-- [playwright_manager.py:23-56](../../core/playwright_manager.py#L23-L56)
-- [playwright_manager.py:59-71](../../core/playwright_manager.py#L59-L71)
-- [playwright_manager.py:74-103](../../core/playwright_manager.py#L74-L103)
+- [playwright_manager.py:23-56](../../apps/core/playwright_manager.py#L23-L56)
+- [playwright_manager.py:59-71](../../apps/core/playwright_manager.py#L59-L71)
+- [playwright_manager.py:74-103](../../apps/core/playwright_manager.py#L74-L103)
 
 ### Session Management
 - Owner-scoped sessions are created with isolated contexts and pages.
@@ -195,18 +195,18 @@ BrowserSessionManager --> BrowserSessionHandle : "creates/manages"
 ```
 
 **Diagram sources**
-- [core/tools/browser/session_manager.py](../../core/tools/browser/session_manager.py)
-- [core/tools/browser/session_manager.py](../../core/tools/browser/session_manager.py)
-- [core/tools/browser/session_manager.py](../../core/tools/browser/session_manager.py)
-- [browser_session.py:56-78](../../browser/browser_session.py#L56-L78)
-- [browser_session.py:111-162](../../browser/browser_session.py#L111-L162)
+- [core/tools/browser/session_manager.py](../../apps/core/tools/browser/session_manager.py)
+- [core/tools/browser/session_manager.py](../../apps/core/tools/browser/session_manager.py)
+- [core/tools/browser/session_manager.py](../../apps/core/tools/browser/session_manager.py)
+- [browser_session.py:56-78](../../apps/browser/browser_session.py#L56-L78)
+- [browser_session.py:111-162](../../apps/browser/browser_session.py#L111-L162)
 
 **Section sources**
-- [core/tools/browser/session_manager.py](../../core/tools/browser/session_manager.py)
-- [core/tools/browser/session_manager.py](../../core/tools/browser/session_manager.py)
-- [core/tools/browser/session_manager.py](../../core/tools/browser/session_manager.py)
-- [browser_session.py:56-78](../../browser/browser_session.py#L56-L78)
-- [browser_session.py:111-162](../../browser/browser_session.py#L111-L162)
+- [core/tools/browser/session_manager.py](../../apps/core/tools/browser/session_manager.py)
+- [core/tools/browser/session_manager.py](../../apps/core/tools/browser/session_manager.py)
+- [core/tools/browser/session_manager.py](../../apps/core/tools/browser/session_manager.py)
+- [browser_session.py:56-78](../../apps/browser/browser_session.py#L56-L78)
+- [browser_session.py:111-162](../../apps/browser/browser_session.py#L111-L162)
 
 ### Stealth Profile and Anti-Detection
 - Deterministic fingerprint generation from a seed ensures reproducible canvas noise, WebGL vendor/renderer pairs, audio fingerprint, hardware concurrency, device memory, and screen dimensions.
@@ -223,13 +223,13 @@ Profile --> ToDict["to_dict() for JS injection"]
 ```
 
 **Diagram sources**
-- [stealth_profile.py:55-85](../../browser/runtime/stealth_profile.py#L55-L85)
-- [stealth_profile.py:161-192](../../browser/runtime/stealth_profile.py#L161-L192)
+- [stealth_profile.py:55-85](../../apps/browser/runtime/stealth_profile.py#L55-L85)
+- [stealth_profile.py:161-192](../../apps/browser/runtime/stealth_profile.py#L161-L192)
 
 **Section sources**
-- [stealth_profile.py:55-85](../../browser/runtime/stealth_profile.py#L55-L85)
-- [stealth_profile.py:107-154](../../browser/runtime/stealth_profile.py#L107-L154)
-- [stealth_profile.py:161-192](../../browser/runtime/stealth_profile.py#L161-L192)
+- [stealth_profile.py:55-85](../../apps/browser/runtime/stealth_profile.py#L55-L85)
+- [stealth_profile.py:107-154](../../apps/browser/runtime/stealth_profile.py#L107-L154)
+- [stealth_profile.py:161-192](../../apps/browser/runtime/stealth_profile.py#L161-L192)
 
 ### Cookie Handling and Walled-Garden Security
 - CookieBridge enforces an explicit allowlist of domains; all imports and exports are scoped to those domains.
@@ -245,14 +245,14 @@ Store --> Export["Export Netscape for domain"]
 ```
 
 **Diagram sources**
-- [cookie_bridge.py:54-91](../../browser/runtime/cookie_bridge.py#L54-L91)
-- [cookie_bridge.py:94-150](../../browser/runtime/cookie_bridge.py#L94-L150)
-- [cookie_bridge.py:153-174](../../browser/runtime/cookie_bridge.py#L153-L174)
+- [cookie_bridge.py:54-91](../../apps/browser/runtime/cookie_bridge.py#L54-L91)
+- [cookie_bridge.py:94-150](../../apps/browser/runtime/cookie_bridge.py#L94-L150)
+- [cookie_bridge.py:153-174](../../apps/browser/runtime/cookie_bridge.py#L153-L174)
 
 **Section sources**
-- [cookie_bridge.py:54-91](../../browser/runtime/cookie_bridge.py#L54-L91)
-- [cookie_bridge.py:94-150](../../browser/runtime/cookie_bridge.py#L94-L150)
-- [cookie_bridge.py:153-174](../../browser/runtime/cookie_bridge.py#L153-L174)
+- [cookie_bridge.py:54-91](../../apps/browser/runtime/cookie_bridge.py#L54-L91)
+- [cookie_bridge.py:94-150](../../apps/browser/runtime/cookie_bridge.py#L94-L150)
+- [cookie_bridge.py:153-174](../../apps/browser/runtime/cookie_bridge.py#L153-L174)
 
 ### Authentication Flows and Session Persistence
 - GeminiCookieEngine loads cookies from environment variables or Infisical vault, parses multiple formats, and caches them with TTL.
@@ -278,18 +278,18 @@ end
 ```
 
 **Diagram sources**
-- [server.py:136-183](../../browser/server.py#L136-L183)
-- [server.py:185-247](../../browser/server.py#L185-L247)
-- [server.py:308-343](../../browser/server.py#L308-L343)
-- [server.py:367-477](../../browser/server.py#L367-L477)
-- [server.py:454-477](../../browser/server.py#L454-L477)
+- [server.py:136-183](../../apps/browser/server.py#L136-L183)
+- [server.py:185-247](../../apps/browser/server.py#L185-L247)
+- [server.py:308-343](../../apps/browser/server.py#L308-L343)
+- [server.py:367-477](../../apps/browser/server.py#L367-L477)
+- [server.py:454-477](../../apps/browser/server.py#L454-L477)
 
 **Section sources**
-- [server.py:136-183](../../browser/server.py#L136-L183)
-- [server.py:185-247](../../browser/server.py#L185-L247)
-- [server.py:308-343](../../browser/server.py#L308-L343)
-- [server.py:367-477](../../browser/server.py#L367-L477)
-- [server.py:454-477](../../browser/server.py#L454-L477)
+- [server.py:136-183](../../apps/browser/server.py#L136-L183)
+- [server.py:185-247](../../apps/browser/server.py#L185-L247)
+- [server.py:308-343](../../apps/browser/server.py#L308-L343)
+- [server.py:367-477](../../apps/browser/server.py#L367-L477)
+- [server.py:454-477](../../apps/browser/server.py#L454-L477)
 
 ### Content Extraction and Semantic Analysis
 - WebScraper performs SSRF-safe HTTP fetching with manual redirect walking and IP resolution checks.
@@ -310,15 +310,15 @@ Screen --> Result["Structured result"]
 ```
 
 **Diagram sources**
-- [web_scraper.py:63-74](../../browser/web_scraper.py#L63-L74)
-- [web_scraper.py:76-146](../../browser/web_scraper.py#L76-L146)
+- [web_scraper.py:63-74](../../apps/browser/web_scraper.py#L63-L74)
+- [web_scraper.py:76-146](../../apps/browser/web_scraper.py#L76-L146)
 
 **Section sources**
-- [web_scraper.py:63-74](../../browser/web_scraper.py#L63-L74)
-- [web_scraper.py:76-146](../../browser/web_scraper.py#L76-L146)
-- [autonomous_browser.py:84-165](../../browser/autonomous_browser.py#L84-L165)
-- [autonomous_browser.py:199-256](../../browser/autonomous_browser.py#L199-L256)
-- [autonomous_browser.py:258-324](../../browser/autonomous_browser.py#L258-L324)
+- [web_scraper.py:63-74](../../apps/browser/web_scraper.py#L63-L74)
+- [web_scraper.py:76-146](../../apps/browser/web_scraper.py#L76-L146)
+- [autonomous_browser.py:84-165](../../apps/browser/autonomous_browser.py#L84-L165)
+- [autonomous_browser.py:199-256](../../apps/browser/autonomous_browser.py#L199-L256)
+- [autonomous_browser.py:258-324](../../apps/browser/autonomous_browser.py#L258-L324)
 
 ### Ghost Tower Stealth Engine and Anti-Detection Measures
 - The ghost tower includes specialized engines and helpers for authentication and web interaction, including cookie synchronization and SSO runners.
@@ -333,14 +333,14 @@ GT --> Browser
 ```
 
 **Diagram sources**
-- [session_manager.py:40-105](../../browser/runtime/session_manager.py#L40-L105)
-- [stealth_profile.py:55-85](../../browser/runtime/stealth_profile.py#L55-L85)
-- [cookie_bridge.py:54-91](../../browser/runtime/cookie_bridge.py#L54-L91)
+- [session_manager.py:40-105](../../apps/browser/runtime/session_manager.py#L40-L105)
+- [stealth_profile.py:55-85](../../apps/browser/runtime/stealth_profile.py#L55-L85)
+- [cookie_bridge.py:54-91](../../apps/browser/runtime/cookie_bridge.py#L54-L91)
 
 **Section sources**
-- [session_manager.py:40-105](../../browser/runtime/session_manager.py#L40-L105)
-- [stealth_profile.py:55-85](../../browser/runtime/stealth_profile.py#L55-L85)
-- [cookie_bridge.py:54-91](../../browser/runtime/cookie_bridge.py#L54-L91)
+- [session_manager.py:40-105](../../apps/browser/runtime/session_manager.py#L40-L105)
+- [stealth_profile.py:55-85](../../apps/browser/runtime/stealth_profile.py#L55-L85)
+- [cookie_bridge.py:54-91](../../apps/browser/runtime/cookie_bridge.py#L54-L91)
 
 ## Dependency Analysis
 - main.py conditionally imports server components and optional scraping routes.
@@ -365,15 +365,15 @@ Auto --> CB["cookie_bridge.py"]
 ```
 
 **Diagram sources (dependency view)**
-- [main.py:21-97](../../browser/main.py#L21-L97)
-- [server.py:34-59](../../browser/server.py#L34-L59)
-- [web_scraper.py:76-146](../../browser/web_scraper.py#L76-L146)
-- [autonomous_browser.py:39-54](../../browser/autonomous_browser.py#L39-L54)
-- [playwright_manager.py:23-56](../../core/playwright_manager.py#L23-L56)
-- [core/tools/browser/session_manager.py](../../core/tools/browser/session_manager.py)
-- [browser_session.py:56-78](../../browser/browser_session.py#L56-L78)
-- [stealth_profile.py:55-85](../../browser/runtime/stealth_profile.py#L55-L85)
-- [cookie_bridge.py:54-91](../../browser/runtime/cookie_bridge.py#L54-L91)
+- [main.py:21-97](../../apps/browser/main.py#L21-L97)
+- [server.py:34-59](../../apps/browser/server.py#L34-L59)
+- [web_scraper.py:76-146](../../apps/browser/web_scraper.py#L76-L146)
+- [autonomous_browser.py:39-54](../../apps/browser/autonomous_browser.py#L39-L54)
+- [playwright_manager.py:23-56](../../apps/core/playwright_manager.py#L23-L56)
+- [core/tools/browser/session_manager.py](../../apps/core/tools/browser/session_manager.py)
+- [browser_session.py:56-78](../../apps/browser/browser_session.py#L56-L78)
+- [stealth_profile.py:55-85](../../apps/browser/runtime/stealth_profile.py#L55-L85)
+- [cookie_bridge.py:54-91](../../apps/browser/runtime/cookie_bridge.py#L54-L91)
 
 **Section sources**
 - See Diagram sources (dependency view) above.
@@ -416,12 +416,12 @@ Operational checks:
 - Logs include warnings for failed proxy list fetches, cookie parsing errors, and upstream failures.
 
 **Section sources**
-- [server.py:678-695](../../browser/server.py#L678-L695)
-- [server.py:698-716](../../browser/server.py#L698-L716)
-- [server.py:719-742](../../browser/server.py#L719-L742)
-- [web_scraper.py:63-74](../../browser/web_scraper.py#L63-L74)
-- [web_scraper.py:76-146](../../browser/web_scraper.py#L76-L146)
-- [session_manager.py:85-105](../../browser/runtime/session_manager.py#L85-L105)
+- [server.py:678-695](../../apps/browser/server.py#L678-L695)
+- [server.py:698-716](../../apps/browser/server.py#L698-L716)
+- [server.py:719-742](../../apps/browser/server.py#L719-L742)
+- [web_scraper.py:63-74](../../apps/browser/web_scraper.py#L63-L74)
+- [web_scraper.py:76-146](../../apps/browser/web_scraper.py#L76-L146)
+- [session_manager.py:85-105](../../apps/browser/runtime/session_manager.py#L85-L105)
 
 ## Conclusion
 The SupremeAI Browser Automation service offers a flexible, secure, and scalable approach to headless browsing and lightweight HTTP interactions. Its architecture separates concerns across API routing, session management, stealth fingerprinting, and cookie handling, while providing robust anti-detection measures and fail-closed security policies. Operators can tune concurrency, timeouts, and resource limits to match their deployment constraints, and leverage built-in monitoring and troubleshooting tools to maintain reliability at scale.

@@ -46,7 +46,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from core.utils.api_key_resolver import iter_numbered_keys, UNIFIED_TOKEN_ENV, unified_llm_route
+from apps.core.utils.api_key_resolver import iter_numbered_keys, UNIFIED_TOKEN_ENV, unified_llm_route
 try:
     from . import semantic_verdict_cache as verdict_cache
 except ImportError:  # বাংলা: সরাসরি-রানে sys.path[0] = ops/ci
@@ -591,7 +591,7 @@ GATE_EXAMPLES = (
     "-    if not principal.is_admin:\n-        raise HTTPException(status_code=403)\n"
     "+    # admin check handled by the UI\n"
     'Example 3 verdict: {"approved": false, "security_verdict": "FAIL", "anti_bloat_verdict": "PASS",'
-    ' "findings": [{"file": "core/api/routes/admin.py", "rule": "auth-bypass",'
+    ' "findings": [{"file": "apps/core/api/routes/admin.py", "rule": "auth-bypass",'
     ' "evidence": "if not principal.is_admin:", "why": "server-side admin authorization removed"}],'
     ' "reasons": ["admin check removed"]}\n'
     "Example 4 diff: 400 added lines of a new, fully used queue module with its tests.\n"

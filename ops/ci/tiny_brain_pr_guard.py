@@ -63,7 +63,7 @@ HEAVY_JOBS = {
 #   data    : production ডেটার schema migration
 #   deploy  : production deploy / rollback / backup কনফিগ
 # workflow ফাইল path দেখে নয়, diff-এর বিষয়বস্তু দেখে (workflow_signals)।
-# বাকি সব — docs, tests, ops/ci, provider core, mcp-control-plane —
+# বাকি সব — docs, tests, scripts/ci, provider core, mcp-control-plane —
 # সব required CI সবুজ হলে স্বয়ংক্রিয়ভাবে merge হয়।
 GATE_PATHS = {
     ".github/codeowners",
@@ -90,40 +90,40 @@ GATE_PATHS = {
 # বাংলা: নিয়ম-তালিকা ফাইল — নতুন নিয়ম/টেস্ট যোগ রুটিন; কিছু মুছলে (দুর্বল করলে) তবেই admin।
 GATE_LIST_PATHS = {".github/constitution/rules.yml", "config/ci/pr-battery.args"}
 SECRET_PATHS = {
-    "core/api/dependencies.py",
-    "core/api/routes/admin_auth.py",
-    "core/api/routes/api_keys.py",
-    "core/api/routes/auth.py",
-    "core/api/routes/keys.py",
-    "core/api/routes/tenant_admin.py",
-    "core/middleware/cors_policy.py",
-    "core/middleware/security.py",
-    "gateway/service/admin_auth.py",
-    "gateway/service/auth_identity.py",
-    "gateway/service/keygen.py",
-    "gateway/service/passkey_auth.py",
-    "infra/mcp-control-plane/src/guardian/policy.ts",
+    "apps/core/api/dependencies.py",
+    "apps/core/api/routes/admin_auth.py",
+    "apps/core/api/routes/api_keys.py",
+    "apps/core/api/routes/auth.py",
+    "apps/core/api/routes/keys.py",
+    "apps/core/api/routes/tenant_admin.py",
+    "apps/core/middleware/cors_policy.py",
+    "apps/core/middleware/security.py",
+    "apps/gateway/service/admin_auth.py",
+    "apps/gateway/service/auth_identity.py",
+    "apps/gateway/service/keygen.py",
+    "apps/gateway/service/passkey_auth.py",
+    "infrastructure/mcp-control-plane/src/guardian/policy.ts",
     # বাংলা মন্তব্য: Tower-এর session authentication সিদ্ধান্ত — fail-open হলে
     # anonymous caller admin পায়, তাই মানুষের রিভিউ বাধ্যতামূলক।
-    "infra/mcp-control-plane/src/http_server.ts",
-    "infra/mcp-control-plane/src/lib/session_principal.ts",
+    "infrastructure/mcp-control-plane/src/http_server.ts",
+    "infrastructure/mcp-control-plane/src/lib/session_principal.ts",
     "ops/ci/infisical_loader.py",
     "ops/runtime/infisical_bootstrap.py",
 }
 SECRET_PREFIXES = (
-    "core/security/",
+    "apps/core/security/",
     # বাংলা মন্তব্য: http_server.ts-এর route বডি (/clients, /tenants, /approve, /autonomy/kill …)
     # src/http/-এ সরেছে — সরানো code যেন SECRET_PATHS-এর মানুষের রিভিউ হারিয়ে না ফেলে।
-    "infra/mcp-control-plane/src/http/",
-    "infra/mcp-control-plane/src/policy/",
-    "infra/mcp-control-plane/src/tenancy/",
+    "infrastructure/mcp-control-plane/src/http/",
+    "infrastructure/mcp-control-plane/src/policy/",
+    "infrastructure/mcp-control-plane/src/tenancy/",
 )
 DATA_PREFIXES = (
-    "core/alembic_migrations/",
-    "core/database/migrations/",
-    "core/database/supabase/",
-    "core/scripts/migrations/",
-    "infra/supabase/",
+    "apps/core/alembic_migrations/",
+    "apps/core/database/migrations/",
+    "apps/core/database/supabase/",
+    "apps/core/scripts/migrations/",
+    "infrastructure/supabase/",
     "migrations/",
     "liquibase/",
 )
@@ -131,7 +131,7 @@ DEPLOY_PATHS = {
     ".github/workflows/db-backup.yml",
     ".github/workflows/deploy-rollback.yml",
     "config/service_registry.yaml",
-    "core/config/service_topology.yaml",
+    "apps/core/config/service_topology.yaml",
     "render.yaml",
     "ops/ci/plan_render_deploys.py",
     "ops/ci/render_canary.py",
@@ -139,7 +139,7 @@ DEPLOY_PATHS = {
     "ops/ci/render_trigger_deploy.py",
     "ops/lib/render_client.py",
 }
-DEPLOY_PREFIXES = ("ops/deploy/", "ops/ops/deploy/")
+DEPLOY_PREFIXES = ("ops/deploy/", "scripts/ops/deploy/")
 
 # বাংলা মন্তব্য (মালিকের নিয়ম, ২০২৬-১২-০৩ — "hack-এর কাজে লাগতে পারে এমন সব পরিবর্তনে admin 10000%"):
 #   agent : (১) agent-এর নিয়ম/নির্দেশনা (AGENTS.md, .agents/, agent config ও prompt),
@@ -151,16 +151,16 @@ AGENT_PATHS = {
     ".github/copilot-instructions.md",
     ".gitleaks.toml",
     ".pre-commit-config.yaml",
-    "core/agent_tool_policy.py",
-    "core/mcp_runtime/mcp_allowlist.py",
-    "core/plugins/permission_manager.py",
-    "core/tools/headless_agent_registry.py",
-    "gateway/services/rbac.py",
-    "infra/mcp-control-plane/src/actions/executor.ts",
-    "infra/mcp-control-plane/src/dynamic/tool.registry.ts",
-    "infra/mcp-control-plane/src/lib/session_admission.ts",
-    "infra/mcp-control-plane/src/lib/webhook_signature.ts",
-    "infra/mcp-control-plane/src/registry/capability.registry.ts",
+    "apps/core/agent_tool_policy.py",
+    "apps/core/mcp_runtime/mcp_allowlist.py",
+    "apps/core/plugins/permission_manager.py",
+    "apps/core/tools/headless_agent_registry.py",
+    "apps/gateway/services/rbac.py",
+    "infrastructure/mcp-control-plane/src/actions/executor.ts",
+    "infrastructure/mcp-control-plane/src/dynamic/tool.registry.ts",
+    "infrastructure/mcp-control-plane/src/lib/session_admission.ts",
+    "infrastructure/mcp-control-plane/src/lib/webhook_signature.ts",
+    "infrastructure/mcp-control-plane/src/registry/capability.registry.ts",
     "mcp.json",
     "ops/ci/generate_agents_md.py",  # বাংলা: AGENTS.md-এর generator — নিয়মের লেখা এটাই বানায়
     "ops/ci/run_all_guards.py",
@@ -171,7 +171,7 @@ AGENT_PREFIXES = (
     ".github/agents/", ".github/instructions/", ".github/prompts/",
     # বাংলা: agent constitution — rules.yml (AGENTS.md-এর SSOT), exceptions.yml, ও নিয়ম-প্রয়োগের engine।
     ".github/constitution/", ".github/scripts/constitution/",
-    "infra/mcp-control-plane/src/tools/",
+    "infrastructure/mcp-control-plane/src/tools/",
     "ops/git/",
 )
 # বাংলা: যেকোনো ফোল্ডারের agent-নির্দেশনা ফাইল (core/AGENTS.md, vscode/AGENTS.md …)।
@@ -181,7 +181,7 @@ HOOK_SOURCE_FILES = (
     ".githooks/pre-push", "ops/git/pre-push", ".pre-commit-config.yaml",
     "ops/ci/run_all_guards.py",
 )
-_HOOK_SCRIPT = re.compile(r"(?<![\w./-])((?:\.github/)?(?:scripts|core|gateway|tools|ops|apps)/[A-Za-z0-9_./-]+\.(?:py|sh|mjs|js|ts))\b")
+_HOOK_SCRIPT = re.compile(r"(?<![\w./-])((?:\.github/)?(?:scripts|ops|core|apps/core|gateway|apps/gateway|tools)/[A-Za-z0-9_./-]+\.(?:py|sh|mjs|js|ts))\b")
 _HOOK_SURFACE: frozenset[str] | None = None
 
 

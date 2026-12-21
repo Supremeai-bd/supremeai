@@ -125,7 +125,7 @@ def test_runtime_lock_checks_are_scoped_to_dependency_manifests():
     jobs = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
     step = next(s for s in jobs["checks"]["steps"] if s.get("id") == "runtime-locks")
     filters = yaml.safe_load(step["with"]["filters"])
-    assert filters["dependencies"] == ["core/requirements.*", "gateway/requirements.*"]
+    assert filters["dependencies"] == ["apps/core/requirements.*", "apps/gateway/requirements.*"]
     assert all(".github/workflows/" not in path for paths in filters.values() for path in paths)
 
 

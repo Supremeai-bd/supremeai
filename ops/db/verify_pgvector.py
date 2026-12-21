@@ -114,7 +114,7 @@ def main():
     if not dsn:
         try:
             sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "backend")))
-            from core.config import settings
+            from apps.core.config import settings
 
             dsn = (
                 getattr(settings, "supabase_database_url_writer", None)

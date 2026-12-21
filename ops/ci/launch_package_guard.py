@@ -49,7 +49,7 @@ import urllib.request
 from collections.abc import Iterable, Iterator
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
-MANIFEST = REPO_ROOT / "scripts" / "ci" / "launch_packages.json"
+MANIFEST = REPO_ROOT / "ops" / "ci" / "launch_packages.json"
 
 NPM_LAUNCHERS = {"npx", "bunx"}
 PY_LAUNCHERS = {"uvx", "pipx"}

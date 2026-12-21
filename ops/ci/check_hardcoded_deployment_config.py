@@ -4,7 +4,7 @@ check_hardcoded_deployment_config.py
 Scans the codebase for hardcoded production hostnames (e.g. .onrender.com).
 Enforces zero-hardcode configuration policy.
 
-SCRIPT-INTELLIGENCE v9: auto-discovers targets via ops/lib/auto_discovery.py — no hardcoded file inventories.
+SCRIPT-INTELLIGENCE v9: auto-discovers targets via scripts/lib/auto_discovery.py — no hardcoded file inventories.
 Scan root, the frontend tree and exception anchors are resolved from the live
 filesystem; a stale anchor (like the old "frontend/src/api.ts" example, which no
 longer exists) is skipped with a clear "[discovery] ... skipping" warning instead
@@ -12,7 +12,7 @@ of silently disabling its exception.
 
 Environment overrides:
   SCAN_ROOT            scan root pin (default: auto-discovered repo root)
-  SUPREMEAI_REPO_ROOT  repo root pin (ops/lib/auto_discovery.py)
+  SUPREMEAI_REPO_ROOT  repo root pin (scripts/lib/auto_discovery.py)
 
 Exit codes: 0 = pass, 1 = violations found, 2 = discovery/error (fail-loud)
 """
@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # ops/
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/
 from lib.auto_discovery import (
     DiscoveryError,
     discover_files,
@@ -52,15 +52,15 @@ IGNORE_PATHS = {
     "venv",
     "tests",
     "docs",
-    # NOTE: `ops/ci` used to be listed here. Exempting the guard's own
+    # NOTE: `scripts/ci` used to be listed here. Exempting the guard's own
     # directory from the policy it enforces is how `supremeai-primary-node`
     # (retired; the live host is `supremeai-primary-node-5xso`) survived in
     # `deploy_doctor.py` and `service_latency_probe.py` for as long as it did:
     # the probes were pointed at a dead host and this gate could not see it.
     # Those scripts now read config/service_registry.yaml via
     # repo_paths.service_endpoint().
-    "ops/docs",
-    "ops/patches",
+    "scripts/docs",
+    "scripts/patches",
     "ops/advanced_analysis",
     ".env.example",
     ".env",
@@ -83,7 +83,7 @@ IGNORE_PATHS = {
     ".github/workflows",
     "firebase.json",
     "htmlcov",
-    "ops/archive",
+    "scripts/archive",
     # SCRIPT-INTELLIGENCE v9: the auto-discovery lib *derives* conventional
     # URLs from render.yaml service names (it holds no deployment pins of
     # its own).
@@ -102,14 +102,14 @@ IGNORE_PATHS = {
     "out"
 }
 
-# The generated script index moved from ops/_INDEX.md to ops/ops/.
+# The generated script index moved from scripts/_INDEX.md to scripts/ops/.
 # The stale literal above had silently stopped matching, so the guard began
 # reporting its OWN generated output as a hardcoded-host violation — the file
 # says "DO NOT EDIT BY HAND" and quotes URLs from the scripts it indexes.
 # Resolved through repo_paths so a future move cannot lapse the same way.
 _INDEX_CANDIDATES = (
     "ops/ops/_INDEX.md",
-    "ops/_INDEX.md",
+    "scripts/_INDEX.md",
 )
 for _candidate in _INDEX_CANDIDATES:
     _resolved = resolve_repo_path(_candidate)
@@ -188,9 +188,9 @@ EXCEPTION_SPECS: list[tuple[str, str, tuple[str, ...] | None]] = [
     # "{RENDER_SERVICE_NAME}.onrender.com". The bare-apex fallback this policy
     # exists to prevent was deliberately REMOVED there (fail-closed instead);
     # the f-string suffix plus its explanatory comment are the intended design.
-    ("core/configuration/config_validation.py", r"\.onrender\.com", None),  # #2199: moved
+    ("apps/core/configuration/config_validation.py", r"\.onrender\.com", None),  # #2199: moved
     # Pydantic Field() docstring examples — illustrative only, not a runtime default.
-    ("core/configuration/config_validator.py", r"examples=", None),  # #2199: moved
+    ("apps/core/configuration/config_validator.py", r"examples=", None),  # #2199: moved
     # FE-05 (Issue #522): the CSP moved from an index.html <meta> tag to the
     # authoritative response-header locations (vercel.json + frontend/nginx.conf).
     # Its allow-list uses wildcard host patterns (e.g. https://*.web.app),
@@ -208,8 +208,8 @@ EXCEPTION_SPECS: list[tuple[str, str, tuple[str, ...] | None]] = [
     # so the anchor matches the CSP payload, not the key). Wildcard host patterns
     # only — same sanctioned class as the two header CSPs above.
     # issue #1325: update_cors_hosts.py documents the Firebase Hosting UI origin contract
-    # NOTE the path correction: this file moved to ops/ops/, so the
-    # exemption above it (ops/update_cors_hosts.py) had stopped applying.
+    # NOTE the path correction: this file moved to scripts/ops/, so the
+    # exemption above it (scripts/update_cors_hosts.py) had stopped applying.
     ("ops/ops/update_cors_hosts.py", r"FIREBASE_PROJECT_ID", None),
     # Issues #1483/#1484/#1455 (PR #1499): production CORS origins as code-level
     # FAILSAFE DEFAULTS — env vars always win when present; the defaults only
@@ -224,14 +224,14 @@ EXCEPTION_SPECS: list[tuple[str, str, tuple[str, ...] | None]] = [
     # banned pattern class. Anchors updated from the retired backend/* layout
     # to the live core/* + gateway/* duplicates.
     (
-        "core/middleware/cors_policy.py",
+        "apps/core/middleware/cors_policy.py",
         r"supremeai-a\.web\.app|supremeai-lac\.vercel\.app|supremeai-studio\.vercel\.app",
         None,
     ),
     # (The gateway/middleware/ duplicate is gone — the module now lives only in
     # core/middleware/, and the stale path meant this rule applied to nothing.)
     (
-        "core/configuration/config_fields.py",  # #2199: moved with the config family
+        "apps/core/configuration/config_fields.py",  # #2199: moved with the config family
         r"supremeai-a\.web\.app|supremeai-lac\.vercel\.app|supremeai-studio\.vercel\.app",
         None,
     ),
@@ -463,12 +463,12 @@ def _print_usage() -> None:
   --advisory    নন-ব্লকিং অ্যাডভাইজরি মোড
   --ratchet, --check
                 শুধু baseline-এর চেয়ে বেশি violation হলে fail (per-file গণনা,
-                ops/ci/hardcoded_deployment_config_baseline.json)
+                scripts/ci/hardcoded_deployment_config_baseline.json)
   --freeze      বর্তমান per-file গণনা baseline-এ লেখে (মানুষের সিদ্ধান্ত — কমলে টাইট করুন)
 
 Environment:
   SCAN_ROOT            স্ক্যান রুট ওভাররাইড (ডিফল্ট: auto-discovered repo root)
-  SUPREMEAI_REPO_ROOT  রিপো রুট ওভাররাইড (ops/lib/auto_discovery.py)
+  SUPREMEAI_REPO_ROOT  রিপো রুট ওভাররাইড (scripts/lib/auto_discovery.py)
 
 Exit codes: 0 = pass | 1 = violations found | 2 = discovery/error (fail-loud)"""
     )

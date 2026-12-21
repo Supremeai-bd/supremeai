@@ -216,7 +216,7 @@ def test_queue_retry_never_mutates_or_retries_forever(monkeypatch):
 
 def test_edge_metadata_approval_is_not_a_source_or_secret_allowlist(tmp_path):
     from ops.ci import boundary_sanitization_guard as boundary
-    manifest = "infra/edge-gateway/package.json"
+    manifest = "infrastructure/edge-gateway/package.json"
     assert boundary.surface_violation(manifest) is None
     for name in ("src/auth.ts", "package-lock.json", "package.json/secret", "../other/package.json"):
         assert boundary.surface_violation("infrastructure/edge-gateway/" + name)
@@ -266,11 +266,7 @@ def test_sarif_failure_annotation_preserves_reason_without_source_snippet(tmp_pa
 
 def test_pr_rank_selection_excludes_forks_and_keeps_queue_hold_skips_rerunnable():
     workflow = (ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8")
-    # বাংলা (২০২৬-১২-২০): gh-র পুরনো/কিছু সংস্করণে `headRepository` payload-এ
-    # nameWithOwner আসে না (null) → সব PR filter বাদ যায় → rank-1 কখনো গোনা হয়
-    # না (#unknown)। তাই owner-login fallback সহ hybrid filter — fork এখনও
-    # বাদ (owner ≠ repo org), দুই jq-তেই।
-    assert workflow.count('(.headRepository.nameWithOwner // "") == $repo or (.headRepositoryOwner.login // "") == ($repo | split("/")[0])') == 2
+    assert workflow.count("headRepository.nameWithOwner == $repo") == 2
     assert 'IN("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE")' in workflow
     assert "needs.trivy.result == 'success'" in workflow
     assert "needs.osv-pr.result == 'success'" in workflow
@@ -537,5 +533,5 @@ def test_pr_lane_roster_listing_omits_only_the_dedicated_duplicate_entry(monkeyp
     pr = capsys.readouterr().out.splitlines()
     dropped = set(nightly) - set(pr)
     assert dropped <= {"python ops/ci/detect_new_duplicates.py --allow-missing-engine",
-                       "python ops/ops/generate_script_index.py --check"}
+                       "python scripts/ops/generate_script_index.py --check"}
     assert "python ops/ci/detect_new_duplicates.py --allow-missing-engine" in dropped

@@ -1,4 +1,4 @@
-# ops/ci/check_gateway_context.py
+# scripts/ci/check_gateway_context.py
 """M03 — serving route-এ বাধ্যতামূলক InferenceContext গেট।
 
 বাংলা মন্তব্য: নীতি — core/api/routes/-এ LLMGateway-এর inference-কল
@@ -18,9 +18,9 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-ROUTES_DIR = REPO_ROOT / "apps" / "core" / "api" / "routes"  # #2567: core/ → apps/core/
+ROUTES_DIR = REPO_ROOT / "apps" / "core" / "api" / "routes"
 
-#: গেটওয়ে-ইনস্ট্যান্স মনে রাখা নাম — `from core.llm.llm_gateway import <n>`।
+#: গেটওয়ে-ইনস্ট্যান্স মনে রাখা নাম — `from apps.core.llm.llm_gateway import <n>`।
 GATEWAY_IMPORT_NAMES = {"llm_gateway", "get_llm_gateway", "GatewayManager"}
 
 #: inference-কল মানে এই মেথডগুলো (gateway instance-এ)।
@@ -34,8 +34,8 @@ def _collect_gateway_names(tree: ast.AST) -> set[str]:
     """ফাইলের ভেতরে gateway-instance ধারণকারী নামগুলো খুঁজে বের করে।"""
     names: set[str] = set()
     for node in ast.walk(tree):
-        # from core.llm.llm_gateway import llm_gateway → instance alias
-        if isinstance(node, ast.ImportFrom) and node.module == "core.llm.llm_gateway":
+        # from apps.core.llm.llm_gateway import llm_gateway → instance alias
+        if isinstance(node, ast.ImportFrom) and node.module in ("apps.core.llm.llm_gateway", "core.llm.llm_gateway"):
             for alias in node.names:
                 if alias.name in GATEWAY_IMPORT_NAMES and alias.name != "get_llm_gateway":
                     names.add(alias.asname or alias.name)

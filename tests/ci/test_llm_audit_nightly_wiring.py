@@ -62,14 +62,14 @@ def test_nightly_preflight_bootstraps_before_loading_repository_code():
         "preflight needs an external checkout before any repository-local code"
     )
     # বাংলা (#2080 Phase 3): "repository code" মানে **রিপো-পাইথন চালানো** ধাপ —
-    # `run:` যেটা `ops/` থেকে কিছু চালায়। আগের সংজ্ঞা `uses: ./`-কেও ধরত,
+    # `run:` যেটা `scripts/` থেকে কিছু চালায়। আগের সংজ্ঞা `uses: ./`-কেও ধরত,
     # অথচ একটা লোকাল কম্পোজিট (`.github/actions/python-setup`) পাইথন চালায় না —
     # সেটা বুটস্ট্র্যাপের অংশ, রিপো-কোড নয়। ফলে preflight কম্পোজিটে সরানোর পর
     # টেস্টটা নিজের সংজ্ঞার কারণেই লাল হচ্ছিল (repo-তে আগে থেকেই)।
     local_code = [
         i
         for i, step in enumerate(steps)
-        if "ops/" in step.get("run", "")
+        if "ops/" in step.get("run", "") or "scripts/" in step.get("run", "")
     ]
     assert local_code and checkout[0] < min(local_code)
     # বাংলা (#2080 Phase 3): preflight এখন `./.github/actions/python-setup` কম্পোজিট

@@ -1,20 +1,20 @@
 {
   "_comment": "R47 FROM-pin baseline (shrink-only ratchet, #2084). Known unpinned base-image refs per production Dockerfile. Never grows automatically: new unpinned refs fail --from-strict. Shrink entries in the same change that pins the FROM. Non-prod surfaces (docs/devcontainer/, core/ecosystem/Dockerfile.test) are allowlisted, never audited.",
   "unpinned_froms": {
-    "browser/Dockerfile": [
+    "apps/browser/Dockerfile": [
       "python:3.12-slim"
     ],
-    "core/Dockerfile": [
+    "apps/core/Dockerfile": [
       "python:3.12-slim"
     ],
-    "core/Dockerfile.ci": [
+    "apps/core/Dockerfile.ci": [
       "python:3.12-slim"
     ],
-    "gateway/Dockerfile": [
+    "apps/gateway/Dockerfile": [
       "python:3.12-slim"
     ],
-    "infra/mcp-control-plane/Dockerfile": [
-      "node:24-alpine"
+    "infra/ci-runner/Dockerfile": [
+      "ubuntu:24.04"
     ]
   }
 }

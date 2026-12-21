@@ -30,10 +30,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # Exactly one module may own telemetry-provider initialization. Anything else that
 # defines these is a second observability stack.
-CANONICAL_MODULES = {"core/observability/telemetry.py"}
+CANONICAL_MODULES = {"apps/core/observability/telemetry.py"}
 # Sanctioned re-export shim (lets tests patch ``core.telemetry.X``); it must only
 # re-export, never define its own primitives — so it is excluded from the scan.
-SHIM_MODULES = {"core/telemetry/__init__.py"}
+SHIM_MODULES = {"apps/core/telemetry/__init__.py"}
 
 # Second-stack smells: a fresh *definition* of a telemetry initializer.
 FORBIDDEN_DEF_NAMES = {
@@ -100,13 +100,13 @@ def find_duplicate_observability_stacks(repo_root: Path = REPO_ROOT) -> list[str
 def _self_test() -> int:
     with tempfile.TemporaryDirectory(prefix="dup-obs-stack-selftest-") as tmp:
         root = Path(tmp)
-        (root / "core" / "observability").mkdir(parents=True)
+        (root / "apps" / "core" / "observability").mkdir(parents=True)
         (root / "core" / "telemetry").mkdir(parents=True)
         (root / "core" / "services").mkdir(parents=True)
         (root / "core" / "tests").mkdir(parents=True)
 
-        # Canonical module — allowed to own the stack.
-        (root / "core" / "observability" / "telemetry.py").write_text(
+        # Canonical module — allowed to own the stack (post-monorepo-migration path).
+        (root / "apps" / "core" / "observability" / "telemetry.py").write_text(
             "import trace\n"
             "def init_telemetry():\n"
             "    p = TracerProvider()\n"
@@ -117,12 +117,12 @@ def _self_test() -> int:
         )
         # Sanctioned shim — re-exports only.
         (root / "core" / "telemetry" / "__init__.py").write_text(
-            "from core.observability.telemetry import get_tracer\n",
+            "from apps.core.observability.telemetry import get_tracer\n",
             encoding="utf-8",
         )
         # A clean consumer module — reuses the canonical API, no second stack.
         (root / "core" / "services" / "worker.py").write_text(
-            "from core.observability.telemetry import get_tracer\n"
+            "from apps.core.observability.telemetry import get_tracer\n"
             "def handle():\n"
             "    return get_tracer()\n",
             encoding="utf-8",
@@ -153,8 +153,8 @@ def _self_test() -> int:
         assert "instantiates provider 'TracerProvider'" in text, text
         assert "calls 'set_tracer_provider'" in text, text
         # The canonical module and shim must NOT be flagged.
-        assert "core/observability/telemetry.py" not in text, text
-        assert "core/telemetry/__init__.py" not in text, text
+        assert "apps/core/observability/telemetry.py" not in text, text
+        assert "apps/core/telemetry/__init__.py" not in text, text
     print("OK")
     return 0
 

@@ -1099,7 +1099,7 @@ def self_test() -> bool:
             raise AssertionError()
         blind = {(s["file"], s["line"]) for s in doc["sites"]
                  if s["class"] == "inline-unpinned"}
-        if not (blind == {("gateway/Dockerfile", 1),
+        if not (blind == {("apps/gateway/Dockerfile", 1),
                          ("core/docker/sandbox-worker.Dockerfile", 1)}):
             raise AssertionError(blind)
         (root / "gateway" / "Dockerfile").chmod(0)
@@ -1197,9 +1197,9 @@ def self_test() -> bool:
         )
         (root / "core" / "requirements.txt").write_text("requests>=2.28.0\n", encoding="utf-8")
         surface = g.discover_py_surface(root)
-        if surface != ["core/pyproject.toml", "core/requirements.txt"]:
+        if surface != ["apps/core/pyproject.toml", "apps/core/requirements.txt"]:
             raise AssertionError(surface)
-        tmp, _skips3 = g.synth_poetry_plane("core/pyproject.toml", root)
+        tmp, _skips3 = g.synth_poetry_plane("apps/core/pyproject.toml", root)
         try:
             if tmp is None or "requests>=2.28.0,<3.0.0" not in tmp.read_text(encoding="utf-8"):
                 raise AssertionError(tmp)
@@ -1211,7 +1211,7 @@ def self_test() -> bool:
         good = bad.read_text(encoding="utf-8")
         bad.write_text("[tool.poetry.dependencies\npython = oops", encoding="utf-8")
         try:
-            g.synth_poetry_plane("core/pyproject.toml", root)
+            g.synth_poetry_plane("apps/core/pyproject.toml", root)
             raise SystemExit("malformed TOML must raise")
         except tomllib.TOMLDecodeError:
             pass

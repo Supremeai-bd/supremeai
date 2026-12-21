@@ -41,7 +41,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 # Satellite mirror domains that carry their own .github/workflows (the
 # open->satellite sync plane, federation_satellite_sync.py sync_workflows).
 # Note: studio is retired to supremeai-archive.
-MIRROR_DOMAINS = ("browser", "core", "gateway", "public-mirror/packages/vscode-agent-monitor")
+MIRROR_DOMAINS = ("apps/browser", "apps/core", "apps/gateway", "vscode")
 
 # The satellite CI lanes that demonstrably trigger on push-to-main
 # (browser, gateway, vscode release). Note:

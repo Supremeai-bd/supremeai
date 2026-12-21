@@ -103,7 +103,7 @@ def load_registry():
     ops/ci/validate_config_registry.py for the sys.modules rationale)."""
     module_name = "supremeai_config_classification"
     # The metadata table lives in core/configuration/config_specs_data.py since the split, so
-    # config_classification.py does `from core.configuration.config_specs_data import ...`.
+    # config_classification.py does `from apps.core.configuration.config_specs_data import ...`.
     # Loading the file by path alone does not make `core` importable -- put the
     # repo root on sys.path first, or the load fails with
     # "ModuleNotFoundError: No module named 'core'".
@@ -314,7 +314,7 @@ def sync_infisical_key_names(current: str, environment: str | None = None) -> st
     if root_str not in sys.path:
         sys.path.insert(0, root_str)
     try:
-        from core.security.infisical_loader import fetch_raw_infisical_secrets
+        from apps.core.security.infisical_loader import fetch_raw_infisical_secrets
 
         secrets = fetch_raw_infisical_secrets(
             environment=environment or os.environ.get("INFISICAL_ENV", "prod")

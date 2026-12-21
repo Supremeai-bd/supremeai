@@ -13,7 +13,7 @@ auth scope নিয়ে কাজ করে। আলাদা দুটি �
 SSOT হলো ``config/ci/route-scopes.json`` — একটি allow/deny নীতি যা প্রতিটি route
 prefix-এর প্রয়োজনীয় scope ঘোষণা করে। গার্ড শুধু নীতির সঙ্গতি (consistency) যাচাই
 করে; রানটাইমে FastAPI app ইম্পোর্ট না করাই ইচ্ছাকৃত (CI guards fastapi ছাড়াই চলে
-এবং ভাঙা ``core.agents`` চেইন থেকে মুক্ত)।
+এবং ভাঙা ``apps.core.agents`` চেইন থেকে মুক্ত)।
 
 রুল:
   * প্রতিটি entry-তে ``prefix`` (/ দিয়ে শুরু) ও ``scope`` থাকতে হবে।

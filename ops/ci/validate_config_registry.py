@@ -73,7 +73,7 @@ def load_registry():
 
     module_name = "supremeai_config_classification"
     # The metadata table lives in core/config_specs_data.py since the split, so
-    # config_classification.py does `from core.configuration.config_specs_data import ...`.
+    # config_classification.py does `from apps.core.configuration.config_specs_data import ...`.
     # Loading the file by path alone does not make `core` importable -- put the
     # repo root on sys.path first, or the load fails with
     # "ModuleNotFoundError: No module named 'core'".

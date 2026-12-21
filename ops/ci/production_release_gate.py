@@ -95,10 +95,10 @@ DEFAULT_CAPABILITIES: tuple[CapabilitySpec, ...] = (
     CapabilitySpec(
         capability_id="upstash-redis-pool",
         title="Upstash 5-Account Redis REST Failover Pool",
-        target_path="core/configuration/config_fields.py",  # #2199: moved
+        target_path="apps/core/configuration/config_fields.py",  # #2199: moved
         required_markers=("upstash_redis_rest_pool", "upstash_redis_rest_pool_enabled"),
         verification_method="pytest core/tests/core/test_upstash_pool_config.py -q",
-        evidence_location="core/tests/core/test_upstash_pool_config.py",
+        evidence_location="apps/core/tests/core/test_upstash_pool_config.py",
         recovery_playbook="Verify UPSTASH_REDIS_REST_URL.._5 and TOKEN.._5 in Infisical/Render env and re-run pool config test.",
         verify_evidence=True,
     ),
@@ -114,19 +114,19 @@ DEFAULT_CAPABILITIES: tuple[CapabilitySpec, ...] = (
     CapabilitySpec(
         capability_id="security-tenant-isolation",
         title="Memory Tenant Isolation & 64-Byte Production JWT Floor",
-        target_path="core/api/routes/memory.py",
+        target_path="apps/core/api/routes/memory.py",
         required_markers=("_owned_window_session", "_owned_checkpoint_key"),
         verification_method="pytest core/tests/security/ -q",
-        evidence_location="core/tests/security/",
+        evidence_location="apps/core/tests/security/",
         recovery_playbook="Rotate JWT_SECRET_KEY (>=64 bytes) in Infisical and run core/tests/security/ regression suite.",
     ),
     CapabilitySpec(
         capability_id="schema-drift-and-readiness",
         title="Database Schema Drift Probe & Readiness Contract",
-        target_path="core/api/routes/health_aggregation.py",
+        target_path="apps/core/api/routes/health_aggregation.py",
         required_markers=("SchemaDriftStatus", "probe_schema_drift"),
-        verification_method="python ops/ci/readiness_contract.py --self-test && pytest gateway/tests/routes/test_schema_drift.py -q",
-        evidence_location="gateway/tests/routes/test_schema_drift.py",
+        verification_method="python scripts/ci/readiness_contract.py --self-test && pytest gateway/tests/routes/test_schema_drift.py -q",
+        evidence_location="apps/gateway/tests/routes/test_schema_drift.py",
         recovery_playbook="Recycle database connection pool, apply pending Alembic/Supabase migrations, and re-probe /api/health/aggregated.",
     ),
 )

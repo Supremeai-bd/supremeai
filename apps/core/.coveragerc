@@ -8,8 +8,8 @@
 # 2026-12-07 (dead-code audit WIRE — coverage gate re-wired): the nightly
 # `full-suite-ratchet` job in ops-maintenance.yml now runs every suite with
 # `--cov=core --cov-config=core/.coveragerc` FROM THE REPO ROOT, and
-# ops/ci/coverage_quality_gate.py evaluates the result against
-# ops/ci/coverage_policy.yaml. All paths here are therefore repo-root
+# scripts/ci/coverage_quality_gate.py evaluates the result against
+# scripts/ci/coverage_policy.yaml. All paths here are therefore repo-root
 # relative. The old list (core, api, tools, ws, workers, memory relative to the
 # retired backend/ root) matched nothing after the backend/ → core/ rename —
 # api/tools/ws/workers/memory all live under core/ now.

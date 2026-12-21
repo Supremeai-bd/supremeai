@@ -999,7 +999,7 @@ def _self_test() -> int:
     )
 
     # 9. real repo schemas pass (integration smoke; skipped when run outside repo)
-    repo_dir = Path(__file__).resolve().parent.parent / "api-schemas"
+    repo_dir = Path(__file__).resolve().parent.parent / "config" / "api-schemas"
     if repo_dir.is_dir():
         code, out = _validate_dir(repo_dir)
         checks.append(("repo api-schemas/ exits 0", code == 0))
@@ -1075,7 +1075,7 @@ def main(argv: list[str] | None = None) -> int:
         d = (
             Path(args.dir)
             if args.dir
-            else Path(__file__).resolve().parent.parent / "api-schemas"
+            else Path(__file__).resolve().parent.parent / "config" / "api-schemas"
         )
         if not d.is_dir():
             print(f"ERROR {d}: directory does not exist")

@@ -4,7 +4,7 @@
 Mission (issue #2059, scout radar lane R45; widened by issue #2075, lane R46):
     The dependency-CVE doctrine (#1950 coverage map, extended by #1969/#1975
     and #2042) had one blind spot left: the control plane itself. The Tower
-    (supremeai-mcp-tower, `infra/mcp-control-plane/render.yaml`) is
+    (supremeai-mcp-tower, `infrastructure/mcp-control-plane/render.yaml`) is
     the service every agent loop, bridge work order, and zero-credential
     handshake runs through, and its buildCommand installs from TWO npm
     lockfiles (`npm install` over the control-plane lock + `npm ci --prefix
@@ -49,7 +49,7 @@ including GHSA-22jm-h49p-29qw on the protocol SDK the federation runs on):
        free public API) and aggregates vulnerable pairs to
        "<lockfile-path>:name@version" -> sorted [advisory id] — keys are
        lock-scoped so two locks can share one baseline without collision.
-    3. Compares against ops/ci/npm_dep_cve_baseline.json:
+    3. Compares against scripts/ci/npm_dep_cve_baseline.json:
          - a pair absent from the baseline, or an advisory id inside a
            baselined pair that the baseline does not list, is DRIFT;
          - ids at or below the baseline are compliant (fewer ids is an
@@ -84,11 +84,11 @@ seeds its own findings in the same change, as R46 did); no scanning
 only).
 
 Usage:
-    python ops/ci/npm_dep_cve_guard.py --check            # roster mode
-    python ops/ci/npm_dep_cve_guard.py --files a b        # pre-push mode
-    python ops/ci/npm_dep_cve_guard.py --baseline         # regenerate floor
-    python ops/ci/npm_dep_cve_guard.py --json             # machine report
-    python ops/ci/npm_dep_cve_guard.py --self-test        # hermetic
+    python scripts/ci/npm_dep_cve_guard.py --check            # roster mode
+    python scripts/ci/npm_dep_cve_guard.py --files a b        # pre-push mode
+    python scripts/ci/npm_dep_cve_guard.py --baseline         # regenerate floor
+    python scripts/ci/npm_dep_cve_guard.py --json             # machine report
+    python scripts/ci/npm_dep_cve_guard.py --self-test        # hermetic
 
 Exit codes: 0 = pass / known-floor / honest skip · 1 = new drift ·
 2 = usage error.
@@ -114,13 +114,13 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 GUARD_TAG = "[npm-dep-cve-guard]"
 BASELINE_PATH = Path("ops/ci/npm_dep_cve_baseline.json")
 LOCK_PATHS = (
-    Path("infra/mcp-control-plane/package-lock.json"),
+    Path("infrastructure/mcp-control-plane/package-lock.json"),
     Path(".agents/skills/devtools-audit/package-lock.json"),
     # R46 widening (#2075): the remaining tracked npm lockfiles. The worker
     # lock is the headline (wrangler-deployed edge worker, 87 production
     # pairs, dev-zero); the vscode editor-plane lock is an honest zero.
     Path("browser/cloudflare-worker/package-lock.json"),
-    Path("public-mirror/packages/vscode-agent-monitor/package-lock.json"),
+    Path("vscode/package-lock.json"),
 )
 # render.yaml carries the buildCommand that consumes both locks; its
 # supply-chain claims (#707 uv pin comment vs command) are part of this
@@ -128,7 +128,7 @@ LOCK_PATHS = (
 # is the worker's deploy blueprint (#2075 deploy-surface identity) — same
 # reasoning, same ratchet.
 SURFACE_PATHS = tuple(str(p) for p in LOCK_PATHS) + (
-    "infra/mcp-control-plane/render.yaml",
+    "infrastructure/mcp-control-plane/render.yaml",
     "browser/cloudflare-worker/wrangler.toml",
 )
 
@@ -137,7 +137,7 @@ EXIT_DRIFT = 1
 EXIT_USAGE = 2
 
 # বাংলা মন্তব্য (#2226 D5): OSV-হেল্পার ও retry/timeout মান এখন cve_guard_common-এ (একক উৎস)।
-from cve_guard_common import (  # noqa: E402 - ops/ci on sys.path when run/imported as a guard
+from cve_guard_common import (  # noqa: E402 - scripts/ci on sys.path when run/imported as a guard
     OSV_CHUNK,
     OSV_QUERYBATCH,
     OSV_RETRIES,
@@ -463,12 +463,12 @@ def run_self_test() -> int:
     # 4. decision tree (hermetic: monkeypatched OSV, temp repo)
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
-        (root / "infra/mcp-control-plane").mkdir(parents=True)
+        (root / "infrastructure/mcp-control-plane").mkdir(parents=True)
         (root / ".agents/skills/devtools-audit").mkdir(parents=True)
         (root / "browser/cloudflare-worker").mkdir(parents=True)
         (root / "vscode/extension").mkdir(parents=True)
         (root / "ops/ci").mkdir(parents=True)
-        (root / "infra/mcp-control-plane/package-lock.json").write_text(
+        (root / "infrastructure/mcp-control-plane/package-lock.json").write_text(
             json.dumps({"lockfileVersion": 3, "packages": {
                 "node_modules/express": {"version": "4.21.2"}}}))
         (root / ".agents/skills/devtools-audit/package-lock.json").write_text(
@@ -487,7 +487,7 @@ def run_self_test() -> int:
                 "node_modules/devonly": {"version": "2.0.0", "dev": True}}}))
 
         baseline = {"findings": {
-            "infra/mcp-control-plane/package-lock.json:express@4.21.2": ["GHSA-known"],
+            "infrastructure/mcp-control-plane/package-lock.json:express@4.21.2": ["GHSA-known"],
         }, "meta": {"dated": "2026-10-28"}}
         (root / BASELINE_PATH).write_text(json.dumps(baseline))
 
@@ -544,7 +544,7 @@ def run_self_test() -> int:
                   and any("does not touch" in n for n in notes))
             # --files on-surface (render.yaml counts) -> full check runs
             code, drift, _imp, notes = evaluate(
-                root, files=["infra/mcp-control-plane/render.yaml"])
+                root, files=["infrastructure/mcp-control-plane/render.yaml"])
             check("render.yaml in surface runs check", code == EXIT_PASS and not drift)
         finally:
             globals()["query_osv_batch"] = orig_query

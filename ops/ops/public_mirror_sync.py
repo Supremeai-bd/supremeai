@@ -31,7 +31,10 @@ from pathlib import Path
 try:
     from ops.ci.repo_sync_router import plan_diff_sync  # noqa: F401
 except ImportError:  # pragma: no cover - direct script execution
-    plan_diff_sync = None  # type: ignore[assignment]
+    try:
+        from scripts.ci.repo_sync_router import plan_diff_sync  # noqa: F401
+    except ImportError:
+        plan_diff_sync = None  # type: ignore[assignment]
 
 MIRROR_DIR = "public-mirror"
 SKIP_TAG = "[skip-mirror-sync]"

@@ -100,7 +100,7 @@ ALLOWLIST: dict[str, tuple[str, str]] = {
         "R42 gate tests (#2031): fixture + knownExcluded==10 assertion pin the ghost-debt routing contract",
     ),
     # -- historical: the deletion is documented here BY DESIGN --------------
-    "core/runner/agent_runner.py": (
+    "apps/core/runner/agent_runner.py": (
         "historical",
         "step_rules comment records the #1526 re-point (#1642)",
     ),

@@ -20,7 +20,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 CODE_SUFFIXES = {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"}
 
 EXCLUDED_PREFIXES = (
-    "core/alembic_migrations/",
+    "apps/core/alembic_migrations/",
     "public-mirror/",
     "docs/generated/",
     "node_modules/",

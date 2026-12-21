@@ -21,9 +21,9 @@ SUPREMEAI_API_KEY (internal) দিয়ে গেটওয়ে/gateway ড�
   5. --self-test: temp ফিক্সচারে তিন শ্রেণিই প্রমাণ।
 
 Usage:
-    python ops/ci/provider_key_inventory.py --self-test      # roster
-    python ops/ci/provider_key_inventory.py                  # stdout সারাংশ
-    python ops/ci/provider_key_inventory.py --out ops/ci/provider_key_inventory.json
+    python scripts/ci/provider_key_inventory.py --self-test      # roster
+    python scripts/ci/provider_key_inventory.py                  # stdout সারাংশ
+    python scripts/ci/provider_key_inventory.py --out scripts/ci/provider_key_inventory.json
 
 Exit codes: 0 = OK/self-test পাস · 1 = অপ্রত্যাশিত ত্রুটি
 """
@@ -115,9 +115,9 @@ _CONFIG_ONLY_HINTS = re.compile(
 
 # অনুমোদিত key-বাসস্থান (choke-points): এখানে read/send বৈধ — এটাই SSOT হোম।
 CHOKEPOINT_PREFIXES = (
-    "infra/edge-gateway/src/lib/providerVault.ts",
-    "infra/edge-gateway/src/lib/poolProvidersManifest.ts",
-    "core/llm/llm_gateway/",
+    "infrastructure/edge-gateway/src/lib/providerVault.ts",
+    "infrastructure/edge-gateway/src/lib/poolProvidersManifest.ts",
+    "apps/core/llm/llm_gateway/",
 )
 
 EXCLUDED_DIR_MARKERS = (
@@ -237,34 +237,34 @@ def build_inventory(root: Path, now: _dt.datetime | None = None) -> dict:
 def _self_test() -> int:
     with tempfile.TemporaryDirectory(prefix="pkinv-selftest-") as tmp:
         root = Path(tmp)
-        (root / "core").mkdir()
-        (root / "core" / "config_classification.py").write_text(
+        (root / "apps" / "core").mkdir(parents=True)
+        (root / "apps" / "core" / "config_classification.py").write_text(
             'SENSITIVE = ["GEMINI_API_KEY", "GROQ_API_KEY"]\n', encoding="utf-8"
         )
-        (root / "core" / "reader.py").write_text(
+        (root / "apps" / "core" / "reader.py").write_text(
             'import os\nkey = os.getenv("GEMINI_API_KEY")\n', encoding="utf-8"
         )
-        (root / "core" / "sender.py").write_text(
+        (root / "apps" / "core" / "sender.py").write_text(
             'import os\nimport requests\nkey = os.getenv("GROQ_API_KEY")\n'
             'requests.post(url, headers={"Authorization": f"Bearer {key}"})\n',
             encoding="utf-8",
         )
-        (root / "core" / "plain.py").write_text("x = 1\n", encoding="utf-8")
-        (root / "core" / "llm" / "llm_gateway").mkdir(parents=True)
-        (root / "core" / "llm" / "llm_gateway" / "registry.py").write_text(
+        (root / "apps" / "core" / "plain.py").write_text("x = 1\n", encoding="utf-8")
+        (root / "apps" / "core" / "llm" / "llm_gateway").mkdir(parents=True)
+        (root / "apps" / "core" / "llm" / "llm_gateway" / "registry.py").write_text(
             'import os\nkey = os.getenv("OPENROUTER_API_KEY")\n', encoding="utf-8"
         )
         inv = build_inventory(root, now=_dt.datetime(2026, 1, 1, tzinfo=_dt.UTC))
         by_path = {f["path"]: f for f in inv["files"]}
-        assert by_path["core/config_classification.py"]["role"] == "config", by_path  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
-        assert by_path["core/reader.py"]["role"] == "read"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
-        assert by_path["core/sender.py"]["role"] == "send"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert by_path["apps/core/config_classification.py"]["role"] == "config", by_path  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert by_path["apps/core/reader.py"]["role"] == "read"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert by_path["apps/core/sender.py"]["role"] == "send"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         assert "plain.py" not in by_path, "key-হীন ফাইল রিপোর্টে আসবে না"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
-        assert by_path["core/llm/llm_gateway/registry.py"]["chokepoint"] is True  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert by_path["apps/core/llm/llm_gateway/registry.py"]["chokepoint"] is True  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         assert inv["totals"]["pending_migration"] == 2, inv["totals"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
-        assert set(inv["pending_migration_paths"]) == {"core/reader.py", "core/sender.py"}  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert set(inv["pending_migration_paths"]) == {"apps/core/reader.py", "apps/core/sender.py"}  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         # providers attribute check
-        assert by_path["core/sender.py"]["providers"] == ["groq"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert by_path["apps/core/sender.py"]["providers"] == ["groq"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("OK")
     return 0
 

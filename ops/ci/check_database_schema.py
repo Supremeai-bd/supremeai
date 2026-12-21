@@ -24,8 +24,8 @@ Exit codes:
   3 -> skipped / could not verify (e.g. IPv6 unreachable in CI): UNKNOWN, NOT a pass
 
 Usage:
-  DATABASE_URL=postgresql://... python ops/ci/check_database_schema.py
-  python ops/ci/check_database_schema.py --self-test   # no DB needed
+  DATABASE_URL=postgresql://... python scripts/ci/check_database_schema.py
+  python scripts/ci/check_database_schema.py --self-test   # no DB needed
 
 Writes a human-readable report to stdout and, if GITHUB_STEP_SUMMARY is
 set, a Markdown summary for the Actions run summary page.
@@ -53,7 +53,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # only so the failure mode of a future rename is a loud, named exit — never
 # a silent "file not found" every run (the #3699 lesson).
 CONTRACT_CANDIDATES = (
-    REPO_ROOT / "apps" / "core" / "database" / "contracts" / "schema_contract.yaml",  # #2567
+    REPO_ROOT / "apps" / "core" / "database" / "contracts" / "schema_contract.yaml",
+    REPO_ROOT / "core" / "database" / "contracts" / "schema_contract.yaml",
     REPO_ROOT / "backend" / "database" / "contracts" / "schema_contract.yaml",
 )
 

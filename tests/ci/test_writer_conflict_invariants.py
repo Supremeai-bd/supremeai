@@ -137,7 +137,7 @@ def _label_mutators() -> set[str]:
     """Tight mutation-signal scan (guards/fixtures classify, কিন্তু লুকানো যায় না)।"""
     found: set[str] = set()
     skip = ("/tests/", "test_", ".venv", "node_modules")
-    for root in ("scripts", ".github", "infra/mcp-control-plane"):
+    for root in ("scripts", ".github", "infrastructure/mcp-control-plane"):
         base = ROOT / root
         if not base.exists():
             continue
@@ -278,25 +278,25 @@ def test_python_version_single_source_holds():
 
 _LEDGERS: dict[str, tuple[str, ...]] = {
     "apps/core/models/pending_tasks.py": (
-        r"from core\.models\.pending_tasks\b",
+        r"from (?:apps\.)?core\.models\.pending_tasks\b",
         r"from models\.pending_tasks\b",
-        r"from core\.models import pending_tasks\b",
+        r"from (?:apps\.)?core\.models import pending_tasks\b",
         r"from models import pending_tasks\b",
-        r"import core\.models\.pending_tasks\b",
+        r"import (?:apps\.)?core\.models\.pending_tasks\b",
         r"import models\.pending_tasks\b",
     ),
     "apps/core/adaptive_engine/_store.py": (
-        r"from core\.adaptive_engine\._store\b",
-        r"from core\.adaptive_engine import _store\b",
+        r"from (?:apps\.)?core\.adaptive_engine\._store\b",
+        r"from (?:apps\.)?core\.adaptive_engine import _store\b",
         r"from adaptive_engine\._store\b",
         r"from adaptive_engine import _store\b",
-        r"import core\.adaptive_engine\._store\b",
+        r"import (?:apps\.)?core\.adaptive_engine\._store\b",
     ),
     "apps/core/services/hitl/hitl_ledger.py": (
-        r"from core\.services\.hitl\b",
+        r"from (?:apps\.)?core\.services\.hitl\b",
         r"from services\.hitl\b",
-        r"from core\.services import hitl\b",
-        r"import core\.services\.hitl\b",
+        r"from (?:apps\.)?core\.services import hitl\b",
+        r"import (?:apps\.)?core\.services\.hitl\b",
         r"import services\.hitl\b",
     ),
 }

@@ -96,9 +96,9 @@ MIRROR_SURFACE_TABLE: list[tuple[str, str, str]] = [
     ("", "supremeai", "MIT"),
     ("studio", "supremeai-studio", "MIT"),
     ("vscode", "supremeai-vscode", "MIT"),
-    ("core", "supremeai-core", "PROPRIETARY"),
-    ("browser", "supremeai-browser", "PROPRIETARY"),
-    ("gateway", "supremeai-api", "PROPRIETARY"),
+    ("apps/core", "supremeai-core", "PROPRIETARY"),
+    ("apps/browser", "supremeai-browser", "PROPRIETARY"),
+    ("apps/gateway", "supremeai-api", "PROPRIETARY"),
     ("infrastructure", "supremeai-infrastructure", "PROPRIETARY"),
     ("infra/mcp-control-plane", "supremeai-mcp-control-plane", "PROPRIETARY"),
 ]
@@ -429,7 +429,7 @@ def self_test() -> bool:
         assert ("PACKAGE_LICENSE_MISSING", "vscode/package.json") in by_key, by_key  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         assert ("LICENSE_FILE_ABSENT", "vscode") in by_key, by_key  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         assert ("LICENSE_FILE_ABSENT", "core") in by_key, by_key  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
-        assert ("MODEL_CONTRADICTION", "gateway/LICENSE") in by_key, by_key  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert ("MODEL_CONTRADICTION", "apps/gateway/LICENSE") in by_key, by_key  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         assert ("PACKAGE_LICENSE_MISSING", "package.json") in by_key, by_key  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         assert not any(f["code"] == "MAPPING_DRIFT" for f in findings), findings  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         assert any("absent on disk" in n for n in notes), notes  # browser/infra honest skips  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)

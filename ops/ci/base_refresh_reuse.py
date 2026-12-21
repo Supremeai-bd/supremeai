@@ -13,7 +13,7 @@ main-এর নতুন পরিবর্তন (Δmain) কি PR-এর প�
   1. একই path দুদিকেই বদলেছে (rename-এর পুরনো নামসহ)।
   2. Δmain shared/core এলাকায়: dependency manifest/lock, CI/guard কোড, test infra (conftest, fixtures), config।
   3. Python import graph — ΔPR-এর কোনো ফাইল Δmain-এর module import করে, বা উল্টোটা (দুই দিকেই; relative
-     import resolve; `core/` PYTHONPATH root ও `ops/ci` sibling import-এর জন্য suffix alias)।
+     import resolve; `core/` PYTHONPATH root ও `scripts/ci` sibling import-এর জন্য suffix alias)।
   4. Reference — একদিকের ফাইলের নাম (basename) অন্যদিকের বদলানো ফাইলের লেখায় আছে (JSON/YAML/doc/script path
      — import ছাড়া যে নির্ভরতা)।
   5. আকার/প্রমাণ-সীমা ছাড়ালে (API cap, binary/patch-হীন diff, parse ব্যর্থ) — প্রমাণ করা যায়নি → FULL।
@@ -57,16 +57,16 @@ MAX_RUNS_SCANNED = 10
 MIRROR_PREFIX = "public-mirror/"
 
 #: বাংলা: Δmain এগুলো ছুঁলে PR-এর পরীক্ষা পুরনো ধরা হয় — dependency/runtime, CI-guard কোড, test infra।
-#: (#2094 C) আগে পুরো `ops/ci/` আর পুরো `config/` global ছিল; মাপা ডেটায় ৪৫টি main commit-এর
+#: (#2094 C) আগে পুরো `scripts/ci/` আর পুরো `config/` global ছিল; মাপা ডেটায় ৪৫টি main commit-এর
 #: ৩৪টি এই prefix ছুঁত, তাই প্রায় প্রতিটি PR-এ FULL হতো। এখন দুটোই ভেঙে **গেট-কোর** আলাদা করে
 #: চেনা হয় (`is_guard_script` / `is_global_config`), বাকি স্ক্রিপ্ট/config সাধারণ import-graph +
-#: reference নিয়মে বিচার হয়। workflow/action/constitution/codeql, `ops/lib/` ও test-infra
+#: reference নিয়মে বিচার হয়। workflow/action/constitution/codeql, `scripts/lib/` ও test-infra
 #: পুরোটা global-ই থাকে — guard নিজেই এগুলো পড়ে, তাই ওখানে ছাড় নেই।
 SHARED_PREFIXES = (
     ".github/", "ops/lib/", "tests/fixtures/", "tests/data/", "tests/helpers/",
 )
 
-#: (#2094 C) `ops/ci/`-এর যে অংশ global থাকবে — **গেট-কোর**।
+#: (#2094 C) `scripts/ci/`-এর যে অংশ global থাকবে — **গেট-কোর**।
 #:  * নামেই গেট: `*_guard.py`, `*_guardian.py`, `*_gate.py`, `check_*.py`, `detect_*.py`, `audit_*.py`
 #:    — `guard_inventory.py` শুধু এই নামগুলোই guard হিসেবে গোনে, তাই এটা হাতে-রক্ষিত তালিকা নয়।
 #:  * landing/queue path নিজে: নিচের স্পষ্ট নামগুলো — এগুলো ছাড়া rank/reuse সিদ্ধান্তই চলে না,
@@ -101,8 +101,8 @@ SHARED_BASENAMES = (
     "pytest.ini", "tox.ini", ".python-version", ".nvmrc", "Makefile", "sitecustomize.py", ".coveragerc",
     "ruff.toml", ".pre-commit-config.yaml", "vitest.config.*", "jest.config.*", ".env.example",
 )
-#: বাংলা: import alias-এর source root (PYTHONPATH=.:core; ops/ci-তে sibling import)।
-SOURCE_ROOTS = ("core/", "src/", "ops/ci/", "ops/lib/", "ops/")
+#: বাংলা: import alias-এর source root (PYTHONPATH=.:core; scripts/ci-তে sibling import)।
+SOURCE_ROOTS = ("core/", "src/", "ops/ci/", "ops/lib/", "scripts/")
 #: বাংলা: এত সাধারণ নাম যে reference-মিল অর্থহীন শব্দ-মিল হতো।
 GENERIC_BASENAMES = {"__init__.py", "README.md", "index.ts", "index.js", "main.py", "app.py", "utils.py"}
 MIN_REFERENCE_LEN = 6
@@ -125,7 +125,7 @@ def _paths(files: Iterable[dict]) -> set[str]:
 
 
 def is_guard_script(name: str) -> bool:
-    """বাংলা: `ops/ci`-এর basename কি গেট-কোর? (নামভিত্তিক — হাতে-রক্ষিত তালিকা নয়)।"""
+    """বাংলা: `scripts/ci`-এর basename কি গেট-কোর? (নামভিত্তিক — হাতে-রক্ষিত তালিকা নয়)।"""
     return name in _GLOBAL_SCRIPTS_CI or name.endswith(_GUARD_SUFFIXES) or name.startswith(_GUARD_PREFIXES)
 
 
@@ -137,7 +137,7 @@ def is_global_config(path: str) -> bool:
 def is_shared(path: str) -> bool:
     """বাংলা: Δmain-এর এই path কি PR-নির্বিশেষে সবাইকে FULL করতে বাধ্য করে?
 
-    (#2094 C) আগে `ops/ci/` আর `config/` পুরোটা global ছিল — এখন শুধু গেট-কোর
+    (#2094 C) আগে `scripts/ci/` আর `config/` পুরোটা global ছিল — এখন শুধু গেট-কোর
     (নামভিত্তিক) আর গার্ড-পঠিত config। বাকি সব একই fail-closed পথেই থাকে: overlap,
     import-graph ও reference নিয়ম হুবহু অপরিবর্তিত — অপ্রমাণিত কিছুই reuse হয় না।
     """

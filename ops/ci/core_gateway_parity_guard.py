@@ -33,9 +33,9 @@ if hasattr(sys.stderr, "reconfigure"):
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
 COMMON_DOMAINS = [
-    ("core/services", "gateway/services"),
-    ("core/middleware", "gateway/middleware"),
-    ("core/ws", "gateway/ws"),
+    ("apps/core/services", "apps/gateway/services"),
+    ("apps/core/middleware", "apps/gateway/middleware"),
+    ("apps/core/ws", "gateway/ws"),
 ]
 
 

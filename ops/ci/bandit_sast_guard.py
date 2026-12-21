@@ -23,17 +23,17 @@ versioned baseline because the Python surface carries ~919 finding pairs):
        here (not via bandit globs) so the exclusion set is one piece of code,
        not scattered CLI glob semantics.
     2. Aggregates findings to (repo-relative path, test_id) -> count and
-       compares against ops/ci/bandit_sast_baseline.json:
+       compares against scripts/ci/bandit_sast_baseline.json:
          - a (path, id) pair absent from the baseline, or a count ABOVE the
            baselined count, is DRIFT;
          - counts at or below baseline are compliant (a lower count is an
            improvement — shrink the baseline entry in the same change, the
            file may only ever shrink).
     3. Routing (issue #1809 step 3 — triage routing, not agent fixes):
-         - drift under ops/** is fail-closed (exit 1): that surface is
+         - drift under scripts/** is fail-closed (exit 1): that surface is
            bridge-able, agents can and must fix it;
          - drift under the satellite mirrors (core/, gateway/, browser/,
-           examples/, evals/, infra/, skills/) is REPORT-ONLY
+           examples/, evals/, infrastructure/, skills/) is REPORT-ONLY
            (exit 0): per the #1809 never-do, agents never edit those mirrors;
            findings route to the owning satellite domain via the §2.2 table
            (U1/U3 — this guard never asserts private-repo state).
@@ -74,15 +74,15 @@ or gateway/ mirrors (report-only routing); no scanning .github/**; no secret
 values echoed (this guard reports paths, ids and counts — never code lines).
 
 Usage:
-    python ops/ci/bandit_sast_guard.py --check            # roster mode
-    python ops/ci/bandit_sast_guard.py --files a.py b.py  # pre-push mode
-    python ops/ci/bandit_sast_guard.py --baseline         # regenerate floor
-    python ops/ci/bandit_sast_guard.py --reconcile-relocations            # plan only
-    python ops/ci/bandit_sast_guard.py --reconcile-relocations --apply    # plan + write
-    python ops/ci/bandit_sast_guard.py --json             # machine report
-    python ops/ci/bandit_sast_guard.py --self-test        # hermetic
+    python scripts/ci/bandit_sast_guard.py --check            # roster mode
+    python scripts/ci/bandit_sast_guard.py --files a.py b.py  # pre-push mode
+    python scripts/ci/bandit_sast_guard.py --baseline         # regenerate floor
+    python scripts/ci/bandit_sast_guard.py --reconcile-relocations            # plan only
+    python scripts/ci/bandit_sast_guard.py --reconcile-relocations --apply    # plan + write
+    python scripts/ci/bandit_sast_guard.py --json             # machine report
+    python scripts/ci/bandit_sast_guard.py --self-test        # hermetic
 
-Exit codes: 0 = pass / known-floor / honest skip · 1 = new drift (ops/**)
+Exit codes: 0 = pass / known-floor / honest skip · 1 = new drift (scripts/**)
 · 2 = usage error.
 """
 
@@ -113,13 +113,13 @@ EXIT_DRIFT = 1
 EXIT_USAGE = 2
 
 PINNED_BANDIT = "1.9.4"
-SCAN_TARGETS = ("core", "scripts", "gateway", "browser", "skills", "examples", "infrastructure", "evals", "ops")
+SCAN_TARGETS = ("core", "scripts", "gateway", "browser", "skills", "examples", "infrastructure", "evals", "tooling")
 SCAN_TIMEOUT = 600
-KNOWN_SAMPLE = "core/examples/sample_buggy.py"
+KNOWN_SAMPLE = "apps/core/examples/sample_buggy.py"
 
 # Surfaces where drift fail-closes (agent-bridge-able via the zero-credential
 # bridge). Everything else in SCAN_TARGETS is a satellite mirror: report-only.
-ENFORCED_PREFIXES = ("ops/",)
+ENFORCED_PREFIXES = ("scripts/",)
 
 BANDIT_ARGS = ("-q", "-r", "--exclude", "tests/conftest", "-f", "json")
 
@@ -708,37 +708,37 @@ def self_test() -> bool:
     # 1. Exclusion predicate: the exact #1809 exclusion set.
     assert not g.is_test_path("ops/ci/bandit_sast_guard.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert g.is_test_path("core/tests/test_x.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
-    assert g.is_test_path("ops/agents/test_foo.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert g.is_test_path("scripts/agents/test_foo.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert g.is_test_path("core/api/conftest.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert g.is_test_path("gateway/tests/unit/deep_test.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
-    assert not g.is_test_path("ops/ci/data/fixture.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert not g.is_test_path("scripts/ci/data/fixture.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert g.in_scan_targets("core/api/x.py") and not g.in_scan_targets("studio/src/x.ts")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert not g.in_scan_targets(".github/workflows/x.yml")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("  PASS | exclusion predicate: test-patterns, targets, .github excluded")
     # 2. Aggregation: exclusions + counting.
     fake = {
         "results": [
-            {"filename": "ops/a.py", "test_id": "B602", "issue_severity": "HIGH"},
-            {"filename": "ops/a.py", "test_id": "B602", "issue_severity": "HIGH"},
-            {"filename": "ops/test_a.py", "test_id": "B101"},
-            {"filename": "core/examples/sample_buggy.py", "test_id": "B102"},
+            {"filename": "scripts/a.py", "test_id": "B602", "issue_severity": "HIGH"},
+            {"filename": "scripts/a.py", "test_id": "B602", "issue_severity": "HIGH"},
+            {"filename": "scripts/test_a.py", "test_id": "B101"},
+            {"filename": "apps/core/examples/sample_buggy.py", "test_id": "B102"},
             {"filename": "core/b.py", "test_id": "B324"},
             {"filename": "studio/outside.py", "test_id": "B101"},
         ]
     }
     agg, raw, skipped = g.aggregate(fake)
     assert raw == 6 and skipped == 3, (raw, skipped)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
-    assert agg == {"ops/a.py": {"B602": 2}, "core/b.py": {"B324": 1}}, agg  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert agg == {"scripts/a.py": {"B602": 2}, "core/b.py": {"B324": 1}}, agg  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("  PASS | aggregation: counts, test-file + sample + off-target exclusions")
     # 3. Ratchet compare: new pair, grown count, shrunk count, equal count.
-    baseline = {"ops/a.py": {"B602": 2}, "core/b.py": {"B324": 1}}
-    drift, improvements, _ = g.compare({"ops/a.py": {"B602": 2}, "core/b.py": {"B324": 1}}, baseline)
+    baseline = {"scripts/a.py": {"B602": 2}, "core/b.py": {"B324": 1}}
+    drift, improvements, _ = g.compare({"scripts/a.py": {"B602": 2}, "core/b.py": {"B324": 1}}, baseline)
     assert not drift and not improvements  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
-    drift, _, _ = g.compare({"ops/new.py": {"B105": 1}}, baseline)
-    assert drift and drift[0]["path"] == "ops/new.py"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
-    drift, _, _ = g.compare({"ops/a.py": {"B602": 3}}, baseline)
+    drift, _, _ = g.compare({"scripts/new.py": {"B105": 1}}, baseline)
+    assert drift and drift[0]["path"] == "scripts/new.py"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    drift, _, _ = g.compare({"scripts/a.py": {"B602": 3}}, baseline)
     assert drift and drift[0]["current"] == 3  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
-    _, improvements, _ = g.compare({"ops/a.py": {"B602": 1}}, baseline)
+    _, improvements, _ = g.compare({"scripts/a.py": {"B602": 1}}, baseline)
     assert improvements and improvements[0]["current"] == 1  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("  PASS | ratchet: equal/grown/shrunk/new-pair semantics")
     # 4. Decision tree on a sandbox repo: scripts drift exit 1, satellite drift
@@ -755,13 +755,13 @@ def self_test() -> bool:
             g.bandit_version = lambda: "1.9.4"
             g.run_bandit_json = lambda paths, cwd: {
                 "results": [
-                    {"filename": "ops/new.py", "test_id": "B602"},
+                    {"filename": "scripts/new.py", "test_id": "B602"},
                     {"filename": "core/b.py", "test_id": "B324"},
                     {"filename": "core/c.py", "test_id": "B324"},
                 ]
             }
             code, drift, report_only, _notes = g.evaluate(root)
-            assert code == EXIT_DRIFT and drift[0]["path"] == "ops/new.py", (code, drift)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+            assert code == EXIT_DRIFT and drift[0]["path"] == "scripts/new.py", (code, drift)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             assert any(d["path"] == "core/c.py" for d in report_only), report_only  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             assert not any(d["path"] == "core/b.py" for d in drift + report_only)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             print("  PASS | decision tree: scripts fail-closed, satellite report-only")
@@ -804,21 +804,21 @@ def self_test() -> bool:
     with tempfile.TemporaryDirectory(prefix="bandit-reloc-class-") as td:
         root = Path(td)
         # old path ডিস্কে নেই (absent candidate); basename identity অক্ষত।
-        baseline_f = {"ops/ops/old_one.py": {"B602": 2}, "ops/ops/old_two.py": {"B602": 1}}
-        current_f = {"ops/new/old_one.py": {"B602": 2}, "ops/x/old_two.py": {"B602": 1}, "ops/y/old_two.py": {"B602": 1}}
+        baseline_f = {"scripts/ops/old_one.py": {"B602": 2}, "scripts/ops/old_two.py": {"B602": 1}}
+        current_f = {"scripts/new/old_one.py": {"B602": 2}, "scripts/x/old_two.py": {"B602": 1}, "scripts/y/old_two.py": {"B602": 1}}
         drift = [
-            {"path": "ops/new/old_one.py", "test_id": "B602", "baseline": 0, "current": 2},
-            {"path": "ops/x/old_two.py", "test_id": "B602", "baseline": 0, "current": 1},
+            {"path": "scripts/new/old_one.py", "test_id": "B602", "baseline": 0, "current": 2},
+            {"path": "scripts/x/old_two.py", "test_id": "B602", "baseline": 0, "current": 1},
         ]
         counts = g.classify_drift_relocations(current_f, drift, baseline_f, root)
-        _check(drift[0].get("reloc_class") == "reloc_candidate" and drift[0].get("reloc_from") == "ops/ops/old_one.py", f"candidate misclassified: {drift[0]}")
+        _check(drift[0].get("reloc_class") == "reloc_candidate" and drift[0].get("reloc_from") == "scripts/ops/old_one.py", f"candidate misclassified: {drift[0]}")
         _check(drift[1].get("reloc_class") == "reloc_ambiguous", f"two-heir basename must be ambiguous: {drift[1]}")
         _check(counts["reloc_candidate"] == 1 and counts["reloc_ambiguous"] == 1, f"classification counts wrong: {counts}")
-        grown = [{"path": "ops/new/old_one.py", "test_id": "B602", "baseline": 0, "current": 3}]
+        grown = [{"path": "scripts/new/old_one.py", "test_id": "B602", "baseline": 0, "current": 3}]
         counts2 = g.classify_drift_relocations(current_f, grown, baseline_f, root)
         _check(grown[0].get("reloc_class") == "reloc_grown" and counts2["reloc_grown"] == 1,
                f"grown misclassified: {grown[0]}")
-        lonely = [{"path": "ops/elsewhere.py", "test_id": "B101", "baseline": 0, "current": 1}]
+        lonely = [{"path": "scripts/elsewhere.py", "test_id": "B101", "baseline": 0, "current": 1}]
         counts3 = g.classify_drift_relocations(current_f, lonely, baseline_f, root)
         _check(lonely[0].get("reloc_class") == "untriaged" and counts3["untriaged"] == 1,
                f"no-candidate must be untriaged: {lonely[0]}")
@@ -831,8 +831,8 @@ def self_test() -> bool:
         (root / "scripts" / "new").mkdir(parents=True)
         (root / "scripts" / "new" / "thing.py").write_text("x = 1\n", encoding="utf-8")
         doc = {
-            "meta": {"relocations": [{"from": "ops/ops/thing.py", "to": "ops/new/thing.py", "rules": {"B602": 2}}]},
-            "findings": {"ops/new/thing.py": {"B602": 2}},
+            "meta": {"relocations": [{"from": "scripts/ops/thing.py", "to": "scripts/new/thing.py", "rules": {"B602": 2}}]},
+            "findings": {"scripts/new/thing.py": {"B602": 2}},
         }
         _check(g.validate_relocation_manifest(doc, root) == [], "valid manifest must pass")
         # পুরনো path ডিস্কে ফিরে এলে ব্যর্থ।
@@ -842,18 +842,18 @@ def self_test() -> bool:
         _check(any("still exists on disk" in e for e in errs), f"old path on disk must fail: {errs}")
         (root / "scripts" / "ops" / "thing.py").unlink()
         # basename mismatch ব্যর্থ।
-        bad = {"meta": {"relocations": [{"from": "ops/ops/thing.py", "to": "ops/renamed.py", "rules": {"B602": 2}}]}, "findings": {"ops/renamed.py": {"B602": 2}}}
+        bad = {"meta": {"relocations": [{"from": "scripts/ops/thing.py", "to": "scripts/renamed.py", "rules": {"B602": 2}}]}, "findings": {"scripts/renamed.py": {"B602": 2}}}
         _check(any("basename identity mismatch" in e for e in g.validate_relocation_manifest(bad, root)), "basename mismatch must fail")
         # baseline-এ নতুন path না থাকলে ব্যর্থ।
-        noent = {"meta": {"relocations": [{"from": "ops/ops/thing.py", "to": "ops/new/thing.py", "rules": {"B602": 2}}]}, "findings": {}}
+        noent = {"meta": {"relocations": [{"from": "scripts/ops/thing.py", "to": "scripts/new/thing.py", "rules": {"B602": 2}}]}, "findings": {}}
         _check(any("no entry at new path" in e for e in g.validate_relocation_manifest(noent, root)), "missing new-path entry must fail")
         # count অসঙ্গতি ব্যর্থ।
-        badcnt = {"meta": {"relocations": [{"from": "ops/ops/thing.py", "to": "ops/new/thing.py", "rules": {"B602": 5}}]}, "findings": {"ops/new/thing.py": {"B602": 2}}}
+        badcnt = {"meta": {"relocations": [{"from": "scripts/ops/thing.py", "to": "scripts/new/thing.py", "rules": {"B602": 5}}]}, "findings": {"scripts/new/thing.py": {"B602": 2}}}
         _check(any("!= manifest" in e for e in g.validate_relocation_manifest(badcnt, root)), "count mismatch must fail")
         # duplicate from ব্যর্থ।
         (root / "scripts" / "alt").mkdir(parents=True)
         (root / "scripts" / "alt" / "thing.py").write_text("z = 3\n", encoding="utf-8")
-        dup = {"meta": {"relocations": [{"from": "ops/ops/thing.py", "to": "ops/new/thing.py", "rules": {"B602": 2}}, {"from": "ops/ops/thing.py", "to": "ops/alt/thing.py", "rules": {"B602": 2}}]}, "findings": {"ops/new/thing.py": {"B602": 2}, "ops/alt/thing.py": {"B602": 2}}}
+        dup = {"meta": {"relocations": [{"from": "scripts/ops/thing.py", "to": "scripts/new/thing.py", "rules": {"B602": 2}}, {"from": "scripts/ops/thing.py", "to": "scripts/alt/thing.py", "rules": {"B602": 2}}]}, "findings": {"scripts/new/thing.py": {"B602": 2}, "scripts/alt/thing.py": {"B602": 2}}}
         _check(any("duplicate from" in e for e in g.validate_relocation_manifest(dup, root)), "duplicate from must fail")
         print("  PASS | manifest validation: disk/basename/entry/count/duplicate fail-closed")
     # 9. Reconcile plan + apply (#1598): strict identity, refusal, floor preservation.
@@ -861,36 +861,36 @@ def self_test() -> bool:
         root = Path(td)
         (root / "scripts" / "ci").mkdir(parents=True)
         baseline_f = {
-            "ops/ops/moved.py": {"B602": 2},    # clean move প্রার্থী (basename অক্ষত)
-            "ops/grown.py": {"B101": 1},         # count বেড়েছে → unresolved
-            "ops/one/twin.py": {"B101": 1},      # একই basename-এর দুই candidate → ambiguous
-            "ops/two/twin.py": {"B101": 1},
-            "ops/gone.py": {"B101": 3},          # heir নেই → dead
+            "scripts/ops/moved.py": {"B602": 2},    # clean move প্রার্থী (basename অক্ষত)
+            "scripts/grown.py": {"B101": 1},         # count বেড়েছে → unresolved
+            "scripts/one/twin.py": {"B101": 1},      # একই basename-এর দুই candidate → ambiguous
+            "scripts/two/twin.py": {"B101": 1},
+            "scripts/gone.py": {"B101": 3},          # heir নেই → dead
         }
         current_f = {
-            "ops/newdir/moved.py": {"B602": 2},
-            "ops/grown.py": {"B101": 4},
-            "ops/amb/twin.py": {"B101": 1},
+            "scripts/newdir/moved.py": {"B602": 2},
+            "scripts/grown.py": {"B101": 4},
+            "scripts/amb/twin.py": {"B101": 1},
         }
         plan = g.compute_relocation_plan(current_f, baseline_f, root)
-        _check(len(plan["moves"]) == 1 and plan["moves"][0]["from"] == "ops/ops/moved.py" and plan["moves"][0]["to"] == "ops/newdir/moved.py", f"clean move plan wrong: {plan['moves']}")
-        _check(plan["dead"] == ["ops/gone.py"], f"dead detection wrong: {plan['dead']}")
+        _check(len(plan["moves"]) == 1 and plan["moves"][0]["from"] == "scripts/ops/moved.py" and plan["moves"][0]["to"] == "scripts/newdir/moved.py", f"clean move plan wrong: {plan['moves']}")
+        _check(plan["dead"] == ["scripts/gone.py"], f"dead detection wrong: {plan['dead']}")
         _check(len(plan["ambiguous"]) == 1 and plan["ambiguous"][0]["basename"] == "twin.py", f"ambiguous detection wrong: {plan['ambiguous']}")
-        _check(len(plan["unresolved"]) == 1 and plan["unresolved"][0]["from"] == "ops/grown.py", f"unresolved detection wrong: {plan['unresolved']}")
+        _check(len(plan["unresolved"]) == 1 and plan["unresolved"][0]["from"] == "scripts/grown.py", f"unresolved detection wrong: {plan['unresolved']}")
         # apply: baseline ফাইলে লেখা হয়, ম্যানিফেস্ট রেকর্ড হয়, floor কমে/সমান থাকে।
         (root / BASELINE_PATH).write_text(json.dumps({"meta": {"issue": 1809, "tool": "bandit", "tool_version": PINNED_BANDIT}, "findings": baseline_f}), encoding="utf-8")
         result = g.apply_relocation_plan(root, plan)
         after = json.loads((root / BASELINE_PATH).read_text(encoding="utf-8"))
-        _check("ops/ops/moved.py" not in after["findings"] and after["findings"].get("ops/newdir/moved.py") == {"B602": 2}, f"apply remap wrong: {after['findings'].get('ops/newdir/moved.py')}")
-        _check("ops/gone.py" not in after["findings"], "dead entry must be removed")
-        _check(after["meta"]["relocations"][0]["from"] == "ops/ops/moved.py" and after["meta"]["relocations"][0]["to"] == "ops/newdir/moved.py", "manifest record wrong")
+        _check("scripts/ops/moved.py" not in after["findings"] and after["findings"].get("scripts/newdir/moved.py") == {"B602": 2}, f"apply remap wrong: {after['findings'].get('scripts/newdir/moved.py')}")
+        _check("scripts/gone.py" not in after["findings"], "dead entry must be removed")
+        _check(after["meta"]["relocations"][0]["from"] == "scripts/ops/moved.py" and after["meta"]["relocations"][0]["to"] == "scripts/newdir/moved.py", "manifest record wrong")
         _check(result["new_totals"]["pairs"] <= result["old_totals"]["pairs"], f"floor must not grow: {result}")
         # improved move-ও বৈধ (counts শুধু কমে)।
-        plan2 = g.compute_relocation_plan({"ops/better/better.py": {"B101": 1}}, {"ops/worse/better.py": {"B101": 3}}, root)
+        plan2 = g.compute_relocation_plan({"scripts/better/better.py": {"B101": 1}}, {"scripts/worse/better.py": {"B101": 3}}, root)
         _check(len(plan2["moves"]) == 1 and plan2["moves"][0]["rules"] == {"B101": 1}, f"improved move wrong: {plan2['moves']}")
         # heir baseline-এ থাকলে unresolved (গ্রো ঝুঁকি)।
         (root / "scripts" / "exists.py").write_text("e = 1\n", encoding="utf-8")
-        plan3 = g.compute_relocation_plan({"ops/exists.py": {"B101": 1}}, {"ops/oldx/exists.py": {"B101": 1}, "ops/exists.py": {"B101": 5}}, root)
+        plan3 = g.compute_relocation_plan({"scripts/exists.py": {"B101": 1}}, {"scripts/oldx/exists.py": {"B101": 1}, "scripts/exists.py": {"B101": 5}}, root)
         _check(len(plan3["moves"]) == 0 and plan3["unresolved"] and "already baselined" in plan3["unresolved"][0]["reason"], f"baselined heir must be unresolved: {plan3}")
         print("  PASS | reconcile plan: strict identity, dead/ambiguous/unresolved, apply + floor preservation")
     print("[self-test] bandit SAST guard self-tests PASSED (9 test cases)!")

@@ -53,7 +53,7 @@ def gh_issue_create(title: str, body: str, labels: list[str]) -> None:
     # করে (৩৩ security-finding silent-loss-এর কারণ)। তাই create-এর আগে
     # shared label-ensure — অনুপস্থিত লেবেল idempotently সৃষ্টি হয়।
     try:
-        # বাংলা: core.agents-এর সঙ্গে package-name collision নয়।
+        # বাংলা: apps.core.agents-এর সঙ্গে package-name collision নয়।
         if __package__:
             from .gh_label_ensure import ensure_labels
         else:

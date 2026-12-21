@@ -2,13 +2,13 @@
   "schema": "mirror-registry/1",
   "updated": "2026-12-07",
   "authority": "Issue #990 Phase 3 + Issue #996 P1.1 W0–W8 (Post-Batch-4 P0–P6 completed: 72 -> 10 cross-repo pairs, permanent floor <= 20, new=0). Rule 12/13.",
-  "notes": "প্রতিটি entry: source_ssot (আসল কোথায়), consumer (কোথায় কপি বাস করে), sync_mechanism, প্রমাণ-গার্ড (drift_guard স্ক্রিপ্ট বা proving_test — দুই-একটি অবশ্যই থাকতে হবে), in-repo হলে expiry নেই কিন্তু review_date থাকবে; cross-repo হলে expiry বাধ্যতামূলক এবং cross_repo_clone_allowlist.json-এ ম্যাচিং glob থাকতে হবে। decommission_waves = mirror-decommission রোডম্যাপের ওয়েভ ম্যাপ (Issue #996 P1.1 W1–W7 সম্পন্ন: PR #241, #242, #245 — ক্রস-রিপো পেয়ার ৭২ -> ৩৩)। drift_check: false মানে এন্ট্রিটা ignore-glob ঘোষণা, drift pair নয় — ops/ops/** ops/**-এর *ভেতরে* থাকে, তাই ওখানে pairing অসম্ভব।",
+  "notes": "প্রতিটি entry: source_ssot (আসল কোথায়), consumer (কোথায় কপি বাস করে), sync_mechanism, প্রমাণ-গার্ড (drift_guard স্ক্রিপ্ট বা proving_test — দুই-একটি অবশ্যই থাকতে হবে), in-repo হলে expiry নেই কিন্তু review_date থাকবে; cross-repo হলে expiry বাধ্যতামূলক এবং cross_repo_clone_allowlist.json-এ ম্যাচিং glob থাকতে হবে। decommission_waves = mirror-decommission রোডম্যাপের ওয়েভ ম্যাপ (Issue #996 P1.1 W1–W7 সম্পন্ন: PR #241, #242, #245 — ক্রস-রিপো পেয়ার ৭২ -> ৩৩)। drift_check: false মানে এন্ট্রিটা ignore-glob ঘোষণা, drift pair নয় — scripts/ops/** scripts/**-এর *ভেতরে* থাকে, তাই ওখানে pairing অসম্ভব।",
   "entries": [
     {
       "id": "in-repo/browser-url-policy",
       "kind": "in-repo",
-      "source_ssot": "core/url_policy.py",
-      "consumer": "browser/url_policy.py",
+      "source_ssot": "apps/core/url_policy.py",
+      "consumer": "apps/browser/url_policy.py",
       "sync_mechanism": "byte-identity (manual sync on SSOT change)",
       "proving_test": "tests/test_url_policy_single_source.py",
       "reason": "browser runtime core-এর SSRF policy আলাদা প্রসেসে ব্যবহার করে; import-চক্র এড়াতে vendored mirror",
@@ -18,10 +18,10 @@
     {
       "id": "in-repo/scripts-ops-mirror",
       "kind": "in-repo",
-      "source_ssot": "ops/**",
-      "consumer": "ops/ops/**",
+      "source_ssot": "scripts/**",
+      "consumer": "scripts/ops/**",
       "sync_mechanism": "duplication-ignore declaration (no file pairing)",
-      "reason": "ops-lane files live UNDER ops/ops/ — there is no second copy to compare, so this cannot be a drift pair (0 shared basenames; a drift check here can only compare files with themselves). It is kept because detect_new_duplicates.build_ignores() derives the ops/ops/** ignore glob from it. See mirror_drift_guard.py docstring (audit 2026-12-07, Batch 3a).",
+      "reason": "ops-lane files live UNDER scripts/ops/ — there is no second copy to compare, so this cannot be a drift pair (0 shared basenames; a drift check here can only compare files with themselves). It is kept because detect_new_duplicates.build_ignores() derives the scripts/ops/** ignore glob from it. See mirror_drift_guard.py docstring (audit 2026-12-07, Batch 3a).",
       "review_date": "2027-05-31",
       "drift_check": false,
       "proving_test": "tests/test_detect_new_duplicates.py"
@@ -39,7 +39,7 @@
     {
       "id": "cross-repo/patch-tooling",
       "kind": "cross-repo",
-      "source_ssot": "supremeai:ops/ci/*cross_repo_patch*.py",
+      "source_ssot": "supremeai:scripts/ci/*cross_repo_patch*.py",
       "consumer": "ops/ci/*cross_repo_patch*.py",
       "sync_mechanism": "patch-lane",
       "proving_test": "tests/test_cross_repo_duplicates.py",
@@ -49,7 +49,7 @@
     {
       "id": "cross-repo/ci-detect-new-duplicates",
       "kind": "cross-repo",
-      "source_ssot": "supremeai:ops/ci/detect_new_duplicates.py",
+      "source_ssot": "supremeai:scripts/ci/detect_new_duplicates.py",
       "consumer": "ops/ci/detect_new_duplicates.py",
       "sync_mechanism": "patch-lane",
       "proving_test": "tests/test_cross_repo_duplicates.py",
@@ -59,7 +59,7 @@
     {
       "id": "cross-repo/ci-workflow-annotation-summary",
       "kind": "cross-repo",
-      "source_ssot": "supremeai:ops/ci/workflow_annotation_summary.py",
+      "source_ssot": "supremeai:scripts/ci/workflow_annotation_summary.py",
       "consumer": "ops/ci/workflow_annotation_summary.py",
       "sync_mechanism": "patch-lane",
       "proving_test": "tests/test_cross_repo_duplicates.py",

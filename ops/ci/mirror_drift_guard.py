@@ -35,7 +35,7 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-REGISTRY = REPO_ROOT / "scripts" / "ci" / "mirror_registry.json"
+REGISTRY = REPO_ROOT / "ops" / "ci" / "mirror_registry.json"
 
 #: প্যাকেজ marker — mirror করা script নয়। basename-ভিত্তিক pairing এগুলোতে
 #: অর্থহীন (`__init__.py`-রা সবাই sha `e3b0c442…`)। নতুন বাদ যোগ করার আগে প্রমাণ লাগবে।

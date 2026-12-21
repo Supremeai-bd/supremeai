@@ -2,7 +2,7 @@
 """Locate the canonical configuration-classification source.
 
 `core/configuration/config_classification.py` is the metadata SSOT that
-`ops/ci/validate_config_registry.py` and `ops/ci/check_config_contract.py`
+`scripts/ci/validate_config_registry.py` and `scripts/ci/check_config_contract.py`
 both validate against. Before the monorepo flattening it lived at
 `backend/core/config_classification.py`, and both guards kept the old path
 hardcoded — so both crashed with `FileNotFoundError` on every run and the only
@@ -25,9 +25,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # #2199: the config family moved into core/configuration/; the old core/ root is
 # kept so a checkout older than that move still resolves instead of exploding.
 CANDIDATES = (
-    # Wave 2 (#2567): core/ এখন apps/core/ — নতুন লেআউট আগে, legacy পরে।
     REPO_ROOT / "apps" / "core" / "configuration",
-    REPO_ROOT / "apps" / "core",
     REPO_ROOT / "core" / "configuration",
     REPO_ROOT / "core",
     REPO_ROOT / "backend" / "core",
@@ -47,13 +45,7 @@ def config_dir(root: Path | None = None) -> Path:
     """
     base = Path(root) if root is not None else REPO_ROOT
     candidates = (
-        (
-            base / "apps" / "core" / "configuration",
-            base / "apps" / "core",
-            base / "core" / "configuration",
-            base / "core",
-            base / "backend" / "core",
-        )
+        (base / "apps" / "core" / "configuration", base / "core" / "configuration", base / "core", base / "backend" / "core")
         if root is not None
         else CANDIDATES
     )

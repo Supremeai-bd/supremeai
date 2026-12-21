@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ops/ops/master_health_check.py — Dynamic Zero-Maintenance Master Health Engine.
+scripts/ops/master_health_check.py — Dynamic Zero-Maintenance Master Health Engine.
 
 Architecture & Contract:
   - Dynamically discovers all available accounts, services, satellites, and data layers
@@ -13,9 +13,9 @@ Architecture & Contract:
     active satellite repos, emitting machine-readable fix hints so any agent can act at once.
 
 Usage:
-  python ops/ops/master_health_check.py [--json] [--timeout 8] [--self-test]
-  python ops/ops/master_health_check.py --ci-sweep [--json]
-  python ops/ops/master_health_check.py --full        # infra + ci-sweep combined
+  python scripts/ops/master_health_check.py [--json] [--timeout 8] [--self-test]
+  python scripts/ops/master_health_check.py --ci-sweep [--json]
+  python scripts/ops/master_health_check.py --full        # infra + ci-sweep combined
 """
 
 from __future__ import annotations
@@ -131,7 +131,7 @@ CI_GUARDS: list[tuple[str, list[str], str]] = [
     (
         "Boundary Sanitization",
         ["python", "ops/ci/boundary_sanitization_guard.py", "--self-test"],
-        "Check domain mirror paths. Run: python ops/ci/boundary_sanitization_guard.py --files <changed-files>",
+        "Check domain mirror paths. Run: python scripts/ci/boundary_sanitization_guard.py --files <changed-files>",
     ),
     (
         "Issue Template",
@@ -177,7 +177,7 @@ CI_GUARDS: list[tuple[str, list[str], str]] = [
 
 def active_satellites() -> list[str]:
     """বাংলা মন্তব্য (Rule 16 ওয়্যারিং): satellite roster-এর SSOT হলো
-    ops/ci/satellite_board_guard.py-এর governed registry (#626 doctrine)।
+    scripts/ci/satellite_board_guard.py-এর governed registry (#626 doctrine)।
     এখানে এর নিজের কপি রাখা ডুপ্লিকেট ছিল — governance PR-এ নতুন satellite
     যোগ হলে এই স্ক্রিপ্ট নিঃশব্দে পিছিয়ে পড়ত। এখন SSOT থেকে derive হয়;
     operator override: SUPREMEAI_ACTIVE_SATELLITES (কমা-বিভক্ত owner/repo)।"""
@@ -992,7 +992,7 @@ Modes:
   --deep      Also probe stateful deps (Supabase Postgres, Redis, customer domains)
 
 Agent workflow:
-  python ops/ops/master_health_check.py --full
+  python scripts/ops/master_health_check.py --full
   # Read ACTION PLAN section -> fix items in order -> re-run to verify green.
 """,
     )

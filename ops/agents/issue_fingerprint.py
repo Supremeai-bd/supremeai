@@ -16,10 +16,10 @@ fingerprint = md5(primary_group | normalized_problem | affected_scope | root_cau
   - `--allow-duplicate` escape hatch (কারণসহ ম্যানুয়াল ব্যতিক্রম)
 
 Usage (CLI):
-    python ops/agents/issue_fingerprint.py --group pipeline \
+    python scripts/agents/issue_fingerprint.py --group pipeline \
         --problem "register race reconciliation" --scope "ops/ci/pipeline_failure_register.py" \
         --root-cause concurrency
-    python ops/agents/issue_fingerprint.py --check <fp> [--closed-window 7]
+    python scripts/agents/issue_fingerprint.py --check <fp> [--closed-window 7]
 """
 
 from __future__ import annotations

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Test parity guard (plan §7 / §10.4) — SELF-ADAPTING (v2).
 
-Ensures every script under ops/agents and ops/ci that is part of the
+Ensures every script under scripts/agents and scripts/ci that is part of the
 autonomous loop has a corresponding test (or an explicit allowlist entry).
 Fail-closed: a missing test for a non-allowlisted script -> exit 1.
 
@@ -77,7 +77,7 @@ ALLOWLIST: dict[str, str] = {
     "ops/ci/sync_deployment_config.py": "syncs deployment config from config/service_registry.yaml; exercised with --check",
     "ops/ci/sync_to_public_repo.py": "inter-repo sync to supremeai-public; requires external git repo path",
     "ops/ci/check_render_config_drift.py": "--self-test fixtures; exercised by unified-pipeline.yml",
-    "ops/ci/duplication_guard.py": "ratchet against ops/ops/duplication_baseline.json; run_all_guards --check",
+    "ops/ci/duplication_guard.py": "ratchet against scripts/ops/duplication_baseline.json; run_all_guards --check",
     "ops/ci/silent_exception_ratchet.py": "--self-test fixtures; run_all_guards runs self-test + check",
     "ops/ci/contract_parity_guard.py": "covered by --self-test and contract guards",
     # -- meta / reference-only ---------------------------------------------
@@ -89,9 +89,9 @@ ALLOWLIST: dict[str, str] = {
 # v2 REMOVED from the allowlist (were rotting or now auto-covered):
 #   - "covered by test_ci_guards" family: the cited file never existed under
 #     that name; dynamic coverage now resolves their real coverage.
-#   - ops/agents/continuous_agent_loop.py, controller_evidence_verify.py,
+#   - scripts/agents/continuous_agent_loop.py, controller_evidence_verify.py,
 #     bridge_opener_hardening_reference.py: files deleted from the tree.
-#   - ops/agents/agent_cadence.json: non-.py key, inert in a .py sweep.
+#   - scripts/agents/agent_cadence.json: non-.py key, inert in a .py sweep.
 
 
 def discover_scripts(root: Path) -> list[Path]:
@@ -314,7 +314,7 @@ def main() -> int:
         payload = {
             "_comment": (
                 "Parity baseline (shrink-only ratchet), recorded by "
-                "`ops/ci/test_parity_guard.py --freeze`. Known debt: scripts "
+                "`scripts/ci/test_parity_guard.py --freeze`. Known debt: scripts "
                 "without test evidence and without an ALLOWLIST entry. The "
                 "baseline never grows automatically — new untested scripts still "
                 "FAIL the guard. Rows for deleted scripts are pruned on load "

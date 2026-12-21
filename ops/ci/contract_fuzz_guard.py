@@ -186,7 +186,7 @@ def run_live_fuzz(max_time: int, seed: int) -> tuple[dict[str, int], int, list[s
             sys.path.insert(0, _p)
     from schemathesis import openapi as st_openapi
 
-    from gateway.service.app import app  # in-repo production implementation
+    from apps.gateway.service.app import app  # in-repo production implementation
 
     cfg = schemathesis.Config.from_dict(
         {"max-time": max_time, "seed": seed, "max-failures": 1000000}

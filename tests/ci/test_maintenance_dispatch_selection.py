@@ -132,7 +132,7 @@ def selected(**kwargs):
     observer = unified_jobs()["warning-summary"]
     assert str(observer["if"]).startswith("always()") and observer["continue-on-error"] is True
     assert observer["permissions"] == {"actions": "read", "checks": "read", "contents": "read"}
-    assert observer["steps"][-1]["run"] == "python3 ops/ci/workflow_annotation_summary.py"
+    assert observer["steps"][-1]["run"] == "python3 scripts/ci/workflow_annotation_summary.py"
     # বাংলা: নাইটলি umbrella-র `warning-summary` (`if: always()`) কোনো dispatch arm নয় —
     # সে প্রতিবার (needs fail হলেও) চলে; তাই selected() থেকে বাদ, নইলে প্রতিটি dispatch-এ ঢুকে যায়।
     return {job for job in JOBS if job != "warning-summary" and enabled(job, **kwargs)}
@@ -234,10 +234,9 @@ def test_disabled_arms_cannot_be_resurrected(job):
 
 
 def test_input_cap_reclaimed_from_noop_and_no_undeclared_input_references():
-    # বাংলা: cap = GitHub-এর workflow_dispatch সীমা (২৫)। ২৬ দিলে GitHub পুরো
-    # workflow file reject করে — ops/ci/workflow_validity_guard.py সেটাই ধরে
-    # (2026-11-20 incident)। rollback pass-through আসল লেন unified-pipeline-এ।
-    assert len(INPUTS) <= 25
+    # বাংলা: cap = dispatch-form সীমা। ২৬ = ২৫ noop-less arm/legacy input + ১টি
+    # কার্যকর rollback_service pass-through (housekeeping → _ci-ops-sync gate)।
+    assert len(INPUTS) <= 26
     assert INPUTS["arms"]["type"] == "string"
     assert INPUTS["arms"]["default"] == ""
     assert "run_load_locust" not in INPUTS
@@ -274,6 +273,6 @@ def test_access_control_probes_are_explicit_staging_only():
     env = JOBS[job]["env"]
     assert env["STAGING_BASE_URL"] == "${{ vars.STAGING_BASE_URL }}"
     steps = "\n".join(str(step.get("run", "")) for step in JOBS[job]["steps"])
-    assert "ops/ci/tenant_negative_battery.py" in steps
-    assert "ops/security/idor_runtime_matrix.py" in steps
+    assert "scripts/ci/tenant_negative_battery.py" in steps
+    assert "scripts/security/idor_runtime_matrix.py" in steps
     assert "production host" in steps

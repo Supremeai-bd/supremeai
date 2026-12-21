@@ -17,7 +17,7 @@ still does. The base ref's clone set is computed once by scanning a throwaway
 
 Typical GitHub Actions usage::
 
-    python ops/ci/detect_new_duplicates.py \
+    python scripts/ci/detect_new_duplicates.py \
       --base-ref "origin/${GITHUB_BASE_REF}" \
       --max-new 0
 
@@ -62,9 +62,9 @@ from ops.lib.archive_safety import (
 
 # Technical (non-mirror) ignores: vendored/build/lock/generated trees where
 # jscpd similarity is meaningless. INTENTIONAL MIRROR ignores are NOT listed
-# here anymore — they are auto-built from ops/ci/mirror_registry.json
+# here anymore — they are auto-built from scripts/ci/mirror_registry.json
 # (Issue #990 Phase 3): every in-repo registry entry contributes its consumer
-# glob via build_ignores(), and ops/ci/mirror_registry_guard.py lints that
+# glob via build_ignores(), and scripts/ci/mirror_registry_guard.py lints that
 # each mirror keeps a reason, an expiry/review date and a proving test/guard.
 # Rule 12/13: a mirror without a registry entry is an uncontrolled clone.
 DEFAULT_IGNORES = (
@@ -95,7 +95,7 @@ DEFAULT_IGNORES = (
     # বাংলা (#2080): committed OpenAPI স্পেক **জেনারেটেড** আর্টিফ্যাক্ট। একটা স্পেকে একই
     # schema/response ব্লক ডজনবার পুনরাবৃত্তি হয় — এটাই OpenAPI-র প্রকৃতি, কপি-পেস্ট নয়।
     # `**/generated/**`-এর মতোই clone-গণনার জন্য অর্থহীন; স্পেকের সত্যতা পাহারায় থাকে
-    # `ops/ci/openapi_spec_parity_guard.py` (দুই স্পেক, দুই ইঞ্জিন)।
+    # `scripts/ci/openapi_spec_parity_guard.py` (দুই স্পেক, দুই ইঞ্জিন)।
     "core/openapi.json,"
     "gateway/openapi.json,"
     "tests/fixtures/**"
@@ -164,10 +164,8 @@ SOURCE_EXTENSIONS = frozenset({
 # gate. A clone only qualifies as test noise when BOTH sides are test files and
 # it is shorter than --test-min-lines (default 15). Longer test clones and any
 # implementation-side clone are still reported.
-# #2567-পরবর্তী naming: infra/mcp-control-plane-এর সুইট test_*.ts / *_test.ts
-# (.py-এর পাশে) — নয়তো test-symmetry filter সেই সুইটের জন্য নিভৃত থাকে।
 TEST_FILE_RE = re.compile(
-    r"(^|/)(tests?/|__tests?__/)|(^|/)(test_[^/]*\.(py|js|jsx|ts|tsx)|[^/]*_test\.(py|js|jsx|ts|tsx)|[^/]*\.test\.[jt]sx?)$",
+    r"(^|/)(tests?/|__tests?__/)|(^|/)(test_[^/]*\.py|[^/]*_test\.py|[^/]*\.test\.[jt]sx?)$",
     re.IGNORECASE,
 )
 
@@ -175,9 +173,9 @@ TEST_FILE_RE = re.compile(
 # shared-helper surface instead of bare line numbers. Prefix → hint.
 SUGGESTION_BY_PREFIX: list[tuple[str, str]] = [
     ("functions/_lib", "reuse functions/_lib shared modules (e.g. edgeHelpers.ts) instead of copying"),
-    ("core/testing", "reuse the shared fakes in core/testing/ (e.g. hitl_fake_store)"),
+    ("apps/core/testing", "reuse the shared fakes in core/testing/ (e.g. hitl_fake_store)"),
     ("tests/", "use the shared fixtures/fakes under core/testing/; keep suite headers dissimilar"),
-    ("ops/ci/", "extract a shared ops/ci helper module; guards must stay single-path"),
+    ("ops/ci/", "extract a shared scripts/ci helper module; guards must stay single-path"),
     ("gateway/", "extract to a gateway shared helper or reuse an existing one"),
     ("core/", "extract to a core/ shared module — single source of logic (Operator Creed)"),
     ("src/", "reuse a src/ shared module or extract one beside the consumers"),
@@ -310,7 +308,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     # Issue #1090 (DEDUP_DETECT MERGE): একই ইঞ্জিনে দুই স্কোপ — আলাদা
     # detect_cross_repo_duplicates.py-এর সব ক্ষমতা এখানে চলে; পুরনো এন্ট্রিপয়েন্ট
-    # একটি deprecation shim (ops/ci/detect_cross_repo_duplicates.py)।
+    # একটি deprecation shim (scripts/ci/detect_cross_repo_duplicates.py)।
     parser.add_argument(
         "--scope",
         choices=("repo", "cross-repo", "both", "similarity"),
@@ -835,7 +833,7 @@ def _run_repo_scope(args: argparse.Namespace) -> int:
                     f"{clone.file_b}:{clone.start_b}-{clone.end_b} → {_hint_for(clone)}"
                 )
         print(
-            "  hint: python ops/ci/plan_duplicate_refactors.py --inventory <inventory.json> "
+            "  hint: python scripts/ci/plan_duplicate_refactors.py --inventory <inventory.json> "
             "turns the inventory into a reviewable refactor plan",
             file=sys.stderr,
         )

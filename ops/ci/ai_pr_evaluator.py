@@ -68,7 +68,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
-from core.utils.api_key_resolver import iter_key_with_aliases, unified_llm_route
+from apps.core.utils.api_key_resolver import iter_key_with_aliases, unified_llm_route
 
 REPO = os.environ.get("GITHUB_REPOSITORY") or os.environ.get("GH_REPO") or "Supremeai-bd/supremeai"
 RULES_PATH = Path(__file__).resolve().parents[2] / ".github" / "constitution" / "rules.yml"
@@ -1260,9 +1260,9 @@ def _is_high_risk_path(path: Any) -> bool:
         return True
     if p.startswith("migrations/"):
         return True
-    if p.startswith("gateway/middleware/"):
+    if p.startswith("apps/gateway/middleware/"):
         return True
-    if p == "gateway/service/keygen.py":
+    if p == "apps/gateway/service/keygen.py":
         return True
     if "liquibase" in p:
         return True
@@ -1271,7 +1271,7 @@ def _is_high_risk_path(path: Any) -> bool:
         return True
     if base == "render.yaml":
         return True
-    if p.startswith("core/database/migrations/"):
+    if p.startswith("apps/core/database/migrations/"):
         return True
     if p.startswith("liquibase/"):
         return True

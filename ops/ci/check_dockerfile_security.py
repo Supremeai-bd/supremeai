@@ -24,7 +24,7 @@ R47 FROM-pin plane (issue #2084, report-only by default):
                  1.27-alpine, latest, no tag)
 
     Shrink-only ratchet (the #1796/#1829/#1913/#1969 doctrine):
-      ops/ci/dockerfile_from_baseline.json carries the KNOWN unpinned
+      scripts/ci/dockerfile_from_baseline.json carries the KNOWN unpinned
       set, keyed by repo-relative path -> sorted image refs. Live unpinned
       references not present in the baseline are DRIFT. The baseline may
       only ever shrink; fixing a FROM shrinks its entry in the same change.
@@ -44,11 +44,11 @@ Exit codes:
     2 = usage error
 
 Usage:
-    python ops/ci/check_dockerfile_security.py                 # legacy USER audit (unchanged)
-    python ops/ci/check_dockerfile_security.py --from-strict   # roster ratchet mode (R47)
-    python ops/ci/check_dockerfile_security.py --from-baseline # regenerate the floor
-    python ops/ci/check_dockerfile_security.py --json          # machine report (both planes)
-    python ops/ci/check_dockerfile_security.py --self-test     # hermetic proof, no repo writes
+    python scripts/ci/check_dockerfile_security.py                 # legacy USER audit (unchanged)
+    python scripts/ci/check_dockerfile_security.py --from-strict   # roster ratchet mode (R47)
+    python scripts/ci/check_dockerfile_security.py --from-baseline # regenerate the floor
+    python scripts/ci/check_dockerfile_security.py --json          # machine report (both planes)
+    python scripts/ci/check_dockerfile_security.py --self-test     # hermetic proof, no repo writes
 """
 
 from __future__ import annotations
@@ -66,8 +66,8 @@ BASELINE_PATH = Path("ops/ci/dockerfile_from_baseline.json")
 
 FROM_ALLOWLIST_PREFIXES = (
     "docs/devcontainer/",          # non-prod dev image (#2084 never-do note)
-    "core/ecosystem/Dockerfile.test",  # non-prod test image (#2084 never-do note)
-    "infra/ci-runner/",   # self-hosted CI runner image, not a production service
+    "apps/core/ecosystem/Dockerfile.test",  # non-prod test image (#2084 never-do note)
+    "infrastructure/ci-runner/",   # self-hosted CI runner image, not a production service
 )
 
 FROM_RE = re.compile(r"^FROM\s+(.+)$", re.IGNORECASE)
@@ -274,8 +274,8 @@ def self_test() -> int:
 
     # 3. allowlist routing
     checks.append(("devcontainer allowlisted", is_allowlisted("docs/devcontainer/Dockerfile")))
-    checks.append(("test image allowlisted", is_allowlisted("core/ecosystem/Dockerfile.test")))
-    checks.append(("prod NOT allowlisted", not is_allowlisted("gateway/Dockerfile")))
+    checks.append(("test image allowlisted", is_allowlisted("apps/core/ecosystem/Dockerfile.test")))
+    checks.append(("prod NOT allowlisted", not is_allowlisted("apps/gateway/Dockerfile")))
 
     # 4. ratchet polarity via the module's pure functions (no repo-root coupling)
     prod_content = "FROM python:3.11-slim\nUSER app\n"

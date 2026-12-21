@@ -3,14 +3,14 @@
 <cite>
 **Referenced Files in This Document**
 - [README.md](../../README.md)
-- [core/main.py](../../core/main.py)
-- [core/app.py](../../core/app.py)
-- [core/app_builder.py](../../core/app_builder.py)
-- [core/service_registry.py](../../core/service_registry.py)
-- [core/startup_validator.py](../../core/startup_validator.py)
-- [core/health_check.py](../../core/health_check.py)
-- [gateway/main.py](../../gateway/main.py)
-- [browser/main.py](../../browser/main.py)
+- [core/main.py](../../apps/core/main.py)
+- [core/app.py](../../apps/core/app.py)
+- [core/app_builder.py](../../apps/core/app_builder.py)
+- [core/service_registry.py](../../apps/core/service_registry.py)
+- [core/startup_validator.py](../../apps/core/startup_validator.py)
+- [core/health_check.py](../../apps/core/health_check.py)
+- [gateway/main.py](../../apps/gateway/main.py)
+- [browser/main.py](../../apps/browser/main.py)
 </cite>
 
 ## Introduction (Component Architecture)
@@ -43,9 +43,9 @@ Skills["Skills Plugins<br/>Manifests + Loader"] --> CoreApp
 
 **Diagram sources**
 - [README.md:22-60](../../README.md#L22-L60)
-- [core/app_builder.py:44-607](../../core/app_builder.py#L44-L607)
-- [gateway/main.py:334-548](../../gateway/main.py#L334-L548)
-- [browser/main.py:21-103](../../browser/main.py#L21-L103)
+- [core/app_builder.py:44-607](../../apps/core/app_builder.py#L44-L607)
+- [gateway/main.py:334-548](../../apps/gateway/main.py#L334-L548)
+- [browser/main.py:21-103](../../apps/browser/main.py#L21-L103)
 
 **Section sources**
 - [README.md:22-60](../../README.md#L22-L60)
@@ -70,14 +70,14 @@ Skills["Skills Plugins<br/>Manifests + Loader"] --> CoreApp
   - Optional SkillRegistry integration.
 
 **Section sources**
-- [core/main.py:1-166](../../core/main.py#L1-L166)
-- [core/app.py:1-17](../../core/app.py#L1-L17)
-- [core/app_builder.py:44-607](../../core/app_builder.py#L44-L607)
-- [core/service_registry.py:1-110](../../core/service_registry.py#L1-L110)
-- [core/startup_validator.py:1-184](../../core/startup_validator.py#L1-L184)
-- [core/health_check.py:1-536](../../core/health_check.py#L1-L536)
-- [gateway/main.py:1-800](../../gateway/main.py#L1-L800)
-- [browser/main.py:1-105](../../browser/main.py#L1-L105)
+- [core/main.py:1-166](../../apps/core/main.py#L1-L166)
+- [core/app.py:1-17](../../apps/core/app.py#L1-L17)
+- [core/app_builder.py:44-607](../../apps/core/app_builder.py#L44-L607)
+- [core/service_registry.py:1-110](../../apps/core/service_registry.py#L1-L110)
+- [core/startup_validator.py:1-184](../../apps/core/startup_validator.py#L1-L184)
+- [core/health_check.py:1-536](../../apps/core/health_check.py#L1-L536)
+- [gateway/main.py:1-800](../../apps/gateway/main.py#L1-L800)
+- [browser/main.py:1-105](../../apps/browser/main.py#L1-L105)
 - [skills/registry/manifest_schema.py:1-171](../../skills/registry/manifest_schema.py#L1-L171)
 - [skills/registry/progressive_loader.py:1-42](../../skills/registry/progressive_loader.py#L1-L42)
 
@@ -114,13 +114,13 @@ Note over Gateway,Core : Capability routing may delegate selection to injected r
 ```
 
 **Diagram sources**
-- [gateway/main.py:627-775](../../gateway/main.py#L627-L775)
-- [gateway/main.py:214-314](../../gateway/main.py#L214-L314)
+- [gateway/main.py:627-775](../../apps/gateway/main.py#L627-L775)
+- [gateway/main.py:214-314](../../apps/gateway/main.py#L214-L314)
 
 **Section sources**
-- [gateway/main.py:107-180](../../gateway/main.py#L107-L180)
-- [gateway/main.py:334-548](../../gateway/main.py#L334-L548)
-- [gateway/main.py:627-775](../../gateway/main.py#L627-L775)
+- [gateway/main.py:107-180](../../apps/gateway/main.py#L107-L180)
+- [gateway/main.py:334-548](../../apps/gateway/main.py#L334-L548)
+- [gateway/main.py:627-775](../../apps/gateway/main.py#L627-L775)
 
 ## Detailed Component Analysis
 
@@ -153,15 +153,15 @@ StopMonitor -- No --> End(["Exit"])
 ```
 
 **Diagram sources**
-- [core/main.py:1-166](../../core/main.py#L1-L166)
-- [core/app_builder.py:84-228](../../core/app_builder.py#L84-L228)
+- [core/main.py:1-166](../../apps/core/main.py#L1-L166)
+- [core/app_builder.py:84-228](../../apps/core/app_builder.py#L84-L228)
 
 **Section sources**
-- [core/main.py:1-166](../../core/main.py#L1-L166)
-- [core/app.py:1-17](../../core/app.py#L1-L17)
-- [core/app_builder.py:44-607](../../core/app_builder.py#L44-L607)
-- [core/startup_validator.py:1-184](../../core/startup_validator.py#L1-L184)
-- [core/health_check.py:1-536](../../core/health_check.py#L1-L536)
+- [core/main.py:1-166](../../apps/core/main.py#L1-L166)
+- [core/app.py:1-17](../../apps/core/app.py#L1-L17)
+- [core/app_builder.py:44-607](../../apps/core/app_builder.py#L44-L607)
+- [core/startup_validator.py:1-184](../../apps/core/startup_validator.py#L1-L184)
+- [core/health_check.py:1-536](../../apps/core/health_check.py#L1-L536)
 
 ### API Gateway: Contracts, Auth, Rate Limiting, Streaming, and Metrics
 - Contract Surface:
@@ -210,11 +210,11 @@ GatewayApp --> ProviderChain : "delegates"
 ```
 
 **Diagram sources**
-- [gateway/main.py:334-548](../../gateway/main.py#L334-L548)
-- [gateway/main.py:627-775](../../gateway/main.py#L627-L775)
+- [gateway/main.py:334-548](../../apps/gateway/main.py#L334-L548)
+- [gateway/main.py:627-775](../../apps/gateway/main.py#L627-L775)
 
 **Section sources**
-- [gateway/main.py:1-800](../../gateway/main.py#L1-L800)
+- [gateway/main.py:1-800](../../apps/gateway/main.py#L1-L800)
 
 ### Browser Automation: Entrypoint, Scraper Routes, and Safety
 - Entrypoint:
@@ -234,10 +234,10 @@ SSRFCheck --> Execute["Execute scraper/browser actions"]
 ```
 
 **Diagram sources**
-- [browser/main.py:21-103](../../browser/main.py#L21-L103)
+- [browser/main.py:21-103](../../apps/browser/main.py#L21-L103)
 
 **Section sources**
-- [browser/main.py:1-105](../../browser/main.py#L1-L105)
+- [browser/main.py:1-105](../../apps/browser/main.py#L1-L105)
 
 ### Plugin Architecture: Skills, Providers, and Extensions
 - Manifest Schema:
@@ -316,10 +316,10 @@ SkillRegistry <.. ProgressiveLoader : "optional integration"
   - Gateway enforces authentication, scope checks, and standardized error responses; CORS is strictly configured with explicit origins and header allowlists.
 
 **Section sources**
-- [core/main.py:1-166](../../core/main.py#L1-L166)
-- [core/app_builder.py:323-452](../../core/app_builder.py#L323-L452)
-- [gateway/main.py:424-473](../../gateway/main.py#L424-L473)
-- [gateway/main.py:529-548](../../gateway/main.py#L529-L548)
+- [core/main.py:1-166](../../apps/core/main.py#L1-L166)
+- [core/app_builder.py:323-452](../../apps/core/app_builder.py#L323-L452)
+- [gateway/main.py:424-473](../../apps/gateway/main.py#L424-L473)
+- [gateway/main.py:529-548](../../apps/gateway/main.py#L529-L548)
 
 ## Dependency Analysis
 The following diagram shows how services depend on each other and where shared concerns live.
@@ -340,19 +340,19 @@ Skills["Skills Loader"] --> Core
 ```
 
 **Diagram sources**
-- [gateway/main.py:334-548](../../gateway/main.py#L334-L548)
-- [browser/main.py:21-103](../../browser/main.py#L21-L103)
-- [core/app_builder.py:323-452](../../core/app_builder.py#L323-L452)
-- [core/health_check.py:65-536](../../core/health_check.py#L65-L536)
-- [core/service_registry.py:36-70](../../core/service_registry.py#L36-L70)
+- [gateway/main.py:334-548](../../apps/gateway/main.py#L334-L548)
+- [browser/main.py:21-103](../../apps/browser/main.py#L21-L103)
+- [core/app_builder.py:323-452](../../apps/core/app_builder.py#L323-L452)
+- [core/health_check.py:65-536](../../apps/core/health_check.py#L65-L536)
+- [core/service_registry.py:36-70](../../apps/core/service_registry.py#L36-L70)
 - [skills/registry/progressive_loader.py:24-42](../../skills/registry/progressive_loader.py#L24-L42)
 
 **Section sources**
-- [gateway/main.py:334-548](../../gateway/main.py#L334-L548)
-- [browser/main.py:21-103](../../browser/main.py#L21-L103)
-- [core/app_builder.py:323-452](../../core/app_builder.py#L323-L452)
-- [core/health_check.py:65-536](../../core/health_check.py#L65-L536)
-- [core/service_registry.py:36-70](../../core/service_registry.py#L36-L70)
+- [gateway/main.py:334-548](../../apps/gateway/main.py#L334-L548)
+- [browser/main.py:21-103](../../apps/browser/main.py#L21-L103)
+- [core/app_builder.py:323-452](../../apps/core/app_builder.py#L323-L452)
+- [core/health_check.py:65-536](../../apps/core/health_check.py#L65-L536)
+- [core/service_registry.py:36-70](../../apps/core/service_registry.py#L36-L70)
 - [skills/registry/progressive_loader.py:24-42](../../skills/registry/progressive_loader.py#L24-L42)
 
 ## Performance Considerations
@@ -382,11 +382,11 @@ Skills["Skills Loader"] --> Core
   - Ensure URLs pass `is_safe_url`; unauthorized internal access is rejected.
 
 **Section sources**
-- [core/startup_validator.py:27-142](../../core/startup_validator.py#L27-L142)
-- [core/health_check.py:151-241](../../core/health_check.py#L151-L241)
-- [gateway/main.py:147-180](../../gateway/main.py#L147-L180)
-- [gateway/main.py:214-314](../../gateway/main.py#L214-L314)
-- [browser/main.py:62-95](../../browser/main.py#L62-L95)
+- [core/startup_validator.py:27-142](../../apps/core/startup_validator.py#L27-L142)
+- [core/health_check.py:151-241](../../apps/core/health_check.py#L151-L241)
+- [gateway/main.py:147-180](../../apps/gateway/main.py#L147-L180)
+- [gateway/main.py:214-314](../../apps/gateway/main.py#L214-L314)
+- [browser/main.py:62-95](../../apps/browser/main.py#L62-L95)
 
 ## Conclusion
 SupremeAI’s architecture cleanly separates client-facing services (Gateway, Browser) from the Core engine, using explicit contracts, dependency injection, and a robust middleware chain. The skills/plugin system supports extensibility through normalized manifests and progressive loading. Health and startup validation ensure reliable operation, while metrics and security middleware provide cross-cutting observability and protection. The microservices-in-monorepo pattern enables cohesive development while maintaining clear service boundaries and shared libraries.

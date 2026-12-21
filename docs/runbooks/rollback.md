@@ -2,10 +2,10 @@
 
 **Scope:** the three Render services declared in `render.yaml` — `supremeai-api`
 (`gateway/Dockerfile`), `supremeai-browser` (`browser/Dockerfile`), and
-`supremeai-mcp-tower` (Node, `infra/mcp-control-plane`). Render has
+`supremeai-mcp-tower` (Node, `infrastructure/mcp-control-plane`). Render has
 `autoDeploy: false` on every service, so a rollback is a **re-deploy of a
 known-good commit SHA** through
-[`ops/ci/render_trigger_deploy.py`](../../scripts/ci/render_trigger_deploy.py),
+[`scripts/ci/render_trigger_deploy.py`](../../ops/ci/render_trigger_deploy.py),
 not a Render-native "rollback" button.
 
 Database recovery (Supabase PITR, data corruption) is a different procedure —
@@ -43,7 +43,7 @@ Complete all five before dispatching the workflow:
    must succeed — the workflow re-checks this and refuses SHAs that are not
    ancestors of `main`.
 3. **Check dependent services.** Services deploy independently. If the bad
-   change spans `gateway/`, `browser/`, and `infra/mcp-control-plane/`
+   change spans `gateway/`, `browser/`, and `infrastructure/mcp-control-plane/`
    (or `render.yaml`/`config/service_registry.yaml`), roll back **all**
    affected services together (`service: all`) — a mixed-version fleet can be
    worse than the bad deploy.
@@ -133,7 +133,7 @@ deploy. CI does not copy or restore runtime credentials.
    from the target. Treat it as a failed rollback: open the Render dashboard,
    confirm which commit is live, and re-trigger.
 4. **Escalation path:** on-call engineer → service owner (CODEOWNERS for
-   `gateway/`, `browser/`, `infra/mcp-control-plane/`) → platform lead.
+   `gateway/`, `browser/`, `infrastructure/mcp-control-plane/`) → platform lead.
    Escalate immediately if the outage affects authentication, payments, or
    tenant data; that is a P0. If Render controls are unreachable, suspend
    traffic at the edge (Cloudflare keep-warm/proxy workers) and escalate.
@@ -166,7 +166,7 @@ database state:
 ## Rehearsal log
 
 A rollback path that has never been rehearsed is a guess. Before each
-rehearsal run `python ops/deploy/rollback_rehearsal_preflight.py`
+rehearsal run `python scripts/deploy/rollback_rehearsal_preflight.py`
 (read-only prerequisite check), rehearse on a **non-production** Render
 service, then fill in `--template` and append it below (newest first), with a
 dated note under `docs/reviews/`. The fast CI guard lane runs the preflight

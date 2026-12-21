@@ -27,23 +27,23 @@ as a raw substring of the source text. Two things follow from that:
 
 MEASURED before/after (same repo):
     module                              before            after
-    core.cache.redis_manager            "NEVER called"    88 importers, LIVE
-    core.database.supabase_client       "NEVER called"    7 importers, LIVE
-    core.api.routes.mcp_hub             "NEVER called"    LIVE (dynamic mount)
-    core.memory.rag_pipeline            "NEVER called"    LIVE (lazy import)
-    core.brain.task_execution_engine    "disconnected"    LIVE (lazy import)
-    core.brain.reasoning_orchestrator   "disconnected"    LIVE (lazy import)
+    apps.core.cache.redis_manager            "NEVER called"    88 importers, LIVE
+    apps.core.database.supabase_client       "NEVER called"    7 importers, LIVE
+    apps.core.api.routes.mcp_hub             "NEVER called"    LIVE (dynamic mount)
+    apps.core.memory.rag_pipeline            "NEVER called"    LIVE (lazy import)
+    apps.core.brain.task_execution_engine    "disconnected"    LIVE (lazy import)
+    apps.core.brain.reasoning_orchestrator   "disconnected"    LIVE (lazy import)
 
 DESIGN
 ------
 * **Modules are the unit**, not a curated list. Every ``.py`` under the scanned
   roots becomes a node; nothing is hand-listed.
 * **Roots**: ``gateway``, ``core``, ``browser``. The repo runs several
-  ``sys.path`` roots at once (``ops/ops`` imports ``lib.*``, ``core/api``
+  ``sys.path`` roots at once (``scripts/ops`` imports ``lib.*``, ``core/api``
   imports ``api.routes.*``), so a name that fails under its own package prefix is
   retried under the other candidates before being dropped. This is why
   ``"api.routes.mcp_hub"`` — a *string* in ``core/api/routers.py`` — still
-  resolves to ``core.api.routes.mcp_hub``.
+  resolves to ``apps.core.api.routes.mcp_hub``.
 * **Edge kinds** (import, type_checking, string, dynamic, script, dispatch,
   shell), because several are invisible to a plain
   ``import`` walk and would otherwise produce false "unreachable" verdicts:
@@ -51,7 +51,7 @@ DESIGN
     2. **module-path string literals** (``"api.routes.mcp_hub"``) — how 157
        routers are mounted from a table
     3. **``importlib.import_module(...)``** calls, literal arguments included
-    4. **``subprocess``/shell invocation of a ``ops/`` file** — a script is
+    4. **``subprocess``/shell invocation of a ``scripts/`` file** — a script is
        reachable when CI or a workflow runs it
 * **Entrypoints are explicit and few** (``LIVE_ENTRYPOINTS``). Everything else
   is judged by reachability from them.
@@ -67,12 +67,12 @@ DESIGN
 
 USAGE
 -----
-    python3 ops/ci/architecture_gap_guardian.py            # report
-    python3 ops/ci/architecture_gap_guardian.py --check    # exit 1 on regression
-    python3 ops/ci/architecture_gap_guardian.py --json     # machine-readable
-    python3 ops/ci/architecture_gap_guardian.py --self-test
+    python3 scripts/ci/architecture_gap_guardian.py            # report
+    python3 scripts/ci/architecture_gap_guardian.py --check    # exit 1 on regression
+    python3 scripts/ci/architecture_gap_guardian.py --json     # machine-readable
+    python3 scripts/ci/architecture_gap_guardian.py --self-test
 
-``--check`` compares against ``ops/ops/architecture_gap_baseline.json`` so
+``--check`` compares against ``scripts/ops/architecture_gap_baseline.json`` so
 new unreachable modules fail CI rather than accumulating.
 """
 
@@ -90,7 +90,7 @@ from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# বাংলা: SCC অ্যালগরিদম আলাদা ফাইলে (ops/ci/import_cycles.py)।
+# বাংলা: SCC অ্যালগরিদম আলাদা ফাইলে (scripts/ci/import_cycles.py)।
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import import_cycles as _import_cycles  # noqa: E402
 
@@ -106,8 +106,8 @@ SCAN_ROOTS = ("gateway", "core", "browser")
 #:
 #: Why this matters: the first two drafts of this file carried a literal tuple,
 #: and the second one was wrong in a way that made the whole gateway look dead
-#: (it named ``gateway.main``, the boot-smoke factory, while production runs
-#: ``uvicorn gateway.service.app:app``). Any hand-maintained list of "important
+#: (it named ``apps.gateway.main``, the boot-smoke factory, while production runs
+#: ``uvicorn apps.gateway.service.app:app``). Any hand-maintained list of "important
 #: modules" rots the moment someone ships a service. The registry cannot rot
 #: silently, because ``--check`` fails if a declared service stops resolving.
 SERVICE_REGISTRY_PATH = ROOT / "config/service_registry.yaml"
@@ -115,7 +115,7 @@ SERVICE_REGISTRY_PATH = ROOT / "config/service_registry.yaml"
 #: Fallback when the registry is unavailable or unreadable. Used ONLY so the tool
 #: degrades loudly rather than reporting everything dead; a warning is emitted.
 #: This is not the source of truth and is never consulted when the registry loads.
-_FALLBACK_ENTRYPOINTS = ("gateway.service.app", "core.services.worker.main", "core.services.brain.main")
+_FALLBACK_ENTRYPOINTS = ("apps.gateway.service.app", "apps.core.services.worker.main", "apps.core.services.brain.main")
 
 #: Never counted as importers/nodes: tests assert behaviour, they are not traffic.
 #: Matched on path SEGMENTS (not substrings) so a production file called
@@ -140,7 +140,7 @@ OUT_JSON = ROOT / "docs/generated/architecture_gap_map.json"
 #: it runs on a real request. The distinction is reported, not penalised.
 _STRING_MODULE_RE = re.compile(r"^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*){2,}$")
 _DYNAMIC_PREFIXES = (
-    "api.", "core.", "agents.", "memory.", "services.", "brain.",
+    "api.", "core.", "apps.core.", "agents.", "memory.", "services.", "brain.",
     "database.", "cache.", "tools.", "gateway.", "browser.",
 )
 
@@ -212,9 +212,9 @@ def _is_test_path(path: Path) -> bool:
 def discover_module_aliases(modules: Dict[str, Path]) -> Dict[str, str]:
     """Additional names under which each module is importable.
 
-    ``ops/agents/continuous_agent_loop.py`` does ``import dynamic_router``
-    because ``ops/agents/`` is on sys.path when it runs. The module map keys
-    only repo-relative paths (``ops.agents.dynamic_router``), so every such
+    ``scripts/agents/continuous_agent_loop.py`` does ``import dynamic_router``
+    because ``scripts/agents/`` is on sys.path when it runs. The module map keys
+    only repo-relative paths (``scripts.agents.dynamic_router``), so every such
     bare or sibling import looked like a deleted module (measured: 10 false
     positives, all existing files).
 
@@ -311,7 +311,7 @@ def compute_path_roots(root: Path) -> Tuple[str, ...]:
             roots.append(f"{child.name}.")
     # Namespace packages: a directory with .py files but no __init__.py is still
     # importable once its PARENT is on sys.path (``ops.agents.*`` works when
-    # ``ops/`` is a root). Registering every such parent makes sibling imports
+    # ``scripts/`` is a root). Registering every such parent makes sibling imports
     # resolvable instead of looking deleted.
     for scan_root in discover_scan_roots(root):
         base = root / scan_root
@@ -350,10 +350,10 @@ def resolve_module(
     (``api.routes.x`` -> ``core.api.routes.x``).
     """
     # A STDLIB head must never resolve to a first-party module. Measured
-    # (#1969): the path-root loop tried ``core.api.routes.`` + ``email`` for a
+    # (#1969): the path-root loop tried ``apps.core.api.routes.`` + ``email`` for a
     # plain ``import email`` (stdlib), fabricating the email SCC. Only STDLIB
     # is checked here — a THIRD_PARTY check is unsafe because pkgutil also
-    # enumerates ops/ci/*.py (sys.path[0]) and would mark our own bare
+    # enumerates scripts/ci/*.py (sys.path[0]) and would mark our own bare
     # imports (``label_github_io`` …) external, orphaning their edges.
     head = dotted.split(".", 1)[0]
     if head in _STDLIB_HEADS:
@@ -397,7 +397,7 @@ def _module_from_path_token(token: str, modules: Dict[str, Path]) -> Optional[st
     """Map an entrypoint token to a module name, trying every plausible reading.
 
     Handles the three shapes the registry actually uses:
-      * ``gateway.service.app:app``            -> dotted module before the colon
+      * ``apps.gateway.service.app:app``            -> dotted module before the colon
       * ``core/services/worker/main.py``       -> file path
       * ``main.py``                            -> file, resolved via the service
                                                   directory or Dockerfile context
@@ -652,17 +652,14 @@ _PROTOCOL_DISPATCHERS = (
 #: live ``.sh``) names it. Treating every ``.sh`` as an anchor would resurrect
 #: the dead scripts that only a dead shell wrapper still mentions.
 _SHELL_DISPATCHER_GLOBS = (
-    "ops/**/*.sh",
+    "scripts/**/*.sh",
     ".github/**/*.sh",
     "skills/**/*.sh",
 )
 
 # বাংলা মন্তব্য: ops/ ও apps/ ডিরেক্টরির স্ক্রিপ্টগুলোও ডিসপ্যাচার থেকে শনাক্ত করতে ops ও apps যোগ করা হলো।
 _PY_PATH_TOKEN_RE = re.compile(
-    # বাংলা (২০২৬-১২-২০): `infra` যোগ — #2567 restructure-এর পরও regex-এ ছিল না,
-    # ফলে workflows-এ `python infra/.../x.py` dispatch (sidecar ইত্যাদি) edge
-    # হিসেবে ধরাই হত না → ভুল "unreachable"।
-    r"[\w./-]*(?:scripts|ops|apps|infra|core|gateway|browser|skills|tests|tooling)/[\w./-]+\.py"
+    r"[\w./-]*(?:scripts|ops|apps|core|gateway|browser|skills|tests|tooling)/[\w./-]+\.py"
 )
 _PY_MODULE_TOKEN_RE = re.compile(r"\bpython(?:\d+(?:\.\d+)*)?\s+-m\s+([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)")
 _PY_BASENAME_RE = re.compile(r"(?<![\w.-])[\w-]+\.py\b")
@@ -671,7 +668,7 @@ _SKILL_ENTRY_RE = re.compile(r"^\s*entry:\s*[\"']?([^\s\"']+)", re.MULTILINE)
 
 
 def _is_pathspec_exclusion(text: str, start: int) -> bool:
-    """``':!ops/x.py'`` is a git pathspec EXCLUDING the file — not a call."""
+    """``':!scripts/x.py'`` is a git pathspec EXCLUDING the file — not a call."""
     return text[max(0, start - 2):start] in (":!", ":^") or text[
         max(0, start - 10):start
     ].endswith(":(exclude)")
@@ -693,7 +690,7 @@ def compute_first_party_heads(modules: Dict[str, Path]) -> Set[str]:
       runtime inserts ``core/`` on ``sys.path``.
 
     Only the FIRST path-root segment contributes a head. Stripping arbitrary deep
-    namespace prefixes (``core.tools.mcp.`` -> ``mcp``) made ``mcp`` look
+    namespace prefixes (``apps.core.tools.mcp.`` -> ``mcp``) made ``mcp`` look
     first-party, so the real third-party ``mcp`` SDK's absence was reported as a
     dangling reference (measured: 13 false dangling refs across 4 files).
     """
@@ -852,7 +849,7 @@ def compute_third_party_heads(root: Optional[Path] = None) -> Set[str]:
     ``core/github/`` (deleted in #1612): ``from github import Github`` is PyGithub
     (external), while ``from github.constitution import ...`` was ours. Resolving the ambiguity
     by filesystem alone produced 60 false dangling references, including
-    ``core.api.routes.dock_integrations -> github.Github`` where ``github`` is
+    ``apps.core.api.routes.dock_integrations -> github.Github`` where ``github`` is
     simply not installed in the analysis environment.
     """
     names: Set[str] = set()
@@ -1078,7 +1075,7 @@ def extract_edges(
                 dst = resolve_module(alias.name, modules, strict=True)
                 if dst is None:
                     # ``import dynamic_router as dr`` written inside
-                    # ops/agents/: a bare name that only resolves relative to
+                    # scripts/agents/: a bare name that only resolves relative to
                     # its own package's directory. Existing files were being
                     # reported missing because only root-relative roots were tried.
                     pkg = ".".join(module.split(".")[:-1])
@@ -1142,7 +1139,7 @@ def extract_edges(
                     # never a module key — but the imported name is a real submodule.
                     # Dropping this edge made live, lazily-imported submodules look
                     # unreachable (measured 2026-12-07: duplicate_logic_detector,
-                    # imported inside ops/ci/detect_new_duplicates.py).
+                    # imported inside scripts/ci/detect_new_duplicates.py).
                     sub = resolve_module(f"{node.module}.{alias.name}", modules, strict=True)
                     if sub is not None:
                         add(sub, "import")
@@ -1167,7 +1164,7 @@ def extract_edges(
                     # ``from pkg import submodule`` -> prefer the submodule node.
                     dst = submod
                 # NOTE: when ``dst`` resolves but ``dst.alias`` does not, that is
-                # NOT reported. ``from core.config import settings`` imports a
+                # NOT reported. ``from apps.core.config import settings`` imports a
                 # symbol, not a module, and functions/classes/variables are
                 # lowercase about as often as they are capitalised. Deciding
                 # "deleted submodule vs imported symbol" needs a per-module symbol
@@ -1196,8 +1193,8 @@ def extract_edges(
             # PATH-JOINED FILE REFERENCES: ``REPO_ROOT / "scripts" / "tower" / "x.py"``
             # fed to ``spec_from_file_location`` / ``runpy`` / subprocess. Each
             # segment is a separate Constant, so the single-string rule below never
-            # saw the path. Measured: ops.ci.bridge_landing_watchdog loads
-            # ops/tower/work_queue_query_reference.py at import time this way,
+            # saw the path. Measured: scripts.ci.bridge_landing_watchdog loads
+            # scripts/tower/work_queue_query_reference.py at import time this way,
             # and the reference was reported unreachable. Only trailing literal
             # segments ending in ``.py`` count — a partial join is not an edge.
             parts: List[str] = []
@@ -1217,7 +1214,7 @@ def extract_edges(
 
         elif isinstance(node, ast.Constant) and isinstance(node.value, str):
             # SCRIPT PATHS stored as data. The dispatcher pattern — a list of
-            # ``"ops/ci/<name>.py"`` strings that a runner iterates — used to
+            # ``"scripts/ci/<name>.py"`` strings that a runner iterates — used to
             # contribute NO edges, so every module invoked that way was reported
             # unreachable. Measured: `ops.ci.guard_inventory` was newly
             # created, correctly registered in run_all_guards.py, and still
@@ -1288,7 +1285,7 @@ def _resolve_relative_token(
 def _strict_module_from_rel(rel: str, modules: Dict[str, Path]) -> Optional[str]:
     """Exact module for a repo-relative ``.py`` path — no longest-prefix fallback.
 
-    Prefix matching would turn a skill-relative ``ops/dispatch.py`` into an
+    Prefix matching would turn a skill-relative ``scripts/dispatch.py`` into an
     edge to the bare ``scripts`` package and silently hide the real target.
     """
     norm = rel.removeprefix("./")
@@ -1303,7 +1300,7 @@ def _strict_module_from_rel(rel: str, modules: Dict[str, Path]) -> Optional[str]
 def _module_from_relative_py(
     token: str, here: Path, root: Path, modules: Dict[str, Path]
 ) -> Optional[str]:
-    """``ops/x.py`` inside skills/s/SKILL.md or ``$(dirname "$0")/x.py`` in a .sh."""
+    """``scripts/x.py`` inside skills/s/SKILL.md or ``$(dirname "$0")/x.py`` in a .sh."""
     try:
         rel = (here.parent / token).relative_to(root).as_posix()
     except ValueError:
@@ -1352,7 +1349,7 @@ def extract_dispatcher_edges(root: Path, modules: Dict[str, Path]) -> List[Edge]
             continue
         if path.name == "SKILL.md":
             # Only the frontmatter ``entry:`` is launched by the skill runtime;
-            # prose like "thin wrapper over ops/x.py" is documentation.
+            # prose like "thin wrapper over scripts/x.py" is documentation.
             text = "\n".join(_SKILL_ENTRY_RE.findall(text))
         elif path.relative_to(root).as_posix() == MANUAL_TOOLS_REGISTRY:
             # Only the registry's ``path:`` keys are entrypoints; purpose/when
@@ -1397,7 +1394,7 @@ def extract_dispatcher_edges(root: Path, modules: Dict[str, Path]) -> List[Edge]
     # run_guards.py মতো runner run_all_guards.py-কে import করে — এটা মানা না পেলে
     # roster SSOT নিজেই 'unreachable' হয়ে যায় (লাইভ ইন্সট্যান্স)।
     # resolve via direct-path module id (sys.path trick) — dotted fallback নয়।
-    for path in sorted((root / "ops" / "ci").glob("run_*.py")):
+    for path in sorted((root / "scripts" / "ci").glob("run_*.py")):
         try:
             text = path.read_text(encoding="utf-8", errors="ignore")
         except OSError:
@@ -1407,7 +1404,7 @@ def extract_dispatcher_edges(root: Path, modules: Dict[str, Path]) -> List[Edge]
             r"^\s*from\s+(run_all_guards|\w+)\s+import|^\s*import\s+(\w+)", text, re.M
         ):
             name = m.group(1) or m.group(2)
-            target = root / "ops" / "ci" / f"{name}.py"
+            target = root / "scripts" / "ci" / f"{name}.py"
             mod_id = f"ops.ci.{name}"
             if target.is_file() and mod_id in modules:
                 edges.append(Edge(src=src, dst=mod_id, kind="dispatch"))
@@ -1516,8 +1513,8 @@ def compute_reachability(report: Report) -> Report:
     1. A module that calls ``import_module(<non-literal>)`` can reach anything
        under its own package, so its whole subtree is marked reachable. Measured
        on this repo that rescues ~695 modules that would otherwise be reported
-       dead while running fine in production (``core.models`` and
-       ``core.api.routes`` both import their own directory at import time).
+       dead while running fine in production (``apps.core.models`` and
+       ``apps.core.api.routes`` both import their own directory at import time).
     2. Reachability is not "has an importer". A module reached only through such
        an opaque call is live but unattributed; it is reported in ``floating``
        rather than being called dead.
@@ -1579,7 +1576,7 @@ def render_mermaid(report: Report) -> str:
     lines = [
         "flowchart TD",
         "    %% SupremeAI Architecture Reality — derived from the import graph",
-        "    %% Auto-generated by ops/ci/architecture_gap_guardian.py",
+        "    %% Auto-generated by scripts/ci/architecture_gap_guardian.py",
         "    %% Deterministic: identical repo state produces identical bytes.",
         "    classDef live fill:#1b4332,stroke:#40916c,stroke-width:2px,color:#d8f3dc;",
         "    classDef floating fill:#7f4f24,stroke:#a68a64,stroke-width:2px,color:#ede0d4;",
@@ -1671,7 +1668,7 @@ def update_readme(report: Report) -> bool:
 > **Modules:** `{total}` | **Reachable from live entrypoints:** `{live}` ({pct:.1f}%) | **Unreachable:** `{dead}`<br>
 > **Service entrypoints:** `{', '.join(svc_anchors) or 'none found'}` | **Dispatcher entrypoints:** `{len(dispatch_anchors)}` (CI workflows, Makefile, git hooks, constitution, skills)<br>
 > **Edges:** `{len(report.edges)}` ({edge_summary})<br>
-> _Generated by `ops/ci/architecture_gap_guardian.py`. Recounted from every `import`, router-mount string and `importlib` call — no hand-maintained module list. Full data: `docs/generated/architecture_gap_map.json`._
+> _Generated by `scripts/ci/architecture_gap_guardian.py`. Recounted from every `import`, router-mount string and `importlib` call — no hand-maintained module list. Full data: `docs/generated/architecture_gap_map.json`._
 
 ```mermaid
 {render_mermaid(report).strip()}
@@ -1765,7 +1762,7 @@ def check_against_baseline(report: Report, baseline: Optional[dict]) -> List[str
 
 # ── Circular-dependency detection (audit 2026-12-07, Batch 2) ────────────────
 # `.importlinter` can say "A must not import B"; it cannot say "A and B depend on
-# each other in a loop". The algorithm lives in `ops/ci/import_cycles.py` and
+# each other in a loop". The algorithm lives in `scripts/ci/import_cycles.py` and
 # the policy (new vs frozen vs grown) stays here, next to the baseline it reads.
 #
 # Why split: the 123-line SCC block inline took this file from 2,043 to 2,227
@@ -1825,10 +1822,10 @@ def self_test() -> int:
             failures.append(label)
 
     modules = {
-        "gateway.main": Path("gateway/main.py"),
-        "core.lifespan": Path("core/lifespan.py"),
-        "core.database.supabase_client": Path("core/database/supabase_client.py"),
-        "core.api.routes.mcp_hub": Path("core/api/routes/mcp_hub.py"),
+        "apps.gateway.main": Path("apps/gateway/main.py"),
+        "apps.core.lifespan": Path("apps/core/lifespan.py"),
+        "apps.core.database.supabase_client": Path("apps/core/database/supabase_client.py"),
+        "apps.core.api.routes.mcp_hub": Path("apps/core/api/routes/mcp_hub.py"),
         "core.orphan_module": Path("core/orphan_module.py"),
         "core.tests.test_x": Path("core/tests/test_x.py"),
     }
@@ -1846,7 +1843,7 @@ def self_test() -> int:
     )
     # Fixed synthetic state: the self-test must not depend on what happens to be
     # installed in the interpreter running it.
-    _PATH_ROOTS = ("", "core.")
+    _PATH_ROOTS = ("", "apps.core.", "core.")
     _MODULE_ALIASES = {}
     _FIRST_PARTY_HEADS = {"core", "gateway", "browser"}
     _THIRD_PARTY_HEADS = {"fastapi", "pydantic", "httpx"}
@@ -1855,34 +1852,34 @@ def self_test() -> int:
 
     # 1. A plain import from a live file makes the target live.
     edges, _ = extract_edges(
-        "core.lifespan",
-        "from core.database.supabase_client import db\n",
+        "apps.core.lifespan",
+        "from apps.core.database.supabase_client import db\n",
         modules,
     )
-    check("plain import edge missing", any(e.dst == "core.database.supabase_client" for e in edges))
+    check("plain import edge missing", any(e.dst == "apps.core.database.supabase_client" for e in edges))
 
     # 2. The mount-table string form resolves under the core/ sys.path root.
     edges, _ = extract_edges(
-        "core.lifespan",
+        "apps.core.lifespan",
         'ROUTERS = {"path": "api.routes.mcp_hub"}\n',
         modules,
     )
     check(
         "module-path string not resolved to core.*",
-        any(e.dst == "core.api.routes.mcp_hub" and e.kind == "string" for e in edges),
+        any(e.dst == "apps.core.api.routes.mcp_hub" and e.kind == "string" for e in edges),
     )
 
     # 3. A lazy (function-body) import still counts — it runs on a real request.
     edges, _ = extract_edges(
-        "core.lifespan",
-        "def f():\n    from core.api.routes.mcp_hub import router\n",
+        "apps.core.lifespan",
+        "def f():\n    from apps.core.api.routes.mcp_hub import router\n",
         modules,
     )
-    check("lazy import ignored", any(e.dst == "core.api.routes.mcp_hub" for e in edges))
+    check("lazy import ignored", any(e.dst == "apps.core.api.routes.mcp_hub" for e in edges))
 
     # 4. importlib literal argument counts.
     edges, _ = extract_edges(
-        "core.lifespan",
+        "apps.core.lifespan",
         'import importlib\nimportlib.import_module("core.orphan_module")\n',
         modules,
     )
@@ -1890,14 +1887,14 @@ def self_test() -> int:
 
     # 4a. Path-joined file reference (``ROOT / "scripts" / "tower" / "x.py"``) is an edge;
     # a partial join without a ``.py`` leaf is not.
-    path_modules = dict(modules, **{"ops.tower.ref": Path("ops/tower/ref.py")})
+    path_modules = dict(modules, **{"scripts.tower.ref": Path("scripts/tower/ref.py")})
     edges, _ = extract_edges(
-        "ops.ci.watchdog",
-        'p = REPO_ROOT / "ops" / "tower" / "ref.py"\nq = REPO_ROOT / "ops" / "tower"\n',
+        "scripts.ci.watchdog",
+        'p = REPO_ROOT / "scripts" / "tower" / "ref.py"\nq = REPO_ROOT / "scripts" / "tower"\n',
         path_modules,
     )
-    check("path-joined .py reference ignored", any(e.dst == "ops.tower.ref" for e in edges))
-    check("partial path join produced an edge", sum(e.dst == "ops.tower.ref" for e in edges) == 1)
+    check("path-joined .py reference ignored", any(e.dst == "scripts.tower.ref" for e in edges))
+    check("partial path join produced an edge", sum(e.dst == "scripts.tower.ref" for e in edges) == 1)
 
     # 4b. A package __init__'s relative import resolves INSIDE that package.
     pkg_modules = {
@@ -1921,11 +1918,11 @@ def self_test() -> int:
     # 4c. ``from <namespace package> import <submodule>`` (no __init__.py) is an edge
     # to the submodule, not a silently dropped reference.
     ns_modules = {
-        "ops.ci.detect": Path("ops/ci/detect.py"),
+        "scripts.ci.detect": Path("scripts/ci/detect.py"),
         "ops.advanced_analysis.logic": Path("ops/advanced_analysis/logic.py"),
     }
     edges, _ = extract_edges(
-        "ops.ci.detect",
+        "scripts.ci.detect",
         "def f():\n    from ops.advanced_analysis import logic as lg\n",
         ns_modules,
     )
@@ -1936,35 +1933,35 @@ def self_test() -> int:
 
     # 5. Reachability + classification on a synthetic graph.
     rep = Report(modules=modules)
-    rep.entrypoints_found = ["gateway.main"]
+    rep.entrypoints_found = ["apps.gateway.main"]
     rep.edges = [
-        Edge("gateway.main", "core.lifespan", "import"),
-        Edge("core.lifespan", "core.database.supabase_client", "import"),
-        Edge("core.lifespan", "core.api.routes.mcp_hub", "string"),
+        Edge("apps.gateway.main", "apps.core.lifespan", "import"),
+        Edge("apps.core.lifespan", "apps.core.database.supabase_client", "import"),
+        Edge("apps.core.lifespan", "apps.core.api.routes.mcp_hub", "string"),
     ]
     compute_reachability(rep)
-    check("live importer judged unreachable", "core.database.supabase_client" in rep.reachable)
-    check("dynamically mounted module judged unreachable", "core.api.routes.mcp_hub" in rep.reachable)
+    check("live importer judged unreachable", "apps.core.database.supabase_client" in rep.reachable)
+    check("dynamically mounted module judged unreachable", "apps.core.api.routes.mcp_hub" in rep.reachable)
     check("orphan judged reachable", "core.orphan_module" in rep.unreachable)
     check(
         "test module counted as production dead code",
         "core.tests.test_x" not in rep.unreachable or _is_test_path(Path("core/tests/test_x.py")),
     )
-    check("reachable module reported floating", "core.database.supabase_client" not in rep.floating)
+    check("reachable module reported floating", "apps.core.database.supabase_client" not in rep.floating)
 
     # 5b. Dangling-reference detection: a missing MODULE is reported, a missing
     # SYMBOL is not, and a hostname is never a module path.
-    modules2 = {"core.lifespan": Path("core/lifespan.py"), "core": Path("core/__init__.py")}
+    modules2 = {"apps.core.lifespan": Path("apps/core/lifespan.py"), "core": Path("apps/core/__init__.py")}
     miss: List[str] = []
-    extract_edges("core.lifespan", "from core.gone_module import Thing\n", modules2, miss, [])
+    extract_edges("apps.core.lifespan", "from core.gone_module import Thing\n", modules2, miss, [])
     check("missing module not reported", "core.gone_module" in miss)
 
     miss2: List[str] = []
-    extract_edges("core.lifespan", "from core import helper_symbol\n", modules2, miss2, [])
+    extract_edges("apps.core.lifespan", "from core import helper_symbol\n", modules2, miss2, [])
     check("imported symbol wrongly reported as missing module", miss2 == [])
 
     miss3: List[str] = []
-    extract_edges("core.lifespan", "import json\nimport fastapi\n", modules2, miss3, [])
+    extract_edges("apps.core.lifespan", "import json\nimport fastapi\n", modules2, miss3, [])
     check("stdlib/third-party import reported as missing", miss3 == [])
 
     check("hostname treated as a module path", not _is_dynamic_module_string("api.openai.com"))
@@ -2095,7 +2092,7 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
             print(f"\nFAIL: {len(cycle_regressions)} circular-dependency regression(s):")
             for entry in cycle_regressions[:25]:
                 print(f"  • {entry}")
-            print("  (frozen inventory: ops/ops/architecture_gap_baseline.json → known_cycles)")
+            print("  (frozen inventory: scripts/ops/architecture_gap_baseline.json → known_cycles)")
 
         if report.entrypoints_missing and not report.entrypoints_missing[0].startswith("WARNING"):
             failed = True
@@ -2118,7 +2115,7 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         if stale_artifacts:
             print(
                 f"\nWARNING: stale generated artifact(s): {', '.join(stale_artifacts)} "
-                "— run `python ops/ci/architecture_gap_guardian.py --write` to refresh."
+                "— run `python scripts/ci/architecture_gap_guardian.py --write` to refresh."
             )
 
         known_cycles = cycles_from_baseline(baseline)

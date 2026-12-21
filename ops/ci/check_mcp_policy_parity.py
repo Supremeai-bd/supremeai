@@ -14,7 +14,7 @@ schema থেকে generated — এই gate প্রমাণ করে য�
      TOOL_PROVIDER_ACTION হুবহু অভিন্ন? (নতুন টুল এক পাশেই যোগ হলে fail)
 
 Usage:
-    python3 ops/ci/check_mcp_policy_parity.py [--json report.json]
+    python3 scripts/ci/check_mcp_policy_parity.py [--json report.json]
 
 Exit codes: 0 = parity OK · 1 = drift detected · 2 = harness failure
 """
@@ -28,13 +28,10 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-GENERATOR = REPO_ROOT / "ops" / "ci" / "generate_mcp_policy.py"
-TOWER_DIR = REPO_ROOT / "infra" / "mcp-control-plane"
+GENERATOR = REPO_ROOT / "scripts" / "ci" / "generate_mcp_policy.py"
+TOWER_DIR = REPO_ROOT / "infrastructure" / "mcp-control-plane"
 TOWER_DUMP = TOWER_DIR / "policy_parity_dump.ts"
-# বাংলা (#2567): core.* package-এর parent = apps/ (sys.path-এ apps থাকলেই
-# `import core.mcp_runtime...` → apps/core/mcp_runtime হয়; apps/core নিজে
-# দিলে core/ খোঁজে না — CI-তে PYTHONPATH নেই, তাই এই path-ই একমাত্র ভরসা।
-BACKEND_ROOT = REPO_ROOT / "apps"
+BACKEND_ROOT = REPO_ROOT / "backend"
 
 
 def _run(cmd: list[str], cwd: Path) -> tuple[int, str]:
@@ -65,8 +62,7 @@ def _ts_dump() -> dict:
 def _load_py_tool_map() -> dict:
     """Python SSoT-এর TOOL_PROVIDER_ACTION পড় (REPO_ROOT থেকে import)।"""
     sys.path.insert(0, str(REPO_ROOT))
-    sys.path.insert(0, str(BACKEND_ROOT))
-    from core.mcp_runtime.mcp_policy import TOOL_PROVIDER_ACTION  # noqa: PLC0415
+    from apps.core.mcp_runtime.mcp_policy import TOOL_PROVIDER_ACTION  # noqa: PLC0415
 
     return TOOL_PROVIDER_ACTION
 
@@ -77,7 +73,7 @@ def _python_dump(ts_cases: list[dict]) -> dict:
     harness = f"""
 import json, sys
 sys.path.insert(0, {backend_root_repr})
-from core.mcp_runtime.mcp_policy import get_policy_engine
+from apps.core.mcp_runtime.mcp_policy import get_policy_engine
 
 cases = json.loads(sys.stdin.read())
 engine = get_policy_engine()
@@ -124,7 +120,7 @@ def main() -> int:
     ts_report = _ts_dump()
     py_harness = (
         f"import sys; sys.path.insert(0, {str(BACKEND_ROOT)!r}); "
-        "from core.mcp_runtime.mcp_policy_schema_generated import SCHEMA_HASH as h, SCHEMA_VERSION as v; "
+        "from apps.core.mcp_runtime.mcp_policy_schema_generated import SCHEMA_HASH as h, SCHEMA_VERSION as v; "
         "print(h, v)"
     )
     result = subprocess.run([sys.executable, "-c", py_harness], capture_output=True, text=True, cwd=REPO_ROOT)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
@@ -166,7 +162,7 @@ def main() -> int:
     # বাংলা: TOOL_PROVIDER_ACTION (core/mcp_policy.py) আর schema-র
     # tool_provider_action দুটিকে হুবহু মিলতে হবে — নতুন টুল কোনো এক পাশে
     # যোগ হলেই gate fail (drift নিষিদ্ধ, Law #4)।
-    schema_path = REPO_ROOT / "apps" / "core" / "config" / "mcp_policy_schema.json"
+    schema_path = REPO_ROOT / "core" / "config" / "mcp_policy_schema.json"
     try:
         schema_map = json.loads(schema_path.read_text(encoding="utf-8"))["tool_provider_action"]
         py_map = {

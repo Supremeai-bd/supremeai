@@ -25,10 +25,12 @@ import os
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "apps"))
+sys.path.insert(0, str(ROOT / "ops" / "ci"))
 
-SPEC = ROOT / "gateway/openapi.json"
+SPEC = ROOT / "apps/gateway/openapi.json"
 #: বাংলা: `--check` = কখনো লেখা নয় (core-এর `validate_openapi.py`-এর মতোই নীতি)।
 CHECK_ONLY = "--check" in sys.argv[1:]
 METHODS = {"get", "post", "put", "patch", "delete", "head", "options", "trace"}

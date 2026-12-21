@@ -14,7 +14,7 @@ problem or a missing script is a hard non-zero exit.
 
 Modes
 -----
-``--check``      Validate the LIVE tree's ``ops/ci/run_all_guards.py`` roster.
+`--check`      Validate the LIVE tree's `ops/ci/run_all_guards.py` roster.
 ``--self-test``  Validate the validator on a synthetic tree inside a temp dir
                  (complete roster must pass; roster with an absent script must
                  fail and name it; malformed roster must be a structural error).
@@ -40,7 +40,7 @@ def _extract_scripts_from_source(source: str) -> tuple[list[str], list[str]]:
     """AST-parse a roster source and return (wired script relpaths, structural errors).
 
     বাংলা: roster-এ GUARDS নামে module-level list থাকতে হবে; প্রতিটি ভুক্তি
-    ["python", "ops/.../*.py", ...args] আকারে literal হতে হবে। যেকোনো
+    ["python", "scripts/.../*.py", ...args] আকারে literal হতে হবে। যেকোনো
     গঠনগত সমস্যা structural error — fail-closed, কখনো চুপচাপ পাস নয়।
     """
     errors: list[str] = []
@@ -102,9 +102,10 @@ def _self_test() -> int:
         (root_ok / "scripts" / "ci" / "real_guard.py").write_text("# real\n", encoding="utf-8")
         roster_ok = (
             "GUARDS = [\n"
-            "    [\"python\", \"ops/ci/real_guard.py\", \"--self-test\"],\n"
+            "    [\"python\", \"scripts/ci/real_guard.py\", \"--self-test\"],\n"
             "]\n"
         )
+        (root_ok / ROSTER_RELPATH).parent.mkdir(parents=True, exist_ok=True)
         (root_ok / ROSTER_RELPATH).write_text(roster_ok, encoding="utf-8")
         missing, errors = check_tree(root_ok)
         if missing or errors:
@@ -115,10 +116,11 @@ def _self_test() -> int:
         (root_bad / "scripts" / "ci").mkdir(parents=True)
         roster_bad = (
             "GUARDS = [\n"
-            "    [\"python\", \"ops/ci/real_guard.py\", \"--self-test\"],\n"
-            "    [\"python\", \"ops/ci/ghost_guard.py\", \"--self-test\"],\n"
+            "    [\"python\", \"scripts/ci/real_guard.py\", \"--self-test\"],\n"
+            "    [\"python\", \"scripts/ci/ghost_guard.py\", \"--self-test\"],\n"
             "]\n"
         )
+        (root_bad / ROSTER_RELPATH).parent.mkdir(parents=True, exist_ok=True)
         (root_bad / ROSTER_RELPATH).write_text(roster_bad, encoding="utf-8")
         (root_bad / "scripts" / "ci" / "real_guard.py").write_text("# real\n", encoding="utf-8")
         missing, errors = check_tree(root_bad)

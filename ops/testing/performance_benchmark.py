@@ -67,8 +67,8 @@ if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
 
 try:
-    from core.config import settings
-    from core.llm.llm_gateway import get_llm_gateway
+    from apps.core.config import settings
+    from apps.core.llm.llm_gateway import get_llm_gateway
 except ImportError as exc:  # pragma: no cover - env-নির্ভর, CI-তে installed
     # stub রাখা হচ্ছে যাতে নেটওয়ার্ক-বেঞ্চমার্ক (মূল কাজ) চলে; কিন্তু কেন
     # stub-এ নামা হলো তা লগে থাকবে — নীরব নয়।
