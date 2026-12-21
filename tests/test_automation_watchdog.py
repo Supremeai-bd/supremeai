@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from scripts.agents import automation_watchdog as wd
+from ops.agents import automation_watchdog as wd
 
 NOW = 1_800_000_000.0
 H = 3600

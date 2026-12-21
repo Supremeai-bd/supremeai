@@ -10,7 +10,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from scripts.backup import superai_backup_manager as backup
+from ops.backup import superai_backup_manager as backup
 
 
 def _tar(path, members, compression=True):

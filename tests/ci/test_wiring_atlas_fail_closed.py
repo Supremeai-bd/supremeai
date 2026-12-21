@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from scripts.ops import wiring_atlas
+from ops.ops import wiring_atlas
 
 ROOT = Path(__file__).resolve().parents[2]
 

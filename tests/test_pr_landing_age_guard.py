@@ -8,7 +8,7 @@ own self_test() matrix and pins the census rollup contract.
 
 from datetime import datetime, timezone
 
-from scripts.ci.pr_landing_age_guard import (
+from ops.ci.pr_landing_age_guard import (
     DEFAULT_MAX_AGE_HOURS,
     _age_hours,
     census,

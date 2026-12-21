@@ -7,7 +7,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from scripts.ci import decision_records as exchange
+from ops.ci import decision_records as exchange
 
 
 PATTERN = {

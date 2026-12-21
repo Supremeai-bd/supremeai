@@ -8,8 +8,8 @@ from unittest.mock import Mock
 import pytest
 import yaml
 
-from scripts.ci import render_deploy_attestation as attestor
-from scripts.ci import render_trigger_deploy as trigger
+from ops.ci import render_deploy_attestation as attestor
+from ops.ci import render_trigger_deploy as trigger
 
 SHA = "a" * 40
 OTHER = "b" * 40

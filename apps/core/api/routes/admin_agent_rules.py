@@ -20,7 +20,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from scripts.ci.supabase_rest import rest_json
+from ops.ci.supabase_rest import rest_json
 
 from api.dependencies import get_current_admin
 from core.utils.environment import supabase_service_key, supabase_url

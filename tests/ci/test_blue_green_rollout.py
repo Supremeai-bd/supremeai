@@ -11,7 +11,7 @@ from unittest.mock import Mock
 import pytest
 import yaml
 
-from scripts.ci import blue_green_rollout as rollout
+from ops.ci import blue_green_rollout as rollout
 
 ROOT = Path(__file__).resolve().parents[2]
 TARGET_SHA = "a" * 40

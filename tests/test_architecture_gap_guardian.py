@@ -24,7 +24,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from scripts.ci.architecture_gap_guardian import (  # noqa: E402
+from ops.ci.architecture_gap_guardian import (  # noqa: E402
     derive_entrypoints,
     compute_first_party_heads,
     compute_path_roots,
@@ -56,7 +56,7 @@ def _derived_state():
     say what the derivation would have said — otherwise they silently test a
     resolver configured for the real repo.
     """
-    import scripts.ci.architecture_gap_guardian as g
+    import ops.ci.architecture_gap_guardian as g
 
     saved = (
         g._PATH_ROOTS,
@@ -186,7 +186,7 @@ def test_orphan_is_unreachable():
 
 
 def test_tests_are_not_counted_as_dead_production_code():
-    from scripts.ci.architecture_gap_guardian import _is_test_path
+    from ops.ci.architecture_gap_guardian import _is_test_path
 
     assert _is_test_path(Path("core/tests/test_x.py"))
 
@@ -347,7 +347,7 @@ def test_no_hardcoded_entrypoint_tuple_remains():
     A previous version carried ``LIVE_ENTRYPOINTS = (...)`` and it went stale —
     it named the test-only factory while production ran a different module.
     """
-    import scripts.ci.architecture_gap_guardian as g
+    import ops.ci.architecture_gap_guardian as g
 
     assert not hasattr(g, "LIVE_ENTRYPOINTS"), (
         "a hardcoded entrypoint tuple reappeared; derive from service_registry.yaml"
@@ -355,7 +355,7 @@ def test_no_hardcoded_entrypoint_tuple_remains():
 
 
 def test_scan_roots_are_discovered_not_listed():
-    from scripts.ci.architecture_gap_guardian import discover_scan_roots
+    from ops.ci.architecture_gap_guardian import discover_scan_roots
 
     roots = discover_scan_roots(ROOT)
     # Must find the real source trees without being told about them.
@@ -373,7 +373,7 @@ def test_path_roots_are_derived_from_the_tree():
 
 
 def test_stdlib_names_are_derived_and_excluded():
-    from scripts.ci.architecture_gap_guardian import compute_stdlib_heads
+    from ops.ci.architecture_gap_guardian import compute_stdlib_heads
 
     heads = compute_stdlib_heads()
     assert "json" in heads and "logging" in heads
@@ -384,7 +384,7 @@ def test_stdlib_names_are_derived_and_excluded():
 
 
 def test_hostname_is_never_a_module_reference():
-    from scripts.ci.architecture_gap_guardian import _is_dynamic_module_string
+    from ops.ci.architecture_gap_guardian import _is_dynamic_module_string
 
     for host in ("api.openai.com", "api.groq.com", "api.mistral.ai", "api.x.ai"):
         assert not _is_dynamic_module_string(host), host
@@ -393,7 +393,7 @@ def test_hostname_is_never_a_module_reference():
 
 
 def test_missing_module_is_reported_but_missing_symbol_is_not():
-    from scripts.ci.architecture_gap_guardian import Report, extract_edges
+    from ops.ci.architecture_gap_guardian import Report, extract_edges
 
     mods = {
         "core.lifespan": Path("core/lifespan.py"),
@@ -429,7 +429,7 @@ def test_non_python_services_are_skipped_not_failed():
 
 def test_dangling_references_fail_the_check(real_report: Report):
     """Dangling refs are never baselined: they always fail."""
-    from scripts.ci.architecture_gap_guardian import check_dangling
+    from ops.ci.architecture_gap_guardian import check_dangling
 
     if real_report.missing_refs:
         assert check_dangling(real_report) == real_report.missing_refs
@@ -535,7 +535,7 @@ def test_stdlib_submodules_are_never_dangling(real_report: Report):
 
 
 def test_unverified_never_fails_the_guard(real_report: Report):
-    from scripts.ci.architecture_gap_guardian import check_dangling
+    from ops.ci.architecture_gap_guardian import check_dangling
 
     assert check_dangling(real_report) == real_report.missing_refs
     assert not any("mcp" in r for r in check_dangling(real_report))
@@ -543,7 +543,7 @@ def test_unverified_never_fails_the_guard(real_report: Report):
 
 def test_optional_import_chains_are_not_reported():
     """A deliberate try/except ImportError is not a defect."""
-    from scripts.ci.architecture_gap_guardian import extract_edges
+    from ops.ci.architecture_gap_guardian import extract_edges
 
     mods = {"core.lifespan": Path("core/lifespan.py"), "core": Path("core/__init__.py")}
     guarded = """
@@ -564,7 +564,7 @@ except ImportError:
 
 def test_broad_except_does_not_excuse_a_missing_module():
     """``except Exception`` is not an import fallback; the module must exist."""
-    from scripts.ci.architecture_gap_guardian import extract_edges
+    from ops.ci.architecture_gap_guardian import extract_edges
 
     mods = {"core.lifespan": Path("core/lifespan.py"), "core": Path("core/__init__.py")}
     src = """
@@ -580,7 +580,7 @@ except Exception:
 
 def test_known_dangling_is_tracked_but_visible(real_report: Report):
     """Known defects never silently pass: they are reported, and new ones fail."""
-    from scripts.ci.architecture_gap_guardian import check_dangling, load_baseline
+    from ops.ci.architecture_gap_guardian import check_dangling, load_baseline
 
     baseline = load_baseline()
     assert baseline and "known_dangling" in baseline, "defects must be frozen + visible"
@@ -605,7 +605,7 @@ def test_declared_deps_include_httpx_not_skipped_as_url():
     dependency declared in 8 requirements files. It surfaced as 154 references
     being reported UNVERIFIED on a machine without httpx installed.
     """
-    from scripts.ci.architecture_gap_guardian import compute_declared_deps
+    from ops.ci.architecture_gap_guardian import compute_declared_deps
 
     deps = compute_declared_deps(Path("."))
     assert "httpx" in deps, "httpx declared in requirements.lock but not parsed"
@@ -614,7 +614,7 @@ def test_declared_deps_include_httpx_not_skipped_as_url():
 
 def test_distribution_names_map_to_import_names():
     """Requirements list DISTRIBUTIONS; code imports MODULES."""
-    from scripts.ci.architecture_gap_guardian import compute_declared_deps
+    from ops.ci.architecture_gap_guardian import compute_declared_deps
 
     deps = compute_declared_deps(Path("."))
     for dist, import_name in (
@@ -657,7 +657,7 @@ def test_script_paths_listed_as_data_create_edges():
     run_all_guards.py but still reported unreachable, because string paths that
     end in .py contributed no edges.
     """
-    from scripts.ci.architecture_gap_guardian import _module_from_path_token
+    from ops.ci.architecture_gap_guardian import _module_from_path_token
 
     modules = {
         "scripts.ci.runner": Path("scripts/ci/runner.py"),
@@ -706,7 +706,7 @@ def test_verdict_is_environment_independent(real_report: Report):
     identical on every machine — an earlier venv without PyYAML reported 2.5%
     reachable instead of 74.5%, and nobody re-checked it because it "passed".
     """
-    from scripts.ci.architecture_gap_guardian import build_json, compute_reachability
+    from ops.ci.architecture_gap_guardian import build_json, compute_reachability
 
     gaps = build_json(compute_reachability(real_report))["gaps"]
     assert gaps["unverified_is_environment_dependent"] is True, (
@@ -726,7 +726,7 @@ def test_verdict_is_environment_independent(real_report: Report):
 
 def test_json_verdict_keys_are_stable_across_repeated_runs(real_report: Report):
     """Two runs in the same process must agree exactly."""
-    from scripts.ci.architecture_gap_guardian import build_json, compute_reachability
+    from ops.ci.architecture_gap_guardian import build_json, compute_reachability
 
     first = build_json(compute_reachability(real_report))
     second = build_json(compute_reachability(real_report))
@@ -794,7 +794,7 @@ def test_protocol_dispatchers_and_live_shell_chain(tmp_path: Path):
     (claim_lease, check_ci_failures, scan_secret_logs …) were reported dead
     because only workflows and the Makefile were treated as callers.
     """
-    from scripts.ci.architecture_gap_guardian import (
+    from ops.ci.architecture_gap_guardian import (
         Report,
         compute_reachability,
         extract_dispatcher_edges,

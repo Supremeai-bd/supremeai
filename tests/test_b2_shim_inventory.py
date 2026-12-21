@@ -7,7 +7,7 @@ silently stops matching (or a referrer scanner that misses short-name / relative
 """
 from __future__ import annotations
 
-from scripts.ci.b2_shim_inventory import _self_test, collect_shims, import_aliases
+from ops.ci.b2_shim_inventory import _self_test, collect_shims, import_aliases
 
 
 def test_detectors_fire_on_synthetic_fixtures():

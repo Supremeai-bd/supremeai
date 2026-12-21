@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from scripts.ci import launch_package_guard as guard
+from ops.ci import launch_package_guard as guard
 
 ROOT = Path(__file__).resolve().parents[2]
 

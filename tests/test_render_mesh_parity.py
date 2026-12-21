@@ -11,7 +11,7 @@ import json
 from unittest.mock import Mock, patch
 import pytest
 
-from scripts.ci import render_mesh_parity
+from ops.ci import render_mesh_parity
 
 
 def test_fail_open_flag(monkeypatch):
@@ -485,7 +485,7 @@ def test_main_expected_unknown_is_not_blocking(monkeypatch, capsys):
 def test_api_error_detail_never_carries_api_response_text(monkeypatch):
     """বাংলা: `latest_live`-এর ব্যর্থতা `str(exc)` হিসেবে লগে যেত — API রেসপন্সের
     ভেতরের টেক্সট (host/টোকেন-অংশসহ) ফাঁস হতে পারত। এখন শুধু টাইপ-নাম।"""
-    from scripts.ci import render_mesh_parity as rmp
+    from ops.ci import render_mesh_parity as rmp
 
     # বাংলা: `latest_live` শুধু RenderApiError/OSError/ValueError গিলে ফেলে —
     # তাই টেস্টেও সেই শ্রেণি ব্যবহার করি (অন্য exception caller-এর কাছে যাওয়াই সঠিক)।
@@ -537,7 +537,7 @@ def test_unrecognized_deploy_status_is_not_echoed(monkeypatch, capsys):
 def test_safe_token_strips_control_chars_and_caps_length():
     """বাংলা: API থেকে আসা মান লগে বসানোর আগে একক sanitizer দিয়ে যায় —
     HTML/স্ক্রিপ্ট, নিউলাইন (লগ-ইনজেকশন), আর অতিদীর্ঘ মান আটকায়।"""
-    from scripts.ci.render_mesh_parity import safe_token
+    from ops.ci.render_mesh_parity import safe_token
 
     assert safe_token("</script><img src=x>") == "/scriptimg src=x"
     assert "\n" not in safe_token("a\nb")

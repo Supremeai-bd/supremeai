@@ -96,9 +96,9 @@ MIRROR_SURFACE_TABLE: list[tuple[str, str, str]] = [
     ("", "supremeai", "MIT"),
     ("studio", "supremeai-studio", "MIT"),
     ("vscode", "supremeai-vscode", "MIT"),
-    ("core", "supremeai-core", "PROPRIETARY"),
-    ("browser", "supremeai-browser", "PROPRIETARY"),
-    ("gateway", "supremeai-api", "PROPRIETARY"),
+    ("apps/core", "supremeai-core", "PROPRIETARY"),
+    ("apps/browser", "supremeai-browser", "PROPRIETARY"),
+    ("apps/gateway", "supremeai-api", "PROPRIETARY"),
     ("infrastructure", "supremeai-infrastructure", "PROPRIETARY"),
     ("infrastructure/mcp-control-plane", "supremeai-mcp-control-plane", "PROPRIETARY"),
 ]

@@ -8,6 +8,10 @@ from pathlib import Path
 
 #: যে ডিরেক্টরিগুলোর ভেতরের প্যাকেজ শর্ট-নামে (= প্রথম-পক্ষ) আমদানি হয়।
 FIRST_PARTY_PACKAGES = {
+    # Post-migration root/namespace packages — `apps` is the top-level namespace
+    # package (root_packages in .importlinter) and `ops` is the ops/ tree; both are
+    # first-party and must never be treated as third-party imports (#2567 migration).
+    "apps", "ops",
     "core", "api", "admin", "agents", "adaptive_engine", "brain", "browser",
     "common", "config_core", "database", "errors", "external_agents", "governance",
     "integration_layer", "local_executors", "memory", "models", "monitoring",
@@ -275,7 +279,7 @@ def scan_undeclared(root: Path, declared_import_heads: set[str], stdlib: set[str
     ব্যাকপোর্ট প্যাকেজ যোগ করতে যেত। ফিক্সচারটির কেস-মূল্য অটুট থাকে।
     """
     undeclared: dict[str, list[str]] = {}
-    src = root / "core"
+    src = root / "apps" / "core"
     if not src.is_dir():
         return undeclared
     skipped = {EXAMPLES_ROOT} if exclude is None else {str(item).replace("\\", "/") for item in exclude}

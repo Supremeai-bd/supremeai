@@ -6,7 +6,7 @@ zero filesystem, zero network: the guard exists so a satellite workflow's
 on.push filter can never silently drop `main` again.
 """
 
-from scripts.ci.satellite_trigger_integrity_guard import (
+from ops.ci.satellite_trigger_integrity_guard import (
     CLOBBERED,
     INTACT,
     UNFILTERED,

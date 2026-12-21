@@ -153,7 +153,7 @@ def test_phase0_canonical_service_registry_and_ssot_alignment() -> None:
     assert brain["health_path"] == "/health"
 
     # 2. The deploy planner reads the canonical registry, not a second mapping.
-    from scripts.ci.plan_render_deploys import render_services
+    from ops.ci.plan_render_deploys import render_services
 
     assert render_services() == {name: spec for name, spec in services.items() if spec["platform"] == "render"}
     for spec in render_services().values():
@@ -216,7 +216,7 @@ def test_phase3_dockerfile_hygiene_and_post_merge_release_attestation_wiring() -
     assert "python scripts/ops/wiring_atlas.py --check" in ci_pr_wf
 
     # 4. render_canary.py must parse both quoted JSON and CLI-stripped unquoted RENDER_CANARY_URLS_JSON
-    from scripts.ci.render_canary import parse_canary_targets
+    from ops.ci.render_canary import parse_canary_targets
 
     unquoted = (
         "[{name:primary,url:https://supremeai-primary-node-5xso.onrender.com/health/live},"
@@ -267,7 +267,7 @@ def test_render_trigger_deploy_strict_ci_sha_and_fallback_guard(monkeypatch, tmp
     """Verify strict CI mode (REQUIRE_EXPECTED_SHA=1) fails closed with exit 2 and
     writes fallback_allowed=true when service ID, API key, or commit indexing is missing,
     while terminal build_failed returns exit 1 without fallback_allowed."""
-    import scripts.ci.render_trigger_deploy as rtd
+    import ops.ci.render_trigger_deploy as rtd
 
     gh_out = tmp_path / "github_output.txt"
     monkeypatch.setenv("GITHUB_OUTPUT", str(gh_out))
@@ -335,7 +335,7 @@ def test_render_trigger_deploy_strict_ci_sha_and_fallback_guard(monkeypatch, tmp
 def test_render_ci_attests_only_live_deploy_of_the_tested_revision(
     monkeypatch, tmp_path, deploy_status, actual_sha, actual_id, exit_code, output,
 ):
-    import scripts.ci.render_trigger_deploy as rtd
+    import ops.ci.render_trigger_deploy as rtd
 
     class _Client:
         def trigger_deploy(self, svc_id, *, commit_id):

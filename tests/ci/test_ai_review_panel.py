@@ -11,8 +11,8 @@ from pathlib import Path
 
 import yaml
 
-from scripts.ci import ai_pr_review as review
-from scripts.ci import ai_review_panel as panel
+from ops.ci import ai_pr_review as review
+from ops.ci import ai_review_panel as panel
 
 ROOT = Path(__file__).resolve().parents[2]
 POL = dict(review.DEFAULT_POLICY)

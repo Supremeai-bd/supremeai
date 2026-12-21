@@ -100,13 +100,13 @@ def find_duplicate_observability_stacks(repo_root: Path = REPO_ROOT) -> list[str
 def _self_test() -> int:
     with tempfile.TemporaryDirectory(prefix="dup-obs-stack-selftest-") as tmp:
         root = Path(tmp)
-        (root / "core" / "observability").mkdir(parents=True)
+        (root / "apps" / "core" / "observability").mkdir(parents=True)
         (root / "core" / "telemetry").mkdir(parents=True)
         (root / "core" / "services").mkdir(parents=True)
         (root / "core" / "tests").mkdir(parents=True)
 
-        # Canonical module — allowed to own the stack.
-        (root / "core" / "observability" / "telemetry.py").write_text(
+        # Canonical module — allowed to own the stack (post-monorepo-migration path).
+        (root / "apps" / "core" / "observability" / "telemetry.py").write_text(
             "import trace\n"
             "def init_telemetry():\n"
             "    p = TracerProvider()\n"

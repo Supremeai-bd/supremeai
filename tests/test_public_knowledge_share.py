@@ -15,7 +15,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo-root import path, one-liner
 
 from core.services.knowledge import recall as knowledge_recall
-from scripts.ci import collect_public_knowledge as collector
+from ops.ci import collect_public_knowledge as collector
 
 
 def _write_packet(tmp_path: Path, name: str, payload: dict[str, Any]) -> Path:

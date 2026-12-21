@@ -9,7 +9,7 @@ import sys
 
 import pytest
 
-from scripts.ci import gh_transport, merge_gate, owner_approval, sync_pr_queue_labels, tracker_freshness
+from ops.ci import gh_transport, merge_gate, owner_approval, sync_pr_queue_labels, tracker_freshness
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -58,7 +58,7 @@ def test_queue_retries_only_transient_read(fake_gh, monkeypatch):
 
 def test_landing_reads_survive_two_transient_failures_with_backoff(fake_gh, monkeypatch):
     """বাংলা (#2040): landing-এর একক 5xx-এ Rank 1 আটকে থাকত — এখন GET ৩ বার (backoff), তারপরই ব্যর্থ।"""
-    from scripts.ci import tiny_brain_pr_guard as guard
+    from ops.ci import tiny_brain_pr_guard as guard
 
     sleeps = []
     monkeypatch.setattr(gh_transport.time, "sleep", sleeps.append)
@@ -72,7 +72,7 @@ def test_landing_reads_survive_two_transient_failures_with_backoff(fake_gh, monk
 
 
 def test_landing_reads_still_fail_closed_when_errors_persist(fake_gh, monkeypatch):
-    from scripts.ci import tiny_brain_pr_guard as guard
+    from ops.ci import tiny_brain_pr_guard as guard
 
     monkeypatch.setenv("FAKE_GH_MODE", "always_error")
     with pytest.raises(subprocess.CalledProcessError):
