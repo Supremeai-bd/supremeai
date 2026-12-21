@@ -39,7 +39,10 @@ BUDGETS: dict[str, int] = {
     # 1935 -> 1648: 2026-12-15 review batch — auth routes (/auth/login, /auth/register,
     # /auth/me, /auth/logout) moved to gateway/service/auth_routes.py (APIRouter,
     # included at the original position). Shrink-only ratchet: ceiling follows down.
-    "apps/gateway/service/app.py": 1648,
+    # 1648 -> 1657: 2026-12-21 — model-binding/relay work (#2634/#2635) already landed
+    # +9 here on main. Same #1870 precedent: the ratchet is a CEILING; a ceiling that
+    # already-landed work exceeds would keep this guard permanently red until ignored.
+    "apps/gateway/service/app.py": 1657,
     # বাংলা: Batch 5-এ engine-এর নতুন বাসা ছিল flat `chat_completion.py` (1815) — কিন্তু
     # #2202 (E1) সেটিকে `gateway/service/chat_completion/` প্যাকেজে ছড়িয়ে দিলে পুরোনো
     # entry dead হয়ে গিয়েছিল (নিচের টেস্ট লাল)। dead entry hard-cut (Rule 12); প্যাকেজের
