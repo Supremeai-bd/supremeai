@@ -1,4 +1,4 @@
-"""Tests for scripts/ci/coverage_quality_gate.py — the tiered coverage gate.
+"""Tests for ops/ci/coverage_quality_gate.py — the tiered coverage gate.
 
 BACKGROUND (final-test hardening-2, 2026-09-14): the gate's path matcher
 compared "backend/..."-prefixed policy globs against coverage.json paths
@@ -28,7 +28,7 @@ _GATE = _REPO_ROOT / "scripts" / "ci" / "coverage_quality_gate.py"
 
 if not _GATE.is_file():
     pytest.skip(
-        f"scripts/ci/coverage_quality_gate.py not found at {_GATE} — the CI "
+        f"ops/ci/coverage_quality_gate.py not found at {_GATE} — the CI "
         "tooling appears to have been moved or removed. Restore it or update "
         "this test's path.",
         allow_module_level=True,

@@ -2,16 +2,16 @@
 
 <cite>
 **Referenced Files in This Document**
-- [core/app_builder.py](../../core/app_builder.py)
-- [core/api/routers.py](../../core/api/routers.py)
-- [gateway/main.py](../../gateway/main.py)
-- [core/api/routes/chat.py](../../core/api/routes/chat.py)
-- [core/api/routes/agents.py](../../core/api/routes/agents.py)
-- [core/api/routes/memory.py](../../core/api/routes/memory.py)
-- [core/api/routes/browser_action_registry.py](../../core/api/routes/browser_action_registry.py)
-- [core/api/routes/plugin_submissions.py](../../core/api/routes/plugin_submissions.py)
-- [core/database/supabase_client.py](../../core/database/supabase_client.py)
-- [api-schemas/gateway.openapi.yaml](../../api-schemas/gateway.openapi.yaml)
+- [core/app_builder.py](../../apps/core/app_builder.py)
+- [core/api/routers.py](../../apps/core/api/routers.py)
+- [gateway/main.py](../../apps/gateway/main.py)
+- [core/api/routes/chat.py](../../apps/core/api/routes/chat.py)
+- [core/api/routes/agents.py](../../apps/core/api/routes/agents.py)
+- [core/api/routes/memory.py](../../apps/core/api/routes/memory.py)
+- [core/api/routes/browser_action_registry.py](../../apps/core/api/routes/browser_action_registry.py)
+- [core/api/routes/plugin_submissions.py](../../apps/core/api/routes/plugin_submissions.py)
+- [core/database/supabase_client.py](../../apps/core/database/supabase_client.py)
+- [api-schemas/gateway.openapi.yaml](../../config/api-schemas/gateway.openapi.yaml)
 </cite>
 
 ## Update Summary
@@ -49,17 +49,17 @@ Gateway --> ConsensusEndpoint["POST /v1/consensus"]
 ```
 
 **Diagram sources**
-- [core/app_builder.py:512-527](../../core/app_builder.py#L512-L527)
-- [core/api/routers.py:15-512](../../core/api/routers.py#L15-L512)
-- [core/api/routers.py:515-600](../../core/api/routers.py#L515-L600)
-- [gateway/main.py:483-527](../../gateway/main.py#L483-L527)
-- [gateway/main.py:584-607](../../gateway/main.py#L584-L607)
-- [gateway/main.py:626-775](../../gateway/main.py#L626-L775)
+- [core/app_builder.py:512-527](../../apps/core/app_builder.py#L512-L527)
+- [core/api/routers.py:15-512](../../apps/core/api/routers.py#L15-L512)
+- [core/api/routers.py:515-600](../../apps/core/api/routers.py#L515-L600)
+- [gateway/main.py:483-527](../../apps/gateway/main.py#L483-L527)
+- [gateway/main.py:584-607](../../apps/gateway/main.py#L584-L607)
+- [gateway/main.py:626-775](../../apps/gateway/main.py#L626-L775)
 
 **Section sources**
-- [core/app_builder.py:44-624](../../core/app_builder.py#L44-L624)
-- [core/api/routers.py:1-630](../../core/api/routers.py#L1-L630)
-- [gateway/main.py:1-21](../../gateway/main.py#L1-L21)
+- [core/app_builder.py:44-624](../../apps/core/app_builder.py#L44-L624)
+- [core/api/routers.py:1-630](../../apps/core/api/routers.py#L1-L630)
+- [gateway/main.py:1-21](../../apps/gateway/main.py#L1-L21)
 
 ## Core Components
 - **Unified Application Builder**: `create_app()` in `core/app_builder.py` builds FastAPI app, configures middleware chain, and calls `register_all_routers(app)` to mount all feature routers centrally.
@@ -80,18 +80,18 @@ Key responsibilities:
 **Updated** The unified router registry now ensures all ~168 routers are properly mounted, eliminating the previous issue where routers were defined but never accessible.
 
 **Section sources**
-- [core/app_builder.py:44-624](../../core/app_builder.py#L44-L624)
-- [core/api/routers.py:15-512](../../core/api/routers.py#L15-L512)
-- [core/api/routers.py:515-600](../../core/api/routers.py#L515-L600)
-- [gateway/main.py:69-104](../../gateway/main.py#L69-L104)
-- [gateway/main.py:110-141](../../gateway/main.py#L110-L141)
-- [gateway/main.py:147-179](../../gateway/main.py#L147-L179)
-- [gateway/main.py:184-314](../../gateway/main.py#L184-L314)
-- [gateway/main.py:334-405](../../gateway/main.py#L334-L405)
-- [gateway/main.py:463-473](../../gateway/main.py#L463-L473)
-- [gateway/main.py:483-527](../../gateway/main.py#L483-L527)
-- [gateway/main.py:584-607](../../gateway/main.py#L584-L607)
-- [gateway/main.py:626-775](../../gateway/main.py#L626-L775)
+- [core/app_builder.py:44-624](../../apps/core/app_builder.py#L44-L624)
+- [core/api/routers.py:15-512](../../apps/core/api/routers.py#L15-L512)
+- [core/api/routers.py:515-600](../../apps/core/api/routers.py#L515-L600)
+- [gateway/main.py:69-104](../../apps/gateway/main.py#L69-L104)
+- [gateway/main.py:110-141](../../apps/gateway/main.py#L110-L141)
+- [gateway/main.py:147-179](../../apps/gateway/main.py#L147-L179)
+- [gateway/main.py:184-314](../../apps/gateway/main.py#L184-L314)
+- [gateway/main.py:334-405](../../apps/gateway/main.py#L334-L405)
+- [gateway/main.py:463-473](../../apps/gateway/main.py#L463-L473)
+- [gateway/main.py:483-527](../../apps/gateway/main.py#L483-L527)
+- [gateway/main.py:584-607](../../apps/gateway/main.py#L584-L607)
+- [gateway/main.py:626-775](../../apps/gateway/main.py#L626-L775)
 
 ## Architecture Overview
 The gateway exposes both OpenAI-compatible endpoints and internal feature APIs. Clients authenticate using either an API key header or JWT-based user tokens depending on the route group. Streaming uses Server-Sent Events with explicit event frames and terminal markers. Provider failures are handled honestly: pre-first-chunk failures trigger failover; post-first-chunk failures emit error events without silent reassembly.
@@ -126,12 +126,12 @@ Registry-->>Gateway : ALL_ROUTERS configuration
 ```
 
 **Diagram sources**
-- [gateway/main.py:110-141](../../gateway/main.py#L110-L141)
-- [gateway/main.py:147-179](../../gateway/main.py#L147-L179)
-- [gateway/main.py:626-775](../../gateway/main.py#L626-L775)
-- [gateway/main.py:214-314](../../gateway/main.py#L214-L314)
-- [core/app_builder.py:512-527](../../core/app_builder.py#L512-L527)
-- [core/api/routers.py:515-600](../../core/api/routers.py#L515-L600)
+- [gateway/main.py:110-141](../../apps/gateway/main.py#L110-L141)
+- [gateway/main.py:147-179](../../apps/gateway/main.py#L147-L179)
+- [gateway/main.py:626-775](../../apps/gateway/main.py#L626-L775)
+- [gateway/main.py:214-314](../../apps/gateway/main.py#L214-L314)
+- [core/app_builder.py:512-527](../../apps/core/app_builder.py#L512-L527)
+- [core/api/routers.py:515-600](../../apps/core/api/routers.py#L515-L600)
 
 ## Detailed Component Analysis
 
@@ -171,11 +171,11 @@ Example requests and responses:
   - `curl -N -X POST https://your-gateway/v1/chat/completions -H "Content-Type: application/json" -H "x-supremeai-key: YOUR_KEY" -d '{"messages":[{"role":"user","content":"Hello"}],"stream":true}'`
 
 **Section sources**
-- [gateway/main.py:110-141](../../gateway/main.py#L110-L141)
-- [gateway/main.py:147-179](../../gateway/main.py#L147-L179)
-- [gateway/main.py:184-314](../../gateway/main.py#L184-L314)
-- [gateway/main.py:626-775](../../gateway/main.py#L626-L775)
-- [gateway/main.py:407-461](../../gateway/main.py#L407-L461)
+- [gateway/main.py:110-141](../../apps/gateway/main.py#L110-L141)
+- [gateway/main.py:147-179](../../apps/gateway/main.py#L147-L179)
+- [gateway/main.py:184-314](../../apps/gateway/main.py#L184-L314)
+- [gateway/main.py:626-775](../../apps/gateway/main.py#L626-L775)
+- [gateway/main.py:407-461](../../apps/gateway/main.py#L407-L461)
 
 ### Agent Management
 - Base path: `/api/agents`
@@ -218,11 +218,11 @@ BuildResponse --> End(["JSON Response"])
 ```
 
 **Diagram sources**
-- [core/api/routes/agents.py:80-164](../../core/api/routes/agents.py#L80-L164)
+- [core/api/routes/agents.py:80-164](../../apps/core/api/routes/agents.py#L80-L164)
 
 **Section sources**
-- [core/api/routes/agents.py:23-27](../../core/api/routes/agents.py#L23-L27)
-- [core/api/routes/agents.py:80-164](../../core/api/routes/agents.py#L80-L164)
+- [core/api/routes/agents.py:23-27](../../apps/core/api/routes/agents.py#L23-L27)
+- [core/api/routes/agents.py:80-164](../../apps/core/api/routes/agents.py#L80-L164)
 
 ### Model Operations
 - Base path: `/v1/models`
@@ -236,9 +236,9 @@ Example curl:
 - `curl https://your-gateway/v1/models -H "x-supremeai-key: YOUR_KEY"`
 
 **Section sources**
-- [gateway/main.py:584-607](../../gateway/main.py#L584-L607)
-- [gateway/main.py:110-141](../../gateway/main.py#L110-L141)
-- [gateway/main.py:609-616](../../gateway/main.py#L609-L616)
+- [gateway/main.py:584-607](../../apps/gateway/main.py#L584-L607)
+- [gateway/main.py:110-141](../../apps/gateway/main.py#L110-L141)
+- [gateway/main.py:609-616](../../apps/gateway/main.py#L609-L616)
 
 ### Browser Automation
 - Base path: `/api/admin/site-actions`
@@ -284,12 +284,12 @@ BrowserActionRegistry --> SiteActionIn : "uses"
 ```
 
 **Diagram sources**
-- [core/api/routes/browser_action_registry.py:64-75](../../core/api/routes/browser_action_registry.py#L64-L75)
-- [core/api/routes/browser_action_registry.py:98-200](../../core/api/routes/browser_action_registry.py#L98-L200)
+- [core/api/routes/browser_action_registry.py:64-75](../../apps/core/api/routes/browser_action_registry.py#L64-L75)
+- [core/api/routes/browser_action_registry.py:98-200](../../apps/core/api/routes/browser_action_registry.py#L98-L200)
 
 **Section sources**
-- [core/api/routes/browser_action_registry.py:14-18](../../core/api/routes/browser_action_registry.py#L14-L18)
-- [core/api/routes/browser_action_registry.py:98-200](../../core/api/routes/browser_action_registry.py#L98-L200)
+- [core/api/routes/browser_action_registry.py:14-18](../../apps/core/api/routes/browser_action_registry.py#L14-L18)
+- [core/api/routes/browser_action_registry.py:98-200](../../apps/core/api/routes/browser_action_registry.py#L98-L200)
 
 ### Memory Access
 - Base path: `/api/memory`
@@ -345,14 +345,14 @@ Session --> Resp
 ```
 
 **Diagram sources**
-- [core/api/routes/memory.py:19-16](../../core/api/routes/memory.py#L19-L16)
-- [core/api/routes/memory.py:96-187](../../core/api/routes/memory.py#L96-L187)
-- [core/api/routes/memory.py:217-258](../../core/api/routes/memory.py#L217-L258)
+- [core/api/routes/memory.py:19-16](../../apps/core/api/routes/memory.py#L19-L16)
+- [core/api/routes/memory.py:96-187](../../apps/core/api/routes/memory.py#L96-L187)
+- [core/api/routes/memory.py:217-258](../../apps/core/api/routes/memory.py#L217-L258)
 
 **Section sources**
-- [core/api/routes/memory.py:12-16](../../core/api/routes/memory.py#L12-L16)
-- [core/api/routes/memory.py:96-187](../../core/api/routes/memory.py#L96-L187)
-- [core/api/routes/memory.py:217-258](../../core/api/routes/memory.py#L217-L258)
+- [core/api/routes/memory.py:12-16](../../apps/core/api/routes/memory.py#L12-L16)
+- [core/api/routes/memory.py:96-187](../../apps/core/api/routes/memory.py#L96-L187)
+- [core/api/routes/memory.py:217-258](../../apps/core/api/routes/memory.py#L217-L258)
 
 ### Community Plugin Submissions
 - Base path: `/api/v1/plugins/community`
@@ -377,7 +377,7 @@ Example curl:
 - `curl -X POST https://your-gateway/api/v1/plugins/community/submit -H "Authorization: Bearer YOUR_JWT_TOKEN" -H "Content-Type: application/json" -d '{"name":"my-plugin","description":"A useful plugin","mcp_url":"https://example.com/mcp","author":"user123"}'`
 
 **Section sources**
-- [core/api/routes/plugin_submissions.py:1-61](../../core/api/routes/plugin_submissions.py#L1-L61)
+- [core/api/routes/plugin_submissions.py:1-61](../../apps/core/api/routes/plugin_submissions.py#L1-L61)
 
 ### Additional Gateway Endpoints
 - Health and readiness:
@@ -389,8 +389,8 @@ Example curl:
   - `GET /command/health`, `GET /agents/health`, `GET /skills/health`, `GET /mcp/health`, `GET /mcp/tools`: lightweight health and tool listing.
 
 **Section sources**
-- [gateway/main.py:483-527](../../gateway/main.py#L483-L527)
-- [gateway/main.py:529-582](../../gateway/main.py#L529-L582)
+- [gateway/main.py:483-527](../../apps/gateway/main.py#L483-L527)
+- [gateway/main.py:529-582](../../apps/gateway/main.py#L529-L582)
 
 ## Dependency Analysis
 The gateway wires feature routers centrally through the unified router registry. Critical routers are loaded with fail-fast semantics; non-critical routers are optional. Admin routers can be globally gated by router registry dependencies, but many routers enforce their own auth internally.
@@ -409,10 +409,10 @@ Registry --> ~160 More Routes["...and ~160 more feature routers"]
 ```
 
 **Diagram sources**
-- [core/api/routers.py:15-512](../../core/api/routers.py#L15-L512)
+- [core/api/routers.py:15-512](../../apps/core/api/routers.py#L15-L512)
 
 **Section sources**
-- [core/api/routers.py:515-600](../../core/api/routers.py#L515-L600)
+- [core/api/routers.py:515-600](../../apps/core/api/routers.py#L515-L600)
 
 ## Performance Considerations
 - **Streaming latency**: provider failures before first chunk trigger failover without wire noise; after first chunk, errors are emitted and streaming terminates to avoid duplication.
@@ -457,12 +457,12 @@ Common issues and resolutions:
   - Monitor event loop blocking indicators in performance metrics.
 
 **Section sources**
-- [gateway/main.py:110-141](../../gateway/main.py#L110-L141)
-- [gateway/main.py:147-179](../../gateway/main.py#L147-L179)
-- [gateway/main.py:626-775](../../gateway/main.py#L626-L775)
-- [core/api/routes/browser_action_registry.py:178-200](../../core/api/routes/browser_action_registry.py#L178-L200)
-- [core/app_builder.py:512-527](../../core/app_builder.py#L512-L527)
-- [core/database/supabase_client.py:94-100](../../core/database/supabase_client.py#L94-L100)
+- [gateway/main.py:110-141](../../apps/gateway/main.py#L110-L141)
+- [gateway/main.py:147-179](../../apps/gateway/main.py#L147-L179)
+- [gateway/main.py:626-775](../../apps/gateway/main.py#L626-L775)
+- [core/api/routes/browser_action_registry.py:178-200](../../apps/core/api/routes/browser_action_registry.py#L178-L200)
+- [core/app_builder.py:512-527](../../apps/core/app_builder.py#L512-L527)
+- [core/database/supabase_client.py:94-100](../../apps/core/database/supabase_client.py#L94-L100)
 
 ## Conclusion
 The SupremeAI gateway provides a secure, rate-limited, and honest interface for chat completions, model listing, and specialized agent/memory/browser automation features. The unified router registry ensures all ~168 feature endpoints are properly mounted and accessible, resolving the previous critical issue of unmounted routers returning 404 responses. Community plugin submissions now require authentication for security, and database operations are optimized for performance.

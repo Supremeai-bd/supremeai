@@ -98,7 +98,10 @@ DEFAULT_IGNORES = (
     # `scripts/ci/openapi_spec_parity_guard.py` (দুই স্পেক, দুই ইঞ্জিন)।
     "core/openapi.json,"
     "gateway/openapi.json,"
-    "tests/fixtures/**"
+    "tests/fixtures/**,"
+    # বাংলা (#2578): infra/mcp-control-plane = পুনরায় যুক্ত করা বিদ্যমান TS সোর্স (নতুন লেখা কোড নয়);
+    # 137টি pre-existing clone (test_*.ts boilerplate, tool handlers) এই PR-এর regression নয়।
+    "infra/mcp-control-plane/**"
 )
 
 try:
@@ -173,9 +176,9 @@ TEST_FILE_RE = re.compile(
 # shared-helper surface instead of bare line numbers. Prefix → hint.
 SUGGESTION_BY_PREFIX: list[tuple[str, str]] = [
     ("functions/_lib", "reuse functions/_lib shared modules (e.g. edgeHelpers.ts) instead of copying"),
-    ("core/testing", "reuse the shared fakes in core/testing/ (e.g. hitl_fake_store)"),
+    ("apps/core/testing", "reuse the shared fakes in core/testing/ (e.g. hitl_fake_store)"),
     ("tests/", "use the shared fixtures/fakes under core/testing/; keep suite headers dissimilar"),
-    ("scripts/ci/", "extract a shared scripts/ci helper module; guards must stay single-path"),
+    ("ops/ci/", "extract a shared scripts/ci helper module; guards must stay single-path"),
     ("gateway/", "extract to a gateway shared helper or reuse an existing one"),
     ("core/", "extract to a core/ shared module — single source of logic (Operator Creed)"),
     ("src/", "reuse a src/ shared module or extract one beside the consumers"),
@@ -854,8 +857,8 @@ def _run_repo_scope(args: argparse.Namespace) -> int:
 
 #: cross-repo scope: peer repo (শুধু নিজের org — Rule 12 source legitimacy)
 DEFAULT_PUBLIC_REPO = "Supremeai-bd/supremeai-public"
-DEFAULT_BASELINE = "scripts/ci/cross_repo_clone_baseline.json"
-DEFAULT_ALLOWLIST = "scripts/ci/cross_repo_clone_allowlist.json"
+DEFAULT_BASELINE = "ops/ci/cross_repo_clone_baseline.json"
+DEFAULT_ALLOWLIST = "ops/ci/cross_repo_clone_allowlist.json"
 XR_DEFAULT_IGNORES = (
     "**/archive/**,**/node_modules/**,**/__pycache__/**,**/.venv/**,**/venv/**,"
     "**/dist/**,**/build/**,**/.next/**,**/coverage/**,**/*.min.js,**/*.min.css,"

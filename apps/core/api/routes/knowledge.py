@@ -162,7 +162,7 @@ async def ask_the_scribe(
 
     Note: this endpoint previously did `from ask_scribe import answer_question`,
     but the `ask_scribe` module never existed inside the backend package (only a
-    scripts/ CLI variant did), so every call raised ModuleNotFoundError -> 500.
+    ops/ CLI variant did), so every call raised ModuleNotFoundError -> 500.
     It now delegates to the governed tenant-scoped KnowledgeQAService, the same
     pipeline that powers POST /knowledge/ask, and preserves the {"answer": ...}
     response contract.

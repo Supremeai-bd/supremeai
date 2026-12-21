@@ -12,7 +12,7 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "tower"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ops" / "tower"))
 
 import work_queue_query_reference as qref
 

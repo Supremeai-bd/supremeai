@@ -1,5 +1,5 @@
 # =============================================================================
-# scripts/agents/session_boot.sh — Session Bootstrap, এক কমান্ডে (Audit A1)
+# ops/agents/session_boot.sh — Session Bootstrap, এক কমান্ডে (Audit A1)
 #
 # AGENTS.md-এর Bootstrap Checklist-এর ৭টা manual ধাপকে এক কমান্ডে orchestrate করে:
 #   1. git fetch --prune
@@ -70,7 +70,7 @@ if [[ -f AGENTS.md ]]; then
   sed -n '1,6p' AGENTS.md
   echo "…(বিস্তারিত নিজে পড়ো — cat AGENTS.md)"
 else
-  echo "WARNING: AGENTS.md missing — generate করো: python scripts/ci/generate_agents_md.py"
+  echo "WARNING: AGENTS.md missing — generate করো: python ops/ci/generate_agents_md.py"
 fi
 
 step "3/6 PR lifecycle digest"
@@ -83,7 +83,7 @@ fi
 step "4/6 acquire_role_slot --lane $LANE ${ISSUE:+--issue $ISSUE}"
 SLOT_ARGS=(--role "$LANE")
 if [[ -n "$ISSUE" ]]; then SLOT_ARGS+=(--issue "$ISSUE"); fi
-run python scripts/agents/acquire_role_slot.py "${SLOT_ARGS[@]}"
+run python ops/agents/acquire_role_slot.py "${SLOT_ARGS[@]}"
 
 # বাংলা মন্তব্য: acquire_role_slot যে branch বানায় সেটা এখন current
 BRANCH="$(git branch --show-current 2>/dev/null || echo '')"
@@ -103,8 +103,8 @@ else
 fi
 
 step "6/6 MCP Tower heartbeat ($AGENT_NAME)"
-if [[ -f scripts/agents/mcp_tower_client.py ]]; then
-  run python scripts/agents/mcp_tower_client.py heartbeat --slot "agent-$(echo "$AGENT_NAME" | tail -c 6)" --name "$AGENT_NAME" || \
+if [[ -f ops/agents/mcp_tower_client.py ]]; then
+  run python ops/agents/mcp_tower_client.py heartbeat --slot "agent-$(echo "$AGENT_NAME" | tail -c 6)" --name "$AGENT_NAME" || \
     echo "(heartbeat fail = non-blocking; tower offline হতে পারে)"
 fi
 

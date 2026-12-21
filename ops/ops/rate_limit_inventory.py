@@ -54,10 +54,10 @@ def main() -> int:
     # — retirement candidates pending tests (test_guard_gate forbids test delete).
     RETIRE_CANDIDATES = [
         "core/engine/smart_router.py",
-        "core/limits/rate_limit_quota.py",  # #2199: moved into core/limits/
-        "gateway/service/redis_rate_limit.py",
-        "core/tools/ensemble_router.py",
-        "gateway/dynamic_llm_router.py",
+        "apps/core/limits/rate_limit_quota.py",  # #2199: moved into core/limits/
+        "apps/gateway/service/redis_rate_limit.py",
+        "apps/core/tools/ensemble_router.py",
+        "apps/gateway/dynamic_llm_router.py",
     ]
     print(json.dumps({
         "total_limiters": len(report),

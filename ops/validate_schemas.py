@@ -33,7 +33,7 @@ What it checks
 
 Integration note (acceptance criterion 2)
 =========================================
-DELIVERED: ``scripts/agents/continuous_agent_loop.py`` step 6 tier-2
+DELIVERED: ``ops/agents/continuous_agent_loop.py`` step 6 tier-2
 ("JSON Schema Parse") now fail-closed-delegates api-schemas/ deep
 validation to this CLI whenever both the script and the ``api-schemas/``
 directory are present, running alongside the existing JSON syntax parse.
@@ -45,10 +45,10 @@ same governing issue #45.)
 
 Usage
 =====
-    python scripts/validate_schemas.py                # validate api-schemas/
-    python scripts/validate_schemas.py --dir DIR      # other directory
-    python scripts/validate_schemas.py --file A B     # specific files
-    python scripts/validate_schemas.py --self-test    # guard-the-guard
+    python ops/validate_schemas.py                # validate api-schemas/
+    python ops/validate_schemas.py --dir DIR      # other directory
+    python ops/validate_schemas.py --file A B     # specific files
+    python ops/validate_schemas.py --self-test    # guard-the-guard
 
 Fail-closed doctrine: unknown keyword -> error, unresolved $ref -> error,
 unknown $schema draft -> error. Skipped checks do not exist — a file that
@@ -999,7 +999,7 @@ def _self_test() -> int:
     )
 
     # 9. real repo schemas pass (integration smoke; skipped when run outside repo)
-    repo_dir = Path(__file__).resolve().parent.parent / "api-schemas"
+    repo_dir = Path(__file__).resolve().parent.parent / "config" / "api-schemas"
     if repo_dir.is_dir():
         code, out = _validate_dir(repo_dir)
         checks.append(("repo api-schemas/ exits 0", code == 0))
@@ -1075,7 +1075,7 @@ def main(argv: list[str] | None = None) -> int:
         d = (
             Path(args.dir)
             if args.dir
-            else Path(__file__).resolve().parent.parent / "api-schemas"
+            else Path(__file__).resolve().parent.parent / "config" / "api-schemas"
         )
         if not d.is_dir():
             print(f"ERROR {d}: directory does not exist")

@@ -66,11 +66,11 @@ Never-do (issue #1898):
       _verify_client_auth before any upstream touch.
 
 Usage:
-    python scripts/ci/contract_fuzz_guard.py --check             # roster mode
-    python scripts/ci/contract_fuzz_guard.py --update-baseline   # shrink/bootstrap
-    python scripts/ci/contract_fuzz_guard.py --check --max-time 90
-    python scripts/ci/contract_fuzz_guard.py --json              # machine report
-    python scripts/ci/contract_fuzz_guard.py --self-test         # hermetic
+    python ops/ci/contract_fuzz_guard.py --check             # roster mode
+    python ops/ci/contract_fuzz_guard.py --update-baseline   # shrink/bootstrap
+    python ops/ci/contract_fuzz_guard.py --check --max-time 90
+    python ops/ci/contract_fuzz_guard.py --json              # machine report
+    python ops/ci/contract_fuzz_guard.py --self-test         # hermetic
 
 Exit codes: 0 = pass / known-floor / honest skip · 1 = new drift or 5xx or
 fail-closed condition · 2 = usage error (growth refused / bad invocation).
@@ -91,8 +91,8 @@ if hasattr(sys.stdout, "reconfigure"):
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SPEC_PATH = REPO_ROOT / "api-schemas" / "gateway.openapi.yaml"
-BASELINE_PATH = REPO_ROOT / "scripts" / "ci" / "contract_fuzz_baseline.json"
+SPEC_PATH = REPO_ROOT / "config" / "api-schemas" / "gateway.openapi.yaml"  # #2567: api-schemas/ → config/api-schemas/
+BASELINE_PATH = REPO_ROOT / "ops" / "ci" / "contract_fuzz_baseline.json"  # #2567: scripts/ci → ops/ci
 PINNED_SCHEMATHESIS = "4.32.7"
 DEFAULT_SEED = 42
 DEFAULT_MAX_TIME = 60
@@ -177,13 +177,16 @@ def run_live_fuzz(max_time: int, seed: int) -> tuple[dict[str, int], int, list[s
 
     logger.remove()
 
-    # scripts/ci/<guard>.py execution puts scripts/ci on sys.path, not the
+    # ops/ci/<guard>.py execution puts ops/ci on sys.path, not the
     # repo root — the in-repo gateway package lives at the root.
-    if str(REPO_ROOT) not in sys.path:
-        sys.path.insert(0, str(REPO_ROOT))
+    # বাংলা (#2567): gateway/ → apps/gateway, core/ → apps/core — parent dir
+    # (apps) ছাড়া `import gateway...`/`import core...` CI-তে ModuleNotFoundError।
+    for _p in (str(REPO_ROOT / "apps"), str(REPO_ROOT)):
+        if _p not in sys.path:
+            sys.path.insert(0, _p)
     from schemathesis import openapi as st_openapi
 
-    from gateway.service.app import app  # in-repo production implementation
+    from apps.gateway.service.app import app  # in-repo production implementation
 
     cfg = schemathesis.Config.from_dict(
         {"max-time": max_time, "seed": seed, "max-failures": 1000000}
@@ -323,7 +326,7 @@ def cmd_update_baseline(max_time: int, baseline_path: Path | None = None) -> int
             "seed": DEFAULT_SEED,
             "max_time": max_time,
             "interactions_at_generation": interactions,
-            "spec": "api-schemas/gateway.openapi.yaml",
+            "spec": "config/api-schemas/gateway.openapi.yaml",
             "app": "gateway/service/app.py (in-memory ASGI)",
             "ratchet": "failing-class-set shrink-only; counts are watermarks, not gates",
             "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),

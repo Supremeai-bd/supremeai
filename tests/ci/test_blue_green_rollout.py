@@ -11,7 +11,7 @@ from unittest.mock import Mock
 import pytest
 import yaml
 
-from scripts.ci import blue_green_rollout as rollout
+from ops.ci import blue_green_rollout as rollout
 
 ROOT = Path(__file__).resolve().parents[2]
 TARGET_SHA = "a" * 40
@@ -57,7 +57,7 @@ def _configure_rollout(monkeypatch: pytest.MonkeyPatch, *, current: str | None =
 
 def test_blue_green_resolves_primary_namespace_from_wrangler_and_checks_account(monkeypatch: pytest.MonkeyPatch) -> None:
     observed = []
-    wrangler = (ROOT / "infrastructure/edge-gateway/wrangler.toml").read_text(encoding="utf-8")
+    wrangler = (ROOT / "infra/edge-gateway/wrangler.toml").read_text(encoding="utf-8")
     canonical_id = re.search(r'(?m)^id = "([^"]+)"', wrangler).group(1)
 
     class FakeCloudflareApi:

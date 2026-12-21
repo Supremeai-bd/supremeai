@@ -43,10 +43,10 @@ writes). This script is the deterministic, side-effect-free building block
 that job calls in check mode.
 
 Usage:
-  python3 scripts/ci/satellite_board_guard.py --check     # gate mode (exit codes)
-  python3 scripts/ci/satellite_board_guard.py --report    # human matrix
-  python3 scripts/ci/satellite_board_guard.py --json      # machine output
-  python3 scripts/ci/satellite_board_guard.py --self-test # offline fixtures
+  python3 ops/ci/satellite_board_guard.py --check     # gate mode (exit codes)
+  python3 ops/ci/satellite_board_guard.py --report    # human matrix
+  python3 ops/ci/satellite_board_guard.py --json      # machine output
+  python3 ops/ci/satellite_board_guard.py --self-test # offline fixtures
 
 Stdlib only. --self-test performs zero network I/O.
 """

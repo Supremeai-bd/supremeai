@@ -11,7 +11,7 @@ Spec SSOT chain:
     (``Closes #N`` rides in the PR description — squash auto-close doctrine)
 
 The runner CONSUMES the canonical task envelope emitted by
-``scripts/agents/continuous_agent_loop.py --task-envelope`` — it never
+``ops/agents/continuous_agent_loop.py --task-envelope`` — it never
 redefines the contract. One envelope in, one deterministic 8-step execution
 out, with automated evidence capture and the strict 3-tier pre-PR
 verification gate (reflection → boot smoke → test suite). Step 7 (Record)
@@ -45,7 +45,7 @@ CLI self-test (offline, hermetic — কোনো নেটওয়ার্ক
     python runner/agent_runner.py --self-test
 
 Full run (offline demo / plan-only):
-    python scripts/agents/continuous_agent_loop.py --issue 334 --task-envelope > env.json
+    python ops/agents/continuous_agent_loop.py --issue 334 --task-envelope > env.json
     python runner/agent_runner.py --envelope env.json --plan-only
 
 Exit codes: 0 = সব ধাপ পাশ; 1 = চুক্তি/যাচাই ব্যর্থতা; 2 = usage/envelope ত্রুটি

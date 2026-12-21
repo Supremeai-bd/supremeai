@@ -7,7 +7,7 @@
 শব্দভাণ্ডারের একক উৎস (SSOT) হলো
 ``public-mirror/packages/contracts/agent-capability-receipts.json`` — এখানে কোনো
 নকল কনস্ট্যান্ট নেই; সব ``CONTRACT`` থেকে পড়া হয়। TypeScript দিক
-(``infrastructure/edge-gateway/src/lib/agentCapabilityReceipts.ts``) একই JSON-এর
+(``infra/edge-gateway/src/lib/agentCapabilityReceipts.ts``) একই JSON-এর
 সাথে ``agentCapabilityReceipts.test.ts`` ও ``tests/test_agent_capability_receipts_parity.py``-এ
 মিলিয়ে দেখা হয়।
 
@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any
 
 CONTRACT_PATH = (
-    Path(__file__).resolve().parents[3]
+    Path(__file__).resolve().parents[4]
     / "public-mirror"
     / "packages"
     / "contracts"

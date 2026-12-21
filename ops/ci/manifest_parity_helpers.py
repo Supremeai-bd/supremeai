@@ -8,6 +8,10 @@ from pathlib import Path
 
 #: যে ডিরেক্টরিগুলোর ভেতরের প্যাকেজ শর্ট-নামে (= প্রথম-পক্ষ) আমদানি হয়।
 FIRST_PARTY_PACKAGES = {
+    # Post-migration root/namespace packages — `apps` is the top-level namespace
+    # package (root_packages in .importlinter) and `ops` is the ops/ tree; both are
+    # first-party and must never be treated as third-party imports (#2567 migration).
+    "apps", "ops",
     "core", "api", "admin", "agents", "adaptive_engine", "brain", "browser",
     "common", "config_core", "database", "errors", "external_agents", "governance",
     "integration_layer", "local_executors", "memory", "models", "monitoring",
@@ -30,9 +34,9 @@ FIRST_PARTY_PACKAGES = {
     # `golden_goal_contract` flat import করে — repo-local source, PyPI dependency নয়
     # (Docker COPY-তে নেই)।
     "golden_outcomes", "golden_goal_contract",
-    # বাংলা (#2080 Phase 3): `scripts/ci/openapi_servers.py` — OpenAPI স্পেকের `servers`
+    # বাংলা (#2080 Phase 3): `ops/ci/openapi_servers.py` — OpenAPI স্পেকের `servers`
     # উৎপন্ন করে (`config/service_registry.yaml` থেকে)। দুটো জেনারেটর এটা flat নামেই
-    # আমদানি করে (`sys.path`-এ `scripts/ci` বসিয়ে), কারণ core স্ক্রিপ্ট থেকে
+    # আমদানি করে (`sys.path`-এ `ops/ci` বসিয়ে), কারণ core স্ক্রিপ্ট থেকে
     # `gateway.*` প্যাকেজ রিজলভ হয় না — আর দুটো আলাদা কপি রাখলে দুই স্পেকে দুই ঠিকানা
     # লেখা হতে পারত, যেটা ঠিক যে বিভ্রান্তি এই ফাইলটা দূর করতে বানানো।
     "openapi_servers",
@@ -76,7 +80,7 @@ _NOT_A_PACKAGE = {"conftest", "setup", "main"}
 #: বাদ যায় না, 3.11-এও third-party হিসেবে ধরা পড়ে।
 #: `imp`→`importlib`, `distutils`→`packaging`, `cgi/cgitb`→`email`, `pipes`→`subprocess`,
 #: `telnetlib`→`telnetlib3`, `aifc`/`sunau`/… (PEP 594)।
-EXAMPLES_ROOT = "core/examples/sample_buggy.py"
+EXAMPLES_ROOT = "apps/core/examples/sample_buggy.py"
 REMOVED_IN_312 = {
     "aifc", "asynchat", "asyncore", "audioop", "cgi", "cgitb", "chunk", "crypt", "distutils",
     "imghdr", "imp", "lib2to3", "mailcap", "msilib", "nis", "nntplib", "ossaudiodev", "pipes",
@@ -275,7 +279,7 @@ def scan_undeclared(root: Path, declared_import_heads: set[str], stdlib: set[str
     ব্যাকপোর্ট প্যাকেজ যোগ করতে যেত। ফিক্সচারটির কেস-মূল্য অটুট থাকে।
     """
     undeclared: dict[str, list[str]] = {}
-    src = root / "core"
+    src = root / "apps" / "core"
     if not src.is_dir():
         return undeclared
     skipped = {EXAMPLES_ROOT} if exclude is None else {str(item).replace("\\", "/") for item in exclude}

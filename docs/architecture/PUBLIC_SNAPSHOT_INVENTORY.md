@@ -1,11 +1,11 @@
 # Read-only Public snapshot inventory (#2296)
 
-`scripts/ops/public_snapshot_inventory.py` compares *committed Git trees* from
+`ops/ops/public_snapshot_inventory.py` compares *committed Git trees* from
 Core and Public at explicitly supplied revisions. It does not use uncommitted files,
 copy a snapshot, modify either repo, resolve collisions or create any PR/deployment.
 
 ```sh
-python scripts/ops/public_snapshot_inventory.py \
+python ops/ops/public_snapshot_inventory.py \
   --core-dir /path/to/supremeai --core-rev <CORE_COMMIT> \
   --public-dir /path/to/supremeai-public --public-rev <PUBLIC_COMMIT> \
   > inventory.json

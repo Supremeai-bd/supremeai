@@ -1,7 +1,7 @@
 """Tier-1 readiness contract gate — harness lock.
 
 The guard ships its own self-test; nothing ran it from the pytest suite, so
-`scripts/ci/test_parity_guard.py` counted `scripts/ci/readiness_contract.py` as untested and the parity
+`ops/ci/test_parity_guard.py` counted `ops/ci/readiness_contract.py` as untested and the parity
 gate sat permanently red. Running the harness here keeps the guard honest: if
 its fixtures or its parser rot, this fails.
 """
@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = REPO_ROOT / "scripts/ci/readiness_contract.py"
+SCRIPT = REPO_ROOT / "ops/ci/readiness_contract.py"
 
 
 def test_readiness_contract_harness_passes():

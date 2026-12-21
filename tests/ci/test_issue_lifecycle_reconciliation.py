@@ -10,7 +10,7 @@ Run modes (dual-mode doctrine):
   pytest tests/ci/test_issue_lifecycle_reconciliation.py
   python3 tests/ci/test_issue_lifecycle_reconciliation.py   (stdlib unittest)
 
-কর্তৃত্ব: claim-অবস্থা সবসময় ``scripts/ci/claim_lease.py`` থেকে — এখানে নকল নয়;
+কর্তৃত্ব: claim-অবস্থা সবসময় ``ops/ci/claim_lease.py`` থেকে — এখানে নকল নয়;
 টেস্ট প্রমাণ করে reconciler-এর stale-সিদ্ধান্ত claim_lease-এর মূল্যায়নের সাথে সংগতিপূর্ণ।
 """
 
@@ -26,7 +26,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
-SCRIPTS_CI = REPO / "scripts" / "ci"
+SCRIPTS_CI = REPO / "ops" / "ci"
 FIXTURES = HERE / "fixtures" / "issue_lifecycle"
 if str(SCRIPTS_CI) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_CI))

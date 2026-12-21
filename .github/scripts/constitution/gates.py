@@ -45,7 +45,7 @@ DEFAULT_SCOPE_POLICY = {
     # রিনেমে অনিবার্যভাবে regenerate হয়, লেখক-ঘোষণার দায়িত্বে না রেখে
     # allowlist-এ রাখাই সঠিক (লাইভ প্রমাণ PR #2839 false-BLOCK)।
     # rules.yml-এর scope_policy.allowlist-এর সাথে সিংকে রাখতে হবে।
-    "allowlist": ["docs/generated/**", "scripts/_INDEX.md"],
+    "allowlist": ["docs/generated/**", "ops/_INDEX.md"],
 }
 DEFAULT_VERIFICATION_POLICY = {
     "min_evidence_chars": 40,
@@ -713,7 +713,7 @@ def _allowed(path: str, patterns: list) -> bool:
 
 # ── mirror tree ────────────────────────────────────────────────────────────
 # বাংলা: `public-mirror/` হলো supremeai-public-এর একটি স্বয়ংক্রিয় কপি
-# (scripts/ops/public_mirror_sync.py)। ওখানকার ফাইল এই রিপোর সিদ্ধান্ত নয় —
+# (ops/ops/public_mirror_sync.py)। ওখানকার ফাইল এই রিপোর সিদ্ধান্ত নয় —
 # sync করলেই পুরো mirror ডিফল্টে মোছে/বদলায়, তাই constitution gate-গুলো
 # ওখানে প্রযোজ্য নয়। আগে এই বাদটা শুধু deleted-tests লুপে ছিল, threshold
 # লুপে ছিল না — ফলে একটা mirror scope-কাট (W9) "test standard weakened"
@@ -998,7 +998,7 @@ DISCOVERY_REF_RE = re.compile(r"discovery issue:?\s*#?(\d+)", re.IGNORECASE)
 def run_discovery_gate(pr_body: str, policy: dict) -> int:
     """Discovery Disclosure Gate (#2528 — Charter Rule #7-এর flywheel প্লাগইন)।
 
-    scripts/agents/create_issue.py (--type discovery) full-featured (severity, dedup,
+    ops/agents/create_issue.py (--type discovery) full-featured (severity, dedup,
     dry-run) ছিল কিন্তু শূন্য caller — নিয়ম ছিল, enforcement ছিল না; discovery
     গুলো PR comment-এই মরে যেত। চুক্তি: PR body-তে discovery-মার্কার থাকলে
     'Discovery issue: #N' রেফারেন্স বাধ্যতামূলক (স্ক্রিপ্ট ফাইল করে লাইনটি
@@ -1019,7 +1019,7 @@ def run_discovery_gate(pr_body: str, policy: dict) -> int:
         return 0
     msg = (
         f"{len(markers)} discovery marker(s) in PR body but no 'Discovery issue: #N' "
-        "reference. Charter Rule #7: file it via `python scripts/agents/"
+        "reference. Charter Rule #7: file it via `python ops/agents/"
         "create_issue.py --type discovery --parent-issue <N> --title ... --body ...` "
         "(the script prints the paste-ready line), then add the "
         "'Discovery issue: #N' line to the PR body."
@@ -1409,7 +1409,7 @@ def evaluate_claim(
         # root cause: scope gate-এর advisory_authors ফাঁক গলে বেরিয়ে গিয়েছিল)।
         return False, (
             f"agent author '{author}' has NO claim on linked issue(s) {nums} — "
-            "claim-before-work violated. Run scripts/ci/atomic_claim.sh and WIN "
+            "claim-before-work violated. Run ops/ci/atomic_claim.sh and WIN "
             "the claim BEFORE opening a PR (No Claim, No PR — #2644). If another "
             "agent already claimed it, pick a different issue."
         )
@@ -1422,7 +1422,7 @@ def evaluate_claim(
     action = str(policy.get("unclaimed_pr", "block"))
     return (action != "block"), (
         f"author '{author}' has no claim on linked issue(s) {nums} — No Claim, No PR "
-        "(Rule 2/20, #2644). Claim the issue first via scripts/ci/atomic_claim.sh."
+        "(Rule 2/20, #2644). Claim the issue first via ops/ci/atomic_claim.sh."
     )
 
 

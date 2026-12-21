@@ -16,7 +16,7 @@ import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-GUARD = ROOT / "scripts" / "ci" / "boundary_sanitization_guard.py"
+GUARD = ROOT / "ops" / "ci" / "boundary_sanitization_guard.py"
 
 
 def _load():
@@ -38,7 +38,7 @@ def test_exact_path_exceptions_return_none():
 
 def test_edge_gateway_package_json_exception():
     # Hardcoded special-case in surface_violation (#1145 dependency metadata).
-    assert surface_violation("infrastructure/edge-gateway/package.json") is None
+    assert surface_violation("infra/edge-gateway/package.json") is None
 
 
 def test_unapproved_root_file_is_rejected():
@@ -54,8 +54,8 @@ def test_unapproved_top_level_dir_is_rejected():
 
 
 def test_disallowed_subtree_under_approved_top_is_rejected():
-    # "scripts/" is approved but only specific subtrees are; an unknown subtree is not.
-    msg = surface_violation("scripts/zzz_unknown_subtree/file.py")
+    # "ops/" is approved but only specific subtrees are; an unknown subtree is not.
+    msg = surface_violation("ops/zzz_unknown_subtree/file.py")
     assert msg is not None
     assert "not an approved subtree" in msg
 

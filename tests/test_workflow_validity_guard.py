@@ -12,7 +12,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ci"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ops" / "ci"))
 
 from workflow_validity_guard import MAX_DISPATCH_INPUTS, validate, validate_composite  # noqa: E402
 
@@ -161,10 +161,10 @@ def test_all_repository_composite_actions_are_valid():
 
 
 class TestRepoScriptResolves:
-    """Rule 11 (#2152 regression): sub-path-only checkout ⇒ `scripts/...` needs a working-directory."""
+    """Rule 11 (#2152 regression): sub-path-only checkout ⇒ `ops/...` needs a working-directory."""
 
     @staticmethod
-    def _job(step_extra: str = "", run: str = "python3 scripts/ci/apply_label.py remove") -> str:
+    def _job(step_extra: str = "", run: str = "python3 ops/ci/apply_label.py remove") -> str:
         return (
             "on: push\njobs:\n  merge:\n    runs-on: x\n    steps:\n"
             "      - uses: actions/checkout@v5\n        with:\n          path: _verifier-base\n"
@@ -173,16 +173,16 @@ class TestRepoScriptResolves:
 
     def test_missing_working_directory_is_rejected(self):
         problems = validate("<w>", self._job())
-        assert len(problems) == 1 and "scripts/ci/apply_label.py" in problems[0]
+        assert len(problems) == 1 and "ops/ci/apply_label.py" in problems[0]
 
     def test_working_directory_or_cd_is_accepted(self):
         assert validate("<w>", self._job("        working-directory: _verifier-base\n")) == []
-        assert validate("<w>", self._job(run="cd _verifier-base && python3 scripts/ci/x.py")) == []
+        assert validate("<w>", self._job(run="cd _verifier-base && python3 ops/ci/x.py")) == []
 
     def test_root_checkout_and_non_script_runs_are_accepted(self):
-        root = "on: push\njobs:\n  a:\n    runs-on: x\n    steps:\n      - uses: actions/checkout@v5\n      - run: python3 scripts/ci/x.py\n"
+        root = "on: push\njobs:\n  a:\n    runs-on: x\n    steps:\n      - uses: actions/checkout@v5\n      - run: python3 ops/ci/x.py\n"
         assert validate("<w>", root) == []
-        assert validate("<w>", self._job(run="echo scripts/ci/x.py")) == []
+        assert validate("<w>", self._job(run="echo ops/ci/x.py")) == []
 
 
 class TestDuplicateKeys:

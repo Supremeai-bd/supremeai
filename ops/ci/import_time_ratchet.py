@@ -3,8 +3,8 @@
 
 বাংলা: কোনো এজেন্ট টপ-লেভেলে ভারী লাইব্রেরি ইম্পোর্ট করলে Render free-tier
 cold-start সময় নীরবে বেড়ে যায় — কোনো টেস্ট ফেল হয় না, শুধু প্রোডাকশন ধীর হয়।
-এই গেট নির্দিষ্ট টার্গেট মডিউল (`gateway.main`, `core.main`,
-`gateway.service.app`) প্রতি ট্রায়ালে **পরিষ্কার ইন্টারপ্রিটারে** ইম্পোর্ট করে
+এই গেট নির্দিষ্ট টার্গেট মডিউল (`apps.gateway.main`, `apps.core.main`,
+`apps.gateway.service.app`) প্রতি ট্রায়ালে **পরিষ্কার ইন্টারপ্রিটারে** ইম্পোর্ট করে
 CPU-time (process_time — শেয়ার্ড রানারের load থেকে মুক্ত) মাপে, median নেয়
 (default ৩ ট্রায়াল) এবং `config/ci/import-time-baseline.json`-এর ceiling-এর
 সাথে মিলিয়ে দেখে।
@@ -18,10 +18,10 @@ CPU-time (process_time — শেয়ার্ড রানারের load �
 - `--self-test`: hermetic যুক্তি-পরীক্ষা (কোনো টার্গেট ইম্পোর্ট নয়)।
 
 ব্যবহার:
-    python scripts/ci/import_time_ratchet.py                # gate (default targets)
-    python scripts/ci/import_time_ratchet.py --self-test    # hermetic
-    python scripts/ci/import_time_ratchet.py --update-baseline
-    python scripts/ci/import_time_ratchet.py --json
+    python ops/ci/import_time_ratchet.py                # gate (default targets)
+    python ops/ci/import_time_ratchet.py --self-test    # hermetic
+    python ops/ci/import_time_ratchet.py --update-baseline
+    python ops/ci/import_time_ratchet.py --json
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ DEFAULT_BASELINE = _REPO_ROOT / "config" / "ci" / "import-time-baseline.json"
 # বাংলা: ceiling = median × এই margin — `--update-baseline` বেসলাইন লেখার একমাত্র সূত্র।
 UPDATE_MARGIN = 2.5
 # বাংলা: bootstrap টার্গেট — বেসলাইন অনুপস্থিত থাকলে `--update-baseline` এই তালিকা থেকে শুরু করে।
-DEFAULT_TARGETS = ["core.main", "gateway.main", "gateway.service.app"]
+DEFAULT_TARGETS = ["apps.core.main", "apps.gateway.main", "apps.gateway.service.app"]
 # বাংলা: প্রতি ট্রায়ালের হার্ড টাইমআউট (সেকেন্ড) — hang = fail-closed।
 TRIAL_TIMEOUT_S = 120
 
@@ -59,6 +59,20 @@ def median_of(values: list[int]) -> float:
     return float(statistics.median(values))
 
 
+def _measure_env() -> dict[str, str]:
+    """বাংলা (#2567): subprocess `import core.main` করে — পুরনো root core/ নেই,
+    pytest.ini-এর `pythonpath = . apps apps/core`-এর অনুরূপ path ইনজেক্ট ছাড়া
+    CI-তে (PYTHONPATH শূন্য) প্রতিটি টার্গেট ModuleNotFoundError-এ fail-closed হয়।"""
+    import os
+
+    roots = [str(_REPO_ROOT), str(_REPO_ROOT / "apps"), str(_REPO_ROOT / "apps" / "core")]
+    existing = os.environ.get("PYTHONPATH", "")
+    paths = roots + ([existing] if existing else [])
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(paths)
+    return env
+
+
 def measure_target_ms(target: str, trials: int, python: str | None = None) -> list[int]:
     """প্রতি ট্রায়ালে স্বতন্ত্র subprocess-এ টার্গেট ইম্পোর্টের CPU-ms ফেরত দেয়।
 
@@ -75,6 +89,7 @@ def measure_target_ms(target: str, trials: int, python: str | None = None) -> li
             timeout=TRIAL_TIMEOUT_S,
             check=False,
             cwd=str(_REPO_ROOT),
+            env=_measure_env(),
         )
         if proc.returncode != 0:
             raise RuntimeError(

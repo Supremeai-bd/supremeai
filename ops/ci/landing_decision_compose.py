@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""scripts/ci/landing_decision_compose.py — compose the landing decision.
+"""ops/ci/landing_decision_compose.py — compose the landing decision.
 
-`scripts/ci/tiny_brain_pr_guard.py` is the **authority** for whether a PR may
+`ops/ci/tiny_brain_pr_guard.py` is the **authority** for whether a PR may
 land: it is executed from the trusted base commit, it owns the CI-evidence and
 protected-path policy, and it emits `decision` / `reason` on `GITHUB_OUTPUT`.
 
-`scripts/ci/ai_pr_evaluator.py` is a **second opinion**: it scores Value (does
+`ops/ci/ai_pr_evaluator.py` is a **second opinion**: it scores Value (does
 the PR solve a real problem?) and Safety (gates green, no conflict, synced,
 claim chain) and returns AUTO_MERGE / PENDING / HOLD_AND_FIX / CLOSE.
 

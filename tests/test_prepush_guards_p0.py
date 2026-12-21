@@ -9,8 +9,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo-root import path, one-liner
 
-from scripts.ci import security_pattern_prepass as prepass
-from scripts.ci import test_date_guard as date_guard
+from ops.ci import security_pattern_prepass as prepass
+from ops.ci import test_date_guard as date_guard
 
 
 def _write(tmp_path: Path, name: str, text: str) -> Path:
@@ -60,15 +60,19 @@ def test_hook_has_new_sections_and_freshness_is_warning_only() -> None:
     assert "pr_branch_freshness.py" in hook
     assert "SUPREMEAI_AUTOREBASE" not in hook
     assert "git rebase" not in hook
-    shared_hook = Path("scripts/pre_push_shared.sh").read_text(encoding="utf-8")
+    shared_hook = Path("ops/pre_push_shared.sh").read_text(encoding="utf-8")
     assert "pr_branch_freshness.py" in shared_hook
     assert "git rev-list --count HEAD..origin/main" not in shared_hook
     assert "git rebase" not in shared_hook
 
 
 def test_pipeline_has_edge_gateway_gate() -> None:
-    """বাংলা মন্তব্য: Tier-1-এ edge-gateway গেট জব — typecheck + vitest।"""
-    pipeline = Path(".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8")
-    assert "edge-gateway-gate:" in pipeline
+    """বাংলা মন্তব্য: PR-পাইপলাইনে edge-gateway গেট জব — typecheck + vitest।
+
+    বাংলা (#2436): edge-gateway লেন unified-pipeline থেকে ci-pr.yml-এ সরেছে
+    (``edge-gateway:`` job) — গার্ড এখন সেটিকেই পড়ে।
+    """
+    pipeline = Path(".github/workflows/ci-pr.yml").read_text(encoding="utf-8")
+    assert "edge-gateway:" in pipeline
     assert "npm run typecheck" in pipeline
     assert "npm test" in pipeline

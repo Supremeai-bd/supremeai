@@ -33,10 +33,10 @@ Execution (RULE 6 — single landing path):
     tests/test_merge_gate.py-এর meta-test এটা source-level-এ enforce করে।
 
 Usage:
-    python scripts/ci/merge_gate.py --pr 123 --plan
-    python scripts/ci/merge_gate.py --pr 123 --execute
-    python scripts/ci/merge_gate.py --scan --plan
-    python scripts/ci/merge_gate.py --scan --execute --limit 1
+    python ops/ci/merge_gate.py --pr 123 --plan
+    python ops/ci/merge_gate.py --pr 123 --execute
+    python ops/ci/merge_gate.py --scan --plan
+    python ops/ci/merge_gate.py --scan --execute --limit 1
 """
 from __future__ import annotations
 
@@ -233,9 +233,9 @@ def required_checks_verdict(
 
 def evaluator_verdict(gw: Gateway, pr_number: int) -> tuple[str, list[str]]:
     """Fresh read-only রায় (কোনো --apply নেই — লেখা Merge Gate-এর কাজ নয়)।"""
-    script = Path("scripts/ci/ai_pr_evaluator.py")
+    script = Path("ops/ci/ai_pr_evaluator.py")
     if not script.exists():
-        return "", ["evidence-missing: scripts/ci/ai_pr_evaluator.py not on main checkout"]
+        return "", ["evidence-missing: ops/ci/ai_pr_evaluator.py not on main checkout"]
     try:
         raw = gw.run([sys.executable, str(script), "--pr", str(pr_number), "--json"])
         return str(json.loads(raw).get("verdict", "")), []

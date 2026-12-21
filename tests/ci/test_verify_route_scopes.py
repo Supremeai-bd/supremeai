@@ -1,4 +1,4 @@
-"""Tests for scripts.ci.verify_route_scopes (#2473 route scope verification).
+"""Tests for ops.ci.verify_route_scopes (#2473 route scope verification).
 
 বাংলা: route-scope গার্ডটি fail-closed — সংবেদনশীল prefix-কে public ঘোষণা করা,
 ভুল scope, ডুপ্লিকেট prefix, বা ভাঙা manifest সবই ধরা পড়ে।
@@ -15,7 +15,7 @@ import pytest
 # Load via importlib so the test is independent of whether `scripts` is a regular
 # package or a namespace package in the test environment.
 _MODULE_PATH = (
-    Path(__file__).resolve().parents[2] / "scripts" / "ci" / "verify_route_scopes.py"
+    Path(__file__).resolve().parents[2] / "ops" / "ci" / "verify_route_scopes.py"
 )
 _spec = importlib.util.spec_from_file_location("verify_route_scopes_iso", _MODULE_PATH)
 vs = importlib.util.module_from_spec(_spec)

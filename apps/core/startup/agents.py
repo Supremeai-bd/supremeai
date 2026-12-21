@@ -179,7 +179,7 @@ async def start_background_services(app):
 
     # Agent 4: Bug Prophet Anomaly Detector
     # FIX (incident #11, ERROR_COMPENDIUM register): the module used to live at
-    # repo-root `scripts/devops/` which is NOT importable from the backend
+    # repo-root `ops/devops/` which is NOT importable from the backend
     # process (backend/ is the runtime root), so the import always failed and
     # the whole agent stayed commented out. It now lives in
     # `backend/scripts/devops/bug_prophet.py`. Enabled behind ENABLE_BUG_PROPHET
@@ -334,8 +334,8 @@ async def start_background_services(app):
 
             async def _quota_enforcer_loop() -> None:
                 script_path = (
-                    Path(__file__).resolve().parents[2]
-                    / "scripts"
+                    Path(__file__).resolve().parents[3]
+                    / "ops"
                     / "billing"
                     / "quota_enforcer.py"
                 )

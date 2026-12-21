@@ -31,7 +31,7 @@ Two-mode sequencing honesty (mirrors tests/test_zizmor_profile_guard.py):
 
 Protected-path compliance: this script READS `.github/workflows/*.yml` and
 edits nothing (admin lane owns the yml, #1643/#1776 doctrine). It lives in
-`scripts/ci/` and never writes state.
+`ops/ci/` and never writes state.
 
 Exit codes (fail-closed family, mirrors #1814 drift-detector convention):
   0  every `runs-on` job pinned, or only KNOWN_BASELINE_GAPS unpinned in
@@ -42,12 +42,12 @@ Exit codes (fail-closed family, mirrors #1814 drift-detector convention):
      unreadable budget surface is never reported as green (#1760 honest-skip)
 
 Usage:
-  python3 scripts/ci/pipeline_timeout_guard.py                    # baseline mode, pipeline.yml
-  python3 scripts/ci/pipeline_timeout_guard.py --all              # every .github/workflows/*.yml
-  python3 scripts/ci/pipeline_timeout_guard.py --workflow PATH    # one explicit file
-  python3 scripts/ci/pipeline_timeout_guard.py --strict           # zero-state enforcement
-  python3 scripts/ci/pipeline_timeout_guard.py --json             # machine-readable report
-  python3 scripts/ci/pipeline_timeout_guard.py --self-test        # hermetic, offline
+  python3 ops/ci/pipeline_timeout_guard.py                    # baseline mode, pipeline.yml
+  python3 ops/ci/pipeline_timeout_guard.py --all              # every .github/workflows/*.yml
+  python3 ops/ci/pipeline_timeout_guard.py --workflow PATH    # one explicit file
+  python3 ops/ci/pipeline_timeout_guard.py --strict           # zero-state enforcement
+  python3 ops/ci/pipeline_timeout_guard.py --json             # machine-readable report
+  python3 ops/ci/pipeline_timeout_guard.py --self-test        # hermetic, offline
 
 Refs: #3386 (R82 scout receipt, Job 486804) · #2125 (push-branch corruption
 RCA family that motivated budget hygiene) · #1814 (exit-code family) · #1760

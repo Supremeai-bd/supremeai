@@ -1,7 +1,7 @@
 # Canonical production schema contract.
 #
 # This file is the single source of truth for "what must exist in the real
-# production database". It is checked by scripts/ci/check_database_schema.py
+# production database". It is checked by ops/ci/check_database_schema.py
 # against the live database (read-only) on every push to main and nightly.
 #
 # Levels:

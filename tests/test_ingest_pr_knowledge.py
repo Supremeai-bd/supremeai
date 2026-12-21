@@ -165,7 +165,9 @@ index abc123..def456 100644
             embed.assert_not_called()
 
     def test_workflow_only_validates_and_does_not_hide_failure(self):
-        workflow = workflow_text("mirror-sync.yml", "_ci-")
+        # বাংলা (#12): পুরনো mirror-sync.yml umbrella ৫ddffd30-তে deleted —
+        # ingest-এর একমাত্র call-site এখন _ci-mirror-sync.yml-এ (২৩৪ নং লাইন)।
+        workflow = workflow_text("_ci-mirror-sync.yml", "_ci-")
         command = 'python3 scripts/ci/ingest_pr_knowledge.py --pr-num "$PR_NUM" --dry-run'
         lines = [line.strip() for line in workflow.splitlines() if 'python3 scripts/ci/ingest_pr_knowledge.py --pr-num' in line]
         self.assertEqual(lines, [command])

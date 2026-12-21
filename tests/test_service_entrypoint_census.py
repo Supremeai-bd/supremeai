@@ -24,8 +24,8 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = REPO_ROOT / "scripts" / "ci" / "service_entrypoint_census.py"
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+SCRIPT = REPO_ROOT / "ops" / "ci" / "service_entrypoint_census.py"
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
 import service_entrypoint_census as census  # noqa: E402
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-scripts/ci/core_gateway_parity_guard.py — Parity & Split-Brain Prevention Guard (#761).
+ops/ci/core_gateway_parity_guard.py — Parity & Split-Brain Prevention Guard (#761).
 
 Mission (বাংলা):
   core/ এবং gateway/ ডোমেনের মধ্যকার কমন সার্ভিস ও মিডলওয়্যার যেন সর্বদা
@@ -33,9 +33,9 @@ if hasattr(sys.stderr, "reconfigure"):
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
 COMMON_DOMAINS = [
-    ("core/services", "gateway/services"),
-    ("core/middleware", "gateway/middleware"),
-    ("core/ws", "gateway/ws"),
+    ("apps/core/services", "apps/gateway/services"),
+    ("apps/core/middleware", "apps/gateway/middleware"),
+    ("apps/core/ws", "gateway/ws"),
 ]
 
 

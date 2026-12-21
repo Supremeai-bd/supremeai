@@ -6,7 +6,7 @@ import json
 import pytest
 import yaml
 
-from scripts.ci import hoppscotch_parity_guard as guard
+from ops.ci import hoppscotch_parity_guard as guard
 
 
 @pytest.fixture

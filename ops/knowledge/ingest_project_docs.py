@@ -39,7 +39,7 @@ TOWER_URL = os.environ.get("SUPREMEAI_MCP_URL", _TOWER_DEFAULT)
 # MCP-Protocol-Version on every request: streamable HTTP (spec rev >= 2025-06-18)
 # requires the negotiated version post-initialize; a missing header makes the server
 # assume 2025-03-26, voiding the 2025-11-25 floor (#2568, radar R70). Mirrors
-# PROTOCOL_VERSION_STREAMABLE in scripts/agents/mcp_tower_client.py.
+# PROTOCOL_VERSION_STREAMABLE in ops/agents/mcp_tower_client.py.
 HEADERS = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
            "MCP-Protocol-Version": "2025-11-25"}
 
@@ -52,7 +52,7 @@ TARGETS = [
 ]
 # বাংলা (#2080 Phase 3): `API-swagger.yaml` মুছে ফেলা হয়েছে — committed সত্য এখন
 # `core/openapi.json` + `gateway/openapi.json` (কোড থেকে উৎপন্ন, parity গার্ডে পাহারায়)।
-ROOT_DOCS = ["README.md", "ERROR_COMPENDIUM.md", "COVERAGE_90_PLAN.md", "core/openapi.json"]
+ROOT_DOCS = ["README.md", "ERROR_COMPENDIUM.md", "COVERAGE_90_PLAN.md", "apps/core/openapi.json"]
 
 # Narrow exception families raised by the JSON-RPC envelope parsing below.
 ENVELOPE_ERRORS = (AttributeError, IndexError, KeyError, TypeError, ValueError, json.JSONDecodeError)

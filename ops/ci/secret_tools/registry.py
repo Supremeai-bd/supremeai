@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """সিক্রেট রেজিস্ট্রি-বিল্ডার ইঞ্জিন (#1092 — build_secret_registry.py থেকে এসেছে)।
 
-audit + vault-reconcile ডেটা থেকে scripts/ci/env_registry.json ম্যানিফেস্ট বানায়।
+audit + vault-reconcile ডেটা থেকে ops/ci/env_registry.json ম্যানিফেস্ট বানায়।
 alias-mapping এখন _common.build_alias_map থেকে (dup বন্ধ)। পুরনো পাথ
-(scripts/ci/build_secret_registry.py) CLI-সামঞ্জস্য shim — roster/test অক্ষত।
+(ops/ci/build_secret_registry.py) CLI-সামঞ্জস্য shim — roster/test অক্ষত।
 
 বাংলা (#2197 follow-up): audit ইনপুট (scratchpad/) রিপোতে নেই, তাই আগে `--check` সবসময় skip করত আর
 ফাইল মুছলে registry-তে মৃত path জমত (৪৭টি)। এখন audit না থাকলেও `--check` যাচাই করে প্রতিটি `files`
@@ -32,7 +32,7 @@ from ops.ci.secret_tools._common import (  # noqa: E402
 
 AUDIT = "scratchpad/audit_keys_output.txt"
 RECONCILE = "scratchpad/vault_reconcile.json"
-OUT = "scripts/ci/env_registry.json"
+OUT = "ops/ci/env_registry.json"
 
 __all__ = ["AUDIT", "RECONCILE", "CANON", "OUT", "parse_audit", "load_canonical_aliases",
            "is_fake", "build_registry", "stale_paths", "prune_missing", "write_registry", "main"]
@@ -110,7 +110,7 @@ def main():
             stale = stale_paths(json.loads(Path(OUT).read_text(encoding="utf-8")))
             if stale:
                 print(f"STALE: {len(stale)} registry path(s) no longer exist — run "
-                      "`python scripts/ci/build_secret_registry.py --prune-missing`")
+                      "`python ops/ci/build_secret_registry.py --prune-missing`")
                 print("\n".join("  " + line for line in stale[:20]))
                 return 1
             print("OK: every registry path exists (audit file absent; full rebuild skipped)")

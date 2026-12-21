@@ -2,12 +2,12 @@
 
 বাংলা: এই গার্ড ঠিক সেই শ্রেণির পুনরাবৃত্তি ঠেকায় যা #3538-এ প্রথম দেখা গিয়েছিল
 (run 41089438563): tests/test_webbotauth_probe.py-র ফিক্সচার importlib দিয়ে
-scripts/webbotauth/probe.py লোড করে, probe.py মডিউল-লেভেলে cryptography
+ops/webbotauth/probe.py লোড করে, probe.py মডিউল-লেভেলে cryptography
 ইমপোর্ট করে, অথচ স্যাটেলাইট CI-র ইনস্টল-সারফেস (ci.yml-এর pip লাইন +
 requirements.txt) সেটি বহন করত না → ModuleNotFoundError → ৯টি টেস্ট ERROR →
 main লাল। স্ট্যাটিকভাবে শুধু tests/ স্ক্যান করলে ধরা যেত না — cryptography
 ইমপোর্টটি dynamically-লোডেড probe.py-র ভেতরে লুকানো ছিল। তাই স্ক্যান-সারফেস
-হলো tests/*.py + scripts/**/*.py (টেস্ট-প্লেন যা যা import/load করে তার
+হলো tests/*.py + ops/**/*.py (টেস্ট-প্লেন যা যা import/load করে তার
 কভারেজ), allowed সেট = CI ইনস্টল-সারফেস ∪ stdlib ∪ first-party মডিউল।
 
 Boundary (ইচ্ছাকৃত): root-লেভেল রানটাইম মডিউল (browser_agent, web_scraper,
@@ -109,7 +109,7 @@ def _top_level_third_party_imports(path: pathlib.Path) -> list[str]:
 def test_ci_surface_covers_test_plane_imports() -> None:
     """Every import the test plane makes must exist in CI's install surface.
 
-    বাংলা: টেস্ট-প্লেন (tests/ + scripts/, dynamically-লোড হোক বা সরাসরি) যে
+    বাংলা: টেস্ট-প্লেন (tests/ + ops/, dynamically-লোড হোক বা সরাসরি) যে
     থার্ড-পার্টি মডিউল টপ-লেভেলে ইমপোর্ট করে, সেটি যেন CI আসলেই ইনস্টল করে —
     নইলে pytest-এর ভেতরে সাইলেন্ট ModuleNotFoundError-র বদলে এই গার্ডই
     merge-এর আগে স্পষ্ট বার্তা দিয়ে থামাবে।

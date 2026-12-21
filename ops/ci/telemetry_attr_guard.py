@@ -36,7 +36,7 @@ SCAN_ROOTS = ("core", "gateway")
 # সেখানে কেবল পলিসি-পরবর্তী ডেটা যায় (canary টেস্ট + export sanitizer প্রমাণ)।
 # census অন্য সব production call-site ধরে — ঘোষণা ছাড়া কোনো key পাস করবে না।
 EXEMPT_FILES = {
-    "core/observability/telemetry.py",
+    "apps/core/observability/telemetry.py",
 }
 
 # বাংলা: census-এ যে এন্ট্রি-পয়েন্টগুলোর attributes keyword পড়া হয় (trace helpers)。
@@ -291,7 +291,7 @@ def wiring_check(
     """বাংলা: ঘোষণা vs attr_policy-র আসল আচরণ — মিল না হলে সমস্যার তালিকা।"""
     problems: list[str] = []
     try:
-        from core.observability.attr_policy import apply_policy  # noqa: E402
+        from apps.core.observability.attr_policy import apply_policy  # noqa: E402
     except Exception as exc:  # pragma: no cover
         return [f"attr_policy import ব্যর্থ: {exc}"]
 
@@ -329,7 +329,7 @@ def wiring_check(
 
 def _genai_map_names() -> set[str]:
     """বাংলা: genai_attrs.MAP-এর canonical মান (--check মোডে আসল মডিউল থেকে)।"""
-    from core.observability.genai_attrs import GENAI_ATTR_MAP
+    from apps.core.observability.genai_attrs import GENAI_ATTR_MAP
 
     return set(GENAI_ATTR_MAP.values())
 

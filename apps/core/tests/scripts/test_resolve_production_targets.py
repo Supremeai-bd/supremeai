@@ -1,4 +1,4 @@
-"""Contract tests for scripts/ci/resolve_production_targets.py (issue #1132).
+"""Contract tests for ops/ci/resolve_production_targets.py (issue #1132).
 
 One canonical production target-resolution contract: both smoke workflows
 (qa-live-smoke.yml, 09-post-deploy-smoke.yml) and release certification must
@@ -19,8 +19,8 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-SCRIPT_PATH = REPO_ROOT / "scripts" / "ci" / "resolve_production_targets.py"
+REPO_ROOT = Path(__file__).resolve().parents[4]
+SCRIPT_PATH = REPO_ROOT / "ops" / "ci" / "resolve_production_targets.py"
 
 _spec = importlib.util.spec_from_file_location("resolve_production_targets", SCRIPT_PATH)
 resolver = importlib.util.module_from_spec(_spec)

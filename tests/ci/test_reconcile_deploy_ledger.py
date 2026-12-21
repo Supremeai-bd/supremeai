@@ -9,9 +9,9 @@
 
 from __future__ import annotations
 
-from scripts.ci import reconcile_deploy_ledger as ledger
-from scripts.ci.plan_render_deploys import TOPOLOGY_FILES
-from scripts.ci.render_trigger_deploy import deploy_commit, deploy_record
+from ops.ci import reconcile_deploy_ledger as ledger
+from ops.ci.plan_render_deploys import TOPOLOGY_FILES
+from ops.ci.render_trigger_deploy import deploy_commit, deploy_record
 
 
 SPEC = {

@@ -104,10 +104,10 @@ def test_policy_scope_keeps_the_what_axis():
 
 @pytest.mark.tier1
 @pytest.mark.parametrize("rel,name", [
-    ("core/models/meta_ai.py", "MetricName"),
-    ("core/models/execution_policy.py", "PolicyApplicability"),
-    ("core/adaptive_engine/approval_workflow.py", "ApprovalProposalState"),
-    ("core/evolution/change_proposal.py", "ChangeProposalState"),
+    ("apps/core/models/meta_ai.py", "MetricName"),
+    ("apps/core/models/execution_policy.py", "PolicyApplicability"),
+    ("apps/core/adaptive_engine/approval_workflow.py", "ApprovalProposalState"),
+    ("apps/core/evolution/change_proposal.py", "ChangeProposalState"),
 ])
 def test_renamed_concepts_declare_their_new_name(rel, name):
     assert _declares(rel, name), f"{name} missing from {rel}"
@@ -115,18 +115,18 @@ def test_renamed_concepts_declare_their_new_name(rel, name):
 
 @pytest.mark.tier1
 def test_metric_name_kept_its_metric_names():
-    assert "response_time_ms" in _src("core/models/meta_ai.py")
+    assert "response_time_ms" in _src("apps/core/models/meta_ai.py")
 
 
 @pytest.mark.tier1
 def test_approval_proposal_state_kept_its_uppercase_values():
-    src = _src("core/adaptive_engine/approval_workflow.py")
+    src = _src("apps/core/adaptive_engine/approval_workflow.py")
     assert 'PENDING = "PENDING"' in src and 'DEFERRED = "DEFERRED"' in src
 
 
 @pytest.mark.tier1
 def test_change_proposal_state_kept_its_lifecycle():
-    src = _src("core/evolution/change_proposal.py")
+    src = _src("apps/core/evolution/change_proposal.py")
     for state in ("drafted", "validated", "canary_active", "promoted"):
         assert state in src, state
 
@@ -135,8 +135,8 @@ def test_change_proposal_state_kept_its_lifecycle():
 def test_the_two_task_type_domains_import_rather_than_redeclare():
     """QueuedTaskType and CiTaskType already live in canonical_status; the
     modules that used to own a `TaskType` now import them. (CiTaskType's
-    former owner, scripts/ci/task_dashboard.py, was deleted as dead code.)"""
-    for rel, name in [("core/models/pending_tasks.py", "QueuedTaskType")]:
+    former owner, ops/ci/task_dashboard.py, was deleted as dead code.)"""
+    for rel, name in [("apps/core/models/pending_tasks.py", "QueuedTaskType")]:
         assert not _declares(rel, name), f"{rel} redeclares {name}"
         assert f"from core.contracts.canonical_status import {name}" in _src(rel)
         assert not _declares(rel, "TaskType")
@@ -201,9 +201,9 @@ def test_scanner_security_members_survive_canonicalization():
 
 @pytest.mark.tier1
 @pytest.mark.parametrize("rel", [
-    "core/self_evolution/performance_oracle.py",
-    "core/api/routes/evolution.py",
-    "core/api/routes/agent_breeding.py",
+    "apps/core/self_evolution/performance_oracle.py",
+    "apps/core/api/routes/evolution.py",
+    "apps/core/api/routes/agent_breeding.py",
 ])
 def test_meta_ai_metric_name_consumers_resolve(rel):
     # বাংলা মন্তব্য: enum rename হলে lazy route import-ও বাদ দেওয়া যাবে না।

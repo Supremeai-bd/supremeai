@@ -18,7 +18,7 @@ from enum import StrEnum
 # করা হলো যাতে `from core.configuration.config_classification import CONFIG_SPECS` (এবং
 # ConfigSpec/ConfigClass/ConfigSource) আগের মতোই কাজ করে — কোনো call-site
 # বদলাতে হয়নি। নির্ভরতা একমুখী: এই মডিউল → data মডিউল, উল্টোটা নয়।
-from core.configuration.config_specs_data import (  # noqa: E402
+from apps.core.configuration.config_specs_data import (  # noqa: E402
     CONFIG_SPECS,
     ConfigClass,
     ConfigSource,

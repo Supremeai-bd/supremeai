@@ -41,17 +41,17 @@ Usage
     # mint entries for the web engines that share the relay credential.
     # --from-relay is not optional for a web slot: it reads the relay's /health
     # and records the relay's own timestamp as the evidence.
-    python3 scripts/ops/free_route_policy_tool.py \
+    python3 ops/ops/free_route_policy_tool.py \
         --provider claude_web --provider chatgpt_web \
         --base-url https://<relay> --from-relay \
         --credential-env STEALTH_WEBHOOK_URL \
         --models duck-claude,duck-gpt --ttl-hours 24
 
     # what is approved right now, per web engine?
-    python3 scripts/ops/free_route_policy_tool.py --check --provider claude_web
+    python3 ops/ops/free_route_policy_tool.py --check --provider claude_web
 
     # merge into an existing policy instead of replacing it
-    python3 scripts/ops/free_route_policy_tool.py ... --merge
+    python3 ops/ops/free_route_policy_tool.py ... --merge
 
 Evidence is good for 6 hours (`EVIDENCE_MAX_AGE_S`), which is the point: an
 approval may outlive the cookie it approved by at most that long, and after that
@@ -305,7 +305,7 @@ def build_entry(
 def validate_with_gateway(entries: list[dict]) -> str | None:
     """Re-use the gateway's own parser, when it is importable, as the last word."""
     try:
-        from gateway.service.free_route_policy import _policy  # noqa: PLC0415
+        from apps.gateway.service.free_route_policy import _policy  # noqa: PLC0415
     except Exception:  # noqa: BLE001 - optional dependency; pre-checks already ran
         return None
     parsed = _policy(json.dumps(entries))
@@ -337,7 +337,7 @@ def merge_policies(existing_raw: str, new_entries: list[dict]) -> list[dict]:
 def check_approvals(policy_raw: str, providers: list[str]) -> list[str]:
     """Human-readable status per provider; empty list means everything approved."""
     try:
-        from gateway.service.free_route_policy import _policy  # noqa: PLC0415
+        from apps.gateway.service.free_route_policy import _policy  # noqa: PLC0415
 
         parsed = _policy(policy_raw)
         status = {

@@ -18,11 +18,11 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "agents"))
-# tower_db_bridge lives in scripts/operations (it was under scripts/ops/
+sys.path.insert(0, str(REPO_ROOT / "ops" / "agents"))
+# tower_db_bridge lives in ops/operations (it was under ops/ops/
 # before that tree was flattened); pointing at the old path left the import
 # below failing regardless of what the test was asserting.
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "operations"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "operations"))
 
 import mcp_tower_client
 

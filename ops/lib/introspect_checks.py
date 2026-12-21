@@ -156,6 +156,14 @@ def _docstring_lines(source: str) -> Set[int]:
     return lines
 
 
+_RELOCATED_PREFIXES = (
+    ("scripts", ("ops",)),
+    ("core", ("apps", "core")),
+    ("gateway", ("apps", "gateway")),
+    ("browser", ("apps", "browser")),
+)
+
+
 def _module_exists(root: Path, dotted: str) -> bool:
     """Resolve a dotted import against the tree, namespace-package aware.
 
@@ -163,15 +171,21 @@ def _module_exists(root: Path, dotted: str) -> bool:
     imports fine when ``scripts/ci/x.py`` exists.  Checking only for
     __init__.py mislabels healthy tests as orphans.
     """
-    parts = dotted.split(".")
-    for i in range(len(parts), 0, -1):
-        candidate = root.joinpath(*parts[:i])
-        if (candidate.with_suffix(".py")).is_file():
-            return True
-        if (candidate / "__init__.py").is_file():
-            return True
-        if candidate.is_dir() and i == len(parts):
-            return True  # bare namespace package import (e.g. `import scripts.ci`)
+    raw_parts = dotted.split(".")
+    part_variants = [raw_parts]
+    for old_head, new_heads in _RELOCATED_PREFIXES:
+        if raw_parts[0] == old_head:
+            part_variants.append([*new_heads, *raw_parts[1:]])
+            break
+    for parts in part_variants:
+        for i in range(len(parts), 0, -1):
+            candidate = root.joinpath(*parts[:i])
+            if (candidate.with_suffix(".py")).is_file():
+                return True
+            if (candidate / "__init__.py").is_file():
+                return True
+            if candidate.is_dir() and i == len(parts):
+                return True  # bare namespace package import (e.g. `import ops.ci`)
     return False
 
 

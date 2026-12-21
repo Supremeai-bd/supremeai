@@ -21,6 +21,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 def find_migrations_dir() -> Path | None:
     candidates = [
+        REPO_ROOT / "apps" / "core" / "database" / "migrations",
         REPO_ROOT / "core" / "database" / "migrations",
         REPO_ROOT / "database" / "migrations",
         Path("database/migrations").resolve(),

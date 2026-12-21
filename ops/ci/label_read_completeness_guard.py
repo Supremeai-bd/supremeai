@@ -21,8 +21,8 @@ owner review ছাড়াই landing-eligible হয়ে যায়। �
   * লেখা/পরিচয়ের জায়গায় retired নাম **নিষিদ্ধ** (নতুন করে বসানো যাবে না)।
 
 Usage:
-    python3 scripts/ci/label_read_completeness_guard.py --check
-    python3 scripts/ci/label_read_completeness_guard.py --self-test
+    python3 ops/ci/label_read_completeness_guard.py --check
+    python3 ops/ci/label_read_completeness_guard.py --self-test
 """
 
 from __future__ import annotations

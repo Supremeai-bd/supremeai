@@ -60,7 +60,7 @@ def _api_actor(actor):
 
 class TestFreshness(unittest.TestCase):
     def test_synced_pr_passes(self):
-        git = FakeGit(base="M1", main="M1", status_files=[("M", "scripts/a.py")])
+        git = FakeGit(base="M1", main="M1", status_files=[("M", "ops/a.py")])
         result = fg.evaluate(git=git, pol=STRICT, pr_number=5, api=_api_actor("agent-x"))
         self.assertEqual(result["verdict"], "PASS")
         self.assertTrue(result["synced"])

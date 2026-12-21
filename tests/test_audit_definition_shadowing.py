@@ -1,7 +1,7 @@
 """tests/test_audit_definition_shadowing.py — the definition-shadowing gate.
 
-`scripts/ci/audit_definition_shadowing.py --check` runs in
-`scripts/ci/run_all_guards.py` (wired 2026-12-07, dead-code audit WIRE verdict).
+`ops/ci/audit_definition_shadowing.py --check` runs in
+`ops/ci/run_all_guards.py` (wired 2026-12-07, dead-code audit WIRE verdict).
 These tests pin what it must catch, what it must ignore on purpose, that
 `--check` is read-only, and the two real findings that were fixed when it was
 wired so they cannot come back.
@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
 import audit_definition_shadowing as ads
 
@@ -143,7 +143,7 @@ def test_check_with_baseline_only_fails_on_new_findings(tmp_path: Path, monkeypa
 
 
 def test_default_roots_are_existing_first_party_trees() -> None:
-    """The old defaults (backend/, tools/) no longer exist — a bare run scanned only scripts/."""
+    """The old defaults (backend/, tools/) no longer exist — a bare run scanned only ops/."""
     for root in ads.DEFAULT_ROOTS:
         assert (REPO_ROOT / root).is_dir(), f"default root {root!r} does not exist"
     assert {"core", "gateway", "browser", "scripts"} <= set(ads.DEFAULT_ROOTS)
@@ -152,7 +152,7 @@ def test_default_roots_are_existing_first_party_trees() -> None:
 def test_gate_is_wired_into_the_guard_roster() -> None:
     from run_all_guards import GUARDS, is_fast
 
-    entry = ["python", "scripts/ci/audit_definition_shadowing.py", "--check"]
+    entry = ["python", "ops/ci/audit_definition_shadowing.py", "--check"]
     assert entry in GUARDS
     assert is_fast(entry)
 
@@ -170,7 +170,7 @@ def _top_level_defs(rel: str, name: str) -> list[ast.AST]:
 
 
 def test_quarantine_decision_is_defined_once_with_domain_scope() -> None:
-    defs = _top_level_defs("scripts/ci/admin_sovereignty_guard.py", "quarantine_decision")
+    defs = _top_level_defs("ops/ci/admin_sovereignty_guard.py", "quarantine_decision")
     assert len(defs) == 1
     kwonly = {a.arg for a in defs[0].args.kwonlyargs}
     assert {"issue_domain", "agent_allowed_domains"} <= kwonly
@@ -178,4 +178,4 @@ def test_quarantine_decision_is_defined_once_with_domain_scope() -> None:
 
 @pytest.mark.parametrize("name", ["main", "smoketest_main"])
 def test_test_runners_entry_points_are_distinct(name: str) -> None:
-    assert len(_top_level_defs("scripts/testing/test_runners.py", name)) == 1
+    assert len(_top_level_defs("ops/testing/test_runners.py", name)) == 1

@@ -74,7 +74,7 @@ for _canonical, _top in (
 import importlib.util as _ilu
 from pathlib import Path as _Path_nlg
 
-_FIXTURES = _Path_nlg(__file__).resolve().parents[2] / "tests" / "fixtures"
+_FIXTURES = _Path_nlg(__file__).resolve().parents[3] / "tests" / "fixtures"
 
 
 def _load_fixture_module(name: str):

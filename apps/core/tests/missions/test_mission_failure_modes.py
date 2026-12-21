@@ -1,7 +1,7 @@
 """Task 14-e (Wave 4 Moat) — failure-mode missions, part 1: বাহ্যিক সীমানা।
 
 বাংলা: দুটি mission-level ব্যর্থতা-দৃশ্য, দুটোই অফলাইন ও deterministic —
-pass^k হারনেস (scripts/ci/mission_passk.py) এই স্যুটকে k বার চালিয়ে
+pass^k হারনেস (ops/ci/mission_passk.py) এই স্যুটকে k বার চালিয়ে
 consistency মাপতে পারে, তাই কোনো ঘুমানো/নেটওয়ার্ক-নির্ভর প্রমাণ নেই।
 
 Mission A — partial provider failover: LLM কল-চেইনের ৩ প্রোভাইডারের প্রথম দুটি

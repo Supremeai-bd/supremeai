@@ -14,9 +14,9 @@ Free-tier limits tracked:
   - Git Repo:           200MB recommended max (GitHub warning at 5GB)
 
 Usage:
-    python scripts/ci/check_free_tier_limits.py
-    python scripts/ci/check_free_tier_limits.py --auto-fix          # Intelligent cleanup
-    python scripts/ci/check_free_tier_limits.py --auto-fix --dry-run # Preview only
+    python ops/ci/check_free_tier_limits.py
+    python ops/ci/check_free_tier_limits.py --auto-fix          # Intelligent cleanup
+    python ops/ci/check_free_tier_limits.py --auto-fix --dry-run # Preview only
 
 Auto-Fix Tiers:
   WARNING (80%+) → Safe cleanup: __pycache__, .mypy_cache, .ruff_cache,
@@ -476,7 +476,7 @@ def check_bandwidth_and_polling_guard(root: Path | None = None) -> bool:
     any_block = False
 
     # ── 1. MCP Control Tower Sweep Interval Guard ─────────────────────────────
-    index_path = base / "infrastructure" / "mcp-control-plane" / "src" / "index.ts"
+    index_path = base / "infra" / "mcp-control-plane" / "src" / "index.ts"
     if index_path.exists():
         content = index_path.read_text(encoding="utf-8", errors="replace")
         sweep_violations: list[str] = []
@@ -499,7 +499,7 @@ def check_bandwidth_and_polling_guard(root: Path | None = None) -> bool:
         print("  ⏭  mcp-control-plane/src/index.ts not found — skipping")
 
     # ── 2. Optional Provider TTL Guard ────────────────────────────────────────
-    engine_path = base / "infrastructure" / "mcp-control-plane" / "src" / "health" / "engine.ts"
+    engine_path = base / "infra" / "mcp-control-plane" / "src" / "health" / "engine.ts"
     if engine_path.exists():
         engine_content = engine_path.read_text(encoding="utf-8", errors="replace")
         if "OPTIONAL_PROVIDER_TTL_MS" not in engine_content:
@@ -512,7 +512,7 @@ def check_bandwidth_and_polling_guard(root: Path | None = None) -> bool:
         print("  ⏭  mcp-control-plane/src/health/engine.ts not found — skipping")
 
     # ── 3. HTTP Gzip Compression Guard ────────────────────────────────────────
-    http_server_path = base / "infrastructure" / "mcp-control-plane" / "src" / "http_server.ts"
+    http_server_path = base / "infra" / "mcp-control-plane" / "src" / "http_server.ts"
     if http_server_path.exists():
         http_content = http_server_path.read_text(encoding="utf-8", errors="replace")
         # বাংলা মন্তব্য: JSON writer (writeJson + gzipSync) src/http/common.ts-এ সরেছে — দুটো একসাথে দেখি।

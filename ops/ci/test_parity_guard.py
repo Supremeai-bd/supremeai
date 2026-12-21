@@ -66,23 +66,23 @@ ALLOWLIST: dict[str, str] = {
     # -- live-network / external-CLI scripts (hermetic tests impossible) ----
     # Each reason names the workflow that actually exercises it, so the claim
     # is checkable instead of "trust me".
-    "scripts/ci/check_opportunistic_audit.py": "clock gate (24h/48h); exercised by nightly-ops.yml",
-    "scripts/ci/nightly_repo_hygiene.py": "runs git/gh sweeps against the live repo; exercised by nightly-ops.yml",
-    "scripts/ci/plan_duplicate_refactors.py": "consumes a jscpd report from the duplicate job; exercised by unified-pipeline.yml",
-    "scripts/ci/plan_render_deploys.py": "diffs the real merge range via `git rev-parse HEAD^`; exercised by the deploy path",
-    "scripts/ci/publish_ci_attestation.py": "posts to the live MCP Tower with MCP_TOWER_AUTH_TOKEN; exercised by unified-pipeline.yml",
-    "scripts/ci/render_deploy_attestation.py": "queries the live Render API; exercised by the deploy job",
-    "scripts/ci/render_mesh_parity.py": "queries the live Render API across all mesh services; exercised by unified-pipeline.yml",
-    "scripts/ci/resolve_execution_tier.py": "evaluates runner tier (SSOT per docs/PR_TO_PRODUCTION_LIFECYCLE.md); exercised by unified-pipeline.yml",
-    "scripts/ci/sync_deployment_config.py": "syncs deployment config from config/service_registry.yaml; exercised with --check",
-    "scripts/ci/sync_to_public_repo.py": "inter-repo sync to supremeai-public; requires external git repo path",
-    "scripts/ci/check_render_config_drift.py": "--self-test fixtures; exercised by unified-pipeline.yml",
-    "scripts/ci/duplication_guard.py": "ratchet against scripts/ops/duplication_baseline.json; run_all_guards --check",
-    "scripts/ci/silent_exception_ratchet.py": "--self-test fixtures; run_all_guards runs self-test + check",
-    "scripts/ci/contract_parity_guard.py": "covered by --self-test and contract guards",
+    "ops/ci/check_opportunistic_audit.py": "clock gate (24h/48h); exercised by nightly-ops.yml",
+    "ops/ci/nightly_repo_hygiene.py": "runs git/gh sweeps against the live repo; exercised by nightly-ops.yml",
+    "ops/ci/plan_duplicate_refactors.py": "consumes a jscpd report from the duplicate job; exercised by unified-pipeline.yml",
+    "ops/ci/plan_render_deploys.py": "diffs the real merge range via `git rev-parse HEAD^`; exercised by the deploy path",
+    "ops/ci/publish_ci_attestation.py": "posts to the live MCP Tower with MCP_TOWER_AUTH_TOKEN; exercised by unified-pipeline.yml",
+    "ops/ci/render_deploy_attestation.py": "queries the live Render API; exercised by the deploy job",
+    "ops/ci/render_mesh_parity.py": "queries the live Render API across all mesh services; exercised by unified-pipeline.yml",
+    "ops/ci/resolve_execution_tier.py": "evaluates runner tier (SSOT per docs/PR_TO_PRODUCTION_LIFECYCLE.md); exercised by unified-pipeline.yml",
+    "ops/ci/sync_deployment_config.py": "syncs deployment config from config/service_registry.yaml; exercised with --check",
+    "ops/ci/sync_to_public_repo.py": "inter-repo sync to supremeai-public; requires external git repo path",
+    "ops/ci/check_render_config_drift.py": "--self-test fixtures; exercised by unified-pipeline.yml",
+    "ops/ci/duplication_guard.py": "ratchet against scripts/ops/duplication_baseline.json; run_all_guards --check",
+    "ops/ci/silent_exception_ratchet.py": "--self-test fixtures; run_all_guards runs self-test + check",
+    "ops/ci/contract_parity_guard.py": "covered by --self-test and contract guards",
     # -- meta / reference-only ---------------------------------------------
-    "scripts/ci/run_all_guards.py": "guard dispatcher, meta",
-    "scripts/ci/tower_rpc_client.py": "transport client, exercised end-to-end via tower probes",
+    "ops/ci/run_all_guards.py": "guard dispatcher, meta",
+    "ops/ci/tower_rpc_client.py": "transport client, exercised end-to-end via tower probes",
     # বাংলা (২০২৬-১২-০৩ nightly guard-roster লাল): নিজস্ব --self-test fixture-সহ guard, roster/pipeline-এ চলে।
 }
 
@@ -96,7 +96,7 @@ ALLOWLIST: dict[str, str] = {
 
 def discover_scripts(root: Path) -> list[Path]:
     out: list[Path] = []
-    for sub in ("scripts/agents", "scripts/ci"):
+    for sub in ("ops/agents", "ops/ci"):
         d = root / sub
         if not d.is_dir():
             continue
@@ -142,7 +142,7 @@ class CoverageIndex:
     """Stem -> referencing test files, built once per run from the live tree.
 
     A test file is evidence for script S when its text mentions S's stem as a
-    whole word (covers imports like `scripts.ci.run_guards`, direct test-file
+    whole word (covers imports like `ops.ci.run_guards`, direct test-file
     names, and docstring references).  Self-adapting: derived from the tree,
     so renames/additions/deletions need no guard edits.
     """

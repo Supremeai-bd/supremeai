@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Hermetic tests for scripts/ci/workflow_hardening_census_guard.py (#3665).
+"""Hermetic tests for ops/ci/workflow_hardening_census_guard.py (#3665).
 
 Pins the hardening census + four-quadrant verdict on inline workflow YAML —
 zero filesystem, zero network: sha-pinning, persist-credentials and template
 injection are the countable classes, and classify() must stay fail-closed.
 """
 
-from scripts.ci.workflow_hardening_census_guard import (
+from ops.ci.workflow_hardening_census_guard import (
     INSUFFICIENT_EVIDENCE,
     REMEDIATED,
     RESIDUAL,

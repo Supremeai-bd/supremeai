@@ -89,7 +89,7 @@ def diversify(providers: list[Provider], seed: int = 0) -> list[Provider]:
 
 def _keys(sources: tuple[str, ...]) -> list[str]:
     try:
-        from core.utils.api_key_resolver import iter_numbered_keys
+        from apps.core.utils.api_key_resolver import iter_numbered_keys
     except ImportError:  # বাংলা: core ছাড়া চালালে শুধু base নাম
         def iter_numbered_keys(base: str) -> list[tuple[str, str]]:
             return [(base, os.environ.get(base, "").strip())]

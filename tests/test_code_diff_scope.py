@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ci"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ops" / "ci"))
 
 import code_diff_scope as cds  # noqa: E402
 
@@ -40,7 +40,7 @@ def test_generated_and_minified_artifacts_are_out_of_scope() -> None:
 
 def test_normal_source_is_in_scope() -> None:
     assert cds.is_tracked_path("gateway/service/app.py")
-    assert cds.is_tracked_path("scripts/ci/run_all_guards.py")
+    assert cds.is_tracked_path("ops/ci/run_all_guards.py")
 
 
 def test_non_code_files_are_out_of_scope() -> None:

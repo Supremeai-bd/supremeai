@@ -274,7 +274,7 @@ def main() -> int:
     c = contract_from_issue(
         3088, "feat(governance): standardize task templates",
         labels=["P1-high"], group="governance", objective="canonical task-contract model",
-        touching_files=["scripts/agents/task_contract_schema.py"], priority="P1",
+        touching_files=["ops/agents/task_contract_schema.py"], priority="P1",
     )
     errors = c.validate()
     print(json.dumps(c.to_dict(), ensure_ascii=False, indent=2))

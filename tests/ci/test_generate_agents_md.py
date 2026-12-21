@@ -1,4 +1,4 @@
-"""Tests for scripts/ci/generate_agents_md.py (SSOT -> AGENTS.md renderer + compact pointers)."""
+"""Tests for ops/ci/generate_agents_md.py (SSOT -> AGENTS.md renderer + compact pointers)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 import yaml
 
 _SPEC = importlib.util.spec_from_file_location(
-    "generate_agents_md_under_test", Path("scripts/ci/generate_agents_md.py")
+    "generate_agents_md_under_test", Path("ops/ci/generate_agents_md.py")
 )
 gen = importlib.util.module_from_spec(_SPEC)
 sys.modules[_SPEC.name] = gen
@@ -59,7 +59,7 @@ def test_committee_rules_render_and_current_ssot_passes_check():
     rendered = gen.render(rules)
     committed_bytes = gen.AGENTS_PATH.read_bytes()
     assert committed_bytes == rendered.encode("utf-8"), (
-        "AGENTS.md is drifted or has CRLF noise — run: python3 scripts/ci/generate_agents_md.py"
+        "AGENTS.md is drifted or has CRLF noise — run: python3 ops/ci/generate_agents_md.py"
     )
     for ptr in gen.POINTER_PATHS:
         expected_ptr = gen.render_pointer(ptr.parent.name).encode("utf-8")

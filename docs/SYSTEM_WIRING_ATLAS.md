@@ -2,8 +2,8 @@
 
 **Repository:** `Supremeai-bd/supremeai`  
 **SSOT Registry:** [`config/service_registry.yaml`](../config/service_registry.yaml)  
-**Canonical Name Map:** [`scripts/ci/canonical_name_registry.json`](../scripts/ci/canonical_name_registry.json)  
-**Live Auto-Scanner:** [`scripts/ops/wiring_atlas.py`](../scripts/ops/wiring_atlas.py)
+**Canonical Name Map:** [`scripts/ci/canonical_name_registry.json`](../ops/ci/canonical_name_registry.json)  
+**Live Auto-Scanner:** [`scripts/ops/wiring_atlas.py`](../ops/ops/wiring_atlas.py)
 
 > **Security Invariant:** এই document-এ কোনো secret value বা credential কখনোই থাকবে না। শুধু secret/key name, canonical vs alias mapping, consumer file path, port/health contract এবং change blast-radius থাকবে।
 >
@@ -130,7 +130,7 @@ Separate Governed Control Plane:
 
 ## ৫. CI/CD Changed-Path ➔ Auto-Deploy Dependency Graph
 
-[`scripts/ci/plan_render_deploys.py`](../scripts/ci/plan_render_deploys.py) এবং [`core/config/service_topology.yaml`](../core/config/service_topology.yaml) অনুযায়ী কোন ফোল্ডারে পরিবর্তন করলে কোন সার্ভিস ডিপ্লয় হবে:
+[`scripts/ci/plan_render_deploys.py`](../ops/ci/plan_render_deploys.py) এবং [`core/config/service_topology.yaml`](../apps/core/config/service_topology.yaml) অনুযায়ী কোন ফোল্ডারে পরিবর্তন করলে কোন সার্ভিস ডিপ্লয় হবে:
 
 | Changed Path Prefix | Target Service | Canonical Service ID Variable | Deploy API Key Variable | Notes |
 |---|---|---|---|---|

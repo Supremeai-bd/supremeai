@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""mcp_boundary_guard — `infrastructure/mcp-control-plane` must not reach `core/` (Contract 5).
+"""mcp_boundary_guard — `infra/mcp-control-plane` must not reach `core/` (Contract 5).
 
 কী সমস্যা (Batch 3c, plan §9.4):
 
 ``.importlinter`` договরের বাকি ৪টা contract Python package-এর মধ্যে। কিন্তু
-``infrastructure/mcp-control-plane`` একটা **আলাদা TypeScript package** — import-linter
+``infra/mcp-control-plane`` একটা **আলাদা TypeScript package** — import-linter
 ওটার ভেতর দেখতে পায় না (`Module 'infrastructure.mcp-control-plane.src' does not
 exist`)। ফলে পুরো Contract 5 (mcp-control-plane → core নিষিদ্ধ) কেবল দলিলে ছিল,
 কোনো গার্ডে ছিল না — অর্থাৎ decorative।
@@ -20,8 +20,8 @@ path-alias, সবগুলো পথে ``core/``-এর দিকে তাক
 কখনো-ই করবে না: নেটওয়ার্ক, অটো-ফিক্স।
 
 Usage:
-    python scripts/ci/mcp_boundary_guard.py --check
-    python scripts/ci/mcp_boundary_guard.py --self-test
+    python ops/ci/mcp_boundary_guard.py --check
+    python ops/ci/mcp_boundary_guard.py --self-test
 
 Exit codes: 0 = boundary অটুট / self-test পাস · 1 = লঙ্ঘন · 2 = usage/IO ত্রুটি
 """
@@ -34,7 +34,7 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-MCP_SRC = REPO_ROOT / "infrastructure" / "mcp-control-plane" / "src"
+MCP_SRC = REPO_ROOT / "infra" / "mcp-control-plane" / "src"
 
 # TS/JS import forms we must see through. `import type` counts too: a type-only
 # import still couples the two packages' build graphs.

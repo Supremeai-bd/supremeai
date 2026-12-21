@@ -1,6 +1,6 @@
 """Cross-repo clone watcher tests (Issue #990 Phase 1) — offline, fake engine.
 
-Covers the pure machinery of scripts/ci/detect_cross_repo_duplicates.py:
+Covers the pure machinery of ops/ci/detect_cross_repo_duplicates.py:
 pair classification across the two snapshot roots, baseline diffing, allowlist
 glob+expiry semantics, and planner-compatible inventory export. The network
 fetch and jscpd invocation are injected fakes here; a live anonymous run is
@@ -14,8 +14,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo-root import path, one-liner
 
-from scripts.ci import detect_cross_repo_duplicates as xrd
-from scripts.ci import detect_new_duplicates as canonical_engine
+from ops.ci import detect_cross_repo_duplicates as xrd
+from ops.ci import detect_new_duplicates as canonical_engine
 
 
 def _jscpd_item(kind_file_a: str, kind_file_b: str, lines: int = 20, start_a: int = 1, start_b: int = 5) -> dict:
@@ -43,8 +43,8 @@ def test_classify_pairs_extracts_cross_repo_and_ignores_same_repo() -> None:
     first, second = pairs
     assert (first["repo_a"], first["path_a"]) == ("supremeai", "gateway/service/b.py")
     assert (first["repo_b"], first["path_b"]) == ("supremeai-public", "functions/_lib/a.ts")
-    assert (second["repo_a"], second["path_a"]) == ("supremeai", "scripts/s.py")
-    assert second["path_b"] == "scripts/t.ts"
+    assert (second["repo_a"], second["path_a"]) == ("supremeai", "ops/s.py")
+    assert second["path_b"] == "ops/t.ts"
 
 
 def test_classify_pairs_sorts_sides_canonically() -> None:
@@ -141,31 +141,31 @@ def test_main_enforcement_fails_on_new_pairs(monkeypatch: pytest.MonkeyPatch, tm
 def test_domain_of_pair_classifies_decommission_domains() -> None:
     """P1.1 W0: প্রতি-ডোমেইন breakdown ওয়েভ W1–W7-এর সাথে সরাসরি মেপে যায়।"""
     assert xrd.domain_of_pair(
-        "infrastructure/edge-gateway/src/lib/adminAudit.ts", "functions/_lib/adminAudit.ts"
+        "infra/edge-gateway/src/lib/adminAudit.ts", "functions/_lib/adminAudit.ts"
     ) == "admin/control-plane"
     assert xrd.domain_of_pair(
-        "infrastructure/edge-gateway/src/routes/mcpTower.ts", "functions/api/mcp-tower/[[path]].ts"
+        "infra/edge-gateway/src/routes/mcpTower.ts", "functions/api/mcp-tower/[[path]].ts"
     ) == "admin/control-plane"
     assert xrd.domain_of_pair(
-        "infrastructure/edge-gateway/src/routes/passkey.ts", "src/api/routes/passkey.ts"
+        "infra/edge-gateway/src/routes/passkey.ts", "src/api/routes/passkey.ts"
     ) == "auth"
     assert xrd.domain_of_pair(
-        "infrastructure/edge-gateway/src/lib/providerVault.ts", "functions/_lib/providerVault.ts"
+        "infra/edge-gateway/src/lib/providerVault.ts", "functions/_lib/providerVault.ts"
     ) == "pool/provider"
     assert xrd.domain_of_pair(
-        "infrastructure/edge-gateway/src/lib/userMemories.ts", "functions/_lib/userMemories.ts"
+        "infra/edge-gateway/src/lib/userMemories.ts", "functions/_lib/userMemories.ts"
     ) == "user/memory"
     assert xrd.domain_of_pair(
-        "infrastructure/edge-gateway/src/routes/agentExecute.ts", "functions/api/agent/execute.ts"
+        "infra/edge-gateway/src/routes/agentExecute.ts", "functions/api/agent/execute.ts"
     ) == "agent/workspace"
     assert xrd.domain_of_pair(
-        "infrastructure/edge-gateway/src/routes/research.ts", "src/api/routes/research.ts"
+        "infra/edge-gateway/src/routes/research.ts", "src/api/routes/research.ts"
     ) == "research"
     assert xrd.domain_of_pair(
-        "scripts/ci/create_cross_repo_patch.py", "scripts/ci/create_cross_repo_patch.py"
+        "ops/ci/create_cross_repo_patch.py", "ops/ci/create_cross_repo_patch.py"
     ) == "patch-tooling"
     assert xrd.domain_of_pair(
-        "infrastructure/edge-gateway/src/lib/sharedTypes.ts", "src/types/controlCenter.ts"
+        "infra/edge-gateway/src/lib/sharedTypes.ts", "src/types/controlCenter.ts"
     ) == "gateway-core/misc"
 
 
@@ -181,12 +181,12 @@ def test_summarize_per_domain_counts_pairs_lines_and_allowlisted() -> None:
         }
 
     pairs = [
-        _pair("infrastructure/edge-gateway/src/lib/providerVault.ts", "functions/_lib/providerVault.ts", 629),
-        _pair("infrastructure/edge-gateway/src/lib/adminAudit.ts", "functions/_lib/adminAudit.ts", 245),
-        _pair("scripts/ci/apply_cross_repo_patch.py", "scripts/ci/apply_cross_repo_patch.py", 11),
+        _pair("infra/edge-gateway/src/lib/providerVault.ts", "functions/_lib/providerVault.ts", 629),
+        _pair("infra/edge-gateway/src/lib/adminAudit.ts", "functions/_lib/adminAudit.ts", 245),
+        _pair("ops/ci/apply_cross_repo_patch.py", "ops/ci/apply_cross_repo_patch.py", 11),
     ]
     allowed_keys = {
-        ("supremeai", "scripts/ci/apply_cross_repo_patch.py", "supremeai-public", "scripts/ci/apply_cross_repo_patch.py", "exact")
+        ("supremeai", "ops/ci/apply_cross_repo_patch.py", "supremeai-public", "ops/ci/apply_cross_repo_patch.py", "exact")
     }
     out = xrd.summarize_per_domain(pairs, allowed_keys)
     assert out["pool/provider"] == {"pairs": 1, "lines": 629, "allowlisted": 0}
@@ -216,7 +216,7 @@ def test_mirror_registry_lints_clean_and_self_test_passes() -> None:
 
     repo_root = Path(__file__).resolve().parents[1]
     result = subprocess.run(
-        [_sys.executable, str(repo_root / "scripts/ci/mirror_registry_guard.py")],
+        [_sys.executable, str(repo_root / "ops/ci/mirror_registry_guard.py")],
         capture_output=True,
         text=True,
         timeout=60,

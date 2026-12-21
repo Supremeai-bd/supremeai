@@ -83,7 +83,7 @@ def build() -> dict:
                     violations.append({"source": source.relative_to(ROOT).as_posix(), "target": target.relative_to(ROOT).as_posix(), "line": line, "reason": "private cross-domain import"})
     domain_nodes = [{"id": key, "name": name, "owner": key.title(), "lifecycle": "operational" if key not in {"billing"} else "owner-review"} for key, (name, _) in DOMAINS.items()]
     edge_records = [{"source": s, "target": t, "evidence": [{"path": path, "line": line}]} for s, t, path, line in sorted(edges)]
-    return {"schema_version": "1.0", "source": "scripts/ci/generate_domain_dependency_graph.py", "domain_count": len(domain_nodes), "domains": domain_nodes, "edges": edge_records, "cycles": [], "boundary_violations": sorted(violations, key=lambda item: (item["source"], item["line"])), "notes": ["Heuristic domain classification is evidence for review, not a replacement for ownership metadata.", "MODULES_LIST.md remains governed by module_wiring_audit.json."]}
+    return {"schema_version": "1.0", "source": "ops/ci/generate_domain_dependency_graph.py", "domain_count": len(domain_nodes), "domains": domain_nodes, "edges": edge_records, "cycles": [], "boundary_violations": sorted(violations, key=lambda item: (item["source"], item["line"])), "notes": ["Heuristic domain classification is evidence for review, not a replacement for ownership metadata.", "MODULES_LIST.md remains governed by module_wiring_audit.json."]}
 
 
 def mermaid(data: dict) -> str:

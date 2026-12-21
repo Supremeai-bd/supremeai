@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Read-only HTTP probe for SupremeAI Render / Cloudflare / Supabase endpoints.
 
-Usage: python scripts/ci/service_latency_probe.py --url name=https://example/health ...
+Usage: python ops/ci/service_latency_probe.py --url name=https://example/health ...
 It never sends credentials and never probes Redis commands directly.
 Outputs structured JSON and human-readable latency summary with p95 metrics.
 """
 from __future__ import annotations
 
-from repo_paths import svc as _svc  # noqa: E402  (sibling module; direct run puts scripts/ci on sys.path)
+from repo_paths import svc as _svc  # noqa: E402  (sibling module; direct run puts ops/ci on sys.path)
 
 import argparse
 import json

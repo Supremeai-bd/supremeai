@@ -60,7 +60,7 @@ infisical*.json
 # Secrets directories
 /.secrets/
 /secrets/
-infrastructure/monitoring/prometheus/secrets/
+infra/monitoring/prometheus/secrets/
 
 # Scoped credentials scripts
 *_credentials.py
@@ -99,14 +99,14 @@ apps/desktop/src-tauri/target/
 
 # Package locks (Using pnpm consistently; exceptions for npm-based subsystems)
 **/package-lock.json
-!infrastructure/mcp-control-plane/package-lock.json
-!infrastructure/edge-gateway/package-lock.json
-!browser/cloudflare-worker/package-lock.json
+!infra/mcp-control-plane/package-lock.json
+!infra/edge-gateway/package-lock.json
+!apps/browser/cloudflare-worker/package-lock.json
 !.agents/skills/devtools-audit/package-lock.json
-!vscode/package-lock.json
+!public-mirror/packages/vscode-agent-monitor/package-lock.json
 
 # Firebase Functions compiled lib
-infrastructure/firebase_functions/**/lib/
+infra/firebase_functions/**/lib/
 
 # ------------------------------------------------------------------------------
 # 1.3 Python Virtual Environments, Caches & Bytecode
@@ -131,6 +131,11 @@ __pycache__/
 # ------------------------------------------------------------------------------
 .coverage
 .coverage*
+# `.coveragerc` is a COMMITTED config (not coverage data) — never let the
+# `.coverage*` rule above swallow it. #2567 relocation moved core/.coveragerc ->
+# apps/core/.coveragerc; without this exception the new path stayed gitignored,
+# so `pytest --cov-config=apps/core/.coveragerc` died in CI with a ConfigError.
+!.coveragerc
 .coverage-cache/
 coverage/
 **/coverage/
@@ -210,15 +215,15 @@ core/uploads/
 **/.*_budget.json
 
 # Tool validation, search & script helpers
-scripts/tools/
-scripts/validate-*.ps1
-scripts/validate-*.sh
-scripts/search_repo.*
-scripts/setup_search.*
-scripts/agents/*_state.json
-scripts/resource_scraping/**/*.json
-scripts/deploy_results.json
-scripts/observability_report.json
+ops/tools/
+ops/validate-*.ps1
+ops/validate-*.sh
+ops/search_repo.*
+ops/setup_search.*
+ops/agents/*_state.json
+ops/resource_scraping/**/*.json
+ops/deploy_results.json
+ops/observability_report.json
 adapters/
 
 # Docs autogen, audits & reports
@@ -281,7 +286,7 @@ actionlint
 !**/requirements*.txt
 !docs/audits/evidence/**
 !docs/audits/evidence/**/*.txt
-!scripts/ci/public_surface_manifest.txt
+!ops/ci/public_surface_manifest.txt
 !docs/generated/docs_garbage_baseline.txt
 !studio/src/lib/encryption/vendor/THIRD_PARTY_LICENSES.txt
 
@@ -362,7 +367,7 @@ firebase.json
 /reports/
 
 # tiny-brain-distill: LoRA adapter weights are large artifacts (Colab-side)
-infrastructure/tiny-brain-distill/adapter_out/
+infra/tiny-brain-distill/adapter_out/
 
 # Consolidated local/generated outputs (#2567 Wave 1)
 /artifacts/

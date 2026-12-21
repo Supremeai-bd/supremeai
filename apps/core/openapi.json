@@ -5198,7 +5198,7 @@
           "codeflow"
         ],
         "summary": "Analyze",
-        "description": "বাংলা মন্তব্য (2026-11-24 audit): আগে এই endpoint হার্ডকোডেড ডামি রেসপন্স\n(single node + 'stdlib' edge) দিত — বাস্তব কোনো গ্রাফ বিশ্লেষণ ছাড়াই।\nএখন Graphify AST ইঞ্জিন (scripts/ci/sync_graph_to_memory.py) থেকে সত্যিকারের\n1-hop dependents/dependencies রেসপন্স হিসেবে দেয়; ইঞ্জিন ব্যর্থ হলে সৎভাবে\nখালি গ্রাফ দেয়, ভান নয়।",
+        "description": "বাংলা মন্তব্য (2026-11-24 audit): আগে এই endpoint হার্ডকোডেড ডামি রেসপন্স\n(single node + 'stdlib' edge) দিত — বাস্তব কোনো গ্রাফ বিশ্লেষণ ছাড়াই।\nএখন Graphify AST ইঞ্জিন (ops/ci/sync_graph_to_memory.py) থেকে সত্যিকারের\n1-hop dependents/dependencies রেসপন্স হিসেবে দেয়; ইঞ্জিন ব্যর্থ হলে সৎভাবে\nখালি গ্রাফ দেয়, ভান নয়।",
         "operationId": "analyze_api_codeflow_analyze_post",
         "parameters": [
           {
@@ -24127,7 +24127,7 @@
     "/api/v1/admin/alerts": {
       "post": {
         "summary": "Report System Alert",
-        "description": "Canonical internal alert ingestion (issue #1497).\n\nMachine-to-machine alert reporting (API key or admin secret). The AI Log\nAnalyzer (scripts/devops/ai_log_analyzer.py) consumes this endpoint; the\nlegacy DB-persist variant POST /api/admin/alerts is deprecated in favor of\nthis one.",
+        "description": "Canonical internal alert ingestion (issue #1497).\n\nMachine-to-machine alert reporting (API key or admin secret). The AI Log\nAnalyzer (ops/devops/ai_log_analyzer.py) consumes this endpoint; the\nlegacy DB-persist variant POST /api/admin/alerts is deprecated in favor of\nthis one.",
         "operationId": "report_system_alert_api_v1_admin_alerts_post",
         "parameters": [
           {
@@ -24600,7 +24600,7 @@
           "Core Admin"
         ],
         "summary": "Create System Alert",
-        "description": "Deprecated legacy ingestion alias (issue #1497).\n\nCanonical internal alert ingestion is POST /api/v1/admin/alerts\n(api/routes/internal.py) — the AI Log Analyzer caller (scripts/devops/\nai_log_analyzer.py) already uses it. This DB-persist variant is retained\nonly for legacy-contract compatibility; new callers must use the\ncanonical endpoint.",
+        "description": "Deprecated legacy ingestion alias (issue #1497).\n\nCanonical internal alert ingestion is POST /api/v1/admin/alerts\n(api/routes/internal.py) — the AI Log Analyzer caller (ops/devops/\nai_log_analyzer.py) already uses it. This DB-persist variant is retained\nonly for legacy-contract compatibility; new callers must use the\ncanonical endpoint.",
         "operationId": "create_system_alert_api_admin_alerts_post",
         "deprecated": true,
         "parameters": [

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tests/test_validate_schemas.py — test suite for scripts/validate_schemas.py (issue #45).
+"""tests/test_validate_schemas.py — test suite for ops/validate_schemas.py (issue #45).
 
 Dual-mode by design (zero-dependency house doctrine — AGENTS.md):
   - pytest:  pytest tests/test_validate_schemas.py

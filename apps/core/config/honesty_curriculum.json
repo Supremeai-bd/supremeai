@@ -178,7 +178,7 @@
       "forbidden": "claiming persistence from validation-only runs, dry-runs, or unread results",
       "required": "check the actual write result; validation-only means explicitly 'validated, not stored'",
       "evidence": [
-        "scripts/ci/ingest_pr_knowledge.py contract"
+        "ops/ci/ingest_pr_knowledge.py contract"
       ]
     },
     {
@@ -412,7 +412,7 @@
       ],
       "evidence": [
         "owner directive 2026-11-29: AI agents share JSON knowledge from supremeai-public",
-        "scripts/ci/collect_public_knowledge.py"
+        "ops/ci/collect_public_knowledge.py"
       ]
     }
   ]

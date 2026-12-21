@@ -1,7 +1,7 @@
-"""Tests for Infisical key-name syncing in scripts/ci/generate_env_example.py."""
+"""Tests for Infisical key-name syncing in ops/ci/generate_env_example.py."""
 
 import core.security.infisical_loader as infisical_loader
-import scripts.ci.generate_env_example as gen_env
+import ops.ci.generate_env_example as gen_env
 
 
 def test_sync_infisical_key_names_adds_placeholders_never_values(monkeypatch):

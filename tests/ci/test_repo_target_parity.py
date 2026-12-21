@@ -23,7 +23,7 @@ CANONICAL = "Supremeai-bd/supremeai"
 STALE_OWNER = "SaifulHaqueNiloy"
 
 # --- module loading (offline, spec-based; tests/conftest.py রুট sys.path দেয়) ---
-_AGENTS = REPO_ROOT / "scripts" / "agents"
+_AGENTS = REPO_ROOT / "ops" / "agents"
 _CI = REPO_ROOT / "scripts" / "ci"
 sys.path.insert(0, str(_AGENTS))
 sys.path.insert(0, str(_CI))
@@ -39,22 +39,22 @@ def _load_module(relpath: str, name: str):
 
 def test_create_group_issue_default_repo_canonical(monkeypatch):
     """কনফার্মড residual #১: GH_REPO unset → DEFAULT_REPO ক্যানোনিকাল (আগে old owner)।"""
-    mod = _load_module("scripts/ci/create_group_issue.py", "create_group_issue_parity")
+    mod = _load_module("ops/ci/create_group_issue.py", "create_group_issue_parity")
     monkeypatch.delenv("GH_REPO", raising=False)
     assert mod.DEFAULT_REPO == CANONICAL
     # বাংলা (#1580): spec_from_file_location-এ লোড মডিউল `importlib.reload` নাম দিয়ে খুঁজে পায় না
     # ("spec not found") — তাই একই loader দিয়ে পুনরায় execute করা হয় (import-time env read যাচাই)।
     monkeypatch.setenv("GH_REPO", "someone/else-repo")
-    mod = _load_module("scripts/ci/create_group_issue.py", "create_group_issue_parity")
+    mod = _load_module("ops/ci/create_group_issue.py", "create_group_issue_parity")
     assert mod.DEFAULT_REPO == "someone/else-repo"
     monkeypatch.delenv("GH_REPO", raising=False)
-    mod = _load_module("scripts/ci/create_group_issue.py", "create_group_issue_parity")
+    mod = _load_module("ops/ci/create_group_issue.py", "create_group_issue_parity")
     assert mod.DEFAULT_REPO == CANONICAL
 
 
 def test_create_issue_repo_slug_failure_path_canonical(monkeypatch, tmp_path):
     """কনফার্মড residual #২: remote-detection failure → ক্যানোনিকাল fallback।"""
-    mod = _load_module("scripts/agents/create_issue.py", "create_issue_parity")
+    mod = _load_module("ops/agents/create_issue.py", "create_issue_parity")
 
     def failing_run(cmd, **kwargs):
         class R:
@@ -69,7 +69,7 @@ def test_create_issue_repo_slug_failure_path_canonical(monkeypatch, tmp_path):
 
 
 def test_create_issue_repo_slug_parses_https_and_scp(monkeypatch, tmp_path):
-    mod = _load_module("scripts/agents/create_issue.py", "create_issue_parity2")
+    mod = _load_module("ops/agents/create_issue.py", "create_issue_parity2")
 
     def url_run(cmd, **kwargs):
         class R:
@@ -96,7 +96,7 @@ def test_create_issue_repo_slug_parses_https_and_scp(monkeypatch, tmp_path):
 
 def test_create_issue_dry_run_returned_url_parity(tmp_path):
     """Returned/logged URL parity: dry-run ইস্যু-URL ক্যানোনিকাল owner দেখাবে।"""
-    mod = _load_module("scripts/agents/create_issue.py", "create_issue_parity3")
+    mod = _load_module("ops/agents/create_issue.py", "create_issue_parity3")
     res = mod.create_blocker_issue(
         parent_issue=1, title="parity probe", body="b", dry_run=True, repo_dir=tmp_path
     )

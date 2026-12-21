@@ -106,11 +106,11 @@ polish করা মানে আবার করতে হবে।
 
 ```bash
 # ১. নীতি কোথায় লেখা (SSOT + guard), এখনই সবুজ কি না
-python3 scripts/ci/generate_label_policy.py --check
-python3 scripts/ci/label_invariant_guard.py --check     # লাইভ: ০ conflict প্রত্যাশিত
+python3 ops/ci/generate_label_policy.py --check
+python3 ops/ci/label_invariant_guard.py --check     # লাইভ: ০ conflict প্রত্যাশিত
 
 # ২. ডেটার পেছনে কী বদলাবে, না বদলেই
-python3 scripts/ci/label_migrate.py                     # dry-run; --apply দিয়ে লিখুন
+python3 ops/ci/label_migrate.py                     # dry-run; --apply দিয়ে লিখুন
 ```
 
 _এই ফাইল হাতে লেখা নয় — উপরের প্রতিটি সংখ্যা লাইভ API ও `code` থেকে যাচাই করা।

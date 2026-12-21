@@ -12,8 +12,8 @@ import sys
 import time
 
 MODULES_TO_CHECK = [
-    "core.config",
-    "core.logging_config",
+    "apps.core.config",
+    "apps.core.logging_config",
     "api.routers",
 ]
 

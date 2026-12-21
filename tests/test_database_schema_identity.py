@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, Mock
 
 import pytest
 
-from scripts.ci import check_database_schema as checker
+from ops.ci import check_database_schema as checker
 
 
 def connection(user="ci_schema_check_ro", readonly="on"):

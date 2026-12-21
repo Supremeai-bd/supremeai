@@ -13,7 +13,7 @@ restored is a rumour" — আর "A drill without written evidence did not happe
 * ``--self-test`` synthetic fixture-এর বিপরীতে harness-এর নিজের লজিক
   যাচাই করে (network-free, CI-safe)।
 * ``--check`` = self-test + আসল tree-তে blocking preflight (read-only,
-  network-free) — ``scripts/ci/run_all_guards.py``-র fast lane এটা চালায়, তাই
+  network-free) — ``ops/ci/run_all_guards.py``-র fast lane এটা চালায়, তাই
   runbook rename/marker মুছে গেলে PR-এই ধরা পড়ে (2026-12-07 dead-code audit WIRE)।
 
 2026-12-07: path গুলো আগে ``docs/deployment/BACKUP_RESTORE_DRILL.md`` /
@@ -23,10 +23,10 @@ restored is a rumour" — আর "A drill without written evidence did not happe
 Stdlib-only — backup tooling-এর কোনো dependency টানে না।
 
 Usage:
-    python scripts/backup/drill_preflight.py             # preflight run
-    python scripts/backup/drill_preflight.py --template  # print log template
-    python scripts/backup/drill_preflight.py --self-test # verify the harness
-    python scripts/backup/drill_preflight.py --check     # self-test + preflight (CI)
+    python ops/backup/drill_preflight.py             # preflight run
+    python ops/backup/drill_preflight.py --template  # print log template
+    python ops/backup/drill_preflight.py --self-test # verify the harness
+    python ops/backup/drill_preflight.py --check     # self-test + preflight (CI)
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 DRILL_DOC = Path("docs/DISASTER_RECOVERY_RUNBOOK.md")
 ROLLBACK_DOC = Path("docs/runbooks/rollback.md")
-BACKUP_TOOL_DIR = Path("scripts/backup")
+BACKUP_TOOL_DIR = Path("ops/backup")
 REQUIRED_DOC_MARKERS = ("RPO", "RTO", "## Drill log")
 # pg_nightly_backup.py is the live Supabase/Postgres backup (db-backup.yml); the
 # Firestore replicator was retired with Firestore (dead-code batch 13, #892).

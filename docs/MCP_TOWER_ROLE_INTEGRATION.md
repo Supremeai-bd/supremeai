@@ -4,7 +4,7 @@
 
 This is an integration design, not a deployed change. At review time the SupremeAI MCP Tower exposed no skill-registration or MCP prompt-management tool in the available catalog. The current connector could read Tower/repository status and use the bridge submission API; that API creates a public work artifact. No code, issue, PR, or Tower configuration was changed by this package.
 
-The public SupremeAI README describes `supremeai` as the public agent front door, with `scripts/agents/continuous_agent_loop.py` and internal engines/schedulers/worker daemons in the core satellite. The internal runtime repository was not available to inspect, so the correct implementation target must be confirmed before coding. The MCP control plane also has separate source/licensing boundaries; do not assume that every path hosted in the public mirror is eligible for an external patch.
+The public SupremeAI README describes `supremeai` as the public agent front door, with `ops/agents/continuous_agent_loop.py` and internal engines/schedulers/worker daemons in the core satellite. The internal runtime repository was not available to inspect, so the correct implementation target must be confirmed before coding. The MCP control plane also has separate source/licensing boundaries; do not assume that every path hosted in the public mirror is eligible for an external patch.
 
 ## Proposed architecture
 
@@ -14,7 +14,7 @@ The public SupremeAI README describes `supremeai` as the public agent front door
 2. **Role skill = task procedure.** Store each role's reviewed instruction file in the approved repository/runtime. At dispatch, load only the skill whose key exactly matches the selected role and include its immutable version/hash in the task envelope or run record. A missing, invalid, or untrusted skill should fail closed or emit an explicit “skill unavailable” status; never silently substitute another role's prompt.
 3. **MCP Tower = capability enforcement.** Bind each runner/client identity to least-privilege tools in Tower policy. A prompt can request an action but cannot authorize it. Keep issue creation, repository writes, adversarial tests, dynamic failover, deployment, secrets, and other mutations restricted by server-side RBAC and the current bridge/runbook policy.
 
-A plausible layout is `scripts/agents/skills/<role>/SKILL.md` in the approved loop repo, but the project owner must decide whether these are public transit artifacts or belong in the private engine repo. Do not store a second divergent copy without a parity mechanism.
+A plausible layout is `ops/agents/skills/<role>/SKILL.md` in the approved loop repo, but the project owner must decide whether these are public transit artifacts or belong in the private engine repo. Do not store a second divergent copy without a parity mechanism.
 
 ## Binding requirements
 

@@ -11,7 +11,7 @@ Dependencies:
 `backend/config/pricing_tiers.json` (same file the quota enforcer reads), so
 Stripe checkout catalog and quota allowances can never disagree again. Only
 Stripe price IDs remain hardcoded here. Override the file path with the
-`PRICING_TIERS_PATH` env var (mirrors scripts/billing/quota_enforcer.py).
+`PRICING_TIERS_PATH` env var (mirrors ops/billing/quota_enforcer.py).
 """
 
 import json

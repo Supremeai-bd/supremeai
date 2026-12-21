@@ -54,7 +54,7 @@ BOT_AUTHORS = {"dependabot", "dependabot[bot]", "app/dependabot"}
 # বাংলা: CI-স্বাস্থ্য — লাল PR কখনো fold নয় (#1293 লাল অবস্থায় #1289-এ fold হয়ে base-কে লাল করেছিল)।
 CI_FAIL_CONCLUSIONS = {"FAILURE", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE", "ERROR", "CANCELLED"}
 # বাংলা: merge-এর পর যে generated ফাইল textual merge-এ stale থাকে, সেগুলো পুনর্জেনারেট (generator, output)।
-REGENERATORS = (("scripts/ops/generate_script_index.py", "scripts/ops/_INDEX.md"),)
+REGENERATORS = (("ops/ops/generate_script_index.py", "ops/ops/_INDEX.md"),)
 
 
 def _parse_ts(value: Any) -> datetime | None:
@@ -340,9 +340,9 @@ def _regenerate_indexes(tmp: str, git: Callable[..., subprocess.CompletedProcess
         if not os.path.isfile(os.path.join(tmp, generator)):
             continue
         # বাংলা: PAT-সহ PR-এর executable code নয়; generator ও import-library main-এর সমান চাই।
-        if git("diff", "--quiet", "refs/remotes/main", "HEAD", "--", generator, "scripts/lib").returncode != 0:
+        if git("diff", "--quiet", "refs/remotes/main", "HEAD", "--", generator, "ops/lib").returncode != 0:
             return False
-        # বাংলা: trusted lib-এর stdlib import scripts/<name> দিয়ে shadow করাও নিষিদ্ধ।
+        # বাংলা: trusted lib-এর stdlib import ops/<name> দিয়ে shadow করাও নিষিদ্ধ।
         if any(name.partition(".")[0] in sys.stdlib_module_names
                or (name != "lib" and name.partition(".")[0] == "lib")
                for name in os.listdir(os.path.join(tmp, "scripts"))):

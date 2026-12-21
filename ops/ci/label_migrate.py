@@ -26,9 +26,9 @@ guard মাপে (`label_invariant_guard.py`), এই স্ক্রিপ্
 scope, and never claims/closes an issue.
 
 Usage:
-    python3 scripts/ci/label_migrate.py                       # dry-run: সব
-    python3 scripts/ci/label_migrate.py --only alias-duplicate --apply
-    python3 scripts/ci/label_migrate.py --json plan.json
+    python3 ops/ci/label_migrate.py                       # dry-run: সব
+    python3 ops/ci/label_migrate.py --only alias-duplicate --apply
+    python3 ops/ci/label_migrate.py --json plan.json
 """
 
 from __future__ import annotations

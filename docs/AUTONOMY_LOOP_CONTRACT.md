@@ -19,7 +19,7 @@ superseded_by: []
 # Autonomy Loop Integration Contract
 
 This document is the public integration contract for the autonomy-layer continuous
-execution loop implemented by `scripts/agents/continuous_agent_loop.py`. It exists so
+execution loop implemented by `ops/agents/continuous_agent_loop.py`. It exists so
 external agents (IDE copilots, scheduler daemons, other federation repos) can drive or
 embed the loop without reading its source, and so the 8-step cycle, the stateless
 lifecycle and the machine-checkable surfaces are declared exactly once.
@@ -38,7 +38,7 @@ or hooks on these strings.
    live board issue; `--pick-next` scans the upstream board (implicit claimable
    lifecycle, #222: any open issue is claimable unless it carries an exclusion
    label from the SSOT set — the authoritative enumeration is the
-   `EXCLUDED_LABELS` frozenset in `scripts/agents/continuous_agent_loop.py`,
+   `EXCLUDED_LABELS` frozenset in `ops/agents/continuous_agent_loop.py`,
    deliberately not duplicated here: hand-copies of it drifted twice
    (pipeline.yml board pre-check, WO #2221/PR #2222; this list, caught by
    parity guard 8); priority from labels
@@ -56,7 +56,7 @@ or hooks on these strings.
    the declared Touching Files boundary.
 6. **Verify** — run the evidence-tier contract. The tier list is SSOT'd in
    `docs/AGENT_LOOP_SPEC.md` §4 (currently 9 tiers; the count is derived, never
-   hardcoded, and parity-enforced by `scripts/agents/check_loop_contract_parity.py`).
+   hardcoded, and parity-enforced by `ops/agents/check_loop_contract_parity.py`).
    A failing tier fails the cycle — no partial passes.
 7. **Record** — generate the submission record: a PR body embedding the task-contract
    YAML (7-`##`-section template), the derived evidence list, and the claim. With
@@ -83,7 +83,7 @@ The loop holds **no durable task state between cycles** (AGENTS.md §2):
 ## 3. CLI Runner Hooks (Integration Surface)
 
 The runner is a single stdlib-only Python entrypoint:
-`python scripts/agents/continuous_agent_loop.py <mode> [flags]`.
+`python ops/agents/continuous_agent_loop.py <mode> [flags]`.
 
 Integration modes (non-exclusive):
 
@@ -132,7 +132,7 @@ retrying a broken harness unchanged is the wrong response.
   the final `--verify-only` stdout line, mirrored in the private codebase; contract in
   `docs/AGENT_LOOP_SPEC.md` §4b).
 - Drift between docs and code is machine-checked by
-  `scripts/agents/check_loop_contract_parity.py` (tier-count parity, guard-set parity
+  `ops/agents/check_loop_contract_parity.py` (tier-count parity, guard-set parity
   against `pipeline.yml`, flag-table copy prohibition, SSOT pointers,
   claim-exclusion parity for the pipeline pre-check and this document).
 - Changing the cycle (adding/reordering steps, changing tier count, changing the claim

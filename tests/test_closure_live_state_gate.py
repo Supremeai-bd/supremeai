@@ -32,8 +32,8 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-GATE = REPO_ROOT / "scripts" / "ci" / "closure_live_state_gate.py"
-ROSTER = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
+GATE = REPO_ROOT / "ops" / "ci" / "closure_live_state_gate.py"
+ROSTER = REPO_ROOT / "ops" / "ci" / "run_all_guards.py"
 
 PASS = 0
 FAIL = 1
@@ -83,7 +83,7 @@ SWEEP_FALSE_OK = {"render-primary": {
 
 def test_roster_wiring():
     src = ROSTER.read_text(encoding="utf-8")
-    assert ('["python", "scripts/ci/closure_live_state_gate.py", "--self-test"]'
+    assert ('["python", "ops/ci/closure_live_state_gate.py", "--self-test"]'
             in src), "gate missing from run_all_guards.py GUARDS roster"
 
 

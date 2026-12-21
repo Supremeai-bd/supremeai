@@ -64,4 +64,4 @@ These tests use mock responses; they do not require provider credentials or a ru
 
 ## Reference factory
 
-[`gateway.main.create_app`](main.py) is a separate reference app for the [Gateway OpenAPI contract](../api-schemas/gateway.openapi.yaml) and [routing policy](routing_policy.json). It is a factory: `create_app(config)` returns the FastAPI app with every collaborator injectable, so tests supply a deterministic fake provider. See [the factory's tests](tests/test_streaming_gateway.py) for its route, scope and rate-limit contracts. They do not substitute for testing the Docker entrypoint.
+[`gateway.main.create_app`](main.py) is a separate reference app for the [Gateway OpenAPI contract](../../config/api-schemas/gateway.openapi.yaml) and [routing policy](routing_policy.json). It is a factory: `create_app(config)` returns the FastAPI app with every collaborator injectable, so tests supply a deterministic fake provider. See [the factory's tests](tests/test_streaming_gateway.py) for its route, scope and rate-limit contracts. They do not substitute for testing the Docker entrypoint.

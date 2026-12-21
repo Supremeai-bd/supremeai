@@ -7,7 +7,7 @@ Web-engine surfaces (`duck`, `gemini-web`) are **fallback-only** lanes routed th
 Pre-existing web-slot approvals are dropped without evidence. Re-mint approvals at least every 6 hours:
 
 ```bash
-python3 scripts/ops/free_route_policy_tool.py \
+python3 ops/ops/free_route_policy_tool.py \
   --provider claude_web --provider chatgpt_web \
   --base-url https://<relay> \
   --from-relay \

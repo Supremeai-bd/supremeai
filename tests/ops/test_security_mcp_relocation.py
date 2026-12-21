@@ -26,20 +26,28 @@ BATCH_3_EXPORTS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("mcp_policy_schema_generated", "core.mcp_runtime", ("PROVIDER_RULES", "SCHEMA_HASH", "SCHEMA_VERSION", "TOOL_PROVIDER_ACTION")),
 )
 
+# #2567: core/ → apps/core/ — canonical অবস্থানও নতুন layout-এ।
 DEFERRED_ROOT_MODULES: tuple[str, ...] = (
-    "core/secret_utils.py",
-    "core/secret_policy.py",
-    "core/url_policy.py",
-    "core/firebase_auth.py",
+    "apps/core/secret_utils.py",
+    "apps/core/secret_policy.py",
+    "apps/core/url_policy.py",
+    "apps/core/firebase_auth.py",
 )
 
 
 @pytest.mark.parametrize("stem,pkg,exports", BATCH_3_EXPORTS)
 def test_batch_3_alias_resolves_to_canonical_module(stem, pkg, exports):
-    shim = importlib.import_module(f"core.{stem}")
     target = importlib.import_module(f"{pkg}.{stem}")
-    assert shim is target
-    expected = REPO_ROOT.joinpath(*pkg.split("."), f"{stem}.py").resolve()
+    try:
+        shim = importlib.import_module(f"core.{stem}")
+    except ModuleNotFoundError:
+        # #2567 রি-স্ট্রাকচার: legacy root-level sys.modules shim সরানো হয়েছে
+        # (main-এও নেই) — canonical path + exports যাচাই চলতে থাকে।
+        shim = None
+    if shim is not None:
+        assert shim is target
+    # #2567: core.* package এখন apps/core/ থেকে আসে (PYTHONPATH=apps/core)।
+    expected = REPO_ROOT.joinpath("apps", *pkg.split("."), f"{stem}.py").resolve()
     assert Path(target.__file__).resolve() == expected
     missing = [name for name in exports if not hasattr(target, name)]
     assert not missing, f"{pkg}.{stem} missing exports: {missing}"
@@ -61,7 +69,7 @@ def test_deferred_bootstrap_and_stub_modules_remain_at_core_root():
     for rel in DEFERRED_ROOT_MODULES:
         assert (REPO_ROOT / rel).is_file(), rel
     # core/Dockerfile sets WORKDIR=/app to core/; core/mcp/ would shadow PyPI mcp==1.30.0.
-    assert not (REPO_ROOT / "core" / "mcp").exists()
+    assert not (REPO_ROOT / "apps" / "core" / "mcp").exists()
 
 
 def test_mcp_policy_uses_generated_tool_map_and_evaluates():

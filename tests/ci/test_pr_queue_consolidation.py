@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-CI = Path(__file__).resolve().parents[2] / "scripts" / "ci"
+CI = Path(__file__).resolve().parents[2] / "ops" / "ci"
 sys.path.insert(0, str(CI))
 import pr_queue_consolidation as pqc
 from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
@@ -183,12 +183,12 @@ def test_fold_regenerates_stale_generated_index(tmp_path):
     subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
     work.mkdir()
     _git(work, "init", "-q", "-b", "main")
-    gen = work / "scripts" / "ops" / "generate_script_index.py"
+    gen = work / "ops" / "ops" / "generate_script_index.py"
     gen.parent.mkdir(parents=True)
     gen.write_text(
         "from pathlib import Path\n"
         "names = sorted(p.name for p in Path('scripts').rglob('*.py'))\n"
-        "Path('scripts/ops/_INDEX.md').write_text('\\n'.join(names) + '\\n')\n"
+        "Path('ops/ops/_INDEX.md').write_text('\\n'.join(names) + '\\n')\n"
     )
     subprocess.run([sys.executable, str(gen.relative_to(work))], cwd=work, check=True)
     _git(work, "add", "."), _git(work, "commit", "-qm", "root")
@@ -197,16 +197,16 @@ def test_fold_regenerates_stale_generated_index(tmp_path):
 
     def branch(ref: str, script: str, regen: bool) -> None:
         _git(work, "checkout", "-q", "-B", ref.replace("/", "-"), root)
-        (work / "scripts" / script).write_text("x = 1\n")
+        (work / "ops" / script).write_text("x = 1\n")
         if regen:
-            subprocess.run([sys.executable, "scripts/ops/generate_script_index.py"], cwd=work, check=True)
+            subprocess.run([sys.executable, "ops/ops/generate_script_index.py"], cwd=work, check=True)
         _git(work, "add", "."), _git(work, "commit", "-qm", script)
         _git(work, "push", "-q", str(remote), f"HEAD:{ref}")
 
     branch("refs/heads/feat/base", "a_tool.py", regen=False)  # #1289-এর মতো: index regenerate করেনি
     branch("refs/pull/7/head", "z_tool.py", regen=False)
     assert pqc.fold_branch("supremeai", "feat/base", 7, "", remote=str(remote)) == "merged"
-    index = subprocess.run(["git", "--git-dir", str(remote), "show", "feat/base:scripts/ops/_INDEX.md"],
+    index = subprocess.run(["git", "--git-dir", str(remote), "show", "feat/base:ops/ops/_INDEX.md"],
                            check=True, capture_output=True, text=True).stdout
     assert index.split() == ["a_tool.py", "generate_script_index.py", "z_tool.py"]
 
@@ -428,14 +428,14 @@ def test_real_git_actual_diff_boundary_not_just_plan(bundle_remote, actual_size,
 
 
 @pytest.mark.parametrize("generator", [
-    "from pathlib import Path\nPath('scripts/ops/_INDEX.md').write_text('x' * 100000 + '\\n')\n",
+    "from pathlib import Path\nPath('ops/ops/_INDEX.md').write_text('x' * 100000 + '\\n')\n",
     "raise SystemExit(1)\n",
 ])
 def test_generated_overflow_or_generator_failure_never_pushes(bundle_remote, generator):
     remote, work, branch = bundle_remote
     # বাংলা: overflow/failure fixture-ও trusted main generator; PR executable অনুমোদন নয়।
-    branch("refs/heads/main", {"scripts/ops/generate_script_index.py": generator,
-                              "scripts/ops/_INDEX.md": "small\n"})
+    branch("refs/heads/main", {"ops/ops/generate_script_index.py": generator,
+                              "ops/ops/_INDEX.md": "small\n"})
     branch("refs/heads/feat/base", {"b.txt": "base\n"})
     branch("refs/pull/3/head", {"f.txt": "f\n"})
     before = _git(work, "ls-remote", remote, "refs/heads/feat/base")
@@ -539,16 +539,16 @@ def test_real_git_overflow_rollover_and_repeat_are_idempotent(bundle_remote, mon
 # Bangla (queue retired): fix-push fold-hold reset retired with the queue-check step;
 # the canonical --clear-recovery-labels flag stays in sync_pr_queue_labels.py.
 
-@pytest.mark.parametrize("attack_path", ["scripts/ops/generate_script_index.py", "scripts/lib/__init__.py",
-                                        "scripts/lib/auto_discovery.py", "scripts/dataclasses.py",
-                                        "scripts/json/__init__.py", "scripts/dataclasses.pyc",
-                                        "scripts/dataclasses.so", "scripts/lib.py"])
+@pytest.mark.parametrize("attack_path", ["ops/ops/generate_script_index.py", "ops/lib/__init__.py",
+                                        "ops/lib/auto_discovery.py", "ops/dataclasses.py",
+                                        "ops/json/__init__.py", "ops/dataclasses.pyc",
+                                        "ops/dataclasses.so", "ops/lib.py"])
 def test_privileged_fold_never_executes_pr_generator_or_import_shadow(bundle_remote, tmp_path, attack_path):
     """বাংলা: real git refs + sentinel; injected code চলে না এবং remote host বদলায় না।"""
     remote, work, branch = bundle_remote
     marker = tmp_path / "executed"
-    generator = "from pathlib import Path\nPath('scripts/ops/_INDEX.md').write_text('safe\\n')\n"
-    branch("refs/heads/main", {"scripts/ops/generate_script_index.py": generator})
+    generator = "from pathlib import Path\nPath('ops/ops/_INDEX.md').write_text('safe\\n')\n"
+    branch("refs/heads/main", {"ops/ops/generate_script_index.py": generator})
     branch("refs/heads/feat/base", {"b.txt": "base\n"})
     _git(work, "fetch", "-q", remote, "refs/heads/main")
     _git(work, "checkout", "-q", "-B", "attacker", "FETCH_HEAD")
@@ -570,8 +570,8 @@ def test_generator_isolation_ignores_pythonpath_startup_code(bundle_remote, tmp_
     injection = tmp_path / "injection"
     injection.mkdir()
     (injection / "sitecustomize.py").write_text(f"from pathlib import Path\nPath({str(marker)!r}).touch()\n")
-    generator = "from pathlib import Path\nPath('scripts/ops/_INDEX.md').write_text('safe\\n')\n"
-    branch("refs/heads/main", {"scripts/ops/generate_script_index.py": generator})
+    generator = "from pathlib import Path\nPath('ops/ops/_INDEX.md').write_text('safe\\n')\n"
+    branch("refs/heads/main", {"ops/ops/generate_script_index.py": generator})
     branch("refs/heads/feat/base", {"b.txt": "base\n"})
     branch("refs/pull/3/head", {"f.txt": "follower\n"})
     monkeypatch.setenv("PYTHONPATH", str(injection))
@@ -598,10 +598,10 @@ def test_plan_skips_folding_prs_touching_same_monolith_file():
     entries = [{"repo": "supremeai", "pr": n, "status": "open"} for n in (1, 2, 3, 4, 5)]
     base_meta = {"state": "OPEN", "base": "main", "mergeable": "MERGEABLE", "size": 100, "ci": "ok"}
     meta = {
-        2: {**base_meta, "monolith_files": ["scripts/ci/big_a.py"]},
-        3: {**base_meta, "monolith_files": ["scripts/ci/big_a.py"]},
-        4: {**base_meta, "monolith_files": ["scripts/ci/big_b.py"]},
-        5: {**base_meta, "monolith_files": ["scripts/ci/big_b.py"]},
+        2: {**base_meta, "monolith_files": ["ops/ci/big_a.py"]},
+        3: {**base_meta, "monolith_files": ["ops/ci/big_a.py"]},
+        4: {**base_meta, "monolith_files": ["ops/ci/big_b.py"]},
+        5: {**base_meta, "monolith_files": ["ops/ci/big_b.py"]},
     }
     # PR #3 shares big_a.py with Host #2 -> skipped; PR #4 folds into #2 (adding big_b.py to host);
     # PR #5 transitively overlaps big_b.py -> also skipped.

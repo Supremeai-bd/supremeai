@@ -12,8 +12,8 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = REPO_ROOT / "scripts" / "ci" / "public_surface_guard.py"
-MANIFEST = REPO_ROOT / "scripts" / "ci" / "public_surface_manifest.txt"
+SCRIPT = REPO_ROOT / "ops" / "ci" / "public_surface_guard.py"
+MANIFEST = REPO_ROOT / "ops" / "ci" / "public_surface_manifest.txt"
 
 
 def test_manifest_exists():

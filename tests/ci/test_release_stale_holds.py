@@ -1,4 +1,4 @@
-"""Regression battery for infrastructure/mcp-control-plane/sidecars/release_stale_holds.py.
+"""Regression battery for infra/mcp-control-plane/sidecars/release_stale_holds.py.
 
 The script exists because `hold:needs-fix` blocked #1121 after every review
 point was fixed, CI was 33/33 green, and a human had APPROVED — a stale label
@@ -24,7 +24,7 @@ import pytest
 from nightly_ops_support import nightly_text  # noqa: E402 — split nightly workflow loader
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "infrastructure" / "mcp-control-plane" / "sidecars" / "release_stale_holds.py"
+SCRIPT = ROOT / "infra" / "mcp-control-plane" / "sidecars" / "release_stale_holds.py"
 
 
 def _load():
@@ -151,7 +151,7 @@ def test_hold_label_constant_matches_the_pipeline_gate():
     assert rsh.HOLD_LABEL == "hold:needs-fix"
     # Bangla (queue retired): the pipeline no longer gates on this label; the canonical
     # writer (sync_pr_queue_labels.py) must keep the exact string instead.
-    script = ROOT / "scripts" / "ci" / "sync_pr_queue_labels.py"
+    script = ROOT / "ops" / "ci" / "sync_pr_queue_labels.py"
     stext = script.read_text(encoding="utf-8")
     assert f"'{rsh.HOLD_LABEL}'" in stext or f'"{rsh.HOLD_LABEL}"' in stext, "the canonical script dropped the label"
 
@@ -198,5 +198,5 @@ def test_no_actions_cron_owns_the_sweep_any_more():
     assert not (ROOT / ".github" / "workflows" / "stale-hold-release.yml").exists()
     wf = nightly_text()
     assert "sidecars/release_stale_holds.py" in wf, "nightly recovery net missing"
-    tower = ROOT / "infrastructure" / "mcp-control-plane" / "src"
+    tower = ROOT / "infra" / "mcp-control-plane" / "src"
     assert "startStaleHoldWatchdog();" in (tower / "index.ts").read_text(encoding="utf-8")

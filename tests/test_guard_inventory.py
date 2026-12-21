@@ -17,7 +17,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
-from scripts.ci import guard_inventory as gi  # noqa: E402
+from ops.ci import guard_inventory as gi  # noqa: E402
 
 
 def test_guard_classification_is_name_or_self_advertised(tmp_path: Path):
@@ -84,7 +84,7 @@ def test_register_entries_are_really_orphans_or_already_wired():
     stale = known & set(wired)
     assert not stale, (
         f"these guards are wired but still frozen as orphans: {sorted(stale)}. "
-        "Run `python scripts/ci/guard_inventory.py --baseline` to shrink the register."
+        "Run `python ops/ci/guard_inventory.py --baseline` to shrink the register."
     )
     unexpected = set(orphans) - known
     assert not unexpected, f"unregistered orphans: {sorted(unexpected)}"

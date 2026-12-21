@@ -6,8 +6,8 @@
 # decision (see docs/DEPLOYMENT_CHECKLIST.md — sections 1–3 are automated).
 #
 # Usage:
-#   bash scripts/pre_deploy_check.sh            # full gate
-#   bash scripts/pre_deploy_check.sh --quick    # skip pytest (slow)
+#   bash ops/pre_deploy_check.sh            # full gate
+#   bash ops/pre_deploy_check.sh --quick    # skip pytest (slow)
 #
 # Exit code: 0 = safe to deploy, 1 = DO NOT DEPLOY
 # ============================================================================
@@ -45,26 +45,26 @@ echo "════════════════════════�
 step "Python compile check (backend)" python3 -m compileall -q backend
 
 # 2. App boots with all routers mounted (needs runtime deps installed)
-step "Boot test (app + routers)" bash scripts/check_app_boots.sh
+step "Boot test (app + routers)" bash ops/check_app_boots.sh
 
 # 4. No blocking `requests` library in backend
-step "No requests-in-backend" bash scripts/check_no_requests_in_backend.sh
+step "No requests-in-backend" bash ops/check_no_requests_in_backend.sh
 
 # 5. Frontend secrets never committed
-step "Frontend secret scan" python3 scripts/ci/check_frontend_secrets.py
+step "Frontend secret scan" python3 ops/ci/check_frontend_secrets.py
 
 # 6. Migration safety (alembic heads + destructive-op diff)
-step "Migration safety" python3 scripts/ci/check_migration_safety.py
+step "Migration safety" python3 ops/ci/check_migration_safety.py
 
 # 7. Free-tier guardrails (quota/limits config sanity)
-step "Free-tier limits check" python3 scripts/ci/check_free_tier_limits.py
+step "Free-tier limits check" python3 ops/ci/check_free_tier_limits.py
 
 # 9. Tests (skippable — CI runs the full matrix anyway)
 if [[ "$QUICK" == "true" ]]; then
   echo "──────────────────────────────────────────────────────────"
   echo "▶ Test suite — SKIPPED (--quick)"
 else
-  step "Backend test suite" bash scripts/ci/run_tests.sh
+  step "Backend test suite" bash ops/ci/run_tests.sh
 fi
 
 echo "══════════════════════════════════════════════════════════"

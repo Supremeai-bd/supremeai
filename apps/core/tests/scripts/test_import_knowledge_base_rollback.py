@@ -18,7 +18,7 @@ sys.path.insert(0, str(_scripts_dir))
 
 if not (_scripts_dir / "import_knowledge_base.py").is_file():
     pytest.skip(
-        "scripts/import_knowledge_base.py not found — un-skip once restored.",
+        "ops/import_knowledge_base.py not found — un-skip once restored.",
         allow_module_level=True,
     )
 

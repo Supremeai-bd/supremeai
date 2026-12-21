@@ -63,7 +63,7 @@ MIRROR_PREFIX = "public-mirror/"
 #: reference নিয়মে বিচার হয়। workflow/action/constitution/codeql, `scripts/lib/` ও test-infra
 #: পুরোটা global-ই থাকে — guard নিজেই এগুলো পড়ে, তাই ওখানে ছাড় নেই।
 SHARED_PREFIXES = (
-    ".github/", "scripts/lib/", "tests/fixtures/", "tests/data/", "tests/helpers/",
+    ".github/", "ops/lib/", "tests/fixtures/", "tests/data/", "tests/helpers/",
 )
 
 #: (#2094 C) `scripts/ci/`-এর যে অংশ global থাকবে — **গেট-কোর**।
@@ -102,7 +102,7 @@ SHARED_BASENAMES = (
     "ruff.toml", ".pre-commit-config.yaml", "vitest.config.*", "jest.config.*", ".env.example",
 )
 #: বাংলা: import alias-এর source root (PYTHONPATH=.:core; scripts/ci-তে sibling import)।
-SOURCE_ROOTS = ("core/", "src/", "scripts/ci/", "scripts/lib/", "scripts/")
+SOURCE_ROOTS = ("core/", "src/", "ops/ci/", "ops/lib/", "scripts/")
 #: বাংলা: এত সাধারণ নাম যে reference-মিল অর্থহীন শব্দ-মিল হতো।
 GENERIC_BASENAMES = {"__init__.py", "README.md", "index.ts", "index.js", "main.py", "app.py", "utils.py"}
 MIN_REFERENCE_LEN = 6
@@ -142,7 +142,7 @@ def is_shared(path: str) -> bool:
     import-graph ও reference নিয়ম হুবহু অপরিবর্তিত — অপ্রমাণিত কিছুই reuse হয় না।
     """
     name = posixpath.basename(path)
-    if path.startswith("scripts/ci/"):
+    if path.startswith("ops/ci/"):
         return is_guard_script(name)
     if path.startswith("config/"):
         return is_global_config(path)

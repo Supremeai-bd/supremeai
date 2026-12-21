@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(ROOT / "ops" / "ci"))
 
 import claim_order  # noqa: E402
 from claim_order import ClaimPolicy, claim_queue  # noqa: E402
@@ -91,7 +91,7 @@ def test_next_claimable_sh_uses_shared_order(tmp_path):
     fake.write_text(f"#!/bin/sh\ncat '{data}'\n", encoding="utf-8")
     fake.chmod(0o755)
     env = {**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"}
-    out = subprocess.run(["bash", str(ROOT / "scripts/agents/next_claimable.sh"), "ci", "5"],  # nosec B603 B607
+    out = subprocess.run(["bash", str(ROOT / "ops/agents/next_claimable.sh"), "ci", "5"],  # nosec B603 B607
                          capture_output=True, text=True, env=env, check=True).stdout
     assert "2049" in out and "CLAIM THIS" in out
     assert "2075" not in out and "has pr" not in out
@@ -99,7 +99,7 @@ def test_next_claimable_sh_uses_shared_order(tmp_path):
 
 
 def test_acquire_role_slot_skips_claimed(monkeypatch, policy):
-    sys.path.insert(0, str(ROOT / "scripts" / "agents"))
+    sys.path.insert(0, str(ROOT / "ops" / "agents"))
     mod = importlib.import_module("acquire_role_slot")
     payload = [issue(2075, "P0-critical", "status:claimed"), issue(2049, "P1-high", "handoff:ci")]
 

@@ -14,7 +14,7 @@ experience writer (#2530 → #2527 → #2514 F2) যে schema-তে turn outco
 - কোনো corpus নিজে থেকে বানানো হয় না — input JSONL-ই corpus; seed
   ``make_seed_traces.py`` নিজের golden suite থেকে বানায় (own corpus)।
 
-CLI: ``python infrastructure/tiny-brain-distill/build_trace_dataset.py``
+CLI: ``python infra/tiny-brain-distill/build_trace_dataset.py``
 (exit 0 = green; 2 = dataset/schema violation, fail-closed).
 """
 

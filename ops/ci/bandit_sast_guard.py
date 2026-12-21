@@ -106,7 +106,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GUARD_TAG = "[bandit-sast-guard]"
-BASELINE_PATH = Path("scripts/ci/bandit_sast_baseline.json")
+BASELINE_PATH = Path("ops/ci/bandit_sast_baseline.json")
 
 EXIT_PASS = 0
 EXIT_DRIFT = 1
@@ -115,7 +115,7 @@ EXIT_USAGE = 2
 PINNED_BANDIT = "1.9.4"
 SCAN_TARGETS = ("core", "scripts", "gateway", "browser", "skills", "examples", "infrastructure", "evals", "tooling")
 SCAN_TIMEOUT = 600
-KNOWN_SAMPLE = "core/examples/sample_buggy.py"
+KNOWN_SAMPLE = "apps/core/examples/sample_buggy.py"
 
 # Surfaces where drift fail-closes (agent-bridge-able via the zero-credential
 # bridge). Everything else in SCAN_TARGETS is a satellite mirror: report-only.
@@ -706,7 +706,7 @@ def self_test() -> bool:
     import bandit_sast_guard as g
 
     # 1. Exclusion predicate: the exact #1809 exclusion set.
-    assert not g.is_test_path("scripts/ci/bandit_sast_guard.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert not g.is_test_path("ops/ci/bandit_sast_guard.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert g.is_test_path("core/tests/test_x.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert g.is_test_path("scripts/agents/test_foo.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert g.is_test_path("core/api/conftest.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
@@ -721,7 +721,7 @@ def self_test() -> bool:
             {"filename": "scripts/a.py", "test_id": "B602", "issue_severity": "HIGH"},
             {"filename": "scripts/a.py", "test_id": "B602", "issue_severity": "HIGH"},
             {"filename": "scripts/test_a.py", "test_id": "B101"},
-            {"filename": "core/examples/sample_buggy.py", "test_id": "B102"},
+            {"filename": "apps/core/examples/sample_buggy.py", "test_id": "B102"},
             {"filename": "core/b.py", "test_id": "B324"},
             {"filename": "studio/outside.py", "test_id": "B101"},
         ]
@@ -784,7 +784,7 @@ def self_test() -> bool:
     # 5. Live wiring: roster + pre-push carry the guard (when run inside the repo).
     roster = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
     if roster.is_file():
-        assert "scripts/ci/bandit_sast_guard.py" in roster.read_text(encoding="utf-8"), (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
+        assert "ops/ci/bandit_sast_guard.py" in roster.read_text(encoding="utf-8"), (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             "guard missing from run_all_guards roster"
         )
     hook = REPO_ROOT / ".githooks" / "pre-push"

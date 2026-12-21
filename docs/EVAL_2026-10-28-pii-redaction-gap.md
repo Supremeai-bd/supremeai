@@ -3,7 +3,7 @@
 > **Provenance:** original evaluation 2026-10-28. This file was absent from the
 > tree after the 2026-10→12 history/docs churn; reconstructed 2026-12-20 from
 > the executable evidence that survived in-repo
-> (`scripts/ci/pii_redaction_gap_probe.py`, `tests/test_pii_redaction_gap_probe.py`).
+> (`ops/ci/pii_redaction_gap_probe.py`, `tests/test_pii_redaction_gap_probe.py`).
 > Claims below are limited to what that evidence pins.
 
 ## Contract under test

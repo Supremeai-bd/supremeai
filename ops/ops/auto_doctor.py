@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-scripts/ops/auto_doctor.py — Dynamic Auto-Doctor & Self-Healing Watchdog.
+ops/ops/auto_doctor.py — Dynamic Auto-Doctor & Self-Healing Watchdog.
 
 Architecture & Contract:
   - Universal Error Ingestion: Parses CI pipeline failure snippets, build logs, and Bridge rejections.
@@ -191,11 +191,11 @@ def self_test() -> int:
     assert "TS17001" in p1[0].root_cause  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Case 2: ModuleNotFoundError
-    py_fixture = "E   ModuleNotFoundError: No module named 'core.accessibility'"
+    py_fixture = "E   ModuleNotFoundError: No module named 'apps.core.accessibility'"
     p2 = doctor.diagnose_log(py_fixture)
     assert len(p2) == 1  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert p2[0].category == "PYTHON"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
-    assert "core.accessibility" in p2[0].root_cause  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "apps.core.accessibility" in p2[0].root_cause  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Case 3: Bridge multi-repo rejection
     bridge_fixture = (

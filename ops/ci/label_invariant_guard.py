@@ -23,9 +23,9 @@
 * `--max-violations` না দিলে যেকোনো একটি লঙ্ঘনেই fail (আজকের বাস্তবতা: ০)।
 
 Usage:
-    python3 scripts/ci/label_invariant_guard.py --check
-    python3 scripts/ci/label_invariant_guard.py --offline --fixture issues.json
-    python3 scripts/ci/label_invariant_guard.py --self-test
+    python3 ops/ci/label_invariant_guard.py --check
+    python3 ops/ci/label_invariant_guard.py --offline --fixture issues.json
+    python3 ops/ci/label_invariant_guard.py --self-test
 """
 
 from __future__ import annotations

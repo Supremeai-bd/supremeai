@@ -20,7 +20,7 @@ TOWER_SIG_RE = re.compile(r"##\s+Reflection Evidence", re.IGNORECASE)
 VERIFY_SIG_RE = re.compile(r"(3[- ]?Tier|Test Evidence)", re.IGNORECASE)
 
 # Six active domain prefixes for Federation boundary check
-DOMAIN_PREFIXES = ("studio/", "gateway/", "core/", "browser/", "vscode/", "scripts/", "tests/", "docs/", ".agents/", ".github/")
+DOMAIN_PREFIXES = ("studio/", "gateway/", "core/", "browser/", "vscode/", "ops/", "tests/", "docs/", ".agents/", ".github/")
 
 def run(cmd): return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
@@ -41,7 +41,7 @@ def check_issue_ref(text):
 def check_boundary(files):
     existing = [f for f in files if Path(f).exists()]
     if not existing: return []
-    r = run([sys.executable, "scripts/ci/boundary_sanitization_guard.py", "--files", *existing])
+    r = run([sys.executable, "ops/ci/boundary_sanitization_guard.py", "--files", *existing])
     return [l for l in (r.stdout+r.stderr).splitlines() if l.strip()] if r.returncode != 0 else []
 
 def check_lint(files):

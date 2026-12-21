@@ -14,7 +14,7 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "ci"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "ops" / "ci"))
 
 import pr_improvement_regression_guard as guard
 
@@ -34,7 +34,7 @@ def req(files, declared=None, **kw):
     return base
 
 
-GOOD_FUNC = cf("scripts/ci/guard.py", ["def check(x):", "    return x > 0"])
+GOOD_FUNC = cf("ops/ci/guard.py", ["def check(x):", "    return x > 0"])
 GOOD_TEST = cf(
     "tests/test_guard.py", ["def test_check():", "    assert check(1) is True"]
 )
@@ -58,13 +58,13 @@ class BeneficialCriteria(unittest.TestCase):
 
     def test_03_self_assert_style_counts(self):
         files = [
-            cf("scripts/ci/g.py", ["x = 1"]),
+            cf("ops/ci/g.py", ["x = 1"]),
             cf("tests/test_g.py", ["self.assertEqual(x, 1)"]),
         ]
         self.assertEqual(guard.evaluate(req(files))["verdict"], guard.PASS)
 
     def test_04_no_test_gain_fails(self):
-        r = guard.evaluate(req([cf("scripts/ci/g.py", ["x = 1"])]))
+        r = guard.evaluate(req([cf("ops/ci/g.py", ["x = 1"])]))
         self.assertEqual(r["verdict"], guard.FAIL)
         checks = {v["check"] for v in r["violations"]}
         self.assertIn("positive_test_gain", checks)
@@ -72,43 +72,43 @@ class BeneficialCriteria(unittest.TestCase):
     def test_05_fixed_failing_test_satisfies_gain(self):
         r = guard.evaluate(
             req(
-                [cf("scripts/ci/g.py", ["x = 1"])],
+                [cf("ops/ci/g.py", ["x = 1"])],
                 fixed_failing_tests=["tests/test_g.py::test_x"],
             )
         )
         self.assertEqual(r["verdict"], guard.PASS)
 
     def test_06_whitespace_only_fails_as_churn(self):
-        r = guard.evaluate(req([cf("scripts/ci/g.py", ["x = 1  "], ["x = 1"])]))
+        r = guard.evaluate(req([cf("ops/ci/g.py", ["x = 1  "], ["x = 1"])]))
         self.assertEqual(r["verdict"], guard.FAIL)
         checks = {v["check"] for v in r["violations"]}
         self.assertIn("rejection_of_cosmetic_churn", checks)
 
     def test_07_comment_only_fails_as_churn(self):
-        r = guard.evaluate(req([cf("scripts/ci/g.py", ["# nice comment"], ["x = 1"])]))
+        r = guard.evaluate(req([cf("ops/ci/g.py", ["# nice comment"], ["x = 1"])]))
         self.assertEqual(r["verdict"], guard.FAIL)
 
     def test_08_docstring_fence_only_fails_as_churn(self):
         r = guard.evaluate(
-            req([cf("scripts/ci/g.py", ['"""docstring line"""'], ["x = 1"])])
+            req([cf("ops/ci/g.py", ['"""docstring line"""'], ["x = 1"])])
         )
         self.assertEqual(r["verdict"], guard.FAIL)
 
     def test_09_pure_rename_fails_as_churn(self):
         r = guard.evaluate(
-            req([cf("scripts/ci/g.py", ["total = count + 1"], ["sum_ = count + 1"])])
+            req([cf("ops/ci/g.py", ["total = count + 1"], ["sum_ = count + 1"])])
         )
         self.assertEqual(r["verdict"], guard.FAIL)
 
     def test_10_rename_plus_logic_passes_churn(self):
         files = [
-            cf("scripts/ci/g.py", ["total = count + step"], ["sum_ = count + 1"]),
+            cf("ops/ci/g.py", ["total = count + step"], ["sum_ = count + 1"]),
             GOOD_TEST,
         ]
         self.assertEqual(guard.evaluate(req(files))["verdict"], guard.PASS)
 
     def test_11_mixed_whitespace_and_code_is_not_churn(self):
-        files = [cf("scripts/ci/g.py", ["x = 1  ", "y = x * 2"], ["x = 1"]), GOOD_TEST]
+        files = [cf("ops/ci/g.py", ["x = 1  ", "y = x * 2"], ["x = 1"]), GOOD_TEST]
         self.assertEqual(guard.evaluate(req(files))["verdict"], guard.PASS)
 
     def test_12_schema_touch_requires_verification(self):
@@ -169,7 +169,7 @@ class ZeroRegressionCriteria(unittest.TestCase):
     def test_18_assertion_relocation_allowed_alongside_real_work(self):
         files = [
             cf(
-                "scripts/ci/g.py",
+                "ops/ci/g.py",
                 ["def f():", "    return 2"],
                 ["def f():", "    return 1"],
             ),
@@ -187,7 +187,7 @@ class ZeroRegressionCriteria(unittest.TestCase):
     def test_18b_pure_relocation_only_diff_is_churn(self):
         files = [
             cf(
-                "scripts/ci/g.py",
+                "ops/ci/g.py",
                 ["def f():", "    return 1"],
                 ["def f():", "    return 1"],
             )
@@ -198,7 +198,7 @@ class ZeroRegressionCriteria(unittest.TestCase):
         self.assertEqual(r["verdict"], guard.FAIL)
 
     def test_19_out_of_scope_file_fails(self):
-        r = guard.evaluate(req([GOOD_FUNC], declared=["scripts/ci/other.py"]))
+        r = guard.evaluate(req([GOOD_FUNC], declared=["ops/ci/other.py"]))
         checks = {v["check"] for v in r["violations"]}
         self.assertIn("scope_contract_alignment", checks)
         self.assertEqual(r["verdict"], guard.FAIL)
@@ -208,7 +208,7 @@ class ZeroRegressionCriteria(unittest.TestCase):
             req(
                 [GOOD_FUNC, GOOD_TEST],
                 declared=[
-                    "scripts/ci/guard.py",
+                    "ops/ci/guard.py",
                     "tests/test_guard.py",
                     "docs/unused.md",
                 ],
@@ -249,7 +249,7 @@ class ZeroRegressionCriteria(unittest.TestCase):
 
     def test_25_public_api_removal_fails_without_note(self):
         files = [
-            cf("scripts/ci/g.py", [], ["def old_check(x):", "    return x"]),
+            cf("ops/ci/g.py", [], ["def old_check(x):", "    return x"]),
             GOOD_TEST,
         ]
         r = guard.evaluate(req(files))
@@ -258,7 +258,7 @@ class ZeroRegressionCriteria(unittest.TestCase):
 
     def test_26_migration_note_allows_removal(self):
         files = [
-            cf("scripts/ci/g.py", [], ["def old_check(x):", "    return x"]),
+            cf("ops/ci/g.py", [], ["def old_check(x):", "    return x"]),
             GOOD_TEST,
         ]
         r = guard.evaluate(req(files, migration_notes=["old_check -> new_check"]))
@@ -267,7 +267,7 @@ class ZeroRegressionCriteria(unittest.TestCase):
     def test_27_symbol_relocation_allows_removal(self):
         files = [
             cf(
-                "scripts/ci/g.py",
+                "ops/ci/g.py",
                 ["def old_check(x):", "    return x"],
                 ["def old_check(x):", "    return x"],
             ),
@@ -325,7 +325,7 @@ class FailClosedAndContract(unittest.TestCase):
         self.assertIn("failed_checks", r["zero_regression"])
 
     def test_33_empty_diff_is_churn_fail(self):
-        r = guard.evaluate(req([cf("scripts/ci/g.py")]))
+        r = guard.evaluate(req([cf("ops/ci/g.py")]))
         self.assertEqual(r["verdict"], guard.FAIL)
 
     def test_34_stats_fields(self):

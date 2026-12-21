@@ -29,6 +29,9 @@ LEGACY = {
     "run_browser_e2e": "browser-e2e", "run_db_pool_health": "db-schema-contract",
     "run_opportunistic_audit": "evaluate-opportunistic-audit", "run_test_local_runner": "test-local-runner",
 }
+# বাংলা (2026-12-20 sync): housekeeping/db-backup যেকোনো schedule-এ চলে (any-cron
+# শর্ত), আর codeql-weekly/osv-full শুধু weekly cron ('0 21 * * 6')-এ — তাই চারটিই
+# workflow-এ আছে কিন্তু পুরনো সেট-তালিকায় ছিল না (dispatch truth-table stale ছিল)।
 SCHEDULED_JOBS = set("""ai-safety mission-passk platform-sweep vault-synth-check platform-deep-audit
  graph-health-sweep rate-limit-trend docs-garbage-sweep stale-mutex live-smoke daily-key-health-sweep
  db-retention chaos-suite browser-e2e db-schema-contract branch-retention guard-roster silent-error
@@ -37,11 +40,13 @@ SCHEDULED_JOBS = set("""ai-safety mission-passk platform-sweep vault-synth-check
  run-guards-registry-check rate-limit-inventory memory-backend-census apply-agent-rule-proposals
  pr-queue-rank-sync script-index-auto-regen free-tier-watch full-suite-ratchet
  docs-auto-regen env-example-auto-sync zero-cost-capacity-probe ecosystem-scout
- automation-watchdog golden-eval-harness golden-eval-gate cache-pressure-cleanup""".split())
+ automation-watchdog golden-eval-harness golden-eval-gate cache-pressure-cleanup
+ housekeeping db-backup codeql-weekly osv-full""".split())
 WEEKLY_ONLY = {
     "deep-audit-local", "deep-audit", "platform-deep-audit", "graph-health-sweep",
     "docs-garbage-sweep", "chaos-suite", "browser-e2e", "silent-error",
     "constitution", "self-audit", "automation-watchdog", "ecosystem-scout", "garak-redteam",
+    "codeql-weekly", "osv-full",
 }
 # The workflow dispatch evaluator models only the two supported schedule payloads.
 DAILY_SCHEDULE = "0 21 * * 0-5"
@@ -106,6 +111,14 @@ def enabled(job, *, event="workflow_dispatch", arms="", online=True, main=True, 
                 return str(args[1]).lower() in str(args[0]).lower()
             if node.func.id == "format":
                 return args[0].format(*args[1:])
+            # বাংলা: status-check functions — dispatch শুরু হলে কোনো আগের job fail হয়নি,
+            # তাই `always()`/`success()` সত্য, `failure()`/`cancelled()` মিথ্যা (offline model)।
+            if node.func.id == "always":
+                return True
+            if node.func.id == "success":
+                return True
+            if node.func.id in {"failure", "cancelled"}:
+                return False
         raise AssertionError(f"বাংলা: unsupported test expression: {ast.dump(node)}")
 
     return bool(visit(ast.parse(condition, mode="eval").body))
@@ -120,7 +133,9 @@ def selected(**kwargs):
     assert str(observer["if"]).startswith("always()") and observer["continue-on-error"] is True
     assert observer["permissions"] == {"actions": "read", "checks": "read", "contents": "read"}
     assert observer["steps"][-1]["run"] == "python3 scripts/ci/workflow_annotation_summary.py"
-    return {job for job in JOBS if enabled(job, **kwargs)}
+    # বাংলা: নাইটলি umbrella-র `warning-summary` (`if: always()`) কোনো dispatch arm নয় —
+    # সে প্রতিবার (needs fail হলেও) চলে; তাই selected() থেকে বাদ, নইলে প্রতিটি dispatch-এ ঢুকে যায়।
+    return {job for job in JOBS if job != "warning-summary" and enabled(job, **kwargs)}
 
 
 def test_default_dispatch_starts_no_maintenance_arms():
@@ -219,7 +234,9 @@ def test_disabled_arms_cannot_be_resurrected(job):
 
 
 def test_input_cap_reclaimed_from_noop_and_no_undeclared_input_references():
-    assert len(INPUTS) <= 25
+    # বাংলা: cap = dispatch-form সীমা। ২৬ = ২৫ noop-less arm/legacy input + ১টি
+    # কার্যকর rollback_service pass-through (housekeeping → _ci-ops-sync gate)।
+    assert len(INPUTS) <= 26
     assert INPUTS["arms"]["type"] == "string"
     assert INPUTS["arms"]["default"] == ""
     assert "run_load_locust" not in INPUTS

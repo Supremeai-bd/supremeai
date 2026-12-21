@@ -9,12 +9,12 @@ Enforces:
 4. Restaging & priority rebalancing for the entire repository issue backlog.
 
 Usage:
-    python scripts/ci/issue_queue_manager.py audit
-    python scripts/ci/issue_queue_manager.py restage
-    python scripts/ci/issue_queue_manager.py insert --issue <num> --group <group> --seq <pos>
-    python scripts/ci/issue_queue_manager.py next --group <group> [--lane <lane>]
-    python scripts/ci/issue_queue_manager.py cascade-hold --group <group>
-    python scripts/ci/issue_queue_manager.py verify-claim --issue <num>
+    python ops/ci/issue_queue_manager.py audit
+    python ops/ci/issue_queue_manager.py restage
+    python ops/ci/issue_queue_manager.py insert --issue <num> --group <group> --seq <pos>
+    python ops/ci/issue_queue_manager.py next --group <group> [--lane <lane>]
+    python ops/ci/issue_queue_manager.py cascade-hold --group <group>
+    python ops/ci/issue_queue_manager.py verify-claim --issue <num>
 """
 
 import argparse

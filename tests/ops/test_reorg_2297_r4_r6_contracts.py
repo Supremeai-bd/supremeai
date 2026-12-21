@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-from scripts.ci import boundary_sanitization_guard as bsg
+from ops.ci import boundary_sanitization_guard as bsg
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 R1_JSON = REPO_ROOT / "config/ci/reorg_2297_r1_reconciliation.json"

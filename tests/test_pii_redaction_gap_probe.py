@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """tests/test_pii_redaction_gap_probe.py — pin the #1784 (R36) PII redaction state.
 
-The probe (scripts/ci/pii_redaction_gap_probe.py) is the executable half of
+The probe (ops/ci/pii_redaction_gap_probe.py) is the executable half of
 the PII-redaction-gap evaluation. This test file pins:
 
   1. the probe's hermetic self-test passes (subprocess, real CLI);
@@ -30,7 +30,7 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-PROBE = REPO_ROOT / "scripts" / "ci" / "pii_redaction_gap_probe.py"
+PROBE = REPO_ROOT / "ops" / "ci" / "pii_redaction_gap_probe.py"
 
 
 def _run(*extra: str) -> tuple[int, str]:

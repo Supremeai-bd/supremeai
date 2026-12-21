@@ -59,7 +59,7 @@ Supabase প্রোডাকশনে দুই ধরনের ব্যা�
 ### ধাপ ৪: ডাটাবেজ ইন্টিগ্রিটি ও RLS ভেরিফিকেশন
 রিস্টোর সম্পন্ন হওয়ার পর MCP Control Tower থেকে স্কিমা ও কোর টেবিলের উপস্থিতি ভেরিফাই করুন:
 ```bash
-python scripts/ci/schema_contract_check.py
+python ops/ci/schema_contract_check.py
 ```
 যাচাই করুন: `api_keys`, `task_history`, `tenant_limits`, `users`, `conversation_context` সক্রিয় আছে কি না।
 
@@ -74,8 +74,8 @@ python scripts/ci/schema_contract_check.py
 ## Drill log
 
 প্রতিটি restore drill-এর লিখিত প্রমাণ এখানে append হয় — "a drill without written evidence did not happen"।
-ড্রিলের আগে `python scripts/backup/drill_preflight.py` (prerequisite যাচাই, read-only) চালান, তারপর
-`python scripts/backup/drill_preflight.py --template`-এর আউটপুট পূরণ করে নিচে যোগ করুন (নতুনটা উপরে)।
+ড্রিলের আগে `python ops/backup/drill_preflight.py` (prerequisite যাচাই, read-only) চালান, তারপর
+`python ops/backup/drill_preflight.py --template`-এর আউটপুট পূরণ করে নিচে যোগ করুন (নতুনটা উপরে)।
 CI-র fast guard lane `--check` দিয়ে এই section ও উপরের RPO/RTO টেবিলের উপস্থিতি পাহারা দেয়।
 
 _এখনো কোনো ড্রিল রেকর্ড হয়নি।_

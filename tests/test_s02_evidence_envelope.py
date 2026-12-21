@@ -28,7 +28,7 @@ def make_env(**overrides):
         "alternatives_rejected": ["keep regex ladders", "external validation service"],
         "scope_paths": [
             "docs/S02_STRUCTURED_EVIDENCE_SPEC.md",
-            "scripts/tower/pr_evidence_envelope.py",
+            "ops/tower/pr_evidence_envelope.py",
         ],
     }
     base.update(overrides)
@@ -107,8 +107,8 @@ class UnitValidation(unittest.TestCase):
 
     def test_11_safe_paths_allowed(self):
         for p in (
-            "scripts/tower/x.py",
-            "scripts/ci/y.py",
+            "ops/tower/x.py",
+            "ops/ci/y.py",
             "docs/S02_SPEC.md",
             "tests/test_x.py",
             "examples/curl-tests/z.sh",

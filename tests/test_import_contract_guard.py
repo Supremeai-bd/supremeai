@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts" / "ci" / "import_contract_guard.py"
+SCRIPT = ROOT / "ops" / "ci" / "import_contract_guard.py"
 
 
 def _run(*args: str) -> subprocess.CompletedProcess[str]:
@@ -73,5 +73,5 @@ def test_contracts_file_is_not_empty() -> None:
 
 def test_guard_is_wired_into_the_roster() -> None:
     """A guard nobody runs is the exact failure this batch fixed."""
-    roster = (ROOT / "scripts" / "ci" / "run_all_guards.py").read_text(encoding="utf-8")
+    roster = (ROOT / "ops" / "ci" / "run_all_guards.py").read_text(encoding="utf-8")
     assert "import_contract_guard.py" in roster
