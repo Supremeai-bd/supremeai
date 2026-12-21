@@ -8,6 +8,7 @@ HITL-অনুমোদন PR-লিস্টেই rank-অনুসারে �
 """
 
 import importlib.util
+import subprocess
 import sys
 from pathlib import Path
 
@@ -1343,6 +1344,38 @@ def test_green_checks_are_neither():
     mod = _load_status_labels()
     green = [{"name": "PR Verification", "status": "COMPLETED", "conclusion": "SUCCESS"}]
     assert mod.ci_failure_state(green) == (False, False)
+
+
+def test_set_labels_mirror_403_degrades_main_repo_stays_fail_closed(monkeypatch):
+    """2026-12-21 (run 50749537979): token pool repo-scope ছাড়া বাছাই করে —
+    public-mirror 403 (Resource not accessible) deterministic token-scope সীমা,
+    retry নিষ্ফল। Mirror-এ warning-এ নামে; main-repo (supremeai) write তবু
+    ৩ চেষ্টার পর fail-closed raise করে — visibility চাকতি অক্ষত থাকে।"""
+    m = _load_module()
+
+    class _Res:
+        def __init__(self, rc, stderr=""):
+            self.returncode, self.stderr = rc, stderr
+
+    calls = {"n": 0}
+
+    def run_403(*_a, **_k):
+        calls["n"] += 1
+        return _Res(1, "gh: Resource not accessible by integration (HTTP 403)")
+
+    monkeypatch.setattr(m.subprocess, "run", run_403)
+    monkeypatch.setattr(m.time, "sleep", lambda _s: None)
+
+    # mirror: deterministic 403 → single attempt, warning, no raise
+    calls["n"] = 0
+    m._set_labels("supremeai-public", 1145, ["queue:rank-1"], dry=False)
+    assert calls["n"] == 1, "deterministic 403 must not burn retries"
+
+    # main repo: still fail-closed after 3 attempts
+    calls["n"] = 0
+    with pytest.raises(subprocess.CalledProcessError):
+        m._set_labels("supremeai", 9, ["queue:rank-1"], dry=False)
+    assert calls["n"] == 3
 
 
 def test_rank_plan_excludes_non_main_base_prs() -> None:

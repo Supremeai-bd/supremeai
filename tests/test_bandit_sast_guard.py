@@ -99,7 +99,7 @@ def test_aggregation_applies_exclusions_and_counts() -> None:
             {"filename": "ops/a.py", "test_id": "B602"},
             {"filename": "ops/a.py", "test_id": "B602"},
             {"filename": "ops/test_a.py", "test_id": "B101"},
-            {"filename": "core/examples/sample_buggy.py", "test_id": "B102"},
+            {"filename": "apps/core/examples/sample_buggy.py", "test_id": "B102"},
             {"filename": "core/b.py", "test_id": "B324"},
             {"filename": "studio/outside.py", "test_id": "B101"},
             {"filename": "", "test_id": "B101"},
