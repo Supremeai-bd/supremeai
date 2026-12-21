@@ -38,6 +38,7 @@ logger = logging.getLogger("supremeai.model_bindings")
 _CACHE_TTL_S = 5.0
 
 _PATH_ENV = "SUPREMEAI_MODEL_BINDINGS_PATH"
+_DSN_ENVS = ("SUPREMEAI_MODEL_BINDINGS_DSN", "SUPABASE_DATABASE_URL", "DATABASE_URL")
 _DEFAULT_RELATIVE_PATH = "config/model_bindings.sqlite3"
 
 _LOCK = threading.Lock()
@@ -72,6 +73,54 @@ CREATE TABLE IF NOT EXISTS binding_audit (
   payload TEXT NOT NULL DEFAULT ''
 );
 """
+
+_PG_SCHEMA = """
+CREATE TABLE IF NOT EXISTS model_bindings (
+  binding_key    TEXT PRIMARY KEY,
+  scope          TEXT NOT NULL,
+  provider       TEXT NOT NULL,
+  key_label      TEXT NOT NULL DEFAULT '',
+  models_json    TEXT NOT NULL,
+  default_model  TEXT NOT NULL DEFAULT '',
+  vision_json    TEXT NOT NULL DEFAULT '[]',
+  rate_limit_per_min INTEGER,
+  enabled        INTEGER NOT NULL DEFAULT 1,
+  priority       INTEGER NOT NULL DEFAULT 100,
+  note           TEXT NOT NULL DEFAULT '',
+  updated_by     TEXT NOT NULL DEFAULT '',
+  updated_at     TEXT NOT NULL DEFAULT (NOW()::text)
+);
+CREATE TABLE IF NOT EXISTS binding_audit (
+  id SERIAL PRIMARY KEY,
+  ts TEXT NOT NULL DEFAULT (NOW()::text),
+  action TEXT NOT NULL,
+  binding_key TEXT NOT NULL,
+  actor TEXT NOT NULL DEFAULT '',
+  payload TEXT NOT NULL DEFAULT ''
+);
+"""
+
+
+def _postgres_dsn() -> str:
+    """Return Postgres DSN when configured (and explicit SQLite path env is not set)."""
+    if os.getenv(_PATH_ENV, "").strip():
+        return ""
+    for name in _DSN_ENVS:
+        val = os.getenv(name, "").strip()
+        if val.startswith(("postgres://", "postgresql://")):
+            return val
+    return ""
+
+
+def _pg_connect(dsn: str):
+    import psycopg2
+    import psycopg2.extras
+
+    conn = psycopg2.connect(dsn, connect_timeout=5)
+    with conn.cursor() as cur:
+        cur.execute(_PG_SCHEMA)
+    conn.commit()
+    return conn, psycopg2.extras.RealDictCursor
 
 
 def db_path() -> Path:
@@ -118,11 +167,21 @@ def _load_all() -> Dict[str, Dict[str, Any]]:
             # বাংলা: double-check — লকের ভিতরে অন্য থ্রেড রিফ্রেশ করে থাকলে সেটাই নিই।
             if _CACHE is not None and time.monotonic() - _CACHE_AT <= _CACHE_TTL_S:
                 return _CACHE
-            conn = _connect()
-            try:
-                rows = conn.execute("SELECT * FROM model_bindings").fetchall()
-            finally:
-                conn.close()
+            dsn = _postgres_dsn()
+            if dsn:
+                conn, cursor_factory = _pg_connect(dsn)
+                try:
+                    with conn.cursor(cursor_factory=cursor_factory) as cur:
+                        cur.execute("SELECT * FROM model_bindings")
+                        rows = cur.fetchall()
+                finally:
+                    conn.close()
+            else:
+                conn = _connect()
+                try:
+                    rows = conn.execute("SELECT * FROM model_bindings").fetchall()
+                finally:
+                    conn.close()
             table: Dict[str, Dict[str, Any]] = {}
             for row in rows:
                 try:
@@ -133,7 +192,7 @@ def _load_all() -> Dict[str, Dict[str, Any]]:
             _CACHE_AT = time.monotonic()
             _set_error("")
             return table
-    except (sqlite3.Error, OSError) as exc:
+    except Exception as exc:  # noqa: BLE001 — fail-open for both SQLite and Postgres
         _set_error(f"{type(exc).__name__}: {exc}")
         logger.warning("model_bindings: store unavailable, falling back to env defaults (%s)", type(exc).__name__)
         _CACHE = {}
@@ -244,67 +303,125 @@ def get_binding(binding_key: str) -> Optional[Dict[str, Any]]:
 
 
 def upsert_binding(binding: Dict[str, Any], actor: str = "admin") -> Dict[str, Any]:
-    conn = _connect()
-    try:
-        conn.execute(
-            """
-            INSERT INTO model_bindings
-              (binding_key, scope, provider, key_label, models_json, default_model,
-               vision_json, rate_limit_per_min, enabled, priority, note, updated_by, updated_at)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'))
-            ON CONFLICT(binding_key) DO UPDATE SET
-              scope=excluded.scope, provider=excluded.provider, key_label=excluded.key_label,
-              models_json=excluded.models_json, default_model=excluded.default_model,
-              vision_json=excluded.vision_json, rate_limit_per_min=excluded.rate_limit_per_min,
-              enabled=excluded.enabled, priority=excluded.priority, note=excluded.note,
-              updated_by=excluded.updated_by, updated_at=datetime('now')
-            """,
-            (
-                binding["binding_key"], binding["scope"], binding["provider"], binding["key_label"],
-                json.dumps(binding["models"]), binding["default_model"],
-                json.dumps(binding["vision_models"]), binding["rate_limit_per_min"],
-                1 if binding["enabled"] else 0, binding["priority"], binding["note"], actor,
-            ),
-        )
-        conn.execute(
-            "INSERT INTO binding_audit (action, binding_key, actor, payload) VALUES (?,?,?,?)",
-            ("upsert", binding["binding_key"], actor, json.dumps(binding, default=str)[:1000]),
-        )
-        conn.commit()
-    finally:
-        conn.close()
+    params = (
+        binding["binding_key"], binding["scope"], binding["provider"], binding["key_label"],
+        json.dumps(binding["models"]), binding["default_model"],
+        json.dumps(binding["vision_models"]), binding["rate_limit_per_min"],
+        1 if binding["enabled"] else 0, binding["priority"], binding["note"], actor,
+    )
+    audit_params = ("upsert", binding["binding_key"], actor, json.dumps(binding, default=str)[:1000])
+    dsn = _postgres_dsn()
+    if dsn:
+        conn, _ = _pg_connect(dsn)
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO model_bindings
+                      (binding_key, scope, provider, key_label, models_json, default_model,
+                       vision_json, rate_limit_per_min, enabled, priority, note, updated_by, updated_at)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,NOW()::text)
+                    ON CONFLICT(binding_key) DO UPDATE SET
+                      scope=EXCLUDED.scope, provider=EXCLUDED.provider, key_label=EXCLUDED.key_label,
+                      models_json=EXCLUDED.models_json, default_model=EXCLUDED.default_model,
+                      vision_json=EXCLUDED.vision_json, rate_limit_per_min=EXCLUDED.rate_limit_per_min,
+                      enabled=EXCLUDED.enabled, priority=EXCLUDED.priority, note=EXCLUDED.note,
+                      updated_by=EXCLUDED.updated_by, updated_at=NOW()::text
+                    """,
+                    params,
+                )
+                cur.execute(
+                    "INSERT INTO binding_audit (action, binding_key, actor, payload) VALUES (%s,%s,%s,%s)",
+                    audit_params,
+                )
+            conn.commit()
+        finally:
+            conn.close()
+    else:
+        conn = _connect()
+        try:
+            conn.execute(
+                """
+                INSERT INTO model_bindings
+                  (binding_key, scope, provider, key_label, models_json, default_model,
+                   vision_json, rate_limit_per_min, enabled, priority, note, updated_by, updated_at)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'))
+                ON CONFLICT(binding_key) DO UPDATE SET
+                  scope=excluded.scope, provider=excluded.provider, key_label=excluded.key_label,
+                  models_json=excluded.models_json, default_model=excluded.default_model,
+                  vision_json=excluded.vision_json, rate_limit_per_min=excluded.rate_limit_per_min,
+                  enabled=excluded.enabled, priority=excluded.priority, note=excluded.note,
+                  updated_by=excluded.updated_by, updated_at=datetime('now')
+                """,
+                params,
+            )
+            conn.execute(
+                "INSERT INTO binding_audit (action, binding_key, actor, payload) VALUES (?,?,?,?)",
+                audit_params,
+            )
+            conn.commit()
+        finally:
+            conn.close()
     _invalidate()
     return dict(binding)
 
 
 def delete_binding(binding_key: str, actor: str = "admin") -> bool:
-    conn = _connect()
-    try:
-        cur = conn.execute("DELETE FROM model_bindings WHERE binding_key = ?", (binding_key,))
-        conn.execute(
-            "INSERT INTO binding_audit (action, binding_key, actor, payload) VALUES (?,?,?,?)",
-            ("delete", binding_key, actor, ""),
-        )
-        conn.commit()
-        deleted = cur.rowcount > 0
-    finally:
-        conn.close()
+    dsn = _postgres_dsn()
+    if dsn:
+        conn, _ = _pg_connect(dsn)
+        try:
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM model_bindings WHERE binding_key = %s", (binding_key,))
+                deleted = cur.rowcount > 0
+                cur.execute(
+                    "INSERT INTO binding_audit (action, binding_key, actor, payload) VALUES (%s,%s,%s,%s)",
+                    ("delete", binding_key, actor, ""),
+                )
+            conn.commit()
+        finally:
+            conn.close()
+    else:
+        conn = _connect()
+        try:
+            cur = conn.execute("DELETE FROM model_bindings WHERE binding_key = ?", (binding_key,))
+            conn.execute(
+                "INSERT INTO binding_audit (action, binding_key, actor, payload) VALUES (?,?,?,?)",
+                ("delete", binding_key, actor, ""),
+            )
+            conn.commit()
+            deleted = cur.rowcount > 0
+        finally:
+            conn.close()
     _invalidate()
     return deleted
 
 
 def recent_audit(limit: int = 50) -> List[Dict[str, Any]]:
     try:
-        conn = _connect()
-        try:
-            rows = conn.execute(
-                "SELECT ts, action, binding_key, actor, payload FROM binding_audit ORDER BY id DESC LIMIT ?",
-                (int(limit),),
-            ).fetchall()
-        finally:
-            conn.close()
+        dsn = _postgres_dsn()
+        if dsn:
+            conn, cursor_factory = _pg_connect(dsn)
+            try:
+                with conn.cursor(cursor_factory=cursor_factory) as cur:
+                    cur.execute(
+                        "SELECT ts, action, binding_key, actor, payload FROM binding_audit ORDER BY id DESC LIMIT %s",
+                        (int(limit),),
+                    )
+                    rows = cur.fetchall()
+            finally:
+                conn.close()
+        else:
+            conn = _connect()
+            try:
+                rows = conn.execute(
+                    "SELECT ts, action, binding_key, actor, payload FROM binding_audit ORDER BY id DESC LIMIT ?",
+                    (int(limit),),
+                ).fetchall()
+            finally:
+                conn.close()
         return [dict(r) for r in rows]
-    except (sqlite3.Error, OSError) as exc:
+    except Exception as exc:  # noqa: BLE001
         _set_error(f"{type(exc).__name__}: {exc}")
         return []
 
@@ -487,10 +604,12 @@ def catalog_summary() -> Dict[str, Any]:
 
 
 def status_snapshot() -> Dict[str, Any]:
-    """Health row for /admin/model-bindings — store path, row count, last error."""
+    """Health row for /admin/model-bindings — store backend, row count, last error."""
     table = _load_all()
+    backend = "postgres" if _postgres_dsn() else "sqlite"
     return {
-        "db_path": str(db_path()),
+        "backend": backend,
+        "db_path": str(db_path()) if backend == "sqlite" else "postgres",
         "bindings": len(table),
         "enabled": sum(1 for v in table.values() if v["enabled"]),
         "cache_ttl_s": _CACHE_TTL_S,
