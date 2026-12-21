@@ -1,15 +1,15 @@
 {
   "schema": "provider-key-inventory/1",
-  "generated_at": "2026-12-21T01:09:56.460709+00:00",
+  "generated_at": "2026-12-21T07:37:54.973506+00:00",
   "plan_ref": "owner-unified-key-plan K1.1 (chat 2026-11-30); chokepoints = K1.5 guard seed",
   "totals": {
-    "files_with_provider_keys": 101,
+    "files_with_provider_keys": 105,
     "roles": {
       "send": 26,
-      "config": 66,
-      "read": 9
+      "config": 69,
+      "read": 10
     },
-    "pending_migration": 35,
+    "pending_migration": 36,
     "chokepoint_files": 1
   },
   "files": [
@@ -549,6 +549,51 @@
       "chokepoint": false
     },
     {
+      "path": "infra/mcp-control-plane/src/lib/env.ts",
+      "role": "config",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "infra/mcp-control-plane/src/lib/key_probe.ts",
+      "role": "config",
+      "providers": [
+        "cerebras",
+        "cohere",
+        "deepseek",
+        "gemini",
+        "groq",
+        "hf",
+        "mistral",
+        "openai",
+        "openrouter",
+        "together"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "infra/mcp-control-plane/src/lib/semantic_cache.ts",
+      "role": "read",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "infra/mcp-control-plane/test_infisical_verify_keys.ts",
+      "role": "config",
+      "providers": [
+        "cohere",
+        "gemini",
+        "groq",
+        "mistral",
+        "openai"
+      ],
+      "chokepoint": false
+    },
+    {
       "path": "ops/agents/credential_manager.py",
       "role": "config",
       "providers": [
@@ -1022,6 +1067,7 @@
     "apps/core/tools/media/voice.py",
     "apps/core/tools/multi_model_knowledge_distiller.py",
     "apps/gateway/service/frontend_compat_speech.py",
+    "infra/mcp-control-plane/src/lib/semantic_cache.ts",
     "ops/ci/ai_pr_evaluator.py",
     "ops/ci/kaggle_learning_bridge.py",
     "ops/ci/provider_key_inventory.py",
