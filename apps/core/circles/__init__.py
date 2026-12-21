@@ -7,9 +7,15 @@ Public surface:
 - governance_core: the small Global Governance Core
 - registry:  legacy flat registry (pre-FCC compatibility surface)
 - bootstrap: build_circle_registry (legacy) + build_federation (FCC)
+  + process-wide singleton (get/reset_governance_core — composition root, #2567)
 """
 
-from core.circles.bootstrap import build_circle_registry, build_federation
+from core.circles.bootstrap import (
+    build_circle_registry,
+    build_federation,
+    get_governance_core,
+    reset_governance_core,
+)
 from core.circles.centers import CircleCenter, build_default_centers
 from core.circles.contracts import (
     CapabilityRef,
@@ -30,12 +36,7 @@ from core.circles.envelopes import (
     result_envelope_from_execution,
 )
 from core.circles.event_journal import CircleEventJournal, circle_event_journal
-from core.circles.governance_core import (
-    GovernanceCore,
-    default_global_policy,
-    get_governance_core,
-    reset_governance_core,
-)
+from core.circles.governance_core import GovernanceCore, default_global_policy
 from core.circles.manifests import default_manifests
 from core.circles.registry import CircleRegistry, circle_registry
 

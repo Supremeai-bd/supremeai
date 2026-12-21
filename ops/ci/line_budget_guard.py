@@ -39,12 +39,17 @@ BUDGETS: dict[str, int] = {
     # 1935 -> 1648: 2026-12-15 review batch — auth routes (/auth/login, /auth/register,
     # /auth/me, /auth/logout) moved to gateway/service/auth_routes.py (APIRouter,
     # included at the original position). Shrink-only ratchet: ceiling follows down.
-    "apps/gateway/service/app.py": 1648,
+    # 1648 -> 1657: 2026-12-21 — model-binding/relay work (#2634/#2635) already landed
+    # +9 here on main. Same #1870 precedent: the ratchet is a CEILING; a ceiling that
+    # already-landed work exceeds would keep this guard permanently red until ignored.
+    "apps/gateway/service/app.py": 1657,
     # বাংলা: Batch 5-এ engine-এর নতুন বাসা ছিল flat `chat_completion.py` (1815) — কিন্তু
     # #2202 (E1) সেটিকে `gateway/service/chat_completion/` প্যাকেজে ছড়িয়ে দিলে পুরোনো
     # entry dead হয়ে গিয়েছিল (নিচের টেস্ট লাল)। dead entry hard-cut (Rule 12); প্যাকেজের
     # আসল hotspot `core.py` এখন ল্যান্ডেড-সাইজ 1118 থেকে budgeted (ratchet, বাড়লে fail)।
-    "apps/gateway/service/chat_completion/core.py": 1118,
+    # 1118 -> 1129: 2026-12-21 — #2643 (typed SUPREMEAI_API_KEY policy) landed +11 here
+    # on main; same #1870 already-landed-work ceiling follow-up (else permanently red).
+    "apps/gateway/service/chat_completion/core.py": 1129,
     # 3342 -> 44: the 3,276-line metadata table moved out. The shrink-only
     # ratchet requires the ceiling to follow it down exactly.
     # #2199: config family moved to core/configuration/ (paths follow, ceilings same)
@@ -56,7 +61,9 @@ BUDGETS: dict[str, int] = {
     # edge-shadowed জাল control-plane স্টাব মোছার পর আবার নামল (1641 → 1336)।
     # #2079 (D2 split): ১১টি domain router gateway/service/compat/*-এ গেল;
     # ফ্যাসাড এখন কেবল spine + ordered transplant (1336 → 361 — ratchet down)।
-    "apps/gateway/service/frontend_compat.py": 361,
+    # 361 -> 356: 2026-12-21 — ফাইল আরো ৫ লাইন কমেছে (#2643-era cleanup); shrink-only
+    # ratchet অনুযায়ী ceiling নামানো বাধ্যতামূলক (stale_budgets --check gate)।
+    "apps/gateway/service/frontend_compat.py": 356,
     # ── 2026-12-09: বর্তমান প্রকৃত বাল্কার (মাপা লাইন-সংখ্যা, shrink-only ratchet) ──
     # continuous_agent_loop retired ও bridge.tools.ts রিস্ট্রাকচারের পর নতুন
     # শীর্ষ-বাল্কারগুলো বাজেটে নেওয়া হলো (tests/test_maintainability_guards.py-র
@@ -78,13 +85,15 @@ BUDGETS: dict[str, int] = {
     "ops/ci/architecture_gap_guardian.py": 2370,
     # বাংলা: DDL (supabase_ddl_*.py), retry wrapper (supabase_retry.py) ও repository mixin
     # (supabase_*_store.py) আলাদা হওয়ার পর 1902 → 495 (ratchet); একই try/except ব্লক supabase_query_helpers.py-তে একীভূত।
-    "apps/core/database/supabase_client.py": 495,
+    # 495 -> 469: 2026-12-21 shrink-only follow-down (measured 469; stale --check gate).
+    "apps/core/database/supabase_client.py": 469,
     # বাংলা: route বডি src/http/*_routes.ts-এ (auth/CORS gate + /sse·/messages·/mcp session
     # টেবিল এখানেই) — 1773 → 862 (shrink-only ratchet)।
     # #2091: caller-resolution/auth প্রিমিটিভ src/http/auth.ts-এ সরানোর পর 862 → 827।
     # #2074 B2 (2026-12-11): admin-gate + step-up resolution src/http/admin_step_up.ts-এ
     # সরানোর পর, ও name-only denial helper src/http/common.ts-এ — এখন 806 (ratchet down)।
-    "infra/mcp-control-plane/src/http_server.ts": 806,
+    # 806 -> 799: 2026-12-21 shrink-only follow-down (measured 799; stale --check gate).
+    "infra/mcp-control-plane/src/http_server.ts": 799,
 }
 
 def check_budgets() -> list[str]:

@@ -508,6 +508,30 @@ def test_required_ci_and_security_gates_stay_in_the_serial_rank_one_lane():
     assert "verify-pr" not in unified_jobs()
 
 
+def test_ai_review_job_feeds_the_collective_verdict_into_rank_gate():
+    """owner 2026-12-21: ai-review আগে rank-gate চলে — precheck একই রানে verdict পায়।
+
+    Job fail-open (কখনো লাল নয়); verdict অনুপস্থিত/ঝুঁকিমুক্ত নয় বলেই precheck
+    fail-closed hold করে — admin manually approve শুধু ওই দুই অবস্থায়।
+    """
+    jobs = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
+    ai_review = jobs["ai-review"]
+    assert "ai-review" in jobs["rank-gate"]["needs"]
+    assert set(ai_review["needs"]) == {"fast-preflight", "priority-retry"}
+    assert ai_review["permissions"]["pull-requests"] == "write"
+    cond = " ".join(ai_review["if"].split())
+    assert "github.event_name == 'pull_request_review'" in cond
+    assert "!github.event.pull_request.draft" in cond
+    # fork PR-ও ধরা হয় (head.repo filter নেই) — token read-only হলে comment ব্যর্থ,
+    # fail-open exit 0; verdict না পেলে precheck-ই admin hold করে।
+    assert "head.repo.full_name" not in cond
+    run = next(step["run"] for step in ai_review["steps"] if "run" in step)
+    assert "ai_pr_review.py --pr" in run
+    checkout = next(step for step in ai_review["steps"] if step.get("uses", "").startswith("actions/checkout@"))
+    assert checkout["with"]["ref"] == "main"  # trusted main — PR-authored কোড চলে না
+    assert checkout["with"]["persist-credentials"] is False
+
+
 def test_duplicate_guard_runs_once_per_pr_and_stays_fail_closed():
     import os
 
