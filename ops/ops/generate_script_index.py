@@ -397,7 +397,7 @@ def _load_committed_index() -> Optional[str]:
     """
     try:
         result = subprocess.run(  # nosec B603 B607 - subprocess.run with static list-argv tool invocation (repo-owned tools, no user input)
-            ["git", "-C", str(REPO_ROOT), "show", "HEAD:./scripts/ops/_INDEX.md"],
+            ["git", "-C", str(REPO_ROOT), "show", "HEAD:./ops/ops/_INDEX.md"],
             cwd=REPO_ROOT,
             capture_output=True,
             text=True,

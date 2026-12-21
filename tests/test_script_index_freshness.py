@@ -37,7 +37,7 @@ INDEX = REPO_ROOT / "ops" / "ops" / "_INDEX.md"
 ROSTER = REPO_ROOT / "ops" / "ci" / "run_all_guards.py"
 PREFLIGHT = REPO_ROOT / "ops" / "ci" / "deploy_preflight_guard.py"
 
-STALE_PATH_REF = "ops/generate_script_index.py"
+STALE_PATH_REF = "`ops/generate_script_index.py`"
 CANONICAL_PATH_REF = "ops/ops/generate_script_index.py"
 
 

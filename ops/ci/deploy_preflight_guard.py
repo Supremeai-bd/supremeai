@@ -81,8 +81,8 @@ def _script_index_freshness() -> list[str]:
     is stale, killing the ordering class regardless of workflow ordering.
     """
     errors: list[str] = []
-    gen = REPO_ROOT / "scripts" / "ops" / "generate_script_index.py"
-    index = REPO_ROOT / "scripts" / "ops" / "_INDEX.md"
+    gen = REPO_ROOT / "ops" / "ops" / "generate_script_index.py"
+    index = REPO_ROOT / "ops" / "ops" / "_INDEX.md"
     if not gen.is_file() or not index.is_file():
         # Mirror layouts without the ops index tree: nothing to guard here.
         return errors
