@@ -274,8 +274,9 @@ def admin_summary() -> Dict[str, Any]:
     """Catalog view for the admin dashboard (GET /admin/model-bindings → key_types)."""
     try:
         catalog = load_catalog()
-    except ValueError as exc:
-        return {"error": str(exc), "types": {}}
+    except ValueError:
+        logger.warning("key_type_policy: catalog invalid during admin_summary")
+        return {"error": "key_type_catalog_invalid", "types": {}}
     return {
         "types": {
             name: {
