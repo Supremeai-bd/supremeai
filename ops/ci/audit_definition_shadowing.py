@@ -21,10 +21,10 @@ report:
 
 Modes:
 
-- ``--check`` (CI gate, wired in ``scripts/ci/run_all_guards.py``): read-only,
+- ``--check`` (CI gate, wired in ``ops/ci/run_all_guards.py``): read-only,
   writes nothing, exits 1 on any finding. The tree reached ZERO findings on
   2026-12-07 (the last two — ``admin_sovereignty_guard.quarantine_decision``
-  and the merged-in second ``main`` of ``scripts/testing/test_runners.py`` —
+  and the merged-in second ``main`` of ``ops/testing/test_runners.py`` —
   were fixed when this was wired), so the gate is strict rather than a ratchet.
   Combine with ``--baseline <file>`` to fall back to ratchet semantics.
 - Default (no flag): report-only, exit 0, writes ``--output``.

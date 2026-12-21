@@ -21,9 +21,9 @@ reconciliation ছিল না — তাই লাইভ সার্ভিস
 `--advisory` হলে ব্যর্থতাও non-fatal (PR lane-এর জন্য)।
 
 ব্যবহার:
-    python3 scripts/ci/reconcile_deploy_ledger.py --check [--targets core,mcp] [--json]
-    python3 scripts/ci/reconcile_deploy_ledger.py --check --apply
-    python3 scripts/ci/reconcile_deploy_ledger.py --check --advisory   # PR lane
+    python3 ops/ci/reconcile_deploy_ledger.py --check [--targets core,mcp] [--json]
+    python3 ops/ci/reconcile_deploy_ledger.py --check --apply
+    python3 ops/ci/reconcile_deploy_ledger.py --check --advisory   # PR lane
 """
 
 from __future__ import annotations

@@ -4,7 +4,7 @@ backend/scripts/migrate_files_to_db.py  (ক্যানোনিকাল ভ�
 SupremeAI 2.0 — Code-to-Database migration script (একক ক্যানোনিকাল ভার্সন)
 
 এই স্ক্রিপ্টটা নিচের দুইটা ডুপ্লিকেট/broken স্ক্রিপ্টকে replace করে:
-  - scripts/migrate_files_to_db.py        (ভুল import path: tools.mcp_supabase, আসলে tools.mcp.mcp_supabase)
+  - ops/migrate_files_to_db.py        (ভুল import path: tools.mcp_supabase, আসলে tools.mcp.mcp_supabase)
   - backend/scripts/migrate_files_to_db.py (আগের ভার্সনে DROP TABLE CASCADE ছিল — প্রতি রান এ ডেটা মুছে যেত!)
 
 🚨 গুরুত্বপূর্ণ ফিক্স:

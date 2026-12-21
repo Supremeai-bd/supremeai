@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-19
 **Revision reviewed:** `b5d47ba` (`main`)
-**Scope:** the chat / provider / agent-execution path (`gateway/`, `core/`, `infrastructure/mcp-control-plane/`, CI + docs)
+**Scope:** the chat / provider / agent-execution path (`gateway/`, `core/`, `infra/mcp-control-plane/`, CI + docs)
 **Method:** static read of the hot paths, four live service handshakes, two runnable reproductions, and the existing pytest suites executed locally.
 > **tower-host-retired: 2026-11-19** — the `supremeai-mcp-tower.onrender.com` references below are the measured evidence that produced this review; the host was suspended and has since been replaced by `supremeai-mcp-tower-live.onrender.com` (registry SSOT). The findings are kept verbatim as a dated snapshot.
 
@@ -97,7 +97,7 @@ All entries in `_FALLBACKS` already end in `/v1`; the Gemini OpenAI-compat base 
 ### P1-2 · Schema/SSOT drift, plus a red test on `main`
 **Files:** `gateway/config.py:53` (`perplexity`, `manus`), `api-schemas/task-router.schema.json` (`provider` enum has 7, no `web`, no `perplexity`, no `manus`), failing test `gateway/tests/test_streaming_gateway.py::test_config_provider_enum_matches_task_router_ssot`
 **Evidence:** local run → `1 failed, 20 passed`. `perplexity`/`manus` pass gateway validation but have **no adapter** in `_default_attempt` and no `_FALLBACKS` entry, so a chain using them boots fine and fails at runtime.
-**Fix:** make the schema the generated source (the repo already has `scripts/ci/contract_codegen_guard.py`); fail closed in `_default_attempt` for providers with no transport; delete or implement `perplexity`/`manus`.
+**Fix:** make the schema the generated source (the repo already has `ops/ci/contract_codegen_guard.py`); fail closed in `_default_attempt` for providers with no transport; delete or implement `perplexity`/`manus`.
 
 ### P1-3 · PR CI runs ~3 % of the suite, which is how P1-2 landed
 **Files:** `config/ci/pr-battery.args` (20 test modules), `.github/workflows/full-test-suite.yml` (nightly + dispatch only), `pytest.ini` (testpaths = 628 modules)
@@ -147,8 +147,8 @@ If the three env vars are missing, user prompts are sent to a hardcoded external
 
 | # | File(s) | Issue | Why it matters |
 |---|---|---|---|
-| P2-1 | `infrastructure/mcp-control-plane/src/index.fixed.ts` (528 lines) | A byte-identical duplicate of `src/index.ts` that `tsconfig` compiles into `dist/`, kept alive by `test_entry_governance.ts` asserting equality | Two files to patch, one of which is dead; doubles dist; teaches contributors the wrong pattern. Delete it and point the governance test at `src/index.ts` (or at a single canonical path). |
-| P2-2 | `gateway/service/app.py` 2 960 L, `scripts/agents/continuous_agent_loop.py` 4 966 L, `core/config_classification.py` 2 467 L, 141 files > 800 L, 762 k LOC | God files and 10 sibling `core/config*.py` modules (`config`, `config_cache`, `config_fields`, `config_parsers`, `config_proxy`, `config_registry`, `config_validation`, `config_validator`, `config_control_plane`, `config_classification`) | Impossible to review safely; agents “fixing” one file cannot see the others. Split by route/responsibility and collapse the config family behind one facade. |
+| P2-1 | `infra/mcp-control-plane/src/index.fixed.ts` (528 lines) | A byte-identical duplicate of `src/index.ts` that `tsconfig` compiles into `dist/`, kept alive by `test_entry_governance.ts` asserting equality | Two files to patch, one of which is dead; doubles dist; teaches contributors the wrong pattern. Delete it and point the governance test at `src/index.ts` (or at a single canonical path). |
+| P2-2 | `gateway/service/app.py` 2 960 L, `ops/agents/continuous_agent_loop.py` 4 966 L, `core/config_classification.py` 2 467 L, 141 files > 800 L, 762 k LOC | God files and 10 sibling `core/config*.py` modules (`config`, `config_cache`, `config_fields`, `config_parsers`, `config_proxy`, `config_registry`, `config_validation`, `config_validator`, `config_control_plane`, `config_classification`) | Impossible to review safely; agents “fixing” one file cannot see the others. Split by route/responsibility and collapse the config family behind one facade. |
 | P2-3 | `AGENTS.md` (whole file) | The agent-facing contract is three lines of broken Banglish run-ons plus a stray `,,,` | This is *the* file every external agent is told to read first (`CONTRIBUTING.md` §1). Rules are unenforceable if unparseable — rewrite in plain English as numbered, testable invariants. |
 | P2-4 | `CONTRIBUTING.md:36,192,193` | Links to `.github/workflows/landing.yml`, `ISSUE_TEMPLATE/bridge-work-order.yml`, `ISSUE_TEMPLATE/agent-task.yml` — none exist (real names: `agent_task.yml`, `bug_report.yml`, …) | Broken onboarding links at the exact moment a contributor decides whether to trust the repo. Add a link-check step to the docs guard. |
 | P2-5 | repo root (no `pyproject.toml` / `requirements.txt` / `Makefile`), `CONTRIBUTING.md` §4 | A fresh clone cannot run `pytest`: it fails at `ModuleNotFoundError: pydantic_settings` until you reverse-engineer `core/requirements.lock -r gateway/requirements.lock` out of a workflow YAML (I hit this during the review) | The claimed “zero credentials, clone and go” path stops at step one. Add `make dev` / `make test` + a root `pyproject.toml` (or `requirements-dev.txt` that actually installs the runtime). |

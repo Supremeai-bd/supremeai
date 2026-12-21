@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-_ROOT_REGISTRY_DIR = str(Path(__file__).resolve().parents[3] / "skills" / "registry")
+_ROOT_REGISTRY_DIR = str(Path(__file__).resolve().parents[4] / "skills" / "registry")
 if _ROOT_REGISTRY_DIR not in __path__:
     __path__.append(_ROOT_REGISTRY_DIR)
 

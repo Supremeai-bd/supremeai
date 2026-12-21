@@ -1,6 +1,6 @@
 # AGENT LOOP SPEC — Single Deterministic Task Envelope (task-envelope-v1)
 
-> Source of truth: `scripts/agents/continuous_agent_loop.py`
+> Source of truth: `ops/agents/continuous_agent_loop.py`
 > Ref: issue #63 · Philosophy: `AGENTS.md` §6 — *"Simple + effective > clever + complex."*
 
 ## 1. Why
@@ -104,14 +104,14 @@ and the issue-template dropdown in the same change.
 | `--emit-prompt` | ⚠️ deprecated shim | stderr deprecation warning → emits the **same** envelope |
 | `--emit-contract` | ⚠️ deprecated shim | stderr deprecation warning → emits the **same** envelope |
 | `--group <name>` | ✅ new | canonical group override |
-| `--verify-only` | ✅ extended | tiers 1–9 (syntax / JSON / YAML / binary guard / contract guard / group-registry guard / envelope-determinism / machine-path-isolation / constitution-guard-pins). **This row is the tier-count SSOT** — parity-enforced by `scripts/agents/check_loop_contract_parity.py` |
+| `--verify-only` | ✅ extended | tiers 1–9 (syntax / JSON / YAML / binary guard / contract guard / group-registry guard / envelope-determinism / machine-path-isolation / constitution-guard-pins). **This row is the tier-count SSOT** — parity-enforced by `ops/agents/check_loop_contract_parity.py` |
 
 Deprecated shims keep running automation alive; removal is a future admin
 decision after private-mirror parity (do not remove in a drive-by change).
 
 ## 4b. Canonical flag surface + `CONTRACT_VERSION` parity (#67)
 
-The same file name (`scripts/agents/continuous_agent_loop.py`) exists in this
+The same file name (`ops/agents/continuous_agent_loop.py`) exists in this
 repo **and** in the private mirror `Supremeai-bd/supremeai`. They are deployed
 by different workflows, so drift is invisible until something breaks. The
 parity contract:
@@ -122,7 +122,7 @@ parity contract:
    `--verify-only` (exit code independent). Cross-repo check:
 
    ```bash
-   python scripts/agents/continuous_agent_loop.py --verify-only 2>/dev/null | tail -1
+   python ops/agents/continuous_agent_loop.py --verify-only 2>/dev/null | tail -1
    # → CONTRACT_VERSION=agent-loop-contract/1   (byte-identical on both repos)
    ```
 
@@ -155,7 +155,7 @@ parity contract:
 
 ## 4c. Runtime state surface — event-driven rotation + dispatch journal (#1591 → #3573)
 
-The loop keeps two runtime state files under `scripts/agents/`. Both are
+The loop keeps two runtime state files under `ops/agents/`. Both are
 gitignored in this repo (#1624) — machine-local runtime state, never committed;
 the private-mirror port is pending (port rule).
 
@@ -312,8 +312,8 @@ zero-credential submitter reads.
 ## 7. Verification quick-start
 
 ```bash
-git grep -n "VALID_GROUPS" scripts/agents/continuous_agent_loop.py
-python scripts/agents/continuous_agent_loop.py --verify-only
-python scripts/agents/continuous_agent_loop.py --issue 63 --task-envelope
-python scripts/agents/continuous_agent_loop.py --task-envelope --allow-adhoc --group agent-orchestration   # → exit 2 (fail-closed demo — the SPEC's own former stale name)
+git grep -n "VALID_GROUPS" ops/agents/continuous_agent_loop.py
+python ops/agents/continuous_agent_loop.py --verify-only
+python ops/agents/continuous_agent_loop.py --issue 63 --task-envelope
+python ops/agents/continuous_agent_loop.py --task-envelope --allow-adhoc --group agent-orchestration   # → exit 2 (fail-closed demo — the SPEC's own former stale name)
 ```

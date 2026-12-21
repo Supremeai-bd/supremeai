@@ -17,8 +17,8 @@ Scope (audit-only, no code changes):
   10. Docs garbage (new .md outside allowlist)
 
 Usage:
-    python scripts/agents/rules_breaker.py --agent-name rules-breaker-1
-    python scripts/agents/rules_breaker.py --agent-name rules-breaker-1 --limit 20
+    python ops/agents/rules_breaker.py --agent-name rules-breaker-1
+    python ops/agents/rules_breaker.py --agent-name rules-breaker-1 --limit 20
 """
 
 from __future__ import annotations
@@ -256,8 +256,8 @@ def scan_render_service_ids(limit: int, root: Path | None = None) -> list[dict]:
     RENDER_API_KEY) — কিন্তু public repo-তে এরা production topology প্রকাশ করে
     (roadmap §8: private-plane material)। সব ID env থেকে আসবে:
     RENDER_SERVICE_ID / RENDER_IMAGE_SERVICE_ID — fallback hardcoded নিষিদ্ধ।
-    Scope (#4091 — detector scope এখন পুরো ক্লাস-সারফেস): scripts/deploy/** +
-    .github/scripts/** + infrastructure/** + root Dockerfile। #3774-পরবর্তী
+    Scope (#4091 — detector scope এখন পুরো ক্লাস-সারফেস): ops/deploy/** +
+    .github/scripts/** + infra/** + root Dockerfile। #3774-পরবর্তী
     লাইভ-প্রমাণ: ৮টি hardcoded srv- ID গেট-স্কোপের বাইরে .github/scripts ও
     mcp-control-plane TS-এ টিকে ছিল — scope < surface ক্লাস-ত্রুটি।
     কমেন্ট-লাইনও ফ্ল্যাগ হয় — comment-এ লাইভ ID থাকলেও topology লিক হয়

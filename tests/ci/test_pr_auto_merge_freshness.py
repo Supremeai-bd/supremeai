@@ -95,14 +95,14 @@ def test_auto_merge_step_is_conditional_on_freshness_evidence():
     auto_merge = jobs["auto-merge"]
     final_freshness = next(step for step in auto_merge["steps"] if step.get("id") == "final-freshness")
     merge = next(step for step in auto_merge["steps"] if "gh pr merge" in step.get("run", ""))
-    assert "-m scripts.ci.pr_auto_merge_freshness" in freshness["run"]
+    assert "-m ops.ci.pr_auto_merge_freshness" in freshness["run"]
     assert "--expected-head" in freshness["run"]
     assert freshness["env"]["GH_TOKEN"] == "${{ github.token }}"
     assert "secrets.SELF_HEAL_PAT || secrets.SYNC_PAT" in freshness["env"]["PR_UPDATE_TOKEN"]
     from core.configuration.config_classification import BY_NAME
     assert BY_NAME["PR_UPDATE_TOKEN"].is_secret and "ci" in BY_NAME["PR_UPDATE_TOKEN"].scopes
     assert "needs.branch-freshness.outputs.fresh == 'true'" in auto_merge["if"]
-    assert "-m scripts.ci.pr_auto_merge_freshness" in final_freshness["run"]
+    assert "-m ops.ci.pr_auto_merge_freshness" in final_freshness["run"]
     assert merge["if"] == "${{ success() && steps.final-freshness.outputs.fresh == 'true' }}"
     assert "--match-head-commit \"$EXPECTED_HEAD_SHA\"" in merge["run"]
 

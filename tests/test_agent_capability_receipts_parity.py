@@ -4,7 +4,7 @@
 এই স্যুট (ক) Python মডিউলকে JSON-এর সাথে মেলায়, (খ) JSON-এর ``examples`` দিয়ে সমষ্টি
 যাচাই করে, (গ) Core রানার/রুট ও Gateway টুল-লুপে পিন করে যে যা চলেনি তা কখনো
 ``completed`` বলা হয় না — ``blocked``/``failed``/``queued`` বলা হয়।
-TypeScript দিক ``infrastructure/edge-gateway/src/lib/agentCapabilityReceipts.test.ts``-এ
+TypeScript দিক ``infra/edge-gateway/src/lib/agentCapabilityReceipts.test.ts``-এ
 একই JSON-এর সাথে মেলানো হয়।
 """
 

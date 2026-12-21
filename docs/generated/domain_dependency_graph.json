@@ -63,7 +63,7 @@
       "evidence": [
         {
           "line": 97,
-          "path": "scripts/ci/sync_pr_queue_labels.py"
+          "path": "ops/ci/sync_pr_queue_labels.py"
         }
       ],
       "source": "execution",
@@ -75,5 +75,5 @@
     "MODULES_LIST.md remains governed by module_wiring_audit.json."
   ],
   "schema_version": "1.0",
-  "source": "scripts/ci/generate_domain_dependency_graph.py"
+  "source": "ops/ci/generate_domain_dependency_graph.py"
 }

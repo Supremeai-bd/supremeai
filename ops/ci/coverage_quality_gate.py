@@ -53,6 +53,13 @@ def _path_forms(file_path: str) -> list[str]:
     spellings are tried so the gate is insensitive to the authoring choice.
     """
     forms = [file_path]
+    # PR coverage scopes the migrated package by its physical repo path
+    # (apps/core), while nightly still invokes --cov=core. Treat these as
+    # equivalent policy spellings so both lanes evaluate the same tiers.
+    if file_path.startswith("apps/core/"):
+        forms.append(file_path[len("apps/") :])
+    elif file_path.startswith("core/"):
+        forms.append("apps/" + file_path)
     if file_path.startswith(BACKEND_PREFIX):
         forms.append(file_path[len(BACKEND_PREFIX) :])
     else:

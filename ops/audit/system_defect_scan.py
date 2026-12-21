@@ -2,7 +2,7 @@
 """SupremeAI defect scanner (read-only, evidence generator).
 # Note: Initial creation 2026-09-16.
 
-Complements ``scripts/audit/system_deep_scan.py`` (route/contract
+Complements ``ops/audit/system_deep_scan.py`` (route/contract
 census) by scanning for *code-level* defects:
 
   * Python syntax errors (``ast.parse``) — deterministic, no bytecode writes
@@ -17,7 +17,7 @@ Outputs (default ``docs/audits/evidence/<today>/``):
   defect_scan_report.json   machine-readable findings
 
 Usage:
-  python scripts/audit/system_defect_scan.py
+  python ops/audit/system_defect_scan.py
 """
 from __future__ import annotations
 

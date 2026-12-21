@@ -41,12 +41,12 @@ Runtime log scan (--logs):
 
 Usage
 -----
-    python scripts/detect_silent_errors.py                       # scan repo, human output
-    python scripts/detect_silent_errors.py --json report.json --markdown report.md
-    python scripts/detect_silent_errors.py --fail-on high        # CI gate (default)
-    python scripts/detect_silent_errors.py --baseline scripts/silent_errors_baseline.json
-    python scripts/detect_silent_errors.py --update-baseline     # refresh snapshot
-    python scripts/detect_silent_errors.py --logs auto           # also scan *.{log} files
+    python ops/detect_silent_errors.py                       # scan repo, human output
+    python ops/detect_silent_errors.py --json report.json --markdown report.md
+    python ops/detect_silent_errors.py --fail-on high        # CI gate (default)
+    python ops/detect_silent_errors.py --baseline ops/silent_errors_baseline.json
+    python ops/detect_silent_errors.py --update-baseline     # refresh snapshot
+    python ops/detect_silent_errors.py --logs auto           # also scan *.{log} files
 """
 
 from __future__ import annotations
@@ -64,10 +64,10 @@ from pathlib import Path
 from typing import Any
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-ROOT = SCRIPT_DIR.parent.parent  # project root (parent of scripts/ops/)
+ROOT = SCRIPT_DIR.parent.parent  # project root (parent of ops/ops/)
 # v2 SELF-REFERENCING PATH (dynamic): the report template and the scanner
-# field used to hardcode `scripts/detect_silent_errors.py` — a path from
-# before the script moved into scripts/ops/.  Derive it from __file__ so the
+# field used to hardcode `ops/detect_silent_errors.py` — a path from
+# before the script moved into ops/ops/.  Derive it from __file__ so the
 # generated report always cites the real location, whatever the layout.
 SCANNER_REL_PATH = Path(__file__).resolve().relative_to(ROOT).as_posix()
 

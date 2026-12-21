@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/ci/battery_status_summary.py — ব্যাটারি কেন থেমেছে, সৎ ভাষায় (#2139)।
+"""ops/ci/battery_status_summary.py — ব্যাটারি কেন থেমেছে, সৎ ভাষায় (#2139)।
 
 `/tmp/pr-coverage.json` না থাকলে coverage-গেট আগে সবসময় বলত "the battery step
 did not produce coverage" — যা **কারণ নয়, উপসর্গ**। মাপা (run `48688624477`,
@@ -41,7 +41,7 @@ def summarize(status_path: str | Path) -> list[str]:
     if not path.is_file():
         return [
             f"(no budget-guard status at {path.resolve()} — the battery never ran "
-            "through scripts/ci/run_pytest_budgeted.py, so the cause is unknown)"
+            "through ops/ci/run_pytest_budgeted.py, so the cause is unknown)"
         ]
     try:
         status = json.loads(path.read_text(encoding="utf-8"))

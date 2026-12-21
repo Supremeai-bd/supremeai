@@ -114,7 +114,7 @@ ARCHIVE_REPO = "Supremeai-bd/supremeai"
 ARCHIVE_MIRROR_PAIRS: list[tuple[str, str]] = []
 
 # Post-sync sentinel verification (#1689): mirror<->satellite pairs that must stay
-# byte-identical. The manifest scripts/ci/satellite_sentinels.json is config-driven;
+# byte-identical. The manifest ops/ci/satellite_sentinels.json is config-driven;
 # the built-in defaults below are used when the manifest is absent or unreadable.
 SENTINEL_MANIFEST_PATH = Path("ops/ci/satellite_sentinels.json")
 DEFAULT_SENTINEL_PAIRS: list[dict[str, str]] = [
@@ -398,7 +398,7 @@ def sync_satellite(
                 ("command", "command"),
                 ("agents", "agents"),
                 ("skills", "skills"),
-                ("mcp", "infrastructure/mcp-control-plane"),
+                ("mcp", "infra/mcp-control-plane"),
             ]:
                 sub_src = repo_root / sub_source
                 if sub_src.exists() and not compose_domain_tree(
@@ -422,12 +422,12 @@ def sync_satellite(
                     f"({target_repo}) — package-true layout is 'gateway/' (#1772)"
                 )
             # Sync workflows cleanly with pruning for supremeai-api
-            api_wf_src = repo_root / "gateway" / ".github" / "workflows"
+            api_wf_src = repo_root / "apps" / "gateway" / ".github" / "workflows"  # #2567
             if api_wf_src.exists():
                 sync_workflows(api_wf_src, tmp_repo / ".github" / "workflows")
                 print(f"📋 Synchronized workflows (with stale pruning) in {target_repo}")
             # Sync clean admin_auth into root of supremeai-api
-            root_auth = repo_root / "gateway" / "admin_auth.py"
+            root_auth = repo_root / "apps" / "gateway" / "admin_auth.py"  # #2567
             if root_auth.exists():
                 shutil.copy2(root_auth, tmp_repo / "admin_auth.py")
                 print(f"📋 Synced clean admin_auth.py to root in {target_repo}")
@@ -436,12 +436,12 @@ def sync_satellite(
             # byte-identically, or the root surface silently drifts to an older
             # unsanitized revision (observed live: satellite root main.py was 90 lines
             # behind, missing the entire sanitization hardening).
-            root_main = repo_root / "gateway" / "main.py"
+            root_main = repo_root / "apps" / "gateway" / "main.py"  # #2567
             if root_main.exists():
                 shutil.copy2(root_main, tmp_repo / "main.py")
                 print(f"📋 Synced root entrypoint gateway/main.py -> main.py (root) in {target_repo}")
             # Sync central API schemas into contracts/schemas/ in supremeai-api
-            schemas_src = repo_root / "api-schemas"
+            schemas_src = repo_root / "config" / "api-schemas"  # #2567
             if schemas_src.exists():
                 copy_tree_contents(schemas_src, tmp_repo / "contracts" / "schemas", prune=True)
                 print(f"📋 Synced API schemas -> contracts/schemas in {target_repo}")
@@ -481,11 +481,11 @@ def sync_satellite(
             if studio_wf_src.exists():
                 sync_workflows(studio_wf_src, tmp_repo / ".github" / "workflows")
             # Sync cloudflare-studio-proxy into satellite infrastructure directory
-            cf_src = repo_root / "infrastructure" / "cloudflare-studio-proxy"
+            cf_src = repo_root / "infra" / "cloudflare-studio-proxy"
             if cf_src.exists():
-                copy_tree_contents(cf_src, tmp_repo / "infrastructure" / "cloudflare-studio-proxy", prune=True)
+                copy_tree_contents(cf_src, tmp_repo / "infra" / "cloudflare-studio-proxy", prune=True)
                 print(
-                    f"📋 Synced Cloudflare edge proxy & keep-warm cron 'infrastructure/cloudflare-studio-proxy' in {target_repo}"
+                    f"📋 Synced Cloudflare edge proxy & keep-warm cron 'infra/cloudflare-studio-proxy' in {target_repo}"
                 )
         else:
             # Copy domain files into the satellite root (non-destructive)
@@ -872,18 +872,18 @@ def detect_changed_targets(
 
         for f in files:
             if (
-                f.startswith(("studio/", "examples/dashboard-preview/", "infrastructure/cloudflare-studio-proxy/"))
+                f.startswith(("studio/", "examples/dashboard-preview/", "infra/cloudflare-studio-proxy/"))
             ):
                 targets.add("Supremeai-bd/supremeai-studio")
             elif f.startswith(("core/", "api-schemas/task-router.")):
                 targets.add("Supremeai-bd/supremeai-core")
             elif (
-                f.startswith(("gateway/", "api/", "command/", "skills/", "agents/", "infrastructure/mcp-control-plane/"))
+                f.startswith(("gateway/", "api/", "command/", "skills/", "agents/", "infra/mcp-control-plane/"))
             ):
                 targets.add("Supremeai-bd/supremeai-api")
             elif f.startswith(("browser/", "sandbox/")):
                 targets.add("Supremeai-bd/supremeai-browser")
-            elif f.startswith("vscode/"):
+            elif f.startswith(("vscode/", "public-mirror/packages/vscode-agent-monitor/")):
                 targets.add("Supremeai-bd/supremeai-vscode")
             elif f.startswith("docs/adrs/"):
                 targets.add(ARCHIVE_REPO)

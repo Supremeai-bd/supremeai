@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-CI = ROOT / "scripts" / "ci"
+CI = ROOT / "ops" / "ci"
 sys.path.insert(0, str(CI))
 
 import rank2_prerun as pre

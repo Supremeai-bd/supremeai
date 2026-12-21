@@ -29,7 +29,7 @@ def test_python_module_workflow_invocation_is_a_live_dispatch_edge():
     edges = extract_dispatcher_edges(ROOT, modules)
     assert Edge(
         src="@.github/workflows/ci-pr.yml",
-        dst="scripts.ci.pr_auto_merge_freshness",
+        dst="ops.ci.pr_auto_merge_freshness",
         kind="dispatch",
     ) in edges
 
@@ -38,7 +38,7 @@ def test_moved_evaluator_and_data_are_covered():
     assert in_scan_targets(NEW)
     assert (ROOT / 'ops/tooling/evals/golden/fixtures.json').is_file()
     assert (ROOT / 'ops/tooling/evals/golden/suite.json').is_file()
-    baseline = json.loads((ROOT / 'scripts/ci/bandit_sast_baseline.json').read_text())
+    baseline = json.loads((ROOT / 'ops/ci/bandit_sast_baseline.json').read_text())
     assert OLD not in baseline['findings']
     assert baseline['findings'][NEW] == {'B105': 1, 'B310': 2}
     assert any(r['from'] == OLD and r['to'] == NEW for r in baseline['meta']['relocations'])

@@ -13,7 +13,7 @@
 ## Phase 1: Setup (Shared Infrastructure)
 
 - [ ] T001 Create canonical configuration registry (classification, aliases, required-in-production, source) in backend/core/config_classification.py per data-model.md Entity 1 and contracts/config-contract.md
-- [ ] T002 [P] Extend the existing scanner scripts/ci/check_hardcoded_deployment_config.py (add specs/ and backend/pyerrorfix/ to IGNORE_PATHS; verify pattern coverage) and run it to record the pre-implementation baseline (FR-011; research.md D6)
+- [ ] T002 [P] Extend the existing scanner ops/ci/check_hardcoded_deployment_config.py (add specs/ and backend/pyerrorfix/ to IGNORE_PATHS; verify pattern coverage) and run it to record the pre-implementation baseline (FR-011; research.md D6)
 
 **Checkpoint**: contract and enforcement tooling exist — foundational work can start.
 
@@ -60,7 +60,7 @@
 - [x] T011 [P] [US2] Export optional SCRAPER_BACKEND_URL resolution from frontend/src/utils/api.ts following the existing fail-fast/portal pattern (FR-003, FR-013; research.md D4)
 - [x] T012 [P] [US2] Remove scraper fallback literals in frontend/src/components/admin/data/CrownJewelBrowser.tsx and frontend/src/components/admin/infra/ServiceHealthMonitor.tsx; render not-configured state when unset (FR-001, FR-003)
 - [x] T013 [US2] Harden frontend/src/firebase.ts: production requires the complete generated-init or full VITE_FIREBASE_* set; fake/default project values gated to development only (FR-006; research.md D5)
-- [x] T014 [US2] Add deploy-artifact check failing on unsubstituted {{USER_BACKEND_URL}} in the generated hosting config (deploy/build script under scripts/ or firebase tooling step) (FR-005, SC-006)
+- [x] T014 [US2] Add deploy-artifact check failing on unsubstituted {{USER_BACKEND_URL}} in the generated hosting config (deploy/build script under ops/ or firebase tooling step) (FR-005, SC-006)
 - [x] T015 [US2] Add frontend resolver tests frontend/src/utils/api.test.ts (Vitest): production fail-fast, portal selection, relative-path logic, scraper-optional state
 
 **Checkpoint**: Frontend built from any deployment's configuration talks to that deployment's backend; no silent fallbacks remain.
@@ -100,7 +100,7 @@
 ## Phase 7: Polish & Cross-Cutting Concerns
 
 - [x] T020 [P] Document the canonical contract for operators: update envs/README and .env.example files (names and classification references only — never values), linking to contracts/config-contract.md (FR-007)
-- [x] T021 [P] Wire scripts/ci/check_hardcoded_deployment_config.py into the existing pre-commit chain as advisory (non-blocking until baseline reaches zero) (FR-011)
+- [x] T021 [P] Wire ops/ci/check_hardcoded_deployment_config.py into the existing pre-commit chain as advisory (non-blocking until baseline reaches zero) (FR-011)
 - [x] T022 Execute all quickstart.md drills (1–6) and record evidence (command output summaries) in this feature directory as verification.md (SC-001…SC-006)
 - [x] T023 Reviewer pass on checklists/configuration.md (CHK001–CHK025) before merge request; resolve or formally accept any open items
 

@@ -9,7 +9,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-CI = Path(__file__).resolve().parents[2] / "scripts" / "ci"
+CI = Path(__file__).resolve().parents[2] / "ops" / "ci"
 sys.path.insert(0, str(CI))
 import pr_queue_consolidation as pqc  # noqa: E402
 
@@ -50,8 +50,8 @@ def test_red_and_unapproved_or_unknown_admin_prs_are_never_bundled():
 
 
 def test_skip_reasons_cover_rank1_size_and_shared_monolith():
-    meta = {1: _meta(labels=["queue:rank-1"]), 2: _meta(monolith_files=["scripts/ci/big.py"]),
-            3: _meta(size=pqc.DIFF_LIMIT + 1), 4: _meta(monolith_files=["scripts/ci/big.py"]), 5: _meta()}
+    meta = {1: _meta(labels=["queue:rank-1"]), 2: _meta(monolith_files=["ops/ci/big.py"]),
+            3: _meta(size=pqc.DIFF_LIMIT + 1), 4: _meta(monolith_files=["ops/ci/big.py"]), 5: _meta()}
     skipped: dict[int, str] = {}
     assert pqc.plan_consolidation(_entries(1, 2, 3, 4, 5), "supremeai", meta, skipped=skipped) == [(2, 5)]
     assert skipped == {3: f"size={pqc.DIFF_LIMIT + 1}", 4: "same_monolith_as_#2"}

@@ -22,7 +22,7 @@ if str(ROOT) not in sys.path:
 
 REPO_ROOT = ROOT
 DOCKERFILE = REPO_ROOT / "gateway" / "Dockerfile"
-SYNC = REPO_ROOT / "scripts" / "ci" / "federation_satellite_sync.py"
+SYNC = REPO_ROOT / "ops" / "ci" / "federation_satellite_sync.py"
 
 
 def _read(path: Path) -> str:

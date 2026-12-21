@@ -24,7 +24,7 @@ import pytest
 
 _SPEC = importlib.util.spec_from_file_location(
     "supremeai_context_compiler_under_test",
-    Path("gateway/service/context_compiler.py"),
+    Path("apps/gateway/service/context_compiler.py"),
 )
 ctxc = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(ctxc)

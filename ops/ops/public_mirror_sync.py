@@ -31,7 +31,10 @@ from pathlib import Path
 try:
     from ops.ci.repo_sync_router import plan_diff_sync  # noqa: F401
 except ImportError:  # pragma: no cover - direct script execution
-    plan_diff_sync = None  # type: ignore[assignment]
+    try:
+        from scripts.ci.repo_sync_router import plan_diff_sync  # noqa: F401
+    except ImportError:
+        plan_diff_sync = None  # type: ignore[assignment]
 
 MIRROR_DIR = "public-mirror"
 SKIP_TAG = "[skip-mirror-sync]"
@@ -186,8 +189,11 @@ def plan(src_root: Path, src_files: set[str], dst_root: Path, dst_files: set[str
     return copies, deletes
 
 
-_PUBLIC_SYNC_RE = re.compile(r"sync from (?:Supremeai-bd/)?supremeai-public@([0-9a-f]{7,40})\b")
-_PRIVATE_SYNC_RE = re.compile(r"sync from (?:Supremeai-bd/)?supremeai@")
+# বাংলা (#2536): PR title এখন পুরো `<owner>/<repo>@<sha>` (trusted_sync_identity-এর
+# দাবি) — কিন্তু sync-point শনাক্তকরণ পুরনো bare-repo ফর্মও পড়তে হয় (পুরনো কমিট)।
+# দুই ফর্মই মিলবে, নইলে require_base কোনো base না পেয়ে সব sync রিফিউজ করবে।
+_PUBLIC_SYNC_RE = re.compile(r"sync from (?:[\w.-]+/)?supremeai-public@([0-9a-f]{7,40})\b")
+_PRIVATE_SYNC_RE = re.compile(r"sync from (?:[\w.-]+/)?supremeai@")
 _HELD_RE = re.compile(r"(?m)^held-path: (.+?)\s*$")
 _LFS_HEADER = b"version https://git-lfs.github.com/spec/v1"
 SyncPoint = tuple[str, frozenset[str]]

@@ -127,7 +127,7 @@ class FitnessEngine:
         base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         # FIX (2026-11-24): the default pointed at ``<repo>/backend/data/...`` — a
         # directory that has never existed in this repo (``backend/`` is a dead
-        # path; see scripts/ci/repo_paths.py). Instantiating the engine therefore
+        # path; see ops/ci/repo_paths.py). Instantiating the engine therefore
         # *created* a phantom ``backend/`` tree on first save, which then made
         # tests/test_repo_paths.py fail ("backend/ was recreated") and wrote
         # evolution metrics outside the intended ``data/`` home. Keep the same

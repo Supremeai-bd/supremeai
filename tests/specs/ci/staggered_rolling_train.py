@@ -53,8 +53,8 @@ from pathlib import Path as _Path
 from typing import Final
 
 # Moved to tests/specs/ci/ in dead-code batch 12 (#892); the live freshness SSOT
-# stays in scripts/ci/, so make it importable for standalone --self-test runs.
-_CI_DIR = str(_Path(__file__).resolve().parents[3] / "scripts" / "ci")
+# stays in ops/ci/, so make it importable for standalone --self-test runs.
+_CI_DIR = str(_Path(__file__).resolve().parents[3] / "ops" / "ci")
 if _CI_DIR not in _sys.path:
     _sys.path.insert(0, _CI_DIR)
 

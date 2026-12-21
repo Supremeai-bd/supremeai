@@ -124,6 +124,14 @@ def test_safe_stream_error_allowlist_is_tight():
     assert edge._safe_stream_error(
         "Vision model unavailable: Gemini API quota exhausted or rate-limited"
     ).startswith("Vision model unavailable")
+    # বাংলা (#2580 B): text request-এর gemini quota ও অন্য provider-এর 429 —
+    # উভয়ই নিজস্ব স্ট্যাটিক কারণ, "Vision" লেবেল ছাড়া।
+    assert edge._safe_stream_error("Gemini quota exhausted or rate-limited") == (
+        "Gemini quota exhausted or rate-limited"
+    )
+    assert edge._safe_stream_error(
+        "Provider groq rate-limited (429) on all available models"
+    ) == "Provider groq rate-limited (429) on all available models"
     assert edge._safe_stream_error("Provider gemini cascade deadline exceeded") == (
         "Provider gemini cascade deadline exceeded"
     )

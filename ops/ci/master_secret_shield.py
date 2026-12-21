@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-scripts/ci/master_secret_shield.py — Dynamic Universal Secret Leak Shield.
+ops/ci/master_secret_shield.py — Dynamic Universal Secret Leak Shield.
 
 Architecture & Contract:
   - Universal Multi-Language Leak Detection: Scans Python, TypeScript, JavaScript, YAML, JSON, shell scripts.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline tests for service_latency_probe (read-only HTTP probe plane).
 
-Parity companion for scripts/ci/service_latency_probe.py (added by #4377
+Parity companion for ops/ci/service_latency_probe.py (added by #4377
 without its parity test — the test_parity_guard real-repo leg went red at
 52218ca). Contract pinned offline: urlopen is patched, no live network;
 CLI validation (bad --url) exits before any probing.
@@ -17,7 +17,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 _ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(_ROOT / "ops" / "ci"))
 
 import service_latency_probe as slp
 
@@ -63,7 +63,7 @@ class TestServiceLatencyProbe(unittest.TestCase):
     def test_cli_rejects_malformed_url_offline(self):
         """ap.error fires before any probe — no network, exit != 0."""
         r = subprocess.run(
-            [sys.executable, str(_ROOT / "scripts" / "ci" / "service_latency_probe.py"),
+            [sys.executable, str(_ROOT / "ops" / "ci" / "service_latency_probe.py"),
              "--url", "not-a-pair", "--attempts", "1"],
             capture_output=True, text=True, timeout=30,
         )

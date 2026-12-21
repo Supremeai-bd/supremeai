@@ -39,7 +39,7 @@ def _tools() -> list[dict]:
 
 
 def _guardian():
-    path = ROOT / "scripts" / "ci" / "architecture_gap_guardian.py"
+    path = ROOT / "ops" / "ci" / "architecture_gap_guardian.py"
     spec = importlib.util.spec_from_file_location("_agg_manual_tools", path)
     mod = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = mod
@@ -86,11 +86,11 @@ def test_guardian_reads_registry_path_keys_only():
     agg = _guardian()
     assert agg.MANUAL_TOOLS_REGISTRY in agg._PROTOCOL_DISPATCHERS
     sample = (
-        "  - path: scripts/x/tool.py\n"
-        "    purpose: wraps scripts/other/dead.py\n"
-        "    command: python scripts/x/tool.py --help\n"
+        "  - path: ops/x/tool.py\n"
+        "    purpose: wraps ops/other/dead.py\n"
+        "    command: python ops/x/tool.py --help\n"
     )
-    assert agg._MANUAL_TOOL_PATH_RE.findall(sample) == ["scripts/x/tool.py"]
+    assert agg._MANUAL_TOOL_PATH_RE.findall(sample) == ["ops/x/tool.py"]
 
 
 def test_registered_tools_are_reachable_in_generated_map():

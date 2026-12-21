@@ -1,6 +1,6 @@
 r"""SupremeAI Toolkit — Plan Guard: duplicate-plan scanner (#2403, seq:2 absorb).
 
-# বাংলা মন্তব্য: `scripts/scan_duplicate_plans.py`-এর ক্যাপাবিলিটি-উত্তরাধিকার।
+# বাংলা মন্তব্য: `ops/scan_duplicate_plans.py`-এর ক্যাপাবিলিটি-উত্তরাধিকার।
 # মূল স্ক্রিপ্ট MODULE_21 (crown-jewel গভর্নেন্স ডক)-এ সক্রিয়-সনাক্তকারী হিসেবে
 # উল্লিখিত, কিন্তু `f:\supremeai` Windows-হার্ডকোডে অচল ছিল। seq:2-তে Golden Rule
 # অনুযায়ী ক্যাপাবিলিটিটি হারানো যায় না — তাই এই পোর্টেবল পুনঃসৃষ্টি:

@@ -9,8 +9,8 @@ AdminTaskQueueView.test.tsx)। এই গার্ড কেবল `::warning` 
 absolute তারিখ বৈধ ফিক্সচারও। নয়ি প্রথমে noise মাপা হবে।
 
 ব্যবহার:
-    python scripts/ci/test_date_guard.py --files a.test.tsx b.test.py
-    python scripts/ci/test_date_guard.py --self-test
+    python ops/ci/test_date_guard.py --files a.test.tsx b.test.py
+    python ops/ci/test_date_guard.py --self-test
 """
 from __future__ import annotations
 

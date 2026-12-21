@@ -100,7 +100,7 @@ _POLICY_OWNED_PREFIXES: tuple[str, ...] = (
     "/api/v1/preview/demo",  # built-in runnable demos (same sandbox doc)
     "/api/artifacts/",  # legacy mermaid/react/html artifact preview
     "/render",  # in-app browser render proxy
-    # বাংলা: dev ল্যাব-পেজ (scripts/dev/live_preview_server.py) নিজেই ফ্রেম-হোস্ট —
+    # বাংলা: dev ল্যাব-পেজ (ops/dev/live_preview_server.py) নিজেই ফ্রেম-হোস্ট —
     # baseline DENY + নিজের CSP চাপালে ডেমো-iframe-গুলো ব্লক হতো। প্রোডাকশনে
     # এই রুট রেজিস্টারই হয় না, তাই predicate-টি সেখানে নিষ্ক্রিয়।
     "/preview-lab",

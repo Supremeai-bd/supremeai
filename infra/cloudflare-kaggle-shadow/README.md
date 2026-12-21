@@ -6,7 +6,7 @@ This Cloudflare Worker automates 24/7 rotation across up to 6 Kaggle accounts us
 
 1. **Create the KV Namespace:**
    ```bash
-   cd infrastructure/cloudflare-kaggle-shadow
+   cd infra/cloudflare-kaggle-shadow
    npx wrangler kv namespace create SHADOW_STATE
    ```
    Copy the generated `id` into `wrangler.toml` replacing `REPLACE_WITH_KV_NAMESPACE_ID`.

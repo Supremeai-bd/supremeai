@@ -110,7 +110,7 @@ assume its branch-only generated baseline represents the combined result.
   starting `python main.py`. Its deployment configuration is not established by
   `render.yaml`; verify the actual dashboard/build context before changing it.
 - Tower: `render.yaml` specifies `rootDir: infrastructure/mcp-control-plane` and
-  a relative `../../scripts/runtime/infisical_bootstrap.py` start command. Preserve
+  a relative `../../ops/runtime/infisical_bootstrap.py` start command. Preserve
   the relative resolution and actual package entrypoint; verify platform behavior.
 - The stable Gateway external spec is `api-schemas/gateway.openapi.yaml`; the
   authoritative owner of every other contract and cross-language delivery are open.

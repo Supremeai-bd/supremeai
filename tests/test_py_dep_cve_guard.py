@@ -58,11 +58,11 @@ from contextlib import contextmanager
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-GUARD = REPO_ROOT / "scripts" / "ci" / "py_dep_cve_guard.py"
-BASELINE = "scripts/ci/py_dep_cve_baseline.json"
+GUARD = REPO_ROOT / "ops" / "ci" / "py_dep_cve_guard.py"
+BASELINE = "ops/ci/py_dep_cve_baseline.json"
 TAG = "[py-dep-cve-guard]"
 
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 import py_dep_cve_guard as guard
 
 
@@ -89,7 +89,7 @@ def _pip_audit_present():
 
 def _sandbox(tmp: Path, findings: dict[str, list[str]]) -> Path:
     """Sandbox repo: two manifests + baseline of the given findings."""
-    (tmp / "scripts" / "ci").mkdir(parents=True)
+    (tmp / "ops" / "ci").mkdir(parents=True)
     (tmp / "gateway" / "services" / "x").mkdir(parents=True)
     (tmp / "gateway" / "requirements.txt").write_text("fastapi>=0.110\n", encoding="utf-8")
     (tmp / "gateway" / "services" / "x" / "requirements.txt").write_text(
@@ -115,8 +115,8 @@ def test_guard_module_reachable_and_pinned() -> None:
 
 
 def test_guard_in_roster_and_pre_push() -> None:
-    roster = (REPO_ROOT / "scripts" / "ci" / "run_all_guards.py").read_text(encoding="utf-8")
-    assert "scripts/ci/py_dep_cve_guard.py" in roster, "guard missing from roster"
+    roster = (REPO_ROOT / "ops" / "ci" / "run_all_guards.py").read_text(encoding="utf-8")
+    assert "ops/ci/py_dep_cve_guard.py" in roster, "guard missing from roster"
     hook = (REPO_ROOT / ".githooks" / "pre-push").read_text(encoding="utf-8")
     assert "py_dep_cve_guard.py" in hook, "guard missing from pre-push hook"
     assert "14. PY-DEP CVE GUARD" in hook, "pre-push section header drifted"
@@ -491,7 +491,7 @@ def test_evaluate_dispatches_poetry_plane_hermetically() -> None:
     """Full decision tree over a synthetic poetry plane, audit monkeypatched."""
     with tempfile.TemporaryDirectory(prefix="pydep-eval-") as td:
         tmp = Path(td)
-        (tmp / "scripts" / "ci").mkdir(parents=True)
+        (tmp / "ops" / "ci").mkdir(parents=True)
         (tmp / "core").mkdir()
         (tmp / "core" / "pyproject.toml").write_text(
             '[tool.poetry.dependencies]\npython = "^3.11"\nrequests = "^2.28.0"\n',
@@ -539,7 +539,7 @@ def test_evaluate_dispatches_poetry_plane_hermetically() -> None:
 def test_evaluate_malformed_poetry_toml_fail_closes() -> None:
     with tempfile.TemporaryDirectory(prefix="pydep-badtoml-") as td:
         tmp = Path(td)
-        (tmp / "scripts" / "ci").mkdir(parents=True)
+        (tmp / "ops" / "ci").mkdir(parents=True)
         (tmp / "core").mkdir()
         (tmp / "core" / "pyproject.toml").write_text(
             "[tool.poetry.dependencies\npython = oops", encoding="utf-8"
@@ -558,7 +558,7 @@ def test_files_mode_triggers_on_pyproject_touch() -> None:
     """--files with a pyproject.toml in the changed set is ON-surface."""
     with tempfile.TemporaryDirectory(prefix="pydep-files-") as td:
         tmp = Path(td)
-        (tmp / "scripts" / "ci").mkdir(parents=True)
+        (tmp / "ops" / "ci").mkdir(parents=True)
         (tmp / "core").mkdir()
         (tmp / "core" / "pyproject.toml").write_text(
             '[tool.poetry.dependencies]\npython = "^3.11"\nrequests = "^2.28.0"\n',

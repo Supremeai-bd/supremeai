@@ -2,7 +2,7 @@
 """MCP access-policy deny-matrix guard (offline, static, fail-closed).
 
 Pins the Single-Door SSOT declared in
-``infrastructure/mcp-control-plane/src/policy/mcp-access.ts`` so the
+``infra/mcp-control-plane/src/policy/mcp-access.ts`` so the
 zero-credential exposure class witnessed live in issue #1843 can never
 re-enter through a source edit.
 
@@ -36,7 +36,7 @@ ADMIN RECIPE (deployment-side reconciliation - not bridge-able, .github/ and
 live infra are admin-owned; apply after landing this guard):
 
   1. Rebuild + redeploy the MCP Control Tower from this SSOT
-     (infrastructure/mcp-control-plane). The running build predates the
+     (infra/mcp-control-plane). The running build predates the
      current classifyToolCapability and executes the five #1843 tools
      anonymously; the rebuilt gate must return
      "Forbidden: tool '<name>' requires ... (default-deny RBAC)" for each.
@@ -57,10 +57,10 @@ restructured SSOT is itself a red condition (fail-closed, exit 1 with
 evidence). Never guess around an unreadable policy file.
 
 Usage:
-  python scripts/ci/mcp_access_policy_guard.py            # check real SSOT
-  python scripts/ci/mcp_access_policy_guard.py --check
-  python scripts/ci/mcp_access_policy_guard.py --policy <path>
-  python scripts/ci/mcp_access_policy_guard.py --self-test
+  python ops/ci/mcp_access_policy_guard.py            # check real SSOT
+  python ops/ci/mcp_access_policy_guard.py --check
+  python ops/ci/mcp_access_policy_guard.py --policy <path>
+  python ops/ci/mcp_access_policy_guard.py --self-test
 
 Exit codes: 0 = all invariants hold; 1 = violation/missing/unparseable SSOT;
 2 = self-test harness misuse.
@@ -75,7 +75,7 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_POLICY = REPO_ROOT / "infrastructure" / "mcp-control-plane" / "src" / "policy" / "mcp-access.ts"
+DEFAULT_POLICY = REPO_ROOT / "infra" / "mcp-control-plane" / "src" / "policy" / "mcp-access.ts"
 
 # The five tools witnessed executing anonymously against the deployed tower
 # (#1843). Each must remain denied to public_viewer in the SSOT.

@@ -13,9 +13,9 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = REPO_ROOT / "scripts" / "ci" / "key_surface_minimap.py"
+SCRIPT = REPO_ROOT / "ops" / "ci" / "key_surface_minimap.py"
 
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
 from key_surface_minimap import build_minimap, render_markdown  # noqa: E402
 
@@ -25,9 +25,9 @@ def _fixture_root(tmp_path: Path) -> Path:
     লে-আউট (nested svc dir, ভিন্ন ফাইল-নাম/ক্রম): একই চুক্তি, ভিন্ন আকৃতি —
     duplicate-regression guard-এর জন্য কখনো clone নয়।"""
     root = tmp_path
-    (root / "scripts" / "ci").mkdir(parents=True, exist_ok=True)
+    (root / "ops" / "ci").mkdir(parents=True, exist_ok=True)
     pkey = "_".join(("GROQ", "API", "KEY"))
-    (root / "scripts" / "ci" / "provider_key_inventory.json").write_text(
+    (root / "ops" / "ci" / "provider_key_inventory.json").write_text(
         json.dumps({"totals": {"files_with_provider_keys": 2, "pending_migration": 1,
                                "roles": {"send": 1, "config": 1}}}),
         encoding="utf-8",
@@ -52,7 +52,7 @@ def _fixture_root(tmp_path: Path) -> Path:
 
 def test_minimap_schema_and_counts(tmp_path: Path):
     root = _fixture_root(tmp_path)
-    mm = build_minimap(root, root / "scripts" / "ci" / "provider_key_inventory.json")
+    mm = build_minimap(root, root / "ops" / "ci" / "provider_key_inventory.json")
     assert mm["schema"] == "key-surface-minimap/1"
     assert mm["totals"]["files_with_provider_keys"] == 2
     assert mm["pending_by_top_dir"].get("core") == 1  # nested svc/ counts under top-dir
@@ -62,28 +62,28 @@ def test_minimap_schema_and_counts(tmp_path: Path):
 
 def test_ci_lanes_exclude_self(tmp_path: Path):
     root = _fixture_root(tmp_path)
-    mm = build_minimap(root, root / "scripts" / "ci" / "provider_key_inventory.json")
+    mm = build_minimap(root, root / "ops" / "ci" / "provider_key_inventory.json")
     assert mm["ci_unified_first_lanes"] == []
 
 
 def test_render_markdown_contains_map(tmp_path: Path):
     root = _fixture_root(tmp_path)
-    mm = build_minimap(root, root / "scripts" / "ci" / "provider_key_inventory.json")
+    mm = build_minimap(root, root / "ops" / "ci" / "provider_key_inventory.json")
     md = render_markdown(mm)
     assert "Key-Surface Minimap" in md and "SUPREMEAI_API_KEY" in md and "core" in md
 
 
 def test_committed_minimap_fresh_and_valid():
-    committed = REPO_ROOT / "scripts" / "ci" / "key_surface_minimap.json"
+    committed = REPO_ROOT / "ops" / "ci" / "key_surface_minimap.json"
     mm = json.loads(committed.read_text(encoding="utf-8"))
     assert mm["schema"] == "key-surface-minimap/1"
     assert mm["trend"]["live_pending"] <= mm["trend"]["baseline_pending"]  # ratchet honest
     assert set(mm["chokepoints"]) == {
         "core/llm/llm_gateway/registry.py",
-        "infrastructure/edge-gateway/src/lib/providerVault.ts",
+        "infra/edge-gateway/src/lib/providerVault.ts",
     }
-    assert "scripts/ci/ai_pr_evaluator.py" in mm["ci_unified_first_lanes"]
-    assert "scripts/ci/key_surface_minimap.py" not in mm["ci_unified_first_lanes"]
+    assert "ops/ci/ai_pr_evaluator.py" in mm["ci_unified_first_lanes"]
+    assert "ops/ci/key_surface_minimap.py" not in mm["ci_unified_first_lanes"]
 
 
 def test_self_test_passes():

@@ -1,4 +1,4 @@
-"""AI reviewer panel — benefit + security scores, escalation, PR-title tag (scripts/ci/ai_review_panel.py).
+"""AI reviewer panel — benefit + security scores, escalation, PR-title tag (ops/ci/ai_review_panel.py).
 
 বাংলা (owner সিদ্ধান্ত ২০২৬-১২-১১): title-এর % = **উপকার**-score (model-এর "আস্থা" × সম্মতি নয়); আলাদা
 **নিরাপত্তা-ঝুঁকি**; regression CI-র কাজ। প্রথমে একটি model — সন্দেহ থাকলে তবেই পরেরটি (token সাশ্রয়)।
@@ -129,4 +129,4 @@ def test_policy_and_merge_subject_strip_the_tag():
     assert pol["panel_size"] == 3 and pol["title_confidence"] is True
     assert review.load_policy()["panel_size"] == 3 and review.load_policy()["panel_escalate"] is True
     # Bangla (queue retired): the unified ai-pr-review job retired with the PR lane;
-    # the subject-tag shell lives on inside scripts/ci/ai_pr_review.py (own unit tests).
+    # the subject-tag shell lives on inside ops/ci/ai_pr_review.py (own unit tests).

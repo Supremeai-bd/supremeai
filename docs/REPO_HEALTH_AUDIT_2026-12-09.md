@@ -75,7 +75,7 @@
 > এক-সোর্স বানায় না। CI-র হাতে-হাতে `pip install aiosqlite fakeredis mcp`
 > লাইনগুলোও এখনো আছে; লকে ওগুলো থাকায় সেগুলো এখন **অপ্রয়োজনীয়** (মুছে ফেলা
 > পরের ধাপ — CI-র ইনস্টল-সময় কমবে)।
-> নতুন গার্ড `scripts/ci/manifest_parity_guard.py` (রোস্টারে যোগ করা, ২টি ধাপ) এখন
+> নতুন গার্ড `ops/ci/manifest_parity_guard.py` (রোস্টারে যোগ করা, ২টি ধাপ) এখন
 > তিন ম্যানিফেস্টের সমতা ও **অঘোষিত আমদানি** পাহারা দেয় — শূন্য নয়, র্যাচেট:
 > আজকের ঋণ `config/ci/undeclared-deps-baseline.json`-এ স্বীকৃত (২০টি lock-ফাঁক +
 > ১০টি ভার্সন-সাংঘর্ষিক + ৬৬টি অঘোষিত আমদানি), আর **নতুন কিছু যোগ হলে গার্ড লাল**।
@@ -145,7 +145,7 @@ google-cloud-firestore  google-cloud-storage
 > অপরিবর্তিত** — ওটি *সর্বনিম্ন* সীমা, ৩.১২ তার মধ্যে বৈধ; ইমেজ-ভিত্তিক SSOT
 > বদলালে সেটিও বদলাবে।
 >
-> **নতুন গার্ড:** `scripts/ci/runtime_version_guard.py` (roster-এ wired, ১২ টেস্ট)
+> **নতুন গার্ড:** `ops/ci/runtime_version_guard.py` (roster-এ wired, ১২ টেস্ট)
 > — canonical ভার্সন পড়ে **প্রোডাকশন ইমেজ থেকেই**, তারপর সব পিন মেলায়;
 > Poetry-minimum canonical-এর নিচে হলে নোট (লাল নয়), উপরে হলে লাল, mypy-টার্গেট
 > হুবহু মিলতে হবে, Dockerfile না থাকলে বা একটিও পিন না মিললে fail-closed (exit 2)।
@@ -266,7 +266,7 @@ admin_auth_router, fe_compat_router, passkey_auth_router, sync_hub_router, epist
 > তাই "কোড ঠিক করা" নয়, বরং **secrets ও ইনফ্রা-অ্যাক্সেসের কাজ** (owner-এর লাগবে)।
 >
 > ✅ `🤫 Silent Error Scan` — আসল `high`-সিভিয়ারিটি ত্রুটি পাওয়া গেল:
-> `infrastructure/edge-gateway/src/lib/controlPlaneHitl.ts`-এ একটি নীরব `catch`
+> `infra/edge-gateway/src/lib/controlPlaneHitl.ts`-এ একটি নীরব `catch`
 > ছিল। গেটওয়ে টাইমআউট/DNS-ব্যর্থতায় caller শুধু "did not answer" 502 পেত,
 > কারণটা কোথাও লগ হতো না (২৫s টাইমআউটের পর ডিবাগ অসম্ভব)। এখন এক লাইন
 > `console.error` (adminAudit.ts-এর প্যাটার্ন) → স্ক্যান **high=0, PASS**।
@@ -321,7 +321,7 @@ admin_auth_router, fe_compat_router, passkey_auth_router, sync_hub_router, epist
 > নোট: baseline-এ মার্জ হওয়া বাগ নেই — `test_billing_quota_enforcer`-এর
 > `google`-অনুপস্থিতি baseline-ভুক্ত এবং সেটি P0-১-এরই অংশ।
 
-> **অবস্থা: ✅ টুলিং যোগ হয়েছে (২০২৬-১২-০৯)।** `scripts/ci/full_suite_ratchet_gate.py`-এ
+> **অবস্থা: ✅ টুলিং যোগ হয়েছে (২০২৬-১২-০৯)।** `ops/ci/full_suite_ratchet_gate.py`-এ
 > `--prune-stale` যোগ করা হয়েছে — স্টেল এন্ট্রি এখন সত্যিই baseline ফাইল থেকে মুছে যায়
 > (`_meta` ও জীবিত এন্ট্রি অক্ষত)। টেস্ট: `tests/ci/test_full_suite_ratchet_gate.py`-এ ৩টি
 > নতুন কেস। **কিন্তু committed baseline এখনো ১৫২টি এন্ট্রি ধরে আছে** — শূন্য থেকে রিগড়তে
@@ -338,7 +338,7 @@ baseline-এ আছে কিন্তু এখন পাস: 149   ← ৯৮%
      TestBackendAvailabilityProbes::test_pubsub_unavailable
 ```
 
-`scripts/ci/full_suite_ratchet_gate.py:280` — স্টেল এন্ট্রি **শুধু WARNING**, কখনো ফেল করে না, কখনো বেসলাইন থেকে সরায় না। ফলে baseline ধীরে ধীরে "অতীতের ঋণের কবরস্থান" হয়ে যায় এবং **আসল নতুন রিগ্রেশন** খুঁজে পাওয়ার ক্ষমতা কমে।
+`ops/ci/full_suite_ratchet_gate.py:280` — স্টেল এন্ট্রি **শুধু WARNING**, কখনো ফেল করে না, কখনো বেসলাইন থেকে সরায় না। ফলে baseline ধীরে ধীরে "অতীতের ঋণের কবরস্থান" হয়ে যায় এবং **আসল নতুন রিগ্রেশন** খুঁজে পাওয়ার ক্ষমতা কমে।
 
 ওই একটি নতুন ফেল-এর কারণ পরিষ্কার: `test_pubsub_unavailable` (`core/tests/core/task_queue/test_task_queue_enhanced_full.py:96`) `import google.cloud` করে, কিন্তু `google-cloud-*` কোনো ম্যানিফেস্টেই নেই → **P0-১-এরই শিকার**।
 
@@ -389,7 +389,7 @@ timeout 900 pytest gateway/tests   → ১৬ মিনিটেও শেষ �
 ## P1-১. `datetime.utcnow()` ১৫১ জায়গায় — deprecation ধরা পড়ছে না
 
 > **অবস্থা: ✅ ঠিক হয়েছে (২০২৬-১২-০৯)।** ১২২টি `datetime.utcnow()` কল (২৬ ফাইল,
-> `core/`+`gateway/`+`scripts/`) → `datetime.now(UTC).replace(tzinfo=None)` —
+> `core/`+`gateway/`+`ops/`) → `datetime.now(UTC).replace(tzinfo=None)` —
 > রেপোর নিজস্ব প্রতিষ্ঠিত প্যাটার্ন (`kaggle_orchestrator.py:90`), তাই **naive-UTC
 > আউটপুট ও `isoformat()` দৈর্ঘ্য হুবহু অপরিবর্তিত** (প্রমাণিত: দুটোই
 > `tzinfo=None`, একই স্ট্রিং-শেপ) — কোনো JSON/DB চুক্তি ভাঙেনি, ০টি অবশিষ্ট।
@@ -509,7 +509,7 @@ DB dependency BEFORE auth dependency: 30
 > **অবস্থা (২০২৬-১২-০৯):** পুরো ১,১৫৭-সাইট রিফ্যাক্টর এখনই করা হয়নি (উচ্চ ঝুঁকি,
 > আলাদা কাজ), কিন্তু তিনটি জিনিস বদলেছে:
 >
-> ১. **মাপ সত্যি হলো।** `scripts/ci/import_namespace_guard.py` এখন গোটা tree-র
+> ১. **মাপ সত্যি হলো।** `ops/ci/import_namespace_guard.py` এখন গোটা tree-র
 > মানচিত্র দেয়: ৫৩১ ফাইল, ১,১৫৭ শর্ট-নাম sibling import (api ৪৬২ · database ১২৯
 > · models ১০৯ · brain ৯৭ · services ৯০ · tools ৮১ · adaptive_engine ৭৪ · utils ৩১
 > · middleware ২৭ · agents ২১ · memory ১৮ · security ৮ · monitoring ৭ · admin ৩),
@@ -521,7 +521,7 @@ DB dependency BEFORE auth dependency: 30
 > **নতুন** ধাক্কা বা **নতুন** নীরব-গিলতি আর ঢুকতে পারবে না; বিদ্যমান ঋণ কমলে
 > `--update` দিয়ে বেসলাইন নামাতে হয়।
 >
-> ৩. **একটি মৃত পাথ সত্যিই ঠিক হয়েছে:** `scripts/testing/performance_benchmark.py`
+> ৩. **একটি মৃত পাথ সত্যিই ঠিক হয়েছে:** `ops/testing/performance_benchmark.py`
 > `sys.path.insert(0, <repo>/backend)` করত ও `from backend.core.config import ...`
 > ফলব্যাক রাখত — অথচ `backend/` ডিরেক্টরি রেপোতে **নেই**। এখন একক `core.*` নাম;
 > ব্যর্থ হলে `settings=None` নীরবে নয়, লগে কারণ থাকে।
@@ -556,7 +556,7 @@ sys.path.insert/append → 39 জায়গা
 >   **২১.৯৩%** (১,১৪৩ ফাইল measured)। অর্থাৎ ওই ফ্লোর PR-এ *কখনোই* পূরণ হত না —
 >   যে গেট কখনো পাস করে না, সেটি গেট নয়, শুধু লাল আলো।
 >
-> **ঠিক:** `scripts/ci/coverage_policy.yaml`-এ নতুন `pr_lane:` ফ্লোর (overall 20
+> **ঠিক:** `ops/ci/coverage_policy.yaml`-এ নতুন `pr_lane:` ফ্লোর (overall 20
 > · critical 32 · important 23 — মাপা মানের সামান্য নিচে), আর
 > `coverage_quality_gate.py --profile pr-lane`। nightly-র উঁচু ফ্লোর **অপরিবর্তিত**
 > (76/59/57 — নিচে নামানো হয়নি; সেটাই হত সবচেয়ে সহজ কিন্তু সবচেয়ে ক্ষতিকর "ঠিক")।
@@ -574,7 +574,7 @@ sys.path.insert/append → 39 জায়গা
 > পরের ধাপ, প্রতিবার নতুন মাপ দিয়ে।
 
 
-- `scripts/ci/coverage_policy.yaml` থ্রেশহোল্ড `overall 57 / critical 76 / important 59`।
+- `ops/ci/coverage_policy.yaml` থ্রেশহোল্ড `overall 57 / critical 76 / important 59`।
 - কিন্তু `core/.coveragerc`-এ `fail_under` **নেই**, আর এই গেট শুধু nightly-তে চলে — কোনো PR-এ `--cov` চলে না (`grep` → ০ হিট)।
 - `core/pyproject.toml:234-236` কমেন্ট: *"supreme-core-ci.yml / ci.yml are retired and no workflow runs --cov today"* — **স্টেল** (nightly এখন চালায়)।
 
@@ -587,7 +587,7 @@ sys.path.insert/append → 39 জায়গা
 >
 > ১. `requirements-dev.txt:8` — *"Freshness is CI-enforced (fast-lint-syntax-preflight
 >    job)"*। এমন কোনো জব **নেই** (`grep fast-lint .github/workflows` → ০)। আরও:
->    `scripts/ci/lockfile_promise_guard.py` নিজেই লিখেছে সে `.github/workflows/pipeline.yml`
+>    `ops/ci/lockfile_promise_guard.py` নিজেই লিখেছে সে `.github/workflows/pipeline.yml`
 >    খোঁজে — ফাইলটি অস্তিত্বহীন (রেপোতে ১৮টি workflow, `pipeline.yml` নয়) — তাই
 >    তার B1 চেক **প্রতি রানে SKIP**। অর্থাৎ গার্ড-লেখকও ভুল ফাইলে তাক করে বসেছিলেন;
 >    এটি এখন কমেন্টে স্পষ্ট করা হলো (মিথ্যা "CI-enforced" দাবি সরিয়ে)।
@@ -649,7 +649,7 @@ sys.path.insert/append → 39 জায়গা
 ## P1-৮. Tier 1 admin-precheck: **একটি ক্ষণস্থায়ী read-ব্যর্থতাই পুরো PR লাল** — **✅ ঠিক (owner-লেনে read-retry)**
 
 **কী ভাঙা ছিল (২০২৬-১২-১০):** `unified-pipeline.yml`-এর `Tier 1 — Admin-approval precheck` স্টেপ
-`scripts/ci/owner_approval.py precheck` চালায়, যা `gh_transport.owner_api` দিয়ে GitHub API পড়ে।
+`ops/ci/owner_approval.py precheck` চালায়, যা `gh_transport.owner_api` দিয়ে GitHub API পড়ে।
 `queue_gh`-তে read-only request-এর জন্য একবার retry ছিল, কিন্তু **`owner_api`-তে ছিল না** — একটি
 HTTP 502/503/timeout-ই যথেষ্ট ছিল `GitHubAPIError` ছুড়ে দেওয়ার জন্য, আর `main()` সেটা fail-closed
 (`held: true`, exit 1) হিসেবে দেখায়।
@@ -696,7 +696,7 @@ retry-টি 502/EOF-এর ওই শ্রেণিই ধরে, কিন্
 **সহজ উত্তরটা ভুল ছিল।** লাইভ ব্যবহার দেখলে মনে হয় ১৯টি লেবেল "মৃত" (`handoff:coder` ০টি
 ইস্যুতে, `P0-critical` ০টি… )। কিন্তু কোড দেখলে দেখা যায় তারা **লেখা হয়** — গার্ড-ব্রেকার,
 ইস্যু-টেমপ্লেট, নাইটলি-অডিট সব ওগুলোর উপর দাঁড়িয়ে। **"বন্ধ লেবেল" ≠ "মৃত লেবেল"।**
-তাই `scripts/ci/label_usage_audit.py` তিন ভাগে মাপে: **write** (কোড বসায়), **read**
+তাই `ops/ci/label_usage_audit.py` তিন ভাগে মাপে: **write** (কোড বসায়), **read**
 (কোড পড়ে/যাচাই করে), **live** (এখন কত ইস্যুতে)। শ্রেণি: `used` · `dormant` (লেখা হয়,
 এখন ০) · `read-only` · `unused` (তিনটেই শূন্য) · `retired`।
 
@@ -856,7 +856,7 @@ Decision` লাল, তবু সব required job success — এবং **ক�
 | P0-৩ (আংশিক) | রাউটার-ড্রপ `/health` পেলোডে `router_drops` + `ERROR` লগ; `ROUTER_DROP_STRICT` দিয়ে 503 | `core/tests/api/test_health_router_drops.py` ৫টি টেস্ট; lock-only সিমুলেশনে `dropped: 3` |
 | P0-৫ (টুলিং) | `--prune-stale` — স্টেল এন্ট্রি আসলে মুছে যায় | `tests/ci/test_full_suite_ratchet_gate.py` ৩টি নতুন টেস্ট |
 | P0-৫ (unique fail) | `test_pubsub_unavailable` google-নিরপেক্ষ (হার্মেটিক) | google ব্লক করা প্রসেসেও ৩১/৩১ পাস |
-| P0-১ (র্যাচেট) | নতুন গার্ড: lock ↔ pyproject ↔ আমদানি সমতা + অঘোষিত-আমদানি র্যাচেট | `scripts/ci/manifest_parity_guard.py`, `tests/ci/test_manifest_parity_guard.py` (১৮ টেস্ট), ১৪০/১৪০ গার্ড |
+| P0-১ (র্যাচেট) | নতুন গার্ড: lock ↔ pyproject ↔ আমদানি সমতা + অঘোষিত-আমদানি র্যাচেট | `ops/ci/manifest_parity_guard.py`, `tests/ci/test_manifest_parity_guard.py` (১৮ টেস্ট), ১৪০/১৪০ গার্ড |
 | P1-৪ (dep order) | ৩০/৩০ রুটে auth আগে; AST-স্ক্যান + আচরণগত প্রমাণ | ৫০৩ → **৪০৩**, ৩ নতুন টেস্ট |
 | P1-১ (`utcnow`/deprecation) | ১২২ কল ঠিক, filterwarnings কড়া (৫ লুকানো ত্রুটি প্রকাশ) | কড়া ফিল্টারে core **৮,৬৮২ পাস** |
 | P1-২ (`get_event_loop`) | ৪টি sync সাইট লুপ-নিরপেক্ষ; AST-স্ক্যান গার্ড | `test_no_sync_event_loop_dependency.py` (৫), ৪৪৭ পাস |
@@ -898,8 +898,8 @@ pytest core/tests -q -p no:randomly --tb=no -rfE     # 4 failed, 8668 passed
 pytest gateway/tests -q --ignore=gateway/tests/routes/test_deep_research_full.py  # 21 failed, 2195 passed
 pytest tests --continue-on-collection-errors -q       # 23 failed, 5411 passed
 # গার্ড
-python scripts/ci/run_all_guards.py          # 137/137 PASS
-python scripts/ci/run_all_guards.py --fast   # 93/93 PASS (path-filtered)
+python ops/ci/run_all_guards.py          # 137/137 PASS
+python ops/ci/run_all_guards.py --fast   # 93/93 PASS (path-filtered)
 # nightly ইতিহাস
 gh api "repos/Supremeai-bd/supremeai/actions/workflows/ops-maintenance.yml/runs?event=schedule&per_page=10"
 ```

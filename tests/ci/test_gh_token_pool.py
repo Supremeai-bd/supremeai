@@ -1,4 +1,4 @@
-"""Unit tests for scripts/ci/gh_token_pool.py (95% rotation & fallback)."""
+"""Unit tests for ops/ci/gh_token_pool.py (95% rotation & fallback)."""
 from __future__ import annotations
 
 import pytest

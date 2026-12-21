@@ -20,6 +20,7 @@ import pytest
 # Load the module directly (bypasses the broken core.agents package __init__ chain).
 _MODULE_PATH = (
     pathlib.Path(__file__).resolve().parents[1]
+    / "apps"
     / "core"
     / "agents"
     / "framework"

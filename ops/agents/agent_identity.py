@@ -21,9 +21,9 @@ continuous_agent_loop এখন "script নিজে role ঠিক করবে
   3. record_cooldown(agent_name, seconds=120) / is_cooled_down(agent_name) -> bool
 
 CLI:
-    python scripts/agents/agent_identity.py resolve --preferred coder
-    python scripts/agents/agent_identity.py lock --role auditor --agent-name auditor-1
-    python scripts/agents/agent_identity.py cooldown --agent-name coder-1 --seconds 120
+    python ops/agents/agent_identity.py resolve --preferred coder
+    python ops/agents/agent_identity.py lock --role auditor --agent-name auditor-1
+    python ops/agents/agent_identity.py cooldown --agent-name coder-1 --seconds 120
 
 Exit codes: 0 = OK, 1 = lock/identity failure, 2 = usage error.
 """

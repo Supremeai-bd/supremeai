@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DEPRECATED shim — ইঞ্জিন এখন scripts/ci/secret_tools/registry.py-তে (Issue #1092 ফেজ ১)।
+"""DEPRECATED shim — ইঞ্জিন এখন ops/ci/secret_tools/registry.py-তে (Issue #1092 ফেজ ১)।
 
 বাংলা মন্তব্য: CLI চুক্তি অক্ষত — run_all_guards.py রোস্টার ও pytest harness
 পুরনো পাথেই চলবে; ফাইল-ডিলিট landing-lane admin-এর।

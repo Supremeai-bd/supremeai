@@ -39,7 +39,7 @@
     "acceptance_criteria": [
       "Specification and schema created in api-schemas/instruction-envelope.schema.json.",
       "Verification test suite passing with fixtures.",
-      "scripts/validate_schemas.py reports errors=0 warnings=0 across api-schemas/.",
+      "ops/validate_schemas.py reports errors=0 warnings=0 across api-schemas/.",
       "Schema cross-validates the fixture and rejects mutated negatives."
     ]
   },
@@ -89,7 +89,7 @@
       {
         "tier": 3,
         "name": "test_suite",
-        "command": "python scripts/validate_schemas.py --file api-schemas/instruction-envelope.schema.json api-schemas/fixtures/instruction-envelope.fixture.json",
+        "command": "python ops/validate_schemas.py --file api-schemas/instruction-envelope.schema.json api-schemas/fixtures/instruction-envelope.fixture.json",
         "expectation": "Fixture validates against the schema and mutated negatives are rejected."
       }
     ],
@@ -106,6 +106,6 @@
     "pr_title_prefix": "feat(schemas):",
     "issue_reference_required": true,
     "closes_reference": "Closes #30",
-    "pr_body_template": "## Summary\n- Add api-schemas/instruction-envelope.schema.json: 5-section deterministic instruction envelope (role contract, task scope, governing rules, 3-tier verification, universal PR submission template) with closed vocabularies mirroring the dispatch registry.\n- Add api-schemas/fixtures/instruction-envelope.fixture.json: full valid envelope fixture for this task, cross-validated by scripts/validate_schemas.py.\n\nCloses #30"
+    "pr_body_template": "## Summary\n- Add api-schemas/instruction-envelope.schema.json: 5-section deterministic instruction envelope (role contract, task scope, governing rules, 3-tier verification, universal PR submission template) with closed vocabularies mirroring the dispatch registry.\n- Add api-schemas/fixtures/instruction-envelope.fixture.json: full valid envelope fixture for this task, cross-validated by ops/validate_schemas.py.\n\nCloses #30"
   }
 }

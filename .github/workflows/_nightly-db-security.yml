@@ -377,7 +377,7 @@ jobs:
       - name: ZAP API scan — gateway spec
         uses: zaproxy/action-api-scan@472970930c47c2e1a7394c6b62c83b5f8e6b479a
         with:
-          target: gateway/openapi.json
+          target: apps/gateway/openapi.json
           format: openapi
           cmd_options: '-O ${{ env.ZAP_TARGET }}'
           fail_action: true # ⚠️ blocking gate
@@ -386,7 +386,7 @@ jobs:
       - name: ZAP API scan — core spec
         uses: zaproxy/action-api-scan@472970930c47c2e1a7394c6b62c83b5f8e6b479a
         with:
-          target: core/openapi.json
+          target: apps/core/openapi.json
           format: openapi
           cmd_options: '-O ${{ env.ZAP_TARGET }}'
           fail_action: true # ⚠️ blocking gate

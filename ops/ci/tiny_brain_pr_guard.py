@@ -181,7 +181,7 @@ HOOK_SOURCE_FILES = (
     ".githooks/pre-push", "ops/git/pre-push", ".pre-commit-config.yaml",
     "ops/ci/run_all_guards.py",
 )
-_HOOK_SCRIPT = re.compile(r"(?<![\w./-])((?:\.github/)?(?:scripts|core|gateway|tools)/[A-Za-z0-9_./-]+\.(?:py|sh|mjs|js|ts))\b")
+_HOOK_SCRIPT = re.compile(r"(?<![\w./-])((?:\.github/)?(?:scripts|ops|core|apps/core|gateway|apps/gateway|tools)/[A-Za-z0-9_./-]+\.(?:py|sh|mjs|js|ts))\b")
 _HOOK_SURFACE: frozenset[str] | None = None
 
 

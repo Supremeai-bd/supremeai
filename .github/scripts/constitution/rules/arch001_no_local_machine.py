@@ -81,7 +81,7 @@ ENV_GUARD_VALUES = {
 
 # Scanner self-reference exemption (#2113): quality/lint tooling that defines
 # its own detection patterns would otherwise match its own regexes.
-SCANNER_SELF_PATHS = ("scripts/quality/", ".github/scripts/constitution")
+SCANNER_SELF_PATHS = ("ops/quality/", ".github/scripts/constitution")
 
 # The repo's sanctioned line annotation marking a localhost parameter
 # default as local-env-guaranteed (validated by the enclosing adapter's
@@ -114,7 +114,7 @@ class NoLocalMachineRule(BaseRule):
             if self.should_skip_file(file_path):
                 continue
 
-            # Skip infrastructure/docker/compose files that legitimately reference localhost,
+            # Skip infra/docker/compose files that legitimately reference localhost,
             # and the QA test-harness tree (qa/) which — like other test tooling — defaults
             # to a local target URL that is always overridable via QA_BASE_URL in CI/staging.
             if any(x in str(file_path) for x in ["docker", "compose", "infra", "k8s"]):

@@ -37,9 +37,9 @@ _logger = logging.getLogger(__name__)
 #      consumed by brain/parallel_cloud_router.py:50, the shared
 #      core/services.py::get_redis_queue() factory, api/routes/admin_auth.py:91-101,
 #      plus the MCP tower's redis.ping adapter
-#      (infrastructure/mcp-control-plane/src/adapters/redis/index.ts:14-21)
-#      and ops scripts (scripts/health/superai_health_check.py,
-#      scripts/backup/superai_backup_manager.py).
+#      (infra/mcp-control-plane/src/adapters/redis/index.ts:14-21)
+#      and ops scripts (ops/health/superai_health_check.py,
+#      ops/backup/superai_backup_manager.py).
 #
 # #706 field data: REST creds valid (PING → PONG 14ms) while the direct TCP
 # creds fail auth — the two paths had drifted. Both are now probed and

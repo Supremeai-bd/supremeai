@@ -124,7 +124,7 @@
 |---|---|---|
 | 1.1 | **`lint-imports` wired** | `requirements-dev.txt` install + `lint-imports` যোগ করো `run_all_guards.py`-এর real roster-এ (শুধু self-test নয়)। |
 | 1.2 | **১টি broken contract সমাধান** | প্রমাণিত: production core **পরিষ্কার**। একমাত্র break = `core/tests/test_audit_regressions.py → gateway/tests/api/_route_introspection` (একটা test fixture)। fix = ওই exact pair-এর জন্য `ignore_imports` + কারণ। **আমি পরীক্ষা করে দেখেছি: ৩/৩ KEPT হয়।** contract প্রশস্ত করো না। |
-| 1.3 | **৩টি নতুন contract** (শুধু যা আজই পাস করে) | `browser → core` (approved policy only); `infrastructure/mcp-control-plane` → core internals নিষিদ্ধ (আলাদা package, তাই stay that way)। সবুজ অবস্থায় land করবে বলে gate কখনো লাল থেকে শুরু হবে না। |
+| 1.3 | **৩টি নতুন contract** (শুধু যা আজই পাস করে) | `browser → core` (approved policy only); `infra/mcp-control-plane` → core internals নিষিদ্ধ (আলাদা package, তাই stay that way)। সবুজ অবস্থায় land করবে বলে gate কখনো লাল থেকে শুরু হবে না। |
 | 1.4 | **mirror drift = আসল gate** | `mirror_drift_guard.py --strict` + `run_all_guards.py`-এ যোগ। তারপর ৩টি drift fix করো বা `mirror_registry.json`-এ কারণসহ declare করো। **যে drift মেনে নিচ্ছ, সেটা ঘোষিত হতে হবে — শুধু ছাপা-উপেক্ষিত নয়।** |
 | 1.5 | **৫টি আসল hotspot-এ shrink-only বাজেট** | `line_budget_guard.BUDGETS`-এ বর্তমান লাইন-সংখ্যায় ৫টি ফাইল, এবং `--check` (self-test নয়) roster-এ। এতে growth fail করবে, ছোট করা সম্ভব হবে। |
 
@@ -132,7 +132,7 @@
 
 ### Batch 2 — Cycle: guardian-এর ভেতরে মাপো, তারপর freeze · P0 · ~২–৩ দিন
 
-`architecture_gap_guardian.py` already builds the graph (`1940 modules / 5248 edges`) — Tarjan ~৬০ লাইন, নতুন parser লাগবে না। `docs/generated/architecture_gap_map.json`-এ `cycles` key (নতুন registry ফাইল নয়), baseline `scripts/ops/architecture_gap_baseline.json`-এ যা আগেই আছে। `#892`-এর "৬" → মাপা **১৩**-এ সংশোধন; `#1546` re-scope (production violation ০ পাওয়া গেছে)।
+`architecture_gap_guardian.py` already builds the graph (`1940 modules / 5248 edges`) — Tarjan ~৬০ লাইন, নতুন parser লাগবে না। `docs/generated/architecture_gap_map.json`-এ `cycles` key (নতুন registry ফাইল নয়), baseline `ops/ops/architecture_gap_baseline.json`-এ যা আগেই আছে। `#892`-এর "৬" → মাপা **১৩**-এ সংশোধন; `#1546` re-scope (production violation ০ পাওয়া গেছে)।
 
 ### Batch 3 — Mirror: drift ঠিক করো, তারপর **আলাদা PR-তে** scope ছোট করো · P0 · ~২ দিন
 
@@ -221,13 +221,13 @@ Tarjan SCC over `core, gateway, browser, scripts, skills` — 2,815 মডিউ
 | ফাইল | কী হলো | কেন |
 |---|---|---|
 | `.importlinter` | `browser` root package হলো; contract 3-এ **২টি declared exception** (core.tests fixture + browser→gateway chain) সহ reason; **নতুন contract 4** (`browser` → core private নিষিদ্ধ) | কনফিগ decorative ছিল, আর `browser` root না থাকায় satellite boundary প্রকাশই করা যেত না |
-| `scripts/ci/import_contract_guard.py` *(নতুন)* | শীর্ষ-স্তরের রোস্টার-বান্ধব wrapper; engine নেই → **exit 2** (fail-closed), `--allow-missing-engine` শুধু লোকাল | রোস্টার শুধু `python scripts/ci/*.py` entry নেয়, তাই `lint-imports`-কে সরাসরি রাখা যায় না |
-| `scripts/ci/run_all_guards.py` | ৩টি নতুন entry: `import_contract_guard --check`, `mirror_drift_guard --self-test`, `mirror_drift_guard --strict`, `line_budget_guard --check` | ওগুলোই ছিল "missing call" |
+| `ops/ci/import_contract_guard.py` *(নতুন)* | শীর্ষ-স্তরের রোস্টার-বান্ধব wrapper; engine নেই → **exit 2** (fail-closed), `--allow-missing-engine` শুধু লোকাল | রোস্টার শুধু `python ops/ci/*.py` entry নেয়, তাই `lint-imports`-কে সরাসরি রাখা যায় না |
+| `ops/ci/run_all_guards.py` | ৩টি নতুন entry: `import_contract_guard --check`, `mirror_drift_guard --self-test`, `mirror_drift_guard --strict`, `line_budget_guard --check` | ওগুলোই ছিল "missing call" |
 | `.github/workflows/unified-pipeline.yml` | guard-deps step-এ `pip install 'import-linter==2.15'` | engine ছাড়া fail-closed gate মানে CI লাল হতো |
-| `scripts/ci/mirror_drift_guard.py` | `BULKHEAD_TRIVIAL = {"__init__.py"}` বাদ; `--strict` এখন সত্যিই fail করে | একমাত্র "drift" ছিল `__init__.py` false positive (empty-string sha256 = `e3b0c44298fc`) |
-| `scripts/ci/line_budget_guard.py` | ৫টি আসল hotspot + ২টি পুরোনো stale বাজেট নামানো (৩৫০→২৭১, ২৫০→২১২); নতুন `--check`; নতুন `stale_budgets()` | ratchet **দুই দিকে** কাজ করতে হবে, নাহলে বাজেট ধীরে ধীরে অর্থহীন হয় |
-| `scripts/ci/architecture_gap_guardian.py` | iterative **Tarjan SCC** (`find_cycles`), `check_cycles`, `cycles_from_baseline`; `--check`-এ enforcement; JSON-এ `cycles` key; self-test-এ ৬টি নতুন case | cycle detection guardian-এর নিজের কাজ — নতুন tool/registry নয় |
-| `scripts/ops/architecture_gap_baseline.json` | `known_cycles` (16 component) + `known_cycles_detail` (owner + reason) + `_cycles_measured` | freeze + owner, যাতে কোনো cycle অ-দায়িত্বশীল কারো নয় |
+| `ops/ci/mirror_drift_guard.py` | `BULKHEAD_TRIVIAL = {"__init__.py"}` বাদ; `--strict` এখন সত্যিই fail করে | একমাত্র "drift" ছিল `__init__.py` false positive (empty-string sha256 = `e3b0c44298fc`) |
+| `ops/ci/line_budget_guard.py` | ৫টি আসল hotspot + ২টি পুরোনো stale বাজেট নামানো (৩৫০→২৭১, ২৫০→২১২); নতুন `--check`; নতুন `stale_budgets()` | ratchet **দুই দিকে** কাজ করতে হবে, নাহলে বাজেট ধীরে ধীরে অর্থহীন হয় |
+| `ops/ci/architecture_gap_guardian.py` | iterative **Tarjan SCC** (`find_cycles`), `check_cycles`, `cycles_from_baseline`; `--check`-এ enforcement; JSON-এ `cycles` key; self-test-এ ৬টি নতুন case | cycle detection guardian-এর নিজের কাজ — নতুন tool/registry নয় |
+| `ops/ops/architecture_gap_baseline.json` | `known_cycles` (16 component) + `known_cycles_detail` (owner + reason) + `_cycles_measured` | freeze + owner, যাতে কোনো cycle অ-দায়িত্বশীল কারো নয় |
 | `docs/generated/architecture_gap_map.json` / `.mmd` / `README.md` | regenerate | কমিটেড artifact **আগেই stale ছিল** (1906 vs 1907 module) — এখন সত্য |
 | `tests/test_maintainability_guards.py` *(নতুন)* | ১৮টি regression test | গার্ড আবার decorative হয়ে গেলে টেস্ট লাল হবে |
 
@@ -253,7 +253,7 @@ guardian-এর নিজের graph-এ (1,907 module, 5,332 edge — `dispatc
 | 16 | `core.api.dependencies` | core-domain |
 | 14 | `core.api.routes.browser` | core-api |
 | 13 | `core.config` | core-domain |
-| 9 | `scripts.ci.bandit_sast_guard` | ci-guards |
+| 9 | `ops.ci.bandit_sast_guard` | ci-guards |
 | 8 | `core.api.routers` | core-api |
 | 5 ×3 | social tools / `ai_auto_approver` / `ai_memory_write_guard` | mixed |
 | 4 ×3, 3 ×3, 2 ×2 | বাকি | mixed |
@@ -262,7 +262,7 @@ guardian-এর নিজের graph-এ (1,907 module, 5,332 edge — `dispatc
 
 ### ৯.৪ যা এখনো বাকি (ইচ্ছাকৃতভাবে বাদ)
 
-- **Batch 1.3-এর ৫ম contract** (`infrastructure/mcp-control-plane` → core নিষিদ্ধ) — Python package নয়, তাই `.importlinter` dipole যায় (`Module 'infrastructure.mcp-control-plane.src' does not exist`)। দরকার হলে আলাদা TS-side check; **জোর করে ঢোকানো হয়নি**।
+- **Batch 1.3-এর ৫ম contract** (`infra/mcp-control-plane` → core নিষিদ্ধ) — Python package নয়, তাই `.importlinter` dipole যায় (`Module 'infrastructure.mcp-control-plane.src' does not exist`)। দরকার হলে আলাদা TS-side check; **জোর করে ঢোকানো হয়নি**।
 - **`prompt_injection.py` সরানো** (`gateway/` → `core/security/`) — declared exception দেওয়া হয়েছে, কিন্তু আসল fix ভিন্ন commit-এর কাজ (৫টি call site + baseline)।
 - **Batch 3 (mirror scope)**, **Batch 4 (anti-bloat broadly)**, **Batch 5 (hotspot extraction)** — অপরিবর্তিত।
 
@@ -272,14 +272,14 @@ guardian-এর নিজের graph-এ (1,907 module, 5,332 edge — `dispatc
 
 | ফাইল | লাইন | কাজ |
 |---|---|---|
-| `scripts/ci/code_diff_scope.py` | ~160 | git diff / untracked / exclusion scope — "কোন কোড বদলেছে" |
-| `scripts/ci/new_code_budget_guard.py` | ~275 | নীতি: নতুন ফাইল ≤300L, নতুন ফাংশন ≤120L, monolith shrink-only |
-| `scripts/ci/import_cycles.py` | ~120 | SCC (Tarjan) — guardian থেকে সরানো |
+| `ops/ci/code_diff_scope.py` | ~160 | git diff / untracked / exclusion scope — "কোন কোড বদলেছে" |
+| `ops/ci/new_code_budget_guard.py` | ~275 | নীতি: নতুন ফাইল ≤300L, নতুন ফাংশন ≤120L, monolith shrink-only |
+| `ops/ci/import_cycles.py` | ~120 | SCC (Tarjan) — guardian থেকে সরানো |
 
 শেষ ফাইলটা দরকার হলো **কারণ গার্ডটা নিজের বিরুদ্ধেই fail করল**:
 
 ```
-MONOLITH_GREW: 'scripts/ci/architecture_gap_guardian.py' 2043 -> 2227 lines
+MONOLITH_GREW: 'ops/ci/architecture_gap_guardian.py' 2043 -> 2227 lines
 ```
 
 Batch 2-এর cycle detection গার্ডিয়ানে +১৮৪ লাইন যোগ করেছিল। প্রথম চেষ্টা —
@@ -396,7 +396,7 @@ Plan বলেছিল `MIRROR_SCOPE` allowlist দিয়ে `src/**` বা
 | `src/` | ৭৪৮ ফাইল · **৭.৮৭ MB (৬৯.২%)** |
 | `src-tauri/` | ৯৫ ফাইল · ১.২৯ MB (১১.৪%) |
 | `knowledge-share/` | ৯১ ফাইল · ০.২১ MB (১.৮%) |
-| `scripts/`, `packages/`, `functions/` | ৪৫ + ৪১ + ৭৯ ফাইল · ~০.৯ MB |
+| `ops/`, `packages/`, `functions/` | ৪৫ + ৪১ + ৭৯ ফাইল · ~০.৯ MB |
 
 ### ১২.২ plan-এর ভয়টা আর প্রযোজ্য নয়
 
@@ -447,7 +447,7 @@ Plan লিখেছিল: *"`src/**` পুরো বাদ দিলে cross
 
 ### ১৩.১ যা যোগ হলো
 
-`scripts/ops/public_mirror_sync.py`-এ:
+`ops/ops/public_mirror_sync.py`-এ:
 
 | নাম | কাজ |
 |---|---|
@@ -541,7 +541,7 @@ tamper-evidence একেবারেই নষ্ট। per-tenant `asyncio.Loc
 ### ১৪.৩ `mcp-control-plane → core` — Contract 5, যা শুধু কাগজে ছিল
 
 `.importlinter` এটা দেখতে পায় না (আলাদা TS package)। নতুন
-`scripts/ci/mcp_boundary_guard.py`: TS/JS import, require, dynamic import,
+`ops/ci/mcp_boundary_guard.py`: TS/JS import, require, dynamic import,
 `@core/` alias — সব পথে `core/`-গামী import খোঁজে। মন্তব্য ও স্ট্রিং অটুট থাকে
 (একটা naive `//` stripper `https://…/core/z`-এর পরের আসল import গিলে ফেলত —
 সেটার নিজস্ব test আছে)। `run_all_guards`-এ wired, `--self-test` সহ।
@@ -619,7 +619,7 @@ link** নিয়ে লাল হয় — যাচাই করা। ত�
 | root `*.md` (README, SECURITY, …) | ৮ |
 | **মোট** | **১৫৬** (১,২১২ → ১৫৬) |
 
-বাদ: `src/` ৭৬১ · `src-tauri/` ৯৫ · `knowledge-share/` ৯১ · `scripts/` ৪৫ ·
+বাদ: `src/` ৭৬১ · `src-tauri/` ৯৫ · `knowledge-share/` ৯১ · `ops/` ৪৫ ·
 `supabase/` ১৯ · `public/` ১৬ ইত্যাদি।
 
 ### ১৫.২ lock-step — কেন consumer গ্লোব অপরিবর্তিত

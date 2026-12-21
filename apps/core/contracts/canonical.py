@@ -414,7 +414,7 @@ class RiskLevel(StrEnum):
     CRITICAL = "critical"
 
     # ── legacy member names, kept as aliases ───────────────────────────────
-    # The (since deleted) `scripts/advanced_analysis/migration_safety_diff.py`
+    # The (since deleted) `ops/advanced_analysis/migration_safety_diff.py`
     # used UPPERCASE and spelled the lowest level SAFE rather than LOW — same
     # meaning (no data loss), different word. The aliases stay for callers
     # that still use the legacy member names.

@@ -3,7 +3,7 @@
 
 বাংলা মন্তব্য
 ==============
-``python scripts/dev/live_preview_server.py`` চালালেই পূর্ণ core app বুট হয়
+``python ops/dev/live_preview_server.py`` চালালেই পূর্ণ core app বুট হয়
 (একই রাউটার-রেজিস্ট্রি, একই মিডলওয়্যার) এবং ``/preview-lab``-এ একটি ছোট
 গ্যালারি পেজ যুক্ত হয় — সেখানে বিল্ট-ইন ডেমোগুলো (weather, tasks) সত্যিকারের
 iframe-এ চলে, প্রতিটি স্টুডিও-এডিটর-সহ।
@@ -14,7 +14,7 @@ iframe-এ চলে, প্রতিটি স্টুডিও-এডিট�
 env runtime-এ সেট করা হয়, কেবল dev-এ।
 
 Usage:
-    python scripts/dev/live_preview_server.py [--port 8010] [--host 0.0.0.0]
+    python ops/dev/live_preview_server.py [--port 8010] [--host 0.0.0.0]
 """
 
 from __future__ import annotations

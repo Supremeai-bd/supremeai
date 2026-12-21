@@ -33,7 +33,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 # প্রোডাকশন ইমেজই SSOT — CI-তে যা চলে তা যেন ঠিক যা ডিপ্লয় হয়।
-DOCKERFILE = ROOT / "core" / "Dockerfile"
+DOCKERFILE = ROOT / "apps" / "core" / "Dockerfile"
 PYPROJECT = ROOT / "core" / "pyproject.toml"
 # C2 (#2076): CI-পক্ষের একমাত্র ভার্সন-উৎস (workflows/composites এখান থেকে পড়ে)।
 # canonical তবুও Dockerfile — উভয় জায়গার মিল এই গার্ডই ধরে।

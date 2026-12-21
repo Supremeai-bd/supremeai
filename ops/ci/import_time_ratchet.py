@@ -18,16 +18,17 @@ CPU-time (process_time — শেয়ার্ড রানারের load �
 - `--self-test`: hermetic যুক্তি-পরীক্ষা (কোনো টার্গেট ইম্পোর্ট নয়)।
 
 ব্যবহার:
-    python scripts/ci/import_time_ratchet.py                # gate (default targets)
-    python scripts/ci/import_time_ratchet.py --self-test    # hermetic
-    python scripts/ci/import_time_ratchet.py --update-baseline
-    python scripts/ci/import_time_ratchet.py --json
+    python ops/ci/import_time_ratchet.py                # gate (default targets)
+    python ops/ci/import_time_ratchet.py --self-test    # hermetic
+    python ops/ci/import_time_ratchet.py --update-baseline
+    python ops/ci/import_time_ratchet.py --json
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import statistics
 import subprocess  # nosec B404 - argv is a static list built from config, never shell=True
 import sys
@@ -59,6 +60,20 @@ def median_of(values: list[int]) -> float:
     return float(statistics.median(values))
 
 
+def _measure_env() -> dict[str, str]:
+    """বাংলা (#2567): subprocess `import core.main` করে — পুরনো root core/ নেই,
+    pytest.ini-এর `pythonpath = . apps apps/core`-এর অনুরূপ path ইনজেক্ট ছাড়া
+    CI-তে (PYTHONPATH শূন্য) প্রতিটি টার্গেট ModuleNotFoundError-এ fail-closed হয়।"""
+    import os
+
+    roots = [str(_REPO_ROOT), str(_REPO_ROOT / "apps"), str(_REPO_ROOT / "apps" / "core")]
+    existing = os.environ.get("PYTHONPATH", "")
+    paths = roots + ([existing] if existing else [])
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(paths)
+    return env
+
+
 def measure_target_ms(target: str, trials: int, python: str | None = None) -> list[int]:
     """প্রতি ট্রায়ালে স্বতন্ত্র subprocess-এ টার্গেট ইম্পোর্টের CPU-ms ফেরত দেয়।
 
@@ -66,6 +81,16 @@ def measure_target_ms(target: str, trials: int, python: str | None = None) -> li
     যায় না; টার্গেট কোড-স্নিপেটে ইন্টারপোলেট হয় না, argv[1] হিসেবে যায়।
     """
     exe = python or sys.executable
+    # বাংলা: #2373 CI-fix — pytest.ini-এর `pythonpath = . apps apps/core`-এর সমতায়
+    # PYTHONPATH দিই, নইলে apps/* entry-point-এর ভেতরের absolute import (`from core…`)
+    # রেপো-রুট থেকে খুঁজে পায় না এবং fail-closed হয়।
+    py_path = os.pathsep.join(
+        [str(_REPO_ROOT), str(_REPO_ROOT / "apps"), str(_REPO_ROOT / "apps" / "core")]
+    )
+    env = dict(os.environ)
+    if env.get("PYTHONPATH"):
+        py_path = py_path + os.pathsep + env["PYTHONPATH"]
+    env["PYTHONPATH"] = py_path
     samples: list[int] = []
     for _ in range(trials):
         proc = subprocess.run(  # nosec B603 B607 - static argv; target arrives via argv, not shell
@@ -75,6 +100,7 @@ def measure_target_ms(target: str, trials: int, python: str | None = None) -> li
             timeout=TRIAL_TIMEOUT_S,
             check=False,
             cwd=str(_REPO_ROOT),
+            env=_measure_env(),
         )
         if proc.returncode != 0:
             raise RuntimeError(

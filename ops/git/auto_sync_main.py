@@ -14,7 +14,7 @@ Features:
   3. Pre-Push & Hook Integration: can be called by pre-push hooks or CI scripts.
 
 Usage:
-  python scripts/git/auto_sync_main.py [--check-only] [--strategy merge|rebase]
+  python ops/git/auto_sync_main.py [--check-only] [--strategy merge|rebase]
 """
 
 from __future__ import annotations

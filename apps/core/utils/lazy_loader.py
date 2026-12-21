@@ -8,7 +8,7 @@ import importlib
 import sys as _sys
 from typing import Any
 
-from core.monitoring.logging_config import logger
+from apps.core.monitoring.logging_config import logger
 
 # Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
 _sys.modules.setdefault("utils.lazy_loader", _sys.modules[__name__])

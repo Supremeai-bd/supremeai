@@ -55,7 +55,7 @@ def _module():
 def _guard():
     """বাংলা: parity গার্ড মডিউল — stdlib ছাড়া কিছু import করে না, তাই নিরাপদে লোড হয়।"""
     spec = importlib.util.spec_from_file_location(
-        "openapi_spec_parity_guard", ROOT / "scripts/ci/openapi_spec_parity_guard.py"
+        "openapi_spec_parity_guard", ROOT / "ops/ci/openapi_spec_parity_guard.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -139,7 +139,7 @@ def test_a_dropped_operation_is_a_regression_even_when_the_deficit_improves():
     নয়। রিজেনারেশন চালালে সেটা silent-এ মুছে যায়, আর deficit-মেট্রিক "উন্নতি"
     দেখায় — কারণ সরানো রুট deficit কমায়। এই টেস্ট সেই ফাঁদটা ধরে।
     """
-    src = (ROOT / "scripts/ci/openapi_spec_parity_guard.py").read_text(encoding="utf-8")
+    src = (ROOT / "ops/ci/openapi_spec_parity_guard.py").read_text(encoding="utf-8")
     tree = ast.parse(src)
     wanted = {"regressions", "operations"}
     nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in wanted]
@@ -201,7 +201,7 @@ def test_committed_specs_declare_servers():
     import json
 
     guard = _guard()
-    sys.path.insert(0, str(guard.ROOT / "scripts/ci"))
+    sys.path.insert(0, str(guard.ROOT / "ops/ci"))
     from openapi_servers import servers_for
 
     for name, service in (("core/openapi.json", "core"), ("gateway/openapi.json", "gateway")):

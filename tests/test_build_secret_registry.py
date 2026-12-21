@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
 import build_secret_registry as registry  # noqa: E402
 from ops.ci.secret_tools import registry as registry_engine  # noqa: E402
@@ -65,5 +65,5 @@ def test_write_registry_matches_committed_format(tmp_path):
 
 def test_committed_registry_has_no_stale_paths():
     import json
-    reg = json.loads((REPO_ROOT / "scripts/ci/env_registry.json").read_text(encoding="utf-8"))
+    reg = json.loads((REPO_ROOT / "ops/ci/env_registry.json").read_text(encoding="utf-8"))
     assert registry_engine.stale_paths(reg, REPO_ROOT) == [], "run build_secret_registry.py --prune-missing"

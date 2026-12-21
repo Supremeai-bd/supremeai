@@ -648,12 +648,12 @@ class CascadeMemoryService:
         # score over the deterministic min-length prefix (legacy-tolerant,
         # best-effort) and make every mismatch OBSERVABLE via a warning.
         # Re-encoding to the canonical 384-dim contract is the real fix:
-        # scripts/migrate_embeddings.py.
+        # ops/migrate_embeddings.py.
         if len(a) != len(b):
             logger.warning(
                 f"cosine similarity dimension mismatch: {len(a)} vs {len(b)} dims — "
                 f"scoring over the {min(len(a), len(b))}-dim prefix (legacy-tolerant mode; "
-                "re-encode via scripts/migrate_embeddings.py)"
+                "re-encode via ops/migrate_embeddings.py)"
             )
         dim = min(len(a), len(b))
         if dim == 0:

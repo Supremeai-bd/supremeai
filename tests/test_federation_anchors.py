@@ -134,7 +134,7 @@ class TestVerifyLiveQuotaPreflight(unittest.TestCase):
 
         buf = io.StringIO()
         with unittest.mock.patch(
-            "scripts.ci.federation_anchors.urllib.request.urlopen",
+            "ops.ci.federation_anchors.urllib.request.urlopen",
             self._fake_urlopen(responses),
         ):
             with redirect_stdout(buf):

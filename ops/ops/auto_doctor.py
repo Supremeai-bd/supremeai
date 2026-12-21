@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-scripts/ops/auto_doctor.py — Dynamic Auto-Doctor & Self-Healing Watchdog.
+ops/ops/auto_doctor.py — Dynamic Auto-Doctor & Self-Healing Watchdog.
 
 Architecture & Contract:
   - Universal Error Ingestion: Parses CI pipeline failure snippets, build logs, and Bridge rejections.

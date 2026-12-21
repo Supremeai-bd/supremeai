@@ -87,7 +87,7 @@ async def report_system_alert(
     """Canonical internal alert ingestion (issue #1497).
 
     Machine-to-machine alert reporting (API key or admin secret). The AI Log
-    Analyzer (scripts/devops/ai_log_analyzer.py) consumes this endpoint; the
+    Analyzer (ops/devops/ai_log_analyzer.py) consumes this endpoint; the
     legacy DB-persist variant POST /api/admin/alerts is deprecated in favor of
     this one.
     """

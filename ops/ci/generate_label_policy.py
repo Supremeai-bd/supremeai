@@ -11,7 +11,7 @@ acquire_role_slot)। একটাও অন্যটাকে জানত ন�
 
 এই স্ক্রিপ্টই একমাত্র রূপান্তরকারী। দুটি আউটপুট:
 
-  1. `infrastructure/mcp-control-plane/sidecars/issue_label_policy.json`
+  1. `infra/mcp-control-plane/sidecars/issue_label_policy.json`
      — TS (`src/lib/issue_label_policy.ts`) ও Python
        (`sidecars/issue_label_policy.py`) দুটোই **একই** ফাইল পড়ে। তাই এক
        জেনারেশনেই দুই ভাষা একই সত্য পায়, আলাদা কপি রাখতে হয় না।
@@ -26,8 +26,8 @@ acquire_role_slot)। একটাও অন্যটাকে জানত ন�
   আলাদা কাজ (`label_invariant_guard.py` মাপে, migration স্ক্রিপ্ট বদলায়)।
 
 Usage:
-    python3 scripts/ci/generate_label_policy.py            # লিখুন
-    python3 scripts/ci/generate_label_policy.py --check    # drift থাকলে exit 1
+    python3 ops/ci/generate_label_policy.py            # লিখুন
+    python3 ops/ci/generate_label_policy.py --check    # drift থাকলে exit 1
 
 Exit codes: 0 = ok · 1 = drift (--check) · 2 = SSOT নিজেই অবৈধ
 """
@@ -44,7 +44,7 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 SSOT = REPO_ROOT / "config" / "labels.yml"
-POLICY_JSON = REPO_ROOT / "infrastructure" / "mcp-control-plane" / "sidecars" / "issue_label_policy.json"
+POLICY_JSON = REPO_ROOT / "infra" / "mcp-control-plane" / "sidecars" / "issue_label_policy.json"
 POLICY_MD = REPO_ROOT / "docs" / "generated" / "LABEL_POLICY.md"
 
 # বাংলা: SSOT-এর schema সংস্করণ → JSON-এর `version`। v2 = অক্ষ (axes) যোগ হয়েছে।
@@ -326,7 +326,7 @@ def render_markdown(data: dict, policy: dict) -> str:
     lines = [
         "# লেবেল নীতি (generated) — সম্পাদনা করবেন না",
         "",
-        "> এই ফাইল `config/labels.yml` থেকে `scripts/ci/generate_label_policy.py` দিয়ে",
+        "> এই ফাইল `config/labels.yml` থেকে `ops/ci/generate_label_policy.py` দিয়ে",
         "> তৈরি। হাতে বদলালে `--check` ব্যর্থ হবে। বদলাতে চাইলে SSOT বদলান।",
         "",
         f"* মোট লেবেল: **{len(data['labels'])}**",
@@ -410,7 +410,7 @@ def main(argv: list[str] | None = None) -> int:
     relative = [str(path.relative_to(REPO_ROOT)) for path in stale]
     if args.check:
         if stale:
-            print("❌ generated label policy is stale — run: python3 scripts/ci/generate_label_policy.py", file=sys.stderr)
+            print("❌ generated label policy is stale — run: python3 ops/ci/generate_label_policy.py", file=sys.stderr)
             for name in relative:
                 print(f"   · {name}", file=sys.stderr)
             return 1

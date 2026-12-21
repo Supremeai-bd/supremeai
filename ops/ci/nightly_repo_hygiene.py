@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-scripts/ci/nightly_repo_hygiene.py
+ops/ci/nightly_repo_hygiene.py
 ==================================
 Nightly Repository Hygiene & Long-Term Optimization Engine.
 

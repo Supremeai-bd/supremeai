@@ -58,7 +58,7 @@ urllib.request.urlopen = fake_open
 
 
 def test_full_audit_root_resolves_to_repository():
-    script = (ROOT / 'scripts/ops/ci-full-audit.sh').read_text()
+    script = (ROOT / 'ops/ops/ci-full-audit.sh').read_text()
     assert '$(dirname "${BASH_SOURCE[0]}")/../..' in script
 
 

@@ -43,11 +43,11 @@ The current audit debt lives in a committed baseline JSON. Every nightly run:
 
 Usage
 -----
-    python scripts/feature_parity_sentinel.py                        # human report
-    python scripts/feature_parity_sentinel.py --json r.json --markdown r.md
-    python scripts/feature_parity_sentinel.py --baseline scripts/feature_parity_baseline.json
-    python scripts/feature_parity_sentinel.py --update-baseline      # refresh snapshot
-    python scripts/feature_parity_sentinel.py --strict               # fail on new medium too
+    python ops/feature_parity_sentinel.py                        # human report
+    python ops/feature_parity_sentinel.py --json r.json --markdown r.md
+    python ops/feature_parity_sentinel.py --baseline ops/feature_parity_baseline.json
+    python ops/feature_parity_sentinel.py --update-baseline      # refresh snapshot
+    python ops/feature_parity_sentinel.py --strict               # fail on new medium too
 """
 
 from __future__ import annotations
@@ -828,7 +828,7 @@ def save_baseline(path: Path, findings: list[dict[str, Any]]) -> None:
         "schema_version": "1.0",
         "description": "Known/accepted feature-parity debt (Feature Parity Sentinel baseline). "
         "Nightly CI fails only on findings NOT in this list. Refresh intentionally "
-        "via: python scripts/feature_parity_sentinel.py --update-baseline",
+        "via: python ops/feature_parity_sentinel.py --update-baseline",
         "finding_count": len(slim),
         "finding_keys": slim,
     }
@@ -1047,7 +1047,7 @@ def main(argv: list[str] | None = None) -> int:
     print(human_report(findings, known, new, resolved, len(mounted_routes), len(api_calls)))
 
     # বাংলা নোট: --baseline যখন relative পাথ হিসেবে আসে (যেমন scheduled-deep-audit
-    # থেকে "scripts/feature_parity_baseline.json"), তখন absolute ROOT-এর বিপরীতে
+    # থেকে "ops/feature_parity_baseline.json"), তখন absolute ROOT-এর বিপরীতে
     # relative_to() কল করলে ValueError-এ ক্র্যাশ করে — গত ৩ দিনের nightly failure-এর
     # মূল কারণ এটাই। resolve() দিয়ে normalize + নিরাপদ fallback, আউটপুট আগের মতোই
     # repo-relative থাকে।

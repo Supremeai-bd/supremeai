@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""smart_common — scripts/ এর এক-লাইন বুদ্ধিমান কমন-লেয়ার (DRY ফেজ-৩)।
+"""smart_common — ops/ এর এক-লাইন বুদ্ধিমান কমন-লেয়ার (DRY ফেজ-৩)।
 
 বাংলা: ১৯৯টি স্ক্রিপ্টে `Path(__file__).resolve().parents[N]` + sys.path.insert
 বয়লারপ্লেট রিপিট হচ্ছে; ১১২টিতে নিজস্ব subprocess-হেল্পার, ২২২টিতে argparse
@@ -7,9 +7,9 @@
 স্ক্রিপ্ট ৩-৮ লাইন ছোট হয়, আর সাধারণ আচরণ (adaptive-retry, timeout, fail-loud
 logging) এক জায়গা থেকে সবার জন্য এগিয়ে যায়।
 
-ব্যবহার (যেকোনো scripts/**/x.py থেকে):
+ব্যবহার (যেকোনো ops/**/x.py থেকে):
     import sys; from pathlib import Path
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/ রুট
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # ops/ রুট
     from lib.smart_common import ROOT, run, log, die, cli
 
     args = cli({"--json": None, "--timeout": int}, desc="আমার কাজ")
@@ -244,7 +244,7 @@ def retry(times: int = 3, base: float = 0.5) -> Callable:
 
 
 def _self_test() -> int:
-    """python scripts/lib/smart_common.py — পরিবেশ-নিরপেক্ষ আত্মযাচাই।"""
+    """python ops/lib/smart_common.py — পরিবেশ-নিরপেক্ষ আত্মযাচাই।"""
     assert ROOT.name, "ROOT খালি নয়"  # nosec B101 - hermetic self-test sanity assert, no untrusted input
     assert (ROOT / "scripts").is_dir(), f"repo-root ভুল: {ROOT}"  # nosec B101 - hermetic self-test sanity assert, no untrusted input
     assert repo_path("scripts", "lib", "smart_common.py").is_file()  # nosec B101 - hermetic self-test sanity assert, no untrusted input

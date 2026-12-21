@@ -5,7 +5,7 @@
   ১. LIMIT — সীমা পার বা কাছে এসেছে; unavailable/partial হলে UNKNOWN দেখায়।
   ২. FEATURE — source/config-এ text reference পাওয়া গেছে কি না; deployment বা live use নয়।
 কোনো estimate-কে provider counter হিসেবে দেখায় না; source অনুযায়ী label দেয়।
-(আগের `scripts/ops/free-tier-health-check.sh` hardcoded নকল সংখ্যা দেখাত,
+(আগের `ops/ops/free-tier-health-check.sh` hardcoded নকল সংখ্যা দেখাত,
 তাই এটি সেটির জায়গা নিয়েছে।)
 
 Measurements and where each number comes from (``source`` column):
@@ -15,7 +15,7 @@ Measurements and where each number comes from (``source`` column):
 * ``estimate`` — derived from provider API listings, not a provider usage
   counter (currently Render always-on hours and deploy-duration minutes).
 * ``live`` — provider-reported objects/counters or read-only database values
-  (Cloudflare scripts/schedules/analytics/Pages deployments and Supabase
+  (Cloudflare ops/schedules/analytics/Pages deployments and Supabase
   database/storage queries). Collection failures are reported as ``UNKNOWN``.
 * ``lower_bound`` — a provider listing hit the collector's pagination cap; the
   value is a known minimum, not an exact total. Below the warning threshold,
@@ -29,9 +29,9 @@ Limits, thresholds, account env names and the feature catalogue live in
 ``config/free_tier_policy.json`` (with the official source URL per limit).
 
 Usage:
-    python scripts/monitoring/free_tier_watch.py              # static only
-    python scripts/monitoring/free_tier_watch.py --live       # + provider APIs
-    python scripts/monitoring/free_tier_watch.py --live --json out.json \
+    python ops/monitoring/free_tier_watch.py              # static only
+    python ops/monitoring/free_tier_watch.py --live       # + provider APIs
+    python ops/monitoring/free_tier_watch.py --live --json out.json \
         --summary "$GITHUB_STEP_SUMMARY" --annotate --telegram-state state.json
 
 Exit codes: 0 report written (warnings are reported, not failed) ·

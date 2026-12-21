@@ -482,7 +482,7 @@ def _docs_referenced_scripts(root_str: str) -> list[str]:
             text = doc.read_text(encoding="utf-8", errors="ignore")
         except OSError:
             continue
-        for match in re.findall(r"scripts/[\w./\-]+\.(?:py|sh|mjs|ts|js|ps1|sql)", text):
+        for match in re.findall(r"ops/[\w./\-]+\.(?:py|sh|mjs|ts|js|ps1|sql)", text):
             rel = match.strip("'`\"").rstrip(").,;")
             if rel and rel not in seen:
                 seen.add(rel)
@@ -491,7 +491,7 @@ def _docs_referenced_scripts(root_str: str) -> list[str]:
 
 
 def _scripts_on_disk(root_str: str) -> list[str]:
-    """Scripts actually present on disk (repo-level scripts/ and core/scripts/)."""
+    """Scripts actually present on disk (repo-level ops/ and core/scripts/)."""
     root = Path(root_str)
     actual: list[str] = []
     for sub in ("scripts", "core/scripts", ".github/scripts"):

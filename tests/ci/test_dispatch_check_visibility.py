@@ -16,7 +16,7 @@ import sys
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(ROOT / "ops" / "ci"))
 
 import pr_ci_runs as runs  # noqa: E402
 from ops.ci import sync_pr_queue_labels as queue  # noqa: E402
