@@ -916,7 +916,7 @@ flowchart TD
 
 > Consuming the platform (not contributing)? Start at
 > [`docs/CONSUMERS.md`](https://github.com/Supremeai-bd/supremeai/blob/main/docs/CONSUMERS.md) and the
-> [`api-schemas/gateway.openapi.yaml`](./api-schemas/gateway.openapi.yaml)
+> [`api-schemas/gateway.openapi.yaml`](./config/api-schemas/gateway.openapi.yaml)
 > Gateway surface. Contributing? [`AGENTS.md`](./AGENTS.md) and
 > [`docs/ZERO_ADMIN_GUIDE.md`](https://github.com/Supremeai-bd/supremeai/blob/main/docs/ZERO_ADMIN_GUIDE.md) are the entry points.
 
