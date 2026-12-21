@@ -28,24 +28,31 @@ yaml = pytest.importorskip("yaml")
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 POLICY = REPO_ROOT / "ops" / "ci" / "coverage_policy.yaml"
-COVERAGERC = REPO_ROOT / "core" / ".coveragerc"
+COVERAGERC = REPO_ROOT / "apps" / "core" / ".coveragerc"
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "ops-maintenance.yml"
 
 
 def _production_files() -> list[str]:
     return [
         p.relative_to(REPO_ROOT).as_posix()
-        for p in (REPO_ROOT / "core").rglob("*.py")
+        for p in (REPO_ROOT / "apps" / "core").rglob("*.py")
         if "tests" not in p.relative_to(REPO_ROOT).parts and "__pycache__" not in p.parts
     ]
 
 
 def _glob_matches(pattern: str, path: str) -> bool:
     # Same semantics as coverage_quality_gate.matches_pattern for repo-root paths.
-    if pattern.endswith("/**"):
-        base = pattern[:-3]
-        return path == base or path.startswith(base + "/")
-    return fnmatch.fnmatch(path, pattern)
+    candidates = [path]
+    if path.startswith("apps/core/"):
+        candidates.append(path[len("apps/") :])
+    for candidate in candidates:
+        if pattern.endswith("/**"):
+            base = pattern[:-3]
+            if candidate == base or candidate.startswith(base + "/"):
+                return True
+        elif fnmatch.fnmatch(candidate, pattern):
+            return True
+    return False
 
 
 def _policy() -> dict:
@@ -82,7 +89,11 @@ def test_coveragerc_measures_core_from_repo_root() -> None:
         for line in cfg.get(section, "omit", fallback="").splitlines()
         if line.strip() and "*" not in line
     ]
-    missing = [p for p in explicit if not (REPO_ROOT / p).is_file()]
+    missing = [
+        p for p in explicit
+        if not (REPO_ROOT / p).is_file()
+        and not (REPO_ROOT / "apps" / p).is_file()
+    ]
     assert missing == [], f"stale omit paths in core/.coveragerc: {missing}"
 
 
@@ -90,7 +101,7 @@ def test_nightly_full_suite_job_measures_and_gates_coverage() -> None:
     workflow = nightly_workflow()
     job = workflow["jobs"]["full-suite-ratchet"]
     runs = "\n".join(step.get("run", "") for step in job["steps"])
-    assert "--cov=core --cov-config=core/.coveragerc --cov-append" in runs
+    assert "--cov=core --cov-config=apps/core/.coveragerc --cov-append" in runs
     assert "ops/ci/coverage_quality_gate.py /tmp/coverage.json ops/ci/coverage_policy.yaml" in runs
     gate_step = next(s for s in job["steps"] if "coverage_quality_gate.py" in s.get("run", ""))
     assert gate_step.get("if") == "always()"

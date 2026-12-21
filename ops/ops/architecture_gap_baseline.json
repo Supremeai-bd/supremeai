@@ -19,12 +19,14 @@
     "gateway.service.app",
     "scripts.runtime.infisical_bootstrap"
   ],
-  "_count": 164,
+  "_count": 166,
   "unreachable_modules": [
     "apps.gateway.dynamic_llm_router",
     "apps.gateway.service.redis_rate_limit",
     "infra.hf-tiny-brain-space.app",
     "infra.hf-tiny-brain-space.tiny_brain",
+    "infra.mcp-control-plane.sidecars.memory.graph_store",
+    "infra.mcp-control-plane.sidecars.memory.mcp_server",
     "infra.tiny-brain-distill.build_trace_dataset",
     "infra.tiny-brain-distill.evaluate_adapter",
     "infra.tiny-brain-distill.make_seed_traces",
@@ -614,5 +616,6 @@
   "_orphaned_by_retirement_1906": "Reachable only through scripts/agents/continuous_agent_loop.py (#1906), so unreachable AND untested once it and its 42 dedicated tests were retired. Entries for modules since deleted outright (#1911) are dropped rather than kept as phantom baseline rows.",
   "_entry_unreachable_modules_note": "frozen: scripts.tower.work_queue_query_reference = tests/test_s05_unified_queue.py-এর live import (topology-contract oracle) — #1915 ট্রায়াজে ইচ্ছাকৃতভাবে রাখা (DELETE-রায় implementation-প্রমাণে উল্টে গেছে)। বাকি ২১-এর রায় বাস্তবায়িত: ১৩ হার্ড-কাট (২০২৬-12-09), ৫ বাঁতাই-লাইভ (incident_fingerprint→create_issue/issue_fingerprint ডেডাপ; role_registry→instruction_builder posture; advisory_fast_preflight + render_build_budget_guard→ops-maintenance nightly; validate_schemas→run_all_guards roster), ৩ Keep-CLI manual_tools.yml-এ নিবন্ধিত (push_as_agent, lint_plans, federation_satellite_sync — শেষটি Delete-রায় থেকে উল্টানো: ৬টি live contract test ফাইল নির্ভর করে)। নতুন unreachable module যোগ হলে পুরনো কারণ-সহ নতুন commit-এ add করুন।",
   "_orphaned_by_pipeline_simplification": "2026-12-16 PR-queue simplification: pr-queue-events.yml / pr-queue-controller.yml retired (PR CI is now ci-pr.yml + native auto-merge), so scripts.ci.pr_ci_dispatch and scripts.ci.ci_failure_triage lost their only workflow callers. Kept (script-level tests remain in tests/ci/) rather than deleted; candidate for full retirement in a follow-up.",
-  "_regenerated": "Regenerated 2026-12-20 after the batch-3 9-folder migration (scripts/->ops/, core/->apps/core/, gateway/->apps/gateway/) renamed every module identity, so the pre-migration unreachable set no longer matched. Frozen at the post-migration reachable/unreachable split. Dangling references are still checked separately and were 0 at regeneration, so no import regression is masked. Add a reason-bearing commit when a NEW unreachable module appears."
+  "_regenerated": "Regenerated 2026-12-20 after the batch-3 9-folder migration (scripts/->ops/, core/->apps/core/, gateway/->apps/gateway/) renamed every module identity, so the pre-migration unreachable set no longer matched. Frozen at the post-migration reachable/unreachable split. Dangling references are still checked separately and were 0 at regeneration, so no import regression is masked. Add a reason-bearing commit when a NEW unreachable module appears.",
+  "_orphaned_legacy_memory_sidecars": "2026-12-21: infra/mcp-control-plane/sidecars/memory/{mcp_server,graph_store}.py are legacy sidecar files with no live runtime launch path after the core memory service migration. Kept in-tree for legacy fixtures/parity checks; freeze as unreachable until migrated or retired."
 }
