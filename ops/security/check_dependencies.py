@@ -59,6 +59,9 @@ def run_command(command: list[str], working_dir: Path) -> bool:
         print(exc.stderr)
     except subprocess.TimeoutExpired:
         print("❌ কমান্ডের সময়সীমা শেষ; check অসম্পূর্ণ।")
+    except OSError as exc:
+        # cwd/tool missing etc — honest fail with the reason, never a traceback
+        print(f"❌ কমান্ড চালানো যায়নি: {exc}।")
     except OSError:
         # বাংলা: PATH resolution-এর পর tool সরে যাওয়া/permission/cwd error-ও failure।
         print("❌ কমান্ড চালানো যায়নি; tool/working directory পরীক্ষা করুন।")
@@ -90,7 +93,9 @@ def main():
     # --- Python / Poetry Dependency Scan ---
     print("\n" + "="*60)
     print("🐍 Python (Poetry) ecosystem স্ক্যান করা হচ্ছে...")
-    backend_dir = PROJECT_ROOT / "core"
+    # #2567 restructure: backend moved core/ -> apps/core/ (poetry check
+    # crashed on the missing cwd → nightly Dependency Health Scan red).
+    backend_dir = PROJECT_ROOT / "apps" / "core"
     # `poetry check` কমান্ডটি pyproject.toml এবং poetry.lock ফাইলের মধ্যে অসামঞ্জস্য পরীক্ষা করে।
     if not run_command(["poetry", "check"], backend_dir):
         print("\n🚨 Poetry dependency-তে অসামঞ্জস্য পাওয়া গেছে!")
