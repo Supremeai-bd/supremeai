@@ -64,26 +64,121 @@ class ImageToCode:
             return self._encode_image_bytes(image_file.read())
 
     async def generate_code_from_bytes(
-        self, image_bytes: bytes, framework: str = "react", styling: str = "tailwind"
+        self,
+        image_bytes: bytes,
+        framework: str = "react",
+        styling: str = "tailwind",
+        *,
+        prefer_vision: bool = False,
     ) -> dict[str, Any]:
+        """Image → code। #2580 C অনুযায়ী OCR-first: text-heavy ছবি local OCR
+        (easyocr — কোনো cloud vision key ছাড়া) + text LLM দিয়ে; টেক্সট না পেলে
+        পুরনো vision path (VLM ঐচ্ছিক)। কোনোটাই না হলে সৎ error — বানানো কোড নয়।
+        `prefer_vision=True` দিলে পুরনো আচরণ (সবসময় VLM)।"""
         logger.info(f"Generating {framework} code with {styling} for uploaded image")
         try:
+            if not prefer_vision:
+                ocr_text = self._extract_text_ocr(image_bytes)
+                if len(ocr_text) >= self.OCR_MIN_CHARS:
+                    code = await self._generate_code_from_ocr_text(ocr_text, framework, styling)
+                    return {
+                        "status": "success",
+                        "framework": framework,
+                        "styling": styling,
+                        "code": code,
+                        "pipeline": "ocr_text",
+                    }
+                logger.info("OCR found no usable text; falling back to the vision path")
             base64_image = self._encode_image_bytes(image_bytes)
-            return await self._call_vision_model(base64_image, framework, styling)
+            result = await self._call_vision_model(base64_image, framework, styling)
+            if result.get("status") == "success":
+                result.setdefault("pipeline", "vision")
+            elif not prefer_vision:
+                # সৎ সীমা (#2580 C): OCR খালি এবং vision-ও চলেনি — কারণটা স্পষ্ট বলা হয়।
+                result["error"] = (
+                    f"{result.get('error')} "
+                    "(no OCR text found in the image and the vision model is unavailable; "
+                    "text-heavy images work without a vision key, textless images need one)"
+                )
+            return result
         except Exception as e:
             logger.error(f"Image to Code generation failed: {e!s}")
             return {"status": "error", "error": str(e)}
 
     async def generate_code(
-        self, image_path: str, framework: str = "react", styling: str = "tailwind"
+        self,
+        image_path: str,
+        framework: str = "react",
+        styling: str = "tailwind",
+        *,
+        prefer_vision: bool = False,
     ) -> dict[str, Any]:
         logger.info(f"Generating {framework} code with {styling} for image: {image_path}")
         try:
-            base64_image = self._encode_image_file(image_path)
-            return await self._call_vision_model(base64_image, framework, styling)
+            image_bytes = self._read_image_bytes(image_path)
+            return await self.generate_code_from_bytes(
+                image_bytes, framework=framework, styling=styling, prefer_vision=prefer_vision
+            )
         except Exception as e:
             logger.error(f"Image to Code generation failed: {e!s}")
             return {"status": "error", "error": str(e)}
+
+    # ————— #2580 C: OCR-first pipeline (vision key ঐচ্ছিক) —————
+    OCR_MIN_CHARS = 10
+
+    def _read_image_bytes(self, image_path: str) -> bytes:
+        """Sync file read (async caller-এর জন্য আলাদা sync helper — ASYNC230 নয়)।"""
+        if not os.path.exists(image_path):
+            raise FileNotFoundError(f"Image not found at {image_path}")
+        with open(image_path, "rb") as image_file:
+            return image_file.read()
+
+    def _extract_text_ocr(self, image_bytes: bytes) -> str:
+        """Local OCR (easyocr, cloud key ছাড়া) থেকে টেক্সট। কিছু না পেলে/ব্যর্থ
+        হলে খালি স্ট্রিং — কোনো অনুমান বা বানোয়াট নয় (zero-stub নীতি)।
+        বাংলা মন্ত্য: easyocr sync কল — বাকি repo-র OCR কলারও একই আচরণ।"""
+        import tempfile as _tempfile
+
+        from core.tools.localization.local_ocr_extractor import LocalOCRExtractor
+
+        with _tempfile.NamedTemporaryFile(delete=False, suffix=".png") as tmp:
+            tmp.write(image_bytes)
+            path = tmp.name
+        try:
+            result = LocalOCRExtractor().extract_text(path)
+            if isinstance(result, dict) and result.get("success"):
+                return str(result.get("text") or "").strip()
+            return ""
+        finally:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+
+    async def _generate_code_from_ocr_text(
+        self, ocr_text: str, framework: str, styling: str
+    ) -> str:
+        """OCR transcript → text-only LLM দিয়ে code (কোনো image kwarg নয়)।"""
+        prompt = (
+            "You are an expert frontend developer. The text below was extracted by OCR from a "
+            f"UI or document screenshot. Generate {framework} code using {styling} that reproduces "
+            "this content with a sensible, clean layout. You do NOT have the original image — infer "
+            "structure only from the extracted text; do not invent extra content. "
+            "Return ONLY valid code, no markdown formatting or explanations.\n"
+            "--- OCR TEXT ---\n" + ocr_text
+        )
+        return (await self._call_text_model(prompt, task_type="coding")).strip()
+
+    async def _call_text_model(self, prompt: str, *, task_type: str = "coding") -> str:
+        """Vision-মুক্ত text LLM call — vision key ছাড়াই চলে।"""
+        from brain.model_router import ModelRouter
+
+        router = ModelRouter()
+        result = await router.async_route_and_generate(prompt, task_type=task_type, max_cost=0.05)
+        text = result.get("text", "") if isinstance(result, dict) else str(result)
+        if not text:
+            raise RuntimeError("Text model returned an empty response.")
+        return text
 
     async def figma_to_react(
         self, image_path: str, framework: str = "react", styling: str = "tailwind"
