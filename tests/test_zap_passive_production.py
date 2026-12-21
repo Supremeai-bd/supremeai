@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
-from scripts.ops import zap_passive_production as scan
+from ops.ops import zap_passive_production as scan
 sys.path.insert(0, str(Path(__file__).resolve().parent / "ci"))  # nightly_ops_support
 from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
 

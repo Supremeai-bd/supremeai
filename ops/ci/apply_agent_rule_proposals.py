@@ -23,7 +23,7 @@ from typing import Any
 
 import _repo_bootstrap  # noqa: F401 — স্ট্যান্ডঅ্যালোন-রান bootstrap (single-path helper, live: ops-maintenance auto-PR জব 2026-12-01)
 
-from scripts.ci.supabase_rest import rest_json
+from ops.ci.supabase_rest import rest_json
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RULES_PATH = REPO_ROOT / ".github" / "constitution" / "rules.yml"
@@ -73,7 +73,7 @@ def apply_proposal(row: dict[str, Any], create_pr: bool) -> int:
     RULES_PATH.write_text(new_text, encoding="utf-8", newline="")
     try:
         sys.path.insert(0, str(REPO_ROOT))
-        from scripts.ci.generate_agents_md import main as gen_main  # type: ignore[attr-defined]
+        from ops.ci.generate_agents_md import main as gen_main  # type: ignore[attr-defined]
 
         gen_main()  # regenerates AGENTS.md; raises on drift
     finally:
@@ -96,7 +96,7 @@ def apply_proposal(row: dict[str, Any], create_pr: bool) -> int:
             ("Applies an admin-dashboard rule proposal into the constitution SSOT.\n\n"
             f"- proposal_id: `{proposal_id}`\n- rule_key: `{rule_key}`\n"
             f"- content_sha256 (first 12): `{sha}`\n- source: Supabase `agent_rule_updates`\n\n"
-            "AGENTS.md regenerated from rules.yml by `scripts/ci/generate_agents_md.py`."),
+            "AGENTS.md regenerated from rules.yml by `ops/ci/generate_agents_md.py`."),
         ]
     ).rsplit("/", 1)[-1]
     print(f"[applied] {rule_key} -> PR {pr_number}")

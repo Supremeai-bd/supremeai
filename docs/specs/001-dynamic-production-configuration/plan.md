@@ -101,7 +101,7 @@ frontend/
 ├── src/components/auth/ServiceHealthBar.tsx             # not-configured labeling
 └── src/utils/api.test.ts              # NEW: resolver tests (Vitest)
 
-scripts/
+ops/
 └── ci/check_hardcoded_deployment_config.py  # EXISTING scanner (FR-011) — extend exclusions (specs/, pyerrorfix)
 
 firebase.template.json                 # {{USER_BACKEND_URL}} placeholder — deploy check
@@ -110,7 +110,7 @@ envs/                                  # machine-local env composition (untracke
 
 **Structure Decision**: Reuse the existing polyglot layout. The only new files are
 one backend registry module and one frontend test file; the static scan reuses the
-existing `scripts/ci/check_hardcoded_deployment_config.py` rather than introducing
+existing `ops/ci/check_hardcoded_deployment_config.py` rather than introducing
 a duplicate (Principle VI). No new package, service, or top-level directory
 (Principle X).
 

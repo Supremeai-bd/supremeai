@@ -94,7 +94,7 @@ single negotiated session for its whole run).
 from __future__ import annotations
 
 # Host resolved from config/service_registry.yaml (env wins) — never a literal.
-from repo_paths import svc as _svc  # noqa: E402  (sibling module; scripts/ci is sys.path[0] on direct run)
+from repo_paths import svc as _svc  # noqa: E402  (sibling module; ops/ci is sys.path[0] on direct run)
 from tower_rpc_client import fetch_work_orders as _shared_fetch_work_orders  # noqa: E402
 
 
@@ -109,9 +109,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 try:
-    from tower_name_tolerance import tolerant_tool_call  # flat: scripts/ci on sys.path
+    from tower_name_tolerance import tolerant_tool_call  # flat: ops/ci on sys.path
 except ImportError:  # pragma: no cover — package-style load (tests, CI runner)
-    from scripts.ci.tower_name_tolerance import tolerant_tool_call
+    from ops.ci.tower_name_tolerance import tolerant_tool_call
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TOWER = _svc("mcp", "/mcp")
@@ -569,7 +569,7 @@ def main(argv: list | None = None) -> int:
         def fetch_text(name: str, arguments: dict) -> str:
             # নাম-ঢেউ সহনশীল (U6): WO/PR প্লেনের নাম ঢেউয়ে দোলে — এক-বানান
             # hardcode ল্যাডার-সহ প্রোব অন্ধ করে; যুগ-লেজার ক্রমে চেষ্টা
-            # (scripts/ci/tower_name_tolerance.py, shared cure)।
+            # (ops/ci/tower_name_tolerance.py, shared cure)।
             return tolerant_tool_call(session.tool_text, name, arguments)
 
         wos, _serving = _fetch_work_orders(fetch_text)

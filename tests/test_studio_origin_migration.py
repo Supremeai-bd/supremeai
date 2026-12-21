@@ -6,7 +6,7 @@ archived Vercel build:
 
 1. `ORIGIN_HOST` in `wrangler.toml` was **never read** by
 
-      infrastructure/cloudflare-studio-proxy/src/index.js
+      infra/cloudflare-studio-proxy/src/index.js
 
    The module used a hardcoded constant instead. Changing the var in the
    dashboard or in the toml therefore looked like a migration and did nothing —
@@ -34,9 +34,9 @@ from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly
 from workflow_split_support import effective_workflow  # noqa: E402 — umbrella + _ci-*.yml অংশ (একই রান)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
-PROXY_DIR = REPO_ROOT / "infrastructure" / "cloudflare-studio-proxy"
+PROXY_DIR = REPO_ROOT / "infra" / "cloudflare-studio-proxy"
 PROXY_SRC = PROXY_DIR / "src" / "index.js"
 WRANGLER = PROXY_DIR / "wrangler.toml"
 
@@ -110,10 +110,10 @@ def test_registry_file_still_parses():
 
 
 def _health_module():
-    """Load scripts/ops/master_health_check.py (dataclasses need sys.modules)."""
+    """Load ops/ops/master_health_check.py (dataclasses need sys.modules)."""
     import importlib.util
 
-    path = REPO_ROOT / "scripts" / "ops" / "master_health_check.py"
+    path = REPO_ROOT / "ops" / "ops" / "master_health_check.py"
     spec = importlib.util.spec_from_file_location("mhc_probe", path)
     module = importlib.util.module_from_spec(spec)
     sys.modules["mhc_probe"] = module
@@ -141,7 +141,7 @@ def test_edge_dns_probe_is_derived_from_the_registry():
 
 
 def test_edge_dns_probe_list_is_not_hardcoded():
-    src = (REPO_ROOT / "scripts" / "ops" / "master_health_check.py").read_text(encoding="utf-8")
+    src = (REPO_ROOT / "ops" / "ops" / "master_health_check.py").read_text(encoding="utf-8")
     assert 'for domain in ("supremeai.live", "studio.supremeai.lat")' not in src, (
         "the hardcoded edge-domain tuple is back"
     )

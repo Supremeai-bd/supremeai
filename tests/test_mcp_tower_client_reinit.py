@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "agents"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "agents"))
 
 # বাংলা: মডিউল-লেভেল resolve_mcp_server_url() env চায় — অফলাইন টেস্টে নির্দিষ্ট মান সেট
 import os

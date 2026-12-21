@@ -1,4 +1,4 @@
-"""Offline pytest coverage for scripts/lib/auto_discovery.py.
+"""Offline pytest coverage for ops/lib/auto_discovery.py.
 
 The discovery lib is the SSOT for "no hardcoded inventories" — but it had
 zero pytest coverage (only a __main__ self-print).  This suite locks the
@@ -27,7 +27,7 @@ from pathlib import Path
 import pytest
 
 _ROOT = Path(__file__).resolve().parents[2]
-_LIB = _ROOT / "scripts" / "lib"
+_LIB = _ROOT / "ops" / "lib"
 
 _spec = importlib.util.spec_from_file_location("auto_discovery", _LIB / "auto_discovery.py")
 ad = importlib.util.module_from_spec(_spec)

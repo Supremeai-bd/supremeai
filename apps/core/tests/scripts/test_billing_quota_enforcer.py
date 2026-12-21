@@ -16,8 +16,8 @@ sys.path.insert(0, str(_billing_dir))
 
 if not (_billing_dir / "quota_enforcer.py").is_file():
     pytest.skip(
-        f"scripts/billing/quota_enforcer.py not found at {_billing_dir} — the "
-        "scripts/billing/ module directory appears to have been removed/never "
+        f"ops/billing/quota_enforcer.py not found at {_billing_dir} — the "
+        "ops/billing/ module directory appears to have been removed/never "
         "committed. Un-skip once quota_enforcer.py is restored.",
         allow_module_level=True,
     )

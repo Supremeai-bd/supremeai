@@ -3,8 +3,8 @@
 Four standalone scripts originally declared `ReportGenerator`, each building a report for
 its own checker and never importing another's:
 
-    scripts/testing/test_security.py                             -> SecurityAuditReportGenerator
-    scripts/testing/test_runners.py                               -> TestRunReportGenerator
+    ops/testing/test_security.py                             -> SecurityAuditReportGenerator
+    ops/testing/test_runners.py                               -> TestRunReportGenerator
 
 Same reasoning as the `Finding` cluster (#1102): these are independent CLI
 tools with zero cross-imports, so renaming rather than merging keeps "find the
@@ -26,8 +26,8 @@ from class_rename_support import (
 )
 
 RENAMED = {
-    "scripts/testing/test_security.py": "SecurityAuditReportGenerator",
-    "scripts/testing/test_runners.py": "TestRunReportGenerator",
+    "ops/testing/test_security.py": "SecurityAuditReportGenerator",
+    "ops/testing/test_runners.py": "TestRunReportGenerator",
 }
 
 

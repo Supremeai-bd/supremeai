@@ -24,4 +24,4 @@ Failure event -> classify -> inspect logs -> retrieve memory -> patch or issue -
 Bounded retries; no endless repair loops; avoid repeating an unsuccessful patch; request approval for high-risk changes.
 
 ## Existing implementation
-CI watcher in `infrastructure/mcp-control-plane` (federated_ci_watcher) and `scripts/agents/self_healing_reporter.py`. This skill provides the reusable procedure and metadata contract.
+CI watcher in `infra/mcp-control-plane` (federated_ci_watcher) and `ops/agents/self_healing_reporter.py`. This skill provides the reusable procedure and metadata contract.

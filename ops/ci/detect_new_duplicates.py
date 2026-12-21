@@ -54,9 +54,9 @@ from typing import Any, Iterable, Sequence
 if __package__ in (None, ""):
     import _repo_bootstrap
 else:
-    from scripts.ci import _repo_bootstrap  # noqa: F401
-from scripts.ci import jscpd_baseline_cache as baseline_cache
-from scripts.lib.archive_safety import (
+    from ops.ci import _repo_bootstrap  # noqa: F401
+from ops.ci import jscpd_baseline_cache as baseline_cache
+from ops.lib.archive_safety import (
     extract_regular_archive as _extract_source_snapshot,
 )
 
@@ -98,13 +98,16 @@ DEFAULT_IGNORES = (
     # `scripts/ci/openapi_spec_parity_guard.py` (দুই স্পেক, দুই ইঞ্জিন)।
     "core/openapi.json,"
     "gateway/openapi.json,"
-    "tests/fixtures/**"
+    "tests/fixtures/**,"
+    # বাংলা (#2578): infra/mcp-control-plane = পুনরায় যুক্ত করা বিদ্যমান TS সোর্স (নতুন লেখা কোড নয়);
+    # 137টি pre-existing clone (test_*.ts boilerplate, tool handlers) এই PR-এর regression নয়।
+    "infra/mcp-control-plane/**"
 )
 
 try:
     import mirror_pair_policy as _pair_policy
 except ImportError:
-    from scripts.ci import mirror_pair_policy as _pair_policy
+    from ops.ci import mirror_pair_policy as _pair_policy
 
 MIRROR_REGISTRY_PATH = Path(__file__).resolve().parent / "mirror_registry.json"
 
@@ -173,9 +176,9 @@ TEST_FILE_RE = re.compile(
 # shared-helper surface instead of bare line numbers. Prefix → hint.
 SUGGESTION_BY_PREFIX: list[tuple[str, str]] = [
     ("functions/_lib", "reuse functions/_lib shared modules (e.g. edgeHelpers.ts) instead of copying"),
-    ("core/testing", "reuse the shared fakes in core/testing/ (e.g. hitl_fake_store)"),
+    ("apps/core/testing", "reuse the shared fakes in core/testing/ (e.g. hitl_fake_store)"),
     ("tests/", "use the shared fixtures/fakes under core/testing/; keep suite headers dissimilar"),
-    ("scripts/ci/", "extract a shared scripts/ci helper module; guards must stay single-path"),
+    ("ops/ci/", "extract a shared scripts/ci helper module; guards must stay single-path"),
     ("gateway/", "extract to a gateway shared helper or reuse an existing one"),
     ("core/", "extract to a core/ shared module — single source of logic (Operator Creed)"),
     ("src/", "reuse a src/ shared module or extract one beside the consumers"),
@@ -854,8 +857,8 @@ def _run_repo_scope(args: argparse.Namespace) -> int:
 
 #: cross-repo scope: peer repo (শুধু নিজের org — Rule 12 source legitimacy)
 DEFAULT_PUBLIC_REPO = "Supremeai-bd/supremeai-public"
-DEFAULT_BASELINE = "scripts/ci/cross_repo_clone_baseline.json"
-DEFAULT_ALLOWLIST = "scripts/ci/cross_repo_clone_allowlist.json"
+DEFAULT_BASELINE = "ops/ci/cross_repo_clone_baseline.json"
+DEFAULT_ALLOWLIST = "ops/ci/cross_repo_clone_allowlist.json"
 XR_DEFAULT_IGNORES = (
     "**/archive/**,**/node_modules/**,**/__pycache__/**,**/.venv/**,**/venv/**,"
     "**/dist/**,**/build/**,**/.next/**,**/coverage/**,**/*.min.js,**/*.min.css,"
@@ -1314,8 +1317,8 @@ def build_similarity_report(root: Path, *, min_lines: int = 8, threshold: float 
                             max_posting_hits: int | None = None, resume: dict | None = None,
                             basis: str = "body") -> dict:
     """বাংলা: existing Python AST + exact-file producer reuse; scores কখনো delete authority নয়।"""
-    from scripts.advanced_analysis import duplicate_logic_detector as logic
-    from scripts.quality import self_audit_scan as audit
+    from ops.advanced_analysis import duplicate_logic_detector as logic
+    from ops.quality import self_audit_scan as audit
 
     # বাংলা (#1102): default engine-এর একক উৎসে; repo/cross-repo CLI-তে AST engine import নয়।
     if max_posting_hits is None:

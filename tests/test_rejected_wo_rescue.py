@@ -17,11 +17,11 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
 import rejected_wo_rescue as rwr
 
-MODULE_PATH = REPO_ROOT / "scripts" / "ci" / "rejected_wo_rescue.py"
+MODULE_PATH = REPO_ROOT / "ops" / "ci" / "rejected_wo_rescue.py"
 
 # --- Verbatim board fixtures (public repo text, zero secrets) ----------------
 
@@ -47,7 +47,7 @@ UNPARSEABLE_ISSUES = [461, 503, 504, 507, 508, 509, 511]
 
 FIX_523 = (
     "reason: patch failed to apply on Supremeai-bd/supremeai@main: "
-    "error: patch failed: scripts/agents/continuous_agent_loop.py:882"
+    "error: patch failed: ops/agents/continuous_agent_loop.py:882"
 )
 
 
@@ -73,7 +73,7 @@ class TestClassifierHealable(unittest.TestCase):
         t = rwr.triage(FIX_523, 523)
         self.assertEqual(t["mode"], rwr.MODE_PATCH_APPLY_CONFLICT)
         self.assertEqual(
-            t["conflictPaths"], ["scripts/agents/continuous_agent_loop.py"]
+            t["conflictPaths"], ["ops/agents/continuous_agent_loop.py"]
         )
         self.assertIn("appendix", t["rescuePlan"]["doctrine"])
 

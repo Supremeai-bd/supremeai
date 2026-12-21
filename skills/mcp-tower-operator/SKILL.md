@@ -24,4 +24,4 @@ Service health, tool discovery, provider status, permitted diagnostics, approved
 Separate read, write, deploy, restart, and secret-management permissions. Destructive actions need explicit policy/approval.
 
 ## Existing implementation
-`infrastructure/mcp-control-plane` (tool registry, policy engine, health engine). This skill provides the reusable procedure and metadata contract.
+`infra/mcp-control-plane` (tool registry, policy engine, health engine). This skill provides the reusable procedure and metadata contract.

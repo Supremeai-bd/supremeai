@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "KnowledgeRecord",
-  "description": "One verifiable unit of knowledge with provenance. Validated by scripts/validate_record.py (stdlib only; this file documents the contract).",
+  "description": "One verifiable unit of knowledge with provenance. Validated by ops/validate_record.py (stdlib only; this file documents the contract).",
   "type": "object",
   "required": ["id", "kind", "claim", "topic", "source", "confidence", "verification", "risk", "applicability", "limitations", "created_at"],
   "properties": {

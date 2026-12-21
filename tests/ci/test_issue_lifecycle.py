@@ -10,7 +10,7 @@ import unittest
 from nightly_ops_support import nightly_text  # noqa: E402 — split nightly workflow loader
 
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location("issue_lifecycle", ROOT / "infrastructure/mcp-control-plane/sidecars/issue_lifecycle.py")
+SPEC = importlib.util.spec_from_file_location("issue_lifecycle", ROOT / "infra/mcp-control-plane/sidecars/issue_lifecycle.py")
 life = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(life)
 REPO, PUBLIC = life.REPOS

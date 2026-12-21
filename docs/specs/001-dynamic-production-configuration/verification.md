@@ -11,7 +11,7 @@
 
 | Drill | Scope / Requirement | Command / Test Suite | Result | Success Criteria |
 |---|---|---|---|---|
-| **Drill 1** | Static Hostname Scan | `python scripts/ci/check_hardcoded_deployment_config.py` | **PASS (0 findings, 2358 files)** | SC-002, FR-011 |
+| **Drill 1** | Static Hostname Scan | `python ops/ci/check_hardcoded_deployment_config.py` | **PASS (0 findings, 2358 files)** | SC-002, FR-011 |
 | **Drill 2** | Production Fail-Fast & Honest Validation | `pytest tests/api/routes/test_config_contract.py` | **PASS (All missing keys surfaced)** | SC-003, FR-002 |
 | **Drill 3** | Optional Services Missing Boot | `pytest tests/core/test_optional_services.py` | **PASS (`not_configured`, HTTP 200)** | SC-004, FR-003, FR-014 |
 | **Drill 4** | Service-Swap Verification | `vitest run src/utils/api.test.ts` | **PASS (24/24 resolver tests)** | SC-001, FR-010 |
@@ -26,7 +26,7 @@
 
 **Command**:
 ```bash
-python scripts/ci/check_hardcoded_deployment_config.py
+python ops/ci/check_hardcoded_deployment_config.py
 ```
 
 **Output**:
@@ -90,7 +90,7 @@ tests/core/test_optional_services.py::test_ollama_optionality_and_absence PASSED
 
 ### Drill 5 — Frontend Build & Placeholder Check (SC-006, FR-005, FR-006, FR-013)
 
-**Script**: `scripts/ci/validate_frontend_build.py`  
+**Script**: `ops/ci/validate_frontend_build.py`  
 **Test Suite**: `backend/tests/api/routes/test_config_contract.py::TestDeployArtifactContract`  
 **Evidence**:
 - Deploy-time validation inspects built artifacts and hosting configuration files (`firebase.json`, `dist/**`).

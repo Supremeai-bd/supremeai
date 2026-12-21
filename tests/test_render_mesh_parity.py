@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Unit tests for scripts/ci/render_mesh_parity.py (mesh-wide Render release parity gate).
+"""Unit tests for ops/ci/render_mesh_parity.py (mesh-wide Render release parity gate).
 
 # বাংলা মন্তব্য: রেন্ডার মেশ প্যারিটি গেটের অফলাইন ইউনিট টেস্ট - Git এবং Render API
 # মক করে সব স্ট্যাটাস পাথ (verified, drift, no_credential, skipped, fail-open) যাচাই করা হয়।
@@ -11,7 +11,7 @@ import json
 from unittest.mock import Mock, patch
 import pytest
 
-from scripts.ci import render_mesh_parity
+from ops.ci import render_mesh_parity
 
 
 def test_fail_open_flag(monkeypatch):
@@ -65,7 +65,7 @@ def test_main_skipped_when_no_service_ids(monkeypatch, capsys):
     ]:
         monkeypatch.delenv(env_var, raising=False)
 
-    with patch("scripts.ci.render_mesh_parity.subprocess.run") as mock_run:
+    with patch("ops.ci.render_mesh_parity.subprocess.run") as mock_run:
         mock_proc = Mock()
         mock_proc.stdout = "1234567890abcdef1234567890abcdef12345678\n"
         mock_proc.returncode = 0
@@ -94,15 +94,15 @@ def _drift_setup(monkeypatch, trigger_side_effect=None, fail_open=False, summary
     sha_expected = "a" * 40
     sha_drift = "b" * 40
 
-    services_patch = patch("scripts.ci.render_mesh_parity.load_render_services")
-    expected_patch = patch("scripts.ci.render_mesh_parity.path_expected_commit", return_value=sha_expected)
-    client_cls_patch = patch("scripts.ci.render_mesh_parity.RenderClient")
+    services_patch = patch("ops.ci.render_mesh_parity.load_render_services")
+    expected_patch = patch("ops.ci.render_mesh_parity.path_expected_commit", return_value=sha_expected)
+    client_cls_patch = patch("ops.ci.render_mesh_parity.RenderClient")
     live_patch = patch(
-        "scripts.ci.render_mesh_parity.latest_live",
+        "ops.ci.render_mesh_parity.latest_live",
         return_value=({"status": "live", "commit": {"id": sha_drift}}, ""),
     )
-    ancestor_patch = patch("scripts.ci.render_mesh_parity.is_ancestor", return_value=False)
-    subprocess_patch = patch("scripts.ci.render_mesh_parity.subprocess.run")
+    ancestor_patch = patch("ops.ci.render_mesh_parity.is_ancestor", return_value=False)
+    subprocess_patch = patch("ops.ci.render_mesh_parity.subprocess.run")
 
     mocks = {}
     with services_patch as ms, expected_patch, client_cls_patch as mc, live_patch, ancestor_patch, subprocess_patch as mr:
@@ -138,15 +138,15 @@ def test_created_deploy_is_polled_until_live(monkeypatch, capsys):
     live = {"status": "live", "commit": {"id": expected}}
     created = {"status": "created"}
 
-    with patch("scripts.ci.render_mesh_parity.load_render_services", return_value=[{
+    with patch("ops.ci.render_mesh_parity.load_render_services", return_value=[{
         "name": "api", "canonical_service_id_env": "RENDER_API_SERVICE_ID",
         "canonical_api_key_env": "RENDER_API_KEY", "watch_paths": ["gateway/*"], "exclude_paths": [],
-    }]), patch("scripts.ci.render_mesh_parity.path_expected_commit", return_value=expected), \
-            patch("scripts.ci.render_mesh_parity.RenderClient"), \
-            patch("scripts.ci.render_mesh_parity.latest_live", side_effect=[(created, ""), (live, "")]) as latest, \
-            patch("scripts.ci.render_mesh_parity.time.monotonic", return_value=1), \
-            patch("scripts.ci.render_mesh_parity.time.sleep") as sleep, \
-            patch("scripts.ci.render_mesh_parity.subprocess.run", return_value=Mock(returncode=0, stdout="c" * 40 + "\n")):
+    }]), patch("ops.ci.render_mesh_parity.path_expected_commit", return_value=expected), \
+            patch("ops.ci.render_mesh_parity.RenderClient"), \
+            patch("ops.ci.render_mesh_parity.latest_live", side_effect=[(created, ""), (live, "")]) as latest, \
+            patch("ops.ci.render_mesh_parity.time.monotonic", return_value=1), \
+            patch("ops.ci.render_mesh_parity.time.sleep") as sleep, \
+            patch("ops.ci.render_mesh_parity.subprocess.run", return_value=Mock(returncode=0, stdout="c" * 40 + "\n")):
         assert render_mesh_parity.main() == 0
 
     assert latest.call_count == 2
@@ -183,11 +183,11 @@ def test_api_error_row_survives_without_commit_keys(monkeypatch, capsys):
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     monkeypatch.setenv("RENDER_API_SERVICE_ID", "srv-12345")
     monkeypatch.setenv("RENDER_API_KEY", "rnd_test_key")
-    with patch("scripts.ci.render_mesh_parity.load_render_services") as ms, \
-            patch("scripts.ci.render_mesh_parity.path_expected_commit", return_value="a" * 40), \
-            patch("scripts.ci.render_mesh_parity.RenderClient"), \
-            patch("scripts.ci.render_mesh_parity.latest_live", return_value=(None, "Boom: render said no")), \
-            patch("scripts.ci.render_mesh_parity.subprocess.run") as mr:
+    with patch("ops.ci.render_mesh_parity.load_render_services") as ms, \
+            patch("ops.ci.render_mesh_parity.path_expected_commit", return_value="a" * 40), \
+            patch("ops.ci.render_mesh_parity.RenderClient"), \
+            patch("ops.ci.render_mesh_parity.latest_live", return_value=(None, "Boom: render said no")), \
+            patch("ops.ci.render_mesh_parity.subprocess.run") as mr:
         ms.return_value = [{
             "name": "api",
             "canonical_service_id_env": "RENDER_API_SERVICE_ID",
@@ -209,9 +209,9 @@ def test_missing_credential_row_does_not_leak_registry_value(monkeypatch, capsys
     monkeypatch.delenv("RENDER_MCP_API_KEY", raising=False)
     monkeypatch.delenv("RENDER_API_SERVICE_ID", raising=False)
     evil = "RENDER_API_KEY\n::error::forged"
-    with patch("scripts.ci.render_mesh_parity.load_render_services") as ms, \
-            patch("scripts.ci.render_mesh_parity.path_expected_commit", return_value="a" * 40), \
-            patch("scripts.ci.render_mesh_parity.subprocess.run") as mr:
+    with patch("ops.ci.render_mesh_parity.load_render_services") as ms, \
+            patch("ops.ci.render_mesh_parity.path_expected_commit", return_value="a" * 40), \
+            patch("ops.ci.render_mesh_parity.subprocess.run") as mr:
         ms.return_value = [{
             "name": "api",
             "canonical_service_id_env": "RENDER_API_SERVICE_ID",
@@ -288,12 +288,12 @@ def _failed_deploy_setup(monkeypatch, trigger_side_effect=None):
 
     sha_expected = "a" * 40
     mocks = {}
-    with patch("scripts.ci.render_mesh_parity.load_render_services") as ms, \
-            patch("scripts.ci.render_mesh_parity.path_expected_commit", return_value=sha_expected), \
-            patch("scripts.ci.render_mesh_parity.RenderClient") as mc, \
-            patch("scripts.ci.render_mesh_parity.latest_live",
+    with patch("ops.ci.render_mesh_parity.load_render_services") as ms, \
+            patch("ops.ci.render_mesh_parity.path_expected_commit", return_value=sha_expected), \
+            patch("ops.ci.render_mesh_parity.RenderClient") as mc, \
+            patch("ops.ci.render_mesh_parity.latest_live",
                   return_value=({"status": "update_failed"}, "")), \
-            patch("scripts.ci.render_mesh_parity.subprocess.run") as mr:
+            patch("ops.ci.render_mesh_parity.subprocess.run") as mr:
         ms.return_value = [{
             "name": "core",
             "canonical_service_id_env": "RENDER_API_SERVICE_ID",
@@ -359,17 +359,17 @@ def test_main_ci_runner_auxiliary_skipped(monkeypatch, capsys):
     monkeypatch.setenv("RENDER_CI_RUNNER_SERVICE_ID", "srv-ci-runner-123")
     monkeypatch.setenv("RENDER_API_KEY_PAYKARI", "rnd_test_key")
 
-    with patch("scripts.ci.render_mesh_parity.load_render_services") as mock_services:
+    with patch("ops.ci.render_mesh_parity.load_render_services") as mock_services:
         mock_services.return_value = [{
             "name": "ci-runner",
             "canonical_service_id_env": "RENDER_CI_RUNNER_SERVICE_ID",
             "canonical_api_key_env": "RENDER_API_KEY_PAYKARI",
-            "watch_paths": ["scripts/ci/**"],
+            "watch_paths": ["ops/ci/**"],
             "exclude_paths": [],
         }]
 
-        with patch("scripts.ci.render_mesh_parity.path_expected_commit", return_value="a" * 40):
-            with patch("scripts.ci.render_mesh_parity.subprocess.run") as mock_run:
+        with patch("ops.ci.render_mesh_parity.path_expected_commit", return_value="a" * 40):
+            with patch("ops.ci.render_mesh_parity.subprocess.run") as mock_run:
                 mock_proc = Mock()
                 mock_proc.stdout = "c" * 40 + "\n"
                 mock_proc.returncode = 0
@@ -454,7 +454,7 @@ def test_main_expected_unknown_is_not_blocking(monkeypatch, capsys):
     monkeypatch.setenv("RENDER_API_SERVICE_ID", "srv-api-123")
     monkeypatch.setenv("RENDER_API_KEY", "rnd_test_key")
 
-    with patch("scripts.ci.render_mesh_parity.load_render_services") as mock_services:
+    with patch("ops.ci.render_mesh_parity.load_render_services") as mock_services:
         mock_services.return_value = [{
             "name": "api",
             "canonical_service_id_env": "RENDER_API_SERVICE_ID",
@@ -462,8 +462,8 @@ def test_main_expected_unknown_is_not_blocking(monkeypatch, capsys):
             "watch_paths": ["gateway/*"],
             "exclude_paths": [],
         }]
-        with patch("scripts.ci.render_mesh_parity.path_expected_commit", return_value=None):
-            with patch("scripts.ci.render_mesh_parity.subprocess.run") as mock_run:
+        with patch("ops.ci.render_mesh_parity.path_expected_commit", return_value=None):
+            with patch("ops.ci.render_mesh_parity.subprocess.run") as mock_run:
                 mock_proc = Mock()
                 mock_proc.stdout = "c" * 40 + "\n"
                 mock_proc.returncode = 0
@@ -485,7 +485,7 @@ def test_main_expected_unknown_is_not_blocking(monkeypatch, capsys):
 def test_api_error_detail_never_carries_api_response_text(monkeypatch):
     """বাংলা: `latest_live`-এর ব্যর্থতা `str(exc)` হিসেবে লগে যেত — API রেসপন্সের
     ভেতরের টেক্সট (host/টোকেন-অংশসহ) ফাঁস হতে পারত। এখন শুধু টাইপ-নাম।"""
-    from scripts.ci import render_mesh_parity as rmp
+    from ops.ci import render_mesh_parity as rmp
 
     # বাংলা: `latest_live` শুধু RenderApiError/OSError/ValueError গিলে ফেলে —
     # তাই টেস্টেও সেই শ্রেণি ব্যবহার করি (অন্য exception caller-এর কাছে যাওয়াই সঠিক)।
@@ -510,12 +510,12 @@ def test_unrecognized_deploy_status_is_not_echoed(monkeypatch, capsys):
     monkeypatch.setenv("RENDER_API_KEY", "rnd_x")
     payload = "</script><img src=x>"      # প্রতিবেশী-ইনজেকশনের প্রচেষ্টা
 
-    with patch("scripts.ci.render_mesh_parity.load_render_services") as ms, \
-            patch("scripts.ci.render_mesh_parity.path_expected_commit", return_value="a" * 40), \
-            patch("scripts.ci.render_mesh_parity.RenderClient"), \
-            patch("scripts.ci.render_mesh_parity.latest_live",
+    with patch("ops.ci.render_mesh_parity.load_render_services") as ms, \
+            patch("ops.ci.render_mesh_parity.path_expected_commit", return_value="a" * 40), \
+            patch("ops.ci.render_mesh_parity.RenderClient"), \
+            patch("ops.ci.render_mesh_parity.latest_live",
                   return_value=({"status": payload}, "")), \
-            patch("scripts.ci.render_mesh_parity.subprocess.run") as mr:
+            patch("ops.ci.render_mesh_parity.subprocess.run") as mr:
         ms.return_value = [{"name": "core", "canonical_service_id_env": "RENDER_API_SERVICE_ID",
                             "canonical_api_key_env": "RENDER_API_KEY",
                             "watch_paths": ["core/*"], "exclude_paths": []}]
@@ -537,7 +537,7 @@ def test_unrecognized_deploy_status_is_not_echoed(monkeypatch, capsys):
 def test_safe_token_strips_control_chars_and_caps_length():
     """বাংলা: API থেকে আসা মান লগে বসানোর আগে একক sanitizer দিয়ে যায় —
     HTML/স্ক্রিপ্ট, নিউলাইন (লগ-ইনজেকশন), আর অতিদীর্ঘ মান আটকায়।"""
-    from scripts.ci.render_mesh_parity import safe_token
+    from ops.ci.render_mesh_parity import safe_token
 
     assert safe_token("</script><img src=x>") == "/scriptimg src=x"
     assert "\n" not in safe_token("a\nb")

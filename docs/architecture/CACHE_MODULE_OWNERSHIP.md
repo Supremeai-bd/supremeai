@@ -41,7 +41,7 @@
 
 ## ৫. Tower semantic capacity (checklist item 5) — current evidence
 
-`infrastructure/mcp-control-plane/src/lib/semantic_cache.ts`:
+`infra/mcp-control-plane/src/lib/semantic_cache.ts`:
 - `DEFAULT_MAX_ENTRIES = 20` (line 30) — historical **maxEntries=20 এখনও ডিফল্ট** ✓
 - `SEMANTIC_CACHE_MAX_ENTRIES` env দিয়ে override; `topK() = Math.max(3, Math.min(10, maxEntries()))` (line 73) — topK clamp ৩–১০
 - পিন-টেস্ট: `test_tower_semantic_capacity_default_is_20`। Deployment-ভাবে কী বসে তা আলাদা acceptance (source-presence ≠ live success — ইস্যুর ভাষ্য মেনে)।

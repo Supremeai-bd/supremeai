@@ -16,14 +16,14 @@ Redesign (zero known_red debt, #2375 slice):
      divergence detected, byte-parity accepted, canonical re-export accepted;
   3. guard self-test stays green.
 Reintroduced byte-copies are additionally covered by
-`scripts/ci/detect_new_duplicates.py` (jscpd ratchet).
+`ops/ci/detect_new_duplicates.py` (jscpd ratchet).
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from scripts.ci.core_gateway_parity_guard import REPO_ROOT, check_parity, run_self_test
+from ops.ci.core_gateway_parity_guard import REPO_ROOT, check_parity, run_self_test
 
 _REEXPORT = "from core.services.shared_mod import *  # noqa: F401, F403"
 

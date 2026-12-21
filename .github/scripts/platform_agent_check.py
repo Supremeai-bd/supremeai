@@ -409,7 +409,7 @@ def probe_github() -> None:
 # #1339: the old full-repo mirror (paykaribazaronline/supremeai) and the old
 # origin (SaifulHaqueNiloy/supremeai) no longer exist (both HTTP 404), so every
 # nightly sweep failed on "cannot read pushed_at: HTTP 404". The live mirror
-# pair is now supremeai <-> supremeai-public (scripts/ops/public_mirror_sync.py,
+# pair is now supremeai <-> supremeai-public (ops/ops/public_mirror_sync.py,
 # PUBLIC_REPO). Both are env-overridable so a future move needs no code change.
 MIRROR_TARGET_REPO = os.environ.get("MIRROR_TARGET_REPO", "Supremeai-bd/supremeai-public")
 MIRROR_ORIGIN_REPO = os.environ.get("MIRROR_ORIGIN_REPO", os.environ.get("GITHUB_REPOSITORY", "Supremeai-bd/supremeai"))

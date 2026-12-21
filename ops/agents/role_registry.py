@@ -22,7 +22,7 @@ Fail-closed by contract:
     dispatch weapon, or leaking a code-write weapon into a read-only role)
     is rejected at registration time.
 
-Pure stdlib. Run: python3 scripts/agents/role_registry.py --self-test
+Pure stdlib. Run: python3 ops/agents/role_registry.py --self-test
 """
 
 from __future__ import annotations

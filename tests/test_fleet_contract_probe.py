@@ -21,8 +21,8 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-PROBE = REPO_ROOT / "scripts" / "ci" / "fleet_contract_probe.py"
-ROSTER = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
+PROBE = REPO_ROOT / "ops" / "ci" / "fleet_contract_probe.py"
+ROSTER = REPO_ROOT / "ops" / "ci" / "run_all_guards.py"
 
 PASS, FAIL = 0, 1
 
@@ -36,7 +36,7 @@ def _load_module():
 
 def test_roster_wiring():
     src = ROSTER.read_text(encoding="utf-8")
-    assert '["python", "scripts/ci/fleet_contract_probe.py", "--self-test"]' in src, \
+    assert '["python", "ops/ci/fleet_contract_probe.py", "--self-test"]' in src, \
         "fleet probe missing from run_all_guards.py GUARDS roster"
 
 

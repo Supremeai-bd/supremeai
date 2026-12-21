@@ -2,7 +2,7 @@
 
 Static (text-level) inventory: never imports route modules, because
 ``public-mirror/src/**`` is INTENTIONALLY excluded from the mirror scope
-(scripts/ops/public_mirror_sync.py MIRROR_SCOPE — adding it changes the
+(ops/ops/public_mirror_sync.py MIRROR_SCOPE — adding it changes the
 cross-repo contract, owner decision).  Nearly every route chain reaches a
 ``src/`` import (via ``_lib/edgeHelpers.ts``, ``_lib/edge/http.ts`` or
 ``_lib/honoAdapter.ts`` → ``src/api/app``), so inside this monorepo those

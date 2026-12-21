@@ -1,7 +1,7 @@
 """List recent deploys for the primary Render service (DRY Phase 2-C1).
 
 এই script-টি আগে Render API auth + URL + output সব নিজে করত; এখন শেয়ার্ড
-RenderClient ব্যবহার করে (scripts/lib/render_client.py)। আউটপুট ফরম্যাট
+RenderClient ব্যবহার করে (ops/lib/render_client.py)। আউটপুট ফরম্যাট
 আগের মতোই — downstream CI log-parsers অক্ষত।
 """
 

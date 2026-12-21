@@ -26,7 +26,7 @@ Qdrant requires a real embedding vector. If no embedding tool is available, do n
 Write validated records to `knowledge-records/<id>.json` (JSONL for batches) and tell the user plainly: "not saved to memory, saved as files for an authorized workflow." This is a correct outcome, not a failure.
 
 ## Write discipline
-- Validate with `scripts/validate_record.py` first; write only what the tier allows.
+- Validate with `ops/validate_record.py` first; write only what the tier allows.
 - Include tenant/session context only if the tool injects it; do not guess tenant IDs.
 - Do not store credentials, tokens or personal data in records. Redact them.
 - Never delete or overwrite existing records; supersede them.

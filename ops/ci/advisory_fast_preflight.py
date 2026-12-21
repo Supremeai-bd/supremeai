@@ -30,11 +30,11 @@ DEFAULT_BUDGET_S = 30
 MAX_TEST_FILES_SCANNED = 400
 
 _DOMAIN_TREES = (
-    ("core/", ("core/tests",)),
-    ("gateway/", ("gateway/tests",)),
+    ("core/", ("apps/core/tests",)),
+    ("gateway/", ("apps/gateway/tests",)),
     ("tests/", ("tests",)),
 )
-_FALLBACK_TREES = ("tests", "core/tests", "gateway/tests")
+_FALLBACK_TREES = ("tests", "apps/core/tests", "apps/gateway/tests")
 
 
 def select_impacted_tests(changed: set[str], repo_root: Path = _REPO_ROOT) -> list[str]:

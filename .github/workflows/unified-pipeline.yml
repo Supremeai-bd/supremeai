@@ -221,8 +221,8 @@ jobs:
           checkout: false
           cache: pip
           cache-dependency-path: |
-            core/requirements.lock
-            gateway/requirements.lock
+            apps/core/requirements.lock
+            apps/gateway/requirements.lock
       - name: Install syntax tools + dev lock
         # বাংলা (B1 handoff, scout #3481): dev-tooling এখন reproducible lock থেকেই
         # ইনস্টল হয় (flat pin list, pip-compatible)। এই প্রথম রেফারেন্সের সাথেই
@@ -235,7 +235,7 @@ jobs:
       - name: Runner probe exception and exec checks
         run: ruff check --isolated --select BLE001,S110,S102 ops/ci/check_opportunistic_audit.py ops/ci/resolve_execution_tier.py
       - name: Compile-check every deploy-critical Python path
-        run: python -m compileall -q gateway core browser scripts
+        run: python -m compileall -q apps/gateway apps/core apps/browser ops
       - name: SLE ledger script sanity (measurement only)
         run: python3 ops/ci/sle_ledger.py --help >/dev/null
       - name: Validate GitHub workflow semantics
@@ -417,8 +417,8 @@ jobs:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || github.token }}
         run: |
           OPEN_BRANCHES=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --limit 1000 \
-            --json headRefName,isDraft,headRepository,labels \
-            | jq -c --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select(.headRepository.nameWithOwner == $repo) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | .headRefName]')
+            --json headRefName,isDraft,headRepository,headRepositoryOwner,labels \
+            | jq -c --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select((.headRepository.nameWithOwner // "") == $repo or (.headRepositoryOwner.login // "") == ($repo | split("/")[0])) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | .headRefName]')
           OTHER_ACTIVE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci-pr.yml/runs?status=in_progress&per_page=100" \
             | jq -r --arg repo "$GITHUB_REPOSITORY" --argjson open "$OPEN_BRANCHES" \
               '[.workflow_runs[]? | select(.event == "pull_request") | select(.head_repository.full_name == $repo) | select(.head_branch as $branch | $open | index($branch) != null)] | .[0].head_branch // empty')
@@ -427,8 +427,8 @@ jobs:
             exit 0
           fi
           NEXT_JSON=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --limit 1000 \
-            --json number,isDraft,headRefName,headRefOid,headRepository,labels,statusCheckRollup \
-            | jq -c --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select(.headRepository.nameWithOwner == $repo) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | select(([.statusCheckRollup[]? | select(.name != "Dynamic Rank-1 Gate") | select((.conclusion // "") | IN("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"))] | length) == 0)] | sort_by(.number) | .[0] // empty')
+            --json number,isDraft,headRefName,headRefOid,headRepository,headRepositoryOwner,labels,statusCheckRollup \
+            | jq -c --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select((.headRepository.nameWithOwner // "") == $repo or (.headRepositoryOwner.login // "") == ($repo | split("/")[0])) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | select(([.statusCheckRollup[]? | select(.name != "Dynamic Rank-1 Gate") | select((.conclusion // "") | IN("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"))] | length) == 0)] | sort_by(.number) | .[0] // empty')
           if [ -z "$NEXT_JSON" ]; then
             echo "No eligible open PR waiting."
             exit 0

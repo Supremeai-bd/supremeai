@@ -10,7 +10,7 @@ Enforces standardized group-sequenced issue creation with:
 5. Mandatory Bengali / Banglish rule for code comments (# বাংলা মন্তব্য:), PR descriptions, and discussions.
 
 Usage:
-    python scripts/ci/create_group_issue.py \\
+    python ops/ci/create_group_issue.py \\
         --group step-3 \\
         --seq 1 \\
         --type refactor \\
@@ -78,7 +78,7 @@ PR খোলার পূর্বে নিচের ৩টি স্তর স
 1. **Reflection Check (Grep):**
    `git grep -n "{search_symbol}"` (অপ্রয়োজনীয় রেফারেন্স বা ডেড কোড পরীক্ষা)
 2. **Boot Smoke Test:**
-   `python -c "import core.main; print('Boot smoke passed')"`
+   `python -c "import apps.core.main; print('Boot smoke passed')"`
 3. **Pytest Suite:**
    `{test_cmd}`
 

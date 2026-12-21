@@ -53,7 +53,7 @@ except ImportError:  # pragma: no cover - PyYAML is the loop's only dependency
 
 ROOT = Path(__file__).resolve().parents[2]
 # বাংলা: claim-exclusion চুক্তিটা তিন ধাপে সরেছে — continuous_agent_loop.py
-# (#1906), তারপর loop_v1.py (#1911), এখন scripts/ci/claim_lease.py। গার্ডের
+# (#1906), তারপর loop_v1.py (#1911), এখন ops/ci/claim_lease.py। গার্ডের
 # চুক্তি কখনো বদলায়নি, শুধু চুক্তিটা যে ফাইল বহন করে সেটা বদলেছে। পুরোনো
 # পথে আটকে থাকলে গার্ড GUARD-ENV-ERROR দিয়ে fail-closed হতো — অর্থাৎ চুক্তিটা
 # আসলে কেউ আর পাহারা দিত না।

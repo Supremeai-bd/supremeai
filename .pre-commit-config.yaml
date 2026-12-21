@@ -4,7 +4,7 @@ repos:
     hooks:
       - id: no-secret-logs
         name: scan for secret values interpolated in log/print calls
-        entry: python3 scripts/ci/scan_secret_logs.py
+        entry: python3 ops/ci/scan_secret_logs.py
         language: system
         pass_filenames: false
         files: '\.py$'
@@ -17,7 +17,7 @@ repos:
       # বাংলা মন্তব্য (#1498): advisory JSON; offline-এ unknown, commit আটকাবে না।
       - id: pipeline-failure-warning
         name: pipeline failure warning (non-blocking JSON)
-        entry: python3 scripts/ci/check_ci_failures.py --warn-only
+        entry: python3 ops/ci/check_ci_failures.py --warn-only
         language: system
         pass_filenames: false
         always_run: true

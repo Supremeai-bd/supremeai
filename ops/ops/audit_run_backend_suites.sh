@@ -3,7 +3,7 @@
 # Reproduces the per-suite matrix in docs/audits/FULL_SYSTEM_AUDIT_2026-09-14.md.
 #
 # Usage (repo root or anywhere):
-#   bash scripts/audit_run_backend_suites.sh
+#   bash ops/audit_run_backend_suites.sh
 # Logs land in /tmp/suites/<suite>.log with exit codes in /tmp/suites/_exitcodes.txt.
 set -u
 BACKEND_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../backend" && pwd)"

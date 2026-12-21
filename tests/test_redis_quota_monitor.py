@@ -9,7 +9,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent
-MONITOR_PATH = REPO_ROOT / "scripts" / "ops" / "redis_quota_monitor.py"
+MONITOR_PATH = REPO_ROOT / "ops" / "ops" / "redis_quota_monitor.py"
 
 _spec = importlib.util.spec_from_file_location("redis_quota_monitor", MONITOR_PATH)
 rqm = importlib.util.module_from_spec(_spec)

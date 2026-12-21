@@ -4,7 +4,7 @@
 #   * `pytest.ini` and `ruff.toml` are the single sources of config (creed:
 #     "the same job always follows the same code path"). A root `pyproject.toml`
 #     would be a *second* config surface for the same two tools.
-#   * `scripts/ci/bump_candidate_probe.py` / `py_dep_cve_guard.py` treat any
+#   * `ops/ci/bump_candidate_probe.py` / `py_dep_cve_guard.py` treat any
 #     tracked `pyproject.toml` as a dependency manifest and start asserting
 #     Poetry/PEP-621 shape + lock coverage against it. We have per-package
 #     `requirements.lock` files; a stub pyproject would create false drift.
@@ -26,10 +26,10 @@ help: ## Show the available targets
 
 # বাংলা: raw metadata ignored cache-এ; এই target শুধু offline baseline report দেয়।
 pipeline-timing: ## Offline timing report (TIMING_INPUT=path/to/input.json make pipeline-timing)
-	$(PY) scripts/ci/analyze_pipeline_timing.py --input "$${TIMING_INPUT:?Set TIMING_INPUT to the offline Actions dataset}"
+	$(PY) ops/ci/analyze_pipeline_timing.py --input "$${TIMING_INPUT:?Set TIMING_INPUT to the offline Actions dataset}"
 
 decision-catalog: ## Print the AI decision-record reasoning-pattern catalog
-	$(PY) scripts/ci/decision_records.py --catalog
+	$(PY) ops/ci/decision_records.py --catalog
 
 venv: ## Create .venv with the lock deps + dev tools (use: make gates PY=.venv/bin/python)
 	@$(PY) -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11, 5) else 1)' || { \
@@ -43,15 +43,15 @@ venv: ## Create .venv with the lock deps + dev tools (use: make gates PY=.venv/b
 
 gates: ## Fast fail-closed gates (same set the local guard roster runs first)
 	@$(PY) -c "import yaml" 2>/dev/null || { echo "PyYAML missing in '$(PY)' — run 'make venv' then 'make gates PY=.venv/bin/python', or: $(PY) -m pip install pyyaml"; exit 1; }
-	$(PY) scripts/ci/generate_agents_md.py --check
-	$(PY) scripts/ops/generate_script_index.py --check-committed
-	$(PY) scripts/ci/validate_config_registry.py
-	$(PY) scripts/ci/check_config_contract.py
-	$(PY) scripts/ci/ghost_host_guard.py --self-test
-	$(PY) scripts/ci/ghost_host_guard.py --check
-	$(PY) scripts/ci/sarif_permission_guard.py --self-test
-	$(PY) scripts/ci/sarif_permission_guard.py --check
-	$(PY) scripts/ci/deploy_preflight_guard.py --step1-syntax
+	$(PY) ops/ci/generate_agents_md.py --check
+	$(PY) ops/ops/generate_script_index.py --check-committed
+	$(PY) ops/ci/validate_config_registry.py
+	$(PY) ops/ci/check_config_contract.py
+	$(PY) ops/ci/ghost_host_guard.py --self-test
+	$(PY) ops/ci/ghost_host_guard.py --check
+	$(PY) ops/ci/sarif_permission_guard.py --self-test
+	$(PY) ops/ci/sarif_permission_guard.py --check
+	$(PY) ops/ci/deploy_preflight_guard.py --step1-syntax
 
 test: ## Run the PR battery (@config/ci/pr-battery.args)
 	$(PY) -m pytest @"config/ci/pr-battery.args"
@@ -66,18 +66,18 @@ lint-all: ## ruff check (all rules, advisory)
 	$(PY) -m ruff check $(if $(ARGS),$(ARGS),core/ gateway/ browser/)
 
 guards: ## Full guard roster (slower; the same list CI runs in Tier 1/2)
-	$(PY) scripts/ci/run_all_guards.py
+	$(PY) ops/ci/run_all_guards.py
 
-index: ## Regenerate scripts/ops/_INDEX.md after adding/removing a script
-	$(PY) scripts/ops/generate_script_index.py
+index: ## Regenerate ops/ops/_INDEX.md after adding/removing a script
+	$(PY) ops/ops/generate_script_index.py
 
 doctor: ## Deployment preflight doctor (reads the live fleet, no writes)
-	$(PY) scripts/ci/deploy_doctor.py --help >/dev/null 2>&1 && $(PY) scripts/ci/deploy_doctor.py || \
-		echo "deploy_doctor has no default mode; see 'python scripts/ci/deploy_doctor.py --help'"
+	$(PY) ops/ci/deploy_doctor.py --help >/dev/null 2>&1 && $(PY) ops/ci/deploy_doctor.py || \
+		echo "deploy_doctor has no default mode; see 'python ops/ci/deploy_doctor.py --help'"
 
 clean: ## Remove local caches (does not touch the git tree)
 	rm -rf .pytest_cache .ruff_cache .mypy_cache __pycache__
 	find . -name '__pycache__' -type d -prune -not -path './.git/*' -exec rm -rf {} + 2>/dev/null || true
 
 promote-decision:
-	python scripts/ci/promote_decision_record.py --help
+	python ops/ci/promote_decision_record.py --help

@@ -61,7 +61,7 @@ IGNORE_PATHS = {
     # repo_paths.service_endpoint().
     "scripts/docs",
     "scripts/patches",
-    "scripts/advanced_analysis",
+    "ops/advanced_analysis",
     ".env.example",
     ".env",
     ".kilo",
@@ -87,18 +87,18 @@ IGNORE_PATHS = {
     # SCRIPT-INTELLIGENCE v9: the auto-discovery lib *derives* conventional
     # URLs from render.yaml service names (it holds no deployment pins of
     # its own).
-    "scripts/lib/auto_discovery.py",
+    "ops/lib/auto_discovery.py",
     # This file. Its BANNED_PATTERNS table is the policy itself, and its
     # exception specs name hosts in order to permit or describe them; scanning
     # it reports the definition of the rule as a breach of the rule.
-    "scripts/ci/check_hardcoded_deployment_config.py",
+    "ops/ci/check_hardcoded_deployment_config.py",
     # Denylist of RETIRED hosts. The strings exist precisely so the build can
     # reject them; removing them would delete the check.
-    "scripts/ci/validate_frontend_build.py",
+    "ops/ci/validate_frontend_build.py",
     # Detector for stale hosts: GHOST_HOST / REAL_HOST / TOWER_HOST are the
     # fixtures it asserts against. Deriving them would make the test agree with
     # its own input, which is the one thing it must not do.
-    "scripts/ci/ghost_host_guard.py",
+    "ops/ci/ghost_host_guard.py",
     "out"
 }
 
@@ -108,7 +108,7 @@ IGNORE_PATHS = {
 # says "DO NOT EDIT BY HAND" and quotes URLs from the scripts it indexes.
 # Resolved through repo_paths so a future move cannot lapse the same way.
 _INDEX_CANDIDATES = (
-    "scripts/ops/_INDEX.md",
+    "ops/ops/_INDEX.md",
     "scripts/_INDEX.md",
 )
 for _candidate in _INDEX_CANDIDATES:
@@ -173,24 +173,24 @@ _DOC_EXAMPLE = (
 )
 
 EXCEPTION_SPECS: list[tuple[str, str, tuple[str, ...] | None]] = [
-    ("scripts/ci/annotations_census_guard.py", _DOC_EXAMPLE, None),
-    ("scripts/ci/health_incident_plane_guard.py", _DOC_EXAMPLE, None),
-    ("scripts/ci/hollow_read_guard.py", _DOC_EXAMPLE, None),
-    ("scripts/ci/tenant_negative_battery.py", _DOC_EXAMPLE, None),
+    ("ops/ci/annotations_census_guard.py", _DOC_EXAMPLE, None),
+    ("ops/ci/health_incident_plane_guard.py", _DOC_EXAMPLE, None),
+    ("ops/ci/hollow_read_guard.py", _DOC_EXAMPLE, None),
+    ("ops/ci/tenant_negative_battery.py", _DOC_EXAMPLE, None),
     # PROJECT-DERIVED hosting domains, the same sanctioned class as
     # core/configuration/config_validation.py's ALLOWED_HOSTS: `f"https://{project}.web.app"`
     # builds a per-project hostname from a config value. There is no pinned
     # production host here to go stale, which is what the policy exists to
     # prevent.
-    ("scripts/ci/resolve_production_targets.py", r"\.web\.app|\.firebaseapp\.com", None),
+    ("ops/ci/resolve_production_targets.py", r"\.web\.app|\.firebaseapp\.com", None),
     # Zero-hardcode ALLOWED_HOSTS derivation (#298): the ONLY sanctioned
     # .onrender.com usage — building the REAL per-service hostname
     # "{RENDER_SERVICE_NAME}.onrender.com". The bare-apex fallback this policy
     # exists to prevent was deliberately REMOVED there (fail-closed instead);
     # the f-string suffix plus its explanatory comment are the intended design.
-    ("core/configuration/config_validation.py", r"\.onrender\.com", None),  # #2199: moved
+    ("apps/core/configuration/config_validation.py", r"\.onrender\.com", None),  # #2199: moved
     # Pydantic Field() docstring examples — illustrative only, not a runtime default.
-    ("core/configuration/config_validator.py", r"examples=", None),  # #2199: moved
+    ("apps/core/configuration/config_validator.py", r"examples=", None),  # #2199: moved
     # FE-05 (Issue #522): the CSP moved from an index.html <meta> tag to the
     # authoritative response-header locations (vercel.json + frontend/nginx.conf).
     # Its allow-list uses wildcard host patterns (e.g. https://*.web.app),
@@ -210,7 +210,7 @@ EXCEPTION_SPECS: list[tuple[str, str, tuple[str, ...] | None]] = [
     # issue #1325: update_cors_hosts.py documents the Firebase Hosting UI origin contract
     # NOTE the path correction: this file moved to scripts/ops/, so the
     # exemption above it (scripts/update_cors_hosts.py) had stopped applying.
-    ("scripts/ops/update_cors_hosts.py", r"FIREBASE_PROJECT_ID", None),
+    ("ops/ops/update_cors_hosts.py", r"FIREBASE_PROJECT_ID", None),
     # Issues #1483/#1484/#1455 (PR #1499): production CORS origins as code-level
     # FAILSAFE DEFAULTS — env vars always win when present; the defaults only
     # fire when CORS env sync to the host fails (live incident guard). This is
@@ -224,14 +224,14 @@ EXCEPTION_SPECS: list[tuple[str, str, tuple[str, ...] | None]] = [
     # banned pattern class. Anchors updated from the retired backend/* layout
     # to the live core/* + gateway/* duplicates.
     (
-        "core/middleware/cors_policy.py",
+        "apps/core/middleware/cors_policy.py",
         r"supremeai-a\.web\.app|supremeai-lac\.vercel\.app|supremeai-studio\.vercel\.app",
         None,
     ),
     # (The gateway/middleware/ duplicate is gone — the module now lives only in
     # core/middleware/, and the stale path meant this rule applied to nothing.)
     (
-        "core/configuration/config_fields.py",  # #2199: moved with the config family
+        "apps/core/configuration/config_fields.py",  # #2199: moved with the config family
         r"supremeai-a\.web\.app|supremeai-lac\.vercel\.app|supremeai-studio\.vercel\.app",
         None,
     ),

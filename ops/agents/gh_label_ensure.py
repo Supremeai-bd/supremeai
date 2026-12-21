@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 # বাংলা: Tower image-এও একই static policy file; আলাদা runtime registry নয়।
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "infrastructure/mcp-control-plane/sidecars"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "infra/mcp-control-plane/sidecars"))
 from issue_label_policy import LabelPolicyError, POLICY, validate_new_labels
 
 DEFAULT_REPO = "Supremeai-bd/supremeai"

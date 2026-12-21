@@ -1,4 +1,4 @@
-from scripts.ci.mcp_registry_publisher import (
+from ops.ci.mcp_registry_publisher import (
     build_server_json,
     run_self_test,
     validate_server_json_schema,

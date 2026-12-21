@@ -100,7 +100,7 @@ APPROVED_TOP_LEVEL_DIRS = {
 # subtrees whose unrelated contents still require their own boundary review.
 APPROVED_EXACT_PATHS = {
     ".patches/public/issue-2420-security-findings.patch",
-    "core/adaptive_engine/learning_loop.py",
+    "apps/core/adaptive_engine/learning_loop.py",
     "infrastructure/edge-gateway/src/lib/sharedTypes.ts",
     "infrastructure/edge-gateway/src/routes/controlPlane.test.ts",
     "infrastructure/edge-gateway/src/routes/controlPlane.ts",

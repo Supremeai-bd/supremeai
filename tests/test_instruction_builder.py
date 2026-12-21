@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(_ROOT / "scripts" / "agents"))
+sys.path.insert(0, str(_ROOT / "ops" / "agents"))
 
 import instruction_builder as ib
 

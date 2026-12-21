@@ -2,19 +2,19 @@
 
 বাংলা (audit 2026-12-07, Batch 3a):
 
-  আগের সংস্করণটা directory-ভিত্তিক ছিল (`--roots scripts scripts/ops …`) এবং
+  আগের সংস্করণটা directory-ভিত্তিক ছিল (`--roots scripts ops/ops …`) এবং
   basename দিয়ে ফাইল জোড়া বানাত। সেটা **দুই ভাবে ভুল ছিল**, আর দুইটাই লুকানো:
 
-  1) **নিজের সাথে নিজের তুলনা।** `scripts` আর `scripts/ops` — দ্বিতীয়টা প্রথমটার
+  1) **নিজের সাথে নিজের তুলনা।** `scripts` আর `ops/ops` — দ্বিতীয়টা প্রথমটার
      ভেতরে, তাই `os.walk` প্রতিটা ফাইলকে দুইবার পায়। ফলে ২৫টা "mirror group"
-     তৈরি হতো যার প্রতিটায় একই path দুইবার: `scripts/ops/x.py` vs
-     `scripts/ops/x.py`. sha সবসময় সমান → **সবসময় PASS**। ৩১টা group,
+     তৈরি হতো যার প্রতিটায় একই path দুইবার: `ops/ops/x.py` vs
+     `ops/ops/x.py`. sha সবসময় সমান → **সবসময় PASS**। ৩১টা group,
      ০ drift — এটা সত্যি নয়, এটা গার্ডের নিজের অন্ধত্ব।
      প্রমাণ: যেকোনো group-এ `len(set(paths)) < len(paths)`।
 
   2) **যে জোড়াগুলো আসলে আছে, তারা scope-এর বাইরে।** `core/url_policy.py` ↔
      `browser/url_policy.py` সত্যিই mirror (sha সমান), কিন্তু `--roots`
-     `scripts/**`-এ সীমিত ছিল, তাই গার্ডটা ওটা কখনো দেখত না। ওই জোড়ার একমাত্র
+     `ops/**`-এ সীমিত ছিল, তাই গার্ডটা ওটা কখনো দেখত না। ওই জোড়ার একমাত্র
      প্রহরী একটা pytest — যেটা `run_all_guards` চালায় না।
 
   এখন গার্ডটা **রেজিস্ট্রি-নির্দেশিত**: `mirror_registry.json`-এ declared pair-ই
@@ -35,7 +35,7 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-REGISTRY = REPO_ROOT / "scripts" / "ci" / "mirror_registry.json"
+REGISTRY = REPO_ROOT / "ops" / "ci" / "mirror_registry.json"
 
 #: প্যাকেজ marker — mirror করা script নয়। basename-ভিত্তিক pairing এগুলোতে
 #: অর্থহীন (`__init__.py`-রা সবাই sha `e3b0c442…`)। নতুন বাদ যোগ করার আগে প্রমাণ লাগবে।
@@ -53,8 +53,8 @@ def sha256(path: Path) -> str:
 def _expand(pattern: str, root: Path = REPO_ROOT) -> list[Path]:
     """Resolve a registry glob into files, de-duplicated by real path.
 
-    The de-duplication is load-bearing: nested roots (`scripts/**` alongside
-    `scripts/ops/**`) made the previous version yield the same file twice, which
+    The de-duplication is load-bearing: nested roots (`ops/**` alongside
+    `ops/ops/**`) made the previous version yield the same file twice, which
     is what turned every "pair" into a file compared with itself.
     """
     pattern = pattern.strip().rstrip("/")
@@ -97,7 +97,7 @@ def declared_pairs(registry: dict) -> list[dict]:
         if entry.get("kind") != "in-repo":
             continue  # cross-repo pairs need a live clone; other guard covers them
         # `drift_check: false` marks an ignore-glob declaration rather than a
-        # real pair (scripts/ops/** sits INSIDE scripts/**, so there is nothing to
+        # real pair (ops/ops/** sits INSIDE ops/**, so there is nothing to
         # compare it with). Absent means true, so a new entry is checked by default.
         if entry.get("drift_check") is False:
             continue

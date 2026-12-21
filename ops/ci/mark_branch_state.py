@@ -17,10 +17,10 @@ State transitions:
   ready  →→→ (PR)      [PR created, branch enters integration phase]
 
 Usage:
-  python scripts/ci/mark_branch_state.py <issue_number> <state> [--branch-name <name>]
-  python scripts/ci/mark_branch_state.py 4200 active --branch-name agent/4200-persistent-branch
-  python scripts/ci/mark_branch_state.py 4200 paused
-  python scripts/ci/mark_branch_state.py 4200 ready
+  python ops/ci/mark_branch_state.py <issue_number> <state> [--branch-name <name>]
+  python ops/ci/mark_branch_state.py 4200 active --branch-name agent/4200-persistent-branch
+  python ops/ci/mark_branch_state.py 4200 paused
+  python ops/ci/mark_branch_state.py 4200 ready
 """
 from __future__ import annotations
 

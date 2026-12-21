@@ -1,4 +1,4 @@
-"""Contract tests for the advisory AI PR review (scripts/ci/ai_pr_review.py).
+"""Contract tests for the advisory AI PR review (ops/ci/ai_pr_review.py).
 
 বাংলা: review শুধু পরামর্শ — কখনো CI আটকায় না, কিছু approve/close করে না; deterministic সংকেত
 (stale revert, secret) LLM-রায়কে শুধু কঠোরতর করে; LLM-আউটপুট marker/mention spoof করতে পারে না।
@@ -12,7 +12,7 @@ from pathlib import Path
 
 import yaml
 
-from scripts.ci import ai_pr_review as review
+from ops.ci import ai_pr_review as review
 
 ROOT = Path(__file__).resolve().parents[2]
 POL = dict(review.DEFAULT_POLICY)
@@ -152,7 +152,7 @@ def test_main_is_fail_open_and_respects_kill_switch(monkeypatch, capsys):
 
 
 def test_script_never_approves_closes_merges_or_labels():
-    src = (ROOT / "scripts/ci/ai_pr_review.py").read_text(encoding="utf-8")
+    src = (ROOT / "ops/ci/ai_pr_review.py").read_text(encoding="utf-8")
     # বাংলা: label লেখা শুধু ai_value_hold.py-তে (উপকার <৪০ hold) — review script নিজে কখনো নয়
     for forbidden in ("/reviews", '/merge"', "/labels", '"closed"', '"pr", "close"', '"pr", "merge"', '"event"'):
         assert forbidden not in src, forbidden

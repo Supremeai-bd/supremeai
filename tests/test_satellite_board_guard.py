@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline test battery for scripts/ci/satellite_board_guard.py (#626).
+"""Offline test battery for ops/ci/satellite_board_guard.py (#626).
 
 Hermetic by construction: every test injects a fake fetcher (or hits the
 module's own zero-network --self-test fixtures). No real GitHub call is ever
@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import ClassVar
 
 _ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(_ROOT / "ops" / "ci"))
 
 import satellite_board_guard as sbg
 

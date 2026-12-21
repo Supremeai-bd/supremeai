@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Contract tests for scripts/ci/constitution_pointer_guard.py (#1642).
+"""Contract tests for ops/ci/constitution_pointer_guard.py (#1642).
 
 Pins the dead-authority-pointer guard end-to-end:
   - hermetic scan semantics (flag / skip / boundary precision)
@@ -20,9 +20,9 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-GUARD = REPO_ROOT / "scripts" / "ci" / "constitution_pointer_guard.py"
+GUARD = REPO_ROOT / "ops" / "ci" / "constitution_pointer_guard.py"
 
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
 import constitution_pointer_guard as cpg
 

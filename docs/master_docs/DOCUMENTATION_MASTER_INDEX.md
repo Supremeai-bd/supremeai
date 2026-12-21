@@ -129,11 +129,11 @@ This document provides a comprehensive, centralized index of all documentation, 
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 74 | [`core/AGENTS.md`](../../core/AGENTS.md) | **SupremeAI `core/` — Canonical Constitution Pointer** | <!-- GENERATED POINTER — DO NOT EDIT BY HAND --> |
-| 75 | [`core/README.md`](../../core/README.md) | **SupremeAI Core — Proprietary Decision Moat** | Deterministic task DAG planner, agent finite state machine (FSM), role arbiter, and context budget synthesizer. |
-| 76 | [`core/RETRY_HANDLER_DOCS.md`](../../core/RETRY_HANDLER_DOCS.md) | **রিট্রাই হ্যান্ডলার ডকুমেন্টেশন (Retry Handler Documentation)** | ছাড়া কেউ import করে না। তাই এই ডকের পুরনো `backend.core.retry_handler` পাথগুলো |
-| 77 | [`core/_INDEX.md`](../../core/_INDEX.md) | **backend/core/ — File Index** | System documentation and operational guidance file. |
-| 78 | [`core/cache/README.md`](../../core/cache/README.md) | **Cache Management** | This directory provides the core caching infrastructure for the SupremeAI project, designed to significantly optimize performance, reduce operational costs, ... |
+| 74 | [`core/AGENTS.md`](../../apps/core/AGENTS.md) | **SupremeAI `core/` — Canonical Constitution Pointer** | <!-- GENERATED POINTER — DO NOT EDIT BY HAND --> |
+| 75 | [`core/README.md`](../../apps/core/README.md) | **SupremeAI Core — Proprietary Decision Moat** | Deterministic task DAG planner, agent finite state machine (FSM), role arbiter, and context budget synthesizer. |
+| 76 | [`core/RETRY_HANDLER_DOCS.md`](../../apps/core/RETRY_HANDLER_DOCS.md) | **রিট্রাই হ্যান্ডলার ডকুমেন্টেশন (Retry Handler Documentation)** | ছাড়া কেউ import করে না। তাই এই ডকের পুরনো `backend.core.retry_handler` পাথগুলো |
+| 77 | [`core/_INDEX.md`](../../apps/core/_INDEX.md) | **backend/core/ — File Index** | System documentation and operational guidance file. |
+| 78 | [`core/cache/README.md`](../../apps/core/cache/README.md) | **Cache Management** | This directory provides the core caching infrastructure for the SupremeAI project, designed to significantly optimize performance, reduce operational costs, ... |
 
 ## docs (Root)
 
@@ -294,24 +294,24 @@ This document provides a comprehensive, centralized index of all documentation, 
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 174 | [`gateway/ARCHITECTURE.md`](../../gateway/ARCHITECTURE.md) | **ARCHITECTURE — Plan v1.0 বিশ্লেষণ ও v1.1 বাস্তবায়ন-স্থাপত্য** | CLIENT (Cursor/Aider/agent/GitHub-automation) |
-| 175 | [`gateway/README.md`](../../gateway/README.md) | **SupremeAI Gateway** | The Gateway Dockerfile runs `gateway.service.app:app`. Use the same app for local development and chat contract tests. |
-| 176 | [`gateway/SECRETS_MODEL.md`](../../gateway/SECRETS_MODEL.md) | **SECRETS_MODEL — supremeai-api** | 1. **Provider credential client-কে কখনো ফেরত যায় না** — `SUPREMEAI_API_KEY` হলো gateway-র |
-| 177 | [`gateway/SYSTEM_CHAT_AND_DEPLOYMENT_ARCHITECTURE.md`](../../gateway/SYSTEM_CHAT_AND_DEPLOYMENT_ARCHITECTURE.md) | **SupremeAI 24/7 Guest Chat, Webshare Residential Relay & Autonomous Deployment Architecture** | পুরো সিস্টেমটি এমনভাবে আর্কিটেক্ট করা হয়েছে যাতে লোকাল পিসি বা কোনো ক্ষণস্থায়ী টানেলের ওপর কোনো নির্ভরতা না থাকে। ব্যবহারকারী যখন চ্যাটবক্সে মেসেজ পাঠান, তখ... |
-| 178 | [`gateway/model_churn_candidates/README.md`](../../gateway/model_churn_candidates/README.md) | **Model-bump candidate artifacts (token-churn gate, #1662)** | A PR that changes a selection slot (`default`, `fast`, `coding`, `vision`) of |
+| 174 | [`gateway/ARCHITECTURE.md`](../../apps/gateway/ARCHITECTURE.md) | **ARCHITECTURE — Plan v1.0 বিশ্লেষণ ও v1.1 বাস্তবায়ন-স্থাপত্য** | CLIENT (Cursor/Aider/agent/GitHub-automation) |
+| 175 | [`gateway/README.md`](../../apps/gateway/README.md) | **SupremeAI Gateway** | The Gateway Dockerfile runs `gateway.service.app:app`. Use the same app for local development and chat contract tests. |
+| 176 | [`gateway/SECRETS_MODEL.md`](../../apps/gateway/SECRETS_MODEL.md) | **SECRETS_MODEL — supremeai-api** | 1. **Provider credential client-কে কখনো ফেরত যায় না** — `SUPREMEAI_API_KEY` হলো gateway-র |
+| 177 | [`gateway/SYSTEM_CHAT_AND_DEPLOYMENT_ARCHITECTURE.md`](../../apps/gateway/SYSTEM_CHAT_AND_DEPLOYMENT_ARCHITECTURE.md) | **SupremeAI 24/7 Guest Chat, Webshare Residential Relay & Autonomous Deployment Architecture** | পুরো সিস্টেমটি এমনভাবে আর্কিটেক্ট করা হয়েছে যাতে লোকাল পিসি বা কোনো ক্ষণস্থায়ী টানেলের ওপর কোনো নির্ভরতা না থাকে। ব্যবহারকারী যখন চ্যাটবক্সে মেসেজ পাঠান, তখ... |
+| 178 | [`gateway/model_churn_candidates/README.md`](../../apps/gateway/model_churn_candidates/README.md) | **Model-bump candidate artifacts (token-churn gate, #1662)** | A PR that changes a selection slot (`default`, `fast`, `coding`, `vision`) of |
 
 ## infrastructure
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 179 | [`infrastructure/cloudflare-kaggle-shadow/README.md`](../../infrastructure/cloudflare-kaggle-shadow/README.md) | **SupremeAI Kaggle 24/7 Shadow Node (Cloudflare Worker)** | This Cloudflare Worker automates 24/7 rotation across up to 6 Kaggle accounts using Kaggle's REST API and acts as a permanent reverse-proxy URL for the activ... |
-| 180 | [`infrastructure/hf-tiny-brain-space/README.md`](../../infrastructure/hf-tiny-brain-space/README.md) | **SupremeAI Tiny Brain + Hybrid Top AI Detector** | title: SupremeAI Tiny Brain |
-| 181 | [`infrastructure/mcp-control-plane/PROVIDER_NEUTRAL_CONNECTIONS.md`](../../infrastructure/mcp-control-plane/PROVIDER_NEUTRAL_CONNECTIONS.md) | **Provider-neutral MCP connections** | SupremeAI exposes one provider-neutral MCP endpoint. Customers may connect any MCP-compatible AI client; the server does not assume Claude, Cursor, or a spec... |
-| 182 | [`infrastructure/mcp-control-plane/docs/BRIDGE_INTAKE.md`](../../infrastructure/mcp-control-plane/docs/BRIDGE_INTAKE.md) | **Event-Driven Bridge Intake (#69)** | Webhook → workflow-dispatch wake-up path that replaces high-frequency **polling** |
-| 183 | [`infrastructure/mcp-control-plane/docs/FEDERATION.md`](../../infrastructure/mcp-control-plane/docs/FEDERATION.md) | **MCP Federation Contract** | The control tower federates tenant-approved MCP servers without exposing their credentials to callers. |
-| 184 | [`infrastructure/mcp-control-plane/docs/REDIS_QUOTA_PREEMPTIVE_ROTATION.md`](../../infrastructure/mcp-control-plane/docs/REDIS_QUOTA_PREEMPTIVE_ROTATION.md) | **Redis Quota — Preemptive Rotation & Command-Burn Reduction (#646)** | monthly command ceiling. Reactive-only rotation (#26/#2613) still let the one |
-| 185 | [`infrastructure/mcp-control-plane/docs/TOOL-EXPOSURE.md`](../../infrastructure/mcp-control-plane/docs/TOOL-EXPOSURE.md) | **Tool Exposure Policy — Capability Registry vs Client-Visible Tool Surface** | The tower registers ~90 internal tools, and the MCP SDK's default `tools/list` |
-| 186 | [`infrastructure/monitoring/prometheus/secrets/README.md`](../../infrastructure/monitoring/prometheus/secrets/README.md) | **Prometheus scrape token for the admin-gated metrics endpoint** | The backend exposes Prometheus metrics at `GET /api/admin/metrics`, which is |
+| 179 | [`infrastructure/cloudflare-kaggle-shadow/README.md`](../../infra/cloudflare-kaggle-shadow/README.md) | **SupremeAI Kaggle 24/7 Shadow Node (Cloudflare Worker)** | This Cloudflare Worker automates 24/7 rotation across up to 6 Kaggle accounts using Kaggle's REST API and acts as a permanent reverse-proxy URL for the activ... |
+| 180 | [`infrastructure/hf-tiny-brain-space/README.md`](../../infra/hf-tiny-brain-space/README.md) | **SupremeAI Tiny Brain + Hybrid Top AI Detector** | title: SupremeAI Tiny Brain |
+| 181 | [`infrastructure/mcp-control-plane/PROVIDER_NEUTRAL_CONNECTIONS.md`]() | **Provider-neutral MCP connections** | SupremeAI exposes one provider-neutral MCP endpoint. Customers may connect any MCP-compatible AI client; the server does not assume Claude, Cursor, or a spec... |
+| 182 | [`infrastructure/mcp-control-plane/docs/BRIDGE_INTAKE.md`]() | **Event-Driven Bridge Intake (#69)** | Webhook → workflow-dispatch wake-up path that replaces high-frequency **polling** |
+| 183 | [`infrastructure/mcp-control-plane/docs/FEDERATION.md`]() | **MCP Federation Contract** | The control tower federates tenant-approved MCP servers without exposing their credentials to callers. |
+| 184 | [`infrastructure/mcp-control-plane/docs/REDIS_QUOTA_PREEMPTIVE_ROTATION.md`]() | **Redis Quota — Preemptive Rotation & Command-Burn Reduction (#646)** | monthly command ceiling. Reactive-only rotation (#26/#2613) still let the one |
+| 185 | [`infrastructure/mcp-control-plane/docs/TOOL-EXPOSURE.md`]() | **Tool Exposure Policy — Capability Registry vs Client-Visible Tool Surface** | The tower registers ~90 internal tools, and the MCP SDK's default `tools/list` |
+| 186 | [`infrastructure/monitoring/prometheus/secrets/README.md`](../../infra/monitoring/prometheus/secrets/README.md) | **Prometheus scrape token for the admin-gated metrics endpoint** | The backend exposes Prometheus metrics at `GET /api/admin/metrics`, which is |
 
 ## public-mirror
 
@@ -354,7 +354,7 @@ This document provides a comprehensive, centralized index of all documentation, 
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 219 | [`scripts/ops/_INDEX.md`](../../scripts/ops/_INDEX.md) | **scripts/ — Script Index (AUTO-GENERATED)** | Hand-curated sections live inside `<!-- hand:Name -->` … `<!-- /hand:Name -->` blocks |
+| 219 | [`scripts/ops/_INDEX.md`](../../ops/ops/_INDEX.md) | **scripts/ — Script Index (AUTO-GENERATED)** | Hand-curated sections live inside `<!-- hand:Name -->` … `<!-- /hand:Name -->` blocks |
 
 ## skills
 
@@ -389,5 +389,5 @@ This document provides a comprehensive, centralized index of all documentation, 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
 | 238 | [`vscode/AGENTS.md`](../../vscode/AGENTS.md) | **SupremeAI `vscode/` — Canonical Constitution Pointer** | <!-- GENERATED POINTER — DO NOT EDIT BY HAND --> |
-| 239 | [`vscode/README.md`](../../vscode/README.md) | **VS Code client references** | This directory holds client examples and compatibility reference material. The |
+| 239 | [`vscode/README.md`]( | **VS Code client references** | This directory holds client examples and compatibility reference material. The |
 

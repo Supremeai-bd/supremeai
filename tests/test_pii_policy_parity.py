@@ -6,7 +6,7 @@
   (সমতুল্য রাখা হয় — এখানে সরাসরি pattern equality + contract testVectors দিয়ে
   drift ধরা পড়ে),
 - edge `userMemories.stripMemoryPii` → একই JSON import (TS পাশের টেস্ট
-  `infrastructure/edge-gateway/src/lib/piiPolicyParity.test.ts`)।
+  `infra/edge-gateway/src/lib/piiPolicyParity.test.ts`)।
 """
 
 import importlib.util
@@ -18,7 +18,7 @@ from core.memory.pii_sanitizer import load_pii_policy, strip_pii
 from core.memory.ssot_adapter import strip_pii as ssot_strip_pii
 
 ROOT = Path(__file__).resolve().parents[1]
-SIDECAR = ROOT / "infrastructure" / "mcp-control-plane" / "sidecars" / "memory" / "mcp_server.py"
+SIDECAR = ROOT / "infra" / "mcp-control-plane" / "sidecars" / "memory" / "mcp_server.py"
 
 
 def _load_sidecar():

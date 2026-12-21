@@ -69,7 +69,7 @@ def test_nightly_preflight_bootstraps_before_loading_repository_code():
     local_code = [
         i
         for i, step in enumerate(steps)
-        if "scripts/" in step.get("run", "")
+        if "ops/" in step.get("run", "") or "scripts/" in step.get("run", "")
     ]
     assert local_code and checkout[0] < min(local_code)
     # বাংলা (#2080 Phase 3): preflight এখন `./.github/actions/python-setup` কম্পোজিট

@@ -1,4 +1,4 @@
-"""Scattered endpoint-env ratchet in scripts/ci/check_config_control_plane.py.
+"""Scattered endpoint-env ratchet in ops/ci/check_config_control_plane.py.
 
 বাংলা মন্তব্য: রানটাইম কোডে (core/, gateway/) canonical endpoint ENV সরাসরি os.getenv দিয়ে
 পড়া ধরা হয়; টেস্ট ও canonical reader ফাইল বাদ। SUPABASE_URL-এর ক্যাপ 0 — নতুন পাঠ FAIL।
@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 @pytest.fixture(scope="module")
 def guard():
     spec = importlib.util.spec_from_file_location(
-        "check_config_control_plane", ROOT / "scripts" / "ci" / "check_config_control_plane.py"
+        "check_config_control_plane", ROOT / "ops" / "ci" / "check_config_control_plane.py"
     )
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
@@ -40,7 +40,7 @@ def test_runtime_reads_are_counted_but_tests_and_readers_are_exempt(guard, tmp_p
     _write(tmp_path, "gateway/tests/test_y.py", 'import os\nos.getenv("SUPABASE_URL")\n')
     _write(tmp_path, "core/utils/environment.py", 'import os\nos.getenv("SUPABASE_URL")\n')
     _write(tmp_path, "gateway/service/supabase_settings.py", 'import os\nos.getenv("SUPABASE_URL")\n')
-    _write(tmp_path, "scripts/ci/tool.py", 'import os\nos.getenv("SUPABASE_URL")\n')  # outside runtime roots
+    _write(tmp_path, "ops/ci/tool.py", 'import os\nos.getenv("SUPABASE_URL")\n')  # outside runtime roots
 
     hits = guard.scattered_endpoint_reads(tmp_path)
 

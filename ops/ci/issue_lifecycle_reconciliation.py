@@ -8,7 +8,7 @@
 কোনো auto-close নয়। Default mode সম্পূর্ণ read-only/dry-run: শুধু categorize করে, লিখতে পারে না।
 
 কর্তৃত্ব (authority) reuse — নকল নয়:
-  - claim-অবস্থা ও lease ঘড়ির SSOT = ``scripts/ci/claim_lease.py`` (labels+assignees SSOT,
+  - claim-অবস্থা ও lease ঘড়ির SSOT = ``ops/ci/claim_lease.py`` (labels+assignees SSOT,
     graduated stage 1/2) — এই মডিউল সেটাকে import করে ব্যবহার করে, নিজে নতুন claim-আইন
     লেখে না। দ্বিতীয় label writer বা queue-ranking redesign এখানে নেই (issue-র সীমা)।
 
@@ -36,11 +36,11 @@
 
 ব্যবহার::
 
-    python3 scripts/ci/issue_lifecycle_reconciliation.py \\
+    python3 ops/ci/issue_lifecycle_reconciliation.py \\
         --issues tests/ci/fixtures/issue_lifecycle/merged_work_open_issue.json \\
         --prs    tests/ci/fixtures/issue_lifecycle/merged_work_open_issue.prs.json \\
         --format text
-    python3 scripts/ci/issue_lifecycle_reconciliation.py --self-test
+    python3 ops/ci/issue_lifecycle_reconciliation.py --self-test
 
 Exit: 0 (dry-run, সবসময়); ``--strict`` দিলে severity ``review`` থাকলে 1।
 """
@@ -59,7 +59,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 ClaimRecord = Tuple[int, Optional[datetime.datetime], str, str]
 
 # বাংলা: sys.path.insert নেই — CLI রানে Python নিজেই script-dir sys.path[0]-এ রাখে,
-# আর লাইব্রেরি-ইমপোর্টে (tests/ci) কলার-পাশ আগেই scripts/ci যোগ করে। এতে module_layout_guard-এর
+# আর লাইব্রেরি-ইমপোর্টে (tests/ci) কলার-পাশ আগেই ops/ci যোগ করে। এতে module_layout_guard-এর
 # sys_path_mutations ratchet অতিক্রম হয় না (#2181)।
 from claim_lease import (  # noqa: E402 - reused authority (SSOT), no reimplementation
     CLAIMED_LABELS,
@@ -453,7 +453,7 @@ def reconcile(
     return {
         "mode": "dry-run",
         "generated_at": now.isoformat(),
-        "authority": "scripts/ci/claim_lease.py (reused SSOT)",
+        "authority": "ops/ci/claim_lease.py (reused SSOT)",
         "counts": counts,
         "findings": findings,
     }

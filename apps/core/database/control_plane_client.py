@@ -8,7 +8,7 @@
     CONTROL_PLANE_SUPABASE_KEY=<cp service_role key>
 
 একই env নাম TS MCP control plane-ও পড়ে
-(infrastructure/mcp-control-plane/src/dynamic/control-plane-db.ts) — দুই runtime একই DB দেখে।
+(infra/mcp-control-plane/src/dynamic/control-plane-db.ts) — দুই runtime একই DB দেখে।
 
 Fail-closed rule: ``CONTROL_PLANE_SUPABASE_URL`` সেট কিন্তু ``CONTROL_PLANE_SUPABASE_KEY``
 নেই → primary service-role key কখনো অন্য project-এ পাঠানো হয় না; handle চাইলে

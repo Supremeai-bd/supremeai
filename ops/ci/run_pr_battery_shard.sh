@@ -12,7 +12,7 @@ rm -f "$STATUS_JSON" "$COVERAGE_JSON" "$JUNIT_XML" "$COVERAGE_LOG"
 battery_rc=0
 for attempt in 1 2; do
   set +e
-  python scripts/ci/run_pytest_budgeted.py \
+  python ops/ci/run_pytest_budgeted.py \
     --budget-seconds 240 --stall-seconds 90 \
     --status-json "$STATUS_JSON" \
     --coverage-json "$COVERAGE_JSON" -- \
@@ -71,7 +71,7 @@ PY
 
 coverage_rc=0
 if [ ! -f "$COVERAGE_JSON" ]; then
-  python scripts/ci/battery_status_summary.py "$STATUS_JSON" || true
+  python ops/ci/battery_status_summary.py "$STATUS_JSON" || true
   python - <<'PY'
 import json
 from pathlib import Path
@@ -92,7 +92,7 @@ PY
   coverage_rc=1
 else
   set +e
-  python scripts/ci/coverage_quality_gate.py "$COVERAGE_JSON" scripts/ci/coverage_policy.yaml \
+  python ops/ci/coverage_quality_gate.py "$COVERAGE_JSON" ops/ci/coverage_policy.yaml \
     --profile pr-lane --tiers overall,critical,important 2>&1 | tee "$COVERAGE_LOG"
   coverage_rc=${PIPESTATUS[0]}
   set -e

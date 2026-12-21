@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from scripts.ops import wiring_atlas
+from ops.ops import wiring_atlas
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_cli_fails_closed_when_pyyaml_is_unavailable() -> None:
     code = (
         "import sys; sys.modules['yaml'] = None\n"
-        "from scripts.ops.wiring_atlas import main\n"
+        "from ops.ops.wiring_atlas import main\n"
         "raise SystemExit(main())\n"
     )
     result = subprocess.run(

@@ -62,11 +62,11 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GUARD_TAG = "[from-pin-guard]"
-BASELINE_PATH = Path("scripts/ci/dockerfile_from_baseline.json")
+BASELINE_PATH = Path("ops/ci/dockerfile_from_baseline.json")
 
 FROM_ALLOWLIST_PREFIXES = (
     "docs/devcontainer/",          # non-prod dev image (#2084 never-do note)
-    "core/ecosystem/Dockerfile.test",  # non-prod test image (#2084 never-do note)
+    "apps/core/ecosystem/Dockerfile.test",  # non-prod test image (#2084 never-do note)
     "infrastructure/ci-runner/",   # self-hosted CI runner image, not a production service
 )
 
@@ -274,8 +274,8 @@ def self_test() -> int:
 
     # 3. allowlist routing
     checks.append(("devcontainer allowlisted", is_allowlisted("docs/devcontainer/Dockerfile")))
-    checks.append(("test image allowlisted", is_allowlisted("core/ecosystem/Dockerfile.test")))
-    checks.append(("prod NOT allowlisted", not is_allowlisted("gateway/Dockerfile")))
+    checks.append(("test image allowlisted", is_allowlisted("apps/core/ecosystem/Dockerfile.test")))
+    checks.append(("prod NOT allowlisted", not is_allowlisted("apps/gateway/Dockerfile")))
 
     # 4. ratchet polarity via the module's pure functions (no repo-root coupling)
     prod_content = "FROM python:3.11-slim\nUSER app\n"

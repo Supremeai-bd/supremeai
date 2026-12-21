@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-scripts/ci/tracker_freshness.py — Stale tracker/issue freshness bot (Audit A2).
+ops/ci/tracker_freshness.py — Stale tracker/issue freshness bot (Audit A2).
 
 সমস্যা (2026-11-26 ডিপ অডিট):
   - supremeai-public/TASK_LIST বলে server.ts ১১,৭২৫ লাইন → বাস্তব ২,৫২৭ (ভাঙা সত্য)
@@ -17,9 +17,9 @@ Regression-safe: label/comment ONLY। কোনো close/merge/revert নয়
 --dry-run দিলে কোনো write নেই — শুধু রিপোর্ট stdout-এ।
 
 Usage:
-  python scripts/ci/tracker_freshness.py --dry-run
-  python scripts/ci/tracker_freshness.py --tracker supremeai-public/TASK_LIST_SUPREMEAI_PUBLIC.md
-  python scripts/ci/tracker_freshness.py --issues 9,655 --label needs-verification
+  python ops/ci/tracker_freshness.py --dry-run
+  python ops/ci/tracker_freshness.py --tracker supremeai-public/TASK_LIST_SUPREMEAI_PUBLIC.md
+  python ops/ci/tracker_freshness.py --issues 9,655 --label needs-verification
 """
 
 from __future__ import annotations

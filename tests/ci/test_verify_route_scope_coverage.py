@@ -1,4 +1,4 @@
-"""Tests for scripts/ci/verify_route_scope_coverage.py (#2369 / #1543 scope coverage).
+"""Tests for ops/ci/verify_route_scope_coverage.py (#2369 / #1543 scope coverage).
 
 Loads the guard via importlib ONLY — never imports core.agents — so this suite
 stays hermetic and sandbox-runnable with the stdlib. The guard reuses the policy
@@ -14,7 +14,7 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "ci" / "verify_route_scope_coverage.py"
+SCRIPT = ROOT / "ops" / "ci" / "verify_route_scope_coverage.py"
 SEED = ROOT / "config" / "ci" / "route-scopes.json"
 
 

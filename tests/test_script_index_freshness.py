@@ -32,12 +32,12 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-GENERATOR = REPO_ROOT / "scripts" / "ops" / "generate_script_index.py"
-INDEX = REPO_ROOT / "scripts" / "ops" / "_INDEX.md"
-ROSTER = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
-PREFLIGHT = REPO_ROOT / "scripts" / "ci" / "deploy_preflight_guard.py"
+GENERATOR = REPO_ROOT / "ops" / "ops" / "generate_script_index.py"
+INDEX = REPO_ROOT / "ops" / "ops" / "_INDEX.md"
+ROSTER = REPO_ROOT / "ops" / "ci" / "run_all_guards.py"
+PREFLIGHT = REPO_ROOT / "ops" / "ci" / "deploy_preflight_guard.py"
 
-STALE_PATH_REF = "ops/generate_script_index.py"
+STALE_PATH_REF = "`ops/generate_script_index.py`"
 CANONICAL_PATH_REF = "ops/ops/generate_script_index.py"
 
 
@@ -73,7 +73,7 @@ class TestScriptIndexFreshness(unittest.TestCase):
         Mechanical cure: discovery is tracked-only, so this pin creates an
         untracked stray and demands --check stays green with it present.
         """
-        stray = REPO_ROOT / "scripts" / "ops" / "_stray_poison_probe.py"
+        stray = REPO_ROOT / "ops" / "ops" / "_stray_poison_probe.py"
         original = INDEX.read_text(encoding="utf-8")
         try:
             stray.write_text(
@@ -126,7 +126,7 @@ class TestScriptIndexFreshness(unittest.TestCase):
         import contextlib
         import io
 
-        sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+        sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
         try:
             import deploy_preflight_guard as dpg
         finally:
@@ -163,7 +163,7 @@ class TestScriptIndexFreshness(unittest.TestCase):
 
     def test_step1_syntax_self_test_ignores_index(self):
         """Explicit-target mode (self-test fixtures) must NOT consult the index."""
-        sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+        sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
         try:
             import deploy_preflight_guard as dpg
         finally:
@@ -251,8 +251,8 @@ class TestScriptIndexFreshness(unittest.TestCase):
                 timeout=300,
             )
             self.assertEqual(setup.returncode, 0, f"clone failed: {setup.stderr[:300]}")
-            gen_in_clone = Path(clone) / "scripts" / "ops" / "generate_script_index.py"
-            index_in_clone = Path(clone) / "scripts" / "ops" / "_INDEX.md"
+            gen_in_clone = Path(clone) / "ops" / "ops" / "generate_script_index.py"
+            index_in_clone = Path(clone) / "ops" / "ops" / "_INDEX.md"
             # A clone carries committed state only, so the clone's generator is
             # the pre-change blob; overlay THIS checkout's generator (the one
             # under test, with --check-committed) onto the clone. The clone's
@@ -266,7 +266,7 @@ class TestScriptIndexFreshness(unittest.TestCase):
             # FileNotFoundError instead of testing anything.
             shutil.copy2(
                 GENERATOR.parent.parent / "lib" / "auto_discovery.py",
-                Path(clone) / "scripts" / "lib" / "auto_discovery.py",
+                Path(clone) / "ops" / "lib" / "auto_discovery.py",
             )
             fresh = subprocess.run(
                 [sys.executable, str(gen_in_clone), "--check-committed"],

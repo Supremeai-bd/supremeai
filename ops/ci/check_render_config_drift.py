@@ -24,8 +24,8 @@ Behavior contract (#1045):
        visible always gets a full comparison.
 
 Usage:
-    python scripts/ci/check_render_config_drift.py            # CI/roster mode
-    python scripts/ci/check_render_config_drift.py --self-test # hermetic (offline)
+    python ops/ci/check_render_config_drift.py            # CI/roster mode
+    python ops/ci/check_render_config_drift.py --self-test # hermetic (offline)
 
 Exit codes: 0 = pass / honest skip · 1 = drift · 2 = usage error.
 """
@@ -161,10 +161,10 @@ def _self_test() -> bool:
     # 1. bool normalization + field compare with a fixture live payload.
     declared = {"name": "supremeai-api", "autoDeploy": False,
                 "healthCheckPath": "/healthz", "plan": "free", "branch": "main",
-                "dockerfilePath": "gateway/Dockerfile"}
+                "dockerfilePath": "apps/gateway/Dockerfile"}
     live = {"type": "web_service", "name": "supremeai-api", "branch": "main",
             "autoDeploy": "no",
-            "serviceDetails": {"healthCheckPath": "/readyz", "dockerfilePath": "gateway/Dockerfile",
+            "serviceDetails": {"healthCheckPath": "/readyz", "dockerfilePath": "apps/gateway/Dockerfile",
                                "plan": "free", "region": "singapore"}}
     drift = compare_service(declared, live)
     assert [(d["field"], d["render_yaml"], d["live"]) for d in drift] == [  # nosec B101 - hermetic self-test sanity assert (no untrusted input)

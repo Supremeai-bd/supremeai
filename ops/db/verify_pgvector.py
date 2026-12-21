@@ -9,7 +9,7 @@ Verify pgvector extension and vector tables on the target PostgreSQL / Supabase 
 তালিকা আর কখনো পুরনো হয় না।
 
 Usage:
-    python scripts/db/verify_pgvector.py [--dsn DATABASE_URL]
+    python ops/db/verify_pgvector.py [--dsn DATABASE_URL]
 
 Environment:
     SUPREMEAI_EXPECTED_VECTOR_TABLES  কমা-বিভক্ত টেবিল নাম — strict মোড;
@@ -26,7 +26,7 @@ import os
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # ops/
 from lib.auto_adaptive import env_list, pg_vector_columns
 
 
@@ -114,7 +114,7 @@ def main():
     if not dsn:
         try:
             sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "backend")))
-            from core.config import settings
+            from apps.core.config import settings
 
             dsn = (
                 getattr(settings, "supabase_database_url_writer", None)

@@ -8,12 +8,12 @@ from __future__ import annotations
 
 import pytest
 
-from scripts.ci import owner_approval as oa
+from ops.ci import owner_approval as oa
 from test_owner_approval import REPO, VERIFIED, FakeApi
 
 
 def _wake(api, **kwargs):
-    from scripts.ci import queue_landing_hold as qlh
+    from ops.ci import queue_landing_hold as qlh
 
     return qlh.wake_landing(REPO, "5" * 40, api=api, **kwargs)
 
@@ -76,7 +76,7 @@ OWNER_HELD_CHECKS = [
 
 def test_rank1_waker_reruns_only_the_landing_of_an_owner_approved_green_pr(monkeypatch):
     """বাংলা: approve-এর পর PR Rank 1-এ উঠলে — full CI নয়, gate নয়, শুধু landing (approval পড়তে)।"""
-    from scripts.ci import queue_landing_hold as qlh
+    from ops.ci import queue_landing_hold as qlh
 
     assert qlh.owner_released_landing(OWNER_HELD_CHECKS) == ("41", "42")
     calls = []
@@ -89,7 +89,7 @@ def test_rank1_waker_reruns_only_the_landing_of_an_owner_approved_green_pr(monke
     (0, "FAILURE"), (0, "SKIPPED"), (1, "FAILURE"), (2, "SKIPPED"), (3, "SUCCESS"), (3, "FAILURE"),
 ])
 def test_owner_released_landing_needs_green_ci_and_a_real_owner_hold(index, conclusion):
-    from scripts.ci import queue_landing_hold as qlh
+    from ops.ci import queue_landing_hold as qlh
 
     checks = [dict(c) for c in OWNER_HELD_CHECKS]
     checks[index]["conclusion"] = conclusion
@@ -100,7 +100,7 @@ def test_owner_released_landing_needs_green_ci_and_a_real_owner_hold(index, conc
 def test_landing_rerun_argv_is_valid_gh_syntax(monkeypatch):
     """বাংলা (২০২৬-১২-১০): `gh run rerun <run> --job <id>` gh প্রত্যাখ্যান করে ("specify only one of
     <run-id> or --job") — আগে প্রতিটি landing-only wake নীরবে ব্যর্থ হয়ে full rerun-এ পড়ত।"""
-    from scripts.ci import queue_landing_hold as qlh
+    from ops.ci import queue_landing_hold as qlh
 
     calls = []
     monkeypatch.setattr(qlh.subprocess, "check_call", lambda argv, **kw: calls.append(argv))

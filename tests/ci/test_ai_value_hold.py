@@ -8,12 +8,12 @@ from pathlib import Path
 import pytest
 import yaml
 
-from scripts.ci import ai_pr_review as review
-from scripts.ci import ai_review_panel as panel
-from scripts.ci import ai_value_hold as vh
-from scripts.ci import owner_approval as oa
-from scripts.ci.pr_queue_consolidation import exclusion_reason
-from scripts.ci.pr_queue_recheck_policy import can_reenter_rank_after_fix
+from ops.ci import ai_pr_review as review
+from ops.ci import ai_review_panel as panel
+from ops.ci import ai_value_hold as vh
+from ops.ci import owner_approval as oa
+from ops.ci.pr_queue_consolidation import exclusion_reason
+from ops.ci.pr_queue_recheck_policy import can_reenter_rank_after_fix
 ROOT = Path(__file__).resolve().parents[2]
 BOTH = {vh.LABEL, vh.MARKER_LABEL}
 REPO = "Supremeai-bd/supremeai"

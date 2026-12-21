@@ -3,7 +3,7 @@
 
 `nightly_bisect` (PR #1866, মার্জড) এর রিপোর্ট থেকে, অথবা revert ইভেন্ট থেকে,
 গঠিত লেসনকে pr-knowledge-envelope v2 (role: ci-fixer) হিসেবে
-`scripts/ci/ingest_pr_knowledge.py`-এ পাঠায় — Supabase + AI-exchange-এর
+`ops/ci/ingest_pr_knowledge.py`-এ পাঠায় — Supabase + AI-exchange-এর
 সঞ্চয় ও বিনিময় ওই ইঞ্জিনেই (এই স্ক্রিপ্ট শুধু লেসন গঠন ও ট্রিগার)।
 
 রিপোর্ট চুক্তি (দুই ফরম্যাটই সমর্থিত, কনটেন্ট-স্নিফ):
@@ -20,9 +20,9 @@
     cross_platform_guarantee, fast_path_quota_impact।
 
 ব্যবহার:
-  python scripts/ci/bisect_lesson_feed.py --report /tmp/bisect_report.md
-  python scripts/ci/bisect_lesson_feed.py --mode revert --pr-num 123 --title 'Revert "..."'
-  python scripts/ci/bisect_lesson_feed.py --self-test
+  python ops/ci/bisect_lesson_feed.py --report /tmp/bisect_report.md
+  python ops/ci/bisect_lesson_feed.py --mode revert --pr-num 123 --title 'Revert "..."'
+  python ops/ci/bisect_lesson_feed.py --self-test
 """
 
 from __future__ import annotations
@@ -278,7 +278,7 @@ def self_test() -> int:
     # ingest_pr_knowledge-এর সাথে ফিল্ড-চুক্তির সামঞ্জস্য (import-মাত্র, নেটওয়ার্ক নেই)
     sys.path.insert(0, str(_REPO_ROOT))
     try:
-        from scripts.ci.ingest_pr_knowledge import ROLE_REQUIRED_FIELDS
+        from ops.ci.ingest_pr_knowledge import ROLE_REQUIRED_FIELDS
 
         _expect(set(CI_FIXER_REQUIRED) == set(ROLE_REQUIRED_FIELDS["ci-fixer"]), (
             "CI_FIXER_REQUIRED drifted from ingest_pr_knowledge.ROLE_REQUIRED_FIELDS"

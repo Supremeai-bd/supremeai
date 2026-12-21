@@ -2,7 +2,7 @@
 """mirror_registry_guard — unified mirror registry lint (Issue #990 Phase 3 + #996 P1.1 W0).
 
 কী করে (hermetic, offline):
-  1. ``scripts/ci/mirror_registry.json`` lint:
+  1. ``ops/ci/mirror_registry.json`` lint:
      - schema/updated/entries থাকতে হবে; entry id unique।
      - kind ∈ {in-repo, cross-repo}।
      - in-repo: ``source_ssot`` + ``consumer`` + প্রমাণ (``proving_test`` বা
@@ -21,8 +21,8 @@ detect_new_duplicates.build_ignores() registry থেকে মিরর-glob �
 --check চলার সময় সেই auto-build-কে যাচাই করে — two-way consistency.)
 
 Usage:
-    python scripts/ci/mirror_registry_guard.py --self-test   # roster mode
-    python scripts/ci/mirror_registry_guard.py               # real registry lint
+    python ops/ci/mirror_registry_guard.py --self-test   # roster mode
+    python ops/ci/mirror_registry_guard.py               # real registry lint
 
 Exit codes: 0 = registry সঠিক / self-test পাস · 1 = lint ব্যর্থ · 2 = usage/IO ত্রুটি
 """
@@ -37,7 +37,7 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_REGISTRY = REPO_ROOT / "scripts" / "ci" / "mirror_registry.json"
+DEFAULT_REGISTRY = REPO_ROOT / "ops" / "ci" / "mirror_registry.json"
 DEFAULT_ALLOWLIST = REPO_ROOT / "scripts" / "ci" / "cross_repo_clone_allowlist.json"
 
 REQUIRED_TOP = {"schema", "updated", "entries"}

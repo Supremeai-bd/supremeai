@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline tests for scripts/ci/satellite_parity_gate.py (#1792).
+"""Offline tests for ops/ci/satellite_parity_gate.py (#1792).
 
 No network: the GitHub fetch layer is injected/monkeypatched. Run:
     python -m unittest tests.test_satellite_parity_gate -v
@@ -17,7 +17,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ci"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ops" / "ci"))
 
 import satellite_parity_gate as gate
 
@@ -219,7 +219,7 @@ class ManifestGatewayCoverageTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.manifest_path = (Path(__file__).resolve().parents[1]
-                             / "scripts" / "ci" / "satellite_sentinels.json")
+                             / "ops" / "ci" / "satellite_sentinels.json")
         cls.manifest = json.loads(cls.manifest_path.read_text(encoding="utf-8"))
         cls.pairs = cls.manifest["pairs"]
 

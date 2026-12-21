@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # R2 FIX — CI guard: block `import requests` / `requests.X(` in backend code.
-# Excludes: tests/, scripts/, examples/, pyerrorfix/detectors/ (intentional).
+# Excludes: tests/, ops/, examples/, pyerrorfix/detectors/ (intentional).
 #
 # IMPROVED: Handles `httpx as requests` aliases — those are OK because httpx
 # has async-safe semantics. Only flags REAL `requests` library usage.
 #
 # Install in CI:
-#   - script: scripts/check_no_requests_in_backend.sh
+#   - script: ops/check_no_requests_in_backend.sh
 #
 # Add as pre-commit hook:
 #   ln -s ../../scripts/check_no_requests_in_backend.sh .git/hooks/pre-commit
@@ -18,7 +18,7 @@ OFFENDING_IMPORTS=$(grep -rE "^import requests(\s|$)" \
     --include='*.py' backend/ \
     --exclude-dir=tests --exclude-dir=__pycache__ \
     --exclude-dir=examples --exclude-dir=pyerrorfix \
-    | grep -vE "/(test_|scripts/|pyerrorfix)" \
+    | grep -vE "/(test_|ops/|pyerrorfix)" \
     | cut -d: -f1 | sort -u || true)
 
 if [ -n "$OFFENDING_IMPORTS" ]; then
@@ -51,7 +51,7 @@ done <<< "$(grep -rE "requests\.(get|post|put|delete|patch)\(" \
     --include='*.py' backend/ \
     --exclude-dir=tests --exclude-dir=__pycache__ \
     --exclude-dir=examples --exclude-dir=pyerrorfix \
-    | grep -vE "/(test_|scripts/|pyerrorfix)" || true)"
+    | grep -vE "/(test_|ops/|pyerrorfix)" || true)"
 
 if [ -n "$(echo -e "$BLOCKING_CALLS" | sed '/^$/d')" ]; then
     echo "❌ BLOCKING: blocking 'requests.X(' calls found in backend async routes:"

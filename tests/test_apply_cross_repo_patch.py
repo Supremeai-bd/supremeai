@@ -2,9 +2,9 @@
 # বাংলা মন্তব্য: apply_cross_repo_patch.py-এর ক্রস-রেপো প্যাচ ভ্যালিডেশন ও অ্যাপ্লিকেশন লজিকের পূর্ণ ইউনিট টেস্ট
 
 import subprocess
-from scripts.ci.test_apply_cross_repo_patch import TestSyncLifecycle
+from ops.ci.test_apply_cross_repo_patch import TestSyncLifecycle
 from pathlib import Path
-from scripts.ci.apply_cross_repo_patch import (
+from ops.ci.apply_cross_repo_patch import (
     is_loop_prevented,
     find_patches,
     validate_patch,
@@ -157,7 +157,7 @@ def test_create_source_cleanup_pr_no_token(tmp_path: Path, monkeypatch):
 
 def test_one_conflicting_patch_does_not_block_the_rest(tmp_path: Path, monkeypatch, capsys):
     """বাংলা (#9 register): conflict জানানো হয় ও exit 1, কিন্তু সুস্থ patch তবুও apply হয়।"""
-    import scripts.ci.apply_cross_repo_patch as mod
+    import ops.ci.apply_cross_repo_patch as mod
 
     target = tmp_path / "target"
     target.mkdir()
@@ -188,7 +188,7 @@ def test_token_push_env_replaces_checkout_header_without_putting_token_in_argv(m
     """বাংলা (main Sync-লাল root-fix): checkout-এর read-only header আগে খালি, তারপর PAT header।"""
     import base64
 
-    import scripts.ci.apply_cross_repo_patch as mod
+    import ops.ci.apply_cross_repo_patch as mod
 
     monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
     monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.pager")
@@ -205,7 +205,7 @@ def test_token_push_env_replaces_checkout_header_without_putting_token_in_argv(m
 def test_cleanup_push_auth_belt_unsets_checkout_header_and_sets_cred_helper(tmp_path: Path, monkeypatch):
     """বাংলা (২০২৬-১২-০৭ main Sync-লাল root-fix): push-এর আগে checkout-এর read-only extraheader
     local-ভাবে unset এবং GH_TOKEN-পাঠ credential helper বসতে হবে; token কোনো argv-তে নয়।"""
-    import scripts.ci.apply_cross_repo_patch as mod
+    import ops.ci.apply_cross_repo_patch as mod
 
     patch = tmp_path / ".patches" / "public" / "y.patch"
     patch.parent.mkdir(parents=True)
@@ -232,7 +232,7 @@ def test_cleanup_push_auth_belt_unsets_checkout_header_and_sets_cred_helper(tmp_
 
 def test_cleanup_failure_paths_emit_error_annotations(tmp_path: Path, monkeypatch, capsys):
     """বাংলা: cleanup-এর যেকোনো উপ-ধাপ ভেঙে গেলে check-run annotation (::error::) ছাড়া নীরব ফেল নয়।"""
-    import scripts.ci.apply_cross_repo_patch as mod
+    import ops.ci.apply_cross_repo_patch as mod
 
     patch = tmp_path / ".patches" / "public" / "z.patch"
     patch.parent.mkdir(parents=True)
@@ -253,7 +253,7 @@ def test_cleanup_failure_paths_emit_error_annotations(tmp_path: Path, monkeypatc
 
 def test_cleanup_push_uses_the_pat_env_and_never_the_bare_checkout_token(tmp_path: Path, monkeypatch):
     """বাংলা: cleanup branch push-এ PAT env যায়; token কখনো argv-তে নয় (log/exception-এ ফাঁস নয়)।"""
-    import scripts.ci.apply_cross_repo_patch as mod
+    import ops.ci.apply_cross_repo_patch as mod
 
     patch = tmp_path / ".patches" / "public" / "x.patch"
     patch.parent.mkdir(parents=True)

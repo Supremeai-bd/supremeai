@@ -40,7 +40,7 @@ Warnings (informational, report-only, never fail the run):
                                       file plane (e.g. developing-genkit-js).
 
 Ratchet (house style: #1809 bandit, #1969/#1975/#2059 dep-CVE siblings):
-    Errors are pinned shrink-only via scripts/ci/skill_conformance_baseline.json.
+    Errors are pinned shrink-only via ops/ci/skill_conformance_baseline.json.
     A dated seed records the floors that are real at seed time (never assumed
     empty — the #2081 lesson). NEW folders with errors, or GROWN error codes on
     a pinned folder, fail closed. Resolved pins print a shrink note and stay
@@ -53,11 +53,11 @@ stops the two planes drifting — lives in docs/AGENT_SKILLS_CONFORMANCE.md,
 next to the validator usage contract.
 
 Usage:
-    python scripts/ci/skill_conformance_guard.py            # scan + ratchet
-    python scripts/ci/skill_conformance_guard.py --check    # alias, explicit
-    python scripts/ci/skill_conformance_guard.py --root DIR # scan a custom root
-    python scripts/ci/skill_conformance_guard.py --baseline # regenerate the seed
-    python scripts/ci/skill_conformance_guard.py --self-test
+    python ops/ci/skill_conformance_guard.py            # scan + ratchet
+    python ops/ci/skill_conformance_guard.py --check    # alias, explicit
+    python ops/ci/skill_conformance_guard.py --root DIR # scan a custom root
+    python ops/ci/skill_conformance_guard.py --baseline # regenerate the seed
+    python ops/ci/skill_conformance_guard.py --self-test
 
 Exit codes: 0 = clean or fully covered by the shrink-only baseline;
             1 = new/grown structural violations (or self-test failure).
