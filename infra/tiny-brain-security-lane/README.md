@@ -41,21 +41,25 @@ python infra/tiny-brain-distill/train_lora.py \
     --run --model Qwen/Qwen2.5-0.5B-Instruct --out ./adapter_security_out
 ```
 
-## Headless free-GPU Colab run (no browser kept open)
+## Free-GPU Colab run (browser sign-in — no extra browser automation needed)
 
 Kaggle GPU needs phone/ID verification (pre-tier gate), so Colab is the free-GPU path.
-Free Colab still requires **one** browser-based Google sign-in (OAuth) the first time —
-you cannot get a free Colab GPU without ever opening a browser. After that:
+The login must be done by you (your own Google account) in your own browser — there is
+no browser-automation tool here, and you should not log in from a bot.
 
-1. Open `colab_train_security_lane.ipynb` (this dir) in Colab.
+**Easiest (recommended):** keep the browser tab open during training.
+
+1. Open `colab_train_security_lane.ipynb` (this dir) in Colab with your own account
+   (one-time browser sign-in).
 2. **Runtime → Change runtime type → GPU (T4)**.
-3. Run the cells. The notebook mounts GDrive (so the adapter survives Colab's
-   ephemeral `/content`), clones the training branch, installs deps (it does **not**
-   reinstall Colab's CUDA `torch`), flips `review_status` to `approved` in your local
-   copy, and trains to GDrive.
-4. **Enable background execution** (Runtime ▸ background toggle / the background icon)
-   and **close the browser tab** — the runtime keeps training. Reconnect later to read
-   the `adapter saved -> ...` line.
+3. Run the cells. The notebook mounts GDrive (so the adapter survives Colab's ephemeral
+   `/content`), clones the training branch, installs deps (it does **not** reinstall
+   Colab's CUDA `torch`), flips `review_status` to `approved` in your local copy, and
+   trains to GDrive.
+4. **Keep the tab open until you see `adapter saved -> ...`** — the easiest, most
+   reliable way to watch free-Colab's progress. (Alternative: enable background
+   execution and close the tab; the runtime keeps training, but the tab-open path is the
+   simplest to verify.)
 5. Limits: free Colab caps a session ~12h and may idle-disconnect ~90 min; GDrive mount
    keeps the adapter. Push to Hugging Face via the optional cell if you want it off-Colab.
 
