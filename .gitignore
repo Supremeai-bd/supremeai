@@ -238,6 +238,8 @@ docs/codebase_dump.md
 
 # Reports, outputs & baselines (root-anchored so docs/reports/ stays tracked)
 /reports/
+# mutation_testing.py default MUTATION_REPORT_DIR (generated, regenerable)
+/tests/reports/
 outputs/
 baselines/
 

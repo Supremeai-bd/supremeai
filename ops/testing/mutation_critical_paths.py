@@ -14,7 +14,7 @@ BILLING_GLOBS = ("*billing*", "*credit*", "*finops*", "*payment*", "*pricing*", 
 def load_critical_path_classes() -> dict[str, set[str]]:
     """tiny_brain_pr_guard থেকে GATE/SECRET শ্রেণি import।"""
     try:
-        guard_path = Path(__file__).resolve().parents[2] / "scripts" / "ci" / "tiny_brain_pr_guard.py"
+        guard_path = Path(__file__).resolve().parents[2] / "ops" / "ci" / "tiny_brain_pr_guard.py"  # #2567: scripts/ci -> ops/ci (was silently empty classes)
         spec = importlib.util.spec_from_file_location("tiny_brain_pr_guard", guard_path)
         mod = importlib.util.module_from_spec(spec)
         if spec is None or spec.loader is None:
