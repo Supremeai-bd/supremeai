@@ -1,4 +1,4 @@
-# SupremeAI Unified Monorepo - Render Blueprint
+﻿# SupremeAI Unified Monorepo - Render Blueprint
 services:
   - type: web
     name: supremeai-api
@@ -149,7 +149,7 @@ services:
       # symlinks the pinned chrome-headless-shell build here (Render checkout
       # root /opt/render/project/src + this service's rootDir).
       - key: DEVTOOLS_CHROME_PATH
-        value: /opt/render/project/src/infrastructure/mcp-control-plane/.devtools-browser/chrome
+        value: /opt/render/project/src/infra/mcp-control-plane/.devtools-browser/chrome
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY

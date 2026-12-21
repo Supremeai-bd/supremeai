@@ -1,10 +1,10 @@
-# ============================================================================
+﻿# ============================================================================
 # SupremeAI Canonical Service Registry — Single Source of Truth (SSOT)
 # ============================================================================
 # Consolidates service identities, entrypoints, ports, health contracts,
 # canonical service ID / API key environment variables, legacy aliases, and
 # deploy watch-paths across `render.yaml`, `scripts/ci/plan_render_deploys.py`,
-# `core/config/service_topology.yaml`, and `infrastructure/mcp-control-plane`.
+# `core/config/service_topology.yaml`, and `infra/mcp-control-plane`.
 #
 # Invariants:
 #   1. Canonical service ID env vars strictly use `RENDER_*_SERVICE_ID`.
@@ -23,7 +23,7 @@
 #   3. MCP (`ACTIVE_MCP_BACKEND`):
 #      - Slot A: `mcp` (`supremeai-mcp-tower-live`, `RENDER_API_KEY_PAYKARI`)
 #      - Slot B: `supremeai-mcp-tower` (`RENDER_API_KEY_4`, `RENDER_MCP_BACKUP_URL`)
-#      - Shared contract: `infrastructure/mcp-control-plane/Dockerfile` (`/health`)
+#      - Shared contract: `infra/mcp-control-plane/Dockerfile` (`/health`)
 #   - Reserve / Dedicated 7th account: `brain` (`supremeai-tiny-brain`, `RENDER_API_KEY_6`).
 #   - Rollout controller: `scripts/ci/blue_green_rollout.py` + `infrastructure/edge-gateway/src/blueGreenCron.ts`
 # ============================================================================
@@ -82,7 +82,7 @@ services:
       - "render.yaml"
       - "ops/runtime/infisical_bootstrap.py"
     exclude_paths:
-      - "scripts/lib/render_client.py"
+      - "ops/lib/render_client.py"
       # বাংলা মন্তব্য (#1502 part 3): root .dockerignore apps/gateway/tests/ বাদ দেয় — image-এ নেই।
       - "apps/gateway/tests/**"
 
@@ -140,8 +140,8 @@ services:
     memory_budget_mb: 512
     estimated_ram_mb: 90
     deploy_key: mcp
-    root_dir: infrastructure/mcp-control-plane
-    dockerfile: infrastructure/mcp-control-plane/Dockerfile
+    root_dir: infra/mcp-control-plane
+    dockerfile: infra/mcp-control-plane/Dockerfile
     entrypoint: "python ops/runtime/infisical_bootstrap.py npm run start"
     local_port: 3771
     container_port: 3771
@@ -159,14 +159,14 @@ services:
     url_aliases:
       - MCP_URL
     watch_paths:
-      - "infrastructure/mcp-control-plane/**"
+      - "infra/mcp-control-plane/**"
       - "ops/runtime/infisical_bootstrap.py"
       - "render.yaml"
     exclude_paths:
-      - "infrastructure/mcp-control-plane/test_*.ts"
-      - "infrastructure/mcp-control-plane/test/**"
-      - "infrastructure/mcp-control-plane/*.md"
-      - "infrastructure/mcp-control-plane/**/*.md"
+      - "infra/mcp-control-plane/test_*.ts"
+      - "infra/mcp-control-plane/test/**"
+      - "infra/mcp-control-plane/*.md"
+      - "infra/mcp-control-plane/**/*.md"
 
   core:
     render_name: supremeai-primary
@@ -282,7 +282,7 @@ services:
     watch_paths:
       - "infrastructure/**"
     exclude_paths:
-      - "infrastructure/mcp-control-plane/**"
+      - "infra/mcp-control-plane/**"
 
   frontend:
     render_name: supremeai-studio

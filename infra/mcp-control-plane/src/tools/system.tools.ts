@@ -1,4 +1,4 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+﻿import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { buildAccountRegistry, getHealthCheckAccountsForRole, ProviderAccount } from "../registry/account.registry.js";
 import { listResources, getResourceStatus } from "../registry/resource.registry.js";
@@ -71,7 +71,7 @@ async function probeHttp(url: string, headers: Record<string, string> = {}, time
     if (res.ok) return { ok: true, status: res.status, latencyMs: res.latencyMs };
     return "degraded";
   } catch (err) {
-  console.error(err instanceof Error ? err.name : "error");
+  console.error("Tool operation failed");
     return "unreachable";
   }
 }
@@ -238,7 +238,7 @@ async function probeServiceHealth(svc: ProviderAccount): Promise<HealthProbe> {
         ...(res.ok || isArchivedOrRetired ? {} : { error: res.status === 401 || res.status === 403 ? "GitHub auth rejected — token missing, invalid or expired" : `GitHub responded ${res.status}` }),
       };
     } catch (err) {
-  console.error(err instanceof Error ? err.name : "error");
+  console.error("Tool operation failed");
       return { ...base, url: svc.url!, status: "unreachable", httpStatus: null, latencyMs: null, error: (err as Error).message };
     }
   }
@@ -297,7 +297,7 @@ async function probeServiceHealth(svc: ProviderAccount): Promise<HealthProbe> {
       }
       return { ...base, url: rest?.url || svc.url!, status: "degraded", httpStatus: null, latencyMs: null, error: "PING did not return pong" };
     } catch (err) {
-  console.error(err instanceof Error ? err.name : "error");
+  console.error("Tool operation failed");
       return { ...base, url: rest?.url || svc.url!, status: "unreachable", httpStatus: null, latencyMs: null, error: (err as Error).message };
     }
   }
@@ -409,7 +409,7 @@ async function probeServiceHealth(svc: ProviderAccount): Promise<HealthProbe> {
         latencyMs: res.latencyMs,
       };
     } catch (err) {
-  console.error(err instanceof Error ? err.name : "error");
+  console.error("Tool operation failed");
       return { ...base, url: "https://api.cloudflare.com/client/v4", status: "unreachable", httpStatus: null, latencyMs: null, error: (err as Error).message };
     }
   }
@@ -455,7 +455,7 @@ async function probeServiceHealth(svc: ProviderAccount): Promise<HealthProbe> {
       const ok = Boolean(res.data?.ok);
       return { ...base, url: maskedUrl, status: ok ? "healthy" : "degraded", httpStatus: res.status, latencyMs: res.latencyMs, ...(ok ? {} : { error: "getMe rejected the bot token" }) };
     } catch (err) {
-  console.error(err instanceof Error ? err.name : "error");
+  console.error("Tool operation failed");
       return { ...base, url: maskedUrl, status: "unreachable", httpStatus: null, latencyMs: null, error: (err as Error).message };
     }
   }
@@ -734,7 +734,7 @@ export async function registerSystemTools(server: McpServer): Promise<void> {
         }
         return { isError: true, content: [{ type: "text", text: `Unknown scope: ${scope}` }] };
       } catch (err) {
-  console.error(err instanceof Error ? err.name : "error");
+  console.error("Tool operation failed");
         return { isError: true, content: [{ type: "text", text: `Error: ${(err as Error).message}` }] };
       }
     }

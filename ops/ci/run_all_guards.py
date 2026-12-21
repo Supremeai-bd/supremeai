@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Run all CI guards in one pass (dispatcher; guards stay as separate modules)."""
 
 from __future__ import annotations
@@ -102,6 +102,7 @@ GUARDS: list[list[str]] = [
     ["python", "ops/ci/mcp_boundary_guard.py", "--check"],
     ["python", "ops/ci/contract_codegen_guard.py", "--check"],
     ["python", "ops/ci/bandit_sast_guard.py", "--check"],
+    ["python", "ops/ci/check_frontend_secrets.py"],
     ["python", "ops/ci/js_dep_cve_guard.py", "--check"],
     ["python", "ops/ci/py_dep_cve_guard.py", "--check"],
     ["python", "ops/ci/check_dockerfile_security.py", "--from-strict"],
