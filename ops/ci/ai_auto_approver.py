@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """AI Auto-Approver for gated production deployments (AI-Gated Auto-Merge).
 
-Classifies a PR as LOW/HIGH risk using scripts.ci.ai_pr_evaluator.classify_pr_risk.
+Classifies a PR as LOW/HIGH risk using ops.ci.ai_pr_evaluator.classify_pr_risk.
 For LOW risk + green CI, approves the pending production deployment via GitHub API
 and posts an audit-trail comment. For HIGH risk, escalates to human reviewers.
 """
@@ -27,7 +27,7 @@ try:
     from ai_pr_evaluator import classify_pr_risk, checks_verdict, checks_pending, real_api as _eval_real_api
 except Exception:  # noqa: BLE001
     try:
-        from scripts.ci.ai_pr_evaluator import classify_pr_risk, checks_verdict, checks_pending, real_api as _eval_real_api
+        from ops.ci.ai_pr_evaluator import classify_pr_risk, checks_verdict, checks_pending, real_api as _eval_real_api
     except Exception:  # noqa: BLE001
         classify_pr_risk = None
         checks_verdict = None

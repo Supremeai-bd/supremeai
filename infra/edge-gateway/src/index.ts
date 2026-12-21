@@ -1,5 +1,5 @@
 /**
- * বাংলা মন্তব্য: Cloudflare Workers প্রোডাকশন এন্ট্রিপয়েন্ট (`infrastructure/edge-gateway/src/index.ts`)।
+ * বাংলা মন্তব্য: Cloudflare Workers প্রোডাকশন এন্ট্রিপয়েন্ট (`infra/edge-gateway/src/index.ts`)।
  */
 
 import { createEdgeGatewayApp } from './app';

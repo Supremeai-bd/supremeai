@@ -15,7 +15,7 @@ instrument (training ladder-এর held-out metrics discipline; ইউজার-
 - ``--run``-এর শুরুতে golden suite preflight (৮৩/৮৩ না হলে exit 2)।
 - Review gate নেই: এটা measurement, training নয় (gate ``train_lora --run``-এ)।
 
-CLI: ``python infrastructure/tiny-brain-distill/evaluate_adapter.py`` (dry-run,
+CLI: ``python infra/tiny-brain-distill/evaluate_adapter.py`` (dry-run,
 stdlib) · ``… --run [--adapter ./adapter_out]`` (Colab/GPU, lazy heavy imports)。
 """
 
@@ -39,7 +39,8 @@ from train_lora import DEFAULT_MODEL, check_dataset_integrity
 REPO_ROOT = HERE.parents[1]
 DEFAULT_DATASET = HERE / "problem_solving_sft.jsonl"
 DEFAULT_MANIFEST = HERE / "split_manifest.json"
-DEFAULT_GOLDEN = REPO_ROOT / "core" / "services" / "brain" / "golden_eval.py"
+# বাংলা: #2570 relocation-এর পর runtime apps/-এ; golden CLIও নতুন পথে।
+DEFAULT_GOLDEN = REPO_ROOT / "apps" / "core" / "services" / "brain" / "golden_eval.py"
 DEFAULT_GOLDEN_DATASET = REPO_ROOT / "config" / "brain_golden_evals.jsonl"
 DEFAULT_OUT = HERE / "eval_report.json"
 

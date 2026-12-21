@@ -280,7 +280,7 @@ jobs:
         env:
           # The bridge imports the repository's ``core`` package. Scheduled
           # runners execute from the workspace root, but Python does not
-          # guarantee that root is on sys.path for scripts/ci entrypoints.
+          # guarantee that root is on sys.path for ops/ci entrypoints.
           PYTHONPATH: ${{ github.workspace }}
         run: |
           set -euo pipefail

@@ -1,7 +1,7 @@
 """স্ট্যান্ডঅ্যালোন-রান bootstrap — শেয়ার্ড একক-পথ হেল্পার (single-path)।
 
 বাংলা: `python3 scripts/ci/<x>.py` সরাসরি-রানে sys.path[0] = scripts/ci — repo-root
-না-থাকলে `from scripts.ci...` ইমপোর্ট ModuleNotFoundError (live: ops-maintenance
+না-থাকলে `from ops.ci...` ইমপোর্ট ModuleNotFoundError (live: ops-maintenance
 auto-PR জব 2026-12-01, run 46741281182)। প্রতি-ফাইলে ইনলাইন-ব্লক কপি করলে
 detect_new_duplicates-র‌্যাচেট + boundary-guard ব্লক করে ("extract a shared
 scripts/ci helper module") — তাই একমাত্র এই মডিউলই bootstrap-এর SSOT।

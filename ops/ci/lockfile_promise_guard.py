@@ -27,8 +27,8 @@ Zero-Recurrence note (#3481): এই গার্ড নিজেই সেই �
 এদিক থেকে আর চুপচাপ আলাদা হতে পারবে।
 
 Usage:
-  python3 scripts/ci/lockfile_promise_guard.py                # repo-root যাচাই (CI/প্রিপুশ)
-  python3 scripts/ci/lockfile_promise_guard.py --self-test    # hermetic offline suite
+  python3 ops/ci/lockfile_promise_guard.py                # repo-root যাচাই (CI/প্রিপুশ)
+  python3 ops/ci/lockfile_promise_guard.py --self-test    # hermetic offline suite
 Exit codes: 0 = pass/skip-with-evidence, 1 = enforced-check ব্যর্থ, 2 = ভিত্তি অনুপস্থিত।
 """
 from __future__ import annotations

@@ -30,7 +30,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "ci-pr.yml"
-sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(ROOT / "ops" / "ci"))
 
 import battery_status_summary  # noqa: E402
 import run_pytest_budgeted as budgeted  # noqa: E402
@@ -61,7 +61,7 @@ def _budget(job_name: str) -> int:
 def test_battery_runs_through_the_budgeted_runner(job_name: str) -> None:
     job, step = _battery_step(job_name)
     run = step["run"]
-    assert "scripts/ci/run_pytest_budgeted.py" in run, (
+    assert "ops/ci/run_pytest_budgeted.py" in run, (
         f"{job_name}: খালি `python -m pytest` — job-ceiling-ই একমাত্র দেয়াল, "
         "হ্যাং-এ টেস্টের নাম কোনোদিন পাওয়া যাবে না (মাপা: ৯০০s-এ cancelled, attempt 1 ও 2)"
     )

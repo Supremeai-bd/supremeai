@@ -1,7 +1,7 @@
 """Phase 0.4 hard-cut guard: the dead HF tiny-brain probe must stay cut (Rule 12).
 
 The HF space `njelitltd-tiny-brain.hf.space` is dead; health endpoints must not
-probe it. `scripts/ci/tiny_brain_pr_guard.py` remains untouched (separate lane).
+probe it. `ops/ci/tiny_brain_pr_guard.py` remains untouched (separate lane).
 """
 
 from __future__ import annotations

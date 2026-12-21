@@ -14,7 +14,7 @@ Use this skill whenever verifying whether a SupremeAI service deployment matches
 
 ## 2. Prerequisites
 - Authenticated MCP Control Plane context (`agent` or `admin` role).
-- Target service mapped in [`service_manifest.ts`](../../../../infrastructure/mcp-control-plane/src/diagnostics/service_manifest.ts).
+- Target service mapped in [`service_manifest.ts`](../../../../infra/mcp-control-plane/src/diagnostics/service_manifest.ts).
 
 ## 3. Allowed Tools
 - `system.verify_release` (read-only immutable `ReleaseCandidate` probe)

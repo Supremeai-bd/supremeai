@@ -1,7 +1,7 @@
 import unittest
 from pathlib import Path
 
-from scripts.ci.frontend_performance_guard import check_app_code_splitting, self_test
+from ops.ci.frontend_performance_guard import check_app_code_splitting, self_test
 
 
 class TestFrontendPerformanceGuard(unittest.TestCase):

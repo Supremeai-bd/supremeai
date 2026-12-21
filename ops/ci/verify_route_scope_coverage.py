@@ -19,10 +19,10 @@ SSOT-কে সত্ হিসেবে রাখে যতক্ষণ না 
 লেখা হয়নি।
 
 Usage:
-    python3 scripts/ci/verify_route_scope_coverage.py
-    python3 scripts/ci/verify_route_scope_coverage.py --manifest config/ci/route-scopes.json
-    python3 scripts/ci/verify_route_scope_coverage.py --routes routes-inventory.json
-    python3 scripts/ci/verify_route_scope_coverage.py --self-test
+    python3 ops/ci/verify_route_scope_coverage.py
+    python3 ops/ci/verify_route_scope_coverage.py --manifest config/ci/route-scopes.json
+    python3 ops/ci/verify_route_scope_coverage.py --routes routes-inventory.json
+    python3 ops/ci/verify_route_scope_coverage.py --self-test
 """
 
 from __future__ import annotations
@@ -51,11 +51,11 @@ _normalize_prefix = _vrs._normalize_prefix  # type: ignore[attr-defined]
 
 MANIFEST_PATH = Path("config/ci/route-scopes.json")
 OPENAPI_SPECS = [
-    Path("gateway/openapi.json"),
-    Path("core/openapi.json"),
+    Path("apps/gateway/openapi.json"),
+    Path("apps/core/openapi.json"),
     Path("config/openapi_operations_inventory.json"),
 ]
-EDGE_ROOT = Path("infrastructure/edge-gateway/src")
+EDGE_ROOT = Path("infra/edge-gateway/src")
 
 
 def extract_openapi_routes(spec_path: Path) -> list[str]:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """K1.5 — provider-key growth guard (owner unified-key plan, Issue #996 P1.x).
 
-বাংলা: K1.1-এর কমিটেড baseline (scripts/ci/provider_key_inventory.json) এখন
+বাংলা: K1.1-এর কমিটেড baseline (ops/ci/provider_key_inventory.json) এখন
 growth-র‍্যাচেট। শেষ-অবস্থা: provider key read/send শুধু অনুমোদিত চোকপয়েন্টে
 (gateway providerVault/pool manifest + core llm_gateway) — বাকি সব pending_migration।
 

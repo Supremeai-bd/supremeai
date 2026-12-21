@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hermetic tests for scripts/ci/pr_landing_age_guard.py (parity heal #3665).
+"""Hermetic tests for ops/ci/pr_landing_age_guard.py (parity heal #3665).
 
 The guard landed without a dedicated test file; its verdict core is pure and
 offline, so every class is proven here with zero network. Mirrors the guard's
@@ -8,7 +8,7 @@ own self_test() matrix and pins the census rollup contract.
 
 from datetime import datetime, timezone
 
-from scripts.ci.pr_landing_age_guard import (
+from ops.ci.pr_landing_age_guard import (
     DEFAULT_MAX_AGE_HOURS,
     _age_hours,
     census,

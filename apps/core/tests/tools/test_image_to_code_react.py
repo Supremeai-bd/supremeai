@@ -143,3 +143,81 @@ async def test_detect_component_tree(mock_image_to_code):
     assert result is not None
     assert len(result.tree) == 1
     assert result.tree[0]["name"] == "Container"
+
+
+# ————— #2580 C: OCR-first pipeline (vision key ঐচ্ছিক) —————
+
+
+@pytest.mark.anyio
+async def test_ocr_first_path_skips_vision_when_text_found(mock_image_to_code):
+    """text-heavy ছবি: local OCR + text LLM — কোনো cloud vision key ছাড়াই।"""
+    converter = ImageToCode()
+    with (
+        patch.object(ImageToCode, "_extract_text_ocr", return_value="Welcome to SupremeAI\nLogin"),
+        patch.object(ImageToCode, "_call_text_model", new_callable=AsyncMock) as mock_text,
+    ):
+        mock_text.return_value = "<div>Welcome to SupremeAI</div>"
+        result = await converter.generate_code_from_bytes(b"fake-png-bytes")
+
+    assert result["status"] == "success"
+    assert result["pipeline"] == "ocr_text"
+    assert "Welcome to SupremeAI" in mock_text.call_args.args[0]
+    mock_text.assert_awaited_once()
+
+
+@pytest.mark.anyio
+async def test_empty_ocr_falls_back_to_vision(mock_image_to_code):
+    """টেক্সট না পেলে (টেক্সটহীন ছবি) পুরনো vision path — VLM ঐচ্ছিক ফলব্যাক।"""
+    converter = ImageToCode()
+    with (
+        patch.object(ImageToCode, "_extract_text_ocr", return_value=""),
+        patch.object(ImageToCode, "_call_vision_model", new_callable=AsyncMock) as mock_vision,
+    ):
+        mock_vision.return_value = {
+            "status": "success",
+            "framework": "react",
+            "styling": "tailwind",
+            "code": "<div />",
+        }
+        result = await converter.generate_code_from_bytes(b"fake-png-bytes")
+
+    mock_vision.assert_awaited_once()
+    assert result["status"] == "success"
+    assert result["pipeline"] == "vision"
+
+
+@pytest.mark.anyio
+async def test_no_ocr_text_and_vision_down_is_honest_error(mock_image_to_code):
+    """OCR খালি + vision ব্যর্থ → সৎ error; কোনো বানানো কোড ফেরত নয় (zero-stub)।"""
+    converter = ImageToCode()
+    with (
+        patch.object(ImageToCode, "_extract_text_ocr", return_value=""),
+        patch.object(ImageToCode, "_call_vision_model", new_callable=AsyncMock) as mock_vision,
+    ):
+        mock_vision.return_value = {"status": "error", "error": "vision unavailable"}
+        result = await converter.generate_code_from_bytes(b"fake-png-bytes")
+
+    assert result["status"] == "error"
+    assert "vision unavailable" in result["error"]
+    assert "no OCR text found" in result["error"]
+    assert "code" not in result
+
+
+@pytest.mark.anyio
+async def test_prefer_vision_skips_ocr(mock_image_to_code):
+    """prefer_vision=True পুরনো আচরণ রাখে — OCR কলই হয় না।"""
+    converter = ImageToCode()
+    with (
+        patch.object(ImageToCode, "_extract_text_ocr") as mock_ocr,
+        patch.object(ImageToCode, "_call_vision_model", new_callable=AsyncMock) as mock_vision,
+    ):
+        mock_vision.return_value = {
+            "status": "success",
+            "framework": "react",
+            "styling": "tailwind",
+            "code": "<div />",
+        }
+        result = await converter.generate_code_from_bytes(b"fake-png-bytes", prefer_vision=True)
+
+    mock_ocr.assert_not_called()
+    assert result["pipeline"] == "vision"

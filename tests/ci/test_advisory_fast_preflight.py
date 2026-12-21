@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "ci" / "advisory_fast_preflight.py"
+SCRIPT = ROOT / "ops" / "ci" / "advisory_fast_preflight.py"
 
 
 def _load():

@@ -14,7 +14,7 @@ secrets in its environment. Two more pointed at an npm package npm itself marks
 Rule enforced:
   * ``--check`` (offline, PR fast lane): every package launched by a tracked
     config (``npx``/``bunx``/``uvx``/``pipx run``/``docker run``) is listed in
-    ``scripts/ci/launch_packages.json`` — a reviewed manifest where each entry
+    ``ops/ci/launch_packages.json`` — a reviewed manifest where each entry
     records its upstream source and verification date. Manifest entries that no
     config launches any more are reported as stale (fail), so the manifest
     cannot become a graveyard of approvals.
@@ -28,10 +28,10 @@ manifest diff is what the reviewer approves.
 Stdlib only, so it runs on runners that install nothing.
 
 Usage:
-    python scripts/ci/launch_package_guard.py --check
-    python scripts/ci/launch_package_guard.py --verify-online
-    python scripts/ci/launch_package_guard.py --list
-    python scripts/ci/launch_package_guard.py --self-test
+    python ops/ci/launch_package_guard.py --check
+    python ops/ci/launch_package_guard.py --verify-online
+    python ops/ci/launch_package_guard.py --list
+    python ops/ci/launch_package_guard.py --self-test
 """
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ import urllib.request
 from collections.abc import Iterable, Iterator
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
-MANIFEST = REPO_ROOT / "scripts" / "ci" / "launch_packages.json"
+MANIFEST = REPO_ROOT / "ops" / "ci" / "launch_packages.json"
 
 NPM_LAUNCHERS = {"npx", "bunx"}
 PY_LAUNCHERS = {"uvx", "pipx"}

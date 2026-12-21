@@ -1,7 +1,7 @@
 """tests/ci/test_manifest_parity_helpers.py — অডিট ২০২৬-১২-০৯ (P0-১) পার্সার-লজিক।
 
 বাংলা: PR #1994-এর ফরম্যাটার-ধাপে `manifest_parity_guard.py`-এর পার্সার ও
-অঘোষিত-আমদানি স্ক্যানার আলাদা মডিউলে (`scripts/ci/manifest_parity_helpers.py`)
+অঘোষিত-আমদানি স্ক্যানার আলাদা মডিউলে (`ops/ci/manifest_parity_helpers.py`)
 সরানো হয়, যাতে গার্ড-ফাইল নতুন-কোড-বাজেটে (`new_code_budget_guard`) ধরে।
 সরানোর পর `test_parity_guard` ঠিকই ধরেছিল: নতুন লজিক-ফাইলের নিজস্ব টেস্ট-প্রমাণ
 নেই। এই ফাইলটি সেই প্রমাণ — আর এর বিষয়বস্তুও সার্থক, কারণ এখানকার ফাংশনগুলোই
@@ -25,7 +25,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(ROOT / "ops" / "ci"))
 
 helpers = pytest.importorskip("manifest_parity_helpers")
 
@@ -220,7 +220,7 @@ def test_guard_imports_without_third_party_packages():
     এখন `-S` (site-packages বাদ) দিয়ে চালালেও চলতে হবে — তাই প্রমাণটি এখানেই।
     """
     result = subprocess.run(
-        [sys.executable, "-S", str(ROOT / "scripts/ci/manifest_parity_guard.py"), "--check"],
+        [sys.executable, "-S", str(ROOT / "ops/ci/manifest_parity_guard.py"), "--check"],
         cwd=ROOT, text=True, capture_output=True, timeout=120,
         env={**os.environ, "PYTHONPATH": ""},
     )

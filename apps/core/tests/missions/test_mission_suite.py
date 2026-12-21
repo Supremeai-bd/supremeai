@@ -3,7 +3,7 @@
 বাংলা: README-র নিজস্ব সংজ্ঞা অনুযায়ী "the most valuable future tests" —
 বাস্তব ইউজার মিশনের অটো-স্কোরড E2E টেস্ট। প্রতিটি টেস্ট একটি পূর্ণ মিশন যাচাই
 করে (route → service → persistence), অফলাইন-সেফ ও deterministic — যাতে CI-তে
-pass^k হারনেস (scripts/ci/mission_passk.py) এই স্যুটকে k বার চালিয়ে
+pass^k হারনেস (ops/ci/mission_passk.py) এই স্যুটকে k বার চালিয়ে
 consistency মাপতে পারে। Mission suite-ই ভবিষ্যতের প্রমোশন গেট:
 pass^3 >= 0.8 ছাড়া কোনো পরিবর্তন promote করা যাবে না (Constitution #5)।
 """

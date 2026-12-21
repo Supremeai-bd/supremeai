@@ -9,7 +9,7 @@ import sys
 
 import pytest
 
-from scripts.ci import gh_transport, merge_gate, owner_approval, sync_pr_queue_labels, tracker_freshness
+from ops.ci import gh_transport, merge_gate, owner_approval, sync_pr_queue_labels, tracker_freshness
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -58,7 +58,7 @@ def test_queue_retries_only_transient_read(fake_gh, monkeypatch):
 
 def test_landing_reads_survive_two_transient_failures_with_backoff(fake_gh, monkeypatch):
     """বাংলা (#2040): landing-এর একক 5xx-এ Rank 1 আটকে থাকত — এখন GET ৩ বার (backoff), তারপরই ব্যর্থ।"""
-    from scripts.ci import tiny_brain_pr_guard as guard
+    from ops.ci import tiny_brain_pr_guard as guard
 
     sleeps = []
     monkeypatch.setattr(gh_transport.time, "sleep", sleeps.append)
@@ -72,7 +72,7 @@ def test_landing_reads_survive_two_transient_failures_with_backoff(fake_gh, monk
 
 
 def test_landing_reads_still_fail_closed_when_errors_persist(fake_gh, monkeypatch):
-    from scripts.ci import tiny_brain_pr_guard as guard
+    from ops.ci import tiny_brain_pr_guard as guard
 
     monkeypatch.setenv("FAKE_GH_MODE", "always_error")
     with pytest.raises(subprocess.CalledProcessError):
@@ -156,7 +156,7 @@ def test_merge_non_scope_failure_and_injected_gateway_do_not_retry(fake_gh, monk
 def test_standalone_cli_imports_without_pythonpath(tmp_path, script):
     env = dict(os.environ)
     env.pop("PYTHONPATH", None)
-    result = subprocess.run([sys.executable, str(ROOT / "scripts/ci" / script), "--help"],
+    result = subprocess.run([sys.executable, str(ROOT / "ops/ci" / script), "--help"],
                             env=env, cwd=tmp_path, text=True, capture_output=True, timeout=20)
     assert result.returncode == 0, result.stderr
 
@@ -222,13 +222,15 @@ def test_owner_read_retries_one_transient_then_succeeds(monkeypatch):
     assert len(calls) == 2
 
 
-def test_owner_read_gives_up_after_one_retry_and_stays_fail_closed(monkeypatch):
+def test_owner_read_gives_up_after_two_retries_and_stays_fail_closed(monkeypatch):
+    # বাংলা: owner_api সর্বোচ্চ ৩টি attempt (2s → 3s backoff) — তিনটিই 502 হলে
+    # fail-closed: status জানা গেলেও (status=unknown) কোনো policy bypass নয়।
     calls, run = _fake_owner_run([(1, "", "gh: HTTP 502"), (1, "", "gh: HTTP 502")])
     monkeypatch.setattr(gh_transport.subprocess, "run", run)
     monkeypatch.setattr(gh_transport.time, "sleep", lambda _: None)
     with pytest.raises(owner_approval.GitHubAPIError) as error:
         gh_transport.owner_api("repos/o/r/pulls/1")
-    assert len(calls) == 2 and "status=unknown" in str(error.value)
+    assert len(calls) == 3 and "status=unknown" in str(error.value)
     assert gh_transport.owner_api("repos/o/r/pulls/1", check=False) is None
 
 
@@ -261,14 +263,14 @@ def test_owner_mutation_and_graphql_never_retry_timeout(monkeypatch, args):
 @pytest.mark.parametrize("script", ["merge_gate.py", "owner_approval.py", "sync_pr_queue_labels.py", "tracker_freshness.py"])
 def test_standalone_uses_sibling_not_hostile_pythonpath(tmp_path, script):
     hostile = tmp_path / "hostile"
-    package = hostile / "scripts/ci"
+    package = hostile / "ops/ci"
     package.mkdir(parents=True)
     (package.parent / "__init__.py").touch()
     (package / "__init__.py").touch()
     (package / "gh_transport.py").write_text('raise RuntimeError("UNTRUSTED_GH_TRANSPORT_EXECUTED")\n')
     (hostile / "gh_transport.py").write_text('raise RuntimeError("UNTRUSTED_GH_TRANSPORT_EXECUTED")\n')
     env = {**os.environ, "PYTHONPATH": str(hostile)}
-    result = subprocess.run([sys.executable, str(ROOT / "scripts/ci" / script), "--help"],
+    result = subprocess.run([sys.executable, str(ROOT / "ops/ci" / script), "--help"],
                             env=env, cwd=tmp_path, text=True, capture_output=True, timeout=20)
     assert result.returncode == 0, result.stderr
     assert "UNTRUSTED_GH_TRANSPORT_EXECUTED" not in result.stderr
@@ -308,11 +310,12 @@ def test_5xx_with_empty_body_is_never_read_as_success(monkeypatch):
     assert len(calls) == 1  # mutation কখনো retry হয় না
 
 
-def test_a_5xx_on_a_read_is_retried_once_then_reported_with_status(monkeypatch):
+def test_a_5xx_on_a_read_is_retried_until_giving_up_then_reported_with_status(monkeypatch):
+    # বাংলা: ৩টি attempt পর্যন্ত retry (2s → 3s), তারপর status সহ fail-closed।
     calls = _stub(monkeypatch, [(1, HTTP_500, ""), (1, HTTP_500, "")])
     with pytest.raises(owner_approval.GitHubAPIError) as error:
         gh_transport.owner_api("repos/o/r/pulls/1")
-    assert "status=500" in str(error.value) and len(calls) == 2
+    assert "status=500" in str(error.value) and len(calls) == 3
 
 
 def test_headers_are_stripped_before_json_decode(monkeypatch):

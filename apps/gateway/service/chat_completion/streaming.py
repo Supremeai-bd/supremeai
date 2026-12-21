@@ -16,6 +16,8 @@ import time
 _SAFE_STREAM_ERROR_RES: tuple = (
     re.compile(r"^No approved free model available$"),
     re.compile(r"^Vision model unavailable: [A-Za-z0-9 ,.()/-]{1,160}$"),
+    re.compile(r"^Gemini quota exhausted or rate-limited$"),
+    re.compile(r"^Provider [A-Za-z0-9_-]+ rate-limited \(429\) on all available models$"),
     re.compile(r"^Provider model discovery failed$"),
     re.compile(r"^Unknown provider: [A-Za-z0-9_-]+$"),
     re.compile(r"^Provider [A-Za-z0-9_-]+ cascade deadline exceeded$"),

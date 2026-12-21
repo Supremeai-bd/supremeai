@@ -1,5 +1,5 @@
 """
-scripts/monitoring/
+ops/monitoring/
 ====================
 SupremeAI 2.0 Monitoring Scripts Package
 

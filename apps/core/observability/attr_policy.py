@@ -131,7 +131,7 @@ def sanitize_genai(attributes: dict[str, Any] | None) -> PolicyResult:
 
     # বাংলা: mapping layer অক্ষুণ্ণ রাখতে genai_attrs এখানেই রি-এক্সপোর্ট করা হয়।
     """
-    from core.observability.genai_attrs import map_genai_attributes, GENAI_ATTR_MAP, GENAI_ALLOWED_KEYS
+    from apps.core.observability.genai_attrs import map_genai_attributes, GENAI_ATTR_MAP, GENAI_ALLOWED_KEYS
 
     clean = map_genai_attributes(attributes)
     source = attributes or {}

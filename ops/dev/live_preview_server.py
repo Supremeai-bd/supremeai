@@ -3,18 +3,18 @@
 
 বাংলা মন্তব্য
 ==============
-``python scripts/dev/live_preview_server.py`` চালালেই পূর্ণ core app বুট হয়
+``python ops/dev/live_preview_server.py`` চালালেই পূর্ণ core app বুট হয়
 (একই রাউটার-রেজিস্ট্রি, একই মিডলওয়্যার) এবং ``/preview-lab``-এ একটি ছোট
 গ্যালারি পেজ যুক্ত হয় — সেখানে বিল্ট-ইন ডেমোগুলো (weather, tasks) সত্যিকারের
 iframe-এ চলে, প্রতিটি স্টুডিও-এডিটর-সহ।
 
 এই বাড়তি রুটটি **কেবল এই ডেভ-স্ক্রিপ্টে** অ্যাড হয় (``app.router``-এ runtime
-সংযোজন) — ``core.app``/প্রোডাকশন সারফেসে কোনো নতুন পাবলিক পেজ যোগ হয় না।
+সংযোজন) — ``apps.core.app``/প্রোডাকশন সারফেসে কোনো নতুন পাবলিক পেজ যোগ হয় না।
 ব্রাউজার-প্রিভিউ হোস্ট (``*.e2b.app``) সামলাতে ``ALLOWED_HOSTS``/``ALLOWED_ORIGINS``
 env runtime-এ সেট করা হয়, কেবল dev-এ।
 
 Usage:
-    python scripts/dev/live_preview_server.py [--port 8010] [--host 0.0.0.0]
+    python ops/dev/live_preview_server.py [--port 8010] [--host 0.0.0.0]
 """
 
 from __future__ import annotations
@@ -152,8 +152,8 @@ def main() -> int:
 
     import uvicorn
 
-    from core.app import app
-    from core.config import settings
+    from apps.core.app import app
+    from apps.core.config import settings
 
     _install_lab_route(app)
     # dev-only: lab পেজটি public-paths-এ যোগ (auth/CSRF middleware 403 না দেয়)

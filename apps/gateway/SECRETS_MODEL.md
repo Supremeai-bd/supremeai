@@ -68,7 +68,7 @@ out of chat, code, and CI artifacts. This example is not a usable approval:
   `TELEGRAM_WEBHOOK_SECRET`, with the same secret registered at Telegram. Do not
   configure either until the approved caller and data flow are confirmed.
 
-See the [manual rollout checklist](../docs/operations/manual-rollout-checklist.md)
+See the [manual rollout checklist](../../docs/operations/manual-rollout-checklist.md)
 for operational evidence and production approval.
 
 ## CI প্রয়োগ

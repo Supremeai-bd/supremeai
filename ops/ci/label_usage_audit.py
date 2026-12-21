@@ -18,9 +18,9 @@
   * **retired**   — SSOT-এ অবসর ঘোষিত (alias দিয়ে ক্যাননে যায়)
 
 Usage:
-    python3 scripts/ci/label_usage_audit.py              # মানুষের জন্য টেবিল
-    python3 scripts/ci/label_usage_audit.py --json r.json
-    python3 scripts/ci/label_usage_audit.py --unused     # কেবল অপসারণ-প্রার্থী (exit 1 যদি থাকে)
+    python3 ops/ci/label_usage_audit.py              # মানুষের জন্য টেবিল
+    python3 ops/ci/label_usage_audit.py --json r.json
+    python3 ops/ci/label_usage_audit.py --unused     # কেবল অপসারণ-প্রার্থী (exit 1 যদি থাকে)
 
 Exit codes: 0 = ok · 1 = --unused-এ প্রার্থী পাওয়া গেছে · 2 = SSOT/gh সমস্যা
 """
@@ -43,9 +43,12 @@ DEFAULT_REPO = "Supremeai-bd/supremeai"
 
 #: বাংলা: যে ফাইলগুলো স্ক্যান হবে — বাস্তব কোড। docs/ বাদ, কারণ ডকুমেন্টেশনে নাম থাকা
 #: মানে "ব্যবহৃত" নয়; আর SSOT নিজেই বাদ (নইলে প্রতিটি লেবেল আত্ম-প্রমাণ হয়ে যায়)।
-SCAN_SUFFIXES = (".py", ".sh", ".yml", ".yaml", ".ts", ".tsx", ".js")
+# `.json` — বিশেষত `infrastructure/mcp-control-plane/sidecars/issue_label_policy.json`
+# (control-plane-এর লেবেল-নীতি): `cross-repo-mirror`/`possible-duplicate`-এর একমাত্র
+# প্রকৃত রিফারেন্স সেখানেই; .json স্ক্যান না থাকলে দুটো ভুলভাবে "unused" দেখাত।
+SCAN_SUFFIXES = (".py", ".sh", ".yml", ".yaml", ".ts", ".tsx", ".js", ".json")
 SKIP_PREFIXES = ("docs/", "public-mirror/", "node_modules/", ".patches/")
-SKIP_PATHS = {"config/labels.yml", "scripts/ci/label_usage_audit.py"}
+SKIP_PATHS = {"config/labels.yml", "ops/ci/label_usage_audit.py"}
 
 # বাংলা: "লেখা" বোঝার নিদর্শন — লেবেল API-তে পাঠানো তালিকা বা add-কল।
 WRITE_HINTS = (

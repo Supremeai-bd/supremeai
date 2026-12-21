@@ -12,12 +12,12 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
 import runner_hierarchy_guard as guard  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = REPO_ROOT / "scripts" / "ci" / "runner_hierarchy_guard.py"
+SCRIPT = REPO_ROOT / "ops" / "ci" / "runner_hierarchy_guard.py"
 
 WORKFLOW = """name: x
 jobs:

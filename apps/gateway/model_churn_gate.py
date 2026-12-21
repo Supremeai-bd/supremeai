@@ -87,10 +87,10 @@ DIFF_CHURN_RATIO_MAX = 2.0      # >2x diff churn blocks
 ALLOW = "allow"
 BLOCK = "block"
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-LEDGER_PATH = Path("gateway/model_churn_baseline.json")
-REGISTRY_PATH = Path("gateway/model_registry.json")
-CANDIDATE_DIR = Path("gateway/model_churn_candidates")
+REPO_ROOT = Path(__file__).resolve().parents[2]
+LEDGER_PATH = Path("apps/gateway/model_churn_baseline.json")
+REGISTRY_PATH = Path("apps/gateway/model_registry.json")
+CANDIDATE_DIR = Path("apps/gateway/model_churn_candidates")
 #: Registry slots whose model id is a bump when it changes.
 GATED_SLOTS = ("default", "fast", "coding", "vision")
 
@@ -316,8 +316,13 @@ def run_diff_check(old_registry: dict, new_registry: dict, root: Path = REPO_ROO
 
 def _registry_at(ref: str, root: Path = REPO_ROOT) -> dict:
     """Registry JSON at a git ref; an absent file means "no incumbents" ({})."""
+    # #2567 relocation moved gateway/ -> apps/gateway/, so the registry now lives at
+    # apps/gateway/model_registry.json. The git ref path must match the on-disk path
+    # (REPO_ROOT / REGISTRY_PATH); using REGISTRY_PATH.as_posix() alone referenced the
+    # old gateway/ path and made `git show` fail with a config error on every PR.
+    ref_path = (root / REGISTRY_PATH).as_posix()
     proc = subprocess.run(  # nosec B603 B607 - fixed argv, no shell
-        ["git", "show", f"{ref}:{REGISTRY_PATH.as_posix()}"],
+        ["git", "show", f"{ref}:{ref_path}"],
         cwd=root,
         capture_output=True,
         text=True,

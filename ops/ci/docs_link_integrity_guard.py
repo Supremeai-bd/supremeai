@@ -45,7 +45,7 @@ Modes:
     --json         machine-readable auditor report on stdout
     --self-test    hermetic offline fixture suite (guard-the-guard)
 
-Run: python3 scripts/ci/docs_link_integrity_guard.py --check
+Run: python3 ops/ci/docs_link_integrity_guard.py --check
 """
 
 from __future__ import annotations
@@ -72,7 +72,7 @@ if hasattr(sys.stderr, "reconfigure"):
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GUARD_TAG = "[docs-link-integrity-guard]"
-BASELINE_PATH = Path("scripts/ci/docs_link_integrity_baseline.json")
+BASELINE_PATH = Path("ops/ci/docs_link_integrity_baseline.json")
 
 # Anchor/pure-external walk exclusions (same class as the #1938 scout probe:
 # no .git, no dependency trees, no build output).
@@ -418,7 +418,7 @@ def build_baseline(root: Path) -> dict:
         "schema": "docs-link-integrity-baseline/1",
         "generatedAt": datetime.now(timezone.utc).date().isoformat(),
         "headAtGeneration": _git_head_provenance(root),
-        "probe": "scripts/ci/docs_link_integrity_guard.py",
+        "probe": "ops/ci/docs_link_integrity_guard.py",
         "note": "shrink-only floor: ratchetedFloor is an entry list; each entry pins (file, target, reason) -> allowed occurrence count; "
                 "report_only = vendored .agents/skills (#1725 lane); excluded = AGENT_RULES.md ghosts (#1642->#1708). "
                 "The floor may never grow.",

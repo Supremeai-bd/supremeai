@@ -15,10 +15,28 @@ const TIER_RANK: Record<PlanTier, number> = {
   Enterprise: 2,
 };
 
-const BUILD_OR_CODE_ASCII =
-  /\b(build|create|make|design|generate|refactor|debug|fix|component|dashboard|landing\s*page|ecommerce|e-commerce|website|web\s*app|project|portfolio|todo|saas|game|backend|server|calculator|cms|crm|php|laravel|flask|django|express|node|react|tsx|jsx|html|css|tailwind|typescript|javascript|python|sql|api|endpoint|schema|database|chart|diagram|mermaid|app|ui|ux)\b/i;
+// #2580 A: আগে একটা bare verb (create/make/...) বা bare noun থাকলেই match হতো —
+// ফলে "akta golpo create koro" / "একটা গল্প তৈরি করো"-তে Code dock খুলে যেত। এখন
+// (build-verb × code-artifact noun) pairing অথবা unambiguous standalone dev-term
+// লাগবে; কনটেন্ট ক্রিয়েশন আর কখনো code-task ধরা হবে না।
+const BUILD_ACTION_VERBS =
+  /\b(build|create|make|design|generate|develop|write|implement|code|banao|banabo|banai)\b|তৈরি\s*করো|বানাও|বানাবো|ডিজাইন/i;
 
-const BUILD_OR_CODE_BN = /(প্রজেক্ট|অ্যাপ|ওয়েবসাইট|ড্যাশবোর্ড|কোড|বানাও|তৈরি\s*করো|ডিজাইন|পোর্টফোলিও)/;
+const CODE_ARTIFACT_NOUNS_ASCII =
+  /\b(app|website|web\s*app|landing\s*page|page|project|portfolio|todo|saas|game|backend|server|calculator|cms|crm|component|dashboard|ecommerce|e-commerce|bot|script|code|api|endpoint|schema|database|chart|diagram|mermaid|php|laravel|flask|django|express|node|react|tsx|jsx|html|css|tailwind|typescript|javascript|python|sql|ui|ux|function|module|webhook|cli|repo|repository)\b/i;
+
+const CODE_ARTIFACT_NOUNS_BN =
+  /(প্রজেক্ট|অ্যাপ|ওয়েবসাইট|ড্যাশবোর্ড|কোড|পোর্টফোলিও|কম্পোনেন্ট|স্ক্রিপ্ট|ওয়েব\s*পেজ|ডাটাবেজ|ফাংশন|মডিউল)/;
+
+const DEV_STANDALONE_TERMS =
+  /\b(refactor|debug|lint|compile|regex|npm|yarn|dockerfile|kubernetes|pull\s*request|stack\s*trace|unit\s*test|integration\s*test|tailwind|typescript|javascript|react|tsx|jsx|next\.?js|vite|webpack)\b/i;
+
+function matchesBuildOrCodePrompt(text: string): boolean {
+  const hasVerb = BUILD_ACTION_VERBS.test(text);
+  const hasNoun =
+    CODE_ARTIFACT_NOUNS_ASCII.test(text) || CODE_ARTIFACT_NOUNS_BN.test(text);
+  return DEV_STANDALONE_TERMS.test(text) || (hasVerb && hasNoun);
+}
 
 const PROJECT_BUILD_ASCII =
   /\b(project|multi-file|full-stack|ecommerce|e-commerce|dashboard|web\s*app|website|saas|portfolio|php|laravel|flask|django|express|todo|calculator|cms|crm|backend\s*app|game|app)\b/i;
@@ -135,7 +153,7 @@ export function resolveAutoModel(params: {
 
   const trimmed = promptText.trim();
   const isDeepReasoning = DEEP_REASONING_ASCII.test(trimmed) || DEEP_REASONING_BN.test(trimmed);
-  const isBuildOrCode = BUILD_OR_CODE_ASCII.test(trimmed) || BUILD_OR_CODE_BN.test(trimmed);
+  const isBuildOrCode = matchesBuildOrCodePrompt(trimmed);
   const isLiveWeb = LIVE_WEB_ASCII.test(trimmed) || LIVE_WEB_BN.test(trimmed);
 
   if (isDeepReasoning) {
@@ -178,7 +196,7 @@ export function shouldAutoTriggerDeepResearch(
   if (attachment) return false;
   const trimmed = promptText.trim();
   if (!trimmed) return false;
-  if (BUILD_OR_CODE_ASCII.test(trimmed) && !DEEP_RESEARCH_ASCII.test(trimmed)) {
+  if (matchesBuildOrCodePrompt(trimmed) && !DEEP_RESEARCH_ASCII.test(trimmed)) {
     return false;
   }
   return DEEP_RESEARCH_ASCII.test(trimmed) || DEEP_RESEARCH_BN.test(trimmed);
@@ -318,7 +336,7 @@ export function parseSmartIntent(params: {
   const enableDeepResearch = shouldAutoTriggerDeepResearch(trimmed, attachment);
 
   // 3. Build / Live Artifact / Autonomous Project Builder
-  const isBuildOrCode = BUILD_OR_CODE_ASCII.test(trimmed) || BUILD_OR_CODE_BN.test(trimmed);
+  const isBuildOrCode = matchesBuildOrCodePrompt(trimmed);
   const projectRuntimeHint = detectProjectRuntimeHint(trimmed);
   const isProjectPhrase = PROJECT_BUILD_ASCII.test(trimmed) || PROJECT_BUILD_BN.test(trimmed);
 

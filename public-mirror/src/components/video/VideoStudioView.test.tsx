@@ -96,3 +96,18 @@ describe('VideoStudioView', () => {
     });
   });
 });
+
+describe('video studio prefill from + menu (#2580 D)', () => {
+  afterEach(() => {
+    cleanup();
+    window.sessionStorage.clear();
+  });
+
+  it('reads the one-shot prefill on mount and clears it', async () => {
+    window.sessionStorage.setItem('supremeai:video-studio-prefill', 'a red dragon flying');
+    render(<VideoStudioView />);
+    const promptBox = await screen.findByLabelText('Video generation text prompt');
+    expect(promptBox).toHaveValue('a red dragon flying');
+    expect(window.sessionStorage.getItem('supremeai:video-studio-prefill')).toBeNull();
+  });
+});

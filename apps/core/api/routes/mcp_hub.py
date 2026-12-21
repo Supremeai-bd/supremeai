@@ -22,7 +22,7 @@ QUOTA-SAFETY / NO-ACCOUNT-MULTIPLICATION (hard constraint, Task 7-d):
         - ``max_token_days``   → client token expiry is stamped from it
         - ``max_tools_per_min``→ consumed by the Node control-plane data path
     This router is CONTROL-PLANE ONLY: it never proxies MCP traffic (that is
-    the infrastructure/mcp-control-plane Node service, Phase B).
+    the infra/mcp-control-plane Node service, Phase B).
 
 Scope contract (keep-simple, Task 7-d):
     A scope is ``"<category>:<action>"`` (e.g. ``"github:read"``,
@@ -75,7 +75,7 @@ BASELINE_SCOPES = frozenset(DEFAULT_CLIENT_SCOPES)
 SCOPE_RE = re.compile(r"^[a-z0-9_]+:[a-z0-9_-]+$")
 
 # ── ৪-স্তর role ladder (owner-approved 2026-12-07) — SSOT ────────────────────
-# Tower (`infrastructure/mcp-control-plane/src/policy/roles.ts`) ও DB CHECK-এর
+# Tower (`infra/mcp-control-plane/src/policy/roles.ts`) ও DB CHECK-এর
 # সাথে হুবহু এক। আগে এই ফাইলে `Literal["viewer","agent","admin"]` ছিল, তাই
 # admin-এর উপরে `supremeadmin` mint-ই করা যেত না (DB schema ডাকে ৪টা)।
 ROLE_LADDER: tuple[str, ...] = ("viewer", "agent", "admin", "supremeadmin")

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Silent-exception ratchet: repo-wide AST count that can only go down (Issue #1051, step 3).
 
-বাংলা মন্তব্য: `scripts/ops/detect_silent_errors.py` (nightly) শুধু নতুন **high**
+বাংলা মন্তব্য: `ops/ops/detect_silent_errors.py` (nightly) শুধু নতুন **high**
 ফাইন্ডিং-এ ফেল করে। `bare-except` ও `except-pass` সেখানে *medium*, তাই এগুলো
 নীরবে বাড়তে পারত। এই guard সেই ফাঁক বন্ধ করে, এবং PR fast-lane-এ চলে।
 
@@ -24,9 +24,9 @@ Ratchet contract (fail-closed):
     tightened with ``--update-baseline`` in the same PR.
 
 Usage:
-  python scripts/ci/silent_exception_ratchet.py --check
-  python scripts/ci/silent_exception_ratchet.py --self-test
-  python scripts/ci/silent_exception_ratchet.py --update-baseline   # reviewed PR only
+  python ops/ci/silent_exception_ratchet.py --check
+  python ops/ci/silent_exception_ratchet.py --self-test
+  python ops/ci/silent_exception_ratchet.py --update-baseline   # reviewed PR only
 Stdlib-only, offline.
 """
 
@@ -149,7 +149,7 @@ def write_baseline(path: Path, live: dict[str, int]) -> None:
     payload = {
         "_doc": (
             "Silent-exception ratchet ceiling (Issue #1051). Counts may only go down. "
-            "Regenerate with `python scripts/ci/silent_exception_ratchet.py --update-baseline` "
+            "Regenerate with `python ops/ci/silent_exception_ratchet.py --update-baseline` "
             "in a reviewed PR."
         ),
         "total": sum(live.values()),

@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "ci" / "render_service_keys.py"
+SCRIPT = ROOT / "ops" / "ci" / "render_service_keys.py"
 
 
 def _load():

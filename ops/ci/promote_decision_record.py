@@ -1,7 +1,7 @@
 """Stage validated AI decision records into Candidate DB and promote only after verification.
 
 Stage 1 (stage_candidate): extracts `<!-- ai-decision-record v1 -->` JSON from commit/PR text,
-validates via `scripts/ci/decision_records.py`, and writes to `ai_decision_candidates` with
+validates via `ops/ci/decision_records.py`, and writes to `ai_decision_candidates` with
 `status = 'pending_verification'` (never directly to `ai_verified_memories`).
 
 Stage 2 (promote_candidate): promotes a candidate to `ai_verified_memories` only when
@@ -22,9 +22,9 @@ if str(ROOT) not in sys.path:
 
 import _repo_bootstrap  # noqa: F401 — স্ট্যান্ডঅ্যালোন-রান bootstrap (single-path helper, live: ops-maintenance auto-PR জব 2026-12-01)
 
-from scripts.ci.ai_memory_write_guard import assert_ai_memory_write_allowed
-from scripts.ci.decision_records import collect_document
-from scripts.ci.ingest_pr_knowledge import post_to_supabase
+from ops.ci.ai_memory_write_guard import assert_ai_memory_write_allowed
+from ops.ci.decision_records import collect_document
+from ops.ci.ingest_pr_knowledge import post_to_supabase
 
 
 def stage_candidate(

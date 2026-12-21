@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from scripts.ci import federation_satellite_sync as sync_mod
+from ops.ci import federation_satellite_sync as sync_mod
 
 
 class TestFederationSatelliteSync(unittest.TestCase):
@@ -61,8 +61,8 @@ class TestFederationSatelliteSync(unittest.TestCase):
             (satellite / "studio" / "src" / "utils" / "api.ts").write_text("x")
             (satellite / "src" / "utils").mkdir(parents=True)
             (satellite / "src" / "utils" / "api.ts").write_text("root")
-            (satellite / "infrastructure" / "proxy").mkdir(parents=True)
-            (satellite / "infrastructure" / "proxy" / "wrangler.toml").write_text("k")
+            (satellite / "infra" / "proxy").mkdir(parents=True)
+            (satellite / "infra" / "proxy" / "wrangler.toml").write_text("k")
             mirror.mkdir()
             removed = sync_mod.prune_domain_self_shadows(satellite, "studio", mirror)
             norm_removed = [p.replace("\\", "/") for p in removed]
@@ -71,7 +71,7 @@ class TestFederationSatelliteSync(unittest.TestCase):
             self.assertFalse((satellite / "studio").exists())
             # canonical root files and legitimate satellite-only dirs survive
             self.assertTrue((satellite / "src" / "utils" / "api.ts").exists())
-            self.assertTrue((satellite / "infrastructure" / "proxy" / "wrangler.toml").exists())
+            self.assertTrue((satellite / "infra" / "proxy" / "wrangler.toml").exists())
 
     def test_self_shadow_noop_when_absent(self):
         import tempfile

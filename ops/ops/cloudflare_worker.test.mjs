@@ -26,7 +26,7 @@ describe('Cloudflare Worker Circuit Breaker E2E Test', () => {
 
         const address = server.address();
         const baseUrl = typeof address === 'object' && address ? `http://127.0.0.1:${address.port}` : 'http://127.0.0.1:3000';
-        const workerScriptPath = path.resolve(process.cwd(), 'infrastructure/cloudflare_worker.js');
+        const workerScriptPath = path.resolve(process.cwd(), 'infra/cloudflare_worker.js');
 
         mf = new Miniflare({
             scriptPath: workerScriptPath,

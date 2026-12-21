@@ -7,10 +7,10 @@
 নিজে থেকেই বদলায় — ম্যানুয়াল আপডেট দরকার নেই।
 
 ব্যবহার:
-    python scripts/quality/script_health_auditor.py            # টার্মিনাল রিপোর্ট
-    python scripts/quality/script_health_auditor.py --json     | মেশিন-পাঠ্য
-    python scripts/quality/script_health_auditor.py --check    | baseline-এর বিপরীতে র‍্যাচেট
-    python scripts/quality/script_health_auditor.py --rebase   | baseline নতুন করে পিন
+    python ops/quality/script_health_auditor.py            # টার্মিনাল রিপোর্ট
+    python ops/quality/script_health_auditor.py --json     | মেশিন-পাঠ্য
+    python ops/quality/script_health_auditor.py --check    | baseline-এর বিপরীতে র‍্যাচেট
+    python ops/quality/script_health_auditor.py --rebase   | baseline নতুন করে পিন
 """
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ def score_file(text: str) -> dict:
 
 
 def audit() -> list[dict]:
-    """পুরো scripts/ পুল স্ক্যান — git-ট্র্যাকড .py, র‍্যাঙ্কড ফল।"""
+    """পুরো ops/ পুল স্ক্যান — git-ট্র্যাকড .py, র‍্যাঙ্কড ফল।"""
     rows: list[dict] = []
     for py in sorted(SCRIPTS.rglob("*.py")):
         if "__pycache__" in py.parts:

@@ -2,7 +2,7 @@
 """Evaluate whether the 24h+ opportunistic audit is due.
 
 Timing is handled here (24h/48h). Runner selection is delegated to the workflow
-SSOT preflight (scripts/ci/resolve_execution_tier.py) when --timing-only is used.
+SSOT preflight (ops/ci/resolve_execution_tier.py) when --timing-only is used.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""scripts/testing/test_runners.py — `SuperAIVerifier.run_command` runs without a shell.
+"""ops/testing/test_runners.py — `SuperAIVerifier.run_command` runs without a shell.
 
 The method used ``shell=True`` (forbidden by the ``supremeai-no-shell-true``
 Semgrep invariant); it now splits strings with ``shlex`` and resolves the
@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = REPO_ROOT / "scripts" / "testing" / "test_runners.py"
+SCRIPT = REPO_ROOT / "ops" / "testing" / "test_runners.py"
 
 pytest.importorskip("loguru")
 

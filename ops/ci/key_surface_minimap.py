@@ -37,9 +37,9 @@ UNIFIED_CONSUMERS = (
     ("gateway webhook ingest", "infrastructure/edge-gateway/src/lib/webhookIngest.ts"),
     ("gateway alert ingest", "infrastructure/edge-gateway/src/lib/adminAlerts.ts"),
     ("gateway core-bridge", "infrastructure/edge-gateway/src/lib/coreAdminBridge.ts"),
-    ("core chat injector", "core/context_engine/webhook_events.py"),
-    ("CI unified LLM route", "core/utils/api_key_resolver.py"),
-    ("key migration tool", "scripts/ci/migrate_numbered_keys.py"),
+    ("core chat injector", "apps/core/context_engine/webhook_events.py"),
+    ("CI unified LLM route", "apps/core/utils/api_key_resolver.py"),
+    ("key migration tool", "ops/ci/migrate_numbered_keys.py"),
 )
 
 _UNIFIED_RE = re.compile(r"SUPREMEAI_API_KEY")
@@ -69,7 +69,7 @@ def build_minimap(root: Path, baseline_path: Path = _BASELINE) -> dict:
 
     ci_unified = sorted(
         p for p in unified_files
-        if p.startswith("scripts/ci/")
+        if p.startswith("ops/ci/")
         # বাংলা: সত্যিকারের গ্রহীতা = resolver থেকে unified route ইমপোর্টকারী লেন;
         # এই জেনারেটর নিজে বাদ (ফিল্টার-কোডের literal self-match)।
         and p != Path(__file__).relative_to(root).as_posix()

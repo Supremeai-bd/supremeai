@@ -2,7 +2,7 @@
 """tests/test_radar_pointer_pin_guard.py — parity companion for the pointer⇄pin co-obligation guard.
 
 The test-parity guard (tests/test_test_parity_guard.py) fails closed when any
-scripts/ci/*.py guard lacks its tests/test_<name>.py companion — and PR
+ops/ci/*.py guard lacks its tests/test_<name>.py companion — and PR
 #3720 (radar_pointer_pin_guard.py, the mechanical co-obligation half of
 #3718) landed WITHOUT this file, standing red on main. This suite discharges
 that co-obligation for the co-obligation guard itself and pins its behavior:
@@ -28,7 +28,7 @@ that co-obligation for the co-obligation guard itself and pins its behavior:
     too would double-enforce and flap on every legitimate advance, so this
     suite asserts the guard's TRUTH, not the tree's policy state;
   - wiring SSOT: the guard's --self-test is present in the LIVE
-    scripts/ci/run_all_guards.py roster (mirrors the sibling freshness
+    ops/ci/run_all_guards.py roster (mirrors the sibling freshness
     suite's wiring check).
 
 Design (zero-dependency doctrine, dual mode — pytest + stdlib runners):
@@ -45,7 +45,7 @@ import unittest
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(_ROOT / "ops" / "ci"))
 
 import radar_pointer_pin_guard as rppg
 
@@ -179,7 +179,7 @@ class TestLiveTreeTruthfulness(unittest.TestCase):
             self.assertIn(str(pointer), v["evidence"])
 
     def test_guard_wired_in_live_roster(self):
-        roster = (_ROOT / "scripts" / "ci" / "run_all_guards.py").read_text(encoding="utf-8")
+        roster = (_ROOT / "ops" / "ci" / "run_all_guards.py").read_text(encoding="utf-8")
         self.assertIn("radar_pointer_pin_guard.py", roster,
                       "guard dropped from the live run_all_guards roster — re-wire it")
 

@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 try:
-    from scripts.ci.manifest_parity_helpers import (
+    from ops.ci.manifest_parity_helpers import (
         DIST_TO_IMPORT,
         FIRST_PARTY_PACKAGES,
         _dist_name,
@@ -65,9 +65,9 @@ __all__ = [
 ]
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-REQUIREMENTS_LOCK = Path("core/requirements.lock")
-REQUIREMENTS_TXT = Path("core/requirements.txt")
-PYPROJECT = Path("core/pyproject.toml")
+REQUIREMENTS_LOCK = Path("apps/core/requirements.lock")
+REQUIREMENTS_TXT = Path("apps/core/requirements.txt")
+PYPROJECT = Path("apps/core/pyproject.toml")
 BASELINE = Path("config/ci/undeclared-deps-baseline.json")
 
 
@@ -193,7 +193,7 @@ def write_baseline(root: Path, path: Path) -> int:
     payload = {
         "_meta": {
             "purpose": "উদ্দেশ্যপ্রণোদিত ঋণ — এই এন্ট্রিগুলো কোডে আমদানি হয় বা poetry-তে ঘোষিত।",
-            "regenerate": "python scripts/ci/manifest_parity_guard.py --write-baseline",
+            "regenerate": "python ops/ci/manifest_parity_guard.py --write-baseline",
         },
         "undeclared_imports": sorted(undeclared),
         "missing_from_lock": sorted(missing_from_lock),
@@ -230,19 +230,19 @@ def self_test() -> int:
 
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        (root / "core" / "pkg").mkdir(parents=True)
-        (root / "core" / "requirements.lock").write_text("fastapi==0.100.0\n", encoding="utf-8")
-        (root / "core" / "requirements.txt").write_text("fastapi>=0.100\n", encoding="utf-8")
-        (root / "core" / "pyproject.toml").write_text(
+        (root / "apps" / "core" / "pkg").mkdir(parents=True)
+        (root / "apps" / "core" / "requirements.lock").write_text("fastapi==0.100.0\n", encoding="utf-8")
+        (root / "apps" / "core" / "requirements.txt").write_text("fastapi>=0.100\n", encoding="utf-8")
+        (root / "apps" / "core" / "pyproject.toml").write_text(
             '[tool.poetry.dependencies]\npython = "^3.11"\nfastapi = "^0.100"\nmissing = "^1.0"\n',
             encoding="utf-8",
         )
-        (root / "core" / "pkg" / "mod.py").write_text(
+        (root / "apps" / "core" / "pkg" / "mod.py").write_text(
             "import json\nimport fastapi\nimport mysterypkg\n"
             "def lazy():\n    import anothermystery\n",
             encoding="utf-8",
         )
-        (root / "core" / "pkg" / "conftest.py").write_text("import pytest\n", encoding="utf-8")
+        (root / "apps" / "core" / "pkg" / "conftest.py").write_text("import pytest\n", encoding="utf-8")
         v = evaluate(root, baseline_path=root / "no-baseline.json")
         check("detects poetry dep missing from lock", v.missing_from_lock == ["missing"])
         check("declared import is not flagged", "fastapi" not in v.undeclared_imports)

@@ -42,9 +42,9 @@
 #   merge-first > new-fix > pr-rebuild > enforced > watching
 #
 # Usage:
-#   python scripts/ci/pipeline_failure_register.py --scan           # পূর্ণ রি-স্ক্যান
-#   python scripts/ci/pipeline_failure_register.py --event          # workflow_run-handler পথ
-#   python scripts/ci/pipeline_failure_register.py --dry-run        # নেটওয়ার্ক-লেখা শূন্য
+#   python ops/ci/pipeline_failure_register.py --scan           # পূর্ণ রি-স্ক্যান
+#   python ops/ci/pipeline_failure_register.py --event          # workflow_run-handler পথ
+#   python ops/ci/pipeline_failure_register.py --dry-run        # নেটওয়ার্ক-লেখা শূন্য
 """
 
 from __future__ import annotations
@@ -582,7 +582,7 @@ def create_pr_hold_issue(
         f"## Verification\n\n"
         f"1. প্রতিটি hold-কারণ সারিয়ে চেকবক্স টিক + প্রমাণ\n"
         f"2. PR-গেট সবুজ (Unified + Constitutional + Test)\n"
-        f"3. `python scripts/ci/ai_pr_evaluator.py --pr {pr_number}` → AUTO_MERGE রায়\n\n"
+        f"3. `python ops/ci/ai_pr_evaluator.py --pr {pr_number}` → AUTO_MERGE রায়\n\n"
         f"**Priority:** P2-medium\n"
     )
     issue = api(

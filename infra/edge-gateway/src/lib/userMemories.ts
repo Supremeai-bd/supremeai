@@ -104,6 +104,38 @@ export function normalizeMemory(text: string): string {
     .trim();
 }
 
+/**
+ * বাংলা মন্তব্য: gateway সেশনের id (`usr-admin-primary`, `usr-<12hex>`) Supabase
+ * UUID নয়, কিন্তু `public.memories.owner_id` uuid কলাম (auth.users-কো FK নেই)।
+ * #2373 ফিক্স: Python-এর `core/memory/ssot_adapter.resolve_owner_id` ও মেমরি
+ * sidecar `_tenant_owner_id`-এর **একই** চুক্তি এখানে — আসল auth UUID থাকলে সেটাই,
+ * নাহলে `uuid5(NAMESPACE_DNS, "supremeai.memory.owner:<id>")` (write-path map,
+ * `docs/architecture/MEMORY_OWNERSHIP_1093.md` §৩)। ফলে এক অ্যাকাউন্টের জন্য
+ * sidecar / ssot-adapter / edge — তিন রানটাইম একই owner পায়, আর সেশন কাটা নয়।
+ */
+const OWNER_NAMESPACE_DNS = '6ba7b810-9dad-11d1-80b4-00c04fd430c8'; // uuid.NAMESPACE_DNS
+
+function uuid5(name: string): Promise<string> {
+  const nsHex = OWNER_NAMESPACE_DNS.replace(/-/g, '');
+  const ns = new Uint8Array(nsHex.match(/.{2}/g)!.map((b) => parseInt(b, 16)));
+  const nameBytes = new TextEncoder().encode(name);
+  const data = new Uint8Array(ns.length + nameBytes.length);
+  data.set(ns, 0);
+  data.set(nameBytes, ns.length);
+  return crypto.subtle.digest('SHA-1', data).then((digest) => {
+    const bytes = new Uint8Array(digest).slice(0, 16);
+    bytes[6] = (bytes[6] & 0x0f) | 0x50; // version 5
+    bytes[8] = (bytes[8] & 0x3f) | 0x80; // RFC 4122 variant
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  });
+}
+
+/** Session identity → `memories.owner_id` (real UUID passes through; `usr-*` derives). */
+export function memoryOwnerId(userId: string): Promise<string> {
+  return UUID_RE.test(userId) ? Promise.resolve(userId) : uuid5(`supremeai.memory.owner:${userId}`);
+}
+
 export function mapMemory(row: unknown): UserMemoryDto {
   const r = asRecord(row);
   return {
@@ -151,12 +183,14 @@ export async function handleUserMemoriesRequest(
   if (session.unavailable)
     return fail(503, 'Session check is temporarily unavailable. Please retry.');
   if (!session.valid || session.isGuest) return fail(401, 'Sign in to sync your AI memory.');
-  const userId = String(session.user_id || '');
-  // বাংলা মন্তব্য: বৈধ সেশন কিন্তু Supabase UUID নেই — 401 নয় (তাহলে সেশন কেটে যেত), 403।
-  if (!UUID_RE.test(userId)) return fail(403, 'AI memory sync needs a Supabase account.');
+  const userId = String(session.user_id || '').trim();
+  // বাংলা মন্তব্য: বৈধ সেশন কিন্তু কোনো identity-ই নেই — 401 নয় (তাহলে সেশন কেটে
+  // যেত), 403। `usr-*` সেশন এখন 403 পায় না: owner উপরের চুক্তিতে derive হয় (#2373)।
+  if (!userId) return fail(403, 'Your session has no user identity.');
   if (!resolveSupabaseAdmin(env)) return fail(503, 'Memory store not linked.');
+  const ownerId = await memoryOwnerId(userId);
 
-  const mine = `owner_id=eq.${userId}`;
+  const mine = `owner_id=eq.${ownerId}`;
   const listMine = async () =>
     db(
       env,
@@ -209,7 +243,7 @@ export async function handleUserMemoriesRequest(
         seen.add(key);
         const kind = KINDS.has(item.kind as MemoryKind) ? item.kind : 'fact';
         rows.push({
-          owner_id: userId,
+          owner_id: ownerId,
           content,
           kind,
           source_type: source,

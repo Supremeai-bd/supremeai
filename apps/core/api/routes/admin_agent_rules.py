@@ -20,7 +20,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from scripts.ci.supabase_rest import rest_json
+from ops.ci.supabase_rest import rest_json
 
 from api.dependencies import get_current_admin
 from core.utils.environment import supabase_service_key, supabase_url
@@ -92,7 +92,7 @@ async def rules_summary_endpoint(_admin: Any = Depends(get_current_admin)) -> di
     return {
         "ssot": ".github/constitution/rules.yml",
         "rules_version": _rules_version(),
-        "generated": "AGENTS.md (via scripts/ci/generate_agents_md.py; CI drift gate enforces sync)",
+        "generated": "AGENTS.md (via ops/ci/generate_agents_md.py; CI drift gate enforces sync)",
         "public_sync": "unified-pipeline → sync_to_public_repo.py auto-PRs AGENTS.md to supremeai-public",
         "owner_action_queue_issue": OWNER_QUEUE_ISSUE,
         "proposals": counts,

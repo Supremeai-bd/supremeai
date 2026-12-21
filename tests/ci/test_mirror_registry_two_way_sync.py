@@ -1,14 +1,14 @@
 """Regression tests for the mirror-registry two-way-sync guard (Issue #2371).
 
 #2371 acceptance calls for "no two-way sync" between the public architecture and
-the repo split. The mirror registry (``scripts/ci/mirror_registry.json``) declares
+the repo split. The mirror registry (``ops/ci/mirror_registry.json``) declares
 each cross-repo mirror with a single ``source_ssot`` (source of truth) and a
 ``consumer`` (the copy). A *bidirectional* 2-cycle — entry X mirrors A→B and entry
 Y mirrors B→A for the same content — is split-brain: both repos claim to be the
 source of truth. ``two_way_sync_violations`` detects exactly that, and
 ``lint_registry`` fails closed on it.
 
-Loads ``scripts/ci/mirror_registry_guard.py`` via importlib only (it never imports
+Loads ``ops/ci/mirror_registry_guard.py`` via importlib only (it never imports
 ``core.agents``), so the suite stays hermetic and sandbox-runnable.
 """
 
@@ -21,8 +21,8 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-GUARD = ROOT / "scripts" / "ci" / "mirror_registry_guard.py"
-REAL_REGISTRY = ROOT / "scripts" / "ci" / "mirror_registry.json"
+GUARD = ROOT / "ops" / "ci" / "mirror_registry_guard.py"
+REAL_REGISTRY = ROOT / "ops" / "ci" / "mirror_registry.json"
 
 
 def _load():

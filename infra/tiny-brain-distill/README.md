@@ -9,18 +9,18 @@ F2 experience writer (#2530 → #2527 → #2514 F2) যে schema-তে turn ou
 ```bash
 # 1) Seed traces from the repo's own golden suite (golden gate embedded:
 #    any failing case → no seed written, exit 1).
-python infrastructure/tiny-brain-distill/make_seed_traces.py
+python infra/tiny-brain-distill/make_seed_traces.py
 
 # 2) Validate → grouped split → SFT samples + manifests (stdlib only).
-python infrastructure/tiny-brain-distill/build_trace_dataset.py
+python infra/tiny-brain-distill/build_trace_dataset.py
 #    -> traces=60 train=48 val=5 test=7, review_status=pending_owner_review
 
 # 3) Tests
-python -m pytest infrastructure/tiny-brain-distill/tests/ -q
+python -m pytest infra/tiny-brain-distill/tests/ -q
 
 # 4) Training entry (dry-run is stdlib-only; --run is review-gated)
-python infrastructure/tiny-brain-distill/train_lora.py            # plan + gate status
-python infrastructure/tiny-brain-distill/train_lora.py --run      # refuses until review_status=approved
+python infra/tiny-brain-distill/train_lora.py            # plan + gate status
+python infra/tiny-brain-distill/train_lora.py --run      # refuses until review_status=approved
 ```
 
 ## LoRA/SFT run (Colab/Kaggle free GPU — after owner review)

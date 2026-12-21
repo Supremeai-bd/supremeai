@@ -9,7 +9,7 @@ SupremeAI 2.0 প্রজেক্টের জন্য একটি স্ব
 এবং অন্যান্য সমস্যা খুঁজে বের করে।
 
 ব্যবহার:
-python scripts/security/check_dependencies.py
+python ops/security/check_dependencies.py
 """
 
 import shutil

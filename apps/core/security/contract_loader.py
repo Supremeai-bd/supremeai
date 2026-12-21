@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 
 _CONTRACTS_ROOT = (
-    Path(__file__).resolve().parents[2] / "public-mirror" / "packages" / "contracts"
+    Path(__file__).resolve().parents[3] / "public-mirror" / "packages" / "contracts"
 )
 _VENDORED_ROOT = Path(__file__).resolve().parent / "contract_data"
 _VENDORED_FILES = frozenset({"network-policy.json", "pii-policy.json"})

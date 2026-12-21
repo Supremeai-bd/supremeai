@@ -170,7 +170,7 @@ def test_singleton_engine():
 def test_schema_snapshot_matches_canonical_schema():
     """Embedded Python snapshot অবশ্যই canonical config/mcp_policy_schema.json-এর হুবহু প্রতিচ্ছবি।
 
-    বাংলা মন্তব্য: এটি scripts/ci/check_mcp_policy_parity.py-র ধাপ-১ (generator
+    বাংলা মন্তব্য: এটি ops/ci/check_mcp_policy_parity.py-র ধাপ-১ (generator
     --check) এর ইন-টেস্ট সংস্করণ — টেস্ট চালানোর সময়েও snapshot drift ধরা পড়বে।
     """
     import json

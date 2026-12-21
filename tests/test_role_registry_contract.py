@@ -12,7 +12,7 @@ import sys
 import unittest
 from pathlib import Path
 
-AGENTS = Path(__file__).resolve().parent.parent / "scripts" / "agents"
+AGENTS = Path(__file__).resolve().parent.parent / "ops" / "agents"
 sys.path.insert(0, str(AGENTS))
 
 import role_registry as reg  # noqa: E402

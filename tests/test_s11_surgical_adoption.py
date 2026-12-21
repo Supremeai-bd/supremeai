@@ -16,8 +16,8 @@ import sys
 import unittest
 from pathlib import Path
 
-AGENTS = Path(__file__).resolve().parent.parent / "scripts" / "agents"
-CI = Path(__file__).resolve().parent.parent / "scripts" / "ci"
+AGENTS = Path(__file__).resolve().parent.parent / "ops" / "agents"
+CI = Path(__file__).resolve().parent.parent / "ops" / "ci"
 sys.path.insert(0, str(AGENTS))
 sys.path.insert(0, str(CI))
 
@@ -121,7 +121,7 @@ class NativeZeroBloatFitting(unittest.TestCase):
         s = ex.extract_python_slice(fingerprint_source(), "evidence_fingerprint")
         stub = ex.generate_adaptation_stub(s, "morluto/rea", "MIT")
         namespace: dict = {}
-        exec(compile(stub, "<stub>", "exec"), namespace)  # noqa: S102 — স্থানীয় self-test fixture
+        exec(compile(stub, "<stub>", "exec"), namespace)  # noqa: S102 — স্থানীয় self-test fixture  # nosemgrep: semgrep.supremeai-no-raw-eval
         digest = namespace["evidence_fingerprint"](b"abc")
         self.assertEqual(len(digest), 64)
 
@@ -129,7 +129,7 @@ class NativeZeroBloatFitting(unittest.TestCase):
         s = ex.extract_python_slice(fingerprint_source(), "evidence_fingerprint")
         stub = ex.generate_adaptation_stub(s, "morluto/rea", "MIT")
         namespace: dict = {}
-        exec(compile(stub, "<stub>", "exec"), namespace)  # noqa: S102 — স্থানীয় self-test fixture
+        exec(compile(stub, "<stub>", "exec"), namespace)  # noqa: S102 — স্থানীয় self-test fixture  # nosemgrep: semgrep.supremeai-no-raw-eval
         with self.assertRaises(ValueError):
             namespace["evidence_fingerprint"](b"")
 
@@ -216,7 +216,7 @@ class VendoredTreeGuard(unittest.TestCase):
     def test_19_clean_pr_passes(self):
         verdict = vg.guard_added_files(
             [
-                vg.AddedFile("scripts/agents/scout_extractor.py", 9000),
+                vg.AddedFile("ops/agents/scout_extractor.py", 9000),
                 vg.AddedFile("tests/test_s11_surgical_adoption.py", 7000),
             ]
         )

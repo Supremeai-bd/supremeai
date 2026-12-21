@@ -19,10 +19,10 @@ Mutant survive করলে বোঝা যায় test coverage যথেষ
   - HTML + JSON report with mutant survival map
 
 ব্যবহার:
-  python scripts/testing/mutation_testing.py --target backend/core/config.py
-  python scripts/testing/mutation_testing.py --target backend/core/ --recursive
-  python scripts/testing/mutation_testing.py --target backend/core/llm/llm_gateway.py --parallel 4
-  python scripts/testing/mutation_testing.py --target backend/core/ --threshold 80
+  python ops/testing/mutation_testing.py --target backend/core/config.py
+  python ops/testing/mutation_testing.py --target backend/core/ --recursive
+  python ops/testing/mutation_testing.py --target backend/core/llm/llm_gateway.py --parallel 4
+  python ops/testing/mutation_testing.py --target backend/core/ --threshold 80
 
 লেখক: SupremeAI Architecture Team
 তারিখ: July 20, 2026
@@ -683,7 +683,7 @@ try:
         run_cli,
     )
 except ImportError:
-    from scripts.testing.mutation_critical_paths import (  # noqa: F401 - explicit re-exports
+    from ops.testing.mutation_critical_paths import (  # noqa: F401 - explicit re-exports
         BILLING_GLOBS,
         classify_changed_paths,
         load_critical_path_classes,

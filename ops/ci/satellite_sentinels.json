@@ -37,7 +37,7 @@
     {
       "open": "examples/gateway_client.py",
       "satellite": "Supremeai-bd/supremeai-api",
-      "path": "scripts/clients/gateway_client.py"
+      "path": "ops/clients/gateway_client.py"
     },
     {
       "open": "gateway/__init__.py",

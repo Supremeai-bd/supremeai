@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
-from scripts.ci import semgrep_guard as guard
+from ops.ci import semgrep_guard as guard
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -101,7 +101,7 @@ def test_no_python_changes_are_noop_but_missing_python_is_not(tmp_path):
 
 
 def test_preflight_and_ci_share_scanner(monkeypatch):
-    from scripts.ci import pr_preflight_guard as preflight
+    from ops.ci import pr_preflight_guard as preflight
 
     monkeypatch.setattr(guard, "scan", lambda files: ["sentinel-failure"])
     assert preflight.check_semgrep(["changed.py"]) == ["sentinel-failure"]
@@ -125,7 +125,7 @@ def test_runtime_lock_checks_are_scoped_to_dependency_manifests():
     jobs = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
     step = next(s for s in jobs["checks"]["steps"] if s.get("id") == "runtime-locks")
     filters = yaml.safe_load(step["with"]["filters"])
-    assert filters["dependencies"] == ["core/requirements.*", "gateway/requirements.*"]
+    assert filters["dependencies"] == ["apps/core/requirements.*", "apps/gateway/requirements.*"]
     assert all(".github/workflows/" not in path for paths in filters.values() for path in paths)
 
 

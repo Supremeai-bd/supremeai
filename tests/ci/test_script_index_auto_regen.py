@@ -1,6 +1,6 @@
 """Script-index freshness automation guard — self-healing STALE gate.
 
-বাংলা: scripts/ops/_INDEX.md অটো-জেনারেটেড; নতুন script যোগ হলে PR-ব্রাঞ্চে
+বাংলা: ops/ops/_INDEX.md অটো-জেনারেটেড; নতুন script যোগ হলে PR-ব্রাঞ্চে
 Tier-1 STALE-গেট ব্যর্থ হয় (লাইভ-শিক্ষা: #1124-শ্রেণি)। চুক্তি:
 (১) Tier-1-এ দুই-গার্ড স্প্লিট-স্টেপ — ভুল-স্টেপ-অ্যাট্রিবিউশন নিষিদ্ধ (wrong-log ফিক্স);
 (২) ops-maintenance-এ script-index-auto-regen জব — main-স্টেল হলে auto-PR (self-heal);

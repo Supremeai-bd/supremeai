@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import pytest
 
-from scripts.ops import daily_key_verifier
+from ops.ops import daily_key_verifier
 sys.path.insert(0, str(Path(__file__).resolve().parent / "ci"))  # nightly_ops_support
 from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
 
@@ -207,7 +207,7 @@ def test_daily_sweep_is_consolidated_and_installs_required_imports():
     install = next(s["run"] for s in steps if s.get("name") == "Install pinned verifier dependencies")
     for package in ("pydantic-settings", "fastapi", "httpx", "supabase", "cryptography"):
         assert package in install
-    assert any(s.get("run") == "python scripts/ops/daily_key_verifier.py" for s in steps)
+    assert any(s.get("run") == "python ops/ops/daily_key_verifier.py" for s in steps)
 
 
 @pytest.mark.asyncio

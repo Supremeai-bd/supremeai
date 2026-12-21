@@ -22,6 +22,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 def find_file(relative_name: str) -> Path | None:
     candidates = [
+        REPO_ROOT / "apps" / "core" / "database" / relative_name,
+        REPO_ROOT / "apps" / "core" / relative_name,
         REPO_ROOT / "core" / "database" / relative_name,
         REPO_ROOT / "core" / relative_name,
         REPO_ROOT / relative_name,
@@ -36,6 +38,7 @@ def find_file(relative_name: str) -> Path | None:
 
 def find_migration_dirs() -> list[Path]:
     candidates = [
+        REPO_ROOT / "apps" / "core" / "database" / "migrations",
         REPO_ROOT / "core" / "database" / "migrations",
         REPO_ROOT / "core" / "alembic_migrations",
         REPO_ROOT / "database" / "migrations",

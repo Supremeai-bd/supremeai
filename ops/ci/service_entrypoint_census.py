@@ -10,7 +10,7 @@ Asserted per service:
 1. LIVE (`status` absent or `live`): the entrypoint must resolve on disk. Both
    shapes are covered —
      * a file path        `infrastructure/cloudflare-studio-proxy/src/index.js`
-     * an ASGI target      `uvicorn gateway.service.app:app` -> gateway/service/app.py
+     * an ASGI target      `uvicorn apps.gateway.service.app:app` -> gateway/service/app.py
    resolved relative to `docker_context` / `root_dir` when one is declared
    (that is how `scraper`'s `uvicorn main:app` becomes `browser/main.py`).
 2. RETIRED (`status: retired`): `retired_evidence` is required, and the
@@ -157,14 +157,14 @@ def self_test() -> list[tuple[str, bool, str]]:
         (tmp / "worker.py").write_text("# worker", encoding="utf-8")
         (tmp / "browser").mkdir()
         (tmp / "browser" / "main.py").write_text("# scraper", encoding="utf-8")
-        (tmp / "gateway" / "service").mkdir(parents=True)
-        (tmp / "gateway" / "service" / "app.py").write_text("# api", encoding="utf-8")
+        (tmp / "apps" / "gateway" / "service").mkdir(parents=True)
+        (tmp / "apps" / "gateway" / "service" / "app.py").write_text("# api", encoding="utf-8")
 
         # 1. Clean registry passes, and coverage is counted honestly.
         violations, census = run(
             {
                 "services": {
-                    "api": {"entrypoint": "uvicorn gateway.service.app:app --port 8787"},
+                    "api": {"entrypoint": "uvicorn apps.gateway.service.app:app --port 8787"},
                     "core": {"entrypoint": "python main.py"},
                     "frontend": {
                         "status": "retired",

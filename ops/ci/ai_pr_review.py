@@ -13,8 +13,8 @@ admin তথ্যসহ Approve বা Close সিদ্ধান্ত নি
   LLM-রায়কে শুধু কঠোরতর দিকে বদলাতে পারে — diff-এর ভেতরের prompt-injection কখনো রায় নরম করে না।
 
 Usage:
-  python scripts/ci/ai_pr_review.py --pr 2040            # review + upsert কমেন্ট
-  python scripts/ci/ai_pr_review.py --pr 2040 --dry-run  # কমেন্ট শুধু stdout-এ
+  python ops/ci/ai_pr_review.py --pr 2040            # review + upsert কমেন্ট
+  python ops/ci/ai_pr_review.py --pr 2040 --dry-run  # কমেন্ট শুধু stdout-এ
 """
 
 from __future__ import annotations
@@ -33,9 +33,9 @@ from typing import Any, Callable
 if __package__ in (None, ""):
     import _repo_bootstrap  # noqa: F401
 else:
-    from scripts.ci import _repo_bootstrap  # noqa: F401
-from scripts.ci import ai_review_panel as panel  # noqa: E402
-from scripts.ci import ai_semantic_pr_verifier as verifier  # noqa: E402
+    from ops.ci import _repo_bootstrap  # noqa: F401
+from ops.ci import ai_review_panel as panel  # noqa: E402
+from ops.ci import ai_semantic_pr_verifier as verifier  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 

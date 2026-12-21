@@ -61,7 +61,7 @@ def test_mirror_is_still_required_by_the_build_layout():
         "supremeai-browser no longer builds with dockerContext: browser — the "
         "vendored mirror browser/url_policy.py is now unnecessary. Delete it, "
         "import core.url_policy from browser/security.py, and drop the "
-        "browser/url_policy.py entry in scripts/ci/detect_new_duplicates.py."
+        "browser/url_policy.py entry in ops/ci/detect_new_duplicates.py."
     )
     dockerfile = (REPO_ROOT / "browser" / "Dockerfile").read_text(encoding="utf-8")
     assert "COPY --chown=supremeai:supremeai *.py ./" in dockerfile, (

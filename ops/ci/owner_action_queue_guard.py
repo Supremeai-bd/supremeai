@@ -13,10 +13,10 @@ GitHub API (or --stdin for offline tests) and fails loud on:
 - a Done-section entry that still sits in Pending (section/status mismatch)
 
 Usage:
-    python scripts/ci/owner_action_queue_guard.py --check                # live issue
-    python scripts/ci/owner_action_queue_guard.py --check --issue 966
-    python scripts/ci/owner_action_queue_guard.py --self-test            # offline
-    cat body.md | python scripts/ci/owner_action_queue_guard.py --stdin  # offline
+    python ops/ci/owner_action_queue_guard.py --check                # live issue
+    python ops/ci/owner_action_queue_guard.py --check --issue 966
+    python ops/ci/owner_action_queue_guard.py --self-test            # offline
+    cat body.md | python ops/ci/owner_action_queue_guard.py --stdin  # offline
 """
 from __future__ import annotations
 

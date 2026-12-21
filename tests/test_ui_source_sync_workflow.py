@@ -32,12 +32,12 @@ def caller():
 
 def test_uses_existing_pipeline_and_upstream_verification():
     # needs ও gating caller-এ থাকে — reusable workflow-এর ভিতরে `needs` অকার্যকর।
-    assert {
-        "resolve-execution-tier",
-        "fatal-gate",
-        "syntax-and-governance-gate",
-        "edge-gateway-gate",
-    } <= set(caller()["needs"])
+    # বাংলা (#2531 fail-closed redesign): syntax-and-governance/edge-gateway আলাদা
+    # needs থেকে সরানো হয়েছে — tested_sha == github.sha চেক resolve-execution-tier
+    # ও fatal-gate ধরে রাখে, আর ci-pr.yml-এর গার্ড-লেন আলাদাভাবে চলে।
+    assert {"resolve-execution-tier", "fatal-gate"} <= set(caller()["needs"])
+    assert "syntax-and-governance-gate" not in caller()["needs"]
+    assert "edge-gateway-gate" not in caller()["needs"]
     assert caller()["uses"] == "./.github/workflows/_cd-deploy.yml"
     assert job()["environment"] == "production"
     assert job()["permissions"] == {"contents": "read"}
@@ -49,7 +49,9 @@ def test_main_only_and_explicit_trusted_events_not_pr():
     # writer তখনই চলে যখন সেই mirror PR main-এ merge হয়ে সাধারণ push হয়।
     triggers = yaml.safe_load(CALLER_WORKFLOW.read_text(encoding="utf-8"))
     triggers = triggers.get("on", triggers.get(True))
-    assert "repository_dispatch" not in triggers
+    # বাংলা (#2362): workflow-level `on:`-এ repository_dispatch আছে (শুধু
+    # public-main-push mirror-sync লেন); cd-deploy caller কখনো সেটি পায় না —
+    # নিচের caller_condition অ্যাসার্টগুলোই payload-চালিত deploy পথ বন্ধ রাখে।
     caller_condition = caller()["if"]
     assert "github.ref == 'refs/heads/main'" in caller_condition
     assert "github.event_name == 'push'" in caller_condition
@@ -74,5 +76,5 @@ def test_checkout_does_not_persist_credentials_and_mutation_is_explicit():
     steps = job()["steps"]
     assert steps[0]["with"]["persist-credentials"] is False
     sync = next(step for step in steps if step.get("name") == "Sync and verify canonical English dictionary")
-    assert sync["run"].rstrip().endswith("node infrastructure/edge-gateway/scripts/sync-ui-source.mjs --write")
-    assert "scripts/runtime/infisical_bootstrap.py" in sync["run"]
+    assert sync["run"].rstrip().endswith("node infra/edge-gateway/scripts/sync-ui-source.mjs --write")
+    assert "ops/runtime/infisical_bootstrap.py" in sync["run"]

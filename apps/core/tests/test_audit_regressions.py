@@ -17,12 +17,15 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException
 
 from core.app_builder import router_health_check
 
-REPO = Path(__file__).resolve().parents[2]
+REPO = Path(__file__).resolve().parents[3]
 
 
 def test_factory_boots_from_repo_root_without_pytest_path_injection():
     env = {**os.environ, "CI": "true", "TESTING": "true", "RATE_LIMIT_ENABLED": "false"}
-    env.pop("PYTHONPATH", None)
+    # batch2: core/api packages live under apps/ — standalone boot needs them.
+    env["PYTHONPATH"] = os.pathsep.join(
+        [str(REPO), str(REPO / "apps"), str(REPO / "apps" / "core")]
+    )
     result = subprocess.run(
         [
             sys.executable,
@@ -125,7 +128,7 @@ def test_role_filtered_registry_entries_are_not_missing(monkeypatch):
 
 
 def test_router_mount_is_idempotent_per_app_and_prefix(monkeypatch):
-    from gateway.tests.api._route_introspection import app_effective_routes, route_path
+    from apps.gateway.tests.api._route_introspection import app_effective_routes, route_path
 
     import api
 
@@ -286,7 +289,7 @@ def test_late_bound_loop_var_detector_catches_the_bug_class():
 
 @pytest.mark.parametrize("route", ["branch_conversations.py", "chat_search.py", "keys.py"])
 def test_thread_offload_callbacks_bind_loop_variables(route):
-    source = (REPO / "core/api/routes" / route).read_text(encoding="utf-8")
+    source = (REPO / "apps/core/api/routes" / route).read_text(encoding="utf-8")
     assert _late_bound_loop_vars(source) == []
 
 
@@ -296,9 +299,9 @@ def test_heavy_ci_jobs_discover_all_domains_and_enforce_coverage():
     )
     roster = (REPO / "config/ci/pr-battery.args").read_text(encoding="utf-8").splitlines()
     for test_path in (
-        "core/tests/test_audit_regressions.py",
-        "core/tests/test_no_auth_stubs.py",
-        "gateway/tests/test_stream_first_token_timeout.py",
+        "apps/core/tests/test_audit_regressions.py",
+        "apps/core/tests/test_no_auth_stubs.py",
+        "apps/gateway/tests/test_stream_first_token_timeout.py",
     ):
         assert test_path in roster
     scripts = [step.get("run", "") for step in pipeline["jobs"]["tests"]["steps"]]

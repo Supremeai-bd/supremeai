@@ -20,7 +20,7 @@ def check_migration_safety():
     # backend/ -> core/; the pre-shim backend/ path is probed as a fallback
     # for parity with older checkouts. Absence of BOTH is a loud failure,
     # never a silent pass — a safety gate must scan something real.
-    for candidate in ("core", "backend"):
+    for candidate in ("apps/core", "core", "backend"):
         alembic_dir = os.path.join(candidate, "alembic_migrations", "versions")
         if os.path.isdir(alembic_dir):
             break

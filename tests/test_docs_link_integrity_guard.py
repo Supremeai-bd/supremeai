@@ -39,11 +39,11 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-GUARD = REPO_ROOT / "scripts" / "ci" / "docs_link_integrity_guard.py"
-BASELINE = "scripts/ci/docs_link_integrity_baseline.json"
+GUARD = REPO_ROOT / "ops" / "ci" / "docs_link_integrity_guard.py"
+BASELINE = "ops/ci/docs_link_integrity_baseline.json"
 TAG = "[docs-link-integrity-guard]"
 
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 import docs_link_integrity_guard as guard
 
 # --------------------------------------------------------------------------- #
@@ -85,8 +85,8 @@ def test_guard_module_reachable_and_pinned() -> None:
 
 
 def test_live_roster_and_hook_wiring() -> None:
-    roster = (REPO_ROOT / "scripts" / "ci" / "run_all_guards.py").read_text(encoding="utf-8")
-    assert "scripts/ci/docs_link_integrity_guard.py" in roster, "guard missing from live roster"
+    roster = (REPO_ROOT / "ops" / "ci" / "run_all_guards.py").read_text(encoding="utf-8")
+    assert "ops/ci/docs_link_integrity_guard.py" in roster, "guard missing from live roster"
     hook = (REPO_ROOT / ".githooks" / "pre-push").read_text(encoding="utf-8")
     assert "docs_link_integrity_guard.py --files" in hook, "guard missing from live pre-push hook"
     # r3 re-land (bridge-20261028-r42-docs-link-integrity-r3): wired ADDITIVELY as

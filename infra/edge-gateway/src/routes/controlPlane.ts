@@ -420,7 +420,7 @@ async function handleControlPlaneRequest(
       {
         id: 'rel_mcp',
         serviceName: 'supremeai-mcp-tower-live',
-        runtime: 'node · infrastructure/mcp-control-plane',
+        runtime: 'node · infra/mcp-control-plane',
         repo: GITHUB_MONOREPO_SLUG,
         githubBranch: 'main',
         githubSha: ghCore.sha,

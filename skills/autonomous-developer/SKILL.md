@@ -30,4 +30,4 @@ Implement a narrowly scoped task safely.
 Respect protected paths and diff limits; do not claim tests passed without actual results.
 
 ## Existing implementation
-Logic lives in `scripts/agents/continuous_agent_loop.py` (monolith). This skill provides the reusable procedure and metadata contract; extraction is a follow-up PR.
+Logic lives in `ops/agents/continuous_agent_loop.py` (monolith). This skill provides the reusable procedure and metadata contract; extraction is a follow-up PR.

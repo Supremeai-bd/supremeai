@@ -5,7 +5,7 @@ infinite_scanner, semantic_extractor, session_manager, stealth_profile,
 content_screen, injection_canaries) is OWNED by the sovereign satellite repo
 ``Supremeai-bd/supremeai-browser`` and is pruned from the open monorepo.
 This file remains in the open repo ONLY as the registered open-side sentinel
-mirror (scripts/ci/satellite_sentinels.json) — so its open-side duty is the
+mirror (ops/ci/satellite_sentinels.json) — so its open-side duty is the
 sentinel contract itself, not satellite runtime behavior:
 
   1. the open<->satellite mirror entry for this very file stays registered;

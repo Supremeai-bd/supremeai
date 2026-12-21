@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tests/test_scan_secret_logs.py — contract tests for scripts/ci/scan_secret_logs.py.
+"""tests/test_scan_secret_logs.py — contract tests for ops/ci/scan_secret_logs.py.
 
 no-secret-logs: fixture-file — this face quotes detection vectors as string
 data (that is its job); the scanner skips files carrying this declaration.
@@ -8,7 +8,7 @@ The no-secret-logs pre-commit hook (WO #1361) shipped with no test face and
 a false-positive class that kept the fail-closed gate permanently red on its
 own tree: `secret` + `\\w*` suffix-gobbling conflated the secret's lookup
 key (`secret_id` / `secret_name`) with its value, flagging 18 identifier-only
-call-sites in core/security/secret_vault.py and scripts/ops/security/*.
+call-sites in core/security/secret_vault.py and ops/ops/security/*.
 Closed with the same identifier-suffix escape in master_secret_shield.py's
 LOG_INTERPOLATION rule (shared root cause, one defect family).
 
@@ -39,7 +39,7 @@ from pathlib import Path
 from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
 import master_secret_shield as shield
 import scan_secret_logs as scanner
@@ -307,7 +307,7 @@ class TestShieldSharedContract(unittest.TestCase):
 
     def test_shield_source_never_trips_scanner(self):
         """Drift guard: the shield's self-test vectors stay fixture-safe."""
-        src = (REPO_ROOT / "scripts" / "ci" / "master_secret_shield.py") \
+        src = (REPO_ROOT / "ops" / "ci" / "master_secret_shield.py") \
             .read_text(encoding="utf-8")
         for i, line in enumerate(src.splitlines(), 1):
             self.assertIsNone(

@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from scripts.ci import pr_branch_freshness as freshness  # noqa: E402
+from ops.ci import pr_branch_freshness as freshness  # noqa: E402
 
 
 BASE_ROWS = (

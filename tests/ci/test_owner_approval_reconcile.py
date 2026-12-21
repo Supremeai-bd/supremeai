@@ -14,8 +14,8 @@ import yaml
 from queue_lock_support import QUEUE_LOCK, active_lock, squash
 from test_owner_approval import REPO, FakeApi, _pr
 
-from scripts.ci import owner_approval as oa
-from scripts.ci import owner_approval_reconcile as rc
+from ops.ci import owner_approval as oa
+from ops.ci import owner_approval_reconcile as rc
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 

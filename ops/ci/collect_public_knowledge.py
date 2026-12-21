@@ -33,9 +33,9 @@ from typing import Any, Callable
 
 import _repo_bootstrap  # noqa: F401 — স্ট্যান্ডঅ্যালোন-রান bootstrap (single-path helper, live: ops-maintenance auto-PR জব 2026-12-01)
 
-from scripts.ci.ai_knowledge_exchange import _gh_api_get, normalize_share_packet
-from scripts.ci.ingest_pr_knowledge import post_to_supabase
-from scripts.ci.supabase_rest import rest_json
+from ops.ci.ai_knowledge_exchange import _gh_api_get, normalize_share_packet
+from ops.ci.ingest_pr_knowledge import post_to_supabase
+from ops.ci.supabase_rest import rest_json
 
 DEFAULT_PUBLIC_REPO = "Supremeai-bd/supremeai-public"
 PACKET_DIR = "knowledge-share"

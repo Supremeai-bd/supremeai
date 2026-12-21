@@ -3,7 +3,7 @@
 
 This module is the executable, network-free reference for the tower tool
 contract specified in docs/S01_ATOMIC_CLAIM_SPEC.md. The production
-implementation (TypeScript, infrastructure/mcp-control-plane) must satisfy
+implementation (TypeScript, infra/mcp-control-plane) must satisfy
 the same decision matrix and marker format. Pure functions only in unit
 mode; adapters isolate all I/O so the logic is fully testable offline.
 

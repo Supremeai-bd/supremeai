@@ -223,7 +223,7 @@ def test_guard_exempts_a_name_only_while_its_canonical_module_exists():
     import importlib.util
 
     spec = importlib.util.spec_from_file_location(
-        "dg", ROOT / "scripts" / "ci" / "duplication_guard.py")
+        "dg", ROOT / "ops" / "ci" / "duplication_guard.py")
     dg = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(dg)  # type: ignore[union-attr]
 
@@ -410,7 +410,7 @@ def test_severity_ordering_kept_the_worse_level_on_collapse():
 # বাংলা মন্তব্য (#1102): gate-কে শুধু import নয়, বাস্তব RED/GREEN fixture দিয়ে যাচাই।
 @pytest.fixture
 def canonical_guard_tree(tmp_path):
-    from scripts.ci import duplication_guard
+    from ops.ci import duplication_guard
 
     home = tmp_path / "core/contracts/canonical_status.py"
     home.parent.mkdir(parents=True)
@@ -474,14 +474,14 @@ def test_guard_excludes_test_fixture_classes_only(canonical_guard_tree):
 
 def test_guard_cli_blocks_regression_and_is_in_fast_roster(canonical_guard_tree):
     import subprocess
-    from scripts.ci.run_all_guards import GUARDS, is_fast
+    from ops.ci.run_all_guards import GUARDS, is_fast
 
     guard, root, _ = canonical_guard_tree
-    script = ROOT / "scripts/ci/duplication_guard.py"
+    script = ROOT / "ops/ci/duplication_guard.py"
     assert subprocess.run([sys.executable, str(script), "--check", "--root", str(root)], capture_output=True).returncode == 0
     (root / "core/regression.py").write_text("class TaskType: pass\n")
     assert subprocess.run([sys.executable, str(script), "--check", "--root", str(root)], capture_output=True).returncode == 1
-    entry = ["python", "scripts/ci/duplication_guard.py", "--check"]
+    entry = ["python", "ops/ci/duplication_guard.py", "--check"]
     assert entry in GUARDS
     assert is_fast(entry)
 

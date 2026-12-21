@@ -12,7 +12,7 @@ htmlcov/
 *.log
 *.md
 .env*
-scripts/adhoc_archive/
+ops/adhoc_archive/
 .kilo/
 data/
 uploads/

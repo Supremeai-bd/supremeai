@@ -1,6 +1,6 @@
 """Duplicate-regression guard v2 (Issue #990): test-file threshold, hints, local lane.
 
-Owner plan points implemented on scripts/ci/detect_new_duplicates.py:
+Owner plan points implemented on ops/ci/detect_new_duplicates.py:
 1.2 short test-file clones are exempt (both sides test files, below threshold);
 1.3 failures print actionable shared-helper hints, not bare line numbers;
 1.1 a local fast/pre-push roster entry exists with a loud skip when the engine
@@ -14,7 +14,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo-root import path, one-liner
 
-from scripts.ci import detect_new_duplicates as dnd
+from ops.ci import detect_new_duplicates as dnd
 
 
 def _clone(file_a: str, file_b: str, lines: int = 10) -> dnd.Clone:
@@ -50,7 +50,7 @@ def test_threshold_zero_disables_exemption() -> None:
 def test_hint_map_points_at_existing_shared_helpers() -> None:
     assert "edgeHelpers" in dnd._hint_for(_clone("functions/_lib/a.ts", "src/b.ts"))
     assert "core/testing" in dnd._hint_for(_clone("tests/x.py", "tests/y.py"))
-    assert "scripts/ci" in dnd._hint_for(_clone("scripts/ci/new_guard.py", "scripts/ci/other.py"))
+    assert "ops/ci" in dnd._hint_for(_clone("ops/ci/new_guard.py", "ops/ci/other.py"))
     assert "shared module" in dnd._hint_for(_clone("unknown/a.rb", "unknown/b.rb"))
 
 

@@ -42,7 +42,7 @@ Usage
 -----
     from repo_paths import REPO_ROOT, resolve, require
 
-    path = resolve("backend/api/routes")   # -> Path("core/api/routes") or None
+    path = resolve("backend/api/routes")   # -> Path("apps/core/api/routes") or None
     path = require("backend/api/routes")   # -> raises RepoPathError with advice
 
     python scripts/ci/repo_paths.py --check   # report dead paths repo-wide
@@ -62,7 +62,7 @@ from pathlib import Path
 #: renamed to ``core/`` on 2026-11-10, and every sub-path old scripts name
 #: (api, services, tests, ...) exists under ``core/``. Verified by measurement,
 #: not by assumption — see ``--check`` output.
-BACKEND_ALIAS = "core"
+BACKEND_ALIAS = "apps/core"
 
 #: Sub-paths confirmed to exist under both names, used to justify the alias.
 _ALIAS_EVIDENCE = ("api", "services", "tests")
@@ -167,11 +167,11 @@ def _tracked_python(file_glob: str = "*.py") -> list[Path]:
     """Tracked files under ``scripts/`` — git is the SSOT for "real" files."""
     try:
         out = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
-            ["git", "ls-files", "scripts"],
+            ["git", "ls-files", "ops"],
             cwd=REPO_ROOT, capture_output=True, text=True, check=True,
         ).stdout
     except (subprocess.CalledProcessError, FileNotFoundError):
-        return sorted((REPO_ROOT / "scripts").rglob(file_glob))
+        return sorted((REPO_ROOT / "ops").rglob(file_glob))
     return [REPO_ROOT / line for line in out.splitlines() if line.endswith(file_glob.removeprefix("*"))]
 
 
@@ -199,7 +199,7 @@ def self_test() -> int:
         if not ok:
             failures += 1
 
-    check("REPO_ROOT contains scripts/ci", (REPO_ROOT / "scripts" / "ci").is_dir(), str(REPO_ROOT))
+    check("REPO_ROOT contains ops/ci", (REPO_ROOT / "ops" / "ci").is_dir(), str(REPO_ROOT))
 
     # The alias must be justified by the tree, not by this file's opinion.
     for sub, under_backend, under_core in alias_evidence():
@@ -220,7 +220,7 @@ def self_test() -> int:
         [c.relative_to(REPO_ROOT).as_posix() for c in candidates("backend/api/routes")][:2]
         == ["backend/api/routes", "api/routes"]
         or [c.relative_to(REPO_ROOT).as_posix() for c in candidates("backend/api/routes")][:2]
-        == ["backend/api/routes", "core/api/routes"],
+        == ["backend/api/routes", "apps/core/api/routes"],
     )
     check("alias resolves a real subpath", resolve("backend/api/routes") is not None)
     check("empty path yields no candidates", candidates("") == [])

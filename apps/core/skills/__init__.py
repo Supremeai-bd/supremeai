@@ -11,7 +11,7 @@ sys.modules.setdefault("skills", sys.modules[__name__])
 sys.modules.setdefault("core.skills", sys.modules[__name__])
 
 
-_ROOT_SKILLS_DIR = Path(__file__).resolve().parents[2] / "skills"
+_ROOT_SKILLS_DIR = Path(__file__).resolve().parents[3] / "skills"
 if str(_ROOT_SKILLS_DIR) not in __path__:
     __path__.append(str(_ROOT_SKILLS_DIR))
 

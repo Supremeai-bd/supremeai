@@ -13,7 +13,7 @@ from core.services.brain.security_policy import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-HF_TINY_BRAIN_PATH = REPO_ROOT / "infrastructure" / "hf-tiny-brain-space" / "tiny_brain.py"
+HF_TINY_BRAIN_PATH = REPO_ROOT / "infra" / "hf-tiny-brain-space" / "tiny_brain.py"
 _HF_SPEC = importlib.util.spec_from_file_location("supremeai_hf_tiny_brain_test", HF_TINY_BRAIN_PATH)
 assert _HF_SPEC and _HF_SPEC.loader
 _HF_TINY_BRAIN = importlib.util.module_from_spec(_HF_SPEC)

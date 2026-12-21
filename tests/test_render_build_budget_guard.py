@@ -18,8 +18,8 @@ import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-BUDGET_PATH = REPO_ROOT / "scripts" / "ci" / "render_build_budget_guard.py"
-QUOTA_PATH = REPO_ROOT / "scripts" / "ci" / "render_build_quota_guard.py"
+BUDGET_PATH = REPO_ROOT / "ops" / "ci" / "render_build_budget_guard.py"
+QUOTA_PATH = REPO_ROOT / "ops" / "ci" / "render_build_quota_guard.py"
 WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "_nightly-audits.yml"
 REGISTRY_PATH = REPO_ROOT / "config" / "service_registry.yaml"
 

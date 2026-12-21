@@ -25,9 +25,9 @@
 পূর্ণ সত্যের জন্য `--live`।
 
 Usage:
-    python3 scripts/ci/openapi_spec_parity_guard.py --check
-    python3 scripts/ci/openapi_spec_parity_guard.py --check --live
-    python3 scripts/ci/openapi_spec_parity_guard.py --self-test
+    python3 ops/ci/openapi_spec_parity_guard.py --check
+    python3 ops/ci/openapi_spec_parity_guard.py --check --live
+    python3 ops/ci/openapi_spec_parity_guard.py --self-test
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = ROOT / "core/openapi.json"
+SPEC = ROOT / "apps/core/openapi.json"
 #: বাংলা: আজকের জানা ফাঁক। নতুন ফাঁক হলে গেট লাল, আর ফাঁক কমলে বেসলাইনও কমাতে হবে
 #: (নাহলে "কমে যাওয়া" অদৃশ্য থেকে যায়) — দুই দিকেই র‍্যাচেট।
 BASELINE = ROOT / "config/openapi_parity_baseline.json"
@@ -53,10 +53,10 @@ INVENTORY = ROOT / "config/openapi_operations_inventory.json"
 #: বাংলা: গেটওয়ের আলাদা স্পেক। #2080-এর সিদ্ধান্ত: **দুই স্পেক, এক নয়** — কারণ
 #: ইঞ্জিন দুইটা আলাদা পোর্টে চলে, আর এক স্পেকে মিলিয়ে দিলে "এই রুট কোন পোর্টে
 #: সার্ভ হয়" তথ্যটা চিরতরে হারাবে (একই path দুই অ্যাপে থাকলে কে জেতে কে হারায় অজানা)।
-GATEWAY_SPEC = ROOT / "gateway/openapi.json"
+GATEWAY_SPEC = ROOT / "apps/gateway/openapi.json"
 #: বাংলা: গেটওয়ে স্পেক জেনারেটর। ম্যানিফেস্ট-মোডে কোড থেকে অনুমান না করে
 #: **অ্যাপ তুলেই** তুলনা করা যায়, তাই গেটওয়ের জন্য এটাই সত্য।
-GATEWAY_GENERATOR = ROOT / "gateway/scripts/validate_gateway_openapi.py"
+GATEWAY_GENERATOR = ROOT / "apps/gateway/scripts/validate_gateway_openapi.py"
 #: বাংলা: রুট ডেকোরেটর যেখানে লেখা হয় — এটাই দ্রুত-মোডের "সত্য"।
 ROUTE_DIRS = ("core", "gateway")
 ROUTE_PATTERNS = (
@@ -95,7 +95,7 @@ def check_live() -> int:
     """বাংলা: আসল অ্যাপ তুলে পূর্ণ তুলনা — ধীর, কিন্তু সত্য।"""
     env = {**os.environ, "PYTHONPATH": str(ROOT)}
     result = subprocess.run(  # nosec B603 - static list-argv: sys.executable + repo-owned script path, shell=False
-        [sys.executable, str(ROOT / "core/scripts/validate_openapi.py"), "--check"],
+        [sys.executable, str(ROOT / "apps/core/scripts/validate_openapi.py"), "--check"],
         cwd=ROOT, capture_output=True, text=True, timeout=600, env=env, check=False,
     )
     for line in result.stdout.splitlines():

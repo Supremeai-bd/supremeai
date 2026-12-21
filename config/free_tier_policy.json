@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "Free-tier limits and unused-benefit catalogue read by scripts/monitoring/free_tier_watch.py (#1506 follow-up). Every limit carries the official source URL and the date it was last checked; update both together. Cloudflare accounts and Worker placement come from config/cloudflare_accounts.json. Globs use fnmatch semantics ('*' also matches '/').",
+  "description": "Free-tier limits and unused-benefit catalogue read by ops/monitoring/free_tier_watch.py (#1506 follow-up). Every limit carries the official source URL and the date it was last checked; update both together. Cloudflare accounts and Worker placement come from config/cloudflare_accounts.json. Globs use fnmatch semantics ('*' also matches '/').",
   "verified_on": "2026-12-03",
   "thresholds": {
     "warn_pct": 70,
@@ -71,7 +71,7 @@
     }
   },
   "render": {
-    "keepwarm_worker": "infrastructure/cloudflare-render-keepwarm/worker.js",
+    "keepwarm_worker": "infra/cloudflare-render-keepwarm/worker.js",
     "service_registry": "config/service_registry.yaml",
     "api_key_envs": [
       "RENDER_API_KEY_1",
@@ -114,10 +114,10 @@
       "benefit": "Off-site copy of DB dumps and build artifacts; today backups go only to Telegram.",
       "globs": [
         "*wrangler.toml",
-        "infrastructure/*.js",
-        "infrastructure/*.ts",
+        "infra/*.js",
+        "infra/*.ts",
         "core/*.py",
-        "scripts/*.py"
+        "ops/*.py"
       ],
       "pattern": "r2_buckets|R2Bucket|\\.r2\\.cloudflarestorage\\.com"
     },
@@ -128,8 +128,8 @@
       "benefit": "Edge read-cache for config/catalog data; less Supabase egress and a fallback while Supabase is paused or down.",
       "globs": [
         "*wrangler.toml",
-        "infrastructure/*.js",
-        "infrastructure/*.ts"
+        "infra/*.js",
+        "infra/*.ts"
       ],
       "pattern": "d1_databases|D1Database"
     },
@@ -140,8 +140,8 @@
       "benefit": "Buffer webhooks and background jobs at the edge, so a sleeping Render worker does not drop them.",
       "globs": [
         "*wrangler.toml",
-        "infrastructure/*.js",
-        "infrastructure/*.ts"
+        "infra/*.js",
+        "infra/*.ts"
       ],
       "pattern": "\\[\\[queues\\.|MessageBatch"
     },
@@ -152,8 +152,8 @@
       "benefit": "Last-resort LLM/embedding fallback in the provider pool when Groq/Cerebras/OpenRouter free quotas run out.",
       "globs": [
         "*wrangler.toml",
-        "infrastructure/*.js",
-        "infrastructure/*.ts",
+        "infra/*.js",
+        "infra/*.ts",
         "core/llm/*.py",
         "gateway/*.py"
       ],
@@ -166,8 +166,8 @@
       "benefit": "Pooled, cached Postgres connections from the edge Worker to Supabase.",
       "globs": [
         "*wrangler.toml",
-        "infrastructure/*.ts",
-        "infrastructure/*.js"
+        "infra/*.ts",
+        "infra/*.js"
       ],
       "pattern": "hyperdrive"
     },
@@ -178,8 +178,8 @@
       "benefit": "Exact per-user rate-limit counters and session state at the edge.",
       "globs": [
         "*wrangler.toml",
-        "infrastructure/*.ts",
-        "infrastructure/*.js"
+        "infra/*.ts",
+        "infra/*.js"
       ],
       "pattern": "durable_objects|DurableObject"
     },
@@ -189,8 +189,8 @@
       "free_allowance": "Up to 50 users",
       "benefit": "SSO gate in front of admin/MCP endpoints, in addition to the app's own auth.",
       "globs": [
-        "infrastructure/*.ts",
-        "infrastructure/*.js",
+        "infra/*.ts",
+        "infra/*.js",
         "core/*.py",
         "gateway/*.py"
       ],
@@ -202,8 +202,8 @@
       "free_allowance": "Free custom-domain forwarding and Email Workers",
       "benefit": "Forward admin@/alerts@ addresses, or turn inbound mail into issues without a mail provider.",
       "globs": [
-        "infrastructure/*.ts",
-        "infrastructure/*.js",
+        "infra/*.ts",
+        "infra/*.js",
         "*wrangler.toml"
       ],
       "pattern": "async email\\(|ForwardableEmailMessage|EmailMessage"
@@ -214,9 +214,9 @@
       "free_allowance": "Free",
       "benefit": "Stable ingress to the local-PC runner/webhooks without ngrok.",
       "globs": [
-        "infrastructure/*.js",
-        "scripts/*.sh",
-        "scripts/*.py",
+        "infra/*.js",
+        "ops/*.sh",
+        "ops/*.py",
         ".github/workflows/*.yml"
       ],
       "pattern": "cloudflared"

@@ -6,7 +6,7 @@ OpenTelemetry initialization must live in exactly one canonical module
 ``init_telemetry``/``setup_tracing`` or instantiates ``TracerProvider`` /
 calls ``set_tracer_provider`` is a shadow (split-brain) observability stack.
 
-Loads ``scripts/ci/duplicate_observability_stack_guard.py`` via importlib only
+Loads ``ops/ci/duplicate_observability_stack_guard.py`` via importlib only
 (stdlib ``ast``; never imports ``core.agents``), so the suite stays hermetic and
 sandbox-runnable.
 """
@@ -19,7 +19,7 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-GUARD = ROOT / "scripts" / "ci" / "duplicate_observability_stack_guard.py"
+GUARD = ROOT / "ops" / "ci" / "duplicate_observability_stack_guard.py"
 
 
 def _load():

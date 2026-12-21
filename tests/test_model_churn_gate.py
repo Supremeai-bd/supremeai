@@ -293,7 +293,7 @@ def test_cli_check_and_diff_check_wiring(tmp_path):
 
 
 def test_wired_into_fast_lane_and_tier1():
-    roster = (REPO_ROOT / "scripts" / "ci" / "run_all_guards.py").read_text(encoding="utf-8")
+    roster = (REPO_ROOT / "ops" / "ci" / "run_all_guards.py").read_text(encoding="utf-8")
     assert '["python", "gateway/model_churn_gate.py", "--check"]' in roster
     workflow = (REPO_ROOT / ".github" / "workflows" / "ci-pr.yml").read_text(encoding="utf-8")
     assert 'gateway/model_churn_gate.py --diff-check --base-ref "$PR_BASE_SHA"' in workflow

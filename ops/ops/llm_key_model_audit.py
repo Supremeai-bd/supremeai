@@ -20,11 +20,11 @@ import httpx
 
 __import__("sys").path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1])); sys.path.insert(0, str(__import__("lib.smart_common", fromlist=["ROOT"]).ROOT))  # noqa: E402 - smart_common বুটস্ট্র্যাপ
 
-from gateway.service.adaptive_routing import is_valid_secret, split_key_members
-from gateway.service.free_model_discovery import _extract_free_aggregator_model
-from gateway.service.free_route_policy import CATALOG_REQUIRED, EXCLUDED_MODELS, WEB_SLOT_PROVIDERS
-from gateway.service.pool import FederationSquad
-from gateway.service.providers.adapters import PROVIDER_CONFIGS
+from apps.gateway.service.adaptive_routing import is_valid_secret, split_key_members
+from apps.gateway.service.free_model_discovery import _extract_free_aggregator_model
+from apps.gateway.service.free_route_policy import CATALOG_REQUIRED, EXCLUDED_MODELS, WEB_SLOT_PROVIDERS
+from apps.gateway.service.pool import FederationSquad
+from apps.gateway.service.providers.adapters import PROVIDER_CONFIGS
 
 # বাংলা মন্তব্য: এগুলো operational safety budgets; provider quota/free entitlement-এর অনুমান নয়।
 MAX_BODY = 4 * 1024 * 1024

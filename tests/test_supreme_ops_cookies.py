@@ -13,7 +13,7 @@ from unittest import mock
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-OPS = ROOT / "scripts" / "ops" / "supreme_ops.py"
+OPS = ROOT / "ops" / "ops" / "supreme_ops.py"
 GHOST = ROOT / "browser" / "ghost_tower"
 
 

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-scripts/ci/sync_to_public_repo.py
+ops/ci/sync_to_public_repo.py
 Automates synchronization of canonical endpoints, contracts, and schemas from
 SupremeAI Monorepo into SupremeAI Public Repo (Supremeai-bd/supremeai-public).
 
 Usage:
-    python scripts/ci/sync_to_public_repo.py --target-dir F:/supremeai-public [--dry-run | --apply | --create-pr]
+    python ops/ci/sync_to_public_repo.py --target-dir F:/supremeai-public [--dry-run | --apply | --create-pr]
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ def load_manifest() -> dict:
     if not MANIFEST_PATH.exists():
         # Auto-generate if missing
         print(f"[sync_to_public] Generating manifest via sync_deployment_config.py...")
-        from scripts.ci.sync_deployment_config import main as sync_main
+        from ops.ci.sync_deployment_config import main as sync_main
         sync_main()
     with open(MANIFEST_PATH, "r", encoding="utf-8") as f:
         return json.load(f)

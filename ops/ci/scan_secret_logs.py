@@ -29,7 +29,7 @@ SECRET_VAR = (
 # secret's *identifier* (lookup key: secret_id / secret_name / plurals),
 # not its value. Without it the fail-closed gate stays permanently red on
 # its own tree (18 identifier-only call-sites in secret_vault.py and
-# scripts/ops/security/*).
+# ops/ops/security/*).
 IDENT_SUFFIX_BLOCK = r"(?!" + SECRET_VAR + r"(?:_ids?|_names?)\b)"
 LOG_INTERP = re.compile(
     r"(?:logger|logging|console|print)\w*(?:\.\w+)*\s*\("
