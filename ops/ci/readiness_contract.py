@@ -29,7 +29,7 @@ def main() -> int:
     errors = []
 
     # 1. Check db_schema_gate
-    gate_path = REPO_ROOT / "core" / "database" / "db_schema_gate.py"
+    gate_path = REPO_ROOT / "apps" / "core" / "database" / "db_schema_gate.py"
     if not gate_path.is_file():
         errors.append(f"Missing schema gate: {gate_path}")
     else:
@@ -40,9 +40,9 @@ def main() -> int:
 
     # 2. Check health routes readiness probe
     # #2199: health routes live with the other route modules (core/api/routes/)
-    health_routes_path = REPO_ROOT / "core" / "api" / "routes" / "health_routes.py"
+    health_routes_path = REPO_ROOT / "apps" / "core" / "api" / "routes" / "health_routes.py"
     if not health_routes_path.is_file():
-        health_routes_path = REPO_ROOT / "core" / "health_routes.py"
+        health_routes_path = REPO_ROOT / "apps" / "core" / "health_routes.py"
     if not health_routes_path.is_file():
         errors.append(f"Missing health routes: {health_routes_path}")
     else:

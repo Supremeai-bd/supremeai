@@ -122,7 +122,12 @@ jobs:
   checks:
     name: "PR Checks (Tier 1: syntax + guards + fast suite + readiness)"
     needs: [rank-gate, fast-preflight, priority-retry]
+    # বাংলা (#2519 পরেও টিকে থাকা চুক্তি, tests/ci/test_early_guard_split.py):
+    # `!cancelled()` — priority-retry-এর মতো conditionally-skipped need থাকলেও
+    # governance নিজে চলে (skipped need সরাসরি downstream দমকে দেয় না); run
+    # cancel হলেই বাদ। `always()` নেই — বাতিল run-এ অপ্রয়োজনীয় খরচ নয়।
     if: >-
+      !cancelled() &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
@@ -167,7 +172,7 @@ jobs:
       - name: Runner probe exception and exec checks
         run: ruff check --isolated --select BLE001,S110,S102 ops/ci/check_opportunistic_audit.py ops/ci/resolve_execution_tier.py
       - name: Compile-check every deploy-critical Python path
-        run: python -m compileall -q gateway core browser scripts
+        run: python -m compileall -q apps/gateway apps/core apps/browser ops
       - name: SLE ledger script sanity (measurement only)
         run: python3 ops/ci/sle_ledger.py --help >/dev/null
       - name: Validate GitHub workflow semantics
@@ -649,7 +654,7 @@ jobs:
         with:
           filters: |
             contracts:
-              - 'infra/mcp-control-plane/**'
+              - 'infrastructure/mcp-control-plane/**'
               - 'apps/core/mcp_policy.py'
               - 'apps/core/mcp_policy_schema_generated.py'
               - 'apps/core/mcp_runtime/mcp_policy.py'
@@ -661,7 +666,7 @@ jobs:
               - '.github/workflows/ci-pr.yml'
       - name: Build and verify Tower tool contracts (offline)
         if: steps.tower.outputs.contracts == 'true'
-        working-directory: infra/mcp-control-plane
+        working-directory: infrastructure/mcp-control-plane
         run: |
           npm ci
           npm run build

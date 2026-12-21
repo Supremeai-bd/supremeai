@@ -86,7 +86,10 @@ on:
       run_all:
         description: "Run ALL jobs at once (manual full sweep)"
         required: false
-        default: true
+        # বাংলা (#1496 dispatch contract, tests/ci/test_maintenance_dispatch_selection.py):
+        # default false — অননুমোদিত manual dispatch কোনো maintenance arm নিজে থেকে
+        # চালায় না; full sweep হলে অপারেটর ঘোষণা করে দিতে হয় (run_all টিক দিয়ে)।
+        default: false
         type: boolean
       run_garak_redteam:
         description: 'Run weekly LLM red-team garak sweep arm'

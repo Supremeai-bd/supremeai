@@ -13,7 +13,10 @@ from workflow_split_support import job_text, workflow_text  # noqa: E402 — umb
 # বাংলা (#2362): shared-knowledge job এখন mirror-sync.yml → _ci-mirror-sync.yml লেনে; একই রানের
 # কার্যকর টেক্সট দুই ফাইল মিলিয়েই পড়া হয় (unified-pipeline নয়)।
 
-MIRROR = "mirror-sync.yml"
+# বাংলা (#12): পুরনো mirror-sync.yml umbrella ৫ddffd30-তে deleted; cross-repo sync
+# এখন _ci-mirror-sync.yml-এ। prefix তাই আরও কাজে লাগে না (কোনো local-call নেই),
+# কিন্তু রাখা হলো workflow_text()-এর আকৃতি না ভাঙতে।
+MIRROR = "_ci-mirror-sync.yml"
 MIRROR_PREFIX = "_ci-"
 
 

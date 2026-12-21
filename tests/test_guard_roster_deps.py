@@ -62,7 +62,9 @@ def test_there_are_roster_jobs_to_check():
     names = [name for name, _ in roster_jobs()]
     nightly = {path.name for path in nightly_files()}  # umbrella + its `_nightly-*.yml` parts
     assert any(n.split(":", 1)[0] in nightly for n in names), names
-    assert any(n.startswith("unified-pipeline.yml:") for n in names), names
+    # বাংলা (#2436): PR roster এখন ci-pr.yml-এর `checks` job-এ চলে —
+    # unified-pipeline-এর পুরনো লোকেশন সরিয়ে ফেলা হয়েছে (gate লেন #2519/#2436)।
+    assert any(n.startswith("ci-pr.yml:") for n in names), names
 
 
 @pytest.mark.parametrize("name,scripts", list(roster_jobs()), ids=lambda v: v if ":" in str(v) else "")
