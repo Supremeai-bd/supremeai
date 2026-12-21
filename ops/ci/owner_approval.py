@@ -206,7 +206,24 @@ def precheck(repo: str, number: int, *, api: Gh = gh) -> dict:
                 "বর্তমান admin-sensitive পরিবর্তন আগের owner-অনুমোদিত source-এর সাথে মিলেছে "
                 "(প্রযোজ্য diff/blob provenance যাচাই হয়েছে) — আবার Approve নয়; নতুন commit-এ পুনর্যাচাই হবে।"), api)
         return {"admin": True, "held": False, "approved_by": approver}
-    if _has(pr, NEEDS_OWNER_REVIEW) and held_for_head(repo, number, head_sha, api):
+    has_hold_label = _has(pr, NEEDS_OWNER_REVIEW)
+    auto_hold = has_hold_label and held_for_head(repo, number, head_sha, api)
+    # বাংলা (owner 2026-12-21): tiny AI + LLM panel মিলে regression/security ঝুঁকি ঠিক করে —
+    # safe (final MERGE, একই head) হলে admin hold ছাড়া সবুজ CI-র সাধারণ পথে যায়; risky/unavailable
+    # হলেই admin manually approve করার option থাকে (নিশ্চিত fail-closed)। bridge = identity risk —
+    # AIরায় দিলেও ধরে রাখা হয়। পুরনো head-এর auto-hold (stale comment) আগে নতুন head-এ refresh হয়,
+    # তারপর এই একই রায় প্রযোজ্য; verdict অনুপস্থিত/পুরনো = আগের মতোই fail-closed hold।
+    if (not has_hold_label or auto_hold) and not guard.is_unverified_bridge_pr(pr):
+        try:
+            from . import ai_merge_risk_verdict as risk_verdict
+        except ImportError:
+            import ai_merge_risk_verdict as risk_verdict  # type: ignore[no-redef]
+        verdict = risk_verdict.pr_verdict(repo, number, head_sha=head_sha, api=api)
+        if verdict.get("verdict") == "safe":
+            if has_hold_label:
+                _delete_label(api, repo, number, NEEDS_OWNER_REVIEW)
+            return {"admin": False, "held": False, "reason": "ai_collective_safe", "ai": verdict}
+    if auto_hold:
         return {"admin": True, "held": True, "reasons": reasons, "reason": "awaiting_owner_review_same_head"}
     # বাংলা (মালিকের নিয়ম ২০২৬-১২-১২, #2220 — ১২-০৭-এর নিয়ম উল্টানো): শুরুতেই hold; full CI শুধু Approve-এর পরে।
     # নতুন commit-এ লেবেল থাকে, মন্তব্য নতুন head-এ হালনাগাদ। bundle এখানে নয় (PR context-এ push PAT নেই)।
