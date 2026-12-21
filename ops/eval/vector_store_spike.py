@@ -80,11 +80,11 @@ def embed_all(texts: list[str]) -> list[list[float]]:
     """Canonical zero-cost embedder (production degraded-mode path)."""
     try:
         sys.path[:0] = [".", "core"]
-        from core.knowledge.embeddings import hash_vectorize
+        from apps.core.knowledge.embeddings import hash_vectorize
 
         return [hash_vectorize(t, size=DIM) for t in texts]
     except Exception as exc:  # pragma: no cover — honest degraded fallback
-        print(f"[spike] core.embeddings unavailable ({exc}); seeded gauss fallback",
+        print(f"[spike] apps.core.embeddings unavailable ({exc}); seeded gauss fallback",
               file=sys.stderr)
         import numpy as np
 

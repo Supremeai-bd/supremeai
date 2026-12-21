@@ -84,7 +84,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GUARD_TAG = "[js-dep-cve-guard]"
-BASELINE_PATH = Path("scripts/ci/js_dep_cve_baseline.json")
+BASELINE_PATH = Path("ops/ci/js_dep_cve_baseline.json")
 LOCK_PATH = Path("studio/pnpm-lock.yaml")
 LOCKFILE_SURFACE = ("studio/package.json", "studio/pnpm-lock.yaml")
 
@@ -455,7 +455,7 @@ def self_test() -> bool:
     # 4. Live wiring: roster + pre-push carry the guard (when run inside the repo).
     roster = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
     if roster.is_file():
-        assert "scripts/ci/js_dep_cve_guard.py" in roster.read_text(encoding="utf-8"), (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
+        assert "ops/ci/js_dep_cve_guard.py" in roster.read_text(encoding="utf-8"), (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             "guard missing from run_all_guards roster"
         )
     hook = REPO_ROOT / ".githooks" / "pre-push"

@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from scripts.ci import schedule_watchdog as watchdog
+from ops.ci import schedule_watchdog as watchdog
 
 
 @pytest.fixture

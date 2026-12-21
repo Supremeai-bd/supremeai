@@ -17,7 +17,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
-from scripts.ci import guard_inventory as gi  # noqa: E402
+from ops.ci import guard_inventory as gi  # noqa: E402
 
 
 def test_guard_classification_is_name_or_self_advertised(tmp_path: Path):

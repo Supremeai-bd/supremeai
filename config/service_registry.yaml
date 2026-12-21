@@ -80,7 +80,7 @@ services:
     watch_paths:
       - "apps/gateway/**"
       - "render.yaml"
-      - "scripts/runtime/infisical_bootstrap.py"
+      - "ops/runtime/infisical_bootstrap.py"
     exclude_paths:
       - "scripts/lib/render_client.py"
       # বাংলা মন্তব্য (#1502 part 3): root .dockerignore apps/gateway/tests/ বাদ দেয় — image-এ নেই।
@@ -142,7 +142,7 @@ services:
     deploy_key: mcp
     root_dir: infrastructure/mcp-control-plane
     dockerfile: infrastructure/mcp-control-plane/Dockerfile
-    entrypoint: "python scripts/runtime/infisical_bootstrap.py npm run start"
+    entrypoint: "python ops/runtime/infisical_bootstrap.py npm run start"
     local_port: 3771
     container_port: 3771
     health_path: /health
@@ -160,7 +160,7 @@ services:
       - MCP_URL
     watch_paths:
       - "infrastructure/mcp-control-plane/**"
-      - "scripts/runtime/infisical_bootstrap.py"
+      - "ops/runtime/infisical_bootstrap.py"
       - "render.yaml"
     exclude_paths:
       - "infrastructure/mcp-control-plane/test_*.ts"
@@ -274,7 +274,7 @@ services:
     role: "Studio Edge Proxy, CORS Rewriter & Hourly Learning-Sync Cron"
     platform: cloudflare
     deploy_key: cloudflare
-    entrypoint: "infrastructure/cloudflare-studio-proxy/src/index.js"
+    entrypoint: "apps/browser/cloudflare-worker/src/index.js"
     health_path: /cf-health
     keepwarm_path: /cf-keepwarm
     production_url: "https://supremeai.live"
@@ -311,7 +311,7 @@ services:
       - "client/**"
       - "apps/**"
     exclude_paths:
-      - "infrastructure/cloudflare-studio-proxy/**"
+      - "apps/browser/cloudflare-worker/**"
 
   firebase:
     render_name: supremeai-firebase

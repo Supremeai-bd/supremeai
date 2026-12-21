@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from scripts.security import check_dependencies as checker
+from ops.security import check_dependencies as checker
 
 
 @pytest.mark.parametrize("args", [[], "echo unsafe", [""], [None], ["python", 1]])

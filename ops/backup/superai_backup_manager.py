@@ -57,7 +57,7 @@ from pathlib import Path
 # বাংলা মন্তব্য (#1634): direct CLI-তেও repo-root bootstrap-এর SSOT reuse।
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
 import _repo_bootstrap  # noqa: E402,F401
-from scripts.lib.archive_safety import extract_regular_archive, relative_archive_parts  # noqa: E402
+from ops.lib.archive_safety import extract_regular_archive, relative_archive_parts  # noqa: E402
 
 
 def _validate_backup_metadata(backup_id: str, manifest: dict, selected: list[str] | None = None) -> None:

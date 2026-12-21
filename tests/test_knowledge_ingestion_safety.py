@@ -4,8 +4,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from scripts.ci import ai_knowledge_exchange as exchange
-from scripts.ci import ingest_pr_knowledge as ingest
+from ops.ci import ai_knowledge_exchange as exchange
+from ops.ci import ingest_pr_knowledge as ingest
 
 
 def packet():

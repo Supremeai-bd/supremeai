@@ -68,7 +68,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
-from core.utils.api_key_resolver import iter_key_with_aliases, unified_llm_route
+from apps.core.utils.api_key_resolver import iter_key_with_aliases, unified_llm_route
 
 REPO = os.environ.get("GITHUB_REPOSITORY") or os.environ.get("GH_REPO") or "Supremeai-bd/supremeai"
 RULES_PATH = Path(__file__).resolve().parents[2] / ".github" / "constitution" / "rules.yml"
@@ -125,7 +125,7 @@ SECRET_PATTERNS: tuple[tuple[str, str], ...] = (
     ("slack-token", r"\bxox[bpars]-[A-Za-z0-9-]{10,}\b"),
     ("google-api-key", r"\bAIza[0-9A-Za-z_\-]{35}\b"),
 )
-RISKY_PATH_MARKERS = (".github/workflows/", "scripts/ci/", "scripts/agents/",
+RISKY_PATH_MARKERS = (".github/workflows/", "ops/ci/", "ops/agents/",
                       "auth", "credential", "secret", "security", "permission")
 
 
@@ -1260,18 +1260,18 @@ def _is_high_risk_path(path: Any) -> bool:
         return True
     if p.startswith("migrations/"):
         return True
-    if p.startswith("gateway/middleware/"):
+    if p.startswith("apps/gateway/middleware/"):
         return True
-    if p == "gateway/service/keygen.py":
+    if p == "apps/gateway/service/keygen.py":
         return True
     if "liquibase" in p:
         return True
     # Only block tampering with the guard scripts themselves, not all ci/ai scripts
-    if p in ("scripts/ci/tiny_brain_pr_guard.py", "scripts/ci/ai_auto_approver.py", "scripts/ci/ai_pr_evaluator.py"):
+    if p in ("ops/ci/tiny_brain_pr_guard.py", "ops/ci/ai_auto_approver.py", "ops/ci/ai_pr_evaluator.py"):
         return True
     if base == "render.yaml":
         return True
-    if p.startswith("core/database/migrations/"):
+    if p.startswith("apps/core/database/migrations/"):
         return True
     if p.startswith("liquibase/"):
         return True
@@ -1288,10 +1288,10 @@ def _is_high_risk_path(path: Any) -> bool:
     if "/auth/" in p and any(k in p for k in ("secret", "keygen", "token", "credential")):
         return True
     tamper = {
-        "scripts/ci/ai_auto_approver.py",
-        "scripts/ci/ai_pr_evaluator.py",
-        "scripts/ci/ai_semantic_pr_verifier.py",
-        "scripts/ci/tiny_brain_pr_guard.py",
+        "ops/ci/ai_auto_approver.py",
+        "ops/ci/ai_pr_evaluator.py",
+        "ops/ci/ai_semantic_pr_verifier.py",
+        "ops/ci/tiny_brain_pr_guard.py",
     }
     if p in tamper:
         return True

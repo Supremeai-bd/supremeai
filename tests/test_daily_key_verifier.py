@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import pytest
 
-from scripts.ops import daily_key_verifier
+from ops.ops import daily_key_verifier
 sys.path.insert(0, str(Path(__file__).resolve().parent / "ci"))  # nightly_ops_support
 from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
 

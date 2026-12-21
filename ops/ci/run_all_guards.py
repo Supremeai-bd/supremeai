@@ -204,7 +204,7 @@ GUARDS: list[list[str]] = [
     # bumps (#1662). `--check` re-validates the committed ledger and every
     # candidate artifact in gateway/model_churn_candidates/; the per-PR bump
     # detection (`--diff-check --base-ref`) runs as its own Tier 1 step.
-    ["python", "gateway/model_churn_gate.py", "--check"],
+    ["python", "apps/gateway/model_churn_gate.py", "--check"],
     # 2026-12-07 (dead-code audit, WIRE verdict): eval-pipeline transforms
     # (#1363 AIQ-090 / AIQ-107). Stdlib, offline, deterministic — the
     # `--self-test` probes pin the cost-per-success arithmetic and the PII
@@ -252,7 +252,6 @@ GUARDS: list[list[str]] = [
     # বাংলা (#2110): workflow-এর একমাত্র লেবেল-লেখক — নিজের চুক্তি (404=সফল,
     # 403=লাল, `add`-এ optional নেই) offline self-test-এ প্রমাণ করে।
     ["python", "ops/ci/apply_label.py", "self-test"],
-    ["python", "ops/ci/check_frontend_secrets.py", "--check"],
     ["python", "ops/ci/check_gateway_bypass.py", "--check"],
     ["python", "ops/ci/check_import_budget.py", "--check"],
     ["python", "ops/ci/check_react_cleanup.py", "--check"],

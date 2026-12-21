@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.ci.security_gate import _evaluate_sarif
+from ops.ci.security_gate import _evaluate_sarif
 
 
 def _sarif(*, level="error", severity="8.0", suppressions=None) -> dict:

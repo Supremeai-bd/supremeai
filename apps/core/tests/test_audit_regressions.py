@@ -125,7 +125,7 @@ def test_role_filtered_registry_entries_are_not_missing(monkeypatch):
 
 
 def test_router_mount_is_idempotent_per_app_and_prefix(monkeypatch):
-    from gateway.tests.api._route_introspection import app_effective_routes, route_path
+    from apps.gateway.tests.api._route_introspection import app_effective_routes, route_path
 
     import api
 

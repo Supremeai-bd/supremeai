@@ -683,7 +683,7 @@ try:
         run_cli,
     )
 except ImportError:
-    from scripts.testing.mutation_critical_paths import (  # noqa: F401 - explicit re-exports
+    from ops.testing.mutation_critical_paths import (  # noqa: F401 - explicit re-exports
         BILLING_GLOBS,
         classify_changed_paths,
         load_critical_path_classes,

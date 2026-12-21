@@ -190,7 +190,7 @@ def _parse_records(raw: str) -> list[AddedFile]:
 def self_test() -> bool:
     clean = guard_added_files(
         [
-            AddedFile("scripts/agents/scout_extractor.py", 9000),
+            AddedFile("ops/agents/scout_extractor.py", 9000),
             AddedFile("tests/test_s11_surgical_adoption.py", 7000),
             AddedFile("docs/S11_SURGICAL_ADOPTION_SPEC.md", 8000),
         ]

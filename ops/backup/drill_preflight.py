@@ -41,7 +41,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 DRILL_DOC = Path("docs/DISASTER_RECOVERY_RUNBOOK.md")
 ROLLBACK_DOC = Path("docs/runbooks/rollback.md")
-BACKUP_TOOL_DIR = Path("scripts/backup")
+BACKUP_TOOL_DIR = Path("ops/backup")
 REQUIRED_DOC_MARKERS = ("RPO", "RTO", "## Drill log")
 # pg_nightly_backup.py is the live Supabase/Postgres backup (db-backup.yml); the
 # Firestore replicator was retired with Firestore (dead-code batch 13, #892).

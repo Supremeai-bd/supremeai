@@ -25,8 +25,8 @@
 # fails, per the issue's own flip condition.
 #
 # Contract-inventory honesty (dated 2026-10-28, main d67298c):
-# - core's private top-level modules: core._monitoring_legacy
-#   (verified: `ls core/_*.py`; core._archive no longer exists — removed from the
+# - core's private top-level modules: apps.core._monitoring_legacy
+#   (verified: `ls apps/core/_*.py`; apps.core._archive no longer exists — removed from the
 #   contract below, wiring audit 2026-11-11, import-linter errors on unresolvable modules).
 # - gateway exposes ZERO private top-level modules today, so the symmetric
 #   "core must not import gateway._*" contract is intentionally absent —
@@ -38,9 +38,7 @@
 
 [importlinter]
 root_packages =
-    core
-    gateway
-    browser
+    apps
 include_external_packages = False
 
 # NOTE: ignore_imports is a PER-CONTRACT option in import-linter (a global
@@ -60,9 +58,9 @@ include_external_packages = False
 name = gateway must not import core private internals (cross-domain private ban)
 type = forbidden
 source_modules =
-    gateway
+    apps.gateway
 forbidden_modules =
-    core._monitoring_legacy
+    apps.core._monitoring_legacy
 allow_indirect_imports = true
 
 # --- Contract 2: core.api consumes core.monitoring facade, not internals ---
@@ -81,9 +79,9 @@ allow_indirect_imports = true
 name = core.api routes consume monitoring through the public facade
 type = forbidden
 source_modules =
-    core.api
+    apps.core.api
 forbidden_modules =
-    core._monitoring_legacy
+    apps.core._monitoring_legacy
 allow_indirect_imports = true
 
 # --- Contract 3: core must NEVER import outer gateway domain ----------------
@@ -94,19 +92,19 @@ allow_indirect_imports = true
 name = core domain must never import outer gateway transport layer
 type = forbidden
 source_modules =
-    core
+    apps.core
 forbidden_modules =
-    gateway
+    apps.gateway
 allow_indirect_imports = false
 # একটাই declared exception (audit 2026-12-07): একটি test helper —
-# core/tests/test_audit_regressions.py route-introspection fixture-এর জন্য
-# gateway/tests/api/_route_introspection import করে। production core-এ
+# apps.core/tests/test_audit_regressions.py route-introspection fixture-এর জন্য
+# apps.gateway/tests/api/_route_introspection import করে। production core-এ
 # zero `from gateway` import আছে (verified: grep -E '^(from|import) gateway'
-# core/ --include=*.py excluding tests -> 0), তাই test-only hop-কে
+# apps/core/ --include=*.py excluding tests -> 0), তাই test-only hop-কে
 # production boundary violation গণ্য করা ভুল হতো। নতুন ignore যোগ করার
 # আগে একই ধরনের প্রমাণ লাগবে — এটি fail-closed ratchet, allowlist নয়।
 ignore_imports =
-    core.tests.test_audit_regressions -> gateway.tests.api._route_introspection
+    apps.core.tests.test_audit_regressions -> apps.gateway.tests.api._route_introspection
     # Audit 2026-12-07 (Batch 3c): prompt_injection was moved from gateway/ to
     # core/security/ (72 lines, stdlib-only, pure domain logic) and all 6
     # importers re-pointed — so the declared chain that used to live here
@@ -126,7 +124,7 @@ ignore_imports =
 name = browser domain must consume core public surfaces only
 type = forbidden
 source_modules =
-    browser
+    apps.browser
 forbidden_modules =
-    core._monitoring_legacy
+    apps.core._monitoring_legacy
 allow_indirect_imports = true

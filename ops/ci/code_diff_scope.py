@@ -20,7 +20,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 CODE_SUFFIXES = {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"}
 
 EXCLUDED_PREFIXES = (
-    "core/alembic_migrations/",
+    "apps/core/alembic_migrations/",
     "public-mirror/",
     "docs/generated/",
     "node_modules/",
@@ -41,7 +41,7 @@ EXCLUDED_SUFFIX_MARKERS = (".min.js", ".min.css", "_pb2.py", "_generated.py", ".
 #: প্রথম চেষ্টা। এখানে ওঠা মানে "এই কাজটা এই ফাইলের দায়িত্ব, আর ভাঙলে বেশি
 #: ঝুঁকি"। ভবিষ্যতে ফাইল ছোট হলে সীমাটাও নামাতে হবে (stale check)।
 DECLARED_GROWTH: dict[str, tuple[int, str]] = {
-    "scripts/ci/architecture_gap_guardian.py": (
+    "ops/ci/architecture_gap_guardian.py": (
         2139,
         (
             "Cycle detection (Batch 2) is a real feature of this tool, not sprawl: "

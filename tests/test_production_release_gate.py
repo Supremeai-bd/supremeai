@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import unittest
 
-from scripts.ci.production_release_gate import (
+from ops.ci.production_release_gate import (
     REQUIRED_FIELDS,
     evaluate_all,
     main,

@@ -1,7 +1,7 @@
 """Unit test for annotations_census_guard."""
 import unittest
 
-from scripts.ci.annotations_census_guard import _self_test
+from ops.ci.annotations_census_guard import _self_test
 
 
 class TestAnnotationsCensusGuard(unittest.TestCase):

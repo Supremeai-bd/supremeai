@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from scripts.ci import check_ci_failures as check
+from ops.ci import check_ci_failures as check
 
 ROOT = Path(__file__).resolve().parents[2]
 SHA = "a" * 40

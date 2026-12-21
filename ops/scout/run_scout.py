@@ -45,13 +45,13 @@ def run_scout(
 
     বাংলা: সম্পূর্ণ scout pipeline চালায় → list of recommendation dicts।
     """
-    from core.ecosystem_scout.gap_analyzer import analyze_gaps_batch
-    from core.ecosystem_scout.recommender import (
+    from apps.core.ecosystem_scout.gap_analyzer import analyze_gaps_batch
+    from apps.core.ecosystem_scout.recommender import (
         filter_recommendations,
         score_findings_batch,
     )
-    from core.ecosystem_scout.sources.github_trending import fetch_github_trending
-    from core.scout.dedup import ContentDeduplicator
+    from apps.core.ecosystem_scout.sources.github_trending import fetch_github_trending
+    from apps.core.scout.dedup import ContentDeduplicator
 
     # Step 1: Fetch
     findings = fetch_github_trending(limit=limit, since=since, use_mock=use_mock)
@@ -132,7 +132,7 @@ def main() -> int:
     parser.add_argument("--output", help="also write the JSON payload to this file")
     args = parser.parse_args()
 
-    from core.ecosystem_scout.sources.github_trending import ScoutFetchError
+    from apps.core.ecosystem_scout.sources.github_trending import ScoutFetchError
 
     try:
         run_scout(

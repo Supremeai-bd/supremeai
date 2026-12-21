@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from scripts.ci import workflow_annotation_summary as summary
+from ops.ci import workflow_annotation_summary as summary
 
 SHA = "a" * 40
 

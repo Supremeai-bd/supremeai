@@ -163,7 +163,7 @@ def main():
     manifest = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "version": "1.0.0",
-        "generated_by": "scripts/ci/sync_deployment_config.py",
+        "generated_by": "ops/ci/sync_deployment_config.py",
         "ssot_public_gateway": "https://supremeai-studio.pages.dev/api",
         "endpoints": {},
         "canonical_env_keys": {},

@@ -3,7 +3,7 @@ import os
 import re
 
 FAMILIES = ["GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY"]
-IMPORT_LINE = "from core.utils.api_key_resolver import resolve_numbered_key"
+IMPORT_LINE = "from apps.core.utils.api_key_resolver import resolve_numbered_key"
 
 
 def migrate_file(path):

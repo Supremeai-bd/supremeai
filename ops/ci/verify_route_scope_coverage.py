@@ -51,8 +51,8 @@ _normalize_prefix = _vrs._normalize_prefix  # type: ignore[attr-defined]
 
 MANIFEST_PATH = Path("config/ci/route-scopes.json")
 OPENAPI_SPECS = [
-    Path("gateway/openapi.json"),
-    Path("core/openapi.json"),
+    Path("apps/gateway/openapi.json"),
+    Path("apps/core/openapi.json"),
     Path("config/openapi_operations_inventory.json"),
 ]
 EDGE_ROOT = Path("infrastructure/edge-gateway/src")

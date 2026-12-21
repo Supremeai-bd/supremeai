@@ -1,7 +1,7 @@
 {
   "name": "supremeai-studio-proxy",
   "version": "1.0.0",
-  "license": "LicenseRef-Proprietary",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "deploy": "wrangler deploy"

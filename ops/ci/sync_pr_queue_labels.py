@@ -93,11 +93,11 @@ try:
     from rank2_prerun import _owner_api, prerun_rank2
     from pr_ci_runs import dispatch_after_update, dispatch_check_rows, dispatch_pr_ci, green_pr_ci, pr_runs, runs_path
 except ImportError:
-    from scripts.ci.pr_github_status_labels import ci_failure_state, derive_github_status_labels, gating_checks
-    from scripts.ci.pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
-    from scripts.ci.queue_landing_hold import rerun_held_landing
-    from scripts.ci.rank2_prerun import _owner_api, prerun_rank2
-    from scripts.ci.pr_ci_runs import dispatch_after_update, dispatch_check_rows, dispatch_pr_ci, green_pr_ci, pr_runs, runs_path
+    from ops.ci.pr_github_status_labels import ci_failure_state, derive_github_status_labels, gating_checks
+    from ops.ci.pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
+    from ops.ci.queue_landing_hold import rerun_held_landing
+    from ops.ci.rank2_prerun import _owner_api, prerun_rank2
+    from ops.ci.pr_ci_runs import dispatch_after_update, dispatch_check_rows, dispatch_pr_ci, green_pr_ci, pr_runs, runs_path
 
 
 def desired_labels(entry: dict, position: int) -> set[str]:

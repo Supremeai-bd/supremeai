@@ -9,8 +9,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from scripts.ci import ai_pr_review as review
-from scripts.ci import pr_title_tag
+from ops.ci import ai_pr_review as review
+from ops.ci import pr_title_tag
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ci"))
 import pr_queue_consolidation as pqc  # noqa: E402

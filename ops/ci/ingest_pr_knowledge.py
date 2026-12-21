@@ -33,13 +33,13 @@ from typing import Dict, List, Optional, Tuple
 
 import _repo_bootstrap  # noqa: F401 — স্ট্যান্ডঅ্যালোন-রান bootstrap (single-path helper, live: ops-maintenance auto-PR জব 2026-12-01)
 
-from scripts.ci.ai_knowledge_exchange import (
+from ops.ci.ai_knowledge_exchange import (
     SHARE_MARKER_CLOSE,
     SHARE_MARKER_OPEN,
     extract_ai_share_packets_from_text,
 )
-from scripts.ci.gemini_embedding import generate_embedding_gemini
-from scripts.ci.supabase_rest import rest_upsert
+from ops.ci.gemini_embedding import generate_embedding_gemini
+from ops.ci.supabase_rest import rest_upsert
 
 if hasattr(sys.stdout, "reconfigure"):
     try:

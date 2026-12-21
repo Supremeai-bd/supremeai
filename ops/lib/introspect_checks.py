@@ -171,7 +171,7 @@ def _module_exists(root: Path, dotted: str) -> bool:
         if (candidate / "__init__.py").is_file():
             return True
         if candidate.is_dir() and i == len(parts):
-            return True  # bare namespace package import (e.g. `import scripts.ci`)
+            return True  # bare namespace package import (e.g. `import ops.ci`)
     return False
 
 

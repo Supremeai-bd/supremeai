@@ -14,7 +14,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo-root import path, one-liner
 
-from scripts.ci import detect_new_duplicates as dnd
+from ops.ci import detect_new_duplicates as dnd
 
 
 def _clone(file_a: str, file_b: str, lines: int = 10) -> dnd.Clone:

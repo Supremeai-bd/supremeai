@@ -14,8 +14,8 @@ import urllib.request
 
 import _repo_bootstrap  # noqa: F401 — স্ট্যান্ডঅ্যালোন-রান bootstrap (single-path helper, live: ops-maintenance auto-PR জব 2026-12-01)
 
-from scripts.ci.ai_knowledge_exchange import is_clean_knowledge_payload
-from scripts.ci.ai_memory_write_guard import (
+from ops.ci.ai_knowledge_exchange import is_clean_knowledge_payload
+from ops.ci.ai_memory_write_guard import (
     AI_MEMORY_TABLE,
     assert_ai_memory_write_allowed,
     is_memory_write_target,

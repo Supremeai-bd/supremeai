@@ -127,7 +127,7 @@ def domain_of_pair(path_private: str, path_public: str) -> str:
     pl = path_public.lower()
     if name.startswith("test_") or path_private.startswith("scripts/ci/test_"):
         return "patch-tooling"
-    if path_private.startswith("scripts/ci/"):
+    if path_private.startswith("ops/ci/"):
         return "patch-tooling"
     admin_markers = ("admin", "coreadminbridge", "creditpackages", "githubpullactions",
                      "controlplane", "githubpipelinemetrics", "mcptower")

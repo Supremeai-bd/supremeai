@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.ci import base_refresh_reuse as brr
+from ops.ci import base_refresh_reuse as brr
 
 REPO = "Supremeai-bd/supremeai"
 HEAD, TESTED, MAIN = "h" * 40, "t" * 40, "m" * 40

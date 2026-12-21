@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from scripts.ci import gh_token_pool
+from ops.ci import gh_token_pool
 
 
 def test_rotates_away_at_95_percent_usage():

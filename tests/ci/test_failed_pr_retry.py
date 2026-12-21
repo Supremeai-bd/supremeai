@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.ci import failed_pr_retry as fr
+from ops.ci import failed_pr_retry as fr
 
 ROOT = Path(__file__).resolve().parents[2]
 REPO = "Supremeai-bd/supremeai"

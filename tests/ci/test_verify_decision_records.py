@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from scripts.ci import verify_decision_records as verifier
+from ops.ci import verify_decision_records as verifier
 
 
 def _record(**overrides) -> dict:

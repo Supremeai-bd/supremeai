@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from scripts.ci import federation_satellite_sync as sync_mod
+from ops.ci import federation_satellite_sync as sync_mod
 
 
 class TestFederationSatelliteSync(unittest.TestCase):

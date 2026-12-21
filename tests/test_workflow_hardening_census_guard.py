@@ -6,7 +6,7 @@ zero filesystem, zero network: sha-pinning, persist-credentials and template
 injection are the countable classes, and classify() must stay fail-closed.
 """
 
-from scripts.ci.workflow_hardening_census_guard import (
+from ops.ci.workflow_hardening_census_guard import (
     INSUFFICIENT_EVIDENCE,
     REMEDIATED,
     RESIDUAL,

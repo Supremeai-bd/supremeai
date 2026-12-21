@@ -10,9 +10,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from scripts.advanced_analysis import duplicate_logic_detector as logic
-from scripts.ci import detect_new_duplicates as engine
-from scripts.quality import self_audit_scan as audit
+from ops.advanced_analysis import duplicate_logic_detector as logic
+from ops.ci import detect_new_duplicates as engine
+from ops.quality import self_audit_scan as audit
 
 
 def fingerprint(source):

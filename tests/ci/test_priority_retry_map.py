@@ -1,7 +1,7 @@
 """Priority-retry mapping (roadmap Plan A2) — offline পরীক্ষা।
 
 লক করা গুণ: ম্যাপিং (ব্যাটারি/গার্ড), অজানা=fallback, prior-run নির্বাচনের
-নীতিমতে ফিল্টার (completed+non-cancelled+ভিন্ন SHA), ambiguity=None,
+নীতিমতে ফিল্টার (completed+non-cancelled; একই SHA-এর prior attempt সহ), ambiguity=None,
 failed job সংগ্রহের নির্দিষ্ট ক্রম, এবং detail_text fail-closed।
 """
 

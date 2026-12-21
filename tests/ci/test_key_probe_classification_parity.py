@@ -18,7 +18,7 @@ from unittest.mock import patch
 
 import pytest
 
-from scripts.ops import daily_key_verifier as dkv
+from ops.ops import daily_key_verifier as dkv
 
 ROOT = Path(__file__).resolve().parents[2]
 KEY_PROBE_TS = ROOT / "infrastructure/mcp-control-plane/src/lib/key_probe.ts"

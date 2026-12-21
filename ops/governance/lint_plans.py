@@ -467,7 +467,7 @@ def build_registry(docs: list[PlanDocument]) -> dict:
     families = Counter(entry["family"] for entry in entries)
     return {
         "generated_at": date.today().isoformat(),
-        "generator": "scripts/governance/lint_plans.py",
+        "generator": "ops/governance/lint_plans.py",
         "source_of_truth": "per-document YAML frontmatter",
         "totals": {
             "documents": len(docs),
