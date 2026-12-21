@@ -1,99 +1,101 @@
 diff --git a/.github/workflows/cross-repo-issue-sync.yml b/.github/workflows/cross-repo-issue-sync.yml
-index 2823e4a..6815c47 100644
+index 8afa8c4..5f226e8 100644
 --- a/.github/workflows/cross-repo-issue-sync.yml
 +++ b/.github/workflows/cross-repo-issue-sync.yml
-@@ -99,6 +99,11 @@ jobs:
+@@ -99,6 +99,10 @@ jobs:
        - name: Execute Fail-Honest Cross-Repo Issue Sync
          env:
            ORG_SYNC_TOKEN: ${{ secrets.ORG_SYNC_TOKEN || secrets.ORGANIZATION_SYNC_TOKEN || secrets.SELF_HEAL_PAT || secrets.OPEN_SYNC_PAT || secrets.SYNC_PAT }}
-+          # বাংলা (#1071 echo-run দূষণ): নিজের রেপোতে GITHUB_TOKEN + OWN_REPO —
-+          # ইঞ্জিনের মিরর-লেখা অ্যান্টি-লুপ টোকেনে যায়, ফলে echo ইভেন্ট নতুন
-+          # workflow run তৈরি করে না (cross-repo কলে আগেরমতো PAT)।
-+          GITHUB_TOKEN: ${{ github.token }}
++          # Bangla (pollution fix): ঘরোয়া write-এ GITHUB_TOKEN ব্যবহার → ইভেন্টে
++          # রান তৈরি হয় না (echo suppression); peer write org PAT-এই থাকে।
++          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 +          OWN_REPO: ${{ github.repository }}
            EVENT_NAME: ${{ github.event_name }}
            CURRENT_REPO: ${{ github.repository }}
            EVENT_ISSUE_NUMBER: ${{ github.event.issue.number || '' }}
-diff --git a/scripts/ci/sync_issue_cross_repo.py b/scripts/ci/sync_issue_cross_repo.py
-index f0ceccb..168389e 100644
---- a/scripts/ci/sync_issue_cross_repo.py
-+++ b/scripts/ci/sync_issue_cross_repo.py
-@@ -320,7 +320,21 @@ def extract_priority_bucket(title: str, labels: list[str]) -> str:
+diff --git a/ops/ci/sync_issue_cross_repo.py b/ops/ci/sync_issue_cross_repo.py
+index af922a3..24d70e3 100644
+--- a/ops/ci/sync_issue_cross_repo.py
++++ b/ops/ci/sync_issue_cross_repo.py
+@@ -320,7 +320,19 @@ def extract_priority_bucket(title: str, labels: list[str]) -> str:
      return "UNSPECIFIED"
  
  
 -def get_github_token() -> str:
 +def get_github_token(url: str = "") -> str:
-+    """Token for `url`: own-repo calls prefer `GITHUB_TOKEN` (anti-loop), else the PAT chain.
-+
-+    বাংলা (#1071 echo-run দূষণ): ইঞ্জিন যখন নিজের রেপোতে (OWN_REPO) মিরর-ইস্যু,
-+    লেবেল বা কমেন্ট লেখে, PAT দিয়ে লিখলে GitHub `issues`/`issue_comment` ইভেন্ট
-+    ফায়ার করে এবং cross-repo-issue-sync ওয়ার্কফ্লো নিজের echo-তেই আবার run তৈরি
-+    করে — এক ব্যাচ মিরর-কমেন্টে১৫টি skipped run তালিকা দূষিত করে। GitHub-এর
-+    অ্যান্টি-লুপ নিয়ম অনুযায়ী GITHUB_TOKEN-এর কাজ থেকে নতুন workflow run তৈরি
-+    হয় না — তাই নিজের রেপোর URL-এ সেটিই ব্যবহার করি। cross-repo কলে (অন্য রেপো)
-+    আগেরমতো PAT শৃঙ্খলা অক্ষত; OWN_REPO না থাকলে আচরণ অপরিবর্তিত।
-+    """
++    # Bangla (pollution fix): repo-scoped token — org-level PAT ব্যবহার করলে
++    # রাইট অ্যাকশনের ইভেন্টে GITHUB_TOKEN-এর মতো no-run guarantee নেই → echo run
++    # তৈরি হয়। ঘরোয়া URL হলে GITHUB_TOKEN (workflow env), অন্যথায় org PAT।
 +    own_repo = os.environ.get("OWN_REPO", "").strip()
-+    own_token = os.environ.get("GITHUB_TOKEN", "").strip()
-+    if own_repo and own_token and f"/repos/{own_repo}/" in url:
-+        return own_token
++    repo_token = os.environ.get("GITHUB_TOKEN", "").strip()
++    if (
++        own_repo
++        and repo_token
++        and url
++        and f"api.github.com/repos/{own_repo}/" in url
++    ):
++        return repo_token
      for key in (
          "ORG_SYNC_TOKEN",
          "ORGANIZATION_SYNC_TOKEN",
-@@ -339,7 +353,7 @@ def get_github_token() -> str:
- def gh_api_request(
-     url: str, method: str = "GET", data: dict[str, Any] | None = None
- ) -> tuple[int, Any]:
--    token = get_github_token()
-+    token = get_github_token(url)
-     headers = {
-         "Accept": "application/vnd.github+json",
-         "User-Agent": "SupremeAI-CrossRepoIssueSync/1.0",
-diff --git a/scripts/ci/test_sync_issue_cross_repo.py b/scripts/ci/test_sync_issue_cross_repo.py
-index e5aa2b6..a470d3a 100644
---- a/scripts/ci/test_sync_issue_cross_repo.py
-+++ b/scripts/ci/test_sync_issue_cross_repo.py
-@@ -3,6 +3,7 @@
- 
- from __future__ import annotations
- 
-+import os
- import sys
- import unittest
- import urllib.parse
-@@ -826,5 +827,35 @@ class CanonicalLabelCompatibilityTests(unittest.TestCase):
+diff --git a/ops/ci/test_sync_issue_cross_repo.py b/ops/ci/test_sync_issue_cross_repo.py
+index 5c638e2..a2e600c 100644
+--- a/ops/ci/test_sync_issue_cross_repo.py
++++ b/ops/ci/test_sync_issue_cross_repo.py
+@@ -826,5 +826,57 @@ class CanonicalLabelCompatibilityTests(unittest.TestCase):
          self.assertEqual(writes, ['type:bug', 'legacy-machine-contract'])
  
  
-+class GitHubTokenSelectionTests(unittest.TestCase):
-+    """নিজের রেপো = GITHUB_TOKEN (echo-run বন্ধ), cross-repo = PAT — #1071।"""
++    def test_local_url_prefers_github_token(self):
++        import os
 +
-+    def setUp(self) -> None:
-+        self._saved = {k: os.environ.get(k) for k in ("OWN_REPO", "GITHUB_TOKEN", "ORG_SYNC_TOKEN")}
-+        os.environ["OWN_REPO"] = sync_mod.PUBLIC_REPO
-+        os.environ["GITHUB_TOKEN"] = "ghs_own_token"
-+        os.environ["ORG_SYNC_TOKEN"] = "ghp_pat_token"
-+
-+    def tearDown(self) -> None:
-+        for key, val in self._saved.items():
-+            if val is None:
++        os.environ["OWN_REPO"] = "Supremeai-bd/supremeai-public"
++        os.environ["GITHUB_TOKEN"] = "ghs_local"
++        os.environ["ORG_SYNC_TOKEN"] = "org_pat"
++        try:
++            self.assertEqual(
++                sync_mod.get_github_token(
++                    "https://api.github.com/repos/Supremeai-bd/supremeai-public/issues/1"
++                ),
++                "ghs_local",
++            )
++        finally:
++            for key in ("OWN_REPO", "GITHUB_TOKEN", "ORG_SYNC_TOKEN"):
 +                os.environ.pop(key, None)
-+            else:
-+                os.environ[key] = val
 +
-+    def test_own_repo_url_uses_anti_loop_github_token(self) -> None:
-+        url = f"https://api.github.com/repos/{sync_mod.PUBLIC_REPO}/issues/1/comments"
-+        self.assertEqual(sync_mod.get_github_token(url), "ghs_own_token")
++    def test_peer_url_falls_back_to_org_token(self):
++        import os
 +
-+    def test_cross_repo_url_keeps_pat_chain(self) -> None:
-+        url = f"https://api.github.com/repos/{sync_mod.SSOT_REPO}/issues/1"
-+        self.assertEqual(sync_mod.get_github_token(url), "ghp_pat_token")
++        os.environ["OWN_REPO"] = "Supremeai-bd/supremeai-public"
++        os.environ["GITHUB_TOKEN"] = "ghs_local"
++        os.environ["ORG_SYNC_TOKEN"] = "org_pat"
++        try:
++            self.assertEqual(
++                sync_mod.get_github_token(
++                    "https://api.github.com/repos/Supremeai-bd/supremeai/issues/1"
++                ),
++                "org_pat",
++            )
++        finally:
++            for key in ("OWN_REPO", "GITHUB_TOKEN", "ORG_SYNC_TOKEN"):
++                os.environ.pop(key, None)
 +
-+    def test_without_own_repo_env_behavior_is_unchanged(self) -> None:
-+        os.environ.pop("OWN_REPO", None)
-+        url = f"https://api.github.com/repos/{sync_mod.PUBLIC_REPO}/issues/1"
-+        self.assertEqual(sync_mod.get_github_token(url), "ghp_pat_token")
++    def test_gh_token_order_is_url_aware(self):
++        import os
++
++        os.environ["OWN_REPO"] = "Supremeai-bd/supremeai-public"
++        os.environ["GITHUB_TOKEN"] = "ghs_local"
++        os.environ["GH_TOKEN"] = "ghp_ordered"
++        try:
++            self.assertEqual(
++                sync_mod.get_github_token(
++                    "https://api.github.com/repos/Supremeai-bd/supremeai-public/issues/1"
++                ),
++                "ghs_local",
++            )
++        finally:
++            for key in ("OWN_REPO", "GITHUB_TOKEN", "GH_TOKEN"):
++                os.environ.pop(key, None)
 +
 +
  if __name__ == "__main__":
