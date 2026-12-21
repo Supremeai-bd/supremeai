@@ -10,8 +10,8 @@ from pathlib import Path
 
 from core.services import plans_ssot
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-EDGE_USER_TEAM = REPO_ROOT / "infrastructure" / "edge-gateway" / "src" / "lib" / "userTeam.ts"
+REPO_ROOT = Path(__file__).resolve().parents[4]
+EDGE_USER_TEAM = REPO_ROOT / "infra" / "edge-gateway" / "src" / "lib" / "userTeam.ts"  # #2567: infrastructure/ → infra/
 
 EXPECTED_SEATS = {"free": 1, "starter": 1, "pro": 10, "enterprise": 50}
 

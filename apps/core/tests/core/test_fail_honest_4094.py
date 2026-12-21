@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-REPO = Path(__file__).resolve().parents[3]  # repo root (tests/core/ → tests → backend → root)
+REPO = Path(__file__).resolve().parents[4]  # repo root (tests/core/ → tests → backend → root)
 BACKEND = (
     Path(__file__).resolve().parents[2]
 )  # core/ (বাংলা #1580: পুরনো backend/ লেআউট থেকে path হালনাগাদ)

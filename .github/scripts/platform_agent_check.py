@@ -536,7 +536,14 @@ def upsert_issue(failures: list[dict], run_url: str, alerts: list[dict] | None =
 # বাংলা মন্তব্য (#46/#26): সব চেক পাস হলে পুরনো ওপেন tracker issue রিকভারি-প্রমাণ
 # কমেন্ট + ক্লোজ — daily-quota-reset-এর পর stale tracker আর অফুরত ভাবে রেখে
 # দেয় না (আগে upsert শুধু কমেন্ট করত, ক্লোজ কখনো নয়)।
-def close_recovered_tracker(run_url: str) -> None:
+# #2617 (2026-12-21): শুধু `failed==[]` যথেষ্ট নয় — credential-শূন্য রানে সব render probe
+# SKIP হয়ে "0 failed" দেখায় এবং সাক্ষ্যহীনভাবে open tracker close হয়ে যেত
+# (১১:26 UTC-এ #2617 ভুল-বন্ধ, যখন ১১:24-এর credentialed sweep এখনো ৪টা build_failed)।
+# `render_pass` = ইতিবাচক প্রমাণ: এই রানে অন্তত একটা render deploy probe সত্যিই PASS করেছে।
+def close_recovered_tracker(run_url: str, *, render_pass: bool) -> None:
+    if not render_pass:
+        print("recovery-close skipped: no render deploy PASS this run (probes skipped — no credentials?)")
+        return
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     q = urllib.parse.quote(f'repo:{REPO} state:open type:issue in:title "{ISSUE_TITLE_PREFIX}"')
     status, data = gh_api("GET", f"/search/issues?q={q}&per_page=1")
@@ -627,7 +634,13 @@ def main() -> int:
     if failed or alerts:
         upsert_issue(failed, run_url, alerts=alerts)
     else:
-        close_recovered_tracker(run_url)
+        # বাংলা (#2617): "no failures" ≠ "recovered" — credential ছাড়া রানে (স্থানীয় চালানো,
+        # vault-less runner) সব render probe SKIP হয় → failed==[] ভুল-সবুজ দেখায় এবং
+        # open tracker-কে সাক্ষ্যহীন "recovered" বলে close করে দিত (১১:26 UTC-এ #2617 হয়েছিল,
+        # যখন ১১:24-এর credentialed sweep এখনো ৪টা build_failed দেখিয়েছিল)। Recovery-এর
+        # ইতিবাচক প্রমাণ লাগবে: এই রানে অন্তত একটা render deploy probe PASS হতে হবে।
+        render_pass = any(r["platform"] == "render" and r["ok"] is True for r in results)
+        close_recovered_tracker(run_url, render_pass=render_pass)
     return 1 if failed else 0
 
 

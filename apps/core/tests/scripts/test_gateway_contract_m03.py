@@ -118,4 +118,4 @@ def test_bypass_ratchet_exit_zero_now():
 
 def test_bypass_scanner_excludes_gateway_home():
     """বাংলা: গেটওয়ের নিজস্ব ভূমি স্ক্যান-বহির্ভূত — নইলে গেটওয়ে নিজেই offender।"""
-    assert "core/llm/llm_gateway/" in bypass_gate.ALLOWED_PREFIXES
+    assert "apps/core/llm/llm_gateway/" in bypass_gate.ALLOWED_PREFIXES  # #2567
