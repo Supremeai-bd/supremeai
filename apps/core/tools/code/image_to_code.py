@@ -171,7 +171,7 @@ class ImageToCode:
 
     async def _call_text_model(self, prompt: str, *, task_type: str = "coding") -> str:
         """Vision-মুক্ত text LLM call — vision key ছাড়াই চলে।"""
-        from brain.model_router import ModelRouter
+        from core.brain.model_router import ModelRouter
 
         router = ModelRouter()
         result = await router.async_route_and_generate(prompt, task_type=task_type, max_cost=0.05)
