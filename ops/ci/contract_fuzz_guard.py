@@ -91,8 +91,8 @@ if hasattr(sys.stdout, "reconfigure"):
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SPEC_PATH = REPO_ROOT / "api-schemas" / "gateway.openapi.yaml"
-BASELINE_PATH = REPO_ROOT / "scripts" / "ci" / "contract_fuzz_baseline.json"
+SPEC_PATH = REPO_ROOT / "config" / "api-schemas" / "gateway.openapi.yaml"
+BASELINE_PATH = REPO_ROOT / "ops" / "ci" / "contract_fuzz_baseline.json"
 PINNED_SCHEMATHESIS = "4.32.7"
 DEFAULT_SEED = 42
 DEFAULT_MAX_TIME = 60
@@ -181,6 +181,12 @@ def run_live_fuzz(max_time: int, seed: int) -> tuple[dict[str, int], int, list[s
     # repo root — the in-repo gateway package lives at the root.
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
+    # বাংলা (#2373 CI-fix): apps/* entry-point-এর ভেতরের absolute import
+    # (`from core…`/`from gateway…`) pytest.ini-এর `pythonpath = . apps apps/core`-এর
+    # মতো apps/ ও apps/core/ ছাড়া খুঁজে পায় না।
+    for _p in (str(REPO_ROOT / "apps"), str(REPO_ROOT / "apps" / "core")):
+        if _p not in sys.path:
+            sys.path.append(_p)
     from schemathesis import openapi as st_openapi
 
     from apps.gateway.service.app import app  # in-repo production implementation

@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import statistics
 import subprocess  # nosec B404 - argv is a static list built from config, never shell=True
 import sys
@@ -66,6 +67,16 @@ def measure_target_ms(target: str, trials: int, python: str | None = None) -> li
     যায় না; টার্গেট কোড-স্নিপেটে ইন্টারপোলেট হয় না, argv[1] হিসেবে যায়।
     """
     exe = python or sys.executable
+    # বাংলা: #2373 CI-fix — pytest.ini-এর `pythonpath = . apps apps/core`-এর সমতায়
+    # PYTHONPATH দিই, নইলে apps/* entry-point-এর ভেতরের absolute import (`from core…`)
+    # রেপো-রুট থেকে খুঁজে পায় না এবং fail-closed হয়।
+    py_path = os.pathsep.join(
+        [str(_REPO_ROOT), str(_REPO_ROOT / "apps"), str(_REPO_ROOT / "apps" / "core")]
+    )
+    env = dict(os.environ)
+    if env.get("PYTHONPATH"):
+        py_path = py_path + os.pathsep + env["PYTHONPATH"]
+    env["PYTHONPATH"] = py_path
     samples: list[int] = []
     for _ in range(trials):
         proc = subprocess.run(  # nosec B603 B607 - static argv; target arrives via argv, not shell
@@ -75,6 +86,7 @@ def measure_target_ms(target: str, trials: int, python: str | None = None) -> li
             timeout=TRIAL_TIMEOUT_S,
             check=False,
             cwd=str(_REPO_ROOT),
+            env=env,
         )
         if proc.returncode != 0:
             raise RuntimeError(
