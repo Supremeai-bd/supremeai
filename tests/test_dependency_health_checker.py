@@ -89,7 +89,8 @@ def test_real_process_deadline_is_enforced(monkeypatch, tmp_path):
 def test_main_uses_argv_and_propagates_failed_checks(
     monkeypatch, tmp_path, studio_present, failed_tool
 ):
-    (tmp_path / "core").mkdir()
+    # #2567 restructure: backend moved core/ -> apps/core/ (match check_dependencies.main)
+    (tmp_path / "apps" / "core").mkdir(parents=True)
     if studio_present:
         (tmp_path / "studio").mkdir()
         (tmp_path / "studio" / "package.json").write_text("{}")
@@ -109,7 +110,7 @@ def test_main_uses_argv_and_propagates_failed_checks(
     else:
         checker.main()
     expected = [(["pnpm", "audit", "--prod"], tmp_path / "studio")] if studio_present else []
-    assert calls == expected + [(["poetry", "check"], tmp_path / "core")]
+    assert calls == expected + [(["poetry", "check"], tmp_path / "apps" / "core")]  # #2567 restructure: backend is apps/core
 
 
 def test_poetry_consistency_is_not_claimed_as_vulnerability_clearance(monkeypatch, tmp_path, capsys):
