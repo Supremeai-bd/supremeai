@@ -209,7 +209,7 @@ def main() -> int:
 
     evidence = {
         "generated_at": _now(),
-        "source": "scripts/ci/secondary_service_probes.py",
+        "source": "ops/ci/secondary_service_probes.py",
         "runtime_status_note": "runtime probe evidence — separate from static/deployment configuration status (#1100)",
         "summary": {
             "probed_ok": sum(1 for r in results if r.get("ok")),

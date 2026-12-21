@@ -31,7 +31,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from scripts.ci.architecture_gap_guardian import (
+from ops.ci.architecture_gap_guardian import (
     Edge,
     Report,
     check_cycles,

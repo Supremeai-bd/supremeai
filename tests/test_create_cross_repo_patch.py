@@ -2,7 +2,7 @@
 # বাংলা মন্তব্য: create_cross_repo_patch.py-এর CLI ও স্লাগ ফিল্টারিং লজিকের ইউনিট টেস্ট
 
 from pathlib import Path
-from scripts.ci.create_cross_repo_patch import sanitize_slug
+from ops.ci.create_cross_repo_patch import sanitize_slug
 
 
 def test_sanitize_slug():

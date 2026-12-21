@@ -18,7 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 BUDGETS: dict[str, int] = {
     # Audit 2026-12-07: দুটোই stale ছিল (৩৫০→২৭১, ২৫০→২১২) — ফাইল ছোট হয়েছিল
     # কিন্তু কেউ বাজেট নামায়নি, ফলে বাজেট কার্যত অকার্যকর হয়ে গিয়েছিল।
-    "scripts/ci/pr_preflight_guard.py": 212,
+    "ops/ci/pr_preflight_guard.py": 212,
     # ── Audit 2026-12-07 (Batch 1.5): the real hotspots, frozen shrink-only ──
     # আগে বাজেট ছিল মাত্র ২টি ফাইলে — দুটোই hotspot নয় — আর ২,০০০–৫,০১৯ লাইনের
     # ৫টি আসল monolith unbudgeted। প্রতিটি সংখ্যা landing-দিনের মাপা লাইন-সংখ্যা,
@@ -39,24 +39,24 @@ BUDGETS: dict[str, int] = {
     # 1935 -> 1648: 2026-12-15 review batch — auth routes (/auth/login, /auth/register,
     # /auth/me, /auth/logout) moved to gateway/service/auth_routes.py (APIRouter,
     # included at the original position). Shrink-only ratchet: ceiling follows down.
-    "gateway/service/app.py": 1648,
+    "apps/gateway/service/app.py": 1648,
     # বাংলা: Batch 5-এ engine-এর নতুন বাসা ছিল flat `chat_completion.py` (1815) — কিন্তু
     # #2202 (E1) সেটিকে `gateway/service/chat_completion/` প্যাকেজে ছড়িয়ে দিলে পুরোনো
     # entry dead হয়ে গিয়েছিল (নিচের টেস্ট লাল)। dead entry hard-cut (Rule 12); প্যাকেজের
     # আসল hotspot `core.py` এখন ল্যান্ডেড-সাইজ 1118 থেকে budgeted (ratchet, বাড়লে fail)।
-    "gateway/service/chat_completion/core.py": 1118,
+    "apps/gateway/service/chat_completion/core.py": 1118,
     # 3342 -> 44: the 3,276-line metadata table moved out. The shrink-only
     # ratchet requires the ceiling to follow it down exactly.
     # #2199: config family moved to core/configuration/ (paths follow, ceilings same)
-    "core/configuration/config_classification.py": 44,
+    "apps/core/configuration/config_classification.py": 44,
     # The table's new home, budgeted from day one so it cannot grow back into
     # the module it was extracted from.
-    "core/configuration/config_specs_data.py": 70,
+    "apps/core/configuration/config_specs_data.py": 70,
     # #1919 frontend_compat স্প্লিটের পর বাজেটও নেমেছে (2278 → 1641 — ratchet);
     # edge-shadowed জাল control-plane স্টাব মোছার পর আবার নামল (1641 → 1336)।
     # #2079 (D2 split): ১১টি domain router gateway/service/compat/*-এ গেল;
     # ফ্যাসাড এখন কেবল spine + ordered transplant (1336 → 361 — ratchet down)।
-    "gateway/service/frontend_compat.py": 361,
+    "apps/gateway/service/frontend_compat.py": 361,
     # ── 2026-12-09: বর্তমান প্রকৃত বাল্কার (মাপা লাইন-সংখ্যা, shrink-only ratchet) ──
     # continuous_agent_loop retired ও bridge.tools.ts রিস্ট্রাকচারের পর নতুন
     # শীর্ষ-বাল্কারগুলো বাজেটে নেওয়া হলো (tests/test_maintainability_guards.py-র
@@ -66,10 +66,10 @@ BUDGETS: dict[str, int] = {
     #   architecture_gap_guardian.py's _PY_PATH_TOKEN_RE (1-line comment + regex edit)    # (collection + kind filter), the stdlib-alias guard in resolve_module, and
     # their audit comments. Deliberate ceiling raise, not drift: all three are
     # audit logic that must live next to the extractor it changes.
-    "scripts/ci/architecture_gap_guardian.py": 2140,
+    "ops/ci/architecture_gap_guardian.py": 2140,
     # বাংলা: DDL (supabase_ddl_*.py), retry wrapper (supabase_retry.py) ও repository mixin
     # (supabase_*_store.py) আলাদা হওয়ার পর 1902 → 495 (ratchet); একই try/except ব্লক supabase_query_helpers.py-তে একীভূত।
-    "core/database/supabase_client.py": 495,
+    "apps/core/database/supabase_client.py": 495,
     # বাংলা: route বডি src/http/*_routes.ts-এ (auth/CORS gate + /sse·/messages·/mcp session
     # টেবিল এখানেই) — 1773 → 862 (shrink-only ratchet)।
     # #2091: caller-resolution/auth প্রিমিটিভ src/http/auth.ts-এ সরানোর পর 862 → 827।

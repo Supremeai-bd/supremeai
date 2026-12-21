@@ -35,7 +35,7 @@ from pathlib import Path
 try:
     from inventory_provenance import collect_provenance
 except ModuleNotFoundError:
-    from scripts.ci.inventory_provenance import collect_provenance
+    from ops.ci.inventory_provenance import collect_provenance
 
 REPO = Path(__file__).resolve().parents[2]
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", ".mypy_cache",

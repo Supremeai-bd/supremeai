@@ -50,7 +50,7 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-DEFAULT_MANIFEST = Path("scripts/ci/satellite_sentinels.json")
+DEFAULT_MANIFEST = Path("ops/ci/satellite_sentinels.json")
 DEFAULT_OPEN_REPO = "Supremeai-bd/supremeai"
 TOKEN_ENV_CHAIN = ["SAT_SYNC_PAT", "OPEN_SYNC_PAT", "GITHUB_TOKEN"]
 MAX_DIFF_HUNKS = 3

@@ -410,7 +410,7 @@ def test_severity_ordering_kept_the_worse_level_on_collapse():
 # বাংলা মন্তব্য (#1102): gate-কে শুধু import নয়, বাস্তব RED/GREEN fixture দিয়ে যাচাই।
 @pytest.fixture
 def canonical_guard_tree(tmp_path):
-    from scripts.ci import duplication_guard
+    from ops.ci import duplication_guard
 
     home = tmp_path / "core/contracts/canonical_status.py"
     home.parent.mkdir(parents=True)
@@ -474,7 +474,7 @@ def test_guard_excludes_test_fixture_classes_only(canonical_guard_tree):
 
 def test_guard_cli_blocks_regression_and_is_in_fast_roster(canonical_guard_tree):
     import subprocess
-    from scripts.ci.run_all_guards import GUARDS, is_fast
+    from ops.ci.run_all_guards import GUARDS, is_fast
 
     guard, root, _ = canonical_guard_tree
     script = ROOT / "scripts/ci/duplication_guard.py"

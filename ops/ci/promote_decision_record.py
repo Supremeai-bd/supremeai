@@ -22,9 +22,9 @@ if str(ROOT) not in sys.path:
 
 import _repo_bootstrap  # noqa: F401 — স্ট্যান্ডঅ্যালোন-রান bootstrap (single-path helper, live: ops-maintenance auto-PR জব 2026-12-01)
 
-from scripts.ci.ai_memory_write_guard import assert_ai_memory_write_allowed
-from scripts.ci.decision_records import collect_document
-from scripts.ci.ingest_pr_knowledge import post_to_supabase
+from ops.ci.ai_memory_write_guard import assert_ai_memory_write_allowed
+from ops.ci.decision_records import collect_document
+from ops.ci.ingest_pr_knowledge import post_to_supabase
 
 
 def stage_candidate(

@@ -2,13 +2,13 @@
 import json
 from pathlib import Path
 
-from scripts.ci.architecture_gap_guardian import (
+from ops.ci.architecture_gap_guardian import (
     Edge,
     _PY_PATH_TOKEN_RE,
     discover_modules,
     extract_dispatcher_edges,
 )
-from scripts.ci.bandit_sast_guard import in_scan_targets
+from ops.ci.bandit_sast_guard import in_scan_targets
 
 ROOT = Path(__file__).resolve().parents[2]
 NEW = 'ops/tooling/evals/golden/run_eval.py'

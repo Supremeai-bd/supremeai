@@ -8,7 +8,7 @@ from pathlib import Path
 
 import yaml
 
-from scripts.ci import semantic_verdict_cache as cache
+from ops.ci import semantic_verdict_cache as cache
 
 ROOT = Path(__file__).resolve().parents[2]
 REPO = "Supremeai-bd/supremeai"
@@ -79,7 +79,7 @@ def test_cli_store_rejects_malformed_input_and_stores_valid_fp(monkeypatch):
 
 
 def _verifier(monkeypatch, comments, verdict):
-    from scripts.ci import ai_semantic_pr_verifier as ver
+    from ops.ci import ai_semantic_pr_verifier as ver
 
     gh = FakeGh(comments)
     monkeypatch.setenv("GITHUB_REPOSITORY", REPO)

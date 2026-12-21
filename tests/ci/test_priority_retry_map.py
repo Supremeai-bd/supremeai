@@ -11,13 +11,13 @@ from pathlib import Path
 
 import pytest
 
-from scripts.ci.priority_retry_map import (
+from ops.ci.priority_retry_map import (
     failed_job_names,
     map_jobs_to_commands,
     select_prior_run,
 )
-from scripts.ci import priority_retry_stage as stage
-from scripts.ci.priority_retry_stage import detail_text, main as stage_main
+from ops.ci import priority_retry_stage as stage
+from ops.ci.priority_retry_stage import detail_text, main as stage_main
 
 
 def test_map_jobs_to_commands_known_and_unknown():

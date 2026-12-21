@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from scripts.ci import plan_render_deploys as planner
+from ops.ci import plan_render_deploys as planner
 
 # বাংলা মন্তব্য (#1502): শুধু native MCP repo-root runtime assets নেয়;
 # Docker core/scraper/worker images-এর context-এর বাইরে bootstrap কপি হয় না।

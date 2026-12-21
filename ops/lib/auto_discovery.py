@@ -362,23 +362,23 @@ def discover_core_modules(root: Optional[Path] = None) -> Dict[str, Path]:
     backend = (root or layout.backend or layout.root).resolve()
     role_candidates: Dict[str, List[str]] = {
         "config": [
-            "core/config.py", "config.py", "core/config/__init__.py",
+            "apps/core/config.py", "config.py", "core/config/__init__.py",
         ],
         "app": [
-            "core/app.py", "app.py", "main.py", "core/app/__init__.py",
+            "apps/core/app.py", "app.py", "main.py", "core/app/__init__.py",
         ],
         "app_builder": [
-            "core/app_builder.py", "app_builder.py",
+            "apps/core/app_builder.py", "app_builder.py",
         ],
         "health": [
-            "core/api/routes/health_routes.py", "core/health_routes.py",
+            "apps/core/api/routes/health_routes.py", "core/health_routes.py",
             "api/routes/health.py", "core/health.py",
         ],
         "routes_dir": [
             "api/routes",
         ],
         "startup_validator": [
-            "core/startup_validator.py",
+            "apps/core/startup_validator.py",
         ],
     }
     found: Dict[str, Path] = {}

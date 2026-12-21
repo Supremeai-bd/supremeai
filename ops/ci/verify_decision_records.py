@@ -32,11 +32,11 @@ if str(REPO_ROOT) not in sys.path:
 
 import _repo_bootstrap  # noqa: F401 — স্ট্যান্ডঅ্যালোন-রান bootstrap (single-path helper, live: ops-maintenance auto-PR জব 2026-12-01)
 
-from scripts.ci.ai_knowledge_exchange import is_clean_knowledge_payload
-from scripts.ci.ai_memory_write_guard import assert_ai_memory_write_allowed
-from scripts.ci.ai_semantic_pr_verifier import _get_api_providers, call_llm_provider
-from scripts.ci.decision_records import CandidateError, _record_blocks
-from scripts.ci.supabase_rest import rest_upsert
+from ops.ci.ai_knowledge_exchange import is_clean_knowledge_payload
+from ops.ci.ai_memory_write_guard import assert_ai_memory_write_allowed
+from ops.ci.ai_semantic_pr_verifier import _get_api_providers, call_llm_provider
+from ops.ci.decision_records import CandidateError, _record_blocks
+from ops.ci.supabase_rest import rest_upsert
 
 VERDICTS = ("database", "trash", "admin")
 STATUS_BY_VERDICT = {"database": "promoted", "trash": "rejected", "admin": "pending_verification"}

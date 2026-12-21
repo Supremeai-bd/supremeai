@@ -14,7 +14,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
 
 import build_secret_registry as registry  # noqa: E402
-from scripts.ci.secret_tools import registry as registry_engine  # noqa: E402
+from ops.ci.secret_tools import registry as registry_engine  # noqa: E402
 
 
 def test_placeholders_are_fake():

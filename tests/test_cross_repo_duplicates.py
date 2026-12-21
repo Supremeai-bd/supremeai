@@ -14,8 +14,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo-root import path, one-liner
 
-from scripts.ci import detect_cross_repo_duplicates as xrd
-from scripts.ci import detect_new_duplicates as canonical_engine
+from ops.ci import detect_cross_repo_duplicates as xrd
+from ops.ci import detect_new_duplicates as canonical_engine
 
 
 def _jscpd_item(kind_file_a: str, kind_file_b: str, lines: int = 20, start_a: int = 1, start_b: int = 5) -> dict:

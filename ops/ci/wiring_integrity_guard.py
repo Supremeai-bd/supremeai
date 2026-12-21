@@ -14,7 +14,7 @@ problem or a missing script is a hard non-zero exit.
 
 Modes
 -----
-``--check``      Validate the LIVE tree's ``scripts/ci/run_all_guards.py`` roster.
+`--check`      Validate the LIVE tree's `ops/ci/run_all_guards.py` roster.
 ``--self-test``  Validate the validator on a synthetic tree inside a temp dir
                  (complete roster must pass; roster with an absent script must
                  fail and name it; malformed roster must be a structural error).
@@ -32,7 +32,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROSTER_RELPATH = Path("scripts/ci/run_all_guards.py")
+ROSTER_RELPATH = Path("ops/ci/run_all_guards.py")
 SCRIPT_SUFFIXES = (".py", ".sh")
 
 
@@ -105,6 +105,7 @@ def _self_test() -> int:
             "    [\"python\", \"scripts/ci/real_guard.py\", \"--self-test\"],\n"
             "]\n"
         )
+        (root_ok / ROSTER_RELPATH).parent.mkdir(parents=True, exist_ok=True)
         (root_ok / ROSTER_RELPATH).write_text(roster_ok, encoding="utf-8")
         missing, errors = check_tree(root_ok)
         if missing or errors:
@@ -119,6 +120,7 @@ def _self_test() -> int:
             "    [\"python\", \"scripts/ci/ghost_guard.py\", \"--self-test\"],\n"
             "]\n"
         )
+        (root_bad / ROSTER_RELPATH).parent.mkdir(parents=True, exist_ok=True)
         (root_bad / ROSTER_RELPATH).write_text(roster_bad, encoding="utf-8")
         (root_bad / "scripts" / "ci" / "real_guard.py").write_text("# real\n", encoding="utf-8")
         missing, errors = check_tree(root_bad)
@@ -130,7 +132,7 @@ def _self_test() -> int:
             failures.append(f"well-formed roster must have no structural errors, got {errors}")
 
     missing, errors = check_tree(Path("/nonexistent-repo-root-for-selftest"))
-    if errors != ["roster not found: scripts/ci/run_all_guards.py"]:
+    if errors != ["roster not found: ops/ci/run_all_guards.py"]:
         failures.append(f"missing roster file must be a structural error, got {errors}")
 
     _, errors = _extract_scripts_from_source("NOT_A_LIST = 1\n")

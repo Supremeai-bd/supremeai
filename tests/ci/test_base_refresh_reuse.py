@@ -17,9 +17,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from scripts.ci import base_refresh_reuse as reuse
-from scripts.ci import queue_landing_hold as qlh
-from scripts.ci import tiny_brain_pr_guard as guard
+from ops.ci import base_refresh_reuse as reuse
+from ops.ci import queue_landing_hold as qlh
+from ops.ci import tiny_brain_pr_guard as guard
 
 ROOT = Path(__file__).resolve().parents[2]
 REPO = "Supremeai-bd/supremeai"

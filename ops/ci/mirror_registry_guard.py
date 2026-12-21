@@ -37,7 +37,7 @@ import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_REGISTRY = REPO_ROOT / "scripts" / "ci" / "mirror_registry.json"
+DEFAULT_REGISTRY = REPO_ROOT / "ops" / "ci" / "mirror_registry.json"
 DEFAULT_ALLOWLIST = REPO_ROOT / "scripts" / "ci" / "cross_repo_clone_allowlist.json"
 
 REQUIRED_TOP = {"schema", "updated", "entries"}

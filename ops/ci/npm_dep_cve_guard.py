@@ -112,7 +112,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GUARD_TAG = "[npm-dep-cve-guard]"
-BASELINE_PATH = Path("scripts/ci/npm_dep_cve_baseline.json")
+BASELINE_PATH = Path("ops/ci/npm_dep_cve_baseline.json")
 LOCK_PATHS = (
     Path("infrastructure/mcp-control-plane/package-lock.json"),
     Path(".agents/skills/devtools-audit/package-lock.json"),
@@ -467,7 +467,7 @@ def run_self_test() -> int:
         (root / ".agents/skills/devtools-audit").mkdir(parents=True)
         (root / "browser/cloudflare-worker").mkdir(parents=True)
         (root / "vscode/extension").mkdir(parents=True)
-        (root / "scripts/ci").mkdir(parents=True)
+        (root / "ops/ci").mkdir(parents=True)
         (root / "infrastructure/mcp-control-plane/package-lock.json").write_text(
             json.dumps({"lockfileVersion": 3, "packages": {
                 "node_modules/express": {"version": "4.21.2"}}}))

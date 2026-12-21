@@ -3,7 +3,7 @@
 
 import json
 from pathlib import Path
-from scripts.ci.sync_to_public_repo import (
+from ops.ci.sync_to_public_repo import (
     sync_platform_endpoints_ts,
     sync_models_json,
     sync_security_md,

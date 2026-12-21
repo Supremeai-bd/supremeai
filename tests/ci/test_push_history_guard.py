@@ -17,7 +17,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from scripts.ci import push_history_guard as guard  # noqa: E402
+from ops.ci import push_history_guard as guard  # noqa: E402
 
 
 def _git(cwd: Path, *args: str) -> str:

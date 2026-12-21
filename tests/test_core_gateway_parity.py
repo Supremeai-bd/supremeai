@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from scripts.ci.core_gateway_parity_guard import REPO_ROOT, check_parity, run_self_test
+from ops.ci.core_gateway_parity_guard import REPO_ROOT, check_parity, run_self_test
 
 _REEXPORT = "from core.services.shared_mod import *  # noqa: F401, F403"
 

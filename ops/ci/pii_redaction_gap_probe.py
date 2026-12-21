@@ -27,7 +27,7 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
-from core.contracts.redaction import redact
+from apps.core.contracts.redaction import redact
 
 # ---------------------------------------------------------------------------
 # Fixtures: federation-realistic lanes named in #1784 (web research, browser
@@ -42,7 +42,7 @@ PII_ADDRESS = "42 Gulshan Avenue, Dhaka 1212"
 PII_IBAN = "DE89 3704 0044 0532 0130 00"
 
 # Built at RUNTIME from chr codes — this environment's secret-literal rewrite
-# hook (core.security instrumentation observed 2026-10-28) redacts
+# hook (apps.core.security instrumentation observed 2026-10-28) redacts
 # secret-shaped string CONSTANTS at import time, which would make the
 # value-side lane self-fulfilling. Computed strings measure the actual
 # redact() contract, not the environment hook.

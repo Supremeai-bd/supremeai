@@ -130,47 +130,47 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 CI_GUARDS: list[tuple[str, list[str], str]] = [
     (
         "Boundary Sanitization",
-        ["python", "scripts/ci/boundary_sanitization_guard.py", "--self-test"],
+        ["python", "ops/ci/boundary_sanitization_guard.py", "--self-test"],
         "Check domain mirror paths. Run: python scripts/ci/boundary_sanitization_guard.py --files <changed-files>",
     ),
     (
         "Issue Template",
-        ["python", "scripts/ci/issue_template_guard.py", "--self-test"],
+        ["python", "ops/ci/issue_template_guard.py", "--self-test"],
         "Issue body missing required sections. Fix template in .github/ISSUE_TEMPLATE/.",
     ),
     (
         "Frontend Performance",
-        ["python", "scripts/ci/frontend_performance_guard.py", "--self-test"],
+        ["python", "ops/ci/frontend_performance_guard.py", "--self-test"],
         "FCP > 1.0s or missing React.lazy(). Add code-splitting to heavy routes in studio/.",
     ),
     (
         "Federation Anchors",
-        ["python", "scripts/ci/federation_anchors.py", "--self-test"],
+        ["python", "ops/ci/federation_anchors.py", "--self-test"],
         "Anchor hub SSOT broken. Verify 6 active domain anchors (#749..#762) in federation_anchors.py.",
     ),
     (
         "Satellite Board",
-        ["python", "scripts/ci/satellite_board_guard.py", "--self-test"],
+        ["python", "ops/ci/satellite_board_guard.py", "--self-test"],
         "Satellites have open issues/PRs (0-policy violation). Close or migrate them.",
     ),
     (
         "Admin Sovereignty",
-        ["python", "scripts/ci/admin_sovereignty_guard.py", "--self-test"],
+        ["python", "ops/ci/admin_sovereignty_guard.py", "--self-test"],
         "Admin bypass detected. Remove any agent-writable admin overrides.",
     ),
     (
         "Cross-Platform Invariants",
-        ["python", "scripts/ci/cross_platform_invariant_guard.py", "--self-test"],
+        ["python", "ops/ci/cross_platform_invariant_guard.py", "--self-test"],
         "Platform-specific code detected. Use pathlib/os.path and avoid shell-isms.",
     ),
     (
         "Master Secret Shield",
-        ["python", "scripts/ci/master_secret_shield.py", "--self-test"],
+        ["python", "ops/ci/master_secret_shield.py", "--self-test"],
         "High-entropy secret detected. Remove token/key from source and rotate it.",
     ),
     (
         "Deploy Preflight",
-        ["python", "scripts/ci/deploy_preflight_guard.py", "--self-test"],
+        ["python", "ops/ci/deploy_preflight_guard.py", "--self-test"],
         "Deploy preflight failed. Verify env vars and service topology.",
     ),
 ]

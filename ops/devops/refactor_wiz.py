@@ -33,12 +33,12 @@ import litellm
 # --- Path Setup ---
 # বাংলা মন্তব্য: ক্লিন ইমপোর্ট স্ট্রাকচার এবং পাথ রেজোলিউশন নিশ্চিত করা হচ্ছে।
 try:
-    from core.config import settings
+    from apps.core.config import settings
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent / "backend"))
     sys.path.insert(0, str(Path(__file__).resolve().parent / "scripts"))
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from core.config import settings
+    from apps.core.config import settings
 
 # --- Configuration ---
 logging.basicConfig(level=logging.INFO, format='[%(levelname)s] %(message)s')

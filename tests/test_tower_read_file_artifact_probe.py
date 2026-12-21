@@ -20,7 +20,7 @@ import io
 import unittest
 from contextlib import redirect_stdout
 
-from scripts.ci.tower_read_file_artifact_probe import (
+from ops.ci.tower_read_file_artifact_probe import (
     SUSPECT,
     classify,
     git_blob_sha,

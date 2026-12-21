@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from scripts.ci.owner_action_queue_guard import lint_queue, self_test
-from scripts.ci.owner_action_queue_guard import SELF_TEST_BODIES
+from ops.ci.owner_action_queue_guard import lint_queue, self_test
+from ops.ci.owner_action_queue_guard import SELF_TEST_BODIES
 
 
 def test_clean_queue_has_no_problems():

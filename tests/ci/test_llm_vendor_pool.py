@@ -6,9 +6,9 @@ import json
 
 import pytest
 
-from scripts.ci import ai_pr_review as review
-from scripts.ci import ai_review_panel as panel
-from scripts.ci import llm_vendor_pool as vp
+from ops.ci import ai_pr_review as review
+from ops.ci import ai_review_panel as panel
+from ops.ci import llm_vendor_pool as vp
 
 POL = dict(review.DEFAULT_POLICY)
 GEMINI = [{"name": "gemini", "key": f"g{i}", "model": m} for m in ("gemini-flash-lite-latest", "gemini-2.5-flash")

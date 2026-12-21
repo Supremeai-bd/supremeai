@@ -35,7 +35,7 @@ import time
 import urllib.error
 import urllib.request
 
-from core.utils.api_key_resolver import resolve_numbered_key
+from apps.core.utils.api_key_resolver import resolve_numbered_key
 
 SLOT_RULES = "slot must match agent-N (e.g. agent-4)"
 TTL_SECONDS = 300

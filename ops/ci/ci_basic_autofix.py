@@ -27,20 +27,20 @@ except ModuleNotFoundError:  # package-import lane
 PROTECTED_PREFIXES = (
     ".github/workflows/",
     "core/secrets/",
-    "scripts/ci/tiny_brain_pr_guard.py",
-    "scripts/ci/base_refresh_reuse.py",
+    "ops/ci/tiny_brain_pr_guard.py",
+    "ops/ci/base_refresh_reuse.py",
     "config/service_registry.yaml",
     "render.yaml",
 )
 
 ALLOWLIST = {
     "module_layout_guard": {
-        "cmd": [sys.executable, "scripts/ci/module_layout_guard.py", "--update"],
+        "cmd": [sys.executable, "ops/ci/module_layout_guard.py", "--update"],
         "allowed_paths": ("config/ci/module_layout_baseline.json", "docs/architecture/MODULE_MAP.md"),
         "reason": "stale module layout baseline/map",
     },
     "architecture_gap_guardian": {
-        "cmd": [sys.executable, "scripts/ci/architecture_gap_guardian.py", "--write"],
+        "cmd": [sys.executable, "ops/ci/architecture_gap_guardian.py", "--write"],
         "allowed_paths": (
             "docs/generated/architecture_gap_map.json",
             "docs/generated/architecture_gap_map.mmd",

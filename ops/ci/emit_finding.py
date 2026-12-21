@@ -18,7 +18,7 @@ pipeline summary always shows errors, warnings **and** hints in an organized way
 
 Usage (from a guard script)::
 
-    from scripts.ci.emit_finding import emit_warning, emit_hint
+    from ops.ci.emit_finding import emit_warning, emit_hint
 
     emit_warning("Redis quota monitor could not complete (exit 3)")
     emit_hint("cloudflare:primary at 80% (4/5 cron triggers used)")

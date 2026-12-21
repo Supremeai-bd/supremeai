@@ -27,12 +27,12 @@ as a raw substring of the source text. Two things follow from that:
 
 MEASURED before/after (same repo):
     module                              before            after
-    core.cache.redis_manager            "NEVER called"    88 importers, LIVE
-    core.database.supabase_client       "NEVER called"    7 importers, LIVE
-    core.api.routes.mcp_hub             "NEVER called"    LIVE (dynamic mount)
-    core.memory.rag_pipeline            "NEVER called"    LIVE (lazy import)
-    core.brain.task_execution_engine    "disconnected"    LIVE (lazy import)
-    core.brain.reasoning_orchestrator   "disconnected"    LIVE (lazy import)
+    apps.core.cache.redis_manager            "NEVER called"    88 importers, LIVE
+    apps.core.database.supabase_client       "NEVER called"    7 importers, LIVE
+    apps.core.api.routes.mcp_hub             "NEVER called"    LIVE (dynamic mount)
+    apps.core.memory.rag_pipeline            "NEVER called"    LIVE (lazy import)
+    apps.core.brain.task_execution_engine    "disconnected"    LIVE (lazy import)
+    apps.core.brain.reasoning_orchestrator   "disconnected"    LIVE (lazy import)
 
 DESIGN
 ------
@@ -43,7 +43,7 @@ DESIGN
   imports ``api.routes.*``), so a name that fails under its own package prefix is
   retried under the other candidates before being dropped. This is why
   ``"api.routes.mcp_hub"`` — a *string* in ``core/api/routers.py`` — still
-  resolves to ``core.api.routes.mcp_hub``.
+  resolves to ``apps.core.api.routes.mcp_hub``.
 * **Edge kinds** (import, type_checking, string, dynamic, script, dispatch,
   shell), because several are invisible to a plain
   ``import`` walk and would otherwise produce false "unreachable" verdicts:
@@ -106,8 +106,8 @@ SCAN_ROOTS = ("gateway", "core", "browser")
 #:
 #: Why this matters: the first two drafts of this file carried a literal tuple,
 #: and the second one was wrong in a way that made the whole gateway look dead
-#: (it named ``gateway.main``, the boot-smoke factory, while production runs
-#: ``uvicorn gateway.service.app:app``). Any hand-maintained list of "important
+#: (it named ``apps.gateway.main``, the boot-smoke factory, while production runs
+#: ``uvicorn apps.gateway.service.app:app``). Any hand-maintained list of "important
 #: modules" rots the moment someone ships a service. The registry cannot rot
 #: silently, because ``--check`` fails if a declared service stops resolving.
 SERVICE_REGISTRY_PATH = ROOT / "config/service_registry.yaml"
@@ -115,7 +115,7 @@ SERVICE_REGISTRY_PATH = ROOT / "config/service_registry.yaml"
 #: Fallback when the registry is unavailable or unreadable. Used ONLY so the tool
 #: degrades loudly rather than reporting everything dead; a warning is emitted.
 #: This is not the source of truth and is never consulted when the registry loads.
-_FALLBACK_ENTRYPOINTS = ("gateway.service.app", "core.services.worker.main", "core.services.brain.main")
+_FALLBACK_ENTRYPOINTS = ("apps.gateway.service.app", "apps.core.services.worker.main", "apps.core.services.brain.main")
 
 #: Never counted as importers/nodes: tests assert behaviour, they are not traffic.
 #: Matched on path SEGMENTS (not substrings) so a production file called
@@ -132,7 +132,7 @@ _TEST_FILE_PREFIXES = ("test_",)
 _TEST_FILE_SUFFIXES = ("_test.py",)
 _TEST_FILE_NAMES = frozenset({"conftest.py"})
 
-BASELINE_PATH = ROOT / "scripts/ops/architecture_gap_baseline.json"
+BASELINE_PATH = ROOT / "ops/ops/architecture_gap_baseline.json"
 OUT_MMD = ROOT / "docs/generated/architecture_gap_map.mmd"
 OUT_JSON = ROOT / "docs/generated/architecture_gap_map.json"
 
@@ -140,7 +140,7 @@ OUT_JSON = ROOT / "docs/generated/architecture_gap_map.json"
 #: it runs on a real request. The distinction is reported, not penalised.
 _STRING_MODULE_RE = re.compile(r"^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*){2,}$")
 _DYNAMIC_PREFIXES = (
-    "api.", "core.", "agents.", "memory.", "services.", "brain.",
+    "api.", "core.", "apps.core.", "agents.", "memory.", "services.", "brain.",
     "database.", "cache.", "tools.", "gateway.", "browser.",
 )
 
@@ -310,7 +310,7 @@ def compute_path_roots(root: Path) -> Tuple[str, ...]:
         if (child / "__init__.py").exists():
             roots.append(f"{child.name}.")
     # Namespace packages: a directory with .py files but no __init__.py is still
-    # importable once its PARENT is on sys.path (``scripts.agents.*`` works when
+    # importable once its PARENT is on sys.path (``ops.agents.*`` works when
     # ``scripts/`` is a root). Registering every such parent makes sibling imports
     # resolvable instead of looking deleted.
     for scan_root in discover_scan_roots(root):
@@ -350,7 +350,7 @@ def resolve_module(
     (``api.routes.x`` -> ``core.api.routes.x``).
     """
     # A STDLIB head must never resolve to a first-party module. Measured
-    # (#1969): the path-root loop tried ``core.api.routes.`` + ``email`` for a
+    # (#1969): the path-root loop tried ``apps.core.api.routes.`` + ``email`` for a
     # plain ``import email`` (stdlib), fabricating the email SCC. Only STDLIB
     # is checked here — a THIRD_PARTY check is unsafe because pkgutil also
     # enumerates scripts/ci/*.py (sys.path[0]) and would mark our own bare
@@ -397,7 +397,7 @@ def _module_from_path_token(token: str, modules: Dict[str, Path]) -> Optional[st
     """Map an entrypoint token to a module name, trying every plausible reading.
 
     Handles the three shapes the registry actually uses:
-      * ``gateway.service.app:app``            -> dotted module before the colon
+      * ``apps.gateway.service.app:app``            -> dotted module before the colon
       * ``core/services/worker/main.py``       -> file path
       * ``main.py``                            -> file, resolved via the service
                                                   directory or Dockerfile context
@@ -619,7 +619,7 @@ def _is_dynamic_module_string(value: str) -> bool:
 #: is live, and ignoring them was measured to make every roster-driven guard
 #: look unreachable (the roster is invoked from YAML only). G10 (2026-11-26)
 #: moved deep-audit/live-smoke steps into composites; without the actions glob
-#: `scripts.ci.resolve_production_targets` became falsely unreachable.
+#: `ops.ci.resolve_production_targets` became falsely unreachable.
 _NON_PYTHON_DISPATCHERS = (
     ".github/workflows/*.yml",
     ".github/actions/**/action.yml",
@@ -690,7 +690,7 @@ def compute_first_party_heads(modules: Dict[str, Path]) -> Set[str]:
       runtime inserts ``core/`` on ``sys.path``.
 
     Only the FIRST path-root segment contributes a head. Stripping arbitrary deep
-    namespace prefixes (``core.tools.mcp.`` -> ``mcp``) made ``mcp`` look
+    namespace prefixes (``apps.core.tools.mcp.`` -> ``mcp``) made ``mcp`` look
     first-party, so the real third-party ``mcp`` SDK's absence was reported as a
     dangling reference (measured: 13 false dangling refs across 4 files).
     """
@@ -849,7 +849,7 @@ def compute_third_party_heads(root: Optional[Path] = None) -> Set[str]:
     ``core/github/`` (deleted in #1612): ``from github import Github`` is PyGithub
     (external), while ``from github.constitution import ...`` was ours. Resolving the ambiguity
     by filesystem alone produced 60 false dangling references, including
-    ``core.api.routes.dock_integrations -> github.Github`` where ``github`` is
+    ``apps.core.api.routes.dock_integrations -> github.Github`` where ``github`` is
     simply not installed in the analysis environment.
     """
     names: Set[str] = set()
@@ -933,7 +933,7 @@ def _is_first_party_reference(dotted: str) -> bool:
     # stdlib always wins.
     if head in _STDLIB_HEADS or head in _THIRD_PARTY_HEADS or head.lower() in _DECLARED_DEPS:
         return False
-    # A NAME THAT NAMES A DIRECTORY OF OURS IS NOT MISSING. ``scripts.agents`` is
+    # A NAME THAT NAMES A DIRECTORY OF OURS IS NOT MISSING. ``ops.agents`` is
     # a namespace package; the module map keys repo-relative *files*, so the
     # package itself never appears in it and looked deleted (measured: 5 false
     # positives). Checked against every derived root, not just the repo root.
@@ -1134,7 +1134,7 @@ def extract_edges(
                 # dangling import looked satisfied by the bare package root).
                 dst = resolve_module(node.module, modules, strict=True)
                 if dst is None:
-                    # ``from scripts.advanced_analysis import duplicate_logic_detector``:
+                    # ``from ops.advanced_analysis import duplicate_logic_detector``:
                     # the package is a NAMESPACE package (no __init__.py), so it is
                     # never a module key — but the imported name is a real submodule.
                     # Dropping this edge made live, lazily-imported submodules look
@@ -1164,7 +1164,7 @@ def extract_edges(
                     # ``from pkg import submodule`` -> prefer the submodule node.
                     dst = submod
                 # NOTE: when ``dst`` resolves but ``dst.alias`` does not, that is
-                # NOT reported. ``from core.config import settings`` imports a
+                # NOT reported. ``from apps.core.config import settings`` imports a
                 # symbol, not a module, and functions/classes/variables are
                 # lowercase about as often as they are capitalised. Deciding
                 # "deleted submodule vs imported symbol" needs a per-module symbol
@@ -1216,7 +1216,7 @@ def extract_edges(
             # SCRIPT PATHS stored as data. The dispatcher pattern — a list of
             # ``"scripts/ci/<name>.py"`` strings that a runner iterates — used to
             # contribute NO edges, so every module invoked that way was reported
-            # unreachable. Measured: `scripts.ci.guard_inventory` was newly
+            # unreachable. Measured: `ops.ci.guard_inventory` was newly
             # created, correctly registered in run_all_guards.py, and still
             # reported as dead code by --check.
             if node.value.endswith(".py") and "/" in node.value:
@@ -1405,7 +1405,7 @@ def extract_dispatcher_edges(root: Path, modules: Dict[str, Path]) -> List[Edge]
         ):
             name = m.group(1) or m.group(2)
             target = root / "scripts" / "ci" / f"{name}.py"
-            mod_id = f"scripts.ci.{name}"
+            mod_id = f"ops.ci.{name}"
             if target.is_file() and mod_id in modules:
                 edges.append(Edge(src=src, dst=mod_id, kind="dispatch"))
     return edges
@@ -1513,8 +1513,8 @@ def compute_reachability(report: Report) -> Report:
     1. A module that calls ``import_module(<non-literal>)`` can reach anything
        under its own package, so its whole subtree is marked reachable. Measured
        on this repo that rescues ~695 modules that would otherwise be reported
-       dead while running fine in production (``core.models`` and
-       ``core.api.routes`` both import their own directory at import time).
+       dead while running fine in production (``apps.core.models`` and
+       ``apps.core.api.routes`` both import their own directory at import time).
     2. Reachability is not "has an importer". A module reached only through such
        an opaque call is live but unattributed; it is reported in ``floating``
        rather than being called dead.
@@ -1685,7 +1685,7 @@ def build_json(report: Report) -> dict:
     total = len(report.modules)
     _cycles = find_cycles(report)
     return {
-        "generated_by": "scripts/ci/architecture_gap_guardian.py",
+        "generated_by": "ops/ci/architecture_gap_guardian.py",
         "derivation": {
             "entrypoints_from": "config/service_registry.yaml",
             "scan_roots": list(report.scan_roots),
@@ -1822,10 +1822,10 @@ def self_test() -> int:
             failures.append(label)
 
     modules = {
-        "gateway.main": Path("gateway/main.py"),
-        "core.lifespan": Path("core/lifespan.py"),
-        "core.database.supabase_client": Path("core/database/supabase_client.py"),
-        "core.api.routes.mcp_hub": Path("core/api/routes/mcp_hub.py"),
+        "apps.gateway.main": Path("apps/gateway/main.py"),
+        "apps.core.lifespan": Path("apps/core/lifespan.py"),
+        "apps.core.database.supabase_client": Path("apps/core/database/supabase_client.py"),
+        "apps.core.api.routes.mcp_hub": Path("apps/core/api/routes/mcp_hub.py"),
         "core.orphan_module": Path("core/orphan_module.py"),
         "core.tests.test_x": Path("core/tests/test_x.py"),
     }
@@ -1843,7 +1843,7 @@ def self_test() -> int:
     )
     # Fixed synthetic state: the self-test must not depend on what happens to be
     # installed in the interpreter running it.
-    _PATH_ROOTS = ("", "core.")
+    _PATH_ROOTS = ("", "apps.core.", "core.")
     _MODULE_ALIASES = {}
     _FIRST_PARTY_HEADS = {"core", "gateway", "browser"}
     _THIRD_PARTY_HEADS = {"fastapi", "pydantic", "httpx"}
@@ -1852,34 +1852,34 @@ def self_test() -> int:
 
     # 1. A plain import from a live file makes the target live.
     edges, _ = extract_edges(
-        "core.lifespan",
-        "from core.database.supabase_client import db\n",
+        "apps.core.lifespan",
+        "from apps.core.database.supabase_client import db\n",
         modules,
     )
-    check("plain import edge missing", any(e.dst == "core.database.supabase_client" for e in edges))
+    check("plain import edge missing", any(e.dst == "apps.core.database.supabase_client" for e in edges))
 
     # 2. The mount-table string form resolves under the core/ sys.path root.
     edges, _ = extract_edges(
-        "core.lifespan",
+        "apps.core.lifespan",
         'ROUTERS = {"path": "api.routes.mcp_hub"}\n',
         modules,
     )
     check(
         "module-path string not resolved to core.*",
-        any(e.dst == "core.api.routes.mcp_hub" and e.kind == "string" for e in edges),
+        any(e.dst == "apps.core.api.routes.mcp_hub" and e.kind == "string" for e in edges),
     )
 
     # 3. A lazy (function-body) import still counts — it runs on a real request.
     edges, _ = extract_edges(
-        "core.lifespan",
-        "def f():\n    from core.api.routes.mcp_hub import router\n",
+        "apps.core.lifespan",
+        "def f():\n    from apps.core.api.routes.mcp_hub import router\n",
         modules,
     )
-    check("lazy import ignored", any(e.dst == "core.api.routes.mcp_hub" for e in edges))
+    check("lazy import ignored", any(e.dst == "apps.core.api.routes.mcp_hub" for e in edges))
 
     # 4. importlib literal argument counts.
     edges, _ = extract_edges(
-        "core.lifespan",
+        "apps.core.lifespan",
         'import importlib\nimportlib.import_module("core.orphan_module")\n',
         modules,
     )
@@ -1919,49 +1919,49 @@ def self_test() -> int:
     # to the submodule, not a silently dropped reference.
     ns_modules = {
         "scripts.ci.detect": Path("scripts/ci/detect.py"),
-        "scripts.advanced_analysis.logic": Path("scripts/advanced_analysis/logic.py"),
+        "ops.advanced_analysis.logic": Path("ops/advanced_analysis/logic.py"),
     }
     edges, _ = extract_edges(
         "scripts.ci.detect",
-        "def f():\n    from scripts.advanced_analysis import logic as lg\n",
+        "def f():\n    from ops.advanced_analysis import logic as lg\n",
         ns_modules,
     )
     check(
         "namespace-package submodule import dropped",
-        any(e.dst == "scripts.advanced_analysis.logic" for e in edges),
+        any(e.dst == "ops.advanced_analysis.logic" for e in edges),
     )
 
     # 5. Reachability + classification on a synthetic graph.
     rep = Report(modules=modules)
-    rep.entrypoints_found = ["gateway.main"]
+    rep.entrypoints_found = ["apps.gateway.main"]
     rep.edges = [
-        Edge("gateway.main", "core.lifespan", "import"),
-        Edge("core.lifespan", "core.database.supabase_client", "import"),
-        Edge("core.lifespan", "core.api.routes.mcp_hub", "string"),
+        Edge("apps.gateway.main", "apps.core.lifespan", "import"),
+        Edge("apps.core.lifespan", "apps.core.database.supabase_client", "import"),
+        Edge("apps.core.lifespan", "apps.core.api.routes.mcp_hub", "string"),
     ]
     compute_reachability(rep)
-    check("live importer judged unreachable", "core.database.supabase_client" in rep.reachable)
-    check("dynamically mounted module judged unreachable", "core.api.routes.mcp_hub" in rep.reachable)
+    check("live importer judged unreachable", "apps.core.database.supabase_client" in rep.reachable)
+    check("dynamically mounted module judged unreachable", "apps.core.api.routes.mcp_hub" in rep.reachable)
     check("orphan judged reachable", "core.orphan_module" in rep.unreachable)
     check(
         "test module counted as production dead code",
         "core.tests.test_x" not in rep.unreachable or _is_test_path(Path("core/tests/test_x.py")),
     )
-    check("reachable module reported floating", "core.database.supabase_client" not in rep.floating)
+    check("reachable module reported floating", "apps.core.database.supabase_client" not in rep.floating)
 
     # 5b. Dangling-reference detection: a missing MODULE is reported, a missing
     # SYMBOL is not, and a hostname is never a module path.
-    modules2 = {"core.lifespan": Path("core/lifespan.py"), "core": Path("core/__init__.py")}
+    modules2 = {"apps.core.lifespan": Path("apps/core/lifespan.py"), "core": Path("apps/core/__init__.py")}
     miss: List[str] = []
-    extract_edges("core.lifespan", "from core.gone_module import Thing\n", modules2, miss, [])
+    extract_edges("apps.core.lifespan", "from core.gone_module import Thing\n", modules2, miss, [])
     check("missing module not reported", "core.gone_module" in miss)
 
     miss2: List[str] = []
-    extract_edges("core.lifespan", "from core import helper_symbol\n", modules2, miss2, [])
+    extract_edges("apps.core.lifespan", "from core import helper_symbol\n", modules2, miss2, [])
     check("imported symbol wrongly reported as missing module", miss2 == [])
 
     miss3: List[str] = []
-    extract_edges("core.lifespan", "import json\nimport fastapi\n", modules2, miss3, [])
+    extract_edges("apps.core.lifespan", "import json\nimport fastapi\n", modules2, miss3, [])
     check("stdlib/third-party import reported as missing", miss3 == [])
 
     check("hostname treated as a module path", not _is_dynamic_module_string("api.openai.com"))

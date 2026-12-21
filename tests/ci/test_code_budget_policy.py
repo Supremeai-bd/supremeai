@@ -13,9 +13,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from scripts.ci import code_budget_landing as landing
-from scripts.ci import code_budget_policy as policy_mod
-from scripts.ci import tiny_brain_pr_guard as guard
+from ops.ci import code_budget_landing as landing
+from ops.ci import code_budget_policy as policy_mod
+from ops.ci import tiny_brain_pr_guard as guard
 from workflow_split_support import unified_jobs  # noqa: E402 — unified umbrella + _ci-*.yml অংশ
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -221,7 +221,7 @@ def test_calibration_replays_history_with_the_same_policy(tmp_path, monkeypatch)
     """বাংলা: calibrator নিজের সংখ্যা বানায় না — ইতিহাস একই নীতিতে আবার বিচার করে hold rate মাপে।"""
     import subprocess
 
-    from scripts.ci import calibrate_code_budgets as cal
+    from ops.ci import calibrate_code_budgets as cal
 
     def git(*args):
         subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True)

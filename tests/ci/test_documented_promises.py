@@ -54,7 +54,7 @@ def test_header_no_longer_claims_a_job_that_does_not_exist() -> None:
 
 def test_lockfile_guard_targets_a_file_that_exists() -> None:
     """গার্ডের লক্ষ্য ভুল ফাইল হলে সে চিরকাল SKIP করে — তাই পাথটাই যাচাই।"""
-    from scripts.ci import lockfile_promise_guard as guard  # noqa: PLC0415
+    from ops.ci import lockfile_promise_guard as guard  # noqa: PLC0415
 
     target = REPO_ROOT / guard.PIPELINE_REL
     assert target.is_file(), (

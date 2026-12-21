@@ -5,9 +5,9 @@ from unittest.mock import Mock
 
 import pytest
 
-from scripts.ci import gemini_embedding as embedding
-from scripts.ci import ingest_pr_knowledge as ingest
-from scripts.ci import kaggle_learning_bridge as kaggle
+from ops.ci import gemini_embedding as embedding
+from ops.ci import ingest_pr_knowledge as ingest
+from ops.ci import kaggle_learning_bridge as kaggle
 
 
 def test_same_helper_is_used_by_both_ci_callers():

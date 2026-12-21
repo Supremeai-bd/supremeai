@@ -117,7 +117,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GUARD_TAG = "[radar-index-freshness-guard]"
 INDEX_REL = "docs/SCOUT_RADAR_INDEX.md"
-BASELINE_PATH = Path("scripts/ci/radar_index_freshness_baseline.json")
+BASELINE_PATH = Path("ops/ci/radar_index_freshness_baseline.json")
 # Invariant G (#3557): the live pin's carrier — the pytest file whose
 # test_live_repo_sweep_passes sweeps REPO_ROOT and asserts the pointer.
 TEST_REL = "tests/test_radar_index_freshness_guard.py"
@@ -1279,7 +1279,7 @@ def build_baseline(root: Path) -> dict:
         "schema": "radar-index-freshness-baseline/2",
         "generatedAt": datetime.now(timezone.utc).date().isoformat(),
         "headAtGeneration": _git_head_provenance(root),
-        "probe": "scripts/ci/radar_index_freshness_guard.py",
+        "probe": "ops/ci/radar_index_freshness_guard.py",
         "note": "shrink-only floor over the citation-ghost and commit-subject-ghost classes "
                 "(#2187: D lands first-run-clean — its floor is born empty); "
                 "key = [kind, file, base] / [kind, base, subject]. "

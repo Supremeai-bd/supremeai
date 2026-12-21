@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from scripts.ci.nightly_bisect import (
+from ops.ci.nightly_bisect import (
     BisectResult,
     bisect_nodeid,
     extract_pr_number,

@@ -45,10 +45,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 ROLLBACK_DOC = Path("docs/runbooks/rollback.md")
 DRILL_DOC = Path("docs/DISASTER_RECOVERY_RUNBOOK.md")
-TRIGGER_TOOL = Path("scripts/ci/render_trigger_deploy.py")
+TRIGGER_TOOL = Path("ops/ci/render_trigger_deploy.py")
 RENDER_TOOLS = (
-    Path("scripts/deploy/check_render.py"),
-    Path("scripts/deploy/disaster_recovery_test.py"),
+    Path("ops/deploy/check_render.py"),
+    Path("ops/deploy/disaster_recovery_test.py"),
 )
 DEPLOY_WORKFLOW = Path(".github/workflows/unified-pipeline.yml")
 #: The rollback lane lives inside the unified pipeline as a dispatch input.

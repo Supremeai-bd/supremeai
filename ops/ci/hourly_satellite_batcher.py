@@ -91,7 +91,7 @@ ROUTING_MATRIX: Final = (
     ("infra/", "infra"),
     ("docs/archive/", "archive"),
     ("docs/ledger/", "archive"),
-    ("scripts/agents/", None),  # None ⇒ monorepo-designated (always-synced channel)
+    ("ops/agents/", None),  # None ⇒ monorepo-designated (always-synced channel)
     ("docs/", None),
     ("patches/", None),
 )
