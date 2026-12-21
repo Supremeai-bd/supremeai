@@ -84,3 +84,53 @@ def test_no_baseline_means_no_regressions_yet() -> None:
 def test_from_baseline_drops_degenerate_entries() -> None:
     baseline = {"known_cycles": [["a", "b"], ["solo"], "not-a-list"]}
     assert ic.from_baseline(baseline) == [["a", "b"]]
+
+
+def test_from_baseline_parses_the_live_dict_shape() -> None:
+    """dict-shape বেসলাইন (2026-12-12 থেকে লাইভ)ও পার্স হতে হবে (#2567)।"""
+    baseline = {
+        "known_cycles": {
+            "count": 2,
+            "modules": 3,
+            "components": [
+                {"size": 2, "members": ["b", "a"]},
+                {"size": 1, "members": ["solo"]},
+                "not-a-dict",
+                {"no_members_key": True},
+            ],
+        }
+    }
+    assert ic.from_baseline(baseline) == [["a", "b"]]
+
+
+def test_dict_shape_baseline_never_parses_silent_empty() -> None:
+    """রেগ্রেশন: dict-shape পার্স ব্যর্থ হলে ratchet নীরবে dead হয়ে যেত (#2567)।"""
+    baseline = {
+        "known_cycles": {
+            "count": 1,
+            "modules": 2,
+            "components": [{"size": 2, "members": ["x", "y"]}],
+        }
+    }
+    known = ic.from_baseline(baseline)
+    assert known, "populated dict-shape baseline parsed to [] — ratchet silently dead"
+    assert ic.regressions([["x", "y"]], known) == []
+    assert any("new member" in r for r in ic.regressions([["x", "y", "z"]], known))
+
+
+def test_real_baseline_yields_frozen_entries() -> None:
+    """লাইভ রিপো-বেসলাইন থেকে ০ এন্ট্রি আসা মানেই গার্ড রেগ্রেশন (#2567)।"""
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    baseline = json.loads(
+        (root / "ops" / "ops" / "architecture_gap_baseline.json").read_text(encoding="utf-8")
+    )
+    known = ic.from_baseline(baseline)
+    assert known, "live architecture_gap_baseline parsed to [] — cycle ratchet silently dead"
+    raw = baseline.get("known_cycles") or {}
+    if isinstance(raw, dict) and raw.get("modules"):
+        assert sum(len(c) for c in known) == raw["modules"], (
+            "known_cycles.modules does not match the sum of component members"
+        )
