@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """PR priority-retry stage (roadmap Plan A2) — আগের ব্যর্থ চেক আগে চালায়।
 
-প্রবাহ: PR push → Dynamic Rank-1/owner-review gate → fast-preflight → **এই
-stage** → serial required-check lane. এই stage trusted GitHub API (read-only)
+প্রবাহ: PR push → fast-preflight → **এই stage** (failed job recheck, একই SHA-এর পূর্ববর্তী attempt সহ) → Dynamic Rank-1 gate (pass হলেই rank list) → serial
+required-check lane. এই stage trusted GitHub API (read-only)
 থেকে একই PR-এর সর্বশেষ completed পূর্ববর্তী run-এর failed job খোঁজে (failure-cancel
 হওয়া workflow-সহ), পরিচিত ম্যাপযোগ্য job (ব্যাটারি/গার্ড শার্ড) বর্তমান SHA-তে
 আগে চালায়।
@@ -27,17 +27,26 @@ import tempfile
 import urllib.error
 import urllib.request
 from typing import Any
+from urllib.parse import quote
 
 if __package__:
-    from .priority_retry_map import failed_job_names, map_jobs_to_commands, select_prior_run
+    from .priority_retry_map import (
+        failed_job_names,
+        map_jobs_to_commands,
+        select_prior_run,
+    )
     from .render_mesh_parity import safe_token
 else:
-    from priority_retry_map import failed_job_names, map_jobs_to_commands, select_prior_run
+    from priority_retry_map import (
+        failed_job_names,
+        map_jobs_to_commands,
+        select_prior_run,
+    )
     from render_mesh_parity import safe_token
 
 _logger = logging.getLogger(__name__)
 
-# রিপোর্ট-কোডের ধ্রুবক টেবিল (dynamic স্ট্রিং নয় — clear-text ব্যারিয়ার)।
+# রিপোর্ট-কোডের ধ্রুবক টেবিল (dynamic স্ট্রিং নয় — clear-text ব্যারিয়ার)。
 # বাংলা: tuple-of-pairs থেকে dict — dict-literal key (`retry_pass`) bandit B105-এ
 # ভুয়া "hardcoded password" ধরা পড়ে; key/মান অপরিবর্তিত।
 _DETAIL_PAIRS = (
@@ -88,10 +97,20 @@ def discover_failed_jobs(
     head_branch: str = "",
 ) -> list[str]:
     """সর্বশেষ উপযুক্ত পূর্ববর্তী run-এর failed job নাম; যেকোনো অস্পষ্টতা = []।"""
-    status, runs = _api_json(
-        f"https://api.github.com/repos/{repo}/actions/workflows/{workflow}/runs?event=pull_request&per_page=30",
-        token,
-    )
+    # বাংলা (owner direction ২০২৬-১২-২১): branch-স্কোপড window — event filter নয়
+    # (pull_request_review run-ও আসে) এবং ৩০-run unscoped window-তে অন্য PR-এর
+    # runs এই PR-এর prior run উপেক্ষা করত। head_branch না থাকলে legacy fallback।
+    if head_branch:
+        runs_url = (
+            f"https://api.github.com/repos/{repo}/actions/workflows/{workflow}/runs"
+            f"?branch={quote(head_branch, safe='')}&per_page=10"
+        )
+    else:
+        runs_url = (
+            f"https://api.github.com/repos/{repo}/actions/workflows/{workflow}/runs"
+            f"?event=pull_request&per_page=30"
+        )
+    status, runs = _api_json(runs_url, token)
     if status != 200:
         _logger.warning("runs api status %s", status)
         return []
