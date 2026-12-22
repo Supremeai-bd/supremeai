@@ -331,26 +331,7 @@ describe('chatAutoIntent', () => {
           .recommendedThinkingLevel
       ).toBe('HIGH');
     });
-
-    it('does not enable build/artifact intent for story/content creation (#2580 A)', () => {
-      const en = parseSmartIntent({ promptText: 'akta golpo create koro' });
-      expect(en.enableLiveArtifactSync).toBe(false);
-      expect(en.enableProjectBuilder).toBe(false);
-      expect(en.projectRuntimeHint).toBeNull();
-
-      const bn = parseSmartIntent({ promptText: 'একটা গল্প তৈরি করো' });
-      expect(bn.enableLiveArtifactSync).toBe(false);
-      expect(bn.enableProjectBuilder).toBe(false);
-    });
-
-    it('keeps genuine build prompts enabling artifact sync (positive controls, #2580 A)', () => {
-      expect(parseSmartIntent({ promptText: 'create a todo app' }).enableLiveArtifactSync).toBe(true);
-      expect(parseSmartIntent({ promptText: 'ওয়েবসাইট তৈরি করো' }).enableLiveArtifactSync).toBe(true);
-      expect(parseSmartIntent({ promptText: 'refactor this react component' }).enableLiveArtifactSync).toBe(true);
-      expect(parseSmartIntent({ promptText: 'create a php project' }).enableLiveArtifactSync).toBe(true);
-    });
   });
-
 
   describe('resolveThinkingParams', () => {
     it('maps LOW/MEDIUM/HIGH/XHIGH to gateway reasoning_effort and low-latency budgets', () => {

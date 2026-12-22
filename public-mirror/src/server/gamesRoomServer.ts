@@ -251,16 +251,25 @@ export class GamesRoomManager {
     return -1;
   }
 
+  private parseValidGame(
+    socket: SocketLike,
+    msg: Record<string, unknown>
+  ): ServerGameId | null {
+    const rawGame = String(msg.game || 'ludo') as ServerGameId;
+    if (!VALID_GAMES.has(rawGame)) {
+      this.send(socket, { type: 'error', message: 'Unsupported game id.' });
+      return null;
+    }
+    return rawGame;
+  }
+
   private onCreateRoom(
     socket: SocketLike,
     binding: ClientBinding,
     msg: Record<string, unknown>
   ): void {
-    const rawGame = String(msg.game || 'ludo') as ServerGameId;
-    if (!VALID_GAMES.has(rawGame)) {
-      this.send(socket, { type: 'error', message: 'Unsupported game id.' });
-      return;
-    }
+    const rawGame = this.parseValidGame(socket, msg);
+    if (!rawGame) return;
     if (this.rooms.size >= MAX_ROOMS) {
       this.pruneIdleRooms();
       if (this.rooms.size >= MAX_ROOMS) {
@@ -403,11 +412,8 @@ export class GamesRoomManager {
     binding: ClientBinding,
     msg: Record<string, unknown>
   ): void {
-    const rawGame = String(msg.game || 'ludo') as ServerGameId;
-    if (!VALID_GAMES.has(rawGame)) {
-      this.send(socket, { type: 'error', message: 'Unsupported game id.' });
-      return;
-    }
+    const rawGame = this.parseValidGame(socket, msg);
+    if (!rawGame) return;
     for (const room of this.rooms.values()) {
       if (
         room.game === rawGame &&
@@ -463,6 +469,10 @@ export class GamesRoomManager {
       // Automatically add an AI opponent if someone launches right away
       this.onFillBots(socket, binding);
     }
+    this.startRoomPlay(room);
+  }
+
+  private startRoomPlay(room: RoomState): void {
     room.status = 'playing';
     room.seq = 0;
     room.seed = Math.floor(Math.random() * 1_000_000_000);
@@ -473,11 +483,7 @@ export class GamesRoomManager {
   private onRematch(socket: SocketLike, binding: ClientBinding): void {
     const room = binding.roomCode ? this.rooms.get(binding.roomCode) : undefined;
     if (!room) return;
-    room.status = 'playing';
-    room.seq = 0;
-    room.seed = Math.floor(Math.random() * 1_000_000_000);
-    room.updatedAt = Date.now();
-    this.broadcast(room.code, { type: 'game_started', room: serializeRoom(room) });
+    this.startRoomPlay(room);
   }
 
   private onGameAction(

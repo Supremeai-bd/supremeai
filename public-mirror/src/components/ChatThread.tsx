@@ -287,12 +287,8 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
     const cat: VisionErrorCategory | undefined = inferenceErrorMeta?.category;
     if (!cat || cat === 'unknown') return t.modelNoticeTitle;
     switch (cat) {
-      case 'quota_rate_limit': {
-        // #2580 B: শুধু আসল vision error-তে vision-branded শিরোনাম; text request-এর
-        // gemini quota error-তে generic শিরোনাম (ভুল "Vision" লেবেল নয়)।
-        const quotaSummary = inferenceErrorMeta?.safeSummary ?? '';
-        return /vision/i.test(quotaSummary) ? t.visionErrQuotaTitle : t.quotaErrTitle;
-      }
+      case 'quota_rate_limit':
+        return t.visionErrQuotaTitle;
       case 'auth_forbidden':
         return t.visionErrAuthTitle;
       case 'model_not_found':
@@ -306,7 +302,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
       default:
         return t.modelNoticeTitle;
     }
-  }, [inferenceErrorMeta?.category, inferenceErrorMeta?.safeSummary, t]);
+  }, [inferenceErrorMeta?.category, t]);
 
   useEffect(() => {
     if (!error) {

@@ -18,8 +18,6 @@ import {
   MicOff,
   ShieldCheck,
   Globe,
-  Sparkles,
-  Video,
 } from 'lucide-react';
 import { ModelDetail, ChatAttachment } from '../types';
 import { usePlatformStore } from '../stores/usePlatformStore';
@@ -34,9 +32,6 @@ import {
   processSelectedFiles,
 } from '../utils/imageAttachmentUtils';
 import { isBanglaAppLanguage } from '../utils/appLanguage';
-import { resolveApiUrl } from '../config/env';
-import { authService } from '../services/authService';
-import { safeStorage } from '../utils/safeStorage';
 import {
   type ActiveVoiceCaptureSession,
   buildVoiceMessageAttachment,
@@ -63,8 +58,6 @@ interface ChatInputProps {
   /** বাংলা মন্তব্য: JARVIS মোড — ভয়েস + অটোনমাস টাস্ক এক্সিকিউশনের সেতু */
   jarvisEnabled?: boolean;
   onToggleJarvis?: () => void;
-  /** বাংলা (#2580 D): "+" মেনু থেকে Video Studio (prompt prefill সহ) খোলা */
-  onOpenVideoStudio?: (prefillPrompt?: string) => void;
 }
 
 export const ChatInput: React.FC<ChatInputProps> = ({
@@ -78,7 +71,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   isLiveVoiceOpen = false,
   jarvisEnabled = false,
   onToggleJarvis,
-  onOpenVideoStudio,
 }) => {
   const [inputText, setInputText] = useState('');
   const [showAttachMenu, setShowAttachMenu] = useState(false);
@@ -94,56 +86,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const [voiceInterimText, setVoiceInterimText] = useState('');
   const { t, lang } = useI18n();
   const isBn = isBanglaAppLanguage(lang);
-  // বাংলা (#2580 D): "+" মেনুর ছবি-তৈরি panel — শুধু real HTTP status, কোনো fake key-state নয়।
-  const [showImageGen, setShowImageGen] = useState(false);
-  const [imageGenPrompt, setImageGenPrompt] = useState('');
-  const [imageGenBusy, setImageGenBusy] = useState(false);
-  const [imageGenResult, setImageGenResult] = useState<{ b64: string } | null>(null);
-  const [imageGenError, setImageGenError] = useState<string | null>(null);
-
-  const handleImageGenSubmit = async () => {
-    const prompt = imageGenPrompt.trim();
-    if (!prompt || imageGenBusy) return;
-    setImageGenBusy(true);
-    setImageGenError(null);
-    setImageGenResult(null);
-    try {
-      const userToken = safeStorage.getItem('supremeai_access_token');
-      const activeToken = userToken || authService.getCachedGuestToken() || '';
-      const res = await fetch(resolveApiUrl('/api/v1/images/generations'), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(activeToken ? { Authorization: `Bearer ${activeToken}` } : {}),
-        },
-        body: JSON.stringify({ prompt, n: 1 }),
-      });
-      const data = (await res.json().catch(() => null)) as {
-        data?: { b64_json?: string }[];
-        error?: { message?: string };
-        detail?: { message?: string } | string;
-        message?: string;
-      } | null;
-      if (!res.ok) {
-        const serverMsg =
-          data?.error?.message ||
-          (typeof data?.detail === 'string' ? data.detail : data?.detail?.message) ||
-          data?.message;
-        setImageGenError(serverMsg || t.imageGenFailed);
-        return;
-      }
-      const b64 = data?.data?.[0]?.b64_json;
-      if (!b64) {
-        setImageGenError(t.imageGenFailed);
-        return;
-      }
-      setImageGenResult({ b64 });
-    } catch {
-      setImageGenError(t.imageGenFailed);
-    } finally {
-      setImageGenBusy(false);
-    }
-  };
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -692,73 +634,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           </div>
         )}
 
-        {/* বাংলা (#2580 D): "+" মেনুর ছবি-তৈরি panel — সৎ status, কোনো fake key-state নয় */}
-        {showImageGen && (
-          <div
-            data-testid="image-gen-panel"
-            className="mb-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-lg p-3 space-y-2"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                {t.imageGenPanelTitle}
-              </span>
-              <button
-                type="button"
-                aria-label="Close image generation panel"
-                onClick={() => setShowImageGen(false)}
-                className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-            <textarea
-              data-testid="image-gen-prompt"
-              rows={2}
-              value={imageGenPrompt}
-              onChange={(e) => setImageGenPrompt(e.target.value)}
-              placeholder={t.imageGenPlaceholder}
-              className="w-full resize-none rounded-lg border border-slate-200 dark:border-slate-600 bg-transparent px-2.5 py-1.5 text-sm text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500/40"
-            />
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                data-testid="image-gen-submit"
-                disabled={imageGenBusy || !imageGenPrompt.trim()}
-                onClick={() => void handleImageGenSubmit()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold cursor-pointer"
-              >
-                {imageGenBusy ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Sparkles className="w-3.5 h-3.5" />
-                )}
-                <span>{imageGenBusy ? t.imageGenBusy : t.imageGenSubmit}</span>
-              </button>
-            </div>
-            {imageGenError && (
-              <p data-testid="image-gen-error" className="text-xs text-rose-600 dark:text-rose-400">
-                {imageGenError}
-              </p>
-            )}
-            {imageGenResult && (
-              <div data-testid="image-gen-result" className="space-y-1.5">
-                <img
-                  src={`data:image/png;base64,${imageGenResult.b64}`}
-                  alt={t.imageGenPanelTitle}
-                  className="max-h-48 rounded-lg border border-slate-200 dark:border-slate-700"
-                />
-                <a
-                  href={`data:image/png;base64,${imageGenResult.b64}`}
-                  download="supremeai-image.png"
-                  className="inline-block text-xs font-medium text-cyan-600 dark:text-cyan-400 hover:underline"
-                >
-                  {t.imageGenDownload}
-                </a>
-              </div>
-            )}
-          </div>
-        )}
-
         {/* SupremeAI Container-Responsive Input Capsule */}
         <div className="relative rounded-2xl @[640px]/input:rounded-3xl theme-input-surface border shadow-[0_12px_40px_rgba(15,23,42,0.12)] dark:shadow-[0_14px_40px_rgba(0,0,0,0.45)] theme-capsule-focus transition-all p-2 @[520px]/input:p-2.5 flex flex-wrap @[640px]/input:flex-nowrap items-center gap-1.5 @[520px]/input:gap-2">
           {/* Left Controls: + Attach Menu */}
@@ -792,33 +667,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                     >
                       <ImageIcon className="w-3.5 h-3.5 text-cyan-500 shrink-0" />
                       <span>{t.uploadFileOption}</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="menu-generate-image"
-                      onClick={() => {
-                        setImageGenResult(null);
-                        setImageGenError(null);
-                        setShowImageGen(true);
-                        setShowAttachMenu(false);
-                      }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center gap-2 cursor-pointer font-medium"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-fuchsia-500 shrink-0" />
-                      <span>{t.attachGenerateImage}</span>
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="menu-generate-video"
-                      onClick={() => {
-                        const prefill = inputText.trim();
-                        setShowAttachMenu(false);
-                        onOpenVideoStudio?.(prefill || undefined);
-                      }}
-                      className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center gap-2 cursor-pointer font-medium"
-                    >
-                      <Video className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                      <span>{t.attachGenerateVideo}</span>
                     </button>
                     <details className="border-t border-slate-100 dark:border-slate-700/60 pt-1">
                       <summary className="px-2.5 py-2 rounded-lg cursor-pointer font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-cyan-500">

@@ -96,8 +96,6 @@ interface AppChatWorkspaceProps {
   isLiveVoiceOpen: boolean;
   jarvisEnabled: boolean;
   onToggleJarvis: (forceNext?: boolean) => void;
-  /** #2580 D:  মেনু থেকে Video Studio (prompt prefill সহ) খোলা */
-  onOpenVideoStudio?: (prefillPrompt?: string) => void;
   liveVoice: ReturnType<typeof useLiveVoiceSession>;
 }
 
@@ -143,7 +141,6 @@ export const AppChatWorkspace: React.FC<AppChatWorkspaceProps> = ({
   isLiveVoiceOpen,
   jarvisEnabled,
   onToggleJarvis,
-  onOpenVideoStudio,
   liveVoice,
 }) => {
   const { t } = useI18n();
@@ -172,7 +169,6 @@ export const AppChatWorkspace: React.FC<AppChatWorkspaceProps> = ({
     voiceStatus: liveVoice.status,
     jarvisEnabled,
     onToggleJarvis: () => onToggleJarvis(),
-    onOpenVideoStudio,
   };
 
   const renderPendingComposerCards = (wrapperClassName: string) => (
