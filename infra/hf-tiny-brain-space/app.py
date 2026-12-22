@@ -71,6 +71,17 @@ def _ensure_lora_loaded() -> bool:
         return False
 
 
+# বাংলা মন্তব্য: ZeroGPU (zero-a10g) Space-এ startup-এ অন্তত একটি @spaces.GPU ডেকোরেটেড ফাংশন থাকা বাধ্যতামূলক
+try:
+    import spaces as _hf_spaces
+
+    _gpu_decorator = _hf_spaces.GPU
+except ImportError:
+    def _gpu_decorator(fn):  # type: ignore[misc]
+        return fn
+
+
+@_gpu_decorator
 def _run_stage2_lora_plan(prompt: str, context: str = "") -> dict[str, Any] | None:
     """Generate a bounded JSON strategy plan using the loaded HF LoRA adapter."""
     if not _ensure_lora_loaded():

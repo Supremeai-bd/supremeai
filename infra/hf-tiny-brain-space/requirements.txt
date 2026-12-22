@@ -6,8 +6,7 @@ fastapi==0.162.5
 httpx==0.28.1
 uvicorn==0.54.0
 huggingface_hub==0.36.2
-# বাংলা মন্তব্য: Stage-2 LoRA adapter (Qwen2.5-0.5B + PEFT) লোডের জন্য; transformers<5 রাখা হয়েছে যাতে huggingface_hub==0.36.2-এর সাথে কনফ্লিক্ট না হয়
-torch>=2.4.0
+# বাংলা মন্তব্য: Stage-2 LoRA adapter (Qwen2.5-0.5B + PEFT) লোডের জন্য; ZeroGPU-তে CUDA torch আগে থেকেই থাকে, আর transformers<5 রাখা হয়েছে যাতে huggingface_hub==0.36.2-এর সাথে কনফ্লিক্ট না হয়
 transformers>=4.45.0,<5.0.0
 peft>=0.13.0,<1.0.0
 accelerate>=0.34.0,<2.0.0
