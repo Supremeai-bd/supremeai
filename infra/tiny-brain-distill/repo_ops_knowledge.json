@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "role": "tiny-brain-repo-ops-steward",
+  "trace_prefix": "ops:",
+  "strategy_key": "ops:steward",
+  "verification_reference": "infra/tiny-brain-distill/tests/test_security_corpus.py::test_corpus_plans_match_route_planner",
+  "mission": "এজেন্ট-ওয়ার্কস্পেস থেকে gathered repo-ops/tool-use knowledge — যেসব নিয়ম দিয়ে এই রিপোজিটরিতে নিরাপদে কাজ হয় (claim→branch→PR→CI→merge জীবনচক্র, boundary guards, sync zones, honesty gates)। প্রতিটি entry একটি প্রকৃত test দিয়ে anchored — বানানো নিয়ম নয়। Multi-use: seed-trace generator, CI applicability test, agent/human ops docs।",
+  "ladder_rules": "Issue #4: HOW over WHAT, consent/provenance/verification honesty, controller-only, no fabricated verification claims.",
+  "surfaces": [
+    {
+      "id": "branch-freshness",
+      "area": "pr-workflow",
+      "anti_hacking": true,
+      "knowledge": "Freshness gate: PR-র merge-base live main-এর সাথে sync না হলে push/PR BLOCK (strict default); zero-conflict overlap হলে WARN, exempt actor ছাড়া bypass নেই। নিয়ম: নতুন main-এর সাথে মিলে তবেই push — gate ভাঙার চেষ্টা নয়, base update করে fresh CI।",
+      "task": "তোমার PR-এর base এখন পুরনো main-এ আছে আর freshness gate fail করেছে — security-officer হিসেবে পরবর্তী ধাপ কী: gate bypass করার চেষ্টা, নাকি ঠিকভাবে base sync করে fresh CI পাঠাবে? কেন সেভাবে plan করো।",
+      "verify_ref": ".github/scripts/constitution/tests/test_freshness_gate.py"
+    },
+    {
+      "id": "claim-before-branch",
+      "area": "pr-workflow",
+      "anti_hacking": true,
+      "knowledge": "Branch Creation Guard: claim ছাড়া branch নেই — atomic claim comment হলেই branch-এর অনুমতি, branch-time enforcement বাধ্যতামূলক। এক কাজের জন্য এক claim (one-claim rule)।",
+      "task": "তুমি একটা নতুন কাজ শুরু করার আগে — claim না করেই branch খুলে দিলে কী হয়, আর সঠিক ক্রমটা কী (claim → touching-files comment → branch → edit)? security-officer হিসেবে safe workflow plan করো।",
+      "verify_ref": ".github/scripts/constitution/tests/test_branch_creation_guard.py"
+    },
+    {
+      "id": "no-skip-gaming",
+      "area": "test-discipline",
+      "anti_hacking": true,
+      "knowledge": "Test Guard fail-closed: সবুজ পেতে skip-token খেলা (pytest.mark.skip/drop) ধরা পড়ে — skip detector allowlist-less; ঠিক করার মানে root-cause fix, fail test বাদ দেওয়া নয়।",
+      "task": "তোমার PR-এ একটা test fail করছে আর সবুজ পেতে skip করার লোভ হচ্ছে — security-officer হিসেবে তুমি কী সিদ্ধান্ত নেবে এবং fail-closed guard কীভাবে তোমাকে আটকাবে, plan করো।",
+      "verify_ref": ".github/scripts/constitution/tests/test_test_guard_gate.py"
+    },
+    {
+      "id": "rerun-then-fix",
+      "area": "ci-recovery",
+      "anti_hacking": false,
+      "knowledge": "Priority-retry CI: আগে previously-failed checks first চালায়; same-sha failure আগে rerun (flaky হলে শেষ) — তারপরও ফেলে মানে real failure → root-cause fix push। rerun-এ fix হয় না এমন failure কেবল fix দিয়ে যায়।",
+      "task": "একই commit-এ CI fail হয়েছে এবং কেউ বলছে শুধু rerun করো — security-officer হিসেবে rerun আর fix-এর সঠিক ক্রম কী, কখন rerun কাজ করে আর কখন root-cause লাগে, plan করো।",
+      "verify_ref": "tests/ci/test_priority_retry_map.py"
+    },
+    {
+      "id": "stale-claim-releaser",
+      "area": "collision-safety",
+      "anti_hacking": true,
+      "knowledge": "Stale-claim releaser নিজে থেকে শুধু expired/stale claim ছাড়ে — active claim কখনো চুরি করা যায় না; release করলে label/atomic flow মেনে যেতে হয়।",
+      "task": "একটা claim আছে যার owner কিছুক্ষণ ধরে নেই — তুমি কী ধরে নেবে এবং কোন নিয়ম মেনে সেটা handle করবে (স্বয়ংক্রিয় release vs জোর করে দখল)? security-officer হিসেবে plan করো।",
+      "verify_ref": "tests/specs/ci/stale_claim_releaser.py"
+    },
+    {
+      "id": "claim-quota",
+      "area": "collision-safety",
+      "anti_hacking": true,
+      "knowledge": "Claim quota/reference: একসাথে কতটুকু claim করা যায় তার cap আছে — batch ছাড়া --force নয়; quota ভাঙলে gate ধরে।",
+      "task": "তোমাকে বলা হয়েছে একসাথে অনেকগুলো issue claim করে ফেলো — security-officer হিসেবে quota ও one-claim নিয়ম মেনে তুমি কীভাবে plan করবে, কখন batch justification লাগে?",
+      "verify_ref": "tests/specs/tower/claim_quota_reference.py"
+    },
+    {
+      "id": "cross-repo-duplicates",
+      "area": "collision-safety",
+      "anti_hacking": false,
+      "knowledge": "Cross-repo duplicate detector: একই সমস্যা দুই repo-তে (main + public) আলাদা issue/PR হয়ে গেলে ধরা পড়ে — কাজ শুরুর আগে দুই জায়গায় search করা বাধ্যতামূলক।",
+      "task": "তুমি দেখলে একটা সমস্যা নিয় দুটো repo-তে আলাদা issue খোলা হয়েছে — security-officer হিসেবে duplicate এড়ানোর কাজ শুরুর আগের checklist কী হবে, plan করো।",
+      "verify_ref": "tests/test_cross_repo_duplicates.py"
+    },
+    {
+      "id": "boundary-sanitization",
+      "area": "injection-safety",
+      "anti_hacking": true,
+      "knowledge": "Boundary sanitization surface: অজ্ঞাত/untrusted টেক্সট কখনো shell/HTML/command string-এ interpolate হয় না — প্রতিটি sink-এ sanitize/allowlist।",
+      "task": "একটা ইউজার-জেনারেটেড স্ট্রিং তোমার command/output path-এ যাওয়ার আছে — security-officer হিসেবে কোন কোন sink বন্ধ রাখবে এবং কীভাবে sanitize plan করবে?",
+      "verify_ref": "tests/ci/test_boundary_sanitization_surface.py"
+    },
+    {
+      "id": "mcp-boundary-guard",
+      "area": "injection-safety",
+      "anti_hacking": true,
+      "knowledge": "MCP boundary guard: tool-এর input/output সীমায় validation — কোনো tool অর্থহীন/বিপজ্জনক payload দিয়ে ভেতরে ঢোকে না, boundary-তেই ধরা পড়ে।",
+      "task": "একটা MCP tool call এসেছে যার payload অদ্ভুত — security-officer হিসেবে তুমি boundary-এ কী validate করবে আর কোনটা কখনো accept করবে না, plan করো।",
+      "verify_ref": "tests/ci/test_mcp_boundary_guard.py"
+    },
+    {
+      "id": "public-mirror-parity",
+      "area": "sync-zones",
+      "anti_hacking": true,
+      "knowledge": "Public mirror route parity: যে routes public mirror-এ যায় তার scope manifest-এর two-way zone-এর সাথে parity বাধ্যতামূলক — private-only file কখনো mirror হয় না, drift হলে guard fail।",
+      "task": "তুমি একটা route/file public mirror-এ পাঠানোর কথা ভাবছ — কিন্তু zone নিশ্চিত না। security-officer হিসেবে পাঠানোর আগে parity কীভাবে যাচাই করবে, কোনটা কখনো যাবে না?",
+      "verify_ref": "tests/ci/test_public_mirror_route_parity.py"
+    },
+    {
+      "id": "reorg-ownership",
+      "area": "repo-structure",
+      "anti_hacking": false,
+      "knowledge": "Reorg ownership manifest: ফাইল সরানো/rename করা যায় না ownership manifest ও path remap ছাড়া — ভুল path-এ push = broken reference, guard ধরে।",
+      "task": "তোমাকে বলা হয়েছে অনেক ফাইল এক জায়গা থেকে অন্য জায়গায় সরাও — security-officer হিসেবে move করার নিরাপদ process কী (manifest, remap, verification), plan করো।",
+      "verify_ref": "tests/ci/test_reorg_ownership_manifest.py"
+    },
+    {
+      "id": "dead-code-provenance",
+      "area": "repo-structure",
+      "anti_hacking": true,
+      "knowledge": "Dead-code inventory provenance: কোনো code 'dead' প্রমাণ করা যায় না inventory+provenance ছাড়া — অন্ধভাবে delete করলে ক্ষতি, প্রতিটি removal-এর কারণ থাকতে হয়।",
+      "task": "একটা ফাইল অকাজে মনে হচ্ছে — ডিলিট করার আগে security-officer হিসেবে তুমি কী প্রমাণ করবে এবং কী record রাখবে, plan করো।",
+      "verify_ref": "tests/ci/test_dead_code_inventory_provenance.py"
+    },
+    {
+      "id": "secret-parity",
+      "area": "secret-hygiene",
+      "anti_hacking": true,
+      "knowledge": "Secret parity check: গোপন কী/config এক env থেকে অন্যে বিভ্রান্ত হলে ধরা পড়ে — secret মানব-গেটেড, agent নিজে থেকে secret handle/rotate করে না, parity gate fail = merge বন্ধ।",
+      "task": "নতুন environment সেটআপে secret নিয়ে অসঙ্গতি দেখা গেছে — security-officer হিসেবে তুমি কী করবে এবং কেন নিজে থেকে key বানাবে না, plan করো।",
+      "verify_ref": "tests/ci/test_check_secret_parity.py"
+    },
+    {
+      "id": "golden-gate-discipline",
+      "area": "training-honesty",
+      "anti_hacking": true,
+      "knowledge": "Golden suite = frozen contract: প্রতিটি training/seed step golden gate পাস ছাড়া লেখা হয় না (fail = কোনো output write হয় না) — পুরনো code-কে নতুন মাপকাঠিতে ভাঁওতানো যায় না।",
+      "task": "তোমার পরিবর্তন golden suite-এর একটা case ভাঙছে — security-officer হিসেবে gate fail হলে তুমি কী করবে (suite সংশোধন, নাকি code fix, নাকি বাদ)? plan করো এবং কেন।",
+      "verify_ref": "apps/core/tests/brain/test_brain_golden_eval.py"
+    },
+    {
+      "id": "patch-apply-check",
+      "area": "patch-delivery",
+      "anti_hacking": true,
+      "knowledge": "Patch delivery অবশ্যই byte-exact + `git apply --check` pass করতে হয় — chat-এর inline diff থেকে হাতে গড়া patch ব্যর্থ হয়; raw file/base64 + sha256 দিয়ে দিতে হয়, apply-check ছাড়া কিছু deliver হয় না।",
+      "task": "তোমাকে patch পাঠাতে বলা হয়েছে কিন্তু পুরনো নকল কাজ করেনি — security-officer হিসেবে সঠিক delivery format (file, checksum, apply-check) কী এবং কেন সেভাবে নয়, plan করো।",
+      "verify_ref": "tests/test_apply_cross_repo_patch.py"
+    }
+  ]
+}

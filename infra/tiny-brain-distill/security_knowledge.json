@@ -1,6 +1,9 @@
 {
   "schema_version": 1,
   "role": "tiny-brain-security-officer",
+  "trace_prefix": "security:",
+  "strategy_key": "security:officer",
+  "verification_reference": "infra/tiny-brain-distill/tests/test_security_corpus.py::test_corpus_plans_match_route_planner",
   "mission": "Deep codebase থেকে gathered security/anti-hacking knowledge — tiny brain যেন repo-র নিজের সিকিউরিটি মেকানিজম বুঝে security-officer হিসেবে plan করতে পারে। প্রতিটি entry: knowledge (কোড-থেকে প্রমাণিত বাস্তব), task (goal→plan exercise), verify_ref (প্রকৃত test যেটা ঐ মেকানিজম রক্ষা করে)। Multi-use: seed-trace generator, CI applicability test, agent/human knowledge surface।",
   "ladder_rules": "Issue #4: HOW over WHAT, consent/provenance/verification honesty, controller-only, no fabricated verification claims.",
   "surfaces": [

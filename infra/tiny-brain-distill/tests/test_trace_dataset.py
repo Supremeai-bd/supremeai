@@ -234,7 +234,10 @@ def test_eval_dry_run_passes_and_stays_stdlib(capsys) -> None:
     assert exit_code == 0
     out = capsys.readouterr().out
     assert "dry-run OK" in out
-    assert "eval_samples=7" in out
+    # The eval set size is whatever the committed manifest says the test
+    # split holds — it grows with the corpus, so derive it, never hardcode.
+    manifest = json.loads((DISTILL_DIR / "split_manifest.json").read_text(encoding="utf-8"))
+    assert f"eval_samples={manifest['counts']['traces_test']}" in out
     assert "torch" not in sys.modules and "transformers" not in sys.modules
 
 
