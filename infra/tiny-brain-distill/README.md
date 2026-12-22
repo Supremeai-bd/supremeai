@@ -13,7 +13,7 @@ python infra/tiny-brain-distill/make_seed_traces.py
 
 # 2) Validate → grouped split → SFT samples + manifests (stdlib only).
 python infra/tiny-brain-distill/build_trace_dataset.py
-#    -> traces=93 train=78 val=6 test=9, review_status=pending_owner_review
+#    -> traces=103 train=86 val=7 test=10, review_status=pending_owner_review
 
 # 3) Tests
 python -m pytest infra/tiny-brain-distill/tests/ -q
@@ -44,13 +44,15 @@ python train_lora.py --run --model Qwen/Qwen2.5-0.5B-Instruct --out ./adapter_ou
 
 | File | What |
 |---|---|
-| `make_seed_traces.py` | golden eval cases + security corpus → `traces_seed.jsonl` (route + dynamic_plan; own corpus, license-safe) |
+| `make_seed_traces.py` | golden eval cases + security corpus + pipeline corpus → `traces_seed.jsonl` (route + dynamic_plan; own corpus, license-safe) |
 | `build_trace_dataset.py` | seed → validate → split → `problem_solving_sft.jsonl` + `split_manifest.json` + `review_report.json` |
 | `security_knowledge.json` | security-officer surfaces (anti-hacking) — declares `trace_prefix`/`strategy_key`/`verification_reference`; generator input, CI test input, agent/human docs |
 | `repo_ops_knowledge.json` | repo-ops steward surfaces (claim/CI/boundary/sync/patch discipline, same shape — multi-corpus by glob `*_knowledge.json`) |
+| `pipeline_knowledge.json` | pipeline-operator knowledge surfaces (keyless CI/tool-use, same shape — multi-corpus by glob `*_knowledge.json`) |
 | `tests/test_security_corpus.py` | applicability test over ALL corpora: verify_ref exists, plans == live planner, seed↔SFT↔manifest coverage |
-| `traces_seed.jsonl` | 93 committed seed traces (75 route + 18 dynamic_plan, incl. 14 `security:*` + 15 `ops:*`) |
-| `problem_solving_sft.jsonl` | 93 SFT samples with inline `split` field (hf-tiny-brain-space convention) |
+| `tests/test_pipeline_corpus.py` | pipeline corpus applicability + seed regen parity + **keyless-training audit** |
+| `traces_seed.jsonl` | 103 committed seed traces (85 route + 18 dynamic_plan, incl. 14 `security:*` + 15 `ops:*` + 10 `pipeline:*`) |
+| `problem_solving_sft.jsonl` | 103 SFT samples with inline `split` field (hf-tiny-brain-space convention) |
 | `split_manifest.json` | salt, ratios, trace→split map, `leakage_check: pass` |
 | `review_report.json` | validation stats, distributions, 5-row preview, `review_status: pending_owner_review` |
 
@@ -110,9 +112,34 @@ Regeneration note: dataset নতুন traces পেলে `review_status` আ�
 `pending_owner_review` হয় (সৎ re-lock — নতুন preview owner দেখবেন);
 `train_lora --run` সেটা না approve না করা পর্যন্ত বন্ধ থাকে।
 
+## Pipeline-operator corpus (issue #4 — keyless tool-use knowledge → traces → verify)
+
+`pipeline_knowledge.json` = deep codebase থেকে gathered CI/pipeline
+tool-use surfaces (early-checks split, fast-lane path-filter, line-budget
+ratchet, reporter needs-lock, verdict fail-closed, precheck order,
+freshness/rank-1 escape, advisory fail-open, seed regen parity,
+keyless training)। প্রতিটি entry security corpus-এর মতোই **তিন-ভাবে
+ব্যবহারযোগ্য**:
+
+1. **Generator** — golden gate-পরে `pipeline:<id>` trace; steps সরাসরি
+   live `build_route_plan` থেকে, provenance `pipeline_corpus:<id>`,
+   `verification.reference` = `tests/test_pipeline_corpus.py`।
+2. **CI applicability test** — `tests/test_pipeline_corpus.py`: verify_ref
+   existence, planner re-derivation (drift = fail closed), seed↔SFT↔manifest
+   coverage, **seed regeneration parity** (fresh rebuild byte-matches
+   committed seed) আর **keyless-training audit** (পাঁচটা training script-এ
+   LLM SDK import বা `*_API_KEY` env read নেই — বাইরের সব key বন্ধ হলেও
+   training path চলতে থাকে; `app.py`-এর provider-health probes বিচ্ছিন্ন)।
+3. **Docs/agent surface** — knowledge + task + verify_ref human/agent
+   উভয়ের জন্য এক জায়গায়।
+
+CI battery: `config/ci/pr-battery.args`-এ `test_security_corpus.py` ও
+`test_pipeline_corpus.py` দুটোই যোগ করা আছে (আগে security test-টা battery-তে
+ছিল না — CI-তে কখনো চলত না, এখন fixed)।
+
 ## Boundaries (honest)
 
-1. **Seed outcomes are all `success`**: the 60 seed traces are *planning* turns
+1. **Seed outcomes are all `success`**: the 88 seed traces are *planning* turns
    verified by the golden suite against frozen contracts — no execution occurs, so
    no execution outcome is claimed. Real `failure`/`partial` turn outcomes arrive
    when F2 experience exports (same schema, `source_kind: "export"`) are ingested.
