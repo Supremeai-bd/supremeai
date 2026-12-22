@@ -152,6 +152,7 @@ export const BN_DICT: Record<TranslationKeys, string> = {
   // Subview Titles
   subviewProjects: 'আমার প্রজেক্টস',
   subviewVideoStudio: 'ভিডিও স্টুডিও',
+  subviewGames: 'গেমস আর্কেড',
   subviewApiKeys: 'API কী ও প্রোভাইডার',
   subviewKnowledge: 'নলেজ বেস',
   subviewBoostLimit: 'লিমিট বাড়ান — নিজের ফ্রি AI কী যোগ করুন',
