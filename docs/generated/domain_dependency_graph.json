@@ -1042,6 +1042,16 @@
     {
       "evidence": [
         {
+          "line": 539,
+          "path": "apps/gateway/service/model_binding_store.py"
+        }
+      ],
+      "source": "data",
+      "target": "ai"
+    },
+    {
+      "evidence": [
+        {
           "line": 8,
           "path": "apps/core/tests/database/test_secretstr_runtime.py"
         }
