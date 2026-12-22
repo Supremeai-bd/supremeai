@@ -25,6 +25,30 @@
 
 set -euo pipefail
 
+# If already running inside Colab (no browser, no headless auth): the launcher's
+# one job is to open the training notebook in YOUR laptop browser. Inside Colab the
+# right thing is to open the training notebook itself, so say so and exit cleanly.
+if [ -n "${COLAB_INSTANCE_ID:-}" ]; then
+  cat <<'EOF'
+------------------------------------------------------------
+  run_colab.sh is a LAPTOP-side launcher. You are inside Colab,
+  so it cannot open a browser here (and must not log in).
+  What to do instead:
+    1) Open this notebook directly in Colab:
+       https://colab.research.google.com/github/Supremeai-bd/supremeai/blob/arena/de3954d4-supremeai/infra/tiny-brain-security-lane/colab_train_security_lane.ipynb
+       (or the GitHub fallback below)
+    2) In the TRAINING notebook, run the cells top to bottom:
+         - Runtime → Change runtime type → GPU (T4)
+         - it clones the repo, mounts Drive, installs deps,
+           flips review_status locally, and trains to Drive.
+    3) Keep the cell running until you see 'adapter saved -> ...'
+  You do NOT need this launcher inside Colab — this print is
+  informational and exits cleanly.
+------------------------------------------------------------
+EOF
+  exit 0
+fi
+
 REPO_OWNER_REPO="Supremeai-bd/supremeai"
 BRANCH="arena/de3954d4-supremeai"
 NOTEBOOK_PATH="infra/tiny-brain-security-lane/colab_train_security_lane.ipynb"
