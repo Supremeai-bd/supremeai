@@ -14,7 +14,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+# 2026-12-23: #2567 reorg moved the two copies under apps/ — the CLI used to
+# resolve repo-root/core and repo-root/browser and fail with "not a regular
+# file" on every real run (only the tmp-layout unit test exercised sync()).
+ROOT = Path(__file__).resolve().parents[2] / "apps"
 
 
 def sync(root: Path, *, write: bool = False) -> str:
