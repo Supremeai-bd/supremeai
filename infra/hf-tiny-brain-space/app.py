@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import time
@@ -24,6 +25,91 @@ PROBE_ENDPOINTS: dict[str, tuple[str, str]] = {
 }
 
 _STATE: dict[str, Any] = {"last_probe": 0.0, "providers": {}}
+
+# বাংলা মন্তব্য: Stage-2 LoRA adapter (Hugging Face Private Repo থেকে lazy-load; fail-safe)
+DEFAULT_BASE_MODEL = os.getenv("TINY_BRAIN_BASE_MODEL", "Qwen/Qwen2.5-0.5B-Instruct").strip()
+DEFAULT_ADAPTER_REPO = os.getenv("TINY_BRAIN_ADAPTER_REPO", "Supremeai-bd/tiny-brain-adapter").strip()
+ENABLE_LORA_STAGE2 = os.getenv("TINY_BRAIN_ENABLE_LORA", "0").strip().lower() in {"1", "true", "yes"}
+_LORA_STATE: dict[str, Any] = {
+    "enabled": ENABLE_LORA_STAGE2,
+    "adapter_repo": DEFAULT_ADAPTER_REPO,
+    "base_model": DEFAULT_BASE_MODEL,
+    "loaded": False,
+    "error": None,
+    "model": None,
+    "tokenizer": None,
+}
+
+
+def _ensure_lora_loaded() -> bool:
+    """Lazy-load Qwen base + HF LoRA adapter when TINY_BRAIN_ENABLE_LORA=1."""
+    if not _LORA_STATE["enabled"]:
+        return False
+    if _LORA_STATE["loaded"]:
+        return True
+    if _LORA_STATE["error"] is not None:
+        return False
+    try:
+        import torch
+        from peft import PeftModel
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+
+        token = (os.getenv("HF_API_KEY") or os.getenv("HF_TOKEN") or "").strip() or None
+        tokenizer = AutoTokenizer.from_pretrained(_LORA_STATE["base_model"], token=token)
+        if tokenizer.pad_token is None:
+            tokenizer.pad_token = tokenizer.eos_token
+        model_kwargs: dict[str, Any] = {"device_map": "auto"} if torch.cuda.is_available() else {}
+        base = AutoModelForCausalLM.from_pretrained(_LORA_STATE["base_model"], token=token, **model_kwargs)
+        model = PeftModel.from_pretrained(base, _LORA_STATE["adapter_repo"], token=token)
+        model.eval()
+        _LORA_STATE["tokenizer"] = tokenizer
+        _LORA_STATE["model"] = model
+        _LORA_STATE["loaded"] = True
+        return True
+    except Exception as exc:
+        _LORA_STATE["error"] = f"{type(exc).__name__}: {exc}"
+        return False
+
+
+def _run_stage2_lora_plan(prompt: str, context: str = "") -> dict[str, Any] | None:
+    """Generate a bounded JSON strategy plan using the loaded HF LoRA adapter."""
+    if not _ensure_lora_loaded():
+        return None
+    try:
+        import torch
+
+        tokenizer = _LORA_STATE["tokenizer"]
+        model = _LORA_STATE["model"]
+        user_msg = f"{prompt[:2000]}\nContext: {context[:1000]}".strip() if context else prompt[:2000]
+        messages = [
+            {
+                "role": "system",
+                "content": "Return a JSON object with strategy_key and strategy_steps for the user goal.",
+            },
+            {"role": "user", "content": user_msg},
+        ]
+        rendered = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+        inputs = tokenizer(rendered, return_tensors="pt")
+        device = next(model.parameters()).device
+        inputs = {k: v.to(device) for k, v in inputs.items()}
+        with torch.no_grad():
+            out_ids = model.generate(
+                **inputs,
+                max_new_tokens=160,
+                do_sample=False,
+                pad_token_id=tokenizer.pad_token_id or tokenizer.eos_token_id,
+            )
+        text = tokenizer.decode(out_ids[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True).strip()
+        parsed = json.loads(text)
+        if isinstance(parsed, dict) and isinstance(parsed.get("strategy_key"), str) and isinstance(parsed.get("strategy_steps"), list):
+            return {
+                "strategy_key": parsed["strategy_key"],
+                "strategy_steps": [str(s) for s in parsed["strategy_steps"][:8]],
+                "adapter_repo": _LORA_STATE["adapter_repo"],
+            }
+    except Exception:
+        return None
+    return None
 
 
 async def refresh_top_ai(force: bool = False) -> list[str]:
@@ -132,6 +218,11 @@ async def route_api(req: RouteRequest):
     decision = route_stage1_fast(req.prompt, req.context)
     if decision.get("stage") == "stage1_trained_security_intent":
         return decision
+    if decision.get("stage") == "stage2_tiny_brain_pending":
+        plan = _run_stage2_lora_plan(req.prompt, req.context)
+        if plan is not None:
+            decision["stage"] = "stage2_lora_plan"
+            decision["stage2_plan"] = plan
     top = await refresh_top_ai()
     decision["top_available_ai"] = top
     return decision
@@ -140,7 +231,15 @@ async def route_api(req: RouteRequest):
 @app.get("/model-status")
 async def model_status_api():
     """Expose the actual startup training run and its small held-out evaluation."""
-    return tiny_brain.model_status()
+    status = tiny_brain.model_status()
+    status["stage2_lora"] = {
+        "enabled": _LORA_STATE["enabled"],
+        "loaded": _LORA_STATE["loaded"],
+        "adapter_repo": _LORA_STATE["adapter_repo"],
+        "base_model": _LORA_STATE["base_model"],
+        "error": _LORA_STATE["error"],
+    }
+    return status
 
 
 async def gradio_route(prompt: str, context: str) -> dict[str, Any]:
