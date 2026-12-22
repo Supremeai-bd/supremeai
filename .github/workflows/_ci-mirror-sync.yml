@@ -64,7 +64,8 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$EVENT" = "push" ]; then
-            case "$HEAD_MSG" in *'[skip-mirror-sync]'*) echo "mirror-bot commit — skip"; echo "direction=" >> "$GITHUB_OUTPUT"; exit 0;; esac
+            HEAD_SUBJECT="${HEAD_MSG%%$'\n'*}"
+            case "$HEAD_SUBJECT" in *'[skip-mirror-sync]'*) echo "mirror-bot commit — skip"; echo "direction=" >> "$GITHUB_OUTPUT"; exit 0;; esac
             # বাংলা মন্তব্য: commit-diff gate নয় — সব non-bot main push-এ folder-wise diff check
             # (`public_mirror_sync.py push`) চলবে, যাতে আগে কোনো কারণে miss হওয়া diff-ও self-heal হয়।
             echo "direction=push" >> "$GITHUB_OUTPUT"
