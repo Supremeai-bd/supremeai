@@ -70,6 +70,23 @@ jobs:
         env:
           GITHUB_BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: python ops/ci/new_code_budget_guard.py --check --hold-on-overage
+      - name: Public-mirror parity budget guard (App.tsx <= 910, server.ts <= 591)
+        run: |
+          set -euo pipefail
+          if [ -f public-mirror/src/App.tsx ]; then
+            app_lines=$(wc -l < public-mirror/src/App.tsx)
+            if [ "$app_lines" -gt 910 ]; then
+              echo "::error::public-mirror/src/App.tsx grew to ${app_lines} lines (supremeai-public budget: 910). Extract sub-components or hooks."
+              exit 1
+            fi
+          fi
+          if [ -f public-mirror/server.ts ]; then
+            srv_lines=$(wc -l < public-mirror/server.ts)
+            if [ "$srv_lines" -gt 591 ]; then
+              echo "::error::public-mirror/server.ts grew to ${srv_lines} lines (supremeai-public budget: 591). Extract route modules."
+              exit 1
+            fi
+          fi
 
   # ── Plan A2: failure-aware priority retry — একই PR-এর আগের completed run-এর
   #    (একই SHA-এর পূর্ববর্তী attempt সহ) failed job recheck হয় সবচেয়ে আগে;
@@ -183,6 +200,23 @@ jobs:
         env:
           GITHUB_BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: python ops/ci/new_code_budget_guard.py --check --hold-on-overage
+      - name: Public-mirror parity budget guard (App.tsx <= 910, server.ts <= 591)
+        run: |
+          set -euo pipefail
+          if [ -f public-mirror/src/App.tsx ]; then
+            app_lines=$(wc -l < public-mirror/src/App.tsx)
+            if [ "$app_lines" -gt 910 ]; then
+              echo "::error::public-mirror/src/App.tsx grew to ${app_lines} lines (supremeai-public budget: 910). Extract sub-components or hooks."
+              exit 1
+            fi
+          fi
+          if [ -f public-mirror/server.ts ]; then
+            srv_lines=$(wc -l < public-mirror/server.ts)
+            if [ "$srv_lines" -gt 591 ]; then
+              echo "::error::public-mirror/server.ts grew to ${srv_lines} lines (supremeai-public budget: 591). Extract route modules."
+              exit 1
+            fi
+          fi
       - name: Obvious-failure guards (architecture gaps, silent exceptions, guard inventory, SARIF perms)
         env:
           GITHUB_BASE_REF: ${{ github.event.pull_request.base.ref }}
