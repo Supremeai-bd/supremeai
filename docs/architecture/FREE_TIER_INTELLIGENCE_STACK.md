@@ -3,7 +3,7 @@
 > **Status:** PROPOSED (idea stage — design first, implementation gated)
 > **Date:** 2026-12-22
 > **Scope:** Agent/bot intelligence on free tiers only — keyless brain, free API pool, free-CLI virtual PC, HITL streaming
-> **Related:** `docs/architecture/FREE_TIER_SAFEGUARD_AND_PARITY_SPEC.md` (infra quota matrix — complementary), issue #4 (tiny brain), #2370 (FinOps), #2596 (typed keys), #1997/#1998 (live_cast/HITL)
+> **Related:** tracking issue **#2667**; `docs/architecture/FREE_TIER_SAFEGUARD_AND_PARITY_SPEC.md` (infra quota matrix — complementary), issue #4 (tiny brain), #2370 (FinOps), #2596 (typed keys), #1997/#1998 (live_cast/HITL)
 
 ---
 
