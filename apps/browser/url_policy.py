@@ -106,6 +106,7 @@ BLOCKED_V4_NETWORKS: tuple = tuple(
         "192.0.0.0/24",  # IETF protocol assignments
         "192.0.2.0/24",  # TEST-NET-1 (documentation)
         "192.168.0.0/16",  # private (RFC1918)
+        "192.88.99.0/24",  # 6to4 relay anycast (RFC 7526)
         "198.18.0.0/15",  # benchmarking
         "198.51.100.0/24",  # TEST-NET-2 (documentation)
         "203.0.113.0/24",  # TEST-NET-3 (documentation)
@@ -120,26 +121,57 @@ BLOCKED_V6_NETWORKS: tuple = tuple(
         "::/128",  # unspecified
         "::1/128",  # loopback
         "100::/64",  # discard-only
+        "64:ff9b:1::/48",  # local-use NAT64 (RFC 8215)
         "2001:db8::/32",  # documentation
+        "3fff::/20",  # documentation (RFC 9637)
         "fc00::/7",  # unique-local (private)
         "fe80::/10",  # link-local
         "ff00::/8",  # multicast
     )
 )
 
+#: NAT64 well-known prefix (RFC 6052). Addresses under it are NOT blocked
+#: wholesale — the embedded IPv4 is extracted and re-checked instead, so a
+#: DNS64-synthesized route to a genuinely public target keeps working while
+#: ``64:ff9b::a9fe:a9fe`` (metadata in disguise) does not.
+NAT64_WELLKNOWN = ip_network("64:ff9b::/96")
+
 
 def ip_is_blocked(ip: str) -> bool:
     """True when ``ip`` may never be dialed. Fails closed on malformed input.
 
-    IPv4-mapped IPv6 literals are unwrapped first: ``::ffff:10.0.0.1`` is just
-    ``10.0.0.1`` in disguise.
+    Every IPv6 form that embeds an IPv4 address is unwrapped first and the
+    embedded address re-checked, so a forbidden target cannot pass in disguise:
+
+    - IPv4-mapped ``::ffff:10.0.0.1`` → ``10.0.0.1``
+    - IPv4-compatible ``::10.0.0.1`` (deprecated, still parsed by stacks)
+    - 6to4 ``2002::/16`` (``addr.sixtofour``)
+    - Teredo ``2001::/32`` — server **and** client halves both checked
+    - NAT64 well-known ``64:ff9b::/96`` → last 32 bits
+
+    Parity audit against obscura ``crates/obscura-ssrf`` (2026-12-23): those
+    five forms were allowed by the previous table; public embedded targets
+    stay dialable (DNS64-to-public keeps working).
     """
     try:
         addr = ip_address(str(ip))
     except (ValueError, TypeError):
         return True
-    if isinstance(addr, IPv6Address) and addr.ipv4_mapped is not None:
-        addr = addr.ipv4_mapped
+    if isinstance(addr, IPv6Address):
+        if addr.ipv4_mapped is not None:
+            addr = addr.ipv4_mapped
+        elif addr.sixtofour is not None:
+            addr = addr.sixtofour
+        elif addr.teredo is not None:
+            server, client = addr.teredo
+            return ip_is_blocked(str(server)) or ip_is_blocked(str(client))
+        elif int(addr) >> 32 == 0:
+            # IPv4-compatible ::a.b.c.d — first 96 bits zero. Includes ::
+            # and ::1; their embedded forms (0.0.0.0 / 0.0.0.1) are caught
+            # by 0.0.0.0/8 below, so the unwrap stays fail-closed.
+            addr = IPv4Address(int(addr) & 0xFFFFFFFF)
+        elif addr in NAT64_WELLKNOWN:
+            addr = IPv4Address(int(addr) & 0xFFFFFFFF)
     if isinstance(addr, IPv4Address) and addr.is_multicast:
         return True
     networks = BLOCKED_V4_NETWORKS if addr.version == 4 else BLOCKED_V6_NETWORKS

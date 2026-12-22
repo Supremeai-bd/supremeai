@@ -30,16 +30,19 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-CANONICAL = REPO_ROOT / "core" / "url_policy.py"
-MIRROR = REPO_ROOT / "browser" / "url_policy.py"
+# 2026-12-23: paths follow the #2567 reorg (core/ → apps/core/,
+# browser/ → apps/browser/). The pre-reorg literals made the mirror
+# checks fail and the CALL_SITES scans silently skip every file.
+CANONICAL = REPO_ROOT / "apps" / "core" / "url_policy.py"
+MIRROR = REPO_ROOT / "apps" / "browser" / "url_policy.py"
 
 #: Modules allowed to talk about the policy; none of them may define it.
 CALL_SITES = (
-    "core/security/protection/ssrf_protection.py",
-    "core/security/__init__.py",
-    "core/services/scraper/security.py",
-    "browser/security.py",
-    "core/services/integration_discovery.py",
+    "apps/core/security/protection/ssrf_protection.py",
+    "apps/core/security/__init__.py",
+    "apps/core/services/scraper/security.py",
+    "apps/browser/security.py",
+    "apps/core/services/integration_discovery.py",
 )
 
 #: A private range literal, e.g. ip_network("10.0.0.0/8") or "192.168.0.0/16".
@@ -57,13 +60,16 @@ def test_mirror_is_still_required_by_the_build_layout():
     browser_block = render.split("name: supremeai-browser", 1)
     assert len(browser_block) == 2, "supremeai-browser service disappeared from render.yaml"
     service_yaml = browser_block[1].split("- type:", 1)[0]
-    assert "dockerContext: browser" in service_yaml, (
-        "supremeai-browser no longer builds with dockerContext: browser — the "
-        "vendored mirror browser/url_policy.py is now unnecessary. Delete it, "
-        "import core.url_policy from browser/security.py, and drop the "
+    # Reorg (#2567): the context is spelled "apps/browser" now — match the
+    # actual context, not the pre-reorg literal.
+    assert "dockerContext: apps/browser" in service_yaml, (
+        "supremeai-browser no longer builds with dockerContext: apps/browser — the "
+        "vendored mirror apps/browser/url_policy.py may be unnecessary. Re-check: "
+        "if the image can import core directly, delete the mirror, import "
+        "core.url_policy from browser/security.py, and drop the "
         "browser/url_policy.py entry in ops/ci/detect_new_duplicates.py."
     )
-    dockerfile = (REPO_ROOT / "browser" / "Dockerfile").read_text(encoding="utf-8")
+    dockerfile = (REPO_ROOT / "apps" / "browser" / "Dockerfile").read_text(encoding="utf-8")
     assert "COPY --chown=supremeai:supremeai *.py ./" in dockerfile, (
         "browser/Dockerfile no longer copies a flat *.py tree — re-check whether "
         "the mirror is still needed."
@@ -195,6 +201,46 @@ def test_ipv4_mapped_literal_is_unwrapped():
 
     assert ip_is_blocked("::ffff:10.0.0.1") is True
     assert ip_is_blocked("::ffff:8.8.8.8") is False
+
+
+@pytest.mark.parametrize(
+    "ip",
+    [
+        "64:ff9b::a00:1",  # NAT64-embedded 10.0.0.1
+        "64:ff9b::a9fe:a9fe",  # NAT64-embedded 169.254.169.254 metadata
+        "2002:a00:1::",  # 6to4-embedded 10.0.0.1
+        "2001:0:4136:e378:8000:63bf:3fff:fdd2",  # Teredo, embedded halves forbidden
+        "::10.0.0.1",  # IPv4-compatible 10.0.0.1 (deprecated form)
+        "64:ff9b:1::1",  # local-use NAT64 prefix (RFC 8215)
+        "192.88.99.1",  # 6to4 relay anycast (RFC 7526)
+        "3fff::1",  # documentation 3fff::/20 (RFC 9637)
+    ],
+)
+def test_embedded_ipv4_disguises_are_blocked(ip):
+    """Every IPv6 form carrying a forbidden IPv4 must fail closed.
+
+    Parity audit against obscura ``crates/obscura-ssrf`` (2026-12-23):
+    all of these slipped past the pre-audit table while carrying a
+    private/metadata/forbidden target.
+    """
+    from core.url_policy import ip_is_blocked
+
+    assert ip_is_blocked(ip) is True, f"disguised forbidden target allowed: {ip}"
+
+
+@pytest.mark.parametrize(
+    "ip",
+    [
+        "64:ff9b::808:808",  # NAT64 → public 8.8.8.8 (DNS64 must keep working)
+        "2002:808:808::",  # 6to4 → public 8.8.8.8
+        "8.8.8.8",
+    ],
+)
+def test_public_embedded_targets_stay_dialable(ip):
+    """Unwrapping must not over-block: public embedded targets are allowed."""
+    from core.url_policy import ip_is_blocked
+
+    assert ip_is_blocked(ip) is False, f"public target blocked: {ip}"
 
 
 def test_malformed_ip_fails_closed():
