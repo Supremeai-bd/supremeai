@@ -140,6 +140,32 @@ function inBounds(r: number, c: number): boolean {
   return r >= 0 && r < 8 && c >= 0 && c < 8;
 }
 
+const KNIGHT_DELTAS: readonly [number, number][] = [
+  [-2, -1],
+  [-2, 1],
+  [-1, -2],
+  [-1, 2],
+  [1, -2],
+  [1, 2],
+  [2, -1],
+  [2, 1],
+];
+
+function pushStepMove(
+  board: Array<Array<ChessPiece | null>>,
+  from: ChessCoord,
+  nr: number,
+  nc: number,
+  opp: ChessColor,
+  moves: ChessMove[]
+): void {
+  if (!inBounds(nr, nc)) return;
+  const target = board[nr][nc];
+  if (!target || target.color === opp) {
+    moves.push({ from, to: { r: nr, c: nc }, captured: target || undefined });
+  }
+}
+
 export function findKing(board: Array<Array<ChessPiece | null>>, color: ChessColor): ChessCoord | null {
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
@@ -168,17 +194,7 @@ export function isSquareAttacked(
   }
 
   // Knights
-  const kD = [
-    [-2, -1],
-    [-2, 1],
-    [-1, -2],
-    [-1, 2],
-    [1, -2],
-    [1, 2],
-    [2, -1],
-    [2, 1],
-  ];
-  for (const [dr, dc] of kD) {
+  for (const [dr, dc] of KNIGHT_DELTAS) {
     const nr = r + dr;
     const nc = c + dc;
     if (inBounds(nr, nc)) {
@@ -302,23 +318,8 @@ function generatePseudoMoves(
           }
         }
       } else if (p.type === 'n') {
-        for (const [dr, dc] of [
-          [-2, -1],
-          [-2, 1],
-          [-1, -2],
-          [-1, 2],
-          [1, -2],
-          [1, 2],
-          [2, -1],
-          [2, 1],
-        ]) {
-          const nr = r + dr;
-          const nc = c + dc;
-          if (!inBounds(nr, nc)) continue;
-          const target = board[nr][nc];
-          if (!target || target.color === opp) {
-            moves.push({ from, to: { r: nr, c: nc }, captured: target || undefined });
-          }
+        for (const [dr, dc] of KNIGHT_DELTAS) {
+          pushStepMove(board, from, r + dr, c + dc, opp, moves);
         }
       } else if (p.type === 'b' || p.type === 'r' || p.type === 'q') {
         const dirs: number[][] = [];
@@ -345,13 +346,7 @@ function generatePseudoMoves(
         for (let dr = -1; dr <= 1; dr++) {
           for (let dc = -1; dc <= 1; dc++) {
             if (dr === 0 && dc === 0) continue;
-            const nr = r + dr;
-            const nc = c + dc;
-            if (!inBounds(nr, nc)) continue;
-            const target = board[nr][nc];
-            if (!target || target.color === opp) {
-              moves.push({ from, to: { r: nr, c: nc }, captured: target || undefined });
-            }
+            pushStepMove(board, from, r + dr, c + dc, opp, moves);
           }
         }
         // Castling
@@ -748,35 +743,26 @@ function alphaBeta(
 
   moves.sort((a, b) => scoreMoveOrder(b, board) - scoreMoveOrder(a, board));
 
-  if (turn === 'w') {
-    let best = -Infinity;
-    for (const m of moves) {
-      const nextBoard = applyRawMove(board, m);
-      const nextEp =
-        board[m.from.r][m.from.c]?.type === 'p' && Math.abs(m.to.r - m.from.r) === 2
-          ? { r: (m.from.r + m.to.r) / 2, c: m.from.c }
-          : null;
-      const val = alphaBeta(nextBoard, 'b', castling, nextEp, depth - 1, alpha, beta);
+  const maximizing = turn === 'w';
+  const nextTurn: ChessColor = maximizing ? 'b' : 'w';
+  let best = maximizing ? -Infinity : Infinity;
+  for (const m of moves) {
+    const nextBoard = applyRawMove(board, m);
+    const nextEp =
+      board[m.from.r][m.from.c]?.type === 'p' && Math.abs(m.to.r - m.from.r) === 2
+        ? { r: (m.from.r + m.to.r) / 2, c: m.from.c }
+        : null;
+    const val = alphaBeta(nextBoard, nextTurn, castling, nextEp, depth - 1, alpha, beta);
+    if (maximizing) {
       if (val > best) best = val;
       if (best > alpha) alpha = best;
-      if (beta <= alpha) break;
-    }
-    return best;
-  } else {
-    let best = Infinity;
-    for (const m of moves) {
-      const nextBoard = applyRawMove(board, m);
-      const nextEp =
-        board[m.from.r][m.from.c]?.type === 'p' && Math.abs(m.to.r - m.from.r) === 2
-          ? { r: (m.from.r + m.to.r) / 2, c: m.from.c }
-          : null;
-      const val = alphaBeta(nextBoard, 'w', castling, nextEp, depth - 1, alpha, beta);
+    } else {
       if (val < best) best = val;
       if (best < beta) beta = best;
-      if (beta <= alpha) break;
     }
-    return best;
+    if (beta <= alpha) break;
   }
+  return best;
 }
 
 export function chooseChessAiMove(state: ChessState, difficulty: AiDifficulty = 'medium'): ChessMove | null {

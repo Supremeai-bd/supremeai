@@ -833,7 +833,7 @@ export const chatService = {
               // Non-json SSE data frame ignored safely
             }
             if (frameError) {
-              if (hasImageAttachment || frameErrorObj?.ocrSuggested || /vision/i.test(frameError) || frameErrorObj?.status === 429) {
+              if (hasImageAttachment || frameErrorObj?.ocrSuggested || /vision/i.test(frameError)) {
                 const classified = classifyVisionHttpError({
                   status:
                     typeof frameErrorObj?.status === 'number' ? frameErrorObj.status : undefined,

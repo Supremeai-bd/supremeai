@@ -26,7 +26,6 @@ import {
   type VideoSceneSpec,
   type VideoSubtitleMode,
 } from './videoScriptSchema';
-import { takeVideoStudioPrefill } from './videoPromptPrefill';
 import { SupremeVideoEngine } from './SupremeVideoEngine';
 import { CinematicAudioEngine } from './CinematicAudioEngine';
 import { generateStoryboardFromIdea } from './aiStoryboardGenerator';
@@ -82,15 +81,6 @@ export const VideoStudioView: React.FC = () => {
   const [isExporting, setIsExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
   const [lastExport, setLastExport] = useState<{ url: string; ext: string } | null>(null);
-
-  // বাংলা (#2580 D): "+" মেনু থেকে এসেছিল prefill — mount-এ একবার নিয়ে prompt tab খুলি।
-  useEffect(() => {
-    const prefill = takeVideoStudioPrefill();
-    if (prefill) {
-      setPromptDraft(prefill);
-      setInspectorTab('prompt');
-    }
-  }, []);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<SupremeVideoEngine | null>(null);

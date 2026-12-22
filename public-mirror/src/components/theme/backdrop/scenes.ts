@@ -50,8 +50,20 @@ export const AURORA_PALETTES = {
   'solar-crimson': ['244, 63, 94', '245, 158, 11', '20, 184, 166'],
 } as const;
 
+// বাংলা মন্তব্য: non-chat tabs-এর scrim — আগে 0.42/0.72/0.94 ছিল যা scenic themeকে
+// ধোঁয়াটে flat background-এ তুলে দিত (settings/overview ইত্যাদি)। chat view-এর
+// transparent feel বজায় রেখে ছোট টেক্সটের legibility-র জন্য মৃদু veil + blur রাখা হয়েছে।
 export const SCRIM_OPACITY_MAP: Record<ScrimIntensity, number> = {
-  subtle: 0.42,
-  balanced: 0.72,
-  focus: 0.94,
+  subtle: 0.14,
+  balanced: 0.3,
+  focus: 0.58,
+};
+
+// বাংলা মন্তব্য: chat view-এর scrim — transparent feel বজায় রেখেও Backdrop Clarity
+// toggle অনুভবযোগ্য হবে। subtle = পুরোপুরি transparent (scenic নির্বিঘ্ন), balanced
+// (default) = হালকা veil (আগের ডিফল্ট লুক অপরিবর্তিত), focus = স্পষ্ট veil + blur।
+export const CHAT_SCRIM_OPACITY_MAP: Record<ScrimIntensity, number> = {
+  subtle: 0,
+  balanced: 0.12,
+  focus: 0.36,
 };

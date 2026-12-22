@@ -277,6 +277,17 @@ export class GameRoomTransport {
     return false;
   }
 
+  private async connectAndSendWs(
+    playerId: string,
+    playerName: string,
+    payload: Record<string, unknown>
+  ): Promise<boolean> {
+    this.selfId = playerId;
+    this.selfName = playerName;
+    const kind = await this.connect();
+    return kind === 'ws' && this.sendWs(payload);
+  }
+
   async createRoom(opts: {
     game: GameId;
     mode: 'team' | 'universal';
@@ -286,12 +297,8 @@ export class GameRoomTransport {
     teamName?: string;
     avatar?: string;
   }): Promise<void> {
-    this.selfId = opts.playerId;
-    this.selfName = opts.playerName;
-    const kind = await this.connect();
     if (
-      kind === 'ws' &&
-      this.sendWs({
+      await this.connectAndSendWs(opts.playerId, opts.playerName, {
         type: 'create_room',
         game: opts.game,
         mode: opts.mode,
@@ -404,12 +411,8 @@ export class GameRoomTransport {
     maxPlayers?: number;
     avatar?: string;
   }): Promise<void> {
-    this.selfId = opts.playerId;
-    this.selfName = opts.playerName;
-    const kind = await this.connect();
     if (
-      kind === 'ws' &&
-      this.sendWs({
+      await this.connectAndSendWs(opts.playerId, opts.playerName, {
         type: 'quick_match',
         game: opts.game,
         playerId: opts.playerId,
