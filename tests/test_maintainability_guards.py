@@ -132,16 +132,17 @@ def test_line_budget_covers_the_real_hotspots() -> None:
     import line_budget_guard as lbg
 
     hotspots = {
-        # 2026-12-09 হালনাগাদ: পুরনো পিন-সেটের continuous_agent_loop.py (retired)
-        # ও bridge.tools.ts (রিস্ট্রাকচার) আর নেই; #1919 frontend_compat স্প্লিটের
-        # পর বর্তমান প্রকৃত শীর্ষ-বাল্কার (wc -l, ট্র্যাকড, টেস্ট/পাবলিক-মিরর/
-        # মাইগ্রেশন বাদ) অনুযায়ী পিন।
-        # 2026-12-14 (#2265): chat_completion flat-ফাইল #2202 (E1)-এ প্যাকেজে গেছে —
-        # আসল hotspot এখন প্যাকেজের engine module core.py (মাপা 1,118 L)।
-        "gateway/service/app.py",
+        # বাংলা (#2571 restructure, 2026-12-22 হালনাগাদ): একই ৫টি প্রকৃত
+        # শীর্ষ-বাল্কার নতুন লেআউট-পাথে (core/ → apps/core/, gateway/ →
+        # apps/gateway/) — BUDGETS-ও restructure-এ একসাথে reconcile হয়েছে
+        # (ratchet টেস্ট দুটোই গ্রিন), পিন-সেট এখন সেই বাস্তবতার সাথে মেলে।
+        # ইতিহাস: 2026-12-09 পিন-সেট (continuous_agent_loop retired, bridge.tools
+        # রিস্ট্রাকচার, #1919 frontend_compat স্প্লিট); 2026-12-14 (#2265):
+        # chat_completion প্যাকেজ-ইঞ্জিন core.py (মাপা ~1.1k L)।
+        "apps/gateway/service/app.py",
         "ops/ci/architecture_gap_guardian.py",
-        "core/database/supabase_client.py",
-        "gateway/service/chat_completion/core.py",
+        "apps/core/database/supabase_client.py",
+        "apps/gateway/service/chat_completion/core.py",
         "infra/mcp-control-plane/src/http_server.ts",
     }
     assert hotspots.issubset(set(lbg.BUDGETS)), "a real hotspot lost its shrink-only budget"
@@ -215,8 +216,16 @@ def test_importlinter_config_declares_the_core_gateway_boundary() -> None:
     """The contract that was silently BROKEN must stay declared."""
     text = (ROOT / ".importlinter").read_text(encoding="utf-8")
     assert "core-never-imports-gateway" in text
-    assert "browser" in text.split("root_packages")[1].split("[")[0], (
-        "browser must be a root package or browser->core/gateway contracts cannot be expressed"
+    # বাংলা (#2571 restructure): browser/ → apps/browser; root_packages এখন
+    # একক root `apps` (browser এর ভেতরেই)। মূল অভিপ্রায় অক্ষত: browser boundary
+    # contract টি ঘোষিত থাকতে হবে এবং বর্তমান প্যাকেজ-নামে addressable হতে হবে,
+    # নয়তো browser→core/gateway কনট্র্যাক্ট প্রকাশ করা অসম্ভব। চেক contract-ব্লকের
+    # ভেতরে স্কোপড (কমেন্ট-মেনশনে মিথ্যা-সবুজ নয় — আগের root_packages-ব্লক
+    # চেকের মতোই fail-closed scoping)।
+    browser_contract = text.split("[importlinter:contract:browser-no-core-private]")[1]
+    assert "apps.browser" in browser_contract.split("[")[0], (
+        "browser boundary contract must stay declared with the current package "
+        "names or browser->core/gateway contracts cannot be expressed"
     )
 
 
@@ -271,9 +280,11 @@ def test_new_code_guard_excludes_migrations_and_mirror() -> None:
     sys.path.insert(0, str(ROOT / "ops" / "ci"))
     import new_code_budget_guard as ncb
 
-    assert not ncb.is_tracked_path("core/alembic_migrations/versions/x.py")
+    # বাংলা (#2571 restructure): guard নিজেই নতুন লেআউটে আপডেটেড (self-check
+    # `apps/core/alembic_migrations/...` ব্যবহার করে); টেস্ট ইনপুট সেই বাস্তবতায়।
+    assert not ncb.is_tracked_path("apps/core/alembic_migrations/versions/x.py")
     assert not ncb.is_tracked_path("public-mirror/src/components/A.tsx")
-    assert ncb.is_tracked_path("core/api/routes/chat.py")
+    assert ncb.is_tracked_path("apps/core/api/routes/chat.py")
 
 
 def test_declared_growth_always_has_a_reason() -> None:
