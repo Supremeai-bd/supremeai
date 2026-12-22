@@ -472,7 +472,7 @@ export class GamesRoomManager {
     this.startRoomPlay(room);
   }
 
-  private startRoomPlay(room: RoomState): void {
+  private startRoomPlay(room: ServerRoomState): void {
     room.status = 'playing';
     room.seq = 0;
     room.seed = Math.floor(Math.random() * 1_000_000_000);
