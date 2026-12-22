@@ -152,8 +152,9 @@ _CANVAS_KEYWORDS: dict[str, tuple[int, int, tuple[str, ...]]] = {
 
 
 def visual_gen_enabled() -> bool:
-    """Feature flag: ``SUPREMEAI_VISUAL_GEN`` (default **off** = rollback switch)।"""
-    return os.getenv("SUPREMEAI_VISUAL_GEN", "0").strip().lower() in {
+    """Feature flag: ``SUPREMEAI_VISUAL_GEN`` — default **on** (free-first owner
+    policy 2026-12-21)। Opt-out/rollback: ``SUPREMEAI_VISUAL_GEN=0``।"""
+    return os.getenv("SUPREMEAI_VISUAL_GEN", "1").strip().lower() in {
         "1",
         "true",
         "yes",

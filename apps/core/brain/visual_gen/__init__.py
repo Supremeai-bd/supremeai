@@ -16,7 +16,7 @@ Paid image APIs (DALL-E / Imagen / Midjourney) এড়িয়ে আমা�
 gradients, UI backgrounds, banners, diagrams, charts এর জন্য তৈরি।
 
 Public surface (stably importable; cognitive_router এখান থেকেই route নেয়)
-    visual_gen_enabled()        -> bool   # SUPREMEAI_VISUAL_GEN flag (default off)
+    visual_gen_enabled()        -> bool   # SUPREMEAI_VISUAL_GEN flag (default on; =0 opt-out)
     is_visual_request(prompt)   -> bool   # EN + BN requirement detection
     build_visual_route(prompt)  -> dict   # cognitive_router routing payload
     direct(requirement)         -> SceneRecipe   # zero-cost rule-based director

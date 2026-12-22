@@ -1,6 +1,6 @@
 {
   "schema": "mirror-registry/1",
-  "updated": "2026-12-07",
+  "updated": "2026-12-21",
   "authority": "Issue #990 Phase 3 + Issue #996 P1.1 W0–W8 (Post-Batch-4 P0–P6 completed: 72 -> 10 cross-repo pairs, permanent floor <= 20, new=0). Rule 12/13.",
   "notes": "প্রতিটি entry: source_ssot (আসল কোথায়), consumer (কোথায় কপি বাস করে), sync_mechanism, প্রমাণ-গার্ড (drift_guard স্ক্রিপ্ট বা proving_test — দুই-একটি অবশ্যই থাকতে হবে), in-repo হলে expiry নেই কিন্তু review_date থাকবে; cross-repo হলে expiry বাধ্যতামূলক এবং cross_repo_clone_allowlist.json-এ ম্যাচিং glob থাকতে হবে। decommission_waves = mirror-decommission রোডম্যাপের ওয়েভ ম্যাপ (Issue #996 P1.1 W1–W7 সম্পন্ন: PR #241, #242, #245 — ক্রস-রিপো পেয়ার ৭২ -> ৩৩)। drift_check: false মানে এন্ট্রিটা ignore-glob ঘোষণা, drift pair নয় — scripts/ops/** scripts/**-এর *ভেতরে* থাকে, তাই ওখানে pairing অসম্ভব।",
   "entries": [
@@ -87,6 +87,17 @@
       "scope_status": "narrowed — W9 hard cut completed",
       "scope_analysis": "মাপা (2026-12-09, W9-এর আগে): public-mirror/ = 1,212 tracked files / 18 MB, src/ একাই 761 ফাইল / 11 MB (~61%)। মনোরেপোর কোনো কোড ওই src/ পড়ে না (4 হিট, সবই কমেন্ট/test-fixture)। W9-এর পরে: 156 ফাইল / 1.3 MB — 87% কম। কেন এই পাঁচটি রাখা হলো: packages/ + functions/ হলো আসল public contract surface; docs/, .github/, examples/ আর root *.md রাখা বাধ্যতামূলক কারণ monorepo-র doc index (docs/master_docs/DOCUMENTATION_MASTER_INDEX.md) ওই ফাইলগুলোতে ঠিক 21টি লিংক করে — কপি না থাকলে docs_link_integrity_guard লাল হয়ে যায় (যাচাই করা)।",
       "scope_narrowing_recommended": "সম্পন্ন (W9); আরও সংকোচন করতে হলে doc index-এর 21টি লিংক আগে retarget করতে হবে"
+    },
+    {
+      "id": "in-repo/brain-visual-advisory",
+      "kind": "in-repo",
+      "source_ssot": "apps/core/brain/visual_gen/director.py",
+      "consumer": "apps/core/services/brain/visual_advisory.py",
+      "sync_mechanism": "parity copy + proving test (isolated Docker image COPYs the service dir flat and has no core package; byte-sync impossible)",
+      "proving_test": "tests/test_tiny_brain_service.py",
+      "reason": "#2598 permanent-todo 1 (path ক): Tiny Brain image-এ core.brain.visual_gen import করা যায় না (Render rootDir = service dir, cross-dir COPY নিষিদ্ধ); detection rule-এর intentional mirror যাতে image intent-এ advisory route আসে, dispatch/render কেবল platform-এ। drift parity test-এর দায়িত্ব।",
+      "review_date": "2027-06-30",
+      "drift_check": false
     }
   ],
   "decommission_waves": [

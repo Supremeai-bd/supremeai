@@ -43,8 +43,12 @@ from core.brain.visual_gen.scene_recipe import SCHEMA_VERSION
 # ---------------------------------------------------------------------------
 
 
-def test_flag_defaults_off(monkeypatch):
+def test_flag_defaults_on_with_opt_out(monkeypatch):
+    # owner policy 2026-12-21: free option = first priority → default ON।
     monkeypatch.delenv("SUPREMEAI_VISUAL_GEN", raising=False)
+    assert visual_gen_enabled() is True
+    # explicit opt-out = instant rollback switch
+    monkeypatch.setenv("SUPREMEAI_VISUAL_GEN", "0")
     assert visual_gen_enabled() is False
 
 
@@ -360,7 +364,8 @@ def test_router_flag_off_keeps_existing_routing(monkeypatch):
     pytest.importorskip("sqlalchemy")
     from core.brain.cognitive_router import CognitiveRouter
 
-    monkeypatch.delenv("SUPREMEAI_VISUAL_GEN", raising=False)
+    # explicit opt-out (=0) — rollback path; default (unset) is now ON
+    monkeypatch.setenv("SUPREMEAI_VISUAL_GEN", "0")
 
     import asyncio
 
