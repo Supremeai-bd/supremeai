@@ -272,7 +272,9 @@ def run_eval(
     tokenizer = AutoTokenizer.from_pretrained(model_name)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
-    base_model = AutoModelForCausalLM.from_pretrained(model_name)
+    # বাংলা মন্তব্য: Colab/GPU এনভায়রনমেন্টে device_map="auto" না দিলে মডেল CPU-তে লোড হয়
+    model_kwargs: dict[str, Any] = {"device_map": "auto"} if torch.cuda.is_available() else {}
+    base_model = AutoModelForCausalLM.from_pretrained(model_name, **model_kwargs)
 
     def score_with(model: Any) -> tuple[dict[str, float], list[dict[str, Any]]]:
         per_sample: list[dict[str, Any]] = []

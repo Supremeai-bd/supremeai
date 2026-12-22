@@ -153,7 +153,10 @@ def trace_from_knowledge_surface(
     }
 
 
-def build_seed(out_path: Path) -> dict[str, int]:
+SECURITY_LANE_SEED = REPO_ROOT / "infra" / "tiny-brain-security-lane" / "traces_seed.jsonl"
+
+
+def build_seed(out_path: Path, *, include_security_lane: bool = False) -> dict[str, int]:
     """Run the golden gate, then write deterministic seed traces."""
     cases = load_cases()
     failures = [case["id"] for case in cases if evaluate_case(case)]
@@ -173,6 +176,16 @@ def build_seed(out_path: Path) -> dict[str, int]:
             trace_from_knowledge_surface(surface, corpus)
             for surface in corpus["surfaces"]
         )
+    # বাংলা মন্তব্য: unified Colab ট্রেনিংয়ের জন্য চাইলে security-lane-এর seed traces মার্জ করা যায়
+    if include_security_lane and SECURITY_LANE_SEED.is_file():
+        seen_ids = {t["trace_id"] for t in traces}
+        for line in SECURITY_LANE_SEED.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            item = json.loads(line)
+            if item.get("trace_id") not in seen_ids:
+                traces.append(item)
+                seen_ids.add(item["trace_id"])
     traces.sort(key=lambda trace: trace["trace_id"])
     out_path.write_text(
         "".join(json.dumps(trace, ensure_ascii=False) + "\n" for trace in traces),
@@ -185,8 +198,11 @@ def build_seed(out_path: Path) -> dict[str, int]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    out = Path(argv[0]) if argv else DEFAULT_OUT
-    counts = build_seed(out)
+    args = list(argv or [])
+    include_security_lane = "--include-security-lane" in args
+    positional = [a for a in args if a != "--include-security-lane"]
+    out = Path(positional[0]) if positional else DEFAULT_OUT
+    counts = build_seed(out, include_security_lane=include_security_lane)
     print(
         f"seed traces={counts['total']} "
         f"(route={counts.get('route', 0)}, dynamic_plan={counts.get('dynamic_plan', 0)}) "
