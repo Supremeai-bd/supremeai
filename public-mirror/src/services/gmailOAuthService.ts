@@ -1,9 +1,41 @@
 import type { FirebaseApp } from 'firebase/app';
 import type { Auth, User } from 'firebase/auth';
-import firebaseConfig from '../../firebase-applet-config.json';
 import { nativeOrBrowserFetch } from '../bridge/platform';
 import { resolveApiUrl } from '../config/env';
 import { safeStorage } from '../utils/safeStorage';
+
+// NOTE (#internal-browser-google-signin): the optional Firebase applet config is
+// intentionally NOT committed to the repo (real URLs must never be committed —
+// see repo_sync_manifest.yml Zone 1). A fresh clone / CI build / public mirror must
+// therefore not crash on the import. import.meta.glob is safe with zero matches:
+// it yields an empty map, never a build-time failure, so the env/GIS fallbacks
+// always work when the file is absent.
+const configModules = import.meta.glob('../../firebase-applet-config.json', { eager: true }) as Record<
+  string,
+  { default?: Record<string, string> }
+>;
+const fileConfig: Record<string, string> = Object.values(configModules)[0]?.default ?? {};
+
+function getResolvedConfig(): {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  storageBucket: string;
+  messagingSenderId: string;
+  appId: string;
+  oAuthClientId: string;
+} {
+  return {
+    apiKey: import.meta.env.VITE_FIREBASE_API_KEY || fileConfig.apiKey || '',
+    authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || fileConfig.authDomain || '',
+    projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || fileConfig.projectId || '',
+    storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || fileConfig.storageBucket || '',
+    messagingSenderId:
+      import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || fileConfig.messagingSenderId || '',
+    appId: import.meta.env.VITE_FIREBASE_APP_ID || fileConfig.appId || '',
+    oAuthClientId: import.meta.env.VITE_GOOGLE_OAUTH_CLIENT_ID || fileConfig.oAuthClientId || '',
+  };
+}
 
 export const GMAIL_SCOPES = ['https://www.googleapis.com/auth/gmail.readonly'] as const;
 
@@ -22,17 +54,6 @@ export interface GmailMessageDetail extends GmailMessageSummary {
   htmlBody: string;
   textBody: string;
 }
-
-const resolvedConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || firebaseConfig.apiKey || '',
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || firebaseConfig.authDomain,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || firebaseConfig.projectId,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || firebaseConfig.storageBucket,
-  messagingSenderId:
-    import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || firebaseConfig.messagingSenderId,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || firebaseConfig.appId,
-  oAuthClientId: import.meta.env.VITE_GOOGLE_OAUTH_CLIENT_ID || firebaseConfig.oAuthClientId || '',
-};
 
 const GMAIL_SESSION_ENDPOINT = '/api/workspace/gmail-session';
 
@@ -75,6 +96,7 @@ interface FirebaseAuthBundle {
 let firebaseAuthBundlePromise: Promise<FirebaseAuthBundle> | null = null;
 
 async function ensureFirebaseAuth(): Promise<FirebaseAuthBundle> {
+  const resolvedConfig = getResolvedConfig();
   if (!resolvedConfig.apiKey) {
     throw new Error(
       'Firebase API key is not configured. Set VITE_FIREBASE_API_KEY in your environment.'
@@ -229,6 +251,32 @@ export function loadGoogleIdentityScript(timeoutMs: number = GIS_LOAD_TIMEOUT_MS
   });
 }
 
+/**
+ * Google GIS callback error mapper — turns the raw GIS error into a clear,
+ * actionable message. The common blocked outcome renders Google's own
+ * "Access blocked: Authorisation error / Error 400: invalid_request" page;
+ * that is a Google Console configuration issue (consent screen, authorized
+ * origins, OAuth verification), not a client-side bug, so the message says so.
+ */
+function formatGisAuthError(resp: GisTokenResponse): Error {
+  const err = String(resp.error || '').toLowerCase();
+  const desc = String(resp.error_description || '');
+  const blocked =
+    err === 'access_denied' ||
+    err === 'invalid_request' ||
+    /access blocked/i.test(desc) ||
+    /invalid_request/i.test(desc) ||
+    /doesn't comply|not compliant/i.test(desc);
+  if (blocked) {
+    return new Error(
+      'Google blocked this sign-in (access denied / 400 invalid_request). ' +
+        'The OAuth app is not verified/configured for this origin yet — ' +
+        'see docs/GOOGLE_OAUTH_SETUP.md for the consent screen, authorized-origins and verification steps.'
+    );
+  }
+  return new Error(desc || resp.error || 'Google sign-in was cancelled or failed.');
+}
+
 async function connectWithGoogleIdentityServices(clientId: string): Promise<{
   user: User;
   accessToken: string;
@@ -251,11 +299,7 @@ async function connectWithGoogleIdentityServices(clientId: string): Promise<{
         'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile',
       callback: async (resp: GisTokenResponse) => {
         if (resp.error) {
-          reject(
-            new Error(
-              resp.error_description || resp.error || 'Google sign-in was cancelled or failed.'
-            )
-          );
+          reject(formatGisAuthError(resp));
           return;
         }
         const token = resp.access_token;
@@ -301,9 +345,7 @@ async function connectWithGoogleIdentityServices(clientId: string): Promise<{
           await persistGmailSessionToServer(token, mockFirebaseUser);
           resolve({ user: mockFirebaseUser, accessToken: token });
         } catch (err) {
-          reject(
-            err instanceof Error ? err : new Error('Failed to complete Google OAuth session setup.')
-          );
+          reject(err instanceof Error ? err : new Error('Failed to complete Google OAuth session setup.'));
         }
       },
       error_callback: (err) => {
@@ -336,6 +378,8 @@ export function subscribeGmailAuthState(
   let unsubscribeInner: (() => void) | null = null;
 
   onRestoringChange?.(true);
+
+  const resolvedConfig = getResolvedConfig();
 
   if (!resolvedConfig.apiKey) {
     // বাংলা মন্তব্য: Firebase API key না থাকলে ensureFirebaseAuth কল না করে সার্ভার-সাইড সেভ করা পূর্বের সেশন রিকভারি চেষ্টা করা হবে
@@ -445,7 +489,13 @@ function formatGmailAuthError(err: unknown): Error {
   }
   if (code === 'auth/unauthorized-domain') {
     return new Error(
-      'This preview domain is not yet authorized for Google sign-in. Try opening the app in a new tab or refreshing.'
+      'This browser origin is not yet authorized for Google sign-in. ' +
+        'Add it to the OAuth client\'s authorized origins in Google Cloud Console — see docs/GOOGLE_OAUTH_SETUP.md.'
+    );
+  }
+  if (code === 'auth/operation-not-allowed' || /access blocked|doesn't comply/i.test(String(err ?? ''))) {
+    return new Error(
+      'Google blocked this sign-in. The OAuth app must be verified/configured for this origin — see docs/GOOGLE_OAUTH_SETUP.md.'
     );
   }
   if (code === 'auth/network-request-failed') {
@@ -461,6 +511,7 @@ export async function connectGmailWithGooglePopup(): Promise<{
   user: User;
   accessToken: string;
 } | null> {
+  const resolvedConfig = getResolvedConfig();
   try {
     isSigningIn = true;
     // বাংলা মন্তব্য: যদি Firebase API key কনফিগার করা থাকে তবে Firebase Auth পপআপ ব্যবহার হবে
@@ -495,6 +546,7 @@ export async function connectGmailWithGooglePopup(): Promise<{
 }
 
 export async function disconnectGmailAccount(): Promise<void> {
+  const resolvedConfig = getResolvedConfig();
   cachedAccessToken = null;
   cachedSessionEmail = null;
   cachedCurrentUser = null;
