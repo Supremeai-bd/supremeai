@@ -614,15 +614,9 @@ export const CarromBoard: React.FC<CarromBoardProps> = ({
   // Full keyboard controls
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
-
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       const key = e.key.toLowerCase();
-      if (key === 'r') {
-        e.preventDefault();
-        handleRestart();
-        return;
-      }
+      if (key === 'r') { e.preventDefault(); handleRestart(); return; }
       if (!isMyTurn) return;
 
       const fine = e.shiftKey ? 0.3 : 1;

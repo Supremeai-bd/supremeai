@@ -129,14 +129,6 @@ export const EN_DICT = {
   generatingLabel: 'Generating...',
   modelNoticeTitle: 'Model Inference Notice',
   uploadFileOption: 'Upload Image / Document',
-  attachGenerateImage: 'Create image',
-  attachGenerateVideo: 'Create video',
-  imageGenPanelTitle: 'Create image',
-  imageGenPlaceholder: 'Describe the image you want…',
-  imageGenSubmit: 'Generate',
-  imageGenBusy: 'Generating…',
-  imageGenDownload: 'Download',
-  imageGenFailed: 'Could not generate the image. The image service may be unavailable — try again later.',
   browseRecipesOption: 'Browse Prompt Recipes',
   chatActionsMenu: 'Chat options',
   searchInChat: 'Search in Chat',
@@ -152,7 +144,6 @@ export const EN_DICT = {
   // Subview Titles
   subviewProjects: 'My Projects',
   subviewVideoStudio: 'Video Studio',
-  subviewGames: 'Games Arcade',
   subviewApiKeys: 'API Keys & Providers',
   subviewKnowledge: 'Knowledge Base',
   subviewBoostLimit: 'Boost Limit — Add Your Free AI Keys',
@@ -994,7 +985,6 @@ export const EN_DICT = {
   stepLowLatency: 'Low-Latency · Fast response',
   // Vision Diagnostics & Browser OCR Fallback
   visionErrQuotaTitle: 'Free Vision Quota / Rate Limit (429)',
-  quotaErrTitle: 'Free Quota / Rate Limit (429)',
   visionErrAuthTitle: 'Vision API Authentication / Key Error (401/403)',
   visionErrModelTitle: 'Vision Model Unavailable (404)',
   visionErrBadRequestTitle: 'Image Request Rejected (400)',
@@ -1219,6 +1209,16 @@ export const EN_DICT = {
   apkPageTitle: 'Provider API Keys & Infisical Vault Latency',
   apkProviderKeys: 'Provider Keys',
   apkProviderKeysHealth: 'Provider Keys & Health',
+  apkKeyTester: 'Key Tester',
+  apkKeyTesterTitle: 'LLM Key Tester',
+  apkKeyTesterHint:
+    'Sends a real chat message through the selected provider using the server-side key — the key never leaves the server.',
+  apkKeyTesterNoProviders: 'No providers available to test yet.',
+  apkKeyTesterProvider: 'Provider',
+  apkKeyTesterModel: 'Model (optional)',
+  apkKeyTesterMessage: 'Test message',
+  apkKeyTesterRun: 'Send test message',
+  apkKeyTesterRunning: 'Testing…',
   apkRateCap: 'Rate Cap',
   apkRateLimitTpm: 'Rate Limit (TPM)',
   apkRegion: 'Region',
@@ -1661,6 +1661,8 @@ export const EN_DICT = {
   ocConfirmTitle: 'Change an operational config value?',
   toastDismiss: 'Dismiss notification',
   toastRegionLabel: 'Notifications',
+
+  subviewGames: 'Games Arcade',
 };
 
 export type TranslationKeys = keyof typeof EN_DICT;
