@@ -28,7 +28,7 @@ _STATE: dict[str, Any] = {"last_probe": 0.0, "providers": {}}
 
 # বাংলা মন্তব্য: Stage-2 LoRA adapter (Hugging Face Private Repo থেকে lazy-load; fail-safe)
 DEFAULT_BASE_MODEL = os.getenv("TINY_BRAIN_BASE_MODEL", "Qwen/Qwen2.5-0.5B-Instruct").strip()
-DEFAULT_ADAPTER_REPO = os.getenv("TINY_BRAIN_ADAPTER_REPO", "Supremeai-bd/tiny-brain-adapter").strip()
+DEFAULT_ADAPTER_REPO = os.getenv("TINY_BRAIN_ADAPTER_REPO", "njelitltd/tiny-brain-adapter").strip()
 ENABLE_LORA_STAGE2 = os.getenv("TINY_BRAIN_ENABLE_LORA", "0").strip().lower() in {"1", "true", "yes"}
 _LORA_STATE: dict[str, Any] = {
     "enabled": ENABLE_LORA_STAGE2,
