@@ -64,3 +64,5 @@ apps/core/tests/brain/test_brain_golden_eval.py
 apps/core/tests/brain/test_brain_goal_evaluation.py
 apps/gateway/tests/test_brain_adapter.py
 infra/tiny-brain-distill/tests/test_trace_dataset.py
+infra/tiny-brain-distill/tests/test_security_corpus.py
+infra/tiny-brain-distill/tests/test_pipeline_corpus.py

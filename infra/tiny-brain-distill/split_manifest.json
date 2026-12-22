@@ -1,10 +1,10 @@
 {
   "counts": {
-    "samples": 93,
-    "traces": 93,
-    "traces_test": 9,
-    "traces_train": 78,
-    "traces_val": 6
+    "samples": 103,
+    "traces": 103,
+    "traces_test": 10,
+    "traces_train": 86,
+    "traces_val": 7
   },
   "grouping": "trace_id",
   "leakage_check": "pass",
@@ -95,6 +95,16 @@
     "ops:rerun-then-fix": "train",
     "ops:secret-parity": "val",
     "ops:stale-claim-releaser": "train",
+    "pipeline:advisory-fail-open": "train",
+    "pipeline:early-checks-split": "test",
+    "pipeline:fast-lane-path-filter": "train",
+    "pipeline:freshness-rank1-escape": "train",
+    "pipeline:keyless-training": "train",
+    "pipeline:line-budget-ratchet": "val",
+    "pipeline:precheck-decision-order": "train",
+    "pipeline:reporter-needs-lock": "train",
+    "pipeline:seed-regen-parity": "train",
+    "pipeline:verdict-fail-closed": "train",
     "security:atomic-claim": "train",
     "security:brain-consent-fail-closed": "train",
     "security:claim-order": "train",
