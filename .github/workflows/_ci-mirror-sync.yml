@@ -59,26 +59,20 @@ jobs:
       - name: Resolve sync direction
         id: dir
         env:
-          # বাংলা মন্তব্য (exception): supremeai-public ক্রস-রেপো পুশ/PR-এর জন্য ক্রস-রেপো PAT দরকার (select-gh-token শুধু লোকাল রেপো অ্যাপ টোকেন দেয়)।
-          GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before || '' }}
           HEAD_MSG: ${{ github.event.head_commit.message || '' }}
         run: |
           set -euo pipefail
           if [ "$EVENT" = "push" ]; then
             case "$HEAD_MSG" in *'[skip-mirror-sync]'*) echo "mirror-bot commit — skip"; echo "direction=" >> "$GITHUB_OUTPUT"; exit 0;; esac
-            # বাংলা মন্তব্য (#2555): persist-credentials:false — compare API দিয়ে বদলানো ফাইল নিয়ে
-            # repo_sync_router.py (4-zone manifest) দিয়ে diff-gated সিদ্ধান্ত নেওয়া হয়।
-            if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
-              gh api --paginate "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$GITHUB_SHA" \
-                --jq '.files[]?.filename' 2>/dev/null \
-                | python3 ops/ci/repo_sync_router.py --repo-side private --github-output "$GITHUB_OUTPUT"
-            else
-              echo "direction=" >> "$GITHUB_OUTPUT"
-            fi
-          else
+            # বাংলা মন্তব্য: commit-diff gate নয় — সব non-bot main push-এ folder-wise diff check
+            # (`public_mirror_sync.py push`) চলবে, যাতে আগে কোনো কারণে miss হওয়া diff-ও self-heal হয়।
+            echo "direction=push" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT" = "repository_dispatch" ]; then
             echo "direction=pull" >> "$GITHUB_OUTPUT"
+          else
+            # schedule / workflow_dispatch: দুই দিকই (pull + push) folder-wise diff চেক করে self-heal করবে।
+            echo "direction=both" >> "$GITHUB_OUTPUT"
           fi
       - name: Sync
         if: steps.dir.outputs.direction != ''
@@ -106,21 +100,22 @@ jobs:
             git -C "$repo" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git -C "$repo" lfs pull || true
           done
-          # বাংলা (রিভিউ-ফিক্স): মার্কার sha = যে ট্রি সত্যিই sync হয়েছে সেটার HEAD।
-          # pull → পাবলিক ক্লোনের HEAD; push → মনোরেপো checkout (github.sha)।
-          if [ "$DIRECTION" = "pull" ]; then
-            SOURCE_SHA=$(git -C "$pub" rev-parse HEAD)
-          else
-            SOURCE_SHA="$GITHUB_SHA"
-          fi
-          export SOURCE_SHA
-          echo "SOURCE_SHA ($DIRECTION) = $SOURCE_SHA"
-          # shellcheck disable=SC2086
-          python3 ops/ops/public_mirror_sync.py "$DIRECTION" --repo-dir . --public-dir "$pub" \
-            --source-sha "$SOURCE_SHA" --require-base --batch-hours "$BATCH_HOURS" $SEED_FLAG
-          if [ "$DIRECTION" = "pull" ]; then
+          # বাংলা মন্তব্য: folder-wise diff sync — `push` বা `pull` অথবা `both` (schedule/manual)।
+          if [ "$DIRECTION" = "pull" ] || [ "$DIRECTION" = "both" ]; then
+            PULL_SHA=$(git -C "$pub" rev-parse HEAD)
+            echo "SOURCE_SHA (pull) = $PULL_SHA"
+            # shellcheck disable=SC2086
+            python3 ops/ops/public_mirror_sync.py pull --repo-dir . --public-dir "$pub" \
+              --source-sha "$PULL_SHA" --require-base --batch-hours "$BATCH_HOURS" $SEED_FLAG
             # বাংলা মন্তব্য (#2555): supremeai-public-এ কোনো private_only ফাইল ঢুকলে 1-way eviction (copy→private, delete→public)।
-            python3 ops/ops/public_mirror_sync.py evict --repo-dir . --public-dir "$pub" --source-sha "$SOURCE_SHA"
+            python3 ops/ops/public_mirror_sync.py evict --repo-dir . --public-dir "$pub" --source-sha "$PULL_SHA"
+          fi
+          if [ "$DIRECTION" = "push" ] || [ "$DIRECTION" = "both" ]; then
+            PUSH_SHA="$GITHUB_SHA"
+            echo "SOURCE_SHA (push) = $PUSH_SHA"
+            # shellcheck disable=SC2086
+            python3 ops/ops/public_mirror_sync.py push --repo-dir . --public-dir "$pub" \
+              --source-sha "$PUSH_SHA" --require-base --batch-hours "$BATCH_HOURS" $SEED_FLAG
           fi
           # বাংলা (#2598 Phase 4): knowledge-share packet quarantine-intake —
           # public-ক্লোনে packet থাকলে parse-as-data যাচাই + receipt-dedupe
