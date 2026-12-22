@@ -202,14 +202,15 @@ def test_materialized_push_repairs_public_pointer_and_echo_is_noop(tmp_path, cap
 
 
 def test_main_job_hydrates_lfs_and_transport_fix_triggers_repair_push():
-    """বাংলা মন্তব্য: regression test বিদ্যমান unified job-এই hydration ও diff-gated router wiring pin করে।"""
+    """বাংলা মন্তব্য: regression test বিদ্যমান unified job-এই hydration ও folder-wise diff sync wiring pin করে।"""
     workflow = MIRROR_WORKFLOW
     job = workflow.split("\n  public-mirror-sync:", 1)[1].split("\n  regenerate-architecture-gap-baseline:", 1)[0]
     assert "lfs: true" in job
-    assert "ops/ci/repo_sync_router.py" in job
-    assert "--repo-side private" in job
-    assert "--github-output" in job
+    assert "direction=push" in job
     assert "direction=pull" in job
+    assert "direction=both" in job
+    assert "ops/ops/public_mirror_sync.py push" in job
+    assert "ops/ops/public_mirror_sync.py pull" in job
 
 
 # --------------------------------------------------------------------------- #
