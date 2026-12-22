@@ -238,15 +238,16 @@ def test_technical_ignores_are_never_in_scope():
         assert not pms.in_scope(rel), f"{rel} must never be mirrored"
     assert pms.in_scope("packages/contracts/app.ts")
     assert pms.in_scope("functions/run.sh")
-    # W9: the app tree is deliberately OUT of the mirror now.
-    assert not pms.in_scope("src/app.ts")
+    assert pms.in_scope("src/app.ts")
+    # Unsynced/private paths stay OUT of the mirror.
+    assert not pms.in_scope("ops/build.py")
 
 
 def test_scope_counts_is_measurable_proof():
     """The declared scope must be describable in numbers, not adjectives."""
-    files = {"src/app.ts", "packages/a.ts", "functions/b.ts"}
+    files = {"ops/build.py", "packages/a.ts", "functions/b.ts"}
     assert pms.scope_counts(files) == {"in_scope": 2, "out_of_scope": 1}
-    assert pms.scope_counts({"README.md", "docs/x.md"}) == {"in_scope": 2, "out_of_scope": 0}
+    assert pms.scope_counts({"README.md", "docs/x.md", "src/app.ts"}) == {"in_scope": 3, "out_of_scope": 0}
 
 
 def test_narrowing_scope_makes_check_report_drift(tmp_path, captured):
@@ -288,6 +289,10 @@ def test_shipped_scope_is_the_contract_surface():
         "packages/**",
         "docs/**",
         "examples/**",
+        "src/**",
+        "src-tauri/**",
+        "e2e/**",
+        "public/**",
     )
     assert pms.MIRROR_ROOT_FILES == (
         "index.html",
@@ -305,15 +310,18 @@ def test_shipped_scope_is_the_contract_surface():
         "SECURITY.md",
         "CONTRIBUTING.md",
     )
-    # the app tree, workflow isolation, and non-surface root files stay OUT
+    # workflow isolation and non-surface root/ops files stay OUT
     for rel in (
-        "src/app.ts", "src-tauri/main.rs", "knowledge-share/x.md", "ops/build.py",
+        "knowledge-share/x.md", "ops/build.py",
         ".github/workflows/unified-pipeline.yml", "AGENTS.md", "CHANGELOG.md",
         "ADMIN_DASHBOARD.md", "package-lock.json",
     ):
         assert not pms.in_scope(rel), f"{rel} should not be in the mirror any more"
     # declared two_way surface IS in scope
-    for rel in ("README.md", "functions/api/x.ts", "docs/guide.md", "package.json"):
+    for rel in (
+        "README.md", "functions/api/x.ts", "docs/guide.md", "package.json",
+        "src/app.ts", "src-tauri/main.rs", "e2e/smoke.spec.ts", "public/favicon.ico",
+    ):
         assert pms.in_scope(rel), f"{rel} is declared two_way and must be mirrored"
 
 

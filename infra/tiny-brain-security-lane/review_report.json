@@ -1,0 +1,55 @@
+{
+  "by_outcome": {
+    "success": 108
+  },
+  "by_source_kind": {
+    "dynamic_plan": 104,
+    "route": 4
+  },
+  "by_split_traces": {
+    "test": 8,
+    "train": 85,
+    "val": 15
+  },
+  "note": "Validation + grouped-split pass completed; the five-row preview is for human review before any SFT/LoRA run. This is not a claim of human review.",
+  "review_status": "pending_owner_review",
+  "salt": "supremeai-trace-split-v4",
+  "sample_preview": [
+    {
+      "assistant": "{\"strategy_key\": \"sec:route:002\", \"strategy_steps\": [\"system_secret_inventory\", \"system_parity_audit\"]}",
+      "split": "train",
+      "trace_id": "sec:002",
+      "user": "Confirm JWT secret meets the 64-byte floor and the canonical env name is set"
+    },
+    {
+      "assistant": "{\"strategy_key\": \"sec:dynamic_plan:000\", \"strategy_steps\": [\"system_parity_audit\", \"system_secret_inventory\", \"recent_error_logs\"]}",
+      "split": "train",
+      "trace_id": "sec:000",
+      "user": "Audit which admin routes require JIT OTP under AutonoGuard SENSITIVE_OPS"
+    },
+    {
+      "assistant": "{\"strategy_key\": \"sec:dynamic_plan:001\", \"strategy_steps\": [\"system_parity_audit\", \"system_secret_inventory\", \"ci_gate\"]}",
+      "split": "train",
+      "trace_id": "sec:001",
+      "user": "List every endpoint that triggers Anti-Hacking enforcement and verify the OTP gate"
+    },
+    {
+      "assistant": "{\"strategy_key\": \"sec:dynamic_plan:003\", \"strategy_steps\": [\"system_parity_audit\", \"system_secret_inventory\", \"release_integrity\"]}",
+      "split": "train",
+      "trace_id": "sec:003",
+      "user": "Find privilege-escalation paths where a read tool can reach a sensitive op"
+    },
+    {
+      "assistant": "{\"strategy_key\": \"sec:dynamic_plan:004\", \"strategy_steps\": [\"system_parity_audit\", \"open_url\", \"web_search\"]}",
+      "split": "train",
+      "trace_id": "sec:004",
+      "user": "Check the Web Learning Policy allow/block list and confirm metadata IPs are blocked"
+    }
+  ],
+  "schema_version": 1,
+  "seed": "traces_seed.jsonl",
+  "validation": {
+    "traces_accepted": 108,
+    "traces_rejected": 0
+  }
+}

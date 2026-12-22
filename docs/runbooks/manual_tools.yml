@@ -365,3 +365,23 @@ tools:
     when: Known stale generated baseline/map guard failure; dry-run first.
     command: python ops/ci/ci_basic_autofix.py --action module_layout_guard
     help_safe: true
+
+  # ── tiny-brain security-officer training lane ─────────────────────────────
+  - path: infra/tiny-brain-security-lane/make_security_seed_traces.py
+    category: security
+    purpose: Generate deterministic security-officer seed traces for L2 Tiny Brain distillation.
+    when: Refreshing or expanding the security-officer SFT seed dataset before LoRA training.
+    command: python infra/tiny-brain-security-lane/make_security_seed_traces.py
+    help_safe: false
+  - path: infra/tiny-brain-security-lane/verify_security_plans.py
+    category: security
+    purpose: Verify security-officer seed traces against authorization/safety contracts and L1 holdout accuracy.
+    when: After regenerating security-officer seed traces or before promoting a new training split.
+    command: python infra/tiny-brain-security-lane/verify_security_plans.py
+    help_safe: false
+  - path: infra/tiny-brain-security-lane/web_research_verifier.py
+    category: security
+    purpose: Verify web research sources satisfy a security requirement with citation and contract checks.
+    when: Auditing external research citations before incorporating them into security-officer training data.
+    command: python infra/tiny-brain-security-lane/web_research_verifier.py --help
+    help_safe: true

@@ -1,0 +1,56 @@
+{
+  "by_source_kind": {
+    "dynamic_plan": 104,
+    "route": 4
+  },
+  "contract_violations": 0,
+  "fix_detail": [],
+  "fixes_applied": 0,
+  "l1_classifier": {
+    "dataset_sha256": "926f8cabf6ddbdf03597681c653f6fb014b5e624fa2154304d94f9f01c0beb4b",
+    "execution_capability": "none",
+    "guarded_route_validation_accuracy": 0.9524,
+    "guarded_route_validation_by_label": {
+      "other": {
+        "accuracy": 0.9,
+        "correct": 18,
+        "total": 20
+      },
+      "security_related": {
+        "accuracy": 1.0,
+        "correct": 22,
+        "total": 22
+      }
+    },
+    "label_counts": {
+      "other": 54,
+      "security_related": 60
+    },
+    "model_only_validation_accuracy": 0.9524,
+    "model_only_validation_by_label": {
+      "other": {
+        "accuracy": 0.9,
+        "correct": 18,
+        "total": 20
+      },
+      "security_related": {
+        "accuracy": 1.0,
+        "correct": 22,
+        "total": 22
+      }
+    },
+    "model_type": "multinomial_naive_bayes_word_char_ngrams",
+    "model_version": "security-intent-charword-nb-v1",
+    "score_calibrated": false,
+    "training_examples": 114,
+    "training_mode": "cpu_on_startup",
+    "training_source": "security_intent_training.jsonl",
+    "validation_examples": 42,
+    "validation_note": "small synthetic held-out set; not a production/general-language benchmark"
+  },
+  "manifest_capabilities": 31,
+  "seed": "traces_seed.jsonl",
+  "traces_in": 108,
+  "traces_out": 108,
+  "verdict": "pass"
+}

@@ -59,7 +59,10 @@ def check_review_gate(review_path: Path) -> str:
     if status != "approved":
         raise TrainingGateError(
             f"review gate: review_status={status!r} — owner review must approve "
-            "the dataset before any training run (see review_report.json)"
+            "the dataset before any training run (see review_report.json). "
+            "For a PERSONAL training experiment (not CI), the owner may set "
+            "review_status='approved' in review_report.json locally; the repo "
+            "deliberately keeps it 'pending_owner_review'."
         )
     return str(status)
 

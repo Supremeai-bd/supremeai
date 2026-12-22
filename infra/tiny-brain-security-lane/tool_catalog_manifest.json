@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "description": "Verified-real capability names the Tiny Brain Security Officer may plan over. step_id is the dot-free identifier used in L2 F2 traces (build_trace_dataset._is_identifier forbids dots); real_name is the actual tool registered in the Tower catalog / gateway.",
+  "generated_from": [
+    "infra/mcp-control-plane/src/tools/tower.catalog.ts",
+    "infra/mcp-control-plane/src/tools/index.ts",
+    "apps/gateway/service/chat_tool_loop.py"
+  ],
+  "capabilities": [
+    {"step_id": "recent_error_logs", "real_name": "recent_error_logs", "domain": "observability", "risk": "read", "source_file": "infra/mcp-control-plane/src/tools/*.ts"},
+    {"step_id": "ci_gate", "real_name": "ci_gate", "domain": "ci", "risk": "read", "source_file": "infra/mcp-control-plane/src/tools/*.ts"},
+    {"step_id": "ci_evidence", "real_name": "ci_evidence", "domain": "ci", "risk": "read", "source_file": "infra/mcp-control-plane/src/tools/*.ts"},
+    {"step_id": "release_integrity", "real_name": "release_integrity", "domain": "release", "risk": "read", "source_file": "infra/mcp-control-plane/src/tools/*.ts"},
+    {"step_id": "schema_parity", "real_name": "schema_parity", "domain": "schema", "risk": "read", "source_file": "infra/mcp-control-plane/src/tools/*.ts"},
+    {"step_id": "service_health", "real_name": "service_health", "domain": "health", "risk": "read", "source_file": "infra/mcp-control-plane/src/tools/*.ts"},
+    {"step_id": "dependency_health", "real_name": "dependency_health", "domain": "health", "risk": "read", "source_file": "infra/mcp-control-plane/src/tools/*.ts"},
+    {"step_id": "provider_health", "real_name": "provider_health", "domain": "health", "risk": "read", "source_file": "infra/mcp-control-plane/src/tools/*.ts"},
+    {"step_id": "runtime_metadata", "real_name": "runtime_metadata", "domain": "runtime", "risk": "read", "source_file": "infra/mcp-control-plane/src/tools/*.ts"},
+    {"step_id": "recall_memories", "real_name": "recall_memories", "domain": "memory", "risk": "read", "source_file": "infra/mcp-control-plane/src/tools/*.ts"},
+    {"step_id": "search_semantic", "real_name": "search_semantic", "domain": "memory", "risk": "read", "source_file": "infra/mcp-control-plane/src/tools/*.ts"},
+    {"step_id": "ingest_document_rag", "real_name": "ingest_document_rag", "domain": "memory", "risk": "write", "source_file": "infra/mcp-control-plane/src/tools/*.ts"},
+    {"step_id": "store_document", "real_name": "store_document", "domain": "memory", "risk": "write", "source_file": "infra/mcp-control-plane/src/tools/*.ts"},
+    {"step_id": "search_learned_facts", "real_name": "search_learned_facts", "domain": "memory", "risk": "read", "source_file": "infra/mcp-control-plane/src/tools/*.ts"},
+    {"step_id": "get_recent_episodes", "real_name": "get_recent_episodes", "domain": "memory", "risk": "read", "source_file": "infra/mcp-control-plane/src/tools/*.ts"},
+    {"step_id": "record_task", "real_name": "record_task", "domain": "memory", "risk": "write", "source_file": "infra/mcp-control-plane/src/tools/*.ts"},
+    {"step_id": "system_parity_audit", "real_name": "system_parity_audit", "domain": "system", "risk": "read", "source_file": "infra/mcp-control-plane/src/tools/tiny_brain.tools.ts"},
+    {"step_id": "system_secret_inventory", "real_name": "system_secret_names_inventory", "domain": "system", "risk": "read", "source_file": "infra/mcp-control-plane/src/tools/tiny_brain.tools.ts"},
+    {"step_id": "mcp_discover", "real_name": "client.discover_mcp_server", "domain": "client", "risk": "read", "source_file": "infra/mcp-control-plane/src/tools/*.ts"},
+    {"step_id": "mcp_list", "real_name": "client.list_mcp_servers", "domain": "client", "risk": "read", "source_file": "infra/mcp-control-plane/src/tools/*.ts"},
+    {"step_id": "mcp_register", "real_name": "client.register_mcp_server", "domain": "client", "risk": "write", "source_file": "infra/mcp-control-plane/src/tools/*.ts"},
+    {"step_id": "remote_call", "real_name": "remote.call", "domain": "client", "risk": "write", "source_file": "infra/mcp-control-plane/src/tools/*.ts"},
+    {"step_id": "tiny_brain_route", "real_name": "tiny_brain.route", "domain": "brain", "risk": "read", "source_file": "infra/mcp-control-plane/src/tools/tiny_brain.tools.ts"},
+    {"step_id": "tiny_brain_exec", "real_name": "tiny_brain.execute_step", "domain": "brain", "risk": "read", "source_file": "infra/mcp-control-plane/src/tools/tiny_brain.tools.ts"},
+    {"step_id": "tiny_brain_verify", "real_name": "tiny_brain.verify_outcome", "domain": "brain", "risk": "read", "source_file": "infra/mcp-control-plane/src/tools/tiny_brain.tools.ts"},
+    {"step_id": "tiny_brain_experience", "real_name": "tiny_brain.experience", "domain": "brain", "risk": "write", "source_file": "infra/mcp-control-plane/src/tools/tiny_brain.tools.ts"},
+    {"step_id": "tiny_brain_top", "real_name": "tiny_brain.top_ai", "domain": "brain", "risk": "read", "source_file": "infra/mcp-control-plane/src/tools/tiny_brain.tools.ts"},
+    {"step_id": "web_search", "real_name": "web_search", "domain": "web", "risk": "read", "source_file": "apps/gateway/service/chat_tool_loop.py"},
+    {"step_id": "open_url", "real_name": "open_url", "domain": "web", "risk": "read", "source_file": "apps/gateway/service/chat_tool_loop.py"},
+    {"step_id": "search_web", "real_name": "search_web", "domain": "web", "risk": "read", "source_file": "apps/gateway/service/chat_tool_loop.py"},
+    {"step_id": "web_ai", "real_name": "web_ai", "domain": "web", "risk": "read", "source_file": "apps/gateway/service/chat_tool_loop.py"}
+  ]
+}
