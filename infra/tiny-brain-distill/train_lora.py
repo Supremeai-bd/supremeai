@@ -181,6 +181,10 @@ def run_training(dataset_path: Path, manifest_path: Path, review_path: Path, mod
     # trl renamed the sequence-length kwarg from `max_seq_length` (older trl)
     # to `max_length` (trl >= 1.0). Build the config against whichever the
     # installed trl accepts so the same file works on both eras.
+    # trl >= 1.0 also defaults `bf16=True`, which crashes the free-Colab T4
+    # runtime (Turing, sm_75 — no bf16 support) with
+    #   ValueError: Your setup doesn't support bf16/gpu
+    # so we disable it explicitly and leave mixed-precision choices to the caller.
     config_kw: dict[str, Any] = {
         "output_dir": str(out_dir / "checkpoints"),
         "num_train_epochs": DEFAULT_EPOCHS,
@@ -192,6 +196,7 @@ def run_training(dataset_path: Path, manifest_path: Path, review_path: Path, mod
         "report_to": [],
         "remove_unused_columns": True,
         "dataset_text_field": "text",
+        "bf16": False,
     }
     try:
         args = SFTConfig(max_length=DEFAULT_MAX_SEQ_LEN, **config_kw)
