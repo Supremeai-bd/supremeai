@@ -35,7 +35,7 @@ if [ -n "${COLAB_INSTANCE_ID:-}" ]; then
   so it cannot open a browser here (and must not log in).
   What to do instead:
     1) Open this notebook directly in Colab:
-       https://colab.research.google.com/github/Supremeai-bd/supremeai/blob/arena/de3954d4-supremeai/infra/tiny-brain-security-lane/colab_train_security_lane.ipynb
+       https://colab.research.google.com/github/Supremeai-bd/supremeai/blob/main/infra/tiny-brain-security-lane/colab_train_security_lane.ipynb
        (or the GitHub fallback below)
     2) In the TRAINING notebook, run the cells top to bottom:
          - Runtime → Change runtime type → GPU (T4)
@@ -50,7 +50,7 @@ EOF
 fi
 
 REPO_OWNER_REPO="Supremeai-bd/supremeai"
-BRANCH="arena/de3954d4-supremeai"
+BRANCH="main"
 NOTEBOOK_PATH="infra/tiny-brain-security-lane/colab_train_security_lane.ipynb"
 
 # Public repo — Colab renders the notebook straight from GitHub, no token needed.
