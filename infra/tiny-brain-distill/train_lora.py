@@ -168,7 +168,15 @@ def run_training(dataset_path: Path, manifest_path: Path, review_path: Path, mod
     train_dataset = Dataset.from_list([to_text(s) for s in train_rows])
     eval_dataset = Dataset.from_list([to_text(s) for s in eval_rows]) if eval_rows else None
 
-    base = AutoModelForCausalLM.from_pretrained(model)
+    # Free-Colab T4 (Turing, sm_75) has no bf16 support: the default weight
+    # dtype declared in the model's config (Qwen2.x declares bfloat16) crashes
+    # the trainer backward pass (trl's chunked-logprob kernel needs sm_80+).
+    # Force fp32 weights so T4 can run the gemm. transformers renamed the
+    # kwarg: `torch_dtype` (4.x) -> `dtype` (5.x); try both.
+    try:
+        base = AutoModelForCausalLM.from_pretrained(model, torch_dtype=torch.float32)
+    except TypeError:
+        base = AutoModelForCausalLM.from_pretrained(model, dtype=torch.float32)
     lora = LoraConfig(
         r=DEFAULT_LORA_RANK,
         lora_alpha=DEFAULT_LORA_ALPHA,
