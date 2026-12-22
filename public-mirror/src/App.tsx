@@ -50,7 +50,6 @@ import {
 } from './components/app/liveVoiceTurnPlan';
 import { AppMaintenanceOverlay, AppSystemBanners } from './components/app/AppSystemBannersAndLock';
 import { AppChatWorkspace } from './components/app/AppChatWorkspace';
-import { writeVideoStudioPrefill } from './components/video/videoPromptPrefill';
 import { AppSubviewRouter } from './components/app/AppSubviewRouter';
 import { AppGlobalModals } from './components/app/AppGlobalModals';
 import { prepareGroundedProjectPrompt } from './services/projectService';
@@ -846,10 +845,6 @@ export default function App() {
               isLiveVoiceOpen={isLiveVoiceOpen}
               jarvisEnabled={jarvisEnabled}
               onToggleJarvis={handleToggleJarvis}
-              onOpenVideoStudio={(prefill) => {
-                if (prefill) writeVideoStudioPrefill(prefill);
-                handleSelectTab('video-studio');
-              }}
               liveVoice={liveVoice}
             />
           ) : (
@@ -867,7 +862,10 @@ export default function App() {
               onChatWithProject={handleChatWithProject}
               onTriggerCodeReview={handleTriggerCodeReview}
               onOpenFeedbackSurvey={() => setIsSurveyForceOpen(true)}
-              onOpenLiveVoiceFromSettings={() => { setActiveTab('chat'); handleToggleJarvis(true); }}
+              onOpenLiveVoiceFromSettings={() => {
+                setActiveTab('chat');
+                handleToggleJarvis(true);
+              }}
               onPreviewVoice={(sampleText) => liveVoice.speakFallbackText(sampleText || '')}
             />
           )}
@@ -882,7 +880,10 @@ export default function App() {
           isProjectAdmin={isProjectAdmin}
           effectiveRole={effectiveRole}
           userEmail={authUser?.email || ''}
-          onGrantAdminSession={() => { setRole('admin'); setActiveTab('admin-overview'); }}
+          onGrantAdminSession={() => {
+            setRole('admin');
+            setActiveTab('admin-overview');
+          }}
           hitl={hitl}
           isPromptModalOpen={isPromptModalOpen}
           onClosePromptModal={() => setIsPromptModalOpen(false)}
