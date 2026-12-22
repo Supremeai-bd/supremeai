@@ -69,7 +69,7 @@ API (DALL-E / Imagen / Midjourney) ছাড়াই। এটা "পিক্
    - raster হলে `render_png` + `png_has_visible_pixels(png) is True`
      (backend না থাকলে `RasterBackendUnavailable` — সৎ error, ফাঁকা ছবি নয়);
    - router: `SUPREMEAI_VISUAL_GEN=1` চালু থাকলে `CognitiveRouter.route`
-     ছবি-requirement `procedural_visual` lane-এ পাঠায় (default off = rollback)।
+     ছবি-requirement `procedural_visual` lane-এ পাঠায় (default ON = free-first policy 2026-12-21; `SUPREMEAI_VISUAL_GEN=0` = rollback)।
 
 ## Existing implementation
 - `core/brain/visual_gen/primitives.py` — ১৪টা SVG primitive + palettes + param specs।

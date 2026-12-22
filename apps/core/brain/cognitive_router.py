@@ -31,13 +31,12 @@ DEFAULT_GENERAL_MODEL = f"groq/{GROQ_DEFAULT_MODEL}"
 
 
 def _visual_gen_enabled() -> bool:
-    """Issue #7 procedural-visual feature flag (default off → instant rollback)।"""
-    return os.getenv("SUPREMEAI_VISUAL_GEN", "0").strip().lower() in {
-        "1",
-        "true",
-        "yes",
-        "on",
-    }
+    """Issue #7 procedural-visual flag — single source: ``visual_gen.visual_gen_enabled``
+    (default **on**, owner policy 2026-12-21: free = first priority; rollback
+    ``SUPREMEAI_VISUAL_GEN=0``)। Lazy import = router boot-এ ভারী নয়।"""
+    from core.brain.visual_gen import visual_gen_enabled
+
+    return visual_gen_enabled()
 
 
 def classify_task_complexity(prompt: str) -> dict[str, Any]:
@@ -83,9 +82,9 @@ class CognitiveRouter:
         prompt_lower = (prompt or "").lower()
 
         # Zero-cost procedural / code-to-image lane (idea ledger #7, row 1):
-        # SUPREMEAI_VISUAL_GEN=1 চালু থাকলে ছবি-সৃষ্টির requirement সরাসরি
-        # Tiny AI Brain-এ যায় (JSON SceneRecipe → SVG/HTML), paid image API
-        # ছাড়াই। Default off = এক লাইন flag বন্ধ করলেই আগের flow (rollback)।
+        # ছবি-সৃষ্টির requirement আগে ফ্রি Tiny AI Brain lane-এ যায়
+        # (JSON SceneRecipe → SVG/HTML, paid image API ছাড়াই) — owner policy
+        # 2026-12-21: free = first priority। Rollback: SUPREMEAI_VISUAL_GEN=0।
         if _visual_gen_enabled():
             from core.brain.visual_gen import build_visual_route, is_visual_request
 

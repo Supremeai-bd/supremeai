@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-MODEL_VERSION = "security-intent-charword-nb-v1"
+MODEL_VERSION = "security-intent-charword-nb-v2"
 LABELS = ("security_related", "other")
 DATASET_PATH = Path(__file__).with_name("security_intent_training.jsonl")
 MAX_PROMPT_CHARS = 4_000
@@ -25,9 +25,12 @@ _WORD_PATTERN = re.compile(r"[0-9a-z\u0980-\u09ff]+", re.IGNORECASE)
 _SECURITY_TOPIC_CUE = re.compile(
     r"\b(?:security|cybersecurity|vulnerabilit\w*|vuln\w*|ssrf|idor|xss|csrf|"
     r"sql[- ]?injection|injection|pentest|penetration test|exploit|authz|"
-    r"authentication|authorization|access control|least privilege|secret storage)\b|"
+    r"authentication|authorization|access control|least privilege|secret storage|"
+    r"anti[- ]?hacking|anti[- ]?hack|secret (?:leak|scan|scanning)|token revocation|"
+    r"session refresh|security telemetry|dependency scan)\b|"
     r"সিকিউরিটি|নিরাপত্তা|দুর্বলতা|ভালনারেবিলিটি|পেন্টেস্ট|পেনিট্রেশন টেস্ট|"
-    r"এক্সপ্লয়েট|ইনজেকশন|অ্যাক্সেস কন্ট্রোল|অনুমতি যাচাই|এসএসআরএফ|আইডিওআর|এক্সএসএস",
+    r"এক্সপ্লয়েট|ইনজেকশন|অ্যাক্সেস কন্ট্রোল|অনুমতি যাচাই|এসএসআরএফ|আইডিওআর|এক্সএসএস|"
+    r"অ্যান্টিহ্যাকিং|সিক্রেট লিক|সেশন রিফ্রেশ|টোকেন রিভোক",
     re.IGNORECASE,
 )
 _NONSECURITY_DEPLOY_CUE = re.compile(
