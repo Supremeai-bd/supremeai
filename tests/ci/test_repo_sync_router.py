@@ -78,13 +78,12 @@ def test_twin_and_patch_dirs_are_never_evicted():
 
 
 def test_unsynced_paths_never_trigger_sync():
-    """Phase 2 (#2371): `unsynced` = engine never syncs — no trigger, no evict."""
+    """Phase 2/3 (#2371): `unsynced` = engine never syncs — no trigger, no evict."""
     for side, paths in (
-        # README.md is deliberately NOT here: root public-surface docs are
-        # two_way.files (engine-synced) — only unsynced roots like AGENTS.md
-        # must be a no-op.
-        ("public", ["src/App.tsx", "src-tauri/main.rs", "e2e/x.test.ts", "AGENTS.md", "LICENSE"]),
-        ("private", ["public-mirror/src/App.tsx"]),
+        # README.md and app trees (src, src-tauri, e2e, public) are two_way;
+        # only unsynced roots/dirs like ops/ci, .patches, AGENTS.md, LICENSE must be a no-op.
+        ("public", ["ops/ci/foo.py", ".patches/private/x.patch", "AGENTS.md", "LICENSE"]),
+        ("private", ["public-mirror/AGENTS.md", "public-mirror/LICENSE"]),
     ):
         plan = plan_diff_sync(paths, repo_side=side)
         assert not plan.should_run, f"{side} {paths} must be a no-op (unsynced)"
@@ -149,8 +148,10 @@ def test_cli_github_output_private_and_public(tmp_path):
 def test_stdlib_fallback_parser_matches_manifest():
     fallback = _parse_simple_manifest_fallback(DEFAULT_MANIFEST.read_text(encoding="utf-8"))
     assert fallback["schema"] == "repo-sync-manifest/1"
-    assert fallback["two_way"]["dirs"] == ["functions", "packages", "docs", "examples"]
+    assert fallback["two_way"]["dirs"] == [
+        "functions", "packages", "docs", "examples", "src", "src-tauri", "e2e", "public"
+    ]
     assert "README.md" in fallback["two_way"]["files"]
-    assert "src" in fallback["unsynced"]["dirs"]
+    assert "ops/ci" in fallback["unsynced"]["dirs"]
     assert "AGENTS.md" in fallback["unsynced"]["files"]
     assert "core/**" in fallback["private_only"]
