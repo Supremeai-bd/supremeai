@@ -152,6 +152,7 @@ export const EN_DICT = {
   // Subview Titles
   subviewProjects: 'My Projects',
   subviewVideoStudio: 'Video Studio',
+  subviewGames: 'Games Arcade',
   subviewApiKeys: 'API Keys & Providers',
   subviewKnowledge: 'Knowledge Base',
   subviewBoostLimit: 'Boost Limit — Add Your Free AI Keys',
