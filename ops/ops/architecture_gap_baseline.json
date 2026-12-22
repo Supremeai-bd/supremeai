@@ -194,191 +194,201 @@
   "_known_dangling_note": "Real defects: modules imported by live code that do not exist. Visible on every run; a NEW one fails the guard.",
   "_count_note": "Fell from 1349 to 565 on 2026-11-20 because the graph previously ignored two real caller classes: script paths listed as data (the run_all_guards roster, 64 edges) and non-Python dispatchers (.github/workflows/*.yml + Makefile, 179 edges). Those modules were always live; the graph could not see them.",
   "known_cycles": {
-    "count": 15,
-    "modules": 109,
+    "count": 16,
+    "modules": 114,
     "components": [
       {
-        "size": 20,
+        "size": 18,
         "members": [
-          "core.api.routes.admin_dashboard",
-          "core.api.routes.admin_dashboard.endpoints_approvals_mcp",
-          "core.api.routes.admin_dashboard.endpoints_backups",
-          "core.api.routes.admin_dashboard.endpoints_ci",
-          "core.api.routes.admin_dashboard.endpoints_command",
-          "core.api.routes.admin_dashboard.endpoints_config",
-          "core.api.routes.admin_dashboard.endpoints_crud",
-          "core.api.routes.admin_dashboard.endpoints_deploy",
-          "core.api.routes.admin_dashboard.endpoints_events",
-          "core.api.routes.admin_dashboard.endpoints_flags",
-          "core.api.routes.admin_dashboard.endpoints_gate",
-          "core.api.routes.admin_dashboard.endpoints_health",
-          "core.api.routes.admin_dashboard.endpoints_impersonate",
-          "core.api.routes.admin_dashboard.endpoints_metrics",
-          "core.api.routes.admin_dashboard.endpoints_router_cfg",
-          "core.api.routes.admin_dashboard.endpoints_secrets_health",
-          "core.api.routes.admin_dashboard.endpoints_security",
-          "core.api.routes.admin_dashboard.endpoints_security_memory",
-          "core.api.routes.admin_dashboard.endpoints_users",
-          "core.api.routes.admin_dashboard.endpoints_ws"
+          "apps.core.api.routers",
+          "apps.core.api.routes.capabilities",
+          "apps.core.api.routes.circles",
+          "apps.core.api.routes.commandcenter",
+          "apps.core.api.routes.health",
+          "apps.core.api.routes.kernel_dispatch",
+          "apps.core.api.routes.maintenance",
+          "apps.core.app",
+          "apps.core.app_builder",
+          "apps.core.circles.bootstrap",
+          "apps.core.circles.centers",
+          "apps.core.circles.centers.gateway_center",
+          "apps.core.kernel.dispatcher",
+          "apps.core.lifespan",
+          "apps.core.maintenance_pipeline",
+          "apps.core.routing.capability_discovery",
+          "apps.core.routing.capability_gateway",
+          "apps.core.startup.services"
         ]
       },
       {
         "size": 16,
         "members": [
-          "core.api.dependencies",
-          "core.api.deps",
-          "core.factory",
-          "core.integration_layer",
-          "core.llm.llm_gateway",
-          "core.llm.llm_gateway.completion",
-          "core.llm.llm_gateway.gateway",
-          "core.runtime.task_executor",
-          "core.runtime.task_runtime",
-          "core.self_evolution.fitness_engine",
-          "core.services.dynamic_planner",
-          "core.services.intent_deciphering",
-          "core.services.living_engine",
-          "core.services.memory_service",
-          "core.services.self_correction",
-          "core.skill_manager"
+          "apps.core.api.dependencies",
+          "apps.core.api.deps",
+          "apps.core.factory",
+          "apps.core.integration_layer",
+          "apps.core.llm.llm_gateway",
+          "apps.core.llm.llm_gateway.completion",
+          "apps.core.llm.llm_gateway.gateway",
+          "apps.core.runtime.task_executor",
+          "apps.core.runtime.task_runtime",
+          "apps.core.self_evolution.fitness_engine",
+          "apps.core.services.dynamic_planner",
+          "apps.core.services.intent_deciphering",
+          "apps.core.services.living_engine",
+          "apps.core.services.memory_service",
+          "apps.core.services.self_correction",
+          "apps.core.skill_manager"
         ]
       },
       {
         "size": 14,
         "members": [
-          "core.api.routes.browser",
-          "core.api.routes.browser._automation",
-          "core.api.routes.browser._cognitive",
-          "core.api.routes.browser._crown_jewel",
-          "core.api.routes.browser._learning",
-          "core.api.routes.browser._legacy_status",
-          "core.api.routes.browser._policy",
-          "core.api.routes.browser._render_proxy",
-          "core.api.routes.browser._scraping",
-          "core.api.routes.browser._session_store",
-          "core.api.routes.browser._surf_actions",
-          "core.api.routes.browser._surf_controls",
-          "core.api.routes.browser._tasks",
-          "core.api.routes.browser._url_permissions"
+          "apps.core.api.routes.browser",
+          "apps.core.api.routes.browser._automation",
+          "apps.core.api.routes.browser._cognitive",
+          "apps.core.api.routes.browser._crown_jewel",
+          "apps.core.api.routes.browser._learning",
+          "apps.core.api.routes.browser._legacy_status",
+          "apps.core.api.routes.browser._policy",
+          "apps.core.api.routes.browser._render_proxy",
+          "apps.core.api.routes.browser._scraping",
+          "apps.core.api.routes.browser._session_store",
+          "apps.core.api.routes.browser._surf_actions",
+          "apps.core.api.routes.browser._surf_controls",
+          "apps.core.api.routes.browser._tasks",
+          "apps.core.api.routes.browser._url_permissions"
         ]
       },
       {
         "size": 11,
         "members": [
-          "core.config",
-          "core.configuration.config_fields",
-          "core.configuration.config_validation",
-          "core.configuration.config_validator",
-          "core.errors.error_bus",
-          "core.messaging.event_bus",
-          "core.middleware.cors_policy",
-          "core.monitoring.logging",
-          "core.monitoring.logging_config",
-          "core.persistence.pooled_pg",
-          "core.security.secret_vault"
+          "apps.core.config",
+          "apps.core.configuration.config_fields",
+          "apps.core.configuration.config_validation",
+          "apps.core.configuration.config_validator",
+          "apps.core.errors.error_bus",
+          "apps.core.messaging.event_bus",
+          "apps.core.middleware.cors_policy",
+          "apps.core.monitoring.logging",
+          "apps.core.monitoring.logging_config",
+          "apps.core.persistence.pooled_pg",
+          "apps.core.security.secret_vault"
         ]
       },
       {
-        "size": 8,
+        "size": 10,
         "members": [
-          "core.api.routers",
-          "core.api.routes.commandcenter",
-          "core.api.routes.maintenance",
-          "core.app",
-          "core.app_builder",
-          "core.lifespan",
-          "core.maintenance_pipeline",
-          "core.startup.services"
+          "apps.core.database.control_plane_client",
+          "apps.core.database.supabase_client",
+          "apps.core.database.supabase_learning_store",
+          "apps.core.database.supabase_metrics_store",
+          "apps.core.database.supabase_ops_store",
+          "apps.core.database.supabase_retry",
+          "apps.core.optimization.optimized_redis_client",
+          "apps.core.resilience.retry_budget",
+          "apps.core.resilience.retry_handler",
+          "apps.core.services.config_service"
         ]
       },
       {
-        "size": 8,
+        "size": 7,
         "members": [
-          "scripts.ci.bandit_sast_guard",
-          "scripts.ci.bump_candidate_probe",
-          "scripts.ci.js_dep_cve_guard",
-          "scripts.ci.license_ssot_guard",
-          "scripts.ci.openapi_breaking_guard",
-          "scripts.ci.py_dep_cve_guard",
-          "scripts.ci.run_all_guards",
-          "scripts.ci.wiring_integrity_guard"
+          "apps.core.tools.knowledge.cards",
+          "apps.core.tools.knowledge.cards_engine",
+          "apps.core.tools.knowledge.cards_evolution",
+          "apps.core.tools.knowledge.cards_memory",
+          "apps.core.tools.knowledge.cards_orchestrator",
+          "apps.core.tools.knowledge.cards_radar",
+          "apps.core.tools.knowledge.cards_shield"
         ]
       },
       {
-        "size": 5,
+        "size": 7,
         "members": [
-          "core.tools.social.teldrive_storage",
-          "core.tools.social.telegram_bot",
-          "core.tools.social.telegram_bot.admin_handlers",
-          "core.tools.social.telegram_bot.handler",
-          "core.tools.social.telegram_bot.router"
-        ]
-      },
-      {
-        "size": 5,
-        "members": [
-          "scripts.ci.ai_auto_approver",
-          "scripts.ci.ai_pr_evaluator",
-          "scripts.ci.merge_gate",
-          "scripts.ci.owner_approval",
-          "scripts.ci.tiny_brain_pr_guard"
+          "ops.ci.ai_auto_approver",
+          "ops.ci.ai_pr_evaluator",
+          "ops.ci.merge_gate",
+          "ops.ci.owner_approval",
+          "ops.ci.owner_approval_reconcile",
+          "ops.ci.pr_queue_consolidation",
+          "ops.ci.tiny_brain_pr_guard"
         ]
       },
       {
         "size": 5,
         "members": [
-          "scripts.ci.ai_memory_write_guard",
-          "scripts.ci.ingest_pr_knowledge",
-          "scripts.ci.promote_decision_record",
-          "scripts.ci.supabase_rest",
-          "scripts.ci.verify_decision_records"
+          "apps.core.tools.social.teldrive_storage",
+          "apps.core.tools.social.telegram_bot",
+          "apps.core.tools.social.telegram_bot.admin_handlers",
+          "apps.core.tools.social.telegram_bot.handler",
+          "apps.core.tools.social.telegram_bot.router"
+        ]
+      },
+      {
+        "size": 5,
+        "members": [
+          "apps.gateway.service.chat_completion",
+          "apps.gateway.service.chat_completion.core",
+          "apps.gateway.service.chat_completion.forward",
+          "apps.gateway.service.chat_completion.routing",
+          "apps.gateway.service.chat_completion.tool_loop"
+        ]
+      },
+      {
+        "size": 5,
+        "members": [
+          "ops.ci.ai_memory_write_guard",
+          "ops.ci.ingest_pr_knowledge",
+          "ops.ci.promote_decision_record",
+          "ops.ci.supabase_rest",
+          "ops.ci.verify_decision_records"
         ]
       },
       {
         "size": 4,
         "members": [
-          "core.adaptive_engine.intent_parser",
-          "core.brain.model_router",
-          "core.service_container",
-          "core.services"
+          "ops.ci.bandit_sast_guard",
+          "ops.ci.run_all_guards",
+          "ops.ci.run_guards",
+          "ops.ci.wiring_integrity_guard"
         ]
       },
       {
         "size": 3,
         "members": [
-          "core.automation.execution_recorder",
-          "core.orchestration.capability_adapters",
-          "core.orchestration.conversation_orchestrator"
+          "apps.core.api.routes.admin_dashboard",
+          "apps.core.api.routes.admin_dashboard.endpoints_impersonate",
+          "apps.core.api.routes.admin_dashboard.endpoints_users"
         ]
       },
       {
         "size": 3,
         "members": [
-          "core.evolution.artifact_integrity",
-          "core.evolution.change_proposal",
-          "core.security.governance_policy"
-        ]
-      },
-      {
-        "size": 3,
-        "members": [
-          "core.optimization.optimized_redis_client",
-          "core.resilience.circuit_breaker",
-          "core.services.config_service"
+          "apps.core.automation.execution_recorder",
+          "apps.core.orchestration.capability_adapters",
+          "apps.core.orchestration.conversation_orchestrator"
         ]
       },
       {
         "size": 2,
         "members": [
-          "core.circles.bootstrap",
-          "core.circles.governance_core"
+          "apps.gateway.service.providers.adapters",
+          "apps.gateway.stealth_webhook"
         ]
       },
       {
         "size": 2,
         "members": [
-          "core.database.control_plane_client",
-          "core.database.supabase_client"
+          "apps.gateway.service.storage",
+          "apps.gateway.service.user_store_security"
+        ]
+      },
+      {
+        "size": 2,
+        "members": [
+          "ops.ci.sprawl_guard",
+          "ops.lib.auto_adaptive"
         ]
       }
     ]
@@ -386,49 +396,47 @@
   "known_cycles_detail": [
     {
       "members": [
-        "core.api.routes.admin_dashboard",
-        "core.api.routes.admin_dashboard.endpoints_approvals_mcp",
-        "core.api.routes.admin_dashboard.endpoints_backups",
-        "core.api.routes.admin_dashboard.endpoints_ci",
-        "core.api.routes.admin_dashboard.endpoints_command",
-        "core.api.routes.admin_dashboard.endpoints_config",
-        "core.api.routes.admin_dashboard.endpoints_crud",
-        "core.api.routes.admin_dashboard.endpoints_deploy",
-        "core.api.routes.admin_dashboard.endpoints_events",
-        "core.api.routes.admin_dashboard.endpoints_flags",
-        "core.api.routes.admin_dashboard.endpoints_gate",
-        "core.api.routes.admin_dashboard.endpoints_health",
-        "core.api.routes.admin_dashboard.endpoints_impersonate",
-        "core.api.routes.admin_dashboard.endpoints_metrics",
-        "core.api.routes.admin_dashboard.endpoints_router_cfg",
-        "core.api.routes.admin_dashboard.endpoints_secrets_health",
-        "core.api.routes.admin_dashboard.endpoints_security",
-        "core.api.routes.admin_dashboard.endpoints_security_memory",
-        "core.api.routes.admin_dashboard.endpoints_users",
-        "core.api.routes.admin_dashboard.endpoints_ws"
+        "apps.core.api.routers",
+        "apps.core.api.routes.capabilities",
+        "apps.core.api.routes.circles",
+        "apps.core.api.routes.commandcenter",
+        "apps.core.api.routes.health",
+        "apps.core.api.routes.kernel_dispatch",
+        "apps.core.api.routes.maintenance",
+        "apps.core.app",
+        "apps.core.app_builder",
+        "apps.core.circles.bootstrap",
+        "apps.core.circles.centers",
+        "apps.core.circles.centers.gateway_center",
+        "apps.core.kernel.dispatcher",
+        "apps.core.lifespan",
+        "apps.core.maintenance_pipeline",
+        "apps.core.routing.capability_discovery",
+        "apps.core.routing.capability_gateway",
+        "apps.core.startup.services"
       ],
-      "owner": "core-api",
-      "size": 20,
-      "reason": "route package __init__ imports every endpoint, endpoints do `from . import router` — mechanical; break with one extracted _router.py (Batch 5)"
+      "owner": "core-domain",
+      "size": 18,
+      "reason": "baseline hold from 2026-12-07 audit; owner must pick fix-or-declare; re-measured 2026-12-21 on main c8a91db3 during cycle-ratchet restoration (#2567): 8→18 members (grew; pre-existing debt, now visible)"
     },
     {
       "members": [
-        "core.api.dependencies",
-        "core.api.deps",
-        "core.factory",
-        "core.integration_layer",
-        "core.llm.llm_gateway",
-        "core.llm.llm_gateway.completion",
-        "core.llm.llm_gateway.gateway",
-        "core.runtime.task_executor",
-        "core.runtime.task_runtime",
-        "core.self_evolution.fitness_engine",
-        "core.services.dynamic_planner",
-        "core.services.intent_deciphering",
-        "core.services.living_engine",
-        "core.services.memory_service",
-        "core.services.self_correction",
-        "core.skill_manager"
+        "apps.core.api.dependencies",
+        "apps.core.api.deps",
+        "apps.core.factory",
+        "apps.core.integration_layer",
+        "apps.core.llm.llm_gateway",
+        "apps.core.llm.llm_gateway.completion",
+        "apps.core.llm.llm_gateway.gateway",
+        "apps.core.runtime.task_executor",
+        "apps.core.runtime.task_runtime",
+        "apps.core.self_evolution.fitness_engine",
+        "apps.core.services.dynamic_planner",
+        "apps.core.services.intent_deciphering",
+        "apps.core.services.living_engine",
+        "apps.core.services.memory_service",
+        "apps.core.services.self_correction",
+        "apps.core.skill_manager"
       ],
       "owner": "core-domain",
       "size": 16,
@@ -436,20 +444,20 @@
     },
     {
       "members": [
-        "core.api.routes.browser",
-        "core.api.routes.browser._automation",
-        "core.api.routes.browser._cognitive",
-        "core.api.routes.browser._crown_jewel",
-        "core.api.routes.browser._learning",
-        "core.api.routes.browser._legacy_status",
-        "core.api.routes.browser._policy",
-        "core.api.routes.browser._render_proxy",
-        "core.api.routes.browser._scraping",
-        "core.api.routes.browser._session_store",
-        "core.api.routes.browser._surf_actions",
-        "core.api.routes.browser._surf_controls",
-        "core.api.routes.browser._tasks",
-        "core.api.routes.browser._url_permissions"
+        "apps.core.api.routes.browser",
+        "apps.core.api.routes.browser._automation",
+        "apps.core.api.routes.browser._cognitive",
+        "apps.core.api.routes.browser._crown_jewel",
+        "apps.core.api.routes.browser._learning",
+        "apps.core.api.routes.browser._legacy_status",
+        "apps.core.api.routes.browser._policy",
+        "apps.core.api.routes.browser._render_proxy",
+        "apps.core.api.routes.browser._scraping",
+        "apps.core.api.routes.browser._session_store",
+        "apps.core.api.routes.browser._surf_actions",
+        "apps.core.api.routes.browser._surf_controls",
+        "apps.core.api.routes.browser._tasks",
+        "apps.core.api.routes.browser._url_permissions"
       ],
       "owner": "core-api",
       "size": 14,
@@ -457,62 +465,74 @@
     },
     {
       "members": [
-        "core.config",
-        "core.configuration.config_fields",
-        "core.configuration.config_validation",
-        "core.configuration.config_validator",
-        "core.errors.error_bus",
-        "core.messaging.event_bus",
-        "core.middleware.cors_policy",
-        "core.monitoring.logging",
-        "core.monitoring.logging_config",
-        "core.persistence.pooled_pg",
-        "core.secret_policy",
-        "core.security.infisical_loader",
-        "core.security.secret_vault"
+        "apps.core.config",
+        "apps.core.configuration.config_fields",
+        "apps.core.configuration.config_validation",
+        "apps.core.configuration.config_validator",
+        "apps.core.errors.error_bus",
+        "apps.core.messaging.event_bus",
+        "apps.core.middleware.cors_policy",
+        "apps.core.monitoring.logging",
+        "apps.core.monitoring.logging_config",
+        "apps.core.persistence.pooled_pg",
+        "apps.core.security.secret_vault"
       ],
       "owner": "core-domain",
-      "size": 13,
-      "reason": "baseline hold from 2026-12-07 audit; owner must pick fix-or-declare"
+      "size": 11,
+      "reason": "baseline hold from 2026-12-07 audit; owner must pick fix-or-declare; re-measured 2026-12-21 on main c8a91db3 during cycle-ratchet restoration (#2567): 13→11 members (shrank; progress)"
     },
     {
       "members": [
-        "scripts.ci.bandit_sast_guard",
-        "scripts.ci.bump_candidate_probe",
-        "scripts.ci.js_dep_cve_guard",
-        "scripts.ci.license_ssot_guard",
-        "scripts.ci.openapi_breaking_guard",
-        "scripts.ci.py_dep_cve_guard",
-        "scripts.ci.run_all_guards",
-        "scripts.ci.run_guards",
-        "scripts.ci.wiring_integrity_guard"
+        "apps.core.database.control_plane_client",
+        "apps.core.database.supabase_client",
+        "apps.core.database.supabase_learning_store",
+        "apps.core.database.supabase_metrics_store",
+        "apps.core.database.supabase_ops_store",
+        "apps.core.database.supabase_retry",
+        "apps.core.optimization.optimized_redis_client",
+        "apps.core.resilience.retry_budget",
+        "apps.core.resilience.retry_handler",
+        "apps.core.services.config_service"
+      ],
+      "owner": "core-domain",
+      "size": 10,
+      "reason": "baseline hold from 2026-12-07 audit; owner must pick fix-or-declare; re-measured 2026-12-21 on main c8a91db3 during cycle-ratchet restoration (#2567): 2→10 members (grew; pre-existing debt, now visible)"
+    },
+    {
+      "members": [
+        "apps.core.tools.knowledge.cards",
+        "apps.core.tools.knowledge.cards_engine",
+        "apps.core.tools.knowledge.cards_evolution",
+        "apps.core.tools.knowledge.cards_memory",
+        "apps.core.tools.knowledge.cards_orchestrator",
+        "apps.core.tools.knowledge.cards_radar",
+        "apps.core.tools.knowledge.cards_shield"
+      ],
+      "owner": "core-domain",
+      "size": 7,
+      "reason": "measured pre-existing on main c8a91db3 during cycle-ratchet restoration (2026-12-21); ratchet was silently dead (#2567) so this was never flagged; shrink-only — no growth allowed"
+    },
+    {
+      "members": [
+        "ops.ci.ai_auto_approver",
+        "ops.ci.ai_pr_evaluator",
+        "ops.ci.merge_gate",
+        "ops.ci.owner_approval",
+        "ops.ci.owner_approval_reconcile",
+        "ops.ci.pr_queue_consolidation",
+        "ops.ci.tiny_brain_pr_guard"
       ],
       "owner": "ci-guards",
-      "size": 9,
-      "reason": "CI guard self-test/import chain — each script imports the runner that imports the roster; low runtime risk, held only to stop new members"
+      "size": 7,
+      "reason": "CI guard self-test/import chain — each script imports the runner that imports the roster; low runtime risk, held only to stop new members; re-measured 2026-12-21 on main c8a91db3 during cycle-ratchet restoration (#2567): 5→7 members (grew; pre-existing debt, now visible)"
     },
     {
       "members": [
-        "core.api.routers",
-        "core.api.routes.commandcenter",
-        "core.api.routes.maintenance",
-        "core.app",
-        "core.app_builder",
-        "core.lifespan",
-        "core.maintenance_pipeline",
-        "core.startup.services"
-      ],
-      "owner": "core-domain",
-      "size": 8,
-      "reason": "baseline hold from 2026-12-07 audit; owner must pick fix-or-declare"
-    },
-    {
-      "members": [
-        "core.tools.social.teldrive_storage",
-        "core.tools.social.telegram_bot",
-        "core.tools.social.telegram_bot.admin_handlers",
-        "core.tools.social.telegram_bot.handler",
-        "core.tools.social.telegram_bot.router"
+        "apps.core.tools.social.teldrive_storage",
+        "apps.core.tools.social.telegram_bot",
+        "apps.core.tools.social.telegram_bot.admin_handlers",
+        "apps.core.tools.social.telegram_bot.handler",
+        "apps.core.tools.social.telegram_bot.router"
       ],
       "owner": "social-tools",
       "size": 5,
@@ -520,11 +540,23 @@
     },
     {
       "members": [
-        "scripts.ci.ai_auto_approver",
-        "scripts.ci.ai_pr_evaluator",
-        "scripts.ci.merge_gate",
-        "scripts.ci.owner_approval",
-        "scripts.ci.tiny_brain_pr_guard"
+        "apps.gateway.service.chat_completion",
+        "apps.gateway.service.chat_completion.core",
+        "apps.gateway.service.chat_completion.forward",
+        "apps.gateway.service.chat_completion.routing",
+        "apps.gateway.service.chat_completion.tool_loop"
+      ],
+      "owner": "gateway",
+      "size": 5,
+      "reason": "measured pre-existing on main c8a91db3 during cycle-ratchet restoration (2026-12-21); ratchet was silently dead (#2567) so this was never flagged; shrink-only — no growth allowed"
+    },
+    {
+      "members": [
+        "ops.ci.ai_memory_write_guard",
+        "ops.ci.ingest_pr_knowledge",
+        "ops.ci.promote_decision_record",
+        "ops.ci.supabase_rest",
+        "ops.ci.verify_decision_records"
       ],
       "owner": "ci-guards",
       "size": 5,
@@ -532,32 +564,30 @@
     },
     {
       "members": [
-        "scripts.ci.ai_memory_write_guard",
-        "scripts.ci.ingest_pr_knowledge",
-        "scripts.ci.promote_decision_record",
-        "scripts.ci.supabase_rest",
-        "scripts.ci.verify_decision_records"
+        "ops.ci.bandit_sast_guard",
+        "ops.ci.run_all_guards",
+        "ops.ci.run_guards",
+        "ops.ci.wiring_integrity_guard"
       ],
       "owner": "ci-guards",
-      "size": 5,
-      "reason": "CI guard self-test/import chain — each script imports the runner that imports the roster; low runtime risk, held only to stop new members"
-    },
-    {
-      "members": [
-        "core.adaptive_engine.intent_parser",
-        "core.brain.model_router",
-        "core.service_container",
-        "core.services"
-      ],
-      "owner": "core-domain",
       "size": 4,
-      "reason": "baseline hold from 2026-12-07 audit; owner must pick fix-or-declare"
+      "reason": "CI guard self-test/import chain — each script imports the runner that imports the roster; low runtime risk, held only to stop new members; re-measured 2026-12-21 on main c8a91db3 during cycle-ratchet restoration (#2567): 9→4 members (shrank; progress)"
     },
     {
       "members": [
-        "core.automation.execution_recorder",
-        "core.orchestration.capability_adapters",
-        "core.orchestration.conversation_orchestrator"
+        "apps.core.api.routes.admin_dashboard",
+        "apps.core.api.routes.admin_dashboard.endpoints_impersonate",
+        "apps.core.api.routes.admin_dashboard.endpoints_users"
+      ],
+      "owner": "core-api",
+      "size": 3,
+      "reason": "route package __init__ imports every endpoint, endpoints do `from . import router` — mechanical; break with one extracted _router.py (Batch 5); re-measured 2026-12-21 on main c8a91db3 during cycle-ratchet restoration (#2567): 20→3 members (shrank; progress)"
+    },
+    {
+      "members": [
+        "apps.core.automation.execution_recorder",
+        "apps.core.orchestration.capability_adapters",
+        "apps.core.orchestration.conversation_orchestrator"
       ],
       "owner": "core-domain",
       "size": 3,
@@ -565,54 +595,34 @@
     },
     {
       "members": [
-        "core.evolution.artifact_integrity",
-        "core.evolution.change_proposal",
-        "core.security.governance_policy"
+        "apps.gateway.service.providers.adapters",
+        "apps.gateway.stealth_webhook"
       ],
-      "owner": "core-domain",
-      "size": 3,
-      "reason": "baseline hold from 2026-12-07 audit; owner must pick fix-or-declare"
-    },
-    {
-      "members": [
-        "core.optimization.optimized_redis_client",
-        "core.resilience.circuit_breaker",
-        "core.services.config_service"
-      ],
-      "owner": "core-domain",
-      "size": 3,
-      "reason": "baseline hold from 2026-12-07 audit; owner must pick fix-or-declare"
-    },
-    {
-      "members": [
-        "core.api.routes.email",
-        "core.tools.social.email_agent"
-      ],
-      "owner": "core-domain",
+      "owner": "gateway",
       "size": 2,
-      "reason": "baseline hold from 2026-12-07 audit; owner must pick fix-or-declare"
+      "reason": "measured pre-existing on main c8a91db3 during cycle-ratchet restoration (2026-12-21); ratchet was silently dead (#2567) so this was never flagged; shrink-only — no growth allowed"
     },
     {
       "members": [
-        "core.circles.bootstrap",
-        "core.circles.governance_core"
+        "apps.gateway.service.storage",
+        "apps.gateway.service.user_store_security"
       ],
-      "owner": "core-domain",
+      "owner": "gateway",
       "size": 2,
-      "reason": "baseline hold from 2026-12-07 audit; owner must pick fix-or-declare"
+      "reason": "measured pre-existing on main c8a91db3 during cycle-ratchet restoration (2026-12-21); ratchet was silently dead (#2567) so this was never flagged; shrink-only — no growth allowed"
     },
     {
       "members": [
-        "core.database.control_plane_client",
-        "core.database.supabase_client"
+        "ops.ci.sprawl_guard",
+        "ops.lib.auto_adaptive"
       ],
-      "owner": "core-domain",
+      "owner": "ci-guards",
       "size": 2,
-      "reason": "baseline hold from 2026-12-07 audit; owner must pick fix-or-declare"
+      "reason": "measured pre-existing on main c8a91db3 during cycle-ratchet restoration (2026-12-21); ratchet was silently dead (#2567) so this was never flagged; shrink-only — no growth allowed"
     }
   ],
-  "_cycles_note": "Frozen SCC inventory (audit 2026-12-07, Batch 2). Detect with architecture_gap_guardian.find_cycles(); --check fails on any NEW component or on a known component that gained members. Shrink-only: when a cycle is broken, delete its entry here in the same PR (the guard does not auto-prune).",
-  "_cycles_measured": "16 components / 114 modules",
+  "_cycles_note": "Frozen SCC inventory. Detect with architecture_gap_guardian.find_cycles(); --check fails on any NEW component or on a known component that gained members. Shrink-only: when a cycle is broken, delete its entry here in the same PR (the guard does not auto-prune). re-measured 2026-12-21 on main c8a91db3 during cycle-ratchet restoration (#2567): entries renamed to the current module layout (Wave 2/3, #2571), broken entries deleted (core.circles 2-cycle broken in #2649; adaptive_engine, evolution clusters dissolved; admin_dashboard 20→3), and the measured 16 SCCs / 114 modules frozen with owner+reason — the ratchet parser had silently no-op'd on this dict shape since 2026-12-12.",
+  "_cycles_measured": "16 components / 114 modules (2026-12-21, main c8a91db3)",
   "_orphaned_by_retirement_1906": "Reachable only through scripts/agents/continuous_agent_loop.py (#1906), so unreachable AND untested once it and its 42 dedicated tests were retired. Entries for modules since deleted outright (#1911) are dropped rather than kept as phantom baseline rows.",
   "_entry_unreachable_modules_note": "frozen: scripts.tower.work_queue_query_reference = tests/test_s05_unified_queue.py-এর live import (topology-contract oracle) — #1915 ট্রায়াজে ইচ্ছাকৃতভাবে রাখা (DELETE-রায় implementation-প্রমাণে উল্টে গেছে)। বাকি ২১-এর রায় বাস্তবায়িত: ১৩ হার্ড-কাট (২০২৬-12-09), ৫ বাঁতাই-লাইভ (incident_fingerprint→create_issue/issue_fingerprint ডেডাপ; role_registry→instruction_builder posture; advisory_fast_preflight + render_build_budget_guard→ops-maintenance nightly; validate_schemas→run_all_guards roster), ৩ Keep-CLI manual_tools.yml-এ নিবন্ধিত (push_as_agent, lint_plans, federation_satellite_sync — শেষটি Delete-রায় থেকে উল্টানো: ৬টি live contract test ফাইল নির্ভর করে)। নতুন unreachable module যোগ হলে পুরনো কারণ-সহ নতুন commit-এ add করুন।",
   "_orphaned_by_pipeline_simplification": "2026-12-16 PR-queue simplification: pr-queue-events.yml / pr-queue-controller.yml retired (PR CI is now ci-pr.yml + native auto-merge), so scripts.ci.pr_ci_dispatch and scripts.ci.ci_failure_triage lost their only workflow callers. Kept (script-level tests remain in tests/ci/) rather than deleted; candidate for full retirement in a follow-up.",

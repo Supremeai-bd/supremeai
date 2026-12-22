@@ -96,11 +96,31 @@ def find_cycles(edges: Iterable[Tuple[str, str]], nodes: Iterable[str]) -> List[
 
 
 def from_baseline(baseline: dict | None) -> List[List[str]]:
-    """Frozen cycles from the baseline (list of member lists)."""
+    """Frozen cycles from the baseline.
+
+    বাংলা: বেসলাইনের দুটি শেপই গ্রহণযোগ্য — শেপ ড্রিফট হলে র‍্যাচেট নীরবে মৃত
+    হয়ে যায় না (#2567 রেস্টোরেশন):
+
+    - legacy list-of-lists: ``{"known_cycles": [["a", "b"], ["solo"]]}``
+    - dict shape (2026-12-12 থেকে লাইভ): ``{"known_cycles": {"count": N,
+      "modules": M, "components": [{"size": N, "members": [...]}, ...]}}``
+
+    dict-shape পার্স না হলে ফাংশনটি পপুলেটেড বেসলাইনেও ``[]`` দিত — ফলে
+    ``check_cycles()`` প্রতিটি কম্পোনেন্টকে "নতুন" বলার বদলে কিছুই ধরত না
+    (গার্ড রেগ্রেশন; 2026-12-12 থেকে 2026-12-21 পর্যন্ত নীরব no-op)।
+    """
     if not baseline:
         return []
     raw = baseline.get("known_cycles") or []
-    return [sorted(c) for c in raw if isinstance(c, list) and len(c) > 1]
+    if isinstance(raw, dict):
+        entries = [
+            comp.get("members", [])
+            for comp in (raw.get("components") or [])
+            if isinstance(comp, dict)
+        ]
+    else:
+        entries = raw
+    return [sorted(c) for c in entries if isinstance(c, list) and len(c) > 1]
 
 
 def regressions(current: Sequence[Sequence[str]], known: Sequence[Sequence[str]]) -> List[str]:

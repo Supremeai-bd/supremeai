@@ -7033,6 +7033,13 @@
     },
     {
       "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/core/llm/llm_gateway/train_lane.py"
+    },
+    {
+      "capability_signals": [],
       "classification": "canonical",
       "entrypoints": [],
       "kind": "py",
@@ -20586,6 +20593,13 @@
     {
       "capability_signals": [],
       "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/gateway/service/key_type_policy.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
       "entrypoints": [
         "main"
       ],
@@ -20617,6 +20631,25 @@
       "entrypoints": [],
       "kind": "py",
       "path": "apps/gateway/service/memory_store.py"
+    },
+    {
+      "capability_signals": [
+        "health"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/gateway/service/model_binding_routes.py"
+    },
+    {
+      "capability_signals": [
+        "execute",
+        "health"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/gateway/service/model_binding_store.py"
     },
     {
       "capability_signals": [
@@ -20739,6 +20772,7 @@
       "capability_signals": [
         "dispatch",
         "execute",
+        "health",
         "mcp"
       ],
       "classification": "adapter",
@@ -20790,6 +20824,15 @@
       "entrypoints": [],
       "kind": "py",
       "path": "apps/gateway/service/registry_lookup.py"
+    },
+    {
+      "capability_signals": [
+        "health"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/gateway/service/relay_health.py"
     },
     {
       "capability_signals": [],
@@ -20912,6 +20955,16 @@
     },
     {
       "capability_signals": [
+        "execute",
+        "mcp"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/gateway/service/tool_schema_gate.py"
+    },
+    {
+      "capability_signals": [
         "memory"
       ],
       "classification": "human_review",
@@ -21010,7 +21063,10 @@
     },
     {
       "capability_signals": [
-        "browser"
+        "browser",
+        "dispatch",
+        "health",
+        "mcp"
       ],
       "classification": "human_review",
       "entrypoints": [],
@@ -22163,6 +22219,13 @@
       "classification": "test",
       "entrypoints": [],
       "kind": "py",
+      "path": "apps/gateway/tests/test_key_type_policy.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
       "path": "apps/gateway/tests/test_knowledge_learning_loop.py"
     },
     {
@@ -22181,6 +22244,13 @@
       "entrypoints": [],
       "kind": "py",
       "path": "apps/gateway/tests/test_mcp_tower_state_machine.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/gateway/tests/test_model_binding_store.py"
     },
     {
       "capability_signals": [],
@@ -22374,6 +22444,15 @@
       "entrypoints": [],
       "kind": "py",
       "path": "apps/gateway/tests/test_redis_rate_limit.py"
+    },
+    {
+      "capability_signals": [
+        "health"
+      ],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/gateway/tests/test_relay_health.py"
     },
     {
       "capability_signals": [
@@ -22652,6 +22731,16 @@
       "entrypoints": [],
       "kind": "py",
       "path": "apps/gateway/tests/test_telegram_webhook.py"
+    },
+    {
+      "capability_signals": [
+        "capability",
+        "execute"
+      ],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "apps/gateway/tests/test_tool_schema_gate.py"
     },
     {
       "capability_signals": [],
@@ -27068,6 +27157,13 @@
       "classification": "test",
       "entrypoints": [],
       "kind": "py",
+      "path": "infra/tiny-brain-distill/tests/test_security_corpus.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
       "path": "infra/tiny-brain-distill/tests/test_trace_dataset.py"
     },
     {
@@ -27560,6 +27656,15 @@
       ],
       "kind": "py",
       "path": "ops/ci/ai_memory_write_guard.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/ai_merge_risk_verdict.py"
     },
     {
       "capability_signals": [
@@ -28773,6 +28878,17 @@
       "path": "ops/ci/key_surface_minimap.py"
     },
     {
+      "capability_signals": [
+        "execute"
+      ],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/knowledge_inbox_intake.py"
+    },
+    {
       "capability_signals": [],
       "classification": "human_review",
       "entrypoints": [],
@@ -29226,6 +29342,15 @@
       "path": "ops/ci/owner_approval_reconcile.py"
     },
     {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/path_zone_inventory.py"
+    },
+    {
       "capability_signals": [
         "browser",
         "health",
@@ -29437,6 +29562,17 @@
       ],
       "kind": "py",
       "path": "ops/ci/provider_key_inventory.py"
+    },
+    {
+      "capability_signals": [
+        "browser"
+      ],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "ops/ci/provider_key_operator_guard.py"
     },
     {
       "capability_signals": [
@@ -31358,5 +31494,5 @@
   ],
   "schema_version": "2.0",
   "source": "main",
-  "source_file_count": 3449
+  "source_file_count": 3464
 }
