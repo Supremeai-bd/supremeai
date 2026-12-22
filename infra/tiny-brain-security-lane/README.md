@@ -74,3 +74,14 @@ no browser-automation tool here, and you should not log in from a bot.
 - Train lane key/budget আলাদা — serving quota drain করে না।
 
 Refs: issue #4, PR #2643, `infra/tiny-brain-distill/`, `infra/hf-tiny-brain-space/`, `docs/TINY_BRAIN_SECURITY_OFFICER.md`.
+
+## One-command Colab launcher
+
+`run_colab.sh` (this dir) detects the repo, prints the exact Colab URL for this
+training branch, opens it in your browser (your own account), and prints the short
+checklist. It deliberately does **not** log into Google — free Colab needs one
+interactive sign-in per session, and nothing from the run changes your repo.
+
+```bash
+bash infra/tiny-brain-security-lane/run_colab.sh
+```
