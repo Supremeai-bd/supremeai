@@ -335,15 +335,9 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   // Keyboard navigation
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
-
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       const key = e.key.toLowerCase();
-      if (key === 'f') {
-        e.preventDefault();
-        setFlipped((v) => !v);
-        return;
-      }
+      if (key === 'f') { e.preventDefault(); setFlipped((v) => !v); return; }
       if (key === 'u') {
         e.preventDefault();
         handleUndo();

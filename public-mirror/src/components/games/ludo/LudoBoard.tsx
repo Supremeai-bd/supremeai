@@ -327,16 +327,9 @@ export const LudoBoard: React.FC<LudoBoardProps> = ({
   // Full keyboard controls
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
-
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       const key = e.key.toLowerCase();
-      if (key === 'r') {
-        e.preventDefault();
-        handleRestart();
-        return;
-      }
-
+      if (key === 'r') { e.preventDefault(); handleRestart(); return; }
       if (!isMyTurn || rollingFace !== null) return;
 
       if (state.phase === 'roll' && (e.key === ' ' || e.key === 'Enter')) {
