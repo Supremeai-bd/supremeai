@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""MCP Tower live conformance probe — stale-build guard (fail-loud).
+
+# বাংলা মন্তব্য (FinalAuditMCPCheck, Job 582235 / Issue #2694):
+
+# লাইভ Tower-এর tools/list-এ canonical GitHub write টুলগুলো
+# (github.push_file / github.create_branch / github.create_pr) অনুপস্থিত হলে
+# সেটা "নতুন বিল্ড ডিপ্লয় হয়নি" নির্ণয় — মূল cause: Render সার্ভিস
+# (srv-dbv1u0ou01pc73cil0tg) rootDir এখনো pre-reorg পাথ
+# `infrastructure/mcp-control-plane`-এ আটকে (আসল পাথ `infra/mcp-control-plane`),
+# প্রতিটি autoDeploy build ব্যর্থ হয়, পুরনো image-ই চলতে থাকে।
+#
+# এই প্রোব তিন মোডে চলে:
+#   1. লাইভ মোড (default)   — সত্যিকারের handshake + tools/list যাচাই।
+#   2. --fixture FILE       — সংরক্ষিত tools/list JSON/SSE ফাইলের বিরুদ্ধে
+#                             offline যাচাই (CI/নেটওয়ার্ক-ছাড়া)।
+#   3. --self-test          — অন্তর্নির্মিত stale/healthy ফিক্সচার দিয়ে
+#                             লজিক self-check।
+#
+# এক্সিট কোড (সৎ ও fail-loud): 0 = fresh, 1 = stale build, 2 = ট্রান্সপোর্ট/স্কিমা
+# ব্যর্থতা। কখনোই নীরব সফল হয় না — অনুমান করে সবুজ দেখায় না।
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+DEFAULT_BASE_URL = "https://supremeai-mcp-tower-live.onrender.com/mcp/zai-1"
+FALLBACK_BASE_URL = "https://supremeai-mcp-tower-live.onrender.com/mcp"
+
+# সোর্স-অফ-ট্রুথ: infra/mcp-control-plane/src/tools/integrations.tools.ts
+# এই তিনটি canonical টুল লাইভ তালিকায় থাকা = নতুন বিল্ড ডিপ্লয়েড।
+CANONICAL_WRITE_TOOLS: tuple[str, ...] = (
+    "github.push_file",
+    "github.create_branch",
+    "github.create_pr",
+)
+
+MIN_TOOL_COUNT = 100  # বাসি বিল্ডেও ~200 টুল থাকে; এর নিচে হলে অন্য সমস্যা
+
+# Retired underscore নাম (tombstones #2640, deprecatedSince 2026-10-29) —
+# এগুলো লাইভ তালিকায় দেখা গেলে সেটা বাসি বিল্ডের সবচেয়ে সস্তা প্রমাণ।
+RETIRED_UNDERSCORE_MARKERS: tuple[str, ...] = ("github_create_issue", "github_list_prs")
+
+RENDER_SERVICE_ID = "srv-dbv1u0ou01pc73cil0tg"
+OLD_ROOT_DIR = "infrastructure/mcp-control-plane"
+NEW_ROOT_DIR = "infra/mcp-control-plane"
+
+HTTP_TIMEOUT_SECONDS = 90
+
+
+def extract_tool_names(payload: str | bytes) -> list[str]:
+    """tools/list রেসপন্স (plain JSON বা SSE-ফ্রেমড) থেকে টুল নামের তালিকা।
+
+    বাংলা: পার্স-ব্যর্থ হলে ValueError — কখনো খালি তালিকা দিয়ে "সবুজ" ভান নয়।
+    """
+    if isinstance(payload, bytes):
+        payload = payload.decode("utf-8", errors="replace")
+    text = payload.strip()
+    if not text:
+        raise ValueError("empty tools/list payload")
+    candidates: list[str] = []
+    if text.startswith("{"):
+        candidates.append(text)
+    else:
+        # SSE ফ্রেম: "event: message\ndata: {...}" — data: লাইনগুলো সংগ্রহ।
+        for line in text.splitlines():
+            if line.startswith("data:"):
+                candidates.append(line[5:].strip())
+    for candidate in candidates:
+        try:
+            obj = json.loads(candidate)
+        except json.JSONDecodeError:
+            continue
+        tools = obj.get("result", {}).get("tools") if isinstance(obj, dict) else None
+        if isinstance(tools, list):
+            names = [t.get("name") for t in tools if isinstance(t, dict) and isinstance(t.get("name"), str)]
+            if names:
+                return names
+    raise ValueError("no tools array found in tools/list payload")
+
+
+def stale_verdict(tool_names: list[str]) -> dict[str, Any]:
+    """টুল-নাম তালিকা থেকে stale-বিল্ড নির্ণয় (pure, offline-testable)।"""
+    names = set(tool_names)
+    missing = [name for name in CANONICAL_WRITE_TOOLS if name not in names]
+    retired_seen = [marker for marker in RETIRED_UNDERSCORE_MARKERS if marker in names]
+    too_few = len(tool_names) < MIN_TOOL_COUNT
+    # বাংলা: canonical write টুলের যেকোনো একটি অনুপস্থিত = stale/drifted বিল্ড
+    # (fail-loud; ভবিষ্যতে টুল rename/remove হলে এই ধ্রুবকও একসাথে আপডেট করতে হবে)।
+    stale = bool(missing)
+    return {
+        "stale": stale,
+        "tool_count": len(tool_names),
+        "missing_canonical_write_tools": missing,
+        "retired_underscore_names_seen": retired_seen,
+        "below_min_tool_count": too_few,
+        "render_service_id": RENDER_SERVICE_ID,
+        "old_root_dir": OLD_ROOT_DIR,
+        "new_root_dir": NEW_ROOT_DIR,
+    }
+
+
+def diagnosis_text(verdict: dict[str, Any]) -> str:
+    """নির্ণয় + ঠিক ধাপ (বাংলা) — fail-loud বার্তা, fix ছাড়া শুধু অভিযোগ নয়।"""
+    lines: list[str] = []
+    if verdict["stale"]:
+        lines.append("নির্ণয়: লাইভ MCP Tower বাসি বিল্ড চালাচ্ছে (stale deploy)।")
+        if verdict["missing_canonical_write_tools"]:
+            lines.append(
+                "অনুপস্থিত canonical write টুল: "
+                + ", ".join(verdict["missing_canonical_write_tools"])
+            )
+        if verdict["retired_underscore_names_seen"]:
+            lines.append(
+                "Retired underscore নাম দেখা যাচ্ছে (tombstones #2640): "
+                + ", ".join(verdict["retired_underscore_names_seen"])
+            )
+        if verdict["below_min_tool_count"]:
+            lines.append(f"টুল-সংখ্যা {verdict['tool_count']} < ন্যূনতম {MIN_TOOL_COUNT}।")
+        lines.append("মূল cause (Issue #2694): Render সার্ভিস rootDir বাসি পাথে আটকে।")
+        lines.extend(
+            [
+                "ঠিক ধাপ:",
+                f"  1. Render Dashboard → service {RENDER_SERVICE_ID} → Settings →",
+                f"     Root Directory: {OLD_ROOT_DIR} → {NEW_ROOT_DIR} → Save।",
+                "  2. Manual Deploy → Deploy latest commit।",
+                "  3. এই প্রোব আবার চালিয়ে exit 0 নিশ্চিত করুন।",
+            ]
+        )
+    else:
+        lines.append("লাইভ Tower নতুন বিল্ড: canonical write টুল সব উপস্থিত।")
+        lines.append(f"টুল-সংখ্যা: {verdict['tool_count']}।")
+    return "\n".join(lines)
+
+
+def exit_code_for(verdict: dict[str, Any]) -> int:
+    """0 = fresh, 1 = stale, 2 = ব্যর্থতা (ব্যর্থতা এখানে পৌঁছায় না — কলার ছাড়ে)।"""
+    return 0 if not verdict["stale"] else 1
+
+
+def _post_json(base_url: str, payload: dict[str, Any], session: str | None) -> tuple[int, dict[str, str], str]:
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json, text/event-stream",
+    }
+    if session:
+        headers["Mcp-Session-Id"] = session
+    request = urllib.request.Request(
+        base_url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST"
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+            return response.status, dict(response.headers), response.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as error:
+        return error.code, dict(error.headers or {}), error.read().decode("utf-8", errors="replace")
+
+
+def _session_id(headers: dict[str, str]) -> str:
+    return headers.get("Mcp-Session-Id") or headers.get("mcp-session-id") or ""
+
+
+def probe_live(base_url: str) -> tuple[int, list[str]]:
+    """লাইভ handshake → initialized → tools/list; (exit_code, tool_names)।"""
+    init_payload = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+            "protocolVersion": "2025-03-26",
+            "capabilities": {},
+            "clientInfo": {"name": "ops-ci-tower-conformance", "version": "1.0"},
+        },
+    }
+    status, headers, body = _post_json(base_url, init_payload, None)
+    if status != 200:
+        return 2, []
+    session = _session_id(headers)
+    if session:
+        _post_json(base_url, {"jsonrpc": "2.0", "method": "notifications/initialized"}, session)
+    status, _, body = _post_json(
+        base_url, {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}, session
+    )
+    if status != 200:
+        return 2, []
+    try:
+        return 0, extract_tool_names(body)
+    except ValueError:
+        return 2, []
+
+
+def self_test() -> int:
+    """অন্তর্নির্মিত stale/healthy ফিক্সচারে লজিক self-check — নেটওয়ার্ক ছাড়া।"""
+    stale_fixture = json.dumps(
+        {
+            "result": {
+                "tools": [
+                    {"name": "status"},
+                    {"name": "github_create_issue"},
+                    {"name": "github_list_prs"},
+                    {"name": "github_read_file"},
+                ]
+            }
+        }
+    )
+    healthy_fixture = json.dumps(
+        {
+            "result": {
+                "tools": [
+                    {"name": "status"},
+                    {"name": "github.create_issue"},
+                    {"name": "github.push_file"},
+                    {"name": "github.create_branch"},
+                    {"name": "github.create_pr"},
+                ]
+            }
+        }
+    )
+    stale_names = extract_tool_names(stale_fixture)
+    healthy_names = extract_tool_names(healthy_fixture)
+    stale_v = stale_verdict(stale_names)
+    fresh_v = stale_verdict(healthy_names)
+    ok = True
+    if not stale_v["stale"]:
+        print("SELF-TEST FAIL: stale ফিক্সচার stale নির্ণয় হয়নি", file=sys.stderr)
+        ok = False
+    if stale_v["missing_canonical_write_tools"] != list(CANONICAL_WRITE_TOOLS):
+        print("SELF-TEST FAIL: missing তালিকা অসম্পূর্ণ", file=sys.stderr)
+        ok = False
+    if fresh_v["stale"]:
+        print("SELF-TEST FAIL: healthy ফিক্সচার ভুলে stale ধরা হয়েছে", file=sys.stderr)
+        ok = False
+    if exit_code_for(stale_v) != 1 or exit_code_for(fresh_v) != 0:
+        print("SELF-TEST FAIL: exit-code ম্যাপিং ভুল", file=sys.stderr)
+        ok = False
+    sse_probe = "event: message\ndata: " + stale_fixture + "\n\n"
+    if extract_tool_names(sse_probe) != stale_names:
+        print("SELF-TEST FAIL: SSE ফ্রেম পার্স ব্যর্থ", file=sys.stderr)
+        ok = False
+    if ok:
+        print("SELF-TEST OK: stale/fresh নির্ণয়, SSE পার্স, exit-code ম্যাপিং — সব সবুজ।")
+        return 0
+    return 2
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="MCP Tower live conformance probe (stale-build guard)")
+    parser.add_argument("--base-url", default=DEFAULT_BASE_URL, help="Tower MCP endpoint")
+    parser.add_argument("--fixture", type=Path, default=None, help="saved tools/list JSON/SSE file (offline mode)")
+    parser.add_argument("--self-test", action="store_true", help="offline built-in fixture self-check")
+    args = parser.parse_args(argv)
+
+    if args.self_test:
+        return self_test()
+
+    if args.fixture is not None:
+        payload = args.fixture.read_text(encoding="utf-8")
+        try:
+            names = extract_tool_names(payload)
+        except ValueError as error:
+            print(f"ERROR: ফিক্সচার পার্স ব্যর্থ: {error}", file=sys.stderr)
+            return 2
+        verdict = stale_verdict(names)
+    else:
+        last_error = "unknown"
+        names: list[str] = []
+        code = 2
+        for base_url in (args.base_url, FALLBACK_BASE_URL):
+            code, names = probe_live(base_url)
+            if code == 0 and names:
+                break
+            last_error = f"{base_url} → code={code}, tools={len(names)}"
+        if code != 0 or not names:
+            print(f"ERROR: ট্রান্সপোর্ট/স্কিমা ব্যর্থতা ({last_error})", file=sys.stderr)
+            return 2
+        verdict = stale_verdict(names)
+
+    print(diagnosis_text(verdict))
+    return exit_code_for(verdict)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
