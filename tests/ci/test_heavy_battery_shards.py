@@ -14,7 +14,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / "ops" / "ci"))
 import yaml  # noqa: E402
 
-BATTERY_ONLY = {"Run Full Unit & Component Guard Battery", "Coverage gate (PR lane — floors measured on this battery)"}
+BATTERY_ONLY = {
+    "Run Full Unit & Component Guard Battery",
+    "Coverage gate (PR lane — floors measured on this battery; core+gateway+browser)",
+}
 GUARDS_ONLY = {"Advisory fast-preflight (measurement only)",
                "Import-time ratchet + contract fuzz (Phase 0)",
                "Critical Security & Architecture Guards Suite"}
