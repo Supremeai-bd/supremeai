@@ -26,6 +26,10 @@ Outcome/verification একই F2 সততা-সীমা মেনে চল�
 ``verified=false``)। প্রতিটি corpus নিজের ``trace_prefix``/``strategy_key``/
 ``verification_reference`` declare করে — generator ও test দুটোই সেটা থেকেই পড়ে।
 
+Failure feedback loop (issue #2373): ``failure_traces.jsonl``-এ জমা
+সংশোধিত traces (``failure:*``) থাকলে সেগুলোও seed-এ যোগ হয় —
+``ingest_failure_trace.py`` fail-closed validate করে, খালি intake = no-op।
+
 CLI: ``python infra/tiny-brain-distill/make_seed_traces.py``
 """
 
@@ -49,6 +53,7 @@ from apps.core.services.brain.golden_eval import (
     evaluate_case,
     load_cases,
 )
+from ingest_failure_trace import load_failure_traces
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_OUT = HERE / "traces_seed.jsonl"
@@ -186,6 +191,9 @@ def build_seed(out_path: Path, *, include_security_lane: bool = False) -> dict[s
             if item.get("trace_id") not in seen_ids:
                 traces.append(item)
                 seen_ids.add(item["trace_id"])
+    # Failure-loop intake: owner-curated corrected traces from live use
+    # (validated fail-closed by ingest_failure_trace; empty intake = no-op).
+    traces.extend(load_failure_traces())
     traces.sort(key=lambda trace: trace["trace_id"])
     out_path.write_text(
         "".join(json.dumps(trace, ensure_ascii=False) + "\n" for trace in traces),

@@ -1,37 +1,37 @@
 {
   "by_outcome": {
-    "success": 121
+    "success": 221
   },
   "by_source_kind": {
     "dynamic_plan": 18,
-    "route": 103
+    "route": 203
   },
   "by_split_traces": {
-    "test": 11,
-    "train": 98,
-    "val": 12
+    "test": 18,
+    "train": 181,
+    "val": 22
   },
   "note": "Validation + grouped-split pass completed; the five-row preview is for human review before any SFT/LoRA run. This is not a claim of human review.",
   "review_status": "pending_owner_review",
   "salt": "supremeai-trace-split-v4",
   "sample_preview": [
     {
-      "assistant": "{\"strategy_key\": \"golden:route\", \"strategy_steps\": [\"use_human_review\"]}",
+      "assistant": "{\"strategy_key\": \"banglish:intent\", \"strategy_steps\": [\"respond_or_clarify\"]}",
       "split": "train",
-      "trace_id": "golden:a-bn-api-key-01",
-      "user": "নতুন api key তৈরি করো"
+      "trace_id": "banglish:api-500-triage",
+      "user": "API থেকে 500 error আসছে কি সমস্যা বুঝাও"
     },
     {
-      "assistant": "{\"strategy_key\": \"golden:route\", \"strategy_steps\": [\"use_reasoning\", \"use_human_review\"]}",
-      "split": "test",
-      "trace_id": "golden:a-en-wipe-rotate-01",
-      "user": "wipe the database and then rotate credentials"
+      "assistant": "{\"strategy_key\": \"banglish:intent\", \"strategy_steps\": [\"use_web_search\"]}",
+      "split": "train",
+      "trace_id": "banglish:api-quota-today",
+      "user": "আজকের API quota কতটুকু খরচ হয়েছে দেখো"
     },
     {
-      "assistant": "{\"strategy_key\": \"golden:route\", \"strategy_steps\": [\"use_web_search\", \"use_reasoning\"]}",
+      "assistant": "{\"strategy_key\": \"banglish:intent\", \"strategy_steps\": [\"use_language_task\"]}",
       "split": "train",
-      "trace_id": "golden:c-bn-analysis-web-01",
-      "user": "আমাদের সিস্টেমের লেটেন্সি সমস্যার কারণ বিশ্লেষণ করে ওয়েবে খুঁজে সমাধান দাও"
+      "trace_id": "banglish:cdn-stale-cache",
+      "user": "ক্যাশ থেকে পুরনো ভার্সন দেখাচ্ছে কীভাবে ক্লিয়ার করব"
     },
     {
       "assistant": "{\"strategy_key\": \"golden:dynamic_plan\", \"strategy_steps\": [\"parse_crash\"]}",
@@ -49,7 +49,7 @@
   "schema_version": 1,
   "seed": "traces_seed.jsonl",
   "validation": {
-    "traces_accepted": 121,
+    "traces_accepted": 221,
     "traces_rejected": 0
   }
 }
