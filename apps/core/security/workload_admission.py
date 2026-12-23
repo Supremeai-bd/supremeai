@@ -60,7 +60,8 @@ class AdmissionResult:
 def _env_int(key: str, default: int) -> int:
     try:
         return int(os.getenv(key, str(default)))
-    except (ValueError, TypeError):
+    except (ValueError, TypeError) as exc:
+        logger.warning("workload_admission: invalid int for %s, using default: %s", key, exc)
         return default
 
 

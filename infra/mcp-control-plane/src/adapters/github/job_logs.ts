@@ -13,7 +13,8 @@ export function allowedLogDownloadUrl(location: string): boolean {
     return url.protocol === "https:" && !url.username && !url.password && !url.port &&
       (/^[a-z0-9-]+\.actions\.githubusercontent\.com$/.test(host) ||
        /^[a-z0-9-]+\.blob\.core\.windows\.net$/.test(host));
-  } catch {
+  } catch (err) {
+    console.debug('[job-logs] log URL validation failed:', err);
     return false;
   }
 }
@@ -93,7 +94,10 @@ export async function getJobLogPage(
       text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, used - trim));
       used -= trim;
       break;
-    } catch { /* only a potentially incomplete trailing character is retried */ }
+    } catch {
+      // only a potentially incomplete trailing character is retried
+      console.debug('[job-logs] utf-8 boundary retry');
+    }
   }
   if (text === undefined || (used === 0 && collected > 0 && cap >= 4)) throw new Error("invalid UTF-8 or offset not at a character boundary");
   const hasMore = collected > used || !ended;

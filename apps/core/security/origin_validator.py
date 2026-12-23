@@ -28,6 +28,7 @@ def _load_origins(env_var: str, default: frozenset[str]) -> frozenset[str]:
         parsed = json.loads(val)
     except (json.JSONDecodeError, ValueError):
         # JSON নয় → কমা-লিস্ট পথ (canonical parser strip/empty-entry করে)
+        logger.debug("origin_validator: value is not JSON, using comma-list parser")
         return frozenset(parse_origin_list(val))
     if isinstance(parsed, list):
         return frozenset(parse_origin_list(val))

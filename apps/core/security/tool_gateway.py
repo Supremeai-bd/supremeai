@@ -107,6 +107,7 @@ def _audit(event: str, decision: PolicyDecision, detail: dict[str, Any] | None =
         try:
             loop = asyncio.get_running_loop()
         except RuntimeError:
+            logger.debug("tool_gateway: no running loop, resolving coroutine synchronously")
             loop = None
         if loop and loop.is_running():
             task = loop.create_task(coro)

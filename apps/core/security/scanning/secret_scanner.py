@@ -255,6 +255,7 @@ class GitleaksRunner:
                 try:
                     rel_parts = file_path.relative_to(directory).parts
                 except ValueError:
+                    logger.debug("secret_scanner: %s not under scan root, using full parts", file_path)
                     rel_parts = file_path.parts
 
                 if any(part.startswith(".") for part in rel_parts):
@@ -389,7 +390,8 @@ class SecretHunter:
                         start = max(0, finding.line_number - 3)
                         end = min(len(lines), finding.line_number + 2)
                         context = "\n".join(lines[start:end])
-                    except OSError:
+                    except OSError as exc:
+                        logger.debug("secret_scanner: context read failed: %s", exc)
                         context = finding.matched_text
 
                     try:

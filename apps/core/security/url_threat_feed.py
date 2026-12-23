@@ -146,20 +146,23 @@ def normalize_url(url: str | None) -> str | None:
         if not host.isascii():
             try:
                 host = host.encode("idna").decode("ascii")
-            except (UnicodeError, LookupError):
+            except (UnicodeError, LookupError) as exc:
+                logger.debug("url_threat_feed: idna encode failed for %r: %s", host, exc)
                 return None  # un-encodable → unknown, fail-open
         port = parts.port  # ValueError on garbage port → caught below
         netloc = host if (port is None or str(port) == _DEFAULT_PORTS[scheme]) else f"{host}:{port}"
         path = parts.path or "/"
         return urlunsplit((scheme, netloc, path, parts.query, ""))
-    except (ValueError, UnicodeError):
+    except (ValueError, UnicodeError) as exc:
+        logger.debug("url_threat_feed: url normalize failed: %s", exc)
         return None
 
 
 def _host_of(normalized: str) -> str:
     try:
         return urlsplit(normalized).hostname or ""
-    except ValueError:
+    except ValueError as exc:
+        logger.debug("url_threat_feed: hostname split failed: %s", exc)
         return ""
 
 

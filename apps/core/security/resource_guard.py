@@ -61,6 +61,7 @@ class ResourceGuard:
                 allowed = True
                 break
             except ValueError:
+                logger.debug("resource_guard: %s not under root %s", resolved_path, root)
                 continue
 
         if not allowed:

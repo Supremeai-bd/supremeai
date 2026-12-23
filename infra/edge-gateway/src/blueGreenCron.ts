@@ -71,7 +71,8 @@ function normalizeBackendUrl(value: unknown): string | null | undefined {
       return undefined;
     }
     return url.origin;
-  } catch {
+  } catch (err) {
+    console.debug('[blue-green] normalizeBackendUrl failed:', err);
     return undefined;
   }
 }
@@ -141,8 +142,9 @@ async function triggerOldActiveSync(
     if (!response.ok) {
       console.warn('Blue-Green old-active sync was not accepted by Render.');
     }
-  } catch {
+  } catch (err) {
     // Non-fatal: traffic is already on the verified standby; mesh parity can retry.
+    console.debug('[blue-green] old-active sync failed (non-fatal):', err);
   }
 }
 

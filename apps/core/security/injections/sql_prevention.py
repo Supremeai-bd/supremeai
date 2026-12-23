@@ -424,7 +424,8 @@ class SQLAuditor:
 
         try:
             tree = ast.parse(content)
-        except SyntaxError:
+        except SyntaxError as exc:
+            logger.debug("sql_prevention: cannot parse file for audit: %s", exc)
             return findings
 
         for node in ast.walk(tree):

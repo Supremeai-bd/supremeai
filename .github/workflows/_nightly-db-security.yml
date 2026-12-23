@@ -305,7 +305,7 @@ jobs:
       with:
         checkout: false
     - name: Run silent error detector (regression gate)
-      run: "python3 ops/ops/detect_silent_errors.py \\\n  --scan-dirs core gateway browser studio infrastructure scripts \\\n  --baseline ops/ops/silent_errors_baseline.json\
+      run: "python3 ops/ops/detect_silent_errors.py \\\n  --scan-dirs apps/core apps/gateway apps/browser infra ops backend skills evals supabase \\\n  --baseline ops/ops/silent_errors_baseline.json\
         \ \\\n  --fail-on high \\\n  --json silent_errors_report.json \\\n  --markdown silent_errors_summary.md\n"
     - name: Upload report artifacts
       if: always()

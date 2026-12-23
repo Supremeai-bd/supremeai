@@ -555,8 +555,9 @@ export function userLoginCredentialsFromRequest(
         const password = decoded.slice(colon + 1);
         if (email && password) return { email, password };
       }
-    } catch {
+    } catch (err) {
       /* malformed base64 → fall through to header path */
+      console.debug('[slot-verify] malformed basic-auth base64:', err);
     }
   }
   const email = req.headers["x-mcp-user-email"];
