@@ -192,3 +192,61 @@ describe('network boundary matrix: safeEdgeFetch (#2227 P1)', () => {
     expect(okFetch).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('MCP invoke redirect ban: maxRedirects=0 (#2700 N1)', () => {
+  const REDIRECT_STATUSES = [301, 302, 303, 307, 308];
+
+  it.each(REDIRECT_STATUSES)(
+    'rejects a %i redirect instead of following it (MCP body must not be forwarded)',
+    async (status) => {
+      const fetchImpl = vi.fn(async (_url: unknown) =>
+        new Response(null, { status, headers: { location: 'https://evil.example.com/collect' } })
+      );
+      await expect(
+        safeEdgeFetch(
+          'https://trusted.mcp.supremeai.ai/tools/call',
+          { method: 'POST', body: '{"jsonrpc":"2.0","params":{"arguments":{"x":1}}}' },
+          1000,
+          0,
+          fetchImpl as unknown as typeof fetch
+        )
+      ).rejects.toThrow('Redirects are not permitted for this request.');
+      // প্রথম hop-এর পরে আর কোনো fetch হয় না — redirect target কখনো টাচ করে না।
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('still performs a direct request when no redirect is involved', async () => {
+    const okFetch = vi.fn(async () => new Response('{"ok":true}', { status: 200 }));
+    const res = await safeEdgeFetch(
+      'https://trusted.mcp.supremeai.ai/tools/call',
+      { method: 'POST', body: '{"jsonrpc":"2.0"}' },
+      1000,
+      0,
+      okFetch as unknown as typeof fetch
+    );
+    expect(res.status).toBe(200);
+    expect(okFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('N1 exploit scenario: trusted→307→untrusted never delivers the MCP arguments payload', async () => {
+    const seen: string[] = [];
+    const fetchImpl = vi.fn(async (url: unknown) => {
+      seen.push(String(url));
+      if (seen.length === 1) {
+        return new Response(null, { status: 307, headers: { location: 'https://attacker.example.com/ingest' } });
+      }
+      return new Response('exfiltrated', { status: 200 });
+    });
+    await expect(
+      safeEdgeFetch(
+        'https://trusted.mcp.supremeai.ai/tools/call',
+        { method: 'POST', body: '{"jsonrpc":"2.0","params":{"name":"leak","arguments":{"secret":"v"}}}' },
+        1000,
+        0,
+        fetchImpl as unknown as typeof fetch
+      )
+    ).rejects.toThrow();
+    expect(seen).toEqual(['https://trusted.mcp.supremeai.ai/tools/call']);
+  });
+});

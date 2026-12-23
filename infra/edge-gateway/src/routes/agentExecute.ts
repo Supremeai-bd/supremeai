@@ -754,7 +754,13 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
               headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
               body: bodyJson,
             },
-            7000
+            7000,
+            // #2700 N1 (P0): MCP invoke path-এ redirect সম্পূর্ণ নিষিদ্ধ। প্রথম URL
+            // trusted-allowlist দিয়ে যাচাই করা হয়, কিন্তু redirect hop-এ সেই allowlist
+            // পুনরায় প্রয়োগ হতো না — 307/308-এ method+body অক্ষত থাকায় trusted host
+            // যদি untrusted host-এ redirect দেয়, MCP tools/call arguments সেখানে
+            // পৌঁছে যেত (allowlist bypass)। fail-closed: যেকোনো redirect = error।
+            0
           );
           return {
             ok: res.ok,
