@@ -13,6 +13,9 @@ reconciliation ছিল না — তাই লাইভ সার্ভিস
     missed       লাইভ SHA-এর পরে ওই সার্ভিসের watch_paths টাচ করা কমিট আছে
     no-deploy-yet  সার্ভিসের কোনো ডিপ্লয়ই নেই
     in-progress  সর্বশেষ ডিপ্লয় এখনো building (loop-guard: apply স্কিপ)
+    stale        Render HTTP 404 — সার্ভিসটি retired/renamed; ::warning:: + স্পষ্ট
+                 stale রেকর্ড, কিন্তু পুরো ledger ব্যর্থ নয় (#2692-B; manifest cleanup
+                 owner-পাশে)
     unknown      লাইভ SHA git-এ নেই (fork/force-push/পুরনো শাখা) — ফেইল-লাউড
 
 `--apply` শুধু **রিডিপ্লয়** করে: একটাই dispatch —
@@ -109,6 +112,7 @@ DETAIL_TEXT = {
     "unregistered": "service ID env not configured (UNREGISTERED)",
     "no_api_key": "no Render API key in env",
     "api_error": "Render API error (see API status for detail)",
+    "stale_service": "Render service not found (HTTP 404) — retired/renamed; registry manifest cleanup needed",
     "no_commit": "Render deploy record carries no usable commit",
     "bad_sha": "live commit failed strict hex validation",
     "no_live_deploy": "recent deploys exist but none live (terminal-failed) — manual attention",
@@ -274,6 +278,22 @@ def reconcile(
         try:
             current = latest_deploy(render, service_id)
         except RenderApiError as exc:
+            # বাংলা (#2692-B): 404 = সার্ভিসটি Render-এ আর নেই (retired/renamed) —
+            # এটা ড্রিফ্ট নয়, stale manifest entry। ড্রিফ্ট মাস্ক নয়: এই সার্ভিসে কোনো
+            # in-sync/missed রায় দেওয়া হয় না, স্পষ্ট stale রেকর্ড + ::warning:: থাকে,
+            # আর cleanup-দায় (ম্যানিফেস্ট আপডেট) দৃশ্যমান থাকে। বাকি সব 4xx/5xx
+            # আগের মতোই fail-loud — শুধু 404 পুরো ledger ব্যর্থ করে না।
+            if getattr(exc, "status", 0) == 404:
+                _logger.warning("reconcile stale service (HTTP 404): %s", exc)
+                print(
+                    f"::warning::reconcile: {safe_token(name)} — Render service not found "
+                    "(HTTP 404); stale registry entry, manifest cleanup needed (issue #2692)"
+                )
+                rows.append(
+                    {"service": safe_token(name), "status": "stale", "detail": detail_text("stale_service")}
+                )
+                report.append(f"stale: {safe_token(name)} ({detail_text('stale_service')})")
+                continue
             _logger.warning("reconcile api error: %s", exc)  # বিস্তারিত শুধু লগে (clear-text ব্যারিয়ার)
             rows.append({"service": safe_token(name), "status": "unknown", "detail": detail_text("api_error")})
             unknown.append(name)
