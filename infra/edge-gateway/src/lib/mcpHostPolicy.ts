@@ -18,8 +18,24 @@ import {
   DEFAULT_TRUSTED_MCP_SUFFIXES,
   MCP_HOST_ALLOWLIST_ENV,
 } from './agentToolContracts';
+// বাংলা (#2700 N3): allowed ports এখন কন্ট্রাক্ট SSOT থেকে — hardcode নয়।
+import networkPolicy from '../../../../public-mirror/packages/contracts/network-policy.json';
 
 export { DEFAULT_TRUSTED_MCP_SUFFIXES, MCP_HOST_ALLOWLIST_ENV };
+
+/** #2700 N3: contract `trustedHost.allowedPorts` — Python `mcp_security.py`-এর সমতুল্য। */
+export const MCP_ALLOWED_PORTS: readonly number[] = networkPolicy.trustedHost.allowedPorts;
+
+/**
+ * বাংলা (#2700 N3): explicit non-standard port নিষিদ্ধ (Python semantics:
+ * `parsed.port is not None and parsed.port not in allowed_ports` → deny)।
+ * URL API default port গুনে না (`https://host:443`.port === ''), তাই
+ * default-port URL স্বয়ংক্রিভায় allow থাকে — Python `urlparse().port`-এর সাথে parity।
+ */
+export function isAllowedMcpPort(parsed: URL): boolean {
+  if (parsed.port === '') return true;
+  return MCP_ALLOWED_PORTS.includes(Number(parsed.port));
+}
 
 /** বাংলা মন্তব্য: env-এ কমা-বিভাজিত allowlist নিরাপদে parse করা (dedupe + lowercase + trailing-dot strip)। */
 export function parseTrustedMcpHosts(raw: string | undefined | null): string[] {
@@ -104,6 +120,14 @@ export function evaluateMcpTargetTrust(
       reason: `MCP host '${parsed.hostname}' is not registered/trusted. Allowed: ${
         DEFAULT_TRUSTED_MCP_SUFFIXES.join(', ')
       } or ${MCP_HOST_ALLOWLIST_ENV}.`,
+    };
+  }
+  // #2700 N3: contract port policy (SSOT) — trusted host হলেও অনুমোদিত পোর্ট ছাড়া বাতিল।
+  if (!isAllowedMcpPort(parsed)) {
+    return {
+      trusted: false,
+      hostname: parsed.hostname,
+      reason: `MCP port ${parsed.port} is not allowed for '${parsed.hostname}'. Allowed ports: ${MCP_ALLOWED_PORTS.join(', ')}.`,
     };
   }
   return { trusted: true, hostname: parsed.hostname, reason: '' };

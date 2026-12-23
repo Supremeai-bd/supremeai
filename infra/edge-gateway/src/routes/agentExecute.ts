@@ -15,7 +15,7 @@ import {
   AGENT_UNTRUSTED_CONTENT_RULE,
   wrapUntrustedWebContent,
 } from '../lib/agentToolContracts';
-import { isTrustedMcpHost, parseTrustedMcpHosts } from '../lib/mcpHostPolicy';
+import { isTrustedMcpHost, parseTrustedMcpHosts, isAllowedMcpPort } from '../lib/mcpHostPolicy';
 import { checkAgentExecutionRateLimit } from '../lib/agentRateLimit';
 import { aggregateCapabilityStatus, makeCapabilityReceipt } from '../lib/agentCapabilityReceipts';
 import { isProtectedWorkspaceFile } from '../lib/edgeRuntime';
@@ -746,6 +746,11 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
           const parsedTarget = new URL(targetUrl);
           if (parsedTarget.protocol !== 'https:' || isRestrictedEdgeHost(parsedTarget.hostname)) {
             throw new Error('Restricted MCP host.');
+          }
+          // #2700 N3: defense-in-depth — invoke gate পোর্ট আগেই বান্ধ হলেও এখানেও
+          // contract allowedPorts পুনরায় যাচাই (কোনো ভুল পথে আসলেও ব্যর্থ হবে)।
+          if (!isAllowedMcpPort(parsedTarget)) {
+            throw new Error(`MCP port ${parsedTarget.port} is not allowed.`);
           }
           const res = await safeEdgeFetch(
             parsedTarget.toString(),

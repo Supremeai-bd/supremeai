@@ -5,6 +5,7 @@
  */
 
 import { isProtectedWorkspaceFile, parseMcpSseOrJson, type McpJsonRpcEnvelope } from './edgeRuntime';
+import { isAllowedMcpPort, MCP_ALLOWED_PORTS } from './mcpHostPolicy';
 import { wrapUntrustedWebContent } from './agentToolContracts';
 import { makeCapabilityReceipt } from './agentCapabilityReceipts';
 import type { AgentToolAction } from './sharedTypes';
@@ -457,6 +458,22 @@ export async function executeInvokeMcpTool(params: {
       tool: 'invoke_mcp',
       status: 'error',
       detail: 'Blocked by trusted-host allowlist (issue #2162).',
+      durationMs: Math.max(1, Date.now() - startedAt),
+    });
+    recordEdgeReceipt(receipts, 'invoke_mcp_tool', 'blocked', msg);
+    return { error: msg };
+  }
+
+  // #2700 N3 (P1): contract port policy — trusted host হলেও অনুমোদিত পোর্ট
+  // (allowedPorts) ছাড়া কল বাতিল (Python mcp_security.py-এর parity)।
+  if (!isAllowedMcpPort(parsedUrl)) {
+    const msg = `MCP port ${parsedUrl.port} is not allowed. Allowed ports: ${MCP_ALLOWED_PORTS.join(', ')}.`;
+    steps.push({
+      id: stepId,
+      label: `Blocked MCP endpoint port: ${parsedUrl.port}`,
+      tool: 'invoke_mcp',
+      status: 'error',
+      detail: 'Blocked by network-policy allowedPorts (issue #2700 N3).',
       durationMs: Math.max(1, Date.now() - startedAt),
     });
     recordEdgeReceipt(receipts, 'invoke_mcp_tool', 'blocked', msg);

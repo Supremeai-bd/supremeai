@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import networkPolicy from '../../../../public-mirror/packages/contracts/network-policy.json';
 import { DEFAULT_TRUSTED_MCP_SUFFIXES } from './agentToolContracts';
-import { isTrustedMcpHost } from './mcpHostPolicy';
+import { evaluateMcpTargetTrust, isTrustedMcpHost, MCP_ALLOWED_PORTS } from './mcpHostPolicy';
 import { applyCorsHeaders, isAllowedEdgeOrigin, isRestrictedEdgeHost } from './edgeRuntime';
 
 describe('network-policy contract parity (#2226 A4/A7)', () => {
@@ -17,6 +17,21 @@ describe('network-policy contract parity (#2226 A4/A7)', () => {
     expect([...DEFAULT_TRUSTED_MCP_SUFFIXES]).toEqual(networkPolicy.trustedHost.defaultSuffixes);
     expect(isTrustedMcpHost('user.mcp.supremeai.ai')).toBe(true);
     expect(isTrustedMcpHost('evil-mcp.supremeai.ai.attacker.com')).toBe(false);
+  });
+
+  it('MCP allowed ports enforced exactly per contract (#2700 N3)', () => {
+    expect([...MCP_ALLOWED_PORTS]).toEqual(networkPolicy.trustedHost.allowedPorts);
+    // trusted host + standard port → গ্রহণযোগ্য
+    expect(
+      evaluateMcpTargetTrust('https://alice.mcp.supremeai.ai/mcp', { isRestrictedHost: isRestrictedEdgeHost })
+        .trusted
+    ).toBe(true);
+    // trusted host + non-standard port → বাতিল (contract allowedPorts)
+    const bad = evaluateMcpTargetTrust('https://alice.mcp.supremeai.ai:8443/mcp', {
+      isRestrictedHost: isRestrictedEdgeHost,
+    });
+    expect(bad.trusted).toBe(false);
+    expect(bad.reason).toContain('Allowed ports');
   });
 
   it('restricted host names/suffixes enforced exactly per contract', () => {
