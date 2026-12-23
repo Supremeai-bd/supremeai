@@ -86,11 +86,13 @@ def source_fetch(path, _token):
 def test_log_warnings_reuse_report_without_copying_sensitive_text():
     def logs(repo, job, token):
         assert (repo, job, token) == ("org/repo", 10, "token")
-        return ("WARNING: SECRET_FIXTURE\nDeprecationWarning: SECRET_FIXTURE\n"
+        return ("ERROR: SECRET_FIXTURE\nWARNING: SECRET_FIXTURE\nINFO: SECRET_FIXTURE\n"
+                "DeprecationWarning: SECRET_FIXTURE\n"
                 "Falling back to SECRET_FIXTURE\nskipping optional SECRET_FIXTURE\nnormal output\n")
     result = summary.report("org/repo", "5", "2", SHA, "token", source_fetch, log_fetch=logs)
     assert "**Total:** 0 error, 1 warning, 0 hint" in result
-    assert "| Actions job `10` | 1 | 1 | 1 | 1 |" in result
+    assert "| Actions job `10` | 1 | 1 | 1 | 1 | 1 | 1 |" in result
+    assert "**Log totals:** 1 error, 1 warning, 1 info, 1 deprecation, 1 fallback, 1 skip." in result
     assert "SECRET_FIXTURE" not in result and "token" not in result
     assert "job/10" in result
     assert "No plain-log scan" not in result
@@ -210,7 +212,7 @@ def test_foreign_or_malformed_check_urls_are_not_followed(url):
 def test_log_categories_do_not_expose_workflow_commands_or_html():
     payload = "::warning::SECRET_FIXTURE <script>alert(1)</script>\nWARNING deprecation fallback skipped"
     result = summary.report("org/repo", "5", "2", SHA, "token", source_fetch, log_fetch=lambda *_: payload)
-    assert "| Actions job `10` | 2 | 1 | 1 | 1 |" in result
+    assert "| Actions job `10` | 0 | 2 | 0 | 1 | 1 | 1 |" in result
     assert "SECRET_FIXTURE" not in result and "<script>" not in result and "::warning::" not in result
 
 
