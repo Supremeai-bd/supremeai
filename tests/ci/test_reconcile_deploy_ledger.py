@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from ops.ci import reconcile_deploy_ledger as ledger
 from ops.ci.plan_render_deploys import TOPOLOGY_FILES
-from ops.ci.render_trigger_deploy import deploy_commit, deploy_record
+from ops.ci.render_trigger_deploy import RenderApiError, deploy_commit, deploy_record
 
 
 SPEC = {
@@ -224,3 +224,61 @@ def test_reconcile_in_progress_record_keeps_loop_guard(monkeypatch):
     exit_code, rows, _report = ledger.reconcile(["core"], apply=False)
     assert rows[0]["status"] == "in-progress"
     assert exit_code == 0  # in-progress কোনো unknown নয় — শুধু অপেক্ষা
+
+
+# ---------------------------------------------------------------------------
+# #2692-B: Render HTTP 404 = stale/retired service — স্পষ্ট stale রেকর্ড,
+# পূরো ledger fail নয়; বাকি সব API error আগের মতোই fail-loud।
+# ---------------------------------------------------------------------------
+
+
+class _FakeApiErrorClient:
+    """list_deploys সবসময় RenderApiError দেয় — 404-stale ও অন্য-API-error পথের অফলাইন টেস্ট।"""
+
+    def __init__(self, status: int):
+        self.status = status
+        self.calls: list[tuple[str, int]] = []
+
+    def list_deploys(self, service_id="", limit=5):
+        self.calls.append((service_id, limit))
+        raise RenderApiError(
+            f"Render API GET /services/{service_id}/deploys failed: HTTP {self.status}",
+            status=self.status,
+        )
+
+
+def _core_registry(monkeypatch):
+    """core সার্ভিস + নিবন্ধিত srv- id + API key — দুই টেস্টের সাধারণ সেটআপ।"""
+    _patch_git_window(monkeypatch)
+    monkeypatch.setenv("RENDER_API_KEY", "test-key")
+    monkeypatch.setenv("RENDER_TEST_CORE_SERVICE_ID", "srv-dau7c9ek1f9s73almn0g")
+    services = {
+        "core": {"watch_paths": ["core/**"], "canonical_service_id_env": "RENDER_TEST_CORE_SERVICE_ID"}
+    }
+    monkeypatch.setattr(ledger, "render_services", lambda: services, raising=True)
+
+
+def test_reconcile_404_service_is_explicit_stale_not_ledger_failure(monkeypatch, capsys):
+    _core_registry(monkeypatch)
+    client = _FakeApiErrorClient(404)
+    monkeypatch.setattr(ledger, "RenderClient", lambda api_key: client, raising=True)
+    exit_code, rows, report = ledger.reconcile(["core"], apply=False)
+    # 404 = retired/renamed service — পূরো ledger ব্যর্থ নয়, স্পষ্ট stale রেকর্ড।
+    assert rows[0]["status"] == "stale"
+    assert rows[0]["detail"] == ledger.detail_text("stale_service")
+    assert exit_code == 0
+    assert "stale: core" in report
+    assert client.calls, "সার্ভিসটি আসলেই Render থেকে খোঁজা হয়েছিল"
+    # ::warning:: annotation-ও স্পষ্ট (GitHub Actions log-এ দৃশ্যমান)
+    assert "::warning::" in capsys.readouterr().out
+
+
+def test_reconcile_non_404_api_error_still_fails_ledger(monkeypatch):
+    _core_registry(monkeypatch)
+    client = _FakeApiErrorClient(403)
+    monkeypatch.setattr(ledger, "RenderClient", lambda api_key: client, raising=True)
+    exit_code, rows, _report = ledger.reconcile(["core"], apply=False)
+    # 404 বাদে বাকি সব API error আগের মতোই fail-loud (ড্রিফ্ট মাস্ক নয়)।
+    assert rows[0]["status"] == "unknown"
+    assert rows[0]["detail"] == ledger.detail_text("api_error")
+    assert exit_code == 1
