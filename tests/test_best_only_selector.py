@@ -58,6 +58,8 @@ def test_missing_status_fails_closed():
 
 
 def test_secret_in_insight_rejected():
+    # বাংলা: নিচের 'sk-...' মানটা deterministic dummy test fixture —
+    # বাস্তব credential নয় (AI PR review ফ্ল্যাগের জবাব)।
     selected, rejected, _ = select_best([_record(insight="use token sk-abcdefghijklmnopqrs1234 for deploy")])
     assert selected == []
     assert rejected == {"secret_detected": 1}
@@ -183,3 +185,29 @@ def test_summary_rejection_counts_are_honest():
         "invalid_type": 1,
     }
     assert sorted(rejected) == sorted(summary["rejected"])
+
+
+def test_load_rows_accepts_single_object_packet(tmp_path):
+    """বাংলা: বাস্তব knowledge-share packet (single JSON object) CLI-তে চলা আবশ্যক।
+
+    Regression: ops/ci/knowledge_share/tiny-brain-#4.json-এর মতো single-object
+    ফাইল আগের load_rows-এ JSONDecodeError দিত — fail-closed নীতি ঠিক থাকলেও
+    বাস্তব ইনপুট ফরম্যাট না চিনলে pipeline ব্যবহার-অযোগ্য হয়।
+    """
+    src = tmp_path / "packet.json"
+    src.write_text(json.dumps(_record(), indent=2), encoding="utf-8")
+    rows = load_rows(src)
+    assert len(rows) == 1
+    assert rows[0]["topic"] == _record()["topic"]
+
+
+def test_load_rows_jsonl_still_works(tmp_path):
+    """বাংলা: single-object যোগ হলেও JSONL fallback অটুট থাকা বাধ্যতামূলক।"""
+    src = tmp_path / "records.jsonl"
+    src.write_text(
+        json.dumps(_record()) + "\n" + json.dumps(_record(topic="second")) + "\n",
+        encoding="utf-8",
+    )
+    rows = load_rows(src)
+    assert len(rows) == 2
+    assert rows[1]["topic"] == "second"

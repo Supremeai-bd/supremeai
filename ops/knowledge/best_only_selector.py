@@ -188,7 +188,13 @@ def build_tiny_brain_slice(selected: list[dict[str, Any]]) -> list[dict[str, Any
 
 
 def load_rows(path: Path) -> list[dict[str, Any]]:
-    """JSON array অথবা JSONL — দুই ফরম্যাটই নেয় (intake output compatibility)।"""
+    """JSON single-object, JSON array, অথবা JSONL — তিন ফরম্যাটই নেয়।
+
+    বাংলা: single-object packet (যেমন `ops/ci/knowledge_share/tiny-brain-#4.json`)
+    একটাই record — এই ফরম্যাট আগে বাদ পড়লে বাস্তব knowledge-share ফাইল CLI-তে
+    ব্যর্থ হতো। JSONL-এর সাথে পার্থক্য করা হয় পুরো টেক্সট parse করে: সফল dict হলে
+    single object, ব্যর্থ হলে per-line JSONL।
+    """
     raw = path.read_text(encoding="utf-8")
     text = raw.strip()
     if not text:
@@ -198,6 +204,13 @@ def load_rows(path: Path) -> list[dict[str, Any]]:
         if not isinstance(data, list):
             raise ValueError("expected a JSON array of records")
         return [row for row in data if isinstance(row, dict)]
+    if text.startswith("{"):
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError:
+            data = None  # বাংলা: multi-line JSONL — নিচে per-line parse হবে
+        if isinstance(data, dict):
+            return [data]
     rows: list[dict[str, Any]] = []
     for line_no, line in enumerate(text.splitlines(), start=1):
         if not line.strip():
@@ -222,7 +235,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Best-only selector: promoted knowledge → Tiny Brain candidate slice (Refs #5)"
     )
-    parser.add_argument("--from", dest="src", required=True, help="promoted records file (JSON array or JSONL)")
+    parser.add_argument("--from", dest="src", required=True, help="promoted records file (JSON object, array or JSONL)")
     parser.add_argument("--out", dest="out", required=True, help="output slice path (.jsonl)")
     parser.add_argument("--min-confidence", type=float, default=DEFAULT_MIN_CONFIDENCE)
     parser.add_argument("--domain-cap", type=int, default=DEFAULT_DOMAIN_CAP)
