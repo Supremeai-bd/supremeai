@@ -13,6 +13,8 @@ reconciliation ছিল না — তাই লাইভ সার্ভিস
     missed       লাইভ SHA-এর পরে ওই সার্ভিসের watch_paths টাচ করা কমিট আছে
     no-deploy-yet  সার্ভিসের কোনো ডিপ্লয়ই নেই
     in-progress  সর্বশেষ ডিপ্লয় এখনো building (loop-guard: apply স্কিপ)
+    stale-service  Render-এ এই service-ID আর নেই (HTTP 404, retired/stale) —
+                   ::warning:: সহ ledger-এ স্পষ্ট রেকর্ড, পুরো reconcile fail নয় (issue #1173-B)
     unknown      লাইভ SHA git-এ নেই (fork/force-push/পুরনো শাখা) — ফেইল-লাউড
 
 `--apply` শুধু **রিডিপ্লয়** করে: একটাই dispatch —
@@ -108,6 +110,7 @@ DETAIL_TEXT = {
     "in-progress": "latest deploy still building (loop-guard: skip)",
     "unregistered": "service ID env not configured (UNREGISTERED)",
     "no_api_key": "no Render API key in env",
+    "stale_service": "Render service ID not found (HTTP 404) — retired/stale service-ID; ledger marked, reconcile not failed",
     "api_error": "Render API error (see API status for detail)",
     "no_commit": "Render deploy record carries no usable commit",
     "bad_sha": "live commit failed strict hex validation",
@@ -274,6 +277,28 @@ def reconcile(
         try:
             current = latest_deploy(render, service_id)
         except RenderApiError as exc:
+            if exc.status == 404:
+                # বাংলা (#1173-B): HTTP 404 = Render-এ এই service-ID নেই (retired/stale)।
+                # পুরো ledger fail নয়: ::warning:: দৃশ্যমান + rows/report-এ 'stale-service'
+                # রেকর্ড (ড্রিফ্ট লুকানো যাবে না — stale স্পষ্ট থাকবে); আসল API ব্যর্থতা
+                # (404 ছাড়া অন্য 4xx/5xx) এখনো আগের মতোই fail করবে। stale সার্ভিসে
+                # redeploy dispatch অর্থহীন — missed-তালিকায়ও যাবে না।
+                print(
+                    f"::warning:: reconcile: {safe_token(name)} ({safe_token(service_id)}): HTTP 404 — stale/retired Render service-ID; ledger marked 'stale-service', reconcile not failed",
+                    file=sys.stderr,
+                )
+                rows.append(
+                    {
+                        "service": safe_token(name),
+                        "status": "stale-service",
+                        "service_id": safe_token(service_id),
+                        "detail": detail_text("stale_service"),
+                    }
+                )
+                report.append(
+                    f"stale-service: {safe_token(name)} ({safe_token(service_id)}) — HTTP 404; update service-ID or mark decommissioned (owner action)"
+                )
+                continue
             _logger.warning("reconcile api error: %s", exc)  # বিস্তারিত শুধু লগে (clear-text ব্যারিয়ার)
             rows.append({"service": safe_token(name), "status": "unknown", "detail": detail_text("api_error")})
             unknown.append(name)
