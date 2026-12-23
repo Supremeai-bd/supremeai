@@ -16,6 +16,7 @@
         "supremeai-api",
         "supremeai-webhook",
         "supremeai-turbo",
+        "supreme-tiny-brain",
         "auto"
       ],
       "rate_limit": {"max_requests": 60, "window_seconds": 60}
@@ -25,7 +26,7 @@
       "description_bn": "শুধু vision-capable model — ছবি-প্রশ্নের key সস্তা টেক্সট-লেনে খরচ হবে না।",
       "lane": "serving",
       "scopes": ["chat", "models"],
-      "models": ["supreme-core", "supreme-deep"],
+      "models": ["supreme-core", "supreme-deep", "supreme-tiny-brain"],
       "rate_limit": {"max_requests": 30, "window_seconds": 60}
     },
     "task-coding": {
@@ -33,7 +34,7 @@
       "description_bn": "কোডিং-কাজের key — reasoning-grade model; spark-শ্রেণি বাদ।",
       "lane": "serving",
       "scopes": ["chat", "models"],
-      "models": ["supreme-core", "supreme-reason", "auto"],
+      "models": ["supreme-core", "supreme-reason", "supreme-tiny-brain", "auto"],
       "rate_limit": {"max_requests": 40, "window_seconds": 60}
     },
     "task-chat": {
@@ -41,7 +42,7 @@
       "description_bn": "বেশি-ভলিউম চ্যাট key — সস্তা/দ্রুত tier-এ সীমাবদ্ধ।",
       "lane": "serving",
       "scopes": ["chat", "models"],
-      "models": ["supreme-spark", "supremeai-web", "supremeai-turbo", "auto"],
+      "models": ["supreme-spark", "supremeai-web", "supremeai-turbo", "supreme-tiny-brain", "auto"],
       "rate_limit": {"max_requests": 120, "window_seconds": 60}
     },
     "task-audit-lowtoken": {
@@ -49,7 +50,7 @@
       "description_bn": "অল্প-token অডিট key — সবচেয়ে সস্তা tier, সবচেয়ে টাইট budget।",
       "lane": "serving",
       "scopes": ["chat", "models"],
-      "models": ["supreme-spark"],
+      "models": ["supreme-spark", "supreme-tiny-brain"],
       "rate_limit": {"max_requests": 20, "window_seconds": 60}
     },
     "train": {
