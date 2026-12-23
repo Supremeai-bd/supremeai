@@ -46,7 +46,7 @@ def test_early_and_rest_partition_the_fast_lane_exactly():
 
 
 def test_path_filter_applies_to_both_halves_identically():
-    changed = ["ops/ci/run_guards.py", "core/main.py"]
+    changed = ["ops/ci/run_guards.py", "apps/core/main.py"]  # #2631: core/main.py → apps/core/main.py
     selected, _ = run_guards.select("fast", changed)
     early, rest = run_guards.split_early(selected, "only"), run_guards.split_early(selected, "skip")
     assert sorted(map(tuple, early + rest)) == sorted(map(tuple, selected))

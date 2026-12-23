@@ -7,7 +7,7 @@
   কিন্তু inventory পড়ে না।
 
 সমাধান:
-  python scripts/ci/run_guards.py --tier fast|full|emergency [--changed <files>]
+  python ops/ci/run_guards.py --tier fast|full|emergency [--changed <files>]
 
   - GUARDS registry হলো `run_all_guards.py`-এর GUARDS-এর রেফারেন্স (DRY — নিজস্ব
     কপি নয়), tier split একই সেমেন্টিক্স (fast/full/emergency)।
@@ -24,9 +24,9 @@ Regression-safe:
   - ALWAYS_RUN সেট সংকুচিত রাখা — false-skip এড়াতে প্রথমেই ছোট, ধীরে বাড়ানো।
 
 Usage:
-  python scripts/ci/run_guards.py --tier fast --changed a.py b.py
-  python scripts/ci/run_guards.py --tier fast --from-git          # git diff-থেকে
-  python scripts/ci/run_guards.py --tier emergency               # pre-push
+  python ops/ci/run_guards.py --tier fast --changed a.py b.py
+  python ops/ci/run_guards.py --tier fast --from-git          # git diff-থেকে
+  python ops/ci/run_guards.py --tier emergency               # pre-push
 """
 
 from __future__ import annotations
@@ -37,7 +37,9 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+# বাংলা (#2631, #2567 mapping): scripts/ci → ops/ci — পুরনো dead insert নিলে
+# import শুধু script-dir fallback-এ কাজ করত; module import করলে ভাঙত।
+sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
 
 # বাংলা মন্তব্য: DRY — run_all_guards.py-ই GUARDS রোস্টারের একমাত্র SSOT।
 from run_all_guards import GUARDS, is_emergency, is_fast  # noqa: E402
@@ -57,13 +59,27 @@ ALWAYS_RUN = {
 # বাংলা মন্তব্য: guard → watch path (prefix match, ফাইল/ডিরেক্টরি দুটোই চলে)।
 # এটি সচেতনভাবে সংকুচিত: যে guard পুরো ট্রি স্ক্যান করে তার watch root ।/ রাখা
 # মানে সে সবসময় চলবে — সে ক্ষেত্রে ALWAYS_RUN-এ না রেখেও একই ফল।
+#
+# বাংলা (#2631, 2026-12-24): #2297 reorg-এর পরে ৬৮টা guard-এর watch prefix পুরনো
+# ট্রির পথে আটকে ছিল (core/, gateway/, browser/, scripts/, infrastructure/,
+# api-schemas/, studio|frontend|src|public/, vscode/, supabase/ …) — path-filter
+# কখনো match করত না, তাই ঐ গুলো PR-লেনে চুপচাপ নিভে যেত (silent skip)।
+# এখানে সব prefix বাস্তব ট্রিতে reconcile করা হলো, আর
+# tests/ci/test_watch_paths_alive.py এখন প্রতিটি prefix-এর অস্তিত্ব lock করে —
+# ভবিষ্যতে reorg হলে নিভে-যাওয়া guard আর নীরব থাকবে না, টেস্টই লাল হবে।
+# ম্যাপিং: core/→apps/core/, gateway/→apps/gateway/, browser/→apps/browser/,
+# scripts/→ops/, skills/→.agents/skills/, infrastructure/→infra/,
+# api-schemas/→config/api-schemas/, studio|frontend|src|public/→public-mirror/,
+# vscode/→public-mirror/packages/vscode-extension/, supabase/→infra/supabase/,
+# core|gateway/requirements → apps/*/requirements, infrastructure/mcp-control-plane/
+# → infra/mcp-control-plane/।
 WATCH_PATHS: dict[str, tuple[str, ...]] = {
     # বাংলা: #1012 AC5 — census guard; core/gateway-র যেকোনো বদলে চলে (census coverage),
     # পলিসি JSON বা guard নিজে বদলালেও চলে।
-    "telemetry_attr_guard.py": ("core/", "gateway/", "config/ci/telemetry_attribute_policy.json", "ops/ci/telemetry_attr_guard.py"),
-    "duplication_guard.py": ("core/", "gateway/", "browser/", "scripts/", "tests/test_canonical_status.py"),
+    "telemetry_attr_guard.py": ("apps/core/", "apps/gateway/", "config/ci/telemetry_attribute_policy.json", "ops/ci/telemetry_attr_guard.py"),
+    "duplication_guard.py": ("apps/core/", "apps/gateway/", "apps/browser/", "ops/", "tests/test_canonical_status.py"),
     "audit_definition_shadowing.py": (
-        "core/", "gateway/", "browser/", "scripts/", "skills/", "infrastructure/", ".github/scripts/",
+        "apps/core/", "apps/gateway/", "apps/browser/", "ops/", ".agents/skills/", "infra/", ".github/scripts/",
     ),
     "drill_preflight.py": ("ops/backup/", "ops/deploy/", "docs/DISASTER_RECOVERY_RUNBOOK.md", "docs/runbooks/"),
     "path_zone_inventory.py": (
@@ -82,8 +98,8 @@ WATCH_PATHS: dict[str, tuple[str, ...]] = {
     ),
     "cost_per_task.py": ("ops/eval/cost_per_task.py",),
     "feedback_to_eval.py": ("ops/eval/feedback_to_eval.py",),
-    "openapi_breaking_guard.py": ("api-schemas/", "gateway/", "core/"),
-    "contract_codegen_guard.py": ("api-schemas/", "core/", "gateway/"),
+    "openapi_breaking_guard.py": ("config/api-schemas/", "apps/gateway/", "apps/core/"),
+    "contract_codegen_guard.py": ("config/api-schemas/", "apps/core/", "apps/gateway/"),
     "contract_parity_guard.py": (
         # #2567/#2578: core/→apps/core/, gateway/→apps/gateway/,
         # api-schemas/→config/api-schemas/, examples/→public-mirror/examples/
@@ -96,89 +112,93 @@ WATCH_PATHS: dict[str, tuple[str, ...]] = {
         "public-mirror/packages/contracts/",
         "ops/ci/contract_parity_guard.py",
     ),
-    "core_gateway_parity_guard.py": ("core/", "gateway/"),
-    "skill_conformance_guard.py": ("scripts/", ".agents/", "skills/"),
+    "core_gateway_parity_guard.py": ("apps/core/", "apps/gateway/"),
+    "skill_conformance_guard.py": ("ops/", ".agents/"),
     "docs_link_integrity_guard.py": ("docs/", "README.md", ".github/"),
     "generate_agents_md.py": (".github/constitution/", "AGENTS.md", ".github/"),
-    "generate_env_example.py": ("core/", "gateway/"),
-    "env_mode_guard.py": ("core/", "gateway/"),
-    "check_migration_safety.py": ("apps/core/alembic_migrations/", "gateway/"),
-    "migration_contract.py": ("apps/core/alembic_migrations/", "gateway/"),
-    "check_database_schema.py": ("core/", "supabase/"),
-    "check_frontend_secrets.py": ("studio/", "frontend/", "src/", "public/"),
-    "check_react_cleanup.py": ("studio/", "frontend/", "src/"),
-    "check_single_frontend.py": ("studio/", "frontend/", "src/"),
-    "check_gateway_bypass.py": ("gateway/", "core/"),
-    "check_import_budget.py": ("core/", "gateway/"),
-    "check_singleton_inits.py": ("core/", "gateway/"),
-    "check_truthy_env_var.py": ("core/", "gateway/", "scripts/"),
-    "check_self_heal_token_usage.py": ("core/", "gateway/", "scripts/"),
-    "check_config_control_plane.py": ("core/", "gateway/", "scripts/"),
-    "check_config_contract.py": ("core/", "gateway/", "scripts/"),
-    "check_dockerfile_security.py": ("Dockerfile", "infrastructure/"),
-    "check_i18n_keys.py": ("studio/", "frontend/", "src/"),
-    "check_commit_sizing.py": ("core/", "gateway/", "scripts/", "studio/"),
-    "check_free_tier_limits.py": ("core/", "gateway/"),
+    "generate_env_example.py": ("apps/core/", "apps/gateway/"),
+    "env_mode_guard.py": ("apps/core/", "apps/gateway/"),
+    "check_migration_safety.py": ("apps/core/alembic_migrations/", "apps/gateway/"),
+    "migration_contract.py": ("apps/core/alembic_migrations/", "apps/gateway/"),
+    "check_database_schema.py": ("apps/core/", "infra/supabase/"),
+    "check_frontend_secrets.py": ("public-mirror/",),
+    "check_react_cleanup.py": ("public-mirror/",),
+    "check_single_frontend.py": ("public-mirror/",),
+    "check_gateway_bypass.py": ("apps/gateway/", "apps/core/"),
+    "check_import_budget.py": ("apps/core/", "apps/gateway/"),
+    "check_singleton_inits.py": ("apps/core/", "apps/gateway/"),
+    "check_truthy_env_var.py": ("apps/core/", "apps/gateway/", "ops/"),
+    "check_self_heal_token_usage.py": ("apps/core/", "apps/gateway/", "ops/"),
+    "check_config_control_plane.py": ("apps/core/", "apps/gateway/", "ops/"),
+    "check_config_contract.py": ("apps/core/", "apps/gateway/", "ops/"),
+    "check_dockerfile_security.py": (
+        "apps/browser/Dockerfile", "apps/core/Dockerfile", "apps/core/ecosystem/",
+        "apps/core/services/brain/Dockerfile", "apps/gateway/Dockerfile",
+        "infra/", "ops/ci/dockerfile_from_baseline.json",
+    ),
+    "check_i18n_keys.py": ("public-mirror/",),
+    "check_commit_sizing.py": ("apps/core/", "apps/gateway/", "ops/", "public-mirror/"),
+    "check_free_tier_limits.py": ("apps/core/", "apps/gateway/"),
     "workflow_job_name_guard.py": (".github/workflows/",),
     "workflow_validity_guard.py": (".github/workflows/",),
     "sarif_permission_guard.py": (".github/workflows/",),
     "check_actions_pinning.py": (".github/",),
     "satellite_trigger_integrity_guard.py": (".github/workflows/",),
-    "satellite_board_guard.py": (".github/", "core/", "gateway/"),
-    "satellite_residue_guard.py": ("vscode/", ".github/", "docs/"),
-    "satellite_parity_gate.py": ("vscode/", "core/"),
-    "satellite_ci_sentinel.py": (".github/workflows/", "vscode/"),
+    "satellite_board_guard.py": (".github/", "apps/core/", "apps/gateway/"),
+    "satellite_residue_guard.py": ("public-mirror/packages/vscode-extension/", ".github/", "docs/"),
+    "satellite_parity_gate.py": ("public-mirror/packages/vscode-extension/", "apps/core/"),
+    "satellite_ci_sentinel.py": (".github/workflows/", "public-mirror/packages/vscode-extension/"),
     "radar_index_freshness_guard.py": ("docs/", "ops/ops/", "ops/ci/"),
-    "verdict_plane_age_guard.py": ("docs/", "scripts/"),
-    "license_ssot_guard.py": ("LICENSE", "core/", "gateway/"),
-    "js_dep_cve_guard.py": ("package.json", "package-lock.json", "browser/", "infrastructure/"),
-    "npm_dep_cve_guard.py": ("package.json", "package-lock.json", "browser/", "infrastructure/"),
-    "py_dep_cve_guard.py": ("core/requirements", "gateway/requirements"),
-    "bandit_sast_guard.py": ("core/", "gateway/", "scripts/"),
-    "security_gate.py": ("core/", "gateway/", "scripts/", ".github/"),
-    "mcp_registry_catalog.py": ("infrastructure/mcp-control-plane/",),
-    "ghost_host_guard.py": ("core/", "gateway/", "scripts/", ".github/"),
-    "public_surface_guard.py": ("core/", "gateway/"),
-    "skill_plane_parity_guard.py": ("scripts/", ".agents/"),
-    "dependency_parasite_guard.py": ("core/requirements", "gateway/requirements"),
-    "vendored_tree_guard.py": ("core/", "gateway/", "browser/", "infrastructure/"),
-    "lockfile_promise_guard.py": ("core/requirements", "gateway/requirements"),
-    "line_budget_guard.py": ("core/", "gateway/", "scripts/"),
+    "verdict_plane_age_guard.py": ("docs/", "ops/"),
+    "license_ssot_guard.py": ("LICENSE", "apps/core/", "apps/gateway/"),
+    "js_dep_cve_guard.py": ("infra/mcp-control-plane/", "public-mirror/", "apps/browser/"),
+    "npm_dep_cve_guard.py": ("infra/mcp-control-plane/", "public-mirror/", "apps/browser/"),
+    "py_dep_cve_guard.py": ("apps/core/requirements", "apps/gateway/requirements"),
+    "bandit_sast_guard.py": ("apps/core/", "apps/gateway/", "ops/"),
+    "security_gate.py": ("apps/core/", "apps/gateway/", "ops/", ".github/"),
+    "mcp_registry_catalog.py": ("infra/mcp-control-plane/",),
+    "ghost_host_guard.py": ("apps/core/", "apps/gateway/", "ops/", ".github/"),
+    "public_surface_guard.py": ("apps/core/", "apps/gateway/"),
+    "skill_plane_parity_guard.py": ("ops/", ".agents/"),
+    "dependency_parasite_guard.py": ("apps/core/requirements", "apps/gateway/requirements"),
+    "vendored_tree_guard.py": ("apps/core/", "apps/gateway/", "apps/browser/", "infra/"),
+    "lockfile_promise_guard.py": ("apps/core/requirements", "apps/gateway/requirements"),
+    "line_budget_guard.py": ("apps/core/", "apps/gateway/", "ops/"),
     "pipeline_timeout_guard.py": (".github/workflows/", "config/ci/"),
-    "pr_improvement_regression_guard.py": (".github/", "scripts/"),
+    "pr_improvement_regression_guard.py": (".github/", "ops/"),
     "render_build_quota_guard.py": ("render.yaml", ".github/workflows/"),
     "test_parity_guard.py": ("tests/", "apps/core/tests/", "apps/gateway/tests/"),
-    "hollow_read_guard.py": ("core/", "gateway/", "scripts/"),
+    "hollow_read_guard.py": ("apps/core/", "apps/gateway/", "ops/"),
     "runner_hierarchy_guard.py": (".github/workflows/",),
-    "sprawl_guard.py": ("core/", "gateway/", "scripts/", "studio/"),
+    "sprawl_guard.py": ("apps/core/", "apps/gateway/", "ops/", "public-mirror/"),
     # বাংলা (#2197 follow-up): build_secret_registry এখন registry-র প্রতিটি path (.github/, studio/, tests/ …)
     # আছে কিনা দেখে — ফাইল-মোছা যেকোনো জায়গায় হতে পারে, আর চেকটা সস্তা; তাই watch-path নেই = সবসময় চলে।
-    "schema_contract.py": ("core/", "gateway/"),
-    "pii_redaction_gap_probe.py": ("core/", "gateway/"),
-    "annotations_census_guard.py": ("core/", "gateway/", "scripts/"),
+    "schema_contract.py": ("apps/core/", "apps/gateway/"),
+    "pii_redaction_gap_probe.py": ("apps/core/", "apps/gateway/"),
+    "annotations_census_guard.py": ("apps/core/", "apps/gateway/", "ops/"),
     "workflow_hardening_census_guard.py": (".github/workflows/",),
-    "frontend_performance_guard.py": ("studio/", "frontend/", "src/"),
-    "boundary_contract_sentinel.py": ("core/", "gateway/"),
-    "boundary_sanitization_guard.py": ("core/", "gateway/"),
-    "cross_platform_invariant_guard.py": ("core/", "gateway/", "scripts/"),
-    "admin_sovereignty_guard.py": ("core/", "gateway/", "scripts/"),
+    "frontend_performance_guard.py": ("public-mirror/",),
+    "boundary_contract_sentinel.py": ("apps/core/", "apps/gateway/"),
+    "boundary_sanitization_guard.py": ("apps/core/", "apps/gateway/"),
+    "cross_platform_invariant_guard.py": ("apps/core/", "apps/gateway/", "ops/"),
+    "admin_sovereignty_guard.py": ("apps/core/", "apps/gateway/", "ops/"),
     "issue_template_guard.py": (".github/",),
     "constitution_pointer_guard.py": ("AGENTS.md", ".github/constitution/", "docs/"),
-    "deploy_preflight_guard.py": ("render.yaml", ".github/workflows/", "infrastructure/"),
-    "bridge_landing_watchdog.py": ("scripts/", ".github/"),
-    "bridge_intake_gate_watchdog.py": ("scripts/", ".github/"),
-    "pr_preflight_guard.py": ("scripts/", ".github/"),
-    "pr_landing_age_guard.py": ("scripts/", ".github/"),
+    "deploy_preflight_guard.py": ("render.yaml", ".github/workflows/", "infra/"),
+    "bridge_landing_watchdog.py": ("ops/", ".github/"),
+    "bridge_intake_gate_watchdog.py": ("ops/", ".github/"),
+    "pr_preflight_guard.py": ("ops/", ".github/"),
+    "pr_landing_age_guard.py": ("ops/", ".github/"),
     "radar_pointer_pin_guard.py": ("docs/", "ops/ops/", "ops/ci/"),
-    "closure_live_state_gate.py": ("scripts/", "docs/"),
-    "open_core_sync_staleness_watchdog.py": ("scripts/", ".patches/"),
-    "bump_candidate_probe.py": ("core/requirements", "gateway/requirements"),
-    "secondary_service_probes.py": ("core/", "gateway/"),
-    "fleet_contract_probe.py": ("core/", "gateway/", "infrastructure/"),
-    "check_critical_invariants.py": ("core/", "gateway/", "scripts/"),
-    "service_entrypoint_census.py": ("core/", "gateway/", "scripts/"),
-    "contract_fuzz_guard.py": ("api-schemas/", "core/", "gateway/"),
-    "check_hardcoded_deployment_config.py": ("core/", "gateway/", "scripts/"),
+    "closure_live_state_gate.py": ("ops/", "docs/"),
+    "open_core_sync_staleness_watchdog.py": ("ops/", ".patches/"),
+    "bump_candidate_probe.py": ("apps/core/requirements", "apps/gateway/requirements"),
+    "secondary_service_probes.py": ("apps/core/", "apps/gateway/"),
+    "fleet_contract_probe.py": ("apps/core/", "apps/gateway/", "infra/"),
+    "check_critical_invariants.py": ("apps/core/", "apps/gateway/", "ops/"),
+    "service_entrypoint_census.py": ("apps/core/", "apps/gateway/", "ops/"),
+    "contract_fuzz_guard.py": ("config/api-schemas/", "apps/core/", "apps/gateway/"),
+    "check_hardcoded_deployment_config.py": ("apps/core/", "apps/gateway/", "ops/"),
     "push_history_guard.py": ("ops/ci/", ".githooks/"),
 }
 
@@ -186,6 +206,8 @@ WATCH_PATHS: dict[str, tuple[str, ...]] = {
 # ২১টিই new-code budget বা নিচের সস্তা stdlib check-এর (<10s) কোনো একটায় ধরা পড়ে। unified pipeline-এর
 # প্রথম ঢেউয়ে (`fatal-gate`, `--early only`) এগুলো চলে, তাই ব্যর্থ PR-এ Tier 1/CodeQL/Heavy শুরুই হয় না।
 # governance roster এগুলো বাদ দেয় (`--early skip`) — সে `needs: fatal-gate`, তাই একই রানে এগুলো পাস করেছে।
+# বাংলা (#2631): roster এখন ops/ci/ পথ ব্যবহার করে — EARLY_CHECKS-ও সেই স্ট্রিং
+# মিলতে হবে, নাহলে split_early (fatal-gate-এর প্রথম ঢেউ) কখনো match করত না।
 EARLY_CHECKS = frozenset({
     # বাংলা (2026-12-21): scripts/ → ops/ restructure (#2571) পরেও পুরনো prefix থেকে যায় —
     # `--early only` খালি হয়ে fatal-gate-এর প্রথম ঢেওয়া no-op হয়ে ছিল; roster command-এর
