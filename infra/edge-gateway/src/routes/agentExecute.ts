@@ -16,7 +16,7 @@ import {
   wrapUntrustedWebContent,
 } from '../lib/agentToolContracts';
 import { isTrustedMcpHost, parseTrustedMcpHosts, isAllowedMcpPort } from '../lib/mcpHostPolicy';
-import { checkAgentExecutionRateLimit } from '../lib/agentRateLimit';
+import { checkAgentExecutionRateLimit, type RateLimitKvLike } from '../lib/agentRateLimit';
 import { aggregateCapabilityStatus, makeCapabilityReceipt } from '../lib/agentCapabilityReceipts';
 import { isProtectedWorkspaceFile } from '../lib/edgeRuntime';
 import {
@@ -354,7 +354,15 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
   // বাংলা মন্তব্য (#2164): per-identity rate limit (চুক্তি: AGENT_EXECUTIONS_PER_5MIN = ১০)।
   // পরিচয় = JWT-যাচাইকৃত user_id, না থাকলে email; দুটোই না থাকলে 'unknown' বাকেট।
   // শুধু সত্যিকারের এক্সিকিউশন বাজেট খরচ করে — 401/413 ও no_gemini_key fallback নয়।
-  const rateDecision = checkAgentExecutionRateLimit(session.user_id || session.email || 'unknown');
+  // #2700 N5: SUPREMEAI_KV binding দিয়ে cross-isolate কাউন্ট (লোকাল Map = L1 fallback)।
+  const rateLimitKv = (env as Record<string, unknown> | undefined)?.SUPREMEAI_KV as
+    | RateLimitKvLike
+    | undefined;
+  const rateDecision = await checkAgentExecutionRateLimit(
+    session.user_id || session.email || 'unknown',
+    Date.now(),
+    rateLimitKv
+  );
   if (!rateDecision.allowed) {
     return jsonEdgeResponse(
       {
