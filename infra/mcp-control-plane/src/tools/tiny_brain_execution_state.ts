@@ -223,7 +223,8 @@ export class TinyBrainExecutionStateStore {
     let serialized: string;
     try {
       serialized = JSON.stringify(output);
-    } catch {
+    } catch (err) {
+      console.debug('[tb-state] step output not serializable:', err);
       return false;
     }
     if (serialized.length > 32_000) return false;

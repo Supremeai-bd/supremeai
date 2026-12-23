@@ -192,6 +192,7 @@ def run_security_scan() -> int:
         return 0
 
     except Exception as exc:
+        logger.error("Security scan failed: %s", exc)
         sys.stderr.write(f"❌ Security scan failed: {exc}\n")
         return 1
 
@@ -540,6 +541,7 @@ def verify_token(token: str) -> dict:
                 try:
                     caller_loop = asyncio.get_running_loop()
                 except RuntimeError:
+                    logger.debug("security: no running loop for revocation check")
                     caller_loop = None
 
                 if caller_loop and caller_loop.is_running():

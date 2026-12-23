@@ -89,6 +89,7 @@ class RotatingFernet:
             try:
                 return fernet.decrypt(token, ttl=ttl)
             except InvalidToken:
+                logger.debug("credential_store: key candidate rejected, trying next")
                 continue
         raise InvalidToken("No valid key could decrypt token")
 
@@ -98,6 +99,7 @@ class RotatingFernet:
             try:
                 return fernet.decrypt_at_time(token, ttl, current_time)
             except InvalidToken as e:
+                logger.debug("credential_store: timed key candidate rejected: %s", e)
                 last_exc = e
                 continue
         raise last_exc or InvalidToken("No valid key could decrypt token")

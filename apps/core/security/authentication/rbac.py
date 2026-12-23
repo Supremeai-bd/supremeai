@@ -123,6 +123,7 @@ def get_role_permissions(role: str | Role) -> frozenset[Permission] | frozenset[
         role_enum = Role(role_str)
         return ROLE_PERMISSIONS.get(role_enum, frozenset())
     except ValueError:
+        logger.debug("rbac: unknown role %r, granting no permissions", role_str)
         return frozenset()
 
 
@@ -252,7 +253,8 @@ class RoleBasedAccessControl:
 
                 if utc_now() > expires:
                     return False
-            except (ValueError, TypeError):
+            except (ValueError, TypeError) as exc:
+                logger.debug("rbac: invalid token expiry claim, denying: %s", exc)
                 return False
         # বাংলা মন্তব্য: স্কোপ চেক করা হচ্ছে।
         if context.scopes is not None:

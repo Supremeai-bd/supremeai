@@ -55,8 +55,9 @@ async function readKvHits(kv: RateLimitKvLike, key: string, windowStart: number)
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     return parsed.filter((at): at is number => typeof at === 'number' && at > windowStart);
-  } catch {
+  } catch (err) {
     // KV পড়া ব্যর্থ → লোকাল হিট দিয়েই সিদ্ধান্ত (fail-open to L1, limit তবু প্রযোজ্য)।
+    console.debug('[rate-limit] kv read failed, using local L1:', err);
     return [];
   }
 }
@@ -67,8 +68,9 @@ async function writeKvHits(kv: RateLimitKvLike, key: string, hits: number[]): Pr
       // উইন্ডো + মার্জিন — KV নিজে থেকে পুরনো কী মুছে দেবে।
       expirationTtl: Math.ceil(AGENT_RATE_LIMIT_WINDOW_MS / 1000) + 120,
     });
-  } catch {
+  } catch (err) {
     // KV লেখা ব্যর্থ → লোকাল L1 তবু আছে; পরের কলে আবার চেষ্টা হবে।
+    console.debug('[rate-limit] kv write failed, local L1 retained:', err);
   }
 }
 

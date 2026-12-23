@@ -186,6 +186,7 @@ class SSRFProtection:
         try:
             parsed = urlparse(url)
         except Exception as e:
+            logger.debug("ssrf: url parse failed: %s", e)
             result.is_safe = False
             result.reason = f"URL parsing failed: {e}"
             result.validation_time_ms = (time.monotonic() - start_time) * 1000
@@ -230,6 +231,7 @@ class SSRFProtection:
         try:
             resolved_ip = self._resolve_hostname(hostname_lower)
         except (socket.gaierror, OSError) as e:
+            logger.debug("ssrf: dns resolution failed for %s: %s", hostname, e)
             result.is_safe = False
             result.reason = f"DNS resolution failed for '{hostname}': {e}"
             result.validation_time_ms = (time.monotonic() - start_time) * 1000
@@ -334,6 +336,7 @@ class SSRFProtection:
         try:
             ip_obj = ipaddress.ip_address(ip)
         except ValueError as e:
+            logger.debug("ssrf: invalid ip literal %r: %s", ip, e)
             result.is_safe = False
             result.reason = f"Invalid IP address '{ip}': {e}"
             return result

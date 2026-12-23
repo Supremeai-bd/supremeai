@@ -36,8 +36,9 @@ export function requireAdminScope(
     const verify = opts.verify ?? ((t: string, tok: string) => verifyTenantAdminToken(t, tok));
     try {
       if (verify(tenantId, adminToken)) return { ok: true, actor: "tenant-admin" };
-    } catch {
+    } catch (err) {
       // fail-closed: registry/store trouble never grants access
+      console.debug('[admin-scope] token verify threw (stays fail-closed):', err);
     }
     return { ok: false, error: "Forbidden: invalid tenant admin token" };
   }
