@@ -13,7 +13,7 @@ python infra/tiny-brain-distill/make_seed_traces.py
 
 # 2) Validate → grouped split → SFT samples + manifests (stdlib only).
 python infra/tiny-brain-distill/build_trace_dataset.py
-#    -> traces=103 train=86 val=7 test=10, review_status=pending_owner_review
+#    -> traces=121 train=98 val=12 test=11, review_status=pending_owner_review
 
 # 3) Tests
 python -m pytest infra/tiny-brain-distill/tests/ -q
@@ -51,8 +51,8 @@ python train_lora.py --run --model Qwen/Qwen2.5-0.5B-Instruct --out ./adapter_ou
 | `pipeline_knowledge.json` | pipeline-operator knowledge surfaces (keyless CI/tool-use, same shape — multi-corpus by glob `*_knowledge.json`) |
 | `tests/test_security_corpus.py` | applicability test over ALL corpora: verify_ref exists, plans == live planner, seed↔SFT↔manifest coverage |
 | `tests/test_pipeline_corpus.py` | pipeline corpus applicability + seed regen parity + **keyless-training audit** |
-| `traces_seed.jsonl` | 103 committed seed traces (85 route + 18 dynamic_plan, incl. 14 `security:*` + 15 `ops:*` + 10 `pipeline:*`) |
-| `problem_solving_sft.jsonl` | 103 SFT samples with inline `split` field (hf-tiny-brain-space convention) |
+| `traces_seed.jsonl` | 121 committed seed traces (103 route + 18 dynamic_plan, incl. 22 `security:*` + 25 `ops:*` + 10 `pipeline:*`) |
+| `problem_solving_sft.jsonl` | 121 SFT samples with inline `split` field (hf-tiny-brain-space convention) |
 | `split_manifest.json` | salt, ratios, trace→split map, `leakage_check: pass` |
 | `review_report.json` | validation stats, distributions, 5-row preview, `review_status: pending_owner_review` |
 
@@ -75,20 +75,26 @@ python train_lora.py --run --model Qwen/Qwen2.5-0.5B-Instruct --out ./adapter_ou
 
 ## Knowledge corpora (issue #2373 — knowledge → traces → verify)
 
-দুটো corpus, একটাই shape (glob `*_knowledge.json` — নতুন corpus যোগ করলে
+তিনটি corpus, একটাই shape (glob `*_knowledge.json` — নতুন corpus যোগ করলে
 generator ও test দুটোই স্বয়ংক্রিয়ভাবে ধরে নেয়):
 
-- **`security_knowledge.json`** (14 surfaces, `security:*` / `security:officer`)
+- **`security_knowledge.json`** (22 surfaces, `security:*` / `security:officer`)
   = deep codebase থেকে gathered security/anti-hacking (consent gate, edge
-  owner-403, superadmin fail-closed, injection defenders, secret policy,
-  claim/collision gates, sync anti-loop, train-lane isolation, manifest
-  zones, verified-patch channel…)।
-- **`repo_ops_knowledge.json`** (15 surfaces, `ops:*` / `ops:steward`)
+  owner-403, superadmin fail-closed, injection defenders, secret
+  policy/vault/logging, claim/collision gates, sync anti-loop, train-lane
+  isolation, manifest zones, verified-patch channel, AutoNoguard JIT
+  OTP+middleware, hallucination guard, memory consent, scraper injection
+  parity, relay kill-switch…)।
+- **`repo_ops_knowledge.json`** (25 surfaces, `ops:*` / `ops:steward`)
   = এজেন্ট-ওয়ার্কস্পেস-থেকে gathered repo-ops/tool-use discipline
   (freshness gate, claim-before-branch, no-skip gaming, rerun-then-fix,
   stale-claim/quota, cross-repo duplicates, boundary/MCP guards, mirror
   parity, reorg ownership, dead-code provenance, secret parity, golden gate,
-  byte-exact patch delivery)।
+  byte-exact patch delivery, constitution gates, workflow contract,
+  template gate, dependency guards, cost/finops guards, retry handler,
+  rate-limit quota, work-claim reference, pnpm SSOT)।
+- **`pipeline_knowledge.json`** (10 surfaces, `pipeline:*` / `pipeline:operator`)
+  = keyless CI/pipeline operator knowledge (#2653)।
 
 প্রতিটি entry **multi-use** তিন জায়গায়:
 
