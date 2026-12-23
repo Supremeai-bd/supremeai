@@ -181,3 +181,17 @@
 {"text":"monthly summary report banao dashboard theke","label":"other","split":"train"}
 {"text":"staging deploy complete hoyeche ki janao","label":"other","split":"validation"}
 {"text":"dashboard er login flow dekho","label":"other","split":"validation"}
+{"text": "runtime e purano image e vulnerability patch missing kina check koro", "label": "security_related", "split": "train"}
+{"text": "knowledge inbox e secret leak scan chalao", "label": "security_related", "split": "train"}
+{"text": "tool list e ghost tool o dead credential detection koro", "label": "security_related", "split": "train"}
+{"text": "deploy attestation er provenance mismatch e security risk report koro", "label": "security_related", "split": "train"}
+{"text": "purano build er dependency vulnerability audit koro", "label": "security_related", "split": "validation"}
+{"text": "audit digest e P0 security finding er claim status verify koro", "label": "security_related", "split": "validation"}
+{"text": "amar mobile er gallery ekta album banao", "label": "other", "split": "train"}
+{"text": "weekend er jonno ekta recipe suggest koro", "label": "other", "split": "train"}
+{"text": "presentation er jonno slide outline dao", "label": "other", "split": "train"}
+{"text": "choto bhai er jonno ekta birthday gift idea dao", "label": "other", "split": "train"}
+{"text": "rice market e aaj koto dam janate paro", "label": "other", "split": "train"}
+{"text": "amar profile picture ta crop kore dao", "label": "other", "split": "validation"}
+{"text": "ai brainstorm koro notun feature niye", "label": "other", "split": "validation"}
+{"text": "gym er jonno weekly routine banao", "label": "other", "split": "validation"}
