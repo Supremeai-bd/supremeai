@@ -101,7 +101,10 @@ DEFAULT_IGNORES = (
     "tests/fixtures/**,"
     # বাংলা (#2578): infra/mcp-control-plane = পুনরায় যুক্ত করা বিদ্যমান TS সোর্স (নতুন লেখা কোড নয়);
     # 137টি pre-existing clone (test_*.ts boilerplate, tool handlers) এই PR-এর regression নয়।
-    "infra/mcp-control-plane/**"
+    "infra/mcp-control-plane/**,"
+    # বাংলা (#2707): অপরিবর্তনীয় (immutable) টাইমস্ট্যাম্পড SQL মাইগ্রেশনগুলোতে পরবর্তী ফাইল আগের
+    # CREATE OR REPLACE FUNCTION পুনরায় ঘোষণা করে — এটি ডাটাবেস মাইগ্রেশনের স্বাভাবিক নিয়ম, কোড ক্লোন নয়।
+    "infra/supabase/migrations/**"
 )
 
 try:
