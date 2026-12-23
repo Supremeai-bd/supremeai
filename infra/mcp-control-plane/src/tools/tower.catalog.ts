@@ -183,7 +183,7 @@ export class TowerToolCatalog {
   private async visibleAsync(): Promise<CatalogEntry[]> {
     const staticVisible = this.visible();
     if (staticVisible.length === 0) return staticVisible;
-    const ctx = RequestContextStore.getStore();
+    const ctx = RequestContextStore.get();
     const denied = await resolveDynamicDeniedTools(
       ctx?.role,
       ctx?.clientId,
