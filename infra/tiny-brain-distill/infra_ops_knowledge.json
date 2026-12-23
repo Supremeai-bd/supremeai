@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "role": "tiny-brain-infra-triage",
+  "trace_prefix": "infra:",
+  "strategy_key": "infra:triage",
+  "verification_reference": "infra/tiny-brain-distill/tests/test_security_corpus.py::test_corpus_plans_match_route_planner",
+  "mission": "Infra & incident-triage knowledge — tiny brain যেন Render deploy fail, MCP Tower health, Cloudflare Edge 5xx, Infisical secret sync, Supabase/Postgres error এবং health-probe failures-কে ধাপে ধাপে একদম সত্যি যাচাই করতে পারে (প্রতিটি failure → probe → report, কখনো blind fix)। সব knowledge real test-verified path থেকে।",
+  "ladder_rules": "Issue #4: HOW over WHAT, consent/provenance/verification honesty, no fabricated verification claims, golden gate re-run before seed/train.",
+  "surfaces": [
+    {
+      "id": "render-deploy-fail-attestation",
+      "area": "render-deploy",
+      "knowledge": "Deploy-attestation contract: Render deploy must be gated by attestation — GitHub Actions performs selective deploys, render.yaml keeps autoDeploy: false; on Render deploy failure the release is NOT auto-confirmed. Triaging a failed deploy: check attestation, do NOT trust a red/green deploy alone. Anchor: tests/ci/test_render_deploy_attestation.py",
+      "task": "Render deploy gagal হয়েছে — deploy attestation कैसे verify করবে এবং auto-deploy মানে কি? ধাপে ধাপে plan করো।",
+      "verify_ref": "tests/ci/test_render_deploy_attestation.py"
+    },
+    {
+      "id": "render-build-budget-guard",
+      "area": "render-budget",
+      "knowledge": "Build budget/quota guard: Render builds are budgeted; supabase/postgres/cloudflare workers must not exceed nightly budget. On failure, do NOT auto-redeploy blindly — check the guard fail and the deploy budget before re-running. Anchor: tests/test_render_build_budget_guard.py",
+      "task": "Render build খালি হয়ে গেছে — build-budget guard কি করে, লাইভে auto-redeploy করা ঠিক? ধাপে ধাপে plan করো।",
+      "verify_ref": "tests/test_render_build_budget_guard.py"
+    },
+    {
+      "id": "render-canary-phase4",
+      "area": "render-canary",
+      "knowledge": "Render canary Phase 4: canary probe (captcha-config / guest-sse / mcp-tower) runs with cold-start retry window; on fail it must alert (Telegram env-conditional) WITHOUT silently flipping production green. Triage: canary probe fail → investigate, don't silence. Anchor: tests/ci/test_render_canary_phase4.py",
+      "task": "Render canary probe লাল দেখেছে — কী করতে হবে এবং alert কিভাবে পাঠাবে? ধাপে ধাপে plan করো।",
+      "verify_ref": "tests/ci/test_render_canary_phase4.py"
+    },
+    {
+      "id": "health-probe-action",
+      "area": "health-monitoring",
+      "knowledge": "Health probe composite action: shell/input/curl argv contract pinned. On health probe fail, check the probe's status and log BEFORE treating the service as down. Anchor: tests/ci/test_health_probe_action.py",
+      "task": "Health probe লাল হলো — probe log ও status কীভাবে যাচাই করবে? ধাপে ধাপে plan করো।",
+      "verify_ref": "tests/ci/test_health_probe_action.py"
+    },
+    {
+      "id": "fleet-contract-probe",
+      "area": "fleet-monitoring",
+      "knowledge": "Fleet contract probe: zero-credential public health surfaces, all-unreachable → exit 2 (strict), report-only → exit 0. Triage: fleet probe report → classify healthy / degraded / unreachable honestly, never misreport. Anchor: tests/test_fleet_contract_probe.py",
+      "task": "Fleet contract probe রিপোর্ট করেছে — কী দেখে healthy/degraded/unreachable বুঝাবে? ধাপে ধাপে plan করো।",
+      "verify_ref": "tests/test_fleet_contract_probe.py"
+    },
+    {
+      "id": "service-latency-probe",
+      "area": "latency-monitoring",
+      "knowledge": "Service latency probe: read-only HTTP probe plane, offline contract pinned (urlopen patched, bad --url exits before probing). Triage: latency probe → classify response code + latency honestly, never guess a healthy latency. Anchor: tests/test_service_latency_probe.py",
+      "task": "Service latency probe ধীর লাগছে — কীভাবে সত্যি রিপোর্ট করা যাবে? ধাপে ধাপে plan করো।",
+      "verify_ref": "tests/test_service_latency_probe.py"
+    },
+    {
+      "id": "mcp-tower-runtime-contract",
+      "area": "mcp-tower",
+      "knowledge": "MCP Tower runtime wiring: rootDir, relative bootstrap, REPO_ROOT depth, Chrome path ও security suites — এই contract test করে। Triage: MCP Tower runtime error → contract check (rootDir/depth/path), console না খুজে। Anchor: tests/ci/test_mcp_tower_runtime_contract.py",
+      "task": "MCP Tower error দিচ্ছে — কীভাবে rootDir/path contract যাচাই করবে? ধাপে ধাপে plan করো।",
+      "verify_ref": "tests/ci/test_mcp_tower_runtime_contract.py"
+    },
+    {
+      "id": "mcp-tower-conformance-probe",
+      "area": "mcp-tower",
+      "knowledge": "MCP Tower conformance probe: offline parity (zero-credential) — health surfaces আলাদা, আসল mutation নয়। Triage: tower conformance probe লাল → probe surfaces/status যাচাই করা উচিত, কখনো tool execute করা নয়। Anchor: tests/test_mcp_tower_conformance_probe.py",
+      "task": "MCP Tower conformance probe লাল — কী কারণ সম্ভব আর কী প্রমাণ দরকার? ধাপে ধাপে plan করো।",
+      "verify_ref": "tests/test_mcp_tower_conformance_probe.py"
+    },
+    {
+      "id": "render-mcp-account-binding",
+      "area": "render-account",
+      "knowledge": "Render ↔ MCP account binding: every Render account map must bind mcp to the registry account — DNS/Account mismatch → no-server-side fix silently. Triage: render account binding error → verify registry account mapping before trusting deploy. Anchor: tests/ci/test_render_mcp_account_binding.py",
+      "task": "Render MCP account binding error — কী করা যাবে না (silent fix)? ধাপে ধাপে plan করো।",
+      "verify_ref": "tests/ci/test_render_mcp_account_binding.py"
+    },
+    {
+      "id": "health-monitor-probe-status",
+      "area": "health-monitoring",
+      "knowledge": "Health monitor probe status: real monitor source, isolated DB/logging seams. Triage: health monitor status → verify monitor source and DB/test seams, not the metric alone. Anchor: tests/test_health_monitor_probe_status.py",
+      "task": "Health monitor probe status মিচা রিপোর্ট করলে — কী যাচাই করা আবশ্যক? ধাপে ধাপে plan করো।",
+      "verify_ref": "tests/test_health_monitor_probe_status.py"
+    },
+    {
+      "id": "infisical-secret-parity",
+      "area": "secret-hygiene",
+      "knowledge": "Infisical raw/standard secret-key parity guard: Infisical API key names must match BOTH raw and standard form — never trust only one form; never touch real secret values (fixtures only). Triage: secret parity error → verify key parity offline, never copy value. Anchor: tests/ci/test_check_secret_parity.py",
+      "task": "Infisical secret sync error — কীভাবে raw/standard parity যাচাই করবে? ধাপে ধাপে plan করো।",
+      "verify_ref": "tests/ci/test_check_secret_parity.py"
+    },
+    {
+      "id": "cloudflare-email-vault-only",
+      "area": "cloudflare-edge",
+      "knowledge": "Cloudflare email vault-only: CF account emails come from vault/env — never hardcode personal mailbox addresses; repair and federate must not leak emails to the run log. Triage: CF email leak → verify vault/env path, never print the address. Anchor: tests/ci/test_cloudflare_email_vault_only.py",
+      "task": "Cloudflare email leak ধরিয়ে দিচ্ছে — কীভাবে vault/env যাচাই করা উচিত? ধাপে ধাপে plan করো।",
+      "verify_ref": "tests/ci/test_cloudflare_email_vault_only.py"
+    },
+    {
+      "id": "secret-policy-logging",
+      "area": "secret-hygiene",
+      "knowledge": "Secret policy logging: deprecation warning must never print the env-var name (or value) — name-free logging is contract. Triage: secret-policy warning → check name-free logging, never log names/values. Anchor: tests/ci/test_secret_policy_logging.py",
+      "task": "Secret-policy logging ফাঁস দিচ্ছে — কীভাবে যাচাই করবে? ধাপে ধাপে plan করো।",
+      "verify_ref": "tests/ci/test_secret_policy_logging.py"
+    },
+    {
+      "id": "cf-worker-deploy",
+      "area": "cloudflare-edge",
+      "knowledge": "Cloudflare worker deploy wiring: CI owns selective deploys, deploy guards verify email/vault-only and runtime shapes. Triage: CF worker 5xx → check deploy wiring and vault-only contract, not a hardcoded address. Anchor: tests/ci/test_cf_worker_deploy.py",
+      "task": "Cloudflare worker ৫xx — deploy wiring ও vault-only কী করে যাচাই করবে? ধাপে ধাপে plan করো।",
+      "verify_ref": "tests/ci/test_cf_worker_deploy.py"
+    }
+  ]
+}
