@@ -337,6 +337,9 @@ def commit_and_pr(repo: Path, pathspec: str, branch: str, target_repo: str, titl
         return "would-commit"
     run(repo, "git", "checkout", "-B", branch)
     run(repo, "git", "add", "-A", "-f", "--", pathspec)
+    # বাংলা মন্তব্য: git add-এর পর লাইন-এন্ডিং বা LFS নর্মালাইজেশনে staged diff শূন্য হলে খালি কমিট এড়িয়ে in-sync ফেরত দাও
+    if not run(repo, "git", "diff", "--cached", "--name-only", "--", pathspec).strip():
+        return "in-sync"
     run(repo, "git", "commit", "-q", "-m", title, "-m", body)
     run(repo, "git", "push", "-f", "origin", f"HEAD:refs/heads/{branch}")
     existing = run(repo, "gh", "pr", "list", "--repo", target_repo, "--head", branch, "--state", "open",
