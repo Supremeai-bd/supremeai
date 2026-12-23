@@ -13,7 +13,7 @@ python infra/tiny-brain-distill/make_seed_traces.py
 
 # 2) Validate → grouped split → SFT samples + manifests (stdlib only).
 python infra/tiny-brain-distill/build_trace_dataset.py
-#    -> traces=121 train=98 val=12 test=11, review_status=pending_owner_review
+#    -> traces=302 train=245 val=28 test=29, review_status=pending_owner_review
 
 # 3) Tests
 python -m pytest infra/tiny-brain-distill/tests/ -q
@@ -44,15 +44,20 @@ python train_lora.py --run --model Qwen/Qwen2.5-0.5B-Instruct --out ./adapter_ou
 
 | File | What |
 |---|---|
-| `make_seed_traces.py` | golden eval cases + security corpus + pipeline corpus → `traces_seed.jsonl` (route + dynamic_plan; own corpus, license-safe) |
+| `make_seed_traces.py` | golden eval cases + ALL `*_knowledge.json` corpora + failure intake → `traces_seed.jsonl` (route + dynamic_plan; own corpus, license-safe) |
 | `build_trace_dataset.py` | seed → validate → split → `problem_solving_sft.jsonl` + `split_manifest.json` + `review_report.json` |
 | `security_knowledge.json` | security-officer surfaces (anti-hacking) — declares `trace_prefix`/`strategy_key`/`verification_reference`; generator input, CI test input, agent/human docs |
 | `repo_ops_knowledge.json` | repo-ops steward surfaces (claim/CI/boundary/sync/patch discipline, same shape — multi-corpus by glob `*_knowledge.json`) |
 | `pipeline_knowledge.json` | pipeline-operator knowledge surfaces (keyless CI/tool-use, same shape — multi-corpus by glob `*_knowledge.json`) |
 | `tests/test_security_corpus.py` | applicability test over ALL corpora: verify_ref exists, plans == live planner, seed↔SFT↔manifest coverage |
 | `tests/test_pipeline_corpus.py` | pipeline corpus applicability + seed regen parity + **keyless-training audit** |
-| `traces_seed.jsonl` | 121 committed seed traces (103 route + 18 dynamic_plan, incl. 22 `security:*` + 25 `ops:*` + 10 `pipeline:*`) |
-| `problem_solving_sft.jsonl` | 121 SFT samples with inline `split` field (hf-tiny-brain-space convention) |
+| `banglish_intent_knowledge.json` | ১১৫টি বাস্তব Bangla/Banglish user command → routing/planning accuracy (#2689 ∪ #2690 union) |
+| `infra_ops_knowledge.json` | Render/Supabase/Postgres/Cloudflare/Infisical/MCP-Tower incident triage |
+| `coding_ops_knowledge.json` | bug diagnosis, API debugging, refactor, test-writing, 3-tier verification |
+| `tool_use_knowledge.json` | realtime-vs-general routing, free-source research, skill create & tool use |
+| `ingest_failure_trace.py` + `failure_traces.jsonl` | failure feedback loop: live-use এ ভুল plan-এর সংশোধিত trace intake (fail-closed) |
+| `traces_seed.jsonl` | 302 committed seed traces (284 route + 18 dynamic_plan, incl. 115 `banglish:*` + 28 `infra:*` + 26 `coding:*` + 22 `security:*` + 25 `ops:*` + 12 `tooluse:*` + 10 `pipeline:*`) |
+| `problem_solving_sft.jsonl` | 302 SFT samples with inline `split` field (hf-tiny-brain-space convention) |
 | `split_manifest.json` | salt, ratios, trace→split map, `leakage_check: pass` |
 | `review_report.json` | validation stats, distributions, 5-row preview, `review_status: pending_owner_review` |
 
@@ -75,7 +80,7 @@ python train_lora.py --run --model Qwen/Qwen2.5-0.5B-Instruct --out ./adapter_ou
 
 ## Knowledge corpora (issue #2373 — knowledge → traces → verify)
 
-তিনটি corpus, একটাই shape (glob `*_knowledge.json` — নতুন corpus যোগ করলে
+সাতটি corpus, একটাই shape (glob `*_knowledge.json` — নতুন corpus যোগ করলে
 generator ও test দুটোই স্বয়ংক্রিয়ভাবে ধরে নেয়):
 
 - **`security_knowledge.json`** (22 surfaces, `security:*` / `security:officer`)
@@ -95,6 +100,33 @@ generator ও test দুটোই স্বয়ংক্রিয়ভাব
   rate-limit quota, work-claim reference, pnpm SSOT)।
 - **`pipeline_knowledge.json`** (10 surfaces, `pipeline:*` / `pipeline:operator`)
   = keyless CI/pipeline operator knowledge (#2653)।
+- **`banglish_intent_knowledge.json`** (115 surfaces, `banglish:*` / `banglish:intent`)
+  = বাস্তব ইউজাররা যেভাবে বাংলা/বাংলিশে command দেয় — "সার্ভার ডাউন চেক করো",
+  "লগইন কাজ করছে না ফিক্স করো", "ডেটাবেস ব্যাকআপ নাও" … সবচেয়ে জরুরি
+  routing/intent accuracy slice।
+- **`infra_ops_knowledge.json`** (28 surfaces, `infra:*` / `infra:triage`)
+  = Render deploy fail, Supabase/Postgres error, Cloudflare Edge 5xx,
+  Infisical secret sync, MCP Tower health — ধাপে ধাপে incident triage।
+- **`coding_ops_knowledge.json`** (26 surfaces, `coding:*` / `coding:ops`)
+  = bug diagnosis, API debugging, refactor, test-writing, 3-tier verification।
+- **`tool_use_knowledge.json`** (12 surfaces, `tooluse:*` / `tooluse:steward`)
+  = internet/realtime data collection, free-source research, skill create &
+  tool use, আর general-vs-live routing (সাধারণ প্রশ্নে সরাসরি উত্তর, সাম্প্রতিক
+  তথ্যে realtime search সিদ্ধান্ত — মুখস্থ নয়, রাউটিং শেখানো)।
+
+## Failure feedback loop (live use → corrected traces → retrain)
+
+লাইভ ব্যবহারে যেসব প্রম্পটে Tiny Brain **ভুল plan** দেয়:
+
+1. সংশোধিত F2 trace তৈরি করে `ingest_failure_trace.py` দিয়ে
+   `failure_traces.jsonl`-এ যোগ করো (fail-closed: `failure:*` trace_id,
+   `failure_loop:*` provenance, consent=true, পুরো F2 schema — না হলে reject)।
+2. প্রতি **৫০–১০০টা** জমলে `python ingest_failure_trace.py` "ready" দেখায় →
+   একই Colab notebook দিয়ে retrain + Hugging Face push
+   (`njelitltd/tiny-brain-adapter`)।
+3. `make_seed_traces.py` intake-এর traces গুলোও seed-এ merge করে (খালি = no-op)।
+
+Threshold semantics tests: `tests/test_failure_intake.py`।
 
 প্রতিটি entry **multi-use** তিন জায়গায়:
 

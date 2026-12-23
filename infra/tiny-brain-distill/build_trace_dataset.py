@@ -145,20 +145,34 @@ def validate_trace(trace: dict[str, Any], where: str) -> None:
     )
 
 
+def load_trace_lines(path: Path | str) -> list[tuple[str, Any]]:
+    """Parse a JSONL file into ``(where, value)`` pairs — the shared reader.
+
+    Every distill JSONL consumer (seed, failure intake, …) goes through here
+    so the file:line parse logic exists once; JSON errors fail closed with
+    ``name:line`` context.
+    """
+    source = Path(path)
+    _require(source.is_file(), f"dataset not found: {source}")
+    pairs: list[tuple[str, Any]] = []
+    for line_number, line in enumerate(source.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip():
+            continue
+        where = f"{source.name}:{line_number}"
+        try:
+            pairs.append((where, json.loads(line)))
+        except json.JSONDecodeError as exc:
+            raise DatasetError(f"{where}: invalid JSON: {exc}") from exc
+    return pairs
+
+
 def load_traces(path: Path | str) -> list[dict[str, Any]]:
     """Read + validate the seed JSONL; duplicate trace_ids fail closed."""
     source = Path(path)
     _require(source.is_file(), f"seed dataset not found: {source}")
     traces: list[dict[str, Any]] = []
     seen: set[str] = set()
-    for line_number, line in enumerate(source.read_text(encoding="utf-8").splitlines(), start=1):
-        if not line.strip():
-            continue
-        where = f"{source.name}:{line_number}"
-        try:
-            trace = json.loads(line)
-        except json.JSONDecodeError as exc:
-            raise DatasetError(f"{where}: invalid JSON: {exc}") from exc
+    for where, trace in load_trace_lines(source):
         validate_trace(trace, where)
         _require(trace["trace_id"] not in seen, f"{where}: duplicate trace_id {trace['trace_id']!r}")
         seen.add(trace["trace_id"])
