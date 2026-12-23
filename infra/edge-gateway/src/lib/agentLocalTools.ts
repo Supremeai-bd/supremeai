@@ -4,7 +4,7 @@
  * উভয় রানটাইম হুবহু এই একই ইমপ্লিমেন্টেশন ব্যবহার করে — কোনো কোড ডুপ্লিকেশন নেই।
  */
 
-import { isProtectedWorkspaceFile } from './edgeRuntime';
+import { isProtectedWorkspaceFile, parseMcpSseOrJson, type McpJsonRpcEnvelope } from './edgeRuntime';
 import { wrapUntrustedWebContent } from './agentToolContracts';
 import { makeCapabilityReceipt } from './agentCapabilityReceipts';
 import type { AgentToolAction } from './sharedTypes';
@@ -520,19 +520,85 @@ export async function executeInvokeMcpTool(params: {
 
   try {
     const res = await safeJsonRpcFetch(parsedUrl.toString(), rpcBody);
+    // #2700 N2 (P0): HTTP 200 ≠ tool success — চারটি আলাদা যাচাই:
+    // (1) HTTP status, (2) JSON-RPC envelope validity, (3) JSON-RPC error,
+    // (4) MCP result.isError। শুধু সব পাস হলে step `done` + receipt `completed`।
+    const httpDetail = `HTTP ${res.status} · ${parsedUrl.hostname}`;
+    const wrappedBody = wrapUntrustedWebContent(res.text.slice(0, 4000), parsedUrl.toString());
+    const failStepAndReceipt = (detail: string, receiptDetail: string) => {
+      steps.push({
+        id: stepId,
+        label: `Called MCP tool "${toolName}"`,
+        tool: 'invoke_mcp',
+        status: 'error',
+        detail,
+        durationMs: Math.max(1, Date.now() - startedAt),
+      });
+      recordEdgeReceipt(receipts, 'invoke_mcp_tool', 'failed', receiptDetail);
+    };
+
+    // (1) HTTP status
+    if (!res.ok) {
+      failStepAndReceipt(httpDetail, `${httpDetail} — HTTP status not OK`);
+      return { ok: false, statusCode: res.status, result: wrappedBody };
+    }
+
+    // (2) JSON-RPC envelope validity (SSE বা plain JSON; parse fail = invalid)
+    let envelope: McpJsonRpcEnvelope | null = null;
+    try {
+      envelope = parseMcpSseOrJson(res.text);
+    } catch {
+      envelope = null;
+    }
+    const validEnvelope =
+      envelope !== null &&
+      typeof envelope === 'object' &&
+      !Array.isArray(envelope) &&
+      ('result' in envelope || 'error' in envelope);
+    if (!validEnvelope || envelope === null) {
+      failStepAndReceipt(
+        `${httpDetail} · response body is not a valid JSON-RPC envelope`,
+        `${httpDetail} — HTTP 200 but body is not a valid JSON-RPC envelope`
+      );
+      return { ok: false, statusCode: res.status, result: wrappedBody };
+    }
+
+    // (3) JSON-RPC error
+    if (envelope.error) {
+      const rpcMsg =
+        typeof envelope.error === 'object' && envelope.error
+          ? envelope.error.message || JSON.stringify(envelope.error)
+          : String(envelope.error);
+      failStepAndReceipt(
+        `${httpDetail} · JSON-RPC error: ${rpcMsg.slice(0, 200)}`,
+        `${httpDetail} — JSON-RPC error: ${rpcMsg.slice(0, 200)}`
+      );
+      return { ok: false, statusCode: res.status, jsonRpcError: rpcMsg, result: wrappedBody };
+    }
+
+    // (4) MCP tool-level isError
+    const rpcResult = envelope.result as { isError?: boolean } | undefined;
+    if (rpcResult && rpcResult.isError === true) {
+      failStepAndReceipt(
+        `${httpDetail} · MCP tool reported isError=true`,
+        `${httpDetail} — MCP tool reported isError=true`
+      );
+      return { ok: false, statusCode: res.status, toolError: true, result: wrappedBody };
+    }
+
     steps.push({
       id: stepId,
       label: `Called MCP tool "${toolName}"`,
       tool: 'invoke_mcp',
-      status: res.ok ? 'done' : 'error',
-      detail: `HTTP ${res.status} · ${parsedUrl.hostname}`,
+      status: 'done',
+      detail: `${httpDetail} · jsonrpc ok`,
       durationMs: Math.max(1, Date.now() - startedAt),
     });
-    recordEdgeReceipt(receipts, 'invoke_mcp_tool', res.ok ? 'completed' : 'failed', `HTTP ${res.status}`);
+    recordEdgeReceipt(receipts, 'invoke_mcp_tool', 'completed', `${httpDetail} · jsonrpc ok`);
     return {
-      ok: res.ok,
+      ok: true,
       statusCode: res.status,
-      result: wrapUntrustedWebContent(res.text.slice(0, 4000), parsedUrl.toString()),
+      result: wrappedBody,
     };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'MCP tool call failed';

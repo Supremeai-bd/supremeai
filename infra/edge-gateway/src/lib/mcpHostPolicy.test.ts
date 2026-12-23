@@ -119,7 +119,13 @@ describe('executeInvokeMcpTool — #2162 fail-closed গার্ড', () => {
     isRestrictedHost: isRestrictedEdgeHost,
     isTrustedHost: isTrustedMcpHost,
     extraTrustedHosts: [] as readonly string[],
-    safeJsonRpcFetch: async () => ({ ok: true, status: 200, text: '{"jsonrpc":"2.0"}' }),
+    // #2700 N2: fake body একটি valid JSON-RPC success envelope হতে হবে
+    // (result key ছাড়া body এখন থেকে failed হিসেবে গণনা হয়)।
+    safeJsonRpcFetch: async () => ({
+      ok: true,
+      status: 200,
+      text: '{"jsonrpc":"2.0","id":1,"result":{"content":[]}}',
+    }),
   });
 
   it('আনট্রাস্টেড পাবলিক হোস্ট — read-only ডাইরেক্ট কলও ব্লক হয়', async () => {
