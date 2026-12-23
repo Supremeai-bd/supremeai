@@ -29,7 +29,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-from build_trace_dataset import DatasetError, validate_trace
+from build_trace_dataset import DatasetError, load_trace_lines, validate_trace
 
 DEFAULT_INTAKE = HERE / "failure_traces.jsonl"
 TRACE_PREFIX = "failure:"
@@ -58,14 +58,7 @@ def load_failure_traces(path: Path | str = DEFAULT_INTAKE) -> list[dict[str, Any
         return []
     traces: list[dict[str, Any]] = []
     seen: set[str] = set()
-    for line_number, line in enumerate(source.read_text(encoding="utf-8").splitlines(), start=1):
-        if not line.strip():
-            continue
-        where = f"{source.name}:{line_number}"
-        try:
-            trace = json.loads(line)
-        except json.JSONDecodeError as exc:
-            raise DatasetError(f"{where}: invalid JSON: {exc}") from exc
+    for where, trace in load_trace_lines(source):
         if not isinstance(trace, dict):
             raise DatasetError(f"{where}: each intake line must be a JSON object")
         _validate_failure_trace(trace, where)
