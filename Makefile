@@ -37,7 +37,7 @@ venv: ## Create .venv with the lock deps + dev tools (use: make gates PY=.venv/b
 		echo "Pick a newer interpreter, e.g. make venv PY=python3.12"; exit 1; }
 	$(PY) -m venv .venv
 	.venv/bin/python -m pip install -q --upgrade pip
-	.venv/bin/python -m pip install -q -r core/requirements.lock -r gateway/requirements.lock
+	.venv/bin/python -m pip install -q -r apps/core/requirements.lock -r apps/gateway/requirements.lock
 	.venv/bin/python -m pip install -q pyyaml ruff pytest pytest-asyncio pytest-mock
 	@echo "ready: make gates PY=.venv/bin/python"
 
@@ -56,14 +56,14 @@ gates: ## Fast fail-closed gates (same set the local guard roster runs first)
 test: ## Run the PR battery (@config/ci/pr-battery.args)
 	$(PY) -m pytest @"config/ci/pr-battery.args"
 
-test-all: ## Run the full configured suite (tests/ core/tests/ gateway/tests/)
+test-all: ## Run the full configured suite (tests/ apps/core/tests/ apps/gateway/tests/ apps/browser/tests/)
 	$(PY) -m pytest
 
 lint: ## ruff check (fatal subset, matches CI) (pass ARGS=<paths> to narrow)
-	$(PY) -m ruff check --select E9,F63,F7,F82 $(if $(ARGS),$(ARGS),core/ gateway/ browser/)
+	$(PY) -m ruff check --select E9,F63,F7,F82 $(if $(ARGS),$(ARGS),apps/core/ apps/gateway/ apps/browser/ ops/)
 
 lint-all: ## ruff check (all rules, advisory)
-	$(PY) -m ruff check $(if $(ARGS),$(ARGS),core/ gateway/ browser/)
+	$(PY) -m ruff check $(if $(ARGS),$(ARGS),apps/core/ apps/gateway/ apps/browser/ ops/)
 
 guards: ## Full guard roster (slower; the same list CI runs in Tier 1/2)
 	$(PY) ops/ci/run_all_guards.py
