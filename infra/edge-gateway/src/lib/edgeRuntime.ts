@@ -861,12 +861,13 @@ export async function mintOrExtractAuthHeaders(
   return out;
 }
 
-interface McpJsonRpcEnvelope {
+export interface McpJsonRpcEnvelope {
   error?: { message?: string } | string;
   result?: Record<string, unknown>;
 }
 
-function parseMcpSseOrJson(raw: string): McpJsonRpcEnvelope | null {
+/** #2700 N2: invoke path-ও এই parser ব্যবহার করে — HTTP 200 ≠ tool success। */
+export function parseMcpSseOrJson(raw: string): McpJsonRpcEnvelope | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
   if (trimmed.startsWith("{") || trimmed.startsWith("[")) return JSON.parse(trimmed);

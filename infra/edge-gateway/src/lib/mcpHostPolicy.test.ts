@@ -5,7 +5,7 @@
  * বাহ্যিক MCP কলে যায় না।
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { isRestrictedEdgeHost } from './edgeRuntime';
 import {
   evaluateMcpTargetTrust,
@@ -119,7 +119,13 @@ describe('executeInvokeMcpTool — #2162 fail-closed গার্ড', () => {
     isRestrictedHost: isRestrictedEdgeHost,
     isTrustedHost: isTrustedMcpHost,
     extraTrustedHosts: [] as readonly string[],
-    safeJsonRpcFetch: async () => ({ ok: true, status: 200, text: '{"jsonrpc":"2.0"}' }),
+    // #2700 N2: fake body একটি valid JSON-RPC success envelope হতে হবে
+    // (result key ছাড়া body এখন থেকে failed হিসেবে গণনা হয়)।
+    safeJsonRpcFetch: async () => ({
+      ok: true,
+      status: 200,
+      text: '{"jsonrpc":"2.0","id":1,"result":{"content":[]}}',
+    }),
   });
 
   it('আনট্রাস্টেড পাবলিক হোস্ট — read-only ডাইরেক্ট কলও ব্লক হয়', async () => {
@@ -196,5 +202,84 @@ describe('executeInvokeMcpTool — #2162 fail-closed গার্ড', () => {
       args: { serverUrl: 'https://tools.corp.example.com/mcp', toolName: 'ping', argumentsJson: '{}', readOnly: true },
     });
     expect(res.ok).toBe(true);
+  });
+});
+
+describe('#2700 N3 — contract port policy (allowedPorts)', () => {
+  const restricted = (hostname: string) => isRestrictedEdgeHost(hostname);
+
+  it('trusted host on non-standard port → rejected with port reason', () => {
+    const r = evaluateMcpTargetTrust('https://alice.mcp.supremeai.ai:8443/mcp', {
+      isRestrictedHost: restricted,
+    });
+    expect(r.trusted).toBe(false);
+    expect(r.reason).toContain('8443');
+    expect(r.reason).toContain('Allowed ports');
+  });
+
+  it('default port + contract ports (80/443) accepted — Python parity', () => {
+    expect(
+      evaluateMcpTargetTrust('https://alice.mcp.supremeai.ai/mcp', { isRestrictedHost: restricted }).trusted
+    ).toBe(true);
+    expect(
+      evaluateMcpTargetTrust('https://alice.mcp.supremeai.ai:443/mcp', { isRestrictedHost: restricted }).trusted
+    ).toBe(true);
+    expect(
+      evaluateMcpTargetTrust('https://alice.mcp.supremeai.ai:80/mcp', { isRestrictedHost: restricted }).trusted
+    ).toBe(true);
+  });
+
+  it('invoke_mcp blocks non-standard port BEFORE any fetch', async () => {
+    const fetchSpy = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      text: '{"jsonrpc":"2.0","id":1,"result":{}}',
+    }));
+    const steps: AgentExecutionStep[] = [];
+    const res = await executeInvokeMcpTool({
+      actions: [] as AgentToolAction[],
+      args: {
+        serverUrl: 'https://alice.mcp.supremeai.ai:8443/mcp',
+        toolName: 'read_file',
+        argumentsJson: '{}',
+        readOnly: true,
+      },
+      stepId: 'step_n3',
+      startedAt: Date.now(),
+      steps,
+      isRestrictedHost: restricted,
+      isTrustedHost: isTrustedMcpHost,
+      safeJsonRpcFetch: fetchSpy,
+    });
+    expect(res.error).toContain('8443');
+    expect(steps[0].status).toBe('error');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('invoke_mcp on default port still reaches fetch (regression)', async () => {
+    const fetchSpy = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      text: '{"jsonrpc":"2.0","id":1,"result":{"content":[]}}',
+    }));
+    const steps: AgentExecutionStep[] = [];
+    const res = await executeInvokeMcpTool({
+      actions: [] as AgentToolAction[],
+      args: {
+        serverUrl: 'https://alice.mcp.supremeai.ai/mcp',
+        toolName: 'read_file',
+        argumentsJson: '{}',
+        readOnly: true,
+      },
+      stepId: 'step_n3_ok',
+      startedAt: Date.now(),
+      steps,
+      isRestrictedHost: restricted,
+      isTrustedHost: isTrustedMcpHost,
+      safeJsonRpcFetch: fetchSpy,
+    });
+    expect(res.ok).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(steps[0].status).toBe('done');
   });
 });
