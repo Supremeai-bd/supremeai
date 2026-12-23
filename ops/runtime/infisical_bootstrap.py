@@ -25,7 +25,12 @@ def _send_http_request(
     auth_bearer: str | None = None,
 ) -> dict:
     encoded = json.dumps(json_body).encode("utf-8") if json_body is not None else None
-    hdrs = {"Content-Type": "application/json"}
+    # বাংলা মন্তব্য: User-Agent না দিলে Python-urllib/3.x Cloudflare WAF-এ 403 Forbidden খায় (GitHub Actions runner-এ)
+    hdrs = {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "User-Agent": "supremeai-bootstrap/1.0",
+    }
     if auth_bearer:
         hdrs["Authorization"] = f"Bearer {auth_bearer}"
     if not target_url.startswith(("https://", "http://")):
