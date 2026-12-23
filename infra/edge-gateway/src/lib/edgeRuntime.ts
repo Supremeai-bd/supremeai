@@ -792,6 +792,9 @@ export async function safeEdgeFetch(
     if ([301, 302, 303, 307, 308].includes(res.status)) {
       const location = res.headers.get("location");
       if (!location) return res;
+      // #2700 N1: maxRedirects=0 হলে কোনো hop অনুসরণ করা হয় না — MCP tools/call-এর
+      // body (tool arguments) কখনো untrusted destination-এ পৌঁছাবে না।
+      if (maxRedirects <= 0) throw new Error("Redirects are not permitted for this request.");
       if (hop === maxRedirects) throw new Error("Too many redirects.");
       const previousOrigin = currentUrl.origin;
       currentUrl = new URL(location, currentUrl);
