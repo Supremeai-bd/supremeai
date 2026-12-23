@@ -91,7 +91,11 @@ DEFAULT_EXCLUDE_DIRS = {
 }
 
 DEFAULT_SCAN_DIRS = [
-    "core", "gateway", "browser", "studio", "infrastructure", "scripts",
+    # বাংলা (#2708 finding 3): reorg-পরবর্তী প্রকৃত পথ। আগের তালিকা
+    # `core gateway browser studio infrastructure scripts` রুটে আর নেই —
+    # os.walk শূন্য ফাইল পেত ফলে nightly silent-error gate চোখ বন্ধ করে
+    # চলছিল (সবকিছু "resolved" দেখাত)। apps/ + infra/ + ops/ এখন দৃশ্যমান।
+    "apps/core", "apps/gateway", "apps/browser", "infra", "ops",
     # বাংলা: আগে এই চারটি ডির স্ক্যানে ছিল না (blind spot) — backend/supabase
     # এই ট্রি-তে না থাকলে isdir চেক সেগুলো নিঃশব্দে বাদ দেয়, তাই যোগ নিরাপদ।
     "backend", "skills", "evals", "supabase",

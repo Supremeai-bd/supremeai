@@ -94,8 +94,9 @@ export async function resolveDynamicDeniedTools(
         denied.add(toolName);
       }
     }
-  } catch {
+  } catch (err) {
     // Fail-open on transient control-plane read failure (matches dynamicPolicyDenial)
+    console.debug('[tool-access] policy read failed (fail-open):', err);
   }
   return denied;
 }

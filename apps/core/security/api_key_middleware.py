@@ -165,7 +165,8 @@ class APIKeyAuthMiddleware(BaseHTTPMiddleware):
         key_hash = hash_api_key(api_key_header)
         try:
             row = await self._get_cached_api_key(key_hash)
-        except APIKeyStoreUnavailable:
+        except APIKeyStoreUnavailable as exc:
+            logger.warning("API key store unavailable, failing closed with 503: %s", exc)
             return JSONResponse(status_code=503, content={"detail": "API key authentication unavailable"})
         if row is None:
             logger.warning(f"Invalid API key attempt: {mask_api_key(api_key_header)}")

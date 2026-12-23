@@ -16,12 +16,15 @@ hostname-এ) → redirect হাতে, প্রতিটি hop পুনর�
 from __future__ import annotations
 
 import http.client
+import logging
 import socket
 import ssl
 from dataclasses import dataclass, field
 from urllib.parse import urljoin, urlsplit
 
 from core.url_policy import host_literal_is_blocked, ip_is_blocked, parse_url
+
+logger = logging.getLogger(__name__)
 
 # বাংলা: কেবল প্রচলিত web port — internal সার্ভিসের অদ্ভুত port (6379, 5432 ...) স্ক্যান রোধ।
 ALLOWED_PORTS: frozenset[int] = frozenset({80, 443, 8080, 8443})
@@ -84,7 +87,8 @@ def resolve_public_ip(host: str, port: int) -> str:
 def host_is_public(host: str, port: int = 443) -> bool:
     try:
         resolve_public_ip(host, port)
-    except BlockedDestinationError:
+    except BlockedDestinationError as exc:
+        logger.debug("safe_http: host %s blocked by policy: %s", host, exc)
         return False
     return True
 
@@ -106,7 +110,8 @@ def url_is_public(url: str) -> bool:
     """True when ``url`` passes scheme/credential/port policy and resolves only to public IPs."""
     try:
         _target(url)
-    except BlockedDestinationError:
+    except BlockedDestinationError as exc:
+        logger.debug("safe_http: url blocked by policy: %s", exc)
         return False
     return True
 

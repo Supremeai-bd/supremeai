@@ -201,6 +201,7 @@ def _hydrate(environ=None, fetch=None) -> dict[str, Any]:
             client_secret=env.get("INFISICAL_CLIENT_SECRET"),
         )
     except Exception as exc:  # boot must not die on a vault hiccup
+        logger.warning("infisical: secret load failed (boot continues): %s", exc)
         summary.update(status="failed", reason=type(exc).__name__)
         return summary
     if not secrets:

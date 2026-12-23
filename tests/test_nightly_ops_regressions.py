@@ -38,7 +38,7 @@ def test_self_audit_reports_invalid_source_encoding(tmp_path):
 
 
 def test_memory_integrity_checks_actual_core_service(monkeypatch, tmp_path):
-    assert ai_memory_integrity_audit.BACKEND_ROOT == ROOT / "core"
+    assert ai_memory_integrity_audit.BACKEND_ROOT == ROOT / "apps" / "core"
     assert ai_memory_integrity_audit.audit_memory_service_implementation() == []
     monkeypatch.setattr(ai_memory_integrity_audit, "BACKEND_ROOT", tmp_path)
     assert "Missing memory service" in ai_memory_integrity_audit.audit_memory_service_implementation()[0]
@@ -70,7 +70,7 @@ def test_nightly_load_and_security_checks_do_not_claim_unrun_scans():
     # পাথ) বাদ। এখন **উৎপন্ন** দুই স্পেক — gateway আর core — দুটোই স্ক্যান হয়,
     # কারণ রুট দুই পোর্টে ভাগ করা আর এক স্পেকে মিলালে "কোনটা কোথায়" হারায়।
     api_scans = [s['with'] for s in dast if 'zaproxy/action-api-scan@' in s.get('uses', '')]
-    assert [scan['target'] for scan in api_scans] == ['gateway/openapi.json', 'core/openapi.json'], api_scans
+    assert [scan['target'] for scan in api_scans] == ['apps/gateway/openapi.json', 'apps/core/openapi.json'], api_scans
     for scan in api_scans:
         assert scan['cmd_options'] == '-O ${{ env.ZAP_TARGET }}'
         assert scan['fail_action'] is True
@@ -80,9 +80,9 @@ def test_nightly_points_to_current_suites_and_registry():
     workflow = nightly_workflow()
     jobs = workflow['jobs']
     chaos = next(s for s in jobs['chaos-suite']['steps'] if s.get('name') == 'Run chaos-marked tests')
-    assert chaos['working-directory'] == './core'
+    assert chaos['working-directory'] == './apps/core'
     assert 'pytest tests/chaos' in chaos['run']
-    assert (ROOT / 'core/tests/chaos').is_dir()
+    assert (ROOT / 'apps/core/tests/chaos').is_dir()
     assert 'guard_inventory.py --check' in jobs['run-guards-registry-check']['steps'][-1]['run']
     assert 'exit 1' in next(s['run'] for s in jobs['browser-e2e']['steps'] if s.get('name') == 'Require real-browser test suite')
 
@@ -94,11 +94,11 @@ def test_browser_e2e_targets_existing_suite():
     steps = workflow['jobs']['browser-e2e']['steps']
     require = next(s['run'] for s in steps if s.get('name') == 'Require real-browser test suite')
     run = next(s for s in steps if s.get('name') == 'Run real-browser e2e suite')
-    assert 'browser/tests' in require
-    assert run['working-directory'] == './browser'
+    assert 'browser/tests' in require or 'apps/browser/tests' in require
+    assert run['working-directory'] == './apps/browser'
     assert 'pytest tests -m e2e' in run['run']
-    assert '/core' in run['env']['PYTHONPATH']
-    suite = ROOT / 'browser' / 'tests'
+    assert '/apps/core' in run['env']['PYTHONPATH']
+    suite = ROOT / 'apps' / 'browser' / 'tests'
     assert suite.is_dir()
     assert any('pytest.mark.e2e' in f.read_text(encoding='utf-8') for f in suite.glob('test_*.py'))
 
