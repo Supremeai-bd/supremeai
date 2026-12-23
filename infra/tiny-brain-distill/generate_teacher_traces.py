@@ -105,9 +105,9 @@ def parse_teacher_plan(raw_text: str) -> dict[str, Any] | None:
     }
 
 
-def make_trace_record(goal: str, plan: dict[str, Any], *, model: str) -> dict[str, Any]:
-    digest = hashlib.sha256(goal.strip().encode("utf-8")).hexdigest()[:12]
-    return {
+def make_trace_record(goal: str, plan: dict[str, Any], *, model: str, context: str = "") -> dict[str, Any]:
+    digest = hashlib.sha256(f"{goal.strip()}\n{context.strip()}".encode("utf-8")).hexdigest()[:12]
+    rec: dict[str, Any] = {
         "trace_id": f"teacher:{digest}",
         "goal": goal.strip(),
         "strategy_key": plan["strategy_key"],
@@ -116,6 +116,9 @@ def make_trace_record(goal: str, plan: dict[str, Any], *, model: str) -> dict[st
         "outcome": "success",
         "provenance": f"gateway_teacher:{model}",
     }
+    if context.strip():
+        rec["context"] = context.strip()
+    return rec
 
 
 def call_gateway_teacher(
@@ -124,16 +127,18 @@ def call_gateway_teacher(
     base_url: str,
     api_key: str,
     model: str = "auto",
+    context: str = "",
     timeout: int = 30,
 ) -> dict[str, Any] | None:
     url = f"{base_url.rstrip('/')}/v1/chat/completions"
+    user_content = f"{goal.strip()}\n\nContext:\n{context.strip()}" if context.strip() else goal.strip()
     payload = {
         "model": model,
         "temperature": 0.1,
         "max_tokens": 256,
         "messages": [
             {"role": "system", "content": TEACHER_SYSTEM_PROMPT},
-            {"role": "user", "content": goal},
+            {"role": "user", "content": user_content},
         ],
     }
     req = urllib.request.Request(
@@ -158,6 +163,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--model", default="auto", help="Gateway model alias (default: auto)")
     ap.add_argument("--goal", action="append", default=[], help="Custom goal(s); defaults to built-in seed goals")
+    ap.add_argument("--context", default="", help="Optional context string (matches HF Space /route {prompt, context})")
     ap.add_argument("--dry-run", action="store_true", help="Print resolved config without calling Gateway")
     args = ap.parse_args(argv)
 
@@ -186,14 +192,14 @@ def main(argv: list[str] | None = None) -> int:
     with args.out.open("a", encoding="utf-8") as fh:
         for goal in goals:
             try:
-                plan = call_gateway_teacher(goal, base_url=base_url, api_key=api_key, model=args.model)
+                plan = call_gateway_teacher(goal, base_url=base_url, api_key=api_key, model=args.model, context=args.context)
             except Exception as exc:
                 print(f"WARN: teacher call failed for goal ({exc}); skipping.")
                 continue
             if not plan:
                 print("WARN: teacher returned invalid JSON plan; skipping.")
                 continue
-            rec = make_trace_record(goal, plan, model=args.model)
+            rec = make_trace_record(goal, plan, model=args.model, context=args.context)
             if rec["trace_id"] in existing_ids:
                 continue
             fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
