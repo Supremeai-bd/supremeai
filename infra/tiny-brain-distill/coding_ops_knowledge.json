@@ -1,25 +1,207 @@
 {
   "schema_version": 1,
-  "role": "tiny-brain-coding-workflow",
+  "role": "tiny-brain-coding-ops",
   "trace_prefix": "coding:",
-  "strategy_key": "coding:workflow",
+  "strategy_key": "coding:ops",
   "verification_reference": "infra/tiny-brain-distill/tests/test_security_corpus.py::test_corpus_plans_match_route_planner",
-  "mission": "Coding & debugging workflow knowledge — bug diagnosis, API debugging, refactor, test-writing, 3-tier verification ইত্যাদি কোডিং টাস্কের জন্য সঠিক multi-step strategy। প্রতিটি entry কোড-প্রমাণিত নিয়ম + প্রকৃত verify_ref। Multi-use: generator → coding:* traces, CI test, agent/human playbook।",
-  "ladder_rules": "Issue #4: HOW over WHAT, consent/provenance/verification honesty, controller-only, no fabricated verification claims.",
+  "mission": "Coding & debugging workflows — tiny brain যেন সঠিক bug diagnosis, API debugging, bounded refactor, test-writing, আর 3-tier verification — সব ক্ষেত্রেই বাস্তব কিছু যাচাই করতে পারে (diagnose → plan → execute → verify, কখনো blind fix)। প্রতিটি knowledge real test-anchored।",
+  "ladder_rules": "Issue #4: HOW over WHAT, consent/provenance/verification honesty, no fabricated verification claims, golden gate re-run before seed/train.",
   "surfaces": [
-    { "id": "bug-diagnosis-method", "area": "debugging", "anti_hacking": false, "knowledge": "Bug diagnosis: প্রথমে reproduce + scope নির্ধারণ, তারপর hypothesis → smallest fix; লক্ষ্য ছাড়া patch নয়।", "task": "একটা bug report এসেছে কিন্তু কারণ অজানা — reproduce থেকে fix verification পর্যন্ত তোমার step-by-step debugging workflow plan করো।", "verify_ref": "apps/core/tests/brain/test_brain_golden_eval.py" },
-    { "id": "reproduce-first", "area": "debugging", "anti_hacking": true, "knowledge": "Fix আগে reproduce ছাড়া নয় — reproducer = ভবিষ্যদ্বাণীর প্রথম proof; না-মিললে আবার ধরতে হয়।", "task": "ডেভেলপার বলছে 'আমার মেশিনে হচ্ছে' — reproduce না করে fix লেখা যাবে কিনা সিদ্ধান্ত নাও এবং সঠিক workflow plan করো।", "verify_ref": "apps/core/tests/brain/test_brain_golden_eval.py" },
-    { "id": "api-5xx-debug", "area": "debugging", "anti_hacking": false, "knowledge": "API 5xx: status → route order → handler → upstream ক্রমে সরু করো; সব জায়গায় একসাথে হাত দেওয়া নয়।", "task": "একটা API endpoint 500 দিচ্ছে — route registration, handler, upstream dependency ক্রমে কোথায় খুঁজবে plan করো।", "verify_ref": "apps/core/tests/api/test_route_dependency_order.py" },
-    { "id": "log-driven-debug", "area": "debugging", "anti_hacking": false, "knowledge": "Log reading: সময়-ক্রম + correlation id ধরে যাও, অনুমান নয়; probe shape যাচাই করে তারপর conclusion।", "task": "লগ থেকে কারণ বের করতে হবে — কোন log, কোন ক্রমে, কোন id ধরে পড়বে plan করো।", "verify_ref": "apps/core/tests/core/health/test_probe_shape_contract_1087.py" },
-    { "id": "safe-refactor", "area": "refactor", "anti_hacking": true, "knowledge": "Refactor: behaviour lock আগে (tests) → ছোট ধাপ → প্রতিটি ধাপে green; big-bang rewrite নয়।", "task": "একটা বড় module refactor করতে হবে যেটা অনেক জায়গায় ব্যবহৃত — safe step-by-step refactor plan করো যাতে কোনো behaviour না ভাঙে।", "verify_ref": "apps/core/tests/core/test_enum_guard.py" },
-    { "id": "dead-code-removal", "area": "refactor", "anti_hacking": true, "knowledge": "Dead code removal: inventory + provenance ছাড়া delete নয় — প্রতিটি removal-এর প্রমাণ থাকে।", "task": "অনেক অব্যবহার কোড জমা হয়েছে — কোনটা সত্যিই dead প্রমাণ করে কীভাবে সরাবে plan করো।", "verify_ref": "tests/ci/test_dead_code_inventory_provenance.py" },
-    { "id": "test-writing-discipline", "area": "testing", "anti_hacking": true, "knowledge": "Test writing: fail-closed red → minimal green → no skip/xfail gaming; guard detector bypass নয়।", "task": "নতুন feature-এর জন্য test লিখতে হবে — red/green ক্রম, কোন কোন edge, আর skip না করে fail কীভাবে ঠিক করবে plan করো।", "verify_ref": ".github/scripts/constitution/tests/test_test_guard_gate.py" },
-    { "id": "three-tier-verification", "area": "verification", "anti_hacking": true, "knowledge": "3-tier verification: unit → integration → e2e/preflight স্তরে যাচাই; একটা স্তর সব প্রমাণ দেয় না — কোনো tier fail = সবুজ নয়।", "task": "তোমার পরিবর্তন verify করতে হবে — unit, integration ও end-to-end তিন স্তরে কী কী যাচাই করবে এবং কোনটা fail হলে merge হবে না, plan করো।", "verify_ref": "apps/core/tests/core/test_coverage_gaps.py" },
-    { "id": "output-validation", "area": "verification", "anti_hacking": true, "knowledge": "Output validation: যেকোনো প্রোগ্রামের output বিশ্বাসযোগ্য নয় — validator দিয়ে নিয়ন্ত্রিত হয়, সরাসরি ব্যবহার নয়।", "task": "একটা component অন্য component-এর output নেয় — সেটা কীভাবে validate করে তবে ব্যবহার করবে plan করো।", "verify_ref": "apps/core/tests/core/test_output_validator_coverage.py" },
-    { "id": "api-contract-change", "area": "api", "anti_hacking": true, "knowledge": "API contract বদলানো = সব caller-এর জন্য breakage risk → contract test + backward-compat ধাপ আগে।", "task": "একটা API-এর request shape বদলাতে হবে — caller break না করে কীভাবে এনে plan করো (contract, versioning, migration)।", "verify_ref": "apps/core/tests/api/test_chat_upload_header_validation.py" },
-    { "id": "dependency-change-workflow", "area": "supply-chain", "anti_hacking": true, "knowledge": "নতুন dependency = supply-chain risk → allowlist/parity/pin checks ছাড়া যোগ হয় না।", "task": "কাজের জন্য একটা নতুন লাইব্রেরি লাগবে — যোগ করার workflow (যাচাই, pinning, parity) plan করো।", "verify_ref": "apps/core/tests/core/test_dependency_guards.py" },
-    { "id": "regression-bisect", "area": "debugging", "anti_hacking": false, "knowledge": "কখন ভাঙল বুঝতে change-ক্রম দিয়ে bisect/retry-map — সব commit একসাথে পড়া নয়।", "task": "গত কয়েকদিনে মাঝে মাঝে test fail হচ্ছে অথচ কোন commit দোষী সেটা অজানা — কীভাবে খুঁজে বের করবে plan করো।", "verify_ref": "tests/ci/test_priority_retry_map.py" },
-    { "id": "perf-query-investigation", "area": "performance", "anti_hacking": false, "knowledge": "Performance: measurement আগে (cache/query metrics) → তারপর পরিবর্তন; অনুমান-ভিত্তিক optimization নয়।", "task": "পেজটা ধীর হয়ে গেছে — cache hit, query time, N+1 কোথায় যাচাই করে optimization plan করো।", "verify_ref": "apps/core/tests/core/test_query_cache_coverage.py" },
-    { "id": "docs-with-change", "area": "documentation", "anti_hacking": false, "knowledge": "Code change-এর সাথে docs/template আপডেট বাধ্যতামূলক — পরে ফেলে দেওয়া যায় না।", "task": "একটা user-facing feature যোগ হচ্ছে — কোন কোন doc/README/template একই PR-এ আপডেট করতে হবে plan করো।", "verify_ref": ".github/scripts/constitution/tests/test_template_gate.py" }
+    {
+      "id": "bug-diagnosis-workflow",
+      "area": "bug-diagnosis",
+      "knowledge": "Fail-closed triage discipline: before ANY fix, register the failure (what failed, which contract, which layer) — the pipeline failure register exists so no bug is silently lost. Triage: diagnose → pin the contract → plan the fix; never jump straight to a code tweak on a vague alarm. Anchor: tests/test_pipeline_failure_register.py",
+      "task": "সার্ভারের নতুন bug দেখেছি — কীভাবে diagnose করব, কোন contract আগে যাচাই করব? ধাপে ধাপে plan করো।",
+      "verify_ref": "tests/test_pipeline_failure_register.py"
+    },
+    {
+      "id": "silent-failure-triage",
+      "area": "silent-failure",
+      "knowledge": "Silent-failure guard: failures that return green/null are triaged (self-test/fixture) before any fix. Triage: detect silent failure first, never accept a clean-at-first-glance report. Anchor: tests/test_silent_failure_guard.py",
+      "task": "একটা feature কোনো error ছাড়াই কাজ না করেছে — কীভাবে silent failure triage করবে? ধাপে ধাপে plan করো।",
+      "verify_ref": "tests/test_silent_failure_guard.py"
+    },
+    {
+      "id": "honesty-no-narrate-success",
+      "area": "honesty-discipline",
+      "knowledge": "Honesty discipline: an action that produces no observable change must NOT be narrated as success (e.g. browser_click reporting [CLICKED_NO_EFFECT]). Triage: verify observable effect, not completion; never claim done without evidence. Anchor: tests/test_honesty_fixes_2026_11_29.py",
+      "task": "একটা action দাবি করছে কাজ হয়েছে কিন্তু কোনো বদল ধরা পড়ছে না — কীভাবে যাচাই করবে? ধাপে ধাপে plan করো।",
+      "verify_ref": "tests/test_honesty_fixes_2026_11_29.py"
+    },
+    {
+      "id": "semantic-verification-gate",
+      "area": "verification",
+      "knowledge": "Semantic PR verifier: every fail classifies risk (tool-use, integration, production safety) — never merge on green alone. Triage: review risk classification, do not trust a single low score. Anchor: tests/test_ai_semantic_pr_verifier.py",
+      "task": "একটা PR fail করেছে — semantic verification কেন আগে দরকার এবং কীভাবে risk classify করবে? ধাপে ধাপে plan করো।",
+      "verify_ref": "tests/test_ai_semantic_pr_verifier.py"
+    },
+    {
+      "id": "bounded-autofix-guard",
+      "area": "autofix",
+      "knowledge": "CI autofix boundary: protected paths (.github/workflows, render.yaml, config) are never auto-fixed; unknown actions fail closed. Triage: triage the action before auto-fixing; never auto-fix a protected path. Anchor: tests/ci/test_ci_basic_autofix.py",
+      "task": "একটা CI test fail হলো — autofix নেওয়া যাবে নাকি না? Protected-path নিয়ম জানতে plan করো।",
+      "verify_ref": "tests/ci/test_ci_basic_autofix.py"
+    },
+    {
+      "id": "dataset-validation-honesty",
+      "area": "dataset-validation",
+      "knowledge": "Dataset validation: every trace that enters the SFT set must pass the same F2 schema/floors as training — never trust an unvalidated sample. Triage: validate the record before training; never silently accept a malformed sample. Anchor: infra/tiny-brain-distill/tests/test_trace_dataset.py",
+      "task": "একটা dataset sample ঢুকছে — কীভাবে validate করবে আগে ব্যবহার করতে? ধাপে ধাপে plan করো।",
+      "verify_ref": "infra/tiny-brain-distill/tests/test_trace_dataset.py"
+    },
+    {
+      "id": "execution-tier-ladder",
+      "area": "tier-verification",
+      "knowledge": "Execution tier ladder: CI resolves tier by cost/availability (free local → Render CI → fallbacks) — a wrong pick burns Render minutes or blocks a PR. Triage: verify tier resolution with stubs before running — never hardcode 'use Render'. Anchor: tests/ci/test_resolve_execution_tier.py",
+      "task": "একটা deploy tier আটকে আছে — কীভাবে tier-ladder verify করবে? ধাপে ধাপে plan করো।",
+      "verify_ref": "tests/ci/test_resolve_execution_tier.py"
+    },
+    {
+      "id": "collision-safe-claim",
+      "area": "collision-safety",
+      "knowledge": "Collision-safe claim discipline: atomic claim + post-verify (re-read after label-add) — never trust a stale claim; re-check before acting. Triage: prove the claim is fresh, then act. Anchor: apps/core/tests/scripts/test_atomic_claim_postverify.py",
+      "task": "একটা claim label থেকে লাগে — কীভাবে post-verify করে fresh প্রমাণ করবে? ধাপে ধাপে plan করো।",
+      "verify_ref": "apps/core/tests/scripts/test_atomic_claim_postverify.py"
+    },
+    {
+      "id": "api-debugging-surface",
+      "area": "api-debugging",
+      "knowledge": "API debugging surface: the latency/probe layer reports honestly (offline contract pinned, urlopen patched); never infer health from a single positive probe. Triage: probe, check response contract, report honestly. Anchor: tests/test_service_latency_probe.py",
+      "task": "একটা API slow লাগছে — কীভাবে probe করে যাচাই করবে, blind call করবে না? ধাপে ধাপে plan করো।",
+      "verify_ref": "tests/test_service_latency_probe.py"
+    },
+    {
+      "id": "test-writing-workflow",
+      "area": "test-writing",
+      "knowledge": "Test writing discipline: write a failing test first, then the minimal fix, then re-verify; never write a passing test for uncommitted behavior. Triage: failing test → minimal fix → green re-check. Anchor: infra/tiny-brain-distill/tests/test_trace_dataset.py",
+      "task": "একটা bug fixed — কীভাবে test লিখে দিয়ে টেস্ট করা উচিত? ধাপে खत्म plan করো।",
+      "verify_ref": "infra/tiny-brain-distill/tests/test_trace_dataset.py"
+    },
+    {
+      "id": "failure-register-root-cause",
+      "area": "root-cause",
+      "knowledge": "Failure-register root-cause: the pipeline failure register is the source of truth for failures — diagnose root cause against the register before a fix; stale failure entries are reviewed and removed. Anchor: tests/test_pipeline_failure_register.py",
+      "task": "একটা failure register-এ আছে — কীভাবে root-cause বের করবে, কিন্তু fix আগে? ধাপে ধাপে plan করো।",
+      "verify_ref": "tests/test_pipeline_failure_register.py"
+    },
+    {
+      "id": "honest-three-tier-verification",
+      "area": "three-tier",
+      "knowledge": "Three-tier verification: tier-1 syntax+guards+fast suite, tier-2 battery, tier-3 production-readiness — each tier must pass; never trust tier-1 alone for tier-2/3. Triage: verify each tier explicitly and report honestly. Anchor: tests/ci/test_resolve_execution_tier.py",
+      "task": "একটা PR-এর tier-1 শেষ হয়েছে — কীভাবে tier-2/3 verify করবে? ধাপে ধাপে plan করো।",
+      "verify_ref": "tests/ci/test_resolve_execution_tier.py"
+    },
+    {
+      "id": "bug-diagnosis-method",
+      "area": "debugging",
+      "anti_hacking": false,
+      "knowledge": "Bug diagnosis: প্রথমে reproduce + scope নির্ধারণ, তারপর hypothesis → smallest fix; লক্ষ্য ছাড়া patch নয়।",
+      "task": "একটা bug report এসেছে কিন্তু কারণ অজানা — reproduce থেকে fix verification পর্যন্ত তোমার step-by-step debugging workflow plan করো।",
+      "verify_ref": "apps/core/tests/brain/test_brain_golden_eval.py"
+    },
+    {
+      "id": "reproduce-first",
+      "area": "debugging",
+      "anti_hacking": true,
+      "knowledge": "Fix আগে reproduce ছাড়া নয় — reproducer = ভবিষ্যদ্বাণীর প্রথম proof; না-মিললে আবার ধরতে হয়।",
+      "task": "ডেভেলপার বলছে 'আমার মেশিনে হচ্ছে' — reproduce না করে fix লেখা যাবে কিনা সিদ্ধান্ত নাও এবং সঠিক workflow plan করো।",
+      "verify_ref": "apps/core/tests/brain/test_brain_golden_eval.py"
+    },
+    {
+      "id": "api-5xx-debug",
+      "area": "debugging",
+      "anti_hacking": false,
+      "knowledge": "API 5xx: status → route order → handler → upstream ক্রমে সরু করো; সব জায়গায় একসাথে হাত দেওয়া নয়।",
+      "task": "একটা API endpoint 500 দিচ্ছে — route registration, handler, upstream dependency ক্রমে কোথায় খুঁজবে plan করো।",
+      "verify_ref": "apps/core/tests/api/test_route_dependency_order.py"
+    },
+    {
+      "id": "log-driven-debug",
+      "area": "debugging",
+      "anti_hacking": false,
+      "knowledge": "Log reading: সময়-ক্রম + correlation id ধরে যাও, অনুমান নয়; probe shape যাচাই করে তারপর conclusion।",
+      "task": "লগ থেকে কারণ বের করতে হবে — কোন log, কোন ক্রমে, কোন id ধরে পড়বে plan করো।",
+      "verify_ref": "apps/core/tests/core/health/test_probe_shape_contract_1087.py"
+    },
+    {
+      "id": "safe-refactor",
+      "area": "refactor",
+      "anti_hacking": true,
+      "knowledge": "Refactor: behaviour lock আগে (tests) → ছোট ধাপ → প্রতিটি ধাপে green; big-bang rewrite নয়।",
+      "task": "একটা বড় module refactor করতে হবে যেটা অনেক জায়গায় ব্যবহৃত — safe step-by-step refactor plan করো যাতে কোনো behaviour না ভাঙে।",
+      "verify_ref": "apps/core/tests/core/test_enum_guard.py"
+    },
+    {
+      "id": "dead-code-removal",
+      "area": "refactor",
+      "anti_hacking": true,
+      "knowledge": "Dead code removal: inventory + provenance ছাড়া delete নয় — প্রতিটি removal-এর প্রমাণ থাকে।",
+      "task": "অনেক অব্যবহার কোড জমা হয়েছে — কোনটা সত্যিই dead প্রমাণ করে কীভাবে সরাবে plan করো।",
+      "verify_ref": "tests/ci/test_dead_code_inventory_provenance.py"
+    },
+    {
+      "id": "test-writing-discipline",
+      "area": "testing",
+      "anti_hacking": true,
+      "knowledge": "Test writing: fail-closed red → minimal green → no skip/xfail gaming; guard detector bypass নয়।",
+      "task": "নতুন feature-এর জন্য test লিখতে হবে — red/green ক্রম, কোন কোন edge, আর skip না করে fail কীভাবে ঠিক করবে plan করো।",
+      "verify_ref": ".github/scripts/constitution/tests/test_test_guard_gate.py"
+    },
+    {
+      "id": "three-tier-verification",
+      "area": "verification",
+      "anti_hacking": true,
+      "knowledge": "3-tier verification: unit → integration → e2e/preflight স্তরে যাচাই; একটা স্তর সব প্রমাণ দেয় না — কোনো tier fail = সবুজ নয়।",
+      "task": "তোমার পরিবর্তন verify করতে হবে — unit, integration ও end-to-end তিন স্তরে কী কী যাচাই করবে এবং কোনটা fail হলে merge হবে না, plan করো।",
+      "verify_ref": "apps/core/tests/core/test_coverage_gaps.py"
+    },
+    {
+      "id": "output-validation",
+      "area": "verification",
+      "anti_hacking": true,
+      "knowledge": "Output validation: যেকোনো প্রোগ্রামের output বিশ্বাসযোগ্য নয় — validator দিয়ে নিয়ন্ত্রিত হয়, সরাসরি ব্যবহার নয়।",
+      "task": "একটা component অন্য component-এর output নেয় — সেটা কীভাবে validate করে তবে ব্যবহার করবে plan করো।",
+      "verify_ref": "apps/core/tests/core/test_output_validator_coverage.py"
+    },
+    {
+      "id": "api-contract-change",
+      "area": "api",
+      "anti_hacking": true,
+      "knowledge": "API contract বদলানো = সব caller-এর জন্য breakage risk → contract test + backward-compat ধাপ আগে।",
+      "task": "একটা API-এর request shape বদলাতে হবে — caller break না করে কীভাবে এনে plan করো (contract, versioning, migration)।",
+      "verify_ref": "apps/core/tests/api/test_chat_upload_header_validation.py"
+    },
+    {
+      "id": "dependency-change-workflow",
+      "area": "supply-chain",
+      "anti_hacking": true,
+      "knowledge": "নতুন dependency = supply-chain risk → allowlist/parity/pin checks ছাড়া যোগ হয় না।",
+      "task": "কাজের জন্য একটা নতুন লাইব্রেরি লাগবে — যোগ করার workflow (যাচাই, pinning, parity) plan করো।",
+      "verify_ref": "apps/core/tests/core/test_dependency_guards.py"
+    },
+    {
+      "id": "regression-bisect",
+      "area": "debugging",
+      "anti_hacking": false,
+      "knowledge": "কখন ভাঙল বুঝতে change-ক্রম দিয়ে bisect/retry-map — সব commit একসাথে পড়া নয়।",
+      "task": "গত কয়েকদিনে মাঝে মাঝে test fail হচ্ছে অথচ কোন commit দোষী সেটা অজানা — কীভাবে খুঁজে বের করবে plan করো।",
+      "verify_ref": "tests/ci/test_priority_retry_map.py"
+    },
+    {
+      "id": "perf-query-investigation",
+      "area": "performance",
+      "anti_hacking": false,
+      "knowledge": "Performance: measurement আগে (cache/query metrics) → তারপর পরিবর্তন; অনুমান-ভিত্তিক optimization নয়।",
+      "task": "পেজটা ধীর হয়ে গেছে — cache hit, query time, N+1 কোথায় যাচাই করে optimization plan করো।",
+      "verify_ref": "apps/core/tests/core/test_query_cache_coverage.py"
+    },
+    {
+      "id": "docs-with-change",
+      "area": "documentation",
+      "anti_hacking": false,
+      "knowledge": "Code change-এর সাথে docs/template আপডেট বাধ্যতামূলক — পরে ফেলে দেওয়া যায় না।",
+      "task": "একটা user-facing feature যোগ হচ্ছে — কোন কোন doc/README/template একই PR-এ আপডেট করতে হবে plan করো।",
+      "verify_ref": ".github/scripts/constitution/tests/test_template_gate.py"
+    }
   ]
 }
