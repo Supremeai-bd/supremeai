@@ -388,6 +388,7 @@ class ProductionSecretVault:
                         try:
                             asyncio.get_running_loop()
                         except RuntimeError:
+                            logger.debug("secret_vault: no running loop, blocking wait for secret")
                             time.sleep(sleep_time)
                         else:
                             logger.warning(

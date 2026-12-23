@@ -116,6 +116,7 @@ class HoneypotMiddleware:
                     try:
                         content_length = int(hval)
                     except ValueError:
+                        logger.debug("honeypot: invalid Content-Length, assuming 0")
                         content_length = 0
                     break
             if content_length > self._max_inspect_bytes:
@@ -288,6 +289,7 @@ class HoneypotMiddleware:
             future.add_done_callback(_on_done)
         except RuntimeError:
             # বাংলা মন্তব্য: event loop না থাকলে synchronously execute করুন
+            logger.debug("honeypot: no event loop, persisting threat intel synchronously")
             self._persist_threat_intel(ip, payload, endpoint)
         except Exception as exc:
             logger.debug(f"Failed to schedule threat intel persistence: {exc}")

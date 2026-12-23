@@ -22,8 +22,11 @@ Usage:
 """
 
 import ast
+import logging
 import re
 from dataclasses import dataclass, field
+
+logger = logging.getLogger(__name__)
 
 # ── Constants: Blocked patterns ────────────────────────────────────────────────
 # Functions that are always blocked in sandbox execution
@@ -232,6 +235,7 @@ class ASTSandboxScanner:
         try:
             tree = ast.parse(code, mode="exec")
         except SyntaxError as e:
+            logger.debug("ast_scanner: pre-exec parse failed, blocking code: %s", e)
             result.is_safe = False
             result.severity = "HIGH"
             result.findings.append(f"Syntax error in code: {e}")

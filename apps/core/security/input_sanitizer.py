@@ -216,7 +216,8 @@ class InputSanitizer:
             if isinstance(value, int | float):
                 return value
             return float(value)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError) as exc:
+            logger.debug("input_sanitizer: numeric coerce failed, using default: %s", exc)
             return default
 
     @staticmethod
