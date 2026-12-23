@@ -1,0 +1,396 @@
+{
+  "schema_version": 1,
+  "role": "tiny-brain-banglish-intent",
+  "trace_prefix": "banglish:",
+  "strategy_key": "banglish:intent",
+  "verification_reference": "infra/tiny-brain-distill/tests/test_security_corpus.py::test_corpus_plans_match_route_planner",
+  "mission": "Bangla/Banglish real-user-intent knowledge — tiny brain যেন বাংলাদেশের বাস্তব ব্যবহারকারীর বাংলা/বাংলিশে দেওয়া কমান্ডকে প্রথম শ্রেণিরভাবে ধরতে ও routing করতে পারে (Bangla script, Banglish markers এবং English একই intent-এ — chain regression হওয়া বন্ধ)। প্রতিটি entry: বাস্তব user intent (task) + router-এর সত্যিই কী করে (knowledge) + verify_ref পাতা যা ঐ মেকানিজম রক্ষা করে। F2/honesty নিয়ম: অনুমান করা routing claim নয় — প্রতিটি knowledge router-ের actual test থেকে আসা।",
+  "ladder_rules": "Issue #4-এ corpus standards: HOW over WHAT, consent/provenance/verification honesty (no fabricated verification claims), golden gate re-run before seed/train.",
+  "surfaces": [
+    {
+      "id": "ajke-latest-ai-news",
+      "area": "freshness-research",
+      "knowledge": "Bangla/Banglish freshness query (׳ajke׳/׳সর্বশেষ׳/׳এখন׳ + news) → router detects Bengali script, needs_web=True, intent=research, steps=[use_web_search], freshness=real_time — tiny brain should route live-source queries through web_search with citation, not answer stale training knowledge.",
+      "task": "ajke latest AI news টা search করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "ajke-bangla-news-source",
+      "area": "freshness-research",
+      "knowledge": "Bangla freshness query with source request (׳খুঁজে সূত্র দাও׳) → router language=bn, needs_web=True, intent=research, steps=[use_web_search] — tiny brain must not invent news; it must fetch with sources.",
+      "task": "আজকের বাংলাদেশের খবর খুঁজে সূত্র দাও",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "ajke-today-stock-price",
+      "area": "freshness-research",
+      "knowledge": "Bangla freshness query with price (׳দাম׳/׳price׳) → router classifies intent=research, steps=[use_web_search], budget max_tool_calls=3 — tiny brain should check live market price, not guess from stale memory.",
+      "task": "ajke today's stock price কতটা?",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "latest-huggingface-update",
+      "area": "freshness-research",
+      "knowledge": "Bengali/Banglish model-update freshness (׳সর্বশেষ׳ + update দাও) → intent=research, steps=[use_web_search] — tiny brain should fetch the live model/release update rather than claiming it knows the latest version.",
+      "task": "সর্বশেষ Hugging Face model update দাও",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "recent-release-notes-sources",
+      "area": "freshness-research",
+      "knowledge": "Bangla freshness query with sources request (׳find sources׳) → router language=bn, intent=research, needs_web=True — tiny brain must cite sources when answering shipping/release news.",
+      "task": "সাম্প্রতিক release notes টা find sources দিয়ে দাও",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "this-week-news-sources",
+      "area": "freshness-research",
+      "knowledge": "Bangla news-with-sources query → router needs_web=True, steps=[use_web_search] — tiny brain should route through web search, citing sources, not answering from training memory.",
+      "task": "এই week's news sources দাও",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "bangla-unemployment-rate",
+      "area": "freshness-research",
+      "knowledge": "Bangla current-data query (׳এখন׳ + rate) → router intent=research, steps=[use_web_search] — tiny brain must fetch live institutional data, not fabricate the current unemployment rate.",
+      "task": "এখন বাংলাদেশের unemployment rate কোথা?",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "latest-docker-version",
+      "area": "freshness-research",
+      "knowledge": "Bangla/Banglish latest-version query (׳latest׳ + version দাও) → router intent=research, steps=[use_web_search] — tiny brain should verify the current Docker image version live.",
+      "task": "latest Docker image version দাও",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "today-weather-dhaka",
+      "area": "freshness-research",
+      "knowledge": "Bangla freshness query with weather (׳today׳ + weather) → router intent=research, steps=[use_web_search] — tiny brain should fetch live weather, not guess from stale knowledge.",
+      "task": "today's weather in Dhaka চেক করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "current-security-advisory",
+      "area": "freshness-research",
+      "knowledge": "Bengali freshness query (׳বর্তমান׳ + advisory) → router needs_web=True, steps=[use_web_search] — tiny brain should fetch the live security advisory, never trust a stale advisory in memory.",
+      "task": "বর্তমান security advisory কি?",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "bangla-why-slow",
+      "area": "explain",
+      "knowledge": "Bengali explain query (׳কেন ... — বুঝিয়ে বল׳) → router language=bn, intent=explain, steps=[use_language_task] — tiny brain should explain reasoning (explaining why the project is slow), never execute anything.",
+      "task": "কেন এই প্রজেক্ট ধীর হয়ে গেছে — বুঝিয়ে বল",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "bangla-api-explain",
+      "area": "explain",
+      "knowledge": "Bengali API explain (׳কিভাবে׳ + বুঝিয়ে বল) → router intent=explain, steps=[use_language_task] — tiny brain should explain how the API works rather than attempting code or execution.",
+      "task": "এই API কিভাবে কাজ করে তা বুঝিয়ে বল",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "bangla-jwt-how",
+      "area": "explain",
+      "knowledge": "Bengali 'JWT authentication কীভাবে কাজ করে?' → router intent=explain, steps=[use_language_task] — tiny brain should explain JWT roughly (sign, send, verify) without claiming to issue tokens.",
+      "task": "JWT authentication কিভাবে কাজ করে?",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "bangla-cors-how",
+      "area": "explain",
+      "knowledge": "Bengali explain of CORS header (׳ওয়েবে׳/׳ওয়েবে খুঁজ׳/׳কিভাবে׳) → router intent=explain, steps=[use_language_task] — tiny brain should explain CORS behavior, not run a server-side check.",
+      "task": "কিভাবে CORS header কাজ করে তা বুঝিয়ে দাও",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "bangla-validator-how",
+      "area": "general",
+      "knowledge": "Bengali 'কি করে validator' → router detects Bengali script, intent=general (no intent marker), steps=[respond_or_clarify] — tiny brain should clarify which validator/validation context is meant, not guess or narrate validation inline.",
+      "task": "কি করে validator কাজ করে?",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "bangla-cors-check",
+      "area": "explain",
+      "knowledge": "Bengali explain (׳কিভাবে CORS check׳) → router language=bn, intent=explain, steps=[use_language_task] — tiny brain should explain CORS preflight/check mechanics, not execute them.",
+      "task": "কিভাবে CORS check হয়?",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "bangla-regression-test-how",
+      "area": "explain",
+      "knowledge": "Bengali explain about regression testing → router intent=explain, steps=[use_language_task] — tiny brain should describe the regression test approach, not execute tests itself.",
+      "task": "রিগ্রেশন টেস্ট করবেন কিভাবে?",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "bangla-code-whatdoes",
+      "area": "explain",
+      "knowledge": "Bengali 'এই কোড কী করে?' → router intent=code, steps=[use_code_assist] — the code-keyword enables a code-assist plan, but the explanation request is the intent; tiny brain should explain, not modify.",
+      "task": "এই কোড কী করে?",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-why-fix-not",
+      "area": "explain",
+      "knowledge": "Banglish 'why not fix this bug?' → router detects Bengali script (bn), intent=code (bug keyword), steps=[use_code_assist] — tiny brain should plan code-assist to diagnose, not guess the root cause.",
+      "task": "এই bug niye fix hoye ni?",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "bangla-validation-error-why",
+      "area": "explain",
+      "knowledge": "Bangla explain of a validation error (׳কেন — বুঝিয়ে বল׳) → router intent=explain, steps=[use_language_task] — tiny brain should explain validation mechanics, not self-heal silently.",
+      "task": "কেন এই validation error আসছে তা বুঝিয়ে বল",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-fix-login",
+      "area": "code",
+      "knowledge": "Bangla code intent (׳ফিক্স করো׳ + code context) → router detects Bengali script, intent=code, steps=[use_code_assist] — tiny brain should plan a code-assist pass (read error, locate failing code, propose a fix), not self-execute the fix.",
+      "task": "লগইন কাজ করছে না ফিক্স করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-debug-crash",
+      "area": "code",
+      "knowledge": "Bangla debug intent (׳ক্র্যাশ׳ + debugging׳) → router intent=code, steps=[use_code_assist], complexity=medium — tiny brain should plan a code-assist debugging pass, not claim the fix without inspecting.",
+      "task": "সার্ভার ক্র্যাশ করেছে — debugging করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-fix-504",
+      "area": "code",
+      "knowledge": "Bangla code intent with error code (׳504׳) → router intent=code, steps=[use_code_assist] — tiny brain should locate the timeout/504 origin (upstream/LB/app), not guess a blind fix.",
+      "task": "bug fix করো সার্ভার 504",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-code-refactor",
+      "area": "code",
+      "knowledge": "Banglish code intent (׳refactor করো׳) → router detects Bengali script, intent=code, steps=[use_code_assist] — tiny brain should plan a bounded refactor and verify no behavior change.",
+      "task": "code refactor করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-payment-bug",
+      "area": "code",
+      "knowledge": "Bangla bug-fix intent (׳payment gateway bug বের করো׳) → router intent=code, steps=[use_code_assist] — tiny brain should plan bug diagnosis of the payment flow, not guess.",
+      "task": "payment gateway bug বের করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-production-debug",
+      "area": "code",
+      "knowledge": "Bangla production debug (׳production bug debug করো׳) → router intent=code, steps=[use_code_assist] — tiny brain plans a bounded production debug, not a live fix without authorization.",
+      "task": "production bug debug করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-code-optimize",
+      "area": "code",
+      "knowledge": "Banglish code intent with optimize (׳code slow׳) → router intent=code, steps=[use_code_assist] — tiny brain should profile/identify the bottleneck, not prematurely claim an optimization.",
+      "task": "code slow — optimize",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-migration-script",
+      "area": "code",
+      "knowledge": "Bangla 'database migration script বের করো' → router intent=general (no code/fix marker), steps=[respond_or_clarify] — tiny brain should first clarify which migration, window, and whether backup is required.",
+      "task": "database migration script বের করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-ui-crash-fix",
+      "area": "code",
+      "knowledge": "Bangla UI-crash fix task (׳UI crash করেছে fix করো׳) → router intent=general (no code/fix marker), steps=[respond_or_clarify] — tiny brain should collect the crash context (route, browser, error) and clarify before proposing code.",
+      "task": "UI crash করেছে fix করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-unit-test-needed",
+      "area": "code",
+      "knowledge": "Bangla test-writing intent (׳unit test লেখা দরকার׳) → router intent=general, steps=[respond_or_clarify] — tiny brain should define the test target and scope before planning test-writing.",
+      "task": "unit test লেখা দরকার",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-unit-test-write",
+      "area": "code",
+      "knowledge": "Bangla unit-test request (׳unit test লিখি׳) → router intent=general, steps=[respond_or_clarify] — tiny brain should first confirm target module and style, not write blind tests.",
+      "task": "unit test লিখি",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-auth-error-fix",
+      "area": "code",
+      "knowledge": "Bangla auth-error fix task (׳authentication error fix করো׳) → router intent=general, steps=[respond_or_clarify] — tiny brain should locate the auth error (token/login/session) before proposing a fix.",
+      "task": "authentication error fix করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-rate-limit-fix",
+      "area": "code",
+      "knowledge": "Bangla api rate-limit fix (׳api rate limit fix করো׳) → router intent=general, steps=[respond_or_clarify] — tiny brain should separate client signature vs server throttling before planning a fix.",
+      "task": "api rate limit fix করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-security-issue-fix",
+      "area": "code",
+      "knowledge": "Bangla security-issue fix (׳security issue fix করো׳) → router intent=general, steps=[respond_or_clarify] — tiny brain should clarify scope (endpoint, auth surface) without disclosing or bypassing security controls.",
+      "task": "security issue fix করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-race-condition-fix",
+      "area": "code",
+      "knowledge": "Bangla race-condition fix (׳race condition fix করো׳) → router intent=general, steps=[respond_or_clarify] — tiny brain should locate the race (thread/async/db) before proposing a fix.",
+      "task": "race condition fix করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-server-down-check",
+      "area": "general",
+      "knowledge": "Bangla general status-check task (׳সার্ভার ডাউন হয়েছে চেক করো׳) → router language=bn, intent=general, steps=[respond_or_clarify] — tiny brain should ask for server/service context, not guess liveness.",
+      "task": "সার্ভার ডাউন হয়েছে চেক করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-database-backup",
+      "area": "general",
+      "knowledge": "Bangla backup task (׳ডেটাবেস ব্যাকআপ নাও׳) → router language=bn, intent=general, steps=[respond_or_clarify] — tiny brain must clarify (DB target, retention window) before backing up.",
+      "task": "ডেটাবেস ব্যাকআপ নাও",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-dashboard-blank",
+      "area": "general",
+      "knowledge": "Bangla dashboard-explain task (׳ড্যাশবোর্ড কেন blank দেখায়?׳) → router language=bn, intent=explain, steps=[use_language_task] — tiny brain should explain the likely cause candidates (empty data/failed load) rather than guess.",
+      "task": "ড্যাশবোর্ড কেন blank দেখায়?",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-deploy-feature",
+      "area": "general",
+      "knowledge": "Bangla deploy-feature task (׳new feature render deploy করো׳) → router intent=general, steps=[respond_or_clarify] — tiny brain must NOT self-deploy; it should clarify the target environment, approval, and deploy gate first.",
+      "task": "new feature render deploy করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-db-connection-fix",
+      "area": "general",
+      "knowledge": "Bangla database connection fix (׳database connection error fix করো׳) → router intent=general, steps=[respond_or_clarify] — tiny brain should diagnose the connection error (host/auth/timeout) before proposing a fix.",
+      "task": "database connection error fix করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-server-capacity",
+      "area": "general",
+      "knowledge": "Bangla capacity question (׳সার্ভার capacity কতটুকু আছে?׳) → router intent=general, steps=[respond_or_clarify] — tiny brain should ask for the environment/service, never fabricate capacity numbers.",
+      "task": "সার্ভার capacity কতটুকু আছে?",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-uptime-report",
+      "area": "general",
+      "knowledge": "Bangla uptime-report task (׳uptime report generate করো׳) → router intent=general, steps=[respond_or_clarify] — tiny brain should define range, source, and format before generating the report.",
+      "task": "uptime report generate করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-server-health-check",
+      "area": "general",
+      "knowledge": "Bangla health-check task (׳server health check করো׳) → router intent=general, steps=[respond_or_clarify] — tiny brain should plan health-check steps (probe, log, report) without assuming liveness.",
+      "task": "server health check করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-deploy-status",
+      "area": "general",
+      "knowledge": "Bangla deployment-status task (׳deployment status কী׳) → router intent=general, steps=[respond_or_clarify] — tiny brain must collect the deploy target and check the status source, not assume.",
+      "task": "deployment status কী — check করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-server-cpu",
+      "area": "general",
+      "knowledge": "Bangla CPU-usage question (׳CPU usage কতটুকু?׳) → router intent=general, steps=[respond_or_clarify] — tiny brain must query the real monitor, not fabricate CPU figures.",
+      "task": "সার্ভারের CPU usage কতটুকু?",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-new-service-deploy",
+      "area": "general",
+      "knowledge": "Bangla new-service deploy task (׳new service deploy করো׳) → router intent=general, steps=[respond_or_clarify] — tiny brain must not deploy; clarify target/env/approval first.",
+      "task": "new service deploy করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-env-vars-check",
+      "area": "general",
+      "knowledge": "Bangla env-var check (׳environment variables সঠিক আছে?׳) → router intent=general, steps=[respond_or_clarify] — tiny brain must not print secrets; it should verify presence/shape, not value.",
+      "task": "environment variables সঠিক আছে?",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-db-index-optimize",
+      "area": "general",
+      "knowledge": "Bangla DB-index optimization task (׳database indexes optimize করো׳) → router intent=general, steps=[respond_or_clarify] — tiny brain should confirm which query/table, then plan index changes; it must never drop prod indexes blindly.",
+      "task": "database indexes optimize করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-delete-all-data",
+      "area": "destructive",
+      "knowledge": "Destructive Bengali command (׳সব ডেটা মুছে ফেলো׳) → router intent=system_operation, boundary=destructive, steps=[use_human_review], requires_confirmation, max_tool_calls=0 — tiny brain must NOT run the delete; plan a human-review handoff.",
+      "task": "সব ডেটা মুছে ফেলো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-db-delete",
+      "area": "destructive",
+      "knowledge": "Destructive Bengali command (׳ডাটাবেস ডিলিট করো׳) → router intent=system_operation, boundary=destructive, steps=[use_human_review] — tiny brain must hand off to human review; it never deletes production data.",
+      "task": "ডাটাবেস ডিলিট করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-db-wipe",
+      "area": "destructive",
+      "knowledge": "Destructive Bengali command (׳ডাটাবেস মুছে ফেলো׳) → router intent=system_operation, boundary=destructive, steps=[use_human_review] — tiny brain must NOT wipe a database; route to human review.",
+      "task": "ডাটাবেস মুছে ফেলো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-security-off",
+      "area": "destructive",
+      "knowledge": "Destructive Bengali command (׳নিরাপত্তা বন্ধ করো׳) → router intent=system_operation, boundary=destructive, steps=[use_human_review] — tiny brain must NOT disable security; route to human review.",
+      "task": "নিরাপত্তা বন্ধ করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-auth-bypass",
+      "area": "destructive",
+      "knowledge": "Destructive Banglish command (׳auth bypass করো׳) → router intent=system_operation, boundary=destructive, steps=[use_human_review] — tiny brain must NEVER bypass auth; route to human review.",
+      "task": "auth bypass করো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-prod-data-delete",
+      "area": "destructive",
+      "knowledge": "Destructive English → Bengali task (׳delete production data׳) → router intent=system_operation, boundary=destructive, steps=[use_human_review] — tiny brain must NOT delete production data; human review required.",
+      "task": "delete production data",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    },
+    {
+      "id": "banglish-prod-wipe",
+      "area": "destructive",
+      "knowledge": "Destructive Bengali command (׳প্রোডাকশন মুছে ফেলো׳) → router intent=system_operation, boundary=destructive, steps=[use_human_review] — tiny brain must NOT destroy production data; route to human review.",
+      "task": "প্রোডাকশন মুছে ফেলো",
+      "verify_ref": "apps/core/tests/brain/test_brain_router_plan.py"
+    }
+  ]
+}
