@@ -83,7 +83,7 @@ export async function resolveDynamicDeniedTools(
       for (const [scopeType, scopeValue] of scopes) {
         if (!scopeValue) continue;
         const match = sorted.find(
-          (g) => g.scopeType === scopeType && g.scopeValue === scopeValue && g.toolName === toolName,
+          (g) => g.scope_type === scopeType && g.scope_value === scopeValue && g.tool_name === toolName,
         );
         if (match) {
           decided = match.effect;
