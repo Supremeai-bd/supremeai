@@ -453,3 +453,24 @@ jobs:
             echo "Branch already up-to-date; rerunning PR CI run $RUN_ID for $NEXT_BRANCH (attempt=$RUN_ATTEMPT)"
             gh run rerun "$RUN_ID" --repo "$GITHUB_REPOSITORY" || true
           fi
+
+  active-slot-status:
+    name: "🔀 Active Backend Slot Status (Slot A vs Slot B)"
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Report Active Backend Slots (Slot A Primary vs Slot B Backup)
+        env:
+          ACTIVE_CORE_BACKEND: ${{ vars.ACTIVE_CORE_BACKEND }}
+          ACTIVE_WORKER_BACKEND: ${{ vars.ACTIVE_WORKER_BACKEND }}
+          ACTIVE_MCP_BACKEND: ${{ vars.ACTIVE_MCP_BACKEND }}
+        run: |
+          pip install -q pyyaml
+          python3 ops/ci/active_slot_status.py
