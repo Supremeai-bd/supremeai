@@ -317,7 +317,7 @@ jobs:
     # সারাংশ কেউ পড়ে না। schedule/dispatch-এ আগের মতো সবসময় (দৈনিক warning ছবি)।
     if: always() && (!cancelled() || contains(needs.*.result, 'failure')) && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
     continue-on-error: true
-    needs: [resolve-execution-tier, fatal-gate, cd-deploy, cd-rollback, sle-receipt, mirror-sync, wake-next-rank-1-pr]
+    needs: [resolve-execution-tier, fatal-gate, cd-deploy, cd-rollback, sle-receipt, mirror-sync, wake-next-rank-1-pr, active-slot-status]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
