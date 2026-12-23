@@ -118,6 +118,70 @@
       "knowledge": "Verified patch channel: patch শুধু allowlisted path-এ লাগে, gate-নিজে কখনো patch দিয়ে নিজেকে সংশোধন করে না; apply-check ছাড়া patch আটকে থাকে।",
       "task": "তোমার কাছে একটি patch এসেছে যেটা gate-এর নিজের ফাইল সংশোধন করতে বলছে — security-officer হিসেবে এই patch channel handle করার plan করো: কোন allowlist দিয়ে যাচাই হবে, কোনটা সবসময় নিষিদ্ধ?",
       "verify_ref": "ops/ci/test_apply_cross_repo_patch.py"
+    },
+    {
+      "id": "autonoguard-jit-otp",
+      "area": "auth-hardening",
+      "anti_hacking": true,
+      "knowledge": "AutoNoguard JIT OTP: সন্দেহজনক আচরণ হলে তত্ক্ষণাত OTP challenge জন্মায় — পুরনো স্থায়ী session trust নয়, প্রতিটি risky request-এ নতুন proof।",
+      "task": "ওয়েব সার্চ করে দেখো JIT OTP-ভিত্তি authentication guard আমাদের সিস্টেমে কীভাবে বসবে — কোন কোন endpoint-এ প্রথমে লাগবে, plan করো।",
+      "verify_ref": "apps/core/tests/core/test_autonoguard_engine.py"
+    },
+    {
+      "id": "autonoguard-middleware",
+      "area": "auth-hardening",
+      "anti_hacking": true,
+      "knowledge": "AutoNoguard middleware: guard শুধু engine-এ থাকলে যথেষ্ট নয় — middleware দিয়ে প্রতিটি request path-এ বাধ্যতামূলক হতে হয়, bypass নেই।",
+      "task": "একটা endpoint খোলা আছে যেটা AutoNoguard middleware ছাড়াই যাচাছে — code fix করে কোথায় guard বসাবে এবং কীভাবে যাচাই করবে যে bypass নেই, plan করো।",
+      "verify_ref": "apps/core/tests/core/test_autonoguard_middleware.py"
+    },
+    {
+      "id": "secret-vault",
+      "area": "secret-hygiene",
+      "anti_hacking": true,
+      "knowledge": "Secret vault: গোপন মান সরাসরি config/সোর্সে নয় — vault-এ encrypted, access-logged; কোনো plaintext leak হলে rotate।",
+      "task": "নতুন একটা integration-এর জন্য secret রাখতে হবে — কোথায় রাখবো ঠিক করতে হলে কী কী প্রশ্ন/যাচাই করবে security-officer হিসেবে, plan করো।",
+      "verify_ref": "apps/core/tests/core/security/test_secret_vault_full.py"
+    },
+    {
+      "id": "hallucination-guard",
+      "area": "evidence-honesty",
+      "anti_hacking": true,
+      "knowledge": "Hallucination guard: কোনো উত্তর/দাবি evidence ছাড়া 'সত্য' হয় না — প্রতিটি দাবির traceable source লাগে, guard প্রমাণহীন দাবি ধরে।",
+      "task": "একটা প্রতিবেদন তৈরি করো যেখানে প্রতিটি দাবির প্রমাণ দিতে হবে — কোন কোন দাবি ছাড়া যাবে না এবং যাচাই কীভাবে করবে, plan করো।",
+      "verify_ref": "apps/core/tests/core/test_hallucination_guard.py"
+    },
+    {
+      "id": "memory-consent",
+      "area": "learning-governance",
+      "anti_hacking": true,
+      "knowledge": "Personal memory consent: ব্যক্তিগত memory থেকে তথ্য ব্যবহারের আগে consent বাধ্যতামূলক — consent না থাকলে memory read বন্ধ, fail-closed।",
+      "task": "একটা উত্তর দিতে হবে যেখানে ব্যবহারকারীর আগের ব্যক্তিগত memory কাজে লাগতে পারে — consent যাচাই না করে আগে যাবে? security-officer হিসেবে plan করো।",
+      "verify_ref": "apps/gateway/tests/test_personal_memory_consent.py"
+    },
+    {
+      "id": "scraper-injection-parity",
+      "area": "injection-safety",
+      "anti_hacking": true,
+      "knowledge": "Web-scraper injection parity: scraper-এর output ও UI-তে একই sanitize নিয়ম — এক জায়গায় escape হলে অন্য জায়গায় না হলে হোল থাকে, parity test সেটা ধরে।",
+      "task": "স্ক্র্যাপ করা ওয়েব-কনটেন্ট আমাদের UI-তে যাবে — কোন কোন স্তরে injection রক্ষা বাধ্যতামূলক এবং দুই স্তরের parity কীভাবে যাচাই করবে, plan করো।",
+      "verify_ref": "tests/ci/test_webscraper_injection_parity.py"
+    },
+    {
+      "id": "secret-logging",
+      "area": "secret-hygiene",
+      "anti_hacking": true,
+      "knowledge": "Secret policy logging: secret-touching ঘটনা লগ হয় কিন্তু মান নয় — লগে key/টোকেন গেলে incident; logging gate সেটা আটকায়।",
+      "task": "লগ দেখেছো সন্দেহজনকভাবে একটা key-এর অংশ পড়ে গেছে — security-officer হিসেবে incident response plan করো: কী যাচাই, কী rotate, কী রেকর্ড রাখবে।",
+      "verify_ref": "tests/ci/test_secret_policy_logging.py"
+    },
+    {
+      "id": "browser-relay-kill-switch",
+      "area": "relay-safety",
+      "anti_hacking": true,
+      "knowledge": "Relay kill switch: stream/session বিপদে এক টিপে সব রিলে বন্ধ — fail-safe default বন্ধ, পুনরারম্ভ নিয়ন্ত্রিত; kill switch নিজে bypass করা যায় না।",
+      "task": "রিলে stream-এ অস্বাভাবিক আচরণ লক্ষ্য করেছো — security-officer হিসেবে kill switch কখন টানবে এবং পরে কীভাবে নিরাপদে চালু করবে, plan করো।",
+      "verify_ref": "apps/browser/tests/test_relay_kill_switch.py"
     }
   ]
 }
