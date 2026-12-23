@@ -166,11 +166,16 @@ def test_tier2_battery_measures_coverage_and_runs_the_gate() -> None:
     workflow = yaml.safe_load((PIPELINE.parent / "ci-pr.yml").read_text(encoding="utf-8"))
     job = workflow["jobs"]["tests"]
     runs = "\n".join(step.get("run", "") for step in job["steps"])
-    assert "--cov=core --cov-config=core/.coveragerc" in runs, (
-        "PR-লেনে কভারেজ মাপা না হলে গেট চালানোরও কিছু নেই"
-    )
+    # #2708 #2: batteries measure all three production packages — core, gateway, browser.
+    for pkg in ("apps/core", "apps/gateway", "apps/browser"):
+        assert f"--cov={pkg}" in runs, (
+            f"PR-লেনে {pkg} কভারেজ মাপা না হলে তার গেট চালানোরও কিছু নেই"
+        )
+    assert "--cov-config=apps/core/.coveragerc" in runs
     assert "ops/ci/coverage_quality_gate.py /tmp/pr-coverage.json" in runs
     assert "--profile pr-lane" in runs
+    # #2708 #2: the PR-lane gate evaluates the gateway/browser tiers too
+    assert "--tiers overall,critical,important,gateway,browser" in runs
     gate_step = next(
         s for s in job["steps"] if "coverage_quality_gate.py" in s.get("run", "")
     )

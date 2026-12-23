@@ -93,6 +93,15 @@ pr_lane:
     floor: 32        # measured 33.38%
   important:
     floor: 23        # measured 24.87%
+  # gateway/browser tier floors (#2708 finding #2): measured on the PR battery
+  # with the expanded path-sharded manifest (config/ci/pr-battery.md) —
+  # apps/gateway: production 39.49% (5591/14159, 113 files, 180 battery tests);
+  # apps/browser: production 23.94% (1222/5104, 45 files, 71 battery tests).
+  # Headroom ~4 pts each; first CI run confirms, then ratchet up.
+  gateway:
+    floor: 35
+  browser:
+    floor: 20
 
 thresholds:
   overall:
@@ -162,3 +171,15 @@ important:
   # (see git history of this file for the full rationale).
   - core/memory/**
   - core/runs/**  # M1 canonical Run fabric (#341/#342/#344)
+
+# ─────────────────────────────────────────────────────────────────────────────
+# gateway/browser tiers (PR-lane only, #2708 finding #2)
+# ─────────────────────────────────────────────────────────────────────────────
+# coverage.json keys from the PR battery are physical repo paths
+# (apps/gateway/..., apps/browser/...) — the gate's _path_forms handles them
+# directly; no apps/ → core/ translation is needed.
+gateway:
+  - apps/gateway/**
+
+browser:
+  - apps/browser/**

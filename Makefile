@@ -19,7 +19,7 @@ PY ?= python3
 ARGS ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help venv gates test test-all lint guards index doctor clean decision-catalog pipeline-timing
+.PHONY: help venv gates test test-shard test-all lint guards index doctor clean decision-catalog pipeline-timing
 
 help: ## Show the available targets
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -53,10 +53,26 @@ gates: ## Fast fail-closed gates (same set the local guard roster runs first)
 	$(PY) ops/ci/sarif_permission_guard.py --check
 	$(PY) ops/ci/deploy_preflight_guard.py --step1-syntax
 
-test: ## Run the PR battery (@config/ci/pr-battery.args)
+test: ## Run the PR battery (@config/ci/pr-battery.args — path-sharded: core/gateway/browser/tests/infra)
 	$(PY) -m pytest @"config/ci/pr-battery.args"
 
-test-all: ## Run the full configured suite (tests/ apps/core/tests/ apps/gateway/tests/ apps/browser/tests/)
+# Prefix-map: core -> apps/core, gateway -> apps/gateway, browser -> apps/browser,
+# tests -> tests/, infra -> infra/. Empty SHARD runs the full battery.
+test-shard: ## Run one battery shard (SHARD=core|gateway|browser|tests|infra)
+	@if [ -z "$(SHARD)" ]; then \
+		echo "SHARD empty — running full battery"; \
+		$(PY) -m pytest @"config/ci/pr-battery.args"; \
+	elif [ "$(SHARD)" = "tests" ] || [ "$(SHARD)" = "infra" ]; then \
+		$(PY) -m pytest $$(grep -E "^$(SHARD)/" config/ci/pr-battery.args); \
+	else \
+		$(PY) -m pytest $$(grep -E "^apps/$(SHARD)/" config/ci/pr-battery.args); \
+	fi
+
+# test-all runs `pytest` → pytest.ini testpaths = tests/ + apps/core/tests/ +
+# apps/gateway/tests/. apps/browser/tests/ is deliberately NOT here — it needs
+# real Chromium + playwright and runs only in the nightly Tier-3 arm
+# (.github/workflows/_nightly-tests.yml) and the PR battery shard.
+test-all: ## Run the full configured suite (pytest.ini testpaths: tests/ apps/core/tests/ apps/gateway/tests/)
 	$(PY) -m pytest
 
 # Scope decision: lint covers the apps/... trees + ops/ci/ (the CI ruff scope).
