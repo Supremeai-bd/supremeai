@@ -88,6 +88,9 @@ lint-all: ## ruff check (all rules, advisory)
 guards: ## Full guard roster (slower; the same list CI runs in Tier 1/2)
 	$(PY) ops/ci/run_all_guards.py
 
+failure-intake: ## Validate the failure-trace intake + retrain readiness (#2373 feedback loop)
+	$(PY) infra/tiny-brain-distill/ingest_failure_trace.py
+
 index: ## Regenerate ops/ops/_INDEX.md after adding/removing a script
 	$(PY) ops/ops/generate_script_index.py
 
