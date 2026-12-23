@@ -21,6 +21,20 @@
 #             release · db · codemod · knowledge · ops · security
 
 tools:
+  - path: ops/ci/mcp_tower_live_conformance.py
+    category: audit
+    purpose: Live MCP Tower (/mcp/zai-1) stale-deploy & canonical GitHub write-tool conformance probe.
+    when: After MCP Tower Render deploys or during live control-plane audits.
+    command: python ops/ci/mcp_tower_live_conformance.py --help
+    requires: Python; network egress to supremeai-mcp-tower-live.onrender.com
+    help_safe: true
+  - path: ops/knowledge/best_only_selector.py
+    category: knowledge
+    purpose: Deterministic promoted-only, secret-scanned, deduplicated knowledge selector for Tiny Brain ingestion slices.
+    when: Curating candidate training slices from promoted knowledge packets.
+    command: python ops/knowledge/best_only_selector.py --help
+    requires: Python
+    help_safe: true
   - path: ops/ci/root_layout_guard.py
     category: audit
     purpose: 9-folder canonical root allowlist guard preventing top-level directory sprawl (#2567).
