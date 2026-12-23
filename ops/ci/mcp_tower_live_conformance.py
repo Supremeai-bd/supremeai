@@ -31,8 +31,20 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-DEFAULT_BASE_URL = "https://supremeai-mcp-tower-live.onrender.com/mcp/zai-1"
-FALLBACK_BASE_URL = "https://supremeai-mcp-tower-live.onrender.com/mcp"
+# বাংলা মন্তব্য: হার্ডকোডেড Render হোস্ট নিষিদ্ধ (check_hardcoded_deployment_config.py) —
+# config/service_registry.yaml থেকে ডায়নামিকভাবে MCP Tower origin নেওয়া হচ্ছে।
+_CI_DIR = str(Path(__file__).resolve().parent)
+if _CI_DIR not in sys.path:
+    sys.path.insert(0, _CI_DIR)
+from repo_paths import service_endpoint as _service_endpoint  # noqa: E402
+
+from urllib.parse import urlsplit as _urlsplit
+
+_MCP_HEALTH = _service_endpoint("mcp") or ""
+_MCP_PARTS = _urlsplit(_MCP_HEALTH)
+_MCP_ORIGIN = f"{_MCP_PARTS.scheme}://{_MCP_PARTS.netloc}" if _MCP_PARTS.scheme and _MCP_PARTS.netloc else ""
+DEFAULT_BASE_URL = f"{_MCP_ORIGIN}/mcp/zai-1" if _MCP_ORIGIN else ""
+FALLBACK_BASE_URL = f"{_MCP_ORIGIN}/mcp" if _MCP_ORIGIN else ""
 
 # সোর্স-অফ-ট্রুথ: infra/mcp-control-plane/src/tools/integrations.tools.ts
 # এই তিনটি canonical টুল লাইভ তালিকায় থাকা = নতুন বিল্ড ডিপ্লয়েড।
