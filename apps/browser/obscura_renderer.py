@@ -52,8 +52,8 @@ async def render_html_with_obscura(
     except asyncio.TimeoutError:
         try:
             proc.kill()
-        except Exception:
-            pass
+        except ProcessLookupError as exc:
+            logger.debug("obscura process already exited before kill: %s", exc)
         return {"ok": False, "url": url, "error": f"obscura_timeout_{timeout_secs}s", "engine": "obscura"}
     except Exception as exc:
         return {"ok": False, "url": url, "error": f"obscura_spawn_error: {exc}", "engine": "obscura"}
