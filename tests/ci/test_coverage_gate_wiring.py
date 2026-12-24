@@ -13,6 +13,10 @@ silent drift cannot recur:
 
 বাংলা মন্তব্য: glob কোনো ফাইলে না মিললে gate fail-closed হয় ঠিকই, কিন্তু সেটা রাতে ধরা পড়ত —
 এই টেস্ট PR-এই ধরে।
+
+Gateway/browser globs (issue #2708 #2): these tiers are measured only by the
+PR battery (``--cov=apps/core --cov=apps/gateway --cov=apps/browser``), so the
+glob-match test covers apps/gateway/ and apps/browser/ production files too.
 """
 
 from __future__ import annotations
@@ -33,11 +37,14 @@ WORKFLOW = REPO_ROOT / ".github" / "workflows" / "ops-maintenance.yml"
 
 
 def _production_files() -> list[str]:
-    return [
-        p.relative_to(REPO_ROOT).as_posix()
-        for p in (REPO_ROOT / "apps" / "core").rglob("*.py")
-        if "tests" not in p.relative_to(REPO_ROOT).parts and "__pycache__" not in p.parts
-    ]
+    files = []
+    for package in ("apps/core", "apps/gateway", "apps/browser"):
+        for p in (REPO_ROOT / package).rglob("*.py"):
+            rel = p.relative_to(REPO_ROOT)
+            if "tests" in rel.parts or "__pycache__" in rel.parts:
+                continue
+            files.append(rel.as_posix())
+    return files
 
 
 def _glob_matches(pattern: str, path: str) -> bool:
@@ -59,7 +66,7 @@ def _policy() -> dict:
     return yaml.safe_load(POLICY.read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize("tier", ["critical", "important"])
+@pytest.mark.parametrize("tier", ["critical", "important", "gateway", "browser"])
 def test_every_policy_glob_matches_a_real_file(tier: str) -> None:
     files = _production_files()
     dead = [g for g in _policy()[tier] if not any(_glob_matches(g, f) for f in files)]
@@ -71,6 +78,21 @@ def test_policy_globs_are_repo_root_relative() -> None:
     for tier in ("critical", "important"):
         for glob in policy[tier]:
             assert glob.startswith("core/"), f"{tier} glob {glob!r} must be repo-root relative (core/...)"
+    for tier in ("gateway", "browser"):
+        for glob in policy[tier]:
+            assert glob.startswith(f"apps/{tier}/"), f"{tier} glob {glob!r} must be repo-root relative (apps/{tier}/...)"
+
+
+def test_gateway_browser_pr_lane_floors_exist_and_fail_closed_when_missing(tmp_path) -> None:
+    # বাংলা: gateway/browser শুধু PR-লেনে শাসিত হয় — nightly gate ওই সব tier চালায় না
+    # (nightly --cov=core আর --tiers overall,critical,important)। তাই nightly ফ্লোর
+    # এখানে কখনো কল্পনা করা হয় না — সেটা মিথ্যা তথ্য হত। pr_lane floor-টাই একমাত্র
+    # মাপা মান (battery-এ), আর pr-lane mode fail-closed (exit 2) চালায়।
+    policy = _policy()
+    for tier in ("gateway", "browser"):
+        floor = (policy.get("pr_lane", {}).get(tier) or {}).get("floor")
+        assert isinstance(floor, (int, float)), f"pr_lane.{tier}.floor must exist (fail-closed in pr-lane mode)"
+        assert 0 <= floor <= 100
 
 
 def test_thresholds_present_for_every_tier() -> None:
