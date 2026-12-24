@@ -269,7 +269,8 @@ def test_every_workflow_reporter_is_always_nonblocking_readonly_and_terminal(pat
     # বাংলা: unified-pipeline-এ WAITING-triage gating যোগ থাকে (non-Rank-1 PR-এ skip) — always() দিয়েই শুরু
     assert reporter["if"] == "always()" or reporter["if"].startswith("always() && ")
     assert reporter["continue-on-error"] is True
-    assert set(reporter["needs"]) == set(jobs) - {"warning-summary"}
+    # intentional conflict probe
+    assert set(reporter["needs"]) == set(jobs) - {"warning-summary"}  # conflict-probe
     assert reporter["permissions"] == {"actions": "read", "checks": "read", "contents": "read"}
     assert reporter["timeout-minutes"] == 5
     assert "environment" not in reporter
