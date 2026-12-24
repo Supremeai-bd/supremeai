@@ -2,9 +2,11 @@ import asyncio
 import io
 import json
 import os
+import re
 import uuid
 import zipfile
 from datetime import UTC, datetime
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -23,6 +25,35 @@ router = APIRouter(
 # Upload directory — relative to the backend root
 UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "uploads")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
+
+# বাংলা মন্তব্য (issue #2708 Finding #8): user_id JWT-এর `sub` claim থেকে আসে —
+# issuer অদ্ভুত sub দিলে (যেমন `../` দিয়ে শুরু) পুরনো
+# `os.path.join(UPLOAD_DIR, user_id[:8])` পাথে path traversal সম্ভব ছিল।
+# এই fail-closed helper একক SSOT: (১) sub-এর প্রথম ৮ অক্ষর hex/UUID-প্যাটার্ন
+# যাচাই, (২) traversal-ক্যারেক্টার (`/`, `\`, `.`) নিষিদ্ধ, (৩) resolve
+# containment গেট — UPLOAD_DIR-এর বাইরে গেলে 400। বৈধ UUID sub-এর আচরণ
+# অপরিবর্তিত (backward-compatible); কখনো নীরবে পাস করে না (fail-loud মতবাদ)।
+_DIR_SEGMENT_RE = re.compile(r"^[0-9a-fA-F]{8}$")
+_SAFE_SUB_RE = re.compile(r"^[A-Za-z0-9_-]{1,8}$")
+
+
+def _safe_user_dir(user_id: str) -> str:
+    """UPLOAD_DIR/<sub[:8]> ফোল্ডার ফেরত দেয়; বৈধ না হলে fail-closed 400.
+
+    বাংলা: sub-এর প্রথম ৮ অক্ষর হয় hex/UUID-প্যাটার্নে হতে হবে নয়তো শুধু
+    path-safe অক্ষরে ([A-Za-z0-9_-]); তারপর resolve-containment যাচাই —
+    UPLOAD_DIR-এর বাইরে গেলে 400। symlink/aliasing-এও দ্বিতীয় স্তর হিসেবে কাজ করে।
+    """
+    if not isinstance(user_id, str) or not user_id:
+        raise HTTPException(status_code=400, detail="Invalid subject claim")
+    segment = user_id[:8]
+    if not (_DIR_SEGMENT_RE.match(segment) or _SAFE_SUB_RE.match(segment)):
+        raise HTTPException(status_code=400, detail="Invalid subject claim")
+    base_str = os.path.realpath(UPLOAD_DIR)
+    fullpath = os.path.normpath(os.path.join(base_str, segment))
+    if not fullpath.startswith(base_str + os.sep):
+        raise HTTPException(status_code=400, detail="Invalid subject claim")
+    return fullpath
 
 # Allowed MIME types and their file extensions
 # বাংলা (issue #618 ফলো-আপ, CAPABILITY_REALITY_MATRIX §3.10): ছবির পাশাপাশি
@@ -232,7 +263,7 @@ async def upload_chat_image(
     attachment_id = uuid.uuid4().hex
     original_name = file.filename or f"upload{ext}"
     safe_name = f"{attachment_id}{ext}"
-    user_dir = os.path.join(UPLOAD_DIR, user_id[:8])
+    user_dir = _safe_user_dir(user_id)  # বাংলা মন্তব্য (#2708): fail-closed containment গেট
     os.makedirs(user_dir, exist_ok=True)
     file_path = os.path.join(user_dir, safe_name)
 
@@ -348,7 +379,7 @@ async def list_uploads(user: dict = Depends(get_current_user_token)):
     if not user_id:
         raise HTTPException(status_code=401, detail="Invalid token")
 
-    user_dir = os.path.join(UPLOAD_DIR, user_id[:8])
+    user_dir = _safe_user_dir(user_id)  # বাংলা মন্তব্য (#2708): fail-closed containment গেট
     items: list[dict] = []
     if os.path.isdir(user_dir):
         for fname in sorted(os.listdir(user_dir)):
@@ -491,7 +522,7 @@ async def delete_upload(
         except OSError as e:
             logger.warning(f"Failed to delete file from disk: {e}")
     try:
-        sidecar_path = os.path.join(UPLOAD_DIR, user_id[:8], f"{attachment_id}.meta.json")
+        sidecar_path = os.path.join(_safe_user_dir(user_id), f"{attachment_id}.meta.json")  # বাংলা মন্তব্য (#2708)
         if os.path.isfile(sidecar_path):
             os.remove(sidecar_path)
     except OSError as sidecar_err:
