@@ -939,6 +939,19 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      - name: Auto-delete older PR CI runs for this PR (keep only latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT_RUN_ID: ${{ github.run_id }}
+          HEAD_BRANCH: ${{ github.head_ref }}
+        run: |
+          # বাংলা মন্তব্য: একই PR ব্রাঞ্চের আগের পুরনো সম্পন্ন PR CI রানগুলো মুছে দাও,
+          # যাতে Actions ট্যাবে এই PR-এর জন্য সবসময় শুধু ১টাই (লেটেস্ট) রান থাকে।
+          OLD_IDS=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "PR CI" --branch "$HEAD_BRANCH" --limit 20 \
+            --json databaseId,status --jq ".[] | select(.databaseId != ${CURRENT_RUN_ID} and .status == \"completed\") | .databaseId" 2>/dev/null || true)
+          for rid in $OLD_IDS; do
+            gh run delete "$rid" --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          done
       - name: Check for next eligible open PR, update branch & rerun PR CI
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || github.token }}
