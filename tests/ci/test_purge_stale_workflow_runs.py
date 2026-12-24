@@ -695,3 +695,32 @@ def test_nightly_keep_flag_raises_the_floor():
     rows = [_run(i, "success", event="schedule", age_h=72 + i) for i in range(1, 21)]
     assert len(purge.select_deletions(rows, NOW)) == 18          # default floor 2
     assert len(purge.select_deletions(rows, NOW, nightly_keep=10)) == 10
+
+
+def test_post_archive_clean_recheck_deferral_is_not_an_error(monkeypatch):
+    """বাংলা (#2692/OA-036): TelDrive আপলোডের মাঝে PR/রান বদলালে validator পরিষ্কার False দেয় —
+    ডিলিট না করে deferred বাড়াবে, errors=0 থাকবে (exit 1 নয়)।"""
+    rows = [_run(i, "success", event="push", age_h=72 + i) for i in range(1, 13)]
+    calls = {"n": 0}
+
+    def flipping_validator(_repo, _token, _run):
+        calls["n"] += 1
+        # প্রথম দুইবার (initial filter) True, পরের দুইবার (post-archive delete check) False
+        return calls["n"] <= 2
+
+    deleted_ids = []
+    monkeypatch.setattr(purge.teldrive_upload, "is_configured", lambda: True)
+    summary = purge.purge_workflow_runs(
+        "Supremeai-bd/supremeai-public",
+        "tok",
+        runs_override=rows,
+        noise_override=[],
+        archiver=lambda _r, _t, doomed: {int(r["id"]) for r, _ in doomed},
+        deleter=lambda _r, rid, _t: deleted_ids.append(rid) or True,
+        validator=flipping_validator,
+    )
+    assert deleted_ids == []
+    assert summary["archived_or_expired"] == 2
+    assert summary["deleted"] == 0
+    assert summary["deferred"] == 2
+    assert summary["errors"] == 0
