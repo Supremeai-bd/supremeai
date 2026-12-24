@@ -475,7 +475,15 @@ jobs:
               outcome = json.loads(Path("/tmp/pr-battery-status.json").read_text(encoding="utf-8")).get("outcome", "")
           except Exception:
               outcome = ""
-          print(outcome if outcome in ("stall-abort", "deadline-abort", "hard-kill") else "")
+          if outcome in ("stall-abort", "deadline-abort", "hard-kill"):
+              print(outcome)
+          else:
+              # বাংলা মন্তব্য: xdist worker OOM/SIGKILL ক্র্যাশ (node down) হলে একবার ক্লিন রিট্রাই করো।
+              try:
+                  junit = Path("/tmp/pr-battery.xml").read_text(encoding="utf-8", errors="ignore")
+              except OSError:
+                  junit = ""
+              print("xdist-worker-crash" if "crashed while running" in junit else "")
           PY
               )
               if [ -n "$RETRY" ]; then
