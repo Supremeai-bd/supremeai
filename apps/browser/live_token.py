@@ -27,6 +27,9 @@ import hashlib
 import hmac
 import os
 import time
+import logging
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "LIVE_TOKEN_PREFIX",
@@ -112,12 +115,14 @@ def verify_live_token(
         return False
     try:
         exp = int(exp_claim)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError) as exc:
+        logger.debug("live_token: token coercion failed, fail-closed")
         return False
 
     try:
         key = secret if secret is not None else get_signing_secret()
-    except RuntimeError:
+    except RuntimeError as exc:
+        logger.debug("live_token: vault unavailable, fail-closed")
         return False  # no vault secret ⇒ fail closed, never open
 
     # Recompute over the exact payload bytes as issued (key first, keygen parity).

@@ -68,7 +68,8 @@ def _findable(page: Any, selector: str, timeout_ms: int = 2000) -> bool:
     try:
         element = page.wait_for_selector(selector, timeout=timeout_ms)
         return element is not None
-    except Exception:
+    except Exception as exc:
+        logger.debug("action_cascade: findable-role probe failed, treating as not found")
         return False
 
 
@@ -108,7 +109,8 @@ async def _try_accessible_role_click(page: Any, target: str) -> dict[str, Any] |
             }
         except asyncio.CancelledError:
             raise
-        except Exception:
+        except Exception as exc:
+            logger.debug("action_cascade: accessible-role click missed, trying next role")
             # Role probe miss — try the next accessible role.
             continue
     return None

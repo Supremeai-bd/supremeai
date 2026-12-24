@@ -40,7 +40,8 @@ async def iter_duck_deltas(lines: Any) -> AsyncIterator[str]:
             return
         try:
             parsed = json.loads(data)
-        except ValueError:
+        except ValueError as exc:
+            logger.debug("duck_relay_tiers: delta line parse failed, skipping")
             continue
         message = parsed.get("message") if isinstance(parsed, dict) else None
         if message:
@@ -211,7 +212,8 @@ class DuckTiersMixin:
         try:
             async for delta in self._duck_tier(client, prompt, model):
                 return delta
-        except HTTPException:
+        except HTTPException as exc:
+            logger.debug("duck_relay_tiers: first-delta probe failed")
             return None
         return None
 

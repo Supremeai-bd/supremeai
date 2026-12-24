@@ -46,6 +46,8 @@ from typing import Any, Callable
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
+_RELAY_TASKS: set[asyncio.Task] = set()
+
 try:
     from live_token import verify_live_token  # flat layout (Dockerfile COPY *.py)
     from set_of_marks import build_marks, extract_interactive_elements, overlay_payload
@@ -123,7 +125,8 @@ def scale_point(
     try:
         sx = frame_w / float(vw) if vw and float(vw) > 0 else 1.0
         sy = frame_h / float(vh) if vh and float(vh) > 0 else 1.0
-    except (TypeError, ValueError):
+    except (TypeError, ValueError) as exc:
+        logger.debug("live_cast: scale point parse failed, defaulting to 1.0")
         sx = sy = 1.0
     return float(x) * sx, float(y) * sy
 
@@ -209,7 +212,8 @@ async def start_screencast(cdp: Any) -> dict[str, Any]:
 def _positive_dimension(value: Any, fallback: int) -> float:
     try:
         parsed = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError) as exc:
+        logger.debug("live_cast: invalid dimension, using fallback")
         return float(fallback)
     return parsed if math.isfinite(parsed) and parsed > 0 else float(fallback)
 
@@ -227,7 +231,8 @@ def scale_marks_to_frame(
             x, y, width, height = (
                 float(mark[key]) for key in ("x", "y", "width", "height")
             )
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError) as exc:
+            logger.debug("live_cast: mark transform failed, skipping mark")
             continue
         if not all(math.isfinite(value) for value in (x, y, width, height)):
             continue
@@ -293,7 +298,9 @@ def make_frame_forwarder(
             except Exception as exc:  # noqa: BLE001 — client may have gone
                 logger.debug("frame relay suppressed: %s", exc)
 
-        asyncio.create_task(_relay())
+        _relay_task = asyncio.create_task(_relay())
+        _RELAY_TASKS.add(_relay_task)
+        _relay_task.add_done_callback(_RELAY_TASKS.discard)
 
     return _on_frame
 
@@ -368,7 +375,8 @@ async def live_session_websocket(websocket: WebSocket, session_id: str) -> None:
                 message = await websocket.receive_json()
             except WebSocketDisconnect:
                 raise
-            except Exception:  # noqa: BLE001 — malformed frame from client
+            except Exception as exc:  # noqa: BLE001 — malformed frame from client
+                logger.debug("live_cast: malformed client frame, sending error")
                 await _send_error(websocket, "invalid message: expected JSON object")
                 continue
 
@@ -389,6 +397,7 @@ async def live_session_websocket(websocket: WebSocket, session_id: str) -> None:
                         page, action, message.get("data") or {}
                     )
                 except Exception as exc:  # noqa: BLE001 — page-level failure
+                    logger.debug("live_cast: frame action failed: exc")
                     result = {
                         "action": action,
                         "status": "error",

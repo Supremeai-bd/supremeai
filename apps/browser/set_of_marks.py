@@ -18,6 +18,9 @@ from __future__ import annotations
 
 import json
 from typing import Any
+import logging
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "MARK_CAP",
@@ -71,7 +74,8 @@ def _bbox_of(element: dict[str, Any]) -> tuple[float, float, float, float] | Non
             x, y, w, h = (float(v) for v in raw)
         else:
             return None
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError) as exc:
+        logger.debug("set_of_marks: bbox read failed")
         return None
     if w <= 0 or h <= 0:
         return None
@@ -155,12 +159,14 @@ async def extract_interactive_elements(page: Any) -> list[dict[str, Any]]:
     """
     try:
         raw = await page.evaluate(INTERACTIVE_JS)
-    except Exception:  # noqa: BLE001 — page may be gone/navigating
+    except Exception as exc:  # noqa: BLE001 — page may be gone/navigating
+        logger.debug("set_of_marks: interactive extraction failed, page may be gone")
         return []
     if isinstance(raw, str):
         try:
             raw = json.loads(raw)
-        except ValueError:
+        except ValueError as exc:
+            logger.debug("set_of_marks: element parse failed")
             return []
     if not isinstance(raw, list):
         return []

@@ -12,6 +12,7 @@ import logging
 import os
 import sys
 from typing import Any
+from urllib.parse import urlparse
 
 if sys.platform == "win32":
     try:
@@ -27,6 +28,20 @@ except ImportError:
     pyotp = None
 
 from credential_vault import CredentialVault
+
+def _host_is(url: str, domain: str) -> bool:
+    """Host-exact URL match — CodeQL py/incomplete-url-substring-sanitization.
+
+    Substring checks (`"gemini.google.com" in page.url`) are spoofable via
+    URLs like ``https://evil.example/#gemini.google.com``; compare the
+    parsed hostname (exact or dot-suffix) instead.
+    """
+    try:
+        host = (urlparse(url).hostname or "").lower()
+    except ValueError as exc:
+        logger.debug("url host parse failed (%s): %s", url, exc)
+        return False
+    return host == domain or host.endswith("." + domain)
 from playwright.async_api import Page
 
 logger = logging.getLogger("ghost_tower.auto_login")
@@ -54,7 +69,7 @@ async def handle_google_flow(
 
     while asyncio.get_event_loop().time() - start_time < timeout_seconds:
         # Check if already reached Gemini app
-        if "gemini.google.com" in page.url and "accounts.google.com" not in page.url:
+        if _host_is(page.url, "gemini.google.com") and not _host_is(page.url, "accounts.google.com"):
             return True
 
         # A. Check for "Choose an account" list (Only if not already on password screen)
@@ -161,12 +176,12 @@ async def handle_google_flow(
             await asyncio.sleep(2)
 
         # G. Break early if we have reached gemini.google.com/app
-        if "gemini.google.com" in page.url and "accounts.google.com" not in page.url:
+        if _host_is(page.url, "gemini.google.com") and not _host_is(page.url, "accounts.google.com"):
             return True
 
         await asyncio.sleep(1)
 
-    return "accounts.google.com" not in page.url
+    return not _host_is(page.url, "accounts.google.com")
 
 
 async def auto_login_gemini(
@@ -202,7 +217,7 @@ async def auto_login_gemini(
     logger.info(f"Initiating autonomous login for {email} ...")
 
     # 1. Navigate to Gemini to check if already logged in
-    if "gemini.google.com" not in page.url:
+    if not _host_is(page.url, "gemini.google.com"):
         await page.goto("https://gemini.google.com/app", wait_until="domcontentloaded")
         await asyncio.sleep(2)
 
@@ -210,7 +225,7 @@ async def auto_login_gemini(
     sign_in_candidate = await page.query_selector(
         'a[href*="accounts.google.com"], button:has-text("Sign in")'
     )
-    if not sign_in_candidate and "accounts.google.com" not in page.url:
+    if not sign_in_candidate and not _host_is(page.url, "accounts.google.com"):
         logger.info("Already logged in to Gemini!")
         return True
 
@@ -234,7 +249,7 @@ async def auto_login_gemini(
     # 5. Wait for redirect back to gemini.google.com/app
     start_time = asyncio.get_event_loop().time()
     while asyncio.get_event_loop().time() - start_time < timeout_seconds:
-        if "gemini.google.com" in page.url and "accounts.google.com" not in page.url:
+        if _host_is(page.url, "gemini.google.com") and not _host_is(page.url, "accounts.google.com"):
             sign_in_check = await page.query_selector('a[href*="accounts.google.com"]')
             if not sign_in_check:
                 logger.info(
@@ -297,10 +312,11 @@ async def auto_login_via_google_sso(
         )
         await asyncio.sleep(2)
         return success
-    except Exception:
+    except Exception as exc:
+        logger.debug("auto_login: google SSO redirect handling failed")
         # Redirect in same window
         await asyncio.sleep(2)
-        if "accounts.google.com" in page.url:
+        if _host_is(page.url, "accounts.google.com"):
             return await handle_google_flow(
                 page, email=email, password=password, totp_secret=totp_secret
             )

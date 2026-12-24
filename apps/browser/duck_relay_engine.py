@@ -126,7 +126,8 @@ class DuckAiEngine(DuckTiersMixin):
                         content = str(msg.get("content") or "").strip()
                         if content:
                             return content
-                except Exception:
+                except Exception as exc:
+                    logger.debug("duck_relay: response text read failed")
                     text = resp.text.strip()
                     if text:
                         return text

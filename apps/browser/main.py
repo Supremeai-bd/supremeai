@@ -138,7 +138,8 @@ if _scraper is not None and _agent is not None:
 
             _verify_stealth_secret(request)
             return
-        except ImportError:
+        except ImportError as exc:
+            logger.debug("browser.main: scraper secret module missing")
             pass
         expected = os.getenv("STEALTH_WEBHOOK_SECRET", "").strip()
         is_prod = bool(

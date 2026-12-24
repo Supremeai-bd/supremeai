@@ -16,6 +16,9 @@ from __future__ import annotations
 from typing_extensions import Self
 
 from .config import BrowserProfile, get_profile
+import logging
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "BrowserSessionManager",
@@ -37,11 +40,13 @@ def playwright_available() -> bool:
     try:
         import patchright  # noqa: F401
         return True
-    except ImportError:
+    except ImportError as exc:
+        logger.debug("runtime.session_manager: playwright not installed")
         pass
     try:
         import playwright  # noqa: F401
-    except ImportError:
+    except ImportError as exc:
+        logger.debug("runtime.session_manager: playwright import failed, unavailable")
         return False
     return True
 
