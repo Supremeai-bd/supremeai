@@ -317,7 +317,7 @@ jobs:
     # সারাংশ কেউ পড়ে না। schedule/dispatch-এ আগের মতো সবসময় (দৈনিক warning ছবি)।
     if: always() && (!cancelled() || contains(needs.*.result, 'failure')) && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
     continue-on-error: true
-    needs: [resolve-execution-tier, fatal-gate, cd-deploy, cd-rollback, sle-receipt, mirror-sync, wake-next-rank-1-pr, active-slot-status]
+    needs: [resolve-execution-tier, fatal-gate, cd-deploy, cd-rollback, sle-receipt, mirror-sync, wake-next-rank-1-pr, active-slot-status, auto-prune-caches]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -453,6 +453,25 @@ jobs:
             echo "Branch already up-to-date; rerunning PR CI run $RUN_ID for $NEXT_BRANCH (attempt=$RUN_ATTEMPT)"
             gh run rerun "$RUN_ID" --repo "$GITHUB_REPOSITORY" || true
           fi
+
+  auto-prune-caches:
+    name: "🧹 Auto-Prune Actions Caches (>= 8GB)"
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Prune closed-PR & cold main caches if usage >= 8GB
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ops/ci/prune_actions_caches.py --repo "$GITHUB_REPOSITORY" --threshold-mb 8192 --keep-main 35
 
   active-slot-status:
     name: "🔀 Active Backend Slot Status (Slot A vs Slot B)"
