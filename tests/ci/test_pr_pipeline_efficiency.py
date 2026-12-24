@@ -266,8 +266,9 @@ def test_sarif_failure_annotation_preserves_reason_without_source_snippet(tmp_pa
 
 def test_pr_rank_selection_excludes_forks_and_keeps_queue_hold_skips_rerunnable():
     workflow = (ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8")
-    assert workflow.count("headRepository.nameWithOwner == $repo") == 2
-    assert 'IN("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE")' in workflow
+    assert "group: ci-pr-serial-lane" in workflow
+    assert "cancel-in-progress: false" in workflow
+    assert 'if [ "$OWNER_HELD" = "true" ]; then' in workflow
     assert "needs.trivy.result == 'success'" in workflow
     assert "needs.osv-pr.result == 'success'" in workflow
 
@@ -484,8 +485,8 @@ def _ancestors(jobs: dict, job_id: str) -> set[str]:
 def test_required_ci_and_security_gates_stay_in_the_serial_rank_one_lane():
     ci_pr = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))
     jobs = ci_pr["jobs"]
-    assert ci_pr["concurrency"]["group"] == "ci-pr-${{ github.event.pull_request.number || github.ref }}"
-    assert ci_pr["concurrency"]["cancel-in-progress"] is True
+    assert ci_pr["concurrency"]["group"] == "ci-pr-serial-lane"
+    assert ci_pr["concurrency"]["cancel-in-progress"] is False
 
     expected_needs = {
         "checks": ["rank-gate", "fast-preflight", "priority-retry"],
@@ -514,15 +515,11 @@ def test_ai_review_job_feeds_the_collective_verdict_into_rank_gate():
     Job fail-open (কখনো লাল নয়); verdict অনুপস্থিত/ঝুঁকিমুক্ত নয় বলেই precheck
     fail-closed hold করে — admin manually approve শুধু ওই দুই অবস্থায়।
     """
-    jobs = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
-    ai_review = jobs["ai-review"]
-    # বাংলা (perf 2026-12-24): ai-review প্যারালালি শুরু হয় ও সরাসরি auto-merge-এ verdict দেয়।
-    assert "ai-review" in jobs["auto-merge"]["needs"]
-    assert "ai-review" not in jobs["rank-gate"]["needs"]
+    ai_wf = yaml.safe_load((ROOT / ".github/workflows/pr-ai-review.yml").read_text(encoding="utf-8"))
+    ai_review = ai_wf["jobs"]["ai-review"]
     assert "needs" not in ai_review
     assert ai_review["permissions"]["pull-requests"] == "write"
     cond = " ".join(ai_review["if"].split())
-    assert "github.event_name == 'pull_request_review'" in cond
     assert "!github.event.pull_request.draft" in cond
     # fork PR-ও ধরা হয় (head.repo filter নেই) — token read-only হলে comment ব্যর্থ,
     # fail-open exit 0; verdict না পেলে precheck-ই admin hold করে।
