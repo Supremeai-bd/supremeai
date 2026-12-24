@@ -29,11 +29,12 @@ RUN python -c "import aiohttp, boto3, bs4, email_validator, greenlet, litellm, s
 COPY --chown=supremeai:supremeai . .
 RUN mkdir -p /app/data /app/uploads /app/logs /app/tmp && chown -R supremeai:supremeai /app/data /app/uploads /app/logs /app/tmp
 
-# Make `core` an importable package at runtime (main.py uses `from core.xxx`).
-# Docker WORKDIR is /app (= core contents), so expose a real `core` package under
-# /opt (persistent, not /tmp which may be cleared at runtime) and put /opt on
-# PYTHONPATH so `import core` resolves. PYTHONPATH=/opt keeps /opt on sys.path.
-RUN rm -rf /opt/core && mkdir -p /opt/core && cp -r /app/. /opt/core/ && touch /opt/core/__init__.py
+# Make both `core` and `apps.core` importable packages at runtime
+# (main.py/worker.py use `from core.xxx` while newer modules use `from apps.core.xxx`).
+# Docker WORKDIR is /app (= core contents), so expose /opt/core and symlink /opt/apps/core -> /opt/core.
+RUN rm -rf /opt/core /opt/apps && mkdir -p /opt/core /opt/apps \
+    && cp -r /app/. /opt/core/ && touch /opt/core/__init__.py /opt/apps/__init__.py \
+    && ln -s /opt/core /opt/apps/core
 
 # Heavy verification belongs to the dedicated CI runner, not the production
 # image build. Keeping it here makes every Render auto-deploy run the full

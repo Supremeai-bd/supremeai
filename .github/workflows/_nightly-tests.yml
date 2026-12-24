@@ -397,6 +397,8 @@ jobs:
       - name: Mutation advisory (Phase 2 — changed-since, critical-path)
         continue-on-error: true
         run: |
+          # বাংলা মন্তব্য: shallow checkout-এ HEAD~1 না থাকলে fetch করে নাও যাতে mutation_testing.py exit 2 না খায়।
+          git fetch --depth=2 origin main 2>/dev/null || true
           python ops/testing/mutation_testing.py --target . --recursive \
             --changed-since "HEAD~1" --max-mutants 5 --timeout 60 --advisory \
             --test-command "python -m pytest -x -q --timeout=45 -p no:cacheprovider"
@@ -405,11 +407,15 @@ jobs:
         id: ratchet_gate
         run: |
           set -uo pipefail
+          # বাংলা মন্তব্য: কোনো .rc ফাইল ফাঁকা/অনুপস্থিত থাকলে fallback '1' দিয়ে argparse exit 2 ঠেকাও।
+          RC_CORE="$(cat /tmp/fs_core_tests.rc 2>/dev/null || true)"; RC_CORE="${RC_CORE:-1}"
+          RC_GW="$(cat /tmp/fs_gateway.rc 2>/dev/null || true)"; RC_GW="${RC_GW:-1}"
+          RC_TESTS="$(cat /tmp/fs_tests.rc 2>/dev/null || true)"; RC_TESTS="${RC_TESTS:-1}"
           python ops/ci/full_suite_ratchet_gate.py \
             /tmp/fs_core_tests.txt /tmp/fs_gateway.txt /tmp/fs_tests.txt \
-            --pytest-rc "$(cat /tmp/fs_core_tests.rc)" \
-            --pytest-rc "$(cat /tmp/fs_gateway.rc)" \
-            --pytest-rc "$(cat /tmp/fs_tests.rc)" \
+            --pytest-rc "$RC_CORE" \
+            --pytest-rc "$RC_GW" \
+            --pytest-rc "$RC_TESTS" \
             --prune-stale \
             --write-current /tmp/full-suite-current.json \
             --flaky-quarantine ops/ci/flaky_quarantine.json \
