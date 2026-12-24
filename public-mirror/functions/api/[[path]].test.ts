@@ -237,6 +237,28 @@ describe('functions/api/[[path]] — same-origin reverse proxy (#589 #11)', () =
     }
   });
 
+  it('fails over to FALLBACK_UPSTREAM_ORIGIN on 404 for /api/workspace/browser-live/*', async () => {
+    const urls: string[] = [];
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      urls.push(url);
+      if (new URL(url).origin === PRIMARY_ORIGIN) {
+        return new Response('not found', { status: 404 });
+      }
+      return new Response(JSON.stringify({ sessions: [] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as unknown as typeof fetch;
+
+    const res = await onRequest(makeContext('/api/workspace/browser-live/sessions'));
+    expect(res.status).toBe(200);
+    expect(urls).toEqual([
+      `${PRIMARY_ORIGIN}/api/workspace/browser-live/sessions`,
+      `${FALLBACK_UPSTREAM_ORIGIN}/api/workspace/browser-live/sessions`,
+    ]);
+  });
+
   it('converts persistent HTML Cloudflare challenges into JSON 503 with CF_EDGE_CHALLENGE', async () => {
     globalThis.fetch = vi.fn(
       async () =>
