@@ -15,7 +15,6 @@ import os
 import sys
 
 from playwright.async_api import BrowserContext, Page, async_playwright
-from urllib.parse import urlparse
 
 # Import local credential vault and google flow
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
