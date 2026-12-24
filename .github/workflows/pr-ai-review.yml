@@ -1,0 +1,99 @@
+# =============================================================================
+# PR AI Review — Standalone Pipeline (independent of ci-pr-serial-lane)
+# =============================================================================
+# বাংলা মন্তব্য: PR ওপেন বা আপডেট হলেই আলাদা ওয়ার্কফ্লো থেকে 🤖 AI PR Review চলে,
+# রেটিং ([AI MERGE XX%] / [AI REVIEW XX%]) দেয় এবং owner_approval.py precheck চালিয়ে
+# সাথে সাথেই আনব্লক বা hold:owner-review বসিয়ে দেয় — মূল PR CI (ci-pr-serial-lane) আটকায় না।
+
+name: PR AI Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: pr-ai-review-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ai-review:
+    name: "🤖 AI PR Review (collective verdict)"
+    if: >-
+      github.event.pull_request.base.ref == 'main' &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/python-setup
+        with:
+          checkout: "false"
+      - name: Post collective AI review & rating
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CI_RUN_ID: ${{ github.run_id }}
+          INFISICAL_HOST: https://app.infisical.com
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+          INFISICAL_ALLOW_EMPTY: "1"
+          LLM_PROVIDER_KEYS: ${{ secrets.LLM_PROVIDER_KEYS }}
+          SUPREMEAI_API_KEY: ${{ secrets.SUPREMEAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_API_KEYS: ${{ secrets.GROQ_API_KEYS }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+          CEREBRAS_API_KEYS: ${{ secrets.CEREBRAS_API_KEYS }}
+          SAMBANOVA_API_KEYS: ${{ secrets.SAMBANOVA_API_KEYS }}
+          NVIDIA_API_KEYS: ${{ secrets.NVIDIA_API_KEYS }}
+          COHERE_API_KEYS: ${{ secrets.COHERE_API_KEYS }}
+          TOGETHER_API_KEY: ${{ secrets.TOGETHER_API_KEY }}
+          KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
+          KILO_API_KEYS: ${{ secrets.KILO_API_KEYS }}
+        run: |
+          python ops/runtime/infisical_bootstrap.py \
+            python ops/ci/ai_pr_review.py --pr "$PR_NUMBER"
+      - name: Apply AI verdict unblock / hold:owner-review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 ops/ci/owner_approval.py precheck --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER"
+
+  warning-summary:
+    name: "Summarize Workflow Warnings"
+    if: always()
+    continue-on-error: true
+    needs: [ai-review]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    steps:
+      - name: Checkout trusted default branch
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Summarize source run annotations and log indicators
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ github.run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
+          SOURCE_HEAD_SHA: ${{ github.sha }}
+        run: python3 ops/ci/workflow_annotation_summary.py

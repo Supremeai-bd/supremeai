@@ -800,64 +800,6 @@ jobs:
   # ── ③.4 AI PR Review (collective verdict): tiny-AI deterministic signals + LLM panel —
   #      owner_approval.precheck (inside rank-gate) reads the stored verdict to decide
   #      whether the admin hold is needed at all (owner decision 2026-12-21) ──
-  ai-review:
-    name: "🤖 AI PR Review (collective verdict)"
-    # বাংলা: advisory contract অপরিবর্তিত — নিজে কখনো লাল হয় না (fail-open, exit 0);
-    # verdict না পেলে/LLM key না থাকলে precheck-ই fail-closed hold করে (admin manual)।
-    # trusted main checkout + PR diff শুধু GitHub API থেকে — PR-authored কোড চলে না।
-    # বাংলা (perf): fast-preflight/priority-retry-এর আউটপুট লাগে না, তাই প্যারালালি শুরু হয় (~20-30s সাশ্রয়)।
-    if: >-
-      (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
-      github.event.action != 'closed' &&
-      github.event.pull_request.base.ref == 'main' &&
-      !github.event.pull_request.draft &&
-      contains(fromJSON('["opened", "reopened", "ready_for_review", "synchronize", "submitted"]'), github.event.action)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: main
-          fetch-depth: 0 # ai_pr_review reads main's recent blob history (revert/resurrect signals)
-          persist-credentials: false
-      - uses: ./.github/actions/python-setup
-        with:
-          checkout: "false"
-      - name: Post collective AI review (verdict payload for precheck)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          CI_RUN_ID: ${{ github.run_id }}
-          # Infisical supplies the LLM key pools; repo secrets are the fallback
-          # (same convention as ai-pr-review / _nightly-monitors.yml). সব খালি হলে
-          # verdict unavailable → precheck fail-closed hold (admin manual)।
-          INFISICAL_HOST: https://app.infisical.com
-          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
-          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
-          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
-          INFISICAL_ALLOW_EMPTY: "1"
-          LLM_PROVIDER_KEYS: ${{ secrets.LLM_PROVIDER_KEYS }}
-          SUPREMEAI_API_KEY: ${{ secrets.SUPREMEAI_API_KEY }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          GROQ_API_KEYS: ${{ secrets.GROQ_API_KEYS }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
-          CEREBRAS_API_KEYS: ${{ secrets.CEREBRAS_API_KEYS }}
-          SAMBANOVA_API_KEYS: ${{ secrets.SAMBANOVA_API_KEYS }}
-          NVIDIA_API_KEYS: ${{ secrets.NVIDIA_API_KEYS }}
-          COHERE_API_KEYS: ${{ secrets.COHERE_API_KEYS }}
-          TOGETHER_API_KEY: ${{ secrets.TOGETHER_API_KEY }}
-          KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
-          KILO_API_KEYS: ${{ secrets.KILO_API_KEYS }}
-        run: |
-          python ops/runtime/infisical_bootstrap.py \
-            python ops/ci/ai_pr_review.py --pr "$PR_NUMBER"
-
   # ── ③.5 Dynamic Rank-1 Gate: only lowest-numbered non-failing open PR may merge ──
   rank-gate:
     name: "Dynamic Rank-1 Gate"
@@ -912,14 +854,13 @@ jobs:
   # ── ④ Auto-merge: all CI, trusted approval decision, and freshness must succeed ──
   auto-merge:
     name: "Auto-Merge (enable squash)"
-    needs: [fast-preflight, priority-retry, ai-review, checks, tests, codeql, edge-gateway, trivy, osv-pr, branch-freshness, rank-gate]
+    needs: [fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, trivy, osv-pr, branch-freshness, rank-gate]
     # always() disables Actions' implicit success() shortcut, so enumerate every
     # dependency explicitly. Failure, skipped, cancelled, or unknown all block.
     if: >-
       always() && !cancelled() &&
       needs.fast-preflight.result == 'success' &&
       needs.priority-retry.result == 'success' &&
-      needs.ai-review.result == 'success' &&
       needs.checks.result == 'success' &&
       needs.tests.result == 'success' &&
       needs.codeql.result == 'success' &&
@@ -1155,7 +1096,7 @@ jobs:
     name: "Summarize Workflow Warnings"
     if: always() && needs.rank-gate.outputs.is_rank_1 == 'true'
     continue-on-error: true
-    needs: [conflict-label, rank-gate, fast-preflight, priority-retry, ai-review, ai-pr-review, checks, tests, codeql, edge-gateway, branch-freshness, auto-merge, trivy, osv-pr]
+    needs: [conflict-label, rank-gate, fast-preflight, priority-retry, ai-pr-review, checks, tests, codeql, edge-gateway, branch-freshness, auto-merge, trivy, osv-pr]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
