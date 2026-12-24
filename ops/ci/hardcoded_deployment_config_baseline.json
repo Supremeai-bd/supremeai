@@ -35,6 +35,7 @@
     "public-mirror/public/_headers": 1,
     "public-mirror/server.ts": 1,
     "public-mirror/src-tauri/tauri.conf.json": 1,
-    "public-mirror/src/generated/studioContracts.ts": 2
+    "public-mirror/src/generated/studioContracts.ts": 2,
+    "public-mirror/src/shared/securityHeaders.ts": 2
   }
 }
