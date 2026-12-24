@@ -830,8 +830,9 @@ jobs:
     name: "Dynamic Rank-1 Gate"
     # বাংলা (priority-retry reorder): failed-job recheck pass হলেই rank list-এ
     # যায়; retry fail হলে rank-gate + ভারী lane skip = সস্তা লাল run।
-    # ai-review আগে = precheck-এর collective verdict একই রানেই পাওয়া যায় (owner 2026-12-21)।
-    needs: [fast-preflight, priority-retry, ai-review]
+    # বাংলা (perf): ai-review এখন শুধু auto-merge-এ ওয়্যার করা — rank-gate ~10s-এ শেষ হয়ে
+    # checks/tests/codeql/trivy-এর সাথে ai-review একসাথে প্যারালালি চলবে (~45-60s সাশ্রয়)।
+    needs: [fast-preflight, priority-retry]
     if: >-
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.action != 'closed' &&
@@ -929,7 +930,7 @@ jobs:
   # ── ④ Auto-merge: all CI, trusted approval decision, and freshness must succeed ──
   auto-merge:
     name: "Auto-Merge (enable squash)"
-    needs: [fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, trivy, osv-pr, branch-freshness, rank-gate]
+    needs: [fast-preflight, priority-retry, ai-review, checks, tests, codeql, edge-gateway, trivy, osv-pr, branch-freshness, rank-gate]
     # always() disables Actions' implicit success() shortcut, so enumerate every
     # dependency explicitly. Failure, skipped, cancelled, or unknown all block.
     if: >-
