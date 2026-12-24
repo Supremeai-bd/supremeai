@@ -47,7 +47,7 @@ def test_auto_merge_requires_every_ci_dependency_to_succeed():
     ci_gates = {"fast-preflight", "priority-retry", "checks", "tests", "codeql", "edge-gateway"}
     security_gates = {"trivy", "osv-pr"}
     dependencies = auto_merge["needs"]
-    assert set(dependencies) == ci_gates | security_gates | {"branch-freshness", "rank-gate"}
+    assert set(dependencies) == ci_gates | security_gates | {"branch-freshness", "rank-gate", "ai-review"}
     assert "needs.rank-gate.outputs.held == 'false'" in condition
     for dependency in dependencies:
         assert re.search(rf"needs\.{re.escape(dependency)}\.result\s*==\s*'success'\s*&&", condition)

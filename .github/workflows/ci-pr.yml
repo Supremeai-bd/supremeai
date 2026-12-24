@@ -939,6 +939,7 @@ jobs:
       always() && !cancelled() &&
       needs.fast-preflight.result == 'success' &&
       needs.priority-retry.result == 'success' &&
+      needs.ai-review.result == 'success' &&
       needs.checks.result == 'success' &&
       needs.tests.result == 'success' &&
       needs.codeql.result == 'success' &&
