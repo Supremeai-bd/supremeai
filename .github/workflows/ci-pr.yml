@@ -880,8 +880,11 @@ jobs:
             --json databaseId,headBranch | jq -r --argjson open "$OPEN_BRANCHES" "[.[] | select(.databaseId != ${CURRENT_RUN_ID}) | select(.headBranch != \"${CURRENT_BRANCH}\") | select(.headBranch as \$b | \$open | index(\$b) != null)] | .[0].headBranch // empty")
           if [ -n "$OTHER_ACTIVE" ]; then
             echo "is_rank_1=false" >> "$GITHUB_OUTPUT"
+            # বাংলা মন্তব্য: অন্য PR CI চালু থাকলে এই PR-কে লাল/FAILED না করে শান্তভাবে হোল্ড (exit 0) করো;
+            # নিচের সব ভারী জব `is_rank_1 == 'true'` শর্তে আপনাআপনি skip হবে।
             echo "::notice::PR #$PR_NUMBER held — another PR CI run ($OTHER_ACTIVE) is currently in progress."
-            exit 1
+            echo "⏸️ **Held in queue:** another PR CI run (\`$OTHER_ACTIVE\`) is currently in progress. Heavy lanes skipped cleanly." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
           # বাংলা মন্তব্য: ওপেন থাকা non-draft PR-গুলোর মধ্যে সবচেয়ে ছোট নম্বরের
           # নন-ফেইলিং PR-টিই Rank-1; সেটি ফেইল করলে পরবর্তী PR স্বয়ংক্রিয়ভাবে Rank-1 হয়।
@@ -916,8 +919,11 @@ jobs:
                 fi
               fi
             fi
+            # বাংলা মন্তব্য: Rank-1 না হলে লাল/FAILED না করে শান্তভাবে হোল্ড (exit 0) করো;
+            # নিচের সব ভারী জব `is_rank_1 == 'true'` শর্তে আপনাআপনি skip হবে এবং Rank-1 PR-এর পর এটি জাগ্রত হবে।
             echo "::notice::PR #$PR_NUMBER held — waiting for Rank-1 PR #${ACTIVE_RANK_1:-unknown} to merge or fail."
-            exit 1
+            echo "⏸️ **Held in queue:** waiting for active Rank-1 PR #${ACTIVE_RANK_1:-unknown} to merge or fail. Heavy lanes skipped cleanly." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
 
   # ── ④ Auto-merge: all CI, trusted approval decision, and freshness must succeed ──
