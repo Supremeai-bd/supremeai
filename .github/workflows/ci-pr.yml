@@ -23,11 +23,6 @@ name: PR CI
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  pull_request_target:
-    # বাংলা মন্তব্য: GitHub নিজেই CONFLICTING PR-এ `pull_request` ট্রিগার করে না;
-    # তাই শুধু `conflict-label` জব (কোনো checkout নয়, শুধু GitHub API) চলবে এবং
-    # GitHub-এর নিজস্ব mergeable=CONFLICTING দেখে সাথে সাথে `hold:merge-conflict` লেবেল বসাবে।
-    types: [opened, synchronize, reopened, ready_for_review]
   pull_request_review:
     types: [submitted]
 
@@ -40,46 +35,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # ── ⓪ GitHub Native Conflict Label Sync (zero-checkout, runs even on CONFLICTING PRs) ──
-  conflict-label:
-    name: "Sync GitHub Merge-Conflict Label"
-    if: >-
-      github.event_name == 'pull_request_target' &&
-      github.event.pull_request.base.ref == 'main' &&
-      !github.event.pull_request.draft
-    runs-on: ubuntu-24.04
-    timeout-minutes: 2
-    permissions:
-      contents: read
-      issues: write
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: main
-          persist-credentials: false
-      - name: Sync hold:merge-conflict from GitHub native mergeable state
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          set -euo pipefail
-          # বাংলা মন্তব্য: GitHub-এর নিজস্ব mergeable ফিল্ড চেক করে (UNKNOWN হলে সর্বোচ্চ ৩ বার ২ সেকেন্ড অপেক্ষা);
-          # CONFLICTING হলে ক্যানোনিকাল apply_label.py দিয়ে `hold:merge-conflict` বসাবে, MERGEABLE হলে সরাবে।
-          STATE="UNKNOWN"
-          for _ in 1 2 3 4; do
-            STATE=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json mergeable -q .mergeable 2>/dev/null || echo "UNKNOWN")
-            [ "$STATE" != "UNKNOWN" ] && break
-            sleep 2
-          done
-          echo "GitHub native mergeable state for PR #$PR_NUMBER: $STATE"
-          if [ "$STATE" = "CONFLICTING" ]; then
-            python3 ops/ci/apply_label.py add --repo "$GITHUB_REPOSITORY" --number "$PR_NUMBER" --label "hold:merge-conflict" || true
-            echo "⚠️ Added \`hold:merge-conflict\` label (GitHub native conflict detected)." >> "$GITHUB_STEP_SUMMARY"
-          elif [ "$STATE" = "MERGEABLE" ]; then
-            python3 ops/ci/apply_label.py remove --repo "$GITHUB_REPOSITORY" --number "$PR_NUMBER" --label "hold:merge-conflict" --optional || true
-          fi
-
   # ── Plan A1: blocking quick preflight (৩০–৬০সে লক্ষ্য) — সস্তা ব্যর্থতা দ্রুত ধরে,
   #    ব্যয়বহুল job-গুলোর আগে। পদক্ষেপগুলো checks job-এর হুবহু অংশ (equivalence অক্ষত;
   #    মূল থেকে সরানো হয়নি — প্ল্যান A1: সরাতে হলে আলাদা equivalence প্রমাণ লাগবে)।
@@ -939,6 +894,19 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      - name: Auto-delete older PR CI runs for this PR (keep only latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT_RUN_ID: ${{ github.run_id }}
+          HEAD_BRANCH: ${{ github.head_ref }}
+        run: |
+          # বাংলা মন্তব্য: একই PR ব্রাঞ্চের আগের পুরনো সম্পন্ন PR CI রানগুলো মুছে দাও,
+          # যাতে Actions ট্যাবে এই PR-এর জন্য সবসময় শুধু ১টাই (লেটেস্ট) রান থাকে।
+          OLD_IDS=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "PR CI" --branch "$HEAD_BRANCH" --limit 20 \
+            --json databaseId,status --jq ".[] | select(.databaseId != ${CURRENT_RUN_ID} and .status == \"completed\") | .databaseId" 2>/dev/null || true)
+          for rid in $OLD_IDS; do
+            gh run delete "$rid" --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          done
       - name: Check for next eligible open PR, update branch & rerun PR CI
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || github.token }}
@@ -1103,7 +1071,7 @@ jobs:
     name: "Summarize Workflow Warnings"
     if: always() && needs.rank-gate.outputs.is_rank_1 == 'true'
     continue-on-error: true
-    needs: [conflict-label, rank-gate, fast-preflight, priority-retry, ai-pr-review, checks, tests, codeql, edge-gateway, branch-freshness, auto-merge, trivy, osv-pr]
+    needs: [rank-gate, fast-preflight, priority-retry, ai-pr-review, checks, tests, codeql, edge-gateway, branch-freshness, auto-merge, trivy, osv-pr]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

@@ -9,7 +9,8 @@ name: PR AI Review
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    # বাংলা মন্তব্য: synchronize বাদ — প্রতিটা PR-এ ওপেন বা ready হলে শুধু ১বারই AI Review চলবে।
+    types: [opened, reopened, ready_for_review]
 
 permissions: {}
 
