@@ -29,6 +29,7 @@ from typing import Any
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_SEED = HERE / "traces_seed.jsonl"
+DEFAULT_TEACHER = HERE / "teacher_traces.jsonl"
 DEFAULT_OUT = HERE
 
 #: Mirrors gateway F2 writer + Brain ExperienceRecordRequest bounds.
@@ -241,9 +242,25 @@ def check_floors(mapping: dict[str, str]) -> dict[str, int]:
     return counts
 
 
-def build(seed: Path | str, out_dir: Path | str, salt: str) -> dict[str, Any]:
+def build(
+    seed: Path | str,
+    out_dir: Path | str,
+    salt: str,
+    *,
+    teacher: Path | str | None = None,
+) -> dict[str, Any]:
     """Validate → split → write samples + manifests; returns the review report."""
     traces = load_traces(seed)
+    # বাংলা মন্তব্য (#2596 E4-A): teacher_traces.jsonl থাকলে স্বয়ংক্রিয়ভাবে seed-এর সাথে
+    # merge হয়ে সরাসরি HF LoRA end-use SFT dataset (`problem_solving_sft.jsonl`)-এ যাবে।
+    if teacher is not None:
+        teacher_path = Path(teacher)
+        if teacher_path.exists() and teacher_path.stat().st_size > 0:
+            seen_ids = {t["trace_id"] for t in traces}
+            for t in load_traces(teacher_path):
+                if t["trace_id"] not in seen_ids:
+                    traces.append(t)
+                    seen_ids.add(t["trace_id"])
     mapping = split_dataset(traces, salt)
     counts = check_floors(mapping)
     out = Path(out_dir)
@@ -324,11 +341,12 @@ def build(seed: Path | str, out_dir: Path | str, salt: str) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build the Problem-Solving Trace SFT dataset")
     parser.add_argument("--seed", default=str(DEFAULT_SEED), help="Input trace JSONL (F2 schema)")
+    parser.add_argument("--teacher", default=str(DEFAULT_TEACHER), help="Optional Gateway teacher trace JSONL (merged if non-empty)")
     parser.add_argument("--out", default=str(DEFAULT_OUT), help="Output directory")
     parser.add_argument("--salt", default=DEFAULT_SALT, help="Split salt (change → new split)")
     args = parser.parse_args(argv)
     try:
-        report = build(args.seed, args.out, args.salt)
+        report = build(args.seed, args.out, args.salt, teacher=args.teacher)
     except DatasetError as exc:
         print(f"trace-dataset error: {exc}", file=sys.stderr)
         return 2
