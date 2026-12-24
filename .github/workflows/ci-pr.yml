@@ -29,8 +29,10 @@ on:
 permissions: {}
 
 concurrency:
-  group: ci-pr-serial-lane
-  cancel-in-progress: false
+  # বাংলা (perf 2026-12-24): per-PR cancel-in-progress=true — একই PR-এ নতুন push হলে
+  # পুরনো stale রান সাথে সাথে cancel হবে (ভিন্ন PR serial করার কাজ Dynamic Rank-1 Gate করে)।
+  group: ci-pr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   # ── Plan A1: blocking quick preflight (৩০–৬০সে লক্ষ্য) — সস্তা ব্যর্থতা দ্রুত ধরে,
@@ -772,7 +774,7 @@ jobs:
     # বাংলা: advisory contract অপরিবর্তিত — নিজে কখনো লাল হয় না (fail-open, exit 0);
     # verdict না পেলে/LLM key না থাকলে precheck-ই fail-closed hold করে (admin manual)।
     # trusted main checkout + PR diff শুধু GitHub API থেকে — PR-authored কোড চলে না।
-    needs: [fast-preflight, priority-retry]
+    # বাংলা (perf): fast-preflight/priority-retry-এর আউটপুট লাগে না, তাই প্যারালালি শুরু হয় (~20-30s সাশ্রয়)।
     if: >-
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.action != 'closed' &&
@@ -830,8 +832,9 @@ jobs:
     name: "Dynamic Rank-1 Gate"
     # বাংলা (priority-retry reorder): failed-job recheck pass হলেই rank list-এ
     # যায়; retry fail হলে rank-gate + ভারী lane skip = সস্তা লাল run।
-    # ai-review আগে = precheck-এর collective verdict একই রানেই পাওয়া যায় (owner 2026-12-21)।
-    needs: [fast-preflight, priority-retry, ai-review]
+    # বাংলা (perf): ai-review এখন শুধু auto-merge-এ ওয়্যার করা — rank-gate ~10s-এ শেষ হয়ে
+    # checks/tests/codeql/trivy-এর সাথে ai-review একসাথে প্যারালালি চলবে (~45-60s সাশ্রয়)।
+    needs: [fast-preflight, priority-retry]
     if: >-
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.action != 'closed' &&
@@ -929,13 +932,14 @@ jobs:
   # ── ④ Auto-merge: all CI, trusted approval decision, and freshness must succeed ──
   auto-merge:
     name: "Auto-Merge (enable squash)"
-    needs: [fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, trivy, osv-pr, branch-freshness, rank-gate]
+    needs: [fast-preflight, priority-retry, ai-review, checks, tests, codeql, edge-gateway, trivy, osv-pr, branch-freshness, rank-gate]
     # always() disables Actions' implicit success() shortcut, so enumerate every
     # dependency explicitly. Failure, skipped, cancelled, or unknown all block.
     if: >-
       always() && !cancelled() &&
       needs.fast-preflight.result == 'success' &&
       needs.priority-retry.result == 'success' &&
+      needs.ai-review.result == 'success' &&
       needs.checks.result == 'success' &&
       needs.tests.result == 'success' &&
       needs.codeql.result == 'success' &&
