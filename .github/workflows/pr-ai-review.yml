@@ -65,6 +65,7 @@ jobs:
           KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
           KILO_API_KEYS: ${{ secrets.KILO_API_KEYS }}
         run: |
+          python -m pip install -q pyyaml
           python ops/runtime/infisical_bootstrap.py \
             python ops/ci/ai_pr_review.py --pr "$PR_NUMBER"
       - name: Apply AI verdict unblock / hold:owner-review
