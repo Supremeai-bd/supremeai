@@ -34,10 +34,10 @@ on:
 permissions: {}
 
 concurrency:
-  # বাংলা (perf 2026-12-24): per-PR cancel-in-progress=true — একই PR-এ নতুন push হলে
-  # পুরনো stale রান সাথে সাথে cancel হবে (ভিন্ন PR serial করার কাজ Dynamic Rank-1 Gate করে)।
-  group: ci-pr-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # বাংলা মন্তব্য: একসাথে শুধু ১টি PR CI ওয়ার্কফ্লো চলবে — ২য় PR-এর ওয়ার্কফ্লো GitHub কিউতে
+  # অপেক্ষা করবে (cancel-in-progress: false), ১ম PR শেষ না হওয়া পর্যন্ত শুরুই হবে না।
+  group: ci-pr-serial-lane
+  cancel-in-progress: false
 
 jobs:
   # ── ⓪ GitHub Native Conflict Label Sync (zero-checkout, runs even on CONFLICTING PRs) ──
