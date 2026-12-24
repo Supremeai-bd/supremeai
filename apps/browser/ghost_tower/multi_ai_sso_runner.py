@@ -15,11 +15,26 @@ import os
 import sys
 
 from playwright.async_api import BrowserContext, Page, async_playwright
+from urllib.parse import urlparse
 
 # Import local credential vault and google flow
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from auto_login import handle_google_flow
 from credential_vault import CredentialVault
+
+def _host_is(url: str, domain: str) -> bool:
+    """Host-exact URL match — CodeQL py/incomplete-url-substring-sanitization.
+
+    Substring checks (`"gemini.google.com" in page.url`) are spoofable via
+    URLs like ``https://evil.example/#gemini.google.com``; compare the
+    parsed hostname (exact or dot-suffix) instead.
+    """
+    try:
+        host = (urlparse(url).hostname or "").lower()
+    except ValueError as exc:
+        logger.debug("url host parse failed (%s): %s", url, exc)
+        return False
+    return host == domain or host.endswith("." + domain)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -77,7 +92,7 @@ async def click_google_sso_button(
     except Exception:
         # Redirect happened in the same window
         await asyncio.sleep(2)
-        if "accounts.google.com" in page.url:
+        if _host_is(page.url, "accounts.google.com"):
             logger.info("Redirected to Google in same tab. Handling authentication...")
             return await handle_google_flow(
                 page, email=email, password=password, timeout_seconds=timeout
@@ -131,7 +146,7 @@ async def login_chatgpt(context: BrowserContext, email: str, password: str) -> b
         for _ in range(25):
             await asyncio.sleep(1)
             try:
-                if "chatgpt.com" in page.url and "auth" not in page.url:
+                if _host_is(page.url, "chatgpt.com") and "auth" not in page.url:
                     inp = await page.query_selector(
                         '#prompt-textarea, textarea, div[contenteditable="true"]'
                     )
@@ -234,7 +249,7 @@ async def login_mistral(context: BrowserContext, email: str, password: str) -> b
         for _ in range(25):
             await asyncio.sleep(1)
             try:
-                if "chat.mistral.ai" in page.url and (
+                if _host_is(page.url, "chat.mistral.ai") and (
                     "auth" not in page.url and "login" not in page.url
                 ):
                     chat_box = await page.query_selector(
