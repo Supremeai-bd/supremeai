@@ -107,7 +107,7 @@ class _StubGatewayFactory:
             def _get_or_create_circuit_breaker(self, model) -> _RecordingBreaker:
                 return self.breaker
 
-            async def _get_api_key_for_model(self, model) -> str:
+            async def _get_api_key_for_model(self, model, *args, **kwargs) -> str:
                 return "sk-mission-stub"
 
             async def _handle_rate_limit_error(self, model, exc) -> bool:
