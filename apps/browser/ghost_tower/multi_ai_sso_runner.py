@@ -19,22 +19,8 @@ from urllib.parse import urlparse
 
 # Import local credential vault and google flow
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from auto_login import handle_google_flow
+from auto_login import _host_is, handle_google_flow
 from credential_vault import CredentialVault
-
-def _host_is(url: str, domain: str) -> bool:
-    """Host-exact URL match — CodeQL py/incomplete-url-substring-sanitization.
-
-    Substring checks (`"gemini.google.com" in page.url`) are spoofable via
-    URLs like ``https://evil.example/#gemini.google.com``; compare the
-    parsed hostname (exact or dot-suffix) instead.
-    """
-    try:
-        host = (urlparse(url).hostname or "").lower()
-    except ValueError as exc:
-        logger.debug("url host parse failed (%s): %s", url, exc)
-        return False
-    return host == domain or host.endswith("." + domain)
 
 logging.basicConfig(
     level=logging.INFO,
