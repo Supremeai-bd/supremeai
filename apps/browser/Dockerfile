@@ -6,6 +6,18 @@ WORKDIR /app
 # Audit 2026-11-19 (#6): never run the relay as root.
 RUN addgroup --system supremeai && adduser --system supremeai --ingroup supremeai
 
+# বাংলা মন্তব্য: Preview Browser-এ JS-rendered পেজ ও stealth fetch-এর জন্য
+# হালকা Rust headless browser Obscura v0.2.9 (~75MB, কোনো Chromium নয়) যুক্ত করা হলো।
+ARG OBSCURA_VERSION=v0.2.9
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
+    && curl -LsSf "https://github.com/h4ckf0r0day/obscura/releases/download/${OBSCURA_VERSION}/obscura-x86_64-linux-stealth.tar.gz" -o /tmp/obscura.tar.gz \
+    && tar -xzf /tmp/obscura.tar.gz -C /tmp \
+    && mv /tmp/obscura /usr/local/bin/obscura \
+    && chmod +x /usr/local/bin/obscura \
+    && rm -rf /tmp/obscura.tar.gz /var/lib/apt/lists/*
+
+ENV OBSCURA_BIN=/usr/local/bin/obscura
+
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
