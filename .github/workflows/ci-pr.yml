@@ -23,6 +23,11 @@ name: PR CI
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_target:
+    # বাংলা মন্তব্য: GitHub নিজেই CONFLICTING PR-এ `pull_request` ট্রিগার করে না;
+    # তাই শুধু `conflict-label` জব (কোনো checkout নয়, শুধু GitHub API) চলবে এবং
+    # GitHub-এর নিজস্ব mergeable=CONFLICTING দেখে সাথে সাথে `hold:merge-conflict` লেবেল বসাবে।
+    types: [opened, synchronize, reopened, ready_for_review]
   pull_request_review:
     types: [submitted]
 
@@ -35,6 +40,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # ── ⓪ GitHub Native Conflict Label Sync (zero-checkout, runs even on CONFLICTING PRs) ──
+  conflict-label:
+    name: "Sync GitHub Merge-Conflict Label"
+    if: >-
+      github.event_name == 'pull_request_target' &&
+      github.event.pull_request.base.ref == 'main' &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Sync hold:merge-conflict from GitHub native mergeable state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          # বাংলা মন্তব্য: GitHub-এর নিজস্ব mergeable ফিল্ড চেক করে (UNKNOWN হলে সর্বোচ্চ ৩ বার ২ সেকেন্ড অপেক্ষা);
+          # CONFLICTING হলে `hold:merge-conflict` লেবেল বসাবে, MERGEABLE হলে থাকলে সরিয়ে দেবে।
+          STATE="UNKNOWN"
+          for _ in 1 2 3 4; do
+            STATE=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json mergeable -q .mergeable 2>/dev/null || echo "UNKNOWN")
+            [ "$STATE" != "UNKNOWN" ] && break
+            sleep 2
+          done
+          echo "GitHub native mergeable state for PR #$PR_NUMBER: $STATE"
+          if [ "$STATE" = "CONFLICTING" ]; then
+            gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --add-label "hold:merge-conflict" || true
+            echo "⚠️ Added \`hold:merge-conflict\` label (GitHub native conflict detected)." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$STATE" = "MERGEABLE" ]; then
+            gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "hold:merge-conflict" 2>/dev/null || true
+          fi
+
   # ── Plan A1: blocking quick preflight (৩০–৬০সে লক্ষ্য) — সস্তা ব্যর্থতা দ্রুত ধরে,
   #    ব্যয়বহুল job-গুলোর আগে। পদক্ষেপগুলো checks job-এর হুবহু অংশ (equivalence অক্ষত;
   #    মূল থেকে সরানো হয়নি — প্ল্যান A1: সরাতে হলে আলাদা equivalence প্রমাণ লাগবে)।
@@ -60,10 +99,6 @@ jobs:
           persist-credentials: false
       - name: Install syntax tools only
         run: python -m pip install 'ruff==0.14.14' 'PyYAML==6.0.3'
-      - name: Fail fast on merge conflicts
-        uses: ./.github/actions/pr-merge-conflict-check
-        with:
-          pr-number: ${{ github.event.pull_request.number }}
       - name: Fast fatal error & syntax lint
         run: ruff check apps/core/ apps/gateway/ ops/ci/ --select E9,F63,F7,F82 --exclude apps/core/tests/
       - name: Validate GitHub workflow semantics
@@ -172,10 +207,6 @@ jobs:
         run: |
           echo "::error::fast-preflight/priority-retry ব্যর্থ (preflight=${{ needs.fast-preflight.result }}, priority=${{ needs.priority-retry.result }}) — fail-closed"
           exit 1
-      - name: Fail fast on merge conflicts
-        uses: ./.github/actions/pr-merge-conflict-check
-        with:
-          pr-number: ${{ github.event.pull_request.number }}
       - uses: ./.github/actions/enforce-lf
       - uses: ./.github/actions/python-setup
         with:
@@ -1175,7 +1206,7 @@ jobs:
     name: "Summarize Workflow Warnings"
     if: always() && needs.rank-gate.outputs.is_rank_1 == 'true'
     continue-on-error: true
-    needs: [rank-gate, fast-preflight, priority-retry, ai-review, ai-pr-review, checks, tests, codeql, edge-gateway, branch-freshness, auto-merge, trivy, osv-pr]
+    needs: [conflict-label, rank-gate, fast-preflight, priority-retry, ai-review, ai-pr-review, checks, tests, codeql, edge-gateway, branch-freshness, auto-merge, trivy, osv-pr]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
