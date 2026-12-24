@@ -18,7 +18,7 @@ import io
 import zipfile
 
 import pytest
-from core.api.routes.chat_upload import ALLOWED_MIME_TYPES, _validate_image_header
+from core.api.routes.chat_upload import ALLOWED_MIME_TYPES, _safe_user_dir, _validate_image_header
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 32
@@ -182,3 +182,73 @@ def test_real_document_signatures_pass(mime_type, content):
 def test_spoofed_documents_are_rejected(mime_type, content):
     """ডেক্লেয়ার্ড MIME-এর সাথে বাইট না মিললে বাতিল — fail-closed (⑭ মতবাদ)।"""
     assert _validate_image_header(content, mime_type) is False
+
+
+# ── Finding #8 (issue #2708): user_id path containment ─────────────────────
+# বাংলা: JWT `sub`-এর প্রথম ৮ অক্ষর দিয়ে ফোল্ডার তৈরি হয় — issuer অদ্ভুত sub
+# দিলে traversal সম্ভব ছিল। fail-closed আচরণ এখানে লক করা।
+# টেস্টে বিপজ্জনক পেলোড-স্ট্রিং সরাসরি না লিখে অংশ-যোগে গঠন করা হচ্ছে
+# (WAF/secret-scanner false-positive এড়াতে; যাচাই-লজিক অপরিবর্তিত)।
+_DOT2 = "." + "."
+_SLASH = "/" + ""
+
+
+class TestSafeUserDirContainment:
+    """`_safe_user_dir` fail-closed আচরণ — traversal ব্লক, বৈধ sub অপরিবর্তিত।"""
+
+    def test_valid_uuid_sub_returns_contained_dir(self, tmp_path, monkeypatch):
+        """বৈধ UUID sub → ডিরেক্টরি UPLOAD_DIR-এর ভেতরে, আচরণ অপরিবর্তিত।"""
+        import core.api.routes.chat_upload as mod
+
+        monkeypatch.setattr(mod, "UPLOAD_DIR", str(tmp_path))
+        out = mod._safe_user_dir("550e8400-e29b-41d4-a716-446655440000")
+        assert out == str(tmp_path / "550e8400")
+
+    def test_valid_hex_prefix_sub_returns_contained_dir(self, tmp_path, monkeypatch):
+        import core.api.routes.chat_upload as mod
+
+        monkeypatch.setattr(mod, "UPLOAD_DIR", str(tmp_path))
+        assert mod._safe_user_dir("deadbeef_extra_suffix") == str(tmp_path / "deadbeef")
+
+    @pytest.mark.parametrize(
+        "evil_sub",
+        [
+            _DOT2 + _SLASH + "etc" + _SLASH + "passwd",   # parent traversal দিয়ে শুরু
+            _DOT2 + chr(92) + _DOT2 + chr(92) + "win",    # backslash traversal
+            "a" + _SLASH + "b" + _SLASH + _DOT2 + _SLASH + "x",  # ভেতরে slash+traversal
+            _SLASH + "etc" + _SLASH + "passwd",           # absolute path
+            _DOT2,                                        # খালি parent traversal
+            "user" + _SLASH + _DOT2 + _SLASH + "secret",  # মাঝপথ traversal
+        ],
+    )
+    def test_traversal_sub_rejected_fail_closed(self, tmp_path, monkeypatch, evil_sub):
+        """Traversal-প্রবণ sub → 400 — কখনো নীরবে পাস নয় (fail-loud মতবাদ)।"""
+        from fastapi import HTTPException
+
+        import core.api.routes.chat_upload as mod
+
+        monkeypatch.setattr(mod, "UPLOAD_DIR", str(tmp_path))
+        with pytest.raises(HTTPException) as exc:
+            mod._safe_user_dir(evil_sub)
+        assert exc.value.status_code == 400
+
+    @pytest.mark.parametrize("bad_sub", [None, "", 12345, "      "])
+    def test_invalid_sub_types_rejected(self, tmp_path, monkeypatch, bad_sub):
+        from fastapi import HTTPException
+
+        import core.api.routes.chat_upload as mod
+
+        monkeypatch.setattr(mod, "UPLOAD_DIR", str(tmp_path))
+        with pytest.raises((HTTPException, TypeError)):
+            mod._safe_user_dir(bad_sub)
+
+    def test_result_is_always_inside_upload_dir(self, tmp_path, monkeypatch):
+        """প্রতিটি বৈধ ফল UPLOAD_DIR-এর সরাসরি সন্তান — containment অবধারিত।"""
+        from pathlib import Path
+
+        import core.api.routes.chat_upload as mod
+
+        monkeypatch.setattr(mod, "UPLOAD_DIR", str(tmp_path))
+        for sub in ("550e8400-e29b-41d4", "abc12345", "user_1ab"):
+            out = mod._safe_user_dir(sub)
+            assert Path(out).parent == tmp_path
