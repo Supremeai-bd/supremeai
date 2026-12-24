@@ -19,7 +19,7 @@ PY ?= python3
 ARGS ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help venv gates test test-all lint guards index doctor clean decision-catalog pipeline-timing
+.PHONY: help venv gates test test-shard test-all lint guards index doctor clean decision-catalog pipeline-timing
 
 help: ## Show the available targets
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -37,7 +37,7 @@ venv: ## Create .venv with the lock deps + dev tools (use: make gates PY=.venv/b
 		echo "Pick a newer interpreter, e.g. make venv PY=python3.12"; exit 1; }
 	$(PY) -m venv .venv
 	.venv/bin/python -m pip install -q --upgrade pip
-	.venv/bin/python -m pip install -q -r core/requirements.lock -r gateway/requirements.lock
+	.venv/bin/python -m pip install -q -r apps/core/requirements.lock -r apps/gateway/requirements.lock
 	.venv/bin/python -m pip install -q pyyaml ruff pytest pytest-asyncio pytest-mock
 	@echo "ready: make gates PY=.venv/bin/python"
 
@@ -53,17 +53,37 @@ gates: ## Fast fail-closed gates (same set the local guard roster runs first)
 	$(PY) ops/ci/sarif_permission_guard.py --check
 	$(PY) ops/ci/deploy_preflight_guard.py --step1-syntax
 
-test: ## Run the PR battery (@config/ci/pr-battery.args)
+test: ## Run the PR battery (@config/ci/pr-battery.args — path-sharded: core/gateway/browser/tests/infra)
 	$(PY) -m pytest @"config/ci/pr-battery.args"
 
-test-all: ## Run the full configured suite (tests/ core/tests/ gateway/tests/)
+# Prefix-map: core -> apps/core, gateway -> apps/gateway, browser -> apps/browser,
+# tests -> tests/, infra -> infra/. Empty SHARD runs the full battery.
+test-shard: ## Run one battery shard (SHARD=core|gateway|browser|tests|infra)
+	@if [ -z "$(SHARD)" ]; then \
+		echo "SHARD empty — running full battery"; \
+		$(PY) -m pytest @"config/ci/pr-battery.args"; \
+	elif [ "$(SHARD)" = "tests" ] || [ "$(SHARD)" = "infra" ]; then \
+		$(PY) -m pytest $$(grep -E "^$(SHARD)/" config/ci/pr-battery.args); \
+	else \
+		$(PY) -m pytest $$(grep -E "^apps/$(SHARD)/" config/ci/pr-battery.args); \
+	fi
+
+# test-all runs `pytest` → pytest.ini testpaths = tests/ + apps/core/tests/ +
+# apps/gateway/tests/. apps/browser/tests/ is deliberately NOT here — it needs
+# real Chromium + playwright and runs only in the nightly Tier-3 arm
+# (.github/workflows/_nightly-tests.yml) and the PR battery shard.
+test-all: ## Run the full configured suite (pytest.ini testpaths: tests/ apps/core/tests/ apps/gateway/tests/)
 	$(PY) -m pytest
 
+# Scope decision: lint covers the apps/... trees + ops/ci/ (the CI ruff scope).
+# We deliberately do NOT lint the whole ops/ tree — CI's own ruff step is
+# `apps/core/ apps/gateway/ ops/ci/ --select E9,F63,F7,F82`, and the Makefile
+# documents that so `make lint` never diverges from CI for the same files.
 lint: ## ruff check (fatal subset, matches CI) (pass ARGS=<paths> to narrow)
-	$(PY) -m ruff check --select E9,F63,F7,F82 $(if $(ARGS),$(ARGS),core/ gateway/ browser/)
+	$(PY) -m ruff check --select E9,F63,F7,F82 $(if $(ARGS),$(ARGS),apps/core/ apps/gateway/ apps/browser/ ops/ci/)
 
 lint-all: ## ruff check (all rules, advisory)
-	$(PY) -m ruff check $(if $(ARGS),$(ARGS),core/ gateway/ browser/)
+	$(PY) -m ruff check $(if $(ARGS),$(ARGS),apps/core/ apps/gateway/ apps/browser/ ops/ci/)
 
 guards: ## Full guard roster (slower; the same list CI runs in Tier 1/2)
 	$(PY) ops/ci/run_all_guards.py

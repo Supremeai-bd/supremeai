@@ -27,11 +27,20 @@ spelling below is kept only for old artifacts. Wiring is pinned by
 
 PR-LANE FLOOR (audit 2026-12-09, P1-6): the ``pr:`` numbers were measured on the
 nightly full-suite union (~86k tests). The PR lane runs only
-``config/ci/pr-battery.args`` (~51 files), which measures core at critical
-33.38% / important 24.87% / overall 32.46% — the nightly floor is unreachable
-there, so the PR lane could never have gated anything. ``--profile pr-lane``
-therefore reads ``pr_lane:`` floors from the policy (measured-minus-headroom).
-Nightly keeps the high ``pr:`` floor via ``--profile nightly`` (the default).
+``config/ci/pr-battery.args`` (~80 files, path-sharded: core/gateway/browser/
+tests/infra), which measures core at critical 33.38% / important 24.87% /
+overall 32.46% — the nightly floor is unreachable there, so the PR lane could
+never have gated anything. ``--profile pr-lane`` therefore reads ``pr_lane:``
+floors from the policy (measured-minus-headroom). Nightly keeps the high
+``pr:`` floor via ``--profile nightly`` (the default).
+
+GATEWAY/BROWSER TIERS (issue #2708 finding #2): the PR battery now runs with
+``--cov=apps/core --cov=apps/gateway --cov=apps/browser`` and the PR-lane
+gate evaluates ``gateway`` and ``browser`` tiers alongside the core ones, so
+their production files get their own floors instead of being invisible to the
+gate. Tiers are resolved from the policy by name — each tier name in
+``--tiers`` must exist as a top-level glob list in coverage_policy.yaml — so
+adding a tier is a policy change, not a code change.
 """
 
 import argparse
@@ -199,9 +208,6 @@ def main():
             return float(value)
         return float(fallback)
 
-    critical_patterns = policy.get("critical", [])
-    important_patterns = policy.get("important", [])
-
     files = coverage_data.get("files", {})
     if not files:
         logger.error(
@@ -235,23 +241,23 @@ def main():
         else:
             logger.info("✅ Overall coverage passed.")
 
-    # 2. Critical
-    if "critical" in active_tiers:
-        critical_pr_thresh = _floor(
-            "critical", thresholds.get("critical", {}).get("pr", 80)
-        )
-        critical_stats = _tier_stats(files, critical_patterns)
-        failed = _evaluate_tier("Critical", critical_stats, critical_pr_thresh, failed)
-
-    # 3. Important
-    if "important" in active_tiers:
-        important_pr_thresh = _floor(
-            "important", thresholds.get("important", {}).get("pr", 60)
-        )
-        important_stats = _tier_stats(files, important_patterns)
-        failed = _evaluate_tier(
-            "Important", important_stats, important_pr_thresh, failed
-        )
+    # Tiers 2-N: every named tier in --tiers (critical/important/gateway/...)
+    # resolves its glob list from the policy by name — adding a tier is a
+    # policy change, not a code change. Overall (1) is handled above.
+    for tier in active_tiers:
+        if tier == "overall":
+            continue
+        patterns = policy.get(tier)
+        if not isinstance(patterns, list) or not patterns:
+            logger.error(
+                f"❌ tier '{tier}' has no glob list in policy — refusing to gate on a "
+                "missing tier (add it to coverage_policy.yaml)."
+            )
+            sys.exit(2)
+        fallback = float((thresholds.get(tier) or {}).get("pr", 0.0) or 0.0)
+        tier_thresh = _floor(tier, fallback)
+        stats = _tier_stats(files, patterns)
+        failed = _evaluate_tier(tier.capitalize(), stats, tier_thresh, failed)
 
     logger.info("=========================================")
 

@@ -467,7 +467,7 @@ jobs:
               --coverage-json /tmp/pr-coverage.json -- \
               "@config/ci/pr-battery.args" -n auto --dist worksteal \
               --junitxml=/tmp/pr-battery.xml \
-              --cov=apps/core --cov-config=apps/core/.coveragerc --cov-report= --cov-report=json:/tmp/pr-coverage.json
+              --cov=apps/core --cov=apps/gateway --cov=apps/browser --cov-config=apps/core/.coveragerc --cov-report= --cov-report=json:/tmp/pr-coverage.json
             rc=$?
             set -e
             if [ "$rc" -eq 0 ]; then
@@ -519,7 +519,7 @@ jobs:
           if failures:
               print(f"::error::PR battery reported {len(failures)} failing/error test case(s)")
           PY
-      - name: Coverage gate (PR lane — floors measured on this battery)
+      - name: Coverage gate (PR lane — floors measured on this battery; core+gateway+browser)
         if: ${{ !cancelled() && matrix.shard == 'battery' }}
         run: |
           set -uo pipefail
@@ -546,7 +546,7 @@ jobs:
             exit 1
           fi
           python ops/ci/coverage_quality_gate.py /tmp/pr-coverage.json ops/ci/coverage_policy.yaml \
-            --profile pr-lane --tiers overall,critical,important 2>&1 | tee /tmp/pr-coverage-gate.txt
+            --profile pr-lane --tiers overall,critical,important,gateway,browser 2>&1 | tee /tmp/pr-coverage-gate.txt
           rc="${PIPESTATUS[0]}"
           {
             echo "### Coverage quality gate (PR lane)"
