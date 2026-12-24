@@ -1,11 +1,12 @@
 # SupremeAI 3-Zone Folder-Wise Sync Manifest (SSOT — Refs #2555, #2371)
-# বাংলা মন্তব্য: এই একটিমাত্র ফাইলই `supremeai` (Private Full Monorepo) এবং
-# `supremeai-public` (Public Thin Client)-এর মধ্যে ফোল্ডার-ভিত্তিক সিঙ্কের
-# একমাত্র সত্য (SSOT)। সার্কুলার লুপ বন্ধে `[skip-mirror-sync]` + tree-hash
-# সমতা যাচাই বাধ্যতামূলক।
+# বাংলা মন্তব্য: এই একটিমাত্র ফাইলই `supremeai` (Core Full Monorepo — ইচ্ছাকৃতভাবে GitHub-এ
+# PUBLIC রাখা হয়েছে, owner-confirmed 2026-12-24) এবং `supremeai-public` (Public Thin Client)-এর
+# মধ্যে ফোল্ডার-ভিত্তিক সিঙ্কের একমাত্র সত্য (SSOT)। সার্কুলার লুপ বন্ধে `[skip-mirror-sync]` +
+# tree-hash সমতা যাচাই বাধ্যতামূলক।
 
 schema: repo-sync-manifest/1
 private_repo: Supremeai-bd/supremeai
+core_visibility: public # Owner-confirmed intentional public visibility (2026-12-24); secrets remain in Vault/Env only
 public_repo: Supremeai-bd/supremeai-public
 private_mirror_root: public-mirror
 
