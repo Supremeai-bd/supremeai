@@ -188,7 +188,8 @@ class AutonomousBrowserAgent:
                 if inspect.isawaitable(raw_title):
                     raw_title = await raw_title
                 title = raw_title if isinstance(raw_title, str) else None
-            except Exception:
+            except Exception as exc:
+                logger.debug("autonomous_browser: observe title read failed")
                 title = None
         return {
             "url": url or "unbound",
@@ -276,6 +277,7 @@ class AutonomousBrowserAgent:
                 self._navigated = True
                 return {"status": "success", "navigated_to": url, "method": "page.goto"}
             except Exception as exc:
+                logger.debug("autonomous_browser: navigation failed: exc")
                 return {"status": "error", "error": f"Navigation to {url} failed: {exc}"}
 
         if tool == "smart_click":
@@ -314,6 +316,7 @@ class AutonomousBrowserAgent:
                     await typed
                 return {"status": "success", "selector": selector, "typed_chars": len(text)}
             except Exception as exc:
+                logger.debug("autonomous_browser: typing failed: exc")
                 return {"status": "error", "error": f"Typing into '{selector}' failed: {exc}"}
 
         if tool == "wait":

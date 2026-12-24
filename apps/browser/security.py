@@ -13,6 +13,9 @@ import asyncio
 import os
 import socket
 from urllib.parse import urlparse
+import logging
+
+logger = logging.getLogger(__name__)
 
 # 2026-11-24 (audit item ⑮): the blocklists used to live here as a third copy.
 # The standalone image cannot import ``core`` (dockerContext: browser), so this
@@ -82,7 +85,8 @@ def is_safe_url_resolved(raw_url: str) -> bool:
             if not is_safe_public_ip(sockaddr[0]):
                 return False
         return True
-    except Exception:
+    except Exception as exc:
+        logger.debug("browser.security: url resolve failed, fail-closed (unsafe)")
         return False
 
 

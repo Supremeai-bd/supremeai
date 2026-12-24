@@ -37,6 +37,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from core.security.prompt_injection import detect_injection
+import logging
+
+logger = logging.getLogger(__name__)
 
 # Zero-width / soft-hyphen obfuscation ("i\u200bg\u200bnore ...") survives the
 # gateway's lexical patterns; strip it before detection.
@@ -151,7 +154,8 @@ def screen_scraped(text: str | None) -> ScreenResult:
         return ScreenResult(is_injection=False)
     try:
         return _combine([("text", _detect_fragment(text))])
-    except Exception:  # noqa: BLE001 — hostile input must not crash the fetch path
+    except Exception as exc:  # noqa: BLE001 — hostile input must not crash the fetch path
+        logger.debug("content_screen: scrape read failed, defaulting to safe result")
         return ScreenResult(is_injection=False)
 
 
@@ -183,7 +187,8 @@ def screen_page(html: str | None) -> ScreenResult:
         layers.append(frag_screen("attribute", _ATTR_RX.findall(html)))
         layers.append(frag_screen("hidden_text", _HIDDEN_TEXT_RX.findall(html)))
         return _combine(layers)
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("content_screen: page screen failed, defaulting to safe result")
         return ScreenResult(is_injection=False)
 
 
@@ -205,6 +210,7 @@ def self_check() -> list[str]:
             if screen_page(page_wrapper(c.payload)).is_injection != c.expect_detection
         ]
     except Exception as exc:  # noqa: BLE001 — health probe reports, never crashes the fetch path
+        logger.debug("content_screen: corpus self-check failed: exc")
         return [f"corpus-unavailable:{type(exc).__name__}"]
 
 

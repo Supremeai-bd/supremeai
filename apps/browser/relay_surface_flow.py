@@ -9,6 +9,9 @@ from __future__ import annotations
 import asyncio
 import os
 from typing import Any, AsyncIterator, Optional, Tuple
+import logging
+
+logger = logging.getLogger(__name__)
 
 try:
     from browser.surface_controls import cache_ttl_for, score_response_quality  # noqa: F401
@@ -48,6 +51,7 @@ class EngineStream:
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - reported as an SSE error frame
+            logger.debug("relay_surface_flow: pump task failed, emitting error frame")
             await self._queue.put(("error", exc))
 
     async def next(self, timeout: float) -> Tuple[str, Any]:
@@ -107,7 +111,8 @@ async def _await_leader(chunk_id: str, tenant_id: str, req_model: str, prompt: s
     rel = _relay()
     try:
         shared, ok = await asyncio.wait_for(asyncio.shield(fut), timeout=60.0)
-    except Exception:
+    except Exception as exc:
+        logger.debug("relay_surface_flow: leader await failed")
         return None
     if not (ok and shared):
         return None
@@ -161,7 +166,8 @@ async def sse_completion(prompt: str, req_model: str, user: str = "") -> AsyncIt
                 else:
                     try:
                         item = await asyncio.wait_for(queue.get(), timeout=rel.STREAM_HEARTBEAT_S)
-                    except asyncio.TimeoutError:
+                    except asyncio.TimeoutError as exc:
+                        logger.debug("relay_surface_flow: sse wait timeout, sending keepalive")
                         yield rel.sse_comment("waiting")
                         continue
                 if item[0] == "delta":
@@ -213,7 +219,8 @@ async def sse_completion(prompt: str, req_model: str, user: str = "") -> AsyncIt
                 while True:
                     try:
                         kind, value = await pump.next(rel.STREAM_HEARTBEAT_S)
-                    except asyncio.TimeoutError:
+                    except asyncio.TimeoutError as exc:
+                        logger.debug("relay_surface_flow: sse wait timeout, sending keepalive")
                         yield rel.sse_comment("waiting")
                         continue
                     if kind == "delta":

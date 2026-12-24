@@ -28,7 +28,8 @@ try:
         if env_file.is_file():
             load_dotenv(env_file)
             break
-except ImportError:
+except ImportError as exc:
+    logging.debug("sync_cookies_to_infisical: infisical client not installed, local-only mode")
     pass
 
 from credential_vault import CredentialVault

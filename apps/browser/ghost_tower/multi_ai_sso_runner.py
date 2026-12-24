@@ -106,7 +106,8 @@ async def login_chatgpt(context: BrowserContext, email: str, password: str) -> b
                     logger.info("✅ ChatGPT is already authenticated!")
                     return True
                 break
-            except Exception:
+            except Exception as exc:
+                logger.debug("multi_ai_sso: chatgpt login step failed, retrying after sleep")
                 await asyncio.sleep(1)
 
         # Click Log in button if present
@@ -173,7 +174,8 @@ async def login_grok(context: BrowserContext, email: str, password: str) -> bool
                     logger.info("✅ Grok is already authenticated!")
                     return True
                 break
-            except Exception:
+            except Exception as exc:
+                logger.debug("multi_ai_sso: grok login step failed, retrying after sleep")
                 await asyncio.sleep(1)
 
         # Look for Sign in button
@@ -219,7 +221,8 @@ async def login_mistral(context: BrowserContext, email: str, password: str) -> b
                     logger.info("✅ Mistral Le Chat is already authenticated!")
                     return True
                 break
-            except Exception:
+            except Exception as exc:
+                logger.debug("multi_ai_sso: mistral login step failed, retrying after sleep")
                 await asyncio.sleep(1)
 
         # Click Continue with Google
@@ -274,7 +277,8 @@ async def login_perplexity(context: BrowserContext, email: str, password: str) -
                     logger.info("✅ Perplexity is already authenticated!")
                     return True
                 break
-            except Exception:
+            except Exception as exc:
+                logger.debug("multi_ai_sso: perplexity login step failed, retrying after sleep")
                 await asyncio.sleep(1)
 
         # Click Sign In button

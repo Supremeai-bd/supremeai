@@ -367,6 +367,7 @@ class BrowserAgent:
                                 actor_id=str(step.get("actor_id") or "user"),
                             )
                         except PauseError as pause_exc:
+                            logger.debug("execute_recipe: pause surfaced at step: pause_exc")
                             return {"status": "failed", "error": str(pause_exc), "step": index + 1}
                         await self._persist_recipe_state(context, user_id)
                         return {
@@ -381,13 +382,15 @@ class BrowserAgent:
                     # markers only — fail-open: no match means keep going.
                     try:
                         body_text = await page.inner_text("body")
-                    except Exception:  # noqa: BLE001 — page may be navigating
+                    except Exception as exc:  # noqa: BLE001 — page may be navigating
+                        logger.debug("execute_recipe: body read failed, page may be navigating")
                         body_text = ""
                     auto_reason = detect_pause_reason(body_text)
                     if auto_reason:
                         try:
                             pause = _suspend_for_user(reason=auto_reason, actor_id="auto-detect")
                         except PauseError as pause_exc:
+                            logger.debug("execute_recipe: pause surfaced (detailed): pause_exc")
                             return {
                                 "status": "failed",
                                 "error": str(pause_exc),

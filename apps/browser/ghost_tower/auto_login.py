@@ -297,7 +297,8 @@ async def auto_login_via_google_sso(
         )
         await asyncio.sleep(2)
         return success
-    except Exception:
+    except Exception as exc:
+        logger.debug("auto_login: google SSO redirect handling failed")
         # Redirect in same window
         await asyncio.sleep(2)
         if "accounts.google.com" in page.url:

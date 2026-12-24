@@ -203,7 +203,8 @@ class GeminiCookieVaultMixin:
         # Try JSON
         try:
             data = json.loads(text)
-        except Exception:
+        except Exception as exc:
+            logger.debug("gemini_cookie_vault: infisical cookie parse failed, partial jar")
             cookies: Dict[str, str] = {}
             for part in text.split(";"):
                 if "=" in part:

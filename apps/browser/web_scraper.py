@@ -91,7 +91,8 @@ def _is_safe_to_fetch(url: str) -> bool:
 
 try:
     from core.security.url_threat_feed import check_known_threat_safe as _is_known_threat
-except ImportError:
+except ImportError as exc:
+    logger.debug("web_scraper: threat feed not importable, URL checks unavailable")
     def _is_known_threat(url: str) -> bool:
         return False
 

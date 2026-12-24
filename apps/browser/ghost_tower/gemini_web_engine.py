@@ -162,7 +162,8 @@ class GeminiWebEngine:
             )
             try:
                 await self.page.wait_for_selector(input_selector, timeout=10000)
-            except Exception:
+            except Exception as exc:
+                logger.debug("gemini_web_engine: composer click failed, using fallback")
                 await self.page.click("rich-textarea, .input-area", timeout=5000)
 
             input_elem = await self.page.query_selector(input_selector)
@@ -175,7 +176,8 @@ class GeminiWebEngine:
             # Fast synthetic fill (<100ms) with typing fallback
             try:
                 await input_elem.fill(prompt)
-            except Exception:
+            except Exception as exc:
+                logger.debug("gemini_web_engine: keyboard type failed")
                 await self.page.keyboard.type(prompt, delay=5)
             await asyncio.sleep(0.2)
 

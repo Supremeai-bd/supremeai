@@ -103,7 +103,8 @@ def save_storage_state(user_id: str, state: dict[str, Any], *, vault: Any | None
     path.write_text(_vault(vault).encrypt(blob), encoding="utf-8")
     try:
         os.chmod(path, 0o600)
-    except OSError:  # pragma: no cover — platform-dependent
+    except OSError as exc:  # pragma: no cover — platform-dependent
+        logger.debug("persistent_profile: storage state save failed")
         pass
     logger.info("[persistent-profile] saved encrypted state for %s", safe_user_id(user_id))
     return path
@@ -177,7 +178,8 @@ def _local_storage_init_script(state: dict[str, Any]) -> str | None:
                 or parsed.fragment
             ):
                 continue
-        except ValueError:
+        except ValueError as exc:
+            logger.debug("persistent_profile: local-storage init line skipped")
             continue
         raw_values = item.get("localStorage")
         if not isinstance(raw_values, list):

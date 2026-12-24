@@ -14,6 +14,9 @@ from collections import OrderedDict
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import AsyncIterator
+import logging
+
+logger = logging.getLogger(__name__)
 
 _DEFAULT_CONCURRENCY: dict[str, int] = {"duck": 4, "gemini": 2}
 _REFUSAL_MARKERS: tuple[str, ...] = (
@@ -50,7 +53,8 @@ def load_surface_concurrency(config_path: Path | None = None) -> dict[str, int]:
             if isinstance(spec, dict) and "max_concurrency" in spec:
                 out[str(name)] = max(1, int(spec["max_concurrency"]))
         return out or dict(_DEFAULT_CONCURRENCY)
-    except Exception:
+    except Exception as exc:
+        logger.debug("surface_controls: concurrency config unreadable, using defaults")
         return dict(_DEFAULT_CONCURRENCY)
 
 

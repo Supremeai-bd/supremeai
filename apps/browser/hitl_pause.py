@@ -193,7 +193,8 @@ def status(pause_id: str) -> dict[str, Any]:
         issued = datetime.fromisoformat(record["issued_at"])
         if issued.timestamp() + record["expires_in"] < datetime.now(UTC).timestamp():
             return {"pause_id": pause_id, "state": "expired", "reason": record["reason"]}
-    except (KeyError, ValueError):  # pragma: no cover — corrupt mirror
+    except (KeyError, ValueError) as exc:  # pragma: no cover — corrupt mirror
+        logger.debug("hitl_pause: corrupt pause mirror, reporting unknown state")
         return {"pause_id": pause_id, "state": "unknown"}
     return {
         "pause_id": pause_id,

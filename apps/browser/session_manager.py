@@ -31,6 +31,8 @@ from browser.browser_session import (
 )
 from core.monitoring.logging_config import logger
 
+_SWEEP_TASKS: set[asyncio.Task] = set()
+
 __all__ = [
     "BrowserSessionManager",
     "chrome_launch_args",
@@ -197,6 +199,7 @@ async def run_action_sequence(
             if asyncio.iscoroutine(outcome) or asyncio.isfuture(outcome):
                 outcome = await outcome
         except Exception as exc:
+            logger.debug("session_manager: action sequence failed: exc")
             outcome = {"status": "error", "error": str(exc)}
         outcome.setdefault("action", name)
         results.append(outcome)
@@ -307,10 +310,13 @@ class BrowserSessionManager:
                 # Drive async close to completion on a private loop (sync sweep).
                 try:
                     asyncio.get_running_loop()
-                except RuntimeError:
+                except RuntimeError as exc:
+                    logger.debug("session_manager: no running loop, closing session synchronously")
                     asyncio.run(close_result)
                 else:
-                    asyncio.get_running_loop().create_task(close_result)
+                    _sweep_task = asyncio.get_running_loop().create_task(close_result)
+                    _SWEEP_TASKS.add(_sweep_task)
+                    _sweep_task.add_done_callback(_SWEEP_TASKS.discard)
             removed.append(session_id)
         if removed:
             logger.info(f"[SessionManager] swept {len(removed)} expired session(s): {removed}")
@@ -345,7 +351,8 @@ class BrowserSessionManager:
             task.cancel()
             try:
                 await task
-            except asyncio.CancelledError:
+            except asyncio.CancelledError as exc:
+                logger.debug("session_manager: sweeper task cancelled")
                 pass
         logger.debug("[SessionManager] cleanup daemon stopped")
 

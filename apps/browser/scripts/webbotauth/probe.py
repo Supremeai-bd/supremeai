@@ -48,6 +48,9 @@ from cryptography.hazmat.primitives.serialization import (
     Encoding,
     PublicFormat,
 )
+import logging
+
+logger = logging.getLogger(__name__)
 
 DEMO_ORIGIN = "https://http-message-signatures-example.research.cloudflare.com"
 DIRECTORY_PATH = "/.well-known/http-message-signatures-directory"
@@ -276,7 +279,8 @@ def verify_base(pub: Ed25519PublicKey, base: str, sig: bytes) -> bool:
     try:
         pub.verify(sig, base.encode())
         return True
-    except Exception:
+    except Exception as exc:
+        logger.debug("webbotauth.probe: base verify failed")
         return False
 
 
@@ -545,6 +549,7 @@ def stage_live() -> dict[str, Any]:
             out["error"] = f"directory fetch unexpected: {status} {ct}"
             return out
     except Exception as exc:
+        logger.debug("webbotauth.probe: directory fetch failed: exc")
         out["pass"] = False
         out["error"] = f"directory fetch failed: {exc}"
         return out
@@ -559,6 +564,7 @@ def stage_live() -> dict[str, Any]:
             "name": "control unsigned GET status", "actual": c_status, "pass": c_status == 200,
         })
     except Exception as exc:
+        logger.debug("webbotauth.probe: control unsigned GET failed: exc")
         c_status, _c_hdrs, _c_body = None, {}, b""
         out["checks"].append({"name": "control unsigned GET", "error": str(exc), "pass": False})
 
@@ -619,6 +625,7 @@ def stage_live() -> dict[str, Any]:
         try:
             attempt_out = attempt(mode)
         except Exception as exc:
+            logger.debug("webbotauth.probe: attempt failed: exc")
             attempt_out = {"mode": mode, "error": str(exc), "pass": False}
         out["attempts"].append(attempt_out)
         out["checks"].append({
