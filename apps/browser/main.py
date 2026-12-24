@@ -194,6 +194,20 @@ if _scraper is not None and _agent is not None:
             wait_for=request.wait_for,
         )
 
+    @app.post("/render", tags=["scraper"])
+    async def render_preview(request: BrowseRequest, raw_request: Request):
+        """Preview Browser stealth JS renderer powered by Obscura (zero Chromium)."""
+        _verify_scraper_secret(raw_request)
+        if not request.url:
+            raise HTTPException(status_code=400, detail="URL is required")
+        if not is_safe_url(request.url):
+            raise HTTPException(
+                status_code=400, detail="SSRF check failed: Unauthorized internal access"
+            )
+        from obscura_renderer import render_html_with_obscura  # noqa: PLC0415
+
+        return await render_html_with_obscura(request.url, stealth=True)
+
     @app.post("/recipe", tags=["scraper"])
     async def recipe(request: RecipeRequest, raw_request: Request):
         _verify_scraper_secret(raw_request)

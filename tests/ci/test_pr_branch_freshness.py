@@ -177,5 +177,5 @@ def test_main_and_pr_lanes_do_not_cancel_inflight_runs() -> None:
     unified = (ROOT / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8")
     pr_lane = (ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8")
     assert "cancel-in-progress: false" in unified
-    assert "group: ci-pr-${{ github.event.pull_request.number || github.ref }}" in pr_lane
-    assert "cancel-in-progress: true" in pr_lane
+    assert "group: ci-pr-serial-lane" in pr_lane
+    assert "cancel-in-progress: false" in pr_lane

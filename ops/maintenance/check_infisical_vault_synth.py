@@ -44,14 +44,23 @@ def _login() -> str:
     req = urllib.request.Request(
         f"{API}/api/v1/auth/universal-auth/login",
         data=body,
-        headers={"Content-Type": "application/json"},
+        headers={
+            "Content-Type": "application/json",
+            "User-Agent": "SupremeAI-Infisical-Synth/1.0",
+        },
     )
     with urllib.request.urlopen(req, timeout=30) as r:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         return json.loads(r.read())["accessToken"]
 
 
 def _get_json(url: str, token: str) -> tuple[int, dict]:
-    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "User-Agent": "SupremeAI-Infisical-Synth/1.0",
+        },
+    )
     last_exc: Exception | None = None
     for attempt in range(3):
         try:
@@ -77,7 +86,8 @@ def main() -> int:
                 for line in vpath.read_text(encoding="utf-8").splitlines():
                     if "=" in line and not line.strip().startswith("#"):
                         k, _, v = line.partition("=")
-                        os.environ.setdefault(k.strip(), v.strip().strip("\"'"))
+                        v = v.split("#", 1)[0].strip().strip("\"'")
+                        os.environ.setdefault(k.strip(), v)
         cid = os.environ.get("INFISICAL_CLIENT_ID", "")
         csec = os.environ.get("INFISICAL_CLIENT_SECRET", "")
         wid = os.environ.get("INFISICAL_PROJECT_ID", "")

@@ -24,8 +24,10 @@ import urllib.error
 import urllib.request
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-if REPO_ROOT not in sys.path:
-    sys.path.insert(0, REPO_ROOT)
+APPS_DIR = os.path.join(REPO_ROOT, "apps")
+for _p in (APPS_DIR, REPO_ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 # বাংলা মন্তব্য: ক্যানোনিকাল apps.core.database.supabase_client থেকে get_db ইমপোর্ট — ফেইল-সেফ ফলব্যাকসহ
 try:
