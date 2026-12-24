@@ -55,8 +55,8 @@ def resolve_gateway_base_url() -> str:
         parts = urlsplit(health)
         if parts.scheme and parts.netloc:
             return f"{parts.scheme}://{parts.netloc}"
-    except Exception:
-        pass
+    except ValueError as exc:
+        print(f"WARN: ignoring unparseable gateway URL ({exc})", file=sys.stderr)
     return ""
 
 

@@ -91,6 +91,9 @@ guards: ## Full guard roster (slower; the same list CI runs in Tier 1/2)
 failure-intake: ## Validate the failure-trace intake + retrain readiness (#2373 feedback loop)
 	$(PY) infra/tiny-brain-distill/ingest_failure_trace.py
 
+teacher-traces: ## Generate E4-A Gateway teacher traces for Tiny Brain distillation (#2596)
+	$(PY) infra/tiny-brain-distill/generate_teacher_traces.py $(ARGS)
+
 index: ## Regenerate ops/ops/_INDEX.md after adding/removing a script
 	$(PY) ops/ops/generate_script_index.py
 
