@@ -72,7 +72,12 @@ def pr_verdict(repo: str, number: int, *, head_sha: str = "",
         return _result("unavailable", f"evidence_read_failed:{type(exc).__name__}")
 
     # নতুনতম comment আগে: একই head-এ একাধিক রান থাকলে সর্বশেষ রায়ই প্রমাণ।
+    # বাংলা মন্তব্য (P0 security): শুধুমাত্র `github-actions[bot]`-এর কমেন্টই গ্রহণযোগ্য —
+    # অন্য কোনো ইউজার বা কম-অধিকারের অ্যাকাউন্ট জাল verdict কমেন্ট দিয়ে admin hold বাইপাস করতে পারবে না।
     for comment in reversed(list(comments)):
+        author = str(((comment or {}).get("user") or {}).get("login") or "").strip().lower()
+        if author != "github-actions[bot]":
+            continue
         body = str((comment or {}).get("body") or "")
         if DATA_MARKER not in body:
             continue
