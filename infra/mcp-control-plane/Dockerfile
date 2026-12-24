@@ -48,13 +48,19 @@ ENV RENDER_GIT_COMMIT=${RENDER_GIT_COMMIT} GIT_COMMIT=${RENDER_GIT_COMMIT}
 # ── Python 3 + uv (needed for memory sidecar: backend/memory/mcp_server.py) ──
 # python3, pip3, and curl for uv installer. Keep the layer small with --no-cache.
 # #2525: pin uv version (was unpinned 'install.sh | sh' — supply-chain risk).
-# বাংলা মন্তব্য: devtools_* টুলসের জন্য Chromium যোগ করা হলো (Alpine-এ /usr/bin/chromium-browser)
-RUN apk add --no-cache python3 py3-pip curl chromium \
+# বাংলা মন্তব্য: ভারী Chromium (~400MB) বাদ দিয়ে হালকা Rust headless browser Obscura v0.2.9 (~75MB) ব্যবহার করা হলো (Rule 12 Hard Cut)
+ARG OBSCURA_VERSION=v0.2.9
+RUN apk add --no-cache python3 py3-pip curl gcompat \
     && curl -LsSf https://astral.sh/uv/install.sh | env UV_VERSION=0.8.15 sh \
     && ln -sf /root/.local/bin/uv /usr/local/bin/uv \
-    && ln -sf /root/.local/bin/uvx /usr/local/bin/uvx
+    && ln -sf /root/.local/bin/uvx /usr/local/bin/uvx \
+    && curl -LsSf "https://github.com/h4ckf0r0day/obscura/releases/download/${OBSCURA_VERSION}/obscura-x86_64-linux-stealth.tar.gz" -o /tmp/obscura.tar.gz \
+    && tar -xzf /tmp/obscura.tar.gz -C /tmp \
+    && mv /tmp/obscura /usr/local/bin/obscura \
+    && chmod +x /usr/local/bin/obscura \
+    && rm -f /tmp/obscura.tar.gz
 
-ENV DEVTOOLS_CHROME_PATH=/usr/bin/chromium-browser
+ENV DEVTOOLS_CHROME_PATH=/usr/local/bin/obscura
 
 # Verify Python + uv are accessible
 RUN python3 --version && uv --version

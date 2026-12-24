@@ -1,4 +1,5 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -32,6 +33,15 @@ export function parseDevToolsActivePort(text: string): { port: number; browserPa
     throw new Error(`DevToolsActivePort: invalid port ${JSON.stringify(lines[0])}`);
   }
   return { port, browserPath: lines[1] ?? "" };
+}
+
+export function isObscuraBinary(bin: string): boolean {
+  const base = bin.replace(/\\/g, "/").split("/").pop()?.toLowerCase() ?? "";
+  return base === "obscura" || base === "obscura.exe";
+}
+
+export function buildObscuraArgs(port: number, readyFile: string): string[] {
+  return ["serve", "--port", String(port), "--ready-file", readyFile, "--stealth", "--quiet"];
 }
 
 export function buildChromeArgs(port: number, userDataDir: string): string[] {
@@ -295,11 +305,11 @@ export function resolveChromeCandidates(explicit?: string): string[] {
     if (p && !seen.has(p)) { seen.add(p); out.push(p); }
   };
   push(env.devtools.chromePath);
-  for (const name of ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome"]) {
+  for (const name of ["obscura", "google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome"]) {
     const resolved = whichBinary(name);
     if (resolved) push(resolved);
   }
-  for (const p of ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable"]) {
+  for (const p of ["/usr/local/bin/obscura", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable"]) {
     if (existsSync(p)) push(p);
   }
   if (out.length === 0) push(env.devtools.chromePath);
@@ -318,9 +328,15 @@ function whichBinary(name: string): string | null {
 /** বাংলা মন্তব্য: আগের এক-বাইনারি launchChrome লজিক — এক ক্যান্ডিডেটের সম্পূর্ণ চেষ্টা। */
 async function launchSingleChrome(bin: string, timeoutMs: number): Promise<ChromeHandle> {
   const userDataDir = mkdtempSync(join(tmpdir(), "cdp-audit-"));
-  // Port 0 lets the kernel pick a free port; Chrome publishes the real one
-  // in <userDataDir>/DevToolsActivePort.
-  const proc = spawn(bin, buildChromeArgs(0, userDataDir), { stdio: "ignore" });
+  const obscuraMode = isObscuraBinary(bin);
+  const readyFile = join(userDataDir, "obscura-ready.txt");
+  const obscuraToken = obscuraMode ? randomBytes(24).toString("hex") : "";
+  const proc = obscuraMode
+    ? spawn(bin, buildObscuraArgs(0, readyFile), {
+        stdio: "ignore",
+        env: { ...process.env, OBSCURA_CDP_TOKEN: obscuraToken },
+      })
+    : spawn(bin, buildChromeArgs(0, userDataDir), { stdio: "ignore" });
   // spawn() failures (ENOENT — no Chrome installed) arrive ASYNC as an 'error'
   // event; without this listener the whole tower process crashes. Capture and
   // surface through the structured degradation envelope instead. (Holder object:
