@@ -772,7 +772,7 @@ jobs:
     # বাংলা: advisory contract অপরিবর্তিত — নিজে কখনো লাল হয় না (fail-open, exit 0);
     # verdict না পেলে/LLM key না থাকলে precheck-ই fail-closed hold করে (admin manual)।
     # trusted main checkout + PR diff শুধু GitHub API থেকে — PR-authored কোড চলে না।
-    needs: [fast-preflight, priority-retry]
+    # বাংলা (perf): fast-preflight/priority-retry-এর আউটপুট লাগে না, তাই প্যারালালি শুরু হয় (~20-30s সাশ্রয়)।
     if: >-
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.action != 'closed' &&
@@ -1169,7 +1169,7 @@ jobs:
     name: "Summarize Workflow Warnings"
     if: always() && needs.rank-gate.outputs.is_rank_1 == 'true'
     continue-on-error: true
-    needs: [rank-gate, fast-preflight, priority-retry, ai-review, ai-pr-review, checks, tests, codeql, edge-gateway, branch-freshness, auto-merge, promote-next-rank-1, trivy, osv-pr]
+    needs: [rank-gate, fast-preflight, priority-retry, ai-review, ai-pr-review, checks, tests, codeql, edge-gateway, branch-freshness, auto-merge, trivy, osv-pr]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
