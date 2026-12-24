@@ -50,8 +50,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:
+      contents: read
+      issues: write
       pull-requests: write
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
       - name: Sync hold:merge-conflict from GitHub native mergeable state
         env:
           GH_TOKEN: ${{ github.token }}
@@ -59,7 +65,7 @@ jobs:
         run: |
           set -euo pipefail
           # বাংলা মন্তব্য: GitHub-এর নিজস্ব mergeable ফিল্ড চেক করে (UNKNOWN হলে সর্বোচ্চ ৩ বার ২ সেকেন্ড অপেক্ষা);
-          # CONFLICTING হলে `hold:merge-conflict` লেবেল বসাবে, MERGEABLE হলে থাকলে সরিয়ে দেবে।
+          # CONFLICTING হলে ক্যানোনিকাল apply_label.py দিয়ে `hold:merge-conflict` বসাবে, MERGEABLE হলে সরাবে।
           STATE="UNKNOWN"
           for _ in 1 2 3 4; do
             STATE=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json mergeable -q .mergeable 2>/dev/null || echo "UNKNOWN")
@@ -68,10 +74,10 @@ jobs:
           done
           echo "GitHub native mergeable state for PR #$PR_NUMBER: $STATE"
           if [ "$STATE" = "CONFLICTING" ]; then
-            gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --add-label "hold:merge-conflict" || true
+            python3 ops/ci/apply_label.py add --repo "$GITHUB_REPOSITORY" --number "$PR_NUMBER" --label "hold:merge-conflict" || true
             echo "⚠️ Added \`hold:merge-conflict\` label (GitHub native conflict detected)." >> "$GITHUB_STEP_SUMMARY"
           elif [ "$STATE" = "MERGEABLE" ]; then
-            gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "hold:merge-conflict" 2>/dev/null || true
+            python3 ops/ci/apply_label.py remove --repo "$GITHUB_REPOSITORY" --number "$PR_NUMBER" --label "hold:merge-conflict" --optional || true
           fi
 
   # ── Plan A1: blocking quick preflight (৩০–৬০সে লক্ষ্য) — সস্তা ব্যর্থতা দ্রুত ধরে,
