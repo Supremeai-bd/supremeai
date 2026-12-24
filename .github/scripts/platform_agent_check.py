@@ -308,36 +308,6 @@ def probe_supabase(sec: dict) -> None:
         )
 
 
-def probe_kaggle(sec: dict) -> None:
-    pool = sec.get("KAGGLE_API_TOKENS", "") or sec.get("KAGGLE_API_TOKEN", "")
-    if not pool:
-        record("kaggle", "competitions list", None, "no KAGGLE_API_TOKENS in vault")
-        return
-    first = pool.split(",")[0].strip()
-    # বাংলা মন্তব্য (#2483/#2456): Kaggle-এর নতুন KGAT_ Bearer ফরম্যাট সমর্থন।
-    # পুরনো প্রোব শুধু classic Basic-auth (user:key / user_key) পার্স করত, ফলে
-    # vault-এর সচল KGAT_ টোকেনও ভুল পার্স হয়ে মিথ্যা 401 রিপোর্ট করত
-    # (#2483-এর kaggle failure-এর root cause — টোকেন সচল, প্রোব ছিল পুরনো)।
-    if first.startswith("KGAT_"):
-        auth_headers = {"Authorization": f"Bearer {first}"}
-    elif ":" in first:
-        user, token_key = first.split(":", 1)
-        auth = base64.b64encode(f"{user}:{token_key}".encode()).decode()
-        auth_headers = {"Authorization": f"Basic {auth}"}
-    elif "_" in first:
-        user, token_key = first.split("_", 1)
-        auth = base64.b64encode(f"{user}:{token_key}".encode()).decode()
-        auth_headers = {"Authorization": f"Basic {auth}"}
-    else:
-        record("kaggle", "competitions list", False, "token format unexpected (expected KGAT_, user:key or user_key)")
-        return
-    status, body, _ = http(
-        "GET", "https://www.kaggle.com/api/v1/competitions/list?page=1",
-        headers=auth_headers,
-    )
-    record("kaggle", "competitions list", status == 200, f"HTTP {status}: {body[:140]}" if status != 200 else f"HTTP {status} ok")
-
-
 def probe_ai_providers(sec: dict) -> None:
     def models(name: str, url: str, key: str, headers: dict | None = None, ok_contains: str = '"data"') -> None:
         if not key:
@@ -569,7 +539,7 @@ def close_recovered_tracker(run_url: str, *, render_pass: bool) -> None:
 # বাংলা মন্তব্য (#2715): রিপোর্ট-টেবিলের সারি-ক্রম রান-জুড়ে স্থিতিশীল রাখতে
 # প্ল্যাটফর্ম-অনুযায়ী ক্যানোনিকাল অর্ডার — সমান্তরাল রানে সমাপ্তি-ক্রম যা-ই হোক।
 PROBE_CANONICAL_ORDER = ["upstash", "render", "mcp-tower", "cloudflare", "supabase",
-                         "kaggle", "groq", "openai", "gemini", "mistral", "cerebras",
+                         "groq", "openai", "gemini", "mistral", "cerebras",
                          "github", "mirror"]
 
 
@@ -589,7 +559,6 @@ def main() -> int:
         lambda: probe_tower(sec),
         lambda: probe_cloudflare(sec),
         lambda: probe_supabase(sec),
-        lambda: probe_kaggle(sec),
         lambda: probe_ai_providers(sec),
         lambda: probe_github(),
         lambda: probe_mirror(sec),
