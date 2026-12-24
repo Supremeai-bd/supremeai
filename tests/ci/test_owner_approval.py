@@ -254,7 +254,7 @@ def _ai_comment(head_sha, recommendation="MERGE"):
         final={"recommendation": recommendation, "overrides": [], "risks": []},
         head=head_sha,
     )
-    return {"body": f"### 🤖 AI PR Review\n{marker}\npanel"}
+    return {"user": {"login": "github-actions[bot]"}, "body": f"### 🤖 AI PR Review\n{marker}\npanel"}
 
 
 def test_ai_collective_safe_releases_the_auto_hold(monkeypatch):
