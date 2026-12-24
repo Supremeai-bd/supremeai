@@ -583,6 +583,7 @@ def purge_workflow_runs(
         "already_gone": 0,
     }
     gone: set[int] = set()
+    errored: set[int] = set()
 
     def unchanged(run: dict) -> bool:
         try:
@@ -594,6 +595,7 @@ def purge_workflow_runs(
                 gone.add(int(run["id"]))
                 summary["already_gone"] = len(gone)
                 return False
+            errored.add(int(run["id"]))
             summary["errors"] += 1
             print(f"::warning::run {run['id']} evidence unavailable ({type(exc).__name__}) — kept")
             return False
@@ -610,9 +612,16 @@ def purge_workflow_runs(
         return summary
     # বাংলা: noise লগ archive হয় না (মূল্যহীন) — TelDrive না থাকলেও এই lane চলে।
     for run in noise:
-        if unchanged(run) and deleter(repo, int(run["id"]), token):
+        rid = int(run["id"])
+        if not unchanged(run):
+            # বাংলা (#2692/OA-036): archive/delete-এর মাঝে PR বা রান বদলালে validator পরিষ্কার False দেয় —
+            # এটি নিরাপদ deferral, ব্যর্থতা নয়; API exception হলে unchanged() আগেই errors বাড়িয়েছে।
+            if rid not in gone and rid not in errored:
+                summary["deferred"] += 1
+            continue
+        if deleter(repo, rid, token):
             summary["noise_deleted"] += 1
-        elif int(run["id"]) not in gone:
+        elif rid not in gone:
             summary["errors"] += 1
     if summary["noise_deleted"]:
         print(f"🗑️ Deleted {summary['noise_deleted']} noise relay run(s) older than {noise_hours}h (no archive)")
@@ -637,12 +646,19 @@ def purge_workflow_runs(
     # বাংলা: নিরাপদে রেখে দেওয়া unarchived রানও cleanup failure; success দাবি নয়।
     summary["errors"] += sum(int(run["id"]) not in safe for run, _ in doomed)
     for run, reason in doomed:
-        if int(run["id"]) not in safe:
+        rid = int(run["id"])
+        if rid not in safe:
             continue
-        if unchanged(run) and deleter(repo, int(run["id"]), token):
+        if not unchanged(run):
+            # বাংলা (#2692/OA-036): TelDrive আপলোডের মাঝে PR/রান বদলালে validator পরিষ্কার False দেয় —
+            # নিরাপদে deferred, error নয় (exit 1 বন্ধ)।
+            if rid not in gone and rid not in errored:
+                summary["deferred"] += 1
+            continue
+        if deleter(repo, rid, token):
             summary["deleted"] += 1
-            print(f"🗑️ Deleted #{run['id']} ({run.get('name')} @ {run.get('head_branch')}) — {reason}")
-        elif int(run["id"]) not in gone:
+            print(f"🗑️ Deleted #{rid} ({run.get('name')} @ {run.get('head_branch')}) — {reason}")
+        elif rid not in gone:
             summary["errors"] += 1
     return summary
 
