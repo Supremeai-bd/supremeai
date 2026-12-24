@@ -516,8 +516,10 @@ def test_ai_review_job_feeds_the_collective_verdict_into_rank_gate():
     """
     jobs = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
     ai_review = jobs["ai-review"]
-    assert "ai-review" in jobs["rank-gate"]["needs"]
-    assert set(ai_review["needs"]) == {"fast-preflight", "priority-retry"}
+    # বাংলা (perf 2026-12-24): ai-review প্যারালালি শুরু হয় ও সরাসরি auto-merge-এ verdict দেয়।
+    assert "ai-review" in jobs["auto-merge"]["needs"]
+    assert "ai-review" not in jobs["rank-gate"]["needs"]
+    assert "needs" not in ai_review
     assert ai_review["permissions"]["pull-requests"] == "write"
     cond = " ".join(ai_review["if"].split())
     assert "github.event_name == 'pull_request_review'" in cond
