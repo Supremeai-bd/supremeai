@@ -1149,6 +1149,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          SUPREMEAI_CORE_URL: ${{ vars.PRODUCTION_URL }}
+          SUPREMEAI_API_KEY: ${{ secrets.SUPREMEAI_API_KEY }}
           # Infisical supplies the LLM key pools; repo secrets are the fallback
           # (same convention as _nightly-monitors.yml).
           INFISICAL_HOST: https://app.infisical.com
@@ -1173,7 +1175,7 @@ jobs:
     name: "Summarize Workflow Warnings"
     if: always() && needs.rank-gate.outputs.is_rank_1 == 'true'
     continue-on-error: true
-    needs: [rank-gate, fast-preflight, priority-retry, ai-review, ai-pr-review, checks, tests, codeql, edge-gateway, branch-freshness, auto-merge, promote-next-rank-1, trivy, osv-pr]
+    needs: [rank-gate, fast-preflight, priority-retry, ai-review, ai-pr-review, checks, tests, codeql, edge-gateway, branch-freshness, auto-merge, trivy, osv-pr]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

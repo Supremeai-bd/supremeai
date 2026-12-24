@@ -269,7 +269,11 @@ def test_every_workflow_reporter_is_always_nonblocking_readonly_and_terminal(pat
     # বাংলা: unified-pipeline-এ WAITING-triage gating যোগ থাকে (non-Rank-1 PR-এ skip) — always() দিয়েই শুরু
     assert reporter["if"] == "always()" or reporter["if"].startswith("always() && ")
     assert reporter["continue-on-error"] is True
-    assert set(reporter["needs"]) == set(jobs) - {"warning-summary"}
+    # বাংলা (perf 2026-12-24): ci-pr.yml-এ promote-next-rank-1 ও warning-summary প্যারালালি চলে।
+    parallel_terminals = {"warning-summary"}
+    if path.name == "ci-pr.yml":
+        parallel_terminals.add("promote-next-rank-1")
+    assert set(reporter["needs"]) == set(jobs) - parallel_terminals
     assert reporter["permissions"] == {"actions": "read", "checks": "read", "contents": "read"}
     assert reporter["timeout-minutes"] == 5
     assert "environment" not in reporter
