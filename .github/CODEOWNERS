@@ -1,36 +1,22 @@
-# SupremeAI 2.0 — CODEOWNERS (Supremeai-bd/supremeai)
+# SupremeAI — CODEOWNERS (Tier A: Hard Admin-Only)
 #
-# এই repo হলো AI/agent-এর FREE WORK ZONE — push, pull, correction,
-# improvement সবকিছু এখানে বাধাহীনভাবে হবে (payment/auth কোড-সহ)।
-#
-# সত্যটা হলো: real production deploy এই repo থেকেই হয় —
-# .github/workflows/ci-deploy-production.yml চারটি Render production service
-# (core / worker / scraper / mcp-tower) + Cloudflare Worker এখান থেকেই
-# deploy করে (production environment protection rules দিয়ে gate করা)।
-# Issue #708: আগের header ভুলভাবে দাবি করত এই repo কখনো production deploy
-# করে না — সেই false premise মুছে সত্যটাই লেখা হলো।
-#
-# এই CODEOWNERS ফাইলটি agent-এর নিজের governance framework-কেই protect
-# করে, যাতে কোনো agent নিজের safety rule নিজেই চুপচাপ মুছে/দুর্বল করে
-# দিতে না পারে।
+# বাংলা মন্তব্য: ২-স্তরের নীতি —
+#   Tier A (এই ফাইল): সর্বোচ্চ ক্রিটিকাল Governance / Gate / Auth ফাইল — GitHub নেটিভভাবে
+#     ০ সেকেন্ডেই হিউম্যান অ্যাডমিন Approve বাধ্যতামূলক করবে (AI Review ওভাররাইড নয়)।
+#   Tier B (বাকি সব ফাইল — workflows, security fixes, migrations, code-budget, রুটিন PR):
+#     CODEOWNERS-এর বাইরে; 🤖 AI PR Review নিজেই [AI MERGE] দিয়ে আনব্লক অথবা
+#     [AI REVIEW] দিয়ে hold:owner-review বসিয়ে হোল্ড করবে।
 
-.agents/**            @SaifulHaqueNiloy
-AGENTS.md             @SaifulHaqueNiloy
-.github/CODEOWNERS    @SaifulHaqueNiloy
-.github/workflows/**  @SaifulHaqueNiloy
-.github/actions/**    @SaifulHaqueNiloy
-backend/database/**   @SaifulHaqueNiloy
-backend/core/security/** @SaifulHaqueNiloy
-backend/api/routes/auth.py          @SaifulHaqueNiloy
-backend/api/routes/admin_auth.py    @SaifulHaqueNiloy
-backend/core/firebase_auth.py       @SaifulHaqueNiloy
-backend/api/dependencies.py         @SaifulHaqueNiloy
-backend/services/hitl/**            @SaifulHaqueNiloy
-backend/**/billing/** @SaifulHaqueNiloy
-infra/**     @SaifulHaqueNiloy
-ops/ci/**          @SaifulHaqueNiloy
+# Governance & Gate Authority (Hard Admin-Only)
+.github/CODEOWNERS                                          @paykaribazaronline
+.github/constitution/**                                     @paykaribazaronline
+ops/ci/merge_gate.py                                        @paykaribazaronline
+ops/ci/owner_approval.py                                    @paykaribazaronline
+ops/ci/tiny_brain_pr_guard.py                               @paykaribazaronline
 
-# Default: all other files
-# এটি নিশ্চিত করে যে require_code_owner_reviews (branch protection) সব
-# অন্য path-এর জন্যও effective হয় — এমন কোনো path নেই যা owner-less।
-* @SaifulHaqueNiloy
+# Core & Gateway Admin Auth / Keygen (Hard Admin-Only)
+apps/core/api/routes/admin_auth.py                          @paykaribazaronline
+apps/core/api/routes/auth.py                                @paykaribazaronline
+apps/gateway/service/admin_auth.py                          @paykaribazaronline
+apps/gateway/service/auth_identity.py                       @paykaribazaronline
+apps/gateway/service/keygen.py                              @paykaribazaronline

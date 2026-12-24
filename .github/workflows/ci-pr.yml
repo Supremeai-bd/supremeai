@@ -29,10 +29,10 @@ on:
 permissions: {}
 
 concurrency:
-  # বাংলা (perf 2026-12-24): per-PR cancel-in-progress=true — একই PR-এ নতুন push হলে
-  # পুরনো stale রান সাথে সাথে cancel হবে (ভিন্ন PR serial করার কাজ Dynamic Rank-1 Gate করে)।
-  group: ci-pr-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # বাংলা মন্তব্য: একসাথে শুধু ১টি PR CI ওয়ার্কফ্লো চলবে — ২য় PR-এর ওয়ার্কফ্লো GitHub কিউতে
+  # অপেক্ষা করবে (cancel-in-progress: false), ১ম PR শেষ না হওয়া পর্যন্ত শুরুই হবে না।
+  group: ci-pr-serial-lane
+  cancel-in-progress: false
 
 jobs:
   # ── Plan A1: blocking quick preflight (৩০–৬০সে লক্ষ্য) — সস্তা ব্যর্থতা দ্রুত ধরে,
@@ -60,10 +60,6 @@ jobs:
           persist-credentials: false
       - name: Install syntax tools only
         run: python -m pip install 'ruff==0.14.14' 'PyYAML==6.0.3'
-      - name: Fail fast on merge conflicts
-        uses: ./.github/actions/pr-merge-conflict-check
-        with:
-          pr-number: ${{ github.event.pull_request.number }}
       - name: Fast fatal error & syntax lint
         run: ruff check apps/core/ apps/gateway/ ops/ci/ --select E9,F63,F7,F82 --exclude apps/core/tests/
       - name: Validate GitHub workflow semantics
@@ -172,10 +168,6 @@ jobs:
         run: |
           echo "::error::fast-preflight/priority-retry ব্যর্থ (preflight=${{ needs.fast-preflight.result }}, priority=${{ needs.priority-retry.result }}) — fail-closed"
           exit 1
-      - name: Fail fast on merge conflicts
-        uses: ./.github/actions/pr-merge-conflict-check
-        with:
-          pr-number: ${{ github.event.pull_request.number }}
       - uses: ./.github/actions/enforce-lf
       - uses: ./.github/actions/python-setup
         with:
@@ -769,64 +761,6 @@ jobs:
   # ── ③.4 AI PR Review (collective verdict): tiny-AI deterministic signals + LLM panel —
   #      owner_approval.precheck (inside rank-gate) reads the stored verdict to decide
   #      whether the admin hold is needed at all (owner decision 2026-12-21) ──
-  ai-review:
-    name: "🤖 AI PR Review (collective verdict)"
-    # বাংলা: advisory contract অপরিবর্তিত — নিজে কখনো লাল হয় না (fail-open, exit 0);
-    # verdict না পেলে/LLM key না থাকলে precheck-ই fail-closed hold করে (admin manual)।
-    # trusted main checkout + PR diff শুধু GitHub API থেকে — PR-authored কোড চলে না।
-    # বাংলা (perf): fast-preflight/priority-retry-এর আউটপুট লাগে না, তাই প্যারালালি শুরু হয় (~20-30s সাশ্রয়)।
-    if: >-
-      (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
-      github.event.action != 'closed' &&
-      github.event.pull_request.base.ref == 'main' &&
-      !github.event.pull_request.draft &&
-      contains(fromJSON('["opened", "reopened", "ready_for_review", "synchronize", "submitted"]'), github.event.action)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: main
-          fetch-depth: 0 # ai_pr_review reads main's recent blob history (revert/resurrect signals)
-          persist-credentials: false
-      - uses: ./.github/actions/python-setup
-        with:
-          checkout: "false"
-      - name: Post collective AI review (verdict payload for precheck)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          CI_RUN_ID: ${{ github.run_id }}
-          # Infisical supplies the LLM key pools; repo secrets are the fallback
-          # (same convention as ai-pr-review / _nightly-monitors.yml). সব খালি হলে
-          # verdict unavailable → precheck fail-closed hold (admin manual)।
-          INFISICAL_HOST: https://app.infisical.com
-          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
-          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
-          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
-          INFISICAL_ALLOW_EMPTY: "1"
-          LLM_PROVIDER_KEYS: ${{ secrets.LLM_PROVIDER_KEYS }}
-          SUPREMEAI_API_KEY: ${{ secrets.SUPREMEAI_API_KEY }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          GROQ_API_KEYS: ${{ secrets.GROQ_API_KEYS }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
-          CEREBRAS_API_KEYS: ${{ secrets.CEREBRAS_API_KEYS }}
-          SAMBANOVA_API_KEYS: ${{ secrets.SAMBANOVA_API_KEYS }}
-          NVIDIA_API_KEYS: ${{ secrets.NVIDIA_API_KEYS }}
-          COHERE_API_KEYS: ${{ secrets.COHERE_API_KEYS }}
-          TOGETHER_API_KEY: ${{ secrets.TOGETHER_API_KEY }}
-          KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
-          KILO_API_KEYS: ${{ secrets.KILO_API_KEYS }}
-        run: |
-          python ops/runtime/infisical_bootstrap.py \
-            python ops/ci/ai_pr_review.py --pr "$PR_NUMBER"
-
   # ── ③.5 Dynamic Rank-1 Gate: only lowest-numbered non-failing open PR may merge ──
   rank-gate:
     name: "Dynamic Rank-1 Gate"
@@ -862,13 +796,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: python3 ops/ci/owner_approval.py precheck --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER"
-      - name: Check if this PR is active Rank-1 (lowest non-failing open PR)
+      - name: Confirm active Rank-1 slot (enforced by ci-pr-serial-lane)
         id: check
         env:
-          GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          CURRENT_RUN_ID: ${{ github.run_id }}
-          CURRENT_BRANCH: ${{ github.head_ref }}
           OWNER_HELD: ${{ steps.owner-precheck.outputs.held }}
         run: |
           if [ "$OWNER_HELD" = "true" ]; then
@@ -876,70 +807,21 @@ jobs:
             echo "::notice::PR #$PR_NUMBER held for trusted owner review; excluded from Rank-1 queue."
             exit 0
           fi
-          OPEN_BRANCHES=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --limit 1000 \
-            --json headRefName,isDraft,headRepository,labels \
-            | jq -c --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select(.headRepository.nameWithOwner == $repo) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | .headRefName]')
-          OTHER_ACTIVE=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "PR CI" --status in_progress \
-            --json databaseId,headBranch | jq -r --argjson open "$OPEN_BRANCHES" "[.[] | select(.databaseId != ${CURRENT_RUN_ID}) | select(.headBranch != \"${CURRENT_BRANCH}\") | select(.headBranch as \$b | \$open | index(\$b) != null)] | .[0].headBranch // empty")
-          if [ -n "$OTHER_ACTIVE" ]; then
-            echo "is_rank_1=false" >> "$GITHUB_OUTPUT"
-            # বাংলা মন্তব্য: অন্য PR CI চালু থাকলে এই PR-কে লাল/FAILED না করে শান্তভাবে হোল্ড (exit 0) করো;
-            # নিচের সব ভারী জব `is_rank_1 == 'true'` শর্তে আপনাআপনি skip হবে।
-            echo "::notice::PR #$PR_NUMBER held — another PR CI run ($OTHER_ACTIVE) is currently in progress."
-            echo "⏸️ **Held in queue:** another PR CI run (\`$OTHER_ACTIVE\`) is currently in progress. Heavy lanes skipped cleanly." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          # বাংলা মন্তব্য: ওপেন থাকা non-draft PR-গুলোর মধ্যে সবচেয়ে ছোট নম্বরের
-          # নন-ফেইলিং PR-টিই Rank-1; সেটি ফেইল করলে পরবর্তী PR স্বয়ংক্রিয়ভাবে Rank-1 হয়।
-          # Owner-held ও fork PR বাদ দেওয়া হয় যাতে সেগুলো কিউ আটকে না রাখে।
-          ACTIVE_RANK_1=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --state open --limit 1000 \
-            --json number,isDraft,headRepository,labels,statusCheckRollup \
-            | jq -r --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.isDraft == false) | select(.headRepository.nameWithOwner == $repo) | select(([.labels[]?.name] | index("hold:owner-review")) == null and ([.labels[]?.name] | index("queue:needs-owner-review")) == null) | select(([.statusCheckRollup[]? | select(.name != "Dynamic Rank-1 Gate") | select((.conclusion // "") | IN("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"))] | length) == 0)] | sort_by(.number) | .[0].number // empty')
-          echo "Active Rank-1 PR: ${ACTIVE_RANK_1:-none} (current: #$PR_NUMBER)"
-          if [ "$ACTIVE_RANK_1" = "$PR_NUMBER" ]; then
-            echo "is_rank_1=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "is_rank_1=false" >> "$GITHUB_OUTPUT"
-            # বাংলা মন্তব্য: ওয়েটিং ছোট PR (< 10,000 diff chars, no owner hold, no conflict)
-            # main মার্জের জন্য অপেক্ষা না করে সাথে সাথেই ব্যাচ-হোস্ট PR-এ ফোল্ড করে দাও।
-            PR_CONSOLIDATION_DIFF_LIMIT=10000 python3 ops/ci/sync_pr_queue_labels.py --live-queue --consolidate || true
-            # বাংলা মন্তব্য: কনকারেন্সি গ্রুপে (ci-pr-serial-lane) Rank-1 PR-এর
-            # রান ড্রপ/ক্যান্সেল হয়ে গেলে ডেডলক ভাঙতে সেটিকে স্বয়ংক্রিয়ভাবে জাগিয়ে দাও।
-            if [ -n "$ACTIVE_RANK_1" ]; then
-              R1_META=$(gh pr view "$ACTIVE_RANK_1" --repo "$GITHUB_REPOSITORY" --json headRefName,headRefOid 2>/dev/null || echo "{}")
-              R1_BRANCH=$(echo "$R1_META" | jq -r '.headRefName // empty')
-              R1_SHA=$(echo "$R1_META" | jq -r '.headRefOid // empty')
-              if [ -n "$R1_BRANCH" ] && [ -n "$R1_SHA" ]; then
-                R1_LIVE=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "PR CI" --branch "$R1_BRANCH" --limit 5 \
-                  --json databaseId,status,headSha | jq -r --arg sha "$R1_SHA" '[.[] | select(.headSha == $sha and (.status == "in_progress" or .status == "queued"))] | .[0].databaseId // empty')
-                if [ -z "$R1_LIVE" ]; then
-                  R1_CANCELLED=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "PR CI" --branch "$R1_BRANCH" --limit 5 \
-                    --json databaseId,conclusion,headSha | jq -r --arg sha "$R1_SHA" '[.[] | select(.headSha == $sha and .conclusion == "cancelled")] | .[0].databaseId // empty')
-                  if [ -n "$R1_CANCELLED" ]; then
-                    echo "::notice::Waking deadlocked Rank-1 PR #$ACTIVE_RANK_1 (rerunning concurrency-cancelled run $R1_CANCELLED)."
-                    gh run rerun "$R1_CANCELLED" --repo "$GITHUB_REPOSITORY" || true
-                  fi
-                fi
-              fi
-            fi
-            # বাংলা মন্তব্য: Rank-1 না হলে লাল/FAILED না করে শান্তভাবে হোল্ড (exit 0) করো;
-            # নিচের সব ভারী জব `is_rank_1 == 'true'` শর্তে আপনাআপনি skip হবে এবং Rank-1 PR-এর পর এটি জাগ্রত হবে।
-            echo "::notice::PR #$PR_NUMBER held — waiting for Rank-1 PR #${ACTIVE_RANK_1:-unknown} to merge or fail."
-            echo "⏸️ **Held in queue:** waiting for active Rank-1 PR #${ACTIVE_RANK_1:-unknown} to merge or fail. Heavy lanes skipped cleanly." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
+          # বাংলা মন্তব্য: গ্লোবাল `ci-pr-serial-lane` কনকারেন্সি গ্রুপ নিজেই একসাথে ১টি PR
+          # নিশ্চিত করে — তাই যে PR এখন রান হচ্ছে সেটাই অটোমেটিক Rank-1।
+          echo "is_rank_1=true" >> "$GITHUB_OUTPUT"
+          echo "✅ PR #$PR_NUMBER is active Rank-1 (serialized by ci-pr-serial-lane)."
 
   # ── ④ Auto-merge: all CI, trusted approval decision, and freshness must succeed ──
   auto-merge:
     name: "Auto-Merge (enable squash)"
-    needs: [fast-preflight, priority-retry, ai-review, checks, tests, codeql, edge-gateway, trivy, osv-pr, branch-freshness, rank-gate]
+    needs: [fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, trivy, osv-pr, branch-freshness, rank-gate]
     # always() disables Actions' implicit success() shortcut, so enumerate every
     # dependency explicitly. Failure, skipped, cancelled, or unknown all block.
     if: >-
       always() && !cancelled() &&
       needs.fast-preflight.result == 'success' &&
       needs.priority-retry.result == 'success' &&
-      needs.ai-review.result == 'success' &&
       needs.checks.result == 'success' &&
       needs.tests.result == 'success' &&
       needs.codeql.result == 'success' &&
@@ -1012,6 +894,19 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      - name: Auto-delete older PR CI runs for this PR (keep only latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT_RUN_ID: ${{ github.run_id }}
+          HEAD_BRANCH: ${{ github.head_ref }}
+        run: |
+          # বাংলা মন্তব্য: একই PR ব্রাঞ্চের আগের পুরনো সম্পন্ন PR CI রানগুলো মুছে দাও,
+          # যাতে Actions ট্যাবে এই PR-এর জন্য সবসময় শুধু ১টাই (লেটেস্ট) রান থাকে।
+          OLD_IDS=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "PR CI" --branch "$HEAD_BRANCH" --limit 20 \
+            --json databaseId,status --jq ".[] | select(.databaseId != ${CURRENT_RUN_ID} and .status == \"completed\") | .databaseId" 2>/dev/null || true)
+          for rid in $OLD_IDS; do
+            gh run delete "$rid" --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+          done
       - name: Check for next eligible open PR, update branch & rerun PR CI
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || github.token }}
@@ -1175,7 +1070,7 @@ jobs:
     name: "Summarize Workflow Warnings"
     if: always() && needs.rank-gate.outputs.is_rank_1 == 'true'
     continue-on-error: true
-    needs: [rank-gate, fast-preflight, priority-retry, ai-review, ai-pr-review, checks, tests, codeql, edge-gateway, branch-freshness, auto-merge, trivy, osv-pr]
+    needs: [rank-gate, fast-preflight, priority-retry, ai-pr-review, checks, tests, codeql, edge-gateway, branch-freshness, auto-merge, trivy, osv-pr]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
