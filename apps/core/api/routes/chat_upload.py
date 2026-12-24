@@ -49,12 +49,11 @@ def _safe_user_dir(user_id: str) -> str:
     segment = user_id[:8]
     if not (_DIR_SEGMENT_RE.match(segment) or _SAFE_SUB_RE.match(segment)):
         raise HTTPException(status_code=400, detail="Invalid subject claim")
-    user_dir = os.path.join(UPLOAD_DIR, segment)
-    base = Path(UPLOAD_DIR).resolve()
-    resolved = Path(user_dir).resolve()
-    if resolved != base and base not in resolved.parents:
+    base_str = os.path.realpath(UPLOAD_DIR)
+    fullpath = os.path.normpath(os.path.join(base_str, segment))
+    if not fullpath.startswith(base_str + os.sep):
         raise HTTPException(status_code=400, detail="Invalid subject claim")
-    return str(resolved)
+    return fullpath
 
 # Allowed MIME types and their file extensions
 # বাংলা (issue #618 ফলো-আপ, CAPABILITY_REALITY_MATRIX §3.10): ছবির পাশাপাশি
