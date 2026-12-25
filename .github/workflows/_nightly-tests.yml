@@ -304,8 +304,10 @@ jobs:
   # artifact-এর JSON কমিট করুন। deps = setup-backend (core lock) + gateway lock — unified-pipeline-এর
   # backend test install-এর সমতুল্য। আলাদা workflow নয়; একক nightly bundle-এর arm।
   full-suite-ratchet:
+    # বাংলা মন্তব্য: ৬০ মিনিটের coverage ratchet প্রতিদিন না চালিয়ে সাপ্তাহিক Tier 2
+    # (শনিবার 21:00 UTC = রোববার ভোর 3:00 BDT) অথবা workflow_dispatch-এ সীমাবদ্ধ।
     if: >-
-      (github.event_name == 'schedule') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',full-suite-ratchet,')))
+      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',full-suite-ratchet,')))
     concurrency:
       group: nightly-ops-full-suite-ratchet
       cancel-in-progress: false
