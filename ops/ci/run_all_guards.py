@@ -367,6 +367,10 @@ GUARDS: list[list[str]] = [
     ["python", "ops/ci/vendored_tree_guard.py", "--self-test"],
     ["python", "ops/ci/verdict_plane_gap_probe.py", "--self-test"],
     ["python", "ops/ci/workflow_hardening_census_guard.py", "--self-test"],
+    # বাংলা মন্তব্য: #2746 — transport-strip ক্ষতি গার্ড (Tailwind arbitrary-class ফ্র্যাগমেন্ট);
+    # CI-tooling exact-twin (Rule 10) — দুই রিপোতে byte-অভিন্ন, টুইন ঘোষণা ci-parity-twins.json-এ।
+    ["python", "ops/ci/strip_damage_guard.py", "--self-test"],
+    ["python", "ops/ci/strip_damage_guard.py", "--check"],
     #
     # report-only audits: exit 0, findings printed, ci-reports/ is gitignored:
     ["python", "ops/ci/check_commit_sizing.py"],

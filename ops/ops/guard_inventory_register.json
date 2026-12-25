@@ -1,8 +1,9 @@
 {
   "_comment": "Guards with no caller, frozen with a reason. Every entry here is a rule nobody enforces. Removing an entry (after wiring the guard) is the desired direction.",
   "_note": "Each entry is a rule nobody enforces. Prefer wiring the guard into run_all_guards.py over adding it here.",
-  "_count": 15,
+  "_count": 16,
   "known_orphans": {
+    "test_strip_damage_guard.py": "unittest suite for strip_damage_guard.py (run via unittest discover / pytest, not a standalone CI guard; #2746/#2751).",
     "mcp_tower_live_conformance.py": "probes live Render MCP Tower (/mcp/zai-1); requires live network egress and is not an offline bare-runner CI gate (covered by tests/ci/test_mcp_tower_live_conformance.py).",
     "check_ci_failures.py": "crashes: needs `gh` auth to list failed runs; not a bare-runner gate",
     "generate_gateway_keys.py": "generator: a no-arg run is its production path (writes keys)",
