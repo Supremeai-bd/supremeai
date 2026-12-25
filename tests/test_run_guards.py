@@ -73,3 +73,33 @@ def test_restructured_paths_switch_guards_on():
     assert runner._matches(
         ['apps/gateway/Dockerfile'], runner._paths_for(['python', 'ops/ci/check_dockerfile_security.py', '--check']),
     )
+
+
+def test_repointed_hold_back_guards_switch_on():
+    # বাংলা (#1159 residual): #2631-এ HOLD_BACK-এ স্থগিত দুটি guard-এর dead prefix
+    # রিপয়েন্ট-পরবর্তী লাইভ switch-on চুক্তি — আর কখনো সাইলেন্ট-ড্রপ নয়।
+    # npm_dep_cve_guard-এর watch এখন guard-নিজস্ব LOCK_PATHS surface-এর সাথে সমান।
+    assert runner._matches(
+        ['infra/mcp-control-plane/package-lock.json'], runner._paths_for(['python', 'ops/ci/npm_dep_cve_guard.py', '--check']),
+    )
+    assert runner._matches(
+        ['apps/browser/cloudflare-worker/package-lock.json'], runner._paths_for(['python', 'ops/ci/npm_dep_cve_guard.py', '--check']),
+    )
+    assert runner._matches(
+        ['render.yaml'], runner._paths_for(['python', 'ops/ci/npm_dep_cve_guard.py', '--check']),
+    )
+    assert runner._matches(
+        ['apps/core/services/dep.py'], runner._paths_for(['python', 'ops/ci/hollow_read_guard.py', '--check']),
+    )
+    assert runner._matches(
+        ['ops/ci/reader.py'], runner._paths_for(['python', 'ops/ci/hollow_read_guard.py', '--check']),
+    )
+    # বাংলা: মৃত prefix আর নেই — পুরনো পাথ দিয়ে guard আর জাগে না বলে যাচাই (ডেড-এন্ট্রি অনুপস্থিতির প্রমাণ)
+    assert not runner._matches(
+        ['browser/legacy.js'], runner._paths_for(['python', 'ops/ci/npm_dep_cve_guard.py', '--check']),
+    )
+    assert not runner._matches(
+        ['core/legacy.py'], runner._paths_for(['python', 'ops/ci/hollow_read_guard.py', '--check']),
+    )
+    # বাংলা: HOLD_BACK খালি — কোনো guard আর স্থগিত নয় (ratchet-চুক্তি সম্পূর্ণ)
+    assert runner.HOLD_BACK == frozenset()
