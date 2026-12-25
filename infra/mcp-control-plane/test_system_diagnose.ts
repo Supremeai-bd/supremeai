@@ -10,6 +10,8 @@ assert.equal(mismatch.details.deploymentMatches, false);
 
 const unknown = compareCommitEvidence("abc", null, null);
 assert.equal(unknown.status, "unknown");
+const runtimeUnavailable = compareCommitEvidence("abc", "abc", null);
+assert.equal(runtimeUnavailable.status, "unknown");
 
 assert.equal(resolveTarget("does-not-exist"), null);
 console.log("system diagnose contract tests passed");

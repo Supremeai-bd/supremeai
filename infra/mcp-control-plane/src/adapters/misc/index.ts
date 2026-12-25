@@ -107,19 +107,36 @@ export async function checkFirecrawl(): Promise<unknown> {
 // Lazy singleton: env.kaggle.tokens must be read AFTER the Infisical secrets
 // pull (main() -> pullSecretsIntoProcessEnv).
 let kagglePoolInstance: SimpleKeyPool | undefined;
+let kagglePoolSignature: string | undefined;
 function kagglePool(): SimpleKeyPool {
   const tokens = env.kaggle.tokens;
-  if (!kagglePoolInstance || (kagglePoolInstance.length === 0 && tokens.length > 0)) {
+  const signature = JSON.stringify(tokens);
+  if (!kagglePoolInstance || kagglePoolSignature !== signature) {
     kagglePoolInstance = new SimpleKeyPool(tokens);
+    kagglePoolSignature = signature;
   }
   return kagglePoolInstance;
+}
+
+export class KaggleApiError extends Error {
+  constructor(operation: string, readonly httpStatus: number, data: unknown) {
+    super(`Kaggle ${operation} error (${httpStatus}): ${JSON.stringify(data)}`);
+    this.name = "KaggleApiError";
+  }
+}
+
+export function isKaggleRetryableError(error: unknown): boolean {
+  if (error instanceof KaggleApiError) return [401, 403, 429].includes(error.httpStatus);
+  const message = String(error instanceof Error ? error.message : error).toLowerCase();
+  return /\b(401|403|429)\b/.test(message) ||
+    ["unauthorized", "forbidden", "rate limit", "quota"].some((marker) => message.includes(marker));
 }
 
 export async function checkKaggle(): Promise<unknown> {
   if (kagglePool().length === 0) throw new Error("KAGGLE_API_TOKENS is not configured.");
 
   const start = Date.now();
-  await kagglePool().execute(
+  const response = await kagglePool().execute(
     async (token) => {
       const isBearer = token.startsWith("KGAT_");
       const authHeader = isBearer ? `Bearer ${token}` : `Basic ${Buffer.from(token).toString('base64')}`;
@@ -127,19 +144,17 @@ export async function checkKaggle(): Promise<unknown> {
         headers: { Authorization: authHeader }
       });
       if (!res.ok) {
-        throw new Error(`Kaggle API error (${res.status}): ${JSON.stringify(res.data)}`);
+        throw new KaggleApiError("API", res.status, res.data);
       }
       return res;
     },
-    (err: any) => {
-      const msg = err?.message || "";
-      return msg.includes("429") || msg.includes("rate limit") || msg.includes("quota");
-    }
+    isKaggleRetryableError,
   );
 
   return {
     status: "healthy",
     poolSize: kagglePool().length,
+    httpStatus: response.status,
     latencyMs: Date.now() - start
   };
 }
@@ -175,14 +190,11 @@ export async function pushKaggleKernel(
         }
       });
       if (!res.ok) {
-        throw new Error(`Kaggle push error (${res.status}): ${JSON.stringify(res.data)}`);
+        throw new KaggleApiError("push", res.status, res.data);
       }
       return res.data;
     },
-    (err: any) => {
-      const msg = err?.message || "";
-      return msg.includes("429") || msg.includes("rate limit") || msg.includes("quota");
-    }
+    isKaggleRetryableError,
   );
 }
 
@@ -198,14 +210,11 @@ export async function getKaggleKernelStatus(username: string, slug: string): Pro
         { headers: { Authorization: authHeader } }
       );
       if (!res.ok) {
-        throw new Error(`Kaggle status error (${res.status}): ${JSON.stringify(res.data)}`);
+        throw new KaggleApiError("status", res.status, res.data);
       }
       return res.data;
     },
-    (err: any) => {
-      const msg = err?.message || "";
-      return msg.includes("429") || msg.includes("rate limit") || msg.includes("quota");
-    }
+    isKaggleRetryableError,
   );
 }
 

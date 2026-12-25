@@ -62,7 +62,7 @@ export async function registerUnifiedStatusTool(server: McpServer): Promise<void
         }
 
         if (scope === "all" || scope === "health") {
-          const cached = globalHealthCache.getAllSnapshots();
+          const cached = globalHealthCache.getDashboardSnapshots();
           result.health = Object.keys(cached).length > 0 ? cached : "Health cache empty. Use scope 'health_live' for fresh sweep.";
         } else if (scope === "health_live") {
           result.health_live = await globalHealthEngine.runFullSweep();

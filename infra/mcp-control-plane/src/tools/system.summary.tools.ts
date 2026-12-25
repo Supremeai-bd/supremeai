@@ -33,7 +33,7 @@ export async function registerSystemSummaryTools(server: McpServer): Promise<voi
     { readOnlyHint: true, idempotentHint: true },
     async () => {
       try {
-        const snapshots = globalHealthCache.getAllSnapshots();
+        const snapshots = globalHealthCache.getDashboardSnapshots();
         if (Object.keys(snapshots).length === 0) {
           return {
             content: [{ type: "text", text: "Cache is empty. Please run health.full_sweep first." }],

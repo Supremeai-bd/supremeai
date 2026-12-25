@@ -81,14 +81,41 @@ function hashEvidence(payload: unknown): string {
   return "sha256:" + crypto.createHash("sha256").update(canonical).digest("hex");
 }
 
-function findGraphJsonPath(): string | null {
-  // 2026-11-24 fix: repo-root ``graph.json`` — sync_graph_to_memory.py-এর
-  // canonical OUT; CI-sync চললেও আগে এই পাথ ছিল না (dead end)।
+/** The release gate may only open when parity itself is verified and explicitly open. */
+export function classifyParityAudit(result?: { status?: string; releaseGate?: string } | null): RootEvidenceStatus {
+  if (!result) return "unknown";
+  if (["drift_detected", "verification_failed", "fail", "failed", "error"].includes(result.status ?? "")) return "fail";
+  if (result.status === "parity_verified") {
+    if (result.releaseGate === "open") return "pass";
+    return result.releaseGate === "blocked" ? "fail" : "unknown";
+  }
+  return "unknown";
+}
+
+export function canOpenMasterReleaseGate(params: {
+  overallStatus: ReturnType<typeof aggregateRootStatus>;
+  releaseIntegrity: DiagnosticTruthMatrix["releaseIntegrity"];
+  schemaParity: DiagnosticTruthMatrix["schemaParity"];
+  ciStatus?: RootEvidenceStatus;
+  parityStatus: RootEvidenceStatus;
+  cloudflareStatus?: RootEvidenceStatus;
+}): boolean {
+  return params.overallStatus === "healthy" && params.releaseIntegrity === "pass" && params.schemaParity === "pass" &&
+    params.ciStatus === "pass" && params.parityStatus === "pass" &&
+    (!params.cloudflareStatus || params.cloudflareStatus === "pass");
+}
+
+export function findGraphJsonPath(repoRoot = REPO_ROOT, cwd = process.cwd()): string | null {
+  // Native Render can stage artifacts under its service cwd; retain repo candidates too.
   const candidates = [
-    path.join(REPO_ROOT, "graph.json"),
-    path.join(REPO_ROOT, ".cache", "graphify-full", "graphify-out", "graph.json"),
-    path.join(REPO_ROOT, ".cache", "graphify", "studio", "graphify-out", "graph.json"),
-    path.join(REPO_ROOT, "graphify-out", "graph.json"),
+    path.join(repoRoot, "graph.json"),
+    path.join(repoRoot, "docs", "generated", "graph.json"),
+    path.join(repoRoot, ".cache", "graphify-full", "graphify-out", "graph.json"),
+    path.join(repoRoot, ".cache", "graphify", "studio", "graphify-out", "graph.json"),
+    path.join(repoRoot, "graphify-out", "graph.json"),
+    path.join(cwd, "graph.json"),
+    path.join(cwd, "docs", "generated", "graph.json"),
+    path.join(cwd, "graphify-out", "graph.json"),
   ];
   for (const p of candidates) {
     if (fs.existsSync(p)) return p;
@@ -100,6 +127,7 @@ function inspectCodeGraphStatus(): {
   status: RootEvidenceStatus;
   indexed: boolean;
   graphPath: string | null;
+  provenance: string | null;
   nodesCount: number;
   edgesCount: number;
   sourceWiringConfidence: "high" | "low";
@@ -110,6 +138,7 @@ function inspectCodeGraphStatus(): {
       status: "unknown",
       indexed: false,
       graphPath: null,
+      provenance: null,
       nodesCount: 0,
       edgesCount: 0,
       sourceWiringConfidence: "low",
@@ -117,7 +146,8 @@ function inspectCodeGraphStatus(): {
   }
   try {
     const raw = fs.readFileSync(graphPath, "utf-8");
-    const parsed = JSON.parse(raw) as { nodes?: unknown[]; links?: unknown[]; edges?: unknown[] };
+    const parsed = JSON.parse(raw) as { nodes?: unknown[]; links?: unknown[]; edges?: unknown[]; provenance?: unknown };
+    const provenance = typeof parsed.provenance === "string" ? parsed.provenance : null;
     const nodesCount = Array.isArray(parsed.nodes) ? parsed.nodes.length : 0;
     const edgesCount = Array.isArray(parsed.links)
       ? parsed.links.length
@@ -129,9 +159,10 @@ function inspectCodeGraphStatus(): {
       status: isValid ? "pass" : "unknown",
       indexed: isValid,
       graphPath: path.relative(REPO_ROOT, graphPath),
+      provenance,
       nodesCount,
       edgesCount,
-      sourceWiringConfidence: isValid ? "high" : "low",
+      sourceWiringConfidence: isValid && provenance !== "stdlib-ast-fallback" ? "high" : "low",
     };
   } catch (err) {
   console.error(err instanceof Error ? err.name : "error");
@@ -139,6 +170,7 @@ function inspectCodeGraphStatus(): {
       status: "error",
       indexed: false,
       graphPath: path.relative(REPO_ROOT, graphPath),
+      provenance: null,
       nodesCount: 0,
       edgesCount: 0,
       sourceWiringConfidence: "low",
@@ -212,7 +244,14 @@ export function inferDeterministicFindings(params: {
       code: "SCHEMA_PARITY_BREACH",
       message: "Database schema is missing required core tables or project reference mismatched.",
     });
-  } else if (params.truthMatrix.schemaParity === "unknown" || params.parityResult?.status === "unverified") {
+  } else if (params.parityResult && classifyParityAudit(params.parityResult) === "fail") {
+    findings.push({
+      severity: "critical",
+      code: "CROSS_PLATFORM_PARITY_DRIFT",
+      message: "Cross-platform parity drift or a contradictory release gate was detected; release gate remains blocked.",
+      evidence: params.parityResult,
+    });
+  } else if (params.truthMatrix.schemaParity === "unknown" || (params.parityResult && classifyParityAudit(params.parityResult) === "unknown")) {
     findings.push({
       severity: "medium",
       code: "PARITY_UNVERIFIED",
@@ -370,6 +409,10 @@ export async function systemDeepDiagnose(rawInput: DeepDiagnoseInput = {}): Prom
 
   const releaseDiag = releaseDiagSettled.status === "fulfilled" ? releaseDiagSettled.value : null;
   const parityResult = paritySettled.status === "fulfilled" ? paritySettled.value : null;
+  const parityStatus = classifyParityAudit(parityResult);
+  const ciEvidence = Array.isArray(releaseDiag?.checks)
+    ? (releaseDiag.checks as Array<{ name?: string; status?: RootEvidenceStatus }>).find((check) => check.name === "ci_evidence")
+    : undefined;
   const cfWorkerRaw = cfWorkerSettled.status === "fulfilled" ? (cfWorkerSettled.value as Record<string, unknown> | null) : null;
 
   const cfEvaluated = cfWorkerRaw
@@ -382,7 +425,7 @@ export async function systemDeepDiagnose(rawInput: DeepDiagnoseInput = {}): Prom
 
   const graphStatus = include.includes("graph")
     ? inspectCodeGraphStatus()
-    : { status: "unknown" as RootEvidenceStatus, indexed: false, graphPath: null, nodesCount: 0, edgesCount: 0, sourceWiringConfidence: "low" as const };
+    : { status: "unknown" as RootEvidenceStatus, indexed: false, graphPath: null, provenance: null, nodesCount: 0, edgesCount: 0, sourceWiringConfidence: "low" as const };
 
   const truthMatrix: DiagnosticTruthMatrix = (releaseDiag?.truthMatrix as DiagnosticTruthMatrix) ?? {
     providerHealth: "unknown",
@@ -414,17 +457,11 @@ export async function systemDeepDiagnose(rawInput: DeepDiagnoseInput = {}): Prom
     checks.push(...cfEvaluated.checks);
   }
 
-  if (parityResult) {
-    const pStatus: RootEvidenceStatus =
-      parityResult.status === "parity_verified"
-        ? "pass"
-        : parityResult.status === "drift_detected"
-          ? "fail"
-          : "unknown";
-    checks.push(evidence("system.parity_audit", pStatus, {
-      status: parityResult.status,
-      releaseGate: parityResult.releaseGate,
-    }));
+  if (include.includes("parity")) {
+    checks.push(evidence("system.parity_audit", parityStatus, {
+      status: parityResult?.status ?? null,
+      releaseGate: parityResult?.releaseGate ?? null,
+    }, parityStatus === "pass" ? undefined : "Cross-platform parity was not verified; release gate is blocked"));
   }
 
   if (include.includes("graph")) {
@@ -435,6 +472,7 @@ export async function systemDeepDiagnose(rawInput: DeepDiagnoseInput = {}): Prom
         {
           indexed: graphStatus.indexed,
           graphPath: graphStatus.graphPath,
+          provenance: graphStatus.provenance,
           nodesCount: graphStatus.nodesCount,
           edgesCount: graphStatus.edgesCount,
           sourceWiringConfidence: graphStatus.sourceWiringConfidence,
@@ -449,7 +487,7 @@ export async function systemDeepDiagnose(rawInput: DeepDiagnoseInput = {}): Prom
     identityVerified: true,
     truthMatrix,
     cloudflareCheck: cfEvaluated,
-    parityResult,
+    parityResult: parityResult ?? (include.includes("parity") ? { status: "unverified", releaseGate: "blocked" } : null),
     graphStatus,
   });
 
@@ -474,13 +512,18 @@ export async function systemDeepDiagnose(rawInput: DeepDiagnoseInput = {}): Prom
   if (cfRouteCheck) {
     coreChecks.push({ status: cfRouteCheck.status });
   }
+  if (include.includes("parity")) coreChecks.push({ status: parityStatus });
+  coreChecks.push({ status: ciEvidence?.status ?? "unknown" });
 
   const overallStatus = aggregateRootStatus(coreChecks);
-  const releaseGateOpen =
-    overallStatus === "healthy" &&
-    truthMatrix.releaseIntegrity === "pass" &&
-    truthMatrix.schemaParity === "pass" &&
-    (!cfRouteCheck || cfRouteCheck.status === "pass");
+  const releaseGateOpen = canOpenMasterReleaseGate({
+    overallStatus,
+    releaseIntegrity: truthMatrix.releaseIntegrity,
+    schemaParity: truthMatrix.schemaParity,
+    ciStatus: ciEvidence?.status,
+    parityStatus,
+    cloudflareStatus: cfRouteCheck?.status,
+  });
 
   const verdict = releaseGateOpen ? "GO" : "NO_GO";
   const releaseGate = releaseGateOpen ? "open" : "blocked";
@@ -510,7 +553,7 @@ export async function systemDeepDiagnose(rawInput: DeepDiagnoseInput = {}): Prom
     } else if (f.code === "SCHEMA_PARITY_BREACH") {
       recommendedNextSteps.push("Verify Supabase project reference and apply pending database migrations.");
     } else if (f.code === "CODE_INTELLIGENCE_UNAVAILABLE") {
-      recommendedNextSteps.push("Run 'graphify extract . --code-only' to generate graphify-out/graph.json.");
+      recommendedNextSteps.push("Run 'python3 ops/ci/sync_graph_to_memory.py' to generate graph.json (Graphify or stdlib AST fallback).");
     }
   }
   if (overallStatus === "unknown" && recommendedNextSteps.length === 0) {
@@ -573,6 +616,7 @@ export async function systemDeepDiagnose(rawInput: DeepDiagnoseInput = {}): Prom
       status: graphStatus.indexed ? "healthy" : "unavailable",
       indexed: graphStatus.indexed,
       graphPath: graphStatus.graphPath,
+      provenance: graphStatus.provenance,
       nodesCount: graphStatus.nodesCount,
       edgesCount: graphStatus.edgesCount,
       sourceWiringConfidence: graphStatus.sourceWiringConfidence,

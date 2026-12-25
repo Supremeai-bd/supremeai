@@ -33,9 +33,9 @@ OUT = ROOT / "graph.json"
 # (tracked path — এক-বার কমিট করলেই Tower-এর checkout-এ ফাইলটি পৌঁছায়)।
 OUT_COMMITTED = ROOT / "docs" / "generated" / "graph.json"
 DEFAULT_DOMAINS = {
-    "studio": ROOT / "studio" / "src",
-    "gateway": ROOT / "gateway",
-    "core": ROOT / "core",
+    "studio": ROOT / "public-mirror" / "src",
+    "gateway": ROOT / "apps" / "gateway",
+    "core": ROOT / "apps" / "core",
 }
 
 DEPENDENCY_RELATIONS = frozenset(
@@ -83,6 +83,7 @@ def find_existing_graph_file(root: Path = ROOT) -> Path | None:
         root / "graphify-out" / "graph.json",
         root / ".cache" / "graphify-full" / "graphify-out" / "graph.json",
         root / "graph.json",
+        root / "docs" / "generated" / "graph.json",
     )
     for candidate in candidates:
         if candidate.is_file():
@@ -92,7 +93,7 @@ def find_existing_graph_file(root: Path = ROOT) -> Path | None:
 
 def build_stdlib_fallback_graph(
     root: Path = ROOT,
-    scan_dirs: tuple[str, ...] = ("core", "gateway", "scripts", "tests"),
+    scan_dirs: tuple[str, ...] = ("apps/core", "apps/gateway", "apps/browser", "ops", "infra", "tests", "core", "gateway", "scripts"),
 ) -> dict[str, Any]:
     """বাংলা মন্তব্য: `graphify` CLI বা `graph.json` অনুপস্থিত থাকলে (যেমন CI কন্টেইনারে)
     পিওর stdlib AST দিয়ে দ্রুত ফাইল ও সিম্বল ডিপেন্ডেন্সি গ্রাফ তৈরি করে।"""
@@ -113,7 +114,7 @@ def build_stdlib_fallback_graph(
         if not base.is_dir():
             continue
         for fpath in sorted(base.rglob("*.py")):
-            if "__pycache__" in fpath.parts:
+            if any(part in {"__pycache__", "node_modules", ".git", ".venv", ".cache", "dist", "build", "target"} for part in fpath.parts):
                 continue
             rel = _normalize_rel_path(str(fpath.relative_to(root)))
             discovered[rel] = fpath
@@ -127,6 +128,12 @@ def build_stdlib_fallback_graph(
     for dotted, rel in sorted(module_index.items()):
         if dotted.startswith(("core.", "gateway.")):
             aliases[dotted.split(".", 1)[1]].add(rel)
+        if dotted.startswith(("apps.core.", "apps.gateway.", "apps.browser.")):
+            layer, suffix = dotted.split(".", 2)[1:]
+            aliases[f"{layer}.{suffix}"].add(rel)
+            aliases[suffix].add(rel)
+        if dotted.startswith("ops."):
+            aliases[f"scripts.{dotted.split('.', 1)[1]}"].add(rel)
 
     def resolve(module: str, source: str, line: int, relative: bool) -> tuple[str | None, bool]:
         if module in module_index:
@@ -392,9 +399,9 @@ def analyze_blast_radius(
     # Layer violation check on touched files (core -> gateway/studio/scripts)
     layer_violations: list[str] = []
     for tf in targets:
-        if tf.startswith("core/") and not _is_test_path(tf):
+        if tf.startswith(("core/", "apps/core/")) and not _is_test_path(tf):
             for out_f in sorted(file_out.get(tf, ())):
-                if out_f.startswith(("gateway/", "studio/", "ops/")):
+                if out_f.startswith(("gateway/", "studio/", "ops/", "apps/gateway/", "public-mirror/")):
                     layer_violations.append(f"{tf} -> {out_f}")
 
     # Circular dependency check touching target_files
@@ -430,9 +437,9 @@ def audit_graph_health(graph: dict[str, Any], root: Path = ROOT) -> dict[str, An
 
     layer_violations: list[str] = []
     for src in sorted(all_files):
-        if src.startswith("core/") and not _is_test_path(src):
+        if src.startswith(("core/", "apps/core/")) and not _is_test_path(src):
             for tgt in sorted(file_out.get(src, ())):
-                if tgt.startswith(("gateway/", "studio/", "ops/")):
+                if tgt.startswith(("gateway/", "studio/", "ops/", "apps/gateway/", "public-mirror/")):
                     layer_violations.append(f"{src} -> {tgt}")
 
     cycles = _find_import_sccs(imp_out)
@@ -444,7 +451,7 @@ def audit_graph_health(graph: dict[str, Any], root: Path = ROOT) -> dict[str, An
     zero_importer_candidates = sorted(
         f
         for f in all_files
-        if (f.startswith("core/") or f.startswith("gateway/"))
+        if f.startswith(("core/", "gateway/", "apps/core/", "apps/gateway/"))
         and not _is_test_path(f)
         and not f.endswith(("__init__.py", "main.py", "app.py"))
         and "alembic" not in f

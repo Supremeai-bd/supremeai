@@ -310,16 +310,17 @@ export const env = {
   // ── Kaggle (6-account pool)
   kaggle: {
     get tokens(): string[] {
-      const explicit = multiKey("KAGGLE_API_TOKENS");
-      if (explicit.length > 0) return explicit;
-      const collected: string[] = [];
+      const collected = multiKey("KAGGLE_API_TOKENS");
       for (let i = 1; i <= 6; i++) {
-        const val = optional(`KAGGLE_API_TOKEN_${i}`);
+        const val = optional(`KAGGLE_API_TOKEN_${i}`).trim();
         if (val) collected.push(val);
       }
-      const single = optional("KAGGLE_API_TOKEN");
+      const single = optional("KAGGLE_API_TOKEN").trim();
       if (single) collected.push(single);
-      return collected;
+      const username = optional("KAGGLE_USERNAME").trim();
+      const key = optional("KAGGLE_KEY").trim();
+      if (username && key) collected.push(`${username}:${key}`);
+      return [...new Set(collected)];
     },
   },
 
