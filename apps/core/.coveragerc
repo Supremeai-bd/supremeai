@@ -14,7 +14,10 @@
 # retired backend/ root) matched nothing after the backend/ → core/ rename —
 # api/tools/ws/workers/memory all live under core/ now.
 source = core
-branch = True
+# বাংলা মন্তব্য: coverage_quality_gate.py শুধু line/statement coverage মাপে; branch=True
+# রাখলে coverage.json_report() ২,৩০০+ ফাইলে AST/CFG বিশ্লেষণ করে ৭০+ সেকেন্ড নষ্ট করে ও
+# budget-guard-এ 216s deadline-abort ঘটায়। তাই branch=False করা হয়েছে।
+branch = False
 omit =
     */site-packages/*
     */distutils/*
