@@ -173,11 +173,21 @@ WATCH_PATHS: dict[str, tuple[str, ...]] = {
     "verdict_plane_age_guard.py": ("docs/", "ops/"),
     "license_ssot_guard.py": ("LICENSE", "apps/core/", "apps/gateway/"),
     "js_dep_cve_guard.py": ("public-mirror/", "apps/browser/", "infra/", ".agents/skills/"),
-    # বাংলা (#1159 residual): root package.json/package-lock.json frozen (A5, #2371) এবং
-    # browser//infrastructure/ পুরনো restructure prefix — guard নিজের LOCK_PATHS/SURFACE_PATHS
-    # (npm_dep_cve_guard.py §LOCK_PATHS) যেখানে বসে সেখানেই রিপয়েন্ট; render.yaml guard-এর
-    # নথিভুক্ত surface (buildCommand দুই lock-plane খায়)।
-    "npm_dep_cve_guard.py": ("public-mirror/", "apps/browser/", "infra/", ".agents/skills/", "render.yaml"),
+    # বাংলা (#2779 precision): চওড়া dir-prefix মানে যেকোনো infra/** সোর্স-বদলে guard
+    # জেগে lockfile-CVE drift রিপোর্ট করে (live: #2777 Tier-1 লাল) — বাহুল্য false-trigger।
+    # guard-নিজের doctrine (npm_dep_cve_guard.py §LOCK_PATHS/SURFACE_PATHS): input surface
+    # কেবল npm manifest/lockfile গুলো + render.yaml + worker wrangler.toml — ফাইল-স্তরেই watch।
+    "npm_dep_cve_guard.py": (
+        "infra/mcp-control-plane/package.json",
+        "infra/mcp-control-plane/package-lock.json",
+        "infra/edge-gateway/package.json",
+        "infra/edge-gateway/package-lock.json",
+        "apps/browser/cloudflare-worker/",
+        ".agents/skills/devtools-audit/package.json",
+        ".agents/skills/devtools-audit/package-lock.json",
+        "public-mirror/packages/",
+        "render.yaml",
+    ),
     "py_dep_cve_guard.py": (
         "apps/core/requirements",
         "apps/gateway/requirements",
