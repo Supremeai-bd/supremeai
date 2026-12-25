@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import {
   inferDeterministicFindings,
   inferCausalHypotheses,
+  classifyParityAudit,
+  canOpenMasterReleaseGate,
   systemDeepDiagnose,
 } from "./src/tools/master_diagnose.tools.js";
 import { classifyToolCapability } from "./src/policy/mcp-access.js";
@@ -64,6 +66,25 @@ async function runTests() {
   });
   assert.ok(hypotheses.some((h) => h.code === "EDGE_ROUTE_NOT_FOUND"));
   assert.ok(hypotheses.some((h) => h.code === "STALE_DEPLOYMENT_ACTIVE"));
+
+  const drift = { status: "drift_detected", releaseGate: "blocked" };
+  assert.equal(classifyParityAudit(drift), "fail");
+  assert.equal(classifyParityAudit({ status: "unverified", releaseGate: "blocked" }), "unknown");
+  assert.equal(classifyParityAudit({ status: "parity_verified", releaseGate: "blocked" }), "fail");
+  assert.equal(classifyParityAudit({ status: "parity_verified" }), "unknown");
+  assert.equal(classifyParityAudit({ status: "parity_verified", releaseGate: "open" }), "pass");
+  const gate = { overallStatus: "healthy" as const, releaseIntegrity: "pass" as const, schemaParity: "pass" as const, ciStatus: "pass" as const, parityStatus: "pass" as const };
+  assert.equal(canOpenMasterReleaseGate(gate), true);
+  assert.equal(canOpenMasterReleaseGate({ ...gate, parityStatus: classifyParityAudit(drift) }), false);
+  assert.equal(canOpenMasterReleaseGate({ ...gate, parityStatus: classifyParityAudit(null) }), false);
+  assert.equal(canOpenMasterReleaseGate({ ...gate, ciStatus: undefined }), false);
+  assert.equal(canOpenMasterReleaseGate({ ...gate, ciStatus: "unknown" }), false);
+  const parityFinding = inferDeterministicFindings({
+    targetMapped: true, identityVerified: true,
+    truthMatrix: { providerHealth: "pass", serviceHealth: "pass", releaseIntegrity: "pass", dependencyHealth: "pass", schemaParity: "pass", userJourneyHealth: "pass" },
+    parityResult: drift, graphStatus: { indexed: true, status: "pass" },
+  });
+  assert.ok(parityFinding.some((finding) => finding.code === "CROSS_PLATFORM_PARITY_DRIFT"));
 
   console.log("master deep diagnose contract tests passed");
 }

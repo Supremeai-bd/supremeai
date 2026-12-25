@@ -42,7 +42,7 @@ class TestSyncGraphToMemory(unittest.TestCase):
 
 
 # বাংলা মন্তব্য: বাস্তব tmp-repo দিয়ে resolver যাচাই; runtime project import নয়।
-def _fixture_graph(tmp_path, files, scan_dirs=("core", "gateway", "scripts", "tests")):
+def _fixture_graph(tmp_path, files, scan_dirs=("core", "gateway", "scripts", "ops", "tests")):
     for name, source in files.items():
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -145,8 +145,25 @@ def test_scan_order_does_not_change_graph_or_ambiguity(tmp_path):
         "gateway/config.py": "value = 2", "ops/use.py": "import core.config",
     }
     forward = _fixture_graph(tmp_path, files)
-    reverse = build_stdlib_fallback_graph(tmp_path, scan_dirs=("tests", "scripts", "gateway", "core", "core"))
+    reverse = build_stdlib_fallback_graph(tmp_path, scan_dirs=("tests", "ops", "scripts", "gateway", "core", "core"))
     assert forward == reverse
+
+
+def test_default_scan_includes_current_app_and_ops_layout(tmp_path):
+    files = {
+        "apps/core/use.py": "import gateway.config\nfrom scripts.tool import run",
+        "apps/gateway/config.py": "value = 1",
+        "ops/tool.py": "def run(): pass",
+    }
+    for name, source in files.items():
+        target = tmp_path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(source, encoding="utf-8")
+    graph = build_stdlib_fallback_graph(tmp_path)
+    assert _imports(graph, "apps/core/use.py") == {"apps/gateway/config.py", "ops/tool.py"}
+    assert audit_graph_health(graph, tmp_path)["layer_violations"] == [
+        "apps/core/use.py -> apps/gateway/config.py", "apps/core/use.py -> ops/tool.py",
+    ]
 
 
 def test_package_initializer_has_python_precedence_over_same_name_file(tmp_path):

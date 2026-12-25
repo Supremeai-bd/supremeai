@@ -11,8 +11,13 @@ export interface HealthSnapshot {
   consecutiveFailures: number;
 }
 
+export function isImpairedHealthStatus(status: string): boolean {
+  return ["degraded", "down", "circuit_open", "unreachable", "outage", "error"].includes(status);
+}
+
 export class HealthCache {
   private cache = new Map<string, HealthSnapshot>();
+  private accountCache = new Map<string, HealthSnapshot>();
   private defaultTtlMs: number;
   // #2710 watchdog increment: sweep-completion telemetry (anti-false-clear —
   // the #2665 live-but-empty class). Stamped by HealthEngine.runFullSweep on
@@ -36,25 +41,32 @@ export class HealthCache {
    * Retrieves a snapshot for a given provider.
    */
   public getSnapshot(provider: string): HealthSnapshot | undefined {
-    return this.cache.get(provider);
+    return this.cache.get(provider) ?? this.accountCache.get(provider);
   }
 
-  /**
-   * Retrieves all cached snapshots.
-   */
+  /** Account probes are distinct from provider sweeps and must not inflate aggregate totals. */
+  public setAccountSnapshot(snapshot: HealthSnapshot) {
+    this.accountCache.set(snapshot.provider, snapshot);
+  }
+
+  public getAllAccountSnapshots(): Record<string, HealthSnapshot> {
+    return Object.fromEntries(this.accountCache);
+  }
+
+  public getDashboardSnapshots(): Record<string, HealthSnapshot> {
+    return { ...this.getAllSnapshots(), ...this.getAllAccountSnapshots() };
+  }
+
+  /** Retrieves provider snapshots only; account probes are available separately. */
   public getAllSnapshots(): Record<string, HealthSnapshot> {
-    const result: Record<string, HealthSnapshot> = {};
-    for (const [key, val] of this.cache.entries()) {
-      result[key] = val;
-    }
-    return result;
+    return Object.fromEntries(this.cache);
   }
 
   /**
    * Checks if a snapshot is still fresh based on the TTL.
    */
   public isFresh(provider: string, customTtlMs?: number): boolean {
-    const snap = this.cache.get(provider);
+    const snap = this.getSnapshot(provider);
     if (!snap) return false;
     
     const ttl = customTtlMs ?? this.defaultTtlMs;
@@ -66,7 +78,7 @@ export class HealthCache {
    * Gets the consecutive failures for a provider to inform circuit breakers.
    */
   public getFailures(provider: string): number {
-    return this.cache.get(provider)?.consecutiveFailures || 0;
+    return this.getSnapshot(provider)?.consecutiveFailures || 0;
   }
 
   /**
@@ -92,6 +104,7 @@ export class HealthCache {
    */
   public clear() {
     this.cache.clear();
+    this.accountCache.clear();
   }
 }
 

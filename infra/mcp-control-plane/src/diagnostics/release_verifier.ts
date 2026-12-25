@@ -8,6 +8,7 @@ import {
   resolveServiceTarget,
   toDeploymentRef,
   toServiceRef,
+  type AuthoritativeServiceTarget,
   type DeploymentRef,
 } from "./service_manifest.js";
 import { probeServiceDependencies, probeSchemaParity } from "./dependency_graph.js";
@@ -24,6 +25,7 @@ export interface ReleaseCandidate {
   redisParityResult: EvidenceEnvelope;
   supabaseParityResult: EvidenceEnvelope;
   deploymentIds: string[];
+  deploymentCommit?: string | null;
   runtimeCommits: Record<string, string | null>;
   smokeTestResult: EvidenceEnvelope;
   finalStatus: "candidate" | "verified" | "blocked" | "rolled_back";
@@ -33,53 +35,127 @@ export interface ReleaseVerifyOverrides {
   sourceCommit?: string | null;
   ciRunId?: string | null;
   runtimeCommit?: string | null;
+  deploymentCommit?: string | null;
   deploymentId?: string | null;
   redisStatus?: EvidenceStatus;
   supabaseStatus?: EvidenceStatus;
   smokeStatus?: EvidenceStatus;
 }
 
+export interface ReleaseVerifyDependencies {
+  getRepositoryHead?: typeof getRepositoryHead;
+  getWorkflowRuns?: typeof getWorkflowRuns;
+  getLatestDeploy?: typeof getLatestDeploy;
+  getServiceHealth?: typeof getServiceHealth;
+  readRuntimeRelease?: typeof readRuntimeRelease;
+  probeServiceDependencies?: typeof probeServiceDependencies;
+  probeSchemaParity?: typeof probeSchemaParity;
+}
+
+export interface ReleaseWorkflowRun {
+  id: string | null;
+  sha: string | null;
+  conclusion: string | null;
+  branch: string | null;
+}
+
+function nonempty(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+/** Pick a successful run for the intended commit/branch, never an unrelated latest run. */
+export function selectReleaseWorkflowRun(value: unknown, sourceCommit: string | null, branch: string): ReleaseWorkflowRun {
+  const root = value && typeof value === "object" ? value as Record<string, unknown> : {};
+  const runs = Array.isArray(root.workflow_runs) ? root.workflow_runs : Array.isArray(value) ? value : [];
+  const candidates = runs.filter((run) => run && typeof run === "object") as Record<string, unknown>[];
+  const normalize = (run: Record<string, unknown>): ReleaseWorkflowRun => ({
+    id: typeof run.id === "number" || typeof run.id === "string" ? nonempty(String(run.id)) : null,
+    sha: nonempty(run.head_sha) ?? nonempty(run.headSha),
+    conclusion: nonempty(run.conclusion)?.toLowerCase() ?? null,
+    branch: nonempty(run.head_branch) ?? nonempty(run.headBranch),
+  });
+  const normalized = candidates.map(normalize);
+  const matching = normalized.find((run) => run.conclusion === "success" &&
+    (!sourceCommit || run.sha === sourceCommit) && (!run.branch || run.branch === branch));
+  if (matching) return matching;
+  const latest = normalized.find((run) => (!sourceCommit || run.sha === sourceCommit) && (!run.branch || run.branch === branch));
+  return latest ?? { id: null, sha: null, conclusion: null, branch: null };
+}
+
+/** A provider deployment SHA is not evidence of what the running process serves. */
+export async function readRuntimeRelease(target: AuthoritativeServiceTarget): Promise<Record<string, unknown> | null> {
+  if (!target.runtimeUrl) return null;
+  try {
+    const response = await fetch(`${target.runtimeUrl.replace(/\/$/, "")}${target.releasePath || "/release"}`, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(4_000),
+    });
+    if (!response.ok) return null;
+    const body = await response.json() as unknown;
+    return body && typeof body === "object" ? body as Record<string, unknown> : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Computes an immutable ReleaseCandidate verification record.
- * Marks finalStatus = "verified" ONLY when sourceCommit, runtimeCommit,
- * Redis parity, Supabase schema parity, and smoke health all align cleanly.
+ * A verified release needs matching source, provider and runtime commits, a successful
+ * CI run for that source, Redis/Supabase parity and smoke health.
  */
 export async function verifyReleaseCandidate(
   serviceName: string,
   overrides?: ReleaseVerifyOverrides,
+  dependencies: ReleaseVerifyDependencies = {},
 ): Promise<ReleaseCandidate> {
   const target = resolveServiceTarget(serviceName);
   const serviceRef = target ? toServiceRef(target) : null;
   const canonicalId = serviceRef?.canonicalServiceId ?? serviceName;
   const correlationId = `rel_${crypto.randomBytes(4).toString("hex")}`;
+  const getHead = dependencies.getRepositoryHead ?? getRepositoryHead;
+  const getRuns = dependencies.getWorkflowRuns ?? getWorkflowRuns;
+  const getDeploy = dependencies.getLatestDeploy ?? getLatestDeploy;
+  const getHealth = dependencies.getServiceHealth ?? getServiceHealth;
+  const getRuntime = dependencies.readRuntimeRelease ?? readRuntimeRelease;
+  const getDependencies = dependencies.probeServiceDependencies ?? probeServiceDependencies;
+  const getSchemaParity = dependencies.probeSchemaParity ?? probeSchemaParity;
 
-  let sourceCommit: string | null = overrides?.sourceCommit ?? null;
-  let ciRunId: string | null = overrides?.ciRunId ?? null;
-  let runtimeCommit: string | null = overrides?.runtimeCommit ?? null;
-  let deploymentId: string | null = overrides?.deploymentId ?? null;
+  let sourceCommit = nonempty(overrides?.sourceCommit);
+  let ciRunId = nonempty(overrides?.ciRunId);
+  let runtimeCommit = nonempty(overrides?.runtimeCommit);
+  let deploymentCommit = overrides && Object.prototype.hasOwnProperty.call(overrides, "deploymentCommit")
+    ? nonempty(overrides.deploymentCommit) : overrides ? runtimeCommit : null;
+  let deploymentId = nonempty(overrides?.deploymentId);
 
   if (!overrides && target) {
+    const branch = target.branch || "main";
     try {
-      const head: any = await getRepositoryHead(target.branch || "main");
-      sourceCommit = head?.sha ?? head?.commit?.sha ?? null;
+      const head = await getHead(target.repo, branch);
+      sourceCommit = nonempty(head.sha);
     } catch {
       sourceCommit = null;
     }
 
     try {
-      const runs: any = await getWorkflowRuns(target.branch || "main", 5);
-      const firstRun = Array.isArray(runs?.workflow_runs) ? runs.workflow_runs[0] : null;
-      if (firstRun) {
-        ciRunId = String(firstRun.id ?? "");
-      }
+      const runs = await getRuns(target.repo, 20, { branch });
+      const run = selectReleaseWorkflowRun(runs, sourceCommit, branch);
+      ciRunId = sourceCommit && run.conclusion === "success" ? run.id : null;
     } catch {
       ciRunId = null;
     }
 
+    if (target.platform === "render") {
+      try {
+        const deploy = await getDeploy(target.renderAccountId, target.renderServiceId);
+        deploymentId = nonempty(deploy.id);
+        deploymentCommit = nonempty(deploy.commitSha);
+      } catch {
+        deploymentCommit = null;
+      }
+    }
     try {
-      const deploy = await getLatestDeploy(target.renderAccountId, target.renderServiceId);
-      deploymentId = deploy?.id ?? null;
-      runtimeCommit = deploy?.commitSha ?? null;
+      const release = await getRuntime(target);
+      runtimeCommit = nonempty(release?.commit) ?? nonempty(release?.commitSha);
     } catch {
       runtimeCommit = null;
     }
@@ -96,7 +172,7 @@ export async function verifyReleaseCandidate(
   let redisRaw: unknown = {};
   if (!overrides?.redisStatus) {
     try {
-      const depReport = await probeServiceDependencies(canonicalId);
+      const depReport = await getDependencies(canonicalId);
       const redisDep = depReport.dependencies.find((d) => d.id.includes("redis"));
       redisStatus = redisDep?.status ?? "unknown";
       redisRaw = redisDep ?? {};
@@ -121,7 +197,7 @@ export async function verifyReleaseCandidate(
   let supabaseRaw: unknown = {};
   if (!overrides?.supabaseStatus) {
     try {
-      const parity = await probeSchemaParity(canonicalId);
+      const parity = await getSchemaParity(canonicalId);
       supabaseStatus = parity.status;
       supabaseRaw = parity;
     } catch (err) {
@@ -143,10 +219,13 @@ export async function verifyReleaseCandidate(
   // Smoke Test Evidence
   let smokeStatus: EvidenceStatus = overrides?.smokeStatus ?? "unknown";
   let smokeRaw: unknown = {};
-  if (!overrides?.smokeStatus && target) {
+  if (!overrides?.smokeStatus && target?.platform === "render") {
     try {
-      const health: any = await getServiceHealth(target.renderAccountId, target.renderServiceId);
-      smokeStatus = health?.lastDeployStatus === "live" || health?.service ? "pass" : "fail";
+      const health = await getHealth(target.renderAccountId, target.renderServiceId) as Record<string, any> | null;
+      const service = health?.service as Record<string, unknown> | undefined;
+      const suspended = String(service?.suspended ?? service?.suspendedIndicator ?? service?.status ?? "").toLowerCase();
+      smokeStatus = ["suspended", "deactivated", "crashed"].includes(suspended) ? "fail"
+        : health?.lastDeployStatus === "live" || service ? "pass" : "fail";
       smokeRaw = health;
     } catch (err) {
       smokeStatus = "error";
@@ -154,20 +233,25 @@ export async function verifyReleaseCandidate(
     }
   }
 
-  const commitMatched = Boolean(sourceCommit && runtimeCommit && sourceCommit === runtimeCommit);
+  const deploymentMatches = Boolean(sourceCommit && deploymentCommit && sourceCommit === deploymentCommit);
+  const runtimeMatches = Boolean(sourceCommit && runtimeCommit && sourceCommit === runtimeCommit);
+  const commitMatched = deploymentMatches && runtimeMatches && deploymentCommit === runtimeCommit;
+  const commitMismatch = Boolean(sourceCommit && ((deploymentCommit && sourceCommit !== deploymentCommit) ||
+    (runtimeCommit && sourceCommit !== runtimeCommit)) || (deploymentCommit && runtimeCommit && deploymentCommit !== runtimeCommit));
   const smokeTestResult = createEvidenceEnvelope({
     status: smokeStatus,
     canonicalServiceId: canonicalId,
     providerId: serviceRef?.providerId ?? "render",
     ...(deploymentRef ? { deploymentRef } : {}),
     correlationId,
-    ...(sourceCommit && runtimeCommit && sourceCommit !== runtimeCommit
-      ? { errorClass: "commit_mismatch" }
-      : {}),
+    ...(commitMismatch ? { errorClass: "commit_mismatch" } : {}),
     rawObservation: smokeRaw,
     normalizedObservation: {
       commitMatched,
+      deploymentMatches,
+      runtimeMatches,
       sourceCommit,
+      deploymentCommit,
       runtimeCommit,
     },
   });
@@ -177,11 +261,11 @@ export async function verifyReleaseCandidate(
     redisParityResult.status === "fail" ||
     supabaseParityResult.status === "fail" ||
     smokeTestResult.status === "fail" ||
-    (sourceCommit && runtimeCommit && sourceCommit !== runtimeCommit)
+    commitMismatch
   ) {
     finalStatus = "blocked";
   } else if (
-    commitMatched &&
+    commitMatched && ciRunId &&
     redisParityResult.status === "pass" &&
     supabaseParityResult.status === "pass" &&
     smokeTestResult.status === "pass"
@@ -198,6 +282,7 @@ export async function verifyReleaseCandidate(
     redisParityResult,
     supabaseParityResult,
     deploymentIds: deploymentId ? [deploymentId] : [],
+    deploymentCommit,
     runtimeCommits: { [canonicalId]: runtimeCommit },
     smokeTestResult,
     finalStatus,

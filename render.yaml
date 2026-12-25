@@ -116,17 +116,14 @@ services:
     # যা বিল্ড থেকে রানটাইমে একই পাথে থাকে; symlink `.devtools-browser/chrome`।
     # ব্রাউজার নামাতে ব্যর্থ হলে বিল্ড ভাঙে না (devtools শুধু HTTP fallback-এ থাকে)।
     # @puppeteer/browsers is version-pinned (#2525 policy).
-    # বাংলা মন্তব্য (issues #1192 + #1191, 2026-12-02): Tower-এর রানটাইম cwd এই rootDir
-    # (env: node) — repo-root আর্টিফ্যাক্ট docs/generated/architecture_gap_map.json,
-    # ops/ops/architecture_gap_baseline.json ও graph.json এর cwd-ভিত্তিক candidate
-    # path-এ পৌঁছায় না; ফলে architecture_gaps ও codeIntelligence স্থায়ীভাবে
-    # "not found on disk"। বিল্ডেই rootDir-এ কপি করা হচ্ছে — best-effort: ফাইল না
-    # থাকলে cp || true, বিল্ড ভাঙবে না (tools আগের fallback আচরণেই থাকবে)।
+    # Native Render builds run in rootDir. Copy tracked artifacts from their current
+    # repository paths; generate the ignored graph from source when it is absent.
+    # The runtime also searches cwd, so artifacts remain reachable after deployment.
     buildCommand: >
       mkdir -p docs/generated ops/ops &&
       (cp ../../docs/generated/architecture_gap_map.json docs/generated/ || true) &&
-      (cp ../../scripts/ops/architecture_gap_baseline.json ops/ops/ || true) &&
-      (cp ../../graph.json ./graph.json || true) &&
+      (cp ../../ops/ops/architecture_gap_baseline.json ops/ops/ || true) &&
+      (if [ -f ../../graph.json ]; then cp ../../graph.json ./graph.json; elif [ -f ../../docs/generated/graph.json ]; then cp ../../docs/generated/graph.json ./graph.json; elif command -v python3 >/dev/null 2>&1; then (python3 ../../ops/ci/sync_graph_to_memory.py && cp ../../graph.json ./graph.json) || echo "WARN: graph artifact generation failed"; else echo "WARN: graph artifact unavailable; Python AST fallback not installed"; fi) &&
       npm ci && npm run build &&
       (npx -y @puppeteer/browsers@3.3.0 install chrome-headless-shell@stable --path "$PWD/.devtools-browser" &&
        ln -sf "$(find "$PWD/.devtools-browser" -type f -name chrome-headless-shell | head -1)" "$PWD/.devtools-browser/chrome" &&
@@ -135,7 +132,7 @@ services:
     # Fix (audit 2026-11-11): the bootstrap lives at repo root, NOT under this
     # rootDir — the previous relative path crashed start on fresh deploys with
     # "can't open file". Fall back to plain start only if python3 is absent.
-    startCommand: sh -c 'if command -v python3 >/dev/null 2>&1; then python3 ../../scripts/runtime/infisical_bootstrap.py npm run start; else npm run start; fi'
+    startCommand: sh -c 'if command -v python3 >/dev/null 2>&1; then python3 ../../ops/runtime/infisical_bootstrap.py npm run start; else npm run start; fi'
     envVars:
       # Fix (audit 2026-11-11): production gates (webhook HMAC verification,
       # health-endpoint auth, admin-route fail-closed 503) are all conditioned on

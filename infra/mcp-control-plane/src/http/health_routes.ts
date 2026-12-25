@@ -9,6 +9,7 @@ import { env, SERVER_NAME, SERVER_VERSION } from "../lib/env.js";
 import { getServiceDescriptors } from "../service-circles.js";
 import { nowTimestamp, withTimestamp } from "../lib/timestamps.js";
 import { deriveWatchdog } from "../health/watchdog.js";
+import { isImpairedHealthStatus } from "../health/snapshot.js";
 import { listWorkforce } from "../registry/mcp_presence.js";
 import { type RouteContext, writeJson } from "./common.js";
 
@@ -39,19 +40,9 @@ export async function handleHealthLiveRoutes(ctx: RouteContext): Promise<boolean
         provider,
         status: snapshot.status,
       }));
-      const { isOptionalProvider } = await import("../health/engine.js");
-      // 2026-11-24 fix: "unknown"/"unconfigured" are INCONCLUSIVE states (e.g.
-      // cloudflare.release identity not configured — the probe answered fine),
-      // not evidence of impairment. Counting them as unhealthy made the
-      // aggregate permanently "degraded" and — via the render-mcp self-probe
-      // reading this same aggregate — self-sustaining (deadlock observed live:
-      // tower degraded 2026-11-22→24 with every real service healthy).
-      // Honesty is preserved: unknown rows stay visible per-provider in
-      // /health/summary and system_health; only actual impairment
-      // (degraded/unreachable/outage/down/error) flips the aggregate.
-      const unhealthy = services.filter((s) => String(s.status) !== "healthy"
-        && String(s.status) !== "unknown" && String(s.status) !== "unconfigured"
-        && !isOptionalProvider(s.provider)).length;
+      // Only observed impairment counts. Unconfigured optional providers are
+      // "unknown" in the sweep; configured optional failures remain visible.
+      const unhealthy = services.filter((s) => isImpairedHealthStatus(String(s.status))).length;
       // #2681: an empty snapshot table (post-restart, before any check ran) must NOT
       // read "ok" — that is the #2665 live-but-empty signature ("ok" + total:0 while
       // the system runs work). Boot-state honesty: derive "starting" (remains 200 —
@@ -75,7 +66,14 @@ export async function handleHealthLiveRoutes(ctx: RouteContext): Promise<boolean
         status,
         server: SERVER_NAME,
         version: SERVER_VERSION,
-        services: { healthy: services.length - unhealthy, degraded: unhealthy, total: services.length },
+        scope: "provider",
+        services: {
+          healthy: services.filter((s) => s.status === "healthy").length,
+          degraded: unhealthy,
+          unknown: services.filter((s) => s.status === "unknown").length,
+          unconfigured: services.filter((s) => String(s.status) === "unconfigured").length,
+          total: services.length,
+        },
         // F5 (Refs #2544 → #2514 F5/G5 → #4): additive config-visibility key
         // (#2710 additive-keys precedent) — operators/monitors can SEE a
         // silently-disconnected Brain consumer instead of discovering it
@@ -159,10 +157,11 @@ export async function handleHealthOpsRoutes(ctx: RouteContext): Promise<boolean>
       // 2026-11-24 fix: mirror the /health aggregate semantics — "unknown" is
       // inconclusive, not impaired (see the /health handler for the loop
       // rationale); keep readiness honest about real impairment only.
-      const unhealthy = services.filter((service) => !["healthy", "unknown", "unconfigured"].includes(String(service.status))).length;
+      const unhealthy = services.filter((service) => isImpairedHealthStatus(String(service.status))).length;
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       res.end(JSON.stringify({
         status: unhealthy ? "degraded" : "healthy",
+        scope: "provider",
         serviceCount: services.length,
         unhealthyCount: unhealthy,
         services: services.map((service) => ({
@@ -190,7 +189,7 @@ export async function handleHealthOpsRoutes(ctx: RouteContext): Promise<boolean>
       const { globalDependencyGraph } = await import("../health/dependency.js");
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       res.end(JSON.stringify({
-        snapshots: globalHealthCache.getAllSnapshots(),
+        snapshots: globalHealthCache.getDashboardSnapshots(),
         dependencies: globalDependencyGraph.getRawMap(),
         timestamp: new Date().toISOString(),
       }));
@@ -231,8 +230,7 @@ export async function handleHealthOpsRoutes(ctx: RouteContext): Promise<boolean>
       const report = await globalHealthEngine.runFullSweep();
       // 2026-11-24 fix: "unknown"/"unconfigured" must not hold readiness at
       // 503 (inconclusive ≠ impaired — same rationale as the /health aggregate).
-      const degraded = Object.values(report.snapshots).filter((snapshot) => String(snapshot.status) !== "healthy"
-        && String(snapshot.status) !== "unknown" && String(snapshot.status) !== "unconfigured");
+      const degraded = Object.values(report.snapshots).filter((snapshot) => isImpairedHealthStatus(String(snapshot.status)));
       res.writeHead(degraded.length ? 503 : 200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ status: degraded.length ? "degraded" : "ready", report }));
     } catch (error) {

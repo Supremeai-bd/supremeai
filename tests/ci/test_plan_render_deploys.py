@@ -273,7 +273,7 @@ def test_native_runtime_exception_is_backed_by_blueprint():
     spec = planner.render_services()["mcp"]
     assert spec["runtime"] == native["env"] == "node"
     assert spec["root_dir"] == native["rootDir"]
-    assert "../../scripts/runtime/infisical_bootstrap.py" in native["startCommand"]
+    assert "../../ops/runtime/infisical_bootstrap.py" in native["startCommand"]
 
 
 def test_worker_tracks_live_core_image_instead_of_orphan_worker_dockerfile():

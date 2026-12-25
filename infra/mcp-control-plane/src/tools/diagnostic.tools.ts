@@ -14,7 +14,7 @@ import {
   getDownstreamServices,
   type ServiceDependencyReport,
 } from "../diagnostics/dependency_graph.js";
-import { verifyReleaseCandidate, type ReleaseCandidate } from "../diagnostics/release_verifier.js";
+import { readRuntimeRelease, selectReleaseWorkflowRun, verifyReleaseCandidate, type ReleaseCandidate } from "../diagnostics/release_verifier.js";
 
 type CheckStatus = EvidenceStatus;
 export type DiagnosticCheck = EvidenceCheck;
@@ -87,32 +87,12 @@ function shortSha(value: string | null | undefined): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-function extractLatestSuccessfulRun(
-  value: unknown,
-  intendedCommit: string | null,
-): { sha: string | null; conclusion: string | null; branch: string | null } {
-  const root = value && typeof value === "object" ? value as Record<string, unknown> : {};
-  const runs = Array.isArray(root.workflow_runs) ? root.workflow_runs : Array.isArray(value) ? value : [];
-  const candidates = runs.filter((run) => run && typeof run === "object") as Record<string, unknown>[];
-  const matching = candidates.find((run) => {
-    const sha = typeof run.head_sha === "string" ? run.head_sha : typeof run.headSha === "string" ? run.headSha : null;
-    const conclusion = String(run.conclusion ?? "").toLowerCase();
-    return (!intendedCommit || sha === intendedCommit) && conclusion === "success";
-  });
-  const first = matching ?? candidates[0] ?? {};
-  return {
-    sha: shortSha(typeof first.head_sha === "string" ? first.head_sha : typeof first.headSha === "string" ? first.headSha : null),
-    conclusion: typeof first.conclusion === "string" ? first.conclusion : null,
-    branch: typeof first.head_branch === "string" ? first.head_branch : typeof first.headBranch === "string" ? first.headBranch : null,
-  };
-}
-
 export function compareCommitEvidence(
   intended: string | null,
   deployed: string | null,
   runtime: string | null,
 ): EvidenceCheck {
-  if (!intended || !deployed) {
+  if (!intended || !deployed || !runtime) {
     return {
       name: "release_integrity",
       status: "unknown",
@@ -122,7 +102,7 @@ export function compareCommitEvidence(
     };
   }
   const deploymentMatches = intended === deployed;
-  const runtimeMatches = !runtime || runtime === deployed;
+  const runtimeMatches = runtime === deployed;
   const status: CheckStatus = deploymentMatches && runtimeMatches ? "pass" : "fail";
   const facts = [
     fact("github.intended", intended ? "pass" : "unknown", intended),
@@ -140,25 +120,9 @@ export function compareCommitEvidence(
       runtimeCommit: runtime,
       deploymentMatches,
       runtimeMatches,
-      rule: "intended == deployed == runtime (when runtime metadata is available)",
+      rule: "intended == deployed == runtime (all three are required)",
     },
   };
-}
-
-async function readRuntimeRelease(target: ServiceTarget): Promise<Record<string, unknown> | null> {
-  if (!target.runtimeUrl) return null;
-  try {
-    const response = await fetch(`${target.runtimeUrl.replace(/\/$/, "")}${target.releasePath || "/release"}`, {
-      headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(4_000),
-    });
-    if (!response.ok) return null;
-    const body = await response.json() as unknown;
-    return body && typeof body === "object" ? body as Record<string, unknown> : null;
-  } catch (err) {
-  console.error(err instanceof Error ? err.name : "error");
-    return null;
-  }
 }
 
 async function probeDirectHttpHealth(target: ServiceTarget): Promise<EvidenceCheck> {
@@ -257,7 +221,7 @@ export async function diagnoseRelease(
     readRuntimeRelease(target),
     probeDirectHttpHealth(target),
     listLogs(target.renderAccountId, target.renderServiceId, { type: "app", level: "error", limit: 25 }),
-    getWorkflowRuns(target.repo, 5),
+    getWorkflowRuns(target.repo, 20, { branch: target.branch || "main" }),
     probeServiceDependencies(target.name),
     probeSchemaParity(target.name),
   ]);
@@ -268,7 +232,7 @@ export async function diagnoseRelease(
   const runtimeCommit = runtimeBody ? shortSha(
     typeof runtimeBody.commit === "string" ? runtimeBody.commit : typeof runtimeBody.commitSha === "string" ? runtimeBody.commitSha : null,
   ) : null;
-  const runtimeStatus: CheckStatus = runtime.status === "fulfilled" && runtimeBody ? "pass" : "unknown";
+  const runtimeStatus: CheckStatus = runtimeCommit ? "pass" : "unknown";
   // Provider health must reflect the actual service state, not just a successful
   // adapter call. A resolved Render response whose service is suspended or missing
   // is not healthy.
@@ -289,7 +253,7 @@ export async function diagnoseRelease(
 
   const logResult: RenderLogsResult | null = logs.status === "fulfilled" ? logs.value : null;
   const logCount = logResult ? logResult.count : null;
-  const ci = runs.status === "fulfilled" ? extractLatestSuccessfulRun(runs.value, intendedCommit) : { sha: null, conclusion: null, branch: null };
+  const ci = runs.status === "fulfilled" ? selectReleaseWorkflowRun(runs.value, intendedCommit, target.branch || "main") : { id: null, sha: null, conclusion: null, branch: null };
   const ciCommit = ci.sha;
 
   const depResult: ServiceDependencyReport = depReport.status === "fulfilled"
@@ -330,16 +294,16 @@ export async function diagnoseRelease(
     { name: "intended_source", status: intendedCommit ? "pass" : "unknown", details: { repository: target.repo, branch: target.branch, commit: intendedCommit } },
     {
       name: "ci_evidence",
-      status: !ciCommit
+      status: !ciCommit || !ci.id || !intendedCommit
         ? "unknown"
         : ci.conclusion !== "success"
           ? "fail"
-          : intendedCommit && ciCommit !== intendedCommit
+          : ciCommit !== intendedCommit
             ? "fail"
             : ci.branch && ci.branch !== target.branch
               ? "fail"
               : "pass",
-      details: { latestRunCommit: ciCommit, intendedCommit, conclusion: ci.conclusion, branch: ci.branch, targetBranch: target.branch },
+      details: { ciRunId: ci.id, latestRunCommit: ciCommit, intendedCommit, conclusion: ci.conclusion, branch: ci.branch, targetBranch: target.branch },
     },
     { name: "runtime_metadata", status: runtimeStatus, details: { url: `${target.runtimeUrl}/release`, commit: runtimeCommit } },
     { name: "recent_error_logs", status: userJourneyStatus, details: { count: logCount, window: logResult?.window ?? "15m" } },
@@ -380,24 +344,18 @@ export async function diagnoseRelease(
   }
 
   if (intent === "release_verify") {
-    const isVerified =
-      truthMatrix.releaseIntegrity === "pass" &&
-      truthMatrix.serviceHealth === "pass" &&
-      ci.conclusion === "success" &&
-      truthMatrix.userJourneyHealth === "pass" &&
-      truthMatrix.dependencyHealth !== "fail" &&
-      truthMatrix.schemaParity !== "fail";
-
-    releaseVerdict = isVerified ? "PROCEED_RELEASE_VERIFIED" : "REJECT_RELEASE_INTEGRITY_DRIFT";
     releaseCandidate = await verifyReleaseCandidate(target.name, {
       sourceCommit: intendedCommit,
-      runtimeCommit: deployedCommit ?? runtimeCommit,
-      ciRunId: ciCommit,
+      runtimeCommit,
+      deploymentCommit: deployedCommit,
+      ciRunId: intendedCommit && ci.conclusion === "success" ? ci.id : null,
       deploymentId: deploy.status === "fulfilled" ? deploy.value.id : null,
       redisStatus: truthMatrix.dependencyHealth,
       supabaseStatus: truthMatrix.schemaParity,
       smokeStatus: truthMatrix.serviceHealth,
     });
+    const isVerified = releaseCandidate.finalStatus === "verified" && truthMatrix.userJourneyHealth === "pass";
+    releaseVerdict = isVerified ? "PROCEED_RELEASE_VERIFIED" : "REJECT_RELEASE_INTEGRITY_DRIFT";
   }
 
   if (intent === "root_cause") {

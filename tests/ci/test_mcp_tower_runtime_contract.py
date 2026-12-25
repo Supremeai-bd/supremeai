@@ -44,19 +44,20 @@ def test_build_command_uses_real_repo_artifacts():
     assert "npm run build" in command
     for relative in (
         "../../docs/generated/architecture_gap_map.json",
-        "../../scripts/ops/architecture_gap_baseline.json",
+        "../../ops/ops/architecture_gap_baseline.json",
     ):
         assert relative in command
         assert (TOWER_DIR / relative).resolve().is_file(), relative
-    graph = (TOWER_DIR / "../../graph.json").resolve()
-    if not graph.is_file():
-        assert "cp ../../graph.json ./graph.json || true" in command
+    assert "cp ../../graph.json ./graph.json" in command
+    assert "cp ../../docs/generated/graph.json ./graph.json" in command
+    assert "python3 ../../ops/ci/sync_graph_to_memory.py" in command
+    assert (TOWER_DIR / "../../ops/ci/sync_graph_to_memory.py").resolve().is_file()
 
 
 def test_start_command_uses_repo_bootstrap_and_package_start():
     command = _flat(TOWER["startCommand"])
-    assert "../../scripts/runtime/infisical_bootstrap.py" in command
-    assert (TOWER_DIR / "../../scripts/runtime/infisical_bootstrap.py").resolve().is_file()
+    assert "../../ops/runtime/infisical_bootstrap.py" in command
+    assert (TOWER_DIR / "../../ops/runtime/infisical_bootstrap.py").resolve().is_file()
     assert "npm run start" in command
     assert "else npm run start" in command
     assert PACKAGE["scripts"]["start"] == "node dist/index.js"

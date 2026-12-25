@@ -15,6 +15,7 @@ const CANDIDATE_GAP_PATHS = [
   // Fallback: frozen baseline (manually curated) — #2567 রি-স্ট্রাকচার পরে ops/ops/
   path.join(REPO_ROOT, "ops", "ops", "architecture_gap_baseline.json"),
   path.join(process.cwd(), "ops", "ops", "architecture_gap_baseline.json"),
+  "/app/ops/ops/architecture_gap_baseline.json",
 ];
 
 export function findGapBaselinePath(): string | null {

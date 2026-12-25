@@ -71,10 +71,10 @@ def test_r4_sys_modules_aliases_have_zero_production_importers():
 def test_r5_core_and_mcp_tower_runtime_paths_resolve_while_services_on_hold():
     # বাংলা মন্তব্য (DEC-5 HOLD): services/ তৈরি করা হয়নি; বর্তমান 4-runtime পাথ সচল থাকতে হবে।
     assert not (REPO_ROOT / "services").exists()
-    core_df = (REPO_ROOT / "core/Dockerfile").read_text(encoding="utf-8")
+    core_df = (REPO_ROOT / "apps/core/Dockerfile").read_text(encoding="utf-8")
     assert "COPY requirements.lock ./" in core_df
-    assert (REPO_ROOT / "core/requirements.lock").is_file()
-    assert (REPO_ROOT / "core/main.py").is_file()
+    assert (REPO_ROOT / "apps/core/requirements.lock").is_file()
+    assert (REPO_ROOT / "apps/core/main.py").is_file()
     assert 'CMD ["python", "main.py"]' in core_df
 
     services = {
@@ -85,8 +85,8 @@ def test_r5_core_and_mcp_tower_runtime_paths_resolve_while_services_on_hold():
     root_dir = REPO_ROOT / tower["rootDir"]
     assert root_dir.is_dir()
     assert (root_dir / "package.json").is_file()
-    assert "../../scripts/runtime/infisical_bootstrap.py" in tower["startCommand"]
-    assert (root_dir / "../../scripts/runtime/infisical_bootstrap.py").resolve().is_file()
+    assert "../../ops/runtime/infisical_bootstrap.py" in tower["startCommand"]
+    assert (root_dir / "../../ops/runtime/infisical_bootstrap.py").resolve().is_file()
 
 
 def test_r6_dec1_approved_subtrees_and_tooling_pass_boundary_scan():

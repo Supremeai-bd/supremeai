@@ -7,6 +7,7 @@ import { env } from "../lib/env.js";
 import { RequestContextStore } from "../policy/auth.context.js";
 import { activeAccountChain, getActiveRedisAccount, markAccountQuotaExhausted, responseIndicatesQuotaExhaustion } from "../lib/redis_chain.js";
 import { pingRedis } from "../adapters/redis/index.js";
+import { checkKaggle, KaggleApiError } from "../adapters/misc/index.js";
 import { getServiceHealth } from "../adapters/render/index.js";
 
 /**
@@ -34,6 +35,7 @@ interface HealthProbe {
   monthlyBuildMinutes?: number;
   freeLimitRemainingMinutes?: number;
   freeLimitExhausted?: boolean;
+  poolSize?: number;
   error?: string;
   // Real-data evidence fields (never trust bare "healthy" label)
   confidence?: "verified" | "partial" | "unverified";
@@ -127,7 +129,7 @@ export async function mapConcurrentSettled<T, R>(
   return results;
 }
 
-async function probeServiceHealth(svc: ProviderAccount): Promise<HealthProbe> {
+export async function probeServiceHealth(svc: ProviderAccount): Promise<HealthProbe> {
   const base: Pick<HealthProbe, "id" | "displayName"> = { id: svc.id, displayName: svc.displayName };
 
   // ── 2026-11-24 fix: the tower probing ITSELF must NOT mirror the aggregate.
@@ -423,18 +425,18 @@ async function probeServiceHealth(svc: ProviderAccount): Promise<HealthProbe> {
     return { ...base, url, status: "healthy", httpStatus: out.status, latencyMs: out.latencyMs };
   }
 
-  // ── Kaggle: pool config + authenticated competitions list (first token) ──
+  // ── Kaggle: probe the pool, rotating on credential/quota failures ──
   if (svc.provider === "kaggle") {
     const url = "https://www.kaggle.com/api/v1/competitions/list";
     const tokens = env.kaggle.tokens;
     if (tokens.length === 0) return { ...base, url, status: "unconfigured", httpStatus: null, latencyMs: null, error: "KAGGLE_API_TOKENS missing in tower env" };
-    const firstToken = tokens[0];
-    const isBearer = firstToken.startsWith("KGAT_");
-    const authHeader = isBearer ? `Bearer ${firstToken}` : `Basic ${Buffer.from(firstToken).toString("base64")}`;
-    const out = await probeHttp(url, { Authorization: authHeader });
-    if (out === "unreachable") return { ...base, url, status: "unreachable", httpStatus: null, latencyMs: null, error: "connection failed" };
-    if (out === "degraded") return { ...base, url, status: "degraded", httpStatus: null, latencyMs: null, error: "first pool token rejected or non-2xx" };
-    return { ...base, url, status: "healthy", httpStatus: out.status, latencyMs: out.latencyMs };
+    try {
+      const result = await checkKaggle() as { poolSize: number; latencyMs: number; httpStatus: number };
+      return { ...base, url, status: "healthy", httpStatus: result.httpStatus, latencyMs: result.latencyMs, poolSize: result.poolSize };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return { ...base, url, status: "degraded", httpStatus: err instanceof KaggleApiError ? err.httpStatus : null, latencyMs: null, poolSize: tokens.length, error: message };
+    }
   }
 
   // ── Telegram: getMe verifies the bot token (URL masked in output — token never echoed) ──
@@ -638,7 +640,7 @@ export async function registerSystemTools(server: McpServer): Promise<void> {
       if (entry.status === "fulfilled") {
         const val = entry.value as HealthProbe;
         const status = val.status === "healthy" ? "healthy" : val.status === "degraded" ? "degraded" : val.status === "unconfigured" ? "unknown" : "down";
-        globalHealthCache.setSnapshot({
+        globalHealthCache.setAccountSnapshot({
           provider: val.id,
           status,
           lastCheckMs: Date.now(),
@@ -688,6 +690,7 @@ export async function registerSystemTools(server: McpServer): Promise<void> {
           text: JSON.stringify(
             {
               summary: `${healthy} healthy · ${degraded} degraded · ${unreachable} unreachable · ${unconfigured} unconfigured (of ${health.length})`,
+              scope: "account",
               actionSafeCount: health.filter((h: Record<string, unknown>) => h.actionSafe === true).length,
               verifiedCount: health.filter((h: Record<string, unknown>) => h.confidence === "verified").length,
               partialCount: health.filter((h: Record<string, unknown>) => h.confidence === "partial").length,
@@ -725,7 +728,7 @@ export async function registerSystemTools(server: McpServer): Promise<void> {
         }
         if (scope === "dashboard") {
           const { globalHealthCache } = await import("../health/snapshot.js");
-          const snapshots = globalHealthCache.getAllSnapshots();
+          const snapshots = globalHealthCache.getDashboardSnapshots();
           return { content: [{ type: "text", text: JSON.stringify(snapshots, null, 2) }] };
         }
         if (scope === "resources") {
@@ -824,7 +827,7 @@ export async function registerSystemTools(server: McpServer): Promise<void> {
         if (entry.status === "fulfilled") {
           const val = entry.value as HealthProbe;
           const status = val.status === "healthy" ? "healthy" : val.status === "degraded" ? "degraded" : val.status === "unconfigured" ? "unknown" : "down";
-          globalHealthCache.setSnapshot({
+          globalHealthCache.setAccountSnapshot({
             provider: val.id,
             status,
             lastCheckMs: Date.now(),
@@ -865,6 +868,7 @@ export async function registerSystemTools(server: McpServer): Promise<void> {
             text: JSON.stringify(
               {
                 summary: `${healthy} healthy · ${degraded} degraded · ${unreachable} unreachable · ${unconfigured} unconfigured (of ${health.length})`,
+                scope: "account",
                 timestamp: new Date().toISOString(),
                 services,
               },

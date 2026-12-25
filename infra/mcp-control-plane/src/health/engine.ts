@@ -1,4 +1,4 @@
-import { globalHealthCache, HealthSnapshot } from "./snapshot.js";
+import { globalHealthCache, HealthSnapshot, isImpairedHealthStatus } from "./snapshot.js";
 import { globalIncidentEngine, IncidentAlert } from "./incident.js";
 import { globalDependencyGraph } from "./dependency.js";
 import { globalHealthHistoryStore } from "./history.js";
@@ -307,11 +307,10 @@ export class HealthEngine {
     const dependencyImpact = Object.fromEntries(
       Object.entries(snapshots).map(([provider, snapshot]) => [provider, snapshot.impactedServices])
     );
-    const statuses = Object.entries(snapshots)
-      .filter(([provider, snapshot]) => !isOptionalProvider(provider) || snapshot.status === "healthy")
-      .map(([, snapshot]) => snapshot.status);
-    const overallStatus = statuses.includes("down") || statuses.includes("circuit_open")
-      ? "down" : statuses.includes("degraded") ? "degraded" : statuses.includes("unknown") ? "unknown" : "healthy";
+    const core = Object.entries(snapshots).filter(([provider]) => !isOptionalProvider(provider));
+    const overallStatus = core.some(([, snapshot]) => snapshot.status === "down" || snapshot.status === "circuit_open")
+      ? "down" : Object.values(snapshots).some((snapshot) => isImpairedHealthStatus(snapshot.status)) ? "degraded"
+      : core.some(([, snapshot]) => snapshot.status === "unknown") ? "unknown" : "healthy";
     // Persist a sweep summary so full-sweep history is durable, not just incidents.
     await globalHealthHistoryStore.append({
       provider: "__sweep__",
