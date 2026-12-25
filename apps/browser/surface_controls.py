@@ -40,7 +40,11 @@ _REFUSAL_MARKERS: tuple[str, ...] = (
 
 def load_surface_concurrency(config_path: Path | None = None) -> dict[str, int]:
     """Read per-engine max_concurrency from config/web_surfaces.yaml (H1)."""
-    path = config_path or (Path(__file__).resolve().parents[2] / "config" / "web_surfaces.yaml")
+    # বাংলা মন্তব্য: Docker flat layout (/app/surface_controls.py)-এ parents মাত্র ২টা (/app, /),
+    # তাই parents[2] IndexError এড়াতে নিরাপদ ফলব্যাক ব্যবহার করা হয়েছে।
+    parents = Path(__file__).resolve().parents
+    repo_root = parents[2] if len(parents) > 2 else parents[-1]
+    path = config_path or (repo_root / "config" / "web_surfaces.yaml")
     if not path.exists():
         return dict(_DEFAULT_CONCURRENCY)
     try:
