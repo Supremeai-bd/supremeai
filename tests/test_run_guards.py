@@ -98,6 +98,20 @@ def test_repointed_hold_back_guards_switch_on():
     assert not runner._matches(
         ['browser/legacy.js'], runner._paths_for(['python', 'ops/ci/npm_dep_cve_guard.py', '--check']),
     )
+    # বাংলা (#2779 precision contract): ফাইল-স্তরের সত্য-input surface — সোর্স-বদলে
+    # guard জাগবে না (live ব্যর্থতা-শিক্ষা: #2777 Tier-1), কিন্তু manifest/lockfile-বদলে জাগবে।
+    assert not runner._matches(
+        ['infra/mcp-control-plane/src/adapters/devtools/cdp.ts'], runner._paths_for(['python', 'ops/ci/npm_dep_cve_guard.py', '--check']),
+    )
+    assert runner._matches(
+        ['infra/mcp-control-plane/package.json'], runner._paths_for(['python', 'ops/ci/npm_dep_cve_guard.py', '--check']),
+    )
+    assert runner._matches(
+        ['infra/edge-gateway/package-lock.json'], runner._paths_for(['python', 'ops/ci/npm_dep_cve_guard.py', '--check']),
+    )
+    assert runner._matches(
+        ['.agents/skills/devtools-audit/package-lock.json'], runner._paths_for(['python', 'ops/ci/npm_dep_cve_guard.py', '--check']),
+    )
     assert not runner._matches(
         ['core/legacy.py'], runner._paths_for(['python', 'ops/ci/hollow_read_guard.py', '--check']),
     )
