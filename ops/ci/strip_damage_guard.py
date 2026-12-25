@@ -48,7 +48,7 @@ FUNC_RE = re.compile(r"\b(?:min|max|clamp|calc)\(")
 EXTENSIONS = {".ts", ".tsx", ".md"}
 SKIP_DIRS = {
     ".git", "node_modules", "dist", "build", "out", "coverage",
-    ".next", ".turbo", "__pycache__", ".venv", "vendor",
+    ".next", ".turbo", "__pycache__", ".venv", "vendor", "public-mirror",
 }
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
