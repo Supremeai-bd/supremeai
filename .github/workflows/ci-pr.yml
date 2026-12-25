@@ -455,7 +455,7 @@ jobs:
           if [ -n "$changed" ] && ! echo "$changed" | grep -qv '^public-mirror/'; then
             echo "mirror_only=true" >> "$GITHUB_OUTPUT"
             echo "⚡ public-mirror/**-only PR detected — running route-parity fast lane instead of full Python battery."
-            pytest -q tests/ci/test_public_mirror_route_parity.py
+            pytest -q tests/ci -k "public_mirror_route_parity or route_file_inventory or migration_chain_partition"
           else
             echo "mirror_only=false" >> "$GITHUB_OUTPUT"
           fi
