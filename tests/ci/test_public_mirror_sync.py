@@ -310,17 +310,18 @@ def test_shipped_scope_is_the_contract_surface():
         "README.md",
         "SECURITY.md",
         "CONTRIBUTING.md",
+        "AGENTS.md",
     )
     # workflow isolation and non-surface root/ops files stay OUT
     for rel in (
         "knowledge-share/x.md", "ops/build.py",
-        ".github/workflows/unified-pipeline.yml", "AGENTS.md", "CHANGELOG.md",
+        ".github/workflows/unified-pipeline.yml", "CHANGELOG.md",
         "ADMIN_DASHBOARD.md", "package-lock.json",
     ):
         assert not pms.in_scope(rel), f"{rel} should not be in the mirror any more"
     # declared two_way surface IS in scope
     for rel in (
-        "README.md", "functions/api/x.ts", "docs/guide.md", "package.json",
+        "README.md", "AGENTS.md", "functions/api/x.ts", "docs/guide.md", "package.json",
         "src/app.ts", "src-tauri/main.rs", "e2e/smoke.spec.ts", "public/favicon.ico",
     ):
         assert pms.in_scope(rel), f"{rel} is declared two_way and must be mirrored"
@@ -388,8 +389,9 @@ def test_derived_scope_matches_the_shipped_manifest():
 def test_root_scope_is_exact_names_not_suffixes():
     """Suffix sync (any *.md) is gone — only declared root files mirror."""
     assert pms.in_scope("README.md")
+    assert pms.in_scope("AGENTS.md")
     assert pms.in_scope("package.json")
-    for rel in ("AGENTS.md", "CHANGELOG.md", "ECOSYSTEM_MAP.md", "admin_notes.md"):
+    for rel in ("CHANGELOG.md", "ECOSYSTEM_MAP.md", "admin_notes.md"):
         assert not pms.in_scope(rel), f"{rel} is not in two_way.files"
 
 
