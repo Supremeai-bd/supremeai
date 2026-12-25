@@ -5,6 +5,7 @@ import { env } from "../lib/env.js";
 import { pingRedis } from "../adapters/redis/index.js";
 import { getServiceHealth } from "../adapters/render/index.js";
 import { resolveServiceTarget, toServiceRef } from "../diagnostics/service_manifest.js";
+import { probeDevtoolsRunner } from "../adapters/devtools/cdp.js";
 
 /** Probe the configured REST endpoint; success does not prove schema parity. */
 export async function probeSupabaseRest(url: string, key: string) {
@@ -255,7 +256,20 @@ export async function registerDeepHealthTools(server: McpServer): Promise<void> 
         };
       }
 
-      // 4. Overall System & Free Tier Health Rollup (#1032: sub-probe failure must set top-level healthy=false)
+      // 4. Devtools runner-launch probe (#2760 — runbook ধাপ ৩)। ভাঙা/বাসি রানার
+      //    নীরবে ২০০-টুল census ঢেকে রাখতে পারবে না: এই probe সৎ status
+      //    (healthy/degraded/unhealthy) দেয় এবং #1032 rollup-এ গণনা হয়।
+      //    সস্তা লঞ্চ-স্মোক (--version) — health কল-প্রতি পূর্ণ ব্রাউজার spawn নয়।
+      try {
+        results.probes.devtools = probeDevtoolsRunner();
+      } catch (err) {
+        results.probes.devtools = {
+          status: "unhealthy",
+          reason: `devtools runner probe threw: ${err instanceof Error ? err.message : String(err)}`,
+        };
+      }
+
+      // 5. Overall System & Free Tier Health Rollup (#1032: sub-probe failure must set top-level healthy=false)
       const rollup = evaluateDeepHealthRollup(results.probes, results.freeTierStatus);
       results.healthy = rollup.healthy;
       results.status = rollup.status;
