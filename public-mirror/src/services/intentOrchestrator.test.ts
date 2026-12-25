@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildMemoryContextPrompt,
+  detectAiLabIntent,
+  detectChatImageIntent,
   detectDirectDashboardActionWithPayload,
+  detectVideoStudioIntent,
   isRunLastCodeCommand,
+  orchestrateUserIntent,
 } from './intentOrchestrator';
 
 describe('intentOrchestrator smart commands & adaptive memory', () => {
@@ -79,5 +83,158 @@ describe('run-last-code voice/chat command (replaces chat Run/Preview buttons)',
     ]) {
       expect(isRunLastCodeCommand(phrase), phrase).toBe(false);
     }
+  });
+});
+
+describe('AI Lab chat-trigger (detectAiLabIntent)', () => {
+  const imageAttachment = {
+    name: 'sunset.jpg',
+    mimeType: 'image/jpeg',
+    data: 'data:image/jpeg;base64,AAAA',
+  };
+
+  it('routes animate requests (EN/BN/Banglish) to Animate Image with seed + image', () => {
+    const en = detectAiLabIntent('animate this image of a sunset over the ocean');
+    expect(en?.section).toBe('animate-image');
+    expect(en?.seed).toContain('sunset');
+
+    const bn = detectAiLabIntent('ছবিটা অ্যানিমেট করো', imageAttachment);
+    expect(bn?.section).toBe('animate-image');
+    expect(bn?.image?.data).toContain('base64');
+
+    const banglish = detectAiLabIntent('photo ta animate koro cinematic vabe', imageAttachment);
+    expect(banglish?.section).toBe('animate-image');
+    expect(banglish?.seed).toContain('cinematic');
+  });
+
+  it('routes smart-search and code-to-image phrases to their Lab panels', () => {
+    expect(detectAiLabIntent('smart search for similar images of mountains')?.section).toBe(
+      'smart-search'
+    );
+    expect(detectAiLabIntent('একই রকম ছবি খুঁজে দাও')?.section).toBe('smart-search');
+    expect(detectAiLabIntent('code to image: a blue circle chart')?.section).toBe('code-to-image');
+    expect(detectAiLabIntent('svg code ta png image banaw')?.section).toBe('code-to-image');
+  });
+
+  it('only claims deep-research / web-search when the user mentions the Lab', () => {
+    expect(detectAiLabIntent('AI Lab-এ deep research করো climate change নিয়ে')?.section).toBe(
+      'deep-research'
+    );
+    expect(detectAiLabIntent('AI Lab google search latest typescript version')?.section).toBe(
+      'web-search'
+    );
+    expect(detectAiLabIntent('ai lab kholo')?.section).toBe('deep-research');
+  });
+
+  it('leaves inline chat paths alone (no Lab mention, no dedicated feature word)', () => {
+    expect(detectAiLabIntent('ajker khobor search koro')).toBeNull();
+    expect(detectAiLabIntent('deep research report on quantum computing')).toBeNull();
+    expect(detectAiLabIntent('animate the button in CSS')).toBeNull();
+    expect(detectAiLabIntent('build a dashboard app')).toBeNull();
+    expect(detectAiLabIntent('what is the weather today?')).toBeNull();
+  });
+
+  it('orchestrateUserIntent returns open_ai_lab before any server call', async () => {
+    const result = await orchestrateUserIntent({
+      promptText: 'animate this image golden hour light',
+      attachment: imageAttachment,
+    });
+    expect(result.dashboardAction).toBe('open_ai_lab');
+    const payload = JSON.parse(result.actionPayload || '{}') as {
+      section: string;
+      seed: string;
+      image?: { data: string };
+    };
+    expect(payload.section).toBe('animate-image');
+    expect(payload.seed).toContain('golden hour');
+    expect(payload.image?.data).toContain('base64');
+  });
+});
+
+describe('Video Studio chat-trigger (detectVideoStudioIntent)', () => {
+  it('routes EN/BN/Banglish video-creation phrases with cleaned idea + aspect', () => {
+    const en = detectVideoStudioIntent('make a 20 second reels video for my coffee shop offer');
+    expect(en?.idea).toContain('coffee shop');
+    expect(en?.aspectRatio).toBe('9:16');
+
+    const bn = detectVideoStudioIntent('আমাদের কফি শপের জন্য একটা ভিডিও বানাও');
+    expect(bn?.idea).toContain('কফি শপ');
+
+    const banglish = detectVideoStudioIntent('ekta promo video banao amar dokaner jonno');
+    expect(banglish?.idea).toContain('dokaner');
+
+    const yt = detectVideoStudioIntent('make a youtube video about healthy food habits');
+    expect(yt?.aspectRatio).toBe('16:9');
+  });
+
+  it('opens the studio on bare mention without inventing an idea', () => {
+    const open = detectVideoStudioIntent('video studio kholo');
+    expect(open).not.toBeNull();
+    expect(open?.idea).not.toContain('studio');
+  });
+
+  it('leaves questions and unrelated chat alone', () => {
+    expect(detectVideoStudioIntent('how to make a video with my phone?')).toBeNull();
+    expect(detectVideoStudioIntent('what is a reels video?')).toBeNull();
+    expect(detectVideoStudioIntent('summarize this article about reels marketing')).toBeNull();
+  });
+
+  it('orchestrateUserIntent returns open_video_studio, but animate stays AI Lab', async () => {
+    const video = await orchestrateUserIntent({
+      promptText: 'ekta reels video banao coffee shop er jonno',
+    });
+    expect(video.dashboardAction).toBe('open_video_studio');
+    const payload = JSON.parse(video.actionPayload || '{}') as {
+      idea: string;
+      aspectRatio?: string;
+    };
+    expect(payload.idea).toContain('coffee shop');
+    expect(payload.aspectRatio).toBe('9:16');
+
+    const animated = await orchestrateUserIntent({
+      promptText: 'animate this image into a video',
+      attachment: {
+        name: 'room.jpg',
+        mimeType: 'image/jpeg',
+        data: 'data:image/jpeg;base64,AAAA',
+      },
+    });
+    expect(animated.dashboardAction).toBe('open_ai_lab');
+  });
+});
+
+describe('Chat image generation (detectChatImageIntent)', () => {
+  it('creates (not clarifies) for EN/BN/Banglish create-image phrases', () => {
+    // ব্যবহারকারীর আসল কেস: "create a image of flower"
+    const en = detectChatImageIntent('create a image of flower');
+    expect(en?.prompt).toContain('flower');
+    expect(en?.prompt).not.toMatch(/create/i);
+
+    const bn = detectChatImageIntent('একটা ফুলের ছবি বানাও');
+    expect(bn?.prompt).toContain('ফুলের');
+
+    const banglish = detectChatImageIntent('ekta chhobi banao sunset er');
+    expect(banglish?.prompt).toContain('sunset');
+  });
+
+  it('maps aspect hints from the phrase', () => {
+    expect(detectChatImageIntent('make a phone wallpaper of mountains')?.aspectRatio).toBe('9:16');
+    expect(detectChatImageIntent('generate a landscape image of a lake')?.aspectRatio).toBe('16:9');
+    expect(detectChatImageIntent('draw a cat')?.aspectRatio).toBeUndefined();
+  });
+
+  it('leaves questions, animate, code-to-image and attached-image edits to other paths', () => {
+    expect(detectChatImageIntent('how to create an image with AI?')).toBeNull();
+    expect(detectChatImageIntent('animate this image')).toBeNull();
+    expect(detectChatImageIntent('code to image of a chart')).toBeNull();
+    expect(
+      detectChatImageIntent('create a cartoon version of this image', {
+        name: 'me.jpg',
+        mimeType: 'image/jpeg',
+        data: 'data:image/jpeg;base64,AAAA',
+      })
+    ).toBeNull();
+    expect(detectChatImageIntent('search for images of cats')).toBeNull();
+    expect(detectChatImageIntent('what is a beautiful flower?')).toBeNull();
   });
 });
