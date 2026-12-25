@@ -50,11 +50,16 @@ ENV RENDER_GIT_COMMIT=${RENDER_GIT_COMMIT} GIT_COMMIT=${RENDER_GIT_COMMIT}
 # #2525: pin uv version (was unpinned 'install.sh | sh' — supply-chain risk).
 # বাংলা মন্তব্য: ভারী Chromium (~400MB) বাদ দিয়ে হালকা Rust headless browser Obscura v0.2.9 (~75MB) ব্যবহার করা হলো (Rule 12 Hard Cut)
 ARG OBSCURA_VERSION=v0.2.9
+# বাংলা মন্তব্য: supply-chain রক্ষা (#2756) — release artifact-এর প্রকৃত sha256 (v0.2.9, 2026-12-26 গণনাকৃত, 75,880,732 bytes);
+# #2525 uv pin-এর মতোই artifact-স্তরের integrity নিশ্চিত। ভার্সন বাম্প করলে hash নতুন করে গণনা করে হালনাগাদ করতে হবে —
+# ভুল hash হলে নিচের যাচাই fail-closed পথে build থামবে। alpine busybox: CONFIG_SHA256SUM=y + FEATURE_MD5_SHA1_SUM_CHECK=y (v3.21)।
+ARG OBSCURA_SHA256=4404ed0ca6f96152a1f57aae2dc3dd41e138da16ac5182d03cdec97a2de28d2f
 RUN apk add --no-cache python3 py3-pip curl gcompat \
     && curl -LsSf https://astral.sh/uv/install.sh | env UV_VERSION=0.8.15 sh \
     && ln -sf /root/.local/bin/uv /usr/local/bin/uv \
     && ln -sf /root/.local/bin/uvx /usr/local/bin/uvx \
     && curl -LsSf "https://github.com/h4ckf0r0day/obscura/releases/download/${OBSCURA_VERSION}/obscura-x86_64-linux-stealth.tar.gz" -o /tmp/obscura.tar.gz \
+    && echo "${OBSCURA_SHA256}  /tmp/obscura.tar.gz" | sha256sum -c - \
     && tar -xzf /tmp/obscura.tar.gz -C /tmp \
     && mv /tmp/obscura /usr/local/bin/obscura \
     && chmod +x /usr/local/bin/obscura \
