@@ -16,6 +16,7 @@ import {
   truncateToCap,
   resolveChromeCandidates,
   probeDevtoolsRunner,
+  rmTempDirBestEffort,
 } from "./src/adapters/devtools/cdp.js";
 
 let failures = 0;
@@ -183,6 +184,26 @@ function main(): void {
       );
     } else {
       console.log(`  (host has no launch-verified CDP runner — degraded/unhealthy reason: ${hostProbe.reason})`);
+    }
+
+    // বাংলা মন্তব্য (#2760 follow-up): tmp-dir cleanup best-effort — SIGKILL-পরবর্তী
+    // exit-flush race (লাইভ ENOTEMPTY প্রমাণিত) আর কখনো টুল-জবাব ভাঙবে না।
+    section("P8 rmTempDirBestEffort cleanup contract");
+    {
+      const { mkdtempSync, mkdirSync, writeFileSync, existsSync } = await import("node:fs");
+      const { tmpdir } = await import("node:os");
+      const { join } = await import("node:path");
+      const d1 = mkdtempSync(join(tmpdir(), "rmtest-ok-"));
+      writeFileSync(join(d1, "f.txt"), "x");
+      rmTempDirBestEffort(d1);
+      check("non-empty dir removed", !existsSync(d1));
+      rmTempDirBestEffort(d1);
+      check("already-removed dir is a no-op (no throw)", !existsSync(d1));
+      const d2 = mkdtempSync(join(tmpdir(), "rmtest-nested-"));
+      mkdirSync(join(d2, "a"), { recursive: true });
+      writeFileSync(join(d2, "a", "b.txt"), "y");
+      rmTempDirBestEffort(d2);
+      check("nested tree removed", !existsSync(d2));
     }
 
     console.log(failures === 0 ? "\nALL PASS" : `\nFAILED: ${failures}`);

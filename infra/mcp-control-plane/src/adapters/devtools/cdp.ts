@@ -59,6 +59,28 @@ export function buildChromeArgs(port: number, userDataDir: string): string[] {
   ];
 }
 
+/** বাংলা মন্তব্য (#2760 follow-up): SIGKILL-পরবর্তী chromium exit-flush race —
+ * ফাইল-লেখা চলাকালীন rmSync এ ENOTEMPTY/EBUSY/EPERM হতে পারে (লাইভ-প্রমাণ:
+ * devtools_network_failures চলার সময় rmSync জবাবে ঢুকে গিয়েছিল)। tmp-dir
+ * পরিষ্কার best-effort: ক্রমবর্ধমান বিলম্বে সীমিত পুনঃচেষ্টা, চূড়ান্ত ব্যর্থতা
+ * গিলে ফেলা — ক্লিনআপ কখনো টুল-জবাব ভাঙবে না। (export: test_devtools_adapter.ts) */
+export function rmTempDirBestEffort(dir: string, retries = 3): void {
+  for (let i = 0; i < retries; i++) {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+      return;
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code ?? "";
+      // বাংলা: শুধু অস্থায়ী race-কোডে পুনঃচেষ্টা; অন্য ব্যর্থতা অর্থবহ — সোজা বাদ
+      if (code !== "ENOTEMPTY" && code !== "EBUSY" && code !== "EPERM") return;
+      if (i < retries - 1) {
+        // বাংলা: সিঙ্ক-স্লিপ (Atomics.wait) — kill() সিঙ্ক-চুক্তি রক্ষা করতে
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 150 * (i + 1));
+      }
+    }
+  }
+}
+
 export type NetworkFailure = {
   url: string;
   kind: "http_error" | "blocked" | "failed" | "slow";
@@ -357,11 +379,11 @@ async function launchSingleChrome(bin: string, timeoutMs: number): Promise<Chrom
 
   while (Date.now() < deadline) {
     if (spawnState.error) {
-      rmSync(userDataDir, { recursive: true, force: true });
+      rmTempDirBestEffort(userDataDir);
       throw new Error(`failed to spawn headless Chrome ('${bin}'): ${spawnState.error.message}`);
     }
     if (proc.exitCode !== null) {
-      rmSync(userDataDir, { recursive: true, force: true });
+      rmTempDirBestEffort(userDataDir);
       throw new Error(`headless Chrome exited immediately (code ${proc.exitCode}) — is '${bin}' a Chrome binary?`);
     }
     if (existsSync(portFile)) {
@@ -379,7 +401,7 @@ async function launchSingleChrome(bin: string, timeoutMs: number): Promise<Chrom
             userDataDir,
             kill: () => {
               try { proc.kill("SIGKILL"); } catch (err) { console.error(err instanceof Error ? err.name : "error"); }
-              rmSync(userDataDir, { recursive: true, force: true });
+              rmTempDirBestEffort(userDataDir);
             },
           };
         }
@@ -391,7 +413,7 @@ async function launchSingleChrome(bin: string, timeoutMs: number): Promise<Chrom
     await new Promise((r) => setTimeout(r, 100));
   }
   try { proc.kill("SIGKILL"); } catch (err) { console.error(err instanceof Error ? err.name : "error"); }
-  rmSync(userDataDir, { recursive: true, force: true });
+  rmTempDirBestEffort(userDataDir);
   throw new Error(`headless Chrome did not expose a DevTools endpoint within ${timeoutMs}ms${lastErr ? ` (last: ${lastErr.message})` : ""}`);
 }
 
