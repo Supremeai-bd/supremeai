@@ -383,7 +383,7 @@ def test_main_push_ignores_housekeeping_but_keeps_governance_and_mirror():
     triggers = doc.get("on", doc.get(True))
     assert triggers["push"]["paths"] == [
         "**", "!**/*.md", "!config/pr_pipeline_queue.yaml", "!ops/ops/_INDEX.md",
-        "**/AGENTS.md", ".github/**", "public-mirror/**"]
+        "**/AGENTS.md", ".github/**", "!public-mirror/**"]
     # Bangla (queue retired, continuation of #2336): PR-mode dispatch inputs are gone;
     # PR CI = ci-pr.yml (pull_request trigger, no path filter on PR coverage).
     assert "pull_request" not in triggers
