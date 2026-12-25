@@ -456,7 +456,7 @@ jobs:
           for attempt in 1 2; do
             set +e
             python ops/ci/run_pytest_budgeted.py \
-              --budget-seconds 240 --stall-seconds 90 \
+              --budget-seconds 330 --stall-seconds 90 \
               --status-json /tmp/pr-battery-status.json \
               --coverage-json /tmp/pr-coverage.json -- \
               "@config/ci/pr-battery.args" -n auto --dist worksteal \
