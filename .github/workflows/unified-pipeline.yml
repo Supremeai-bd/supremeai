@@ -25,7 +25,7 @@ on:
       - '!ops/ops/_INDEX.md'
       - '**/AGENTS.md'
       - '.github/**'
-      - 'public-mirror/**'
+      - '!public-mirror/**'
   schedule:
     - cron: "0 21 * * *" # 03:00 Asia/Dhaka (owner 2026-12-04: all schedules at BD 3 AM)
   repository_dispatch:
