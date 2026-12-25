@@ -445,8 +445,22 @@ jobs:
           # বাংলা মন্তব্য: একই basename-এর test modules আলাদা pytest process-এ চালাই।
           pytest -q ops/ci/test_apply_cross_repo_patch.py tests/test_render_trigger_deploy_contract.py
           python ops/ops/wiring_atlas.py --check
-      - name: Run Full Unit & Component Guard Battery
+      - name: Detect public-mirror-only fast lane
+        id: mirror_scope
         if: matrix.shard == 'battery'
+        run: |
+          # বাংলা মন্তব্য (2026-12-26): PR-এর সব পরিবর্তিত ফাইল শুধু public-mirror/** হলে
+          # ভারী ১,৯২৮ Python টেস্ট স্কিপ করে শুধু route-parity টেস্ট (~৫ সেকেন্ড) চালানো হবে।
+          changed=$(git diff --name-only HEAD~1..HEAD 2>/dev/null || true)
+          if [ -n "$changed" ] && ! echo "$changed" | grep -qv '^public-mirror/'; then
+            echo "mirror_only=true" >> "$GITHUB_OUTPUT"
+            echo "⚡ public-mirror/**-only PR detected — running route-parity fast lane instead of full Python battery."
+            pytest -q tests/ci -k "public_mirror_route_parity or route_file_inventory or migration_chain_partition"
+          else
+            echo "mirror_only=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run Full Unit & Component Guard Battery
+        if: matrix.shard == 'battery' && steps.mirror_scope.outputs.mirror_only != 'true'
         # বাংলা (#2266): suspected hang case must remain truly offline; empty values
         # override repository/runner-level configuration without inventing fake endpoints.
         env:
@@ -522,7 +536,7 @@ jobs:
               print(f"::error::PR battery reported {len(failures)} failing/error test case(s)")
           PY
       - name: Coverage gate (PR lane — floors measured on this battery; core+gateway+browser)
-        if: ${{ !cancelled() && matrix.shard == 'battery' }}
+        if: ${{ !cancelled() && matrix.shard == 'battery' && steps.mirror_scope.outputs.mirror_only != 'true' }}
         run: |
           set -uo pipefail
           if [ ! -f /tmp/pr-coverage.json ]; then
