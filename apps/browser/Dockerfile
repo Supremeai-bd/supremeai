@@ -9,8 +9,12 @@ RUN addgroup --system supremeai && adduser --system supremeai --ingroup supremea
 # বাংলা মন্তব্য: Preview Browser-এ JS-rendered পেজ ও stealth fetch-এর জন্য
 # হালকা Rust headless browser Obscura v0.2.9 (~75MB, কোনো Chromium নয়) যুক্ত করা হলো।
 ARG OBSCURA_VERSION=v0.2.9
+# বাংলা মন্তব্য: supply-chain রক্ষা (#2756) — release artifact-এর প্রকৃত sha256 (v0.2.9, 2026-12-26 গণনাকৃত, 75,880,732 bytes)।
+# ভার্সন বাম্প করলে এই hash অবশ্যই নতুন করে গণনা করে হালনাগাদ করতে হবে — ভুল hash হলে নিচের যাচাই fail-closed পথে build থামবে।
+ARG OBSCURA_SHA256=4404ed0ca6f96152a1f57aae2dc3dd41e138da16ac5182d03cdec97a2de28d2f
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
     && curl -LsSf "https://github.com/h4ckf0r0day/obscura/releases/download/${OBSCURA_VERSION}/obscura-x86_64-linux-stealth.tar.gz" -o /tmp/obscura.tar.gz \
+    && echo "${OBSCURA_SHA256}  /tmp/obscura.tar.gz" | sha256sum -c - \
     && tar -xzf /tmp/obscura.tar.gz -C /tmp \
     && mv /tmp/obscura /usr/local/bin/obscura \
     && chmod +x /usr/local/bin/obscura \
