@@ -40,7 +40,9 @@ apps/browser/tests/test_browser_foundation.py
 apps/browser/tests/test_browser_injection_canary.py
 apps/browser/tests/test_dependency_surface.py
 apps/browser/tests/test_gemini_client_pool.py
+apps/browser/tests/test_gemini_cookie_vault.py
 apps/browser/tests/test_gemini_login_redirect.py
+apps/browser/tests/test_ghost_tower_credential_vault.py
 apps/browser/tests/test_hitl_pause.py
 apps/browser/tests/test_parallel_sessions.py
 apps/browser/tests/test_relay_entrypoint.py
