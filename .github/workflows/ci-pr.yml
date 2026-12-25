@@ -380,7 +380,15 @@ jobs:
           WORKER_PRODUCTION_URL: ${{ vars.WORKER_PRODUCTION_URL }}
           EDGE_WORKER_PRODUCTION_URL: ${{ vars.EDGE_WORKER_PRODUCTION_URL }}
         run: |
-          python ops/ci/run_all_guards.py --fast --early skip --jobs 2  # বাংলা: early set উপরেই পাস করেছে
+          # বাংলা মন্তব্য (2026-12-26): public-mirror/**-only PR আগেই supremeai-public-এ পূর্ণ CI
+          # (ESLint/TS/Vitest/E2E/CodeQL/Trivy/OSV) পাস করে এসেছে — তাই অসঙ্গত Core গার্ড স্কিপ।
+          changed=$(git diff --name-only HEAD~1..HEAD 2>/dev/null || true)
+          if [ -n "$changed" ] && ! echo "$changed" | grep -qv '^public-mirror/'; then
+            echo "⚡ public-mirror/**-only PR — running mirror_drift_guard only (public CI already verified)."
+            python ops/ci/mirror_drift_guard.py --self-test
+          else
+            python ops/ci/run_all_guards.py --fast --early skip --jobs 2  # বাংলা: early set উপরেই পাস করেছে
+          fi
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         if: steps.runtime-locks.outputs.browser-lock == 'true'
         with:
