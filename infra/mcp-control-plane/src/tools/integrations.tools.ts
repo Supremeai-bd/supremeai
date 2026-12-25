@@ -247,6 +247,9 @@ export const PUSH_FILE_GOVERNANCE_PATH_PATTERNS: readonly RegExp[] = [
   /(?:^|\/)AGENTS\.md$/i,
   /^config\/owner_approvers\.json$/i,
   /^render\.yaml$/i,
+  // বাংলা মন্তব্য (2026-12-26): public-mirror/** হলো supremeai-public থেকে আসা ১-ওয়ে মিরর;
+  // এজেন্টরা সরাসরি এখানে না লিখে Supremeai-bd/supremeai-public-এ PR খুলবে।
+  /^public-mirror\//i,
   /^infra\/mcp-control-plane\/src\/policy\//i, // the Tower's own approval/RBAC code (#2567: infrastructure/ → infra/)
 ];
 
