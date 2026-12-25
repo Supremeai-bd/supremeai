@@ -24,11 +24,14 @@ Owned here, re-exported by the facade: _not_on_this_service.
 from __future__ import annotations
 
 import hashlib
+import os
 import time
 import uuid
 from datetime import UTC, datetime
 
+import httpx
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import Response
 
 from .. import user_store_security as _user_store_security
 from ..keygen import generate_key, verify_key
@@ -474,24 +477,48 @@ async def fe_share_get(sid: str):
 
 
 # ---- browser automation ----
+async def _proxy_browser_automation(path: str, request: Request) -> Response:
+    # বাংলা মন্তব্য: BROWSER_SERVICE_URL / RENDER_SCRAPER_URL সেট থাকলে আসল apps/browser সার্ভিসে
+    # ফরোয়ার্ড হবে; না থাকলে আগের মতোই সৎ 503 রিটার্ন করবে।
+    base = (os.getenv("BROWSER_SERVICE_URL") or os.getenv("RENDER_SCRAPER_URL") or "").strip().rstrip("/")
+    if not base:
+        raise HTTPException(status_code=503, detail="Browser automation is not configured on this gateway.")
+    body = await request.body()
+    headers = {}
+    for hdr in ("authorization", "content-type", "x-supremeai-key"):
+        val = request.headers.get(hdr)
+        if val:
+            headers[hdr] = val
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            upstream = await client.post(f"{base}{path}", content=body, headers=headers)
+        return Response(
+            content=upstream.content,
+            status_code=upstream.status_code,
+            media_type=upstream.headers.get("content-type", "application/json"),
+        )
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"Browser service unreachable: {exc}") from exc
+
+
 @router.post("/api/browser/automation/sessions")
-async def fe_browser_session():
-    raise HTTPException(status_code=503, detail="Browser automation is not configured on this gateway.")
+async def fe_browser_session(request: Request):
+    return await _proxy_browser_automation("/api/browser/automation/sessions", request)
 
 
 @router.post("/api/browser/automation/actions")
-async def fe_browser_action():
-    raise HTTPException(status_code=503, detail="Browser automation is not configured on this gateway.")
+async def fe_browser_action(request: Request):
+    return await _proxy_browser_automation("/api/browser/automation/actions", request)
 
 
 @router.post("/api/browser/automation/pause")
-async def fe_browser_pause():
-    raise HTTPException(status_code=503, detail="Browser automation is not configured on this gateway.")
+async def fe_browser_pause(request: Request):
+    return await _proxy_browser_automation("/api/browser/automation/pause", request)
 
 
 @router.post("/api/browser/automation/resume")
-async def fe_browser_resume():
-    raise HTTPException(status_code=503, detail="Browser automation is not configured on this gateway.")
+async def fe_browser_resume(request: Request):
+    return await _proxy_browser_automation("/api/browser/automation/resume", request)
 
 
 @router.get("/api/workspace/browser-proxy")
