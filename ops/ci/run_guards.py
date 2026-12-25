@@ -173,7 +173,11 @@ WATCH_PATHS: dict[str, tuple[str, ...]] = {
     "verdict_plane_age_guard.py": ("docs/", "ops/"),
     "license_ssot_guard.py": ("LICENSE", "apps/core/", "apps/gateway/"),
     "js_dep_cve_guard.py": ("public-mirror/", "apps/browser/", "infra/", ".agents/skills/"),
-    "npm_dep_cve_guard.py": ("package.json", "package-lock.json", "browser/", "infrastructure/"),
+    # বাংলা (#1159 residual): root package.json/package-lock.json frozen (A5, #2371) এবং
+    # browser//infrastructure/ পুরনো restructure prefix — guard নিজের LOCK_PATHS/SURFACE_PATHS
+    # (npm_dep_cve_guard.py §LOCK_PATHS) যেখানে বসে সেখানেই রিপয়েন্ট; render.yaml guard-এর
+    # নথিভুক্ত surface (buildCommand দুই lock-plane খায়)।
+    "npm_dep_cve_guard.py": ("public-mirror/", "apps/browser/", "infra/", ".agents/skills/", "render.yaml"),
     "py_dep_cve_guard.py": (
         "apps/core/requirements",
         "apps/gateway/requirements",
@@ -193,7 +197,9 @@ WATCH_PATHS: dict[str, tuple[str, ...]] = {
     "pr_improvement_regression_guard.py": (".github/", "ops/"),
     "render_build_quota_guard.py": ("render.yaml", ".github/workflows/"),
     "test_parity_guard.py": ("tests/", "apps/core/tests/", "apps/gateway/tests/"),
-    "hollow_read_guard.py": ("core/", "gateway/", "scripts/"),
+    # বাংলা (#1159 residual): #2631 মেকানিক্যাল রিম্যাপের বাকি অংশ —
+    # core/→apps/core/, gateway/→apps/gateway/, scripts/→ops/ (লাইভ ট্রিতে alive)।
+    "hollow_read_guard.py": ("apps/core/", "apps/gateway/", "ops/"),
     "runner_hierarchy_guard.py": (".github/workflows/",),
     "sprawl_guard.py": ("apps/core/", "apps/gateway/", "ops/", "public-mirror/"),
 # বাংলা (#2197 follow-up): build_secret_registry এখন registry-র প্রতিটি path (.github/, studio/, tests/ …)
@@ -228,12 +234,12 @@ WATCH_PATHS: dict[str, tuple[str, ...]] = {
     "check_hardcoded_deployment_config.py": ("apps/core/", "apps/gateway/", "ops/"),
     "push_history_guard.py": ("ops/ci/", ".githooks/"),
 }
-# বাংলা (#2631): নিচের guard গুলো main-এই pre-existing red (dead watch-path-এ সাইলেন্ট ছিল);
-# এই PR-এ switch-on নয় — follow-up slice প্রয়োজন (PR body-তে বিস্তারিত)।
-HOLD_BACK: frozenset[str] = frozenset({
-    "hollow_read_guard.py",
-    "npm_dep_cve_guard.py",
-})
+# বাংলা (#1159 residual): #2631-এ HOLD_BACK-এ স্থগিত দুটি guard-এর dead watch-path
+# এখন লাইভ ট্রিতে রিপয়েন্ট হয়েছে (npm_dep_cve_guard → guard-নিজস্ব LOCK_PATHS surface,
+# hollow_read_guard → মেকানিক্যাল রিম্যাপ) — চুক্তি অনুযায়ী HOLD_BACK থেকে সরানো হলো।
+# নতুন dead-prefix বসানো নিষিদ্ধ — tests/test_run_guards.py::test_watch_paths_all_alive_in_tree
+# ratchet এখন প্রতিটি এন্ট্রি কড়াভাবে লক করে।
+HOLD_BACK: frozenset[str] = frozenset()
 
 # বাংলা (PR run-data 2026-12-10): ১০০ PR রানে Tier-1 ব্যর্থতার ২২টি governance roster-এ; replay-তে
 # ২১টিই new-code budget বা নিচের সস্তা stdlib check-এর (<10s) কোনো একটায় ধরা পড়ে। unified pipeline-এর
