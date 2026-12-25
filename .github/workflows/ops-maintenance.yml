@@ -231,9 +231,9 @@ permissions:
 # queue serially. Per-job cron guards already ensure only the matching arm runs.
 concurrency:
   # বাংলা: হালকা PR-ইভেন্ট rank-sync রান nightly-এর দীর্ঘ রানের পেছনে কিউ-লক হবে না;
-  # schedule/dispatch আগের মতোই একই 'nightly-ops' গ্রুপে সিরিয়াল (প্রতি PR নিজস্ব গ্রুপ)।
+  # schedule/dispatch ওভারল্যাপে পুরোনো রান বাতিল হয়ে ডাবল বিলিং বন্ধ থাকবে।
   group: ${{ github.event_name == 'pull_request' && format('ops-prsync-{0}', github.event.pull_request.number) || 'nightly-ops' }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 env:
   NODE_VERSION: '24'

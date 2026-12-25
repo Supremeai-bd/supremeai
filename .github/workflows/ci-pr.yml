@@ -616,7 +616,10 @@ jobs:
         run: |
           echo "scope_base=$PR_BASE" >> "$GITHUB_OUTPUT"
           changed=$(git diff --name-only "origin/$PR_BASE...HEAD") || { echo "should_run=true" >> "$GITHUB_OUTPUT"; exit 0; }
-          if [ "${{ matrix.language }}" = "python" ]; then
+          if [ -n "$changed" ] && ! echo "$changed" | grep -qv '^public-mirror/'; then
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+            echo "⚡ public-mirror/**-only PR — CodeQL already ran on supremeai-public; skipping redundant scan."
+          elif [ "${{ matrix.language }}" = "python" ]; then
             if echo "$changed" | grep -qE '\.py$'; then
               echo "should_run=true" >> "$GITHUB_OUTPUT"
             else
