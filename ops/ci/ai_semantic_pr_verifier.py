@@ -485,7 +485,11 @@ def call_llm_provider_tagged(provider: dict[str, str], prompt: str,
                 "contents": [{"parts": [{"text": prompt}]}],
                 "generationConfig": {"temperature": 0.0, "maxOutputTokens": LLM_MAX_OUTPUT_TOKENS},
             }
-            headers = {"Content-Type": "application/json", "x-goog-api-key": provider["key"]}
+            headers = {
+            "Content-Type": "application/json",
+            "x-goog-api-key": provider["key"],
+            "User-Agent": "SupremeAI-CI/1.0",
+        }
         else:
             payload = {
                 "model": provider["model"],
@@ -493,7 +497,11 @@ def call_llm_provider_tagged(provider: dict[str, str], prompt: str,
                 "temperature": 0.0,
                 "max_tokens": LLM_MAX_OUTPUT_TOKENS,
             }
-            headers = {"Content-Type": "application/json", "Authorization": f"Bearer {provider['key']}"}
+            headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {provider['key']}",
+            "User-Agent": "SupremeAI-CI/1.0",
+        }
 
         req = urllib.request.Request(
             provider["url"],
