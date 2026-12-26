@@ -46,19 +46,20 @@ _MCP_ORIGIN = f"{_MCP_PARTS.scheme}://{_MCP_PARTS.netloc}" if _MCP_PARTS.scheme 
 DEFAULT_BASE_URL = f"{_MCP_ORIGIN}/mcp/zai-1" if _MCP_ORIGIN else ""
 FALLBACK_BASE_URL = f"{_MCP_ORIGIN}/mcp" if _MCP_ORIGIN else ""
 
-# সোর্স-অফ-ট্রুথ: infra/mcp-control-plane/src/tools/integrations.tools.ts
-# এই তিনটি canonical টুল লাইভ তালিকায় থাকা = নতুন বিল্ড ডিপ্লয়েড।
+# সোর্স-অফ-ট্রুথ: infra/mcp-control-plane/src/index.ts (server.tool ডটকে আন্ডারস্কোরে
+# স্যানিটাইজ করে) ও tools/integrations.tools.ts।
+# বাংলা মন্তব্য: লাইভ wire-এ স্যানিটাইজড আন্ডারস্কোর নামই রেজিস্টার হয়।
 CANONICAL_WRITE_TOOLS: tuple[str, ...] = (
-    "github.push_file",
-    "github.create_branch",
-    "github.create_pr",
+    "github_push_file",
+    "github_create_branch",
+    "github_create_pr",
 )
 
 MIN_TOOL_COUNT = 100  # বাসি বিল্ডেও ~200 টুল থাকে; এর নিচে হলে অন্য সমস্যা
 
-# Retired underscore নাম (tombstones #2640, deprecatedSince 2026-10-29) —
-# এগুলো লাইভ তালিকায় দেখা গেলে সেটা বাসি বিল্ডের সবচেয়ে সস্তা প্রমাণ।
-RETIRED_UNDERSCORE_MARKERS: tuple[str, ...] = ("github_create_issue", "github_list_prs")
+# বাংলা মন্তব্য: index.ts-এ ডট→আন্ডারস্কোর স্যানিটাইজেশনের কারণে github_create_issue ও
+# github_list_prs ফ্রেশ বিল্ডেরই বৈধ wire-নাম — তাই এগুলো retired মার্কার নয়।
+RETIRED_UNDERSCORE_MARKERS: tuple[str, ...] = ()
 
 RENDER_SERVICE_ID = "srv-dbv1u0ou01pc73cil0tg"
 OLD_ROOT_DIR = "infrastructure/mcp-control-plane"
@@ -226,10 +227,10 @@ def self_test() -> int:
             "result": {
                 "tools": [
                     {"name": "status"},
-                    {"name": "github.create_issue"},
-                    {"name": "github.push_file"},
-                    {"name": "github.create_branch"},
-                    {"name": "github.create_pr"},
+                    {"name": "github_create_issue"},
+                    {"name": "github_push_file"},
+                    {"name": "github_create_branch"},
+                    {"name": "github_create_pr"},
                 ]
             }
         }
