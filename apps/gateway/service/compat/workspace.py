@@ -481,7 +481,7 @@ async def fe_share_get(sid: str):
 
 
 # ---- browser automation ----
-DEFAULT_BROWSER_SERVICE_URL = "https://supremeai-browser-live.onrender.com"
+DEFAULT_BROWSER_SERVICE_URL = ""
 _BROWSER_OWNER_HEADER = "X-SupremeAI-Browser-Owner"
 _BROWSER_PROOF_HEADER = "X-SupremeAI-Browser-Owner-Proof"
 _BROWSER_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
@@ -542,7 +542,7 @@ async def _proxy_browser_automation(path: str, request: Request, method: str = "
         raise HTTPException(status_code=502, detail="Browser service unreachable.") from exc
 
 
-@router.get("/api/browser/automation/sessions")
+@router.get("/api/browser/automation/sessions", include_in_schema=False)
 async def fe_browser_sessions(request: Request):
     return await _proxy_browser_automation("/api/browser/automation/sessions", request, method="GET")
 
@@ -552,7 +552,7 @@ async def fe_browser_session(request: Request):
     return await _proxy_browser_automation("/api/browser/automation/sessions", request, method="POST")
 
 
-@router.delete("/api/browser/automation/sessions/{session_id}")
+@router.delete("/api/browser/automation/sessions/{session_id}", include_in_schema=False)
 async def fe_browser_close_session(session_id: str, request: Request):
     if not _BROWSER_ID_RE.fullmatch(session_id):
         raise HTTPException(status_code=400, detail="Invalid browser session id.")

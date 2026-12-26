@@ -101,11 +101,12 @@ async def _launch_browser() -> tuple[Any, Any]:
 
 
 async def _safe_url(raw: str) -> str:
+    import importlib
     try:
-        from security import safe_url
+        mod = importlib.import_module("apps.browser.security")
     except ImportError:
-        from browser.security import safe_url  # type: ignore[no-redef]
-    return await safe_url(raw)
+        mod = importlib.import_module("security")
+    return await mod.safe_url(raw)
 
 
 @dataclass

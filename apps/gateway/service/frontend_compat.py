@@ -339,13 +339,8 @@ from .compat.workspace import (  # noqa: F401 — facade re-export
     fe_webhooks_list,
 )
 
-# বাংলা মন্তব্য: speech রুটগুলো #1919 থেকেই \`frontend_compat_speech\`-এ;
-# ওই মডিউল সরাসরি import করে route object-ই transplant করা হয় (একই ক্রম),
-# আর #2074-এর চুক্তি মেনে নামগুলো ফ্যাসাডেও re-export করা থাকে।
-from .frontend_compat_speech import (  # noqa: F401 — facade re-export
-    fe_transcribe,
-    fe_tts_edge,
-)
+# বাংলা মন্তব্য: speech রুটগুলো #1919 থেকেই `frontend_compat_speech`-এ (re-export + transplant)।
+from .frontend_compat_speech import fe_transcribe, fe_tts_edge  # noqa: F401 — facade re-export
 
 # বাংলা মন্তব্য: route object-গুলো **মূল ক্রমেই** এখানে transplant হয় —
 # include_router() (fastapi ≥0.141) lazy marker যোগ করে, তাই ordered

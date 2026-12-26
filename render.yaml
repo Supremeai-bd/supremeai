@@ -74,7 +74,7 @@ services:
       - key: CORE_API_URL
         sync: false
       - key: BROWSER_SERVICE_URL
-        value: https://supremeai-browser-live.onrender.com
+        sync: false
       - key: STEALTH_WEBHOOK_SECRET
         sync: false
       # Redis connection string (redis:// or rediss://, NOT the Upstash REST URL):
