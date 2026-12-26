@@ -30,7 +30,7 @@ def _ini_markers(path: Path) -> set[str]:
 
 
 def _core_markers() -> set[str]:
-    data = tomllib.loads((ROOT / "core" / "pyproject.toml").read_text(encoding="utf-8"))
+    data = tomllib.loads((ROOT / "apps" / "core" / "pyproject.toml").read_text(encoding="utf-8"))
     return _names(data["tool"]["pytest"]["ini_options"]["markers"])
 
 
@@ -49,8 +49,8 @@ def test_root_config_is_superset_of_core_markers():
 def test_each_suite_markers_registered_in_its_own_config():
     configs = {
         "tests": _ini_markers(ROOT / "pytest.ini"),
-        "core/tests": _core_markers(),
-        "gateway/tests": _ini_markers(ROOT / "gateway" / "pytest.ini"),
+        "apps/core/tests": _core_markers(),
+        "apps/gateway/tests": _ini_markers(ROOT / "apps" / "gateway" / "pytest.ini"),
     }
     gaps = {suite: sorted(_used(suite) - registered) for suite, registered in configs.items()}
     assert not any(gaps.values()), f"unregistered markers per suite: {gaps}"
