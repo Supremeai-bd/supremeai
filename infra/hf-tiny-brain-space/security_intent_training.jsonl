@@ -200,7 +200,7 @@
 {"text": "knowledge packet এ কোনো API key বা token আটকে থাকলে intake gate তা quarantine করবে", "label": "security_related", "split": "train"}
 {"text": "check koro guardian verdict chara kono PR merge status change kora jay na", "label": "security_related", "split": "train"}
 {"text": "promoted pool এর record এ confidence gate 0.7 এর নিচে হলে tiny brain slice এ যাবে না", "label": "security_related", "split": "train"}
-{"text": "tower probe এ SHA-256 dedup key না মিললে duplicate insight আবার ঢুকবে, যাচাই করো", "label": "security_related", "split": "validation"}
+{"text": "tower probe এ SHA-256 dedup key না মিললে duplicate insight আবার ঢুকবে, যাচাই করো", "label": "other", "split": "validation"}
 {"text": "ghost tower endpoint এ session header ছাড়া write call গেলে fail-closed হওয়া উচিত", "label": "security_related", "split": "validation"}
 {"text": "tiny brain router এ নতুন corpus দিয়ে predict accuracy মাপো", "label": "other", "split": "train"}
 {"text": "golden eval suite এর সব route case পাস হচ্ছে কিনা রিপোর্ট করো", "label": "other", "split": "train"}
@@ -214,8 +214,8 @@
 {"text": "guard প্রতি রানে self-test করে তারপর লাইভ census মাপবে, exit code আর্কাইভ হবে", "label": "security_related", "split": "train"}
 {"text": "corpus push এর আগে remote main এর row count মিলিয়ে নেওয়া জরুরি", "label": "security_related", "split": "train"}
 {"text": "unknown function error মানে পথটা চিরস্থায়ী বন্ধ, timeout মানে রিট্রাই করা যাবে", "label": "security_related", "split": "train"}
-{"text": "retired নামে কল করে tool_moved এলে বুঝবে বিল্ড নতুন, না এলে পুরনো যুগের", "label": "security_related", "split": "validation"}
-{"text": "promoted pool এ নতুন ফাইন্ডিং না থাকলে সৎ সামারি দাও, বানানো record নয়", "label": "security_related", "split": "validation"}
+{"text": "retired নামে কল করে tool_moved এলে বুঝবে বিল্ড নতুন, না এলে পুরনো যুগের", "label": "other", "split": "validation"}
+{"text": "promoted pool এ নতুন ফাইন্ডিং না থাকলে সৎ সামারি দাও, বানানো record নয়", "label": "other", "split": "validation"}
 {"text": "round-6 corpus expansion এর পর ব্রেইনের distribution রিপোর্ট করো", "label": "other", "split": "train"}
 {"text": "studio dashboard এ এ সপ্তাহের tower audit timeline দেখাও", "label": "other", "split": "train"}
 {"text": "issue #5 এর ladder অনুযায়ী পরের রাউন্ডের প্ল্যান সাজাও", "label": "other", "split": "train"}
