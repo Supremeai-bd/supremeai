@@ -223,3 +223,38 @@ def test_ci_section_guides_the_admin_and_annotations_stay_untrusted():
     assert "**CI পরামর্শ:** budget ঠিক আছে" in body
     ok = {"state": "passed", "failed_jobs": [], "annotations": []}
     assert "✅ পাস — admin approval" in review.render(None, review.combine(None, {}, [], set(), ok), {}, meta, "", "f", ok)
+
+
+def test_mirror_pr_detection():
+    assert review.is_mirror_pr({"title": "chore(mirror): sync from public [skip-mirror-sync]",
+                                "head": {"ref": "mirror/public-to-private"}})
+    assert review.is_mirror_pr({"title": "sync", "head": {"ref": "mirror/public-to-private"}})
+    assert review.is_mirror_pr({"title": "Chore(Mirror): sync", "head": {"ref": "feature/x"}})
+    assert not review.is_mirror_pr({"title": "fix(chat): y", "head": {"ref": "feature/x"}})
+
+
+def test_provider_prompt_caps_groq_and_preserves_tail_schema():
+    prompt = "HEAD-INSTRUCTIONS " + "d" * 100000 + "TAIL-JSON-SCHEMA"
+    out = review.provider_prompt(prompt, {"name": "groq"}, POL)
+    assert len(out) <= 24000 and out.startswith("HEAD-INSTRUCTIONS") and out.endswith("TAIL-JSON-SCHEMA")
+    assert "[prompt truncated for provider budget]" in out
+    assert review.provider_prompt("short", {"name": "groq"}, POL) == "short"
+    assert len(review.provider_prompt(prompt, {"name": "gemini"}, POL)) == 64000
+
+
+def test_mirror_pr_skips_llm_but_posts_deterministic_comment(monkeypatch, capsys, tmp_path):
+    meta = {"title": "chore(mirror): sync from public [skip-mirror-sync]", "body": "",
+            "user": {"login": "github-actions[bot]"},
+            "head": {"ref": "mirror/public-to-private", "sha": "abc123"},
+            "changed_files": 1, "additions": 3, "deletions": 1, "labels": []}
+    files = _files(("modified", "x.py", "s1"))
+    monkeypatch.setattr(review, "fetch_pr", lambda repo, pr: (meta, files))
+    monkeypatch.setattr(review.verifier, "get_diff_text",
+                        lambda names, pr_number=None: "diff --git a/x.py b/x.py\n+x=1\n")
+    monkeypatch.setattr(review, "ask_llm",
+                        lambda *a, **k: (_ for _ in ()).throw(AssertionError("LLM called for mirror PR")))
+    monkeypatch.delenv("CI_RUN_ID", raising=False)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    assert review.review_pr("o/r", 2834, True, POL, tmp_path) == "dry-run"
+    out = capsys.readouterr().out
+    assert "mirror PR" in out and "LLM review পাওয়া যায়নি" in out
