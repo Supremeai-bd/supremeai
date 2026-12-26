@@ -159,3 +159,22 @@ def test_temperature_softens_confidence():
     warm = brain.predict_nb(hot, {"test_ratio": 0.0})
     assert warm["confidence"] < cold["confidence"]
     assert warm["recommendation"] == cold["recommendation"] == "MERGE"
+
+
+def test_teacher_model_breakdown_and_margin_threshold():
+    import math
+    model = {"version": "nb-test", "features": ["test_ratio"], "temperature": 1.0,
+             "margin_threshold": 0.4, "classes": ["CHANGES", "MERGE"],
+             "params": {"MERGE": {"log_prior": math.log(0.5), "mean": [0.0], "var": [0.5]},
+                        "CHANGES": {"log_prior": math.log(0.5), "mean": [1.0], "var": [0.5]}}}
+    # মাঝামাঝি মান → margin < 0.4 → abstain + uncertain tier
+    mid = brain.predict_nb(model, {"test_ratio": 0.45})
+    assert mid["abstain"] is True and mid["tier"] == "uncertain"
+    rows = [
+        {"label": "MERGE", "model": "gemini-flash", "features": {"test_ratio": 0.0}},
+        {"label": "REVIEW", "model": "cohere-r", "features": {"test_ratio": 0.0}},
+    ]
+    metrics = trainer.evaluate(model, rows)
+    assert metrics["by_teacher_model"]["gemini-flash"]["agreement"] == 1.0
+    assert metrics["by_teacher_model"]["cohere-r"]["agreement"] == 0.0
+    assert metrics["by_teacher_model"]["cohere-r"]["labels"] == {"REVIEW": 1}
