@@ -34,6 +34,20 @@ ALLOW_INPROCESS_CODEGEN_ENV = "SUPREMEAI_ALLOW_INPROCESS_CODEGEN"
 # e.g. config.py: ("true", "1", "yes")). Compared lowercase via .lower().
 _TRUTHY_VALUES = frozenset({"1", "true", "yes"})
 
+# Production hard-deny (#1178 finding 7): mirrors core/config.py convention
+# (is_bypass_allowed) — ENV=production|prod ignores the escape hatch outright,
+# even if an operator sets it. Checked at call time from the same ENV var the
+# settings singleton uses (validation_alias="ENV").
+_PRODUCTION_ENV_VALUES = frozenset({"production", "prod"})
+
+
+def _is_production_env() -> bool:
+    return os.getenv("ENV", "").strip().lower() in _PRODUCTION_ENV_VALUES
+
+
+def _escape_hatch_truthy() -> bool:
+    return os.getenv(ALLOW_INPROCESS_CODEGEN_ENV, "").strip().lower() in _TRUTHY_VALUES
+
 _boot_warning_emitted = False
 
 
@@ -44,11 +58,22 @@ def inprocess_codegen_enabled() -> bool:
     toggle it without process reloads. Anything other than an explicit truthy
     value keeps the gate closed (fail-closed default).
     """
-    return os.getenv(ALLOW_INPROCESS_CODEGEN_ENV, "").strip().lower() in _TRUTHY_VALUES
+    # বাংলা (#1178 finding 7): production hard-deny — hatch truthy হলেও বন্ধ।
+    if _is_production_env():
+        return False
+    return _escape_hatch_truthy()
 
 
 def denied_reason(context: str) -> str:
     """Structured denial message used by gated call sites (#704)."""
+    if _is_production_env():
+        return (
+            "In-process LLM codegen execution is disabled by security policy "
+            f"(issue #704, gate: {context}). Production hard-deny (#1178 finding 7): "
+            f"the {ALLOW_INPROCESS_CODEGEN_ENV} escape hatch is ignored while "
+            "ENV=production; restricted builtins are not a sandbox — model-generated "
+            "code must run in an isolated runner."
+        )
     return (
         "In-process LLM codegen execution is disabled by security policy "
         f"(issue #704, gate: {context}). Restricted builtins are not a sandbox; "
@@ -58,15 +83,31 @@ def denied_reason(context: str) -> str:
 
 
 def warn_inprocess_codegen_boot(context: str) -> None:
-    """Emit the loud one-time boot warning when the escape hatch is enabled."""
+    """Emit the loud one-time boot warning when the escape hatch is enabled.
+
+    Self-checking (#1178 finding 7): callers may invoke unconditionally at
+    startup; in production a truthy hatch logs an error (hard-deny ignored
+    it) instead of the enabled warning.
+    """
     global _boot_warning_emitted
     if _boot_warning_emitted:
         return
     _boot_warning_emitted = True
-    logger.warning(
-        "🚨 [codegen-gate] IN-PROCESS LLM CODEGEN EXECUTION IS ENABLED "
-        f"({ALLOW_INPROCESS_CODEGEN_ENV} is set truthy; gate: {context}). "
-        "Model-generated Python will run inside the API process — restricted "
-        "builtins are NOT a security boundary. This mode is for local "
-        "development only; production/staging must keep the gate off."
-    )
+    if _is_production_env():
+        if _escape_hatch_truthy():
+            logger.error(
+                "🚨 [codegen-gate] %s IS SET BUT IGNORED — PRODUCTION HARD-DENY "
+                "(#1178 finding 7; gate: %s). In-process LLM codegen stays disabled "
+                "while ENV=production; remove the variable from the deployment config.",
+                ALLOW_INPROCESS_CODEGEN_ENV,
+                context,
+            )
+        return
+    if _escape_hatch_truthy():
+        logger.warning(
+            "🚨 [codegen-gate] IN-PROCESS LLM CODEGEN EXECUTION IS ENABLED "
+            f"({ALLOW_INPROCESS_CODEGEN_ENV} is set truthy; gate: {context}). "
+            "Model-generated Python will run inside the API process — restricted "
+            "builtins are NOT a security boundary. This mode is for local "
+            "development only; production/staging must keep the gate off."
+        )
