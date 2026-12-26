@@ -297,7 +297,8 @@ export const env = {
     get apiToken(): string | undefined { return process.env.CLOUDFLARE_API_TOKEN; },
     get accountId(): string | undefined { return process.env.CLOUDFLARE_ACCOUNT_ID; },
     get zoneId(): string | undefined { return process.env.CLOUDFLARE_ZONE_ID; },
-    get workerUrl(): string | undefined { return process.env.CLOUDFLARE_WORKER_URL || process.env.SUPREMEAI_CF_WORKER_URL || "https://supremeai.live/cf-health"; },
+    // বাংলা মন্তব্য (audit F3): supremeai.live DNS-dead (NXDOMAIN); লাইভ Pages origin ডিফল্ট করা হলো।
+    get workerUrl(): string | undefined { return process.env.CLOUDFLARE_WORKER_URL || process.env.SUPREMEAI_CF_WORKER_URL || "https://supremeai-studio.pages.dev/api/health"; },
     secondary: {
       get accountId(): string | undefined { return process.env.CLOUDFLARE_SECONDARY_ACCOUNT_ID; },
       get workerUrl(): string | undefined { return process.env.CLOUDFLARE_SECONDARY_WORKER_URL; },
