@@ -269,7 +269,7 @@ def test_native_runtime_exception_is_backed_by_blueprint():
 
     root = planner.REGISTRY.parents[1]
     blueprint = yaml.safe_load((root / "render.yaml").read_text())
-    native = next(s for s in blueprint["services"] if s["name"] == "supremeai-mcp-tower-live")
+    native = next(s for s in blueprint["services"] if s["name"] == "supremeai-mcp-blue")
     spec = planner.render_services()["mcp"]
     assert spec["runtime"] == native["env"] == "node"
     assert spec["root_dir"] == native["rootDir"]
