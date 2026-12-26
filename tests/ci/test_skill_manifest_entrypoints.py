@@ -29,9 +29,9 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-MANIFESTS = ROOT / "core" / "skills" / "manifests"
+MANIFESTS = ROOT / "apps" / "core" / "skills" / "manifests"
 DYNAMIC_SKILLS = ROOT / "skills" / "dynamic"
-CORE_SKILLS = ROOT / "core" / "skills"
+CORE_SKILLS = ROOT / "apps" / "core" / "skills"
 
 # বাংলা: যেসব মডিউল নাম আউটবাউন্ড HTTP রিকোয়েস্ট করতে পারে।
 _HTTP_CLIENTS = frozenset({"httpx", "requests", "aiohttp", "urllib", "urllib3", "pycurl"})
@@ -61,8 +61,8 @@ def _module_file_candidates(module: str) -> list[Path]:
     return [
         ROOT / f"{rel}.py",
         ROOT / rel / "__init__.py",
-        ROOT / "core" / f"{rel}.py",
-        ROOT / "core" / rel / "__init__.py",
+        ROOT / "apps" / "core" / f"{rel}.py",
+        ROOT / "apps" / "core" / rel / "__init__.py",
     ]
 
 
