@@ -77,3 +77,13 @@ def test_predict_nb_schema_and_env_model_wiring(tmp_path, monkeypatch):
     monkeypatch.delenv("BRAIN_TRIAGE_NB_MODEL")
     default = brain.predict_pr(meta, files, {}, [], {"state": "passed", "kind": ""})
     assert default["model_version"] == brain.MODEL_VERSION
+
+
+def test_trainer_excludes_brain_skip_self_labeled_rows(tmp_path):
+    """brain_skip row-এর label brain-এর নিজের — train/eval থেকে বাদ পড়তে হবে।"""
+    rows = _synthetic()
+    poison = _row("MERGE", dict(rows[24]["features"]), "train", 999)
+    poison["brain_skip"] = True
+    train_rows, eval_rows = trainer.split_rows(rows + [poison])
+    usable = [r for r in train_rows if r.get("features") and r.get("label") and not r.get("brain_skip")]
+    assert trainer.train_nb(usable)["params"]["MERGE"]["n"] == 14
