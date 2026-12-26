@@ -56,8 +56,8 @@ def _derive_plan_steps(goal: str) -> list[str]:
             steps = list((plan.get("strategy") or {}).get("steps") or [])
             if steps:
                 return steps[:8]
-    except Exception:  # noqa: BLE001 - fail-open fallback on minimal CI runners
-        pass
+    except Exception as exc:  # noqa: BLE001 - fail-open fallback on minimal CI runners
+        print(f"::warning::brain router load skipped ({type(exc).__name__})", file=sys.stderr)
     return ["use_reasoning"]
 
 _SAFE_PATH_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./-")
