@@ -33,9 +33,9 @@ import pytest
 from class_rename_support import ROOT, classes_in, modules_declaring
 
 RENAMED = {
-    "gateway/service/free_route_policy.py": "RouteApprovalEvidence",
-    "core/tools/discovery_fabric/supremeai_discovery/trust_engine.py": "TrustEvidence",
-    "core/tools/solution_synthesizer/tools/solution_synthesizer.py": "PatchEvidence",
+    "apps/gateway/service/free_route_policy.py": "RouteApprovalEvidence",
+    "apps/core/tools/discovery_fabric/supremeai_discovery/trust_engine.py": "TrustEvidence",
+    "apps/core/tools/solution_synthesizer/tools/solution_synthesizer.py": "PatchEvidence",
 }
 
 
@@ -66,9 +66,9 @@ def test_the_two_solution_synthesizer_files_are_unrelated_despite_the_shared_fil
     before this rename (#1102). The first imports TrustEvidence from its own
     sibling trust_engine.py; the second declares its own unrelated
     PatchEvidence. This pins that they stay independent."""
-    discovery_src = (ROOT / "core/tools/discovery_fabric/supremeai_discovery/solution_synthesizer.py").read_text(encoding="utf-8")
+    discovery_src = (ROOT / "apps/core/tools/discovery_fabric/supremeai_discovery/solution_synthesizer.py").read_text(encoding="utf-8")
     assert "from .trust_engine import TrustEvidence" in discovery_src
 
-    tool_src = (ROOT / "core/tools/solution_synthesizer/tools/solution_synthesizer.py").read_text(encoding="utf-8")
+    tool_src = (ROOT / "apps/core/tools/solution_synthesizer/tools/solution_synthesizer.py").read_text(encoding="utf-8")
     assert "class PatchEvidence" in tool_src
     assert "trust_engine" not in tool_src, "these two files becoming coupled would be a new finding, not expected here"
