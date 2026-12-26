@@ -118,3 +118,40 @@ def test_vectorize_log_transforms_skewed_counts():
     vec = brain.vectorize({"churn": 100, "test_ratio": 0.5, "ci_state": "passed"},
                           ["churn", "test_ratio", "ci_state_ord"])
     assert vec[0] == math.log1p(100) and vec[1] == 0.5 and vec[2] == 1.0
+
+
+def test_author_prior_and_temperature_in_artifact():
+    """Author-only separable data: stats থেকে alice→MERGE, bob→CHANGES হয়;
+    temperature calibration artifact-এ থাকে এবং predict schema অপরিবর্তিত।"""
+    base = {"n_files": 2, "additions": 40, "deletions": 5, "churn": 45, "test_ratio": 0.5,
+            "admin_path_count": 0, "secret_hits": 0, "title_len": 31, "ci_state": "passed",
+            "ci_kind": "", "workflow_touch": False, "docs_only": False,
+            "secret_test_only": False, "revert_signal": False, "author_bot": False,
+            "frac_src": 0.5, "frac_ops_ci": 0.0, "frac_docs": 0.0}
+    rows = []
+    for i in range(12):
+        rows.append(_row("MERGE", {**base, "author": "alice"}, "train", i))
+    for i in range(12, 24):
+        rows.append(_row("CHANGES", {**base, "author": "bob"}, "train", i))
+    model = trainer.train_nb(rows)
+    assert model["author_stats"]["alice"] > model["author_stats"]["bob"]
+    assert model["temperature"] in trainer.TEMPERATURE_GRID
+    p_alice = brain.predict_nb(model, {**base, "author": "alice"})
+    p_bob = brain.predict_nb(model, {**base, "author": "bob"})
+    assert p_alice["recommendation"] == "MERGE" and p_bob["recommendation"] == "CHANGES"
+    assert p_alice["model_version"] == "brain-pr-triage-nb-v1"
+
+
+def test_temperature_softens_confidence():
+    import copy
+    import math
+    model = {"version": "nb-test", "features": ["test_ratio"], "temperature": 1.0,
+             "classes": ["CHANGES", "MERGE"],
+             "params": {"MERGE": {"log_prior": math.log(0.5), "mean": [0.0], "var": [0.25]},
+                        "CHANGES": {"log_prior": math.log(0.5), "mean": [1.0], "var": [0.25]}}}
+    hot = copy.deepcopy(model)
+    hot["temperature"] = 4.0
+    cold = brain.predict_nb(model, {"test_ratio": 0.0})
+    warm = brain.predict_nb(hot, {"test_ratio": 0.0})
+    assert warm["confidence"] < cold["confidence"]
+    assert warm["recommendation"] == cold["recommendation"] == "MERGE"
