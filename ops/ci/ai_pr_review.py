@@ -36,6 +36,7 @@ else:
     from ops.ci import _repo_bootstrap  # noqa: F401
 from ops.ci import ai_review_panel as panel  # noqa: E402
 from ops.ci import ai_semantic_pr_verifier as verifier  # noqa: E402
+from ops.ci import capture_impact_failure as failure_loop  # noqa: E402
 from ops.ci import pr_impact_context as impact_ctx  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -502,6 +503,8 @@ def review_pr(repo: str, pr: int, dry_run: bool, pol: dict, cwd: Path) -> str:
         print(f"title: {titled(str(meta.get('title') or ''), final, review)}")
         return "dry-run"
     outcome = upsert_comment(repo, pr, body, mine)
+    # বাংলা: closed-loop learning — CI fail বা missing sibling থাকলে failure trace + Qdrant-এ লগ (fail-open)।
+    failure_loop.capture_from_review(pr, files, ci, impact_ctx.build_impact(files), head_sha)
     if pol.get("title_confidence", True):
         update_title(repo, pr, meta, final, review)  # বাংলা: কমেন্টের পরে — title ব্যর্থ হলেও review থাকে
     return outcome
