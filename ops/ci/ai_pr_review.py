@@ -260,16 +260,38 @@ def build_prompt(meta: dict, files: list[dict], diff: str, signals: dict, pol: d
     )
 
 
+def panel_diag(report: dict[str, Any]) -> str:
+    """বাংলা: panel-এর ব্যর্থতার নিরাপদ সারাংশ (শুধু provider নাম + status গণনা) — comment ও log-এর জন্য।"""
+    if not report:
+        return ""
+    bits = []
+    if report.get("failures"):
+        bits.append("failures: " + ", ".join(f"{label} x{count}"
+                                             for label, count in sorted(report["failures"].items())))
+    if report.get("dead_keys"):
+        bits.append("dead keys: " + ", ".join(report["dead_keys"]))
+    if report.get("skipped_dead"):
+        bits.append(f"dead-key skips: {report['skipped_dead']}")
+    summary = f"{report.get('verdicts', 0)} verdict(s) from {report.get('attempts', 0)} call(s)"
+    return summary + ("; " + "; ".join(bits) if bits else "")
+
+
 def ask_llm(prompt: str, pol: dict,
             providers: list[dict[str, str]] | None = None,
-            call: Callable[[dict[str, str], str], str | None] = verifier.call_llm_provider,
-            seed: int = 0) -> tuple[dict | None, str]:
+            call: Callable[[dict[str, str], str], Any] | None = None,
+            seed: int = 0) -> tuple[dict | None, str, str]:
     # বাংলা: আলাদা vendor-এর panel (ai_review_panel.py); pool = সব provider + aggregator-এর ফ্রি model, vendor
     # round-robin, শুরু PR নম্বরে ঘোরে (llm_vendor_pool.py) — শুধু gemini-নির্ভরতা নয়।
+    # Default call = tagged (status সহ) যাতে panel মৃত key চিনে budget বাঁচায় (#2835)।
     pool = vendor_pool.expand(verifier._get_api_providers()) if providers is None else providers
-    votes = panel.ask_panel(prompt, pol, vendor_pool.diversify(pool, seed), verifier._excluded_models(), call,
-                            verifier.parse_llm_verdict, vendor_pool.vendor_of)
-    return panel.aggregate(votes), ", ".join(model for _, model in votes)
+    real_call = call if call is not None else verifier.call_llm_provider_tagged
+    report: dict[str, Any] = {}
+    votes = panel.ask_panel(prompt, pol, vendor_pool.diversify(pool, seed), verifier._excluded_models(), real_call,
+                            verifier.parse_llm_verdict, vendor_pool.vendor_of, report=report)
+    diag = panel_diag(report)
+    if diag:
+        print(f"AI PR Review panel: {diag}")
+    return panel.aggregate(votes), ", ".join(model for _, model in votes), diag
 
 
 def sanitize(value: Any, limit: int = 400) -> str:
@@ -279,7 +301,7 @@ def sanitize(value: Any, limit: int = 400) -> str:
 
 
 def combine(review: dict | None, signals: dict, secret_hits: list[str], files: set[str],
-            ci: dict | None = None) -> dict:
+            ci: dict | None = None, llm_diag: str = "") -> dict:
     # secret_hits: secret pattern পাওয়া ফাইলের path-তালিকা
     """LLM-রায় + deterministic override (শুধু কঠোরতর দিকে)।"""
     rec = str((review or {}).get("recommendation", "REVIEW")).upper()
@@ -300,7 +322,10 @@ def combine(review: dict | None, signals: dict, secret_hits: list[str], files: s
     rec = max(rec, floor, key=STRICTNESS.get)
     reasons += score_reasons
     if review is None:
-        reasons.append("LLM review পাওয়া যায়নি — শুধু deterministic সংকেত")
+        reason = "LLM review পাওয়া যায়নি — শুধু deterministic সংকেত"
+        if llm_diag:
+            reason += f" (panel: {llm_diag})"
+        reasons.append(reason)
     risks = [r for r in (review or {}).get("risks") or []
              if isinstance(r, dict) and str(r.get("file") or "") in files][:5]
     return {"recommendation": rec, "overrides": reasons, "risks": risks}
@@ -444,8 +469,12 @@ def review_pr(repo: str, pr: int, dry_run: bool, pol: dict, cwd: Path) -> str:
     secret_hits = secret_files(diff)
     # বাংলা: PR-এর নিজের diff একই (শুধু main merge বা CI ফল বদল) → আগের রায়, LLM call নয়; CI অংশ নতুন করে।
     reused = stored_review(mine, diff_fp, ci)
-    review, model = reused or ask_llm(build_prompt(meta, files, diff, signals, pol, ci), pol, seed=pr)
-    final = combine(review, signals, secret_hits, set(names), ci)
+    if reused:
+        review, model = reused
+        llm_diag = ""
+    else:
+        review, model, llm_diag = ask_llm(build_prompt(meta, files, diff, signals, pol, ci), pol, seed=pr)
+    final = combine(review, signals, secret_hits, set(names), ci, llm_diag=llm_diag)
     # বাংলা (owner, ১২-১১): উপকার সীমার নিচে → hold:needs-fix + ai:low-value (CI-ব্যর্থতার মতো; ai_value_hold.py)
     prior = value_hold.read_data(str(mine[-1].get("body") or "")) if mine else None
     held = {str(lbl.get("name")) for lbl in meta.get("labels") or [] if isinstance(lbl, dict)}

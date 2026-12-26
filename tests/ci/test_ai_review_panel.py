@@ -34,7 +34,7 @@ def test_a_clear_first_verdict_costs_one_call():
     calls = []
     pool = [{"name": "g", "model": m} for m in ("a", "b", "c")]
     call = _caller({"a": ("MERGE", 88, 5), "b": ("MERGE", 90, 0), "c": ("MERGE", 70, 0)}, calls)
-    out, model = review.ask_llm("p", POL, providers=pool, call=call)
+    out, model, _diag = review.ask_llm("p", POL, providers=pool, call=call)
     assert calls == ["a"] and model == "g/a" and out["value"] == 88 and out["security_risk"] == 5
 
 
@@ -44,7 +44,7 @@ def test_doubt_escalates_to_distinct_models_within_size_and_budget():
     pool = [{"name": "g", "model": m} for m in ("a", "a", "b", "c", "d")]
     call = _caller({"a": ("MERGE", 88, 55), "b": ("MERGE", 80, 10), "c": ("REVIEW", 60, 20), "d": ("CLOSE", 0, 0)},
                    calls)
-    _, model = review.ask_llm("p", POL, providers=pool, call=call)
+    _, model, _diag = review.ask_llm("p", POL, providers=pool, call=call)
     assert calls == ["a", "b", "c"] and model == "g/a, g/b, g/c"
     calls.clear()
     votes = panel.ask_panel("p", dict(POL, max_llm_attempts=2), pool, set(), call, review.verifier.parse_llm_verdict)
@@ -130,3 +130,48 @@ def test_policy_and_merge_subject_strip_the_tag():
     assert review.load_policy()["panel_size"] == 3 and review.load_policy()["panel_escalate"] is True
     # Bangla (queue retired): the unified ai-pr-review job retired with the PR lane;
     # the subject-tag shell lives on inside ops/ci/ai_pr_review.py (own unit tests).
+
+
+def test_dead_aggregator_key_does_not_burn_attempt_budget():
+    """বাংলা (#2835/#2836/#2837-এ আসল ঘটনা): এক মৃত OpenRouter key (401) বিভিন্ন
+    vendor-এর model হয়ে ৫/৮ attempt পুড়িয়ে দিচ্ছিল। এখন প্রথম 401-এই
+    (provider,key) dead — বাকি entry গুলো budget না গুনেই skip।"""
+    calls = []
+
+    def call(provider, _prompt):
+        calls.append(provider["model"])
+        if provider["name"] == "openrouter":
+            return None, "http_401"
+        return json.dumps({"recommendation": "MERGE", "value": 90, "security_risk": 5})
+
+    pool = [{"name": "openrouter", "key": "DEAD", "model": m} for m in ("or-m1", "or-m2", "or-m3")]
+    pool.append({"name": "groq", "key": "OK", "model": "groq-m"})
+    report: dict = {}
+    votes = panel.ask_panel("p", dict(POL, max_llm_attempts=2), pool, set(), call,
+                            review.verifier.parse_llm_verdict, report=report)
+    assert [m for _v, m in votes] == ["groq/groq-m"]
+    assert calls == ["or-m1", "groq-m"]  # or-m2/or-m3 dead-key skip — budget-এ গণা হয়নি
+    assert report["attempts"] == 2 and report["skipped_dead"] == 2
+    assert report["failures"] == {"openrouter http_401": 1} and report["dead_keys"] == ["openrouter key"]
+
+
+def test_repeated_timeouts_mark_key_dead_and_diag_reaches_comment_reason():
+    """বাংলা: kilo/cohere-এর মতো ৩০সে timeout পরপর এলে একই key-এ দ্বিতীয়বারের পর
+    আর চেষ্টা নয়; আর diagnostics comment-এর override কারণে যায় — শুধু CI log-এ নয়।"""
+    calls = []
+
+    def call(provider, _prompt):
+        calls.append(provider["model"])
+        if provider["name"] == "kilo":
+            return None, "timeout"
+        return json.dumps({"recommendation": "REVIEW", "value": 60, "security_risk": 10,
+                           "summary_bn": "দেখুন", "risks": []})
+
+    pool = [{"name": "kilo", "key": "SLOW", "model": m} for m in ("k-m1", "k-m2", "k-m3")]
+    pool.append({"name": "groq", "key": "OK", "model": "groq-m"})
+    out, model, diag = review.ask_llm("p", POL, providers=pool, call=call)
+    assert out is not None and model == "groq/groq-m"
+    assert calls.count("k-m1") == 1 and calls.count("k-m2") == 1 and "k-m3" not in calls
+    assert "kilo timeout x2" in diag and "dead keys: kilo key" in diag
+    final = review.combine(None, {}, [], set(), llm_diag=diag)
+    assert any("dead keys: kilo key" in reason for reason in final["overrides"])
