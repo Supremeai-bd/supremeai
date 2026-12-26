@@ -197,7 +197,7 @@ class ToolForgeService:
             signal.setitimer(signal.ITIMER_REAL, timeout_seconds)
 
         try:
-            exec(tool.compiled_code, sandbox_globals, sandbox_locals)
+            exec(tool.compiled_code, sandbox_globals, sandbox_locals)  # nosemgrep: semgrep.supremeai-no-raw-eval -- gated by require_in_process_codegen_allowed + AST-vetted
 
             # Defense-in-depth (#1589): reject dunder-level globals injected by
             # the executed code itself (sandbox-escape staging attempts).

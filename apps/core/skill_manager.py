@@ -169,7 +169,7 @@ class SkillManager:
                     "__builtins__": _SAFE_SKILL_BUILTINS,
                     "BaseSkill": BaseSkill,
                 }
-                exec(code_content, exec_globals, local_env)  # noqa: S102 -- AST-vetted, locked-down namespace above
+                exec(code_content, exec_globals, local_env)  # noqa: S102 # nosemgrep: semgrep.supremeai-no-raw-eval -- gated by require_in_process_codegen_allowed + AST-vetted
 
                 for item in local_env.values():
                     if isinstance(item, type) and issubclass(item, BaseSkill) and item != BaseSkill:
