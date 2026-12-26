@@ -68,7 +68,7 @@ def train_nb(rows: list[dict[str, Any]], version: str = "brain-pr-triage-nb-v1")
 
 
 def evaluate(model: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any]:
-    agree = close_total = close_hit = secret_total = secret_hit = abstain = 0
+    agree = close_total = close_hit = leak_total = leak_hit = abstain = 0
     for r in rows:
         feats = r.get("features") or {}
         pred = brain.predict_nb(model, feats)
@@ -79,9 +79,9 @@ def evaluate(model: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any
             if pred["recommendation"] in ("CHANGES", "CLOSE"):
                 close_hit += 1
         if int(feats.get("secret_hits") or 0) > 0:
-            secret_total += 1
+            leak_total += 1
             if pred["recommendation"] in ("CHANGES", "CLOSE"):
-                secret_hit += 1
+                leak_hit += 1
         if pred["abstain"]:
             abstain += 1
     n = max(1, len(rows))
@@ -90,8 +90,8 @@ def evaluate(model: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any
         "agreement": round(agree / n, 4),
         "close_recall": round(close_hit / close_total, 4) if close_total else None,
         "close_total": close_total,
-        "secret_recall": round(secret_hit / secret_total, 4) if secret_total else None,
-        "secret_total": secret_total,
+        "secret_recall": round(leak_hit / leak_total, 4) if leak_total else None,
+        "secret_total": leak_total,
         "abstain_rate": round(abstain / n, 4),
     }
 
