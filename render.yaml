@@ -32,6 +32,12 @@ services:
         sync: false
       - key: STEALTH_WEBHOOK_SECRET
         sync: false
+      - key: SUPREMEAI_MASTER_KEY
+        sync: false
+      - key: API_KEY_SIGNING_SECRET
+        sync: false
+      - key: BROWSER_LIVE_ALLOWED_ORIGINS
+        value: https://supremeai-studio.pages.dev
       # Required by the core runtime if this service owns Redis-backed paths.
       # Provision the value through the approved secret manager; never commit
       # the secret value to this file.
@@ -67,6 +73,10 @@ services:
         sync: false
       - key: CORE_API_URL
         sync: false
+      - key: BROWSER_SERVICE_URL
+        sync: false
+      - key: STEALTH_WEBHOOK_SECRET
+        sync: false
       # Redis connection string (redis:// or rediss://, NOT the Upstash REST URL):
       # the gateway rate limiter and admin-JWT revocation check use redis-py.
       # In production/staging admin JWT verification fails closed without it.
@@ -96,6 +106,12 @@ services:
         sync: false
       - key: STEALTH_WEBHOOK_SECRET
         sync: false
+      - key: SUPREMEAI_MASTER_KEY
+        sync: false
+      - key: API_KEY_SIGNING_SECRET
+        sync: false
+      - key: BROWSER_LIVE_ALLOWED_ORIGINS
+        value: https://supremeai-studio.pages.dev
       - key: CREDENTIAL_MASTER_KEY
         sync: false
 
