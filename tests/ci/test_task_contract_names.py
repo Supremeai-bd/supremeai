@@ -30,9 +30,9 @@ import pytest
 from class_rename_support import ROOT, classes_in, modules_declaring
 
 RENAMED = {
-    "core/task_contract.py": "OrchestrationTaskContract",
+    "apps/core/task_contract.py": "OrchestrationTaskContract",
     "core/worker_service.py": "WorkerBoundaryContract",
-    "core/external_agents/contracts/task_contract.py": "ExternalAgentWorkOrder",
+    "apps/core/external_agents/contracts/task_contract.py": "ExternalAgentWorkOrder",
 }
 
 # Keeps the name on purpose — see the module docstring.
@@ -84,8 +84,8 @@ def test_external_agent_providers_use_the_renamed_work_order():
     declaration. (The gateway/agents/external_agents copies were deleted as
     dead duplicates of core/external_agents.)"""
     checks = {
-        "core/external_agents/control/state_manager.py": "ExternalAgentWorkOrder",
-        "core/external_agents/control/job_api.py": "ExternalAgentWorkOrder",
+        "apps/core/external_agents/control/state_manager.py": "ExternalAgentWorkOrder",
+        "apps/core/external_agents/control/job_api.py": "ExternalAgentWorkOrder",
     }
     for rel, name in checks.items():
         src = (ROOT / rel).read_text(encoding="utf-8")
@@ -97,5 +97,5 @@ def test_external_agent_providers_use_the_renamed_work_order():
 def test_registry_py_keeps_its_unrelated_import_from_the_same_module():
     """core/external_agents/providers/registry.py imports AgentProvider from
     this module, not TaskContract — it must be untouched by this rename."""
-    src = (ROOT / "core/external_agents/providers/registry.py").read_text(encoding="utf-8")
+    src = (ROOT / "apps/core/external_agents/providers/registry.py").read_text(encoding="utf-8")
     assert "from external_agents.contracts.task_contract import AgentProvider" in src
