@@ -116,12 +116,16 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     rows = load_rows(args.dataset)
     train_rows, eval_rows = split_rows(rows)
-    usable = [r for r in train_rows if r.get("features") and r.get("label")]
+    # বাংলা: brain_skip row-এর label brain-এর নিজের prediction — teacher নয়,
+    # প্রশিক্ষণ/eval দুটো থেকেই বাদ (self-labeling poisoning রোধ)।
+    usable = [r for r in train_rows if r.get("features") and r.get("label") and not r.get("brain_skip")]
+    skipped_self_labeled = sum(1 for r in rows if r.get("brain_skip"))
     if len(usable) < 10:
         raise SystemExit(f"trainable rows too few: {len(usable)} (need >=10 with features+label)")
     model = train_nb(usable)
-    metrics = evaluate(model, [r for r in eval_rows if r.get("features")])
-    report = {"train_rows": len(usable), "metrics": metrics, **gate_report(metrics)}
+    metrics = evaluate(model, [r for r in eval_rows if r.get("features") and not r.get("brain_skip")])
+    report = {"train_rows": len(usable), "brain_skip_rows_excluded": skipped_self_labeled,
+              "metrics": metrics, **gate_report(metrics)}
     with open(args.model_out, "w", encoding="utf-8") as fh:
         json.dump(model, fh, ensure_ascii=False, indent=1)
     with open(args.report_out, "w", encoding="utf-8") as fh:

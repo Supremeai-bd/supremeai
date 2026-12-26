@@ -798,6 +798,9 @@ ai_pr_review_policy:
   # বাংলা (2026-12-26): Tiny Brain triage shadow (P0) — prediction শুধু log/comment-এ,
   # verdict/gate বদলায় না; kill switch env BRAIN_PR_TRIAGE=off।
   brain_triage_shadow: true
+  # বাংলা (P3): gated flip default OFF — env BRAIN_TRIAGE_PANEL_SKIP=1 ছাড়া অকার্যকর;
+  # shadow agreement ≥85% প্রমাণিত হওয়ার আগে true করা যাবে না।
+  brain_panel_skip: false
 
 # Code budget policy (#2034, P4) — new_code_budget_guard.py + trusted landing decision একই SSOT পড়ে।
 # বাংলা: main-এর শেষ ৩০০ merged commit-এর মাপ (2026-12): নতুন ফাইল p95 — source 401L, ci 330L, test 294L
