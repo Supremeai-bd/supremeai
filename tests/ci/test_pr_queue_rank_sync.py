@@ -408,8 +408,8 @@ def test_ci_failed_rank1_does_not_block_healthy_rank2_and_flight_deck_reports_ov
     live = {"supremeai": {1209, 1216}, "supremeai-public": set()}
     m = _mock_cli(monkeypatch, entries, live, "--check-pr", "1216", "--no-labels")
     meta = {
-        ("supremeai", 1209): ({"core/security/input_sanitizer.py"}, "MERGEABLE", True),
-        ("supremeai", 1216): ({"core/security/input_sanitizer.py"}, "MERGEABLE", False),
+        ("supremeai", 1209): ({"apps/core/security/input_sanitizer.py"}, "MERGEABLE", True),
+        ("supremeai", 1216): ({"apps/core/security/input_sanitizer.py"}, "MERGEABLE", False),
     }
     monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: meta[(repo, pr)])
     monkeypatch.setattr(m, "_stale_base_only", lambda repo, pr: False)  # আসল ব্যর্থতা (stale base নয়)
@@ -420,8 +420,8 @@ def test_ci_failed_rank1_does_not_block_healthy_rank2_and_flight_deck_reports_ov
     assert m.main() == 0
     assert capsys.readouterr().out == "supremeai#1216\n"
 
-    deck = m.build_flight_deck(entries, {"core/security/input_sanitizer.py"})
-    assert deck[0]["ci_failed"] is True and deck[0]["overlapping_files"] == ["core/security/input_sanitizer.py"]
+    deck = m.build_flight_deck(entries, {"apps/core/security/input_sanitizer.py"})
+    assert deck[0]["ci_failed"] is True and deck[0]["overlapping_files"] == ["apps/core/security/input_sanitizer.py"]
     assert deck[1]["ci_failed"] is False
 
 
@@ -576,7 +576,7 @@ def test_drain_follower_prs_skips_rank1_protected_and_merges_clean_verified_foll
     meta = {
         ("supremeai", 1209): ({"x.py"}, "CONFLICTING", False),
         ("supremeai", 1220): ({".github/workflows/unified-pipeline.yml"}, "MERGEABLE", False),
-        ("supremeai", 1223): ({"core/services/scraper/web_scraper.py"}, "MERGEABLE", False),
+        ("supremeai", 1223): ({"apps/core/services/scraper/web_scraper.py"}, "MERGEABLE", False),
         ("supremeai", 1225): ({"ops/agents/task_contract_schema.py"}, "MERGEABLE", False),
     }
     monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: meta[(repo, pr)])
@@ -594,7 +594,7 @@ def test_drain_follower_prs_skips_rank1_protected_and_merges_clean_verified_foll
             "isDraft": False,
             "mergeable": "MERGEABLE",
             "mergeStateStatus": "CLEAN",
-            "files": [{"path": "core/services/scraper/web_scraper.py"}],
+            "files": [{"path": "apps/core/services/scraper/web_scraper.py"}],
             "statusCheckRollup": [{"name": "PR Verification", "status": "COMPLETED", "conclusion": "SUCCESS"}],
         },
         "1225": {

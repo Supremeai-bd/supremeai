@@ -50,7 +50,7 @@ def test_root_config_declares_a_timeout():
 
 def test_timeout_plugin_is_declared_in_every_manifest():
     """প্লাগইন lock-এ না থাকলে প্রোডাকশন ইমেজে সেটিং নিষ্ক্রিয় — এটাই আসল ফাঁদ ছিল।"""
-    for rel in ("core/requirements.txt", "core/requirements.lock"):
+    for rel in ("apps/core/requirements.txt", "apps/core/requirements.lock"):
         text = (ROOT / rel).read_text(encoding="utf-8")
         assert re.search(r"^pytest-timeout", text, re.MULTILINE), f"{rel}-এ pytest-timeout ঘোষিত নয়"
 

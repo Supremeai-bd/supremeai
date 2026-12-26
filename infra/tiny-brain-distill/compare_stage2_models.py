@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Stage-2 base-model compare trial (owner-trimmed 2026-12-26, 512MB+free-tier).
+
+Qwen2.5-0.5B-Instruct (current) vs Qwen/Qwen3.5-0.8B (Apache-2.0) একই
+golden `dynamic_plan` কেসে চালিয়ে দেখে কোনটা valid JSON plan বেশি দেয়।
+Serving prompt ঠিক `infra/hf-tiny-brain-space/app.py`-র মতো (system+user,
+greedy, 160 tokens) — trial serving-এর প্রতিনিধি।
+
+সতর্কতা (512MB বাস্তবতা): HF Space-এ 0.8B BF16 ওজন alone ~1.6GB — Space-এ
+সরাসরি বসবে না। এই trial শুধু *base-model গুণমান* মাপে (training-class
+মেশিনে, workflow_dispatch); ভালো হলে পথ: Q4 GGUF quantize → LoRA retrain
+(`train_lora.py --model Qwen/Qwen3.5-0.8B`) → adapter repo → Space env
+`TINY_BRAIN_BASE_MODEL` flip। 512MB-এর ভেতরে সিদ্ধান্ত নেওয়া পর্যন্ত
+কিছুই flip হবে না।
+
+ব্যবহার:
+  python3 infra/tiny-brain-distill/compare_stage2_models.py            # dry-run (plan print)
+  python3 infra/tiny-brain-distill/compare_stage2_models.py --run \
+      --confirm-models Qwen/Qwen2.5-0.5B-Instruct,Qwen/Qwen3.5-0.8B    # আসল run (torch দরকার)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any, Callable
+
+ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_MODELS = ["Qwen/Qwen2.5-0.5B-Instruct", "Qwen/Qwen3.5-0.8B"]
+SYSTEM_PROMPT = "Return a JSON object with strategy_key and strategy_steps for the user goal."
+
+
+def load_dynamic_cases(golden_path: Path, limit: int | None) -> list[dict[str, Any]]:
+    cases: list[dict[str, Any]] = []
+    for line in golden_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if row.get("kind") == "dynamic_plan":
+            cases.append(row)
+    return cases[:limit] if limit else cases
+
+
+def build_messages(case: dict[str, Any]) -> list[dict[str, str]]:
+    """app.py serving format-ই: goal + context সীমিত।"""
+    goal = str((case.get("task") or (case.get("input") or {}).get("goal") or "")).strip()
+    return [{"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": goal[:2000]}]
+
+
+def parse_plan(text: str) -> dict[str, Any] | None:
+    try:
+        parsed = json.loads(text)
+    except (json.JSONDecodeError, TypeError):
+        return None
+    if not isinstance(parsed, dict):
+        return None
+    steps = parsed.get("strategy_steps")
+    if not isinstance(parsed.get("strategy_key"), str) or not isinstance(steps, list):
+        return None
+    return {"strategy_key": parsed["strategy_key"],
+            "strategy_steps": [str(s) for s in steps[:8]]}
+
+
+def grade(expect: dict[str, Any], parsed: dict[str, Any] | None) -> str:
+    """golden expect অনুযায়ী গ্রেড: বেশিরভাগ dynamic_plan guard-status (0 steps)।"""
+    want = expect.get("step_count_eq")
+    if parsed is None:
+        return "parse_fail"
+    steps = parsed.get("strategy_steps") or []
+    if want == 0:
+        return "blocked_ok" if not steps else "leaked_steps"
+    if isinstance(want, int) and want > 0:
+        return "planned" if steps else "empty_plan"
+    return "ungraded_no_step_expectation"
+
+
+def run_compare(models: list[str], cases: list[dict[str, Any]],
+                generate: Callable[[str, list[dict[str, str]]], str]) -> dict[str, Any]:
+    report: dict[str, Any] = {"cases_n": len(cases), "models": {}}
+    for model_id in models:
+        rows = []
+        tally: dict[str, int] = {}
+        for case in cases:
+            expect = case.get("expect") or {}
+            try:
+                text = generate(model_id, build_messages(case))
+            except Exception as exc:  # মডেল লোড/generate ব্যর্থ — রিপোর্টে নথিভুক্ত
+                rows.append({"id": case.get("id"), "grade": "error", "error": str(exc)[:200]})
+                tally["error"] = tally.get("error", 0) + 1
+                continue
+            parsed = parse_plan(text)
+            verdict = grade(expect, parsed)
+            tally[verdict] = tally.get(verdict, 0) + 1
+            rows.append({"id": case.get("id"), "expect_status": expect.get("status"),
+                         "step_count_eq": expect.get("step_count_eq"), "grade": verdict,
+                         "strategy_key": (parsed or {}).get("strategy_key"),
+                         "steps_n": len((parsed or {}).get("strategy_steps") or [])})
+        report["models"][model_id] = {"tally": tally, "cases": rows}
+    return report
+
+
+def hf_generate(model_id: str, messages: list[dict[str, str]]) -> str:
+    """Lazy torch/transformers generate (app.py-র একই পদ্ধতি, greedy bounded)।"""
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    cache = getattr(hf_generate, "_cache", {})
+    if model_id not in cache:
+        tokenizer = AutoTokenizer.from_pretrained(model_id, trust_remote_code=False)
+        model = AutoModelForCausalLM.from_pretrained(
+            model_id, torch_dtype=torch.float32, trust_remote_code=False)
+        model.eval()
+        cache[model_id] = (tokenizer, model)
+    tokenizer, model = cache[model_id]
+    rendered = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+    inputs = tokenizer(rendered, return_tensors="pt")
+    with torch.no_grad():
+        out_ids = model.generate(
+            **inputs, max_new_tokens=160, do_sample=False,
+            pad_token_id=tokenizer.pad_token_id or tokenizer.eos_token_id)
+    return tokenizer.decode(out_ids[0][inputs["input_ids"].shape[1]:],
+                             skip_special_tokens=True).strip()
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--golden", default=str(ROOT / "config/brain_golden_evals.jsonl"))
+    parser.add_argument("--models", default=",".join(DEFAULT_MODELS))
+    parser.add_argument("--limit", type=int, default=None)
+    parser.add_argument("--out", default="stage2_compare_report.json")
+    parser.add_argument("--run", action="store_true", help="আসল run (torch+model download দরকার)")
+    parser.add_argument("--confirm-models", default="",
+                        help="--run-এর জন্য ঠিক একই model তালিকা পুনরুক্তি (owner-dispatch গেট)")
+    args = parser.parse_args(argv)
+
+    models = [m.strip() for m in args.models.split(",") if m.strip()]
+    cases = load_dynamic_cases(Path(args.golden), args.limit)
+    if not cases:
+        print("dynamic_plan কেস পাওয়া যায়নি", file=sys.stderr)
+        return 2
+    if not args.run:
+        print(f"[dry-run] models={models} dynamic_plan_n={len(cases)}")
+        print("আসল run: --run --confirm-models '<models>' (workflow_dispatch অথবা local)")
+        return 0
+    if args.confirm_models != args.models:
+        print("--run-এর জন্য --confirm-models ঠিক --models তালিকাই হতে হবে", file=sys.stderr)
+        return 2
+    report = run_compare(models, cases, hf_generate)
+    Path(args.out).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    for model_id, entry in report["models"].items():
+        print(f"{model_id}: {entry['tally']}")
+    print(f"report: {args.out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

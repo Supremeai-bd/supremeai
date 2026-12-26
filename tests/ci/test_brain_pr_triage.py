@@ -109,3 +109,25 @@ def test_extract_features_file_mix_and_author():
     assert feats["frac_src"] == round(1 / 3, 3)
     assert feats["frac_ops_ci"] == round(1 / 3, 3)
     assert feats["frac_docs"] == round(1 / 3, 3)
+
+
+def test_tokenize_english_and_bangla():
+    assert brain.tokenize("Fix quota banner!") == ["fix", "quota", "banner"]
+    assert brain.tokenize("বাংলা শিরোনাম ঠিক করো") == ["বাংলা", "শিরোনাম", "ঠিক", "করো"]
+    toks = brain.text_tokens("fix quota", ["src/quota_banner.ts", "ops/ci/x.py"])
+    assert "quota" in toks and "banner" in toks and "src" in toks
+
+
+def test_predict_nb_hybrid_text_steers_posterior():
+    model = {"version": "nb-test", "features": ["test_ratio"], "temperature": 1.0,
+             "classes": ["CHANGES", "MERGE"],
+             "params": {"MERGE": {"log_prior": -0.69, "mean": [0.5], "var": [0.25]},
+                        "CHANGES": {"log_prior": -0.69, "mean": [0.5], "var": [0.25]}},
+             "text_nb": {"alpha": 1.0, "classes": ["CHANGES", "MERGE"], "totals": [5, 5],
+                         "vocab": {"quota": [0, 5], "revert": [5, 0], "banner": [0, 3]}}}
+    base = {"test_ratio": 0.5}
+    assert brain.predict_nb(model, {**base, "title": "fix quota banner", "paths": []})["recommendation"] == "MERGE"
+    assert brain.predict_nb(model, {**base, "title": "revert quota change", "paths": []})["recommendation"] == "CHANGES"
+    # text ছাড়া structured tie → দুটোতেই একই ফল (text model থাকলেও ক্ষতি নেই)
+    plain = brain.predict_nb(model, base)
+    assert plain["model_version"] == "nb-test" and "recommendation" in plain

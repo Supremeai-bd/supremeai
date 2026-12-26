@@ -21,6 +21,13 @@
 #             release · db · codemod · knowledge · ops · security
 
 tools:
+  - path: infra/tiny-brain-distill/compare_stage2_models.py
+    category: ops
+    purpose: Stage-2 base-model compare trial — Qwen2.5-0.5B vs Qwen3.5-0.8B on golden dynamic_plan cases (no deploy; 512MB decision evidence).
+    when: Evaluating whether the 0.8B base justifies a Q4-GGUF + LoRA retrain path.
+    command: python infra/tiny-brain-distill/compare_stage2_models.py --help
+    requires: Python; --run-এর জন্য torch+transformers এবং HF model download
+    help_safe: true
   - path: ops/ci/mcp_tower_live_conformance.py
     category: audit
     purpose: Live MCP Tower (/mcp/zai-1) stale-deploy & canonical GitHub write-tool conformance probe.

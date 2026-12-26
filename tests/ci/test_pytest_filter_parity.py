@@ -35,8 +35,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ROOT_INI = ROOT / "pytest.ini"
-CORE_TOML = ROOT / "core" / "pyproject.toml"
-GATEWAY_INI = ROOT / "gateway" / "pytest.ini"
+CORE_TOML = ROOT / "apps" / "core" / "pyproject.toml"
+GATEWAY_INI = ROOT / "apps" / "gateway" / "pytest.ini"
 
 #: `action:message:category:module:lineno` — action ছাড়া বাকিটা পাইপ-সীমাংক।
 _FILTER = re.compile(r"^(?P<action>[a-zA-Z]+)(?::(?P<message>[^:]*))?(?::(?P<category>[^:]*))?")
@@ -77,7 +77,7 @@ def test_error_is_on_everywhere():
     """`error` ছাড়া filterwarnings-শৃঙ্খলা অর্থহীন — নিজের deprecation লুকাবে।"""
     for name, filters in {
         "pytest.ini": _root_filters(),
-        "core/pyproject.toml": _core_filters(),
+        "apps/core/pyproject.toml": _core_filters(),
     }.items():
         assert filters, f"{name}: filterwarnings নেই"
         assert filters[0] == "error", f"{name}: প্রথম filter 'error' নয়"
@@ -107,8 +107,8 @@ def test_every_filter_entry_is_well_formed():
     """pytest খারাপ filter **নীরবে** উপেক্ষা করে — তাই আকার আগেই যাচাই করি।"""
     for name, filters in {
         "pytest.ini": _root_filters(),
-        "core/pyproject.toml": _core_filters(),
-        "gateway/pytest.ini": _gateway_filters(),
+        "apps/core/pyproject.toml": _core_filters(),
+        "apps/gateway/pytest.ini": _gateway_filters(),
     }.items():
         for entry in filters:
             match = _FILTER.match(entry)

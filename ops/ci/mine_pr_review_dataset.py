@@ -166,6 +166,11 @@ def enrich_features(repo: str, pr_number: int, row: dict[str, Any], token: str,
     """
     meta = get_json(f"https://api.github.com/repos/{repo}/pulls/{pr_number}", token)
     files = get_json(f"https://api.github.com/repos/{repo}/pulls/{pr_number}/files?per_page=100", token)
+    title = str((meta or {}).get("title") or "")
+    paths = [str(f.get("filename") or "") for f in (files or [])][:100]
+    if row.get("features"):
+        # বাংলা (P0+ payload): live features সংরক্ষণ, শুধু title/paths যোগ (Stage-1 text NB-এর জন্য)।
+        return {**row, "title": title, "paths": paths, "enriched": True}
     try:
         diff_text = get_text(f"https://api.github.com/repos/{repo}/pulls/{pr_number}", token)
     except Exception:
@@ -173,7 +178,7 @@ def enrich_features(repo: str, pr_number: int, row: dict[str, Any], token: str,
     leak_paths = scan_diff_leaks(diff_text)
     ci = {"state": row.get("ci") or "unknown", "kind": ""}
     feats = brain_triage.extract_features(meta or {}, files or [], {}, leak_paths, ci)
-    return {**row, "features": feats, "enriched": True}
+    return {**row, "features": feats, "title": title, "paths": paths, "enriched": True}
 
 
 def fetch_rows(repo: str, token: str, max_prs: int = 300,
@@ -200,10 +205,10 @@ def fetch_rows(repo: str, token: str, max_prs: int = 300,
                                            payload, outcome_of(pr))
                     if row:
                         pr_rows.append(row)
-            # বাংলা: features-বিহীন row থাকলে প্রতি PR-এ একবার meta+files fetch
-            if pr_rows and any(not r.get("features") for r in pr_rows):
+            # বাংলা: features বা title-বিহীন row থাকলে প্রতি PR-এ একবার meta+files fetch
+            if pr_rows and any(not r.get("features") or not r.get("title") for r in pr_rows):
                 try:
-                    enriched = [r if r.get("features") else
+                    enriched = [r if r.get("features") and r.get("title") else
                                 enrich_features(repo, int(pr["number"]), r, token, get_json, get_text)
                                 for r in pr_rows]
                 except Exception:

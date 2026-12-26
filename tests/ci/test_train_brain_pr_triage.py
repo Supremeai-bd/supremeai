@@ -215,3 +215,24 @@ def test_evaluate_excludes_synthetic_and_reports_outcome():
     m2 = trainer.evaluate(model, with_outcome)
     assert m2["outcome_n"] == len(eval_rows)
     assert 0.0 <= m2["outcome_agreement"] <= 1.0
+
+
+def test_train_nb_attaches_text_model_when_titles_present():
+    rows = []
+    for i in range(12):
+        rows.append({**_row("MERGE", {"test_ratio": 0.5, "ci_state": "passed"}, "train", i),
+                     "title": "fix quota banner honesty", "paths": ["src/quota.ts"]})
+    for i in range(12, 24):
+        rows.append({**_row("CHANGES", {"test_ratio": 0.5, "ci_state": "passed"}, "train", i),
+                     "title": "revert breaking quota change", "paths": ["ops/ci/guard.py"]})
+    model = trainer.train_nb(rows)
+    assert model.get("text_nb") and "quota" in model["text_nb"]["vocab"]
+    feats = {"test_ratio": 0.5, "ci_state": "passed"}
+    assert brain.predict_nb(model, {**feats, "title": "fix quota banner",
+                                    "paths": ["src/quota.ts"]})["recommendation"] == "MERGE"
+    assert brain.predict_nb(model, {**feats, "title": "revert breaking thing",
+                                    "paths": ["ops/ci/guard.py"]})["recommendation"] == "CHANGES"
+    # title ছাড়া পুরনো rows-এ text model তৈরি হয় না (backward compat)
+    plain = trainer.train_nb([_row("MERGE", {"test_ratio": 0.5}, "train", 1),
+                              _row("CHANGES", {"test_ratio": 0.6}, "train", 2)] * 6)
+    assert "text_nb" not in plain
