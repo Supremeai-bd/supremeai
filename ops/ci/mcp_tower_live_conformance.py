@@ -179,8 +179,68 @@ def _session_id(headers: dict[str, str]) -> str:
     return headers.get("Mcp-Session-Id") or headers.get("mcp-session-id") or ""
 
 
+_MAX_TOOL_PAGES = 50  # বাংলা: pagination loop-এর নিরাপত্তা সীমা — সীমা ছাড়ালে ব্যর্থ, অনুমান নয়।
+
+
+def extract_next_cursor(payload: str | bytes) -> Any:
+    """tools/list রেসপন্সের ``result.nextCursor`` (পরের পাতা), সার্ভার যে ধরনে দেয় সেভাবেই।
+
+    লাইভ Tower ``200`` (সংখ্যা) পাঠায়; cursor অপরিবর্তিত ফেরত দিতে হয়, নইলে পরের পাতা মেলে না।
+
+    বাংলা (#2694 তদন্ত): Tower tools/list পাতায় ভাগ করে (page size 200)। প্রথম পাতা
+    পড়ে থেমে গেলে canonical write টুল পরের পাতায় থাকলেও "বাসি বিল্ড" ভুল রায় আসে।
+    """
+    if isinstance(payload, bytes):
+        payload = payload.decode("utf-8", errors="replace")
+    text = payload.strip()
+    candidates = [text] if text.startswith("{") else [
+        line[5:].strip() for line in text.splitlines() if line.startswith("data:")
+    ]
+    for candidate in candidates:
+        try:
+            obj = json.loads(candidate)
+        except json.JSONDecodeError:
+            continue
+        result = obj.get("result") if isinstance(obj, dict) else None
+        if isinstance(result, dict) and isinstance(result.get("tools"), list):
+            cursor = result.get("nextCursor")
+            return None if cursor in (None, "") else cursor
+    return None
+
+
+def _collect_tool_names(base_url: str, session: str | None) -> tuple[int, list[str]]:
+    """সব পাতার tools/list জোড়া দিয়ে নাম সংগ্রহ; (exit_code, names)।
+
+    ব্যর্থ = 2: HTTP/পার্স ব্যর্থতা, একই cursor পুনরাবৃত্তি, বা পাতা-সীমা ছাড়ানো।
+    """
+    names: list[str] = []
+    seen_cursors: set[str] = set()
+    cursor: Any = None
+    for page in range(_MAX_TOOL_PAGES):
+        params: dict[str, Any] = {"cursor": cursor} if cursor is not None else {}
+        status, _, body = _post_json(
+            base_url,
+            {"jsonrpc": "2.0", "id": 2 + page, "method": "tools/list", "params": params},
+            session,
+        )
+        if status != 200:
+            return 2, []
+        try:
+            names.extend(extract_tool_names(body))
+            cursor = extract_next_cursor(body)
+        except ValueError:
+            return 2, []
+        if cursor is None:
+            return 0, names
+        key = json.dumps(cursor, sort_keys=True)
+        if key in seen_cursors:
+            return 2, []
+        seen_cursors.add(key)
+    return 2, []
+
+
 def probe_live(base_url: str) -> tuple[int, list[str]]:
-    """লাইভ handshake → initialized → tools/list; (exit_code, tool_names)।"""
+    """লাইভ handshake → initialized → সব পাতার tools/list; (exit_code, tool_names)।"""
     init_payload = {
         "jsonrpc": "2.0",
         "id": 1,
@@ -191,21 +251,13 @@ def probe_live(base_url: str) -> tuple[int, list[str]]:
             "clientInfo": {"name": "ops-ci-tower-conformance", "version": "1.0"},
         },
     }
-    status, headers, body = _post_json(base_url, init_payload, None)
+    status, headers, _body = _post_json(base_url, init_payload, None)
     if status != 200:
         return 2, []
     session = _session_id(headers)
     if session:
         _post_json(base_url, {"jsonrpc": "2.0", "method": "notifications/initialized"}, session)
-    status, _, body = _post_json(
-        base_url, {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}, session
-    )
-    if status != 200:
-        return 2, []
-    try:
-        return 0, extract_tool_names(body)
-    except ValueError:
-        return 2, []
+    return _collect_tool_names(base_url, session)
 
 
 def self_test() -> int:
