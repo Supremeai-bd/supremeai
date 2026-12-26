@@ -291,27 +291,15 @@ async def _execute_chat_completion(
                     body.get("messages", []), _seam('fetch_web_context'), _seam('fetch_url_context')
                 )
 
+            raw_si = body.get("semantic_intent")
             body["messages"] = await asyncio.to_thread(
                 _seam('compile_chat_context'),
-                messages=body.get("messages", []),
-                conversation_id=conv_id,
-                user_id=user_id,
+                messages=body.get("messages", []), conversation_id=conv_id, user_id=user_id,
                 language_pref=body.get("language_pref") or body.get("language") or "auto",
-                response_style=body.get("response_style", "balanced"),
-                persisted_message_id=persisted_message_id,
-                web_context=web_context,
-                url_context=url_context,
-                # সংযুক্ত ডকুমেন্ট: টেক্সট-ব্লক + সৎ ব্যর্থতা-নোটিশ — একই
-                # untrusted user-role block-ে (web/url-এর ট্রাস্ট বাউন্ডারি)।
+                response_style=body.get("response_style", "balanced"), persisted_message_id=persisted_message_id,
+                web_context=web_context, url_context=url_context,
                 doc_context=attachment_batch.doc_blocks + attachment_batch.notices,
-                # Semantic contract v2: optional analyzer hint forwarded to
-                # the Tiny Brain advisory planner (validated again Brain-side;
-                # absent = legacy_keyword default, chat behavior unchanged).
-                semantic_intent=(
-                    body.get("semantic_intent")
-                    if isinstance(body.get("semantic_intent"), dict)
-                    else None
-                ),
+                semantic_intent=raw_si if isinstance(raw_si, dict) else None,
                 brain_planner_mode=body.get("brain_planner_mode"),
             )
         except Exception as exc:
