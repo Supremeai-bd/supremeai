@@ -16,10 +16,7 @@ from sqlalchemy import JSON, DateTime, Integer, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-try:
-    from core.models.base import Base
-except ImportError:  # real repo-র bare-import dao (agent_session.py-তেও একই pattern)
-    from models.base import Base
+from core.models.base import Base
 
 
 class AgentSessionEvent(Base):
