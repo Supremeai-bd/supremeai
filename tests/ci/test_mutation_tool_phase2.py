@@ -167,7 +167,7 @@ def test_cli_bad_changed_since_ref_fails_closed():
             sys.executable,
             str(TOOL_PATH),
             "--target",
-            "core/health_check.py",
+            "apps/core/health_check.py",
             "--changed-since",
             "refs/does/not/exist",
             "--advisory",
