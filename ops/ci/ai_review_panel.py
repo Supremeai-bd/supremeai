@@ -59,7 +59,8 @@ def ask_panel(prompt: str, pol: dict, providers: list[Provider], excluded: set[s
     হলেও key এক। আগে এক মৃত key-ই ৫/৮ attempt budget পুড়িয়ে দিত (401×5) আর
     timeout-ও ৩০সে করে খেত। এখন: `call` tagged tuple `(text, status)` দিলে
     401/403 → ওই (provider,key) পুরো dead, 429 → ওই (key,model) dead,
-    timeout/unparseable ২ বার → dead। Dead entry skip budget-এ গণা হয় না।
+    timeout/unparseable ২ বার → dead, `suspended` (403 CONSUMER_SUSPENDED) →
+    পুরো provider lane বন্ধ। Dead entry skip budget-এ গণা হয় না।
     `report` dict দেওয়া হলে diagnostics তাতে ভরে (comment/log-এ দেখানোর জন্য)।
     """
     size = max(1, int(pol.get("panel_size", 3)))
@@ -72,6 +73,7 @@ def ask_panel(prompt: str, pol: dict, providers: list[Provider], excluded: set[s
     attempts = 0
     dead_keys: set[tuple[str, str]] = set()       # বাংলা: (provider, key) — 401/403 বা ২×timeout/parse-fail
     dead_models: set[tuple[str, str, str]] = set()  # বাংলা: (provider, key, model) — 429 বা keyless হলে auth-fail
+    dead_providers: set[str] = set()              # বাংলা: provider নাম — 403 CONSUMER_SUSPENDED হলে পুরো lane বন্ধ
     soft_fails: dict[tuple[str, str], int] = {}   # বাংলা: (provider,key) → timeout/unparseable সংখ্যা
     failures: dict[str, int] = {}                 # বাংলা: "openrouter http_401" → গণনা (log/comment diagnostics)
     skipped_dead = 0
@@ -92,7 +94,13 @@ def ask_panel(prompt: str, pol: dict, providers: list[Provider], excluded: set[s
         label = f"{prov.get('name') or '?'} {status}"
         failures[label] = failures.get(label, 0) + 1
         kid = _key_id(prov)
-        if status in ("http_401", "http_403"):
+        if status == "suspended":
+            # বাংলা: consumer/project suspended — একই provider-এর অন্য key-ও একই
+            # project/org-এর হতে পারে; এই run-এ lane বন্ধ (retry নয়, hit নয়)।
+            dead_providers.add(str(prov.get("name") or ""))
+            print(f"::error::LLM provider {prov.get('name')} consumer suspended "
+                  "(CONSUMER_SUSPENDED); lane disabled for this run.", file=sys.stderr)
+        elif status in ("http_401", "http_403"):
             _mark_dead(prov)
         elif status == "http_429":
             _mark_dead(prov, model_only=True)
@@ -107,9 +115,10 @@ def ask_panel(prompt: str, pol: dict, providers: list[Provider], excluded: set[s
             continue
         if attempts >= budget or len(votes) >= size or (escalate and len(votes) == 1 and clear(votes[0][0])):
             break
-        if _key_id(provider) in dead_keys or _model_id(provider) in dead_models:
+        if (str(provider.get("name") or "") in dead_providers
+                or _key_id(provider) in dead_keys or _model_id(provider) in dead_models):
             skipped_dead += 1
-            continue  # বাংলা: মৃত key/model — budget না পুড়িয়ে পরের জীবিতটায়
+            continue  # বাংলা: মৃত key/model/suspended lane — budget না পুড়িয়ে পরের জীবিতটায়
         who = vendor(provider)
         if who in voted or spent.get(who, 0) >= 2:
             rest = {vendor(p) for p in providers[index + 1:] if p.get("model") not in excluded}
@@ -140,6 +149,7 @@ def ask_panel(prompt: str, pol: dict, providers: list[Provider], excluded: set[s
             "skipped_dead": skipped_dead,
             "failures": dict(failures),
             "dead_keys": sorted(f"{name} key" for name, _ in dead_keys),
+            "suspended_providers": sorted(dead_providers),
         })
     return votes
 
