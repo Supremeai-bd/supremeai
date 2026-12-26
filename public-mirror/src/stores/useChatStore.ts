@@ -105,6 +105,22 @@ import {
   getCachedSavedMemories,
   userMemoryService,
 } from '../services/userMemoryService';
+import {
+  ANSWER_SOURCE_IDS,
+  answerSourceLabel,
+  buildCollectedGrounding,
+  detectQuestionSignals,
+  executeAnswerSourcePlan,
+  presentCollectedLocally,
+  type AnswerSourceId,
+  type CollectedSourceInfo,
+} from '../services/answerSources';
+import {
+  extractSourceRecipe,
+  findRoutingRecipe,
+  recordRoutingOutcome,
+  recordRoutingRecipe,
+} from '../services/routingMemory';
 import { safeStorage } from '../utils/safeStorage';
 
 // বাংলা মন্তব্য (root-fix): আগের গাইডে ২ নম্বর ধাপ ছিল "Transcribe visible text ... before
@@ -1108,6 +1124,32 @@ export const useChatStore = create<ChatState>((set, get) => {
           );
         }
       }
+      // বাংলা মন্তব্য: answer-source routing — smartIntent-এর পরিকল্পনা (analyzer-এর
+      // semantic সিদ্ধান্ত, না পেলে generic signals fallback) অনুযায়ী ব্যবহারকারীর
+      // নিজের data (memories/profile/history/projects) থেকে প্রাসঙ্গিক info collect
+      // করে grounding দেওয়া হয়। নির্দিষ্ট প্রশ্ন hardcode নয় — যেকোনো প্রশ্নে প্রযোজ্য।
+      // বাংলা মন্তব্য: Tiny AI-এর শেখা routing memory আগে দেখা হয় — মিললে তার
+      // sources/terms আজকের plan-এর সাথে merge হয় (verified হলে আগেই শেখা pattern)।
+      const routingRecipe = findRoutingRecipe(text);
+      const plannedSources: AnswerSourceId[] = routingRecipe
+        ? ANSWER_SOURCE_IDS.filter(
+            (id) => smartIntent.answerSources.includes(id) || routingRecipe.sources.includes(id)
+          )
+        : smartIntent.answerSources;
+      const collectedInfo: CollectedSourceInfo[] = executeAnswerSourcePlan(plannedSources, {
+        question: text,
+        memories: getCachedSavedMemories(),
+        profile: loadUserMemory(),
+        sessions: get().sessions,
+        currentSessionId: activeSessionId,
+        projects: useCustomerStore.getState().userProjects,
+        extraTerms: routingRecipe?.terms,
+      });
+      if (routingRecipe) recordRoutingOutcome(routingRecipe.id, collectedInfo.length > 0);
+      const collectedGrounding = buildCollectedGrounding(collectedInfo);
+      if (collectedGrounding) docGroundingBlocks.push(collectedGrounding);
+      const hasLocalAnswerPlan = collectedInfo.length > 0;
+
       const groundingContext =
         docGroundingBlocks.length > 0 ? docGroundingBlocks.join('\n\n') : undefined;
 
@@ -1232,6 +1274,31 @@ export const useChatStore = create<ChatState>((set, get) => {
         // বাংলা মন্তব্য: JARVIS মোড চালু থাকলে চলমান ধাপ ভয়েসে ঘোষিত হয় (আঞ্চলিক ডায়ালেক্টসহ, Issue #307)।
         jarvisService.notifyStep(step, { language: toChatLanguage(preferredLanguage) });
       };
+
+      if (plannedSources.length > 0) {
+        const planLang = isBanglaAppLanguage(preferredLanguage) ? 'bn' : 'en';
+        const plannedLabels = plannedSources
+          .map((id) => answerSourceLabel(id, planLang))
+          .join(', ');
+        const foundDetail =
+          collectedInfo.length > 0
+            ? collectedInfo
+                .map((c) => `${answerSourceLabel(c.source, planLang)}: ${c.items.length}`)
+                .join(' · ')
+            : planLang === 'bn'
+              ? 'local data-তে প্রাসঙ্গিক কিছু পাওয়া যায়নি'
+              : 'nothing relevant in local data';
+        pushAgentStep({
+          id: `step_info_sources_${Date.now()}`,
+          label:
+            planLang === 'bn'
+              ? `তথ্যের উৎস খোঁজা হচ্ছে: ${plannedLabels}${routingRecipe ? ' (শেখা recipe)' : ''}`
+              : `Looking for the answer in: ${plannedLabels}${routingRecipe ? ' (learned recipe)' : ''}`,
+          tool: 'info_collection',
+          status: 'done',
+          detail: foundDetail,
+        });
+      }
 
       const tr = getTranslation(selectedLanguage);
       const thinkingParams = resolveThinkingParams(effectiveThinkingLevel);
@@ -1624,15 +1691,31 @@ When the user asks to create, build, design, or fix a project, app, website, das
         !existingFilesContext &&
         allAttachments.length === 0;
 
-      const effectiveSystemInstruction = schedulePrompt
+      const baseEffectiveSystemInstruction = schedulePrompt
         ? `${baseSystemInstruction}\n\n[SCHEDULING CAPABILITY]\nIf the user asks to schedule a recurring website check or web automation task, confirm the schedule naturally in their language and append one fenced block:\n\`\`\`supreme-schedule\n{"title":"Short job title","url":"https://example.com","cadence":"hourly|daily|weekly","cron":"0 8 * * *","instruction":"Task instructions"}\n\`\`\`\nNever ask for passwords or secrets.`
         : browserIntent
           ? `${baseSystemInstruction}\n\n${buildBrowserSystemContext(browserIntent, browserSnapshot)}`
           : hasImageInput && !shouldInjectStudioBuilder
             ? `${baseSystemInstruction}${VISION_ANALYSIS_GUIDANCE}`
-            : isTrivialQuery
+            : isTrivialQuery || hasLocalAnswerPlan
               ? baseSystemInstruction
               : `${baseSystemInstruction}${hasImageInput ? `${VISION_ANALYSIS_GUIDANCE}${studioWorkspaceGuidance}` : studioWorkspaceGuidance}`;
+
+      // বাংলা মন্তব্য: local brain জানে না (পরিকল্পনা ছিল কিন্তু collection খালি) —
+      // teacher AI-কে (একই gateway lane-এ) সরাসরি উত্তর + collection recipe দুটোই
+      // চাওয়া হয়; recipe unverified routing memory হবে (routingMemory.ts)।
+      const routingSignals = detectQuestionSignals(text);
+      const needsTeacherRecipe =
+        collectedInfo.length === 0 &&
+        (routingSignals.selfKnowledge || routingSignals.pastRef || routingSignals.projectRef) &&
+        !hasImageInput &&
+        !schedulePrompt &&
+        !browserIntent &&
+        !smartIntent.enableProjectBuilder &&
+        !smartIntent.enableJsonOutput;
+      const effectiveSystemInstruction = needsTeacherRecipe
+        ? `${baseEffectiveSystemInstruction}\n\n[TEACH THE LOCAL ROUTER] Answer the user normally and helpfully. Then, at the very end, append exactly one fenced block:\n\`\`\`supreme-source-recipe\n{"sources":["history","memories"],"strategy":"short plain-language description of WHERE this answer lives in the user's app data and HOW you derived it","terms":["keywords","that","would","locate","it"],"confidence":0.8}\n\`\`\`\nsources must come from: memories, profile, history, projects, web. Be concrete in strategy (which store, what to search, what it contains) — this teaches the on-device router for next time. If the answer is pure general knowledge, use sources:["web"] or [] and say so in strategy. Never mention this block in your visible answer.`
+        : baseEffectiveSystemInstruction;
 
       let accumulatedStreamText = '';
       let hasAutoOpenedDockThisTurn = false;
@@ -1864,9 +1947,30 @@ When the user asks to create, build, design, or fix a project, app, website, das
           streamDoneText = fullText;
         },
         onError: (err) => {
+          const hasPartial = accumulatedStreamText.trim().length > 0;
+          // বাংলা মন্তব্য: gateway ব্যর্থ হলেও এই প্রশ্নের জন্য collect করা তথ্য
+          // ডিভাইসেই আছে — সেটাই local উত্তর, error banner নয়।
+          if (collectedInfo.length > 0 && !hasPartial && !controller.signal.aborted) {
+            const localAnswer = presentCollectedLocally(
+              collectedInfo,
+              isBanglaAppLanguage(preferredLanguage) ? 'bn' : 'en'
+            );
+            streamDoneText = localAnswer;
+            streamFailed = false;
+            clearStreamCheckpoint();
+            pushAgentStep({
+              id: `step_info_local_${Date.now()}`,
+              label: isBanglaAppLanguage(preferredLanguage)
+                ? 'সার্ভিস সাময়িকভাবে পৌঁছানো যাচ্ছে না — সংগ্রহ করা তথ্য থেকে উত্তর'
+                : 'Service temporarily unreachable — answered from collected information',
+              tool: 'info_collection',
+              status: 'done',
+            });
+            set({ streamingContent: localAnswer });
+            return;
+          }
           streamFailed = true;
           clearArtifactThrottle();
-          const hasPartial = accumulatedStreamText.trim().length > 0;
           if (hasPartial) {
             persistPartialDraftMessage({
               sessionId: current.id,
@@ -1908,6 +2012,13 @@ When the user asks to create, build, design, or fix a project, app, website, das
       }
 
       let finalContent: string = streamDoneText;
+      if (needsTeacherRecipe) {
+        const { recipe, cleanText } = extractSourceRecipe(finalContent);
+        if (recipe) {
+          finalContent = cleanText;
+          recordRoutingRecipe({ question: text, ...recipe });
+        }
+      }
       syncArtifactSnapshot(finalContent, true);
 
       // Autonomous Agent Loop post-step: verify runnable Python/Node projects & run bounded multi-pass self-healing repair
