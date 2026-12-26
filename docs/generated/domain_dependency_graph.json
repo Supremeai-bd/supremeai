@@ -112,7 +112,7 @@
     {
       "evidence": [
         {
-          "line": 32,
+          "line": 34,
           "path": "ops/ops/daily_key_verifier.py"
         }
       ],
@@ -222,7 +222,7 @@
     {
       "evidence": [
         {
-          "line": 454,
+          "line": 459,
           "path": "apps/core/services/brain/main.py"
         }
       ],
@@ -792,7 +792,7 @@
     {
       "evidence": [
         {
-          "line": 106,
+          "line": 108,
           "path": "apps/core/services/brain/main.py"
         }
       ],
@@ -842,7 +842,7 @@
     {
       "evidence": [
         {
-          "line": 137,
+          "line": 139,
           "path": "ops/ops/daily_key_verifier.py"
         }
       ],
@@ -3452,7 +3452,7 @@
     {
       "evidence": [
         {
-          "line": 89,
+          "line": 156,
           "path": "apps/browser/main.py"
         }
       ],
