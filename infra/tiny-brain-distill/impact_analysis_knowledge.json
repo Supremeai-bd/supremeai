@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "role": "tiny-brain-impact-analyst",
+  "trace_prefix": "impact:",
+  "strategy_key": "impact:analyst",
+  "verification_reference": "infra/tiny-brain-distill/tests/test_security_corpus.py::test_corpus_plans_match_route_planner",
+  "mission": "SupremeAI রিপোজিটরির deterministic blast-radius ও paired-artifact impact analysis জ্ঞান — কোন ফাইল বদলালে কোন Render সার্ভিস redeploy হয় (service_registry.yaml), কোন ফাইল supremeai-public-এ sync হয় (repo_sync_manifest.yml), কোন budgeted monolith-এ হাত পড়ে (line_budget_guard.py), এবং কোন paired artifact আপডেট না করলে CI fail-closed করে। প্রতিটি entry একটি বাস্তব test ফাইল দিয়ে anchored।",
+  "ladder_rules": "Issue #4: HOW over WHAT, deterministic SSOT config over guesswork, fail-closed verification honesty, no fabricated verification claims.",
+  "surfaces": [
+    {
+      "id": "service-registry-watch-paths",
+      "area": "service-blast-radius",
+      "knowledge": "config/service_registry.yaml-এর watch_paths বাদ exclude_paths ঠিক করে কোন PR মার্জ হলে কোন Render সার্ভিস (api_blue/api_green, worker_*, mcp_*, brain, browser) redeploy হবে; retired সার্ভিস বাদ পড়ে এবং শুধু test ফাইল বদলালে অযথা redeploy হয় না।",
+      "task": "একটি PR apps/gateway/main.py আর apps/gateway/tests/test_x.py বদলেছে — impact-analyst হিসেবে service_registry.yaml-এর watch_paths ও exclude_paths দেখে কোন কোন Render সার্ভিস redeploy হবে এবং কোন ফাইল exclude হবে তা কীভাবে নির্ণয় করবে, plan করো।",
+      "verify_ref": "tests/ci/test_pr_impact_context.py"
+    },
+    {
+      "id": "cross-repo-two-way-sync",
+      "area": "cross-repo-sync",
+      "knowledge": "ops/ci/repo_sync_manifest.yml-এ two_way (src, functions, packages, docs ইত্যাদি), unsynced (ops/ci, .patches) এবং public-mirror/ জোন আলাদা; two_way ফাইল বদলালে supremeai-public-এ auto-sync প্রভাব পড়ে, আর unsynced ফাইল twin guard দিয়ে পরিচালিত হয়।",
+      "task": "কোনো PR একই সাথে src/App.tsx, ops/ci/pr_impact_context.py এবং public-mirror/src/a.ts ছুঁয়েছে — impact-analyst হিসেবে repo_sync_manifest.yml অনুযায়ী কোনটা two_way sync, কোনটা unsynced এবং কোনটা mirror conflict ঝুঁকি তৈরি করবে, plan করো।",
+      "verify_ref": "tests/ci/test_pr_impact_context.py"
+    },
+    {
+      "id": "monolith-line-budget-ratchet",
+      "area": "line-budget",
+      "knowledge": "ops/ci/line_budget_guard.py-এর BUDGETS টেবিল বড় monolith ফাইলগুলোতে (যেমন apps/gateway/service/chat_completion/core.py: 1129L, apps/gateway/service/app.py: 1657L) কঠোর লাইন-সীমা আরোপ করে; সীমা পেরোলে helper মডিউলে এক্সট্র্যাক্ট করতে হয়, সীমা না বাড়িয়ে।",
+      "task": "একটি PR apps/gateway/service/chat_completion/core.py-এ ৪০ লাইন নতুন কোড যোগ করছে — impact-analyst হিসেবে line_budget_guard.py-এর ১১২৯ লাইনের ratchet কীভাবে চেক করবে এবং সীমা পেরোলে কোন refactor plan দেবে?",
+      "verify_ref": "tests/ci/test_pr_impact_context.py"
+    },
+    {
+      "id": "distill-corpus-seed-rebuild",
+      "area": "paired-artifacts",
+      "knowledge": "infra/tiny-brain-distill/*_knowledge.json বদলালে make_seed_traces.py ও build_trace_dataset.py চালিয়ে traces_seed.jsonl, problem_solving_sft.jsonl এবং split_manifest.json রিবিল্ড করতে হয়; নাহলে manifest coverage gate fail-closed করে।",
+      "task": "একটি PR infra/tiny-brain-distill/banglish_intent_knowledge.json-এ ১০টি নতুন surface যোগ করেছে কিন্তু traces_seed.jsonl বদলায়নি — impact-analyst হিসেবে এটি কোন CI গেট ভাঙবে এবং কোন দুটি কমান্ড দিয়ে ঠিক করতে হবে, plan করো।",
+      "verify_ref": "infra/tiny-brain-distill/tests/test_trace_dataset.py"
+    },
+    {
+      "id": "security-corpus-holdout-counts",
+      "area": "paired-artifacts",
+      "knowledge": "infra/hf-tiny-brain-space/security_intent_training.jsonl-এ নতুন রো যোগ করলে train/validation সংখ্যা বদলায়, তাই tests/test_tiny_brain_service.py-এর expected count আপডেট করতে হয় এবং over-firing ঠেকাতে benign 'other' নেগেটিভ রো রেখে accuracy (>=0.9 / >=0.95) যাচাই করতে হয়।",
+      "task": "একটি PR security_intent_training.jsonl-এ নতুন ১০টি রো যোগ করেছে — impact-analyst হিসেবে tests/test_tiny_brain_service.py-এর কোন assertion ও accuracy থ্রেশহোল্ড যাচাই করতে হবে এবং কেন benign negative রো দরকার, plan করো।",
+      "verify_ref": "tests/test_tiny_brain_service.py"
+    },
+    {
+      "id": "openapi-route-inventory-sync",
+      "area": "openapi-contract",
+      "knowledge": "apps/*/api/routes/*.py-এ নতুন রাউট যোগ/অপসারণ বা ডুপ্লিকেট router alias রাখলে config/openapi_operations_inventory.json-এর সাথে drift বা doubled-prefix garbage path তৈরি হয়; মৃত alias hard-cut করে inventory ও isolation test সিঙ্ক করতে হয়।",
+      "task": "একটি PR apps/core/api/routes/tenant_admin.py থেকে একটি মৃত ডুপ্লিকেট router alias সরিয়েছে — impact-analyst হিসেবে config/openapi_operations_inventory.json এবং route isolation test-এ কী প্রভাব পড়বে, plan করো।",
+      "verify_ref": "apps/gateway/tests/routes/test_tenant_admin_isolation.py"
+    },
+    {
+      "id": "classic-blue-green-standby-rollout",
+      "area": "blue-green-rollout",
+      "knowledge": "Classic 3+3 Blue-Green-এ প্রতিটি merge শুধু Standby স্লটে deploy করে, Cloudflare Worker Cron health ও /release SHA যাচাই করে ACTIVE_*_BACKEND সুইচ করে, আর পুরোনো Active স্লট warm zero-build rollback হিসেবে অক্ষত থাকে।",
+      "task": "একটি PR ops/ci/blue_green_rollout.py ও blueGreenCron.ts-এ সুইচ লজিক বদলেছে — impact-analyst হিসেবে Cloudflare KV compare-and-swap, /release SHA যাচাই ও warm-rollback আচরণ কীভাবে ভেরিফাই করবে, plan করো।",
+      "verify_ref": "tests/ci/test_blue_green_rollout.py"
+    },
+    {
+      "id": "mesh-parity-pair-awareness",
+      "area": "blue-green-rollout",
+      "knowledge": "ops/ci/render_mesh_parity.py প্রতিটি সার্ভিসের path-expected commit যাচাই করে; Blue-Green পেয়ারের একটি স্লট verified থাকলে অপর warm-rollback স্লটকে standby_deferred ধরে auto-redeploy এড়ায়, তবে দুটোই drift হলে তবেই redeploy করে।",
+      "task": "একটি PR ops/ci/render_mesh_parity.py-এ Blue-Green পেয়ার চেক বদলেছে — impact-analyst হিসেবে api_green verified থাকা অবস্থায় api_blue-এ অযথা ডাবল build ঠেকাতে কোন শর্ত ও টেস্ট যাচাই করবে, plan করো।",
+      "verify_ref": "tests/test_render_mesh_parity.py"
+    },
+    {
+      "id": "inprocess-codegen-prod-hard-deny",
+      "area": "security-codegen",
+      "knowledge": "apps/core/security/codegen_gate.py, tool_forge.py বা skill_manager.py-এ যেকোনো পরিবর্তনে production-এ in-process exec() hard-deny অক্ষত থাকতে হবে এবং gated exec() লাইনে AST/Semgrep নিরাপত্তা গার্ড মানতে হবে।",
+      "task": "একটি PR apps/core/services/tool_forge.py ও skill_manager.py-এ পরিবর্তন এনেছে — impact-analyst হিসেবে production exec() hard-deny এবং Semgrep no-raw-eval গার্ড কীভাবে যাচাই করবে, plan করো।",
+      "verify_ref": "apps/core/tests/security/test_codegen_gate_fail_closed.py"
+    },
+    {
+      "id": "brain-f2-experience-schema-contract",
+      "area": "brain-contract",
+      "knowledge": "Gateway থেকে Brain-এর ExperienceRecordRequest-এ F2 experience write পাঠাতে request-scoped decision_id (বৈধ UUID), regex-সম্মত tenant_id, consent_to_learn=True এবং verified=False সততা-সীমা বাধ্যতামূলক; নাহলে 422 ব্যর্থতা হয়।",
+      "task": "একটি PR apps/gateway/service/brain_adapter.py-এর experience payload বদলেছে — impact-analyst হিসেবে decision_id UUID, tenant_id validation ও 422 contract mismatch ঠেকাতে কী যাচাই করবে, plan করো।",
+      "verify_ref": "apps/gateway/tests/test_brain_adapter.py"
+    },
+    {
+      "id": "gateway-quota-cascade-honesty",
+      "area": "gateway-failover",
+      "knowledge": "Gateway provider failover/streaming-এ 429 quota error এলে প্রথম নির্দিষ্ট quota কারণ ধরে রাখতে হয় (পরের generic error-এ মুছবে না), slot.remaining_free শূন্য করতে হয়, এবং চূড়ান্ত বার্তায় sanitized tried-providers তালিকা দিতে হয়।",
+      "task": "একটি PR apps/gateway/service/chat_completion/core.py-এর provider failover হ্যান্ডলার বদলেছে — impact-analyst হিসেবে 429 quota honesty, slot demotion এবং tried-providers sanitization কীভাবে যাচাই করবে, plan করো।",
+      "verify_ref": "apps/gateway/tests/test_model_cascades.py"
+    },
+    {
+      "id": "ai-review-panel-circuit-breaker",
+      "area": "ci-review-panel",
+      "knowledge": "ops/ci/ai_review_panel.py বা ai_pr_review.py-এ পরিবর্তনে dead API key (401/403) যেন per-key circuit breaker ট্রিপ করে ৮-কল বাজেট নষ্ট না করে এবং untrusted PR ডেটা সর্বদা <untrusted> ট্যাগের ভেতরেই সীমাবদ্ধ থাকে তা নিশ্চিত করতে হয়।",
+      "task": "একটি PR ops/ci/ai_review_panel.py-এ provider retry লজিক বদলেছে — impact-analyst হিসেবে 401/403 dead-key circuit breaker ও <untrusted> prompt isolation কীভাবে যাচাই করবে, plan করো।",
+      "verify_ref": "tests/ci/test_ai_review_panel.py"
+    }
+  ]
+}
