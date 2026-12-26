@@ -155,22 +155,10 @@ def _cosine(left: dict[str, float], right: dict[str, float]) -> float:
     return max(0.0, min(1.0, numerator / (left_norm * right_norm)))
 
 
-def _bounded_budget(complexity: str, context_length: int | None) -> dict[str, int]:
-    """Finite structural policy limits; downstream policy still enforces them."""
-
-    budgets = {
-        "simple": {"max_steps": 1, "max_tool_calls": 0, "max_context_tokens": 2048, "deadline_ms": 5000},
-        "medium": {"max_steps": 3, "max_tool_calls": 3, "max_context_tokens": 4096, "deadline_ms": 15000},
-        "complex": {"max_steps": 5, "max_tool_calls": 3, "max_context_tokens": 8192, "deadline_ms": 30000},
-    }
-    budget = dict(budgets[complexity])
-    if context_length is not None:
-        budget["max_context_tokens"] = min(16_000, max(budget["max_context_tokens"], context_length))
-    return budget
-
-
-def _complexity_rank(value: str) -> int:
-    return {"simple": 0, "medium": 1, "complex": 2}[value]
+try:
+    from apps.core.services.brain.router import _bounded_budget, _complexity_rank
+except ImportError:
+    from router import _bounded_budget, _complexity_rank  # type: ignore[no-redef]
 
 
 def _safe_strategy(raw: Any) -> dict[str, Any] | None:

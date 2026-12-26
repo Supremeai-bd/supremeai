@@ -541,6 +541,23 @@ def _learning_guidance_for_task(req: RouteRequest) -> dict[str, Any]:
     return learning_guidance
 
 
+def _semantic_planner_kwargs(
+    req: RouteRequest,
+    provider_hint: str,
+    learning_guidance: dict[str, Any],
+) -> dict[str, Any]:
+    return {
+        "capabilities": req.capabilities,
+        "semantic_intent": req.semantic_intent,
+        "learning_guidance": learning_guidance,
+        "complexity_hint": req.complexity,
+        "context_length": req.context_length,
+        "preferred_provider": provider_hint,
+        "goal_context_count": len(req.goal_context),
+        "clarification_provided": bool(req.clarification and req.clarification.strip()),
+    }
+
+
 def _semantic_planner_for_request(
     req: RouteRequest,
     provider_hint: str,
@@ -555,14 +572,7 @@ def _semantic_planner_for_request(
     )
     return build_semantic_plan(
         f"{req.task}\n{planning_context}",
-        capabilities=req.capabilities,
-        semantic_intent=req.semantic_intent,
-        learning_guidance=learning_guidance,
-        complexity_hint=req.complexity,
-        context_length=req.context_length,
-        preferred_provider=provider_hint,
-        goal_context_count=len(req.goal_context),
-        clarification_provided=bool(req.clarification and req.clarification.strip()),
+        **_semantic_planner_kwargs(req, provider_hint, learning_guidance),
     )
 
 
@@ -733,14 +743,7 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
         )
         semantic_discovery = build_semantic_discovery(
             f"{req.task}\n{planning_context}",
-            capabilities=req.capabilities,
-            semantic_intent=req.semantic_intent,
-            learning_guidance=learning_guidance,
-            complexity_hint=req.complexity,
-            context_length=req.context_length,
-            preferred_provider=provider_hint,
-            goal_context_count=len(req.goal_context),
-            clarification_provided=bool(req.clarification and req.clarification.strip()),
+            **_semantic_planner_kwargs(req, provider_hint, learning_guidance),
         )
         # Keep existing discovery audit fields, but let semantic ranking choose
         # matches when it is the active planner.
@@ -792,7 +795,7 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
 
     # Only tenant-free deterministic plans enter this cache. It stores a one-way
     # task digest and never stores raw task text or tenant-specific experience.
-    if req.tenant_id is None and req.capabilities is None:
+    if req.tenant_id is None and not req.capabilities:
         if len(DECISION_CACHE) >= CACHE_MAX_ENTRIES:
             DECISION_CACHE.pop(next(iter(DECISION_CACHE)))
         DECISION_CACHE[cache_key] = decision
