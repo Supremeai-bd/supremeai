@@ -18,10 +18,12 @@ PROBE_INTERVAL_SECONDS = 1800
 COOLDOWN_SECONDS = 300
 
 PROBE_ENDPOINTS: dict[str, tuple[str, str]] = {
-    "groq": ("GROQ_API_KEY", "https://api.groq.com/openai/v1/models"),
-    "gemini": ("GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/models"),
-    "deepseek": ("DEEPSEEK_API_KEY", "https://api.deepseek.com/v1/models"),
-    "huggingface": ("HF_API_KEY", "https://huggingface.co/api/whoami-v2"),
+    # বাংলা মন্তব্য: একক SUPREMEAI_API_KEY chokepoint ব্যবহার করে গেটওয়ে ও HF স্পেস প্রোব।
+    "supremeai": (
+        "SUPREMEAI_API_KEY",
+        os.getenv("SUPREMEAI_GATEWAY_URL", "https://supremeai-api-ulw0.onrender.com").rstrip("/") + "/v1/models",
+    ),
+    "huggingface": ("HF_TOKEN", "https://huggingface.co/api/whoami-v2"),
 }
 
 _STATE: dict[str, Any] = {"last_probe": 0.0, "providers": {}}
@@ -54,7 +56,7 @@ def _ensure_lora_loaded() -> bool:
         from peft import PeftModel
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
-        token = (os.getenv("HF_API_KEY") or os.getenv("HF_TOKEN") or "").strip() or None
+        token = (os.getenv("HF_TOKEN") or "").strip() or None
         tokenizer = AutoTokenizer.from_pretrained(_LORA_STATE["base_model"], token=token)
         if tokenizer.pad_token is None:
             tokenizer.pad_token = tokenizer.eos_token

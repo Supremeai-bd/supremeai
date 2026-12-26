@@ -168,7 +168,7 @@ def _post_json(base_url: str, payload: dict[str, Any], session: str | None) -> t
         base_url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST"
     )
     try:
-        with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+        with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:  # nosec B310 - HTTPS MCP Tower conformance probe only
             return response.status, dict(response.headers), response.read().decode("utf-8", errors="replace")
     except urllib.error.HTTPError as error:
         return error.code, dict(error.headers or {}), error.read().decode("utf-8", errors="replace")
