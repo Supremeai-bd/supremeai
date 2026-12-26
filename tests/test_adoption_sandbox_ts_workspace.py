@@ -51,9 +51,9 @@ class TestSandboxRunner(unittest.TestCase):
 
     def test_env_is_scrubbed(self):
         r = self.runner.run(
-            [sys.executable, "-c", "import os; print(os.environ.get('MY_SECRET','<missing>'))"],
+            [sys.executable, "-c", "import os; print(os.environ.get('SANDBOX_ENV_PROBE','<missing>'))"],
             tier=SandboxTier.READ_ONLY)
-        # runner env allowlist-এ MY_SECRET নেই বলে parent env (যদি থাকে) পৌঁছাবে না
+        # runner env allowlist-এ SANDBOX_ENV_PROBE নেই বলে parent env (যদি থাকে) পৌঁছাবে না
         self.assertIn("<missing>", r.stdout)
 
     def test_output_truncation(self):
