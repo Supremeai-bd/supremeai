@@ -51,7 +51,9 @@ noise:
 
 services:
   api:
-    render_name: supremeai-api
+    render_name: supremeai-api-blue
+    blue_green_pair: api
+    slot: blue
     role: "Public API Gateway & Multi-LLM Provider Router"
     platform: render
     plan: free
@@ -87,7 +89,9 @@ services:
       - "apps/gateway/tests/**"
 
   scraper:
-    render_name: supremeai-worker-backup
+    render_name: supremeai-worker-green
+    blue_green_pair: worker
+    slot: green
     service_family:
       - scraper
       - worker
@@ -123,6 +127,7 @@ services:
 
   browser:
     render_name: supremeai-browser-live
+    blue_green_pair: null
     service_family:
       - browser
     role: "Dedicated Live Remote Browser & Stealth Web Automation Node"
@@ -160,7 +165,9 @@ services:
   mcp:
     # বাংলা মন্তব্য (#1502): Render native node; rootDir-এর বাইরেও build/start assets নেয়।
     runtime: node
-    render_name: supremeai-mcp-tower-live
+    render_name: supremeai-mcp-blue
+    blue_green_pair: mcp
+    slot: blue
     role: "MCP Control Plane & Governed Agent Single Door"
     platform: render
     plan: free
@@ -202,7 +209,9 @@ services:
     # বাংলা মন্তব্য (P0-3): MCP Control Plane-এর Blue-Green Slot B (standby); সাধারণ deploy matrix-এ নয়,
     # কেবল Blue-Green rollout ও explicit rollback-এ ব্যবহৃত।
     runtime: node
-    render_name: supremeai-mcp-tower
+    render_name: supremeai-mcp-green
+    blue_green_pair: mcp
+    slot: green
     role: "MCP Control Plane Blue-Green Standby Slot (Slot B)"
     blue_green_managed: true
     platform: render
@@ -235,7 +244,9 @@ services:
       - "infra/mcp-control-plane/**/*.md"
 
   core:
-    render_name: supremeai-primary
+    render_name: supremeai-api-green
+    blue_green_pair: api
+    slot: green
     role: "Primary API Gateway & Multi-LLM Provider Router (Blue-Green Slot B)"
     platform: render
     plan: free
@@ -273,7 +284,9 @@ services:
       - "apps/gateway/tests/**"
 
   worker:
-    render_name: supremeai-worker
+    render_name: supremeai-worker-blue
+    blue_green_pair: worker
+    slot: blue
     role: "Async Background Task & Queue Worker"
     platform: render
     plan: free
@@ -307,6 +320,7 @@ services:
 
   brain:
     render_name: supremeai-brain
+    blue_green_pair: null
     role: "Dedicated Tiny AI Brain & Model Routing Node"
     platform: render
     source_repo: "Supremeai-bd/supremeai"
