@@ -162,28 +162,25 @@ def test_pr_lane_fails_on_a_real_regression(tmp_path: Path) -> None:
 
 # ── 5/6. ওয়্যারিং ─────────────────────────────────────────────────────────
 def test_tier2_battery_measures_coverage_and_runs_the_gate() -> None:
-    """Tier 2 জব (Fallback/Priority 3) — যেটি সত্যিই CI-তে চলে।"""
+    """Tier 2 জব (3 battery shards) + combined battery-coverage গেট।"""
     workflow = yaml.safe_load((PIPELINE.parent / "ci-pr.yml").read_text(encoding="utf-8"))
-    job = workflow["jobs"]["tests"]
-    runs = "\n".join(step.get("run", "") for step in job["steps"])
+    tests_job = workflow["jobs"]["tests"]
+    cov_job = workflow["jobs"]["battery-coverage"]
+    tests_runs = "\n".join(step.get("run", "") for step in tests_job["steps"])
+    cov_runs = "\n".join(step.get("run", "") for step in cov_job["steps"])
     # #2708 #2: batteries measure all three production packages — core, gateway, browser.
     for pkg in ("apps/core", "apps/gateway", "apps/browser"):
-        assert f"--cov={pkg}" in runs, (
+        assert f"--cov={pkg}" in tests_runs, (
             f"PR-লেনে {pkg} কভারেজ মাপা না হলে তার গেট চালানোরও কিছু নেই"
         )
-    assert "--cov-config=apps/core/.coveragerc" in runs
-    assert "ops/ci/coverage_quality_gate.py /tmp/pr-coverage.json" in runs
-    assert "--profile pr-lane" in runs
+    assert "--cov-config=apps/core/.coveragerc" in tests_runs
+    assert "coverage combine" in cov_runs
+    assert "ops/ci/coverage_quality_gate.py /tmp/pr-coverage.json" in cov_runs
+    assert "--profile pr-lane" in cov_runs
     # #2708 #2: the PR-lane gate evaluates the gateway/browser tiers too
-    assert "--tiers overall,critical,important,gateway,browser" in runs
-    gate_step = next(
-        s for s in job["steps"] if "coverage_quality_gate.py" in s.get("run", "")
-    )
-    # বাংলা (P5): coverage battery-shard-এই মাপা হয়, তাই gate-ও সেখানে — battery ব্যর্থ হলেও
-    # (!cancelled() = status-function; cancel হলে বাদ) চলে; ${{ }} wrapper সহ সরাসরি।
-    assert gate_step.get("if") == "${{ !cancelled() && matrix.shard == 'battery' }}", (
-        "বattery ব্যর্থ হলেও কভারেজ-সংকেত দেখা উচিত — নাহলে দুই সংকেত মিশে যায়"
-    )
+    assert "--tiers overall,critical,important,gateway,browser" in cov_runs
+    assert "tests" in cov_job["needs"]
+    assert "!cancelled()" in cov_job["if"]
 
 
 def test_nightly_full_suite_job_keeps_its_own_profile() -> None:

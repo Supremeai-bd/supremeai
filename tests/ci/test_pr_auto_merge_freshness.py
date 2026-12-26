@@ -44,7 +44,7 @@ def test_auto_merge_requires_every_ci_dependency_to_succeed():
     auto_merge = jobs["auto-merge"]
     condition = " ".join(auto_merge["if"].split())
     assert "always()" in condition
-    ci_gates = {"fast-preflight", "priority-retry", "checks", "tests", "codeql", "edge-gateway"}
+    ci_gates = {"fast-preflight", "priority-retry", "checks", "tests", "battery-coverage", "codeql", "edge-gateway"}
     security_gates = {"trivy", "osv-pr"}
     dependencies = auto_merge["needs"]
     assert set(dependencies) == ci_gates | security_gates | {"branch-freshness", "rank-gate"}
