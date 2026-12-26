@@ -1,0 +1,65 @@
+[
+  {
+    "status": "promoted",
+    "domain": "deployment",
+    "topic": "write-path-cause-chain-4-layer",
+    "insight": "লেখার-পথ ব্লক এক কারণে নয়: বাসি image (dotted=0) + admin dynamic policy deny ('Auto PR Pipeline' লাইভ আছেও!) + requireAgentOrAbove role-gate — তিন স্তর একসাথে; Manual Deploy একা যথেষ্ট নয়",
+    "reusable_pattern": "ব্লক ডায়াগনোসে টুল-উপস্থিতি, policy রায় ও role-gate আলাদা করে প্রোব করলে ফিক্স সংকুচিত হয় — চেইন-অফ-কারণ টেবিল দেয়ালে টাঙানোর মতো",
+    "source": "Tower প্রোব + integrations.tools.ts সোর্স-পড়া, 2026-12-26, Issue #2757",
+    "confidence": 0.93
+  },
+  {
+    "status": "promoted",
+    "domain": "security",
+    "topic": "autonomous-branch-namespace",
+    "insight": "github.push_file autonomous শুধু agent/|bridge/|feature/|chore/|fix/|docs/|refactor/ প্রিফিক্স-ব্রাঞ্চে ও non-governance path-এ — 'feat/' প্রিফিক্স এই তালিকায় নেই, তাই remote ব্রাঞ্চনাম feature/ হতে হবে",
+    "reusable_pattern": "remote ব্রাঞ্চ খোলার আগে PUSH_FILE_AUTONOMOUS_BRANCH_PREFIXES মিলিয়ে নিলে HITL-অনুরোধ জন্মায় না; governance path (.github/, CODEOWNERS, render.yaml, policy/) সবসময় HITL",
+    "source": "integrations.tools.ts L226-310 সোর্স-পড়া, 2026-12-26",
+    "confidence": 0.92
+  },
+  {
+    "status": "promoted",
+    "domain": "security",
+    "topic": "merge-pr-always-hitl",
+    "insight": "github.merge_pr সবসময় admin-HITL — Constitution rule 11 মানব-গেট; অনুমোদন owner/repo/branch/path/content-SHA256-এ বাঁধা, এক লেখার approval অন্য লেখায় চলে না",
+    "reusable_pattern": "merge-আগে HITL মনে রেখে পাইপলাইন এমন সাজানো উচিত যেন PR খোলা পর্যন্ত autonomous থাকে — approval-নিভে-যাওয়া রিট্রাই-লুপ এড়ানো যায়",
+    "source": "integrations.tools.ts merge_pr ব্লক সোর্স-পড়া, 2026-12-26",
+    "confidence": 0.91
+  },
+  {
+    "status": "promoted",
+    "domain": "operations",
+    "topic": "gateway-outage-vs-unknown-function",
+    "insight": "z-ai গেটওয়ে আউটেজে সব ফাংশন (web_search-সহ) ব্যর্থ; আউটেজ শেষে web_search ফিরলেও github_* 'Unknown function' থাকল = plugin চিরস্থায়ী অনুপস্থিত — দুই ফেইলুর-মোড আলাদা রোগ",
+    "reusable_pattern": "একটি সস্তা ক্যানারি ফাংশন (web_search) দিয়ে আগে আউটেজ-নাকি-অনুপস্থিত রায় কাটুন — তারপর পথ-নির্বাচন; আউটেজ হলে রিট্রাই, অনুপস্থিত হলে রিট্রাই বর্জ্য",
+    "source": "z-ai গেটওয়ে প্রোব তুলনা, 2026-12-26",
+    "confidence": 0.9
+  },
+  {
+    "status": "promoted",
+    "domain": "operations",
+    "topic": "teleport-fail-closed-no-device",
+    "insight": "teleport রিলে-পথ fail-closed: devices=[] হলে dispatch অসম্ভব — লোকাল-ডিভাইস credential-রিলে ধারণা ডিভাইস-রেজিস্ট্রেশন ছাড়া মৃত",
+    "reusable_pattern": "রিলে-পথ ভাবার আগে teleport_device_status প্রোব — খালি রেজিস্ট্রি মানেই পথ নেই; dispatch-আগে status-প্রোব বাধ্যতামূলক",
+    "source": "tower_teleport_probe.py লাইভ রান, 2026-12-26",
+    "confidence": 0.88
+  },
+  {
+    "status": "promoted",
+    "domain": "operations",
+    "topic": "runbook-as-durable-fix-patch",
+    "insight": "লেখা-পথ বন্ধ থাকলেও fix runbook নিজস্ব ব্রাঞ্চে কমিট (ops/tower/mcp_tower_write_path_runbook.md, commit 6dc8adc5) + ইস্যুতে সংক্ষিপ্ত সংস্করণ (#2757) = জ্ঞান স্থায়ী হলো",
+    "reusable_pattern": "'সবসময় কমিট' নীতি: push-অপেক্ষমাণ ব্রাঞ্চে রান-ফাইন্ডিং ডকুমেন্ট কমিট করা হলে পথ খুললেই জ্ঞান প্রকাশ হয় — কোনো রান শূন্য থাকে না",
+    "source": "fix/mcp-tower-write-path-runbook ব্রাঞ্চ কমিট, 2026-12-26",
+    "confidence": 0.87
+  },
+  {
+    "status": "promoted",
+    "domain": "security",
+    "topic": "live-pr-census-via-tower",
+    "insight": "GitHub API রেট-লিমিটে আটকালেও Tower-এর github_list_prs read টুল কাজ করে — PR census ও খালি-তালিকা প্রমাণ ([]) Tower-প্রথায়ই নেওয়া যায়",
+    "reusable_pattern": "রেট-লিমিটের মুখে read-টুল সরিয়ে নিন: Tower read টুলের tenant-পাথ রেট-লিমিটের বাইরে; census ধাপ প্রথমে Tower দিয়ে চেষ্টা করুন",
+    "source": "tower_pr_path_probe.py লাইভ রান, 2026-12-26",
+    "confidence": 0.86
+  }
+]
