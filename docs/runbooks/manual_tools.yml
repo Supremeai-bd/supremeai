@@ -399,3 +399,10 @@ tools:
     when: Auditing external research citations before incorporating them into security-officer training data.
     command: python infra/tiny-brain-security-lane/web_research_verifier.py --help
     help_safe: true
+  - path: ops/ci/mine_pr_review_dataset.py
+    category: ops
+    purpose: Mine historical AI PR-review data-marker payloads (final verdict + Tiny Brain shadow prediction/features) from PR comments into a bounded JSONL training dataset with time-split + agreement summary (Tiny Brain PR-review plan P1).
+    when: Building/refreshing the brain triage training dataset, or measuring brain-vs-panel agreement before the P2 NB/LoRA gate review.
+    command: python ops/ci/mine_pr_review_dataset.py --help
+    requires: Python; GH_TOKEN or GITHUB_TOKEN (GitHub REST read access) for actual mining runs
+    help_safe: true
