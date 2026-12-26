@@ -411,6 +411,10 @@ async def _execute_chat_completion(
     # fallback বার্তায় বহন করা হয় — জেনেরিক "all unavailable" লাইনে root
     # cause মুছে যায় না (client/operator দুজনেই আসল কারণ দেখবে)।
     _relay_failure_detail: str | None = None
+    # বাংলা (#1129 B): non-stream failover-এর tried provider + 429 পর্যবেক্ষণ —
+    # চূড়ান্ত fallback detail-এ সৎভাবে যায় (সব ব্যর্থ হলেই)।
+    _ns_tried_providers: list = []
+    _ns_saw_429 = False
 
     if use_priority_1:
         w_status, w_response = None, None
@@ -656,6 +660,10 @@ async def _execute_chat_completion(
                 completed = False
                 saw_tool_calls = False
                 last_stream_err = "Upstream stream failed"
+                # বাংলা (#1129 B): প্রথম specific quota কারণ ধরে রাখা (শেষ generic
+                # error-এ হারায় না) + try-করা provider তালিকা চূড়ান্ত বার্তায়।
+                stream_quota_err: str | None = None
+                stream_tried_providers: list = []
                 last_brand = _seam('build_brand')("api", candidates[0][0], stream_served_model)
                 # বাংলা মন্তব্য: per-model budget (route_arbiter-এর ঘোষিত threshold),
                 # flat global envelope নয়: supreme-spark 1.5s promise-এ 8s খরচ করতে
@@ -682,6 +690,8 @@ async def _execute_chat_completion(
                         break
                     slot.total_calls += 1
                     call_start = time.monotonic()
+                    if provider not in stream_tried_providers:
+                        stream_tried_providers.append(provider)
                     stream_brand = _seam('build_brand')("api", provider, stream_served_model)
                     last_brand = stream_brand
 
@@ -829,6 +839,12 @@ async def _execute_chat_completion(
                                     )
                                 if _raw_stream_err:
                                     last_stream_err = str(_raw_stream_err)
+                                    _safe_candidate = _safe_stream_error(last_stream_err)
+                                    if stream_quota_err is None and (
+                                        "quota" in _safe_candidate
+                                        or "rate-limited" in _safe_candidate
+                                    ):
+                                        stream_quota_err = last_stream_err
                                 if pending:
                                     # বাংলা মন্তব্য: pending বাফার ইতিমধ্যে প্রতি delta-তে
                                     # quality-gate পাস করেছে — upstream ব্যর্থ হলেও বৈধ
@@ -937,7 +953,20 @@ async def _execute_chat_completion(
                 if not completed:
                     # বাংলা মন্তব্য: রেসপন্সে শুধু allowlist-পরিষ্কৃত কারণ যায় —
                     # আসল কারণ লগে থাকে (CWE-209: upstream/exception text নয়)।
-                    error = "Stream interrupted" if started else _safe_stream_error(last_stream_err)
+                    if started:
+                        error = "Stream interrupted"
+                    else:
+                        # বাংলা (#1129 B): quota কারণ শেষ generic error-এ হারায় না —
+                        # প্রথম specific quota বার্তা + tried provider তালিকা (সব
+                        # ব্যর্থ হলেই); provider নাম নিজস্ব squad id থেকে charset-সীমিত।
+                        error = _safe_stream_error(stream_quota_err or last_stream_err)
+                        _tried_clean = [
+                            str(_p)
+                            for _p in stream_tried_providers
+                            if _p and all(_ch.isalnum() or _ch in "_-" for _ch in str(_p))
+                        ][:12]
+                        if error != "Upstream stream failed" and _tried_clean:
+                            error = f"{error} (tried: {', '.join(_tried_clean)})"
                     yield f"data: {json.dumps({'error': error, 'supremeai': last_brand})}\n\n"
                     yield "data: [DONE]\n\n"
                     return
@@ -1003,6 +1032,8 @@ async def _execute_chat_completion(
                 break
             slot.total_calls += 1
             call_start = time.monotonic()
+            if provider not in _ns_tried_providers:
+                _ns_tried_providers.append(provider)
 
             try:
                 status, response_data = await asyncio.wait_for(
@@ -1022,6 +1053,8 @@ async def _execute_chat_completion(
                 logger.warning("api-pool upstream failed (%s)", type(exc).__name__)
                 status, response_data = 500, {"error": "upstream request failed"}
             call_latency = (time.monotonic() - call_start) * 1000
+            if status == 429:
+                _ns_saw_429 = True
 
             # বাংলা মন্তব্য (quality-guard): degenerate repetition loop একটি
             # 2xx response-এও আসতে পারে (adapter স্তর প্রথমেই ধরে, এটি
@@ -1116,7 +1149,21 @@ async def _execute_chat_completion(
 
             logger.warning(f"Squad slot {slot.name} failed ({status}), failing over to next squad player...")
 
-    _fallback_detail = "All sovereign AI providers and stealth relays are currently unavailable"
+    # বাংলা (#1129 B): সব candidate ব্যর্থ হলে কোন provider-রা try হয়েছে আর
+    # 429 দেখা গেছে কিনা detail-এ সৎভাবে যায় — vision হলে vision বার্তা।
+    _tried_clean = [
+        str(_p)
+        for _p in _ns_tried_providers
+        if _p and all(_ch.isalnum() or _ch in "_-" for _ch in str(_p))
+    ][:12]
+    if has_image and _ns_saw_429:
+        _fallback_detail = "Vision model unavailable: all vision candidates exhausted"
+        if _tried_clean:
+            _fallback_detail += f" (tried: {', '.join(_tried_clean)})"
+    else:
+        _fallback_detail = "All sovereign AI providers and stealth relays are currently unavailable"
+        if _tried_clean:
+            _fallback_detail += f"; tried: {', '.join(_tried_clean)}"
     if _relay_failure_detail:
         # বাংলা: relay ব্যর্থতার আসল কারণ (timeout/HTTP status) সৎভাবে surface হয়।
         _fallback_detail = f"{_fallback_detail}; last stealth relay failure: {_relay_failure_detail}"
