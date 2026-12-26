@@ -35,6 +35,11 @@ if __package__ == "core.services.brain":
         ReplanBudget,
         build_dynamic_plan,
     )
+    from core.services.brain.brain_semantic_planner import (
+        SemanticIntentHint,
+        build_semantic_discovery,
+        build_semantic_plan,
+    )
     from core.services.brain.experience_store import (
         ExperienceStoreUnavailable,
         get_experience_store,
@@ -52,6 +57,11 @@ else:  # The isolated Docker image runs ``uvicorn main:app`` from /app.
         PreviousCapabilityAttempt,
         ReplanBudget,
         build_dynamic_plan,
+    )
+    from brain_semantic_planner import (
+        SemanticIntentHint,
+        build_semantic_discovery,
+        build_semantic_plan,
     )
     from experience_store import ExperienceStoreUnavailable, get_experience_store
     from router import build_route_plan
@@ -238,6 +248,14 @@ class RouteRequest(CapabilitySnapshotRequest):
     previous_attempts: list[PreviousCapabilityAttempt] = Field(default_factory=list, max_length=3)
     prior_adaptation_count: int = Field(0, ge=0, le=2)
     remaining_budget: ReplanBudget | None = None
+    # Advisory semantic decision from the trusted Gateway/frontend analyzer.
+    # The brain validates and raises safety boundaries from it, but never lets
+    # it lower catalog-risk boundaries or authorize execution.
+    semantic_intent: SemanticIntentHint | None = None
+    planner_mode: Literal["legacy_keyword", "semantic_experience", "shadow"] = Field(
+        "legacy_keyword",
+        description="legacy_keyword (default), semantic_experience, or shadow comparison mode",
+    )
 
     @field_validator("task")
     @classmethod
@@ -381,6 +399,14 @@ class ExperienceRecordRequest(BaseModel):
         return self
 
 
+class PlannerComparison(BaseModel):
+    mode: Literal["shadow"] = "shadow"
+    agree: bool
+    differences: list[str] = Field(default_factory=list, max_length=12)
+    legacy: dict[str, Any]
+    semantic: dict[str, Any]
+
+
 class RouteDecision(BaseModel):
     decision_id: str
     # The Gateway, not this 512MB planner, resolves a live provider/model.
@@ -395,6 +421,7 @@ class RouteDecision(BaseModel):
     # #2598 permanent-todo 1 (path ক): code→image advisory — isolated image-এ
     # core package নেই, তাই flat parity-copy থেকে advisory; dispatch platform-এ।
     visual_route: dict[str, Any] | None = None
+    planner_comparison: PlannerComparison | None = None
 
 
 class CognitiveEvalRequest(BaseModel):
@@ -487,46 +514,11 @@ def assess_uncertainty_status(req: RouteRequest) -> Literal[
     return "not_assessed"
 
 
-@app.post("/v1/brain/route", response_model=RouteDecision)
-def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)):
-    """Plan a task and surface tenant-scoped, verified experience as advisory input."""
-    task_digest = hashlib.sha256(req.task.encode("utf-8")).hexdigest()
-    provider_hint = (req.preferred_provider or "auto").strip().lower() or "auto"
-    cache_key = (task_digest, req.complexity, provider_hint, req.context_length)
-    decision_id = str(uuid.uuid4())
+def _complexity_rank_value(value: str) -> int:
+    return {"simple": 0, "medium": 1, "complex": 2}.get(value, 0)
 
-    # Never cache tenant-specific plans, learning, or catalog snapshots. For
-    # anonymous/local requests, cache only the deterministic scaffold.
-    if (
-        req.tenant_id is None
-        and not req.capabilities
-        and not req.previous_attempts
-        and not req.clarification
-        and not req.acceptance_criteria
-        and not req.goal_context
-        and (cached_result := DECISION_CACHE.get(cache_key))
-    ):
-        cached_decision = {**cached_result, "decision_id": decision_id, "cached": True}
-        cached_plan = dict(cached_decision["plan"])
-        cached_goal_contract = dict(cached_plan["goal_contract"])
-        cached_goal_contract["goal_ref"] = decision_id
-        cached_plan["goal_contract"] = cached_goal_contract
-        cached_decision["plan"] = cached_plan
-        return cached_decision
 
-    plan = build_route_plan(
-        req.task,
-        complexity_hint=req.complexity,
-        context_length=req.context_length,
-        preferred_provider=provider_hint,
-    )
-    plan["goal_contract"] = GoalContract(
-        goal_ref=decision_id,
-        acceptance_criteria=req.acceptance_criteria,
-        criteria_source="caller_supplied" if req.acceptance_criteria else "not_supplied",
-        context_items=req.goal_context,
-        uncertainty_status=assess_uncertainty_status(req),
-    ).model_dump()
+def _learning_guidance_for_task(req: RouteRequest) -> dict[str, Any]:
     learning_guidance: dict[str, Any] = {
         "status": "tenant_context_required",
         "recommended_strategy": None,
@@ -546,6 +538,148 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
                     "recommended_strategy": None,
                     "avoid_strategies": [],
                 }
+    return learning_guidance
+
+
+def _semantic_planner_for_request(
+    req: RouteRequest,
+    provider_hint: str,
+    learning_guidance: dict[str, Any],
+) -> dict[str, Any]:
+    planning_context = "\n".join(
+        [
+            req.clarification or "",
+            *(criterion.statement for criterion in req.acceptance_criteria),
+            *(item.text for item in req.goal_context),
+        ]
+    )
+    return build_semantic_plan(
+        f"{req.task}\n{planning_context}",
+        capabilities=req.capabilities,
+        semantic_intent=req.semantic_intent,
+        learning_guidance=learning_guidance,
+        complexity_hint=req.complexity,
+        context_length=req.context_length,
+        preferred_provider=provider_hint,
+        goal_context_count=len(req.goal_context),
+        clarification_provided=bool(req.clarification and req.clarification.strip()),
+    )
+
+
+@app.post("/v1/brain/route", response_model=RouteDecision)
+def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)):
+    """Plan a task and surface tenant-scoped, verified experience as advisory input."""
+    task_digest = hashlib.sha256(req.task.encode("utf-8")).hexdigest()
+    provider_hint = (req.preferred_provider or "auto").strip().lower() or "auto"
+    semantic_digest = hashlib.sha256(
+        req.semantic_intent.model_dump_json().encode("utf-8")
+    ).hexdigest() if req.semantic_intent is not None else None
+    cache_key = (task_digest, req.complexity, provider_hint, req.context_length, semantic_digest, req.planner_mode)
+    decision_id = str(uuid.uuid4())
+
+    # Never cache tenant-specific plans, learning, or catalog snapshots. For
+    # anonymous/local requests, cache only the deterministic scaffold.
+    if (
+        req.tenant_id is None
+        and not req.capabilities
+        and not req.previous_attempts
+        and not req.clarification
+        and not req.acceptance_criteria
+        and not req.goal_context
+        and req.semantic_intent is None
+        and (cached_result := DECISION_CACHE.get(cache_key))
+    ):
+        cached_decision = {**cached_result, "decision_id": decision_id, "cached": True}
+        cached_plan = dict(cached_decision["plan"])
+        cached_goal_contract = dict(cached_plan["goal_contract"])
+        cached_goal_contract["goal_ref"] = decision_id
+        cached_plan["goal_contract"] = cached_goal_contract
+        cached_decision["plan"] = cached_plan
+        return cached_decision
+
+    legacy_plan = build_route_plan(
+        req.task,
+        complexity_hint=req.complexity,
+        context_length=req.context_length,
+        preferred_provider=provider_hint,
+    )
+    learning_guidance = _learning_guidance_for_task(req)
+    # Legacy mode keeps the old zero-overhead path: the semantic planner runs
+    # only for shadow comparison or when it is the active planner.
+    semantic_plan: dict[str, Any] = (
+        _semantic_planner_for_request(req, provider_hint, learning_guidance)
+        if req.planner_mode != "legacy_keyword"
+        else {}
+    )
+
+    planner_comparison: PlannerComparison | None = None
+    if req.planner_mode == "shadow":
+        differences: list[str] = []
+        if legacy_plan["intent"] != semantic_plan["intent"]:
+            differences.append("intent")
+        if legacy_plan["requires_confirmation"] != semantic_plan["requires_confirmation"]:
+            differences.append("requires_confirmation")
+        if legacy_plan["security_boundary"] != semantic_plan["security_boundary"]:
+            differences.append("security_boundary")
+        if legacy_plan["complexity"] != semantic_plan["complexity"]:
+            differences.append("complexity")
+        if legacy_plan["required_capabilities"] != semantic_plan["required_capabilities"]:
+            differences.append("required_capabilities")
+        if legacy_plan["needs_web"] != semantic_plan["needs_web"]:
+            differences.append("needs_web")
+        if legacy_plan["freshness"] != semantic_plan["freshness"]:
+            differences.append("freshness")
+        planner_comparison = PlannerComparison(
+            agree=not differences,
+            differences=differences[:12],
+            legacy={
+                "intent": legacy_plan["intent"],
+                "complexity": legacy_plan["complexity"],
+                "security_boundary": legacy_plan["security_boundary"],
+                "requires_confirmation": legacy_plan["requires_confirmation"],
+                "required_capabilities": legacy_plan["required_capabilities"],
+                "needs_web": legacy_plan["needs_web"],
+                "freshness": legacy_plan["freshness"],
+                "classification_score": legacy_plan["classification_score"],
+            },
+            semantic={
+                "intent": semantic_plan["intent"],
+                "complexity": semantic_plan["complexity"],
+                "security_boundary": semantic_plan["security_boundary"],
+                "requires_confirmation": semantic_plan["requires_confirmation"],
+                "required_capabilities": semantic_plan["required_capabilities"],
+                "needs_web": semantic_plan["needs_web"],
+                "freshness": semantic_plan["freshness"],
+                "classification_score": semantic_plan["classification_score"],
+                "classifier": semantic_plan["classifier"],
+                "abstain": semantic_plan["abstain"],
+            },
+        )
+
+    if req.planner_mode == "semantic_experience":
+        plan_source: dict[str, Any] = semantic_plan
+        # Safety floor: never let a semantic hint lower the legacy keyword
+        # boundary. This is transitional; catalog risk can also raise it.
+        if legacy_plan["security_boundary"] == "destructive" or semantic_plan["security_boundary"] == "destructive":
+            plan_source["security_boundary"] = "destructive"
+        elif legacy_plan["security_boundary"] == "sensitive" or semantic_plan["security_boundary"] == "sensitive":
+            plan_source["security_boundary"] = "sensitive"
+        if legacy_plan["requires_confirmation"] or semantic_plan["requires_confirmation"]:
+            plan_source["requires_confirmation"] = True
+        if _complexity_rank_value(plan_source["complexity"]) < _complexity_rank_value(legacy_plan["complexity"]):
+            plan_source["complexity"] = legacy_plan["complexity"]
+        if plan_source["requires_confirmation"] and "human_review" not in plan_source["required_capabilities"]:
+            plan_source["required_capabilities"] = [*plan_source["required_capabilities"], "human_review"]
+    else:
+        plan_source = legacy_plan
+    plan: dict[str, Any] = dict(plan_source)
+    plan["goal_contract"] = GoalContract(
+        goal_ref=decision_id,
+        acceptance_criteria=req.acceptance_criteria,
+        criteria_source="caller_supplied" if req.acceptance_criteria else "not_supplied",
+        context_items=req.goal_context,
+        uncertainty_status=assess_uncertainty_status(req),
+    ).model_dump()
     plan["learning_guidance"] = learning_guidance
     recommended = learning_guidance.get("recommended_strategy")
     if isinstance(recommended, dict) and isinstance(recommended.get("strategy"), dict):
@@ -583,12 +717,6 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
     if plan["requires_confirmation"]:
         tier = "human_review"
 
-    discovery = build_capability_discovery(
-        tenant_id=req.tenant_id,
-        catalog_revision=req.capability_catalog_revision,
-        snapshot_id=req.capability_snapshot_id,
-        capabilities=req.capabilities,
-    )
     planning_context = "\n".join(
         [
             req.clarification or "",
@@ -596,6 +724,41 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
             *(item.text for item in req.goal_context),
         ]
     )
+    if req.planner_mode == "semantic_experience":
+        discovery = build_capability_discovery(
+            tenant_id=req.tenant_id,
+            catalog_revision=req.capability_catalog_revision,
+            snapshot_id=req.capability_snapshot_id,
+            capabilities=req.capabilities,
+        )
+        semantic_discovery = build_semantic_discovery(
+            f"{req.task}\n{planning_context}",
+            capabilities=req.capabilities,
+            semantic_intent=req.semantic_intent,
+            learning_guidance=learning_guidance,
+            complexity_hint=req.complexity,
+            context_length=req.context_length,
+            preferred_provider=provider_hint,
+            goal_context_count=len(req.goal_context),
+            clarification_provided=bool(req.clarification and req.clarification.strip()),
+        )
+        # Keep existing discovery audit fields, but let semantic ranking choose
+        # matches when it is the active planner.
+        discovery = discovery.model_copy(
+            update={
+                "query_fingerprint": semantic_discovery["query_fingerprint"],
+                "matches": semantic_discovery["matches"],
+                "normalized_domains": semantic_discovery["normalized_domains"],
+                "status": semantic_discovery["status"],
+            }
+        )
+    else:
+        discovery = build_capability_discovery(
+            tenant_id=req.tenant_id,
+            catalog_revision=req.capability_catalog_revision,
+            snapshot_id=req.capability_snapshot_id,
+            capabilities=req.capabilities,
+        )
     plan["dynamic_plan"] = build_dynamic_plan(
         goal=f"{req.task}\n{planning_context}",
         capabilities=req.capabilities,
@@ -618,6 +781,7 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
         "plan": plan,
         "capability_discovery": discovery.model_dump(),
         "cached": False,
+        "planner_comparison": planner_comparison.model_dump() if planner_comparison else None,
     }
 
     # #2598 permanent-todo 1 (path ক): image intent থাকলে advisory route যোগ —
@@ -628,7 +792,7 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
 
     # Only tenant-free deterministic plans enter this cache. It stores a one-way
     # task digest and never stores raw task text or tenant-specific experience.
-    if req.tenant_id is None:
+    if req.tenant_id is None and req.capabilities is None:
         if len(DECISION_CACHE) >= CACHE_MAX_ENTRIES:
             DECISION_CACHE.pop(next(iter(DECISION_CACHE)))
         DECISION_CACHE[cache_key] = decision
