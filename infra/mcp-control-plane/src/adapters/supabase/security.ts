@@ -160,9 +160,19 @@ export function sanitizePostgrestFilter(
   }
   return normalizedClauses.join("&");
 }
-export function resolveTenantScopedFilter(sanitizedFilter: string): string {
+// বাংলা মন্তব্য: গ্লোবাল প্ল্যাটফর্ম রিড টেবিলগুলোতে `tenant_id` কলাম নেই —
+// tenant-bound agent রিডে এগুলোতে জোর করে `tenant_id=eq...` বসালে PostgREST 400 হয়।
+const GLOBAL_NON_TENANT_READ_TABLES = new Set([
+  "ai_decision_candidates",
+  "evolution_logs",
+]);
+
+export function resolveTenantScopedFilter(sanitizedFilter: string, table?: string): string {
   const store = RequestContextStore.get();
   if (!store?.tenantBound || store.isGlobalAdmin) return sanitizedFilter;
+  if (table && GLOBAL_NON_TENANT_READ_TABLES.has(table.trim().toLowerCase())) {
+    return sanitizedFilter;
+  }
   const tenantId = store.tenantId?.trim();
   if (!tenantId) throw new Error("Forbidden: tenant-bound context is missing tenantId.");
   const expectedClause = `tenant_id=eq.${encodeURIComponent(tenantId)}`;
