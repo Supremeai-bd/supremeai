@@ -25,6 +25,14 @@ ENV OBSCURA_BIN=/usr/local/bin/obscura
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
+# Live remote browser: install only Chromium headless shell, not a full Chrome.
+# The path is shared and readable by the non-root runtime user.
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN mkdir -p /ms-playwright \
+    && python -m patchright install --with-deps --only-shell chromium \
+    && chmod -R a+rX /ms-playwright \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY --chown=supremeai:supremeai *.py ./
 
 ENV PYTHONUNBUFFERED=1
