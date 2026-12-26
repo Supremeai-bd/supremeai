@@ -51,11 +51,11 @@ else:  # Direct script run from the repo (or the isolated Docker layout).
     from golden_outcomes import evaluate_outcome_case, validate_outcome_case
     from router import build_route_plan
 
-CATEGORIES: tuple[str, ...] = ("multilingual", "compositional", "clarification", "abstain", "outcome", "semantic")
+CATEGORIES: tuple[str, ...] = ("multilingual", "compositional", "clarification", "abstain", "outcome", "semantic", "trajectory")
 KINDS: tuple[str, ...] = ("route", "dynamic_plan", "outcome_eval", "goal_contract", "semantic_route")
 
 #: Floors ratchet the suite downward-protected: shrinking any slice fails load.
-MIN_TOTAL = 53
+MIN_TOTAL = 57
 MIN_BY_CATEGORY: dict[str, int] = {
     "multilingual": 13,
     "compositional": 7,
@@ -63,6 +63,7 @@ MIN_BY_CATEGORY: dict[str, int] = {
     "abstain": 8,
     "outcome": 8,
     "semantic": 8,
+    "trajectory": 4,
 }
 MIN_BY_KIND: dict[str, int] = {
     "route": 40,
