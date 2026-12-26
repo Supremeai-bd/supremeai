@@ -97,7 +97,6 @@ def train_nb(rows: list[dict[str, Any]], version: str = "brain-pr-triage-nb-v1")
     classes = sorted({str(r["label"]).upper() for r in rows if r.get("label")})
     author_stats, author_prior = compute_author_stats(rows)
     params: dict[str, Any] = {}
-    total = max(1, len([r for r in rows if r.get("label")]))
     # বাংলা (v4): balanced (uniform) priors — count-based prior MERGE-সংখ্যাগরিষ্ঠ
     # dataset-এ likelihood-কে ডুবিয়ে সব MERGE বানিয়ে দেয় (v3 per-class recall:
     # MERGE 1.0 / REVIEW 0.06 / CHANGES 0.0)। Uniform prior-এ সিদ্ধান্ত features-এর।
@@ -123,6 +122,7 @@ def evaluate(model: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any
     rules_agree = actionable_total = actionable_agree = 0
     clear_total = clear_hit = rules_clear_total = rules_clear_hit = 0
     per_class: dict[str, dict[str, int]] = {}
+    by_teacher: dict[str, dict[str, Any]] = {}
     for r in rows:
         feats = r.get("features") or {}
         label = str(r.get("label") or "").upper()
@@ -130,9 +130,16 @@ def evaluate(model: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any
         rec = pred["recommendation"]
         stats = per_class.setdefault(label, {"total": 0, "hit": 0})
         stats["total"] += 1
+        # বাংলা (v5): teacher model অনুযায়ী breakdown — cohere বনাম gemini label shift
+        # আলাদা করে দেখতে সাহায্য করে।
+        teacher = str(r.get("model") or "unknown")
+        t_bucket = by_teacher.setdefault(teacher, {"n": 0, "agree": 0, "labels": {}})
+        t_bucket["n"] += 1
+        t_bucket["labels"][label] = t_bucket["labels"].get(label, 0) + 1
         if rec == label:
             agree += 1
             stats["hit"] += 1
+            t_bucket["agree"] += 1
         # বাংলা: rules-v1 baseline একই eval-এ — NB rules-কে হারাতে না পারলে
         # model বদলানোর কোনো অর্থ নেই (shadow-তে rules-ই live)।
         rules_pred = brain.predict(feats)
@@ -177,6 +184,12 @@ def evaluate(model: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any
         "rules_clear_n": rules_clear_total,
         "per_class_recall": {c: (round(v["hit"] / v["total"], 4) if v["total"] else None)
                              for c, v in sorted(per_class.items())},
+        "by_teacher_model": {
+            m: {"n": v["n"], "agree": v["agree"],
+                "agreement": round(v["agree"] / v["n"], 4) if v["n"] else None,
+                "labels": dict(sorted(v["labels"].items()))}
+            for m, v in sorted(by_teacher.items())
+        },
         "close_recall": round(close_hit / close_total, 4) if close_total else None,
         "close_total": close_total,
         "secret_recall": round(leak_hit / leak_total, 4) if leak_total else None,
