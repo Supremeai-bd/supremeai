@@ -33,10 +33,10 @@ import pytest
 from class_rename_support import ROOT, classes_in, modules_declaring
 
 RENAMED = {
-    "browser/request_models.py": "BrowserServiceScrapeRequest",
-    "core/services/scraper/main.py": "ScraperMicroserviceRequest",
-    "core/api/routes/scraper.py": "EmbeddedScraperRequest",
-    "core/api/routes/browser/_scraping.py": "BrowserProxyScrapeRequest",
+    "apps/browser/request_models.py": "BrowserServiceScrapeRequest",
+    "apps/core/services/scraper/main.py": "ScraperMicroserviceRequest",
+    "apps/core/api/routes/scraper.py": "EmbeddedScraperRequest",
+    "apps/core/api/routes/browser/_scraping.py": "BrowserProxyScrapeRequest",
 }
 
 
@@ -61,9 +61,9 @@ def test_the_four_names_are_distinct():
 
 @pytest.mark.tier1
 @pytest.mark.parametrize("rel", [
-    "core/services/scraper/main.py",
-    "core/api/routes/scraper.py",
-    "core/api/routes/browser/_scraping.py",
+    "apps/core/services/scraper/main.py",
+    "apps/core/api/routes/scraper.py",
+    "apps/core/api/routes/browser/_scraping.py",
 ])
 def test_every_formerly_unbounded_request_now_bounds_its_url(rel):
     """These three accepted an unbounded `url: str` before this fix."""
@@ -73,8 +73,8 @@ def test_every_formerly_unbounded_request_now_bounds_its_url(rel):
 
 @pytest.mark.tier1
 @pytest.mark.parametrize("rel", [
-    "core/services/scraper/main.py",
-    "core/api/routes/scraper.py",
+    "apps/core/services/scraper/main.py",
+    "apps/core/api/routes/scraper.py",
 ])
 def test_the_two_extraction_prompt_requests_bound_it_too(rel):
     """The proxy route (_scraping.py) has no extraction_prompt field at all —
@@ -87,7 +87,7 @@ def test_the_two_extraction_prompt_requests_bound_it_too(rel):
 def test_the_proxy_route_still_has_no_extraction_prompt_field():
     """Confirms the shape difference is real, not an oversight this test should
     have flagged as a missing field."""
-    tree = ast.parse((ROOT / "core/api/routes/browser/_scraping.py").read_text(encoding="utf-8"))
+    tree = ast.parse((ROOT / "apps/core/api/routes/browser/_scraping.py").read_text(encoding="utf-8"))
     cls = next(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == "BrowserProxyScrapeRequest")
     field_names = {t.target.id for t in cls.body if isinstance(t, ast.AnnAssign) and isinstance(t.target, ast.Name)}
     assert field_names == {"url"}, f"BrowserProxyScrapeRequest's fields changed: {field_names}"
@@ -98,20 +98,20 @@ def test_the_handler_signatures_were_updated_not_just_the_declarations():
     """A rename that only touches the class statement and leaves the FastAPI
     handler's type hint on the old name would still work at runtime (FastAPI
     resolves by the bound name in scope) but would be misleading to read."""
-    scraper_src = (ROOT / "core/api/routes/scraper.py").read_text(encoding="utf-8")
+    scraper_src = (ROOT / "apps/core/api/routes/scraper.py").read_text(encoding="utf-8")
     assert "async def scrape(request: EmbeddedScraperRequest" in scraper_src
 
-    micro_src = (ROOT / "core/services/scraper/main.py").read_text(encoding="utf-8")
+    micro_src = (ROOT / "apps/core/services/scraper/main.py").read_text(encoding="utf-8")
     assert "async def scrape(request: ScraperMicroserviceRequest" in micro_src
 
-    proxy_src = (ROOT / "core/api/routes/browser/_scraping.py").read_text(encoding="utf-8")
+    proxy_src = (ROOT / "apps/core/api/routes/browser/_scraping.py").read_text(encoding="utf-8")
     assert "async def scrape(request: BrowserProxyScrapeRequest" in proxy_src
 
 
 @pytest.mark.tier1
 def test_the_reexport_point_uses_the_new_name():
     # gateway/routes/browser/__init__.py (the old duplicate) was deleted as dead code.
-    for rel in ["core/api/routes/browser/__init__.py"]:
+    for rel in ["apps/core/api/routes/browser/__init__.py"]:
         src = (ROOT / rel).read_text(encoding="utf-8")
         assert "BrowserProxyScrapeRequest" in src, f"{rel} does not re-export the renamed class"
         assert "ScrapeRequest" not in src.replace("BrowserProxyScrapeRequest", ""), (
@@ -125,6 +125,6 @@ def test_the_standalone_relay_consumer_was_updated():
     (top-level `request_models` for the standalone deployment layout, or
     `browser.request_models` in the monorepo) — both are the same file, so a
     rename here is a plain identifier rename, not a fallback-pair sync."""
-    src = (ROOT / "browser/main.py").read_text(encoding="utf-8")
+    src = (ROOT / "apps/browser/main.py").read_text(encoding="utf-8")
     assert "BrowserServiceScrapeRequest" in src
     assert "ScrapeRequest" not in src.replace("BrowserServiceScrapeRequest", "")
