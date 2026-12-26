@@ -4,10 +4,18 @@ import {
   detectAiLabIntent,
   detectChatImageIntent,
   detectDirectDashboardActionWithPayload,
+  detectPromptLanguage,
   detectVideoStudioIntent,
   isRunLastCodeCommand,
+  loadUserMemory,
   orchestrateUserIntent,
+  sanitizeSemanticFeatures,
+  toBrainSemanticIntentHint,
 } from './intentOrchestrator';
+import {
+  stubAnalyzerIntent as stubAnalyzer,
+  stubAnalyzerUnavailable,
+} from '../test/analyzerFetchStub';
 
 describe('intentOrchestrator smart commands & adaptive memory', () => {
   it('supports natural EN/BN/Banglish direct dashboard commands', () => {
@@ -29,6 +37,20 @@ describe('intentOrchestrator smart commands & adaptive memory', () => {
     const theme = detectDirectDashboardActionWithPayload('set cyberpunk theme', false);
     expect(theme.action).toBe('set_live_theme');
     expect(theme.payload).toBe('cyberpunk');
+  });
+
+  it('direct matcher gains spoken suffix forms from the shared patterns', () => {
+    // Suffix-tolerant voice forms now single-sourced in voiceIntent and
+    // OR-ed into the typed direct matcher (previously typed-only misses).
+    expect(detectDirectDashboardActionWithPayload('বাংলা বলেন', false).action).toBe(
+      'switch_lang_bn'
+    );
+    expect(detectDirectDashboardActionWithPayload('কালো থিম করেন', false).action).toBe(
+      'toggle_dark_mode'
+    );
+    expect(detectDirectDashboardActionWithPayload('ইংরেজিতে কন', false).action).toBe(
+      'switch_lang_en'
+    );
   });
 
   it('embeds learned brevity and language preferences cleanly into memory prompt', () => {
@@ -276,5 +298,219 @@ describe('orchestrateUserIntent answer-source planning', () => {
     });
     expect(result.source).toBe('gemini');
     expect(result.answerSources).toEqual(['memories', 'history']);
+  });
+
+  it('merges semantic contract v2 fields (sanitized) and builds a Tiny Brain hint', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              source: 'gemini',
+              intent: {
+                brainGoal: 'ai_lab.animate_image',
+                confidence: 1.7,
+                semanticFeatures: ['animate_image', 'bogus_feature', 'animate_image'],
+                preferredCapabilities: ['image_animate', 'bad name!'],
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+      )
+    );
+    const result = await orchestrateUserIntent({
+      promptText: 'what did we discuss about the picnic plans?',
+    });
+    expect(result.brainGoal).toBe('ai_lab.animate_image');
+    expect(result.confidence).toBe(1);
+    expect(result.abstain).toBeUndefined();
+    expect(result.semanticFeatures).toEqual(['animate_image']);
+    expect(result.preferredCapabilities).toEqual(['image_animate']);
+    const hint = toBrainSemanticIntentHint(result);
+    expect(hint).toMatchObject({
+      goal: 'ai_lab.animate_image',
+      confidence: 1,
+      abstain: false,
+      preferred_capabilities: ['image_animate'],
+    });
+  });
+
+  it('turns low analyzer confidence into an explicit abstain', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              source: 'gemini',
+              intent: { brainGoal: 'general', confidence: 0.2 },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+      )
+    );
+    const result = await orchestrateUserIntent({
+      promptText: 'what did we discuss about the picnic plans?',
+    });
+    expect(result.confidence).toBe(0.2);
+    expect(result.abstain).toBe(true);
+    expect(toBrainSemanticIntentHint(result)).toMatchObject({ abstain: true });
+  });
+});
+
+describe('semantic contract v2 sanitizers + brain hint builder', () => {
+  it('drops unknown/duplicate features and non-array input', () => {
+    expect(sanitizeSemanticFeatures(['generate_image', 'nope', 'generate_image', 7])).toEqual([
+      'generate_image',
+    ]);
+    expect(sanitizeSemanticFeatures('generate_image')).toBeUndefined();
+  });
+
+  it('returns null hint when the analyzer supplied no v2 meaning', () => {
+    expect(
+      toBrainSemanticIntentHint({
+        primaryGoal: 'chat',
+        enableSearchGrounding: false,
+        needsClarification: false,
+        recommendedThinkingLevel: 'LOW',
+      })
+    ).toBeNull();
+  });
+
+  it('falls back to semantic features as preferred capabilities for the brain', () => {
+    const hint = toBrainSemanticIntentHint({
+      primaryGoal: 'chat',
+      brainGoal: 'create_video',
+      confidence: 0.8,
+      semanticFeatures: ['create_video'],
+      enableSearchGrounding: false,
+      needsClarification: false,
+      recommendedThinkingLevel: 'MEDIUM',
+    });
+    expect(hint).toMatchObject({
+      goal: 'create_video',
+      complexity: 'medium',
+      preferred_capabilities: ['create_video'],
+    });
+  });
+});
+
+describe('orchestrateUserIntent analyzer-first studio/image arbitration', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('analyzer open_ai_lab wins and the detector supplies the payload', async () => {
+    stubAnalyzer({
+      primaryGoal: 'dashboard_action',
+      dashboardAction: 'open_ai_lab',
+      answerSources: ['web'],
+    });
+    const result = await orchestrateUserIntent({
+      promptText: 'animate this image golden hour light',
+      attachment: {
+        name: 'sunset.jpg',
+        mimeType: 'image/jpeg',
+        data: 'data:image/jpeg;base64,AAAA',
+      },
+    });
+    expect(result.source).toBe('gemini');
+    expect(result.dashboardAction).toBe('open_ai_lab');
+    expect(result.answerSources).toEqual(['web']);
+    const payload = JSON.parse(result.actionPayload || '{}') as { section: string; seed: string };
+    expect(payload.section).toBe('animate-image');
+    expect(payload.seed).toContain('golden hour');
+  });
+
+  it('detector still decides studio routing when the analyzer returns plain chat', async () => {
+    stubAnalyzer({
+      primaryGoal: 'chat',
+      dashboardAction: 'none',
+      answerSources: ['history'],
+    });
+    const result = await orchestrateUserIntent({
+      promptText: 'ekta reels video banao coffee shop er jonno',
+    });
+    expect(result.source).toBe('gemini');
+    expect(result.dashboardAction).toBe('open_video_studio');
+    expect(result.answerSources).toEqual(['history']);
+    const payload = JSON.parse(result.actionPayload || '{}') as {
+      idea: string;
+      aspectRatio?: string;
+    };
+    expect(payload.idea).toContain('coffee shop');
+    expect(payload.aspectRatio).toBe('9:16');
+  });
+
+  it('analyzer build goal overrides the video keyword detector', async () => {
+    stubAnalyzer({
+      primaryGoal: 'build_app',
+      enableProjectBuilder: true,
+      dashboardAction: 'none',
+    });
+    const result = await orchestrateUserIntent({
+      promptText: 'make a reels video app landing page',
+    });
+    expect(result.primaryGoal).toBe('build_app');
+    expect(result.dashboardAction).toBe('none');
+  });
+
+  it('passes the generate_image goal + sanitized payload; drops malformed payloads', async () => {
+    stubAnalyzer({
+      primaryGoal: 'generate_image',
+      dashboardAction: 'none',
+      actionPayload: JSON.stringify({ prompt: 'a red rose', aspectRatio: '16:9' }),
+    });
+    const ok = await orchestrateUserIntent({ promptText: 'create a image of a flower' });
+    expect(ok.primaryGoal).toBe('generate_image');
+    expect(ok.actionPayload).toContain('a red rose');
+
+    stubAnalyzer({
+      primaryGoal: 'generate_image',
+      dashboardAction: 'none',
+      actionPayload: 'not json!!',
+    });
+    const bad = await orchestrateUserIntent({ promptText: 'create a image of a flower' });
+    expect(bad.primaryGoal).toBe('generate_image');
+    expect(bad.actionPayload).toBeUndefined();
+  });
+
+  it('detectPromptLanguage uses the shared Banglish markers', () => {
+    expect(detectPromptLanguage('dhonnobad bondhu, ami bhalo achi')).toBe('banglish');
+    expect(detectPromptLanguage('hello there friend')).toBe('en');
+    expect(detectPromptLanguage('আমি ভালো আছি')).toBe('bn');
+  });
+});
+
+describe('preferredResponseStyle: analyzer-first, regex fallback', () => {
+  const clearMemory = () => window.localStorage.removeItem('supremeai_user_memory_v1');
+
+  it('learns concise from an analyzer paraphrase with no keyword signal', async () => {
+    clearMemory();
+    stubAnalyzer({ primaryGoal: 'chat', preferredResponseStyle: 'concise' });
+    const result = await orchestrateUserIntent({
+      promptText: 'in a nutshell please, what is photosynthesis?',
+    });
+    expect(result.preferredResponseStyle).toBe('concise');
+    expect(loadUserMemory().preferredResponseStyle).toBe('concise');
+  });
+
+  it('lets analyzer detailed override a regex concise signal', async () => {
+    clearMemory();
+    stubAnalyzer({ primaryGoal: 'chat', preferredResponseStyle: 'detailed' });
+    const result = await orchestrateUserIntent({
+      promptText: 'give me a brief step by step guide to brewing tea',
+    });
+    expect(result.preferredResponseStyle).toBe('detailed');
+    expect(loadUserMemory().preferredResponseStyle).toBe('detailed');
+  });
+
+  it('falls back to the prompt regex when the analyzer is unavailable', async () => {
+    clearMemory();
+    stubAnalyzerUnavailable();
+    await orchestrateUserIntent({ promptText: 'give me a brief answer about gravity' });
+    expect(loadUserMemory().preferredResponseStyle).toBe('concise');
   });
 });
