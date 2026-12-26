@@ -405,9 +405,9 @@ def test_security_assessment_rejects_unknown_task_shape(monkeypatch):
 def test_tiny_brain_trains_from_bounded_holdout_and_reports_honest_metrics():
     brain = _HF_TINY_BRAIN.TinySecurityIntentBrain.train_from_file()
     status = brain.status
-    # বাংলা: corpus union merge + PR #2693 (+14 reviewed rows: +9 train, +5 validation) → 197 rows total।
-    assert status["training_examples"] == 144
-    assert status["validation_examples"] == 53
+    # বাংলা: corpus ladder r5-r8 (PR #2808: 197 → 253 rows total: 184 train, 69 validation)।
+    assert status["training_examples"] == 184
+    assert status["validation_examples"] == 69
     assert status["model_only_validation_accuracy"] >= 0.9
     assert status["guarded_route_validation_accuracy"] >= 0.95
     assert status["score_calibrated"] is False
