@@ -53,8 +53,8 @@ ROOT = Path(__file__).resolve().parents[2]
 # shim (canonical = browser/web_scraper.py) — তাই "real implementation" তালিকা থেকে
 # সরানো হয়েছে; shim-এর জন্য নিচে identity টেস্ট আছে (একটাই body = drift অসম্ভব)।
 REAL_IMPLEMENTATIONS = [
-    "browser/web_scraper.py",
-    "core/tools/browser/web_scraper.py",
+    "apps/browser/web_scraper.py",
+    "apps/core/tools/browser/web_scraper.py",
 ]
 
 
@@ -100,7 +100,7 @@ def test_the_one_consumer_that_builds_an_llm_prompt_checks_the_flag():
     the one caller that feeds an LLM never reads the verdict — the module's
     own docstring says deciding what to do with a flagged page is the calling
     layer's job. This was true before this fix too; nothing checked it."""
-    src = (ROOT / "core/tools/browser/ai_web_extractor.py").read_text(encoding="utf-8")
+    src = (ROOT / "apps/core/tools/browser/ai_web_extractor.py").read_text(encoding="utf-8")
     assert "injection_screen" in src, "ai_web_extractor no longer inspects the screening verdict"
     assert "is_injection" in src
     # The guard must run before the prompt is built, not after.
@@ -113,10 +113,10 @@ def test_the_one_consumer_that_builds_an_llm_prompt_checks_the_flag():
 
 @pytest.mark.tier1
 def test_the_fallback_stub_name_is_required_not_accidental():
-    """browser/browser_agent.py's inline WebScraper stub must keep that exact
+    """apps/browser/browser_agent.py's inline WebScraper stub must keep that exact
     name — it is the last branch of a try/except import chain and the code
     below it calls `WebScraper()` unconditionally."""
-    src = (ROOT / "browser/browser_agent.py").read_text(encoding="utf-8")
+    src = (ROOT / "apps/browser/browser_agent.py").read_text(encoding="utf-8")
     assert "class WebScraper:" in src
     assert "WebScraper fallback unavailable" in src
     # The chain it terminates:
@@ -184,7 +184,7 @@ def test_shared_summary_reports_every_field_and_logs_only_on_injection():
 # বাংলা মন্তব্য (#2226 D2): core copy এখন re-export shim — source assertions
 # শুধু canonical (browser/) ও নিচের shim identity টেস্টে।
 BROWSER_AGENT_PAIR = [
-    "browser/browser_agent.py",
+    "apps/browser/browser_agent.py",
 ]
 
 
@@ -199,7 +199,7 @@ def test_embedded_browser_agent_is_a_reexport_shim():
     embedded = importlib.import_module("core.services.scraper.browser_agent")
     assert embedded.BrowserAgent is canonical.BrowserAgent
     assert embedded.BrowseRequest is canonical.BrowseRequest
-    src = _source("core/services/scraper/browser_agent.py")
+    src = _source("apps/core/services/scraper/browser_agent.py")
     assert "from browser.browser_agent import" in src
 
 
