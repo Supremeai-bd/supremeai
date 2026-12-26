@@ -155,3 +155,26 @@ def test_fetch_rows_carries_outcome():
     assert rows[0]["outcome"] == "merged"
     ds = miner.build_dataset(rows)
     assert ds["summary"]["outcome_counts"] == {"merged": 1}
+
+
+def test_enrichment_fills_title_paths_and_preserves_payload_features():
+    brain_payload = {"tier": "clear", "recommendation": "MERGE",
+                     "features": {"n_files": 2, "churn": 45, "secret_hits": 0}}
+    cm_body = _comment(_payload("MERGE", brain=brain_payload))
+
+    def fake_get(url, token):
+        if "/pulls?" in url:
+            return [{"number": 51, "state": "closed", "merged_at": None}] if url.endswith("page=1") else []
+        if "/pulls/51/files" in url:
+            return [{"filename": "src/quota.ts", "status": "modified", "additions": 30, "deletions": 5}]
+        if url.endswith("/pulls/51"):
+            return {"title": "fix(chat): quota banner honesty", "user": {"login": "dev"},
+                    "additions": 30, "deletions": 5, "head": {"sha": "z"}}
+        if "/issues/51/comments" in url:
+            return [{"body": cm_body, "created_at": "2026-12-26T01:00:00Z"}]
+        return []
+
+    rows = miner.fetch_rows("o/r", "tok", max_prs=5, get_json=fake_get, get_text=lambda u, t: "")
+    assert rows[0]["title"] == "fix(chat): quota banner honesty"
+    assert rows[0]["paths"] == ["src/quota.ts"]
+    assert rows[0]["features"]["churn"] == 45  # payload features preserved
