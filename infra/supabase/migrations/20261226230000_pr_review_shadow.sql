@@ -1,1 +1,37 @@
-LS0gVGlueSBCcmFpbiBQUi1yZXZpZXcgdHJpYWdlIHNoYWRvdyB0ZWxlbWV0cnkgKDIwMjYtMTItMjYsIFRJTlktQlJBSU4tUFItUkVWSUVXLVBMQU4gUDApLgotLSBSZXBvIHJlY29yZCBwYXR0ZXJuIChjZi4gMjAyNjEyMjYxMjAwMDBfYnJhaW5fc2hhZG93X2NvbXBhcmlzb25zLnNxbCk6IGFwcGx5IGxpdmUgdmlhCi0tIFN1cGFiYXNlIG1pZ3JhdGlvbiBiZWZvcmUgdGhlIENJIHNoYWRvdyB3cml0ZXIgYWN0aXZhdGVzOyB1bnRpbCB0aGVuIHdyaXRlcyBmYWlsLW9wZW4uCi0tCi0tIFJvd3MgY29udGFpbiBPTkxZIGJvdW5kZWQgaWRlbnRpZmllcnMvc2NvcmVzICh0aWVyIG5hbWVzLCBzY29yZXMsIHJlYXNvbiBjb2Rlcykg4oCUCi0tIG5ldmVyIHJhdyBkaWZmcy9wcm9tcHRzL3RpdGxlcy4gV3JpdHRlbiBiZXN0LWVmZm9ydCBieSBvcHMvY2kvYWlfcHJfcmV2aWV3LnB5Ci0tIChicmFpbl9wcl90cmlhZ2UucmVjb3JkX3NoYWRvdykgd2l0aCB0aGUgc2VydmljZS1yb2xlIGtleTsgUkxTIG9uLCBubyBwb2xpY2llcy4KCkNSRUFURSBUQUJMRSBwdWJsaWMucHJfcmV2aWV3X3NoYWRvdyAoCiAgaWQgYmlnaW50IEdFTkVSQVRFRCBBTFdBWVMgQVMgSURFTlRJVFkgUFJJTUFSWSBLRVksCiAgcmVwbyB0ZXh0LAogIHByX251bWJlciBpbnRlZ2VyLAogIGhlYWRfc2hhIHRleHQsCiAgZGlmZl9mcCB0ZXh0LAogIGJyYWluX3RpZXIgdGV4dCwKICBicmFpbl9yZWNvbW1lbmRhdGlvbiB0ZXh0LAogIGJyYWluX3ZhbHVlIGludGVnZXIsCiAgYnJhaW5fcmlzayBpbnRlZ2VyLAogIGJyYWluX2NvbmZpZGVuY2UgaW50ZWdlciwKICBicmFpbl9hYnN0YWluIGJvb2xlYW4gTk9UIE5VTEwgREVGQVVMVCBmYWxzZSwKICBicmFpbl9yZWFzb25zIGpzb25iIE5PVCBOVUxMIERFRkFVTFQgJ1tdJzo6anNvbmIsCiAgcGFuZWxfcmVjb21tZW5kYXRpb24gdGV4dCwKICBwYW5lbF92YWx1ZSBpbnRlZ2VyLAogIGFncmVlIGJvb2xlYW4sCiAgbW9kZWxfdmVyc2lvbiB0ZXh0LAogIGNyZWF0ZWRfYXQgdGltZXN0YW1wdHogTk9UIE5VTEwgREVGQVVMVCBub3coKQopOwoKQ09NTUVOVCBPTiBUQUJMRSBwdWJsaWMucHJfcmV2aWV3X3NoYWRvdyBJUyAnVGlueSBCcmFpbiBQUi1yZXZpZXcgdHJpYWdlIHNoYWRvdyB0ZWxlbWV0cnkgKGJyYWluIHByZWRpY3Rpb24gdnMgTExNIHBhbmVsIHZlcmRpY3Q7IGJvdW5kZWQgc2NvcmVzIG9ubHksIG5ldmVyIHJhdyBkaWZmcykuIFdyaXR0ZW4gYmVzdC1lZmZvcnQgYnkgQ0kgdmlhIHNlcnZpY2Ugcm9sZTsgZmFpbC1vcGVuIHdoZW4gYWJzZW50Lic7CgpDUkVBVEUgSU5ERVggcHJfcmV2aWV3X3NoYWRvd19jcmVhdGVkX2F0X2lkeAogIE9OIHB1YmxpYy5wcl9yZXZpZXdfc2hhZG93IChjcmVhdGVkX2F0IERFU0MpOwoKQ1JFQVRFIElOREVYIHByX3Jldmlld19zaGFkb3dfbW9kZWxfaWR4CiAgT04gcHVibGljLnByX3Jldmlld19zaGFkb3cgKG1vZGVsX3ZlcnNpb24sIGNyZWF0ZWRfYXQgREVTQyk7CgpBTFRFUiBUQUJMRSBwdWJsaWMucHJfcmV2aWV3X3NoYWRvdyBFTkFCTEUgUk9XIExFVkVMIFNFQ1VSSVRZOwo=
+-- Tiny Brain PR-review triage shadow telemetry (2026-12-26, TINY-BRAIN-PR-REVIEW-PLAN P0).
+-- Repo record pattern (cf. 20261226120000_brain_shadow_comparisons.sql): apply live via
+-- Supabase migration before the CI shadow writer activates; until then writes fail-open.
+--
+-- Rows contain ONLY bounded identifiers/scores (tier names, scores, reason codes) —
+-- never raw diffs/prompts/titles. Written best-effort by ops/ci/ai_pr_review.py
+-- (brain_pr_triage.record_shadow) with the service-role key; RLS on, no policies.
+
+CREATE TABLE public.pr_review_shadow (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  repo text,
+  pr_number integer,
+  head_sha text,
+  diff_fp text,
+  brain_tier text,
+  brain_recommendation text,
+  brain_value integer,
+  brain_risk integer,
+  brain_confidence integer,
+  brain_abstain boolean NOT NULL DEFAULT false,
+  brain_reasons jsonb NOT NULL DEFAULT '[]'::jsonb,
+  panel_recommendation text,
+  panel_value integer,
+  agree boolean,
+  model_version text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+COMMENT ON TABLE public.pr_review_shadow IS 'Tiny Brain PR-review triage shadow telemetry (brain prediction vs LLM panel verdict; bounded scores only, never raw diffs). Written best-effort by CI via service role; fail-open when absent.';
+
+CREATE INDEX pr_review_shadow_created_at_idx
+  ON public.pr_review_shadow (created_at DESC);
+
+CREATE INDEX pr_review_shadow_model_idx
+  ON public.pr_review_shadow (model_version, created_at DESC);
+
+ALTER TABLE public.pr_review_shadow ENABLE ROW LEVEL SECURITY;
