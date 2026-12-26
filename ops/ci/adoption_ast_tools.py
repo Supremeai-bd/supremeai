@@ -239,8 +239,30 @@ def check_ratchet(new: dict, old: dict) -> list[str]:
     return regressions
 
 
+def _self_test() -> bool:
+    """Smoke test (run_all_guards roster-এর জন্য): tiny synthetic package-এ
+    graph + gaps পুরোপুরি চললে True — offline, deterministic, দ্রুত।"""
+    import tempfile
+
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "a.py").write_text("import b\n\ndef f():\n    return b.g()\n", encoding="utf-8")
+            (root / "b.py").write_text("def g():\n    return 1\n", encoding="utf-8")
+            graph = build_graph(root)
+            meta = graph.get("metadata") or {}
+            gaps = analyze_gaps(root)
+            return bool(meta.get("indexed")) and int(meta.get("nodesCount") or 0) >= 4 and "counts" in gaps
+    except Exception:
+        return False
+
+
 # ---------------------------------------------------------------- CLI
 if __name__ == "__main__":
+    import sys as _sys
+
+    if "--self-test" in _sys.argv[1:]:
+        raise SystemExit(0 if _self_test() else 1)
     import argparse as _ap
     _p = _ap.ArgumentParser(description="Adoption AST tools (Phase 0)")
     _sub = _p.add_subparsers(dest="cmd", required=True)
