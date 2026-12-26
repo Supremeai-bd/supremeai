@@ -478,9 +478,9 @@ async def fe_share_get(sid: str):
 
 # ---- browser automation ----
 async def _proxy_browser_automation(path: str, request: Request, method: str = "POST") -> Response:
-    # বাংলা মন্তব্য: BROWSER_SERVICE_URL / RENDER_SCRAPER_URL সেট থাকলে আসল apps/browser সার্ভিসে
-    # ফরোয়ার্ড হবে; না থাকলে আগের মতোই সৎ 503 রিটার্ন করবে।
-    base = (os.getenv("BROWSER_SERVICE_URL") or os.getenv("RENDER_SCRAPER_URL") or "").strip().rstrip("/")
+    # বাংলা মন্তব্য (P0-2): শুধু BROWSER_SERVICE_URL (supremeai-browser-live) ব্যবহার হবে;
+    # RENDER_SCRAPER_URL আসলে Worker B, তাই সেটি ব্রাউজার অটোমেশনে ফলব্যাক হবে না।
+    base = (os.getenv("BROWSER_SERVICE_URL") or "").strip().rstrip("/")
     if not base:
         raise HTTPException(status_code=503, detail="Browser automation is not configured on this gateway.")
     body = await request.body() if method != "GET" else b""

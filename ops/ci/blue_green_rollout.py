@@ -183,10 +183,12 @@ def build_pairs(
                 service_id_env="RENDER_MCP_SERVICE_ID",
                 api_key_env="RENDER_API_KEY_PAYKARI",
             ),
-            BackendSlot(
-                name="supremeai-mcp-backup",
-                url=_normalize_backend_url(os.environ.get("RENDER_MCP_BACKUP_URL", "").strip()) or "",
-                health_path="/health",
+            _slot_from_registry(
+                svcs,
+                "mcp_backup",
+                default_name="supremeai-mcp-tower",
+                default_health="/health",
+                url_env="RENDER_MCP_BACKUP_URL",
                 service_id_env="RENDER_MCP_BACKUP_SERVICE_ID",
                 api_key_env="RENDER_API_KEY_4",
             ),
