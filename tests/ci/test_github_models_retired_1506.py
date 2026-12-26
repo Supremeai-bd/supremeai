@@ -13,8 +13,8 @@ REPO = Path(__file__).resolve().parents[2]
 
 # Runtime surfaces that offer, validate or count AI-provider keys.
 SURFACES = [
-    "core/api/routes/pool.py",
-    "core/api/routes/ide_trio.py",
+    "apps/core/api/routes/pool.py",
+    "apps/core/api/routes/ide_trio.py",
     "ops/ops/daily_key_verifier.py",
     "infra/edge-gateway/src/lib/poolStore.ts",
     "infra/edge-gateway/src/lib/poolProvidersManifest.ts",
@@ -44,7 +44,7 @@ def test_retired_github_models_not_offered_or_probed():
 def test_pool_manifest_still_lists_live_providers():
     import ast
 
-    tree = ast.parse((REPO / "core/api/routes/pool.py").read_text(encoding="utf-8"))
+    tree = ast.parse((REPO / "apps/core/api/routes/pool.py").read_text(encoding="utf-8"))
     ids = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == "PROVIDER_MANIFEST" for t in node.targets):

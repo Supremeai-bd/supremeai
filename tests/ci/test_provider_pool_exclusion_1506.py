@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-AR_PATH = ROOT / "gateway" / "service" / "adaptive_routing.py"
+AR_PATH = ROOT / "apps" / "gateway" / "service" / "adaptive_routing.py"
 
 
 def _load_adaptive_routing():
@@ -39,8 +39,8 @@ def test_regular_suffix_key_still_in_pool():
 
 def test_both_scan_sites_use_the_pool_filter():
     """সোর্স-কনট্র্যাক্ট: দুই স্ক্যান-সাইটই adaptive_routing এর ফিল্টার ইমপোর্ট/ব্যবহার করে।"""
-    chain_src = (ROOT / "gateway" / "provider_chain.py").read_text(encoding="utf-8")
-    pool_src = (ROOT / "gateway" / "service" / "pool.py").read_text(encoding="utf-8")
+    chain_src = (ROOT / "apps" / "gateway" / "provider_chain.py").read_text(encoding="utf-8")
+    pool_src = (ROOT / "apps" / "gateway" / "service" / "pool.py").read_text(encoding="utf-8")
     assert "is_shared_pool_key_env" in chain_src, "provider_chain.py স্ক্যানে পুল-ফিল্টার হারিয়ে গেছে"
     assert "is_shared_pool_key_env" in pool_src, "pool.py স্ক্যানে পুল-ফিল্টার হারিয়ে গেছে"
     ar_src = AR_PATH.read_text(encoding="utf-8")

@@ -20,7 +20,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "core/scripts"))
+sys.path.insert(0, str(ROOT / "apps/core/scripts"))
 
 
 def _module():
@@ -30,7 +30,7 @@ def _module():
     """
     import ast
 
-    src = (ROOT / "core/scripts/validate_openapi.py").read_text(encoding="utf-8")
+    src = (ROOT / "apps/core/scripts/validate_openapi.py").read_text(encoding="utf-8")
     tree = ast.parse(src)
     wanted = {"_operations", "compare_with_committed"}
     nodes = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in wanted}
@@ -184,7 +184,7 @@ def test_duplicate_operation_ids_are_detected():
 def test_committed_specs_are_valid_openapi():
     """বাংলা: দুটো committed স্পেকের প্রতিটি operationId অনন্য — রেপো-স্তরের গ্যারান্টি।"""
     guard = _guard()
-    for name in ("core/openapi.json", "gateway/openapi.json"):
+    for name in ("apps/core/openapi.json", "apps/gateway/openapi.json"):
         path = guard.ROOT / name
         assert path.exists(), f"{name} committed থাকা চাই"
         import json
@@ -204,7 +204,7 @@ def test_committed_specs_declare_servers():
     sys.path.insert(0, str(guard.ROOT / "ops/ci"))
     from openapi_servers import servers_for
 
-    for name, service in (("core/openapi.json", "core"), ("gateway/openapi.json", "gateway")):
+    for name, service in (("apps/core/openapi.json", "core"), ("apps/gateway/openapi.json", "gateway")):
         spec = json.loads((guard.ROOT / name).read_text(encoding="utf-8"))
         urls = [s.get("url") for s in (spec.get("servers") or [])]
         assert urls == [s["url"] for s in servers_for(service)], f"{name}: servers drifted"
@@ -242,6 +242,6 @@ def test_committed_core_spec_contains_the_prometheus_scrape_route():
     ডকুমেন্টেশন আবার মিথ্যা বলা শুরু করবে, আর ZAP ওই endpoint স্ক্যান করবে না।
     """
     guard = _guard()
-    spec = json.loads((guard.ROOT / "core/openapi.json").read_text(encoding="utf-8"))
+    spec = json.loads((guard.ROOT / "apps/core/openapi.json").read_text(encoding="utf-8"))
     assert "/api/admin/metrics" in spec["paths"], sorted(p for p in spec["paths"] if "metrics" in p)
     assert "get" in spec["paths"]["/api/admin/metrics"]

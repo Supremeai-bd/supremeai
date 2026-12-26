@@ -43,7 +43,7 @@ def test_callers_keep_their_checkout_and_do_not_repeat_it():
     বরং **পাহারা** পেত। এখন একটাই ভার্সন, আর সেটি প্রোডাকশন ইমেজ থেকেই।
     """
     workflow = nightly_workflow()
-    docker = (ROOT / "core" / "Dockerfile").read_text(encoding="utf-8")
+    docker = (ROOT / "apps" / "core" / "Dockerfile").read_text(encoding="utf-8")
     canonical = re.search(
         r"^FROM\s+python:(\d+\.\d+)", docker, flags=re.MULTILINE
     ).group(1)
@@ -85,7 +85,7 @@ def test_main_checkout_remains_a_rollout_exception():
 
 def test_python_version_single_source_holds():
     """একমাত্র উৎস .python-version; কোনো workflow/composite-এ ভার্সন লেখা নেই (#2076)।"""
-    docker = (ROOT / "core" / "Dockerfile").read_text(encoding="utf-8")
+    docker = (ROOT / "apps" / "core" / "Dockerfile").read_text(encoding="utf-8")
     canonical = re.search(
         r"^FROM\s+python:(\d+\.\d+)", docker, flags=re.MULTILINE
     ).group(1)
