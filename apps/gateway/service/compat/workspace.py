@@ -531,7 +531,7 @@ async def _proxy_browser_automation(path: str, request: Request, method: str = "
         if val:
             headers[hdr] = val
     try:
-        async with httpx.AsyncClient(timeout=12.0, follow_redirects=False) as client:
+        async with httpx.AsyncClient(timeout=25.0, follow_redirects=False) as client:
             upstream = await client.request(method, f"{base}{path}", content=body, headers=headers)
         return Response(
             content=upstream.content,
