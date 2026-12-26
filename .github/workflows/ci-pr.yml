@@ -118,6 +118,13 @@ jobs:
         run: |
           echo "::error::fast-preflight ব্যর্থ — fail-closed (required check skip নয়)"
           exit 1
+      - uses: ./.github/actions/python-setup
+        with:
+          checkout: false
+          cache: pip
+          cache-dependency-path: |
+            apps/core/requirements.lock
+            apps/gateway/requirements.lock
       - name: Discover prior failed checks (trusted API, read-only)
         id: discover
         env:
@@ -424,7 +431,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        shard: [battery, guards]
+        shard: [battery-1, battery-2, battery-3, guards]
     steps:
       - name: Fail-closed on fast-gate result (not skip)
         if: ${{ needs.fast-preflight.result != 'success' || needs.priority-retry.result != 'success' }}
@@ -449,12 +456,6 @@ jobs:
             echo "::warning::uv install failed — falling back to pip"
             python -m pip install -r apps/core/requirements.lock -r apps/gateway/requirements.lock "${heavy_deps[@]}"
           fi
-      - name: Advisory fast-preflight (measurement only)
-        if: matrix.shard == 'guards'
-        continue-on-error: true
-        run: |
-          python ops/ci/advisory_fast_preflight.py --changed-since "origin/${{ github.event.pull_request.base.ref }}" \
-            --budget 30 --write-report /tmp/preflight-report.json
       - name: Critical Security & Architecture Guards Suite
         if: matrix.shard == 'guards'
         run: |
@@ -464,7 +465,9 @@ jobs:
           python ops/ops/wiring_atlas.py --check
       - name: Detect public-mirror-only fast lane
         id: mirror_scope
-        if: matrix.shard == 'battery'
+        if: startsWith(matrix.shard, 'battery')
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
           # বাংলা মন্তব্য (2026-12-26): PR-এর সব পরিবর্তিত ফাইল শুধু public-mirror/** হলে
           # ভারী ১,৯২৮ Python টেস্ট স্কিপ করে শুধু route-parity টেস্ট (~৫ সেকেন্ড) চালানো হবে।
@@ -472,27 +475,35 @@ jobs:
           if [ -n "$changed" ] && ! echo "$changed" | grep -qv '^public-mirror/'; then
             echo "mirror_only=true" >> "$GITHUB_OUTPUT"
             echo "⚡ public-mirror/**-only PR detected — running route-parity fast lane instead of full Python battery."
+            mkdir -p "$RUNNER_TEMP/cov/$SHARD" && touch "$RUNNER_TEMP/cov/$SHARD/MIRROR_ONLY"
             python -c "import pytest, sys; sys.exit(pytest.main(['-q', 'tests/ci/' + 'test_public_mirror_route_parity.py']))"
           else
             echo "mirror_only=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Run Full Unit & Component Guard Battery
-        if: matrix.shard == 'battery' && steps.mirror_scope.outputs.mirror_only != 'true'
+        if: startsWith(matrix.shard, 'battery') && steps.mirror_scope.outputs.mirror_only != 'true'
         # বাংলা (#2266): suspected hang case must remain truly offline; empty values
         # override repository/runner-level configuration without inventing fake endpoints.
+        # বাংলা (shard): battery এখন ৩ shard; প্রতিটি shard নিজের টেস্ট-সেট চালায় এবং
+        # নিজের coverage data-file লেখে — সব shard শেষে coverage-gate job একত্র করে।
         env:
           CORE_API_URL: ""
           SUPREMEAI_AGENT_TOOLS: ""
+          SHARD: ${{ matrix.shard }}
+          COVERAGE_FILE: ${{ runner.temp }}/cov/${{ matrix.shard }}/.coverage
         run: |
+          python ops/ci/split_battery_args.py --config config/ci/pr-battery.args --root . \
+            --shards 3 --index "${SHARD##*-}" --out "$RUNNER_TEMP/battery-shard.args"
           for attempt in 1 2; do
             set +e
+            rm -rf "$RUNNER_TEMP/cov/$SHARD" && mkdir -p "$RUNNER_TEMP/cov/$SHARD"
             python ops/ci/run_pytest_budgeted.py \
               --budget-seconds 330 --stall-seconds 90 \
               --status-json /tmp/pr-battery-status.json \
-              --coverage-json /tmp/pr-coverage.json -- \
-              "@config/ci/pr-battery.args" -n auto --dist worksteal \
+              --coverage-json "$COVERAGE_FILE" -- \
+              "@$RUNNER_TEMP/battery-shard.args" -n auto --dist worksteal \
               --junitxml=/tmp/pr-battery.xml \
-              --cov=apps/core --cov=apps/gateway --cov=apps/browser --cov-config=apps/core/.coveragerc --cov-report= --cov-report=json:/tmp/pr-coverage.json
+              --cov=apps/core --cov=apps/gateway --cov=apps/browser --cov-config=apps/core/.coveragerc --cov-report=
             rc=$?
             set -e
             if [ "$rc" -eq 0 ]; then
@@ -524,8 +535,25 @@ jobs:
             fi
             exit "$rc"
           done
+      - name: Stage battery coverage shard for the combined coverage gate
+        if: ${{ always() && startsWith(matrix.shard, 'battery') }}
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/cov/$SHARD"
+          cp -f /tmp/pr-battery-status.json "$RUNNER_TEMP/cov/$SHARD/" 2>/dev/null || true
+          cp -f /tmp/pr-battery.xml "$RUNNER_TEMP/cov/$SHARD/" 2>/dev/null || true
+      - name: Upload battery coverage shard (combined by coverage-gate)
+        if: ${{ always() && startsWith(matrix.shard, 'battery') }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: pr-battery-cov-${{ matrix.shard }}
+          path: ${{ runner.temp }}/cov/${{ matrix.shard }}/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 1
       - name: Summarize failed PR battery cases for API-visible diagnostics
-        if: always() && matrix.shard == 'battery'
+        if: always() && startsWith(matrix.shard, 'battery')
         env:
           JUNIT_REPORT: /tmp/pr-battery.xml
         run: |
@@ -552,48 +580,81 @@ jobs:
           if failures:
               print(f"::error::PR battery reported {len(failures)} failing/error test case(s)")
           PY
-      - name: Coverage gate (PR lane — floors measured on this battery; core+gateway+browser)
-        if: ${{ !cancelled() && matrix.shard == 'battery' && steps.mirror_scope.outputs.mirror_only != 'true' }}
-        run: |
-          set -uo pipefail
-          if [ ! -f /tmp/pr-coverage.json ]; then
-            # বাংলা (#2266): দেখানো লক্ষণ (coverage নেই)-এর আগে আসল halt reason/test দেখাও।
-            python ops/ci/battery_status_summary.py /tmp/pr-battery-status.json || true
-            python - <<'PY'
-          import json
-          from pathlib import Path
-
-          path = Path("/tmp/pr-battery-status.json")
-          try:
-              status = json.loads(path.read_text(encoding="utf-8"))
-          except (OSError, json.JSONDecodeError):
-              status = {}
-          outcome = status.get("outcome")
-          where = str(status.get("where") or "unknown test/location")
-          where = where.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-          if outcome in {"stall-abort", "deadline-abort", "hard-kill"}:
-              print(f"::error title=PR battery {outcome}::{where}")
-          else:
-              print("::error::no /tmp/pr-coverage.json — battery produced no coverage; see status above")
-          PY
-            exit 1
-          fi
-          python ops/ci/coverage_quality_gate.py /tmp/pr-coverage.json ops/ci/coverage_policy.yaml \
-            --profile pr-lane --tiers overall,critical,important,gateway,browser 2>&1 | tee /tmp/pr-coverage-gate.txt
-          rc="${PIPESTATUS[0]}"
-          {
-            echo "### Coverage quality gate (PR lane)"
-            echo '```'
-            grep -E "Coverage|coverage|tier|Gate|Profile" /tmp/pr-coverage-gate.txt | sed -E 's/\x1b\[[0-9;]*m//g' | head -n 30
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          exit "$rc"
       - name: Import-time ratchet + contract fuzz (Phase 0)
         if: matrix.shard == 'guards'
         run: |
           python ops/ci/import_time_ratchet.py
           python -m pip install "schemathesis==4.35.2" --quiet
           python ops/ci/contract_fuzz_guard.py --check --max-time 30
+
+  # ── ②b Combined coverage gate: battery shards → একটি coverage রিপোর্ট ─────────
+  coverage-gate:
+    name: "PR Coverage Gate (Tier 2 combined battery shards)"
+    needs: [tests]
+    if: ${{ always() && needs.tests.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/python-setup
+        with:
+          checkout: false
+      - name: Install coverage tooling
+        run: python -m pip install -q coverage loguru pyyaml
+      - name: Download battery coverage shards
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          pattern: pr-battery-cov-*
+          path: ${{ runner.temp }}/cov-in
+          merge-multiple: false
+      - name: Combine shards into one coverage report
+        id: combine
+        run: |
+          set -uo pipefail
+          shopt -s nullglob
+          dirs=("$RUNNER_TEMP"/cov-in/pr-battery-cov-*)
+          if [ "${#dirs[@]}" -eq 0 ]; then
+            echo "::error::no battery shard artifacts — the battery did not produce coverage"
+            python ops/ci/battery_status_summary.py /nonexistent-status.json || true
+            exit 1
+          fi
+          mirror=0
+          for d in "${dirs[@]}"; do [ -f "$d/MIRROR_ONLY" ] && mirror=$((mirror+1)); done
+          if [ "$mirror" -eq "${#dirs[@]}" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "public-mirror-only PR — battery and coverage gate skipped (route-parity lane ran)."
+            exit 0
+          fi
+          files=()
+          for d in "${dirs[@]}"; do
+            for f in "$d"/.coverage*; do files+=("$f"); done
+          done
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::battery shards produced no coverage data files"
+            python ops/ci/battery_status_summary.py "$(ls "$RUNNER_TEMP"/cov-in/pr-battery-cov-*/pr-battery-status.json 2>/dev/null | head -n1)" || true
+            exit 1
+          fi
+          coverage combine --rcfile apps/core/.coveragerc --keep "${files[@]}"
+          coverage json --rcfile apps/core/.coveragerc -o /tmp/pr-coverage.json
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+      - name: Coverage gate (PR lane — floors measured on this battery; core+gateway+browser)
+        if: ${{ steps.combine.outputs.skip != 'true' }}
+        run: |
+          set -uo pipefail
+          python ops/ci/coverage_quality_gate.py /tmp/pr-coverage.json ops/ci/coverage_policy.yaml \
+            --profile pr-lane --tiers overall,critical,important,gateway,browser 2>&1 | tee /tmp/pr-coverage-gate.txt
+          rc="${PIPESTATUS[0]}"
+          {
+            echo "### Coverage quality gate (PR lane, combined shards)"
+            echo '```'
+            grep -E "Coverage|coverage|tier|Gate|Profile" /tmp/pr-coverage-gate.txt | sed -E 's/\x1b\[[0-9;]*m//g' | head -n 30
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
 
   # ── (parallel) CodeQL — changed-language scoped, fail-closed ──────────────────
   codeql:
@@ -860,7 +921,7 @@ jobs:
   # ── ④ Auto-merge: all CI, trusted approval decision, and freshness must succeed ──
   auto-merge:
     name: "Auto-Merge (enable squash)"
-    needs: [fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, trivy, osv-pr, branch-freshness, rank-gate]
+    needs: [fast-preflight, priority-retry, checks, tests, coverage-gate, codeql, edge-gateway, trivy, osv-pr, branch-freshness, rank-gate]
     # always() disables Actions' implicit success() shortcut, so enumerate every
     # dependency explicitly. Failure, skipped, cancelled, or unknown all block.
     if: >-
@@ -869,6 +930,7 @@ jobs:
       needs.priority-retry.result == 'success' &&
       needs.checks.result == 'success' &&
       needs.tests.result == 'success' &&
+      needs.coverage-gate.result == 'success' &&
       needs.codeql.result == 'success' &&
       needs.edge-gateway.result == 'success' &&
       needs.trivy.result == 'success' &&
@@ -1067,7 +1129,7 @@ jobs:
     name: "Summarize Workflow Warnings"
     if: always() && needs.rank-gate.outputs.is_rank_1 == 'true'
     continue-on-error: true
-    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, branch-freshness, auto-merge, trivy, osv-pr]
+    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, coverage-gate, codeql, edge-gateway, branch-freshness, auto-merge, trivy, osv-pr]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
