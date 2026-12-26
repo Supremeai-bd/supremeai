@@ -138,6 +138,9 @@ def train_nb(rows: list[dict[str, Any]], version: str = "brain-pr-triage-nb-v1")
                              "params": params, "author_stats": author_stats,
                              "author_prior": author_prior, "priors": "uniform"}
     model["temperature"] = fit_temperature(model, rows)
+    text_model = train_text_nb(rows, classes)
+    if text_model:
+        model["text_nb"] = text_model
     return model
 
 
@@ -153,7 +156,8 @@ def evaluate(model: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any
     for r in rows:
         feats = r.get("features") or {}
         label = str(r.get("label") or "").upper()
-        pred = brain.predict_nb(model, feats)
+        nb_feats = {**feats, "title": r.get("title") or "", "paths": r.get("paths") or []}
+        pred = brain.predict_nb(model, nb_feats)
         rec = pred["recommendation"]
         stats = per_class.setdefault(label, {"total": 0, "hit": 0})
         stats["total"] += 1
@@ -284,6 +288,33 @@ def synthetic_rows(per_class: int, seed: int = 42) -> list[dict[str, Any]]:
                          "pr_number": 10 ** 9 + idx, "repo": "synthetic"})
             idx += 1
     return rows
+
+
+def train_text_nb(rows: list[dict[str, Any]], classes: list[str],
+                  alpha: float = 1.0, max_vocab: int = 3000) -> dict[str, Any] | None:
+    """Title/path token counts থেকে multinomial NB (stdlib, vocabulary capped)।
+
+    বাংলা: row-এ title/paths না থাকলে (পুরনো dataset) None — hybrid বন্ধ থাকে,
+    Gaussian-only artifact তৈরি হয় (backward compatible)।
+    """
+    index = {c: i for i, c in enumerate(classes)}
+    counts: dict[str, list[int]] = {}
+    totals = [0] * len(classes)
+    seen = 0
+    for r in rows:
+        label = str(r.get("label") or "").upper()
+        if label not in index or not (r.get("title") or r.get("paths")):
+            continue
+        seen += 1
+        for tok in brain.text_tokens(str(r.get("title") or ""), list(r.get("paths") or [])):
+            bucket = counts.setdefault(tok, [0] * len(classes))
+            bucket[index[label]] += 1
+            totals[index[label]] += 1
+    if seen == 0 or not counts:
+        return None
+    ranked = sorted(counts.items(), key=lambda kv: -sum(kv[1]))[:max_vocab]
+    return {"alpha": alpha, "classes": classes, "totals": totals,
+            "vocab": {tok: vals for tok, vals in ranked}}
 
 
 def main(argv: list[str] | None = None) -> int:

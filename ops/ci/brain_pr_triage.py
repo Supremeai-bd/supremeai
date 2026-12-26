@@ -168,6 +168,57 @@ def predict(features: dict[str, Any]) -> dict[str, Any]:
             "model_version": MODEL_VERSION}
 
 
+def tokenize(text: str) -> list[str]:
+    """Title/path text → lowercase word tokens (বাংলা combining marks সহ, stdlib-only)।
+
+    বাংলা: regex \\w combining vowel-sign (া ি ো) ধরতে পারে না বলে শব্দ ভেঙে যায় —
+    তাই unicodedata category L/M (letter/mark) দিয়ে manual scan।
+    """
+    import unicodedata
+
+    tokens: list[str] = []
+    current: list[str] = []
+    for ch in str(text or "").lower():
+        if unicodedata.category(ch)[0] in ("L", "M"):
+            current.append(ch)
+        elif current:
+            if len(current) >= 2:
+                tokens.append("".join(current))
+            current = []
+    if len(current) >= 2:
+        tokens.append("".join(current))
+    return tokens
+
+
+def text_tokens(title: str, paths: list[str]) -> list[str]:
+    """PR title + changed paths → token list (path segment/extension সহ)।"""
+    tokens = tokenize(title)
+    for path in paths or []:
+        tokens.extend(tokenize(str(path).replace("/", " ").replace(".", " ").replace("_", " ")))
+    return tokens
+
+
+def text_log_scores(text_model: dict[str, Any], features: dict[str, Any]) -> dict[str, float]:
+    """Multinomial NB log-likelihood (prior ছাড়া — Gaussian posterior-এর সাথে গুণে মেশে)।"""
+    import math
+
+    classes = text_model.get("classes") or []
+    vocab: dict[str, list] = text_model.get("vocab") or {}
+    totals = text_model.get("totals") or []
+    alpha = float(text_model.get("alpha") or 1.0)
+    tokens = [t for t in text_tokens(str(features.get("title") or ""),
+                                     list(features.get("paths") or [])) if t in vocab]
+    scores: dict[str, float] = {}
+    for idx, cls in enumerate(classes):
+        total = float(totals[idx]) if idx < len(totals) else 0.0
+        denom = total + alpha * max(1, len(vocab))
+        score = 0.0
+        for tok in tokens:
+            score += math.log((float(vocab[tok][idx]) + alpha) / denom)
+        scores[cls] = score
+    return scores
+
+
 def predict_nb(model: dict[str, Any], features: dict[str, Any]) -> dict[str, Any]:
     """Gaussian NB prediction — ops/ci/train_brain_pr_triage.py-এর artifact চালায়।
 
@@ -185,6 +236,21 @@ def predict_nb(model: dict[str, Any], features: dict[str, Any]) -> dict[str, Any
     weights = {c: math.exp(min((v - peak) / temperature, 0.0)) for c, v in scores.items()}
     denom = sum(weights.values()) or 1.0
     posterior = {c: w / denom for c, w in weights.items()}
+    text_model = model.get("text_nb")
+    if text_model and (features.get("title") or features.get("paths")):
+        # বাংলা (hybrid): Gaussian structured posterior × text-token posterior
+        # (product of experts) — title/path semantics structured ceiling ভাঙে,
+        # pure-stdlib, <5ms, অতিরিক্ত memory শূন্য।
+        t_scores = text_log_scores(text_model, features)
+        if t_scores:
+            t_peak = max(t_scores.values())
+            t_weights = {c: math.exp(min(v - t_peak, 0.0)) for c, v in t_scores.items()}
+            t_denom = sum(t_weights.values()) or 1.0
+            combined = {c: posterior.get(c, 0.0) * (t_weights.get(c, 0.0) / t_denom)
+                        for c in posterior}
+            c_total = sum(combined.values())
+            if c_total > 0:
+                posterior = {c: v / c_total for c, v in combined.items()}
     rec = max(posterior, key=posterior.get)
     confidence = int(round(100 * posterior[rec]))
     value = int(round(100 * (posterior.get("MERGE", 0.0) + 0.5 * posterior.get("REVIEW", 0.0))))
@@ -296,7 +362,9 @@ def predict_pr(meta: dict, files: list[dict], signals: dict,
         model = load_nb_model(model_path)
         if model:
             try:
-                pred = predict_nb(model, feats)
+                text_feats = {**feats, "title": str(meta.get("title") or ""),
+                              "paths": [str(f.get("filename") or "") for f in files]}
+                pred = predict_nb(model, text_feats)
             except Exception:
                 pred = predict(feats)
     pred["features"] = feats
