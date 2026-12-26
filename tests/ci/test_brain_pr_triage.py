@@ -1,1 +1,101 @@
-IiIiVGlueSBCcmFpbiBQUiB0cmlhZ2UgKHNoYWRvdyBQMCkg4oCUIG9wcy9jaS9icmFpbl9wcl90cmlhZ2UucHkuCgrgpqzgpr7gpoLgprLgpr46IHByZWRpY3Rpb24g4Ka24KeB4Kan4KeBIHNoYWRvdyDgpqrgprDgpr/gpq7gpr7gpqrgp4fgprAg4Kac4Kao4KeN4KavIOKAlCBwYW5lbCB2ZXJkaWN0LeCmj+CmsCDgprjgpr7gpqXgp4cgYWdyZWVtZW50LeCmhwpicmFpbiBpbXByb3ZlbWVudC3gpo/gprAg4Kau4Ka+4Kaq4KWkIFJhdyBkaWZmIOCmleCmluCmqOCniyBpbnB1dCDgpqjgpq/gprwsIGJvdW5kZWQgZmVhdHVyZXMg4Kau4Ka+4Kak4KeN4Kaw4KWkCiIiIgoKZnJvbSBfX2Z1dHVyZV9fIGltcG9ydCBhbm5vdGF0aW9ucwoKaW1wb3J0IGpzb24KCmZyb20gb3BzLmNpIGltcG9ydCBicmFpbl9wcl90cmlhZ2UgYXMgYnJhaW4KCgpkZWYgX21ldGEoKiprdyk6CiAgICBtZXRhID0geyJ0aXRsZSI6ICJmaXgoY2hhdCk6IHF1b3RhIGJhbm5lciBob25lc3R5IiwgInVzZXIiOiB7ImxvZ2luIjogImRldiJ9LAogICAgICAgICAgICAiaGVhZCI6IHsicmVmIjogImZlYXR1cmUveCIsICJzaGEiOiAiYWJjIn0sICJhZGRpdGlvbnMiOiA0MCwgImRlbGV0aW9ucyI6IDV9CiAgICBtZXRhLnVwZGF0ZShrdykKICAgIHJldHVybiBtZXRhCgoKZGVmIF9maWxlcygqZW50cmllcyk6CiAgICByZXR1cm4gW2RpY3QoemlwKCgic3RhdHVzIiwgImZpbGVuYW1lIiwgImFkZGl0aW9ucyIsICJkZWxldGlvbnMiKSwgZSkpIGZvciBlIGluIGVudHJpZXNdCgoKZGVmIHRlc3Rfc21hbGxfY2xlYW5fcHJfd2l0aF90ZXN0c19jYW5fYmVfY2xlYXIoKToKICAgIGZpbGVzID0gX2ZpbGVzKCgibW9kaWZpZWQiLCAic3JjL2EudHMiLCAzMCwgNSksICgibW9kaWZpZWQiLCAic3JjL2EudGVzdC50cyIsIDEwLCAwKSkKICAgIHByZWQgPSBicmFpbi5wcmVkaWN0X3ByKF9tZXRhKCksIGZpbGVzLCB7fSwgW10sIHsic3RhdGUiOiAicGFzc2VkIiwgImtpbmQiOiAiIn0pCiAgICBhc3NlcnQgcHJlZFsicmVjb21tZW5kYXRpb24iXSA9PSAiTUVSR0UiIGFuZCBwcmVkWyJhYnN0YWluIl0gaXMgRmFsc2UKICAgIGFzc2VydCBwcmVkWyJ0aWVyIl0gPT0gImNsZWFyIiBhbmQgcHJlZFsibW9kZWxfdmVyc2lvbiJdID09IGJyYWluLk1PREVMX1ZFUlNJT04KICAgIGFzc2VydCAidGVzdHNfcHJlc2VudCIgaW4gcHJlZFsicmVhc29ucyJdIGFuZCAiY2lfcGFzc2VkIiBpbiBwcmVkWyJyZWFzb25zIl0KICAgIGFzc2VydCBwcmVkWyJmZWF0dXJlcyJdWyJuX2ZpbGVzIl0gPT0gMiBhbmQgcHJlZFsiZmVhdHVyZXMiXVsic2VjcmV0X2hpdHMiXSA9PSAwCgoKZGVmIHRlc3Rfc2VjcmV0X2hpdF9mb3JjZXNfY2hhbmdlc19hbmRfcmlza3lfdGllcigpOgogICAgZmlsZXMgPSBfZmlsZXMoKCJtb2RpZmllZCIsICJvcHMveC5weSIsIDIwLCAwKSkKICAgIHByZWQgPSBicmFpbi5wcmVkaWN0X3ByKF9tZXRhKCksIGZpbGVzLCB7fSwgWyJvcHMveC5weSJdLCB7InN0YXRlIjogInBhc3NlZCIsICJraW5kIjogIiJ9KQogICAgYXNzZXJ0IHByZWRbInJlY29tbWVuZGF0aW9uIl0gPT0gIkNIQU5HRVMiIGFuZCBwcmVkWyJ0aWVyIl0gPT0gInJpc2t5IgogICAgYXNzZXJ0IHByZWRbInNlY3VyaXR5X3Jpc2siXSA+PSA2MCBhbmQgInNlY3JldF9oaXQiIGluIHByZWRbInJlYXNvbnMiXQoKCmRlZiB0ZXN0X3NlY3JldF9vbmx5X2luX3Rlc3RzX2RvZXNfbm90X2ZvcmNlX2NoYW5nZXMoKToKICAgIGZpbGVzID0gX2ZpbGVzKCgibW9kaWZpZWQiLCAidGVzdHMvdGVzdF94LnB5IiwgMjAsIDApKQogICAgcHJlZCA9IGJyYWluLnByZWRpY3RfcHIoX21ldGEoKSwgZmlsZXMsIHt9LCBbInRlc3RzL3Rlc3RfeC5weSJdLCBOb25lKQogICAgYXNzZXJ0IHByZWRbInJlY29tbWVuZGF0aW9uIl0gIT0gIkNIQU5HRVMiIGFuZCAic2VjcmV0X2hpdF90ZXN0X29ubHkiIGluIHByZWRbInJlYXNvbnMiXQoKCmRlZiB0ZXN0X2NpX2NvZGVfZmFpbHVyZV9mbG9vcnNfY2hhbmdlcygpOgogICAgZmlsZXMgPSBfZmlsZXMoKCJtb2RpZmllZCIsICJzcmMvYS50cyIsIDEwLCAyKSkKICAgIHByZWQgPSBicmFpbi5wcmVkaWN0X3ByKF9tZXRhKCksIGZpbGVzLCB7fSwgW10sIHsic3RhdGUiOiAiZmFpbGVkIiwgImtpbmQiOiAiY29kZSJ9KQogICAgYXNzZXJ0IHByZWRbInJlY29tbWVuZGF0aW9uIl0gPT0gIkNIQU5HRVMiIGFuZCAiY2lfZmFpbGVkX2NvZGUiIGluIHByZWRbInJlYXNvbnMiXQoKCmRlZiB0ZXN0X3JldmVydF9zaWduYWxfYXRfbGVhc3RfcmV2aWV3X3dpdGhfY29uZmlkZW5jZV9ib29zdCgpOgogICAgZmlsZXMgPSBfZmlsZXMoKCJtb2RpZmllZCIsICJzcmMvYS50cyIsIDEwLCAyKSkKICAgIHByZWQgPSBicmFpbi5wcmVkaWN0X3ByKF9tZXRhKCksIGZpbGVzLCB7InJlc3RvcmVzX29sZGVyX3ZlcnNpb24iOiBbInNyYy9hLnRzIl19LCBbXSwKICAgICAgICAgICAgICAgICAgICAgICAgICAgIHsic3RhdGUiOiAicGFzc2VkIiwgImtpbmQiOiAiIn0pCiAgICBhc3NlcnQgcHJlZFsicmVjb21tZW5kYXRpb24iXSBpbiAoIlJFVklFVyIsICJDSEFOR0VTIikgYW5kICJyZXZlcnRfc2lnbmFsIiBpbiBwcmVkWyJyZWFzb25zIl0KICAgIGFzc2VydCBwcmVkWyJjb25maWRlbmNlIl0gPj0gNTUKCgpkZWYgdGVzdF9iaWdfZGlmZl91bmtub3duX2NpX2Fic3RhaW5zKCk6CiAgICBmaWxlcyA9IF9maWxlcygoIm1vZGlmaWVkIiwgInNyYy9hLnRzIiwgMzAwMCwgOTAwKSkKICAgIHByZWQgPSBicmFpbi5wcmVkaWN0X3ByKF9tZXRhKGFkZGl0aW9ucz0zMDAwLCBkZWxldGlvbnM9OTAwKSwgZmlsZXMsIHt9LCBbXSwgTm9uZSkKICAgIGFzc2VydCBwcmVkWyJhYnN0YWluIl0gaXMgVHJ1ZSBhbmQgcHJlZFsidGllciJdID09ICJ1bmNlcnRhaW4iCgoKZGVmIHRlc3RfcmVjb3JkX3NoYWRvd193aXRob3V0X2Vudl9pc19zaWxlbnRfZmFsc2UobW9ua2V5cGF0Y2gpOgogICAgbW9ua2V5cGF0Y2guZGVsZW52KCJTVVBBQkFTRV9VUkwiLCByYWlzaW5nPUZhbHNlKQogICAgbW9ua2V5cGF0Y2guZGVsZW52KCJTVVBBQkFTRV9TRVJWSUNFX1JPTEVfS0VZIiwgcmFpc2luZz1GYWxzZSkKICAgIGFzc2VydCBicmFpbi5yZWNvcmRfc2hhZG93KGJyYWluLnByZWRpY3Qoe30pLCByZXBvPSJvL3IiLCBwcl9udW1iZXI9MSwgaGVhZF9zaGE9InMiLAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgZGlmZl9mcD0iZnAiLCBwYW5lbF9yZWNvbW1lbmRhdGlvbj0iTUVSR0UiLCBwYW5lbF92YWx1ZT04MCkgaXMgRmFsc2UKCgpkZWYgdGVzdF9yZWNvcmRfc2hhZG93X3Bvc3RzX2JvdW5kZWRfcm93KG1vbmtleXBhdGNoKToKICAgIGltcG9ydCB1cmxsaWIucmVxdWVzdAogICAgc2VlbiA9IHt9CgogICAgY2xhc3MgUmVzcDoKICAgICAgICBzdGF0dXMgPSAyMDEKCiAgICAgICAgZGVmIF9fZW50ZXJfXyhzZWxmKToKICAgICAgICAgICAgcmV0dXJuIHNlbGYKCiAgICAgICAgZGVmIF9fZXhpdF9fKHNlbGYsICphKToKICAgICAgICAgICAgcmV0dXJuIEZhbHNlCgogICAgZGVmIGZha2VfdXJsb3BlbihyZXEsIHRpbWVvdXQ9Tm9uZSk6CiAgICAgICAgc2VlblsidXJsIl0gPSByZXEuZnVsbF91cmwKICAgICAgICBzZWVuWyJyb3ciXSA9IGpzb24ubG9hZHMocmVxLmRhdGEuZGVjb2RlKCkpCiAgICAgICAgcmV0dXJuIFJlc3AoKQoKICAgIG1vbmtleXBhdGNoLnNldGVudigiU1VQQUJBU0VfVVJMIiwgImh0dHBzOi8vcHJvai5zdXBhYmFzZS5jbyIpCiAgICBtb25rZXlwYXRjaC5zZXRlbnYoIlNVUEFCQVNFX1NFUlZJQ0VfUk9MRV9LRVkiLCAic2VydmljZS1yb2xlLWtleSIpCiAgICBtb25rZXlwYXRjaC5zZXRhdHRyKHVybGxpYi5yZXF1ZXN0LCAidXJsb3BlbiIsIGZha2VfdXJsb3BlbikKICAgIHByZWQgPSBicmFpbi5wcmVkaWN0KGJyYWluLmV4dHJhY3RfZmVhdHVyZXMoX21ldGEoKSwgX2ZpbGVzKCgibW9kaWZpZWQiLCAic3JjL2EudHMiLCA1LCAxKSksIHt9LCBbXSwgTm9uZSkpCiAgICBhc3NlcnQgYnJhaW4ucmVjb3JkX3NoYWRvdyhwcmVkLCByZXBvPSJvL3IiLCBwcl9udW1iZXI9NywgaGVhZF9zaGE9ImRlYWRiZWVmIiwKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGRpZmZfZnA9ImZwMTYiLCBwYW5lbF9yZWNvbW1lbmRhdGlvbj0iTUVSR0UiLCBwYW5lbF92YWx1ZT03NykgaXMgVHJ1ZQogICAgYXNzZXJ0IHNlZW5bInVybCJdLmVuZHN3aXRoKCIvcmVzdC92MS9wcl9yZXZpZXdfc2hhZG93IikKICAgIHJvdyA9IHNlZW5bInJvdyJdCiAgICBhc3NlcnQgcm93WyJhZ3JlZSJdIGlzIFRydWUgYW5kIHJvd1siYnJhaW5fcmVjb21tZW5kYXRpb24iXSA9PSBwcmVkWyJyZWNvbW1lbmRhdGlvbiJdCiAgICBhc3NlcnQgcm93WyJtb2RlbF92ZXJzaW9uIl0gPT0gYnJhaW4uTU9ERUxfVkVSU0lPTiBhbmQgImZlYXR1cmVzIiBub3QgaW4gcm93Cg==
+"""Tiny Brain PR triage (shadow P0) — ops/ci/brain_pr_triage.py.
+
+বাংলা: prediction শুধু shadow পরিমাপের জন্য — panel verdict-এর সাথে agreement-ই
+brain improvement-এর মাপ। Raw diff কখনো input নয়, bounded features মাত্র।
+"""
+
+from __future__ import annotations
+
+import json
+
+from ops.ci import brain_pr_triage as brain
+
+
+def _meta(**kw):
+    meta = {"title": "fix(chat): quota banner honesty", "user": {"login": "dev"},
+            "head": {"ref": "feature/x", "sha": "abc"}, "additions": 40, "deletions": 5}
+    meta.update(kw)
+    return meta
+
+
+def _files(*entries):
+    return [dict(zip(("status", "filename", "additions", "deletions"), e)) for e in entries]
+
+
+def test_small_clean_pr_with_tests_can_be_clear():
+    files = _files(("modified", "src/a.ts", 30, 5), ("modified", "src/a.test.ts", 10, 0))
+    pred = brain.predict_pr(_meta(), files, {}, [], {"state": "passed", "kind": ""})
+    assert pred["recommendation"] == "MERGE" and pred["abstain"] is False
+    assert pred["tier"] == "clear" and pred["model_version"] == brain.MODEL_VERSION
+    assert "tests_present" in pred["reasons"] and "ci_passed" in pred["reasons"]
+    assert pred["features"]["n_files"] == 2 and pred["features"]["secret_hits"] == 0
+
+
+def test_secret_hit_forces_changes_and_risky_tier():
+    files = _files(("modified", "ops/x.py", 20, 0))
+    pred = brain.predict_pr(_meta(), files, {}, ["ops/x.py"], {"state": "passed", "kind": ""})
+    assert pred["recommendation"] == "CHANGES" and pred["tier"] == "risky"
+    assert pred["security_risk"] >= 60 and "secret_hit" in pred["reasons"]
+
+
+def test_secret_only_in_tests_does_not_force_changes():
+    files = _files(("modified", "tests/test_x.py", 20, 0))
+    pred = brain.predict_pr(_meta(), files, {}, ["tests/test_x.py"], None)
+    assert pred["recommendation"] != "CHANGES" and "secret_hit_test_only" in pred["reasons"]
+
+
+def test_ci_code_failure_floors_changes():
+    files = _files(("modified", "src/a.ts", 10, 2))
+    pred = brain.predict_pr(_meta(), files, {}, [], {"state": "failed", "kind": "code"})
+    assert pred["recommendation"] == "CHANGES" and "ci_failed_code" in pred["reasons"]
+
+
+def test_revert_signal_at_least_review_with_confidence_boost():
+    files = _files(("modified", "src/a.ts", 10, 2))
+    pred = brain.predict_pr(_meta(), files, {"restores_older_version": ["src/a.ts"]}, [],
+                            {"state": "passed", "kind": ""})
+    assert pred["recommendation"] in ("REVIEW", "CHANGES") and "revert_signal" in pred["reasons"]
+    assert pred["confidence"] >= 55
+
+
+def test_big_diff_unknown_ci_abstains():
+    files = _files(("modified", "src/a.ts", 3000, 900))
+    pred = brain.predict_pr(_meta(additions=3000, deletions=900), files, {}, [], None)
+    assert pred["abstain"] is True and pred["tier"] == "uncertain"
+
+
+def test_record_shadow_without_env_is_silent_false(monkeypatch):
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
+    assert brain.record_shadow(brain.predict({}), repo="o/r", pr_number=1, head_sha="s",
+                               diff_fp="fp", panel_recommendation="MERGE", panel_value=80) is False
+
+
+def test_record_shadow_posts_bounded_row(monkeypatch):
+    import urllib.request
+    seen = {}
+
+    class Resp:
+        status = 201
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(req, timeout=None):
+        seen["url"] = req.full_url
+        seen["row"] = json.loads(req.data.decode())
+        return Resp()
+
+    monkeypatch.setenv("SUPABASE_URL", "https://proj.supabase.co")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "service-role-key")
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    pred = brain.predict(brain.extract_features(_meta(), _files(("modified", "src/a.ts", 5, 1)), {}, [], None))
+    assert brain.record_shadow(pred, repo="o/r", pr_number=7, head_sha="deadbeef",
+                               diff_fp="fp16", panel_recommendation="MERGE", panel_value=77) is True
+    assert seen["url"].endswith("/rest/v1/pr_review_shadow")
+    row = seen["row"]
+    assert row["agree"] is True and row["brain_recommendation"] == pred["recommendation"]
+    assert row["model_version"] == brain.MODEL_VERSION and "features" not in row
