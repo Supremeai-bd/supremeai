@@ -20,7 +20,6 @@ def get_complete_ai_system() -> dict[str, Any]:
 
     from core import (
         AccessibilityComplianceEngine,
-        ProductionDeploymentSystem,
         get_performance_optimizer,
     )
 
@@ -37,7 +36,6 @@ def get_complete_ai_system() -> dict[str, Any]:
         "performance_optimizer": get_performance_optimizer(),
         "accessibility_engine": AccessibilityComplianceEngine(),
         "qa_suite": qa_suite,
-        "deployment_system": ProductionDeploymentSystem(),
     }
 
 
@@ -57,7 +55,6 @@ def run_complete_system_test() -> None:
         "performance_optimizer",
         "accessibility_engine",
         "qa_suite",
-        "deployment_system",
     ):
         component = system.get(key)
         debug(f"OK {key}: {type(component).__name__ if component is not None else 'unavailable'}")
