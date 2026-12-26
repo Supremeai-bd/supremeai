@@ -196,6 +196,19 @@ class CompletionMixin:
                 task_type, prompt_text
             )
 
+        # বাংলা (adoption Part 6): budget-aware downgrade — flag OFF হলে পুরোপুরি
+        # no-op; ON হলে tenant-এর দিনের খরচ tier-cap-এর threshold ছাড়ালে cheap
+        # model-এ নামে। helper নিজেই fail-open-keep, তবু hot-path সুরক্ষায় try/except।
+        if tenant_id and model:
+            try:
+                from core.llm.llm_gateway.budget_router import maybe_downgrade_model
+
+                model = await maybe_downgrade_model(
+                    tenant_id=tenant_id, tier=tier, current_model=model
+                )
+            except Exception as downgrade_err:  # noqa: BLE001 - inference কখনো ভাঙে না
+                logger.warning(f"[BudgetRouter] downgrade check skipped: {downgrade_err}")
+
         call_chain = self._build_call_chain(model, provider, task_type)
 
         # Sprint 5 (§8.2): evidence-driven EXPLORATION — append at most ONE
