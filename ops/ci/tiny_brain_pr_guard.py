@@ -740,13 +740,13 @@ def _sensitive_approval_coverage(
                     or (login in latest and latest[login].get("state") != "APPROVED")):
                 continue  # বাংলা: host/source-এর self-review বা latest revocation কখনো বহাল নয়।
             commit = str(review.get("commit_id") or "")
-            if not re.fullmatch(r"[0-9a-f]{40}", commit) or commit not in ancestors:
+            same_pr = source.get("number") == pr.get("number")
+            if not re.fullmatch(r"[0-9a-f]{40}", commit) or (not same_pr and commit not in ancestors):
                 continue
             compared = api(f"repos/{repo}/compare/{base_sha}...{commit}")
             old_files = compared.get("files") if isinstance(compared, dict) else None
             if not isinstance(old_files, list) or len(old_files) >= 300:
                 continue
-            same_pr = source.get("number") == pr.get("number")
             covered = [
                 f["filename"] for f in old_files if f.get("filename") in wanted
                 and (
@@ -822,7 +822,20 @@ def owner_approval(pr: dict, files: list[dict], *, repo: str, head_sha: str, bas
         pr, files, repo=repo, head_sha=head_sha, base_sha=base_sha, api=api,
         latest=latest, allowed=allowed, never=never,
     )
-    return coverage or sync_provenance_approval(pr, files, repo=repo, api=api, approvers=(allowed, never))
+    if coverage:
+        return coverage
+    # বাংলা (একবার approval নীতি): PR-এ কোনো sensitive file না থাকলে (শুধু PR-level hold
+    # যেমন code-budget বা AI hold-এর জন্য admin Approve করেছিল) এবং কোনো CHANGES_REQUESTED
+    # না থাকলে, পরের non-sensitive fix push-এ আগের owner Approve বহাল থাকবে।
+    if (
+        not is_unverified_bridge_pr(pr)
+        and not any(r.get("state") == "CHANGES_REQUESTED" for r in latest.values())
+        and not any(admin_reasons([f], repo=repo, head_sha=head_sha, api=api) for f in files)
+    ):
+        for login, review in sorted(latest.items()):
+            if review.get("state") == "APPROVED" and login in allowed and login not in never and login != author:
+                return login
+    return sync_provenance_approval(pr, files, repo=repo, api=api, approvers=(allowed, never))
 
 
 # ── খ: auto-sync PR-এর provenance pass-through ─────────────────────────────────────────────
