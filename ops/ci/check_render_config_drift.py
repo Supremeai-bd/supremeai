@@ -116,6 +116,33 @@ def compare_service(declared: dict, live: dict) -> list[dict]:
     return drift
 
 
+_MULTI_ACCOUNT_KEY_ENVS = (
+    "RENDER_API_KEY",
+    "RENDER_API_KEY_1",
+    "RENDER_API_KEY_2",
+    "RENDER_API_KEY_3",
+    "RENDER_API_KEY_4",
+    "RENDER_API_KEY_5",
+    "RENDER_API_KEY_6",
+    "RENDER_API_KEY_PAYKARI",
+    "RENDER_API_PAYKARI",
+)
+
+
+def _collect_api_keys(primary_key: str | None) -> list[str]:
+    """Deduplicate primary key plus any configured multi-account Render API keys (P1-4)."""
+    if primary_key is None:
+        return []
+    keys: list[str] = []
+    if primary_key.strip():
+        keys.append(primary_key.strip())
+    for env_name in _MULTI_ACCOUNT_KEY_ENVS:
+        val = os.environ.get(env_name, "").strip()
+        if val and val not in keys:
+            keys.append(val)
+    return keys
+
+
 def evaluate(repo_root: Path, api_key: str | None) -> tuple[int, list[dict], list[str]]:
     """Single decision tree. Returns (exit, drift, notes). Never raises."""
     notes: list[str] = []
@@ -127,21 +154,30 @@ def evaluate(repo_root: Path, api_key: str | None) -> tuple[int, list[dict], lis
     except Exception as exc:  # unreadable IaC is fail-closed, never a skip
         return EXIT_DRIFT, [{"service": "*", "field": "render.yaml", "render_yaml": None,
                              "live": f"unreadable: {exc}"}], notes
-    if not api_key:
+    api_keys = _collect_api_keys(api_key)
+    if not api_keys:
         notes.append(
             "RENDER_API_KEY not set — live Render config comparison skipped with evidence "
             "(#1760 pattern: honest skip, never a fabricated PASS); IaC file parsed OK "
             f"({len(declared)} service(s))"
         )
         return EXIT_PASS, [], notes
-    try:
-        live_services = fetch_live_services(api_key)
-    except Exception as exc:
-        notes.append(f"Render API unreachable — skipped with evidence (honest degradation): {exc}")
-        return EXIT_PASS, [], notes
 
-    by_name = {s.get("service", {}).get("name") if isinstance(s.get("service"), dict) else s.get("name"): s
-               for s in live_services}
+    by_name: dict[str, dict] = {}
+    any_reachable = False
+    for key in api_keys:
+        try:
+            live_services = fetch_live_services(key)
+            any_reachable = True
+            for s in live_services:
+                name = s.get("service", {}).get("name") if isinstance(s.get("service"), dict) else s.get("name")
+                if name and name not in by_name:
+                    by_name[name] = s
+        except Exception as exc:
+            notes.append(f"Render API unreachable for one account — skipped with evidence: {exc}")
+
+    if not any_reachable:
+        return EXIT_PASS, [], notes
     drift: list[dict] = []
     for svc in declared:
         live = by_name.get(svc.get("name"))
