@@ -85,9 +85,9 @@ def test_order_of_an_unknown_value_is_not_a_real_rank():
 
 @pytest.mark.tier1
 @pytest.mark.parametrize("rel", [
-    "core/configuration/config_validator.py",  # #2199: moved
-    "core/pyerrorfix/core/issue.py",
-    "core/services/auto_healer.py",
+    "apps/core/configuration/config_validator.py",  # #2199: moved
+    "apps/core/pyerrorfix/core/issue.py",
+    "apps/core/services/auto_healer.py",
 ])
 def test_migrated_sites_reexport_the_canonical_severity(rel):
     assert not _declares(rel, "Severity"), f"{rel} declares Severity again"
@@ -100,7 +100,7 @@ def test_migrated_sites_reexport_the_canonical_severity(rel):
 def test_security_auditor_keeps_its_uppercase_finding_scale():
     """Its values are serialized via to_dict() and asserted in tests as
     "HIGH" / "CRITICAL", so it must NOT adopt the lowercase canonical values."""
-    rel = "core/security/audit/security_auditor.py"
+    rel = "apps/core/security/audit/security_auditor.py"
     assert _declares(rel, "AuditSeverity")
     assert not _declares(rel, "Severity")
     src = _src(rel)
@@ -123,4 +123,4 @@ def test_canonical_module_is_the_only_severity_definition_left():
         for node in ast.walk(tree):
             if isinstance(node, ast.ClassDef) and node.name == "Severity":
                 declarations.append(str(path.relative_to(ROOT)))
-    assert declarations == ["core/contracts/canonical.py"], declarations
+    assert declarations == ["apps/core/contracts/canonical.py"], declarations
