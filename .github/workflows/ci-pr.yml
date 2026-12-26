@@ -557,6 +557,7 @@ jobs:
         with:
           name: pr-battery-cov-${{ matrix.shard }}
           path: .coverage*
+          include-hidden-files: true
           retention-days: 1
           if-no-files-found: ignore
       - name: Summarize failed PR battery cases for API-visible diagnostics
