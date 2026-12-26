@@ -303,6 +303,15 @@ async def test_frame_relay_sends_frame_and_acks_cdp():
     assert ("Page.screencastFrameAck", {"sessionId": 7}) in cdp.sent
 
 
+async def test_frame_relay_accepts_real_patchright_single_argument_callback():
+    cdp, ws = FakeCDP(), FakeWebSocket()
+    forwarder = live_cast.make_frame_forwarder(cdp, ws)
+    forwarder({"data": "ZmFtZQ==", "sessionId": 9, "metadata": {}})
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    assert ("Page.screencastFrameAck", {"sessionId": 9}) in cdp.sent
+
+
 async def test_frame_relay_never_raises_after_client_gone():
     class GoneWS:
         async def send_json(self, obj) -> None:
