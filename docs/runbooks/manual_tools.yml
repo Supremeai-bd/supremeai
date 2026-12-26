@@ -406,3 +406,10 @@ tools:
     command: python ops/ci/mine_pr_review_dataset.py --help
     requires: Python; GH_TOKEN or GITHUB_TOKEN (GitHub REST read access) for actual mining runs
     help_safe: true
+  - path: ops/ci/train_brain_pr_triage.py
+    category: ops
+    purpose: Train stdlib Gaussian Naive Bayes Tiny Brain PR-triage model from mined pr_review_dataset.jsonl and emit model artifact + gate report (agreement/CLOSE-recall/secret-recall/abstain vs plan thresholds).
+    when: After refreshing the mined dataset, before reviewing whether to enable BRAIN_TRIAGE_NB_MODEL for shadow-candidate evaluation.
+    command: python ops/ci/train_brain_pr_triage.py --help
+    requires: Python; pr_review_dataset.jsonl produced by ops/ci/mine_pr_review_dataset.py
+    help_safe: true

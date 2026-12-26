@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Train Tiny Brain PR-triage Naive Bayes from mined dataset (P2) + gate report.
+
+বাংলা (2026-12-26, TINY-BRAIN-PR-REVIEW-PLAN §7): miner-এর JSONL dataset
+(features + panel final label) দিয়ে stdlib Gaussian NB প্রশিক্ষণ। Eval split-এ
+gate মাপা হয় — plan-এর শর্ত: agreement ≥85%, CLOSE recall ≥90%, secret recall
+≥90%, abstain ≤30%। Gate fail হলে exit 1 (model artifact তবু লেখা হয়, কিন্তু
+production-এ BRAIN_TRIAGE_NB_MODEL চালু করা যাবে না যতক্ষণ gate পাস না হয়)।
+
+Usage:
+  python ops/ci/train_brain_pr_triage.py --dataset pr_review_dataset.jsonl \
+      --model-out brain_pr_triage_model.json --report-out train_report.json
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from typing import Any
+
+try:  # বাংলা: vectorize contract brain_pr_triage-এই SSOT (dual-mode import)
+    from . import brain_pr_triage as brain
+except ImportError:
+    import brain_pr_triage as brain  # type: ignore[no-redef]
+
+FEATURES = [
+    "n_files", "additions", "deletions", "churn", "test_ratio", "admin_path_count",
+    "secret_hits", "title_len", "ci_state_ord", "ci_failed",
+    "workflow_touch", "docs_only", "secret_test_only", "revert_signal", "author_bot",
+]
+GATE = {"agreement": 0.85, "close_recall": 0.90, "secret_recall": 0.90, "abstain_max": 0.30}
+VAR_SMOOTHING = 1e-6
+
+
+def load_rows(path: str) -> list[dict[str, Any]]:
+    rows = []
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if line:
+                rows.append(json.loads(line))
+    return rows
+
+
+def split_rows(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """split field থাকলে সেটাই; না থাকলে created_at অনুযায়ী শেষ 20% eval।"""
+    if rows and all(r.get("split") in ("train", "eval") for r in rows):
+        return ([r for r in rows if r["split"] == "train"],
+                [r for r in rows if r["split"] == "eval"])
+    ordered = sorted(rows, key=lambda r: (r.get("created_at") or "", r.get("pr_number") or 0))
+    cut = int(round(len(ordered) * 0.8))
+    return ordered[:cut], ordered[cut:]
+
+
+def train_nb(rows: list[dict[str, Any]], version: str = "brain-pr-triage-nb-v1") -> dict[str, Any]:
+    classes = sorted({str(r["label"]).upper() for r in rows if r.get("label")})
+    params: dict[str, Any] = {}
+    total = max(1, len([r for r in rows if r.get("label")]))
+    for cls in classes:
+        vecs = [brain.vectorize(r.get("features") or {}, FEATURES)
+                for r in rows if str(r.get("label") or "").upper() == cls]
+        n = len(vecs)
+        mean = [sum(v[i] for v in vecs) / n for i in range(len(FEATURES))]
+        var = [sum((v[i] - mean[i]) ** 2 for v in vecs) / n + VAR_SMOOTHING
+               for i in range(len(FEATURES))]
+        params[cls] = {"log_prior": math.log(n / total), "mean": mean, "var": var, "n": n}
+    return {"version": version, "features": FEATURES, "classes": classes, "params": params}
+
+
+def evaluate(model: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any]:
+    agree = close_total = close_hit = leak_total = leak_hit = abstain = 0
+    for r in rows:
+        feats = r.get("features") or {}
+        pred = brain.predict_nb(model, feats)
+        if pred["recommendation"] == str(r.get("label") or "").upper():
+            agree += 1
+        if str(r.get("label") or "").upper() == "CLOSE":
+            close_total += 1
+            if pred["recommendation"] in ("CHANGES", "CLOSE"):
+                close_hit += 1
+        if int(feats.get("secret_hits") or 0) > 0:
+            leak_total += 1
+            if pred["recommendation"] in ("CHANGES", "CLOSE"):
+                leak_hit += 1
+        if pred["abstain"]:
+            abstain += 1
+    n = max(1, len(rows))
+    return {
+        "n_eval": len(rows),
+        "agreement": round(agree / n, 4),
+        "close_recall": round(close_hit / close_total, 4) if close_total else None,
+        "close_total": close_total,
+        "secret_recall": round(leak_hit / leak_total, 4) if leak_total else None,
+        "secret_total": leak_total,
+        "abstain_rate": round(abstain / n, 4),
+    }
+
+
+def gate_report(metrics: dict[str, Any]) -> dict[str, Any]:
+    checks = {
+        "agreement": metrics["agreement"] >= GATE["agreement"],
+        "abstain": metrics["abstain_rate"] <= GATE["abstain_max"],
+        "close_recall": (metrics["close_recall"] is None
+                         or metrics["close_recall"] >= GATE["close_recall"]),
+        "secret_recall": (metrics["secret_recall"] is None
+                          or metrics["secret_recall"] >= GATE["secret_recall"]),
+    }
+    return {"gate": GATE, "checks": checks, "passed": all(checks.values())}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--dataset", default="pr_review_dataset.jsonl")
+    ap.add_argument("--model-out", default="brain_pr_triage_model.json")
+    ap.add_argument("--report-out", default="brain_pr_triage_report.json")
+    args = ap.parse_args(argv)
+    rows = load_rows(args.dataset)
+    train_rows, eval_rows = split_rows(rows)
+    usable = [r for r in train_rows if r.get("features") and r.get("label")]
+    if len(usable) < 10:
+        raise SystemExit(f"trainable rows too few: {len(usable)} (need >=10 with features+label)")
+    model = train_nb(usable)
+    metrics = evaluate(model, [r for r in eval_rows if r.get("features")])
+    report = {"train_rows": len(usable), "metrics": metrics, **gate_report(metrics)}
+    with open(args.model_out, "w", encoding="utf-8") as fh:
+        json.dump(model, fh, ensure_ascii=False, indent=1)
+    with open(args.report_out, "w", encoding="utf-8") as fh:
+        json.dump(report, fh, ensure_ascii=False, indent=2)
+    print(json.dumps(report, ensure_ascii=False))
+    if not report["passed"]:
+        print("GATE FAILED — model artifact written for inspection only; "
+              "do NOT enable BRAIN_TRIAGE_NB_MODEL in CI yet.")
+        return 1
+    print("GATE PASSED — artifact ready; wire BRAIN_TRIAGE_NB_MODEL after owner review.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

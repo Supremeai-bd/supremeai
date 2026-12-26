@@ -160,10 +160,96 @@ def predict(features: dict[str, Any]) -> dict[str, Any]:
             "model_version": MODEL_VERSION}
 
 
+def predict_nb(model: dict[str, Any], features: dict[str, Any]) -> dict[str, Any]:
+    """Gaussian NB prediction — ops/ci/train_brain_pr_triage.py-এর artifact চালায়।
+
+    বাংলা: posterior থেকে confidence; value/risk posterior-ভিত্তিক স্কোর।
+    Schema rules predict()-এর সাথে একই (tier/recommendation/value/...),
+    যাতে shadow logging ও comment rendering অপরিবর্তিত থাকে।
+    """
+    import math
+
+    names = model.get("features") or []
+    x = vectorize(features, names)
+    scores: dict[str, float] = {}
+    for cls in model.get("classes") or []:
+        stats = (model.get("params") or {}).get(cls) or {}
+        means, variances = stats.get("mean") or [], stats.get("var") or []
+        total = float(stats.get("log_prior") or 0.0)
+        for xi, mu, var in zip(x, means, variances):
+            var = max(float(var), 1e-6)
+            total += -0.5 * math.log(2 * math.pi * var) - ((xi - mu) ** 2) / (2 * var)
+        scores[cls] = total
+    if not scores:
+        return predict(features)
+    peak = max(scores.values())
+    weights = {c: math.exp(min(v - peak, 0.0)) for c, v in scores.items()}
+    denom = sum(weights.values()) or 1.0
+    posterior = {c: w / denom for c, w in weights.items()}
+    rec = max(posterior, key=posterior.get)
+    confidence = int(round(100 * posterior[rec]))
+    value = int(round(100 * (posterior.get("MERGE", 0.0) + 0.5 * posterior.get("REVIEW", 0.0))))
+    risk = int(round(100 * (posterior.get("CLOSE", 0.0) + 0.5 * posterior.get("CHANGES", 0.0))))
+    reasons = ["nb_model"]
+    if features.get("secret_hits"):
+        reasons.append("secret_hit")
+    if features.get("ci_state") == "failed":
+        reasons.append("ci_failed_code")
+    if features.get("revert_signal"):
+        reasons.append("revert_signal")
+    abstain = confidence < 55
+    if abstain:
+        tier = "uncertain"
+    elif rec in ("CHANGES", "CLOSE") or risk >= 60:
+        tier = "risky"
+    elif rec == "MERGE" and confidence >= 60 and not features.get("secret_hits") \
+            and not features.get("revert_signal"):
+        tier = "clear"
+    else:
+        tier = "uncertain"
+    return {"tier": tier, "recommendation": rec, "value": value, "security_risk": risk,
+            "confidence": max(5, min(95, confidence)), "abstain": abstain, "reasons": reasons,
+            "model_version": model.get("version") or "brain-pr-triage-nb"}
+
+
+def vectorize(features: dict[str, Any], names: list[str]) -> list[float]:
+    """Feature dict → fixed-order numeric vector (trainer-এর সাথে একই contract)।"""
+    ci_ordinal = {"passed": 1.0, "failed": -1.0}
+    out: list[float] = []
+    for name in names:
+        if name == "ci_state_ord":
+            out.append(ci_ordinal.get(str(features.get("ci_state") or "unknown"), 0.0))
+        elif name == "ci_failed":
+            out.append(1.0 if features.get("ci_state") == "failed" else 0.0)
+        else:
+            value = features.get(name, 0)
+            out.append(float(value) if isinstance(value, (int, float)) else (1.0 if value else 0.0))
+    return out
+
+
+def load_nb_model(path: str) -> dict[str, Any] | None:
+    try:
+        with open(path, encoding="utf-8") as fh:
+            model = json.load(fh)
+        return model if isinstance(model, dict) and model.get("classes") else None
+    except Exception:
+        return None
+
+
 def predict_pr(meta: dict, files: list[dict], signals: dict,
                secret_hits: list[str], ci: dict | None) -> dict[str, Any]:
     feats = extract_features(meta, files, signals, secret_hits, ci)
     pred = predict(feats)
+    # বাংলা: NB model env-দিয়ে সক্রিয় হলে (P2 gate পাসের পর artifact commit হলে)
+    # prediction NB থেকে; কোনো ত্রুটিতে rules-এ fallback — behavior কখনো ভাঙে না।
+    model_path = (os.environ.get("BRAIN_TRIAGE_NB_MODEL") or "").strip()
+    if model_path:
+        model = load_nb_model(model_path)
+        if model:
+            try:
+                pred = predict_nb(model, feats)
+            except Exception:
+                pred = predict(feats)
     pred["features"] = feats
     return pred
 

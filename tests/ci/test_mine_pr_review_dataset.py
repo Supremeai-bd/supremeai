@@ -73,3 +73,27 @@ def test_fetch_rows_with_fake_transport():
     rows = miner.fetch_rows("o/r", "tok", max_prs=10, get_json=fake_get)
     assert len(rows) == 1 and rows[0]["pr_number"] == 11 and rows[0]["label"] == "REVIEW"
     assert all("api.github.com" in u for u in calls)
+
+
+def test_fetch_rows_enriches_historical_row_with_real_features():
+    """প্রাক-P0 payload-এ brain.features নেই → meta+files fetch করে features বসে।"""
+    cm_body = _comment(_payload("MERGE", brain=None))
+
+    def fake_get(url, token):
+        if "/pulls?" in url:
+            return [{"number": 21}] if url.endswith("page=1") else []
+        if "/pulls/21/files" in url:
+            return [{"filename": "src/a.ts", "status": "modified", "additions": 30, "deletions": 5},
+                    {"filename": "src/a.test.ts", "status": "modified", "additions": 10, "deletions": 0}]
+        if url.endswith("/pulls/21"):
+            return {"title": "fix(chat): quota banner honesty", "user": {"login": "dev"},
+                    "additions": 40, "deletions": 5, "head": {"sha": "abc"}}
+        if "/issues/21/comments" in url:
+            return [{"body": cm_body, "created_at": "2026-12-20T01:00:00Z"}]
+        return []
+
+    rows = miner.fetch_rows("o/r", "tok", max_prs=5, get_json=fake_get)
+    assert len(rows) == 1 and rows[0]["enriched"] is True
+    feats = rows[0]["features"]
+    assert feats["n_files"] == 2 and feats["churn"] == 45 and feats["test_ratio"] == 0.5
+    assert feats["ci_state"] == "passed"  # payload ci string থেকে
