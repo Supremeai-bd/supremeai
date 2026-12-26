@@ -27,7 +27,9 @@ FEATURES = [
     "n_files", "additions", "deletions", "churn", "test_ratio", "admin_path_count",
     "secret_hits", "title_len", "ci_state_ord", "ci_failed",
     "workflow_touch", "docs_only", "secret_test_only", "revert_signal", "author_bot",
+    "frac_src", "frac_ops_ci", "frac_docs", "author_merge_rate",
 ]
+TEMPERATURE_GRID = (0.5, 0.75, 1.0, 1.5, 2.0, 3.0)
 GATE = {"agreement": 0.85, "close_recall": 0.90, "secret_recall": 0.90, "abstain_max": 0.30}
 VAR_SMOOTHING = 1e-6
 
@@ -52,19 +54,61 @@ def split_rows(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[d
     return ordered[:cut], ordered[cut:]
 
 
+def compute_author_stats(rows: list[dict[str, Any]]) -> tuple[dict[str, float], float]:
+    """Train-period author MERGE-rate (smoothed)। Eval-এর তথ্য কখনো মেশে না।"""
+    counts: dict[str, list[int]] = {}
+    merges = total = 0
+    for r in rows:
+        feats = r.get("features") or {}
+        bucket = counts.setdefault(str(feats.get("author") or ""), [0, 0])
+        bucket[1] += 1
+        total += 1
+        if str(r.get("label") or "").upper() == "MERGE":
+            bucket[0] += 1
+            merges += 1
+    stats = {a: (m + 2) / (n + 4) for a, (m, n) in counts.items()}
+    prior = (merges + 2) / (total + 4) if total else 0.5
+    return stats, prior
+
+
+def fit_temperature(model: dict[str, Any], rows: list[dict[str, Any]]) -> float:
+    """Train rows-এ NLL সর্বনিম্ন করে এমন temperature (posterior calibration)।"""
+    best_t, best_nll = 1.0, float("inf")
+    scored = [(brain.nb_log_scores(model, r.get("features") or {}),
+               str(r.get("label") or "").upper()) for r in rows]
+    for temp in TEMPERATURE_GRID:
+        nll = 0.0
+        for scores, label in scored:
+            if label not in scores:
+                continue
+            peak = max(scores.values())
+            denom = sum(math.exp((v - peak) / temp) for v in scores.values())
+            prob = math.exp((scores[label] - peak) / temp) / denom
+            nll -= math.log(max(prob, 1e-12))
+        if nll < best_nll:
+            best_nll, best_t = nll, temp
+    return best_t
+
+
 def train_nb(rows: list[dict[str, Any]], version: str = "brain-pr-triage-nb-v1") -> dict[str, Any]:
     classes = sorted({str(r["label"]).upper() for r in rows if r.get("label")})
+    author_stats, author_prior = compute_author_stats(rows)
     params: dict[str, Any] = {}
     total = max(1, len([r for r in rows if r.get("label")]))
     for cls in classes:
-        vecs = [brain.vectorize(r.get("features") or {}, FEATURES)
+        vecs = [brain.vectorize(brain.inject_author(author_stats, author_prior,
+                                                    r.get("features") or {}), FEATURES)
                 for r in rows if str(r.get("label") or "").upper() == cls]
         n = len(vecs)
         mean = [sum(v[i] for v in vecs) / n for i in range(len(FEATURES))]
         var = [sum((v[i] - mean[i]) ** 2 for v in vecs) / n + VAR_SMOOTHING
                for i in range(len(FEATURES))]
         params[cls] = {"log_prior": math.log(n / total), "mean": mean, "var": var, "n": n}
-    return {"version": version, "features": FEATURES, "classes": classes, "params": params}
+    model: dict[str, Any] = {"version": version, "features": FEATURES, "classes": classes,
+                             "params": params, "author_stats": author_stats,
+                             "author_prior": author_prior}
+    model["temperature"] = fit_temperature(model, rows)
+    return model
 
 
 def evaluate(model: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any]:
