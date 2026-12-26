@@ -22,12 +22,14 @@ if __package__ in (None, ""):
 else:
     from ops.ci import _repo_bootstrap  # noqa: F401
 
-from ops.ci.gh_transport import owner_api
+from ops.ci.gh_transport import GitHubAPIError, owner_api
 
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 WORKFLOW_FILE = "ci-pr.yml"
 DEFAULT_POLLS = 8
 DEFAULT_POLL_INTERVAL_SECONDS = 3
+DEFAULT_API_RETRIES = 3
+DEFAULT_API_RETRY_BACKOFF_SECONDS = 2.0
 
 Api = Callable[..., Any]
 Sleep = Callable[[float], None]
@@ -245,6 +247,30 @@ def _write_outputs(result: dict[str, Any]) -> None:
         print(json.dumps(values, sort_keys=True))
 
 
+def _run_with_transient_retry(
+    fn: Callable[[], dict[str, Any]],
+    *,
+    retries: int = DEFAULT_API_RETRIES,
+    backoff_seconds: float = DEFAULT_API_RETRY_BACKOFF_SECONDS,
+    sleep: Sleep = time.sleep,
+) -> dict[str, Any]:
+    """Retry transient GitHubAPIError with bounded backoff; FreshnessError fails closed immediately."""
+    attempts = max(1, retries)
+    for attempt in range(attempts):
+        try:
+            return fn()
+        except GitHubAPIError:
+            if attempt + 1 >= attempts:
+                raise
+            delay = backoff_seconds * (2 ** attempt)
+            print(
+                f"::warning::Transient GitHubAPIError during PR freshness check "
+                f"(attempt {attempt + 1}/{attempts}); retrying in {delay:.1f}s."
+            )
+            sleep(delay)
+    raise AssertionError("unreachable")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", required=True)
@@ -257,12 +283,14 @@ def main(argv: list[str] | None = None) -> int:
         print("::error::PR freshness gate has no GitHub read token; auto-merge is blocked.")
         return 1
     try:
-        result = ensure_fresh_or_update(
-            args.repo,
-            args.pr_number,
-            args.expected_head,
-            base_branch=args.base_branch,
-            update_api=_owner_api_with_update_token,
+        result = _run_with_transient_retry(
+            lambda: ensure_fresh_or_update(
+                args.repo,
+                args.pr_number,
+                args.expected_head,
+                base_branch=args.base_branch,
+                update_api=_owner_api_with_update_token,
+            )
         )
     except Exception as exc:  # fail closed; do not leak API responses or credentials
         reason = str(exc) if isinstance(exc, FreshnessError) else type(exc).__name__
