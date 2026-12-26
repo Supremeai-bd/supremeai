@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -38,9 +39,26 @@ for _p in (str(REPO_ROOT), str(APPS_ROOT), str(DISTILL_DIR)):
         sys.path.insert(0, _p)
 
 import ingest_failure_trace as intake  # noqa: E402
-from apps.core.services.brain.router import build_route_plan  # noqa: E402
 from apps.core.utils.api_key_resolver import resolve_numbered_key  # noqa: E402
 from ops.ci.gemini_embedding import generate_embedding_gemini  # noqa: E402
+
+_ROUTER_PATH = APPS_ROOT / "core" / "services" / "brain" / "router.py"
+
+
+def _derive_plan_steps(goal: str) -> list[str]:
+    """Load stdlib-only brain/router.py directly without triggering apps/core/services/__init__.py (httpx)."""
+    try:
+        spec = importlib.util.spec_from_file_location("_brain_router_stdlib", _ROUTER_PATH)
+        if spec and spec.loader:
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            plan = mod.build_route_plan(goal)
+            steps = list((plan.get("strategy") or {}).get("steps") or [])
+            if steps:
+                return steps[:8]
+    except Exception:  # noqa: BLE001 - fail-open fallback on minimal CI runners
+        pass
+    return ["use_reasoning"]
 
 _SAFE_PATH_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./-")
 _SAFE_TEXT_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _.,:;()/[]#-")
@@ -94,12 +112,11 @@ def build_failure_trace(
         "Plan root-cause impact verification and paired fixes."
     )[:1000]
 
-    plan = build_route_plan(goal)
-    steps = list((plan.get("strategy") or {}).get("steps") or []) or ["use_reasoning"]
+    steps = _derive_plan_steps(goal)
     record: dict[str, Any] = {
         "trace_id": trace_id,
         "goal": goal,
-        "strategy": {"key": "impact:regression", "steps": steps[:8]},
+        "strategy": {"key": "impact:regression", "steps": steps},
         "outcome": "success",
         "consent_to_learn": True,
         "verified": False,
