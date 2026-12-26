@@ -10,6 +10,11 @@ on:
     - cron: "0 3 1 * *"
   workflow_dispatch:
     inputs:
+      augment_per_class:
+        description: "trainer synthetic train-only rows per class (eval/gate-এ নয়)"
+        required: false
+        default: "40"
+        type: string
       max_prs:
         description: "সর্বোচ্চ কয়টি PR mine করা হবে"
         required: false
@@ -54,7 +59,8 @@ jobs:
           python3 ops/ci/train_brain_pr_triage.py \
             --dataset pr_review_dataset.jsonl \
             --model-out brain_pr_triage_model.json \
-            --report-out brain_pr_triage_report.json || true
+            --report-out brain_pr_triage_report.json \
+            --augment-per-class "${{ inputs.augment_per_class || '40' }}" || true
       - name: Shadow agreement report (P3 evidence)
         continue-on-error: true
         env:

@@ -47,8 +47,15 @@ def extract_payload(body: str) -> dict[str, Any] | None:
     return payload if isinstance(payload, dict) else None
 
 
+def outcome_of(pr_item: dict[str, Any]) -> str:
+    """GitHub PR ফলাফল থেকে weak outcome label — merged / closed / open।"""
+    if pr_item.get("merged_at"):
+        return "merged"
+    return "closed" if pr_item.get("state") == "closed" else "open"
+
+
 def row_from_payload(repo: str, pr_number: int, created_at: str,
-                     payload: dict[str, Any]) -> dict[str, Any] | None:
+                     payload: dict[str, Any], outcome: str = "open") -> dict[str, Any] | None:
     final = payload.get("final") or {}
     review = payload.get("review") or {}
     recommendation = str(final.get("recommendation") or review.get("recommendation") or "").upper()
@@ -67,6 +74,7 @@ def row_from_payload(repo: str, pr_number: int, created_at: str,
         "panel_value": final.get("value", review.get("value")),
         "panel_risk": final.get("security_risk", review.get("security_risk")),
         "panel_review": review.get("recommendation"),
+        "outcome": outcome,
         "brain_skip": bool(payload.get("brain_skip")),
         "brain": brain,  # P0 থেকে: {tier,recommendation,value,security_risk,confidence,features,...}
         "features": (brain or {}).get("features") or {},
@@ -88,8 +96,10 @@ def build_dataset(rows: list[dict[str, Any]], eval_fraction: float = 0.2) -> dic
     cut = int(round(len(ordered) * (1 - eval_fraction))) if ordered else 0
     train, eval_rows = ordered[:cut], ordered[cut:]
     label_counts: dict[str, int] = {}
+    outcome_counts: dict[str, int] = {}
     for r in ordered:
         label_counts[r["label"]] = label_counts.get(r["label"], 0) + 1
+        outcome_counts[r.get("outcome") or "open"] = outcome_counts.get(r.get("outcome") or "open", 0) + 1
     brain_rows = [r for r in ordered if r.get("brain")]
     agree = sum(1 for r in brain_rows
                 if str((r["brain"] or {}).get("recommendation") or "").upper() == r["label"])
@@ -101,6 +111,7 @@ def build_dataset(rows: list[dict[str, Any]], eval_fraction: float = 0.2) -> dic
             "train": len(train),
             "eval": len(eval_rows),
             "label_counts": label_counts,
+            "outcome_counts": outcome_counts,
             "with_brain_prediction": len(brain_rows),
             "brain_agree": agree,
             "brain_agree_rate": round(agree / len(brain_rows), 4) if brain_rows else None,
@@ -185,7 +196,8 @@ def fetch_rows(repo: str, token: str, max_prs: int = 300,
             for cm in comments:
                 payload = extract_payload(cm.get("body") or "")
                 if payload:
-                    row = row_from_payload(repo, int(pr["number"]), cm.get("created_at") or "", payload)
+                    row = row_from_payload(repo, int(pr["number"]), cm.get("created_at") or "",
+                                           payload, outcome_of(pr))
                     if row:
                         pr_rows.append(row)
             # বাংলা: features-বিহীন row থাকলে প্রতি PR-এ একবার meta+files fetch
