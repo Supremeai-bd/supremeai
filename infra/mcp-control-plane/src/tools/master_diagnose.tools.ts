@@ -513,6 +513,10 @@ export async function systemDeepDiagnose(rawInput: DeepDiagnoseInput = {}): Prom
     coreChecks.push({ status: cfRouteCheck.status });
   }
   if (include.includes("parity")) coreChecks.push({ status: parityStatus });
+  // বাংলা মন্তব্য (audit P1 #5): userJourneyHealth fail হলে release gate যেন ভুলভাবে GO না দেয়।
+  if (include.includes("user_journey") && truthMatrix.userJourneyHealth === "fail") {
+    coreChecks.push({ status: "fail" });
+  }
   coreChecks.push({ status: ciEvidence?.status ?? "unknown" });
 
   const overallStatus = aggregateRootStatus(coreChecks);
