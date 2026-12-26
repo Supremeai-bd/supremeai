@@ -236,3 +236,22 @@ def test_train_nb_attaches_text_model_when_titles_present():
     plain = trainer.train_nb([_row("MERGE", {"test_ratio": 0.5}, "train", 1),
                               _row("CHANGES", {"test_ratio": 0.6}, "train", 2)] * 6)
     assert "text_nb" not in plain
+
+
+def test_synthetic_rows_carry_class_titles_for_text_model():
+    rows = trainer.synthetic_rows(6)
+    assert all(r.get("title") and r.get("paths") for r in rows)
+    by_label = {r["label"] for r in rows}
+    assert by_label == {"MERGE", "REVIEW", "CHANGES", "CLOSE"}
+    changes_titles = " ".join(r["title"] for r in rows if r["label"] == "CHANGES")
+    assert "failing" in changes_titles and "revert" in changes_titles
+
+
+def test_text_model_learns_changes_from_synthetic_titles():
+    rows = trainer.synthetic_rows(12)
+    classes = ["CHANGES", "CLOSE", "MERGE", "REVIEW"]
+    text_model = trainer.train_text_nb(rows, classes)
+    assert text_model is not None
+    idx = classes.index("CHANGES")
+    assert text_model["totals"][idx] > 0  # CHANGES টোকেন শিখেছে (v8 regression guard)
+    assert "failing" in text_model["vocab"] and "revert" in text_model["vocab"]
