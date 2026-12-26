@@ -142,6 +142,20 @@ def format_advisory_block(decision: dict[str, Any]) -> str | None:
         "budget": budget,
         "advisory_only": True,
     }
+    # Shadow telemetry (planner_mode=shadow): surface a compact comparison so
+    # parity metrics are observable from the advisory block. Absent on the
+    # legacy/semantic paths — never fabricated.
+    comparison = decision.get("planner_comparison")
+    if isinstance(comparison, dict):
+        semantic = comparison.get("semantic") if isinstance(comparison.get("semantic"), dict) else {}
+        score = semantic.get("classification_score")
+        selected["planner_comparison"] = {
+            "agree": bool(comparison.get("agree")),
+            "differences": [str(d)[:32] for d in (comparison.get("differences") or [])][:12],
+            "semantic_classifier": str(semantic.get("classifier") or "")[:48],
+            "semantic_confidence": score if isinstance(score, (int, float)) else None,
+            "semantic_abstain": bool(semantic.get("abstain")),
+        }
     try:
         block = json.dumps(selected, ensure_ascii=False, default=str)
     except (TypeError, ValueError):
