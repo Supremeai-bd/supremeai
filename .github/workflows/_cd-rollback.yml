@@ -100,20 +100,25 @@ jobs:
         env:
           SERVICE: ${{ inputs.rollback_service }}
           RENDER_API_SERVICE_ID: ${{ vars.RENDER_API_SERVICE_ID }}
-          RENDER_SCRAPER_SERVICE_ID: ${{ vars.RENDER_SCRAPER_SERVICE_ID || vars.RENDER_BROWSER_SERVICE_ID }}
-          RENDER_MCP_SERVICE_ID: ${{ vars.RENDER_MCP_SERVICE_ID }}
           RENDER_CORE_SERVICE_ID: ${{ vars.RENDER_CORE_SERVICE_ID }}
+          RENDER_WORKER_SERVICE_ID: ${{ vars.RENDER_WORKER_SERVICE_ID }}
+          RENDER_SCRAPER_SERVICE_ID: ${{ vars.RENDER_SCRAPER_SERVICE_ID }}
+          RENDER_BROWSER_SERVICE_ID: ${{ vars.RENDER_BROWSER_SERVICE_ID }}
+          RENDER_MCP_SERVICE_ID: ${{ vars.RENDER_MCP_SERVICE_ID }}
+          RENDER_MCP_BACKUP_SERVICE_ID: ${{ vars.RENDER_MCP_BACKUP_SERVICE_ID }}
           RENDER_BRAIN_SERVICE_ID: ${{ vars.RENDER_BRAIN_SERVICE_ID }}
         run: |
           case "$SERVICE" in
             api) targets=api ;;
-            browser) targets=scraper ;;
-            mcp-tower) targets=mcp ;;
             core) targets=core ;;
+            worker) targets=worker ;;
+            scraper) targets=scraper ;;
+            browser) targets=browser ;;
+            mcp-tower) targets=mcp ;;
+            mcp-backup) targets=mcp_backup ;;
             brain) targets=brain ;;
-            # বাংলা (রিভিউ-ফিক্স): আগে "all" নীরবে core ও brain বাদ দিত — ইনসিডেন্টে
-            # all-rollback চালালেও দুই প্রোডাকশন সার্ভিস un-rolled-back থেকে যেত।
-            all) targets=api,scraper,mcp,core,brain ;;
+            # বাংলা (P1-8): all রোলব্যাকে worker সহ মূল প্রোডাকশন সার্ভিসগুলো অন্তর্ভুক্ত।
+            all) targets=api,core,worker,scraper,mcp,brain ;;
             *) echo "::error::Unsupported rollback service."; exit 1 ;;
           esac
           python ops/ci/plan_render_deploys.py --force --targets "$targets" --require-configured
