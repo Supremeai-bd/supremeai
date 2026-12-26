@@ -106,6 +106,20 @@ async def test_gemini_quota_exhaustion_is_vision_gated_and_cools_the_key(
 
 
 @pytest.mark.asyncio
+@pytest.mark.asyncio
+async def test_non_stream_gemini_429_also_cools_the_key(monkeypatch):
+    """#1129 B parity: non-stream cascade-এও 429 key-কে quota-cooldown দেয়
+    (remaining_free=0) — stream পথের সাথে সামঞ্জস্য (আগে শুধু stream path-এ ছিল)।"""
+    posted = Mock(side_effect=[httpx.Response(429), httpx.Response(429)])
+    monkeypatch.setattr(adapters, "_pooled_http_client", _mock_http_client(posted))
+    slot = KeySlot("fixture-slot", "fixture-key", "gemini", remaining_free=3)
+    payload = {"model": "first-approved", "messages": [{"role": "user", "content": "hi"}]}
+    status, _ = await adapters.forward_chat_completion("gemini", slot.key, payload, slot=slot)
+    assert status == 429
+    assert slot.remaining_free == 0
+
+
+@pytest.mark.asyncio
 async def test_cascade_deadline_stops_before_next_model(monkeypatch):
     """Direct adapter callers share a bounded budget, not N×per-model timeout."""
     posted = Mock()
