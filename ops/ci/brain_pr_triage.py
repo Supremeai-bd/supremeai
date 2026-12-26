@@ -246,7 +246,9 @@ def predict_nb(model: dict[str, Any], features: dict[str, Any]) -> dict[str, Any
             t_peak = max(t_scores.values())
             t_weights = {c: math.exp(min(v - t_peak, 0.0)) for c, v in t_scores.items()}
             t_denom = sum(t_weights.values()) or 1.0
-            combined = {c: posterior.get(c, 0.0) * (t_weights.get(c, 0.0) / t_denom)
+            text_weight = float(model.get("text_weight") or 0.5)
+            combined = {c: posterior.get(c, 0.0)
+                        * ((t_weights.get(c, 0.0) / t_denom) ** text_weight)
                         for c in posterior}
             c_total = sum(combined.values())
             if c_total > 0:
