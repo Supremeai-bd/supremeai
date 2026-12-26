@@ -79,3 +79,4 @@ tests/test_zero_cost_capacity_probe.py
 infra/tiny-brain-distill/tests/test_pipeline_corpus.py
 infra/tiny-brain-distill/tests/test_security_corpus.py
 infra/tiny-brain-distill/tests/test_trace_dataset.py
+apps/core/tests/security/test_codegen_gate_fail_closed.py
