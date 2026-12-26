@@ -313,7 +313,14 @@ def pipeline_snapshot(timeout: float, *, quick: bool = False) -> dict:
 
     with ThreadPoolExecutor(max_workers=6) as pool:
         # বাংলা: quick probe-এ দুই public entrypoint ছাড়া আর কাউকে জাগাই না।
-        targets = [(key, services.get(key, {})) for key in ("api_blue", "mcp_blue")] if quick else services.items()
+        targets = (
+            [
+                ("api", services.get("api_blue") or services.get("api", {})),
+                ("mcp", services.get("mcp_blue") or services.get("mcp", {})),
+            ]
+            if quick
+            else services.items()
+        )
         rows = list(pool.map(check, targets))
 
     report = {"services": rows, "scope": "liveness" if quick else "fleet"}
@@ -322,7 +329,7 @@ def pipeline_snapshot(timeout: float, *, quick: bool = False) -> dict:
 
     # বাংলা: cached summary পড়ি; provider-গুলোতে দ্বিতীয়বার probe চালাই না।
     providers = []
-    mcp = services.get("mcp_blue", {})
+    mcp = services.get("mcp_blue") or services.get("mcp", {})
     cache_status = "no Tower endpoint"
     if mcp.get("production_url") and mcp.get("status") != "retired":
         ok, code, _, data, _ = probe_http_endpoint(mcp["production_url"].rstrip("/") + "/health/summary", timeout)
