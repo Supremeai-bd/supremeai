@@ -17,7 +17,7 @@ anyio==4.15.1
 beautifulsoup4==4.13.4
 certifi==2026.10.23
 click==8.5.0
-soupsieve==3.0.2
+soupsieve==4.0.0
 # 2026-10-31 (GLM Agent 24, task #3538): add the missing declared dependency.
 # pyproject.toml [project] declares cryptography>=41.0 and first-party code
 # imports it (ops/webbotauth/probe.py Ed25519 probe tests; the
