@@ -141,6 +141,7 @@ def train_nb(rows: list[dict[str, Any]], version: str = "brain-pr-triage-nb-v1")
     text_model = train_text_nb(rows, classes)
     if text_model:
         model["text_nb"] = text_model
+        model["text_weight"] = 0.5  # v8: ছোট text model যাতে Gaussian-কে পুরো override না করে
     return model
 
 
@@ -273,9 +274,26 @@ def synthetic_rows(per_class: int, seed: int = 42) -> list[dict[str, Any]]:
         "CLOSE": [{"secret_hits": 2, "ci_state": "failed", "ci_kind": "code",
                    "churn": 4000, "additions": 3000, "n_files": 25}],
     }
+    # বাংলা (v8 lesson, run 52024475884): synthetic row-এ title/paths ছিল না বলে
+    # text-NB প্রায় শুধু MERGE শিখেছিল → CHANGES recall 0। এখন প্রতি class-এর
+    # deterministic title/path template — text model সব class-এ টোকেন দেখে।
+    text_templates = {
+        "MERGE": [("fix quota banner honesty", ["src/quota_banner.ts"]),
+                  ("docs refresh readme install steps", ["docs/guide.md"]),
+                  ("ci pin actions checkout sha", ["ops/ci/pin_actions.py"]),
+                  ("feat shortcut keyboard navigation", ["src/keyboard.ts"])],
+        "REVIEW": [("wip explore spike prototype", ["experiments/spike.py"]),
+                   ("draft poc evaluate new parser", ["proto/parser_lab.py"])],
+        "CHANGES": [("fix failing ci regression test", ["tests/test_color.py"]),
+                    ("revert breaking api rename", ["src/api_client.ts"]),
+                    ("rotate leaked credential secret cleanup", ["ops/secret_scan.py"])],
+        "CLOSE": [("close stale duplicate issue pr", ["ops/ci/stale_close.py"]),
+                  ("revert deployed broken bundle rollback", ["apps/web/bundle.js"])],
+    }
     rows: list[dict[str, Any]] = []
     idx = 0
     for label, variants in templates.items():
+        texts = text_templates.get(label) or text_templates["MERGE"]
         for k in range(per_class):
             feats = dict(base)
             if variants:
@@ -283,9 +301,11 @@ def synthetic_rows(per_class: int, seed: int = 42) -> list[dict[str, Any]]:
             feats["n_files"] = max(1, feats["n_files"] + rng.randint(-1, 3))
             feats["churn"] = max(1, feats["churn"] + rng.randint(-20, 120))
             feats["additions"] = max(0, feats["churn"] - feats["deletions"])
+            title, paths = texts[k % len(texts)]
             rows.append({"label": label, "features": feats, "split": "train",
                          "source": "synthetic", "created_at": "synthetic",
-                         "pr_number": 10 ** 9 + idx, "repo": "synthetic"})
+                         "pr_number": 10 ** 9 + idx, "repo": "synthetic",
+                         "title": title, "paths": list(paths)})
             idx += 1
     return rows
 
