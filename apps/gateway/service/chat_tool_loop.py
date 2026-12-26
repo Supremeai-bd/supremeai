@@ -200,10 +200,10 @@ async def _execute_tool_call_with_receipt(
     কলের রসিদ বলে কী আসলে ঘটেছে: গেট প্রত্যাখ্যান = ``blocked``, executor চলে কিন্তু
     যাচাইযোগ্য ফল নেই = ``failed``, সফল ও যাচাইকৃত = ``completed``।
     """
-    from core.agents.framework.capability_receipts import make_receipt
+    from core.agents.framework.capability_receipts import evidence_digest, make_receipt
 
-    def _receipt(status: str, detail: str | None = None) -> dict[str, Any]:
-        return make_receipt(name or "unknown", status, executor="gateway", detail=detail)
+    def _receipt(status: str, detail: str | None = None, evidence: str | None = None) -> dict[str, Any]:
+        return make_receipt(name or "unknown", status, executor="gateway", detail=detail, evidence=evidence)
 
     spec = _REGISTRY.get(name)
     if spec is None:
@@ -252,7 +252,8 @@ async def _execute_tool_call_with_receipt(
     if isinstance(result, dict) and result.get("error"):
         # হ্যান্ডলার চলেছে কিন্তু সৎ ব্যর্থতা দিয়েছে (যেমন SSRF-block / fetch error)।
         return {"result": payload}, _receipt("failed", str(result.get("error")))
-    return {"result": payload}, _receipt("completed")
+    # বাংলা (audit P1 #2374): handler ফল দিয়েছে — তার digest-ই post-condition প্রমাণ।
+    return {"result": payload}, _receipt("completed", evidence=evidence_digest(result))
 
 
 async def execute_tool_call(name: str, arguments_json: str) -> dict[str, Any]:
