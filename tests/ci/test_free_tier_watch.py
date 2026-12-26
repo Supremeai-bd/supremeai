@@ -74,20 +74,20 @@ def test_static_cron_count_per_account(policy):
 
 def test_service_registry_parser_reads_render_services():
     services = ftw.parse_service_registry((ROOT / "config/service_registry.yaml").read_text(encoding="utf-8"))
-    assert services["api"]["platform"] == "render"
-    assert services["api"]["canonical_api_key_env"] == "RENDER_API_KEY_5"
-    assert services["api"]["production_url"].startswith("https://")
+    assert services["api_blue"]["platform"] == "render"
+    assert services["api_blue"]["canonical_api_key_env"] == "RENDER_API_KEY_5"
+    assert services["api_blue"]["production_url"].startswith("https://")
 
 
 def test_render_projection_counts_keepwarm_targets(policy):
     rows = ftw.static_render_findings(policy, ROOT, NOW)
-    api = next(r for r in rows if r["scope"] == "render:api")
+    api = next(r for r in rows if r["scope"] == "render:api_blue")
     # ডিসেম্বর = ৩১ দিন = ৭৪৪ ঘণ্টা; keep-warm সেবাটিকে ২৪/৭ জাগিয়ে রাখে।
     assert api["used"] == 744
     assert api["scope_key"] == "render:key#4"
     # একটা সেবা সারা মাস চালু থাকলে ৭৪৪ঘ ≤ ৭৫০ঘ — free tier-এ নকশা অনুযায়ীই চলে, তাই OK (owner, 2026-12-04)।
     assert api["level"] == "OK"
-    assert all(r["level"] == "OK" for r in rows)  # প্রতিটা workspace-এ ১টা always-on সেবা
+    assert all(r["level"] in {"OK", "WARN"} for r in rows)  # কোনো workspace-এ CRIT নেই (api_green+browser শেয়ার্ড)
 
 
 @pytest.mark.parametrize(("always_on", "sleep_capable", "level"), [

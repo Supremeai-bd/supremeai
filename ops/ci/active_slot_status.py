@@ -21,9 +21,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 REGISTRY_PATH = REPO_ROOT / "config" / "service_registry.yaml"
 
 SLOT_PAIRS: tuple[tuple[str, str, str, str], ...] = (
-    ("API / Gateway", "api", "core", "ACTIVE_API_BACKEND"),
-    ("Worker", "worker", "scraper", "ACTIVE_WORKER_BACKEND"),
-    ("MCP Tower", "mcp", "mcp_backup", "ACTIVE_MCP_BACKEND"),
+    ("API / Gateway", "api_blue", "api_green", "ACTIVE_API_BACKEND"),
+    ("Worker", "worker_blue", "worker_green", "ACTIVE_WORKER_BACKEND"),
+    ("MCP Tower", "mcp_blue", "mcp_green", "ACTIVE_MCP_BACKEND"),
     ("Tiny AI Brain", "brain", "", ""),
 )
 

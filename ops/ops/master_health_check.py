@@ -313,7 +313,14 @@ def pipeline_snapshot(timeout: float, *, quick: bool = False) -> dict:
 
     with ThreadPoolExecutor(max_workers=6) as pool:
         # বাংলা: quick probe-এ দুই public entrypoint ছাড়া আর কাউকে জাগাই না।
-        targets = [(key, services.get(key, {})) for key in ("api", "mcp")] if quick else services.items()
+        targets = (
+            [
+                ("api", services.get("api_blue") or services.get("api", {})),
+                ("mcp", services.get("mcp_blue") or services.get("mcp", {})),
+            ]
+            if quick
+            else services.items()
+        )
         rows = list(pool.map(check, targets))
 
     report = {"services": rows, "scope": "liveness" if quick else "fleet"}
@@ -322,7 +329,7 @@ def pipeline_snapshot(timeout: float, *, quick: bool = False) -> dict:
 
     # বাংলা: cached summary পড়ি; provider-গুলোতে দ্বিতীয়বার probe চালাই না।
     providers = []
-    mcp = services.get("mcp", {})
+    mcp = services.get("mcp_blue") or services.get("mcp", {})
     cache_status = "no Tower endpoint"
     if mcp.get("production_url") and mcp.get("status") != "retired":
         ok, code, _, data, _ = probe_http_endpoint(mcp["production_url"].rstrip("/") + "/health/summary", timeout)
@@ -384,13 +391,13 @@ def discover_and_evaluate(
     results: list[ServiceHealthResult] = []
 
     if tower_url is None:
-        resolved = _service_endpoint("mcp")
+        resolved = _service_endpoint("mcp_blue")
         tower_url = resolved[1].rsplit("/health", 1)[0] if resolved else ""
         if not tower_url:
             # No registry entry and no env var: report that, do not invent a host.
             raise SystemExit(
                 "master_health_check: no MCP Tower URL configured. Set "
-                f"{_registry_services().get('mcp', {}).get('canonical_url_env') or 'RENDER_MCP_URL'}"
+                f"{_registry_services().get('mcp_blue', {}).get('canonical_url_env') or 'RENDER_MCP_URL'}"
                 " or add an `mcp` entry to config/service_registry.yaml."
             )
 
@@ -441,7 +448,7 @@ def discover_and_evaluate(
     # Derived from config/service_registry.yaml — see _service_endpoint().
     core_nodes = [
         (f"render-{sid}", *endpoint)
-        for sid in ("api", "core", "worker", "scraper")
+        for sid in ("api_blue", "api_green", "worker_blue", "worker_green")
         if (endpoint := _service_endpoint(sid)) is not None
     ]
     for sid, sname, surl in core_nodes:
