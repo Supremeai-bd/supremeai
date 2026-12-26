@@ -138,14 +138,17 @@ jobs:
   # ── ① Tier 1: fast gates — এক job, এক runner, সব সস্তা যাচাই ────────────────
   checks:
     name: "PR Checks (Tier 1: syntax + guards + fast suite + readiness)"
-    needs: [rank-gate, fast-preflight, priority-retry]
+    needs: [rank-gate, fast-preflight, priority-retry, branch-freshness]
     # বাংলা (#2519 পরেও টিকে থাকা চুক্তি, tests/ci/test_early_guard_split.py):
     # `!cancelled()` — priority-retry-এর মতো conditionally-skipped need থাকলেও
     # governance নিজে চলে (skipped need সরাসরি downstream দমকে দেয় না); run
     # cancel হলেই বাদ। `always()` নেই — বাতিল run-এ অপ্রয়োজনীয় খরচ নয়।
+    # বাংলা মন্তব্য: branch-freshness (live main sync) আগে চলে — stale PR হলে
+    # heavy CI না চালিয়েই সাথে সাথে main sync করে fresh run ট্রিগার হয়।
     if: >-
       !cancelled() &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      needs.branch-freshness.outputs.fresh == 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -405,9 +408,10 @@ jobs:
     name: "PR Tests (Tier 2 battery) (${{ matrix.shard }})"
     # Plan A2: fast-gate-এর পর বাকি required jobs সমান্তরালে (checks-এর serial
     # অপেক্ষা নেই); fail-closed স্টাব ছাড়া skip=pass ফাঁদ থেকে যায় না।
-    needs: [rank-gate, fast-preflight, priority-retry]
+    needs: [rank-gate, fast-preflight, priority-retry, branch-freshness]
     if: >-
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      needs.branch-freshness.outputs.fresh == 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -594,9 +598,10 @@ jobs:
   # ── (parallel) CodeQL — changed-language scoped, fail-closed ──────────────────
   codeql:
     name: "PR CodeQL (${{ matrix.language }})"
-    needs: [rank-gate, fast-preflight, priority-retry]
+    needs: [rank-gate, fast-preflight, priority-retry, branch-freshness]
     if: >-
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      needs.branch-freshness.outputs.fresh == 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -682,9 +687,10 @@ jobs:
   # ── (parallel) Edge-Gateway TS gate ──────────────────────────────────────────
   edge-gateway:
     name: "PR Edge-Gateway TS Gate (typecheck + vitest)"
-    needs: [rank-gate, fast-preflight, priority-retry]
+    needs: [rank-gate, fast-preflight, priority-retry, branch-freshness]
     if: >-
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
+      needs.branch-freshness.outputs.fresh == 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -749,12 +755,13 @@ jobs:
         if: steps.tower.outputs.contracts == 'true' && hashFiles('infrastructure/mcp-control-plane/policy_parity_dump.ts') != ''
         run: python3 ops/ci/check_mcp_policy_parity.py
 
-  # ── ③ Branch freshness: update behind PRs and require a new synchronize run ──
+  # ── ①.5 Branch freshness: sync behind PRs BEFORE heavy CI so stale heads never waste a full run ──
   branch-freshness:
     name: "PR Branch Freshness (live main sync)"
-    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, trivy, osv-pr]
-    # Run after every CI result (including failures/skips); this job only refreshes
-    # the branch and can never merge. Auto-Merge has a separate all-success gate.
+    # বাংলা মন্তব্য: ভারী CI (checks/tests/codeql/trivy/osv) চলার আগেই live main
+    # যাচাই ও sync করা হয় — stale PR হলে ~10s-এ আপডেট হয়ে fresh run শুরু হবে,
+    # ৫ মিনিটের ডাবল রান হবে না। auto-merge জবেও শেষে final-freshness রেস-গার্ড থাকে।
+    needs: [rank-gate, fast-preflight, priority-retry]
     if: >-
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
@@ -984,11 +991,12 @@ jobs:
   # ── ⑥ Security Scan (Trivy + OSV-Scanner PR, folded from security-scan.yml) ──
   trivy:
     name: "Trivy (deps + Dockerfile + secrets)"
-    needs: [rank-gate]
+    needs: [rank-gate, branch-freshness]
     if: >-
       needs.rank-gate.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
       needs.rank-gate.outputs.held == 'false' &&
+      needs.branch-freshness.outputs.fresh == 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
@@ -1027,11 +1035,12 @@ jobs:
 
   osv-pr:
     name: "OSV-Scanner (PR — new vulns only)"
-    needs: [rank-gate]
+    needs: [rank-gate, branch-freshness]
     if: >-
       needs.rank-gate.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
       needs.rank-gate.outputs.held == 'false' &&
+      needs.branch-freshness.outputs.fresh == 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
