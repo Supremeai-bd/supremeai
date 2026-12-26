@@ -10,6 +10,23 @@ from core.errors.error_bus import with_error_bus
 from core.messaging.event_bus import ErrorContext, ErrorEvent, error_event_bus
 from core.monitoring.logging_config import logger
 
+# বাংলা (adoption Part 6): Sentry transaction tracing 100% (`traces_sample_rate=1.0`)
+# free/paid tier-এ সবচেয়ে বড় silent খরচ — error capture (`capture_exception`)
+# sample rate দিয়ে প্রভাবিত হয় না, তাই tracing 10%-এ নামানোয় কোনো error হারায় না।
+# `SUPREMEAI_SENTRY_TRACES_SAMPLE_RATE` দিয়ে ফেরত বাড়ানো যায় (0..1, অকার্যকর মান = 0.1)।
+DEFAULT_TRACES_SAMPLE_RATE = 0.1
+
+
+def resolve_traces_sample_rate(raw: object) -> float:
+    """Sentry trace sample rate resolve — অবৈধ/missing হলে নিরাপদ 0.1, clamp [0, 1]।"""
+    try:
+        value = float(raw)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return DEFAULT_TRACES_SAMPLE_RATE
+    if value != value or value in (float("inf"), float("-inf")):  # NaN/inf guard
+        return DEFAULT_TRACES_SAMPLE_RATE
+    return max(0.0, min(1.0, value))
+
 
 @with_error_bus("handle_unhandled_exception")
 def handle_unhandled_exception(exc_type, exc_value, exc_tb):
@@ -55,7 +72,12 @@ def handle_unhandled_exception(exc_type, exc_value, exc_tb):
         dsn = os.getenv("SENTRY_DSN")
         if dsn:
             if not sentry_sdk.Hub.current.client:
-                sentry_sdk.init(dsn=dsn, traces_sample_rate=1.0)
+                sentry_sdk.init(
+                    dsn=dsn,
+                    traces_sample_rate=resolve_traces_sample_rate(
+                        os.getenv("SUPREMEAI_SENTRY_TRACES_SAMPLE_RATE")
+                    ),
+                )
             sentry_sdk.capture_exception(exc_value)
     except Exception as e:
         logger.debug(f"⚠️ Sentry SDK integration failed: {e}")
