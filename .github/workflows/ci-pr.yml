@@ -981,7 +981,7 @@ jobs:
   # ── ⑤ Promote Next Rank-1: inside the same run after auto-merge OR Rank-1 failure ──
   promote-next-rank-1:
     name: "Promote Next Rank-1 PR"
-    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, trivy, osv-pr, auto-merge]
+    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, battery-coverage, codeql, edge-gateway, trivy, osv-pr, auto-merge]
     if: >-
       always() &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
@@ -1122,7 +1122,7 @@ jobs:
     name: "Summarize Workflow Warnings"
     if: always() && needs.rank-gate.outputs.is_rank_1 == 'true'
     continue-on-error: true
-    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, codeql, edge-gateway, branch-freshness, auto-merge, trivy, osv-pr]
+    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, battery-coverage, codeql, edge-gateway, branch-freshness, auto-merge, trivy, osv-pr]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
