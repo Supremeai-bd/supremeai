@@ -32,9 +32,9 @@ import pytest
 from class_rename_support import ROOT, classes_in, modules_declaring
 
 RENAMED = {
-    "core/external_agents/providers/registry.py": "ExternalAgentProviderRegistry",
-    "core/services/dynamic_ai/provider_registry.py": "DynamicAiProviderRegistry",
-    "core/llm/provider_registry.py": "ModelCapabilityProviderRegistry",
+    "apps/core/external_agents/providers/registry.py": "ExternalAgentProviderRegistry",
+    "apps/core/services/dynamic_ai/provider_registry.py": "DynamicAiProviderRegistry",
+    "apps/core/llm/provider_registry.py": "ModelCapabilityProviderRegistry",
 }
 
 
@@ -65,7 +65,7 @@ def test_the_fallback_stub_matches_its_own_success_path_name():
     """orchestrator.py's try/except must import and fall back to the SAME
     name — DynamicAiProviderRegistry — not the bare old one, and not either of
     the other two unrelated registries."""
-    src = (ROOT / "core/services/dynamic_ai/orchestrator.py").read_text(encoding="utf-8")
+    src = (ROOT / "apps/core/services/dynamic_ai/orchestrator.py").read_text(encoding="utf-8")
     assert "from .provider_registry import ProviderConfig, DynamicAiProviderRegistry" in src
     assert "class DynamicAiProviderRegistry:" in src
     assert "self.registry = DynamicAiProviderRegistry()" in src
@@ -75,7 +75,7 @@ def test_the_fallback_stub_matches_its_own_success_path_name():
 @pytest.mark.tier1
 def test_external_agent_registry_consumers_use_the_new_name():
     for rel in [
-        "core/external_agents/control/policy_engine.py",
+        "apps/core/external_agents/control/policy_engine.py",
     ]:
         src = (ROOT / rel).read_text(encoding="utf-8")
         assert "ExternalAgentProviderRegistry" in src, f"{rel} does not use the renamed class"

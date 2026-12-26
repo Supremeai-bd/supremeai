@@ -31,13 +31,13 @@ RENAMED = {
     "ops/validate_schemas.py": "SchemaValidationFinding",
     "ops/quality/regression_scanner.py": "RegressionFinding",
     "ops/governance/lint_plans.py": "PlanLintFinding",
-    "core/self_evolution/red_team_gate.py": "RedTeamFinding",
-    "core/tools/gap_miner/tools/gap_miner.py": "GapMinerFinding",
+    "apps/core/self_evolution/red_team_gate.py": "RedTeamFinding",
+    "apps/core/tools/gap_miner/tools/gap_miner.py": "GapMinerFinding",
     "ops/lib/introspect_checks.py": "IntrospectFinding",
 }
 
 # This one stays `Finding` on purpose — see the module docstring.
-CANONICAL_WITHIN_PACKAGE = "core/tools/gap_finder/models.py"
+CANONICAL_WITHIN_PACKAGE = "apps/core/tools/gap_finder/models.py"
 
 
 @pytest.mark.tier1
@@ -67,8 +67,8 @@ def test_the_gap_finder_package_still_shares_its_own_finding():
     imported across module boundaries within its own package."""
     classes = classes_in(CANONICAL_WITHIN_PACKAGE)
     assert "Finding" in classes
-    helpers = (ROOT / "core/tools/gap_finder/helpers.py").read_text(encoding="utf-8")
-    scanner = (ROOT / "core/tools/gap_finder/scanner.py").read_text(encoding="utf-8")
+    helpers = (ROOT / "apps/core/tools/gap_finder/helpers.py").read_text(encoding="utf-8")
+    scanner = (ROOT / "apps/core/tools/gap_finder/scanner.py").read_text(encoding="utf-8")
     assert "from .models import" in helpers and "Finding" in helpers
     assert "from .models import" in scanner and "Finding" in scanner
 

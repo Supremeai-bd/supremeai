@@ -32,7 +32,7 @@ sys.path.insert(0, str(ROOT))
 
 from core.contracts.canonical import PolicyDecision, RiskLevel  # noqa: E402
 
-CANONICAL = ROOT / "core" / "contracts" / "canonical.py"
+CANONICAL = ROOT / "apps" / "core" / "contracts" / "canonical.py"
 
 
 def _src(rel: str) -> str:
@@ -68,7 +68,7 @@ def test_aliases_did_not_grow_the_vocabulary():
 
 @pytest.mark.tier1
 def test_policy_engine_no_longer_declares_its_own_verdict_enum():
-    rel = "core/external_agents/control/policy_engine.py"
+    rel = "apps/core/external_agents/control/policy_engine.py"
     assert not _declares(rel, "PolicyDecision"), "the divergence is back"
     assert "from core.contracts.canonical import PolicyDecision" in _src(rel)
 
@@ -112,9 +112,9 @@ def test_is_high_or_above_is_fail_closed():
 
 @pytest.mark.tier1
 @pytest.mark.parametrize("rel", [
-    "core/task_contract.py",
-    "core/circles/contracts.py",
-    "core/agents/user_retention_risk_agent.py",
+    "apps/core/task_contract.py",
+    "apps/core/circles/contracts.py",
+    "apps/core/agents/user_retention_risk_agent.py",
 ])
 def test_every_former_risk_level_site_now_reexports(rel):
     assert not _declares(rel, "RiskLevel"), f"{rel} declares RiskLevel again"
@@ -149,4 +149,4 @@ def test_canonical_module_is_the_only_definition_left():
             declarations.append((node.name, str(path.relative_to(ROOT))))
     for name in ("RiskLevel", "PolicyDecision"):
         sites = [p for n, p in declarations if n == name]
-        assert sites == ["core/contracts/canonical.py"], f"{name} declared at {sites}"
+        assert sites == ["apps/core/contracts/canonical.py"], f"{name} declared at {sites}"
