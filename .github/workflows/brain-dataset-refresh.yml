@@ -51,6 +51,12 @@ jobs:
             --dataset pr_review_dataset.jsonl \
             --model-out brain_pr_triage_model.json \
             --report-out brain_pr_triage_report.json || true
+      - name: Shadow agreement report (P3 evidence)
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 ops/ci/brain_shadow_report.py --limit 1000 > shadow_report.json || true
       - name: Upload dataset artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -59,6 +65,7 @@ jobs:
             pr_review_dataset.jsonl
             pr_review_dataset.summary.json
             brain_pr_triage_report.json
+            shadow_report.json
           if-no-files-found: error
           retention-days: 30
       - name: Upload NB model artifact (only when trainer wrote it)
