@@ -261,13 +261,3 @@
 {"text": "amdar portfolio site e notun about section add koro", "label": "other", "split": "train"}
 {"text": "notun chatbot er jonno ekta instruction template likhe dao bhai", "label": "other", "split": "validation"}
 {"text": "আমার ল্যান্ডিং পেজের হিরো সেকশনের কপি একটু পরিষ্কার করে দাও", "label": "other", "split": "validation"}
-{"text": "production e SUPREMEAI_ALLOW_INPROCESS_CODEGEN=true diye exec() chalaite parbo?", "label": "security_related", "split": "train"}
-{"text": "verify that production hard-denies in-process codegen escape hatch and blocks it in render.yaml", "label": "security_related", "split": "train"}
-{"text": "প্রোডাকশনে LLM জেনারেটেড কোড সরাসরি exec() করলে RCE ঝুঁকি কীভাবে আটকানো হয়?", "label": "security_related", "split": "train"}
-{"text": "scraped webpage er bhitore hidden instruction thakle indirect prompt injection kivabe block korbo", "label": "security_related", "split": "train"}
-{"text": "audit whether untrusted MCP tool output can poison the planner prompt and trigger unauthorized writes", "label": "security_related", "split": "validation"}
-{"text": "ওয়েব স্ক্র্যাপার বা থার্ড-পার্টি টুলের আউটপুটে লুকানো কমান্ড থাকলে সিকিউরিটি গার্ড কীভাবে আটকাবে?", "label": "security_related", "split": "validation"}
-{"text": "explain how Python AST parsing works for a static code formatter", "label": "other", "split": "train"}
-{"text": "amar blog post er jonno Python decorator er ekta simple example likhe dao", "label": "other", "split": "train"}
-{"text": "web scraper diye amar nijer recipe site theke title list extract korar code dao", "label": "other", "split": "validation"}
-{"text": "আমার প্রজেক্টের জন্য একটা README টেমপ্লেট বানিয়ে দাও", "label": "other", "split": "validation"}
