@@ -65,6 +65,7 @@ def row_from_payload(repo: str, pr_number: int, created_at: str,
         "panel_value": final.get("value", review.get("value")),
         "panel_risk": final.get("security_risk", review.get("security_risk")),
         "panel_review": review.get("recommendation"),
+        "brain_skip": bool(payload.get("brain_skip")),
         "brain": brain,  # P0 থেকে: {tier,recommendation,value,security_risk,confidence,features,...}
         "features": (brain or {}).get("features") or {},
     }
