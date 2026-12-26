@@ -27,7 +27,7 @@ class TestCanonicalImports(unittest.TestCase):
         "core.policy.capability_seam",
         "core.policy.ssot_provider",
         "core.policy.profiles",
-        "core.security.credential_seam",
+        "core.security.write_only_vault",
         "core.security.env_vault",
         "core.session_events.event_log",
         "core.session_events.sqlite_store",
