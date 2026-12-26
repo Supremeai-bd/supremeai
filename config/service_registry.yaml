@@ -354,9 +354,10 @@ services:
     platform: cloudflare
     deploy_key: cloudflare
     entrypoint: "apps/browser/cloudflare-worker/src/index.js"
-    health_path: /cf-health
+    health_path: /api/health
     keepwarm_path: /cf-keepwarm
-    production_url: "https://supremeai.live"
+    # বাংলা মন্তব্য (audit F3): supremeai.live DNS-dead (NXDOMAIN); লাইভ Cloudflare Pages origin ব্যবহার করা হয়েছে।
+    production_url: "https://supremeai-studio.pages.dev"
     canonical_url_env: CLOUDFLARE_WORKER_URL
     watch_paths:
       - "infrastructure/**"
