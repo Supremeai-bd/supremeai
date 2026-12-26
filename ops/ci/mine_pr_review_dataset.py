@@ -24,6 +24,11 @@ import urllib.request
 from datetime import datetime, timezone
 from typing import Any, Callable
 
+try:  # বাংলা: package ও script দুইভাবেই import (ai_pr_review-এর একই dual-mode pattern)
+    from . import brain_pr_triage as brain_triage
+except ImportError:
+    import brain_pr_triage as brain_triage  # type: ignore[no-redef]
+
 MARKER = re.compile(r"ai-pr-review-data:([A-Za-z0-9+/=]{16,})")
 
 
@@ -111,6 +116,21 @@ def _get_json(url: str, token: str) -> Any:
         return json.loads(resp.read().decode("utf-8"))
 
 
+def enrich_features(repo: str, pr_number: int, row: dict[str, Any], token: str,
+                    get_json: Callable[[str, str], Any]) -> dict[str, Any]:
+    """প্রাক-P0 ঐতিহাসিক row-তে features নেই — PR meta+files fetch করে computed features বসায়।
+
+    বাংলা: payload-এর brain.features থাকলে (P0+) সেটাই যথেষ্ট; না থাকলে
+    /pulls/{n} + /pulls/{n}/files থেকে extract_features চালাই (CI state payload-এর
+    ci string থেকে; secret_hits ঐতিহাসিকভাবে নেই বলে 0 — সীমাবদ্ধতা dataset-এ স্পষ্ট)।
+    """
+    meta = get_json(f"https://api.github.com/repos/{repo}/pulls/{pr_number}", token)
+    files = get_json(f"https://api.github.com/repos/{repo}/pulls/{pr_number}/files?per_page=100", token)
+    ci = {"state": row.get("ci") or "unknown", "kind": ""}
+    feats = brain_triage.extract_features(meta or {}, files or [], {}, [], ci)
+    return {**row, "features": feats, "enriched": True}
+
+
 def fetch_rows(repo: str, token: str, max_prs: int = 300,
                get_json: Callable[[str, str], Any] = _get_json) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
@@ -126,12 +146,23 @@ def fetch_rows(repo: str, token: str, max_prs: int = 300,
             seen_prs += 1
             comments = get_json(
                 f"https://api.github.com/repos/{repo}/issues/{pr['number']}/comments?per_page=100", token)
+            pr_rows: list[dict[str, Any]] = []
             for cm in comments:
                 payload = extract_payload(cm.get("body") or "")
                 if payload:
                     row = row_from_payload(repo, int(pr["number"]), cm.get("created_at") or "", payload)
                     if row:
-                        rows.append(row)
+                        pr_rows.append(row)
+            # বাংলা: features-বিহীন row থাকলে প্রতি PR-এ একবার meta+files fetch
+            if pr_rows and any(not r.get("features") for r in pr_rows):
+                try:
+                    enriched = [r if r.get("features") else
+                                enrich_features(repo, int(pr["number"]), r, token, get_json)
+                                for r in pr_rows]
+                except Exception:
+                    enriched = pr_rows  # fail-open: enrichment ব্যর্থ হলেও dataset তৈরি হয়
+                pr_rows = enriched
+            rows.extend(pr_rows)
         page += 1
     return rows
 
