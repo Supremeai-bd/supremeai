@@ -68,9 +68,9 @@ def _probe_url(url: str, timeout: int = 8) -> str:
 def build_summary_markdown(*, dry_run: bool = False) -> str:
     services = _load_services()
     lines = [
-        "### 🔀 Active Backend Slot Status (Slot A Primary vs Slot B Backup)",
+        "### 🔀 Active Backend Slot Status (Blue / Slot A vs Green / Slot B)",
         "",
-        "| Backend Role | Active Slot | Slot A (Primary) | Slot B (Backup) |",
+        "| Backend Role | Active Slot | Blue (Slot A) | Green (Slot B) |",
         "|---|---|---|---|",
     ]
     for role, slot_a_key, slot_b_key, active_env in SLOT_PAIRS:

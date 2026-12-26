@@ -13,19 +13,19 @@
 #
 # 3+3 Blue-Green Pair Mapping (6 Render free workspaces, 1 service per workspace):
 #   1. API (`ACTIVE_API_BACKEND`):
-#      - Slot A: `api` (`supremeai-api`, `RENDER_API_KEY_5`)
-#      - Slot B: `core` (`supremeai-primary-node`, `RENDER_API_KEY_1`)
-#      - Shared contract: `gateway/Dockerfile` (`/healthz`, `/readyz`)
+#      - Blue (Slot A): `supremeai-api-blue` (`RENDER_API_KEY_5`)
+#      - Green (Slot B): `supremeai-api-green` (`RENDER_API_KEY_1`)
+#      - Shared contract: `apps/gateway/Dockerfile` (`/healthz`, `/readyz`)
 #   2. Worker (`ACTIVE_WORKER_BACKEND`):
-#      - Slot A: `worker` (`supremeai-worker-node`, `RENDER_API_KEY_2`)
-#      - Slot B: `scraper` (`supremeai-scraper-node`, `RENDER_API_KEY_3`)
-#      - Shared contract: `core/Dockerfile` + `uvicorn worker:app` (`/health`)
+#      - Blue (Slot A): `supremeai-worker-blue` (`RENDER_API_KEY_2`)
+#      - Green (Slot B): `supremeai-worker-green` (`RENDER_API_KEY_3`)
+#      - Shared contract: `apps/core/Dockerfile` + `uvicorn worker:app` (`/health`)
 #   3. MCP (`ACTIVE_MCP_BACKEND`):
-#      - Slot A: `mcp` (`supremeai-mcp-tower-live`, `RENDER_API_KEY_PAYKARI`)
-#      - Slot B: `supremeai-mcp-tower` (`RENDER_API_KEY_4`, `RENDER_MCP_BACKUP_URL`)
+#      - Blue (Slot A): `supremeai-mcp-blue` (`RENDER_API_KEY_PAYKARI`)
+#      - Green (Slot B): `supremeai-mcp-green` (`RENDER_API_KEY_4`, `RENDER_MCP_BACKUP_URL`)
 #      - Shared contract: `infra/mcp-control-plane/Dockerfile` (`/health`)
-#   - Reserve / Dedicated 7th account: `brain` (`supremeai-tiny-brain`, `RENDER_API_KEY_6`).
-#   - Rollout controller: `scripts/ci/blue_green_rollout.py` + `infrastructure/edge-gateway/src/blueGreenCron.ts`
+#   - Standalone services: `browser` (`supremeai-browser-live`, `RENDER_API_KEY_1`) & `brain` (`supremeai-brain`, `RENDER_API_KEY_6`).
+#   - Rollout controller: `ops/ci/blue_green_rollout.py` + `infra/edge-gateway/src/blueGreenCron.ts`
 # ============================================================================
 schema_version: 1
 unknown_policy: conservative-backend
