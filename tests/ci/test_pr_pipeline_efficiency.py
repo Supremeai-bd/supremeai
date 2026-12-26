@@ -489,12 +489,12 @@ def test_required_ci_and_security_gates_stay_in_the_serial_rank_one_lane():
     assert ci_pr["concurrency"]["cancel-in-progress"] is False
 
     expected_needs = {
-        "checks": ["rank-gate", "fast-preflight", "priority-retry"],
-        "tests": ["rank-gate", "fast-preflight", "priority-retry"],
-        "codeql": ["rank-gate", "fast-preflight", "priority-retry"],
-        "edge-gateway": ["rank-gate", "fast-preflight", "priority-retry"],
-        "trivy": ["rank-gate"],
-        "osv-pr": ["rank-gate"],
+        "checks": ["rank-gate", "fast-preflight", "priority-retry", "branch-freshness"],
+        "tests": ["rank-gate", "fast-preflight", "priority-retry", "branch-freshness"],
+        "codeql": ["rank-gate", "fast-preflight", "priority-retry", "branch-freshness"],
+        "edge-gateway": ["rank-gate", "fast-preflight", "priority-retry", "branch-freshness"],
+        "trivy": ["rank-gate", "branch-freshness"],
+        "osv-pr": ["rank-gate", "branch-freshness"],
     }
     for job_name, dependencies in expected_needs.items():
         assert jobs[job_name]["needs"] == dependencies
