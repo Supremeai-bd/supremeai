@@ -17,11 +17,14 @@ from pydantic import BaseModel, Field
 PROBE_INTERVAL_SECONDS = 1800
 COOLDOWN_SECONDS = 300
 
+_GATEWAY_BASE_URL = os.getenv("SUPREMEAI_GATEWAY_URL", "").strip().rstrip("/")
+
 PROBE_ENDPOINTS: dict[str, tuple[str, str]] = {
-    # বাংলা মন্তব্য: একক SUPREMEAI_API_KEY chokepoint ব্যবহার করে গেটওয়ে ও HF স্পেস প্রোব।
+    # বাংলা মন্তব্য: একক SUPREMEAI_API_KEY chokepoint ব্যবহার করে গেটওয়ে ও HF স্পেস প্রোব
+    # (হার্ডকোডেড হোস্ট নয় — SUPREMEAI_GATEWAY_URL env থেকে নেওয়া হয়)।
     "supremeai": (
         "SUPREMEAI_API_KEY",
-        os.getenv("SUPREMEAI_GATEWAY_URL", "https://supremeai-api-ulw0.onrender.com").rstrip("/") + "/v1/models",
+        f"{_GATEWAY_BASE_URL}/v1/models" if _GATEWAY_BASE_URL else "",
     ),
     "huggingface": ("HF_TOKEN", "https://huggingface.co/api/whoami-v2"),
 }
@@ -134,7 +137,7 @@ async def refresh_top_ai(force: bool = False) -> list[str]:
     async with httpx.AsyncClient(timeout=5.0) as client:
         for pid, (env_var, url) in PROBE_ENDPOINTS.items():
             key = os.getenv(env_var, "").strip()
-            if not key:
+            if not key or not url:
                 results[pid] = {"configured": False, "healthy": False, "latency_ms": 9999.0, "cooldown_until": 0.0}
                 continue
             # বাংলা (রিভিউ-ফিক্স): Gemini key আর query string-এ নয় —
