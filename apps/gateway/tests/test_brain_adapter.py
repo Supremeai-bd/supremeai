@@ -161,6 +161,37 @@ def test_fail_open_on_malformed_body_and_blank_task(monkeypatch) -> None:
     assert ba.fetch_advisory_plan("   ") is None
 
 
+def test_advisory_block_surfaces_shadow_planner_comparison() -> None:
+    decision = _fake_decision()
+    block = ba.format_advisory_block(decision)
+    assert block is not None
+    assert "planner_comparison" not in json.loads(block)
+
+    decision["planner_comparison"] = {
+        "mode": "shadow",
+        "agree": False,
+        "differences": ["intent", "required_capabilities"],
+        "legacy": {"intent": "general"},
+        "semantic": {
+            "classifier": "semantic-experience-v1",
+            "classification_score": 0.72,
+            "abstain": False,
+        },
+    }
+    block = ba.format_advisory_block(decision)
+    assert block is not None
+    parsed = json.loads(block)
+    assert parsed["planner_comparison"] == {
+        "agree": False,
+        "differences": ["intent", "required_capabilities"],
+        "semantic_classifier": "semantic-experience-v1",
+        "semantic_confidence": 0.72,
+        "semantic_abstain": False,
+    }
+    # Legacy plan remains authoritative in shadow mode.
+    assert parsed["intent"] == "general"
+
+
 def test_advisory_block_is_bounded() -> None:
     decision = _fake_decision()
     decision["plan"]["dynamic_plan"] = {"note": "y" * 10_000}
