@@ -413,3 +413,10 @@ tools:
     command: python ops/ci/train_brain_pr_triage.py --help
     requires: Python; pr_review_dataset.jsonl produced by ops/ci/mine_pr_review_dataset.py
     help_safe: true
+  - path: ops/ci/brain_shadow_report.py
+    category: ops
+    purpose: Summarize Tiny Brain PR-triage shadow telemetry (pr_review_shadow) per model_version — panel agreement rate, abstain rate, tier distribution, disagreement sample; the evidence tool for the P3 gated-flip decision.
+    when: Reviewing whether shadow agreement supports enabling the NB model or the P3 panel-skip flip.
+    command: python ops/ci/brain_shadow_report.py --help
+    requires: Python; network egress to the configured Supabase project; SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY env for actual runs
+    help_safe: true
