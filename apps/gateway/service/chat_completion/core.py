@@ -304,6 +304,15 @@ async def _execute_chat_completion(
                 # সংযুক্ত ডকুমেন্ট: টেক্সট-ব্লক + সৎ ব্যর্থতা-নোটিশ — একই
                 # untrusted user-role block-ে (web/url-এর ট্রাস্ট বাউন্ডারি)।
                 doc_context=attachment_batch.doc_blocks + attachment_batch.notices,
+                # Semantic contract v2: optional analyzer hint forwarded to
+                # the Tiny Brain advisory planner (validated again Brain-side;
+                # absent = legacy_keyword default, chat behavior unchanged).
+                semantic_intent=(
+                    body.get("semantic_intent")
+                    if isinstance(body.get("semantic_intent"), dict)
+                    else None
+                ),
+                brain_planner_mode=body.get("brain_planner_mode"),
             )
         except Exception as exc:
             logger.warning("Context compiler error: %s", exc)
