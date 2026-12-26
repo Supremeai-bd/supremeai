@@ -99,3 +99,13 @@ def test_record_shadow_posts_bounded_row(monkeypatch):
     row = seen["row"]
     assert row["agree"] is True and row["brain_recommendation"] == pred["recommendation"]
     assert row["model_version"] == brain.MODEL_VERSION and "features" not in row
+
+
+def test_extract_features_file_mix_and_author():
+    files = _files(("modified", "src/a.ts", 30, 5), ("modified", "ops/ci/x.py", 10, 0),
+                   ("modified", "README.md", 5, 1))
+    feats = brain.extract_features(_meta(), files, {}, [], {"state": "passed", "kind": ""})
+    assert feats["author"] == "dev"
+    assert feats["frac_src"] == round(1 / 3, 3)
+    assert feats["frac_ops_ci"] == round(1 / 3, 3)
+    assert feats["frac_docs"] == round(1 / 3, 3)
