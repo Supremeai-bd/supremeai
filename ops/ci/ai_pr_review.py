@@ -69,6 +69,10 @@ DEFAULT_POLICY: dict[str, Any] = {
     # বাংলা (2026-12-26): Tiny Brain triage shadow — prediction log/display মাত্র,
     # verdict/gate বদলায় না; kill switch env BRAIN_PR_TRIAGE=off।
     "brain_triage_shadow": True,
+    # বাংলা (P3, 2026-12-26): gated flip — brain clear + deterministic clean হলে
+    # panel skip। Default OFF; rules + env BRAIN_TRIAGE_PANEL_SKIP=1 দুটোই লাগে,
+    # আর shadow agreement gate (≥85%) প্রমাণিত হওয়ার আগে চালু করা যাবে না।
+    "brain_panel_skip": False,
 }
 try:  # বাংলা: package ও script দুইভাবেই import (value_hold-এর একই dual-mode pattern)
     from . import brain_pr_triage as brain_triage
@@ -462,17 +466,24 @@ def stored_review(mine: list[dict], diff_fp: str, ci: dict | None = None) -> tup
 
 
 def data_marker(diff_fp: str, review: dict | None, model: str, ci: dict | None = None, hold: str = "",
-                *, final: dict | None = None, head: str = "", brain: dict | None = None) -> str:
+                *, final: dict | None = None, head: str = "", brain: dict | None = None,
+                brain_skip: bool = False) -> str:
     import base64
 
-    if not review:
+    if not review and not brain_skip:
         return ""  # বাংলা: LLM রায় না পেলে পরের রানে আবার চেষ্টা হোক
+    # বাংলা (P3): brain-skip-এ review None হলেও marker লাগবে — owner_approval
+    # final verdict পড়ে; marker না থাকলে fail-closed হয়ে brain-clear PR-ও
+    # আটকে যেত। payload-এ brain_skip tag থাকে যাতে miner/trainer এসব row
+    # teacher label হিসেবে না ধরে (self-labeling poisoning রোধ)।
     state = [(ci or {}).get("state"), (ci or {}).get("kind"), (ci or {}).get("failed_jobs")]
     # বাংলা (owner 2026-12-21): ai_merge_risk_verdict precheck-এ পড়ে — final রায় + যে head-এ
     # রায় হলো তা না থাকলে verdict stale/unavailable fail-closed হয়।
-    raw = json.dumps({"diff": diff_fp, "ci": state, "review": review, "model": model, "hold": hold,
-                      "final": final or {}, "head": head, "brain": brain},
-                     ensure_ascii=False)
+    payload = {"diff": diff_fp, "ci": state, "review": review, "model": model, "hold": hold,
+               "final": final or {}, "head": head, "brain": brain}
+    if brain_skip:
+        payload["brain_skip"] = True
+    raw = json.dumps(payload, ensure_ascii=False)
     return f"{DATA_PREFIX}{base64.b64encode(raw.encode('utf-8')).decode('ascii')} -->"
 
 
@@ -514,6 +525,27 @@ def update_title(repo: str, pr: int, meta: dict, final: dict, review: dict | Non
             print(f"::warning::AI title tag skipped (rc={res.returncode})")
 
 
+def brain_panel_skip_ok(pol: dict, brain_pred: dict | None, secret_hits: list[str],
+                        signals: dict, ci: dict | None) -> bool:
+    """বাংলা (P3 gated flip, default OFF): rules flag + env দুটোই চালু এবং
+    brain tier=clear + recommendation=MERGE + deterministic clean (secret নেই,
+    revert সংকেত নেই, code-CI failed নয়) হলেই তবু panel skip। কোনো শর্ত
+    ভাঙলে False — panel স্বাভাবিকভাবে চলবে।"""
+    if not pol.get("brain_panel_skip"):
+        return False
+    if os.environ.get("BRAIN_TRIAGE_PANEL_SKIP", "").strip() != "1":
+        return False
+    if not brain_pred or brain_pred.get("tier") != "clear":
+        return False
+    if brain_pred.get("recommendation") != "MERGE":
+        return False
+    if secret_hits or signals.get("restores_older_version") or signals.get("resurrected"):
+        return False
+    if ci and ci.get("state") == "failed" and ci.get("kind", "code") != "infra":
+        return False
+    return True
+
+
 def review_pr(repo: str, pr: int, dry_run: bool, pol: dict, cwd: Path) -> str:
     meta, files = fetch_pr(repo, pr)
     names = [str(f.get("filename")) for f in files] + [str(f["previous_filename"]) for f in files
@@ -539,6 +571,7 @@ def review_pr(repo: str, pr: int, dry_run: bool, pol: dict, cwd: Path) -> str:
         except Exception:
             brain_pred = None  # fail-open: brain ব্যর্থ হলেও panel review স্বাভাবিক
     # বাংলা: PR-এর নিজের diff একই (শুধু main merge বা CI ফল বদল) → আগের রায়, LLM call নয়; CI অংশ নতুন করে।
+    brain_skipped = False
     reused = stored_review(mine, diff_fp, ci)
     if reused:
         review, model = reused
@@ -547,9 +580,22 @@ def review_pr(repo: str, pr: int, dry_run: bool, pol: dict, cwd: Path) -> str:
         review, model = None, ""
         llm_diag = "mirror PR: LLM review skipped (public review authoritative)"
         print(f"AI PR Review: #{pr} is a mirror PR — LLM skipped, deterministic comment only.")
+    elif brain_panel_skip_ok(pol, brain_pred, secret_hits, signals, ci):
+        review, model = None, brain_pred.get("model_version") or "brain-skip"  # type: ignore[union-attr]
+        llm_diag = "brain triage clear: LLM panel skipped (P3 gated flip)"
+        brain_skipped = True
+        print(f"AI PR Review: #{pr} brain triage clear — LLM panel skipped (gated flip).")
     else:
         review, model, llm_diag = ask_llm(build_prompt(meta, files, diff, signals, pol, ci), pol, seed=pr)
     final = combine(review, signals, secret_hits, set(names), ci, llm_diag=llm_diag)
+    if brain_skipped and brain_pred:
+        # বাংলা: combine-এর deterministic floor আগেই প্রয়োগ হয়েছে (secret/revert/CI);
+        # clean হলে final রায় brain prediction-ভিত্তিক — shadow row-তে panel label
+        # ইচ্ছাকৃতভাবে null থাকে (teacher-কে fake করা হয় না)।
+        final["recommendation"] = brain_pred.get("recommendation") or final["recommendation"]
+        final["overrides"].append(
+            "Tiny Brain triage clear + deterministic clean — LLM panel skip "
+            f"(gated flip P3, `{brain_pred.get('model_version')}`); verdict brain prediction-ভিত্তিক।")
     # বাংলা (owner, ১২-১১): উপকার সীমার নিচে → hold:needs-fix + ai:low-value (CI-ব্যর্থতার মতো; ai_value_hold.py)
     prior = value_hold.read_data(str(mine[-1].get("body") or "")) if mine else None
     held = {str(lbl.get("name")) for lbl in meta.get("labels") or [] if isinstance(lbl, dict)}
@@ -565,7 +611,8 @@ def review_pr(repo: str, pr: int, dry_run: bool, pol: dict, cwd: Path) -> str:
             panel_recommendation=(str(review.get("recommendation")).upper() if review else None),
             panel_value=panel.score(review, "value"))
     body = render(review, final, signals, meta, model, fp, ci,
-                  data_marker(diff_fp, review, model, ci, hold, final=final, head=head_sha, brain=brain_pred),
+                  data_marker(diff_fp, review, model, ci, hold, final=final, head=head_sha,
+                              brain=brain_pred, brain_skip=brain_skipped),
                   brain=brain_pred)
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "").strip()
     if summary_path:
