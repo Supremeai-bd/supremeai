@@ -4,8 +4,13 @@ import {
   analyzeVoiceCommand,
   cleanVoiceTranscript,
   resolveSttLanguageHint,
+  SPOKEN_DARK_MODE_RE,
+  SPOKEN_LANG_BN_RE,
+  SPOKEN_LANG_EN_RE,
+  SPOKEN_LIGHT_MODE_RE,
 } from '../shared/voiceIntent';
 import { isBanglaAppLanguage } from '../utils/appLanguage';
+import { detectBengaliOrBanglish } from '../shared/speechText';
 import { parseSmartIntent, type SmartIntentResult } from '../utils/chatAutoIntent';
 import { sanitizeAnswerSources, type AnswerSourceId } from './answerSources';
 import type { AiLabSectionId, AiLabSeedImage } from '../stores/useAiLabSeedStore';
@@ -20,7 +25,8 @@ export type IntentPrimaryGoal =
   | 'live_web'
   | 'file_analysis'
   | 'schedule_task'
-  | 'dashboard_action';
+  | 'dashboard_action'
+  | 'generate_image';
 
 export type AutoDockTab = 'none' | 'preview' | 'code' | 'browser' | 'schedule';
 
@@ -79,6 +85,142 @@ export interface IntentOrchestrationResult extends SmartIntentResult {
   /** বাংলা মন্তব্য: semantic planner (analyzer) বা signals fallback — কোন কোন
    *  in-app knowledge store থেকে উত্তর collect করতে হবে। */
   answerSources: AnswerSourceId[];
+  /** Semantic contract v2 (Tiny Brain): meaning-only advisory fields from the
+   *  analyzer. Present only when the analyzer supplied them; local heuristic
+   *  detectors remain the fallback and structural validators still own URLs,
+   *  cron expressions, counts and other payload details. */
+  brainGoal?: string;
+  confidence?: number;
+  abstain?: boolean;
+  semanticFeatures?: SemanticFeatureId[];
+  preferredCapabilities?: string[];
+  /** Analyzer-decided answer-length preference (meaning, any language).
+   *  Present only when the semantic analyzer supplied it; the memory
+   *  regex signals remain fallback-only when it is absent. */
+  preferredResponseStyle?: 'concise' | 'detailed';
+}
+
+/**
+ * Structural feature registry (dispatch surface, NOT intent vocabulary).
+ * The analyzer picks IDs by meaning; unknown IDs are dropped client-side so
+ * a hallucinated feature can never dispatch. Mirrors SEMANTIC_FEATURE_IDS in
+ * src/api/routes/media.ts — keep the two in sync.
+ */
+export const SEMANTIC_FEATURE_IDS = [
+  'generate_image',
+  'edit_image',
+  'animate_image',
+  'deep_research',
+  'smart_search',
+  'create_video',
+  'open_browser',
+  'create_schedule',
+  'dashboard_control',
+  'theme_style',
+  'run_last_code',
+  'citation_search',
+] as const;
+export type SemanticFeatureId = (typeof SEMANTIC_FEATURE_IDS)[number];
+
+const SEMANTIC_FEATURE_SET = new Set<string>(SEMANTIC_FEATURE_IDS);
+const BRAIN_GOAL_RE = /^[A-Za-z0-9][A-Za-z0-9:_.-]{0,63}$/;
+const CAPABILITY_NAME_RE = /^[A-Za-z0-9_-]{1,96}$/;
+
+export function sanitizePreferredResponseStyle(value: unknown): 'concise' | 'detailed' | undefined {
+  return value === 'concise' || value === 'detailed' ? value : undefined;
+}
+
+export function sanitizeBrainGoal(value: unknown): string | undefined {
+  return typeof value === 'string' && BRAIN_GOAL_RE.test(value.trim()) ? value.trim() : undefined;
+}
+
+export function sanitizeConfidence(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(1, Math.max(0, value))
+    : undefined;
+}
+
+export function sanitizeSemanticFeatures(value: unknown): SemanticFeatureId[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const seen = new Set<string>();
+  const features: SemanticFeatureId[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string') continue;
+    const clean = item.trim();
+    if (SEMANTIC_FEATURE_SET.has(clean) && !seen.has(clean)) {
+      seen.add(clean);
+      features.push(clean as SemanticFeatureId);
+      if (features.length >= 8) break;
+    }
+  }
+  return features;
+}
+
+export function sanitizePreferredCapabilities(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const seen = new Set<string>();
+  const names: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string') continue;
+    const clean = item.trim();
+    if (CAPABILITY_NAME_RE.test(clean) && !seen.has(clean)) {
+      seen.add(clean);
+      names.push(clean);
+      if (names.length >= 12) break;
+    }
+  }
+  return names;
+}
+
+/** Confidence below this (or explicit abstain) means: do not guess a feature. */
+export const SEMANTIC_ABSTAIN_CONFIDENCE = 0.35;
+
+/**
+ * Build the bounded SemanticIntentHint the core Tiny Brain accepts
+ * (POST /v1/brain/route `semantic_intent`). Returns null when the analyzer
+ * supplied no v2 meaning at all — callers then use the legacy path. The hint
+ * is advisory only: the brain may raise risk/complexity from it but never
+ * lowers catalog-risk boundaries, and execution stays in Gateway/MCP policy.
+ */
+export function toBrainSemanticIntentHint(
+  result: Pick<
+    IntentOrchestrationResult,
+    | 'primaryGoal'
+    | 'brainGoal'
+    | 'confidence'
+    | 'abstain'
+    | 'semanticFeatures'
+    | 'preferredCapabilities'
+    | 'enableSearchGrounding'
+    | 'needsClarification'
+    | 'recommendedThinkingLevel'
+  >
+): Record<string, unknown> | null {
+  const goal = sanitizeBrainGoal(result.brainGoal) ?? result.primaryGoal;
+  const confidence = sanitizeConfidence(result.confidence);
+  const semanticFeatures = sanitizeSemanticFeatures(result.semanticFeatures) ?? [];
+  const preferredCapabilities = sanitizePreferredCapabilities(result.preferredCapabilities) ?? [];
+  if (
+    !result.brainGoal &&
+    confidence === undefined &&
+    semanticFeatures.length === 0 &&
+    preferredCapabilities.length === 0
+  ) {
+    return null;
+  }
+  const thinking = result.recommendedThinkingLevel;
+  const complexity = thinking === 'LOW' ? 'simple' : thinking === 'MEDIUM' ? 'medium' : 'complex';
+  return {
+    goal,
+    ...(confidence !== undefined ? { confidence } : {}),
+    abstain:
+      result.abstain === true ||
+      (confidence !== undefined && confidence < SEMANTIC_ABSTAIN_CONFIDENCE),
+    needs_web: Boolean(result.enableSearchGrounding),
+    complexity,
+    requires_confirmation: Boolean(result.needsClarification),
+    preferred_capabilities: preferredCapabilities.length ? preferredCapabilities : semanticFeatures,
+  };
 }
 
 export interface UserMemoryProfile {
@@ -94,26 +236,14 @@ export interface UserMemoryProfile {
 
 const USER_MEMORY_STORAGE_KEY = 'supremeai_user_memory_v1';
 
-const BANGLISH_PATTERNS =
-  /\b(ami|amar|amader|tumi|tomar|ekta|akta|koro|korbo|korte|lagbe|chai|chao|banao|banabo|dekhao|bolo|thik|kivabe|keno|ajker|dokan|hisab|kaj|shuru|chalu|bondho)\b/i;
-
 const BENGALI_SCRIPT_REGEX = /[\u0980-\u09FF]/;
-
-const BANGLISH_BUILD_PATTERNS =
-  /\b(app|website|site|dashboard|hisab|shop|dokan|store|portfolio|landing\s*page|software|tool|system|calculator|form|page|bot)\b.*\b(banao|banabo|banai|lagbe|chai|create|build|make|design)\b|\b(banao|banabo|create|build|make|design)\b.*\b(app|website|site|dashboard|hisab|shop|dokan|store|portfolio|software|tool|system)\b/i;
-
-const BANGLISH_WEB_PATTERNS =
-  /\b(ajker|ekhonkar|latest|today|khobor|news|dam|price|weather|abohawa|score|stock|dollar\s*rate|gold\s*price|search\s*koro|khuje\s*dao)\b/i;
-
-const BANGLISH_SCHEDULE_PATTERNS =
-  /\b(protidin|everyday|every\s*day|daily|weekly|remind\s*me|reminder|schedule|shokal|ratre|sokal)\b/i;
-
-const DEVELOPER_WORKFLOW_REGEX =
-  /\b(typescript|javascript|python|rust|react|vite|next\.?js|tailwind|docker|kubernetes|api\s*key|webhook|github|gitlab|git\s+push|branch|pull\s*request|terminal|cli|regex|sql|database|schema|refactor|debug|stack\s*trace|npm\s+run|tsconfig|package\.json)\b/i;
 
 export function detectPromptLanguage(text: string): 'en' | 'bn' | 'banglish' {
   if (BENGALI_SCRIPT_REGEX.test(text)) return 'bn';
-  if (BANGLISH_PATTERNS.test(text)) return 'banglish';
+  // Single shared Banglish marker list (speechText) — this file previously
+  // kept a smaller duplicate, so the same text could classify differently
+  // in chat intent vs TTS reply-language paths.
+  if (detectBengaliOrBanglish(text)) return 'banglish';
   return 'en';
 }
 
@@ -166,6 +296,7 @@ export function recordUserMemory(update: {
   topic?: string;
   promptText?: string;
   preferredThemeId?: string;
+  preferredResponseStyle?: 'concise' | 'detailed';
 }): UserMemoryProfile {
   const current = loadUserMemory();
   const nextTopics = [...current.recentTopics];
@@ -177,7 +308,6 @@ export function recordUserMemory(update: {
   }
 
   const promptSignal = update.promptText || '';
-  const devDelta = DEVELOPER_WORKFLOW_REGEX.test(promptSignal) ? 1 : 0;
   const conciseSignal = /\b(short|brief|concise|tldr|সংক্ষেপে|ছোট\s*করে)\b/i.test(promptSignal);
   const detailedSignal = /\b(detailed|step[\s-]+by[\s-]+step|deep\s+dive|বিস্তারিত)\b/i.test(
     promptSignal
@@ -187,13 +317,14 @@ export function recordUserMemory(update: {
     preferredLanguage: update.language || current.preferredLanguage,
     recentTopics: nextTopics,
     interactionCount: current.interactionCount + 1,
-    developerAffinityScore: Math.min(20, current.developerAffinityScore + devDelta),
+    developerAffinityScore: current.developerAffinityScore,
     preferredThemeId: update.preferredThemeId || current.preferredThemeId,
-    preferredResponseStyle: conciseSignal
-      ? 'concise'
-      : detailedSignal
-        ? 'detailed'
-        : current.preferredResponseStyle,
+    // Analyzer-decided style wins; prompt-text regexes are fallback-only
+    // so paraphrases in any language ("in a nutshell", "সংক্ষেপে বলো")
+    // are learned from the analyzer instead of a word list.
+    preferredResponseStyle:
+      update.preferredResponseStyle ??
+      (conciseSignal ? 'concise' : detailedSignal ? 'detailed' : current.preferredResponseStyle),
     updatedAt: Date.now(),
   };
 
@@ -518,13 +649,15 @@ export function detectDirectDashboardActionWithPayload(
     /\b(speak|reply|talk|switch|change|use)\s+(to\s+|in\s+)?(bangla|bengali)\b/i.test(t) ||
     /(বাংলায়\s*(কথা\s*বলো|বলো|চালু|দাও|করো)|বাংলা\s*(মোড|ভাষা|করো|দাও)|bangla\s*(koro|bolo|te\s*kotha))/i.test(
       promptText
-    )
+    ) ||
+    SPOKEN_LANG_BN_RE.test(promptText)
   ) {
     return { action: 'switch_lang_bn' };
   }
   if (
     /\b(speak|reply|talk|switch|change|use)\s+(to\s+|in\s+)?english\b/i.test(t) ||
-    /(ইংরেজিতে\s*(বলো|কথা\s*বলো|দাও)|ইংরেজি\s*(করো|চালু)|english\s*(koro|bolo))/i.test(promptText)
+    /(ইংরেজিতে\s*(বলো|কথা\s*বলো|দাও)|ইংরেজি\s*(করো|চালু)|english\s*(koro|bolo))/i.test(promptText) ||
+    SPOKEN_LANG_EN_RE.test(promptText)
   ) {
     return { action: 'switch_lang_en' };
   }
@@ -532,7 +665,8 @@ export function detectDirectDashboardActionWithPayload(
   // Theme switches (Dark / Light + Live Screen backdrops + Motion)
   if (
     /\b(dark\s*mode|dark\s*theme)\b/i.test(t) ||
-    /(ডার্ক\s*(মোড|থিম)|dark\s*(koro|kor|on|enable))/i.test(promptText)
+    /(ডার্ক\s*(মোড|থিম)|dark\s*(koro|kor|on|enable))/i.test(promptText) ||
+    SPOKEN_DARK_MODE_RE.test(promptText)
   ) {
     if (!/\b(build|create|code|css|tailwind|component|app)\b/i.test(t)) {
       return { action: 'toggle_dark_mode' };
@@ -540,7 +674,8 @@ export function detectDirectDashboardActionWithPayload(
   }
   if (
     /\b(light\s*mode|light\s*theme)\b/i.test(t) ||
-    /(লাইট\s*(মোড|থিম)|light\s*(koro|kor|on|enable))/i.test(promptText)
+    /(লাইট\s*(মোড|থিম)|light\s*(koro|kor|on|enable))/i.test(promptText) ||
+    SPOKEN_LIGHT_MODE_RE.test(promptText)
   ) {
     if (!/\b(build|create|code|css|tailwind|component|app)\b/i.test(t)) {
       return { action: 'toggle_light_mode' };
@@ -684,103 +819,6 @@ export function detectDirectDashboardActionWithPayload(
   return { action: 'none' };
 }
 
-function buildHeuristicClarification(
-  promptText: string,
-  lang: 'en' | 'bn' | 'banglish',
-  hasAttachment: boolean,
-  hasConversationHistory: boolean
-): { question: string; options: string[] } | null {
-  if (hasAttachment || hasConversationHistory) return null;
-  const trimmed = promptText.trim();
-  const wordCount = trimmed.split(/\s+/).filter(Boolean).length;
-  // Only clarify genuinely short & underspecified broad creation requests (<= 6 words)
-  if (wordCount > 6) return null;
-
-  const isVagueWebsite =
-    /^(build|create|make|design)\s+(me\s+)?(a\s+|an\s+)?(website|web\s*app|landing\s*page|site)\.?$/i.test(
-      trimmed
-    ) ||
-    /^(একটা\s*)?(ওয়েবসাইট|সাইট|ল্যান্ডিং\s*পেজ)\s*(বানাও|তৈরি\s*করো|দাও)\.?$/i.test(trimmed) ||
-    /^(ekta|akta)\s+(website|site|web\s*app)\s+(banao|banabo|lagbe|dao)\.?$/i.test(trimmed);
-
-  if (isVagueWebsite) {
-    if (isBanglaAppLanguage(lang)) {
-      return {
-        question: 'কোন ধরনের ওয়েবসাইট বানাতে চান?',
-        options: [
-          'ব্যবসা বা অনলাইন শপ (E-commerce)',
-          'পার্সোনাল পোর্টফোলিও সাইট',
-          'সার্ভিস বা এজেন্সি ল্যান্ডিং পেজ',
-          'ড্যাশবোর্ড / ম্যানেজমেন্ট ওয়েব অ্যাপ',
-        ],
-      };
-    }
-    if (lang === 'banglish') {
-      return {
-        question: 'Kon dhoroner website banate chan?',
-        options: [
-          'Online shop / E-commerce site',
-          'Personal portfolio website',
-          'Business / Agency landing page',
-          'Dashboard / Management web app',
-        ],
-      };
-    }
-    return {
-      question: 'What type of website would you like to build?',
-      options: [
-        'Online store / E-commerce',
-        'Personal portfolio',
-        'Business or SaaS landing page',
-        'Interactive management dashboard',
-      ],
-    };
-  }
-
-  const isVagueApp =
-    /^(build|create|make|design)\s+(me\s+)?(a\s+|an\s+)?(app|application|dashboard|project|software)\.?$/i.test(
-      trimmed
-    ) ||
-    /^(একটা\s*)?(অ্যাপ|ড্যাশবোর্ড|প্রজেক্ট|সফটওয়্যার)\s*(বানাও|তৈরি\s*করো|দাও)\.?$/i.test(trimmed) ||
-    /^(ekta|akta)\s+(app|dashboard|project|software)\s+(banao|banabo|lagbe|dao)\.?$/i.test(trimmed);
-
-  if (isVagueApp) {
-    if (isBanglaAppLanguage(lang)) {
-      return {
-        question: 'এই অ্যাপটির মূল কাজ কী হবে?',
-        options: [
-          'দোকান / ব্যবসার হিসাব ও ইনভয়েস',
-          'দৈনন্দিন টাস্ক ও নোট ম্যানেজার',
-          'বিজনেস অ্যানালিটিক্স ড্যাশবোর্ড',
-          'বুকিং বা কাস্টমার ম্যানেজমেন্ট',
-        ],
-      };
-    }
-    if (lang === 'banglish') {
-      return {
-        question: 'App-tir mul kaj ki hobe?',
-        options: [
-          'Dokan / Business hisab & invoice',
-          'Daily task & note manager',
-          'Analytics & sales dashboard',
-          'Booking / Customer tracker',
-        ],
-      };
-    }
-    return {
-      question: 'What should this app focus on?',
-      options: [
-        'Business inventory & invoicing',
-        'Personal tasks & notes tracker',
-        'Sales & analytics dashboard',
-        'Client booking & CRM tool',
-      ],
-    };
-  }
-
-  return null;
-}
-
 function buildPlanSummary(params: {
   primaryGoal: IntentPrimaryGoal;
   enableSearchGrounding: boolean;
@@ -798,6 +836,8 @@ function buildPlanSummary(params: {
     parts.push(bn ? 'গভীর রিসার্চ' : 'Deep Research');
   } else if (params.primaryGoal === 'live_web' || params.enableSearchGrounding) {
     parts.push(bn ? 'লাইভ ওয়েব সার্চ' : 'Live Web Search');
+  } else if (params.primaryGoal === 'generate_image') {
+    parts.push(bn ? 'ছবি তৈরি' : 'Image Generation');
   } else if (params.primaryGoal === 'file_analysis') {
     parts.push(bn ? 'ফাইল ও ইমেজ বিশ্লেষণ' : 'File & Vision Analysis');
   } else if (params.primaryGoal === 'schedule_task') {
@@ -821,6 +861,21 @@ function buildPlanSummary(params: {
   }
 
   return parts.slice(0, 3).join(' · ');
+}
+
+/** Analyzer actionPayload sanitize: short JSON object string (or plain theme-id token) only. */
+function sanitizeActionPayload(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 2000) return undefined;
+  if (/^[a-z0-9][a-z0-9-_]*$/i.test(trimmed)) return trimmed;
+  if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    return parsed && typeof parsed === 'object' ? trimmed : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export async function orchestrateUserIntent(params: {
@@ -860,64 +915,57 @@ export async function orchestrateUserIntent(params: {
     enableKnowledgeGroundingPref: true,
   });
 
-  // 0. AI Lab chat-trigger — Lab-এর feature গুলো (Animate Image / Smart Search /
-  //    Code-to-Image, এবং lab উল্লেখে Deep Research / Web Search) chat থেকেই
-  //    চালু হয়: panel খুলবে ও seed নিয়ে নিজে থেকে চলবে। ভয়েস ট্রান্সক্রিপ্টও
-  //    একই পরিষ্কার পথে এখানে ধরা পড়ে।
+  // 0. AI Lab / Video Studio chat-triggers are computed now but do NOT
+  //    pre-empt the semantic analyzer (step 3 owns routing): the analyzer
+  //    can already return open_ai_lab / open_video_studio, and only it can
+  //    supply answerSources/model/thinking for these turns. Detector
+  //    matches are applied after the semantic result (payload extraction
+  //    plus offline fallback) — see applyStudioMatch + arbitration below.
   const aiLabMatch = detectAiLabIntent(trimmed, attachment);
-  if (aiLabMatch) {
-    recordUserMemory({
-      language: inferredLanguage,
-      topic: aiLabMatch.seed || undefined,
-      promptText: trimmed,
-    });
-    const labPayload: { section: AiLabSectionId; seed: string; image?: AiLabSeedImage } = {
-      section: aiLabMatch.section,
-      seed: aiLabMatch.seed,
-    };
-    if (aiLabMatch.image) labPayload.image = aiLabMatch.image;
-    return {
-      ...base,
-      primaryGoal: 'dashboard_action',
-      autoOpenDockTab: 'none',
-      dashboardAction: 'open_ai_lab',
-      actionPayload: JSON.stringify(labPayload),
-      needsClarification: false,
-      planSummary: `AI Lab · ${aiLabMatch.section}`,
-      inferredLanguage,
-      source: 'heuristic',
-    };
-  }
+  const videoMatch = !aiLabMatch ? detectVideoStudioIntent(trimmed) : null;
 
-  // 0b. Video Studio chat-trigger — "ভিডিও বানাও…" বললেই studio খোলে ও idea
-  //     seed নিয়ে storyboard auto-generate হয়। AiLab-এর animate আগে ধরা
-  //     পড়েছে বলে ছবি-ভিত্তিক নির্দেশ এখানে আসে না।
-  const videoMatch = detectVideoStudioIntent(trimmed);
-  if (videoMatch) {
-    recordUserMemory({
-      language: inferredLanguage,
-      topic: videoMatch.idea || undefined,
-      promptText: trimmed,
-    });
-    return {
-      ...base,
-      primaryGoal: 'dashboard_action',
-      autoOpenDockTab: 'none',
-      dashboardAction: 'open_video_studio',
-      actionPayload: JSON.stringify({
-        idea: videoMatch.idea,
-        ...(videoMatch.aspectRatio ? { aspectRatio: videoMatch.aspectRatio } : {}),
-      }),
-      needsClarification: false,
-      planSummary: videoMatch.aspectRatio
-        ? `Video Studio · ${videoMatch.aspectRatio}`
-        : 'Video Studio',
-      inferredLanguage,
-      source: 'heuristic',
-    };
-  }
+  const applyStudioMatch = (
+    current: IntentOrchestrationResult,
+    kind: 'lab' | 'video'
+  ): IntentOrchestrationResult => {
+    if (kind === 'lab' && aiLabMatch) {
+      const labPayload: { section: AiLabSectionId; seed: string; image?: AiLabSeedImage } = {
+        section: aiLabMatch.section,
+        seed: aiLabMatch.seed,
+      };
+      if (aiLabMatch.image) labPayload.image = aiLabMatch.image;
+      return {
+        ...current,
+        primaryGoal: 'dashboard_action',
+        autoOpenDockTab: 'none',
+        dashboardAction: 'open_ai_lab',
+        actionPayload: JSON.stringify(labPayload),
+        needsClarification: false,
+        inferredTopic: aiLabMatch.seed || undefined,
+        planSummary: `AI Lab · ${aiLabMatch.section}`,
+      };
+    }
+    if (kind === 'video' && videoMatch) {
+      return {
+        ...current,
+        primaryGoal: 'dashboard_action',
+        autoOpenDockTab: 'none',
+        dashboardAction: 'open_video_studio',
+        actionPayload: JSON.stringify({
+          idea: videoMatch.idea,
+          ...(videoMatch.aspectRatio ? { aspectRatio: videoMatch.aspectRatio } : {}),
+        }),
+        needsClarification: false,
+        inferredTopic: videoMatch.idea || undefined,
+        planSummary: videoMatch.aspectRatio
+          ? `Video Studio · ${videoMatch.aspectRatio}`
+          : 'Video Studio',
+      };
+    }
+    return current;
+  };
 
-  // 1. Direct instant check for Chat-Driven Dashboard Actions (0ms latency)
+  // 1. Direct instant checkctions (0ms latency)
   //    বাংলা মন্তব্য: ভয়েসে ইংরেজি ম্যাচার মিস করা বাংলা/বাংলিশ প্রত্যয়-রূপ
   //    ("ডার্ক মোড করেন", "ভয়েস বন্ধ", "আস্তে বলো") shared spoken-matcher ধরে।
   const directMatch = !attachment
@@ -951,17 +999,13 @@ export async function orchestrateUserIntent(params: {
     }
   }
 
-  // 2. Enhanced Banglish / Bilingual local heuristics
-  const isBanglishBuild = BANGLISH_BUILD_PATTERNS.test(trimmed);
-  const isBanglishWeb = BANGLISH_WEB_PATTERNS.test(trimmed);
-  const isBanglishSchedule = BANGLISH_SCHEDULE_PATTERNS.test(trimmed);
-
-  const enableProjectBuilder = base.enableProjectBuilder || isBanglishBuild;
-  const enableLiveArtifactSync = base.enableLiveArtifactSync || isBanglishBuild;
+  // 2. Local base intent. The semantic analyzer below owns intent
+  // decisions; no keyword overlays here (they duplicated analyzer calls
+  // and misfired on paraphrases).
+  const enableProjectBuilder = base.enableProjectBuilder;
+  const enableLiveArtifactSync = base.enableLiveArtifactSync;
   const enableSearchGrounding =
-    (base.enableSearchGrounding || isBanglishWeb) &&
-    !base.enableJsonOutput &&
-    !base.enableDeepResearch;
+    base.enableSearchGrounding && !base.enableJsonOutput && !base.enableDeepResearch;
 
   let primaryGoal: IntentPrimaryGoal = 'chat';
   let autoOpenDockTab: AutoDockTab = 'none';
@@ -973,9 +1017,6 @@ export async function orchestrateUserIntent(params: {
   } else if (enableProjectBuilder) {
     primaryGoal = 'build_app';
     autoOpenDockTab = 'preview';
-  } else if (isBanglishSchedule) {
-    primaryGoal = 'schedule_task';
-    autoOpenDockTab = 'schedule';
   } else if (enableSearchGrounding) {
     primaryGoal = 'live_web';
   } else if (base.enableLiveArtifactSync) {
@@ -983,44 +1024,22 @@ export async function orchestrateUserIntent(params: {
     autoOpenDockTab = 'code';
   }
 
-  const heuristicClarification = !skipClarification
-    ? buildHeuristicClarification(
-        trimmed,
-        inferredLanguage,
-        Boolean(attachment),
-        recentMessages.length > 0
-      )
-    : null;
-
   let result: IntentOrchestrationResult = {
     ...base,
     enableProjectBuilder,
     enableLiveArtifactSync,
     enableSearchGrounding,
-    recommendedModelId:
-      enableProjectBuilder && base.recommendedModelId === 'supreme-spark'
-        ? 'supreme-deep'
-        : enableSearchGrounding && base.recommendedModelId === 'supreme-spark'
-          ? 'supremeai-web'
-          : base.recommendedModelId,
-    recommendedThinkingLevel:
-      enableProjectBuilder && base.recommendedThinkingLevel === 'LOW'
-        ? 'HIGH'
-        : base.recommendedThinkingLevel,
+    recommendedModelId: base.recommendedModelId,
+    recommendedThinkingLevel: base.recommendedThinkingLevel,
     primaryGoal,
     autoOpenDockTab,
     dashboardAction: 'none',
-    needsClarification: Boolean(heuristicClarification),
-    clarificationQuestion: heuristicClarification?.question,
-    clarificationOptions: heuristicClarification?.options,
+    needsClarification: false,
     planSummary: buildPlanSummary({
       primaryGoal,
       enableSearchGrounding,
       enableRag: base.enableRag,
-      thinkingLevel:
-        enableProjectBuilder && base.recommendedThinkingLevel === 'LOW'
-          ? 'HIGH'
-          : base.recommendedThinkingLevel,
+      thinkingLevel: base.recommendedThinkingLevel,
       autoOpenDockTab,
       lang: inferredLanguage,
     }),
@@ -1029,7 +1048,7 @@ export async function orchestrateUserIntent(params: {
   };
 
   // 3. Fast server-side Semantic Intent Orchestrator call (2.2s timeout, never blocks chat)
-  if (typeof fetch !== 'undefined' && trimmed.length >= 6 && !heuristicClarification) {
+  if (typeof fetch !== 'undefined' && trimmed.length >= 6) {
     try {
       const memory = loadUserMemory();
       const controller = new AbortController();
@@ -1075,7 +1094,14 @@ export async function orchestrateUserIntent(params: {
             planSummary: string;
             inferredLanguage: 'en' | 'bn' | 'banglish';
             inferredTopic: string;
+            actionPayload?: string;
             answerSources?: unknown;
+            brainGoal?: unknown;
+            confidence?: unknown;
+            abstain?: unknown;
+            semanticFeatures?: unknown;
+            preferredCapabilities?: unknown;
+            preferredResponseStyle?: unknown;
           }>;
         };
 
@@ -1118,11 +1144,36 @@ export async function orchestrateUserIntent(params: {
             planSummary: ai.planSummary?.trim() || result.planSummary,
             inferredLanguage: ai.inferredLanguage || result.inferredLanguage,
             inferredTopic: ai.inferredTopic?.trim(),
+            actionPayload: sanitizeActionPayload(ai.actionPayload) ?? result.actionPayload,
             source: 'gemini',
             // বাংলা মন্তব্য: analyzer-এর semantic পরিকল্পনা থাকলে সেটাই; field না
             // থাকলে signals fallback-ই থাকবে (sanitize null = absent)।
             answerSources: sanitizeAnswerSources(ai.answerSources) ?? result.answerSources,
+            // Semantic contract v2: sanitize-then-keep. Low confidence becomes
+            // an explicit abstain instead of a guessed feature dispatch.
+            brainGoal: sanitizeBrainGoal(ai.brainGoal),
+            confidence: sanitizeConfidence(ai.confidence),
+            abstain:
+              ai.abstain === true ||
+              (sanitizeConfidence(ai.confidence) !== undefined &&
+                (sanitizeConfidence(ai.confidence) as number) < SEMANTIC_ABSTAIN_CONFIDENCE)
+                ? true
+                : undefined,
+            semanticFeatures: sanitizeSemanticFeatures(ai.semanticFeatures),
+            preferredCapabilities: sanitizePreferredCapabilities(ai.preferredCapabilities),
+            preferredResponseStyle: sanitizePreferredResponseStyle(ai.preferredResponseStyle),
           };
+
+          // Studio arbitration: analyzer routing wins; the detector
+          // payload enriches its own action, and the detector may still
+          // decide when the analyzer returned a plain chat goal.
+          if (result.dashboardAction === 'open_ai_lab') {
+            result = applyStudioMatch(result, 'lab');
+          } else if (result.dashboardAction === 'open_video_studio') {
+            result = applyStudioMatch(result, 'video');
+          } else if (result.dashboardAction === 'none' && result.primaryGoal === 'chat') {
+            result = applyStudioMatch(result, aiLabMatch ? 'lab' : 'video');
+          }
         }
       }
     } catch {
@@ -1130,10 +1181,17 @@ export async function orchestrateUserIntent(params: {
     }
   }
 
+  // Semantic analyzer unavailable/failed: keyword studio detectors are
+  // the fallback deciders (same precedence as before: Lab before Video).
+  if (result.source === 'heuristic') {
+    result = applyStudioMatch(result, aiLabMatch ? 'lab' : 'video');
+  }
+
   recordUserMemory({
     language: result.inferredLanguage,
     topic: result.inferredTopic,
     promptText: trimmed,
+    preferredResponseStyle: result.preferredResponseStyle,
   });
 
   return result;

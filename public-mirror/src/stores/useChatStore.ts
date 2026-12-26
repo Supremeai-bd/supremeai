@@ -59,8 +59,10 @@ import { parseSmartIntent, resolveAutoModel, resolveThinkingParams } from '../ut
 import {
   buildMemoryContextPrompt,
   detectChatImageIntent,
+  type ChatImageIntentMatch,
   loadUserMemory,
   type IntentOrchestrationResult,
+  toBrainSemanticIntentHint,
 } from '../services/intentOrchestrator';
 import { generateChatImage } from '../services/chatImageService';
 import { generateLocalPromptSvg } from '../utils/codeToImageRenderer';
@@ -136,6 +138,32 @@ The user has attached one or more images for analysis:
 4. If the user already supplied pixel measurements or OCR text, treat them as measured facts: use them, and correct them only against what is visibly certain.
 5. Never fabricate or guess details that are blurry, occluded, or cropped out — state clearly what cannot be verified from the image.
 6. Answer the user's question directly with clean, structured formatting in their preferred language (without generating unrelated boilerplate code projects unless explicitly requested).`;
+
+/** Analyzer generate_image payload ({prompt, aspectRatio?}) — invalid/missing → null. */
+function parseAnalyzerImagePayload(
+  intent: IntentOrchestrationResult | undefined
+): ChatImageIntentMatch | null {
+  if (!intent || intent.primaryGoal !== 'generate_image') return null;
+  let prompt = '';
+  let aspectRatio: ChatImageIntentMatch['aspectRatio'];
+  try {
+    const parsed = JSON.parse(intent.actionPayload || '{}') as {
+      prompt?: unknown;
+      aspectRatio?: unknown;
+    };
+    if (typeof parsed.prompt === 'string') prompt = parsed.prompt.trim().slice(0, 800);
+    if (
+      parsed.aspectRatio === '1:1' ||
+      parsed.aspectRatio === '16:9' ||
+      parsed.aspectRatio === '9:16'
+    ) {
+      aspectRatio = parsed.aspectRatio;
+    }
+  } catch {
+    return null;
+  }
+  return prompt ? { prompt, ...(aspectRatio ? { aspectRatio } : {}) } : null;
+}
 
 export const useChatStore = create<ChatState>((set, get) => {
   let abortController: AbortController | null = null;
@@ -889,6 +917,14 @@ export const useChatStore = create<ChatState>((set, get) => {
           enableKnowledgeGroundingPref: true,
         });
 
+      // Tiny Brain semantic contract v2: when the semantic analyzer supplied
+      // v2 meaning, forward its hint to the Gateway so the brain can plan in
+      // shadow mode (legacy plan stays authoritative; the Gateway/Brain still
+      // validate everything). No analyzer v2 meaning → no hint, legacy path.
+      const brainSemanticHint = precomputedIntent
+        ? toBrainSemanticIntentHint(precomputedIntent)
+        : null;
+
       // বাংলা মন্তব্য: Developer Mode নেই — সাধারণ ইউজারের জন্য thinking/search/JSON সব সিস্টেম
       // নিজেই ঠিক করে। শুধু অ্যাডমিন টেস্টিংয়ের জন্য সেভ করা ম্যানুয়াল রান-সেটিং ব্যবহার করতে পারেন।
       const canUseManualRunOverrides = authStateSnapshot.currentRole === 'admin';
@@ -1003,10 +1039,17 @@ export const useChatStore = create<ChatState>((set, get) => {
       // বদলে আসল ছবি তৈরি করে একই thread-এ attachment হিসেবে deliver হয়। Dashboard
       // action (Lab/Video) প্রযোজ্য হলে এটা চলে না। Server unavailable হলে local SVG
       // fallback (সৎ নোটসহ) — কখনো শুধু প্রশ্ন করে থেমে যায় না।
+      // Analyzer-first: generate_image goal + payload from the semantic
+      // analyzer wins; the keyword detector only runs when the analyzer
+      // was unavailable (heuristic) or returned a plain chat goal.
+      const semanticIntent = precomputedIntent?.source === 'gemini' ? precomputedIntent : null;
+      const analyzerPlainChat =
+        semanticIntent?.primaryGoal === 'chat' && semanticIntent.dashboardAction === 'none';
       const chatImageIntent =
-        !precomputedIntent || precomputedIntent.dashboardAction === 'none'
+        parseAnalyzerImagePayload(precomputedIntent) ??
+        (!semanticIntent || analyzerPlainChat
           ? detectChatImageIntent(text, primaryAttachment)
-          : null;
+          : null);
       if (chatImageIntent) {
         const isBnPrompt = /[\u0980-\u09FF]/.test(text);
         set({
@@ -1252,8 +1295,18 @@ export const useChatStore = create<ChatState>((set, get) => {
         activeRole.systemInstruction
       }${userMemoryContext}${dialectInstructionFor(savedLanguage)}`;
 
-      const schedulePrompt = hasSchedulingIntent(text);
-      const browserIntent = !schedulePrompt ? detectBrowserNavigationIntent(text) : null;
+      // Analyzer-first gates: when the semantic analyzer answered, its
+      // schedule/browser goals decide; keyword detectors are fallback-only.
+      const schedulePrompt = semanticIntent
+        ? semanticIntent.primaryGoal === 'schedule_task' ||
+          semanticIntent.autoOpenDockTab === 'schedule'
+        : hasSchedulingIntent(text);
+      const analyzerAllowsBrowser =
+        !semanticIntent ||
+        semanticIntent.primaryGoal === 'live_web' ||
+        semanticIntent.autoOpenDockTab === 'browser';
+      const browserIntent =
+        !schedulePrompt && analyzerAllowsBrowser ? detectBrowserNavigationIntent(text) : null;
       let browserSnapshot: {
         status: 'idle' | 'loading' | 'loaded' | 'error';
         url: string;
@@ -1285,15 +1338,14 @@ export const useChatStore = create<ChatState>((set, get) => {
             ? collectedInfo
                 .map((c) => `${answerSourceLabel(c.source, planLang)}: ${c.items.length}`)
                 .join(' · ')
-            : planLang === 'bn'
+            : isBanglaAppLanguage(planLang)
               ? 'local data-তে প্রাসঙ্গিক কিছু পাওয়া যায়নি'
               : 'nothing relevant in local data';
         pushAgentStep({
           id: `step_info_sources_${Date.now()}`,
-          label:
-            planLang === 'bn'
-              ? `তথ্যের উৎস খোঁজা হচ্ছে: ${plannedLabels}${routingRecipe ? ' (শেখা recipe)' : ''}`
-              : `Looking for the answer in: ${plannedLabels}${routingRecipe ? ' (learned recipe)' : ''}`,
+          label: isBanglaAppLanguage(planLang)
+            ? `তথ্যের উৎস খোঁজা হচ্ছে: ${plannedLabels}${routingRecipe ? ' (শেখা recipe)' : ''}`
+            : `Looking for the answer in: ${plannedLabels}${routingRecipe ? ' (learned recipe)' : ''}`,
           tool: 'info_collection',
           status: 'done',
           detail: foundDetail,
@@ -1677,7 +1729,10 @@ When the user asks to create, build, design, or fix a project, app, website, das
         });
       };
 
+      // Keyword builder cue only as fallback when the analyzer is absent;
+      // with a semantic intent, enableProjectBuilder already decided.
       const explicitCodeBuildWithImage =
+        !semanticIntent &&
         /\b(build|create|make|generate|code|implement|convert|recreate|turn\s+(?:this|it)\s+into)\b|(বানাও|তৈরি\s*করো|কোড)/i.test(
           text
         );
@@ -1843,6 +1898,8 @@ When the user asks to create, build, design, or fix a project, app, website, das
         maxTokens: customerSettings.maxTokens,
         thinkingBudget: customerSettings.thinkingBudget,
         runConfig: effectiveRunSettings,
+        semanticIntent: brainSemanticHint,
+        brainPlannerMode: brainSemanticHint ? 'shadow' : undefined,
         userContext: {
           email: authState.authUser?.email || customerSettings.email,
           role: authState.currentRole,
