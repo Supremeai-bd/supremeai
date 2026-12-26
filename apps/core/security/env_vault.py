@@ -13,7 +13,7 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 
-from core.security.credential_seam import MaskedDescriptor, _fingerprint
+from core.security.write_only_vault import MaskedDescriptor, _fingerprint
 
 
 class EnvVaultAdapter:
