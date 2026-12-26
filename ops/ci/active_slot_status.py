@@ -57,7 +57,7 @@ def _probe_url(url: str, timeout: int = 8) -> str:
         return "—"
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "supremeai-slot-status/1.0"})
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:  # nosec B310 - HTTPS registry health probe only
             return f"✅ HTTP {r.status}"
     except urllib.error.HTTPError as exc:
         return f"⚠️ HTTP {exc.code}"

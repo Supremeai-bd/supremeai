@@ -1,7 +1,7 @@
 {
   "name": "supremeai-mcp-control-plane",
   "version": "1.0.1",
-  "description": "SupremeAI Unified MCP Control Tower \u2014 connects all services into a single AI-accessible interface",
+  "description": "SupremeAI Unified MCP Control Tower — connects all services into a single AI-accessible interface",
   "type": "module",
   "main": "dist/index.js",
   "scripts": {
@@ -148,6 +148,7 @@
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@upstash/redis": "^1.38.3",
     "dotenv": "^17.4.2",
+    "hono": "^5.0.5",
     "ioredis": "^6.0.0",
     "zod": "^4.5.4"
   },

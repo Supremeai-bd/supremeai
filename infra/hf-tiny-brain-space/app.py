@@ -17,11 +17,16 @@ from pydantic import BaseModel, Field
 PROBE_INTERVAL_SECONDS = 1800
 COOLDOWN_SECONDS = 300
 
+_GATEWAY_BASE_URL = os.getenv("SUPREMEAI_GATEWAY_URL", "").strip().rstrip("/")
+
 PROBE_ENDPOINTS: dict[str, tuple[str, str]] = {
-    "groq": ("GROQ_API_KEY", "https://api.groq.com/openai/v1/models"),
-    "gemini": ("GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/models"),
-    "deepseek": ("DEEPSEEK_API_KEY", "https://api.deepseek.com/v1/models"),
-    "huggingface": ("HF_API_KEY", "https://huggingface.co/api/whoami-v2"),
+    # বাংলা মন্তব্য: একক SUPREMEAI_API_KEY chokepoint ব্যবহার করে গেটওয়ে ও HF স্পেস প্রোব
+    # (হার্ডকোডেড হোস্ট নয় — SUPREMEAI_GATEWAY_URL env থেকে নেওয়া হয়)।
+    "supremeai": (
+        "SUPREMEAI_API_KEY",
+        f"{_GATEWAY_BASE_URL}/v1/models" if _GATEWAY_BASE_URL else "",
+    ),
+    "huggingface": ("HF_TOKEN", "https://huggingface.co/api/whoami-v2"),
 }
 
 _STATE: dict[str, Any] = {"last_probe": 0.0, "providers": {}}
@@ -54,7 +59,7 @@ def _ensure_lora_loaded() -> bool:
         from peft import PeftModel
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
-        token = (os.getenv("HF_API_KEY") or os.getenv("HF_TOKEN") or "").strip() or None
+        token = (os.getenv("HF_TOKEN") or "").strip() or None
         tokenizer = AutoTokenizer.from_pretrained(_LORA_STATE["base_model"], token=token)
         if tokenizer.pad_token is None:
             tokenizer.pad_token = tokenizer.eos_token
@@ -132,7 +137,7 @@ async def refresh_top_ai(force: bool = False) -> list[str]:
     async with httpx.AsyncClient(timeout=5.0) as client:
         for pid, (env_var, url) in PROBE_ENDPOINTS.items():
             key = os.getenv(env_var, "").strip()
-            if not key:
+            if not key or not url:
                 results[pid] = {"configured": False, "healthy": False, "latency_ms": 9999.0, "cooldown_until": 0.0}
                 continue
             # বাংলা (রিভিউ-ফিক্স): Gemini key আর query string-এ নয় —
