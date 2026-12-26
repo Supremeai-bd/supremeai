@@ -87,11 +87,11 @@ services:
       - "apps/gateway/tests/**"
 
   scraper:
-    render_name: supremeai-browser
+    render_name: supremeai-browser-live
     service_family:
       - scraper
       - browser
-    role: "Lightweight Stealth Cookie & $0 Web Session Relay"
+    role: "Lightweight Stealth Cookie, Live Remote Browser & $0 Web Session Relay"
     platform: render
     plan: free
     memory_budget_mb: 512
@@ -104,14 +104,16 @@ services:
     container_port: 8080
     health_path: /health
     readiness_path: /health
-    production_url: "https://supremeai-scraper-node.onrender.com"
+    production_url: "https://supremeai-browser-live.onrender.com"
     canonical_service_id_env: RENDER_SCRAPER_SERVICE_ID
     service_id_aliases:
+      - RENDER_BROWSER_LIVE_SERVICE_ID
       - RENDER_SCRAPER_SVC_ID
       - RENDER_BROWSER_SERVICE_ID
     canonical_api_key_env: RENDER_API_KEY_3
     canonical_url_env: RENDER_SCRAPER_URL
     url_aliases:
+      - BROWSER_SERVICE_URL
       - STEALTH_WEBHOOK_URL
       - UPSTREAM_WEBHOOK_URL
       - SUPREMEAI_WEB_RELAY_URL
