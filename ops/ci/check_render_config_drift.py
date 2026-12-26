@@ -143,6 +143,39 @@ def _collect_api_keys(primary_key: str | None) -> list[str]:
     return keys
 
 
+def check_pair_symmetry(registry_path: Path) -> list[dict]:
+    """Verify Blue and Green slots in each blue_green_pair share identical dockerfile & health_path."""
+    if not registry_path.is_file():
+        return []
+    import yaml
+
+    data = yaml.safe_load(registry_path.read_text(encoding="utf-8")) or {}
+    services = data.get("services") or {}
+    pairs: dict[str, dict[str, dict]] = {}
+    for name, spec in services.items():
+        if not isinstance(spec, dict):
+            continue
+        pair = spec.get("blue_green_pair")
+        slot = spec.get("slot")
+        if pair and slot in ("blue", "green"):
+            pairs.setdefault(str(pair), {})[str(slot)] = {"_key": name, **spec}
+
+    drift: list[dict] = []
+    for pair_name, slots in sorted(pairs.items()):
+        blue, green = slots.get("blue"), slots.get("green")
+        if not blue or not green:
+            continue
+        for field in ("dockerfile", "health_path", "readiness_path"):
+            if blue.get(field) != green.get(field):
+                drift.append({
+                    "service": f"pair:{pair_name}",
+                    "field": field,
+                    "render_yaml": f"blue={blue.get(field)}",
+                    "live": f"green={green.get(field)}",
+                })
+    return drift
+
+
 def evaluate(repo_root: Path, api_key: str | None) -> tuple[int, list[dict], list[str]]:
     """Single decision tree. Returns (exit, drift, notes). Never raises."""
     notes: list[str] = []
@@ -188,6 +221,7 @@ def evaluate(repo_root: Path, api_key: str | None) -> tuple[int, list[dict], lis
             )
             continue
         drift.extend(compare_service(svc, live))
+    drift.extend(check_pair_symmetry(repo_root / "config" / "service_registry.yaml"))
     return (EXIT_DRIFT, drift, notes) if drift else (EXIT_PASS, [], notes)
 
 
