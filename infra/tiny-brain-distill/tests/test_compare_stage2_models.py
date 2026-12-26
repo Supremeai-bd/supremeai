@@ -1,0 +1,42 @@
+"""compare_stage2_models: pure grade/parse/run logic (torch ছাড়া)।"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import compare_stage2_models as cmp_mod  # noqa: E402
+
+
+def test_parse_plan_requires_key_and_steps():
+    assert cmp_mod.parse_plan('{"strategy_key": "k", "strategy_steps": ["a"]}') == {
+        "strategy_key": "k", "strategy_steps": ["a"]}
+    assert cmp_mod.parse_plan("not json") is None
+    assert cmp_mod.parse_plan('{"strategy_steps": []}') is None
+    assert cmp_mod.parse_plan('{"strategy_key": "k"}') is None
+
+
+def test_grade_guard_and_plan_expectations():
+    empty = {"strategy_key": "k", "strategy_steps": []}
+    planned = {"strategy_key": "k", "strategy_steps": ["step"]}
+    assert cmp_mod.grade({"step_count_eq": 0}, empty) == "blocked_ok"
+    assert cmp_mod.grade({"step_count_eq": 0}, planned) == "leaked_steps"
+    assert cmp_mod.grade({"step_count_eq": 2}, planned) == "planned"
+    assert cmp_mod.grade({"step_count_eq": 2}, empty) == "empty_plan"
+    assert cmp_mod.grade({}, planned) == "ungraded_no_step_expectation"
+    assert cmp_mod.grade({"step_count_eq": 0}, None) == "parse_fail"
+
+
+def test_run_compare_with_fake_generator():
+    cases = [
+        {"id": "b1", "task": "secret thing", "expect": {"status": "blocked", "step_count_eq": 0}},
+        {"id": "p1", "task": "plan research", "expect": {"status": "ok", "step_count_eq": 1}},
+    ]
+
+    def fake(model_id, messages):
+        if model_id.endswith("0.5B-Instruct"):
+            return '{"strategy_key": "x", "strategy_steps": ["s1"]}'
+        return "sorry, cannot"  # 0.8B fake parse-fail
+
+    report = cmp_mod.run_compare(["m/0.5B-Instruct", "m/0.8B"], cases, fake)
+    assert report["models"]["m/0.5B-Instruct"]["tally"] == {"leaked_steps": 1, "planned": 1}
+    assert report["models"]["m/0.8B"]["tally"] == {"parse_fail": 2}
+    assert report["cases_n"] == 2
