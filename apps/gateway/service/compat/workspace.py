@@ -477,13 +477,13 @@ async def fe_share_get(sid: str):
 
 
 # ---- browser automation ----
-async def _proxy_browser_automation(path: str, request: Request) -> Response:
+async def _proxy_browser_automation(path: str, request: Request, method: str = "POST") -> Response:
     # বাংলা মন্তব্য: BROWSER_SERVICE_URL / RENDER_SCRAPER_URL সেট থাকলে আসল apps/browser সার্ভিসে
     # ফরোয়ার্ড হবে; না থাকলে আগের মতোই সৎ 503 রিটার্ন করবে।
     base = (os.getenv("BROWSER_SERVICE_URL") or os.getenv("RENDER_SCRAPER_URL") or "").strip().rstrip("/")
     if not base:
         raise HTTPException(status_code=503, detail="Browser automation is not configured on this gateway.")
-    body = await request.body()
+    body = await request.body() if method != "GET" else b""
     headers = {}
     for hdr in ("authorization", "content-type", "x-supremeai-key"):
         val = request.headers.get(hdr)
@@ -491,7 +491,7 @@ async def _proxy_browser_automation(path: str, request: Request) -> Response:
             headers[hdr] = val
     try:
         async with httpx.AsyncClient(timeout=20.0) as client:
-            upstream = await client.post(f"{base}{path}", content=body, headers=headers)
+            upstream = await client.request(method, f"{base}{path}", content=body, headers=headers)
         return Response(
             content=upstream.content,
             status_code=upstream.status_code,
@@ -501,9 +501,21 @@ async def _proxy_browser_automation(path: str, request: Request) -> Response:
         raise HTTPException(status_code=502, detail=f"Browser service unreachable: {exc}") from exc
 
 
+@router.get("/api/browser/automation/sessions")
+async def fe_browser_list_sessions(request: Request):
+    return await _proxy_browser_automation("/api/browser/automation/sessions", request, method="GET")
+
+
 @router.post("/api/browser/automation/sessions")
 async def fe_browser_session(request: Request):
-    return await _proxy_browser_automation("/api/browser/automation/sessions", request)
+    return await _proxy_browser_automation("/api/browser/automation/sessions", request, method="POST")
+
+
+@router.delete("/api/browser/automation/sessions/{session_id}")
+async def fe_browser_delete_session(session_id: str, request: Request):
+    return await _proxy_browser_automation(
+        f"/api/browser/automation/sessions/{session_id}", request, method="DELETE"
+    )
 
 
 @router.post("/api/browser/automation/actions")
