@@ -66,7 +66,14 @@ DEFAULT_POLICY: dict[str, Any] = {
     "panel_escalate": True,  # বাংলা: প্রথমে একটি model; সন্দেহ থাকলে তবেই পরেরটি (token সাশ্রয়)
     "low_value_hold": 40,  # বাংলা: উপকার এর নিচে → hold:needs-fix (CI-ব্যর্থতার মতো; ai_value_hold.py); 0 = বন্ধ
     "title_confidence": True,  # বাংলা: PR title-এর শেষে `[AI MERGE 87%]` — % = উপকার-score
+    # বাংলা (2026-12-26): Tiny Brain triage shadow — prediction log/display মাত্র,
+    # verdict/gate বদলায় না; kill switch env BRAIN_PR_TRIAGE=off।
+    "brain_triage_shadow": True,
 }
+try:  # বাংলা: package ও script দুইভাবেই import (value_hold-এর একই dual-mode pattern)
+    from . import brain_pr_triage as brain_triage
+except ImportError:
+    import brain_pr_triage as brain_triage  # type: ignore[no-redef]
 try:  # বাংলা: tag-এর SSOT (squash subject-এও একই regex) — package ও script দুইভাবেই import
     from . import ai_value_hold as value_hold
     from . import llm_vendor_pool as vendor_pool
@@ -392,7 +399,7 @@ CI_LINES_BN = {
 
 
 def render(review: dict | None, final: dict, signals: dict, meta: dict, model: str, fp: str,
-           ci: dict | None = None, data: str = "") -> str:
+           ci: dict | None = None, data: str = "", *, brain: dict | None = None) -> str:
     lines = [MARKER, f"{FP_PREFIX}{fp} -->", *([data] if data else []), f"### 🤖 AI PR Review (পরামর্শ) — {LABELS_BN[final['recommendation']]}", ""]
     if ci and ci.get("state") in CI_LINES_BN:
         jobs = ", ".join(f"`{sanitize(name, 120)}`" for name in ci.get("failed_jobs") or [])
@@ -411,6 +418,11 @@ def render(review: dict | None, final: dict, signals: dict, meta: dict, model: s
                          f"**নিরাপত্তা-ঝুঁকি:** {'?' if risk is None else risk}/100 "
                          "(regression যাচাই CI-র কাজ — আলাদা score নয়)")
         lines += panel.panel_lines(review, sanitize)
+    if brain:
+        lines.append(f"**Tiny Brain triage (shadow):** `{brain.get('recommendation')}` ({brain.get('tier')}) · "
+                     f"উপকার {brain.get('value')}/100 · ঝুঁকি {brain.get('security_risk')}/100 · "
+                     f"আস্থা {brain.get('confidence')}% · `{brain.get('model_version')}` — "
+                     "panel-এর সাথে shadow পরিমাপ চলছে, verdict বদলায় না।")
     for risk in final["risks"]:
         lines.append(f"- `{sanitize(risk.get('severity'), 10)}` `{sanitize(risk.get('file'), 160)}` — "
                      f"{sanitize(risk.get('issue_bn'), 240)}")
@@ -450,7 +462,7 @@ def stored_review(mine: list[dict], diff_fp: str, ci: dict | None = None) -> tup
 
 
 def data_marker(diff_fp: str, review: dict | None, model: str, ci: dict | None = None, hold: str = "",
-                *, final: dict | None = None, head: str = "") -> str:
+                *, final: dict | None = None, head: str = "", brain: dict | None = None) -> str:
     import base64
 
     if not review:
@@ -459,7 +471,7 @@ def data_marker(diff_fp: str, review: dict | None, model: str, ci: dict | None =
     # বাংলা (owner 2026-12-21): ai_merge_risk_verdict precheck-এ পড়ে — final রায় + যে head-এ
     # রায় হলো তা না থাকলে verdict stale/unavailable fail-closed হয়।
     raw = json.dumps({"diff": diff_fp, "ci": state, "review": review, "model": model, "hold": hold,
-                      "final": final or {}, "head": head},
+                      "final": final or {}, "head": head, "brain": brain},
                      ensure_ascii=False)
     return f"{DATA_PREFIX}{base64.b64encode(raw.encode('utf-8')).decode('ascii')} -->"
 
@@ -518,6 +530,14 @@ def review_pr(repo: str, pr: int, dry_run: bool, pol: dict, cwd: Path) -> str:
         return "unchanged"
     signals = revert_signals(files, pol, cwd)
     secret_hits = secret_files(diff)
+    # বাংলা (P0 shadow): Tiny Brain triage prediction — verdict বদলায় না, শুধু মাপা হয়।
+    brain_pred = None
+    if (pol.get("brain_triage_shadow", True) and not is_mirror_pr(meta)
+            and os.environ.get("BRAIN_PR_TRIAGE", "").strip().lower() != "off"):
+        try:
+            brain_pred = brain_triage.predict_pr(meta, files, signals, secret_hits, ci)
+        except Exception:
+            brain_pred = None  # fail-open: brain ব্যর্থ হলেও panel review স্বাভাবিক
     # বাংলা: PR-এর নিজের diff একই (শুধু main merge বা CI ফল বদল) → আগের রায়, LLM call নয়; CI অংশ নতুন করে।
     reused = stored_review(mine, diff_fp, ci)
     if reused:
@@ -539,8 +559,14 @@ def review_pr(repo: str, pr: int, dry_run: bool, pol: dict, cwd: Path) -> str:
     if hold_note:
         final["overrides"].append(hold_note)
     head_sha = str((meta.get("head") or {}).get("sha") or "")
+    if brain_pred and not dry_run:
+        brain_triage.record_shadow(
+            brain_pred, repo=repo, pr_number=pr, head_sha=head_sha, diff_fp=diff_fp,
+            panel_recommendation=(str(review.get("recommendation")).upper() if review else None),
+            panel_value=panel.score(review, "value"))
     body = render(review, final, signals, meta, model, fp, ci,
-                  data_marker(diff_fp, review, model, ci, hold, final=final, head=head_sha))
+                  data_marker(diff_fp, review, model, ci, hold, final=final, head=head_sha, brain=brain_pred),
+                  brain=brain_pred)
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "").strip()
     if summary_path:
         with open(summary_path, "a", encoding="utf-8") as fh:

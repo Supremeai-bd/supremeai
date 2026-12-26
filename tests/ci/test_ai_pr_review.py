@@ -258,3 +258,28 @@ def test_mirror_pr_skips_llm_but_posts_deterministic_comment(monkeypatch, capsys
     assert review.review_pr("o/r", 2834, True, POL, tmp_path) == "dry-run"
     out = capsys.readouterr().out
     assert "mirror PR" in out and "LLM review পাওয়া যায়নি" in out
+
+
+def test_brain_triage_shadow_line_and_payload_in_comment(monkeypatch, capsys, tmp_path):
+    """বাংলা (P0): brain prediction comment-এ shadow লাইন হিসেবে যায় এবং
+    data-marker payload-এ brain verdict-এর পাশে জমে — verdict নিজে বদলায় না।"""
+    meta = {"title": "fix(chat): quota banner honesty", "body": "", "user": {"login": "dev"},
+            "head": {"ref": "feature/x", "sha": "abc123"}, "changed_files": 2,
+            "additions": 40, "deletions": 5, "labels": []}
+    files = _files(("modified", "src/a.ts", "s1"), ("modified", "src/a.test.ts", "s2"))
+    verdict = {"recommendation": "MERGE", "value": 88, "security_risk": 5,
+               "summary_bn": "ঠিক আছে", "risks": []}
+    monkeypatch.setattr(review, "fetch_pr", lambda repo, pr: (meta, files))
+    monkeypatch.setattr(review.verifier, "get_diff_text",
+                        lambda names, pr_number=None: "diff --git a/src/a.ts b/src/a.ts\n+x=1\n")
+    monkeypatch.setattr(review, "ask_llm", lambda *a, **k: (verdict, "test-model", "diag"))
+    monkeypatch.delenv("CI_RUN_ID", raising=False)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    assert review.review_pr("o/r", 42, True, POL, tmp_path) == "dry-run"
+    out = capsys.readouterr().out
+    assert "Tiny Brain triage (shadow)" in out and "brain-pr-triage-rules-v1" in out
+    import base64 as _b64
+    import re as _re
+    payload = json.loads(_b64.b64decode(_re.search(r"ai-pr-review-data:([A-Za-z0-9+/=]+)", out).group(1)))
+    assert payload["brain"]["recommendation"] == "MERGE"
+    assert payload["review"]["recommendation"] == "MERGE"
