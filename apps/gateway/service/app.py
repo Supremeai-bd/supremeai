@@ -1120,10 +1120,7 @@ async def _close_stealth_http_client():
             with suppress(asyncio.CancelledError):
                 await task
             setattr(app.state, attribute, None)
-    # বাংলা মন্তব্য (audit P1 #3): Render SIGTERM-এ event loop বন্ধ হয়ে গেলে
-    # httpx/anyio shutdown-এ RuntimeError: Event loop is closed হতে পারে।
-    with suppress(RuntimeError):
-        await close_stealth_client()
+    with suppress(RuntimeError): await close_stealth_client()  # বাংলা: SIGTERM loop-closed গার্ড
 
 
 @app.get("/api/config/public")
