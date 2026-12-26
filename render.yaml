@@ -1,7 +1,7 @@
 # SupremeAI Unified Monorepo - Render Blueprint
 services:
   - type: web
-    name: supremeai-api
+    name: supremeai-api-blue
     runtime: docker
     plan: free
     # GitHub Actions owns selective deployment. Keeping Render native
@@ -74,7 +74,7 @@ services:
         sync: false
 
   - type: web
-    name: supremeai-browser
+    name: supremeai-browser-live
     runtime: docker
     plan: free
     # GitHub Actions owns selective deployment. Keeping Render native
@@ -100,7 +100,7 @@ services:
         sync: false
 
   - type: web
-    name: supremeai-mcp-tower-live
+    name: supremeai-mcp-blue
     env: node
     plan: free
     autoDeploy: false

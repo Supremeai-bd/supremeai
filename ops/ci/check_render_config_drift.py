@@ -164,6 +164,12 @@ def check_pair_symmetry(registry_path: Path) -> list[dict]:
     for pair_name, slots in sorted(pairs.items()):
         blue, green = slots.get("blue"), slots.get("green")
         if not blue or not green:
+            drift.append({
+                "service": f"pair:{pair_name}",
+                "field": "slot_completeness",
+                "render_yaml": f"blue={'present' if blue else 'missing'}",
+                "live": f"green={'present' if green else 'missing'}",
+            })
             continue
         for field in ("dockerfile", "health_path", "readiness_path"):
             if blue.get(field) != green.get(field):
