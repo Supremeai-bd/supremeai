@@ -200,13 +200,14 @@ def predict_nb(model: dict[str, Any], features: dict[str, Any]) -> dict[str, Any
         reasons.append("revert_signal")
     # বাংলা: posterior margin ছোট হলে top class অনিশ্চিত — abstain (panel-এ যাবে)।
     # NB posterior প্রায়ই overconfident হয়; margin-ই calibration-এর সহজ সংশোধন।
-    abstain = confidence < 55 or margin < 0.15
+    margin_threshold = float(model.get("margin_threshold") or 0.20)
+    abstain = confidence < 55 or margin < margin_threshold
     if abstain:
         tier = "uncertain"
     elif rec in ("CHANGES", "CLOSE") or risk >= 60:
         tier = "risky"
-    elif rec == "MERGE" and confidence >= 60 and not features.get("secret_hits") \
-            and not features.get("revert_signal"):
+    elif rec == "MERGE" and confidence >= 65 and margin >= max(margin_threshold, 0.25) \
+            and not features.get("secret_hits") and not features.get("revert_signal"):
         tier = "clear"
     else:
         tier = "uncertain"

@@ -27,9 +27,10 @@ def claim_event(ts="2026-12-02T12:00:00Z"):
 
 
 class FakeAPI:
-    def __init__(self, value=None, prs=None):
+    def __init__(self, value=None, prs=None, merged=None):
         self.value = value or issue(["status:claimed", "P1-high", "hold:needs-fix"])
         self.linked = prs or {}
+        self.merged = merged or {}
         self.writes = []
         self.events = [claim_event()]
         self.comments = []
@@ -37,8 +38,10 @@ class FakeAPI:
         self.fail_write = False
         self.fail_comment = False
         self.pr_calls = 0
+        self.merged_calls = 0
         self.race_pr = False
         self.race_claim = False
+        self.race_merged = False
         self.clock_calls = 0
 
     def ensure_labels(self, repo):
@@ -49,6 +52,15 @@ class FakeAPI:
         if self.fail_prs:
             raise RuntimeError("unknown PR evidence")
         return {1435: {42}} if self.race_pr and self.pr_calls > 1 else self.linked
+
+    def merged_prs(self, repo):
+        # বাংলা মন্তব্য (#2847): merged-PR প্রমাণ মক — race_merged তে দ্বিতীয় পাঠে প্রমাণ গায়েব।
+        self.merged_calls += 1
+        if self.fail_prs:
+            raise RuntimeError("unknown PR evidence")
+        if self.race_merged and self.merged_calls > 1:
+            return {}
+        return copy.deepcopy(self.merged)
 
     def issue(self, repo, number):
         return copy.deepcopy(self.value)
@@ -226,6 +238,52 @@ class ApplyTests(unittest.TestCase):
         api = FakeAPI(issue(["has-pr", "status:unclaimed"]))
         life.reconcile(api, REPO, NOW, True)
         self.assertEqual(set(api.writes[0][2]["labels"]), {"no-pr", "status:unclaimed"})
+
+
+class MergedSettlementTests(unittest.TestCase):
+    """বাংলা মন্তব্য (#2847): merged-PR closing-ref → খোলা ইস্যু সেটল; খোলা PR থাকলে কখনো নয়।"""
+
+    def test_merged_closing_ref_plans_close_and_clears_state_labels(self):
+        result = life.plan(issue(["status:claimed", "has-pr", "P1-high"]), REPO, set(), None, NOW, merged_refs={42})
+        self.assertTrue(result["close"])
+        self.assertEqual(result["reason"], "merged-pr-closing-ref")
+        self.assertEqual(set(result["labels"]), {"P1-high"})
+        self.assertEqual(result["merged_prs"], [42])
+
+    def test_open_pr_blocks_settlement_even_with_merged_ref(self):
+        result = life.plan(issue(["status:claimed", "has-pr"]), REPO, {77}, None, NOW, merged_refs={42})
+        self.assertNotIn("close", result)
+        self.assertEqual(set(result["labels"]), {"status:claimed", "has-pr"})
+
+    def test_merged_settlement_closes_with_note_then_idempotent(self):
+        api = FakeAPI(issue(["status:claimed", "has-pr"]), merged={1435: {42}})
+        result = life.reconcile(api, REPO, NOW, True)
+        self.assertTrue(result[0]["applied"])
+        self.assertEqual(result[0]["reason"], "merged-pr-closing-ref")
+        # বাংলা মন্তব্য: চুক্তি — কমেন্ট-মার্কার আগে, তারপর PATCH state=closed।
+        self.assertEqual([x[0] for x in api.writes], ["POST", "PATCH"])
+        self.assertEqual(api.writes[1][2]["state"], "closed")
+        self.assertIn("lifecycle-completed:issue=1435,pr=42", api.writes[0][2]["body"])
+        self.assertEqual(api.value["state"], "closed")
+        before = len(api.writes)
+        life.reconcile(api, REPO, NOW, True)
+        self.assertEqual(len(api.writes), before)
+
+    def test_merged_settlement_race_rechecks_evidence(self):
+        api = FakeAPI(issue(["status:claimed", "has-pr"]), merged={1435: {42}})
+        api.race_merged = True
+        result = life.reconcile(api, REPO, NOW, True)
+        self.assertEqual(api.writes, [])
+        self.assertEqual(result[0]["reason"], "concurrent-change-retry")
+
+    def test_failed_note_leaves_no_false_close(self):
+        api = FakeAPI(issue(["status:claimed", "has-pr"]), merged={1435: {42}})
+        api.fail_comment = True
+        with self.assertRaises(RuntimeError):
+            life.reconcile(api, REPO, NOW, True)
+        # বাংলা মন্তব্য: কমেন্ট-ব্যর্থতায় PATCH state=closed আর যায় না — ইস্যু খোলাই থাকে।
+        self.assertEqual(api.value.get("state", "open"), "open")
+        self.assertEqual(len(api.writes), 0)
 
 
 class ReferenceAndTransportTests(unittest.TestCase):
