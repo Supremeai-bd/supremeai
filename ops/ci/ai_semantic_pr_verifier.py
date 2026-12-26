@@ -417,14 +417,17 @@ def _get_api_providers() -> list[dict[str, str]]:
                 for item in items:
                     if isinstance(item, dict) and item.get("key"):
                         model = str(item.get("model") or (chain[0] if chain else ""))
-                        url = str(item.get("url") or (_family_url(family, model) if model else ""))
+                        try:
+                            url = str(item.get("url") or (_family_url(family, model) if model else ""))
+                        except KeyError:
+                            continue  # বাংলা: অজানা family (vault pool-এ kilo/cerebras…) — ওই entry বাদ, পুরো pool নয়
                         _add(str(pname), str(item["key"]), url, model,
                              f"LLM_PROVIDER_KEYS[{pname}]")
                     elif isinstance(item, str) and item.strip() and chain:
                         _add(str(pname), item.strip(),
                              _family_url(family, chain[0]), chain[0],
                              f"LLM_PROVIDER_KEYS[{pname}]")
-        except (ValueError, TypeError) as exc:
+        except (ValueError, TypeError, KeyError) as exc:
             # বাংলা: গোপন pool payload log না করে অকার্যকর configuration জানাই।
             print(f"::warning::Invalid LLM provider pool ({type(exc).__name__}); semantic review unavailable.", file=sys.stderr)
             return []
@@ -468,8 +471,14 @@ def _get_api_providers() -> list[dict[str, str]]:
     return providers
 
 
-def call_llm_provider(provider: dict[str, str], prompt: str) -> str | None:
-    """Call an LLM provider and return response text or None."""
+def call_llm_provider_tagged(provider: dict[str, str], prompt: str,
+                             timeout: float | None = None) -> tuple[str | None, str]:
+    """LLM কল + নিরাপদ status ট্যাগ (`ok` / `http_<code>` / `timeout` / `error`)।
+
+    বাংলা: panel (ai_review_panel) এই ট্যাগ দিয়ে dead-key circuit-breaker চালায় —
+    একই মৃত key-এর বাকি entry গুলো budget না পুড়িয়ে বাদ যায়। Status-এ শুধু
+    fixed vocabulary থাকে; key/URL/body কখনো log-এ যায় না।
+    """
     try:
         if provider["name"] == "gemini":
             payload = {
@@ -492,19 +501,30 @@ def call_llm_provider(provider: dict[str, str], prompt: str) -> str | None:
             headers=headers,
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=LLM_TIMEOUT_SECONDS) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
+        with urllib.request.urlopen(req, timeout=LLM_TIMEOUT_SECONDS if timeout is None else timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             data = json.loads(resp.read().decode("utf-8"))
 
         if provider["name"] == "gemini":
-            return data["candidates"][0]["content"]["parts"][0]["text"]
-        return data["choices"][0]["message"]["content"]
+            return data["candidates"][0]["content"]["parts"][0]["text"], "ok"
+        return data["choices"][0]["message"]["content"], "ok"
     except urllib.error.HTTPError as exc:
-        print(f"Warning: LLM provider {provider['name']} failed (HTTP {exc.code})")
-        return None
-    except Exception as exc:
-        print(f"Warning: LLM provider {provider['name']} failed ({type(exc).__name__})")
-        return None
+        return None, f"http_{exc.code}"
+    except TimeoutError:
+        return None, "timeout"
+    except urllib.error.URLError as exc:
+        return None, "timeout" if isinstance(exc.reason, TimeoutError) else "error"
+    except Exception:
+        return None, "error"
 
+
+def call_llm_provider(provider: dict[str, str], prompt: str) -> str | None:
+    """Call an LLM provider and return response text or None."""
+    text, status = call_llm_provider_tagged(provider, prompt)
+    if status != "ok":
+        detail = (f"HTTP {status[5:]}" if status.startswith("http_")
+                  else "TimeoutError" if status == "timeout" else "Error")
+        print(f"Warning: LLM provider {provider['name']} failed ({detail})")
+    return text
 
 def parse_llm_verdict(raw: str | None) -> dict[str, Any] | None:
     """Parse JSON verdict from raw LLM output."""
