@@ -35,7 +35,7 @@ TENANT = "tenant-acme"
 
 
 def _good_receipt():
-    return receipts.make_receipt("web_browse", "completed", executor="edge")
+    return receipts.make_receipt("web_browse", "completed", executor="edge", evidence="verifier:browse")
 
 
 class TestSignAndReadBack:
