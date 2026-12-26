@@ -27,8 +27,11 @@ FEATURES = [
     "n_files", "additions", "deletions", "churn", "test_ratio", "admin_path_count",
     "secret_hits", "title_len", "ci_state_ord", "ci_failed",
     "workflow_touch", "docs_only", "secret_test_only", "revert_signal", "author_bot",
-    "frac_src", "frac_ops_ci", "frac_docs", "author_merge_rate",
+    "frac_src", "frac_ops_ci", "frac_docs",
 ]
+# বাংলা (v4): author_merge_rate FEATURE নয় — dataset v3 eval-এ NB প্রায় সব
+# MERGE বলছিল (dominant author prior + class prior মিলে collapse); author_stats
+# artifact-এ থাকে (ভবিষ্যৎ rules/calibration-এর জন্য), NB likelihood-এ নয়।
 TEMPERATURE_GRID = (0.5, 0.75, 1.0, 1.5, 2.0, 3.0)
 GATE = {"agreement": 0.85, "close_recall": 0.90, "secret_recall": 0.90, "abstain_max": 0.30}
 VAR_SMOOTHING = 1e-6
@@ -95,6 +98,10 @@ def train_nb(rows: list[dict[str, Any]], version: str = "brain-pr-triage-nb-v1")
     author_stats, author_prior = compute_author_stats(rows)
     params: dict[str, Any] = {}
     total = max(1, len([r for r in rows if r.get("label")]))
+    # বাংলা (v4): balanced (uniform) priors — count-based prior MERGE-সংখ্যাগরিষ্ঠ
+    # dataset-এ likelihood-কে ডুবিয়ে সব MERGE বানিয়ে দেয় (v3 per-class recall:
+    # MERGE 1.0 / REVIEW 0.06 / CHANGES 0.0)। Uniform prior-এ সিদ্ধান্ত features-এর।
+    uniform_log_prior = math.log(1.0 / max(1, len(classes)))
     for cls in classes:
         vecs = [brain.vectorize(brain.inject_author(author_stats, author_prior,
                                                     r.get("features") or {}), FEATURES)
@@ -103,10 +110,10 @@ def train_nb(rows: list[dict[str, Any]], version: str = "brain-pr-triage-nb-v1")
         mean = [sum(v[i] for v in vecs) / n for i in range(len(FEATURES))]
         var = [sum((v[i] - mean[i]) ** 2 for v in vecs) / n + VAR_SMOOTHING
                for i in range(len(FEATURES))]
-        params[cls] = {"log_prior": math.log(n / total), "mean": mean, "var": var, "n": n}
+        params[cls] = {"log_prior": uniform_log_prior, "mean": mean, "var": var, "n": n}
     model: dict[str, Any] = {"version": version, "features": FEATURES, "classes": classes,
                              "params": params, "author_stats": author_stats,
-                             "author_prior": author_prior}
+                             "author_prior": author_prior, "priors": "uniform"}
     model["temperature"] = fit_temperature(model, rows)
     return model
 
@@ -114,7 +121,7 @@ def train_nb(rows: list[dict[str, Any]], version: str = "brain-pr-triage-nb-v1")
 def evaluate(model: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any]:
     agree = close_total = close_hit = leak_total = leak_hit = abstain = 0
     rules_agree = actionable_total = actionable_agree = 0
-    clear_total = clear_hit = 0
+    clear_total = clear_hit = rules_clear_total = rules_clear_hit = 0
     per_class: dict[str, dict[str, int]] = {}
     for r in rows:
         feats = r.get("features") or {}
@@ -128,8 +135,13 @@ def evaluate(model: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any
             stats["hit"] += 1
         # বাংলা: rules-v1 baseline একই eval-এ — NB rules-কে হারাতে না পারলে
         # model বদলানোর কোনো অর্থ নেই (shadow-তে rules-ই live)।
-        if brain.predict(feats)["recommendation"] == label:
+        rules_pred = brain.predict(feats)
+        if rules_pred["recommendation"] == label:
             rules_agree += 1
+        if rules_pred.get("tier") == "clear":
+            rules_clear_total += 1
+            if label == "MERGE":
+                rules_clear_hit += 1
         if label != "REVIEW":
             actionable_total += 1
             if rec == label:
@@ -160,6 +172,9 @@ def evaluate(model: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any
         "actionable_total": actionable_total,
         "clear_precision": round(clear_hit / clear_total, 4) if clear_total else None,
         "clear_n": clear_total,
+        "rules_clear_precision": (round(rules_clear_hit / rules_clear_total, 4)
+                                  if rules_clear_total else None),
+        "rules_clear_n": rules_clear_total,
         "per_class_recall": {c: (round(v["hit"] / v["total"], 4) if v["total"] else None)
                              for c, v in sorted(per_class.items())},
         "close_recall": round(close_hit / close_total, 4) if close_total else None,
