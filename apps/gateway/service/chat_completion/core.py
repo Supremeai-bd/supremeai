@@ -13,6 +13,13 @@ from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from . import _seam, trivial_reply
+from .fallback_errors import (
+    extract_choice_text,
+    format_nonstream_fallback_detail,
+    format_stream_failure_error,
+    persist_assistant_reply,
+    sanitize_response_payload,
+)
 from .routing import (
     RELAY_MIN_TIMEOUT_S,
     _api_fallback_enabled,
@@ -953,20 +960,13 @@ async def _execute_chat_completion(
                 if not completed:
                     # বাংলা মন্তব্য: রেসপন্সে শুধু allowlist-পরিষ্কৃত কারণ যায় —
                     # আসল কারণ লগে থাকে (CWE-209: upstream/exception text নয়)।
-                    if started:
-                        error = "Stream interrupted"
-                    else:
-                        # বাংলা (#1129 B): quota কারণ শেষ generic error-এ হারায় না —
-                        # প্রথম specific quota বার্তা + tried provider তালিকা (সব
-                        # ব্যর্থ হলেই); provider নাম নিজস্ব squad id থেকে charset-সীমিত।
-                        error = _safe_stream_error(stream_quota_err or last_stream_err)
-                        _tried_clean = [
-                            str(_p)
-                            for _p in stream_tried_providers
-                            if _p and all(_ch.isalnum() or _ch in "_-" for _ch in str(_p))
-                        ][:12]
-                        if error != "Upstream stream failed" and _tried_clean:
-                            error = f"{error} (tried: {', '.join(_tried_clean)})"
+                    error = format_stream_failure_error(
+                        started=started,
+                        stream_quota_err=stream_quota_err,
+                        last_stream_err=last_stream_err,
+                        tried_providers=stream_tried_providers,
+                        safe_stream_error=_safe_stream_error,
+                    )
                     yield f"data: {json.dumps({'error': error, 'supremeai': last_brand})}\n\n"
                     yield "data: [DONE]\n\n"
                     return
@@ -1065,23 +1065,15 @@ async def _execute_chat_completion(
                 200 <= status < 300
                 and isinstance(response_data, dict)
                 and _seam('is_degenerate_repetition')
+                and _seam('is_degenerate_repetition')(extract_choice_text(response_data))
             ):
-                _qc_choices = response_data.get("choices") or []
-                _qc_text = ""
-                if _qc_choices and isinstance(_qc_choices[0], dict):
-                    _qc_msg = _qc_choices[0].get("message")
-                    if isinstance(_qc_msg, dict):
-                        _qc_text = str(_qc_msg.get("content") or "")
-                    elif "text" in _qc_choices[0]:
-                        _qc_text = str(_qc_choices[0].get("text") or "")
-                if _seam('is_degenerate_repetition')(_qc_text):
-                    logger.warning(
-                        "Squad slot %s (%s) returned a degenerate repetition loop; failing over.",
-                        slot.name,
-                        provider,
-                    )
-                    status = 502
-                    response_data = {"error": "Degenerate repetition loop detected (quality guard)"}
+                logger.warning(
+                    "Squad slot %s (%s) returned a degenerate repetition loop; failing over.",
+                    slot.name,
+                    provider,
+                )
+                status = 502
+                response_data = {"error": "Degenerate repetition loop detected (quality guard)"}
 
             if 200 <= status < 300 and isinstance(response_data, dict):
                 _seam('squad').report_success(provider, slot, call_latency)
@@ -1091,46 +1083,23 @@ async def _execute_chat_completion(
                 response_data["model"] = served_model
                 response_data["supremeai"] = _seam('build_brand')("api", provider, served_model)
 
-                chat_content = ""
-                choices = response_data.get("choices") or []
-                if choices and isinstance(choices[0], dict) and isinstance(choices[0].get("message"), dict):
-                    chat_content = str(choices[0]["message"].get("content") or "").strip()
-
-                if _seam('validate_and_sanitize') is None:
-                    raise HTTPException(status_code=503, detail="Response sanitization unavailable")
-                if _seam('validate_and_sanitize'):
-                    try:
-                        response_data = _seam('validate_and_sanitize')(response_data)
-                        if response_data.get("choices") and isinstance(response_data["choices"][0].get("message"), dict):
-                            chat_content = str(response_data["choices"][0]["message"].get("content") or "").strip()
-                    except Exception as exc:
-                        logger.warning("Response sanitization failed (%s)", type(exc).__name__)
-                        raise HTTPException(status_code=500, detail="Response sanitization failed")
-
+                response_data, chat_content = sanitize_response_payload(
+                    response_data, _seam('validate_and_sanitize'), logger
+                )
                 headers = {
                     "X-SupremeAI-Provider": "supremeai-dynamic-squad",
                     "X-SupremeAI-Slot": "adaptive-route",
                     "X-SupremeAI-Tier": "free-tier-adaptive",
                 }
-
-                if conv_id and chat_content:
-                    if _seam('append_canonical_message'):
-                        try:
-                            await asyncio.to_thread(
-                                _seam('append_canonical_message'),
-                                conv_id,
-                                "assistant",
-                                chat_content,
-                                user_id=user_id,
-                                provider="dynamic-squad",
-                                model=served_model,
-                                metadata={"supremeai": response_data.get("supremeai")},
-                            )
-                        except Exception as exc:
-                            logger.warning("Failed to persist assistant message (%s)", type(exc).__name__)
-                            raise HTTPException(status_code=503, detail="Conversation storage unavailable") from exc
-                    else:
-                        raise HTTPException(status_code=503, detail="Conversation storage unavailable")
+                await persist_assistant_reply(
+                    conv_id=conv_id,
+                    chat_content=chat_content,
+                    user_id=user_id,
+                    served_model=served_model,
+                    supremeai_meta=response_data.get("supremeai"),
+                    append_fn=_seam('append_canonical_message'),
+                    logger_obj=logger,
+                )
 
                 # Streaming chunk generator for Kilo Code / IDEs
                 # (Audit P0-5: removed the fake word-by-word re-simulation —
@@ -1149,25 +1118,12 @@ async def _execute_chat_completion(
 
             logger.warning(f"Squad slot {slot.name} failed ({status}), failing over to next squad player...")
 
-    # বাংলা (#1129 B): সব candidate ব্যর্থ হলে কোন provider-রা try হয়েছে আর
-    # 429 দেখা গেছে কিনা detail-এ সৎভাবে যায় — vision হলে vision বার্তা।
-    _tried_clean = [
-        str(_p)
-        for _p in _ns_tried_providers
-        if _p and all(_ch.isalnum() or _ch in "_-" for _ch in str(_p))
-    ][:12]
-    if has_image and _ns_saw_429:
-        _fallback_detail = "Vision model unavailable: all vision candidates exhausted"
-        if _tried_clean:
-            _fallback_detail += f" (tried: {', '.join(_tried_clean)})"
-    else:
-        _fallback_detail = "All sovereign AI providers and stealth relays are currently unavailable"
-        if _tried_clean:
-            _fallback_detail += f"; tried: {', '.join(_tried_clean)}"
-    if _relay_failure_detail:
-        # বাংলা: relay ব্যর্থতার আসল কারণ (timeout/HTTP status) সৎভাবে surface হয়।
-        _fallback_detail = f"{_fallback_detail}; last stealth relay failure: {_relay_failure_detail}"
     raise HTTPException(
         status_code=502,
-        detail=_fallback_detail
+        detail=format_nonstream_fallback_detail(
+            has_image=has_image,
+            saw_429=_ns_saw_429,
+            tried_providers=_ns_tried_providers,
+            relay_failure_detail=_relay_failure_detail,
+        ),
     )
