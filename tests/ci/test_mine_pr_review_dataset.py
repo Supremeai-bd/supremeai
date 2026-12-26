@@ -70,7 +70,7 @@ def test_fetch_rows_with_fake_transport():
             return [{"body": cm_body, "created_at": "2026-12-26T01:00:00Z"}, {"body": "plain"}]
         return []
 
-    rows = miner.fetch_rows("o/r", "tok", max_prs=10, get_json=fake_get)
+    rows = miner.fetch_rows("o/r", "tok", max_prs=10, get_json=fake_get, get_text=lambda u, t: "")
     assert len(rows) == 1 and rows[0]["pr_number"] == 11 and rows[0]["label"] == "REVIEW"
     assert all("api.github.com" in u for u in calls)
 
@@ -92,8 +92,38 @@ def test_fetch_rows_enriches_historical_row_with_real_features():
             return [{"body": cm_body, "created_at": "2026-12-20T01:00:00Z"}]
         return []
 
-    rows = miner.fetch_rows("o/r", "tok", max_prs=5, get_json=fake_get)
+    rows = miner.fetch_rows("o/r", "tok", max_prs=5, get_json=fake_get, get_text=lambda u, t: "")
     assert len(rows) == 1 and rows[0]["enriched"] is True
     feats = rows[0]["features"]
     assert feats["n_files"] == 2 and feats["churn"] == 45 and feats["test_ratio"] == 0.5
     assert feats["ci_state"] == "passed"  # payload ci string থেকে
+
+
+def test_scan_diff_leaks_finds_secret_paths_only():
+    diff = ("diff --git a/src/a.ts b/src/a.ts\n+x=1\n"
+            "diff --git a/ops/key.py b/ops/key.py\n+token = 'ghp_1234567890abcdefghijklmnopqrstuvwx'\n")
+    assert miner.scan_diff_leaks(diff) == ["ops/key.py"]
+    assert miner.scan_diff_leaks("diff --git a/src/a.ts b/src/a.ts\n+x=1\n") == []
+
+
+def test_enrichment_v2_secret_scan_fills_secret_hits():
+    cm_body = _comment(_payload("CHANGES", brain=None))
+
+    def fake_get(url, token):
+        if "/pulls?" in url:
+            return [{"number": 31}] if url.endswith("page=1") else []
+        if "/pulls/31/files" in url:
+            return [{"filename": "ops/key.py", "status": "modified", "additions": 3, "deletions": 0}]
+        if url.endswith("/pulls/31"):
+            return {"title": "chore: config tweak v2", "user": {"login": "dev"},
+                    "additions": 3, "deletions": 0, "head": {"sha": "def"}}
+        if "/issues/31/comments" in url:
+            return [{"body": cm_body, "created_at": "2026-12-21T01:00:00Z"}]
+        return []
+
+    fake_diff = ("diff --git a/ops/key.py b/ops/key.py\n"
+                 "+token = 'ghp_1234567890abcdefghijklmnopqrstuvwx'\n")
+    rows = miner.fetch_rows("o/r", "tok", max_prs=5, get_json=fake_get,
+                            get_text=lambda u, t: fake_diff)
+    assert rows[0]["features"]["secret_hits"] == 1
+    assert rows[0]["features"]["secret_test_only"] is False
