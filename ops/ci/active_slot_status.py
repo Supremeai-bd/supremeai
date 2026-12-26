@@ -21,11 +21,30 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 REGISTRY_PATH = REPO_ROOT / "config" / "service_registry.yaml"
 
 SLOT_PAIRS: tuple[tuple[str, str, str, str], ...] = (
-    ("Core / Gateway", "core", "api", "ACTIVE_CORE_BACKEND"),
-    ("Worker / Browser", "worker", "scraper", "ACTIVE_WORKER_BACKEND"),
+    ("API / Gateway", "api", "core", "ACTIVE_API_BACKEND"),
+    ("Worker", "worker", "scraper", "ACTIVE_WORKER_BACKEND"),
     ("MCP Tower", "mcp", "mcp_backup", "ACTIVE_MCP_BACKEND"),
     ("Tiny AI Brain", "brain", "", ""),
 )
+
+
+def _read_cloudflare_kv(key: str, timeout: int = 8) -> str:
+    """Read active Blue-Green pointer from canonical Cloudflare KV (P1-5)."""
+    token = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
+    account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    ns_id = os.environ.get("CLOUDFLARE_KV_NAMESPACE_ID", "").strip()
+    if not (token and account_id and ns_id and key):
+        return ""
+    url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/storage/kv/namespaces/{ns_id}/values/{key}"
+    try:
+        req = urllib.request.Request(
+            url,
+            headers={"Authorization": f"Bearer {token}", "User-Agent": "supremeai-slot-status/1.0"},
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.read().decode("utf-8", "replace").strip()
+    except Exception:
+        return ""
 
 
 def _load_services() -> dict[str, dict[str, Any]]:
@@ -63,13 +82,24 @@ def build_summary_markdown(*, dry_run: bool = False) -> str:
         url_b = (svc_b.get("production_url") or "").rstrip("/")
         health_b = svc_b.get("health_path") or "/health"
 
-        active_val = (os.environ.get(active_env) or "").strip() if active_env else ""
-        if not active_val:
-            active_label = f"`Slot A ({slot_a_key})`"
-        elif active_val.lower() in {slot_b_key, "backup", "slot_b", "b"}:
+        active_val = ""
+        if active_env:
+            if not dry_run:
+                active_val = _read_cloudflare_kv(active_env)
+            if not active_val:
+                active_val = (os.environ.get(active_env) or "").strip()
+
+        if not slot_b_key:
+            active_label = f"`Dedicated ({slot_a_key})`"
+        elif not active_val:
+            # বাংলা মন্তব্য (P1-5): KV বা env-এ মান না থাকলে ভুয়া Slot A নয়, সৎ UNKNOWN দেখাবে।
+            active_label = "`UNKNOWN`"
+        elif (url_b and active_val.rstrip("/") == url_b) or active_val.lower() in {slot_b_key, "backup", "slot_b", "b"}:
             active_label = f"`Slot B ({slot_b_key})`"
-        else:
+        elif (url_a and active_val.rstrip("/") == url_a) or active_val.lower() in {slot_a_key, "primary", "slot_a", "a"}:
             active_label = f"`Slot A ({slot_a_key})`"
+        else:
+            active_label = f"`UNKNOWN ({active_val[:40]})`"
 
         status_a = "dry-run" if dry_run else _probe_url(f"{url_a}{health_a}" if url_a else "")
         status_b = (
