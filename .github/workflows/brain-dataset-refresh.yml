@@ -1,0 +1,70 @@
+# Tiny Brain PR-review dataset refresh (manual dispatch only) — TINY-BRAIN-PR-REVIEW-PLAN P1/P2.
+# মাইনার historical AI-review verdicts থেকে dataset বানায়, trainer NB + gate report
+# তৈরি করে — দুটোই artifact হিসেবে ওঠে, কোনো gate/verdict বদলায় না।
+name: Brain Dataset Refresh
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_prs:
+        description: "সর্বোচ্চ কয়টি PR mine করা হবে"
+        required: false
+        default: "300"
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+concurrency:
+  group: brain-dataset-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Mine dataset + train NB (advisory artifacts)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: ./.github/actions/python-setup
+        with:
+          checkout: "false"
+      - name: Mine historical PR-review dataset (P1)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 ops/ci/mine_pr_review_dataset.py \
+            --repo "$GITHUB_REPOSITORY" \
+            --max-prs "${{ inputs.max_prs }}" \
+            --out pr_review_dataset.jsonl \
+            --summary pr_review_dataset.summary.json
+      - name: Train NB + gate report (P2, advisory)
+        continue-on-error: true
+        run: |
+          python3 ops/ci/train_brain_pr_triage.py \
+            --dataset pr_review_dataset.jsonl \
+            --model-out brain_pr_triage_model.json \
+            --report-out brain_pr_triage_report.json || true
+      - name: Upload dataset artifacts
+        uses: actions/upload-artifact@ea165f8d565290b2b2e76a2e45816e2e3b33e0 # v4
+        with:
+          name: brain-pr-dataset-${{ github.run_id }}
+          path: |
+            pr_review_dataset.jsonl
+            pr_review_dataset.summary.json
+            brain_pr_triage_report.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload NB model artifact (only when trainer wrote it)
+        uses: actions/upload-artifact@ea165f8d565290b2b2e76a2e45816e2e3b33e0 # v4
+        with:
+          name: brain-pr-triage-model-${{ github.run_id }}
+          path: brain_pr_triage_model.json
+          if-no-files-found: ignore
+          retention-days: 30
