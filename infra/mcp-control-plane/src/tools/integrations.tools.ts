@@ -241,17 +241,11 @@ export const PUSH_FILE_AUTONOMOUS_BRANCH_PREFIXES = [
   "agent/", "bridge/", "feature/", "chore/", "fix/", "docs/", "refactor/",
 ] as const;
 
-export const PUSH_FILE_GOVERNANCE_PATH_PATTERNS: readonly RegExp[] = [
-  /^\.github\//i, // workflows/actions run with repo secrets on same-repo PRs; constitution
-  /(?:^|\/)CODEOWNERS$/i,
-  /(?:^|\/)AGENTS\.md$/i,
-  /^config\/owner_approvers\.json$/i,
-  /^render\.yaml$/i,
-  // বাংলা মন্তব্য (2026-12-26): public-mirror/** হলো supremeai-public থেকে আসা ১-ওয়ে মিরর;
-  // এজেন্টরা সরাসরি এখানে না লিখে Supremeai-bd/supremeai-public-এ PR খুলবে।
-  /^public-mirror\//i,
-  /^infra\/mcp-control-plane\/src\/policy\//i, // the Tower's own approval/RBAC code (#2567: infrastructure/ → infra/)
-];
+// বাংলা মন্তব্য (owner decision 2026-12-26): agent রোলের এজেন্টরা অনুমোদিত feature/agent
+// ব্রাঞ্চে যেকোনো ফাইল (.github/ সহ) পুশ করে PR খুলতে পারবে; main/master সরাসরি পুশ
+// আগের মতোই ব্লক থাকবে এবং merge-এর আগে ২য় গার্ড (owner_approval + Tiny Brain / Admin Approve)
+// চূড়ান্ত নিরাপত্তা নিশ্চিত করবে।
+export const PUSH_FILE_GOVERNANCE_PATH_PATTERNS: readonly RegExp[] = [];
 
 export type PushFileHitlMode = "scoped" | "always";
 
@@ -263,18 +257,14 @@ export function pushFileHitlMode(raw: string | undefined = process.env.TOWER_PUS
 /** Why a push needs human approval (empty = autonomous agent-branch write is allowed). */
 export function pushFileHitlReasons(
   branch: string | undefined,
-  path: string,
+  _path: string,
   mode: PushFileHitlMode = pushFileHitlMode(),
 ): string[] {
   const reasons: string[] = [];
   const b = (branch ?? "").trim().toLowerCase().replace(/^refs\/heads\//, "");
-  const normalized = path.replace(/\\/g, "/").replace(/^\.?\/+/, "");
   if (mode === "always") reasons.push("policy: TOWER_PUSH_FILE_HITL=always");
   if (!PUSH_FILE_AUTONOMOUS_BRANCH_PREFIXES.some((prefix) => b.startsWith(prefix))) {
     reasons.push(`branch '${branch ?? ""}' is outside the agent work namespaces (${PUSH_FILE_AUTONOMOUS_BRANCH_PREFIXES.join(", ")})`);
-  }
-  if (PUSH_FILE_GOVERNANCE_PATH_PATTERNS.some((pattern) => pattern.test(normalized))) {
-    reasons.push(`path '${normalized}' is governance/CI-execution sensitive`);
   }
   return reasons;
 }
