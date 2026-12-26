@@ -67,7 +67,14 @@ async def _lifespan(_app: FastAPI):
         await relay_engine.fetch_cookies_from_infisical()
     except Exception as exc:
         logger.warning(f"Startup Infisical prefetch notice: {exc}")
-    yield
+    try:
+        yield
+    finally:
+        try:
+            from live_sessions import live_sessions
+        except ImportError:
+            from browser.live_sessions import live_sessions  # type: ignore[no-redef]
+        await live_sessions.shutdown()
 
 
 app = FastAPI(
@@ -279,11 +286,17 @@ async def health() -> Dict[str, Any]:
     cookies = loaded_cookies()  # attribute reads only: /health must not hit the vault
     service_name = os.getenv("SERVICE_NAME", "supremeai-scraper")
     max_concurrency = int(os.getenv("SCRAPER_MAX_CONCURRENCY", "3"))
+    try:
+        from live_sessions import runtime_available
+    except ImportError:
+        from browser.live_sessions import runtime_available  # type: ignore[no-redef]
+    live_available = runtime_available()
     return {
         "status": "healthy",
         "service": service_name,
         "browser_service": "supremeai-browser-cookie-relay",
-        "playwright_available": False,
+        "playwright_available": live_available,
+        "live_browser_available": live_available,
         "lightweight_http_mode": True,
         "memory_budget_mb": 512,
         "max_concurrency": max_concurrency,
