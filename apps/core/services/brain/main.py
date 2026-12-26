@@ -558,6 +558,31 @@ def _semantic_planner_kwargs(
     }
 
 
+def _record_shadow_telemetry(
+    decision_id: str,
+    tenant_id: str | None,
+    comparison: PlannerComparison,
+) -> None:
+    """Best-effort shadow comparison persistence; never affects routing.
+
+    Bounded telemetry only (intent identifiers, difference field names,
+    scores) — the raw task/hint payloads are never stored. Skipped silently
+    when durable storage is not configured; any failure is logged without
+    payload details and swallowed.
+    """
+    try:
+        store = get_experience_store()
+        if store is None:
+            return
+        store.record_shadow_comparison(
+            decision_id=decision_id,
+            tenant_id=tenant_id,
+            comparison=comparison.model_dump(),
+        )
+    except Exception:
+        logger.warning("Tiny Brain shadow telemetry unavailable; continuing without it")
+
+
 def _semantic_planner_for_request(
     req: RouteRequest,
     provider_hint: str,
@@ -665,6 +690,7 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
                 "abstain": semantic_plan["abstain"],
             },
         )
+        _record_shadow_telemetry(decision_id, req.tenant_id, planner_comparison)
 
     if req.planner_mode == "semantic_experience":
         plan_source: dict[str, Any] = semantic_plan
