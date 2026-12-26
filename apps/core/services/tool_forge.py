@@ -28,8 +28,7 @@ from core.security.scanning.ast_scanner import ASTSandboxScanner
 
 # Issue #704: loud one-time boot warning when the in-process exec escape hatch
 # is explicitly enabled (local development only).
-if inprocess_codegen_enabled():
-    warn_inprocess_codegen_boot("ToolForgeService.execute_tool")
+warn_inprocess_codegen_boot("ToolForgeService.execute_tool")  # self-checking (#1178 finding 7)
 
 
 class ToolForgeError(Exception):
