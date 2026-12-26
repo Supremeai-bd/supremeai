@@ -24,6 +24,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import re
 import secrets
 import time
 from collections.abc import Iterable, Mapping
@@ -68,10 +69,13 @@ def make_receipt(
     stage: str | None = None,
     action_id: str | None = None,
     detail: str | None = None,
+    evidence: str | None = None,
 ) -> dict[str, Any]:
     """একটি রসিদ তৈরি করে; ভুল status/stage জোড়া বা অজানা executor হলে ValueError।
 
     ভুল রসিদ কখনো নীরবে তৈরি হয় না (fail-closed) — মিথ্যা ``completed`` এড়ানোই মূল উদ্দেশ্য।
+    ``completed`` রসিদে একটি বৈধ ``evidence`` টোকেন (যাচাইকারী বা post-condition digest)
+    বাধ্যতামূলক; না থাকলে ValueError। দেখুন :func:`evidence_digest`।
     """
     name = str(capability or "").strip()
     if not name:
@@ -84,6 +88,10 @@ def make_receipt(
     resolved_stage = stage if stage is not None else rule["default"]
     if resolved_stage not in rule["allowed"]:
         raise ValueError(f"stage {resolved_stage!r} is not allowed for status {status!r}")
+    if status == "completed" and not evidence:
+        raise ValueError("completed receipt requires evidence (verifier or post-condition digest)")
+    if evidence is not None and not is_valid_evidence(evidence):
+        raise ValueError(f"malformed evidence token: {evidence!r}")
     receipt: dict[str, Any] = {
         "capability": name,
         "executor": executor,
@@ -94,7 +102,27 @@ def make_receipt(
         receipt["actionId"] = action_id
     if detail:
         receipt["detail"] = detail
+    if evidence:
+        receipt["evidence"] = evidence
     return receipt
+
+
+#: বৈধ evidence টোকেন: ``verifier:<name>`` অথবা ``postcondition:sha256:<64 hex>``।
+_EVIDENCE_RE = re.compile(r"^(verifier:[a-z0-9_.\-]{1,64}|postcondition:sha256:[0-9a-f]{64})$")
+
+
+def is_valid_evidence(token: Any) -> bool:
+    """evidence টোকেনের আকার যাচাই (শুধু আকার; সত্যতা নয়)।"""
+    return isinstance(token, str) and _EVIDENCE_RE.match(token) is not None
+
+
+def evidence_digest(output: Any) -> str:
+    """চালানো কাজের ফলাফল থেকে নির্ধারক post-condition digest বানায়।
+
+    ফলাফল canonical JSON হিসেবে hash হয়, তাই একই ফলাফল সবসময় একই টোকেন দেয়।
+    """
+    canonical = json.dumps(output, sort_keys=True, ensure_ascii=False, default=str, separators=(",", ":"))
+    return "postcondition:sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def validate_receipt(receipt: Mapping[str, Any]) -> list[str]:
@@ -113,6 +141,10 @@ def validate_receipt(receipt: Mapping[str, Any]) -> list[str]:
             problems.append(f"stage {receipt.get('stage')!r} is not allowed for status {status!r}")
     if receipt.get("stage") not in LIFECYCLE:
         problems.append(f"stage is not in the lifecycle: {receipt.get('stage')!r}")
+    if status == "completed" and not is_valid_evidence(receipt.get("evidence")):
+        problems.append("completed receipt requires a valid evidence token")
+    elif receipt.get("evidence") is not None and not is_valid_evidence(receipt.get("evidence")):
+        problems.append(f"malformed evidence token: {receipt.get('evidence')!r}")
     return problems
 
 
