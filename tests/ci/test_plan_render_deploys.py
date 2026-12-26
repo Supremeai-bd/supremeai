@@ -188,13 +188,13 @@ def test_context_guard_rejects_unrelated_or_escaping_watch_pattern(pattern):
 def test_context_guard_rejects_invalid_context(context):
     with pytest.raises(ValueError, match="docker_context"):
         planner.validate_build_contexts({"core": {
-            "dockerfile": "core/Dockerfile", "docker_context": context, "watch_paths": ["core/**"],
+            "dockerfile": "apps/core/Dockerfile", "docker_context": context, "watch_paths": ["core/**"],
         }})
 
 
 def test_context_guard_rejects_missing_docker_context():
     with pytest.raises(ValueError, match="docker_context"):
-        planner.validate_build_contexts({"brain": {"dockerfile": "core/services/brain/Dockerfile"}})
+        planner.validate_build_contexts({"brain": {"dockerfile": "apps/core/services/brain/Dockerfile"}})
 
 
 def test_finops_watch_path_topology_is_aligned():
@@ -260,7 +260,7 @@ def test_real_build_inputs_still_select_exact_images(monkeypatch, tmp_path, path
 def test_context_guard_requires_explicit_watch_list(patterns):
     with pytest.raises(ValueError, match="watch_paths"):
         planner.validate_build_contexts({"core": {
-            "dockerfile": "core/Dockerfile", "docker_context": "core", "watch_paths": patterns,
+            "dockerfile": "apps/core/Dockerfile", "docker_context": "core", "watch_paths": patterns,
         }})
 
 
