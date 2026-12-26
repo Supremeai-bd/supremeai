@@ -388,16 +388,23 @@ jobs:
           SUPREME_EVAL_EMAIL: ${{ secrets.SUPREME_EVAL_EMAIL }}
           SUPREME_EVAL_PASSWORD: ${{ secrets.SUPREME_EVAL_PASSWORD }}
         run: |
+          # বাংলা (fail-closed, owner 2026-12-26): config/auth ব্যর্থতা = ERROR, সবুজ নয়।
+          # শুধু infrastructure outage (5xx/timeout/429) = warning (owner 2026-12-06)।
           not_measured() {
             echo "::warning title=Live golden eval NOT measured::$1"
             echo "### ⚠️ Live golden eval: NOT MEASURED — $1" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           }
+          config_failed() {
+            echo "::error title=Live golden eval FAILED (config/auth)::$1"
+            echo "### ❌ Live golden eval: FAILED — $1" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
           if [ -z "$SUPREME_EVAL_ENDPOINT" ]; then
-            not_measured "SUPREME_EVAL_ENDPOINT is not configured (https://<core-api>/api/chat/get_completion)."
+            config_failed "SUPREME_EVAL_ENDPOINT is not configured (https://<core-api>/api/chat/get_completion)."
           fi
           if [ -z "$SUPREME_EVAL_TOKEN" ] && { [ -z "$SUPREME_EVAL_EMAIL" ] || [ -z "$SUPREME_EVAL_PASSWORD" ]; }; then
-            not_measured "no eval credentials (set SUPREME_EVAL_EMAIL + SUPREME_EVAL_PASSWORD)."
+            config_failed "no eval credentials (set SUPREME_EVAL_EMAIL + SUPREME_EVAL_PASSWORD)."
           fi
           if ! grep -q "GOLDEN_EVAL_VERDICT=NOT_MEASURED" ops/tooling/evals/golden/run_eval.py; then
             not_measured "base-branch run_eval.py predates live auth support."
@@ -407,6 +414,10 @@ jobs:
           rc=$?
           set -e
           cat eval_stderr.txt >&2
+          if [ "$rc" -eq 4 ]; then
+            reason=$(grep -m1 '^AUTH FAILED:' eval_stderr.txt | sed 's/^AUTH FAILED: //' | tr -d '\r' | cut -c1-200 || true)
+            config_failed "eval credentials rejected: ${reason:-see log}."
+          fi
           if [ "$rc" -eq 3 ]; then
             reason=$(grep -m1 '^NOT MEASURED:' eval_stderr.txt | sed 's/^NOT MEASURED: //' | tr -d '\r' | cut -c1-200 || true)
             not_measured "eval infrastructure unavailable: ${reason:-see log (login / endpoint / 5xx)}."
