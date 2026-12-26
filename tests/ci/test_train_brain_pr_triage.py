@@ -87,3 +87,34 @@ def test_trainer_excludes_brain_skip_self_labeled_rows(tmp_path):
     train_rows, eval_rows = trainer.split_rows(rows + [poison])
     usable = [r for r in train_rows if r.get("features") and r.get("label") and not r.get("brain_skip")]
     assert trainer.train_nb(usable)["params"]["MERGE"]["n"] == 14
+
+
+def test_evaluate_reports_rules_baseline_and_clear_precision():
+    rows = _synthetic()
+    train_rows, eval_rows = trainer.split_rows(rows)
+    model = trainer.train_nb(train_rows)
+    metrics = trainer.evaluate(model, eval_rows)
+    assert "rules_agreement" in metrics and "per_class_recall" in metrics
+    assert metrics["clear_precision"] is not None and metrics["clear_n"] > 0
+    assert metrics["per_class_recall"]["MERGE"] == 1.0
+
+
+def test_predict_nb_margin_abstain_on_ambiguous_features():
+    # হাতে-বানানো broad-variance model: x=0.5 দুই class থেকে সমদূরত্বে →
+    # posterior প্রায় 50/50 → margin < 0.15 → abstain।
+    import math
+    model = {"version": "nb-test", "features": ["test_ratio"],
+             "classes": ["CHANGES", "MERGE"],
+             "params": {"MERGE": {"log_prior": math.log(0.5), "mean": [0.0], "var": [0.25]},
+                        "CHANGES": {"log_prior": math.log(0.5), "mean": [1.0], "var": [0.25]}}}
+    pred = brain.predict_nb(model, {"test_ratio": 0.5})
+    assert pred["abstain"] is True and pred["tier"] == "uncertain"
+    confident = brain.predict_nb(model, {"test_ratio": 0.0})
+    assert confident["recommendation"] == "MERGE" and confident["abstain"] is False
+
+
+def test_vectorize_log_transforms_skewed_counts():
+    import math
+    vec = brain.vectorize({"churn": 100, "test_ratio": 0.5, "ci_state": "passed"},
+                          ["churn", "test_ratio", "ci_state_ord"])
+    assert vec[0] == math.log1p(100) and vec[1] == 0.5 and vec[2] == 1.0

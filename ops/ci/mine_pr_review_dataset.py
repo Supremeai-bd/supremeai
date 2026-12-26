@@ -25,8 +25,10 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 
 try:  # বাংলা: package ও script দুইভাবেই import (ai_pr_review-এর একই dual-mode pattern)
+    from . import ai_semantic_pr_verifier as verifier
     from . import brain_pr_triage as brain_triage
 except ImportError:
+    import ai_semantic_pr_verifier as verifier  # type: ignore[no-redef]
     import brain_pr_triage as brain_triage  # type: ignore[no-redef]
 
 MARKER = re.compile(r"ai-pr-review-data:([A-Za-z0-9+/=]{16,})")
@@ -117,23 +119,55 @@ def _get_json(url: str, token: str) -> Any:
         return json.loads(resp.read().decode("utf-8"))
 
 
+MAX_DIFF_CHARS = 262144
+
+
+def _get_text(url: str, token: str) -> str:
+    req = urllib.request.Request(url, headers={
+        "Authorization": f"Bearer {token}", "Accept": "application/vnd.github.diff",
+        "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "brain-pr-review-miner"})
+    with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310 - api.github.com fixed host
+        return resp.read().decode("utf-8", errors="ignore")
+
+
+def scan_diff_leaks(diff_text: str) -> list[str]:
+    """Diff-এর added line-এ secret pattern — ফাইলের path তালিকা (ai_pr_review-এর একই পদ্ধতি)।"""
+    leak_paths: list[str] = []
+    current = ""
+    for line in (diff_text or "")[:MAX_DIFF_CHARS].splitlines():
+        if line.startswith("diff --git "):
+            current = line.split(" b/")[-1].strip()
+        elif current and current not in leak_paths and line.startswith("+") \
+                and not line.startswith("+++") and verifier.scan_regex_secrets(line):
+            leak_paths.append(current)
+    return leak_paths
+
+
 def enrich_features(repo: str, pr_number: int, row: dict[str, Any], token: str,
-                    get_json: Callable[[str, str], Any]) -> dict[str, Any]:
-    """প্রাক-P0 ঐতিহাসিক row-তে features নেই — PR meta+files fetch করে computed features বসায়।
+                    get_json: Callable[[str, str], Any],
+                    get_text: Callable[[str, str], str] = _get_text) -> dict[str, Any]:
+    """প্রাক-P0 ঐতিহাসিক row-তে features নেই — PR meta+files+diff fetch করে computed features বসায়।
 
     বাংলা: payload-এর brain.features থাকলে (P0+) সেটাই যথেষ্ট; না থাকলে
-    /pulls/{n} + /pulls/{n}/files থেকে extract_features চালাই (CI state payload-এর
-    ci string থেকে; secret_hits ঐতিহাসিকভাবে নেই বলে 0 — সীমাবদ্ধতা dataset-এ স্পষ্ট)।
+    /pulls/{n} + /pulls/{n}/files থেকে extract_features, আর diff থেকে
+    secret scan (v2) — CI state payload-এর ci string থেকে। Revert সংকেত
+    ঐতিহাসিকভাবে এখনো নেই (git history লাগে) — সীমাবদ্ধতা বহাল।
     """
     meta = get_json(f"https://api.github.com/repos/{repo}/pulls/{pr_number}", token)
     files = get_json(f"https://api.github.com/repos/{repo}/pulls/{pr_number}/files?per_page=100", token)
+    try:
+        diff_text = get_text(f"https://api.github.com/repos/{repo}/pulls/{pr_number}", token)
+    except Exception:
+        diff_text = ""
+    leak_paths = scan_diff_leaks(diff_text)
     ci = {"state": row.get("ci") or "unknown", "kind": ""}
-    feats = brain_triage.extract_features(meta or {}, files or [], {}, [], ci)
+    feats = brain_triage.extract_features(meta or {}, files or [], {}, leak_paths, ci)
     return {**row, "features": feats, "enriched": True}
 
 
 def fetch_rows(repo: str, token: str, max_prs: int = 300,
-               get_json: Callable[[str, str], Any] = _get_json) -> list[dict[str, Any]]:
+               get_json: Callable[[str, str], Any] = _get_json,
+               get_text: Callable[[str, str], str] = _get_text) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     page = 1
     seen_prs = 0
@@ -158,7 +192,7 @@ def fetch_rows(repo: str, token: str, max_prs: int = 300,
             if pr_rows and any(not r.get("features") for r in pr_rows):
                 try:
                     enriched = [r if r.get("features") else
-                                enrich_features(repo, int(pr["number"]), r, token, get_json)
+                                enrich_features(repo, int(pr["number"]), r, token, get_json, get_text)
                                 for r in pr_rows]
                 except Exception:
                     enriched = pr_rows  # fail-open: enrichment ব্যর্থ হলেও dataset তৈরি হয়

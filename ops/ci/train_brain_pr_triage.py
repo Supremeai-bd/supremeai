@@ -69,18 +69,40 @@ def train_nb(rows: list[dict[str, Any]], version: str = "brain-pr-triage-nb-v1")
 
 def evaluate(model: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any]:
     agree = close_total = close_hit = leak_total = leak_hit = abstain = 0
+    rules_agree = actionable_total = actionable_agree = 0
+    clear_total = clear_hit = 0
+    per_class: dict[str, dict[str, int]] = {}
     for r in rows:
         feats = r.get("features") or {}
+        label = str(r.get("label") or "").upper()
         pred = brain.predict_nb(model, feats)
-        if pred["recommendation"] == str(r.get("label") or "").upper():
+        rec = pred["recommendation"]
+        stats = per_class.setdefault(label, {"total": 0, "hit": 0})
+        stats["total"] += 1
+        if rec == label:
             agree += 1
-        if str(r.get("label") or "").upper() == "CLOSE":
+            stats["hit"] += 1
+        # বাংলা: rules-v1 baseline একই eval-এ — NB rules-কে হারাতে না পারলে
+        # model বদলানোর কোনো অর্থ নেই (shadow-তে rules-ই live)।
+        if brain.predict(feats)["recommendation"] == label:
+            rules_agree += 1
+        if label != "REVIEW":
+            actionable_total += 1
+            if rec == label:
+                actionable_agree += 1
+        if pred.get("tier") == "clear":
+            # বাংলা (P3-এর আসল সংখ্যা): brain clear বললে panel সত্যিই MERGE বলত কিনা —
+            # overall agreement-এর চেয়ে clear-precision-ই panel-skip সিদ্ধান্ত চালায়।
+            clear_total += 1
+            if label == "MERGE":
+                clear_hit += 1
+        if label == "CLOSE":
             close_total += 1
-            if pred["recommendation"] in ("CHANGES", "CLOSE"):
+            if rec in ("CHANGES", "CLOSE"):
                 close_hit += 1
         if int(feats.get("secret_hits") or 0) > 0:
             leak_total += 1
-            if pred["recommendation"] in ("CHANGES", "CLOSE"):
+            if rec in ("CHANGES", "CLOSE"):
                 leak_hit += 1
         if pred["abstain"]:
             abstain += 1
@@ -88,6 +110,14 @@ def evaluate(model: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any
     return {
         "n_eval": len(rows),
         "agreement": round(agree / n, 4),
+        "rules_agreement": round(rules_agree / n, 4),
+        "actionable_agreement": (round(actionable_agree / actionable_total, 4)
+                                 if actionable_total else None),
+        "actionable_total": actionable_total,
+        "clear_precision": round(clear_hit / clear_total, 4) if clear_total else None,
+        "clear_n": clear_total,
+        "per_class_recall": {c: (round(v["hit"] / v["total"], 4) if v["total"] else None)
+                             for c, v in sorted(per_class.items())},
         "close_recall": round(close_hit / close_total, 4) if close_total else None,
         "close_total": close_total,
         "secret_recall": round(leak_hit / leak_total, 4) if leak_total else None,
