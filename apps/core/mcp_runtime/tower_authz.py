@@ -43,8 +43,8 @@ def tool_category(tool: str) -> str:
 
 async def _load_tenant_policy(tenant_id: str) -> TenantPolicy | None:
     """Read the tenant row from ``mcp_tenants`` (its own short session)."""
-    from database.session import get_db_session_context
-    from models.mcp_gateway import McpTenant
+    from core.database.session import get_db_session_context
+    from core.models.mcp_gateway import McpTenant
 
     async with get_db_session_context() as session:
         row = await session.get(McpTenant, tenant_id)
