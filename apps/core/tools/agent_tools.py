@@ -442,6 +442,17 @@ async def mcp_tower_invoke(tool: str, arguments: dict | None = None, confirm: bo
             f"Refused: target tool '{tool}' looks destructive and is blocked by the "
             "agent bridge (fail-closed). Route through an admin approval flow."
         )
+    # বাংলা (#2374 MCP credentials): Tower-এর আগে DB-backed tenant/category যাচাই।
+    # fail-closed: owner/tenant না থাকলে, নিষ্ক্রিয় হলে, বা DB না পেলে কল যায় না।
+    from core.mcp_runtime.tower_authz import TowerAuthzDenied, authorize_tower_invoke
+
+    try:
+        await authorize_tower_invoke(CURRENT_TOOL_OWNER.get() or "", tool)
+    except TowerAuthzDenied as exc:
+        return f"Refused: {exc}"
+    except Exception as exc:  # noqa: BLE001 - authz store down => refuse, never forward
+        logger.warning("[TOWER-AUTHZ] authorization unavailable (%s)", type(exc).__name__)
+        return "Refused: Tower authorization is unavailable; the call was not forwarded."
     try:
         result = await _call_tower_tool(
             "tower_invoke",
