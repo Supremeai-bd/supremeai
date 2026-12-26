@@ -1,11 +1,18 @@
 """
 Tenant Rate Limiter Admin API (Sprint G.4)
-GET  /api/admin/tenant-limits        — list all tenants + live usage
-POST /api/admin/tenant-limits        — create tenant
-PUT  /api/admin/tenant-limits/{id}   — update limits
-DELETE /api/admin/tenant-limits/{id} — remove tenant
-GET  /api/admin/tenant-limits/{id}/usage — per-tenant usage stats
-POST /api/admin/tenant-limits/{id}/reset-usage — reset today's counters
+GET    /admin-api/tenant-limits            — list all tenants + live usage
+POST   /admin-api/tenant-limits            — create tenant
+PUT    /admin-api/tenant-limits/{id}       — update limits
+DELETE /admin-api/tenant-limits/{id}       — remove tenant
+GET    /admin-api/tenant-limits/{id}/usage — per-tenant usage stats
+POST   /admin-api/tenant-limits/{id}/reset | /reset-usage — reset today's counters
+
+# বাংলা মন্তব্য (Rule 12/13 hard-cut): /admin-api/tenants/{id}/reset এলিয়াস-রাউটার
+# (tenants_router) এখানে ছিল, কিন্তু router.include_router() এর nested prefix থেকে
+# doubled-prefix garbage path (/admin-api/tenant-limits/admin-api/tenants/...)
+# তৈরি হত — লাইভে অগম্য। সত্যিকারের tenants-সারফেস admin_dashboard/endpoints_users.py
+# দিয়েই চলে এবং parity baseline-এ ওই পরিবার 'orphan-endpoint' ট্যাগড; consumer
+# শূন্য যাচাই করে মৃত ডুপ্লিকেট বাস্তবায়নটি সম্পূর্ণ কাটা হয়েছে।
 """
 
 from __future__ import annotations
@@ -24,13 +31,6 @@ from core.services.plans_ssot import CODE_TIER_LIMITS, tier_limits
 router = APIRouter(
     prefix="/admin-api/tenant-limits",
     tags=["tenant-admin"],
-    dependencies=[Depends(get_current_platform_admin)],
-)
-
-# Secondary router for /admin-api/tenants endpoints
-tenants_router = APIRouter(
-    prefix="/admin-api/tenants",
-    tags=["tenants"],
     dependencies=[Depends(get_current_platform_admin)],
 )
 
@@ -347,9 +347,10 @@ async def get_usage(tenant_id: str):
     }
 
 
+# বাংলা মন্তব্য: reset ও reset-usage — docstring চুক্তির দুটি ক্যানোনিকাল পাথ।
+# /admin-api/tenants/{id}/reset এলিয়াস এখানে নেই — তা admin_dashboard/endpoints_users.py সরবরাহ করে।
 @router.post("/{tenant_id}/reset")
 @router.post("/{tenant_id}/reset-usage")
-@tenants_router.post("/{tenant_id}/reset")
 async def reset_usage(tenant_id: str):
     """Reset today's request/token counters for a tenant (Redis)."""
     try:
@@ -390,5 +391,3 @@ async def get_tier_defaults():
     return {"status": "success", "tiers": _tier_defaults()}
 
 
-# Include secondary router for full compatibility
-router.include_router(tenants_router)
