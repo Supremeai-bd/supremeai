@@ -58,53 +58,53 @@ tools:
     help_safe: true
 
   # ── browser-session: Ghost Tower লোকাল ব্রাউজার লগইন/কুকি ────────────────
-  - path: browser/ghost_tower/check_cookies_status.py
+  - path: apps/browser/ghost_tower/check_cookies_status.py
     category: browser-session
     purpose: লাইভ Gemini web engine-এর cookie স্বাস্থ্য (মেয়াদ, প্রয়োজনীয় কুকি) যাচাই।
     when: Gemini web chat 401/লগআউট দেখালে, বা cookie sync-এর পরে।
-    command: python browser/ghost_tower/check_cookies_status.py
+    command: python apps/browser/ghost_tower/check_cookies_status.py
     requires: cryptography; লোকাল cookie store
     help_safe: false
-  - path: browser/ghost_tower/ghost_bridge_server.py
+  - path: apps/browser/ghost_tower/ghost_bridge_server.py
     category: browser-session
     purpose: লোকাল Gemini web-chat bridge server (ব্রাউজার session → HTTP)।
     when: লোকাল মেশিনে Gemini web chat চালাতে; Windows-এ start_gemini_web_chat.bat এটাই চালায়।
-    command: python browser/ghost_tower/ghost_bridge_server.py
+    command: python apps/browser/ghost_tower/ghost_bridge_server.py
     requires: uvicorn, playwright; লগইন করা ব্রাউজার profile
     help_safe: false
-  - path: browser/ghost_tower/launch_manual_login.py
+  - path: apps/browser/ghost_tower/launch_manual_login.py
     category: browser-session
     purpose: এককালীন ইন্টারঅ্যাক্টিভ Google login (Edge খোলে) — session refresh।
     when: Ghost Tower session মেয়াদোত্তীর্ণ হলে।
-    command: python browser/ghost_tower/launch_manual_login.py
+    command: python apps/browser/ghost_tower/launch_manual_login.py
     requires: Microsoft Edge; ডেস্কটপ session
     help_safe: false
-  - path: browser/ghost_tower/login_helper.py
+  - path: apps/browser/ghost_tower/login_helper.py
     category: browser-session
     purpose: Gemini-তে লগইন (Windows লঞ্চার 1_login_to_gemini.bat)।
     when: নতুন মেশিনে বা session হারালে।
-    command: python browser/ghost_tower/login_helper.py
+    command: python apps/browser/ghost_tower/login_helper.py
     requires: playwright; ডেস্কটপ session
     help_safe: false
-  - path: browser/ghost_tower/multi_ai_sso_runner.py
+  - path: apps/browser/ghost_tower/multi_ai_sso_runner.py
     category: browser-session
     purpose: একাধিক AI সাইটে SSO লগইন (Windows লঞ্চার 2_login_to_multi_ai.bat)।
     when: multi-AI browser lane সেটআপ/refresh করতে।
-    command: python browser/ghost_tower/multi_ai_sso_runner.py
+    command: python apps/browser/ghost_tower/multi_ai_sso_runner.py
     requires: playwright; ডেস্কটপ session
     help_safe: false
-  - path: browser/ghost_tower/sync_cookies_to_infisical.py
+  - path: apps/browser/ghost_tower/sync_cookies_to_infisical.py
     category: browser-session
     purpose: লোকাল cookie → Infisical vault export, যাতে সার্ভার-সাইড browser lane একই session পায়।
     when: লগইন refresh-এর পরে।
-    command: python browser/ghost_tower/sync_cookies_to_infisical.py
+    command: python apps/browser/ghost_tower/sync_cookies_to_infisical.py
     requires: cryptography; INFISICAL credentials
     help_safe: false
-  - path: browser/scripts/webbotauth/probe.py
+  - path: apps/browser/scripts/webbotauth/probe.py
     category: browser-session
     purpose: IETF Web Bot Auth (HTTP message signatures) explorer probe — গবেষণা-লেন।
     when: Web Bot Auth সমর্থন যাচাই/গবেষণায়।
-    command: python browser/scripts/webbotauth/probe.py --help
+    command: python apps/browser/scripts/webbotauth/probe.py --help
     requires: cryptography
     help_safe: true
 
