@@ -95,6 +95,7 @@ def test_evaluate_reports_rules_baseline_and_clear_precision():
     model = trainer.train_nb(train_rows)
     metrics = trainer.evaluate(model, eval_rows)
     assert "rules_agreement" in metrics and "per_class_recall" in metrics
+    assert "rules_clear_precision" in metrics and "rules_clear_n" in metrics
     assert metrics["clear_precision"] is not None and metrics["clear_n"] > 0
     assert metrics["per_class_recall"]["MERGE"] == 1.0
 
@@ -121,8 +122,9 @@ def test_vectorize_log_transforms_skewed_counts():
 
 
 def test_author_prior_and_temperature_in_artifact():
-    """Author-only separable data: stats থেকে alice→MERGE, bob→CHANGES হয়;
-    temperature calibration artifact-এ থাকে এবং predict schema অপরিবর্তিত।"""
+    """v4: author_stats artifact-এ থাকে (alice>bob), কিন্তু NB features-এ
+    author নেই — একই features-এ alice/bob prediction সমান হয় (collapse রোধ);
+    temperature calibration artifact-এ থাকে।"""
     base = {"n_files": 2, "additions": 40, "deletions": 5, "churn": 45, "test_ratio": 0.5,
             "admin_path_count": 0, "secret_hits": 0, "title_len": 31, "ci_state": "passed",
             "ci_kind": "", "workflow_touch": False, "docs_only": False,
@@ -135,10 +137,12 @@ def test_author_prior_and_temperature_in_artifact():
         rows.append(_row("CHANGES", {**base, "author": "bob"}, "train", i))
     model = trainer.train_nb(rows)
     assert model["author_stats"]["alice"] > model["author_stats"]["bob"]
+    assert "author_merge_rate" not in model["features"]
+    assert model["priors"] == "uniform"
     assert model["temperature"] in trainer.TEMPERATURE_GRID
     p_alice = brain.predict_nb(model, {**base, "author": "alice"})
     p_bob = brain.predict_nb(model, {**base, "author": "bob"})
-    assert p_alice["recommendation"] == "MERGE" and p_bob["recommendation"] == "CHANGES"
+    assert p_alice["recommendation"] == p_bob["recommendation"]
     assert p_alice["model_version"] == "brain-pr-triage-nb-v1"
 
 
