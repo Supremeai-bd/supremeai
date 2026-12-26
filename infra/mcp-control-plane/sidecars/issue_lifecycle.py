@@ -3,8 +3,9 @@
 
 বাংলা: snapshot নয়, সব-page live evidence; unknown API result কখনো empty নয়।
 এক request-এ বিপরীত labels বদলায়; expiry-র আগে claim এবং PR আবার পড়া হয়।
-PR closure GitHub-এর explicit closing links + existing merge gates-এর কাজ:
-Refs/bare mentions থেকে issue close করা বা PR body rewrite এখানে নিষিদ্ধ।
+Refs/bare mentions থেকে issue close করা বা PR body rewrite এখানে নিষিদ্ধ —
+কেবল GitHub-স্বীকৃত closingIssuesReference যুক্ত MERGED PR (#2847) দেখে
+ইস্যু-সেটলমেন্ট হবে: মার্জড কাজের ইস্যু আর কখনো status:unclaimed দেখাবে না।
 Default is dry-run. No third-party dependencies, no code from PR heads executed.
 """
 from __future__ import annotations
@@ -125,13 +126,20 @@ def claim_clock(issue: dict, events: list[dict], comments: list[dict], now: date
     return latest if latest <= now else None
 
 
-def plan(issue: dict, repo: str, pr_numbers: set[int], clock: datetime | None, now: datetime, marker_claim: bool = False) -> dict:
+def plan(issue: dict, repo: str, pr_numbers: set[int], clock: datetime | None, now: datetime,
+         marker_claim: bool = False, merged_refs: set[int] | None = None) -> dict:
     current = labels(issue)
     if not is_managed(issue, repo):
         return {"skip": True}
     desired = current - MANAGED
     if issue["state"] != "open":
         return {"labels": sorted(desired - {PENDING_NOTE}), "expire": False, "reason": "closed"}
+    # বাংলা মন্তব্য (#2847): merged-PR-এর অফিসিয়াল closing-ref থাকলে কাজ ইন্টিগ্রেটেড —
+    # খোলা ইস্যু সেটলমেন্ট প্রার্থী; কেবল তখনই যখন কোনো খোলা PR নেই (fail-closed)।
+    if merged_refs and not pr_numbers:
+        return {"labels": sorted(desired - {PENDING_NOTE}), "expire": False,
+                "reason": "merged-pr-closing-ref", "close": True,
+                "merged_prs": sorted(merged_refs)}
     claimed = bool(current & ACTIVE or issue.get("assignees") or marker_claim)
     expired = claimed and not pr_numbers and clock is not None and now - clock >= TTL
     if claimed and not expired:
@@ -196,21 +204,23 @@ class GitHub:
             self.call(f"repos/{repo}/labels", method="POST", payload={
                 "name": name, "color": "d4c5f9", "description": "Automatic issue lifecycle state (#1435)"})
 
-    def _open_prs(self, repo: str) -> list[dict]:
+    def _prs_in_state(self, repo: str, states: list[str]) -> list[dict]:
+        # বাংলা মন্তব্য (#2847): OPEN ও MERGED উভয় অবস্থার PR একই কোয়েরি-পথে পড়ি —
+        # DRY; truncation হলে fail-closed (আংশিক প্রমাণে কখনো রিকনসিল নয়)।
         owner, name = repo.split("/")
         cursor = None
         result: list[dict] = []
         while True:
             data = self.call("graphql", method="POST", payload={"query": """
-query($owner:String!, $name:String!, $cursor:String) {
+query($owner:String!, $name:String!, $cursor:String, $states:[PRState!]!) {
   repository(owner:$owner, name:$name) {
-    pullRequests(states:OPEN, first:100, after:$cursor) {
+    pullRequests(states:$states, first:100, after:$cursor) {
       nodes { number body closingIssuesReferences(first:100) {
         nodes { number repository { nameWithOwner } } pageInfo { hasNextPage }
       } } pageInfo { hasNextPage endCursor }
     }
   }
-}""", "variables": {"owner": owner, "name": name, "cursor": cursor}})
+}""", "variables": {"owner": owner, "name": name, "cursor": cursor, "states": states}})
             connection = data["data"]["repository"]["pullRequests"]
             if not isinstance(connection["nodes"], list):
                 raise ValueError("invalid PR evidence")
@@ -226,13 +236,21 @@ query($owner:String!, $name:String!, $cursor:String) {
                 raise ValueError("invalid PR pagination cursor")
             cursor = next_cursor
 
-    def prs(self, repo: str) -> dict[int, set[int]]:
+    def _open_prs(self, repo: str) -> list[dict]:
+        return self._prs_in_state(repo, ["OPEN"])
+
+    def _merged_prs(self, repo: str) -> list[dict]:
+        # বাংলা মন্তব্য (#2847): মার্জড PR প্রমাণ-হিসেবে পড়ি — এগুলির closingIssuesReference
+        # ই GitHub-এর অফিসিয়াল "কাজ ইন্টিগ্রেটেড" সংকেত; bare mentions এখানে কখনো নয়।
+        return self._prs_in_state(repo, ["MERGED"])
+
+    def _canonical_map(self, repo: str, pr_lists: dict[str, list[dict]]) -> dict[int, set[int]]:
         # Both repositories may implement a canonical task. A public PR against
         # its mirror must protect the private claim too (and vice versa).
         result: dict[int, set[int]] = {}
         mirrors: dict[tuple[str, int], tuple[str, int]] = {}
         for source in REPOS:
-            for pr in self._open_prs(source):
+            for pr in pr_lists[source]:
                 refs = {(target, number) for target in REPOS
                         for number in work_refs(pr["body"], target, source)}
                 refs.update((n["repository"]["nameWithOwner"], n["number"])
@@ -248,6 +266,14 @@ query($owner:String!, $name:String!, $cursor:String) {
                     if canonical_repo == repo:
                         result.setdefault(canonical_number, set()).add(pr["number"])
         return result
+
+    def prs(self, repo: str) -> dict[int, set[int]]:
+        return self._canonical_map(repo, {r: self._open_prs(r) for r in REPOS})
+
+    def merged_prs(self, repo: str) -> dict[int, set[int]]:
+        # বাংলা মন্তব্য (#2847): মার্জড PR → canonical ইস্যু ম্যাপ; reconcile এটি দেখে
+        # খোলা ইস্যু সেটল (বন্ধ) করবে — মার্জড কাজের ইস্যু কিউ-তে মিথ্যা unclaimed হবে না।
+        return self._canonical_map(repo, {r: self._merged_prs(r) for r in REPOS})
 
     def issue(self, repo: str, number: int) -> dict:
         value = self.call(f"repos/{repo}/issues/{number}")
@@ -302,6 +328,7 @@ def reconcile(api: GitHub, repo: str, now: datetime, apply: bool = False, number
     if repo not in REPOS:
         raise ValueError("repository outside lifecycle allowlist")
     prs = api.prs(repo)  # Complete evidence BEFORE ANY write, including on PR close.
+    merged = api.merged_prs(repo)  # বাংলা মন্তব্য (#2847): merged-PR প্রমাণও আগেই সম্পূর্ণ পড়ি।
     issues = [api.issue(repo, number)] if number else api.call(
         f"repos/{repo}/issues?state=open&per_page=100", pages=True)
     report = []
@@ -320,16 +347,28 @@ def reconcile(api: GitHub, repo: str, now: datetime, apply: bool = False, number
         missing_state = not labels(issue) & (ACTIVE | {"status:unclaimed"})
         clock = api.clock(repo, issue, now) if missing_state or labels(issue) & ACTIVE or issue.get("assignees") else None
         marker_claim = missing_state and clock is not None and now - clock < TTL
-        decision = plan(issue, repo, prs.get(issue["number"], set()), clock, now, marker_claim)
+        decision = plan(issue, repo, prs.get(issue["number"], set()), clock, now, marker_claim,
+                        merged_refs=merged.get(issue["number"]))
         if decision.get("skip"):
             continue
-        if labels(issue) == set(decision["labels"]) and not decision["expire"]:
+        # বাংলা মন্তব্য (#2847): close-সিদ্ধান্ত লেবেল-সমতায় কাটা পড়বে না — সেটলমেন্টই মুখ্য।
+        if labels(issue) == set(decision["labels"]) and not decision["expire"] and not decision.get("close"):
             continue
         row = {"repo": repo, "issue": issue["number"], **decision, "applied": False}
         if apply:
             # GitHub has no transactional labels+comments CAS. Narrow the race:
             # re-read state and live PR inventory immediately before destructive expiry.
-            if decision["expire"]:
+            if decision.get("close"):
+                # বাংলা মন্তব্য (#2847): বন্ধ-প্রয়োগের আগে প্রমাণ-পুনঃপাঠ — merged closing-ref
+                # এখনো বিদ্যমান এবং কোনো খোলা PR আসেনি, তা না হলে retry (fail-closed)।
+                fresh_merged = api.merged_prs(repo)
+                fresh_prs = api.prs(repo)
+                fresh = api.issue(repo, issue["number"])
+                if identity(fresh) != identity(issue) or not fresh_merged.get(issue["number"]) or fresh_prs.get(issue["number"]):
+                    row["reason"] = "concurrent-change-retry"
+                    report.append(row)
+                    continue
+            elif decision["expire"]:
                 fresh_prs = api.prs(repo)
                 fresh = api.issue(repo, issue["number"])
                 fresh_clock = api.clock(repo, fresh, now)
@@ -344,6 +383,21 @@ def reconcile(api: GitHub, repo: str, now: datetime, apply: bool = False, number
                     report.append(row)
                     continue
             payload: dict = {"labels": decision["labels"]}
+            if decision.get("close"):
+                # বাংলা মন্তব্য (#2847): সেটলমেন্ট-চুক্তি — কমেন্ট-মার্কার আগে (দুর্ঘটনা-পুনরাবৃত্তি
+                # এড়াতে), তারপর PATCH state=closed; যেকোনো ব্যর্থতা সত্য-ব্যর্থতা (fail-closed)।
+                marker = "".join(
+                    f"<!-- lifecycle-completed:issue={issue['number']},pr={n} -->\n"
+                    for n in decision["merged_prs"])
+                comments = api.call(f"repos/{repo}/issues/{issue['number']}/comments?per_page=100", pages=True)
+                if not any(marker.strip() in (c.get("body") or "") for c in comments):
+                    note = (f"<!-- cross-repo-local -->\n{marker}"
+                            "### কাজ সম্পন্ন — merged PR দ্বারা সেটল (#2847)\n\n"
+                            f"Linked PR {'#' + ' #'.join(str(n) for n in decision['merged_prs'])} **merged** — "
+                            "GitHub-এর অফিসিয়াল closing-reference প্রমাণসহ ইস্যু সেটল করা হয়েছে। "
+                            "পরবর্তী কেউ এটি ক্লেইম করবেন না — কাজ ইতোমধ্য ইন্টিগ্রেটেড।")
+                    api.call(f"repos/{repo}/issues/{issue['number']}/comments", method="POST", payload={"body": note})
+                payload["state"] = "closed"
             if decision["expire"] and issue.get("assignees"):
                 payload["assignees"] = []
             # One PATCH, not add-then-delete: unrelated priority/hold labels preserved.

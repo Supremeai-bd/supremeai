@@ -5,10 +5,13 @@ CONTRACT (stable surface):
   exit 0 = gate PASS (scored>0 AND accuracy >= threshold)
   exit 1 = gate FAIL (below threshold, or NO scored data -> fail-closed)
   exit 2 = suite/config error (bad JSON, schema violation, missing files)
-  exit 3 = NOT MEASURED — live infrastructure unavailable (login failed,
-           endpoint unreachable / 5xx / 401 after retries). Not a quality
-           verdict either way; CI reports it as a warning (owner 2026-12-06).
-  final stdout line: GOLDEN_EVAL_VERDICT=PASS|FAIL|NOT_MEASURED
+  exit 3 = NOT MEASURED — live infrastructure unavailable (endpoint
+           unreachable / 5xx / 429 after retries). Not a quality verdict
+           either way; CI reports it as a warning (owner 2026-12-06).
+  exit 4 = AUTH FAILED — the eval credentials were rejected (login returned
+           4xx / no token, or the endpoint answered 401/403). This is a
+           configuration failure, never a warning: CI must fail on it.
+  final stdout line: GOLDEN_EVAL_VERDICT=PASS|FAIL|NOT_MEASURED|AUTH_FAILED
 
 Providers:
   fixture (default) — replays tooling/evals/golden/fixtures.json. This is a MECHANICS
@@ -67,7 +70,9 @@ import uuid
 VERDICT_PASS = "GOLDEN_EVAL_VERDICT=PASS"
 VERDICT_FAIL = "GOLDEN_EVAL_VERDICT=FAIL"
 VERDICT_NOT_MEASURED = "GOLDEN_EVAL_VERDICT=NOT_MEASURED"
+VERDICT_AUTH_FAILED = "GOLDEN_EVAL_VERDICT=AUTH_FAILED"
 EXIT_NOT_MEASURED = 3
+EXIT_AUTH_FAILED = 4
 # Render free tier sleeps: the first request can take ~a minute to wake it.
 HTTP_ATTEMPTS = 3
 HTTP_BACKOFF_S = (5, 15)
@@ -80,10 +85,22 @@ RATE_LIMIT_MAX_WAIT_S = 65
 
 
 class NotMeasured(Exception):
-    """Live infrastructure unavailable — the run measured nothing (exit 3)."""
+    """The live run measured nothing.
+
+    ``auth=True`` means the eval credentials were rejected (exit 4, fail-closed).
+    ``auth=False`` means infrastructure was unavailable (exit 3, warning).
+    """
+
+    def __init__(self, message: str, *, auth: bool = False) -> None:
+        super().__init__(message)
+        self.auth = auth
 
 
-def not_measured(reason: str):
+def not_measured(reason: str, *, auth: bool = False):
+    if auth:
+        print(f"AUTH FAILED: {reason}", file=sys.stderr)
+        print(VERDICT_AUTH_FAILED)
+        sys.exit(EXIT_AUTH_FAILED)
     print(f"NOT MEASURED: {reason}", file=sys.stderr)
     print(VERDICT_NOT_MEASURED)
     sys.exit(EXIT_NOT_MEASURED)
@@ -112,7 +129,7 @@ def mint_token(endpoint=None, sleep=time.sleep):
         return None
     url = login_url(endpoint if endpoint is not None else os.environ.get("SUPREME_EVAL_ENDPOINT", ""))
     if not url:
-        raise NotMeasured("cannot derive the login URL from SUPREME_EVAL_ENDPOINT")
+        raise NotMeasured("cannot derive the login URL from SUPREME_EVAL_ENDPOINT", auth=True)
     body = json.dumps({"email": email, "password": password}).encode()
     reason = "no attempt"
     for attempt in range(HTTP_ATTEMPTS):
@@ -123,9 +140,12 @@ def mint_token(endpoint=None, sleep=time.sleep):
             token = data.get("token") or data.get("access_token")
             break
         except urllib.error.HTTPError as e:  # never echo the body
-            if e.code < 500:
-                raise NotMeasured(f"eval-user login failed (HTTP {e.code})") from None
-            reason = f"HTTP {e.code}"
+            if e.code == 429:  # throttled, not a credential verdict
+                reason = "HTTP 429"
+            elif e.code < 500:
+                raise NotMeasured(f"eval-user login failed (HTTP {e.code})", auth=True) from None
+            else:
+                reason = f"HTTP {e.code}"
         except Exception as e:
             reason = type(e).__name__
         if attempt + 1 < HTTP_ATTEMPTS:
@@ -133,7 +153,7 @@ def mint_token(endpoint=None, sleep=time.sleep):
     else:
         raise NotMeasured(f"eval-user login unavailable after {HTTP_ATTEMPTS} attempts ({reason})")
     if not token:
-        raise NotMeasured("eval-user login returned no token")
+        raise NotMeasured("eval-user login returned no token", auth=True)
     if os.environ.get("GITHUB_ACTIONS") == "true":
         print(f"::add-mask::{token}")
     return token
@@ -294,7 +314,9 @@ def http_call(endpoint, prompt, session_id=None, token=None, sleep=time.sleep):
             break
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):
-                raise NotMeasured(f"endpoint rejected the eval credentials (HTTP {e.code})") from None
+                raise NotMeasured(
+                    f"endpoint rejected the eval credentials (HTTP {e.code})", auth=True
+                ) from None
             if e.code == 429:
                 if rate_waits >= RATE_LIMIT_WAITS:
                     raise NotMeasured(f"still rate-limited after {RATE_LIMIT_WAITS} waits (HTTP 429)") from None
@@ -487,7 +509,7 @@ def main():
         try:
             token = mint_token(endpoint)
         except NotMeasured as e:
-            not_measured(str(e))
+            not_measured(str(e), auth=e.auth)
     per_cat, results, no_fixture, cached_excluded = {}, [], [], []
     latencies, costs = [], []
     backend_unsuccessful, response_counts = [], {}
@@ -509,7 +531,7 @@ def main():
             try:
                 response, lat_ms, cost, cached, backend_ok = http_call(endpoint, prompt, session_id, token)
             except NotMeasured as e:
-                not_measured(f"case {cid}: {e}")
+                not_measured(f"case {cid}: {e}", auth=e.auth)
             except Exception as e:
                 status = getattr(e, "code", None)
                 detail = f"HTTP {status}" if status is not None else type(e).__name__

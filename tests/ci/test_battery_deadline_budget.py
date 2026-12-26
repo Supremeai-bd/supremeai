@@ -86,14 +86,11 @@ def test_budget_sits_inside_the_job_ceiling_and_far_above_a_normal_run() -> None
 
 
 def test_coverage_gate_reports_the_real_cause(tmp_path: Path) -> None:
-    """coverage না-থাকলে শুধু উপসর্গ নয় — স্ট্যাটাস ফাইল পড়ে কারণ বলে।"""
-    steps = _workflow()["jobs"][PR_JOB]["steps"]
+    """coverage না-থাকলে শুধু উপসর্গ নয় — স্পষ্ট error দিয়ে fail-closed হয়।"""
+    steps = _workflow()["jobs"]["battery-coverage"]["steps"]
     gate = next(s for s in steps if "coverage_quality_gate.py" in s.get("run", ""))
-    assert "battery_status_summary.py" in gate["run"], (
-        "coverage-গেট মিথ্যা কারণ দেখাবে: job-ceiling-এ কাটা পড়লে coverage নেই, "
-        "কিন্তু আসল কারণ hang"
-    )
-    assert gate["run"].index("battery_status_summary.py") < gate["run"].index("exit 1")
+    assert "No shard .coverage files found" in gate["run"]
+    assert gate["run"].index("No shard .coverage files found") < gate["run"].index("exit 1")
 
 
 # ── ২. ডেডলাইন-প্ল্যান: soft → hard, সীমিত grace ──────────────────────────

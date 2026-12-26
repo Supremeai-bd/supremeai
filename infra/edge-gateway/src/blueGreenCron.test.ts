@@ -28,8 +28,6 @@ function pendingRollout(overrides: Partial<PendingRollout> = {}): PendingRollout
     standby_health: '/healthz',
     old_active_url: OLD_URL,
     expected_active_url: OLD_URL,
-    old_active_service_id: 'srv-oldapi123',
-    old_active_key_env: 'RENDER_API_KEY_5',
     deploy_id: 'dep-rollout123',
     target_sha: TARGET_SHA,
     ...overrides,
@@ -49,17 +47,12 @@ describe('runBlueGreenCron', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('switches only after healthy + exact-release verification, then syncs old active at that SHA', async () => {
+  it('switches only after healthy + exact-release verification without syncing old active', async () => {
     const kv = makeMemoryKv({ ACTIVE_API_BACKEND: OLD_URL });
     enqueue(kv, pendingRollout());
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response('ok', { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ commit: TARGET_SHA }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({
-        id: 'srv-oldapi123',
-        serviceDetails: { url: OLD_URL },
-      }), { status: 200 }))
-      .mockResolvedValueOnce(new Response('{"id":"dep-sync"}', { status: 201 }));
+      .mockResolvedValueOnce(new Response(JSON.stringify({ commit: TARGET_SHA }), { status: 200 }));
 
     const res = await runBlueGreenCron(
       { SUPREMEAI_KV: kv, RENDER_API_KEY_5: 'rnd_test' },
@@ -69,15 +62,10 @@ describe('runBlueGreenCron', () => {
     expect(res).toEqual({ switched: ['ACTIVE_API_BACKEND'], waiting: [] });
     expect(kv.store.get('ACTIVE_API_BACKEND')).toBe(NEW_URL);
     expect(kv.store.has('PENDING_ROLLOUT_ACTIVE_API_BACKEND')).toBe(false);
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    // Classic Blue-Green: only health + release probes; no Render sync deploy on old active.
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[0][0]).toBe(`${NEW_URL}/healthz`);
     expect(fetchMock.mock.calls[1][0]).toBe(`${NEW_URL}/release`);
-    expect(fetchMock.mock.calls[2][0]).toBe('https://api.render.com/v1/services/srv-oldapi123');
-    expect(fetchMock.mock.calls[3][0]).toBe('https://api.render.com/v1/services/srv-oldapi123/deploys');
-    expect(JSON.parse(fetchMock.mock.calls[3][1].body as string)).toEqual({
-      clearCache: 'do_not_clear',
-      commitId: TARGET_SHA,
-    });
   });
 
   it('does not promote a healthy standby that is still serving an older commit', async () => {
@@ -186,43 +174,5 @@ describe('runBlueGreenCron', () => {
     expect(kv.store.get('ACTIVE_API_BACKEND')).toBe(OLD_URL);
     expect(kv.store.has('PENDING_ROLLOUT_ACTIVE_API_BACKEND')).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('does not sync a Render service whose metadata URL differs from the active slot', async () => {
-    const kv = makeMemoryKv({ ACTIVE_API_BACKEND: OLD_URL });
-    enqueue(kv, pendingRollout({ old_active_service_id: 'srv-unrelated123' }));
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response('ok', { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ commit: TARGET_SHA }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({
-        id: 'srv-unrelated123',
-        serviceDetails: { url: 'https://unrelated.onrender.com' },
-      }), { status: 200 }));
-
-    const res = await runBlueGreenCron(
-      { SUPREMEAI_KV: kv, RENDER_API_KEY_5: 'rnd_test' },
-      fetchMock as unknown as typeof fetch,
-    );
-
-    expect(res).toEqual({ switched: ['ACTIVE_API_BACKEND'], waiting: [] });
-    expect(kv.store.get('ACTIVE_API_BACKEND')).toBe(NEW_URL);
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-  });
-
-  it('does not use an arbitrary secret name from the pending KV record', async () => {
-    const kv = makeMemoryKv({ ACTIVE_API_BACKEND: OLD_URL });
-    enqueue(kv, pendingRollout({ old_active_key_env: 'SUPABASE_SERVICE_ROLE_KEY' }));
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response('ok', { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ commit: TARGET_SHA }), { status: 200 }));
-
-    const res = await runBlueGreenCron(
-      { SUPREMEAI_KV: kv, SUPABASE_SERVICE_ROLE_KEY: 'do-not-use' },
-      fetchMock as unknown as typeof fetch,
-    );
-
-    expect(res).toEqual({ switched: ['ACTIVE_API_BACKEND'], waiting: [] });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(kv.store.get('ACTIVE_API_BACKEND')).toBe(NEW_URL);
   });
 });

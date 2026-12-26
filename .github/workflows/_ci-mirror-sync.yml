@@ -66,14 +66,15 @@ jobs:
           if [ "$EVENT" = "push" ]; then
             HEAD_SUBJECT="${HEAD_MSG%%$'\n'*}"
             case "$HEAD_SUBJECT" in *'[skip-mirror-sync]'*) echo "mirror-bot commit — skip"; echo "direction=" >> "$GITHUB_OUTPUT"; exit 0;; esac
-            # বাংলা মন্তব্য: commit-diff gate নয় — সব non-bot main push-এ folder-wise diff check
-            # (`public_mirror_sync.py push`) চলবে, যাতে আগে কোনো কারণে miss হওয়া diff-ও self-heal হয়।
-            echo "direction=push" >> "$GITHUB_OUTPUT"
+            # বাংলা মন্তব্য (2026-12-26 Frontend-SSOT = supremeai-public): core থেকে
+            # public-এ আর অটো-পুশ (overwrite) নয় — public-mirror/ এখন ১-ওয়ে pull-only।
+            echo "Frontend SSOT = supremeai-public — skipping core->public push"
+            echo "direction=" >> "$GITHUB_OUTPUT"
           elif [ "$EVENT" = "repository_dispatch" ]; then
             echo "direction=pull" >> "$GITHUB_OUTPUT"
           else
-            # schedule / workflow_dispatch: দুই দিকই (pull + push) folder-wise diff চেক করে self-heal করবে।
-            echo "direction=both" >> "$GITHUB_OUTPUT"
+            # schedule / workflow_dispatch: শুধু ১-ওয়ে pull (supremeai-public -> public-mirror/)।
+            echo "direction=pull" >> "$GITHUB_OUTPUT"
           fi
       - name: Sync
         if: steps.dir.outputs.direction != ''

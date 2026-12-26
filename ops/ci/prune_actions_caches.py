@@ -32,7 +32,7 @@ def _api(method: str, path: str) -> Any:
             "User-Agent": "supremeai-cache-pruner/1.0",
         },
     )
-    with urllib.request.urlopen(req, timeout=25) as r:
+    with urllib.request.urlopen(req, timeout=25) as r:  # nosec B310 - HTTPS GitHub Actions cache API only
         raw = r.read().decode("utf-8", errors="replace")
         return json.loads(raw) if raw.strip() else {}
 

@@ -18,7 +18,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from core.security.codegen_gate import ALLOW_INPROCESS_CODEGEN_ENV
+from core.security.codegen_gate import ALLOW_INPROCESS_CODEGEN_ENV, inprocess_codegen_enabled
 from core.services.tool_forge import ToolForgeError, ToolForgeService, ToolSpec
 from core.skill_manager import SkillManager
 from core.tools.code.safe_executor import run_restricted
@@ -107,3 +107,52 @@ async def test_skill_manager_db_exec_fail_closed_by_default(monkeypatch):
 
     with pytest.raises(ValueError, match=ALLOW_INPROCESS_CODEGEN_ENV):
         await mgr.get_skill("gated_skill")
+
+
+# ---------------------------------------------------------------------------
+# Finding #7 (#1178): production hard-deny — escape hatch ignored in prod
+# ---------------------------------------------------------------------------
+
+
+def test_production_env_hard_denies_even_with_escape_hatch(monkeypatch):
+    """ENV=production -> hatch truthy হলেও gate বন্ধ; কোনো exec হয় না।"""
+    monkeypatch.setenv(ALLOW_INPROCESS_CODEGEN_ENV, "true")
+    monkeypatch.setenv("ENV", "production")
+    assert inprocess_codegen_enabled() is False
+
+    service = ToolForgeService()
+    tool = service.forge_tool(
+        ToolSpec(name="adder3", description="Adds"),
+        "def adder3(a, b):\n    raise RuntimeError('executed in production')\n",
+    )
+    with pytest.raises(ToolForgeError, match="[Pp]roduction"):
+        service.execute_tool(tool, {"a": 1, "b": 2})
+
+    ok, result = run_restricted("result = 2 + 2")
+    assert ok is False
+    assert "production" in result.lower()
+
+
+@pytest.mark.parametrize("env_value", ["prod", "Production", "PRODUCTION"])
+def test_production_env_spellings_deny(monkeypatch, env_value):
+    monkeypatch.setenv(ALLOW_INPROCESS_CODEGEN_ENV, "true")
+    monkeypatch.setenv("ENV", env_value)
+    assert inprocess_codegen_enabled() is False
+
+
+def test_non_production_opt_in_still_works(monkeypatch):
+    monkeypatch.setenv(ALLOW_INPROCESS_CODEGEN_ENV, "true")
+    monkeypatch.setenv("ENV", "development")
+    assert inprocess_codegen_enabled() is True
+
+
+def test_production_templates_never_enable_codegen():
+    """CI guard (#1178 finding 7): production templates must not carry the hatch."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[4]
+    for rel in (".env.production.example", "render.yaml"):
+        text = (root / rel).read_text(encoding="utf-8")
+        assert ALLOW_INPROCESS_CODEGEN_ENV not in text, (
+            f"{rel} must not set the in-process codegen escape hatch"
+        )

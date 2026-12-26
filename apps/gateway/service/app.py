@@ -1120,7 +1120,7 @@ async def _close_stealth_http_client():
             with suppress(asyncio.CancelledError):
                 await task
             setattr(app.state, attribute, None)
-    await close_stealth_client()
+    with suppress(RuntimeError): await close_stealth_client()  # বাংলা: SIGTERM loop-closed গার্ড
 
 
 @app.get("/api/config/public")

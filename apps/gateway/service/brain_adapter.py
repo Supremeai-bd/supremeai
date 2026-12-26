@@ -32,6 +32,9 @@ import asyncio
 import json
 import logging
 import os
+import re
+import uuid
+from contextvars import ContextVar
 from typing import Any
 
 import httpx
@@ -53,15 +56,68 @@ def adapter_enabled() -> bool:
     return flag and bool(os.getenv("TINY_BRAIN_URL", "").strip())
 
 
-def build_route_payload(task: str, context_length: int = 0) -> dict[str, Any]:
-    """Minimal, bounded RouteRequest payload (no tenant/catalog snapshot)."""
+PLANNER_MODES = frozenset({"legacy_keyword", "semantic_experience", "shadow"})
+_SEMANTIC_INTENT_KEYS = frozenset(
+    {
+        "goal",
+        "language",
+        "confidence",
+        "needs_web",
+        "freshness",
+        "complexity",
+        "security_boundary",
+        "requires_confirmation",
+        "preferred_capabilities",
+    }
+)
+
+
+def _sanitize_semantic_intent(value: Any) -> dict[str, Any] | None:
+    """Keep only bounded SemanticIntentHint keys (Brain re-validates strictly).
+
+    Unknown keys are dropped here so a caller-supplied hint can never turn a
+    valid route request into a 422 (which would silently lose the advisory).
+    """
+    if not isinstance(value, dict):
+        return None
+    clean: dict[str, Any] = {}
+    for key, item in value.items():
+        if key not in _SEMANTIC_INTENT_KEYS:
+            continue
+        if key == "preferred_capabilities":
+            if isinstance(item, list):
+                clean[key] = [str(s)[:96] for s in item if str(s).strip()][:12]
+            continue
+        clean[key] = item
+    return clean or None
+
+
+def build_route_payload(
+    task: str,
+    context_length: int = 0,
+    *,
+    semantic_intent: Any = None,
+    planner_mode: Any = None,
+) -> dict[str, Any]:
+    """Minimal, bounded RouteRequest payload (no tenant/catalog snapshot).
+
+    Optional semantic hint / planner mode are forwarded only when a trusted
+    caller supplied them (frontend analyzer → Gateway body). Absent means the
+    Brain default (``legacy_keyword``) — chat behavior is unchanged.
+    """
     cleaned = str(task or "").strip()[:TASK_MAX_CHARS]
     try:
         ctx = int(context_length)
     except (TypeError, ValueError):
         ctx = 0
     ctx = max(0, min(ctx, CONTEXT_LENGTH_MAX))
-    return {"task": cleaned, "context_length": ctx}
+    payload: dict[str, Any] = {"task": cleaned, "context_length": ctx}
+    hint = _sanitize_semantic_intent(semantic_intent)
+    if hint:
+        payload["semantic_intent"] = hint
+    if planner_mode in PLANNER_MODES:
+        payload["planner_mode"] = planner_mode
+    return payload
 
 
 def format_advisory_block(decision: dict[str, Any]) -> str | None:
@@ -89,6 +145,20 @@ def format_advisory_block(decision: dict[str, Any]) -> str | None:
         "budget": budget,
         "advisory_only": True,
     }
+    # Shadow telemetry (planner_mode=shadow): surface a compact comparison so
+    # parity metrics are observable from the advisory block. Absent on the
+    # legacy/semantic paths — never fabricated.
+    comparison = decision.get("planner_comparison")
+    if isinstance(comparison, dict):
+        semantic = comparison.get("semantic") if isinstance(comparison.get("semantic"), dict) else {}
+        score = semantic.get("classification_score")
+        selected["planner_comparison"] = {
+            "agree": bool(comparison.get("agree")),
+            "differences": [str(d)[:32] for d in (comparison.get("differences") or [])][:12],
+            "semantic_classifier": str(semantic.get("classifier") or "")[:48],
+            "semantic_confidence": score if isinstance(score, (int, float)) else None,
+            "semantic_abstain": bool(semantic.get("abstain")),
+        }
     try:
         block = json.dumps(selected, ensure_ascii=False, default=str)
     except (TypeError, ValueError):
@@ -98,7 +168,13 @@ def format_advisory_block(decision: dict[str, Any]) -> str | None:
     return block
 
 
-def fetch_advisory_plan(task: str, context_length: int = 0) -> dict[str, Any] | None:
+def fetch_advisory_plan(
+    task: str,
+    context_length: int = 0,
+    *,
+    semantic_intent: Any = None,
+    planner_mode: Any = None,
+) -> dict[str, Any] | None:
     """Call Brain route and return ``{"decision_id","tier","block"}`` or None.
 
     Fail-open by contract: NEVER raises, NEVER blocks longer than
@@ -116,7 +192,12 @@ def fetch_advisory_plan(task: str, context_length: int = 0) -> dict[str, Any] | 
     token = (os.getenv("BRAIN_AUTH_TOKEN") or "").strip()
     if token:
         headers["x-brain-token"] = token
-    payload = build_route_payload(task_text, context_length)
+    payload = build_route_payload(
+        task_text,
+        context_length,
+        semantic_intent=semantic_intent,
+        planner_mode=planner_mode,
+    )
     if not payload["task"]:
         return None
     try:
@@ -140,6 +221,8 @@ def fetch_advisory_plan(task: str, context_length: int = 0) -> dict[str, Any] | 
         decision_id = str(body.get("decision_id") or "")[:64]
     else:
         decision_id = ""
+    canonical = valid_decision_id(decision_id)
+    _ROUTE_DECISION_ID.set(canonical)
     return {"decision_id": decision_id, "tier": tier, "block": block}
 
 
@@ -169,6 +252,28 @@ OUTCOMES = frozenset({"success", "failure", "partial"})
 # loop cannot garbage-collect them mid-flight.
 _PENDING_EXPERIENCE: set[Any] = set()
 
+# বাংলা (F2 contract, audit P0): F1 advisory-র decision_id এই request-scope-এ
+# রাখি; পরের experience write সেটি Brain-এর ExperienceRecordRequest.decision_id
+# হিসেবে পাঠায়। Brain decision ছাড়া write গ্রহণ করে না, তাই decision না থাকলে
+# আমরা কোনো write পাঠাই না (422-এর বদলে সৎ no-op)।
+_ROUTE_DECISION_ID: ContextVar[str | None] = ContextVar("brain_route_decision_id", default=None)
+# Brain-এর ExperienceRecordRequest.tenant_id pattern-এর সঙ্গে হুবহু মিলতে হবে।
+_TENANT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:_-]{0,63}$")
+
+
+def valid_decision_id(value: Any) -> str | None:
+    """Canonical UUID string, or None (Brain's decision_id is a UUID)."""
+    try:
+        return str(uuid.UUID(str(value)))
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
+def valid_tenant_id(value: Any) -> str | None:
+    """Tenant id that Brain will accept, or None."""
+    text = str(value or "")
+    return text if _TENANT_ID_RE.fullmatch(text) else None
+
 
 def experience_enabled() -> bool:
     """True only with explicit operator opt-in AND URL AND writer token."""
@@ -183,15 +288,24 @@ def experience_enabled() -> bool:
 def build_experience_payload(
     task: str,
     *,
+    decision_id: str,
+    tenant_id: str,
     outcome: str = "success",
     strategy_key: str = EXPERIENCE_STRATEGY_KEY,
     strategy_steps: Any = (),
 ) -> dict[str, Any]:
-    """Bounded, honest ExperienceRecordRequest (always unverified)."""
+    """Bounded ExperienceRecordRequest (always unverified).
+
+    ``decision_id`` and ``tenant_id`` are required by Brain's schema; callers
+    must pass values that already passed ``valid_decision_id`` /
+    ``valid_tenant_id`` (``record_chat_experience`` enforces this).
+    """
     goal = str(task or "").strip()[:TASK_MAX_CHARS]
     steps = [str(s) for s in (strategy_steps or []) if str(s).strip()][:8]
     key = str(strategy_key or "").strip()[:64] or EXPERIENCE_STRATEGY_KEY
     return {
+        "decision_id": decision_id,
+        "tenant_id": tenant_id,
         "goal": goal,
         "strategy": {"key": key, "steps": steps},
         "outcome": outcome if outcome in OUTCOMES else "success",
@@ -202,11 +316,25 @@ def build_experience_payload(
     }
 
 
-def record_chat_experience(task: str, *, outcome: str = "success") -> bool:
+def record_chat_experience(
+    task: str,
+    *,
+    outcome: str = "success",
+    decision_id: Any = None,
+    tenant_id: Any = None,
+) -> bool:
     """Write one experience; fail-open by contract (NEVER raises, no task log)."""
     if not experience_enabled():
         return False
-    payload = build_experience_payload(task, outcome=outcome)
+    decision = valid_decision_id(decision_id)
+    tenant = valid_tenant_id(tenant_id)
+    if decision is None or tenant is None:
+        # Brain rejects writes without a real decision + tenant (422). Skip
+        # honestly instead of sending a payload we know is invalid.
+        return False
+    payload = build_experience_payload(
+        task, decision_id=decision, tenant_id=tenant, outcome=outcome
+    )
     if not payload["goal"]:
         return False
     base = os.getenv("TINY_BRAIN_URL", "").strip().rstrip("/")
@@ -254,11 +382,20 @@ def should_record_chat_experience(
 
 
 def schedule_experience_record(
-    messages: Any, wants_stream: bool, response_body: Any
+    messages: Any, wants_stream: bool, response_body: Any, *, tenant_id: Any = None
 ) -> None:
-    """Fire-and-forget wrapper for the endpoint: never raises, never awaits."""
+    """Fire-and-forget wrapper for the endpoint: never raises, never awaits.
+
+    The F1 decision for this request is consumed here (read once, then
+    cleared) and written together with the caller's authenticated tenant.
+    Without both, nothing is written.
+    """
     try:
+        decision_id = _ROUTE_DECISION_ID.get()
+        _ROUTE_DECISION_ID.set(None)
         if not should_record_chat_experience(messages, wants_stream, response_body):
+            return
+        if decision_id is None or valid_tenant_id(tenant_id) is None:
             return
         task_text = _last_user_text(messages)
         if not task_text:
@@ -266,7 +403,14 @@ def schedule_experience_record(
         loop = asyncio.get_running_loop()
     except Exception:  # noqa: BLE001 — hook must never break the response path
         return
-    handle = loop.create_task(asyncio.to_thread(record_chat_experience, task_text))
+    handle = loop.create_task(
+        asyncio.to_thread(
+            record_chat_experience,
+            task_text,
+            decision_id=decision_id,
+            tenant_id=tenant_id,
+        )
+    )
     _PENDING_EXPERIENCE.add(handle)
     handle.add_done_callback(_discard_experience_task)
 

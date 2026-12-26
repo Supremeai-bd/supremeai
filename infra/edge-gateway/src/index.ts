@@ -19,7 +19,12 @@ export default {
     return app.fetch(request, env);
   },
   scheduled(_event: unknown, env: BlueGreenCronEnv, ctx?: WorkerExecutionContext): void {
-    const task = runBlueGreenCron(env);
+    const task = runBlueGreenCron(env).then((result) => {
+      if (result.switched.length > 0 || result.waiting.length > 0) {
+        console.info('[blue-green-cron]', JSON.stringify(result));
+      }
+      return result;
+    });
     if (ctx) {
       ctx.waitUntil(task);
     }

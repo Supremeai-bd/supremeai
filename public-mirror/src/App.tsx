@@ -16,6 +16,7 @@ import { startUnifiedPlatformSync } from './sync/unifiedSyncCoordinator';
 import {
   orchestrateUserIntent,
   type DashboardActionType,
+  type IntentOrchestrationResult,
   type PendingClarification,
 } from './services/intentOrchestrator';
 import { classifySpokenJarvisCommand, computeJarvisToggleState } from './utils/jarvisVoiceRouter';
@@ -41,8 +42,7 @@ import { useThemeAutoRotate } from './hooks/useThemeAutoRotate';
 import { LiveScreenBackdrop } from './components/theme/LiveScreenBackdrop';
 import type { ChatAttachment, UserProject } from './types';
 import { useI18n } from './utils/i18n';
-import { executeScheduledTaskOnce, loadScheduledTasks } from './services/browserVaultService';
-import { getCronMinuteKey, matchesCronAtDate } from './shared/cronMatcher';
+import { useScheduledTasksRunner } from './hooks/useScheduledTasksRunner';
 import { executeAppDashboardAction } from './components/app/executeAppDashboardAction';
 import {
   buildDashboardActionConfirmation,
@@ -440,29 +440,7 @@ export default function App() {
     return () => window.removeEventListener('supremeai-open-schedule-tab', handleOpenScheduleTab);
   }, [isGuest, setActiveTab, setActiveDockTab, setDockOpen, t.wsScheduleTabTitle]);
 
-  const lastCronMinuteByTaskRef = useRef<Map<string, string>>(new Map());
-  useEffect(() => {
-    if (isGuest) return;
-    const tickSchedules = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      const now = new Date();
-      const minuteKey = getCronMinuteKey(now);
-      const tasks = loadScheduledTasks();
-      for (const task of tasks) {
-        if (!task.enabled || !task.cronExpression) continue;
-        if (lastCronMinuteByTaskRef.current.get(task.id) === minuteKey) continue;
-        if (matchesCronAtDate(task.cronExpression, now)) {
-          lastCronMinuteByTaskRef.current.set(task.id, minuteKey);
-          void executeScheduledTaskOnce(task).then((res) => {
-            window.dispatchEvent(new CustomEvent('supremeai-schedules-updated'));
-            toast.info(t.wsScheduleRunHistoryToast, `${task.title}: ${res.summary}`);
-          });
-        }
-      }
-    };
-    const timer = window.setInterval(tickSchedules, 30000);
-    return () => window.clearInterval(timer);
-  }, [isGuest, t.wsScheduleRunHistoryToast]);
+  useScheduledTasksRunner(isGuest, t.wsScheduleRunHistoryToast);
 
   const handleSelectTab = (tab: string) => {
     if (!isRoutableTab(tab)) {
@@ -559,27 +537,30 @@ export default function App() {
     attachments?: ChatAttachment[],
     skipClarification = false,
     fromVoiceCommand = false,
-    deepResearchOverride?: boolean
+    deepResearchOverride?: boolean,
+    precomputedIntent?: IntentOrchestrationResult
   ) => {
     setPendingClarification(null);
     const trimmed = text.trim();
     const attCount = attachments?.length || (attachment ? 1 : 0);
     recordTokenUsage(Math.ceil(trimmed.length / 4) + attCount * 258);
 
-    const intent = trimmed
-      ? await orchestrateUserIntent({
-          promptText: trimmed,
-          attachment: attachments?.[0] || attachment,
-          knowledgeDocs,
-          recentMessages: currentSession?.messages || [],
-          isAdmin: effectiveRole === 'admin',
-          skipClarification: skipClarification || isLiveVoiceOpen,
-          // বাংলা মন্তব্য: JARVIS/লাইভ ভয়েস থেকে আসা অনুরোধ → সার্ভারে একই ভয়েস-cleaner ও
-          // intent-হিন্ট; ডায়ালেক্ট কোড (bn-ctg…) STT/ইনটেন্ট ভাষা-হিন্টে নরমালাইজ হয়।
-          voice: fromVoiceCommand || isLiveVoiceOpen,
-          language: appLanguage,
-        })
-      : undefined;
+    const intent =
+      precomputedIntent ??
+      (trimmed
+        ? await orchestrateUserIntent({
+            promptText: trimmed,
+            attachment: attachments?.[0] || attachment,
+            knowledgeDocs,
+            recentMessages: currentSession?.messages || [],
+            isAdmin: effectiveRole === 'admin',
+            skipClarification: skipClarification || isLiveVoiceOpen,
+            // বাংলা মন্তব্য: JARVIS/লাইভ ভয়েস থেকে আসা অনুরোধ → সার্ভারে একই ভয়েস-cleaner ও
+            // intent-হিন্ট; ডায়ালেক্ট কোড (bn-ctg…) STT/ইনটেন্ট ভাষা-হিন্টে নরমালাইজ হয়।
+            voice: fromVoiceCommand || isLiveVoiceOpen,
+            language: appLanguage,
+          })
+        : undefined);
 
     if (intent && intent.dashboardAction !== 'none') {
       if (
@@ -651,7 +632,7 @@ export default function App() {
     if (isLiveVoiceOpen) speakLatestAssistantReply();
   };
 
-  liveTurnCommittedHandlerRef.current = (userText, assistantText, _voice, meta) => {
+  liveTurnCommittedHandlerRef.current = async (userText, assistantText, _voice, meta) => {
     // বাংলা মন্তব্য (root-fix): সিদ্ধান্ত-লজিক এখন `planLiveVoiceTurn`-এ (pure, tested) —
     // App.tsx কেবল executor। এতে App.tsx-এর লাইন-বাজেট অটুট থাকে এবং নতুন ভয়েস-ইনটেন্ট
     // (পেজ-কন্ট্রোল সহ) সেখানে যোগ করলেই হয়।
@@ -659,7 +640,7 @@ export default function App() {
       userText,
       assistantText,
       fromTeardown: meta?.fromTeardown,
-      classification: classifySpokenJarvisCommand({
+      classification: await classifySpokenJarvisCommand({
         transcript: userText,
         isAdmin: effectiveRole === 'admin',
         workspaceFileCount: useWorkspaceStore.getState().projectFiles.length,
@@ -699,7 +680,15 @@ export default function App() {
       case 'autonomous_task':
         liveVoice.interruptPlayback();
         jarvisService.notifyTaskAccepted(toChatLanguage(plan.language));
-        void handleSendMessageWrapper(plan.cleanedTranscript, undefined, undefined, true, true);
+        void handleSendMessageWrapper(
+          plan.cleanedTranscript,
+          undefined,
+          undefined,
+          true,
+          true,
+          undefined,
+          plan.intent
+        );
         return;
     }
   };

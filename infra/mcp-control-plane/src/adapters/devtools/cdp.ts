@@ -59,6 +59,28 @@ export function buildChromeArgs(port: number, userDataDir: string): string[] {
   ];
 }
 
+/** বাংলা মন্তব্য (#2760 follow-up): SIGKILL-পরবর্তী chromium exit-flush race —
+ * ফাইল-লেখা চলাকালীন rmSync এ ENOTEMPTY/EBUSY/EPERM হতে পারে (লাইভ-প্রমাণ:
+ * devtools_network_failures চলার সময় rmSync জবাবে ঢুকে গিয়েছিল)। tmp-dir
+ * পরিষ্কার best-effort: ক্রমবর্ধমান বিলম্বে সীমিত পুনঃচেষ্টা, চূড়ান্ত ব্যর্থতা
+ * গিলে ফেলা — ক্লিনআপ কখনো টুল-জবাব ভাঙবে না। (export: test_devtools_adapter.ts) */
+export function rmTempDirBestEffort(dir: string, retries = 3): void {
+  for (let i = 0; i < retries; i++) {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+      return;
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code ?? "";
+      // বাংলা: শুধু অস্থায়ী race-কোডে পুনঃচেষ্টা; অন্য ব্যর্থতা অর্থবহ — সোজা বাদ
+      if (code !== "ENOTEMPTY" && code !== "EBUSY" && code !== "EPERM") return;
+      if (i < retries - 1) {
+        // বাংলা: সিঙ্ক-স্লিপ (Atomics.wait) — kill() সিঙ্ক-চুক্তি রক্ষা করতে
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 150 * (i + 1));
+      }
+    }
+  }
+}
+
 export type NetworkFailure = {
   url: string;
   kind: "http_error" | "blocked" | "failed" | "slow";
@@ -309,7 +331,12 @@ export function resolveChromeCandidates(explicit?: string): string[] {
     const resolved = whichBinary(name);
     if (resolved) push(resolved);
   }
-  for (const p of ["/usr/local/bin/obscura", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable"]) {
+  // বাংলা মন্তব্য (#2760): Dockerfile এখন CDP-capable chromium বসায় এবং
+  // /usr/local/bin/cdp-chrome symlink দেয় — ENV ড্রিফট হলেও এই বেক-করা পাথ
+  // candidate-chain-এ ধরা পড়বে। obscura আগের মতো fallback হিসেবে থাকছে
+  // (serve-mode আর্গে চেষ্টা হয়), কারণ লাইভ-প্রমাণ (exit 127) অনুযায়ী এটি
+  // একমাত্র রানার হিসেবে অনির্ভরযোগ্য।
+  for (const p of ["/usr/local/bin/cdp-chrome", "/usr/local/bin/obscura", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable"]) {
     if (existsSync(p)) push(p);
   }
   if (out.length === 0) push(env.devtools.chromePath);
@@ -352,11 +379,11 @@ async function launchSingleChrome(bin: string, timeoutMs: number): Promise<Chrom
 
   while (Date.now() < deadline) {
     if (spawnState.error) {
-      rmSync(userDataDir, { recursive: true, force: true });
+      rmTempDirBestEffort(userDataDir);
       throw new Error(`failed to spawn headless Chrome ('${bin}'): ${spawnState.error.message}`);
     }
     if (proc.exitCode !== null) {
-      rmSync(userDataDir, { recursive: true, force: true });
+      rmTempDirBestEffort(userDataDir);
       throw new Error(`headless Chrome exited immediately (code ${proc.exitCode}) — is '${bin}' a Chrome binary?`);
     }
     if (existsSync(portFile)) {
@@ -374,7 +401,7 @@ async function launchSingleChrome(bin: string, timeoutMs: number): Promise<Chrom
             userDataDir,
             kill: () => {
               try { proc.kill("SIGKILL"); } catch (err) { console.error(err instanceof Error ? err.name : "error"); }
-              rmSync(userDataDir, { recursive: true, force: true });
+              rmTempDirBestEffort(userDataDir);
             },
           };
         }
@@ -386,6 +413,67 @@ async function launchSingleChrome(bin: string, timeoutMs: number): Promise<Chrom
     await new Promise((r) => setTimeout(r, 100));
   }
   try { proc.kill("SIGKILL"); } catch (err) { console.error(err instanceof Error ? err.name : "error"); }
-  rmSync(userDataDir, { recursive: true, force: true });
+  rmTempDirBestEffort(userDataDir);
   throw new Error(`headless Chrome did not expose a DevTools endpoint within ${timeoutMs}ms${lastErr ? ` (last: ${lastErr.message})` : ""}`);
+}
+
+// ─────────────────────────── runner-launch probe (#2760) ───────────────────────────
+
+export type RunnerProbeResult = {
+  /** healthy = CDP-capable runner launch-verified · degraded = নির্ভরযোগ্য রানার নেই (obscura-only/অনুপস্থিত) · unhealthy = বাইনারি আছে কিন্তু চালু হয় না */
+  status: "healthy" | "degraded" | "unhealthy";
+  candidates: string[];
+  probedBinary: string | null;
+  version: string | null;
+  latencyMs: number | null;
+  reason: string;
+};
+
+/**
+ * বাংলা মন্তব্য (#2760 — runbook ধাপ ৩): devtools রানার-লঞ্চ smoke probe।
+ * বাসি/ভাঙা রানার আর নীরবে ২০০-টুল census ঢেকে রাখতে পারবে না —
+ * system_deep_health এই probe-এর status-কে rollup-এ দেখাবে (#1032 সত্য-রোলআপ)।
+ *
+ * নীতি: obscura বাদ (CDP-সামঞ্জস্য লাইভে অপ্রমাণিত — exit 127); প্রথম
+ * non-obscura ক্যান্ডিডেটে সস্তা `--version` লঞ্চ যাচাই (পূর্ণ CDP লঞ্চ নয় —
+ * health কল-প্রতি ব্রাউজার spawn অযৌক্তিক)। ক্যান্ডিডেট না থাকলে বা শুধু
+ * obscura থাকলে degraded; বাইনারি আছে অথচ চালু হয় না — unhealthy।
+ */
+export function probeDevtoolsRunner(timeoutMs = 8000, explicit?: string): RunnerProbeResult {
+  const candidates = resolveChromeCandidates(explicit);
+  const chromeLike = candidates.filter((c) => !isObscuraBinary(c));
+  if (chromeLike.length === 0) {
+    return {
+      status: "degraded",
+      candidates,
+      probedBinary: null,
+      version: null,
+      latencyMs: null,
+      reason: candidates.length === 0
+        ? "no Chrome/CDP candidate found on this host — devtools_* tools will return structured unavailable envelopes"
+        : "only obscura candidates found — obscura CDP compatibility is unproven in production (live exit 127 evidence, #2760)",
+    };
+  }
+  const bin = chromeLike[0];
+  const started = Date.now();
+  try {
+    const res = spawnSync(bin, ["--version"], { encoding: "utf8", timeout: timeoutMs });
+    const latencyMs = Date.now() - started;
+    const version = (res.stdout ?? "").split("\n").map((l) => l.trim()).filter(Boolean)[0] ?? null;
+    if (res.error && (res.error as NodeJS.ErrnoException).code === "ENOENT") {
+      return { status: "degraded", candidates, probedBinary: bin, version: null, latencyMs, reason: `candidate binary not found on PATH: ${bin} (${(res.error as NodeJS.ErrnoException).code})` };
+    }
+    if (res.error) {
+      return { status: "unhealthy", candidates, probedBinary: bin, version: null, latencyMs, reason: `runner probe failed to execute: ${(res.error as Error).message}` };
+    }
+    if (res.status !== 0) {
+      return { status: "unhealthy", candidates, probedBinary: bin, version: null, latencyMs, reason: `runner binary exited with code ${res.status} on --version (broken install / loader mismatch — the #2760 exit-127 class)` };
+    }
+    if (!version) {
+      return { status: "unhealthy", candidates, probedBinary: bin, version: null, latencyMs, reason: "runner binary produced empty --version output" };
+    }
+    return { status: "healthy", candidates, probedBinary: bin, version, latencyMs, reason: "CDP-capable runner launch-verified (--version)" };
+  } catch (err) {
+    return { status: "unhealthy", candidates, probedBinary: bin, version: null, latencyMs: Date.now() - started, reason: `runner probe threw: ${err instanceof Error ? err.message : String(err)}` };
+  }
 }

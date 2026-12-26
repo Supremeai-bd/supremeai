@@ -5,7 +5,7 @@ import traceback
 from dataclasses import dataclass
 from typing import Any
 
-from core.agents.framework.capability_receipts import aggregate_status, make_receipt
+from core.agents.framework.capability_receipts import aggregate_status, evidence_digest, make_receipt
 from core.errors.error_bus import with_error_bus
 from core.monitoring.logging_config import logger
 from core.performance_enhancer import get_performance_optimizer
@@ -30,7 +30,13 @@ def _step_receipt(result: StepResult) -> dict[str, Any]:
     - অন্যথায় ``failed`` — চেষ্টা হয়েছে কিন্তু যাচাইযোগ্য ফল নেই।
     """
     if result.success:
-        return make_receipt(result.name, "completed", executor="core")
+        # বাংলা (audit P1 #2374): completed = post-condition digest ছাড়া হয় না।
+        return make_receipt(
+            result.name,
+            "completed",
+            executor="core",
+            evidence=evidence_digest(result.output),
+        )
     detail = result.error
     if not detail and isinstance(result.output, dict):
         detail = str(result.output.get("message") or "") or None

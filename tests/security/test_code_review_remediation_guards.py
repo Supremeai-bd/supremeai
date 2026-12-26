@@ -140,8 +140,8 @@ def test_phase0_canonical_service_registry_and_ssot_alignment() -> None:
     reg = yaml.safe_load(registry_path.read_text(encoding="utf-8"))
     services = reg.get("services") or {}
 
-    # 1. Verify all 7 Render services + edge/frontend/firebase exist in canonical registry
-    for required_svc in ("api", "scraper", "mcp", "core", "worker", "brain", "cloudflare", "frontend", "firebase"):
+    # 1. Verify all Render services + edge/frontend/firebase exist in canonical registry
+    for required_svc in ("api_blue", "api_green", "worker_blue", "worker_green", "mcp_blue", "mcp_green", "browser", "brain", "cloudflare", "frontend", "firebase"):
         assert required_svc in services, f"Missing service {required_svc} in config/service_registry.yaml"
 
     # The live Brain is maintained from the open-repo deployment source, not

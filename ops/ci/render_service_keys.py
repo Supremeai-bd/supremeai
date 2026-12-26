@@ -45,6 +45,16 @@ def load_registry(path: Path | None = None) -> dict[str, dict[str, Any]]:
     return services if isinstance(services, dict) else {}
 
 
+_LEGACY_ROLE_ALIASES: dict[str, str] = {
+    "api": "api_blue",
+    "core": "api_green",
+    "worker": "worker_blue",
+    "scraper": "worker_green",
+    "mcp": "mcp_blue",
+    "mcp_backup": "mcp_green",
+}
+
+
 def resolve_api_key_env(
     env: dict[str, str],
     role: str | None,
@@ -56,7 +66,8 @@ def resolve_api_key_env(
     রাখতে (#1506 A3: কোন অ্যাকাউন্ট থেকে এল সেটা লগে থাকতে হবে)।
     """
     services = registry if registry is not None else load_registry()
-    svc = services.get((role or "").strip().lower())
+    key = (role or "").strip().lower()
+    svc = services.get(key) or services.get(_LEGACY_ROLE_ALIASES.get(key, ""))
     if not isinstance(svc, dict):
         return None
     canonical = svc.get("canonical_api_key_env")

@@ -193,9 +193,10 @@ export const CANONICAL_TOPOLOGY_DEFAULTS: Record<string, AuthoritativeServiceTar
     // Worker code and route are defined by
     // infra/cloudflare-studio-proxy/src/index.js and
     // config/service_registry.yaml (production_url + /cf-health).
-    runtimeUrl: "https://supremeai.live",
-    healthPath: "/cf-health",
-    readinessPath: "/cf-health",
+    // বাংলা মন্তব্য (audit F3): supremeai.live DNS-dead (NXDOMAIN); লাইভ Cloudflare Pages origin।
+    runtimeUrl: "https://supremeai-studio.pages.dev",
+    healthPath: "/api/health",
+    readinessPath: "/api/health",
     releasePath: "/release",
     repo: "Supremeai-bd/supremeai",
     branch: "main",

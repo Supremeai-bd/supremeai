@@ -1053,7 +1053,13 @@ def create_app(
         # network, zero latency); never blocks or breaks the response path.
         from .service.brain_adapter import schedule_experience_record
 
-        schedule_experience_record(messages, wants_stream, out)
+        # Tenant = the authenticated key owner; guests never write learning data.
+        schedule_experience_record(
+            messages,
+            wants_stream,
+            out,
+            tenant_id=None if is_guest else getattr(key_record, "owner", None),
+        )
         # F4 verification label (#2539): honest evidence-gated status on
         # task-like answers — local only, never implies fulfillment.
         from .service.brain_adapter import attach_verification_label

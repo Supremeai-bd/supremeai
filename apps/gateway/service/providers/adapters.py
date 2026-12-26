@@ -502,6 +502,14 @@ async def forward_chat_completion(
                         slot.supported_models.discard(model_name)
                         if getattr(slot, "preferred_model", None) == model_name:
                             slot.preferred_model = next(iter(slot.supported_models), None)
+                    if (
+                        status_code == 429
+                        and slot is not None
+                        and getattr(slot, "remaining_free", None) is not None
+                    ):
+                        # বাংলা (#1129 B): stream পথের মতোই — 429 মানে এই key-র কোটা
+                        # শেষ; পরের মডেল 503 দিলেও demotion হারায় না।
+                        slot.remaining_free = 0
                     logger.warning(
                         f"[{provider}] Model {model_name} returned {status_code}; "
                         f"cascading to next available model..."

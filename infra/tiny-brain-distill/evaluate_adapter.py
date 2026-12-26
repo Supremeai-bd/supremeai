@@ -145,9 +145,11 @@ def load_golden_languages(path: Path = DEFAULT_GOLDEN_DATASET) -> dict[str, str]
     if not path.is_file():
         return languages
     for line in path.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
+        stripped = line.strip()
+        # বাংলা মন্তব্য: golden JSONL ফাইলের খালি বা `#` কমেন্ট লাইন বাদ দেওয়া হয়।
+        if not stripped or stripped.startswith("#"):
             continue
-        case = json.loads(line)
+        case = json.loads(stripped)
         language = (case.get("expect") or {}).get("language")
         if language:
             languages[case["id"]] = str(language)

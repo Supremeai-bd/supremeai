@@ -101,6 +101,12 @@ ALLOWED_PREFIXES = (
     "docs/bridge/",
 )
 
+# বাংলা মন্তব্য (P0-3): Blue-Green MCP Slot B (standby) ডিক্লারেশন ফাইলে TOWER_HOST বৈধ;
+# তবে অন্য যেকোনো এক্সিকিউটেবল/কনফিগ ফাইলে ডিফল্ট হিসেবে ব্যবহার এখনো নিষিদ্ধ।
+TOWER_BACKUP_ALLOWED_FILES = (
+    "config/service_registry.yaml",
+)
+
 # Executable/config surfaces: zero tolerance regardless of any banner.
 ZERO_TOLERANCE_SUFFIXES = (
     ".py", ".sh", ".ps1", ".ts", ".tsx", ".js", ".mjs", ".cjs",
@@ -153,6 +159,8 @@ def list_tracked_files(root: Path) -> list[str]:
 def classify(rel_norm: str, text: str, target: RetiredHost) -> str | None:
     """Return a violation string for one dead-host hit, or None if allowed."""
     if is_allowed_evidence(rel_norm):
+        return None
+    if target.host == TOWER_HOST and rel_norm in TOWER_BACKUP_ALLOWED_FILES:
         return None
     if is_zero_tolerance(rel_norm):
         return (

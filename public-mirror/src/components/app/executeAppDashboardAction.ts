@@ -6,7 +6,18 @@ import { LIVE_THEMES, type LiveThemeId, useThemeStore } from '../../stores/useTh
 import { toast } from '../../stores/useToastStore';
 import type { DashboardActionType } from '../../services/intentOrchestrator';
 import { FOCUS_CHAT_SEARCH_EVENT } from '../../utils/chatSearch';
+import {
+  isAiLabSectionId,
+  useAiLabSeedStore,
+  type AiLabSectionId,
+  type AiLabSeedImage,
+} from '../../stores/useAiLabSeedStore';
 import { runLatestCodeFromMessages } from '../../utils/runLatestCode';
+import {
+  isVideoSeedAspectRatio,
+  useVideoStudioSeedStore,
+  type VideoSeedAspectRatio,
+} from '../../stores/useVideoStudioSeedStore';
 import { isBanglaAppLanguage } from '../../utils/appLanguage';
 
 export interface DashboardActionContext {
@@ -69,9 +80,7 @@ export function executeAppDashboardAction(
       useThemeStore.getState().setLiveMotion(nextMotion);
       toast.info(
         nextMotion ? 'Live Screen Active' : 'Still Background',
-        nextMotion
-          ? 'Background motion resumed.'
-          : 'Switched to distraction-free still background.'
+        nextMotion ? 'Background motion resumed.' : 'Switched to distraction-free still background.'
       );
       return true;
     }
@@ -89,8 +98,7 @@ export function executeAppDashboardAction(
     case 'run_last_code': {
       const chatState = useChatStore.getState();
       const session =
-        chatState.sessions.find((s) => s.id === chatState.activeSessionId) ||
-        chatState.sessions[0];
+        chatState.sessions.find((s) => s.id === chatState.activeSessionId) || chatState.sessions[0];
       const ran = runLatestCodeFromMessages(session?.messages);
       if (ran === 'none') return false;
       ctx.setActiveTab('chat');
@@ -103,9 +111,7 @@ export function executeAppDashboardAction(
       ctx.handleToggleJarvis();
       toast.info(
         bn ? 'ভয়েস মোড' : 'Voice Mode',
-        bn
-          ? 'লাইভ ভয়েস ও জার্ভিস পরিবর্তন করা হয়েছে।'
-          : 'Toggled JARVIS & Live Voice companion.'
+        bn ? 'লাইভ ভয়েস ও জার্ভিস পরিবর্তন করা হয়েছে।' : 'Toggled JARVIS & Live Voice companion.'
       );
       return true;
     case 'open_usage':
@@ -140,6 +146,69 @@ export function executeAppDashboardAction(
         return true;
       }
       return false;
+    case 'open_ai_lab': {
+      // বাংলা মন্তব্য: chat থেকে Lab feature চালু — payload JSON {section, seed, image?}।
+      // খারাপ payload হলে সৎভাবে Lab খুলে দিই (seed ছাড়া), চালু হওয়া আটকায় না।
+      let section: AiLabSectionId = 'deep-research';
+      let seed = '';
+      let image: AiLabSeedImage | undefined;
+      try {
+        const parsed = payload ? (JSON.parse(payload) as Record<string, unknown>) : null;
+        if (parsed && isAiLabSectionId(parsed.section)) {
+          section = parsed.section;
+          seed = typeof parsed.seed === 'string' ? parsed.seed : '';
+          const rawImage = parsed.image as
+            { name?: unknown; mimeType?: unknown; data?: unknown } | undefined;
+          if (
+            rawImage &&
+            typeof rawImage.name === 'string' &&
+            typeof rawImage.mimeType === 'string' &&
+            typeof rawImage.data === 'string' &&
+            rawImage.data
+          ) {
+            image = { name: rawImage.name, mimeType: rawImage.mimeType, data: rawImage.data };
+          }
+        }
+      } catch {
+        // খারাপ payload: default section-এ Lab খুলবে, seed খালি।
+      }
+      useAiLabSeedStore.getState().setSeed({ section, query: seed, image });
+      ctx.handleSelectTab('ai-lab');
+      toast.info(
+        bn ? 'AI Lab' : 'AI Lab',
+        bn ? 'Chat থেকে AI Lab feature চালু করা হয়েছে।' : 'AI Lab feature launched from chat.'
+      );
+      return true;
+    }
+    case 'open_video_studio': {
+      // বাংলা মন্তব্য: chat থেকে ভিডিও নির্দেশ — payload JSON {idea, aspectRatio?}।
+      // idea থাকলে studio storyboard auto-generate করে; খালি/খারাপ payload-এ
+      // শুধু studio খোলে (draft আগেরটাই থাকে)।
+      let idea = '';
+      let aspectRatio: VideoSeedAspectRatio | undefined;
+      try {
+        const parsed = payload ? (JSON.parse(payload) as Record<string, unknown>) : null;
+        if (parsed && typeof parsed.idea === 'string') idea = parsed.idea.trim();
+        if (parsed && isVideoSeedAspectRatio(parsed.aspectRatio)) {
+          aspectRatio = parsed.aspectRatio;
+        }
+      } catch {
+        // খারাপ payload: seed ছাড়াই studio খুলবে।
+      }
+      useVideoStudioSeedStore.getState().setSeed({ idea, aspectRatio });
+      ctx.handleSelectTab('video-studio');
+      toast.info(
+        bn ? 'ভিডিও স্টুডিও' : 'Video Studio',
+        idea
+          ? bn
+            ? 'Chat থেকে idea নিয়ে ভিডিও তৈরি করা হচ্ছে…'
+            : 'Creating your video from the chat idea…'
+          : bn
+            ? 'Video Studio খোলা হয়েছে।'
+            : 'Video Studio opened.'
+      );
+      return true;
+    }
     case 'open_admin_releases':
       if (ctx.effectiveRole === 'admin') {
         ctx.handleSelectTab('github-pipeline');

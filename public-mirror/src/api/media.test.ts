@@ -172,6 +172,70 @@ describe('POST /api/intent/analyze (unified)', () => {
     expect(new Headers(sent.headers).get('x-goog-api-key')).toBe('real-gemini-key');
   });
 
+  it('semantic contract v2: schema advertises brain fields; route clamps confidence and drops unknown features/goals', async () => {
+    let sentBody = '';
+    const fetchStub = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      sentBody = String(init?.body);
+      return geminiReply({
+        primaryGoal: 'chat',
+        brainGoal: 'ai_lab.animate_image',
+        confidence: 1.7,
+        abstain: 'yes',
+        semanticFeatures: ['animate_image', 'bogus_feature', 'animate_image', 'generate_image'],
+        preferredCapabilities: ['image_generate', 'bad name!', 'image_generate'],
+      });
+    }) as unknown as typeof fetch;
+    const res = await createApiApp({ fetch: fetchStub }).fetch(
+      post('/api/intent/analyze', { prompt: 'make this photo move like a movie' }),
+      { GEMINI_API_KEY: 'real-gemini-key' }
+    );
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as { source: string; intent: Record<string, unknown> };
+    expect(json.intent).toEqual({
+      primaryGoal: 'chat',
+      brainGoal: 'ai_lab.animate_image',
+      confidence: 1,
+      semanticFeatures: ['animate_image', 'generate_image'],
+      preferredCapabilities: ['image_generate'],
+    });
+    const schemaProps = JSON.parse(sentBody).generationConfig.responseSchema.properties;
+    expect(schemaProps.brainGoal).toBeDefined();
+    expect(schemaProps.confidence).toBeDefined();
+    expect(schemaProps.semanticFeatures).toBeDefined();
+    expect(schemaProps.preferredCapabilities).toBeDefined();
+    expect(schemaProps.preferredResponseStyle.enum).toEqual(['concise', 'detailed']);
+    expect(sentBody).toContain('preferredResponseStyle');
+  });
+
+  it('analyzer schema carries the generate_image goal and actionPayload pass-through', async () => {
+    let sentBody = '';
+    const fetchStub = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      sentBody = String(init?.body);
+      return geminiReply({
+        primaryGoal: 'generate_image',
+        dashboardAction: 'none',
+        actionPayload: JSON.stringify({ prompt: 'a red rose', aspectRatio: '16:9' }),
+      });
+    }) as unknown as typeof fetch;
+    const res = await createApiApp({ fetch: fetchStub }).fetch(
+      post('/api/intent/analyze', { prompt: 'create a image of a flower' }),
+      { GEMINI_API_KEY: 'real-gemini-key' }
+    );
+    expect(res.status).toBe(200);
+    const body = JSON.parse(sentBody || '{}');
+    expect(body.generationConfig.responseSchema.properties.primaryGoal.enum).toContain(
+      'generate_image'
+    );
+    expect(body.generationConfig.responseSchema.properties.actionPayload).toEqual({
+      type: 'STRING',
+    });
+    const json = (await res.json()) as {
+      intent?: { primaryGoal?: string; actionPayload?: string };
+    };
+    expect(json.intent?.primaryGoal).toBe('generate_image');
+    expect(json.intent?.actionPayload).toContain('a red rose');
+  });
+
   it('voice=true ইনপুট পরিষ্কার করে, ভয়েস-হিন্ট পাঠায় এবং খালি ট্রান্সক্রিপ্টে 400 নয় — noSpeech', async () => {
     let sentBody = '';
     const fetchStub = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
@@ -491,5 +555,64 @@ describe('POST /api/media/screenshots (OA-005 hosting)', () => {
     expect(await res.json()).toMatchObject({
       error: expect.stringContaining('Session verification'),
     });
+  });
+});
+
+describe('POST /api/media/generate-image (chat image generation)', () => {
+  it('returns data URL from Gemini flash-image inlineData with aspect config', async () => {
+    let sent: { body?: string; headers?: HeadersInit } = {};
+    const fetchStub = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      sent = { body: String(init?.body), headers: init?.headers };
+      return Response.json({
+        candidates: [
+          {
+            content: {
+              parts: [{ inlineData: { data: 'aGVsbG8=', mimeType: 'image/png' } }],
+            },
+          },
+        ],
+      });
+    }) as unknown as typeof fetch;
+    const res = await createApiApp({ fetch: fetchStub }).fetch(
+      post('/api/media/generate-image', { prompt: 'a flower', aspectRatio: '9:16' }),
+      { GEMINI_API_KEY: 'real-gemini-key' }
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      dataUrl: 'data:image/png;base64,aGVsbG8=',
+      mimeType: 'image/png',
+      model: 'gemini-2.5-flash-image',
+    });
+    const body = JSON.parse(sent.body || '{}');
+    expect(body.generationConfig.responseModalities).toEqual(['IMAGE']);
+    expect(body.generationConfig.imageConfig).toEqual({ aspectRatio: '9:16' });
+    expect(new Headers(sent.headers).get('x-goog-api-key')).toBe('real-gemini-key');
+  });
+
+  it('honestly 503s without a real key and 400s without a prompt', async () => {
+    const app = createApiApp({});
+    const noPrompt = await app.fetch(post('/api/media/generate-image', {}), {
+      GEMINI_API_KEY: 'real-gemini-key',
+    });
+    expect(noPrompt.status).toBe(400);
+
+    const noKey = await app.fetch(post('/api/media/generate-image', { prompt: 'a flower' }), {
+      GEMINI_API_KEY: 'MY_GEMINI_API_KEY',
+    });
+    expect(noKey.status).toBe(503);
+    expect(await noKey.json()).toMatchObject({
+      error: expect.stringContaining('not configured'),
+    });
+  });
+
+  it('502s when the provider returns no image', async () => {
+    const fetchStub = vi.fn(async () =>
+      Response.json({ candidates: [{ content: { parts: [{ text: 'no image' }] } }] })
+    ) as unknown as typeof fetch;
+    const res = await createApiApp({ fetch: fetchStub }).fetch(
+      post('/api/media/generate-image', { prompt: 'a flower' }),
+      { GEMINI_API_KEY: 'real-gemini-key' }
+    );
+    expect(res.status).toBe(502);
   });
 });

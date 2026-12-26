@@ -7,7 +7,8 @@
   3. GitHub Actions-এ ০ মিনিট পোলিং: পূর্ণ commit SHA-তে Standby Render deploy ট্রিগার করে
      deploy ID নিশ্চিত হলে Cloudflare KV-তে compare-and-switch intent লেখা।
   4. Cloudflare Worker Cron (`*/2 * * * *`) Standby health ও `/release` commit যাচাই করে,
-     active pointer পুনরায় পরীক্ষা করে তারপর সুইচ ও পুরোনো Active-এ sync deploy ট্রিগার করে।
+     active pointer পুনরায় পরীক্ষা করে তারপর সুইচ করে। (Classic Blue-Green: পুরোনো
+     Active-এ sync deploy নয় — এটি warm rollback হিসেবে থাকে এবং পরের deploy-এ Standby হয়।)
 """
 
 from __future__ import annotations
@@ -133,8 +134,8 @@ def build_pairs(
             "ACTIVE_API_BACKEND",
             _slot_from_registry(
                 svcs,
-                "api",
-                default_name="supremeai-api",
+                "api_blue",
+                default_name="supremeai-api-blue",
                 default_health="/healthz",
                 url_env="RENDER_API_URL",
                 service_id_env="RENDER_API_SERVICE_ID",
@@ -142,8 +143,8 @@ def build_pairs(
             ),
             _slot_from_registry(
                 svcs,
-                "core",
-                default_name="supremeai-primary",
+                "api_green",
+                default_name="supremeai-api-green",
                 default_health="/healthz",
                 url_env="RENDER_PRIMARY_URL",
                 service_id_env="RENDER_CORE_SERVICE_ID",
@@ -155,8 +156,8 @@ def build_pairs(
             "ACTIVE_WORKER_BACKEND",
             _slot_from_registry(
                 svcs,
-                "worker",
-                default_name="supremeai-worker",
+                "worker_blue",
+                default_name="supremeai-worker-blue",
                 default_health="/health",
                 url_env="RENDER_WORKER_URL",
                 service_id_env="RENDER_WORKER_SERVICE_ID",
@@ -164,8 +165,8 @@ def build_pairs(
             ),
             _slot_from_registry(
                 svcs,
-                "scraper",
-                default_name="supremeai-browser",
+                "worker_green",
+                default_name="supremeai-worker-green",
                 default_health="/health",
                 url_env="RENDER_SCRAPER_URL",
                 service_id_env="RENDER_SCRAPER_SERVICE_ID",
@@ -176,17 +177,19 @@ def build_pairs(
             "ACTIVE_MCP_BACKEND",
             _slot_from_registry(
                 svcs,
-                "mcp",
-                default_name="supremeai-mcp-tower-live",
+                "mcp_blue",
+                default_name="supremeai-mcp-blue",
                 default_health="/health",
                 url_env="RENDER_MCP_URL",
                 service_id_env="RENDER_MCP_SERVICE_ID",
                 api_key_env="RENDER_API_KEY_PAYKARI",
             ),
-            BackendSlot(
-                name="supremeai-mcp-backup",
-                url=_normalize_backend_url(os.environ.get("RENDER_MCP_BACKUP_URL", "").strip()) or "",
-                health_path="/health",
+            _slot_from_registry(
+                svcs,
+                "mcp_green",
+                default_name="supremeai-mcp-green",
+                default_health="/health",
+                url_env="RENDER_MCP_BACKUP_URL",
                 service_id_env="RENDER_MCP_BACKUP_SERVICE_ID",
                 api_key_env="RENDER_API_KEY_4",
             ),
@@ -217,7 +220,6 @@ def build_pending_rollout_payload(
     old_active: BackendSlot,
     deploy_id: str,
     target_sha: str,
-    old_active_service_id: str,
     expected_active_url: str | None,
 ) -> dict[str, str]:
     """Build the fail-closed payload consumed by the Cloudflare Worker Cron."""
@@ -243,8 +245,6 @@ def build_pending_rollout_payload(
         # Compare-and-swap intent: the Cron may switch only if the active pointer
         # still equals the value observed before this deploy was triggered.
         "expected_active_url": normalized_expected_active,
-        "old_active_service_id": old_active_service_id,
-        "old_active_key_env": old_active.api_key_env,
         "deploy_id": deploy_id,
         "target_sha": target_sha,
     }
@@ -456,7 +456,6 @@ def run_rollout() -> int:
             if not deploy_id:
                 raise RuntimeError("standby deploy was not acknowledged with a deploy ID")
 
-            old_id, _ = _slot_creds(old_active)
             pending_key = f"PENDING_ROLLOUT_{kv_key}"
             payload = build_pending_rollout_payload(
                 kv_key=kv_key,
@@ -464,7 +463,6 @@ def run_rollout() -> int:
                 old_active=old_active,
                 deploy_id=deploy_id,
                 target_sha=target_sha,
-                old_active_service_id=old_id,
                 expected_active_url=current,
             )
             if not write_kv_value(
@@ -500,11 +498,10 @@ def self_test() -> int:
     else:
         raise AssertionError("unknown active pointer must fail closed")
     payload = build_pending_rollout_payload(
-        "ACTIVE_API_BACKEND", sb, act, "dep-123", "a" * 40, "srv-old", slot_b.url
+        "ACTIVE_API_BACKEND", sb, act, "dep-123", "a" * 40, slot_b.url
     )
     assert payload["standby_url"] == slot_a.url  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
-    assert payload["old_active_service_id"] == "srv-old"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
-    assert payload["old_active_key_env"] == "KEY_B"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "old_active_service_id" not in payload  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     api_keys = {slot.api_key_env for _, a, b in pairs for slot in (a, b)}
     assert len(api_keys) == 6, f"Expected 6 distinct Render API keys, got {len(api_keys)}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("blue_green_rollout self-test: PASS (3 pairs, 6 distinct workspaces, fire-and-forget)")

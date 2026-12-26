@@ -200,8 +200,8 @@ def test_quick_liveness_only_calls_the_two_cheap_routes(monkeypatch, capsys):
     module = _health_module()
     registry = module._registry_services()
     responses = {
-        registry['api']['production_url'] + '/healthz': (False, 503, 2, None, None),
-        registry['mcp']['production_url'] + '/health/live': (True, 200, 1, {'status': 'ok'}, None),
+        registry['api_blue']['production_url'] + '/healthz': (False, 503, 2, None, None),
+        registry['mcp_blue']['production_url'] + '/health/live': (True, 200, 1, {'status': 'ok'}, None),
     }
     monkeypatch.setattr(module, 'probe_http_endpoint', lambda url, timeout: responses.pop(url))
     assert module.main(['--quick-liveness']) == 0  # advisory, not a release gate

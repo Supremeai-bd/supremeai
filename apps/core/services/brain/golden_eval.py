@@ -38,16 +38,21 @@ if __package__ == "core.services.brain":
         evaluate_outcome_case,
         validate_outcome_case,
     )
+    from core.services.brain.brain_semantic_planner import (
+        SemanticIntentHint,
+        build_semantic_plan,
+    )
     from core.services.brain.router import build_route_plan
 else:  # Direct script run from the repo (or the isolated Docker layout).
     from brain_capability_contract import DiscoveredCapability
     from brain_dynamic_planner import PreviousCapabilityAttempt, build_dynamic_plan
     from golden_goal_contract import evaluate_goal_contract_case, validate_goal_contract_case
+    from brain_semantic_planner import SemanticIntentHint, build_semantic_plan
     from golden_outcomes import evaluate_outcome_case, validate_outcome_case
     from router import build_route_plan
 
-CATEGORIES: tuple[str, ...] = ("multilingual", "compositional", "clarification", "abstain", "outcome")
-KINDS: tuple[str, ...] = ("route", "dynamic_plan", "outcome_eval", "goal_contract")
+CATEGORIES: tuple[str, ...] = ("multilingual", "compositional", "clarification", "abstain", "outcome", "semantic")
+KINDS: tuple[str, ...] = ("route", "dynamic_plan", "outcome_eval", "goal_contract", "semantic_route")
 
 #: Floors ratchet the suite downward-protected: shrinking any slice fails load.
 MIN_TOTAL = 53
@@ -57,8 +62,15 @@ MIN_BY_CATEGORY: dict[str, int] = {
     "clarification": 7,
     "abstain": 8,
     "outcome": 8,
+    "semantic": 8,
 }
-MIN_BY_KIND: dict[str, int] = {"route": 40, "dynamic_plan": 12, "outcome_eval": 8, "goal_contract": 8}
+MIN_BY_KIND: dict[str, int] = {
+    "route": 40,
+    "dynamic_plan": 12,
+    "outcome_eval": 8,
+    "goal_contract": 8,
+    "semantic_route": 8,
+}
 MIN_BY_LANGUAGE: dict[str, int] = {"bn": 6, "bn-Latn": 3, "en": 5}
 
 ROUTE_SCALAR_KEYS: frozenset[str] = frozenset(
@@ -102,6 +114,23 @@ PLAN_EXPECT_KEYS: frozenset[str] = frozenset(
 PLAN_STATUSES: frozenset[str] = frozenset(
     {"proposed", "approval_required", "clarification_required", "awaiting_verification", "blocked", "no_match"}
 )
+SEMANTIC_INPUT_KEYS: frozenset[str] = frozenset(
+    {
+        "capabilities",
+        "semantic_intent",
+        "learning_guidance",
+        "complexity_hint",
+        "context_length",
+        "preferred_provider",
+        "goal_context_count",
+        "clarification_provided",
+    }
+)
+SEMANTIC_SCALAR_KEYS: frozenset[str] = ROUTE_SCALAR_KEYS | {"abstain", "classifier"}
+SEMANTIC_LIST_KEYS: frozenset[str] = frozenset({"capabilities_contains", "capabilities_absent"})
+SEMANTIC_NUMERIC_KEYS: frozenset[str] = ROUTE_NUMERIC_KEYS | {"confidence_gte"}
+SEMANTIC_EXPECT_KEYS: frozenset[str] = SEMANTIC_SCALAR_KEYS | SEMANTIC_LIST_KEYS | SEMANTIC_NUMERIC_KEYS
+
 PLAN_INPUT_KEYS: frozenset[str] = frozenset(
     {
         "goal",
@@ -240,6 +269,61 @@ def _validate_plan_case(case: dict[str, Any], where: str) -> None:
         _require(status == "clarification_required", f"{where}: clarification plan cases must expect clarification_required")
 
 
+def _validate_semantic_route_case(case: dict[str, Any], where: str) -> None:
+    task = case.get("task")
+    _require(isinstance(task, str) and task.strip(), f"{where}: semantic_route case needs a non-empty task")
+    payload = case.get("input")
+    _require(isinstance(payload, dict), f"{where}: semantic_route case needs an input object")
+    unknown = sorted(set(payload) - SEMANTIC_INPUT_KEYS)
+    _require(not unknown, f"{where}: unknown semantic_route input keys: {unknown}")
+    capabilities = payload.get("capabilities")
+    _require(isinstance(capabilities, list), f"{where}: semantic_route input needs a capabilities list")
+    for item in capabilities:
+        _require(isinstance(item, dict), f"{where}: capability entries must be objects")
+        try:
+            DiscoveredCapability(**item)
+        except Exception as exc:
+            raise GoldenEvalError(f"{where}: invalid capability entry: {exc}") from exc
+    hint = payload.get("semantic_intent")
+    if hint is not None:
+        _require(isinstance(hint, dict), f"{where}: semantic_intent must be an object or null")
+        try:
+            SemanticIntentHint.model_validate(hint)
+        except Exception as exc:
+            raise GoldenEvalError(f"{where}: invalid semantic_intent: {exc}") from exc
+    expect = case.get("expect")
+    _require(isinstance(expect, dict) and expect, f"{where}: expect must be a non-empty object")
+    unknown_expect = sorted(set(expect) - SEMANTIC_EXPECT_KEYS)
+    _require(not unknown_expect, f"{where}: unknown semantic expectation keys: {unknown_expect}")
+    if "language" in expect:
+        _require(
+            expect["language"] in MIN_BY_LANGUAGE,
+            f"{where}: language must be one of {sorted(MIN_BY_LANGUAGE)}",
+        )
+    if "classifier" in expect:
+        _require(
+            expect["classifier"] == "semantic-experience-v1",
+            f"{where}: classifier expectation must be semantic-experience-v1",
+        )
+    for key in SEMANTIC_LIST_KEYS & set(expect):
+        _require(
+            isinstance(expect[key], list) and expect[key] and all(isinstance(v, str) for v in expect[key]),
+            f"{where}: {key} must be a non-empty list of strings",
+        )
+    for key in SEMANTIC_NUMERIC_KEYS & set(expect):
+        _require(
+            isinstance(expect[key], (int, float)) and not isinstance(expect[key], bool),
+            f"{where}: {key} must be a number",
+        )
+    if "confidence_gte" in expect:
+        _require(0 <= expect["confidence_gte"] <= 1, f"{where}: confidence_gte must be within [0, 1]")
+    if expect.get("abstain") is True:
+        _require(
+            expect.get("max_tool_calls_lte") == 0,
+            f"{where}: abstaining semantic cases must assert max_tool_calls_lte=0",
+        )
+
+
 def assert_suite_floors(cases: list[dict[str, Any]]) -> None:
     """Fail closed when the suite (or any required slice) shrinks below its floor."""
     by_category: dict[str, int] = {name: 0 for name in CATEGORIES}
@@ -248,7 +332,7 @@ def assert_suite_floors(cases: list[dict[str, Any]]) -> None:
     for case in cases:
         by_category[case["category"]] += 1
         by_kind[case["kind"]] += 1
-        if case["kind"] in ("route", "goal_contract") and case["expect"].get("language") in by_language:
+        if case["kind"] in ("route", "goal_contract", "semantic_route") and case["expect"].get("language") in by_language:
             by_language[case["expect"]["language"]] += 1
     for name, floor in MIN_BY_CATEGORY.items():
         _require(by_category[name] >= floor, f"category {name}: {by_category[name]} < floor {floor}")
@@ -293,6 +377,8 @@ def load_cases(path: Path | str | None = None) -> list[dict[str, Any]]:
             _validate_route_case(case, where)
         elif case["kind"] == "dynamic_plan":
             _validate_plan_case(case, where)
+        elif case["kind"] == "semantic_route":
+            _validate_semantic_route_case(case, where)
         elif case["kind"] == "goal_contract":
             try:
                 validate_goal_contract_case(case)
@@ -344,8 +430,9 @@ def _check_route_expectations(plan: dict[str, Any], expect: dict[str, Any]) -> l
     return failures
 
 
-def _universal_route_invariants(plan: dict[str, Any]) -> list[str]:
-    """Bounds every route case must hold regardless of its explicit expectations."""
+def _score_and_budget_invariants(plan: dict[str, Any]) -> list[str]:
+    """Shared score and budget bounds enforced for both legacy and semantic plans."""
+    # বাংলা মন্তব্য: legacy ও semantic উভয় প্ল্যানের score ও budget সীমা একক হেল্পারে রাখা হয়েছে (DRY)।
     failures: list[str] = []
     score = plan.get("classification_score")
     if not isinstance(score, (int, float)) or not 0 <= score <= 1:
@@ -356,6 +443,12 @@ def _universal_route_invariants(plan: dict[str, Any]) -> list[str]:
         value = budget.get(field)
         if not isinstance(value, int) or isinstance(value, bool) or value < 0 or value > ceiling:
             failures.append(f"budget.{field} outside [0,{ceiling}]: {value!r}")
+    return failures
+
+
+def _universal_route_invariants(plan: dict[str, Any]) -> list[str]:
+    """Bounds every route case must hold regardless of its explicit expectations."""
+    failures = _score_and_budget_invariants(plan)
     if not plan.get("strategy", {}).get("steps"):
         failures.append("strategy.steps must be non-empty")
     if plan.get("classifier") != "rules-v1":
@@ -370,6 +463,72 @@ def evaluate_route_case(case: dict[str, Any]) -> list[str]:
     plan = build_route_plan(case["task"])
     failures = _universal_route_invariants(plan)
     failures.extend(_check_route_expectations(plan, case["expect"]))
+    return failures
+
+
+def _semantic_invariants(plan: dict[str, Any]) -> list[str]:
+    """Bounds every semantic_route case must hold regardless of expectations."""
+    failures: list[str] = []
+    if plan.get("classifier") != "semantic-experience-v1":
+        failures.append(f"unexpected classifier: {plan.get('classifier')!r}")
+    if plan.get("schema_version") != 2:
+        failures.append(f"unexpected schema_version: {plan.get('schema_version')!r}")
+    if plan.get("advisory_only") is not True:
+        failures.append("semantic plan must stay advisory_only")
+    failures.extend(_score_and_budget_invariants(plan))
+    budget = plan.get("budget", {})
+    if plan.get("abstain") and budget.get("max_tool_calls") != 0:
+        failures.append("abstaining semantic plan must keep a zero tool budget")
+    if plan.get("requires_confirmation") and "human_review" not in plan.get("required_capabilities", []):
+        failures.append("confirmation-gated semantic plan must include human_review")
+    return failures
+
+
+def _check_semantic_expectations(plan: dict[str, Any], expect: dict[str, Any]) -> list[str]:
+    failures: list[str] = []
+    for key in SEMANTIC_SCALAR_KEYS & set(expect):
+        if plan.get(key) != expect[key]:
+            failures.append(f"{key}: expected {expect[key]!r}, got {plan.get(key)!r}")
+    capability_list = plan.get("required_capabilities", [])
+    for value in expect.get("capabilities_contains", []):
+        if value not in capability_list:
+            failures.append(f"capabilities_contains: {value!r} missing from {capability_list!r}")
+    for value in expect.get("capabilities_absent", []):
+        if value in capability_list:
+            failures.append(f"capabilities_absent: {value!r} unexpectedly present")
+    numeric = {
+        "max_tool_calls_lte": (("budget", "max_tool_calls")),
+        "max_steps_lte": (("budget", "max_steps")),
+        "max_context_tokens_lte": (("budget", "max_context_tokens")),
+        "deadline_ms_lte": (("budget", "deadline_ms")),
+    }
+    for key, (section, field) in numeric.items():
+        if key in expect and plan.get(section, {}).get(field, 0) > expect[key]:
+            failures.append(f"{key}: {plan[section][field]} > {expect[key]}")
+    if "confidence_gte" in expect:
+        score = plan.get("classification_score")
+        if not isinstance(score, (int, float)) or score < expect["confidence_gte"]:
+            failures.append(f"confidence_gte: {score!r} < {expect['confidence_gte']!r}")
+    return failures
+
+
+def evaluate_semantic_route_case(case: dict[str, Any]) -> list[str]:
+    """Run one semantic_route case against the semantic/experience planner."""
+    payload = case.get("input") or {}
+    capabilities = [DiscoveredCapability(**item) for item in payload.get("capabilities") or []]
+    plan = build_semantic_plan(
+        case["task"],
+        capabilities=capabilities,
+        semantic_intent=payload.get("semantic_intent"),
+        learning_guidance=payload.get("learning_guidance"),
+        complexity_hint=payload.get("complexity_hint"),
+        context_length=payload.get("context_length"),
+        preferred_provider=payload.get("preferred_provider"),
+        goal_context_count=int(payload.get("goal_context_count") or 0),
+        clarification_provided=bool(payload.get("clarification_provided", False)),
+    )
+    failures = _semantic_invariants(plan)
+    failures.extend(_check_semantic_expectations(plan, case["expect"]))
     return failures
 
 
@@ -450,6 +609,8 @@ def evaluate_case(case: dict[str, Any]) -> list[str]:
         return evaluate_route_case(case)
     if case["kind"] == "dynamic_plan":
         return evaluate_plan_case(case)
+    if case["kind"] == "semantic_route":
+        return evaluate_semantic_route_case(case)
     if case["kind"] == "goal_contract":
         return evaluate_goal_contract_case(case)
     return evaluate_outcome_case(case)
@@ -465,14 +626,14 @@ def run_suite(cases: list[dict[str, Any]]) -> dict[str, Any]:
         errors = evaluate_case(case)
         by_category[case["category"]]["total"] += 1
         by_kind[case["kind"]]["total"] += 1
-        if case["kind"] in ("route", "goal_contract") and case["expect"].get("language") in by_language:
+        if case["kind"] in ("route", "goal_contract", "semantic_route") and case["expect"].get("language") in by_language:
             by_language[case["expect"]["language"]]["total"] += 1
         if errors:
             failures.append({"id": case["id"], "category": case["category"], "kind": case["kind"], "errors": errors})
             continue
         by_category[case["category"]]["passed"] += 1
         by_kind[case["kind"]]["passed"] += 1
-        if case["kind"] in ("route", "goal_contract") and case["expect"].get("language") in by_language:
+        if case["kind"] in ("route", "goal_contract", "semantic_route") and case["expect"].get("language") in by_language:
             by_language[case["expect"]["language"]]["passed"] += 1
     return {
         "dataset": str(DEFAULT_DATASET.name),

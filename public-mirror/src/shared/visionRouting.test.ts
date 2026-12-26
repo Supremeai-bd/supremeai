@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { quotaErrorTitleKey } from './visionRouting';
 import {
   buildFreeVisionCandidates,
   classifyVisionHttpError,
@@ -54,6 +55,34 @@ describe('visionRouting', () => {
     expect(unavailable.category).toBe('gateway_unavailable');
 
     expect(parseRetryAfterSeconds(null, 'Please retry after 18s')).toBe(18);
+  });
+
+  it('treats numeric status as authoritative over conflicting message text', () => {
+    expect(
+      classifyVisionHttpError({ status: 403, message: 'quota exceeded, rate limit reached' })
+        .category
+    ).toBe('auth_forbidden');
+    expect(
+      classifyVisionHttpError({ status: 500, message: 'unauthorized: invalid api key' }).category
+    ).toBe('gateway_unavailable');
+    expect(classifyVisionHttpError({ status: 400, message: 'service overloaded' }).category).toBe(
+      'bad_request'
+    );
+  });
+
+  it('falls back to message patterns only when status is missing or unmapped', () => {
+    expect(classifyVisionHttpError({ message: 'RESOURCE_EXHAUSTED: quota' }).category).toBe(
+      'quota_rate_limit'
+    );
+    expect(classifyVisionHttpError({ message: 'Service unavailable' }).category).toBe(
+      'gateway_unavailable'
+    );
+    expect(classifyVisionHttpError({ status: 418, message: 'model not found' }).category).toBe(
+      'model_not_found'
+    );
+    expect(classifyVisionHttpError({ message: 'something entirely different' }).category).toBe(
+      'unknown'
+    );
   });
 
   it('enforces strict :free suffix on OpenRouter models', () => {
@@ -217,5 +246,14 @@ describe('chatService prepareConversationMessagesForGateway', () => {
 
     expect(hasImageAttachment).toBe(true);
     expect(preparedMessages[0].attachment?.name).toBe('ok.png');
+  });
+});
+
+describe('quotaErrorTitleKey (#2580 B)', () => {
+  it('uses the Vision label only when the request carried an image', () => {
+    expect(quotaErrorTitleKey(true)).toBe('visionErrQuotaTitle');
+  });
+  it('uses the generic AI-provider label for text-only requests', () => {
+    expect(quotaErrorTitleKey(false)).toBe('textErrQuotaTitle');
   });
 });

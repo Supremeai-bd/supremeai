@@ -126,6 +126,7 @@ export const EN_DICT = {
   youLabel: 'You',
   copyBtn: 'Copy',
   copiedBtn: 'Copied',
+  messageMoreActions: 'More actions',
   generatingLabel: 'Generating...',
   modelNoticeTitle: 'Model Inference Notice',
   uploadFileOption: 'Upload Image / Document',
@@ -208,6 +209,29 @@ export const EN_DICT = {
   tipActionCustomize: 'Customize',
   tipNext: 'Next',
   tipMute: 'Mute',
+  tipSkip: 'Skip',
+  tipLearnMore: 'Learn more',
+  tipTryVoice: 'Try Voice',
+  tipVideoTitle: 'Video Studio in Chat',
+  tipVideoDesc:
+    'Do you know? You can create a video right from chat — just describe the scene you imagine.',
+  tipImageTitle: 'Images From a Sentence',
+  tipImageDesc:
+    'Do you know? Ask SupremeAI to draw anything and the image is generated right here in chat.',
+  tipVoiceTitle: 'Talk to JARVIS',
+  tipVoiceDesc:
+    'Do you know? Tap the JARVIS button and speak — SupremeAI understands Bangla, Banglish and English.',
+  tipScheduleTitle: 'Smart Schedules',
+  tipScheduleDesc:
+    'Do you know? Say "every morning at 8, send me the weather" and SupremeAI runs it on its own.',
+  tipInboxTitle: 'Universal Inbox Memory',
+  tipInboxDesc:
+    'Do you know? Drop any text into the Universal Inbox and the important facts are remembered automatically.',
+  tipInboxPrompt: 'Remember this for me: I prefer morning meetings.',
+  tipMemoryTitle: 'Answers From Your World',
+  tipMemoryDesc:
+    'Do you know? Ask about yourself — SupremeAI answers from your saved memories, profile and past chats.',
+  tipMemoryPrompt: 'What do you remember about my preferences?',
   surveyTitle: 'Quick Product Pulse',
   surveySubtitle: 'How has your SupremeAI experience been?',
   surveyThanks: 'Thanks! Your suggestion has been saved.',
@@ -505,7 +529,7 @@ export const EN_DICT = {
   wsReloadPreview: 'Reload Preview',
   wsDownloadHtml: 'Download Standalone HTML',
   wsUnsavedEdits: 'Unsaved edits',
-  wsRevertBtn: 'Revert',
+  wsRevertBtn: 'Discard changes',
   wsApplyPreview: 'Apply & Preview',
   wsRunInSandbox: 'Run in Sandbox',
   wsPreviewBuffer: 'Active Preview Buffer',
@@ -565,7 +589,9 @@ export const EN_DICT = {
   wsGraphSelectHint: 'Select a node to inspect relations',
   wsGraphDragHint: 'Wheel to zoom · Drag canvas or nodes · Click node to inspect',
   // Upgraded Workspace Tabs Additions
-  wsNewClear: 'New / Clear',
+  wsNewClear: 'Reset sandbox',
+  wsClearPreview: 'Clear preview',
+  wsClearTerminal: 'Clear terminal',
   wsSaveSnippet: 'Save Snippet',
   wsSavedSnippets: 'Saved:',
   wsSnippetNamePrompt: 'Snippet name (e.g. Route Benchmark)',
@@ -985,6 +1011,7 @@ export const EN_DICT = {
   stepLowLatency: 'Low-Latency · Fast response',
   // Vision Diagnostics & Browser OCR Fallback
   visionErrQuotaTitle: 'Free Vision Quota / Rate Limit (429)',
+  textErrQuotaTitle: 'AI Provider Quota / Rate Limit (429)',
   visionErrAuthTitle: 'Vision API Authentication / Key Error (401/403)',
   visionErrModelTitle: 'Vision Model Unavailable (404)',
   visionErrBadRequestTitle: 'Image Request Rejected (400)',

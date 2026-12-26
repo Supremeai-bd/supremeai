@@ -714,7 +714,9 @@ def test_safe_stream_error_reasons_surface_to_the_client(gateway, monkeypatch):
 
     monkeypatch.setattr(edge, "stream_chat_completion_events", failing_stream)
     response = client.post("/v1/chat/completions", json={**_CHAT, "stream": True}, headers=_HEADERS)
-    assert _stream_frames(response)[-1]["error"] == "No approved free model available"
+    _err = _stream_frames(response)[-1]["error"]
+    assert _err.startswith("No approved free model available")
+    assert "(tried: " in _err  # বাংলা (#1129 B): tried provider তালিকা চূড়ান্ত বার্তায়
 
 
 def test_safe_vision_quota_reasons_surface_to_the_client(gateway, monkeypatch):
@@ -728,10 +730,11 @@ def test_safe_vision_quota_reasons_surface_to_the_client(gateway, monkeypatch):
 
     monkeypatch.setattr(edge, "stream_chat_completion_events", failing_stream)
     response = client.post("/v1/chat/completions", json={**_CHAT, "stream": True}, headers=_HEADERS)
-    assert (
-        _stream_frames(response)[-1]["error"]
-        == "Vision model unavailable: Gemini API quota exhausted or rate-limited"
+    _err = _stream_frames(response)[-1]["error"]
+    assert _err.startswith(
+        "Vision model unavailable: Gemini API quota exhausted or rate-limited"
     )
+    assert "(tried: " in _err  # বাংলা (#1129 B)
 
 
 def test_safe_text_quota_reasons_surface_to_the_client(gateway, monkeypatch):
@@ -744,7 +747,31 @@ def test_safe_text_quota_reasons_surface_to_the_client(gateway, monkeypatch):
 
     monkeypatch.setattr(edge, "stream_chat_completion_events", failing_stream)
     response = client.post("/v1/chat/completions", json={**_CHAT, "stream": True}, headers=_HEADERS)
-    assert _stream_frames(response)[-1]["error"] == "Gemini quota exhausted or rate-limited"
+    _err = _stream_frames(response)[-1]["error"]
+    assert _err.startswith("Gemini quota exhausted or rate-limited")
+    assert "(tried: " in _err  # বাংলা (#1129 B)
+
+
+def test_stream_quota_reason_survives_later_generic_failure(gateway, monkeypatch):
+    # বাংলা (#1129 B): প্রথম candidate-এর quota কারণ শেষ generic error-এ হারায় না —
+    # চূড়ান্ত বার্তায় specific quota + tried provider তালিকা থাকে।
+    client, _ = gateway
+    calls = {"n": 0}
+
+    async def flaky_stream(*_args, **_kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            yield "error", {"status": 429, "error": "Gemini quota exhausted or rate-limited"}
+        else:
+            yield "error", {"status": 502, "error": "Connection error to somewhere-secret"}
+
+    monkeypatch.setattr(edge, "stream_chat_completion_events", flaky_stream)
+    response = client.post("/v1/chat/completions", json={**_CHAT, "stream": True}, headers=_HEADERS)
+    error = _stream_frames(response)[-1]["error"]
+    assert calls["n"] >= 2
+    assert error.startswith("Gemini quota exhausted or rate-limited")
+    assert "(tried: groq)" in error
+    assert "somewhere-secret" not in response.text
 
 
 def test_unsafe_stream_error_details_stay_generic(gateway, monkeypatch):

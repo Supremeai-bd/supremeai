@@ -26,6 +26,9 @@ const VideoStudioView = React.lazy(() =>
 const GamesHubView = React.lazy(() =>
   import('../games/GamesHubView').then((m) => ({ default: m.GamesHubView }))
 );
+const AiLabView = React.lazy(() =>
+  import('../ailab/AiLabView').then((m) => ({ default: m.AiLabView }))
+);
 const UserProjectsView = React.lazy(() =>
   import('../user/UserProjectsView').then((m) => ({ default: m.UserProjectsView }))
 );
@@ -70,11 +73,6 @@ const AdminGitHubPipelineView = React.lazy(() =>
 );
 const AdminCustomersView = React.lazy(() =>
   import('../admin/AdminCustomersView').then((m) => ({ default: m.AdminCustomersView }))
-);
-const AdminBusinessOverviewView = React.lazy(() =>
-  import('../admin/AdminBusinessOverviewView').then((m) => ({
-    default: m.AdminBusinessOverviewView,
-  }))
 );
 const AdminTeamAccessView = React.lazy(() =>
   import('../admin/AdminTeamAccessView').then((m) => ({ default: m.AdminTeamAccessView }))
@@ -156,11 +154,6 @@ const ControlCenterMemoryGraphView = React.lazy(() =>
 const ControlCenterComputeFleetView = React.lazy(() =>
   import('../admin/ControlCenterComputeFleetView').then((m) => ({
     default: m.ControlCenterComputeFleetView,
-  }))
-);
-const ControlCenterFinOpsOmnichannelView = React.lazy(() =>
-  import('../admin/ControlCenterFinOpsOmnichannelView').then((m) => ({
-    default: m.ControlCenterFinOpsOmnichannelView,
   }))
 );
 const ControlCenterHealthMonitorView = React.lazy(() =>
@@ -361,7 +354,10 @@ export const AppSubviewRouter: React.FC<AppSubviewRouterProps> = ({
             </Suspense>
           )}
 
-          <div className="flex-1 min-h-0 min-w-0 flex overflow-hidden">
+          {/* বাংলা মন্তব্য: সাব-ভিউ এরিয়া অবশ্যই scrollable — plain-flow root-এর view
+              (AI Memory ইত্যাদি) content viewport ছাড়ালে যেন কখনো clip না হয়।
+              নিজের overflow-y-auto থাকা view গুলো আগের মতোই নিজের ভেতরে scroll করবে। */}
+          <div className="flex-1 min-h-0 min-w-0 flex overflow-y-auto">
             <ErrorBoundary
               key={activeTab}
               fallbackTitle={`${SUBVIEW_TITLES[activeTab] || t.workspaceFallbackTitle} · ${t.viewErrorSuffix}`}
@@ -417,6 +413,8 @@ export const AppSubviewRouter: React.FC<AppSubviewRouterProps> = ({
                 {activeTab === 'video-studio' && <VideoStudioView />}
 
                 {activeTab === 'games' && <GamesHubView />}
+
+                {activeTab === 'ai-lab' && <AiLabView />}
 
                 {activeTab === 'user-team' && (
                   <UserTeamView
@@ -488,7 +486,6 @@ export const AppSubviewRouter: React.FC<AppSubviewRouterProps> = ({
                     {activeTab === 'external-agents' && <ControlCenterAgentBridgeView />}
                     {activeTab === 'memory-graph' && <ControlCenterMemoryGraphView />}
                     {activeTab === 'compute-fleet' && <ControlCenterComputeFleetView />}
-                    {activeTab === 'finops-omnichannel' && <ControlCenterFinOpsOmnichannelView />}
                     {activeTab === 'agent-swarm' && (
                       <AdminAgentSwarmView
                         workers={swarmWorkers}
@@ -531,9 +528,6 @@ export const AppSubviewRouter: React.FC<AppSubviewRouterProps> = ({
                     )}
                     {activeTab === 'system-audit' && (
                       <AdminSystemAuditView auditRecords={auditRecords} />
-                    )}
-                    {activeTab === 'business-overview' && (
-                      <AdminBusinessOverviewView customers={customers} onNavigate={onSelectTab} />
                     )}
                     {activeTab === 'customers' && (
                       <AdminCustomersView

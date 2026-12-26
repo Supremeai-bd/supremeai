@@ -1,8 +1,10 @@
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
-import { createServer as createViteServer } from 'vite';
-import { buildContentSecurityPolicy } from '../shared/securityHeaders';
+import { buildContentSecurityPolicy, HSTS_HEADER_VALUE } from '../shared/securityHeaders';
+// বাংলা মন্তব্য: ZCode preview build-এ vite শুধু devDependency, তাই import টাইপ-অনলি —
+// কম্পাইল টাইমেই erase হয়ে যায়, ফলে production bundle/runtime-এ vite কখনোই লোড হয় না।
+import type { ViteDevServer } from 'vite';
 
 /**
  * Frontend serving + final error handler for the Express bootstrap, moved verbatim
@@ -10,7 +12,7 @@ import { buildContentSecurityPolicy } from '../shared/securityHeaders';
  * `server.ts` calls `mountFrontend` right after the federation proxy and
  * `registerErrorHandler` last.
  */
-export type ViteServerPromise = Promise<Awaited<ReturnType<typeof createViteServer>>> | null;
+export type ViteServerPromise = Promise<ViteDevServer> | null;
 
 /** Production: `dist/` static + SPA fallback. Dev: Vite middleware (initialised async). */
 export function mountFrontend(
@@ -47,17 +49,22 @@ export function mountFrontend(
         '[frontendServing] dist/index.html has no CSP nonce — serving without CSP header (non-web build?).'
       );
     }
-    if (cspNonce) {
-      const csp = buildContentSecurityPolicy(cspNonce);
-      app.use((req: Request, res: Response, next: NextFunction) => {
-        const isDocumentRequest =
-          (req.method === 'GET' || req.method === 'HEAD') &&
-          !req.path.startsWith('/api') &&
-          (req.path === '/' || req.path === '/index.html' || !/\.[a-z0-9]{1,8}$/i.test(req.path));
-        if (isDocumentRequest) res.setHeader('Content-Security-Policy', csp);
-        next();
-      });
-    }
+    const csp = cspNonce ? buildContentSecurityPolicy(cspNonce) : null;
+    app.use((req: Request, res: Response, next: NextFunction) => {
+      const isDocumentRequest =
+        (req.method === 'GET' || req.method === 'HEAD') &&
+        !req.path.startsWith('/api') &&
+        (req.path === '/' || req.path === '/index.html' || !/\.[a-z0-9]{1,8}$/i.test(req.path));
+      if (isDocumentRequest) {
+        if (csp) res.setHeader('Content-Security-Policy', csp);
+        // বাংলা মন্তব্য (#1277): Node-served ডকুমেন্টেও HSTS — server.ts-এর গ্লোবাল
+        // মিডলওয়্যার শুধু direct-TLS/trusted-proxy-তে বসায়, proxy-পেছনের preview
+        // হোস্টে (ZCode/Z.ai) সেটা মিস হতো। Edge পথ (_headers/_middleware) অপরিবর্তিত;
+        // setHeader একই নামে overwrite করে বলে duplicate header হয় না।
+        res.setHeader('Strict-Transport-Security', HSTS_HEADER_VALUE);
+      }
+      next();
+    });
     app.use(express.static(path.resolve(ctx.rootDir, 'dist')));
     // Express 5-compatible SPA fallback (avoids path-to-regexp v8 wildcard TypeError)
     app.use((req: Request, res: Response, next: NextFunction) => {
@@ -74,26 +81,31 @@ export function mountFrontend(
   } else {
     // Initialize Vite asynchronously so Express binds PORT 3000 and /api/health immediately.
     // Disable Vite's standalone WebSocket server (ws: false) to avoid port 24678 collisions on restart.
-    viteServerPromise = createViteServer({
-      server: {
-        middlewareMode: true,
-        hmr: false,
-        ws: false,
-        watch:
-          process.env.DISABLE_HMR === 'true'
-            ? null
-            : {
-                ignored: [
-                  '**/.git/**',
-                  '**/dist/**',
-                  '**/.aistudio/**',
-                  '**/node_modules/**',
-                  '**/functions/**',
-                ],
-              },
-      },
-      appType: 'spa',
-    });
+    // বাংলা মন্তব্য: vite devDependency বলে import lazy করা হয়েছে — production
+    // (NODE_ENV=production) কখনো এই শাখায় ঢুকয় না; dev আচরণ সম্পূর্ণ অপরিবর্তিত।
+    viteServerPromise = (async () => {
+      const { createServer: createViteServer } = await import('vite');
+      return createViteServer({
+        server: {
+          middlewareMode: true,
+          hmr: false,
+          ws: false,
+          watch:
+            process.env.DISABLE_HMR === 'true'
+              ? null
+              : {
+                  ignored: [
+                    '**/.git/**',
+                    '**/dist/**',
+                    '**/.aistudio/**',
+                    '**/node_modules/**',
+                    '**/functions/**',
+                  ],
+                },
+        },
+        appType: 'spa',
+      });
+    })();
     viteServerPromise.catch((err) => {
       console.error('Failed to initialize Vite dev middleware:', err);
     });

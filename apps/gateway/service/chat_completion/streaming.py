@@ -17,6 +17,7 @@ _SAFE_STREAM_ERROR_RES: tuple = (
     re.compile(r"^No approved free model available$"),
     re.compile(r"^Vision model unavailable: [A-Za-z0-9 ,.()/-]{1,160}$"),
     re.compile(r"^Gemini quota exhausted or rate-limited$"),
+    re.compile(r"^(Vision model unavailable: [A-Za-z0-9 ,.()/-]{1,160}|Gemini quota exhausted or rate-limited|Provider [A-Za-z0-9_-]+ rate-limited \(429\) on all available models|No approved free model available) \(tried: [A-Za-z0-9_-]+(?:, [A-Za-z0-9_-]+){0,11}\)$"),
     re.compile(r"^Provider [A-Za-z0-9_-]+ rate-limited \(429\) on all available models$"),
     re.compile(r"^Provider model discovery failed$"),
     re.compile(r"^Unknown provider: [A-Za-z0-9_-]+$"),

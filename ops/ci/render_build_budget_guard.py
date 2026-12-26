@@ -108,7 +108,7 @@ SERVICES = [
         # live সার্ভিস Paykari অ্যাকাউন্টে; ID শুধু env থেকে (হার্ডকোড retired ID বাদ)।
         # কি এখন SSOT: registry services.mcp → RENDER_API_PAYKARI (alias KEY_PAYKARI)।
         "role": "mcp",
-        "name": "supremeai-mcp-tower-live",
+        "name": "supremeai-mcp-blue",
         "svc_env": "RENDER_MCP_SERVICE_ID",
         "default_svc": None
     },

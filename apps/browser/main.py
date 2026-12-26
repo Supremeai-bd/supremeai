@@ -65,6 +65,105 @@ async def root_probe() -> dict:
         "note": "root monitor probe (#2451 F4); see /health for service detail",
     }
 
+
+# ---------------------------------------------------------------------------
+# Live Browser Session REST API (/api/browser/automation/*)
+# বাংলা মন্তব্য: Cloudflare Pages (/api/workspace/browser-live/sessions) → Core Gateway
+# → supremeai-browser-live (/api/browser/automation/sessions) ফ্লো সম্পূর্ণ করতে
+# owner-scoped session lifecycle uses a lazy Chromium process and registers its page for CDP.
+# ---------------------------------------------------------------------------
+from fastapi import HTTPException, Request as _Request
+
+try:
+    from live_sessions import live_sessions, owner_from_headers
+except ImportError:
+    from browser.live_sessions import live_sessions, owner_from_headers  # type: ignore[no-redef]
+
+
+def _browser_owner(request: _Request) -> str:
+    owner = owner_from_headers(request.headers)
+    if not owner:
+        raise HTTPException(status_code=401, detail="A verified browser owner is required.")
+    return owner
+
+
+async def _browser_body(request: _Request) -> dict:
+    try:
+        raw = await request.json() if await request.body() else {}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid browser request body.") from exc
+    if not isinstance(raw, dict):
+        raise HTTPException(status_code=400, detail="Invalid browser request body.")
+    return raw
+
+
+@app.get("/api/browser/automation/sessions", tags=["browser-live"])
+async def list_browser_sessions(request: _Request) -> dict:
+    return {"sessions": await live_sessions.list(_browser_owner(request))}
+
+
+@app.post("/api/browser/automation/sessions", tags=["browser-live"], status_code=201)
+async def create_browser_session(request: _Request) -> dict:
+    owner = _browser_owner(request)
+    body = await _browser_body(request)
+    label = str(body.get("label") or "Live Browser")[:120]
+    saved_url = str(body.get("saved_url") or body.get("url") or "").strip() or None
+    try:
+        return await live_sessions.create(owner, label, saved_url)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Unsafe or invalid browser URL.") from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=423, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        logger.error("Live browser session could not start (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Live browser runtime is unavailable or at capacity.") from exc
+    except Exception as exc:
+        logger.error("Live browser session could not start (%s)", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Live browser runtime is unavailable.") from exc
+
+
+@app.delete("/api/browser/automation/sessions/{session_id}", tags=["browser-live"])
+async def delete_browser_session(session_id: str, request: _Request) -> dict:
+    if not await live_sessions.close(_browser_owner(request), session_id):
+        raise HTTPException(status_code=404, detail="Browser session not found.")
+    return {"deleted": True, "session_id": session_id}
+
+
+@app.post("/api/browser/automation/actions", tags=["browser-live"])
+async def browser_session_action(request: _Request) -> dict:
+    owner = _browser_owner(request)
+    body = await _browser_body(request)
+    session_id = str(body.get("session_id") or "")
+    action = str(body.get("action") or "")
+    try:
+        return await live_sessions.action(owner, session_id, action, body)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Browser session not found.") from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=423, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid or unsafe browser action.") from exc
+
+
+@app.post("/api/browser/automation/pause", tags=["browser-live"])
+async def pause_browser_session(request: _Request) -> dict:
+    owner = _browser_owner(request)
+    body = await _browser_body(request)
+    try:
+        return await live_sessions.control(owner, True, str(body.get("session_id") or "") or None)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Browser session not found.") from exc
+
+
+@app.post("/api/browser/automation/resume", tags=["browser-live"])
+async def resume_browser_session(request: _Request) -> dict:
+    owner = _browser_owner(request)
+    body = await _browser_body(request)
+    try:
+        return await live_sessions.control(owner, False, str(body.get("session_id") or "") or None)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Browser session not found.") from exc
+
 # ---------------------------------------------------------------------------
 # Optional scraper routes.
 #

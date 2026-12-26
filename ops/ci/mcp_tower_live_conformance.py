@@ -46,19 +46,20 @@ _MCP_ORIGIN = f"{_MCP_PARTS.scheme}://{_MCP_PARTS.netloc}" if _MCP_PARTS.scheme 
 DEFAULT_BASE_URL = f"{_MCP_ORIGIN}/mcp/zai-1" if _MCP_ORIGIN else ""
 FALLBACK_BASE_URL = f"{_MCP_ORIGIN}/mcp" if _MCP_ORIGIN else ""
 
-# সোর্স-অফ-ট্রুথ: infra/mcp-control-plane/src/tools/integrations.tools.ts
-# এই তিনটি canonical টুল লাইভ তালিকায় থাকা = নতুন বিল্ড ডিপ্লয়েড।
+# সোর্স-অফ-ট্রুথ: infra/mcp-control-plane/src/index.ts (server.tool ডটকে আন্ডারস্কোরে
+# স্যানিটাইজ করে) ও tools/integrations.tools.ts।
+# বাংলা মন্তব্য: লাইভ wire-এ স্যানিটাইজড আন্ডারস্কোর নামই রেজিস্টার হয়।
 CANONICAL_WRITE_TOOLS: tuple[str, ...] = (
-    "github.push_file",
-    "github.create_branch",
-    "github.create_pr",
+    "github_push_file",
+    "github_create_branch",
+    "github_create_pr",
 )
 
 MIN_TOOL_COUNT = 100  # বাসি বিল্ডেও ~200 টুল থাকে; এর নিচে হলে অন্য সমস্যা
 
-# Retired underscore নাম (tombstones #2640, deprecatedSince 2026-10-29) —
-# এগুলো লাইভ তালিকায় দেখা গেলে সেটা বাসি বিল্ডের সবচেয়ে সস্তা প্রমাণ।
-RETIRED_UNDERSCORE_MARKERS: tuple[str, ...] = ("github_create_issue", "github_list_prs")
+# বাংলা মন্তব্য: index.ts-এ ডট→আন্ডারস্কোর স্যানিটাইজেশনের কারণে github_create_issue ও
+# github_list_prs ফ্রেশ বিল্ডেরই বৈধ wire-নাম — তাই এগুলো retired মার্কার নয়।
+RETIRED_UNDERSCORE_MARKERS: tuple[str, ...] = ()
 
 RENDER_SERVICE_ID = "srv-dbv1u0ou01pc73cil0tg"
 OLD_ROOT_DIR = "infrastructure/mcp-control-plane"
@@ -168,7 +169,7 @@ def _post_json(base_url: str, payload: dict[str, Any], session: str | None) -> t
         base_url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST"
     )
     try:
-        with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+        with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:  # nosec B310 - HTTPS MCP Tower conformance probe only
             return response.status, dict(response.headers), response.read().decode("utf-8", errors="replace")
     except urllib.error.HTTPError as error:
         return error.code, dict(error.headers or {}), error.read().decode("utf-8", errors="replace")
@@ -178,8 +179,68 @@ def _session_id(headers: dict[str, str]) -> str:
     return headers.get("Mcp-Session-Id") or headers.get("mcp-session-id") or ""
 
 
+_MAX_TOOL_PAGES = 50  # বাংলা: pagination loop-এর নিরাপত্তা সীমা — সীমা ছাড়ালে ব্যর্থ, অনুমান নয়।
+
+
+def extract_next_cursor(payload: str | bytes) -> Any:
+    """tools/list রেসপন্সের ``result.nextCursor`` (পরের পাতা), সার্ভার যে ধরনে দেয় সেভাবেই।
+
+    লাইভ Tower ``200`` (সংখ্যা) পাঠায়; cursor অপরিবর্তিত ফেরত দিতে হয়, নইলে পরের পাতা মেলে না।
+
+    বাংলা (#2694 তদন্ত): Tower tools/list পাতায় ভাগ করে (page size 200)। প্রথম পাতা
+    পড়ে থেমে গেলে canonical write টুল পরের পাতায় থাকলেও "বাসি বিল্ড" ভুল রায় আসে।
+    """
+    if isinstance(payload, bytes):
+        payload = payload.decode("utf-8", errors="replace")
+    text = payload.strip()
+    candidates = [text] if text.startswith("{") else [
+        line[5:].strip() for line in text.splitlines() if line.startswith("data:")
+    ]
+    for candidate in candidates:
+        try:
+            obj = json.loads(candidate)
+        except json.JSONDecodeError:
+            continue
+        result = obj.get("result") if isinstance(obj, dict) else None
+        if isinstance(result, dict) and isinstance(result.get("tools"), list):
+            cursor = result.get("nextCursor")
+            return None if cursor in (None, "") else cursor
+    return None
+
+
+def _collect_tool_names(base_url: str, session: str | None) -> tuple[int, list[str]]:
+    """সব পাতার tools/list জোড়া দিয়ে নাম সংগ্রহ; (exit_code, names)।
+
+    ব্যর্থ = 2: HTTP/পার্স ব্যর্থতা, একই cursor পুনরাবৃত্তি, বা পাতা-সীমা ছাড়ানো।
+    """
+    names: list[str] = []
+    seen_cursors: set[str] = set()
+    cursor: Any = None
+    for page in range(_MAX_TOOL_PAGES):
+        params: dict[str, Any] = {"cursor": cursor} if cursor is not None else {}
+        status, _, body = _post_json(
+            base_url,
+            {"jsonrpc": "2.0", "id": 2 + page, "method": "tools/list", "params": params},
+            session,
+        )
+        if status != 200:
+            return 2, []
+        try:
+            names.extend(extract_tool_names(body))
+            cursor = extract_next_cursor(body)
+        except ValueError:
+            return 2, []
+        if cursor is None:
+            return 0, names
+        key = json.dumps(cursor, sort_keys=True)
+        if key in seen_cursors:
+            return 2, []
+        seen_cursors.add(key)
+    return 2, []
+
+
 def probe_live(base_url: str) -> tuple[int, list[str]]:
-    """লাইভ handshake → initialized → tools/list; (exit_code, tool_names)।"""
+    """লাইভ handshake → initialized → সব পাতার tools/list; (exit_code, tool_names)।"""
     init_payload = {
         "jsonrpc": "2.0",
         "id": 1,
@@ -190,21 +251,13 @@ def probe_live(base_url: str) -> tuple[int, list[str]]:
             "clientInfo": {"name": "ops-ci-tower-conformance", "version": "1.0"},
         },
     }
-    status, headers, body = _post_json(base_url, init_payload, None)
+    status, headers, _body = _post_json(base_url, init_payload, None)
     if status != 200:
         return 2, []
     session = _session_id(headers)
     if session:
         _post_json(base_url, {"jsonrpc": "2.0", "method": "notifications/initialized"}, session)
-    status, _, body = _post_json(
-        base_url, {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}, session
-    )
-    if status != 200:
-        return 2, []
-    try:
-        return 0, extract_tool_names(body)
-    except ValueError:
-        return 2, []
+    return _collect_tool_names(base_url, session)
 
 
 def self_test() -> int:
@@ -226,10 +279,10 @@ def self_test() -> int:
             "result": {
                 "tools": [
                     {"name": "status"},
-                    {"name": "github.create_issue"},
-                    {"name": "github.push_file"},
-                    {"name": "github.create_branch"},
-                    {"name": "github.create_pr"},
+                    {"name": "github_create_issue"},
+                    {"name": "github_push_file"},
+                    {"name": "github_create_branch"},
+                    {"name": "github_create_pr"},
                 ]
             }
         }

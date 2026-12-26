@@ -1,0 +1,65 @@
+[
+  {
+    "status": "promoted",
+    "domain": "deployment",
+    "topic": "stale-deploy-detection",
+    "insight": "লাইভ MCP টুল-সেন্সাসে tombstoned underscore নাম (github_create_issue) দেখা গেলে রানটাইম বাসি বিল্ড চালাচ্ছে নিশ্চিত",
+    "reusable_pattern": "canonical write টুল সেট (github.push_file/create_branch/create_pr) অনুপস্থিতি + retired নামের উপস্থিতি = fail-loud stale verdict, exit non-zero",
+    "source": "FinalAuditMCPCheck job 582235, ops/ci/mcp_tower_live_conformance.py live probe 2026-12-24",
+    "confidence": 0.92
+  },
+  {
+    "status": "promoted",
+    "domain": "deployment",
+    "topic": "render-rootdir-drift",
+    "insight": "Render সার্ভিস srv-dbv1u0ou01pc73cil0tg এর rootDir 'infrastructure/mcp-control-plane' আটকে — reorg-এর পর সঠিক পাথ 'infra/mcp-control-plane', তাই autoDeploy প্রতিবার ব্যর্থ",
+    "reusable_pattern": "রিপো render.yaml সঠিক হলেও blueprint re-apply না হলে ড্রিফট থেকে যায় — dashboard rootDir সংশোধন + manual deploy + probe exit 0 যাচাই",
+    "source": "tower_render_probe.py দিয়ে render_manage service config, 2026-12-24",
+    "confidence": 0.9
+  },
+  {
+    "status": "promoted",
+    "domain": "security",
+    "topic": "knowledge-intake-gate",
+    "insight": "knowledge-inbox intake gate শুধু ভ্যালিড প্যাকেট quarantine-এ নেয় এবং SHA-256 receipt রাখে, auto_promoted গণনা সহ সারসংক্ষেপ দেয়",
+    "reusable_pattern": "intake SECRET_RE secret-scan থেকে best_only_selector._secret_hit পর্যন্ত একই রেগেক্স রিইউজ — দ্বৈত রক্ষণাবেক্ষণ দূর",
+    "source": "ops/ci/knowledge_inbox_intake.py + ops/knowledge/best_only_selector.py অডিট, 2026-12-24",
+    "confidence": 0.85
+  },
+  {
+    "status": "promoted",
+    "domain": "security",
+    "topic": "pr-merge-laser-rule",
+    "insight": "issue #7 অডিট-টেবিল নিয়ম: PR squash-merge হলে সংশ্লিষ্ট row status claimed থেকে implemented হবে — PR #2641 merge 2026-12-21 16:51 UTC প্রমাণিত",
+    "reusable_pattern": "merge timestamp + merged_by evidence ছাড়া status রূপান্তর নিষিদ্ধ; লেজার কমেন্টে verification টেবিল বাধ্যতামূলক",
+    "source": "github_list_prs pull_number=2641 লাইভ যাচাই, 2026-12-24",
+    "confidence": 0.88
+  },
+  {
+    "status": "promoted",
+    "domain": "architecture",
+    "topic": "tiny-brain-corpus-ladder",
+    "insight": "tiny brain প্রশিক্ষণ ধাপে ধাপে বাড়ছে: corpus 68 → 86 → 100 → 197 রাউন্ড, প্রতিটি রাউন্ড dupe-check ও schema-strict {text,label,split}",
+    "reusable_pattern": "NFC casefold normalize করে dedup + প্রতি লেবেল-স্প্লিট ব্যালান্স বজায় রেখে বাংলা/বাংলিশ/ইংরেজি উদাহরণ যোগ",
+    "source": "infra/hf-tiny-brain-space/security_intent_training.jsonl corpus অডিট 2026-12-24",
+    "confidence": 0.87
+  },
+  {
+    "status": "promoted",
+    "domain": "operations",
+    "topic": "tower-read-evidence",
+    "insight": "টাওয়ারের github_list_prs pull_number প্যারাম দিয়ে পুরনো PR-এর লাইভ রায় (merged/mergedAt) এক কলে পাওয়া যায় — anon API 403-budget এড়ায়",
+    "reusable_pattern": "PR অবস্থা যাচাইয়ে per_page=100 রি-প্রোব আগে, তারপর outage ফাইলিং; targetRepo echo দিয়ে row সত্যায়ন",
+    "source": "Tower tools/list স্কিমা #3368 R81 নোট + লাইভ কল 2026-12-24",
+    "confidence": 0.84
+  },
+  {
+    "status": "promoted",
+    "domain": "operations",
+    "topic": "best-only-selector-gates",
+    "insight": "best_only_selector পাঁচ স্তরের গেট: confidence>=0.7, পাঁচ ফিল্ড স্কিমা, secret-scan, SHA-256 dedup, domain_cap=3 — output কখনো trusted নয়, status=candidate",
+    "reusable_pattern": "promoted pool খালি হলে সৎ সারসংক্ষেপ + honest remainder — কখনো মিথ্যা পূর্ণতা নয়",
+    "source": "PR #2693 (merged 2026-12-23) কোড রিভিউ, 2026-12-24",
+    "confidence": 0.86
+  }
+]

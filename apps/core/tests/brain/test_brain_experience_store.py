@@ -18,11 +18,22 @@ class FakeDecisionStore(SupabaseDecisionMetadataStore):
             hash_key="stable-test-hmac-key-for-brain-tests-2026",
         )
         self.rows: list[dict[str, Any]] = []
+        self.shadow_rows: list[dict[str, Any]] = []
 
-    def _request(self, method: str, params: dict[str, str], payload: dict[str, Any] | None = None) -> Any:
+    def _request(
+        self,
+        method: str,
+        params: dict[str, str],
+        payload: dict[str, Any] | None = None,
+        *,
+        table: str = "decision_metadata",
+    ) -> Any:
         if method == "POST":
             assert payload is not None
-            self.rows.append(payload)
+            if table == "brain_shadow_comparisons":
+                self.shadow_rows.append(payload)
+            else:
+                self.rows.append(payload)
             return []
         tenant_filter = params["tenant_id"].removeprefix("eq.")
         return [row for row in self.rows if row["tenant_id"] == tenant_filter]
@@ -240,3 +251,71 @@ def test_storage_configuration_requires_dedicated_service_role_and_hash_secret(m
     monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "service-role")
     monkeypatch.setenv("BRAIN_EXPERIENCE_HASH_KEY", "short")
     assert SupabaseDecisionMetadataStore.from_env() is None
+
+
+def test_record_shadow_comparison_stores_only_bounded_telemetry() -> None:
+    store = FakeDecisionStore()
+    store.record_shadow_comparison(
+        decision_id="decision-42",
+        tenant_id="tenant-a",
+        comparison={
+            "agree": False,
+            "differences": ["intent", "required_capabilities"],
+            "legacy": {"intent": "generate_image"},
+            "semantic": {
+                "intent": "general",
+                "classifier": "semantic-experience-v1",
+                "classification_score": 0.0517,
+                "abstain": True,
+            },
+        },
+    )
+    assert len(store.shadow_rows) == 1
+    row = store.shadow_rows[0]
+    assert row["decision_id"] == "decision-42"
+    assert row["agree"] is False
+    assert row["differences"] == ["intent", "required_capabilities"]
+    assert row["legacy_intent"] == "generate_image"
+    assert row["semantic_classifier"] == "semantic-experience-v1"
+    assert row["semantic_confidence"] == 0.0517
+    assert row["semantic_abstain"] is True
+    # Telemetry must never carry raw task text or free-form payloads.
+    assert set(row) == {
+        "decision_id",
+        "tenant_id",
+        "agree",
+        "differences",
+        "legacy_intent",
+        "semantic_intent",
+        "semantic_classifier",
+        "semantic_confidence",
+        "semantic_abstain",
+    }
+    assert store.rows == []
+
+
+def test_shadow_route_persists_comparison_telemetry_best_effort(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ENV", "test")
+    monkeypatch.delenv("RENDER", raising=False)
+    monkeypatch.setenv("BRAIN_AUTH_TOKEN", "")
+    monkeypatch.setattr(brain_main, "BRAIN_AUTH_TOKEN", "")
+    store = FakeDecisionStore()
+    monkeypatch.setattr(brain_main, "get_experience_store", lambda: store)
+    brain_main.DECISION_CACHE.clear()
+    client = TestClient(brain_main.app)
+
+    response = client.post(
+        "/v1/brain/route",
+        json={
+            "task": "create a picture of a boat on a lake at sunset",
+            "tenant_id": "tenant-a",
+            "planner_mode": "shadow",
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["planner_comparison"]["agree"] in {True, False}
+    assert len(store.shadow_rows) == 1
+    assert store.shadow_rows[0]["decision_id"] == body["decision_id"]
+    assert "boat" not in str(store.shadow_rows[0])

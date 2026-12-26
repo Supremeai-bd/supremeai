@@ -15,6 +15,8 @@ import {
   mapPerformanceSnapshot,
   truncateToCap,
   resolveChromeCandidates,
+  probeDevtoolsRunner,
+  rmTempDirBestEffort,
 } from "./src/adapters/devtools/cdp.js";
 
 let failures = 0;
@@ -151,6 +153,58 @@ function main(): void {
       fallback.length >= 1 && fallback.every((c) => typeof c === "string" && c.length > 0),
       JSON.stringify(fallback),
     );
+
+    // বাংলা মন্তব্য (#2760): runner-launch probe — ভাঙা/বাসি রানার নীরবে census
+    // ঢেকে রাখতে পারবে না। এখানে pure/নিরাপদ পথগুলোই যাচাই হয়; আসল লঞ্চ-স্মোক
+    // আলাদা টেস্টে (test_devtools_runner_launch.ts)।
+    section("P7 devtools runner probe (#2760)");
+    const obscuraProbe = probeDevtoolsRunner(3000, "/usr/local/bin/obscura");
+    check(
+      "obscura-only candidate -> degraded (CDP unproven, live exit-127 evidence)",
+      obscuraProbe.status === "degraded" && obscuraProbe.probedBinary === null && obscuraProbe.candidates.length === 1,
+      JSON.stringify(obscuraProbe).slice(0, 220),
+    );
+    const missingProbe = probeDevtoolsRunner(3000, "/nonexistent/cdp-chrome-binary");
+    check(
+      "nonexistent explicit binary -> degraded with ENOENT reason (no crash)",
+      missingProbe.status === "degraded" && /ENOENT|not found/i.test(missingProbe.reason),
+      JSON.stringify(missingProbe).slice(0, 220),
+    );
+    const hostProbe = probeDevtoolsRunner(8000);
+    check(
+      "host probe returns one of the three honest statuses",
+      ["healthy", "degraded", "unhealthy"].includes(hostProbe.status),
+      JSON.stringify(hostProbe).slice(0, 220),
+    );
+    if (hostProbe.status === "healthy") {
+      check(
+        "host probe healthy carries version + latency evidence",
+        typeof hostProbe.version === "string" && hostProbe.version.length > 0 && typeof hostProbe.latencyMs === "number",
+        JSON.stringify(hostProbe).slice(0, 220),
+      );
+    } else {
+      console.log(`  (host has no launch-verified CDP runner — degraded/unhealthy reason: ${hostProbe.reason})`);
+    }
+
+    // বাংলা মন্তব্য (#2760 follow-up): tmp-dir cleanup best-effort — SIGKILL-পরবর্তী
+    // exit-flush race (লাইভ ENOTEMPTY প্রমাণিত) আর কখনো টুল-জবাব ভাঙবে না।
+    section("P8 rmTempDirBestEffort cleanup contract");
+    {
+      const { mkdtempSync, mkdirSync, writeFileSync, existsSync } = await import("node:fs");
+      const { tmpdir } = await import("node:os");
+      const { join } = await import("node:path");
+      const d1 = mkdtempSync(join(tmpdir(), "rmtest-ok-"));
+      writeFileSync(join(d1, "f.txt"), "x");
+      rmTempDirBestEffort(d1);
+      check("non-empty dir removed", !existsSync(d1));
+      rmTempDirBestEffort(d1);
+      check("already-removed dir is a no-op (no throw)", !existsSync(d1));
+      const d2 = mkdtempSync(join(tmpdir(), "rmtest-nested-"));
+      mkdirSync(join(d2, "a"), { recursive: true });
+      writeFileSync(join(d2, "a", "b.txt"), "y");
+      rmTempDirBestEffort(d2);
+      check("nested tree removed", !existsSync(d2));
+    }
 
     console.log(failures === 0 ? "\nALL PASS" : `\nFAILED: ${failures}`);
     process.exit(failures === 0 ? 0 : 1);

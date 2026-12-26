@@ -22,8 +22,6 @@ export interface PendingRollout {
   standby_health: string;
   old_active_url: string;
   expected_active_url: string;
-  old_active_service_id?: string;
-  old_active_key_env?: string;
   deploy_id: string;
   target_sha: string;
 }
@@ -34,17 +32,8 @@ export const PENDING_ROLLOUT_KEYS = [
   'PENDING_ROLLOUT_ACTIVE_MCP_BACKEND',
 ] as const;
 
-const RENDER_API_KEY_ENV_NAMES = new Set([
-  'RENDER_API_KEY_1',
-  'RENDER_API_KEY_2',
-  'RENDER_API_KEY_3',
-  'RENDER_API_KEY_4',
-  'RENDER_API_KEY_5',
-  'RENDER_API_KEY_PAYKARI',
-]);
 const FULL_SHA_RE = /^[0-9a-f]{40}$/;
 const DEPLOY_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
-const SERVICE_ID_RE = /^srv-[a-z0-9]+$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -91,60 +80,27 @@ async function deletePendingIfUnchanged(
   return true;
 }
 
-async function triggerOldActiveSync(
-  pending: PendingRollout,
-  env: BlueGreenCronEnv,
-  fetchImpl: typeof fetch,
-): Promise<void> {
-  const serviceId = pending.old_active_service_id?.trim() ?? '';
-  const keyName = pending.old_active_key_env?.trim() ?? '';
-  if (!SERVICE_ID_RE.test(serviceId) || !RENDER_API_KEY_ENV_NAMES.has(keyName)) return;
-  const renderKey = typeof env[keyName] === 'string' ? (env[keyName] as string).trim() : '';
-  if (!renderKey) return;
-
+async function isHealthResponseReady(kvKey: string, response: Response): Promise<boolean> {
+  if (response.status !== 200) return false;
+  const contentType = response.headers.get('content-type') || '';
+  if (!contentType.toLowerCase().includes('application/json')) {
+    return true;
+  }
   try {
-    const serviceResponse = await fetchImpl(`https://api.render.com/v1/services/${serviceId}`, {
-      method: 'GET',
-      redirect: 'manual',
-      headers: { Authorization: `Bearer ${renderKey}`, Accept: 'application/json' },
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!serviceResponse.ok) return;
-    const servicePayload = await serviceResponse.json() as unknown;
-    const service = isRecord(servicePayload) && isRecord(servicePayload.service)
-      ? servicePayload.service
-      : servicePayload;
-    const expectedOrigin = normalizeBackendUrl(pending.old_active_url);
-    const actualOrigin = isRecord(service) && isRecord(service.serviceDetails)
-      ? normalizeBackendUrl(service.serviceDetails.url)
-      : undefined;
-    if (
-      !isRecord(service)
-      || service.id !== serviceId
-      || typeof expectedOrigin !== 'string'
-      || actualOrigin !== expectedOrigin
-    ) {
-      return;
+    const body = (await response.json()) as unknown;
+    if (!isRecord(body)) return true;
+    const status = typeof body.status === 'string' ? body.status.toLowerCase() : '';
+    if (status === 'down' || status === 'error' || status === 'unhealthy' || status === 'starting') {
+      return false;
     }
-
-    const response = await fetchImpl(`https://api.render.com/v1/services/${serviceId}/deploys`, {
-      method: 'POST',
-      redirect: 'manual',
-      headers: {
-        Authorization: `Bearer ${renderKey}`,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      // Keep both slots on the exact same source revision after promotion.
-      body: JSON.stringify({ clearCache: 'do_not_clear', commitId: pending.target_sha }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!response.ok) {
-      console.warn('Blue-Green old-active sync was not accepted by Render.');
+    if (kvKey === 'ACTIVE_API_BACKEND' && body.ready === false) {
+      return false;
     }
-  } catch (err) {
-    // Non-fatal: traffic is already on the verified standby; mesh parity can retry.
-    console.debug('[blue-green] old-active sync failed (non-fatal):', err);
+    // বাংলা মন্তব্য (P1-7): MCP-তে optional Kaggle down থাকলে status='degraded' হতে পারে,
+    // তবে critical dependency fail হলে বা status down/unhealthy হলে প্রোমোট হবে না।
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -216,7 +172,7 @@ export async function runBlueGreenCron(
         headers: { Accept: 'application/json' },
         signal: AbortSignal.timeout(10_000),
       });
-      if (healthResponse.status === 200) {
+      if (await isHealthResponseReady(pending.kv_key, healthResponse)) {
         const releaseResponse = await fetchImpl(`${standbyUrl}/release`, {
           method: 'GET',
           redirect: 'manual',
@@ -251,7 +207,8 @@ export async function runBlueGreenCron(
     await kv.put(pending.kv_key, standbyUrl);
     await deletePendingIfUnchanged(kv, pendingKey, raw);
     switched.push(pending.kv_key);
-    await triggerOldActiveSync(pending, env, fetchImpl);
+    // বাংলা মন্তব্য: Classic Blue-Green — সুইচের পর পুরোনো Active-এ sync deploy নয়;
+    // এটি warm rollback হিসেবে থাকবে এবং পরের deploy-এ নতুন Standby হিসেবে deploy হবে।
   }
 
   return { switched, waiting };

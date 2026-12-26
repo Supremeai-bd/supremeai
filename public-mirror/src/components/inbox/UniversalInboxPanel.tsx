@@ -38,7 +38,10 @@ import {
   userMemoryService,
   type SavedMemory,
 } from '../../services/userMemoryService';
-import { extractMemoriesFromInboxMessage } from '../../utils/inboxMemoryExtractor';
+import {
+  extractMemoriesFromInboxMessage,
+  extractMemoriesFromInboxMessageSmart,
+} from '../../utils/inboxMemoryExtractor';
 import { toast } from '../../stores/useToastStore';
 import {
   clearExpiredGmailSession,
@@ -56,6 +59,7 @@ import {
 import { useChatStore } from '../../stores/useChatStore';
 import { useI18n } from '../../utils/i18n';
 import { chatSnippet, sortInboxChats } from './InboxAiChats';
+import { DeviceBridgePairingCard } from './DeviceBridgePairingCard';
 import type { ChatSession } from '../../types';
 import type {
   InboxAvailability,
@@ -569,9 +573,51 @@ export const UniversalInboxPanel: React.FC<UniversalInboxPanelProps> = ({ onOpen
     if (!extractedInboxMemories.length) return;
     setIsSavingMemory(true);
     try {
+      // Save-time LLM enrichment: the preview above is instant keyword
+      // extraction; saving re-extracts with the semantic classifier and
+      // falls back to the preview candidates on any failure.
+      const candidates = selectedExternalItem
+        ? await extractMemoriesFromInboxMessageSmart(
+            {
+              channel: CHANNEL_META[selectedExternalItem.channel].label,
+              sender: selectedExternalItem.sender,
+              subject: selectedExternalItem.subject,
+              body: selectedDetail?.body || selectedExternalItem.snippet || '',
+              messageId: selectedExternalItem.id,
+              existingMemories: savedMemories,
+            },
+            async ({ system, user }) => {
+              const token =
+                safeStorage.getItem('supremeai_access_token') ||
+                safeStorage.getItem('supremeai_token') ||
+                '';
+              const res = await fetch(`${getGatewayBase()}/v1/chat/completions`, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                },
+                body: JSON.stringify({
+                  model: 'auto',
+                  temperature: 0.2,
+                  max_tokens: 600,
+                  messages: [
+                    { role: 'system', content: system },
+                    { role: 'user', content: user },
+                  ],
+                }),
+              });
+              if (!res.ok) throw new Error(`AI classifier returned HTTP ${res.status}`);
+              const data = (await res.json()) as {
+                choices?: Array<{ message?: { content?: string } }>;
+              };
+              return data.choices?.[0]?.message?.content || '';
+            }
+          ).catch(() => extractedInboxMemories)
+        : extractedInboxMemories;
       const res = await userMemoryService.saveStructuredItems(
         'inbox',
-        extractedInboxMemories.map((m) => ({
+        candidates.map((m) => ({
           content: m.content,
           kind: m.kind,
           sourceRef: m.sourceRef,
@@ -698,6 +744,9 @@ export const UniversalInboxPanel: React.FC<UniversalInboxPanelProps> = ({ onOpen
             <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
             <span>{t.inboxSyncNow}</span>
           </button>
+          {/* বাংলা মন্তব্য (OA-007): WhatsApp/Messenger/Instagram-এর একমাত্র official
+              দরজা Android bridge — pairing card এখানেই, disconnect কারণের ঠিক নিচে। */}
+          {activeTab !== 'telegram' && <DeviceBridgePairingCard />}
         </div>
       );
     }

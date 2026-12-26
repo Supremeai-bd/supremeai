@@ -433,7 +433,9 @@ export function registerTowerCatalogTools(server: McpServer, catalog: TowerToolC
     },
     { readOnlyHint: true, idempotentHint: true },
     async ({ tool }) => {
-      const described = await catalog.describeAsync(tool);
+      // বাংলা মন্তব্য: server.tool রেজিস্ট্রেশনে ডট→আন্ডারস্কোর হয়, তাই ডটযুক্ত নাম এলেও নরমালাইজ করা হয়।
+      const wireTool = tool.replace(/\./g, "_");
+      const described = await catalog.describeAsync(wireTool);
       if (!described.ok) return errorResult(described.error);
       return { content: [{ type: "text" as const, text: JSON.stringify(described.tool, null, 2) }] };
     },
@@ -464,7 +466,9 @@ export function registerTowerCatalogTools(server: McpServer, catalog: TowerToolC
         arguments?: Record<string, unknown>;
         confirm?: boolean;
       };
-      const result = await catalog.invoke(tool, toolArgs ?? {}, extra, { confirm });
+      // বাংলা মন্তব্য: ডটযুক্ত বা আন্ডারস্কোর যেকোনো নামেই টুল কল কাজ করবে।
+      const wireTool = tool.replace(/\./g, "_");
+      const result = await catalog.invoke(wireTool, toolArgs ?? {}, extra, { confirm });
       return result as { content: Array<{ type: "text"; text: string }> };
     },
   );

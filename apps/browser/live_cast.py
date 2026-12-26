@@ -82,7 +82,9 @@ def unregister_live_session(session_id: str) -> None:
 
 def _allowed_origins() -> frozenset[str]:
     """Parsed ``BROWSER_LIVE_ALLOWED_ORIGINS`` (comma-separated)."""
-    raw = os.getenv("BROWSER_LIVE_ALLOWED_ORIGINS", "")
+    raw = os.getenv("BROWSER_LIVE_ALLOWED_ORIGINS")
+    if raw is None:
+        raw = "https://supremeai-studio.pages.dev"
     return frozenset(part.strip() for part in raw.split(",") if part.strip())
 
 
@@ -281,7 +283,11 @@ def make_frame_forwarder(
     (CDP stops producing frames without it — flow control).
     """
 
-    def _on_frame(params: dict[str, Any], cdp_session_id: Any) -> None:
+    def _on_frame(params: dict[str, Any], cdp_session_id: Any = None) -> None:
+        # Patchright/Playwright emit only params; CDP supplies sessionId inside
+        # that object. Keep the optional second argument for recorder doubles.
+        if cdp_session_id is None:
+            cdp_session_id = params.get("sessionId", params.get("session_id"))
         async def _relay() -> None:
             try:
                 await websocket.send_json(

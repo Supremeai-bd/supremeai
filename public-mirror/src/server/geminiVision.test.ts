@@ -15,6 +15,7 @@ import {
   messageHasActualImage,
   messageHasVisionOrAttachment,
   resolveServerAutoModel,
+  sanitizeAutoModelIntentHint,
   type IncomingChatMessage,
 } from './geminiVision';
 
@@ -193,6 +194,65 @@ describe('geminiVision helpers', () => {
       ])
     ).toBe('supreme-core');
     expect(resolveServerAutoModel('auto', [{ role: 'user', content: 'hi' }])).toBe('supreme-spark');
+  });
+
+  it('structural multi-part floor keeps substantive prompts off spark', () => {
+    // No frame wordlist hits this phrasing; structure alone (3 sentences,
+    // a question, >60 chars) must keep it out of the spark tier.
+    expect(
+      resolveServerAutoModel('auto', [
+        {
+          role: 'user',
+          content:
+            'Give me a slug for this heading. Also give me a one-line summary of it? And a title-case variant too please.',
+        },
+      ])
+    ).toBe('supreme-core');
+    // Short single-clause prompts still route to spark.
+    expect(resolveServerAutoModel('auto', [{ role: 'user', content: 'thanks!' }])).toBe(
+      'supreme-spark'
+    );
+  });
+
+  it('analyzer hint raises the auto tier floor but never lowers it', () => {
+    const trivial: Array<{ role: string; content: string }> = [
+      { role: 'user', content: 'thanks!' },
+    ];
+    expect(resolveServerAutoModel('auto', trivial)).toBe('supreme-spark');
+    expect(resolveServerAutoModel('auto', trivial, { complexity: 'complex' })).toBe('supreme-deep');
+    expect(resolveServerAutoModel('auto', trivial, { needs_web: true })).toBe('supremeai-web');
+    expect(resolveServerAutoModel('auto', trivial, { goal: 'deep_research' })).toBe('supreme-deep');
+    expect(resolveServerAutoModel('auto', trivial, { complexity: 'medium' })).toBe('supreme-core');
+    // Server frame (reason) outranks a modest hint floor — never lowered.
+    expect(
+      resolveServerAutoModel(
+        'auto',
+        [{ role: 'user', content: 'explain the security architecture audit and threat model' }],
+        { complexity: 'simple' }
+      )
+    ).toBe('supreme-reason');
+    // Explicit client model choice is never overridden by the hint.
+    expect(resolveServerAutoModel('supreme-spark', trivial, { complexity: 'complex' })).toBe(
+      'supreme-spark'
+    );
+  });
+
+  it('sanitizes malformed or abstaining analyzer hints to no floor', () => {
+    const trivial: Array<{ role: string; content: string }> = [
+      { role: 'user', content: 'thanks!' },
+    ];
+    expect(sanitizeAutoModelIntentHint(null)).toBeUndefined();
+    expect(sanitizeAutoModelIntentHint('complex')).toBeUndefined();
+    expect(sanitizeAutoModelIntentHint([1, 2])).toBeUndefined();
+    expect(sanitizeAutoModelIntentHint({ complexity: 'extreme' })).toBeUndefined();
+    expect(sanitizeAutoModelIntentHint({ complexity: 'complex', abstain: true })).toBeUndefined();
+    expect(
+      sanitizeAutoModelIntentHint({ complexity: 'complex', goal: 'live_web', needs_web: true })
+    ).toEqual({ complexity: 'complex', goal: 'live_web', needsWeb: true });
+    expect(resolveServerAutoModel('auto', trivial, { complexity: 'complex', abstain: true })).toBe(
+      'supreme-spark'
+    );
+    expect(resolveServerAutoModel('auto', trivial, 'nonsense')).toBe('supreme-spark');
   });
 });
 

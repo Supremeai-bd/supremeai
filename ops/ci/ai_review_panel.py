@@ -16,6 +16,7 @@ Token সাশ্রয় (escalation): প্রথমে **একটি** mo
 
 from __future__ import annotations
 
+import sys
 from typing import Any, Callable
 
 Provider = dict[str, str]
@@ -45,12 +46,22 @@ def clear(review: dict) -> bool:
 
 
 def ask_panel(prompt: str, pol: dict, providers: list[Provider], excluded: set[str],
-              call: Callable[[Provider, str], str | None],
+              call: Callable[[Provider, str], Any],
               parse: Callable[[str | None], Any],
-              vendor: Callable[[Provider], str] = lambda p: str(p.get("name"))) -> list[tuple[dict, str]]:
+              vendor: Callable[[Provider], str] = lambda p: str(p.get("name")),
+              report: dict[str, Any] | None = None) -> list[tuple[dict, str]]:
     """বাংলা: প্রতি আলাদা model-এ একটি বৈধ রায় — স্পষ্ট প্রথম রায়ে থামে (escalation)।
 
     স্বাধীন মত: যে vendor (google, meta …) ইতিমধ্যে রায় দিয়েছে বা ২ বার ব্যর্থ, অন্য vendor বাকি থাকলে তাকে বাদ।
+
+    Dead-key circuit-breaker (2026-12-26, #2835-এর বিচ্ছিন্নতা): aggregator গুলো
+    (openrouter/kilo) একই মৃত key দিয়ে অনেক vendor-এর model দেয় — vendor ভিন্ন
+    হলেও key এক। আগে এক মৃত key-ই ৫/৮ attempt budget পুড়িয়ে দিত (401×5) আর
+    timeout-ও ৩০সে করে খেত। এখন: `call` tagged tuple `(text, status)` দিলে
+    401/403 → ওই (provider,key) পুরো dead, 429 → ওই (key,model) dead,
+    timeout/unparseable ২ বার → dead, `suspended` (403 CONSUMER_SUSPENDED) →
+    পুরো provider lane বন্ধ। Dead entry skip budget-এ গণা হয় না।
+    `report` dict দেওয়া হলে diagnostics তাতে ভরে (comment/log-এ দেখানোর জন্য)।
     """
     size = max(1, int(pol.get("panel_size", 3)))
     escalate = bool(pol.get("panel_escalate", True))
@@ -60,12 +71,54 @@ def ask_panel(prompt: str, pol: dict, providers: list[Provider], excluded: set[s
     spent: dict[str, int] = {}  # বাংলা: vendor → রায় বা ব্যর্থতার সংখ্যা
     voted: set[str] = set()
     attempts = 0
+    dead_keys: set[tuple[str, str]] = set()       # বাংলা: (provider, key) — 401/403 বা ২×timeout/parse-fail
+    dead_models: set[tuple[str, str, str]] = set()  # বাংলা: (provider, key, model) — 429 বা keyless হলে auth-fail
+    dead_providers: set[str] = set()              # বাংলা: provider নাম — 403 CONSUMER_SUSPENDED হলে পুরো lane বন্ধ
+    soft_fails: dict[tuple[str, str], int] = {}   # বাংলা: (provider,key) → timeout/unparseable সংখ্যা
+    failures: dict[str, int] = {}                 # বাংলা: "openrouter http_401" → গণনা (log/comment diagnostics)
+    skipped_dead = 0
+
+    def _key_id(prov: Provider) -> tuple[str, str]:
+        return str(prov.get("name") or ""), str(prov.get("key") or "")
+
+    def _model_id(prov: Provider) -> tuple[str, str, str]:
+        return (*_key_id(prov), str(prov.get("model") or ""))
+
+    def _mark_dead(prov: Provider, model_only: bool = False) -> None:
+        if model_only or not _key_id(prov)[1]:
+            dead_models.add(_model_id(prov))
+        else:
+            dead_keys.add(_key_id(prov))
+
+    def _note_failure(prov: Provider, status: str, parsed_ok: bool) -> None:
+        label = f"{prov.get('name') or '?'} {status}"
+        failures[label] = failures.get(label, 0) + 1
+        kid = _key_id(prov)
+        if status == "suspended":
+            # বাংলা: consumer/project suspended — একই provider-এর অন্য key-ও একই
+            # project/org-এর হতে পারে; এই run-এ lane বন্ধ (retry নয়, hit নয়)।
+            dead_providers.add(str(prov.get("name") or ""))
+            print(f"::error::LLM provider {prov.get('name')} consumer suspended "
+                  "(CONSUMER_SUSPENDED); lane disabled for this run.", file=sys.stderr)
+        elif status in ("http_401", "http_403"):
+            _mark_dead(prov)
+        elif status == "http_429":
+            _mark_dead(prov, model_only=True)
+        elif status == "timeout" or (status == "ok" and not parsed_ok):
+            soft_fails[kid] = soft_fails.get(kid, 0) + 1
+            if soft_fails[kid] >= 2:
+                _mark_dead(prov)
+
     for index, provider in enumerate(providers):
         model = f"{provider.get('name')}/{provider.get('model')}"
         if provider.get("model") in excluded or model in done:
             continue
         if attempts >= budget or len(votes) >= size or (escalate and len(votes) == 1 and clear(votes[0][0])):
             break
+        if (str(provider.get("name") or "") in dead_providers
+                or _key_id(provider) in dead_keys or _model_id(provider) in dead_models):
+            skipped_dead += 1
+            continue  # বাংলা: মৃত key/model/suspended lane — budget না পুড়িয়ে পরের জীবিতটায়
         who = vendor(provider)
         if who in voted or spent.get(who, 0) >= 2:
             rest = {vendor(p) for p in providers[index + 1:] if p.get("model") not in excluded}
@@ -73,12 +126,31 @@ def ask_panel(prompt: str, pol: dict, providers: list[Provider], excluded: set[s
                 continue  # বাংলা: অন্য vendor বাকি — আগে তার মত
         attempts += 1
         spent[who] = spent.get(who, 0) + 1
-        parsed = parse(call(provider, prompt))
+        raw = call(provider, prompt)
+        if isinstance(raw, tuple) and len(raw) == 2:  # বাংলা: tagged (text, status) — verifier.call_llm_provider_tagged
+            text, status = raw[0], str(raw[1] or "error")
+        else:
+            text, status = raw, ("ok" if raw else "error")
+        parsed = parse(text)
         if isinstance(parsed, dict) and str(parsed.get("recommendation", "")).upper() in RECOMMENDATIONS:
             parsed["recommendation"] = str(parsed["recommendation"]).upper()
             votes.append((parsed, model))
             done.add(model)
             voted.add(who)
+        else:
+            if status == "ok":
+                print(f"::notice::LLM provider {provider.get('name')} model {provider.get('model')} "
+                      "returned an unparseable verdict; trying next.", file=sys.stderr)
+            _note_failure(provider, status, parsed_ok=False)
+    if report is not None:
+        report.update({
+            "attempts": attempts,
+            "verdicts": len(votes),
+            "skipped_dead": skipped_dead,
+            "failures": dict(failures),
+            "dead_keys": sorted(f"{name} key" for name, _ in dead_keys),
+            "suspended_providers": sorted(dead_providers),
+        })
     return votes
 
 

@@ -2325,10 +2325,6 @@
    "POST"
   ],
   [
-   "/admin-api/tenant-limits/admin-api/tenants/{tenant_id}/reset",
-   "POST"
-  ],
-  [
    "/admin-api/tenant-limits/{tenant_id}/reset",
    "POST"
   ],
@@ -4053,6 +4049,11 @@
    "PUT"
   ]
  ],
- "dropped": [],
- "note": "বাংলা: `(METHOD path)` তালিকা — স্পেক থেকে কোনো operation হারালে openapi_spec_parity_guard ধরে ফেলে। `dropped` = সচেতনভাবে বাদ দেওয়া।"
+ "dropped": [
+  [
+   "/admin-api/tenant-limits/admin-api/tenants/{tenant_id}/reset",
+   "POST"
+  ]
+],
+ "note": "বাংলা: `(METHOD path)` তালিকা — স্পেক থেকে কোনো operation হারালে openapi_spec_parity_guard ধরে ফেলে। `dropped` = সচেতনভাবে বাদ দেওয়া। 2026-12-26: 'POST /admin-api/tenant-limits/admin-api/tenants/{tenant_id}/reset' সচেতনভাবে বাদ — doubled-prefix garbage path hard-cut (Rule 12/13; আসল /admin-api/tenants সারফেস admin_dashboard/endpoints_users.py-তে)।"
 }

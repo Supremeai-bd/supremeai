@@ -9,7 +9,7 @@ Why this suite exists (owner P1 #4 — tenant isolation evidence):
     প্রতিটি route-এ get_current_platform_admin dependency থাকা ঐচ্ছিক নয়, এটাই
     isolation চুক্তি। এই স্যুট সেই wiring কনট্র্যাক্ট + প্রতিটি endpoint-এর
     lifecycle (create 409/tier-defaults, update 400/404, delete 404, usage
-    Redis→Supabase fallback, reset triple-route) লক করে।
+    Redis→Supabase fallback, reset dual-route) লক করে; মৃত tenants-alias hard-cut করা হয়েছে (Rule 12/13)।
 
 DB strategy:
     `_get_db` runtime-এ `database.supabase_client.db` import করে (function-level
@@ -254,44 +254,32 @@ class TestPlatformAdminIsolationWiring:
             "router-level dependencies must pin get_current_platform_admin"
         )
 
-    def test_tenants_router_level_dependency_declared(self):
-        from api.dependencies import get_current_platform_admin
-        from api.routes.tenant_admin import tenants_router
+    def test_tenants_alias_router_hard_cut(self):
+        """Rule 12/13 hard-cut verification: the dead duplicate alias router is gone.
 
-        assert any(
-            d.dependency is get_current_platform_admin for d in tenants_router.dependencies
-        ), "tenants_router-level dependencies must pin get_current_platform_admin"
-
-    def test_tenants_router_nested_into_primary(self):
-        """Verify tenants_router is nested via include_router.
-
-        FastAPI behavior is version-dependent here: some versions retain
-        include_router() results as _IncludedRouter sentinels in
-        router.routes (no .path attribute until mounted on an app); others
-        expand them eagerly into APIRoute objects carrying the concatenated
-        prefix. We accept BOTH fingerprints — (a) a sentinel entry (checked
-        by class name so subclassing cannot fool it), OR (b) an expanded
-        APIRoute whose path embeds the tenants prefix. Either one is the
-        unmistakable fingerprint of an include_router() call.
+        বাংলা: tenants_router nested include-এ doubled-prefix garbage path বানাত
+        (লাইভে অগম্য, consumer শূন্য, parity-তে orphan-ট্যাগড)। আসল /admin-api/tenants
+        সারফেস admin_dashboard/endpoints_users.py-ই সরবরাহ করে।
         """
-        from api.routes.tenant_admin import router, tenants_router
-        from fastapi.routing import APIRoute as _APIRoute
+        import api.routes.tenant_admin as tenant_admin
 
-        assert tenants_router.prefix == "/admin-api/tenants", (
-            "tenants_router prefix must be /admin-api/tenants"
+        assert not hasattr(tenant_admin, "tenants_router"), (
+            "tenants_router was deliberately hard-cut (duplicate alias, unreachable "
+            "doubled-prefix mount) — do not reintroduce; the real /admin-api/tenants "
+            "surface lives in admin_dashboard/endpoints_users.py"
         )
-        has_sentinel = any(
-            type(r).__name__ in {"_IncludedRouter", "IncludedRouter"} for r in router.routes
-        )
-        expanded_nested = [
+
+    def test_no_nested_tenants_include_in_primary_router(self):
+        from api.routes.tenant_admin import router
+
+        nested = [
             r
             for r in router.routes
-            if isinstance(r, _APIRoute)
-            and getattr(r, "path", "").endswith(f"{tenants_router.prefix}/{{tenant_id}}/reset")
+            if "admin-api/tenants" in getattr(r, "path", "")
+            or type(r).__name__ in {"_IncludedRouter", "IncludedRouter"}
         ]
-        assert has_sentinel or expanded_nested, (
-            "tenants_router must be included into the primary router "
-            "(no _IncludedRouter sentinel and no expanded nested route found)"
+        assert not nested, (
+            f"primary router must not carry a nested tenants include: {nested}"
         )
 
     def test_reset_dual_primary_route_registration(self):
@@ -305,20 +293,12 @@ class TestPlatformAdminIsolationWiring:
         found = {r.path for r in router.routes if hasattr(r, "path") and r.path in reset_paths}
         assert found == reset_paths, f"missing reset registrations: {reset_paths - found}"
 
-    def test_tenants_router_nesting_produces_doubled_prefix_flagged(self):
-        """⚠️ OWNER DECISION FLAG (wiring gap, audit dormant-class).
+    def test_doubled_prefix_garbage_path_removed(self):
+        """Flipped owner-decision lock: the doubled-prefix path is CUT, not locked.
 
-        router.include_router(tenants_router) concatenates prefixes: the
-        intended /admin-api/tenants/{tenant_id}/reset surface mounts as
-        /admin-api/tenant-limits/admin-api/tenants/... — unreachable at the
-        documented path. NOT "fixed" here (wire-first: mounting mechanics are
-        owner design); this test LOCKS the current reality so the owner's
-        eventual fix flips it deliberately. Decision item filed in PR body.
-
-        Implementation note: FastAPI only expands nested include_router() paths
-        into the OpenAPI schema. We therefore inspect bare.openapi()["paths"]
-        instead of bare.routes directly (which retains unexpanded _IncludedRouter
-        sentinels in modern FastAPI).
+        বাংলা: আগের টেস্ট বর্তমান বাস্তবতা লক করত (OWNER DECISION FLAG) — Rule 12/13
+        hard-cut-এ সেই সিদ্ধান্ত এখন সমাধান: garbage path আর OpenAPI-তে নেই, আর দুটি
+        ক্যানোনিকাল reset পাথ অক্ষত। প্রমাণ-চেইন: সংশ্লিষ্ট issue + PR ai-decision-record।
         """
         from api.routes.tenant_admin import router
         from fastapi import FastAPI
@@ -326,9 +306,14 @@ class TestPlatformAdminIsolationWiring:
         bare = FastAPI()
         bare.include_router(router)
         doubled = "/admin-api/tenant-limits/admin-api/tenants/{tenant_id}/reset"
-        assert doubled in bare.openapi()["paths"], (
-            f"nested tenants router path changed: expected {doubled} in registry"
+        assert doubled not in bare.openapi()["paths"], (
+            "doubled-prefix garbage path must stay removed (hard-cut, Rule 12/13)"
         )
+        for primary in (
+            "/admin-api/tenant-limits/{tenant_id}/reset",
+            "/admin-api/tenant-limits/{tenant_id}/reset-usage",
+        ):
+            assert primary in bare.openapi()["paths"], f"primary reset path lost: {primary}"
 
     async def test_unauthenticated_request_rejected_without_bypass(self, monkeypatch):
         """No override + bypass disabled → real admin chain runs → 401/403.
@@ -998,14 +983,17 @@ class TestResetUsage:
             "wiring-gap tests + file note (owner decision resolved?)"
         )
 
-    async def test_reset_handler_reachable_via_nested_doubled_path(self, client, monkeypatch):
-        """The tenants_router-registered handler works — only its mounted
-        path is malformed. Proves the handler (not the route fn) is sound.
+    async def test_reset_garbled_doubled_path_hard_cut_404(self, client, monkeypatch):
+        """Flipped: the garbled doubled-prefix path now 404s (hard-cut).
+
+        বাংলা: handler নিজে সুস্থ ছিল, কিন্তু তার মাউন্ট-পাথ malformed ছিল —
+        সেই মৃত ডুপ্লিকেট মাউন্ট সম্পূর্ণ কাটা হয়েছে; ক্যানোনিকাল দুই পাথ এখনও 200।
         """
         _patch_redis(monkeypatch, FakeRedisQueue(store={"rate:t-1:tokens": 1}))
         resp = await client.post("/admin-api/tenant-limits/admin-api/tenants/t-1/reset")
-        assert resp.status_code == 200
-        assert resp.json()["source"] == "redis"
+        assert resp.status_code == 404, (
+            "garbled doubled-prefix path must stay hard-cut (Rule 12/13)"
+        )
 
 
 # ------------------------------------------------- db helper fallback ----

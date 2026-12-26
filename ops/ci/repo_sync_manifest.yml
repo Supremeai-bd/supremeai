@@ -42,6 +42,7 @@ two_way:
     - README.md
     - SECURITY.md
     - CONTRIBUTING.md
+    - AGENTS.md
 
 # Phase 2/3: exists (public side / both) but the engine NEVER syncs it — drift is
 # expected; the copier must never "fix" it (fail-closed, derived scope excludes).
@@ -53,7 +54,6 @@ unsynced:
     - ops/ci
     - .patches
   files:
-    - AGENTS.md
     - LICENSE
     - .gitattributes
     - .gitignore

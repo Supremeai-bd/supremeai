@@ -53,6 +53,78 @@ export function resolveUpstreamOrigin(env?: Record<string, string | undefined>):
   return raw.replace(/\/+$/, '');
 }
 
+export type BlueGreenBackendRole = 'api' | 'worker' | 'mcp';
+
+const BLUE_GREEN_KV_KEYS: Record<BlueGreenBackendRole, string> = {
+  api: 'ACTIVE_API_BACKEND',
+  worker: 'ACTIVE_WORKER_BACKEND',
+  mcp: 'ACTIVE_MCP_BACKEND',
+};
+
+const ALLOWED_RENDER_SUFFIX = `.${['onrender', 'com'].join('.')}`;
+
+interface KvReaderLike {
+  get(key: string): Promise<string | null>;
+}
+
+function isValidRenderOrigin(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return (
+      parsed.protocol === 'https:' &&
+      parsed.hostname.endsWith(ALLOWED_RENDER_SUFFIX) &&
+      !parsed.username &&
+      !parsed.password &&
+      !parsed.port &&
+      (parsed.pathname === '' || parsed.pathname === '/') &&
+      !parsed.search &&
+      !parsed.hash
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * বাংলা মন্তব্য (P0-1): Cloudflare KV (`ACTIVE_API_BACKEND` / `ACTIVE_WORKER_BACKEND` / `ACTIVE_MCP_BACKEND`)
+ * থেকে রোল-ভিত্তিক সক্রিয় Render origin সমাধান করে; KV না থাকলে স্ট্যাটিক env/default ফলব্যাক দেয়।
+ */
+export async function resolveActiveBackendOrigin(
+  env: Record<string, unknown> | undefined,
+  role: BlueGreenBackendRole = 'api'
+): Promise<string> {
+  const kv = (env?.SUPREMEAI_KV || env?.BLUE_GREEN_KV) as KvReaderLike | undefined;
+  if (kv && typeof kv.get === 'function') {
+    try {
+      const val = await kv.get(BLUE_GREEN_KV_KEYS[role]);
+      const trimmed = typeof val === 'string' ? val.trim().replace(/\/+$/, '') : '';
+      if (trimmed && isValidRenderOrigin(trimmed)) {
+        return trimmed;
+      }
+    } catch {
+      // KV unavailable: fall back to configured static origin
+    }
+  }
+  const strEnv = env as Record<string, string | undefined> | undefined;
+  if (role === 'worker') {
+    return (strEnv?.SUPREMEAI_WORKER_URL || resolveUpstreamOrigin(strEnv)).trim().replace(/\/+$/, '');
+  }
+  if (role === 'mcp') {
+    return (strEnv?.MCP_TOWER_URL || DEFAULT_MCP_TOWER_ORIGIN).trim().replace(/\/+$/, '');
+  }
+  return resolveUpstreamOrigin(strEnv);
+}
+
+/**
+ * বাংলা মন্তব্য (P0-1): সক্রিয় স্লট যদি Slot B হয় তবে ফলব্যাক হবে Slot A, আর Slot A হলে Slot B।
+ */
+export function resolveFallbackBackendOrigin(activeOrigin: string): string {
+  const normalized = activeOrigin.trim().replace(/\/+$/, '');
+  return normalized === FALLBACK_UPSTREAM_ORIGIN
+    ? DEFAULT_UPSTREAM_ORIGIN
+    : FALLBACK_UPSTREAM_ORIGIN;
+}
+
 /** বাংলা মন্তব্য: কেবল প্রাইভেট এজ এনভায়রনমেন্ট থেকে Supabase service_role কনফিগ সমাধান করা। */
 export function resolveSupabaseAdmin(
   env?: Record<string, string | undefined>

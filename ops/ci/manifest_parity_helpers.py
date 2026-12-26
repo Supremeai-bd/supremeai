@@ -29,7 +29,7 @@ FIRST_PARTY_PACKAGES = {
     # বাংলা (#2449): Tiny Brain Docker image copies these service-local modules flat
     # beside `main.py`; top-level imports are first-party files, not PyPI packages.
     # (#2598: visual_advisory = code→image advisory, same flat-image contract.)
-    "brain_capability_contract", "brain_dynamic_planner", "experience_store", "router",
+    "brain_capability_contract", "brain_dynamic_planner", "brain_semantic_planner", "experience_store", "router",
     "visual_advisory",
     # বাংলা (#4 golden eval): `golden_eval.py` script-মোডে (`python core/services/brain/
     # golden_eval.py`) sys.path[0]=service dir হয়ে `golden_outcomes` ও

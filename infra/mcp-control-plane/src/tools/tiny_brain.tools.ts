@@ -170,9 +170,23 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
         evidence_ref: z.string().regex(/^[a-fA-F0-9]{64}$/).optional(),
       }).strict()).max(3).optional().default([])
         .describe("Deprecated; caller-supplied observations are ignored"),
+      semantic_intent: z.object({
+        goal: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9:_.-]{0,63}$/).optional(),
+        language: z.enum(["bn", "bn-Latn", "en"]).optional(),
+        confidence: z.number().min(0).max(1).optional(),
+        needs_web: z.boolean().optional(),
+        freshness: z.enum(["none", "recent", "real_time"]).optional(),
+        complexity: z.enum(["simple", "medium", "complex"]).optional(),
+        security_boundary: z.enum(["none", "sensitive", "destructive"]).optional(),
+        requires_confirmation: z.boolean().optional(),
+        preferred_capabilities: z.array(z.string().regex(/^[A-Za-z0-9_-]{1,96}$/)).max(12).optional(),
+      }).strict().optional()
+        .describe("Optional semantic hint from a trusted analyzer (meaning only; Brain validates and may raise but never lower risk boundaries)"),
+      planner_mode: z.enum(["legacy_keyword", "semantic_experience", "shadow"]).optional()
+        .describe("Planner mode: legacy_keyword (default), semantic_experience, or shadow comparison"),
     },
     { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-    async ({ prompt, context, clarification, acceptance_criteria, execution_id, previous_attempts: _untrustedAttempts }) => {
+    async ({ prompt, context, clarification, acceptance_criteria, execution_id, previous_attempts: _untrustedAttempts, semantic_intent, planner_mode }) => {
       const base = getTinyBrainBaseUrl();
       if (!base) {
         return { content: [{ type: "text", text: JSON.stringify(DISABLED_TINY_BRAIN) }], isError: false };
@@ -214,6 +228,8 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
           ...(observations ? { previous_attempts: observations.attempts,
             prior_adaptation_count: observations.adaptationCount, remaining_budget: observations.remainingBudget } : {}),
           ...(tenantId && catalogSnapshot ? { tenant_id: tenantId, ...catalogSnapshot } : {}),
+          ...(semantic_intent ? { semantic_intent } : {}),
+          ...(planner_mode ? { planner_mode } : {}),
         }),
       });
       const text = await resp.text();

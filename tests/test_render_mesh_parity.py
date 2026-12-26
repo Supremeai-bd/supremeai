@@ -571,3 +571,56 @@ def test_rows_detail_values_are_all_known_codes(monkeypatch, capsys):
     data = json.loads(capsys.readouterr().out)
     for row in data["rows"]:
         assert row["detail"] in render_mesh_parity._SAFE_CODES, row
+
+
+def test_blue_green_standby_deferred_when_sibling_verified(monkeypatch, capsys):
+    """Classic Blue-Green: sibling verified হলে warm-rollback স্লটে auto-redeploy হয় না।"""
+    sha_expected = "a" * 40
+    sha_old = "b" * 40
+    monkeypatch.setenv("RENDER_API_SERVICE_ID", "srv-blue")
+    monkeypatch.setenv("RENDER_API_KEY_5", "rnd-blue")
+    monkeypatch.setenv("RENDER_CORE_SERVICE_ID", "srv-green")
+    monkeypatch.setenv("RENDER_API_KEY_1", "rnd-green")
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+
+    services = [
+        {
+            "name": "api_blue",
+            "platform": "render",
+            "canonical_service_id_env": "RENDER_API_SERVICE_ID",
+            "canonical_api_key_env": "RENDER_API_KEY_5",
+            "watch_paths": ["core/**"],
+            "exclude_paths": [],
+        },
+        {
+            "name": "api_green",
+            "platform": "render",
+            "canonical_service_id_env": "RENDER_CORE_SERVICE_ID",
+            "canonical_api_key_env": "RENDER_API_KEY_1",
+            "watch_paths": ["core/**"],
+            "exclude_paths": [],
+        },
+    ]
+
+    def fake_latest_live(_client, svc_id):
+        if svc_id == "srv-blue":
+            return {"status": "live", "commit": {"id": sha_old}}, ""
+        return {"status": "live", "commit": {"id": sha_expected}}, ""
+
+    with patch("ops.ci.render_mesh_parity.load_render_services", return_value=services), \
+            patch("ops.ci.render_mesh_parity.path_expected_commit", return_value=sha_expected), \
+            patch("ops.ci.render_mesh_parity.RenderClient") as mock_client_cls, \
+            patch("ops.ci.render_mesh_parity.latest_live", side_effect=fake_latest_live), \
+            patch("ops.ci.render_mesh_parity.is_ancestor", return_value=False), \
+            patch("ops.ci.render_mesh_parity.subprocess.run") as mock_run:
+        mock_run.return_value.stdout = sha_expected + "\n"
+        mock_run.return_value.returncode = 0
+        code = render_mesh_parity.main()
+
+    assert code == 0
+    mock_client_cls.return_value.trigger_deploy.assert_not_called()
+    data = json.loads(capsys.readouterr().out)
+    by_svc = {r["service"]: r for r in data["rows"]}
+    assert by_svc["api_green"]["status"] == "verified"
+    assert by_svc["api_blue"]["status"] == "skipped"
+    assert by_svc["api_blue"]["detail"] == "standby_deferred"

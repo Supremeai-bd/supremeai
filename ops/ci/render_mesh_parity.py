@@ -156,8 +156,20 @@ DETAIL_TEXT = {
     "no_commit": "Render deploy record carries no usable commit",
     "verified": "live release is the expected commit or a descendant",
     "drift": "live commit is not the path-expected commit",
+    "standby_deferred": "standby slot retained for warm rollback (blue-green sibling verified)",
 }
 _SAFE_CODES = frozenset(DETAIL_TEXT)
+
+# বাংলা মন্তব্য: Classic Blue-Green পেয়ার — প্রতি পেয়ারের অন্তত একটি স্লট
+# path-expected commit-এ থাকলে অপর স্লট (warm rollback) drift হিসেবে auto-redeploy হবে না।
+BLUE_GREEN_PAIRS = (
+    ("api_blue", "api_green"),
+    ("worker_blue", "worker_green"),
+    ("mcp_blue", "mcp_green"),
+)
+_PAIR_SIBLING = {
+    a: b for pair in BLUE_GREEN_PAIRS for a, b in (pair, (pair[1], pair[0]))
+}
 
 
 def detail_text(code: object) -> str:
@@ -208,6 +220,9 @@ def main() -> int:
     ).stdout.strip()
 
     rows: list[dict] = []
+    # বাংলা মন্তব্য: Blue-Green পেয়ারের drift স্লটগুলো এখানে জমিয়ে রাখা হয়,
+    # সব সার্ভিস যাচাই শেষ হলে sibling verified না হলেই কেবল auto-redeploy হবে।
+    deferred_bg_drifts: list[tuple[dict, RenderClient, str]] = []
     # বাংলা: SHA-গুলো আলাদা রাখা হয় — `rows`-এ নয়। এগুলো শুধু কঠোর ৪০-হেক্স
     # হিসেবে ঢোকে, আর `safe_sha()` ছাপার আগে আবার যাচাই করে।
     sha_expected: dict[str, str] = {}
@@ -330,25 +345,34 @@ def main() -> int:
             # সৎ drift → blocking (fail-closed)। commit_id দেওয়া যেন branch-HEAD
             # নয়, ঠিক path-expected SHA ডিপ্লয় হয়।
             row["status"] = "drift"
-            # বাংলা: live_commit-ও API থেকে; অ-হেক্স হলে বসানো যাবে না।
-            # বাংলা: দুই পক্ষই এখন কঠোর hex-যাচাই করা ৮-অক্ষরের রূপ — API-র
-            # কাঁচা স্ট্রিং সরাসরি বসে না (লাইন ৩৩৮/৩৪২/৩৪৭-এর sink নিরাপদ)।
-            # বাংলা (২০২৬-১২-১২): আগে detail-এ `live {sha} != path-expected {sha}`
-            # বসত — অর্থাৎ SHA-র টুকরো (API-উৎস) `rows` হয়ে print/step-summary-তে।
-            # এখন detail শ্রেণি-কোডওয়ালা; প্রকৃত SHA দুটি summary টেবিলে
-            # (sha_live/sha_expected → safe_sha) আলাদাভাবে দেখানো হয়।
             row["detail"] = "drift"
-            try:
-                client.trigger_deploy(commit_id=expected)
-                row["status"] = "redeploy_triggered"
-                row["detail"] = "redeploy_ok"
-            except Exception as trig_exc:
-                # বাংলা (২০২৬-১২-১২): আগের fix শুধু উপরের শাখায় (লাইন ~250) লেগেছিল;
-                # drift-শাখার এই দ্বিতীয় site-এ কাঁচা `trig_exc`-ই থেকে গিয়েছিল —
-                # তাই CodeQL-এর taint চেইন ভাঙেনি। এখন দুই শাখাতেই একই নিয়ম:
-                # exception-এর শুধু টাইপ-নাম, Render API-র কোনো টেক্সট নয়।
-                row["detail"] = "redeploy_failed"
+            if name in _PAIR_SIBLING:
+                deferred_bg_drifts.append((row, client, expected))
+            else:
+                try:
+                    client.trigger_deploy(commit_id=expected)
+                    row["status"] = "redeploy_triggered"
+                    row["detail"] = "redeploy_ok"
+                except Exception as trig_exc:
+                    row["detail"] = "redeploy_failed"
         rows.append(row)
+
+    # বাংলা মন্তব্য: Classic Blue-Green pair-aware parity — পেয়ারের sibling
+    # ইতিমধ্যে verified বা redeploy_triggered হলে standby স্লটকে warm rollback
+    # হিসেবে রেখে দেওয়া হয় (অযথা ডাবল build নয়)। দুটোই drift হলে তবেই redeploy।
+    row_by_service = {r["service"]: r for r in rows}
+    for row, client, expected in deferred_bg_drifts:
+        sibling = row_by_service.get(_PAIR_SIBLING[row["service"]])
+        if sibling and sibling["status"] in ("verified", "redeploy_triggered"):
+            row["status"] = "skipped"
+            row["detail"] = "standby_deferred"
+            continue
+        try:
+            client.trigger_deploy(commit_id=expected)
+            row["status"] = "redeploy_triggered"
+            row["detail"] = "redeploy_ok"
+        except Exception:  # noqa: BLE001 — ব্যর্থতা এখানে সৎ blocking
+            row["detail"] = "redeploy_failed"
 
     # redeploy_triggered = drift ছিল কিন্তু auto-redeploy সফলভাবে ট্রিগার হয়েছে —
     # সেটা blocking নয় (mismatch → redeploy, gate fail নয়)।

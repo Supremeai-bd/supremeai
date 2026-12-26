@@ -1,0 +1,273 @@
+#!/usr/bin/env python3
+"""Train Tiny Brain PR-triage Naive Bayes from mined dataset (P2) + gate report.
+
+বাংলা (2026-12-26, TINY-BRAIN-PR-REVIEW-PLAN §7): miner-এর JSONL dataset
+(features + panel final label) দিয়ে stdlib Gaussian NB প্রশিক্ষণ। Eval split-এ
+gate মাপা হয় — plan-এর শর্ত: agreement ≥85%, CLOSE recall ≥90%, secret recall
+≥90%, abstain ≤30%। Gate fail হলে exit 1 (model artifact তবু লেখা হয়, কিন্তু
+production-এ BRAIN_TRIAGE_NB_MODEL চালু করা যাবে না যতক্ষণ gate পাস না হয়)।
+
+Usage:
+  python ops/ci/train_brain_pr_triage.py --dataset pr_review_dataset.jsonl \
+      --model-out brain_pr_triage_model.json --report-out train_report.json
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from typing import Any
+
+try:  # বাংলা: vectorize contract brain_pr_triage-এই SSOT (dual-mode import)
+    from . import brain_pr_triage as brain
+except ImportError:
+    import brain_pr_triage as brain  # type: ignore[no-redef]
+
+FEATURES = [
+    "n_files", "additions", "deletions", "churn", "test_ratio", "admin_path_count",
+    "secret_hits", "title_len", "ci_state_ord", "ci_failed",
+    "workflow_touch", "docs_only", "secret_test_only", "revert_signal", "author_bot",
+    "frac_src", "frac_ops_ci", "frac_docs",
+]
+# বাংলা (v4): author_merge_rate FEATURE নয় — dataset v3 eval-এ NB প্রায় সব
+# MERGE বলছিল (dominant author prior + class prior মিলে collapse); author_stats
+# artifact-এ থাকে (ভবিষ্যৎ rules/calibration-এর জন্য), NB likelihood-এ নয়।
+TEMPERATURE_GRID = (0.5, 0.75, 1.0, 1.5, 2.0, 3.0)
+GATE = {"agreement": 0.85, "close_recall": 0.90, "secret_recall": 0.90, "abstain_max": 0.30}
+VAR_SMOOTHING = 1e-6
+
+
+def load_rows(path: str) -> list[dict[str, Any]]:
+    rows = []
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if line:
+                rows.append(json.loads(line))
+    return rows
+
+
+def filter_degenerate_teachers(rows: list[dict[str, Any]], min_rows: int = 5) -> tuple[list[dict[str, Any]], list[str]]:
+    """যে teacher model ≥min_rows-এ শুধু ১টি লেবেল (যেমন 100% REVIEW) দেয়, তা বাদ।
+
+    বাংলা (v6): cohere/command-r-08-2024 ৪২/৪২ সারিই REVIEW দিয়েছে (0 MERGE/CHANGES) —
+    কোনো discriminative signal নেই। হার্ডকোড মডেল-নাম নয়, জিরো-এনট্রপি teacher
+    স্বয়ংক্রিয়ভাবে চিহ্নিত করে বাদ দেওয়া হয় এবং report-এ স্বচ্ছভাবে দেখানো হয়।
+    """
+    by_model: dict[str, set[str]] = {}
+    counts: dict[str, int] = {}
+    for r in rows:
+        m = str(r.get("model") or "").strip()
+        lbl = str(r.get("label") or "").upper()
+        if not m or not lbl:
+            continue
+        counts[m] = counts.get(m, 0) + 1
+        by_model.setdefault(m, set()).add(lbl)
+    degenerate = sorted(m for m, lbls in by_model.items()
+                        if counts.get(m, 0) >= min_rows and len(lbls) <= 1)
+    if not degenerate:
+        return rows, []
+    deg_set = set(degenerate)
+    return [r for r in rows if str(r.get("model") or "").strip() not in deg_set], degenerate
+
+
+def split_rows(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """split field থাকলে সেটাই; না থাকলে created_at অনুযায়ী শেষ 20% eval।"""
+    if rows and all(r.get("split") in ("train", "eval") for r in rows):
+        return ([r for r in rows if r["split"] == "train"],
+                [r for r in rows if r["split"] == "eval"])
+    ordered = sorted(rows, key=lambda r: (r.get("created_at") or "", r.get("pr_number") or 0))
+    cut = int(round(len(ordered) * 0.8))
+    return ordered[:cut], ordered[cut:]
+
+
+def compute_author_stats(rows: list[dict[str, Any]]) -> tuple[dict[str, float], float]:
+    """Train-period author MERGE-rate (smoothed)। Eval-এর তথ্য কখনো মেশে না।"""
+    counts: dict[str, list[int]] = {}
+    merges = total = 0
+    for r in rows:
+        feats = r.get("features") or {}
+        bucket = counts.setdefault(str(feats.get("author") or ""), [0, 0])
+        bucket[1] += 1
+        total += 1
+        if str(r.get("label") or "").upper() == "MERGE":
+            bucket[0] += 1
+            merges += 1
+    stats = {a: (m + 2) / (n + 4) for a, (m, n) in counts.items()}
+    prior = (merges + 2) / (total + 4) if total else 0.5
+    return stats, prior
+
+
+def fit_temperature(model: dict[str, Any], rows: list[dict[str, Any]]) -> float:
+    """Train rows-এ NLL সর্বনিম্ন করে এমন temperature (posterior calibration)।"""
+    best_t, best_nll = 1.0, float("inf")
+    scored = [(brain.nb_log_scores(model, r.get("features") or {}),
+               str(r.get("label") or "").upper()) for r in rows]
+    for temp in TEMPERATURE_GRID:
+        nll = 0.0
+        for scores, label in scored:
+            if label not in scores:
+                continue
+            peak = max(scores.values())
+            denom = sum(math.exp((v - peak) / temp) for v in scores.values())
+            prob = math.exp((scores[label] - peak) / temp) / denom
+            nll -= math.log(max(prob, 1e-12))
+        if nll < best_nll:
+            best_nll, best_t = nll, temp
+    return best_t
+
+
+def train_nb(rows: list[dict[str, Any]], version: str = "brain-pr-triage-nb-v1") -> dict[str, Any]:
+    classes = sorted({str(r["label"]).upper() for r in rows if r.get("label")})
+    author_stats, author_prior = compute_author_stats(rows)
+    params: dict[str, Any] = {}
+    # বাংলা (v4): balanced (uniform) priors — count-based prior MERGE-সংখ্যাগরিষ্ঠ
+    # dataset-এ likelihood-কে ডুবিয়ে সব MERGE বানিয়ে দেয় (v3 per-class recall:
+    # MERGE 1.0 / REVIEW 0.06 / CHANGES 0.0)। Uniform prior-এ সিদ্ধান্ত features-এর।
+    uniform_log_prior = math.log(1.0 / max(1, len(classes)))
+    for cls in classes:
+        vecs = [brain.vectorize(brain.inject_author(author_stats, author_prior,
+                                                    r.get("features") or {}), FEATURES)
+                for r in rows if str(r.get("label") or "").upper() == cls]
+        n = len(vecs)
+        mean = [sum(v[i] for v in vecs) / n for i in range(len(FEATURES))]
+        var = [sum((v[i] - mean[i]) ** 2 for v in vecs) / n + VAR_SMOOTHING
+               for i in range(len(FEATURES))]
+        params[cls] = {"log_prior": uniform_log_prior, "mean": mean, "var": var, "n": n}
+    model: dict[str, Any] = {"version": version, "features": FEATURES, "classes": classes,
+                             "params": params, "author_stats": author_stats,
+                             "author_prior": author_prior, "priors": "uniform"}
+    model["temperature"] = fit_temperature(model, rows)
+    return model
+
+
+def evaluate(model: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any]:
+    agree = close_total = close_hit = leak_total = leak_hit = abstain = 0
+    rules_agree = actionable_total = actionable_agree = 0
+    clear_total = clear_hit = rules_clear_total = rules_clear_hit = 0
+    per_class: dict[str, dict[str, int]] = {}
+    by_teacher: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        feats = r.get("features") or {}
+        label = str(r.get("label") or "").upper()
+        pred = brain.predict_nb(model, feats)
+        rec = pred["recommendation"]
+        stats = per_class.setdefault(label, {"total": 0, "hit": 0})
+        stats["total"] += 1
+        # বাংলা (v5): teacher model অনুযায়ী breakdown — cohere বনাম gemini label shift
+        # আলাদা করে দেখতে সাহায্য করে।
+        teacher = str(r.get("model") or "unknown")
+        t_bucket = by_teacher.setdefault(teacher, {"n": 0, "agree": 0, "labels": {}})
+        t_bucket["n"] += 1
+        t_bucket["labels"][label] = t_bucket["labels"].get(label, 0) + 1
+        if rec == label:
+            agree += 1
+            stats["hit"] += 1
+            t_bucket["agree"] += 1
+        # বাংলা: rules-v1 baseline একই eval-এ — NB rules-কে হারাতে না পারলে
+        # model বদলানোর কোনো অর্থ নেই (shadow-তে rules-ই live)।
+        rules_pred = brain.predict(feats)
+        if rules_pred["recommendation"] == label:
+            rules_agree += 1
+        if rules_pred.get("tier") == "clear":
+            rules_clear_total += 1
+            if label == "MERGE":
+                rules_clear_hit += 1
+        if label != "REVIEW":
+            actionable_total += 1
+            if rec == label:
+                actionable_agree += 1
+        if pred.get("tier") == "clear":
+            # বাংলা (P3-এর আসল সংখ্যা): brain clear বললে panel সত্যিই MERGE বলত কিনা —
+            # overall agreement-এর চেয়ে clear-precision-ই panel-skip সিদ্ধান্ত চালায়।
+            clear_total += 1
+            if label == "MERGE":
+                clear_hit += 1
+        if label == "CLOSE":
+            close_total += 1
+            if rec in ("CHANGES", "CLOSE"):
+                close_hit += 1
+        if int(feats.get("secret_hits") or 0) > 0:
+            leak_total += 1
+            if rec in ("CHANGES", "CLOSE"):
+                leak_hit += 1
+        if pred["abstain"]:
+            abstain += 1
+    n = max(1, len(rows))
+    return {
+        "n_eval": len(rows),
+        "agreement": round(agree / n, 4),
+        "rules_agreement": round(rules_agree / n, 4),
+        "actionable_agreement": (round(actionable_agree / actionable_total, 4)
+                                 if actionable_total else None),
+        "actionable_total": actionable_total,
+        "clear_precision": round(clear_hit / clear_total, 4) if clear_total else None,
+        "clear_n": clear_total,
+        "rules_clear_precision": (round(rules_clear_hit / rules_clear_total, 4)
+                                  if rules_clear_total else None),
+        "rules_clear_n": rules_clear_total,
+        "per_class_recall": {c: (round(v["hit"] / v["total"], 4) if v["total"] else None)
+                             for c, v in sorted(per_class.items())},
+        "by_teacher_model": {
+            m: {"n": v["n"], "agree": v["agree"],
+                "agreement": round(v["agree"] / v["n"], 4) if v["n"] else None,
+                "labels": dict(sorted(v["labels"].items()))}
+            for m, v in sorted(by_teacher.items())
+        },
+        "close_recall": round(close_hit / close_total, 4) if close_total else None,
+        "close_total": close_total,
+        "secret_recall": round(leak_hit / leak_total, 4) if leak_total else None,
+        "secret_total": leak_total,
+        "abstain_rate": round(abstain / n, 4),
+    }
+
+
+def gate_report(metrics: dict[str, Any]) -> dict[str, Any]:
+    checks = {
+        "agreement": metrics["agreement"] >= GATE["agreement"],
+        "abstain": metrics["abstain_rate"] <= GATE["abstain_max"],
+        "close_recall": (metrics["close_recall"] is None
+                         or metrics["close_recall"] >= GATE["close_recall"]),
+        "secret_recall": (metrics["secret_recall"] is None
+                          or metrics["secret_recall"] >= GATE["secret_recall"]),
+    }
+    return {"gate": GATE, "checks": checks, "passed": all(checks.values())}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--dataset", default="pr_review_dataset.jsonl")
+    ap.add_argument("--model-out", default="brain_pr_triage_model.json")
+    ap.add_argument("--report-out", default="brain_pr_triage_report.json")
+    args = ap.parse_args(argv)
+    rows = load_rows(args.dataset)
+    filtered_rows, degenerate_teachers = filter_degenerate_teachers(rows)
+    degenerate_excluded = len(rows) - len(filtered_rows)
+    train_rows, eval_rows = split_rows(filtered_rows)
+    # বাংলা: brain_skip row-এর label brain-এর নিজের prediction — teacher নয়,
+    # প্রশিক্ষণ/eval দুটো থেকেই বাদ (self-labeling poisoning রোধ)।
+    usable = [r for r in train_rows if r.get("features") and r.get("label") and not r.get("brain_skip")]
+    skipped_self_labeled = sum(1 for r in filtered_rows if r.get("brain_skip"))
+    if len(usable) < 10:
+        raise SystemExit(f"trainable rows too few: {len(usable)} (need >=10 with features+label)")
+    model = train_nb(usable)
+    metrics = evaluate(model, [r for r in eval_rows if r.get("features") and not r.get("brain_skip")])
+    report = {"train_rows": len(usable), "brain_skip_rows_excluded": skipped_self_labeled,
+              "degenerate_teachers_excluded": degenerate_teachers,
+              "degenerate_rows_excluded": degenerate_excluded,
+              "metrics": metrics, **gate_report(metrics)}
+    with open(args.model_out, "w", encoding="utf-8") as fh:
+        json.dump(model, fh, ensure_ascii=False, indent=1)
+    with open(args.report_out, "w", encoding="utf-8") as fh:
+        json.dump(report, fh, ensure_ascii=False, indent=2)
+    print(json.dumps(report, ensure_ascii=False))
+    if not report["passed"]:
+        print("GATE FAILED — model artifact written for inspection only; "
+              "do NOT enable BRAIN_TRIAGE_NB_MODEL in CI yet.")
+        return 1
+    print("GATE PASSED — artifact ready; wire BRAIN_TRIAGE_NB_MODEL after owner review.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

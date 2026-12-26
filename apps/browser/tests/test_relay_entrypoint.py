@@ -65,7 +65,8 @@ def test_health_check() -> None:
     assert data["status"] == "healthy"
     assert "supremeai-browser" in data.get("browser_service", data.get("service", ""))
     assert data.get("lightweight_http_mode") is True
-    assert data.get("playwright_available") is False
+    assert isinstance(data.get("playwright_available"), bool)
+    assert data.get("live_browser_available") == data.get("playwright_available")
     assert data.get("memory_budget_mb") == 512
 
 

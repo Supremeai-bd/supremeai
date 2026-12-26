@@ -68,15 +68,28 @@ const SUPABASE_STORAGE_TIMEOUT_MS = 10_000;
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 const GEMINI_PRO_URL =
   'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent';
+/** বাংলা মন্তব্য: chat থেকে ছবি তৈরির model — generateContent + responseModalities IMAGE। */
+const GEMINI_IMAGE_URL =
+  'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent';
+export const IMAGE_GEN_MODEL = 'gemini-2.5-flash-image';
+export const IMAGE_GEN_MAX_BODY_BYTES = 64 * 1024;
+const IMAGE_GEN_TIMEOUT_MS = 60_000;
+const IMAGE_GEN_ASPECT_RATIOS = ['1:1', '16:9', '9:16'] as const;
+type ImageGenAspectRatio = (typeof IMAGE_GEN_ASPECT_RATIOS)[number];
 
 export const INTENT_SYSTEM_INSTRUCTION = `You are SupremeAI's zero-friction Intent Orchestrator. Understand English, Bengali (বাংলা), and Banglish seamlessly.
 Decide what the user truly wants so they NEVER need to manually choose models, toggles, or dashboard tabs.
 
 Rules:
-1. dashboardAction: set ONLY when the user is explicitly asking to control the app UI/settings/view (e.g. "dark mode on koro" -> toggle_dark_mode, "light theme dao" -> toggle_light_mode, "show usage/plan" -> open_usage, "open settings" -> open_settings, "open knowledge/files" -> open_knowledge, "show chat history" -> open_history, "turn on voice mode" -> toggle_voice, or admin ops like "check server health" -> open_admin_health, "check ai gateway/models" -> open_admin_ai, "show customers/security" -> open_admin_security, "open github pipeline/releases" -> open_admin_releases). Otherwise "none".
+1. dashboardAction: set ONLY when the user is explicitly asking to control the app UI/settings/view (e.g. "dark mode on koro" -> toggle_dark_mode, "light theme dao" -> toggle_light_mode, "show usage/plan" -> open_usage, "open settings" -> open_settings, "open knowledge/files" -> open_knowledge, "show chat history" -> open_history, "turn on voice mode" -> toggle_voice, or admin ops like "check server health" -> open_admin_health, "check ai gateway/models" -> open_admin_ai, "show customers/security" -> open_admin_security, "open github pipeline/releases" -> open_admin_releases, or chat-triggered AI Lab features like "animate this image" / "AI Lab-এ deep research করো" / "smart search করো" -> open_ai_lab, or video creation requests like "make a reels video for my cafe" / "ভিডিও বানাও" / "video studio kholo" -> open_video_studio). Otherwise "none".
 2. needsClarification: set true ONLY when the user makes a very vague, underspecified build/planning request with zero concrete details (like "build an app", "ekta website banao", "make a dashboard", "ekta business plan dao") AND there is no recent context answering it AND hasAttachment is false. Keep clarificationQuestion to 1 short sentence and clarificationOptions to 3-4 crisp clickable options in the SAME language the user wrote in (Bangla/Banglish/English). For normal questions, specific requests, greetings, or dashboard actions, ALWAYS set needsClarification = false.
 3. autoOpenDockTab: "preview" for UI/app/website creation, "code" for code/script tasks, "browser" for browsing a URL, "schedule" for recurring reminders/schedules, otherwise "none".
-4. planSummary: short clean human phrase separated by " · " (e.g. "App Builder · Live Preview" or "Live Web Search · Fast Answer" or "Deep Reasoning · Analysis"). No emojis, no technical jargon.`;
+4. planSummary: short clean human phrase separated by " · " (e.g. "App Builder · Live Preview" or "Live Web Search · Fast Answer" or "Deep Reasoning · Analysis"). No emojis, no technical jargon.
+5. answerSources: which of the user's own in-app knowledge stores likely hold (part of) the answer — "memories" (facts/preferences saved or learned about the user), "profile" (learned language/response style/recent topics), "history" (previous conversations), "projects" (the user's saved projects), "web" (current or external information needed). Think about WHERE the answer lives BEFORE deciding: a question about the user themself -> memories/profile; about something discussed earlier -> history; about a named project -> projects; about today's weather/news/prices/scores -> web. Include EVERY store that plausibly holds part of the answer; use an empty array when the answer is general knowledge that needs no store.
+6. generate_image: set primaryGoal to "generate_image" ONLY when the user explicitly asks to CREATE a brand-new image/picture/photo/illustration/artwork (e.g. "create a image of flower", "draw a sunset", "একটা ফুলের ছবি বানাও"). NOT when editing or animating an attached image (use open_ai_lab), NOT for questions ABOUT images, NOT for video (use open_video_studio). When primaryGoal is generate_image, ALSO set actionPayload to a JSON string like {"prompt":"<clean visual prompt without create-verbs>","aspectRatio":"16:9"} — include aspectRatio only when the user hints landscape/youtube (16:9), portrait/reels/story (9:16), or square (1:1); omit it otherwise.
+7. actionPayload: a JSON string the app uses to CONTINUE the action. For open_ai_lab: {"section":"deep-research|smart-search|animate-image|web-search|code-to-image","seed":"<the user's topic or request>"}. For open_video_studio: {"idea":"<the user's video idea>"} plus "aspectRatio":"16:9" or "9:16" only when hinted. For set_live_theme: just the theme id. For every other goal/action, leave actionPayload empty.
+8. Semantic contract v2 (for the Tiny Brain): also return brainGoal (one short goal identifier in lowercase snake_case describing the user's goal, e.g. "generate_image", "ai_lab.animate_image", "create_video", "open_browser", "create_schedule", "dashboard_control", "theme_style", "general"; use dot notation for a feature inside a surface), confidence (0..1, your calibrated confidence in the whole decision — be honest; use a low value when unsure), abstain (true only when confidence is below 0.35 or no listed goal fits), semanticFeatures (identifiers of concrete in-app features the request needs, chosen from: generate_image, edit_image, animate_image, deep_research, smart_search, create_video, open_browser, create_schedule, dashboard_control, theme_style, run_last_code, citation_search; empty array when none clearly apply), and preferredCapabilities (capability/tool names the request likely needs, if you know them; empty array otherwise). These fields describe MEANING only — never invent URLs, cron expressions, counts, or file paths; structural details are extracted by validators downstream. When abstain is true, keep the other fields at their safest defaults and prefer needsClarification over guessing.
+9. preferredResponseStyle: set "concise" when the user asks for a brief/short/quick answer in ANY language or phrasing ("short answer", "in a nutshell", "just the gist", "tl;dr", Bengali/Banglish equivalents such as "সংক্ষেপে বলো"); set "detailed" when the user asks for depth or step-by-step treatment ("explain in detail", "deep dive", "বিস্তারিত বলো"); omit the field otherwise. This records the user's preferred ANSWER LENGTH from now on, not the length of this one reply.`;
 
 const stringEnum = (values: string[]) => ({ type: 'STRING', enum: values });
 
@@ -91,6 +104,7 @@ const INTENT_RESPONSE_SCHEMA = {
       'file_analysis',
       'schedule_task',
       'dashboard_action',
+      'generate_image',
     ]),
     recommendedModelId: stringEnum([
       'supreme-spark',
@@ -127,6 +141,8 @@ const INTENT_RESPONSE_SCHEMA = {
       'open_admin_security',
       'open_admin_releases',
       'toggle_voice',
+      'open_ai_lab',
+      'open_video_studio',
     ]),
     needsClarification: { type: 'BOOLEAN' },
     clarificationQuestion: { type: 'STRING' },
@@ -134,6 +150,20 @@ const INTENT_RESPONSE_SCHEMA = {
     planSummary: { type: 'STRING' },
     inferredLanguage: stringEnum(['en', 'bn', 'banglish']),
     inferredTopic: { type: 'STRING' },
+    actionPayload: { type: 'STRING' },
+    answerSources: {
+      type: 'ARRAY',
+      items: stringEnum(['memories', 'profile', 'history', 'projects', 'web']),
+    },
+    // Semantic contract v2 (Tiny Brain): meaning-only fields. Optional in the
+    // schema on purpose — Gateway free-form JSON may omit them; the route
+    // normalizes whatever is present and never injects absent defaults.
+    brainGoal: { type: 'STRING' },
+    confidence: { type: 'NUMBER' },
+    abstain: { type: 'BOOLEAN' },
+    semanticFeatures: { type: 'ARRAY', items: { type: 'STRING' } },
+    preferredCapabilities: { type: 'ARRAY', items: { type: 'STRING' } },
+    preferredResponseStyle: stringEnum(['concise', 'detailed']),
   },
   required: [
     'primaryGoal',
@@ -167,6 +197,97 @@ export function parseIntentJson(raw: string): Record<string, unknown> | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Structural feature registry for semantic contract v2. These IDs are the
+ * dispatch surface a client may act on — they are NOT intent wordlists: the
+ * analyzer chooses among them by meaning, and unknown IDs are dropped here
+ * (and again client-side) so a hallucinated feature can never dispatch.
+ * Keep in sync with SEMANTIC_FEATURE_IDS in src/services/intentOrchestrator.ts.
+ */
+export const SEMANTIC_FEATURE_IDS = [
+  'generate_image',
+  'edit_image',
+  'animate_image',
+  'deep_research',
+  'smart_search',
+  'create_video',
+  'open_browser',
+  'create_schedule',
+  'dashboard_control',
+  'theme_style',
+  'run_last_code',
+  'citation_search',
+] as const;
+export type SemanticFeatureId = (typeof SEMANTIC_FEATURE_IDS)[number];
+
+const SEMANTIC_FEATURE_SET = new Set<string>(SEMANTIC_FEATURE_IDS);
+const BRAIN_GOAL_RE = /^[A-Za-z0-9][A-Za-z0-9:_.-]{0,63}$/;
+const CAPABILITY_NAME_RE = /^[A-Za-z0-9_-]{1,96}$/;
+
+/**
+ * Validate/normalize ONLY the v2 fields that are present (absent stays absent,
+ * so legacy exact-shape responses are unchanged). Confidence is clamped,
+ * identifiers must match the bounded patterns, features must be in the
+ * structural registry, duplicates are removed. This is a safety/shape
+ * validator — it contains no intent vocabulary.
+ */
+export function normalizeSemanticIntentV2(
+  intent: Record<string, unknown>
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...intent };
+
+  if ('confidence' in out) {
+    const value = out.confidence;
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      out.confidence = Math.min(1, Math.max(0, value));
+    } else {
+      delete out.confidence;
+    }
+  }
+  if ('abstain' in out && typeof out.abstain !== 'boolean') {
+    delete out.abstain;
+  }
+  if ('brainGoal' in out) {
+    const value = out.brainGoal;
+    if (typeof value === 'string' && BRAIN_GOAL_RE.test(value.trim())) {
+      out.brainGoal = value.trim();
+    } else {
+      delete out.brainGoal;
+    }
+  }
+  if ('semanticFeatures' in out) {
+    const raw = Array.isArray(out.semanticFeatures) ? out.semanticFeatures : [];
+    const seen = new Set<string>();
+    const features: string[] = [];
+    for (const item of raw) {
+      if (typeof item !== 'string') continue;
+      const clean = item.trim();
+      if (SEMANTIC_FEATURE_SET.has(clean) && !seen.has(clean)) {
+        seen.add(clean);
+        features.push(clean);
+        if (features.length >= 8) break;
+      }
+    }
+    out.semanticFeatures = features;
+  }
+  if ('preferredCapabilities' in out) {
+    const raw = Array.isArray(out.preferredCapabilities) ? out.preferredCapabilities : [];
+    const seen = new Set<string>();
+    const names: string[] = [];
+    for (const item of raw) {
+      if (typeof item !== 'string') continue;
+      const clean = item.trim();
+      if (CAPABILITY_NAME_RE.test(clean) && !seen.has(clean)) {
+        seen.add(clean);
+        names.push(clean);
+        if (names.length >= 12) break;
+      }
+    }
+    out.preferredCapabilities = names;
+  }
+  return out;
 }
 
 type Env = Record<string, string | undefined>;
@@ -395,6 +516,48 @@ async function analyzeWithGemini(
   return result.ok ? result.parsed : null;
 }
 
+/**
+ * বাংলা মন্তব্য: Gemini flash-image REST — প্রথম inlineData part base64 ছবি।
+ * upstream fail / ছবি না এলে null (route 502 দেয়, ভুয়া সাফল্য নয়)।
+ */
+async function generateImageWithGemini(
+  send: typeof fetch,
+  apiKey: string,
+  prompt: string,
+  aspectRatio?: ImageGenAspectRatio
+): Promise<{ dataUrl: string; mimeType: string } | null> {
+  const res = await send(GEMINI_IMAGE_URL, {
+    method: 'POST',
+    signal: AbortSignal.timeout(IMAGE_GEN_TIMEOUT_MS),
+    headers: {
+      'Content-Type': 'application/json',
+      'User-Agent': 'aistudio-build',
+      'x-goog-api-key': apiKey,
+    },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: {
+        responseModalities: ['IMAGE'],
+        ...(aspectRatio ? { imageConfig: { aspectRatio } } : {}),
+      },
+    }),
+  });
+  if (!res.ok) return null;
+  const json = (await res.json().catch(() => null)) as {
+    candidates?: Array<{
+      content?: {
+        parts?: Array<{ inlineData?: { data?: string; mimeType?: string } }>;
+      };
+    }>;
+  } | null;
+  const inline = json?.candidates?.[0]?.content?.parts?.find(
+    (part) => part.inlineData?.data
+  )?.inlineData;
+  if (!inline?.data) return null;
+  const mimeType = inline.mimeType || 'image/png';
+  return { dataUrl: `data:${mimeType};base64,${inline.data}`, mimeType };
+}
+
 async function analyzeWithGateway(
   request: Request,
   env: Env,
@@ -572,6 +735,8 @@ export function createMediaRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
     intent: createSlidingWindowRateLimiter({ maxEvents: 60, windowMs: 60_000 }),
     avatar: createSlidingWindowRateLimiter({ maxEvents: 60, windowMs: 60_000 }),
     screenshots: createSlidingWindowRateLimiter({ maxEvents: 30, windowMs: 60_000 }),
+    // বাংলা মন্তব্য: ছবি তৈরি ধীর ও ব্যয়বহুল — intent-এর 60/মিনিটের বদলে 10/মিনিট।
+    imagegen: createSlidingWindowRateLimiter({ maxEvents: 10, windowMs: 60_000 }),
   };
 
   const guard = (c: ApiContext, bucket: keyof typeof limiters): Response | null => {
@@ -691,7 +856,13 @@ export function createMediaRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
     for (const attempt of attempts) {
       try {
         const intent = await attempt();
-        if (intent) return c.json({ source: 'gemini', intent }, 200, NO_STORE);
+        if (intent) {
+          return c.json(
+            { source: 'gemini', intent: normalizeSemanticIntentV2(intent) },
+            200,
+            NO_STORE
+          );
+        }
       } catch {
         // বাংলা মন্তব্য: পরের tier-এ যাও; শেষে ক্লায়েন্টের নিজস্ব heuristic
       }
@@ -805,9 +976,49 @@ export function createMediaRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
     return c.json({ url, path, bucket, bytes, mimeType }, 200, NO_STORE);
   });
 
+  /**
+   * বাংলা মন্তব্য: chat image generation — prompt (+ aspect hint) → Gemini
+   * flash-image → data URL। Key না থাকলে সৎ 503 (client local SVG fallback নেয়)।
+   */
+  app.post('/api/media/generate-image', async (c) => {
+    const blocked = guard(c, 'imagegen');
+    if (blocked) return blocked;
+    const parsed = await readJsonBody(c, IMAGE_GEN_MAX_BODY_BYTES);
+    if (!parsed.ok) return parsed.response;
+    const { body } = parsed;
+
+    const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
+    if (!prompt) return c.json({ error: 'prompt is required.' }, 400, NO_STORE);
+    if (prompt.length > 1000) return c.json({ error: 'prompt is too long.' }, 400, NO_STORE);
+    const aspectRatio = (IMAGE_GEN_ASPECT_RATIOS as readonly unknown[]).includes(body.aspectRatio)
+      ? (body.aspectRatio as ImageGenAspectRatio)
+      : undefined;
+
+    const env = (c.env ?? {}) as Env;
+    const geminiKey = env.GEMINI_API_KEY?.trim();
+    if (!geminiKey || geminiKey === 'MY_GEMINI_API_KEY') {
+      return c.json({ error: 'Image generation is not configured on the server.' }, 503, NO_STORE);
+    }
+    try {
+      const generated = await generateImageWithGemini(
+        deps.fetch ?? fetch,
+        geminiKey,
+        prompt,
+        aspectRatio
+      );
+      if (!generated) {
+        return c.json({ error: 'Image provider did not return an image.' }, 502, NO_STORE);
+      }
+      return c.json({ ...generated, model: IMAGE_GEN_MODEL }, 200, NO_STORE);
+    } catch {
+      return c.json({ error: 'Image generation request failed.' }, 502, NO_STORE);
+    }
+  });
+
   app.all('/api/transcribe', methodNotAllowed);
   app.all('/api/intent/analyze', methodNotAllowed);
   app.all('/api/avatar/analyze-face', methodNotAllowed);
   app.all('/api/media/screenshots', methodNotAllowed);
+  app.all('/api/media/generate-image', methodNotAllowed);
   return app;
 }

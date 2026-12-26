@@ -135,9 +135,18 @@ class SupabaseDecisionMetadataStore:
             return None
         return cls(supabase_url=url, service_role_key=key, hash_key=hash_key)
 
-    def _request(self, method: str, params: dict[str, str], payload: dict[str, Any] | None = None) -> Any:
+    def _request(
+        self,
+        method: str,
+        params: dict[str, str],
+        payload: dict[str, Any] | None = None,
+        *,
+        table: str = "decision_metadata",
+    ) -> Any:
+        if table not in {"decision_metadata", "brain_shadow_comparisons"}:
+            raise ValueError(f"unsupported Brain store table: {table}")
         query = urllib.parse.urlencode(params)
-        url = f"{self.base_url}/rest/v1/decision_metadata?{query}"
+        url = f"{self.base_url}/rest/v1/{table}?{query}"
         body = None if payload is None else json.dumps(payload, separators=(",", ":")).encode("utf-8")
         request = urllib.request.Request(
             url,
@@ -231,6 +240,46 @@ class SupabaseDecisionMetadataStore:
         }
         self._request("POST", {"on_conflict": "id"}, row)
         return {"decision_id": decision_id, "persisted": True, "reusable": verified and outcome in {"success", "failure"}}
+
+    def record_shadow_comparison(
+        self,
+        *,
+        decision_id: str,
+        tenant_id: str | None,
+        comparison: dict[str, Any],
+    ) -> None:
+        """Persist one bounded shadow-mode planner comparison (telemetry only).
+
+        Stores intent identifiers, difference field names, classifier name and
+        scores — never raw task text, hints, or provider payloads. Callers
+        treat this as best-effort: a telemetry failure must never affect
+        routing (the route handler catches and logs).
+        """
+        legacy = comparison.get("legacy") if isinstance(comparison.get("legacy"), dict) else {}
+        semantic = comparison.get("semantic") if isinstance(comparison.get("semantic"), dict) else {}
+        raw_differences = comparison.get("differences")
+        differences = (
+            [str(item)[:32] for item in raw_differences if isinstance(item, str)][:12]
+            if isinstance(raw_differences, list)
+            else []
+        )
+        score = semantic.get("classification_score")
+        row = {
+            "decision_id": str(decision_id or "")[:64] or None,
+            "tenant_id": _safe_id(tenant_id, "tenant_id") if tenant_id else None,
+            "agree": bool(comparison.get("agree")),
+            "differences": differences,
+            "legacy_intent": str(legacy.get("intent") or "")[:96] or None,
+            "semantic_intent": str(semantic.get("intent") or "")[:96] or None,
+            "semantic_classifier": str(semantic.get("classifier") or "")[:48] or None,
+            "semantic_confidence": (
+                max(0.0, min(1.0, float(score)))
+                if isinstance(score, (int, float)) and not isinstance(score, bool)
+                else None
+            ),
+            "semantic_abstain": bool(semantic.get("abstain")),
+        }
+        self._request("POST", {}, row, table="brain_shadow_comparisons")
 
     def recall(self, *, tenant_id: str, goal: str, limit: int = 100) -> dict[str, Any]:
         tenant = _safe_id(tenant_id, "tenant_id")

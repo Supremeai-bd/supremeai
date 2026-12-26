@@ -383,7 +383,7 @@ def test_main_push_ignores_housekeeping_but_keeps_governance_and_mirror():
     triggers = doc.get("on", doc.get(True))
     assert triggers["push"]["paths"] == [
         "**", "!**/*.md", "!config/pr_pipeline_queue.yaml", "!ops/ops/_INDEX.md",
-        "**/AGENTS.md", ".github/**", "public-mirror/**"]
+        "**/AGENTS.md", ".github/**", "!public-mirror/**"]
     # Bangla (queue retired, continuation of #2336): PR-mode dispatch inputs are gone;
     # PR CI = ci-pr.yml (pull_request trigger, no path filter on PR coverage).
     assert "pull_request" not in triggers
@@ -489,12 +489,12 @@ def test_required_ci_and_security_gates_stay_in_the_serial_rank_one_lane():
     assert ci_pr["concurrency"]["cancel-in-progress"] is False
 
     expected_needs = {
-        "checks": ["rank-gate", "fast-preflight", "priority-retry"],
-        "tests": ["rank-gate", "fast-preflight", "priority-retry"],
-        "codeql": ["rank-gate", "fast-preflight", "priority-retry"],
-        "edge-gateway": ["rank-gate", "fast-preflight", "priority-retry"],
-        "trivy": ["rank-gate"],
-        "osv-pr": ["rank-gate"],
+        "checks": ["rank-gate", "fast-preflight", "priority-retry", "branch-freshness"],
+        "tests": ["rank-gate", "fast-preflight", "priority-retry", "branch-freshness"],
+        "codeql": ["rank-gate", "fast-preflight", "priority-retry", "branch-freshness"],
+        "edge-gateway": ["rank-gate", "fast-preflight", "priority-retry", "branch-freshness"],
+        "trivy": ["rank-gate", "branch-freshness"],
+        "osv-pr": ["rank-gate", "branch-freshness"],
     }
     for job_name, dependencies in expected_needs.items():
         assert jobs[job_name]["needs"] == dependencies

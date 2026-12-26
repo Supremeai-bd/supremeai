@@ -24,13 +24,20 @@ Owned here, re-exported by the facade: _not_on_this_service.
 from __future__ import annotations
 
 import hashlib
+import hmac
+import os
+import re
 import time
 import uuid
 from datetime import UTC, datetime
+from urllib.parse import quote, urlsplit, urlunsplit
 
+import httpx
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import Response
 
 from .. import user_store_security as _user_store_security
+from ..auth_identity import resolve_user_id
 from ..keygen import generate_key, verify_key
 from .api_key_contract import BYOK_UNSUPPORTED_DETAIL as _BYOK_UNSUPPORTED_DETAIL
 from .api_key_contract import is_gateway_managed_key as _is_gateway_managed_key
@@ -474,24 +481,99 @@ async def fe_share_get(sid: str):
 
 
 # ---- browser automation ----
+DEFAULT_BROWSER_SERVICE_URL = ""
+_BROWSER_OWNER_HEADER = "X-SupremeAI-Browser-Owner"
+_BROWSER_PROOF_HEADER = "X-SupremeAI-Browser-Owner-Proof"
+_BROWSER_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
+
+
+def _browser_service_origin() -> str:
+    raw = (os.getenv("BROWSER_SERVICE_URL") or DEFAULT_BROWSER_SERVICE_URL).strip()
+    try:
+        parsed = urlsplit(raw)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+            raise ValueError("invalid browser service origin")
+        scheme = parsed.scheme
+        if scheme == "http" and parsed.hostname.lower() not in {"localhost", "127.0.0.1", "::1"}:
+            scheme = "https"
+        return urlunsplit((scheme, parsed.netloc, parsed.path.rstrip("/"), "", ""))
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail="Browser automation origin is invalid on this gateway.") from exc
+
+
+def _browser_owner_proof(owner: str) -> dict[str, str]:
+    if not _BROWSER_ID_RE.fullmatch(owner):
+        raise HTTPException(status_code=401, detail="A verified browser owner is required.")
+    secret = (
+        os.getenv("BROWSER_SERVICE_TOKEN")
+        or os.getenv("STEALTH_WEBHOOK_SECRET")
+        or os.getenv("SUPREMEAI_MASTER_KEY")
+        or os.getenv("API_KEY_SIGNING_SECRET")
+        or ""
+    ).strip()
+    if not secret:
+        raise HTTPException(status_code=503, detail="Browser service authentication is not configured on this gateway.")
+    timestamp = str(int(time.time()))
+    signature = hmac.new(
+        secret.encode(), f"browser-owner-v1.{owner}.{timestamp}".encode(), hashlib.sha256
+    ).hexdigest()
+    return {_BROWSER_OWNER_HEADER: owner, _BROWSER_PROOF_HEADER: f"{timestamp}.{signature}"}
+
+
+async def _proxy_browser_automation(path: str, request: Request, method: str = "POST") -> Response:
+    # The Browser satellite is separate from Worker B; never fall back to RENDER_SCRAPER_URL.
+    owner = resolve_user_id(request, require_registered=True)
+    base = _browser_service_origin()
+    body = await request.body() if method not in {"GET", "HEAD"} else b""
+    headers = {"accept": "application/json", **_browser_owner_proof(owner)}
+    for hdr in ("authorization", "content-type", "x-supremeai-key"):
+        val = request.headers.get(hdr)
+        if val:
+            headers[hdr] = val
+    try:
+        async with httpx.AsyncClient(timeout=25.0, follow_redirects=False) as client:
+            upstream = await client.request(method, f"{base}{path}", content=body, headers=headers)
+        return Response(
+            content=upstream.content,
+            status_code=upstream.status_code,
+            media_type=upstream.headers.get("content-type", "application/json"),
+        )
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="Browser service unreachable.") from exc
+
+
+@router.get("/api/browser/automation/sessions", include_in_schema=False)
+async def fe_browser_sessions(request: Request):
+    return await _proxy_browser_automation("/api/browser/automation/sessions", request, method="GET")
+
+
 @router.post("/api/browser/automation/sessions")
-async def fe_browser_session():
-    raise HTTPException(status_code=503, detail="Browser automation is not configured on this gateway.")
+async def fe_browser_session(request: Request):
+    return await _proxy_browser_automation("/api/browser/automation/sessions", request, method="POST")
+
+
+@router.delete("/api/browser/automation/sessions/{session_id}", include_in_schema=False)
+async def fe_browser_close_session(session_id: str, request: Request):
+    if not _BROWSER_ID_RE.fullmatch(session_id):
+        raise HTTPException(status_code=400, detail="Invalid browser session id.")
+    return await _proxy_browser_automation(
+        f"/api/browser/automation/sessions/{quote(session_id, safe='')}", request, method="DELETE"
+    )
 
 
 @router.post("/api/browser/automation/actions")
-async def fe_browser_action():
-    raise HTTPException(status_code=503, detail="Browser automation is not configured on this gateway.")
+async def fe_browser_action(request: Request):
+    return await _proxy_browser_automation("/api/browser/automation/actions", request)
 
 
 @router.post("/api/browser/automation/pause")
-async def fe_browser_pause():
-    raise HTTPException(status_code=503, detail="Browser automation is not configured on this gateway.")
+async def fe_browser_pause(request: Request):
+    return await _proxy_browser_automation("/api/browser/automation/pause", request)
 
 
 @router.post("/api/browser/automation/resume")
-async def fe_browser_resume():
-    raise HTTPException(status_code=503, detail="Browser automation is not configured on this gateway.")
+async def fe_browser_resume(request: Request):
+    return await _proxy_browser_automation("/api/browser/automation/resume", request)
 
 
 @router.get("/api/workspace/browser-proxy")

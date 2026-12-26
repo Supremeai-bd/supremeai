@@ -1,0 +1,47 @@
+[
+  {
+    "status": "promoted",
+    "domain": "deployment",
+    "topic": "stale-streak-three-runs",
+    "insight": "Tower দুই স্লট টানা তিন অডিট রানে (02:56, 05:56, 08:56 +08) stale — guard exit=1 ধ্রুব, rootDir ফিক্সের পরেও কোনো সফল rebuild নেই",
+    "reusable_pattern": "রান-জুড়ে guard verdict + timestamp টাইমলাইন আর্কাইভ করলে escalation-এর প্রমাণ একসাথে হয়ে যায়",
+    "source": "ops/ci/mcp_tower_live_conformance.py Slot A+B রান, 2026-12-25",
+    "confidence": 0.92
+  },
+  {
+    "status": "promoted",
+    "domain": "deployment",
+    "topic": "pre-push-drift-invariant",
+    "insight": "পরপর দুই রানে রিমোট main corpus 197-ই থাকল — drift-invariant যাচাই সস্তা ও নির্ভরযোগ্য: fetch → show main:corpus | wc -l",
+    "reusable_pattern": "প্রতি রানে push-আগে row-count invariant মিলিয়ে নিলে full-file overwrite ঝুঁকি শূন্য থাকে",
+    "source": "git fetch + corpus count, 2026-12-25",
+    "confidence": 0.9
+  },
+  {
+    "status": "promoted",
+    "domain": "operations",
+    "topic": "unresponded-audit-escalation",
+    "insight": "Tower-tool দিয়ে ফাইল করা P1 ইস্যু (#2748) ৬+ ঘণ্টা রেসপন্স-হীন — infra-regression-এ মানুষের এক-ক্লিক দরকার, autonomous agent ব্লকড",
+    "reusable_pattern": "audit issue-তে 'একটাই বাকি' সুনির্দিষ্ট ধাপ (Manual Deploy) স্পষ্ট লেখা থাকলে owner-এর সময়-খরচ ন্যূনতম হয়",
+    "source": "issue #2748 লাইভ যাচাই, 2026-12-25",
+    "confidence": 0.88
+  },
+  {
+    "status": "promoted",
+    "domain": "security",
+    "topic": "banglish-security-phrasing-gap",
+    "insight": "গত রানে romanized Banglish security প্রশ্নে ('tower tool diye audit issue file koro') brain MISS দিয়েছে — Bangla-script উদাহরণ বেশি থাকায় টোকেন-ওভারল্যাপ কম",
+    "reusable_pattern": "প্রতি রাউন্ডে ইচ্ছাকৃতভাবে romanized Banglish security বাক্য শেখালে মিশ্র-লিপি ট্র্যাফিক ধরা পড়ে; প্রুফ নতুন শ্রেণির নতুন probe-এ",
+    "source": "train_tiny_brain_r6.py predict 3/4 রান বিশ্লেষণ, 2026-12-25",
+    "confidence": 0.87
+  },
+  {
+    "status": "promoted",
+    "domain": "security",
+    "topic": "tiny-brain-round7-ladder",
+    "insight": "corpus ladder ধারাবাহিক: 197 → 211 → 225 → 239 — প্রতিটি রাউন্ড NFC dupe-check + confidence gate + domain_cap + predict প্রুফ পাস করে যাচ্ছে",
+    "reusable_pattern": "ল্যাডারের প্রতিটি ধাপ আলাদা commit + pool archive — রোলব্যাক ও অডিট-ট্রেস সহজ",
+    "source": "FinalAuditMCPCheck job 582235 round-7 রান, 2026-12-25",
+    "confidence": 0.86
+  }
+]

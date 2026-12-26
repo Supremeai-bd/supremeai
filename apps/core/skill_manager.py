@@ -47,8 +47,7 @@ from core.tools.code.fuzz_sandbox import SecurityError, run_sandbox_ast_check
 
 # Issue #682: loud one-time boot warning when the in-process exec escape hatch
 # is explicitly enabled (local development only).
-if inprocess_codegen_enabled():
-    warn_inprocess_codegen_boot("SkillManager.get_skill")
+warn_inprocess_codegen_boot("SkillManager.get_skill")  # self-checking (#1178 finding 7)
 
 
 class SkillManager:
@@ -170,7 +169,7 @@ class SkillManager:
                     "__builtins__": _SAFE_SKILL_BUILTINS,
                     "BaseSkill": BaseSkill,
                 }
-                exec(code_content, exec_globals, local_env)  # noqa: S102 -- AST-vetted, locked-down namespace above
+                exec(code_content, exec_globals, local_env)  # noqa: S102 # nosemgrep: semgrep.supremeai-no-raw-eval -- gated by require_in_process_codegen_allowed + AST-vetted
 
                 for item in local_env.values():
                     if isinstance(item, type) and issubclass(item, BaseSkill) and item != BaseSkill:

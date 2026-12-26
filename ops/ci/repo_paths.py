@@ -288,6 +288,16 @@ def service_specs() -> dict[str, dict]:
     return services if isinstance(services, dict) else {}
 
 
+_LEGACY_SERVICE_KEY_ALIASES: dict[str, str] = {
+    "api": "api_blue",
+    "core": "api_green",
+    "worker": "worker_blue",
+    "scraper": "worker_green",
+    "mcp": "mcp_blue",
+    "mcp_backup": "mcp_green",
+}
+
+
 def service_endpoint(service_id: str, *, with_path: bool = True) -> str | None:
     """Resolve a service's URL, env-first, then ``production_url``.
 
@@ -296,7 +306,8 @@ def service_endpoint(service_id: str, *, with_path: bool = True) -> str | None:
     only ever drift from it. Reading it here means a service rename or a host
     migration is a one-file change.
     """
-    spec = service_specs().get(service_id)
+    specs = service_specs()
+    spec = specs.get(service_id) or specs.get(_LEGACY_SERVICE_KEY_ALIASES.get(service_id, ""))
     if not isinstance(spec, dict):
         return None
     env_key = spec.get("canonical_url_env")

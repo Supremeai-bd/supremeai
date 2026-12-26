@@ -1,0 +1,193 @@
+"""P2 NB trainer + predict_nb — ops/ci/train_brain_pr_triage.py, brain_pr_triage.predict_nb."""
+
+from __future__ import annotations
+
+import json
+
+from ops.ci import brain_pr_triage as brain
+from ops.ci import train_brain_pr_triage as trainer
+
+
+def _row(label, feats, split, n):
+    return {"label": label, "features": feats, "split": split, "pr_number": n,
+            "created_at": "2026-12-26T00:00:00Z"}
+
+
+def _synthetic():
+    clean = {"n_files": 2, "additions": 40, "deletions": 5, "churn": 45, "test_ratio": 0.5,
+             "admin_path_count": 0, "secret_hits": 0, "title_len": 31, "ci_state": "passed",
+             "ci_kind": "", "workflow_touch": False, "docs_only": False,
+             "secret_test_only": False, "revert_signal": False, "author_bot": False}
+    bad = {**clean, "n_files": 6, "churn": 900, "test_ratio": 0.0, "secret_hits": 1,
+           "ci_state": "failed", "title_len": 9}
+    rows = []
+    for i in range(14):
+        rows.append(_row("MERGE", dict(clean), "train", i))
+    for i in range(14, 24):
+        rows.append(_row("CHANGES", dict(bad), "train", i))
+    for i in range(24, 30):
+        rows.append(_row("MERGE", dict(clean), "eval", i))
+    for i in range(30, 34):
+        rows.append(_row("CHANGES", dict(bad), "eval", i))
+    return rows
+
+
+def test_train_and_gate_on_separable_synthetic():
+    rows = _synthetic()
+    train_rows, eval_rows = trainer.split_rows(rows)
+    model = trainer.train_nb([r for r in train_rows if r["features"]])
+    assert model["version"] == "brain-pr-triage-nb-v1"
+    assert set(model["classes"]) == {"MERGE", "CHANGES"}
+    metrics = trainer.evaluate(model, eval_rows)
+    assert metrics["agreement"] >= 0.85 and metrics["secret_recall"] == 1.0
+    report = trainer.gate_report(metrics)
+    assert report["passed"] is True and report["checks"]["agreement"] is True
+
+
+def test_gate_fails_on_low_agreement():
+    bad_metrics = {"agreement": 0.4, "close_recall": None, "secret_recall": 0.2,
+                   "abstain_rate": 0.1, "close_total": 0, "secret_total": 3, "n_eval": 10}
+    report = trainer.gate_report(bad_metrics)
+    assert report["passed"] is False and report["checks"]["secret_recall"] is False
+
+
+def test_predict_nb_schema_and_env_model_wiring(tmp_path, monkeypatch):
+    rows = _synthetic()
+    train_rows, _ = trainer.split_rows(rows)
+    model = trainer.train_nb(train_rows)
+    clean = rows[0]["features"]
+    pred = brain.predict_nb(model, clean)
+    assert pred["model_version"] == "brain-pr-triage-nb-v1"
+    assert pred["recommendation"] == "MERGE" and 0 <= pred["value"] <= 100
+    bad_feats = next(r["features"] for r in rows if r["label"] == "CHANGES")
+    assert brain.predict_nb(model, bad_feats)["recommendation"] in ("CHANGES", "CLOSE")
+
+    # env-gated wiring: BRAIN_TRIAGE_NB_MODEL সেট থাকলে predict_pr NB ব্যবহার করে
+    model_path = tmp_path / "model.json"
+    model_path.write_text(json.dumps(model))
+    monkeypatch.setenv("BRAIN_TRIAGE_NB_MODEL", str(model_path))
+    meta = {"title": "fix(chat): quota banner honesty", "user": {"login": "dev"},
+            "head": {"ref": "feature/x", "sha": "abc"}, "additions": 40, "deletions": 5}
+    files = [{"status": "modified", "filename": "src/a.ts", "additions": 30, "deletions": 5},
+             {"status": "modified", "filename": "src/a.test.ts", "additions": 10, "deletions": 0}]
+    wired = brain.predict_pr(meta, files, {}, [], {"state": "passed", "kind": ""})
+    assert wired["model_version"] == "brain-pr-triage-nb-v1"
+    assert wired["features"]["n_files"] == 2
+    # env ছাড়া rules default অপরিবর্তিত
+    monkeypatch.delenv("BRAIN_TRIAGE_NB_MODEL")
+    default = brain.predict_pr(meta, files, {}, [], {"state": "passed", "kind": ""})
+    assert default["model_version"] == brain.MODEL_VERSION
+
+
+def test_trainer_excludes_brain_skip_self_labeled_rows(tmp_path):
+    """brain_skip row-এর label brain-এর নিজের — train/eval থেকে বাদ পড়তে হবে।"""
+    rows = _synthetic()
+    poison = _row("MERGE", dict(rows[24]["features"]), "train", 999)
+    poison["brain_skip"] = True
+    train_rows, eval_rows = trainer.split_rows(rows + [poison])
+    usable = [r for r in train_rows if r.get("features") and r.get("label") and not r.get("brain_skip")]
+    assert trainer.train_nb(usable)["params"]["MERGE"]["n"] == 14
+
+
+def test_evaluate_reports_rules_baseline_and_clear_precision():
+    rows = _synthetic()
+    train_rows, eval_rows = trainer.split_rows(rows)
+    model = trainer.train_nb(train_rows)
+    metrics = trainer.evaluate(model, eval_rows)
+    assert "rules_agreement" in metrics and "per_class_recall" in metrics
+    assert "rules_clear_precision" in metrics and "rules_clear_n" in metrics
+    assert metrics["clear_precision"] is not None and metrics["clear_n"] > 0
+    assert metrics["per_class_recall"]["MERGE"] == 1.0
+
+
+def test_predict_nb_margin_abstain_on_ambiguous_features():
+    # হাতে-বানানো broad-variance model: x=0.5 দুই class থেকে সমদূরত্বে →
+    # posterior প্রায় 50/50 → margin < 0.15 → abstain।
+    import math
+    model = {"version": "nb-test", "features": ["test_ratio"],
+             "classes": ["CHANGES", "MERGE"],
+             "params": {"MERGE": {"log_prior": math.log(0.5), "mean": [0.0], "var": [0.25]},
+                        "CHANGES": {"log_prior": math.log(0.5), "mean": [1.0], "var": [0.25]}}}
+    pred = brain.predict_nb(model, {"test_ratio": 0.5})
+    assert pred["abstain"] is True and pred["tier"] == "uncertain"
+    confident = brain.predict_nb(model, {"test_ratio": 0.0})
+    assert confident["recommendation"] == "MERGE" and confident["abstain"] is False
+
+
+def test_vectorize_log_transforms_skewed_counts():
+    import math
+    vec = brain.vectorize({"churn": 100, "test_ratio": 0.5, "ci_state": "passed"},
+                          ["churn", "test_ratio", "ci_state_ord"])
+    assert vec[0] == math.log1p(100) and vec[1] == 0.5 and vec[2] == 1.0
+
+
+def test_author_prior_and_temperature_in_artifact():
+    """v4: author_stats artifact-এ থাকে (alice>bob), কিন্তু NB features-এ
+    author নেই — একই features-এ alice/bob prediction সমান হয় (collapse রোধ);
+    temperature calibration artifact-এ থাকে।"""
+    base = {"n_files": 2, "additions": 40, "deletions": 5, "churn": 45, "test_ratio": 0.5,
+            "admin_path_count": 0, "secret_hits": 0, "title_len": 31, "ci_state": "passed",
+            "ci_kind": "", "workflow_touch": False, "docs_only": False,
+            "secret_test_only": False, "revert_signal": False, "author_bot": False,
+            "frac_src": 0.5, "frac_ops_ci": 0.0, "frac_docs": 0.0}
+    rows = []
+    for i in range(12):
+        rows.append(_row("MERGE", {**base, "author": "alice"}, "train", i))
+    for i in range(12, 24):
+        rows.append(_row("CHANGES", {**base, "author": "bob"}, "train", i))
+    model = trainer.train_nb(rows)
+    assert model["author_stats"]["alice"] > model["author_stats"]["bob"]
+    assert "author_merge_rate" not in model["features"]
+    assert model["priors"] == "uniform"
+    assert model["temperature"] in trainer.TEMPERATURE_GRID
+    p_alice = brain.predict_nb(model, {**base, "author": "alice"})
+    p_bob = brain.predict_nb(model, {**base, "author": "bob"})
+    assert p_alice["recommendation"] == p_bob["recommendation"]
+    assert p_alice["model_version"] == "brain-pr-triage-nb-v1"
+
+
+def test_temperature_softens_confidence():
+    import copy
+    import math
+    model = {"version": "nb-test", "features": ["test_ratio"], "temperature": 1.0,
+             "classes": ["CHANGES", "MERGE"],
+             "params": {"MERGE": {"log_prior": math.log(0.5), "mean": [0.0], "var": [0.25]},
+                        "CHANGES": {"log_prior": math.log(0.5), "mean": [1.0], "var": [0.25]}}}
+    hot = copy.deepcopy(model)
+    hot["temperature"] = 4.0
+    cold = brain.predict_nb(model, {"test_ratio": 0.0})
+    warm = brain.predict_nb(hot, {"test_ratio": 0.0})
+    assert warm["confidence"] < cold["confidence"]
+    assert warm["recommendation"] == cold["recommendation"] == "MERGE"
+
+
+def test_teacher_model_breakdown_and_margin_threshold():
+    import math
+    model = {"version": "nb-test", "features": ["test_ratio"], "temperature": 1.0,
+             "margin_threshold": 0.4, "classes": ["CHANGES", "MERGE"],
+             "params": {"MERGE": {"log_prior": math.log(0.5), "mean": [0.0], "var": [0.5]},
+                        "CHANGES": {"log_prior": math.log(0.5), "mean": [1.0], "var": [0.5]}}}
+    # মাঝামাঝি মান → margin < 0.4 → abstain + uncertain tier
+    mid = brain.predict_nb(model, {"test_ratio": 0.45})
+    assert mid["abstain"] is True and mid["tier"] == "uncertain"
+    rows = [
+        {"label": "MERGE", "model": "gemini-flash", "features": {"test_ratio": 0.0}},
+        {"label": "REVIEW", "model": "cohere-r", "features": {"test_ratio": 0.0}},
+    ]
+    metrics = trainer.evaluate(model, rows)
+    assert metrics["by_teacher_model"]["gemini-flash"]["agreement"] == 1.0
+    assert metrics["by_teacher_model"]["cohere-r"]["agreement"] == 0.0
+    assert metrics["by_teacher_model"]["cohere-r"]["labels"] == {"REVIEW": 1}
+
+
+def test_filter_degenerate_teachers():
+    rows = [
+        {"label": "REVIEW", "model": "cohere-const"} for _ in range(6)
+    ] + [
+        {"label": "MERGE", "model": "gemini-real"},
+        {"label": "CHANGES", "model": "gemini-real"},
+        {"label": "REVIEW", "model": "gemini-real"},
+    ]
+    kept, dropped = trainer.filter_degenerate_teachers(rows)
+    assert dropped == ["cohere-const"]
+    assert len(kept) == 3 and all(r["model"] == "gemini-real" for r in kept)

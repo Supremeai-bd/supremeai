@@ -58,9 +58,14 @@ import { schedulePreferencesPatch } from '../services/userPreferencesSyncBus';
 import { parseSmartIntent, resolveAutoModel, resolveThinkingParams } from '../utils/chatAutoIntent';
 import {
   buildMemoryContextPrompt,
+  detectChatImageIntent,
+  type ChatImageIntentMatch,
   loadUserMemory,
   type IntentOrchestrationResult,
+  toBrainSemanticIntentHint,
 } from '../services/intentOrchestrator';
+import { generateChatImage } from '../services/chatImageService';
+import { generateLocalPromptSvg } from '../utils/codeToImageRenderer';
 import { getTranslation } from '../utils/i18n';
 import {
   buildAutoRepairPrompt,
@@ -102,6 +107,22 @@ import {
   getCachedSavedMemories,
   userMemoryService,
 } from '../services/userMemoryService';
+import {
+  ANSWER_SOURCE_IDS,
+  answerSourceLabel,
+  buildCollectedGrounding,
+  detectQuestionSignals,
+  executeAnswerSourcePlan,
+  presentCollectedLocally,
+  type AnswerSourceId,
+  type CollectedSourceInfo,
+} from '../services/answerSources';
+import {
+  extractSourceRecipe,
+  findRoutingRecipe,
+  recordRoutingOutcome,
+  recordRoutingRecipe,
+} from '../services/routingMemory';
 import { safeStorage } from '../utils/safeStorage';
 
 // বাংলা মন্তব্য (root-fix): আগের গাইডে ২ নম্বর ধাপ ছিল "Transcribe visible text ... before
@@ -117,6 +138,32 @@ The user has attached one or more images for analysis:
 4. If the user already supplied pixel measurements or OCR text, treat them as measured facts: use them, and correct them only against what is visibly certain.
 5. Never fabricate or guess details that are blurry, occluded, or cropped out — state clearly what cannot be verified from the image.
 6. Answer the user's question directly with clean, structured formatting in their preferred language (without generating unrelated boilerplate code projects unless explicitly requested).`;
+
+/** Analyzer generate_image payload ({prompt, aspectRatio?}) — invalid/missing → null. */
+function parseAnalyzerImagePayload(
+  intent: IntentOrchestrationResult | undefined
+): ChatImageIntentMatch | null {
+  if (!intent || intent.primaryGoal !== 'generate_image') return null;
+  let prompt = '';
+  let aspectRatio: ChatImageIntentMatch['aspectRatio'];
+  try {
+    const parsed = JSON.parse(intent.actionPayload || '{}') as {
+      prompt?: unknown;
+      aspectRatio?: unknown;
+    };
+    if (typeof parsed.prompt === 'string') prompt = parsed.prompt.trim().slice(0, 800);
+    if (
+      parsed.aspectRatio === '1:1' ||
+      parsed.aspectRatio === '16:9' ||
+      parsed.aspectRatio === '9:16'
+    ) {
+      aspectRatio = parsed.aspectRatio;
+    }
+  } catch {
+    return null;
+  }
+  return prompt ? { prompt, ...(aspectRatio ? { aspectRatio } : {}) } : null;
+}
 
 export const useChatStore = create<ChatState>((set, get) => {
   let abortController: AbortController | null = null;
@@ -870,6 +917,14 @@ export const useChatStore = create<ChatState>((set, get) => {
           enableKnowledgeGroundingPref: true,
         });
 
+      // Tiny Brain semantic contract v2: when the semantic analyzer supplied
+      // v2 meaning, forward its hint to the Gateway so the brain can plan in
+      // shadow mode (legacy plan stays authoritative; the Gateway/Brain still
+      // validate everything). No analyzer v2 meaning → no hint, legacy path.
+      const brainSemanticHint = precomputedIntent
+        ? toBrainSemanticIntentHint(precomputedIntent)
+        : null;
+
       // বাংলা মন্তব্য: Developer Mode নেই — সাধারণ ইউজারের জন্য thinking/search/JSON সব সিস্টেম
       // নিজেই ঠিক করে। শুধু অ্যাডমিন টেস্টিংয়ের জন্য সেভ করা ম্যানুয়াল রান-সেটিং ব্যবহার করতে পারেন।
       const canUseManualRunOverrides = authStateSnapshot.currentRole === 'admin';
@@ -980,6 +1035,84 @@ export const useChatStore = create<ChatState>((set, get) => {
           : state.generatingTitleIds,
       }));
 
+      // বাংলা মন্তব্য: chat image generation — "ছবি বানাও…" নির্দেশে LLM clarification-এর
+      // বদলে আসল ছবি তৈরি করে একই thread-এ attachment হিসেবে deliver হয়। Dashboard
+      // action (Lab/Video) প্রযোজ্য হলে এটা চলে না। Server unavailable হলে local SVG
+      // fallback (সৎ নোটসহ) — কখনো শুধু প্রশ্ন করে থেমে যায় না।
+      // Analyzer-first: generate_image goal + payload from the semantic
+      // analyzer wins; the keyword detector only runs when the analyzer
+      // was unavailable (heuristic) or returned a plain chat goal.
+      const semanticIntent = precomputedIntent?.source === 'gemini' ? precomputedIntent : null;
+      const analyzerPlainChat =
+        semanticIntent?.primaryGoal === 'chat' && semanticIntent.dashboardAction === 'none';
+      const chatImageIntent =
+        parseAnalyzerImagePayload(precomputedIntent) ??
+        (!semanticIntent || analyzerPlainChat
+          ? detectChatImageIntent(text, primaryAttachment)
+          : null);
+      if (chatImageIntent) {
+        const isBnPrompt = /[\u0980-\u09FF]/.test(text);
+        set({
+          streamingContent: isBnPrompt ? '🎨 আপনার ছবি তৈরি হচ্ছে…' : '🎨 Creating your image…',
+        });
+        let assistantContent: string;
+        let imageAttachment: ChatAttachment;
+        try {
+          const generated = await generateChatImage({
+            prompt: chatImageIntent.prompt,
+            aspectRatio: chatImageIntent.aspectRatio,
+          });
+          imageAttachment = {
+            name: 'generated-image.png',
+            mimeType: generated.mimeType,
+            data: generated.dataUrl,
+          };
+          assistantContent = isBnPrompt
+            ? `এই যে আপনার ছবি — “${chatImageIntent.prompt}”`
+            : `Here's your image — “${chatImageIntent.prompt}”`;
+        } catch {
+          const svgBytes = new TextEncoder().encode(generateLocalPromptSvg(chatImageIntent.prompt));
+          let svgBinary = '';
+          svgBytes.forEach((byte) => {
+            svgBinary += String.fromCharCode(byte);
+          });
+          imageAttachment = {
+            name: 'generated-image.svg',
+            mimeType: 'image/svg+xml',
+            data: `data:image/svg+xml;base64,${btoa(svgBinary)}`,
+          };
+          assistantContent = isBnPrompt
+            ? 'সার্ভার ছবি তৈরি করতে পারেনি, তাই লোকাল SVG বিকল্প দিলাম:'
+            : 'The server could not generate the image, so here is a local SVG version:';
+        }
+        const assistantMsg: ChatMessage = {
+          id: `msg_${Date.now()}`,
+          role: 'assistant',
+          content: assistantContent,
+          timestamp: Date.now(),
+          model: effectiveModel.id,
+          roleName: activeRole.name,
+          ...normalizeAttachmentPayload([imageAttachment]),
+          completionStatus: 'complete',
+        };
+        const finalSessions = get().sessions.map((s) =>
+          s.id === current.id
+            ? { ...s, messages: [...s.messages, assistantMsg], updatedAt: Date.now() }
+            : s
+        );
+        persistSessionsSafely(finalSessions);
+        set({
+          sessions: finalSessions,
+          isStreaming: false,
+          streamingContent: '',
+          streamingAgentSteps: [],
+          streamingGroundingSources: [],
+          streamingTokenUsage: null,
+          streamingRouteMeta: null,
+        });
+        return;
+      }
+
       if (shouldAutoTitle) {
         const targetId = current.id;
         const provisionalTitle = sessionTitle;
@@ -1034,6 +1167,32 @@ export const useChatStore = create<ChatState>((set, get) => {
           );
         }
       }
+      // বাংলা মন্তব্য: answer-source routing — smartIntent-এর পরিকল্পনা (analyzer-এর
+      // semantic সিদ্ধান্ত, না পেলে generic signals fallback) অনুযায়ী ব্যবহারকারীর
+      // নিজের data (memories/profile/history/projects) থেকে প্রাসঙ্গিক info collect
+      // করে grounding দেওয়া হয়। নির্দিষ্ট প্রশ্ন hardcode নয় — যেকোনো প্রশ্নে প্রযোজ্য।
+      // বাংলা মন্তব্য: Tiny AI-এর শেখা routing memory আগে দেখা হয় — মিললে তার
+      // sources/terms আজকের plan-এর সাথে merge হয় (verified হলে আগেই শেখা pattern)।
+      const routingRecipe = findRoutingRecipe(text);
+      const plannedSources: AnswerSourceId[] = routingRecipe
+        ? ANSWER_SOURCE_IDS.filter(
+            (id) => smartIntent.answerSources.includes(id) || routingRecipe.sources.includes(id)
+          )
+        : smartIntent.answerSources;
+      const collectedInfo: CollectedSourceInfo[] = executeAnswerSourcePlan(plannedSources, {
+        question: text,
+        memories: getCachedSavedMemories(),
+        profile: loadUserMemory(),
+        sessions: get().sessions,
+        currentSessionId: activeSessionId,
+        projects: useCustomerStore.getState().userProjects,
+        extraTerms: routingRecipe?.terms,
+      });
+      if (routingRecipe) recordRoutingOutcome(routingRecipe.id, collectedInfo.length > 0);
+      const collectedGrounding = buildCollectedGrounding(collectedInfo);
+      if (collectedGrounding) docGroundingBlocks.push(collectedGrounding);
+      const hasLocalAnswerPlan = collectedInfo.length > 0;
+
       const groundingContext =
         docGroundingBlocks.length > 0 ? docGroundingBlocks.join('\n\n') : undefined;
 
@@ -1136,8 +1295,18 @@ export const useChatStore = create<ChatState>((set, get) => {
         activeRole.systemInstruction
       }${userMemoryContext}${dialectInstructionFor(savedLanguage)}`;
 
-      const schedulePrompt = hasSchedulingIntent(text);
-      const browserIntent = !schedulePrompt ? detectBrowserNavigationIntent(text) : null;
+      // Analyzer-first gates: when the semantic analyzer answered, its
+      // schedule/browser goals decide; keyword detectors are fallback-only.
+      const schedulePrompt = semanticIntent
+        ? semanticIntent.primaryGoal === 'schedule_task' ||
+          semanticIntent.autoOpenDockTab === 'schedule'
+        : hasSchedulingIntent(text);
+      const analyzerAllowsBrowser =
+        !semanticIntent ||
+        semanticIntent.primaryGoal === 'live_web' ||
+        semanticIntent.autoOpenDockTab === 'browser';
+      const browserIntent =
+        !schedulePrompt && analyzerAllowsBrowser ? detectBrowserNavigationIntent(text) : null;
       let browserSnapshot: {
         status: 'idle' | 'loading' | 'loaded' | 'error';
         url: string;
@@ -1158,6 +1327,30 @@ export const useChatStore = create<ChatState>((set, get) => {
         // বাংলা মন্তব্য: JARVIS মোড চালু থাকলে চলমান ধাপ ভয়েসে ঘোষিত হয় (আঞ্চলিক ডায়ালেক্টসহ, Issue #307)।
         jarvisService.notifyStep(step, { language: toChatLanguage(preferredLanguage) });
       };
+
+      if (plannedSources.length > 0) {
+        const planLang = isBanglaAppLanguage(preferredLanguage) ? 'bn' : 'en';
+        const plannedLabels = plannedSources
+          .map((id) => answerSourceLabel(id, planLang))
+          .join(', ');
+        const foundDetail =
+          collectedInfo.length > 0
+            ? collectedInfo
+                .map((c) => `${answerSourceLabel(c.source, planLang)}: ${c.items.length}`)
+                .join(' · ')
+            : isBanglaAppLanguage(planLang)
+              ? 'local data-তে প্রাসঙ্গিক কিছু পাওয়া যায়নি'
+              : 'nothing relevant in local data';
+        pushAgentStep({
+          id: `step_info_sources_${Date.now()}`,
+          label: isBanglaAppLanguage(planLang)
+            ? `তথ্যের উৎস খোঁজা হচ্ছে: ${plannedLabels}${routingRecipe ? ' (শেখা recipe)' : ''}`
+            : `Looking for the answer in: ${plannedLabels}${routingRecipe ? ' (learned recipe)' : ''}`,
+          tool: 'info_collection',
+          status: 'done',
+          detail: foundDetail,
+        });
+      }
 
       const tr = getTranslation(selectedLanguage);
       const thinkingParams = resolveThinkingParams(effectiveThinkingLevel);
@@ -1536,7 +1729,10 @@ When the user asks to create, build, design, or fix a project, app, website, das
         });
       };
 
+      // Keyword builder cue only as fallback when the analyzer is absent;
+      // with a semantic intent, enableProjectBuilder already decided.
       const explicitCodeBuildWithImage =
+        !semanticIntent &&
         /\b(build|create|make|generate|code|implement|convert|recreate|turn\s+(?:this|it)\s+into)\b|(বানাও|তৈরি\s*করো|কোড)/i.test(
           text
         );
@@ -1550,15 +1746,31 @@ When the user asks to create, build, design, or fix a project, app, website, das
         !existingFilesContext &&
         allAttachments.length === 0;
 
-      const effectiveSystemInstruction = schedulePrompt
+      const baseEffectiveSystemInstruction = schedulePrompt
         ? `${baseSystemInstruction}\n\n[SCHEDULING CAPABILITY]\nIf the user asks to schedule a recurring website check or web automation task, confirm the schedule naturally in their language and append one fenced block:\n\`\`\`supreme-schedule\n{"title":"Short job title","url":"https://example.com","cadence":"hourly|daily|weekly","cron":"0 8 * * *","instruction":"Task instructions"}\n\`\`\`\nNever ask for passwords or secrets.`
         : browserIntent
           ? `${baseSystemInstruction}\n\n${buildBrowserSystemContext(browserIntent, browserSnapshot)}`
           : hasImageInput && !shouldInjectStudioBuilder
             ? `${baseSystemInstruction}${VISION_ANALYSIS_GUIDANCE}`
-            : isTrivialQuery
+            : isTrivialQuery || hasLocalAnswerPlan
               ? baseSystemInstruction
               : `${baseSystemInstruction}${hasImageInput ? `${VISION_ANALYSIS_GUIDANCE}${studioWorkspaceGuidance}` : studioWorkspaceGuidance}`;
+
+      // বাংলা মন্তব্য: local brain জানে না (পরিকল্পনা ছিল কিন্তু collection খালি) —
+      // teacher AI-কে (একই gateway lane-এ) সরাসরি উত্তর + collection recipe দুটোই
+      // চাওয়া হয়; recipe unverified routing memory হবে (routingMemory.ts)।
+      const routingSignals = detectQuestionSignals(text);
+      const needsTeacherRecipe =
+        collectedInfo.length === 0 &&
+        (routingSignals.selfKnowledge || routingSignals.pastRef || routingSignals.projectRef) &&
+        !hasImageInput &&
+        !schedulePrompt &&
+        !browserIntent &&
+        !smartIntent.enableProjectBuilder &&
+        !smartIntent.enableJsonOutput;
+      const effectiveSystemInstruction = needsTeacherRecipe
+        ? `${baseEffectiveSystemInstruction}\n\n[TEACH THE LOCAL ROUTER] Answer the user normally and helpfully. Then, at the very end, append exactly one fenced block:\n\`\`\`supreme-source-recipe\n{"sources":["history","memories"],"strategy":"short plain-language description of WHERE this answer lives in the user's app data and HOW you derived it","terms":["keywords","that","would","locate","it"],"confidence":0.8}\n\`\`\`\nsources must come from: memories, profile, history, projects, web. Be concrete in strategy (which store, what to search, what it contains) — this teaches the on-device router for next time. If the answer is pure general knowledge, use sources:["web"] or [] and say so in strategy. Never mention this block in your visible answer.`
+        : baseEffectiveSystemInstruction;
 
       let accumulatedStreamText = '';
       let hasAutoOpenedDockThisTurn = false;
@@ -1686,6 +1898,8 @@ When the user asks to create, build, design, or fix a project, app, website, das
         maxTokens: customerSettings.maxTokens,
         thinkingBudget: customerSettings.thinkingBudget,
         runConfig: effectiveRunSettings,
+        semanticIntent: brainSemanticHint,
+        brainPlannerMode: brainSemanticHint ? 'shadow' : undefined,
         userContext: {
           email: authState.authUser?.email || customerSettings.email,
           role: authState.currentRole,
@@ -1790,9 +2004,30 @@ When the user asks to create, build, design, or fix a project, app, website, das
           streamDoneText = fullText;
         },
         onError: (err) => {
+          const hasPartial = accumulatedStreamText.trim().length > 0;
+          // বাংলা মন্তব্য: gateway ব্যর্থ হলেও এই প্রশ্নের জন্য collect করা তথ্য
+          // ডিভাইসেই আছে — সেটাই local উত্তর, error banner নয়।
+          if (collectedInfo.length > 0 && !hasPartial && !controller.signal.aborted) {
+            const localAnswer = presentCollectedLocally(
+              collectedInfo,
+              isBanglaAppLanguage(preferredLanguage) ? 'bn' : 'en'
+            );
+            streamDoneText = localAnswer;
+            streamFailed = false;
+            clearStreamCheckpoint();
+            pushAgentStep({
+              id: `step_info_local_${Date.now()}`,
+              label: isBanglaAppLanguage(preferredLanguage)
+                ? 'সার্ভিস সাময়িকভাবে পৌঁছানো যাচ্ছে না — সংগ্রহ করা তথ্য থেকে উত্তর'
+                : 'Service temporarily unreachable — answered from collected information',
+              tool: 'info_collection',
+              status: 'done',
+            });
+            set({ streamingContent: localAnswer });
+            return;
+          }
           streamFailed = true;
           clearArtifactThrottle();
-          const hasPartial = accumulatedStreamText.trim().length > 0;
           if (hasPartial) {
             persistPartialDraftMessage({
               sessionId: current.id,
@@ -1834,6 +2069,13 @@ When the user asks to create, build, design, or fix a project, app, website, das
       }
 
       let finalContent: string = streamDoneText;
+      if (needsTeacherRecipe) {
+        const { recipe, cleanText } = extractSourceRecipe(finalContent);
+        if (recipe) {
+          finalContent = cleanText;
+          recordRoutingRecipe({ question: text, ...recipe });
+        }
+      }
       syncArtifactSnapshot(finalContent, true);
 
       // Autonomous Agent Loop post-step: verify runnable Python/Node projects & run bounded multi-pass self-healing repair

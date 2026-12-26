@@ -100,6 +100,40 @@ def test_payload_header_timeout_and_truncation(monkeypatch) -> None:
     assert '"advisory_only": true' in out["block"]
 
 
+def test_semantic_hint_and_planner_mode_forwarded_sanitized(monkeypatch) -> None:
+    _enable(monkeypatch)
+    captured: dict = {}
+
+    def _post(url, json=None, headers=None, timeout=None):
+        captured.update(url=url, json=json, headers=headers, timeout=timeout)
+        return _FakeResponse(_fake_decision())
+
+    monkeypatch.setattr(ba.httpx, "post", _post)
+    out = ba.fetch_advisory_plan(
+        "create a picture of a boat",
+        semantic_intent={
+            "goal": "generate_image",
+            "confidence": 0.9,
+            "preferred_capabilities": ["image_generate"],
+            "unknown_key": "drop-me",
+            "execution_authorized": True,
+        },
+        planner_mode="shadow",
+    )
+    assert out is not None
+    assert captured["json"]["planner_mode"] == "shadow"
+    hint = captured["json"]["semantic_intent"]
+    assert hint == {
+        "goal": "generate_image",
+        "confidence": 0.9,
+        "preferred_capabilities": ["image_generate"],
+    }
+    # Invalid planner mode is dropped, never forwarded (Brain default applies).
+    payload = ba.build_route_payload("task", planner_mode="turbo_mode")
+    assert "planner_mode" not in payload
+    assert "semantic_intent" not in payload
+
+
 def test_fail_open_on_timeout_and_bad_status(monkeypatch) -> None:
     _enable(monkeypatch)
 
@@ -125,6 +159,37 @@ def test_fail_open_on_malformed_body_and_blank_task(monkeypatch) -> None:
     assert ba.fetch_advisory_plan("task") is None
     # blank task never reaches the wire
     assert ba.fetch_advisory_plan("   ") is None
+
+
+def test_advisory_block_surfaces_shadow_planner_comparison() -> None:
+    decision = _fake_decision()
+    block = ba.format_advisory_block(decision)
+    assert block is not None
+    assert "planner_comparison" not in json.loads(block)
+
+    decision["planner_comparison"] = {
+        "mode": "shadow",
+        "agree": False,
+        "differences": ["intent", "required_capabilities"],
+        "legacy": {"intent": "general"},
+        "semantic": {
+            "classifier": "semantic-experience-v1",
+            "classification_score": 0.72,
+            "abstain": False,
+        },
+    }
+    block = ba.format_advisory_block(decision)
+    assert block is not None
+    parsed = json.loads(block)
+    assert parsed["planner_comparison"] == {
+        "agree": False,
+        "differences": ["intent", "required_capabilities"],
+        "semantic_classifier": "semantic-experience-v1",
+        "semantic_confidence": 0.72,
+        "semantic_abstain": False,
+    }
+    # Legacy plan remains authoritative in shadow mode.
+    assert parsed["intent"] == "general"
 
 
 def test_advisory_block_is_bounded() -> None:
@@ -251,12 +316,16 @@ def test_experience_payload_and_both_headers(monkeypatch) -> None:
         return _FakeResponse({"ok": True})
 
     monkeypatch.setattr(ba.httpx, "post", _post)
-    assert ba.record_chat_experience("deploy the site with tests") is True
+    assert ba.record_chat_experience(
+        "deploy the site with tests", decision_id="6f0d2c1e-8a4b-4c3e-9f10-2b7a9d5e6c11", tenant_id="client-1"
+    ) is True
     assert captured["url"].endswith("/v1/brain/experience")
     assert captured["timeout"] <= ba.TIMEOUT_SECONDS
     assert captured["headers"]["x-brain-token"] == "route-token"
     assert captured["headers"]["x-brain-experience-write-token"] == "sekret-writer"
     body = captured["json"]
+    assert body["decision_id"] == "6f0d2c1e-8a4b-4c3e-9f10-2b7a9d5e6c11"
+    assert body["tenant_id"] == "client-1"
     assert body["goal"] == "deploy the site with tests"
     assert body["strategy"] == {"key": "chat:turn", "steps": []}
     assert body["outcome"] == "success"
@@ -267,6 +336,7 @@ def test_experience_payload_and_both_headers(monkeypatch) -> None:
 
 def test_experience_fail_open(monkeypatch) -> None:
     _enable_experience(monkeypatch)
+    ids = {"decision_id": "6f0d2c1e-8a4b-4c3e-9f10-2b7a9d5e6c11", "tenant_id": "client-1"}
 
     def _timeout(*_args, **_kwargs):
         raise ba.httpx.TimeoutException("slow")
@@ -275,13 +345,13 @@ def test_experience_fail_open(monkeypatch) -> None:
         raise ba.httpx.ConnectError("down")
 
     monkeypatch.setattr(ba.httpx, "post", _timeout)
-    assert ba.record_chat_experience("deploy the site") is False
+    assert ba.record_chat_experience("deploy the site", **ids) is False
     monkeypatch.setattr(ba.httpx, "post", _down)
-    assert ba.record_chat_experience("deploy the site") is False
+    assert ba.record_chat_experience("deploy the site", **ids) is False
     monkeypatch.setattr(
         ba.httpx, "post", lambda *_a, **_k: _FakeResponse({"ok": True}, status_error=True)
     )
-    assert ba.record_chat_experience("deploy the site") is False
+    assert ba.record_chat_experience("deploy the site", **ids) is False
 
 
 def test_should_record_experience_predicate(monkeypatch) -> None:
@@ -378,3 +448,125 @@ def test_verification_label_never_claims_fulfilled() -> None:
     assert ba.attach_verification_label(messages, False, body) is True
     assert body["verification"]["status"] == "unverified"
     assert body["verification"]["capability_receipts_status"] == "completed"
+
+
+# ---------------------------------------------------------------------------
+# F2 contract (audit P0): decision_id + tenant_id, schema parity with Brain
+# ---------------------------------------------------------------------------
+
+_DECISION = "6f0d2c1e-8a4b-4c3e-9f10-2b7a9d5e6c11"
+
+
+def _brain_experience_request_model():
+    """The real Brain schema — parity is checked against it, not a mock."""
+    from core.services.brain.main import ExperienceRecordRequest
+
+    return ExperienceRecordRequest
+
+
+def test_payload_validates_against_brain_request_schema() -> None:
+    model = _brain_experience_request_model()
+    payload = ba.build_experience_payload(
+        "deploy the site with tests", decision_id=_DECISION, tenant_id="client-1"
+    )
+    # Would raise ValidationError on the pre-fix payload (no decision_id/tenant_id).
+    parsed = model.model_validate(payload)
+    assert str(parsed.decision_id) == _DECISION
+    assert parsed.tenant_id == "client-1"
+    assert parsed.verified is False and parsed.consent_to_learn is True
+
+
+def test_record_is_skipped_without_decision_or_valid_tenant(monkeypatch) -> None:
+    _enable_experience(monkeypatch)
+    monkeypatch.setattr(ba.httpx, "post", _boom)
+    # No decision: nothing to link the experience to → no network at all.
+    assert ba.record_chat_experience("deploy the site", tenant_id="client-1") is False
+    # Not a UUID → skipped.
+    assert ba.record_chat_experience(
+        "deploy the site", decision_id="not-a-uuid", tenant_id="client-1"
+    ) is False
+    # Owner string Brain would reject (spaces / email) → skipped, not sent.
+    assert ba.record_chat_experience(
+        "deploy the site", decision_id=_DECISION, tenant_id="ops@example.com"
+    ) is False
+    assert ba.valid_tenant_id("client-1") == "client-1"
+    assert ba.valid_tenant_id("has space") is None
+    assert ba.valid_tenant_id("x" * 65) is None
+
+
+def test_advisory_decision_flows_into_the_scheduled_write(monkeypatch) -> None:
+    import asyncio
+
+    _enable_experience(monkeypatch)
+    monkeypatch.setenv("BRAIN_ADAPTER_ENABLED", "1")
+    body = {
+        "decision_id": _DECISION,
+        "tier": "standard",
+        "plan": {"intent": "build", "strategy": {"steps": ["a"]}},
+    }
+    monkeypatch.setattr(ba.httpx, "post", lambda *_a, **_k: _FakeResponse(body))
+    seen: list[dict] = []
+
+    def _record(task, *, outcome="success", decision_id=None, tenant_id=None):
+        seen.append({"decision_id": decision_id, "tenant_id": tenant_id, "task": task})
+        return True
+
+    monkeypatch.setattr(ba, "record_chat_experience", _record)
+    messages = [{"role": "user", "content": "Write a script to rename all PNG files by date."}]
+    done = {"choices": [{"message": {"role": "assistant", "content": "ok"}}]}
+
+    async def _turn():
+        ba.fetch_advisory_plan("Write a script to rename all PNG files by date.")
+        ba.schedule_experience_record(messages, False, done, tenant_id="client-1")
+        await asyncio.gather(*list(ba._PENDING_EXPERIENCE), return_exceptions=True)
+
+    asyncio.run(_turn())
+    assert seen == [
+        {
+            "decision_id": _DECISION,
+            "tenant_id": "client-1",
+            "task": "Write a script to rename all PNG files by date.",
+        }
+    ]
+
+
+def test_schedule_without_advisory_or_tenant_writes_nothing(monkeypatch) -> None:
+    import asyncio
+
+    _enable_experience(monkeypatch)
+    messages = [{"role": "user", "content": "Write a script to rename all PNG files by date."}]
+    done = {"choices": [{"message": {"role": "assistant", "content": "ok"}}]}
+    seen: list = []
+    monkeypatch.setattr(ba, "record_chat_experience", lambda *a, **k: seen.append(k) or True)
+
+    async def _turns():
+        # Advisory disabled for this request (no fetch → no decision).
+        ba._ROUTE_DECISION_ID.set(None)
+        ba.schedule_experience_record(messages, False, done, tenant_id="client-1")
+        # Decision exists but the caller is a guest (no tenant) → no write.
+        ba._ROUTE_DECISION_ID.set(_DECISION)
+        ba.schedule_experience_record(messages, False, done, tenant_id=None)
+        await asyncio.gather(*list(ba._PENDING_EXPERIENCE), return_exceptions=True)
+
+    asyncio.run(_turns())
+    assert seen == []
+
+
+def test_decision_is_consumed_once(monkeypatch) -> None:
+    import asyncio
+
+    _enable_experience(monkeypatch)
+    messages = [{"role": "user", "content": "Write a script to rename all PNG files by date."}]
+    done = {"choices": [{"message": {"role": "assistant", "content": "ok"}}]}
+    seen: list = []
+    monkeypatch.setattr(ba, "record_chat_experience", lambda *a, **k: seen.append(k) or True)
+
+    async def _turns():
+        ba._ROUTE_DECISION_ID.set(_DECISION)
+        ba.schedule_experience_record(messages, False, done, tenant_id="client-1")
+        # A second schedule in the same context must not reuse the decision.
+        ba.schedule_experience_record(messages, False, done, tenant_id="client-1")
+        await asyncio.gather(*list(ba._PENDING_EXPERIENCE), return_exceptions=True)
+
+    asyncio.run(_turns())
+    assert len(seen) == 1

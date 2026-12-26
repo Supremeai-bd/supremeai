@@ -230,7 +230,11 @@ export async function handleHealthOpsRoutes(ctx: RouteContext): Promise<boolean>
       const report = await globalHealthEngine.runFullSweep();
       // 2026-11-24 fix: "unknown"/"unconfigured" must not hold readiness at
       // 503 (inconclusive ≠ impaired — same rationale as the /health aggregate).
-      const degraded = Object.values(report.snapshots).filter((snapshot) => isImpairedHealthStatus(String(snapshot.status)));
+      // বাংলা মন্তব্য: Kaggle অপশনাল/নন-ক্রিটিক্যাল; Kaggle ডাউন থাকলেও MCP readiness 200 থাকবে।
+      const OPTIONAL_READINESS_SERVICES = new Set(["kaggle"]);
+      const degraded = Object.entries(report.snapshots)
+        .filter(([name, snapshot]) => !OPTIONAL_READINESS_SERVICES.has(name) && isImpairedHealthStatus(String(snapshot.status)))
+        .map(([, snapshot]) => snapshot);
       res.writeHead(degraded.length ? 503 : 200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ status: degraded.length ? "degraded" : "ready", report }));
     } catch (error) {

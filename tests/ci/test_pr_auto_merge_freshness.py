@@ -44,7 +44,7 @@ def test_auto_merge_requires_every_ci_dependency_to_succeed():
     auto_merge = jobs["auto-merge"]
     condition = " ".join(auto_merge["if"].split())
     assert "always()" in condition
-    ci_gates = {"fast-preflight", "priority-retry", "checks", "tests", "codeql", "edge-gateway"}
+    ci_gates = {"fast-preflight", "priority-retry", "checks", "tests", "battery-coverage", "codeql", "edge-gateway"}
     security_gates = {"trivy", "osv-pr"}
     dependencies = auto_merge["needs"]
     assert set(dependencies) == ci_gates | security_gates | {"branch-freshness", "rank-gate"}
@@ -54,8 +54,12 @@ def test_auto_merge_requires_every_ci_dependency_to_succeed():
     assert "needs.branch-freshness.outputs.fresh == 'true'" in condition
 
     freshness_job = jobs["branch-freshness"]
-    assert set(freshness_job["needs"]) == ci_gates | security_gates | {"rank-gate"}
-    assert "always()" not in freshness_job["if"]  # skip cleanly when any upstream CI gate fails
+    # বাংলা মন্তব্য: branch-freshness ভারী CI-এর আগে চলে যাতে stale PR ৫ মিনিট নষ্ট না করে।
+    assert set(freshness_job["needs"]) == {"rank-gate", "fast-preflight", "priority-retry"}
+    assert "always()" not in freshness_job["if"]  # skip cleanly when any upstream preflight/rank gate fails
+    for heavy_job in ("checks", "tests", "codeql", "edge-gateway", "trivy", "osv-pr"):
+        assert "branch-freshness" in jobs[heavy_job]["needs"], heavy_job
+        assert "needs.branch-freshness.outputs.fresh == 'true'" in jobs[heavy_job]["if"], heavy_job
     assert security_gates <= set(jobs["promote-next-rank-1"]["needs"])
 
     # The expression above is deliberately a strict equality check: these result

@@ -48,13 +48,21 @@ ENV RENDER_GIT_COMMIT=${RENDER_GIT_COMMIT} GIT_COMMIT=${RENDER_GIT_COMMIT}
 # ── Python 3 + uv (needed for memory sidecar: backend/memory/mcp_server.py) ──
 # python3, pip3, and curl for uv installer. Keep the layer small with --no-cache.
 # #2525: pin uv version (was unpinned 'install.sh | sh' — supply-chain risk).
-# বাংলা মন্তব্য: ভারী Chromium (~400MB) বাদ দিয়ে হালকা Rust headless browser Obscura v0.2.9 (~75MB) ব্যবহার করা হলো (Rule 12 Hard Cut)
+# বাংলা মন্তব্য (#2760): আগে "ভারী Chromium বাদ দিয়ে হালকা Obscura" নীতিতে একমাত্র
+# রানার ছিল obscura — কিন্তু লাইভ-প্রমাণ (issue #2760, exit 127) অনুযায়ী obscura এই
+# alpine/gcompat পরিবেশে এক্সিকিউট-ই ব্যর্থ হয়, ফলে devtools_* টুলপরিবার সম্পূর্ণ
+# অকার্যকর ছিল। runbook-অনুমোদিত রুট-ফিক্স: CDP-capable headless chromium ইমেজে
+# বেক করা (alpine প্যাকেজ — নিরাপদ, checksum-যাচাই পাকা রিপো থেকে), এবং
+# /usr/local/bin/cdp-chrome symlink বানিয়ে DEVTOOLS_CHROME_PATH সত্য-নির্দেশ।
+# obscura বাইনারি এখনো রাখা হলো — cdp.ts candidate-chain-এ fallback হিসেবে
+# serve-mode আর্গে চেষ্টা হয়; ভবিষ্যতে obscura CDP-সামঞ্জস্য প্রমাণিত হলে
+# এটি আবার primary হতে পারবে।
 ARG OBSCURA_VERSION=v0.2.9
 # বাংলা মন্তব্য: supply-chain রক্ষা (#2756) — release artifact-এর প্রকৃত sha256 (v0.2.9, 2026-12-26 গণনাকৃত, 75,880,732 bytes);
 # #2525 uv pin-এর মতোই artifact-স্তরের integrity নিশ্চিত। ভার্সন বাম্প করলে hash নতুন করে গণনা করে হালনাগাদ করতে হবে —
 # ভুল hash হলে নিচের যাচাই fail-closed পথে build থামবে। alpine busybox: CONFIG_SHA256SUM=y + FEATURE_MD5_SHA1_SUM_CHECK=y (v3.21)।
 ARG OBSCURA_SHA256=4404ed0ca6f96152a1f57aae2dc3dd41e138da16ac5182d03cdec97a2de28d2f
-RUN apk add --no-cache python3 py3-pip curl gcompat \
+RUN apk add --no-cache python3 py3-pip curl gcompat chromium \
     && curl -LsSf https://astral.sh/uv/install.sh | env UV_VERSION=0.8.15 sh \
     && ln -sf /root/.local/bin/uv /usr/local/bin/uv \
     && ln -sf /root/.local/bin/uvx /usr/local/bin/uvx \
@@ -63,9 +71,13 @@ RUN apk add --no-cache python3 py3-pip curl gcompat \
     && tar -xzf /tmp/obscura.tar.gz -C /tmp \
     && mv /tmp/obscura /usr/local/bin/obscura \
     && chmod +x /usr/local/bin/obscura \
-    && rm -f /tmp/obscura.tar.gz
+    && rm -f /tmp/obscura.tar.gz \
+    && ln -sf "$(command -v chromium-browser || command -v chromium)" /usr/local/bin/cdp-chrome \
+    && /usr/local/bin/cdp-chrome --version
 
-ENV DEVTOOLS_CHROME_PATH=/usr/local/bin/obscura
+# বাংলা মন্তব্য (#2760): devtools রানার এখন আসল CDP-capable chromium-কে নির্দেশ করে —
+# আগের মান (/usr/local/bin/obscura) ভাঙা ওয়্যারিং ছিল (exit 127 লাইভ-প্রমাণিত)।
+ENV DEVTOOLS_CHROME_PATH=/usr/local/bin/cdp-chrome
 
 # Verify Python + uv are accessible
 RUN python3 --version && uv --version

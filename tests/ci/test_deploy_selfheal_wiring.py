@@ -63,7 +63,7 @@ def test_rollback_lane_knows_every_runtime_service() -> None:
     ]
     joined = "\n".join(scripts)
     assert "brain) targets=brain" in joined, "rollback case-mapping missing brain"
-    assert "core) targets=core" in joined, "rollback case-mapping missing core"
+    assert "core|api-green) targets=api_green" in joined, "rollback case-mapping missing core/api-green"
 
 
 def test_release_payload_stays_on_ssot() -> None:
