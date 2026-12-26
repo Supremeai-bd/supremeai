@@ -24,7 +24,6 @@ from typing import Any
 # never at package import time.
 _LAZY_EXPORTS: dict[str, str] = {
     "AccessibilityComplianceEngine": "core.accessibility.wcag_compliance",
-    "ProductionDeploymentSystem": "core.deployment.production_deploy",
     "get_performance_optimizer": "core.optimization.performance_optimizer",
     "logger": "core.monitoring.logging_config",
 }
