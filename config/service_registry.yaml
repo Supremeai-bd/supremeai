@@ -87,16 +87,50 @@ services:
       - "apps/gateway/tests/**"
 
   scraper:
-    render_name: supremeai-browser-live
+    render_name: supremeai-worker-backup
     service_family:
       - scraper
-      - browser
-    role: "Lightweight Stealth Cookie, Live Remote Browser & $0 Web Session Relay"
+      - worker
+    role: "Async Background Task & Queue Worker (Blue-Green Slot B)"
     platform: render
     plan: free
     memory_budget_mb: 512
-    estimated_ram_mb: 35
+    estimated_ram_mb: 80
     deploy_key: scraper
+    # বাংলা মন্তব্য (P0-2): লাইভ srv-dabm7gfqj5pc738jkicg আসলে Worker B (uvicorn worker:app), Browser নয়।
+    dockerfile: apps/core/Dockerfile
+    docker_context: apps/core
+    entrypoint: "uvicorn worker:app --host 0.0.0.0 --port 8080"
+    local_port: 8080
+    container_port: 8080
+    health_path: /health
+    readiness_path: /health
+    production_url: "https://supremeai-scraper-node.onrender.com"
+    canonical_service_id_env: RENDER_SCRAPER_SERVICE_ID
+    service_id_aliases:
+      - RENDER_SCRAPER_SVC_ID
+    canonical_api_key_env: RENDER_API_KEY_3
+    canonical_url_env: RENDER_SCRAPER_URL
+    url_aliases:
+      - STEALTH_WEBHOOK_URL
+      - UPSTREAM_WEBHOOK_URL
+      - SUPREMEAI_WEB_RELAY_URL
+    watch_paths:
+      - "apps/core/**"
+      - "render.yaml"
+    exclude_paths:
+      - "apps/core/tests/**"
+
+  browser:
+    render_name: supremeai-browser-live
+    service_family:
+      - browser
+    role: "Dedicated Live Remote Browser & Stealth Web Automation Node"
+    platform: render
+    plan: free
+    memory_budget_mb: 512
+    estimated_ram_mb: 120
+    deploy_key: browser
     dockerfile: apps/browser/Dockerfile
     docker_context: apps/browser
     entrypoint: "uvicorn main:app --host 0.0.0.0 --port ${PORT:-8080}"
@@ -105,22 +139,16 @@ services:
     health_path: /health
     readiness_path: /health
     production_url: "https://supremeai-browser-live.onrender.com"
-    canonical_service_id_env: RENDER_SCRAPER_SERVICE_ID
+    canonical_service_id_env: RENDER_BROWSER_SERVICE_ID
     service_id_aliases:
       - RENDER_BROWSER_LIVE_SERVICE_ID
-      - RENDER_SCRAPER_SVC_ID
-      - RENDER_BROWSER_SERVICE_ID
-    canonical_api_key_env: RENDER_API_KEY_3
-    canonical_url_env: RENDER_SCRAPER_URL
-    url_aliases:
-      - BROWSER_SERVICE_URL
-      - STEALTH_WEBHOOK_URL
-      - UPSTREAM_WEBHOOK_URL
-      - SUPREMEAI_WEB_RELAY_URL
-    # বাংলা মন্তব্য (#1502): image-এর context ছাড়া source change rebuild নয়।
+    canonical_api_key_env: RENDER_API_KEY_1
+    api_key_aliases:
+      - RENDER_API_KEY
+    canonical_url_env: BROWSER_SERVICE_URL
+    url_aliases: []
     # বাংলা মন্তব্য (#1502 part 3): browser/Dockerfile শুধু requirements.txt আর top-level
-    # *.py কপি করে; সাব-ফোল্ডার (tests/, scripts/, ghost_tower/ …), LICENSE,
-    # pyproject.toml image-এ যায় না। fnmatch-এ `*` স্ল্যাশও মেলায়, তাই `browser/*/**` বাদ।
+    # *.py কপি করে; সাব-ফোল্ডার (tests/, scripts/, ghost_tower/ …) image-এ যায় না।
     watch_paths:
       - "apps/browser/Dockerfile"
       - "apps/browser/requirements.txt"
@@ -170,22 +198,59 @@ services:
       - "infra/mcp-control-plane/*.md"
       - "infra/mcp-control-plane/**/*.md"
 
+  mcp_backup:
+    # বাংলা মন্তব্য (P0-3): MCP Control Plane-এর Blue-Green Slot B (standby); সাধারণ deploy matrix-এ নয়,
+    # কেবল Blue-Green rollout ও explicit rollback-এ ব্যবহৃত।
+    runtime: node
+    render_name: supremeai-mcp-tower
+    role: "MCP Control Plane Blue-Green Standby Slot (Slot B)"
+    blue_green_managed: true
+    platform: render
+    plan: free
+    production_url: "https://supremeai-mcp-tower.onrender.com"
+    memory_budget_mb: 512
+    estimated_ram_mb: 90
+    deploy_key: mcp_backup
+    root_dir: infra/mcp-control-plane
+    dockerfile: infra/mcp-control-plane/Dockerfile
+    entrypoint: "python ops/runtime/infisical_bootstrap.py npm run start"
+    local_port: 3771
+    container_port: 3771
+    health_path: /health
+    quick_check_path: /health/live
+    readiness_path: /health
+    canonical_service_id_env: RENDER_MCP_BACKUP_SERVICE_ID
+    service_id_aliases: []
+    canonical_api_key_env: RENDER_API_KEY_4
+    canonical_url_env: RENDER_MCP_BACKUP_URL
+    url_aliases: []
+    watch_paths:
+      - "infra/mcp-control-plane/**"
+      - "ops/runtime/infisical_bootstrap.py"
+      - "render.yaml"
+    exclude_paths:
+      - "infra/mcp-control-plane/test_*.ts"
+      - "infra/mcp-control-plane/test/**"
+      - "infra/mcp-control-plane/*.md"
+      - "infra/mcp-control-plane/**/*.md"
+
   core:
     render_name: supremeai-primary
-    role: "Primary Core Intelligence & Decision Runtime"
+    role: "Primary API Gateway & Multi-LLM Provider Router (Blue-Green Slot B)"
     platform: render
     plan: free
     memory_budget_mb: 512
     estimated_ram_mb: 140
     deploy_key: core
-    dockerfile: apps/core/Dockerfile
-    docker_context: apps/core
-    entrypoint: "python main.py"
-    local_port: 8000
-    container_port: 8080
-    health_path: /health
-    liveness_path: /health/live
-    readiness_path: /health/ready
+    # বাংলা মন্তব্য (P0-2): লাইভ API B (supremeai-primary-node) আসলে Gateway Dockerfile ও /healthz, /readyz চালায়।
+    dockerfile: apps/gateway/Dockerfile
+    docker_context: .
+    entrypoint: "uvicorn apps.gateway.service.app:app --host 0.0.0.0 --port ${PORT:-8787}"
+    local_port: 8787
+    container_port: 8787
+    health_path: /healthz
+    liveness_path: /healthz
+    readiness_path: /readyz
     production_url: "https://supremeai-primary-node-5xso.onrender.com"
     canonical_service_id_env: RENDER_CORE_SERVICE_ID
     service_id_aliases:
@@ -199,15 +264,13 @@ services:
       - RENDER_CORE_URL
       - SUPREMEAI_BACKEND_URL
       - USER_BACKEND_URL
-    # বাংলা মন্তব্য (#1502): image-এর context ছাড়া source change rebuild নয়।
     watch_paths:
-      - "apps/core/**"
+      - "apps/gateway/**"
       - "render.yaml"
-    # বাংলা মন্তব্য (#1502 part 3): apps/core/tests/** image-এ কপি হলেও runtime কখনো
-    # পড়ে/চালায় না (Dockerfile-এ test step নেই; ci-runner suspended) — শুধু test
-    # বদলালে core/worker rebuild নয়। mesh parity একই exclude মানে।
+      - "ops/runtime/infisical_bootstrap.py"
     exclude_paths:
-      - "apps/core/tests/**"
+      - "ops/lib/render_client.py"
+      - "apps/gateway/tests/**"
 
   worker:
     render_name: supremeai-worker
