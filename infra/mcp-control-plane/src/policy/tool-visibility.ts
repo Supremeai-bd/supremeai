@@ -3,6 +3,7 @@ import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { RequestContextStore } from "./auth.context.js";
 import { getToolProfilesSync, primeToolProfileCache } from "../dynamic/config-registry.js";
+import { resolveDynamicDeniedTools } from "../dynamic/tool-access-policy.js";
 import { toolAccessError } from "./mcp-access.js";
 
 /**
@@ -407,7 +408,16 @@ export function attachDiscoveryFilter(server: McpServer): void {
     inner.setRequestHandler(ListToolsRequestSchema, async (request, extra) => {
       const result = (await original(request, extra)) as { tools?: Array<{ name: string }>; nextCursor?: string } | undefined;
       if (result && Array.isArray(result.tools)) {
-        const filtered = result.tools.filter((tool) => !toolListAccessError(tool.name));
+        const staticFiltered = result.tools.filter((tool) => !toolListAccessError(tool.name));
+        // বাংলা মন্তব্য (audit F5): ডাইনামিক DB tool-access policy-ও tools/list ফিল্টারে প্রয়োগ করা হলো (list ⊆ call)।
+        const ctx = RequestContextStore.get();
+        const dynamicDenied = await resolveDynamicDeniedTools(
+          ctx?.role,
+          ctx?.clientId,
+          ctx?.toolProfile,
+          staticFiltered.map((t) => t.name),
+        );
+        const filtered = staticFiltered.filter((tool) => !dynamicDenied.has(tool.name));
         const page = paginateTools(filtered, cursorFromRequest(request));
         result.tools = page.tools;
         if (page.nextCursor !== undefined) result.nextCursor = page.nextCursor;
