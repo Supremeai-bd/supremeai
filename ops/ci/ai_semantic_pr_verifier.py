@@ -473,7 +473,7 @@ def _get_api_providers() -> list[dict[str, str]]:
 
 def call_llm_provider_tagged(provider: dict[str, str], prompt: str,
                              timeout: float | None = None) -> tuple[str | None, str]:
-    """LLM কল + নিরাপদ status ট্যাগ (`ok` / `http_<code>` / `timeout` / `error`)।
+    """LLM কল + নিরাপদ status ট্যাগ (`ok` / `http_<code>` / `timeout` / `suspended` / `error`)।
 
     বাংলা: panel (ai_review_panel) এই ট্যাগ দিয়ে dead-key circuit-breaker চালায় —
     একই মৃত key-এর বাকি entry গুলো budget না পুড়িয়ে বাদ যায়। Status-এ শুধু
@@ -485,11 +485,7 @@ def call_llm_provider_tagged(provider: dict[str, str], prompt: str,
                 "contents": [{"parts": [{"text": prompt}]}],
                 "generationConfig": {"temperature": 0.0, "maxOutputTokens": LLM_MAX_OUTPUT_TOKENS},
             }
-            headers = {
-            "Content-Type": "application/json",
-            "x-goog-api-key": provider["key"],
-            "User-Agent": "SupremeAI-CI/1.0",
-        }
+            headers = {"Content-Type": "application/json", "x-goog-api-key": provider["key"]}
         else:
             payload = {
                 "model": provider["model"],
@@ -497,11 +493,7 @@ def call_llm_provider_tagged(provider: dict[str, str], prompt: str,
                 "temperature": 0.0,
                 "max_tokens": LLM_MAX_OUTPUT_TOKENS,
             }
-            headers = {
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {provider['key']}",
-            "User-Agent": "SupremeAI-CI/1.0",
-        }
+            headers = {"Content-Type": "application/json", "Authorization": f"Bearer {provider['key']}"}
 
         req = urllib.request.Request(
             provider["url"],
@@ -516,6 +508,17 @@ def call_llm_provider_tagged(provider: dict[str, str], prompt: str,
             return data["candidates"][0]["content"]["parts"][0]["text"], "ok"
         return data["choices"][0]["message"]["content"], "ok"
     except urllib.error.HTTPError as exc:
+        # বাংলা (2026-12-26 suspension): Google project suspend হলে 403 body-তে
+        # CONSUMER_SUSPENDED থাকে। ওটা generic 403 থেকে আলাদা চেনো — retry/failover
+        # ঘুরিয়ে একই suspended consumer-কে বারবার hit করা আরও abuse-like; caller
+        # (panel/pool) ওই provider lane পুরো বন্ধ করে দেয়।
+        if exc.code == 403:
+            try:
+                body = (exc.read(16384) or b"").decode("utf-8", errors="ignore")
+            except Exception:
+                body = ""
+            if "CONSUMER_SUSPENDED" in body or "has been suspended" in body:
+                return None, "suspended"
         return None, f"http_{exc.code}"
     except TimeoutError:
         return None, "timeout"
@@ -530,7 +533,8 @@ def call_llm_provider(provider: dict[str, str], prompt: str) -> str | None:
     text, status = call_llm_provider_tagged(provider, prompt)
     if status != "ok":
         detail = (f"HTTP {status[5:]}" if status.startswith("http_")
-                  else "TimeoutError" if status == "timeout" else "Error")
+                  else "TimeoutError" if status == "timeout"
+                  else "CONSUMER_SUSPENDED" if status == "suspended" else "Error")
         print(f"Warning: LLM provider {provider['name']} failed ({detail})")
     return text
 
@@ -720,6 +724,7 @@ def _pool_verdict(providers: list[dict[str, str]], prompt: str, diff: str) -> di
     voted: set[tuple[str, str]] = set()
     votes: list[dict[str, Any]] = []
     unproven = 0
+    suspended_providers: set[str] = set()  # বাংলা: 403 CONSUMER_SUSPENDED — ওই provider lane এই run-এ বন্ধ
     total = len(providers)
     for attempt, prov in enumerate(providers, start=1):
         slot = prov.get("slot") or prov["name"]
@@ -727,8 +732,16 @@ def _pool_verdict(providers: list[dict[str, str]], prompt: str, diff: str) -> di
         identity = (str(prov["name"]), model)
         if model in excluded or identity in voted:
             continue
+        if str(prov["name"]) in suspended_providers:
+            continue  # বাংলা: suspended consumer — একই project-এর অন্য key-ও hit নয়
         print(f"[API-POOL] Checking key {attempt}/{total} ({prov['name']} via {slot})")
-        parsed = parse_llm_verdict(call_llm_provider(prov, prompt))
+        text, status = call_llm_provider_tagged(prov, prompt)
+        if status == "suspended":
+            suspended_providers.add(str(prov["name"]))
+            print(f"::error::LLM provider {prov['name']} consumer suspended (403 "
+                  "CONSUMER_SUSPENDED); lane disabled for this run, no retries.")
+            continue
+        parsed = parse_llm_verdict(text)
         if not (isinstance(parsed, dict) and type(parsed.get("approved")) is bool
                 and parsed.get("security_verdict") in ("PASS", "FAIL")
                 and parsed.get("anti_bloat_verdict") in ("PASS", "FAIL")):

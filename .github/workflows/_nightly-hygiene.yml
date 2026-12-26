@@ -323,16 +323,23 @@ jobs:
           INFISICAL_TOKEN: ${{ secrets.INFISICAL_TOKEN }}
           INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
           INFISICAL_ENV: prod
-          # বাংলা: owner-এর বর্তমান no-payment phase consent; paid account এলে false করুন।
-          LLM_AUDIT_FREE_ACCOUNT_SMOKE: ${{ vars.LLM_AUDIT_FREE_ACCOUNT_SMOKE || 'true' }}
+          # বাংলা (2026-12-26 suspension): synthetic inference smoke প্রতি রাতে ≤80 call
+          # একই CI IP থেকে অনেক key-এ — anti-abuse-এর textbook pattern। Default বন্ধ
+          # (catalog/identity GET-ই যথেষ্ট); চালু করতে var explicitly 'true' দিন।
+          LLM_AUDIT_FREE_ACCOUNT_SMOKE: ${{ vars.LLM_AUDIT_FREE_ACCOUNT_SMOKE || 'false' }}
         run: |
           set -euo pipefail
-          args=()
-          if [ "$LLM_AUDIT_FREE_ACCOUNT_SMOKE" = "true" ]; then args+=(--free-account-smoke); fi
+          max_requests=0
+          if [ "$LLM_AUDIT_FREE_ACCOUNT_SMOKE" = "true" ]; then
+            args=(--free-account-smoke)
+            max_requests=80
+          else
+            args=()
+          fi
           python ops/ops/llm_key_model_audit.py \
             --output ci-reports/llm-key-model-audit.json \
             --summary "$GITHUB_STEP_SUMMARY" \
-            --max-requests 80 --max-models 4 --deadline 240 "${args[@]}"
+            --max-requests "$max_requests" --max-models 4 --deadline 240 "${args[@]}"
 
       - name: Preserve secret-free LLM model evidence
         if: always()

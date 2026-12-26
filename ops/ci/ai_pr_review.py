@@ -58,6 +58,11 @@ DEFAULT_POLICY: dict[str, Any] = {
     "revert_window_days": 30,
     "resurrect_window_days": 30,
     "panel_size": 3,  # বাংলা: আলাদা model-এর reviewer সর্বোচ্চ সংখ্যা (ai_review_panel.py); 1 = একক review
+    # বাংলা (2026-12-26 free-tier suspension): provider-ভিত্তিক prompt cap (chars ≈ 4×tokens)।
+    # Groq free TPM 8–12K — 100k-char diff এক call-এ overflow করে 429/timeout spiral বানায়;
+    # তাই groq prompt ≤24K chars (~6K tok)। Head (instructions) + tail (JSON schema) অক্ষত, মাঝখানের diff কাটে।
+    "prompt_char_budgets": {"groq": 24000, "cerebras": 48000, "openrouter": 32000, "kilo": 32000, "cohere": 32000},
+    "prompt_char_budget_default": 64000,
     "panel_escalate": True,  # বাংলা: প্রথমে একটি model; সন্দেহ থাকলে তবেই পরেরটি (token সাশ্রয়)
     "low_value_hold": 40,  # বাংলা: উপকার এর নিচে → hold:needs-fix (CI-ব্যর্থতার মতো; ai_value_hold.py); 0 = বন্ধ
     "title_confidence": True,  # বাংলা: PR title-এর শেষে `[AI MERGE 87%]` — % = উপকার-score
@@ -232,7 +237,6 @@ def build_prompt(meta: dict, files: list[dict], diff: str, signals: dict, pol: d
     body = str(meta.get("body") or "")[: int(pol["max_body_chars"])]
     ci = ci or {"state": "unknown", "failed_jobs": [], "annotations": []}
     ci_notes = "\n".join(f"- {note}" for note in ci.get("annotations") or []) or "- (none)"
-    # বাংলা: SSOT config থেকে গণনা করা blast radius — trusted (PR-author-এর লেখা নয়)।
     impact = impact_ctx.render_impact(impact_ctx.build_impact(files))
     return (
         "You are a senior reviewer for the SupremeAI monorepo. Give the repository admin an ADVISORY review "
@@ -268,6 +272,39 @@ def build_prompt(meta: dict, files: list[dict], diff: str, signals: dict, pol: d
     )
 
 
+def provider_prompt(prompt: str, provider: dict[str, str], pol: dict) -> str:
+    """বাংলা: provider-এর free-tier TPM বাস্তবতা অনুযায়ী prompt cap। Head (নির্দেশ) ও
+    tail (closing JSON schema) অক্ষত রেখে মাঝখানের diff কাটে — শেষের schema কাটলে
+    model JSON-ই ফেরত দেবে না।"""
+    budgets = pol.get("prompt_char_budgets") or {}
+    try:
+        budget = int(budgets.get(str(provider.get("name") or "").lower())
+                     or pol.get("prompt_char_budget_default") or 64000)
+    except (TypeError, ValueError):
+        budget = 64000
+    if len(prompt) <= budget:
+        return prompt
+    tail_len = 1500
+    marker = "\n[prompt truncated for provider budget]\n"
+    head_len = max(0, budget - tail_len - len(marker))
+    return prompt[:head_len] + marker + prompt[len(prompt) - tail_len:]
+
+
+MIRROR_BRANCH_PREFIX = "mirror/"
+
+
+def is_mirror_pr(meta: dict) -> bool:
+    """বাংলা: public→core mirror sync PR — একই diff public-এ review হয়েছে; core-এ
+    আবার LLM panel = double-spend (2026-12-26 suspension-এর অন্যতম trigger)।
+    Deterministic comment তবু পোস্ট হয়; verdict data marker থাকে না বলে
+    precheck fail-closed (owner approve) — ইচ্ছাকৃত নিরাপদ দিক।"""
+    head_ref = str(((meta.get("head") or {}).get("ref") or ""))
+    title = str(meta.get("title") or "")
+    return (head_ref.startswith(MIRROR_BRANCH_PREFIX)
+            or "[skip-mirror-sync]" in title
+            or title.lower().startswith("chore(mirror)"))
+
+
 def panel_diag(report: dict[str, Any]) -> str:
     """বাংলা: panel-এর ব্যর্থতার নিরাপদ সারাংশ (শুধু provider নাম + status গণনা) — comment ও log-এর জন্য।"""
     if not report:
@@ -278,6 +315,8 @@ def panel_diag(report: dict[str, Any]) -> str:
                                              for label, count in sorted(report["failures"].items())))
     if report.get("dead_keys"):
         bits.append("dead keys: " + ", ".join(report["dead_keys"]))
+    if report.get("suspended_providers"):
+        bits.append("suspended lanes: " + ", ".join(report["suspended_providers"]))
     if report.get("skipped_dead"):
         bits.append(f"dead-key skips: {report['skipped_dead']}")
     summary = f"{report.get('verdicts', 0)} verdict(s) from {report.get('attempts', 0)} call(s)"
@@ -293,8 +332,12 @@ def ask_llm(prompt: str, pol: dict,
     # Default call = tagged (status সহ) যাতে panel মৃত key চিনে budget বাঁচায় (#2835)।
     pool = vendor_pool.expand(verifier._get_api_providers()) if providers is None else providers
     real_call = call if call is not None else verifier.call_llm_provider_tagged
+
+    def sized_call(prov: dict[str, str], text: str) -> Any:
+        return real_call(prov, provider_prompt(text, prov, pol))
+
     report: dict[str, Any] = {}
-    votes = panel.ask_panel(prompt, pol, vendor_pool.diversify(pool, seed), verifier._excluded_models(), real_call,
+    votes = panel.ask_panel(prompt, pol, vendor_pool.diversify(pool, seed), verifier._excluded_models(), sized_call,
                             verifier.parse_llm_verdict, vendor_pool.vendor_of, report=report)
     diag = panel_diag(report)
     if diag:
@@ -480,6 +523,10 @@ def review_pr(repo: str, pr: int, dry_run: bool, pol: dict, cwd: Path) -> str:
     if reused:
         review, model = reused
         llm_diag = ""
+    elif is_mirror_pr(meta):
+        review, model = None, ""
+        llm_diag = "mirror PR: LLM review skipped (public review authoritative)"
+        print(f"AI PR Review: #{pr} is a mirror PR — LLM skipped, deterministic comment only.")
     else:
         review, model, llm_diag = ask_llm(build_prompt(meta, files, diff, signals, pol, ci), pol, seed=pr)
     final = combine(review, signals, secret_hits, set(names), ci, llm_diag=llm_diag)
@@ -503,7 +550,6 @@ def review_pr(repo: str, pr: int, dry_run: bool, pol: dict, cwd: Path) -> str:
         print(f"title: {titled(str(meta.get('title') or ''), final, review)}")
         return "dry-run"
     outcome = upsert_comment(repo, pr, body, mine)
-    # বাংলা: closed-loop learning — CI fail বা missing sibling থাকলে failure trace + Qdrant-এ লগ (fail-open)।
     failure_loop.capture_from_review(pr, files, ci, impact_ctx.build_impact(files), head_sha)
     if pol.get("title_confidence", True):
         update_title(repo, pr, meta, final, review)  # বাংলা: কমেন্টের পরে — title ব্যর্থ হলেও review থাকে

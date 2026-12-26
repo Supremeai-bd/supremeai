@@ -20,7 +20,9 @@ def test_existing_daily_key_arm_owns_bounded_audit_and_history():
         step for step in steps if "llm_key_model_audit.py" in step.get("run", "")
     )
     assert "!cancelled()" in audit["if"]
-    assert "--max-requests 80" in audit["run"]
+    assert "max_requests=0" in audit["run"]
+    assert "max_requests=80" in audit["run"]
+    assert '--max-requests "$max_requests"' in audit["run"]
     assert "--max-models 4" in audit["run"]
     assert "--deadline 240" in audit["run"]
     assert "SUPABASE_SERVICE_ROLE_KEY" not in audit["env"]

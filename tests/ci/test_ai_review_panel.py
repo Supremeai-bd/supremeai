@@ -175,3 +175,25 @@ def test_repeated_timeouts_mark_key_dead_and_diag_reaches_comment_reason():
     assert "kilo timeout x2" in diag and "dead keys: kilo key" in diag
     final = review.combine(None, {}, [], set(), llm_diag=diag)
     assert any("dead keys: kilo key" in reason for reason in final["overrides"])
+
+
+def test_suspended_provider_lane_stops_immediately():
+    """বাংলা (2026-12-26): 403 CONSUMER_SUSPENDED দেখলেই ওই provider lane বন্ধ —
+    একই project-এর দ্বিতীয় key-ও আর hit নয়, budget-এও গণা হয় না।"""
+    calls = []
+
+    def call(provider, _prompt):
+        calls.append((provider["name"], provider["model"]))
+        if provider["name"] == "gemini":
+            return None, "suspended"
+        return json.dumps({"recommendation": "MERGE", "value": 90, "security_risk": 5})
+
+    pool = [{"name": "gemini", "key": "k1", "model": "g1"},
+            {"name": "gemini", "key": "k2", "model": "g2"},
+            {"name": "groq", "key": "k3", "model": "groq-m"}]
+    report: dict = {}
+    votes = panel.ask_panel("p", POL, pool, set(), call, review.verifier.parse_llm_verdict, report=report)
+    assert [m for _v, m in votes] == ["groq/groq-m"]
+    assert calls == [("gemini", "g1"), ("groq", "groq-m")]
+    assert report["suspended_providers"] == ["gemini"] and report["skipped_dead"] == 1
+    assert report["failures"] == {"gemini suspended": 1}

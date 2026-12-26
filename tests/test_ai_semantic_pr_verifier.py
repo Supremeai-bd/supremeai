@@ -89,14 +89,14 @@ class TestAiSemanticPrVerifier(unittest.TestCase):
     def test_inconsistent_llm_verdict_does_not_approve(self) -> None:
         with patch.dict("os.environ", {"SEMANTIC_VERIFIER_ALLOW_EXTERNAL_DIFF": "true"}), \
              patch("ops.ci.ai_semantic_pr_verifier._get_api_providers", return_value=[{"name": "fixture", "model": "m"}]), \
-             patch("ops.ci.ai_semantic_pr_verifier.call_llm_provider", return_value='{"approved": true, "security_verdict": "FAIL", "anti_bloat_verdict": "PASS"}'):
+             patch("ops.ci.ai_semantic_pr_verifier.call_llm_provider_tagged", return_value=('{"approved": true, "security_verdict": "FAIL", "anti_bloat_verdict": "PASS"}', "ok")):
             verdict = run_semantic_verification(["core/security/auth.py"], "+change")
         self.assertFalse(verdict["approved"])
 
     def test_invalid_boolean_does_not_approve(self) -> None:
         with patch.dict("os.environ", {"SEMANTIC_VERIFIER_ALLOW_EXTERNAL_DIFF": "true"}), \
              patch("ops.ci.ai_semantic_pr_verifier._get_api_providers", return_value=[{"name": "fixture", "model": "m"}]), \
-             patch("ops.ci.ai_semantic_pr_verifier.call_llm_provider", return_value='{"approved": "false", "security_verdict": "PASS", "anti_bloat_verdict": "PASS"}'):
+             patch("ops.ci.ai_semantic_pr_verifier.call_llm_provider_tagged", return_value=('{"approved": "false", "security_verdict": "PASS", "anti_bloat_verdict": "PASS"}', "ok")):
             verdict = run_semantic_verification(["core/security/auth.py"], "+change")
         self.assertFalse(verdict["approved"])
 
@@ -148,7 +148,7 @@ def test_pr_file_count_and_renamed_sensitive_path(monkeypatch):
 
 def test_no_external_diff_or_paid_calls_by_default(monkeypatch):
     monkeypatch.delenv("SEMANTIC_VERIFIER_ALLOW_EXTERNAL_DIFF", raising=False)
-    with patch("ops.ci.ai_semantic_pr_verifier.call_llm_provider") as call:
+    with patch("ops.ci.ai_semantic_pr_verifier.call_llm_provider_tagged") as call:
         verdict = run_semantic_verification(["core/security/auth.py"], "+safe change")
     assert not verdict["approved"]
     call.assert_not_called()
@@ -277,8 +277,8 @@ def test_provider_pool_checks_keys_until_one_is_valid(monkeypatch, capsys):
             {"name": "groq", "key": "bad-key", "slot": "GROQ_API_KEY"},
             {"name": "gemini", "key": "good-key", "slot": "GEMINI_API_KEY"},
     ]), \
-         patch.object(verifier, "call_llm_provider",
-                      side_effect=lambda prov, prompt: next(responses)):
+         patch.object(verifier, "call_llm_provider_tagged",
+                      side_effect=lambda prov, prompt: (lambda t: (t, "ok" if t else "error"))(next(responses))):
         verdict = run_semantic_verification(["core/security/auth.py"], "+change")
     assert verdict["approved"] is True
     assert verdict["confidence"] == "llm-verified (gemini)"
@@ -296,7 +296,7 @@ def test_provider_pool_reports_total_when_no_key_is_valid(monkeypatch, capsys):
             {"name": "groq", "key": "k1", "slot": "GROQ_API_KEY", "model": "m"},
             {"name": "openai", "key": "k2", "slot": "OPENAI_API_KEY", "model": "m"},
     ]), \
-         patch.object(verifier, "call_llm_provider", return_value=None):
+         patch.object(verifier, "call_llm_provider_tagged", return_value=(None, "error")):
         verdict = run_semantic_verification(["core/security/auth.py"], "+change")
     assert verdict["approved"] is False and verdict["confidence"] == "unverified"
     out = capsys.readouterr().out
@@ -324,7 +324,7 @@ def test_large_diff_still_checks_secrets_without_disclosing_them(monkeypatch):
     secret = "sk-" + "x" * 30
     diff = "+" + "padding" * verifier.DIFF_CHAR_LIMIT + "\n+" + secret
     monkeypatch.setenv("SEMANTIC_VERIFIER_ALLOW_EXTERNAL_DIFF", "true")
-    with patch.object(verifier, "call_llm_provider") as external:
+    with patch.object(verifier, "call_llm_provider_tagged") as external:
         verdict = verifier.run_semantic_verification(["core/security/auth.py"], diff)
     assert not verdict["approved"] and verdict["security_verdict"] == "FAIL"
     assert verdict["confidence"] == "deterministic-regex"
@@ -364,7 +364,7 @@ def test_unavailable_warning_lists_pool_slots_without_values(monkeypatch, capsys
     with patch.object(verifier, "_get_api_providers", return_value=[
         {"name": "groq", "key": "sekret", "slot": "GROQ_API_KEY", "model": "m1"},
         {"name": "openai", "key": "hush", "slot": "OPENAI_API_KEY", "model": "m2"},
-    ]), patch.object(verifier, "call_llm_provider", return_value=None):
+    ]), patch.object(verifier, "call_llm_provider_tagged", return_value=(None, "error")):
         run_semantic_verification(["core/security/auth.py"], "+change")
     out = capsys.readouterr().out
     assert "pool: groq:GROQ_API_KEY[m1], openai:OPENAI_API_KEY[m2]" in out
@@ -452,10 +452,11 @@ def _run_pool(monkeypatch, providers, responses, diff=_V2_DIFF):
 
     def fake(prov, prompt):
         seen.append(prov["model"])
-        return next(answers)
+        text = next(answers)
+        return text, ("ok" if text else "error")
 
     monkeypatch.setattr(verifier, "_get_api_providers", lambda: providers)
-    monkeypatch.setattr(verifier, "call_llm_provider", fake)
+    monkeypatch.setattr(verifier, "call_llm_provider_tagged", fake)
     return run_semantic_verification(["core/api/routes/admin.py"], diff), seen
 
 
@@ -537,3 +538,50 @@ def test_rejection_annotation_names_the_finding(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "::error::AI semantic verification rejected the high-risk PR: auth-bypass at f.py:3" in out
     assert "Votes: groq/a=REJECT" in out
+
+
+from ops.ci import ai_semantic_pr_verifier as verifier
+
+
+def test_tagged_call_detects_consumer_suspended(monkeypatch):
+    import io
+    import urllib.error
+
+    body = b'{"error":{"code":403,"message":"Permission denied: Consumer projects/x has been suspended.","status":"PERMISSION_DENIED","details":[{"reason":"CONSUMER_SUSPENDED"}]}}'
+
+
+    def boom(req, timeout=None):
+        raise urllib.error.HTTPError(req.full_url, 403, "Forbidden", hdrs=None, fp=io.BytesIO(body))
+
+    monkeypatch.setattr(verifier.urllib.request, "urlopen", boom)
+    provider = {"name": "gemini", "key": "k", "url": "https://example.invalid/v1", "model": "m"}
+    assert verifier.call_llm_provider_tagged(provider, "p") == (None, "suspended")
+
+    def boom_plain(req, timeout=None):
+        raise urllib.error.HTTPError(req.full_url, 403, "Forbidden", hdrs=None, fp=io.BytesIO(b'{"error":"bad key"}'))
+
+    monkeypatch.setattr(verifier.urllib.request, "urlopen", boom_plain)
+    assert verifier.call_llm_provider_tagged(provider, "p")[1] == "http_403"
+
+
+def test_pool_skips_suspended_provider_lane(monkeypatch, capsys):
+    monkeypatch.setenv("SEMANTIC_VERIFIER_ALLOW_EXTERNAL_DIFF", "true")
+    providers = [
+        {"name": "gemini", "key": "k1", "slot": "GEMINI_API_KEY", "model": "g1"},
+        {"name": "gemini", "key": "k2", "slot": "GEMINI_API_KEY_2", "model": "g2"},
+        {"name": "groq", "key": "k3", "slot": "GROQ_API_KEY", "model": "groq-m"},
+    ]
+    seen = []
+
+    def fake(prov, prompt):
+        seen.append(prov["model"])
+        if prov["name"] == "gemini":
+            return None, "suspended"
+        return '{"approved": true, "security_verdict": "PASS", "anti_bloat_verdict": "PASS"}', "ok"
+
+    monkeypatch.setattr(verifier, "_get_api_providers", lambda: providers)
+    monkeypatch.setattr(verifier, "call_llm_provider_tagged", fake)
+    verdict = verifier.run_semantic_verification(["core/security/auth.py"], "+change")
+    assert verdict["approved"] is True
+    assert seen == ["g1", "groq-m"]  # বাংলা: g2 (একই suspended lane) hit হয়নি
+    assert "consumer suspended" in capsys.readouterr().out
