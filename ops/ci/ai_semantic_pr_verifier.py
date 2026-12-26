@@ -516,6 +516,13 @@ def call_llm_provider_tagged(provider: dict[str, str], prompt: str,
             return data["candidates"][0]["content"]["parts"][0]["text"], "ok"
         return data["choices"][0]["message"]["content"], "ok"
     except urllib.error.HTTPError as exc:
+        if exc.code == 403:
+            try:
+                err_body = exc.read(512).decode("utf-8", errors="ignore").lower()
+            except Exception:
+                err_body = ""
+            if "consumer_suspended" in err_body or "has been suspended" in err_body:
+                return None, "suspended"
         return None, f"http_{exc.code}"
     except TimeoutError:
         return None, "timeout"

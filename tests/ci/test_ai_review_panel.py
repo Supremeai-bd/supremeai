@@ -175,3 +175,29 @@ def test_repeated_timeouts_mark_key_dead_and_diag_reaches_comment_reason():
     assert "kilo timeout x2" in diag and "dead keys: kilo key" in diag
     final = review.combine(None, {}, [], set(), llm_diag=diag)
     assert any("dead keys: kilo key" in reason for reason in final["overrides"])
+
+
+def test_suspended_provider_stops_all_remaining_keys_for_that_provider() -> None:
+    providers = [
+        {"name": "gemini", "model": "gemini-flash-lite-latest", "key": "k1"},
+        {"name": "gemini", "model": "gemini-flash-lite-latest", "key": "k2"},
+        {"name": "groq", "model": "qwen/qwen3.8-27b", "key": "g1"},
+    ]
+    seen: list[str] = []
+
+    def fake_call(prov: dict[str, str], _prompt: str):
+        seen.append(f"{prov['name']}:{prov['key']}")
+        if prov["name"] == "gemini":
+            return None, "suspended"
+        return '{"recommendation":"MERGE","value":80,"security_risk":5,"summary_bn":"ok","value_bn":"ok","risks":[]}', "ok"
+
+    report: dict = {}
+    import json as _json
+    votes = panel.ask_panel(
+        "p", {"panel_size": 1, "max_llm_attempts": 5}, providers, set(), fake_call,
+        lambda t: _json.loads(t) if t else None, report=report,
+    )
+    assert len(votes) == 1
+    assert seen == ["gemini:k1", "groq:g1"]
+    assert report["suspended"] == ["gemini"]
+    assert report["skipped_dead"] == 1

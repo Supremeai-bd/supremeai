@@ -223,3 +223,9 @@ def test_ci_section_guides_the_admin_and_annotations_stay_untrusted():
     assert "**CI পরামর্শ:** budget ঠিক আছে" in body
     ok = {"state": "passed", "failed_jobs": [], "annotations": []}
     assert "✅ পাস — admin approval" in review.render(None, review.combine(None, {}, [], set(), ok), {}, meta, "", "f", ok)
+
+
+def test_is_mirror_pr_detects_mirror_branch_and_title() -> None:
+    assert review.is_mirror_pr({"head": {"ref": "mirror/public-to-private"}, "title": "sync"}) is True
+    assert review.is_mirror_pr({"head": {"ref": "feat/x"}, "title": "chore(mirror): sync [skip-mirror-sync]"}) is True
+    assert review.is_mirror_pr({"head": {"ref": "feat/real"}, "title": "feat(core): add guard"}) is False

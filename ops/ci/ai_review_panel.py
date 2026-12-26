@@ -73,6 +73,7 @@ def ask_panel(prompt: str, pol: dict, providers: list[Provider], excluded: set[s
     dead_keys: set[tuple[str, str]] = set()       # বাংলা: (provider, key) — 401/403 বা ২×timeout/parse-fail
     dead_models: set[tuple[str, str, str]] = set()  # বাংলা: (provider, key, model) — 429 বা keyless হলে auth-fail
     soft_fails: dict[tuple[str, str], int] = {}   # বাংলা: (provider,key) → timeout/unparseable সংখ্যা
+    suspended_providers: set[str] = set()         # বাংলা (Phase 0): 403 CONSUMER_SUSPENDED → পুরো provider বন্ধ
     failures: dict[str, int] = {}                 # বাংলা: "openrouter http_401" → গণনা (log/comment diagnostics)
     skipped_dead = 0
 
@@ -92,7 +93,12 @@ def ask_panel(prompt: str, pol: dict, providers: list[Provider], excluded: set[s
         label = f"{prov.get('name') or '?'} {status}"
         failures[label] = failures.get(label, 0) + 1
         kid = _key_id(prov)
-        if status in ("http_401", "http_403"):
+        if status == "suspended":
+            pname = str(prov.get("name") or "?")
+            suspended_providers.add(pname)
+            _mark_dead(prov)
+            print(f"::error::provider suspended ({pname}) — skipping remaining calls", file=sys.stderr)
+        elif status in ("http_401", "http_403"):
             _mark_dead(prov)
         elif status == "http_429":
             _mark_dead(prov, model_only=True)
@@ -107,9 +113,13 @@ def ask_panel(prompt: str, pol: dict, providers: list[Provider], excluded: set[s
             continue
         if attempts >= budget or len(votes) >= size or (escalate and len(votes) == 1 and clear(votes[0][0])):
             break
-        if _key_id(provider) in dead_keys or _model_id(provider) in dead_models:
+        if (
+            str(provider.get("name") or "") in suspended_providers
+            or _key_id(provider) in dead_keys
+            or _model_id(provider) in dead_models
+        ):
             skipped_dead += 1
-            continue  # বাংলা: মৃত key/model — budget না পুড়িয়ে পরের জীবিতটায়
+            continue  # বাংলা: মৃত/suspended provider/key/model — budget না পুড়িয়ে পরের জীবিতটায়
         who = vendor(provider)
         if who in voted or spent.get(who, 0) >= 2:
             rest = {vendor(p) for p in providers[index + 1:] if p.get("model") not in excluded}
@@ -140,6 +150,7 @@ def ask_panel(prompt: str, pol: dict, providers: list[Provider], excluded: set[s
             "skipped_dead": skipped_dead,
             "failures": dict(failures),
             "dead_keys": sorted(f"{name} key" for name, _ in dead_keys),
+            "suspended": sorted(suspended_providers),
         })
     return votes
 

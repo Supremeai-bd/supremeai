@@ -459,8 +459,21 @@ def update_title(repo: str, pr: int, meta: dict, final: dict, review: dict | Non
             print(f"::warning::AI title tag skipped (rc={res.returncode})")
 
 
+def is_mirror_pr(meta: dict) -> bool:
+    """বাংলা (Phase 0 R3): mirror PR-এ public রিভিউ ইতিমধ্যেই হয়েছে — core-এ ডাবল LLM খরচ নয়।"""
+    head_ref = str((meta.get("head") or {}).get("ref") or "").strip().lower()
+    title = str(meta.get("title") or "").strip().lower()
+    return (
+        head_ref.startswith("mirror/")
+        or "[skip-mirror-sync]" in title
+        or title.startswith("chore(mirror):")
+    )
+
+
 def review_pr(repo: str, pr: int, dry_run: bool, pol: dict, cwd: Path) -> str:
     meta, files = fetch_pr(repo, pr)
+    if is_mirror_pr(meta):
+        return "skipped-mirror"
     names = [str(f.get("filename")) for f in files] + [str(f["previous_filename"]) for f in files
                                                          if f.get("previous_filename")]
     diff = verifier.get_diff_text(names, pr_number=str(pr))
