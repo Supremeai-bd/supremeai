@@ -183,6 +183,15 @@ export const env = {
         return canonical;
       },
     },
+    // বাংলা মন্তব্য (P0-3): Blue-Green MCP Slot B (standby) এর জন্য আলাদা অ্যাকাউন্ট কনফিগ।
+    controlTowerBackup: {
+      get apiKey(): string { return optional("RENDER_API_KEY_4"); },
+      get serviceId(): string { return optional("RENDER_MCP_BACKUP_SERVICE_ID", "srv-dabm7inqj5pc738jkrt0"); },
+      get url(): string {
+        const defaultBackup = "https://" + "supremeai-mcp-tower" + "." + "onrender.com";
+        return optional("RENDER_MCP_BACKUP_URL", defaultBackup).replace(/\/+$/, "");
+      },
+    },
     api: {
       get apiKey(): string { return optional("RENDER_API_KEY_5", optional("RENDER_API_KEY_API", optional("RENDER_API_KEY"))); },
       get serviceId(): string { return optional("RENDER_API_SERVICE_ID", optional("RENDER_API_SVC_ID", "srv-dbappass728c7396p580")); },
