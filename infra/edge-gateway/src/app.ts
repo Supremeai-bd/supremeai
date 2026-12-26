@@ -9,13 +9,13 @@ import { createI18nRoutes } from './routes/i18n';
 
 import { Hono } from 'hono';
 import {
-  FALLBACK_UPSTREAM_ORIGIN,
   applyCorsHeaders,
   applySecurityHeaders,
   buildUpstreamForwardHeaders,
   enforceAuthCaptcha,
   isLoginSessionRoute,
-  resolveUpstreamOrigin,
+  resolveActiveBackendOrigin,
+  resolveFallbackBackendOrigin,
   stampLoginSession,
 } from './lib/edgeRuntime';
 import { createAdminAndVaultRoutes } from './routes/adminRoutes';
@@ -96,16 +96,16 @@ export function createEdgeGatewayApp(deps: ApiDeps = {}): Hono<ApiEnv> {
   app.route('/', createAdminAndVaultRoutes(deps));
 
   // বাংলা মন্তব্য: `/api/*` ও `/v1/*` ক্যাচ-অল প্রক্সি (গেস্ট ট্রায়াল টোকেন মিন্টিং, প্রাইমারি ফেইলওভার, ও আনবাফার্ড SSE স্ট্রিমসহ)।
-  const proxyToCoreUpstream = async (request: Request, env: Record<string, string | undefined>) => {
+  const proxyToCoreUpstream = async (request: Request, env: Record<string, unknown>) => {
     const incomingUrl = new URL(request.url);
-    const upstreamOrigin = resolveUpstreamOrigin(env);
+    const upstreamOrigin = await resolveActiveBackendOrigin(env, 'api');
     const targetUrl = `${upstreamOrigin}${incomingUrl.pathname}${incomingUrl.search}`;
     const forwardedHeaders = buildUpstreamForwardHeaders(request, incomingUrl);
 
     const captchaRejection = await enforceAuthCaptcha(
       request,
       incomingUrl.pathname,
-      env,
+      env as Record<string, string | undefined>,
       forwardedHeaders,
       fetchImpl
     );
@@ -188,7 +188,8 @@ export function createEdgeGatewayApp(deps: ApiDeps = {}): Hono<ApiEnv> {
         ([502, 503, 504].includes(upstreamRes.status) || isCfChallenge || isCoreRoute404)
       ) {
         try {
-          const fallbackTarget = `${FALLBACK_UPSTREAM_ORIGIN}${incomingUrl.pathname}${incomingUrl.search}`;
+          const fallbackOrigin = resolveFallbackBackendOrigin(upstreamOrigin);
+          const fallbackTarget = `${fallbackOrigin}${incomingUrl.pathname}${incomingUrl.search}`;
           const fallbackRes = await fetchImpl(fallbackTarget, buildInit());
           if (
             fallbackRes.ok ||
@@ -227,7 +228,7 @@ export function createEdgeGatewayApp(deps: ApiDeps = {}): Hono<ApiEnv> {
       }
 
       if (upstreamRes.ok && isLoginSessionRoute(request.method, incomingUrl.pathname)) {
-        const stampPromise = stampLoginSession(env, request, upstreamRes.clone(), fetchImpl);
+        const stampPromise = stampLoginSession(env as Record<string, string | undefined>, request, upstreamRes.clone(), fetchImpl);
         if (deps.waitUntil) deps.waitUntil(stampPromise);
       }
 
