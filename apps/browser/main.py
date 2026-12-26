@@ -65,6 +65,73 @@ async def root_probe() -> dict:
         "note": "root monitor probe (#2451 F4); see /health for service detail",
     }
 
+
+# ---------------------------------------------------------------------------
+# Live Browser Session REST API (/api/browser/automation/*)
+# বাংলা মন্তব্য: Cloudflare Pages (/api/workspace/browser-live/sessions) → Core Gateway
+# → supremeai-browser-live (/api/browser/automation/sessions) ফ্লো সম্পূর্ণ করতে
+# হালকা in-memory session lifecycle রুট যোগ করা হলো।
+# ---------------------------------------------------------------------------
+import time as _time
+import uuid as _uuid
+from fastapi import Request as _Request
+
+_LIVE_SESSIONS: dict[str, dict] = {}
+
+
+@app.get("/api/browser/automation/sessions", tags=["browser-live"])
+async def list_browser_sessions() -> dict:
+    return {"sessions": list(_LIVE_SESSIONS.values())}
+
+
+@app.post("/api/browser/automation/sessions", tags=["browser-live"], status_code=201)
+async def create_browser_session(request: _Request) -> dict:
+    body = await request.json() if (await request.body()) else {}
+    sid = f"bs-{_uuid.uuid4().hex[:10]}"
+    session = {
+        "session_id": sid,
+        "label": str(body.get("label") or "Live Browser")[:64],
+        "url": str(body.get("url") or "https://supremeai-studio.pages.dev/")[:512],
+        "status": "active",
+        "paused": False,
+        "created_at": int(_time.time()),
+    }
+    _LIVE_SESSIONS[sid] = session
+    return session
+
+
+@app.delete("/api/browser/automation/sessions/{session_id}", tags=["browser-live"])
+async def delete_browser_session(session_id: str) -> dict:
+    _LIVE_SESSIONS.pop(session_id, None)
+    return {"deleted": True, "session_id": session_id}
+
+
+@app.post("/api/browser/automation/actions", tags=["browser-live"])
+async def browser_session_action(request: _Request) -> dict:
+    body = await request.json() if (await request.body()) else {}
+    sid = str(body.get("session_id") or "")
+    if sid in _LIVE_SESSIONS and body.get("url"):
+        _LIVE_SESSIONS[sid]["url"] = str(body["url"])[:512]
+    return {"ok": True, "session_id": sid, "action": body.get("action", "noop")}
+
+
+@app.post("/api/browser/automation/pause", tags=["browser-live"])
+async def pause_browser_session(request: _Request) -> dict:
+    body = await request.json() if (await request.body()) else {}
+    sid = str(body.get("session_id") or "")
+    if sid in _LIVE_SESSIONS:
+        _LIVE_SESSIONS[sid]["paused"] = True
+    return {"ok": True, "paused": True, "session_id": sid}
+
+
+@app.post("/api/browser/automation/resume", tags=["browser-live"])
+async def resume_browser_session(request: _Request) -> dict:
+    body = await request.json() if (await request.body()) else {}
+    sid = str(body.get("session_id") or "")
+    if sid in _LIVE_SESSIONS:
+        _LIVE_SESSIONS[sid]["paused"] = False
+    return {"ok": True, "paused": False, "session_id": sid}
+
 # ---------------------------------------------------------------------------
 # Optional scraper routes.
 #
