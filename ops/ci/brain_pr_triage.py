@@ -190,6 +190,8 @@ def predict_nb(model: dict[str, Any], features: dict[str, Any]) -> dict[str, Any
     confidence = int(round(100 * posterior[rec]))
     value = int(round(100 * (posterior.get("MERGE", 0.0) + 0.5 * posterior.get("REVIEW", 0.0))))
     risk = int(round(100 * (posterior.get("CLOSE", 0.0) + 0.5 * posterior.get("CHANGES", 0.0))))
+    ranked = sorted(posterior.values(), reverse=True)
+    margin = (ranked[0] - ranked[1]) if len(ranked) > 1 else 1.0
     reasons = ["nb_model"]
     if features.get("secret_hits"):
         reasons.append("secret_hit")
@@ -197,7 +199,9 @@ def predict_nb(model: dict[str, Any], features: dict[str, Any]) -> dict[str, Any
         reasons.append("ci_failed_code")
     if features.get("revert_signal"):
         reasons.append("revert_signal")
-    abstain = confidence < 55
+    # বাংলা: posterior margin ছোট হলে top class অনিশ্চিত — abstain (panel-এ যাবে)।
+    # NB posterior প্রায়ই overconfident হয়; margin-ই calibration-এর সহজ সংশোধন।
+    abstain = confidence < 55 or margin < 0.15
     if abstain:
         tier = "uncertain"
     elif rec in ("CHANGES", "CLOSE") or risk >= 60:
@@ -212,8 +216,19 @@ def predict_nb(model: dict[str, Any], features: dict[str, Any]) -> dict[str, Any
             "model_version": model.get("version") or "brain-pr-triage-nb"}
 
 
+LOG_FEATURES = frozenset({"n_files", "additions", "deletions", "churn",
+                          "admin_path_count", "secret_hits", "title_len"})
+
+
 def vectorize(features: dict[str, Any], names: list[str]) -> list[float]:
-    """Feature dict → fixed-order numeric vector (trainer-এর সাথে একই contract)।"""
+    """Feature dict → fixed-order numeric vector (trainer-এর সাথে একই contract)।
+
+    বাংলা: skewed count features log1p-এ — Gaussian NB-এর normality ধারণা
+    churn/additions-এর মতো heavy-tail বণ্টনে ভাঙে; log Gaussianity বাড়ায়
+    (dataset v1 eval-এ agreement 26% হওয়ার অন্যতম কারণ)।
+    """
+    import math
+
     ci_ordinal = {"passed": 1.0, "failed": -1.0}
     out: list[float] = []
     for name in names:
@@ -223,7 +238,8 @@ def vectorize(features: dict[str, Any], names: list[str]) -> list[float]:
             out.append(1.0 if features.get("ci_state") == "failed" else 0.0)
         else:
             value = features.get(name, 0)
-            out.append(float(value) if isinstance(value, (int, float)) else (1.0 if value else 0.0))
+            numeric = float(value) if isinstance(value, (int, float)) else (1.0 if value else 0.0)
+            out.append(math.log1p(max(0.0, numeric)) if name in LOG_FEATURES else numeric)
     return out
 
 
