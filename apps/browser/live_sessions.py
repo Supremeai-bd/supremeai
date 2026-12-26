@@ -220,7 +220,11 @@ class LiveSessionStore:
                 await context.route("**/*", self._guard)
                 page = await context.new_page()
                 if saved_url:
-                    await page.goto(saved_url, wait_until="domcontentloaded", timeout=10_000)
+                    try:
+                        await page.goto(saved_url, wait_until="commit", timeout=10_000)
+                    except Exception:
+                        # বাংলা মন্তব্য: ধীর সাইটে প্রথম goto টাইমআউট হলেও সেশন নষ্ট না করে খুলে রাখি যাতে লাইভ ভিউ কাজ করে।
+                        logger.warning("live browser initial goto failed for %s", saved_url, exc_info=True)
                 now = time.time()
                 session = LiveSession(
                     f"bs-{uuid.uuid4().hex[:16]}", owner, label[:120] or "Live Browser", context, page, now, now

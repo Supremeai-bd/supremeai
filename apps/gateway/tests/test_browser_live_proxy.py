@@ -14,7 +14,7 @@ from gateway.service.compat import workspace
 
 class FakeClient:
     def __init__(self, *, timeout, follow_redirects):
-        assert timeout == 12.0
+        assert timeout == 25.0
         assert follow_redirects is False
         self.calls = []
 
