@@ -127,3 +127,31 @@ def test_enrichment_v2_secret_scan_fills_secret_hits():
                             get_text=lambda u, t: fake_diff)
     assert rows[0]["features"]["secret_hits"] == 1
     assert rows[0]["features"]["secret_test_only"] is False
+
+
+def test_outcome_label_from_pr_state():
+    assert miner.outcome_of({"state": "closed", "merged_at": "2026-12-26T00:00:00Z"}) == "merged"
+    assert miner.outcome_of({"state": "closed", "merged_at": None}) == "closed"
+    assert miner.outcome_of({"state": "open", "merged_at": None}) == "open"
+
+
+def test_fetch_rows_carries_outcome():
+    cm_body = _comment(_payload("MERGE"))
+
+    def fake_get(url, token):
+        if "/pulls?" in url:
+            return ([{"number": 41, "state": "closed", "merged_at": "2026-12-26T00:00:00Z"}]
+                    if url.endswith("page=1") else [])
+        if "/pulls/41/files" in url:
+            return []
+        if url.endswith("/pulls/41"):
+            return {"title": "fix(chat): quota banner honesty", "user": {"login": "dev"},
+                    "additions": 5, "deletions": 1, "head": {"sha": "x"}}
+        if "/issues/41/comments" in url:
+            return [{"body": cm_body, "created_at": "2026-12-26T01:00:00Z"}]
+        return []
+
+    rows = miner.fetch_rows("o/r", "tok", max_prs=5, get_json=fake_get, get_text=lambda u, t: "")
+    assert rows[0]["outcome"] == "merged"
+    ds = miner.build_dataset(rows)
+    assert ds["summary"]["outcome_counts"] == {"merged": 1}
