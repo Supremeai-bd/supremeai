@@ -631,7 +631,7 @@ jobs:
             echo "⚡ public-mirror/**-only PR — skipping Python coverage gate."
             exit 0
           fi
-          python -m pip install -q 'coverage[toml]==7.6.12' 'PyYAML==6.0.3'
+          python -m pip install -q 'coverage[toml]==7.6.12' 'PyYAML==6.0.3' 'loguru'
           mapfile -t cov_files < <(find /tmp/cov-shards -type f -name '.coverage*')
           if [ "${#cov_files[@]}" -eq 0 ]; then
             echo "::error::No shard .coverage files found — cannot verify PR lane coverage"
