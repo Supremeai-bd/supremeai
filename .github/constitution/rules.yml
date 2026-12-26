@@ -791,6 +791,10 @@ ai_pr_review_policy:
   # বাংলা (AI panel): আলাদা model-এর ৩ জন reviewer — সংখ্যাগরিষ্ঠ রায়, ভিন্নমতে কঠোরতর; মোট call ≤ max_llm_attempts।
   panel_size: 3
   title_confidence: true
+  # বাংলা (2026-12-26 free-tier suspension): provider-ভিত্তিক prompt cap (chars) — Groq free
+  # TPM 8–12K বাস্তবতা অনুযায়ী groq 24K chars (~6K tok); বাকি default 64K। Head+tail অক্ষত, মাঝের diff কাটে।
+  prompt_char_budgets: {groq: 24000, cerebras: 48000, openrouter: 32000, kilo: 32000, cohere: 32000}
+  prompt_char_budget_default: 64000
 
 # Code budget policy (#2034, P4) — new_code_budget_guard.py + trusted landing decision একই SSOT পড়ে।
 # বাংলা: main-এর শেষ ৩০০ merged commit-এর মাপ (2026-12): নতুন ফাইল p95 — source 401L, ci 330L, test 294L
