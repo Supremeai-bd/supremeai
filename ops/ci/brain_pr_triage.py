@@ -41,7 +41,15 @@ def extract_features(meta: dict, files: list[dict], signals: dict,
     test_files = sum(1 for n in names if TEST_PATH.search(n))
     admin_files = sum(1 for n in names if n.startswith(ADMIN_PATH_PREFIXES) or "/auth" in n or "secret" in n.lower())
     author = str((meta.get("user") or {}).get("login") or "")
+    denom = max(1, n_files)
+    frac_src = sum(1 for n in names if n.startswith(("src/", "apps/")) and not TEST_PATH.search(n)) / denom
+    frac_ops_ci = sum(1 for n in names if n.startswith(("ops/", ".github/"))) / denom
+    frac_docs = sum(1 for n in names if n.endswith(".md") or n.startswith("docs/")) / denom
     return {
+        "author": author,
+        "frac_src": round(frac_src, 3),
+        "frac_ops_ci": round(frac_ops_ci, 3),
+        "frac_docs": round(frac_docs, 3),
         "n_files": n_files,
         "additions": additions,
         "deletions": deletions,
@@ -169,21 +177,12 @@ def predict_nb(model: dict[str, Any], features: dict[str, Any]) -> dict[str, Any
     """
     import math
 
-    names = model.get("features") or []
-    x = vectorize(features, names)
-    scores: dict[str, float] = {}
-    for cls in model.get("classes") or []:
-        stats = (model.get("params") or {}).get(cls) or {}
-        means, variances = stats.get("mean") or [], stats.get("var") or []
-        total = float(stats.get("log_prior") or 0.0)
-        for xi, mu, var in zip(x, means, variances):
-            var = max(float(var), 1e-6)
-            total += -0.5 * math.log(2 * math.pi * var) - ((xi - mu) ** 2) / (2 * var)
-        scores[cls] = total
+    scores = nb_log_scores(model, features)
     if not scores:
         return predict(features)
     peak = max(scores.values())
-    weights = {c: math.exp(min(v - peak, 0.0)) for c, v in scores.items()}
+    temperature = float(model.get("temperature") or 1.0) or 1.0
+    weights = {c: math.exp(min((v - peak) / temperature, 0.0)) for c, v in scores.items()}
     denom = sum(weights.values()) or 1.0
     posterior = {c: w / denom for c, w in weights.items()}
     rec = max(posterior, key=posterior.get)
@@ -218,6 +217,39 @@ def predict_nb(model: dict[str, Any], features: dict[str, Any]) -> dict[str, Any
 
 LOG_FEATURES = frozenset({"n_files", "additions", "deletions", "churn",
                           "admin_path_count", "secret_hits", "title_len"})
+
+
+def inject_author(author_stats: dict[str, Any], author_prior: float | None,
+                  features: dict[str, Any]) -> dict[str, Any]:
+    """author_merge_rate inject — stats/prior না থাকলে features অপরিবর্তিত।"""
+    if not author_stats and author_prior is None:
+        return features
+    return {**features,
+            "author_merge_rate": float(author_stats.get(str(features.get("author") or ""),
+                                                        author_prior or 0.5))}
+
+
+def nb_log_scores(model: dict[str, Any], features: dict[str, Any]) -> dict[str, float]:
+    """Class-wise Gaussian log-likelihood + log-prior (temperature ছাড়া raw score)।
+
+    বাংলা: author_merge_rate model-এর author_stats থেকে inject হয় (train-period
+    stats; অজানা author-এ prior) — trainer-ও একই পথে calibration করে।
+    """
+    import math
+
+    feats = inject_author(model.get("author_stats") or {}, model.get("author_prior"), features)
+    names = model.get("features") or []
+    x = vectorize(feats, names)
+    scores: dict[str, float] = {}
+    for cls in model.get("classes") or []:
+        stats = (model.get("params") or {}).get(cls) or {}
+        means, variances = stats.get("mean") or [], stats.get("var") or []
+        total = float(stats.get("log_prior") or 0.0)
+        for xi, mu, var in zip(x, means, variances):
+            var = max(float(var), 1e-6)
+            total += -0.5 * math.log(2 * math.pi * var) - ((xi - mu) ** 2) / (2 * var)
+        scores[cls] = total
+    return scores
 
 
 def vectorize(features: dict[str, Any], names: list[str]) -> list[float]:
