@@ -31,6 +31,10 @@ GUARDS: list[list[str]] = [
     ["python", "ops/ci/issue_template_guard.py", "--self-test"],
     ["python", "ops/ci/constitution_pointer_guard.py", "--self-test"],
     ["python", "ops/ci/constitution_pointer_guard.py"],
+    # adoption Part 1 CLI (graph/baseline generator): self-test only in the
+    # roster — the graph/gaps commands are on-demand tools, not merge gates;
+    # the roster entry makes the module reachable + inventory-wired (PR #2860 fix).
+    ["python", "ops/ci/adoption_ast_tools.py", "--self-test"],
     ["python", "ops/ci/openapi_breaking_guard.py", "--check"],
     ["python", "ops/ci/security_gate.py", "--self-test"],
     ["python", "ops/ci/mcp_access_policy_guard.py", "--check"],

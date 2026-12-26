@@ -28,8 +28,8 @@ def test_select_maps_core_changes_to_core_tests():
     """Given core/ পরিবর্তন
     When নির্বাচন হয়
     Then core/tests tree থেকে import-মিলে টেস্ট আসে; অসম্পর্কিত টেস্ট আসে না।"""
-    selected = pf.select_impacted_tests({"core/health_check.py"}, repo_root=ROOT)
-    assert all(t.startswith(("core/tests/", "tests/", "gateway/tests/")) for t in selected)
+    selected = pf.select_impacted_tests({"apps/core/health_check.py"}, repo_root=ROOT)
+    assert all(t.startswith(("apps/core/tests/", "tests/", "apps/gateway/tests/")) for t in selected)
 
 
 def test_select_ignores_test_files_as_changed_sources():

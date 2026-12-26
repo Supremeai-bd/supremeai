@@ -26,7 +26,7 @@ def test_pr_battery_explicitly_disables_gateway_relay_inputs():
 
 
 def test_previously_stalled_case_has_a_named_per_test_timeout():
-    source = (ROOT / "gateway/tests/test_docker_gateway_chat.py").read_text(encoding="utf-8")
+    source = (ROOT / "apps/gateway/tests/test_docker_gateway_chat.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
     target = next(
         node

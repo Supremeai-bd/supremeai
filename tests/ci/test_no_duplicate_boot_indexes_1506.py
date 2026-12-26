@@ -9,16 +9,16 @@ import re
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-MIGRATION = REPO / "core/database/migrations/20261203_drop_duplicate_indexes_1506.sql"
+MIGRATION = REPO / "apps/core/database/migrations/20261203_drop_duplicate_indexes_1506.sql"
 
 # Runtime (non-migration) files that run CREATE INDEX at boot against Postgres.
 BOOT_DDL_FILES = [
-    REPO / "core/startup/api_key_tables.py",
-    REPO / "core/database/supabase_client.py",
+    REPO / "apps/core/startup/api_key_tables.py",
+    REPO / "apps/core/database/supabase_client.py",
     # বাংলা: SupabaseDB-এর boot DDL এই তিন ডেটা-মডিউলে সরানো হয়েছে — বাদ দিলে চেকটা নীরবে অকেজো হতো।
-    REPO / "core/database/supabase_ddl_platform.py",
-    REPO / "core/database/supabase_ddl_agents.py",
-    REPO / "core/database/supabase_ddl_learning.py",
+    REPO / "apps/core/database/supabase_ddl_platform.py",
+    REPO / "apps/core/database/supabase_ddl_agents.py",
+    REPO / "apps/core/database/supabase_ddl_learning.py",
 ]
 
 
@@ -62,6 +62,6 @@ def test_boot_ddl_does_not_recreate_dropped_indexes():
 
 def test_every_supabase_ddl_module_is_scanned():
     # বাংলা: নতুন DDL ডেটা-মডিউল যোগ হলে তালিকায় না তুললে উপরের চেক নীরবে অকেজো হতো।
-    ddl_modules = set((REPO / "core/database").glob("supabase_ddl_*.py"))
+    ddl_modules = set((REPO / "apps/core/database").glob("supabase_ddl_*.py"))
     assert ddl_modules, "SupabaseDB boot DDL modules not found — update BOOT_DDL_FILES"
     assert ddl_modules <= set(BOOT_DDL_FILES), sorted(str(p) for p in ddl_modules - set(BOOT_DDL_FILES))

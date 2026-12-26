@@ -142,7 +142,10 @@ def train_nb(rows: list[dict[str, Any]], version: str = "brain-pr-triage-nb-v1")
 
 
 def evaluate(model: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any]:
+    # বাংলা: synthetic row কখনো eval-এ নয় — defensively বাদ (gate honesty)।
+    rows = [r for r in rows if r.get("source") != "synthetic"]
     agree = close_total = close_hit = leak_total = leak_hit = abstain = 0
+    outcome_total = outcome_agree = 0
     rules_agree = actionable_total = actionable_agree = 0
     clear_total = clear_hit = rules_clear_total = rules_clear_hit = 0
     per_class: dict[str, dict[str, int]] = {}
@@ -193,6 +196,11 @@ def evaluate(model: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any
                 leak_hit += 1
         if pred["abstain"]:
             abstain += 1
+        outcome = r.get("outcome")
+        if outcome in ("merged", "closed"):
+            outcome_total += 1
+            if (rec == "MERGE") == (outcome == "merged"):
+                outcome_agree += 1
     n = max(1, len(rows))
     return {
         "n_eval": len(rows),
@@ -219,6 +227,10 @@ def evaluate(model: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any
         "secret_recall": round(leak_hit / leak_total, 4) if leak_total else None,
         "secret_total": leak_total,
         "abstain_rate": round(abstain / n, 4),
+        # বাংলা: GitHub outcome (merged/closed) panel label-এর weak proxy —
+        # informational; gate-এ গণনা হয় না।
+        "outcome_agreement": round(outcome_agree / outcome_total, 4) if outcome_total else None,
+        "outcome_n": outcome_total,
     }
 
 
@@ -234,11 +246,53 @@ def gate_report(metrics: dict[str, Any]) -> dict[str, Any]:
     return {"gate": GATE, "checks": checks, "passed": all(checks.values())}
 
 
+def synthetic_rows(per_class: int, seed: int = 42) -> list[dict[str, Any]]:
+    """Deterministic synthetic train rows — rare class (CHANGES/CLOSE/secret) শেখাতে।
+
+    বাংলা (data-volume lever): আসল dataset-এ CLOSE=0, secret rows প্রায় নেই বলে
+    recall মাপা/শেখা দুটোই অসম্ভব ছিল। Synthetic rows শুধু TRAIN-এ যায়
+    (split=train, source=synthetic); eval ও gate সর্বদা real rows-এ —
+    synthetic কখনো agreement inflate করতে পারে না।
+    """
+    import random
+
+    rng = random.Random(seed)
+    base = {"n_files": 2, "additions": 60, "deletions": 15, "churn": 75, "test_ratio": 0.25,
+            "admin_path_count": 0, "secret_hits": 0, "title_len": 30, "ci_state": "passed",
+            "ci_kind": "", "workflow_touch": False, "docs_only": False,
+            "secret_test_only": False, "revert_signal": False, "author_bot": False,
+            "frac_src": 0.6, "frac_ops_ci": 0.0, "frac_docs": 0.0, "author": ""}
+    templates = {
+        "MERGE": [],
+        "REVIEW": [{"revert_signal": True}, {"admin_path_count": 3}],
+        "CHANGES": [{"secret_hits": 1}, {"ci_state": "failed", "ci_kind": "code"}],
+        "CLOSE": [{"secret_hits": 2, "ci_state": "failed", "ci_kind": "code",
+                   "churn": 4000, "additions": 3000, "n_files": 25}],
+    }
+    rows: list[dict[str, Any]] = []
+    idx = 0
+    for label, variants in templates.items():
+        for k in range(per_class):
+            feats = dict(base)
+            if variants:
+                feats.update(variants[k % len(variants)])
+            feats["n_files"] = max(1, feats["n_files"] + rng.randint(-1, 3))
+            feats["churn"] = max(1, feats["churn"] + rng.randint(-20, 120))
+            feats["additions"] = max(0, feats["churn"] - feats["deletions"])
+            rows.append({"label": label, "features": feats, "split": "train",
+                         "source": "synthetic", "created_at": "synthetic",
+                         "pr_number": 10 ** 9 + idx, "repo": "synthetic"})
+            idx += 1
+    return rows
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dataset", default="pr_review_dataset.jsonl")
     ap.add_argument("--model-out", default="brain_pr_triage_model.json")
     ap.add_argument("--report-out", default="brain_pr_triage_report.json")
+    ap.add_argument("--augment-per-class", type=int, default=0,
+                    help="synthetic train-only rows per class (eval/gate-এ কখনো নয়)")
     args = ap.parse_args(argv)
     rows = load_rows(args.dataset)
     filtered_rows, degenerate_teachers = filter_degenerate_teachers(rows)
@@ -247,12 +301,15 @@ def main(argv: list[str] | None = None) -> int:
     # বাংলা: brain_skip row-এর label brain-এর নিজের prediction — teacher নয়,
     # প্রশিক্ষণ/eval দুটো থেকেই বাদ (self-labeling poisoning রোধ)।
     usable = [r for r in train_rows if r.get("features") and r.get("label") and not r.get("brain_skip")]
+    synth_rows = synthetic_rows(args.augment_per_class) if args.augment_per_class > 0 else []
+    usable = usable + synth_rows
     skipped_self_labeled = sum(1 for r in filtered_rows if r.get("brain_skip"))
     if len(usable) < 10:
         raise SystemExit(f"trainable rows too few: {len(usable)} (need >=10 with features+label)")
     model = train_nb(usable)
     metrics = evaluate(model, [r for r in eval_rows if r.get("features") and not r.get("brain_skip")])
-    report = {"train_rows": len(usable), "brain_skip_rows_excluded": skipped_self_labeled,
+    report = {"train_rows": len(usable), "synthetic_train_rows": len(synth_rows),
+              "brain_skip_rows_excluded": skipped_self_labeled,
               "degenerate_teachers_excluded": degenerate_teachers,
               "degenerate_rows_excluded": degenerate_excluded,
               "metrics": metrics, **gate_report(metrics)}

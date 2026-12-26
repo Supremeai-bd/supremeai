@@ -191,3 +191,27 @@ def test_filter_degenerate_teachers():
     kept, dropped = trainer.filter_degenerate_teachers(rows)
     assert dropped == ["cohere-const"]
     assert len(kept) == 3 and all(r["model"] == "gemini-real" for r in kept)
+
+
+def test_synthetic_rows_deterministic_and_train_only():
+    a = trainer.synthetic_rows(5)
+    b = trainer.synthetic_rows(5)
+    assert a == b and len(a) == 20
+    assert {r["label"] for r in a} == {"MERGE", "REVIEW", "CHANGES", "CLOSE"}
+    assert all(r["split"] == "train" and r["source"] == "synthetic" for r in a)
+    close_feats = [r["features"] for r in a if r["label"] == "CLOSE"]
+    assert all(f["secret_hits"] >= 1 and f["ci_state"] == "failed" for f in close_feats)
+
+
+def test_evaluate_excludes_synthetic_and_reports_outcome():
+    rows = _synthetic()
+    train_rows, eval_rows = trainer.split_rows(rows)
+    model = trainer.train_nb(train_rows)
+    polluted = eval_rows + trainer.synthetic_rows(3)
+    metrics = trainer.evaluate(model, polluted)
+    assert metrics["n_eval"] == len(eval_rows)  # synthetic eval-এ গণনা হয় না
+    assert "outcome_agreement" in metrics and "outcome_n" in metrics
+    with_outcome = [dict(r, outcome="merged") for r in eval_rows]
+    m2 = trainer.evaluate(model, with_outcome)
+    assert m2["outcome_n"] == len(eval_rows)
+    assert 0.0 <= m2["outcome_agreement"] <= 1.0

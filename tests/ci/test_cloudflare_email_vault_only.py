@@ -54,7 +54,7 @@ def test_missing_email_skips_live_calls_and_never_logs_an_address(monkeypatch, c
 def test_email_vars_are_classified_as_vault_secrets():
     sys.path.insert(0, str(ROOT))
     spec = importlib.util.spec_from_file_location(
-        "cfg_cls_under_test", ROOT / "core" / "configuration" / "config_classification.py"
+        "cfg_cls_under_test", ROOT / "apps" / "core" / "configuration" / "config_classification.py"
     )  # #2199: config family moved
     mod = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = mod

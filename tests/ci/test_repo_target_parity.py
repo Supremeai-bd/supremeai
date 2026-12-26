@@ -114,14 +114,14 @@ def test_multi_platform_orchestrator_default_param_canonical():
 
 def test_web_ai_proxy_request_model_default_canonical():
     """API route request-model default (Pydantic) — runtime এন্ট্রিপয়েন্ট প্যারিটি।"""
-    source = (REPO_ROOT / "core/api/routes/web_ai_proxy.py").read_text(encoding="utf-8")
+    source = (REPO_ROOT / "apps/core/api/routes/web_ai_proxy.py").read_text(encoding="utf-8")
     assert 'repo_name: str = "Supremeai-bd/supremeai"' in source
     assert 'repo_name: str = "SaifulHaqueNiloy/supremeai"' not in source
 
 
 def test_mcp_github_cicd_settings_fallback_canonical():
     """getattr(settings, "github_repository", …) ডিফল্ট — ক্যানোনিকাল।"""
-    source = (REPO_ROOT / "core/tools/mcp/mcp_github_cicd.py").read_text(encoding="utf-8")
+    source = (REPO_ROOT / "apps/core/tools/mcp/mcp_github_cicd.py").read_text(encoding="utf-8")
     assert 'settings, "github_repository", "Supremeai-bd/supremeai"' in source
 
 
