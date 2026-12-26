@@ -348,7 +348,7 @@ export async function readTable(
   // বাংলা মন্তব্য (#1065): নেটওয়ার্ক কলের আগেই টেবিল ডিনাইলিস্ট, select ও filter ইনজেকশন যাচাই।
   const safeTable = assertReadableSupabaseTable(table);
   const safeSelect = validatePostgrestSelect(select);
-  const safeFilter = resolveTenantScopedFilter(sanitizePostgrestFilter(filter));
+  const safeFilter = resolveTenantScopedFilter(sanitizePostgrestFilter(filter), safeTable);
   const { url, apiKey } = getSupabaseConfig(accountId);
   const numericLimit = Number.isFinite(limit) ? Math.trunc(limit) : 20;
   const safeLimit = Math.min(Math.max(1, numericLimit), 100);
