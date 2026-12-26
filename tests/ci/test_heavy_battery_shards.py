@@ -16,23 +16,24 @@ import yaml  # noqa: E402
 
 BATTERY_ONLY = {
     "Run Full Unit & Component Guard Battery",
-    "Coverage gate (PR lane — floors measured on this battery; core+gateway+browser)",
+    "Upload battery coverage shard (combined by coverage-gate)",
 }
-GUARDS_ONLY = {"Advisory fast-preflight (measurement only)",
-               "Import-time ratchet + contract fuzz (Phase 0)",
+# বাংলা: advisory fast-preflight PR থেকে সরানো হয়েছে; combined coverage gate আলাদা job (coverage-gate)।
+GUARDS_ONLY = {"Import-time ratchet + contract fuzz (Phase 0)",
                "Critical Security & Architecture Guards Suite"}
+BATTERY_SHARDS = ["battery-1", "battery-2", "battery-3"]
 
 
 def _job():
     return yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]["tests"]
 
 
-def test_two_shards_keep_the_heavy_check_name_contract():
+def test_battery_split_into_three_shards_plus_guards_keeps_the_name_contract():
     job = _job()
-    assert job["strategy"]["matrix"] == {"shard": ["battery", "guards"]}
+    assert job["strategy"]["matrix"] == {"shard": [*BATTERY_SHARDS, "guards"]}
     assert job["strategy"]["fail-fast"] is True  # বাংলা: এক shard লাল হলে বাকি shard/workflow fail-fast cancel হয়
     for shard in job["strategy"]["matrix"]["shard"]:
-        assert shard in ("battery", "guards")
+        assert shard in (*BATTERY_SHARDS, "guards")
 
 
 def test_every_step_runs_on_exactly_the_intended_shard():
@@ -40,7 +41,7 @@ def test_every_step_runs_on_exactly_the_intended_shard():
     assert BATTERY_ONLY | GUARDS_ONLY <= set(steps)
     for name in BATTERY_ONLY:
         cond = str(steps[name]["if"])
-        assert "matrix.shard == 'battery'" in cond and "guards" not in cond, name
+        assert "startsWith(matrix.shard, 'battery')" in cond and "guards" not in cond, name
     for name in GUARDS_ONLY:
         cond = str(steps[name]["if"])
         assert "matrix.shard == 'guards'" in cond and "battery" not in cond, name
