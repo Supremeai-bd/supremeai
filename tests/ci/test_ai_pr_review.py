@@ -283,3 +283,66 @@ def test_brain_triage_shadow_line_and_payload_in_comment(monkeypatch, capsys, tm
     payload = json.loads(_b64.b64decode(_re.search(r"ai-pr-review-data:([A-Za-z0-9+/=]+)", out).group(1)))
     assert payload["brain"]["recommendation"] == "MERGE"
     assert payload["review"]["recommendation"] == "MERGE"
+
+
+def _brain_skip_setup(monkeypatch, tmp_path, diff_text, ask):
+    meta = {"title": "fix(chat): quota banner honesty", "body": "", "user": {"login": "dev"},
+            "head": {"ref": "feature/x", "sha": "abc123"}, "changed_files": 2,
+            "additions": 40, "deletions": 5, "labels": []}
+    files = _files(("modified", "src/a.ts", "s1"), ("modified", "src/a.test.ts", "s2"))
+    monkeypatch.setattr(review, "fetch_pr", lambda repo, pr: (meta, files))
+    monkeypatch.setattr(review.verifier, "get_diff_text",
+                        lambda names, pr_number=None: diff_text)
+    monkeypatch.setattr(review, "ci_status",
+                        lambda *a, **k: {"state": "passed", "kind": "", "failed_jobs": []})
+    monkeypatch.setattr(review, "ask_llm", ask)
+    monkeypatch.delenv("CI_RUN_ID", raising=False)
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    return meta, files
+
+
+def test_brain_panel_skip_when_clear_and_both_gates_on(monkeypatch, capsys, tmp_path):
+    """P3 gated flip: rules+env চালু + brain clear + clean → panel call হয় না,
+    verdict brain prediction-ভিত্তিক, shadow payload-এ review null (fake label নয়)।"""
+    def boom(*a, **k):
+        raise AssertionError("ask_llm must not be called when brain panel-skip fires")
+    _brain_skip_setup(monkeypatch, tmp_path,
+                      "diff --git a/src/a.ts b/src/a.ts\n+x=1\n", boom)
+    monkeypatch.setenv("BRAIN_TRIAGE_PANEL_SKIP", "1")
+    pol = dict(POL, brain_panel_skip=True)
+    assert review.review_pr("o/r", 42, True, pol, tmp_path) == "dry-run"
+    out = capsys.readouterr().out
+    assert "LLM panel skip" in out and "gated flip P3" in out
+    import base64 as _b64
+    import re as _re
+    payload = json.loads(_b64.b64decode(_re.search(r"ai-pr-review-data:([A-Za-z0-9+/=]+)", out).group(1)))
+    assert payload["review"] is None and payload["brain"]["tier"] == "clear"
+    assert payload.get("brain_skip") is True
+    assert payload["final"]["recommendation"] == "MERGE"
+
+
+def test_brain_panel_skip_blocked_by_secret_hit(monkeypatch, capsys, tmp_path):
+    """Secret hit থাকলে brain clear হলেও panel চলবেই (deterministic clean শর্ত)।"""
+    verdict = {"recommendation": "MERGE", "value": 88, "security_risk": 5,
+               "summary_bn": "ঠিক আছে", "risks": []}
+    _brain_skip_setup(monkeypatch, tmp_path,
+                      "diff --git a/src/a.ts b/src/a.ts\n+token = 'ghp_1234567890abcdefghijklmnopqrstuvwx'\n",
+                      lambda *a, **k: (verdict, "test-model", "diag"))
+    monkeypatch.setenv("BRAIN_TRIAGE_PANEL_SKIP", "1")
+    pol = dict(POL, brain_panel_skip=True)
+    assert review.review_pr("o/r", 42, True, pol, tmp_path) == "dry-run"
+    out = capsys.readouterr().out
+    assert "test-model" in out and "LLM panel skip" not in out
+
+
+def test_brain_panel_skip_default_off_even_with_env(monkeypatch, capsys, tmp_path):
+    """Rules flag off (default) হলে env=1 একা যথেষ্ট নয় — panel স্বাভাবিকভাবে চলে।"""
+    verdict = {"recommendation": "MERGE", "value": 88, "security_risk": 5,
+               "summary_bn": "ঠিক আছে", "risks": []}
+    _brain_skip_setup(monkeypatch, tmp_path,
+                      "diff --git a/src/a.ts b/src/a.ts\n+x=1\n",
+                      lambda *a, **k: (verdict, "test-model", "diag"))
+    monkeypatch.setenv("BRAIN_TRIAGE_PANEL_SKIP", "1")
+    assert review.review_pr("o/r", 42, True, dict(POL), tmp_path) == "dry-run"
+    out = capsys.readouterr().out
+    assert "test-model" in out and "LLM panel skip" not in out
