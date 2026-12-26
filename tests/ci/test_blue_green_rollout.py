@@ -129,18 +129,18 @@ def test_pending_payload_requires_deploy_evidence_and_both_configured_slots() ->
     slot_a, slot_b = _slots()
     with pytest.raises(ValueError, match="deploy ID"):
         rollout.build_pending_rollout_payload(
-            "ACTIVE_API_BACKEND", slot_b, slot_a, "", TARGET_SHA, "srv-active123", ACTIVE_URL
+            "ACTIVE_API_BACKEND", slot_b, slot_a, "", TARGET_SHA, ACTIVE_URL
         )
     with pytest.raises(ValueError, match="initialized"):
         rollout.build_pending_rollout_payload(
-            "ACTIVE_API_BACKEND", slot_b, slot_a, "dep-rollout123", TARGET_SHA, "srv-active123", None
+            "ACTIVE_API_BACKEND", slot_b, slot_a, "dep-rollout123", TARGET_SHA, None
         )
 
     missing_standby = rollout.BackendSlot("api-green", "", "/healthz", "ID", "KEY")
     with pytest.raises(ValueError, match="Both Blue-Green slots"):
         rollout.build_pending_rollout_payload(
             "ACTIVE_API_BACKEND", missing_standby, slot_a,
-            "dep-rollout123", TARGET_SHA, "srv-active123", ACTIVE_URL,
+            "dep-rollout123", TARGET_SHA, ACTIVE_URL,
         )
 
 
@@ -247,7 +247,8 @@ def test_run_rollout_persists_acknowledged_revision_and_active_pointer(monkeypat
     assert pending["target_sha"] == TARGET_SHA
     assert pending["expected_active_url"] == ACTIVE_URL
     assert pending["standby_url"] == STANDBY_URL
-    assert pending["old_active_service_id"] == "srv-active123"
+    assert "old_active_service_id" not in pending
+    assert "old_active_key_env" not in pending
 
 
 def test_run_rollout_does_not_write_pending_after_render_trigger_failure(monkeypatch: pytest.MonkeyPatch) -> None:
