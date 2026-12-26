@@ -178,3 +178,16 @@ def test_teacher_model_breakdown_and_margin_threshold():
     assert metrics["by_teacher_model"]["gemini-flash"]["agreement"] == 1.0
     assert metrics["by_teacher_model"]["cohere-r"]["agreement"] == 0.0
     assert metrics["by_teacher_model"]["cohere-r"]["labels"] == {"REVIEW": 1}
+
+
+def test_filter_degenerate_teachers():
+    rows = [
+        {"label": "REVIEW", "model": "cohere-const"} for _ in range(6)
+    ] + [
+        {"label": "MERGE", "model": "gemini-real"},
+        {"label": "CHANGES", "model": "gemini-real"},
+        {"label": "REVIEW", "model": "gemini-real"},
+    ]
+    kept, dropped = trainer.filter_degenerate_teachers(rows)
+    assert dropped == ["cohere-const"]
+    assert len(kept) == 3 and all(r["model"] == "gemini-real" for r in kept)

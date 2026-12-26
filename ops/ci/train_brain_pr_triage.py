@@ -47,6 +47,30 @@ def load_rows(path: str) -> list[dict[str, Any]]:
     return rows
 
 
+def filter_degenerate_teachers(rows: list[dict[str, Any]], min_rows: int = 5) -> tuple[list[dict[str, Any]], list[str]]:
+    """যে teacher model ≥min_rows-এ শুধু ১টি লেবেল (যেমন 100% REVIEW) দেয়, তা বাদ।
+
+    বাংলা (v6): cohere/command-r-08-2024 ৪২/৪২ সারিই REVIEW দিয়েছে (0 MERGE/CHANGES) —
+    কোনো discriminative signal নেই। হার্ডকোড মডেল-নাম নয়, জিরো-এনট্রপি teacher
+    স্বয়ংক্রিয়ভাবে চিহ্নিত করে বাদ দেওয়া হয় এবং report-এ স্বচ্ছভাবে দেখানো হয়।
+    """
+    by_model: dict[str, set[str]] = {}
+    counts: dict[str, int] = {}
+    for r in rows:
+        m = str(r.get("model") or "").strip()
+        lbl = str(r.get("label") or "").upper()
+        if not m or not lbl:
+            continue
+        counts[m] = counts.get(m, 0) + 1
+        by_model.setdefault(m, set()).add(lbl)
+    degenerate = sorted(m for m, lbls in by_model.items()
+                        if counts.get(m, 0) >= min_rows and len(lbls) <= 1)
+    if not degenerate:
+        return rows, []
+    deg_set = set(degenerate)
+    return [r for r in rows if str(r.get("model") or "").strip() not in deg_set], degenerate
+
+
 def split_rows(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """split field থাকলে সেটাই; না থাকলে created_at অনুযায়ী শেষ 20% eval।"""
     if rows and all(r.get("split") in ("train", "eval") for r in rows):
@@ -217,16 +241,20 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--report-out", default="brain_pr_triage_report.json")
     args = ap.parse_args(argv)
     rows = load_rows(args.dataset)
-    train_rows, eval_rows = split_rows(rows)
+    filtered_rows, degenerate_teachers = filter_degenerate_teachers(rows)
+    degenerate_excluded = len(rows) - len(filtered_rows)
+    train_rows, eval_rows = split_rows(filtered_rows)
     # বাংলা: brain_skip row-এর label brain-এর নিজের prediction — teacher নয়,
     # প্রশিক্ষণ/eval দুটো থেকেই বাদ (self-labeling poisoning রোধ)।
     usable = [r for r in train_rows if r.get("features") and r.get("label") and not r.get("brain_skip")]
-    skipped_self_labeled = sum(1 for r in rows if r.get("brain_skip"))
+    skipped_self_labeled = sum(1 for r in filtered_rows if r.get("brain_skip"))
     if len(usable) < 10:
         raise SystemExit(f"trainable rows too few: {len(usable)} (need >=10 with features+label)")
     model = train_nb(usable)
     metrics = evaluate(model, [r for r in eval_rows if r.get("features") and not r.get("brain_skip")])
     report = {"train_rows": len(usable), "brain_skip_rows_excluded": skipped_self_labeled,
+              "degenerate_teachers_excluded": degenerate_teachers,
+              "degenerate_rows_excluded": degenerate_excluded,
               "metrics": metrics, **gate_report(metrics)}
     with open(args.model_out, "w", encoding="utf-8") as fh:
         json.dump(model, fh, ensure_ascii=False, indent=1)
