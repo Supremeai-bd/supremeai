@@ -407,9 +407,22 @@ def compile_chat_context(*args, **kwargs) -> List[Dict[str, Any]]:
             fetch_advisory_plan = _mod.fetch_advisory_plan
 
         _transcript_chars = sum(len(str(m.get("content") or "")) for m in messages)
+        # Semantic contract v2: forward a trusted caller hint only when one
+        # was supplied (frontend analyzer → Gateway body). Conditional kwargs
+        # keep older callers/test doubles on the exact legacy signature.
+        _advisory_kwargs: dict[str, Any] = {}
+        if isinstance(kwargs.get("semantic_intent"), dict):
+            _advisory_kwargs["semantic_intent"] = kwargs["semantic_intent"]
+        if kwargs.get("brain_planner_mode") in {
+            "legacy_keyword",
+            "semantic_experience",
+            "shadow",
+        }:
+            _advisory_kwargs["planner_mode"] = kwargs["brain_planner_mode"]
         advisory = fetch_advisory_plan(
             str(last_user.get("content") or ""),
             context_length=_transcript_chars // 4,
+            **_advisory_kwargs,
         )
         if advisory:
             context_data["brain_advisory_plan"] = advisory

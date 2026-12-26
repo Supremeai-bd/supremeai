@@ -100,6 +100,40 @@ def test_payload_header_timeout_and_truncation(monkeypatch) -> None:
     assert '"advisory_only": true' in out["block"]
 
 
+def test_semantic_hint_and_planner_mode_forwarded_sanitized(monkeypatch) -> None:
+    _enable(monkeypatch)
+    captured: dict = {}
+
+    def _post(url, json=None, headers=None, timeout=None):
+        captured.update(url=url, json=json, headers=headers, timeout=timeout)
+        return _FakeResponse(_fake_decision())
+
+    monkeypatch.setattr(ba.httpx, "post", _post)
+    out = ba.fetch_advisory_plan(
+        "create a picture of a boat",
+        semantic_intent={
+            "goal": "generate_image",
+            "confidence": 0.9,
+            "preferred_capabilities": ["image_generate"],
+            "unknown_key": "drop-me",
+            "execution_authorized": True,
+        },
+        planner_mode="shadow",
+    )
+    assert out is not None
+    assert captured["json"]["planner_mode"] == "shadow"
+    hint = captured["json"]["semantic_intent"]
+    assert hint == {
+        "goal": "generate_image",
+        "confidence": 0.9,
+        "preferred_capabilities": ["image_generate"],
+    }
+    # Invalid planner mode is dropped, never forwarded (Brain default applies).
+    payload = ba.build_route_payload("task", planner_mode="turbo_mode")
+    assert "planner_mode" not in payload
+    assert "semantic_intent" not in payload
+
+
 def test_fail_open_on_timeout_and_bad_status(monkeypatch) -> None:
     _enable(monkeypatch)
 

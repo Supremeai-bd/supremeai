@@ -53,15 +53,68 @@ def adapter_enabled() -> bool:
     return flag and bool(os.getenv("TINY_BRAIN_URL", "").strip())
 
 
-def build_route_payload(task: str, context_length: int = 0) -> dict[str, Any]:
-    """Minimal, bounded RouteRequest payload (no tenant/catalog snapshot)."""
+PLANNER_MODES = frozenset({"legacy_keyword", "semantic_experience", "shadow"})
+_SEMANTIC_INTENT_KEYS = frozenset(
+    {
+        "goal",
+        "language",
+        "confidence",
+        "needs_web",
+        "freshness",
+        "complexity",
+        "security_boundary",
+        "requires_confirmation",
+        "preferred_capabilities",
+    }
+)
+
+
+def _sanitize_semantic_intent(value: Any) -> dict[str, Any] | None:
+    """Keep only bounded SemanticIntentHint keys (Brain re-validates strictly).
+
+    Unknown keys are dropped here so a caller-supplied hint can never turn a
+    valid route request into a 422 (which would silently lose the advisory).
+    """
+    if not isinstance(value, dict):
+        return None
+    clean: dict[str, Any] = {}
+    for key, item in value.items():
+        if key not in _SEMANTIC_INTENT_KEYS:
+            continue
+        if key == "preferred_capabilities":
+            if isinstance(item, list):
+                clean[key] = [str(s)[:96] for s in item if str(s).strip()][:12]
+            continue
+        clean[key] = item
+    return clean or None
+
+
+def build_route_payload(
+    task: str,
+    context_length: int = 0,
+    *,
+    semantic_intent: Any = None,
+    planner_mode: Any = None,
+) -> dict[str, Any]:
+    """Minimal, bounded RouteRequest payload (no tenant/catalog snapshot).
+
+    Optional semantic hint / planner mode are forwarded only when a trusted
+    caller supplied them (frontend analyzer → Gateway body). Absent means the
+    Brain default (``legacy_keyword``) — chat behavior is unchanged.
+    """
     cleaned = str(task or "").strip()[:TASK_MAX_CHARS]
     try:
         ctx = int(context_length)
     except (TypeError, ValueError):
         ctx = 0
     ctx = max(0, min(ctx, CONTEXT_LENGTH_MAX))
-    return {"task": cleaned, "context_length": ctx}
+    payload: dict[str, Any] = {"task": cleaned, "context_length": ctx}
+    hint = _sanitize_semantic_intent(semantic_intent)
+    if hint:
+        payload["semantic_intent"] = hint
+    if planner_mode in PLANNER_MODES:
+        payload["planner_mode"] = planner_mode
+    return payload
 
 
 def format_advisory_block(decision: dict[str, Any]) -> str | None:
@@ -98,7 +151,13 @@ def format_advisory_block(decision: dict[str, Any]) -> str | None:
     return block
 
 
-def fetch_advisory_plan(task: str, context_length: int = 0) -> dict[str, Any] | None:
+def fetch_advisory_plan(
+    task: str,
+    context_length: int = 0,
+    *,
+    semantic_intent: Any = None,
+    planner_mode: Any = None,
+) -> dict[str, Any] | None:
     """Call Brain route and return ``{"decision_id","tier","block"}`` or None.
 
     Fail-open by contract: NEVER raises, NEVER blocks longer than
@@ -116,7 +175,12 @@ def fetch_advisory_plan(task: str, context_length: int = 0) -> dict[str, Any] | 
     token = (os.getenv("BRAIN_AUTH_TOKEN") or "").strip()
     if token:
         headers["x-brain-token"] = token
-    payload = build_route_payload(task_text, context_length)
+    payload = build_route_payload(
+        task_text,
+        context_length,
+        semantic_intent=semantic_intent,
+        planner_mode=planner_mode,
+    )
     if not payload["task"]:
         return None
     try:
