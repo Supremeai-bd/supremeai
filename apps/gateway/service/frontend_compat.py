@@ -316,8 +316,6 @@ from .compat.workspace import (  # noqa: F401 — facade re-export
     fe_browser_action,
     fe_browser_pause,
     fe_browser_proxy,
-    fe_browser_delete_session,
-    fe_browser_list_sessions,
     fe_browser_resume,
     fe_browser_session,
     fe_graph_path,

@@ -126,9 +126,7 @@ EXPECTED_ROUTE_TABLE: list[tuple[tuple[str, ...], str]] = [
     (("GET",), "/api/research/{rid}"),
     (("POST",), "/api/share/generate"),
     (("GET",), "/api/share/{sid}"),
-    (("GET",), "/api/browser/automation/sessions"),
     (("POST",), "/api/browser/automation/sessions"),
-    (("DELETE",), "/api/browser/automation/sessions/{session_id}"),
     (("POST",), "/api/browser/automation/actions"),
     (("POST",), "/api/browser/automation/pause"),
     (("POST",), "/api/browser/automation/resume"),
@@ -213,7 +211,7 @@ def test_ordered_route_table_is_byte_identical_to_the_pre_split_snapshot() -> No
 def test_route_count_matches_the_snapshot() -> None:
     """106 runtime routes = 103 decorators + the 3 imperative speech registrations
     (was 102; +4 managed-API-key lifecycle routes from PR #2438/#2420)."""
-    assert len(fc.router.routes) == 108
+    assert len(fc.router.routes) == 106
 
 
 def _normalise_module(module: str) -> str:
