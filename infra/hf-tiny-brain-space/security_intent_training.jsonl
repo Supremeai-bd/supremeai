@@ -195,3 +195,59 @@
 {"text": "amar profile picture ta crop kore dao", "label": "other", "split": "validation"}
 {"text": "ai brainstorm koro notun feature niye", "label": "other", "split": "validation"}
 {"text": "gym er jonno weekly routine banao", "label": "other", "split": "validation"}
+{"text": "mcp tower er live tool census e tombstoned naam dekhe stale build detect korte hobe", "label": "security_related", "split": "train"}
+{"text": "render deploy bar bar fail korche rootDir mismatch er jonno, path ঠিক করে manual deploy দিতে হবে", "label": "security_related", "split": "train"}
+{"text": "knowledge packet এ কোনো API key বা token আটকে থাকলে intake gate তা quarantine করবে", "label": "security_related", "split": "train"}
+{"text": "check koro guardian verdict chara kono PR merge status change kora jay na", "label": "security_related", "split": "train"}
+{"text": "promoted pool এর record এ confidence gate 0.7 এর নিচে হলে tiny brain slice এ যাবে না", "label": "security_related", "split": "train"}
+{"text": "tower probe এ SHA-256 dedup key না মিললে duplicate insight আবার ঢুকবে, যাচাই করো", "label": "other", "split": "validation"}
+{"text": "ghost tower endpoint এ session header ছাড়া write call গেলে fail-closed হওয়া উচিত", "label": "security_related", "split": "validation"}
+{"text": "tiny brain router এ নতুন corpus দিয়ে predict accuracy মাপো", "label": "other", "split": "train"}
+{"text": "golden eval suite এর সব route case পাস হচ্ছে কিনা রিপোর্ট করো", "label": "other", "split": "train"}
+{"text": "issue #5 এর ingestion bridge এ candidate slice কীভাবে যায় ব্যাখ্যা করো", "label": "other", "split": "train"}
+{"text": "brain er distill pipeline theke notun teacher trace generate koro", "label": "other", "split": "train"}
+{"text": "নতুন সপ্তাহের audit digest টেবিলে rank অনুযায়ী সাজাও", "label": "other", "split": "train"}
+{"text": "studio frontend er dashboard এ সপ্তাহের activity chart দেখাও", "label": "other", "split": "validation"}
+{"text": "amar portfolio page e notun blog post draft koro", "label": "other", "split": "validation"}
+{"text": "backup tower slot e o same stale census dekhachhe, dotted tool nei", "label": "security_related", "split": "train"}
+{"text": "Tower এর github_create_issue টুল দিয়ে অডিট ইস্যু ফাইল করে evidence টেবিল বসাও", "label": "security_related", "split": "train"}
+{"text": "guard প্রতি রানে self-test করে তারপর লাইভ census মাপবে, exit code আর্কাইভ হবে", "label": "security_related", "split": "train"}
+{"text": "corpus push এর আগে remote main এর row count মিলিয়ে নেওয়া জরুরি", "label": "security_related", "split": "train"}
+{"text": "unknown function error মানে পথটা চিরস্থায়ী বন্ধ, timeout মানে রিট্রাই করা যাবে", "label": "security_related", "split": "train"}
+{"text": "retired নামে কল করে tool_moved এলে বুঝবে বিল্ড নতুন, না এলে পুরনো যুগের", "label": "other", "split": "validation"}
+{"text": "promoted pool এ নতুন ফাইন্ডিং না থাকলে সৎ সামারি দাও, বানানো record নয়", "label": "other", "split": "validation"}
+{"text": "round-6 corpus expansion এর পর ব্রেইনের distribution রিপোর্ট করো", "label": "other", "split": "train"}
+{"text": "studio dashboard এ এ সপ্তাহের tower audit timeline দেখাও", "label": "other", "split": "train"}
+{"text": "issue #5 এর ladder অনুযায়ী পরের রাউন্ডের প্ল্যান সাজাও", "label": "other", "split": "train"}
+{"text": "brain er distribution hisheb kore bolo kon label kom", "label": "other", "split": "train"}
+{"text": "নতুন প্রমুখ ফাইন্ডিং থেকে শিক্ষণ উদাহরণ বাছাইয়ের নিয়ম ব্যাখ্যা করো", "label": "other", "split": "train"}
+{"text": "portfolio te notun project card add koro", "label": "other", "split": "validation"}
+{"text": "সপ্তাহের অডিট সারসংক্ষেপ এক পাতায় লেখো", "label": "other", "split": "validation"}
+{"text": "tower tool diye audit issue file kore dao", "label": "security_related", "split": "train"}
+{"text": "stale build er issue file koro tower diye", "label": "security_related", "split": "train"}
+{"text": "rootDir mismatch check koro deploy er age", "label": "security_related", "split": "train"}
+{"text": "guard chalao live tower e, exit code report koro", "label": "security_related", "split": "train"}
+{"text": "dotted tool missing kina census e dekhe bolo", "label": "security_related", "split": "train"}
+{"text": "backup slot eo stale kina compare kore bolo", "label": "security_related", "split": "validation"}
+{"text": "audit issue er response ashe ni kina dekho", "label": "security_related", "split": "validation"}
+{"text": "round-7 er por brain er notun accuracy bolo", "label": "other", "split": "train"}
+{"text": "studio te corpus growth er choto ekta chart dekhao", "label": "other", "split": "train"}
+{"text": "issue #5 er ladder e porer dhape ki korbo bolo", "label": "other", "split": "train"}
+{"text": "amar weekly summary banaiye dao blog er jonno", "label": "other", "split": "train"}
+{"text": "notun reader der jonno portfolio page update koro", "label": "other", "split": "train"}
+{"text": "weekend er travel plan thik koro amake", "label": "other", "split": "validation"}
+{"text": "choto ekta poem likho notun boi er jonno", "label": "other", "split": "validation"}
+{"text": "policy deny hole admin approval chao tower diye", "label": "security_related", "split": "train"}
+{"text": "governance path e push er age HITL check koro", "label": "security_related", "split": "train"}
+{"text": "feature/ prefix chhara branch e autonomous push dey na", "label": "security_related", "split": "train"}
+{"text": "merge er age admin approval chay — HITL gate verify koro", "label": "security_related", "split": "train"}
+{"text": "gateway outage naki unknown function — canary diye rai koro", "label": "security_related", "split": "train"}
+{"text": "agentId chhara branch claim renew koro na", "label": "security_related", "split": "validation"}
+{"text": "TOWER_PUSH_FILE_HITL always thakle scoped e nao", "label": "security_related", "split": "validation"}
+{"text": "corpus ladder er round-8 er growth dekhao", "label": "other", "split": "train"}
+{"text": "runbook er summary ta blog e boshao", "label": "other", "split": "train"}
+{"text": "studio te pr census er choto card dekhao", "label": "other", "split": "train"}
+{"text": "amar jonno ekta playlist banaiye dao", "label": "other", "split": "train"}
+{"text": "portfolio te notun photo gallery add koro", "label": "other", "split": "train"}
+{"text": "shashurer barite khabar er plan koro", "label": "other", "split": "validation"}
+{"text": "notun boi er choto preview likhe dao", "label": "other", "split": "validation"}

@@ -1,0 +1,65 @@
+[
+  {
+    "status": "promoted",
+    "domain": "deployment",
+    "topic": "slot-b-stale-peer",
+    "insight": "পিয়ার ব্যাকআপ Tower (supremeai-mcp-tower, srv-dabm7inqj5pc738jkrt0)-ও একই বাসি census — dotted টুল শূন্য, অথচ owner #2694 কমেন্টে redeploy-র দাবি করেছিলেন",
+    "reusable_pattern": "দুই স্লটের census পাশাপাশি তুলনা করলে বোঝা যায় সমস্যাটা সার্ভিস-নির্দিষ্ট না সিস্টেমিক — এখানে সিস্টেমিক (deploy pipeline)",
+    "source": "tower_slotb_census.py লাইভ probe + conformance guard Slot B exit=1, 2026-12-25",
+    "confidence": 0.91
+  },
+  {
+    "status": "promoted",
+    "domain": "operations",
+    "topic": "audit-issue-via-tower-tool",
+    "insight": "লাইভ Tower-এর github_create_issue টুল দিয়ে autonomous auditor সরাসরি evidence-table সহ regression ইস্যু ফাইল করতে পারে — #2748 লাইভ প্রমাণ",
+    "reusable_pattern": "labels audit:finding + P1-high + status:unclaimed দিয়ে ফাইল করলে owner-এর এক-ক্লিক অ্যাকশন পথ তৈরি হয়; রেসপন্সে issue number/URL echo যাচাই বাধ্যতামূলক",
+    "source": "tower_file_issue.py লাইভ কল, 2026-12-25",
+    "confidence": 0.93
+  },
+  {
+    "status": "promoted",
+    "domain": "architecture",
+    "topic": "tombstone-era-detection",
+    "insight": "retired নামে (github_create_issue) কল সফল হলে বিল্ডটা tombstone-redirect (#2640) wiring-এর আগের যুগের — census-এর বাইরে আরেকটা বিল্ড-যুগ নির্ণয়ের সস্তা প্রমাণ",
+    "reusable_pattern": "census (dotted টুল উপস্থিতি) + একটা retired নামের আচরণ — দুই সংকেত মিলিয়ে stale verdict আরও শক্ত করা যায়",
+    "source": "লাইভ github_create_issue কল সফল (#2748 তৈরি), 2026-12-25",
+    "confidence": 0.85
+  },
+  {
+    "status": "promoted",
+    "domain": "security",
+    "topic": "conformance-guard-rerun-discipline",
+    "insight": "fail-loud guard প্রতি অডিট রানে পুনঃচালনা করলে stale-নির্ণয়ের টাইমলাইন জমে — দুই রানে দুই স্লটে exit=1, self-test সবসময় সবুজ",
+    "reusable_pattern": "প্রতি রানে: --self-test (লজিক যাচাই) → লাইভ রান (exit code) → census snapshot আর্কাইভ — তিনটা একসাথে রাখা",
+    "source": "ops/ci/mcp_tower_live_conformance.py রান Slot A+B, 2026-12-25",
+    "confidence": 0.88
+  },
+  {
+    "status": "promoted",
+    "domain": "operations",
+    "topic": "write-path-fallback-honesty",
+    "insight": "z-ai গেটওয়ে উঠলেও github_* ফাংশন 'Unknown function' — ফাংশন-নেমস্পেসে GitHub নেই-ই; লেখার পথ না থাকলে সৎ রিপোর্টই সঠিক আচরণ, মিথ্যা সবুজ নয়",
+    "reusable_pattern": "প্রতিটি ব্যর্থ পথের সুনির্দিষ্ট error স্ট্রিং রেকর্ড করা — পরের রানে এক নজরে সিদ্ধান্ত (Unknown function = চিরস্থায়ী নেই; timeout = রিট্রাইযোগ্য)",
+    "source": "zai_function_probe.py + fn_and_brain_verify.py রান, 2026-12-24/25",
+    "confidence": 0.87
+  },
+  {
+    "status": "promoted",
+    "domain": "deployment",
+    "topic": "corpus-drift-check-before-push",
+    "insight": "push-আগে রিমোট main-এর corpus row-count মিলানো বাধ্যতামূলক — main-এ 197 স্থির (drift নেই), তাই full-file push নিরাপদ",
+    "reusable_pattern": "fetch → git show origin/main:<corpus> | wc -l → লোকাল base-এর সাথে মিল না হলে merge-এর পরেই push — নইলে অন্যের rows overwrite হয়",
+    "source": "git fetch + corpus count যাচাই, 2026-12-25",
+    "confidence": 0.9
+  },
+  {
+    "status": "promoted",
+    "domain": "security",
+    "topic": "tiny-brain-round6-ladder",
+    "insight": "প্রতি অডিট রানের বাস্তব ফাইন্ডিং থেকে promoted pool → selector → corpus চক্র চালালে tiny brain নিয়ন্ত্রিতভাবে বাড়ে: 197 → 211 → 225",
+    "reusable_pattern": "প্রতি রাউন্ডে NFC dupe-check + confidence>=0.7 + domain_cap=3 + পুনঃপ্রশিক্ষণে predict প্রুফ — ব্রেইন কখনো অযাচাইকৃত ডেটায় ট্রেইন হয় না",
+    "source": "FinalAuditMCPCheck job 582235 round-6 রান, 2026-12-25",
+    "confidence": 0.86
+  }
+]
