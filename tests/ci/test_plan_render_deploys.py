@@ -16,10 +16,10 @@ _BOOTSTRAP = "ops/runtime/infisical_bootstrap.py"
 @pytest.mark.parametrize(
     ("path", "api_registered", "services", "unregistered"),
     [
-        (_BOOTSTRAP, True, _RUNTIME_SERVICES | {"api"}, []),
-        (_BOOTSTRAP, False, _RUNTIME_SERVICES, ["api:RENDER_API_SERVICE_ID"]),
+        (_BOOTSTRAP, True, _RUNTIME_SERVICES | {"api", "core"}, []),
+        (_BOOTSTRAP, False, _RUNTIME_SERVICES | {"core"}, ["api:RENDER_API_SERVICE_ID"]),
         ("ops/runtime/other.py", True, set(), []),
-        ("apps/gateway/service/app.py", True, {"api"}, []),
+        ("apps/gateway/service/app.py", True, {"api", "core"}, []),
         ("docs/INDEX.md", True, set(), []),
         ("ops/lib/render_client.py", True, set(), []),
     ],
@@ -100,7 +100,7 @@ def test_cutover_must_not_reuse_inactive_auxiliary_runner(monkeypatch, capsys):
 
 
 @pytest.mark.parametrize("service,context", [
-    ("core", "apps/core"), ("worker", "apps/core"), ("brain", "apps/core/services/brain"),
+    ("scraper", "apps/core"), ("worker", "apps/core"), ("brain", "apps/core/services/brain"),
 ])
 def test_docker_services_watch_only_their_build_context(service, context):
     # বাংলা মন্তব্য (#1502): sibling image বদলালেই অকারণে rebuild নয়।
@@ -109,9 +109,9 @@ def test_docker_services_watch_only_their_build_context(service, context):
     assert spec["watch_paths"] == [context + "/**", "render.yaml"]
 
 
-def test_scraper_watches_only_files_its_dockerfile_copies():
-    # বাংলা মন্তব্য (#1502 part 3): browser/Dockerfile = requirements.txt + top-level *.py।
-    spec = planner.render_services()["scraper"]
+def test_browser_watches_only_files_its_dockerfile_copies():
+    # বাংলা মন্তব্য (#1502 part 3 / P0-2): browser/Dockerfile = requirements.txt + top-level *.py।
+    spec = planner.render_services()["browser"]
     assert spec["docker_context"] == "apps/browser"
     assert spec["watch_paths"] == ["apps/browser/Dockerfile", "apps/browser/requirements.txt", "apps/browser/*.py", "render.yaml"]
     assert spec["exclude_paths"] == ["apps/browser/*/**"]
@@ -130,16 +130,16 @@ def test_scraper_watches_only_files_its_dockerfile_copies():
     ("apps/browser/pyproject.toml", set()),
     ("apps/browser/LICENSE", set()),
     # বাস্তব build input এখনো ঠিক image বাছে।
-    ("apps/browser/server.py", {"scraper"}),
-    ("apps/browser/requirements.txt", {"scraper"}),
-    ("apps/browser/Dockerfile", {"scraper"}),
-    ("apps/gateway/service/admin_auth.py", {"api"}),
+    ("apps/browser/server.py", {"browser"}),
+    ("apps/browser/requirements.txt", {"browser"}),
+    ("apps/browser/Dockerfile", {"browser"}),
+    ("apps/gateway/service/admin_auth.py", {"api", "core"}),
     # Dead API watch globs and uncopied files must not spend a build.
     ("config/routing_policy_v2.yaml", set()),
     ("ops/lib/utility.py", set()),
     # Native MCP runtime uses the control-plane tree and bootstrap, not these.
     ("backend/mcp_adapters/transport.py", set()),
-    ("apps/core/mcp_adapters/transport.py", {"core", "worker"}),
+    ("apps/core/mcp_adapters/transport.py", {"scraper", "worker"}),
     ("mcp.json", set()),
     ("ops/runtime/other.py", set()),
     ("infra/mcp-control-plane/test_registry.ts", set()),
@@ -147,8 +147,8 @@ def test_scraper_watches_only_files_its_dockerfile_copies():
     ("infra/mcp-control-plane/docs/FEDERATION.md", set()),
     ("infra/mcp-control-plane/README.md", set()),
     ("infra/mcp-control-plane/src/index.ts", {"mcp"}),
-    ("apps/core/test_helpers.py", {"core", "worker"}),
-    ("apps/core/services/brain/tests_note.py", {"core", "worker", "brain"}),
+    ("apps/core/test_helpers.py", {"scraper", "worker"}),
+    ("apps/core/services/brain/tests_note.py", {"scraper", "worker", "brain"}),
 ])
 def test_dockerignored_or_unused_test_paths_do_not_rebuild(monkeypatch, tmp_path, path, expected):
     for service, spec in planner.render_services().items():
@@ -172,7 +172,7 @@ def test_core_tests_are_not_executed_by_the_image():
     # বাংলা: core/.dockerignore tests রাখে, কিন্তু Dockerfile-এ কোনো test step নেই।
     dockerfile = (planner.REGISTRY.parents[1] / "apps/core/Dockerfile").read_text()
     assert "pytest" not in dockerfile and "tests/" not in dockerfile
-    for name in ("core", "worker"):
+    for name in ("scraper", "worker"):
         assert planner.render_services()[name]["exclude_paths"] == ["apps/core/tests/**"]
 
 
@@ -232,17 +232,17 @@ def test_registry_loading_enforces_context_guard(monkeypatch):
 
 
 @pytest.mark.parametrize("path,expected", [
-    ("apps/core/main.py", {"core", "worker"}),
-    ("apps/core/services/brain/main.py", {"core", "worker", "brain"}),
-    ("apps/core/services/worker/main.py", {"core", "worker"}),
-    ("apps/browser/main.py", {"scraper"}),
-    ("apps/gateway/service/app.py", {"api"}),
-    ("apps/core/requirements.lock", {"core", "worker"}),
+    ("apps/core/main.py", {"scraper", "worker"}),
+    ("apps/core/services/brain/main.py", {"scraper", "worker", "brain"}),
+    ("apps/core/services/worker/main.py", {"scraper", "worker"}),
+    ("apps/browser/main.py", {"browser"}),
+    ("apps/gateway/service/app.py", {"api", "core"}),
+    ("apps/core/requirements.lock", {"scraper", "worker"}),
     ("pyproject.toml", set()),
     ("docs/README.md", set()),
     # Registry edits intentionally widen verification once to every production Render role.
-    ("config/service_registry.yaml", {"core", "worker", "brain", "scraper", "api", "mcp"}),
-    ("render.yaml", {"core", "worker", "brain", "scraper", "api", "mcp"}),
+    ("config/service_registry.yaml", {"core", "worker", "brain", "scraper", "browser", "api", "mcp"}),
+    ("render.yaml", {"core", "worker", "brain", "scraper", "browser", "api", "mcp"}),
 ])
 def test_real_build_inputs_still_select_exact_images(monkeypatch, tmp_path, path, expected):
     for service, spec in planner.render_services().items():

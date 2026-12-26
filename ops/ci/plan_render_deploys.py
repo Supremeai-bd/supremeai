@@ -93,7 +93,11 @@ def main() -> int:
         # it unless explicitly selected in a forced dispatch.
         if service == "ci-runner" and not (args.force and service in targets):
             continue
-        if args.skip_blue_green_pairs and service in {"api", "core", "worker", "scraper", "mcp"}:
+        # বাংলা মন্তব্য (P0-3): blue_green_managed স্লট (যেমন mcp_backup) সাধারণ
+        # deploy matrix-এ ডুপ্লিকেট হবে না; কেবল explicit --force --targets-এ চলবে।
+        if spec.get("blue_green_managed") and not (args.force and service in targets):
+            continue
+        if args.skip_blue_green_pairs and service in {"api", "core", "worker", "scraper", "mcp", "mcp_backup"}:
             continue
         if not all_targets and service not in targets:
             continue
@@ -116,6 +120,8 @@ def main() -> int:
             "worker": "worker (Blue)",
             "scraper": "worker-green (scraper)",
             "mcp": "mcp (Blue)",
+            "mcp_backup": "mcp-green (mcp_backup)",
+            "browser": "browser (Dedicated)",
             "brain": "brain (Reserve)",
         }
         selected.append({

@@ -332,7 +332,7 @@ bootstrap:
     note: "বর্তমান PR, runner ও deployment চুক্তি পড়ো"
   - step: "python ops/agents/acquire_role_slot.py --role <lane>"
     note: "অটো-ডিসকভারি: পরবর্তী প্রায়োরিটি ইস্যু নিজে খুঁজে স্লট ও ব্রাঞ্চ তৈরি করে। নির্দিষ্ট ইস্যুর জন্য: --issue <id>"
-  - step: "./scripts/ci/atomic_claim.sh <issue#> <agent>"
+  - step: "./ops/ci/atomic_claim.sh <issue#> <agent>"
     note: "ইস্যু ক্লেইম ও 'Touching files:' ঘোষণা করো (GH_TOKEN অটো-fallback: gh auth login)"
   - step: "python ops/agents/mcp_tower_client.py heartbeat --slot agent-<N> --name <id>"
     note: "Control Tower Heartbeat: MCP মেশে নিজেকে 'state=online' রেজিস্টার করো"

@@ -1,4 +1,5 @@
 import { promises as fs } from "node:fs";
+import os from "node:os";
 import * as path from "node:path";
 import type { HealthSnapshot } from "./snapshot.js";
 import type { IncidentAlert } from "./incident.js";
@@ -29,7 +30,7 @@ export type SweepOverallStatus = "healthy" | "degraded" | "down" | "unknown";
 const DEFAULT_MAX_ENTRIES = 5000;
 const DEFAULT_FILE = () =>
   process.env.MCP_HEALTH_HISTORY_FILE ||
-  path.resolve(process.cwd(), ".data", "health-history.jsonl");
+  path.join(os.tmpdir(), "supremeai-mcp", "health-history.jsonl");
 
 export class HealthHistoryStore {
   private filePath: string;

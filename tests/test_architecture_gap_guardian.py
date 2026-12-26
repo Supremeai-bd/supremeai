@@ -264,12 +264,9 @@ def test_every_deployed_python_service_is_an_anchor(real_report: Report):
 
 def test_gateway_and_core_are_anchored(real_report: Report):
     assert "apps.gateway.service.app" in real_report.entrypoints_found
-    # The `core` service (entrypoint `python main.py`, build context apps/core) must
-    # anchor `apps.core.main`, NOT the bare `apps` package root. A regression here
-    # silently drops the core runtime's real entrypoint (seen: `apps` anchored 1
-    # module while `apps.core.main` anchored the whole core subtree — the live mesh
-    # looked anchored by a package, not a service).
-    assert "apps.core.main" in real_report.entrypoints_found
+    # বাংলা মন্তব্য (P0-2): `core` এখন API Slot B (Gateway); `worker`/`scraper`
+    # `apps.core.worker` এবং `brain` `apps.core.services.brain.main` অ্যাঙ্কর করে।
+    assert "apps.core.worker" in real_report.entrypoints_found
     assert "apps" not in real_report.entrypoints_found
     assert any(m.startswith("apps.core.") for m in real_report.entrypoints_found)
 
@@ -915,7 +912,7 @@ def test_attribution_summary_splits_deployment_from_dispatcher(real_report: Repo
     summary = payload["attribution_summary"]
     assert "by_entrypoint_deployment" in summary
     assert "by_entrypoint_dispatcher" in summary
-    # The core deployment service anchors the bulk of the production mesh.
+    # The core worker & gateway deployment services anchor the bulk of the production mesh.
     dep = summary["by_entrypoint_deployment"]
-    assert dep.get("apps.core.main", 0) > 1000
+    assert dep.get("apps.core.worker", 0) > 1000
     assert dep.get("apps.gateway.service.app", 0) > 1000

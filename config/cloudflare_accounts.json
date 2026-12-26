@@ -77,7 +77,13 @@
         "GEMINI_API_KEY": "GEMINI_API_KEY",
         "GROQ_API_KEY": "GROQ_API_KEY",
         "OPENAI_API_KEY": "OPENAI_API_KEY",
-        "GITHUB_TOKEN": "GITHUB_TOKEN"
+        "GITHUB_TOKEN": "GITHUB_TOKEN",
+        "RENDER_API_KEY_1": "RENDER_API_KEY_1",
+        "RENDER_API_KEY_2": "RENDER_API_KEY_2",
+        "RENDER_API_KEY_3": "RENDER_API_KEY_3",
+        "RENDER_API_KEY_4": "RENDER_API_KEY_4",
+        "RENDER_API_KEY_5": "RENDER_API_KEY_5",
+        "RENDER_API_KEY_PAYKARI": "RENDER_API_KEY_PAYKARI"
       },
       "note": "Failover copy on tertiary (option B); primary keeps the canonical Wrangler SUPREMEAI_KV namespace and tertiary gets its own account-scoped replica namespace. The studio proxy falls back to tertiary when the EDGE_GATEWAY binding throws or answers 5xx."
     },

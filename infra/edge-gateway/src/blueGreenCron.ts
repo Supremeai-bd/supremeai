@@ -100,7 +100,10 @@ async function triggerOldActiveSync(
   const keyName = pending.old_active_key_env?.trim() ?? '';
   if (!SERVICE_ID_RE.test(serviceId) || !RENDER_API_KEY_ENV_NAMES.has(keyName)) return;
   const renderKey = typeof env[keyName] === 'string' ? (env[keyName] as string).trim() : '';
-  if (!renderKey) return;
+  if (!renderKey) {
+    console.warn(`[blue-green] old-active sync skipped: ${keyName} not configured in Worker env.`);
+    return;
+  }
 
   try {
     const serviceResponse = await fetchImpl(`https://api.render.com/v1/services/${serviceId}`, {
@@ -145,6 +148,30 @@ async function triggerOldActiveSync(
   } catch (err) {
     // Non-fatal: traffic is already on the verified standby; mesh parity can retry.
     console.debug('[blue-green] old-active sync failed (non-fatal):', err);
+  }
+}
+
+async function isHealthResponseReady(kvKey: string, response: Response): Promise<boolean> {
+  if (response.status !== 200) return false;
+  const contentType = response.headers.get('content-type') || '';
+  if (!contentType.toLowerCase().includes('application/json')) {
+    return true;
+  }
+  try {
+    const body = (await response.json()) as unknown;
+    if (!isRecord(body)) return true;
+    const status = typeof body.status === 'string' ? body.status.toLowerCase() : '';
+    if (status === 'down' || status === 'error' || status === 'unhealthy' || status === 'starting') {
+      return false;
+    }
+    if (kvKey === 'ACTIVE_API_BACKEND' && body.ready === false) {
+      return false;
+    }
+    // বাংলা মন্তব্য (P1-7): MCP-তে optional Kaggle down থাকলে status='degraded' হতে পারে,
+    // তবে critical dependency fail হলে বা status down/unhealthy হলে প্রোমোট হবে না।
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -216,7 +243,7 @@ export async function runBlueGreenCron(
         headers: { Accept: 'application/json' },
         signal: AbortSignal.timeout(10_000),
       });
-      if (healthResponse.status === 200) {
+      if (await isHealthResponseReady(pending.kv_key, healthResponse)) {
         const releaseResponse = await fetchImpl(`${standbyUrl}/release`, {
           method: 'GET',
           redirect: 'manual',
