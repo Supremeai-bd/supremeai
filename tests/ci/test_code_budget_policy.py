@@ -48,7 +48,7 @@ def test_rules_yml_overrides_are_honoured(tmp_path):
 
 
 @pytest.mark.parametrize(("path", "category"), [
-    ("core/api/routes/chat.py", "source"), ("gateway/main.py", "source"),
+    ("apps/core/api/routes/chat.py", "source"), ("apps/gateway/main.py", "source"),
     ("tests/ci/test_x.py", "test"), ("core/tests/test_y.py", "test"), ("tests/conftest.py", "test"),
     ("public-mirror/src/a.test.ts", "test"), ("web/src/b.spec.tsx", "test"),
     ("ops/ci/sync_pr_queue_labels.py", "ci"), (".github/scripts/constitution/gate.py", "ci"),

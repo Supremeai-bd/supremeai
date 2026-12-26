@@ -51,13 +51,13 @@ def _fake_repo(tree: dict[str, str]) -> pathlib.Path:
 
 def test_second_stack_is_detected():
     root = _fake_repo({
-        "core/observability/telemetry.py": (
+        "apps/core/observability/telemetry.py": (
             "import trace\n"
             "def init_telemetry():\n"
             "    p = TracerProvider()\n"
             "    trace.set_tracer_provider(p)\n"
         ),
-        "core/telemetry/__init__.py": (
+        "apps/core/telemetry/__init__.py": (
             "from core.observability.telemetry import get_tracer\n"
         ),
         "core/services/shadow.py": (
@@ -75,18 +75,18 @@ def test_second_stack_is_detected():
     assert "instantiates provider 'TracerProvider'" in text
     assert "calls 'set_tracer_provider'" in text
     # The canonical module and the sanctioned shim must NOT be flagged.
-    assert "core/observability/telemetry.py" not in text
-    assert "core/telemetry/__init__.py" not in text
+    assert "apps/core/observability/telemetry.py" not in text
+    assert "apps/core/telemetry/__init__.py" not in text
 
 
 def test_clean_consumer_and_shim_are_not_flagged():
     root = _fake_repo({
-        "core/observability/telemetry.py": (
+        "apps/core/observability/telemetry.py": (
             "import trace\n"
             "def init_telemetry():\n"
             "    trace.set_tracer_provider(TracerProvider())\n"
         ),
-        "core/telemetry/__init__.py": "from core.observability.telemetry import get_tracer\n",
+        "apps/core/telemetry/__init__.py": "from core.observability.telemetry import get_tracer\n",
         "core/services/worker.py": (
             "from core.observability.telemetry import get_tracer\n"
             "def handle():\n"
@@ -100,7 +100,7 @@ def test_docstring_and_comment_mentions_are_not_flagged():
     # ast-based scan must ignore prose (docstrings/comments) that merely mention
     # the forbidden primitives.
     root = _fake_repo({
-        "core/observability/telemetry.py": "def init_telemetry():\n    pass\n",
+        "apps/core/observability/telemetry.py": "def init_telemetry():\n    pass\n",
         "core/services/notes.py": (
             '"""Example: def init_telemetry(): TracerProvider() here."""\n'
             "# call init_telemetry() and set_tracer_provider() in the docs only\n"
@@ -113,7 +113,7 @@ def test_docstring_and_comment_mentions_are_not_flagged():
 
 def test_core_tests_are_excluded():
     root = _fake_repo({
-        "core/observability/telemetry.py": "def init_telemetry():\n    pass\n",
+        "apps/core/observability/telemetry.py": "def init_telemetry():\n    pass\n",
         "core/tests/test_tele.py": (
             "def init_telemetry():\n"
             "    TracerProvider()\n"

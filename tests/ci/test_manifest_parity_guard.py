@@ -254,7 +254,7 @@ def test_downgrades_are_not_a_baseline_bucket():
 def test_no_downgrade_when_nothing_changed(monkeypatch, tmp_path: Path):
     prev = tmp_path / "previous.lock"
     prev.write_text(
-        (ROOT / "core" / "requirements.lock").read_text(encoding="utf-8"),
+        (ROOT / "apps" / "core" / "requirements.lock").read_text(encoding="utf-8"),
         encoding="utf-8",
     )
     monkeypatch.setenv("MANIFEST_PARITY_PREVIOUS_LOCK", str(prev))
@@ -264,7 +264,7 @@ def test_no_downgrade_when_nothing_changed(monkeypatch, tmp_path: Path):
 
 def test_pydantic_ai_is_declared_absent_on_purpose():
     """শূন্য-importer প্যাকেজ ঘোষণা করে রাখলে tenacity-সংঘাত ফিরে আসে।"""
-    pyproject = (ROOT / "core" / "pyproject.toml").read_text(encoding="utf-8")
+    pyproject = (ROOT / "apps" / "core" / "pyproject.toml").read_text(encoding="utf-8")
     active = [
         line
         for line in pyproject.splitlines()

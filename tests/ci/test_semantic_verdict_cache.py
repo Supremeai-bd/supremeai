@@ -36,7 +36,7 @@ def test_fingerprint_ignores_hunk_offsets_but_not_patch_files_or_prompt():
     fp = cache.fingerprint(DIFF, ["core/security/a.py"], "v2")
     assert fp == cache.fingerprint(DIFF.replace("@@ -1,2 +1,3 @@", "@@ -40,2 +41,3 @@"), ["core/security/a.py"], "v2")
     assert fp != cache.fingerprint(DIFF.replace("new_line", "other"), ["core/security/a.py"], "v2")
-    assert fp != cache.fingerprint(DIFF, ["core/security/a.py", "core/db.py"], "v2")
+    assert fp != cache.fingerprint(DIFF, ["core/security/a.py", "apps/core/db.py"], "v2")
     assert fp != cache.fingerprint(DIFF, ["core/security/a.py"], "v3")
 
 
