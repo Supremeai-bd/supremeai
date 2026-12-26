@@ -501,9 +501,9 @@ async def _proxy_browser_automation(path: str, request: Request, method: str = "
         raise HTTPException(status_code=502, detail=f"Browser service unreachable: {exc}") from exc
 
 
-@router.api_route("/api/browser/automation/sessions", methods=["GET", "POST"])
+@router.post("/api/browser/automation/sessions")
 async def fe_browser_session(request: Request):
-    return await _proxy_browser_automation("/api/browser/automation/sessions", request, method=request.method)
+    return await _proxy_browser_automation("/api/browser/automation/sessions", request, method="POST")
 
 
 @router.post("/api/browser/automation/actions")
