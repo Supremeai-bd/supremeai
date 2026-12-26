@@ -38,6 +38,7 @@ policy_blocked/ব্যর্থতা পর্যবেক্ষণ হয়
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -86,6 +87,38 @@ def _truncate(text: str, limit: int = MAX_OBSERVATION_CHARS) -> str:
     if len(cleaned) <= limit:
         return cleaned
     return cleaned[:limit] + f" …[truncated {len(cleaned) - limit} chars]"
+
+
+def _spill_enabled() -> bool:
+    """Adoption spill flag — default OFF; OFF হলে history আচরণ আগের মতোই।"""
+    return os.environ.get("SUPREMEAI_CONTEXT_ENGINE_ENABLED", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+
+
+def _observation_for_history(text: str, tool_name: str) -> str:
+    """বড় tool observation history-তে spill করে locator দিন (flag ON হলে)।
+
+    বাংলা: flag OFF বা spill unavailable হলে আগের ``_truncate`` আচরণই ফেরত
+    যায় — কোনো অবস্থাতেই observation নীরবে হারায় না এবং turn আটকায় না।
+    Storage dir env ``SUPREMEAI_SPILL_DIR`` থেকে আসে (default ``.supremeai_spill``)।
+    """
+    if not _spill_enabled():
+        return _truncate(text)
+    try:
+        from core.knowledge.context_compaction import ToolOutputSpiller
+        from core.knowledge.spill_stores import FileSpillStorage
+
+        root = os.environ.get("SUPREMEAI_SPILL_DIR", ".supremeai_spill")
+        spiller = ToolOutputSpiller(FileSpillStorage(root), max_inline_tokens=1000)
+        result = spiller.spill_if_needed(text, tool_name=tool_name)
+        if result.spilled:
+            return result.text_for_model
+    except Exception as exc:  # spill কখনো turn ব্লক করে না — truncate-এ ফেরত যান
+        logger.warning(f"[agent_chat_loop] spill failed ({type(exc).__name__}), truncating")
+    return _truncate(text)
 
 
 class AgentChatLoop:
@@ -326,7 +359,7 @@ class AgentChatLoop:
                 {"step": step, "tool": chosen, "status": result.get("status"), "executed": executed}
             )
             history.append(
-                {"role": "assistant", "content": f"[tool:{chosen} status={result.get('status')}] {_truncate(observation)}"}
+                {"role": "assistant", "content": f"[tool:{chosen} status={result.get('status')}] {_observation_for_history(observation, chosen)}"}
             )
         else:
             bounded_stop = True  # বাজেট শেষ — সৎভাবে স্বীকার করা হবে
