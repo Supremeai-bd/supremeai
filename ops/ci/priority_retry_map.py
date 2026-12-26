@@ -33,6 +33,15 @@ _RETRY_COMMANDS: dict[str, list[list[str]]] = {
     "PR Tests (Tier 2 battery) (battery)": [
         ["bash", "ops/ci/run_pr_battery_shard.sh"],
     ],
+    "PR Tests (Tier 2 battery) (battery-1)": [
+        ["bash", "ops/ci/run_pr_battery_shard.sh"],
+    ],
+    "PR Tests (Tier 2 battery) (battery-2)": [
+        ["bash", "ops/ci/run_pr_battery_shard.sh"],
+    ],
+    "PR Tests (Tier 2 battery) (battery-3)": [
+        ["bash", "ops/ci/run_pr_battery_shard.sh"],
+    ],
     "PR Tests (Tier 2 battery) (guards)": [
         ["bash", "ops/ci/run_pr_guard_shard.sh"],
     ],
