@@ -69,6 +69,29 @@ def agent_tools_enabled() -> bool:
     return os.environ.get("SUPREMEAI_AGENT_TOOLS", "").strip().lower() == "true"
 
 
+#: বাংলা (adoption): LoopGuard singleton — repeat-reminder + per-tool timeout।
+#: Flag default OFF; OFF হলে singleton তৈরি হয় না এবং আচরণ আগের মতোই থাকে।
+_LOOP_GUARD: Any | None = None
+
+
+def loop_guard_enabled() -> bool:
+    """LoopGuard flag: ``SUPREMEAI_LOOP_GUARD_ENABLED`` (1/true/yes) — default OFF।"""
+    return os.environ.get("SUPREMEAI_LOOP_GUARD_ENABLED", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+    )
+
+
+def _get_loop_guard() -> Any:
+    global _LOOP_GUARD
+    if _LOOP_GUARD is None:
+        from core.agents.runtime.loop_guard import LoopGuard
+
+        _LOOP_GUARD = LoopGuard()
+    return _LOOP_GUARD
+
+
 def tool_registry() -> dict[str, Callable[..., Any]]:
     """নাম → কলযোগ্য ম্যাপ — কেবল governed রেজিস্ট্রি-সদস্যই নির্বাহযোগ্য।
 
@@ -198,11 +221,40 @@ async def _execute_tool_decision_gated(decision: dict[str, Any]) -> dict[str, An
         (decision or {}).get("tenant_id") or (decision or {}).get("owner_id") or ""
     ).strip()
     owner_token = CURRENT_TOOL_OWNER.set(owner_ctx)
+    guard_decision = None
     try:
-        if asyncio.iscoroutinefunction(fn):
-            observation = await fn(**call_args)
+
+        async def _invoke() -> Any:
+            if asyncio.iscoroutinefunction(fn):
+                return await fn(**call_args)
+            return fn(**call_args)
+
+        if loop_guard_enabled():
+            guard = _get_loop_guard()
+            guard_decision = guard.check(tool, call_args)
+            if not guard_decision.allowed:
+                logger.warning(f"[tool_loop] {tool} blocked by loop guard: {guard_decision.reminder}")
+                return {
+                    **base,
+                    "executed": False,
+                    "status": "loop_guard_blocked",
+                    "policy": policy_decision,
+                    "risk": risk,
+                    "reason": guard_decision.reminder or "loop guard blocked this call",
+                }
+            observation = await guard.timeout.run(tool, _invoke)
         else:
-            observation = fn(**call_args)
+            observation = await _invoke()
+    except TimeoutError as exc:
+        logger.error(f"[tool_loop] {tool} timed out: {exc}")
+        return {
+            **base,
+            "executed": False,
+            "status": "timeout",
+            "policy": policy_decision,
+            "risk": risk,
+            "error": f"{type(exc).__name__}: {exc}",
+        }
     except Exception as exc:
         logger.error(f"[tool_loop] {tool} execution failed: {type(exc).__name__}: {exc}")
         return {
@@ -219,7 +271,7 @@ async def _execute_tool_decision_gated(decision: dict[str, Any]) -> dict[str, An
     logger.info(
         f"[tool_loop] {tool} executed (risk={risk}) — observation len={len(str(observation))}"
     )
-    return {
+    result: dict[str, Any] = {
         **base,
         "executed": True,
         "status": "ok",
@@ -227,3 +279,7 @@ async def _execute_tool_decision_gated(decision: dict[str, Any]) -> dict[str, An
         "risk": risk,
         "observation": str(observation),
     }
+    if guard_decision is not None and guard_decision.reminder:
+        # বাংলা: repeat-reminder মডেলের কাছে পৌঁছাতে result-এই যায় (নীরব নয়)।
+        result["loop_guard_reminder"] = guard_decision.reminder
+    return result
