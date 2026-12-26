@@ -52,7 +52,12 @@ class TestContractParity:
     @pytest.mark.parametrize("example", CONTRACT["examples"], ids=lambda e: e["name"])
     def test_contract_examples_aggregate_as_declared(self, example):
         receipts = [
-            receipts_mod.make_receipt("probe", status, executor="edge")
+            receipts_mod.make_receipt(
+                "probe",
+                status,
+                executor="edge",
+                evidence="verifier:test-probe" if status == "completed" else None,
+            )
             for status in example["receipts"]
         ]
         assert receipts_mod.aggregate_status(receipts) == example["status"]
@@ -65,16 +70,39 @@ class TestContractParity:
         with pytest.raises(ValueError):
             receipts_mod.make_receipt("x", "blocked", executor="edge", stage="executed")
         with pytest.raises(ValueError):
-            receipts_mod.make_receipt("x", "completed", executor="nobody")
+            receipts_mod.make_receipt("x", "completed", executor="nobody", evidence="verifier:v")
         with pytest.raises(ValueError):
-            receipts_mod.make_receipt("  ", "completed", executor="edge")
+            receipts_mod.make_receipt("  ", "completed", executor="edge", evidence="verifier:v")
+
+    def test_completed_without_evidence_is_refused(self):
+        # audit P1 #2374: completed কখনো প্রমাণ ছাড়া তৈরি হবে না।
+        with pytest.raises(ValueError, match="requires evidence"):
+            receipts_mod.make_receipt("web_browse", "completed", executor="edge")
+        with pytest.raises(ValueError, match="requires evidence"):
+            receipts_mod.make_receipt("web_browse", "completed", executor="edge", evidence="")
+        with pytest.raises(ValueError, match="malformed evidence"):
+            receipts_mod.make_receipt("web_browse", "completed", executor="edge", evidence="looks-good")
+        with pytest.raises(ValueError, match="malformed evidence"):
+            receipts_mod.make_receipt("web_browse", "failed", executor="edge", evidence="postcondition:sha256:xyz")
+
+    def test_evidence_digest_is_deterministic_and_well_formed(self):
+        a = receipts_mod.evidence_digest({"b": 1, "a": [1, 2]})
+        assert a == receipts_mod.evidence_digest({"a": [1, 2], "b": 1})
+        assert a != receipts_mod.evidence_digest({"a": [1, 3], "b": 1})
+        assert receipts_mod.is_valid_evidence(a)
+        assert receipts_mod.is_valid_evidence("verifier:search-results")
+        assert not receipts_mod.is_valid_evidence("verifier:")
+        assert not receipts_mod.is_valid_evidence(None)
 
     def test_receipt_shape_and_defaults(self):
-        assert receipts_mod.make_receipt("web_browse", "completed", executor="edge") == {
+        assert receipts_mod.make_receipt(
+            "web_browse", "completed", executor="edge", evidence="verifier:browse"
+        ) == {
             "capability": "web_browse",
             "executor": "edge",
             "stage": "completed",
             "status": "completed",
+            "evidence": "verifier:browse",
         }
         assert receipts_mod.make_receipt(
             "open_virtual_browser",
@@ -93,8 +121,11 @@ class TestContractParity:
         }
 
     def test_validate_receipt_flags_tampering(self):
-        good = receipts_mod.make_receipt("x", "completed", executor="edge")
+        good = receipts_mod.make_receipt("x", "completed", executor="edge", evidence="verifier:x")
         assert receipts_mod.validate_receipt(good) == []
+        bare = {k: v for k, v in good.items() if k != "evidence"}
+        assert receipts_mod.validate_receipt(bare)
+        assert receipts_mod.validate_receipt({**good, "evidence": "nope"})
         assert receipts_mod.validate_receipt({**good, "stage": "executed"})
         assert receipts_mod.validate_receipt({**good, "status": "partial"})
         assert receipts_mod.validate_receipt({**good, "executor": "nobody"})
@@ -330,6 +361,8 @@ class TestGatewayReceipts:
         assert [r["status"] for r in sink] == ["completed"]
         assert sink[0]["executor"] == "gateway"
         assert sink[0]["stage"] == "completed"
+        # post-condition digest: handler-এর আসল ফল থেকে তৈরি, খালি নয়।
+        assert sink[0]["evidence"].startswith("postcondition:sha256:")
 
     async def test_soft_failure_is_failed_not_completed(self, monkeypatch):
         from gateway.service import url_open
@@ -357,7 +390,9 @@ class TestGatewayReceipts:
         assert capability_receipts_summary([]) == {"receipts": [], "status": "completed"}
         summary = capability_receipts_summary(
             [
-                receipts_mod.make_receipt("web_search", "completed", executor="gateway"),
+                receipts_mod.make_receipt(
+                    "web_search", "completed", executor="gateway", evidence="verifier:search"
+                ),
                 receipts_mod.make_receipt("open_url", "failed", executor="gateway"),
             ]
         )
