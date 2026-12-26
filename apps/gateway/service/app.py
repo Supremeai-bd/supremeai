@@ -964,11 +964,8 @@ async def public_root():
 
 @app.get("/health")
 @app.get("/healthz")
-@app.get("/health/live")
 @app.get("/api/health")
 @app.get("/api/v1/health")
-@app.get("/api/v1/health/live")
-@app.get("/api/browser/health")
 @app.get("/v1/health")
 async def health_check():
     """Unauthenticated liveness probe. Always 200 OK when service is running.
@@ -1088,7 +1085,6 @@ async def webhook_scout_status(
 
 
 @app.get("/readyz")
-@app.get("/health/ready")
 async def readiness_check():
     """Configuration-based capability signal; no private provider details or inference."""
     timestamp = datetime.now(timezone.utc).isoformat()
