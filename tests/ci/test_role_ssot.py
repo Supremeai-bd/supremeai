@@ -25,8 +25,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-GATEWAY_RBAC = ROOT / "gateway" / "services" / "rbac.py"
-CORE_RBAC = ROOT / "core" / "security" / "authentication" / "rbac.py"
+GATEWAY_RBAC = ROOT / "apps" / "gateway" / "services" / "rbac.py"
+CORE_RBAC = ROOT / "apps" / "core" / "security" / "authentication" / "rbac.py"
 
 
 def _source(p: Path) -> str:
