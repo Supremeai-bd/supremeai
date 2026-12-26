@@ -13,7 +13,10 @@
 from __future__ import annotations
 
 import fnmatch
+import json
+import os
 import re
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +24,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 REGISTRY = REPO_ROOT / "config" / "service_registry.yaml"
 SYNC_MANIFEST = REPO_ROOT / "ops" / "ci" / "repo_sync_manifest.yml"
 LINE_BUDGET = REPO_ROOT / "ops" / "ci" / "line_budget_guard.py"
+FAILURE_INTAKE = REPO_ROOT / "infra" / "tiny-brain-distill" / "failure_traces.jsonl"
+_SAFE_REGRESSION_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _.,:;()/[]#-")
 
 # বাংলা: (trigger glob, অবশ্যই-সাথে-বদলাতে-হবে glob, কারণ) — অতীতের আসল CI ব্যর্থতা থেকে।
 SIBLING_RULES: tuple[tuple[str, str, str], ...] = (
@@ -100,6 +105,87 @@ def missing_siblings(paths: list[str]) -> list[str]:
     return notes
 
 
+def _sanitize_regression(text: str, limit: int = 180) -> str:
+    cleaned = "".join(ch for ch in str(text or "") if ch in _SAFE_REGRESSION_CHARS)
+    return " ".join(cleaned.split())[:limit]
+
+
+def _fetch_qdrant_regressions(qdrant_url: str | None = None, qdrant_key: str | None = None) -> list[dict]:
+    url_base = (qdrant_url if qdrant_url is not None else os.environ.get("QDRANT_URL", "")).strip()
+    api_key = (qdrant_key if qdrant_key is not None else os.environ.get("QDRANT_API_KEY", "")).strip()
+    if not url_base or not (
+        url_base.startswith("https://")
+        or url_base.startswith("http://127.0.0.1")
+        or url_base.startswith("http://localhost")
+    ):
+        return []
+    endpoint = f"{url_base.rstrip('/')}/collections/supremeai_memory/points/scroll"
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["api-key"] = api_key
+    body = {
+        "limit": 25,
+        "with_payload": True,
+        "with_vector": False,
+        "filter": {"must": [{"key": "source", "match": {"value": "ci_impact_loop"}}]},
+    }
+    req = urllib.request.Request(endpoint, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=3) as resp:  # nosec B310 - validated https/loopback Qdrant URL from env config
+            data = json.loads(resp.read().decode("utf-8"))
+        points = (data.get("result") or {}).get("points") or []
+        return [p.get("payload") or {} for p in points if isinstance(p, dict)]
+    except Exception:  # noqa: BLE001 - fail-open: recall never blocks review
+        return []
+
+
+def past_regressions(
+    paths: list[str],
+    *,
+    intake_paths: tuple[Path, ...] | None = None,
+    qdrant_points: list[dict] | None = None,
+) -> list[str]:
+    if not paths:
+        return []
+    candidates: list[dict] = []
+    files = intake_paths if intake_paths is not None else tuple(
+        p for p in (
+            FAILURE_INTAKE,
+            Path(os.environ["CI_FAILURE_TRACE_OUT"]) if os.environ.get("CI_FAILURE_TRACE_OUT", "").strip() else None,
+        )
+        if p is not None
+    )
+    for fp in files:
+        if not fp.is_file():
+            continue
+        try:
+            for line in fp.read_text(encoding="utf-8").splitlines():
+                if not line.strip():
+                    continue
+                item = json.loads(line)
+                if isinstance(item, dict) and item.get("goal"):
+                    candidates.append({"trace_id": item.get("trace_id", ""), "summary": item.get("goal", "")})
+        except Exception:  # noqa: BLE001 - fail-open
+            continue
+    for payload in (qdrant_points if qdrant_points is not None else _fetch_qdrant_regressions()):
+        if isinstance(payload, dict):
+            candidates.append(payload)
+
+    hits: list[str] = []
+    seen: set[str] = set()
+    for item in candidates:
+        touched = item.get("touched_files") or []
+        summary = str(item.get("summary") or "")
+        if any(p in touched or p in summary for p in paths):
+            note = _sanitize_regression(f"{item.get('trace_id', 'regression')}: {summary}")
+            if note and note not in seen:
+                seen.add(note)
+                hits.append(note)
+                if len(hits) >= 5:
+                    break
+    return hits
+
+
 def build_impact(files: list[dict]) -> dict[str, Any]:
     paths = [str(f.get("filename") or "") for f in files if f.get("filename")]
     impact: dict[str, Any] = {
@@ -107,6 +193,7 @@ def build_impact(files: list[dict]) -> dict[str, Any]:
         "cross_repo_sync": synced_paths(paths),
         "line_budgeted_files": budgeted_files(paths),
         "missing_sibling_updates": missing_siblings(paths),
+        "past_regressions": past_regressions(paths),
     }
     return {k: v for k, v in impact.items() if v}
 
