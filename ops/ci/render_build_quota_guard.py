@@ -47,6 +47,7 @@ SERVICE_ROLE_MAP: dict[str, str] = {
     "supremeai-primary-node": "core",
     "supremeai-worker-node": "worker",
     "supremeai-scraper-node": "scraper",
+    "supremeai-mcp-blue": "mcp",
     "supremeai-mcp-tower-live": "mcp",
     "supremeai-api": "api",
     # বাংলা মন্তব্য (#2370): brain রোল আগে বাদ ছিল; registry render_name ও লাইভ হোস্ট দুটিই ম্যাপড।

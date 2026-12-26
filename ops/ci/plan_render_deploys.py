@@ -97,7 +97,7 @@ def main() -> int:
         # deploy matrix-এ ডুপ্লিকেট হবে না; কেবল explicit --force --targets-এ চলবে।
         if spec.get("blue_green_managed") and not (args.force and service in targets):
             continue
-        if args.skip_blue_green_pairs and service in {"api", "core", "worker", "scraper", "mcp", "mcp_backup"}:
+        if args.skip_blue_green_pairs and service in {"api_blue", "api_green", "worker_blue", "worker_green", "mcp_blue", "mcp_green"}:
             continue
         if not all_targets and service not in targets:
             continue
@@ -115,12 +115,12 @@ def main() -> int:
             continue
         api_key_env = spec["canonical_api_key_env"]
         display_names = {
-            "api": "api (Blue)",
-            "core": "api-green (core)",
-            "worker": "worker (Blue)",
-            "scraper": "worker-green (scraper)",
-            "mcp": "mcp (Blue)",
-            "mcp_backup": "mcp-green (mcp_backup)",
+            "api_blue": "api-blue",
+            "api_green": "api-green",
+            "worker_blue": "worker-blue",
+            "worker_green": "worker-green",
+            "mcp_blue": "mcp-blue",
+            "mcp_green": "mcp-green",
             "browser": "browser (Dedicated)",
             "brain": "brain (Reserve)",
         }

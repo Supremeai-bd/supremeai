@@ -50,7 +50,7 @@ noise:
     - ".md"
 
 services:
-  api:
+  api_blue:
     render_name: supremeai-api-blue
     blue_green_pair: api
     slot: blue
@@ -59,7 +59,7 @@ services:
     plan: free
     memory_budget_mb: 512
     estimated_ram_mb: 65
-    deploy_key: api
+    deploy_key: api_blue
     dockerfile: apps/gateway/Dockerfile
     docker_context: .
     entrypoint: "uvicorn apps.gateway.service.app:app --host 0.0.0.0 --port ${PORT:-8787}"
@@ -88,19 +88,19 @@ services:
       # বাংলা মন্তব্য (#1502 part 3): root .dockerignore apps/gateway/tests/ বাদ দেয় — image-এ নেই।
       - "apps/gateway/tests/**"
 
-  scraper:
+  worker_green:
     render_name: supremeai-worker-green
     blue_green_pair: worker
     slot: green
     service_family:
-      - scraper
+      - worker_green
       - worker
     role: "Async Background Task & Queue Worker (Blue-Green Slot B)"
     platform: render
     plan: free
     memory_budget_mb: 512
     estimated_ram_mb: 80
-    deploy_key: scraper
+    deploy_key: worker_green
     # বাংলা মন্তব্য (P0-2): লাইভ srv-dabm7gfqj5pc738jkicg আসলে Worker B (uvicorn worker:app), Browser নয়।
     dockerfile: apps/core/Dockerfile
     docker_context: apps/core
@@ -162,7 +162,7 @@ services:
     exclude_paths:
       - "apps/browser/*/**"
 
-  mcp:
+  mcp_blue:
     # বাংলা মন্তব্য (#1502): Render native node; rootDir-এর বাইরেও build/start assets নেয়।
     runtime: node
     render_name: supremeai-mcp-blue
@@ -176,7 +176,7 @@ services:
     production_url: "https://supremeai-mcp-tower-live.onrender.com"
     memory_budget_mb: 512
     estimated_ram_mb: 90
-    deploy_key: mcp
+    deploy_key: mcp_blue
     root_dir: infra/mcp-control-plane
     dockerfile: infra/mcp-control-plane/Dockerfile
     entrypoint: "python ops/runtime/infisical_bootstrap.py npm run start"
@@ -205,7 +205,7 @@ services:
       - "infra/mcp-control-plane/*.md"
       - "infra/mcp-control-plane/**/*.md"
 
-  mcp_backup:
+  mcp_green:
     # বাংলা মন্তব্য (P0-3): MCP Control Plane-এর Blue-Green Slot B (standby); সাধারণ deploy matrix-এ নয়,
     # কেবল Blue-Green rollout ও explicit rollback-এ ব্যবহৃত।
     runtime: node
@@ -219,7 +219,7 @@ services:
     production_url: "https://supremeai-mcp-tower.onrender.com"
     memory_budget_mb: 512
     estimated_ram_mb: 90
-    deploy_key: mcp_backup
+    deploy_key: mcp_green
     root_dir: infra/mcp-control-plane
     dockerfile: infra/mcp-control-plane/Dockerfile
     entrypoint: "python ops/runtime/infisical_bootstrap.py npm run start"
@@ -243,7 +243,7 @@ services:
       - "infra/mcp-control-plane/*.md"
       - "infra/mcp-control-plane/**/*.md"
 
-  core:
+  api_green:
     render_name: supremeai-api-green
     blue_green_pair: api
     slot: green
@@ -252,7 +252,7 @@ services:
     plan: free
     memory_budget_mb: 512
     estimated_ram_mb: 140
-    deploy_key: core
+    deploy_key: api_green
     # বাংলা মন্তব্য (P0-2): লাইভ API B (supremeai-primary-node) আসলে Gateway Dockerfile ও /healthz, /readyz চালায়।
     dockerfile: apps/gateway/Dockerfile
     docker_context: .
@@ -283,7 +283,7 @@ services:
       - "ops/lib/render_client.py"
       - "apps/gateway/tests/**"
 
-  worker:
+  worker_blue:
     render_name: supremeai-worker-blue
     blue_green_pair: worker
     slot: blue
@@ -292,7 +292,7 @@ services:
     plan: free
     memory_budget_mb: 512
     estimated_ram_mb: 80
-    deploy_key: worker
+    deploy_key: worker_blue
     # বাংলা মন্তব্য (#1502): live worker-ও core/Dockerfile/context ব্যবহার করে।
     dockerfile: apps/core/Dockerfile
     docker_context: apps/core

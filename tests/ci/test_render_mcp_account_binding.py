@@ -18,13 +18,13 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY = yaml.safe_load((ROOT / "config/service_registry.yaml").read_text(encoding="utf-8"))
-MCP = REGISTRY["services"]["mcp"]
+MCP = REGISTRY["services"]["mcp_blue"]
 MCP_KEYS = {MCP["canonical_api_key_env"], *MCP.get("api_key_aliases", [])}
 RETIRED = ("RENDER_API_KEY_4", "RENDER_MCP_SVC_ID", "srv-dbv1u0ou01pc73cil0tg")
 
 # Files that carry a hard-coded Render account map (wired or operator-run).
 ACCOUNT_MAP_FILES = (
-    "core/services/render_account_service.py",
+    "apps/core/services/render_account_service.py",
     "ops/ci/render_build_quota_guard.py",
     "ops/ci/render_build_budget_guard.py",
     "ops/ci/deploy_doctor.py",
@@ -36,7 +36,7 @@ ACCOUNT_MAP_FILES = (
 
 
 def test_registry_mcp_binding_is_paykari() -> None:
-    assert MCP["render_name"] == "supremeai-mcp-tower-live"
+    assert MCP["render_name"] == "supremeai-mcp-blue"
     assert MCP["canonical_api_key_env"] == "RENDER_API_PAYKARI"
     assert MCP["canonical_service_id_env"] == "RENDER_MCP_SERVICE_ID"
 

@@ -109,16 +109,16 @@ jobs:
           RENDER_BRAIN_SERVICE_ID: ${{ vars.RENDER_BRAIN_SERVICE_ID }}
         run: |
           case "$SERVICE" in
-            api) targets=api ;;
-            core) targets=core ;;
-            worker) targets=worker ;;
-            scraper) targets=scraper ;;
+            api|api-blue) targets=api_blue ;;
+            core|api-green) targets=api_green ;;
+            worker|worker-blue) targets=worker_blue ;;
+            scraper|worker-green) targets=worker_green ;;
             browser) targets=browser ;;
-            mcp-tower) targets=mcp ;;
-            mcp-backup) targets=mcp_backup ;;
+            mcp-tower|mcp-blue) targets=mcp_blue ;;
+            mcp-backup|mcp-green) targets=mcp_green ;;
             brain) targets=brain ;;
-            # বাংলা (P1-8): all রোলব্যাকে worker সহ মূল প্রোডাকশন সার্ভিসগুলো অন্তর্ভুক্ত।
-            all) targets=api,core,worker,scraper,mcp,brain ;;
+            # বাংলা (Option B): all রোলব্যাকে সব মূল প্রোডাকশন সার্ভিস অন্তর্ভুক্ত।
+            all) targets=api_blue,api_green,worker_blue,worker_green,mcp_blue,brain ;;
             *) echo "::error::Unsupported rollback service."; exit 1 ;;
           esac
           python ops/ci/plan_render_deploys.py --force --targets "$targets" --require-configured
