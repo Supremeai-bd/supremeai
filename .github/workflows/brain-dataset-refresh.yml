@@ -1,9 +1,13 @@
-# Tiny Brain PR-review dataset refresh (manual dispatch only) — TINY-BRAIN-PR-REVIEW-PLAN P1/P2.
+# Tiny Brain PR-review dataset refresh (monthly schedule + manual dispatch) — TINY-BRAIN-PR-REVIEW-PLAN P1/P2/P4.
 # মাইনার historical AI-review verdicts থেকে dataset বানায়, trainer NB + gate report
 # তৈরি করে — দুটোই artifact হিসেবে ওঠে, কোনো gate/verdict বদলায় না।
 name: Brain Dataset Refresh
 
 on:
+  schedule:
+    # বাংলা (P4 flywheel): মাসের ১ তারিখ 03:00 UTC — dataset/shadow মাসিক refresh;
+    # artifact 30 দিন retention-এ আগের মাসেরটা download করে রাখতে হয়।
+    - cron: "0 3 1 * *"
   workflow_dispatch:
     inputs:
       max_prs:
@@ -41,7 +45,7 @@ jobs:
         run: |
           python3 ops/ci/mine_pr_review_dataset.py \
             --repo "$GITHUB_REPOSITORY" \
-            --max-prs "${{ inputs.max_prs }}" \
+            --max-prs "${{ inputs.max_prs || '300' }}" \
             --out pr_review_dataset.jsonl \
             --summary pr_review_dataset.summary.json
       - name: Train NB + gate report (P2, advisory)
