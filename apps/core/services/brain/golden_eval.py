@@ -430,8 +430,9 @@ def _check_route_expectations(plan: dict[str, Any], expect: dict[str, Any]) -> l
     return failures
 
 
-def _universal_route_invariants(plan: dict[str, Any]) -> list[str]:
-    """Bounds every route case must hold regardless of its explicit expectations."""
+def _score_and_budget_invariants(plan: dict[str, Any]) -> list[str]:
+    """Shared score and budget bounds enforced for both legacy and semantic plans."""
+    # বাংলা মন্তব্য: legacy ও semantic উভয় প্ল্যানের score ও budget সীমা একক হেল্পারে রাখা হয়েছে (DRY)।
     failures: list[str] = []
     score = plan.get("classification_score")
     if not isinstance(score, (int, float)) or not 0 <= score <= 1:
@@ -442,6 +443,12 @@ def _universal_route_invariants(plan: dict[str, Any]) -> list[str]:
         value = budget.get(field)
         if not isinstance(value, int) or isinstance(value, bool) or value < 0 or value > ceiling:
             failures.append(f"budget.{field} outside [0,{ceiling}]: {value!r}")
+    return failures
+
+
+def _universal_route_invariants(plan: dict[str, Any]) -> list[str]:
+    """Bounds every route case must hold regardless of its explicit expectations."""
+    failures = _score_and_budget_invariants(plan)
     if not plan.get("strategy", {}).get("steps"):
         failures.append("strategy.steps must be non-empty")
     if plan.get("classifier") != "rules-v1":
@@ -468,15 +475,8 @@ def _semantic_invariants(plan: dict[str, Any]) -> list[str]:
         failures.append(f"unexpected schema_version: {plan.get('schema_version')!r}")
     if plan.get("advisory_only") is not True:
         failures.append("semantic plan must stay advisory_only")
-    score = plan.get("classification_score")
-    if not isinstance(score, (int, float)) or not 0 <= score <= 1:
-        failures.append(f"classification_score out of [0,1]: {score!r}")
+    failures.extend(_score_and_budget_invariants(plan))
     budget = plan.get("budget", {})
-    bounds = {"max_steps": 5, "max_tool_calls": 3, "max_context_tokens": 16_000, "deadline_ms": 30_000}
-    for field, ceiling in bounds.items():
-        value = budget.get(field)
-        if not isinstance(value, int) or isinstance(value, bool) or value < 0 or value > ceiling:
-            failures.append(f"budget.{field} outside [0,{ceiling}]: {value!r}")
     if plan.get("abstain") and budget.get("max_tool_calls") != 0:
         failures.append("abstaining semantic plan must keep a zero tool budget")
     if plan.get("requires_confirmation") and "human_review" not in plan.get("required_capabilities", []):
