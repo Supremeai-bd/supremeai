@@ -16,11 +16,12 @@ import yaml  # noqa: E402
 
 BATTERY_ONLY = {
     "Run Full Unit & Component Guard Battery",
-    "Coverage gate (PR lane — floors measured on this battery; core+gateway+browser)",
+    "Upload shard coverage data",
 }
-GUARDS_ONLY = {"Advisory fast-preflight (measurement only)",
-               "Import-time ratchet + contract fuzz (Phase 0)",
-               "Critical Security & Architecture Guards Suite"}
+GUARDS_ONLY = {
+    "Import-time ratchet + contract fuzz (Phase 0)",
+    "Critical Security & Architecture Guards Suite",
+}
 
 
 def _job():
@@ -29,10 +30,10 @@ def _job():
 
 def test_two_shards_keep_the_heavy_check_name_contract():
     job = _job()
-    assert job["strategy"]["matrix"] == {"shard": ["battery", "guards"]}
+    assert job["strategy"]["matrix"] == {"shard": ["battery-1", "battery-2", "battery-3", "guards"]}
     assert job["strategy"]["fail-fast"] is True  # বাংলা: এক shard লাল হলে বাকি shard/workflow fail-fast cancel হয়
     for shard in job["strategy"]["matrix"]["shard"]:
-        assert shard in ("battery", "guards")
+        assert shard in ("battery-1", "battery-2", "battery-3", "guards")
 
 
 def test_every_step_runs_on_exactly_the_intended_shard():
@@ -40,7 +41,7 @@ def test_every_step_runs_on_exactly_the_intended_shard():
     assert BATTERY_ONLY | GUARDS_ONLY <= set(steps)
     for name in BATTERY_ONLY:
         cond = str(steps[name]["if"])
-        assert "matrix.shard == 'battery'" in cond and "guards" not in cond, name
+        assert "startsWith(matrix.shard, 'battery-')" in cond and "guards" not in cond, name
     for name in GUARDS_ONLY:
         cond = str(steps[name]["if"])
         assert "matrix.shard == 'guards'" in cond and "battery" not in cond, name

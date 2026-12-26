@@ -306,7 +306,7 @@ def test_heavy_ci_jobs_discover_all_domains_and_enforce_coverage():
         assert test_path in roster
     scripts = [step.get("run", "") for step in pipeline["jobs"]["tests"]["steps"]]
     full = next(
-        script for script in scripts if '"@config/ci/pr-battery.args"' in script
+        script for script in scripts if "config/ci/pr-battery.args" in script
     )
     assert "run_pytest_budgeted.py" in full
     assert any('"mcp>=1.28.1,<2"' in script for script in scripts)
