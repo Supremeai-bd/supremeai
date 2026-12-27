@@ -107,13 +107,41 @@ def build_report(root: Path, env_file: Path) -> dict[str, object]:
     }
 
 
+def _self_test() -> int:
+    """Synthetic-tree smoke (run_all_guards roster): classification-এর তিন ভাগই
+    ঠিকমতো আলাদা হলে 0, নাহলে 1 — offline, deterministic."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "app").mkdir()
+        (root / "app" / "prod.py").write_text('import os\nKEY = os.getenv("USED_KEY")\n', encoding="utf-8")
+        (root / "tests").mkdir()
+        (root / "tests" / "test_x.py").write_text('os.getenv("TEST_ONLY_KEY")\n', encoding="utf-8")
+        (root / ".env.example").write_text("# c\nUSED_KEY=\nTEST_ONLY_KEY=secret\nDEAD_KEY=\n", encoding="utf-8")
+        report = build_report(root, root / ".env.example")
+    cats = report["categories"]  # type: ignore[assignment]
+    ok = (
+        report["total_keys"] == 3
+        and "USED_KEY" in cats["used"]  # type: ignore[index]
+        and "TEST_ONLY_KEY" in cats["test_or_docs_only"]  # type: ignore[index]
+        and "DEAD_KEY" in cats["unused_everywhere"]  # type: ignore[index]
+    )
+    print("dead_env_report self-test:", "OK" if ok else "FAIL")
+    return 0 if ok else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", default=".", help="repo root to scan")
     parser.add_argument("--env-file", default=".env.example", help="env example file")
     parser.add_argument("--json", action="store_true", help="machine-readable full output")
     parser.add_argument("--limit", type=int, default=50, help="print cap per category (text mode)")
+    parser.add_argument("--self-test", action="store_true", help="run built-in smoke checks and exit")
     args = parser.parse_args(argv)
+
+    if args.self_test:
+        return _self_test()
 
     root = Path(args.root)
     env_file = Path(args.env_file)
