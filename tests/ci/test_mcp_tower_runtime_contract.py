@@ -53,10 +53,13 @@ def test_build_command_uses_real_repo_artifacts():
     ):
         assert relative in command
         assert (TOWER_DIR / relative).resolve().is_file(), relative
+    # Graph is GENERATED at build time via the deterministic stdlib
+    # graph_refresh (2026-12-27 audit follow-up) — a committed copy would
+    # go stale between deploys. The generated ../../graph.json is then
+    # copied into the service dir: real repo artifact, never fabricated.
+    assert "python3 ../../ops/ci/graph_refresh.py" in command
     assert "cp ../../graph.json ./graph.json" in command
-    assert "cp ../../docs/generated/graph.json ./graph.json" in command
-    assert "python3 ../../ops/ci/sync_graph_to_memory.py" in command
-    assert (TOWER_DIR / "../../ops/ci/sync_graph_to_memory.py").resolve().is_file()
+    assert (TOWER_DIR / "../../ops/ci/graph_refresh.py").resolve().is_file()
 
 
 def test_start_command_uses_repo_bootstrap_and_package_start():
