@@ -28,7 +28,10 @@ from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from . import semantic_encoder
+if __package__:
+    from . import semantic_encoder
+else:
+    import semantic_encoder  # type: ignore[no-redef]
 
 logger = logging.getLogger("supremeai.tiny_brain.experience")
 

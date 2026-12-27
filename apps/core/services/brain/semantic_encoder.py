@@ -10,10 +10,13 @@
 from __future__ import annotations
 
 import importlib
+import logging
 import math
 import os
 from collections.abc import Callable, Sequence
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 MODEL_ID = "sentence-transformers/all-MiniLM-L6-v2"
 RERANKER_MODEL_ID = "cross-encoder/ms-marco-MiniLM-L6-v2"
@@ -44,6 +47,7 @@ def _load_backend(model_id: str = MODEL_ID) -> Callable[[str], list[float]] | No
         try:
             mod = importlib.import_module(pkg)
         except Exception:
+            logger.debug("Optional semantic encoder backend %s unavailable", pkg, exc_info=True)
             continue
         if pkg == "fastembed" and hasattr(mod, "TextEmbedding"):
             embedder = mod.TextEmbedding(model_name=model_id)
@@ -81,7 +85,7 @@ def _load_reranker(model_id: str = RERANKER_MODEL_ID) -> Callable[[str, Sequence
 
             return _score_fe
     except Exception:
-        pass
+        logger.debug("Optional fastembed cross-encoder unavailable", exc_info=True)
     try:
         st_mod = importlib.import_module("sentence_transformers")
         if hasattr(st_mod, "CrossEncoder"):
@@ -94,7 +98,7 @@ def _load_reranker(model_id: str = RERANKER_MODEL_ID) -> Callable[[str, Sequence
 
             return _score_st
     except Exception:
-        pass
+        logger.debug("Optional sentence_transformers cross-encoder unavailable", exc_info=True)
     return None
 
 
@@ -129,6 +133,7 @@ def encode(
     try:
         return _BACKEND(cleaned)
     except Exception:
+        logger.debug("Semantic encoder inference failed; falling back to lexical", exc_info=True)
         return None
 
 
@@ -183,6 +188,7 @@ def rerank_scores(
     try:
         return [max(0.0, min(1.0, float(s))) for s in _RERANKER(cleaned_q, documents)]
     except Exception:
+        logger.debug("Semantic reranker inference failed; preserving original order", exc_info=True)
         return None
 
 
