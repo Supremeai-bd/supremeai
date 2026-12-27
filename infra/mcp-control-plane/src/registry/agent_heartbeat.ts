@@ -25,27 +25,50 @@
  */
 
 import { env } from "../lib/env.js";
-import Redis from "ioredis";
 import {
   activeAccountChain,
   buildAccountChain,
   getActiveRedisAccount,
-  noteQuotaErrorUsage,
-  noteRedisCommands,
-  RedisQuotaExhaustedError,
-  responseIndicatesQuotaExhaustion,
   runWithAccountChain,
   type RedisAccountConfig,
 } from "../lib/redis_chain.js";
 import { WriteDebouncer, l1CacheTtlMs, withL1Cache } from "../lib/ttl_cache.js";
+import {
+  HEARTBEAT_HASH_KEY,
+  HEARTBEAT_KEY_PREFIX,
+  heartbeatKey,
+  makeClient,
+  readHeartbeatRecord,
+  validateSlot,
+  type HeartbeatRecord,
+  type HeartbeatRedisClient,
+  type HeartbeatSource,
+} from "./agent_heartbeat_redis.js";
+
+// বাংলা (Q5-refactor): Redis transport/client + single-slot read এখন
+// agent_heartbeat_redis.ts-এ (budget-guard ratchet: MONOLITH_GREW allowance)।
+// নিচের re-export ব্লক সব বাইরের importer-এর পথ অপরিবর্তিত রাখে —
+// test_heartbeat.ts, mcp_presence, orchestrator_dispatch, task-registry ইত্যাদি।
+export {
+  HEARTBEAT_HASH_KEY,
+  HEARTBEAT_KEY_PREFIX,
+  SLOT_PATTERN,
+  heartbeatKey,
+  makeClient,
+  readHeartbeatRecord,
+  validateSlot,
+} from "./agent_heartbeat_redis.js";
+export type {
+  HeartbeatRecord,
+  HeartbeatRedisClient,
+  HeartbeatSource,
+} from "./agent_heartbeat_redis.js";
 
 export type { RedisAccountConfig };
 // Back-compat re-export: chain construction moved to lib/redis_chain.ts but
 // test_heartbeat.ts and external consumers import it from this module.
 export { buildAccountChain };
 
-export const HEARTBEAT_KEY_PREFIX = "supremeai:agent-heartbeat:";
-export const HEARTBEAT_HASH_KEY = "supremeai:agent-heartbeats";
 export const HEARTBEAT_TTL_SECONDS = 300;
 export const HEARTBEAT_ONLINE_THRESHOLD_SECONDS = 90;
 
@@ -64,18 +87,6 @@ export function archiveGraceSeconds(): number {
   const raw = Number(process.env.REDIS_HEARTBEAT_ARCHIVE_GRACE_SECONDS);
   return Number.isFinite(raw) && raw >= 0 ? raw : HEARTBEAT_ARCHIVE_GRACE_SECONDS_DEFAULT;
 }
-export const SLOT_PATTERN = /^(agent|z\.ai|claude|chatgpt|cursor|gemini|copilot|coder|planner|ci|pr-helper|browser|platform|super)-\d+$/;
-
-export type HeartbeatSource = "mcp-tower" | "backend" | "dashboard" | "cli";
-
-export type HeartbeatRecord = {
-  slot: string;
-  agentId: string;
-  source: HeartbeatSource;
-  clientId?: string;
-  updatedAtMs: number;
-  updatedAt: string; // ISO-8601
-};
 
 export type HeartbeatState = "online" | "stale" | "expired";
 
@@ -106,18 +117,8 @@ export function resetRedisWriteDebounce(): void {
   heartbeatWriteDebouncer.reset();
 }
 
-/** Validates a slot id. Returns an error message, or null when valid. */
-export function validateSlot(slot: string): string | null {
-  if (!slot || typeof slot !== "string") return "slot is required";
-  if (!SLOT_PATTERN.test(slot)) {
-    return `slot must match /^(agent|z\\.ai|claude|chatgpt|cursor|gemini|copilot|coder|planner|ci|pr-helper|browser|platform|super)-\\d+$/ (e.g. "agent-4", "z.ai-1", "claude-2"); got "${slot}"`;
-  }
-  return null;
-}
-
-export function heartbeatKey(slot: string): string {
-  return `${HEARTBEAT_KEY_PREFIX}${slot}`;
-}
+// বাংলা (Q5-refactor): validateSlot/heartbeatKey/HeartbeatRecord-পরিবার এখন
+// agent_heartbeat_redis.ts-এ; উপরের import+re-export ব্লক পুরনো পথ অক্ষত রাখে।
 
 /** Derives the real-time state from a record's age (ms-precision). */
 export function deriveState(
@@ -128,6 +129,42 @@ export function deriveState(
   if (ageMs < HEARTBEAT_ONLINE_THRESHOLD_SECONDS * 1000) return "online";
   if (ageMs <= HEARTBEAT_TTL_SECONDS * 1000) return "stale";
   return "expired";
+}
+
+// ── Q5 (analysis report 2026-12-28): slot lease-renew policy ────────────────
+// বাংলা: রিপোর্ট-ফাইন্ডিং — autonomous slot (যেমন agent-1) মরে গেলে রেজিস্ট্রিতে
+// "expired" হয়ে জমে থাকে, আর বৈধ মালিক ফিরে এসে heartbeat দিলে সেটা নীরবে
+// overwrite হয় — কোনো audit চিহ্ন নেই, lease-নীতির নামও নেই। এখন চারটি স্পষ্ট
+// action: claim (নতুন রেকর্ড), heartbeat (online-এ পিং), lease_renew (একই
+// মালিক stale/expired slot নিজের হাতে বাঁচায় — re-claim handshake ছাড়াই,
+// bounded self-service), takeover (ভিন্ন client মরা slot দখল করলে — লাউড,
+// প্রমাণসহ; আচরণ আগের মতোই allow, কিন্তু অদৃশ্য নয়)।
+export type LeaseAction = "claim" | "heartbeat" | "lease_renew" | "takeover";
+
+export type LeaseInfo = {
+  action: LeaseAction;
+  previousState?: HeartbeatState;
+  previousClientId?: string;
+};
+
+/** Pure: আগের রেকর্ড + আসা ping-এর client থেকে lease-action নির্ধারণ (Redis ছাড়া টেস্টযোগ্য)। */
+export function deriveLeaseAction(
+  previous: HeartbeatRecord | null | undefined,
+  incomingClientId: string | undefined,
+  nowMs: number = Date.now(),
+): LeaseInfo {
+  if (!previous) return { action: "claim" };
+  const previousState = deriveState(previous.updatedAtMs, nowMs);
+  const sameOwner = Boolean(
+    previous.clientId && incomingClientId && previous.clientId === incomingClientId,
+  );
+  if (previousState === "online") {
+    return { action: "heartbeat", previousState, previousClientId: previous.clientId };
+  }
+  if (sameOwner) {
+    return { action: "lease_renew", previousState, previousClientId: previous.clientId };
+  }
+  return { action: "takeover", previousState, previousClientId: previous.clientId };
 }
 
 /** Whole-second age used for display in listings. */
@@ -186,176 +223,6 @@ export function partitionSlots(
   return { slots, archived, reapTargets: archived.map((e) => e.slot) };
 }
 
-// ── Redis transport: Upstash multi-account fallback chain ──────────────────
-// Chain construction lives in lib/redis_chain.ts (shared with the read-only
-// health adapter so fleet health reflects real chain capability). This module
-// keeps the write path: walk the chain until one account accepts the write,
-// and the read path: merge across accounts keeping the freshest record.
-
-type HeartbeatRedisClient = {
-  mode: "upstash-rest" | "ioredis-tcp";
-  account: string;
-  get: (key: string) => Promise<string | null>;
-  setEx: (key: string, ttlSeconds: number, value: string) => Promise<void>;
-  keys: (pattern: string) => Promise<string[]>;
-  hset: (key: string, field: string, value: string) => Promise<void>;
-  hgetall: (key: string) => Promise<Record<string, string>>;
-  /** #1641: lazy reaper — মরা hash ফিল্ড মোছে (fields খালি হলে no-op)। */
-  hdel: (key: string, fields: string[]) => Promise<void>;
-};
-
-// buildAccountChain() moved to lib/redis_chain.ts (shared with adapters/redis)
-
-function makeRestClient(account: RedisAccountConfig): HeartbeatRedisClient {
-  const restUrl = account.restUrl as string;
-  const auth = `Bearer ${account.restToken}`;
-  const call = async (body: unknown[]): Promise<unknown> => {
-    const res = await fetch(restUrl, {
-      method: "POST",
-      headers: { Authorization: auth, "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!res.ok) {
-      // বাংলা মন্তব্য (#2613 R2): কোটা-ত্রুটি সনাক্ত হলে cooldown-marking এখন
-      // runWithAccountChain ইঞ্জিন করে (#110) — client শুধু quota-শেপড error
-      // throw করে, একটাই marking policy থাকে।
-      const errText = await res.text().catch(() => "");
-      // #646: error body-তে প্রকৃত usage থাকলে সত্যে সংশোধন (reactive fallback)।
-      noteQuotaErrorUsage(account.label, errText);
-      if (responseIndicatesQuotaExhaustion(res.status, errText)) {
-        throw new RedisQuotaExhaustedError(
-          account.label,
-          `Upstash REST [${account.label}] দৈনিক কোটা শেষ — UTC রিসেট পর্যন্ত cooldown`,
-        );
-      }
-      throw new Error(`Upstash REST [${account.label}] returned HTTP ${res.status}`);
-    }
-    const payload = (await res.json()) as { result?: unknown; error?: string };
-    if (payload.error) {
-      if (responseIndicatesQuotaExhaustion(res.status, String(payload.error))) {
-        noteQuotaErrorUsage(account.label, String(payload.error));
-        throw new RedisQuotaExhaustedError(
-          account.label,
-          `Upstash REST [${account.label}] দৈনিক কোটা শেষ (body) — UTC রিসেট পর্যন্ত cooldown`,
-        );
-      }
-      throw new Error(`Upstash error [${account.label}]: ${payload.error}`);
-    }
-    // #646 AC1: সফল কমান্ড গণনা — preemptive rotation-এর প্রাথমিক সত্য-উৎস।
-    noteRedisCommands(account.label, 1);
-    return payload.result;
-  };
-  return {
-    mode: "upstash-rest",
-    account: account.label,
-    get: async (key) => (await call(["GET", key])) as string | null,
-    setEx: async (key, ttl, value) => {
-      await call(["SET", key, value, "EX", String(ttl)]);
-    },
-    keys: async (pattern) => (await call(["KEYS", pattern])) as string[],
-    hset: async (key, field, value) => {
-      await call(["HSET", key, field, value]);
-    },
-    hgetall: async (key) => {
-      const raw = await call(["HGETALL", key]);
-      const result: Record<string, string> = {};
-      if (!raw) return result;
-      if (Array.isArray(raw)) {
-        for (let i = 0; i < raw.length; i += 2) {
-          const k = String(raw[i]);
-          const v = String(raw[i + 1] ?? "");
-          if (k) result[k] = v;
-        }
-      } else if (typeof raw === "object") {
-        for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-          if (v != null) result[k] = typeof v === "string" ? v : JSON.stringify(v);
-        }
-      }
-      return result;
-    },
-    hdel: async (key, fields) => {
-      if (!fields.length) return;
-      await call(["HDEL", key, ...fields]);
-    },
-  };
-}
-
-function makeTcpClient(account: RedisAccountConfig): HeartbeatRedisClient {
-  const connect = () =>
-    new (Redis as unknown as new (
-      url: string,
-      opts?: object,
-    ) => {
-      get: (key: string) => Promise<string | null>;
-      set: (key: string, value: string, mode: "EX", ttl: number) => Promise<void>;
-      keys: (pattern: string) => Promise<string[]>;
-      hset: (key: string, field: string, value: string) => Promise<number>;
-      hgetall: (key: string) => Promise<Record<string, string>>;
-      hdel: (key: string, ...fields: string[]) => Promise<number>;
-      disconnect: () => void;
-    })(account.tcpUrl as string, { maxRetriesPerRequest: 1, connectTimeout: 5000 });
-  return {
-    mode: "ioredis-tcp",
-    account: account.label,
-    get: async (key) => {
-      const c = connect();
-      try {
-        return await c.get(key);
-      } finally {
-        c.disconnect();
-      }
-    },
-    setEx: async (key, ttl, value) => {
-      const c = connect();
-      try {
-        await c.set(key, value, "EX", ttl);
-      } finally {
-        c.disconnect();
-      }
-    },
-    keys: async (pattern) => {
-      const c = connect();
-      try {
-        return await c.keys(pattern);
-      } finally {
-        c.disconnect();
-      }
-    },
-    hset: async (key, field, value) => {
-      const c = connect();
-      try {
-        await c.hset(key, field, value);
-      } finally {
-        c.disconnect();
-      }
-    },
-    hgetall: async (key) => {
-      const c = connect();
-      try {
-        return (await c.hgetall(key)) || {};
-      } finally {
-        c.disconnect();
-      }
-    },
-    hdel: async (key, fields) => {
-      if (!fields.length) return;
-      const c = connect();
-      try {
-        await c.hdel(key, ...fields);
-      } finally {
-        c.disconnect();
-      }
-    },
-  };
-}
-
-function makeClient(account: RedisAccountConfig): HeartbeatRedisClient {
-  return account.restUrl && account.restToken
-    ? makeRestClient(account)
-    : makeTcpClient(account);
-}
-
 // ── Public API ─────────────────────────────────────────────────────────────
 
 export type RecordHeartbeatInput = {
@@ -378,11 +245,18 @@ export type RecordHeartbeatResult = {
   debounced?: boolean;
 };
 
+
 /**
  * Writes a heartbeat for `slot`, walking the account chain until one accepts
  * the write. The dashboard merges across the same chain, so any MCP-connected
  * agent becomes visible in real time without running its own HTTP client
  * (issue #1402 recommendation).
+ *
+ * বাংলা (Q5-refactor): এই write-path সম্পূর্ণ read-free — hash-first write চুক্তি
+ * (test_redis_quota_routing: প্রতিটি post-first call অবশ্যই HSET/SET) ও AC2
+ * debounce চুক্তি অক্ষত। Lease-audit (claim/heartbeat/lease_renew/takeover)
+ * tool-স্তরে হয় — agent.tools.ts L1-cached listHeartbeats + deriveLeaseAction
+ * দেখে ফলাফলে জোড়া লাগায়; write-path কোনো অতিরিক্ত Redis কমান্ড পাঠায় না।
  */
 export async function recordHeartbeat(
   input: RecordHeartbeatInput,

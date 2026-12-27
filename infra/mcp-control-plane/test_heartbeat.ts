@@ -20,6 +20,7 @@ import {
   archiveGraceSeconds,
   buildAccountChain,
   buildStatusEntry,
+  deriveLeaseAction,
   deriveState,
   heartbeatKey,
   listHeartbeats,
@@ -206,3 +207,48 @@ delete process.env.REDIS_HEARTBEAT_ARCHIVE_GRACE_SECONDS;
 assert.equal(archiveGraceSeconds(), 86_400);
 
 console.log("agent heartbeat contract tests passed");
+
+// ── Q5: slot lease-renew policy (pure decision matrix) ─────────────────────
+// বাংলা: রিপোর্ট-ফাইন্ডিং Q1...Q5-এর Q5 — expired slot নীরব overwrite ছিল;
+// এখন চারটি স্পষ্ট action। Pure-লজিক প্রমাণ (Redis ছাড়া):
+const leaseNow = 1_700_000_100_000;
+const leaseRec = (ageMs: number, clientId?: string) => ({
+  slot: "agent-1",
+  agentId: "agent-1",
+  source: "mcp-tower" as const,
+  ...(clientId ? { clientId } : {}),
+  updatedAtMs: leaseNow - ageMs,
+  updatedAt: new Date(leaseNow - ageMs).toISOString(),
+});
+
+// 1. কোনো আগের রেকর্ড নেই → সৎ claim
+assert.deepEqual(deriveLeaseAction(null, "client_zai_1", leaseNow), { action: "claim" });
+assert.deepEqual(deriveLeaseAction(undefined, undefined, leaseNow), { action: "claim" });
+
+// 2. online slot-এ নিয়মিত পিং → heartbeat (আগের মতোই)
+assert.deepEqual(
+  deriveLeaseAction(leaseRec(45_000, "client_zai_1"), "client_zai_1", leaseNow),
+  { action: "heartbeat", previousState: "online", previousClientId: "client_zai_1" },
+);
+
+// 3. একই মালিক stale/expired slot-এ ফিরে পিং → lease_renew (self-service নবায়ন)
+assert.deepEqual(
+  deriveLeaseAction(leaseRec(200_000, "client_zai_1"), "client_zai_1", leaseNow),
+  { action: "lease_renew", previousState: "stale", previousClientId: "client_zai_1" },
+);
+assert.deepEqual(
+  deriveLeaseAction(leaseRec(3_600_000, "client_zai_1"), "client_zai_1", leaseNow),
+  { action: "lease_renew", previousState: "expired", previousClientId: "client_zai_1" },
+);
+
+// 4. ভিন্ন client মরা slot-এ পিং → takeover (লাউড, প্রমাণসহ; allow আচরণ অপরিবর্তিত)
+const takeover = deriveLeaseAction(leaseRec(3_600_000, "client_old"), "client_new", leaseNow);
+assert.equal(takeover.action, "takeover");
+assert.equal(takeover.previousState, "expired");
+assert.equal(takeover.previousClientId, "client_old");
+
+// 5. owner-clientId অনুপস্থিত পুরনো রেকর্ড (legacy লেখা) → সৎ takeover
+//    (একই-মালিক প্রমাণ নেই — নীরব নবায়নের দাবি করা যাবে না)
+assert.equal(deriveLeaseAction(leaseRec(3_600_000), "client_zai_1", leaseNow).action, "takeover");
+
+console.log("agent heartbeat lease-policy tests passed (Q5)");

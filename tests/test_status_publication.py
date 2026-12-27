@@ -65,10 +65,14 @@ class PayloadContract(unittest.TestCase):
     def test_version_fallback_when_file_missing(self):
         # বাংলা: VERSION অনুপস্থিত/অপাঠ্য হলে fail-soft fallback — probe পথ কখনো ভাঙে না
         # পদ্ধতি: মডিউল-লেভেল __file__ বানানো পাথে বদলে দিয়ে OSError-পথ প্রমাণ (Path subclass নয়)।
+        # Q2 (2026-12-28): fallback-এর মান এখন sync_versions গেটের surface — টেস্ট SSOT-আইন
+        # মেনে চলে (fallback == root VERSION), হার্ডকোড "2.0.0" আর দ্বিতীয় সত্য-উৎস হবে না।
         original_file = sp.__file__
         try:
             sp.__file__ = "/nonexistent/repo-root-for-1044-test/gateway/service/status_publication.py"
-            self.assertEqual(sp.resolve_version(), "2.0.0")
+            self.assertEqual(sp.resolve_version(), sp._FALLBACK_VERSION)
+            version_file = (REPO_ROOT / "VERSION").read_text(encoding="utf-8").strip()
+            self.assertEqual(sp._FALLBACK_VERSION, version_file)
         finally:
             sp.__file__ = original_file
 
