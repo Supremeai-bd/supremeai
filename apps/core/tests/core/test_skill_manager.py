@@ -1,10 +1,47 @@
 import json
+import sys
+import types
 from unittest.mock import AsyncMock
 
 import pytest
-
 from core.security.codegen_gate import ALLOW_INPROCESS_CODEGEN_ENV
 from core.skill_manager import SkillManager
+
+
+@pytest.fixture(autouse=True)
+def _fake_supabase_mcp_module(monkeypatch):
+    """Audit §6 hermetic fix: আসল tools.mcp.mcp_supabase import করলে module-level
+    FastMCP(...) sandbox/CI পরিবেশভেদে ভাঙতে পারে (pre-existing known-fail-এর মূল)।
+    get_skill-এর lazy import যাতে fake module পায় — এখানে sys.modules-এ stub বসাই।"""
+    fake = types.ModuleType("tools.mcp.mcp_supabase")
+    fake.supabase_execute_sql = AsyncMock(return_value=json.dumps({"rows": []}))
+
+    class _StubInput:
+        JSON = "json"  # ResponseFormat.JSON — skill_manager DB query payload-এ ব্যবহার করে
+        CSV = "csv"
+
+        def __init__(self, *args, **kwargs):
+            pass
+
+    fake.ExecuteQueryInput = _StubInput  # skill_manager import করে; fake SQL fn যেকোনো arg নেয়
+    fake.ResponseFormat = _StubInput
+    # Dual-path trap: skill_manager `core.tools.mcp.mcp_supabase` থেকে import করে,
+    # এই টেস্টগুলো `tools.mcp.mcp_supabase` patch করে — PYTHONPATHভেদে দুটোই একই
+    # ফাইলের আলাদা module object। দুই নামেই একই fake বসালে যেকোনো পথেই hermetic।
+    import importlib
+
+    for mod_name in ("tools.mcp.mcp_supabase", "core.tools.mcp.mcp_supabase"):
+        monkeypatch.setitem(sys.modules, mod_name, fake)
+    for parent_name, leaf in (("tools.mcp", "mcp_supabase"), ("core.tools.mcp", "mcp_supabase")):
+        if parent_name not in sys.modules:
+            try:
+                monkeypatch.setitem(sys.modules, parent_name, importlib.import_module(parent_name))
+            except Exception:
+                stub_pkg = types.ModuleType(parent_name)
+                stub_pkg.__path__ = []  # type: ignore[attr-defined]
+                monkeypatch.setitem(sys.modules, parent_name, stub_pkg)
+        monkeypatch.setattr(sys.modules[parent_name], leaf, fake, raising=False)
+    yield fake
 
 
 @pytest.mark.anyio
