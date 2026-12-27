@@ -35,6 +35,17 @@ GUARDS: list[list[str]] = [
     # roster — the graph/gaps commands are on-demand tools, not merge gates;
     # the roster entry makes the module reachable + inventory-wired (PR #2860 fix).
     ["python", "ops/ci/adoption_ast_tools.py", "--self-test"],
+    # adoption roadmap Phase 0: dead_env_report is a report tool (not a gate);
+    # self-test roster entry keeps it inventory-wired + graph-reachable — the
+    # full scan stays on-demand (it walks the whole tree).
+    ["python", "ops/ci/dead_env_report.py", "--self-test"],
+    # adoption roadmap: ruff debt ratchet — self-test in roster (fast/offline);
+    # the live count --check runs on demand/CI-lane (version-drift documented).
+    ["python", "ops/ci/ruff_ratchet.py", "--self-test"],
+    # adoption roadmap tools: self-test roster entries keep them wired +
+    # reachable; live runs (test selection / diff-coverage) are CI-lane calls.
+    ["python", "ops/ci/select_tests.py", "--self-test"],
+    ["python", "ops/ci/diff_coverage_gate.py", "--self-test"],
     ["python", "ops/ci/openapi_breaking_guard.py", "--check"],
     ["python", "ops/ci/security_gate.py", "--self-test"],
     ["python", "ops/ci/mcp_access_policy_guard.py", "--check"],
