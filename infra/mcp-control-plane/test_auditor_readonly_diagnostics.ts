@@ -73,6 +73,20 @@ assert.equal(parity.dataClassification, "internal");
 assert.equal(parity.requiredScope, "audit:read");
 assert.equal(canAccessCapability(publicCtx, parity), false, "anonymous must not parity-audit");
 
+// DB-registered read-only auditors (wire names carry spaces): capability
+// seed now classifies them safe/internal/audit:read — the static layer of
+// decideToolAccess. (DB grants may still narrow per-client; that is the
+// admin layer's deliberate override, not tested here.)
+const DB_AUDITOR_READS = ["Code Smell Detector", "Coverage Auditor", "Cost Auditor"] as const;
+for (const tool of DB_AUDITOR_READS) {
+  const meta = getToolCapabilitySync(tool);
+  assert.equal(meta.access, "safe", `${tool} must classify safe for auditors`);
+  assert.equal(meta.dataClassification, "internal", `${tool} must be internal-class`);
+  assert.equal(meta.requiredScope, "audit:read", `${tool} must require audit:read`);
+  assert.equal(canAccessCapability(auditorCtx, meta), true, `${tool} must be auditor-callable`);
+  assert.equal(canAccessCapability(publicCtx, meta), false, `${tool} must deny anonymous`);
+}
+
 // --- mutating / heavy tools stay denied to viewer-tier auditors ---
 for (const tool of ["github_push_file", "github_create_pr", "tower_invoke", "system_deep_diagnose", "system_diagnose", "system_execute"]) {
   const meta = getToolCapabilitySync(tool);

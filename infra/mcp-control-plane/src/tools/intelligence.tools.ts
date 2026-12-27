@@ -57,6 +57,12 @@ function findGraphJson(): string | null {
     path.join(REPO_ROOT, ".cache", "graphify-full", "graphify-out", "graph.json"),
     path.join(REPO_ROOT, ".cache", "graphify", "studio", "graphify-out", "graph.json"),
     path.join(REPO_ROOT, "graphify-out", "graph.json"),
+    // Container fix (2026-12-27 audit): in the Render image REPO_ROOT
+    // resolves to "/" (dist/tools/../../../..), while the baked graph lives
+    // at cwd (/app/graph.json, see Dockerfile). Without these the deployed
+    // Tower reported "graph not found" despite CI generating the artifact.
+    path.join(process.cwd(), "graph.json"),
+    path.join(process.cwd(), "docs", "generated", "graph.json"),
   ];
   for (const p of candidatePaths) {
     if (fs.existsSync(p)) return p;
