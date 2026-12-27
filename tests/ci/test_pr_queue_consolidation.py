@@ -380,7 +380,16 @@ def test_new_hold_after_planning_prevents_fold_or_close(monkeypatch):
 @pytest.fixture
 def bundle_remote(tmp_path):
     remote, work = tmp_path / "remote.git", tmp_path / "work"
-    subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+    # বাংলা মন্তব্য (#2918 B1-followup): সিন্থেটিক রিমোট দুই ভাবে এনভায়রনমেন্ট-নির্ভর ছিল —
+    # (১) `--bare`-এ HEAD init.defaultBranch-এর উপর নির্ভর করে: CI-র unset মানে HEAD→master,
+    #     কিন্তু init.defaultBranch=main মেশিনে HEAD→main — নিচের `push :refs/heads/main`
+    #     setup-ধাপ সেখানে "refusing to delete the current branch" দিয়ে মরে;
+    # (২) git ≥ 2.45-এ current-branch delete ডিফলট refuse। `-b main` + denyDeleteCurrent=ignore
+    #     দুই ড্রিফটই বন্ধ করে — টেস্ট করা হচ্ছে fold_branch-এর fail-closed পথ, git সার্ভার
+    #     পলিসি নয়; assertion অপরিবর্তিত।
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True)
+    subprocess.run(["git", "-C", str(remote), "config",
+                    "receive.denyDeleteCurrent", "ignore"], check=True)
     work.mkdir()
     _git(work, "init", "-q", "-b", "main")
     (work / "root.txt").write_text("root\n")
