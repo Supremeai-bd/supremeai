@@ -49,6 +49,7 @@ import { registerLearningTools } from "./learning.tools.js";
 import { registerRemediationTools } from "./remediation.tools.js";
 import { registerPlanningTools } from "./planning.tools.js";
 import { registerTinyBrainTools } from "./tiny_brain.tools.js";
+import { registerHuggingFaceTools } from "./huggingface.tools.js";
 import { registerMasterDiagnoseTools } from "./master_diagnose.tools.js";
 import { registerIntegrationTools } from "./integrations.tools.js";
 
@@ -165,6 +166,7 @@ export async function registerAllTools(
 
   // ── Hugging Face Tiny Brain + Top AI Detector
   registerTinyBrainTools(server);
+  await registerHuggingFaceTools(server);
 
   // ── Additional 3rd-Party Integrations & Core Actions
   await registerIntegrationTools(server);
