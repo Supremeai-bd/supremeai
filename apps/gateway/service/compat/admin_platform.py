@@ -91,9 +91,10 @@ async def fe_admin_operational_config_set(request: Request):
         # বাংলা মন্তব্য: override validation-এর আসল বার্তা লগে; body-তে ফিক্সড contract (CWE-209, issue #1840)।
         logging.getLogger("supremeai.gateway.compat").warning("ops override rejected: %s", exc)
         raise HTTPException(status_code=422, detail="Invalid operational config override")
-    # Runtime override for this process only (resets on restart; not shared across instances).
+    # বাংলা (Dynamic Audit crack 1b): SSOT JSON-এ persist (রিস্টার্ট/অন্য প্রসেসেও
+    # টেকে) + এই প্রসেসের env override (তাৎক্ষণিক read-পথের জন্য)।
+    ops.set_config_override(str(category), str(key), coerced)
     os.environ[f"OPS_{str(key).upper()}"] = str(coerced)
-    ops.invalidate_cache()
     return {"category": category, "key": key, "value": ops.get_config(category, key), "updated": True}
 
 
