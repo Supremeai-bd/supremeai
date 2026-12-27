@@ -222,7 +222,7 @@
     {
       "evidence": [
         {
-          "line": 459,
+          "line": 486,
           "path": "apps/core/services/brain/main.py"
         }
       ],
@@ -284,6 +284,16 @@
         {
           "line": 7,
           "path": "apps/core/tests/test_stream_terminal_failures.py"
+        }
+      ],
+      "source": "ai",
+      "target": "knowledge"
+    },
+    {
+      "evidence": [
+        {
+          "line": 43,
+          "path": "ops/ci/capture_impact_failure.py"
         }
       ],
       "source": "ai",
@@ -792,7 +802,7 @@
     {
       "evidence": [
         {
-          "line": 108,
+          "line": 118,
           "path": "apps/core/services/brain/main.py"
         }
       ],
@@ -2022,6 +2032,26 @@
     {
       "evidence": [
         {
+          "line": 47,
+          "path": "apps/core/mcp_runtime/tower_authz.py"
+        }
+      ],
+      "source": "identity",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
+          "line": 19,
+          "path": "apps/core/models/agent_session_event.py"
+        }
+      ],
+      "source": "identity",
+      "target": "data"
+    },
+    {
+      "evidence": [
+        {
           "line": 72,
           "path": "apps/gateway/service/admin_auth.py"
         }
@@ -2164,6 +2194,16 @@
         {
           "line": 21,
           "path": "apps/core/database/session.py"
+        }
+      ],
+      "source": "identity",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 21,
+          "path": "apps/core/mcp_runtime/tower_authz.py"
         }
       ],
       "source": "identity",
@@ -3452,7 +3492,7 @@
     {
       "evidence": [
         {
-          "line": 156,
+          "line": 188,
           "path": "apps/browser/main.py"
         }
       ],
