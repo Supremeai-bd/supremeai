@@ -1,6 +1,6 @@
 """tests/ci/test_manifest_parity_guard.py — অডিট ২০২৬-১২-০৯ (P0-১) র্যাচেট গার্ড।
 
-বাংলা: প্রোডাকশন ইমেজ শুধু `core/requirements.lock` ইনস্টল করে, অথচ ডিপেন্ডেন্সি
+বাংলা: প্রোডাকশন ইমেজ শুধু `apps/core/requirements.lock` ইনস্টল করে, অথচ ডিপেন্ডেন্সি
 ঘোষিত হয় তিন ফাইলে (requirements.txt / requirements.lock / pyproject.toml)। তিনটে
 আলাদা জগৎ হয়ে যাওয়ায় ৪৫টি poetry-ডিপ ইমেজে অনুপস্থিত ছিল এবং ৩টি রাউটার নীরবে
 ড্রপ করেছিল। এই টেস্ট গার্ডের চুক্তি পিন করে:
@@ -40,8 +40,8 @@ guard = _load()
 def _repo_tree(
     tmp_path: Path, *, lock: str, txt: str, pyproject: str, code: str
 ) -> Path:
-    core = tmp_path / "core"
-    core.mkdir()
+    core = tmp_path / "apps" / "core"
+    core.mkdir(parents=True)
     (core / "requirements.lock").write_text(lock, encoding="utf-8")
     (core / "requirements.txt").write_text(txt, encoding="utf-8")
     (core / "pyproject.toml").write_text(pyproject, encoding="utf-8")
@@ -167,7 +167,7 @@ def test_stdlib_and_conftest_never_flagged(tmp_path):
         pyproject='[tool.poetry.dependencies]\nfastapi = "^1.0"\n',
         code="import json\n",
     )
-    (root / "core" / "pkg" / "conftest.py").write_text(
+    (root / "apps" / "core" / "pkg" / "conftest.py").write_text(
         "import pytest\n", encoding="utf-8"
     )
     v = guard.evaluate(root, baseline_path=root / "absent.json")
