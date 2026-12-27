@@ -178,3 +178,17 @@ def test_enrichment_fills_title_paths_and_preserves_payload_features():
     assert rows[0]["title"] == "fix(chat): quota banner honesty"
     assert rows[0]["paths"] == ["src/quota.ts"]
     assert rows[0]["features"]["churn"] == 45  # payload features preserved
+
+
+def test_failure_rows_capture_only_brain_disagreements():
+    dataset = {"train": [
+        {"label": "CHANGES", "brain": {"recommendation": "MERGE"}, "pr_number": 7,
+         "repo": "o/r", "model": "gemini/x", "title": "fix quota"},
+        {"label": "MERGE", "brain": {"recommendation": "MERGE"}, "pr_number": 8}],
+        "eval": [{"label": "MERGE", "brain": {"recommendation": "CHANGES"},
+                  "pr_number": 9, "repo": "o/r", "model": "gemini/x"}]}
+    rows = miner.failure_rows(dataset)
+    assert [r["pr_number"] for r in rows] == [7, 9]
+    assert rows[0]["failure_kind"] == "brain_disagree"
+    assert rows[0]["brain_prediction"] == "MERGE" and rows[0]["label"] == "CHANGES"
+    assert rows[1]["split"] == "eval"
