@@ -38,26 +38,23 @@ REPO = Path(__file__).resolve().parents[2]
 # read(path, ssot) -> (current_version or None, rewrite(text, ssot) -> new_text)
 
 
-def _wrangler_surface(path: Path):
-    """infra/edge-gateway/wrangler.toml — SUPREMEAI_APP_VERSION = "x.y.z"."""
-    pat = re.compile(r'(SUPREMEAI_APP_VERSION\s*=\s*")([^"]+)(")')
+def _regex_surface(pattern: str, flags: int = 0):
+    """একক regex-ভিত্তিক version surface factory (wrangler / fallback / toml)।"""
+    pat = re.compile(pattern, flags)
 
-    def read(text: str):
-        m = pat.search(text)
-        return (m.group(2) if m else None), (lambda t, v: pat.sub(lambda mm: mm.group(1) + v + mm.group(3), t, count=1))
+    def impl(_path: Path):
+        def read(text: str):
+            m = pat.search(text)
+            return (m.group(2) if m else None), (lambda t, v: pat.sub(lambda mm: mm.group(1) + v + mm.group(3), t, count=1))
 
-    return read
+        return read
+
+    return impl
 
 
-def _fallback_surface(path: Path):
-    """apps/gateway/service/status_publication.py — _FALLBACK_VERSION = "x.y.z"."""
-    pat = re.compile(r'(_FALLBACK_VERSION\s*=\s*")([^"]+)(")')
-
-    def read(text: str):
-        m = pat.search(text)
-        return (m.group(2) if m else None), (lambda t, v: pat.sub(lambda mm: mm.group(1) + v + mm.group(3), t, count=1))
-
-    return read
+_wrangler_surface = _regex_surface(r'(SUPREMEAI_APP_VERSION\s*=\s*")([^"]+)(")')
+_fallback_surface = _regex_surface(r'(_FALLBACK_VERSION\s*=\s*")([^"]+)(")')
+_toml_field_surface = _regex_surface(r'(^\s*version\s*=\s*")([^"]+)(")', re.MULTILINE)
 
 
 def _json_field_surface(field: str):
@@ -84,15 +81,7 @@ def _rewrite_json_version(text: str, version: str) -> str:
     return text
 
 
-def _toml_field_surface(path: Path):
-    """tauri.conf.json-এর মতো JSON, আর Cargo.toml-এ `version = "x.y.z"`।"""
-    pat = re.compile(r'(^\s*version\s*=\s*")([^"]+)(")', re.MULTILINE)
 
-    def read(text: str):
-        m = pat.search(text)
-        return (m.group(2) if m else None), (lambda t, v: pat.sub(lambda mm: mm.group(1) + v + mm.group(3), t, count=1))
-
-    return read
 
 
 SURFACES = [
