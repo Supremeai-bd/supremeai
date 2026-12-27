@@ -17,6 +17,7 @@ Token সাশ্রয় (escalation): প্রথমে **একটি** mo
 from __future__ import annotations
 
 import sys
+import time
 from typing import Any, Callable
 
 Provider = dict[str, str]
@@ -71,6 +72,11 @@ def ask_panel(prompt: str, pol: dict, providers: list[Provider], excluded: set[s
     spent: dict[str, int] = {}  # বাংলা: vendor → রায় বা ব্যর্থতার সংখ্যা
     voted: set[str] = set()
     attempts = 0
+    # বাংলা (audit §12): মোট সময়সীমা — ধীর provider-দের ৩০সে×৮ spiral রোধে;
+    # pol["panel_deadline_s"]>0 হলে elapsed সেই সীমা পেরোলেই নতুন attempt বন্ধ।
+    deadline_s = float(pol.get("panel_deadline_s") or 0)
+    started = time.monotonic()
+    deadline_hit = False
     dead_keys: set[tuple[str, str]] = set()       # বাংলা: (provider, key) — 401/403 বা ২×timeout/parse-fail
     dead_models: set[tuple[str, str, str]] = set()  # বাংলা: (provider, key, model) — 429 বা keyless হলে auth-fail
     dead_providers: set[str] = set()              # বাংলা: provider নাম — 403 CONSUMER_SUSPENDED হলে পুরো lane বন্ধ
@@ -113,6 +119,9 @@ def ask_panel(prompt: str, pol: dict, providers: list[Provider], excluded: set[s
         model = f"{provider.get('name')}/{provider.get('model')}"
         if provider.get("model") in excluded or model in done:
             continue
+        if deadline_s > 0 and time.monotonic() - started > deadline_s:
+            deadline_hit = True
+            break
         if attempts >= budget or len(votes) >= size or (escalate and len(votes) == 1 and clear(votes[0][0])):
             break
         if (str(provider.get("name") or "") in dead_providers
@@ -150,6 +159,7 @@ def ask_panel(prompt: str, pol: dict, providers: list[Provider], excluded: set[s
             "failures": dict(failures),
             "dead_keys": sorted(f"{name} key" for name, _ in dead_keys),
             "suspended_providers": sorted(dead_providers),
+            "deadline_hit": deadline_hit,
         })
     return votes
 

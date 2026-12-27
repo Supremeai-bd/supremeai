@@ -1,8 +1,9 @@
 {
   "_comment": "Guards with no caller, frozen with a reason. Every entry here is a rule nobody enforces. Removing an entry (after wiring the guard) is the desired direction.",
   "_note": "Each entry is a rule nobody enforces. Prefer wiring the guard into run_all_guards.py over adding it here.",
-  "_count": 17,
+  "_count": 18,
   "known_orphans": {
+    "check_bundle_budget.py": "post-build web bundle budget gate (audit §8): requires a built public-mirror/dist artifact that is absent in Python-only Tier 1 CI; covered by tests/ci/test_bundle_budget.py.",
     "test_strip_damage_guard.py": "unittest suite for strip_damage_guard.py (run via unittest discover / pytest, not a standalone CI guard; #2746/#2751).",
     "mcp_tower_live_conformance.py": "probes live Render MCP Tower (/mcp/zai-1); requires live network egress and is not an offline bare-runner CI gate (covered by tests/ci/test_mcp_tower_live_conformance.py).",
     "check_ci_failures.py": "crashes: needs `gh` auth to list failed runs; not a bare-runner gate",

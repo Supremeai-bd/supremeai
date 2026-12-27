@@ -40,3 +40,12 @@ def test_run_compare_with_fake_generator():
     assert report["models"]["m/0.5B-Instruct"]["tally"] == {"leaked_steps": 1, "planned": 1}
     assert report["models"]["m/0.8B"]["tally"] == {"parse_fail": 2}
     assert report["cases_n"] == 2
+
+
+def test_compare_report_includes_gguf_q4_size_estimate():
+    cases = [{"id": "p1", "task": "plan research", "expect": {"status": "ok", "step_count_eq": 1}}]
+    report = cmp_mod.run_compare(
+        ["Qwen/Qwen3.5-0.8B", "unknown/model-9B"], cases,
+        lambda m, messages: '{"strategy_key": "x", "strategy_steps": ["s1"]}')
+    assert report["models"]["Qwen/Qwen3.5-0.8B"]["approx_gguf_q4_gb"] == 0.50
+    assert report["models"]["unknown/model-9B"]["approx_gguf_q4_gb"] is None

@@ -301,6 +301,8 @@ GUARDS: list[list[str]] = [
     ["python", "ops/ci/satellite_trigger_integrity_guard.py", "--check"],
     ["python", "ops/ci/secondary_service_probes.py", "--check"],
     ["python", "ops/ci/skill_plane_parity_guard.py", "--check"],
+    # বাংলা মন্তব্য (audit §8/§18): public-mirror-এ নতুন সরাসরি Gemini SDK ব্যবহার আটকাতে।
+    ["python", "ops/ci/direct_llm_surface_guard.py"],
     # ── Adopted 2026-11-20 (batch 3): proven green on the current tree ───────
     # The register claimed 56 of the 72 orphans were "crashed". That was my
     # own measurement error: the probe tried only `--check` and read exit 2

@@ -1,0 +1,5 @@
+{
+  "comment": "Audit 2026-12-27 §8: baseline = public dist measured 2026-12-26 (JS ~12.7MB, total ~16MB) + headroom; shrink with code-splitting wins, never raise without justification.",
+  "max_js_bytes": 14000000,
+  "max_total_bytes": 18000000
+}
