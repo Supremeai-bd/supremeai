@@ -48,16 +48,10 @@ def _owner_api_with_update_token(*args: str, payload: dict | None = None) -> Any
     token = os.environ.get("PR_UPDATE_TOKEN", "")
     if not token:
         raise FreshnessError("SELF_HEAL_PAT/SYNC_PAT is required to update a behind PR branch")
-    fallback = os.environ.get("PR_UPDATE_FALLBACK_TOKEN", "")
     previous = os.environ.get("GH_TOKEN")
     os.environ["GH_TOKEN"] = token
     try:
         return owner_api(*args, payload=payload)
-    except GitHubAPIError as exc:
-        if fallback and fallback != token and ("status=401" in str(exc) or "status=403" in str(exc)) and "reason=rate_limited" not in str(exc):
-            os.environ["GH_TOKEN"] = fallback
-            return owner_api(*args, payload=payload)
-        raise
     finally:
         if previous is None:
             os.environ.pop("GH_TOKEN", None)
