@@ -19,6 +19,7 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 MODEL_ID = "sentence-transformers/all-MiniLM-L6-v2"
+MODEL_ENV = "SUPREMEAI_BRAIN_MINILM_MODEL"
 RERANKER_MODEL_ID = "cross-encoder/ms-marco-MiniLM-L6-v2"
 EMBEDDING_DIM = 384
 FEATURE_FLAG = "SUPREMEAI_BRAIN_MINILM_ENABLED"
@@ -27,6 +28,11 @@ _BACKEND: Callable[[str], list[float]] | None = None
 _BACKEND_INITIALIZED = False
 _RERANKER: Callable[[str, Sequence[str]], list[float]] | None = None
 _RERANKER_INITIALIZED = False
+
+
+def configured_model_id() -> str:
+    """Return configured HF model id (e.g. njelitltd/tiny-brain-minilm) or default MiniLM."""
+    return (os.environ.get(MODEL_ENV) or "").strip() or MODEL_ID
 
 
 def is_enabled() -> bool:
@@ -126,7 +132,7 @@ def encode(
         return None
     global _BACKEND, _BACKEND_INITIALIZED
     if not _BACKEND_INITIALIZED:
-        _BACKEND = _load_backend(MODEL_ID)
+        _BACKEND = _load_backend(configured_model_id())
         _BACKEND_INITIALIZED = True
     if _BACKEND is None:
         return None
