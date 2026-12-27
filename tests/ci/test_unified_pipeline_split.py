@@ -48,7 +48,10 @@ def test_reusable_housekeeping_and_mirror_are_only_called_by_their_own_lane() ->
         part = _load(reusable)
         assert set(_trigger(part)) == {"workflow_call"}
         assert "uses: ./.github/workflows/" + reusable in (WF / caller).read_text(encoding="utf-8")
-        assert "env" not in part
+        # বাংলা: env নিষেধ নয় — lane umbrella-র env-এর সাথে সমতা (nightly contract,
+        # test_nightly_ops_split.test_parts_keep_the_umbrella_env_and_stay_short):
+        # reusable নিজের env ঘোষণা করলে caller lane-এরটাই হতে হবে, নতুন মান নয়।
+        assert part.get("env") in (None, _load(caller).get("env"))
         assert len((WF / reusable).read_text(encoding="utf-8").splitlines()) <= 800
 
 
