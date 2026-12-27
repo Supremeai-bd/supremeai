@@ -149,7 +149,12 @@ const fixture = { id: "cl_safety", name: "fixture", provider: "p", protocol: "ss
 const regressions: Array<[string, () => Promise<void>]> = [
   ["server-capped auth registry pages are read completely", async () => {
     const ranges: string[] = [];
-    await withMockFetch(async (_input, init) => {
+    await withMockFetch(async (input, init) => {
+      // বাংলা (2026-12-27): hydration-এর পর role_scopes prime fetch-ও একই mock
+      // দিয়ে যায় — ওই অনুরোধ আলাদা উত্তর পায়, pagination ranges-এ গণা হয় না।
+      if (String(input).includes("role_scopes")) {
+        return new Response(JSON.stringify([{ role: "agent", scopes: ["read"] }]), { status: 200, headers: { "content-type": "application/json" } });
+      }
       const range = new Headers(init?.headers).get("range")!;
       ranges.push(range);
       const row = { ...SAMPLE_ROWS[0], id: ranges.length === 1 ? "cl_1" : "cl_2" };
