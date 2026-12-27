@@ -1,0 +1,11 @@
+{
+  "count": 3072,
+  "ruff_version": "ruff 0.17.8",
+  "scope": [
+    "apps/core",
+    "apps/gateway",
+    "apps/browser",
+    "ops/ci"
+  ],
+  "note": "All-rules ruff findings on the CI lint scope. Shrink-only ratchet: lower via --update-baseline in the same PR that fixes findings; raising requires --force and a reason in the PR body."
+}
