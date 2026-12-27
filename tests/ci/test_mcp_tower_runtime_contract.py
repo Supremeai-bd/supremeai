@@ -17,7 +17,12 @@ SERVICES = {
     service["name"]: service
     for service in yaml.safe_load((ROOT / "render.yaml").read_text())["services"]
 }
-TOWER = SERVICES["supremeai-mcp-tower-live"]
+# Phase-2 (batch 2): সার্ভিসের নাম blue-green-এ বদলায় (`supremeai-mcp-blue`/`-green`),
+# তাই নাম ধরে নয়, render.yaml-এর MCP Tower রুট (rootDir) ধরে খুঁজি। একটাই থাকতে হবে।
+_TOWER_ROOT = "infra/mcp-control-plane"
+_TOWER_CANDIDATES = [s for s in SERVICES.values() if s.get("rootDir") == _TOWER_ROOT]
+assert len(_TOWER_CANDIDATES) == 1, [s["name"] for s in _TOWER_CANDIDATES]
+TOWER = _TOWER_CANDIDATES[0]
 ROOT_DIR = Path(TOWER["rootDir"])
 TOWER_DIR = ROOT / ROOT_DIR
 PACKAGE = json.loads((TOWER_DIR / "package.json").read_text())
