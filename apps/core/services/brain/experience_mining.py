@@ -25,10 +25,7 @@ import uuid
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-try:  # package import (monorepo) / top-level import (isolated brain image)
-    from .dataset_schema import SCHEMA_VERSION, validate_dataset_row, validate_experience_record
-except ImportError:  # pragma: no cover - isolated runtime path
-    from dataset_schema import SCHEMA_VERSION, validate_dataset_row, validate_experience_record  # type: ignore[no-redef]
+from .dataset_schema import SCHEMA_VERSION, validate_dataset_row, validate_experience_record
 
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:_-]{0,63}$")
 _DIGEST_RE = re.compile(r"^[a-fA-F0-9]{64}$")
