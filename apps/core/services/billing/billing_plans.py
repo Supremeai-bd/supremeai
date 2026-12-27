@@ -8,42 +8,45 @@ Dependencies:
 - `pydantic`: Used for defining `CheckoutRequest` to ensure robust data validation and serialization.
 
 #1828 (single pricing source of truth): tier prices are LOADED from
-`backend/config/pricing_tiers.json` (same file the quota enforcer reads), so
-Stripe checkout catalog and quota allowances can never disagree again. Only
-Stripe price IDs remain hardcoded here. Override the file path with the
-`PRICING_TIERS_PATH` env var (mirrors ops/billing/quota_enforcer.py).
+`apps/core/config/pricing_tiers.json` via the pricing_tiers_ssot SSOT loader
+(same file the quota enforcer reads), so Stripe checkout catalog and quota
+allowances can never disagree again. Only Stripe price IDs remain hardcoded
+here. Override the file path with the `PRICING_TIERS_PATH` env var — now
+resolved in exactly one place: pricing_tiers_ssot.pricing_tiers_path().
 """
 
-import json
-import os
 from dataclasses import dataclass
 from decimal import Decimal
 from urllib.parse import urlsplit
-from pathlib import Path
 
 from core.monitoring.logging_config import logger
 from pydantic import BaseModel
 
+# বাংলা মন্তব্য (Rule 16 — Single Shared Capability): pricing_tiers.json-এর
+# একমাত্র loader হলো pricing_tiers_ssot; এখানে আর দ্বিতীয় loader/path logic
+# রাখা হয় না — আগের নিজস্ব _load_tier_prices() path/env কপি হার্ড-কাট (Rule 12)।
+from .pricing_tiers_ssot import load_pricing_tiers
+
 
 def _load_tier_prices() -> dict[str, Decimal]:
-    """Load tier → monthly USD price from pricing_tiers.json (#1828).
+    """Load tier → monthly USD price via the pricing_tiers_ssot SSOT loader (#1828).
 
     Missing/unreadable file → {} (callers fall back to the config defaults
     below so behavior stays deterministic). Never raises at import time.
+    বাংলা মন্তব্য: PRICING_TIERS_PATH override এখন SSOT loader-ই resolve করে —
+    checkout catalog, plan catalog ও quota enforcer সবসময় একই ফাইল পড়বে (#2907)।
     """
-    default_path = Path(__file__).resolve().parents[2] / "config" / "pricing_tiers.json"
-    path = Path(os.getenv("PRICING_TIERS_PATH") or default_path)
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        tiers = data.get("tiers", {})
-        return {
-            str(tier): Decimal(str(cfg.get("monthly_credits_usd", 0)))
-            for tier, cfg in tiers.items()
-            if isinstance(cfg, dict)
-        }
+        data = load_pricing_tiers()
     except (OSError, ValueError, AttributeError) as exc:
         logger.warning(f"pricing_tiers.json unreadable ({exc}) — billing plans use fallback prices")
         return {}
+    tiers = data.get("tiers", {})
+    return {
+        str(tier): Decimal(str(cfg.get("monthly_credits_usd", 0)))
+        for tier, cfg in tiers.items()
+        if isinstance(cfg, dict)
+    }
 
 
 # Fallbacks mirror backend/config/pricing_tiers.json defaults — used ONLY when

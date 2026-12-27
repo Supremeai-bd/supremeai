@@ -170,6 +170,32 @@ def main(argv: list[str] | None = None) -> int:
             if violations:
                 print(f"graph_refresh --check: FAIL ({violations})")
                 return 1
+            # Tower deploy wiring must stay intact:
+            #  - render.yaml's buildCommand generates graph.json at build
+            #    time from the full checkout via this script (a committed
+            #    copy would go stale and exceeds the agent push cap);
+            #  - the baseline copy baked into the Docker image must
+            #    byte-match the SSOT in ops/ops/.
+            tower_baseline = (ROOT / "infra" / "mcp-control-plane"
+                              / "architecture_gap_baseline.json")
+            src_baseline = ROOT / "ops" / "ops" / "architecture_gap_baseline.json"
+            render_yaml = (ROOT / "render.yaml").read_text(encoding="utf-8")
+            if "ops/ci/graph_refresh.py" not in render_yaml:
+                violations.append(
+                    "render.yaml buildCommand no longer generates the "
+                    "Tower graph via ops/ci/graph_refresh.py (restore the "
+                    "build-time generation step)")
+            if not tower_baseline.is_file():
+                violations.append(
+                    "committed Tower baseline missing: "
+                    "infra/mcp-control-plane/architecture_gap_baseline.json")
+            elif tower_baseline.read_bytes() != src_baseline.read_bytes():
+                violations.append(
+                    "tower baseline copy differs from "
+                    "ops/ops/architecture_gap_baseline.json (re-copy)")
+            if violations:
+                print(f"graph_refresh --check: FAIL ({violations})")
+                return 1
             drift = ""
             if OUT_PATH.is_file():
                 try:

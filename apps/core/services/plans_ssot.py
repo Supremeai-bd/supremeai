@@ -12,10 +12,15 @@ Plans SSOT — Canonical Pricing & Rate-Limit Loader.
 
 from __future__ import annotations
 
-import json
 import logging
-from pathlib import Path
 from typing import Any
+
+# বাংলা মন্তব্য (Rule 16 — Single Shared Capability): pricing_tiers.json-এর
+# একমাত্র loader = pricing_tiers_ssot; এখানকার নিজস্ব _PRICING_JSON path +
+# json.loads কপি হার্ড-কাট (Rule 12, #2907)। ফলে PRICING_TIERS_PATH env
+# override-ও এখানে কাজ করে — আগে করত না, যার কারণে billing/checkout ও
+# plan-limit দুই ভিন্ন ফাইল পড়ত (logical conflict)।
+from .billing.pricing_tiers_ssot import load_pricing_tiers
 
 logger = logging.getLogger(__name__)
 
@@ -59,12 +64,9 @@ CODE_TIER_LIMITS: dict[str, dict[str, int]] = {
     },
 }
 
-_PRICING_JSON = Path(__file__).resolve().parents[1] / "config" / "pricing_tiers.json"
-
-
 def _load_json_tiers() -> dict[str, dict[str, Any]]:
     try:
-        raw = json.loads(_PRICING_JSON.read_text(encoding="utf-8"))
+        raw = load_pricing_tiers()
     except (OSError, ValueError) as exc:
         logger.debug("plans_ssot: pricing_tiers.json unavailable: %s", exc)
         return {}
