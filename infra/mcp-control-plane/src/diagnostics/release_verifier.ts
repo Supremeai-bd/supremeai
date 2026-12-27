@@ -93,7 +93,8 @@ export async function readRuntimeRelease(target: AuthoritativeServiceTarget): Pr
     if (!response.ok) return null;
     const body = await response.json() as unknown;
     return body && typeof body === "object" ? body as Record<string, unknown> : null;
-  } catch {
+  } catch (err) {
+    console.warn("[release_verifier] runtime release probe failed:", err instanceof Error ? err.message : String(err));
     return null;
   }
 }
