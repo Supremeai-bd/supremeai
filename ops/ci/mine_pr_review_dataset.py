@@ -219,11 +219,36 @@ def fetch_rows(repo: str, token: str, max_prs: int = 300,
     return rows
 
 
+def failure_rows(dataset: dict[str, Any]) -> list[dict[str, Any]]:
+    """Brain prediction ≠ teacher label হলে failure-trace (audit §2/§13)।
+
+    বাংলা: আগে failure_traces.jsonl শূন্য ছিল — ভুল থেকে শেখার উপাদানই ছিল না।
+    এখন miner প্রতিটি brain-disagree row আলাদা sidecar-এ লেখে (distill-এর
+    negative-example উৎস হতে পারে; consent/provenance সহ)।
+    """
+    out: list[dict[str, Any]] = []
+    for split in ("train", "eval"):
+        for r in dataset.get(split) or []:
+            brain = r.get("brain") or {}
+            pred = str(brain.get("recommendation") or "").upper()
+            label = str(r.get("label") or "").upper()
+            if pred and label and pred != label:
+                out.append({"pr_number": r.get("pr_number"), "repo": r.get("repo"),
+                            "label": label, "brain_prediction": pred,
+                            "teacher_model": r.get("model"), "split": split,
+                            "failure_kind": "brain_disagree",
+                            "title": str(r.get("title") or "")[:120],
+                            "provenance": "pr_review_miner:brain_disagree"})
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--repo", default="Supremeai-bd/supremeai")
     ap.add_argument("--out", default="pr_review_dataset.jsonl")
     ap.add_argument("--summary", default="pr_review_dataset.summary.json")
+    ap.add_argument("--failures-out", default="",
+                    help="Brain-disagree rows-এর failure-trace sidecar (খালি = লিখবে না)")
     ap.add_argument("--max-prs", type=int, default=300)
     ap.add_argument("--eval-fraction", type=float, default=0.2)
     args = ap.parse_args(argv)
@@ -231,6 +256,12 @@ def main(argv: list[str] | None = None) -> int:
     if not token:
         raise SystemExit("GH_TOKEN/GITHUB_TOKEN আবশ্যক (dataset mining-এর জন্য GitHub token দিন)")
     dataset = build_dataset(fetch_rows(args.repo, token, args.max_prs), args.eval_fraction)
+    failures = failure_rows(dataset)
+    dataset["summary"]["failure_rows"] = len(failures)
+    if args.failures_out:
+        with open(args.failures_out, "w", encoding="utf-8") as fh:
+            for row in failures:
+                fh.write(json.dumps(row, ensure_ascii=False) + "\n")
     with open(args.out, "w", encoding="utf-8") as fh:
         for split in ("train", "eval"):
             for row in dataset[split]:
