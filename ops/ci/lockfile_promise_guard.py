@@ -166,15 +166,29 @@ def check_freshness(repo_root: Path, txt_rel: str, lock_rel: str) -> tuple[str, 
         want_body = split_lock(lock.read_text(encoding="utf-8"))[1]
         got_body = split_lock(out.read_text(encoding="utf-8"))[1]
         if want_body != got_body:
-            diff_pkgs = sorted({
-                pkg for body in (want_body, got_body)
-                for pkg, _ in (LOCK_BODY_LINE_RE.match(l).groups()
-                               for l in map(str.strip, body) if LOCK_BODY_LINE_RE.match(l))
-            })
+            # বাংলা মন্তব্য (#2918 followup): আগের বার্তা দুই বডির পিন-**union** থেকে
+            # ৮টা নাম ছাপত — যেখানে আসল ড্রিফট ১টা পিনেরও হতে পারে (মাপা কেস:
+            # pygments 2.21.0→2.21.1, অথচ বার্তায় click/execnet/grimp… ৮টা "দোষী")।
+            # হালনাগাদ প্রমাণ: symmetric-difference থেকে শুধু আসল ড্রাইভিং পিন।
+            def _pins(body: list[str]) -> dict[str, str]:
+                return {pkg: ver for pkg, ver in (LOCK_BODY_LINE_RE.match(l).groups()
+                         for l in map(str.strip, body) if LOCK_BODY_LINE_RE.match(l))}
+            want_pins, got_pins = _pins(want_body), _pins(got_body)
+            real_diff = sorted(
+                pkg for pkg in set(want_pins) | set(got_pins)
+                if want_pins.get(pkg) != got_pins.get(pkg)
+            )
+            if real_diff:
+                detail = ", ".join(
+                    f"{pkg} ({want_pins.get(pkg, 'absent')} → {got_pins.get(pkg, 'absent')})"
+                    for pkg in real_diff[:8]
+                )
+            else:
+                # বাংলা: পিন same, বডি-টেক্সট ভিন্ন — "via" গ্রাফ/অর্ডার/ফরম্যাট ড্রিফট।
+                detail = "pin versions identical — body drifted in via-annotations/order/format"
             return "verified", [
                 (f"A3 FAIL: recompiled lock body diverges from committed {LOCK_REL} "
-                f"(first diverging pins among: {', '.join(diff_pkgs[:8])}) — "
-                "lock is stale vs txt; recompile and commit")
+                f"(diverging pins: {detail}) — lock is stale vs txt; recompile and commit")
             ]
         return "verified", []
 
