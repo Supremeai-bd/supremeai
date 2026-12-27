@@ -27,7 +27,9 @@ short version:
 ## 2. Repository map
 
 ```
-ops/agents/continuous_agent_loop.py   # 8-step autonomous agent loop (Python, stdlib-only)
+ops/agents/role_trigger_matrix.py    # deterministic role trigger matrix (dispatch contracts SSOT)
+ops/agents/role_registry.py          # agent role registry built on the trigger matrix
+ops/agents/instruction_builder.py    # deterministic 5-section role instruction builder
 infra/mcp-control-plane/         # Source of the MCP Control Tower (TypeScript)
 docs/                                     # Documentation (this file lives here)
 .github/ISSUE_TEMPLATE/                   # Task envelope + Bridge Work Order templates
@@ -57,35 +59,13 @@ README.md                                 # What this repo is and is not
 8. Internal automation ingests the PR and runs the constitutional gate battery.
    A maintainer merges — **nobody writes to `main` directly.**
 
-## 4. Quickstart — autonomous agents (the 8-step loop)
+## 4. Quickstart — autonomous agents
 
-The repository ships a self-contained agent loop (`ops/agents/continuous_agent_loop.py`,
-Python 3 + PyYAML — the only dependency: `pip install pyyaml`):
-
-```bash
-# Dry-run all verification tiers (safe, no side effects; tier count SSOT: docs/AGENT_LOOP_SPEC.md §4):
-python3 ops/agents/continuous_agent_loop.py --verify-only
-
-# Claim a specific issue and emit the task contract:
-python3 ops/agents/continuous_agent_loop.py --issue 34 --emit-contract
-
-# Auto-pick the highest-priority open issue (one task per invocation):
-python3 ops/agents/continuous_agent_loop.py --pick-next --max-tasks 1
-
-# Continuation — the agent is the wheel: after completing each task, rerun the
-# command above again until the board has no unclaimed issues. The loop prints
-# the CONTINUOUS DISPATCH rule with every dispatch; --loop runs a single
-# dispatch cycle per invocation (the scheduler/orchestrator is the outer loop).
-```
+The former self-contained agent loop (`ops/agents/continuous_agent_loop.py`, the "8-step loop") was **retired in #1906** and split into focused successors under `ops/agents/`: `role_trigger_matrix.py` (deterministic role/trigger dispatch contracts), `role_registry.py` (operational registry instantiating those contracts), and `instruction_builder.py` (deterministic 5-section role instructions composed from the matrix). The historical task-envelope contract is retained in `docs/AGENT_LOOP_SPEC.md` (the runner it describes no longer exists).
 
 Flag semantics are **SSOT'd in `docs/AGENT_LOOP_SPEC.md` §4** — do not copy
 the flag table here; the Loop-Contract Parity Guard (`ops/agents/check_loop_contract_parity.py`)
 fails any drift between this file, the SPEC, and the code.
-
-**Graceful degradation:** the loop does not require the `gh` CLI. If it is not
-installed, every step that would call it degrades to a clear message
-(`executable not found: gh`) with the manual URL to open instead — the loop
-still completes and exits 0. The same applies to other missing optional tooling.
 
 ### Mirror issues are born non-claimable
 
