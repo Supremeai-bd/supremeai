@@ -95,7 +95,7 @@ export interface SlotSession {
    * pending/suspended, privileged-without-credential). The HTTP layer turns
    * this into a 401/403 + `simple_auth_denied` before any MCP session exists.
    */
-  authDenial?: { code: "unknown_name" | "inactive_name" | "ambiguous_name" | "credential_required"; status?: string; role?: UserRole };
+  authDenial?: { code: "unknown_name" | "inactive_name" | "ambiguous_name" | "credential_required" | "no_client_name"; status?: string; role?: UserRole };
   tenantId: string;
 }
 
@@ -417,14 +417,14 @@ async function resolveAnonymousSession(
         tenantId: decision.client.tenantId,
       });
       return {
-        ...viewerFallback(req, base.tenantId, protocol, "slot-credential-missing", clientIp, slotId),
+        ...viewerFallback(req, base.tenantId, protocol, "slot-credential-missing", clientIp, slotId, { createRow: false }),
         authDenial: { code: "credential_required", role: decision.role },
       };
     }
     if (decision.kind === "ambiguous") {
       // দুটো আলাদা আসল রেকর্ড একই নামে — কোনটা হবে অনুমান নয়, 401।
       return {
-        ...viewerFallback(req, base.tenantId, protocol, "slot-unknown", clientIp),
+        ...viewerFallback(req, base.tenantId, protocol, "slot-unknown", clientIp, undefined, { createRow: false }),
         authDenial: { code: "ambiguous_name" },
       };
     }
@@ -439,13 +439,13 @@ async function resolveAnonymousSession(
         tenantId: decision.client.tenantId,
       });
       return {
-        ...viewerFallback(req, base.tenantId, protocol, "slot-credential-missing", clientIp, slotId),
+        ...viewerFallback(req, base.tenantId, protocol, "slot-credential-missing", clientIp, slotId, { createRow: false }),
         authDenial: { code: "inactive_name", status: decision.status, role: decision.client.role },
       };
     }
     // Unknown name — reject (owner decision) instead of downgrading silently.
     return {
-      ...viewerFallback(req, base.tenantId, protocol, "slot-unknown", clientIp, slotId),
+      ...viewerFallback(req, base.tenantId, protocol, "slot-unknown", clientIp, slotId, { createRow: false }),
       authDenial: { code: "unknown_name" },
     };
   }
@@ -510,8 +510,14 @@ export async function resolveSlotSession(
     return resolveAnonymousSession(req, base, clientIp, protocol);
   }
 
-  // Fully anonymous, no slot name — read-only observability guest (#1767).
-  return viewerFallback(req, base.tenantId, protocol, "anonymous", clientIp);
+  // Fully anonymous, no slot name — কোনো access নয় (owner rule 2026-12-27):
+  // আগে এখানে observability guest viewer session মিলত (#1767) — শুধু URL দিয়ে
+  // যেকোনো agent Tower চেক করতে পারত। এখন নাম-মাত্রও নেই মানে transport-তেই 401;
+  // audit log-এ denied connect নথিভুক্ত থাকে, registry row তৈরি হয় না।
+  return {
+    ...viewerFallback(req, base.tenantId, protocol, "anonymous", clientIp, undefined, { createRow: false }),
+    authDenial: { code: "no_client_name" },
+  };
 }
 
 /**
@@ -593,8 +599,12 @@ function viewerFallback(
   reason: SlotDenialReason | "anonymous",
   clientIp: string,
   slotId?: string,
+  opts?: { createRow?: boolean },
 ): SlotSession {
-  const guest = autoRegisterGuestClient(req, protocol, tenantId);
+  // বাংলা (owner rule 2026-12-27): নাম-সহ deny পথে observability row বানানো হয় না —
+  // DB-তে মিল না থাকা নামে phantom client তৈরি হলে registry দূষিত হয় (আগে ২২৮ row-এর
+  // বেশিরভাগই এমন auto-created guest)। Audit log-ই যথেষ্ট প্রমাণ।
+  const guest = opts?.createRow === false ? undefined : autoRegisterGuestClient(req, protocol, tenantId);
   recordSlotAudit({ slotId, operation: "connect", outcome: "denied", reason, clientIp, tenantId });
 
   // Zero-Trust Database Slot Check:
