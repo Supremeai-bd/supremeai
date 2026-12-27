@@ -9,6 +9,16 @@
  */
 import { defaultClientScopes, type ClientRole } from "./client-registry.js";
 
-export function effectiveClientScopes(client: { scopes?: string[]; role: ClientRole }): string[] {
-  return client.scopes && client.scopes.length > 0 ? client.scopes : defaultClientScopes(client.role);
+export type { RoleScopesMap } from "./role-scopes-state.js";
+export { primeRoleScopes, getPrimedRoleScopes } from "./role-scopes-state.js";
+import { getPrimedRoleScopes, type RoleScopesMap } from "./role-scopes-state.js";
+
+export function effectiveClientScopes(
+  client: { scopes?: string[]; role: ClientRole },
+  roleScopesDb?: RoleScopesMap,
+): string[] {
+  if (client.scopes && client.scopes.length > 0) return client.scopes;
+  const fromDb = (roleScopesDb ?? getPrimedRoleScopes())?.[client.role];
+  if (fromDb && fromDb.length > 0) return [...fromDb];
+  return defaultClientScopes(client.role);
 }

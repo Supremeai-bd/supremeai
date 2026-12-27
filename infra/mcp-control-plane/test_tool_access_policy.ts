@@ -38,6 +38,17 @@ async function main() {
   const fallbackDeny = await db.resolveToolAccess("viewer", "client-2", "action_render_deploy", "deny");
   assert.equal(fallbackDeny, "deny", "fail-closed → static fallback deny");
 
+  // ── Test 3b: catalog fail-mode unification (2026-12-27) ───────────────────
+  // SSOT unavailable (env mocks above) -> resolveDynamicDeniedTools must fall
+  // back to the SAME static classification as the execution path, not fail-open.
+  const tap = await import("./src/dynamic/tool-access-policy.js");
+  const deniedTools = await tap.resolveDynamicDeniedTools(
+    "agent", "client-1", undefined,
+    ["system_health", "action_render_deploy"],
+    (toolName) => toolName !== "action_render_deploy",
+  );
+  assert.deepEqual([...deniedTools], ["action_render_deploy"], "DB unavailable -> static denied set (fail-closed catalog)");
+
   // ── Test 4: setToolAccessGrant guard (no Supabase → fail) ──────────────────
   const setResult = await db.setToolAccessGrant("role", "agent", "github_read_file", "allow", "tester");
   assert.equal(setResult.ok, false, "grant set fails without configured Supabase");

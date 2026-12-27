@@ -91,7 +91,7 @@ export function writeJson(res: ServerResponse, status: number, payload: unknown,
 export function writeNameAuthDenial(
   res: ServerResponse,
   pathname: string,
-  denial: { code: "unknown_name" | "inactive_name" | "ambiguous_name" | "credential_required"; status?: string; role?: string },
+  denial: { code: "unknown_name" | "inactive_name" | "ambiguous_name" | "credential_required" | "no_client_name"; status?: string; role?: string },
 ): boolean {
   // Protected protocol doors: refuse BEFORE any MCP session/server exists.
   const gated = pathname === "/mcp" || pathname.startsWith("/mcp/") || pathname === "/sse" || pathname.startsWith("/gemini");
@@ -104,6 +104,7 @@ export function writeNameAuthDenial(
     ambiguous_name: `${base} — several registry rows share that name, so no identity can be chosen safely. Rename one of them, or send a bearer credential.`,
     inactive_name: `${base} — the client exists but its status is '${denial.status ?? "inactive"}' (approve it or rotate/revoke intentionally).`,
     credential_required: `${base} — '${denial.role ?? "privileged"}' is a privileged role and is never granted by name alone. Send the client's bearer credential, or a current 6-digit code in the 'x-mcp-totp' header.`,
+    no_client_name: "No client name and no Authorization header were sent — Tower requires a DB-registered client name (/mcp/<name> or ?client=<name>) or a bearer credential. Anonymous URL-only access is closed (owner rule 2026-12-27): create the client row first (POST /clients {\"name\":\"<name>\",\"role\":\"<role>\"}).",
   };
   writeJson(res, denial.code === "credential_required" ? 403 : 401, {
     error: messages[denial.code],

@@ -26,6 +26,7 @@
  */
 import type { UserRole } from "../policy/auth.context.js";
 import { roleRank } from "../policy/auth.context.js";
+import { canonicalRole } from "../policy/roles.js";
 
 /** Name-only grant-এ অনুমোদিত সর্বোচ্চ role: 0 = viewer, 1 = agent।
  *  admin/supremeadmin (rank ≥ 2) নাম-মাত্র দিয়ে কখনো grant পায় না —
@@ -72,13 +73,20 @@ export type NameAuthDecision =
 export function decideNameOnlyAuth(record: NameResolvedClient | undefined): NameAuthDecision {
   if (!record) return { kind: "not-found" };
   if (record.status !== "active") return { kind: "deny", status: record.status, client: record };
+  // বাংলা (owner rule 2026-12-27): DB row-এ role সেট না থাকলে (খালি/null) viewer
+  // default; role সেট থাকলে সেই role-ই authority। ভুল বানানের role (canonical
+  // নয়) → viewer-এ নামিয়ে না দিয়ে স্পষ্ট deny (invalid_role) — typo চুপচাপ
+  // privilege বদলাবে না, audit-এ ধরা পড়বে।
+  const rawRole = typeof record.role === "string" ? record.role.trim() : "";
+  const role = rawRole ? canonicalRole(rawRole) : "viewer";
+  if (!role) return { kind: "deny", status: "invalid_role", client: record };
   // বাংলা (owner directive 2026-12-15, চূড়ান্ত): viewer/agent = name যথেষ্ত;
   // admin/supremeadmin = name + email+password (user-login credential) —
   // name-মাত্র দিয়ে কখনো grant নয়।
-  if (roleRank(record.role) > SIMPLE_AUTH_MAX_RANK) {
-    return { kind: "credential-required", role: record.role as "admin" | "supremeadmin", client: record };
+  if (roleRank(role) > SIMPLE_AUTH_MAX_RANK) {
+    return { kind: "credential-required", role: role as "admin" | "supremeadmin", client: record };
   }
-  return { kind: "grant", role: record.role, scopes: record.scopes, client: record };
+  return { kind: "grant", role, scopes: record.scopes, client: record };
 }
 
 /** Boot-time honesty: simple auth ON/OFF কেউ যেন অনুমান না করে। */
