@@ -28,6 +28,8 @@ from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from . import semantic_encoder
+
 logger = logging.getLogger("supremeai.tiny_brain.experience")
 
 _WORD_RE = re.compile(r"[\w\u0980-\u09FF]+", re.UNICODE)
@@ -212,6 +214,19 @@ class SupabaseDecisionMetadataStore:
             retention_days = 180
         retention_days = max(1, min(retention_days, 3_650))
         expiry = (datetime.now(UTC) + timedelta(days=retention_days)).isoformat()
+        goal_embedding = semantic_encoder.encode(goal)
+        policy_context: dict[str, Any] = {
+            "schema_version": 1,
+            "consent_to_learn": True,
+            "goal_fingerprint": goal_digest,
+            "goal_term_hmacs": goal_terms,
+            "strategy": strategy,
+            "strategy_sha256": strategy_fingerprint,
+            "verification_status": verification["status"],
+            "verified_by": verified_by,
+        }
+        if goal_embedding is not None:
+            policy_context["goal_embedding"] = goal_embedding
         row = {
             "id": decision_id,
             "tenant_id": tenant_id,
@@ -224,16 +239,7 @@ class SupabaseDecisionMetadataStore:
             "outcome": outcome if verified else "pending",
             "reusability": "medium",
             "expiry": expiry,
-            "policy_context": {
-                "schema_version": 1,
-                "consent_to_learn": True,
-                "goal_fingerprint": goal_digest,
-                "goal_term_hmacs": goal_terms,
-                "strategy": strategy,
-                "strategy_sha256": strategy_fingerprint,
-                "verification_status": verification["status"],
-                "verified_by": verified_by,
-            },
+            "policy_context": policy_context,
             "verification": json.dumps(verification, separators=(",", ":")),
             "supersedes": None,
             "status": "active",
@@ -303,6 +309,7 @@ class SupabaseDecisionMetadataStore:
         if not isinstance(rows, list):
             raise ExperienceStoreUnavailable("Brain experience database returned an invalid record list")
 
+        query_vec = semantic_encoder.encode(goal)
         grouped: dict[str, dict[str, Any]] = defaultdict(
             lambda: {"success": 0, "failure": 0, "similarity": 0.0, "strategy": None, "evidence": []}
         )
@@ -327,7 +334,11 @@ class SupabaseDecisionMetadataStore:
             if not isinstance(strategy, dict) or not isinstance(fingerprint, str):
                 continue
             prior_terms = set(policy.get("goal_term_hmacs") or [])
-            similarity = 1.0 if policy.get("goal_fingerprint") == goal_digest else _jaccard(query_terms, prior_terms)
+            if policy.get("goal_fingerprint") == goal_digest:
+                similarity = 1.0
+            else:
+                lexical = _jaccard(query_terms, prior_terms)
+                similarity = semantic_encoder.hybrid_similarity(lexical, query_vec, policy.get("goal_embedding"))
             if similarity < 0.25:
                 continue
             bucket = grouped[fingerprint]
