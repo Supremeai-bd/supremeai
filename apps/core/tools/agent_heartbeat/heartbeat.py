@@ -90,11 +90,21 @@ class HeartbeatClient:
         }
         if task:
             body["task"] = task
+        headers = {"Content-Type": "application/json"}
+        # বাংলা (Dynamic Audit crack 6a): mesh credential configured থাকলে পাঠাও —
+        # server-side gate (mesh plane) credential ছাড়া heartbeat-কে
+        # unauthenticated ধরে task dispatch দেয় না।
+        _mesh_secret = os.environ.get("MESH_SHARED_SECRET", "").strip()
+        if _mesh_secret:
+            headers["X-Mesh-Secret"] = _mesh_secret
+        _worker_token = os.environ.get("WORKER_AUTH_TOKEN", "").strip()
+        if _worker_token:
+            headers["Authorization"] = f"Bearer {_worker_token}"
         try:
             req = urllib.request.Request(
                 self.url,
                 data=json.dumps(body).encode(),
-                headers={"Content-Type": "application/json"},
+                headers=headers,
             )
             with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as resp:
                 ok = 200 <= resp.status < 300
