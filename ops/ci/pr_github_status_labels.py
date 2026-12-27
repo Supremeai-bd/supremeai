@@ -23,6 +23,8 @@ ADVISORY_CHECK_NAMES = frozenset({
     "SLE Receipt (measurement)",
     "Cache pressure cleanup (storage-aware)",
     "Nightly · Cache pressure cleanup (fallback)",
+    "🔀 Active Backend Slot Status (Slot A vs Slot B)",
+    "🧹 Auto-Prune Actions Caches (>= 8GB)",
 })
 
 # বাংলা (#2089 deadlock): এই check-গুলো **queue-ই** তৈরি করে, কাজের ফলাফল নয়।
