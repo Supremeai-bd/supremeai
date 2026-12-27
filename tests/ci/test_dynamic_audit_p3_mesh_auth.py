@@ -30,7 +30,7 @@ def _fake_request(headers: dict[str, str] | None = None) -> Request:
 
 
 def test_mesh_token_helpers(monkeypatch):
-    from api.routes.mesh_tasks import mesh_auth_configured, valid_mesh_token
+    from core.api.routes.mesh_tasks import mesh_auth_configured, valid_mesh_token
 
     monkeypatch.delenv("WORKER_AUTH_TOKEN", raising=False)
     monkeypatch.delenv("INTERNAL_API_KEY", raising=False)
@@ -48,7 +48,7 @@ def test_mesh_token_helpers(monkeypatch):
 
 
 def test_mesh_auto_dispatch_toggle(monkeypatch):
-    from api.routes.mesh import _mesh_auto_dispatch_enabled
+    from core.api.routes.mesh import _mesh_auto_dispatch_enabled
 
     monkeypatch.delenv("MESH_AUTO_DISPATCH", raising=False)
     assert _mesh_auto_dispatch_enabled() is True
@@ -60,7 +60,7 @@ def test_mesh_auto_dispatch_toggle(monkeypatch):
 
 
 def test_mailbox_gate_enforces_when_configured(monkeypatch):
-    from api.routes.mesh_mailbox import _verify_mesh_mailbox_auth
+    from core.api.routes.mesh_mailbox import _verify_mesh_mailbox_auth
 
     for var in ("WORKER_AUTH_TOKEN", "INTERNAL_API_KEY", "SUPREMEAI_API_KEY", "ALLOW_TEST_AUTH_BYPASS"):
         monkeypatch.delenv(var, raising=False)
