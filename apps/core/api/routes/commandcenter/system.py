@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends
+from core.monitoring.logging_config import logger
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from api.dependencies import get_current_admin
@@ -54,18 +55,62 @@ def get_config():
 
 
 @router.post("/system/config")
-def update_config(payload: ConfigUpdatePayload):
-    return {"message": "updated"}
+async def update_config(payload: ConfigUpdatePayload):
+    # বাংলা (Dynamic Audit crack 2): আগে {"message": "updated"} ফেরত দিত অথচ কোনো
+    # লেখা হতো না — fake-success। এখন আসল পথ: registry validation (unknown key →
+    # 422 fail-closed) → ConfigService.set_config (version bump + config_audit)।
+    # Backend unavailable → সৎ 503, কখনো ভুয়া success নয়।
+    from core.services.config_errors import (
+        ConfigBackendUnavailable,
+        ConfigWriteError,
+        UnknownConfigKey,
+    )
+    from core.services.config_service import ConfigService
+
+    from core.api.routes.config_routes import db as _config_db
+
+    try:
+        validated = ConfigService.validate_for_write(payload.key, payload.value)
+    except UnknownConfigKey as exc:
+        raise HTTPException(status_code=422, detail="Unknown configuration key") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Invalid configuration value") from exc
+    try:
+        await ConfigService.set_config(
+            payload.key,
+            validated,
+            actor="commandcenter",
+            writer=_config_db.set_config,
+        )
+    except ConfigBackendUnavailable as exc:
+        logger.warning("commandcenter config write unavailable: %s", exc)
+        raise HTTPException(status_code=503, detail="Configuration backend unavailable") from exc
+    except ConfigWriteError as exc:
+        logger.error("commandcenter config write failed: %s", exc)
+        raise HTTPException(status_code=502, detail="Configuration write failed") from exc
+    return {"status": "success", "key": payload.key, "value": validated}
 
 
 @router.get("/system/flags")
 def get_flags():
-    return []
+    # বাংলা (Dynamic Audit crack 2): আগে [] stub — এখন feature_flags টেবিলের
+    # আসল তালিকা (endpoints_flags-এর shared reader দিয়ে)।
+    from core.api.routes.admin_dashboard.endpoints_flags import _flags_table, _require_db, _row_to_flag
+
+    db = _require_db()
+    rows = _flags_table(db).select("*").execute().data or []
+    return [_row_to_flag(row) for row in rows]
 
 
 @router.post("/system/flags")
 def update_flags(payload: FlagsUpdatePayload):
-    return {"message": "updated"}
+    # বাংলা (Dynamic Audit crack 2): আগে fake "updated" — এখন config_flag_set
+    # RPC-তে আসল upsert + audit (feature_flags-এর shared writer)।
+    from core.api.routes.admin_dashboard.endpoints_flags import upsert_feature_flag
+
+    return upsert_feature_flag(
+        {"name": payload.flag, "enabled": payload.enabled}, actor="commandcenter"
+    )
 
 
 @router.get("/system/workspaces")

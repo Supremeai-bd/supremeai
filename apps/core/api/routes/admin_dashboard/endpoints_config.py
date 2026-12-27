@@ -12,7 +12,7 @@ from core.errors.error_bus import with_error_bus
 from core.monitoring.logging_config import logger
 
 from ._router import router
-from .endpoints_crud import _load_json_data, _save_json_data
+from .endpoints_crud import _load_json_data, _save_json_data, _validate_raw_write_payload
 
 
 def get_env_etag(redis_key: str = "config:env_etag") -> str:
@@ -118,6 +118,7 @@ def update_config(payload: dict):
     # তাই traversal-এ একটি বাড়তি ".." যোগ করা হয়েছে — resolved path আগের মতোই
     # <backend>/data/settings.json (আগের single-file মডিউলের সাথে আচরণে সমতুল্য)।
 
+    payload = _validate_raw_write_payload(payload)
     config = _load_json_data(
         os.path.join(os.path.dirname(__file__), "..", "..", "..", "data", "settings.json"), {}
     )
