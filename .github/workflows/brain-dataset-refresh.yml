@@ -52,7 +52,8 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --max-prs "${{ inputs.max_prs || '300' }}" \
             --out pr_review_dataset.jsonl \
-            --summary pr_review_dataset.summary.json
+            --summary pr_review_dataset.summary.json \
+            --failures-out failure_traces.jsonl
       - name: Train NB + gate report (P2, advisory)
         continue-on-error: true
         run: |
@@ -74,6 +75,7 @@ jobs:
           path: |
             pr_review_dataset.jsonl
             pr_review_dataset.summary.json
+            failure_traces.jsonl
             brain_pr_triage_report.json
             shadow_report.json
           if-no-files-found: error
