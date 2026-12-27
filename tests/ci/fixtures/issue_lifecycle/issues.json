@@ -1,1 +1,94 @@
-WwogewogICJudW1iZXIiOiAxMDEsCiAgInRpdGxlIjogIm1lcmdlZCBmdWxsIFBSIOCmluCni+CmsuCmviDgpofgprjgp43gpq/gp4EiLAogICJzdGF0ZSI6ICJvcGVuIiwKICAibGFiZWxzIjogWwogICB7CiAgICAibmFtZSI6ICJuby1wciIKICAgfQogIF0sCiAgImFzc2lnbmVlcyI6IFtdLAogICJ1cGRhdGVkQXQiOiAiMjAyNi0xMS0wMVQwMDowMDowMFoiCiB9LAogewogICJudW1iZXIiOiAxMDIsCiAgInRpdGxlIjogInBhcnRpYWwgcmVmcyBtZXJnZSIsCiAgInN0YXRlIjogIm9wZW4iLAogICJsYWJlbHMiOiBbCiAgIHsKICAgICJuYW1lIjogImhhcy1wciIKICAgfQogIF0sCiAgImFzc2lnbmVlcyI6IFtdLAogICJ1cGRhdGVkQXQiOiAiMjAyNi0xMS0wMVQwMDowMDowMFoiCiB9LAogewogICJudW1iZXIiOiAxMDMsCiAgInRpdGxlIjogInN0YWxlIGNsYWltICjgpqjgpqTgp4Hgpqgg4KaV4KeN4Kay4KeH4KaH4KauIOCmqOCnh+CmhykiLAogICJzdGF0ZSI6ICJvcGVuIiwKICAibGFiZWxzIjogWwogICB7CiAgICAibmFtZSI6ICJzdGF0dXM6Y2xhaW1lZCIKICAgfQogIF0sCiAgImFzc2lnbmVlcyI6IFtdLAogICJ1cGRhdGVkQXQiOiAiMjAyNi0xMS0wMVQwMDowNTowMFoiCiB9LAogewogICJudW1iZXIiOiAxMDQsCiAgInRpdGxlIjogInN0YWxlIGNsYWltICsg4Kao4Kak4KeB4KaoIOCmleCnjeCmsuCnh+Cmh+CmriIsCiAgInN0YXRlIjogIm9wZW4iLAogICJsYWJlbHMiOiBbCiAgIHsKICAgICJuYW1lIjogInN0YXR1czpjbGFpbWVkIgogICB9CiAgXSwKICAiYXNzaWduZWVzIjogW10sCiAgInVwZGF0ZWRBdCI6ICIyMDI2LTExLTAxVDAxOjAwOjAwWiIKIH0sCiB7CiAgIm51bWJlciI6IDEwNSwKICAidGl0bGUiOiAicmVvcGVuIGFmdGVyIG1lcmdlIiwKICAic3RhdGUiOiAib3BlbiIsCiAgImxhYmVscyI6IFtdLAogICJhc3NpZ25lZXMiOiBbXSwKICAidXBkYXRlZEF0IjogIjIwMjYtMTEtMDFUMDA6MDA6MDBaIgogfSwKIHsKICAibnVtYmVyIjogMTA2LAogICJ0aXRsZSI6ICJkZWxpdmVyeSBvcmRlciBhbm9tYWx5ICMxMDEg4Kan4Kaw4Kao4KeH4KawIiwKICAic3RhdGUiOiAib3BlbiIsCiAgImxhYmVscyI6IFtdLAogICJhc3NpZ25lZXMiOiBbXSwKICAidXBkYXRlZEF0IjogIjIwMjYtMTEtMDFUMDA6MDA6MDBaIgogfSwKIHsKICAibnVtYmVyIjogMTA3LAogICJ0aXRsZSI6ICJtaXJyb3IgY29uZmxpY3QiLAogICJzdGF0ZSI6ICJvcGVuIiwKICAibGFiZWxzIjogW10sCiAgImFzc2lnbmVlcyI6IFtdLAogICJ1cGRhdGVkQXQiOiAiMjAyNi0xMS0wMVQwMDowMDowMFoiCiB9LAogewogICJudW1iZXIiOiAxMDgsCiAgInRpdGxlIjogInRpdGxlLW9ubHkgcmVmICMxMDEiLAogICJzdGF0ZSI6ICJvcGVuIiwKICAibGFiZWxzIjogW10sCiAgImFzc2lnbmVlcyI6IFtdLAogICJ1cGRhdGVkQXQiOiAiMjAyNi0xMS0wMVQwMDowMDowMFoiCiB9LAogewogICJudW1iZXIiOiA5MDEsCiAgInRpdGxlIjogImJyYW5jaC1zaWduYWwtb25seSBtZXJnZWQg4KaV4Ka+4KacIChjbG9zaW5nLXJlZiDgpqjgp4fgpocsICMyODkyKSIsCiAgInN0YXRlIjogIm9wZW4iLAogICJsYWJlbHMiOiBbXSwKICAiYXNzaWduZWVzIjogW10sCiAgInVwZGF0ZWRBdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwWiIKIH0KXQ==
+[
+ {
+  "number": 101,
+  "title": "merged full PR খোলা ইস্যু",
+  "state": "open",
+  "labels": [
+   {
+    "name": "no-pr"
+   }
+  ],
+  "assignees": [],
+  "updatedAt": "2026-11-01T00:00:00Z"
+ },
+ {
+  "number": 102,
+  "title": "partial refs merge",
+  "state": "open",
+  "labels": [
+   {
+    "name": "has-pr"
+   }
+  ],
+  "assignees": [],
+  "updatedAt": "2026-11-01T00:00:00Z"
+ },
+ {
+  "number": 103,
+  "title": "stale claim (নতুন ক্লেইম নেই)",
+  "state": "open",
+  "labels": [
+   {
+    "name": "status:claimed"
+   }
+  ],
+  "assignees": [],
+  "updatedAt": "2026-11-01T00:05:00Z"
+ },
+ {
+  "number": 104,
+  "title": "stale claim + নতুন ক্লেইম",
+  "state": "open",
+  "labels": [
+   {
+    "name": "status:claimed"
+   }
+  ],
+  "assignees": [],
+  "updatedAt": "2026-11-01T01:00:00Z"
+ },
+ {
+  "number": 105,
+  "title": "reopen after merge",
+  "state": "open",
+  "labels": [],
+  "assignees": [],
+  "updatedAt": "2026-11-01T00:00:00Z"
+ },
+ {
+  "number": 106,
+  "title": "delivery order anomaly #101 ধরনের",
+  "state": "open",
+  "labels": [],
+  "assignees": [],
+  "updatedAt": "2026-11-01T00:00:00Z"
+ },
+ {
+  "number": 107,
+  "title": "mirror conflict",
+  "state": "open",
+  "labels": [],
+  "assignees": [],
+  "updatedAt": "2026-11-01T00:00:00Z"
+ },
+ {
+  "number": 108,
+  "title": "title-only ref #101",
+  "state": "open",
+  "labels": [],
+  "assignees": [],
+  "updatedAt": "2026-11-01T00:00:00Z"
+ },
+ {
+  "number": 901,
+  "title": "branch-signal-only merged work (no closing-ref)",
+  "state": "open",
+  "labels": [
+   {
+    "name": "status:unclaimed"
+   }
+  ],
+  "assignees": [],
+  "updatedAt": "2026-11-01T00:00:00Z"
+ }
+]
