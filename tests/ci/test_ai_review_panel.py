@@ -197,3 +197,22 @@ def test_suspended_provider_lane_stops_immediately():
     assert calls == [("gemini", "g1"), ("groq", "groq-m")]
     assert report["suspended_providers"] == ["gemini"] and report["skipped_dead"] == 1
     assert report["failures"] == {"gemini suspended": 1}
+
+
+def test_panel_deadline_stops_further_attempts():
+    """Audit §12: মোট সময়সীমা পেরোলে নতুন provider attempt বন্ধ (timeout spiral রোধ)।"""
+    import time as _time
+
+    providers = [{"name": f"p{i}", "model": "m", "key": f"k{i}"} for i in range(3)]
+
+    def slow_call(provider, prompt):
+        _time.sleep(0.05)
+        return ("junk", "timeout")
+
+    report: dict = {}
+    pol = dict(POL, panel_size=3, panel_escalate=False, panel_deadline_s=0.01)
+    votes = panel.ask_panel("prompt", pol, providers, set(), slow_call,
+                            lambda text: None, report=report)
+    assert votes == []
+    assert report["attempts"] == 1
+    assert report["deadline_hit"] is True
