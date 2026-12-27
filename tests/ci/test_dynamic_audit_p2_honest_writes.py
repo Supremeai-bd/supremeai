@@ -1,29 +1,18 @@
-"""Phase P2 (cracks 2+3): honest admin writes — commandcenter wired to
-real writers (no fake success), raw-write bounds, atomic JSON saves."""
+"""Dynamic-audit P2 honest admin writes tests (cracks 2+3)."""
 
 from __future__ import annotations
 
-import importlib
 import json
 import sys
 from pathlib import Path
 
 import pytest
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from starlette.requests import Request
 
-ROOT = Path(__file__).resolve().parents[2]
-GATEWAY_DIR = ROOT / "apps" / "gateway"
-if str(GATEWAY_DIR) not in sys.path:
-    sys.path.insert(0, str(GATEWAY_DIR))
-
-
-def _fake_request(headers: dict[str, str] | None = None) -> Request:
-    raw = [[k.lower().encode(), v.encode()] for k, v in (headers or {}).items()]
-    return Request({"type": "http", "headers": raw})
-
-
+_GATEWAY = Path(__file__).resolve().parents[2] / "apps" / "gateway"
+if str(_GATEWAY) not in sys.path:
+    sys.path.insert(0, str(_GATEWAY))
 
 # ── crack 3: atomic save + raw-write bounds ─────────────────────────────────
 
@@ -87,8 +76,9 @@ def test_commandcenter_config_post_wires_real_writer(monkeypatch):
 
 
 def test_commandcenter_config_post_honest_errors(monkeypatch):
-    from core.services import config_service as cs
     from core.services.config_errors import ConfigBackendUnavailable, UnknownConfigKey
+
+    from core.services import config_service as cs
 
     client = _commandcenter_client(monkeypatch)
 
