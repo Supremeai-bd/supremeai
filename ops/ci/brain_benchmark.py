@@ -112,17 +112,10 @@ def run_benchmark() -> dict:
 
 
 def _self_test() -> int:
-    ok = True
+    from _guard_selftest import SelfTestRunner
 
-    def expect(label: str, violations: list[str], should_fail: bool) -> None:
-        nonlocal ok
-        failed = len(violations) > 0
-        good = failed == should_fail
-        ok = ok and good
-        print(f"self-test {label}: {'OK' if good else 'FAIL'} ({len(violations)} violation(s))")
-        if not good:
-            for v in violations:
-                print(f"  ! {v}")
+    runner = SelfTestRunner("brain_benchmark")
+    expect = runner.expect
 
     baseline = {"total_cases": 100, "overall_pass_rate_pct": 98.0,
                 "by_category_pass_rate_pct": {"route": 100.0, "abstain": 90.0}}
@@ -146,22 +139,21 @@ def _self_test() -> int:
     rates = rates_from_report({"total": 4, "passed": 3,
                                "by_category": {"a": {"passed": 1, "total": 2},
                                                "b": "2/2"}})
-    good = rates["overall_pct"] == 75.0 and rates["by_category_pct"] == {"a": 50.0, "b": 100.0}
-    ok = ok and good
-    print(f"self-test report normalization: {'OK' if good else 'FAIL'} ({rates})")
+    runner.record(
+        "report normalization",
+        rates["overall_pct"] == 75.0 and rates["by_category_pct"] == {"a": 50.0, "b": 100.0},
+        str(rates),
+    )
 
     # Real golden suite loads and meets the structural floor count.
     try:
         cases = _load_golden_eval().load_cases()
         good = len(cases) >= 57
-    except Exception as exc:  
+    except Exception as exc:
         good = False
         print(f"self-test golden load detail: {exc}")
-    ok = ok and good
-    print(f"self-test golden suite loads (>=57 cases): {'OK' if good else 'FAIL'}")
-
-    print("brain_benchmark self-test:", "OK" if ok else "FAIL")
-    return 0 if ok else 1
+    runner.record("golden suite loads (>=57 cases)", good)
+    return runner.finish()
 
 
 def main(argv: list[str] | None = None) -> int:

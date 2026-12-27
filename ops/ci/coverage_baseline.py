@@ -118,14 +118,10 @@ def _load_baseline(path: Path = BASELINE_PATH) -> dict:
 
 
 def _self_test() -> int:
-    ok = True
+    from _guard_selftest import SelfTestRunner
 
-    def expect(label: str, violations: list[str], should_fail: bool) -> None:
-        nonlocal ok
-        failed = len(violations) > 0
-        good = failed == should_fail
-        ok = ok and good
-        print(f"self-test {label}: {'OK' if good else 'FAIL'} ({len(violations)} violation(s))")
+    runner = SelfTestRunner("coverage_baseline")
+    expect = runner.expect
 
     base = {"a.py": 90.0, "b.py": 50.0}
     expect("within tolerance passes",
@@ -155,12 +151,9 @@ def _self_test() -> int:
                        cwd=str(work), env=env, capture_output=True, timeout=120, check=False)
         files = json.loads((work / "cov.json").read_text(encoding="utf-8")).get("files") or {}
         pct = _percent_for(files, "crit.py")
-        good = pct is not None and 0 < pct < 100
-        ok = ok and good
-        print(f"self-test synthetic measurement: {'OK' if good else 'FAIL'} (crit.py={pct}%)")
+        runner.record("synthetic measurement", pct is not None and 0 < pct < 100, f"crit.py={pct}%")
 
-    print("coverage_baseline self-test:", "OK" if ok else "FAIL")
-    return 0 if ok else 1
+    return runner.finish()
 
 
 def main(argv: list[str] | None = None) -> int:

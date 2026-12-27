@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import fnmatch
 import subprocess
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -83,18 +82,10 @@ def check(root: Path = ROOT) -> list[str]:
 
 
 def _self_test() -> int:
-    ok = True
+    from _guard_selftest import SelfTestRunner
 
-    def expect(label: str, violations: list[str], should_fail: bool) -> None:
-        nonlocal ok
-        failed = len(violations) > 0
-        good = failed == should_fail
-        ok = ok and good
-        print(f"self-test {label}: {'OK' if good else 'FAIL'} "
-              f"({len(violations)} violation(s))")
-        if not good:
-            for v in violations:
-                print(f"  ! {v}")
+    runner = SelfTestRunner("ownership_check")
+    expect = runner.expect
 
     # NOTE: fixture paths are synthetic on purpose. The architecture
     # guardian turns clean "*.py" path literals into string edges; using a
@@ -124,22 +115,19 @@ def _self_test() -> int:
     expect("directory prefix pattern matches",
            evaluate([(".github/constitution/**", ["@owner"])], tracked), False)
 
-    print("ownership_check self-test:", "OK" if ok else "FAIL")
-    return 0 if ok else 1
+    return runner.finish()
 
 
 def main(argv: list[str] | None = None) -> int:
-    argv = list(sys.argv[1:] if argv is None else argv)
-    if "--self-test" in argv:
-        return _self_test()
-    violations = check()
-    if violations:
-        print(f"ownership: {len(violations)} violation(s)")
-        for v in violations:
-            print(f"  FAIL {v}")
-        return 1
-    print("ownership: OK (CODEOWNERS Tier A patterns live, owned, and narrow)")
-    return 0
+    from _guard_selftest import run_violation_cli
+
+    return run_violation_cli(
+        "ownership",
+        "OK (CODEOWNERS Tier A patterns live, owned, and narrow)",
+        check,
+        _self_test,
+        argv,
+    )
 
 
 if __name__ == "__main__":
