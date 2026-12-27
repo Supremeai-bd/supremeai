@@ -346,3 +346,17 @@ def test_brain_panel_skip_default_off_even_with_env(monkeypatch, capsys, tmp_pat
     assert review.review_pr("o/r", 42, True, dict(POL), tmp_path) == "dry-run"
     out = capsys.readouterr().out
     assert "test-model" in out and "LLM panel skip" not in out
+
+
+def test_panel_skip_flags_pinned_off_in_code_and_rules():
+    """Audit §7 regression pin: brain_panel_skip code-default ও rules দুই জায়গাতেই OFF।
+
+    (flow আচরণ test_brain_panel_skip_default_off_even_with_env পিন করে; এটা config-দিকের পিন —
+    কোনো একটি জায়গায় দুর্ঘটনাক্রমে ON হলেই এই টেস্ট লাল হবে।)
+    """
+    assert review.DEFAULT_POLICY["brain_panel_skip"] is False
+    assert review.load_policy()["brain_panel_skip"] is False
+
+
+def test_panel_deadline_default_bounded():
+    assert 0 < review.DEFAULT_POLICY["panel_deadline_s"] <= 300

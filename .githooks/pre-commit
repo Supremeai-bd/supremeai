@@ -1,0 +1,4 @@
+#!/bin/sh
+# Audit §7: staged diff-এ credential pattern থাকলে commit আটকায়।
+# সক্রিয় করতে: git config core.hooksPath .githooks
+exec python3 "$(git rev-parse --show-toplevel)/ops/ci/precommit_secret_scan.py" --staged

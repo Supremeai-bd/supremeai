@@ -21,6 +21,41 @@
 #             release · db · codemod · knowledge · ops · security
 
 tools:
+  - path: ops/ci/direct_llm_surface_guard.py
+    category: ops
+    purpose: Audit §8/§18 - blocks NEW direct-Gemini SDK surfaces in public-mirror beyond the 14-file baseline (P4 gateway centralization tracker).
+    when: CI guard / nightly health / pre-commit (see script docstring).
+    command: python ops/ci/direct_llm_surface_guard.py --help
+    requires: Python; কোনো script-এর জন্য network ছাড়া dry-run/default যথেষ্ট
+    help_safe: true
+  - path: ops/ci/check_bundle_budget.py
+    category: ops
+    purpose: Audit §8 - web bundle size gate — fails when dist JS/total exceeds config/bundle-budget.json.
+    when: CI guard / nightly health / pre-commit (see script docstring).
+    command: python ops/ci/check_bundle_budget.py --help
+    requires: Python; কোনো script-এর জন্য network ছাড়া dry-run/default যথেষ্ট
+    help_safe: true
+  - path: ops/ci/provider_key_health.py
+    category: ops
+    purpose: Audit §4/§17 - provider API-key health probe (dry-run default; --run classifies valid/auth_fail/quota/suspended without printing key values).
+    when: CI guard / nightly health / pre-commit (see script docstring).
+    command: python ops/ci/provider_key_health.py --help
+    requires: Python; কোনো script-এর জন্য network ছাড়া dry-run/default যথেষ্ট
+    help_safe: true
+  - path: ops/ci/bangla_wer.py
+    category: ops
+    purpose: Audit §10 - Bangla/Banglish STT word-error-rate over ref/hyp pairs (JSONL or aligned text files).
+    when: CI guard / nightly health / pre-commit (see script docstring).
+    command: python ops/ci/bangla_wer.py --help
+    requires: Python; কোনো script-এর জন্য network ছাড়া dry-run/default যথেষ্ট
+    help_safe: true
+  - path: ops/ci/precommit_secret_scan.py
+    category: ops
+    purpose: Audit §7 - staged-diff credential-pattern scanner for .githooks/pre-commit (matched values never printed).
+    when: CI guard / nightly health / pre-commit (see script docstring).
+    command: python ops/ci/precommit_secret_scan.py --help
+    requires: Python; কোনো script-এর জন্য network ছাড়া dry-run/default যথেষ্ট
+    help_safe: true
   - path: ops/ci/dead_env_report.py
     category: audit
     purpose: Report dead/unused environment variables across the repository for cost and config hygiene.
