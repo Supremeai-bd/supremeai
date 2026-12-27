@@ -47,6 +47,11 @@ WEEKLY_ONLY = {
     "docs-garbage-sweep", "chaos-suite", "browser-e2e", "silent-error",
     "constitution", "self-audit", "automation-watchdog", "ecosystem-scout", "garak-redteam",
     "codeql-weekly", "osv-full",
+    # বাংলা (2026-12-27 sync): workflow-এ এরা weekly cron ('0 21 * * 6')-only —
+    # daily truth-table থেকে বাদ; weekly-তে চলে। golden-eval জুটি arm-driven
+    # (harness = `golden-eval` arm, gate = harness-success নির্ভর) — dispatch টেস্টে আলাদা।
+    "docs-auto-regen", "env-example-auto-sync", "full-suite-ratchet",
+    "script-index-auto-regen", "golden-eval-harness", "golden-eval-gate",
 }
 # The workflow dispatch evaluator models only the two supported schedule payloads.
 DAILY_SCHEDULE = "0 21 * * 0-5"
@@ -190,9 +195,15 @@ def test_sunday_schedule_runs_daily_and_weekly_tiers(online):
     assert jobs == expected
 
 
-@pytest.mark.parametrize("job", sorted(WEEKLY_ONLY - {"deep-audit-local", "deep-audit"}))
+@pytest.mark.parametrize("job", sorted(WEEKLY_ONLY - {"deep-audit-local", "deep-audit", "golden-eval-harness", "golden-eval-gate"}))
 def test_weekly_jobs_remain_available_by_explicit_dispatch(job):
     assert enabled(job, arms=job)
+
+
+def test_golden_eval_arm_still_dispatches_harness_and_gate():
+    # বাংলা: harness নিজে arm নয় — `golden-eval` arm চালায়; gate harness সফল হলেই।
+    assert enabled("golden-eval-harness", arms="golden-eval")
+    assert enabled("golden-eval-gate", arms="golden-eval")
 
 
 @pytest.mark.parametrize("online", [True, False])
