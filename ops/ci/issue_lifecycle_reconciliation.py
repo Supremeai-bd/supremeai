@@ -33,6 +33,9 @@
      চেয়ে নতুন → delivery order সন্দেহজনক → UNKNOWN।
   7. ``mirror_state_conflict``       — cross-repo mirror জোড়ার state অসামঞ্জস্য → UNKNOWN।
   8. ``title_only_linkage``          — একমাত্র title-ম্যাচ → কোনো সিদ্ধান্তে ব্যবহার-অযোগ্য।
+  9. ``merged_work_no_closing_ref``  — merged PR + branch-signal (`agent/<N>-*`) কিন্তু বডিতে
+     explicit closing/ref marker নেই (#2892) → রিভিউ-প্রম্পট (বাস্তব-প্রমাণ: PR #2869 merged
+     হলেও বডি-marker অনুপস্থিতিতে #2847 সেটল হয়নি)।
 
 ব্যবহার::
 
@@ -279,6 +282,50 @@ def _findings_merged_work_open(issues, pr_by_issue_close, pr_by_issue_refs) -> L
     return findings
 
 
+def _findings_merged_work_branch_only(
+    issues, pr_by_issue_branch, pr_by_issue_close, pr_by_issue_refs
+) -> List[Dict[str, Any]]:
+    """#2892: merged branch-signal PR, কিন্তু বডিতে explicit closing/ref marker নেই।
+
+    বাংলা: বাস্তব-প্রমাণ — PR #2869 (ইস্যু #2847-এর ফিক্স) merged, কিন্তু বডিতে
+    ``Closes/Fixes/Resolves #N`` ছিল না — কেবল title-মার্কার ``(#N)``; ফলে
+    closingIssuesReference-চুক্তির reconciler সেটল করতে পারেনি এবং ইস্যু
+    আজও status:unclaimed। এই ক্যাটাগরি সেই স্টেল-চক্র ধরে — branch-signal
+    (`agent/<N>-*`) একা যথেষ্ট নয়, কিন্তু রিভিউ-প্রম্পটের জন্য অপরিহার্য।
+    fail-closed: শুধু রিপোর্ট; auto-close নয় (read-only চুক্তি অপরিবর্তিত)।
+    """
+    findings: List[Dict[str, Any]] = []
+    for issue in issues:
+        num = issue.get("number")
+        if not num or str(issue.get("state") or "").lower() != "open":
+            continue
+        # বাংলা: এই PR গুলো close/refs ইনডেক্সে নেই — বডিতে কোনো explicit linkage নেই;
+        # শুধু branch-নামে ইস্যু-নম্বরের উপস্থিতি (secondary signal, #2119)।
+        body_linked_prs = {id(p) for p in (
+            pr_by_issue_close.get(int(num), []) + pr_by_issue_refs.get(int(num), []))}
+        merged_branch_only = [
+            p for p in pr_by_issue_branch.get(int(num), [])
+            if str(p.get("state") or "").lower() == "closed" and p.get("merged")
+            and id(p) not in body_linked_prs
+        ]
+        for pr in merged_branch_only:
+            title_marker = bool(
+                re.search(r"#" + str(int(num)) + r"\b", str(pr.get("title") or ""))
+            )
+            branch_name = str(pr.get("headRefName") or pr.get("head_ref") or "")
+            findings.append(_finding(
+                "merged_work_no_closing_ref", int(num), SEV_REVIEW, "no-closing-ref",
+                {"merged_pr": pr.get("number"),
+                 "merged_at": pr.get("merged_at") or pr.get("mergedAt"),
+                 "branch": branch_name, "head_ref": branch_name,
+                 "branch_signal": [int(num)],
+                 "body_linkage": "none", "title_marker_only": title_marker},
+                "merged PR-এ branch-signal আছে কিন্তু বডিতে explicit closing/ref marker নেই — "
+                "PR-লেখক closing-ref যোগ করুন বা operator acceptance-পর্বে সেটল করুন (auto-close নয়)",
+            ))
+    return findings
+
+
 def _findings_label_drift(issues, open_pr_issues: Set[int]) -> List[Dict[str, Any]]:
     findings: List[Dict[str, Any]] = []
     for issue in issues:
@@ -432,12 +479,15 @@ def reconcile(
     comments_by_issue, events_by_issue = _normalize_comments_events(comments_by_issue, events_by_issue)
     mirror_pairs = mirror_pairs or []
 
-    (pr_by_issue_close, pr_by_issue_refs, _pr_by_issue_branch,
+    (pr_by_issue_close, pr_by_issue_refs, pr_by_issue_branch,
      _pr_by_issue_title_only, open_pr_issues, linked_title_only) = _index_prs(prs)
 
     findings: List[Dict[str, Any]] = []
     findings.extend(_findings_title_only(linked_title_only))
     findings.extend(_findings_merged_work_open(issues, pr_by_issue_close, pr_by_issue_refs))
+    # বাংলা (#2892): branch-signal-only merge আলাদা ক্যাটাগরি — স্টেল-চক্রের বাস্তব-প্রমাণ
+    findings.extend(_findings_merged_work_branch_only(
+        issues, pr_by_issue_branch, pr_by_issue_close, pr_by_issue_refs))
     findings.extend(_findings_label_drift(issues, open_pr_issues))
     findings.extend(_findings_stale_claims(
         issues, open_pr_issues, comments_by_issue, events_by_issue, now,
@@ -483,6 +533,8 @@ def _demo_bundle():
          "labels": [], "assignees": [], "updatedAt": t0},
         {"number": 108, "title": "title-only ref #101", "state": "open",
          "labels": [], "assignees": [], "updatedAt": t0},
+        {"number": 109, "title": "branch-signal-only merged কাজ (closing-ref নেই)", "state": "open",
+         "labels": [], "assignees": [], "updatedAt": t0},
     ]
     prs = [
         {"number": 201, "title": "fix: কিছু (#101)", "body": "Closes #101", "state": "closed",
@@ -495,6 +547,9 @@ def _demo_bundle():
          "merged": True, "merged_at": t0, "headRefName": "agent/105-r"},
         {"number": 205, "title": "title-only #108", "body": "কোনো linkage নেই", "state": "open",
          "merged": False, "headRefName": "agent/random-x"},
+        # বাংলা (#2892): title-মার্কার আছে, বডিতে নেই, branch-signal আছে → merged_work_no_closing_ref
+        {"number": 209, "title": "fix(#109)", "body": "কোনো linkage নেই", "state": "closed",
+         "merged": True, "merged_at": t0, "headRefName": "agent/109-fix"},
     ]
     comments = {
         103: [{"createdAt": t1, "body": f"<!-- atomic-claim:issue=103,agent=alpha,ts={t1} -->\nclaim"}],
@@ -538,13 +593,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = parser.parse_args(argv)
 
     if args.self_test:
-        # বাংলা: hermetic ডেমো বান্ডিল — ৮ ক্যাটাগরির প্রতিটি অন্তত একবার ধরা পড়ে কি না
+        # বাংলা: hermetic ডেমো বান্ডিল — ৯ ক্যাটাগরির প্রতিটি অন্তত একবার ধরা পড়ে কি না
         t0 = "2026-12-12T00:00:00Z"
         issues_demo, prs_demo, comments_demo, events_demo, mirrors_demo = _demo_bundle()
         rep = reconcile(issues_demo, prs_demo, comments_demo, events_demo,
                         mirrors_demo, now=_parse_iso(t0))
         needed = {
-            "merged_work_open_issue", "open_pr_label_drift",
+            "merged_work_open_issue", "merged_work_no_closing_ref",
+            "open_pr_label_drift",
             "stale_claim_release_candidate", "claim_conflict_review",
             "reopened_after_merge", "bot_delivery_order_anomaly",
             "mirror_state_conflict", "title_only_linkage",

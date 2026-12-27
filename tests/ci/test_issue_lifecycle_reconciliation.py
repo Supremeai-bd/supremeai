@@ -6,6 +6,8 @@ Two layers, same file:
               read-only চুক্তি (প্রতিটি finding-এ auto_action=None)। শূন্য নেটওয়ার্ক।
   CLI       — fixture bundle দিয়ে subprocess রান (json+text, --strict exit-code)।
 
+#2892 কেস: নতুন ক্যাটাগরি ``merged_work_no_closing_ref`` — branch-signal-only merged PR রিভিউ-প্রম্পট।
+
 Run modes (dual-mode doctrine):
   pytest tests/ci/test_issue_lifecycle_reconciliation.py
   python3 tests/ci/test_issue_lifecycle_reconciliation.py   (stdlib unittest)
@@ -156,6 +158,56 @@ class TestReconcileCategories(unittest.TestCase):
         self.assertEqual(f[0]["status"], "partial-intent")
         self.assertEqual(f[0]["severity"], "review")
 
+    def test_merged_branch_only_pr_without_closing_ref_is_review(self):
+        # #2892: merged PR + branch-signal (agent/10-a), বডিতে কোনো marker নেই → review ফাইন্ডিং
+        rep = reconcile(
+            [_issue(10)],
+            [_pr(20, title="fix(#10)", body="কোনো marker নেই", state="closed", merged=True,
+                branch="agent/10-a")],
+            now=self.now,
+        )
+        f = [x for x in rep["findings"] if x["category"] == "merged_work_no_closing_ref"]
+        self.assertEqual(len(f), 1)
+        self.assertEqual(f[0]["status"], "no-closing-ref")
+        self.assertEqual(f[0]["severity"], "review")
+        self.assertIsNone(f[0]["auto_action"])  # read-only চুক্তি অপরিবর্তিত
+        self.assertTrue(f[0]["evidence"]["title_marker_only"])
+        self.assertEqual(f[0]["evidence"]["branch"], "agent/10-a")
+
+    def test_branch_without_title_marker_still_flagged(self):
+        # title-মার্কার না থাকলেও branch-signal একাই review-প্রম্পট দেয় (সিদ্ধান্ত নয়)
+        rep = reconcile(
+            [_issue(10)],
+            [_pr(20, title="chore", body="nothing relevant", state="closed", merged=True,
+                branch="agent/10-cleanup")],
+            now=self.now,
+        )
+        f = [x for x in rep["findings"] if x["category"] == "merged_work_no_closing_ref"]
+        self.assertEqual(len(f), 1)
+        self.assertFalse(f[0]["evidence"]["title_marker_only"])
+
+    def test_refs_body_pr_not_double_flagged_as_branch_only(self):
+        # বডিতে Refs থাকলে partial-intent ক্যাটাগরিতেই যায় — নতুন ক্যাটাগরিতে ডুপ্লিকেট নয়
+        rep = reconcile(
+            [_issue(10)],
+            [_pr(20, body="Refs #10", state="closed", merged=True, branch="agent/10-a")],
+            now=self.now,
+        )
+        cats = {x["category"] for x in rep["findings"]}
+        self.assertNotIn("merged_work_no_closing_ref", cats)
+        self.assertIn("merged_work_open_issue", cats)
+
+    def test_unmerged_or_closed_issue_branch_only_not_flagged(self):
+        # খোলা (unmerged) PR branch-signal হলে ফ্ল্যাগ নয়; বন্ধ ইস্যুও নয়
+        rep = reconcile(
+            [_issue(10), _issue(11, state="closed")],
+            [_pr(20, title="fix(#10)", body="x", state="open", branch="agent/10-a"),
+             _pr(21, title="fix(#11)", body="x", state="closed", merged=True, branch="agent/11-a")],
+            now=self.now,
+        )
+        cats = {x["category"] for x in rep["findings"]}
+        self.assertNotIn("merged_work_no_closing_ref", cats)
+
     def test_multiple_merged_prs_flagged_for_review(self):
         rep = reconcile(
             [_issue(10)],
@@ -280,7 +332,8 @@ class TestCliFixtures(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         rep = json.loads(r.stdout)
         self.assertEqual(rep["mode"], "dry-run")
-        for cat in ("merged_work_open_issue", "open_pr_label_drift",
+        for cat in ("merged_work_open_issue", "merged_work_no_closing_ref",
+                    "open_pr_label_drift",
                     "stale_claim_release_candidate", "claim_conflict_review",
                     "reopened_after_merge", "bot_delivery_order_anomaly",
                     "mirror_state_conflict", "title_only_linkage"):

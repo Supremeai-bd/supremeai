@@ -41,5 +41,14 @@
   "state": "open",
   "merged": false,
   "headRefName": "agent/random-x"
+ },
+ {
+  "number": 209,
+  "title": "fix(#901)",
+  "body": "branch-signal only — বডিতে explicit closing/ref marker নেই (#2892 প্রমাণ-কেস)",
+  "state": "closed",
+  "merged": true,
+  "merged_at": "2026-11-01T00:00:00Z",
+  "headRefName": "agent/901-fix"
  }
 ]
