@@ -185,7 +185,7 @@ normalization + anonymous e2e (`bridge.guide` executes with no context token).
 schemas collapses per-tool zod validation and blurs the
 tool→provider→action→R-level policy SSoT. That reasoning still holds, and this
 section does not overturn it. It solves the *actual* underlying problem —
-**~178 descriptors in every `tools/list` response** — without merging anything.
+**one descriptor per registered tool in every `tools/list` response** — without merging anything.
 
 ### What was added
 
