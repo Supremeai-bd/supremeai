@@ -185,11 +185,6 @@ on:
         required: false
         default: false
         type: boolean
-      rollback_service:
-        description: 'Service being rolled back — pass-through to housekeeping arm (none = normal run, housekeeping allowed)'
-        required: false
-        default: 'none'
-        type: string
       # ── ৩-স্তর টেস্টিং প্ল্যান (Phase 4): নতুন টেস্টিং আর্মগুলোর ডিসপ্যাচ ইনপুট ──
       # বাংলা মন্তব্য (#1496): load-locust আগেই disabled; তার no-op input slot পুনঃব্যবহার।
       # সুনির্দিষ্ট comma-delimited job ID, spaces ছাড়া; deep-audit tier স্বয়ংক্রিয়।
@@ -568,7 +563,8 @@ jobs:
         (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',housekeeping,'))))
     uses: ./.github/workflows/_ci-ops-sync.yml
     with:
-      rollback_service: ${{ inputs.rollback_service || '' }}
+      # বাংলা: GitHub workflow_dispatch-এ সর্বোচ্চ ২৫টি input সীমা; nightly কখনো rollback নয় তাই স্থির 'none'।
+      rollback_service: 'none'
     permissions:
       contents: read
       pull-requests: read
