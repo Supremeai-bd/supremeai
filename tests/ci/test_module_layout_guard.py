@@ -83,7 +83,7 @@ def test_map_has_provenance_and_is_generated():
 
 def test_new_flat_module_fails_closed():
     """বাংলা: আসল tree-তে একটা ফ্ল্যাট ফাইল যোগ করলে gate লাল হয় (mutation proof)।"""
-    probe = ROOT / "core" / "zz_layout_guard_probe.py"
+    probe = ROOT / "apps" / "core" / "zz_layout_guard_probe.py"
     assert not probe.exists(), "probe ফাইল আগেই আছে — টেস্ট পরিষ্কার করছে না"
     try:
         probe.write_text("VALUE = 1\n", encoding="utf-8")
@@ -107,8 +107,8 @@ def test_shrink_from_main_is_not_a_failure_but_growth_is(tmp_path):
     চোখ এড়ায় না, shrink কখনো প্রতিটি PR-কে জিম্মি করে না।
     """
     root = tmp_path / "repo"
-    (root / "core").mkdir(parents=True)
-    (root / "core" / "a.py").write_text("VALUE = 1\n", encoding="utf-8")
+    (root / "apps" / "core").mkdir(parents=True)
+    (root / "apps" / "core" / "a.py").write_text("VALUE = 1\n", encoding="utf-8")
     current = guard.measure(root)
     guard.write_outputs(current, root)
     baseline = json.loads((root / "config" / "ci" / "module_layout_baseline.json").read_text(encoding="utf-8"))
@@ -118,5 +118,5 @@ def test_shrink_from_main_is_not_a_failure_but_growth_is(tmp_path):
     assert guard.compare(guard.measure(root), baseline) == []
 
     # কিন্তু নতুন ফ্ল্যাট ফাইল = লাল
-    (root / "core" / "new.py").write_text("VALUE = 2\n", encoding="utf-8")
+    (root / "apps" / "core" / "new.py").write_text("VALUE = 2\n", encoding="utf-8")
     assert any("new.py" in problem for problem in guard.compare(guard.measure(root), baseline))
