@@ -33,8 +33,17 @@ LOCAL_MODEL = "supremeai-embed-local-384"
 GEMINI_DEFAULT_MODEL = "text-embedding-004"
 EMBED_DIM = 384
 
-MAX_INPUTS_PER_REQUEST = 2048
-MAX_CHARS_PER_INPUT = 8192
+def _env_positive_int(name: str, default: int) -> int:
+    # বাংলা (Dynamic Audit #15): env override, অবৈধ হলে ডিফল্ট (fail-safe)।
+    try:
+        value = int(os.environ.get(name, ""))
+    except (TypeError, ValueError):
+        return default
+    return value if value > 0 else default
+
+
+MAX_INPUTS_PER_REQUEST = _env_positive_int("EMBED_MAX_INPUTS_PER_REQUEST", 2048)
+MAX_CHARS_PER_INPUT = _env_positive_int("EMBED_MAX_CHARS_PER_INPUT", 8192)
 
 # core/embeddings.py fallback-এর সাথে সামঞ্জস্য: ছোট ইংরেজি stopword সেট
 # (বাংলা টোকেনের জন্য কোনো stopword ফিল্টার নেই — টোকেনাইজেশন ইউনিকোড-সচেতন)।
