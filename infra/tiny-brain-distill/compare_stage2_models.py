@@ -29,6 +29,12 @@ from typing import Any, Callable
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MODELS = ["Qwen/Qwen2.5-0.5B-Instruct", "Qwen/Qwen3.5-0.8B"]
 SYSTEM_PROMPT = "Return a JSON object with strategy_key and strategy_steps for the user goal."
+# বাংলা (audit §11): 512MB Space বাস্তবতা — BF16 ওজন নয়, Q4 GGUF আকারই সিদ্ধান্তের সংখ্যা।
+# মানগুলো আনুমানিক (approx params×0.5B/param @Q4 + overhead); অজানা মডেলে None।
+GGUF_Q4_SIZES_GB: dict[str, float] = {
+    "Qwen/Qwen2.5-0.5B-Instruct": 0.35,
+    "Qwen/Qwen3.5-0.8B": 0.50,
+}
 
 
 def load_dynamic_cases(golden_path: Path, limit: int | None) -> list[dict[str, Any]]:
@@ -101,7 +107,8 @@ def run_compare(models: list[str], cases: list[dict[str, Any]],
                          "step_count_eq": expect.get("step_count_eq"), "grade": verdict,
                          "strategy_key": (parsed or {}).get("strategy_key"),
                          "steps_n": len((parsed or {}).get("strategy_steps") or [])})
-        report["models"][model_id] = {"tally": tally, "cases": rows}
+        report["models"][model_id] = {"tally": tally, "cases": rows,
+                                      "approx_gguf_q4_gb": GGUF_Q4_SIZES_GB.get(model_id)}
     return report
 
 
@@ -146,6 +153,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if not args.run:
         print(f"[dry-run] models={models} dynamic_plan_n={len(cases)}")
+        for m in models:
+            print(f"  {m}: approx Q4 GGUF ~{GGUF_Q4_SIZES_GB.get(m)} GB "
+                  f"({'512MB Space-এ সীমান্তে' if (GGUF_Q4_SIZES_GB.get(m) or 99) > 0.45 else '512MB-এ আরামে'})")
         print("আসল run: --run --confirm-models '<models>' (workflow_dispatch অথবা local)")
         return 0
     if args.confirm_models != args.models:
