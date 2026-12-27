@@ -1,7 +1,8 @@
 """render.yaml ↔ service_registry coverage ratchet (2026-12-07 audit P1).
 
-বাংলা: registry-তে Render-এর ৭টা service, কিন্তু render.yaml blueprint-এ মাত্র ৩টা।
-বাকি ৪টা Render dashboard-এ হাতে বানানো — blueprint থেকে rebuild করলে এগুলো হারাবে।
+বাংলা: registry-তে Render-এর ৮টা service, কিন্তু render.yaml blueprint-এ মাত্র ৩টা।
+বাকি ৫টা (blue/green standby slot-গুলো + brain) Render dashboard-এ হাতে বানানো —
+blueprint থেকে rebuild করলে এগুলো হারাবে।
 এগুলো সরাসরি render.yaml-এ যোগ করলে Blueprint sync duplicate service বানাতে পারে, তাই
 আগে live service blueprint-এ import করতে হবে। ততদিন এই test:
   * gap-টা নাম ধরে স্পষ্ট রাখে (নতুন dashboard-only service যোগ হলে fail);
@@ -18,8 +19,10 @@ REPO = Path(__file__).resolve().parents[2]
 
 # registry key -> why it is not (yet) in render.yaml. Shrink-only.
 DASHBOARD_MANAGED = {
-    "core": "supremeai-primary — created in the Render dashboard; import into the blueprint before adding",
-    "worker": "supremeai-worker — dashboard-managed background worker (core/Dockerfile)",
+    "api_green": "supremeai-api-green — blue/green Slot B (standby); rollout-controller managed, not in the static blueprint",
+    "mcp_green": "supremeai-mcp-green — blue/green Slot B (standby); rollout-controller managed, not in the static blueprint",
+    "worker_blue": "supremeai-worker-blue — blue/green Slot A; created in the Render dashboard, import into the blueprint before adding",
+    "worker_green": "supremeai-worker-green — blue/green Slot B (the scraper node); dashboard-managed, not in the static blueprint",
     "brain": "supremeai-brain — dashboard-managed (core/services/brain/Dockerfile)",
 }
 
@@ -45,7 +48,7 @@ def _blueprint_names() -> set[str]:
 
 def test_registry_parses_and_has_render_services():
     services = _registry_render_services()
-    assert {"api", "scraper", "mcp"} <= set(services), services
+    assert {"api_blue", "api_green", "worker_blue", "worker_green", "mcp_blue", "brain"} <= set(services), services
 
 
 def test_every_render_service_is_in_blueprint_or_explicitly_dashboard_managed():
