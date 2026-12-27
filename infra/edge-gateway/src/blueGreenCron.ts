@@ -99,7 +99,8 @@ async function isHealthResponseReady(kvKey: string, response: Response): Promise
     // বাংলা মন্তব্য (P1-7): MCP-তে optional Kaggle down থাকলে status='degraded' হতে পারে,
     // তবে critical dependency fail হলে বা status down/unhealthy হলে প্রোমোট হবে না।
     return true;
-  } catch {
+  } catch (err) {
+    console.warn('[blueGreenCron] health probe failed:', err instanceof Error ? err.message : String(err));
     return false;
   }
 }

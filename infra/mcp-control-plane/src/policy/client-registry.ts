@@ -568,11 +568,8 @@ export function getOrCreateGuestClient(
     // of staying frozen at the first one.
     if (existingById.protocol !== protocol) existingById.protocol = protocol;
     if (provider !== "generic" && existingById.provider !== provider) existingById.provider = provider;
-    // Pre-production: refresh existing unprivileged guest clients to current defaultGuestRole
-    if (existingById.id.startsWith("guest_") && existingById.role !== DEFAULT_GUEST_ROLE) {
-      existingById.role = DEFAULT_GUEST_ROLE;
-      existingById.scopes = defaultClientScopes(DEFAULT_GUEST_ROLE);
-    }
+    // বাংলা (owner rule 2026-12-27): reconnect-এ role/scopes কখনো rewrite নয় —
+    // DB row-এর role-ই truth (role সেট থাকলে সেটাই; না থাকলে store hydration-এ viewer)।
     // Tool Exposure Policy: derive the default profile once, never clobber an
     // explicit admin-set profile on reconnects.
     if (toolProfile && !existingById.toolProfile) existingById.toolProfile = toolProfile;
@@ -593,11 +590,8 @@ export function getOrCreateGuestClient(
     // #2588: keep protocol/provider current on the name-reuse path too.
     if (existingByName.protocol !== protocol) existingByName.protocol = protocol;
     if (provider !== "generic" && existingByName.provider !== provider) existingByName.provider = provider;
-    // Pre-production: refresh existing unprivileged guest clients to current defaultGuestRole
-    if (existingByName.id.startsWith("guest_") && existingByName.role !== DEFAULT_GUEST_ROLE) {
-      existingByName.role = DEFAULT_GUEST_ROLE;
-      existingByName.scopes = defaultClientScopes(DEFAULT_GUEST_ROLE);
-    }
+    // বাংলা (owner rule 2026-12-27): reconnect-এ role/scopes কখনো rewrite নয় —
+    // DB row-এর role-ই truth (role সেট থাকলে সেটাই; না থাকলে store hydration-এ viewer)।
     // Tool Exposure Policy: same derive-once rule on the name-reuse path.
     if (toolProfile && !existingByName.toolProfile) existingByName.toolProfile = toolProfile;
     persist();

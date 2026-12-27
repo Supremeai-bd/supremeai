@@ -43,6 +43,7 @@ const {
   approveClient,
   changeClientRole,
   clientCredentialId,
+  listClients,
   __setRegistryStoreForTests,
   registerClient,
   resolveClient,
@@ -500,6 +501,29 @@ await check("registry token clients (Bearer) keep working through the slot gate"
   assert.equal(session.role, "agent");
   assert.equal(session.slotVerified, true);
   assert.equal(session.slotId, client.id);
+});
+
+await check("fully anonymous (no name, no credential) -> authDenial, nothing checked (owner rule 2026-12-27)", async () => {
+  const before = listClients().length;
+  const session = await resolveSlotSession(fakeReq("/mcp"), {
+    client: undefined,
+    role: null,
+    tenantId: "tenant_default",
+  });
+  assert.equal(session.authDenial?.code, "no_client_name");
+  assert.equal(session.authenticated, false);
+  assert.equal(listClients().length, before, "anonymous attempt must not create a registry row");
+});
+
+await check("unknown named client -> unknown_name denial and NO phantom registry row", async () => {
+  const before = listClients().length;
+  const session = await resolveSlotSession(fakeReq("/mcp?client=ghost-not-in-db"), {
+    client: undefined,
+    role: null,
+    tenantId: "tenant_default",
+  });
+  assert.equal(session.authDenial?.code, "unknown_name");
+  assert.equal(listClients().length, before, "unknown name must not auto-create a client row");
 });
 
 // ── Summary ─────────────────────────────────────────────────────────────────

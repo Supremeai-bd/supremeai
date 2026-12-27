@@ -416,6 +416,7 @@ export function attachDiscoveryFilter(server: McpServer): void {
           ctx?.clientId,
           ctx?.toolProfile,
           staticFiltered.map((t) => t.name),
+          (toolName) => toolListAccessError(toolName) === null,
         );
         const filtered = staticFiltered.filter((tool) => !dynamicDenied.has(tool.name));
         const page = paginateTools(filtered, cursorFromRequest(request));

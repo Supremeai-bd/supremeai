@@ -21,6 +21,7 @@ const {
   simpleAuthBootReport,
 } = await import("./src/lib/simple_name_auth.js");
 const { writeAuthGuide } = await import("./src/http/common.js");
+const { effectiveClientScopes, primeRoleScopes } = await import("./src/policy/client-scopes.js");
 const { registrySourceReport } = await import("./src/lib/simple_name_auth.js");
 
 let passed = 0;
@@ -201,6 +202,28 @@ check("GET /auth guide answers the whole question in one document", () => {
   assert.ok(json.toggle.includes("MCP_SIMPLE_AUTH=false"));
   // Plain-text rendering (browser/curl without Accept: application/json).
   assert.match(writeAuthGuide(false), /name-only/);
+});
+
+
+check("role unset in DB row -> viewer grant (owner rule 2026-12-27)", () => {
+  const decision = decideNameOnlyAuth(record({ role: "" }));
+  assert.equal(decision.kind, "grant");
+  if (decision.kind === "grant") assert.equal(decision.role, "viewer");
+});
+
+check("typo role -> deny invalid_role (never silent viewer/privesc)", () => {
+  const decision = decideNameOnlyAuth(record({ role: "adminn" }));
+  assert.equal(decision.kind, "deny");
+  if (decision.kind === "deny") assert.equal(decision.status, "invalid_role");
+});
+
+check("effective scopes: client row > DB role_scopes > code defaults", () => {
+  const agent = { role: "agent" as const, scopes: [] as string[] };
+  primeRoleScopes({ agent: ["db:scope"] });
+  assert.deepEqual(effectiveClientScopes(agent), ["db:scope"]);
+  assert.deepEqual(effectiveClientScopes({ role: "agent", scopes: ["row:scope"] }), ["row:scope"]);
+  primeRoleScopes(null);
+  assert.ok(effectiveClientScopes(agent).includes("tools:execute"), "code default fallback intact");
 });
 
 console.log(`\nSimple name auth suite: ${passed} checks passed${process.exitCode ? " (FAILURES present)" : ""}`);
