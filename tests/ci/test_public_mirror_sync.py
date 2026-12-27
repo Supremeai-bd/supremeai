@@ -201,16 +201,19 @@ def test_materialized_push_repairs_public_pointer_and_echo_is_noop(tmp_path, cap
     assert pms.sync("push", private, public) == "in-sync"
 
 
-def test_main_job_hydrates_lfs_and_transport_fix_triggers_repair_push():
-    """বাংলা মন্তব্য: regression test বিদ্যমান unified job-এই hydration ও folder-wise diff sync wiring pin করে।"""
+def test_pull_only_doctrine_hydration_and_direction_wiring():
+    """বাংলা মন্তব্য: 2026-12-26 Frontend-SSOT সিদ্ধান্তে mirror ১-ওয়ে pull-only —
+    core→public অটো-পুশ নেই; hydration (lfs) ও pull+evict wiring pin থাকে,
+    push শাখা Sync step-এর shell গার্ডে module-স্তরে রয়ে গেছে (manual হস্তক্ষেপের পথ)।"""
     workflow = MIRROR_WORKFLOW
-    job = workflow.split("\n  public-mirror-sync:", 1)[1].split("\n  regenerate-architecture-gap-baseline:", 1)[0]
-    assert "lfs: true" in job
-    assert "direction=push" in job
-    assert "direction=pull" in job
-    assert "direction=both" in job
-    assert "ops/ops/public_mirror_sync.py push" in job
-    assert "ops/ops/public_mirror_sync.py pull" in job
+    assert "lfs: true" in workflow
+    # push event-এ direction ইচ্ছাকৃতভাবে খালি (Sync step skip) — SSOT doctrine-এর লাইনসহ
+    assert "Frontend SSOT = supremeai-public" in workflow
+    assert "direction=pull" in workflow
+    assert "direction=push" not in workflow
+    assert "ops/ops/public_mirror_sync.py pull" in workflow
+    assert "ops/ops/public_mirror_sync.py evict" in workflow
+    assert '[ "$DIRECTION" = "push" ]' in workflow
 
 
 # --------------------------------------------------------------------------- #
