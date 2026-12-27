@@ -326,6 +326,60 @@ def _findings_merged_work_branch_only(
     return findings
 
 
+# ---- #2911: push_file blob-damage (branch-ফাইল ডাবল-encode শনাক্তকরণ) --------
+
+_BLOB_BRANCH_ISSUE_RE = re.compile(r"(?:agent|fix|feat|ci|chore|docs|refactor)/(\d+)")
+
+
+def _findings_push_file_blob_damage(
+    branch_files: Optional[List[Dict[str, Any]]] = None,
+) -> List[Dict[str, Any]]:
+    """#2911: base64 double-encode-এ ধ্বংস হওয়া branch-ফাইল → review ফাইন্ডিং।
+
+    বাংলা: বাস্তব-প্রমাণ — ব্রাঞ্চ ``agent/2892-merged-no-closing-ref-review``-এর ৪টি
+    destructive কমিটে প্রতিটি ফাইল নীরবে এক-লাইনের base64-blob হয়ে গিয়েছিল
+    (নেট −১০১৯ লাইন প্লাস ৪)। আকৃতি-আইন: ``line_count<=2 && size_bytes>=4096`` —
+    বাস্তব সোর্স/কনফিগ ফাইল কখনো এই আকৃতিতে বসে না; বসলে কনটেন্ট কোথাও
+    ডাবল-এনকোড হয়েছে। ঐচ্ছিক ``main_line_count`` দেওয়া থাকলে main-এ ফাইলটি
+    কমপক্ষে ১০ লাইন হওয়া বাধ্যতামূলক (main-এও এক-লাইন হলে প্রমাণ নয়)।
+    ইনপুট ঐচ্ছিক (CI-caller-নির্ভর); না দিলে এই ক্যাটাগরি নীরব — প্রমাণ ছাড়া
+    সিদ্ধান্ত নয়। severity=review; auto-action নেই (read-only চুক্তি অপরিবর্তিত)।
+    """
+    findings: List[Dict[str, Any]] = []
+    for item in branch_files or []:
+        if not isinstance(item, dict):
+            continue
+        path = str(item.get("path") or "").strip()
+        branch = str(item.get("branch") or "").strip()
+        try:
+            lines = int(item.get("line_count") or 0)
+            size = int(item.get("size_bytes") or 0)
+        except (TypeError, ValueError):
+            continue
+        if not path or not branch:
+            continue
+        if lines > 2 or size < 4096:
+            continue
+        main_lines_raw = item.get("main_line_count")
+        try:
+            main_lines = int(main_lines_raw) if main_lines_raw is not None else None
+        except (TypeError, ValueError):
+            main_lines = None
+        if main_lines is not None and main_lines < 10:
+            continue
+        m = _BLOB_BRANCH_ISSUE_RE.search(branch)
+        num = int(m.group(1)) if m else 0
+        findings.append(_finding(
+            "push_file_blob_damage", num, SEV_REVIEW, "suspected-base64-blob",
+            {"branch": branch, "path": path, "line_count": lines,
+             "size_bytes": size, "main_line_count": main_lines,
+             "rule": "line_count<=2 && size_bytes>=4096 (&& main_line_count>=10 জানা থাকলে)"},
+            "ব্রাঞ্চ-ফাইল এক-লাইনের base64-blob — push_file content-গার্ড (#2911) সহ "
+            "প্লেইন UTF-8 দিয়ে re-push করুন; নয়তো ব্রাঞ্চ নতুন করে গড়ুন (auto-fix নয়)",
+        ))
+    return findings
+
+
 def _findings_label_drift(issues, open_pr_issues: Set[int]) -> List[Dict[str, Any]]:
     findings: List[Dict[str, Any]] = []
     for issue in issues:
@@ -472,6 +526,7 @@ def reconcile(
     now: Optional[datetime.datetime] = None,
     claim_to_branch_min: float = 10.0,
     branch_to_pr_min: float = 30.0,
+    branch_files: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """সম্পূর্ণ board রিকনসিলিয়েশন — ফেরত দেয় শুধু রিপোর্ট; কোনো op নেই।"""
     if now is None:
@@ -496,6 +551,8 @@ def reconcile(
     findings.extend(_findings_reopened_after_merge(issues, events_by_issue, pr_by_issue_close, pr_by_issue_refs))
     findings.extend(_findings_bot_delivery_order(issues, comments_by_issue))
     findings.extend(_findings_mirror_conflicts(issues, mirror_pairs))
+    # বাংলা (#2911): push_file blob-damage — branch-ফাইল ডাবল-encode শনাক্তকরণ (ঐচ্ছিক ইনপুট)
+    findings.extend(_findings_push_file_blob_damage(branch_files))
 
     counts: Dict[str, int] = {}
     for f in findings:
@@ -570,6 +627,21 @@ def _demo_bundle():
     return issues, prs, comments, events, mirrors
 
 
+# বাংলা (#2911): self-test-এর hermetic blob-damage বান্ডিল — ইস্যু 901-ফিক্স-ব্রাঞ্চের
+# দুই ফাইল ডাবল-encode-এ এক-লাইনের blob হয়ে গেছে (বাস্তব ইনসিডেন্ট-আকৃতি);
+# সুস্থ ফাইল ও সত্যিই ছোট ফাইল দুটোই negative control।
+_DEMO_BRANCH_FILES = [
+    {"branch": "agent/901-fix", "path": "ops/ci/issue_lifecycle_reconciliation.py",
+     "line_count": 1, "size_bytes": 49152},
+    {"branch": "agent/901-fix", "path": "tests/ci/test_issue_lifecycle_reconciliation.py",
+     "line_count": 1, "size_bytes": 21504},
+    {"branch": "agent/901-fix", "path": "ops/ci/healthy_module.py",
+     "line_count": 210, "size_bytes": 8192},
+    {"branch": "agent/901-fix", "path": "config/tiny.json",
+     "line_count": 1, "size_bytes": 512},
+]
+
+
 # ---- CLI (fixture files in; report out; no writes) --------------------------
 
 def _load_json(path: str) -> Any:
@@ -584,6 +656,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--comments", help="comments-by-issue JSON (dict int->list)")
     parser.add_argument("--events", help="events-by-issue JSON (dict int->list)")
     parser.add_argument("--mirror-pairs", help="mirror pairs JSON (list)")
+    parser.add_argument("--branch-files", help="branch file metadata JSON (list; #2911 blob-damage input)")
     parser.add_argument("--now", help="override now (ISO-8601) — hermetic runs")
     parser.add_argument("--format", choices=["json", "text"], default="json")
     parser.add_argument("--strict", action="store_true",
@@ -593,13 +666,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = parser.parse_args(argv)
 
     if args.self_test:
-        # বাংলা: hermetic ডেমো বান্ডিল — ৯ ক্যাটাগরির প্রতিটি অন্তত একবার ধরা পড়ে কি না
+        # বাংলা: hermetic ডেমো বান্ডিল — ১০ ক্যাটাগরির প্রতিটি অন্তত একবার ধরা পড়ে কি না
         t0 = "2026-12-12T00:00:00Z"
         issues_demo, prs_demo, comments_demo, events_demo, mirrors_demo = _demo_bundle()
         rep = reconcile(issues_demo, prs_demo, comments_demo, events_demo,
-                        mirrors_demo, now=_parse_iso(t0))
+                        mirrors_demo, now=_parse_iso(t0), branch_files=_DEMO_BRANCH_FILES)
         needed = {
             "merged_work_open_issue", "merged_work_no_closing_ref",
+            "push_file_blob_damage",
             "open_pr_label_drift",
             "stale_claim_release_candidate", "claim_conflict_review",
             "reopened_after_merge", "bot_delivery_order_anomaly",
@@ -620,9 +694,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     comments = _load_json(args.comments) if args.comments else {}
     events = _load_json(args.events) if args.events else {}
     mirrors = _load_json(args.mirror_pairs) if args.mirror_pairs else []
+    branch_files = _load_json(args.branch_files) if args.branch_files else None
     now_dt = _parse_iso(args.now) or datetime.datetime.now(datetime.timezone.utc)
 
-    report = reconcile(issues, prs, comments, events, mirrors, now_dt)
+    report = reconcile(issues, prs, comments, events, mirrors, now_dt, branch_files=branch_files)
 
     if args.format == "text":
         print(f"mode={report['mode']} authority={report['authority']}")
