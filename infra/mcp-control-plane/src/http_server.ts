@@ -14,6 +14,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { z } from "zod";
 import { env } from "./lib/env.js";
+import { applySecurityHeaders } from "./lib/security_headers.js";
 import {
   mcpRateBuckets,
   toolIdentityRateBuckets,
@@ -150,6 +151,9 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
   const healthWatchdogBootedAtMs = startHealthWatchdog(deriveWatchdog, recordWatchdogAlarm);
 
   const httpServer = createServer(async (req: IncomingMessage, res: ServerResponse) => {
+    // P0: baseline security headers (HSTS/CSP/nosniff/referrer) on EVERY
+    // response — first statement so early 4xx returns are covered too.
+    applySecurityHeaders(res);
     setRequestAcceptsGzip(/\bgzip\b/i.test(String(req.headers["accept-encoding"] ?? "")));
     const url = req.url ?? "/";
     let pathname = requestPath(req);
@@ -199,8 +203,8 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
       clientId: client?.id,
       isGlobalAdmin,
     });
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("Referrer-Policy", "no-referrer");
+    // (X-Content-Type-Options / Referrer-Policy now stamped at handler
+    // entry via applySecurityHeaders — see lib/security_headers.ts.)
 
     // Wave 5.3 Phase B: Personal MCP Gateway `<slug>.mcp.supremeai.ai` cross-verification gate
     const effectiveHost = String(req.headers["x-forwarded-host"] ?? req.headers.host ?? "");
