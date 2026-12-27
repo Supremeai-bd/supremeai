@@ -125,3 +125,36 @@ def query_osv_batch_at(
         if start + chunk < len(queries):
             time.sleep(1.0)
     return found
+
+
+def compare_ratchet(
+    current: dict[str, list[str]], baseline: dict[str, list[str]]
+) -> tuple[list[dict], list[dict]]:
+    """Shrink-only ratchet compare: current pairs -> baselined advisory ids.
+
+    drift: new pair, or an id inside a known pair that the baseline omits.
+    improvements: baselined ids/pairs that disappeared (shrink-the-floor
+    hints — the baseline entry may be removed in the same change).
+
+    Shared verbatim by the js/npm/py CVE guards (#2226 D5 completion).
+    Each guard's evaluate()/build_baseline_report() stay guard-specific:
+    their surfaces (lockfile shapes, key formats) legitimately differ.
+    """
+    drift: list[dict] = []
+    improvements: list[dict] = []
+    for pair in sorted(current):
+        cur = list(current[pair])
+        base = baseline.get(pair, [])
+        new_ids = [i for i in cur if i not in base]
+        if not base:
+            drift.append({"pair": pair, "ids": new_ids, "kind": "new-pair"})
+        elif new_ids:
+            drift.append({"pair": pair, "ids": new_ids, "kind": "new-id"})
+    for pair in sorted(baseline):
+        gone = [i for i in baseline[pair] if i not in current.get(pair, [])]
+        if gone or pair not in current:
+            remaining = current.get(pair, [])
+            improvements.append(
+                {"pair": pair, "resolved_ids": gone, "remaining": remaining}
+            )
+    return drift, improvements
