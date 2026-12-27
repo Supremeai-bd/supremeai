@@ -181,7 +181,7 @@ def check(root: Path = ROOT) -> list[str]:
 
 
 def _self_test() -> int:
-    from _guard_selftest import SelfTestRunner
+    from _ci_cli_helpers import SelfTestRunner
 
     runner = SelfTestRunner("render_registry_check")
     expect = runner.expect
@@ -258,7 +258,7 @@ def _self_test() -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from _guard_selftest import run_violation_cli
+    from _ci_cli_helpers import run_violation_cli
 
     return run_violation_cli(
         "render registry",

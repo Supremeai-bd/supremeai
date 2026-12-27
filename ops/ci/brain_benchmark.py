@@ -112,7 +112,7 @@ def run_benchmark() -> dict:
 
 
 def _self_test() -> int:
-    from _guard_selftest import SelfTestRunner
+    from _ci_cli_helpers import SelfTestRunner
 
     runner = SelfTestRunner("brain_benchmark")
     expect = runner.expect

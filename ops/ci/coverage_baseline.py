@@ -118,7 +118,7 @@ def _load_baseline(path: Path = BASELINE_PATH) -> dict:
 
 
 def _self_test() -> int:
-    from _guard_selftest import SelfTestRunner
+    from _ci_cli_helpers import SelfTestRunner
 
     runner = SelfTestRunner("coverage_baseline")
     expect = runner.expect
