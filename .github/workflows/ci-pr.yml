@@ -171,7 +171,7 @@ jobs:
     timeout-minutes: 35
     permissions:
       actions: write
-      contents: read
+      contents: write
       pull-requests: read
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -389,6 +389,22 @@ jobs:
         run: |
           pip install --quiet pyyaml pytest pyjwt requests asyncpg
           pip install --quiet -r requirements-dev.lock
+      - name: Auto-regenerate stale derived files (fail-closed allowlist)
+        if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # বাংলা মন্তব্য: deterministic জেনারেটেড ফাইল (.env.example, AGENTS.md, openapi.json ইত্যাদি)
+          # stale হলে fail না করে fail-closed ALLOWLIST দিয়ে auto-regen ও PR ব্রাঞ্চে commit।
+          python ops/ci/ci_basic_autofix.py --action all --apply || true
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            git commit -m "chore(ci): auto-regenerate stale derived files"
+            git push "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
+              "HEAD:${{ github.event.pull_request.head.ref }}"
+          fi
       - name: Architecture + config + wiring guard roster (fast lane)
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
