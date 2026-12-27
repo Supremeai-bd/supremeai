@@ -80,7 +80,8 @@ function isValidRenderOrigin(value: string): boolean {
       !parsed.search &&
       !parsed.hash
     );
-  } catch {
+  } catch (err) {
+    console.warn('[edgeRuntime] invalid Render origin URL:', err instanceof Error ? err.message : String(err));
     return false;
   }
 }
@@ -101,8 +102,9 @@ export async function resolveActiveBackendOrigin(
       if (trimmed && isValidRenderOrigin(trimmed)) {
         return trimmed;
       }
-    } catch {
+    } catch (err) {
       // KV unavailable: fall back to configured static origin
+      console.warn('[edgeRuntime] KV lookup failed, falling back to static origin:', err instanceof Error ? err.message : String(err));
     }
   }
   const strEnv = env as Record<string, string | undefined> | undefined;
