@@ -41,7 +41,7 @@ FOUR_BASELINE = (
     "Strict-Transport-Security",
     "X-Content-Type-Options",
     "X-Frame-Options",
-    "Content-Security-Policy-Report-Only",
+    "Content-Security-Policy",
 )
 
 
@@ -71,13 +71,33 @@ def test_all_baseline_security_headers_present_on_get_root():
     assert r.headers.get("Permissions-Policy") == "interest-cohort=()"
 
 
-def test_csp_ships_report_only_first():
-    """#1728 AC3: CSP travels in the -Report-Only variant until the flip."""
+def test_csp_enforced_on_json_api():
+    """#1728 AC3 flip: JSON API responses carry ENFORCED CSP (no report-only)."""
     client = TestClient(_app())
     r = client.get("/")
-    policy = r.headers.get("Content-Security-Policy-Report-Only", "")
+    policy = r.headers.get("Content-Security-Policy", "")
     assert "default-src 'none'" in policy
     assert "frame-ancestors 'none'" in policy
+    assert "Content-Security-Policy-Report-Only" not in r.headers
+
+
+def test_csp_report_only_on_html_dashboard():
+    """The interactive HTML dashboard keeps report-only (inline script)."""
+    from fastapi.responses import HTMLResponse
+
+    app = FastAPI()
+    app.add_middleware(SecurityHeadersMiddleware)
+
+    @app.get("/ui")
+    async def ui():
+        return HTMLResponse("<html><body><script>1;</script></body></html>")
+
+    client = TestClient(app)
+    r = client.get("/ui")
+    assert r.status_code == 200
+    assert "Content-Security-Policy" not in r.headers
+    policy = r.headers.get("Content-Security-Policy-Report-Only", "")
+    assert "default-src 'none'" in policy
 
 
 def test_head_root_returns_200_with_same_headers():
