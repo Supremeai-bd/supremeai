@@ -45,6 +45,12 @@ const SEED_RULES: ToolCapabilityRule[] = [
   { patternType:"exact", pattern:"devtools_console_errors", access:"safe", riskLevel:"R0", dataClass:"public", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"devtools_network_failures", access:"safe", riskLevel:"R0", dataClass:"public", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"devtools_performance_trace", access:"safe", riskLevel:"R0", dataClass:"public", requiredScope:null, approvalRequired:false, priority:200 },
+  // P1 auditor diagnostics (2026-12-27): system_parity_audit is a read-only
+  // audit (readOnlyHint) already in the readonly tool profile, but fell to
+  // the restricted default — classify internal + audit:read so authenticated
+  // viewer/auditor clients (Code Smell / Coverage auditors) can call it while
+  // anonymous public_viewer stays excluded by the internal data class.
+  { patternType:"exact", pattern:"system_parity_audit", access:"safe", riskLevel:"R0", dataClass:"internal", requiredScope:"audit:read", approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"docs_fetch", access:"safe", riskLevel:"R0", dataClass:"public", requiredScope:null, approvalRequired:false, priority:200 },
   // exact restricted R1 internal
   { patternType:"exact", pattern:"system_diagnose", access:"restricted", riskLevel:"R1", dataClass:"internal", requiredScope:"system:read", approvalRequired:false, priority:200 },
