@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import importlib
 import json
 import logging
 import re
@@ -31,7 +32,7 @@ from typing import Any
 if __package__:
     from . import semantic_encoder
 else:
-    from apps.core.services.brain import semantic_encoder
+    semantic_encoder = importlib.import_module("semantic_encoder")
 
 logger = logging.getLogger("supremeai.tiny_brain.experience")
 
