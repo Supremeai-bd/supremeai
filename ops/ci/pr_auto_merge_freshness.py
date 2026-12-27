@@ -35,6 +35,14 @@ Api = Callable[..., Any]
 Sleep = Callable[[float], None]
 
 
+def _is_non_transient_api_error(exc: GitHubAPIError) -> bool:
+    """বাংলা মন্তব্য: 401/403/404/422 (rate_limited ছাড়া) ক্ষণস্থায়ী নয় — রিট্রাই করলে শুধু সময় নষ্ট।"""
+    msg = str(exc)
+    if "reason=rate_limited" in msg:
+        return False
+    return any(f"status={code}" in msg for code in (400, 401, 403, 404, 422))
+
+
 def _owner_api_with_update_token(*args: str, payload: dict | None = None) -> Any:
     """Call the update endpoint with the optional PAT, restoring the read token after."""
     token = os.environ.get("PR_UPDATE_TOKEN", "")
@@ -259,13 +267,14 @@ def _run_with_transient_retry(
     for attempt in range(attempts):
         try:
             return fn()
-        except GitHubAPIError:
-            if attempt + 1 >= attempts:
+        except GitHubAPIError as exc:
+            if attempt + 1 >= attempts or _is_non_transient_api_error(exc):
                 raise
             delay = backoff_seconds * (2 ** attempt)
             print(
                 f"::warning::Transient GitHubAPIError during PR freshness check "
-                f"(attempt {attempt + 1}/{attempts}); retrying in {delay:.1f}s."
+                f"(attempt {attempt + 1}/{attempts}; {exc}); retrying in {delay:.1f}s.",
+                flush=True,
             )
             sleep(delay)
     raise AssertionError("unreachable")
@@ -292,8 +301,8 @@ def main(argv: list[str] | None = None) -> int:
                 update_api=_owner_api_with_update_token,
             )
         )
-    except Exception as exc:  # fail closed; do not leak API responses or credentials
-        reason = str(exc) if isinstance(exc, FreshnessError) else type(exc).__name__
+    except Exception as exc:  # fail closed; GitHubAPIError already strips body/tokens
+        reason = str(exc) if isinstance(exc, (FreshnessError, GitHubAPIError)) else type(exc).__name__
         print(f"::error::PR branch freshness could not be confirmed ({reason}); auto-merge is blocked.")
         return 1
 

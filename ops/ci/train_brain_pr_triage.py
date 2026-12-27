@@ -28,6 +28,7 @@ FEATURES = [
     "secret_hits", "title_len", "ci_state_ord", "ci_failed",
     "workflow_touch", "docs_only", "secret_test_only", "revert_signal", "author_bot",
     "frac_src", "frac_ops_ci", "frac_docs",
+    "dup_basename_count", "sys_path_mutation_count", "new_module_orphan_count",
 ]
 # বাংলা (v4): author_merge_rate FEATURE নয় — dataset v3 eval-এ NB প্রায় সব
 # MERGE বলছিল (dominant author prior + class prior মিলে collapse); author_stats
