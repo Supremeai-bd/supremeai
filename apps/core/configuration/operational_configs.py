@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -154,6 +155,36 @@ def coerce_override(category: str, key: str, value: Any) -> int | float:
     if isinstance(current, int) and not float(value).is_integer():
         raise ValueError(f"{category}.{key} must be a whole number")
     return type(current)(value)
+
+
+def set_config_override(category: str, key: str, value: Any) -> Any:
+    """বাংলা (Dynamic Audit crack 1b): admin override এখন operational_configs.json-এ
+    persist হয় (atomic) — আগে শুধু কলিং প্রসেসের os.environ-এ লেখা হতো: রিস্টার্টে
+    হারাত এবং core প্রসেস দেখতই না। JSON-এ লিখলে _build() merge করে, cache
+    invalidate হলে পরের read-ই নতুন মান পায় (WARM)। ফেরত: কার্যকর মান।"""
+    coerced = coerce_override(category, key, value)
+    data = load_json_dict(_JSON_PATH)
+    bucket = data.get(category)
+    if not isinstance(bucket, dict):
+        bucket = {}
+        data[category] = bucket
+    bucket[key] = coerced
+    _JSON_PATH.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(dir=str(_JSON_PATH.parent), suffix=".tmp", prefix=".opcfg-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, indent=2, ensure_ascii=False)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, _JSON_PATH)
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+    invalidate_cache()
+    return get_config(category, key)
 
 
 def invalidate_cache() -> None:
