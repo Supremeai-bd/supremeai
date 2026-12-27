@@ -59,7 +59,7 @@ from core.routing.task_router import ClaimedTask, TaskRouter, get_task_router
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
-from api.dependencies import get_current_admin as _require_current_admin
+from core.api.dependencies import get_current_admin as _require_current_admin
 
 router = APIRouter(
     prefix="/api/v1/nodes",
@@ -182,7 +182,7 @@ async def post_node_heartbeat(
         # বাংলা (crack 5): auto-claim শুধু প্রমাণীকৃত heartbeat-এ — বৈধ worker
         # token (mesh_tasks-এর একই মডেল) + MESH_AUTO_DISPATCH টগল অন থাকলে।
         # Unauthenticated heartbeat এখনো presence নিবন্ধন করে, task পায় না।
-        from api.routes.mesh_tasks import valid_mesh_token
+        from core.api.routes.mesh_tasks import valid_mesh_token
 
         if not (_mesh_auto_dispatch_enabled() and valid_mesh_token(request)):
             logger.info(

@@ -35,6 +35,7 @@ const SEED_RULES: ToolCapabilityRule[] = [
   // exact safe R0 public
   { patternType:"exact", pattern:"system_inspect", access:"safe", riskLevel:"R0", dataClass:"public", requiredScope:"system:read", approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"system_summary", access:"safe", riskLevel:"R0", dataClass:"public", requiredScope:"system:read", approvalRequired:false, priority:200 },
+  { patternType:"exact", pattern:"hf_model_status", access:"safe", riskLevel:"R0", dataClass:"internal", requiredScope:"system:read", approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"system_health", access:"safe", riskLevel:"R0", dataClass:"public", requiredScope:"health:read", approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"status", access:"safe", riskLevel:"R0", dataClass:"public", requiredScope:null, approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"supabase_schema_inspect", access:"safe", riskLevel:"R0", dataClass:"public", requiredScope:null, approvalRequired:false, priority:200 },
