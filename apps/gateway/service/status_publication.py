@@ -35,7 +35,8 @@ LIVENESS_FIELDS: tuple[str, ...] = ("status", "service_name", "version", "chat_r
 # আগে হার্ডকোড "2.0.0" আর রুটের VERSION ফাইল (1.6.0) পরস্পরবিরোধী দুই সত্য-উৎস ছিল;
 # এখন প্রতিটি public status পেলোড ফাইল থেকে পড়ে — VERSION অনুপস্থিত/অপাঠ্য হলে
 # শেষ-পরিচিত মানে fallback (fail-soft, কোনো নীরব নতুন সত্য-উৎস নয়)।
-_FALLBACK_VERSION = "2.0.0"
+# Q2 (2026-12-28): fallback-ও SSOT-এর সাথে align — নতুন ড্রিফট-উৎস নয় (ops/ci/sync_versions.py গেট)।
+_FALLBACK_VERSION = "2.5.19"
 
 
 def resolve_version() -> str:

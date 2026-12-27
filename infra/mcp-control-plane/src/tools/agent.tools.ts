@@ -4,6 +4,7 @@ import { z } from "zod";
 import { RequestContextStore } from "../policy/auth.context.js";
 import { redactSecretsInText } from "../lib/masking.js";
 import {
+  deriveLeaseAction,
   listHeartbeats,
   recordHeartbeat,
   validateSlot,
@@ -30,7 +31,7 @@ import { listWorkforce } from "../registry/mcp_presence.js";
 export async function registerAgentTools(server: McpServer): Promise<void> {
   server.tool(
     "agent_heartbeat",
-    "Announce that an agent tool is alive for its assigned slot (agent-N). Ping every 45s while running; the dashboard shows the slot as 🟢 online within 90s of the last ping.",
+    "Announce that an agent tool is alive for its assigned slot (agent-N). Ping every 45s while running; the dashboard shows the slot as 🟢 online within 90s of the last ping. Lease policy (Q5): the response carries lease.action — claim (new slot), heartbeat (regular ping), lease_renew (same-owner ping on a stale/expired slot: bounded self-service renewal, slot back to online) or takeover (a different client pinging an expired slot; loud, audited). Lease view is L1-cache-backed (≤5s stale) and adds no Redis commands to the write path.",
     {
       slot: z
         .string()
@@ -67,6 +68,14 @@ export async function registerAgentTools(server: McpServer): Promise<void> {
         if (slotError) {
           return { isError: true, content: [{ type: "text", text: slotError }] };
         }
+        // Q5 (lease-audit, tool-layer): আগের রেকর্ড L1-cached listing থেকে —
+        // write-path সম্পূর্ণ read-free থাকে (hash-first + AC2 debounce চুক্তি)।
+        // cache ঠান্ডা হলেও ≤1 HGETALL/account, ৫s পুরনো হলে শূন্য; ব্যর্থ হলে
+        // lease undefined (সৎ-অজ্ঞতা — লেখা কখনো ব্লক হয় না)।
+        const previous = await listHeartbeats()
+          .then((l) => l.slots.find((s) => s.slot === slot) ?? null)
+          .catch(() => null);
+        const lease = deriveLeaseAction(previous, context.clientId);
         const result = await recordHeartbeat({
           slot,
           agentId,
@@ -76,7 +85,7 @@ export async function registerAgentTools(server: McpServer): Promise<void> {
           clientId: context.clientId ?? `guest:${slot}`,
         });
         return {
-          content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+          content: [{ type: "text", text: JSON.stringify({ ...result, lease }, null, 2) }],
         };
       } catch (err) {
         // বাংলা (CodeQL js/clear-text-logging): tainted err-এর property read

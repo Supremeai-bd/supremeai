@@ -82,6 +82,9 @@ GUARDS: list[list[str]] = [
     # (live reconciliation reads issue/PR state and is operator-run, not a merge gate).
     ["python", "ops/ci/issue_lifecycle_reconciliation.py", "--self-test"],
     ["python", "ops/ci/license_ssot_guard.py", "--check"],
+    # বাংলা মন্তব্য (Q2): রুট VERSION SSOT বনাম wrangler.toml / status_publication.py parity গেট।
+    ["python", "ops/ci/sync_versions.py", "--self-test"],
+    ["python", "ops/ci/sync_versions.py", "--check"],
     # Issue #996 P0.2/P0.3: pre-push changed-file guards carry --self-test so
     # the roster proves their mechanics; the live --files invocations run in
     # .githooks/pre-push sections 17-18 (changed-file scoped by design).
