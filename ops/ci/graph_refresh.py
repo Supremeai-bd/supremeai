@@ -142,14 +142,16 @@ def _self_test() -> int:
               f"(nodes={nodes} edges={edges} violations={violations})")
         if not good:
             print(f"  symbols sample: {sorted(str(s) for s in symbols)[:12]}")
-    print("graph_refresh self-test:", "OK" if ok else "FAIL")
-    return 0 if ok else 1
+    status = "OK" if ok else "FAIL"
+    print(f"graph_refresh self-test: {status}")
+    return int(not ok)
 
 
 def main(argv: list[str] | None = None) -> int:
-    argv = list(sys.argv[1:] if argv is None else argv)
-    if "--self-test" in argv:
+    cli_args = sys.argv[1:] if argv is None else list(argv)
+    if "--self-test" in cli_args:
         return _self_test()
+    argv = cli_args
 
     scopes = DEFAULT_SCOPES
     if "--scope" in argv:

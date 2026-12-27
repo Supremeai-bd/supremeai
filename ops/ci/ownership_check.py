@@ -120,14 +120,7 @@ def _self_test() -> int:
 
 def main(argv: list[str] | None = None) -> int:
     from _ci_cli_helpers import run_violation_cli
-
-    return run_violation_cli(
-        "ownership",
-        "OK (CODEOWNERS Tier A patterns live, owned, and narrow)",
-        check,
-        _self_test,
-        argv,
-    )
+    return run_violation_cli("ownership", "OK (CODEOWNERS Tier A patterns live, owned, and narrow)", check, _self_test, argv)
 
 
 if __name__ == "__main__":

@@ -157,9 +157,10 @@ def _self_test() -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    argv = list(sys.argv[1:] if argv is None else argv)
-    if "--self-test" in argv:
+    cli_args = sys.argv[1:] if argv is None else list(argv)
+    if "--self-test" in cli_args:
         return _self_test()
+    argv = cli_args
 
     try:
         current = run_benchmark()
