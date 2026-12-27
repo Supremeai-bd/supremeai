@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # প্রোডাকশন ইমেজই SSOT — CI-তে যা চলে তা যেন ঠিক যা ডিপ্লয় হয়।
 DOCKERFILE = ROOT / "apps" / "core" / "Dockerfile"
-PYPROJECT = ROOT / "core" / "pyproject.toml"
+PYPROJECT = ROOT / "apps" / "core" / "pyproject.toml"
 # C2 (#2076): CI-পক্ষের একমাত্র ভার্সন-উৎস (workflows/composites এখান থেকে পড়ে)।
 # canonical তবুও Dockerfile — উভয় জায়গার মিল এই গার্ডই ধরে।
 PYTHON_VERSION_FILE = ROOT / ".python-version"
@@ -181,7 +181,7 @@ def check() -> int:
 
     print(
         f"PASS: {len(pins)} workflow/action pin(s) + {len(_pyproject_pins())} pyproject pin(s) "
-        f"on python {canonical} (the core/Dockerfile base image)"
+        f"on python {canonical} (the apps/core/Dockerfile base image)"
     )
     for note in notes:
         print(f"note: {note}")
@@ -191,7 +191,7 @@ def check() -> int:
 def report() -> int:
     canonical = canonical_version()
     _, pins = collect()
-    print(f"canonical (core/Dockerfile): {canonical}")
+    print(f"canonical (apps/core/Dockerfile): {canonical}")
     print(f"{len(pins)} pin(s):")
     for rel, line, ver in pins:
         marker = "✓" if ver == canonical else "✗"
