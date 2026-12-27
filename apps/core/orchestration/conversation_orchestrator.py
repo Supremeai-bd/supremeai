@@ -4,71 +4,19 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 from typing import Any
 
 from core.automation.execution_recorder import execution_recorder
 from core.automation.models import ExecutionEnvelope
 from core.monitoring.logging_config import logger
+from core.orchestration.contracts import (
+    Capability,
+    ConversationCommand,
+    ExecutionRecord,
+    OrchestrationResult,
+)
 from core.security.tool_gateway import ToolPolicyGateway, tool_policy_gateway
-
-
-@dataclass(frozen=True)
-class ConversationCommand:
-    prompt: str
-    user_id: str
-    tenant_id: str
-    role: str = "user"
-    project_id: str | None = None
-    conversation_id: str | None = None
-    confirmation: bool = False
-    metadata: dict[str, Any] = field(default_factory=dict)
-
-
-@dataclass
-class ExecutionRecord:
-    """Canonical, serializable truth record for one governed dispatch."""
-
-    execution_id: str
-    correlation_id: str
-    user_id: str
-    tenant_id: str
-    project_id: str | None
-    conversation_id: str | None
-    capability: str
-    status: str = "started"
-    evidence: list[dict[str, Any]] = field(default_factory=list)
-    envelope: ExecutionEnvelope | None = None
-
-
-@dataclass
-class OrchestrationResult:
-    correlation_id: str
-    status: str
-    capability: str
-    response: Any = None
-    requires_confirmation: bool = False
-    task_id: str | None = None
-    error: str | None = None
-    events: list[dict[str, Any]] = field(default_factory=list)
-    execution: ExecutionRecord | None = None
-
-
-@dataclass(frozen=True)
-class Capability:
-    name: str
-    risk: str
-    handler: Callable[[ConversationCommand], Awaitable[Any]]
-    admin_only: bool = False
-    destructive: bool = False
-    # A registered handler is not automatically proof of a live dependency.
-    availability: str = "connected"
-    description: str = ""
-
-    @property
-    def is_available(self) -> bool:
-        return self.availability == "connected"
 
 
 class ConversationOrchestrator:
