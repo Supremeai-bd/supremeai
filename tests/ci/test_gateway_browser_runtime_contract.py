@@ -20,12 +20,12 @@ SERVICES = {
 
 
 def test_render_pins_gateway_and_browser_contexts():
-    gateway = SERVICES["supremeai-api"]
+    gateway = SERVICES["supremeai-api-blue"]
     assert gateway["dockerfilePath"] == "apps/gateway/Dockerfile"
     assert gateway["dockerContext"] == "."
     assert gateway["healthCheckPath"] == "/healthz"
 
-    browser = SERVICES["supremeai-browser"]
+    browser = SERVICES["supremeai-browser-live"]
     assert browser["dockerfilePath"] == "apps/browser/Dockerfile"
     assert browser["dockerContext"] == "apps/browser"
     assert browser["healthCheckPath"] == "/health"
