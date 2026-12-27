@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-CORE = ROOT / "core"
+CORE = ROOT / "apps" / "core"  # বাংলা: reorg-পরবর্তী SSOT — `core/` রুট থেকে `apps/core/`-এ
 README = CORE / "README.md"
 MAP_HEADING = "## Module map"
 
@@ -37,7 +37,12 @@ MAP_HEADING = "## Module map"
 # **সব** ফাইল গোনে (155), আর module_layout_guard-এর flat সংখ্যা `__init__`/`conftest`
 # বাদ দেয় (153)। একই শব্দ "flat", দুই measure — গুলিয়ে ফেলা যাবে না (মাপা ভুলে
 # একবার 153 বসানো হয়েছিল, test_core_root_never_grows তা ধরেছে)।
-CEILING = 140
+# ১৪০ → ১৩৭ (apps/ reorg reconciliation): mcp_allowlist/mcp_audit/mcp_client/
+# mcp_policy/mcp_policy_schema_generated → core/mcp_runtime/, worker_service →
+# core/execution/, execution_adapters → core/execution/; নতুন রুট মডিউল
+# capability_seam, context_compaction, loop_guard, skill_catalog map-এ যোগ
+# (আগে কোডে ছিল, map-এ নয় — ratchet-ই ধরেছে)। CEILING চলমান গণনায় re-anchor।
+CEILING = 137
 
 
 def _root_modules() -> set[str]:
