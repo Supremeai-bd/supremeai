@@ -86,6 +86,25 @@ class EnforcementReport:
             self.generated_at = datetime.now(UTC).isoformat()
 
 
+def quota_thresholds(pricing_tiers: dict[str, Any]) -> tuple[float, float]:
+    """বাংলা (Dynamic Audit #11): warn/suspend শতাংশ pricing_tiers.json-এর
+    `thresholds` সেকশন থেকে (ডিফল্ট 80/100)। যাচাই: 0 < warn < suspend ≤ 100 —
+    অবৈধ হলে ডিফল্টে ফেরত + warning (টাইপোতে পেয়িং টেন্যান্ট বাল্ক-সাসপেন্ড নয়)।"""
+    raw = pricing_tiers.get("thresholds") if isinstance(pricing_tiers, dict) else None
+    if not isinstance(raw, dict):
+        return 80.0, 100.0
+    try:
+        warn = float(raw.get("warn_pct", 80))
+        suspend = float(raw.get("suspend_pct", 100))
+    except (TypeError, ValueError):
+        logger.warning("quota thresholds invalid (%r) — using defaults 80/100", raw)
+        return 80.0, 100.0
+    if not (0 < warn < suspend <= 100):
+        logger.warning("quota thresholds out of order (warn=%s suspend=%s) — using defaults 80/100", warn, suspend)
+        return 80.0, 100.0
+    return warn, suspend
+
+
 class QuotaEnforcer:
     """Enforces hard quotas on tenant billing accounts."""
 
@@ -278,10 +297,11 @@ class QuotaEnforcer:
         remaining = max(allowance - current_usage, Decimal(0))
         utilization = float(current_usage / allowance * 100) if allowance > 0 else 0.0
 
-        if utilization >= 100:
+        warn_pct, suspend_pct = quota_thresholds(self.pricing_tiers)
+        if utilization >= suspend_pct:
             status = "exceeded"
             action = "suspend"
-        elif utilization >= 80:
+        elif utilization >= warn_pct:
             status = "warning"
             action = "notify"
         else:

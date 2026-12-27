@@ -21,5 +21,9 @@
     "input": 0.0015,
     "output": 0.0020
   },
-  "byoc_deployment_fee_usd": 0.05
+  "byoc_deployment_fee_usd": 0.05,
+  "thresholds": {
+    "warn_pct": 80,
+    "suspend_pct": 100
+  }
 }
