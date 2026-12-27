@@ -49,17 +49,18 @@ def _fixture(
 ) -> Path:
     """ছোট নকল রেপো — গার্ডের সিদ্ধান্ত যাচাইয়ের জন্য।"""
     repo = tmp_path / "repo"
-    (repo / "core").mkdir(parents=True)
+    (repo / "apps" / "core").mkdir(parents=True)
     (repo / "scripts" / "ci").mkdir(parents=True)
     (repo / ".github" / "workflows").mkdir(parents=True)
     (repo / ".github" / "actions" / "setup-backend").mkdir(parents=True)
+    (repo / "ops" / "ci").mkdir(parents=True)
     shutil.copy(SCRIPT, repo / "ops" / "ci" / "runtime_version_guard.py")
-    (repo / "core" / "Dockerfile").write_text(
+    (repo / "apps" / "core" / "Dockerfile").write_text(
         f"FROM python:{docker}-slim\n", encoding="utf-8"
     )
     # C2 (#2076): CI-এর একমাত্র উৎস — গার্ড এটিকে Dockerfile-এর সাথে মেলায়।
     (repo / ".python-version").write_text(f"{docker}\n", encoding="utf-8")
-    (repo / "core" / "pyproject.toml").write_text(
+    (repo / "apps" / "core" / "pyproject.toml").write_text(
         f'[tool.poetry]\npython = "{poetry}"\n\n[tool.mypy]\npython_version = "{mypy}"\n',
         encoding="utf-8",
     )
@@ -83,12 +84,12 @@ def test_canonical_comes_from_the_production_image_not_from_ci() -> None:
     assert "FROM" in text and "Dockerfile" in text
     report = _run("--report")
     assert report.returncode == 0
-    assert "canonical (core/Dockerfile): 3.12" in report.stdout
+    assert "canonical (apps/core/Dockerfile): 3.12" in report.stdout
 
 
 def test_missing_dockerfile_fails_closed(tmp_path: Path) -> None:
     repo = _fixture(tmp_path)
-    (repo / "core" / "Dockerfile").unlink()
+    (repo / "apps" / "core" / "Dockerfile").unlink()
     result = _run(cwd=repo, script=repo / "ops" / "ci" / "runtime_version_guard.py")
     assert result.returncode == 2, result.stdout + result.stderr
 
@@ -182,7 +183,7 @@ def test_guard_is_wired_into_the_roster() -> None:
 
 def test_every_workflow_pin_matches_the_dockerfile() -> None:
     """গার্ড ছাড়াই স্বাধীন যাচাই — workflow YAML পার্স করে।"""
-    docker = (REPO_ROOT / "core" / "Dockerfile").read_text(encoding="utf-8")
+    docker = (REPO_ROOT / "apps" / "core" / "Dockerfile").read_text(encoding="utf-8")
     canonical = re.search(
         r"^FROM\s+python:(\d+\.\d+)", docker, flags=re.MULTILINE
     ).group(1)
