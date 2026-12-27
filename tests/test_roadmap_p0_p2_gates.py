@@ -49,12 +49,13 @@ class RenderRegistryTest(unittest.TestCase):
         self.assertEqual(watch, ["apps/browser/cloudflare-worker/**"])
         self.assertTrue((ROOT / "apps/browser/cloudflare-worker").is_dir())
 
-    def test_firebase_marked_external(self):
+    def test_firebase_marked_retired(self):
         import yaml
 
         doc = yaml.safe_load(
             (ROOT / "config" / "service_registry.yaml").read_text(encoding="utf-8"))
-        self.assertEqual(doc["services"]["firebase"].get("status"), "external")
+        self.assertEqual(doc["services"]["firebase"].get("status"), "retired")
+        self.assertTrue(doc["services"]["firebase"].get("retired_evidence"))
 
     def test_evaluate_catches_duplicate_id_env(self):
         mod = _load("render_registry_check")

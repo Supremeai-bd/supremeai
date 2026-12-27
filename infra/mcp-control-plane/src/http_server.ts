@@ -38,10 +38,7 @@ import { extractClientInfoName, recordPresence, registerIoredis } from "./regist
 import { createBuiltinManifest } from "./registry/mcp.contracts.js";
 import { autoRegisterGuestClient, clientIpFor, isValidClientName } from "./policy/auto-register.js";
 import { accessModeFor, publicAccessManifest, isPublicSafeResource, toolAccessErrorAsync } from "./policy/mcp-access.js";
-import {
-  assertSlotAuthorization,
-  resolveSlotSession,
-} from "./policy/slot-verification.js";
+import { assertSlotAuthorization, resolveSlotSession } from "./policy/slot-verification.js";
 import { attachDiscoveryFilter } from "./policy/tool-visibility.js";
 import { pickPressureEvictionSessionId } from "./lib/session_admission.js";
 import { isSimpleNameAuthEnabled } from "./lib/simple_name_auth.js";
@@ -52,14 +49,10 @@ import { registerCommandRouter } from "./events/command_router.js";
 import { validateRuntimeKnobs } from "./lib/env.js";
 import { pullSecretsIntoProcessEnv } from "./adapters/infisical/index.js";
 import { MemorySubAdapter } from "./adapters/memory/index.js";
-import {
-  verifyTenantAdminToken,
-} from "./tenancy/tenant.registry.js";
+import { verifyTenantAdminToken } from "./tenancy/tenant.registry.js";
 import { verifyVanitySubdomainAccess } from "./tenancy/slug.resolver.js";
 // #2596: সেন্ট্রাল টাস্ক কিউ — GitHub rate-limit ও ghost-state নির্মূলের লিজ-স্টেট মেশিন।
-import {
-  initTaskRegistry,
-} from "./tasks/task-registry.js";
+import { initTaskRegistry } from "./tasks/task-registry.js";
 // বাংলা মন্তব্য: route বডিগুলো src/http/*.ts-এ (line-budget hotspot ভাঙা); caller-resolution ও
 // auth/step-up/CORS gate এখনো এই ফাইলেই, সব handler-এর আগে চলে। src/http/ পুরোটাই
 // tiny_brain_pr_guard SECRET_PREFIXES-এ — তাই সরানো route-ও মানুষের রিভিউ ছাড়া বদলায় না।

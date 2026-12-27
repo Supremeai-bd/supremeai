@@ -202,7 +202,7 @@ def _self_test() -> int:
                     "dockerfile": "apps/core/Dockerfile",
                     "docker_context": "apps/core",
                     "health_path": "/health",
-                    "production_url": "https://example.onrender.com",
+                    "production_url": "https://example.invalid",
                     "watch_paths": ["apps/core/**", "render.yaml"],
                 },
                 "worker_green": {
@@ -212,7 +212,7 @@ def _self_test() -> int:
                     "slot": "green",
                     "canonical_service_id_env": "RENDER_SCRAPER_SERVICE_ID",
                     "health_path": "/health",
-                    "production_url": "https://example2.onrender.com",
+                    "production_url": "https://example2.invalid",
                     "watch_paths": ["apps/core/**"],
                 },
             }

@@ -134,6 +134,14 @@ def _self_test() -> int:
            evaluate({"a.py": 90.0}, base, 2.0), True)
 
     # End-to-end measurement on a synthetic partially-covered module.
+    # বাংলা মন্তব্য: bare Tier 1 runner-এ `coverage` প্যাকেজ না থাকলে ক্র্যাশ না করে
+    # pure unit assertions পাস করে বের হবে; coverage থাকলে পূর্ণ subprocess যাচাই চলবে।
+    import importlib.util
+
+    if importlib.util.find_spec("coverage") is None:
+        runner.record("synthetic measurement (skipped: coverage not installed)", True)
+        return runner.finish()
+
     with tempfile.TemporaryDirectory() as td:
         work = Path(td)
         (work / "crit.py").write_text(

@@ -401,7 +401,8 @@ services:
     platform: firebase
     # বাংলা মন্তব্য: rules/template surface এই repo-তে নেই (শুধু apps/core/firebase_auth.py
     # Python client আছে) — deploy বাইরে থেকে হয়; watch_paths ঐতিহাসিক রেকর্ড মাত্র।
-    status: external
+    status: retired
+    retired_evidence: "External Firebase rules/template surface — deployed outside this repo; only apps/core/firebase_auth.py client lives here."
     deploy_key: firebase
     watch_paths:
       - "firebase/**"
