@@ -131,3 +131,16 @@ def test_predict_nb_hybrid_text_steers_posterior():
     # text ছাড়া structured tie → দুটোতেই একই ফল (text model থাকলেও ক্ষতি নেই)
     plain = brain.predict_nb(model, base)
     assert plain["model_version"] == "nb-test" and "recommendation" in plain
+
+
+def test_predict_nb_damped_text_cannot_override_strong_gaussian():
+    # Gaussian strongly CHANGES; text weakly MERGE — damped (0.5) হলে CHANGES-ই থাকে
+    model = {"version": "nb-test", "features": ["test_ratio"], "temperature": 1.0,
+             "text_weight": 0.5,
+             "classes": ["CHANGES", "MERGE"],
+             "params": {"MERGE": {"log_prior": -0.69, "mean": [0.9], "var": [0.04]},
+                        "CHANGES": {"log_prior": -0.69, "mean": [0.1], "var": [0.04]}},
+             "text_nb": {"alpha": 1.0, "classes": ["CHANGES", "MERGE"], "totals": [5, 5],
+                         "vocab": {"quota": [0, 5], "banner": [0, 3]}}}
+    pred = brain.predict_nb(model, {"test_ratio": 0.1, "title": "fix quota banner", "paths": []})
+    assert pred["recommendation"] == "CHANGES"

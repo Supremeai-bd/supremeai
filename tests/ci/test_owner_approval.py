@@ -606,3 +606,69 @@ def test_only_the_newest_hold_comment_decides_the_held_head():
     newer = {"body": oa.hold_comment(["x"], set(), head_sha="e" * 40)}
     assert not oa.held_for_head(REPO, 5, head, FakeApi([], comments=[older, newer]))
     assert oa.held_for_head(REPO, 5, head, FakeApi([], comments=[newer, older, {"body": "unrelated"}]))
+
+
+def test_same_pr_rebase_preserves_approval_when_sensitive_file_unchanged():
+    """Rebase/force-push moves commit_id out of ancestors; same-PR approval must hold
+    as long as the sensitive file's exact delta is unchanged."""
+    old_commit = "1" * 40
+    new_head = "2" * 40
+    base = "3" * 40
+    sensitive_file = {
+        "filename": "ops/ci/owner_approval.py",
+        "status": "modified",
+        "sha": "4" * 40,
+        "patch": "@@ -1 +1 @@\n-old\n+new",
+    }
+    non_sensitive_fix = {
+        "filename": "tests/test_sample.py",
+        "status": "modified",
+        "sha": "5" * 40,
+        "patch": "@@ -1 +1 @@\n-a\n+b",
+    }
+    pr = {"number": 42, "user": {"login": "bot-agent"}}
+
+    def api(path):
+        if "/pulls/42/reviews?" in path:
+            return [{"user": {"login": "owner"}, "state": "APPROVED", "commit_id": old_commit}]
+        if path.endswith("/pulls/42/commits?per_page=100"):
+            return [{"sha": new_head}]  # old_commit is NOT in ancestors (rebased)
+        if path == f"repos/{REPO}/compare/{base}...{old_commit}":
+            return {"files": [sensitive_file]}
+        raise AssertionError(path)
+
+    from ops.ci import tiny_brain_pr_guard as guard
+
+    approver = guard.owner_approval(
+        pr, [sensitive_file, non_sensitive_fix],
+        repo=REPO, head_sha=new_head, base_sha=base, api=api,
+        approvers=({"owner"}, set()),
+    )
+    assert approver is not None and "owner" in approver
+
+
+def test_nonsensitive_pr_preserves_approval_after_followup_fixes():
+    """PR with no sensitive files (e.g. approved for code budget / AI hold) keeps
+    owner approval across follow-up non-sensitive fix pushes."""
+    old_commit = "a" * 40
+    new_head = "b" * 40
+    base = "c" * 40
+    old_file = {"filename": "tests/test_a.py", "status": "modified", "sha": "d" * 40, "patch": "+x"}
+    new_file = {"filename": "tests/test_a.py", "status": "modified", "sha": "e" * 40, "patch": "+x\n+y"}
+    pr = {"number": 43, "user": {"login": "bot-agent"}}
+
+    def api(path):
+        if "/pulls/43/reviews?" in path:
+            return [{"user": {"login": "owner"}, "state": "APPROVED", "commit_id": old_commit}]
+        if path == f"repos/{REPO}/compare/{base}...{old_commit}":
+            return {"files": [old_file]}
+        raise AssertionError(path)
+
+    from ops.ci import tiny_brain_pr_guard as guard
+
+    approver = guard.owner_approval(
+        pr, [new_file],
+        repo=REPO, head_sha=new_head, base_sha=base, api=api,
+        approvers=({"owner"}, set()),
+    )
+    assert approver == "owner"

@@ -282,3 +282,37 @@ def test_already_merged_pr_returns_non_failing_result():
     assert result["fresh"] is False
     assert result["updated"] is False
     assert result["merged"] is True
+
+
+def test_transient_github_api_error_retries_and_succeeds():
+    calls = 0
+    sleeps: list[float] = []
+
+    def flaky():
+        nonlocal calls
+        calls += 1
+        if calls < 3:
+            raise auto_merge_freshness.GitHubAPIError(("repos/o/r/pulls/1",), "502 Bad Gateway")
+        return {"fresh": True, "updated": False, "head_sha": FRESHNESS_OLD_HEAD, "run_id": None}
+
+    result = auto_merge_freshness._run_with_transient_retry(
+        flaky, retries=3, backoff_seconds=1.0, sleep=sleeps.append
+    )
+    assert result["fresh"] is True
+    assert calls == 3
+    assert sleeps == [1.0, 2.0]
+
+
+def test_freshness_error_does_not_retry():
+    calls = 0
+
+    def fail_closed():
+        nonlocal calls
+        calls += 1
+        raise auto_merge_freshness.FreshnessError("head moved")
+
+    with pytest.raises(auto_merge_freshness.FreshnessError, match="head moved"):
+        auto_merge_freshness._run_with_transient_retry(
+            fail_closed, retries=3, backoff_seconds=1.0, sleep=lambda _: None
+        )
+    assert calls == 1
