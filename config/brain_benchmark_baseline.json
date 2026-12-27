@@ -1,0 +1,15 @@
+{
+  "_comment": "Tiny Brain golden task-success floors (P2). Regenerate via ops/ci/brain_benchmark.py --update-baseline.",
+  "generated_by": "ops/ci/brain_benchmark.py",
+  "total_cases": 103,
+  "overall_pass_rate_pct": 100.0,
+  "by_category_pass_rate_pct": {
+    "multilingual": 100.0,
+    "compositional": 100.0,
+    "clarification": 100.0,
+    "abstain": 100.0,
+    "outcome": 100.0,
+    "semantic": 100.0,
+    "trajectory": 100.0
+  }
+}

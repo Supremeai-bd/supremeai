@@ -46,6 +46,17 @@ GUARDS: list[list[str]] = [
     # reachable; live runs (test selection / diff-coverage) are CI-lane calls.
     ["python", "ops/ci/select_tests.py", "--self-test"],
     ["python", "ops/ci/diff_coverage_gate.py", "--self-test"],
+    # roadmap P0-P2 (2026-12-27): registry/ownership/graph/uptime/coverage/
+    # brain-benchmark gates. registry+ownership run their real (fast) checks;
+    # graph/uptime/coverage run --self-test in the roster (live runs are
+    # artifact/nightly/manual lanes); brain benchmark runs its real --check
+    # (golden suite eval is ~1s and deterministic).
+    ["python", "ops/ci/render_registry_check.py"],
+    ["python", "ops/ci/ownership_check.py"],
+    ["python", "ops/ci/graph_refresh.py", "--self-test"],
+    ["python", "ops/ci/uptime_monitor.py", "--self-test"],
+    ["python", "ops/ci/coverage_baseline.py", "--self-test"],
+    ["python", "ops/ci/brain_benchmark.py", "--check"],
     ["python", "ops/ci/openapi_breaking_guard.py", "--check"],
     ["python", "ops/ci/security_gate.py", "--self-test"],
     ["python", "ops/ci/mcp_access_policy_guard.py", "--check"],

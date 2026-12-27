@@ -14,6 +14,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { z } from "zod";
 import { env } from "./lib/env.js";
+import { applySecurityHeaders } from "./lib/security_headers.js";
 import {
   mcpRateBuckets,
   toolIdentityRateBuckets,
@@ -37,10 +38,7 @@ import { extractClientInfoName, recordPresence, registerIoredis } from "./regist
 import { createBuiltinManifest } from "./registry/mcp.contracts.js";
 import { autoRegisterGuestClient, clientIpFor, isValidClientName } from "./policy/auto-register.js";
 import { accessModeFor, publicAccessManifest, isPublicSafeResource, toolAccessErrorAsync } from "./policy/mcp-access.js";
-import {
-  assertSlotAuthorization,
-  resolveSlotSession,
-} from "./policy/slot-verification.js";
+import { assertSlotAuthorization, resolveSlotSession } from "./policy/slot-verification.js";
 import { attachDiscoveryFilter } from "./policy/tool-visibility.js";
 import { pickPressureEvictionSessionId } from "./lib/session_admission.js";
 import { isSimpleNameAuthEnabled } from "./lib/simple_name_auth.js";
@@ -51,14 +49,10 @@ import { registerCommandRouter } from "./events/command_router.js";
 import { validateRuntimeKnobs } from "./lib/env.js";
 import { pullSecretsIntoProcessEnv } from "./adapters/infisical/index.js";
 import { MemorySubAdapter } from "./adapters/memory/index.js";
-import {
-  verifyTenantAdminToken,
-} from "./tenancy/tenant.registry.js";
+import { verifyTenantAdminToken } from "./tenancy/tenant.registry.js";
 import { verifyVanitySubdomainAccess } from "./tenancy/slug.resolver.js";
 // #2596: সেন্ট্রাল টাস্ক কিউ — GitHub rate-limit ও ghost-state নির্মূলের লিজ-স্টেট মেশিন।
-import {
-  initTaskRegistry,
-} from "./tasks/task-registry.js";
+import { initTaskRegistry } from "./tasks/task-registry.js";
 // বাংলা মন্তব্য: route বডিগুলো src/http/*.ts-এ (line-budget hotspot ভাঙা); caller-resolution ও
 // auth/step-up/CORS gate এখনো এই ফাইলেই, সব handler-এর আগে চলে। src/http/ পুরোটাই
 // tiny_brain_pr_guard SECRET_PREFIXES-এ — তাই সরানো route-ও মানুষের রিভিউ ছাড়া বদলায় না।
@@ -150,6 +144,9 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
   const healthWatchdogBootedAtMs = startHealthWatchdog(deriveWatchdog, recordWatchdogAlarm);
 
   const httpServer = createServer(async (req: IncomingMessage, res: ServerResponse) => {
+    // P0: baseline security headers (HSTS/CSP/nosniff/referrer) on EVERY
+    // response — first statement so early 4xx returns are covered too.
+    applySecurityHeaders(res);
     setRequestAcceptsGzip(/\bgzip\b/i.test(String(req.headers["accept-encoding"] ?? "")));
     const url = req.url ?? "/";
     let pathname = requestPath(req);
@@ -199,8 +196,8 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
       clientId: client?.id,
       isGlobalAdmin,
     });
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("Referrer-Policy", "no-referrer");
+    // (X-Content-Type-Options / Referrer-Policy now stamped at handler
+    // entry via applySecurityHeaders — see lib/security_headers.ts.)
 
     // Wave 5.3 Phase B: Personal MCP Gateway `<slug>.mcp.supremeai.ai` cross-verification gate
     const effectiveHost = String(req.headers["x-forwarded-host"] ?? req.headers.host ?? "");

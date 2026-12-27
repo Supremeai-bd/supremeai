@@ -360,7 +360,9 @@ services:
     production_url: "https://supremeai-studio.pages.dev"
     canonical_url_env: CLOUDFLARE_WORKER_URL
     watch_paths:
-      - "infrastructure/**"
+      # বাংলা মন্তব্য: প্রাক-reorg পাথ `infrastructure/**` ছিল (ডিরেক্টরি নেই);
+      # আসল worker এখন apps/browser/cloudflare-worker/-এ (entrypoint-এর সাথে মিলিয়ে)।
+      - "apps/browser/cloudflare-worker/**"
     exclude_paths:
       - "infra/mcp-control-plane/**"
 
@@ -397,6 +399,10 @@ services:
     render_name: supremeai-firebase
     role: "Firebase Auth & Firestore Security Rules"
     platform: firebase
+    # বাংলা মন্তব্য: rules/template surface এই repo-তে নেই (শুধু apps/core/firebase_auth.py
+    # Python client আছে) — deploy বাইরে থেকে হয়; watch_paths ঐতিহাসিক রেকর্ড মাত্র।
+    status: retired
+    retired_evidence: "External Firebase rules/template surface — deployed outside this repo; only apps/core/firebase_auth.py client lives here."
     deploy_key: firebase
     watch_paths:
       - "firebase/**"
