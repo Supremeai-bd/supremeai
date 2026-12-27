@@ -26,10 +26,6 @@ import hmac
 import os
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from fastapi.responses import Response
-from pydantic import BaseModel, Field
-
 from core.routing.task_router import (
     VALID_TASK_TYPES,
     ClaimedTask,
@@ -37,6 +33,70 @@ from core.routing.task_router import (
     TaskRouter,
     get_task_router,
 )
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
+
+
+def _test_auth_bypass_applies() -> bool:
+    bypass_env_allowlist = ("dev", "development", "test", "local")
+    env_value = (os.getenv("ENV") or "").strip().lower()
+    return (
+        os.getenv("ALLOW_TEST_AUTH_BYPASS", "").lower() in ("true", "1")
+        and env_value in bypass_env_allowlist
+    )
+
+
+def _expected_mesh_tokens() -> list[str]:
+    tokens = [
+        t
+        for t in [
+            os.getenv("WORKER_AUTH_TOKEN"),
+            os.getenv("INTERNAL_API_KEY"),
+            os.getenv("SUPREMEAI_API_KEY"),
+        ]
+        if t
+    ]
+    if not tokens:
+        try:
+            from core.config import settings
+
+            sec = getattr(settings, "supremeai_api_key", None)
+            if sec is not None and hasattr(sec, "get_secret_value"):
+                tokens.append(sec.get_secret_value())
+        except Exception as exc:
+            import logging
+            logging.getLogger(__name__).warning("Failed to load supremeai_api_key from settings (%s)", type(exc).__name__)
+    return tokens
+
+
+def mesh_auth_configured() -> bool:
+    """True if any mesh credential source is configured (or test bypass applies)."""
+    return _test_auth_bypass_applies() or bool(_expected_mesh_tokens())
+
+
+def _presented_mesh_token(request: Request) -> str:
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.startswith("Bearer "):
+        return auth_header[7:].strip()
+    for name in ("X-Worker-Token", "X-API-Key", "X-SupremeAI-Key"):
+        value = request.headers.get(name)
+        if value:
+            return value.strip()
+    return ""
+
+
+def valid_mesh_token(request: Request) -> bool:
+    """Credential check without raising (Dynamic Audit crack 5): used by the
+    presence heartbeat to decide auto-dispatch eligibility. Unconfigured or
+    invalid → False (presence still registers; no tasks change hands)."""
+    if _test_auth_bypass_applies():
+        return True
+    expected = _expected_mesh_tokens()
+    if not expected:
+        return False
+    token = _presented_mesh_token(request)
+    return bool(token) and any(hmac.compare_digest(token, et) for et in expected)
 
 
 def _verify_mesh_task_auth(request: Request) -> None:
@@ -46,52 +106,14 @@ def _verify_mesh_task_auth(request: Request) -> None:
     SUPREMEAI_API_KEY) so mesh task control is no longer an unauthenticated
     surface. Test environments may opt in via ALLOW_TEST_AUTH_BYPASS.
     """
-    bypass_env_allowlist = ("dev", "development", "test", "local")
-    env_value = (os.getenv("ENV") or "").strip().lower()
-    if (
-        os.getenv("ALLOW_TEST_AUTH_BYPASS", "").lower() in ("true", "1")
-        and env_value in bypass_env_allowlist
-    ):
+    if _test_auth_bypass_applies():
         return
-
-    expected_tokens = [
-        t
-        for t in [
-            os.getenv("WORKER_AUTH_TOKEN"),
-            os.getenv("INTERNAL_API_KEY"),
-            os.getenv("SUPREMEAI_API_KEY"),
-        ]
-        if t
-    ]
-    if not expected_tokens:
-        try:
-            from core.config import settings
-
-            sec = getattr(settings, "supremeai_api_key", None)
-            if sec is not None and hasattr(sec, "get_secret_value"):
-                expected_tokens.append(sec.get_secret_value())
-        except Exception as exc:
-            import logging
-            logging.getLogger(__name__).warning("Failed to load supremeai_api_key from settings (%s)", type(exc).__name__)
-
-    if not expected_tokens:
+    if not _expected_mesh_tokens():
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Mesh task auth tokens not configured",
         )
-
-    auth_header = request.headers.get("Authorization", "")
-    token = ""
-    if auth_header.startswith("Bearer "):
-        token = auth_header[7:].strip()
-    elif request.headers.get("X-Worker-Token"):
-        token = request.headers["X-Worker-Token"].strip()
-    elif request.headers.get("X-API-Key"):
-        token = request.headers["X-API-Key"].strip()
-    elif request.headers.get("X-SupremeAI-Key"):
-        token = request.headers["X-SupremeAI-Key"].strip()
-
-    if not token or not any(hmac.compare_digest(token, et) for et in expected_tokens):
+    if not valid_mesh_token(request):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or missing mesh task auth token",

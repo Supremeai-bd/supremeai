@@ -33,9 +33,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
-from pydantic import BaseModel, Field
-
 from core.agents.runtime.agent_mailbox import (
     DEFAULT_INBOX_LIMIT,
     DEFAULT_TENANT_ID,
@@ -48,13 +45,43 @@ from core.agents.runtime.agent_mailbox import (
     SubscriptionResult,
     get_agent_mailbox,
 )
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from pydantic import BaseModel, Field
+
+
+def _verify_mesh_mailbox_auth(request: Request) -> None:
+    """Mailbox auth gate (Dynamic Audit crack 5/A4).
+
+    বাংলা: আগে পুরো mailbox pre-auth ছিল — যে কেউ from_agent সাজিয়ে পাঠাতে,
+    to_agent="*" দিয়ে broadcast করতে পারত। এখন: কোনো mesh credential
+    configured থাকলে (worker tokens বা MESH_SHARED_SECRET) বৈধ credential
+    বাধ্যতামূলক — worker-token মডেল (mesh_tasks-এর valid_mesh_token) অথবা
+    X-Mesh-Secret। কোনো credential-ই configured না হলে compat (dev) মোডে
+    খোলা থাকে; tasks plane সেই অবস্থায় 500 দেয়, তাই প্রোডে unauthenticated
+    mailbox চলতে পারে না।
+    """
+    import hmac
+    import os
+
+    from api.routes.mesh_tasks import mesh_auth_configured, valid_mesh_token
+
+    secret = os.environ.get("MESH_SHARED_SECRET", "").strip()
+    if not secret and not mesh_auth_configured():
+        return
+    if valid_mesh_token(request):
+        return
+    provided = request.headers.get("X-Mesh-Secret", "")
+    if secret and hmac.compare_digest(provided, secret):
+        return
+    raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Mesh authentication required")
+
 
 router = APIRouter(
     prefix="/api/v1/mesh",
     tags=["mesh-mailbox"],
-    # বাংলা: presence/tasks-এর মতোই pre-auth — একটি fresh agent-এর প্রথম কল হতে
-    # পারে; শুধু mailbox state পরিচালিত হয়, privileged resource স্পর্শ হয় না।
-    # Tenant boundary header/payload থেকে এনফোর্স করা (cross-tenant → 403)।
+    dependencies=[Depends(_verify_mesh_mailbox_auth)],
+    # বাংলা: tenant boundary header/payload থেকে এনফোর্স করা (cross-tenant → 403);
+    # credential configured থাকলে router-level auth gate উপরে (crack 5)।
 )
 
 

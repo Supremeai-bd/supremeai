@@ -41,10 +41,8 @@ conventions:
 
 from __future__ import annotations
 
+import os
 from typing import Any
-
-from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field
 
 from core.monitoring.logging_config import logger
 from core.presence_registry import (
@@ -58,15 +56,28 @@ from core.presence_registry import (
     get_presence_registry,
 )
 from core.routing.task_router import ClaimedTask, TaskRouter, get_task_router
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, Field
+
+from api.dependencies import get_current_admin as _require_current_admin
 
 router = APIRouter(
     prefix="/api/v1/nodes",
     tags=["mesh-presence"],
-    # বাংলা: এই endpoints public mesh presence প্রদান করে। Auth যোগ করা হয়নি
-    # কারণ (১) heartbeat একটি agent-এর প্রথম কল হতে পারে — pre-auth; (২) কেবল
-    # presence state পড়ে/লেখে, কোনো privileged resource স্পর্শ করে না। একটি
-    # follow-up issue আলাদা auth যোগ করবে (MESH-3 local daemon-এর সাথে)।
+    # বাংলা (Dynamic Audit crack 5/A4): presence registration pre-auth-ই থাকে
+    # (fresh agent-এর প্রথম কল), কিন্তু task auto-dispatch এখন প্রমাণীকরণ-সাপেক্ষ —
+    # বৈধ worker token ছাড়া heartbeat শুধু presence নিবন্ধন করে, কোনো task পায় না।
+    # MESH_AUTO_DISPATCH=false হলে dispatch পুরোপুরি বন্ধ (admin টগল)।
 )
+
+
+def _mesh_auto_dispatch_enabled() -> bool:
+    return os.environ.get("MESH_AUTO_DISPATCH", "true").strip().lower() not in (
+        "false",
+        "0",
+        "no",
+        "off",
+    )
 
 
 # ── Request Models ───────────────────────────────────────────────────────────
@@ -125,6 +136,7 @@ class NodeDetailResponse(BaseModel):
 )
 async def post_node_heartbeat(
     payload: HeartbeatRequest,
+    request: Request,
     registry: PresenceRegistry = Depends(get_presence_registry),
     task_router: TaskRouter = Depends(get_task_router),
 ) -> HeartbeatResult:
@@ -167,6 +179,17 @@ async def post_node_heartbeat(
     # ব্যর্থতা ডোমেইন — Self-Healing directive)।
     try:
         await task_router.reap_expired_leases()
+        # বাংলা (crack 5): auto-claim শুধু প্রমাণীকৃত heartbeat-এ — বৈধ worker
+        # token (mesh_tasks-এর একই মডেল) + MESH_AUTO_DISPATCH টগল অন থাকলে।
+        # Unauthenticated heartbeat এখনো presence নিবন্ধন করে, task পায় না।
+        from api.routes.mesh_tasks import valid_mesh_token
+
+        if not (_mesh_auto_dispatch_enabled() and valid_mesh_token(request)):
+            logger.info(
+                "mesh.heartbeat: auto-dispatch skipped for node %s (unauthenticated or disabled)",
+                payload.node_id,
+            )
+            return result
         claimed: list[ClaimedTask] = []
         while len(claimed) < task_router._max_active_per_node:  # noqa: SLF001 — same package contract
             got = await task_router.claim_task(
@@ -275,6 +298,31 @@ async def patch_node_role(
             detail=str(exc),
         ) from exc
     return NodeDetailResponse(node=updated)
+
+
+@router.delete(
+    "/{node_id}",
+    status_code=status.HTTP_200_OK,
+    summary="Deregister a mesh node (admin-only, Dynamic Audit A4)",
+)
+async def delete_node(
+    node_id: str,
+    registry: PresenceRegistry = Depends(get_presence_registry),
+    _admin: Any = Depends(_require_current_admin),
+) -> dict[str, Any]:
+    """Admin node revoke — presence record মুছে দেয় (আগে কোনো পথ ছিল না)।
+
+    বাংলা: unknown node_id হলে 404; সফল হলে removed=true। get_current_admin
+    গার্ডেড — mesh-plane-এর একমাত্র admin-মিউটেশন।
+    """
+    removed = await registry.remove_node(node_id)
+    if not removed:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="node_id not registered",
+        )
+    logger.info("mesh.admin: node %s deregistered by admin", node_id)
+    return {"status": "success", "node_id": node_id, "removed": True}
 
 
 __all__ = [

@@ -4,13 +4,14 @@ JSON-file load/save helpers."""
 
 import json
 import os
+import re
 import secrets
+import tempfile
 from typing import Any
-
-from fastapi import HTTPException
 
 from core.errors.error_bus import with_error_bus
 from core.monitoring.logging_config import logger
+from fastapi import HTTPException
 
 from ._router import router
 
@@ -41,8 +42,49 @@ def _load_json_data(file_path: str, default_data: Any) -> Any:
 
 
 def _save_json_data(file_path: str, data: Any):
-    with open(file_path, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=4)
+    # বাংলা (Dynamic Audit crack 3): atomic write — tmp + os.replace; crash মাঝপথে
+    # হলে পুরনো ফাইল অটুট, করাপ্ট half-write কখনো settings.json হয় না।
+    directory = os.path.dirname(os.path.abspath(file_path))
+    os.makedirs(directory, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(dir=directory, suffix=".tmp", prefix=".json-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=4)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, file_path)
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        raise
+
+
+# বাংলা (Dynamic Audit crack 3 / §7 rule 1): raw-dict writes-এ শেপ-বাউন্ড —
+# স্কিমা-মুক্ত settings হলেও আকার/কী-প্যাটার্নের সীমা থাকতে হবে, নইলে একটি
+# টাইপো বা oversized payload পুরো ফাইল করাপ্ট করে। মান নিজে JSON-টাইপই থাকে
+# (FastAPI parse করে) — এখানে যাচাই হয় কাঠামো, আকার ও কী-নাম।
+_RAW_WRITE_KEY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]{0,127}$")
+_RAW_WRITE_MAX_KEYS = 100
+_RAW_WRITE_MAX_BYTES = 65_536
+
+
+def _validate_raw_write_payload(payload: Any) -> dict:
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=422, detail="Settings payload must be a JSON object")
+    if len(payload) > _RAW_WRITE_MAX_KEYS:
+        raise HTTPException(status_code=422, detail="Too many settings keys in one update")
+    for key in payload:
+        if not isinstance(key, str) or not _RAW_WRITE_KEY_RE.match(key):
+            raise HTTPException(status_code=422, detail="Invalid settings key")
+    try:
+        size = len(json.dumps(payload).encode("utf-8"))
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=422, detail="Settings payload is not JSON-serializable") from None
+    if size > _RAW_WRITE_MAX_BYTES:
+        raise HTTPException(status_code=422, detail="Settings payload too large")
+    return payload
 
 
 @router.get("/roles")
@@ -107,6 +149,7 @@ def get_settings():
 
 @router.post("/settings")
 def update_settings(payload: dict):
+    payload = _validate_raw_write_payload(payload)
     settings_data = _load_json_data(SETTINGS_FILE, {})
     settings_data.update(payload)
     _save_json_data(SETTINGS_FILE, settings_data)
