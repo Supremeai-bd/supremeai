@@ -1078,8 +1078,13 @@ def wake_waiting_eligible_prs(
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
                 )
                 # বাংলা (#2236 শিক্ষা): bot push-এ synchronize CI আসে না (action_required) — নতুন head-এ নিজেই dispatch।
-                after = dispatch_after_update(f"Supremeai-bd/{repo}", pr_num, sha, api=_owner_api(), sleep=time.sleep)
-                print(f"::notice::Auto-wake: Rank-1 PR {repo}#{pr_num} update-এর পর CI: {after}")
+                # তবে এই follow-up best-effort: update-branch ইতিমধ্যে সফল — dispatch ব্যর্থ হলে wake বাতিল নয়,
+                # পরের wake-এ আবার চেষ্টা হবে (outer except-এ পড়ে [] ফেরত গেলে সফল wake ভুলভাবে হারায়)।
+                try:
+                    after = dispatch_after_update(f"Supremeai-bd/{repo}", pr_num, sha, api=_owner_api(), sleep=time.sleep)
+                    print(f"::notice::Auto-wake: Rank-1 PR {repo}#{pr_num} update-এর পর CI: {after}")
+                except Exception as exc:  # noqa: BLE001 — best-effort follow-up, wake ইতিমধ্যে সফল
+                    print(f"::warning::Auto-wake: Rank-1 PR {repo}#{pr_num} update-পরবর্তী dispatch ব্যর্থ ({type(exc).__name__}); পরের wake-এ আবার চেষ্টা।", file=sys.stderr)
             print(f"::notice::Auto-wake: Rank-1 PR {repo}#{pr_num} main-এর সাথে update — নতুন base-এ full CI চলবে।")
             return [pr_num]
         # বাংলা (#2220 ধাপ ৪খ): PR CI = PR-mode dispatch run (`PR CI #<n>`) বা পুরনো pull_request run — একই সংজ্ঞা
