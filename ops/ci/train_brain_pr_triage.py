@@ -100,7 +100,16 @@ def compute_author_stats(rows: list[dict[str, Any]]) -> tuple[dict[str, float], 
 
 
 def fit_temperature(model: dict[str, Any], rows: list[dict[str, Any]]) -> float:
-    """Train rows-এ NLL সর্বনিম্ন করে এমন temperature (posterior calibration)।"""
+    """Train rows-এ NLL সর্বনিম্ন করে এমন temperature (posterior calibration)।
+
+    বাংলা (v10, run#6 lesson): synthetic rows সংখ্যায় আসল rows-কে ডুবিয়ে দেয়
+    (160 বনাম ~70) — synthetic-dominated calibration posterior অতি sharp করে,
+    margin-abstain কখনো জাগে না (abstain 0% অথচ clear-precision 50%)। আসল rows
+    যথেষ্ট থাকলে (≥10) শুধু সেগুলোতেই fit।
+    """
+    real = [r for r in rows if r.get("source") != "synthetic"]
+    if len(real) >= 10:
+        rows = real
     best_t, best_nll = 1.0, float("inf")
     scored = [(brain.nb_log_scores(model, r.get("features") or {}),
                str(r.get("label") or "").upper()) for r in rows]
@@ -155,12 +164,31 @@ def evaluate(model: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any
     clear_total = clear_hit = rules_clear_total = rules_clear_hit = 0
     per_class: dict[str, dict[str, int]] = {}
     by_teacher: dict[str, dict[str, Any]] = {}
+    # বাংলা (v10 ablation): hybrid বনাম Gaussian-only বনাম text-only আলাদা মাপ —
+    # পরের run-এই দেখা যাবে কোন component সাহায্য/ক্ষতি করছে (run#5/#6-এ পতন ছিল)।
+    gaussian_model = {k: v for k, v in model.items() if k != "text_nb"}
+    gaussian_agree = 0
+    text_agree = text_total = 0
+    eval_rows_detail: list[dict[str, Any]] = []
     for r in rows:
         feats = r.get("features") or {}
         label = str(r.get("label") or "").upper()
         nb_feats = {**feats, "title": r.get("title") or "", "paths": r.get("paths") or []}
         pred = brain.predict_nb(model, nb_feats)
         rec = pred["recommendation"]
+        if brain.predict_nb(gaussian_model, nb_feats)["recommendation"] == label:
+            gaussian_agree += 1
+        text_scores = (brain.text_log_scores(model["text_nb"], nb_feats)
+                       if model.get("text_nb") and (nb_feats.get("title") or nb_feats.get("paths")) else {})
+        if text_scores:
+            text_total += 1
+            if max(text_scores, key=text_scores.get) == label:
+                text_agree += 1
+        eval_rows_detail.append({
+            "pr_number": r.get("pr_number"), "repo": r.get("repo"), "label": label,
+            "pred": rec, "tier": pred.get("tier"), "confidence": pred.get("confidence"),
+            "abstain": bool(pred.get("abstain")), "teacher_model": str(r.get("model") or "unknown"),
+            "title": str(r.get("title") or "")[:80]})
         stats = per_class.setdefault(label, {"total": 0, "hit": 0})
         stats["total"] += 1
         # বাংলা (v5): teacher model অনুযায়ী breakdown — cohere বনাম gemini label shift
@@ -211,6 +239,10 @@ def evaluate(model: dict[str, Any], rows: list[dict[str, Any]]) -> dict[str, Any
     return {
         "n_eval": len(rows),
         "agreement": round(agree / n, 4),
+        "gaussian_only_agreement": round(gaussian_agree / n, 4),
+        "text_only_agreement": (round(text_agree / text_total, 4) if text_total else None),
+        "text_only_n": text_total,
+        "eval_rows": eval_rows_detail[:50],
         "rules_agreement": round(rules_agree / n, 4),
         "actionable_agreement": (round(actionable_agree / actionable_total, 4)
                                  if actionable_total else None),
