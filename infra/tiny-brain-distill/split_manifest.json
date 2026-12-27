@@ -1,10 +1,10 @@
 {
   "counts": {
-    "samples": 324,
-    "traces": 324,
+    "samples": 328,
+    "traces": 328,
     "traces_test": 32,
-    "traces_train": 261,
-    "traces_val": 31
+    "traces_train": 264,
+    "traces_val": 32
   },
   "grouping": "trace_id",
   "leakage_check": "pass",
@@ -231,6 +231,10 @@
     "golden:m-en-price-01": "train",
     "golden:m-en-research-01": "val",
     "golden:m-en-summarize-01": "train",
+    "golden:traj-failure-recovery-01": "train",
+    "golden:traj-partial-clarified-01": "train",
+    "golden:traj-repeat-failure-bound-01": "train",
+    "golden:traj-vision-reject-honest-01": "val",
     "impact:ai-review-panel-circuit-breaker": "train",
     "impact:brain-f2-experience-schema-contract": "train",
     "impact:classic-blue-green-standby-rollout": "train",

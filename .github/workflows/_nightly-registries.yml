@@ -193,8 +193,11 @@ jobs:
 
   script-index-auto-regen:
     name: "Auto-regenerate script index (auto-PR on staleness)"
+    # বাংলা (adoption Part 6, Diet #67-এর সম্প্রসারণ): ভারী auto-regen arm এখন
+    # weekly Tier 2 (শনিবার 21:00 UTC = রোববার 03:00 BDT) বা dispatch-এ সীমাবদ্ধ —
+    # প্রতিদিন auto-PR churn + runner minutes বাঁচে। dispatch arm অপরিবর্তিত।
     if: >-
-      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',script-index-auto-regen,')))
+      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',script-index-auto-regen,')))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -246,7 +249,7 @@ jobs:
   env-example-auto-sync:
     name: "Auto-sync Infisical key names to .env.example (auto-PR)"
     if: >-
-      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',env-example-auto-sync,')))
+      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',env-example-auto-sync,')))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -302,7 +305,7 @@ jobs:
   docs-auto-regen:
     name: "Auto-regenerate AGENTS.md and generated docs (auto-PR)"
     if: >-
-      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',docs-auto-regen,')))
+      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',docs-auto-regen,')))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -358,7 +361,7 @@ jobs:
   golden-eval-harness:
     name: "G-GoldenEval harness — scorer self-test + fixture mechanics (#1362)"
     if: >-
-      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',golden-eval,')))
+      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',golden-eval,')))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

@@ -16,7 +16,12 @@ import asyncio
 import base64
 from dataclasses import dataclass
 
+from .image_cache import PromptImageCache, cache_enabled, cache_key
 from .pool import configured_provider_key, primary_key_env
+
+# বাংলা (adoption Part 6): prompt→image cache, flag OFF default — OFF থাকলে
+# নিচের `_IMAGE_CACHE` কখনো ছোঁয়া হয় না, আচরণ হুবহু আগের মতো।
+_IMAGE_CACHE = PromptImageCache()
 
 DEFAULT_MODEL = "stabilityai/stable-diffusion-xl-base-1.0"
 MAX_PROMPT_CHARS = 1500
@@ -129,6 +134,15 @@ async def generate_images(
     if len(resolved_model) > 200 or "/" not in resolved_model:
         raise ValueError("model must be a HuggingFace model id like 'org/name'")
 
+    # বাংলা (adoption Part 6): cache ON হলে একই (prompt, model, n) পুনরায় HF
+    # call ছাড়াই ফেরত — quota + latency বাঁচে। শুধু সফল generation-ই put হয়।
+    cache = _IMAGE_CACHE if cache_enabled() else None
+    key = cache_key(clean_prompt, resolved_model, count) if cache is not None else None
+    if cache is not None and key:
+        hit = cache.get(key)
+        if hit:
+            return [GeneratedImage(b64_json=b64, model=resolved_model) for b64 in hit]
+
     images: list[GeneratedImage] = []
     for _ in range(count):
         content = await _hf_generate_once(clean_prompt, resolved_model, api_key, transport)
@@ -138,6 +152,8 @@ async def generate_images(
                 model=resolved_model,
             )
         )
+    if cache is not None and key:
+        cache.put(key, tuple(image.b64_json for image in images))
     return images
 
 
