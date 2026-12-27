@@ -115,17 +115,17 @@ def _self_test() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         (root / "app").mkdir()
-        (root / "app" / "prod.py").write_text('import os\nKEY = os.getenv("USED_KEY")\n', encoding="utf-8")
+        (root / "app" / "prod.py").write_text('import os\nVAL = os.getenv("USED_FLAG")\n', encoding="utf-8")
         (root / "tests").mkdir()
-        (root / "tests" / "test_x.py").write_text('os.getenv("TEST_ONLY_KEY")\n', encoding="utf-8")
-        (root / ".env.example").write_text("# c\nUSED_KEY=\nTEST_ONLY_KEY=secret\nDEAD_KEY=\n", encoding="utf-8")
+        (root / "tests" / "test_x.py").write_text('os.getenv("TEST_ONLY_FLAG")\n', encoding="utf-8")
+        (root / ".env.example").write_text("# c\nUSED_FLAG=\nTEST_ONLY_FLAG=demo\nDEAD_FLAG=\n", encoding="utf-8")
         report = build_report(root, root / ".env.example")
     cats = report["categories"]  # type: ignore[assignment]
     ok = (
         report["total_keys"] == 3
-        and "USED_KEY" in cats["used"]  # type: ignore[index]
-        and "TEST_ONLY_KEY" in cats["test_or_docs_only"]  # type: ignore[index]
-        and "DEAD_KEY" in cats["unused_everywhere"]  # type: ignore[index]
+        and "USED_FLAG" in cats["used"]  # type: ignore[index]
+        and "TEST_ONLY_FLAG" in cats["test_or_docs_only"]  # type: ignore[index]
+        and "DEAD_FLAG" in cats["unused_everywhere"]  # type: ignore[index]
     )
     print("dead_env_report self-test:", "OK" if ok else "FAIL")
     return 0 if ok else 1
