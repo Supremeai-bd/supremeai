@@ -11,12 +11,12 @@ owner সিদ্ধান্তে সরানো হয়েছে — prod
 """
 
 
-from fastapi import APIRouter, Body, Depends, HTTPException
-from pydantic import BaseModel
-
-from api.dependencies import get_current_admin
 from core import service_container as services
 from core.monitoring.logging_config import logger
+from fastapi import APIRouter, Body, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from api.dependencies import get_current_admin
 
 service_container = services
 router = APIRouter()
@@ -282,3 +282,47 @@ async def update_tenant_limits_contract_alias(
         notes=notes,
     )
     return await _real_update_tenant(tenant_id=tenant_id, payload=payload)
+
+
+# ── AgentSupervisor control (Dynamic Audit A1) ──────────────────────────────
+# বাংলা: supervisor-এর stop/health API আগেই ছিল — শুধু HTTP exposure ছিল না।
+# এখন admin এজেন্ট থামাতে/দেখতে পারে deploy ছাড়া। start এখানে ইচ্ছাকৃতভাবে নেই:
+# start_agent-এর জন্য coro_factory লাগে (HTTP-তে fabricate করা unsafe) — startup
+# agents.py-এর boot পথই start-এর SSOT; restart = এই stop + redeploy/boot।
+
+
+class _SupervisorStopRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=128, description="Supervisor agent name")
+
+
+@router.get("/admin/agents/supervisor/health")
+def supervisor_health(_admin: dict = Depends(get_current_admin)):
+    """All supervised agents' health (admin-only)."""
+    from core.agents.runtime.agent_supervisor import agent_supervisor
+
+    return {"agents": agent_supervisor.get_health()}
+
+
+@router.post("/admin/agents/supervisor/stop")
+async def supervisor_stop(
+    payload: _SupervisorStopRequest, _admin: dict = Depends(get_current_admin)
+):
+    """Stop one supervised agent (admin-only, audited in log). Idempotent:
+    not-running agent returns was_running=false instead of erroring."""
+    from core.agents.runtime.agent_supervisor import agent_supervisor
+
+    was_running = agent_supervisor.is_agent_running(payload.name)
+    if was_running:
+        await agent_supervisor.stop_agent(payload.name)
+    logger.warning(
+        "admin supervisor stop: agent=%s was_running=%s actor=%s",
+        payload.name,
+        was_running,
+        _admin.get("sub"),
+    )
+    return {
+        "status": "success",
+        "agent": payload.name,
+        "was_running": was_running,
+        "running": agent_supervisor.is_agent_running(payload.name),
+    }
