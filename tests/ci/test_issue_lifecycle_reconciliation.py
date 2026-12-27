@@ -1,1 +1,380 @@
-IyEvdXNyL2Jpbi9lbnYgcHl0aG9uMwoiIiJJc3N1ZSBsaWZlY3ljbGUgcmVjb25jaWxpYXRpb24g4oCUIGhlcm1ldGljIHRlc3RzICgjMjExOSAvIHB1YmxpYyM5MTgpLgoKVHdvIGxheWVycywgc2FtZSBmaWxlOgogIFVOSVQgICAgICDigJQgcmVjb25jaWxlKCkg4KaV4KeN4Kav4Ka+4Kaf4Ka+4KaX4Kaw4Ka/IOCmruCnjeCmr+CmvuCmn+CnjeCmsOCmv+CmleCnjeCmuCArIGxpbmthZ2Ug4KaG4KaH4KaoIChleHBsaWNpdC1vbmx5KSArCiAgICAgICAgICAgICAgcmVhZC1vbmx5IOCmmuCngeCmleCnjeCmpOCmvyAo4Kaq4KeN4Kaw4Kak4Ka/4Kaf4Ka/IGZpbmRpbmct4KaPIGF1dG9fYWN0aW9uPU5vbmUp4KWkIOCmtuCnguCmqOCnjeCmryDgpqjgp4fgpp/gppPgpq/gprzgpr7gprDgp43gppXgpaQKICBDTEkgICAgICAg4oCUIGZpeHR1cmUgYnVuZGxlIOCmpuCmv+Cmr+CmvOCnhyBzdWJwcm9jZXNzIOCmsOCmvuCmqCAoanNvbit0ZXh0LCAtLXN0cmljdCBleGl0LWNvZGUp4KWkCgpSdW4gbW9kZXMgKGR1YWwtbW9kZSBkb2N0cmluZSk6CiAgcHl0ZXN0IHRlc3RzL2NpL3Rlc3RfaXNzdWVfbGlmZWN5Y2xlX3JlY29uY2lsaWF0aW9uLnB5CiAgcHl0aG9uMyB0ZXN0cy9jaS90ZXN0X2lzc3VlX2xpZmVjeWNsZV9yZWNvbmNpbGlhdGlvbi5weSAgIChzdGRsaWIgdW5pdHRlc3QpCgrgppXgprDgp43gpqTgp4PgpqTgp43gpqw6IGNsYWltLeCmheCmrOCmuOCnjeCmpeCmviDgprjgpqzgprjgpq7gpq/gprwgYGBvcHMvY2kvY2xhaW1fbGVhc2UucHlgYCDgpqXgp4fgppXgp4cg4oCUIOCmj+CmluCmvuCmqOCnhyDgpqjgppXgprIg4Kao4Kav4Ka8Owrgpp/gp4fgprjgp43gpp8g4Kaq4KeN4Kaw4Kau4Ka+4KajIOCmleCmsOCnhyByZWNvbmNpbGVyLeCmj+CmsCBzdGFsZS3gprjgpr/gpqbgp43gpqfgpr7gpqjgp43gpqQgY2xhaW1fbGVhc2Ut4KaP4KawIOCmruCnguCmsuCnjeCmr+CmvuCmr+CmvOCmqOCnh+CmsCDgprjgpr7gpqXgp4cg4Ka44KaC4KaX4Kak4Ka/4Kaq4KeC4Kaw4KeN4Kaj4KWkCiIiIgoKZnJvbSBfX2Z1dHVyZV9fIGltcG9ydCBhbm5vdGF0aW9ucwoKaW1wb3J0IGpzb24KaW1wb3J0IG9zCmltcG9ydCBzdWJwcm9jZXNzICAjIG5vc2VjIEI0MDQgLSB0ZXN0cyBydW4gdGhlIHJlYWwgc2NyaXB0IHdpdGggZml4dHVyZSBmaWxlcwppbXBvcnQgc3lzCmltcG9ydCB1bml0dGVzdApmcm9tIGRhdGV0aW1lIGltcG9ydCBkYXRldGltZSwgdGltZWRlbHRhLCB0aW1lem9uZQpmcm9tIHBhdGhsaWIgaW1wb3J0IFBhdGgKCkhFUkUgPSBQYXRoKF9fZmlsZV9fKS5yZXNvbHZlKCkucGFyZW50ClJFUE8gPSBIRVJFLnBhcmVudC5wYXJlbnQKU0NSSVBUU19DSSA9IFJFUE8gLyAib3BzIiAvICJjaSIKRklYVFVSRVMgPSBIRVJFIC8gImZpeHR1cmVzIiAvICJpc3N1ZV9saWZlY3ljbGUiCmlmIHN0cihTQ1JJUFRTX0NJKSBub3QgaW4gc3lzLnBhdGg6CiAgICBzeXMucGF0aC5pbnNlcnQoMCwgc3RyKFNDUklQVFNfQ0kpKQoKZnJvbSBpc3N1ZV9saWZlY3ljbGVfcmVjb25jaWxpYXRpb24gaW1wb3J0ICggICMgbm9xYTogRTQwMgogICAgZXh0cmFjdF9leHBsaWNpdF9saW5rcywKICAgIGNsYWltX21hcmtlcl9jb25mbGljdHMsCiAgICByZWNvbmNpbGUsCiAgICBfZGVtb19idW5kbGUsCikKClQwID0gZGF0ZXRpbWUoMjAyNiwgMTEsIDEsIDAsIDUsIDAsIHR6aW5mbz10aW1lem9uZS51dGMpCgoKZGVmIF90cyhkdDogZGF0ZXRpbWUpIC0+IHN0cjoKICAgIHJldHVybiBkdC5zdHJmdGltZSgiJVktJW0tJWRUJUg6JU06JVNaIikKCgpkZWYgX2lzc3VlKG51bSwgdGl0bGU9InQiLCBzdGF0ZT0ib3BlbiIsIGxhYmVscz0oKSwgYXNzaWduZWVzPSgpLCB1cGRhdGVkPU5vbmUpOgogICAgcmV0dXJuIHsKICAgICAgICAibnVtYmVyIjogbnVtLAogICAgICAgICJ0aXRsZSI6IHRpdGxlLAogICAgICAgICJzdGF0ZSI6IHN0YXRlLAogICAgICAgICJsYWJlbHMiOiBbeyJuYW1lIjogeH0gZm9yIHggaW4gbGFiZWxzXSwKICAgICAgICAiYXNzaWduZWVzIjogW3sibG9naW4iOiBhfSBmb3IgYSBpbiBhc3NpZ25lZXNdLAogICAgICAgICJ1cGRhdGVkQXQiOiBfdHModXBkYXRlZCBvciBUMCksCiAgICB9CgoKZGVmIF9wcihudW0sIHRpdGxlPSIiLCBib2R5PSIiLCBzdGF0ZT0ib3BlbiIsIG1lcmdlZD1GYWxzZSwgYnJhbmNoPSJhZ2VudC94IiwgbWVyZ2VkX2F0PU5vbmUpOgogICAgcmV0dXJuIHsKICAgICAgICAibnVtYmVyIjogbnVtLAogICAgICAgICJ0aXRsZSI6IHRpdGxlLAogICAgICAgICJib2R5IjogYm9keSwKICAgICAgICAic3RhdGUiOiBzdGF0ZSwKICAgICAgICAibWVyZ2VkIjogbWVyZ2VkLAogICAgICAgICJtZXJnZWRfYXQiOiBfdHMobWVyZ2VkX2F0IG9yIFQwKSBpZiBtZXJnZWQgZWxzZSBOb25lLAogICAgICAgICJoZWFkUmVmTmFtZSI6IGJyYW5jaCwKICAgIH0KCgpjbGFzcyBUZXN0RXhwbGljaXRMaW5rYWdlTGF3KHVuaXR0ZXN0LlRlc3RDYXNlKToKICAgICIiIuCmsuCmv+CmmeCnjeCmleCnh+CmnCDgpobgpofgpqg6IGJvZHkt4KawIGV4cGxpY2l0IG1hcmtlciA+IGJyYW5jaCA+IHRpdGxlICh0aXRsZSDgppXgppbgpqjgp4sg4Ka44Ka/4Kam4KeN4Kan4Ka+4Kao4KeN4KakIOCmqOCmr+CmvCngpaQiIiIKCiAgICBkZWYgdGVzdF9jbG9zZV9pbnRlbnRfaW5fYm9keShzZWxmKToKICAgICAgICBsaW5rcyA9IGV4dHJhY3RfZXhwbGljaXRfbGlua3MoX3ByKDEsIGJvZHk9IkNsb3NlcyAjMTIgYW5kIGZpeGVzICMxMyIpKQogICAgICAgIHNlbGYuYXNzZXJ0RXF1YWwobGlua3NbImNsb3NlX2ludGVudCJdLCBbMTIsIDEzXSkKICAgICAgICBzZWxmLmFzc2VydEVxdWFsKGxpbmtzWyJ0aXRsZV9vbmx5Il0sIFtdKQoKICAgIGRlZiB0ZXN0X3JlZnNfaW50ZW50X2lzX3BhcnRpYWxfbm90X2Nsb3NlKHNlbGYpOgogICAgICAgIGxpbmtzID0gZXh0cmFjdF9leHBsaWNpdF9saW5rcyhfcHIoMSwgYm9keT0iUmVmcyAjMTIsIHJlbGF0ZWQgIzEzIikpCiAgICAgICAgc2VsZi5hc3NlcnRFcXVhbChsaW5rc1siY2xvc2VfaW50ZW50Il0sIFtdKQogICAgICAgIHNlbGYuYXNzZXJ0RXF1YWwoc29ydGVkKGxpbmtzWyJyZWZzX2ludGVudCJdKSwgWzEyLCAxM10pCgogICAgZGVmIHRlc3RfdGl0bGVfaGFzaF9uZXZlcl9iZWNvbWVzX2RlY2lzaW9uX3NpZ25hbChzZWxmKToKICAgICAgICAjIHRpdGxlLeCmjyAjTiDgpqXgpr7gppXgprLgp4fgppMgYm9keS9icmFuY2gt4KaPIOCmleCmv+Cmm+CngSDgpqjgpr4g4Kal4Ka+4KaV4Kay4KeHIOKGkiB0aXRsZV9vbmx5IOCmrOCmvuCmleCnh+CmnwogICAgICAgIHByID0gX3ByKDEsIHRpdGxlPSJmaXggZm9yICM5OSAoIzEyKSIsIGJvZHk9InVucmVsYXRlZCB0ZXh0IiwgYnJhbmNoPSJhZ2VudC9yYW5kb20iKQogICAgICAgIGxpbmtzID0gZXh0cmFjdF9leHBsaWNpdF9saW5rcyhwcikKICAgICAgICBzZWxmLmFzc2VydEluKDk5LCBsaW5rc1sidGl0bGVfb25seSJdKQogICAgICAgIHNlbGYuYXNzZXJ0SW4oMTIsIGxpbmtzWyJ0aXRsZV9vbmx5Il0pCiAgICAgICAgc2VsZi5hc3NlcnRFcXVhbChsaW5rc1siY2xvc2VfaW50ZW50Il0sIFtdKQoKICAgIGRlZiB0ZXN0X2JyYW5jaF9udW1iZXJfaXNfc2Vjb25kYXJ5X3NpZ25hbChzZWxmKToKICAgICAgICBsaW5rcyA9IGV4dHJhY3RfZXhwbGljaXRfbGlua3MoX3ByKDEsIGJvZHk9Im5vIG1hcmtlciIsIGJyYW5jaD0iYWdlbnQvOTUxLXNlY3VyaXR5LWZpeCIpKQogICAgICAgIHNlbGYuYXNzZXJ0RXF1YWwobGlua3NbImJyYW5jaF9udW1iZXJzIl0sIFs5NTFdKQoKICAgIGRlZiB0ZXN0X2Nhc2VfaW5zZW5zaXRpdmVfYW5kX2RlZHVwKHNlbGYpOgogICAgICAgIGxpbmtzID0gZXh0cmFjdF9leHBsaWNpdF9saW5rcyhfcHIoMSwgYm9keT0iQ0xPU0VTICMxMlxuZml4ZXMgIzEyIikpCiAgICAgICAgc2VsZi5hc3NlcnRFcXVhbChsaW5rc1siY2xvc2VfaW50ZW50Il0sIFsxMl0pCgoKY2xhc3MgVGVzdENsYWltTWFya2VyQ29uZmxpY3RzKHVuaXR0ZXN0LlRlc3RDYXNlKToKICAgICIiIkJvdCBkZWxpdmVyeSBvcmRlcjogZXhwaXJ5LeCmsCDgpo/gpq7gpqzgp4fgpqHgp4fgpqEgdHMg4Kaq4Kaw4Kas4Kaw4KeN4Kak4KeAIOCmleCnjeCmsuCnh+Cmh+CmruCnh+CmsCDgpprgp4fgpq/gprzgp4cg4Kao4Kak4KeB4KaoIOCmueCmsuCnhyBhbm9tYWx54KWkIiIiCgogICAgZGVmIHRlc3RfZXhwaXJ5X3RzX25ld2VyX3RoYW5fbGF0ZXJfY2xhaW1faXNfYW5vbWFseShzZWxmKToKICAgICAgICBjb21tZW50cyA9IFsKICAgICAgICAgICAgeyJjcmVhdGVkQXQiOiBfdHMoVDApLCAiYm9keSI6IGYiPCEtLSBhdG9taWMtY2xhaW06aXNzdWU9NyxhZ2VudD1hLHRzPXtfdHMoVDApfSAtLT5cbmNsYWltIn0sCiAgICAgICAgICAgIHsiY3JlYXRlZEF0IjogX3RzKFQwICsgdGltZWRlbHRhKG1pbnV0ZXM9NykpLAogICAgICAgICAgICAgImJvZHkiOiBmIkNsYWltIGV4cGlyZWQgYXQge190cyhUMCArIHRpbWVkZWx0YShtaW51dGVzPTI1KSl9In0sCiAgICAgICAgICAgIHsiY3JlYXRlZEF0IjogX3RzKFQwICsgdGltZWRlbHRhKG1pbnV0ZXM9MTUpKSwKICAgICAgICAgICAgICJib2R5IjogZiI8IS0tIGF0b21pYy1jbGFpbTppc3N1ZT03LGFnZW50PWIsdHM9e190cyhUMCl9IC0tPlxucmUtY2xhaW0ifSwKICAgICAgICBdCiAgICAgICAgb3V0ID0gY2xhaW1fbWFya2VyX2NvbmZsaWN0cyhjb21tZW50cywgNykKICAgICAgICBzZWxmLmFzc2VydEVxdWFsKGxlbihvdXQpLCAxKQogICAgICAgIHNlbGYuYXNzZXJ0RXF1YWwob3V0WzBdWyJsYXRlcl9jbGFpbV9hZ2VudCJdLCAiYiIpCiAgICAgICAgc2VsZi5hc3NlcnRFcXVhbChvdXRbMF1bImRlbGl2ZXJlZF9vcmRlciJdLCBbImV4cGlyeSIsICJjbGFpbSJdKQoKICAgIGRlZiB0ZXN0X2hlYWx0aHlfb3JkZXJfaGFzX25vX2Fub21hbHkoc2VsZik6CiAgICAgICAgY29tbWVudHMgPSBbCiAgICAgICAgICAgIHsiY3JlYXRlZEF0IjogX3RzKFQwKSwgImJvZHkiOiBmIjwhLS0gYXRvbWljLWNsYWltOmlzc3VlPTcsYWdlbnQ9YSx0cz17X3RzKFQwKX0gLS0+XG5jbGFpbSJ9LAogICAgICAgICAgICB7ImNyZWF0ZWRBdCI6IF90cyhUMCArIHRpbWVkZWx0YShtaW51dGVzPTIwKSksCiAgICAgICAgICAgICAiYm9keSI6IGYiQ2xhaW0gZXhwaXJlZCBhdCB7X3RzKFQwICsgdGltZWRlbHRhKG1pbnV0ZXM9NSkpfSJ9LAogICAgICAgIF0KICAgICAgICBzZWxmLmFzc2VydEVxdWFsKGNsYWltX21hcmtlcl9jb25mbGljdHMoY29tbWVudHMsIDcpLCBbXSkKCiAgICBkZWYgdGVzdF9vdGhlcl9pc3N1ZXNfbWFya2Vyc19pZ25vcmVkKHNlbGYpOgogICAgICAgIGNvbW1lbnRzID0gWwogICAgICAgICAgICB7ImNyZWF0ZWRBdCI6IF90cyhUMCksICJib2R5IjogZiI8IS0tIGF0b21pYy1jbGFpbTppc3N1ZT04LGFnZW50PWEsdHM9e190cyhUMCl9IC0tPiJ9LAogICAgICAgIF0KICAgICAgICBzZWxmLmFzc2VydEVxdWFsKGNsYWltX21hcmtlcl9jb25mbGljdHMoY29tbWVudHMsIDcpLCBbXSkKCgpjbGFzcyBUZXN0UmVjb25jaWxlQ2F0ZWdvcmllcyh1bml0dGVzdC5UZXN0Q2FzZSk6CiAgICBkZWYgc2V0VXAoc2VsZik6CiAgICAgICAgc2VsZi5ub3cgPSBUMCArIHRpbWVkZWx0YShob3Vycz0yKQoKICAgIGRlZiB0ZXN0X21lcmdlZF9mdWxsX3ByX29wZW5faXNzdWVfaXNfY2xvc2VfY2FuZGlkYXRlKHNlbGYpOgogICAgICAgIHJlcCA9IHJlY29uY2lsZSgKICAgICAgICAgICAgW19pc3N1ZSgxMCwgbGFiZWxzPSgibm8tcHIiLCkpXSwKICAgICAgICAgICAgW19wcigyMCwgYm9keT0iQ2xvc2VzICMxMCIsIHN0YXRlPSJjbG9zZWQiLCBtZXJnZWQ9VHJ1ZSwgYnJhbmNoPSJhZ2VudC8xMC1hIildLAogICAgICAgICAgICBub3c9c2VsZi5ub3csCiAgICAgICAgKQogICAgICAgIGYgPSBbeCBmb3IgeCBpbiByZXBbImZpbmRpbmdzIl0gaWYgeFsiY2F0ZWdvcnkiXSA9PSAibWVyZ2VkX3dvcmtfb3Blbl9pc3N1ZSJdCiAgICAgICAgc2VsZi5hc3NlcnRFcXVhbChsZW4oZiksIDEpCiAgICAgICAgc2VsZi5hc3NlcnRFcXVhbChmWzBdWyJzdGF0dXMiXSwgImNsb3NlLWNhbmRpZGF0ZSIpCiAgICAgICAgc2VsZi5hc3NlcnRFcXVhbChmWzBdWyJldmlkZW5jZSJdWyJpbnRlbnQiXSwgImZ1bGwiKQogICAgICAgIHNlbGYuYXNzZXJ0SXNOb25lKGZbMF1bImF1dG9fYWN0aW9uIl0pICAjIHJlYWQtb25seSDgpprgp4HgppXgp43gpqTgpr8KCiAgICBkZWYgdGVzdF9wYXJ0aWFsX3JlZnNfbWVyZ2VfaXNfcmV2aWV3X25vdF9jbG9zZShzZWxmKToKICAgICAgICByZXAgPSByZWNvbmNpbGUoCiAgICAgICAgICAgIFtfaXNzdWUoMTApXSwKICAgICAgICAgICAgW19wcigyMCwgYm9keT0iUmVmcyAjMTAiLCBzdGF0ZT0iY2xvc2VkIiwgbWVyZ2VkPVRydWUsIGJyYW5jaD0iYWdlbnQvMTAtYSIpXSwKICAgICAgICAgICAgbm93PXNlbGYubm93LAogICAgICAgICkKICAgICAgICBmID0gW3ggZm9yIHggaW4gcmVwWyJmaW5kaW5ncyJdIGlmIHhbImNhdGVnb3J5Il0gPT0gIm1lcmdlZF93b3JrX29wZW5faXNzdWUiXQogICAgICAgIHNlbGYuYXNzZXJ0RXF1YWwobGVuKGYpLCAxKQogICAgICAgIHNlbGYuYXNzZXJ0RXF1YWwoZlswXVsic3RhdHVzIl0sICJwYXJ0aWFsLWludGVudCIpCiAgICAgICAgc2VsZi5hc3NlcnRFcXVhbChmWzBdWyJzZXZlcml0eSJdLCAicmV2aWV3IikKCiAgICBkZWYgdGVzdF9tZXJnZWRfYnJhbmNoX29ubHlfcHJfd2l0aG91dF9jbG9zaW5nX3JlZl9pc19yZXZpZXcoc2VsZik6CiAgICAgICAgIyAjMjg5MjogbWVyZ2VkIFBSICsgYnJhbmNoLXNpZ25hbCAoYWdlbnQvMTAtYSksIOCmrOCmoeCmv+CmpOCnhyDgppXgp4vgpqjgp4sgbWFya2VyIOCmqOCnh+CmhyDihpIgcmV2aWV3IOCmq+CmvuCmh+CmqOCnjeCmoeCmv+CmggogICAgICAgIHJlcCA9IHJlY29uY2lsZSgKICAgICAgICAgICAgW19pc3N1ZSgxMCldLAogICAgICAgICAgICBbX3ByKDIwLCB0aXRsZT0iZml4KCMxMCkiLCBib2R5PSLgppXgp4vgpqjgp4sgbWFya2VyIOCmqOCnh+CmhyIsIHN0YXRlPSJjbG9zZWQiLCBtZXJnZWQ9VHJ1ZSwKICAgICAgICAgICAgICAgIGJyYW5jaD0iYWdlbnQvMTAtYSIpXSwKICAgICAgICAgICAgbm93PXNlbGYubm93LAogICAgICAgICkKICAgICAgICBmID0gW3ggZm9yIHggaW4gcmVwWyJmaW5kaW5ncyJdIGlmIHhbImNhdGVnb3J5Il0gPT0gIm1lcmdlZF93b3JrX25vX2Nsb3NpbmdfcmVmIl0KICAgICAgICBzZWxmLmFzc2VydEVxdWFsKGxlbihmKSwgMSkKICAgICAgICBzZWxmLmFzc2VydEVxdWFsKGZbMF1bInN0YXR1cyJdLCAibWlzc2luZy1jbG9zaW5nLXJlZiIpCiAgICAgICAgc2VsZi5hc3NlcnRFcXVhbChmWzBdWyJzZXZlcml0eSJdLCAicmV2aWV3IikKICAgICAgICBzZWxmLmFzc2VydElzTm9uZShmWzBdWyJhdXRvX2FjdGlvbiJdKSAgIyByZWFkLW9ubHkg4Kaa4KeB4KaV4KeN4Kak4Ka/IOCmheCmquCmsOCmv+CmrOCmsOCnjeCmpOCmv+CmpAogICAgICAgIHNlbGYuYXNzZXJ0VHJ1ZShmWzBdWyJldmlkZW5jZSJdWyJ0aXRsZV9tYXJrZXJfb25seSJdKQogICAgICAgIHNlbGYuYXNzZXJ0RXF1YWwoZlswXVsiZXZpZGVuY2UiXVsiYnJhbmNoIl0sICJhZ2VudC8xMC1hIikKCiAgICBkZWYgdGVzdF9icmFuY2hfd2l0aG91dF90aXRsZV9tYXJrZXJfc3RpbGxfZmxhZ2dlZChzZWxmKToKICAgICAgICAjIHRpdGxlLeCmruCmvuCmsOCnjeCmleCmvuCmsCDgpqjgpr4g4Kal4Ka+4KaV4Kay4KeH4KaTIGJyYW5jaC1zaWduYWwg4KaP4KaV4Ka+4KaHIHJldmlldy3gpqrgp43gprDgpq7gp43gpqrgpp8g4Kam4KeH4Kav4Ka8ICjgprjgpr/gpqbgp43gpqfgpr7gpqjgp43gpqQg4Kao4Kav4Ka8KQogICAgICAgIHJlcCA9IHJlY29uY2lsZSgKICAgICAgICAgICAgW19pc3N1ZSgxMCldLAogICAgICAgICAgICBbX3ByKDIwLCB0aXRsZT0iY2hvcmUiLCBib2R5PSJub3RoaW5nIHJlbGV2YW50Iiwgc3RhdGU9ImNsb3NlZCIsIG1lcmdlZD1UcnVlLAogICAgICAgICAgICAgICAgYnJhbmNoPSJhZ2VudC8xMC1jbGVhbnVwIildLAogICAgICAgICAgICBub3c9c2VsZi5ub3csCiAgICAgICAgKQogICAgICAgIGYgPSBbeCBmb3IgeCBpbiByZXBbImZpbmRpbmdzIl0gaWYgeFsiY2F0ZWdvcnkiXSA9PSAibWVyZ2VkX3dvcmtfbm9fY2xvc2luZ19yZWYiXQogICAgICAgIHNlbGYuYXNzZXJ0RXF1YWwobGVuKGYpLCAxKQogICAgICAgIHNlbGYuYXNzZXJ0RmFsc2UoZlswXVsiZXZpZGVuY2UiXVsidGl0bGVfbWFya2VyX29ubHkiXSkKCiAgICBkZWYgdGVzdF9yZWZzX2JvZHlfcHJfbm90X2RvdWJsZV9mbGFnZ2VkX2FzX2JyYW5jaF9vbmx5KHNlbGYpOgogICAgICAgICMg4Kas4Kah4Ka/4Kak4KeHIFJlZnMg4Kal4Ka+4KaV4Kay4KeHIHBhcnRpYWwtaW50ZW50IOCmleCnjeCmr+CmvuCmn+CmvuCml+CmsOCmv+CmpOCnh+CmhyDgpq/gpr7gpq/gprwg4oCUIOCmqOCmpOCngeCmqCDgppXgp43gpq/gpr7gpp/gpr7gppfgprDgpr/gpqTgp4cg4Kah4KeB4Kaq4KeN4Kay4Ka/4KaV4KeH4KafIOCmqOCmr+CmvAogICAgICAgIHJlcCA9IHJlY29uY2lsZSgKICAgICAgICAgICAgW19pc3N1ZSgxMCldLAogICAgICAgICAgICBbX3ByKDIwLCBib2R5PSJSZWZzICMxMCIsIHN0YXRlPSJjbG9zZWQiLCBtZXJnZWQ9VHJ1ZSwgYnJhbmNoPSJhZ2VudC8xMC1hIildLAogICAgICAgICAgICBub3c9c2VsZi5ub3csCiAgICAgICAgKQogICAgICAgIGNhdHMgPSB7eFsiY2F0ZWdvcnkiXSBmb3IgeCBpbiByZXBbImZpbmRpbmdzIl19CiAgICAgICAgc2VsZi5hc3NlcnROb3RJbigibWVyZ2VkX3dvcmtfbm9fY2xvc2luZ19yZWYiLCBjYXRzKQogICAgICAgIHNlbGYuYXNzZXJ0SW4oIm1lcmdlZF93b3JrX29wZW5faXNzdWUiLCBjYXRzKQoKICAgIGRlZiB0ZXN0X3VubWVyZ2VkX29yX2Nsb3NlZF9pc3N1ZV9icmFuY2hfb25seV9ub3RfZmxhZ2dlZChzZWxmKToKICAgICAgICAjIOCmluCni+CmsuCmviAodW5tZXJnZWQpIFBSIGJyYW5jaC1zaWduYWwg4Ka54Kay4KeHIOCmq+CnjeCmsuCnjeCmr+CmvuCmlyDgpqjgpq/gprw7IOCmrOCmqOCnjeCmpyDgpofgprjgp43gpq/gp4HgppMg4Kao4Kav4Ka8CiAgICAgICAgcmVwID0gcmVjb25jaWxlKAogICAgICAgICAgICBbX2lzc3VlKDEwKSwgX2lzc3VlKDExLCBzdGF0ZT0iY2xvc2VkIildLAogICAgICAgICAgICBbX3ByKDIwLCB0aXRsZT0iZml4KCMxMCkiLCBib2R5PSJ4Iiwgc3RhdGU9Im9wZW4iLCBicmFuY2g9ImFnZW50LzEwLWEiKSwKICAgICAgICAgICAgIF9wcigyMSwgdGl0bGU9ImZpeCgjMTEpIiwgYm9keT0ieCIsIHN0YXRlPSJjbG9zZWQiLCBtZXJnZWQ9VHJ1ZSwgYnJhbmNoPSJhZ2VudC8xMS1hIildLAogICAgICAgICAgICBub3c9c2VsZi5ub3csCiAgICAgICAgKQogICAgICAgIGNhdHMgPSB7eFsiY2F0ZWdvcnkiXSBmb3IgeCBpbiByZXBbImZpbmRpbmdzIl19CiAgICAgICAgc2VsZi5hc3NlcnROb3RJbigibWVyZ2VkX3dvcmtfbm9fY2xvc2luZ19yZWYiLCBjYXRzKQoKICAgIGRlZiB0ZXN0X211bHRpcGxlX21lcmdlZF9wcnNfZmxhZ2dlZF9mb3JfcmV2aWV3KHNlbGYpOgogICAgICAgIHJlcCA9IHJlY29uY2lsZSgKICAgICAgICAgICAgW19pc3N1ZSgxMCldLAogICAgICAgICAgICBbX3ByKDIwLCBib2R5PSJDbG9zZXMgIzEwIiwgc3RhdGU9ImNsb3NlZCIsIG1lcmdlZD1UcnVlLCBicmFuY2g9ImFnZW50LzEwLWEiKSwKICAgICAgICAgICAgIF9wcigyMSwgYm9keT0iQ2xvc2VzICMxMCIsIHN0YXRlPSJjbG9zZWQiLCBtZXJnZWQ9VHJ1ZSwgYnJhbmNoPSJhZ2VudC8xMC1iIildLAogICAgICAgICAgICBub3c9c2VsZi5ub3csCiAgICAgICAgKQogICAgICAgIGYgPSBbeCBmb3IgeCBpbiByZXBbImZpbmRpbmdzIl0gaWYgeFsiY2F0ZWdvcnkiXSA9PSAibWVyZ2VkX3dvcmtfb3Blbl9pc3N1ZSJdCiAgICAgICAgc2VsZi5hc3NlcnRFcXVhbChsZW4oZiksIDIpCiAgICAgICAgc2VsZi5hc3NlcnRUcnVlKGFsbCh4WyJzdGF0dXMiXSA9PSAibXVsdGktcHItcmV2aWV3IiBmb3IgeCBpbiBmKSkKCiAgICBkZWYgdGVzdF9vcGVuX3ByX3dpdGhfbm9fcHJfbGFiZWxfZHJpZnRzKHNlbGYpOgogICAgICAgIHJlcCA9IHJlY29uY2lsZSgKICAgICAgICAgICAgW19pc3N1ZSgxMCwgbGFiZWxzPSgibm8tcHIiLCkpXSwKICAgICAgICAgICAgW19wcigyMCwgYm9keT0iQ2xvc2VzICMxMCIpXSwKICAgICAgICAgICAgbm93PXNlbGYubm93LAogICAgICAgICkKICAgICAgICBjYXRzID0ge3hbImNhdGVnb3J5Il0gZm9yIHggaW4gcmVwWyJmaW5kaW5ncyJdfQogICAgICAgIHNlbGYuYXNzZXJ0SW4oIm9wZW5fcHJfbGFiZWxfZHJpZnQiLCBjYXRzKQoKICAgIGRlZiB0ZXN0X29wZW5fcHJfd2l0aG91dF9oYXNfcHJfZmxhZ2dlZChzZWxmKToKICAgICAgICByZXAgPSByZWNvbmNpbGUoCiAgICAgICAgICAgIFtfaXNzdWUoMTApXSwKICAgICAgICAgICAgW19wcigyMCwgYm9keT0iQ2xvc2VzICMxMCIpXSwKICAgICAgICAgICAgbm93PXNlbGYubm93LAogICAgICAgICkKICAgICAgICBmID0gW3ggZm9yIHggaW4gcmVwWyJmaW5kaW5ncyJdIGlmIHhbImNhdGVnb3J5Il0gPT0gIm9wZW5fcHJfbGFiZWxfZHJpZnQiXQogICAgICAgIHNlbGYuYXNzZXJ0RXF1YWwobGVuKGYpLCAxKQogICAgICAgIHNlbGYuYXNzZXJ0RXF1YWwoZlswXVsic3RhdHVzIl0sICJtaXNzaW5nLWhhcy1wciIpCgogICAgZGVmIHRlc3Rfc3RhbGVfY2xhaW1fbWF0Y2hlc19jbGFpbV9sZWFzZV9hdXRob3JpdHkoc2VsZik6CiAgICAgICAgIyDgppXgprDgp43gpqTgp4PgpqTgp43gpqwt4Ka44KaC4KaX4Kak4Ka/OiByZWNvbmNpbGVyIOCmkyBjbGFpbV9sZWFzZSDgpo/gppXgpocg4KaY4Kah4Ka84Ka/L+CmuOCnjeCmn+Cnh+CmnCDgpqzgprLgp4cKICAgICAgICBmcm9tIGNsYWltX2xlYXNlIGltcG9ydCBldmFsdWF0ZV9ncmFkdWF0ZWRfY2xhaW1zCiAgICAgICAgaXNzdWUgPSBfaXNzdWUoMzAsIGxhYmVscz0oInN0YXR1czpjbGFpbWVkIiwpLCB1cGRhdGVkPVQwKQogICAgICAgIGV2ZW50cyA9IHszMDogW3siZXZlbnQiOiAibGFiZWxlZCIsICJjcmVhdGVkX2F0IjogX3RzKFQwKSwKICAgICAgICAgICAgICAgICAgICAgICAgImxhYmVsIjogeyJuYW1lIjogInN0YXR1czpjbGFpbWVkIn19XX0KICAgICAgICByZXAgPSByZWNvbmNpbGUoW2lzc3VlXSwgW10sIGV2ZW50c19ieV9pc3N1ZT1ldmVudHMsIG5vdz1zZWxmLm5vdykKICAgICAgICBsZWFzZSA9IGV2YWx1YXRlX2dyYWR1YXRlZF9jbGFpbXMoW2lzc3VlXSwgb3Blbl9wcl9yZWZzPXNldCgpLAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICByZW1vdGVfYnJhbmNoZXM9W10sIG5vdz1zZWxmLm5vdywKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgZXZlbnRzX2J5X2lzc3VlPWV2ZW50cykKICAgICAgICBmID0gW3ggZm9yIHggaW4gcmVwWyJmaW5kaW5ncyJdIGlmIHhbImNhdGVnb3J5Il0gPT0gInN0YWxlX2NsYWltX3JlbGVhc2VfY2FuZGlkYXRlIl0KICAgICAgICBzZWxmLmFzc2VydEVxdWFsKGxlbihmKSwgMSkKICAgICAgICBzZWxmLmFzc2VydEVxdWFsKGZbMF1bImV2aWRlbmNlIl1bImxlYXNlIl1bInN0YWdlIl0sIGxlYXNlWzBdWyJzdGFnZSJdKQogICAgICAgIHNlbGYuYXNzZXJ0SW4oInBsYW5uZWRfb3BzIiwgZlswXVsiZXZpZGVuY2UiXSkKCiAgICBkZWYgdGVzdF9uZXdlcl9jbGFpbV9iZWNvbWVzX2NvbmZsaWN0X25vdF9yZWxlYXNlKHNlbGYpOgogICAgICAgICMgc3RhbGUgKyDgpqrgprDgpqzgprDgp43gpqTgp4Ag4Kao4Kak4KeB4KaoIGNsYWltIOKGkiBjbGFpbV9jb25mbGljdF9yZXZpZXcgKGF1dG8tcmVsZWFzZSDgpqzgpr7gpqYpCiAgICAgICAgaXNzdWUgPSBfaXNzdWUoMzAsIGxhYmVscz0oInN0YXR1czpjbGFpbWVkIiwpLCB1cGRhdGVkPVQwKQogICAgICAgIGV2ZW50cyA9IHszMDogW3siZXZlbnQiOiAibGFiZWxlZCIsICJjcmVhdGVkX2F0IjogX3RzKFQwKSwKICAgICAgICAgICAgICAgICAgICAgICAgImxhYmVsIjogeyJuYW1lIjogInN0YXR1czpjbGFpbWVkIn19XX0KICAgICAgICBjb21tZW50cyA9IHszMDogWwogICAgICAgICAgICB7ImNyZWF0ZWRBdCI6IF90cyhUMCArIHRpbWVkZWx0YShtaW51dGVzPTkwKSksCiAgICAgICAgICAgICAiYm9keSI6IGYiPCEtLSBhdG9taWMtY2xhaW06aXNzdWU9MzAsYWdlbnQ9bmV3LHRzPXtfdHMoVDAgKyB0aW1lZGVsdGEobWludXRlcz05MCkpfSAtLT4ifSwKICAgICAgICBdfQogICAgICAgIHJlcCA9IHJlY29uY2lsZShbaXNzdWVdLCBbXSwgY29tbWVudHMsIGV2ZW50cywgbm93PXNlbGYubm93KQogICAgICAgIGNhdHMgPSB7eFsiY2F0ZWdvcnkiXSBmb3IgeCBpbiByZXBbImZpbmRpbmdzIl19CiAgICAgICAgc2VsZi5hc3NlcnRJbigiY2xhaW1fY29uZmxpY3RfcmV2aWV3IiwgY2F0cykKICAgICAgICBzZWxmLmFzc2VydE5vdEluKCJzdGFsZV9jbGFpbV9yZWxlYXNlX2NhbmRpZGF0ZSIsIGNhdHMpCgogICAgZGVmIHRlc3RfcmVvcGVuZWRfYWZ0ZXJfbWVyZ2VfaXNfdW5rbm93bihzZWxmKToKICAgICAgICBpc3N1ZSA9IF9pc3N1ZSgxMCkKICAgICAgICBldmVudHMgPSB7MTA6IFt7ImV2ZW50IjogInJlb3BlbmVkIiwgImNyZWF0ZWRfYXQiOiBfdHMoVDApfV19CiAgICAgICAgcmVwID0gcmVjb25jaWxlKAogICAgICAgICAgICBbaXNzdWVdLAogICAgICAgICAgICBbX3ByKDIwLCBib2R5PSJDbG9zZXMgIzEwIiwgc3RhdGU9ImNsb3NlZCIsIG1lcmdlZD1UcnVlLCBicmFuY2g9ImFnZW50LzEwLWEiKV0sCiAgICAgICAgICAgIHt9LCBldmVudHMsIG5vdz1zZWxmLm5vdywKICAgICAgICApCiAgICAgICAgZiA9IFt4IGZvciB4IGluIHJlcFsiZmluZGluZ3MiXSBpZiB4WyJjYXRlZ29yeSJdID09ICJyZW9wZW5lZF9hZnRlcl9tZXJnZSJdCiAgICAgICAgc2VsZi5hc3NlcnRFcXVhbChsZW4oZiksIDEpCiAgICAgICAgc2VsZi5hc3NlcnRFcXVhbChmWzBdWyJzdGF0dXMiXSwgIlVOS05PV04iKQoKICAgIGRlZiB0ZXN0X21pcnJvcl9zdGF0ZV9jb25mbGljdF9kZXRlY3RlZChzZWxmKToKICAgICAgICByZXAgPSByZWNvbmNpbGUoCiAgICAgICAgICAgIFtfaXNzdWUoMTApXSwKICAgICAgICAgICAgW10sCiAgICAgICAgICAgIG1pcnJvcl9wYWlycz1beyJsb2NhbCI6IDEwLCAicGVlcl9yZXBvIjogIlN1cHJlbWVhaS1iZC9zdXByZW1lYWkiLAogICAgICAgICAgICAgICAgICAgICAgICAgICAicGVlcl9udW1iZXIiOiA5OTksICJwZWVyX3N0YXRlIjogImNsb3NlZCJ9XSwKICAgICAgICAgICAgbm93PXNlbGYubm93LAogICAgICAgICkKICAgICAgICBmID0gW3ggZm9yIHggaW4gcmVwWyJmaW5kaW5ncyJdIGlmIHhbImNhdGVnb3J5Il0gPT0gIm1pcnJvcl9zdGF0ZV9jb25mbGljdCJdCiAgICAgICAgc2VsZi5hc3NlcnRFcXVhbChsZW4oZiksIDEpCiAgICAgICAgc2VsZi5hc3NlcnRFcXVhbChmWzBdWyJldmlkZW5jZSJdWyJwZWVyX3N0YXRlIl0sICJjbG9zZWQiKQoKICAgIGRlZiB0ZXN0X2Nsb3NlZF9pc3N1ZV9uZXZlcl9yZXBvcnRlZF9hc19vcGVuX2RyaWZ0KHNlbGYpOgogICAgICAgIHJlcCA9IHJlY29uY2lsZSgKICAgICAgICAgICAgW19pc3N1ZSgxMCwgc3RhdGU9ImNsb3NlZCIpXSwKICAgICAgICAgICAgW19wcigyMCwgYm9keT0iQ2xvc2VzICMxMCIsIHN0YXRlPSJjbG9zZWQiLCBtZXJnZWQ9VHJ1ZSwgYnJhbmNoPSJhZ2VudC8xMC1hIildLAogICAgICAgICAgICBub3c9c2VsZi5ub3csCiAgICAgICAgKQogICAgICAgIHNlbGYuYXNzZXJ0RXF1YWwocmVwWyJmaW5kaW5ncyJdLCBbXSkKCiAgICBkZWYgdGVzdF9yZWFkb25seV9jb250cmFjdF9ldmVyeV9maW5kaW5nX2hhc19udWxsX2F1dG9fYWN0aW9uKHNlbGYpOgogICAgICAgICMg4Kaa4KeB4KaV4KeN4Kak4Ka/OiByZWNvbmNpbGVyIOCmleCmluCmqOCniyDgprLgp4fgppbgp4cg4Kao4Ka+IOKAlCDgprjgpqwgZmluZGluZy3gpo8gYXV0b19hY3Rpb249Tm9uZQogICAgICAgIGlzc3VlcywgcHJzLCBjb21tZW50cywgZXZlbnRzLCBtaXJyb3JzID0gX2RlbW9fYnVuZGxlKCkKICAgICAgICByZXAgPSByZWNvbmNpbGUoaXNzdWVzLCBwcnMsIGNvbW1lbnRzLCBldmVudHMsIG1pcnJvcnMsIG5vdz1zZWxmLm5vdykKICAgICAgICBzZWxmLmFzc2VydFRydWUocmVwWyJmaW5kaW5ncyJdLCAiZGVtbyBidW5kbGUt4KaPIGZpbmRpbmcg4Kal4Ka+4KaV4Ka+IOCmhuCmrOCmtuCnjeCmr+CmlSIpCiAgICAgICAgZm9yIGYgaW4gcmVwWyJmaW5kaW5ncyJdOgogICAgICAgICAgICBzZWxmLmFzc2VydElzTm9uZShmWyJhdXRvX2FjdGlvbiJdKQogICAgICAgIHNlbGYuYXNzZXJ0RXF1YWwocmVwWyJtb2RlIl0sICJkcnktcnVuIikKCgpjbGFzcyBUZXN0Q2xpRml4dHVyZXModW5pdHRlc3QuVGVzdENhc2UpOgogICAgIiIiRml4dHVyZSBidW5kbGUg4Kam4Ka/4Kav4Ka84KeHIOCmquCnjeCmsOCmleCng+CmpCBDTEkg4Kaw4Ka+4KaoIOKAlCBqc29uL3RleHQg4Kar4Kaw4Kau4KeN4Kav4Ka+4KafIOCmkyAtLXN0cmljdCBleGl0IGNvZGXgpaQiIiIKCiAgICBkZWYgc2V0VXAoc2VsZik6CiAgICAgICAgc2VsZi5zY3JpcHQgPSBTQ1JJUFRTX0NJIC8gImlzc3VlX2xpZmVjeWNsZV9yZWNvbmNpbGlhdGlvbi5weSIKICAgICAgICBzZWxmLmlzc3VlcyA9IHN0cihGSVhUVVJFUyAvICJpc3N1ZXMuanNvbiIpCiAgICAgICAgc2VsZi5wcnMgPSBzdHIoRklYVFVSRVMgLyAicHJzLmpzb24iKQogICAgICAgIHNlbGYuY29tbWVudHMgPSBzdHIoRklYVFVSRVMgLyAiY29tbWVudHNfYnlfaXNzdWUuanNvbiIpCiAgICAgICAgc2VsZi5ldmVudHMgPSBzdHIoRklYVFVSRVMgLyAiZXZlbnRzX2J5X2lzc3VlLmpzb24iKQogICAgICAgIHNlbGYubWlycm9ycyA9IHN0cihGSVhUVVJFUyAvICJtaXJyb3JfcGFpcnMuanNvbiIpCgogICAgZGVmIF9ydW4oc2VsZiwgKmV4dHJhKToKICAgICAgICBjbWQgPSBbc3lzLmV4ZWN1dGFibGUsIHN0cihzZWxmLnNjcmlwdCksICItLWlzc3VlcyIsIHNlbGYuaXNzdWVzLAogICAgICAgICAgICAgICAiLS1wcnMiLCBzZWxmLnBycywgIi0tY29tbWVudHMiLCBzZWxmLmNvbW1lbnRzLAogICAgICAgICAgICAgICAiLS1ldmVudHMiLCBzZWxmLmV2ZW50cywgIi0tbWlycm9yLXBhaXJzIiwgc2VsZi5taXJyb3JzLAogICAgICAgICAgICAgICAiLS1ub3ciLCAiMjAyNi0xMS0wMVQwMTowMDowMFoiLCAqZXh0cmFdCiAgICAgICAgcmV0dXJuIHN1YnByb2Nlc3MucnVuKGNtZCwgY2FwdHVyZV9vdXRwdXQ9VHJ1ZSwgdGV4dD1UcnVlLCBlbmNvZGluZz0idXRmLTgiKQoKICAgIGRlZiB0ZXN0X2NsaV9qc29uX3JlcG9ydF9oYXNfYWxsX2NhdGVnb3JpZXMoc2VsZik6CiAgICAgICAgciA9IHNlbGYuX3J1bigiLS1mb3JtYXQiLCAianNvbiIpCiAgICAgICAgc2VsZi5hc3NlcnRFcXVhbChyLnJldHVybmNvZGUsIDAsIHIuc3RkZXJyKQogICAgICAgIHJlcCA9IGpzb24ubG9hZHMoci5zdGRvdXQpCiAgICAgICAgc2VsZi5hc3NlcnRFcXVhbChyZXBbIm1vZGUiXSwgImRyeS1ydW4iKQogICAgICAgIGZvciBjYXQgaW4gKCJtZXJnZWRfd29ya19vcGVuX2lzc3VlIiwgIm1lcmdlZF93b3JrX25vX2Nsb3NpbmdfcmVmIiwKICAgICAgICAgICAgICAgICAgICAib3Blbl9wcl9sYWJlbF9kcmlmdCIsCiAgICAgICAgICAgICAgICAgICAgInN0YWxlX2NsYWltX3JlbGVhc2VfY2FuZGlkYXRlIiwgImNsYWltX2NvbmZsaWN0X3JldmlldyIsCiAgICAgICAgICAgICAgICAgICAgInJlb3BlbmVkX2FmdGVyX21lcmdlIiwgImJvdF9kZWxpdmVyeV9vcmRlcl9hbm9tYWx5IiwKICAgICAgICAgICAgICAgICAgICAibWlycm9yX3N0YXRlX2NvbmZsaWN0IiwgInRpdGxlX29ubHlfbGlua2FnZSIpOgogICAgICAgICAgICBzZWxmLmFzc2VydEluKGNhdCwgcmVwWyJjb3VudHMiXSwgZiJtaXNzaW5nIGNhdGVnb3J5OiB7Y2F0fSIpCgogICAgZGVmIHRlc3RfY2xpX3RleHRfcmVwb3J0X2xpc3RzX2ZpbmRpbmdzKHNlbGYpOgogICAgICAgIHIgPSBzZWxmLl9ydW4oIi0tZm9ybWF0IiwgInRleHQiKQogICAgICAgIHNlbGYuYXNzZXJ0RXF1YWwoci5yZXR1cm5jb2RlLCAwLCByLnN0ZGVycikKICAgICAgICBzZWxmLmFzc2VydEluKCJkcnktcnVuIiwgci5zdGRvdXQpCiAgICAgICAgc2VsZi5hc3NlcnRJbigiaXNzdWU9Iiwgci5zdGRvdXQpCgogICAgZGVmIHRlc3RfY2xpX3N0cmljdF9leGl0c19vbmVfb25fcmV2aWV3X2ZpbmRpbmdzKHNlbGYpOgogICAgICAgIHIgPSBzZWxmLl9ydW4oIi0tc3RyaWN0IikKICAgICAgICBzZWxmLmFzc2VydEVxdWFsKHIucmV0dXJuY29kZSwgMSkKCiAgICBkZWYgdGVzdF9taXNzaW5nX3JlcXVpcmVkX2FyZ3NfZXJyb3JzKHNlbGYpOgogICAgICAgIGNtZCA9IFtzeXMuZXhlY3V0YWJsZSwgc3RyKHNlbGYuc2NyaXB0KV0KICAgICAgICByID0gc3VicHJvY2Vzcy5ydW4oY21kLCBjYXB0dXJlX291dHB1dD1UcnVlLCB0ZXh0PVRydWUsIGVuY29kaW5nPSJ1dGYtOCIpCiAgICAgICAgc2VsZi5hc3NlcnROb3RFcXVhbChyLnJldHVybmNvZGUsIDApCgoKaWYgX19uYW1lX18gPT0gIl9fbWFpbl9fIjoKICAgIHVuaXR0ZXN0Lm1haW4oKQo=
+#!/usr/bin/env python3
+"""Issue lifecycle reconciliation — hermetic tests (#2119 / public#918).
+
+Two layers, same file:
+  UNIT      — reconcile() ক্যাটাগরি ম্যাট্রিক্স + linkage আইন (explicit-only) +
+              read-only চুক্তি (প্রতিটি finding-এ auto_action=None)। শূন্য নেটওয়ার্ক।
+  CLI       — fixture bundle দিয়ে subprocess রান (json+text, --strict exit-code)।
+
+Run modes (dual-mode doctrine):
+  pytest tests/ci/test_issue_lifecycle_reconciliation.py
+  python3 tests/ci/test_issue_lifecycle_reconciliation.py   (stdlib unittest)
+
+কর্তৃত্ব: claim-অবস্থা সবসময় ``ops/ci/claim_lease.py`` থেকে — এখানে নকল নয়;
+টেস্ট প্রমাণ করে reconciler-এর stale-সিদ্ধান্ত claim_lease-এর মূল্যায়নের সাথে সংগতিপূর্ণ।
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess  # nosec B404 - tests run the real script with fixture files
+import sys
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent.parent
+SCRIPTS_CI = REPO / "ops" / "ci"
+FIXTURES = HERE / "fixtures" / "issue_lifecycle"
+if str(SCRIPTS_CI) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_CI))
+
+from issue_lifecycle_reconciliation import (  # noqa: E402
+    extract_explicit_links,
+    claim_marker_conflicts,
+    reconcile,
+    _demo_bundle,
+)
+
+T0 = datetime(2026, 11, 1, 0, 5, 0, tzinfo=timezone.utc)
+
+
+def _ts(dt: datetime) -> str:
+    return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _issue(num, title="t", state="open", labels=(), assignees=(), updated=None):
+    return {
+        "number": num,
+        "title": title,
+        "state": state,
+        "labels": [{"name": x} for x in labels],
+        "assignees": [{"login": a} for a in assignees],
+        "updatedAt": _ts(updated or T0),
+    }
+
+
+def _pr(num, title="", body="", state="open", merged=False, branch="agent/x", merged_at=None):
+    return {
+        "number": num,
+        "title": title,
+        "body": body,
+        "state": state,
+        "merged": merged,
+        "merged_at": _ts(merged_at or T0) if merged else None,
+        "headRefName": branch,
+    }
+
+
+class TestExplicitLinkageLaw(unittest.TestCase):
+    """লিঙ্কেজ আইন: body-র explicit marker > branch > title (title কখনো সিদ্ধান্ত নয়)।"""
+
+    def test_close_intent_in_body(self):
+        links = extract_explicit_links(_pr(1, body="Closes #12 and fixes #13"))
+        self.assertEqual(links["close_intent"], [12, 13])
+        self.assertEqual(links["title_only"], [])
+
+    def test_refs_intent_is_partial_not_close(self):
+        links = extract_explicit_links(_pr(1, body="Refs #12, related #13"))
+        self.assertEqual(links["close_intent"], [])
+        self.assertEqual(sorted(links["refs_intent"]), [12, 13])
+
+    def test_title_hash_never_becomes_decision_signal(self):
+        # title-এ #N থাকলেও body/branch-এ কিছু না থাকলে → title_only বাকেট
+        pr = _pr(1, title="fix for #99 (#12)", body="unrelated text", branch="agent/random")
+        links = extract_explicit_links(pr)
+        self.assertIn(99, links["title_only"])
+        self.assertIn(12, links["title_only"])
+        self.assertEqual(links["close_intent"], [])
+
+    def test_branch_number_is_secondary_signal(self):
+        links = extract_explicit_links(_pr(1, body="no marker", branch="agent/951-security-fix"))
+        self.assertEqual(links["branch_numbers"], [951])
+
+    def test_case_insensitive_and_dedup(self):
+        links = extract_explicit_links(_pr(1, body="CLOSES #12\nfixes #12"))
+        self.assertEqual(links["close_intent"], [12])
+
+
+class TestClaimMarkerConflicts(unittest.TestCase):
+    """Bot delivery order: expiry-র এমবেডেড ts পরবর্তী ক্লেইমের চেয়ে নতুন হলে anomaly।"""
+
+    def test_expiry_ts_newer_than_later_claim_is_anomaly(self):
+        comments = [
+            {"createdAt": _ts(T0), "body": f"<!-- atomic-claim:issue=7,agent=a,ts={_ts(T0)} -->\nclaim"},
+            {"createdAt": _ts(T0 + timedelta(minutes=7)),
+             "body": f"Claim expired at {_ts(T0 + timedelta(minutes=25))}"},
+            {"createdAt": _ts(T0 + timedelta(minutes=15)),
+             "body": f"<!-- atomic-claim:issue=7,agent=b,ts={_ts(T0)} -->\nre-claim"},
+        ]
+        out = claim_marker_conflicts(comments, 7)
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["later_claim_agent"], "b")
+        self.assertEqual(out[0]["delivered_order"], ["expiry", "claim"])
+
+    def test_healthy_order_has_no_anomaly(self):
+        comments = [
+            {"createdAt": _ts(T0), "body": f"<!-- atomic-claim:issue=7,agent=a,ts={_ts(T0)} -->\nclaim"},
+            {"createdAt": _ts(T0 + timedelta(minutes=20)),
+             "body": f"Claim expired at {_ts(T0 + timedelta(minutes=5))}"},
+        ]
+        self.assertEqual(claim_marker_conflicts(comments, 7), [])
+
+    def test_other_issues_markers_ignored(self):
+        comments = [
+            {"createdAt": _ts(T0), "body": f"<!-- atomic-claim:issue=8,agent=a,ts={_ts(T0)} -->"},
+        ]
+        self.assertEqual(claim_marker_conflicts(comments, 7), [])
+
+
+class TestReconcileCategories(unittest.TestCase):
+    def setUp(self):
+        self.now = T0 + timedelta(hours=2)
+
+    def test_merged_full_pr_open_issue_is_close_candidate(self):
+        rep = reconcile(
+            [_issue(10, labels=("no-pr",))],
+            [_pr(20, body="Closes #10", state="closed", merged=True, branch="agent/10-a")],
+            now=self.now,
+        )
+        f = [x for x in rep["findings"] if x["category"] == "merged_work_open_issue"]
+        self.assertEqual(len(f), 1)
+        self.assertEqual(f[0]["status"], "close-candidate")
+        self.assertEqual(f[0]["evidence"]["intent"], "full")
+        self.assertIsNone(f[0]["auto_action"])  # read-only চুক্তি
+
+    def test_partial_refs_merge_is_review_not_close(self):
+        rep = reconcile(
+            [_issue(10)],
+            [_pr(20, body="Refs #10", state="closed", merged=True, branch="agent/10-a")],
+            now=self.now,
+        )
+        f = [x for x in rep["findings"] if x["category"] == "merged_work_open_issue"]
+        self.assertEqual(len(f), 1)
+        self.assertEqual(f[0]["status"], "partial-intent")
+        self.assertEqual(f[0]["severity"], "review")
+
+    def test_multiple_merged_prs_flagged_for_review(self):
+        rep = reconcile(
+            [_issue(10)],
+            [_pr(20, body="Closes #10", state="closed", merged=True, branch="agent/10-a"),
+             _pr(21, body="Closes #10", state="closed", merged=True, branch="agent/10-b")],
+            now=self.now,
+        )
+        f = [x for x in rep["findings"] if x["category"] == "merged_work_open_issue"]
+        self.assertEqual(len(f), 2)
+        self.assertTrue(all(x["status"] == "multi-pr-review" for x in f))
+
+    def test_open_pr_with_no_pr_label_drifts(self):
+        rep = reconcile(
+            [_issue(10, labels=("no-pr",))],
+            [_pr(20, body="Closes #10")],
+            now=self.now,
+        )
+        cats = {x["category"] for x in rep["findings"]}
+        self.assertIn("open_pr_label_drift", cats)
+
+    def test_open_pr_without_has_pr_flagged(self):
+        rep = reconcile(
+            [_issue(10)],
+            [_pr(20, body="Closes #10")],
+            now=self.now,
+        )
+        f = [x for x in rep["findings"] if x["category"] == "open_pr_label_drift"]
+        self.assertEqual(len(f), 1)
+        self.assertEqual(f[0]["status"], "missing-has-pr")
+
+    def test_stale_claim_matches_claim_lease_authority(self):
+        # কর্তৃত্ব-সংগতি: reconciler ও claim_lease একই ঘড়ি/স্টেজ বলে
+        from claim_lease import evaluate_graduated_claims
+        issue = _issue(30, labels=("status:claimed",), updated=T0)
+        events = {30: [{"event": "labeled", "created_at": _ts(T0),
+                        "label": {"name": "status:claimed"}}]}
+        rep = reconcile([issue], [], events_by_issue=events, now=self.now)
+        lease = evaluate_graduated_claims([issue], open_pr_refs=set(),
+                                          remote_branches=[], now=self.now,
+                                          events_by_issue=events)
+        f = [x for x in rep["findings"] if x["category"] == "stale_claim_release_candidate"]
+        self.assertEqual(len(f), 1)
+        self.assertEqual(f[0]["evidence"]["lease"]["stage"], lease[0]["stage"])
+        self.assertIn("planned_ops", f[0]["evidence"])
+
+    def test_newer_claim_becomes_conflict_not_release(self):
+        # stale + পরবর্তী নতুন claim → claim_conflict_review (auto-release বাদ)
+        issue = _issue(30, labels=("status:claimed",), updated=T0)
+        events = {30: [{"event": "labeled", "created_at": _ts(T0),
+                        "label": {"name": "status:claimed"}}]}
+        comments = {30: [
+            {"createdAt": _ts(T0 + timedelta(minutes=90)),
+             "body": f"<!-- atomic-claim:issue=30,agent=new,ts={_ts(T0 + timedelta(minutes=90))} -->"},
+        ]}
+        rep = reconcile([issue], [], comments, events, now=self.now)
+        cats = {x["category"] for x in rep["findings"]}
+        self.assertIn("claim_conflict_review", cats)
+        self.assertNotIn("stale_claim_release_candidate", cats)
+
+    def test_reopened_after_merge_is_unknown(self):
+        issue = _issue(10)
+        events = {10: [{"event": "reopened", "created_at": _ts(T0)}]}
+        rep = reconcile(
+            [issue],
+            [_pr(20, body="Closes #10", state="closed", merged=True, branch="agent/10-a")],
+            {}, events, now=self.now,
+        )
+        f = [x for x in rep["findings"] if x["category"] == "reopened_after_merge"]
+        self.assertEqual(len(f), 1)
+        self.assertEqual(f[0]["status"], "UNKNOWN")
+
+    def test_mirror_state_conflict_detected(self):
+        rep = reconcile(
+            [_issue(10)],
+            [],
+            mirror_pairs=[{"local": 10, "peer_repo": "Supremeai-bd/supremeai",
+                           "peer_number": 999, "peer_state": "closed"}],
+            now=self.now,
+        )
+        f = [x for x in rep["findings"] if x["category"] == "mirror_state_conflict"]
+        self.assertEqual(len(f), 1)
+        self.assertEqual(f[0]["evidence"]["peer_state"], "closed")
+
+    def test_closed_issue_never_reported_as_open_drift(self):
+        rep = reconcile(
+            [_issue(10, state="closed")],
+            [_pr(20, body="Closes #10", state="closed", merged=True, branch="agent/10-a")],
+            now=self.now,
+        )
+        self.assertEqual(rep["findings"], [])
+
+    def test_readonly_contract_every_finding_has_null_auto_action(self):
+        # চুক্তি: reconciler কখনো লেখে না — সব finding-এ auto_action=None
+        issues, prs, comments, events, mirrors = _demo_bundle()
+        rep = reconcile(issues, prs, comments, events, mirrors, now=self.now)
+        self.assertTrue(rep["findings"], "demo bundle-এ finding থাকা আবশ্যক")
+        for f in rep["findings"]:
+            self.assertIsNone(f["auto_action"])
+        self.assertEqual(rep["mode"], "dry-run")
+
+
+class TestMergedWorkNoClosingRef(unittest.TestCase):
+    """#2892 ক্যাটাগরি ৯: merged PR branch-signal-only (body-তে explicit marker নেই) →
+    review ফাইন্ডিং; এই ইস্যুর জন্য close/ref intent থাকলে অন্য ক্যাটাগরি — ডুপ্লিকেট নয়;
+    auto-close কখনোই নয় (fail-closed চুক্তি)।"""
+
+    def setUp(self):
+        self.now = T0 + timedelta(hours=2)
+
+    def _cat(self, rep):
+        return [x for x in rep["findings"] if x["category"] == "merged_work_no_closing_ref"]
+
+    def test_merged_branch_signal_only_pr_is_review_finding(self):
+        rep = reconcile(
+            [_issue(10, labels=("status:unclaimed",))],
+            [_pr(20, body="কোনো explicit marker নেই", state="closed", merged=True,
+                 branch="agent/10-solo")],
+            now=self.now,
+        )
+        f = self._cat(rep)
+        self.assertEqual(len(f), 1)
+        self.assertEqual(f[0]["severity"], "review")
+        self.assertEqual(f[0]["status"], "no-closing-ref")
+        self.assertEqual(f[0]["evidence"]["merged_pr"], 20)
+        self.assertEqual(f[0]["evidence"]["head_ref"], "agent/10-solo")
+        self.assertEqual(f[0]["evidence"]["branch_signal"], [10])
+        self.assertIsNone(f[0]["auto_action"])  # fail-closed চুক্তি: রিপোর্টার লেখে না
+
+    def test_full_close_intent_not_duplicated(self):
+        rep = reconcile(
+            [_issue(10)],
+            [_pr(20, body="Closes #10", state="closed", merged=True, branch="agent/10-a")],
+            now=self.now,
+        )
+        self.assertEqual(self._cat(rep), [])
+
+    def test_partial_refs_intent_not_duplicated(self):
+        rep = reconcile(
+            [_issue(10)],
+            [_pr(20, body="Refs #10", state="closed", merged=True, branch="agent/10-a")],
+            now=self.now,
+        )
+        self.assertEqual(self._cat(rep), [])
+
+    def test_close_intent_for_other_issue_still_flags_branch_parent(self):
+        # body Closes #555 + branch agent/10-orphan → 10-এর কাজ merged হলেও কোনো intent 10-এ নেই
+        rep = reconcile(
+            [_issue(10)],
+            [_pr(20, body="Closes #555", state="closed", merged=True, branch="agent/10-orphan")],
+            now=self.now,
+        )
+        f = self._cat(rep)
+        self.assertEqual(len(f), 1)
+        self.assertEqual(f[0]["issue"], 10)
+
+    def test_closed_issue_silent(self):
+        rep = reconcile(
+            [_issue(10, state="closed")],
+            [_pr(20, body="no markers", state="closed", merged=True, branch="agent/10-x")],
+            now=self.now,
+        )
+        self.assertEqual(self._cat(rep), [])
+
+    def test_open_branch_signal_pr_not_reported(self):
+        # খোলা PR branch-signal → এই ক্যাটাগরি নয় (label-drift ই সঠিক ক্যাটাগরি)
+        rep = reconcile(
+            [_issue(10)],
+            [_pr(20, body="no markers", branch="agent/10-wip")],
+            now=self.now,
+        )
+        self.assertEqual(self._cat(rep), [])
+
+
+
+class TestCliFixtures(unittest.TestCase):
+    """Fixture bundle দিয়ে প্রকৃত CLI রান — json/text ফরম্যাট ও --strict exit code।"""
+
+    def setUp(self):
+        self.script = SCRIPTS_CI / "issue_lifecycle_reconciliation.py"
+        self.issues = str(FIXTURES / "issues.json")
+        self.prs = str(FIXTURES / "prs.json")
+        self.comments = str(FIXTURES / "comments_by_issue.json")
+        self.events = str(FIXTURES / "events_by_issue.json")
+        self.mirrors = str(FIXTURES / "mirror_pairs.json")
+
+    def _run(self, *extra):
+        cmd = [sys.executable, str(self.script), "--issues", self.issues,
+               "--prs", self.prs, "--comments", self.comments,
+               "--events", self.events, "--mirror-pairs", self.mirrors,
+               "--now", "2026-11-01T01:00:00Z", *extra]
+        return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
+
+    def test_cli_json_report_has_all_categories(self):
+        r = self._run("--format", "json")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        rep = json.loads(r.stdout)
+        self.assertEqual(rep["mode"], "dry-run")
+        for cat in ("merged_work_open_issue", "open_pr_label_drift",
+                    "stale_claim_release_candidate", "claim_conflict_review",
+                    "reopened_after_merge", "bot_delivery_order_anomaly",
+                    "mirror_state_conflict", "title_only_linkage",
+                    "merged_work_no_closing_ref"):
+            self.assertIn(cat, rep["counts"], f"missing category: {cat}")
+
+    def test_cli_text_report_lists_findings(self):
+        r = self._run("--format", "text")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("dry-run", r.stdout)
+        self.assertIn("issue=", r.stdout)
+
+    def test_cli_strict_exits_one_on_review_findings(self):
+        r = self._run("--strict")
+        self.assertEqual(r.returncode, 1)
+
+    def test_missing_required_args_errors(self):
+        cmd = [sys.executable, str(self.script)]
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
+        self.assertNotEqual(r.returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
