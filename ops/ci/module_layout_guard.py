@@ -51,7 +51,7 @@ BASELINE = ROOT / "config" / "ci" / "module_layout_baseline.json"
 MAP = ROOT / "docs" / "architecture" / "MODULE_MAP.md"
 
 #: বাংলা: কোন ট্রি "production" — এখানেই বিন্যাসের নিয়ম প্রযোজ্য (`tests/` আলাদা ইস্যু, R1-e)।
-SCAN_PKGS: tuple[str, ...] = ("core", "gateway", "scripts", "browser")
+SCAN_PKGS: tuple[str, ...] = ("apps/core", "apps/gateway", "scripts", "apps/browser")
 SKIP_PARTS: tuple[str, ...] = (
     "__pycache__", ".venv", "node_modules", "alembic_migrations", "public-mirror",
 )
@@ -96,7 +96,7 @@ def production_files(root: Path = ROOT) -> list[Path]:
 
 def flat_core_modules(root: Path = ROOT) -> list[str]:
     """বাংলা: `core/`-র রুটে পড়ে থাকা ফ্ল্যাট মডিউল (প্যাকেজের ভিতরের নয়)।"""
-    core = root / "core"
+    core = root / "apps" / "core"
     if not core.is_dir():
         return []
     # বাংলা: `conftest.py` pytest-এর plumbing, "মডিউল" নয় — গণনায় রাখলে সংখ্যাটা মিথ্যা বাড়ে।
@@ -434,10 +434,10 @@ def run_self_test() -> int:
 
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        (root / "core" / "pkg").mkdir(parents=True)
-        (root / "core" / "a.py").write_text("VALUE = 1\n", encoding="utf-8")
-        (root / "core" / "pkg" / "__init__.py").write_text("", encoding="utf-8")
-        (root / "core" / "pkg" / "b.py").write_text(
+        (root / "apps" / "core" / "pkg").mkdir(parents=True)
+        (root / "apps" / "core" / "a.py").write_text("VALUE = 1\n", encoding="utf-8")
+        (root / "apps" / "core" / "pkg" / "__init__.py").write_text("", encoding="utf-8")
+        (root / "apps" / "core" / "pkg" / "b.py").write_text(
             "import sys\nfrom core.a import VALUE\nsys.path.insert(0, '.')\n", encoding="utf-8"
         )
         base_file = root / "config" / "ci" / "module_layout_baseline.json"
@@ -464,17 +464,17 @@ def run_self_test() -> int:
         check("generated why is never empty", all(v.strip() for v in saved["flat_core_modules"].values()))
 
         # 3) নতুন ফ্ল্যাট ফাইল → রিগ্রেশন
-        (root / "core" / "c.py").write_text("VALUE = 2\n", encoding="utf-8")
+        (root / "apps" / "core" / "c.py").write_text("VALUE = 2\n", encoding="utf-8")
         check("new flat file is a regression", any("c.py" in p for p in compare(measure(root), saved)))
-        (root / "core" / "c.py").unlink()
+        (root / "apps" / "core" / "c.py").unlink()
 
         # 4) নতুন duplicate basename → রিগ্রেশন
-        (root / "core" / "pkg" / "a.py").write_text("VALUE = 3\n", encoding="utf-8")
+        (root / "apps" / "core" / "pkg" / "a.py").write_text("VALUE = 3\n", encoding="utf-8")
         check(
             "new duplicate basename is a regression",
             any("duplicate_basenames" in p and "'a'" in p for p in compare(measure(root), saved)),
         )
-        (root / "core" / "pkg" / "a.py").unlink()
+        (root / "apps" / "core" / "pkg" / "a.py").unlink()
 
         # 5) খালি why → লাল (allowlist-নয় নীতি)
         saved["flat_core_modules"]["a.py"] = ""
@@ -485,10 +485,10 @@ def run_self_test() -> int:
         map_text = (root / "docs" / "architecture" / "MODULE_MAP.md").read_text(encoding="utf-8")
         check("map declares its counts", map_counts(map_text) is not None)
         check("map counts match the tree", map_counts(map_text) == (current["production_files"], 1, 0, 1))
-        (root / "core" / "z.py").write_text("VALUE = 9\n", encoding="utf-8")
+        (root / "apps" / "core" / "z.py").write_text("VALUE = 9\n", encoding="utf-8")
         grown = render_map(measure(root))
         check("growth changes the map", grown != map_text)
-        (root / "core" / "z.py").unlink()
+        (root / "apps" / "core" / "z.py").unlink()
 
         # 7) baseline থেকে কমে গেলে লাল নয় (main-এর dead-module shrink > আমাদের PR)
         saved["flat_core_modules"]["gone.py"] = "already removed"
