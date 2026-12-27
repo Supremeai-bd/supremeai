@@ -68,7 +68,8 @@ class EmbeddedScraperRequest(BaseModel):
     extraction_prompt: str | None = Field(default=None, max_length=20_000)
 
 
-@router.get("/health")
+# বাংলা মন্তব্য (issue #2916): /health → /scraper/health রি-পাথ — scraper-role app-এ এই শ্যালো হ্যান্ডলার health.py-র ডিপ হেলথ চেককে (DB/redis প্রোব + 503 অর্কেস্ট্রেটর কন্ট্রাক্ট) /api/v1/health-এ শ্যাডো করত (FastAPI first-match, routers.py-তে scraper আগে মাউন্ট)। পাবলিক-নো-অথ চুক্তি অপরিবর্তিত — শুধু অ-শ্যাডোয়িং পাথ।
+@router.get("/scraper/health")
 async def health_check():
     try:
         import playwright.async_api as _pw

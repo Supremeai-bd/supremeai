@@ -60,7 +60,8 @@ def test_recipe_without_auth_returns_401(client, monkeypatch):
 
 
 def test_health_stays_public(client):
-    resp = client.get("/api/v1/health")
+    # বাংলা মন্তব্য (issue #2916): রুটটি /api/v1/health থেকে /api/v1/scraper/health-এ রি-পাথ হয়েছে — health.py-র ডিপ হেলথ চেকের শ্যাডোয়িং বন্ধ করতে। চুক্তি একই: scraper মডিউলের হেলথ পাবলিক (no-auth) ও 200।
+    resp = client.get("/api/v1/scraper/health")
     assert resp.status_code == 200
 
 
