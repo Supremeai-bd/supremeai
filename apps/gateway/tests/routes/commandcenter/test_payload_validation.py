@@ -36,12 +36,22 @@ def client(app):
 
 
 class TestConfigUpdate:
-    def test_valid_payload_accepted(self, client):
+    def test_valid_payload_accepted(self, client, monkeypatch):
+        # বাংলা (Dynamic Audit crack 2): valid payload এখন আসল writer-এ যায়
+        # (ConfigService mocked) — আগে কোনো লেখা ছাড়াই {"message": "updated"}।
+        from core.services import config_service as cs
+
+        async def fake_set(key, value, **kw):
+            return {"key": key, "value": value, "version": 2}
+
+        monkeypatch.setattr(cs.ConfigService, "validate_for_write", classmethod(lambda cls, k, v: v))
+        monkeypatch.setattr(cs.ConfigService, "set_config", staticmethod(fake_set))
         resp = client.post(
             "/admin-api/commandcenter/system/config", json={"key": "MAX_TOKENS", "value": 4096}
         )
         assert resp.status_code == 200
-        assert resp.json() == {"message": "updated"}
+        assert resp.json()["status"] == "success"
+        assert resp.json()["key"] == "MAX_TOKENS"
 
     def test_missing_key_rejected(self, client):
         resp = client.post("/admin-api/commandcenter/system/config", json={"value": 100})
@@ -63,7 +73,14 @@ class TestConfigUpdate:
 
 
 class TestFlagsUpdate:
-    def test_valid_flag_accepted(self, client):
+    def test_valid_flag_accepted(self, client, monkeypatch):
+        from api.routes.admin_dashboard import endpoints_flags as ef
+
+        monkeypatch.setattr(
+            ef,
+            "upsert_feature_flag",
+            lambda payload, *, actor: {"status": "success", "flag": {"name": payload["name"]}},
+        )
         resp = client.post(
             "/admin-api/commandcenter/system/flags", json={"flag": "beta_feature", "enabled": True}
         )
