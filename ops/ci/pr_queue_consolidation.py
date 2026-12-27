@@ -345,7 +345,7 @@ def _regenerate_indexes(tmp: str, git: Callable[..., subprocess.CompletedProcess
         # বাংলা: trusted lib-এর stdlib import ops/<name> দিয়ে shadow করাও নিষিদ্ধ।
         if any(name.partition(".")[0] in sys.stdlib_module_names
                or (name != "lib" and name.partition(".")[0] == "lib")
-               for name in os.listdir(os.path.join(tmp, "scripts"))):
+               for name in os.listdir(os.path.join(tmp, "ops"))):
             return False
         # বাংলা: cwd/PYTHONPATH/sitecustomize থেকে secret-bearing process hijack নয়।
         result = subprocess.run([sys.executable, "-I", generator], cwd=tmp, check=False, capture_output=True, timeout=180)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
