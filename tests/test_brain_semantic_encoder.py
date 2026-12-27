@@ -91,3 +91,10 @@ def test_minilm_reranker_reorders_candidates_and_falls_back_when_disabled():
     )
     assert [c["strategy"]["key"] for c in reranked] == ["exact-fix", "generic"]
     assert reranked[0]["rerank_score"] == 0.92
+
+
+def test_configured_model_id_supports_custom_bangla_minilm_env():
+    with mock.patch.dict(os.environ, {}, clear=True):
+        assert semantic_encoder.configured_model_id() == semantic_encoder.MODEL_ID
+    with mock.patch.dict(os.environ, {"SUPREMEAI_BRAIN_MINILM_MODEL": "njelitltd/tiny-brain-minilm"}):
+        assert semantic_encoder.configured_model_id() == "njelitltd/tiny-brain-minilm"
