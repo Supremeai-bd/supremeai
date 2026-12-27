@@ -62,7 +62,7 @@ def test_r1_pinned_and_explicitly_not_an_approval():
     clusters = {row["id"]: row for row in data["remaining_candidate_dispositions"]}
     knowledge = clusters["cluster-knowledge-indexing"]
     assert len(knowledge["completed_in_r3_1a"]) == 3
-    assert set(knowledge["completed_in_r3_1b"]) == {"core/unified_memory.py", "core/embeddings.py"}
+    assert set(knowledge["completed_in_r3_1b"]) == {"apps/core/unified_memory.py", "apps/core/embeddings.py"}
     assert knowledge["candidates"] == {}
     routing = clusters["cluster-routing-orchestration"]
     routing_done = (
@@ -76,10 +76,10 @@ def test_r1_pinned_and_explicitly_not_an_approval():
     assert len(sec["completed_in_r3_3a"]) == 4
     assert len(sec["completed_in_r3_3b_i"] + sec["completed_in_r3_3b_ii"]) == 5
     assert set(sec["candidates"]) == {
-        "core/secret_utils.py",
-        "core/secret_policy.py",
-        "core/url_policy.py",
-        "core/firebase_auth.py",
+        "apps/core/secret_utils.py",
+        "apps/core/secret_policy.py",
+        "apps/core/url_policy.py",
+        "apps/core/firebase_auth.py",
     }
     assert data["boundary_guard_findings"]["flagged_relocated_surfaces"] == []
     assert data["boundary_guard_findings"]["flagged_root_targets"] == []
