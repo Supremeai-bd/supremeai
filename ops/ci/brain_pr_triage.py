@@ -18,6 +18,7 @@ import os
 import re
 import urllib.error
 import urllib.request
+from collections import Counter
 from typing import Any
 
 MODEL_VERSION = "brain-pr-triage-rules-v1"
@@ -45,6 +46,16 @@ def extract_features(meta: dict, files: list[dict], signals: dict,
     frac_src = sum(1 for n in names if n.startswith(("src/", "apps/")) and not TEST_PATH.search(n)) / denom
     frac_ops_ci = sum(1 for n in names if n.startswith(("ops/", ".github/"))) / denom
     frac_docs = sum(1 for n in names if n.endswith(".md") or n.startswith("docs/")) / denom
+    # বাংলা (adoption Part 5): repo-map gap signals — `__init__.py` বাদে duplicate
+    # basename filename থেকেই মাপা যায়; sys.path mutation / orphan module content
+    # scan লাগে বলে signals থেকে আসে (gap_baseline-এর একই সংজ্ঞা)।
+    basenames = Counter(
+        n.rsplit("/", 1)[-1] for n in names
+        if n.endswith(".py") and not n.endswith("__init__.py")
+    )
+    dup_basename_count = sum(1 for c in basenames.values() if c > 1)
+    sys_path_mutation_count = int(signals.get("sys_path_mutations") or 0)
+    new_module_orphan_count = int(signals.get("new_module_orphans") or 0)
     return {
         "author": author,
         "frac_src": round(frac_src, 3),
@@ -65,6 +76,9 @@ def extract_features(meta: dict, files: list[dict], signals: dict,
         "ci_kind": (ci or {}).get("kind") or "",
         "author_bot": author in BOT_LOGINS or author.endswith("[bot]"),
         "title_len": len(str(meta.get("title") or "")),
+        "dup_basename_count": dup_basename_count,
+        "sys_path_mutation_count": sys_path_mutation_count,
+        "new_module_orphan_count": new_module_orphan_count,
     }
 
 
@@ -112,6 +126,16 @@ def predict(features: dict[str, Any]) -> dict[str, Any]:
         reasons.append(f"admin_paths_{min(int(features['admin_path_count']), 9)}")
         if _get("admin_path_count") >= 3:
             floor("REVIEW", "admin_paths_many")
+        confidence += 5
+    # বাংলা (adoption Part 5): architecture-gap signal — duplicate basename /
+    # sys.path mutation / orphan module PR-এ risk বাড়ায়, অনেক হলে REVIEW floor।
+    gap_total = (int(_get("dup_basename_count")) + int(_get("sys_path_mutation_count"))
+                 + int(_get("new_module_orphan_count")))
+    if gap_total:
+        risk += min(4 * gap_total, 16)
+        reasons.append(f"arch_gaps_{min(gap_total, 9)}")
+        if gap_total >= 3:
+            floor("REVIEW", "arch_gaps_many")
         confidence += 5
     if _get("workflow_touch", False):
         reasons.append("workflow_touch")
@@ -285,7 +309,9 @@ def predict_nb(model: dict[str, Any], features: dict[str, Any]) -> dict[str, Any
 
 
 LOG_FEATURES = frozenset({"n_files", "additions", "deletions", "churn",
-                          "admin_path_count", "secret_hits", "title_len"})
+                          "admin_path_count", "secret_hits", "title_len",
+                          "dup_basename_count", "sys_path_mutation_count",
+                          "new_module_orphan_count"})
 
 
 def inject_author(author_stats: dict[str, Any], author_prior: float | None,
