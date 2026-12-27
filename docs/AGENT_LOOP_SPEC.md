@@ -1,7 +1,9 @@
 # AGENT LOOP SPEC — Single Deterministic Task Envelope (task-envelope-v1)
 
-> Source of truth: `ops/agents/continuous_agent_loop.py`
+> Historical source of truth: `ops/agents/continuous_agent_loop.py` (**retired in #1906** — see status banner below)
 > Ref: issue #63 · Philosophy: `AGENTS.md` §6 — *"Simple + effective > clever + complex."*
+>
+> **Status — RETIRED (#1906):** the runner this spec describes (`ops/agents/continuous_agent_loop.py`) was deleted in #1906 and split into `ops/agents/role_trigger_matrix.py`, `ops/agents/role_registry.py`, and `ops/agents/instruction_builder.py`. This document is retained as the historical task-envelope-v1 contract; the Loop-Contract Parity Guard still checks the §4 tier table below.
 
 ## 1. Why
 
