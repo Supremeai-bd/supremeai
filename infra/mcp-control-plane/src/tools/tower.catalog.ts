@@ -189,6 +189,7 @@ export class TowerToolCatalog {
       ctx?.clientId,
       ctx?.toolProfile,
       staticVisible.map((e) => e.name),
+      (toolName) => toolListAccessError(toolName) === null,
     );
     return denied.size === 0 ? staticVisible : staticVisible.filter((e) => !denied.has(e.name));
   }
