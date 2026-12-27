@@ -30,8 +30,8 @@ def _fake_request(headers: dict[str, str] | None = None) -> Request:
 
 
 def test_supervisor_control_routes(monkeypatch):
-    from api.dependencies import get_current_admin
-    from api.routes.admin_routes import router
+    from core.api.dependencies import get_current_admin
+    from core.api.routes.admin_routes import router
     from core.agents.runtime import agent_supervisor as sup_mod
 
     stopped = {}
