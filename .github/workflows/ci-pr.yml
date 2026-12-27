@@ -581,6 +581,11 @@ jobs:
         env:
           JUNIT_REPORT: /tmp/pr-battery.xml
         run: |
+          # halt-before-symptom (#2139/#2266): stall/deadline-এর আসল কারণ আগে ছাপা হোক —
+          # generic PR-battery error annotation-এর আগে status summary।
+          if [ -f /tmp/pr-battery-status.json ]; then
+            python ops/ci/battery_status_summary.py /tmp/pr-battery-status.json || true
+          fi
           python - <<'PY'
           import os
           import xml.etree.ElementTree as ET
