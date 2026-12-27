@@ -31,7 +31,7 @@ from typing import Any
 if __package__:
     from . import semantic_encoder
 else:
-    import semantic_encoder  # type: ignore[no-redef]
+    from apps.core.services.brain import semantic_encoder
 
 logger = logging.getLogger("supremeai.tiny_brain.experience")
 
