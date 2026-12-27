@@ -54,6 +54,7 @@ GUARDS: list[list[str]] = [
     ["python", "ops/ci/render_registry_check.py"],
     ["python", "ops/ci/ownership_check.py"],
     ["python", "ops/ci/graph_refresh.py", "--self-test"],
+    ["python", "ops/ci/graph_refresh.py", "--check"],
     ["python", "ops/ci/uptime_monitor.py", "--self-test"],
     ["python", "ops/ci/coverage_baseline.py", "--self-test"],
     ["python", "ops/ci/brain_benchmark.py", "--check"],

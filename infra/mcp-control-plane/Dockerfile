@@ -84,6 +84,16 @@ RUN python3 --version && uv --version
 
 COPY --from=builder /app/dist ./dist
 COPY sidecars ./sidecars
+# Bake the architecture baseline into the image (2026-12-27 audit): the
+# Render build context is this directory only, so a copy is committed here
+# (freshness enforced by ops/ci/graph_refresh.py --check) and lands at the
+# absolute lookup path /app/ops/ops/architecture_gap_baseline.json.
+# NOTE: graph.json is NOT baked — the native Render path generates it at
+# build time from the full checkout (render.yaml buildCommand →
+# ops/ci/graph_refresh.py); a committed copy would go stale between
+# deploys and exceeds the agent push-lane object cap. Docker-context
+# builds therefore run without codebase_graph_query (pre-existing limit).
+COPY architecture_gap_baseline.json ./ops/ops/architecture_gap_baseline.json
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 

@@ -51,6 +51,15 @@ const SEED_RULES: ToolCapabilityRule[] = [
   // viewer/auditor clients (Code Smell / Coverage auditors) can call it while
   // anonymous public_viewer stays excluded by the internal data class.
   { patternType:"exact", pattern:"system_parity_audit", access:"safe", riskLevel:"R0", dataClass:"internal", requiredScope:"audit:read", approvalRequired:false, priority:200 },
+  // P1 auditor diagnostics follow-up (2026-12-27 audit): DB-registered
+  // read-only auditor tools (backing impls in apps/core tools/). Wire
+  // names carry spaces. safe/internal + audit:read: viewer-tier auditors
+  // in, anonymous public_viewer out (internal class). decideToolAccess
+  // never lets a DB grant override a static denial, so the seed rule is
+  // the enabling layer; per-client DB grants can still narrow further.
+  { patternType:"exact", pattern:"Code Smell Detector", access:"safe", riskLevel:"R0", dataClass:"internal", requiredScope:"audit:read", approvalRequired:false, priority:200 },
+  { patternType:"exact", pattern:"Coverage Auditor", access:"safe", riskLevel:"R0", dataClass:"internal", requiredScope:"audit:read", approvalRequired:false, priority:200 },
+  { patternType:"exact", pattern:"Cost Auditor", access:"safe", riskLevel:"R0", dataClass:"internal", requiredScope:"audit:read", approvalRequired:false, priority:200 },
   { patternType:"exact", pattern:"docs_fetch", access:"safe", riskLevel:"R0", dataClass:"public", requiredScope:null, approvalRequired:false, priority:200 },
   // exact restricted R1 internal
   { patternType:"exact", pattern:"system_diagnose", access:"restricted", riskLevel:"R1", dataClass:"internal", requiredScope:"system:read", approvalRequired:false, priority:200 },
