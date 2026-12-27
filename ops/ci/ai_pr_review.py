@@ -64,6 +64,7 @@ DEFAULT_POLICY: dict[str, Any] = {
     "prompt_char_budgets": {"groq": 24000, "cerebras": 48000, "openrouter": 32000, "kilo": 32000, "cohere": 32000},
     "prompt_char_budget_default": 64000,
     "panel_escalate": True,  # বাংলা: প্রথমে একটি model; সন্দেহ থাকলে তবেই পরেরটি (token সাশ্রয়)
+    "panel_deadline_s": 120,  # বাংলা (audit §12): মোট panel সময়সীমা সেকেন্ড; 0 = বন্ধ
     "low_value_hold": 40,  # বাংলা: উপকার এর নিচে → hold:needs-fix (CI-ব্যর্থতার মতো; ai_value_hold.py); 0 = বন্ধ
     "title_confidence": True,  # বাংলা: PR title-এর শেষে `[AI MERGE 87%]` — % = উপকার-score
     # বাংলা (2026-12-26): Tiny Brain triage shadow — prediction log/display মাত্র,
