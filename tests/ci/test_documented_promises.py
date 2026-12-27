@@ -96,7 +96,7 @@ def test_dev_lock_pins_are_skew_free_against_the_txt() -> None:
 
 # ── ২. swarm_router "backwards-compatibility" ──────────────────────────────
 def test_swarm_router_placeholder_does_not_claim_compatibility() -> None:
-    routes_init = (REPO_ROOT / "core" / "api" / "routes" / "__init__.py").read_text(
+    routes_init = (REPO_ROOT / "apps" / "core" / "api" / "routes" / "__init__.py").read_text(
         encoding="utf-8"
     )
     assert "kept for backwards-compatibility" not in routes_init
@@ -119,5 +119,5 @@ def test_swarm_router_has_no_consumers() -> None:
 
 # ── ৩. pyproject-এর কাছে দেওয়া বাস্তবতা ───────────────────────────────────
 def test_pyproject_no_longer_claims_ci_runs_311() -> None:
-    text = (REPO_ROOT / "core" / "pyproject.toml").read_text(encoding="utf-8")
+    text = (REPO_ROOT / "apps" / "core" / "pyproject.toml").read_text(encoding="utf-8")
     assert "CI বাস্তবে শুধু Python 3.11" not in text
