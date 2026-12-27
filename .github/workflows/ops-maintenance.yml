@@ -562,6 +562,9 @@ jobs:
        (github.event_name == 'workflow_dispatch' &&
         (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',housekeeping,'))))
     uses: ./.github/workflows/_ci-ops-sync.yml
+    with:
+      # বাংলা: GitHub workflow_dispatch-এ সর্বোচ্চ ২৫টি input সীমা; nightly কখনো rollback নয় তাই স্থির 'none'।
+      rollback_service: 'none'
     permissions:
       contents: read
       pull-requests: read

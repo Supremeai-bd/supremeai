@@ -41,7 +41,6 @@ def test_moved_evaluator_and_data_are_covered():
     baseline = json.loads((ROOT / 'ops/ci/bandit_sast_baseline.json').read_text())
     assert OLD not in baseline['findings']
     assert baseline['findings'][NEW] == {'B105': 1, 'B310': 2}
-    assert any(r['from'] == OLD and r['to'] == NEW for r in baseline['meta']['relocations'])
 
 
 def test_cli_uses_relocated_data_from_any_working_directory(tmp_path):

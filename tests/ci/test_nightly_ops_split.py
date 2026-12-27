@@ -53,6 +53,10 @@ def test_caller_passes_exactly_the_declared_inputs_with_matching_types(caller_id
             assert value == f"${{{{ needs.{TIER}.outputs.{name} }}}}"
             assert declared[name]["type"] == "string"
             continue
+        # বাংলা মন্তব্য: GitHub workflow_dispatch-এ সর্বোচ্চ ২৫টি input সীমা; shared reusable-এর
+        # non-dispatch input-এ caller যদি তার declared default-ই স্থিরভাবে পাঠায় (যেমন rollback_service='none'), তা বৈধ।
+        if name not in DISPATCH and "default" in declared[name] and value == declared[name]["default"]:
+            continue
         assert name in DISPATCH, f"{caller_id}: {name} is neither a tier output nor a dispatch input"
         assert declared[name]["type"] == DISPATCH[name]["type"]
         # বাংলা: একই নামে pass-through — schedule-এ null→false/'' (যেকোনো `== true`/`format()` শর্তে অভিন্ন)

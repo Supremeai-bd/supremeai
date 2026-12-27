@@ -23,7 +23,7 @@ from workflow_split_support import unified_jobs  # noqa: E402 — split workflow
 
 # বাংলা: রিপো-আপেক্ষিক প্রথম সেগমেন্ট — এগুলো রুট থেকে চালালে ভুল ডিরেক্টরিতে খোঁজা হয়।
 REPO_RELATIVE = (
-    r"scripts|tests|core|gateway|browser|config|docs|deploy|frontend|supabase|\.github"
+    r"ops|scripts|tests|core|gateway|browser|config|docs|deploy|frontend|supabase|\.github"
 )
 # বাংলা: `python3 ops/x.py`, `bash ops/y.sh`, `npx --prefix . ...`
 PATH_CALL = re.compile(rf"(?:^|[\s\"'])(?:{REPO_RELATIVE})/")

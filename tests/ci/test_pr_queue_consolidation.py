@@ -187,7 +187,7 @@ def test_fold_regenerates_stale_generated_index(tmp_path):
     gen.parent.mkdir(parents=True)
     gen.write_text(
         "from pathlib import Path\n"
-        "names = sorted(p.name for p in Path('scripts').rglob('*.py'))\n"
+        "names = sorted(p.name for p in Path('ops').rglob('*.py'))\n"
         "Path('ops/ops/_INDEX.md').write_text('\\n'.join(names) + '\\n')\n"
     )
     subprocess.run([sys.executable, str(gen.relative_to(work))], cwd=work, check=True)

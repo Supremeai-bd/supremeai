@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib
+import os
 import pickle
 import subprocess
 import sys
@@ -112,9 +113,16 @@ def test_enum_pickle_roundtrip_keeps_identity(value):
 
 def test_package_cli_help_is_executable_without_provider_calls():
     root = Path(__file__).resolve().parents[2]
+    # বাংলা: `core` প্যাকেজ এখন `apps/core/`-এ — subprocess-এও পথ দিতে হয়
+    # (in-process import conftest-এর sys.path দিয়ে চলে, subprocess আলাদা)।
+    env = {**os.environ}
+    env["PYTHONPATH"] = os.pathsep.join(
+        [str(root / "apps"), env.get("PYTHONPATH", "")]
+    ).rstrip(os.pathsep)
     result = subprocess.run(
         [sys.executable, "-m", "core.competitive_kit", "--help"],
         cwd=root,
+        env=env,
         capture_output=True,
         text=True,
         timeout=20,

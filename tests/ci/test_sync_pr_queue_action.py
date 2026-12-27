@@ -43,7 +43,7 @@ def test_action_uses_its_checkout_and_preserves_arguments(tmp_path, repository, 
                             env=env, capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stderr
     args = argv.read_text().splitlines()
-    assert Path(args[0]).resolve() == tmp_path / "trusted/scripts/ci/sync_pr_queue_labels.py"
+    assert Path(args[0]).resolve() == tmp_path / "trusted/ops/ci/sync_pr_queue_labels.py"
     assert args[1:] == ["--live-queue", "--consolidate", "--no-follower-drain", *expected]
     assert cwd_log.read_text().strip() == str(tmp_path)
     assert not (tmp_path / "INJECTED").exists()

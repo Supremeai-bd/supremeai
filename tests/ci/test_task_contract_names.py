@@ -6,14 +6,14 @@ Four classes declared `TaskContract` for four different jobs:
                                                  (#3088) — explicitly not yet
                                                  adopted by the other three;
                                                  its own docstring says so
-    core/task_contract.py                       the orchestration engine's
+    apps/core/task_contract.py                the orchestration engine's
                                                  task object (Planner ->
                                                  Reasoner -> Executor ->
                                                  Evaluator -> Memory)
-    core/worker_service.py                      a tenant-scoped pydantic
+    apps/core/execution/worker_service.py     a tenant-scoped pydantic
                                                  model at the worker HTTP
                                                  boundary
-    core/external_agents/contracts/task_contract.py   the work order handed
+    apps/core/external_agents/contracts/task_contract.py  the work order handed
                                                  to an external agent
 
 ops/agents/task_contract_schema.py's own docstring says three different
@@ -31,7 +31,7 @@ from class_rename_support import ROOT, classes_in, modules_declaring
 
 RENAMED = {
     "apps/core/task_contract.py": "OrchestrationTaskContract",
-    "core/worker_service.py": "WorkerBoundaryContract",
+    "apps/core/execution/worker_service.py": "WorkerBoundaryContract",
     "apps/core/external_agents/contracts/task_contract.py": "ExternalAgentWorkOrder",
 }
 

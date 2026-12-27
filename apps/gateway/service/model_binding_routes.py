@@ -77,7 +77,10 @@ async def admin_model_binding_put(
     except HTTPException:
         raise
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        # #1840 doctrine: validation detail is a fixed contract literal —
+        # the exception message stays server-side (log), never in the body.
+        logger.error("binding payload invalid: %s: %s", type(exc).__name__, exc)
+        raise HTTPException(status_code=400, detail="Invalid binding payload") from exc
     except Exception as exc:  # noqa: BLE001 — DB failure is honest 500, not silent
         logger.error("binding upsert failed: %s: %s", type(exc).__name__, exc)
         raise HTTPException(status_code=500, detail="Binding store unavailable") from exc

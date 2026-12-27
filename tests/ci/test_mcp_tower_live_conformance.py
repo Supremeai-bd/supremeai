@@ -40,12 +40,13 @@ STALE_LIVE_LIKE = [
 HEALTHY_FRESH_LIKE = [
     "status",
     "system_health",
-    "github.create_issue",
-    "github.list_prs",
-    "github.read_file",
-    "github.push_file",
-    "github.create_branch",
-    "github.create_pr",
+    # বাংলা: Tower server.tool ডটকে আন্ডারস্কোরে স্যানিটাইজ করে — wire-নাম আন্ডারস্কোরই canonical।
+    "github_create_issue",
+    "github_list_prs",
+    "github_read_file",
+    "github_push_file",
+    "github_create_branch",
+    "github_create_pr",
     "memory_learn",
 ]
 
@@ -54,7 +55,9 @@ def test_stale_live_like_fixture_flags_stale():
     verdict = stale_verdict(STALE_LIVE_LIKE)
     assert verdict["stale"] is True
     assert verdict["missing_canonical_write_tools"] == list(CANONICAL_WRITE_TOOLS)
-    assert verdict["retired_underscore_names_seen"] == ["github_create_issue", "github_list_prs"]
+    # বাংলা: github_create_issue/github_list_prs ফ্রেশ বিল্ডের বৈধ wire-নাম (ডট→আন্ডারস্কোর
+    # স্যানিটাইজ) — retired মার্কার নয়; stale ধরা পড়ে canonical write টুল অনুপস্থিতিতে।
+    assert verdict["retired_underscore_names_seen"] == []
     assert verdict["below_min_tool_count"] is True
 
 
@@ -67,10 +70,10 @@ def test_healthy_fresh_fixture_is_not_stale():
 
 def test_partial_drift_is_fail_loud():
     # একটি টুলও অনুপস্থিত হলে stale — আংশিক ডিপ্লয় নীরবে পাস করবে না।
-    drifted = [name for name in HEALTHY_FRESH_LIKE if name != "github.create_pr"]
+    drifted = [name for name in HEALTHY_FRESH_LIKE if name != "github_create_pr"]
     verdict = stale_verdict(drifted)
     assert verdict["stale"] is True
-    assert verdict["missing_canonical_write_tools"] == ["github.create_pr"]
+    assert verdict["missing_canonical_write_tools"] == ["github_create_pr"]
 
 
 def test_exit_code_mapping():

@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-APP_PATH = Path(__file__).resolve().parents[2] / "gateway" / "service" / "app.py"
+APP_PATH = Path(__file__).resolve().parents[2] / "apps" / "gateway" / "service" / "app.py"
 # বাংলা মন্তব্য: route বডি app.py থেকে gateway/service/*_routes.py-তে সরেছে — গার্ড পুরো
 # HTTP surface (app.py + route মডিউল) পড়ে; গণনা/চুক্তি একই থাকে।
 ROUTE_PATHS = sorted(APP_PATH.parent.glob("*_routes.py"))

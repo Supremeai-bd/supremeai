@@ -7,41 +7,41 @@
   "surfaces": [
     {
       "id": "core",
-      "current": "core/",
+      "current": "apps/core/",
       "proposed": "services/core/",
       "phase": "core-domain-and-runtime",
       "responsibility": "Core service; security reviewer",
       "disposition": "not_approved",
       "evidence": [
-        "core/main.py",
-        "core/Dockerfile"
+        "apps/core/main.py",
+        "apps/core/Dockerfile"
       ],
       "notes": "Preserve both import namespaces and /app versus /opt/core packaging; no Core image context inferred from render.yaml."
     },
     {
       "id": "gateway",
-      "current": "gateway/",
+      "current": "apps/gateway/",
       "proposed": "services/gateway/",
       "phase": "gateway-browser-runtime",
       "responsibility": "Gateway service; security reviewer",
       "disposition": "not_approved",
       "evidence": [
-        "gateway/Dockerfile",
-        "gateway/service/app.py",
+        "apps/gateway/Dockerfile",
+        "apps/gateway/service/app.py",
         "render.yaml"
       ],
       "notes": "Root Docker build context copies core, gateway, and runtime bootstrap; preserve auth and startup."
     },
     {
       "id": "browser",
-      "current": "browser/",
+      "current": "apps/browser/",
       "proposed": "services/browser/",
       "phase": "gateway-browser-runtime",
       "responsibility": "Browser service; security reviewer",
       "disposition": "not_approved",
       "evidence": [
-        "browser/Dockerfile",
-        "browser/main.py",
+        "apps/browser/Dockerfile",
+        "apps/browser/main.py",
         "render.yaml"
       ],
       "notes": "Docker context is browser/ and uses flat *.py imports; cannot assume shared Core modules."
@@ -62,13 +62,13 @@
     },
     {
       "id": "contracts",
-      "current": "api-schemas/",
+      "current": "config/api-schemas/",
       "proposed": "packages/contracts/",
       "phase": "contracts",
       "responsibility": "Contract producers and all consumers",
       "disposition": "not_approved",
       "evidence": [
-        "api-schemas/gateway.openapi.yaml",
+        "config/api-schemas/gateway.openapi.yaml",
         "ops/ci/contract_codegen_guard.py"
       ],
       "notes": "Authoritative Gateway spec exists; ownership of other schemas and generator/delivery decision remain unresolved."
@@ -161,13 +161,13 @@
     },
     {
       "id": "knowledge",
-      "current": "core/knowledge/",
-      "proposed": "core/knowledge/",
+      "current": "apps/core/knowledge/",
+      "proposed": "apps/core/knowledge/",
       "phase": "core-domain-and-runtime",
       "responsibility": "Knowledge service; security reviewer",
       "disposition": "not_approved",
       "evidence": [
-        "core/knowledge/coldstart_knowledge_seed_comprehensive.json"
+        "apps/core/knowledge/coldstart_knowledge_seed_comprehensive.json"
       ],
       "notes": "Existing tracked data does not approve the subtree for new code; guard flags core/knowledge/."
     },
@@ -185,25 +185,25 @@
     },
     {
       "id": "examples",
-      "current": "examples/",
+      "current": "public-mirror/examples/",
       "proposed": "examples/",
       "phase": "tooling-and-config",
       "responsibility": "SDK and example maintainers",
       "disposition": "retain_review",
       "evidence": [
-        "examples/gateway_client.py"
+        "public-mirror/examples/gateway_client.py"
       ],
       "notes": "Referenced by external documentation and contract parity; no automatic wholesale move."
     },
     {
       "id": "vscode",
-      "current": "vscode/",
+      "current": "public-mirror/packages/vscode-extension/",
       "proposed": "vscode/",
       "phase": "deferred",
       "responsibility": "VS Code client maintainers",
       "disposition": "deferred",
       "evidence": [
-        "vscode/package.json"
+        "public-mirror/packages/vscode-extension/package.json"
       ],
       "notes": "Tracked hub/example has dependency and license guard references; ownership and release audit first."
     }

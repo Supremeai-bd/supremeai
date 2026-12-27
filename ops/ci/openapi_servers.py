@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PUBLIC_ENDPOINTS = ROOT / "config/api-schemas/generated/public_endpoints.json"
 
 #: বাংলা: সার্ভিস → `public_endpoints.json`-এর কী। হোস্ট এখানে লেখা হয় **না**।
-_ENDPOINT_KEYS = {"gateway": "api_gateway", "core": "core_primary"}
+_ENDPOINT_KEYS = {"gateway": "api_gateway", "core": "core"}  # বাংলা: manifest (public_endpoints.json) কী — sync_deployment_config-এর সাথে sync
 #: বাংলা: শেষ অবলম্বন কেবল পোর্ট (হোস্ট নয়) — হোস্ট সর্বদা manifest থেকে।
 _FALLBACK_PORTS = {"core": 8080, "gateway": 8787}
 
