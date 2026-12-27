@@ -316,3 +316,45 @@ def test_freshness_error_does_not_retry():
             fail_closed, retries=3, backoff_seconds=1.0, sleep=lambda _: None
         )
     assert calls == 1
+
+
+def test_non_transient_github_api_error_does_not_retry():
+    calls = 0
+
+    def fail_403():
+        nonlocal calls
+        calls += 1
+        raise auto_merge_freshness.GitHubAPIError(
+            ("-X", "PUT", "repos/o/r/pulls/1/update-branch"),
+            "Resource not accessible by personal access token (HTTP 403)",
+            reason="token_lacks_permission",
+            status=403,
+        )
+
+    with pytest.raises(auto_merge_freshness.GitHubAPIError, match="status=403"):
+        auto_merge_freshness._run_with_transient_retry(
+            fail_403, retries=3, backoff_seconds=1.0, sleep=lambda _: None
+        )
+    assert calls == 1
+
+
+def test_main_surfaces_sanitized_github_api_error(monkeypatch, capsys):
+    monkeypatch.setenv("GH_TOKEN", "dummy")
+
+    def boom(*_args, **_kwargs):
+        raise auto_merge_freshness.GitHubAPIError(
+            ("-X", "PUT", "repos/o/r/pulls/1/update-branch"),
+            "",
+            reason="token_lacks_permission",
+            status=403,
+        )
+
+    monkeypatch.setattr(auto_merge_freshness, "ensure_fresh_or_update", boom)
+    rc = auto_merge_freshness.main([
+        "--repo", FRESHNESS_REPO,
+        "--pr-number", str(FRESHNESS_PR),
+        "--expected-head", FRESHNESS_OLD_HEAD,
+    ])
+    assert rc == 1
+    out = capsys.readouterr().out
+    assert "operation=PUT:api status=403 reason=token_lacks_permission" in out
