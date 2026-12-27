@@ -271,17 +271,17 @@ class DeadEnvReportTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "app").mkdir()
-            (root / "app" / "prod.py").write_text('import os\nKEY = os.getenv("USED_KEY")\n')
+            (root / "app" / "prod.py").write_text('import os\nKEY = os.getenv("USED_VAR")\n')
             (root / "tests").mkdir()
-            (root / "tests" / "test_x.py").write_text('os.getenv("TEST_ONLY_KEY")\n')
+            (root / "tests" / "test_x.py").write_text('os.getenv("TEST_ONLY_VAR")\n')
             (root / ".env.example").write_text(
-                "# comment\nUSED_KEY=\nTEST_ONLY_KEY=secret\nDEAD_KEY=\nUSED_KEY=dup\n")
+                "# comment\nUSED_VAR=\nTEST_ONLY_VAR=secret\nDEAD_VAR=\nUSED_VAR=dup\n")
             report = mod.build_report(root, root / ".env.example")
         categories = report["categories"]
         self.assertEqual(report["total_keys"], 3)
-        self.assertIn("USED_KEY", categories["used"])
-        self.assertIn("TEST_ONLY_KEY", categories["test_or_docs_only"])
-        self.assertIn("DEAD_KEY", categories["unused_everywhere"])
+        self.assertIn("USED_VAR", categories["used"])
+        self.assertIn("TEST_ONLY_VAR", categories["test_or_docs_only"])
+        self.assertIn("DEAD_VAR", categories["unused_everywhere"])
 
     def test_real_repo_report_runs(self):
         mod = _load_module("adoption_dead_env_real", "ops/ci/dead_env_report.py")
