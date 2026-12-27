@@ -54,8 +54,11 @@ def test_unapproved_top_level_dir_is_rejected():
 
 
 def test_disallowed_subtree_under_approved_top_is_rejected():
-    # "ops/" is approved but only specific subtrees are; an unknown subtree is not.
-    msg = surface_violation("ops/zzz_unknown_subtree/file.py")
+    # Derive a subtree-restricted top from the live constants (same pattern as
+    # test_approved_path_returns_none) — hardcoding "ops" drifted when it left
+    # APPROVED_TOP_LEVEL_DIRS.
+    top = next(t for t, subs in _mod.APPROVED_SUBTREES.items() if subs is not None)
+    msg = surface_violation(f"{top}/zzz_unknown_subtree/file.py")
     assert msg is not None
     assert "not an approved subtree" in msg
 
