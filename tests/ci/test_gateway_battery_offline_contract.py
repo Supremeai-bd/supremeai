@@ -50,9 +50,13 @@ def test_previously_stalled_case_has_a_named_per_test_timeout():
 
 
 def test_missing_coverage_diagnostic_reports_halt_before_symptom():
+    # বাংলা: পুরনো একক coverage-gate step-এর বদলে এখন battery step status-json লেখে
+    # (run_pytest_budgeted, stall-abort সহ) আর diagnose step-টা generic ::error-এর
+    # আগে battery_status_summary চালায় — halt-before-symptom চুক্তি একই, ঠিকানা নতুন।
     workflow = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))
-    step = _workflow_step(workflow, "Coverage gate (PR lane — floors measured on this battery)")
+    battery = _workflow_step(workflow, "Run Full Unit & Component Guard Battery")
+    assert "--status-json /tmp/pr-battery-status.json" in battery["run"]
+    assert "stall-abort" in battery["run"]
+    step = _workflow_step(workflow, "Summarize failed PR battery cases for API-visible diagnostics")
     run = step["run"]
     assert run.index("battery_status_summary.py") < run.index("::error title=PR battery")
-    assert "status.get(\"where\")" in run
-    assert "stall-abort" in run
