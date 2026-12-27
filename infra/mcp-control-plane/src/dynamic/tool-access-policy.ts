@@ -63,14 +63,20 @@ export async function resolveDynamicDeniedTools(
   clientId: string | undefined,
   profile: string | undefined,
   toolNames: readonly string[],
+  staticAllows?: (toolName: string) => boolean,
 ): Promise<Set<string>> {
   const denied = new Set<string>();
   if (toolNames.length === 0) return denied;
+  // বাংলা (fail-mode একীকরণ, 2026-12-27): DB policy পড়া না গেলে execution path-এর
+  // মতো static classification-ই সিদ্ধান্ত নেবে (fail-open catalog নয়)। staticAllows
+  // না দিলে আগের খালি-set আচরণ শুধু legacy caller-দের জন্য।
+  const staticDenied = (): Set<string> =>
+    staticAllows ? new Set(toolNames.filter((n) => !staticAllows(n))) : denied;
   try {
     const health = await getControlPlaneHealth();
-    if (!health.ssotAvailable || health.denyMode) return denied;
+    if (!health.ssotAvailable || health.denyMode) return staticDenied();
     const grants = await listToolAccessGrants();
-    if (grants.length === 0) return denied;
+    if (grants.length === 0) return staticDenied();
     const sorted = [...grants].sort((a, b) => b.priority - a.priority);
     const scopes = [
       ["client", clientId],
@@ -95,8 +101,10 @@ export async function resolveDynamicDeniedTools(
       }
     }
   } catch (err) {
-    // Fail-open on transient control-plane read failure (matches dynamicPolicyDenial)
-    console.debug('[tool-access] policy read failed (fail-open):', err);
+    // বাংলা: আগে fail-open (খালি denied) — এখন static fallback-এ একই নীতি যা
+    // execution path (decideToolAccess) ব্যবহার করে; ত্রুটি চাপা নয়, error লগ।
+    console.error('[tool-access] policy read failed — static fallback applies:', err);
+    return staticDenied();
   }
   return denied;
 }
