@@ -368,6 +368,14 @@ class SupabaseDecisionMetadataStore:
             elif bucket["failure"] >= bucket["success"] and bucket["failure"]:
                 avoided.append(item)
         recommended.sort(key=lambda item: (item["similarity"], item["verified_successes"]), reverse=True)
+        recommended = semantic_encoder.rerank_candidates(
+            goal,
+            recommended,
+            text_fn=lambda item: (
+                f"{item['strategy'].get('key', '')} {' '.join(item['strategy'].get('steps') or [])}"
+            ),
+            top_k=10,
+        )
         avoided.sort(key=lambda item: (item["similarity"], item["verified_failures"]), reverse=True)
         return {
             "status": "matched" if recommended or avoided else "no_match",

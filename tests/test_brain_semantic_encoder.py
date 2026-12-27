@@ -65,3 +65,29 @@ def test_experience_store_hybrid_recall_matches_semantic_paraphrase():
         assert recalled["status"] == "matched"
         assert recalled["recommended_strategy"]["strategy"]["key"] == "fix-ci"
         assert recalled["recommended_strategy"]["similarity"] >= 0.6
+
+
+def test_minilm_reranker_reorders_candidates_and_falls_back_when_disabled():
+    candidates = [
+        {"strategy": {"key": "generic", "steps": ["retry"]}, "similarity": 0.6},
+        {"strategy": {"key": "exact-fix", "steps": ["inspect_logs", "patch"]}, "similarity": 0.55},
+    ]
+    # Disabled by default → preserves original order
+    semantic_encoder.reset_backend_for_tests()
+    with mock.patch.dict(os.environ, {}, clear=True):
+        unchanged = semantic_encoder.rerank_candidates(
+            "fix broken ci pipeline",
+            candidates,
+            text_fn=lambda c: f"{c['strategy']['key']} {' '.join(c['strategy']['steps'])}",
+        )
+        assert [c["strategy"]["key"] for c in unchanged] == ["generic", "exact-fix"]
+
+    # With CrossEncoder scorer → promotes the better match
+    reranked = semantic_encoder.rerank_candidates(
+        "fix broken ci pipeline",
+        candidates,
+        text_fn=lambda c: f"{c['strategy']['key']} {' '.join(c['strategy']['steps'])}",
+        scorer=lambda _q, _docs: [0.15, 0.92],
+    )
+    assert [c["strategy"]["key"] for c in reranked] == ["exact-fix", "generic"]
+    assert reranked[0]["rerank_score"] == 0.92

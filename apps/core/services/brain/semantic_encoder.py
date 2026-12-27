@@ -16,11 +16,14 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 MODEL_ID = "sentence-transformers/all-MiniLM-L6-v2"
+RERANKER_MODEL_ID = "cross-encoder/ms-marco-MiniLM-L6-v2"
 EMBEDDING_DIM = 384
 FEATURE_FLAG = "SUPREMEAI_BRAIN_MINILM_ENABLED"
 
 _BACKEND: Callable[[str], list[float]] | None = None
 _BACKEND_INITIALIZED = False
+_RERANKER: Callable[[str, Sequence[str]], list[float]] | None = None
+_RERANKER_INITIALIZED = False
 
 
 def is_enabled() -> bool:
@@ -61,11 +64,47 @@ def _load_backend(model_id: str = MODEL_ID) -> Callable[[str], list[float]] | No
     return None
 
 
+def _sigmoid(score: float) -> float:
+    clamped = max(-20.0, min(20.0, float(score)))
+    return 1.0 / (1.0 + math.exp(-clamped))
+
+
+def _load_reranker(model_id: str = RERANKER_MODEL_ID) -> Callable[[str, Sequence[str]], list[float]] | None:
+    """Try fastembed TextCrossEncoder (ONNX ~23MB) first, then sentence_transformers CrossEncoder."""
+    try:
+        fe_ce = importlib.import_module("fastembed.rerank.cross_encoder")
+        if hasattr(fe_ce, "TextCrossEncoder"):
+            ce = fe_ce.TextCrossEncoder(model_name=model_id)
+
+            def _score_fe(query: str, docs: Sequence[str], _ce: Any = ce) -> list[float]:
+                return [_sigmoid(s) for s in _ce.rerank(query, list(docs))]
+
+            return _score_fe
+    except Exception:
+        pass
+    try:
+        st_mod = importlib.import_module("sentence_transformers")
+        if hasattr(st_mod, "CrossEncoder"):
+            ce = st_mod.CrossEncoder(model_id)
+
+            def _score_st(query: str, docs: Sequence[str], _ce: Any = ce) -> list[float]:
+                pairs = [(query, d) for d in docs]
+                raw = _ce.predict(pairs)
+                return [_sigmoid(s) for s in (raw.tolist() if hasattr(raw, "tolist") else raw)]
+
+            return _score_st
+    except Exception:
+        pass
+    return None
+
+
 def reset_backend_for_tests() -> None:
-    """Reset cached backend loader (unit tests only)."""
-    global _BACKEND, _BACKEND_INITIALIZED
+    """Reset cached backend loaders (unit tests only)."""
+    global _BACKEND, _BACKEND_INITIALIZED, _RERANKER, _RERANKER_INITIALIZED
     _BACKEND = None
     _BACKEND_INITIALIZED = False
+    _RERANKER = None
+    _RERANKER_INITIALIZED = False
 
 
 def encode(
@@ -119,3 +158,53 @@ def hybrid_similarity(
     w = max(0.0, min(1.0, float(semantic_weight)))
     sem = cosine_similarity(vec_left, vec_right)
     return round((1.0 - w) * lex + w * sem, 6)
+
+
+def rerank_scores(
+    query: str,
+    documents: Sequence[str],
+    *,
+    scorer: Callable[[str, Sequence[str]], Sequence[float]] | None = None,
+) -> list[float] | None:
+    """Score (query, doc) pairs with ms-marco-MiniLM-L6-v2, or None when disabled/unavailable."""
+    cleaned_q = " ".join((query or "").split())
+    if not cleaned_q or not documents:
+        return None
+    if scorer is not None:
+        return [max(0.0, min(1.0, float(s))) for s in scorer(cleaned_q, documents)]
+    if not is_enabled():
+        return None
+    global _RERANKER, _RERANKER_INITIALIZED
+    if not _RERANKER_INITIALIZED:
+        _RERANKER = _load_reranker(RERANKER_MODEL_ID)
+        _RERANKER_INITIALIZED = True
+    if _RERANKER is None:
+        return None
+    try:
+        return [max(0.0, min(1.0, float(s))) for s in _RERANKER(cleaned_q, documents)]
+    except Exception:
+        return None
+
+
+def rerank_candidates(
+    query: str,
+    candidates: Sequence[dict[str, Any]],
+    *,
+    text_fn: Callable[[dict[str, Any]], str],
+    top_k: int = 10,
+    scorer: Callable[[str, Sequence[str]], Sequence[float]] | None = None,
+) -> list[dict[str, Any]]:
+    """Rerank up to top_k candidates using MiniLM CrossEncoder; preserves order when disabled."""
+    items = list(candidates)
+    if len(items) <= 1:
+        return items
+    head = items[: max(1, top_k)]
+    tail = items[max(1, top_k) :]
+    scores = rerank_scores(query, [text_fn(item) for item in head], scorer=scorer)
+    if not scores or len(scores) != len(head):
+        return items
+    ranked = [
+        {**item, "rerank_score": round(score, 4)}
+        for score, item in sorted(zip(scores, head, strict=True), key=lambda pair: pair[0], reverse=True)
+    ]
+    return ranked + tail
