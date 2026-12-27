@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-MODULE_PATH = Path(__file__).resolve().parents[2] / "core" / "secret_policy.py"
+MODULE_PATH = Path(__file__).resolve().parents[2] / "apps" / "core" / "secret_policy.py"
 
 
 @pytest.fixture()
