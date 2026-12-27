@@ -4,7 +4,8 @@
  * WHY THIS SHAPE (and why it is not the mega-tool that TOOL-EXPOSURE.md §8
  * rejected):
  *
- *   The tower exposes ~178 tools. Handing all of them to an agent in
+ *   The tower exposes a large registered tool set (live count SSOT:
+ *   towerToolCatalog.size). Handing them all to an agent in
  *   `tools/list` costs context on every turn and measurably degrades tool
  *   selection, which is exactly the failure mode the discovery filter exists
  *   to soften. But a single `supremeai(operation, …)` mega-tool was rightly
@@ -406,9 +407,12 @@ function errorResult(text: string): ToolErrorResult {
 export const towerToolCatalog = new TowerToolCatalog();
 
 export function registerTowerCatalogTools(server: McpServer, catalog: TowerToolCatalog = towerToolCatalog): void {
+  // Registry-derived count (SSOT: catalog.size) — never a hand-maintained number.
+  const registrySize = catalog.size;
+  const registryPhrase = registrySize > 0 ? `all ${registrySize} registered tools` : "all registered tools";
   server.tool(
     "tower_catalog",
-    "Search the tower's ENTIRE tool registry (all ~178 tools, including ones hidden from tools/list). " +
+    `Search the tower's ENTIRE tool registry (${registryPhrase}, including ones hidden from tools/list). ` +
       "Returns only tools the current caller is authorized to call, with name, domain, risk and a one-line summary. " +
       "Use this to discover capability, then tower_describe for the exact contract. Never guess a tool name.",
     {
