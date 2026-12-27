@@ -67,7 +67,7 @@ async def update_config(payload: ConfigUpdatePayload):
     )
     from core.services.config_service import ConfigService
 
-    from api.routes.config_routes import db as _config_db
+    from core.api.routes.config_routes import db as _config_db
 
     try:
         validated = ConfigService.validate_for_write(payload.key, payload.value)
@@ -95,7 +95,7 @@ async def update_config(payload: ConfigUpdatePayload):
 def get_flags():
     # বাংলা (Dynamic Audit crack 2): আগে [] stub — এখন feature_flags টেবিলের
     # আসল তালিকা (endpoints_flags-এর shared reader দিয়ে)।
-    from api.routes.admin_dashboard.endpoints_flags import _flags_table, _require_db, _row_to_flag
+    from core.api.routes.admin_dashboard.endpoints_flags import _flags_table, _require_db, _row_to_flag
 
     db = _require_db()
     rows = _flags_table(db).select("*").execute().data or []
@@ -106,7 +106,7 @@ def get_flags():
 def update_flags(payload: FlagsUpdatePayload):
     # বাংলা (Dynamic Audit crack 2): আগে fake "updated" — এখন config_flag_set
     # RPC-তে আসল upsert + audit (feature_flags-এর shared writer)।
-    from api.routes.admin_dashboard.endpoints_flags import upsert_feature_flag
+    from core.api.routes.admin_dashboard.endpoints_flags import upsert_feature_flag
 
     return upsert_feature_flag(
         {"name": payload.flag, "enabled": payload.enabled}, actor="commandcenter"

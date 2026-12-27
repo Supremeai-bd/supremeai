@@ -74,7 +74,7 @@ class TestConfigUpdate:
 
 class TestFlagsUpdate:
     def test_valid_flag_accepted(self, client, monkeypatch):
-        from api.routes.admin_dashboard import endpoints_flags as ef
+        from core.api.routes.admin_dashboard import endpoints_flags as ef
 
         monkeypatch.setattr(
             ef,

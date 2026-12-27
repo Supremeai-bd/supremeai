@@ -17,7 +17,7 @@ def test_commandcenter_system_config():
 def test_commandcenter_system_flags(monkeypatch):
     # বাংলা (Dynamic Audit crack 2): GET/POST এখন feature_flags টেবিলে আসল
     # read/write — fake DB দিয়ে contract যাচাই (আগে stub [] + fake "updated")।
-    from api.routes.admin_dashboard import endpoints_flags as ef
+    from core.api.routes.admin_dashboard import endpoints_flags as ef
 
     class _Query:
         def select(self, *args):

@@ -19,7 +19,7 @@ if str(_GATEWAY) not in sys.path:
 
 
 def test_save_json_data_atomic_roundtrip(tmp_path):
-    from api.routes.admin_dashboard.endpoints_crud import _save_json_data
+    from core.api.routes.admin_dashboard.endpoints_crud import _save_json_data
 
     target = tmp_path / "settings.json"
     _save_json_data(str(target), {"theme": "dark"})
@@ -28,7 +28,7 @@ def test_save_json_data_atomic_roundtrip(tmp_path):
 
 
 def test_raw_write_validator_bounds():
-    from api.routes.admin_dashboard.endpoints_crud import _validate_raw_write_payload
+    from core.api.routes.admin_dashboard.endpoints_crud import _validate_raw_write_payload
     from fastapi import HTTPException as FE
 
     assert _validate_raw_write_payload({"theme": "dark"}) == {"theme": "dark"}
@@ -48,8 +48,8 @@ def test_raw_write_validator_bounds():
 
 
 def _commandcenter_client(monkeypatch):
-    from api.dependencies import get_current_admin
-    from api.routes.commandcenter.system import router
+    from core.api.dependencies import get_current_admin
+    from core.api.routes.commandcenter.system import router
 
     app = FastAPI()
     app.include_router(router)
@@ -100,7 +100,7 @@ def test_commandcenter_config_post_honest_errors(monkeypatch):
 
 
 def test_commandcenter_flags_post_wires_upsert(monkeypatch):
-    from api.routes.admin_dashboard import endpoints_flags
+    from core.api.routes.admin_dashboard import endpoints_flags
 
     seen = {}
 
