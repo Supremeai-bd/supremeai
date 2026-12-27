@@ -1,0 +1,12 @@
+{
+  "_comment": "Critical-module coverage floors (P2). --check fails on regression beyond tolerance_pts. Regenerate via ops/ci/coverage_baseline.py --update-baseline.",
+  "generated_by": "ops/ci/coverage_baseline.py",
+  "tolerance_pts": 2.0,
+  "modules": {
+    "apps/core/services/brain/dataset_schema.py": 64.0,
+    "apps/core/services/brain/experience_mining.py": 91.2,
+    "apps/core/llm/llm_gateway/retry_failover.py": 91.2,
+    "ops/ci/select_tests.py": 58.4,
+    "ops/ci/diff_coverage_gate.py": 62.4
+  }
+}
