@@ -255,3 +255,33 @@ def test_text_model_learns_changes_from_synthetic_titles():
     idx = classes.index("CHANGES")
     assert text_model["totals"][idx] > 0  # CHANGES টোকেন শিখেছে (v8 regression guard)
     assert "failing" in text_model["vocab"] and "revert" in text_model["vocab"]
+
+
+def test_evaluate_reports_ablations_and_row_detail():
+    model = {"version": "nb-test", "features": ["test_ratio"], "temperature": 1.0,
+             "text_weight": 3.0,
+             "classes": ["CHANGES", "MERGE"],
+             "params": {"MERGE": {"log_prior": -0.69, "mean": [0.9], "var": [0.04]},
+                        "CHANGES": {"log_prior": -0.69, "mean": [0.1], "var": [0.04]}},
+             "text_nb": {"alpha": 1.0, "classes": ["CHANGES", "MERGE"], "totals": [5, 5],
+                         "vocab": {"quota": [0, 5], "banner": [0, 3]}}}
+    rows = [{"label": "CHANGES", "split": "eval", "source": "real",
+             "features": {"test_ratio": 0.1}, "title": "fix quota banner",
+             "paths": [], "pr_number": 42, "model": "gemini/x"}]
+    metrics = trainer.evaluate(model, rows)
+    assert metrics["agreement"] == 0.0              # hybrid text-এ ভুল
+    assert metrics["gaussian_only_agreement"] == 1.0  # Gaussian একা ঠিক
+    assert metrics["text_only_agreement"] == 0.0
+    assert metrics["eval_rows"][0]["label"] == "CHANGES"
+    assert metrics["eval_rows"][0]["pr_number"] == 42
+
+
+def test_fit_temperature_uses_real_rows_when_enough():
+    model = {"features": ["test_ratio"], "classes": ["A", "B"],
+             "params": {"A": {"log_prior": -0.69, "mean": [0.0], "var": [0.01]},
+                        "B": {"log_prior": -0.69, "mean": [1.0], "var": [0.01]}}}
+    real = [{"label": "A", "source": "real", "features": {"test_ratio": 0.0}}] * 12
+    synth = [{"label": "B", "source": "synthetic", "features": {"test_ratio": 0.0}}] * 40
+    # আসল rows-এ perfectly separable → সবচেয়ে ছোট temperature; synthetic majority
+    # (বিপরীত label) কে filter না করলে temperature বড় হতো।
+    assert trainer.fit_temperature(model, real + synth) == trainer.TEMPERATURE_GRID[0]
