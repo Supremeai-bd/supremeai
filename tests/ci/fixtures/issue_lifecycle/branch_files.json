@@ -1,0 +1,26 @@
+[
+  {
+    "branch": "agent/901-fix",
+    "path": "ops/ci/issue_lifecycle_reconciliation.py",
+    "line_count": 1,
+    "size_bytes": 49152
+  },
+  {
+    "branch": "agent/901-fix",
+    "path": "tests/ci/test_issue_lifecycle_reconciliation.py",
+    "line_count": 1,
+    "size_bytes": 21504
+  },
+  {
+    "branch": "agent/901-fix",
+    "path": "ops/ci/healthy_module.py",
+    "line_count": 210,
+    "size_bytes": 8192
+  },
+  {
+    "branch": "agent/901-fix",
+    "path": "config/tiny.json",
+    "line_count": 1,
+    "size_bytes": 512
+  }
+]

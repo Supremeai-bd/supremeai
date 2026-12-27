@@ -254,6 +254,56 @@ export function pushFileHitlMode(raw: string | undefined = process.env.TOWER_PUS
   return (raw ?? "").trim().toLowerCase() === "always" ? "always" : "scoped";
 }
 
+// ---------------------------------------------------------------------------
+// #2911: push_file content-এনকোডিং গার্ড — ডাবল base64-এনকোড নীরব-করাপশন বন্ধ
+// ---------------------------------------------------------------------------
+
+const BASE64_ALPHABET_ONLY = /^[A-Za-z0-9+/=\r\n]+$/;
+
+function isStrictBase64(text: string): boolean {
+  const compact = text.replace(/\s/g, "");
+  if (compact.length === 0) return false;
+  try {
+    const decoded = Buffer.from(compact, "base64");
+    if (decoded.length === 0) return false;
+    // strict যাচাই: ডিকোড→পুনঃএনকোড round-trip হুবহু মিলতে হবে (প্যাডিং-অসামঞ্জস্য বাদ)
+    return decoded.toString("base64").replace(/=+$/, "") === compact.replace(/=+$/, "");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * বাংলা মন্তব্য (#2911): `content` যদি নিজেই আগে-এনকোড-করা base64-টেক্সট হয় (GitHub
+ * Contents API-র base64 চুক্তির অভ্যাসে এজেন্টরা যা পাঠায়), তাহলে handler-এর
+ * `Buffer.from(content, "utf8").toString("base64")` সেটাকে দুইবার এনকোড করে ফাইল
+ * নীরবে এক-লাইনের base64-blob হয়ে যায় — persistent issue branch ধ্বংস (প্রমাণ:
+ * #2911-এর ৪টি কমিট, নেট −১০১৯ লাইন)। এই পিওর হেল্পার সেই আকৃতি শনাক্ত করে:
+ * এক-লাইন-সদৃশ + শুধু base64-বর্ণমালা + strict-ডিকোডযোগ্য + ডিকোড-পরে টেক্সট-সদৃশ।
+ * সত্যিকারের base64-ডেটা ফাইল (যেমন .b64) পাঠাতে হলে কলার `content_encoding:
+ * "base64"` স্পষ্ট ঘোষণা করবে — তখন handler নিজেই ডিকোড করে লেখে।
+ * মাল্টি-লাইন কোড/কনফিগ/মার্কডাউন কখনোই এই আকৃতিতে বসে না (স্পেস ও পাংচুয়েশন
+ * প্রয়োজন) — তাই বাস্তব push এই গার্ডে আটকায় না; ছোট (<64 অক্ষর) স্ট্রিং
+ * দৈবভাবে বর্ণমালায় বসতে পারে বলে সেগুলোও অবাধ। শনাক্তকরণ লিপি-নিরপেক্ষ:
+ * ডিকোড-পরের বাইট বৈধ UTF-8 (কোনো U+FFFD নেই) হলে টেক্সট — বাংলা সহ;
+ * বাইনারি ডেটা প্রায় কখনোই বৈধ UTF-8 হয় না।
+ */
+export function looksLikeDoubleEncodedBase64(content: string): boolean {
+  const compact = content.replace(/[\r\n]/g, "");
+  if (compact.length < 64) return false;
+  if (!BASE64_ALPHABET_ONLY.test(content)) return false;
+  if (!isStrictBase64(compact)) return false;
+  try {
+    const decoded = Buffer.from(compact, "base64");
+    // ডিকোড-পরে বৈধ UTF-8 টেক্সট হলেই এটা এনকোড-করা টেক্সট ছিল — লিপি-নিরপেক্ষ
+    // (বাংলা কমেন্ট-সহ ফাইলও ধরা পড়বে; printable-ratio হিউরিস্টিক বাংলায় ভুল করে)।
+    // বাইনারি ডেটা প্রায় কখনোই বৈধ UTF-8 হয় না — U+FFFD রিপ্লেসমেন্ট চার ফিরে আসে।
+    return !decoded.toString("utf8").includes("\uFFFD");
+  } catch {
+    return false;
+  }
+}
+
 /** Why a push needs human approval (empty = autonomous agent-branch write is allowed). */
 export function pushFileHitlReasons(
   branch: string | undefined,
@@ -376,7 +426,15 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
       repo: z.string(),
       path: z.string(),
       message: z.string(),
-      content: z.string().describe("UTF-8 file content"),
+      content: z
+        .string()
+        .describe(
+          "Plain UTF-8 file content — NOT pre-encoded base64 (#2911). This tool encodes to base64 itself; sending an already-encoded string corrupts the file into a one-line blob and fails closed here. Only set content_encoding: 'base64' when the file's real content IS base64 data.",
+        ),
+      contentEncoding: z
+        .enum(["utf8", "base64"])
+        .optional()
+        .describe("#2911: content-এর এনকোডিং; ডিফল্ট utf8 — সত্যিকারের base64 ডেটা ফাইল হলে স্পষ্টভাবে 'base64' দিন"),
       branch: z.string().optional(),
       sha: z.string().optional().describe("Required when updating an existing file"),
       agentId: z.string().optional().describe("#1099 multi-agent guard: caller agent id — renews your branch claim and blocks writes to another live agent's branch"),
@@ -386,13 +444,29 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
         .describe("HITL request ID (already APPROVED by an admin) — needed for writes outside agent/, bridge/, feature/ branches or to governance paths"),
     },
     { readOnlyHint: false, destructiveHint: true },
-    async ({ owner, repo, path, message, content, branch, sha, agentId, approvalRequestId }) => {
+    async ({ owner, repo, path, message, content, contentEncoding, branch, sha, agentId, approvalRequestId }) => {
       try {
         requireAgentOrAbove();
         assertAuthorizedRepo(owner, repo, "github.push_file");
         assertSafeBranch(branch, "github.push_file");
         assertSafeFilePath(path, "github.push_file");
         if (branch) assertBranchWriteAllowed(branch, agentId); // #1099: অন্য-এজেন্টের জীবিত ক্লেইম হলে স্পষ্ট বার্তায় বাধা; নিজেরটা রিনিউ
+
+        // বাংলা মন্তব্য (#2911): content আগে-এনকোড-করা base64 হলে fail-closed (স্পষ্ট
+        // বার্তা, কোনো HTTP নয়); সত্যিকারের base64 ডেটা হলে explicit flag-এ অনুমতি।
+        // গার্ড HITL-প্রবাহের আগে — বিকৃত কনটেন্টে অনুমোদন-প্রবাহ নষ্ট হবে না।
+        const encoding = contentEncoding ?? "utf8";
+        if (encoding === "base64") {
+          if (!isStrictBase64(content)) {
+            throw new Error(
+              "content_encoding='base64' declared but content is not valid base64 (#2911) — send plain UTF-8 text instead",
+            );
+          }
+        } else if (looksLikeDoubleEncodedBase64(content)) {
+          throw new Error(
+            "content must be plain UTF-8, not base64-encoded text (#2911): this tool encodes to base64 itself, so a pre-encoded string corrupts the file into a one-line blob. Send plain UTF-8 text, or pass content_encoding: 'base64' when the file's real content is base64 data.",
+          );
+        }
 
         // বাংলা মন্তব্য (2026-12-07 audit P0): agent-branch-এর বাইরে বা governance path-এ
         // লেখার আগে HITL; অনুমোদন এই নির্দিষ্ট লেখায় (repo/branch/path/content) বাঁধা।
@@ -425,7 +499,12 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
         if (!token) throw new Error("GITHUB_TOKEN / GH_TOKEN not configured");
         const body: Record<string, unknown> = {
           message,
-          content: Buffer.from(content, "utf8").toString("base64"),
+          // বাংলা মন্তব্য (#2911): utf8 (ডিফল্ট) হলে আমরাই এনকোড করি; 'base64' ঘোষিত হলে
+          // কনটেন্ট ইতিমধ্যে base64 — শুধু হোয়াইটস্পেস ছাঁটা (Contents API এক-লাইন চায়)।
+          content:
+            encoding === "base64"
+              ? content.replace(/\s/g, "")
+              : Buffer.from(content, "utf8").toString("base64"),
         };
         if (branch) body.branch = branch;
         if (sha) body.sha = sha;

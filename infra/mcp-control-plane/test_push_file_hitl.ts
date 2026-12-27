@@ -1,9 +1,12 @@
 // বাংলা মন্তব্য (2026-12-07 audit P0): github.push_file HITL policy — আসল registered
 // handler-এ, সম্পূর্ণ offline (fetch stub)। প্রমাণ করে:
 //   1. agent/, bridge/, feature/ ব্রাঞ্চে সাধারণ path-এ autonomous লেখা আগের মতোই চলে;
-//   2. অন্য ব্রাঞ্চ বা governance path-এ HITL ছাড়া কোনো HTTP write হয় না;
+//   2. অন্য ব্রাঞ্চে HITL ছাড়া কোনো HTTP write হয় না;
 //   3. অনুমোদন repo/branch/path/content-এ বাঁধা — অন্য লেখায় পুনঃব্যবহার করা যায় না;
 //   4. admin+ নিজেরাই অনুমোদনকারী; TOWER_PUSH_FILE_HITL=always সব agent push-এ HITL চায়।
+// বাংলা মন্তব্য (#2911): owner decision 2026-12-26 (সোর্স-কমেন্ট: PUSH_FILE_GOVERNANCE_PATH_
+// PATTERNS = []) অনুযায়ী agent ব্রাঞ্চে .github/ সহ যেকোনো ফাইল এখন HITL-ছাড়া যায় — এই
+// টেস্টের পুরনো "workflow edit still HITL" দাবি সেই সিদ্ধান্তের আগের; main-এ স্টেল-লাল ছিল।
 import assert from "node:assert/strict";
 import {
   pushFileHitlReasons,
@@ -24,7 +27,12 @@ assert.deepEqual(pushFileHitlReasons("feature/login", "src/app.ts", "scoped"), [
 assert.deepEqual(pushFileHitlReasons("refs/heads/agent/x", "core/x.py", "scoped"), [], "refs/heads/ prefix normalised");
 for (const branch of ["chore/deps", "fix/login-bug", "docs/readme", "refactor/router"]) {
   assert.deepEqual(pushFileHitlReasons(branch, "core/x.py", "scoped"), [], `${branch} is an agent namespace`);
-  assert.equal(pushFileHitlReasons(branch, ".github/workflows/ci.yml", "scoped").length, 1, `${branch} workflow edit still HITL`);
+  // বাংলা মন্তব্য: owner decision 2026-12-26 — agent-ব্রাঞ্চে workflow এডিটও এখন autonomous;
+  assert.deepEqual(
+    pushFileHitlReasons(branch, ".github/workflows/ci.yml", "scoped"),
+    [],
+    `${branch} workflow edit is autonomous now (owner decision 2026-12-26)`,
+  );
 }
 for (const branch of ["arena/abc-supremeai", "sync/public", "mirror/x", "release/2.5", "gh-pages", "agentx/evil", "bot/sync-deps"]) {
   assert.equal(pushFileHitlReasons(branch, "core/x.py", "scoped").length, 1, `${branch} must need HITL`);
@@ -35,11 +43,15 @@ for (const path of [
   "config/owner_approvers.json", "render.yaml", "./.github/workflows/x.yml",
   "infra/mcp-control-plane/src/policy/auth.context.ts",
 ]) {
-  const reasons = pushFileHitlReasons("agent/1-x", path, "scoped");
-  assert.equal(reasons.length, 1, `${path} on an agent branch must need HITL`);
-  assert.match(reasons[0], /governance\/CI-execution sensitive/);
+  // বাংলা মন্তব্য: governance-path HITL owner decision 2026-12-26-তে বাদ (patterns খালি);
+  // প্যাটার্ন-তালিকা ভবিষ্যতে পুনঃসক্রিয় হলে এই লুপ আবার ভরতে হবে — সেটা সচেতন owner-সিদ্ধান্ত।
+  assert.deepEqual(
+    pushFileHitlReasons("agent/1-x", path, "scoped"),
+    [],
+    `${path} is autonomous on agent branches (governance-path HITL retired 2026-12-26)`,
+  );
 }
-assert.deepEqual(pushFileHitlReasons("agent/1-x", "docs/github-notes.md", "scoped"), [], "only real governance paths match");
+assert.deepEqual(pushFileHitlReasons("agent/1-x", "docs/github-notes.md", "scoped"), [], "non-governance paths stay autonomous");
 assert.equal(pushFileHitlReasons("agent/1-x", "core/x.py", "always").length, 1);
 assert.equal(pushFileHitlMode("always"), "always");
 assert.equal(pushFileHitlMode(" ALWAYS "), "always");
@@ -81,14 +93,15 @@ async function handlerTests(): Promise<void> {
       assert.match(pending.reasons[0], /outside the agent work namespaces/);
       assert.deepEqual(dispatched, [], "no write before approval");
 
-      // 2b. workflow file on an agent branch → HITL, no HTTP.
+      // 2b. workflow file on an agent branch → autonomous now (owner decision 2026-12-26):
+      // write dispatches without HITL; assert the PUT actually happened.
+      dispatched = [];
       const wfRes = await runAs("agent", () => push({ ...base, path: ".github/workflows/x.yml", branch: "agent/9-x" }));
-      const wf = JSON.parse(wfRes.content[0].text);
-      assert.equal(wf.action, "HITL_APPROVAL_REQUIRED");
-      assert.match(wf.reasons.join(" "), /governance\/CI-execution sensitive/);
-      assert.deepEqual(dispatched, []);
+      assert.equal(wfRes.isError, undefined, wfRes.content[0]?.text);
+      assert.deepEqual(dispatched, [contentsUrl(".github/workflows/x.yml")]);
 
       // 2c. invalid approval ids fail closed.
+      dispatched = []; // 2b এখন বৈধ PUT করে (owner decision) — তাই এখানে কাউন্টার রিসেট
       const rejected = globalApprovalManager.createRequest({ provider: "github", action: "push_file" }, {});
       globalApprovalManager.resolveRequest(rejected.id, "REJECTED");
       for (const id of ["REQ-forged", pending.requestId, rejected.id]) {

@@ -309,6 +309,75 @@ class TestReconcileCategories(unittest.TestCase):
         self.assertEqual(rep["mode"], "dry-run")
 
 
+class TestPushFileBlobDamage(unittest.TestCase):
+    """#2911 কেস: push_file base64 double-encode-এ ধ্বংস হওয়া branch-ফাইল শনাক্তকরণ।
+
+    আকৃতি-আইন: line_count<=2 && size_bytes>=4096 (main_line_count জানা থাকলে ≥১০)।
+    বাস্তব-প্রমাণ: agent/2892-merged-no-closing-ref-review-এর ৪ কমিটে ফাইল
+    এক-লাইনের blob হয়ে গিয়েছিল (নেট −১০১৯ লাইন)।
+    """
+
+    def setUp(self):
+        self.now = T0 + timedelta(hours=2)
+
+    def test_blob_shaped_file_is_review_finding(self):
+        bf = [{"branch": "agent/901-fix", "path": "ops/ci/x.py",
+               "line_count": 1, "size_bytes": 49152}]
+        rep = reconcile([_issue(901)], [], branch_files=bf, now=self.now)
+        f = [x for x in rep["findings"] if x["category"] == "push_file_blob_damage"]
+        self.assertEqual(len(f), 1)
+        self.assertEqual(f[0]["severity"], "review")
+        self.assertEqual(f[0]["status"], "suspected-base64-blob")
+        self.assertIsNone(f[0]["auto_action"])  # read-only চুক্তি অপরিবর্তিত
+        self.assertEqual(f[0]["issue"], 901)  # branch-signal থেকে ইস্যু-নম্বর বের করা
+        self.assertEqual(f[0]["evidence"]["branch"], "agent/901-fix")
+
+    def test_plain_multiline_file_never_flagged(self):
+        bf = [{"branch": "agent/901-fix", "path": "ops/ci/x.py",
+               "line_count": 210, "size_bytes": 8192}]
+        rep = reconcile([_issue(901)], [], branch_files=bf, now=self.now)
+        cats = {x["category"] for x in rep["findings"]}
+        self.assertNotIn("push_file_blob_damage", cats)
+
+    def test_small_file_never_flagged(self):
+        bf = [{"branch": "agent/901-fix", "path": "config/tiny.json",
+               "line_count": 1, "size_bytes": 512}]
+        rep = reconcile([_issue(901)], [], branch_files=bf, now=self.now)
+        cats = {x["category"] for x in rep["findings"]}
+        self.assertNotIn("push_file_blob_damage", cats)
+
+    def test_main_line_count_guard_blocks_false_positive(self):
+        # main-এও এক-লাইন হলে প্রমাণ নয় — ফাইলটি সত্যিই ছোট/এক-লাইন-জাতীয়
+        bf = [{"branch": "agent/901-fix", "path": "ops/ci/x.py",
+               "line_count": 1, "size_bytes": 8192, "main_line_count": 1}]
+        rep = reconcile([_issue(901)], [], branch_files=bf, now=self.now)
+        cats = {x["category"] for x in rep["findings"]}
+        self.assertNotIn("push_file_blob_damage", cats)
+
+    def test_main_line_count_healthy_still_flagged(self):
+        # main-এ ২১০ লাইন আছে, ব্রাঞ্চে ১ লাইন + ২১KB → ডাবল-encode প্রমাণ
+        bf = [{"branch": "fix/901-y", "path": "ops/ci/x.py",
+               "line_count": 1, "size_bytes": 21504, "main_line_count": 210}]
+        rep = reconcile([_issue(901)], [], branch_files=bf, now=self.now)
+        f = [x for x in rep["findings"] if x["category"] == "push_file_blob_damage"]
+        self.assertEqual(len(f), 1)
+        self.assertEqual(f[0]["evidence"]["main_line_count"], 210)
+
+    def test_no_branch_files_input_means_silent_category(self):
+        # ইনপুট ঐচ্ছিক — না দিলে ক্যাটাগরি নীরব (প্রমাণ ছাড়া সিদ্ধান্ত নয়)
+        rep = reconcile([_issue(901)], [], now=self.now)
+        cats = {x["category"] for x in rep["findings"]}
+        self.assertNotIn("push_file_blob_damage", cats)
+
+    def test_branch_without_issue_number_uses_zero_sentinel(self):
+        bf = [{"branch": "arena/xyz-supremeai", "path": "ops/ci/x.py",
+               "line_count": 1, "size_bytes": 8192}]
+        rep = reconcile([], [], branch_files=bf, now=self.now)
+        f = [x for x in rep["findings"] if x["category"] == "push_file_blob_damage"]
+        self.assertEqual(len(f), 1)
+        self.assertEqual(f[0]["issue"], 0)
+
+
 class TestCliFixtures(unittest.TestCase):
     """Fixture bundle দিয়ে প্রকৃত CLI রান — json/text ফরম্যাট ও --strict exit code।"""
 
@@ -319,6 +388,7 @@ class TestCliFixtures(unittest.TestCase):
         self.comments = str(FIXTURES / "comments_by_issue.json")
         self.events = str(FIXTURES / "events_by_issue.json")
         self.mirrors = str(FIXTURES / "mirror_pairs.json")
+        self.branch_files = str(FIXTURES / "branch_files.json")
 
     def _run(self, *extra):
         cmd = [sys.executable, str(self.script), "--issues", self.issues,
@@ -353,6 +423,13 @@ class TestCliFixtures(unittest.TestCase):
         cmd = [sys.executable, str(self.script)]
         r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
         self.assertNotEqual(r.returncode, 0)
+
+    def test_cli_branch_files_flags_blob_damage(self):
+        # #2911: --branch-files ইনপুটে blob-আকৃতির ফাইল review-ফাইন্ডিং হয় (CLI-পথ)
+        r = self._run("--format", "text", "--branch-files", self.branch_files)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("push_file_blob_damage", r.stdout)
+        self.assertIn("suspected-base64-blob", r.stdout)
 
 
 if __name__ == "__main__":
