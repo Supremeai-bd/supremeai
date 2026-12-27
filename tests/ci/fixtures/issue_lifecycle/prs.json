@@ -1,1 +1,54 @@
-WwogewogICJudW1iZXIiOiAyMDEsCiAgInRpdGxlIjogImZpeDog4KaV4Ka/4Kab4KeBICgjMTAxKSIsCiAgImJvZHkiOiAiQ2xvc2VzICMxMDEiLAogICJzdGF0ZSI6ICJjbG9zZWQiLAogICJtZXJnZWQiOiB0cnVlLAogICJtZXJnZWRfYXQiOiAiMjAyNi0xMS0wMVQwMDowMDowMFoiLAogICJoZWFkUmVmTmFtZSI6ICJhZ2VudC8xMDEtZml4IgogfSwKIHsKICAibnVtYmVyIjogMjAyLAogICJ0aXRsZSI6ICJwYXJ0aWFsOiDgppXgpr/gppvgp4EiLAogICJib2R5IjogIlJlZnMgIzEwMiIsCiAgInN0YXRlIjogImNsb3NlZCIsCiAgIm1lcmdlZCI6IHRydWUsCiAgIm1lcmdlZF9hdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwWiIsCiAgImhlYWRSZWZOYW1lIjogImFnZW50LzEwMi14IgogfSwKIHsKICAibnVtYmVyIjogMjAzLAogICJ0aXRsZSI6ICJvcGVuIHByIGZvciAxMDEiLAogICJib2R5IjogIkNsb3NlcyAjMTAxIiwKICAic3RhdGUiOiAib3BlbiIsCiAgIm1lcmdlZCI6IGZhbHNlLAogICJoZWFkUmVmTmFtZSI6ICJhZ2VudC8xMDEtb3BlbiIKIH0sCiB7CiAgIm51bWJlciI6IDIwNCwKICAidGl0bGUiOiAiZml4KCMxMDUpIiwKICAiYm9keSI6ICJDbG9zZXMgIzEwNSIsCiAgInN0YXRlIjogImNsb3NlZCIsCiAgIm1lcmdlZCI6IHRydWUsCiAgIm1lcmdlZF9hdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwWiIsCiAgImhlYWRSZWZOYW1lIjogImFnZW50LzEwNS1yIgogfSwKIHsKICAibnVtYmVyIjogMjA1LAogICJ0aXRsZSI6ICJ0aXRsZS1vbmx5ICMxMDgiLAogICJib2R5IjogIuCmleCni+CmqOCniyBsaW5rYWdlIOCmqOCnh+CmhyIsCiAgInN0YXRlIjogIm9wZW4iLAogICJtZXJnZWQiOiBmYWxzZSwKICAiaGVhZFJlZk5hbWUiOiAiYWdlbnQvcmFuZG9tLXgiCiB9LAogewogICJudW1iZXIiOiAyMDksCiAgInRpdGxlIjogImZpeCgjOTAxKSIsCiAgImJvZHkiOiAiYnJhbmNoLXNpZ25hbCBvbmx5IOKAlCDgpqzgpqHgpr/gpqTgp4cgZXhwbGljaXQgY2xvc2luZy9yZWYgbWFya2VyIOCmqOCnh+CmhyAoIzI4OTIg4Kaq4KeN4Kaw4Kau4Ka+4KajLeCmleCnh+CmuCkiLAogICJzdGF0ZSI6ICJjbG9zZWQiLAogICJtZXJnZWQiOiB0cnVlLAogICJtZXJnZWRfYXQiOiAiMjAyNi0xMS0wMVQwMDowMDowMFoiLAogICJoZWFkUmVmTmFtZSI6ICJhZ2VudC85MDEtZml4IgogfQpd
+[
+ {
+  "number": 201,
+  "title": "fix: কিছু (#101)",
+  "body": "Closes #101",
+  "state": "closed",
+  "merged": true,
+  "merged_at": "2026-11-01T00:00:00Z",
+  "headRefName": "agent/101-fix"
+ },
+ {
+  "number": 202,
+  "title": "partial: কিছু",
+  "body": "Refs #102",
+  "state": "closed",
+  "merged": true,
+  "merged_at": "2026-11-01T00:00:00Z",
+  "headRefName": "agent/102-x"
+ },
+ {
+  "number": 203,
+  "title": "open pr for 101",
+  "body": "Closes #101",
+  "state": "open",
+  "merged": false,
+  "headRefName": "agent/101-open"
+ },
+ {
+  "number": 204,
+  "title": "fix(#105)",
+  "body": "Closes #105",
+  "state": "closed",
+  "merged": true,
+  "merged_at": "2026-11-01T00:00:00Z",
+  "headRefName": "agent/105-r"
+ },
+ {
+  "number": 205,
+  "title": "title-only #108",
+  "body": "কোনো linkage নেই",
+  "state": "open",
+  "merged": false,
+  "headRefName": "agent/random-x"
+ },
+ {
+  "number": 209,
+  "title": "fix(#901)",
+  "body": "branch-signal only — বডিতে explicit closing/ref marker নেই (#2892 প্রমাণ-কেস)",
+  "state": "closed",
+  "merged": true,
+  "merged_at": "2026-11-01T00:00:00Z",
+  "headRefName": "agent/901-fix"
+ }
+]
