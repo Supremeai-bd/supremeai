@@ -34,6 +34,8 @@ fix_secrets_step*.py
 supabase-ca.crt
 vault.env
 config/mcp-clients.json
+config/effective_policy.json
+apps/gateway/service/config_layer_overrides.json
 blackbox_mcp_settings.json
 blackbox_mcp_settings.example.json
 
