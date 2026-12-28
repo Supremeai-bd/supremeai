@@ -89,20 +89,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", default=str(ROOT), help="repo root (default: parents[2])")
     parser.add_argument("--json", action="store_true", help="stdout-এ JSON (agent contract)")
     args = parser.parse_args(argv)
-    root = Path(args.root)
-
-    def say(*a, **k):
-        print(*a, file=sys.stderr if args.json else sys.stdout, **k)
+    out_stream = sys.stderr if args.json else sys.stdout
 
     try:
         clean, body, stub = scaffold(args.name, args.purpose)
     except ValueError as exc:
-        say(f"error: {exc}")
+        print(f"error: {exc}", file=out_stream)
         return 2
-    target = root / "ops/ci" / clean
+    target = Path(args.root) / "ops/ci" / clean
     rel = f"ops/ci/{clean}"
     if target.exists():
-        say(f"refusing to overwrite existing file: {rel}")
+        print(f"refusing to overwrite existing file: {rel}", file=out_stream)
         return 1
     written = False
     if args.write:
@@ -118,12 +115,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
-        say(f"{'wrote' if written else 'dry-run (no file written)'}: {rel}")
-        say("registry stub (manual_tools.yml-এ যোগ করুন):")
-        say(stub)
-        say("next steps:")
+        print(f"{'wrote' if written else 'dry-run (no file written)'}: {rel}", file=out_stream)
+        print("registry stub (manual_tools.yml-এ যোগ করুন):", file=out_stream)
+        print(stub, file=out_stream)
+        print("next steps:", file=out_stream)
         for step in report["next_steps"]:
-            say(f"  - {step}")
+            print(f"  - {step}", file=out_stream)
     return 0
 
 
