@@ -132,6 +132,16 @@
     {
       "evidence": [
         {
+          "line": 66,
+          "path": "apps/core/api/routes/mesh_mailbox.py"
+        }
+      ],
+      "source": "ai",
+      "target": "execution"
+    },
+    {
+      "evidence": [
+        {
           "line": 7,
           "path": "apps/core/brain/autonomous_agent.py"
         }
@@ -274,6 +284,16 @@
         {
           "line": 10,
           "path": "apps/core/brain/reasoning_orchestrator.py"
+        }
+      ],
+      "source": "ai",
+      "target": "knowledge"
+    },
+    {
+      "evidence": [
+        {
+          "line": 28,
+          "path": "apps/core/llm/llm_gateway/retry_failover.py"
         }
       ],
       "source": "ai",
@@ -474,6 +494,16 @@
         {
           "line": 35,
           "path": "apps/core/llm/llm_gateway/__init__.py"
+        }
+      ],
+      "source": "ai",
+      "target": "observability"
+    },
+    {
+      "evidence": [
+        {
+          "line": 24,
+          "path": "apps/core/llm/llm_gateway/budget_router.py"
         }
       ],
       "source": "ai",
@@ -802,6 +832,16 @@
     {
       "evidence": [
         {
+          "line": 29,
+          "path": "apps/core/llm/llm_gateway/retry_failover.py"
+        }
+      ],
+      "source": "ai",
+      "target": "security"
+    },
+    {
+      "evidence": [
+        {
           "line": 118,
           "path": "apps/core/services/brain/main.py"
         }
@@ -1022,7 +1062,7 @@
     {
       "evidence": [
         {
-          "line": 24,
+          "line": 22,
           "path": "apps/core/services/billing/billing_plans.py"
         }
       ],
@@ -2098,6 +2138,16 @@
       ],
       "source": "identity",
       "target": "execution"
+    },
+    {
+      "evidence": [
+        {
+          "line": 25,
+          "path": "apps/core/evaluation/session_corpus.py"
+        }
+      ],
+      "source": "identity",
+      "target": "knowledge"
     },
     {
       "evidence": [
