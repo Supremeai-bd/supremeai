@@ -75,3 +75,54 @@ def test_forward_never_raises(monkeypatch):
     _patch_client(monkeypatch, lambda r: httpx.Response(403))
     assert asyncio.run(forward_alert("warning", "core", "x", token="tok")) is False
     assert asyncio.run(forward_alert("warning", "core", "x", token="")) is False
+
+
+def test_resolve_ingest_url_env_wins_over_manifest(tmp_path):
+    manifest = tmp_path / "public_endpoints.json"
+    manifest.write_text(
+        json.dumps({"ssot_public_gateway": "https://example.test/api"}), encoding="utf-8"
+    )
+    assert (
+        alert_forwarder.resolve_ingest_url(
+            " https://override.test/api/internal/alerts ", manifest
+        )
+        == "https://override.test/api/internal/alerts"
+    )
+
+
+def test_resolve_ingest_url_derives_from_manifest(tmp_path):
+    manifest = tmp_path / "public_endpoints.json"
+    manifest.write_text(
+        json.dumps({"ssot_public_gateway": "https://example.test/api"}), encoding="utf-8"
+    )
+    assert (
+        alert_forwarder.resolve_ingest_url("", manifest)
+        == "https://example.test/api/internal/alerts"
+    )
+
+
+def test_resolve_ingest_url_falls_back_to_default(tmp_path):
+    missing = tmp_path / "nope.json"
+    assert (
+        alert_forwarder.resolve_ingest_url("", missing)
+        == alert_forwarder.DEFAULT_INGEST_URL
+    )
+
+
+def test_forward_uses_manifest_derived_url(monkeypatch, tmp_path):
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["url"] = str(request.url)
+        return httpx.Response(200, json={"success": True})
+
+    manifest = tmp_path / "public_endpoints.json"
+    manifest.write_text(
+        json.dumps({"ssot_public_gateway": "https://example.test/api"}), encoding="utf-8"
+    )
+    monkeypatch.setattr(alert_forwarder, "MANIFEST_PATH", manifest)
+    monkeypatch.delenv("ALERT_INGEST_URL", raising=False)
+    _patch_client(monkeypatch, handler)
+    ok = asyncio.run(forward_alert("warning", "core", "Heads up", token="tok"))
+    assert ok is True
+    assert seen["url"] == "https://example.test/api/internal/alerts"
