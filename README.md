@@ -451,7 +451,7 @@ source-of-truth, that check fails closed.
 
 ## 🤖 Continuous Agent Loop & Federation Roles
 
-`supremeai` acts as the **Public Face / Embassy** (`ops/agents/continuous_agent_loop.py`), providing an open zero-dependency CLI entrypoint for any agent or contributor. The in-tree runtime and orchestration code live under `core/`, `gateway/` and `ops/`.
+`supremeai` acts as the **Public Face / Embassy**, providing an open entrypoint for any agent or contributor (the former `continuous_agent_loop.py` CLI was retired in #1906; its role/trigger/instruction logic now lives in `ops/agents/role_trigger_matrix.py`, `ops/agents/role_registry.py`, and `ops/agents/instruction_builder.py`). The in-tree runtime and orchestration code live under `core/`, `gateway/` and `ops/`.
 
 > **Continuous Loop Core Doctrine:**
 > *"কার কী দায়িত্ব তা বুঝিয়ে দেওয়া, দায়িত্ব পালনের সময় কোন রুলস মানতে হবে আর কোনটা মানবে না তা বেঁধে দেওয়া, এবং কাজে লাঠি লাগবে নাকি ছুরি লাগবে (Weapon Provisioning) তা সুনির্দিষ্ট করে দেওয়াই Continuous Agent Loop-এর মূল কাজ।"*

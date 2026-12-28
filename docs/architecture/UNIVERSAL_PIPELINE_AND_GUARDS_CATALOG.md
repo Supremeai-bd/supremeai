@@ -124,7 +124,7 @@ flowchart TD
    - `SDK TypeScript Verification`: Builds and validates `@supremeai/sdk`.
    - `Studio TypeScript Verification`: Validates React UI frontend types (`tsc`).
 6. **Continuous Agent Loop:**
-   - Runs `continuous_agent_loop.py` on a 30-minute cadence to dispatch solver, reviewer, and guardian roles.
+   - The former `continuous_agent_loop.py` cadence runner was retired in #1906 and split into `role_trigger_matrix.py` / `role_registry.py` / `instruction_builder.py` under `ops/agents/`; role dispatch coordination now runs through the Tower bridge work queue.
 
 ---
 
