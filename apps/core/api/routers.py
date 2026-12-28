@@ -414,7 +414,8 @@ ALL_ROUTERS = [
     {"path": "api.routes.async_task_router", "prefix": "", "is_critical": False},
     {"path": "api.routes.cdc_webhooks", "prefix": "", "is_critical": False},
     {"path": "api.routes.hybrid_search", "prefix": "", "is_critical": False},
-    {"path": "api.routes.ide_trio", "prefix": "", "is_critical": False},
+    # বাংলা মন্তব্য (#2954): owner decision — agent_review_workflow HTTP রুট retire করা হয়েছে
+    # (PR রিভিউ এখন pr-ai-review.yml + CI Gates-এ অটোমেটেড; gateway-তে mount করা হয়নি)।
     {"path": "api.routes.mcp_marketplace", "prefix": "", "is_critical": False},
     {
         "path": "api.routes.plugin_submissions",
