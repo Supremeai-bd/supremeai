@@ -123,6 +123,11 @@ class GatewayConfig:
     rate_limit_window_s: int
     rate_limit_max_requests: int
     api_keys: dict[str, ApiKeyRecord] = field(default_factory=dict)
+    # Credentials-aware filtering outcome (parse_routing_policy): endpoints
+    # dropped from their chains because the provider had no usable credential
+    # in env, and chains left fully uncredentialed (kept intact, named here).
+    skipped_endpoints: tuple[Endpoint, ...] = ()
+    uncredentialed_chains: tuple[str, ...] = ()
 
     def chain_for(self, model: str) -> tuple[Endpoint, ...]:
         """Resolve the ordered chain for a requested model id.
@@ -178,6 +183,74 @@ def _parse_endpoint(raw: Any, where: str) -> Endpoint:
         f"{where}: invalid model name",
     )
     return Endpoint(provider=provider, model=model)
+
+
+# Provider credential env SSOT (boot-time availability). Mirrors the key
+# pools provider_chain._default_attempt rotates over at request time —
+# provider_chain imports PROVIDER_KEY_ENVS from here so the two cannot drift;
+# numbered `<PROVIDER>_API_KEY_*` suffix vars are handled by pattern below.
+PROVIDER_KEY_ENVS: dict[str, tuple[str, ...]] = {
+    "groq": ("GROQ_API_KEY", "GROQ_API_KEYS"),
+    "openai": ("OPENAI_API_KEY",),
+    "openrouter": ("OPENROUTER_API_KEY", "OPENROUTER_API_KEYS"),
+    "gemini": ("GEMINI_API_KEY", "GOOGLE_API_KEY", "JULES_API_KEY"),
+    "mistral": ("MISTRAL_API_KEY",),
+    "anthropic": ("ANTHROPIC_API_KEY",),
+    "deepseek": ("DEEPSEEK_API_KEY",),
+    "cerebras": ("CEREBRAS_API_KEY",),
+    "sambanova": ("SAMBANOVA_API_KEY",),
+    "kilo": ("KILO_API_KEY", "KILO_API_KEYS"),
+    "cohere": ("COHERE_API_KEY", "COHERE_API_KEY_2", "COHERE_API_KEY_3", "COHERE_API_KEYS"),
+}
+
+
+def provider_has_credentials(provider: str, env: dict[str, str]) -> bool:
+    """True iff `env` carries at least one usable key for `provider`.
+
+    Exact parity with the request-time pool in provider_chain._default_attempt:
+    the `SUPREMEAI_PROVIDER_KEY_<P>` override pool, the named env pools above
+    (comma-split), and numbered `<P>_API_KEY_*` / `<P>_KEY_*` suffix vars —
+    every candidate filtered through adaptive_routing's validity/shared-pool
+    predicates, so a placeholder or a dedicated-job key (``*_MONITOR``) does
+    not count. The `web` relay provider needs no key material: its transport
+    falls back to a hardcoded relay URL, so it always counts as credentialed.
+    """
+    if provider == "web":
+        return True
+    try:
+        from .service.adaptive_routing import (
+            is_shared_pool_key_env,
+            is_valid_secret,
+            split_key_members,
+        )
+    except ImportError:  # pragma: no cover - flat deploy layout
+        from service.adaptive_routing import (  # type: ignore[no-redef]
+            is_shared_pool_key_env,
+            is_valid_secret,
+            split_key_members,
+        )
+
+    def _any_valid(raw: str) -> bool:
+        return any(is_valid_secret(part) for part in split_key_members(raw))
+
+    upper = provider.upper()
+    if _any_valid(env.get(f"SUPREMEAI_PROVIDER_KEY_{upper}", "")):
+        return True
+    for env_name in PROVIDER_KEY_ENVS.get(provider, ()):
+        if _any_valid(env.get(env_name, "")):
+            return True
+    prefixes = [f"{upper}_API_KEY", f"{upper}_KEY"]
+    if provider == "gemini":
+        prefixes.extend(["GOOGLE_API_KEY", "JULES_API_KEY"])
+    patterns = [re.compile(rf"^{p}(?:_.*)?$", re.IGNORECASE) for p in prefixes]
+    for env_name, raw in env.items():
+        if (
+            is_shared_pool_key_env(env_name)
+            and any(pat.match(env_name) for pat in patterns)
+            and _any_valid(raw)
+        ):
+            return True
+    return False
 
 
 def parse_routing_policy(
@@ -344,12 +417,48 @@ def parse_routing_policy(
             key_type=key_type,
         )
 
+    # Credentials-aware chain filtering (boot-time half of tiered profiles):
+    # an endpoint whose provider has no usable credential in env is dropped
+    # from its chain — recorded in skipped_endpoints — instead of costing a
+    # doomed attempt + failover hop on every request (and a misleading
+    # provider_error ledger at runtime). If filtering would empty a chain,
+    # the original chain is kept untouched and named in
+    # uncredentialed_chains: boot must not break on late-injected env
+    # (tests, guest-only deployments), but the misconfiguration is visible
+    # in config instead of silent. `web` always counts as credentialed
+    # (its transport has a hardcoded relay fallback).
+    filtered_chains: dict[str, tuple[Endpoint, ...]] = {}
+    skipped_endpoints: list[Endpoint] = []
+    uncredentialed_chains: list[str] = []
+    for chain_name, endpoints in chains.items():
+        credentialed = {
+            ep.provider for ep in endpoints if provider_has_credentials(ep.provider, env)
+        }
+        if credentialed:
+            filtered_chains[chain_name] = tuple(
+                ep for ep in endpoints if ep.provider in credentialed
+            )
+            skipped_endpoints.extend(
+                ep for ep in endpoints if ep.provider not in credentialed
+            )
+        else:
+            filtered_chains[chain_name] = endpoints
+            uncredentialed_chains.append(chain_name)
+    seen_skipped: set[Endpoint] = set()
+    unique_skipped: list[Endpoint] = []
+    for ep in skipped_endpoints:
+        if ep not in seen_skipped:
+            seen_skipped.add(ep)
+            unique_skipped.append(ep)
+
     return GatewayConfig(
-        chains=chains,
+        chains=filtered_chains,
         default_chain=default_chain,
         rate_limit_window_s=window,
         rate_limit_max_requests=max_req,
         api_keys=api_keys,
+        skipped_endpoints=tuple(unique_skipped),
+        uncredentialed_chains=tuple(uncredentialed_chains),
     )
 
 
