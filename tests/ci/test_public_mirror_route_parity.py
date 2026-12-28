@@ -30,6 +30,7 @@ PINNED_ROUTE_FILES = [
     "_middleware.ts",
     "api/[[path]].ts",
     "api/admin/[[path]].ts",
+    "api/admin/agent-rules/[[path]].ts",
     "api/admin/control-plane/[[path]].ts",
     "api/agent/execute.ts",
     "api/api-keys/[[path]].ts",
@@ -93,6 +94,7 @@ PINNED_TEST_FILES = [
     "api/admin.test.ts",
     "api/admin/adminAudit.test.ts",
     "api/admin/adminRealData.test.ts",
+    "api/admin/agent-rules/[[path]].test.ts",
     "api/admin/control-plane/[[path]].test.ts",
     "api/admin/providerVault.test.ts",
     "api/agent/execute.test.ts",
@@ -173,6 +175,7 @@ PINNED_EDGE_GATEWAY_ROUTES = [
 PINNED_STANDALONE_ROUTES = [
     "_middleware.ts",
     "api/[[path]].ts",
+    "api/admin/agent-rules/[[path]].ts",
     "api/workspace/browser-token.ts",
     "v1/chat/completions.ts",
 ]
@@ -202,6 +205,7 @@ PINNED_RUNNABLE_TESTS = [
     "api/admin.test.ts",
     "api/admin/adminAudit.test.ts",
     "api/admin/adminRealData.test.ts",
+    "api/admin/agent-rules/[[path]].test.ts",
     "api/admin/control-plane/[[path]].test.ts",
     "api/admin/providerVault.test.ts",
     "api/agent/execute.test.ts",
