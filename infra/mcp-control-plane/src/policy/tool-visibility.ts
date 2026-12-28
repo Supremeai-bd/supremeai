@@ -73,7 +73,7 @@ export type ToolProfile = "standard" | "chatgpt" | "readonly" | "catalog";
  *    (and remain RBAC-gated on the call path).
  */
 export const STANDARD_CURATED_TOOLS: readonly string[] = [
-  // progressive disclosure: reach ALL ~178 tools from three descriptors
+  // progressive disclosure: reach ALL registered tools from three descriptors
   // instead of paying for the whole list in every request's context.
   "tower_catalog",
   "tower_describe",

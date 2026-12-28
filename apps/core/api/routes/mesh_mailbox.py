@@ -63,7 +63,7 @@ def _verify_mesh_mailbox_auth(request: Request) -> None:
     import hmac
     import os
 
-    from api.routes.mesh_tasks import mesh_auth_configured, valid_mesh_token
+    from core.api.routes.mesh_tasks import mesh_auth_configured, valid_mesh_token
 
     secret = os.environ.get("MESH_SHARED_SECRET", "").strip()
     if not secret and not mesh_auth_configured():

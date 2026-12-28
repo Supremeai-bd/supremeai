@@ -267,7 +267,7 @@ async function createMcpServer(memoryAdapter?: MemorySubAdapter): Promise<McpSer
 
   // Master tools: registered last so they can see the complete registry, and
   // before attachDiscoveryFilter() so tools/list gates them like any other
-  // tool. They advertise discovery over the ~178 concrete tools without
+  // tool. They advertise discovery over the full concrete tool registry without
   // merging any schema (per-tool zod validation stays authoritative).
   registerTowerCatalogTools(server, towerToolCatalog);
 
