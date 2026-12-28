@@ -13,34 +13,55 @@ import pytest
 
 from ops.ci import priority_retry_stage as stage
 from ops.ci.priority_retry_map import (
+    extract_failed_files,
     failed_job_names,
-    map_jobs_to_commands,
+    lite_pytest_command,
+    retryable_failed_jobs,
     select_prior_run,
 )
 from ops.ci.priority_retry_stage import detail_text
 from ops.ci.priority_retry_stage import main as stage_main
 
 
-def test_map_jobs_to_commands_known_and_unknown():
-    commands, unmapped = map_jobs_to_commands([
-        "PR Checks (Tier 1: syntax + guards + fast suite + readiness)",
-        "PR Tests (Tier 2 battery) (battery)",
-        "PR Tests (Tier 2 battery) (guards)",
-        "PR CodeQL (python)",
-    ])
-    assert unmapped == ["PR CodeQL (python)"]  # অজানা → fallback
-    # ব্যর্থ Tier-1 Checks ও দুটো failed matrix job-ই তাদের সম্পূর্ণ shared runner script-এ rerun হয়.
-    assert commands == [
-        ["bash", "ops/ci/run_pr_checks_retry.sh"],
-        ["bash", "ops/ci/run_pr_battery_shard.sh"],
-        ["bash", "ops/ci/run_pr_guard_shard.sh"],
+def test_extract_failed_files_from_pytest_log():
+    log = (
+        "\x1b[31mFAILED tests/ci/test_pr_pipeline_efficiency.py::test_x\x1b[0m - AssertionError\n"
+        "FAILED tests/ci/test_pr_pipeline_efficiency.py::test_y - assert 1 == 2\n"
+        "ERROR collecting apps/core/tests/test_app.py - ImportError\n"
+        "ERROR tests/unit/test_b.py::test_z - fixture 'm' not found\n"
+        "FAILED ../evil.py::test_nope - x\n"
+        "tests/ci/test_ok.py PASSED\n"  # FAILED ছাড়া path নয়
+    )
+    assert extract_failed_files(log) == [
+        "apps/core/tests/test_app.py",
+        "tests/ci/test_pr_pipeline_efficiency.py",
+        "tests/unit/test_b.py",
     ]
-    # সুনির্দিষ্ট ক্রম (sorted set) — পুনরাবৃত্তি নেই
-    commands2, unmapped2 = map_jobs_to_commands([
-        "PR Tests (Tier 2 battery) (guards)",
-        "PR Tests (Tier 2 battery) (guards)",
-    ])
-    assert unmapped2 == [] and commands2 == [["bash", "ops/ci/run_pr_guard_shard.sh"]]
+    assert extract_failed_files("") == []
+    assert extract_failed_files(None) == []
+    assert extract_failed_files(123) == []
+
+
+def test_lite_pytest_command_shape():
+    cmd = lite_pytest_command(["tests/ci/test_a.py", "apps/core/tests/test_b.py"])
+    assert cmd[:4] == ["python3", "-m", "pytest", "tests/ci/test_a.py"]
+    assert "addopts=" in cmd and "--no-header" in cmd
+    assert "--cov" not in " ".join(cmd)
+
+
+def test_retryable_failed_jobs_with_ids():
+    jobs = {"jobs": [
+        {"name": "PR Tests (Tier 2 battery) (guards)", "id": 42, "conclusion": "failure"},
+        {"name": "PR CodeQL (python)", "id": 43, "conclusion": "success"},
+        {"name": "PR Tests (Tier 2 battery) (battery)", "conclusion": "timed_out"},
+    ]}
+    assert retryable_failed_jobs([jobs]) == [
+        ("PR Tests (Tier 2 battery) (battery)", None),
+        ("PR Tests (Tier 2 battery) (guards)", 42),
+    ]
+    assert retryable_failed_jobs([{"jobs": [5]}]) == []
+    assert retryable_failed_jobs(None) == []
+
 
 
 def test_shared_retry_scripts_cover_the_full_matrix_job_checks():
@@ -215,10 +236,15 @@ def test_discover_uses_branch_scoped_window_without_event_filter(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("failed_name", "expected_retry"),
-    [("PR Tests (Tier 2 battery) (guards)", "true"), ("PR CodeQL (python)", "false")],
+    ("failed_name", "log_text", "expected_retry", "expected_files"),
+    [
+        ("PR Tests (Tier 2 battery) (guards)",
+         "FAILED tests/ci/test_priority_retry_map.py::test_a - AssertionError\n", "true",
+         ["tests/ci/test_priority_retry_map.py"]),
+        ("PR CodeQL (python)", "some codeql output, no pytest failures\n", "false", []),
+    ],
 )
-def test_discover_output_installs_dependencies_only_for_mapped_jobs(tmp_path, monkeypatch, capsys, failed_name, expected_retry):
+def test_discover_output_flags_retries_only_with_failed_files(tmp_path, monkeypatch, capsys, failed_name, log_text, expected_retry, expected_files):
     import json
 
     output = tmp_path / "output"
@@ -234,41 +260,55 @@ def test_discover_output_installs_dependencies_only_for_mapped_jobs(tmp_path, mo
                 "pull_requests": [{"number": 7, "head": {"sha": "a" * 40}}],
             }]}
         if url.endswith("/actions/runs/103/jobs?filter=latest&per_page=100"):
-            return 200, {"jobs": [{"name": failed_name, "conclusion": "failure"}]}
+            return 200, {"jobs": [{"name": failed_name, "id": 9001, "conclusion": "failure"}]}
         raise AssertionError(url)
 
+    def fake_text(url, _token):
+        assert url.endswith("/actions/jobs/9001/logs"), url
+        return 200, log_text
+
     monkeypatch.setattr(stage, "_api_json", fake_api)
+    monkeypatch.setattr(stage, "_api_text", fake_text)
     jobs_file = tmp_path / "jobs.json"
     assert stage_main([
         "--discover", "--current-sha", "b" * 40, "--pr", "7", "--jobs-file", str(jobs_file)
     ]) == 0
     assert output.read_text(encoding="utf-8").strip() == f"has_retries={expected_retry}"
-    assert json.loads(jobs_file.read_text(encoding="utf-8")) == [failed_name]
+    assert json.loads(jobs_file.read_text(encoding="utf-8")) == {
+        "jobs": [failed_name], "files": expected_files}
     if expected_retry == "false":
-        assert "unmapped" in capsys.readouterr().out
+        assert "no lite retry files" in capsys.readouterr().out
 
 
-def test_run_mapped_executes_the_complete_shared_shard_runners(tmp_path, monkeypatch):
+
+def test_run_mapped_runs_only_failed_files_lite(tmp_path, monkeypatch):
     import json
     from types import SimpleNamespace
 
     jobs_file = tmp_path / "jobs.json"
-    jobs_file.write_text(json.dumps([
-        "PR Tests (Tier 2 battery) (guards)",
-        "PR Tests (Tier 2 battery) (battery)",
-    ]), encoding="utf-8")
+    jobs_file.write_text(json.dumps({
+        "jobs": ["PR Tests (Tier 2 battery) (guards)"],
+        "files": ["tests/ci/test_a.py", "apps/core/tests/test_b.py"],
+    }), encoding="utf-8")
     calls = []
+    rc = [0]
 
     def fake_run(command, *, check):
         calls.append((command, check))
-        return SimpleNamespace(returncode=0)
+        return SimpleNamespace(returncode=rc[0])
 
     monkeypatch.setattr(stage.subprocess, "run", fake_run)
     assert stage_main(["--run-mapped", "--jobs-file", str(jobs_file)]) == 0
-    assert calls == [
-        (["bash", "ops/ci/run_pr_battery_shard.sh"], False),
-        (["bash", "ops/ci/run_pr_guard_shard.sh"], False),
-    ]
+    assert calls == [(
+        ["python3", "-m", "pytest", "tests/ci/test_a.py", "apps/core/tests/test_b.py",
+         "-q", "-p", "no:cacheprovider", "-o", "addopts=", "--no-header"],
+        False,
+    )]
+    rc[0] = 1  # আসল test failure → fail-fast gate
+    assert stage_main(["--run-mapped", "--jobs-file", str(jobs_file)]) == 1
+    rc[0] = 2  # lite env collection ত্রুটি → fallback (full lane সিদ্ধান্ত নেবে)
+    assert stage_main(["--run-mapped", "--jobs-file", str(jobs_file)]) == 0
+
 
 
 def test_stage_discover_and_run_modes_are_safe(tmp_path, monkeypatch):
@@ -280,7 +320,7 @@ def test_stage_discover_and_run_modes_are_safe(tmp_path, monkeypatch):
     rc = stage_main(["--discover", "--current-sha", "f" * 40, "--jobs-file", str(jobs_file)])
     assert rc == 0
     import json
-    assert json.loads(jobs_file.read_text()) == []
+    assert json.loads(jobs_file.read_text()) == {"jobs": [], "files": []}
     rc2 = stage_main(["--run-mapped", "--jobs-file", str(jobs_file)])
     assert rc2 == 0  # কিছু ম্যাপ না হলে ব্যর্থ নয়
 
