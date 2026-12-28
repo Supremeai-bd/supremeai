@@ -19,7 +19,7 @@ from typing import Any
 
 import httpx
 
-from .config import Endpoint
+from .config import PROVIDER_KEY_ENVS, Endpoint
 from .service.adaptive_routing import is_shared_pool_key_env, is_valid_secret
 
 # Provider outcomes that justify failing over to the next endpoint.
@@ -273,19 +273,10 @@ async def _default_attempt(endpoint: Endpoint, payload: bytes) -> AttemptResult:
 
     # Collect all available keys for this provider (primary + pool + numbered suffixes)
     # so a 429/401 on one key rotates to the next instead of failing over the whole provider.
-    _POOL_ENV = {
-        "groq": ["GROQ_API_KEY", "GROQ_API_KEYS"],
-        "openai": ["OPENAI_API_KEY"],
-        "openrouter": ["OPENROUTER_API_KEY", "OPENROUTER_API_KEYS"],
-        "gemini": ["GEMINI_API_KEY", "GOOGLE_API_KEY", "JULES_API_KEY"],
-        "mistral": ["MISTRAL_API_KEY"],
-        "anthropic": ["ANTHROPIC_API_KEY"],
-        "deepseek": ["DEEPSEEK_API_KEY"],
-        "cerebras": ["CEREBRAS_API_KEY"],
-        "sambanova": ["SAMBANOVA_API_KEY"],
-        "kilo": ["KILO_API_KEY", "KILO_API_KEYS"],
-        "cohere": ["COHERE_API_KEY", "COHERE_API_KEY_2", "COHERE_API_KEY_3", "COHERE_API_KEYS"],
-    }
+    # SSOT lives in gateway.config (boot-time credential filtering reads the
+    # same map) — request-time rotation and boot-time availability can never
+    # drift apart.
+    _POOL_ENV = PROVIDER_KEY_ENVS
     keys: list[str] = []
     if api_key and is_valid_secret(api_key):
         keys.append(api_key)
