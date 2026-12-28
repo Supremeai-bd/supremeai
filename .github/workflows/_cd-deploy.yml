@@ -406,7 +406,7 @@ jobs:
     # and contains() was ALWAYS false: the keep-warm worker and edge proxy never
     # auto-deployed (every run 2026-11-21..27 shows this job "skipped").
     if: |
-      always() && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') &&
+      always() && needs.deploy-and-verify.result == 'success' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') &&
       (
         github.event_name == 'push' ||
         (github.event_name == 'workflow_dispatch' && inputs.force_deploy == true && (
@@ -582,7 +582,7 @@ jobs:
     # be resurrected by a stray path match; the job stays for an explicit,
     # human-initiated dispatch.
     if: |
-      always() && github.ref == 'refs/heads/main' &&
+      always() && needs.deploy-and-verify.result == 'success' && github.ref == 'refs/heads/main' &&
       github.event_name == 'workflow_dispatch' && inputs.force_deploy == true && inputs.rollback_service == 'none' &&
       (
         contains(inputs.target_service, 'all') ||
