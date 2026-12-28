@@ -320,7 +320,7 @@ jobs:
     # সারাংশ কেউ পড়ে না। schedule/dispatch-এ আগের মতো সবসময় (দৈনিক warning ছবি)।
     if: always() && (!cancelled() || contains(needs.*.result, 'failure')) && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
     continue-on-error: true
-    needs: [resolve-execution-tier, fatal-gate, cd-deploy, cd-rollback, sle-receipt, mirror-sync, wake-next-rank-1-pr, active-slot-status, auto-prune-caches]
+    needs: [resolve-execution-tier, fatal-gate, cd-deploy, cd-rollback, sle-receipt, mirror-sync, wake-next-rank-1-pr, active-slot-status, auto-prune-caches, deploy-window]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -346,17 +346,68 @@ jobs:
   # Constitutional Invariant: Deployments are 100% Cloud-Native API triggers
   # (Render, Cloudflare, Vercel) and DO NOT follow the 3-Tier runner hierarchy.
   # =========================================================================
+  # বাংলা (owner idea 2026-12-27): deploy-coalescing — PR CI lane ব্যস্ত থাকলে
+  # main deploy bounded window অপেক্ষা করে; এই ফাঁকে নতুন merges এলে এই run
+  # superseded হয় (নতুন run deploy করে), lane খালি হলে সাথে সাথে deploy।
+  # ফলে একের পর এক merge-এ পূর্ণ Render deploy mesh বারবার না চলে একবারে হয়।
+  # Timeout (12 মিনিট) হলে তবু deploy — কোনো deploy হারায় না।
+  deploy-window:
+    name: "Deploy Window (PR-aware coalescing)"
+    needs: [resolve-execution-tier, fatal-gate]
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && inputs.force_deploy == true && inputs.rollback_service == 'none'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      should_deploy: ${{ steps.window.outputs.should_deploy }}
+    steps:
+      - name: Wait for PR lane drain (bounded) or supersede
+        id: window
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            LATEST_SHA=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq '.sha' 2>/dev/null || echo "")
+            if [[ -n "$LATEST_SHA" && "$LATEST_SHA" != "$TARGET_SHA" ]]; then
+              echo "Main advanced to $LATEST_SHA — this run is superseded; the newer run will deploy."
+              echo "should_deploy=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            ACTIVE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci-pr.yml/runs?status=in_progress&per_page=100" --jq '[.workflow_runs[] | select(.head_branch != "main")] | length' 2>/dev/null || echo "0")
+            ACTIVE_Q=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci-pr.yml/runs?status=queued&per_page=100" --jq '[.workflow_runs[] | select(.head_branch != "main")] | length' 2>/dev/null || echo "0")
+            if ! [[ "$ACTIVE" =~ ^[0-9]+$ ]]; then ACTIVE=0; fi
+            if ! [[ "$ACTIVE_Q" =~ ^[0-9]+$ ]]; then ACTIVE_Q=0; fi
+            TOTAL=$((ACTIVE + ACTIVE_Q))
+            if [[ "$TOTAL" -eq 0 ]]; then
+              echo "No active PR CI runs — deploying now."
+              echo "should_deploy=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "Attempt $attempt: $TOTAL active PR CI run(s) — waiting 60s for lane drain..."
+            sleep 60
+          done
+          echo "Deploy window timed out (12 min) — deploying anyway; a deploy is never lost."
+          echo "should_deploy=true" >> "$GITHUB_OUTPUT"
+
   cd-deploy:
     name: "CD Deploy Mesh"
     # বাংলা (fail-closed): প্রতিটি main push-এ পূর্ণ verification; deployed SHA resolver-এর একই github.sha।
     # required gate-গুলোর প্রত্যেকটি অবশ্যই success—missing/skipped/unknown/partial result deploy আটকায়।
     # pre-deploy ব্যর্থতায় কোনো rollback নয়; কারণ নতুন deploy হয়নি।
-    needs: [resolve-execution-tier, fatal-gate]
+    needs: [resolve-execution-tier, fatal-gate, deploy-window]
     if: >-
       always() && !cancelled() && github.ref == 'refs/heads/main' &&
       needs.resolve-execution-tier.result == 'success' &&
       needs.resolve-execution-tier.outputs.tested_sha == github.sha &&
       needs.fatal-gate.result == 'success' &&
+      needs.deploy-window.outputs.should_deploy == 'true' &&
       (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') &&
       (github.event_name == 'push' ||
        (github.event_name == 'workflow_dispatch' && inputs.force_deploy == true))

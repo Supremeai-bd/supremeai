@@ -173,9 +173,11 @@ def test_checker_failures_and_ambiguous_config_never_block(monkeypatch, capsys) 
     assert "status=unknown" in capsys.readouterr().out
 
 
-def test_main_and_pr_lanes_do_not_cancel_inflight_runs() -> None:
+def test_main_lane_never_cancels_and_pr_lane_cancels_only_same_pr() -> None:
     unified = (ROOT / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8")
     pr_lane = (ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8")
+    # Main lane: never cancel (deploy safety). PR lane (P1, 2026-12-27): per-PR
+    # group — a new push cancels only the same PR's stale run, never others'.
     assert "cancel-in-progress: false" in unified
-    assert "group: ci-pr-serial-lane" in pr_lane
-    assert "cancel-in-progress: false" in pr_lane
+    assert "group: ci-pr-${{ github.event.pull_request.number || github.run_id }}" in pr_lane
+    assert "cancel-in-progress: true" in pr_lane

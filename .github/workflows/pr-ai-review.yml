@@ -1,9 +1,9 @@
 # =============================================================================
-# PR AI Review — Standalone Pipeline (independent of ci-pr-serial-lane)
+# PR AI Review — Standalone Pipeline (independent of ci-pr rank lane)
 # =============================================================================
 # বাংলা মন্তব্য: PR ওপেন বা আপডেট হলেই আলাদা ওয়ার্কফ্লো থেকে 🤖 AI PR Review চলে,
 # রেটিং ([AI MERGE XX%] / [AI REVIEW XX%]) দেয় এবং owner_approval.py precheck চালিয়ে
-# সাথে সাথেই আনব্লক বা hold:owner-review বসিয়ে দেয় — মূল PR CI (ci-pr-serial-lane) আটকায় না।
+# সাথে সাথেই আনব্লক বা hold:owner-review বসিয়ে দেয় — মূল PR CI আটকায় না।
 
 name: PR AI Review
 

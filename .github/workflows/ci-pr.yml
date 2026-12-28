@@ -29,10 +29,13 @@ on:
 permissions: {}
 
 concurrency:
-  # বাংলা মন্তব্য: একসাথে শুধু ১টি PR CI ওয়ার্কফ্লো চলবে — ২য় PR-এর ওয়ার্কফ্লো GitHub কিউতে
-  # অপেক্ষা করবে (cancel-in-progress: false), ১ম PR শেষ না হওয়া পর্যন্ত শুরুই হবে না।
-  group: ci-pr-serial-lane
-  cancel-in-progress: false
+  # বাংলা (P1, owner decision 2026-12-27): per-PR group + cancel-in-progress —
+  # একই PR-এ নতুন commit/event এলে পুরোনো run সাথে সাথে cancel হয় (stale
+  # SHA-এর heavy lane আর পোড়ে না)। Rank-1 নির্ধারণ আর global serial lane দিয়ে
+  # নয় — rank-gate job API ranking করে (নিচে দেখুন); অন্য PR গুলো সমান্তরালে
+  # শুধু cheap lane (fast-preflight/priority-retry) চালায়।
+  group: ci-pr-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   # ── Plan A1: blocking quick preflight (৩০–৬০সে লক্ষ্য) — সস্তা ব্যর্থতা দ্রুত ধরে,
@@ -917,9 +920,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: python3 ops/ci/owner_approval.py precheck --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMBER"
-      - name: Confirm active Rank-1 slot (enforced by ci-pr-serial-lane)
+      - name: Confirm active Rank-1 slot (API ranking, P1)
         id: check
         env:
+          GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           OWNER_HELD: ${{ steps.owner-precheck.outputs.held }}
         run: |
@@ -928,10 +932,38 @@ jobs:
             echo "::notice::PR #$PR_NUMBER held for trusted owner review; excluded from Rank-1 queue."
             exit 0
           fi
-          # বাংলা মন্তব্য: গ্লোবাল `ci-pr-serial-lane` কনকারেন্সি গ্রুপ নিজেই একসাথে ১টি PR
-          # নিশ্চিত করে — তাই যে PR এখন রান হচ্ছে সেটাই অটোমেটিক Rank-1।
-          echo "is_rank_1=true" >> "$GITHUB_OUTPUT"
-          echo "✅ PR #$PR_NUMBER is active Rank-1 (serialized by ci-pr-serial-lane)."
+          # বাংলা (P1, owner decision 2026-12-27): Rank-1 = সবচেয়ে কম number-এর
+          # open, ready, same-repo PR যার ওপর `hold:owner-review` লেবেল নেই এবং
+          # head SHA-এর সর্বশেষ ci-pr run failure নয়। Serial lane আর নেই — সব
+          # PR সমান্তরালে cheap lane চালায়, heavy lane শুধু এই একজনের।
+          LIST_JSON=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100" 2>/dev/null || echo "")
+          CANDIDATES=$(echo "$LIST_JSON" | jq -r --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.draft == false and .head.repo.full_name == $repo)] | map(select(.labels | map(.name) | index("hold:owner-review") | not)) | sort_by(.number) | .[] | "\(.number) \(.head.sha)"' 2>/dev/null || echo "")
+          RANK1=""
+          while read -r CAND_NUM CAND_SHA; do
+            [ -n "$CAND_NUM" ] || continue
+            LAST_CONCLUSION=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci-pr.yml/runs?head_sha=$CAND_SHA&per_page=1" --jq '.workflow_runs[0].conclusion // empty' 2>/dev/null || echo "")
+            if [ "$LAST_CONCLUSION" = "failure" ]; then
+              continue
+            fi
+            RANK1="$CAND_NUM"
+            break
+          done <<EOF
+          $CANDIDATES
+          EOF
+          if [ -z "$RANK1" ]; then
+            # API ব্যর্থ/যোগ্য PR নেই — fail-closed (heavy lane নয়;
+            # promote-next পরের eligible PR-কে wake করবে)।
+            echo "is_rank_1=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No eligible Rank-1 candidate determined (API) for PR #$PR_NUMBER; skipping heavy lane."
+            exit 0
+          fi
+          if [ "$RANK1" = "$PR_NUMBER" ]; then
+            echo "is_rank_1=true" >> "$GITHUB_OUTPUT"
+            echo "✅ PR #$PR_NUMBER is Rank-1 (lowest eligible open PR by API ranking)."
+          else
+            echo "is_rank_1=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::PR #$PR_NUMBER is not Rank-1 (current Rank-1: #$RANK1); heavy lane skipped until promoted."
+          fi
 
   # ── ④ Auto-merge: all CI, trusted approval decision, and freshness must succeed ──
   auto-merge:
