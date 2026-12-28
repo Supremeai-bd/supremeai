@@ -377,3 +377,7 @@ infra/tiny-brain-distill/adapter_out/
 
 # Consolidated local/generated outputs (#2567 Wave 1)
 /artifacts/
+
+# Generated AST graph (13+ MB) — published as CI artifact codebase-graph-<sha>, never committed
+graph.json
+docs/generated/graph.json

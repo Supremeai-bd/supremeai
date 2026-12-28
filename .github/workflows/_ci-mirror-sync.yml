@@ -162,6 +162,18 @@ jobs:
           path: ${{ runner.temp }}/architecture-gap.json
           if-no-files-found: error
           retention-days: 7
+      - name: Generate AST codebase graph.json (artifact only — never committed to git)
+        run: |
+          # বাংলা মন্তব্য: ১৩+ MB graph.json git-এ commit না করে CI artifact হিসেবে প্রকাশ (Rule 9)।
+          python3 ops/ci/graph_refresh.py
+          mv graph.json "${{ runner.temp }}/graph.json"
+      - name: Publish SHA-bound codebase graph.json artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: codebase-graph-${{ github.sha }}
+          path: ${{ runner.temp }}/graph.json
+          if-no-files-found: error
+          retention-days: 7
 
   sync-collective-ai-knowledge:
     name: "🧠 Collective AI Knowledge Exchange (PR & Cross-AI Sync)"
