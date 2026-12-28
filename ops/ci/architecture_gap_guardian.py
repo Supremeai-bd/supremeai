@@ -82,7 +82,6 @@ import argparse
 import ast
 import json
 import re
-import subprocess  # nosec B404 - static argv only
 import sys
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -1952,14 +1951,7 @@ def _unreachable_summary(report: Report) -> dict:
 
 
 # ── baseline / ratchet ──────────────────────────────────────────────────────
-def _current_git_sha() -> str:
-    try:
-        out = subprocess.run(  # nosec B603 B607 - static argv
-            ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, timeout=30, check=False
-        )
-        return out.stdout.strip() or "unknown"
-    except (OSError, subprocess.SubprocessError):
-        return "unknown"
+from _arch_baseline_stamp import baseline_freshness_note, run_stamp_baseline, stamp_baseline  # noqa: E402
 
 
 def load_baseline() -> Optional[dict]:
@@ -1970,27 +1962,14 @@ def load_baseline() -> Optional[dict]:
 
 
 def check_against_baseline(report: Report, baseline: Optional[dict]) -> List[str]:
-    """Return regressions: modules that became unreachable since the baseline.
-
-    Dangling references are checked separately and are NEVER baselined — a live
-    import pointing at a module that does not exist is always a defect, so it
-    fails the guard immediately rather than accumulating.
-    """
+    """Return regressions: modules unreachable since baseline (dangling is never baselined)."""
     if baseline is None:
         return []
-    allowed = set(baseline.get("unreachable_modules", []))
-    return sorted(set(report.unreachable) - allowed)
+    return sorted(set(report.unreachable) - set(baseline.get("unreachable_modules", [])))
 
 
 # ── Circular-dependency detection (audit 2026-12-07, Batch 2) ────────────────
-# `.importlinter` can say "A must not import B"; it cannot say "A and B depend on
-# each other in a loop". The algorithm lives in `scripts/ci/import_cycles.py` and
-# the policy (new vs frozen vs grown) stays here, next to the baseline it reads.
-#
-# Why split: the 123-line SCC block inline took this file from 2,043 to 2,227
-# lines, which the new `new_code_budget_guard.py` correctly flagged as
-# MONOLITH_GREW. The guardian builds the graph; import_cycles analyses it.
-
+# SCC algorithm lives in `ops/ci/import_cycles.py`; policy stays here.
 def find_cycles(report: "Report") -> List[List[str]]:
     """Strongly-connected components of size > 1 in this report's import graph."""
     return _import_cycles.find_cycles(
@@ -2237,53 +2216,13 @@ def self_test() -> int:
 
 
 # ── main ────────────────────────────────────────────────────────────────────
-def stamp_baseline(path: Path, measured_sha: str, now: Optional[str] = None) -> dict:
-    """বাংলা: frozen baseline-এ ``generatedAt`` ও ``measured_at_sha`` লেখে।
-
-    শুধু মানুষের নেতৃত্বে baseline refresh-এর পরে ডাকা হয় (``--stamp-baseline``),
-    প্রতিটা ``--write``-এ নয় — নইলে frozen ফাইল প্রতিবার বদলে churn তৈরি হতো।
-    """
-    from datetime import datetime, timezone
-
-    data = json.loads(path.read_text(encoding="utf-8"))
-    data["generatedAt"] = now or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    data["measured_at_sha"] = measured_sha
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    return data
-
-
-def baseline_freshness_note(baseline: Optional[dict], now: Optional[str] = None) -> str:
-    """বাংলা: ``--check``-এর তথ্য-বার্তা। ``generatedAt`` না থাকলে স্পষ্ট warning।"""
-    from datetime import datetime, timezone
-
-    stamp = (baseline or {}).get("generatedAt")
-    if not stamp:
-        return "WARNING: baseline-এ generatedAt নেই — `--stamp-baseline` দিয়ে refresh-এর সময় লিখুন"
-    try:
-        then = datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
-    except ValueError:
-        return f"WARNING: baseline-এর generatedAt পড়া যায়নি: {stamp!r}"
-    current = (
-        datetime.strptime(now, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
-        if now
-        else datetime.now(timezone.utc)
-    )
-    age_days = (current - then).days
-    sha = (baseline or {}).get("measured_at_sha", "unknown")
-    return f"baseline generatedAt {stamp} ({age_days} দিন আগে; sha {sha})"
-
-
 def main(argv: Optional[Iterable[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="exit 1 on new unreachable modules")
     parser.add_argument("--json", action="store_true", help="print the JSON report to stdout")
     parser.add_argument("--self-test", action="store_true", help="run built-in checks")
     parser.add_argument("--write", action="store_true", help="write artifacts (mmd + json)")
-    parser.add_argument(
-        "--stamp-baseline",
-        action="store_true",
-        help="baseline-এ generatedAt/measured_at_sha লেখো (শুধু গেট পাস করলে)",
-    )
+    parser.add_argument("--stamp-baseline", action="store_true", help="baseline-এ generatedAt/measured_at_sha লেখো")
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     if args.self_test:
@@ -2340,19 +2279,9 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
             print("updated README.md architecture section")
 
     if args.stamp_baseline:
-        baseline_now = load_baseline() or {}
-        blocking = (
-            check_dangling(report, baseline_now)
-            or check_against_baseline(report, baseline_now)
-            or check_cycles(report, baseline_now)
-        )
-        if blocking:
-            print("REFUSED: গেট লাল — baseline stamp করা যাবে না। আগে `--check` পাস করুন।")
-            return 1
-        sha = _current_git_sha()
-        stamp_baseline(BASELINE_PATH, sha)
-        print(f"stamped {BASELINE_PATH.relative_to(ROOT)} (sha {sha})")
-        return 0
+        b = load_baseline() or {}
+        blocking = bool(check_dangling(report, b) or check_against_baseline(report, b) or check_cycles(report, b))
+        return run_stamp_baseline(BASELINE_PATH, ROOT, blocking)
 
     if args.check:
         baseline = load_baseline()

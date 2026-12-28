@@ -1,7 +1,7 @@
 {
   "_comment": "Guards with no caller, frozen with a reason. Every entry here is a rule nobody enforces. Removing an entry (after wiring the guard) is the desired direction.",
   "_note": "Each entry is a rule nobody enforces. Prefer wiring the guard into run_all_guards.py over adding it here.",
-  "_count": 18,
+  "_count": 19,
   "known_orphans": {
     "check_bundle_budget.py": "post-build web bundle budget gate (audit §8): requires a built public-mirror/dist artifact that is absent in Python-only Tier 1 CI; covered by tests/ci/test_bundle_budget.py.",
     "test_strip_damage_guard.py": "unittest suite for strip_damage_guard.py (run via unittest discover / pytest, not a standalone CI guard; #2746/#2751).",
@@ -20,6 +20,7 @@
     "cve_guard_common.py": "shared library (not a runnable gate): js/npm/py_dep_cve_guard import it via bare `from cve_guard_common import ...`; the inventory's roster/workflow regex only sees `ops/ci/<name>.py` refs — wired transitively through the 3 dep-CVE guards (D5 #2230)",
     "tiny_brain_pr_guard.py": "retired with the PR queue (2026-12-16, continuation of #2336): the ai-evaluate-and-approve landing lane is gone - landing is GitHub native auto-merge gated on ci-pr.yml checks; script kept as a library.",
     "apply_cross_repo_patch.py": "retired caller with the sync-cross-repo-patches job (Phase 4, #2598/PR #2628): Rule #10 loop-stop consumed every .patches/public file (#2620/#2628), so no workflow runs it anymore; CLI kept for manual re-application, covered by tests/test_apply_cross_repo_patch.py.",
-    "_ci_cli_helpers.py": "shared library (not a runnable gate): SelfTestRunner and run_violation_cli helpers imported by brain_benchmark.py, coverage_baseline.py, ownership_check.py, and render_registry_check.py to eliminate code duplication."
+    "_ci_cli_helpers.py": "shared library (not a runnable gate): SelfTestRunner and run_violation_cli helpers imported by brain_benchmark.py, coverage_baseline.py, ownership_check.py, and render_registry_check.py to eliminate code duplication.",
+    "_arch_baseline_stamp.py": "Shared baseline freshness stamp helper imported by ops/ci/architecture_gap_guardian.py (#2950)."
   }
 }
