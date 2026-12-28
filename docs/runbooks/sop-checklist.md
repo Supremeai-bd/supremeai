@@ -36,20 +36,6 @@ Agent-দের জন্য: `python3 ops/ci/sop_checklist.py --json`।
 4. Guardian JSON purity fail → guardian-এর human print গুলো `say()`/stderr-এর পেছনে নিন (P0 pattern)
 5. Triage gate demo fail → `tests/ci/test_failure_triage.py`-এর gate test দিয়ে regression ধরুন
 
-## নতুন ops tool যোগ করার 7-phase SOP (C5)
-
-নতুন guardian/script বানানোর আগে এই ধাপগুলো। Skeleton generator: `python3 ops/ci/new_tool_scaffold.py my_check.py --purpose "..."` (dry-run default; `--write` আসল ফাইল লেখে, overwrite কখনো করে না)।
-
-| Phase | কাজ | কীভাবে |
-|---|---|---|
-| 1. Analyze | কাছাকাছি বিদ্যমান pattern দেখুন | `docs/generated/agent_catalog.json`-এ অনুরূপ script-এর contract (flags/`--json`) দেখুন |
-| 2. Design | Contract ঠিক করুন | argparse + `--json` (stdout pure, human লাইন `say()` দিয়ে stderr) + `--check`/`--format md` |
-| 3. Implement | stdlib-first, ছোট script | Scaffold skeleton ব্যবহার করুন; owner trim নীতি মেনে অপ্রয়োজনীয় dependency নয় |
-| 4. Contract test | `tests/ci/test_<name>.py` | write/check roundtrip, JSON purity, drift/output আচরণ synthetic root-এ |
-| 5. Publish | Registry + generated regen | `manual_tools.yml`-এ entry (path/purpose/when/command/help_safe) + `generate_agent_catalog.py --write` + `repo_surface_manifest.py --write` |
-| 6. Verify | Targeted test + SOP | `pytest tests/ci/test_<name>.py` + (verification tool হলে) `sop_checklist.py`-এ probe যোগ |
-| 7. Refine | Labs-এ নিবন্ধন | `verification_labs.py`-এর LABS তালিকায় যোগ — ভবিষ্যতের health probe-এ নিজে থেকে আসবে |
-
 ## সংশ্লিষ্ট
 
 - `ops/ci/verification_labs.py` — সব guard/triage tool-এর health probe (scan labs দুটি JSON-contract gap দেখিয়েছে: `module_layout_guard`, `pr_ci_runs`)

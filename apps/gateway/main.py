@@ -495,6 +495,20 @@ def create_app(
 
         circuit_breaker = CircuitBreaker()
 
+    # Credentials-aware filtering outcome (config.parse_routing_policy):
+    # make boot-time chain surgery visible in logs — never key material.
+    if config.skipped_endpoints:
+        logger.info(
+            "gateway: %d uncredentialed endpoint(s) skipped at boot: %s",
+            len(config.skipped_endpoints),
+            ", ".join(f"{ep.provider}/{ep.model}" for ep in config.skipped_endpoints),
+        )
+    if config.uncredentialed_chains:
+        logger.warning(
+            "gateway: chain(s) with NO credentialed provider kept intact: %s",
+            ", ".join(config.uncredentialed_chains),
+        )
+
     if limiter is None:
         import os
 

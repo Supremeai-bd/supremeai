@@ -659,6 +659,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--branch-files", help="branch file metadata JSON (list; #2911 blob-damage input)")
     parser.add_argument("--now", help="override now (ISO-8601) — hermetic runs")
     parser.add_argument("--format", choices=["json", "text"], default="json")
+    parser.add_argument("--json", action="store_true",
+                        help="JSON output (default; alias of --format json — agent contract)")
     parser.add_argument("--strict", action="store_true",
                         help="exit 1 যদি severity 'review' finding থাকে")
     parser.add_argument("--self-test", action="store_true",
@@ -699,7 +701,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     report = reconcile(issues, prs, comments, events, mirrors, now_dt, branch_files=branch_files)
 
-    if args.format == "text":
+    if args.format == "text" and not args.json:
         print(f"mode={report['mode']} authority={report['authority']}")
         print(f"counts={report['counts']}")
         for f in report["findings"]:
