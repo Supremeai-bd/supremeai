@@ -2,10 +2,10 @@
   "counts": {
     "manual_missing_on_disk": 0,
     "manual_tools": 69,
-    "ops_cli": 323,
+    "ops_cli": 324,
     "tower_tools": 210
   },
-  "generatedAt": "2026-12-28T21:55:55Z",
+  "generatedAt": "2026-12-28T22:02:43Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -3675,6 +3675,20 @@
       "path": "ops/ci/supabase_rest.py",
       "purpose": "Shared Supabase PostgREST upsert for knowledge ingestion and Rule 13 verifier.",
       "supports_json": false
+    },
+    {
+      "flags": [
+        "--files-from",
+        "--root",
+        "--format",
+        "--json"
+      ],
+      "has_format_flag": true,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/surface_checklist_router.py",
+      "purpose": "Surface checklist router — বদলানো ফাইল দেখে defensive checklist attach করে।",
+      "supports_json": true
     },
     {
       "flags": [
