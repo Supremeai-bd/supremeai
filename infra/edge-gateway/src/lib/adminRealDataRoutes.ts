@@ -15,7 +15,12 @@ import {
   type AdminProviderKey,
   type CollectedVault,
 } from './providerVault';
-import { checkAdminConnections, listSupabaseUsers, mergeCustomers } from './adminRealData';
+import {
+  checkAdminConnections,
+  listSupabaseUsers,
+  mergeCustomers,
+  tierMrrFromPlans,
+} from './adminRealData';
 
 type Env = Record<string, string | undefined> | undefined;
 
@@ -183,22 +188,35 @@ export async function handleAdminRealDataRoute(
   }
 
   if (path === '/api/admin/customers' && method === 'GET') {
-    const [upstream, authUsers] = await Promise.all([
+    // বাংলা মন্তব্য (#2997): tier-MRR এখন লাইভ SSOT থেকে — core `pricing_tiers.json` →
+    // `billing_plans` → `GET /api/billing/plans`। plans-call customers-table-call-এর সাথে
+    // সমান্তরাল; Supabase auth-ফেচ তারপর চলে (mapping-এ মান লাগে বলে ধাপ পরে)।
+    // plans না পেলে `tierMrrFromPlans` → null → fallback constant (উত্স সৎভাবে জানানো হয়)।
+    const [upstream, plansUpstream] = await Promise.all([
       upstreamJson(request, upstreamOrigin, '/api/admin/customers', fetchImpl),
-      listSupabaseUsers(env),
+      upstreamJson(request, upstreamOrigin, '/api/billing/plans', fetchImpl),
     ]);
+    const tierMrr = tierMrrFromPlans(plansUpstream) ?? undefined;
+    const tierPricingSource = tierMrr ? 'billing-plans-api' : 'fallback';
+    const authUsers = await listSupabaseUsers(env, fetchImpl, tierMrr);
     const tableRows: Array<{ email: string }> = Array.isArray(upstream?.customers)
       ? upstream.customers
       : [];
     if (authUsers === null) {
       if (upstream === null) return null; // কিছুই জানা নেই — পুরনো পথ (upstream/edge fallback)
-      return reply({ customers: tableRows, provenance: 'customers-table', authUsersLinked: false });
+      return reply({
+        customers: tableRows,
+        provenance: 'customers-table',
+        authUsersLinked: false,
+        tierPricingSource,
+      });
     }
     return reply({
       customers: mergeCustomers(tableRows, authUsers),
       provenance: tableRows.length ? 'customers-table+supabase-auth' : 'supabase-auth',
       authUsersLinked: true,
       authUserCount: authUsers.length,
+      tierPricingSource,
     });
   }
 
