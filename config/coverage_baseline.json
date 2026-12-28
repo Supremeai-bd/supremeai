@@ -7,6 +7,9 @@
     "apps/core/services/brain/experience_mining.py": 91.2,
     "apps/core/llm/llm_gateway/retry_failover.py": 91.2,
     "ops/ci/select_tests.py": 58.4,
-    "ops/ci/diff_coverage_gate.py": 62.4
+    "ops/ci/diff_coverage_gate.py": 62.4,
+    "apps/core/services/config_registry.py": 90.9,
+    "apps/gateway/service/config_layer_routes.py": 46.7,
+    "ops/ops/send_alert.py": 88.7
   }
 }

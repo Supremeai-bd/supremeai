@@ -39,11 +39,24 @@ CRITICAL_MODULES = [
     "apps/core/llm/llm_gateway/retry_failover.py",
     "ops/ci/select_tests.py",
     "ops/ci/diff_coverage_gate.py",
+    # audit roadmap Phase 2.2 (2026-12-28): config/money-path modules —
+    # config registry (dynamic settings SSOT), gateway L3 dynamic config layer,
+    # alert ingest endpoint (CI caller). Floors measured via PYTEST_PATTERNS.
+    "apps/core/services/config_registry.py",
+    "apps/gateway/service/config_layer_routes.py",
+    "ops/ops/send_alert.py",
 ]
 TEST_PATTERNS = [
     "test_adoption_tiny_brain_mining.py",
     "test_adoption_llm_recipes.py",
     "test_adoption_roadmap_gates.py",
+]
+# audit roadmap Phase 2.2 (2026-12-28): pytest-style test files (unittest discover
+# এ নামে না — pytest সরাসরি path নেয়)। প্রতিটি entry একটি বাস্তব test ফাইল।
+PYTEST_PATTERNS = [
+    "apps/core/tests/services/test_config_registry.py",
+    "tests/ci/test_dynamic_audit_p1_persistence.py",
+    "tests/test_send_alert_endpoint_resolution.py",
 ]
 DEFAULT_TOLERANCE_PTS = 2.0
 
@@ -78,8 +91,14 @@ def _percent_for(files: dict, module: str) -> float | None:
 
 def measure(modules: list[str] = CRITICAL_MODULES,
             patterns: list[str] = TEST_PATTERNS,
-            root: Path = ROOT) -> tuple[dict[str, float], list[str]]:
-    """Run test patterns under coverage.py; return {module: pct} + warnings."""
+            root: Path = ROOT,
+            pytest_patterns: list[str] | None = None) -> tuple[dict[str, float], list[str]]:
+    """Run test patterns under coverage.py; return {module: pct} + warnings.
+
+    বাংলা (2026-12-28): unittest-discover patterns-এর পাশাপাশি pytest-style
+    ফাইলও (``pytest_patterns``) একই coverage ফাইলে append করে চালানো হয় —
+    নতুন config/alert critical modules-এর বাস্তব মাপ pytest ফাইলেই আছে।
+    """
     env = dict(os.environ)
     env["PYTHONPATH"] = "apps:apps/core" + (
         os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
@@ -97,6 +116,16 @@ def measure(modules: list[str] = CRITICAL_MODULES,
             if proc.returncode != 0:
                 tail = (proc.stdout + proc.stderr)[-400:].replace("\n", " | ")
                 warnings.append(f"test pattern {pattern} exited {proc.returncode}: {tail}")
+        for pfile in (pytest_patterns if pytest_patterns is not None else PYTEST_PATTERNS):
+            proc = subprocess.run(
+                [sys.executable, "-m", "coverage", "run", "--append",
+                 "-m", "pytest", "-q", pfile],
+                cwd=str(root), env=env, capture_output=True, text=True,
+                timeout=900, check=False,
+            )
+            if proc.returncode != 0:
+                tail = (proc.stdout + proc.stderr)[-400:].replace("\n", " | ")
+                warnings.append(f"pytest pattern {pfile} exited {proc.returncode}: {tail}")
         cov_json = Path(td) / "cov.json"
         proc = subprocess.run(
             [sys.executable, "-m", "coverage", "json", "-o", str(cov_json)],

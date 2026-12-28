@@ -42,6 +42,13 @@ GUARDS: list[list[str]] = [
     # adoption roadmap: ruff debt ratchet — self-test in roster (fast/offline);
     # the live count --check runs on demand/CI-lane (version-drift documented).
     ["python", "ops/ci/ruff_ratchet.py", "--self-test"],
+    # audit roadmap Phase 1.3 (2026-12-28): wildcard-import shrink-only ratchet —
+    # নতুন `from x import *` fail-close; baseline config/wildcard_import_baseline.json।
+    ["python", "ops/ci/wildcard_import_guard.py", "--self-test"],
+    ["python", "ops/ci/wildcard_import_guard.py", "--check"],
+    # audit roadmap P0-1 (2026-12-28): MCP release parity evidence is a report
+    # tool (not a blocking gate); self-test roster entry keeps it graph-reachable.
+    ["python", "ops/ops/mcp_release_parity_evidence.py", "--self-test"],
     # adoption roadmap tools: self-test roster entries keep them wired +
     # reachable; live runs (test selection / diff-coverage) are CI-lane calls.
     ["python", "ops/ci/select_tests.py", "--self-test"],
