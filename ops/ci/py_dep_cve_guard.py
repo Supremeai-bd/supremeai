@@ -115,7 +115,11 @@ import tempfile
 from pathlib import Path
 
 # বাংলা মন্তব্য (#2226 D5): load_baseline/_evidence-এর যুক্তি এখন cve_guard_common-এ।
-from cve_guard_common import evidence as _common_evidence, load_baseline_at  # noqa: E402
+from cve_guard_common import (  # noqa: E402
+    compare_ratchet as compare,
+    evidence as _common_evidence,
+    load_baseline_at,
+)
 
 import tomllib
 
@@ -400,35 +404,6 @@ def audit_manifest(manifest: Path) -> dict[str, list[str]]:
             f"stderr tail: {tail}"
         ) from exc
     return parse_pip_audit_json(doc)
-
-
-def compare(
-    current: dict[str, list[str]], baseline: dict[str, list[str]]
-) -> tuple[list[dict], list[dict]]:
-    """Ratchet compare keyed "<manifest>:name@version" -> sorted id union.
-
-    drift: new pair, or an id inside a known pair that the baseline omits.
-    improvements: baselined ids/pairs that disappeared (shrink-the-floor
-    hints — the baseline entry may be removed in the same change).
-    """
-    drift: list[dict] = []
-    improvements: list[dict] = []
-    for pair in sorted(current):
-        cur = list(current[pair])
-        base = baseline.get(pair, [])
-        new_ids = [i for i in cur if i not in base]
-        if not base:
-            drift.append({"pair": pair, "ids": new_ids, "kind": "new-pair"})
-        elif new_ids:
-            drift.append({"pair": pair, "ids": new_ids, "kind": "new-id"})
-    for pair in sorted(baseline):
-        gone = [i for i in baseline[pair] if i not in current.get(pair, [])]
-        if gone or pair not in current:
-            improvements.append(
-                {"pair": pair, "resolved_ids": gone,
-                 "remaining": current.get(pair, [])}
-            )
-    return drift, improvements
 
 
 def load_baseline(repo_root: Path) -> tuple[dict[str, list[str]], dict]:

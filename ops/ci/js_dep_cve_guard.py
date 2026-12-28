@@ -98,6 +98,7 @@ from cve_guard_common import (  # noqa: E402 - ops/ci on sys.path when run/impor
     OSV_QUERYBATCH,
     OSV_RETRIES,
     OSV_TIMEOUT,
+    compare_ratchet as compare,
     evidence as _common_evidence,
     git_head,
     load_baseline_at,
@@ -178,35 +179,6 @@ def query_osv_batch(
     honest-skip decision lives in evaluate(). (#2226 D5: যুক্তি common-এ।)
     """
     return query_osv_batch_at(pairs, endpoint, ECOSYSTEM)
-
-
-def compare(
-    current: dict[str, list[str]], baseline: dict[str, list[str]]
-) -> tuple[list[dict], list[dict]]:
-    """Ratchet compare keyed 'name@version' -> sorted advisory ids.
-
-    drift: new pair, or an id inside a known pair that the baseline omits.
-    improvements: baselined ids/pairs that disappeared (shrink-the-floor
-    hints — the baseline entry may be removed in the same change).
-    """
-    drift: list[dict] = []
-    improvements: list[dict] = []
-    for pair in sorted(current):
-        cur = list(current[pair])
-        base = baseline.get(pair, [])
-        new_ids = [i for i in cur if i not in base]
-        if not base:
-            drift.append({"pair": pair, "ids": new_ids, "kind": "new-pair"})
-        elif new_ids:
-            drift.append({"pair": pair, "ids": new_ids, "kind": "new-id"})
-    for pair in sorted(baseline):
-        gone = [i for i in baseline[pair] if i not in current.get(pair, [])]
-        if gone or pair not in current:
-            remaining = current.get(pair, [])
-            improvements.append(
-                {"pair": pair, "resolved_ids": gone, "remaining": remaining}
-            )
-    return drift, improvements
 
 
 def build_baseline_report(repo_root: Path) -> dict:
