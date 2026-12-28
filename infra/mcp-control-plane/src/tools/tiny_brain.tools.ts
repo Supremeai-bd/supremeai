@@ -494,7 +494,7 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
 
   server.tool(
     "tiny_brain.experience",
-    "Record a bounded problem-solving experience (goal, strategy, outcome) to Tiny Brain's /v1/brain/experience so future plans can learn from it. Advisory learning data only — never execution authority; Tower governance and approval gates remain in force. Writes are rejected by Brain unless consent_to_learn is explicitly true, and verified results additionally require evidence plus a trusted verifier (this tool defaults to unverified). Disabled when TINY_BRAIN_URL is unset.",
+    "Record a bounded problem-solving experience (goal, strategy, outcome) to Tiny Brain's /v1/brain/experience so future plans can learn from it. Advisory learning data only — never execution authority; Tower governance and approval gates remain in force. Writes are rejected by Brain unless consent_to_learn is explicitly true, and verified results additionally require evidence plus a trusted verifier (this tool defaults to unverified). #2926: supply decision_id from a real tiny_brain.route response (Brain requires it — never fabricated) and optionally tenant_id; both are forwarded as-is, and a tenant-bound caller's own tenant is auto-attached when the param is absent. Disabled when TINY_BRAIN_URL is unset.",
     {
       goal: z.string().min(1).max(12_000).describe("Task goal text; Brain uses it transiently and does not persist the raw text"),
       strategy_key: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9:_-]{0,63}$/).describe("Bounded strategy identifier"),
@@ -508,12 +508,27 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
         reference: z.string().min(1).max(64),
         sha256: z.string().regex(/^[a-fA-F0-9]{64}$/),
       }).strict()).max(8).optional().default([]).describe("Evidence entries when verified=true (Brain rejects verified results without them)"),
+      decision_id: z.string().uuid().optional()
+        .describe("Real decision_id from a tiny_brain.route response; Brain /v1/brain/experience requires it (422 without). Forwarded as-is — never fabricated"),
+      tenant_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9:_-]{0,63}$/).optional()
+        .describe("Tenant scope for this experience; when absent, a tenant-bound caller's own tenant is auto-attached, and when supplied it must match that identity (fail-closed)"),
     },
     { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-    async ({ goal, strategy_key, strategy_steps, outcome, consent_to_learn, verified, verified_by, verification_evidence }) => {
+    async ({ goal, strategy_key, strategy_steps, outcome, consent_to_learn, verified, verified_by, verification_evidence, decision_id, tenant_id }) => {
       const base = getTinyBrainBaseUrl();
       if (!base) {
         return { content: [{ type: "text", text: JSON.stringify(DISABLED_TINY_BRAIN) }], isError: false };
+      }
+      // #2926: টেন্যান্ট-স্কোপ — explicit param বাউন্ড caller-এর নিজ identity-র সাথে
+      // মিলতে হবে (cross-tenant write fail-closed); param অনুপস্থিত হলে বাউন্ড
+      // tenant auto-attach হয় (tiny_brain.route-এর একই ডেরিভেশন)।
+      const caller = RequestContextStore.get();
+      const boundTenant = caller?.authenticated === true && caller.tenantBound === true
+        && caller.isGlobalAdmin !== true && /^[A-Za-z0-9][A-Za-z0-9:_-]{0,63}$/.test(caller.tenantId ?? "")
+        ? caller.tenantId
+        : undefined;
+      if (tenant_id && boundTenant && tenant_id !== boundTenant) {
+        return { content: [{ type: "text", text: JSON.stringify({ ok: false, reason: "tenant_id_mismatch_with_bound_caller" }) }], isError: true };
       }
       try {
         const resp = await fetch(`${base}/v1/brain/experience`, {
@@ -526,6 +541,8 @@ export function registerTinyBrainTools(server: McpServer, catalog: TowerToolCata
             consent_to_learn,
             verified,
             ...(verified ? { verified_by: verified_by ?? "unverified", verification_evidence } : {}),
+            ...(decision_id ? { decision_id } : {}),
+            ...(tenant_id ? { tenant_id } : boundTenant ? { tenant_id: boundTenant } : {}),
           }),
         });
         const text = await resp.text();
