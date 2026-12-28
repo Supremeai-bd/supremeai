@@ -2225,6 +2225,10 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     parser.add_argument("--stamp-baseline", action="store_true", help="baseline-এ generatedAt/measured_at_sha লেখো")
     args = parser.parse_args(list(argv) if argv is not None else None)
 
+    # --json মোডে stdout শুধু JSON থাকে — মানুষ-বার্তা সব stderr-এ (agent contract)।
+    def say(*a, **k):
+        print(*a, file=sys.stderr if args.json else sys.stdout, **k)
+
     if args.self_test:
         return self_test()
 
@@ -2273,10 +2277,10 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         OUT_MMD.parent.mkdir(parents=True, exist_ok=True)
         OUT_MMD.write_text(render_mermaid(report), encoding="utf-8")
         OUT_JSON.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-        print(f"\nwrote {OUT_MMD.relative_to(ROOT)}")
-        print(f"wrote {OUT_JSON.relative_to(ROOT)}")
+        say(f"\nwrote {OUT_MMD.relative_to(ROOT)}")
+        say(f"wrote {OUT_JSON.relative_to(ROOT)}")
         if update_readme(report):
-            print("updated README.md architecture section")
+            say("updated README.md architecture section")
 
     if args.stamp_baseline:
         b = load_baseline() or {}
@@ -2289,43 +2293,43 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         known = set((baseline or {}).get("known_dangling", []))
         still_broken = sorted(set(report.missing_refs) & known)
         if still_broken:
-            print(f"\nKNOWN DEFECTS still present ({len(still_broken)}) — tracked, not new:")
+            say(f"\nKNOWN DEFECTS still present ({len(still_broken)}) — tracked, not new:")
             for ref in still_broken:
-                print(f"  • {ref}")
+                say(f"  • {ref}")
         regressions = check_against_baseline(report, baseline)
         cycle_regressions = check_cycles(report, baseline)
         failed = False
 
         if dangling:
             failed = True
-            print(f"\nFAIL: {len(dangling)} dangling reference(s) — a live import or")
-            print("mount-table entry names a module that no longer exists:")
+            say(f"\nFAIL: {len(dangling)} dangling reference(s) — a live import or")
+            say("mount-table entry names a module that no longer exists:")
             for ref in dangling[:25]:
-                print(f"  • {ref}")
+                say(f"  • {ref}")
             if len(dangling) > 25:
-                print(f"  … and {len(dangling) - 25} more")
+                say(f"  … and {len(dangling) - 25} more")
 
         if regressions:
             failed = True
-            print(f"\nFAIL: {len(regressions)} module(s) became unreachable:")
+            say(f"\nFAIL: {len(regressions)} module(s) became unreachable:")
             for name in regressions[:25]:
-                print(f"  • {name}")
+                say(f"  • {name}")
 
         # Circular-dependency ratchet (audit 2026-12-07, Batch 2): a NEW strongly-
         # connected component, or a frozen one that gained members, fails here.
         if cycle_regressions:
             failed = True
-            print(f"\nFAIL: {len(cycle_regressions)} circular-dependency regression(s):")
+            say(f"\nFAIL: {len(cycle_regressions)} circular-dependency regression(s):")
             for entry in cycle_regressions[:25]:
-                print(f"  • {entry}")
-            print("  (frozen inventory: scripts/ops/architecture_gap_baseline.json → known_cycles)")
+                say(f"  • {entry}")
+            say("  (frozen inventory: scripts/ops/architecture_gap_baseline.json → known_cycles)")
 
         if report.entrypoints_missing and not report.entrypoints_missing[0].startswith("WARNING"):
             failed = True
-            print(f"\nFAIL: {len(report.entrypoints_missing)} declared service(s) whose")
-            print("entrypoint maps to no real module:")
+            say(f"\nFAIL: {len(report.entrypoints_missing)} declared service(s) whose")
+            say("entrypoint maps to no real module:")
             for name in report.entrypoints_missing:
-                print(f"  • {name}")
+                say(f"  • {name}")
 
         if failed:
             return 1
@@ -2339,27 +2343,27 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         if not OUT_JSON.exists() or OUT_JSON.read_text(encoding="utf-8") != expected_json:
             stale_artifacts.append(str(OUT_JSON.relative_to(ROOT)))
         if stale_artifacts:
-            print(
+            say(
                 f"\nWARNING: stale generated artifact(s): {', '.join(stale_artifacts)} "
                 "— run `python scripts/ci/architecture_gap_guardian.py --write` to refresh."
             )
 
-        print(baseline_freshness_note(baseline))
+        say(baseline_freshness_note(baseline))
 
         known_cycles = cycles_from_baseline(baseline)
         if known_cycles:
-            print(
+            say(
                 f"\nknown cycles frozen: {len(known_cycles)} "
                 f"({sum(len(c) for c in known_cycles)} module(s)) — shrink-only; "
                 "delete the entry when broken"
             )
         if still_broken:
-            print(
+            say(
                 f"\nOK: no NEW dangling references and no new unreachable modules "
                 f"({len(still_broken)} known defect(s) tracked above)"
             )
         else:
-            print("\nOK: no dangling references, no new unreachable modules")
+            say("\nOK: no dangling references, no new unreachable modules")
 
     return 0
 
