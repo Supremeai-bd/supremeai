@@ -48,12 +48,40 @@ async function timedFetch(fetchImpl: typeof fetch, url: string, init: RequestIni
 
 const TIERS = new Set(['Free', 'Pro', 'Enterprise']);
 
-// বাংলা: SSOT = core/config/pricing_tiers.json `monthly_credits_usd` (billing_plans যা পড়ে) —
-// আগে এখানে আলাদা $29/$299 hardcoded ছিল। placeholder মান; production-এর আগে admin
-// Control-Plane `plans.catalog` দিয়ে আসল দাম সেট করবেন।
-const TIER_MRR_USD: Record<string, number> = { Free: 0, Pro: 10, Enterprise: 100 };
+// বাংলা মন্তব্য (#2997): প্রাইস-SSOT এখন লাইভ পথে আসে — core `pricing_tiers.json` →
+// `billing_plans` → `GET /api/billing/plans` (route-এ `tierMrrFromPlans` দিয়ে পার্স)।
+// এই ধাসটাত আর SSOT নয়, কেবল **fallback** (plans API না পেলে শেষ-চেষ্টা safe fallback —
+// Operator Creed: API unavailable → UNKNOWN/নিরাপদ মান, নির্দিষ্ট অনুমান নয়)।
+// মানগুলো আজ SSOT-এর সাথে মিলে রাখা হয়েছে; এটা আর কোথাও ম্যানুয়াল মিরর করবেন না।
+const TIER_MRR_USD_FALLBACK: Record<string, number> = { Free: 0, Pro: 10, Enterprise: 100 };
 
-export function mapAuthUser(raw: Record<string, unknown>, idx: number): EdgeCustomerRecord {
+/**
+ * বাংলা মন্তব্য (#2997): `GET /api/billing/plans` আউটপুট (`{plans: {free|pro|enterprise:
+ * {price: number, ...}}}` — billing_plans.SUBSCRIPTION_PLANS) থেকে tier → মাসিক USD মানচিত্র।
+ * রক্ষণশীল পার্স: অন্তত ১টি সংখ্যা-মান (finite, ≥0) না পেলে `null` — কলার তখন fallback ব্যবহার করবে।
+ */
+export function tierMrrFromPlans(payload: unknown): Record<string, number> | null {
+  const plans = (
+    payload && typeof payload === 'object' && !Array.isArray(payload)
+      ? (payload as { plans?: unknown }).plans
+      : null
+  );
+  if (!plans || typeof plans !== 'object' || Array.isArray(plans)) return null;
+  const out: Record<string, number> = {};
+  for (const [key, entry] of Object.entries(plans as Record<string, unknown>)) {
+    const price = entry && typeof entry === 'object' ? (entry as { price?: unknown }).price : undefined;
+    const n = typeof price === 'number' && Number.isFinite(price) && price >= 0 ? price : null;
+    if (n === null) continue;
+    out[key.charAt(0).toUpperCase() + key.slice(1).toLowerCase()] = n;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+export function mapAuthUser(
+  raw: Record<string, unknown>,
+  idx: number,
+  tierMrrUsd?: Record<string, number>
+): EdgeCustomerRecord {
   const meta = (
     raw.user_metadata && typeof raw.user_metadata === 'object' ? raw.user_metadata : {}
   ) as Record<string, unknown>;
@@ -64,6 +92,8 @@ export function mapAuthUser(raw: Record<string, unknown>, idx: number): EdgeCust
   const tierRaw = String(app.tier || app.plan || meta.plan || 'Free');
   const tier = (TIERS.has(tierRaw) ? tierRaw : 'Free') as EdgeCustomerRecord['tier'];
   const banned = raw.banned_until && Date.parse(String(raw.banned_until)) > Date.now();
+  // বাংলা মন্তব্য (#2997): লাইভ SSOT মানচিত্র (route থেকে) অগ্রাধিকার; না থাকলে fallback।
+  const mrrTable = tierMrrUsd ?? TIER_MRR_USD_FALLBACK;
   return {
     id: String(raw.id || `auth_${idx}`),
     name:
@@ -71,7 +101,7 @@ export function mapAuthUser(raw: Record<string, unknown>, idx: number): EdgeCust
     email: email || 'unknown@user',
     tier,
     status: banned ? 'suspended' : 'active',
-    mrr: TIER_MRR_USD[tier] ?? 0,
+    mrr: mrrTable[tier] ?? 0,
     tokensUsed: Number(app.tokens_used || 0),
     tokenLimit: Number(app.token_limit || 1000000),
     connectedRepos: Number(meta.connected_repos || 0),
@@ -83,10 +113,11 @@ export function mapAuthUser(raw: Record<string, unknown>, idx: number): EdgeCust
   };
 }
 
-/** `null` = Supabase কনফিগার নেই/পৌঁছানো যায়নি (অজানা)। */
+/** `null` = Supabase কনফিগার নেই/পৌঁছানো যায়নি (অজানা)। লাইভ SSOT tier-মান (#2997) ঐচ্ছিক। */
 export async function listSupabaseUsers(
   env: Env,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  tierMrrUsd?: Record<string, number>
 ): Promise<EdgeCustomerRecord[] | null> {
   const cfg = resolveSupabaseAdmin(env);
   if (!cfg) return null;
@@ -99,7 +130,7 @@ export async function listSupabaseUsers(
       users?: Record<string, unknown>[];
     } | null;
     const users = Array.isArray(data?.users) ? data!.users : [];
-    return users.map(mapAuthUser);
+    return users.map((raw, idx) => mapAuthUser(raw, idx, tierMrrUsd));
   } catch (err) {
     console.warn('[edge-gateway] admin users fetch failed:', err);
     return null;
