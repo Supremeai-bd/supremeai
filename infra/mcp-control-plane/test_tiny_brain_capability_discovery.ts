@@ -47,6 +47,19 @@ catalog.record(
   },
   () => ({ content: [{ type: "text", text: "must not be exposed" }] }),
 );
+// বাংলা মন্তব্য (#2994): মার্কেটপ্লেস মেটা-টুলের হুবহু প্রতিকৃতি — স্পেসসহ প্রদর্শন-নাম,
+// বর্ণনায় প্রথম প্রম্পটের টার্ম ("code", "search") রাখা হয়েছে যেন catalog.search এটিকে
+// প্রার্থী করে (লাইভ প্রমাণ: issue #2994-র 422 reproduction-এ catalog.search-ই
+// "PR Reviewer" ইনজেক্ট করেছিল)। ফিল্টার ছাড়া এটি capabilities[1]-এ ঢুকত।
+catalog.record(
+  {
+    name: "PR Reviewer",
+    description: "Review repository code search results with a security scan before merge.",
+    shape: { repository: z.string().describe("Repository identifier") },
+    annotations: { readOnlyHint: true },
+  },
+  () => ({ content: [{ type: "text", text: "meta-wrapper never invoked" }] }),
+);
 
 const server = new McpServer({ name: "tiny-brain-discovery-test", version: "1.0.0" });
 const originalTool = server.tool.bind(server);
@@ -146,7 +159,7 @@ try {
   assert.equal(result.isError, false);
   assert.equal(capturedBody?.previous_attempts, undefined, "caller-supplied observations are never trusted");
   assert.equal(capturedBody?.tenant_id, "tenant-alpha", "tenant identity comes from authenticated transport context");
-  assert.equal(capturedBody?.capability_catalog_revision, 3, "snapshot carries live catalog revision");
+  assert.equal(capturedBody?.capability_catalog_revision, 4, "snapshot carries live catalog revision");
   assert.match(String(capturedBody?.capability_snapshot_id), /^[a-f0-9]{64}$/);
   const capabilities = capturedBody?.capabilities as Array<Record<string, unknown>>;
   assert.equal(capabilities.length, 1, "only relevant, caller-visible capability is forwarded");
@@ -164,6 +177,20 @@ try {
     "registered output contract is forwarded for dependency planning",
   );
   assert.ok(!JSON.stringify(capabilities).includes("infisical_vault_keys"), "secret-class tools stay hidden");
+  // বাংলা মন্তব্য (#2994): ব্রেইন-স্কিমা গার্ড — প্রতিটি ফরওয়ার্ড-করা capability নাম
+  // ^[A-Za-z0-9_-]{1,96}$ মানতে হবে; স্পেসসহ মেটা-টুল "PR Reviewer" 422
+  // string_pattern_mismatch দিত, তাই candidate সংগ্রহেই বাদ (fail-closed)।
+  for (const capability of capabilities) {
+    assert.match(
+      String(capability?.name),
+      /^[A-Za-z0-9_-]{1,96}$/,
+      "forwarded capability names must satisfy the Brain schema (#2994)",
+    );
+  }
+  assert.ok(
+    !JSON.stringify(capabilities).includes("PR Reviewer"),
+    "marketplace meta-tool display names are filtered before the Brain call (#2994)",
+  );
   const routed = JSON.parse(String((result.content as Array<{ text: string }>)[0]?.text)) as { execution_id: string };
   assert.match(routed.execution_id, /^[0-9a-f-]{36}$/i, "route returns a bounded Gateway continuation handle");
 
