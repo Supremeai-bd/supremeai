@@ -1,15 +1,13 @@
 {
   "counts": {
-    "manual_missing_on_disk": 1,
+    "manual_missing_on_disk": 0,
     "manual_tools": 75,
-    "ops_cli": 328,
+    "ops_cli": 329,
     "tower_tools": 210
   },
-  "generatedAt": "2026-12-28T23:07:55Z",
+  "generatedAt": "2026-12-28T23:19:39Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
-  "manual_missing_on_disk": [
-    "ops/ci/catalog_metadata.py"
-  ],
+  "manual_missing_on_disk": [],
   "ops_cli": [
     {
       "flags": [],
@@ -542,6 +540,24 @@
       "path": "ops/ci/capture_impact_failure.py",
       "purpose": "capture_impact_failure.py — Closed-loop CI/impact regression capture (Step 3).",
       "supports_json": false
+    },
+    {
+      "flags": [
+        "--root",
+        "--write",
+        "--check",
+        "--json"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python3 ops/ci/catalog_metadata.py --write",
+        "help_safe": false
+      },
+      "path": "ops/ci/catalog_metadata.py",
+      "purpose": "Catalog metadata overlay (C4 হালকা সংস্করণ) — প্রতি tool-এর version/test-status।",
+      "supports_json": true
     },
     {
       "flags": [],

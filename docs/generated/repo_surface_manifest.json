@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-28T23:07:55Z",
+  "generatedAt": "2026-12-28T23:19:39Z",
   "generated_artifacts": [
     "docs/generated/LABEL_POLICY.md",
     "docs/generated/agent_catalog.json",
@@ -9,7 +9,8 @@
     "docs/generated/docs_garbage_baseline.txt",
     "docs/generated/domain_dependency_graph.json",
     "docs/generated/domain_dependency_graph.mmd",
-    "docs/generated/module_capability_matrix.json"
+    "docs/generated/module_capability_matrix.json",
+    "docs/generated/tool_metadata.json"
   ],
   "lockfiles": [
     {
@@ -67,6 +68,7 @@
     "cache_pressure_policy.py",
     "calibrate_code_budgets.py",
     "capture_impact_failure.py",
+    "catalog_metadata.py",
     "check_actions_pinning.py",
     "check_bundle_budget.py",
     "check_ci_failures.py",
