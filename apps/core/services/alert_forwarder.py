@@ -12,7 +12,8 @@ import os
 import httpx
 from loguru import logger
 
-DEFAULT_INGEST_URL = "https://supremeai-studio.pages.dev/api/internal/alerts"
+from ._alert_endpoint import DEFAULT_INGEST_URL, MANIFEST_PATH, resolve_ingest_url
+
 _TIMEOUT_S = 8.0
 
 _LEVEL_TO_SEVERITY = {
@@ -60,7 +61,7 @@ async def forward_alert(
     if not token:
         logger.debug("alert_forwarder: no SUPREMEAI_API_TOKEN, alert kept local only")
         return False
-    url = os.getenv("ALERT_INGEST_URL", "").strip() or DEFAULT_INGEST_URL
+    url = resolve_ingest_url(os.getenv("ALERT_INGEST_URL", ""), manifest_path=MANIFEST_PATH)
     try:
         async with httpx.AsyncClient(timeout=_TIMEOUT_S) as client:
             res = await client.post(
