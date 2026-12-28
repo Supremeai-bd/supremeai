@@ -113,9 +113,14 @@ decision after private-mirror parity (do not remove in a drive-by change).
 
 ## 4b. Canonical flag surface + `CONTRACT_VERSION` parity (#67)
 
-The same file name (`ops/agents/continuous_agent_loop.py`) exists in this
-repo **and** in the private mirror `Supremeai-bd/supremeai`. They are deployed
-by different workflows, so drift is invisible until something breaks. The
+> **Historical (retired in #1906).** The runner below no longer exists in
+either repo — the commands are kept verbatim as contract history only and
+fail with `FileNotFoundError` if run today. See §4 for the surviving
+tier-table contract the Loop-Contract Parity Guard still checks.
+
+The same file name (`ops/agents/continuous_agent_loop.py`) existed in this
+repo **and** in the private mirror `Supremeai-bd/supremeai`. They were deployed
+by different workflows, so drift was invisible until something broke. The
 parity contract:
 
 1. **`CONTRACT_VERSION` marker** — both copies define
@@ -312,6 +317,11 @@ until their subject resolves. The same note ships in `bridge_guide`
 zero-credential submitter reads.
 
 ## 7. Verification quick-start
+
+> **Historical (retired in #1906).** The runner file was deleted and split
+into `ops/agents/role_trigger_matrix.py`, `role_registry.py` and
+`instruction_builder.py`; these commands fail today and are retained only as
+a record of the former verification flow.
 
 ```bash
 git grep -n "VALID_GROUPS" ops/agents/continuous_agent_loop.py
