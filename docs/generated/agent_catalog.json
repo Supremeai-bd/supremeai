@@ -1,15 +1,14 @@
 {
   "counts": {
-    "manual_missing_on_disk": 3,
+    "manual_missing_on_disk": 2,
     "manual_tools": 75,
-    "ops_cli": 326,
+    "ops_cli": 327,
     "tower_tools": 210
   },
-  "generatedAt": "2026-12-28T22:36:47Z",
+  "generatedAt": "2026-12-28T22:50:44Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [
     "ops/ci/catalog_metadata.py",
-    "ops/ci/measure_detectors.py",
     "ops/ci/session_state.py"
   ],
   "ops_cli": [
@@ -2151,6 +2150,24 @@
       "path": "ops/ci/mcp_tower_live_conformance.py",
       "purpose": "MCP Tower live conformance probe — stale-build guard (fail-loud).",
       "supports_json": false
+    },
+    {
+      "flags": [
+        "--root",
+        "--format",
+        "--json",
+        "--fail-under"
+      ],
+      "has_format_flag": true,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python3 ops/ci/measure_detectors.py --fail-under 100",
+        "help_safe": true
+      },
+      "path": "ops/ci/measure_detectors.py",
+      "purpose": "Measurement labs (B7) — ইচ্ছা করে-ভাঙা fixture দিয়ে detector মাপা।",
+      "supports_json": true
     },
     {
       "flags": [
