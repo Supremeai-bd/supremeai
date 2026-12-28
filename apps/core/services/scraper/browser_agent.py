@@ -7,7 +7,9 @@ standalone microservice-ও সেটিই পড়ে)। import path অক�
 core logger) + patchright-first (#1997) — আগের core copy-এর সব আচরণ রক্ষিত।
 """
 
-from browser.browser_agent import *  # noqa: F401,F403
+# বাংলা মন্তব্য (audit 2026-12-28 wildcard elimination): explicit names only;
+# the wildcard transitively re-exported os/BaseModel/asyncio etc., which no
+# consumer imports through this shim (AST-verified across apps/tests/ops).
 from browser.browser_agent import (  # noqa: F401
     BrowserAgent,
     BrowseRequest,

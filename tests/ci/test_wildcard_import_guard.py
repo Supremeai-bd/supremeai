@@ -30,19 +30,24 @@ def test_real_tree_matches_pinned_baseline(tmp_path, monkeypatch):
 
 
 def test_growth_fails_ratchet(tmp_path, monkeypatch, capsys):
-    """একই ফাইলে wildcard বাড়লে fail — stale (কম) baseline হলে main() গেট fail।"""
+    """একই ফাইলে wildcard বাড়লে fail — stale (কম) baseline হলে main() গেট fail।
+
+    Tree-independent (2026-12-28: real tree wildcard-free, baseline empty):
+    scan() monkeypatch করে synthetic current/baseline দিয়ে গেট-পথ প্রমাণ করা হয়।
+    """
     monkeypatch.setattr(
         "ops.ci.wildcard_import_guard.BASELINE_PATH", tmp_path / "baseline.json"
     )
-    current = scan()
-    first_file = next(iter(current))
-    stale = dict(current)
-    stale[first_file] = stale[first_file] - 1  # ইচ্ছাকৃত stale — বাস্তবে বেশি
+    current = {"apps/example.py": 2}
+    stale = {"apps/example.py": 1}  # ইচ্ছাকৃত stale — বাস্তবে বেশি
+    monkeypatch.setattr(
+        "ops.ci.wildcard_import_guard.scan", lambda *a, **k: dict(current)
+    )
     payload = {"modules": stale}
     (tmp_path / "baseline.json").write_text(json.dumps(payload), encoding="utf-8")
     # evaluate সরাসরি প্রমাণ করি: growth detect হয় এবং ফাইলনেম বহন করে
     problems = evaluate(current, stale)
-    assert any("GROWTH" in p and first_file in p for p in problems)
+    assert any("GROWTH" in p and "apps/example.py" in p for p in problems)
     # main() গেট পথেও একই র‍্যাচেট fail করে
     assert main(["--check"]) == 1
     assert "GROWTH" in capsys.readouterr().out
@@ -82,7 +87,9 @@ def test_baseline_file_exists_with_generator_note():
     assert BASELINE_PATH.is_file()
     doc = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
     assert doc.get("generated_by") == "ops/ci/wildcard_import_guard.py"
-    assert isinstance(doc.get("modules"), dict) and doc["modules"]
+    # 2026-12-28 wildcard elimination: every site removed, baseline floors at
+    # empty (the ratchet still fail-closes on any NEW file / growth above 0).
+    assert isinstance(doc.get("modules"), dict) and doc["modules"] == {}
 
 
 @pytest.mark.parametrize(
