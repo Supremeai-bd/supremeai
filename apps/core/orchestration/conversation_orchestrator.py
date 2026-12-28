@@ -285,8 +285,36 @@ async def _chat_handler(command: ConversationCommand) -> Any:
     from core.llm.llm_gateway import llm_gateway
     from core.llm.llm_gateway.context import InferenceContext
 
+    prompt = command.prompt
+    history = command.metadata.get("history")
+    if isinstance(history, list) and history:
+        # Objective context packet (Decepticon #2 adapted): caller-supplied
+        # history + brain tier -> pinned system + summary-folded older turns
+        # + recent verbatim. Canonical flag-gated (default OFF = today's
+        # prompt unchanged); packet build never blocks the turn.
+        from core.orchestration.context_packets import (
+            build_objective_packet,
+            context_packets_enabled,
+        )
+
+        if context_packets_enabled():
+            packet = build_objective_packet(
+                history,
+                current_prompt=command.prompt,
+                tier=command.metadata.get("tier"),
+            )
+            prompt = packet.prompt_text
+            logger.info(
+                "orchestrator chat packet: tier=%s compacted=%s evicted=%d tokens=%d->%d",
+                packet.tier,
+                packet.compacted,
+                packet.evicted_count,
+                packet.tokens_before,
+                packet.tokens_after,
+            )
+
     result = await llm_gateway.acompletion(
-        prompt=command.prompt,
+        prompt=prompt,
         context=InferenceContext(
             tenant_id=command.tenant_id,
             task_type="chat",

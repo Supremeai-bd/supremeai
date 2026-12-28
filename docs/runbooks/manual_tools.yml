@@ -495,6 +495,21 @@ tools:
     purpose: Per-tool metadata overlay (version, test coverage) over the agent catalog (C4).
     when: After adding ops scripts; catalog metadata drift check.
     command: python3 ops/ci/catalog_metadata.py --write
+  - path: ops/ci/surface_checklist_router.py
+    category: ops
+    purpose: Route changed file paths to defensive-audit checklist sections deterministically for AI review (B6 surface routing).
+    when: AI review prompt building; manual surface check with --format md.
+    command: python3 ops/ci/surface_checklist_router.py --help
+    requires: Python 3.11+; ripgrep not needed
+    help_safe: true
+  - path: ops/ci/new_tool_scaffold.py
+    category: ops
+    purpose: Generate skeleton for a new ops/ci tool with --json contract and registry stub (C5 seven-phase SOP).
+    when: Starting a new ops CLI script.
+    command: python3 ops/ci/new_tool_scaffold.py --help
+    requires: Python 3.11+
+    help_safe: true
+
   - path: ops/ci/generate_agent_catalog.py
     category: ops
     purpose: Build docs/generated/agent_catalog.json + .md from ops/ci AST, Tower tool registrations and manual_tools.yml (auto agent catalog).
