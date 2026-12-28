@@ -2223,6 +2223,7 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     parser.add_argument("--self-test", action="store_true", help="run built-in checks")
     parser.add_argument("--write", action="store_true", help="write artifacts (mmd + json)")
     parser.add_argument("--stamp-baseline", action="store_true", help="baseline-এ generatedAt/measured_at_sha লেখো")
+    parser.add_argument("--check-artifacts", action="store_true", help="বাসি generated artifact পেলে exit 1 (autofix check)")
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     # --json মোডে stdout শুধু JSON থাকে — মানুষ-বার্তা সব stderr-এ (agent contract)।
@@ -2342,10 +2343,9 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         if not OUT_JSON.exists() or OUT_JSON.read_text(encoding="utf-8") != expected_json:
             stale_artifacts.append(str(OUT_JSON.relative_to(ROOT)))
         if stale_artifacts:
-            say(
-                f"\nWARNING: stale generated artifact(s): {', '.join(stale_artifacts)} "
-                "— run `python scripts/ci/architecture_gap_guardian.py --write` to refresh."
-            )
+            say(f"\nWARNING: stale generated artifact(s): {', '.join(stale_artifacts)} — run `python ops/ci/architecture_gap_guardian.py --write` to refresh.")
+            if args.check_artifacts:
+                return 1
 
         say(baseline_freshness_note(baseline))
 
