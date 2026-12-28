@@ -1,11 +1,11 @@
 {
   "counts": {
     "manual_missing_on_disk": 0,
-    "manual_tools": 63,
-    "ops_cli": 318,
+    "manual_tools": 69,
+    "ops_cli": 323,
     "tower_tools": 210
   },
-  "generatedAt": "2026-12-28T20:48:35Z",
+  "generatedAt": "2026-12-28T21:55:55Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -295,6 +295,23 @@
       "manual": null,
       "path": "ops/ci/architecture_gap_guardian.py",
       "purpose": "Unified Architecture Gap & Reality Guardian — reachability from LIVE entrypoints.",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--root",
+        "--format",
+        "--json"
+      ],
+      "has_format_flag": true,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python3 ops/ci/artifact_preview.py --json",
+        "help_safe": true
+      },
+      "path": "ops/ci/artifact_preview.py",
+      "purpose": "Artifact preview — generated artifact গুলোর নিরাপদ সারাংশ preview।",
       "supports_json": true
     },
     {
@@ -847,6 +864,25 @@
       "path": "ops/ci/cleanup_stale_branches.py",
       "purpose": "Prune stale agent and orphan work branches from origin.",
       "supports_json": false
+    },
+    {
+      "flags": [
+        "--root",
+        "--check",
+        "--strict",
+        "--format",
+        "--json"
+      ],
+      "has_format_flag": true,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python3 ops/ci/cli_registry_check.py --check",
+        "help_safe": true
+      },
+      "path": "ops/ci/cli_registry_check.py",
+      "purpose": "CLI registry drift check — manual_tools.yml ↔ disk ↔ ops catalog।",
+      "supports_json": true
     },
     {
       "flags": [
@@ -1415,7 +1451,11 @@
       ],
       "has_format_flag": false,
       "has_main": true,
-      "manual": null,
+      "manual": {
+        "category": "ops",
+        "command": "python3 ops/ci/generate_agent_catalog.py --write",
+        "help_safe": true
+      },
       "path": "ops/ci/generate_agent_catalog.py",
       "purpose": "Agent catalog generator — ops CLI + Tower tools + manual registry এক জায়গায়।",
       "supports_json": true
@@ -3088,6 +3128,25 @@
     },
     {
       "flags": [
+        "--root",
+        "--write",
+        "--check",
+        "--format",
+        "--json"
+      ],
+      "has_format_flag": true,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python3 ops/ci/repo_surface_manifest.py --write",
+        "help_safe": true
+      },
+      "path": "ops/ci/repo_surface_manifest.py",
+      "purpose": "Repo surface manifest — workflow/lockfile/script surface-এর snapshot ও drift।",
+      "supports_json": true
+    },
+    {
+      "flags": [
         "--repo-side",
         "--manifest",
         "--github-output",
@@ -3566,6 +3625,24 @@
     },
     {
       "flags": [
+        "--root",
+        "--format",
+        "--json",
+        "--fail-on-fail"
+      ],
+      "has_format_flag": true,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python3 ops/ci/sop_checklist.py --fail-on-fail",
+        "help_safe": true
+      },
+      "path": "ops/ci/sop_checklist.py",
+      "purpose": "SOP checklist runner — প্রি-মার্জ verification SOP-এর machine steps।",
+      "supports_json": true
+    },
+    {
+      "flags": [
         "--pr",
         "--base",
         "--check-all"
@@ -3929,6 +4006,24 @@
       "manual": null,
       "path": "ops/ci/verdict_plane_gap_probe.py",
       "purpose": "verdict_plane_gap_probe.py — mechanical verdict-gap worklist for the gate plane (#2538).",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--root",
+        "--format",
+        "--json",
+        "--fail-on-lab-failure"
+      ],
+      "has_format_flag": true,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python3 ops/ci/verification_labs.py --json",
+        "help_safe": true
+      },
+      "path": "ops/ci/verification_labs.py",
+      "purpose": "Verification labs — repo-র guard/triage tool গুলোর এক জায়গায় health probe।",
       "supports_json": true
     },
     {
