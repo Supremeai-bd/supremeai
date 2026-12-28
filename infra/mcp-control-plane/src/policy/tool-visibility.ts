@@ -199,8 +199,9 @@ const MUTATING_TOOLS: readonly string[] = [
 ];
 
 /**
- * Masters-only surface: three discovery tools instead of ~180 descriptors.
- * Nothing is lost — `tower_catalog` reaches every tool the caller's RBAC
+ * Masters-only surface: three discovery tools instead of the full descriptor
+ * set (the served count is registry-derived — see the tower_catalog
+ * description, #2937). Nothing is lost — `tower_catalog` reaches every tool the caller's RBAC
  * allows, `tower_describe` returns the authoritative contract, and
  * `tower_invoke` executes through the target's own governed handler (same
  * zod validation, rate limit, timeout, truncation). Opt-in only, so no
@@ -212,7 +213,7 @@ export const CATALOG_PROFILE_TOOLS: readonly string[] = [
   "tower_describe",
   "tower_invoke",
   // enough ambient read context that discovery is usable standalone —
-  // still 11 descriptors instead of ~180 (see test_tool_visibility floor).
+  // still 11 descriptors, the catalog-profile floor (see test_tool_visibility).
   "status",
   "system_health",
   "system_summary",

@@ -58,7 +58,11 @@ def test_missing_optional_fields_degrade_to_zero_not_crash():
 def test_build_ignores_appends_registry_mirror_globs():
     """#990 Phase 3: mirror ignores now come from mirror_registry.json, not code."""
     globs = dupes.build_ignores().split(",")
-    for mirror in ("browser/url_policy.py", "ops/ops/**"):
+    # 2026-12-28: the #2567 reorg moved the registry's consumer paths to
+    # apps/browser/url_policy.py and scripts/ops/** — the pre-reorg literals
+    # went stale and the test has been red on main. build_ignores() emits
+    # exactly the registry consumer paths; assert the registry SSOT as-is.
+    for mirror in ("apps/browser/url_policy.py", "scripts/ops/**"):
         assert mirror in globs, f"registry mirror {mirror} missing from build_ignores()"
     # technical ignores unchanged
     for tech in ("**/archive/**", "**/node_modules/**", "**/*.md", "tests/fixtures/**"):
