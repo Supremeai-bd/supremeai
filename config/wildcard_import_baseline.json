@@ -1,0 +1,12 @@
+{
+  "_comment": "Per-file wildcard-import floors (Phase 1.3 ratchet). Modules may LEAVE freely; growth needs a deliberate baseline refresh. Regenerate via ops/ci/wildcard_import_guard.py --update-baseline.",
+  "generated_by": "ops/ci/wildcard_import_guard.py",
+  "modules": {
+    "apps/core/services/__init__.py": 1,
+    "apps/core/services/scraper/browser_agent.py": 1,
+    "apps/core/services/scraper/web_scraper.py": 1,
+    "apps/gateway/__init__.py": 1,
+    "apps/gateway/admin_auth.py": 2,
+    "apps/gateway/main.py": 2
+  }
+}
