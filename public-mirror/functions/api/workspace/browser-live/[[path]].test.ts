@@ -16,13 +16,17 @@ function context(url: string, init: RequestInit = {}) {
   return { request: new Request(url, { ...init, headers }), env } as never;
 }
 
-function stubFetch(impl: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response> | Response) {
-  const spy = vi.fn((input: RequestInfo | URL, init?: RequestInit) => Promise.resolve(impl(input, init)));
+function stubFetch(
+  impl: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response> | Response
+) {
+  const spy = vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+    Promise.resolve(impl(input, init))
+  );
   vi.stubGlobal('fetch', spy as unknown as typeof fetch);
   return spy;
 }
 
-const isBackendCall = (call: unknown[]) => String(call[0]).startsWith(CORE);
+const isBackendCall = (call: unknown[]) => new URL(String(call[0])).origin === CORE;
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -41,7 +45,9 @@ describe('workspace browser-live Pages function', () => {
     );
     expect(res.status).toBe(200);
     const body = (await res.json()) as { sessions: Array<{ session_id: string; label: string }> };
-    expect(body.sessions).toEqual([{ session_id: 'session-1', label: 'Work', url: 'https://example.test' }]);
+    expect(body.sessions).toEqual([
+      { session_id: 'session-1', label: 'Work', url: 'https://example.test' },
+    ]);
     const backendCalls = fetchSpy.mock.calls.filter(isBackendCall);
     expect(backendCalls).toHaveLength(1);
     expect(String(backendCalls[0][0])).toBe(`${CORE}/api/browser/automation/sessions`);
@@ -77,7 +83,7 @@ describe('workspace browser-live Pages function', () => {
       const url = String(input);
       // Threat-feed refresh calls (urlhaus/openphish/phishtank) are advisory
       // and must not gate this test; treat them as empty threat lists.
-      if (!url.startsWith(CORE)) {
+      if (new URL(url).origin !== CORE) {
         return new Response('host\n', { status: 200, headers: { 'Content-Type': 'text/plain' } });
       }
       const headers = new Headers(init?.headers);
