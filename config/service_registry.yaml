@@ -24,7 +24,7 @@
 #      - Blue (Slot A): `supremeai-mcp-blue` (`RENDER_API_KEY_PAYKARI`)
 #      - Green (Slot B): `supremeai-mcp-green` (`RENDER_API_KEY_4`, `RENDER_MCP_BACKUP_URL`)
 #      - Shared contract: `infra/mcp-control-plane/Dockerfile` (`/health`)
-#   - Standalone services: `browser` (`supremeai-browser-live`, `RENDER_API_KEY_1`) & `brain` (`supremeai-brain`, `RENDER_API_KEY_6`).
+#   - Standalone services: `browser` (`supremeai-browser-live`, `RENDER_API_KEY_7`) & `brain` (`supremeai-brain`, `RENDER_API_KEY_6`).
 #   - Rollout controller: `ops/ci/blue_green_rollout.py` + `infra/edge-gateway/src/blueGreenCron.ts`
 # ============================================================================
 schema_version: 1
@@ -143,13 +143,12 @@ services:
     container_port: 8080
     health_path: /health
     readiness_path: /health
-    production_url: "https://supremeai-browser-live.onrender.com"
+    production_url: "https://supremeai-browser-live-4wp8.onrender.com"
     canonical_service_id_env: RENDER_BROWSER_SERVICE_ID
     service_id_aliases:
       - RENDER_BROWSER_LIVE_SERVICE_ID
-    canonical_api_key_env: RENDER_API_KEY_1
-    api_key_aliases:
-      - RENDER_API_KEY
+    canonical_api_key_env: RENDER_API_KEY_7
+    api_key_aliases: []
     canonical_url_env: BROWSER_SERVICE_URL
     url_aliases: []
     # বাংলা মন্তব্য (#1502 part 3): browser/Dockerfile শুধু requirements.txt আর top-level
