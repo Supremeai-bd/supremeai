@@ -34,6 +34,57 @@
     "ops.orchestrator.auto_budget_guardian",
     "ops.tower.work_queue_query_reference"
   ],
+  "dispositions": {
+    "infra.hf-tiny-brain-space.app": {
+      "disposition": "externally_invoked_entrypoint",
+      "evidence": "Standalone HF Spaces app (infra/hf-tiny-brain-space/); deployed outside the service_registry import mesh — referenced by ops/ci/provider_key_inventory.json and ops/ci/pr_impact_context.py, imported by no service."
+    },
+    "infra.mcp-control-plane.sidecars.memory.graph_store": {
+      "disposition": "frozen_legacy",
+      "evidence": "Legacy memory sidecar (see _orphaned_legacy_memory_sidecars); tower src does not import it; retained frozen for lineage."
+    },
+    "infra.mcp-control-plane.sidecars.memory.mcp_server": {
+      "disposition": "frozen_legacy",
+      "evidence": "Legacy memory sidecar (see _orphaned_legacy_memory_sidecars); superseded by the apps/core memory stack; retained frozen."
+    },
+    "infra.tiny-brain-distill.evaluate_adapter": {
+      "disposition": "externally_invoked_tooling",
+      "evidence": "Tiny Brain distillation pipeline stage (infra/tiny-brain-distill/); run script-mode for stage-2 experiments (.github/workflows/tiny-brain-stage2-compare.yml exercises the stage-2 surface), never imported."
+    },
+    "infra.tiny-brain-distill.make_seed_traces": {
+      "disposition": "externally_invoked_tooling",
+      "evidence": "Tiny Brain distillation pipeline stage (infra/tiny-brain-distill/); run script-mode for stage-2 experiments (.github/workflows/tiny-brain-stage2-compare.yml exercises the stage-2 surface), never imported."
+    },
+    "infra.tiny-brain-distill.train_lora": {
+      "disposition": "externally_invoked_tooling",
+      "evidence": "Tiny Brain distillation pipeline stage (infra/tiny-brain-distill/); run script-mode for stage-2 experiments (.github/workflows/tiny-brain-stage2-compare.yml exercises the stage-2 surface), never imported."
+    },
+    "infra.zero_cost": {
+      "disposition": "frozen_legacy_facade",
+      "evidence": "Lazy discovery facade whose docstring states the implementation is centralized in core.zero_cost_architecture; live importers use the core path directly."
+    },
+    "ops.ci.apply_cross_repo_patch": {
+      "disposition": "ci_tooling_entrypoint",
+      "evidence": "Script-mode CI/cross-repo automation tooling (config/ci/ci-parity-twins.private.json, ops/ci/cross_repo_clone_allowlist.json); workflows invoke scripts by path, which the import graph cannot see."
+    },
+    "ops.ops.auto_doctor": {
+      "disposition": "standalone_ops_tooling",
+      "evidence": "Operator-run diagnostics script listed in ops/ops/_INDEX.md; entrypoint by invocation, not import."
+    },
+    "ops.orchestrator": {
+      "disposition": "frozen_legacy_package",
+      "evidence": "Empty package (0-byte __init__.py) whose only submodule is the standalone auto_budget_guardian script; no service imports it."
+    },
+    "ops.orchestrator.auto_budget_guardian": {
+      "disposition": "standalone_ops_tooling",
+      "evidence": "Standalone budget-guardian daemon script (module docstring: periodic free-tier quota checks, pause providers over 80%); run as script, not imported."
+    },
+    "ops.tower.work_queue_query_reference": {
+      "disposition": "test_only_entrypoint",
+      "evidence": "Reachable only from tests/test_s05_unified_queue.py (see _entry_unreachable_modules_note); spec/reference implementation, not deployed."
+    }
+  },
+  "_dispositions_note": "Audit P0-3 dispositions (2026-12-28): every frozen unreachable module carries an explicit class + evidence above — externally_invoked_entrypoint/tooling = script/CI/external invocation is the entrypoint; test_only_entrypoint = reachable only from tests; frozen_legacy* = superseded but retained frozen; standalone_ops_tooling/ci_tooling_entrypoint = operator/CI script-mode entrypoints. No module here is an unexplained orphan (guardian category intentional_isolated for all 12). The baseline stamp (ops/ci/_arch_baseline_stamp.py) preserves unknown keys; a future deliberate re-baseline must carry dispositions over for still-unreachable modules.",
   "_root_layout_guard_note": "ops.ci.root_layout_guard (#2567 Wave-1 root-layout guard) is test-only until the 9-folder migration completes (batches 2/3 move runtime->apps/, scripts->ops/, infrastructure->infra/). It is reachable from tests/ci/test_root_layout_guard.py but not from any deployment entrypoint, so the import-graph guardian flags it unreachable. Freeze it here; promote to the run_all_guards.py roster once the tree is actually 9 folders (then its main() will pass).",
   "_dangling_at_freeze": 0,
   "known_dangling": [],
