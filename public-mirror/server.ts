@@ -10,6 +10,7 @@ import { registerControlPlaneRoutes } from './src/server/controlPlaneRouter';
 import { registerMcpTowerRoutes } from './src/server/routes/mcpTowerRoutes';
 import { registerEdgeParityRoutes } from './src/server/routes/edgeParityRoutes';
 import { installAdminSecurityNodeDeps } from './src/server/adminSecurityNodeDeps';
+import { installAdminAgentRulesNodeDeps } from './src/server/adminAgentRulesNodeDeps';
 import {
   installAdminCustomersNodeDeps,
   installAdminPlatformNodeDeps,
@@ -59,6 +60,7 @@ import {
   createRateLimiter,
   isHttpsRequest,
   resolveTrustProxyHops,
+  shouldSendHsts,
   routeRateLimit,
   safeFetchWithRedirectCheck,
 } from './src/server/httpGuards';
@@ -71,6 +73,7 @@ import {
   PROVIDER_DISPLAY_NAMES,
   PROVIDER_KEY_ENV,
   probeProviderUpstream,
+  testLlmCompletion,
 } from './src/server/providerRegistry';
 import { registerFederationProxy } from './src/server/federationProxy';
 import {
@@ -97,20 +100,30 @@ import { mountFrontend, registerErrorHandler } from './src/server/frontendServin
 import { installProcessFailureHandlers, startServerLifecycle } from './src/server/serverLifecycle';
 import { classifyVisionHttpError } from './src/shared/visionRouting';
 import { detectBengaliOrBanglish } from './src/utils/speechUtils';
+import { resolveBackendOrigin } from './src/server/backendOrigin';
+import { BASELINE_SECURITY_HEADERS, HSTS_HEADER_VALUE } from './src/shared/securityHeaders';
 
 dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+// বাংলা মন্তব্য: package.json পড়তে ব্যর্থ হলে stale default version নয় —
+// startup fail-fast, যাতে ভুল version-এর সাথে সার্ভার কখনো বুট না হয়।
 const APP_VERSION = (() => {
+  let pkg: { version?: string };
   try {
-    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')) as {
+    pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')) as {
       version?: string;
     };
-    return String(pkg.version || '2.5.0').trim();
-  } catch {
-    return '2.5.0';
+  } catch (err) {
+    throw new Error(
+      `Cannot read package.json for APP_VERSION: ${err instanceof Error ? err.message : String(err)}`,
+      { cause: err }
+    );
   }
+  const version = String(pkg.version || '').trim();
+  if (!version) throw new Error('package.json is missing a "version" field — refusing to start.');
+  return version;
 })();
 
 const portArgIndex = process.argv.indexOf('--port');
@@ -134,11 +147,14 @@ async function startServer() {
   app.set('trust proxy', resolveTrustProxyHops(process.env.TRUST_PROXY_HOPS));
 
   app.use((req: Request, res: Response, next: NextFunction) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()');
-    if (isProduction && isHttpsRequest(req)) {
-      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    // বাংলা মন্তব্য: baseline হেডার এখন shared policy থেকে (Pages/_headers-এর সাথে parity) —
+    // আগে এখানে X-Frame-Options/COOP ছিলই না, Node-served পথ clickjacking-এর কাছে খোলা ছিল।
+    // CSP এখানে নয়: HTML ডকুমেন্টে nonce-সহ CSP frontendServing দেয় (API/HTML-popup পথ ভাঙবে না)।
+    for (const [name, value] of Object.entries(BASELINE_SECURITY_HEADERS)) {
+      res.setHeader(name, value);
+    }
+    if (shouldSendHsts(req, isProduction)) {
+      res.setHeader('Strict-Transport-Security', HSTS_HEADER_VALUE);
     }
     next();
   });
@@ -190,11 +206,12 @@ async function startServer() {
   );
   app.use('/api/mcp-tower', makeRateLimit(60_000, 30));
 
-  const GATEWAY_BASE = (
-    process.env.SUPREMEAI_CORE_URL?.trim() ||
-    process.env.SUPREMEAI_BACKEND_URL?.trim() ||
-    'https://supremeai-api-ulw0.onrender.com'
-  ).replace(/\/$/, '');
+  // বাংলা মন্তব্য: default origin হার্ডকোড নয় — contracts SSOT (resolveBackendOrigin) থেকে;
+  // SUPREMEAI_CORE_URL থাকলে সেটাই অগ্রাধিকার, নইলে SUPREMEAI_BACKEND_URL → SSOT default।
+  const GATEWAY_BASE = (process.env.SUPREMEAI_CORE_URL?.trim() || resolveBackendOrigin()).replace(
+    /\/+$/,
+    ''
+  );
   const fetchGatewayJson = createGatewayCatalogFetcher(GATEWAY_BASE);
 
   const mcpClusterServices = createMcpClusterServices();
@@ -222,6 +239,7 @@ async function startServer() {
     isHttpsRequest,
   });
   const {
+    sessionsReady,
     activeAdminSessions,
     activeAuthSessions,
     activeRefreshTokens,
@@ -389,6 +407,10 @@ async function startServer() {
     guard: requireAdminMiddleware, blockedIps, auditRecords, persistPlatformState, resolveAuditActor, recordAudit, verifyAdminAuthorization,
   });
 
+  // OA-002 agent-rules: in-route guard + core forward (SUPREMEAI_CORE_URL/SUPREMEAI_API_TOKEN)।
+  // prettier-ignore
+  installAdminAgentRulesNodeDeps(requireAdminMiddleware, resolveAuditActor, recordAudit);
+
   registerKnowledgeRoutes(app, {
     isProduction,
     resolveAuthenticatedEmail,
@@ -398,7 +420,7 @@ async function startServer() {
   installAdminProvidersNodeDeps({
     guard: requireAdminMiddleware, get providerMesh() { return providerMesh; }, set providerMesh(v) { providerMesh = v; },
     get infisicalExtraVaultKeys() { return infisicalExtraVaultKeys; }, set infisicalExtraVaultKeys(v) { infisicalExtraVaultKeys = v; },
-    PROVIDER_KEY_ENV, PROVIDER_DISPLAY_NAMES, maskServerSecret, probeProviderUpstream, buildInfisicalVaultKeys,
+    PROVIDER_KEY_ENV, PROVIDER_DISPLAY_NAMES, maskServerSecret, probeProviderUpstream, testLlmCompletion, buildInfisicalVaultKeys,
     resolveAuditActor, recordAudit,
   });
 
@@ -548,6 +570,10 @@ async function startServer() {
     getClientIp: (req) => getClientIp(req as unknown as Request),
     verifyBearerIdentity,
   });
+
+  // বাংলা মন্তব্য: Redis session hydration শেষ না হওয়া পর্যন্ত listen নয় —
+  // নইলে restart-এর পর প্রথম বৈধ session গুলো ভুলভাবে reject হতো।
+  await sessionsReady;
 
   startServerLifecycle(server, { port: PORT, viteServerPromise });
 }

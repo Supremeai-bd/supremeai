@@ -237,15 +237,17 @@ describe('functions/api/[[path]] — same-origin reverse proxy (#589 #11)', () =
     }
   });
 
-  it('fails over to FALLBACK_UPSTREAM_ORIGIN on 404 for /api/workspace/browser-live/*', async () => {
+  // বাংলা মন্তব্য (#1175 P1): browser-live route-এ stale upstream 404 এলে core
+  // fallback-এ যেতে হবে (isCoreRoute404 list) — নীরব 404 pass-through নয়।
+  it('fails over on core-route 404 for browser-live paths (#1175)', async () => {
     const urls: string[] = [];
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       urls.push(url);
       if (new URL(url).origin === PRIMARY_ORIGIN) {
-        return new Response('not found', { status: 404 });
+        return new Response('down', { status: 404 });
       }
-      return new Response(JSON.stringify({ sessions: [] }), {
+      return new Response(JSON.stringify({ live: true }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       });
@@ -369,7 +371,7 @@ describe('functions/api/[[path]] — same-origin reverse proxy (#589 #11)', () =
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       calls.push(url);
-      if (url.startsWith(BACKUP_ORIGIN)) {
+      if (new URL(url).origin === BACKUP_ORIGIN) {
         return new Response(JSON.stringify({ ok: true, via: 'backup' }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
@@ -392,6 +394,6 @@ describe('functions/api/[[path]] — same-origin reverse proxy (#589 #11)', () =
     expect(res.status).toBe(200);
     const body = (await res.json()) as { ok: boolean; via: string };
     expect(body).toEqual({ ok: true, via: 'backup' });
-    expect(calls.some((u) => u.startsWith(BACKUP_ORIGIN))).toBe(true);
+    expect(calls.some((u) => new URL(u).origin === BACKUP_ORIGIN)).toBe(true);
   });
 });
