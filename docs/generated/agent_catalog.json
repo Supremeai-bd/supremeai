@@ -1,0 +1,5643 @@
+{
+  "counts": {
+    "manual_missing_on_disk": 0,
+    "manual_tools": 69,
+    "ops_cli": 324,
+    "tower_tools": 210
+  },
+  "generatedAt": "2026-12-28T22:02:43Z",
+  "generatedBy": "ops/ci/generate_agent_catalog.py",
+  "manual_missing_on_disk": [],
+  "ops_cli": [
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/_arch_baseline_stamp.py",
+      "purpose": "Helper for architecture_gap_guardian baseline freshness stamping (#2950).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/_ci_cli_helpers.py",
+      "purpose": "Shared self-test and violation-CLI helpers for ops/ci guard scripts.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/_repo_bootstrap.py",
+      "purpose": "স্ট্যান্ডঅ্যালোন-রান bootstrap — শেয়ার্ড একক-পথ হেল্পার (single-path)।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--dry-run"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/active_slot_status.py",
+      "purpose": "Active Backend Slot (Slot A Primary vs Slot B Backup) Status Reporter for GitHub Step Summary.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--check",
+        "--labels-json",
+        "--issue",
+        "--domain",
+        "--allowed-domains",
+        "--filter",
+        "--queue-json"
+      ],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/admin_sovereignty_guard.py",
+      "purpose": "S15 — Admin Sovereignty Guard: authority:admin-only quarantine (issue #528).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--out",
+        "--check-against"
+      ],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/adoption_ast_tools.py",
+      "purpose": "Adoption AST tools (Phase 0 fallback generator) — thin CLI wrapper over evaluation modules.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--changed-since",
+        "--budget",
+        "--write-report",
+        "--pytest-cmd"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/advisory_fast_preflight.py",
+      "purpose": "Task 9 Phase 6 (issue #1872) — ADVISORY fast-preflight (পরীক্ষামূলক)।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--pr",
+        "--run-id",
+        "--repo",
+        "--dry-run",
+        "--json"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/ai_auto_approver.py",
+      "purpose": "AI Auto-Approver for gated production deployments (AI-Gated Auto-Merge).",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--share-json",
+        "--scan-issue",
+        "--repo",
+        "--export-briefing",
+        "--output",
+        "--summary-md",
+        "--limit",
+        "--dry-run"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/ai_knowledge_exchange.py",
+      "purpose": "Cross-AI Collective Knowledge Exchange Hub for SupremeAI GitHub Pipeline.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--self-test",
+        "--scan-root"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/ai_memory_write_guard.py",
+      "purpose": "AI Verified-Memory Write Guard — fail-closed SSOT for `ai_verified_memories` writes (#1561).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--repo",
+        "--pr",
+        "--head"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/ai_merge_risk_verdict.py",
+      "purpose": "Collective AI merge-risk verdict — tiny AI + LLM panel together decide the admin need.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--pr",
+        "--scan",
+        "--apply",
+        "--json",
+        "--strict-exit"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/ai_pr_evaluator.py",
+      "purpose": "AI PR Evaluator (#2935, seq:1) — 2-criteria decision engine.",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--pr",
+        "--repo",
+        "--dry-run"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/ai_pr_review.py",
+      "purpose": "Advisory AI PR review comment for admins (owner decision, 2026-12-10).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/ai_review_panel.py",
+      "purpose": "AI reviewer panel for the advisory PR review — benefit + security scores (owner decision, 2026-12-11).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--pr",
+        "--files",
+        "--dry-run"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/ai_semantic_pr_verifier.py",
+      "purpose": "SupremeAI AI Semantic PR Verifier Gate (Single SSOT: docs/PR_TO_PRODUCTION_LIFECYCLE.md).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/ai_value_hold.py",
+      "purpose": "Low-benefit AI verdict holds the PR like a CI failure (owner decision, 2026-12-11).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--input"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/analyze_pipeline_timing.py",
+      "purpose": "Actions run/job JSON-এর offline timing baseline (#1760)।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--check",
+        "--tower-url",
+        "--baseline",
+        "--census-json"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/annotations_census_guard.py",
+      "purpose": "Annotations-census closure gate — permanent tripwire for the U4 false-close class.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--create-pr",
+        "--dry-run"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/apply_agent_rule_proposals.py",
+      "purpose": "Apply approved admin rule proposals from Supabase into rules.yml (auto-PR).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--patch-dir",
+        "--target-dir",
+        "--target-repo",
+        "--source-repo",
+        "--source-ref",
+        "--dry-run",
+        "--apply",
+        "--create-pr"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/apply_cross_repo_patch.py",
+      "purpose": "ops/ci/apply_cross_repo_patch.py",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--repo",
+        "--number",
+        "--label",
+        "--name",
+        "--color",
+        "--description",
+        "--optional"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/apply_label.py",
+      "purpose": "ops/ci/apply_label.py — workflow-এর একমাত্র লেবেল-লেখক পথ (#2110)।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--json",
+        "--self-test",
+        "--write",
+        "--stamp-baseline"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/architecture_gap_guardian.py",
+      "purpose": "Unified Architecture Gap & Reality Guardian — reachability from LIVE entrypoints.",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--root",
+        "--format",
+        "--json"
+      ],
+      "has_format_flag": true,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python3 ops/ci/artifact_preview.py --json",
+        "help_safe": true
+      },
+      "path": "ops/ci/artifact_preview.py",
+      "purpose": "Artifact preview — generated artifact গুলোর নিরাপদ সারাংশ preview।",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--output",
+        "--baseline",
+        "--check",
+        "--update-baseline"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/audit_definition_shadowing.py",
+      "purpose": "Detect definition shadowing: Python silently keeps the LAST definition.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--json",
+        "--max-refs",
+        "--fail-if-over",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/b2_shim_inventory.py",
+      "purpose": "B2 shim inventory — re-measurement for issue #2074 (shim retirement Phase 2).",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--check",
+        "--require-tool",
+        "--files",
+        "--baseline",
+        "--reconcile-relocations",
+        "--apply",
+        "--json",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/bandit_sast_guard.py",
+      "purpose": "bandit_sast_guard.py — Python source static-security ratchet gate (#1809).",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--pairs",
+        "--ref",
+        "--hyp"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python ops/ci/bangla_wer.py --help",
+        "help_safe": true
+      },
+      "path": "ops/ci/bangla_wer.py",
+      "purpose": "Bangla/Banglish STT WER মাপ (audit §10): ref/hyp জোড়ায় word-error-rate।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--repo",
+        "--pr",
+        "--head-sha",
+        "--base-sha"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/base_refresh_reuse.py",
+      "purpose": "Base-refresh reuse: after main moves, re-run only what main's change can affect.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/battery_status_summary.py",
+      "purpose": "ops/ci/battery_status_summary.py — ব্যাটারি কেন থেমেছে, সৎ ভাষায় (#2139)।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--mode",
+        "--report",
+        "--pr-num",
+        "--title",
+        "--dry-run",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/bisect_lesson_feed.py",
+      "purpose": "Task 9 Phase 5 (issue #1872) — bisect/revert lesson feed → ingest_pr_knowledge।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/blue_green_rollout.py",
+      "purpose": "Zero-Downtime 3+3 Blue-Green Rollout (Fire-and-Forget + Cloudflare Worker Cron).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--base-url",
+        "--strict",
+        "--timeout"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/boundary_contract_sentinel.py",
+      "purpose": "boundary_contract_sentinel.py — live-edge boundary contract sentinel (D3 of #1819/#1835/#1874).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--files",
+        "--base",
+        "--head",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/boundary_sanitization_guard.py",
+      "purpose": "boundary_sanitization_guard.py — Public/Private Boundary & Proprietary Logic",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/brain_benchmark.py",
+      "purpose": "Tiny Brain task-success benchmark (P2).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/brain_pr_triage.py",
+      "purpose": "Tiny Brain PR-review triage (P0 shadow) — structured-feature prediction, no LLM key.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--limit"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python ops/ci/brain_shadow_report.py --help",
+        "help_safe": true
+      },
+      "path": "ops/ci/brain_shadow_report.py",
+      "purpose": "Tiny Brain PR-triage shadow agreement report (P3 evidence tool).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/build_secret_registry.py",
+      "purpose": "DEPRECATED shim — ইঞ্জিন এখন ops/ci/secret_tools/registry.py-তে (Issue #1092 ফেজ ১)।",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/bump_candidate_probe.py",
+      "purpose": "bump_candidate_probe.py — dependency freshness probe, report-only (issue #2106 R50 option C).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/cache_pressure_policy.py",
+      "purpose": "GitHub Actions cache pressure policy (roadmap Plan B) — বিশুদ্ধ সিদ্ধান্ত ইঞ্জিন।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--commits",
+        "--ref",
+        "--json"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/calibrate_code_budgets.py",
+      "purpose": "বাংলা (#2034, P4): code budget-এর প্রমাণ — বর্তমান SSOT নীতিতে ইতিহাসের কত % কাজ admin hold-এ যেত।",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--append-intake"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/capture_impact_failure.py",
+      "purpose": "capture_impact_failure.py — Closed-loop CI/impact regression capture (Step 3).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/check_actions_pinning.py",
+      "purpose": "",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--dist",
+        "--budget"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python ops/ci/check_bundle_budget.py --help",
+        "help_safe": true
+      },
+      "path": "ops/ci/check_bundle_budget.py",
+      "purpose": "Web bundle budget gate (audit §8): dist JS/total size বাজেটের ওপরে গেলে exit 1।",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/check_ci_failures.py",
+      "purpose": "Check CI failures — #2928 থেকে single-funnel thin wrapper.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/check_commit_sizing.py",
+      "purpose": "Commit sizing gate — reviewability guard (issue #475).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/check_config_contract.py",
+      "purpose": "Enforce that runtime configuration aliases are covered by the canonical registry.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/check_config_control_plane.py",
+      "purpose": "Fail only on structural violations of the canonical configuration contract.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/check_critical_invariants.py",
+      "purpose": "Critical invariant guard — protects core logic from merge/rebase silent drops.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/check_database_schema.py",
+      "purpose": "check_database_schema.py",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--from-strict",
+        "--from-baseline",
+        "--json",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/check_dockerfile_security.py",
+      "purpose": "check_dockerfile_security.py",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--auto-fix",
+        "--dry-run"
+      ],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/check_free_tier_limits.py",
+      "purpose": "check_free_tier_limits.py",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/check_frontend_secrets.py",
+      "purpose": "check_frontend_secrets.py — DEPRECATED শিম (#1092 ফেজ ২)।",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/check_gateway_bypass.py",
+      "purpose": "M03 P0 — Zero-Bypass inference gate (static analysis, ratchet-style).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/check_gateway_context.py",
+      "purpose": "M03 — serving route-এ বাধ্যতামূলক InferenceContext গেট।",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/check_hardcoded_deployment_config.py",
+      "purpose": "check_hardcoded_deployment_config.py",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--translations",
+        "--src",
+        "--output-json"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/check_i18n_keys.py",
+      "purpose": "i18n key-gap checker (warn-only report).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/check_import_budget.py",
+      "purpose": "check_import_budget.py",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--json"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/check_mcp_policy_parity.py",
+      "purpose": "MCP Policy Parity Gate (#2429) — TS Tower বনাম Python ইঞ্জিনের drift ধরা।",
+      "supports_json": true
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/check_migration_safety.py",
+      "purpose": "",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/check_opportunistic_audit.py",
+      "purpose": "Evaluate whether the 24h+ opportunistic audit is due.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/check_react_cleanup.py",
+      "purpose": "check_react_cleanup.py",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--json"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/check_render_config_drift.py",
+      "purpose": "check_render_config_drift.py — render.yaml (IaC) ↔ live Render config drift gate (#1045).",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--environment",
+        "--max-raw-count",
+        "--platforms"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/check_secret_parity.py",
+      "purpose": "scripts/ci/check_secret_parity.py — Infisical raw vs standard path secret-key parity (Issue #1167).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/check_self_heal_token_usage.py",
+      "purpose": "Audit GitHub Actions workflow files for self-heal token anti-patterns.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/check_single_frontend.py",
+      "purpose": "check_single_frontend.py — CI Gate A/D (roadmap §19: SUPREMEAI_SINGLE_FRONTEND_ROLE_BASED_ROADMAP.md)",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/check_singleton_inits.py",
+      "purpose": "check_singleton_inits.py",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/check_truthy_env_var.py",
+      "purpose": "",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--action",
+        "--root",
+        "--apply"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python ops/ci/ci_basic_autofix.py --action module_layout_guard",
+        "help_safe": true
+      },
+      "path": "ops/ci/ci_basic_autofix.py",
+      "purpose": "Deterministic, fail-closed CI auto-fix building block (issue #2278).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--input"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python ops/ci/ci_metrics_report.py --input metrics_input.json",
+        "help_safe": true
+      },
+      "path": "ops/ci/ci_metrics_report.py",
+      "purpose": "Compute CI/queue metrics for merged PRs (best-effort, fail-open).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/claim_lease.py",
+      "purpose": "claim_lease.py — 2-Stage Graduated Claim Lease: hermetic drop-in core.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/claim_order.py",
+      "purpose": "Claim order SSOT (#2049 step E): which open issue may be claimed next — one function for every caller.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--dry-run"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/cleanup_stale_branches.py",
+      "purpose": "Prune stale agent and orphan work branches from origin.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--root",
+        "--check",
+        "--strict",
+        "--format",
+        "--json"
+      ],
+      "has_format_flag": true,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python3 ops/ci/cli_registry_check.py --check",
+        "help_safe": true
+      },
+      "path": "ops/ci/cli_registry_check.py",
+      "purpose": "CLI registry drift check — manual_tools.yml ↔ disk ↔ ops catalog।",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--subject",
+        "--criterion-file",
+        "--criterion-json",
+        "--labels",
+        "--strict",
+        "--emit-evidence",
+        "--tower-url",
+        "--timeout"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/closure_live_state_gate.py",
+      "purpose": "closure_live_state_gate.py — closure-time live-state cross-check (#2925 Option A).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/code_budget_landing.py",
+      "purpose": "বাংলা (#2034, P4): trusted landing decision-এর code budget বিচার — overage = admin hold, লাল নয়।",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/code_budget_policy.py",
+      "purpose": "বাংলা (#2034, P4): প্রমাণ-ভিত্তিক, শ্রেণিভেদে নমনীয় code budget — SSOT `rules.yml → code_budget_policy`।",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/code_diff_scope.py",
+      "purpose": "code_diff_scope.py — which code files did this change touch?",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--repo",
+        "--from-dir",
+        "--stage"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/collect_public_knowledge.py",
+      "purpose": "Public-repo AI knowledge share collector (supremeai-public → candidate DB).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/config_classification_locator.py",
+      "purpose": "Locate the canonical configuration-classification source.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--json"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/constitution_pointer_guard.py",
+      "purpose": "constitution_pointer_guard.py — dead-authority-pointer guard (#1642).",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--check",
+        "--files",
+        "--base",
+        "--head",
+        "--self-test",
+        "--tool",
+        "--root"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/contract_codegen_guard.py",
+      "purpose": "contract_codegen_guard.py — contract → generated-consumer viability gate (#1846).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--update-baseline",
+        "--max-time",
+        "--baseline-path",
+        "--json",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/contract_fuzz_guard.py",
+      "purpose": "contract_fuzz_guard.py — runtime OpenAPI contract-fuzzing gate (R40, #1898).",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--check",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/contract_parity_guard.py",
+      "purpose": "contract_parity_guard.py — Autonomous Contract Parity & Byte-Hygiene Guard.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/core_gateway_parity_guard.py",
+      "purpose": "ops/ci/core_gateway_parity_guard.py — Parity & Split-Brain Prevention Guard (#761).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/coverage_baseline.py",
+      "purpose": "Critical-module coverage baseline (P2).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--tiers",
+        "--profile"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/coverage_quality_gate.py",
+      "purpose": "Coverage quality gate — evaluates coverage.json against tiered policy.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--target",
+        "--slug",
+        "--diff-file",
+        "--from-staged",
+        "--from-head"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/create_cross_repo_patch.py",
+      "purpose": "create_cross_repo_patch.py",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--group",
+        "--seq",
+        "--type",
+        "--scope",
+        "--title",
+        "--predecessor",
+        "--touching-files",
+        "--test-cmd",
+        "--description",
+        "--priority",
+        "--lane",
+        "--extra-labels",
+        "--repo",
+        "--dry-run",
+        "--root-cause",
+        "--allow-duplicate"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/create_group_issue.py",
+      "purpose": "SupremeAI Group Sequence Issue Creator",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--files",
+        "--files-json",
+        "--fix"
+      ],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/cross_platform_invariant_guard.py",
+      "purpose": "S14 — Cross-Platform Invariant Guard (issue #515).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/cve_guard_common.py",
+      "purpose": "cve_guard_common.py — CVE-guard ট্রায়োর শেয়ার্ড pure-হেল্পার (#2226 D5).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--root",
+        "--env-file",
+        "--json",
+        "--limit",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "audit",
+        "command": "python ops/ci/dead_env_report.py --help",
+        "help_safe": true
+      },
+      "path": "ops/ci/dead_env_report.py",
+      "purpose": "Dead `.env.example` surface report — measured purge-প্রস্তুতি (report-only)।",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--issue",
+        "--catalog",
+        "--repo"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/decision_records.py",
+      "purpose": "Collect bounded, abstract decision-pattern candidates from GitHub.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/dependency_parasite_guard.py",
+      "purpose": "dependency_parasite_guard.py — Guardian gate: detect parasitic/unpinned deps.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--dry-run",
+        "--window-minutes"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/deploy_doctor.py",
+      "purpose": "Deploy Doctor — Autonomous Render Deployment Failure Detective",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--all",
+        "--step1-syntax",
+        "--step2-secrets",
+        "--step3-quota",
+        "--service",
+        "--threshold",
+        "--step4-migrations",
+        "--self-test",
+        "--json"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/deploy_preflight_guard.py",
+      "purpose": "deploy_preflight_guard.py — Fast Preflight Lint, Secret Presence, Quota, and Migration Guard.",
+      "supports_json": true
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/detect_cross_repo_duplicates.py",
+      "purpose": "DEPRECATED entrypoint — cross-repo clone watch merged into detect_new_duplicates.py (#1090).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--base-ref",
+        "--max-new",
+        "--min-lines",
+        "--min-tokens",
+        "--similarity",
+        "--baseline-cache-dir",
+        "--passes",
+        "--jscpd",
+        "--no-npx-fallback",
+        "--report-dir",
+        "--test-min-lines",
+        "--allow-missing-engine",
+        "--ignore",
+        "--scope",
+        "--scan-root",
+        "--similarity-changed-only",
+        "--similarity-basis",
+        "--similarity-max-pairs",
+        "--similarity-resume-from",
+        "--similarity-max-posting-hits",
+        "--public-repo",
+        "--public-ref",
+        "--baseline",
+        "--allowlist",
+        "--inventory-out",
+        "--update-baseline",
+        "--fail-unexplained",
+        "--no-online-skip"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/detect_new_duplicates.py",
+      "purpose": "Fail a pull request when it introduces genuinely new code clones.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--coverage",
+        "--threshold",
+        "--diff-base",
+        "--diff-file",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/diff_coverage_gate.py",
+      "purpose": "Diff-coverage gate — নতুন/বদলানো লাইন কতটা test দিয়ে ঢাকা (adoption roadmap)।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--root"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python ops/ci/direct_llm_surface_guard.py --help",
+        "help_safe": true
+      },
+      "path": "ops/ci/direct_llm_surface_guard.py",
+      "purpose": "Direct-LLM surface guard (audit §8/§18, P4 কেন্দ্রীকরণ ট্র্যাকার)।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--list",
+        "--regen"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/docs_garbage_tree_sweep.py",
+      "purpose": "docs_garbage_tree_sweep — tree-level Zero-Garbage Docs check (#4176).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--files",
+        "--baseline",
+        "--json",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/docs_link_integrity_guard.py",
+      "purpose": "docs_link_integrity_guard.py — R42 markdown internal-link integrity ratchet (#1938).",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--check",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/duplicate_observability_stack_guard.py",
+      "purpose": "duplicate_observability_stack_guard — Issue #2369: no duplicate observability stack.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--root"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/duplication_guard.py",
+      "purpose": "Guard canonical HealthStatus/TaskType declarations without importing production code.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/emit_finding.py",
+      "purpose": "Persist warnings/hints so the nightly consolidated report never drops them.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/env_mode_guard.py",
+      "purpose": "",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/failed_pr_retry.py",
+      "purpose": "Retry a CI-failed PR only when something could actually change the result (owner rule, 2026-12-11).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--jobs-file",
+        "--failed-jobs",
+        "--failed-files",
+        "--error-text-file",
+        "--format",
+        "--json"
+      ],
+      "has_format_flag": true,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/failure_triage.py",
+      "purpose": "CI failure triage (autofix router, Tier-1) — advisory, কখনো block করে না।",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--verify-live",
+        "--resolve"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/federation_anchors.py",
+      "purpose": "scripts/ci/federation_anchors.py — SSOT Registry for Federation Anchor Hubs.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--targets",
+        "--all",
+        "--detect-changed",
+        "--base-sha",
+        "--token",
+        "--commit-msg",
+        "--self-test",
+        "--prune-patches",
+        "--verify-only",
+        "--sentinel-ref"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python ops/ci/federation_satellite_sync.py",
+        "help_safe": true
+      },
+      "path": "ops/ci/federation_satellite_sync.py",
+      "purpose": "federation_satellite_sync.py — Direct Federation Satellite & Monorepo Synchronizer.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--manifest",
+        "--sentry-json",
+        "--only",
+        "--strict",
+        "--timeout"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/fleet_contract_probe.py",
+      "purpose": "fleet_contract_probe.py — D4 contract-gated deploy-health probe (#1874 lineage).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--check"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/frontend_performance_guard.py",
+      "purpose": "frontend_performance_guard.py — Enforce Code-Splitting & Zero-Blocking Landing Performance Doctrine.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--pytest-rc",
+        "--baseline",
+        "--write-current",
+        "--flaky-quarantine",
+        "--classify-flaky",
+        "--write-flaky-report",
+        "--prune-stale"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/full_suite_ratchet_gate.py",
+      "purpose": "#2893 — Cross-tier full-suite ratchet gate (PR Gate-এর full-backend-suite job-এর সিদ্ধান্ত-মস্তিষ্ক)।",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/gemini_embedding.py",
+      "purpose": "CI-র shared Gemini vector embedding transport; chat completion নয়।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--root",
+        "--write",
+        "--check",
+        "--json"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python3 ops/ci/generate_agent_catalog.py --write",
+        "help_safe": true
+      },
+      "path": "ops/ci/generate_agent_catalog.py",
+      "purpose": "Agent catalog generator — ops CLI + Tower tools + manual registry এক জায়গায়।",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--check",
+        "--rules",
+        "--out"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/generate_agents_md.py",
+      "purpose": "AGENTS.md v2 generator — renders the agent constitution from rules.yml.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/generate_audit_summary.py",
+      "purpose": "",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/generate_domain_dependency_graph.py",
+      "purpose": "Generate domain dependency evidence from existing source and audit artifacts.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--sync-infisical"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/generate_env_example.py",
+      "purpose": "Generate ``.env.example`` from the canonical CONFIG_SPECS registry (issue #1260).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--count",
+        "--scopes",
+        "--type",
+        "--list-types",
+        "--owner-prefix",
+        "--max-requests",
+        "--window-seconds",
+        "--policy",
+        "--write-policy",
+        "--replace-owners",
+        "--secrets-out",
+        "--allow-in-repo",
+        "--dry-run"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "release",
+        "command": "python ops/ci/generate_gateway_keys.py --dry-run",
+        "help_safe": true
+      },
+      "path": "ops/ci/generate_gateway_keys.py",
+      "purpose": "Generate a pool of SupremeAI gateway client keys (the \"N keys\" plan).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/generate_label_policy.py",
+      "purpose": "লেবেল-নীতির generator (#2049) — `config/labels.yml` থেকে যন্ত্র-পাঠ্য সত্য তৈরি।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/generate_mcp_policy.py",
+      "purpose": "MCP Policy SSoT Generator (#2429) — schema → TS + Python embedded snapshots.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/generate_module_capability_matrix.py",
+      "purpose": "",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--github-env"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/gh_token_pool.py",
+      "purpose": "GitHub API token pool with 95% rate-limit auto-rotation.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/gh_transport.py",
+      "purpose": "gh transport-এর শেয়ার্ড policy: retry ও failure mode caller-ভেদে আলাদা।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/ghost_host_guard.py",
+      "purpose": "ops/ci/ghost_host_guard.py — retire dead hosts, permanently (multi-target).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/graph_refresh.py",
+      "purpose": "AST graph.json refresh + schema validation (P1).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--list",
+        "--baseline"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/guard_inventory.py",
+      "purpose": "guard_inventory.py — no guard may exist without a caller.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--probe",
+        "--sweep-file",
+        "--tower-url",
+        "--tool",
+        "--evidence-out"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/health_incident_plane_guard.py",
+      "purpose": "Health incident-plane coherence guard — the #3111 family standing tripwire.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--probe",
+        "--tower-url",
+        "--evidence-out"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/hollow_read_guard.py",
+      "purpose": "Hollow-read guard — emptiness assertions at the consumption boundary.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--write",
+        "--root"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/hoppscotch_parity_guard.py",
+      "purpose": "#1922: exact gateway YAML/export parity and curated collection coverage.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/hourly_satellite_batcher.py",
+      "purpose": "Federation Transit — Hourly Satellite Batcher (issue #514, Tier 2 & Tier 3).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--allow-missing-engine"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/import_contract_guard.py",
+      "purpose": "import_contract_guard.py — run the `.importlinter` domain-boundary contracts (#1791).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/import_cycles.py",
+      "purpose": "import_cycles.py — strongly-connected-component analysis for the import graph.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--update",
+        "--report"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/import_namespace_guard.py",
+      "purpose": "import_namespace_guard — কোডের কোথায় কোন নামে মডিউল আমদানি হয়, তার একক মানচিত্র।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--baseline",
+        "--trials",
+        "--targets",
+        "--update-baseline",
+        "--margin",
+        "--json",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/import_time_ratchet.py",
+      "purpose": "Boot & import-time ratchet — cold-start সুরক্ষা গেট (#1872 Phase 0)।",
+      "supports_json": true
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/infisical_loader.py",
+      "purpose": "Fetch Infisical secrets into GitHub Actions without logging values.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--pr-num",
+        "--body-file",
+        "--title",
+        "--author",
+        "--dry-run",
+        "--self-test",
+        "--query-file",
+        "--query-pr"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/ingest_pr_knowledge.py",
+      "purpose": "Autonomous PR Knowledge Ingestion Engine.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/inventory_provenance.py",
+      "purpose": "Shared provenance stamp for dead-code/shim inventory tools (#2120).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--issues",
+        "--prs",
+        "--comments",
+        "--events",
+        "--mirror-pairs",
+        "--branch-files",
+        "--now",
+        "--format",
+        "--json",
+        "--strict",
+        "--self-test"
+      ],
+      "has_format_flag": true,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/issue_lifecycle_reconciliation.py",
+      "purpose": "issue_lifecycle_reconciliation.py — read-only lifecycle reconciler (#2119 / public#918).",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--verbose",
+        "--issue",
+        "--group",
+        "--seq"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/issue_queue_manager.py",
+      "purpose": "SupremeAI Dynamic Issue Queue Manager (GSPQ: Group-Sequenced Priority Queue)",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/issue_template_guard.py",
+      "purpose": "Fail-Closed Issue Template & Contract Guard (#473).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--files",
+        "--baseline",
+        "--json",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/js_dep_cve_guard.py",
+      "purpose": "js_dep_cve_guard.py — JavaScript dependency CVE ratchet gate (#1913).",
+      "supports_json": true
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/jscpd_baseline_cache.py",
+      "purpose": "Content-addressed cache for the duplicate guard's *baseline* jscpd scans (P3).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--dry-run",
+        "--ingest-file",
+        "--trigger",
+        "--username",
+        "--slug",
+        "--code-file"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/kaggle_learning_bridge.py",
+      "purpose": "Kaggle Intelligent Learning Bridge — Empirical Machine Learning to System Brain.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--render",
+        "--save",
+        "--root"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/key_surface_minimap.py",
+      "purpose": "K3.1 — key-surface minimap (owner unified-key plan, Issue #996 P1.x).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--source",
+        "--inbox",
+        "--dry-run",
+        "--strict"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/knowledge_inbox_intake.py",
+      "purpose": "Private-side quarantine intake for public knowledge-share packets (Phase 4).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/label_github_io.py",
+      "purpose": "লেবেল-সংশ্লিষ্ট GitHub I/O — guard ও migration-এর একমাত্র পথ (#2049)।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--offline",
+        "--fixture",
+        "--self-test",
+        "--repo",
+        "--json",
+        "--max-violations",
+        "--max-missing",
+        "--strict"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/label_invariant_guard.py",
+      "purpose": "লেবেল-অক্ষের invariant guard (#2049) — পরস্পরবিরোধী লেবেল ধরা।",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--repo",
+        "--apply",
+        "--only",
+        "--json",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/label_migrate.py",
+      "purpose": "লেবেল মাইগ্রেশন (#2049) — পরস্পরবিরোধী লেবেল ঠিক করা, **রিভিউসহ, ডিফল্টে dry-run**।",
+      "supports_json": true
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/label_policy.py",
+      "purpose": "বাংলা: লেবেল-SSOT পড়ার নীতি (labels.yml থেকে ``Policy``) — #1969 cycle break.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--self-test",
+        "--json"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/label_read_completeness_guard.py",
+      "purpose": "লেবেল-পাঠের সম্পূর্ণতা (#2049) — \"ক্যানন পড়ো, retired ভুলে যাও\" এই রোগের গার্ড।",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--repo",
+        "--json",
+        "--unused"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/label_usage_audit.py",
+      "purpose": "লেবেল-ব্যবহারের অডিট (#2049) — কোন লেবেল সত্যিই ব্যবহৃত, কোনটা কেবল নাম।",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--decision",
+        "--reason",
+        "--advisor-stdout"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/landing_decision_compose.py",
+      "purpose": "ops/ci/landing_decision_compose.py — compose the landing decision.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--verify-online",
+        "--list",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/launch_package_guard.py",
+      "purpose": "launch_package_guard.py — every package our configs *launch* must be a real,",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--strict",
+        "--json",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/license_ssot_guard.py",
+      "purpose": "license_ssot_guard.py — machine declared-vs-actual license gate for ECOSYSTEM_MAP §2.3 (#1773).",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--check"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/line_budget_guard.py",
+      "purpose": "line_budget_guard.py — Mechanical Anti-Bloat Guard for SupremeAI Core Scripts.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/llm_vendor_pool.py",
+      "purpose": "Vendor-diverse LLM pool for the advisory AI PR review (owner request, 2026-12-11).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--repo-root"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/lockfile_promise_guard.py",
+      "purpose": "SupremeAI — Lockfile Promise Guard (U6 tripwire for the #1745/#3481 doc-plane class).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--self-test",
+        "--write-baseline",
+        "--baseline"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/manifest_parity_guard.py",
+      "purpose": "manifest_parity_guard.py — তিন ম্যানিফেস্টের সমতা ও অঘোষিত-আমদানি র্যাচেট।",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/manifest_parity_helpers.py",
+      "purpose": "manifest_parity_helpers — ম্যানিফেস্ট পার্সার ও অঘোষিত-আমদানি স্ক্যানার (manifest_parity_guard-এর অংশ)।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--branch-name",
+        "--discover"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/mark_branch_state.py",
+      "purpose": "Branch State Manager — lightweight label transitions (#4200).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--files",
+        "--all"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/master_secret_shield.py",
+      "purpose": "ops/ci/master_secret_shield.py — Dynamic Universal Secret Leak Shield.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--policy",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/mcp_access_policy_guard.py",
+      "purpose": "MCP access-policy deny-matrix guard (offline, static, fail-closed).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/mcp_boundary_guard.py",
+      "purpose": "mcp_boundary_guard — `infra/mcp-control-plane` must not reach `core/` (Contract 5).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/mcp_registry_catalog.py",
+      "purpose": "mcp_registry_catalog.py — read-only MCP Registry catalog fetcher, report-only (issue #2161, R52 option A).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--print-json",
+        "--validate"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "release",
+        "command": "python ops/ci/mcp_registry_publisher.py --validate",
+        "help_safe": true
+      },
+      "path": "ops/ci/mcp_registry_publisher.py",
+      "purpose": "Official MCP Registry Publisher & Preflight Validator (#2358).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--url",
+        "--probe"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/mcp_tower_conformance_probe.py",
+      "purpose": "MCP Tower Protocol Ceiling & Capability Conformance Probe (#2103).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--base-url",
+        "--fixture",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "audit",
+        "command": "python ops/ci/mcp_tower_live_conformance.py --help",
+        "help_safe": true
+      },
+      "path": "ops/ci/mcp_tower_live_conformance.py",
+      "purpose": "MCP Tower live conformance probe — stale-build guard (fail-loud).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--input",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/memory_consolidation_guard.py",
+      "purpose": "memory_consolidation_guard.py — Guardian gate for Memory (dedup/contradiction).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--pr",
+        "--scan",
+        "--execute",
+        "--limit"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/merge_gate.py",
+      "purpose": "Merge Gate (Sequential Landing Controller) — Pipeline 2 of the 3-Pipeline Law.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/migrate_numbered_keys.py",
+      "purpose": "Migrate GEMINI/GROQ/OPENROUTER base-key reads to resolve_numbered_key.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--disposable-db"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/migration_contract.py",
+      "purpose": "Migration contract guard — verifies idempotency and naming conventions of DB migrations.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--repo",
+        "--out",
+        "--summary",
+        "--failures-out",
+        "--max-prs",
+        "--eval-fraction"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python ops/ci/mine_pr_review_dataset.py --help",
+        "help_safe": true
+      },
+      "path": "ops/ci/mine_pr_review_dataset.py",
+      "purpose": "Mine historical AI PR-review verdicts into a Tiny Brain triage dataset (P1).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--strict",
+        "--self-test",
+        "--registry"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/mirror_drift_guard.py",
+      "purpose": "mirror_drift_guard.py — drift detection for the pairs declared in mirror_registry.json.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/mirror_pair_policy.py",
+      "purpose": "mirror_pair_policy.py — is a baseline duplicate pair actually justified?",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--scan-parent",
+        "--mirror",
+        "--parent",
+        "--agent",
+        "--repo"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/mirror_parent_linker.py",
+      "purpose": "Mirror-claim issue → parent has-pr linker (#2894).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--registry",
+        "--allowlist",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/mirror_registry_guard.py",
+      "purpose": "mirror_registry_guard — unified mirror registry lint (Issue #990 Phase 3 + #996 P1.1 W0).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--input",
+        "--self-test",
+        "--markdown"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/mission_control_status.py",
+      "purpose": "mission_control_status.py — OS pillar: aggregate Guardian/Memory gate status.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--k",
+        "--min-pass-hat-k"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/mission_passk.py",
+      "purpose": "Mission-suite pass^k harness — the first honest reliability scoreboard in CI.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--update",
+        "--self-test",
+        "--report"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/module_layout_guard.py",
+      "purpose": "module_layout_guard — কোডবেসের **বিন্যাস** মাপে, মানচিত্র লেখে, shrink-only র‍্যাচেট রাখে।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--base",
+        "--self-test",
+        "--json",
+        "--hold-on-overage"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/new_code_budget_guard.py",
+      "purpose": "new_code_budget_guard.py — stop NEW bloat at the door (audit 2026-12-07, Batch 4).",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--current",
+        "--baseline",
+        "--lookback",
+        "--max-tests",
+        "--max-steps",
+        "--timeout-seconds",
+        "--report",
+        "--repo-root"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/nightly_bisect.py",
+      "purpose": "On-failure bounded `git bisect` helper for the nightly full-suite ratchet job.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--repo",
+        "--report",
+        "--run-url"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/nightly_red_issue.py",
+      "purpose": "Keep ONE tracking issue in sync with the nightly full-suite ratchet (#2094 follow-up).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--all",
+        "--git-optimize",
+        "--clean-caches",
+        "--purge-gh-caches",
+        "--audit-blobs",
+        "--verify-client-contracts",
+        "--max-cache-age-days",
+        "--apply-cache-cleanup",
+        "--max-blob-mb",
+        "--json",
+        "--markdown"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/nightly_repo_hygiene.py",
+      "purpose": "ops/ci/nightly_repo_hygiene.py",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--check",
+        "--files",
+        "--baseline",
+        "--json",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/npm_dep_cve_guard.py",
+      "purpose": "npm_dep_cve_guard.py — npm dependency CVE ratchet gate (#2059 R45, widened #2075 R46).",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--check",
+        "--report-only",
+        "--open-repo",
+        "--core-repo",
+        "--branch",
+        "--max-lag-hours"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/open_core_sync_staleness_watchdog.py",
+      "purpose": "open_core_sync_staleness_watchdog.py — open→core sync staleness guard (#2756).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--files",
+        "--base",
+        "--head",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/openapi_breaking_guard.py",
+      "purpose": "openapi_breaking_guard.py — machine revision-diff gate for the stable external contract (#1711).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/openapi_servers.py",
+      "purpose": "স্পেকের `servers` — এক জায়গায়, দুই ইঞ্জিনের জন্য (#2080 Phase 3)।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--live",
+        "--self-test",
+        "--gateway",
+        "--write-baseline",
+        "--write-inventory"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/openapi_spec_parity_guard.py",
+      "purpose": "OpenAPI spec parity — committed `core/openapi.json` কোডের সাথে মেলে কি না (#2080)।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--issue",
+        "--stdin",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/owner_action_queue_guard.py",
+      "purpose": "Lint the Owner Action Queue issue (owner-action-queue v1) - admin-only done edits.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--repo",
+        "--pr",
+        "--reviewer",
+        "--no-bundle",
+        "--no-wake",
+        "--wake"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/owner_approval.py",
+      "purpose": "Owner-approval lane: out-of-queue hold, single bundle PR, release on owner Approve (#1420).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/owner_approval_reconcile.py",
+      "purpose": "বাংলা: হারানো owner-approval event-এর safety net (`owner_approval.py reconcile`)।",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/ownership_check.py",
+      "purpose": "CODEOWNERS ownership verification (P1).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--side",
+        "--manifest",
+        "--baseline",
+        "--paths-file",
+        "--report",
+        "--guard"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/path_zone_inventory.py",
+      "purpose": "Path zone inventory — প্রতিটি tracked path ঠিক একটি manifest zone-এ classify করে (Phase 1, Refs #2371)।",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/pii_redaction_gap_probe.py",
+      "purpose": "PII redaction gap pilot — live benchmark for #1784 (R36, report-only).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--scan",
+        "--event",
+        "--dry-run",
+        "--limit"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/pipeline_failure_register.py",
+      "purpose": "Pipeline Failure Register v2 (#2928 → #2935) — ডায়নামিক ট্র্যাকিং + এক-গ্রুপ-প্রতি-ব্যর্থতা-ইস্যু।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--workflow",
+        "--all",
+        "--strict",
+        "--json",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/pipeline_timeout_guard.py",
+      "purpose": "pipeline_timeout_guard.py — job-budget tripwire for workflow YAMLs (issue #3386 option B, U6 mechanical guard).",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--inventory",
+        "--repo-root",
+        "--output",
+        "--json-output",
+        "--include-archive",
+        "--min-clone-lines"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "codemod",
+        "command": "python ops/ci/plan_duplicate_refactors.py --help",
+        "help_safe": true
+      },
+      "path": "ops/ci/plan_duplicate_refactors.py",
+      "purpose": "Generate a safe, reviewable refactoring plan for duplicate code.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--base",
+        "--head",
+        "--force",
+        "--targets",
+        "--require-configured",
+        "--skip-blue-green-pairs",
+        "--output"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/plan_render_deploys.py",
+      "purpose": "Plan Render deploy and rollback matrices from the canonical service registry.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--repo",
+        "--pr-number",
+        "--expected-head",
+        "--base-branch"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/pr_auto_merge_freshness.py",
+      "purpose": "Fail-closed freshness gate for the native PR auto-merge lane.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--push-remote",
+        "--push-url"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/pr_branch_freshness.py",
+      "purpose": "Warning-only pre-push freshness check for the exact commits Git will push.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--repo",
+        "--after-update",
+        "--old-head"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/pr_ci_runs.py",
+      "purpose": "PR CI runs after #2220 phase 4: one definition of \"a PR's unified-pipeline run\" + Rank-1 dispatch.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/pr_github_status_labels.py",
+      "purpose": "Live GitHub PR status label derivation helper for sync_pr_queue_labels.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/pr_impact_context.py",
+      "purpose": "pr_impact_context.py — PR-এর deterministic blast-radius (AI PR Review-এর জন্য)।",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/pr_improvement_regression_guard.py",
+      "purpose": "PR Improvement & Zero-Regression Evaluator — S07 (task #486).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--check",
+        "--max-age-hours",
+        "--strict"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/pr_landing_age_guard.py",
+      "purpose": "pr_landing_age_guard.py — PR-lane strand tripwire (post-#3418 landing family).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--branch",
+        "--files",
+        "--pr-body",
+        "--check-stale",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/pr_preflight_guard.py",
+      "purpose": "pr_preflight_guard.py — pre-submission guard for SupremeAI PRs.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/pr_queue_consolidation.py",
+      "purpose": "বাংলা: Rank-1 স্বাধীন রেখে eligible waiting PR-এর bounded rolling bundle (#1766)।",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/pr_queue_recheck_policy.py",
+      "purpose": "Pre-recheck gate and FIFO append rank policy for held/fixed PRs.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/pr_title_tag.py",
+      "purpose": "PR-title AI confidence tag (`[AI MERGE 87%]`) — single source of truth.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--staged",
+        "--stdin"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python ops/ci/precommit_secret_scan.py --help",
+        "help_safe": true
+      },
+      "path": "ops/ci/precommit_secret_scan.py",
+      "purpose": "Pre-commit secret-leak scanner (audit §7): staged diff-এ পরিচিত credential pattern।",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/priority_retry_map.py",
+      "purpose": "PR priority-retry mapping (roadmap Plan A2, Lite 2026-12-28) — বিশুদ্ধ সিদ্ধান্ত ইঞ্জিন।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--discover",
+        "--run-mapped",
+        "--current-sha",
+        "--head-branch",
+        "--pr",
+        "--jobs-file",
+        "--workflow"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/priority_retry_stage.py",
+      "purpose": "PR priority-retry stage (roadmap Plan A2, Lite 2026-12-28) — আগের ব্যর্থ চেক আগে, হালকা করে।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--self-test",
+        "--json",
+        "--markdown"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/production_release_gate.py",
+      "purpose": "production_release_gate.py — 5-Point Production Release Gate & Daily Health Report.",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--repo",
+        "--kind",
+        "--number",
+        "--commit-sha",
+        "--body-file"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/promote_decision_record.py",
+      "purpose": "Stage validated AI decision records into Candidate DB and promote only after verification.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--update-baseline",
+        "--root"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/provider_key_growth_guard.py",
+      "purpose": "K1.5 — provider-key growth guard (owner unified-key plan, Issue #996 P1.x).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--run",
+        "--env-names"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python ops/ci/provider_key_health.py --help",
+        "help_safe": true
+      },
+      "path": "ops/ci/provider_key_health.py",
+      "purpose": "Provider API-key health check (audit §4/§17): dead key আগেভাগে ধরা।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--root",
+        "--out",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/provider_key_inventory.py",
+      "purpose": "provider_key_inventory — Unified-Key Plan K1.1 (Issue #996 P1- extension, owner plan K1).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--report",
+        "--out",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/provider_key_operator_guard.py",
+      "purpose": "provider_key_operator_guard — #2596 E1: operator-facing surfaces carry no 3rd-party provider keys.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--repo",
+        "--threshold-mb",
+        "--keep-main",
+        "--dry-run"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/prune_actions_caches.py",
+      "purpose": "Threshold-Gated LRU + Closed-PR GitHub Actions Cache Pruner (>= 8GB auto-trigger).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--manifest",
+        "--check"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/public_surface_guard.py",
+      "purpose": "Public surface guard — enforces Universal Invariant 2 (Boundary).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/publish_ci_attestation.py",
+      "purpose": "Publish a signed-by-transport CI result to MCP Tower.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--repo",
+        "--mode",
+        "--keep-other",
+        "--max-deletions",
+        "--aged-batch",
+        "--archive",
+        "--noise-hours",
+        "--noise-max",
+        "--noise-only",
+        "--dedupe-failures",
+        "--nightly-keep",
+        "--dry-run",
+        "--summary-file"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/purge_stale_workflow_runs.py",
+      "purpose": "Whole-run retention (#996): bounded history, protected evidence, TelDrive before DELETE.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--allow-non-ff"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/push_history_guard.py",
+      "purpose": "Block feature-branch non-fast-forward pushes that would remove remote commits.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--files",
+        "--baseline",
+        "--json",
+        "--self-test",
+        "--dockerfile-scan"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/py_dep_cve_guard.py",
+      "purpose": "py_dep_cve_guard.py — Python dependency CVE ratchet gate (#1969, radar R37).",
+      "supports_json": true
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/pytest_progress_beacon.py",
+      "purpose": "ops/ci/pytest_progress_beacon.py — ব্যাটারি কোথায় আটকে আছে, লগ ছাড়াই (#2220)।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--repo",
+        "--pr",
+        "--head-sha"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/queue_landing_hold.py",
+      "purpose": "বাংলা (#2046): parallel CI-তে সবুজ কিন্তু Rank 1-এর অপেক্ষায় আটকে থাকা PR-এর landing gate জাগানো।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--files",
+        "--baseline",
+        "--board-sweep",
+        "--token",
+        "--allow",
+        "--queue-file",
+        "--json",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/radar_index_freshness_guard.py",
+      "purpose": "radar_index_freshness_guard.py — R48 radar-index freshness gate (#2091).",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--check",
+        "--check-ref",
+        "--base",
+        "--strict"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/radar_pointer_pin_guard.py",
+      "purpose": "radar_pointer_pin_guard.py — pointer-advance ⇄ test-pin co-obligation guard.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/rank2_prerun.py",
+      "purpose": "Rank-2 pre-run (#2220 phase 3): start the next PR's full CI while Rank-1 is in flight.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/rate_limit_endpoint_checker.py",
+      "purpose": "rate_limit_endpoint_checker.py",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--check-required-names"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/readiness_contract.py",
+      "purpose": "Readiness contract guard — verifies readiness probe and schema requirements.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--apply",
+        "--advisory",
+        "--targets",
+        "--json"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/reconcile_deploy_ledger.py",
+      "purpose": "Deploy Reconciliation (issue #2342) — live-render SHA বনাম main HEAD মিলিয়ে মিসড ডিপ্লয় ধরে।",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--comment-file",
+        "--issue",
+        "--title",
+        "--json",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/rejected_wo_rescue.py",
+      "purpose": "Rejected Work Order Rescue Triage Plane (Self-Healing Bridge, issue #545).",
+      "supports_json": true
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/render_build_budget_guard.py",
+      "purpose": "Render Build Budget Guard (Zero Infrastructure Cost Protection)",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--service",
+        "--threshold",
+        "--all",
+        "--self-test",
+        "--preflight",
+        "--json"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/render_build_quota_guard.py",
+      "purpose": "render_build_quota_guard.py — Render Account Build Minutes Tracker & Deployment Router.",
+      "supports_json": true
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/render_canary.py",
+      "purpose": "Smoke-check the exact Render service selected by CI, without release credentials.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/render_deploy_attestation.py",
+      "purpose": "Attest the exact triggered Render deployment and the running release SHA.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/render_mesh_parity.py",
+      "purpose": "Mesh-wide Render release parity gate (audit F3, 2026-11-25).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/render_registry_check.py",
+      "purpose": "Render service registry role/ID mapping verification (P1).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--role",
+        "--all",
+        "--json"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/render_service_keys.py",
+      "purpose": "render_service_keys.py — Render কি-রেজলভ SSOT (#1506 A3, ফিক্স ইস্যু #1534)।",
+      "supports_json": true
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/render_trigger_deploy.py",
+      "purpose": "Trigger and optionally wait for a Render deploy using only the assigned service key.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/repo_paths.py",
+      "purpose": "Single source of truth for resolving repo-relative paths.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--root",
+        "--write",
+        "--check",
+        "--format",
+        "--json"
+      ],
+      "has_format_flag": true,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python3 ops/ci/repo_surface_manifest.py --write",
+        "help_safe": true
+      },
+      "path": "ops/ci/repo_surface_manifest.py",
+      "purpose": "Repo surface manifest — workflow/lockfile/script surface-এর snapshot ও drift।",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--repo-side",
+        "--manifest",
+        "--github-output",
+        "--files"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/repo_sync_router.py",
+      "purpose": "Diff-gated 4-zone repo sync router (SSOT: ops/ci/repo_sync_manifest.yml).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/resolve_execution_tier.py",
+      "purpose": "Evaluate runner availability and compute the execution target for CI/CD and Audits.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--env-file"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/resolve_production_targets.py",
+      "purpose": "Canonical production target resolution (issue #1132 — single contract).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--fail-on-findings"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/rls_rbac_auditor.py",
+      "purpose": "rls_rbac_auditor.py",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "audit",
+        "command": "python ops/ci/root_layout_guard.py",
+        "help_safe": false
+      },
+      "path": "ops/ci/root_layout_guard.py",
+      "purpose": "9-Folder Canonical Root Allowlist Guard (#2567).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--update-baseline",
+        "--force",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/ruff_ratchet.py",
+      "purpose": "Ruff debt ratchet — legacy lint findings can only shrink (adoption roadmap)।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--fast",
+        "--full",
+        "--emergency",
+        "-j",
+        "--list",
+        "--early",
+        "--no-path-filter"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/run_all_guards.py",
+      "purpose": "Run all CI guards in one pass (dispatcher; guards stay as separate modules).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--tier",
+        "--changed",
+        "--from-git",
+        "--base",
+        "-j",
+        "--list"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/run_guards.py",
+      "purpose": "run_guards.py — changed-files-aware guard runner (audit B2).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--budget-seconds",
+        "--status-json",
+        "--coverage-json",
+        "--stall-seconds",
+        "--stall-retries"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/run_pytest_budgeted.py",
+      "purpose": "ops/ci/run_pytest_budgeted.py — pytest-কে job-ceiling-এর *ভেতরে* মেরে ফেলো (#2139)।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--strict"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/runner_hierarchy_guard.py",
+      "purpose": "Enforce Universal 4-Level Runner Hierarchy guard (constitutional, warn-only default).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--report"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/runtime_version_guard.py",
+      "purpose": "runtime_version_guard — CI, Docker আর টাইপ-চেকার একই Python-এ চলুক।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/sarif_permission_guard.py",
+      "purpose": "sarif_permission_guard.py — a SARIF upload without `security-events: write`",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--report",
+        "--json",
+        "--self-test",
+        "--org",
+        "--scopes",
+        "--via-tower"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/satellite_board_guard.py",
+      "purpose": "satellite_board_guard.py — Zero-Issue Satellite Mandate Guard (#626)",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--repo",
+        "--max-age-hours",
+        "--json",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/satellite_ci_sentinel.py",
+      "purpose": "satellite_ci_sentinel.py — federation satellite main-CI health sentinel, report-only (issue #2111 option B kernel).",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--json",
+        "--issue-body",
+        "--all-remote",
+        "--ref",
+        "--manifest",
+        "--token-env",
+        "--open-repo",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/satellite_parity_gate.py",
+      "purpose": "ops/ci/satellite_parity_gate.py — scheduled mirror<->satellite drift gate (#1792).",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--check",
+        "--json",
+        "--repos",
+        "--ref",
+        "--token-env",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/satellite_residue_guard.py",
+      "purpose": "satellite_residue_guard.py — Satellite Nested-Anchor Residue Guard (#1676, detection half).",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--check",
+        "--root",
+        "--json"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/satellite_trigger_integrity_guard.py",
+      "purpose": "satellite_trigger_integrity_guard.py — preventive tripwire for satellite",
+      "supports_json": true
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/scan_secret_logs.py",
+      "purpose": "Pre-commit secret-pattern scanner for the browser runtime (WO #1361).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--dry-run"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/schedule_watchdog.py",
+      "purpose": "Schedule Watchdog — visibility-flip cron self-heal (#58, Plan-B of #52).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--rls"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/schema_contract.py",
+      "purpose": "Schema contract guard — verifies required tables have corresponding migrations.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/secondary_service_probes.py",
+      "purpose": "Secondary-service runtime evidence probes (issue #1100).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--regen",
+        "--strict",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/secret_graph_regen.py",
+      "purpose": "Secret graph regen guard (Phase 6 #30): verify secret_graph_nodes/edges are in sync with audit.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--strict",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/secret_hygiene_guard.py",
+      "purpose": "Secret hygiene guard (Phase 6) - report-only by default.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/secret_naming_guard.py",
+      "purpose": "DEPRECATED shim — ইঞ্জিন এখন ops/ci/secret_tools/guard.py-তে (Issue #1092 ফেজ ১)।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--json"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/secret_scanner_policy.py",
+      "purpose": "secret_scanner_policy.py — Guardian gate: scan text/files for leaked secrets.",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--trivy",
+        "--sarif",
+        "--changed-files-file",
+        "--output",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/security_gate.py",
+      "purpose": "Aggregate machine-readable CI security findings with fail-closed semantics.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--files",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/security_pattern_prepass.py",
+      "purpose": "Changed-file security pattern pre-pass (Issue #996 P0.2) — sure-hits only.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--files",
+        "--git-diff",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/select_tests.py",
+      "purpose": "Impact-based test selection — changed files → affected tests (stdlib AST)।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--repo",
+        "--pr",
+        "--fp"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/semantic_verdict_cache.py",
+      "purpose": "Semantic-verifier verdict cache keyed on the PR's own diff fingerprint (#2220 phase 1).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--base-ref",
+        "--files"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/semgrep_guard.py",
+      "purpose": "বাংলা: local invariant rules-এর shared fail-closed changed-file scanner; নতুন workflow নয়।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--check"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/service_entrypoint_census.py",
+      "purpose": "Service Entrypoint Census Guard (SSOT vs Reality).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--url",
+        "--attempts",
+        "--timeout"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python ops/ci/service_latency_probe.py --url api=https://example/health",
+        "help_safe": true
+      },
+      "path": "ops/ci/service_latency_probe.py",
+      "purpose": "Read-only HTTP probe for SupremeAI Render / Cloudflare / Supabase endpoints.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--self-test",
+        "--update-baseline",
+        "--baseline"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/silent_exception_ratchet.py",
+      "purpose": "Silent-exception ratchet: repo-wide AST count that can only go down (Issue #1051, step 3).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/silent_failure_guard.py",
+      "purpose": "Silent failure guard — blocks suppression of critical failures.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/skill_conformance_guard.py",
+      "purpose": "skill_conformance_guard.py — Agent Skills (SKILL.md) structural conformance gate (#1672).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/skill_plane_parity_guard.py",
+      "purpose": "skill_plane_parity_guard.py — keep .agents/skills and skills planes in sync.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--jobs-json",
+        "--repo-visibility",
+        "--out",
+        "--run-id",
+        "--run-attempt",
+        "--pr-number",
+        "--is-pr",
+        "--queue-eligible",
+        "--head-sha"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/sle_ledger.py",
+      "purpose": "SLE (Standard Linux Equivalent) ledger/receipt for GitHub Actions jobs.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--root",
+        "--format",
+        "--json",
+        "--fail-on-fail"
+      ],
+      "has_format_flag": true,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python3 ops/ci/sop_checklist.py --fail-on-fail",
+        "help_safe": true
+      },
+      "path": "ops/ci/sop_checklist.py",
+      "purpose": "SOP checklist runner — প্রি-মার্জ verification SOP-এর machine steps।",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--pr",
+        "--base",
+        "--check-all"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/sprawl_guard.py",
+      "purpose": "Script Sprawl Guard (Loop 1 of Continuous Governance).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--check",
+        "--paths"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/strip_damage_guard.py",
+      "purpose": "strip_damage_guard.py — transport-strip ক্ষতি শনাক্তকারী CI গার্ড (#2746).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/supabase_rest.py",
+      "purpose": "Shared Supabase PostgREST upsert for knowledge ingestion and Rule 13 verifier.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--files-from",
+        "--root",
+        "--format",
+        "--json"
+      ],
+      "has_format_flag": true,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/surface_checklist_router.py",
+      "purpose": "Surface checklist router — বদলানো ফাইল দেখে defensive checklist attach করে।",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--check",
+        "--write",
+        "--dry-run"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/sync_deployment_config.py",
+      "purpose": "Sync deployment config from config/service_registry.yaml (SSOT) to derived files.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--domain",
+        "--query",
+        "--trace",
+        "--blast-radius",
+        "--audit",
+        "--refresh"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/sync_graph_to_memory.py",
+      "purpose": "Canonical Graphify AST Intelligence, Blast-Radius & Memory Bridge Engine.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--recover-stale-ci",
+        "--auto-approve-action-required",
+        "--dry-run",
+        "--no-reconcile",
+        "--live-queue",
+        "--check-pr",
+        "--repo",
+        "--labels-repo",
+        "--no-labels",
+        "--next-pr",
+        "--wake-waiting",
+        "--flight-deck",
+        "--files",
+        "--no-follower-drain",
+        "--consolidate",
+        "--parallel-ci",
+        "--sync-after-check",
+        "--clear-recovery-labels",
+        "--conflict-only"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/sync_pr_queue_labels.py",
+      "purpose": "PR priority-queue rank-label sync — admin-approval visibility (rank প্রতি-PR-তালিকায়).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--target-dir",
+        "--apply",
+        "--create-pr"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/sync_to_public_repo.py",
+      "purpose": "ops/ci/sync_to_public_repo.py",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--fix",
+        "--report",
+        "--strict-mirror",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/sync_versions.py",
+      "purpose": "sync_versions.py — ভার্সন-এক-উৎস (SSOT) গেট (Q2 quick-win)।",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/telemetry_attr_guard.py",
+      "purpose": "telemetry_attr_guard.py — span-attribute call-site census guard (issue #1012, AC5).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/tenant_negative_battery.py",
+      "purpose": "Tenant isolation negative-test battery (#1343) — bridge-20261027-tenant-dogfood.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/test_apply_cross_repo_patch.py",
+      "purpose": "",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--files",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/test_date_guard.py",
+      "purpose": "Hardcoded-date test fixture guard (Issue #996 P0.3) — WARNING-ONLY.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--root",
+        "--json",
+        "--freeze",
+        "--audit-allowlist"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/test_parity_guard.py",
+      "purpose": "Test parity guard (plan §7 / §10.4) — SELF-ADAPTING (v2).",
+      "supports_json": true
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/test_strip_damage_guard.py",
+      "purpose": "",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/timeout_policy_guard.py",
+      "purpose": "Timeout policy guard — enforces explicit timeout on network calls.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--pr",
+        "--repo",
+        "--head-sha",
+        "--base-sha",
+        "--merge-sha",
+        "--recheck-candidate"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/tiny_brain_pr_guard.py",
+      "purpose": "Read-only landing decision for the unified PR workflow; no model or approval API.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/tower_name_tolerance.py",
+      "purpose": "Tower tool-name tolerance — shared root cure for the rename-wave caller debt.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--path",
+        "--repo",
+        "--ref"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/tower_read_file_artifact_probe.py",
+      "purpose": "tower_read_file_artifact_probe.py — zero-credential evidence guard for tower",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/tower_rpc_client.py",
+      "purpose": "Shared zero-credential MCP client for the watchdog fleet.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--tracker",
+        "--issues",
+        "--label",
+        "--dry-run"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/tracker_freshness.py",
+      "purpose": "ops/ci/tracker_freshness.py — Stale tracker/issue freshness bot (Audit A2).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--dataset",
+        "--model-out",
+        "--report-out",
+        "--augment-per-class"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python ops/ci/train_brain_pr_triage.py --help",
+        "help_safe": true
+      },
+      "path": "ops/ci/train_brain_pr_triage.py",
+      "purpose": "Train Tiny Brain PR-triage Naive Bayes from mined dataset (P2) + gate report.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/uptime_monitor.py",
+      "purpose": "Independent uptime monitoring for MCP / API / Worker / Brain / Scraper+.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/validate_config_registry.py",
+      "purpose": "Validate SupremeAI's canonical configuration contract without reading secrets.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--exceptions"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/validate_constitution_governance.py",
+      "purpose": "Validate constitutional governance metadata without contacting production.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/validate_frontend_build.py",
+      "purpose": "validate_frontend_build.py",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--files-json"
+      ],
+      "has_format_flag": false,
+      "has_main": false,
+      "manual": null,
+      "path": "ops/ci/vendored_tree_guard.py",
+      "purpose": "S11 — Vendored-Tree Sanitization Guard (issue #498, criterion 1).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/vercel_deploy_preflight.py",
+      "purpose": "Vercel Deployment Preflight Quota & Rate-Limit Guard.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--check",
+        "--input-file",
+        "--sla-hours",
+        "--format",
+        "--repo"
+      ],
+      "has_format_flag": true,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/verdict_plane_age_guard.py",
+      "purpose": "verdict_plane_age_guard.py — age-bounded verdict-plane SLA gate (#2567).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--json",
+        "--strict",
+        "--at-hours"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/verdict_plane_gap_probe.py",
+      "purpose": "verdict_plane_gap_probe.py — mechanical verdict-gap worklist for the gate plane (#2538).",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--root",
+        "--format",
+        "--json",
+        "--fail-on-lab-failure"
+      ],
+      "has_format_flag": true,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python3 ops/ci/verification_labs.py --json",
+        "help_safe": true
+      },
+      "path": "ops/ci/verification_labs.py",
+      "purpose": "Verification labs — repo-র guard/triage tool গুলোর এক জায়গায় health probe।",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--update"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/verify_ci_parity_twins.py",
+      "purpose": "verify_ci_parity_twins.py — প্রাইভেট-পার্শ্বের CI parity-twin guard (#2226 A3 · #2230 P1).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--pr",
+        "--repo"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/verify_decision_records.py",
+      "purpose": "Rule 13 knowledge verifier — AI pool judges every decision record (owner policy 2026-11-28).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--manifest",
+        "--routes",
+        "--self-test",
+        "--quiet"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/verify_route_scope_coverage.py",
+      "purpose": "Route-scope COVERAGE guard — every sensitive scope in the SSOT protects a real route (#2369 / #1543).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--manifest"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/verify_route_scopes.py",
+      "purpose": "verify_route_scopes.py — API route auth-scope verification guard (#2473).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/webhook_signature_checker.py",
+      "purpose": "webhook_signature_checker.py",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--update-baseline",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/wildcard_import_guard.py",
+      "purpose": "Wildcard-import ratchet guard (audit roadmap Phase 1.3, 2026-12-28).",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--check",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/wiring_integrity_guard.py",
+      "purpose": "wiring_integrity_guard.py — wired-but-absent class prevention (#3316).",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/workflow_annotation_summary.py",
+      "purpose": "Summarize completed-run GitHub annotations without copying untrusted messages.",
+      "supports_json": false
+    },
+    {
+      "flags": [
+        "--self-test",
+        "--check",
+        "--root",
+        "--frozen-baseline",
+        "--json"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/workflow_hardening_census_guard.py",
+      "purpose": "workflow_hardening_census_guard.py — closure-integrity tripwire for the CI",
+      "supports_json": true
+    },
+    {
+      "flags": [
+        "--check",
+        "--self-test"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/workflow_job_name_guard.py",
+      "purpose": "Guard: every job in .github/workflows/*.yml must declare a `name:` field.",
+      "supports_json": false
+    },
+    {
+      "flags": [],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": null,
+      "path": "ops/ci/workflow_validity_guard.py",
+      "purpose": "Workflow structural validity guard.",
+      "supports_json": false
+    }
+  ],
+  "tower_tools": [
+    {
+      "description": "Purge Cloudflare Cache. Pass 'overrideRequestId' if you are executing an already-approved HITL request.",
+      "domain": "action",
+      "name": "action.cloudflare_purge",
+      "source_file": "action.tools.ts",
+      "wire_name": "action_cloudflare_purge"
+    },
+    {
+      "description": "Flush Redis cache (optionally by prefix). Pass 'overrideRequestId' if you are executing an already-approved HITL request.",
+      "domain": "action",
+      "name": "action.redis_flush",
+      "source_file": "action.tools.ts",
+      "wire_name": "action_redis_flush"
+    },
+    {
+      "description": "Trigger a Render service deployment. Pass 'overrideRequestId' if you are executing an already-approved HITL request.",
+      "domain": "action",
+      "name": "action.render_deploy",
+      "source_file": "action.tools.ts",
+      "wire_name": "action_render_deploy"
+    },
+    {
+      "description": "Instantly bootstrap an AI agent with SupremeAI's core architecture, 5 Universal Invariants, 2-repository topology, active endpoints, and PR submission rules in a single call.",
+      "domain": "misc",
+      "name": "agent_context_bootstrap",
+      "source_file": "agent.bootstrap.tools.ts",
+      "wire_name": "agent_context_bootstrap"
+    },
+    {
+      "description": "Announce that an agent tool is alive for its assigned slot (agent-N). Ping every 45s while running; the dashboard shows the slot as 🟢 online within 90s of the last ping. Lease policy (Q5): the response carries lease.action — claim (new slot), heartbeat (regular ping), lease_renew (same-owner ping on",
+      "domain": "misc",
+      "name": "agent_heartbeat",
+      "source_file": "agent.tools.ts",
+      "wire_name": "agent_heartbeat"
+    },
+    {
+      "description": "Execute the reusable Agent Review Workflow. Provider and model selection are resolved by runtime configuration.",
+      "domain": "agent_review_workflow",
+      "name": "agent_review_workflow.execute",
+      "source_file": "agent_review_workflow.tools.ts",
+      "wire_name": "agent_review_workflow_execute"
+    },
+    {
+      "description": "Report runtime availability of the Agent Review Workflow and its configured capabilities.",
+      "domain": "agent_review_workflow",
+      "name": "agent_review_workflow.status",
+      "source_file": "agent_review_workflow.tools.ts",
+      "wire_name": "agent_review_workflow_status"
+    },
+    {
+      "description": "List live agent-slot heartbeats with derived real-time state: online (≤90s), stale (>90s, key alive), expired (no runtime signal, visible for 24h archive grace). Expired slots beyond the grace are reaped from the registry and returned once under `archived` (#1641).",
+      "domain": "misc",
+      "name": "agent_status",
+      "source_file": "agent.tools.ts",
+      "wire_name": "agent_status"
+    },
+    {
+      "description": "Read the latest architecture gap baseline (dead/unreachable modules, floating modules) produced by architecture_gap_guardian. Returns counts + sample findings. Data is from CI artifact, not a live scan.",
+      "domain": "architecture",
+      "name": "architecture.gaps",
+      "source_file": "architecture.tools.ts",
+      "wire_name": "architecture_gaps"
+    },
+    {
+      "description": "Re-enable autonomous remediations.",
+      "domain": "autonomy",
+      "name": "autonomy.enable",
+      "source_file": "autonomy.tools.ts",
+      "wire_name": "autonomy_enable"
+    },
+    {
+      "description": "Emergency stop! Instantly disable all autonomous remediations.",
+      "domain": "autonomy",
+      "name": "autonomy.kill_switch",
+      "source_file": "autonomy.tools.ts",
+      "wire_name": "autonomy_kill_switch"
+    },
+    {
+      "description": "Check if Autonomous Remediation is currently ENABLED or DISABLED.",
+      "domain": "autonomy",
+      "name": "autonomy.status",
+      "source_file": "autonomy.tools.ts",
+      "wire_name": "autonomy_status"
+    },
+    {
+      "description": "Look up a semantically similar cached answer for a question in the Qdrant semantic cache (#1522); falls back to char-trigram lexical similarity when no embedding provider is configured (result honestly labels which embedder ran). A hit avoids the Redis-backed downstream path entirely.",
+      "domain": "cache",
+      "name": "cache.semantic_lookup",
+      "source_file": "redis.tools.ts",
+      "wire_name": "cache_semantic_lookup"
+    },
+    {
+      "description": "Store a question/answer pair in the Qdrant semantic cache (#1522). Keeps only the newest SEMANTIC_CACHE_MAX_ENTRIES (default 20) patterns — oldest points are pruned by storedAt.",
+      "domain": "cache",
+      "name": "cache.semantic_store",
+      "source_file": "redis.tools.ts",
+      "wire_name": "cache_semantic_store"
+    },
+    {
+      "description": "Report the semantic cache configuration honestly: embedder tier (gemini vs trigram-lexical-fallback), collection, hit threshold, caps.",
+      "domain": "cache",
+      "name": "cache.status",
+      "source_file": "redis.tools.ts",
+      "wire_name": "cache_status"
+    },
+    {
+      "description": "List the RBAC role → capability-lanes SSOT mapping (diagnostician/planner/learner/remediator/verifier) with separation-of-duties status.",
+      "domain": "misc",
+      "name": "capability_lanes_list",
+      "source_file": "tool-policy.tools.ts",
+      "wire_name": "capability_lanes_list"
+    },
+    {
+      "description": "Approve a pending client so it can connect and use tools. Tenant admin scope enforced.",
+      "domain": "client",
+      "name": "client.approve",
+      "source_file": "client.tools.ts",
+      "wire_name": "client_approve"
+    },
+    {
+      "description": "Discover and cache the tools exposed by an approved remote MCP server. Pins SHA-256 tool-descriptor hashes; changed/added/removed descriptors become pending and block remote.call until reapprove:true (audited).",
+      "domain": "client",
+      "name": "client.discover_mcp_server",
+      "source_file": "federation.tools.ts",
+      "wire_name": "client_discover_mcp_server"
+    },
+    {
+      "description": "List AI clients registered in your tenant (or all tenants for global admin).",
+      "domain": "client",
+      "name": "client.list",
+      "source_file": "client.tools.ts",
+      "wire_name": "client_list"
+    },
+    {
+      "description": "List registered remote MCP servers in the current tenant scope, including pinned tool-descriptor drift (#1712).",
+      "domain": "client",
+      "name": "client.list_mcp_servers",
+      "source_file": "federation.tools.ts",
+      "wire_name": "client_list_mcp_servers"
+    },
+    {
+      "description": "Register a NEW AI client (Claude, Cursor, Gemini, ChatGPT, VS Code, custom) into your tenant. Returns a one-time token + connection config. The client starts in 'pending' status until a tenant admin approves it.",
+      "domain": "client",
+      "name": "client.register",
+      "source_file": "client.tools.ts",
+      "wire_name": "client_register"
+    },
+    {
+      "description": "Register a tenant-scoped remote MCP server for discovery and governed tool relay.",
+      "domain": "client",
+      "name": "client.register_mcp_server",
+      "source_file": "federation.tools.ts",
+      "wire_name": "client_register_mcp_server"
+    },
+    {
+      "description": "Revoke (delete) a client's access immediately. Its token stops working.",
+      "domain": "client",
+      "name": "client.revoke",
+      "source_file": "client.tools.ts",
+      "wire_name": "client_revoke"
+    },
+    {
+      "description": "Rotate a client's token (old token becomes invalid, new one issued once).",
+      "domain": "client",
+      "name": "client.rotate_token",
+      "source_file": "client.tools.ts",
+      "wire_name": "client_rotate_token"
+    },
+    {
+      "description": "Set a client's TOOL-SURFACE profile (Tool Exposure Policy). 'chatgpt' = curated read-mostly surface, 'readonly' = strict no-write subset. Profiles curate what the client SEES in tools/list; the RBAC call gate remains the security boundary. Pass 'clear' to restore the full surface.",
+      "domain": "client",
+      "name": "client.set_profile",
+      "source_file": "client.tools.ts",
+      "wire_name": "client_set_profile"
+    },
+    {
+      "description": "Update which AI provider a client is connected through (claude, cursor, gemini, chatgpt, vscode, custom).",
+      "domain": "client",
+      "name": "client.set_provider",
+      "source_file": "client.tools.ts",
+      "wire_name": "client_set_provider"
+    },
+    {
+      "description": "Change a client's ROLE (viewer / agent / admin / supremeadmin). Roles adjust scopes instantly. admin/supremeadmin requires an active TOTP step-up grant (x-mcp-step-up).",
+      "domain": "client",
+      "name": "client.set_role",
+      "source_file": "client.tools.ts",
+      "wire_name": "client_set_role"
+    },
+    {
+      "description": "Get basic analytics/details from the Cloudflare account.",
+      "domain": "cloudflare",
+      "name": "cloudflare.analytics",
+      "source_file": "cloudflare.tools.ts",
+      "wire_name": "cloudflare_analytics"
+    },
+    {
+      "description": "Manage and inspect Cloudflare resources.",
+      "domain": "cloudflare",
+      "name": "cloudflare.manage",
+      "source_file": "cloudflare.tools.ts",
+      "wire_name": "cloudflare_manage"
+    },
+    {
+      "description": "Ping the deployed Cloudflare Worker to check its availability and latency.",
+      "domain": "cloudflare",
+      "name": "cloudflare.worker_status",
+      "source_file": "cloudflare.tools.ts",
+      "wire_name": "cloudflare_worker_status"
+    },
+    {
+      "description": "Search SupremeAI's AST knowledge graph across the federation repositories (Graphify). Returns matched symbols, classes, functions, line numbers, and connected caller/callee relations without LLM hallucination.",
+      "domain": "misc",
+      "name": "codebase_graph_query",
+      "source_file": "intelligence.tools.ts",
+      "wire_name": "codebase_graph_query"
+    },
+    {
+      "description": "Delete a dynamic config entry by (config_type, config_key). Audit logged.",
+      "domain": "misc",
+      "name": "config_registry_clear",
+      "source_file": "config-registry.tools.ts",
+      "wire_name": "config_registry_clear"
+    },
+    {
+      "description": "Get a single dynamic config entry by (config_type, config_key) from the Control-Plane config registry.",
+      "domain": "misc",
+      "name": "config_registry_get",
+      "source_file": "config-registry.tools.ts",
+      "wire_name": "config_registry_get"
+    },
+    {
+      "description": "Control-Plane config registry health: SSOT availability, cache, deny-mode, kill-switch state.",
+      "domain": "misc",
+      "name": "config_registry_health",
+      "source_file": "config-registry.tools.ts",
+      "wire_name": "config_registry_health"
+    },
+    {
+      "description": "List dynamic config entries from the Control-Plane config registry (SSOT). Filter by config_type.",
+      "domain": "misc",
+      "name": "config_registry_list",
+      "source_file": "config-registry.tools.ts",
+      "wire_name": "config_registry_list"
+    },
+    {
+      "description": "Set/upsert a dynamic config entry: (config_type, config_key) → config_value JSON. Idempotent + audit logged.",
+      "domain": "misc",
+      "name": "config_registry_set",
+      "source_file": "config-registry.tools.ts",
+      "wire_name": "config_registry_set"
+    },
+    {
+      "description": "Health of the Control-Plane DB (SSOT) + Redis cache + fail-closed deny mode.",
+      "domain": "misc",
+      "name": "control_plane_health",
+      "source_file": "tool-policy.tools.ts",
+      "wire_name": "control_plane_health"
+    },
+    {
+      "description": "Check whether configured cookie pool env vars are present and non-empty without exposing values.",
+      "domain": "cookies",
+      "name": "cookies.check_pool",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "cookies_check_pool"
+    },
+    {
+      "description": "Unified Database and Supabase operations (health, schema, read_table, auth_users). Enforces fail-closed RBAC, sensitive-table denylist, column redaction, and PostgREST filter validation.",
+      "domain": "db",
+      "name": "db.inspect",
+      "source_file": "supabase.tools.ts",
+      "wire_name": "db_inspect"
+    },
+    {
+      "description": "Console + exception sweep of a web page via headless Chrome CDP: console.error/warn, uncaught exceptions, browser Log entries with source URLs.",
+      "domain": "devtools",
+      "name": "devtools.console_errors",
+      "source_file": "devtools.tools.ts",
+      "wire_name": "devtools_console_errors"
+    },
+    {
+      "description": "Network failure sweep of a web page via headless Chrome CDP: 4xx/5xx, CORS/blocked requests, net::ERR_* failures, slow requests above a threshold.",
+      "domain": "devtools",
+      "name": "devtools.network_failures",
+      "source_file": "devtools.tools.ts",
+      "wire_name": "devtools_network_failures"
+    },
+    {
+      "description": "Lab performance trace of a web page via headless Chrome CDP: FCP/LCP/CLS/TTFB, DOMContentLoaded, load, script/task durations. Grounds the human-eye FCP < 1.0s mandate with data.",
+      "domain": "devtools",
+      "name": "devtools.performance_trace",
+      "source_file": "devtools.tools.ts",
+      "wire_name": "devtools_performance_trace"
+    },
+    {
+      "description": "Audit a target web page (frontend, landing, or customer URL). Uses SupremeAI browser diagnostics to collect console errors, failing network requests, HTTP status, security headers, and accessibility violations.",
+      "domain": "misc",
+      "name": "devtools_audit",
+      "source_file": "intelligence.tools.ts",
+      "wire_name": "devtools_audit"
+    },
+    {
+      "description": "Send a message to a configured Discord webhook.",
+      "domain": "discord",
+      "name": "discord.send_webhook",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "discord_send_webhook"
+    },
+    {
+      "description": "Create an E2B cloud code sandbox.",
+      "domain": "e2b",
+      "name": "e2b.create_sandbox",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "e2b_create_sandbox"
+    },
+    {
+      "description": "Execute code inside an existing E2B sandbox.",
+      "domain": "e2b",
+      "name": "e2b.run_code",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "e2b_run_code"
+    },
+    {
+      "description": "Scrape any web page (docs, guides, design-tokens, style guides) to markdown. Uses Firecrawl.",
+      "domain": "firecrawl",
+      "name": "firecrawl.scrape",
+      "source_file": "source.tools.ts",
+      "wire_name": "firecrawl_scrape"
+    },
+    {
+      "description": "Unified GitHub Actions diagnostic tool (list workflow runs or fetch failed job logs).",
+      "domain": "github",
+      "name": "github.actions_op",
+      "source_file": "github.tools.ts",
+      "wire_name": "github_actions_op"
+    },
+    {
+      "description": "Approve a pending GitHub Actions workflow run (e.g. fork PR 'Approve and run' gate).",
+      "domain": "github",
+      "name": "github.approve_workflow_run",
+      "source_file": "github.tools.ts",
+      "wire_name": "github_approve_workflow_run"
+    },
+    {
+      "description": "Cancel a running GitHub Actions workflow run (admin-only; same guard class as rerun/approve).",
+      "domain": "github",
+      "name": "github.cancel_workflow_run",
+      "source_file": "github.tools.ts",
+      "wire_name": "github_cancel_workflow_run"
+    },
+    {
+      "description": "Close a GitHub issue with optional state_reason (completed or not_planned) and optional comment.",
+      "domain": "github",
+      "name": "github.close_issue",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "github_close_issue"
+    },
+    {
+      "description": "Search code across Supremeai-bd repositories (Read-Only). Useful for finding method/type references without manual tree traversal.",
+      "domain": "github",
+      "name": "github.code_search",
+      "source_file": "github.tools.ts",
+      "wire_name": "github_code_search"
+    },
+    {
+      "description": "Automatically pick the most valuable source files (cores, hooks, components, configs, README) from a repo, within a token budget. Ideal for AI analysis.",
+      "domain": "github",
+      "name": "github.collect_highlights",
+      "source_file": "source.tools.ts",
+      "wire_name": "github_collect_highlights"
+    },
+    {
+      "description": "Post a comment on a GitHub issue in supremeai or supremeai-public.",
+      "domain": "github",
+      "name": "github.comment_issue",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "github_comment_issue"
+    },
+    {
+      "description": "Create a new feature branch from a base branch in an authorized GitHub repository (git refs API). Root-fix for #1057: github.push_file requires a pre-existing branch — agents can now self-serve branch creation (new branch must not be main/master per Constitution).",
+      "domain": "github",
+      "name": "github.create_branch",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "github_create_branch"
+    },
+    {
+      "description": "Create a new issue in a SupremeAI repository (e.g. supremeai). Zero-credential self-serve for autonomous auditor/scout agents.",
+      "domain": "github",
+      "name": "github.create_issue",
+      "source_file": "github.tools.ts",
+      "wire_name": "github_create_issue"
+    },
+    {
+      "description": "Create a new pull request in an authorized GitHub repository.",
+      "domain": "github",
+      "name": "github.create_pr",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "github_create_pr"
+    },
+    {
+      "description": "Fail-closed cleanup: delete remote branches that are NOT main and have NO open PR (#1061 / #1419).",
+      "domain": "github",
+      "name": "github.delete_stale_branches",
+      "source_file": "github.tools.ts",
+      "wire_name": "github_delete_stale_branches"
+    },
+    {
+      "description": "Get a GitHub-signed download URL for a workflow run's full log zip (expires in ~5 minutes) plus the job inventory; falls back to github.get_job_log when the URL is unavailable.",
+      "domain": "github",
+      "name": "github.download_run_logs",
+      "source_file": "github.tools.ts",
+      "wire_name": "github_download_run_logs"
+    },
+    {
+      "description": "Edit title, body, or labels on a GitHub issue in supremeai or supremeai-public.",
+      "domain": "github",
+      "name": "github.edit_issue",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "github_edit_issue"
+    },
+    {
+      "description": "Get trailing logs for failed jobs in a workflow run for any repository across Supremeai-bd.",
+      "domain": "github",
+      "name": "github.get_failed_logs",
+      "source_file": "github.tools.ts",
+      "wire_name": "github_get_failed_logs"
+    },
+    {
+      "description": "Fetch the raw log of one GitHub Actions job (tail_chars-bounded window; offset for paging) — the per-job fallback when a full run-log download is too big.",
+      "domain": "github",
+      "name": "github.get_job_log",
+      "source_file": "github.tools.ts",
+      "wire_name": "github_get_job_log"
+    },
+    {
+      "description": "Read a completed Actions job log in UTF-8 byte pages. Obtain runId and jobId from failed logs. Repeat with nextOffset; hasMore plus scanLimitReached signals the 16 MiB scan limit. Each page re-downloads preceding bytes. GitHub Actions log permission is required.",
+      "domain": "github",
+      "name": "github.get_job_log_page",
+      "source_file": "github.tools.ts",
+      "wire_name": "github_get_job_log_page"
+    },
+    {
+      "description": "Query PR diff intelligence and file modifications. Priority 1: Supabase DB metadata lookup. Priority 2: Direct GitHub API fallback. Never depends on local filesystem storage.",
+      "domain": "github",
+      "name": "github.inspect_pr_diff",
+      "source_file": "github.tools.ts",
+      "wire_name": "github_inspect_pr_diff"
+    },
+    {
+      "description": "List open Dependabot security alerts (read-only, #1365 / #1419).",
+      "domain": "github",
+      "name": "github.list_dependabot_alerts",
+      "source_file": "github.tools.ts",
+      "wire_name": "github_list_dependabot_alerts"
+    },
+    {
+      "description": "List pull requests for any repository across Supremeai-bd (Read-Only).",
+      "domain": "github",
+      "name": "github.list_prs",
+      "source_file": "github.tools.ts",
+      "wire_name": "github_list_prs"
+    },
+    {
+      "description": "List jobs and step-level status/conclusion for a GitHub Actions run — find which job/step failed before fetching logs.",
+      "domain": "github",
+      "name": "github.list_run_jobs",
+      "source_file": "github.tools.ts",
+      "wire_name": "github_list_run_jobs"
+    },
+    {
+      "description": "List GitHub Actions secret names for any repository across Supremeai-bd (names only).",
+      "domain": "github",
+      "name": "github.list_secrets",
+      "source_file": "github.tools.ts",
+      "wire_name": "github_list_secrets"
+    },
+    {
+      "description": "Merge an open pull request in an authorized GitHub repository.",
+      "domain": "github",
+      "name": "github.merge_pr",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "github_merge_pr"
+    },
+    {
+      "description": "Create or update a file in an authorized GitHub repository via Contents API (main branch direct-push blocked).",
+      "domain": "github",
+      "name": "github.push_file",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "github_push_file"
+    },
+    {
+      "description": "Read a file from ANY public repo (not just ours). License guard blocks copyleft repos. Noise filter trims huge files.",
+      "domain": "github",
+      "name": "github.read_external_file",
+      "source_file": "source.tools.ts",
+      "wire_name": "github_read_external_file"
+    },
+    {
+      "description": "Read the content of any file from any repository across the organization (Read-Only).",
+      "domain": "github",
+      "name": "github.read_file",
+      "source_file": "github.tools.ts",
+      "wire_name": "github_read_file"
+    },
+    {
+      "description": "Get metadata about any public repo: stars, forks, license verdict (MIT/Apache=accept, GPL=reject), default branch.",
+      "domain": "github",
+      "name": "github.repo_info",
+      "source_file": "source.tools.ts",
+      "wire_name": "github_repo_info"
+    },
+    {
+      "description": "Get filtered directory tree of any public repo (noise removed: locks, builds, binaries). Ready for picking files.",
+      "domain": "github",
+      "name": "github.repo_tree",
+      "source_file": "source.tools.ts",
+      "wire_name": "github_repo_tree"
+    },
+    {
+      "description": "Re-run a GitHub Actions workflow run (all jobs or failed jobs only).",
+      "domain": "github",
+      "name": "github.rerun_workflow",
+      "source_file": "github.tools.ts",
+      "wire_name": "github_rerun_workflow"
+    },
+    {
+      "description": "Alias of github.code_search — search code across Supremeai-bd repositories (Read-Only).",
+      "domain": "github",
+      "name": "github.search_code",
+      "source_file": "github.tools.ts",
+      "wire_name": "github_search_code"
+    },
+    {
+      "description": "Search public GitHub repositories by topic/query, sorted by stars (default), forks, or updated.",
+      "domain": "github",
+      "name": "github.search_repos",
+      "source_file": "source.tools.ts",
+      "wire_name": "github_search_repos"
+    },
+    {
+      "description": "List recent GitHub Actions workflow runs for any repository across Supremeai-bd.",
+      "domain": "github",
+      "name": "github.workflow_runs",
+      "source_file": "github.tools.ts",
+      "wire_name": "github_workflow_runs"
+    },
+    {
+      "description": "Call any Graphify MCP tool directly using the Infisical Graphify token (e.g. query_graph, search, list_repositories, graphify_trace, recall, remember). Defaults to Supremeai-bd/supremeai repository; pass repository: 'public' or repository_id: '7968140b-ae7a-45c5-8484-47525beacd35' for supremeai-publ",
+      "domain": "misc",
+      "name": "graphify_call",
+      "source_file": "graphify.tools.ts",
+      "wire_name": "graphify_call"
+    },
+    {
+      "description": "Enact the PR Guardian verdict on a pull request: merge a verified improvement with zero regressions, close a non-improvement, fix a bounded regression, or escalate to governed HITL approval. A PR with a detected regression is never merged.",
+      "domain": "guardian",
+      "name": "guardian.act",
+      "source_file": "guardian.tools.ts",
+      "wire_name": "guardian_act"
+    },
+    {
+      "description": "Evaluate a pull request for measurable improvement with zero regressions. CI status is reported as evidence but is NOT the merge gate.",
+      "domain": "guardian",
+      "name": "guardian.evaluate_pr",
+      "source_file": "guardian.tools.ts",
+      "wire_name": "guardian_evaluate_pr"
+    },
+    {
+      "description": "Sweep all open pull requests: evaluate each on evidence, then pick the strongest candidate per problem and report its verdict.",
+      "domain": "guardian",
+      "name": "guardian.sweep",
+      "source_file": "guardian.tools.ts",
+      "wire_name": "guardian_sweep"
+    },
+    {
+      "description": "List registered deployment environments in Harness (e.g. Production).",
+      "domain": "harness",
+      "name": "harness.list_environments",
+      "source_file": "harness.tools.ts",
+      "wire_name": "harness_list_environments"
+    },
+    {
+      "description": "Check connectivity and access to the Harness Next-Gen platform.",
+      "domain": "harness",
+      "name": "harness.ping",
+      "source_file": "harness.tools.ts",
+      "wire_name": "harness_ping"
+    },
+    {
+      "description": "Query execution status of a Harness deployment or verification pipeline.",
+      "domain": "harness",
+      "name": "harness.pipeline_status",
+      "source_file": "harness.tools.ts",
+      "wire_name": "harness_pipeline_status"
+    },
+    {
+      "description": "Universal Observe Layer: Returns the latest cached health snapshot instantly (no network requests).",
+      "domain": "health",
+      "name": "health.dashboard",
+      "source_file": "system.summary.tools.ts",
+      "wire_name": "health_dashboard"
+    },
+    {
+      "description": "Universal Observe Layer: Forces a fresh sweep of all adapters (bypassing cache) and returns the incident report and snapshots.",
+      "domain": "health",
+      "name": "health.full_sweep",
+      "source_file": "system.summary.tools.ts",
+      "wire_name": "health_full_sweep"
+    },
+    {
+      "description": "Read-only status check for SupremeAI Hugging Face models (visibility, SHA, lastModified, downloads, files). Defaults to njelitltd/tiny-brain-adapter and njelitltd/tiny-brain-minilm when repo_id is omitted.",
+      "domain": "misc",
+      "name": "hf_model_status",
+      "source_file": "huggingface.tools.ts",
+      "wire_name": "hf_model_status"
+    },
+    {
+      "description": "Audit Infisical vault inventory via the v3 RAW path (metadata/keys only, no values); the standard-API status is reported separately in `standardPath` (vendor defect #434).",
+      "domain": "infisical",
+      "name": "infisical.audit_secrets",
+      "source_file": "infisical.tools.ts",
+      "wire_name": "infisical_audit_secrets"
+    },
+    {
+      "description": "Read a single secret's METADATA (exists, hasValue, version, timestamps) from Infisical. The value is never returned (owner policy 2026-12-04); use infisical.verify_keys to test a credential.",
+      "domain": "infisical",
+      "name": "infisical.get_secret",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "infisical_get_secret"
+    },
+    {
+      "description": "List Infisical secret key names only (no values) for agent, admin, and supremeadmin.",
+      "domain": "infisical",
+      "name": "infisical.list_secret_keys",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "infisical_list_secret_keys"
+    },
+    {
+      "description": "Create or update a secret in Infisical v3 API.",
+      "domain": "infisical",
+      "name": "infisical.set_secret",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "infisical_set_secret"
+    },
+    {
+      "description": "Get the status of Infisical secret integrations/syncs.",
+      "domain": "infisical",
+      "name": "infisical.sync_status",
+      "source_file": "infisical.tools.ts",
+      "wire_name": "infisical_sync_status"
+    },
+    {
+      "description": "Test vault credentials WITHOUT exposing them: the Tower reads each key from Infisical (env fallback), makes a non-billing metadata call and returns only valid/invalid/unknown/missing/unsupported with HTTP status and latency. No value, prefix, length, hash or provider body is ever returned. Omit `key",
+      "domain": "infisical",
+      "name": "infisical.verify_keys",
+      "source_file": "infisical.tools.ts",
+      "wire_name": "infisical_verify_keys"
+    },
+    {
+      "description": "Kaggle Shadow is disabled (phone verification unavailable).",
+      "domain": "kaggle_shadow",
+      "name": "kaggle_shadow.status",
+      "source_file": "tiny_brain.tools.ts",
+      "wire_name": "kaggle_shadow_status"
+    },
+    {
+      "description": "Create a new boolean LaunchDarkly feature flag (kind=boolean, variations true/false). Additive only — never touches an existing flag.",
+      "domain": "launchdarkly",
+      "name": "launchdarkly.create_flag",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "launchdarkly_create_flag"
+    },
+    {
+      "description": "List LaunchDarkly feature flags for a project.",
+      "domain": "launchdarkly",
+      "name": "launchdarkly.get_flags",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "launchdarkly_get_flags"
+    },
+    {
+      "description": "Turn a LaunchDarkly feature flag on or off in an environment.",
+      "domain": "launchdarkly",
+      "name": "launchdarkly.toggle_flag",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "launchdarkly_toggle_flag"
+    },
+    {
+      "description": "One-click BYO connect: register a marketplace plugin for your tenant through the SAME governed registry as client.register_mcp_server. Pass credentialVaultRef = 'vault:<key>' — NEVER a plaintext token. Follow up with client.discover_mcp_server to pin tool descriptors before any remote.call.",
+      "domain": "marketplace",
+      "name": "marketplace.connect_plugin",
+      "source_file": "client.tools.ts",
+      "wire_name": "marketplace_connect_plugin"
+    },
+    {
+      "description": "List marketplace plugin connections in your tenant scope, with the live federation status of each backing remote server.",
+      "domain": "marketplace",
+      "name": "marketplace.list_connections",
+      "source_file": "client.tools.ts",
+      "wire_name": "marketplace_list_connections"
+    },
+    {
+      "description": "List the Marketplace MVP plugin catalog (Phase 1: GitHub, Telegram, Web-Search, Drive, Notion). Templates only — credential fields are SPECS (names/labels), never values.",
+      "domain": "marketplace",
+      "name": "marketplace.list_plugins",
+      "source_file": "client.tools.ts",
+      "wire_name": "marketplace_list_plugins"
+    },
+    {
+      "description": "Register a NEW third-party plugin into the mcp_plugins catalog (GLOBAL admin only). Runs the #1668 license + provenance gate first: GPL-family licenses, unknown licenses, and non-repository upstreams are rejected fail-closed. Pass the upstream's SPDX license expression and its code-hosting repositor",
+      "domain": "marketplace",
+      "name": "marketplace.register_plugin",
+      "source_file": "client.tools.ts",
+      "wire_name": "marketplace_register_plugin"
+    },
+    {
+      "description": "Record a learning into the 3-tier memory system (episodic/semantic/procedural) with a quality gate: candidate → trusted (only if verifiedBy supplied and no contradiction) → quarantined (on contradiction).",
+      "domain": "memory",
+      "name": "memory.learn",
+      "source_file": "learning.tools.ts",
+      "wire_name": "memory_learn"
+    },
+    {
+      "description": "Report counts of learnings by tier and status (candidate/trusted/quarantined).",
+      "domain": "memory",
+      "name": "memory.learning_stats",
+      "source_file": "learning.tools.ts",
+      "wire_name": "memory_learning_stats"
+    },
+    {
+      "description": "Recall learnings from the 3-tier memory system. Filters by tier/status and ranks by token overlap with query. Trusted facts are preferred for procedural guidance.",
+      "domain": "memory",
+      "name": "memory.recall",
+      "source_file": "learning.tools.ts",
+      "wire_name": "memory_recall"
+    },
+    {
+      "description": "Health of the internal Python memory sidecar (ready/starting, tool count, last error).",
+      "domain": "memory",
+      "name": "memory.status",
+      "source_file": "memory.tools.ts",
+      "wire_name": "memory_status"
+    },
+    {
+      "description": "Check execution status and failure logs of a Kaggle kernel.",
+      "domain": "misc",
+      "name": "misc.kaggle_kernel_status",
+      "source_file": "misc.tools.ts",
+      "wire_name": "misc_kaggle_kernel_status"
+    },
+    {
+      "description": "Push and run a script or notebook kernel on Kaggle GPU/TPU pool.",
+      "domain": "misc",
+      "name": "misc.kaggle_push_kernel",
+      "source_file": "misc.tools.ts",
+      "wire_name": "misc_kaggle_push_kernel"
+    },
+    {
+      "description": "Create a Neon Postgres branch for isolated testing.",
+      "domain": "neon",
+      "name": "neon.create_branch",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "neon_create_branch"
+    },
+    {
+      "description": "Delete a Neon Postgres branch.",
+      "domain": "neon",
+      "name": "neon.delete_branch",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "neon_delete_branch"
+    },
+    {
+      "description": "List Neon Postgres projects.",
+      "domain": "neon",
+      "name": "neon.list_projects",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "neon_list_projects"
+    },
+    {
+      "description": "Send a message via Telegram bot to the configured (or a specific) chat.",
+      "domain": "notify",
+      "name": "notify.send_telegram",
+      "source_file": "notify.tools.ts",
+      "wire_name": "notify_send_telegram"
+    },
+    {
+      "description": "Ping the Telegram Bot API to check bot token validity.",
+      "domain": "notify",
+      "name": "notify.telegram",
+      "source_file": "notify.tools.ts",
+      "wire_name": "notify_telegram"
+    },
+    {
+      "description": "Process an incoming omnichannel admin command from Telegram (/status, /runway, /stop, /help).",
+      "domain": "notify",
+      "name": "notify.telegram_command",
+      "source_file": "notify.tools.ts",
+      "wire_name": "notify_telegram_command"
+    },
+    {
+      "description": "",
+      "domain": "misc",
+      "name": "orchestrator_dispatch",
+      "source_file": "orchestrator.tools.ts",
+      "wire_name": "orchestrator_dispatch"
+    },
+    {
+      "description": "Approve or reject a pending Human-In-The-Loop (HITL) request.",
+      "domain": "policy",
+      "name": "policy.approve",
+      "source_file": "policy.tools.ts",
+      "wire_name": "policy_approve"
+    },
+    {
+      "description": "List all currently pending approval requests.",
+      "domain": "policy",
+      "name": "policy.list_pending",
+      "source_file": "policy.tools.ts",
+      "wire_name": "policy_list_pending"
+    },
+    {
+      "description": "Preview the risk level and policy decision of an action before executing it.",
+      "domain": "policy",
+      "name": "policy.preview",
+      "source_file": "policy.tools.ts",
+      "wire_name": "policy_preview"
+    },
+    {
+      "description": "Delete a dynamic policy rule by (rule_type, rule_id). Audit logged.",
+      "domain": "misc",
+      "name": "policy_rule_clear",
+      "source_file": "policy-rules.tools.ts",
+      "wire_name": "policy_rule_clear"
+    },
+    {
+      "description": "Get a single dynamic policy rule by (rule_type, rule_id) from the Control-Plane rule store.",
+      "domain": "misc",
+      "name": "policy_rule_get",
+      "source_file": "policy-rules.tools.ts",
+      "wire_name": "policy_rule_get"
+    },
+    {
+      "description": "List dynamic policy rules from the Control-Plane rule store (SSOT). Filter by rule_type.",
+      "domain": "misc",
+      "name": "policy_rule_list",
+      "source_file": "policy-rules.tools.ts",
+      "wire_name": "policy_rule_list"
+    },
+    {
+      "description": "Set/upsert a dynamic policy rule: (rule_type, rule_id) → config JSON. Idempotent + audit logged.",
+      "domain": "misc",
+      "name": "policy_rule_set",
+      "source_file": "policy-rules.tools.ts",
+      "wire_name": "policy_rule_set"
+    },
+    {
+      "description": "Control-Plane policy-rules health: SSOT availability, cache, deny-mode, kill-switch state.",
+      "domain": "misc",
+      "name": "policy_rules_health",
+      "source_file": "policy-rules.tools.ts",
+      "wire_name": "policy_rules_health"
+    },
+    {
+      "description": "Agent-facing rank changer for config/pr_pipeline_queue.yaml (rules.yml :: pr_pipeline_policy.agent_re_rank_via_mcp). Promote/demote/move/add/remove a PR entry or mark it needs-fix — one call does the CAS write and best-effort queue:rank-N label sync so admins approve PRs in rank order. reason and ag",
+      "domain": "pr_queue",
+      "name": "pr_queue.re_rank",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "pr_queue_re_rank"
+    },
+    {
+      "description": "List all Qdrant collections.",
+      "domain": "qdrant",
+      "name": "qdrant.collections",
+      "source_file": "knowledge.tools.ts",
+      "wire_name": "qdrant_collections"
+    },
+    {
+      "description": "Create a Qdrant collection with a given vector size if it doesn't exist.",
+      "domain": "qdrant",
+      "name": "qdrant.ensure_collection",
+      "source_file": "knowledge.tools.ts",
+      "wire_name": "qdrant_ensure_collection"
+    },
+    {
+      "description": "Semantic search in Qdrant vector DB. Provide an embedding vector to find most similar collected patterns.",
+      "domain": "qdrant",
+      "name": "qdrant.search",
+      "source_file": "knowledge.tools.ts",
+      "wire_name": "qdrant_search"
+    },
+    {
+      "description": "Insert/update vectors in Qdrant (semantic search index). Store Supabase record id in payload for join.",
+      "domain": "qdrant",
+      "name": "qdrant.upsert",
+      "source_file": "knowledge.tools.ts",
+      "wire_name": "qdrant_upsert"
+    },
+    {
+      "description": "Delete a key from Upstash Redis via REST API.",
+      "domain": "redis",
+      "name": "redis.delete_key",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "redis_delete_key"
+    },
+    {
+      "description": "Unified Redis diagnostic and cache operations (ping, stats, read_key).",
+      "domain": "redis",
+      "name": "redis.op",
+      "source_file": "redis.tools.ts",
+      "wire_name": "redis_op"
+    },
+    {
+      "description": "Ping the Redis cache/queue to verify connectivity.",
+      "domain": "redis",
+      "name": "redis.ping",
+      "source_file": "redis.tools.ts",
+      "wire_name": "redis_ping"
+    },
+    {
+      "description": "Evaluate the Upstash account-chain quota usage and send a Telegram warning when any account crosses the threshold (default 80%, critical at 95%). Deduplicated per account per tier per quota window (in-memory).",
+      "domain": "redis",
+      "name": "redis.quota_alert",
+      "source_file": "redis.tools.ts",
+      "wire_name": "redis_quota_alert"
+    },
+    {
+      "description": "Safely read/get the value of a key from Redis cache (Read-Only).",
+      "domain": "redis",
+      "name": "redis.read_key",
+      "source_file": "redis.tools.ts",
+      "wire_name": "redis_read_key"
+    },
+    {
+      "description": "Inspect the Upstash Redis auto-rotation chain status, active primary, quota cooldowns, and aggregated 2.5M fleet capacity.",
+      "domain": "redis",
+      "name": "redis.rotation_status",
+      "source_file": "redis.tools.ts",
+      "wire_name": "redis_rotation_status"
+    },
+    {
+      "description": "Set a key-value pair in Upstash Redis via REST API.",
+      "domain": "redis",
+      "name": "redis.set_key",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "redis_set_key"
+    },
+    {
+      "description": "Get basic statistics from Redis via the INFO command.",
+      "domain": "redis",
+      "name": "redis.stats",
+      "source_file": "redis.tools.ts",
+      "wire_name": "redis_stats"
+    },
+    {
+      "description": "Call a discovered remote MCP tool through the governed federation gateway. Fail-closed: the live tool surface is re-verified against approved SHA-256 descriptor pins (default TTL 5 min); any mutation blocks execution with tool_descriptor_mutated until explicit re-approval.",
+      "domain": "remote",
+      "name": "remote.call",
+      "source_file": "federation.tools.ts",
+      "wire_name": "remote_call"
+    },
+    {
+      "description": "List only the environment variable KEY names set on a Render service (values hidden) — Read-Only.",
+      "domain": "render",
+      "name": "render.get_env_var_keys",
+      "source_file": "render.tools.ts",
+      "wire_name": "render_get_env_var_keys"
+    },
+    {
+      "description": "List environment variable NAMES for a Render service, each with `hasValue` (Read-Only). Values are NEVER returned (owner policy: Tower does not expose env/vault values).",
+      "domain": "render",
+      "name": "render.get_env_vars",
+      "source_file": "render.tools.ts",
+      "wire_name": "render_get_env_vars"
+    },
+    {
+      "description": "Query REAL Render application/build logs for a service (GET /v1/logs — not deploy metadata). Supports time window, severity, log type and text search; output is secret-sanitized and read-only.",
+      "domain": "render",
+      "name": "render.get_logs",
+      "source_file": "render.tools.ts",
+      "wire_name": "render_get_logs"
+    },
+    {
+      "description": "List all services in a specific Render account.",
+      "domain": "render",
+      "name": "render.list_services",
+      "source_file": "render.tools.ts",
+      "wire_name": "render_list_services"
+    },
+    {
+      "description": "Unified Render diagnostic and management operations (list_services, service_health, get_logs).",
+      "domain": "render",
+      "name": "render.manage",
+      "source_file": "render.tools.ts",
+      "wire_name": "render_manage"
+    },
+    {
+      "description": "Get detailed health and deploy status for a specific Render service.",
+      "domain": "render",
+      "name": "render.service_health",
+      "source_file": "render.tools.ts",
+      "wire_name": "render_service_health"
+    },
+    {
+      "description": "Send a transactional email via Resend API.",
+      "domain": "resend",
+      "name": "resend.send_email",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "resend_send_email"
+    },
+    {
+      "description": "List all discovered resources across all configured providers.",
+      "domain": "resource",
+      "name": "resource.list",
+      "source_file": "system.tools.ts",
+      "wire_name": "resource_list"
+    },
+    {
+      "description": "Get the current status of a specific resource by ID.",
+      "domain": "resource",
+      "name": "resource.status",
+      "source_file": "system.tools.ts",
+      "wire_name": "resource_status"
+    },
+    {
+      "description": "Returns the account-aware resource inventory with the latest cached provider status.",
+      "domain": "resources",
+      "name": "resources.dashboard",
+      "source_file": "system.summary.tools.ts",
+      "wire_name": "resources_dashboard"
+    },
+    {
+      "description": "List recent unresolved Sentry issues for an organization/project.",
+      "domain": "sentry",
+      "name": "sentry.list_issues",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "sentry_list_issues"
+    },
+    {
+      "description": "Approve a pending slot so its credential can authenticate. Administrator action — there is no auto-elevation.",
+      "domain": "slot",
+      "name": "slot.approve",
+      "source_file": "slot.tools.ts",
+      "wire_name": "slot_approve"
+    },
+    {
+      "description": "Read the immutable slot audit trail (who, with which credential fingerprint and role, ran or attempted what, when). Admin only.",
+      "domain": "slot",
+      "name": "slot.audit_trail",
+      "source_file": "slot.tools.ts",
+      "wire_name": "slot_audit_trail"
+    },
+    {
+      "description": "List provisioned slots (tenant-scoped) with live registry state — credential FINGERPRINTS only, never raw credentials. Consumed by the dashboard and ops/operations/tower_db_bridge.py (sync-slots).",
+      "domain": "slot",
+      "name": "slot.list",
+      "source_file": "slot.tools.ts",
+      "wire_name": "slot_list"
+    },
+    {
+      "description": "Provision a NEW credential-bound slot (Verified Slot Architecture #48). Returns the slot credential ONCE — store it securely. The slot starts 'pending' and authenticates nothing until slot.approve runs (no auto-elevation).",
+      "domain": "slot",
+      "name": "slot.provision",
+      "source_file": "slot.tools.ts",
+      "wire_name": "slot_provision"
+    },
+    {
+      "description": "Reinstate a suspended slot (returns it to active).",
+      "domain": "slot",
+      "name": "slot.reinstate",
+      "source_file": "slot.tools.ts",
+      "wire_name": "slot_reinstate"
+    },
+    {
+      "description": "Revoke a slot permanently (terminal state — use slot.suspend for reversible revocation).",
+      "domain": "slot",
+      "name": "slot.revoke",
+      "source_file": "slot.tools.ts",
+      "wire_name": "slot_revoke"
+    },
+    {
+      "description": "Rotate a slot credential. The OLD credential is invalidated immediately — the new one is returned exactly once.",
+      "domain": "slot",
+      "name": "slot.rotate_credential",
+      "source_file": "slot.tools.ts",
+      "wire_name": "slot_rotate_credential"
+    },
+    {
+      "description": "Live state for one slot or the caller's bound slot/store health (#1048). Optional name / slot_name (for example agent-1 or slot_agent-1); when omitted, inspects only the caller's bound slot (never enumerates tenant slots — use slot.list as admin).",
+      "domain": "slot",
+      "name": "slot.status",
+      "source_file": "slot.tools.ts",
+      "wire_name": "slot_status"
+    },
+    {
+      "description": "Suspend a slot IMMEDIATELY (fail-closed). Access terminates on the immediate-next authorization check — no client reconnect required.",
+      "domain": "slot",
+      "name": "slot.suspend",
+      "source_file": "slot.tools.ts",
+      "wire_name": "slot_suspend"
+    },
+    {
+      "description": "Unified system observation tool. Inspects health, service availability, dependencies, agent slots, and runtime status in a single call.",
+      "domain": "misc",
+      "name": "status",
+      "source_file": "unified.status.tools.ts",
+      "wire_name": "status"
+    },
+    {
+      "description": "Get the total number of authenticated users in Supabase (Admin-Only).",
+      "domain": "supabase",
+      "name": "supabase.auth_users",
+      "source_file": "supabase.tools.ts",
+      "wire_name": "supabase_auth_users"
+    },
+    {
+      "description": "Delete rows from a Supabase table matching a PostgREST filter.",
+      "domain": "supabase",
+      "name": "supabase.delete_rows",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "supabase_delete_rows"
+    },
+    {
+      "description": "Ping the Supabase REST API to check connectivity and latency.",
+      "domain": "supabase",
+      "name": "supabase.health",
+      "source_file": "supabase.tools.ts",
+      "wire_name": "supabase_health"
+    },
+    {
+      "description": "Insert a row into an allowlisted knowledge-staging Supabase table (Admin-only). Server credentials may bypass PostgREST RLS, so Tower enforces fail-closed Admin RBAC, table/column allowlists, and tenant isolation before issuing any request.",
+      "domain": "supabase",
+      "name": "supabase.insert",
+      "source_file": "knowledge.tools.ts",
+      "wire_name": "supabase_insert"
+    },
+    {
+      "description": "Safely query/read rows from non-sensitive Supabase tables (Read-Only, RBAC-gated, column-redacted).",
+      "domain": "supabase",
+      "name": "supabase.read_table",
+      "source_file": "supabase.tools.ts",
+      "wire_name": "supabase_read_table"
+    },
+    {
+      "description": "List files in a Supabase Storage bucket.",
+      "domain": "supabase",
+      "name": "supabase.storage_list",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "supabase_storage_list"
+    },
+    {
+      "description": "Update rows in an allowlisted knowledge-staging Supabase table with a validated PostgREST filter (Admin-only). Server credentials may bypass PostgREST RLS, so Tower enforces fail-closed Admin RBAC, table/column allowlists, and tenant isolation before issuing any request.",
+      "domain": "supabase",
+      "name": "supabase.update",
+      "source_file": "knowledge.tools.ts",
+      "wire_name": "supabase_update"
+    },
+    {
+      "description": "Read or update non-destructive Supabase Auth config (e.g. password_min_length, security_update_password_require_current_password) via Management API (#1034 / #1419).",
+      "domain": "supabase",
+      "name": "supabase.update_auth_config",
+      "source_file": "supabase.tools.ts",
+      "wire_name": "supabase_update_auth_config"
+    },
+    {
+      "description": "Universal Observe Layer: Returns the dependency graph map.",
+      "domain": "system",
+      "name": "system.dependencies",
+      "source_file": "system.summary.tools.ts",
+      "wire_name": "system_dependencies"
+    },
+    {
+      "description": "Evidence-based deployment & system diagnosis across 6 truth dimensions (providerHealth, serviceHealth, releaseIntegrity, dependencyHealth, schemaParity, userJourneyHealth). Supports intents: is_deploy_correct, root_cause, is_healthy, release_verify, incident_timeline, change_impact.",
+      "domain": "system",
+      "name": "system.diagnose",
+      "source_file": "diagnostic.tools.ts",
+      "wire_name": "system_diagnose"
+    },
+    {
+      "description": "Safe remediation planning gate (plan-only): precondition checks + approval token + idempotency + post-action verification. Does NOT execute live restart/redeploy until an adapter is wired; returns executed:false.",
+      "domain": "system",
+      "name": "system.execute",
+      "source_file": "remediation.tools.ts",
+      "wire_name": "system_execute"
+    },
+    {
+      "description": "Ping all backend services and report their HTTP health status",
+      "domain": "system",
+      "name": "system.health",
+      "source_file": "system.tools.ts",
+      "wire_name": "system_health"
+    },
+    {
+      "description": "DAG Execution Planner: Generates dependency-aware execution plans, computes topological execution waves, validates DAG acyclic invariants, and synthesizes remediation plans from diagnostic failure layers.",
+      "domain": "system",
+      "name": "system.plan",
+      "source_file": "planning.tools.ts",
+      "wire_name": "system_plan"
+    },
+    {
+      "description": "Get a high-level summary of all SupremeAI services — availability, roles, and capabilities",
+      "domain": "system",
+      "name": "system.summary",
+      "source_file": "system.tools.ts",
+      "wire_name": "system_summary"
+    },
+    {
+      "description": "Post-Action Verification Gate: Validates execution results and service states against empirical evidence contracts. Fail-closed: unverified evidence never produces a verified outcome.",
+      "domain": "system",
+      "name": "system.verify",
+      "source_file": "planning.tools.ts",
+      "wire_name": "system_verify"
+    },
+    {
+      "description": "Computes an immutable ReleaseCandidate provenance record comparing GitHub source commit, Render deployed commit, Redis parity, Supabase schema parity, and smoke health.",
+      "domain": "system",
+      "name": "system.verify_release",
+      "source_file": "diagnostic.tools.ts",
+      "wire_name": "system_verify_release"
+    },
+    {
+      "description": "Get one system_config by key.",
+      "domain": "misc",
+      "name": "system_config_get",
+      "source_file": "tool-policy.tools.ts",
+      "wire_name": "system_config_get"
+    },
+    {
+      "description": "List system_configs (key-value SSOT) from the Control-Plane store.",
+      "domain": "misc",
+      "name": "system_config_list",
+      "source_file": "tool-policy.tools.ts",
+      "wire_name": "system_config_list"
+    },
+    {
+      "description": "Set a system_config (key-value SSOT). Write-through cache invalidate + audit.",
+      "domain": "misc",
+      "name": "system_config_set",
+      "source_file": "tool-policy.tools.ts",
+      "wire_name": "system_config_set"
+    },
+    {
+      "description": "SupremeAI Master Autonomous Diagnostic & Safe Remediation Orchestrator. Correlates 5 layers in parallel (Topology, Runtime, Release SHA, Cross-Platform Parity, and AST Code Intelligence), evaluates deterministic root-cause rules, computes TruthMatrix + EvidenceHash + GO/NO_GO ReleaseGate, and option",
+      "domain": "misc",
+      "name": "system_deep_diagnose",
+      "source_file": "master_diagnose.tools.ts",
+      "wire_name": "system_deep_diagnose"
+    },
+    {
+      "description": "Perform an in-depth reality check of SupremeAI infrastructure: detects cold-start latency, verifies read/write integrity, inspects Redis quotas, and checks Free-Tier usage boundaries.",
+      "domain": "misc",
+      "name": "system_deep_health",
+      "source_file": "deep.health.tools.ts",
+      "wire_name": "system_deep_health"
+    },
+    {
+      "description": "Run a multi-platform commit/schema/secret parity audit",
+      "domain": "misc",
+      "name": "system_parity_audit",
+      "source_file": "parity.tools.ts",
+      "wire_name": "system_parity_audit"
+    },
+    {
+      "description": "List secret/env NAMES (never values) across Infisical/Cloudflare/Vercel/Supabase",
+      "domain": "misc",
+      "name": "system_secret_names_inventory",
+      "source_file": "parity.tools.ts",
+      "wire_name": "system_secret_names_inventory"
+    },
+    {
+      "description": "Record a liveness heartbeat for a registered teleport client and return its presence (online within the 90s window). Fail-closed: unknown/unregistered clients are rejected.",
+      "domain": "teleport",
+      "name": "teleport.client_heartbeat",
+      "source_file": "teleport.tools.ts",
+      "wire_name": "teleport_client_heartbeat"
+    },
+    {
+      "description": "List all teleport device presence records with online/stale flags (90s window) — registry-truth only, no mock devices.",
+      "domain": "teleport",
+      "name": "teleport.device_status",
+      "source_file": "teleport.tools.ts",
+      "wire_name": "teleport_device_status"
+    },
+    {
+      "description": "Supreme Teleport Phase 1: dispatch a user prompt to a registered local device/client (target: client_id or 'all'). Fail-closed: missing/unknown target or empty prompt is rejected. Origin records how the command arrived (telegram/dashboard/api).",
+      "domain": "teleport",
+      "name": "teleport.task_dispatch",
+      "source_file": "teleport.tools.ts",
+      "wire_name": "teleport_task_dispatch"
+    },
+    {
+      "description": "List Supreme Teleport dispatch tasks (urgent first). Filter by target client, state (queued/succeeded/failed) or tenant. Read-only queue view for the dashboard/telegram selectors.",
+      "domain": "teleport",
+      "name": "teleport.task_list",
+      "source_file": "teleport.tools.ts",
+      "wire_name": "teleport_task_list"
+    },
+    {
+      "description": "Report the honest terminal result of a dispatched teleport task (succeeded | failed + output). Rejects unknown tasks and double-reports — a terminal task can never be rewritten (no fake success).",
+      "domain": "teleport",
+      "name": "teleport.task_report",
+      "source_file": "teleport.tools.ts",
+      "wire_name": "teleport_task_report"
+    },
+    {
+      "description": "Re-activate a suspended tenant. Global-admin only.",
+      "domain": "tenant",
+      "name": "tenant.activate",
+      "source_file": "tenant.tools.ts",
+      "wire_name": "tenant_activate"
+    },
+    {
+      "description": "Create a new isolated tenant (admin/customer). Each tenant gets its own admin token and can connect its own AI clients. Global-admin only.",
+      "domain": "tenant",
+      "name": "tenant.create",
+      "source_file": "tenant.tools.ts",
+      "wire_name": "tenant_create"
+    },
+    {
+      "description": "List all tenants (admin & customer) with their status, plan, and limits. Global-admin only.",
+      "domain": "tenant",
+      "name": "tenant.list",
+      "source_file": "tenant.tools.ts",
+      "wire_name": "tenant_list"
+    },
+    {
+      "description": "Rotate a tenant's admin token (old token stops working immediately). Global-admin only.",
+      "domain": "tenant",
+      "name": "tenant.rotate_admin_token",
+      "source_file": "tenant.tools.ts",
+      "wire_name": "tenant_rotate_admin_token"
+    },
+    {
+      "description": "Suspend a tenant — all its AI clients immediately lose access. Global-admin only.",
+      "domain": "tenant",
+      "name": "tenant.suspend",
+      "source_file": "tenant.tools.ts",
+      "wire_name": "tenant_suspend"
+    },
+    {
+      "description": "Update a tenant's name, description, plan, status, limits, or settings. Global-admin only.",
+      "domain": "tenant",
+      "name": "tenant.update",
+      "source_file": "tenant.tools.ts",
+      "wire_name": "tenant_update"
+    },
+    {
+      "description": "Execute only the next read-only step from a tenant-bound Tiny Brain plan. Tower live handlers and all governance remain in force; approval-required and non-read steps stop for external approval.",
+      "domain": "tiny_brain",
+      "name": "tiny_brain.execute_step",
+      "source_file": "tiny_brain.tools.ts",
+      "wire_name": "tiny_brain_execute_step"
+    },
+    {
+      "description": "",
+      "domain": "tiny_brain",
+      "name": "tiny_brain.experience",
+      "source_file": "tiny_brain.tools.ts",
+      "wire_name": "tiny_brain_experience"
+    },
+    {
+      "description": "Create a bounded Bangla/Banglish/English task plan via Tiny Brain. It may surface tenant-scoped verified strategy guidance when the trusted Gateway supplies tenant context and learning storage is configured. It does not execute tools or call a model; execution and live model selection remain in the ",
+      "domain": "tiny_brain",
+      "name": "tiny_brain.route",
+      "source_file": "tiny_brain.tools.ts",
+      "wire_name": "tiny_brain_route"
+    },
+    {
+      "description": "Get health & availability status from the configured Tiny Brain deployment (TINY_BRAIN_URL). Disabled when TINY_BRAIN_URL is unset.",
+      "domain": "tiny_brain",
+      "name": "tiny_brain.top_ai",
+      "source_file": "tiny_brain.tools.ts",
+      "wire_name": "tiny_brain_top_ai"
+    },
+    {
+      "description": "Submit criterion-level results to Tiny Brain's allowlisted verifier aggregator. This never executes actions or writes learning records; an allowlisted Gateway verifier must supply evidence hashes already observed in this run.",
+      "domain": "tiny_brain",
+      "name": "tiny_brain.verify_outcome",
+      "source_file": "tiny_brain.tools.ts",
+      "wire_name": "tiny_brain_verify_outcome"
+    },
+    {
+      "description": "Remove a tool capability rule by (pattern_type, pattern). Reverts to default classification for that tool.",
+      "domain": "misc",
+      "name": "tool_capabilities_clear",
+      "source_file": "tool-capabilities.tools.ts",
+      "wire_name": "tool_capabilities_clear"
+    },
+    {
+      "description": "List all tool capability rules from the tool_capabilities SSOT (pattern-based, priority-ordered).",
+      "domain": "misc",
+      "name": "tool_capabilities_list",
+      "source_file": "tool-capabilities.tools.ts",
+      "wire_name": "tool_capabilities_list"
+    },
+    {
+      "description": "Add or update a tool capability rule (upsert on pattern_type+pattern). Write-through cache invalidate + audit.",
+      "domain": "misc",
+      "name": "tool_capabilities_set",
+      "source_file": "tool-capabilities.tools.ts",
+      "wire_name": "tool_capabilities_set"
+    },
+    {
+      "description": "Remove a dynamic tool-access grant (reverts to static classification for that scope/tool).",
+      "domain": "misc",
+      "name": "tool_policy_clear",
+      "source_file": "tool-policy.tools.ts",
+      "wire_name": "tool_policy_clear"
+    },
+    {
+      "description": "List dynamic tool-access grants from the Control-Plane policy store (SSOT). Filter by scope_type/scope_value.",
+      "domain": "misc",
+      "name": "tool_policy_list",
+      "source_file": "tool-policy.tools.ts",
+      "wire_name": "tool_policy_list"
+    },
+    {
+      "description": "Set a dynamic tool-access grant: (scope_type, scope_value) → tool_name allow/deny. Write-through cache invalidate + audit.",
+      "domain": "misc",
+      "name": "tool_policy_set",
+      "source_file": "tool-policy.tools.ts",
+      "wire_name": "tool_policy_set"
+    },
+    {
+      "description": "",
+      "domain": "misc",
+      "name": "tower_catalog",
+      "source_file": "tower.catalog.ts",
+      "wire_name": "tower_catalog"
+    },
+    {
+      "description": "Return the AUTHORITATIVE contract of one tool: description, risk class, annotations and parameter schema,",
+      "domain": "misc",
+      "name": "tower_describe",
+      "source_file": "tower.catalog.ts",
+      "wire_name": "tower_describe"
+    },
+    {
+      "description": "Execute ANY registered tower tool by name, keeping the target's own validation, RBAC, per-tool rate limit,",
+      "domain": "misc",
+      "name": "tower_invoke",
+      "source_file": "tower.catalog.ts",
+      "wire_name": "tower_invoke"
+    },
+    {
+      "description": "Trigger a background task in Trigger.dev.",
+      "domain": "trigger",
+      "name": "trigger.run_task",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "trigger_run_task"
+    },
+    {
+      "description": "Create a new UptimeRobot HTTP(S) monitor. Additive only — never touches an existing monitor.",
+      "domain": "uptimerobot",
+      "name": "uptimerobot.create_monitor",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "uptimerobot_create_monitor"
+    },
+    {
+      "description": "Fetch UptimeRobot monitors and their status.",
+      "domain": "uptimerobot",
+      "name": "uptimerobot.get_monitors",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "uptimerobot_get_monitors"
+    },
+    {
+      "description": "Pause, resume, or permanently delete an UptimeRobot monitor. Pause/resume are reversible; delete is not and requires HITL approval.",
+      "domain": "uptimerobot",
+      "name": "uptimerobot.set_monitor_status",
+      "source_file": "integrations.tools.ts",
+      "wire_name": "uptimerobot_set_monitor_status"
+    }
+  ]
+}

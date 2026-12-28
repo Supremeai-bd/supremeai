@@ -42,6 +42,14 @@ function getTinyBrainExperienceHeaders(): Record<string, string> {
   return headers;
 }
 
+// বাংলা মন্তব্য (#2994): ব্রেইন-সাইড capabilities[].name স্কিমা ^[A-Za-z0-9_-]+$ —
+// এই টুলের নিজস্ব preferred_capabilities চুক্তিও (নিচে L182) এই প্যাটার্নই। মার্কেটপ্লেস
+// মেটা-টুলের স্পেসসহ প্রদর্শন-নাম (যেমন "PR Reviewer") স্ন্যাপশটে ঢুকলে ব্রেইন
+// /v1/brain/route 422 string_pattern_mismatch দেয় (প্রমাণ: issue #2994-র লাইভ reproduction)
+// — তাই candidate সংগ্রহেই fail-closed ফিল্টার; স্লাগিফাই নয়, কারণ ক্যাটালগ describe()
+// পরিবর্তিত নাম চিনত না (hasValidatedPlanContracts সেই প্ল্যান যেভাবেই বাতিল করত)।
+const BRAIN_CAPABILITY_NAME_PATTERN = /^[A-Za-z0-9_-]{1,96}$/;
+
 type BrainCapability = {
   name: string;
   domain: string;
@@ -80,6 +88,9 @@ function discoverForPrompt(prompt: string, catalog: TowerToolCatalog): {
   const candidates = new Map<string, { summary: string; score: number }>();
   for (const term of terms) {
     for (const item of catalog.search({ query: term, limit: 8 }).tools) {
+      // বাংলা মন্তব্য (#2994): ব্রেইন-স্কিমা-অসঙ্গত নাম (স্পেস/ইউনিকোড) এখানেই বাদ —
+      // মেটা-টুল (dynamic policy-তে Forbidden) কখনো বৈধ প্ল্যান-ক্যাপাবিলিটি নয়।
+      if (!BRAIN_CAPABILITY_NAME_PATTERN.test(item.name)) continue;
       const current = candidates.get(item.name);
       candidates.set(item.name, { summary: item.summary, score: (current?.score ?? 0) + 1 });
     }
