@@ -1,16 +1,14 @@
 {
   "counts": {
-    "manual_missing_on_disk": 3,
+    "manual_missing_on_disk": 1,
     "manual_tools": 75,
-    "ops_cli": 326,
+    "ops_cli": 328,
     "tower_tools": 210
   },
-  "generatedAt": "2026-12-28T22:36:47Z",
+  "generatedAt": "2026-12-28T23:07:55Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [
-    "ops/ci/catalog_metadata.py",
-    "ops/ci/measure_detectors.py",
-    "ops/ci/session_state.py"
+    "ops/ci/catalog_metadata.py"
   ],
   "ops_cli": [
     {
@@ -2154,6 +2152,24 @@
     },
     {
       "flags": [
+        "--root",
+        "--format",
+        "--json",
+        "--fail-under"
+      ],
+      "has_format_flag": true,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python3 ops/ci/measure_detectors.py --fail-under 100",
+        "help_safe": true
+      },
+      "path": "ops/ci/measure_detectors.py",
+      "purpose": "Measurement labs (B7) — ইচ্ছা করে-ভাঙা fixture দিয়ে detector মাপা।",
+      "supports_json": true
+    },
+    {
+      "flags": [
         "--input",
         "--self-test"
       ],
@@ -2179,13 +2195,20 @@
       "supports_json": false
     },
     {
-      "flags": [],
-      "has_format_flag": false,
+      "flags": [
+        "--root",
+        "--roots",
+        "--apply",
+        "--check",
+        "--format",
+        "--json"
+      ],
+      "has_format_flag": true,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/migrate_numbered_keys.py",
       "purpose": "Migrate GEMINI/GROQ/OPENROUTER base-key reads to resolve_numbered_key.",
-      "supports_json": false
+      "supports_json": true
     },
     {
       "flags": [
@@ -3608,6 +3631,26 @@
       "path": "ops/ci/service_latency_probe.py",
       "purpose": "Read-only HTTP probe for SupremeAI Render / Cloudflare / Supabase endpoints.",
       "supports_json": false
+    },
+    {
+      "flags": [
+        "--json",
+        "--file",
+        "--task",
+        "--steps",
+        "--force",
+        "--evidence"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python3 ops/ci/session_state.py --help",
+        "help_safe": true
+      },
+      "path": "ops/ci/session_state.py",
+      "purpose": "JSON session state (C6 হালকা সংস্করণ) — multi-step ops-এর resume-able state।",
+      "supports_json": true
     },
     {
       "flags": [
