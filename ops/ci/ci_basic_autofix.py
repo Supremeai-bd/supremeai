@@ -112,6 +112,14 @@ ALLOWLIST = {
         ),
         "reason": "stale secret graph artifacts",
     },
+    # P0 autofix expansion (2026-12-28): script index — generator --check এখনই main-এ
+    # stale ধরা পড়েছে; নতুন script যোগ হলে index regen + commit-back হবে।
+    "script_index_regen": {
+        "check_cmd": [sys.executable, "ops/ops/generate_script_index.py", "--check"],
+        "cmd": [sys.executable, "ops/ops/generate_script_index.py"],
+        "allowed_paths": ("ops/ops/_INDEX.md",),
+        "reason": "stale script index (derived ops inventory)",
+    },
 }
 
 
