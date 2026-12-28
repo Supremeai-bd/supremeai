@@ -552,3 +552,11 @@ tools:
     command: python3 ops/ci/artifact_preview.py --json
     requires: Python 3.11+
     help_safe: true
+
+  - path: ops/ops/guard_test_gen.py
+    category: ops
+    purpose: Generate a guard-test draft from a security/red-team finding (Decepticon #3 lite).
+    when: Turning a verified finding into a regression guard test.
+    command: python ops/ops/guard_test_gen.py --help
+    requires: Python 3.11+
+    help_safe: true
