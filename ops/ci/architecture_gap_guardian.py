@@ -82,6 +82,7 @@ import argparse
 import ast
 import json
 import re
+import subprocess  # nosec B404 - static argv only
 import sys
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -1951,6 +1952,16 @@ def _unreachable_summary(report: Report) -> dict:
 
 
 # ── baseline / ratchet ──────────────────────────────────────────────────────
+def _current_git_sha() -> str:
+    try:
+        out = subprocess.run(  # nosec B603 B607 - static argv
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, timeout=30, check=False
+        )
+        return out.stdout.strip() or "unknown"
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+
+
 def load_baseline() -> Optional[dict]:
     try:
         return json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
@@ -2226,12 +2237,53 @@ def self_test() -> int:
 
 
 # ── main ────────────────────────────────────────────────────────────────────
+def stamp_baseline(path: Path, measured_sha: str, now: Optional[str] = None) -> dict:
+    """বাংলা: frozen baseline-এ ``generatedAt`` ও ``measured_at_sha`` লেখে।
+
+    শুধু মানুষের নেতৃত্বে baseline refresh-এর পরে ডাকা হয় (``--stamp-baseline``),
+    প্রতিটা ``--write``-এ নয় — নইলে frozen ফাইল প্রতিবার বদলে churn তৈরি হতো।
+    """
+    from datetime import datetime, timezone
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["generatedAt"] = now or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    data["measured_at_sha"] = measured_sha
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return data
+
+
+def baseline_freshness_note(baseline: Optional[dict], now: Optional[str] = None) -> str:
+    """বাংলা: ``--check``-এর তথ্য-বার্তা। ``generatedAt`` না থাকলে স্পষ্ট warning।"""
+    from datetime import datetime, timezone
+
+    stamp = (baseline or {}).get("generatedAt")
+    if not stamp:
+        return "WARNING: baseline-এ generatedAt নেই — `--stamp-baseline` দিয়ে refresh-এর সময় লিখুন"
+    try:
+        then = datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return f"WARNING: baseline-এর generatedAt পড়া যায়নি: {stamp!r}"
+    current = (
+        datetime.strptime(now, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        if now
+        else datetime.now(timezone.utc)
+    )
+    age_days = (current - then).days
+    sha = (baseline or {}).get("measured_at_sha", "unknown")
+    return f"baseline generatedAt {stamp} ({age_days} দিন আগে; sha {sha})"
+
+
 def main(argv: Optional[Iterable[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="exit 1 on new unreachable modules")
     parser.add_argument("--json", action="store_true", help="print the JSON report to stdout")
     parser.add_argument("--self-test", action="store_true", help="run built-in checks")
     parser.add_argument("--write", action="store_true", help="write artifacts (mmd + json)")
+    parser.add_argument(
+        "--stamp-baseline",
+        action="store_true",
+        help="baseline-এ generatedAt/measured_at_sha লেখো (শুধু গেট পাস করলে)",
+    )
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     if args.self_test:
@@ -2286,6 +2338,21 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         print(f"wrote {OUT_JSON.relative_to(ROOT)}")
         if update_readme(report):
             print("updated README.md architecture section")
+
+    if args.stamp_baseline:
+        baseline_now = load_baseline() or {}
+        blocking = (
+            check_dangling(report, baseline_now)
+            or check_against_baseline(report, baseline_now)
+            or check_cycles(report, baseline_now)
+        )
+        if blocking:
+            print("REFUSED: গেট লাল — baseline stamp করা যাবে না। আগে `--check` পাস করুন।")
+            return 1
+        sha = _current_git_sha()
+        stamp_baseline(BASELINE_PATH, sha)
+        print(f"stamped {BASELINE_PATH.relative_to(ROOT)} (sha {sha})")
+        return 0
 
     if args.check:
         baseline = load_baseline()
@@ -2347,6 +2414,8 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
                 f"\nWARNING: stale generated artifact(s): {', '.join(stale_artifacts)} "
                 "— run `python scripts/ci/architecture_gap_guardian.py --write` to refresh."
             )
+
+        print(baseline_freshness_note(baseline))
 
         known_cycles = cycles_from_baseline(baseline)
         if known_cycles:
