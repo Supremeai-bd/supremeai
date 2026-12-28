@@ -44,7 +44,7 @@ jobs:
     # নির্ভর নয়। প্রবাহ: fast-preflight → priority-retry (failed job recheck) →
     # rank-gate (pass হলেই rank list) → ভারী lane।
     if: >-
-      (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
+      (github.event_name == 'pull_request' || (github.event_name == 'pull_request_review' && github.event.review.state == 'approved')) &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
@@ -97,7 +97,7 @@ jobs:
     # শুধু আগের failed job recheck; fail → নিচের সব skip (fail-fast)।
     needs: [fast-preflight]
     if: >-
-      (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
+      (github.event_name == 'pull_request' || (github.event_name == 'pull_request_review' && github.event.review.state == 'approved')) &&
       github.event.pull_request.base.ref == 'main' &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
@@ -1140,11 +1140,34 @@ jobs:
   # diff-fingerprint cache (একই diff-এ LLM খরচ দ্বিতীয়বার নয়), secret redaction
   # LLM-পাঠানোর আগেই।
   # ── ⑦ Summarize Workflow Warnings (surface hidden warnings in Summary) ──
+  # বাংলা (P0, owner decision 2026-12-27): fast gate/checks fail হলে বাকি heavy
+  # jobs (codeql/trivy/osv) সাথে সাথে cancel — শুধু failed job লাল থাকে।
+  # GitHub-এ cross-job fail-fast native নয়; তাই run cancel API (public
+  # unified-pipeline-এর fail-fast-cancel প্যাটার্নের সমতুল্য)।
+  fail-fast-cancel:
+    name: "Fail-Fast: Cancel Run on Gate Failure"
+    needs: [fast-preflight, priority-retry, checks]
+    if: failure()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel remaining jobs in this workflow run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "### Fail-Fast PR Cancellation"
+            echo "- Run \`${{ github.run_id }}\` was cancelled because an upstream gate (\`fast-preflight\`, \`priority-retry\`, or \`checks\`) failed. Sibling heavy jobs were stopped to save runner minutes; the failed job above stays red for identification."
+          } >> "$GITHUB_STEP_SUMMARY"
+          gh run cancel "${{ github.run_id }}" --repo "${{ github.repository }}" || true
+
   warning-summary:
     name: "Summarize Workflow Warnings"
     if: always() && needs.rank-gate.outputs.is_rank_1 == 'true'
     continue-on-error: true
-    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, battery-coverage, codeql, edge-gateway, branch-freshness, auto-merge, trivy, osv-pr]
+    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, battery-coverage, codeql, edge-gateway, branch-freshness, auto-merge, trivy, osv-pr, fail-fast-cancel]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

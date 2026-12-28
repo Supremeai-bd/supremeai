@@ -379,6 +379,9 @@ jobs:
 
   mirror-sync:
     name: "Public mirror, cross-repo patches & architecture report"
+    # বাংলা (P0, owner decision 2026-12-27): fatal-gate fail হলে mirror sync নয় —
+    # যাচাই পাস না করা SHA public mirror-এ যাবে না।
+    needs: [fatal-gate]
     if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
     uses: ./.github/workflows/_ci-mirror-sync.yml
     permissions:

@@ -15,8 +15,10 @@ on:
 permissions: {}
 
 concurrency:
-  group: pr-ai-review-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  # বাংলা (owner decision 2026-12-27): AI review সমান্তরালে চলে — প্রতি run নিজস্ব
+  # group, কেউ কাউকে cancel/queue করে না (AI review-এর কাজ CI lane থেকে আলাদা)।
+  group: pr-ai-review-${{ github.event.pull_request.number || github.ref }}-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   ai-review:

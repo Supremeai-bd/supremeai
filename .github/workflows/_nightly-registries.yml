@@ -32,6 +32,7 @@ jobs:
   tracker-freshness:
     name: Tracker Freshness Check
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     if: >-
       github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',tracker-freshness,')))
     steps:
@@ -47,6 +48,7 @@ jobs:
   run-guards-registry-check:
     name: Guard Inventory Wiring Check
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     if: >-
       github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',run-guards-registry-check,')))
     steps:
@@ -64,6 +66,7 @@ jobs:
   rate-limit-inventory:
     name: Rate Limit Inventory (B4)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     if: >-
       github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',rate-limit-inventory,')))
     steps:
@@ -79,6 +82,7 @@ jobs:
   memory-backend-census:
     name: Memory Backend Census (B5)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     if: >-
       github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',memory-backend-census,')))
     steps:
@@ -98,6 +102,7 @@ jobs:
     if: >-
       github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',apply-agent-rule-proposals,')))
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
