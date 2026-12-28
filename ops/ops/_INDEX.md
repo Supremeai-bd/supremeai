@@ -527,7 +527,7 @@ at the bottom — the generator preserves them verbatim on every regeneration.
 |---|---|
 | `ops/activate_githooks.py` | Bootstrap `core.hooksPath` for the shipped `.githooks/` enforcement suite. |
 | `ops/audit_run_backend_suites.sh` | Audit driver: run every backend test suite in isolation, one log per suite. |
-| `ops/auto_doctor.py` | ops/ops/auto_doctor.py — Dynamic Auto-Doctor & Self-Healing Watchdog. |
+| `ops/auto_doctor.py` | ops/ops/auto_doctor.py — Dynamic Auto-Doctor & Self-Healing Watchdog; `--share` emits a redacted diagnostics report safe to attach to bug reports. |
 | `ops/check_app_boots.sh` | STABILIZE — Boot test script |
 | `ops/check_no_requests_in_backend.sh` | R2 FIX — CI guard: block `import requests` / `requests.X(` in backend code. |
 | `ops/ci-full-audit.sh` | SupremeAI weekly full CI audit (.github/actions/deep-audit → ops-maintenance deep-audit). Non-blocking: |
