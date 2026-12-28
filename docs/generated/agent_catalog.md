@@ -405,7 +405,7 @@
 | `ops/ci/mirror_registry_guard.py` | mirror_registry_guard — unified mirror registry lint (Issue #990 Phase 3 + #996 P1.1 W0). | no | - |
 | `ops/ci/mission_control_status.py` | mission_control_status.py — OS pillar: aggregate Guardian/Memory gate status. | no | - |
 | `ops/ci/mission_passk.py` | Mission-suite pass^k harness — the first honest reliability scoreboard in CI. | no | - |
-| `ops/ci/module_layout_guard.py` | module_layout_guard — কোডবেসের **বিন্যাস** মাপে, মানচিত্র লেখে, shrink-only র‍্যাচেট রাখে। | no | - |
+| `ops/ci/module_layout_guard.py` | module_layout_guard — কোডবেসের **বিন্যাস** মাপে, মানচিত্র লেখে, shrink-only র‍্যাচেট রাখে। | yes | - |
 | `ops/ci/new_code_budget_guard.py` | new_code_budget_guard.py — stop NEW bloat at the door (audit 2026-12-07, Batch 4). | yes | - |
 | `ops/ci/new_tool_scaffold.py` | New-tool scaffold — ops/ci-তে নতুন script যোগের 7-phase SOP-এর generator। | yes | yes |
 | `ops/ci/nightly_bisect.py` | On-failure bounded `git bisect` helper for the nightly full-suite ratchet job. | no | - |
@@ -428,7 +428,7 @@
 | `ops/ci/plan_render_deploys.py` | Plan Render deploy and rollback matrices from the canonical service registry. | no | - |
 | `ops/ci/pr_auto_merge_freshness.py` | Fail-closed freshness gate for the native PR auto-merge lane. | no | - |
 | `ops/ci/pr_branch_freshness.py` | Warning-only pre-push freshness check for the exact commits Git will push. | no | - |
-| `ops/ci/pr_ci_runs.py` | PR CI runs after #2220 phase 4: one definition of "a PR's unified-pipeline run" + Rank-1 d | no | - |
+| `ops/ci/pr_ci_runs.py` | PR CI runs after #2220 phase 4: one definition of "a PR's unified-pipeline run" + Rank-1 d | yes | - |
 | `ops/ci/pr_github_status_labels.py` | Live GitHub PR status label derivation helper for sync_pr_queue_labels. | no | - |
 | `ops/ci/pr_impact_context.py` | pr_impact_context.py — PR-এর deterministic blast-radius (AI PR Review-এর জন্য)। | no | - |
 | `ops/ci/pr_improvement_regression_guard.py` | PR Improvement & Zero-Regression Evaluator — S07 (task #486). | no | - |
