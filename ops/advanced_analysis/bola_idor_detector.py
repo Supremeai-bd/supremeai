@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 import ast
-import os
 import sys
+
+from ast_scan_common import (  # sibling module (script dir on sys.path)
+    full_call_name,
+    scan_directory,
+)
 
 
 class BolaIdorVisitor(ast.NodeVisitor):
@@ -45,33 +49,7 @@ class BolaIdorVisitor(ast.NodeVisitor):
         self.generic_visit(node)
 
     def _get_full_call_name(self, node):
-        if isinstance(node, ast.Name):
-            return node.id
-        elif isinstance(node, ast.Attribute):
-            base = self._get_full_call_name(node.value)
-            if base:
-                return f"{base}.{node.attr}"
-            return node.attr
-        return None
-
-def scan_directory(directory):
-    overall_error = False
-    for root, dirs, files in os.walk(directory):
-        dirs[:] = [d for d in dirs if d not in (".venv", "venv", "site-packages", "__pycache__", "tests", "examples")]
-        for file in files:
-            if file.endswith(".py"):
-                filepath = os.path.join(root, file)
-                with open(filepath, encoding="utf-8") as f:
-                    try:
-                        source = f.read()
-                        tree = ast.parse(source, filename=filepath)
-                        visitor = BolaIdorVisitor(filepath)
-                        visitor.visit(tree)
-                        if visitor.has_error:
-                            overall_error = True
-                    except Exception as parse_error:
-                        print(f"Skipping unparsable file {filepath}: {parse_error}", file=sys.stderr)
-    return overall_error
+        return full_call_name(node)
 
 def main():
     if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
@@ -80,7 +58,7 @@ def main():
     target_dir = sys.argv[1] if len(sys.argv) > 1 else "backend"
     print(f"[INFO] Scanning {target_dir} for BOLA/IDOR vulnerabilities...")
 
-    overall_error = scan_directory(target_dir)
+    overall_error = scan_directory(target_dir, BolaIdorVisitor)
 
     if overall_error:
         print("\nFix: Ensure all database queries in endpoints are scoped with tenant_id or user_id.")
