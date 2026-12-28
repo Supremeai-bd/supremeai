@@ -20,33 +20,110 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 2863
+  - pr: 2943
     repo: supremeai
     level: 2
     lane: agent
     status: open
     reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 2866
+  - pr: 2944
     repo: supremeai
     level: 2
     lane: agent
     status: open
     reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 2871
-    repo: supremeai
+  - pr: 1327
+    repo: supremeai-public
     level: 2
-    lane: agent
+    lane: owner-merge
     status: open
     reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 2883
-    repo: supremeai
+  - pr: 1328
+    repo: supremeai-public
     level: 2
-    lane: agent
+    lane: owner-merge
     status: open
     reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 2884
-    repo: supremeai
+  - pr: 1329
+    repo: supremeai-public
     level: 2
-    lane: agent
+    lane: owner-merge
+    status: needs-fix
+    fix_note: "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1330
+    repo: supremeai-public
+    level: 2
+    lane: owner-merge
     status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1331
+    repo: supremeai-public
+    level: 2
+    lane: owner-merge
+    status: needs-fix
+    fix_note: "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1332
+    repo: supremeai-public
+    level: 2
+    lane: owner-merge
+    status: needs-fix
+    fix_note: "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1334
+    repo: supremeai-public
+    level: 2
+    lane: owner-merge
+    status: needs-fix
+    fix_note: "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1335
+    repo: supremeai-public
+    level: 2
+    lane: owner-merge
+    status: needs-fix
+    fix_note: "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1336
+    repo: supremeai-public
+    level: 2
+    lane: owner-merge
+    status: needs-fix
+    fix_note: "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1337
+    repo: supremeai-public
+    level: 2
+    lane: owner-merge
+    status: needs-fix
+    fix_note: "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1338
+    repo: supremeai-public
+    level: 2
+    lane: owner-merge
+    status: needs-fix
+    fix_note: "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1339
+    repo: supremeai-public
+    level: 2
+    lane: owner-merge
+    status: needs-fix
+    fix_note: "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1340
+    repo: supremeai-public
+    level: 2
+    lane: owner-merge
+    status: needs-fix
+    fix_note: "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1341
+    repo: supremeai-public
+    level: 2
+    lane: owner-merge
+    status: needs-fix
+    fix_note: "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
     reason: "auto-reconcile: live open PR (lowest-first)"
