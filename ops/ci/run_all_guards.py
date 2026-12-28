@@ -209,6 +209,7 @@ GUARDS: list[list[str]] = [
     # and .env.example drifted 57 vars behind the registry unnoticed.
     ["python", "ops/ci/generate_env_example.py", "--check"],
     ["python", "ops/ci/generate_agent_catalog.py", "--check"],
+    ["python", "ops/ci/verification_labs.py", "--json"],
     # launch_package_guard (#1748): config-এ যে package npx/uvx/pipx/docker দিয়ে চালানো হয়
     # তার প্রতিটি reviewed manifest-এ থাকতে হবে — 14টার মধ্যে 11টা phantom package ধরা
     # পড়েছিল (slopsquatting ঝুঁকি)। --verify-online শুধু full lane-এ (network)।
