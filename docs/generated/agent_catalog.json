@@ -2,10 +2,10 @@
   "counts": {
     "manual_missing_on_disk": 0,
     "manual_tools": 69,
-    "ops_cli": 325,
+    "ops_cli": 324,
     "tower_tools": 210
   },
-  "generatedAt": "2026-12-28T20:32:14Z",
+  "generatedAt": "2026-12-28T22:02:43Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -2318,20 +2318,6 @@
       "manual": null,
       "path": "ops/ci/new_code_budget_guard.py",
       "purpose": "new_code_budget_guard.py — stop NEW bloat at the door (audit 2026-12-07, Batch 4).",
-      "supports_json": true
-    },
-    {
-      "flags": [
-        "--purpose",
-        "--write",
-        "--root",
-        "--json"
-      ],
-      "has_format_flag": false,
-      "has_main": true,
-      "manual": null,
-      "path": "ops/ci/new_tool_scaffold.py",
-      "purpose": "New-tool scaffold — ops/ci-তে নতুন script যোগের 7-phase SOP-এর generator।",
       "supports_json": true
     },
     {
