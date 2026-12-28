@@ -32,6 +32,9 @@ public-mirror/** -filter -diff -merge -text
 AGENTS.md merge=ours
 config/ci/module_layout_baseline.json merge=ours
 docs/architecture/MODULE_MAP.md merge=ours
+docs/generated/agent_catalog.json merge=ours
+docs/generated/agent_catalog.md merge=ours
+docs/generated/repo_surface_manifest.json merge=ours
 ops/ops/_INDEX.md merge=ours
 
 # Unified diff artifacts contain whitespace-prefixed blank context lines by format.
