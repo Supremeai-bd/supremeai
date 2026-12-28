@@ -469,3 +469,31 @@ tools:
     command: python ops/ci/brain_shadow_report.py --help
     requires: Python; network egress to the configured Supabase project; SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY env for actual runs
     help_safe: true
+  - path: ops/ci/scope_intake.py
+    category: ops
+    purpose: Validate Tower/agent task scope files and enforce file/branch targets before pushes (B3 scope intake).
+    when: Before a Tower sweep or slice push.
+    command: python3 ops/ci/scope_intake.py --help
+    requires: Python 3.11+
+    help_safe: true
+  - path: ops/ci/measure_detectors.py
+    category: ops
+    purpose: Measure detector catch-rates on known-bad fixture cases (B7 measurement labs).
+    when: Weekly detector health measurement; Tier-2 acceptance evidence.
+    command: python3 ops/ci/measure_detectors.py --fail-under 100
+    requires: Python 3.11+; detector scripts present in tree
+    help_safe: true
+  - path: ops/ci/session_state.py
+    category: ops
+    purpose: Lightweight JSON session state for multi-step ops with atomic writes and resume (C6).
+    when: Multi-step deploy/reconcile runs that must survive interruption.
+    command: python3 ops/ci/session_state.py --help
+    requires: Python 3.11+
+    help_safe: true
+  - path: ops/ci/catalog_metadata.py
+    category: ops
+    purpose: Per-tool metadata overlay (version, test coverage) over the agent catalog (C4).
+    when: After adding ops scripts; catalog metadata drift check.
+    command: python3 ops/ci/catalog_metadata.py --write
+    requires: Python 3.11+
+    help_safe: true
