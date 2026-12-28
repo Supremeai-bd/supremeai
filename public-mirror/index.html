@@ -48,11 +48,10 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" sizes="any" />
-    <!-- Audit F9 (2026-11-25): the manual /manifest.json link was a duplicate —
-         vite-plugin-pwa generates /manifest.webmanifest and injects its own
-         <link rel="manifest"> at build time (both shipped in the deployed HTML).
-         Keep only the generated manifest; public/manifest.json stays for
-         anything that still fetches it directly. -->
+    <!-- Manifest single source: public/manifest.json (vite-plugin-pwa generation
+         disabled in vite.config.ts) — previously two manifest definitions drifted
+         apart (public copy had lang/categories/orientation the generated one lacked). -->
+    <link rel="manifest" href="/manifest.json" />
     <link rel="canonical" href="https://supremeai-studio.pages.dev/" />
     <link rel="alternate" hreflang="en" href="https://supremeai-studio.pages.dev/" />
     <link rel="alternate" hreflang="bn" href="https://supremeai-studio.pages.dev/?lang=bn" />
@@ -65,7 +64,16 @@
     />
   </head>
   <body>
-    <script>(function(){try{var p=new URLSearchParams(location.search).get("lang");if(p==="bn"||p==="en"){document.documentElement.lang=p;}}catch(e){}})();</script>
+    <script>
+      (function () {
+        try {
+          var p = new URLSearchParams(location.search).get('lang');
+          if (p === 'bn' || p === 'en') {
+            document.documentElement.lang = p;
+          }
+        } catch (e) {}
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

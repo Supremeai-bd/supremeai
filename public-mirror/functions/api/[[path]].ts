@@ -125,9 +125,6 @@ export async function onRequest(context: PagesContext): Promise<Response> {
         incomingUrl.pathname === '/api/v1/status' ||
         incomingUrl.pathname === '/api/v1/dashboard' ||
         incomingUrl.pathname === '/api/v1/health/live' ||
-        // Workspace routes are served edge-side (functions/api/workspace/browser-live/[[path]].ts). If they ever fall through to this proxy
-        // (e.g. the edge function is not deployed alongside it), a stale upstream must still retry the
-        // canonical core origin instead of silently returning a bare 404.
         incomingUrl.pathname.startsWith('/api/workspace/browser-live'));
     if (
       !upstreamResponse.ok &&
