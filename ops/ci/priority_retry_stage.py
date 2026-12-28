@@ -74,7 +74,7 @@ def detail_text(code: object) -> str:
     return "n/a"
 
 
-def _api_json(url: str, token: str) -> tuple[int, Any]:
+def _api_raw(url: str, token: str) -> tuple[int, bytes | None]:
     req = urllib.request.Request(
         url,
         headers={
@@ -87,32 +87,27 @@ def _api_json(url: str, token: str) -> tuple[int, Any]:
     )
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310 - env-owned https API URL (fixed scheme/host)
-            return resp.status, json.loads(resp.read().decode("utf-8") or "{}")
+            return resp.status, resp.read()
     except urllib.error.HTTPError as exc:
-        return exc.code, {}
+        return exc.code, None
+    except Exception:  # noqa: BLE001 — fallback-ই ডিফল্ট আচরণ
+        return -1, None
+
+
+def _api_json(url: str, token: str) -> tuple[int, Any]:
+    status, raw = _api_raw(url, token)
+    if raw is None:
+        return status, {}
+    try:
+        return status, json.loads(raw.decode("utf-8") or "{}")
     except Exception:  # noqa: BLE001 — fallback-ই ডিফল্ট আচরণ
         return -1, {}
 
 
 def _api_text(url: str, token: str) -> tuple[int, str]:
     """Job log plain-text পড়া (JSON নয়) — ত্রুটি হলে (-1, "")।"""
-    req = urllib.request.Request(
-        url,
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-            "User-Agent": "SupremeAI-Priority-Retry",
-        },
-        method="GET",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310 - fixed https API host (same as _api_json)
-            return resp.status, resp.read().decode("utf-8", errors="replace")
-    except urllib.error.HTTPError as exc:
-        return exc.code, ""
-    except Exception:  # noqa: BLE001 — fallback-ই ডিফল্ট আচরণ
-        return -1, ""
+    status, raw = _api_raw(url, token)
+    return (status, raw.decode("utf-8", errors="replace")) if raw is not None else (status, "")
 
 
 def _discover_prior_failed_jobs(

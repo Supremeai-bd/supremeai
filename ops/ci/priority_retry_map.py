@@ -142,19 +142,4 @@ def failed_job_names(jobs: list[Any]) -> list[str]:
     কোনো job-এর আকৃতি অপ্রত্যাশিত হলে খালি তালিকা (fallback)। cancelled/
     skipped job ব্যর্থ নয়।
     """
-    if not isinstance(jobs, list):
-        return []
-    items = jobs
-    if len(jobs) == 1 and isinstance(jobs[0], dict) and isinstance(jobs[0].get("jobs"), list):
-        items = jobs[0]["jobs"]
-    names: list[str] = []
-    for job in items:
-        if not isinstance(job, dict):
-            return []
-        name = job.get("name")
-        conclusion = job.get("conclusion")
-        if not isinstance(name, str) or conclusion is None:
-            return []
-        if conclusion in _RETRYABLE_JOB_CONCLUSIONS:
-            names.append(name)
-    return sorted(set(names))
+    return [name for name, _ in retryable_failed_jobs(jobs)]
