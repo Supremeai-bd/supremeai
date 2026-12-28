@@ -272,5 +272,68 @@ console.log("[16] genuine disabled-test markers still counted in both diff direc
   }
 }
 
+// বাংলা মন্তব্য (#3001): PR-লেন বনাম main-লেনের চেক-সেট ভিন্ন (PR CI = সাবসেট) —
+// সম্পূর্ণ সেট তুলনা ভুয়া improvement/regression বানায় (প্রমাণ: PR #2995-র
+// ভুল ESCALATE_TO_ADMIN, 18 vs 46) — কেবল কমন চেক-নামে তুলনা বাধ্যতামূলক।
+console.log("[17] CI metrics compare only the common check set (intersection-only)");
+{
+  const candidate = [check("pr-ci", "success"), check("pr-lint", "success")];
+  const baseline = [check("main-ci", "success"), check("main-test", "failure"), check("main-lint", "failure")];
+  const built = buildMetricsFromEvidence(bundle([file(CLEANUP_PATCH)], { candidateChecks: candidate, baselineChecks: baseline }));
+  assertEqual(
+    built.metrics.some((m) => m.name === "passing_checks"),
+    false,
+    "disjoint check sets never invent a passing_checks regression",
+  );
+  assertEqual(
+    built.metrics.some((m) => m.name === "failing_checks"),
+    false,
+    "disjoint check sets never invent a failing_checks improvement",
+  );
+  assert(
+    built.skipped.some((s) => s.includes("তুলনাযোগ্য নয়")),
+    "non-comparable check evidence is disclosed in skipped",
+  );
+}
+{
+  // কমন চেক "ci" উভয় লেনে পাস; ভিন্ন নামের অন্য চেক তুলনা-বহির্ভূত —
+  // সেট-সমতা নেই, তাই পাস-সংখ্যার তুলনা এমনিতে বাদ (ভুয়া regression উৎস বন্ধ)।
+  const candidate = [check("ci", "success"), check("pr-only", "success")];
+  const baseline = [check("ci", "success"), check("main-only", "failure")];
+  const built = buildMetricsFromEvidence(bundle([file(CLEANUP_PATCH)], { candidateChecks: candidate, baselineChecks: baseline }));
+  assertEqual(
+    built.metrics.some((m) => m.name === "passing_checks"),
+    false,
+    "unequal check-name sets never compare raw passing counts",
+  );
+  assertEqual(
+    built.metrics.some((m) => m.name === "failing_checks"),
+    false,
+    "main-only failure never leaks into the candidate-lane metric",
+  );
+  assert(
+    built.skipped.some((s) => s.includes("তুলনাযোগ্য নয়")),
+    "non-comparable check evidence is disclosed in skipped",
+  );
+}
+{
+  // দুই লেনের চেক-নাম-সেট হুবহু সমান হলে পাস-সংখ্যার তুলনা বৈধ।
+  const candidate = [check("ci", "success"), check("lint", "success")];
+  const baseline = [check("ci", "success"), check("lint", "success")];
+  const built = buildMetricsFromEvidence(bundle([file(CLEANUP_PATCH)], { candidateChecks: candidate, baselineChecks: baseline }));
+  const passing = built.metrics.find((m) => m.name === "passing_checks");
+  assertEqual(passing?.candidate, 2, "equal check-name sets allow honest passing comparison");
+  assertEqual(passing?.baseline, 2, "equal check-name sets allow honest passing comparison (baseline)");
+}
+{
+  // কমন চেকে সত্যিই ভাঙা হলে সেটা সৎভাবে জানানো থাকবে (candidate-লেন ফেল = regression)।
+  const candidate = [check("ci-a", "success"), check("ci-b", "failure")];
+  const baseline = [check("ci-a", "success"), check("ci-b", "success")];
+  const built = buildMetricsFromEvidence(bundle([file(CLEANUP_PATCH)], { candidateChecks: candidate, baselineChecks: baseline }));
+  const failing = built.metrics.find((m) => m.name === "failing_checks");
+  assertEqual(failing?.candidate, 1, "candidate-lane failure is reported honestly");
+  assertEqual(failing?.baseline, 0, "own-lane failure is a regression against a green duty, not the base lane");
+}
+
 console.log(`\n=== Guardian tests complete: ${passed} passed, ${failed} failed ===`);
 if (failed > 0) process.exit(1);
