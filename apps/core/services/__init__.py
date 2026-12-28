@@ -9,7 +9,13 @@ import sys
 from typing import Any
 
 from core import service_container as _sc
-from core.service_container import *  # noqa: F401, F403
+
+# বাংলা মন্তব্য (audit 2026-12-28 wildcard elimination): the former
+# `from core.service_container import *` is removed. Attribute access
+# delegates to _sc through __getattr__ below, so `core.services.<name>`
+# and `from core.services import <name>` keep resolving (singletons,
+# factories, submodules) without polluting this namespace. The wildcard
+# ratchet (config/wildcard_import_baseline.json) now floors this file at 0.
 
 # Dual-namespace self-alias: `core.services` and `services` must be one package object.
 sys.modules.setdefault("services", sys.modules[__name__])
