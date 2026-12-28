@@ -1,0 +1,3411 @@
+{
+  "counts": {
+    "scripts": 329,
+    "tested": 272,
+    "versioned": 0,
+    "with_main": 273
+  },
+  "generatedAt": "2026-12-28T21:03:59Z",
+  "generatedBy": "ops/ci/catalog_metadata.py",
+  "tools": [
+    {
+      "covered_by": [
+        "tests/test_architecture_gap_dispositions.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/_arch_baseline_stamp.py",
+      "purpose": "Helper for architecture_gap_guardian baseline freshness stamping (#2950).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": false,
+      "path": "ops/ci/_ci_cli_helpers.py",
+      "purpose": "Shared self-test and violation-CLI helpers for ops/ci guard scripts.",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_scripts_import_bootstrap.py",
+        "tests/test_tiny_brain_guard.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/_repo_bootstrap.py",
+      "purpose": "স্ট্যান্ডঅ্যালোন-রান bootstrap — শেয়ার্ড একক-পথ হেল্পার (single-path)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/active_slot_status.py",
+      "purpose": "Active Backend Slot (Slot A Primary vs Slot B Backup) Status Reporter for GitHub Step Summary.",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_admin_sovereignty_guard.py",
+        "tests/test_audit_definition_shadowing.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/admin_sovereignty_guard.py",
+      "purpose": "S15 — Admin Sovereignty Guard: authority:admin-only quarantine (issue #528).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": false,
+      "path": "ops/ci/adoption_ast_tools.py",
+      "purpose": "Adoption AST tools (Phase 0 fallback generator) — thin CLI wrapper over evaluation modules.",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_advisory_fast_preflight.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/advisory_fast_preflight.py",
+      "purpose": "Task 9 Phase 6 (issue #1872) — ADVISORY fast-preflight (পরীক্ষামূলক)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_ai_auto_approver.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/ai_auto_approver.py",
+      "purpose": "AI Auto-Approver for gated production deployments (AI-Gated Auto-Merge).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/ai_knowledge_exchange.py",
+      "purpose": "Cross-AI Collective Knowledge Exchange Hub for SupremeAI GitHub Pipeline.",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_ai_memory_write_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/ai_memory_write_guard.py",
+      "purpose": "AI Verified-Memory Write Guard — fail-closed SSOT for `ai_verified_memories` writes (#1561).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_ai_merge_risk_verdict.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/ai_merge_risk_verdict.py",
+      "purpose": "Collective AI merge-risk verdict — tiny AI + LLM panel together decide the admin need.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_deploy_environment_split.py",
+        "tests/test_key_surface_minimap.py",
+        "tests/test_landing_decision_compose.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/ai_pr_evaluator.py",
+      "purpose": "AI PR Evaluator (#2935, seq:1) — 2-criteria decision engine.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_ai_pr_review.py",
+        "tests/ci/test_ai_review_panel.py",
+        "tests/ci/test_pr_pipeline_efficiency.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/ai_pr_review.py",
+      "purpose": "Advisory AI PR review comment for admins (owner decision, 2026-12-10).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_ai_review_panel.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/ai_review_panel.py",
+      "purpose": "AI reviewer panel for the advisory PR review — benefit + security scores (owner decision, 2026-12-11).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_ai_semantic_pr_verifier.py",
+        "tests/ci/test_semantic_verdict_cache.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/ai_semantic_pr_verifier.py",
+      "purpose": "SupremeAI AI Semantic PR Verifier Gate (Single SSOT: docs/PR_TO_PRODUCTION_LIFECYCLE.md).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_ai_value_hold.py",
+        "tests/ci/test_ai_pr_review.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/ai_value_hold.py",
+      "purpose": "Low-benefit AI verdict holds the PR like a CI failure (owner decision, 2026-12-11).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_pipeline_timing_analysis.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/analyze_pipeline_timing.py",
+      "purpose": "Actions run/job JSON-এর offline timing baseline (#1760)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_annotations_census_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/annotations_census_guard.py",
+      "purpose": "Annotations-census closure gate — permanent tripwire for the U4 false-close class.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_scripts_import_bootstrap.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/apply_agent_rule_proposals.py",
+      "purpose": "Apply approved admin rule proposals from Supabase into rules.yml (auto-PR).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_apply_cross_repo_patch.py",
+        "tests/test_cross_repo_duplicates.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/apply_cross_repo_patch.py",
+      "purpose": "ops/ci/apply_cross_repo_patch.py",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_base_refresh_reuse.py",
+        "tests/ci/test_checkout_path_steps_have_working_directory.py",
+        "tests/ci/test_writer_conflict_invariants.py",
+        "tests/test_workflow_validity_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/apply_label.py",
+      "purpose": "ops/ci/apply_label.py — workflow-এর একমাত্র লেবেল-লেখক পথ (#2110)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_architecture_gap_guardian.py",
+        "tests/ci/test_architecture_gap_baseline_stamp.py",
+        "tests/ci/test_base_refresh_reuse.py",
+        "tests/ci/test_pr_pipeline_efficiency.py",
+        "tests/test_architecture_gap_dispositions.py",
+        "tests/test_guard_inventory.py",
+        "tests/test_maintainability_guards.py",
+        "tests/test_manual_tools_registry.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/architecture_gap_guardian.py",
+      "purpose": "Unified Architecture Gap & Reality Guardian — reachability from LIVE entrypoints.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_sop_and_preview.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/artifact_preview.py",
+      "purpose": "Artifact preview — generated artifact গুলোর নিরাপদ সারাংশ preview।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_audit_definition_shadowing.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/audit_definition_shadowing.py",
+      "purpose": "Detect definition shadowing: Python silently keeps the LAST definition.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_b2_shim_inventory.py",
+        "tests/ci/test_base_refresh_reuse.py",
+        "tests/ci/test_dead_code_inventory_provenance.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/b2_shim_inventory.py",
+      "purpose": "B2 shim inventory — re-measurement for issue #2074 (shim retirement Phase 2).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_bandit_sast_guard.py",
+        "tests/ci/test_security_scanner_inventory.py",
+        "tests/test_tiny_brain_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/bandit_sast_guard.py",
+      "purpose": "bandit_sast_guard.py — Python source static-security ratchet gate (#1809).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/bangla_wer.py",
+      "purpose": "Bangla/Banglish STT WER মাপ (audit §10): ref/hyp জোড়ায় word-error-rate।",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_base_refresh_reuse.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/base_refresh_reuse.py",
+      "purpose": "Base-refresh reuse: after main moves, re-run only what main's change can affect.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_gateway_battery_offline_contract.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/battery_status_summary.py",
+      "purpose": "ops/ci/battery_status_summary.py — ব্যাটারি কেন থেমেছে, সৎ ভাষায় (#2139)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_bisect_lesson_feed.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/bisect_lesson_feed.py",
+      "purpose": "Task 9 Phase 5 (issue #1872) — bisect/revert lesson feed → ingest_pr_knowledge।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_blue_green_rollout.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/blue_green_rollout.py",
+      "purpose": "Zero-Downtime 3+3 Blue-Green Rollout (Fire-and-Forget + Cloudflare Worker Cron).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_boundary_contract_sentinel.py",
+        "tests/test_fleet_contract_probe.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/boundary_contract_sentinel.py",
+      "purpose": "boundary_contract_sentinel.py — live-edge boundary contract sentinel (D3 of #1819/#1835/#1874).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_boundary_sanitization_surface.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/boundary_sanitization_guard.py",
+      "purpose": "boundary_sanitization_guard.py — Public/Private Boundary & Proprietary Logic",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_roadmap_p0_p2_gates.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/brain_benchmark.py",
+      "purpose": "Tiny Brain task-success benchmark (P2).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_brain_pr_triage.py",
+        "tests/ci/test_train_brain_pr_triage.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/brain_pr_triage.py",
+      "purpose": "Tiny Brain PR-review triage (P0 shadow) — structured-feature prediction, no LLM key.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_brain_shadow_report.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/brain_shadow_report.py",
+      "purpose": "Tiny Brain PR-triage shadow agreement report (P3 evidence tool).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_build_secret_registry.py",
+        "tests/test_secrets_package_consolidation.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/build_secret_registry.py",
+      "purpose": "DEPRECATED shim — ইঞ্জিন এখন ops/ci/secret_tools/registry.py-তে (Issue #1092 ফেজ ১)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_bump_candidate_probe.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/bump_candidate_probe.py",
+      "purpose": "bump_candidate_probe.py — dependency freshness probe, report-only (issue #2106 R50 option C).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_cache_pressure_policy.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/cache_pressure_policy.py",
+      "purpose": "GitHub Actions cache pressure policy (roadmap Plan B) — বিশুদ্ধ সিদ্ধান্ত ইঞ্জিন।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/calibrate_code_budgets.py",
+      "purpose": "বাংলা (#2034, P4): code budget-এর প্রমাণ — বর্তমান SSOT নীতিতে ইতিহাসের কত % কাজ admin hold-এ যেত।",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_capture_impact_failure.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/capture_impact_failure.py",
+      "purpose": "capture_impact_failure.py — Closed-loop CI/impact regression capture (Step 3).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_catalog_metadata_and_c2probe.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/catalog_metadata.py",
+      "purpose": "Catalog metadata overlay (C4 হালকা সংস্করণ) — প্রতি tool-এর version/test-status।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/check_actions_pinning.py",
+      "purpose": "",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/check_bundle_budget.py",
+      "purpose": "Web bundle budget gate (audit §8): dist JS/total size বাজেটের ওপরে গেলে exit 1।",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_pipeline_hook_warnings.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/check_ci_failures.py",
+      "purpose": "Check CI failures — #2928 থেকে single-funnel thin wrapper.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/check_commit_sizing.py",
+      "purpose": "Commit sizing gate — reviewability guard (issue #475).",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_config_classification_locator.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/check_config_contract.py",
+      "purpose": "Enforce that runtime configuration aliases are covered by the canonical registry.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_config_endpoint_env_ratchet.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/check_config_control_plane.py",
+      "purpose": "Fail only on structural violations of the canonical configuration contract.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/check_critical_invariants.py",
+      "purpose": "Critical invariant guard — protects core logic from merge/rebase silent drops.",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_run_guards.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/check_database_schema.py",
+      "purpose": "check_database_schema.py",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_check_dockerfile_security.py",
+        "tests/ci/test_base_refresh_reuse.py",
+        "tests/test_run_guards.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/check_dockerfile_security.py",
+      "purpose": "check_dockerfile_security.py",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": false,
+      "path": "ops/ci/check_free_tier_limits.py",
+      "purpose": "check_free_tier_limits.py",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_security_scanner_inventory.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/check_frontend_secrets.py",
+      "purpose": "check_frontend_secrets.py — DEPRECATED শিম (#1092 ফেজ ২)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_run_guards.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/check_gateway_bypass.py",
+      "purpose": "M03 P0 — Zero-Bypass inference gate (static analysis, ratchet-style).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/check_gateway_context.py",
+      "purpose": "M03 — serving route-এ বাধ্যতামূলক InferenceContext গেট।",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_declaration_hosts_guard.py",
+        "tests/test_repo_paths.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/check_hardcoded_deployment_config.py",
+      "purpose": "check_hardcoded_deployment_config.py",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/check_i18n_keys.py",
+      "purpose": "i18n key-gap checker (warn-only report).",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/check_import_budget.py",
+      "purpose": "check_import_budget.py",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/check_mcp_policy_parity.py",
+      "purpose": "MCP Policy Parity Gate (#2429) — TS Tower বনাম Python ইঞ্জিনের drift ধরা।",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": false,
+      "path": "ops/ci/check_migration_safety.py",
+      "purpose": "",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_check_opportunistic_audit.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/check_opportunistic_audit.py",
+      "purpose": "Evaluate whether the 24h+ opportunistic audit is due.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/check_react_cleanup.py",
+      "purpose": "check_react_cleanup.py",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_render_config_drift.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/check_render_config_drift.py",
+      "purpose": "check_render_config_drift.py — render.yaml (IaC) ↔ live Render config drift gate (#1045).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_check_secret_parity.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/check_secret_parity.py",
+      "purpose": "scripts/ci/check_secret_parity.py — Infisical raw vs standard path secret-key parity (Issue #1167).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/check_self_heal_token_usage.py",
+      "purpose": "Audit GitHub Actions workflow files for self-heal token anti-patterns.",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/check_single_frontend.py",
+      "purpose": "check_single_frontend.py — CI Gate A/D (roadmap §19: SUPREMEAI_SINGLE_FRONTEND_ROLE_BASED_ROADMAP.md)",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/check_singleton_inits.py",
+      "purpose": "check_singleton_inits.py",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/check_truthy_env_var.py",
+      "purpose": "",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_ci_basic_autofix.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/ci_basic_autofix.py",
+      "purpose": "Deterministic, fail-closed CI auto-fix building block (issue #2278).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_ci_metrics_report.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/ci_metrics_report.py",
+      "purpose": "Compute CI/queue metrics for merged PRs (best-effort, fail-open).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_issue_lifecycle_reconciliation.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/claim_lease.py",
+      "purpose": "claim_lease.py — 2-Stage Graduated Claim Lease: hermetic drop-in core.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_claim_order.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/claim_order.py",
+      "purpose": "Claim order SSOT (#2049 step E): which open issue may be claimed next — one function for every caller.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_cleanup_stale_branches.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/cleanup_stale_branches.py",
+      "purpose": "Prune stale agent and orphan work branches from origin.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_cli_registry_check.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/cli_registry_check.py",
+      "purpose": "CLI registry drift check — manual_tools.yml ↔ disk ↔ ops catalog।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_closure_live_state_gate.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/closure_live_state_gate.py",
+      "purpose": "closure_live_state_gate.py — closure-time live-state cross-check (#2925 Option A).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_code_budget_policy.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/code_budget_landing.py",
+      "purpose": "বাংলা (#2034, P4): trusted landing decision-এর code budget বিচার — overage = admin hold, লাল নয়।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_code_budget_policy.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/code_budget_policy.py",
+      "purpose": "বাংলা (#2034, P4): প্রমাণ-ভিত্তিক, শ্রেণিভেদে নমনীয় code budget — SSOT `rules.yml → code_budget_policy`।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_code_diff_scope.py",
+        "tests/ci/test_code_budget_policy.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/code_diff_scope.py",
+      "purpose": "code_diff_scope.py — which code files did this change touch?",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_scripts_import_bootstrap.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/collect_public_knowledge.py",
+      "purpose": "Public-repo AI knowledge share collector (supremeai-public → candidate DB).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_config_classification_locator.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/config_classification_locator.py",
+      "purpose": "Locate the canonical configuration-classification source.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_constitution_pointer_guard.py",
+        "tests/test_ci_supply_chain_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/constitution_pointer_guard.py",
+      "purpose": "constitution_pointer_guard.py — dead-authority-pointer guard (#1642).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_contract_codegen_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/contract_codegen_guard.py",
+      "purpose": "contract_codegen_guard.py — contract → generated-consumer viability gate (#1846).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_contract_fuzz_guard.py",
+        "tests/ci/test_priority_retry_map.py",
+        "tests/test_boundary_contract_sentinel.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/contract_fuzz_guard.py",
+      "purpose": "contract_fuzz_guard.py — runtime OpenAPI contract-fuzzing gate (R40, #1898).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/contract_parity_guard.py",
+      "purpose": "contract_parity_guard.py — Autonomous Contract Parity & Byte-Hygiene Guard.",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/core_gateway_parity_guard.py",
+      "purpose": "ops/ci/core_gateway_parity_guard.py — Parity & Split-Brain Prevention Guard (#761).",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_roadmap_p0_p2_gates.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/coverage_baseline.py",
+      "purpose": "Critical-module coverage baseline (P2).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_battery_deadline_budget.py",
+        "tests/ci/test_coverage_gate_wiring.py",
+        "tests/ci/test_coverage_pr_lane.py",
+        "tests/ci/test_priority_retry_map.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/coverage_quality_gate.py",
+      "purpose": "Coverage quality gate — evaluates coverage.json against tiered policy.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_create_cross_repo_patch.py",
+        "tests/test_cross_repo_duplicates.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/create_cross_repo_patch.py",
+      "purpose": "create_cross_repo_patch.py",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_repo_target_parity.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/create_group_issue.py",
+      "purpose": "SupremeAI Group Sequence Issue Creator",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": false,
+      "path": "ops/ci/cross_platform_invariant_guard.py",
+      "purpose": "S14 — Cross-Platform Invariant Guard (issue #515).",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_no_new_handrolled_retry.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/cve_guard_common.py",
+      "purpose": "cve_guard_common.py — CVE-guard ট্রায়োর শেয়ার্ড pure-হেল্পার (#2226 D5).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_adoption_cost_optimizations.py",
+        "tests/test_adoption_roadmap_gates.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/dead_env_report.py",
+      "purpose": "Dead `.env.example` surface report — measured purge-প্রস্তুতি (report-only)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_decision_records.py",
+        "tests/ci/test_ai_memory_write_guard.py",
+        "tests/ci/test_scripts_import_bootstrap.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/decision_records.py",
+      "purpose": "Collect bounded, abstract decision-pattern candidates from GitHub.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_dependency_parasite_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/dependency_parasite_guard.py",
+      "purpose": "dependency_parasite_guard.py — Guardian gate: detect parasitic/unpinned deps.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_render_mcp_account_binding.py",
+        "tests/test_repo_paths.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/deploy_doctor.py",
+      "purpose": "Deploy Doctor — Autonomous Render Deployment Failure Detective",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_render_mcp_account_binding.py",
+        "tests/test_provenance_digest_guard.py",
+        "tests/test_script_index_freshness.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/deploy_preflight_guard.py",
+      "purpose": "deploy_preflight_guard.py — Fast Preflight Lint, Secret Presence, Quota, and Migration Guard.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_cross_repo_duplicates.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/detect_cross_repo_duplicates.py",
+      "purpose": "DEPRECATED entrypoint — cross-repo clone watch merged into detect_new_duplicates.py (#1090).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_detect_new_duplicates.py",
+        "tests/ci/test_base_refresh_reuse.py",
+        "tests/ci/test_pr_pipeline_efficiency.py",
+        "tests/test_core_gateway_parity.py",
+        "tests/test_duplicate_detector_engine_merge.py",
+        "tests/test_duplicate_guard_v2.py",
+        "tests/test_jscpd_baseline_cache.py",
+        "tests/test_mirror_pair_policy.py",
+        "tests/test_url_policy_single_source.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/detect_new_duplicates.py",
+      "purpose": "Fail a pull request when it introduces genuinely new code clones.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_adoption_roadmap_gates.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/diff_coverage_gate.py",
+      "purpose": "Diff-coverage gate — নতুন/বদলানো লাইন কতটা test দিয়ে ঢাকা (adoption roadmap)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/direct_llm_surface_guard.py",
+      "purpose": "Direct-LLM surface guard (audit §8/§18, P4 কেন্দ্রীকরণ ট্র্যাকার)।",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/docs_garbage_tree_sweep.py",
+      "purpose": "docs_garbage_tree_sweep — tree-level Zero-Garbage Docs check (#4176).",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_docs_link_integrity_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/docs_link_integrity_guard.py",
+      "purpose": "docs_link_integrity_guard.py — R42 markdown internal-link integrity ratchet (#1938).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_duplicate_observability_stack_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/duplicate_observability_stack_guard.py",
+      "purpose": "duplicate_observability_stack_guard — Issue #2369: no duplicate observability stack.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_canonical_status.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/duplication_guard.py",
+      "purpose": "Guard canonical HealthStatus/TaskType declarations without importing production code.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_emit_finding.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/emit_finding.py",
+      "purpose": "Persist warnings/hints so the nightly consolidated report never drops them.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/env_mode_guard.py",
+      "purpose": "",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_failed_pr_retry.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/failed_pr_retry.py",
+      "purpose": "Retry a CI-failed PR only when something could actually change the result (owner rule, 2026-12-11).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_failure_triage.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/failure_triage.py",
+      "purpose": "CI failure triage (autofix router, Tier-1) — advisory, কখনো block করে না।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_federation_anchors.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/federation_anchors.py",
+      "purpose": "scripts/ci/federation_anchors.py — SSOT Registry for Federation Anchor Hubs.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_federation_satellite_sync.py",
+        "tests/test_federation_sentinels.py",
+        "tests/test_gateway_satellite_package_layout.py",
+        "tests/test_no_new_handrolled_retry.py",
+        "tests/test_satellite_workflow_triggers.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/federation_satellite_sync.py",
+      "purpose": "federation_satellite_sync.py — Direct Federation Satellite & Monorepo Synchronizer.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_fleet_contract_probe.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/fleet_contract_probe.py",
+      "purpose": "fleet_contract_probe.py — D4 contract-gated deploy-health probe (#1874 lineage).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_frontend_performance_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/frontend_performance_guard.py",
+      "purpose": "frontend_performance_guard.py — Enforce Code-Splitting & Zero-Blocking Landing Performance Doctrine.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_full_suite_ratchet_gate.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/full_suite_ratchet_gate.py",
+      "purpose": "#2893 — Cross-tier full-suite ratchet gate (PR Gate-এর full-backend-suite job-এর সিদ্ধান্ত-মস্তিষ্ক)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_gemini_embedding.py",
+        "tests/ci/test_scripts_import_bootstrap.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/gemini_embedding.py",
+      "purpose": "CI-র shared Gemini vector embedding transport; chat completion নয়।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_generate_agent_catalog.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/generate_agent_catalog.py",
+      "purpose": "Agent catalog generator — ops CLI + Tower tools + manual registry এক জায়গায়।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_generate_agents_md.py",
+        "tests/test_tiny_brain_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/generate_agents_md.py",
+      "purpose": "AGENTS.md v2 generator — renders the agent constitution from rules.yml.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_generate_audit_summary.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/generate_audit_summary.py",
+      "purpose": "",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": false,
+      "path": "ops/ci/generate_domain_dependency_graph.py",
+      "purpose": "Generate domain dependency evidence from existing source and audit artifacts.",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_generate_env_example_sync.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/generate_env_example.py",
+      "purpose": "Generate ``.env.example`` from the canonical CONFIG_SPECS registry (issue #1260).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_generate_gateway_keys.py",
+        "tests/ci/test_scripts_import_bootstrap.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/generate_gateway_keys.py",
+      "purpose": "Generate a pool of SupremeAI gateway client keys (the \"N keys\" plan).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_issue_template_guard.py",
+        "tests/ci/test_label_invariant_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/generate_label_policy.py",
+      "purpose": "লেবেল-নীতির generator (#2049) — `config/labels.yml` থেকে যন্ত্র-পাঠ্য সত্য তৈরি।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/generate_mcp_policy.py",
+      "purpose": "MCP Policy SSoT Generator (#2429) — schema → TS + Python embedded snapshots.",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/generate_module_capability_matrix.py",
+      "purpose": "",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_gh_token_pool.py",
+        "tests/test_workflow_local_action_checkout.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/gh_token_pool.py",
+      "purpose": "GitHub API token pool with 95% rate-limit auto-rotation.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_gh_transport.py",
+        "tests/ci/test_base_refresh_reuse.py",
+        "tests/test_no_new_handrolled_retry.py",
+        "tests/test_tiny_brain_guard.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/gh_transport.py",
+      "purpose": "gh transport-এর শেয়ার্ড policy: retry ও failure mode caller-ভেদে আলাদা।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_ghost_host_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/ghost_host_guard.py",
+      "purpose": "ops/ci/ghost_host_guard.py — retire dead hosts, permanently (multi-target).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_mcp_tower_runtime_contract.py",
+        "tests/test_roadmap_p0_p2_gates.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/graph_refresh.py",
+      "purpose": "AST graph.json refresh + schema validation (P1).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_guard_inventory.py",
+        "tests/test_nightly_ops_regressions.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/guard_inventory.py",
+      "purpose": "guard_inventory.py — no guard may exist without a caller.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_health_incident_plane_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/health_incident_plane_guard.py",
+      "purpose": "Health incident-plane coherence guard — the #3111 family standing tripwire.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_hollow_read_guard.py",
+        "tests/test_run_guards.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/hollow_read_guard.py",
+      "purpose": "Hollow-read guard — emptiness assertions at the consumption boundary.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_hoppscotch_parity_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/hoppscotch_parity_guard.py",
+      "purpose": "#1922: exact gateway YAML/export parity and curated collection coverage.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/hourly_satellite_batcher.py",
+      "purpose": "Federation Transit — Hourly Satellite Batcher (issue #514, Tier 2 & Tier 3).",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_import_contract_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/import_contract_guard.py",
+      "purpose": "import_contract_guard.py — run the `.importlinter` domain-boundary contracts (#1791).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_import_cycles.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/import_cycles.py",
+      "purpose": "import_cycles.py — strongly-connected-component analysis for the import graph.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_import_namespace_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/import_namespace_guard.py",
+      "purpose": "import_namespace_guard — কোডের কোথায় কোন নামে মডিউল আমদানি হয়, তার একক মানচিত্র।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_import_time_ratchet.py",
+        "tests/ci/test_priority_retry_map.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/import_time_ratchet.py",
+      "purpose": "Boot & import-time ratchet — cold-start সুরক্ষা গেট (#1872 Phase 0)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_no_new_handrolled_retry.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/infisical_loader.py",
+      "purpose": "Fetch Infisical secrets into GitHub Actions without logging values.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_ingest_pr_knowledge.py",
+        "tests/ci/test_ai_memory_write_guard.py",
+        "tests/ci/test_scripts_import_bootstrap.py",
+        "tests/test_knowledge_ingestion_safety.py",
+        "tests/test_knowledge_workflow_validation.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/ingest_pr_knowledge.py",
+      "purpose": "Autonomous PR Knowledge Ingestion Engine.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_inventory_provenance.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/inventory_provenance.py",
+      "purpose": "Shared provenance stamp for dead-code/shim inventory tools (#2120).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_issue_lifecycle_reconciliation.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/issue_lifecycle_reconciliation.py",
+      "purpose": "issue_lifecycle_reconciliation.py — read-only lifecycle reconciler (#2119 / public#918).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_s01_atomic_claim_contract.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/issue_queue_manager.py",
+      "purpose": "SupremeAI Dynamic Issue Queue Manager (GSPQ: Group-Sequenced Priority Queue)",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_issue_template_guard.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/issue_template_guard.py",
+      "purpose": "Fail-Closed Issue Template & Contract Guard (#473).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_js_dep_cve_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/js_dep_cve_guard.py",
+      "purpose": "js_dep_cve_guard.py — JavaScript dependency CVE ratchet gate (#1913).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_jscpd_baseline_cache.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/jscpd_baseline_cache.py",
+      "purpose": "Content-addressed cache for the duplicate guard's *baseline* jscpd scans (P3).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_kaggle_learning_bridge.py",
+        "tests/ci/test_scripts_import_bootstrap.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/kaggle_learning_bridge.py",
+      "purpose": "Kaggle Intelligent Learning Bridge — Empirical Machine Learning to System Brain.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_key_surface_minimap.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/key_surface_minimap.py",
+      "purpose": "K3.1 — key-surface minimap (owner unified-key plan, Issue #996 P1.x).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_knowledge_inbox_intake.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/knowledge_inbox_intake.py",
+      "purpose": "Private-side quarantine intake for public knowledge-share packets (Phase 4).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_writer_conflict_invariants.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/label_github_io.py",
+      "purpose": "লেবেল-সংশ্লিষ্ট GitHub I/O — guard ও migration-এর একমাত্র পথ (#2049)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_label_invariant_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/label_invariant_guard.py",
+      "purpose": "লেবেল-অক্ষের invariant guard (#2049) — পরস্পরবিরোধী লেবেল ধরা।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/label_migrate.py",
+      "purpose": "লেবেল মাইগ্রেশন (#2049) — পরস্পরবিরোধী লেবেল ঠিক করা, **রিভিউসহ, ডিফল্টে dry-run**।",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_label_policy.py",
+        "tests/ci/test_base_refresh_reuse.py",
+        "tests/ci/test_issue_template_guard.py",
+        "tests/ci/test_label_invariant_guard.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/label_policy.py",
+      "purpose": "বাংলা: লেবেল-SSOT পড়ার নীতি (labels.yml থেকে ``Policy``) — #1969 cycle break.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_label_read_completeness_guard.py",
+        "tests/ci/test_writer_conflict_invariants.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/label_read_completeness_guard.py",
+      "purpose": "লেবেল-পাঠের সম্পূর্ণতা (#2049) — \"ক্যানন পড়ো, retired ভুলে যাও\" এই রোগের গার্ড।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_label_usage_audit.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/label_usage_audit.py",
+      "purpose": "লেবেল-ব্যবহারের অডিট (#2049) — কোন লেবেল সত্যিই ব্যবহৃত, কোনটা কেবল নাম।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_landing_decision_compose.py",
+        "tests/ci/test_base_refresh_reuse.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/landing_decision_compose.py",
+      "purpose": "ops/ci/landing_decision_compose.py — compose the landing decision.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_launch_package_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/launch_package_guard.py",
+      "purpose": "launch_package_guard.py — every package our configs *launch* must be a real,",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_license_ssot_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/license_ssot_guard.py",
+      "purpose": "license_ssot_guard.py — machine declared-vs-actual license gate for ECOSYSTEM_MAP §2.3 (#1773).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_line_budget_guard.py",
+        "tests/ci/test_base_refresh_reuse.py",
+        "tests/test_chat_completion_extraction.py",
+        "tests/test_maintainability_guards.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/line_budget_guard.py",
+      "purpose": "line_budget_guard.py — Mechanical Anti-Bloat Guard for SupremeAI Core Scripts.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_llm_vendor_pool.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/llm_vendor_pool.py",
+      "purpose": "Vendor-diverse LLM pool for the advisory AI PR review (owner request, 2026-12-11).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_lockfile_promise_guard.py",
+        "tests/ci/test_documented_promises.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/lockfile_promise_guard.py",
+      "purpose": "SupremeAI — Lockfile Promise Guard (U6 tripwire for the #1745/#3481 doc-plane class).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_manifest_parity_guard.py",
+        "tests/ci/test_manifest_parity_helpers.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/manifest_parity_guard.py",
+      "purpose": "manifest_parity_guard.py — তিন ম্যানিফেস্টের সমতা ও অঘোষিত-আমদানি র্যাচেট।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_manifest_parity_helpers.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/manifest_parity_helpers.py",
+      "purpose": "manifest_parity_helpers — ম্যানিফেস্ট পার্সার ও অঘোষিত-আমদানি স্ক্যানার (manifest_parity_guard-এর অংশ)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/mark_branch_state.py",
+      "purpose": "Branch State Manager — lightweight label transitions (#4200).",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_scan_secret_logs.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/master_secret_shield.py",
+      "purpose": "ops/ci/master_secret_shield.py — Dynamic Universal Secret Leak Shield.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_mcp_access_policy_guard.py",
+        "tests/test_contract_fuzz_guard.py",
+        "tests/test_tower_tool_name_drift.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/mcp_access_policy_guard.py",
+      "purpose": "MCP access-policy deny-matrix guard (offline, static, fail-closed).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_mcp_boundary_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/mcp_boundary_guard.py",
+      "purpose": "mcp_boundary_guard — `infra/mcp-control-plane` must not reach `core/` (Contract 5).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_mcp_registry_catalog.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/mcp_registry_catalog.py",
+      "purpose": "mcp_registry_catalog.py — read-only MCP Registry catalog fetcher, report-only (issue #2161, R52 option A).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_mcp_registry_publisher.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/mcp_registry_publisher.py",
+      "purpose": "Official MCP Registry Publisher & Preflight Validator (#2358).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_mcp_tower_conformance_probe.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/mcp_tower_conformance_probe.py",
+      "purpose": "MCP Tower Protocol Ceiling & Capability Conformance Probe (#2103).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_mcp_tower_live_conformance.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/mcp_tower_live_conformance.py",
+      "purpose": "MCP Tower live conformance probe — stale-build guard (fail-loud).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_measure_detectors.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/measure_detectors.py",
+      "purpose": "Measurement labs (B7) — ইচ্ছা করে-ভাঙা fixture দিয়ে detector মাপা।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_memory_consolidation_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/memory_consolidation_guard.py",
+      "purpose": "memory_consolidation_guard.py — Guardian gate for Memory (dedup/contradiction).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_gh_transport.py",
+        "tests/test_tiny_brain_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/merge_gate.py",
+      "purpose": "Merge Gate (Sequential Landing Controller) — Pipeline 2 of the 3-Pipeline Law.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_migrate_numbered_keys.py",
+        "tests/ci/test_catalog_metadata_and_c2probe.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/migrate_numbered_keys.py",
+      "purpose": "Migrate GEMINI/GROQ/OPENROUTER base-key reads to resolve_numbered_key.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_migration_contract.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/migration_contract.py",
+      "purpose": "Migration contract guard — verifies idempotency and naming conventions of DB migrations.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_mine_pr_review_dataset.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/mine_pr_review_dataset.py",
+      "purpose": "Mine historical AI PR-review verdicts into a Tiny Brain triage dataset (P1).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_mirror_drift_guard.py",
+        "tests/test_guard_gates_that_couldnt_fail.py",
+        "tests/test_maintainability_guards.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/mirror_drift_guard.py",
+      "purpose": "mirror_drift_guard.py — drift detection for the pairs declared in mirror_registry.json.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_mirror_pair_policy.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/mirror_pair_policy.py",
+      "purpose": "mirror_pair_policy.py — is a baseline duplicate pair actually justified?",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/mirror_parent_linker.py",
+      "purpose": "Mirror-claim issue → parent has-pr linker (#2894).",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_mirror_registry_two_way_sync.py",
+        "tests/test_cross_repo_duplicates.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/mirror_registry_guard.py",
+      "purpose": "mirror_registry_guard — unified mirror registry lint (Issue #990 Phase 3 + #996 P1.1 W0).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_mission_control_status.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/mission_control_status.py",
+      "purpose": "mission_control_status.py — OS pillar: aggregate Guardian/Memory gate status.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/mission_passk.py",
+      "purpose": "Mission-suite pass^k harness — the first honest reliability scoreboard in CI.",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_module_layout_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/module_layout_guard.py",
+      "purpose": "module_layout_guard — কোডবেসের **বিন্যাস** মাপে, মানচিত্র লেখে, shrink-only র‍্যাচেট রাখে।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_new_code_budget_guard.py",
+        "tests/ci/test_code_budget_policy.py",
+        "tests/ci/test_codeql_gate_scope.py",
+        "tests/ci/test_early_guard_split.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/new_code_budget_guard.py",
+      "purpose": "new_code_budget_guard.py — stop NEW bloat at the door (audit 2026-12-07, Batch 4).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_new_tool_scaffold.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/new_tool_scaffold.py",
+      "purpose": "New-tool scaffold — ops/ci-তে নতুন script যোগের 7-phase SOP-এর generator।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_nightly_bisect.py",
+        "tests/ci/test_bisect_lesson_feed.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/nightly_bisect.py",
+      "purpose": "On-failure bounded `git bisect` helper for the nightly full-suite ratchet job.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_nightly_red_issue.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/nightly_red_issue.py",
+      "purpose": "Keep ONE tracking issue in sync with the nightly full-suite ratchet (#2094 follow-up).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/nightly_repo_hygiene.py",
+      "purpose": "ops/ci/nightly_repo_hygiene.py",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_npm_dep_cve_guard.py",
+        "tests/test_bump_candidate_probe.py",
+        "tests/test_run_guards.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/npm_dep_cve_guard.py",
+      "purpose": "npm_dep_cve_guard.py — npm dependency CVE ratchet gate (#2059 R45, widened #2075 R46).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_open_core_sync_staleness_watchdog.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/open_core_sync_staleness_watchdog.py",
+      "purpose": "open_core_sync_staleness_watchdog.py — open→core sync staleness guard (#2756).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_openapi_breaking_guard.py",
+        "tests/test_run_guards.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/openapi_breaking_guard.py",
+      "purpose": "openapi_breaking_guard.py — machine revision-diff gate for the stable external contract (#1711).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": false,
+      "path": "ops/ci/openapi_servers.py",
+      "purpose": "স্পেকের `servers` — এক জায়গায়, দুই ইঞ্জিনের জন্য (#2080 Phase 3)।",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_openapi_parity_check.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/openapi_spec_parity_guard.py",
+      "purpose": "OpenAPI spec parity — committed `core/openapi.json` কোডের সাথে মেলে কি না (#2080)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_owner_action_queue_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/owner_action_queue_guard.py",
+      "purpose": "Lint the Owner Action Queue issue (owner-action-queue v1) - admin-only done edits.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_owner_approval.py",
+        "tests/ci/test_approval_waits_for_rank1.py",
+        "tests/ci/test_gh_transport.py",
+        "tests/ci/test_pr_auto_merge_freshness.py",
+        "tests/ci/test_priority_retry_map.py",
+        "tests/ci/test_writer_conflict_invariants.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/owner_approval.py",
+      "purpose": "Owner-approval lane: out-of-queue hold, single bundle PR, release on owner Approve (#1420).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_owner_approval_reconcile.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/owner_approval_reconcile.py",
+      "purpose": "বাংলা: হারানো owner-approval event-এর safety net (`owner_approval.py reconcile`)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_roadmap_p0_p2_gates.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/ownership_check.py",
+      "purpose": "CODEOWNERS ownership verification (P1).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_path_zone_inventory.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/path_zone_inventory.py",
+      "purpose": "Path zone inventory — প্রতিটি tracked path ঠিক একটি manifest zone-এ classify করে (Phase 1, Refs #2371)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_pii_redaction_gap_probe.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/pii_redaction_gap_probe.py",
+      "purpose": "PII redaction gap pilot — live benchmark for #1784 (R36, report-only).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_pipeline_failure_register.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/pipeline_failure_register.py",
+      "purpose": "Pipeline Failure Register v2 (#2928 → #2935) — ডায়নামিক ট্র্যাকিং + এক-গ্রুপ-প্রতি-ব্যর্থতা-ইস্যু।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_pipeline_timeout_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/pipeline_timeout_guard.py",
+      "purpose": "pipeline_timeout_guard.py — job-budget tripwire for workflow YAMLs (issue #3386 option B, U6 mechanical guard).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/plan_duplicate_refactors.py",
+      "purpose": "Generate a safe, reviewable refactoring plan for duplicate code.",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_plan_render_deploys.py",
+        "tests/test_render_mesh_parity.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/plan_render_deploys.py",
+      "purpose": "Plan Render deploy and rollback matrices from the canonical service registry.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_pr_auto_merge_freshness.py",
+        "tests/test_no_new_handrolled_retry.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/pr_auto_merge_freshness.py",
+      "purpose": "Fail-closed freshness gate for the native PR auto-merge lane.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_pr_branch_freshness.py",
+        "tests/test_prepush_guards_p0.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/pr_branch_freshness.py",
+      "purpose": "Warning-only pre-push freshness check for the exact commits Git will push.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_pr_ci_runs.py",
+        "tests/test_no_new_handrolled_retry.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/pr_ci_runs.py",
+      "purpose": "PR CI runs after #2220 phase 4: one definition of \"a PR's unified-pipeline run\" + Rank-1 dispatch.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_pr_github_status_labels.py",
+        "tests/ci/test_pr_queue_rank_sync.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/pr_github_status_labels.py",
+      "purpose": "Live GitHub PR status label derivation helper for sync_pr_queue_labels.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_pr_impact_context.py",
+        "tests/ci/test_capture_impact_failure.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/pr_impact_context.py",
+      "purpose": "pr_impact_context.py — PR-এর deterministic blast-radius (AI PR Review-এর জন্য)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": false,
+      "path": "ops/ci/pr_improvement_regression_guard.py",
+      "purpose": "PR Improvement & Zero-Regression Evaluator — S07 (task #486).",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_pr_landing_age_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/pr_landing_age_guard.py",
+      "purpose": "pr_landing_age_guard.py — PR-lane strand tripwire (post-#3418 landing family).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_pr_preflight_guard.py",
+        "tests/test_line_budget_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/pr_preflight_guard.py",
+      "purpose": "pr_preflight_guard.py — pre-submission guard for SupremeAI PRs.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_pr_queue_consolidation.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/pr_queue_consolidation.py",
+      "purpose": "বাংলা: Rank-1 স্বাধীন রেখে eligible waiting PR-এর bounded rolling bundle (#1766)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_pr_queue_recheck_policy.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/pr_queue_recheck_policy.py",
+      "purpose": "Pre-recheck gate and FIFO append rank policy for held/fixed PRs.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_pr_title_tag.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/pr_title_tag.py",
+      "purpose": "PR-title AI confidence tag (`[AI MERGE 87%]`) — single source of truth.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/precommit_secret_scan.py",
+      "purpose": "Pre-commit secret-leak scanner (audit §7): staged diff-এ পরিচিত credential pattern।",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_priority_retry_map.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/priority_retry_map.py",
+      "purpose": "PR priority-retry mapping (roadmap Plan A2, Lite 2026-12-28) — বিশুদ্ধ সিদ্ধান্ত ইঞ্জিন।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/priority_retry_stage.py",
+      "purpose": "PR priority-retry stage (roadmap Plan A2, Lite 2026-12-28) — আগের ব্যর্থ চেক আগে, হালকা করে।",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_production_release_gate.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/production_release_gate.py",
+      "purpose": "production_release_gate.py — 5-Point Production Release Gate & Daily Health Report.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_promote_decision_record.py",
+        "tests/ci/test_ai_memory_write_guard.py",
+        "tests/ci/test_scripts_import_bootstrap.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/promote_decision_record.py",
+      "purpose": "Stage validated AI decision records into Candidate DB and promote only after verification.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_provider_key_growth_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/provider_key_growth_guard.py",
+      "purpose": "K1.5 — provider-key growth guard (owner unified-key plan, Issue #996 P1.x).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/provider_key_health.py",
+      "purpose": "Provider API-key health check (audit §4/§17): dead key আগেভাগে ধরা।",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_provider_key_inventory.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/provider_key_inventory.py",
+      "purpose": "provider_key_inventory — Unified-Key Plan K1.1 (Issue #996 P1- extension, owner plan K1).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_provider_key_operator_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/provider_key_operator_guard.py",
+      "purpose": "provider_key_operator_guard — #2596 E1: operator-facing surfaces carry no 3rd-party provider keys.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/prune_actions_caches.py",
+      "purpose": "Threshold-Gated LRU + Closed-PR GitHub Actions Cache Pruner (>= 8GB auto-trigger).",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_public_surface_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/public_surface_guard.py",
+      "purpose": "Public surface guard — enforces Universal Invariant 2 (Boundary).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/publish_ci_attestation.py",
+      "purpose": "Publish a signed-by-transport CI result to MCP Tower.",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_purge_stale_workflow_runs.py",
+        "tests/test_no_new_handrolled_retry.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/purge_stale_workflow_runs.py",
+      "purpose": "Whole-run retention (#996): bounded history, protected evidence, TelDrive before DELETE.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_push_history_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/push_history_guard.py",
+      "purpose": "Block feature-branch non-fast-forward pushes that would remove remote commits.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_py_dep_cve_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/py_dep_cve_guard.py",
+      "purpose": "py_dep_cve_guard.py — Python dependency CVE ratchet gate (#1969, radar R37).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": false,
+      "path": "ops/ci/pytest_progress_beacon.py",
+      "purpose": "ops/ci/pytest_progress_beacon.py — ব্যাটারি কোথায় আটকে আছে, লগ ছাড়াই (#2220)।",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/queue_landing_hold.py",
+      "purpose": "বাংলা (#2046): parallel CI-তে সবুজ কিন্তু Rank 1-এর অপেক্ষায় আটকে থাকা PR-এর landing gate জাগানো।",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_radar_index_freshness_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/radar_index_freshness_guard.py",
+      "purpose": "radar_index_freshness_guard.py — R48 radar-index freshness gate (#2091).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_radar_pointer_pin_guard.py",
+        "tests/test_radar_index_freshness_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/radar_pointer_pin_guard.py",
+      "purpose": "radar_pointer_pin_guard.py — pointer-advance ⇄ test-pin co-obligation guard.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_rank2_prerun.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/rank2_prerun.py",
+      "purpose": "Rank-2 pre-run (#2220 phase 3): start the next PR's full CI while Rank-1 is in flight.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/rate_limit_endpoint_checker.py",
+      "purpose": "rate_limit_endpoint_checker.py",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_readiness_contract.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/readiness_contract.py",
+      "purpose": "Readiness contract guard — verifies readiness probe and schema requirements.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_reconcile_deploy_ledger.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/reconcile_deploy_ledger.py",
+      "purpose": "Deploy Reconciliation (issue #2342) — live-render SHA বনাম main HEAD মিলিয়ে মিসড ডিপ্লয় ধরে।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_rejected_wo_rescue.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/rejected_wo_rescue.py",
+      "purpose": "Rejected Work Order Rescue Triage Plane (Self-Healing Bridge, issue #545).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_render_build_budget_guard.py",
+        "tests/ci/test_render_mcp_account_binding.py",
+        "tests/test_render_build_minute_window.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/render_build_budget_guard.py",
+      "purpose": "Render Build Budget Guard (Zero Infrastructure Cost Protection)",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_render_mcp_account_binding.py",
+        "tests/test_render_build_budget_guard.py",
+        "tests/test_render_build_minute_window.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/render_build_quota_guard.py",
+      "purpose": "render_build_quota_guard.py — Render Account Build Minutes Tracker & Deployment Router.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_render_canary.py",
+        "tests/ci/test_render_canary_phase4.py",
+        "tests/test_no_new_handrolled_retry.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/render_canary.py",
+      "purpose": "Smoke-check the exact Render service selected by CI, without release credentials.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_render_deploy_attestation.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/render_deploy_attestation.py",
+      "purpose": "Attest the exact triggered Render deployment and the running release SHA.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_render_mesh_parity.py",
+        "tests/test_no_new_handrolled_retry.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/render_mesh_parity.py",
+      "purpose": "Mesh-wide Render release parity gate (audit F3, 2026-11-25).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_roadmap_p0_p2_gates.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/render_registry_check.py",
+      "purpose": "Render service registry role/ID mapping verification (P1).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_render_service_keys.py",
+        "tests/ci/test_render_mcp_account_binding.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/render_service_keys.py",
+      "purpose": "render_service_keys.py — Render কি-রেজলভ SSOT (#1506 A3, ফিক্স ইস্যু #1534)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_plan_render_deploys.py",
+        "tests/test_no_new_handrolled_retry.py",
+        "tests/test_render_trigger_deploy_contract.py",
+        "tests/test_tiny_brain_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/render_trigger_deploy.py",
+      "purpose": "Trigger and optionally wait for a Render deploy using only the assigned service key.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_repo_paths.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/repo_paths.py",
+      "purpose": "Single source of truth for resolving repo-relative paths.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_repo_surface_manifest.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/repo_surface_manifest.py",
+      "purpose": "Repo surface manifest — workflow/lockfile/script surface-এর snapshot ও drift।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_repo_sync_router.py",
+        "tests/ci/test_path_zone_inventory.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/repo_sync_router.py",
+      "purpose": "Diff-gated 4-zone repo sync router (SSOT: ops/ci/repo_sync_manifest.yml).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_resolve_execution_tier.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/resolve_execution_tier.py",
+      "purpose": "Evaluate runner availability and compute the execution target for CI/CD and Audits.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/resolve_production_targets.py",
+      "purpose": "Canonical production target resolution (issue #1132 — single contract).",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/rls_rbac_auditor.py",
+      "purpose": "rls_rbac_auditor.py",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_root_layout_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/root_layout_guard.py",
+      "purpose": "9-Folder Canonical Root Allowlist Guard (#2567).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_adoption_roadmap_gates.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/ruff_ratchet.py",
+      "purpose": "Ruff debt ratchet — legacy lint findings can only shrink (adoption roadmap)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_base_refresh_reuse.py",
+        "tests/ci/test_early_guard_split.py",
+        "tests/ci/test_failed_pr_retry.py",
+        "tests/ci/test_pipeline_hook_warnings.py",
+        "tests/ci/test_pr_pipeline_efficiency.py",
+        "tests/ci/test_run_all_guards_roster.py",
+        "tests/ci/test_runtime_version_guard.py",
+        "tests/ci/test_script_index_auto_regen.py",
+        "tests/ci/test_security_scanner_inventory.py",
+        "tests/test_adoption_roadmap_gates.py",
+        "tests/test_architecture_gap_guardian.py",
+        "tests/test_audit_definition_shadowing.py",
+        "tests/test_bandit_sast_guard.py",
+        "tests/test_boundary_contract_sentinel.py",
+        "tests/test_closure_live_state_gate.py",
+        "tests/test_code_diff_scope.py",
+        "tests/test_contract_codegen_guard.py",
+        "tests/test_contract_fuzz_guard.py",
+        "tests/test_docs_link_integrity_guard.py",
+        "tests/test_drill_and_rollback_preflights.py",
+        "tests/test_fleet_contract_probe.py",
+        "tests/test_ghost_host_guard.py",
+        "tests/test_guard_inventory.py",
+        "tests/test_import_contract_guard.py",
+        "tests/test_import_namespace_guard.py",
+        "tests/test_js_dep_cve_guard.py",
+        "tests/test_license_ssot_guard.py",
+        "tests/test_mcp_access_policy_guard.py",
+        "tests/test_model_churn_gate.py",
+        "tests/test_new_code_budget_guard.py",
+        "tests/test_npm_dep_cve_guard.py",
+        "tests/test_open_core_sync_staleness_watchdog.py",
+        "tests/test_openapi_breaking_guard.py",
+        "tests/test_py_dep_cve_guard.py",
+        "tests/test_radar_index_freshness_guard.py",
+        "tests/test_radar_pointer_pin_guard.py",
+        "tests/test_satellite_residue_guard.py",
+        "tests/test_script_index_freshness.py",
+        "tests/test_security_gate_selftest.py",
+        "tests/test_test_parity_guard.py",
+        "tests/test_tiny_brain_guard.py",
+        "tests/test_verdict_plane_age_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/run_all_guards.py",
+      "purpose": "Run all CI guards in one pass (dispatcher; guards stay as separate modules).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_run_guards.py",
+        "tests/ci/test_early_guard_split.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/run_guards.py",
+      "purpose": "run_guards.py — changed-files-aware guard runner (audit B2).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_battery_deadline_budget.py",
+        "tests/ci/test_battery_stall_guard.py",
+        "tests/test_no_new_handrolled_retry.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/run_pytest_budgeted.py",
+      "purpose": "ops/ci/run_pytest_budgeted.py — pytest-কে job-ceiling-এর *ভেতরে* মেরে ফেলো (#2139)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_runner_hierarchy_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/runner_hierarchy_guard.py",
+      "purpose": "Enforce Universal 4-Level Runner Hierarchy guard (constitutional, warn-only default).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_runtime_version_guard.py",
+        "tests/ci/test_writer_conflict_invariants.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/runtime_version_guard.py",
+      "purpose": "runtime_version_guard — CI, Docker আর টাইপ-চেকার একই Python-এ চলুক।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_sarif_permission_guard.py",
+        "tests/test_tiny_brain_pr_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/sarif_permission_guard.py",
+      "purpose": "sarif_permission_guard.py — a SARIF upload without `security-events: write`",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_satellite_board_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/satellite_board_guard.py",
+      "purpose": "satellite_board_guard.py — Zero-Issue Satellite Mandate Guard (#626)",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_satellite_ci_sentinel.py",
+        "tests/test_no_new_handrolled_retry.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/satellite_ci_sentinel.py",
+      "purpose": "satellite_ci_sentinel.py — federation satellite main-CI health sentinel, report-only (issue #2111 option B kernel).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_satellite_parity_gate.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/satellite_parity_gate.py",
+      "purpose": "ops/ci/satellite_parity_gate.py — scheduled mirror<->satellite drift gate (#1792).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_satellite_residue_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/satellite_residue_guard.py",
+      "purpose": "satellite_residue_guard.py — Satellite Nested-Anchor Residue Guard (#1676, detection half).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_satellite_trigger_integrity_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/satellite_trigger_integrity_guard.py",
+      "purpose": "satellite_trigger_integrity_guard.py — preventive tripwire for satellite",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_scan_secret_logs.py",
+        "tests/test_tiny_brain_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/scan_secret_logs.py",
+      "purpose": "Pre-commit secret-pattern scanner for the browser runtime (WO #1361).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_schedule_watchdog_safety.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/schedule_watchdog.py",
+      "purpose": "Schedule Watchdog — visibility-flip cron self-heal (#58, Plan-B of #52).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_schema_contract.py",
+        "tests/ci/test_gateway_browser_runtime_contract.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/schema_contract.py",
+      "purpose": "Schema contract guard — verifies required tables have corresponding migrations.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_scope_intake.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/scope_intake.py",
+      "purpose": "Scope intake — Tower/agent task-এর আগে লিখিত scope, পরে enforce।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/secondary_service_probes.py",
+      "purpose": "Secondary-service runtime evidence probes (issue #1100).",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_secret_graph_regen.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/secret_graph_regen.py",
+      "purpose": "Secret graph regen guard (Phase 6 #30): verify secret_graph_nodes/edges are in sync with audit.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_secret_hygiene_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/secret_hygiene_guard.py",
+      "purpose": "Secret hygiene guard (Phase 6) - report-only by default.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_secret_naming_guard.py",
+        "tests/test_secrets_package_consolidation.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/secret_naming_guard.py",
+      "purpose": "DEPRECATED shim — ইঞ্জিন এখন ops/ci/secret_tools/guard.py-তে (Issue #1092 ফেজ ১)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_secret_scanner_policy.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/secret_scanner_policy.py",
+      "purpose": "secret_scanner_policy.py — Guardian gate: scan text/files for leaked secrets.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_pr_pipeline_efficiency.py",
+        "tests/ci/test_security_gate_suppressions.py",
+        "tests/test_security_gate_selftest.py",
+        "tests/test_tiny_brain_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/security_gate.py",
+      "purpose": "Aggregate machine-readable CI security findings with fail-closed semantics.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_prepush_guards_p0.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/security_pattern_prepass.py",
+      "purpose": "Changed-file security pattern pre-pass (Issue #996 P0.2) — sure-hits only.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_adoption_roadmap_gates.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/select_tests.py",
+      "purpose": "Impact-based test selection — changed files → affected tests (stdlib AST)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_semantic_verdict_cache.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/semantic_verdict_cache.py",
+      "purpose": "Semantic-verifier verdict cache keyed on the PR's own diff fingerprint (#2220 phase 1).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_security_scanner_inventory.py",
+        "tests/ci/test_semgrep_invariants.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/semgrep_guard.py",
+      "purpose": "বাংলা: local invariant rules-এর shared fail-closed changed-file scanner; নতুন workflow নয়।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_service_entrypoint_census.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/service_entrypoint_census.py",
+      "purpose": "Service Entrypoint Census Guard (SSOT vs Reality).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_service_latency_probe.py",
+        "tests/test_repo_paths.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/service_latency_probe.py",
+      "purpose": "Read-only HTTP probe for SupremeAI Render / Cloudflare / Supabase endpoints.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_session_state.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/session_state.py",
+      "purpose": "JSON session state (C6 হালকা সংস্করণ) — multi-step ops-এর resume-able state।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_silent_exception_ratchet_shrink.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/silent_exception_ratchet.py",
+      "purpose": "Silent-exception ratchet: repo-wide AST count that can only go down (Issue #1051, step 3).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_silent_failure_guard.py",
+        "tests/test_silent_exception_ratchet_shrink.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/silent_failure_guard.py",
+      "purpose": "Silent failure guard — blocks suppression of critical failures.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_skill_conformance_guard.py",
+        "tests/test_run_guards.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/skill_conformance_guard.py",
+      "purpose": "skill_conformance_guard.py — Agent Skills (SKILL.md) structural conformance gate (#1672).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_skill_plane_parity_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/skill_plane_parity_guard.py",
+      "purpose": "skill_plane_parity_guard.py — keep .agents/skills and skills planes in sync.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_sle_ledger.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/sle_ledger.py",
+      "purpose": "SLE (Standard Linux Equivalent) ledger/receipt for GitHub Actions jobs.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_sop_and_preview.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/sop_checklist.py",
+      "purpose": "SOP checklist runner — প্রি-মার্জ verification SOP-এর machine steps।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_auto_adaptive.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/sprawl_guard.py",
+      "purpose": "Script Sprawl Guard (Loop 1 of Continuous Governance).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/strip_damage_guard.py",
+      "purpose": "strip_damage_guard.py — transport-strip ক্ষতি শনাক্তকারী CI গার্ড (#2746).",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_ai_memory_write_guard.py",
+        "tests/ci/test_scripts_import_bootstrap.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/supabase_rest.py",
+      "purpose": "Shared Supabase PostgREST upsert for knowledge ingestion and Rule 13 verifier.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_surface_checklist_router.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/surface_checklist_router.py",
+      "purpose": "Surface checklist router — বদলানো ফাইল দেখে defensive checklist attach করে।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/sync_deployment_config.py",
+      "purpose": "Sync deployment config from config/service_registry.yaml (SSOT) to derived files.",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_sync_graph_to_memory.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/sync_graph_to_memory.py",
+      "purpose": "Canonical Graphify AST Intelligence, Blast-Radius & Memory Bridge Engine.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_code_budget_policy.py",
+        "tests/ci/test_failed_pr_retry.py",
+        "tests/ci/test_follower_drain_evidence.py",
+        "tests/ci/test_gh_transport.py",
+        "tests/ci/test_pr_pipeline_efficiency.py",
+        "tests/ci/test_pr_queue_consolidation.py",
+        "tests/ci/test_pr_queue_drafts.py",
+        "tests/ci/test_pr_queue_rank_sync.py",
+        "tests/ci/test_queue_parallel_ci.py",
+        "tests/ci/test_rank2_prerun.py",
+        "tests/ci/test_release_stale_holds.py",
+        "tests/ci/test_sync_pr_queue_action.py",
+        "tests/ci/test_writer_conflict_invariants.py",
+        "tests/test_no_new_handrolled_retry.py",
+        "tests/test_tiny_brain_guard.py",
+        "tests/test_tiny_brain_pr_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/sync_pr_queue_labels.py",
+      "purpose": "PR priority-queue rank-label sync — admin-approval visibility (rank প্রতি-PR-তালিকায়).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_sync_to_public_repo.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/sync_to_public_repo.py",
+      "purpose": "ops/ci/sync_to_public_repo.py",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_sync_versions.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/sync_versions.py",
+      "purpose": "sync_versions.py — ভার্সন-এক-উৎস (SSOT) গেট (Q2 quick-win)।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_telemetry_attr_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/telemetry_attr_guard.py",
+      "purpose": "telemetry_attr_guard.py — span-attribute call-site census guard (issue #1012, AC5).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_maintenance_dispatch_selection.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/tenant_negative_battery.py",
+      "purpose": "Tenant isolation negative-test battery (#1343) — bridge-20261027-tenant-dogfood.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_apply_cross_repo_patch.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/test_apply_cross_repo_patch.py",
+      "purpose": "",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_prepush_guards_p0.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/test_date_guard.py",
+      "purpose": "Hardcoded-date test fixture guard (Issue #996 P0.3) — WARNING-ONLY.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_test_parity_guard.py",
+        "tests/test_mirror_drift_guard.py",
+        "tests/test_radar_pointer_pin_guard.py",
+        "tests/test_readiness_contract.py",
+        "tests/test_secret_graph_regen.py",
+        "tests/test_secret_hygiene_guard.py",
+        "tests/test_secret_naming_guard.py",
+        "tests/test_silent_failure_guard.py",
+        "tests/test_skill_plane_parity_guard.py",
+        "tests/test_timeout_policy_guard.py",
+        "tests/test_workflow_job_name_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/test_parity_guard.py",
+      "purpose": "Test parity guard (plan §7 / §10.4) — SELF-ADAPTING (v2).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": false,
+      "path": "ops/ci/test_strip_damage_guard.py",
+      "purpose": "",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_timeout_policy_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/timeout_policy_guard.py",
+      "purpose": "Timeout policy guard — enforces explicit timeout on network calls.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_tiny_brain_pr_guard.py",
+        "tests/ci/test_base_refresh_reuse.py",
+        "tests/test_landing_decision_compose.py",
+        "tests/test_phase0_tiny_brain_cut.py",
+        "tests/test_tiny_brain_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/tiny_brain_pr_guard.py",
+      "purpose": "Read-only landing decision for the unified PR workflow; no model or approval API.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_tower_name_tolerance.py",
+        "tests/test_tower_tool_name_drift.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/tower_name_tolerance.py",
+      "purpose": "Tower tool-name tolerance — shared root cure for the rename-wave caller debt.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_tower_read_file_artifact_probe.py",
+        "tests/test_tower_read_artifact_probe.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/tower_read_file_artifact_probe.py",
+      "purpose": "tower_read_file_artifact_probe.py — zero-credential evidence guard for tower",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_no_new_handrolled_retry.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/tower_rpc_client.py",
+      "purpose": "Shared zero-credential MCP client for the watchdog fleet.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_tracker_freshness.py",
+        "tests/ci/test_gh_transport.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/tracker_freshness.py",
+      "purpose": "ops/ci/tracker_freshness.py — Stale tracker/issue freshness bot (Audit A2).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_train_brain_pr_triage.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/train_brain_pr_triage.py",
+      "purpose": "Train Tiny Brain PR-triage Naive Bayes from mined dataset (P2) + gate report.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_roadmap_p0_p2_gates.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/uptime_monitor.py",
+      "purpose": "Independent uptime monitoring for MCP / API / Worker / Brain / Scraper+.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_config_classification_locator.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/validate_config_registry.py",
+      "purpose": "Validate SupremeAI's canonical configuration contract without reading secrets.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/validate_constitution_governance.py",
+      "purpose": "Validate constitutional governance metadata without contacting production.",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/validate_frontend_build.py",
+      "purpose": "validate_frontend_build.py",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_s11_surgical_adoption.py"
+      ],
+      "has_main": false,
+      "path": "ops/ci/vendored_tree_guard.py",
+      "purpose": "S11 — Vendored-Tree Sanitization Guard (issue #498, criterion 1).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/vercel_deploy_preflight.py",
+      "purpose": "Vercel Deployment Preflight Quota & Rate-Limit Guard.",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_verdict_plane_age_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/verdict_plane_age_guard.py",
+      "purpose": "verdict_plane_age_guard.py — age-bounded verdict-plane SLA gate (#2567).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_verdict_plane_gap_probe.py",
+        "tests/test_no_new_handrolled_retry.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/verdict_plane_gap_probe.py",
+      "purpose": "verdict_plane_gap_probe.py — mechanical verdict-gap worklist for the gate plane (#2538).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_verification_labs.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/verification_labs.py",
+      "purpose": "Verification labs — repo-র guard/triage tool গুলোর এক জায়গায় health probe।",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_ci_parity_twins_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/verify_ci_parity_twins.py",
+      "purpose": "verify_ci_parity_twins.py — প্রাইভেট-পার্শ্বের CI parity-twin guard (#2226 A3 · #2230 P1).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_verify_decision_records.py",
+        "tests/ci/test_ai_memory_write_guard.py",
+        "tests/ci/test_scripts_import_bootstrap.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/verify_decision_records.py",
+      "purpose": "Rule 13 knowledge verifier — AI pool judges every decision record (owner policy 2026-11-28).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_verify_route_scope_coverage.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/verify_route_scope_coverage.py",
+      "purpose": "Route-scope COVERAGE guard — every sensitive scope in the SSOT protects a real route (#2369 / #1543).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_verify_route_scopes.py",
+        "tests/ci/test_verify_route_scope_coverage.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/verify_route_scopes.py",
+      "purpose": "verify_route_scopes.py — API route auth-scope verification guard (#2473).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [],
+      "has_main": true,
+      "path": "ops/ci/webhook_signature_checker.py",
+      "purpose": "webhook_signature_checker.py",
+      "test_status": "no-test",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_wildcard_import_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/wildcard_import_guard.py",
+      "purpose": "Wildcard-import ratchet guard (audit roadmap Phase 1.3, 2026-12-28).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_wiring_integrity_guard.py",
+        "tests/test_guard_inventory.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/wiring_integrity_guard.py",
+      "purpose": "wiring_integrity_guard.py — wired-but-absent class prevention (#3316).",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/ci/test_workflow_annotation_summary.py",
+        "tests/ci/test_deploy_selfheal_wiring.py",
+        "tests/ci/test_maintenance_dispatch_selection.py",
+        "tests/test_workflow_annotation_summary_parity.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/workflow_annotation_summary.py",
+      "purpose": "Summarize completed-run GitHub annotations without copying untrusted messages.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_workflow_hardening_census_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/workflow_hardening_census_guard.py",
+      "purpose": "workflow_hardening_census_guard.py — closure-integrity tripwire for the CI",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_workflow_job_name_guard.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/workflow_job_name_guard.py",
+      "purpose": "Guard: every job in .github/workflows/*.yml must declare a `name:` field.",
+      "test_status": "covered",
+      "version": null
+    },
+    {
+      "covered_by": [
+        "tests/test_workflow_validity_guard.py",
+        "tests/test_run_guards.py"
+      ],
+      "has_main": true,
+      "path": "ops/ci/workflow_validity_guard.py",
+      "purpose": "Workflow structural validity guard.",
+      "test_status": "covered",
+      "version": null
+    }
+  ]
+}
