@@ -37,3 +37,13 @@ def test_allowlist_has_core_generators_and_no_protected_paths():
         assert 'check_cmd' in spec, f'{name} missing check_cmd'
         for path in spec['allowed_paths']:
             assert not _is_protected(path), f'{name} allowed_path {path} is protected'
+
+
+def test_allowlist_scripts_exist_on_disk():
+    repo_root = Path(__file__).resolve().parents[2]
+    for name, spec in ALLOWLIST.items():
+        for key in ('check_cmd', 'cmd'):
+            argv = spec[key]
+            assert len(argv) >= 2, f'{name}.{key} missing script path'
+            script = repo_root / argv[1]
+            assert script.is_file(), f'{name}.{key} script not found: {argv[1]}'

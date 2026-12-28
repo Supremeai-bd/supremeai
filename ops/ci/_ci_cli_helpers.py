@@ -53,3 +53,13 @@ def run_violation_cli(
         return 1
     print(f"{label}: {ok_message}")
     return 0
+
+
+def make_say(as_json: bool) -> Callable[..., None]:
+    """Return a printer targeting stderr in --json mode and stdout otherwise."""
+    stream = sys.stderr if as_json else sys.stdout
+
+    def _say(*args: object, **kwargs: object) -> None:
+        print(*args, file=stream, **kwargs)  # type: ignore[call-overload]
+
+    return _say
