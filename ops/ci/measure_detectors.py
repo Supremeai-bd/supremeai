@@ -206,26 +206,23 @@ def main(argv: list[str] | None = None) -> int:
                         help="pass rate এই % -এর নিচে হলে exit 1 (Tier-2 gate-এর মাপ)")
     args = parser.parse_args(argv)
     report = run_measurements(Path(args.root))
-    s = report["summary"]
-
-    def say(*a, **k):
-        print(*a, file=sys.stderr if args.json else sys.stdout, **k)
+    summary = report["summary"]
 
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     elif args.format == "md":
         print(render_markdown(report))
     else:
-        for d in report["detectors"]:
-            if d["status"] == "skipped":
-                say(f"[skipped] {d['name']}")
-            else:
-                say(f"[{d['passed']}/{d['cases']}] {d['name']}")
-                for c in d["details"]:
-                    if not c["ok"]:
-                        say(f"  FAIL {c['case']} — expected {c['expected']}, got {c['got']}")
-        say(f"measurement: {s['passed']}/{s['cases']} ({s['pass_rate_pct']}%)")
-    return 1 if s["pass_rate_pct"] < args.fail_under else 0
+        for det in report["detectors"]:
+            if det["status"] == "skipped":
+                print(f"[skipped] {det['name']}")
+                continue
+            print(f"[{det['passed']}/{det['cases']}] {det['name']}")
+            for case in det["details"]:
+                if not case["ok"]:
+                    print(f"  FAIL {case['case']} — expected {case['expected']}, got {case['got']}")
+        print(f"measurement: {summary['passed']}/{summary['cases']} ({summary['pass_rate_pct']}%)")
+    return 1 if summary["pass_rate_pct"] < args.fail_under else 0
 
 
 if __name__ == "__main__":
