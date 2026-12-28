@@ -242,40 +242,72 @@ export function buildMetricsFromEvidence(bundle: EvidenceBundle): MetricBuildRes
   const candidateCi = summarizeChecks(candidateChecks);
   const baselineCi = baselineChecks.length > 0 ? summarizeChecks(baselineChecks) : null;
 
-  if (baselineCi) {
-    if (candidateCi.failed > 0 || baselineCi.failed > 0) {
-      metrics.push({
-        name: "failing_checks",
-        candidate: candidateCi.failed,
-        baseline: baselineCi.failed,
-        direction: "lower_is_better",
-        criticality: 3,
-        weight: 1.5,
-      });
-    }
-    if (candidateCi.passed > 0 || baselineCi.passed > 0) {
-      metrics.push({
-        name: "passing_checks",
-        candidate: candidateCi.passed,
-        baseline: baselineCi.passed,
-        direction: "higher_is_better",
-        criticality: 1,
-        weight: 1.5,
-      });
-    }
-    if (candidateCi.avgDurationSec !== null && baselineCi.avgDurationSec !== null) {
-      metrics.push({
-        name: "check_duration_seconds",
-        candidate: candidateCi.avgDurationSec,
-        baseline: baselineCi.avgDurationSec,
-        direction: "lower_is_better",
-        tolerancePct: 20,
-        criticality: 1,
-        weight: 1,
-      });
-    }
-  } else {
+  // বাংলা মন্তব্য (#3001): PR-লেন ও main-লেনের চেক-নাম/সেট ভিন্ন হওয়া স্বাভাবিক
+  // (PR-লেনে "PR CI", main-লেনে পূর্ণ পাইপলাইন) — সম্পূর্ণ সেট মিলিয়ে সংখ্যা-তুলনা
+  // করলে "passing_checks 18 vs 46" জাতীয় ভুয়া regression ও "failing_checks -100%"
+  // জাতীয় ভুয়া improvement তৈরি হয় (প্রমাণ: PR #2995-র ভুল ESCALATE_TO_ADMIN,
+  // যদিও তার নিজ লেনের CI 18/18 পাস)। সত্য-নীতি (fail-closed):
+  // (১) নতুন ভাঙা চেক = প্রার্থী-লেনের ফেল-নাম − base-লেনের ফেল-নাম (main-এ আগে
+  //     থেকেই ফেল চেক PR-এর দায় নয় — CI evidence গেট নয়);
+  // (২) পাস-সংখ্যার তুলনা কেবল দুই লেনের চেক-নাম-সেট হুবহু মিললে বৈধ;
+  // (৩) duration তুলনা কেবল কমন নামের চেকে; (৪) অতুলনীয় হলে skipped-এ সৎ প্রকাশ।
+  const candidateNames = new Set(candidateChecks.map((run) => run.name));
+  const baselineNames = new Set(baselineChecks.map((run) => run.name));
+  const commonNames = [...candidateNames].filter((name) => baselineNames.has(name));
+  const setsEqual = candidateNames.size > 0 && candidateNames.size === baselineNames.size
+    && commonNames.length === candidateNames.size;
+  const candidateFailedNames = new Set(candidateChecks.filter((run) => run.status === "completed"
+    && (run.conclusion ?? "").toLowerCase() !== "success" && (run.conclusion ?? "").toLowerCase() !== "neutral"
+    && (run.conclusion ?? "").toLowerCase() !== "skipped").map((run) => run.name));
+  const baselineFailedNames = new Set(baselineChecks.filter((run) => run.status === "completed"
+    && (run.conclusion ?? "").toLowerCase() !== "success" && (run.conclusion ?? "").toLowerCase() !== "neutral"
+    && (run.conclusion ?? "").toLowerCase() !== "skipped").map((run) => run.name));
+  const newFailingNames = [...candidateFailedNames].filter((name) => !baselineFailedNames.has(name));
+  const commonCandidateCi = commonNames.length > 0
+    ? summarizeChecks(candidateChecks.filter((run) => commonNames.includes(run.name)))
+    : null;
+  const commonBaselineCi = commonNames.length > 0
+    ? summarizeChecks(baselineChecks.filter((run) => commonNames.includes(run.name)))
+    : null;
+
+  if (newFailingNames.length > 0) {
+    metrics.push({
+      name: "failing_checks",
+      candidate: newFailingNames.length,
+      baseline: 0,
+      direction: "lower_is_better",
+      criticality: 3,
+      weight: 1.5,
+    });
+  }
+  if (baselineCi && setsEqual && (candidateCi.passed > 0 || baselineCi.passed > 0)) {
+    metrics.push({
+      name: "passing_checks",
+      candidate: candidateCi.passed,
+      baseline: baselineCi.passed,
+      direction: "higher_is_better",
+      criticality: 1,
+      weight: 1.5,
+    });
+  }
+  if (commonCandidateCi?.avgDurationSec !== null && commonBaselineCi?.avgDurationSec !== null
+    && commonCandidateCi && commonBaselineCi) {
+    metrics.push({
+      name: "check_duration_seconds",
+      candidate: commonCandidateCi.avgDurationSec,
+      baseline: commonBaselineCi.avgDurationSec,
+      direction: "lower_is_better",
+      tolerancePct: 20,
+      criticality: 1,
+      weight: 1,
+    });
+  }
+  if (baselineCi === null) {
     skipped.push("check_based_metrics: no baseline check runs available for the base commit");
+  } else if (!setsEqual || commonNames.length === 0) {
+    skipped.push(
+      `check_based_metrics: PR-লেন ও base-লেনের চেক-সেট ভিন্ন (প্রার্থী ${candidateCi.total}টি / বেসলাইন ${baselineCi.total}টি, কমন ${commonNames.length}টি) — পাস-সংখ্যা তুলনাযোগ্য নয় (missing ≠ failed); কেবল নতুন-ভাঙা চেক সংকেত ধরা হয়`,
+    );
   }
 
   return { metrics, signals, ci: { candidate: candidateCi, baseline: baselineCi }, skipped };

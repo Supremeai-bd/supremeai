@@ -19,9 +19,13 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
+import os
+import platform
 import re
+import subprocess
 import sys
 from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -175,6 +179,164 @@ class AutoDoctor:
         return prescriptions
 
 
+# ---------------------------------------------------------------------------
+# doctor --share: redacted diagnostics export (read-only, stdlib-only)
+# ---------------------------------------------------------------------------
+# বাংলা: `doctor --share` প্যাটার্ন — সিক্রেট/টোকেন/PII বাদ দিয়ে হেলথ + কনফিগ
+# রিপোর্ট, যা নিরাপদে bug report-এ attach করা যায়। ops/ops script gateway
+# sanitization import করতে পারে না (standalone deployment context), তাই
+# redaction এখানেই থাকে — কিন্তু guarantee-টা গঠনগত: environment inventory
+# শুধু নাম + set-bool দেয়, value কখনো report-এ ঢোকে না; শেষ ধাপে পুরো
+# serialized payload-এর ওপর redact_text sweep চলে (URL userinfo, email ইত্যাদি)।
+
+REDACTED = "***REDACTED***"
+_SHARE_SCHEMA = "supremeai-doctor-share/1"
+
+_KEY_VALUE_RE = re.compile(
+    r"(?i)\b(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|authorization|cookie)\b\s*[:=]\s*[^\s,;\"']+"
+)
+_BEARER_RE = re.compile(r"(?i)\bBearer\s+\S+")
+_JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b")
+_KNOWN_TOKEN_RE = re.compile(
+    r"\b(?:sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}"
+    r"|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,})\b"
+)
+_URL_CRED_RE = re.compile(r"(\b[a-z][a-z0-9+.-]*://)[^/\s:@]+:[^/\s@]+@")
+_EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b")
+
+
+def redact_text(text: str) -> str:
+    """Mask credential-shaped substrings in free text (share-report sweep)."""
+    out = _KEY_VALUE_RE.sub(rf"\1={REDACTED}", text)
+    out = _BEARER_RE.sub(f"Bearer {REDACTED}", out)
+    out = _JWT_RE.sub(REDACTED, out)
+    out = _KNOWN_TOKEN_RE.sub(REDACTED, out)
+    out = _URL_CRED_RE.sub(rf"\1{REDACTED}@", out)
+    out = _EMAIL_RE.sub(rf"{REDACTED}@\1", out)
+    return out
+
+
+def _git_out(root: Path, *args: str) -> str | None:
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(root), *args],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if proc.returncode != 0:
+        return None
+    return proc.stdout.strip()
+
+
+def _registry_text(root: Path) -> str:
+    try:
+        return (root / "config" / "service_registry.yaml").read_text(
+            encoding="utf-8", errors="replace"
+        )
+    except OSError:
+        return ""
+
+
+def _registry_services(root: Path) -> list[dict]:
+    """Public service endpoints from service_registry.yaml (best-effort scan).
+
+    stdlib-only: no YAML parser on this path, so service blocks (two-space
+    keys) are split line-wise and render_name/production_url/health_path are
+    regex-extracted. These are public deployment facts; the final redact
+    sweep still masks anything credential-shaped in them.
+    """
+    services: list[dict] = []
+    current: dict | None = None
+    for line in _registry_text(root).splitlines():
+        head = re.match(r"^  ([a-z0-9][a-z0-9_-]*):\s*$", line)
+        if head:
+            current = {"id": head.group(1)}
+            services.append(current)
+            continue
+        if current is None:
+            continue
+        for key in ("render_name", "production_url", "health_path"):
+            m = re.match(rf'^    {key}:\s*"?([^"\n]+)"?\s*$', line)
+            if m:
+                current[key] = m.group(1).strip()
+    return [s for s in services if "render_name" in s or "production_url" in s]
+
+
+def _expected_env_names(root: Path) -> list[str]:
+    """Canonical *_env names declared in service_registry.yaml (sorted)."""
+    return sorted(
+        set(re.findall(r"(?m)^\s+canonical_\w+_env:\s*([A-Z0-9_]+)\s*$", _registry_text(root)))
+    )
+
+
+_SHARE_KEY_FILES = (
+    "config/service_registry.yaml",
+    "apps/gateway/routing_policy.json",
+    "apps/gateway/config/api_key_types.json",
+    "api-schemas/generated/public_endpoints.json",
+)
+
+
+def build_share_report(root: Path | None = None, env: dict | None = None) -> dict:
+    """Redacted, read-only diagnostics payload safe to attach to a bug report.
+
+    Contract: no secret VALUES ever enter the report — the environment
+    inventory is name+presence only, and the caller runs redact_text over
+    the serialized form as a final sweep. No network access; every probe is
+    best-effort (missing git/registry degrades to null/[]/False).
+    """
+    root = Path(root) if root is not None else REPO_ROOT
+    env = dict(os.environ) if env is None else dict(env)
+
+    status = _git_out(root, "status", "--porcelain")
+    dirty = None if status is None else len([ln for ln in status.splitlines() if ln.strip()])
+
+    files: dict[str, dict] = {}
+    for rel in _SHARE_KEY_FILES:
+        p = root / rel
+        try:
+            present = p.is_file()
+            size = p.stat().st_size if present else None
+        except OSError:
+            present, size = False, None
+        files[rel] = {"present": present, "size_bytes": size}
+
+    return {
+        "schema": _SHARE_SCHEMA,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "repo": {
+            "name": root.name,
+            "git_head": _git_out(root, "rev-parse", "HEAD"),
+            "git_branch": _git_out(root, "rev-parse", "--abbrev-ref", "HEAD"),
+            "dirty_file_count": dirty,
+        },
+        "runtime": {
+            "python": platform.python_version(),
+            "platform": platform.platform(),
+            "env_var_count": len(env),
+        },
+        "environment_expected": {
+            name: {"set": bool(env.get(name))} for name in _expected_env_names(root)
+        },
+        "services": _registry_services(root),
+        "files": files,
+        "notes": [
+            "Secret values are never included; environment entries report presence only.",
+            "Credential-shaped substrings (tokens, URL userinfo, emails) are masked by a final redact sweep.",
+            "No network calls are made; missing probes degrade to null.",
+        ],
+    }
+
+
+def render_share_report(root: Path | None = None, env: dict | None = None) -> str:
+    """Serialized share payload after the final redact sweep."""
+    return redact_text(json.dumps(build_share_report(root, env), indent=2) + "\n")
+
+
 def self_test() -> int:
     """Verifies that AutoDoctor accurately classifies all 4 major failure classes."""
     doctor = AutoDoctor()
@@ -222,7 +384,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--log-file", help="Path to error log snippet to diagnose")
     parser.add_argument("--text", help="Raw log snippet string")
     parser.add_argument("--json", action="store_true", help="Output JSON format")
+    parser.add_argument(
+        "--share",
+        action="store_true",
+        help="Emit redacted diagnostics JSON (safe to attach to bug reports)",
+    )
+    parser.add_argument("--out", help="Write the --share report to this file instead of stdout")
     args = parser.parse_args(argv)
+
+    if args.out and not args.share:
+        parser.error("--out requires --share")
+    if args.share and (args.log_file or args.text):
+        parser.error("--share cannot be combined with --log-file/--text")
+
+    if args.share:
+        payload = render_share_report()
+        if args.out:
+            Path(args.out).write_text(payload, encoding="utf-8")
+        else:
+            sys.stdout.write(payload)
+        return 0
 
     if args.self_test:
         return self_test()
