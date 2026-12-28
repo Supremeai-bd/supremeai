@@ -81,8 +81,8 @@ def callers() -> dict[str, list[str]]:
         for name in re.findall(r"ops/ci/([A-Za-z0-9_]+\.py)", text):
             found.setdefault(name, []).append(f".github/workflows/{wf.name}")
 
-    # Other in-tree callers (Makefile, docs scripts, other guards).
-    for extra in ("Makefile",):
+    # Other in-tree callers (Makefile, manual CLI registry, docs scripts).
+    for extra in ("Makefile", "docs/runbooks/manual_tools.yml"):
         p = REPO_ROOT / extra
         if not p.exists():
             continue

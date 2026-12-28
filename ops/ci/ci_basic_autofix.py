@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess  # nosec B404 - static list-argv tool invocation, shell=False
 import sys
@@ -41,7 +42,7 @@ ALLOWLIST = {
         "reason": "stale module layout baseline/map",
     },
     "architecture_gap_guardian": {
-        "check_cmd": [sys.executable, "ops/ci/architecture_gap_guardian.py", "--check"],
+        "check_cmd": [sys.executable, "ops/ci/architecture_gap_guardian.py", "--check", "--check-artifacts"],
         "cmd": [sys.executable, "ops/ci/architecture_gap_guardian.py", "--write"],
         "allowed_paths": (
             "docs/generated/architecture_gap_map.json",
@@ -219,6 +220,20 @@ def run_all_stale(*, root: Path, apply: bool = False) -> list[FixResult]:
     return results
 
 
+def _write_step_summary(results: list[FixResult]) -> None:
+    """Append a concise autofix summary table to GITHUB_STEP_SUMMARY when present."""
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "").strip()
+    if not summary_path:
+        return
+    lines = ["### CI Basic Autofix Summary", "", "| Action | Applied | Changed | Reason |", "|---|:---:|---|---|"]
+    for r in results:
+        lines.append(f"| `{r.action}` | {'yes' if r.applied else 'no'} | {len(r.changed_files)} | {r.reason[:120]} |")
+    if not results:
+        lines.append("| _(none)_ | - | 0 | all allowlisted generators up to date |")
+    with Path(summary_path).open("a", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--action", required=True, choices=["all", *sorted(ALLOWLIST.keys())])
@@ -227,9 +242,11 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     if args.action == "all":
         results = run_all_stale(root=Path(args.root), apply=args.apply)
+        _write_step_summary(results)
         print(json.dumps([r.as_dict() for r in results], ensure_ascii=False))
         return 0 if all(r.applied or (not args.apply and r.reason == "dry_run") for r in results) else 1
     res = run_action(args.action, root=Path(args.root), apply=args.apply)
+    _write_step_summary([res])
     print(json.dumps(res.as_dict(), ensure_ascii=False))
     return 0 if (res.applied or not args.apply and res.reason == "dry_run") else 1
 
