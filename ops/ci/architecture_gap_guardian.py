@@ -2226,8 +2226,7 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     # --json মোডে stdout শুধু JSON থাকে — মানুষ-বার্তা সব stderr-এ (agent contract)।
-    def say(*a, **k):
-        print(*a, file=sys.stderr if args.json else sys.stdout, **k)
+    def say(*a, **k): print(*a, file=sys.stderr if args.json else sys.stdout, **k)
 
     if args.self_test:
         return self_test()
@@ -2358,10 +2357,7 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
                 "delete the entry when broken"
             )
         if still_broken:
-            say(
-                f"\nOK: no NEW dangling references and no new unreachable modules "
-                f"({len(still_broken)} known defect(s) tracked above)"
-            )
+            say(f"\nOK: no NEW dangling references and no new unreachable modules ({len(still_broken)} known defect(s) tracked above)")
         else:
             say("\nOK: no dangling references, no new unreachable modules")
 
