@@ -358,7 +358,7 @@ jobs:
             name="$(echo "$suite" | tr '/' '_')"
             python -m pytest "$suite" -o addopts="" -q -rfE -p no:cacheprovider \
               --timeout=60 --continue-on-collection-errors \
-              --cov=core --cov-config=apps/core/.coveragerc --cov-append --cov-report= > "/tmp/fs_${name}.txt" 2>&1
+              --cov=apps/core --cov-config=apps/core/.coveragerc --cov-append --cov-report= > "/tmp/fs_${name}.txt" 2>&1
             echo "$?" > "/tmp/fs_${name}.rc"
             echo "${suite}: rc=$(cat "/tmp/fs_${name}.rc") — $(tail -n 1 "/tmp/fs_${name}.txt")"
           done
