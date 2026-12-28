@@ -129,6 +129,9 @@ jobs:
           python3 ops/ci/priority_retry_stage.py --discover \
             --current-sha "${{ github.event.pull_request.head.sha }}" \
             --head-branch "${{ github.head_ref }}"
+      - name: Triage prior failure (advisory autofix router)
+        continue-on-error: true
+        run: python3 ops/ci/failure_triage.py --format md >> "$GITHUB_STEP_SUMMARY" || true
       - uses: ./.github/actions/python-setup
         if: steps.discover.outputs.has_retries == 'true'
         with:
