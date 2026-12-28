@@ -1,13 +1,17 @@
 {
   "counts": {
-    "manual_missing_on_disk": 0,
-    "manual_tools": 69,
-    "ops_cli": 329,
+    "manual_missing_on_disk": 3,
+    "manual_tools": 73,
+    "ops_cli": 325,
     "tower_tools": 210
   },
-  "generatedAt": "2026-12-28T21:04:21Z",
+  "generatedAt": "2026-12-28T22:22:49Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
-  "manual_missing_on_disk": [],
+  "manual_missing_on_disk": [
+    "ops/ci/catalog_metadata.py",
+    "ops/ci/measure_detectors.py",
+    "ops/ci/session_state.py"
+  ],
   "ops_cli": [
     {
       "flags": [],
@@ -540,20 +544,6 @@
       "path": "ops/ci/capture_impact_failure.py",
       "purpose": "capture_impact_failure.py — Closed-loop CI/impact regression capture (Step 3).",
       "supports_json": false
-    },
-    {
-      "flags": [
-        "--root",
-        "--write",
-        "--check",
-        "--json"
-      ],
-      "has_format_flag": false,
-      "has_main": true,
-      "manual": null,
-      "path": "ops/ci/catalog_metadata.py",
-      "purpose": "Catalog metadata overlay (C4 হালকা সংস্করণ) — প্রতি tool-এর version/test-status।",
-      "supports_json": true
     },
     {
       "flags": [],
@@ -2164,20 +2154,6 @@
     },
     {
       "flags": [
-        "--root",
-        "--format",
-        "--json",
-        "--fail-under"
-      ],
-      "has_format_flag": true,
-      "has_main": true,
-      "manual": null,
-      "path": "ops/ci/measure_detectors.py",
-      "purpose": "Measurement labs (B7) — ইচ্ছা করে-ভাঙা fixture দিয়ে detector মাপা।",
-      "supports_json": true
-    },
-    {
-      "flags": [
         "--input",
         "--self-test"
       ],
@@ -2203,20 +2179,13 @@
       "supports_json": false
     },
     {
-      "flags": [
-        "--root",
-        "--roots",
-        "--apply",
-        "--check",
-        "--format",
-        "--json"
-      ],
-      "has_format_flag": true,
+      "flags": [],
+      "has_format_flag": false,
       "has_main": true,
       "manual": null,
       "path": "ops/ci/migrate_numbered_keys.py",
       "purpose": "Migrate GEMINI/GROQ/OPENROUTER base-key reads to resolve_numbered_key.",
-      "supports_json": true
+      "supports_json": false
     },
     {
       "flags": [
@@ -2353,20 +2322,6 @@
       "manual": null,
       "path": "ops/ci/new_code_budget_guard.py",
       "purpose": "new_code_budget_guard.py — stop NEW bloat at the door (audit 2026-12-07, Batch 4).",
-      "supports_json": true
-    },
-    {
-      "flags": [
-        "--purpose",
-        "--write",
-        "--root",
-        "--json"
-      ],
-      "has_format_flag": false,
-      "has_main": true,
-      "manual": null,
-      "path": "ops/ci/new_tool_scaffold.py",
-      "purpose": "New-tool scaffold — ops/ci-তে নতুন script যোগের 7-phase SOP-এর generator।",
       "supports_json": true
     },
     {
@@ -3476,7 +3431,11 @@
       ],
       "has_format_flag": false,
       "has_main": true,
-      "manual": null,
+      "manual": {
+        "category": "ops",
+        "command": "python3 ops/ci/scope_intake.py --help",
+        "help_safe": true
+      },
       "path": "ops/ci/scope_intake.py",
       "purpose": "Scope intake — Tower/agent task-এর আগে লিখিত scope, পরে enforce।",
       "supports_json": true
@@ -3631,22 +3590,6 @@
       "path": "ops/ci/service_latency_probe.py",
       "purpose": "Read-only HTTP probe for SupremeAI Render / Cloudflare / Supabase endpoints.",
       "supports_json": false
-    },
-    {
-      "flags": [
-        "--json",
-        "--file",
-        "--task",
-        "--steps",
-        "--force",
-        "--evidence"
-      ],
-      "has_format_flag": false,
-      "has_main": true,
-      "manual": null,
-      "path": "ops/ci/session_state.py",
-      "purpose": "JSON session state (C6 হালকা সংস্করণ) — multi-step ops-এর resume-able state।",
-      "supports_json": true
     },
     {
       "flags": [
