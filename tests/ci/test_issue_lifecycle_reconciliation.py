@@ -431,6 +431,13 @@ class TestCliFixtures(unittest.TestCase):
         self.assertIn("push_file_blob_damage", r.stdout)
         self.assertIn("suspected-base64-blob", r.stdout)
 
+    def test_cli_json_flag_matches_format_json(self):
+        a = self._run("--format", "json")
+        b = self._run("--json")
+        self.assertEqual(a.returncode, 0, a.stderr)
+        self.assertEqual(b.returncode, 0, b.stderr)
+        self.assertEqual(json.loads(a.stdout), json.loads(b.stdout))
+
 
 if __name__ == "__main__":
     unittest.main()
