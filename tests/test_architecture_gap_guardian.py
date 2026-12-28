@@ -916,3 +916,15 @@ def test_attribution_summary_splits_deployment_from_dispatcher(real_report: Repo
     dep = summary["by_entrypoint_deployment"]
     assert dep.get("apps.core.worker", 0) > 1000
     assert dep.get("apps.gateway.service.app", 0) > 1000
+
+
+def test_cli_json_check_stdout_is_pure_json():
+    """--json --check: stdout একাই JSON (মানুষ-বার্তা stderr-এ) — agent contract।"""
+    script = ROOT / "ops/ci/architecture_gap_guardian.py"
+    proc = subprocess.run(
+        [sys.executable, str(script), "--json", "--check"],
+        capture_output=True, text=True, timeout=300,
+    )
+    assert proc.returncode in (0, 1), proc.stderr[-500:]
+    payload = json.loads(proc.stdout)  # raises if stdout polluted with human lines
+    assert "graph" in payload and "reachability" in payload and "gaps" in payload

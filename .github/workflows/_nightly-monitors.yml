@@ -147,6 +147,13 @@ jobs:
         run: python ops/ci/secret_naming_guard.py --check
       - name: Secret graph regen guard (report-only)
         run: python ops/ci/secret_graph_regen.py --check
+      - name: Repo surface drift (advisory)
+        # P1 manifest-diff: workflow/lockfile/script surface বদলালে step
+        # summary-তে সতর্কবার্তা যায়। Advisory — job fail করে না
+        # (report-only cadence; per-PR গেট নয়)। Regen:
+        # python3 ops/ci/repo_surface_manifest.py --write
+        run: |
+          python3 ops/ci/repo_surface_manifest.py --check --format md >> "$GITHUB_STEP_SUMMARY" || true
 
   daily-10am-bdt-health-report:
     # Read-only: no privileged runner probe is needed for candidate rehearsals.
