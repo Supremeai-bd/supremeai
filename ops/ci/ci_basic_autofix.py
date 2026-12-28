@@ -120,6 +120,29 @@ ALLOWLIST = {
         "allowed_paths": ("ops/ops/_INDEX.md",),
         "reason": "stale script index (derived ops inventory)",
     },
+    # বাংলা মন্তব্য (2026-12-29): নতুন ops/ci টুল বা সারফেস যোগ হলে জেনারেটেড
+    # ক্যাটালগ/ম্যানিফেস্ট/এনভ-রেজিস্ট্রি স্টেল হয়ে PR না আটকে অটো-রিজেনারেট হবে।
+    "generate_agent_catalog": {
+        "check_cmd": [sys.executable, "ops/ci/generate_agent_catalog.py", "--check"],
+        "cmd": [sys.executable, "ops/ci/generate_agent_catalog.py", "--write"],
+        "allowed_paths": (
+            "docs/generated/agent_catalog.json",
+            "docs/generated/agent_catalog.md",
+        ),
+        "reason": "stale agent catalog (ops/ci + Tower + manual_tools SSOT)",
+    },
+    "repo_surface_manifest": {
+        "check_cmd": [sys.executable, "ops/ci/repo_surface_manifest.py", "--check"],
+        "cmd": [sys.executable, "ops/ci/repo_surface_manifest.py", "--write"],
+        "allowed_paths": ("docs/generated/repo_surface_manifest.json",),
+        "reason": "stale repo surface manifest (derived surface snapshot)",
+    },
+    "build_secret_registry": {
+        "check_cmd": [sys.executable, "ops/ci/build_secret_registry.py", "--check"],
+        "cmd": [sys.executable, "ops/ci/build_secret_registry.py"],
+        "allowed_paths": ("ops/ci/env_registry.json",),
+        "reason": "stale env/secret registry (derived from audit SSOT)",
+    },
 }
 
 
