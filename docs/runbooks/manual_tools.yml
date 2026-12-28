@@ -469,3 +469,45 @@ tools:
     command: python ops/ci/brain_shadow_report.py --help
     requires: Python; network egress to the configured Supabase project; SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY env for actual runs
     help_safe: true
+  - path: ops/ci/generate_agent_catalog.py
+    category: ops
+    purpose: Build docs/generated/agent_catalog.json + .md from ops/ci AST, Tower tool registrations and manual_tools.yml (auto agent catalog).
+    when: After adding or renaming an ops script or Tower tool; CI catalog drift check.
+    command: python3 ops/ci/generate_agent_catalog.py --write
+    requires: Python 3.11+; ripgrep not needed
+    help_safe: true
+  - path: ops/ci/repo_surface_manifest.py
+    category: ops
+    purpose: Snapshot repo surface (workflows, lockfiles, ops scripts, Tower registrations) into docs/generated/repo_surface_manifest.json and diff it for drift.
+    when: Nightly advisory surface-diff; after workflow or lockfile changes.
+    command: python3 ops/ci/repo_surface_manifest.py --write
+    requires: Python 3.11+; git for top-level dir listing (listdir fallback)
+    help_safe: true
+  - path: ops/ci/cli_registry_check.py
+    category: ops
+    purpose: Check manual_tools.yml consistency with disk (missing paths, dangling command refs) and report unregistered main scripts as registry debt.
+    when: After editing manual_tools.yml or adding an ops CLI script.
+    command: python3 ops/ci/cli_registry_check.py --check
+    requires: Python 3.11+
+    help_safe: true
+  - path: ops/ci/verification_labs.py
+    category: ops
+    purpose: Read-only health probe of guard and triage tools — run-mode labs verify JSON contracts, scan labs detect --json/--format support.
+    when: Weekly or pre-release tool health check; evidence for JSON-contract gaps.
+    command: python3 ops/ci/verification_labs.py --json
+    requires: Python 3.11+; allowlisted read-only argv only (no writes)
+    help_safe: true
+  - path: ops/ci/sop_checklist.py
+    category: ops
+    purpose: Run the machine probes behind docs/runbooks/sop-checklist.md (catalog fresh, surface manifest, registry, triage gate demo, guardian JSON purity, labs).
+    when: Before merging verification-related changes.
+    command: python3 ops/ci/sop_checklist.py --fail-on-fail
+    requires: Python 3.11+; read-only probes only
+    help_safe: true
+  - path: ops/ci/artifact_preview.py
+    category: ops
+    purpose: Safe capped previews of docs/generated artifacts (JSON schema summary, markdown headings, mermaid nodes) without flooding agent context.
+    when: Inspecting a generated artifact before reading it in full.
+    command: python3 ops/ci/artifact_preview.py --json
+    requires: Python 3.11+
+    help_safe: true
