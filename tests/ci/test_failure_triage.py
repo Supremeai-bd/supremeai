@@ -97,3 +97,53 @@ def test_main_markdown_and_json_exit_zero(tmp_path, capsys):
     payload = json.loads(capsys.readouterr().out)
     assert payload["label"] == "stale-test"
     assert payload["files"] == ["tests/ci/test_a.py"]
+
+
+def test_gate_pass_for_script_fixable():
+    r = classify(["PR Checks"], ["ops/ops/_INDEX.md"])
+    assert r["gate"]["outcome"] == "pass"
+    assert all(r["gate"]["questions"].values())
+
+
+def test_gate_kill_for_infra_signature():
+    r = classify(["PR Tests"], ["apps/core/tests/test_x.py"], "connection timed out")
+    assert r["gate"]["outcome"] == "kill"
+    assert r["gate"]["questions"]["Q2_in_scope"] is False
+    assert r["gate"]["questions"]["Q5_not_known_flake"] is False
+
+
+def test_gate_chain_for_security_and_stale_test():
+    r = classify(["PR CodeQL (python)"], ["apps/core/tests/test_x.py"])
+    assert r["gate"]["outcome"] == "chain"
+    assert r["gate"]["questions"]["Q7_policy_allows_automation"] is False
+    r2 = classify(["PR Checks"], ["tests/ci/test_a.py"])
+    assert r2["gate"]["outcome"] == "chain"
+
+
+def test_gate_chain_for_llm_fixable():
+    r = classify(["PR Tests"], ["apps/core/tests/test_x.py"])
+    assert r["gate"]["outcome"] == "chain"
+    assert r["gate"]["questions"]["Q6_fix_lane_available"] is True
+
+
+def test_gate_downgrade_for_unmapped_and_kill_for_empty():
+    r = classify(["Some Job"], [])
+    assert r["gate"]["outcome"] == "downgrade"
+    assert r["gate"]["questions"]["Q3_confident_route"] is False
+    e = classify([], [])
+    assert e["gate"]["outcome"] == "kill"
+    assert e["gate"]["questions"]["Q1_evidence_present"] is False
+
+
+def test_main_json_flag_alias_and_md_gate_line(tmp_path, capsys):
+    jobs_file = tmp_path / "jobs.json"
+    jobs_file.write_text(
+        json.dumps({"jobs": ["PR Checks"], "files": ["ops/ops/_INDEX.md"]}),
+        encoding="utf-8",
+    )
+    assert triage_main(["--jobs-file", str(jobs_file), "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["gate"]["outcome"] == "pass"
+
+    assert triage_main(["--jobs-file", str(jobs_file), "--format", "md"]) == 0
+    assert "Gate:" in capsys.readouterr().out
