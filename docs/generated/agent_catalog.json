@@ -1,11 +1,11 @@
 {
   "counts": {
     "manual_missing_on_disk": 0,
-    "manual_tools": 69,
-    "ops_cli": 324,
+    "manual_tools": 71,
+    "ops_cli": 325,
     "tower_tools": 210
   },
-  "generatedAt": "2026-12-28T22:02:43Z",
+  "generatedAt": "2026-12-28T22:18:30Z",
   "generatedBy": "ops/ci/generate_agent_catalog.py",
   "manual_missing_on_disk": [],
   "ops_cli": [
@@ -2322,6 +2322,24 @@
     },
     {
       "flags": [
+        "--purpose",
+        "--write",
+        "--root",
+        "--json"
+      ],
+      "has_format_flag": false,
+      "has_main": true,
+      "manual": {
+        "category": "ops",
+        "command": "python3 ops/ci/new_tool_scaffold.py --help",
+        "help_safe": true
+      },
+      "path": "ops/ci/new_tool_scaffold.py",
+      "purpose": "New-tool scaffold — ops/ci-তে নতুন script যোগের 7-phase SOP-এর generator।",
+      "supports_json": true
+    },
+    {
+      "flags": [
         "--current",
         "--baseline",
         "--lookback",
@@ -3685,7 +3703,11 @@
       ],
       "has_format_flag": true,
       "has_main": true,
-      "manual": null,
+      "manual": {
+        "category": "ops",
+        "command": "python3 ops/ci/surface_checklist_router.py --help",
+        "help_safe": true
+      },
       "path": "ops/ci/surface_checklist_router.py",
       "purpose": "Surface checklist router — বদলানো ফাইল দেখে defensive checklist attach করে।",
       "supports_json": true
