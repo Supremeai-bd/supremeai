@@ -66,10 +66,10 @@ SUPREME_COMMIT_SHA = __import__("os").getenv("SUPREME_COMMIT_SHA", "unknown")
 SUPREME_BUILD_TIME = __import__("os").getenv("SUPREME_BUILD_TIME", "unknown")
 SUPREME_VERSION = GATEWAY_VERSION
 
-try:
-    from .sanitization import *
-except (ImportError, ModuleNotFoundError):  # pragma: no cover
-    from sanitization import *  # type: ignore
+# বাংলা মন্তব্য (audit 2026-12-28 wildcard elimination): the sanitization
+# names used in this module (SECRET_MASK, redact_secrets_in_text, sanitize,
+# sanitize_error_message) are imported explicitly above; the former wildcard
+# re-export blocks that followed were dead weight and are removed.
 
 # --- request bounding (bandwidth + memory protection) ----------------------
 # Before this guard the chat route read `await request.json()` with no ceiling:
