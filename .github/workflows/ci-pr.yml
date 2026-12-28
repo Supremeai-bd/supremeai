@@ -89,10 +89,10 @@ jobs:
             fi
           fi
 
-  # ── Plan A2: failure-aware priority retry — একই PR-এর আগের completed run-এর
-  #    (একই SHA-এর পূর্ববর্তী attempt সহ) failed job recheck হয় সবচেয়ে আগে;
-  #    fail → rank-gate + ভারী lane skip (fail-fast), pass → rank list → full lane।
-  #    অজানা/অস্পষ্ট হলে fallback = সব jobs parallel। prior run শুধু ordering
+  # ── Plan A2 Lite (2026-12-28): failure-aware priority retry — আগের run-এর failed
+  #    job-এর log থেকে শুধু failed test file-গুলো বর্তমান SHA-তে আগে চলে (minimal
+  #    env); test fail → rank-gate + ভারী lane skip (fail-fast), pass/কিছু না পেলে →
+  #    rank list → full lane। পুরো shard rerun আর হয় না। prior run শুধু ordering
   #    hint; কোনো পুরনো pass reuse নয়।
   priority-retry:
     name: "PR Priority Retry (previously failed checks first)"
@@ -105,7 +105,7 @@ jobs:
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 6
     permissions:
       contents: read
       actions: write
@@ -140,17 +140,11 @@ jobs:
           cache-dependency-path: |
             apps/core/requirements.lock
             apps/gateway/requirements.lock
-      - name: Install retry dependencies (only when retrying)
+      - name: Install lite retry dependencies (only when retrying)
         if: steps.discover.outputs.has_retries == 'true'
         run: |
-          # বাংলা মন্তব্য (Option C): pip cache + uv দিয়ে retry ডিপেন্ডেন্সি দ্রুত ইনস্টল (~৫০-৬০ সেকেন্ড সাশ্রয়)।
-          heavy_deps=(ruff pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock pytest-xdist aiosqlite fakeredis "mcp>=1.28.1,<2" "schemathesis==4.35.2")
-          if python -m pip install -q 'uv==0.13.9' \
-             && uv pip install --system -r apps/core/requirements.lock -r apps/gateway/requirements.lock "${heavy_deps[@]}"; then
-            echo "retry dependencies installed with uv"
-          else
-            python -m pip install -q -r apps/core/requirements.lock -r apps/gateway/requirements.lock "${heavy_deps[@]}"
-          fi
+          # Lite: শুধু আগের failed file-গুলো চলবে — পুরো requirements.lock নয়, শুধু pytest stack (lock-এর pytest version)।
+          python -m pip install -q "pytest==9.2.0" pytest-xdist pyyaml
       - name: Run previously failed checks first (fail-fast gate)
         if: steps.discover.outputs.has_retries == 'true'
         run: python3 ops/ci/priority_retry_stage.py --run-mapped

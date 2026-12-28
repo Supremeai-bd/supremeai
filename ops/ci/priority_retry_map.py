@@ -1,60 +1,84 @@
-"""PR priority-retry mapping (roadmap Plan A2) — বিশুদ্ধ সিদ্ধান্ত ইঞ্জিন।
+"""PR priority-retry mapping (roadmap Plan A2, Lite 2026-12-28) — বিশুদ্ধ সিদ্ধান্ত ইঞ্জিন।
 
 একই PR-এ নতুন commit বা re-trigger এলে আগের **নির্ভরযোগ্য** run-এর failed job
-(একই SHA-এর পূর্ববর্তী attempt সহ) আগে বর্তমান SHA-তে চলে (priority stage); তারপর
-rank-gate হয়ে বর্তমান CI lane-এ সব required check চালায়। নীতি (fail-safe):
+(একই SHA-এর পূর্ববর্তী attempt সহ) খুঁজে, তাদের log থেকে **শুধু failed test
+file-গুলো** বর্তমান SHA-তে আগে চালানো হয় (priority stage); তারপর rank-gate হয়ে
+বর্তমান CI lane-এ সব required check চালায়। আগের পুরো-shard retry-এর বদলে lite:
+minimal env, কয়েকটা file — fail-fast সংকেত একই, খরচ এক দশমাংশের কম।
 
+নীতি (fail-safe):
 - আগের run অবশ্যই একই PR/workflow-এর **completed** হতে হবে; failure-cancel হলে
   job-level failure উদ্ধারে cancelled workflow-ও গ্রহণ করা হয়। একই head SHA-এর
   prior attempt গ্রহণযোগ্য (owner direction ২০২৬-১২-২১) — re-trigger/review re-run-এ
   discovery খালি পড়ত না। API-র `head_sha` synthetic merge commit হতে পারে, তাই
   nested PR head `pull_requests[].head.sha` ব্যবহার হয়।
-- পরিচিত battery/guards job-গুলো তাদের সম্পূর্ণ shared runner script দিয়ে
-  retry হয়; অজানা/CodeQL/infra job-এর ক্ষেত্রে targeted retry হয় না, কিন্তু
-  বর্তমান full CI lane তবু স্বাভাবিকভাবেই চলবে।
-- prior run কেবল ordering hint — পুরোনো SHA-এর pass কখনো reuse নয়; প্রতিটি
-  mapped command নতুন SHA-তে বাস্তবে চলে।
+- failed file পাওয়া না গেলে (CodeQL/infra job, log-এ pytest FAILED নেই) targeted
+  retry হয় না — বর্তমান full CI lane তবু স্বাভাবিকভাবেই চলবে।
+- prior run কেবল ordering hint — পুরোনো SHA-এর pass কখনো reuse নয়; প্রতিটি file
+  নতুন SHA-তে বাস্তবে চলে।
 """
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
-# ম্যাপ: job name → চালানোর কমান্ড (constant argv; কোনো বাইরের ডেটা argv-তে নয়)।
-# Shared scripts keep retry checks identical to the full battery/guards matrix job.
-# বাংলা (#2571 relocation): scripts/ci → ops/ci; পুরনো path = bash "no such file"।
-_RETRY_COMMANDS: dict[str, list[list[str]]] = {
-    "PR Checks (Tier 1: syntax + guards + fast suite + readiness)": [
-        ["bash", "ops/ci/run_pr_checks_retry.sh"],
-    ],
-    "PR Edge-Gateway TS Gate (typecheck + vitest)": [
-        ["bash", "ops/ci/run_pr_edge_gateway_retry.sh"],
-    ],
-    "PR Tests (Tier 2 battery) (battery)": [
-        ["bash", "ops/ci/run_pr_battery_shard.sh"],
-    ],
-    "PR Tests (Tier 2 battery) (guards)": [
-        ["bash", "ops/ci/run_pr_guard_shard.sh"],
-    ],
-}
+# Lite retry (owner 2026-12-28): আগের failed job-এর log থেকে pytest-এর
+# FAILED/ERROR file-path টেনে শুধু ওই file-গুলো বর্তমান SHA-তে চালানো হয়।
+# Command argv-র প্রথম অংশ constant; file-path গুলো validated (tests|apps|ops
+# prefix, .py, কোনো `..` নয়) হয়ে তবেই argv-তে যায় — shell কখনো নয়।
+_ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+_FAILED_FILE_RE = re.compile(r"(?:^|\s)FAILED\s+((?:tests|apps|ops)/[\w./-]+\.py)(?:::|\s|$)")
+_ERROR_FILE_RE = re.compile(r"(?:^|\s)ERROR\s+(?:collecting\s+)?((?:tests|apps|ops)/[\w./-]+\.py)(?:::|\s|$)")
+_MAX_LITE_FILES = 20
+
+
+def extract_failed_files(log_text: object) -> list[str]:
+    """pytest log থেকে failed test file-এর sorted unique তালিকা (সীমা ২০)।"""
+    if not isinstance(log_text, str) or not log_text:
+        return []
+    clean = _ANSI_RE.sub("", log_text)
+    found = set(_FAILED_FILE_RE.findall(clean)) | set(_ERROR_FILE_RE.findall(clean))
+    valid = sorted(f for f in found if ".." not in f and f.endswith(".py"))
+    return valid[:_MAX_LITE_FILES]
+
+
+def lite_pytest_command(files: list[str]) -> list[str]:
+    """Lite retry-এর constant argv — addopts খালি করে শুধু দেওয়া file-গুলোই চলে।"""
+    return [
+        "python3", "-m", "pytest", *files,
+        "-q", "-p", "no:cacheprovider", "-o", "addopts=", "--no-header",
+    ]
+
+
+def retryable_failed_jobs(jobs: list[Any]) -> list[tuple[str, "int | None"]]:
+    """failed_job_names-এর id-সহ রূপ: [(নাম, job_id)] sorted; malformed → []।"""
+    if not isinstance(jobs, list):
+        return []
+    items = jobs
+    if len(jobs) == 1 and isinstance(jobs[0], dict) and isinstance(jobs[0].get("jobs"), list):
+        items = jobs[0]["jobs"]
+    by_name: dict[str, "int | None"] = {}
+    for job in items:
+        if not isinstance(job, dict):
+            return []
+        name = job.get("name")
+        conclusion = job.get("conclusion")
+        if not isinstance(name, str) or conclusion is None:
+            return []
+        if conclusion in _RETRYABLE_JOB_CONCLUSIONS:
+            jid = job.get("id")
+            jid = jid if isinstance(jid, int) else None
+            if name not in by_name or (by_name[name] is None and jid is not None):
+                by_name[name] = jid
+    return sorted(by_name.items())
+
 
 # Normal selection accepts completed runs; only failure-cancel recovery opts into `cancelled`.
 _USABLE_RUN_CONCLUSIONS = {"failure", "success"}
 # job-স্তরে retry-যোগ্য সমাপ্তি; timed_out-ও পুনরায় চালানো যায় (report-এ চিহ্নিত থাকে)।
 _RETRYABLE_JOB_CONCLUSIONS = {"failure", "timed_out"}
 
-
-def map_jobs_to_commands(job_names: list[str]) -> tuple[list[list[str]], list[str]]:
-    """(mapped commands সমতল তালিকা, unmapped job names)। অজানা = fallback-এর জন্য।"""
-    commands: list[list[str]] = []
-    unmapped: list[str] = []
-    for name in sorted(set(job_names)):
-        mapped = _RETRY_COMMANDS.get(name)
-        if mapped:
-            commands.extend(cmd[:] for cmd in mapped)
-        else:
-            unmapped.append(name)
-    return commands, unmapped
 
 
 def select_prior_run(runs: list[Any], current_sha: str, *, allow_cancelled: bool = False) -> dict | None:
@@ -118,19 +142,4 @@ def failed_job_names(jobs: list[Any]) -> list[str]:
     কোনো job-এর আকৃতি অপ্রত্যাশিত হলে খালি তালিকা (fallback)। cancelled/
     skipped job ব্যর্থ নয়।
     """
-    if not isinstance(jobs, list):
-        return []
-    items = jobs
-    if len(jobs) == 1 and isinstance(jobs[0], dict) and isinstance(jobs[0].get("jobs"), list):
-        items = jobs[0]["jobs"]
-    names: list[str] = []
-    for job in items:
-        if not isinstance(job, dict):
-            return []
-        name = job.get("name")
-        conclusion = job.get("conclusion")
-        if not isinstance(name, str) or conclusion is None:
-            return []
-        if conclusion in _RETRYABLE_JOB_CONCLUSIONS:
-            names.append(name)
-    return sorted(set(names))
+    return [name for name, _ in retryable_failed_jobs(jobs)]
