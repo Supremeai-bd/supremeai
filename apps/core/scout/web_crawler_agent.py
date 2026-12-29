@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-
 from scout.crawler import CrawlerService
 from scout.models import CrawlPolicy, CrawlRequest, DomainRule, TrustLevel
 
