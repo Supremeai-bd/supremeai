@@ -2,7 +2,6 @@ import datetime
 from datetime import UTC
 
 import pytest
-
 from core.security.authentication.rbac import (
     Permission,
     PermissionDeniedError,
