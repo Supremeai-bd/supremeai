@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import os
-
 import pytest
 from core.services.brain import main as brain_main
 from core.services.brain.brain_capability_contract import DiscoveredCapability
