@@ -3,6 +3,7 @@ import os
 from typing import Any, ClassVar
 
 from core.monitoring.logging_config import logger
+
 from database.supabase_client import db
 
 
