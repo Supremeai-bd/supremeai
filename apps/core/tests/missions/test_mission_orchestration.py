@@ -24,9 +24,6 @@ import uuid
 
 import pytest
 import pytest_asyncio
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.pool import StaticPool
-
 from core.missions.service import MissionService
 from core.missions.state_machine import (
     APPROVED,
@@ -42,6 +39,8 @@ from core.missions.state_machine import (
     IllegalTransition,
     assert_transition,
 )
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import StaticPool
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -84,9 +83,10 @@ async def missions_api_tables(client):
     (test.db — the URL the conftest ``app`` fixture injects via env)."""
     global _api_tables_ready
     if not _api_tables_ready:
-        import database.session as dbs
         from core.missions.models import Mission, MissionTraceEvent
         from core.models.base import Base
+
+        import database.session as dbs
 
         dbs.init_engine()
         engine = dbs.engine
