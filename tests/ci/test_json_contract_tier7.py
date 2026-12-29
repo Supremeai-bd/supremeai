@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from tests.ci.test_json_contract_tier2 import _run
+from test_json_contract_tier2 import _run
 
 
 def test_semgrep_guard_json(tmp_path):

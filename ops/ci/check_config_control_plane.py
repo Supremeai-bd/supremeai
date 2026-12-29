@@ -57,7 +57,7 @@ ENDPOINT_ENV_CAPS: dict[str, int] = {
     "FRONTEND_URL": 0,
     "APP_BASE_URL": 0,
 }
-ENDPOINT_RUNTIME_ROOTS = ("core", "gateway")
+ENDPOINT_RUNTIME_ROOTS = ("apps/core", "apps/gateway")
 # canonical readers — the only files allowed to read these vars directly.
 ENDPOINT_ENV_READERS = frozenset({
     "apps/core/config.py",

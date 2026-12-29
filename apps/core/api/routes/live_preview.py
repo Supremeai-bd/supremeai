@@ -86,8 +86,6 @@ async def create_preview_from_artifact(
     বাংলা: artifact-এর ``content`` যদি ইতিমধ্যে সম্পূর্ণ HTML হয় → সেটাই সার্ভ হয়;
     নাহলে React/JSX ধরে নিয়ে ``src/App.tsx`` হিসেবে প্রিভিউ-প্রজেক্টে ঢোকানো হয়।
     """
-    import asyncio
-
     from database.supabase_client import get_db
 
     owner = _owner(user)

@@ -1,15 +1,15 @@
 {
   "schema": "provider-key-inventory/1",
-  "generated_at": "2026-12-21T16:02:08.767579+00:00",
+  "generated_at": "2026-12-29T17:54:08.524549+00:00",
   "plan_ref": "owner-unified-key-plan K1.1 (chat 2026-11-30); chokepoints = K1.5 guard seed",
   "totals": {
-    "files_with_provider_keys": 106,
+    "files_with_provider_keys": 112,
     "roles": {
-      "send": 26,
-      "config": 70,
-      "read": 10
+      "send": 27,
+      "config": 74,
+      "read": 11
     },
-    "pending_migration": 36,
+    "pending_migration": 38,
     "chokepoint_files": 2
   },
   "files": [
@@ -435,6 +435,22 @@
       "chokepoint": false
     },
     {
+      "path": "apps/gateway/config.py",
+      "role": "config",
+      "providers": [
+        "cerebras",
+        "cohere",
+        "deepseek",
+        "gemini",
+        "groq",
+        "kilo",
+        "mistral",
+        "openai",
+        "openrouter"
+      ],
+      "chokepoint": false
+    },
+    {
       "path": "apps/gateway/dual_pool_priority_router.py",
       "role": "config",
       "providers": [
@@ -546,17 +562,6 @@
       "chokepoint": false
     },
     {
-      "path": "infra/hf-tiny-brain-space/app.py",
-      "role": "config",
-      "providers": [
-        "deepseek",
-        "gemini",
-        "groq",
-        "hf"
-      ],
-      "chokepoint": false
-    },
-    {
       "path": "infra/mcp-control-plane/src/lib/env.ts",
       "role": "config",
       "providers": [
@@ -586,6 +591,22 @@
       "role": "read",
       "providers": [
         "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "infra/mcp-control-plane/src/registry/account.registry.ts",
+      "role": "config",
+      "providers": [
+        "hf"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "infra/mcp-control-plane/src/tools/huggingface.tools.ts",
+      "role": "read",
+      "providers": [
+        "hf"
       ],
       "chokepoint": false
     },
@@ -637,6 +658,22 @@
       "chokepoint": false
     },
     {
+      "path": "ops/ci/capture_impact_failure.py",
+      "role": "send",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "ops/ci/connections_check.py",
+      "role": "config",
+      "providers": [
+        "mistral"
+      ],
+      "chokepoint": false
+    },
+    {
       "path": "ops/ci/kaggle_learning_bridge.py",
       "role": "send",
       "providers": [
@@ -671,6 +708,20 @@
       "providers": [
         "gemini",
         "groq",
+        "openrouter"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "ops/ci/provider_key_health.py",
+      "role": "config",
+      "providers": [
+        "cerebras",
+        "cohere",
+        "gemini",
+        "groq",
+        "kilo",
+        "mistral",
         "openrouter"
       ],
       "chokepoint": false
@@ -829,6 +880,14 @@
       "role": "config",
       "providers": [
         "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/components/admin/AdminProviderKeysView.test.tsx",
+      "role": "config",
+      "providers": [
+        "openai"
       ],
       "chokepoint": false
     },
@@ -1076,7 +1135,9 @@
     "apps/core/tools/multi_model_knowledge_distiller.py",
     "apps/gateway/service/frontend_compat_speech.py",
     "infra/mcp-control-plane/src/lib/semantic_cache.ts",
+    "infra/mcp-control-plane/src/tools/huggingface.tools.ts",
     "ops/ci/ai_pr_evaluator.py",
+    "ops/ci/capture_impact_failure.py",
     "ops/ci/kaggle_learning_bridge.py",
     "ops/ci/provider_key_inventory.py",
     "ops/devops/refactor_wiz.py",

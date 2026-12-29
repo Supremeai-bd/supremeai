@@ -164,7 +164,7 @@ class TestRetryGuards:
             with pytest.raises(sm.IllegalTransition, match="not retryable"):
                 sm.assert_transition(sm.RUNNING, sm.RETRYING, retry_class=cls)
 
-    @pytest.mark.parametrize("cls", run_retry.RETRYABLE_CLASSES)
+    @pytest.mark.parametrize("cls", sorted(run_retry.RETRYABLE_CLASSES))
     def test_retry_with_retryable_class_within_budget_ok(self, cls):
         assert (
             sm.assert_transition(

@@ -32,12 +32,18 @@ def _iter_prod_py_files() -> list[Path]:
 
 def test_r4_sys_modules_aliases_have_zero_production_importers():
     data = json.loads(R1_JSON.read_text(encoding="utf-8"))
-    alias_stems = {
-        Path(row["legacy"]).stem
+    alias_rows = [
+        row
         for row in data["already_relocated_map"]
         if row["kind"] == "sys_modules_alias" and not row.get("legacy_removed")
-    }
-    assert len(alias_stems) >= 51
+    ]
+    alias_stems = {Path(row["legacy"]).stem for row in alias_rows}
+    # বাংলা: ratchet — ৫টি alias (apps/core/mcp_*.py → mcp_runtime/) ইতিমধ্যে
+    # legacy_removed হয়েছে, তাই পুরনো `>= 51` floor নীরবে লাল হয়ে ছিল। Floor এখন
+    # SSOT-নির্ধারিত active rows-এর সমান — কোনো ভুলভাবে map খালি হলে ধরা পড়বে,
+    # আর বৈধ shrink-এ (legacy_removed) টেস্ট নিজে থেকেই align হয়।
+    assert len(alias_rows) >= 46
+    assert len(alias_stems) == len(alias_rows), "duplicate legacy stems in reconciliation map"
     offenders: list[str] = []
     for path in _iter_prod_py_files():
         rel = path.relative_to(REPO_ROOT).as_posix()
@@ -81,7 +87,9 @@ def test_r5_core_and_mcp_tower_runtime_paths_resolve_while_services_on_hold():
         svc["name"]: svc
         for svc in yaml.safe_load((REPO_ROOT / "render.yaml").read_text(encoding="utf-8"))["services"]
     }
-    tower = services["supremeai-mcp-tower-live"]
+    # বাংলা: render.yaml-এ টাওয়ার সার্ভিসের বর্তমান নাম `supremeai-mcp-blue`
+    # (পুরনো `supremeai-mcp-tower-live` নামটি আর নেই — টেস্ট স্টেল হয়ে লাল হচ্ছিল)।
+    tower = services["supremeai-mcp-blue"]
     root_dir = REPO_ROOT / tower["rootDir"]
     assert root_dir.is_dir()
     assert (root_dir / "package.json").is_file()

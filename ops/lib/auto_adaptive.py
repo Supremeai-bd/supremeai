@@ -266,7 +266,7 @@ def pg_vector_columns(cursor: object) -> List[Dict[str, str]]:
 # Script inventory — ops/ গাছের জীবন্ত তালিকা
 # --------------------------------------------------------------------------- #
 
-def script_inventory(subdir: str = "scripts", tracked_only: bool = True) -> List[Path]:
+def script_inventory(subdir: str = "ops", tracked_only: bool = True) -> List[Path]:
     """git-tracked python স্ক্রিপ্টের জীবন্ত তালিকা (auto_discovery-র ওপর পাতলা স্তর)।
 
     বাংলা মন্তব্য: যেকোনো guard/index-এর ইনপুট হিসেবে ব্যবহারযোগ্য —
@@ -285,7 +285,7 @@ def script_inventory(subdir: str = "scripts", tracked_only: bool = True) -> List
 if __name__ == "__main__":  # self-test:  python ops/lib/auto_adaptive.py
     lay = get_layout()
     print(f"repo        : {lay.root}")
-    print(f"scripts     : {len(script_inventory())} tracked .py")
+    print(f"ops/scripts : {len(script_inventory())} tracked .py")
     g, warns = grandfathered_by_history(
         ["ops/lib/auto_adaptive.py", "ops/lib/auto_discovery.py"],
         anchor_rel_path="ops/ci/sprawl_guard.py",

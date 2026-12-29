@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-KNOWLEDGE_DIR = REPO_ROOT / "core" / "knowledge"
+KNOWLEDGE_DIR = REPO_ROOT / "apps" / "core" / "knowledge"
 
 BATCH_1_EXPORTS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("code_indexer", ("CodeIndexer", "get_repo_map")),

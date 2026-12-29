@@ -22,7 +22,7 @@ def test_legacy_path_is_the_same_module_object(legacy, canonical):
     legacy_mod = importlib.import_module(legacy)
     canonical_mod = importlib.import_module(canonical)
     assert legacy_mod is canonical_mod
-    assert Path(canonical_mod.__file__).resolve().is_relative_to(ROOT / "core/agents/runtime")
+    assert Path(canonical_mod.__file__).resolve().is_relative_to(ROOT / "apps/core/agents/runtime")
 
 
 @pytest.mark.parametrize("module_name", list(PUBLIC_SYMBOLS))

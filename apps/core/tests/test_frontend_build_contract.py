@@ -19,11 +19,16 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 FRONTEND = REPO_ROOT / "frontend"
 SRC = FRONTEND / "src"
 
-CANONICAL_TRIO = ("VITE_API_URL", "VITE_USER_BACKEND", "VITE_ADMIN_BACKEND")
+CANONICAL_TRIO = ("VITE_USER_BACKEND", "VITE_ADMIN_BACKEND")
+# বাংলা (legacy_alias_policy.json, 2026-12-29): VITE_API_URL → VITE_USER_BACKEND
+# deprecated_pending_removal — .env.example থেকে ইচ্ছাকৃতভাবে লুকানো (roadmap S2),
+# runtime alias resolution বহাল। এই টেস্ট নিশ্চিত করে যে alias-টা আর .env.example-এ
+# ফিরে আসবে না, আর canonical pair একই origin-এ নির্দেশ করে।
+DEPRECATED_HIDDEN_TRIO_MEMBER = "VITE_API_URL"
 
 
 # ---------------------------------------------------------------------------
@@ -44,10 +49,14 @@ def _env_example_vite_lines() -> dict[str, str]:
 
 
 def test_canonical_trio_values_consistent():
-    """The trio in .env.example points at the same backend origin (single-backend doctrine)."""
+    """The canonical pair in .env.example points at the same backend origin (single-backend doctrine)."""
     env = _env_example_vite_lines()
     values = {v: env[v].split("#")[0].strip() for v in CANONICAL_TRIO}
     assert len(set(values.values())) == 1, f"canonical trio diverges: {values}"
+    assert DEPRECATED_HIDDEN_TRIO_MEMBER not in env, (
+        f"{DEPRECATED_HIDDEN_TRIO_MEMBER} is deprecated_pending_removal "
+        "(config/legacy_alias_policy.json) — keep it hidden from .env.example"
+    )
 
 
 def test_no_dev_password_only_fallback_in_frontend():

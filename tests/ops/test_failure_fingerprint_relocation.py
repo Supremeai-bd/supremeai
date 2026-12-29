@@ -1,5 +1,6 @@
 """Compatibility proof for the error-domain fingerprint relocation."""
 import hashlib
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -32,4 +33,11 @@ def test_subprocess_imports_old_and_new_paths():
     code = ('from core.failure_fingerprint import make_fingerprint as old; '
             'from core.errors.fingerprint import make_fingerprint as new; '
             'assert old is new; assert old(ValueError("x")) == new(ValueError("x"))')
-    subprocess.run([sys.executable, '-c', code], cwd=root, check=True)
+    # বাংলা: monorepo-তে `core.*` import-root হলো apps/ — subprocess-এ PYTHONPATH ছাড়া
+    # চলত না (repo root-ও `from apps.…`-জাতীয় চেইনের জন্য লাগে)।
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(
+        [str(root), str(root / "apps"), str(root / "apps" / "core")]
+        + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else [])
+    )
+    subprocess.run([sys.executable, '-c', code], cwd=root, check=True, env=env)

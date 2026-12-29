@@ -83,51 +83,57 @@ def sum_month_build_seconds(deploys, month_start):
 
 
 SERVICES = [
+    # বাংলা (#1534/#1506/#2370 ধারাবাহিকতা): blue/green split-এর পর registry SSOT-র
+    # render roles-ই বাজেট-কভারেজের চুক্তি — প্রতিটি role-এর ID শুধু env থেকে
+    # (হার্ডকোড নয়); না থাকলে সৎ-স্কিপ। role-গুলো config/service_registry.yaml থেকে।
     {
-        # বাংলা মন্তব্য (#1534): key_env/fallback_key জোড়া সরে গেছে — কি-নাম ও alias
-        # একমাত্র registry SSOT এ (DRY); role দিয়ে resolve_api_key কল হয়।
-        "role": "core",
-        "name": "supremeai-primary-node",
-        "svc_env": "RENDER_PRIMARY_SVC_ID",
-        "default_svc": "srv-dau7c9ek1f9s73almn0g"
+        "role": "api_blue",
+        "name": "supremeai-api-blue",
+        "svc_env": "RENDER_API_SERVICE_ID",
+        "default_svc": None
     },
     {
-        "role": "worker",
-        "name": "supremeai-worker-node",
-        "svc_env": "RENDER_WORKER_SVC_ID",
+        "role": "api_green",
+        "name": "supremeai-api-green",
+        "svc_env": "RENDER_CORE_SERVICE_ID",
+        "default_svc": None
+    },
+    {
+        "role": "worker_blue",
+        "name": "supremeai-worker-blue",
+        "svc_env": "RENDER_WORKER_SERVICE_ID",
         "default_svc": "srv-dabm7evqj5pc738jkf30"
     },
     {
-        "role": "scraper",
-        "name": "supremeai-scraper-node",
-        "svc_env": "RENDER_SCRAPER_SVC_ID",
+        "role": "worker_green",
+        "name": "supremeai-worker-green",
+        "svc_env": "RENDER_SCRAPER_SERVICE_ID",
         "default_svc": "srv-dabm7gfqj5pc738jkicg"
     },
     {
-        # বাংলা মন্তব্য (#1506 A3): retired supremeai-mcp-tower (KEY_4, srv-dbv1…) নয় —
-        # live সার্ভিস Paykari অ্যাকাউন্টে; ID শুধু env থেকে (হার্ডকোড retired ID বাদ)।
-        # কি এখন SSOT: registry services.mcp → RENDER_API_PAYKARI (alias KEY_PAYKARI)।
-        "role": "mcp",
+        "role": "browser",
+        "name": "supremeai-browser-live",
+        "svc_env": "RENDER_BROWSER_SERVICE_ID",
+        "default_svc": None
+    },
+    {
+        "role": "mcp_blue",
         "name": "supremeai-mcp-blue",
         "svc_env": "RENDER_MCP_SERVICE_ID",
         "default_svc": None
     },
     {
-        # বাংলা মন্তব্য (#1534): brain সার্ভিসও এখন বাজেট কভারে (registry services.brain
-        # → RENDER_API_KEY_6); ID শুধু env (হার্ডকোড নয়) — না থাকলে সৎ-স্কিপ।
-        "role": "brain",
-        "name": "supremeai-brain-node",
-        "svc_env": "RENDER_BRAIN_SERVICE_ID",
+        "role": "mcp_green",
+        "name": "supremeai-mcp-green",
+        "svc_env": "RENDER_MCP_BACKUP_SERVICE_ID",
         "default_svc": None
     },
     {
-        # বাংলা মন্তব্য (#2370): api (supremeai-api) বাজেট কভারে — registry
-        # services.api → RENDER_API_KEY_5; ID শুধু env (হার্ডকোড নয়)।
-        "role": "api",
-        "name": "supremeai-api",
-        "svc_env": "RENDER_API_SERVICE_ID",
+        "role": "brain",
+        "name": "supremeai-brain",
+        "svc_env": "RENDER_BRAIN_SERVICE_ID",
         "default_svc": None
-    }
+    },
 ]
 
 

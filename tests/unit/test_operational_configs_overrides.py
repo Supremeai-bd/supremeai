@@ -9,8 +9,13 @@ from core.configuration import operational_configs as oc  # #2199: moved
 
 
 @pytest.fixture(autouse=True)
-def _clean(monkeypatch):
+def _clean(monkeypatch, tmp_path):
     monkeypatch.delenv("OPS_HTTP_REQUEST_S", raising=False)
+    # বাংলা: set-endpoint টেস্ট সরাসরি set_config_override() ডাকে — যেটা
+    # tracked SSOT (apps/core/configuration/operational_configs.json)-এ লেখে।
+    # প্যাচ না করলে প্রতি টেস্ট-রানে রিপোর কনফিগ ফাইল নীরবে দূষিত হত
+    # (http_request_s 30 → 41 লিক হয়েছিল)। এখন সব লেখা tmp_path-এ যায়।
+    monkeypatch.setattr(oc, "_JSON_PATH", tmp_path / "operational_configs.json")
     oc.invalidate_cache()
     yield
     os.environ.pop("OPS_HTTP_REQUEST_S", None)  # set endpoint লেখে সরাসরি os.environ-এ
