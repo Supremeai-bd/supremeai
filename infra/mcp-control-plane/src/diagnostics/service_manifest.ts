@@ -65,7 +65,7 @@ const ENV_RENDER_KEY_MAP: Record<string, string> = {
 export const CANONICAL_TOPOLOGY_DEFAULTS: Record<string, AuthoritativeServiceTarget> = {
   api: {
     name: "api",
-    role: "Public API Gateway & Multi-LLM Provider Router",
+    role: "API Slot A — Blue (supremeai-api-blue) · Public API Gateway & Multi-LLM Router",
     platform: "render",
     renderAccountId: "render-api",
     renderServiceId: env.render.api.serviceId || "srv-dbappass728c7396p580",
@@ -82,7 +82,7 @@ export const CANONICAL_TOPOLOGY_DEFAULTS: Record<string, AuthoritativeServiceTar
   },
   core: {
     name: "core",
-    role: "Primary Core Intelligence & Decision Runtime",
+    role: "API Slot B — Green (supremeai-api-green) · Primary Core Intelligence Runtime",
     platform: "render",
     renderAccountId: "render-primary",
     renderServiceId: env.render.primary.serviceId || "srv-dau7c9ek1f9s73almn0g",
@@ -99,7 +99,7 @@ export const CANONICAL_TOPOLOGY_DEFAULTS: Record<string, AuthoritativeServiceTar
   },
   worker: {
     name: "worker",
-    role: "Background Async Task & Webhook Processing Worker",
+    role: "Worker Slot A — Blue (supremeai-worker-blue) · Background Async Task Worker",
     platform: "render",
     renderAccountId: "render-worker",
     renderServiceId: env.render.worker.serviceId || "srv-dabm7evqj5pc738jkf30",
