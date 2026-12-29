@@ -15,10 +15,9 @@ effect. Locks the repaired behavior:
 
 from __future__ import annotations
 
-import pytest
-
 import core.zero_cost_architecture.zero_cost_config as zc_config  # P2 split: singleton home
 import core.zero_cost_architecture.zero_cost_patch_phase1_4 as zc
+import pytest
 from core.zero_cost_architecture.zero_cost_patch_phase1_4 import (
     ZeroCostConfig,
     get_orchestrator,
@@ -188,11 +187,11 @@ class TestLearningMetricsFeed:
     async def test_zero_cost_endpoints_no_longer_500(self, monkeypatch):
         """/zero-cost/metrics + /recommendations called get_learning_metrics()
         which did not exist → AttributeError → 500 on both. Lock them green."""
+        from core.api.dependencies import get_current_user_token
         from fastapi import FastAPI
         from fastapi.testclient import TestClient
 
         import api.routes.zero_cost as zero_cost_module
-        from core.api.dependencies import get_current_user_token
 
         orch = zc.ZeroCostOrchestrator(config=ZeroCostConfig())
         monkeypatch.setattr(zero_cost_module, "get_orchestrator", lambda: orch)
