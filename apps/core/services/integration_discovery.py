@@ -24,7 +24,6 @@ from typing import Any
 from urllib.parse import urlparse
 
 import httpx
-
 from core.monitoring.logging_config import logger
 from core.url_policy import ip_is_blocked
 
@@ -220,7 +219,7 @@ class IntegrationDiscoveryService:
 
             await ensure_fresh_async()
             threat_blocked = is_known_threat(base_url)
-        except Exception:  # noqa: BLE001 — advisory must never break discovery
+        except Exception:
             threat_blocked = False
         if threat_blocked:
             logger.warning(f"[IntegrationDiscovery] threat-feed advisory block: {base_url}")
