@@ -30,7 +30,7 @@ from enum import StrEnum
 from typing import Any
 
 
-class TaskStatus(StrEnum):
+class LifecycleTaskStatus(StrEnum):
     QUEUED = "queued"
     CLAIMED = "claimed"
     RUNNING = "running"
@@ -39,16 +39,16 @@ class TaskStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
-TERMINAL_STATUSES = frozenset({TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.CANCELLED})
+TERMINAL_STATUSES = frozenset({LifecycleTaskStatus.COMPLETED, LifecycleTaskStatus.FAILED, LifecycleTaskStatus.CANCELLED})
 
 # বাংলা: একমাত্র বৈধ রূপান্তর সেট — এর বাইরের সবকিছু InvalidTransition।
-ALLOWED_TRANSITIONS: dict[TaskStatus, frozenset[TaskStatus]] = {
-    TaskStatus.QUEUED: frozenset({TaskStatus.CLAIMED, TaskStatus.CANCELLED}),
-    TaskStatus.CLAIMED: frozenset({TaskStatus.RUNNING, TaskStatus.FAILED, TaskStatus.CANCELLED}),
-    TaskStatus.RUNNING: frozenset({TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.CANCELLED}),
-    TaskStatus.COMPLETED: frozenset(),
-    TaskStatus.FAILED: frozenset(),
-    TaskStatus.CANCELLED: frozenset(),
+ALLOWED_TRANSITIONS: dict[LifecycleTaskStatus, frozenset[LifecycleTaskStatus]] = {
+    LifecycleTaskStatus.QUEUED: frozenset({LifecycleTaskStatus.CLAIMED, LifecycleTaskStatus.CANCELLED}),
+    LifecycleTaskStatus.CLAIMED: frozenset({LifecycleTaskStatus.RUNNING, LifecycleTaskStatus.FAILED, LifecycleTaskStatus.CANCELLED}),
+    LifecycleTaskStatus.RUNNING: frozenset({LifecycleTaskStatus.COMPLETED, LifecycleTaskStatus.FAILED, LifecycleTaskStatus.CANCELLED}),
+    LifecycleTaskStatus.COMPLETED: frozenset(),
+    LifecycleTaskStatus.FAILED: frozenset(),
+    LifecycleTaskStatus.CANCELLED: frozenset(),
 }
 
 DEFAULT_LEASE_SECONDS = 300.0
@@ -74,8 +74,8 @@ class RetryDecision:
 @dataclass(frozen=True)
 class Transition:
     task_id: str
-    from_status: TaskStatus
-    to_status: TaskStatus
+    from_status: LifecycleTaskStatus
+    to_status: LifecycleTaskStatus
     actor: str
     at_epoch: float
     reason: str
@@ -84,7 +84,7 @@ class Transition:
 @dataclass
 class _Task:
     task_id: str
-    status: TaskStatus = TaskStatus.QUEUED
+    status: LifecycleTaskStatus = LifecycleTaskStatus.QUEUED
     idempotency_key: str | None = None
     attempts: int = 0
     claimed_by: str | None = None
@@ -148,7 +148,7 @@ class TaskLifecycleMachine:
         return self._by_key.get(idempotency_key)
 
     # ── transitions ──────────────────────────────────────────────────────────
-    def _transition(self, task_id: str, to_status: TaskStatus, *, actor: str, reason: str) -> _Task:
+    def _transition(self, task_id: str, to_status: LifecycleTaskStatus, *, actor: str, reason: str) -> _Task:
         task = self._tasks.get(task_id)
         if task is None:
             raise InvalidTransition(f"unknown task {task_id!r}")
@@ -173,7 +173,7 @@ class TaskLifecycleMachine:
         lease = self._lease_seconds if lease_seconds is None else lease_seconds
         if lease <= 0:
             raise ValueError(f"lease_seconds must be positive, got {lease}")
-        task = self._transition(task_id, TaskStatus.CLAIMED, actor=claimed_by, reason=f"claim (lease {lease}s)")
+        task = self._transition(task_id, LifecycleTaskStatus.CLAIMED, actor=claimed_by, reason=f"claim (lease {lease}s)")
         task.claimed_by = claimed_by
         task.lease_until = self._now_fn() + lease
         return task.lease_until
@@ -184,12 +184,12 @@ class TaskLifecycleMachine:
             raise InvalidTransition(
                 f"task {task_id}: lease expired at {task.lease_until} — re-claim required before start"
             )
-        self._transition(task_id, TaskStatus.RUNNING, actor=actor, reason="start")
+        self._transition(task_id, LifecycleTaskStatus.RUNNING, actor=actor, reason="start")
 
     def renew_lease(self, task_id: str, *, actor: str, lease_seconds: float | None = None) -> float:
         """বাংলা (roadmap M1): running/claimed task-এর heartbeat-driven lease renewal।"""
         task = self._tasks[task_id]
-        if task.status not in {TaskStatus.CLAIMED, TaskStatus.RUNNING}:
+        if task.status not in {LifecycleTaskStatus.CLAIMED, LifecycleTaskStatus.RUNNING}:
             raise InvalidTransition(f"task {task_id}: lease renewal only valid while claimed/running (now {task.status.value})")
         lease = self._lease_seconds if lease_seconds is None else lease_seconds
         task.lease_until = self._now_fn() + lease
@@ -199,10 +199,10 @@ class TaskLifecycleMachine:
         return task.lease_until
 
     def complete(self, task_id: str, *, actor: str, reason: str = "completed") -> None:
-        self._transition(task_id, TaskStatus.COMPLETED, actor=actor, reason=reason)
+        self._transition(task_id, LifecycleTaskStatus.COMPLETED, actor=actor, reason=reason)
 
     def cancel(self, task_id: str, *, actor: str, reason: str = "cancelled") -> None:
-        self._transition(task_id, TaskStatus.CANCELLED, actor=actor, reason=reason)
+        self._transition(task_id, LifecycleTaskStatus.CANCELLED, actor=actor, reason=reason)
 
     # ── failure + retry (roadmap M3) ─────────────────────────────────────────
     def fail(self, task_id: str, *, actor: str, error: str) -> RetryDecision:
@@ -218,13 +218,13 @@ class TaskLifecycleMachine:
                 self._retry_policy.backoff_cap_seconds,
             )
             self.audit_trail.append(
-                Transition(task_id, task.status, TaskStatus.QUEUED, actor, self._now_fn(), f"retry {task.attempts + 1} after {delay}s: {error[:120]}")
+                Transition(task_id, task.status, LifecycleTaskStatus.QUEUED, actor, self._now_fn(), f"retry {task.attempts + 1} after {delay}s: {error[:120]}")
             )
-            task.status = TaskStatus.QUEUED
+            task.status = LifecycleTaskStatus.QUEUED
             task.claimed_by = None
             task.lease_until = None
             return RetryDecision(True, task.attempts + 1, delay, "retryable within budget")
-        self._transition(task_id, TaskStatus.FAILED, actor=actor, reason=f"terminal failure: {error[:200]}")
+        self._transition(task_id, LifecycleTaskStatus.FAILED, actor=actor, reason=f"terminal failure: {error[:200]}")
         return RetryDecision(False, task.attempts, 0.0, "non-retryable or attempts exhausted")
 
     # ── expiry (roadmap M1: stale-agent recovery) ────────────────────────────
@@ -235,17 +235,17 @@ class TaskLifecycleMachine:
         expired = [
             tid for tid, task in self._tasks.items()
             if task.lease_until is not None and task.lease_until < now
-            and task.status in {TaskStatus.CLAIMED, TaskStatus.RUNNING}
+            and task.status in {LifecycleTaskStatus.CLAIMED, LifecycleTaskStatus.RUNNING}
         ]
         for tid in expired:
             task = self._tasks[tid]
             task.attempts += 1
             task.last_error = "lease expired"
-            self._transition(tid, TaskStatus.FAILED, actor=actor, reason="lease expired — stale claim reaped")
+            self._transition(tid, LifecycleTaskStatus.FAILED, actor=actor, reason="lease expired — stale claim reaped")
         return expired
 
     # ── introspection ────────────────────────────────────────────────────────
-    def status_of(self, task_id: str) -> TaskStatus:
+    def status_of(self, task_id: str) -> LifecycleTaskStatus:
         return self._tasks[task_id].status
 
     def snapshot(self, task_id: str) -> dict[str, Any]:

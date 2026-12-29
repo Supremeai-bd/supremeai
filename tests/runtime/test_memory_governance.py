@@ -23,7 +23,7 @@ sys.modules.setdefault("audit_memory_governance", mg)
 _spec.loader.exec_module(mg)
 
 MemoryGovernor = mg.MemoryGovernor
-MemoryTier = mg.MemoryTier
+MemoryGovernanceTier = mg.MemoryGovernanceTier
 QuarantineReason = mg.QuarantineReason
 TaskEvidence = mg.TaskEvidence
 
@@ -38,7 +38,7 @@ def test_promotion_requires_minimum_evidence():
     decision = gov.evaluate_promotion("m1")
     assert decision.allowed is False
     assert "insufficient evidence" in decision.reason
-    assert gov.records["m1"].tier is MemoryTier.CANDIDATE
+    assert gov.records["m1"].tier is MemoryGovernanceTier.CANDIDATE
 
 
 def test_promotion_requires_success_delta_and_rubric():
@@ -53,7 +53,7 @@ def test_promotion_requires_success_delta_and_rubric():
     gov.attach_evidence("m2", TaskEvidence(task_id="T03", task_success=True, success_delta=0.20, rubric_score=0.9))
     decision2 = gov.evaluate_promotion("m2")
     assert decision2.allowed is True
-    assert gov.records["m2"].tier is MemoryTier.TRUSTED
+    assert gov.records["m2"].tier is MemoryGovernanceTier.TRUSTED
 
 
 def test_failed_task_evidence_blocks_promotion():
@@ -91,9 +91,9 @@ def test_auto_quarantine_scan_stale():
     gov.admit_candidate("fresh", "current advice")
     decisions = gov.auto_quarantine_scan()
     assert any(d.reason is QuarantineReason.STALE for d in decisions)
-    assert gov.records["old"].tier is MemoryTier.QUARANTINED
+    assert gov.records["old"].tier is MemoryGovernanceTier.QUARANTINED
     # বাংলা: বাসি না হওয়া candidate স্পর্শ হয় না।
-    assert gov.records["fresh"].tier is MemoryTier.CANDIDATE
+    assert gov.records["fresh"].tier is MemoryGovernanceTier.CANDIDATE
 
 
 def test_auto_quarantine_conflict_between_two_live_records():
@@ -103,7 +103,7 @@ def test_auto_quarantine_conflict_between_two_live_records():
     gov.records["b"].conflicts_with = ("a",)
     decisions = gov.auto_quarantine_scan()
     assert any(d.reason is QuarantineReason.CONFLICT for d in decisions)
-    assert gov.records["b"].tier is MemoryTier.QUARANTINED
+    assert gov.records["b"].tier is MemoryGovernanceTier.QUARANTINED
 
 
 def test_quality_report_measures_success_delta_not_count():

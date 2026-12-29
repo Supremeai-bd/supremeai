@@ -32,7 +32,7 @@ DuplicateTask = task_lifecycle.DuplicateTask
 InvalidTransition = task_lifecycle.InvalidTransition
 RetryPolicy = task_lifecycle.RetryPolicy
 TaskLifecycleMachine = task_lifecycle.TaskLifecycleMachine
-TaskStatus = task_lifecycle.TaskStatus
+LifecycleTaskStatus = task_lifecycle.LifecycleTaskStatus
 
 
 class FakeClock:
@@ -58,11 +58,11 @@ def make_machine(max_attempts: int = 3) -> tuple[TaskLifecycleMachine, FakeClock
 def test_happy_path_queued_to_completed():
     machine, _ = make_machine()
     machine.enqueue("t1", idempotency_key="k1")
-    assert machine.status_of("t1") is TaskStatus.QUEUED
+    assert machine.status_of("t1") is LifecycleTaskStatus.QUEUED
     machine.claim("t1", claimed_by="builder-a")
     machine.start("t1", actor="builder-a")
     machine.complete("t1", actor="builder-a")
-    assert machine.status_of("t1") is TaskStatus.COMPLETED
+    assert machine.status_of("t1") is LifecycleTaskStatus.COMPLETED
     path = [(t.from_status.value, t.to_status.value) for t in machine.audit_trail]
     assert path == [("queued", "claimed"), ("claimed", "running"), ("running", "completed")]
 
@@ -104,9 +104,9 @@ def test_expire_stale_claims_reaps_and_audits():
     clock.advance(6)
     expired = machine.expire_stale_claims()
     assert expired == ["t6"]
-    assert machine.status_of("t6") is TaskStatus.FAILED
+    assert machine.status_of("t6") is LifecycleTaskStatus.FAILED
     # বাংলা: reap-ও audit trail-এ থাকবে (M7 শর্ত)।
-    assert any(t.to_status is TaskStatus.FAILED and "lease expired" in t.reason for t in machine.audit_trail)
+    assert any(t.to_status is LifecycleTaskStatus.FAILED and "lease expired" in t.reason for t in machine.audit_trail)
 
 
 def test_lease_renewal_extends_window():
@@ -118,7 +118,7 @@ def test_lease_renewal_extends_window():
     assert renewed_at == clock.now + 10
     clock.advance(9)
     machine.start("t7", actor="builder-d")  # renewal-এর জোরে এখনো বৈধ
-    assert machine.status_of("t7") is TaskStatus.RUNNING
+    assert machine.status_of("t7") is LifecycleTaskStatus.RUNNING
 
 
 def test_retryable_failure_returns_to_queued_with_backoff():
@@ -129,7 +129,7 @@ def test_retryable_failure_returns_to_queued_with_backoff():
     decision = machine.fail("t8", actor="b", error="connection reset while streaming")
     assert decision.should_retry is True
     assert decision.next_attempt == 2
-    assert machine.status_of("t8") is TaskStatus.QUEUED
+    assert machine.status_of("t8") is LifecycleTaskStatus.QUEUED
     # বাংলা: exponential backoff 2^1=2s, 2^2=4s — cap 60 এর মধ্যে।
     assert decision.delay_seconds == 2.0
     machine.claim("t8", claimed_by="b2", lease_seconds=60)
@@ -145,7 +145,7 @@ def test_non_retryable_failure_is_terminal_immediately():
     machine.start("t9", actor="b")
     decision = machine.fail("t9", actor="b", error="ValueError: malformed payload")
     assert decision.should_retry is False
-    assert machine.status_of("t9") is TaskStatus.FAILED
+    assert machine.status_of("t9") is LifecycleTaskStatus.FAILED
 
 
 def test_retry_budget_exhaustion_is_terminal():
@@ -155,7 +155,7 @@ def test_retry_budget_exhaustion_is_terminal():
         machine.claim("t10", claimed_by=actor, lease_seconds=60)
         machine.start("t10", actor=actor)
         decision = machine.fail("t10", actor=actor, error="timeout waiting for provider")
-    assert machine.status_of("t10") is TaskStatus.FAILED
+    assert machine.status_of("t10") is LifecycleTaskStatus.FAILED
     assert machine.snapshot("t10")["attempts"] == 2
 
 
@@ -163,7 +163,7 @@ def test_cancellation_rules():
     machine, _ = make_machine()
     machine.enqueue("t11")
     machine.cancel("t11", actor="admin", reason="superseded")
-    assert machine.status_of("t11") is TaskStatus.CANCELLED
+    assert machine.status_of("t11") is LifecycleTaskStatus.CANCELLED
     with pytest.raises(InvalidTransition):
         machine.claim("t11", claimed_by="late-worker")  # terminal থেকে বের হওয়া যায় না
 

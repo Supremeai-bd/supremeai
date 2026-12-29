@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 
-class MemoryTier(StrEnum):
+class MemoryGovernanceTier(StrEnum):
     CANDIDATE = "candidate"
     TRUSTED = "trusted"
     QUARANTINED = "quarantined"
@@ -54,7 +54,7 @@ class TaskEvidence:
 @dataclass(frozen=True)
 class PromotionDecision:
     allowed: bool
-    tier: MemoryTier
+    tier: MemoryGovernanceTier
     reason: str
 
 
@@ -79,7 +79,7 @@ class MemoryQualityReport:
 @dataclass
 class MemoryRecord:
     memory_id: str
-    tier: MemoryTier = MemoryTier.CANDIDATE
+    tier: MemoryGovernanceTier = MemoryGovernanceTier.CANDIDATE
     content: str = ""
     evidence: tuple[TaskEvidence, ...] = ()
     quarantine_reason: QuarantineReason | None = None
@@ -138,24 +138,24 @@ class MemoryGovernor:
         record = self.records.get(memory_id)
         if record is None:
             raise KeyError(f"unknown memory {memory_id}")
-        if record.tier is MemoryTier.QUARANTINED:
+        if record.tier is MemoryGovernanceTier.QUARANTINED:
             return PromotionDecision(False, record.tier, f"quarantined ({record.quarantine_reason.value if record.quarantine_reason else 'unknown'}) — resolve conflict or refresh evidence first")
-        if record.tier is MemoryTier.TRUSTED:
+        if record.tier is MemoryGovernanceTier.TRUSTED:
             return PromotionDecision(False, record.tier, "already trusted")
         evidence = record.evidence
         if len(evidence) < self.min_evidence_tasks:
-            return PromotionDecision(False, MemoryTier.CANDIDATE, f"insufficient evidence: {len(evidence)} task(s) < {self.min_evidence_tasks} required")
+            return PromotionDecision(False, MemoryGovernanceTier.CANDIDATE, f"insufficient evidence: {len(evidence)} task(s) < {self.min_evidence_tasks} required")
         if any(not ev.task_success for ev in evidence):
-            return PromotionDecision(False, MemoryTier.CANDIDATE, "evidence includes a failed task — trusted promotion requires only success evidence")
+            return PromotionDecision(False, MemoryGovernanceTier.CANDIDATE, "evidence includes a failed task — trusted promotion requires only success evidence")
         best_delta = max(ev.success_delta for ev in evidence)
         best_rubric = max(ev.rubric_score for ev in evidence)
         if best_delta < self.min_success_delta:
-            return PromotionDecision(False, MemoryTier.CANDIDATE, f"success delta {best_delta:.2f} < {self.min_success_delta:.2f} — memory does not demonstrably improve tasks")
+            return PromotionDecision(False, MemoryGovernanceTier.CANDIDATE, f"success delta {best_delta:.2f} < {self.min_success_delta:.2f} — memory does not demonstrably improve tasks")
         if best_rubric < self.min_rubric_score:
-            return PromotionDecision(False, MemoryTier.CANDIDATE, f"rubric score {best_rubric:.2f} < {self.min_rubric_score:.2f}")
-        record.tier = MemoryTier.TRUSTED
+            return PromotionDecision(False, MemoryGovernanceTier.CANDIDATE, f"rubric score {best_rubric:.2f} < {self.min_rubric_score:.2f}")
+        record.tier = MemoryGovernanceTier.TRUSTED
         self._audit(memory_id, "promote", f"evidence: {len(evidence)} tasks, delta {best_delta:.2f}, rubric {best_rubric:.2f}")
-        return PromotionDecision(True, MemoryTier.TRUSTED, "evidence threshold met")
+        return PromotionDecision(True, MemoryGovernanceTier.TRUSTED, "evidence threshold met")
 
     def attach_evidence(self, memory_id: str, evidence: TaskEvidence) -> None:
         record = self.records.get(memory_id)
@@ -178,9 +178,9 @@ class MemoryGovernor:
             raise KeyError(f"unknown memory {memory_id}")
         if reason is QuarantineReason.CONFLICT and not conflicting_ids:
             raise ValueError("conflict quarantine requires conflicting_ids — unexplained conflict is not auditable")
-        if record.tier is MemoryTier.RETIRED:
+        if record.tier is MemoryGovernanceTier.RETIRED:
             return QuarantineDecision(False, None, "already retired")
-        record.tier = MemoryTier.QUARANTINED
+        record.tier = MemoryGovernanceTier.QUARANTINED
         record.quarantine_reason = reason
         record.quarantine_detail = detail
         if conflicting_ids:
@@ -192,14 +192,14 @@ class MemoryGovernor:
         """বাংলা: stale/conflict স্বয়ংক্রিয় স্ক্যান — trusted/candidate দুই স্তরেই।"""
         decisions: list[QuarantineDecision] = []
         for record in list(self.records.values()):
-            if record.tier not in {MemoryTier.CANDIDATE, MemoryTier.TRUSTED}:
+            if record.tier not in {MemoryGovernanceTier.CANDIDATE, MemoryGovernanceTier.TRUSTED}:
                 continue
             if record.staleness_days > self.stale_after_days:
                 decisions.append(
                     self.quarantine(record.memory_id, reason=QuarantineReason.STALE, detail=f"stale {record.staleness_days:.0f}d > {self.stale_after_days:.0f}d")
                 )
                 continue
-            live_conflicts = tuple(cid for cid in record.conflicts_with if cid in self.records and self.records[cid].tier in {MemoryTier.CANDIDATE, MemoryTier.TRUSTED})
+            live_conflicts = tuple(cid for cid in record.conflicts_with if cid in self.records and self.records[cid].tier in {MemoryGovernanceTier.CANDIDATE, MemoryGovernanceTier.TRUSTED})
             if live_conflicts:
                 decisions.append(
                     self.quarantine(record.memory_id, reason=QuarantineReason.CONFLICT, detail=f"conflicts with live memories: {', '.join(live_conflicts)}", conflicting_ids=live_conflicts)
@@ -210,13 +210,13 @@ class MemoryGovernor:
         record = self.records.get(memory_id)
         if record is None:
             raise KeyError(f"unknown memory {memory_id}")
-        record.tier = MemoryTier.RETIRED
+        record.tier = MemoryGovernanceTier.RETIRED
         self._audit(memory_id, "retire", reason)
 
     # ── quality metric (task-success delta, NOT count) ──────────────────────
     def quality_report(self) -> MemoryQualityReport:
-        trusted = [r for r in self.records.values() if r.tier is MemoryTier.TRUSTED]
-        quarantined = [r for r in self.records.values() if r.tier is MemoryTier.QUARANTINED]
+        trusted = [r for r in self.records.values() if r.tier is MemoryGovernanceTier.TRUSTED]
+        quarantined = [r for r in self.records.values() if r.tier is MemoryGovernanceTier.QUARANTINED]
         deltas = [ev.success_delta for r in trusted for ev in r.evidence if ev.task_success]
         avg = sum(deltas) / len(deltas) if deltas else 0.0
         return MemoryQualityReport(
