@@ -18,7 +18,6 @@ import json
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
 from core.task_queue.task_queue import _PLACEHOLDER_TOKENS, RedisTaskQueue, redis_configured
 
 
