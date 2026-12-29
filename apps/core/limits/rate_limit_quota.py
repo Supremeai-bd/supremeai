@@ -7,7 +7,6 @@ and control LLM costs over a 24-hour period.
 from __future__ import annotations
 
 import os
-import threading
 import time
 
 import redis.asyncio as aioredis
