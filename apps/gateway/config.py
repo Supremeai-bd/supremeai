@@ -253,16 +253,8 @@ def provider_has_credentials(provider: str, env: dict[str, str]) -> bool:
     return False
 
 
-def parse_routing_policy(
-    raw: Any, *, env: dict[str, str] | None = None
-) -> GatewayConfig:
-    """Validate a routing policy dict fail-closed; returns the frozen config."""
-    _require(isinstance(raw, dict), "routing policy must be a JSON object")
-    _require(
-        raw.get("schema_version") == CONFIG_SCHEMA_VERSION,
-        f"schema_version must be exactly '{CONFIG_SCHEMA_VERSION}' (got {raw.get('schema_version')!r})",
-    )
-
+def _parse_chains(raw: dict) -> dict[str, tuple[Endpoint, ...]]:
+    """Validate the `chains` object: named, non-empty, ordered endpoint lists."""
     chains_raw = raw.get("chains")
     _require(
         isinstance(chains_raw, dict) and chains_raw, "chains: non-empty object required"
@@ -281,13 +273,11 @@ def parse_routing_policy(
             _parse_endpoint(e, f"chains.{name}[{i}]") for i, e in enumerate(chain_raw)
         )
         chains[name] = endpoints
+    return chains
 
-    default_chain = raw.get("default_chain", "auto")
-    _require(
-        isinstance(default_chain, str) and default_chain in chains,
-        f"default_chain '{default_chain}' has no configured chain",
-    )
 
+def _parse_global_rate_limit(raw: dict) -> tuple[int, int]:
+    """Validate the top-level rate_limit object; returns (window_s, max_requests)."""
     rl = raw.get("rate_limit", {"window_seconds": 60, "max_requests": 30})
     _require(isinstance(rl, dict), "rate_limit must be an object")
     window, max_req = rl.get("window_seconds"), rl.get("max_requests")
@@ -303,10 +293,11 @@ def parse_routing_policy(
         and 0 < max_req <= 100_000,
         "rate_limit.max_requests must be an integer in (0, 100000]",
     )
+    return window, max_req
 
-    api_keys_raw = raw.get("api_keys", {})
-    _require(isinstance(api_keys_raw, dict), "api_keys must be an object")
-    env = env if env is not None else dict(os.environ)
+
+def _parse_api_keys(api_keys_raw: dict, env: dict[str, str]) -> dict[str, ApiKeyRecord]:
+    """Validate api_keys entries; records for entries with key material in env."""
     api_keys: dict[str, ApiKeyRecord] = {}
     seen_env: dict[str, str] = {}
     for key_id, meta in api_keys_raw.items():
@@ -416,7 +407,13 @@ def parse_routing_policy(
             window_seconds=key_window,
             key_type=key_type,
         )
+    return api_keys
 
+
+def _filter_chains_by_credentials(
+    chains: dict[str, tuple[Endpoint, ...]], env: dict[str, str]
+) -> tuple[dict[str, tuple[Endpoint, ...]], list[Endpoint], list[str]]:
+    """Drop endpoints whose provider has no credential in env (boot-time)."""
     # Credentials-aware chain filtering (boot-time half of tiered profiles):
     # an endpoint whose provider has no usable credential in env is dropped
     # from its chain — recorded in skipped_endpoints — instead of costing a
@@ -450,6 +447,37 @@ def parse_routing_policy(
         if ep not in seen_skipped:
             seen_skipped.add(ep)
             unique_skipped.append(ep)
+    return filtered_chains, unique_skipped, uncredentialed_chains
+
+
+def parse_routing_policy(
+    raw: Any, *, env: dict[str, str] | None = None
+) -> GatewayConfig:
+    """Validate a routing policy dict fail-closed; returns the frozen config."""
+    _require(isinstance(raw, dict), "routing policy must be a JSON object")
+    _require(
+        raw.get("schema_version") == CONFIG_SCHEMA_VERSION,
+        f"schema_version must be exactly '{CONFIG_SCHEMA_VERSION}' (got {raw.get('schema_version')!r})",
+    )
+
+    chains = _parse_chains(raw)
+
+    default_chain = raw.get("default_chain", "auto")
+    _require(
+        isinstance(default_chain, str) and default_chain in chains,
+        f"default_chain '{default_chain}' has no configured chain",
+    )
+
+    window, max_req = _parse_global_rate_limit(raw)
+
+    api_keys_raw = raw.get("api_keys", {})
+    _require(isinstance(api_keys_raw, dict), "api_keys must be an object")
+    env = env if env is not None else dict(os.environ)
+    api_keys = _parse_api_keys(api_keys_raw, env)
+
+    filtered_chains, unique_skipped, uncredentialed_chains = (
+        _filter_chains_by_credentials(chains, env)
+    )
 
     return GatewayConfig(
         chains=filtered_chains,

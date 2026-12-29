@@ -154,96 +154,99 @@ def _http_client() -> httpx.AsyncClient:
 _HTTP_CLIENT: httpx.AsyncClient | None = None
 
 
-async def _default_attempt(endpoint: Endpoint, payload: bytes) -> AttemptResult:
-    """One HTTP round-trip via httpx with connection pooling."""
+async def _attempt_via_web_relay(endpoint: Endpoint, payload: bytes) -> AttemptResult:
+    """Cookie-based Gemini relay transport (the `web` provider)."""
     import os
 
-    # Web-relay provider: cookie-based Gemini relay (no API key). Primary scout.
-    if endpoint.provider == "web":
-        relay_url = os.environ.get("SUPREMEAI_WEB_RELAY_URL", "").rstrip("/")
-        if not relay_url:
-            relay_url = os.environ.get("SUPREMEAI_CF_WORKER_URL", "").rstrip("/")
-        if not relay_url:
-            relay_url = os.environ.get("STEALTH_WEBHOOK_URL", "").rstrip("/")
-        if not relay_url:
-            relay_url = "https://supremeai-worker.paykaribazaronline.workers.dev"
-        # বাংলা (relay_health): সাম্প্রতে 404/5xx/timeout দেখা রিলেকে আবার
-        # পুরো RTT দিতে নেই — quarantine-এ transport-failure রেকর্ড করে
-        # chain সাথে সাথে পরের endpoint-এ যায় (circuit breaker-ও সাহায্য করে)।
-        try:
-            from .service.relay_health import (
-                is_relay_down,
-                note_relay_failure,
-                note_relay_success,
-            )
-        except ImportError:  # flat namespace (gateway/ on sys.path)
-            from service.relay_health import (  # type: ignore[no-redef]
-                is_relay_down,
-                note_relay_failure,
-                note_relay_success,
-            )
-        try:
-            from .service.providers.adapters import normalize_stealth_url
-        except ImportError:  # flat namespace
-            from service.providers.adapters import normalize_stealth_url  # type: ignore[no-redef]
-        target = normalize_stealth_url(relay_url)
-        if is_relay_down(target):
-            raise RuntimeError("stealth relay quarantined after recent failures (fast-fail)")
-        started = time.monotonic()
-        req_model = endpoint.model
-        if req_model in ("gemini", "gemini-web"):
-            # Match the provider-verified default used by the main Gateway
-            # adapter; Gemini 2.5 Flash is quota-exhausted for this deployment.
-            req_model = os.environ.get("GEMINI_MODEL", "gemini-flash-lite-latest")
-        body = {
-            "model": req_model,
-            "messages": json.loads(payload).get("messages", []),
-            "stream": False,
-        }
-        # বাংলা: রিলে secret header সমর্থন করে (X-Stealth-Secret) — adapters
-        # forwarder এটা পাঠায়, এই পথ পাঠাত না; দুই transport এখন একচুক্তি।
-        headers = {"Content-Type": "application/json"}
-        secret = (
-            os.environ.get("STEALTH_WEBHOOK_SECRET")
-            or os.environ.get("UPSTREAM_WEBHOOK_SECRET")
-            or ""
-        ).strip()
-        if secret:
-            headers["Authorization"] = f"Bearer {secret}"
-            headers["X-Stealth-Secret"] = secret
-        # বাংলা: flat 60s বড় দানা — মৃত রিলে এক রিকোয়েস্টকে ৬০ সেকেন্ড
-        # জিম্মি কে রাখত। connect 5s + total env-configurable (ডিফল্ট 20s,
-        # Render cold-start বাস্তবতা মাথায় রেখে)।
-        try:
-            relay_timeout = float(os.environ.get("SUPREMEAI_WEB_RELAY_TIMEOUT_S", "20"))
-        except (TypeError, ValueError):
-            relay_timeout = 20.0
-        if relay_timeout <= 0:
-            relay_timeout = 20.0
-        client = _http_client()
-        try:
-            resp = await client.post(
-                target,
-                json=body,
-                headers=headers,
-                timeout=httpx.Timeout(relay_timeout, connect=5.0),
-            )
-        except (httpx.HTTPError, OSError, asyncio.TimeoutError) as exc:
-            note_relay_failure(target, 0, type(exc).__name__)
-            raise
-        if 200 <= resp.status_code < 300:
-            note_relay_success(target)
-        else:
-            note_relay_failure(target, resp.status_code, f"http_{resp.status_code}")
-        return AttemptResult(
-            endpoint=endpoint,
-            status=resp.status_code,
-            headers={k.lower(): v for k, v in resp.headers.items()},
-            body=resp.content,
-            latency_ms=int((time.monotonic() - started) * 1000),
+    relay_url = os.environ.get("SUPREMEAI_WEB_RELAY_URL", "").rstrip("/")
+    if not relay_url:
+        relay_url = os.environ.get("SUPREMEAI_CF_WORKER_URL", "").rstrip("/")
+    if not relay_url:
+        relay_url = os.environ.get("STEALTH_WEBHOOK_URL", "").rstrip("/")
+    if not relay_url:
+        relay_url = "https://supremeai-worker.paykaribazaronline.workers.dev"
+    # বাংলা (relay_health): সাম্প্রতে 404/5xx/timeout দেখা রিলেকে আবার
+    # পুরো RTT দিতে নেই — quarantine-এ transport-failure রেকর্ড করে
+    # chain সাথে সাথে পরের endpoint-এ যায় (circuit breaker-ও সাহায্য করে)।
+    try:
+        from .service.relay_health import (
+            is_relay_down,
+            note_relay_failure,
+            note_relay_success,
         )
+    except ImportError:  # flat namespace (gateway/ on sys.path)
+        from service.relay_health import (  # type: ignore[no-redef]
+            is_relay_down,
+            note_relay_failure,
+            note_relay_success,
+        )
+    try:
+        from .service.providers.adapters import normalize_stealth_url
+    except ImportError:  # flat namespace
+        from service.providers.adapters import normalize_stealth_url  # type: ignore[no-redef]
+    target = normalize_stealth_url(relay_url)
+    if is_relay_down(target):
+        raise RuntimeError("stealth relay quarantined after recent failures (fast-fail)")
+    started = time.monotonic()
+    req_model = endpoint.model
+    if req_model in ("gemini", "gemini-web"):
+        # Match the provider-verified default used by the main Gateway
+        # adapter; Gemini 2.5 Flash is quota-exhausted for this deployment.
+        req_model = os.environ.get("GEMINI_MODEL", "gemini-flash-lite-latest")
+    body = {
+        "model": req_model,
+        "messages": json.loads(payload).get("messages", []),
+        "stream": False,
+    }
+    # বাংলা: রিলে secret header সমর্থন করে (X-Stealth-Secret) — adapters
+    # forwarder এটা পাঠায়, এই পথ পাঠাত না; দুই transport এখন একচুক্তি।
+    headers = {"Content-Type": "application/json"}
+    secret = (
+        os.environ.get("STEALTH_WEBHOOK_SECRET")
+        or os.environ.get("UPSTREAM_WEBHOOK_SECRET")
+        or ""
+    ).strip()
+    if secret:
+        headers["Authorization"] = f"Bearer {secret}"
+        headers["X-Stealth-Secret"] = secret
+    # বাংলা: flat 60s বড় দানা — মৃত রিলে এক রিকোয়েস্টকে ৬০ সেকেন্ড
+    # জিম্মি কে রাখত। connect 5s + total env-configurable (ডিফল্ট 20s,
+    # Render cold-start বাস্তবতা মাথায় রেখে)।
+    try:
+        relay_timeout = float(os.environ.get("SUPREMEAI_WEB_RELAY_TIMEOUT_S", "20"))
+    except (TypeError, ValueError):
+        relay_timeout = 20.0
+    if relay_timeout <= 0:
+        relay_timeout = 20.0
+    client = _http_client()
+    try:
+        resp = await client.post(
+            target,
+            json=body,
+            headers=headers,
+            timeout=httpx.Timeout(relay_timeout, connect=5.0),
+        )
+    except (httpx.HTTPError, OSError, asyncio.TimeoutError) as exc:
+        note_relay_failure(target, 0, type(exc).__name__)
+        raise
+    if 200 <= resp.status_code < 300:
+        note_relay_success(target)
+    else:
+        note_relay_failure(target, resp.status_code, f"http_{resp.status_code}")
+    return AttemptResult(
+        endpoint=endpoint,
+        status=resp.status_code,
+        headers={k.lower(): v for k, v in resp.headers.items()},
+        body=resp.content,
+        latency_ms=int((time.monotonic() - started) * 1000),
+    )
 
-    provider = endpoint.provider.lower()
+
+
+def _resolve_provider_base_key(provider: str) -> tuple[str | None, str | None]:
+    """Primary env credentials for a provider, with raw-env fallbacks applied."""
+    import os
+
     api_base = os.environ.get(f"SUPREMEAI_PROVIDER_BASE_{provider.upper()}")
     api_key = os.environ.get(f"SUPREMEAI_PROVIDER_KEY_{provider.upper()}")
 
@@ -278,6 +281,12 @@ async def _default_attempt(endpoint: Endpoint, payload: bytes) -> AttemptResult:
                 if v:
                     api_key = v.split(",")[0].strip()
                     break
+    return api_base, api_key
+
+
+def _collect_provider_keys(provider: str, api_key: str | None) -> list[str]:
+    """All usable keys for a provider: primary + comma pools + numbered envs."""
+    import os
 
     # Collect all available keys for this provider (primary + pool + numbered suffixes)
     # so a 429/401 on one key rotates to the next instead of failing over the whole provider.
@@ -313,6 +322,18 @@ async def _default_attempt(endpoint: Endpoint, payload: bytes) -> AttemptResult:
                     part = part.strip()
                     if is_valid_secret(part) and part not in keys:
                         keys.append(part)
+    return keys
+
+
+async def _default_attempt(endpoint: Endpoint, payload: bytes) -> AttemptResult:
+    """One HTTP round-trip via httpx with connection pooling."""
+    # Web-relay provider: cookie-based Gemini relay (no API key). Primary scout.
+    if endpoint.provider == "web":
+        return await _attempt_via_web_relay(endpoint, payload)
+
+    provider = endpoint.provider.lower()
+    api_base, api_key = _resolve_provider_base_key(provider)
+    keys = _collect_provider_keys(provider, api_key)
 
     if not api_base or not keys:
         raise RuntimeError(

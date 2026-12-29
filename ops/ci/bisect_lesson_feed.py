@@ -28,6 +28,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -298,36 +299,58 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--title", default="")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--json", action="store_true", help="stdout-এ JSON (agent contract)")
     args = parser.parse_args(argv)
+    dest = sys.stderr if args.json else sys.stdout
+
+    def _emit(payload: dict) -> None:
+        if args.json:
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
 
     if args.self_test:
+        if args.json:
+            with contextlib.redirect_stdout(sys.stderr):
+                rc = self_test()
+            print(json.dumps({"self_test_ok": rc == 0}, ensure_ascii=False))
+            return rc
         return self_test()
 
     report: dict = {}
     if args.report:
         report_path = Path(args.report)
         if not report_path.is_file():
-            print(f"report not found: {report_path} — nothing to feed (honest no-op).")
+            print(f"report not found: {report_path} — nothing to feed (honest no-op).", file=dest)
+            _emit({"fed": False, "reason": "report not found", "mode": args.mode})
             return 0
         try:
             report = parse_report_file(report_path)
         except (json.JSONDecodeError, OSError, ValueError) as exc:
-            print(f"::error::bisect report unreadable ({type(exc).__name__}) — nothing stored.")
+            print(f"::error::bisect report unreadable ({type(exc).__name__}) — nothing stored.", file=dest)
+            _emit({"fed": False, "reason": "report unreadable",
+                   "error_type": type(exc).__name__})
             return 1
     elif args.mode == "bisect":
-        print("no --report given and mode=bisect — nothing to feed (honest no-op).")
+        print("no --report given and mode=bisect — nothing to feed (honest no-op).", file=dest)
+        _emit({"fed": False, "reason": "no --report given", "mode": args.mode})
         return 0
 
     # বাংলা: কিছুই পিন হয়নি (found/flaky সারি নেই, suspect নেই) → সৎ no-op।
     if args.mode == "bisect" and not (
         report.get("suspect_commit") or report.get("failing_tests") or report.get("flaky_tests")
     ):
-        print("bisect report pinned nothing actionable (no found/flaky rows) — honest no-op.")
+        print("bisect report pinned nothing actionable (no found/flaky rows) — honest no-op.", file=dest)
+        _emit({"fed": False, "reason": "nothing actionable pinned", "mode": args.mode})
         return 0
 
     envelope = build_lesson_envelope(report, mode=args.mode)
     pr_num = args.pr_num or int(report.get("pr_number") or 0)
     title = args.title or f"lesson:{args.mode}:{pr_num}"
+    if args.json:
+        with contextlib.redirect_stdout(sys.stderr):
+            rc = feed_lesson(render_body(envelope), pr_num=pr_num, title=title, dry_run=args.dry_run)
+        _emit({"fed": rc == 0 and not args.dry_run, "dry_run": args.dry_run,
+               "mode": args.mode, "pr_num": pr_num, "title": title, "exit_code": rc})
+        return rc
     return feed_lesson(render_body(envelope), pr_num=pr_num, title=title, dry_run=args.dry_run)
 
 

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T10:36:06Z",
+  "generatedAt": "2026-12-29T11:40:09Z",
   "generated_artifacts": [
     "docs/generated/LABEL_POLICY.md",
     "docs/generated/agent_catalog.json",
@@ -128,6 +128,7 @@
     "deploy_preflight_guard.py",
     "detect_cross_repo_duplicates.py",
     "detect_new_duplicates.py",
+    "dev_verify.py",
     "diff_coverage_gate.py",
     "direct_llm_surface_guard.py",
     "docs_garbage_tree_sweep.py",
