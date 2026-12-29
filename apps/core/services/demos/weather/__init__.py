@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
+from core.services.demos.model import _INDEX, DemoProject
 from core.services.demos.weather.app import _WEATHER_APP
 from core.services.demos.weather.shell import (
     _WEATHER_CSS,
     _WEATHER_MAIN,
     _WEATHER_PRELUDE,
 )
-from core.services.demos.model import DemoProject, _INDEX
 
 WEATHER_PROJECT = DemoProject(
     slug="weather",
