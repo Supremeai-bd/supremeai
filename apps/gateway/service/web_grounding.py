@@ -228,11 +228,11 @@ def _fetch_webhook_answer(query: str) -> str | None:
         return None
     try:
         try:
-            from gateway.stealth_webhook import forward_stealth_webhook
             from gateway.service.providers.web_engines import WEB_ENGINES
+            from gateway.stealth_webhook import forward_stealth_webhook
         except ImportError:  # pragma: no cover - flat layout fallback
-            from stealth_webhook import forward_stealth_webhook  # type: ignore[no-redef]
             from service.providers.web_engines import WEB_ENGINES  # type: ignore[no-redef]
+            from stealth_webhook import forward_stealth_webhook  # type: ignore[no-redef]
     except Exception as exc:  # সৎ অসহায়ত্ব — ব্যর্থতা বানানো সাফল্য নয়
         logger.warning("[WEB-GROUND] relay unavailable (fail-open): %s", type(exc).__name__)
         return None

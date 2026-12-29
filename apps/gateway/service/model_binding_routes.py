@@ -81,7 +81,7 @@ async def admin_model_binding_put(
         # the exception message stays server-side (log), never in the body.
         logger.error("binding payload invalid: %s: %s", type(exc).__name__, exc)
         raise HTTPException(status_code=400, detail="Invalid binding payload") from exc
-    except Exception as exc:  # noqa: BLE001 — DB failure is honest 500, not silent
+    except Exception as exc:
         logger.error("binding upsert failed: %s: %s", type(exc).__name__, exc)
         raise HTTPException(status_code=500, detail="Binding store unavailable") from exc
     applied = store.apply_to_runtime(actor="superadmin")
@@ -97,7 +97,7 @@ async def admin_model_binding_delete(
     _require_superadmin(x_superadmin_key)
     try:
         deleted = store.delete_binding(binding_key, actor="superadmin")
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.error("binding delete failed: %s: %s", type(exc).__name__, exc)
         raise HTTPException(status_code=500, detail="Binding store unavailable") from exc
     if not deleted:

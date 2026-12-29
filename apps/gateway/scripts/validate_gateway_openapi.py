@@ -43,7 +43,6 @@ def build_schema() -> dict:
     তাই খালি chains দিলেই অ্যাপ ওঠে — কোনো নেটওয়ার্ক বা API-কি লাগে না।
     """
     from fastapi.openapi.utils import get_openapi
-
     from gateway.config import GatewayConfig
     from gateway.main import create_app
 
@@ -58,7 +57,7 @@ def build_schema() -> dict:
     # বাংলা (#2080 Phase 3): ঠিকানা `config/service_registry.yaml` থেকে — `get_openapi()`
     # নিজে `servers` লেখে না, ফলে ZAP-এর মতো স্ক্যানার জানে না কোথায় আঘাত করতে হবে।
     sys.path.insert(0, str(ROOT / "ops/ci"))
-    from openapi_servers import with_servers  # noqa: PLC0415
+    from openapi_servers import with_servers
 
     return with_servers(schema, "gateway")
 
@@ -102,7 +101,7 @@ def main() -> int:
     os.environ.setdefault("OPENAPI_GENERATION", "true")
     try:
         schema = build_schema()
-    except Exception as exc:  # noqa: BLE001 - CLI boundary: এক সৎ বার্তা, ট্রেসব্যাক নয়
+    except Exception as exc:
         print(f"[ERROR] gateway schema তৈরি হলো না: {exc}")
         return 1
     ops = operations(schema)

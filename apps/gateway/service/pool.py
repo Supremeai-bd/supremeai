@@ -12,7 +12,7 @@ import os
 import re
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from .adaptive_routing import (
     RouteSnapshot,
@@ -374,7 +374,7 @@ class FederationSquad:
         থাকলে অপারেটর পলিসি মিন্ট না করলেও আবিষ্কৃত কী সরাসরি eligible হবে। অন্যথায়
         স্ট্যান্ডার্ড সিকিউরিটি আর্কিটেকচার অনুযায়ী eligible_chat_models অনুমোদন যাচাই করবে।
         """
-        from .providers.adapters import eligible_chat_models, PROVIDER_CONFIGS
+        from .providers.adapters import PROVIDER_CONFIGS, eligible_chat_models
 
         fail_open = os.getenv("SUPREMEAI_FREE_ROUTE_FAIL_OPEN", "").strip().lower() in ("1", "true", "yes")
 

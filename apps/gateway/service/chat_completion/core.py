@@ -128,7 +128,7 @@ async def _execute_chat_completion(
             and not is_tool_iteration
             else None
         )
-    except Exception:  # noqa: BLE001 - the fast-path must never break a request
+    except Exception:
         _trivial = None
     if _trivial is not None:
         _trivial["created"] = int(time.time())
@@ -439,7 +439,7 @@ async def _execute_chat_completion(
                 body,
                 timeout=relay_timeout_s,
             )
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             logger.warning(f"Priority-1 Web Relay attempt exception: {exc}")
             w_status, w_response = 500, None
 
@@ -905,7 +905,7 @@ async def _execute_chat_completion(
                             _seam('_adaptive_routes')["api-pool"].record(call_latency, success=False)
                             continue
                         logger.warning("[stream] Provider %s stream read timed out mid-stream.", provider)
-                    except Exception as exc:  # noqa: BLE001 - never crash a live stream silently
+                    except Exception as exc:
                         if pending and not started:
                             started = True
                             for chunk_text in pending:
@@ -915,7 +915,7 @@ async def _execute_chat_completion(
                     finally:
                         try:
                             await stream_iter.aclose()
-                        except Exception as exc:  # noqa: BLE001
+                        except Exception as exc:
                             logger.debug("Stream iterator close failed (%s)", type(exc).__name__)
 
                     if started:
@@ -1048,7 +1048,7 @@ async def _execute_chat_completion(
                 )
             except asyncio.TimeoutError:
                 status, response_data = 504, {"error": "API route deadline exceeded"}
-            except Exception as exc:  # noqa: BLE001 - upstream ব্যর্থতা কখনো 5xx crash loop নয়
+            except Exception as exc:
                 # বাংলা (CWE-209): exception বার্তা response-body-তে যায় না — লগে থাকে।
                 logger.warning("api-pool upstream failed (%s)", type(exc).__name__)
                 status, response_data = 500, {"error": "upstream request failed"}

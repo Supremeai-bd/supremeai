@@ -2,10 +2,16 @@
 
 from unittest.mock import AsyncMock
 
-from gateway.tests.test_docker_gateway_chat import _CHAT, _HEADERS, _stream_frames, edge, gateway  # noqa: F401
+from gateway.tests.test_docker_gateway_chat import (
+    _CHAT,
+    _HEADERS,
+    _stream_frames,
+    edge,
+    gateway,
+)
 
 
-def test_stream_failure_before_first_token_recovers_via_nonstream_fallback(gateway, monkeypatch):  # noqa: F811
+def test_stream_failure_before_first_token_recovers_via_nonstream_fallback(gateway, monkeypatch):
     client, _ = gateway
 
     async def failing_stream(*_args, **_kwargs):

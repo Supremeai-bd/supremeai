@@ -17,16 +17,15 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-from starlette.applications import Starlette
-from starlette.responses import JSONResponse, PlainTextResponse
-from starlette.routing import Route
-from starlette.testclient import TestClient
-
 from gateway.middleware.server_timing import (
     FALLBACK_DESC,
     ServerTimingMiddleware,
     self_test,
 )
+from starlette.applications import Starlette
+from starlette.responses import JSONResponse, PlainTextResponse
+from starlette.routing import Route
+from starlette.testclient import TestClient
 
 
 # ── helpers ────────────────────────────────────────────────────────────────

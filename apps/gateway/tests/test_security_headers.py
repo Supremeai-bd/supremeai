@@ -31,7 +31,6 @@ fastapi = pytest.importorskip("fastapi")
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
-
 from gateway.middleware.security_headers import (
     SECURITY_HEADERS,
     SecurityHeadersMiddleware,

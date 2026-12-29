@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import asyncio
 import hashlib
-import time
 
 import pytest
 from fastapi import HTTPException, Request, Response
@@ -13,7 +11,12 @@ try:
     from service.compat.workspace import _require_knowledge_uid
     from service.keygen import generate_key, verify_key
 except ImportError:  # pragma: no cover - repository-root import layout
-    from gateway.service import auth_identity, auth_verification, storage, user_store_security
+    from gateway.service import (
+        auth_identity,
+        auth_verification,
+        storage,
+        user_store_security,
+    )
     from gateway.service.auth_routes import studio_auth_logout
     from gateway.service.compat.workspace import _require_knowledge_uid
     from gateway.service.keygen import generate_key, verify_key

@@ -21,7 +21,6 @@ from __future__ import annotations
 import json
 
 import pytest
-
 from gateway.config import ConfigError, parse_routing_policy
 from gateway.main import build_key_limiters, create_app
 from gateway.provider_chain import AttemptResult

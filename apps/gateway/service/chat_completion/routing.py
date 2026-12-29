@@ -80,7 +80,7 @@ def _spark_prefers_gemini(messages: Any, language_pref: Any) -> bool:
             return True
         low = last_user.lower()
         return any(keyword in low for keyword in _BANGLISH_LANE_KEYWORDS)
-    except Exception:  # noqa: BLE001 - heuristic must never break the chat path
+    except Exception:
         return False
 
 def _api_fallback_enabled() -> bool:

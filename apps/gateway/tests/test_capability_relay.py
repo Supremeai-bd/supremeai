@@ -19,10 +19,9 @@ from unittest.mock import AsyncMock, patch
 
 from fastapi import HTTPException
 from fastapi.responses import JSONResponse
-from starlette.testclient import TestClient
-
 from gateway.service import app as app_module
 from gateway.service.app import app
+from starlette.testclient import TestClient
 
 _HEADERS = {"X-SupremeAI-Key": "test-master-key-32-bytes-supersecret-token"}
 

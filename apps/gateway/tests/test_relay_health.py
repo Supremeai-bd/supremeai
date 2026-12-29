@@ -1,7 +1,6 @@
 """relay_health unit tests — negative-result cache for the stealth relay."""
 
 import pytest
-
 from gateway.service import relay_health
 from gateway.service.relay_health import (
     is_relay_down,

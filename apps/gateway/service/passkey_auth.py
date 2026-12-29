@@ -30,7 +30,11 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
 
 try:
-    from gateway.service.auth_identity import extract_token, resolve_user_id_from_token, is_registered_user_id
+    from gateway.service.auth_identity import (
+        extract_token,
+        is_registered_user_id,
+        resolve_user_id_from_token,
+    )
     from gateway.service.keygen import verify_key
     from gateway.service.passkey_store import (
         PasskeyConflict,
@@ -49,7 +53,11 @@ try:
         parse_authenticator_data,
     )
 except ImportError:  # pragma: no cover - flat deploy layout
-    from service.auth_identity import extract_token, resolve_user_id_from_token, is_registered_user_id  # type: ignore[no-redef]
+    from service.auth_identity import (  # type: ignore[no-redef]
+        extract_token,
+        is_registered_user_id,
+        resolve_user_id_from_token,
+    )
     from service.keygen import verify_key  # type: ignore[no-redef]
     from service.passkey_store import (  # type: ignore[no-redef]
         PasskeyConflict,
@@ -250,7 +258,7 @@ def _verify_webauthn_signature(
             pub_key.verify(signature_bytes, signed_data, padding.PKCS1v15(), hashes.SHA256())
             return True
         return False
-    except Exception as exc:  # noqa: BLE001 - any failure == invalid signature
+    except Exception as exc:
         logger.warning("Passkey signature verification failed: %s", type(exc).__name__)
         return False
 

@@ -12,7 +12,6 @@ import os
 import tempfile
 
 import pytest
-
 from gateway.service.context_compiler import (
     build_system_anchor,
     compile_chat_context,
@@ -206,9 +205,9 @@ class TestMemoryStore:
 
 class TestChatGatewayIntegration:
     def test_pipeline_compiler_and_sanitizer_end_to_end(self, monkeypatch, tmp_path):
+        from gateway.service import app as app_module
+        from gateway.service import memory_store, storage
         from starlette.testclient import TestClient
-
-        from gateway.service import app as app_module, memory_store, storage
 
         monkeypatch.setattr(memory_store, "_DEFAULT_STORE", CanonicalMemoryStore(str(tmp_path / "canonical.db")))
         monkeypatch.setattr(storage, "_DB_PATH", str(tmp_path / "legacy.db"))

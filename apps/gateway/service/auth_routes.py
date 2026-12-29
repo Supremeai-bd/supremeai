@@ -96,7 +96,7 @@ def _registered_user_payload(email: str, password: str, authorized_admin_emails:
         return None
     try:
         user = verify_user_password(email, password)
-    except Exception as exc:  # noqa: BLE001 - storage failure must not leak internals
+    except Exception as exc:
         logger.warning("Registered-user login storage failure (%s)", type(exc).__name__)
         user = None
     if not user:
@@ -172,7 +172,7 @@ async def _supabase_login_payload(email: str, password: str, admin_email: Option
             "permissions": perms,
             "user": {"id": public_id, "email": email, "name": name, "role": role},
         }
-    except Exception as supa_err:  # noqa: BLE001 - fallback path must not leak internals
+    except Exception as supa_err:
         logger.warning("Supabase login fallback check for %s: %s", email, type(supa_err).__name__)
         return None
     finally:
@@ -259,7 +259,7 @@ async def studio_auth_register(request: Request):
             status_code=409,
             detail=_seam("_contract_detail")(exc, _seam("_REGISTER_CONFLICT_ALLOWED"), "Registration could not be completed"),
         ) from exc
-    except Exception as exc:  # noqa: BLE001 - storage failure must not leak internals
+    except Exception as exc:
         logger.warning("[register] persistence failed for %s: %s", email, type(exc).__name__)
         raise HTTPException(status_code=503, detail="Registration is temporarily unavailable")
 
@@ -314,7 +314,7 @@ async def studio_auth_me(request: Request):
     verify_key = _seam("verify_key")
     try:
         meta = verify_key(token)
-    except Exception as exc:  # noqa: BLE001 - invalid token material must not crash /auth/me
+    except Exception as exc:
         logger.debug("auth/me token verification failed (%s)", type(exc).__name__)
         meta = None
     if meta:
@@ -346,7 +346,7 @@ async def studio_auth_me(request: Request):
         if get_user is not None:
             try:
                 record = get_user(user_id)
-            except Exception as exc:  # noqa: BLE001 - profile lookup must not break session validation
+            except Exception as exc:
                 logger.warning("auth/me profile lookup failed (%s)", type(exc).__name__)
                 record = None
             if record:

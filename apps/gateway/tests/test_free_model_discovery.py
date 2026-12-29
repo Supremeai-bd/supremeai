@@ -10,10 +10,14 @@ from unittest.mock import AsyncMock, Mock
 
 import httpx
 import pytest
-
 from gateway.service import app as edge
 from gateway.service import free_model_discovery as discovery
-from gateway.service.free_route_policy import HMAC_KEY_ENV, POLICY_ENV, approved_route, credential_identity
+from gateway.service.free_route_policy import (
+    HMAC_KEY_ENV,
+    POLICY_ENV,
+    approved_route,
+    credential_identity,
+)
 from gateway.service.pool import KeySlot, ProviderKeyPool
 from gateway.service.providers import adapters
 

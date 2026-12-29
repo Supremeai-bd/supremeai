@@ -2,9 +2,8 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from api.routes import scraper
-from fastapi.testclient import TestClient
-
 from core.service_registry import get_service_registry
+from fastapi.testclient import TestClient
 
 
 def test_registry_contains_all_runtime_capabilities():

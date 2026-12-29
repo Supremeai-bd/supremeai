@@ -39,7 +39,7 @@ from typing import FrozenSet
 # ── Canonical Role (single source of truth) ─────────────────────────────────
 # Re-exported, not redefined. `OWNER` now resolves here exactly as it does in
 # core, which is the whole point of the sweep.
-from core.security.authentication.rbac import Role  # noqa: F401
+from core.security.authentication.rbac import Role
 
 __all__ = ["Role", "PERMISSIONS", "has_permission", "role_for"]
 

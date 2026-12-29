@@ -24,7 +24,7 @@ async def admin_router_live_state(request: Request, x_supremeai_key: Optional[st
     try:
         from gateway.dual_pool_priority_router import get_dual_pool_router
         return get_dual_pool_router().get_live_telemetry()
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         # বাংলা মন্তব্য: internal router telemetry — আসল exception লগে, body-তে ফিক্সড বার্তা (issue #1840)।
         logger.error("router live-state failed: %s: %s", type(exc).__name__, exc)
         raise HTTPException(status_code=500, detail="Router telemetry is temporarily unavailable") from exc
@@ -42,7 +42,7 @@ async def admin_router_live_stream(request: Request, x_supremeai_key: Optional[s
             try:
                 payload = router.get_live_telemetry()
                 yield f"data: {json.dumps(payload)}\n\n"
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 # বাংলা (CWE-209): telemetry frame-এ exception বার্তা নয় — স্থির বার্তা।
                 logger.warning("telemetry frame failed (%s)", type(exc).__name__)
                 yield f"data: {json.dumps({'error': 'telemetry frame unavailable'})}\n\n"

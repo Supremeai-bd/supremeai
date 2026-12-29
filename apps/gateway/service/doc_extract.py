@@ -400,7 +400,7 @@ def extract_text(data: bytes, mime: str = "", name: str = "") -> ExtractResult:
             return _extract_docx(data)
         if resolved in DOC_MIME_PDF:
             return _extract_pdf(data)
-    except Exception:  # noqa: BLE001 - এক্সট্র্যাকশন কখনো রিকোয়েস্ট ভাঙবে না
+    except Exception:
         return _failure("invalid", resolved)
     return _failure("unsupported", resolved)
 

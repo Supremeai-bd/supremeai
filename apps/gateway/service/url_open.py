@@ -17,9 +17,9 @@ Contracts (same as web_grounding):
 """
 from __future__ import annotations
 
+import ipaddress
 import logging
 import os
-import ipaddress
 import re
 import threading
 from typing import Any
