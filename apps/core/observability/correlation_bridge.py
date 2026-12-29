@@ -34,7 +34,7 @@ class CorrelationBridge:
     def __init__(self, *args: Any, **kwargs: Any) -> None:  # accept SDK signature variants
         super().__init__(*args, **kwargs)
 
-    def on_start(self, span: Any, parent_context: Any = None) -> None:  # noqa: D102
+    def on_start(self, span: Any, parent_context: Any = None) -> None:
         try:
             cid = current_correlation_id()
             if cid:
@@ -43,11 +43,11 @@ class CorrelationBridge:
             import logging
             logging.getLogger(__name__).debug("Correlation ID span attribute skipped (%s)", type(exc).__name__)
 
-    def on_end(self, span: Any) -> None:  # noqa: D102
+    def on_end(self, span: Any) -> None:
         return None
 
-    def shutdown(self) -> None:  # noqa: D102
+    def shutdown(self) -> None:
         return None
 
-    def force_flush(self, timeout_millis: int | None = None) -> bool:  # noqa: D102
+    def force_flush(self, timeout_millis: int | None = None) -> bool:
         return True
