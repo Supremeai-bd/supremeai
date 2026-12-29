@@ -1,7 +1,6 @@
 """Tests for core.user_profiler — user classification + history update (graceful on missing brain)."""
 
 import pytest
-
 from core.user_profiler import UserMode, UserProfile, UserProfiler
 
 
