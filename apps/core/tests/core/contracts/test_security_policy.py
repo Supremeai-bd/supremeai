@@ -1,7 +1,6 @@
 from pathlib import Path
 
 import pytest
-
 from core.contracts.canonical import ApprovalRequest, ApprovalStatus, ExecutionContext
 from core.contracts.security_policy import (
     Actor,
