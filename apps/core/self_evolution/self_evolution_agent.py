@@ -17,12 +17,11 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.future import select
-
 from core.errors.error_bus import with_error_bus
 from core.messaging.event_bus import ErrorContext, ErrorEvent, error_event_bus
 from core.monitoring.logging_config import logger
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.future import select
 
 try:
     from core.self_evolution.auto_skill_creator import AutoSkillCreator
@@ -218,7 +217,7 @@ class SelfEvolutionAgent:
                 from core.evolution.merge_learning_learner import learn_from_merge_reports
 
                 await learn_from_merge_reports(self.fitness_engine)
-        except Exception as exc:  # noqa: BLE001 — learning must never break the tick
+        except Exception as exc:
             logger.debug(f"SelfEvolutionAgent: merge-learning skip ({exc})")
 
         metrics = self.fitness_engine.metrics
