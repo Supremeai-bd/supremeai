@@ -1,5 +1,4 @@
 import pytest
-
 from core.kernel.dispatcher import SupremeKernel
 from core.kernel.interface import CircleScope, ExecutionMode, KernelRequest
 
