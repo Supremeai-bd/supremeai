@@ -23,7 +23,6 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-
 from core.conftest import (
     TEST_ACCESS_TOKEN_EXPIRE_MINUTES,
     TEST_ALGORITHM,
