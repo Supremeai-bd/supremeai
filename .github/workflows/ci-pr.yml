@@ -390,18 +390,18 @@ jobs:
           set -euo pipefail
           python -m pip install 'uv==0.13.9'
           for service in core gateway; do
-            lock="$service/requirements.lock"
+            lock="apps/$service/requirements.lock"
             uv pip compile --no-header --no-annotate --universal \
-              --constraint "$lock" "$service/requirements.txt" -o "$RUNNER_TEMP/$service.lock"
+              --constraint "$lock" "apps/$service/requirements.txt" -o "$RUNNER_TEMP/$service.lock"
             diff -u "$lock" "$RUNNER_TEMP/$service.lock"
           done
       - name: Manifest parity (lock ↔ pyproject ↔ imports) + no lock downgrades
         run: |
           set -euo pipefail
           base="origin/${{ github.event.pull_request.base.ref }}"
-          if git show "$base:core/requirements.lock" > "$RUNNER_TEMP/previous.lock" 2>/dev/null; then
+          if git show "$base:apps/core/requirements.lock" > "$RUNNER_TEMP/previous.lock" 2>/dev/null; then
             export MANIFEST_PARITY_PREVIOUS_LOCK="$RUNNER_TEMP/previous.lock"
-            echo "comparing against $base:core/requirements.lock"
+            echo "comparing against $base:apps/core/requirements.lock"
           else
             echo "no previous lock on $base — downgrade check skipped (fail-closed on the rest)"
           fi
