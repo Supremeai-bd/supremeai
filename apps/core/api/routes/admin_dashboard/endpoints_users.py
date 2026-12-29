@@ -2,12 +2,13 @@
 (GET/POST /admin-api/users, DELETE /admin-api/users/{username},
 POST /admin-api/tenants/{tenant_id}/reset)."""
 
-from fastapi import HTTPException
+import sys as _sys
 
 from core.monitoring.logging_config import logger
+from fastapi import HTTPException
 
-import sys as _sys
 from ._router import router
+
 
 def load_users():
     return _sys.modules['core.api.routes.admin_dashboard'].load_users()
