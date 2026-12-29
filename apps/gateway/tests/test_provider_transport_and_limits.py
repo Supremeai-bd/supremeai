@@ -21,7 +21,6 @@ from __future__ import annotations
 import json
 
 import pytest
-
 from gateway.config import Endpoint, parse_routing_policy
 from gateway.main import create_app
 from gateway.provider_chain import AttemptResult, _completions_url, _default_attempt
@@ -53,7 +52,7 @@ def test_completions_url_is_joined_exactly_once(base: str, expected: str) -> Non
 class _FakeResponse:
     status_code = 200
     content = b'{"choices":[{"message":{"content":"ok"}}]}'
-    headers = {"content-type": "application/json"}  # noqa: RUF012 - read-only fixture
+    headers = {"content-type": "application/json"}
 
 
 class _FakeClient:
