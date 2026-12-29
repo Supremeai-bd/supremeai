@@ -6,7 +6,6 @@ import json
 from unittest.mock import MagicMock, patch
 
 import pytest
-
 from core.container_auditor import ContainerAuditor
 
 # -------------------- Fixtures --------------------
