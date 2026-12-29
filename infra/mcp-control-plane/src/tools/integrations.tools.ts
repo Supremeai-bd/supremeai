@@ -664,6 +664,72 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
     }
   );
 
+  // বাংলা মন্তব্য (A4): এজেন্ট নিজের PR-এর title/body আপডেট ও draft→ready করতে পারবে (merge/close নয়)।
+  server.tool(
+    "github.update_pr",
+    "Update a pull request's title, body, or mark a draft PR ready for review (non-destructive; never merges or closes).",
+    {
+      owner: z.string(),
+      repo: z.string(),
+      pull_number: z.number().int().positive(),
+      title: z.string().min(1).optional().describe("Updated PR title"),
+      body: z.string().optional().describe("Updated PR description"),
+      ready_for_review: z.boolean().optional().describe("When true, marks a draft PR as ready for review"),
+    },
+    { readOnlyHint: false, destructiveHint: false },
+    async ({ owner, repo, pull_number, title, body, ready_for_review }) => {
+      try {
+        requireAgentOrAbove();
+        assertAuthorizedRepo(owner, repo, "github.update_pr");
+
+        const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+        if (!token) throw new Error("GITHUB_TOKEN / GH_TOKEN not configured");
+        const headers = {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/vnd.github+json",
+          "Content-Type": "application/json",
+        };
+
+        let prData: Record<string, unknown> | null = null;
+        if (title !== undefined || body !== undefined) {
+          prData = (await httpJson(
+            `https://api.github.com/repos/${owner}/${repo}/pulls/${pull_number}`,
+            {
+              method: "PATCH",
+              headers,
+              body: JSON.stringify({
+                ...(title !== undefined ? { title } : {}),
+                ...(body !== undefined ? { body } : {}),
+              }),
+            },
+          )) as Record<string, unknown>;
+        } else {
+          prData = (await httpJson(
+            `https://api.github.com/repos/${owner}/${repo}/pulls/${pull_number}`,
+            { method: "GET", headers },
+          )) as Record<string, unknown>;
+        }
+
+        let markedReady = false;
+        if (ready_for_review && prData && prData.node_id) {
+          await httpJson("https://api.github.com/graphql", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              query: "mutation($id: ID!) { markPullRequestReadyForReview(input: { pullRequestId: $id }) { pullRequest { number isDraft } } }",
+              variables: { id: String(prData.node_id) },
+            }),
+          });
+          markedReady = true;
+        }
+        return ok({ pull_number, marked_ready: markedReady, url: prData?.html_url ?? null });
+      } catch (e) {
+        console.error(e instanceof Error ? e.name : "error_update_pr");
+        return err(e);
+      }
+    }
+  );
+
   // ── Supabase: Delete Rows ──
   server.tool(
     "supabase.delete_rows",
