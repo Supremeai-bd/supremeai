@@ -1,49 +1,23 @@
 {
-  "version": 1,
-  "providers": [
-    {
-      "id": "gemini",
-      "adapter": "gemini",
-      "enabled": true,
-      "api_key_env": "GEMINI_API_KEY",
-      "models": ["gemini-2.5-flash"],
-      "priority": 1,
-      "max_timeout_s": 60,
-      "cost_per_1k_input": 0.10,
-      "cost_per_1k_output": 0.40,
-      "notes": "vault: GEMINI_API_KEY — খরচের মান উদাহরণস্বরূপ (strategy=cost-এ ব্যবহৃত); gemini-2.0-flash লাইভ-404 (deprecated) — অপসারিত"
-    },
-    {
-      "id": "groq",
-      "adapter": "groq",
-      "enabled": true,
-      "api_key_env": "GROQ_API_KEY",
-      "models": ["llama-3.3-70b-versatile"],
-      "priority": 2,
-      "max_timeout_s": 45,
-      "cost_per_1k_input": 0.05,
-      "cost_per_1k_output": 0.08,
-      "notes": "vault: GROQ_API_KEY + pool (GROQ_API_KEY_9/10/11) — pool-rotation P4; GROQ_API_KEY_POOL = env-নামের তালিকা"
+  "_comment": "ECO preset (Decepticon tiered profiles, adapted) — free/cheap-first routing for cost-sensitive serving. Copy to gateway/routing_policy.json, then put real provider keys in env (GROQ_API_KEY, GEMINI_API_KEY, ...): providers without a usable credential are filtered out at boot and recorded (gateway/config.py parse_routing_policy, skipped_endpoints); the web relay always survives. Siblings: routing_policy.max.example.json (quality-first), routing_policy.test.example.json (web-only smoke). বাংলা: ECO = সস্তা/ফ্রি tier আগে — খরচ-সংবেদনশীল serving-এর শুরু বিন্দু; key_type task-chat এই preset-এর high-volume cheap-lane doctrine দেখায়।",
+  "schema_version": "gateway-routing/1",
+  "chains": {
+    "auto": [
+      { "provider": "web", "model": "gemini" },
+      { "provider": "groq", "model": "llama-3.1-8b-instant" },
+      { "provider": "gemini", "model": "gemini-2.5-flash" },
+      { "provider": "deepseek", "model": "deepseek-chat" },
+      { "provider": "openrouter", "model": "openai/gpt-4o-mini" }
+    ]
+  },
+  "default_chain": "auto",
+  "rate_limit": { "window_seconds": 60, "max_requests": 30 },
+  "api_keys": {
+    "supremeai-key-example-eco-0001": {
+      "owner": "example-eco",
+      "scopes": ["chat", "models"],
+      "key_type": "task-chat",
+      "rate_limit": { "max_requests": 30, "window_seconds": 60 }
     }
-  ],
-  "routes": [
-    {
-      "match": { "model": "auto" },
-      "fallback_chain": ["gemini", "groq"]
-    },
-    {
-      "match": { "model": "gemini-2.5-flash" },
-      "fallback_chain": ["gemini", "groq"]
-    },
-    {
-      "match": { "model": "llama-3.3-70b-versatile" },
-      "fallback_chain": ["groq", "gemini"]
-    }
-  ],
-  "defaults": {
-    "temperature": 0.7,
-    "max_timeout_s": 60,
-    "rate_limit_per_minute": 60,
-    "strategy": "priority"
   }
 }
