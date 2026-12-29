@@ -26,7 +26,9 @@ sys.path.insert(0, current_dir)
 
 _BG_TASKS: set = set()  # strong refs for fire-and-forget tasks (RUF006/GC guard)
 
-from gemini_web_engine import GeminiWebEngine  # noqa: E402  # must follow the sys.path bootstrap above (script-mode support)
+from gemini_web_engine import (
+    GeminiWebEngine,  # must follow the sys.path bootstrap above (script-mode support)
+)
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"

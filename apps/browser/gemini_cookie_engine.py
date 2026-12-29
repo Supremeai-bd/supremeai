@@ -64,7 +64,7 @@ async def _pooled_client(proxy: Optional[str]):
             old = _POOLED_CLIENTS.pop(old_key)
             try:
                 await old.aclose()
-            except Exception:  # noqa: BLE001 — বন্ধ করার ত্রুটি পুল-ব্যবস্থাপনাকে থামায় না
+            except Exception:
                 logger.debug("pooled client close failed", exc_info=True)
     yield client
 
@@ -140,7 +140,7 @@ class GeminiCookieEngine(GeminiCookieVaultMixin):
                                 part0 = cand0[1][0]
                                 if isinstance(part0, str) and len(part0) > len(best_text):
                                     best_text = part0
-            except Exception:  # noqa: BLE001 - one malformed stream line must not abort the parse
+            except Exception:
                 logger.debug("gemini: skipping malformed stream line")
                 continue
         return best_text.strip()

@@ -26,7 +26,6 @@ import os
 import re
 import time
 from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
-from urllib.parse import urlparse
 
 try:
     from browser.surface_controls import (
@@ -134,7 +133,7 @@ class ChatRequest(BaseModel):
 
 try:
     from browser.duck_relay_engine import DuckAiEngine
-    from browser.duck_relay_tiers import iter_duck_deltas  # noqa: F401  (re-exported)
+    from browser.duck_relay_tiers import iter_duck_deltas
     from browser.gemini_cookie_engine import GeminiCookieEngine
 except ImportError:  # flat layout (Docker image copies browser/*.py to /app)
     from duck_relay_engine import DuckAiEngine  # type: ignore[no-redef]
@@ -143,9 +142,13 @@ except ImportError:  # flat layout (Docker image copies browser/*.py to /app)
 
 
 try:
-    from browser.relay_surface_flow import EngineStream, _limited_engine_deltas, sse_completion
+    from browser.relay_surface_flow import (
+        EngineStream,
+        _limited_engine_deltas,
+        sse_completion,
+    )
 except ImportError:  # flat layout (Docker image copies browser/*.py to /app)
-    from relay_surface_flow import EngineStream, _limited_engine_deltas, sse_completion  # type: ignore[no-redef]
+    from relay_surface_flow import sse_completion  # type: ignore[no-redef]
 
 relay_engine = GeminiCookieEngine()
 _engine_latency: dict[str, float] = {"duck": 500.0, "gemini": 1500.0}
@@ -414,7 +417,7 @@ async def admin_set_engine(request: Request) -> Dict[str, Any]:
     _verify_stealth_secret(request)
     try:
         payload = await request.json()
-    except Exception:  # noqa: BLE001 - a malformed body is a client error, not a crash
+    except Exception:
         raise HTTPException(status_code=400, detail="Invalid JSON payload")
     if not isinstance(payload, dict):
         raise HTTPException(status_code=400, detail="Expected a JSON object")

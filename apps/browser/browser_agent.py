@@ -71,10 +71,12 @@ except ImportError:  # satellite layouts
 # #1998: HITL pause/resume (reuse of the resume_token frame) + encrypted
 # per-user storage_state (login survives pause→resume recipe restarts).
 try:
-    from hitl_pause import PauseError, detect_pause_reason, suspend as _suspend_for_user
+    from hitl_pause import PauseError, detect_pause_reason
+    from hitl_pause import suspend as _suspend_for_user
     from persistent_profile import hydrate_context, persist_context
 except ImportError:  # monorepo layout
-    from browser.hitl_pause import PauseError, detect_pause_reason, suspend as _suspend_for_user
+    from browser.hitl_pause import PauseError, detect_pause_reason
+    from browser.hitl_pause import suspend as _suspend_for_user
     from browser.persistent_profile import hydrate_context, persist_context
 
 try:
@@ -260,7 +262,7 @@ class BrowserAgent:
             return
         try:
             await persist_context(context, user_id)
-        except Exception as exc:  # noqa: BLE001 — persistence must not fail a run
+        except Exception as exc:
             logger.warning("[recipe] storage_state persist failed: %s", exc)
 
     async def execute_recipe(
@@ -310,7 +312,7 @@ class BrowserAgent:
                         "[recipe] storage_state hydrate for user: %s",
                         "restored" if restored else "none on disk (logged-out start)",
                     )
-                except Exception as hydrate_exc:  # noqa: BLE001 — never block the run
+                except Exception as hydrate_exc:
                     logger.warning("[recipe] storage_state hydrate failed: %s", hydrate_exc)
 
             try:
@@ -382,7 +384,7 @@ class BrowserAgent:
                     # markers only — fail-open: no match means keep going.
                     try:
                         body_text = await page.inner_text("body")
-                    except Exception as exc:  # noqa: BLE001 — page may be navigating
+                    except Exception as exc:
                         logger.debug("execute_recipe: body read failed, page may be navigating")
                         body_text = ""
                     auto_reason = detect_pause_reason(body_text)

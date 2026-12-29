@@ -28,13 +28,13 @@ from __future__ import annotations
 import asyncio
 import json
 
+import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-import pytest
 
 # `conftest.py` already put browser/ on sys.path; importing the relay is then
 # ordinary, and there is one copy of that bootstrap instead of one per file.
-import server  # noqa: E402
+import server
 
 CHAT_BODY = {"messages": [{"role": "user", "content": "hello"}], "model": "duck-claude"}
 

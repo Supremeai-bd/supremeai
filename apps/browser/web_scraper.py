@@ -32,7 +32,10 @@ except ImportError:
 # top-level (conftest sys.path), backend এর ভিতরে embedded হলে
 # `services.scraper.security`।
 try:
-    from security import is_safe_url, is_safe_url_resolved  # standalone scraper microservice
+    from security import (  # standalone scraper microservice
+        is_safe_url,
+        is_safe_url_resolved,
+    )
 except ImportError:  # embedded in main backend
     from services.scraper.security import (  # type: ignore[no-redef]
         is_safe_url,
@@ -44,7 +47,10 @@ except ImportError:  # embedded in main backend
 # monorepo layout; when present, every fetched page carries an
 # `injection_screen` summary alongside its content.
 try:
-    from browser.runtime.content_screen import screen_page, summarize_screen  # monorepo layout
+    from browser.runtime.content_screen import (  # monorepo layout
+        screen_page,
+        summarize_screen,
+    )
 except ImportError:  # standalone scraper microservice: browser package off-path
     try:
         from runtime.content_screen import screen_page, summarize_screen  # type: ignore[no-redef]
@@ -90,7 +96,9 @@ def _is_safe_to_fetch(url: str) -> bool:
 
 
 try:
-    from core.security.url_threat_feed import check_known_threat_safe as _is_known_threat
+    from core.security.url_threat_feed import (
+        check_known_threat_safe as _is_known_threat,
+    )
 except ImportError as exc:
     logger.debug("web_scraper: threat feed not importable, URL checks unavailable")
     def _is_known_threat(url: str) -> bool:

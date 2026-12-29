@@ -31,7 +31,7 @@ import pytest
 # browser/ is a flat-layout service: server.py imports as a top-level module.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import server as relay_server  # noqa: E402
+import server as relay_server
 
 
 @pytest.fixture()

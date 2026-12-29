@@ -53,7 +53,11 @@ try:
     from set_of_marks import build_marks, extract_interactive_elements, overlay_payload
 except ImportError:
     from browser.live_token import verify_live_token  # monorepo
-    from browser.set_of_marks import build_marks, extract_interactive_elements, overlay_payload  # monorepo package layout
+    from browser.set_of_marks import (  # monorepo package layout
+        build_marks,
+        extract_interactive_elements,
+        overlay_payload,
+    )
 
 logger = logging.getLogger("supremeai.browser.live_cast")
 
@@ -105,7 +109,7 @@ async def _resolve_page(session_id: str) -> Any | None:
         page = getattr(session, "page", None)
         if page is not None:
             return page
-    except Exception as exc:  # noqa: BLE001 — resolver must never break the socket
+    except Exception as exc:
         logger.debug("core session lookup for %s fell through: %s", session_id, exc)
     return _live_sessions.get(session_id)
 
@@ -269,7 +273,7 @@ async def stop_screencast(cdp: Any) -> None:
     """Best-effort stop; never raises during teardown."""
     try:
         await cdp.send("Page.stopScreencast")
-    except Exception as exc:  # noqa: BLE001 — teardown is best-effort
+    except Exception as exc:
         logger.debug("stopScreencast suppressed: %s", exc)
 
 
@@ -301,7 +305,7 @@ def make_frame_forwarder(
                 await cdp.send(
                     "Page.screencastFrameAck", {"sessionId": cdp_session_id}
                 )
-            except Exception as exc:  # noqa: BLE001 — client may have gone
+            except Exception as exc:
                 logger.debug("frame relay suppressed: %s", exc)
 
         _relay_task = asyncio.create_task(_relay())
@@ -314,14 +318,14 @@ def make_frame_forwarder(
 async def _send_error(websocket: WebSocket, message: str) -> None:
     try:
         await websocket.send_json({"type": "error", "message": message})
-    except Exception:  # noqa: BLE001 — socket may already be gone
+    except Exception:
         logger.debug("live_cast: error frame undeliverable (socket already closed)")
 
 
 async def _send_marks(websocket: WebSocket, page: Any) -> None:
     try:
         await websocket.send_json(await live_marks_payload(page))
-    except Exception as exc:  # noqa: BLE001 — socket/page may have gone away
+    except Exception as exc:
         logger.debug("live cast marks relay suppressed (%s)", type(exc).__name__)
 
 
@@ -357,7 +361,7 @@ async def live_session_websocket(websocket: WebSocket, session_id: str) -> None:
 
     try:
         cdp = await page.context.new_cdp_session(page)
-    except Exception as exc:  # noqa: BLE001 — honest close, no stack leak
+    except Exception as exc:
         logger.error("live cast: CDP session failed for %s (%s)", session_id, type(exc).__name__)
         await _send_error(websocket, "CDP session unavailable")
         await websocket.close(code=5003, reason="Cannot open CDP session")
@@ -381,7 +385,7 @@ async def live_session_websocket(websocket: WebSocket, session_id: str) -> None:
                 message = await websocket.receive_json()
             except WebSocketDisconnect:
                 raise
-            except Exception as exc:  # noqa: BLE001 — malformed frame from client
+            except Exception as exc:
                 logger.debug("live_cast: malformed client frame, sending error")
                 await _send_error(websocket, "invalid message: expected JSON object")
                 continue
@@ -402,7 +406,7 @@ async def live_session_websocket(websocket: WebSocket, session_id: str) -> None:
                     result = await dispatch_input(
                         page, action, message.get("data") or {}
                     )
-                except Exception as exc:  # noqa: BLE001 — page-level failure
+                except Exception as exc:
                     logger.debug("live_cast: frame action failed: exc")
                     result = {
                         "action": action,
@@ -420,7 +424,7 @@ async def live_session_websocket(websocket: WebSocket, session_id: str) -> None:
 
     except WebSocketDisconnect:
         logger.info("live cast: client disconnected from session %s", session_id)
-    except Exception as exc:  # noqa: BLE001 — socket must never crash the app
+    except Exception as exc:
         # বাংলা (#2063): শুধু exception-এর শ্রেণি লগ করি, বার্তা নয় — `KeyError`-এর
         # স্ট্রিং-এ চাপা কী-ই থাকে (পাসওয়ার্ডের অক্ষরও হতে পারে)। Stack trace বা
         # payload log-এ গেলে keystroke-সensitive ডেটা clear text-এ পড়ে।

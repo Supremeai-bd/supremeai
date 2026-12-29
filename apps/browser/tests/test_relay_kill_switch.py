@@ -17,10 +17,10 @@ What is pinned:
 """
 
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
-import server  # noqa: E402
+import server
 
 BODY = {"messages": [{"role": "user", "content": "hi"}], "model": "duck-claude"}
 

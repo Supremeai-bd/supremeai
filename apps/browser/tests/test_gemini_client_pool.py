@@ -14,7 +14,7 @@ from pathlib import Path
 # browser/ is a flat-layout service: server.py imports as a top-level module.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import server as relay_server  # noqa: E402
+import server as relay_server
 
 _engine_module = sys.modules[relay_server.GeminiCookieEngine.__module__]
 

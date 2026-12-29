@@ -150,7 +150,7 @@ def suspend(
     _TOKEN_STORE.setdefault(pid, {"resume_tokens": []})
     try:
         token = rt.issue_resume_token(_LocalEngine(), pid, actor_id, ttl_seconds=ttl)
-    except Exception as exc:  # noqa: BLE001 — surface as an honest pause failure
+    except Exception as exc:
         _TOKEN_STORE.pop(pid, None)
         raise PauseError(f"could not issue resume token: {exc}") from exc
 

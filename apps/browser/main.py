@@ -20,10 +20,10 @@ if _CURRENT_DIR not in sys.path:
 
 # Import primary application from server.py (Cookie Relay Engine) or create standalone app
 try:
-    from server import app, relay_engine, duck_engine, ChatRequest
+    from server import ChatRequest, app, duck_engine, relay_engine
 except ImportError:
     try:
-        from browser.server import app, relay_engine, duck_engine, ChatRequest  # type: ignore
+        from browser.server import ChatRequest, app, duck_engine, relay_engine  # type: ignore
     except ImportError:
         from fastapi import FastAPI
         app = FastAPI(title="SupremeAI Browser & Scraper Service", version="2.0.0")
@@ -72,7 +72,8 @@ async def root_probe() -> dict:
 # → supremeai-browser-live (/api/browser/automation/sessions) ফ্লো সম্পূর্ণ করতে
 # owner-scoped session lifecycle uses a lazy Chromium process and registers its page for CDP.
 # ---------------------------------------------------------------------------
-from fastapi import HTTPException, Request as _Request
+from fastapi import HTTPException
+from fastapi import Request as _Request
 
 try:
     from live_sessions import live_sessions, owner_from_headers
@@ -201,7 +202,7 @@ try:
 
     _scraper = WebScraper()
     _agent = BrowserAgent(headless=True)
-except Exception as _scraper_err:  # noqa: BLE001 — optional engine, must not block boot
+except Exception as _scraper_err:
     _scraper_unavailable_reason = f"{type(_scraper_err).__name__}: {_scraper_err}"
     logger.exception(
         "Scraper engine could not be constructed (%s). /scrape, /browse and /recipe "
@@ -219,9 +220,9 @@ if _scraper is not None and _agent is not None:
     # importer once this directory is on ``sys.path`` — that collision broke
     # ``core/agents/skill_gc.py`` in CI.
     try:
-        from request_models import RecipeRequest, BrowserServiceScrapeRequest
+        from request_models import BrowserServiceScrapeRequest, RecipeRequest
     except ImportError:
-        from browser.request_models import RecipeRequest, BrowserServiceScrapeRequest
+        from browser.request_models import BrowserServiceScrapeRequest, RecipeRequest
 
     def _verify_scraper_secret(request: Request) -> None:
         """Audit P1-13 fix: scraper routes are unauthenticated by design today.
@@ -303,7 +304,7 @@ if _scraper is not None and _agent is not None:
             raise HTTPException(
                 status_code=400, detail="SSRF check failed: Unauthorized internal access"
             )
-        from obscura_renderer import render_html_with_obscura  # noqa: PLC0415
+        from obscura_renderer import render_html_with_obscura
 
         return await render_html_with_obscura(request.url, stealth=True)
 

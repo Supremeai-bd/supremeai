@@ -17,8 +17,8 @@ double.
 from __future__ import annotations
 
 import json
-from typing import Any
 import logging
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -159,7 +159,7 @@ async def extract_interactive_elements(page: Any) -> list[dict[str, Any]]:
     """
     try:
         raw = await page.evaluate(INTERACTIVE_JS)
-    except Exception as exc:  # noqa: BLE001 — page may be gone/navigating
+    except Exception as exc:
         logger.debug("set_of_marks: interactive extraction failed, page may be gone")
         return []
     if isinstance(raw, str):

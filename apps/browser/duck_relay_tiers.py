@@ -197,7 +197,7 @@ class DuckTiersMixin:
                 if task is not None and not task.done():
                     try:
                         await task
-                    except (asyncio.CancelledError, Exception) as task_exc:  # noqa: BLE001
+                    except (asyncio.CancelledError, Exception) as task_exc:
                         import logging
                         logging.getLogger(__name__).debug("Cancelled probe task cleanup (%s)", type(task_exc).__name__)
 
