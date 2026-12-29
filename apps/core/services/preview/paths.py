@@ -5,13 +5,12 @@ from __future__ import annotations
 import re
 
 from core.services.preview.limits import (
-    MAX_NAME_LEN,
-    PreviewBuildError,
     _CSS_EXTS,
     _IMAGE_EXTS,
     _JS_EXTS,
+    MAX_NAME_LEN,
+    PreviewBuildError,
 )
-
 
 _SAFE_PATH = re.compile(r"^[A-Za-z0-9._@\-/]+$")
 
