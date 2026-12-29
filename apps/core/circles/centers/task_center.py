@@ -38,7 +38,7 @@ class TaskCenter(CircleCenter):
             return "task_type is required for task.submit"
         return None
 
-    def resolve_adapter(self, envelope: ExecutionEnvelope):  # noqa: ANN201
+    def resolve_adapter(self, envelope: ExecutionEnvelope):
         from core.task_queue import task_queue  # local adapter selection
 
         return task_queue
