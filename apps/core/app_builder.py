@@ -58,38 +58,42 @@ def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
     """
 
     # বাংলা মন্তব্ব্য: লেজি ইম্পোর্ট — মিডলওয়্যার ক্লাস শুধু create_app() কল করলেই লোড হবে
-    from fastapi.middleware.cors import CORSMiddleware
-
-    from core.api.middleware import RequestIdMiddleware, ResponseStandardizationMiddleware, SupremeContextMiddleware, TenantExtractionMiddleware
+    from core.api.middleware import (
+        RequestIdMiddleware,
+        ResponseStandardizationMiddleware,
+        SupremeContextMiddleware,
+        TenantExtractionMiddleware,
+    )
     from core.lifespan import app_lifespan
+    from core.middleware.chaos_injector import ChaosInjectorMiddleware
 
     # P0 (production docs exposure policy): gates /docs, /redoc and openapi.json.
     from core.middleware.docs_auth import DocsAuthMiddleware
+    from core.middleware.idempotency_middleware import IdempotencyMiddleware
 
     # RESTORE-AND-WIRE (2026-09-14): QueryTimingMiddleware was previously deleted as
     # "orphan"; per the repo doctrine (wire-next before archive) it is now restored
     # and wired — slow-request logging + rolling percentile history for /metrics.
     from core.middleware.query_timing import QueryTimingMiddleware
     from core.middleware.security import RequestValidationMiddleware, SecurityHeadersMiddleware
+    from core.monitoring.http_request_context import RequestContextMiddleware
     from core.observability.observability_middleware import ObservabilityMiddleware
     from core.rate_limit import RateLimitMiddleware
-    from core.monitoring.http_request_context import RequestContextMiddleware
     from core.security.api_key_middleware import APIKeyAuthMiddleware
     from core.security.authentication.auth_middleware import AuthMiddleware
     from core.security.autonoguard_middleware import AutonoGuardMiddleware
     from core.security.origin_validator import TrustedOriginMiddleware
     from core.security.protection.honeypot import HoneypotMiddleware
-    from core.middleware.chaos_injector import ChaosInjectorMiddleware
-    from core.middleware.idempotency_middleware import IdempotencyMiddleware
+    from fastapi.middleware.cors import CORSMiddleware
 
     @asynccontextmanager
     async def _lifespan(app: FastAPI):
         # 🔬 Evolution v3.0: Enhanced lifespan with validation & health checks
         import asyncio
 
-        from core.tools.browser.session_manager import shutdown_browser_sessions
-        from core.configuration.config_validator import print_config_summary, validate_config
         from core.api.routes.health_routes import register_check, set_liveness
+        from core.configuration.config_validator import print_config_summary, validate_config
+        from core.tools.browser.session_manager import shutdown_browser_sessions
         from core.utils.platform_detect import DETECTED_PLATFORM, auto_set_platform_env
 
         if os.getenv("OPENAPI_GENERATION", "false").lower() == "true":
@@ -135,10 +139,9 @@ def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
             #      used against the ASYNC engine (asyncpg).
             # Failures were also swallowed silently — now logged server-side.
             try:
-                from sqlalchemy import text
-
                 from core.db import get_engine
                 from core.secret_utils import unwrap_secret
+                from sqlalchemy import text
 
                 engine = get_engine()
                 async with engine.connect() as conn:
@@ -497,9 +500,8 @@ def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
 
     # বাংলা মন্তব্ব্য: মেট্রিক্স এন্ডপয়েন্ট যোগ করা
     if settings.MONITORING_DETAILED:
-        from fastapi.responses import PlainTextResponse
-
         from core.monitoring.request_metrics import get_metrics_collector
+        from fastapi.responses import PlainTextResponse
 
         @app.get("/metrics", response_class=PlainTextResponse)
         async def metrics_endpoint():
@@ -565,7 +567,11 @@ def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
         """Handle unhandled exceptions with proper response and circuit breaker awareness."""
 
         from core.monitoring.http_request_context import get_correlation_id
-        from core.resilience.circuit_breaker import CIRCUITS, CircuitBreakerState, normalize_circuit_state
+        from core.resilience.circuit_breaker import (
+            CIRCUITS,
+            CircuitBreakerState,
+            normalize_circuit_state,
+        )
 
         status_code = getattr(exc, "status_code", 500)
 
