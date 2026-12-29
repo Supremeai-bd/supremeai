@@ -16,7 +16,6 @@ import os
 import sys as _sys
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from enum import StrEnum
 from typing import Any
 
 from core.cache import get_cache
@@ -37,7 +36,7 @@ ALERT_CACHE_TTL = 3600
 
 
 # critical/high/medium/low are all canonical members.
-from core.contracts.canonical import AlertSeverity  # noqa: F401
+from core.contracts.canonical import AlertSeverity
 
 
 @dataclass(frozen=True)
