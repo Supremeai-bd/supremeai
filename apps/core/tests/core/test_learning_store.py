@@ -17,9 +17,8 @@ import uuid
 from types import SimpleNamespace
 from typing import Any
 
-import pytest
-
 import core.learning.store as store_module
+import pytest
 from core.learning import (
     ALLOWED_FEEDBACK_TYPES,
     LEARNING_EVENT_FIELDS,
