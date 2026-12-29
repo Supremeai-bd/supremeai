@@ -1,0 +1,195 @@
+"""Google Colab Hosted MCP runner for GitHub Actions & local CLI.
+
+বাংলা মন্তব্য: Infisical [prod]-এর OAuth refresh token ব্যবহার করে Google Colab
+Hosted MCP (https://colaboratory.googleapis.com/mcp)-এ T4 GPU বা CPU runtime
+তৈরি করে কোড চালায় এবং try/finally ব্লকে অবশ্যই session ও runtime মুছে দেয়
+যাতে ফ্রি-টিয়ার quota নষ্ট না হয়।
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from pathlib import Path
+from typing import Any
+
+COLAB_MCP_URL = "https://colaboratory.googleapis.com/mcp"
+GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+
+SPEC_MAP: dict[str, dict[str, str]] = {
+    "t4": {"variant": "VARIANT_GPU", "accelerator": "T4", "shape": "SHAPE_STANDARD"},
+    "v5e1": {"variant": "VARIANT_TPU", "accelerator": "V5E1", "shape": "SHAPE_STANDARD"},
+    "cpu": {"variant": "VARIANT_CPU", "shape": "SHAPE_STANDARD"},
+}
+
+
+def _get_access_token() -> str:
+    """Resolve a fresh Google OAuth access token from env / Infisical."""
+    static = (os.getenv("COLAB_ACCESS_TOKEN") or "").strip()
+    if static:
+        return static
+    client_id = (os.getenv("COLAB_OAUTH_CLIENT_ID") or "").strip()
+    client_secret = (os.getenv("COLAB_OAUTH_CLIENT_SECRET") or "").strip()
+    refresh_token = (os.getenv("COLAB_OAUTH_REFRESH_TOKEN") or "").strip()
+    if not (client_id and client_secret and refresh_token):
+        raise RuntimeError(
+            "Missing COLAB_OAUTH_CLIENT_ID / COLAB_OAUTH_CLIENT_SECRET / COLAB_OAUTH_REFRESH_TOKEN"
+        )
+    body = urllib.parse.urlencode(
+        {
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "refresh_token": refresh_token,
+            "grant_type": "refresh_token",
+        }
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        GOOGLE_TOKEN_URL,
+        data=body,
+        method="POST",
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        payload = json.loads(resp.read().decode("utf-8"))
+    token = str(payload.get("access_token") or "").strip()
+    if not token:
+        raise RuntimeError("OAuth token refresh returned no access_token")
+    return token
+
+
+def _mcp_call(token: str, tool_name: str, arguments: dict[str, Any], timeout: int = 180) -> dict[str, Any]:
+    """Invoke a Google Colab Hosted MCP tool via JSON-RPC 2.0."""
+    rpc = {
+        "jsonrpc": "2.0",
+        "id": str(uuid.uuid4()),
+        "method": "tools/call",
+        "params": {"name": tool_name, "arguments": arguments},
+    }
+    req = urllib.request.Request(
+        COLAB_MCP_URL,
+        data=json.dumps(rpc).encode("utf-8"),
+        method="POST",
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+            "Accept": "application/json, text/event-stream",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+    # Handle either direct JSON or SSE `data: {...}` framing
+    for line in reversed(raw.splitlines()):
+        line = line.strip()
+        if line.startswith("data:"):
+            line = line[5:].strip()
+        if line.startswith("{"):
+            return json.loads(line)
+    raise RuntimeError(f"Unexpected MCP response for {tool_name}: {raw[:300]}")
+
+
+def _extract_json_payload(rpc_resp: dict[str, Any]) -> dict[str, Any]:
+    """Extract structured JSON from MCP tool result content blocks."""
+    if "error" in rpc_resp:
+        raise RuntimeError(f"MCP error: {rpc_resp['error']}")
+    result = rpc_resp.get("result") or {}
+    if result.get("isError"):
+        raise RuntimeError(f"Colab tool error: {result.get('content')}")
+    for item in result.get("content") or []:
+        if isinstance(item, dict) and item.get("type") == "text":
+            text = str(item.get("text") or "").strip()
+            try:
+                parsed = json.loads(text)
+                if isinstance(parsed, dict):
+                    return parsed
+            except json.JSONDecodeError:
+                return {"text": text}
+    return result
+
+
+def run_on_colab(code: str, spec_key: str = "t4", fallback_cpu: bool = True) -> dict[str, Any]:
+    """Create a Colab runtime, execute code, and guarantee cleanup."""
+    token = _get_access_token()
+    spec = SPEC_MAP.get(spec_key.lower(), SPEC_MAP["t4"])
+    runtime_name: str | None = None
+    session_name: str | None = None
+    try:
+        try:
+            rt = _extract_json_payload(
+                _mcp_call(token, "create_runtime", {"requestId": str(uuid.uuid4()), "spec": spec})
+            )
+        except RuntimeError:
+            if not fallback_cpu or spec_key.lower() == "cpu":
+                raise
+            # বাংলা মন্তব্য: ফ্রি-টিয়ারে T4 ক্যাপাসিটি না থাকলে CPU fallback।
+            rt = _extract_json_payload(
+                _mcp_call(token, "create_runtime", {"requestId": str(uuid.uuid4()), "spec": SPEC_MAP["cpu"]})
+            )
+        runtime_name = str(rt.get("name") or "")
+        if not runtime_name:
+            raise RuntimeError(f"create_runtime returned no runtime name: {list(rt.keys())}")
+
+        sess = _extract_json_payload(
+            _mcp_call(token, "create_session", {"parent": runtime_name})
+        )
+        session_name = str(sess.get("name") or "")
+        if not session_name:
+            raise RuntimeError(f"create_session returned no session name: {list(sess.keys())}")
+
+        exec_out = _extract_json_payload(
+            _mcp_call(token, "execute_code", {"session": session_name, "code": code}, timeout=600)
+        )
+        return {
+            "ok": True,
+            "spec_requested": spec_key,
+            "runtime": runtime_name,
+            "output": exec_out,
+        }
+    finally:
+        if session_name:
+            try:
+                _mcp_call(token, "delete_session", {"name": session_name}, timeout=30)
+            except Exception as exc:
+                print(f"[colab_runner] warn: delete_session failed: {type(exc).__name__}", file=sys.stderr)
+        if runtime_name:
+            try:
+                _mcp_call(token, "delete_runtime", {"name": runtime_name}, timeout=30)
+            except Exception as exc:
+                print(f"[colab_runner] warn: delete_runtime failed: {type(exc).__name__}", file=sys.stderr)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Run Python code on Google Colab Hosted MCP with guaranteed cleanup.")
+    parser.add_argument("--spec", choices=sorted(SPEC_MAP.keys()), default="t4", help="Colab runtime spec")
+    parser.add_argument("--script", type=Path, help="Path to Python script to execute")
+    parser.add_argument("--code", type=str, help="Inline Python code to execute")
+    parser.add_argument("--out", type=Path, help="Optional JSON output report path")
+    parser.add_argument("--no-cpu-fallback", action="store_true", help="Fail instead of falling back to CPU")
+    args = parser.parse_args(argv)
+
+    if args.script:
+        code = args.script.read_text(encoding="utf-8")
+    elif args.code:
+        code = args.code
+    else:
+        code = (
+            "import sys, subprocess\n"
+            "print('python:', sys.version.split()[0])\n"
+            "out = subprocess.run(['nvidia-smi', '--query-gpu=name,memory.total', '--format=csv'], capture_output=True, text=True)\n"
+            "print('nvidia-smi rc:', out.returncode, out.stdout.strip())\n"
+        )
+
+    result = run_on_colab(code, spec_key=args.spec, fallback_cpu=not args.no_cpu_fallback)
+    if args.out:
+        args.out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({"ok": result["ok"], "spec": result["spec_requested"], "runtime": result["runtime"]}))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
