@@ -22,10 +22,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
-try:
-    from api.dependencies import get_current_admin
-except ImportError:  # pragma: no cover - dual-root import fallback
-    from core.api.dependencies import get_current_admin  # type: ignore[no-redef]
+from core.api.dependencies import get_current_admin
 
 try:
     from api.routes.live_broadcaster import broadcaster

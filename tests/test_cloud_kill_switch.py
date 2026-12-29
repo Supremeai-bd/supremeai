@@ -86,7 +86,7 @@ def test_blank_node_rejected():
 
 @pytest.fixture
 def _router_env(monkeypatch):
-    from brain.parallel_cloud_router import ParallelCloudRouter
+    from core.brain.parallel_cloud_router import ParallelCloudRouter
 
     monkeypatch.setattr("redis.from_url", lambda *a, **k: None)
     monkeypatch.setattr(
@@ -129,8 +129,8 @@ def test_all_providers_killed_raises(_router_env):
 
 
 def _make_client(admin: bool = True):
-    from api.dependencies import get_current_admin
-    from api.routes.cloud_mesh import router
+    from core.api.dependencies import get_current_admin
+    from core.api.routes.cloud_mesh import router
 
     app = FastAPI()
     app.include_router(router)
@@ -232,7 +232,7 @@ async def test_rotate_keys_resets_pool_cooldowns():
 
 
 def test_chat_gate_blocks_on_global_kill_and_defcon1():
-    from api.routes.stream_chat_sse import _enforce_kill_switch
+    from core.api.routes.stream_chat_sse import _enforce_kill_switch
 
     _enforce_kill_switch()  # default: কোনো block নেই
 

@@ -104,8 +104,8 @@ def record_request(method: str, path: str, status: int, duration_s: float) -> No
     # উভয় পথেই কাজ করে (render_metrics-এর prom পথও gauge যোগ করে)।
     try:
         _record_journal_sample(method, normalize_route_path(path), duration_s)
-    except Exception:  # noqa: BLE001 - journal কখনো request ভাঙবে না
-        pass
+    except Exception as exc:  # noqa: BLE001 - journal কখনো request ভাঙবে না
+        _log.debug("p95 journal record failed (%s)", type(exc).__name__)
 
 
 def _p95_gauge_lines() -> list[str]:

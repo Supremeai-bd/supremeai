@@ -6,8 +6,8 @@
 """
 
 import pytest
-from api.dependencies import get_current_admin
-from api.routes.admin_swarm_queue import router as admin_swarm_queue_router
+from core.api.dependencies import get_current_admin
+from core.api.routes.admin_swarm_queue import router as admin_swarm_queue_router
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 

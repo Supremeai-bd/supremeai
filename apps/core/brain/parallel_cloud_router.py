@@ -6,10 +6,7 @@ from core.config import settings
 from core.messaging.upstash_redis_queue import UpstashRedisQueue
 from core.monitoring.logging_config import logger
 
-try:  # dual-root import (apps/core ভেতরে ``core.*``; বাইরে থেকে ``brain.*``)
-    from core.brain import cloud_kill_switch
-except ImportError:  # pragma: no cover - path-dependent fallback
-    from brain import cloud_kill_switch  # type: ignore[no-redef]
+from core.brain import cloud_kill_switch
 
 
 class ParallelCloudRouter:

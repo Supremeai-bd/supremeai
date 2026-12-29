@@ -108,14 +108,17 @@ def _backend_get(key: str) -> str | None:
     return None
 
 
+_KILL_SWITCH_TTL_SECONDS = 86400 * 30  # 30d bounded persistence for Redis TTL policy
+
+
 def _backend_set(key: str, value: str) -> bool:
-    """Backend-এ লেখে (TTL ছাড়া)। কোনো backend না থাকলে False।"""
+    """Backend-এ লেখে (৩০ দিনের bounded TTL সহ)। কোনো backend না থাকলে False।"""
     upstash = _get_upstash()
     if upstash.configured:
         return bool(upstash.set(key, value))
     client = _get_redis()
     if client is not None:
-        client.set(key, value)
+        client.set(key, value, ex=_KILL_SWITCH_TTL_SECONDS)
         return True
     return False
 
