@@ -6,23 +6,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 try:
-    from knowledge.context_synthesizer import ContextStage, ContextSynthesizer
+    from core.orchestration.state_machine import (
+        AgentState,
+        AgentStateMachine,
+        InvalidStateTransitionError,
+    )
+
     from dag_planner import CycleDetectedError, DAGPlanner, TaskNode
     from decision_engine import AgentRole, DecisionEngine
-    from core.orchestration.state_machine import (
-        AgentState,
-        AgentStateMachine,
-        InvalidStateTransitionError,
-    )
+    from knowledge.context_synthesizer import ContextStage, ContextSynthesizer
 except ImportError:
-    from core.knowledge.context_synthesizer import ContextStage, ContextSynthesizer
-    from core.routing.dag_planner import CycleDetectedError, DAGPlanner, TaskNode
     from core.decision_engine import AgentRole, DecisionEngine
+    from core.knowledge.context_synthesizer import ContextStage, ContextSynthesizer
     from core.orchestration.state_machine import (
         AgentState,
         AgentStateMachine,
         InvalidStateTransitionError,
     )
+    from core.routing.dag_planner import CycleDetectedError, DAGPlanner, TaskNode
 
 
 class TestAgentStateMachine(unittest.TestCase):
