@@ -131,10 +131,10 @@ class ExecutionRecorder:
         SKIPPED → CANCELLED (automation disabled/no provider).
         """
         try:
-            from sqlalchemy import select
-
             # বাংলা মন্তব্য (#1580): ORM মডেল একটিই কপি (`core.runs.models`) — দ্বৈত টেবিল-ঘোষণা এড়াতে।
             from core.runs.models import Run
+            from sqlalchemy import select
+
             from runs.service import RunService
             from runs.state_machine import CANCELLED, FAILED, SUCCEEDED
 
