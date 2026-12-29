@@ -1,7 +1,6 @@
 from unittest.mock import MagicMock
 
 import pytest
-
 from core.resilience.auto_remediation import AutoRemediation
 from core.rules_mutator import RulesMutator
 
