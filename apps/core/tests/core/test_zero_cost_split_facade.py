@@ -9,9 +9,8 @@ from __future__ import annotations
 
 import importlib
 
-import pytest
-
 import core.zero_cost_architecture.zero_cost_patch_phase1_4 as facade
+import pytest
 
 PHASES = {
     "zero_cost_config": ["ZeroCostConfig", "get_zero_cost_config"],
