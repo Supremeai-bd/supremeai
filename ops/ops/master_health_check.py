@@ -184,6 +184,7 @@ def active_satellites() -> list[str]:
     override = [r.strip() for r in os.getenv("SUPREMEAI_ACTIVE_SATELLITES", "").split(",") if r.strip()]
     if override:
         return override
+    sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
     sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
     from satellite_board_guard import SATELLITES, satellite_repo_name  # type: ignore  # noqa: PLC0415
 
@@ -422,6 +423,7 @@ def discover_and_evaluate(
     ))
 
     try:
+        sys.path.insert(0, str(REPO_ROOT / "ops" / "ci"))
         sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
         from federation_anchors import ACTIVE_ANCHOR_HUBS  # type: ignore
         for repo, issue_num in ACTIVE_ANCHOR_HUBS.items():
