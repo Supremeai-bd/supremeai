@@ -196,7 +196,7 @@ from .compat import (  # domain modules, imported for their route objects
     platform,
     workspace,
 )
-from .compat.account import (  # noqa: F401 — facade re-export
+from .compat.account import (
     _projects_store,
     fe_mock,
     fe_projects_create,
@@ -204,7 +204,7 @@ from .compat.account import (  # noqa: F401 — facade re-export
     fe_projects_list,
     fe_verify_2fa,
 )
-from .compat.admin_console import (  # noqa: F401 — facade re-export
+from .compat.admin_console import (
     fe_admin_audit,
     fe_admin_auth_verify,
     fe_admin_block_ip,
@@ -221,7 +221,7 @@ from .compat.admin_console import (  # noqa: F401 — facade re-export
     fe_admin_security,
     fe_admin_swarm,
 )
-from .compat.admin_platform import (  # noqa: F401 — facade re-export
+from .compat.admin_platform import (
     _core,
     fe_admin_ai_routing,
     fe_admin_api_key_vault_status,
@@ -234,11 +234,11 @@ from .compat.admin_platform import (  # noqa: F401 — facade re-export
     fe_admin_vault_keys,
     fe_admin_web_learning_policy,
 )
-from .compat.chat import (  # noqa: F401 — facade re-export
+from .compat.chat import (
     fe_chat,
     fe_chat_title,
 )
-from .compat.control_plane import (  # noqa: F401 — facade re-export
+from .compat.control_plane import (
     _DEFAULT_SAFETY_MODE,
     _SAFETY_MODES,
     _get_safety_mode,
@@ -249,7 +249,7 @@ from .compat.control_plane import (  # noqa: F401 — facade re-export
     cp_safety_mode,
     cp_safety_mode_set,
 )
-from .compat.customers import (  # noqa: F401 — facade re-export
+from .compat.customers import (
     fe_admin_customers_create,
     fe_admin_customers_list,
     fe_customer_create,
@@ -259,7 +259,7 @@ from .compat.customers import (  # noqa: F401 — facade re-export
     fe_customer_update,
     fe_customers_list,
 )
-from .compat.github import (  # noqa: F401 — facade re-export
+from .compat.github import (
     gh_approve,
     gh_cancel,
     gh_dispatch,
@@ -268,7 +268,7 @@ from .compat.github import (  # noqa: F401 — facade re-export
     gh_rerun,
     gh_runs,
 )
-from .compat.hitl import (  # noqa: F401 — facade re-export
+from .compat.hitl import (
     HitlRegisterPayload,
     _broadcast_hitl,
     _decide_github_deployment,
@@ -282,7 +282,7 @@ from .compat.hitl import (  # noqa: F401 — facade re-export
     fe_hitl_sse_ticket,
     fe_stream_hitl,
 )
-from .compat.mcp_gateway import (  # noqa: F401 — facade re-export
+from .compat.mcp_gateway import (
     _mcp_clients,
     _mcp_tenants,
     fe_mcp_clients_create,
@@ -292,13 +292,13 @@ from .compat.mcp_gateway import (  # noqa: F401 — facade re-export
     fe_mcp_gateway,
     fe_mcp_slug_claim,
 )
-from .compat.platform import (  # noqa: F401 — facade re-export
+from .compat.platform import (
     fe_health,
     fe_mcp_reboot,
     fe_mcp_reboot_all,
     fe_platform_config,
 )
-from .compat.workspace import (  # noqa: F401 — facade re-export
+from .compat.workspace import (
     _not_on_this_service,
     fe_agent_swarm_stream,
     fe_apikey_create,
@@ -340,7 +340,7 @@ from .compat.workspace import (  # noqa: F401 — facade re-export
 )
 
 # বাংলা মন্তব্য: speech রুটগুলো #1919 থেকেই `frontend_compat_speech`-এ (re-export + transplant)।
-from .frontend_compat_speech import fe_transcribe, fe_tts_edge  # noqa: F401 — facade re-export
+from .frontend_compat_speech import fe_transcribe, fe_tts_edge
 
 # বাংলা মন্তব্য: route object-গুলো **মূল ক্রমেই** এখানে transplant হয় —
 # include_router() (fastapi ≥0.141) lazy marker যোগ করে, তাই ordered
