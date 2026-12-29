@@ -30,6 +30,10 @@ if __package__ == "core.services.brain":
         PreviousCapabilityAttempt,
         build_dynamic_plan,
     )
+    from core.services.brain.brain_semantic_planner import (
+        SemanticIntentHint,
+        build_semantic_plan,
+    )
     from core.services.brain.golden_goal_contract import (
         evaluate_goal_contract_case,
         validate_goal_contract_case,
@@ -38,16 +42,12 @@ if __package__ == "core.services.brain":
         evaluate_outcome_case,
         validate_outcome_case,
     )
-    from core.services.brain.brain_semantic_planner import (
-        SemanticIntentHint,
-        build_semantic_plan,
-    )
     from core.services.brain.router import build_route_plan
 else:  # Direct script run from the repo (or the isolated Docker layout).
     from brain_capability_contract import DiscoveredCapability
     from brain_dynamic_planner import PreviousCapabilityAttempt, build_dynamic_plan
-    from golden_goal_contract import evaluate_goal_contract_case, validate_goal_contract_case
     from brain_semantic_planner import SemanticIntentHint, build_semantic_plan
+    from golden_goal_contract import evaluate_goal_contract_case, validate_goal_contract_case
     from golden_outcomes import evaluate_outcome_case, validate_outcome_case
     from router import build_route_plan
 
