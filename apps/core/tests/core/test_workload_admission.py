@@ -10,7 +10,6 @@ from __future__ import annotations
 import os
 
 import pytest
-
 from core.security.workload_admission import (
     AdmissionRequest,
     AdmissionVerdict,
