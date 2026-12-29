@@ -14,7 +14,6 @@ import json
 import os
 
 import pytest
-
 from core.services.brain import golden_eval
 
 
