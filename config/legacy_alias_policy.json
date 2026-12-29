@@ -1,0 +1,74 @@
+{
+  "schema_version": "1.0",
+  "updated": "2026-12-29",
+  "purpose": "Roadmap S2 ledger: legacy config aliases are deprecated-but-tracked. Each entry records the canonical target, the measured live-usage snapshot at admission, and the retirement trigger. validate_config_registry.py reads this ledger: a .env.example alias WITH a tracked_active_legacy entry and live code references is reported as ::notice:: (explained), not ::warning::; a tracked alias with zero live references or an untracked alias stays a warning so it cannot hide.",
+  "measurement_method": "git grep -l <ALIAS> over production source extensions, excluding tests/docs/config registry itself (snapshot 2026-12-29, main 16208d7d)",
+  "aliases": {
+    "RENDER_API_SVC_ID": {
+      "canonical": "RENDER_API_SERVICE_ID",
+      "status": "deprecated_pending_removal",
+      "code_files_referencing_snapshot": 2,
+      "retirement_trigger": "zero live code references for two consecutive weekly audits",
+      "evidence": "compatibility alias declared in config/service_registry.yaml invariant #2 ('Legacy RENDER_*_SVC_ID aliases are compatibility-only') and read by deploy tooling",
+      "deprecation_note": "Live env-pattern scan (validate_config_registry) found ZERO code references at deprecation time (2026-12-29) — the earlier file-level grep counted comments and the service_registry alias declaration itself. Controlled deprecation per roadmap S2: hidden from .env.example, runtime alias resolution retained for deployed envs."
+    },
+    "RENDER_BRAIN_SVC_ID": {
+      "canonical": "RENDER_BRAIN_SERVICE_ID",
+      "status": "deprecated_pending_removal",
+      "code_files_referencing_snapshot": 2,
+      "retirement_trigger": "zero live code references for two consecutive weekly audits",
+      "evidence": "compatibility alias per config/service_registry.yaml invariant #2; consumed by deploy plan tooling",
+      "deprecation_note": "Live env-pattern scan (validate_config_registry) found ZERO code references at deprecation time (2026-12-29) — the earlier file-level grep counted comments and the service_registry alias declaration itself. Controlled deprecation per roadmap S2: hidden from .env.example, runtime alias resolution retained for deployed envs."
+    },
+    "RENDER_CI_RUNNER_SVC_ID": {
+      "canonical": "RENDER_CI_RUNNER_SERVICE_ID",
+      "status": "tracked_active_legacy",
+      "code_files_referencing_snapshot": 2,
+      "retirement_trigger": "zero live code references for two consecutive weekly audits",
+      "evidence": "compatibility alias per config/service_registry.yaml invariant #2; consumed by CI runner automation"
+    },
+    "RENDER_MCP_SVC_ID": {
+      "canonical": "RENDER_MCP_SERVICE_ID",
+      "status": "tracked_active_legacy",
+      "code_files_referencing_snapshot": 6,
+      "retirement_trigger": "zero live code references for two consecutive weekly audits",
+      "evidence": "compatibility alias per config/service_registry.yaml invariant #2; consumed by MCP control-tower deploy tooling"
+    },
+    "RENDER_PRIMARY_SVC_ID": {
+      "canonical": "RENDER_CORE_SERVICE_ID",
+      "status": "tracked_active_legacy",
+      "code_files_referencing_snapshot": 17,
+      "retirement_trigger": "zero live code references for two consecutive weekly audits",
+      "evidence": "compatibility alias per config/service_registry.yaml invariant #2; widest-referenced legacy name (17 production files at admission)"
+    },
+    "RENDER_SCRAPER_SVC_ID": {
+      "canonical": "RENDER_SCRAPER_SERVICE_ID",
+      "status": "tracked_active_legacy",
+      "code_files_referencing_snapshot": 12,
+      "retirement_trigger": "zero live code references for two consecutive weekly audits",
+      "evidence": "compatibility alias per config/service_registry.yaml invariant #2; consumed by scraper deploy tooling"
+    },
+    "RENDER_WORKER_SVC_ID": {
+      "canonical": "RENDER_WORKER_SERVICE_ID",
+      "status": "tracked_active_legacy",
+      "code_files_referencing_snapshot": 13,
+      "retirement_trigger": "zero live code references for two consecutive weekly audits",
+      "evidence": "compatibility alias per config/service_registry.yaml invariant #2; consumed by worker deploy tooling"
+    },
+    "USER_CORS_ORIGINS": {
+      "canonical": "CORS_ORIGINS",
+      "status": "tracked_active_legacy",
+      "code_files_referencing_snapshot": 13,
+      "retirement_trigger": "zero live code references for two consecutive weekly audits",
+      "evidence": "user-facing CORS alias consumed across backend config resolution; renaming would break deployed operator environments"
+    },
+    "VITE_API_URL": {
+      "canonical": "VITE_USER_BACKEND",
+      "status": "deprecated_pending_removal",
+      "code_files_referencing_snapshot": 2,
+      "retirement_trigger": "zero live code references for two consecutive weekly audits",
+      "evidence": "frontend build-time alias consumed by mirrored Vite surfaces; retirement coordinated with supremeai-public SSOT, not unilateral",
+      "deprecation_note": "Live env-pattern scan (validate_config_registry) found ZERO code references at deprecation time (2026-12-29) — the earlier file-level grep counted comments and the service_registry alias declaration itself. Controlled deprecation per roadmap S2: hidden from .env.example, runtime alias resolution retained for deployed envs."
+    }
+  }
+}

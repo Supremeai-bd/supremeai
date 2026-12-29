@@ -7349,5 +7349,172 @@
     "aliases": [],
     "required_when": null,
     "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "ADMIN_JWT_SECRET",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "gateway",
+      "frontend"
+    ],
+    "aliases": [],
+    "required_when": "admin surfaces enabled",
+    "description": "Signing secret for admin JWT issuance/verification (gateway admin_auth + mirrored workspace admin surfaces); classified per roadmap S1 (2026-12-29) from a repo-wide usage scan."
+  },
+  {
+    "name": "ADMIN_STEP_UP_SECRET",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "frontend"
+    ],
+    "aliases": [],
+    "required_when": "admin step-up auth enabled",
+    "description": "Step-up authentication secret for admin privilege escalation flows (mirrored adminStepUp/adminControlPlane); classified per roadmap S1 (2026-12-29)."
+  },
+  {
+    "name": "AUTH_TOKEN_SECRET",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "frontend"
+    ],
+    "aliases": [],
+    "required_when": "user directory auth enabled",
+    "description": "User auth-token signing secret for the mirrored user directory and workspace auth surfaces; classified per roadmap S1 (2026-12-29)."
+  },
+  {
+    "name": "GITHUB_CLIENT_SECRET",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "vault",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": "GitHub OAuth flows enabled",
+    "description": "GitHub OAuth client secret held through the core secret vault (apps/core/security/secret_vault.py); server-side only, never client-exposed; classified per roadmap S1 (2026-12-29)."
+  },
+  {
+    "name": "GMAIL_SESSION_SECRET",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "frontend"
+    ],
+    "aliases": [],
+    "required_when": "Gmail workspace integration enabled",
+    "description": "Gmail workspace session integrity secret (mirrored workspace routes); classified per roadmap S1 (2026-12-29)."
+  },
+  {
+    "name": "MCP_TOWER_AGENT_KEY",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra",
+      "mcp",
+      "frontend"
+    ],
+    "aliases": [],
+    "required_when": "MCP tower agent access enabled",
+    "description": "Agent identity key for MCP Control Tower calls from edge runtime and mirrored MCP functions; classified per roadmap S1 (2026-12-29)."
+  },
+  {
+    "name": "SESSION_SECRET",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra",
+      "frontend"
+    ],
+    "aliases": [],
+    "required_when": "session/passkey flows enabled",
+    "description": "Web session and passkey integrity secret (edge-gateway passkey route + mirrored session crypto); classified per roadmap S1 (2026-12-29)."
+  },
+  {
+    "name": "SUPREMEAI_TOWER_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra",
+      "mcp",
+      "frontend"
+    ],
+    "aliases": [],
+    "required_when": "Control Tower API access enabled",
+    "description": "Bearer token for SupremeAI Control Tower API access from edge-gateway and mirrored surfaces; classified per roadmap S1 (2026-12-29)."
+  },
+  {
+    "name": "VITE_GOOGLE_OAUTH_CLIENT_ID",
+    "classes": [
+      "public",
+      "optional"
+    ],
+    "sources": [
+      "build",
+      "env"
+    ],
+    "scopes": [
+      "frontend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Google OAuth client ID consumed by the Gmail OAuth service. OAuth client IDs are public identifiers by design (not credentials); captured by the SECRETISH scan via 'AUTH' and classified explicitly per roadmap S1 (2026-12-29)."
+  },
+  {
+    "name": "WEBHOOK_INGEST_SECRET",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": "webhook ingest enabled",
+    "description": "Authentication secret for the edge-gateway webhook ingest route; classified per roadmap S1 (2026-12-29)."
   }
 ]
