@@ -14,7 +14,6 @@ toggles survive restarts. Fail-closed: unreachable DB + no env → flag OFF.
 """
 from __future__ import annotations
 
-import os
 from typing import Any
 
 from core.feature_flags import RUNTIME_FLAG_NAMES, feature_flags
