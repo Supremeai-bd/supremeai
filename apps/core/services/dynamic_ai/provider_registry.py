@@ -7,13 +7,12 @@ No hardcoding - all providers discovered and managed at runtime
 import os
 import time
 from dataclasses import dataclass, field
-from enum import Enum
 
+# Union of all three provider-health sets.
+from core.contracts.canonical import ProviderStatus
 from core.monitoring.logging_config import logger
 
 
-# Union of all three provider-health sets.
-from core.contracts.canonical import ProviderStatus  # noqa: F401
 @dataclass
 class ProviderConfig:
     """Configuration for an AI provider (loaded from env/config)"""
