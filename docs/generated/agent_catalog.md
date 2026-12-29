@@ -355,7 +355,7 @@
 | `ops/ci/gh_transport.py` | gh transport-এর শেয়ার্ড policy: retry ও failure mode caller-ভেদে আলাদা। | no | - |
 | `ops/ci/ghost_host_guard.py` | ops/ci/ghost_host_guard.py — retire dead hosts, permanently (multi-target). | no | - |
 | `ops/ci/graph_refresh.py` | AST graph.json refresh + schema validation (P1). | no | - |
-| `ops/ci/guard_inventory.py` | guard_inventory.py — no guard may exist without a caller. | no | - |
+| `ops/ci/guard_inventory.py` | guard_inventory.py — no guard may exist without a caller. | yes | - |
 | `ops/ci/health_incident_plane_guard.py` | Health incident-plane coherence guard — the #3111 family standing tripwire. | no | - |
 | `ops/ci/hollow_read_guard.py` | Hollow-read guard — emptiness assertions at the consumption boundary. | no | - |
 | `ops/ci/hoppscotch_parity_guard.py` | #1922: exact gateway YAML/export parity and curated collection coverage. | no | - |
@@ -414,7 +414,7 @@
 | `ops/ci/new_code_budget_guard.py` | new_code_budget_guard.py — stop NEW bloat at the door (audit 2026-12-07, Batch 4). | yes | - |
 | `ops/ci/new_tool_scaffold.py` | New-tool scaffold — ops/ci-তে নতুন script যোগের 7-phase SOP-এর generator। | yes | yes |
 | `ops/ci/nightly_bisect.py` | On-failure bounded `git bisect` helper for the nightly full-suite ratchet job. | no | - |
-| `ops/ci/nightly_red_issue.py` | Keep ONE tracking issue in sync with the nightly full-suite ratchet (#2094 follow-up). | no | - |
+| `ops/ci/nightly_red_issue.py` | Keep ONE tracking issue in sync with the nightly full-suite ratchet (#2094 follow-up). | yes | - |
 | `ops/ci/nightly_repo_hygiene.py` | ops/ci/nightly_repo_hygiene.py | yes | - |
 | `ops/ci/npm_dep_cve_guard.py` | npm_dep_cve_guard.py — npm dependency CVE ratchet gate (#2059 R45, widened #2075 R46). | yes | - |
 | `ops/ci/open_core_sync_staleness_watchdog.py` | open_core_sync_staleness_watchdog.py — open→core sync staleness guard (#2756). | no | - |
@@ -452,7 +452,7 @@
 | `ops/ci/provider_key_inventory.py` | provider_key_inventory — Unified-Key Plan K1.1 (Issue #996 P1- extension, owner plan K1). | no | - |
 | `ops/ci/provider_key_operator_guard.py` | provider_key_operator_guard — #2596 E1: operator-facing surfaces carry no 3rd-party provid | no | - |
 | `ops/ci/prune_actions_caches.py` | Threshold-Gated LRU + Closed-PR GitHub Actions Cache Pruner (>= 8GB auto-trigger). | no | - |
-| `ops/ci/public_surface_guard.py` | Public surface guard — enforces Universal Invariant 2 (Boundary). | no | - |
+| `ops/ci/public_surface_guard.py` | Public surface guard — enforces Universal Invariant 2 (Boundary). | yes | - |
 | `ops/ci/publish_ci_attestation.py` | Publish a signed-by-transport CI result to MCP Tower. | no | - |
 | `ops/ci/purge_stale_workflow_runs.py` | Whole-run retention (#996): bounded history, protected evidence, TelDrive before DELETE. | no | - |
 | `ops/ci/push_history_guard.py` | Block feature-branch non-fast-forward pushes that would remove remote commits. | no | - |
@@ -462,8 +462,8 @@
 | `ops/ci/radar_index_freshness_guard.py` | radar_index_freshness_guard.py — R48 radar-index freshness gate (#2091). | yes | - |
 | `ops/ci/radar_pointer_pin_guard.py` | radar_pointer_pin_guard.py — pointer-advance ⇄ test-pin co-obligation guard. | no | - |
 | `ops/ci/rank2_prerun.py` | Rank-2 pre-run (#2220 phase 3): start the next PR's full CI while Rank-1 is in flight. | no | - |
-| `ops/ci/rate_limit_endpoint_checker.py` | rate_limit_endpoint_checker.py | no | - |
-| `ops/ci/readiness_contract.py` | Readiness contract guard — verifies readiness probe and schema requirements. | no | - |
+| `ops/ci/rate_limit_endpoint_checker.py` | rate_limit_endpoint_checker.py | yes | - |
+| `ops/ci/readiness_contract.py` | Readiness contract guard — verifies readiness probe and schema requirements. | yes | - |
 | `ops/ci/reconcile_deploy_ledger.py` | Deploy Reconciliation (issue #2342) — live-render SHA বনাম main HEAD মিলিয়ে মিসড ডিপ্লয়  | yes | - |
 | `ops/ci/rejected_wo_rescue.py` | Rejected Work Order Rescue Triage Plane (Self-Healing Bridge, issue #545). | yes | - |
 | `ops/ci/render_build_budget_guard.py` | Render Build Budget Guard (Zero Infrastructure Cost Protection) | no | - |
@@ -479,7 +479,7 @@
 | `ops/ci/repo_sync_router.py` | Diff-gated 4-zone repo sync router (SSOT: ops/ci/repo_sync_manifest.yml). | no | - |
 | `ops/ci/resolve_execution_tier.py` | Evaluate runner availability and compute the execution target for CI/CD and Audits. | no | - |
 | `ops/ci/resolve_production_targets.py` | Canonical production target resolution (issue #1132 — single contract). | no | - |
-| `ops/ci/rls_rbac_auditor.py` | rls_rbac_auditor.py | no | - |
+| `ops/ci/rls_rbac_auditor.py` | rls_rbac_auditor.py | yes | - |
 | `ops/ci/root_layout_guard.py` | 9-Folder Canonical Root Allowlist Guard (#2567). | no | yes |
 | `ops/ci/ruff_ratchet.py` | Ruff debt ratchet — legacy lint findings can only shrink (adoption roadmap)। | no | - |
 | `ops/ci/run_all_guards.py` | Run all CI guards in one pass (dispatcher; guards stay as separate modules). | no | - |
@@ -495,27 +495,27 @@
 | `ops/ci/satellite_trigger_integrity_guard.py` | satellite_trigger_integrity_guard.py — preventive tripwire for satellite | yes | - |
 | `ops/ci/scan_secret_logs.py` | Pre-commit secret-pattern scanner for the browser runtime (WO #1361). | no | - |
 | `ops/ci/schedule_watchdog.py` | Schedule Watchdog — visibility-flip cron self-heal (#58, Plan-B of #52). | no | - |
-| `ops/ci/schema_contract.py` | Schema contract guard — verifies required tables have corresponding migrations. | no | - |
+| `ops/ci/schema_contract.py` | Schema contract guard — verifies required tables have corresponding migrations. | yes | - |
 | `ops/ci/scope_intake.py` | Scope intake — Tower/agent task-এর আগে লিখিত scope, পরে enforce। | yes | yes |
 | `ops/ci/secondary_service_probes.py` | Secondary-service runtime evidence probes (issue #1100). | no | - |
 | `ops/ci/secret_graph_regen.py` | Secret graph regen guard (Phase 6 #30): verify secret_graph_nodes/edges are in sync with a | yes | - |
-| `ops/ci/secret_hygiene_guard.py` | Secret hygiene guard (Phase 6) - report-only by default. | no | - |
+| `ops/ci/secret_hygiene_guard.py` | Secret hygiene guard (Phase 6) - report-only by default. | yes | - |
 | `ops/ci/secret_naming_guard.py` | DEPRECATED shim — ইঞ্জিন এখন ops/ci/secret_tools/guard.py-তে (Issue #1092 ফেজ ১)। | no | - |
 | `ops/ci/secret_scanner_policy.py` | secret_scanner_policy.py — Guardian gate: scan text/files for leaked secrets. | yes | - |
 | `ops/ci/security_gate.py` | Aggregate machine-readable CI security findings with fail-closed semantics. | no | - |
 | `ops/ci/security_pattern_prepass.py` | Changed-file security pattern pre-pass (Issue #996 P0.2) — sure-hits only. | no | - |
 | `ops/ci/select_tests.py` | Impact-based test selection — changed files → affected tests (stdlib AST)। | no | - |
 | `ops/ci/semantic_verdict_cache.py` | Semantic-verifier verdict cache keyed on the PR's own diff fingerprint (#2220 phase 1). | no | - |
-| `ops/ci/semgrep_guard.py` | বাংলা: local invariant rules-এর shared fail-closed changed-file scanner; নতুন workflow নয়। | no | - |
+| `ops/ci/semgrep_guard.py` | বাংলা: local invariant rules-এর shared fail-closed changed-file scanner; নতুন workflow নয়। | yes | - |
 | `ops/ci/service_entrypoint_census.py` | Service Entrypoint Census Guard (SSOT vs Reality). | no | - |
 | `ops/ci/service_inventory_owner_guard.py` | service_inventory_owner_guard.py — service inventory completeness gate (roadmap I1). | no | - |
 | `ops/ci/service_latency_probe.py` | Read-only HTTP probe for SupremeAI Render / Cloudflare / Supabase endpoints. | no | yes |
 | `ops/ci/session_state.py` | JSON session state (C6 হালকা সংস্করণ) — multi-step ops-এর resume-able state। | yes | yes |
 | `ops/ci/silent_exception_ratchet.py` | Silent-exception ratchet: repo-wide AST count that can only go down (Issue #1051, step 3). | no | - |
-| `ops/ci/silent_failure_guard.py` | Silent failure guard — blocks suppression of critical failures. | no | - |
+| `ops/ci/silent_failure_guard.py` | Silent failure guard — blocks suppression of critical failures. | yes | - |
 | `ops/ci/skill_conformance_guard.py` | skill_conformance_guard.py — Agent Skills (SKILL.md) structural conformance gate (#1672). | no | - |
 | `ops/ci/skill_plane_parity_guard.py` | skill_plane_parity_guard.py — keep .agents/skills and skills planes in sync. | no | - |
-| `ops/ci/sle_ledger.py` | SLE (Standard Linux Equivalent) ledger/receipt for GitHub Actions jobs. | no | - |
+| `ops/ci/sle_ledger.py` | SLE (Standard Linux Equivalent) ledger/receipt for GitHub Actions jobs. | yes | - |
 | `ops/ci/sop_checklist.py` | SOP checklist runner — প্রি-মার্জ verification SOP-এর machine steps। | yes | yes |
 | `ops/ci/sprawl_guard.py` | Script Sprawl Guard (Loop 1 of Continuous Governance). | no | - |
 | `ops/ci/strip_damage_guard.py` | strip_damage_guard.py — transport-strip ক্ষতি শনাক্তকারী CI গার্ড (#2746). | no | - |
@@ -532,16 +532,16 @@
 | `ops/ci/test_date_guard.py` | Hardcoded-date test fixture guard (Issue #996 P0.3) — WARNING-ONLY. | no | - |
 | `ops/ci/test_parity_guard.py` | Test parity guard (plan §7 / §10.4) — SELF-ADAPTING (v2). | yes | - |
 | `ops/ci/test_strip_damage_guard.py` |  | no | - |
-| `ops/ci/timeout_policy_guard.py` | Timeout policy guard — enforces explicit timeout on network calls. | no | - |
+| `ops/ci/timeout_policy_guard.py` | Timeout policy guard — enforces explicit timeout on network calls. | yes | - |
 | `ops/ci/tiny_brain_pr_guard.py` | Read-only landing decision for the unified PR workflow; no model or approval API. | no | - |
 | `ops/ci/tower_name_tolerance.py` | Tower tool-name tolerance — shared root cure for the rename-wave caller debt. | no | - |
 | `ops/ci/tower_read_file_artifact_probe.py` | tower_read_file_artifact_probe.py — zero-credential evidence guard for tower | no | - |
 | `ops/ci/tower_rpc_client.py` | Shared zero-credential MCP client for the watchdog fleet. | no | - |
-| `ops/ci/tracker_freshness.py` | ops/ci/tracker_freshness.py — Stale tracker/issue freshness bot (Audit A2). | no | - |
+| `ops/ci/tracker_freshness.py` | ops/ci/tracker_freshness.py — Stale tracker/issue freshness bot (Audit A2). | yes | - |
 | `ops/ci/train_brain_pr_triage.py` | Train Tiny Brain PR-triage Naive Bayes from mined dataset (P2) + gate report. | no | yes |
 | `ops/ci/uptime_monitor.py` | Independent uptime monitoring for MCP / API / Worker / Brain / Scraper+. | yes | - |
 | `ops/ci/validate_config_registry.py` | Validate SupremeAI's canonical configuration contract without reading secrets. | no | - |
-| `ops/ci/validate_constitution_governance.py` | Validate constitutional governance metadata without contacting production. | no | - |
+| `ops/ci/validate_constitution_governance.py` | Validate constitutional governance metadata without contacting production. | yes | - |
 | `ops/ci/validate_frontend_build.py` | validate_frontend_build.py | no | - |
 | `ops/ci/vendored_tree_guard.py` | S11 — Vendored-Tree Sanitization Guard (issue #498, criterion 1). | no | - |
 | `ops/ci/vercel_deploy_preflight.py` | Vercel Deployment Preflight Quota & Rate-Limit Guard. | no | - |
@@ -552,7 +552,7 @@
 | `ops/ci/verify_decision_records.py` | Rule 13 knowledge verifier — AI pool judges every decision record (owner policy 2026-11-28 | no | - |
 | `ops/ci/verify_route_scope_coverage.py` | Route-scope COVERAGE guard — every sensitive scope in the SSOT protects a real route (#236 | no | - |
 | `ops/ci/verify_route_scopes.py` | verify_route_scopes.py — API route auth-scope verification guard (#2473). | no | - |
-| `ops/ci/webhook_signature_checker.py` | webhook_signature_checker.py | no | - |
+| `ops/ci/webhook_signature_checker.py` | webhook_signature_checker.py | yes | - |
 | `ops/ci/wildcard_import_guard.py` | Wildcard-import ratchet guard (audit roadmap Phase 1.3, 2026-12-28). | no | - |
 | `ops/ci/wiring_integrity_guard.py` | wiring_integrity_guard.py — wired-but-absent class prevention (#3316). | no | - |
 | `ops/ci/workflow_annotation_summary.py` | Summarize completed-run GitHub annotations without copying untrusted messages. | no | - |
