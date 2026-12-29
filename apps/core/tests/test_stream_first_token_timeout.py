@@ -2,13 +2,11 @@
 
 import asyncio
 import time
-
-import pytest
 from unittest.mock import AsyncMock
 
-from core.memory.auto_rag_injector import auto_rag_injector
-
 import core.api.routes.stream_chat_sse as sse
+import pytest
+from core.memory.auto_rag_injector import auto_rag_injector
 
 
 @pytest.mark.asyncio
