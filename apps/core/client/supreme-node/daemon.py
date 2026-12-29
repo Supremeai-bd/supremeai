@@ -48,6 +48,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+
 _BG_TASKS: set = set()  # strong refs for fire-and-forget tasks (RUF006/GC guard)
 import json
 import logging
@@ -76,7 +77,7 @@ except ImportError as e:  # pragma: no cover
 
 # Local executor layer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from local_executors import (  # noqa: E402
+from local_executors import (
     LocalExecutor,
     dispatch_task,
 )
