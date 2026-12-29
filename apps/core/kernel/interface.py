@@ -16,7 +16,7 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class ExecutionMode(StrEnum):
+class KernelExecutionMode(StrEnum):
     SYNC = "sync"
     ASYNC = "async"
     STREAM = "stream"
@@ -40,7 +40,7 @@ class KernelRequest(BaseModel):
     trace_id: str | None = None
     target_circle: CircleScope
     capability: str = Field(min_length=1, max_length=160)
-    mode: ExecutionMode = ExecutionMode.SYNC
+    mode: KernelExecutionMode = KernelExecutionMode.SYNC
     actor_id: str = Field(min_length=1)
     tenant_id: str = Field(min_length=1)
     workspace_id: str | None = None
