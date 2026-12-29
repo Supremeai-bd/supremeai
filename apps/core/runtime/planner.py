@@ -10,7 +10,7 @@ from enum import StrEnum
 from typing import Any
 
 from core.monitoring.logging_config import logger
-from core.task_contract import RiskLevel, OrchestrationTaskContract, VerificationPolicy
+from core.task_contract import OrchestrationTaskContract, RiskLevel, VerificationPolicy
 
 
 class StepStatus(StrEnum):
