@@ -34,7 +34,11 @@ def client(monkeypatch):
     app.include_router(workspace.router)
     monkeypatch.setenv("STEALTH_WEBHOOK_SECRET", "gateway-browser-test-secret")
     monkeypatch.delenv("BROWSER_SERVICE_TOKEN", raising=False)
-    monkeypatch.delenv("BROWSER_SERVICE_URL", raising=False)
+    # বাংলা (config/service_registry.yaml): browser origin-এর SSOT হলো
+    # BROWSER_SERVICE_URL env — hardcoded .onrender.com ডিফল্ট আর নেই
+    # (check_hardcoded_deployment_config guard এটি নিষেধ করে), unconfigured হলে
+    # fail-closed 503। টেস্ট এখন স্পষ্টভাবে origin কনফিগার করে।
+    monkeypatch.setenv("BROWSER_SERVICE_URL", "https://browser.example.test")
     monkeypatch.setattr(workspace, "resolve_user_id", lambda request, require_registered: "usr-owner")
     calls = []
 
@@ -52,8 +56,8 @@ def test_catalog_get_and_delete_are_registered_and_forwarded(client):
     assert http.get("/api/browser/automation/sessions").status_code == 200
     assert http.delete("/api/browser/automation/sessions/bs-1").status_code == 200
     assert [(method, url) for method, url, _, _ in calls] == [
-        ("GET", "https://supremeai-browser-live.onrender.com/api/browser/automation/sessions"),
-        ("DELETE", "https://supremeai-browser-live.onrender.com/api/browser/automation/sessions/bs-1"),
+        ("GET", "https://browser.example.test/api/browser/automation/sessions"),
+        ("DELETE", "https://browser.example.test/api/browser/automation/sessions/bs-1"),
     ]
     headers = calls[0][3]
     assert headers[workspace._BROWSER_OWNER_HEADER] == "usr-owner"

@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SCAN_DIRS = ("core", "gateway", "browser", "scripts")
+SCAN_DIRS = ("apps/core", "apps/gateway", "apps/browser", "ops/ci")
 
 
 def main() -> int:

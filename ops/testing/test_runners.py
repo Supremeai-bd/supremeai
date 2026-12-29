@@ -2,7 +2,6 @@
 
 # --- Merged from integration_test_runner.py ---
 
-#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
 ============================================================================
@@ -687,7 +686,6 @@ if __name__ == "__main__":
 
 # --- Merged from superai_smoketest.py ---
 
-#!/usr/bin/env python3
 """
 SuperAI Automated Verification Suite
 =====================================

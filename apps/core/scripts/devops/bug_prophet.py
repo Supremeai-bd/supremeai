@@ -1,6 +1,5 @@
 # --- Merged from bug_prophet.py ---
 
-#!/usr/bin/env python3
 """
 SupremeAI - BugProphet Agent 🔮
 ================================
