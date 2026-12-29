@@ -365,6 +365,7 @@
       "ops.ci.p.",
       "ops.ci.root_str.",
       "ops.dev.path.",
+      "ops.maintenance._path.",
       "ops.ops._REPO_ROOT.",
       "ops.ops._p.",
       "tests.",
@@ -400,12 +401,12 @@
     ]
   },
   "graph": {
-    "modules": 2228,
-    "edges": 5907,
+    "modules": 2230,
+    "edges": 5910,
     "edge_kinds": {
       "dispatch": 387,
       "dynamic": 60,
-      "import": 4561,
+      "import": 4564,
       "shell": 18,
       "string": 877,
       "type_checking": 4
@@ -473,13 +474,13 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 2216,
-    "unreachable": 12,
-    "reachable_pct": 99.5
+    "reachable": 2217,
+    "unreachable": 13,
+    "reachable_pct": 99.4
   },
   "cycles": {
-    "count": 15,
-    "modules": 111,
+    "count": 14,
+    "modules": 109,
     "components": [
       {
         "size": 18,
@@ -656,13 +657,6 @@
       {
         "size": 2,
         "members": [
-          "apps.gateway.service.storage",
-          "apps.gateway.service.user_store_security"
-        ]
-      },
-      {
-        "size": 2,
-        "members": [
           "ops.ci.sprawl_guard",
           "ops.lib.auto_adaptive"
         ]
@@ -794,42 +788,42 @@
   },
   "reachable_but_unattributed": [],
   "attribution_summary": {
-    "reachable_total": 2216,
+    "reachable_total": 2217,
     "genuinely_unattributed": 0,
     "by_kind": {
       "entrypoint": 5,
-      "import": 1893,
+      "import": 1894,
       "opaque_subtree": 318
     },
     "by_entrypoint_deployment": {
-      "apps.gateway.service.app": 1745,
-      "apps.browser.main": 1679,
-      "apps.core.services.brain.main": 1679,
-      "apps.core.worker": 1679,
+      "apps.gateway.service.app": 1746,
+      "apps.browser.main": 1680,
+      "apps.core.services.brain.main": 1680,
+      "apps.core.worker": 1680,
       "ops.runtime.infisical_bootstrap": 2
     },
     "by_entrypoint_dispatcher": {
-      "@docs/runbooks/manual_tools.yml": 2089,
-      "@.github/constitution/rules.yml": 2039,
-      "@.github/workflows/ci-pr.yml": 2038,
-      "@.github/workflows/_nightly-audits.yml": 2033,
-      "@.github/actions/deep-audit/action.yml": 2024,
-      "@.github/workflows/_nightly-registries.yml": 2022,
-      "@.github/workflows/pr-ai-review.yml": 2017,
-      "@.github/workflows/unified-pipeline.yml": 2017,
-      "@.github/workflows/_nightly-tests.yml": 2014,
-      "@.github/actions/sync-pr-queue/action.yml": 2012,
-      "@Makefile": 1984,
-      "@.githooks/pre-push": 1982,
-      "@.github/workflows/_nightly-db-security.yml": 1982,
-      "@.github/workflows/_ci-ops-sync.yml": 1773,
-      "@.github/workflows/_nightly-governance.yml": 1763,
-      "@.github/workflows/_nightly-hygiene.yml": 1756,
-      "@.github/workflows/ops-maintenance.yml": 1755,
-      "@.github/workflows/_nightly-monitors.yml": 1742,
-      "@.github/workflows/_cd-deploy.yml": 1695,
-      "@.github/workflows/_ci-mirror-sync.yml": 1688,
-      "@.github/workflows/brain-dataset-refresh.yml": 1684,
+      "@docs/runbooks/manual_tools.yml": 2090,
+      "@.github/constitution/rules.yml": 2040,
+      "@.github/workflows/ci-pr.yml": 2039,
+      "@.github/workflows/_nightly-audits.yml": 2034,
+      "@.github/actions/deep-audit/action.yml": 2025,
+      "@.github/workflows/_nightly-registries.yml": 2023,
+      "@.github/workflows/pr-ai-review.yml": 2018,
+      "@.github/workflows/unified-pipeline.yml": 2018,
+      "@.github/workflows/_nightly-tests.yml": 2015,
+      "@.github/actions/sync-pr-queue/action.yml": 2013,
+      "@Makefile": 1985,
+      "@.githooks/pre-push": 1983,
+      "@.github/workflows/_nightly-db-security.yml": 1983,
+      "@.github/workflows/_ci-ops-sync.yml": 1774,
+      "@.github/workflows/_nightly-governance.yml": 1764,
+      "@.github/workflows/_nightly-hygiene.yml": 1757,
+      "@.github/workflows/ops-maintenance.yml": 1756,
+      "@.github/workflows/_nightly-monitors.yml": 1743,
+      "@.github/workflows/_cd-deploy.yml": 1696,
+      "@.github/workflows/_ci-mirror-sync.yml": 1689,
+      "@.github/workflows/brain-dataset-refresh.yml": 1685,
       "@.github/workflows/_cd-rollback.yml": 7,
       "@.github/actions/render-deploy-status/action.yml": 4,
       "@.github/actions/render-deploy/action.yml": 4,
@@ -841,9 +835,9 @@
     }
   },
   "unreachable_summary": {
-    "total": 12,
+    "total": 13,
     "by_category": {
-      "intentional_isolated": 12
+      "intentional_isolated": 13
     },
     "frozen_in_baseline": 12,
     "actionable_orphans": 0
@@ -857,6 +851,7 @@
     "infra.tiny-brain-distill.train_lora",
     "infra.zero_cost",
     "ops.ci.apply_cross_repo_patch",
+    "ops.maintenance.backfill_memories_embeddings",
     "ops.ops.auto_doctor",
     "ops.orchestrator",
     "ops.orchestrator.auto_budget_guardian",
@@ -902,6 +897,11 @@
       "category": "intentional_isolated",
       "reason": "standalone tooling/deploy module under 'ops/' \u2014 not part of the deployment import mesh by design",
       "frozen_in_baseline": true
+    },
+    "ops.maintenance.backfill_memories_embeddings": {
+      "category": "intentional_isolated",
+      "reason": "standalone tooling/deploy module under 'ops/' \u2014 not part of the deployment import mesh by design",
+      "frozen_in_baseline": false
     },
     "ops.ops.auto_doctor": {
       "category": "intentional_isolated",
@@ -2667,6 +2667,7 @@
         "apps.gateway.service.source_discovery_chat",
         "apps.gateway.service.status_publication",
         "apps.gateway.service.storage",
+        "apps.gateway.service.storage_security",
         "apps.gateway.service.stream_sanitizer",
         "apps.gateway.service.studio_data",
         "apps.gateway.service.supabase_settings",
@@ -23461,6 +23462,7 @@
         "ops.dev.live_preview_server",
         "ops.devops.refactor_wiz",
         "ops.lib.auto_discovery",
+        "ops.maintenance.backfill_memories_embeddings",
         "ops.maintenance.reindex_ai_memory_embeddings",
         "ops.testing.performance_benchmark"
       ],
@@ -31276,6 +31278,7 @@
         "apps.core.skills.core_knowledge_qa",
         "ops.ci.check_gateway_bypass",
         "ops.eval.vector_store_spike",
+        "ops.maintenance.backfill_memories_embeddings",
         "ops.maintenance.reindex_ai_memory_embeddings"
       ],
       "kind": "import"
@@ -63756,6 +63759,7 @@
         "apps.gateway.service.source_discovery_chat",
         "apps.gateway.service.status_publication",
         "apps.gateway.service.storage",
+        "apps.gateway.service.storage_security",
         "apps.gateway.service.stream_sanitizer",
         "apps.gateway.service.studio_data",
         "apps.gateway.service.supabase_settings",
@@ -67060,6 +67064,40 @@
       ],
       "kind": "import"
     },
+    "apps.gateway.service.storage_security": {
+      "entrypoints": [
+        "@.githooks/pre-push",
+        "@.github/actions/deep-audit/action.yml",
+        "@.github/actions/sync-pr-queue/action.yml",
+        "@.github/constitution/rules.yml",
+        "@.github/workflows/_cd-deploy.yml",
+        "@.github/workflows/_ci-mirror-sync.yml",
+        "@.github/workflows/_ci-ops-sync.yml",
+        "@.github/workflows/_nightly-audits.yml",
+        "@.github/workflows/_nightly-db-security.yml",
+        "@.github/workflows/_nightly-governance.yml",
+        "@.github/workflows/_nightly-hygiene.yml",
+        "@.github/workflows/_nightly-monitors.yml",
+        "@.github/workflows/_nightly-registries.yml",
+        "@.github/workflows/_nightly-tests.yml",
+        "@.github/workflows/brain-dataset-refresh.yml",
+        "@.github/workflows/ci-pr.yml",
+        "@.github/workflows/ops-maintenance.yml",
+        "@.github/workflows/pr-ai-review.yml",
+        "@.github/workflows/unified-pipeline.yml",
+        "@Makefile",
+        "@docs/runbooks/manual_tools.yml",
+        "apps.browser.main",
+        "apps.core.services.brain.main",
+        "apps.core.worker",
+        "apps.gateway.service.app"
+      ],
+      "via": [
+        "apps.gateway.service.storage",
+        "apps.gateway.service.user_store_security"
+      ],
+      "kind": "import"
+    },
     "apps.gateway.service.stream_sanitizer": {
       "entrypoints": [
         "@.githooks/pre-push",
@@ -67409,8 +67447,7 @@
         "apps.gateway.service.auth_verification",
         "apps.gateway.service.compat.workspace",
         "apps.gateway.service.keygen",
-        "apps.gateway.service.memory_store",
-        "apps.gateway.service.storage"
+        "apps.gateway.service.memory_store"
       ],
       "kind": "import"
     },
@@ -68172,6 +68209,7 @@
         "ops.lib.render_client",
         "ops.lib.smart_common",
         "ops.maintenance",
+        "ops.maintenance.backfill_memories_embeddings",
         "ops.maintenance.check_infisical_vault_synth",
         "ops.maintenance.reindex_ai_memory_embeddings",
         "ops.monitoring",
@@ -75881,6 +75919,7 @@
         "@docs/runbooks/manual_tools.yml"
       ],
       "via": [
+        "ops.maintenance.backfill_memories_embeddings",
         "ops.maintenance.check_infisical_vault_synth",
         "ops.maintenance.reindex_ai_memory_embeddings"
       ],

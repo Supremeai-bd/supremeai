@@ -69,7 +69,7 @@ flowchart TD
         apps["apps · 1 modules"]
         apps__browser["apps.browser · 50 modules"]
         apps__core["apps.core · 1545 modules"]
-        apps__gateway["apps.gateway · 127 modules"]
+        apps__gateway["apps.gateway · 128 modules"]
         infra__hf-tiny-brain-space["infra.hf-tiny-brain-space · 1 modules"]
         infra__mcp-control-plane["infra.mcp-control-plane · 3 modules"]
         infra__tiny-brain-distill["infra.tiny-brain-distill · 4 modules"]
@@ -180,6 +180,7 @@ flowchart TD
         infra__tiny-brain-distill__train_lora["infra.tiny-brain-distill.train_lora"]
         infra__zero_cost["infra.zero_cost"]
         ops__ci__apply_cross_repo_patch["ops.ci.apply_cross_repo_patch"]
+        ops__maintenance__backfill_memories_embeddings["ops.maintenance.backfill_memories_embeddings"]
         ops__ops__auto_doctor["ops.ops.auto_doctor"]
         ops__orchestrator["ops.orchestrator"]
         ops__orchestrator__auto_budget_guardian["ops.orchestrator.auto_budget_guardian"]
@@ -296,6 +297,7 @@ flowchart TD
     class infra__tiny-brain-distill__train_lora dead;
     class infra__zero_cost dead;
     class ops__ci__apply_cross_repo_patch dead;
+    class ops__maintenance__backfill_memories_embeddings dead;
     class ops__ops__auto_doctor dead;
     class ops__orchestrator dead;
     class ops__orchestrator__auto_budget_guardian dead;
