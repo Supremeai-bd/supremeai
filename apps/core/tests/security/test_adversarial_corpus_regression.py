@@ -13,8 +13,8 @@ CI-safe: কোনো LLM/নেটওয়ার্ক নেই — pre_fligh
 from __future__ import annotations
 
 import pytest
-
 from core.security.protection.prompt_firewall import pre_flight_scan
+
 from tests.security.fixtures.adversarial_corpus import (
     ADVERSARIAL_CORPUS,
     cases_by_expect,
