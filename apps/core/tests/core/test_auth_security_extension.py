@@ -3,14 +3,13 @@
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from pydantic import SecretStr
-
 from core.security.authentication.auth_middleware import (
     AuthMiddleware,
     _decode_jwt,
     _is_public_path,
     verify_admin_session_fail_closed,
 )
+from pydantic import SecretStr
 
 
 class TestDecodeJwtEdgeCases:
