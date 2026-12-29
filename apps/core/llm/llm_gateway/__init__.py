@@ -53,7 +53,7 @@ from ...resilience.circuit_breaker import (
 from ...resilience.circuit_breaker_manager import (
     get_shared_circuit_breaker,  # Fixed import path - using relative import
 )
-from ..interfaces import ExecutionMode
+from ..interfaces import InferenceExecutionMode
 from ..prompt_utils import (
     compress_prompt_messages,
     normalize_prompt,  # Fixed import path - using relative import
