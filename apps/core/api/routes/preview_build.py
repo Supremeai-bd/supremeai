@@ -9,8 +9,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import HTTPException, Request
-
 from core.api.routes.preview_schemas import PreviewBuildIn, PreviewMetaOut
 from core.monitoring.logging_config import logger
 from core.services.live_preview import (
@@ -20,6 +18,7 @@ from core.services.live_preview import (
     render_error_page,
 )
 from core.services.live_preview_store import live_preview_store
+from fastapi import HTTPException, Request
 
 
 def _owner(user: dict | None) -> str | None:
@@ -34,7 +33,7 @@ def _content_to_bytes(content: str, encoding: str) -> bytes | str:
 
         try:
             return base64.b64decode(content, validate=True)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise HTTPException(status_code=422, detail="Invalid base64 file content.") from exc
     return content
 
