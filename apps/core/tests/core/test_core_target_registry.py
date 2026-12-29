@@ -2,7 +2,6 @@
 """Tests for the core Target Platform Registry & permission-scope engine."""
 
 import pytest
-
 from core.target_registry import (
     PermissionScope,
     TargetEntity,
