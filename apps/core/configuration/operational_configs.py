@@ -16,10 +16,13 @@ Edit ``operational_configs.json`` or set env vars (OPS_<KEY>) to change.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import tempfile
 from pathlib import Path
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 # ── Embedded defaults (SSOT seed) ───────────────────────────────────────────
 DEFAULTS: dict[str, dict[str, Any]] = {
@@ -63,7 +66,9 @@ def load_json_dict(path: Path) -> dict[str, Any]:
             if isinstance(data, dict):
                 return {k: v for k, v in data.items() if not k.startswith("_")}
         except (OSError, json.JSONDecodeError):
-            pass
+            logger.warning(
+                "failed to load JSON config %s; falling back to empty defaults", path
+            )
     return {}
 
 
