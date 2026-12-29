@@ -47,19 +47,20 @@ def test_auto_merge_requires_every_ci_dependency_to_succeed():
     ci_gates = {"fast-preflight", "priority-retry", "checks", "tests", "battery-coverage", "codeql", "edge-gateway"}
     security_gates = {"trivy", "osv-pr"}
     dependencies = auto_merge["needs"]
-    assert set(dependencies) == ci_gates | security_gates | {"branch-freshness", "rank-gate"}
+    assert set(dependencies) == ci_gates | security_gates | {"rank-gate"}
     assert "needs.rank-gate.outputs.held == 'false'" in condition
     for dependency in dependencies:
         assert re.search(rf"needs\.{re.escape(dependency)}\.result\s*==\s*'success'\s*&&", condition)
-    assert "needs.branch-freshness.outputs.fresh == 'true'" in condition
+    assert "needs.rank-gate.outputs.fresh == 'true'" in condition
 
-    freshness_job = jobs["branch-freshness"]
-    # বাংলা মন্তব্য: branch-freshness ভারী CI-এর আগে চলে যাতে stale PR ৫ মিনিট নষ্ট না করে।
-    assert set(freshness_job["needs"]) == {"rank-gate", "fast-preflight", "priority-retry"}
-    assert "always()" not in freshness_job["if"]  # skip cleanly when any upstream preflight/rank gate fails
+    assert "branch-freshness" not in jobs
+    rank_gate = jobs["rank-gate"]
+    # বাংলা মন্তব্য: freshness এখন rank-gate-এর ভেতরেই (একই trusted main VM-এ) চলে।
+    assert set(rank_gate["needs"]) == {"fast-preflight", "priority-retry"}
+    assert "always()" not in rank_gate["if"]
     for heavy_job in ("checks", "tests", "codeql", "edge-gateway", "trivy", "osv-pr"):
-        assert "branch-freshness" in jobs[heavy_job]["needs"], heavy_job
-        assert "needs.branch-freshness.outputs.fresh == 'true'" in jobs[heavy_job]["if"], heavy_job
+        assert "rank-gate" in jobs[heavy_job]["needs"], heavy_job
+        assert "needs.rank-gate.outputs.fresh == 'true'" in jobs[heavy_job]["if"], heavy_job
     assert security_gates <= set(jobs["promote-next-rank-1"]["needs"])
 
     # The expression above is deliberately a strict equality check: these result
@@ -88,13 +89,13 @@ def test_auto_merge_runs_trusted_owner_budget_precheck_and_rechecks_on_review():
     assert "github.event_name == 'pull_request_review'" in jobs["auto-merge"]["if"]
     assert '"submitted"' in jobs["auto-merge"]["if"]
     for job in ("fast-preflight", "priority-retry", "checks", "tests", "codeql", "edge-gateway",
-                "branch-freshness", "rank-gate"):
+                "rank-gate"):
         assert "github.event_name == 'pull_request_review'" in jobs[job]["if"], job
 
 
 def test_auto_merge_step_is_conditional_on_freshness_evidence():
     jobs = yaml.safe_load((ROOT / ".github/workflows/ci-pr.yml").read_text(encoding="utf-8"))["jobs"]
-    freshness_job = jobs["branch-freshness"]
+    freshness_job = jobs["rank-gate"]
     freshness = next(step for step in freshness_job["steps"] if step.get("id") == "freshness")
     auto_merge = jobs["auto-merge"]
     final_freshness = next(step for step in auto_merge["steps"] if step.get("id") == "final-freshness")
@@ -105,7 +106,7 @@ def test_auto_merge_step_is_conditional_on_freshness_evidence():
     assert "secrets.SELF_HEAL_PAT || secrets.SYNC_PAT" in freshness["env"]["PR_UPDATE_TOKEN"]
     from core.configuration.config_classification import BY_NAME
     assert BY_NAME["PR_UPDATE_TOKEN"].is_secret and "ci" in BY_NAME["PR_UPDATE_TOKEN"].scopes
-    assert "needs.branch-freshness.outputs.fresh == 'true'" in auto_merge["if"]
+    assert "needs.rank-gate.outputs.fresh == 'true'" in auto_merge["if"]
     assert "-m ops.ci.pr_auto_merge_freshness" in final_freshness["run"]
     assert merge["if"] == "${{ success() && steps.final-freshness.outputs.fresh == 'true' }}"
     assert "--match-head-commit \"$EXPECTED_HEAD_SHA\"" in merge["run"]

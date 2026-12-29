@@ -152,7 +152,7 @@ jobs:
   # ── ① Tier 1: fast gates — এক job, এক runner, সব সস্তা যাচাই ────────────────
   checks:
     name: "PR Checks (Tier 1: syntax + guards + fast suite + readiness)"
-    needs: [rank-gate, fast-preflight, priority-retry, branch-freshness, autofix-preflight]
+    needs: [rank-gate, fast-preflight, priority-retry, autofix-preflight]
     # বাংলা (#2519 পরেও টিকে থাকা চুক্তি, tests/ci/test_early_guard_split.py):
     # `!cancelled()` — priority-retry-এর মতো conditionally-skipped need থাকলেও
     # governance নিজে চলে (skipped need সরাসরি downstream দমকে দেয় না); run
@@ -162,7 +162,7 @@ jobs:
     if: >-
       !cancelled() &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      needs.branch-freshness.outputs.fresh == 'true' &&
+      needs.rank-gate.outputs.fresh == 'true' &&
       needs.autofix-preflight.outputs.pushed != 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
@@ -424,10 +424,10 @@ jobs:
     name: "PR Tests (Tier 2 battery) (${{ matrix.shard }})"
     # Plan A2: fast-gate-এর পর বাকি required jobs সমান্তরালে (checks-এর serial
     # অপেক্ষা নেই); fail-closed স্টাব ছাড়া skip=pass ফাঁদ থেকে যায় না।
-    needs: [rank-gate, fast-preflight, priority-retry, branch-freshness, autofix-preflight]
+    needs: [rank-gate, fast-preflight, priority-retry, autofix-preflight]
     if: >-
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      needs.branch-freshness.outputs.fresh == 'true' &&
+      needs.rank-gate.outputs.fresh == 'true' &&
       needs.autofix-preflight.outputs.pushed != 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
@@ -606,12 +606,12 @@ jobs:
   # ── ②.5 Combined PR battery coverage gate (3 shards → 1 combined floor check) ──
   battery-coverage:
     name: "PR Battery Coverage Gate (combined)"
-    needs: [tests, rank-gate, branch-freshness]
+    needs: [tests, rank-gate]
     if: >-
       !cancelled() &&
       needs.tests.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      needs.branch-freshness.outputs.fresh == 'true' &&
+      needs.rank-gate.outputs.fresh == 'true' &&
       needs.autofix-preflight.outputs.pushed != 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
@@ -662,10 +662,10 @@ jobs:
   # ── (parallel) CodeQL — changed-language scoped, fail-closed ──────────────────
   codeql:
     name: "PR CodeQL (${{ matrix.language }})"
-    needs: [rank-gate, fast-preflight, priority-retry, branch-freshness, autofix-preflight]
+    needs: [rank-gate, fast-preflight, priority-retry, autofix-preflight]
     if: >-
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      needs.branch-freshness.outputs.fresh == 'true' &&
+      needs.rank-gate.outputs.fresh == 'true' &&
       needs.autofix-preflight.outputs.pushed != 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
@@ -752,10 +752,10 @@ jobs:
   # ── (parallel) Edge-Gateway TS gate ──────────────────────────────────────────
   edge-gateway:
     name: "PR Edge-Gateway TS Gate (typecheck + vitest)"
-    needs: [rank-gate, fast-preflight, priority-retry, branch-freshness, autofix-preflight]
+    needs: [rank-gate, fast-preflight, priority-retry, autofix-preflight]
     if: >-
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      needs.branch-freshness.outputs.fresh == 'true' &&
+      needs.rank-gate.outputs.fresh == 'true' &&
       needs.autofix-preflight.outputs.pushed != 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
@@ -822,53 +822,6 @@ jobs:
         run: python3 ops/ci/check_mcp_policy_parity.py
 
   # ── ①.5 Branch freshness: sync behind PRs BEFORE heavy CI so stale heads never waste a full run ──
-  branch-freshness:
-    name: "PR Branch Freshness (live main sync)"
-    # বাংলা মন্তব্য: ভারী CI (checks/tests/codeql/trivy/osv) চলার আগেই live main
-    # যাচাই ও sync করা হয় — stale PR হলে ~10s-এ আপডেট হয়ে fresh run শুরু হবে,
-    # ৫ মিনিটের ডাবল রান হবে না। auto-merge জবেও শেষে final-freshness রেস-গার্ড থাকে।
-    needs: [rank-gate, fast-preflight, priority-retry]
-    if: >-
-      needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
-      github.event.pull_request.base.ref == 'main' &&
-      !github.event.pull_request.draft &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      contains(fromJSON('["opened", "reopened", "ready_for_review", "synchronize", "submitted"]'), github.event.action)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      actions: read
-      contents: read
-      pull-requests: read
-    outputs:
-      fresh: ${{ steps.freshness.outputs.fresh }}
-    steps:
-      # বাংলা (রিভিউ-ফিক্স, PAT-exposure): এই জবটি PR-tree checkout করে PR-authored
-      # কোড হিসেবে pr_auto_merge_freshness চালাত — SELF_HEAL_PAT/SYNC_PAT
-      # PR-লেখকের কোডের নাগালে চলে যেত। স্ক্রিপ্টটি পুরোপুরি GitHub API-নির্ভর
-      # (PR-tree-এর কোনো ফাইল পড়ে না), তাই trusted main checkout থেকে চালানো
-      # নিরাপদ ও কার্যকারিতা অপরিবর্তিত।
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: main
-          persist-credentials: false
-      - name: Verify live main freshness; update stale PRs and require fresh CI
-        id: freshness
-        env:
-          # GITHUB_TOKEN is read-only for freshness evidence; use an owner/SYNC
-          # PAT only for update-branch so the synchronize event starts fresh CI.
-          GH_TOKEN: ${{ github.token }}
-          PR_UPDATE_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: >-
-          python3 -m ops.ci.pr_auto_merge_freshness
-          --repo "$GITHUB_REPOSITORY"
-          --pr-number "$PR_NUMBER"
-          --expected-head "$EXPECTED_HEAD_SHA"
-          --base-branch main
-
   # ── ③.4 AI PR Review (collective verdict): tiny-AI deterministic signals + LLM panel —
   #      owner_approval.precheck (inside rank-gate) reads the stored verdict to decide
   #      whether the admin hold is needed at all (owner decision 2026-12-21) ──
@@ -877,10 +830,10 @@ jobs:
     # বাংলা মন্তব্য (2026-12-29 perf): ভারী জব (Tier 1/2, CodeQL, Trivy, OSV) শুরু হওয়ার
     # আগেই স্টেল জেনারেটেড ফাইল অটো-রিজেনারেট ও পুশ করা হয়। পুশ হলে ভারী জবগুলো স্কিপ করে
     # নতুন কমিটে একবারে ক্লিন রান হয় (~১৫-২০ রানার-মিনিট সাশ্রয়)।
-    needs: [rank-gate, fast-preflight, priority-retry, branch-freshness]
+    needs: [rank-gate, fast-preflight, priority-retry]
     if: >-
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
-      needs.branch-freshness.outputs.fresh == 'true' &&
+      needs.rank-gate.outputs.fresh == 'true' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -938,6 +891,7 @@ jobs:
     outputs:
       is_rank_1: ${{ steps.check.outputs.is_rank_1 }}
       held: ${{ steps.owner-precheck.outputs.held }}
+      fresh: ${{ steps.freshness.outputs.fresh }}
     permissions:
       actions: write
       contents: write
@@ -999,11 +953,27 @@ jobs:
             echo "is_rank_1=false" >> "$GITHUB_OUTPUT"
             echo "::notice::PR #$PR_NUMBER is not Rank-1 (current Rank-1: #$RANK1); heavy lane skipped until promoted."
           fi
+      - name: Verify live main freshness; update stale PRs and require fresh CI
+        id: freshness
+        if: >-
+          steps.check.outputs.is_rank_1 == 'true' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_UPDATE_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: >-
+          python3 -m ops.ci.pr_auto_merge_freshness
+          --repo "$GITHUB_REPOSITORY"
+          --pr-number "$PR_NUMBER"
+          --expected-head "$EXPECTED_HEAD_SHA"
+          --base-branch main
 
   # ── ④ Auto-merge: all CI, trusted approval decision, and freshness must succeed ──
   auto-merge:
     name: "Auto-Merge (enable squash)"
-    needs: [fast-preflight, priority-retry, checks, tests, battery-coverage, codeql, edge-gateway, trivy, osv-pr, branch-freshness, rank-gate]
+    needs: [fast-preflight, priority-retry, checks, tests, battery-coverage, codeql, edge-gateway, trivy, osv-pr, rank-gate]
     # always() disables Actions' implicit success() shortcut, so enumerate every
     # dependency explicitly. Failure, skipped, cancelled, or unknown all block.
     if: >-
@@ -1017,8 +987,7 @@ jobs:
       needs.edge-gateway.result == 'success' &&
       needs.trivy.result == 'success' &&
       needs.osv-pr.result == 'success' &&
-      needs.branch-freshness.result == 'success' &&
-      needs.branch-freshness.outputs.fresh == 'true' &&
+      needs.rank-gate.outputs.fresh == 'true' &&
       needs.autofix-preflight.outputs.pushed != 'true' &&
       needs.rank-gate.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
@@ -1136,12 +1105,12 @@ jobs:
   # ── ⑥ Security Scan (Trivy + OSV-Scanner PR, folded from security-scan.yml) ──
   trivy:
     name: "Trivy (deps + Dockerfile + secrets)"
-    needs: [rank-gate, branch-freshness, autofix-preflight]
+    needs: [rank-gate, autofix-preflight]
     if: >-
       needs.rank-gate.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
       needs.rank-gate.outputs.held == 'false' &&
-      needs.branch-freshness.outputs.fresh == 'true' &&
+      needs.rank-gate.outputs.fresh == 'true' &&
       needs.autofix-preflight.outputs.pushed != 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
@@ -1181,12 +1150,12 @@ jobs:
 
   osv-pr:
     name: "OSV-Scanner (PR — new vulns only)"
-    needs: [rank-gate, branch-freshness, autofix-preflight]
+    needs: [rank-gate, autofix-preflight]
     if: >-
       needs.rank-gate.result == 'success' &&
       needs.rank-gate.outputs.is_rank_1 == 'true' &&
       needs.rank-gate.outputs.held == 'false' &&
-      needs.branch-freshness.outputs.fresh == 'true' &&
+      needs.rank-gate.outputs.fresh == 'true' &&
       needs.autofix-preflight.outputs.pushed != 'true' &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') &&
       github.event.pull_request.base.ref == 'main' &&
@@ -1237,7 +1206,7 @@ jobs:
     name: "Summarize Workflow Warnings"
     if: always() && needs.rank-gate.outputs.is_rank_1 == 'true'
     continue-on-error: true
-    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, battery-coverage, codeql, edge-gateway, branch-freshness, autofix-preflight, auto-merge, trivy, osv-pr, fail-fast-cancel]
+    needs: [rank-gate, fast-preflight, priority-retry, checks, tests, battery-coverage, codeql, edge-gateway, autofix-preflight, auto-merge, trivy, osv-pr, fail-fast-cancel]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
