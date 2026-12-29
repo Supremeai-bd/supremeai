@@ -1,7 +1,6 @@
 from unittest.mock import patch
 
 import pytest
-
 from core.observability.log_batcher import LogBatcherError, SupremeLogBatcher
 
 
