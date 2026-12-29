@@ -29,7 +29,6 @@ from __future__ import annotations
 import socket
 
 import pytest
-
 from core.security.protection.ssrf_protection import (
     SSRFProtection,
     SSRFValidationResult,
