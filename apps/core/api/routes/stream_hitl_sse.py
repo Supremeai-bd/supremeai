@@ -17,12 +17,12 @@ import asyncio
 import json
 from collections.abc import AsyncIterator
 
+from core.messaging.event_bus import ErrorEvent, error_event_bus
+from core.monitoring.logging_config import logger
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
 from api.deps import get_current_user_token
-from core.messaging.event_bus import ErrorEvent, error_event_bus
-from core.monitoring.logging_config import logger
 
 router = APIRouter(prefix="/api/v1/stream", tags=["SSE HITL Stream"])
 
