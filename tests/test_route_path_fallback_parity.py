@@ -40,7 +40,7 @@ def _load_fallback() -> object:
                         if isinstance(stmt, ast.FunctionDef) and stmt.name == "normalize_route_path":
                             ns: dict = {"re": re}
                             mod = ast.Module(body=handler.body, type_ignores=[])
-                            exec(compile(mod, str(SRC), "exec"), ns)  # noqa: S102 - নিজস্ব ফাইলের fallback শাখা পরীক্ষা
+                            exec(compile(mod, str(SRC), "exec"), ns)  # noqa: S102  # nosemgrep: semgrep.supremeai-no-raw-eval - নিজস্ব ফাইলের fallback শাখা পরীক্ষা
                             return ns["normalize_route_path"]
     raise AssertionError("metrics_exporter.py-তে ImportError-fallback normalize_route_path পাওয়া যায়নি")
 
