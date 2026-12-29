@@ -11,8 +11,8 @@ from core.circles.bootstrap import (  # Issue #2476: singleton moved to composit
 from core.circles.centers.base import CircleCenter, LocalCapability
 from core.circles.contracts import (
     CircleName,
-    ExecutionStatus,
     CirclePolicyDecision,
+    ExecutionStatus,
     RiskLevel,
 )
 from core.circles.envelopes import (
