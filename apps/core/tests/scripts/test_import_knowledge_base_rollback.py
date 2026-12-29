@@ -22,7 +22,7 @@ if not (_scripts_dir / "import_knowledge_base.py").is_file():
         allow_module_level=True,
     )
 
-from import_knowledge_base import (  # noqa: E402
+from import_knowledge_base import (
     capture_rollback_snapshot,
     content_hash,
     rollback_knowledge,
