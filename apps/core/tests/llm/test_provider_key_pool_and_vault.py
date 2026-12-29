@@ -1,7 +1,7 @@
 """Regression tests for _ProviderKeyPool plural/comma-split discovery and ApiKeyVault google->GEMINI_API_KEY alias."""
 
-from core.security.api_key_vault import ApiKeyVault
 from core.llm.llm_gateway.registry import _MODEL_KEY_MAP, _ProviderKeyPool
+from core.security.api_key_vault import ApiKeyVault
 
 
 def test_provider_key_pool_discovers_plural_api_keys_and_dedups(monkeypatch):
