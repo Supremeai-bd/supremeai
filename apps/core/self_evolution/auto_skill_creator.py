@@ -21,9 +21,9 @@ repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", 
 if repo_root not in sys.path:
     sys.path.insert(0, repo_root)
 
+from core.database.tenant_db import TenantAwareFirestore
 from core.monitoring.logging_config import logger
 from core.self_evolution.fitness_engine import FitnessEngine
-from core.database.tenant_db import TenantAwareFirestore
 
 try:
     try:
@@ -75,7 +75,7 @@ MOCKED_SKILL_WRITES: list[dict[str, Any]] = []
 class _RecordingMockDoc:
     """Test-env-only document mock that RECORDS writes instead of discarding."""
 
-    def set(self, data=None, merge=False, **kwargs):  # noqa: ANN001, ANN003
+    def set(self, data=None, merge=False, **kwargs):
         MOCKED_SKILL_WRITES.append({"data": data, "merge": merge, **kwargs})
         return None
 
@@ -83,7 +83,7 @@ class _RecordingMockDoc:
 class _RecordingMockRef:
     """Test-env-only collection mock that RECORDS writes instead of discarding."""
 
-    def document(self, *args, **kwargs):  # noqa: ANN002, ANN003
+    def document(self, *args, **kwargs):
         return _RecordingMockDoc()
 
 
@@ -233,6 +233,7 @@ class AutoSkillCreator:
         start_time = time.time()
 
         from core.llm.llm_gateway import llm_gateway
+
         from skills.schema import UniversalSkillSchema
 
         logger.info(
@@ -476,7 +477,10 @@ asyncio.run(_supreme_test_run())
             )
 
             # 1. Multi-factor Evidence-Backed Fitness Evaluation
-            from core.evolution.artifact_integrity import ArtifactIntegrityGate, canonical_artifact_hash
+            from core.evolution.artifact_integrity import (
+                ArtifactIntegrityGate,
+                canonical_artifact_hash,
+            )
             from core.evolution.benchmark_runner import get_benchmark_runner
             from core.evolution.change_proposal import ChangeType, ProposalState, get_change_manager
             from core.evolution.fitness_evaluator import get_fitness_evaluator
