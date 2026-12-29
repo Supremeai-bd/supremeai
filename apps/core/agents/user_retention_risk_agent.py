@@ -25,13 +25,14 @@ from typing import Any
 from core.brain.model_router import ModelRouter
 from core.cache import get_cache
 from core.cache.config_cache import config_cache
-from core.monitoring.logging_config import logger
-from core.database.tenant_db import TenantAwareFirestore
-
 
 # ── Enums & Constants ───────────────────────────────────────────────────────
 # Duplicate of the canonical RiskLevel (identical values). Now one source.
-from core.contracts.canonical import RiskLevel  # noqa: F401
+from core.contracts.canonical import RiskLevel
+from core.database.tenant_db import TenantAwareFirestore
+from core.monitoring.logging_config import logger
+
+
 class UserSegment(StrEnum):
     """Automatic user segments."""
 
