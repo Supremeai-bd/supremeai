@@ -62,7 +62,7 @@ class CapabilityRequest(BaseModel):
     payload: Mapping[str, Any] = Field(default_factory=dict)
 
 
-class PolicyDecision(BaseModel):
+class CirclePolicyDecision(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     allowed: bool

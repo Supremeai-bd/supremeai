@@ -11,7 +11,7 @@ from enum import StrEnum
 from typing import Any
 
 from core.policy.execution_policy import (
-    ExecutionMode,
+    RoutingExecutionMode,
     ProviderBudget,
     TaskClass,
     choose_execution,
@@ -51,7 +51,7 @@ class ExecutionPlan:
 
     task_id: str
     tenant_id: str
-    mode: ExecutionMode
+    mode: RoutingExecutionMode
     adapter: AdapterKind | None
     provider: str | None
     reason: str
@@ -83,13 +83,13 @@ def build_execution_plan(
     )
 
     adapter_map = {
-        ExecutionMode.SERVER: AdapterKind.SERVER,
-        ExecutionMode.QUEUED: AdapterKind.SERVER,
-        ExecutionMode.CLIENT: AdapterKind.CLIENT,
-        ExecutionMode.BYOC: AdapterKind.BYOC,
-        ExecutionMode.RESEARCH: AdapterKind.RESEARCH,
-        ExecutionMode.CACHE: None,
-        ExecutionMode.UNAVAILABLE: None,
+        RoutingExecutionMode.SERVER: AdapterKind.SERVER,
+        RoutingExecutionMode.QUEUED: AdapterKind.SERVER,
+        RoutingExecutionMode.CLIENT: AdapterKind.CLIENT,
+        RoutingExecutionMode.BYOC: AdapterKind.BYOC,
+        RoutingExecutionMode.RESEARCH: AdapterKind.RESEARCH,
+        RoutingExecutionMode.CACHE: None,
+        RoutingExecutionMode.UNAVAILABLE: None,
     }
 
     adapter = adapter_map.get(decision.mode)

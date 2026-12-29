@@ -45,7 +45,7 @@ class ProviderBudget:
 
 @dataclass(frozen=True)
 class ExecutionDecision:
-    mode: ExecutionMode
+    mode: RoutingExecutionMode
     provider: str | None
     reason: str
     degraded: bool = False
@@ -62,13 +62,13 @@ def choose_execution(
 ) -> ExecutionDecision:
     """Choose the cheapest valid path without bypassing provider controls."""
     if cache_hit:
-        return ExecutionDecision(ExecutionMode.CACHE, None, "cache_hit")
+        return ExecutionDecision(RoutingExecutionMode.CACHE, None, "cache_hit")
 
     if task_class is TaskClass.LOCAL_SAFE and client_available:
-        return ExecutionDecision(ExecutionMode.CLIENT, None, "local_safe_client_execution")
+        return ExecutionDecision(RoutingExecutionMode.CLIENT, None, "local_safe_client_execution")
 
     if task_class is TaskClass.PRIVATE_DATA and byoc_available:
-        return ExecutionDecision(ExecutionMode.BYOC, None, "explicit_user_owned_execution")
+        return ExecutionDecision(RoutingExecutionMode.BYOC, None, "explicit_user_owned_execution")
 
     eligible = [
         p
@@ -81,19 +81,19 @@ def choose_execution(
         degraded = provider.remaining_ratio < 0.30
         if task_class in (TaskClass.QUEUED_HEAVY, TaskClass.BROWSER_ONLY, TaskClass.RESEARCH):
             return ExecutionDecision(
-                ExecutionMode.QUEUED, provider.name, "bounded_async_execution", degraded
+                RoutingExecutionMode.QUEUED, provider.name, "bounded_async_execution", degraded
             )
         return ExecutionDecision(
-            ExecutionMode.SERVER, provider.name, "authorized_quota_available", degraded
+            RoutingExecutionMode.SERVER, provider.name, "authorized_quota_available", degraded
         )
 
     if byoc_available and not urgent:
-        return ExecutionDecision(ExecutionMode.BYOC, None, "provider_quota_exhausted")
+        return ExecutionDecision(RoutingExecutionMode.BYOC, None, "provider_quota_exhausted")
     if task_class is TaskClass.RESEARCH:
         return ExecutionDecision(
-            ExecutionMode.RESEARCH, None, "provider_supported_research_only", degraded=True
+            RoutingExecutionMode.RESEARCH, None, "provider_supported_research_only", degraded=True
         )
-    return ExecutionDecision(ExecutionMode.UNAVAILABLE, None, "no_authorized_capacity")
+    return ExecutionDecision(RoutingExecutionMode.UNAVAILABLE, None, "no_authorized_capacity")
 
 
-__all__ = ["ExecutionDecision", "ExecutionMode", "ProviderBudget", "TaskClass", "choose_execution"]
+__all__ = ["ExecutionDecision", "RoutingExecutionMode", "ProviderBudget", "TaskClass", "choose_execution"]

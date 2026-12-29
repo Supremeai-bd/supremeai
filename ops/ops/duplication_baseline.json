@@ -1,11 +1,11 @@
 {
   "schema": "duplication-baseline/1",
-  "updated": "2026-12-01",
-  "authority": "Issue #1102 root duplication audit — permanent guards. Every counter is a CEILING: it may only fall.",
-  "notes": "Measured by ops/ci/duplication_guard.py. Regenerate ONLY to lower a number. Raising one requires an explicit, reviewed justification — that is the whole point of the ratchet.",
+  "updated": "2026-12-27",
+  "authority": "Issue #1102 root duplication audit \u2014 permanent guards. Every counter is a CEILING: it may only fall.",
+  "notes": "Measured by ops/ci/duplication_guard.py. Regenerate ONLY to lower a number. Raising one requires an explicit, reviewed justification \u2014 that is the whole point of the ratchet.",
   "counts": {
     "duplicate_class_names": 240,
-    "divergent_enums": 17,
+    "divergent_enums": 0,
     "unregistered_mirrors": 0,
     "crlf_only": 100,
     "mixed_endings": 9,
@@ -253,25 +253,7 @@
     "WebhookPayload",
     "_ClientShim"
   ],
-  "divergent_enums": [
-    "AlertSeverity",
-    "AttackType",
-    "DeploymentStatus",
-    "ExecutionMode",
-    "ExecutionStatus",
-    "MetricType",
-    "PolicyDecision",
-    "PolicyScope",
-    "ProposalState",
-    "ProviderStatus",
-    "RiskLevel",
-    "Role",
-    "Severity",
-    "TaskState",
-    "TaskStatus",
-    "TaskType",
-    "VulnerabilityType"
-  ],
+  "divergent_enums": [],
   "mixed_ending_files": [
     "core/api/__init__.py",
     "core/context_engine/__init__.py",
@@ -285,5 +267,26 @@
   ],
   "measured_at": "2026-12-02T00:00:00Z",
   "unregistered_mirrors": [],
-  "ratchet_note": "Lowered 2026-12-02 by the HealthStatus/TaskType consolidation (PRs #1112, #1115, #1117, #1119, #1121): duplicate class names 241 -> 240, divergent enums 18 -> 17. HealthStatus no longer diverges. Every counter may only fall from here."
+  "ratchet_note": "Lowered 2026-12-02 by the HealthStatus/TaskType consolidation (PRs #1112, #1115, #1117, #1119, #1121): duplicate class names 241 -> 240, divergent enums 18 -> 17. HealthStatus no longer diverges. Every counter may only fall from here.",
+  "canonical_enums": {
+    "ExecutionStatus": "core/contracts/canonical.py",
+    "PolicyDecision": "core/contracts/canonical.py",
+    "Severity": "core/contracts/canonical.py",
+    "AlertSeverity": "core/contracts/canonical.py",
+    "TaskStatus": "core/contracts/canonical.py",
+    "TaskState": "core/contracts/canonical.py",
+    "DeploymentStatus": "core/contracts/canonical.py",
+    "AttackType": "core/contracts/canonical.py",
+    "MetricType": "core/contracts/canonical.py",
+    "ProviderStatus": "core/contracts/canonical.py",
+    "VulnerabilityType": "core/contracts/canonical.py",
+    "PolicyScope": "core/contracts/canonical.py",
+    "RiskLevel": "core/contracts/canonical.py",
+    "TaskType": "core/contracts/canonical_status.py"
+  },
+  "domain_scoped_name_aliases": [
+    "Role: core/security/authentication/rbac.py (OWNER/ADMIN/OPERATOR/VIEWER) vs generated gateway_models.py chat roles (system/user/assistant) - distinct domains",
+    "TaskType = QueuedTaskType alias in core/models/pending_tasks.py (same underlying enum, not a competing vocabulary)",
+    "RiskLevel Literal in mcp_runtime/mcp_policy.py (R0-R6 risk tiers) is a distinct domain from canonical RiskLevel"
+  ]
 }

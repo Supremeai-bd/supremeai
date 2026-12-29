@@ -26,7 +26,7 @@ from core.circles.contracts import (
     ExecutionContext,
     ExecutionResult,
     ExecutionStatus,
-    PolicyDecision,
+    CirclePolicyDecision,
     RiskLevel,
 )
 from core.circles.envelopes import (
@@ -50,7 +50,7 @@ __all__ = [
     "ExecutionContext",
     "ExecutionResult",
     "ExecutionStatus",
-    "PolicyDecision",
+    "CirclePolicyDecision",
     "RiskLevel",
     # envelopes (FCC wire contract)
     "ExecutionEnvelope",

@@ -12,14 +12,14 @@ from .contracts import (
     EventEnvelope,
     ExecutionResult,
     ExecutionStatus,
-    PolicyDecision,
+    CirclePolicyDecision,
     VerificationResult,
 )
 from .event_journal import circle_event_journal
 
 CapabilityHandler = Callable[[CapabilityRequest], Awaitable[Any] | Any]
 PolicyEvaluator = Callable[
-    [CapabilityRequest], Awaitable[PolicyDecision] | PolicyDecision | Awaitable[bool] | bool
+    [CapabilityRequest], Awaitable[CirclePolicyDecision] | CirclePolicyDecision | Awaitable[bool] | bool
 ]
 
 
@@ -105,15 +105,15 @@ class CircleRegistry:
                 capability=request.capability.name,
             )
 
-        policy = PolicyDecision(allowed=True)
+        policy = CirclePolicyDecision(allowed=True)
         if self._policy_evaluator is not None:
             decision = self._policy_evaluator(request)
             if hasattr(decision, "__await__"):
                 decision = await decision
             policy = (
                 decision
-                if isinstance(decision, PolicyDecision)
-                else PolicyDecision(allowed=bool(decision))
+                if isinstance(decision, CirclePolicyDecision)
+                else CirclePolicyDecision(allowed=bool(decision))
             )
             if not policy.allowed:
                 return ExecutionResult(

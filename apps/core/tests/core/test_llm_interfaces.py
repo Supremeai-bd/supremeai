@@ -19,50 +19,50 @@ from typing import Any
 
 import pytest
 
-from core.llm.interfaces import ExecutionMode, ModelProvider
+from core.llm.interfaces import InferenceExecutionMode, ModelProvider
 
 
 class TestExecutionMode:
-    """ExecutionMode StrEnum — কোন execution mode-এ কাজ চলবে সেটি নির্ধারণ করে।"""
+    """InferenceExecutionMode StrEnum — কোন execution mode-এ কাজ চলবে সেটি নির্ধারণ করে।"""
 
     def test_cloud_mode_value(self):
-        # Given: ExecutionMode enum
+        # Given: InferenceExecutionMode enum
         # When: accessing CLOUD member
         # Then: string value is "cloud"
-        assert ExecutionMode.CLOUD == "cloud"
+        assert InferenceExecutionMode.CLOUD == "cloud"
 
     def test_local_mode_value(self):
-        assert ExecutionMode.LOCAL == "local"
+        assert InferenceExecutionMode.LOCAL == "local"
 
     def test_auto_mode_value(self):
-        assert ExecutionMode.AUTO == "auto"
+        assert InferenceExecutionMode.AUTO == "auto"
 
     def test_all_modes_present(self):
         # Boundary: ensure exactly 3 modes exist (no drift)
-        all_modes = {ExecutionMode.CLOUD, ExecutionMode.LOCAL, ExecutionMode.AUTO}
+        all_modes = {InferenceExecutionMode.CLOUD, InferenceExecutionMode.LOCAL, InferenceExecutionMode.AUTO}
         assert len(all_modes) == 3
 
     def test_str_representation_matches_value(self):
         # StrEnum: str(mode) == mode.value (not the class repr)
-        assert str(ExecutionMode.CLOUD) == "cloud"
-        assert str(ExecutionMode.LOCAL) == "local"
-        assert str(ExecutionMode.AUTO) == "auto"
+        assert str(InferenceExecutionMode.CLOUD) == "cloud"
+        assert str(InferenceExecutionMode.LOCAL) == "local"
+        assert str(InferenceExecutionMode.AUTO) == "auto"
 
     def test_mode_comparable_to_plain_string(self):
         # বাংলা: StrEnum সরাসরি plain string-এর সাথে comparable
-        assert ExecutionMode.CLOUD == "cloud"
+        assert InferenceExecutionMode.CLOUD == "cloud"
 
     def test_mode_hashable_in_dict(self):
         # Boundary: enum কে dict key হিসেবে ব্যবহার করা যায়
-        mapping = {ExecutionMode.CLOUD: "cloud-handler", ExecutionMode.LOCAL: "local-handler"}
-        assert mapping[ExecutionMode.CLOUD] == "cloud-handler"
-        assert mapping[ExecutionMode.LOCAL] == "local-handler"
+        mapping = {InferenceExecutionMode.CLOUD: "cloud-handler", InferenceExecutionMode.LOCAL: "local-handler"}
+        assert mapping[InferenceExecutionMode.CLOUD] == "cloud-handler"
+        assert mapping[InferenceExecutionMode.LOCAL] == "local-handler"
 
     def test_mode_in_set_membership(self):
-        allowed = {ExecutionMode.CLOUD, ExecutionMode.AUTO}
-        assert ExecutionMode.CLOUD in allowed
-        assert ExecutionMode.AUTO in allowed
-        assert ExecutionMode.LOCAL not in allowed
+        allowed = {InferenceExecutionMode.CLOUD, InferenceExecutionMode.AUTO}
+        assert InferenceExecutionMode.CLOUD in allowed
+        assert InferenceExecutionMode.AUTO in allowed
+        assert InferenceExecutionMode.LOCAL not in allowed
 
 
 class TestModelProviderProtocol:

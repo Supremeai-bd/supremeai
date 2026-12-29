@@ -51,7 +51,7 @@ class CapabilityDefinition:
 
 
 @dataclass
-class PolicyDecision:
+class CapabilityPolicyDecision:
     allowed: bool
     reason: str
     preview_only: bool = False
@@ -60,7 +60,7 @@ class PolicyDecision:
 
 
 class PolicyProvider(Protocol):
-    def decide(self, definition: CapabilityDefinition, subject_scopes: frozenset[str]) -> PolicyDecision:
+    def decide(self, definition: CapabilityDefinition, subject_scopes: frozenset[str]) -> CapabilityPolicyDecision:
         ...
 
 
@@ -71,16 +71,16 @@ class StaticPolicyProvider:
         self.deny = deny or set()
         self.one_time_for_risk = tuple(one_time_for_risk)
 
-    def decide(self, definition: CapabilityDefinition, subject_scopes: frozenset[str]) -> PolicyDecision:
+    def decide(self, definition: CapabilityDefinition, subject_scopes: frozenset[str]) -> CapabilityPolicyDecision:
         if definition.name in self.deny:
-            return PolicyDecision(False, f"'{definition.name}' dynamic policy দিয়ে deny করা (admin restriction)।", risk_level=definition.risk_level)
+            return CapabilityPolicyDecision(False, f"'{definition.name}' dynamic policy দিয়ে deny করা (admin restriction)।", risk_level=definition.risk_level)
         if definition.admin_only and "admin" not in subject_scopes:
-            return PolicyDecision(False, "Admin scope required।", risk_level=definition.risk_level)
+            return CapabilityPolicyDecision(False, "Admin scope required।", risk_level=definition.risk_level)
         if definition.required_scope and definition.required_scope not in subject_scopes and "*" not in subject_scopes:
-            return PolicyDecision(False, f"Scope '{definition.required_scope}' প্রয়োজন, subject-এর কাছে নেই।", risk_level=definition.risk_level)
+            return CapabilityPolicyDecision(False, f"Scope '{definition.required_scope}' প্রয়োজন, subject-এর কাছে নেই।", risk_level=definition.risk_level)
         if definition.risk_level in self.one_time_for_risk or definition.destructive:
-            return PolicyDecision(True, "অনুমোদিত, তবে একবারের approval token লাগবে।", requires_one_time_approval=True, risk_level=definition.risk_level)
-        return PolicyDecision(True, "অনুমোদিত।", risk_level=definition.risk_level)
+            return CapabilityPolicyDecision(True, "অনুমোদিত, তবে একবারের approval token লাগবে।", requires_one_time_approval=True, risk_level=definition.risk_level)
+        return CapabilityPolicyDecision(True, "অনুমোদিত।", risk_level=definition.risk_level)
 
 
 # ---------------------------------------------------------------- one-time token
@@ -121,7 +121,7 @@ class CapabilitySeam:
     def register(self, definition: CapabilityDefinition) -> None:
         self._definitions[definition.name] = definition
 
-    def preview(self, capability: str, subject_scopes: frozenset[str]) -> PolicyDecision:
+    def preview(self, capability: str, subject_scopes: frozenset[str]) -> CapabilityPolicyDecision:
         """Execution ছাড়া সিদ্ধান্ত দেখা — viewer scope-এর জন্যও নিরাপদ।"""
         d = self.provider.decide(self._definitions[capability], subject_scopes)
         d.preview_only = True
@@ -134,15 +134,15 @@ class CapabilitySeam:
         subject_scopes: frozenset[str],
         granted_tier: SandboxTier = SandboxTier.READ_ONLY,
         approval_token: str | None = None,
-    ) -> PolicyDecision:
+    ) -> CapabilityPolicyDecision:
         definition = self._definitions[capability]
         decision = self.provider.decide(definition, subject_scopes)
         if not decision.allowed:
             return decision
         if _TIER_ORDER[granted_tier] < _TIER_ORDER[definition.sandbox_tier]:
             if approval_token and self.tokens.redeem(approval_token, capability, subject):
-                return PolicyDecision(True, "one-time approval দিয়ে sandbox tier escalation অনুমোদিত।", risk_level=definition.risk_level)
-            return PolicyDecision(
+                return CapabilityPolicyDecision(True, "one-time approval দিয়ে sandbox tier escalation অনুমোদিত।", risk_level=definition.risk_level)
+            return CapabilityPolicyDecision(
                 False,
                 f"Sandbox tier '{definition.sandbox_tier}' প্রয়োজন, granted '{granted_tier}'। one-time approval নিন।",
                 requires_one_time_approval=True,
@@ -150,8 +150,8 @@ class CapabilitySeam:
             )
         if decision.requires_one_time_approval:
             if approval_token and self.tokens.redeem(approval_token, capability, subject):
-                return PolicyDecision(True, "one-time approval token গৃহীত।", risk_level=definition.risk_level)
-            return PolicyDecision(False, "এই capability-র জন্য one-time approval token প্রয়োজন।", requires_one_time_approval=True, risk_level=definition.risk_level)
+                return CapabilityPolicyDecision(True, "one-time approval token গৃহীত।", risk_level=definition.risk_level)
+            return CapabilityPolicyDecision(False, "এই capability-র জন্য one-time approval token প্রয়োজন।", requires_one_time_approval=True, risk_level=definition.risk_level)
         return decision
 
 

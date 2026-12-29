@@ -12,7 +12,7 @@ from core.circles.centers.base import CircleCenter, LocalCapability
 from core.circles.contracts import (
     CircleName,
     ExecutionStatus,
-    PolicyDecision,
+    CirclePolicyDecision,
     RiskLevel,
 )
 from core.circles.envelopes import (
@@ -97,7 +97,7 @@ class GovernanceCoreTests(unittest.TestCase):
 
     def test_global_policy_deny_is_audited(self) -> None:
         core, journal = self._core(
-            policy_evaluator=lambda envelope: PolicyDecision(
+            policy_evaluator=lambda envelope: CirclePolicyDecision(
                 allowed=False, reason="tenant suspended"
             )
         )

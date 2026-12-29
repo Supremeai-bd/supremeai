@@ -8,7 +8,7 @@ import json
 from typing import Any
 
 from core.monitoring.logging_config import logger
-from core.evolution.change_proposal import ChangeProposalManager, ProposalState, get_change_manager
+from core.evolution.change_proposal import ChangeProposalManager, ChangeProposalState, get_change_manager
 
 
 def canonical_artifact_hash(code: str, schema: dict[str, Any] | None = None) -> str:
@@ -39,7 +39,7 @@ class ArtifactIntegrityGate:
             )
             return False
 
-        if proposal.state != ProposalState.PROMOTED:
+        if proposal.state != ChangeProposalState.PROMOTED:
             logger.error(
                 f"🚨 Integrity Gate Blocked: Proposal [{proposal_id}] is in state {proposal.state.value}, not PROMOTED."
             )

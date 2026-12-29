@@ -1,7 +1,7 @@
 import pytest
 
 from core.kernel.dispatcher import SupremeKernel
-from core.kernel.interface import CircleScope, ExecutionMode, KernelRequest
+from core.kernel.interface import CircleScope, KernelExecutionMode, KernelRequest
 
 
 @pytest.mark.asyncio
@@ -10,7 +10,7 @@ async def test_supreme_kernel_dispatch_unregistered():
     req = KernelRequest(
         target_circle=CircleScope.EXECUTION,
         capability="non_existent.test_action",
-        mode=ExecutionMode.SYNC,
+        mode=KernelExecutionMode.SYNC,
         actor_id="test_actor",
         tenant_id="test_tenant",
     )
@@ -37,7 +37,7 @@ async def test_supreme_kernel_dispatch_registered_mock():
     req = KernelRequest(
         target_circle=CircleScope.EXECUTION,
         capability="test.mock_action",
-        mode=ExecutionMode.SYNC,
+        mode=KernelExecutionMode.SYNC,
         actor_id="test_actor",
         tenant_id="test_tenant",
     )
@@ -95,7 +95,7 @@ async def test_kernel_journals_dispatch_through_audit_primitive():
     req = KernelRequest(
         target_circle=CircleScope.EXECUTION,
         capability="test.audited_action",
-        mode=ExecutionMode.SYNC,
+        mode=KernelExecutionMode.SYNC,
         actor_id="actor_1",
         tenant_id="tenant_1",
     )
@@ -128,7 +128,7 @@ async def test_kernel_audit_failure_never_breaks_dispatch():
     req = KernelRequest(
         target_circle=CircleScope.EXECUTION,
         capability="test.audit_bomb",
-        mode=ExecutionMode.SYNC,
+        mode=KernelExecutionMode.SYNC,
         actor_id="actor_1",
         tenant_id="tenant_1",
     )

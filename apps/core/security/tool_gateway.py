@@ -54,13 +54,13 @@ _ROLE_REQUIRED_BY_RISK = {"high": "admin", "critical": "admin"}
 class ToolPolicyViolation(Exception):
     """Raised when a tool invocation is denied by the policy gateway."""
 
-    def __init__(self, decision: PolicyDecision) -> None:
+    def __init__(self, decision: ToolPolicyDecision) -> None:
         self.decision = decision
         super().__init__(decision.reason or "Tool invocation denied by policy")
 
 
 @dataclass
-class PolicyDecision:
+class ToolPolicyDecision:
     """Result of a policy evaluation (AUD-3.2: one decision shape everywhere)."""
 
     allowed: bool
@@ -85,7 +85,7 @@ class PolicyDecision:
         }
 
 
-def _audit(event: str, decision: PolicyDecision, detail: dict[str, Any] | None = None) -> None:
+def _audit(event: str, decision: ToolPolicyDecision, detail: dict[str, Any] | None = None) -> None:
     """Emit a security audit event for the tool lifecycle (AUD-3.8).
 
     Best-effort: auditing must never break the execution path, but every event
@@ -159,7 +159,7 @@ class ToolPolicyGateway:
         risk: str | None = None,
         estimated_cost: float = 0.0,
         action: str = "execute",
-    ) -> PolicyDecision:
+    ) -> ToolPolicyDecision:
         """Run tenant+user+role+risk+budget checks before a tool executes."""
         user_id = (user or {}).get("sub")
         role = str((user or {}).get("role", "")).lower()
@@ -205,7 +205,7 @@ class ToolPolicyGateway:
                 checks["budget"] = effective_risk in ("low", "medium")
 
         allowed = all(checks.values())
-        decision = PolicyDecision(
+        decision = ToolPolicyDecision(
             allowed=allowed,
             tool_name=tool_name,
             user_id=user_id,
@@ -225,7 +225,7 @@ class ToolPolicyGateway:
         user: dict[str, Any] | None,
         risk: str | None = None,
         estimated_cost: float = 0.0,
-    ) -> PolicyDecision:
+    ) -> ToolPolicyDecision:
         """Evaluate and raise :class:`ToolPolicyViolation` when denied."""
         decision = await self.evaluate(
             tool_name=tool_name,
@@ -272,9 +272,9 @@ class _AuditedExecution:
         self._user = user
         self._risk = risk
         self._cost = estimated_cost
-        self.decision: PolicyDecision | None = None
+        self.decision: ToolPolicyDecision | None = None
 
-    async def __aenter__(self) -> PolicyDecision:
+    async def __aenter__(self) -> ToolPolicyDecision:
         self.decision = await self._gateway.enforce(self._tool, self._user, self._risk, self._cost)
         _audit("execution", self.decision, {"phase": "start"})
         return self.decision

@@ -35,7 +35,7 @@ from ...messaging.event_bus import (  # Fixed import path - using relative impor
     error_event_bus,
 )
 from ...observability.interfaces import PrivacyMode
-from ..interfaces import ExecutionMode
+from ..interfaces import InferenceExecutionMode
 from ..prompt_utils import (
     compress_prompt_messages,
     normalize_prompt,  # Fixed import path - using relative import
@@ -304,9 +304,9 @@ class CompletionMixin:
         # Do not coalesce private inference: an attribution context alone
         # cannot prove the same verified owner, session, or BYOK credential.
         last_exception: Exception | None = None
-        mode = kwargs.pop("mode", getattr(self, "mode", ExecutionMode.AUTO))
+        mode = kwargs.pop("mode", getattr(self, "mode", InferenceExecutionMode.AUTO))
 
-        if mode in (ExecutionMode.LOCAL, ExecutionMode.AUTO):
+        if mode in (InferenceExecutionMode.LOCAL, InferenceExecutionMode.AUTO):
             if self.local_adapter is not None and await self.local_adapter.health_check():
                 local_model = kwargs.pop("local_model", "llama3.2")
                 try:
@@ -326,9 +326,9 @@ class CompletionMixin:
                     }
                 except Exception as e:
                     logger.warning(f"[LLMGateway] Local execution failed: {e}")
-                    if mode == ExecutionMode.LOCAL:
+                    if mode == InferenceExecutionMode.LOCAL:
                         raise e
-            elif mode == ExecutionMode.LOCAL:
+            elif mode == InferenceExecutionMode.LOCAL:
                 raise RuntimeError("Local execution requested but Ollama is not healthy.")
 
         # Sprint 3: pre-call token estimate so actual-vs-estimated can be

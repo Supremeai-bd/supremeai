@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from api.deps import get_current_tenant, get_current_user_token
 from core.kernel.dispatcher import supreme_kernel
-from core.kernel.interface import CircleScope, ExecutionMode, KernelRequest, KernelResponse
+from core.kernel.interface import CircleScope, KernelExecutionMode, KernelRequest, KernelResponse
 
 router = APIRouter(
     prefix="/api/v1/kernel",
@@ -26,7 +26,7 @@ router = APIRouter(
 class InboundDispatchRequest(BaseModel):
     target_circle: CircleScope
     capability: str = Field(min_length=1, max_length=160)
-    mode: ExecutionMode = ExecutionMode.SYNC
+    mode: KernelExecutionMode = KernelExecutionMode.SYNC
     payload: dict[str, Any] = Field(default_factory=dict)
     metadata: dict[str, Any] = Field(default_factory=dict)
     deadline_ms: int = Field(default=30_000, ge=1, le=300_000)
