@@ -14,10 +14,11 @@ def _bootstrap():
 
 _bootstrap()
 
-from brain.langgraph_agent import SupremeOrchestrator
-from brain.model_router import ModelRouter
 from core.admin_god import AdminGodLayer
 from core.universal_rules import UniversalRulesEngine
+
+from brain.langgraph_agent import SupremeOrchestrator
+from brain.model_router import ModelRouter
 
 
 def test_model_router_fallback():
