@@ -14,14 +14,13 @@ from unittest.mock import MagicMock
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import pytest  # noqa: E402
-
-from core.persistence import pooled_pg  # noqa: E402
-from core.runs.graph_job_runner import (  # noqa: E402
+import pytest
+from core.persistence import pooled_pg
+from core.runs.graph_job_runner import (
     GraphJobRunner,
     map_graph_final_state,
 )
-from core.runs.stategraph import END, StateGraph  # noqa: E402
+from core.runs.stategraph import END, StateGraph
 
 _OK = {"success": True, "provider": "openrouter", "text": "long task done", "cost": 0.01}
 _FAIL = {"success": False, "provider": "openrouter", "error": "provider down", "cost": 0.001}
@@ -345,11 +344,10 @@ def test_routes_start_status_events_resume(monkeypatch, fake_pg):
 
 
 def test_routes_require_auth(monkeypatch):
-    from fastapi import FastAPI
-    from fastapi.testclient import TestClient
-
     from core.api.routes import long_tasks as lt
     from core.config import settings
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
 
     # conftest ALLOW_TEST_AUTH_BYPASS=true দেয় (explicit test opt-in) — এখানে
     # bypass বন্ধ করে প্রকৃত 401 contract যাচাই করছি।
