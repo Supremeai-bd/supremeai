@@ -77,7 +77,7 @@ def test_quota_guard_mcp_uses_registry_account() -> None:
 
 def test_budget_guard_mcp_entry_matches_registry() -> None:
     guard = _load("ops/ci/render_build_budget_guard.py")
-    entry = next(s for s in guard.SERVICES if s["role"] == "mcp")
+    entry = next(s for s in guard.SERVICES if s["role"] == "mcp_blue")
     assert entry["name"] == MCP["render_name"]
     # বাংলা মন্তব্য (#1534): key_env/fallback_key জোড়া সরে গেছে — কি এখন SSOT
     # রেজলভার থেকে আসে; তাই চুক্তি যাচাই: কেবল canonical/alias সেটে রেজলভ হয়।

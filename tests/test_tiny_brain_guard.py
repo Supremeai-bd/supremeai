@@ -155,7 +155,7 @@ def test_render_requires_exact_sha_or_an_eligible_successful_fallback(
     ("ops/ci/gh_transport.py", "gate"), ("ops/__init__.py", "gate"),
     (".github/actions/sync-pr-queue/action.yml", "gate"),
     ("ops/ci/_repo_bootstrap.py", "gate"),
-    ("apps/core/alembic_migrations/example.py", "data"), ("infrastructure/supabase/migrations/1.sql", "data"),
+    ("apps/core/alembic_migrations/example.py", "data"), ("infra/supabase/migrations/1.sql", "data"),
     ("apps/gateway/service/keygen.py", "secret"), ("ops/runtime/infisical_bootstrap.py", "secret"),
     ("apps/core/api/dependencies.py", "secret"), ("apps/core/security/policy.py", "secret"), ("deploy/.env.production", "secret"),
     ("render.yaml", "deploy"), ("ops/ci/render_trigger_deploy.py", "deploy"),
@@ -172,7 +172,7 @@ def test_admin_critical_changes_need_owner_review(snapshot, path, category):
     "gateway/provider_chain.py", "gateway/main.py", "gateway/service/app.py",
     # বাংলা: core/agent_tool_policy.py আর রুটিন নয় — agent tool access = admin (মালিকের নিয়ম, ২০২৬-১২-০৩)
     # বাংলা: .github/scripts/constitution/ আর রুটিন নয় — agent-নিয়ম প্রয়োগের engine (মালিকের নিয়ম, ২০২৬-১২-০৩)
-    "infrastructure/mcp-control-plane/src/server.ts",
+    "infra/mcp-control-plane/src/server.ts",
     "tests/test_tiny_brain_guard.py", ".env.example",
 ])
 def test_routine_paths_land_after_ci_without_owner(snapshot, path):
@@ -607,10 +607,10 @@ def test_patch_to_files_shapes_like_github_and_rejects_binary():
     ".agents/skills/debugger/SKILL.md", ".kilo/kilo.jsonc", "mcp.json", ".github/copilot-instructions.md",
     ".githooks/pre-push", "ops/git/pre-push", ".pre-commit-config.yaml",
     ".gitleaks.toml", "ops/ci/run_all_guards.py", "ops/ops/activate_githooks.py",
-    "infrastructure/mcp-control-plane/src/tools/github.tools.ts",
-    "infrastructure/mcp-control-plane/src/registry/capability.registry.ts",
-    "infrastructure/mcp-control-plane/src/dynamic/tool.registry.ts",
-    "infrastructure/mcp-control-plane/src/actions/executor.ts",
+    "infra/mcp-control-plane/src/tools/github.tools.ts",
+    "infra/mcp-control-plane/src/registry/capability.registry.ts",
+    "infra/mcp-control-plane/src/dynamic/tool.registry.ts",
+    "infra/mcp-control-plane/src/actions/executor.ts",
     "apps/core/agent_tool_policy.py", "apps/core/mcp_runtime/mcp_allowlist.py", "apps/core/tools/headless_agent_registry.py",
     ".github/constitution/rules.yml", ".github/constitution/exceptions.yml", "ops/ci/generate_agents_md.py",
     ".github/scripts/constitution/gates.py",
@@ -634,7 +634,7 @@ def test_every_script_a_hook_runs_needs_owner_and_the_list_comes_from_trusted_fi
 
 
 @pytest.mark.parametrize("path", ["docs/INDEX.md", "core/services/foo.py", "scripts/ci/sync_pr_queue_labels.py",
-                                  "infrastructure/mcp-control-plane/src/health/probe.ts", "tests/test_x.py"])
+                                  "infra/mcp-control-plane/src/health/probe.ts", "tests/test_x.py"])
 def test_ordinary_code_stays_routine(snapshot, path):
     assert guard.admin_path_reason(path) is None
     assert decide(snapshot, [{"filename": path}])["decision"] == "AUTO_MERGE"

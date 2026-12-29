@@ -26,7 +26,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-_CORE = str(REPO_ROOT / "core")
+_CORE = str(REPO_ROOT / "apps" / "core")
 # Order-immune resolution: full-suite collection lets earlier satellite test
 # modules prepend their own dirs (gateway/tests/test_stealth_dns_guards.py
 # prepends gateway/ — its own header comment documents this drift class).

@@ -19,7 +19,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RATCHET = REPO_ROOT / "ops/ci/silent_exception_ratchet.py"
 BASELINE = REPO_ROOT / "ops/ci/silent_exception_ratchet_baseline.json"
-GATEWAY_EXAMPLE = REPO_ROOT / "examples/gateway_client.py"
+GATEWAY_EXAMPLE = REPO_ROOT / "public-mirror/examples/gateway_client.py"
 
 
 def _load_ratchet():
@@ -37,7 +37,7 @@ def test_baseline_ceiling_is_7_without_gateway_entry():
     assert "examples/gateway_client.py" not in data["sites"], (
         "gateway_client ফিক্সড — এন্ট্রি ফিরে এলে silent example পুনরায় চালু হলো"
     )
-    assert data["sites"].get("core/examples/sample_buggy.py") == 1, (
+    assert data["sites"].get("apps/core/examples/sample_buggy.py") == 1, (
         "sample_buggy documented teaching fixture — এন্ট্রি রাখা চুক্তি; এটি না মিললে "
         "ফাইলটি বদলেছে: baseline হালনাগাদ করো অথবা fixture পুনঃস্থাপন করো"
     )

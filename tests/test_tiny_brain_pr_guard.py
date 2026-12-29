@@ -26,9 +26,9 @@ def test_admin_critical_paths_require_a_human():
         ("ops/ci/tiny_brain_pr_guard.py", "gate"),
         ("config/owner_approvers.json", "gate"),
         (".github/workflows/pr-queue-controller.yml", "gate"),
-        ("core/security/vault.py", "secret"),
-        ("gateway/service/keygen.py", "secret"),
-        ("core/alembic_migrations/versions/x.py", "data"),
+        ("apps/core/security/vault.py", "secret"),
+        ("apps/gateway/service/keygen.py", "secret"),
+        ("apps/core/alembic_migrations/versions/x.py", "data"),
         ("render.yaml", "deploy"),
         (".github/workflows/deploy-rollback.yml", "deploy"),
     ):
@@ -68,7 +68,7 @@ def test_ordinary_paths_are_not_protected():
 
 
 def test_match_is_case_insensitive():
-    assert guard.is_protected_path("SCRIPTS/CI/TINY_BRAIN_PR_GUARD.PY")
+    assert guard.is_protected_path("OPS/CI/TINY_BRAIN_PR_GUARD.PY")
 
 
 def test_classify_tier_is_a_path_only_preview():
