@@ -9,7 +9,6 @@ import asyncio
 import random
 
 import httpx
-
 from core.monitoring.logging_config import logger
 
 from ...resilience.circuit_breaker import (
