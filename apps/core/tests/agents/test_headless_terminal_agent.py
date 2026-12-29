@@ -2,7 +2,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from unittest.mock import MagicMock as _MagicMock
 
 import pytest
-
 from core.agents.headless_terminal_agent import CommandSafety, HeadlessTerminalAgent
 
 
