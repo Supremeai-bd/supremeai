@@ -2,7 +2,6 @@ import json
 import os
 
 import pytest
-
 from core.knowledge_base import MEMORY_FILE_PATH, get_from_memory, save_to_memory
 
 
