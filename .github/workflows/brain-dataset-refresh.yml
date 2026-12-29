@@ -33,10 +33,23 @@ on:
           - t4
           - cpu
           - v5e1
+      colab_mode:
+        description: "Colab task: smoke (GPU check) or train-lora-qwen35 (LoRA SFT on Qwen3.5-0.8B)"
+        required: false
+        default: "smoke"
+        type: choice
+        options:
+          - smoke
+          - train-lora-qwen35
       models:
         description: "Comma-separated HF model ids for Stage-2 compare (max 2, ≤1B)"
         required: false
         default: "Qwen/Qwen2.5-0.5B-Instruct,Qwen/Qwen3.5-0.8B"
+        type: string
+      adapter:
+        description: "Optional PEFT LoRA adapter repo/path to compare against base model"
+        required: false
+        default: ""
         type: string
       limit:
         description: "dynamic_plan case count for Stage-2 compare (empty = all 18)"
@@ -151,16 +164,18 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/python-setup
-      - name: Install CPU torch + transformers (bounded trial deps)
+      - name: Install CPU torch + transformers + peft (bounded trial deps)
         run: |
           python -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install --quiet "transformers>=4.50" accelerate safetensors
+          python -m pip install --quiet "transformers>=4.50" peft accelerate safetensors
       - name: Run compare trial
         env:
           MODELS: ${{ inputs.models }}
+          ADAPTER: ${{ inputs.adapter }}
           LIMIT: ${{ inputs.limit }}
         run: |
           ARGS=(--run --confirm-models "$MODELS" --models "$MODELS" --out stage2_compare_report.json)
+          if [ -n "$ADAPTER" ]; then ARGS+=(--adapter "$ADAPTER"); fi
           if [ -n "$LIMIT" ]; then ARGS+=(--limit "$LIMIT"); fi
           python infra/tiny-brain-distill/compare_stage2_models.py "${ARGS[@]}"
       - name: Upload compare report
@@ -190,10 +205,34 @@ jobs:
           INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
           INFISICAL_ALLOW_EMPTY: "1"
           COLAB_SPEC: ${{ inputs.colab_spec || 't4' }}
+          COLAB_MODE: ${{ inputs.colab_mode || 'smoke' }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python3 ops/runtime/infisical_bootstrap.py python3 ops/compute/colab_runner.py \
-            --spec "$COLAB_SPEC" \
-            --out colab_run_report.json
+          if [ "$COLAB_MODE" = "train-lora-qwen35" ]; then
+            cat <<'PY' > /tmp/colab_train_qwen35.py
+          import json, os, subprocess, sys
+          def sh(cmd):
+              r = subprocess.run(cmd, shell=True, text=True, capture_output=True)
+              print(f"$ {cmd}\nrc={r.returncode}")
+              if r.stdout: print(r.stdout[-1500:])
+              if r.stderr: print(r.stderr[-1000:], file=sys.stderr)
+              if r.returncode != 0: raise SystemExit(r.returncode)
+          sh("nvidia-smi --query-gpu=name,memory.total --format=csv")
+          sh("pip install -q 'transformers>=4.50' peft trl accelerate datasets safetensors")
+          sh("rm -rf /tmp/repo && git clone --depth 1 https://github.com/Supremeai-bd/supremeai.git /tmp/repo")
+          sh("python3 /tmp/repo/infra/tiny-brain-distill/train_lora.py --run --model Qwen/Qwen3.5-0.8B --out /tmp/adapter_out")
+          if os.path.exists("/tmp/adapter_out/training_report.json"):
+              print("TRAINING_REPORT:", open("/tmp/adapter_out/training_report.json").read())
+          PY
+            python3 ops/runtime/infisical_bootstrap.py python3 ops/compute/colab_runner.py \
+              --spec "$COLAB_SPEC" \
+              --script /tmp/colab_train_qwen35.py \
+              --out colab_run_report.json
+          else
+            python3 ops/runtime/infisical_bootstrap.py python3 ops/compute/colab_runner.py \
+              --spec "$COLAB_SPEC" \
+              --out colab_run_report.json
+          fi
       - name: Upload Colab run report
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
