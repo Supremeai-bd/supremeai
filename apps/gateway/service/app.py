@@ -30,9 +30,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, StrictBool
 
-from .attachments import collect_attachments, content_text, inject_image_parts
-from .logging_ring import RingBufferLogHandler
 from .pool import squad
+from .attachments import collect_attachments, content_text, inject_image_parts
+from .providers.web_engines import RELAY_BASE_URL_ENVS, transport_report
 from .providers.adapters import (
     PROVIDER_CONFIGS,
     close_stealth_client,
@@ -42,8 +42,8 @@ from .providers.adapters import (
     normalize_stealth_url,
     stream_chat_completion_events,
 )
-from .providers.web_engines import RELAY_BASE_URL_ENVS, transport_report
 from .telegram_webhook import telegram_router
+from .logging_ring import RingBufferLogHandler
 
 # Application module initialization, not OS process creation: a prefork preload
 # shares this timestamp with its workers. Elapsed time uses a monotonic clock.
@@ -157,24 +157,24 @@ except ImportError:
 
 # বাংলা মন্তব্য: account preference এক canonical adapter-এ; missing import-এ fake success নয়।
 from .preference_store import (
-    PreferenceStoreUnavailable,
-    PreferenceValidationError,
-    get_user_preferences,
-    save_user_preferences,
+    PreferenceStoreUnavailable, PreferenceValidationError,
+    get_user_preferences, save_user_preferences,
 )
 
 # ── Provider-Agnostic Context Compiler, Response Guard & Canonical Memory ──
 try:
     from .context_compiler import compile_chat_context, resolve_sampling_knobs
+    from .web_grounding import fetch_web_context
+    from .url_open import fetch_url_context
     from .memory_store import (
         append_canonical_message,
-        clear_personal_memory,
-        get_personal_memory_state,
         get_recent_history,
         get_user_durable_memories,
         ingest_consented_personal_memory,
-        log_provider_attempt,
+        get_personal_memory_state,
         set_personal_memory_consent,
+        clear_personal_memory,
+        log_provider_attempt,
     )
     from .response_guard import (
         DEGENERATE_STREAM_TAIL_CHARS,
@@ -184,8 +184,6 @@ try:
         repair_markdown,
         validate_and_sanitize,
     )
-    from .url_open import fetch_url_context
-    from .web_grounding import fetch_web_context
 except ImportError:
     try:
         from gateway.service.context_compiler import (
@@ -194,13 +192,13 @@ except ImportError:
         )
         from gateway.service.memory_store import (
             append_canonical_message,
-            clear_personal_memory,
-            get_personal_memory_state,
             get_recent_history,
             get_user_durable_memories,
             ingest_consented_personal_memory,
-            log_provider_attempt,
+            get_personal_memory_state,
             set_personal_memory_consent,
+            clear_personal_memory,
+            log_provider_attempt,
         )
         from gateway.service.response_guard import (
             DEGENERATE_STREAM_TAIL_CHARS,
@@ -255,44 +253,45 @@ except (ImportError, ModuleNotFoundError):  # flat-layout imports (service.app)
 #   * test_capability_relay.py      app_module._execute_chat_completion patch করে
 #   * test_chat_tool_loop.py        _tool_loop_upstream / _run_server_tool_loop patch করে
 # এই নামগুলো app-এর namespace-এ না থাকলে ওই টেস্টগুলো নীরে ব্যর্থ হতো।
-from .chat_completion import (
-    _BANGLISH_LANE_KEYWORDS,
-    _BENGALI_SCRIPT_RE,
-    _DEFAULT_ROUTE_BUDGET_S,
-    _LATIN_RE,
-    _SAFE_STREAM_ERROR_RES,
-    _VISION_FIRST_TOKEN_DEFAULT_S,
-    _VISION_ROUTE_DEADLINE_DEFAULT_S,
-    CHAT_CONNECT_TIMEOUT_S,
-    CHAT_FIRST_TOKEN_TIMEOUT_S,
-    CHAT_ROUTE_DEADLINE_S,
-    CHAT_STREAM_HEARTBEAT_CEILING_S,
-    RELAY_MIN_TIMEOUT_S,
+from .chat_completion import (  # noqa: E402
+    STEALTH_WEBHOOK_URL,
     STEALTH_WEBHOOK_SECRET,
     STEALTH_WEBHOOK_TIMEOUT,
-    STEALTH_WEBHOOK_URL,
-    _adaptive_routes,
-    _aiter_stream_first_token,
+    CHAT_ROUTE_DEADLINE_S,
+    CHAT_CONNECT_TIMEOUT_S,
+    CHAT_FIRST_TOKEN_TIMEOUT_S,
+    _BENGALI_SCRIPT_RE,
+    _LATIN_RE,
+    _BANGLISH_LANE_KEYWORDS,
+    _spark_prefers_gemini,
     _api_fallback_enabled,
-    _connect_timeout_for,
-    _core_api_base,
-    _execute_chat_completion,
-    _extract_registered_user_id,
-    _extract_user_id,
-    _fetch_untrusted_web_contexts,
-    _first_token_timeout_for,
-    _forward_agent_request,
-    _optional_int_env,
+    _DEFAULT_ROUTE_BUDGET_S,
+    RELAY_MIN_TIMEOUT_S,
     _route_budget_s,
     _route_deadline_for,
-    _run_server_tool_loop,
-    _safe_stream_error,
-    _spark_prefers_gemini,
-    _tool_loop_upstream,
-    _vision_connect_s,
-    _vision_first_token_s,
+    _first_token_timeout_for,
+    _connect_timeout_for,
+    _VISION_ROUTE_DEADLINE_DEFAULT_S,
+    _VISION_FIRST_TOKEN_DEFAULT_S,
     _vision_route_deadline_s,
+    _vision_first_token_s,
+    _vision_connect_s,
+    _SAFE_STREAM_ERROR_RES,
+    _safe_stream_error,
+    CHAT_STREAM_HEARTBEAT_CEILING_S,
+    _aiter_stream_first_token,
+    _optional_int_env,
+    _adaptive_routes,
+    _extract_user_id,
+    _extract_registered_user_id,
+    _tool_loop_upstream,
+    _run_server_tool_loop,
+    _execute_chat_completion,
+    _core_api_base,
+    _forward_agent_request,
+    _fetch_untrusted_web_contexts,
 )
+
 
 # বাংলা: engine মডিউলে সরলেও app.py-র নিজের লগিং চালু রাখতে হবে — এই
 # logger-ই ring-buffer handler ধরে, আর app.py-তেই অন্যান্য route লগ করে।
@@ -560,17 +559,14 @@ app.add_middleware(SecurityHeadersMiddleware)
 # only ones that were invisible. This middleware fills the gap and preserves the
 # route-level trace verbatim when one already exists. Added AFTER security
 # headers so it mounts outermost: nothing may short-circuit ahead of it.
-from gateway.middleware.server_timing import (
-    ServerTimingMiddleware,
-    timing_header_for_scope,
-)
+from gateway.middleware.server_timing import ServerTimingMiddleware, timing_header_for_scope
 
 app.add_middleware(ServerTimingMiddleware)
 
 # বাংলা মন্তব্য: গেটওয়ে মেট্রিক্স ও Grafana Cloud OTLP পুশ সংযুক্ত করা হলো
-from gateway.metrics_exporter import record_request as _record_gateway_metric
-from gateway.metrics_exporter import render_metrics as _render_gateway_metrics
 from gateway.metrics_exporter import (
+    record_request as _record_gateway_metric,
+    render_metrics as _render_gateway_metrics,
     start_otlp_metrics_background_pusher as _start_otlp_pusher,
 )
 
@@ -742,31 +738,29 @@ if sync_hub_router is not None:
     app.include_router(sync_hub_router)
 
 # ── Zero-bundle JIT UI translation bridge (/api/v1/localization/ai-translate): moved to .translation_routes (registered here, route order unchanged) ──
-from .route_seam import authed_json_object
-from .translation_routes import (
+from .route_seam import authed_json_object  # noqa: E402 — shared POST auth/JSON shell (also used by /v1/ui/generate)
+from .translation_routes import router as _translation_routes_router  # noqa: E402
+from .translation_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
+    TranslationRequest,
     _LANG_CODE_RE,
     _LOCAL_TRANSLATION_CACHE,
     _MAX_LOCAL_TRANSLATION_ENTRIES,
-    TranslationRequest,
     _put_local_translation,
     dynamic_ai_translate,
 )
-from .translation_routes import router as _translation_routes_router
-
 app.include_router(_translation_routes_router)
 
 # ── L1-L4 dynamic configuration control plane (/api/v1/config/layers): moved to .config_layer_routes (registered here, route order unchanged) ──
-from .config_layer_routes import (
-    _L3_DYNAMIC_OVERRIDES,
+from .config_layer_routes import router as _config_layer_routes_router  # noqa: E402
+from .config_layer_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
     ALLOWED_DYNAMIC_CONFIG_KEYS,
     LayerOverrideRequest,
+    _L3_DYNAMIC_OVERRIDES,
     _assert_config_layer_operator,
     get_config_layers,
     rollback_config_layer,
     update_config_layer,
 )
-from .config_layer_routes import router as _config_layer_routes_router
-
 app.include_router(_config_layer_routes_router)
 
 
@@ -776,13 +770,13 @@ app.include_router(_config_layer_routes_router)
 # monkeypatch targets (service.app.<name>) keep working unchanged.
 try:
     from service.auth_verification import (
+        GUEST_RATE_LIMIT_PER_MIN,
+        OPERATOR_KEYS,
+        SUPERADMIN_KEY,
         _GUEST_BUCKET_CAP,
         _GUEST_COOKIE,
         _GUEST_TOKENS,
         _GUEST_WINDOW_SECONDS,
-        GUEST_RATE_LIMIT_PER_MIN,
-        OPERATOR_KEYS,
-        SUPERADMIN_KEY,
         _client_ip,
         _client_origin,
         _client_referer,
@@ -801,13 +795,13 @@ try:
     )
 except ImportError:
     from gateway.service.auth_verification import (
+        GUEST_RATE_LIMIT_PER_MIN,
+        OPERATOR_KEYS,
+        SUPERADMIN_KEY,
         _GUEST_BUCKET_CAP,
         _GUEST_COOKIE,
         _GUEST_TOKENS,
         _GUEST_WINDOW_SECONDS,
-        GUEST_RATE_LIMIT_PER_MIN,
-        OPERATOR_KEYS,
-        SUPERADMIN_KEY,
         _client_ip,
         _client_origin,
         _client_referer,
@@ -826,15 +820,14 @@ except ImportError:
     )
 
 # ── Personal memory consent routes (/api/v1/personal-memory): moved to .personal_memory_routes (registered here, route order unchanged) ──
-from .personal_memory_routes import (
+from .personal_memory_routes import router as _personal_memory_routes_router  # noqa: E402
+from .personal_memory_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
     PERSONAL_MEMORY_POLICY,
     PersonalMemoryConsentRequest,
     personal_memory_consent,
     personal_memory_delete,
     personal_memory_get,
 )
-from .personal_memory_routes import router as _personal_memory_routes_router
-
 app.include_router(_personal_memory_routes_router)
 
 
@@ -861,7 +854,7 @@ def _stealth_target_host() -> str:
             return ""
         host = urlsplit(normalized if "://" in normalized else "http://" + normalized).hostname or ""
         return host
-    except Exception:
+    except Exception:  # noqa: BLE001 — probe must never crash the caller
         return ""
 
 
@@ -895,7 +888,7 @@ async def _stealth_dns_snapshot(force: bool = False) -> dict:
         # বাংলা মন্তব্য: raw gaierror টেক্সটে unmasked host থাকতে পারে (#1902 redaction) — কেবল exception শ্রেণি (issue #1840)।
         logger.warning("stealth DNS probe gaierror for %s: %s", _short(host), exc)
         _stealth_dns_state.update(ok=False, checked_at=now, detail=f"host {_short(host)} does not resolve ({type(exc).__name__}) — fix Infisical STEALTH_WEBHOOK_URL")
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.warning("stealth DNS probe failed: %s: %s", type(exc).__name__, exc)
         _stealth_dns_state.update(ok=False, checked_at=now, detail=f"DNS probe error: {type(exc).__name__}")
     return dict(_stealth_dns_state)
@@ -946,7 +939,7 @@ async def _upstash_readiness_snapshot() -> bool | None:
             if await _probe_upstash_redis(u, t):
                 ok = True
                 break
-        except Exception:
+        except Exception:  # noqa: BLE001 - readiness probes never raise
             continue
     _upstash_readiness_state.update(ok=ok, checked_at=now)
     return ok
@@ -1042,7 +1035,7 @@ async def internal_status(
     telemetry = squad.stats() if squad else {"total_keys": 0, "total_healthy_keys": 0, "providers": {}}
     try:
         stealth_dns = await _stealth_dns_snapshot()
-    except Exception:
+    except Exception:  # noqa: BLE001 - operator status must not crash on probe errors
         stealth_dns = {"ok": None, "checked_at": 0.0, "detail": "probe error"}
     return {
         "status": "healthy",
@@ -1158,7 +1151,8 @@ flags are doing so at their own risk.
     }
 
 # ── Preference SSE stream (/api/preferences/{user_id}/stream) + /api/v1/live: moved to .preference_stream_routes (registered here, route order unchanged) ──
-from .preference_stream_routes import (
+from .preference_stream_routes import router as _preference_stream_routes_router  # noqa: E402
+from .preference_stream_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
     _SSE_IDLE_TIMEOUT_SECONDS,
     _SSE_MAX_PER_USER,
     _register_sse,
@@ -1167,8 +1161,6 @@ from .preference_stream_routes import (
     live_probe,
     stream_preferences,
 )
-from .preference_stream_routes import router as _preference_stream_routes_router
-
 app.include_router(_preference_stream_routes_router)
 
 
@@ -1239,14 +1231,13 @@ def _env_admin_emails() -> set[str]:
 
 # ── Studio auth routes (/auth/login, /auth/register, /auth/me, /auth/logout):
 # moved to .auth_routes (registered here, route order unchanged).
-from .auth_routes import router as _auth_routes_router
-from .auth_routes import (
+from .auth_routes import router as _auth_routes_router  # noqa: E402
+from .auth_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
     studio_auth_login,
     studio_auth_logout,
     studio_auth_me,
     studio_auth_register,
 )
-
 app.include_router(_auth_routes_router)
 
 
@@ -1386,24 +1377,22 @@ async def health_aggregation():
     }
 
 # ── OpenAI-compatible /v1/models + /v1/chat/completions: moved to .model_routes (registered here, route order unchanged) ──
-from .model_routes import (
+from .model_routes import router as _model_routes_router  # noqa: E402
+from .model_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
     chat_completions,
     list_models,
 )
-from .model_routes import router as _model_routes_router
-
 app.include_router(_model_routes_router)
 
 # ── OpenAI parity routes (embeddings, moderations, images, stream alias): moved to .openai_parity_routes (registered here, route order unchanged) ──
-from .openai_parity_routes import (
+from .openai_parity_routes import router as _openai_parity_routes_router  # noqa: E402
+from .openai_parity_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
     _read_json_body,
     create_embeddings,
     create_image_generation,
     create_moderation,
     stream_chat_alias,
 )
-from .openai_parity_routes import router as _openai_parity_routes_router
-
 app.include_router(_openai_parity_routes_router)
 
 
@@ -1429,7 +1418,7 @@ async def execute_capability_alias(
 
     try:
         body = await request.json()
-    except Exception:
+    except Exception:  # noqa: BLE001
         body = {}
     if not isinstance(body, dict): raise HTTPException(status_code=400, detail="Invalid request body")
 
@@ -1507,7 +1496,7 @@ async def execute_capability_alias(
                 choices = c_data.get("choices") or []
                 if choices and isinstance(choices[0], dict):
                     response_text = choices[0].get("message", {}).get("content", "")
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.warning(f"execute_capability completion fallback: {exc}")
             response_text = f"Capability {capability} executed."
     else:
@@ -1569,14 +1558,13 @@ async def generate_ui_component(
     raise HTTPException(status_code=503, detail="Approved UI generation route unavailable")
 
 # ── Admin router live-state + squad status/reload routes: moved to .admin_squad_routes (registered here, route order unchanged) ──
-from .admin_squad_routes import (
+from .admin_squad_routes import router as _admin_squad_routes_router  # noqa: E402
+from .admin_squad_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
     admin_router_live_state,
     admin_router_live_stream,
     admin_squad_reload,
     admin_squad_status,
 )
-from .admin_squad_routes import router as _admin_squad_routes_router
-
 app.include_router(_admin_squad_routes_router)
 
 
@@ -1585,8 +1573,7 @@ app.include_router(_admin_squad_routes_router)
 # কোন model চলবে" বদলানো যায়, redeploy ছাড়াই। Binding কখনো route-approval
 # প্রশস্ত করে না (সৎ-deny চুক্তি — model_binding_store.bound_models)। সাথে
 # stealth relay quarantine-এর দেখা/পরিষ্কার (relay_health)।
-from .model_binding_routes import router as _model_binding_routes_router
-
+from .model_binding_routes import router as _model_binding_routes_router  # noqa: E402
 app.include_router(_model_binding_routes_router)
 
 
@@ -1615,7 +1602,8 @@ def _agent_tools_enabled_for_chat() -> bool:
     return _agent_tools_flag() and bool(os.getenv("CORE_API_URL", "").strip())
 
 # ── Agent tools, memory-graph and agent chat/stream proxy routes: moved to .agent_proxy_routes (registered here, route order unchanged) ──
-from .agent_proxy_routes import (
+from .agent_proxy_routes import router as _agent_proxy_routes_router  # noqa: E402
+from .agent_proxy_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
     _forward_agent_stream,
     get_agent_tools,
     post_agent_chat,
@@ -1628,12 +1616,11 @@ from .agent_proxy_routes import (
     proxy_source_discovery,
     proxy_wipe_memory_graph,
 )
-from .agent_proxy_routes import router as _agent_proxy_routes_router
-
 app.include_router(_agent_proxy_routes_router)
 
 # ── Conversation CRUD + message routes: moved to .conversation_routes (registered here, route order unchanged) ──
-from .conversation_routes import (
+from .conversation_routes import router as _conversation_routes_router  # noqa: E402
+from .conversation_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
     append_conversation_message,
     create_or_update_conversation,
     delete_conversation_endpoint,
@@ -1641,12 +1628,11 @@ from .conversation_routes import (
     get_conversations,
     list_conversation_messages,
 )
-from .conversation_routes import router as _conversation_routes_router
-
 app.include_router(_conversation_routes_router)
 
 # ── Workspace connections, execution mode and admin log routes: moved to .workspace_log_routes (registered here, route order unchanged) ──
-from .workspace_log_routes import (
+from .workspace_log_routes import router as _workspace_log_routes_router  # noqa: E402
+from .workspace_log_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
     detect_connection,
     get_admin_logs,
     get_my_workspace,
@@ -1654,12 +1640,11 @@ from .workspace_log_routes import (
     set_execution_mode,
     stream_admin_logs,
 )
-from .workspace_log_routes import router as _workspace_log_routes_router
-
 app.include_router(_workspace_log_routes_router)
 
 # ── User preferences, latency telemetry, platform config and MCP tower routes: moved to .preference_routes (registered here, route order unchanged) ──
-from .preference_routes import (
+from .preference_routes import router as _preference_routes_router  # noqa: E402
+from .preference_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
     get_latency_telemetry,
     get_mcp_tower_services,
     get_platform_config,
@@ -1668,7 +1653,5 @@ from .preference_routes import (
     restore_tool_card,
     update_preferences,
 )
-from .preference_routes import router as _preference_routes_router
-
 app.include_router(_preference_routes_router)
 
