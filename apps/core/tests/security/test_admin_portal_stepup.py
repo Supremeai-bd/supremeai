@@ -120,9 +120,9 @@ async def test_former_duplicate_guards_require_portal(client, path):
 @pytest.mark.parametrize("path", DUPLICATE_GUARD_PATHS)
 async def test_former_duplicate_guards_accept_portal_token(app, client, path):
     """বাংলা: auth পার হলে DB-তে পৌঁছায় — DB dependency 503 দিয়ে বদলে শুধু auth যাচাই।"""
+    from core.api.routes.admin_auth import issue_admin_portal_token
     from fastapi import HTTPException
 
-    from core.api.routes.admin_auth import issue_admin_portal_token
     from database.session import get_db_session
 
     async def _no_db():
