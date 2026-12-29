@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import json
 import sys
 from pathlib import Path
 
@@ -78,7 +79,12 @@ class TimeoutVisitor(ast.NodeVisitor):
 def main() -> int:
     parser = argparse.ArgumentParser(description="Timeout policy guard")
     parser.add_argument("--check", action="store_true", help="Run policy check")
-    parser.parse_args()
+    parser.add_argument("--json", action="store_true", help="stdout-এ JSON (agent contract)")
+    args = parser.parse_args()
+    dest = sys.stderr if args.json else sys.stdout
+    def _emit(payload: dict) -> None:
+        if args.json:
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
 
     scan_dirs = [REPO_ROOT / "core", REPO_ROOT / "gateway"]
     all_violations: list[str] = []
@@ -101,12 +107,14 @@ def main() -> int:
                 logging.getLogger(__name__).debug("Suppressed exception (%s)", type(exc).__name__)
 
     if all_violations:
-        print(f"[FAIL] timeout_policy_guard found {len(all_violations)} call(s) without timeout:")
+        print(f"[FAIL] timeout_policy_guard found {len(all_violations)} call(s) without timeout:", file=dest)
         for v in all_violations:
-            print(f"  - {v}")
+            print(f"  - {v}", file=dest)
+        _emit({"ok": False, "violations": all_violations})
         return 1
 
-    print("[PASS] timeout_policy_guard: PASS")
+    print("[PASS] timeout_policy_guard: PASS", file=dest)
+    _emit({"ok": True, "violations": []})
     return 0
 
 
