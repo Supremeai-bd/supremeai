@@ -8,11 +8,10 @@ NEVER crashes due to external API issues!
 import asyncio
 import time
 from dataclasses import dataclass
-
 from typing import Any
 
-from core.monitoring.logging_config import logger
 from core.bg_tasks import spawn
+from core.monitoring.logging_config import logger
 
 try:
     from .circuit_breaker import CircuitBreakerManager
@@ -40,6 +39,7 @@ from core.contracts.canonical_status import (
     normalize_task_type,
 )
 from core.http_client import get_shared_async_client
+
 try:
     from .learning_engine import LearningEngine
 except ImportError:
@@ -59,7 +59,7 @@ except ImportError:
     OllamaFallback = None  # Will be checked before use
 
 try:
-    from .provider_registry import ProviderConfig, DynamicAiProviderRegistry
+    from .provider_registry import DynamicAiProviderRegistry, ProviderConfig
 except ImportError:
 
     class ProviderConfig:
