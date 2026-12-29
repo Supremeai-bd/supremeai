@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 import pytest
-
 from core.context_engine import ContextEngine, Section
 from core.i18n.language_directive import (
     build_language_directive,
