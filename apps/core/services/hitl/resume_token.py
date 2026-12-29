@@ -124,7 +124,7 @@ def _verify_signature(token: str) -> dict[str, Any]:
         raise ResumeTokenError("Invalid resume token signature.")
     try:
         return json.loads(base64.urlsafe_b64decode(payload_b64.encode()).decode())
-    except Exception as exc:  # noqa: BLE001 — any decode failure = forged/malformed
+    except Exception as exc:
         raise ResumeTokenError("Malformed resume token payload.") from exc
 
 
