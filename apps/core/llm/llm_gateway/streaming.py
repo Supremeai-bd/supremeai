@@ -13,7 +13,6 @@ from collections.abc import AsyncGenerator
 from typing import Any
 
 import httpx
-
 from core.monitoring.logging_config import logger
 
 from .registry import _resolve_litellm_target
