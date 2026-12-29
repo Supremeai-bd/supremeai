@@ -1,9 +1,8 @@
 import time
 
 import pytest
-from fastapi.testclient import TestClient
-
 from core.app import app
+from fastapi.testclient import TestClient
 
 # FIX(#1097): un-skipped — route module api/routes/markdown.py exists and the
 # endpoints answer via the test-env auth bypass; verified live below.
