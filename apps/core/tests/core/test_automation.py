@@ -1,7 +1,6 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-
 from core.automation.dispatcher import AutomationDispatcher
 from core.automation.models import AutomationEvent, AutomationStatus
 from core.providers.n8n.adapter import N8nAutomationAdapter
