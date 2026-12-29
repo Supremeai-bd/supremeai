@@ -8,7 +8,6 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
 from core.otp_router import (
     CHANNEL_DISCORD,
     CHANNEL_EMAIL,
