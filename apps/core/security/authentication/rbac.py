@@ -7,7 +7,6 @@ Defines roles, permissions, and authorization logic for the entire platform.
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
