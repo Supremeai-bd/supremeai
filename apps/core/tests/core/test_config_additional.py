@@ -5,7 +5,6 @@ import sys
 from unittest.mock import MagicMock, patch
 
 import pytest
-
 from core.config import Settings
 
 
