@@ -101,10 +101,12 @@ def _get_redis() -> Any | None:
 def _backend_get(key: str) -> str | None:
     upstash = _get_upstash()
     if upstash.configured:
-        return upstash.get(key)
+        val = upstash.get(key)
+        return None if val is None else str(val)
     client = _get_redis()
     if client is not None:
-        return client.get(key)
+        val = client.get(key)
+        return None if val is None else str(val)
     return None
 
 

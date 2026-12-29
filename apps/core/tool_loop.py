@@ -70,17 +70,17 @@ def agent_tools_enabled() -> bool:
 
 
 #: বাংলা (adoption): LoopGuard singleton — repeat-reminder + per-tool timeout।
-#: Flag default OFF; OFF হলে singleton তৈরি হয় না এবং আচরণ আগের মতোই থাকে।
+#: Flag default ON (২০২৬-১২-২৯ audit P1 triage); explicit off হলে singleton
+#: তৈরি হয় না এবং আচরণ আগের মতোই থাকে।
 _LOOP_GUARD: Any | None = None
 
 
 def loop_guard_enabled() -> bool:
-    """LoopGuard flag: ``SUPREMEAI_LOOP_GUARD_ENABLED`` (1/true/yes) — default OFF।"""
-    return os.environ.get("SUPREMEAI_LOOP_GUARD_ENABLED", "").strip().lower() in (
-        "1",
-        "true",
-        "yes",
-    )
+    """LoopGuard flag (audit P1 triage): ``SUPREMEAI_LOOP_GUARD_ENABLED``
+    default ON — শুধু explicit "0/false/no/off" বন্ধ করে।"""
+    return os.environ.get(
+        "SUPREMEAI_LOOP_GUARD_ENABLED", ""
+    ).strip().lower() not in ("0", "false", "no", "off")
 
 
 def _get_loop_guard() -> Any:

@@ -400,9 +400,9 @@
   },
   "graph": {
     "modules": 2224,
-    "edges": 5885,
+    "edges": 5895,
     "edge_kinds": {
-      "dispatch": 375,
+      "dispatch": 385,
       "dynamic": 60,
       "import": 4562,
       "shell": 18,
@@ -797,8 +797,8 @@
     "genuinely_unattributed": 0,
     "by_kind": {
       "entrypoint": 5,
-      "import": 1888,
-      "opaque_subtree": 319
+      "import": 1889,
+      "opaque_subtree": 318
     },
     "by_entrypoint_deployment": {
       "apps.gateway.service.app": 1744,
@@ -4262,6 +4262,8 @@
         "apps.gateway.service.app"
       ],
       "via": [
+        "@.github/workflows/ci-pr.yml",
+        "@.github/workflows/unified-pipeline.yml",
         "apps.browser.security",
         "apps.core.services.scraper.security",
         "ops.ops.sync_url_policy_mirror"
@@ -20397,6 +20399,8 @@
         "apps.gateway.service.app"
       ],
       "via": [
+        "@.github/workflows/ci-pr.yml",
+        "@.github/workflows/unified-pipeline.yml",
         "apps.core",
         "apps.core.api.routes.cloud_mesh",
         "apps.core.api.routes.stream_chat_sse",
@@ -31140,6 +31144,8 @@
         "apps.gateway.service.app"
       ],
       "via": [
+        "@.github/workflows/ci-pr.yml",
+        "@.github/workflows/unified-pipeline.yml",
         "apps.core",
         "apps.core.agents.runtime.agent_chat_loop",
         "apps.core.agents.skill_catalog",
@@ -32350,9 +32356,11 @@
         "apps.gateway.service.app"
       ],
       "via": [
+        "@.github/workflows/ci-pr.yml",
+        "@.github/workflows/unified-pipeline.yml",
         "apps.core"
       ],
-      "kind": "opaque_subtree"
+      "kind": "import"
     },
     "apps.core.llm.free_tier_tracker": {
       "entrypoints": [
@@ -62262,6 +62270,8 @@
         "apps.gateway.service.app"
       ],
       "via": [
+        "@.github/workflows/ci-pr.yml",
+        "@.github/workflows/unified-pipeline.yml",
         "apps.core",
         "apps.core.api.routes.browser._render_proxy",
         "apps.core.security.protection.safe_http",
