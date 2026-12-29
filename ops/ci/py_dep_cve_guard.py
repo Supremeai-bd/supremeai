@@ -855,7 +855,7 @@ def self_test() -> bool:
     #    pip-audit is missing or failing, unreadable manifest fail-closed.
     with tempfile.TemporaryDirectory(prefix="py-dep-cve-guard-") as td:
         root = Path(td)
-        (root / "scripts" / "ci").mkdir(parents=True)
+        (root / "ops" / "ci").mkdir(parents=True)
         (root / "gateway" / "services" / "x").mkdir(parents=True)
         (root / "gateway" / "requirements.txt").write_text(
             "fastapi>=0.110\n", encoding="utf-8"
@@ -1047,13 +1047,14 @@ def self_test() -> bool:
     #    recorded anomaly, never an exception.
     with tempfile.TemporaryDirectory(prefix="pydep-df-") as td:
         root = Path(td)
-        (root / "gateway").mkdir()
-        (root / "gateway" / "Dockerfile").write_text(
+        # বাংলা: monorepo-নামেই fixture — scanner-এর root-relative path চুক্তি যাচাই।
+        (root / "apps" / "gateway").mkdir(parents=True)
+        (root / "apps" / "gateway" / "Dockerfile").write_text(
             "RUN pip install -r requirements.txt || pip install fastapi uvicorn\n",
             encoding="utf-8",
         )
-        (root / "core" / "docker").mkdir(parents=True)
-        (root / "core" / "docker" / "sandbox-worker.Dockerfile").write_text(
+        (root / "apps" / "core" / "docker").mkdir(parents=True)
+        (root / "apps" / "core" / "docker" / "sandbox-worker.Dockerfile").write_text(
             "RUN pip install --upgrade pip && \\\n"
             "    pip install --no-cache-dir nats-py pydantic litellm langchain\n",
             encoding="utf-8",
@@ -1075,9 +1076,9 @@ def self_test() -> bool:
         blind = {(s["file"], s["line"]) for s in doc["sites"]
                  if s["class"] == "inline-unpinned"}
         if not (blind == {("apps/gateway/Dockerfile", 1),
-                         ("core/docker/sandbox-worker.Dockerfile", 1)}):
+                         ("apps/core/docker/sandbox-worker.Dockerfile", 1)}):
             raise AssertionError(blind)
-        (root / "gateway" / "Dockerfile").chmod(0)
+        (root / "apps" / "gateway" / "Dockerfile").chmod(0)
         try:
             doc2 = g.scan_inline_pip_installs(root)
             if not (doc2["anomalies"] and doc2["anomalies"][0]["kind"] == "unreadable"):
@@ -1085,7 +1086,7 @@ def self_test() -> bool:
             if not (doc2["dockerfiles_scanned"] == 2):
                 raise AssertionError()
         finally:
-            (root / "gateway" / "Dockerfile").chmod(0o644)
+            (root / "apps" / "gateway" / "Dockerfile").chmod(0o644)
     print("  PASS | report-only scan: SKIP_DIRS pruned, blindspots surfaced, "
           "unreadable -> recorded anomaly (never raises)")
 
@@ -1165,12 +1166,12 @@ def self_test() -> bool:
 
     with _tf.TemporaryDirectory() as td:
         root = Path(td)
-        (root / "core").mkdir()
-        (root / "core" / "pyproject.toml").write_text(
+        (root / "apps" / "core").mkdir(parents=True)
+        (root / "apps" / "core" / "pyproject.toml").write_text(
             '[tool.poetry.dependencies]\npython = "^3.11"\nrequests = "^2.28.0"\n',
             encoding="utf-8",
         )
-        (root / "core" / "requirements.txt").write_text("requests>=2.28.0\n", encoding="utf-8")
+        (root / "apps" / "core" / "requirements.txt").write_text("requests>=2.28.0\n", encoding="utf-8")
         surface = g.discover_py_surface(root)
         if surface != ["apps/core/pyproject.toml", "apps/core/requirements.txt"]:
             raise AssertionError(surface)
@@ -1181,8 +1182,8 @@ def self_test() -> bool:
         finally:
             if tmp is not None:
                 tmp.unlink(missing_ok=True)
-        (root / "core" / "broken.toml").unlink(missing_ok=True)
-        bad = root / "core" / "pyproject.toml"
+        (root / "apps" / "core" / "broken.toml").unlink(missing_ok=True)
+        bad = root / "apps" / "core" / "pyproject.toml"
         good = bad.read_text(encoding="utf-8")
         bad.write_text("[tool.poetry.dependencies\npython = oops", encoding="utf-8")
         try:

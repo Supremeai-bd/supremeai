@@ -30,12 +30,13 @@ _REEXPORT = "from core.services.shared_mod import *  # noqa: F401, F403"
 
 def _fixture(root: Path, gateway_body: str) -> Path:
     """Build a minimal core/gateway mirror pair under COMMON_DOMAINS[0]."""
-    for tree in ("core", "gateway"):
+    # বাংলা: COMMON_DOMAINS[0] = apps/core/services ↔ apps/gateway/services।
+    for tree in ("apps/core", "apps/gateway"):
         (root / tree / "services").mkdir(parents=True, exist_ok=True)
-    (root / "core" / "services" / "shared_mod.py").write_text(
+    (root / "apps/core" / "services" / "shared_mod.py").write_text(
         "VALUE = 1\n", encoding="utf-8"
     )
-    (root / "gateway" / "services" / "shared_mod.py").write_text(
+    (root / "apps/gateway" / "services" / "shared_mod.py").write_text(
         gateway_body, encoding="utf-8"
     )
     return root

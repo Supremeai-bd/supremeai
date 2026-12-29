@@ -69,3 +69,11 @@ def supabase_url() -> str:
 def supabase_service_key() -> str:
     """Service-role key (``SUPABASE_SERVICE_ROLE_KEY``, legacy ``SUPABASE_SERVICE_KEY``) or ``""``."""
     return (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_SERVICE_KEY") or "").strip()
+
+
+# বাংলা (scattered-env ratchet, 2026-12-29): DATABASE_URL-এর canonical fallback পাঠক।
+# caps শুধুমাত্র shrink হয়; নতুন সরাসরি os.environ["DATABASE_URL"] পাঠ গার্ড ধরবে —
+# নতুন কল-সাইট এই accessor ব্যবহার করবে।
+def database_url() -> str:
+    """Direct ``DATABASE_URL`` fallback (Render provisions it outside the pooler), ``""`` when unset."""
+    return os.environ.get("DATABASE_URL", "")

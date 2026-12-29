@@ -228,7 +228,7 @@ def test_guard_exempts_a_name_only_while_its_canonical_module_exists():
     spec.loader.exec_module(dg)  # type: ignore[union-attr]
 
     # present -> exempt
-    assert dg._canonical_home_ok("HealthStatus", ["core/contracts/canonical_status.py"], ROOT)
+    assert dg._canonical_home_ok("HealthStatus", ["apps/core/contracts/canonical_status.py"], ROOT)
     # absent -> NOT exempt
     assert not dg._canonical_home_ok("NotAVocabulary", ["a.py"], ROOT)
 
@@ -298,7 +298,7 @@ def test_compression_strategies_are_collision_free_and_keep_the_stricter_choice(
     import pathlib as _pathlib
 
     src = (_pathlib.Path(__file__).resolve().parents[1]
-           / "core" / "cache" / "intelligent_cache_bridge.py").read_text(encoding="utf-8")
+           / "apps" / "core" / "cache" / "intelligent_cache_bridge.py").read_text(encoding="utf-8")
     tree = _ast.parse(src)
     mapping = None
     for node in _ast.walk(tree):
@@ -325,7 +325,7 @@ def test_health_model_latent_bug_is_fixed():
     import pathlib as _pathlib
 
     src = (_pathlib.Path(__file__).resolve().parents[1]
-           / "core" / "adaptive_engine" / "health_model.py").read_text(encoding="utf-8")
+           / "apps" / "core" / "adaptive_engine" / "health_model.py").read_text(encoding="utf-8")
     code_lines = [l for l in src.splitlines()
                   if not l.strip().startswith("#") and "HealthStatus.DOWN" in l]
     assert code_lines == [], f"HealthStatus.DOWN still referenced: {code_lines}"
@@ -340,7 +340,7 @@ def test_diagram_type_has_the_members_its_own_prompts_reference():
     import pathlib as _pathlib
 
     src = (_pathlib.Path(__file__).resolve().parents[1]
-           / "core" / "services" / "diagram_parser_service.py").read_text(encoding="utf-8")
+           / "apps" / "core" / "services" / "diagram_parser_service.py").read_text(encoding="utf-8")
     tree = _ast.parse(src)
     members = set()
     for node in _ast.walk(tree):
@@ -394,7 +394,7 @@ def test_severity_ordering_kept_the_worse_level_on_collapse():
     import pathlib as _pathlib
 
     src = (_pathlib.Path(__file__).resolve().parents[1]
-           / "core" / "adaptive_engine" / "health_model.py").read_text(encoding="utf-8")
+           / "apps" / "core" / "adaptive_engine" / "health_model.py").read_text(encoding="utf-8")
     tree = _ast.parse(src)
     sev = None
     for node in _ast.walk(tree):
@@ -412,15 +412,15 @@ def test_severity_ordering_kept_the_worse_level_on_collapse():
 def canonical_guard_tree(tmp_path):
     from ops.ci import duplication_guard
 
-    home = tmp_path / "core/contracts/canonical_status.py"
+    home = tmp_path / "apps/core/contracts/canonical_status.py"
     home.parent.mkdir(parents=True)
-    home.write_bytes((ROOT / "core/contracts/canonical_status.py").read_bytes())
+    home.write_bytes((ROOT / "apps/core/contracts/canonical_status.py").read_bytes())
     return duplication_guard, tmp_path, home
 
 
 def test_guard_accepts_facade_import_without_executing_source(canonical_guard_tree):
     guard, root, _ = canonical_guard_tree
-    source = root / "core/facade.py"
+    source = root / "apps/core/facade.py"
     source.write_text("from core.contracts.canonical_status import HealthStatus, TaskType\nraise RuntimeError('must not execute')\n")
     assert guard.check(root) == []
 
@@ -432,7 +432,7 @@ def test_guard_accepts_facade_import_without_executing_source(canonical_guard_tr
 ])
 def test_guard_rejects_local_declarations_even_with_valid_canonical_home(canonical_guard_tree, declaration):
     guard, root, _ = canonical_guard_tree
-    (root / "core/regression.py").write_text(declaration)
+    (root / "apps/core/regression.py").write_text(declaration)
     failures = guard.check(root)
     assert len(failures) == 1
     assert "core/regression.py:" in failures[0]
@@ -458,17 +458,17 @@ def test_guard_does_not_exempt_unknown_name_or_wrong_home(canonical_guard_tree):
 
 def test_guard_fails_closed_on_uninspectable_production_file(canonical_guard_tree):
     guard, root, _ = canonical_guard_tree
-    (root / "core/broken.py").write_text("class broken syntax\n")
+    (root / "apps/core/broken.py").write_text("class broken syntax\n")
     assert any("cannot inspect source" in failure for failure in guard.check(root))
 
 
 def test_guard_excludes_test_fixture_classes_only(canonical_guard_tree):
     guard, root, _ = canonical_guard_tree
-    tests = root / "core/tests"
+    tests = root / "apps/core/tests"
     tests.mkdir()
     (tests / "test_fake.py").write_text("class HealthStatus: pass\n")
     assert guard.check(root) == []
-    (root / "core/real.py").write_text("class HealthStatus: pass\n")
+    (root / "apps/core/real.py").write_text("class HealthStatus: pass\n")
     assert len(guard.check(root)) == 1
 
 
@@ -479,7 +479,7 @@ def test_guard_cli_blocks_regression_and_is_in_fast_roster(canonical_guard_tree)
     guard, root, _ = canonical_guard_tree
     script = ROOT / "ops/ci/duplication_guard.py"
     assert subprocess.run([sys.executable, str(script), "--check", "--root", str(root)], capture_output=True).returncode == 0
-    (root / "core/regression.py").write_text("class TaskType: pass\n")
+    (root / "apps/core/regression.py").write_text("class TaskType: pass\n")
     assert subprocess.run([sys.executable, str(script), "--check", "--root", str(root)], capture_output=True).returncode == 1
     entry = ["python", "ops/ci/duplication_guard.py", "--check"]
     assert entry in GUARDS

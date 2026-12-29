@@ -12,7 +12,13 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-import _repo_bootstrap  # noqa: F401 — স্ট্যান্ডঅ্যালোন-রান bootstrap (single-path helper, live: ops-maintenance auto-PR জব 2026-12-01)
+try:
+    import _repo_bootstrap  # noqa: F401 — স্ট্যান্ডঅ্যালোন-রান bootstrap (single-path helper, live: ops-maintenance auto-PR জব 2026-12-01)
+except ModuleNotFoundError:  # pragma: no cover — package-context (ops.ci.*) import:
+    # বাংলা: প্রোডাকশন রানটাইম (core.api.routes.admin_agent_rules) এই মডিউলটাকে
+    # ops.ci.* প্যাকেজ-context থেকে ইমপোর্ট করে — তখন ops/ci sys.path-এ নেই,
+    # bootstrap অপ্রয়োজনীয়। হার্ড ইমপোর্ট রাখলে router-নিবন্ধন নীরবে বাদ পড়ত।
+    pass
 
 from ops.ci.ai_knowledge_exchange import is_clean_knowledge_payload
 from ops.ci.ai_memory_write_guard import (

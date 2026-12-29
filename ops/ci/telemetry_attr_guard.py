@@ -28,7 +28,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 POLICY_JSON = REPO_ROOT / "config" / "ci" / "telemetry_attribute_policy.json"
-SCAN_ROOTS = ("core", "gateway")
+SCAN_ROOTS = ("apps/core", "apps/gateway")
 
 # বাংলা: পলিসি-স্তরের নিজস্ব plumbing অব্যাহতি — telemetry.py-র
 # ``self._span.set_attribute(sanitized)`` / ``start_as_current_span(...,
