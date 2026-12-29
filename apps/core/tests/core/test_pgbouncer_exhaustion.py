@@ -21,9 +21,9 @@ import asyncio
 from types import SimpleNamespace
 
 import pytest
+from core.database.pgbouncer_pool import PgBouncerConnectionPool
 
 import database.pgbouncer_pool as pool_mod
-from core.database.pgbouncer_pool import PgBouncerConnectionPool
 
 pytestmark = pytest.mark.performance
 
