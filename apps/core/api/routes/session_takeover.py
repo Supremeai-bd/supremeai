@@ -27,9 +27,8 @@ try:
     from PIL import Image
 except ImportError:
     Image: Any = None  # type: ignore
-from pydantic import BaseModel
-
 from core.monitoring.logging_config import logger
+from pydantic import BaseModel
 
 router = APIRouter()
 
@@ -298,7 +297,6 @@ async def _redis_client():
     """Return the shared Redis client used to issue, revoke, and consume takeover tokens."""
     try:
         import redis.asyncio as aioredis  # type: ignore[import-untyped]
-
         from core.config import settings as app_settings
 
         redis_url = (
