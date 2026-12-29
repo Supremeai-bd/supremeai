@@ -5,9 +5,13 @@ import time
 import uuid
 
 from core.monitoring.logging_config import logger
-from core.observability.metrics_registry import normalize_route_path, record_error, record_request, record_request_duration
+from core.observability.metrics_registry import (
+    normalize_route_path,
+    record_error,
+    record_request,
+    record_request_duration,
+)
 from core.observability.telemetry import trace_span
-
 
 # বাংলা মন্তব্য: লাইভনেস/রেডিনেস প্রোব (Render health check, uptime monitor) প্রতি ~৪ সেকেন্ডে আসে।
 # এগুলো evolution_logs-এ লিখলে দিনে ~২০k অর্থহীন সারি জমে (২০২৬-১১-২৬ প্রোড ডেটা: ৪৭,১৬১ সারির
