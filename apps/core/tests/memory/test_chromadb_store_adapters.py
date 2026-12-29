@@ -110,7 +110,7 @@ class FakeChromaModule:
         self.fail_client = fail_client
         self.persistent_client_paths: list[str] = []
 
-    def PersistentClient(self, path: str) -> FakeChromaClient:  # noqa: N802 (chroma API name)
+    def PersistentClient(self, path: str) -> FakeChromaClient:
         self.persistent_client_paths.append(path)
         if self.fail_client:
             raise RuntimeError("PersistentClient exploded (simulated chroma outage)")
