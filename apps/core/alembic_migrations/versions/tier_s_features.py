@@ -18,7 +18,6 @@ Add all tables and columns required for Tier-S features:
 
 from collections.abc import Sequence
 
-# ruff: noqa: I001
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
