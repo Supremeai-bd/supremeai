@@ -125,7 +125,7 @@ def load_storage_state(user_id: str, *, vault: Any | None = None) -> dict[str, A
         if not isinstance(state, dict):
             raise ValueError("storage state is not a JSON object")
         return state
-    except Exception as exc:  # noqa: BLE001 — fail-closed by contract
+    except Exception as exc:
         logger.warning(
             "[persistent-profile] state for %s unreadable (%s) — starting logged-out",
             safe_user_id(user_id),
@@ -232,7 +232,7 @@ async def hydrate_context(context: Any, user_id: str, *, vault: Any | None = Non
             if hasattr(result, "__await__"):
                 await result
             hydrated = True
-        except Exception as exc:  # noqa: BLE001 — cookie restore remains useful
+        except Exception as exc:
             logger.warning(
                 "[persistent-profile] localStorage hydrate unavailable (%s)",
                 type(exc).__name__,
