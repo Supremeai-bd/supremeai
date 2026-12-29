@@ -15,8 +15,6 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from core.utils.api_key_resolver import resolve_numbered_key
-
 
 def get_mcp_servers() -> dict[str, Any]:
     # বাংলা (owner policy, #1748): "উপকারী হলে ব্যবহার করো, ভালো বিকল্প থাকলে বাদ দাও"।
