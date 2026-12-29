@@ -40,7 +40,7 @@ from core.circles.contracts import (
     CircleName,
     EventEnvelope,
     ExecutionStatus,
-    PolicyDecision,
+    CirclePolicyDecision,
 )
 from core.circles.envelopes import (
     ExecutionEnvelope,
@@ -53,16 +53,16 @@ from core.circles.event_journal import CircleEventJournal, circle_event_journal
 _logger = logging.getLogger(__name__)
 
 PolicyEvaluator = Callable[
-    [ExecutionEnvelope], PolicyDecision | bool | Awaitable[PolicyDecision | bool]
+    [ExecutionEnvelope], CirclePolicyDecision | bool | Awaitable[CirclePolicyDecision | bool]
 ]
 EventSubscriber = Callable[[EventEnvelope], None]
 
 
-def default_global_policy(envelope: ExecutionEnvelope) -> PolicyDecision:
+def default_global_policy(envelope: ExecutionEnvelope) -> CirclePolicyDecision:
     """Minimal central policy: identity must be present and tenant-scoped."""
     if not envelope.actor_id.strip() or not envelope.tenant_id.strip():
-        return PolicyDecision(allowed=False, reason="actor_context_invalid")
-    return PolicyDecision(allowed=True)
+        return CirclePolicyDecision(allowed=False, reason="actor_context_invalid")
+    return CirclePolicyDecision(allowed=True)
 
 
 class GovernanceCore:
@@ -252,16 +252,16 @@ class GovernanceCore:
         return tuple(manifests)
 
     # ── internals ────────────────────────────────────────────────────
-    async def _evaluate_policy(self, envelope: ExecutionEnvelope) -> PolicyDecision:
+    async def _evaluate_policy(self, envelope: ExecutionEnvelope) -> CirclePolicyDecision:
         decision = self._policy_evaluator(envelope)
         if hasattr(decision, "__await__"):
             decision = await decision
-        if isinstance(decision, PolicyDecision):
+        if isinstance(decision, CirclePolicyDecision):
             return decision
-        return PolicyDecision(allowed=bool(decision))
+        return CirclePolicyDecision(allowed=bool(decision))
 
     def _audit_event(
-        self, envelope: ExecutionEnvelope, event_type: str, policy: PolicyDecision
+        self, envelope: ExecutionEnvelope, event_type: str, policy: CirclePolicyDecision
     ) -> EventEnvelope:
         return EventEnvelope(
             event_type=event_type,
