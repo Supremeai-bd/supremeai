@@ -24,7 +24,6 @@ import operator
 import re
 
 import httpx
-
 from core.monitoring.logging_config import logger
 
 _ALLOWED_OPERATORS = {
