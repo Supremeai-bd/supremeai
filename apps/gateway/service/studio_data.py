@@ -14,9 +14,8 @@ from urllib.parse import urlsplit
 
 import httpx
 from fastapi import HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
-
 from gateway.service.supabase_settings import supabase_url
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 
 def account_id(request: Request) -> str:
