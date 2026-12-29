@@ -3,7 +3,7 @@
 
 from evolution.artifact_integrity import ArtifactIntegrityGate
 from evolution.benchmark_runner import get_benchmark_runner
-from evolution.change_proposal import ChangeProposalManager, ChangeType, ProposalState
+from evolution.change_proposal import ChangeProposalManager, ChangeType, ChangeProposalState
 from evolution.fitness_evaluator import get_fitness_evaluator
 
 
@@ -106,11 +106,11 @@ def test_artifact_integrity_gate():
     )
 
     # 2. Advance to PROMOTED
-    proposal.advance_state(ProposalState.VALIDATED)
-    proposal.advance_state(ProposalState.SECURITY_CLEARED)
-    proposal.advance_state(ProposalState.BENCHMARKED)
-    proposal.advance_state(ProposalState.CANARY_ACTIVE)
-    proposal.advance_state(ProposalState.PROMOTED)
+    proposal.advance_state(ChangeProposalState.VALIDATED)
+    proposal.advance_state(ChangeProposalState.SECURITY_CLEARED)
+    proposal.advance_state(ChangeProposalState.BENCHMARKED)
+    proposal.advance_state(ChangeProposalState.CANARY_ACTIVE)
+    proposal.advance_state(ChangeProposalState.PROMOTED)
 
     # 3. Authorized with exact match
     assert (
