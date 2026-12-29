@@ -81,9 +81,9 @@ async def _table_delete_expired(days: int) -> int:
     """
     from datetime import UTC, datetime, timedelta
 
+    from core.db import get_session_factory
     from sqlalchemy import delete
 
-    from core.db import get_session_factory
     from models.ai_memory import AIMemory
 
     cutoff = datetime.now(UTC) - timedelta(days=days)
@@ -128,7 +128,7 @@ async def cleanup_expired(
             deleted = int(result.data) if result.data is not None else 0
             logger.info(f"🧹 ai_memory retention (rpc): deleted={deleted} ttl_days={days}")
             return CleanupResult(deleted=deleted, mode="rpc", retention_days=days)
-    except Exception as exc:  # noqa: BLE001 — fall through to direct mode
+    except Exception as exc:
         logger.warning(
             f"ai_memory retention RPC unavailable ({exc.__class__.__name__}: {exc}); "
             "falling back to direct DELETE"
@@ -170,15 +170,15 @@ async def delete_user_memories(user_id: str, supabase_client: Any = None) -> Cle
             deleted = len(resp.data) if resp.data is not None else 0
             logger.info(f"🧹 ai_memory GDPR erasure: user={user_id} deleted={deleted}")
             return CleanupResult(deleted=deleted, mode="rpc", retention_days=0)
-    except Exception as exc:  # noqa: BLE001 — direct fallback below
+    except Exception as exc:
         logger.warning(
             f"ai_memory GDPR erasure REST path failed "
             f"({exc.__class__.__name__}: {exc}); falling back to direct DELETE"
         )
 
+    from core.db import get_session_factory
     from sqlalchemy import delete
 
-    from core.db import get_session_factory
     from models.ai_memory import AIMemory
 
     factory = get_session_factory()
@@ -200,9 +200,9 @@ async def retention_stats(supabase_client: Any = None) -> dict[str, Any]:
     """Row counts by staleness bucket — observability for the TTL policy."""
     from datetime import UTC, datetime, timedelta
 
+    from core.db import get_session_factory
     from sqlalchemy import func, select
 
-    from core.db import get_session_factory
     from models.ai_memory import AIMemory
 
     factory = get_session_factory()
