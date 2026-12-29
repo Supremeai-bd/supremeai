@@ -6,10 +6,9 @@ from __future__ import annotations
 from typing import Any
 
 import httpx
+from core.memory.episodic_memory import EpisodicMemory
 from core.monitoring.logging_config import logger
 from core.utils.api_key_resolver import resolve_numbered_key
-
-from core.memory.episodic_memory import EpisodicMemory
 
 
 class SelfReflectionLoop:
