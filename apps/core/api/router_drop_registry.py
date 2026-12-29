@@ -5,9 +5,8 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from fastapi import FastAPI
-
 from core.monitoring.logging_config import logger
+from fastapi import FastAPI
 
 
 def record_router_drops(app: FastAPI) -> dict[str, Any]:
