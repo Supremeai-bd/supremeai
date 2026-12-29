@@ -1,5 +1,4 @@
 import pytest
-
 from core.contracts.adapters import (
     ProviderTaskState,
     ProviderTaskStatus,
