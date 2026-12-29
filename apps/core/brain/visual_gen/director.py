@@ -338,7 +338,7 @@ def extract_json(text: str) -> dict[str, Any]:
     for candidate in candidates:
         try:
             data = json.loads(candidate)
-        except (ValueError, TypeError) as exc:  # noqa: PERF203 - sequential fallback
+        except (ValueError, TypeError) as exc:
             last_error = exc
             continue
         if isinstance(data, dict):

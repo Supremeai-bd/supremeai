@@ -7,10 +7,10 @@ Empirically verifies:
 
 
 import pytest
-
-from brain.model_router import ModelRouter
 from core.services.voice_service import VoiceService
 from core.tools.social.telegram_bot.ai_engine import AIEngineMixin
+
+from brain.model_router import ModelRouter
 
 
 class DummyTelegramBot(AIEngineMixin):

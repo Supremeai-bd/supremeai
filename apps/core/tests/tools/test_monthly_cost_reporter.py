@@ -26,7 +26,6 @@ import httpx
 import pytest
 from core.tools.billing.monthly_cost_reporter import MonthlyCostReporter
 
-
 # বাংলা মন্তব্য (#1580): test যে class চালায় (`core.tools.billing...`) তার module-ই patch করতে হবে —
 # আগে dual-copy `tools.billing...` patch হতো, তাই pinned datetime/logger/settings পৌঁছাত না।
 MODULE_NAME = MonthlyCostReporter.__module__

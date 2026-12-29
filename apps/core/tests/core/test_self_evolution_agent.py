@@ -2,7 +2,6 @@ import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
 from core.self_evolution.self_evolution_agent import SelfEvolutionAgent
 
 

@@ -42,7 +42,7 @@ TaskPriority = PatchQueuePriority
 
 
 # All members are canonical.
-from core.contracts.canonical import TaskStatus  # noqa: F401
+from core.contracts.canonical import TaskStatus
 
 
 @dataclass(order=True)

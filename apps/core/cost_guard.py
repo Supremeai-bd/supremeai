@@ -16,9 +16,8 @@ Dependencies:
 
 from typing import Any
 
-from fastapi import HTTPException
-
 from core.monitoring.logging_config import logger
+from fastapi import HTTPException
 
 from .messaging.event_bus import (
     ErrorContext,  # Fixed import path - using relative import

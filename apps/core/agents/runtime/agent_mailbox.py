@@ -42,9 +42,8 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from pydantic import BaseModel, Field
-
 from core.monitoring.logging_config import logger
+from pydantic import BaseModel, Field
 
 # ── Constants ────────────────────────────────────────────────────────────────
 # ডিফল্ট TTL — ২৪ ঘণ্টা (roadmap issue #927 spec)।
@@ -229,7 +228,7 @@ class AgentMailbox:
             return
         try:
             await self._redis.hset(REDIS_HASH_KEY, message.message_id, message.model_dump_json())
-        except Exception as exc:  # noqa: BLE001 — Redis is best-effort
+        except Exception as exc:
             logger.warning(f"agent_mailbox: redis persist failed (in-memory intact): {exc}")
 
     async def _redis_delete(self, message_id: str) -> None:
@@ -237,7 +236,7 @@ class AgentMailbox:
             return
         try:
             await self._redis.hdel(REDIS_HASH_KEY, message_id)
-        except Exception as exc:  # noqa: BLE001 — Redis is best-effort
+        except Exception as exc:
             logger.warning(f"agent_mailbox: redis delete failed (in-memory intact): {exc}")
 
     async def _redis_persist_subs(self, tenant_id: str, agent_id: str, topics: set[str]) -> None:
@@ -246,7 +245,7 @@ class AgentMailbox:
         try:
             payload = json.dumps(sorted(topics))
             await self._redis.hset(REDIS_SUBS_KEY, self._subs_key(tenant_id, agent_id), payload)
-        except Exception as exc:  # noqa: BLE001 — Redis is best-effort
+        except Exception as exc:
             logger.warning(f"agent_mailbox: redis subs persist failed (in-memory intact): {exc}")
 
     async def _audit(self, event: str, **fields: Any) -> None:
@@ -259,7 +258,7 @@ class AgentMailbox:
         if self._audit_hook is not None:
             try:
                 await self._audit_hook(payload)
-            except Exception as exc:  # noqa: BLE001 — audit must never break delivery
+            except Exception as exc:
                 logger.warning(f"agent_mailbox: audit hook failed (message intact): {exc}")
 
     # ── public API ───────────────────────────────────────────────────────────
@@ -515,7 +514,7 @@ async def _maybe_get_redis_client() -> Any | None:
                 )
                 return None
         return client
-    except Exception as exc:  # noqa: BLE001 — backing init must never break boot
+    except Exception as exc:
         logger.info(f"agent_mailbox: redis backing disabled ({exc}) — using in-memory only")
         return None
 

@@ -2,7 +2,6 @@
 # বাংলা মন্তব্য: ওয়ালেট ব্যালেন্স চেক, পেমেন্ট টপ-আপ, এবং স্ট্রাইপ/লোকাল পেমেন্ট গেটওয়ে ওয়েবহুক রাউট।
 
 import logging
-import uuid
 from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
 
 import httpx
@@ -11,6 +10,10 @@ try:
     import stripe
 except ImportError:
     stripe = None
+from core.config import settings
+from core.http_client import get_shared_async_client
+from core.llm.token_deductor import TokenDeductor
+from core.monitoring.logging_config import logger
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,10 +22,6 @@ from sqlalchemy.orm.exc import StaleDataError
 from starlette.concurrency import run_in_threadpool
 
 from api.dependencies import get_current_user_token
-from core.config import settings
-from core.http_client import get_shared_async_client
-from core.llm.token_deductor import TokenDeductor
-from core.monitoring.logging_config import logger
 from database.session import get_db_session
 from models.wallet import TransactionLedgerEntry, UserWallet
 from services.billing import billing_plans

@@ -9,15 +9,9 @@ percent / trend। এটি top memory consumers ও memory regression detectio
 
 from __future__ import annotations
 
-
 import uuid
 from datetime import UTC, datetime
 from typing import Any
-
-from pydantic import BaseModel, Field
-
-from adaptive_engine._store import get_conn, jdump, jload
-
 
 # ── Canonical vocabulary (Issue #1096) ───────────────────────────────────
 # This module declared its own HealthStatus with UPPERCASE values, which is
@@ -33,7 +27,12 @@ from adaptive_engine._store import get_conn, jdump, jload
 # DB COMPATIBILITY: rows written before this change hold "HEALTHY". The read
 # paths below therefore go through `normalize_health_status()`, whose alias
 # map accepts every legacy spelling, so old rows keep loading.
-from core.contracts.canonical_status import HealthStatus, normalize_health_status  # noqa: F401
+from core.contracts.canonical_status import HealthStatus, normalize_health_status
+from pydantic import BaseModel, Field
+
+from adaptive_engine._store import get_conn, jdump, jload
+
+
 class MemoryInfo(BaseModel):
     """Memory usage snapshot."""
 

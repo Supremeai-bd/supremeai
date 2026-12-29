@@ -245,7 +245,7 @@ class Tier0Dispatcher:
         # কোনো malicious CDN বা DNS rebinding attack redirect দিয়ে internal
         # IP (যেমন http://169.254.169.254 — AWS metadata) এ পাঠাতে পারত।
         class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
-            def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ARG002
+            def redirect_request(self, req, fp, code, msg, headers, newurl):
                 # AUDIT-FIX (#1695): Block all redirects — fail loud.
                 raise urllib.error.HTTPError(
                     req.full_url,

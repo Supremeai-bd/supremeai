@@ -115,7 +115,7 @@ async def load_settings(force: bool = False) -> dict[str, Any]:
                 _cache.update(value=_merge(rows[0] if rows else None), source="supabase")
             else:
                 logger.warning(f"[FinOps] settings read HTTP {res.status_code}; keeping last known")
-        except Exception as exc:  # noqa: BLE001 — settings read must never break chat
+        except Exception as exc:
             logger.warning(f"[FinOps] settings read failed ({type(exc).__name__}); keeping last known")
     _cache["at"] = now
     return _cache["value"]
@@ -155,7 +155,7 @@ async def _redis():
         from core.cache.redis_manager import redis_manager
 
         return await redis_manager.get_client_async()
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.debug("_redis: exception suppressed", exc_info=True)
         return None
 
@@ -191,7 +191,7 @@ async def check(user_id: str, payload: dict[str, Any] | None = None) -> Decision
                 if used >= global_cap:
                     return Decision(False, "global_daily_tokens", _seconds_to_midnight_utc(), global_cap)
         return Decision(True)
-    except Exception as exc:  # noqa: BLE001 — guard failure must not take chat down
+    except Exception as exc:
         logger.warning(f"[FinOps] check failed open ({type(exc).__name__}: {exc})")
         return Decision(True)
 
@@ -214,7 +214,7 @@ async def record(user_id: str, tokens: int) -> None:
         pipe.zincrby(f"finops_top:{today}", tokens, user_id)
         pipe.expire(f"finops_top:{today}", KEY_TTL_S)
         await pipe.execute()
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.warning(f"[FinOps] record failed ({type(exc).__name__}: {exc})")
 
 

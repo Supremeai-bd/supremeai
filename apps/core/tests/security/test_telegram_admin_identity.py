@@ -19,7 +19,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from core.config import settings
 from core.tools.social.telegram_bot.handler import TelegramBotCore
 

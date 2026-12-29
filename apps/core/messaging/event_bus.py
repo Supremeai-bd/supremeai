@@ -13,9 +13,8 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from pydantic import BaseModel, Field
-
 from core.monitoring.logging_config import logger
+from pydantic import BaseModel, Field
 
 # Telemetry is secondary to the error pipeline. The old code imported
 # `monitoring.track_exception`, but no implementation/export was present in

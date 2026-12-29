@@ -10,10 +10,9 @@
 """
 
 import pytest
-from fastapi import HTTPException, Request
-
 from core.api.routes.internal import _require_admin
 from core.config import Settings, settings
+from fastapi import HTTPException, Request
 
 STRONG_SECRET = "unit-test-admin-secret-0123456789"
 STRONG_DOCS_PASSWORD = "unit-test-docs-password-0123456789"

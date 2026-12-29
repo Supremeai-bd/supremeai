@@ -66,7 +66,9 @@ class DeploymentEnvironment(Enum):
 
 
 # All members are canonical.
-from core.contracts.canonical import DeploymentStatus  # noqa: F401
+from core.contracts.canonical import DeploymentStatus
+
+
 @dataclass
 class DeploymentConfig:
     """Configuration for deployment."""

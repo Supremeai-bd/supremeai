@@ -2,10 +2,10 @@ import asyncio
 from datetime import UTC, datetime
 from typing import Literal
 
+from core.security.authentication.rbac import get_current_admin
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
-from core.security.authentication.rbac import get_current_admin
 from database.supabase_client import db
 
 router = APIRouter(
@@ -60,6 +60,7 @@ def _tools_table():
     """tools_registry is a Control-Plane table — route through the shared seam
     (dedicated CONTROL_PLANE_SUPABASE_URL when set, else service_role/primary)."""
     from core.services.config_errors import ConfigBackendUnavailable
+
     from database.control_plane_client import control_plane_handle
 
     try:

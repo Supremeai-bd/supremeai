@@ -75,7 +75,7 @@ class MCPRegistryClient:
                         result = await session.list_tools()
                         tools = [_tool_to_dict(t) for t in result.tools]
                 break
-            except Exception as e:  # noqa: BLE001 - পরের transport চেষ্টা করা হবে
+            except Exception as e:
                 last_error = e
                 logger.warning(
                     f"MCP {transport} discovery failed for {mcp_url}: {type(e).__name__}: {e}"

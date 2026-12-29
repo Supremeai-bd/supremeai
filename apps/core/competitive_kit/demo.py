@@ -2,7 +2,6 @@
 
 from core.monitoring.logging_config import logger
 
-from .citations import CitationVerifier
 from .confidence import ConfidenceScorer
 from .context import SmartContextManager
 from .personality import PersonalityEngine, PersonalityType

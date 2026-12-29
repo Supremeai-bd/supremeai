@@ -1,7 +1,6 @@
 import asyncio
 
 import pytest
-
 from core.orchestration.capability_adapters import research_handler
 from core.orchestration.conversation_orchestrator import (
     Capability,

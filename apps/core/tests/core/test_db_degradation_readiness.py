@@ -15,13 +15,12 @@ See docs/deployment/HEALTH_CONTRACT.md ("DB degradation policy").
 
 from __future__ import annotations
 
-
+import core.api.routes.health_routes as hr
 import pytest
+from core.api.routes.health_routes import HealthCheck
 from fastapi import Response
 
 import api.routes.health as legacy_health
-import core.api.routes.health_routes as hr
-from core.api.routes.health_routes import HealthCheck
 
 
 def _checks(*checks: HealthCheck):

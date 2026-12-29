@@ -34,7 +34,7 @@ def validate_openapi():
         # স্পেক দেখে বোঝা যায় না রুটগুলো কোথায় সার্ভ হয়, আর ZAP-এর `-O` শুধু host
         # override (spec নয়)। ঠিকানা আসে `config/service_registry.yaml` থেকে।
         sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "ci"))
-        from openapi_servers import with_servers  # noqa: PLC0415
+        from openapi_servers import with_servers
 
         openapi_schema = with_servers(openapi_schema, "core")
 

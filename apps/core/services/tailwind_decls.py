@@ -8,9 +8,6 @@ size/color), :mod:`.tailwind_values` (রং/অ্যালফা/ভ্যা�
 
 from __future__ import annotations
 
-import re
-
-from core.services.tailwind_constants import _BREAKPOINTS
 from core.services.tailwind_families import (
     _decls_colors,
     _decls_dims,

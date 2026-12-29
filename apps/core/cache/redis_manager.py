@@ -173,7 +173,7 @@ class SecureRedisManager:
             from ..config import settings
 
             return (settings._get_cached_secret(key) or "").strip()
-        except Exception:  # noqa: BLE001 — resolver must never break init
+        except Exception:
             logger.debug("SecureRedisManager._resolve_secret: exception suppressed", exc_info=True)
             return ""
 
@@ -347,7 +347,7 @@ class SecureRedisManager:
         if old_client is not None:
             try:
                 await old_client.aclose()
-            except Exception as close_err:  # noqa: BLE001 — probe reset must never raise
+            except Exception as close_err:
                 logger.debug("Error closing old Redis client during reset: %s", close_err)
         await self._ensure_connected()
 

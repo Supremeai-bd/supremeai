@@ -7,25 +7,19 @@
 
 from __future__ import annotations
 
-import json
-import re
-
 import pytest
-
+from core.services.demos import DEMOS, build_demo, list_demos
 from core.services.live_preview import (
-    PreviewBuildError,
     PreviewFile,
     _module_link_code,
     _strip_ts_types,
-    build_preview,
-    render_error_page,
 )
-from core.services.demos import DEMOS, build_demo, list_demos
 from core.tests.services.preview_fixtures import (  # noqa: F401 — fixture/helpers
     WEATHER_PROJECT,
     _bundled_source,
     built,
 )
+
 
 # ── real-world TS shapes (এই প্যাটার্নগুলোই আসল ইউজার-কোডে থাকে) ─────────
 def test_object_type_annotations_and_generics_survive():

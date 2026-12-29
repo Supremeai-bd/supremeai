@@ -15,10 +15,9 @@ from datetime import UTC, datetime
 from typing import Any
 
 import httpx
+from core.tower_tool_response import TowerResponseError, parse_tower_response
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
-
-from core.tower_tool_response import TowerResponseError, parse_tower_response
 
 try:
     from core.api.deps import get_current_admin, get_current_user_token
@@ -303,7 +302,7 @@ async def reboot_all(_: dict = Depends(get_current_admin)) -> dict:
             results.append({"serviceId": sid, "restart_status": "accepted", "status": match.get("status")})
         except HTTPException as exc:
             results.append({"serviceId": sid, "restart_status": "failed", "error": exc.detail})
-        except Exception:  # noqa: BLE001 — report safely, never abort batch or expose stack/exception details
+        except Exception:
             _log.warning("Unexpected failure restarting service %s in reboot_all", sid, exc_info=True)
             results.append({"serviceId": sid, "restart_status": "failed", "error": "Service restart failed"})
     ok = sum(1 for r in results if r["restart_status"] == "accepted")

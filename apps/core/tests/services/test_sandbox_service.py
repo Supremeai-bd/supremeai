@@ -57,7 +57,7 @@ class _FakeCloudProvider:
     async def health_check(self) -> bool:
         return self._configured
 
-    async def execute(self, code, language="python", config=None):  # noqa: ANN001, ANN202
+    async def execute(self, code, language="python", config=None):
         from core.sandbox.base import ExecutionResult
 
         return ExecutionResult(

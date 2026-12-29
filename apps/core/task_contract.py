@@ -16,12 +16,13 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-
 # pending/planning/executing/... are the canonical members.
-from core.contracts.canonical import TaskStatus  # noqa: F401
 # Both this module and core/circles/contracts.py declared RiskLevel with
 # byte-identical values — a straight duplicate, not a divergence. Now one.
-from core.contracts.canonical import RiskLevel  # noqa: F401
+from core.contracts.canonical import RiskLevel  # noqa: I001
+from core.contracts.canonical import TaskStatus  # noqa: I001
+
+
 class VerificationPolicy(StrEnum):
     STRICT = "strict"  # Must pass tests, AST scan & deterministic benchmark
     STANDARD = "standard"  # Must pass schema validation & confidence check
@@ -165,7 +166,9 @@ _ID_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$")
 
 
 # queued/running/succeeded/... are the canonical members.
-from core.contracts.canonical import TaskState  # noqa: F401
+from core.contracts.canonical import TaskState
+
+
 @dataclass(frozen=True)
 class TaskEnvelope:
     task_id: str

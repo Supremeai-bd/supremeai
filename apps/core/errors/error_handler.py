@@ -2,9 +2,8 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import HTTPException
-
 from core.monitoring.logging_config import logger
+from fastapi import HTTPException
 
 
 def safe_http_error(

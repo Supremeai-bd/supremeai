@@ -166,10 +166,9 @@ class MaintenancePipeline:
         """
         logger.info("🛡️ Immune System: Running automation execution retention cleanup...")
         try:
-            from sqlalchemy import text
-
             from core.app import app
             from core.db import get_session_factory
+            from sqlalchemy import text
 
             if app.state.subsystem_status.get("db") == "down":
                 logger.warning("🛡️ Immune System: Skipping automation cleanup, DB is down.")

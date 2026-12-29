@@ -25,7 +25,6 @@ from unittest.mock import AsyncMock, MagicMock, Mock
 
 import httpx
 import pytest
-
 from core.llm.interfaces import InferenceExecutionMode
 from core.llm.llm_gateway import completion as completion_mod
 from core.llm.llm_gateway.completion import CompletionMixin
@@ -922,8 +921,8 @@ async def test_tier0_and_cost_guard_combined_flow(monkeypatch):
 # --------------------------------------------------------------------------- #
 # M16 P-A — বাস্তব খরচ meter (spend feed → CostGuard.record_spend)
 # --------------------------------------------------------------------------- #
-from core.config import settings as _real_settings  # noqa: E402 — appended section import
-from core.llm.llm_gateway import spend_meter as spend_meter_mod  # noqa: E402
+from core.config import settings as _real_settings
+from core.llm.llm_gateway import spend_meter as spend_meter_mod
 
 
 class RecordingCostGuard:

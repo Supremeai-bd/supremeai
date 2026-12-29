@@ -11,8 +11,6 @@ from __future__ import annotations
 from unittest.mock import patch
 
 import pytest
-from cryptography.fernet import Fernet
-
 from core.browser_session_vault import BrowserSessionVault
 from core.web_ai_session_bridge import (
     CURL_CFFI_AVAILABLE,
@@ -20,6 +18,7 @@ from core.web_ai_session_bridge import (
     WebAISessionBridge,
     WebAISessionError,
 )
+from cryptography.fernet import Fernet
 
 
 @pytest.fixture
@@ -294,11 +293,10 @@ async def test_fastapi_web_ai_proxy_routes():
     ------------------
     FastAPI /v1/chat/completions, /v1/models, /v1/pool/status এন্ডপয়েন্ট টেস্ট।
     """
-    from fastapi import FastAPI
-    from httpx import ASGITransport, AsyncClient
-
     from core.api.routes.web_ai_proxy import router as web_ai_router
     from core.web_ai_session_bridge import global_session_pool
+    from fastapi import FastAPI
+    from httpx import ASGITransport, AsyncClient
 
     test_app = FastAPI()
     test_app.include_router(web_ai_router)
@@ -506,11 +504,10 @@ async def test_parallel_multi_task_execution():
 @pytest.mark.asyncio
 async def test_fastapi_parallel_tasks_route():
     """বাংলা মন্তব্য: FastAPI /v1/tasks/parallel এন্ডপয়েন্ট সমান্তরাল টাস্ক সম্পাদন টেস্ট।"""
-    from fastapi import FastAPI
-    from httpx import ASGITransport, AsyncClient
-
     from core.api.routes.web_ai_proxy import router as proxy_router
     from core.web_ai_session_bridge import global_session_pool
+    from fastapi import FastAPI
+    from httpx import ASGITransport, AsyncClient
 
     app = FastAPI()
     app.include_router(proxy_router)

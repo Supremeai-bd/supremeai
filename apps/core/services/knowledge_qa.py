@@ -8,11 +8,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from fastapi import HTTPException, status
-
 from core.kernel.audit_logger import AuditLogger
 from core.llm.llm_gateway import GatewayManager
 from core.monitoring.logging_config import logger
+from fastapi import HTTPException, status
+
 from memory.chromadb_store import ChromaDBStore
 
 MANIFEST_PATH = (

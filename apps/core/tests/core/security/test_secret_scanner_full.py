@@ -10,9 +10,8 @@ import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
-import pytest
-
 import core.security.scanning.secret_scanner as ss_module
+import pytest
 from core.security.scanning.secret_scanner import (
     AISecretAnalyzer,
     GitleaksRunner,

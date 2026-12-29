@@ -27,14 +27,22 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from core.monitoring.logging_config import logger
 from core.runs.budgets import BudgetSnapshot, check_budgets
 from core.runs.models import Run, RunEvent, RunType
 from core.runs.retry import RetryClass
-from core.runs.state_machine import CANCELLED, FAILED, FINALIZED, RETRYING, RUNNING, TERMINAL_STATES, WAITING_APPROVAL, assert_transition
+from core.runs.state_machine import (
+    CANCELLED,
+    FAILED,
+    FINALIZED,
+    RETRYING,
+    RUNNING,
+    TERMINAL_STATES,
+    WAITING_APPROVAL,
+    assert_transition,
+)
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 #: States from which cancellation is legal (pre-execution + running cluster).
 CANCELLABLE_STATES = (

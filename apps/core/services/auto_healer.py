@@ -43,7 +43,9 @@ except ImportError:
 
 
 # critical/high/medium/low/info are all canonical members.
-from core.contracts.canonical import Severity  # noqa: F401
+from core.contracts.canonical import Severity
+
+
 class IssueCategory(Enum):
     """Categories of detectable issues"""
 
@@ -619,7 +621,7 @@ class AutoHealer:
                 message=result.message,
                 issue_id=issue.id,
             )
-        except Exception as exc:  # noqa: BLE001 — persistence is best-effort by contract
+        except Exception as exc:
             logger.warning(f"[AUTO-HEALER] healing history persist failed: {exc}")
 
     async def _fix_rate_limit(self, issue: Issue) -> FixResult:
@@ -899,7 +901,7 @@ async def _proactive_guardian_cycle_impl(self: "AutoHealer", alerts: list[Any]) 
             service = str(getattr(alert, "service", "unknown"))
             suggested = str(getattr(alert, "suggested_action", "") or "").strip() or None
             severity_raw = str(getattr(alert, "severity", "info")).lower()
-        except Exception as exc:  # noqa: BLE001 — বিকৃত alert বাকিদের মারবে না
+        except Exception as exc:
             summary["skipped"].append({"alert_id": alert_id, "reason": f"error: {exc}"})
             continue
 
@@ -920,7 +922,7 @@ async def _proactive_guardian_cycle_impl(self: "AutoHealer", alerts: list[Any]) 
                     confidence = pattern_info["confidence"]
                     automatic = pattern_info["automatic"]
                     break
-            except re.error:  # noqa: PERF203 — ভাঙা প্যাটার্ন পুরো চক্র মারবে না
+            except re.error:
                 continue
 
         # Dedup: একই anomaly বারবার এলে নতুন Issue নয় — occurrences বাড়ে।
@@ -956,7 +958,7 @@ async def _proactive_guardian_cycle_impl(self: "AutoHealer", alerts: list[Any]) 
         summary["prs_attempted"] += 1
         try:
             result = await _auto_pr_from_alert(alert, title, matched_fix)
-        except Exception as exc:  # noqa: BLE001 — pipeline ব্যর্থতা সৎভাবে স্কিপ
+        except Exception as exc:
             summary["skipped"].append({"alert_id": alert_id, "reason": f"error: {exc}"})
             continue
 

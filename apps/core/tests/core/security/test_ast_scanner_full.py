@@ -7,7 +7,6 @@ Pure-logic tests — no I/O, no network.
 from __future__ import annotations
 
 import pytest
-
 from core.security.scanning.ast_scanner import (
     BLOCKED_BUILTIN_FUNCTIONS,
     BLOCKED_DUNDER_PATTERNS,

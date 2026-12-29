@@ -21,13 +21,12 @@ import uuid
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from core.errors.error_bus import with_error_bus
 from core.messaging.event_bus import ErrorContext, ErrorEvent, error_event_bus
-from core.monitoring.logging_config import logger
 from core.models.meta_ai import AgentGenome, AgentOffspring, AgentStatus, BreedingPool
+from core.monitoring.logging_config import logger
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 # AUDIT-FIX (#1692 HIGH): Permission extraction helper.

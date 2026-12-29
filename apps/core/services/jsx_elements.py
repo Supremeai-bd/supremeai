@@ -6,12 +6,13 @@
 
 from __future__ import annotations
 
-import json
-import re
-from dataclasses import dataclass
-
-from core.services.jsx_errors import _ATTR_NAME_RE, _IDENT_RE, _JSX_NAME_RE, _WS_RE
-from core.services.jsx_errors import JSXTransformError
+from core.services.jsx_errors import (
+    _ATTR_NAME_RE,
+    _IDENT_RE,
+    _JSX_NAME_RE,
+    _WS_RE,
+    JSXTransformError,
+)
 from core.services.jsx_scan import _balanced, _skip_comment, _skip_string, _skip_template
 
 __all__ = ["_create_element", "_parse_children", "_parse_jsx", "_parse_props", "_try_element_at"]

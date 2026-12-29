@@ -12,9 +12,10 @@ from dataclasses import asdict, dataclass, field
 from enum import StrEnum
 from typing import Any
 
-
 # Exactly the canonical set — this was the spelling the others should have used.
-from core.contracts.canonical import Severity  # noqa: F401
+from core.contracts.canonical import Severity
+
+
 class Category(StrEnum):
     """Top-level error families. Mirrors the user's Bengali taxonomy + added ones."""
 

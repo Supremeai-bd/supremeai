@@ -1,7 +1,6 @@
 from unittest.mock import ANY, AsyncMock, MagicMock, patch
 
 import pytest
-
 from core.database.pgbouncer_pool import PgBouncerConnectionPool
 
 

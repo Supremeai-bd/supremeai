@@ -14,7 +14,6 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
-
 from core.messaging.upstash_redis_queue import (
     QuotaExhaustedError,
     UpstashRedisQueue,

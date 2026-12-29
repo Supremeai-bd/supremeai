@@ -15,7 +15,6 @@ import sys
 from unittest.mock import AsyncMock
 
 import pytest
-
 from core.intelligence.playground_runner import (
     PlaygroundCandidate,
     PlaygroundRunner,

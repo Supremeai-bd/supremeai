@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 import pytest
-
 from core.services.jsx_elements import _parse_jsx
 from core.services.jsx_precompiler import JSXTransformError, precompile_jsx
 

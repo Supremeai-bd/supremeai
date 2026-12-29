@@ -25,7 +25,7 @@ def _feature_enabled() -> bool:
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Optional, Protocol
+from typing import Protocol
 
 from core.knowledge.context_compaction import estimate_tokens
 from core.policy.capability_seam import RoutingConfigStore

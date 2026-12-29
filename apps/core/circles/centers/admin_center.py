@@ -74,7 +74,7 @@ class AdminCenter(CircleCenter):
                 return f"reason is required for {envelope.capability}"
         return None
 
-    def resolve_adapter(self, envelope: ExecutionEnvelope):  # noqa: ANN201
+    def resolve_adapter(self, envelope: ExecutionEnvelope):
         from models import pending_tasks  # local adapter selection
 
         return pending_tasks

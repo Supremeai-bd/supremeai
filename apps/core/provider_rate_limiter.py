@@ -18,14 +18,14 @@ import time
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from enum import StrEnum
 from typing import Any
 
 from core.config import settings
 
-
 # Union of all three provider-health sets.
-from core.contracts.canonical import ProviderStatus  # noqa: F401
+from core.contracts.canonical import ProviderStatus
+
+
 @dataclass
 class ProviderConfig:
     """Configuration for an AI provider."""

@@ -17,11 +17,11 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
+from core.agents.runtime.agent_registry import get_agent_registry
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api.dependencies import get_current_admin
 from api.routes.admin_auth import admin_rate_limit, require_admin_token
-from core.agents.runtime.agent_registry import get_agent_registry
 
 _logger = logging.getLogger(__name__)
 

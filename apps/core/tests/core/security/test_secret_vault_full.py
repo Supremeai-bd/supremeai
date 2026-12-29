@@ -13,9 +13,8 @@ import time
 import types
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import pytest
-
 import core.security.secret_vault as sv
+import pytest
 from core.security.secret_vault import (
     ProductionSecretVault,
     _CacheEntry,

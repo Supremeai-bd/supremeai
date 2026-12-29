@@ -7,7 +7,6 @@ tests দিয়ে নিশ্চিত); শুধু একটি জা�
 from __future__ import annotations
 
 import time
-from typing import Callable
 
 # ক্যানোনিক্যাল sliding-window Lua (Redis ZSET) — AsyncRateLimiter ও
 # GlobalRateLimiterMiddleware (একই কোর ব্যবহার করে) এর একমাত্র উৎস।

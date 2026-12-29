@@ -1,9 +1,8 @@
 from unittest.mock import MagicMock
 
 import pytest
-from fastapi import HTTPException
-
 from core.cost_guard import CostGuard
+from fastapi import HTTPException
 
 
 @pytest.fixture

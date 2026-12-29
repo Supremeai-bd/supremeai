@@ -3,10 +3,9 @@ from unittest.mock import AsyncMock
 
 import httpx
 import pytest
+from core.api.routes import mcp_tower as tower
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
-from core.api.routes import mcp_tower as tower
 
 
 @pytest.fixture

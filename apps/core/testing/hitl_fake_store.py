@@ -68,10 +68,10 @@ class FakeCollection:
     def where(self, field: str, op: str, value: Any) -> FakeQuery:
         return FakeQuery(self._store, self._name, {field: value})
 
-    def order_by(self, field: str, direction: str | None = None) -> FakeQuery:  # noqa: ARG002
+    def order_by(self, field: str, direction: str | None = None) -> FakeQuery:
         return FakeQuery(self._store, self._name, {})
 
-    def limit(self, n: int) -> FakeQuery:  # noqa: ARG002
+    def limit(self, n: int) -> FakeQuery:
         return FakeQuery(self._store, self._name, {})
 
 
@@ -81,7 +81,7 @@ class FakeQuery:
         self._name = name
         self._filters = filters
 
-    def limit(self, n: int) -> FakeQuery:  # noqa: ARG002
+    def limit(self, n: int) -> FakeQuery:
         return self
 
     def stream(self) -> list[FakeDocument]:

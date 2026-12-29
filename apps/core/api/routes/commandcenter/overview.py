@@ -1,9 +1,9 @@
 
+from core.monitoring.logging_config import logger
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from api.dependencies import get_current_admin
-from core.monitoring.logging_config import logger
 
 router = APIRouter(
     prefix="",

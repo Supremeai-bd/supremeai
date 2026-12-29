@@ -56,16 +56,14 @@ try:
 except ImportError:
     def load_dotenv(*args, **kwargs):
         return False
+from core.configuration.config_fields import SettingsFieldsMixin
+from core.configuration.config_validation import SettingsValidationMixin
+from core.monitoring.logging_config import logger
 from pydantic import (
     Field,
     model_validator,
 )
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
-from core.monitoring.logging_config import logger
-
-from core.configuration.config_fields import SettingsFieldsMixin
-from core.configuration.config_validation import SettingsValidationMixin
 
 try:
     from core.utils.platform_detect import DETECTED_PLATFORM, auto_set_platform_env
@@ -226,7 +224,7 @@ class Settings(BaseSettings, SettingsFieldsMixin, SettingsValidationMixin):
             cache = self._cached_secrets
             if isinstance(cache, dict):
                 return str(cache.get(key, "") or "").strip()
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.debug("Settings._get_cached_secret: exception suppressed", exc_info=True)
             return ""
         return ""

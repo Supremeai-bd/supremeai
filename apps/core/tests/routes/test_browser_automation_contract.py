@@ -26,8 +26,6 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
 
 # NOTE: import through the canonical ``core.*`` name. Importing the same files as
 # ``api.*`` (core/ is on pytest's pythonpath) executes the package a *second*
@@ -37,6 +35,8 @@ from fastapi.testclient import TestClient
 # way and is fixed alongside this file.
 from core.api.deps import get_current_user_token
 from core.api.routes.browser import router
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 OWNER = "owner-42"
 SAFE_URL = "https://example.com/login"

@@ -11,7 +11,6 @@ Tests cover:
 from __future__ import annotations
 
 import pytest
-
 from core.security.protection.ssrf_protection import is_safe_url
 
 

@@ -722,6 +722,7 @@ if __name__ == "__main__":
 # --- Streaming Anomaly Detector ---
 import asyncio
 import math
+
 from core.bg_tasks import spawn
 
 # বাংলা: এই ইমপোর্টে আগে try/except fallback ছিল না — ফলে যখন এই মডিউলটি লাইভ

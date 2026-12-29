@@ -17,13 +17,13 @@ from enum import StrEnum
 from typing import Any
 
 import httpx
+from core.config import settings
+from core.configuration.deployment_fallback_defaults import ADMIN_URL_DEFAULT, SCRAPER_URL_DEFAULT
+from core.security.ws_auth import authenticate_websocket
 from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 
 from api.dependencies import get_current_admin
-from core.config import settings
-from core.configuration.deployment_fallback_defaults import ADMIN_URL_DEFAULT, SCRAPER_URL_DEFAULT
-from core.security.ws_auth import authenticate_websocket
 
 router = APIRouter(prefix="/admin-api", tags=["service-topology"])
 

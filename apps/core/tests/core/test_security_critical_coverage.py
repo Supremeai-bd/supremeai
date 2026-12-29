@@ -306,17 +306,15 @@ class TestAPIKeysRouteContracts:
         assert req.expires_in_days is None
 
     def test_create_api_key_request_rejects_empty_name(self):
-        from pydantic import ValidationError
-
         from core.api.routes.api_keys import CreateAPIKeyRequest
+        from pydantic import ValidationError
 
         with pytest.raises(ValidationError):
             CreateAPIKeyRequest(user_id="user@example.com", name="")
 
     def test_create_api_key_request_rejects_missing_user_id(self):
-        from pydantic import ValidationError
-
         from core.api.routes.api_keys import CreateAPIKeyRequest
+        from pydantic import ValidationError
 
         with pytest.raises(ValidationError):
             CreateAPIKeyRequest(name="test-key")
@@ -352,17 +350,15 @@ class TestAPIKeysRouteContracts:
         assert req.key_ids == [1, 2, 3]
 
     def test_bulk_delete_request_rejects_empty_list(self):
-        from pydantic import ValidationError
-
         from core.api.routes.api_keys import BulkDeleteRequest
+        from pydantic import ValidationError
 
         with pytest.raises(ValidationError):
             BulkDeleteRequest(key_ids=[])
 
     def test_bulk_delete_rejects_over_50(self):
-        from pydantic import ValidationError
-
         from core.api.routes.api_keys import BulkDeleteRequest
+        from pydantic import ValidationError
 
         with pytest.raises(ValidationError):
             BulkDeleteRequest(key_ids=list(range(51)))

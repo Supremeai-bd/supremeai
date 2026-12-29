@@ -2,7 +2,6 @@
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
-
 from core.automation.idempotency import (
     InMemoryIdempotencyStore,
     RedisIdempotencyStore,

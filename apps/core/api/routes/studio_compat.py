@@ -4,10 +4,9 @@ import asyncio
 import logging
 from typing import Any
 
+from core.api.dependencies import get_current_user_token
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
-
-from core.api.dependencies import get_current_user_token
 
 _logger = logging.getLogger(__name__)
 
@@ -77,6 +76,7 @@ async def studio_sign_in(
     )
     from core.config import settings
     from core.monitoring.logging_config import logger
+
     from database.supabase_client import db
 
     correlation_id = getattr(request.state, "correlation_id", "")
@@ -180,6 +180,7 @@ async def studio_sign_up(
         create_refresh_token,
     )
     from core.monitoring.logging_config import logger
+
     from database.supabase_client import db
 
     correlation_id = getattr(request.state, "correlation_id", "")
@@ -256,7 +257,6 @@ async def studio_sign_out(
     """Studio-compatible signout. Clears auth cookies and best-effort revokes tokens.
     Tolerates missing/invalid tokens so the frontend can always clear session state."""
     import jwt
-
     from core.api.routes.auth import (
         ALGORITHM,
         REFRESH_COOKIE_NAME,

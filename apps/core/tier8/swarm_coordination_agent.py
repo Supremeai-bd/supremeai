@@ -24,8 +24,8 @@ from core.config import settings
 from core.llm.llm_gateway import LLMGateway, get_llm_gateway
 from core.monitoring.logging_config import logger
 from core.observability.telemetry import get_tracer, trace_span
-from core.swarm_pubsub import SwarmPubSub, get_swarm_streamer
 from core.services.config_service import ConfigService
+from core.swarm_pubsub import SwarmPubSub, get_swarm_streamer
 
 
 class SwarmTaskStatus(Enum):

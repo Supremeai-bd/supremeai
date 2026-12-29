@@ -7,7 +7,6 @@ Auto-RAG Memory Injection tests (old plan, Feature 2 / audit G-3).
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
 from core.memory.auto_rag_injector import AutoRAGInjector, auto_rag_injector
 
 pytestmark = [pytest.mark.unit, pytest.mark.memory]

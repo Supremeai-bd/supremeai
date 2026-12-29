@@ -3,7 +3,6 @@
 from unittest.mock import patch
 
 import pytest
-
 from core.security.secret_vault import (
     ProductionSecretVault,
     _CacheEntry,

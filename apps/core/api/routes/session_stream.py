@@ -1,11 +1,10 @@
 import asyncio
 import json
 
-from fastapi import APIRouter, Path, Request
-from sse_starlette.sse import EventSourceResponse
-
 from core.monitoring.logging_config import logger
 from core.observability.log_batcher import batcher
+from fastapi import APIRouter, Path, Request
+from sse_starlette.sse import EventSourceResponse
 
 router = APIRouter()
 

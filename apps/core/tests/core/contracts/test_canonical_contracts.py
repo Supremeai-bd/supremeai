@@ -1,7 +1,6 @@
 from datetime import timedelta
 
 import pytest
-
 from core.contracts.canonical import (
     ApprovalRequest,
     ApprovalStatus,

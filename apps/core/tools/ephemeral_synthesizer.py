@@ -22,14 +22,13 @@ import time
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel
-
 from core.monitoring.logging_config import logger
 from core.security.codegen_gate import (
     denied_reason,
     inprocess_codegen_enabled,
     warn_inprocess_codegen_boot,
 )
+from pydantic import BaseModel
 
 # Issue #704: loud one-time boot warning when the in-process exec escape hatch
 # is explicitly enabled (local development only).
@@ -164,7 +163,7 @@ class EphemeralToolSynthesizer:
 
                 # Compile and execute within restricted scope
                 compiled_code = compile(script_code, filename=str(temp_script_path), mode="exec")
-                exec(compiled_code, restricted_globals, local_scope)  # nosec B102
+                exec(compiled_code, restricted_globals, local_scope)  # nosec B102  # nosemgrep: semgrep.supremeai-no-raw-eval -- gated by fail-closed codegen gate (#704) + restricted namespace
 
                 func = local_scope.get(entrypoint_func)
                 if not callable(func):

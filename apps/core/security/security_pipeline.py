@@ -12,10 +12,9 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from core.monitoring.logging_config import logger
 from fastapi import FastAPI, Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
-
-from core.monitoring.logging_config import logger
 
 
 class SupremeSecurityHeadersMiddleware(BaseHTTPMiddleware):

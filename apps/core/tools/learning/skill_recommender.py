@@ -22,11 +22,12 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, cast
 
-from brain.model_router import ModelRouter
 from core.cache import get_cache
 from core.cache.config_cache import config_cache
 from core.errors.error_bus import with_error_bus
 from core.monitoring.logging_config import logger
+
+from brain.model_router import ModelRouter
 from database.control_plane_client import control_plane_handle
 from database.supabase_client import db
 

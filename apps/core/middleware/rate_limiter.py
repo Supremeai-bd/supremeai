@@ -8,10 +8,10 @@ import sys as _sys
 import time
 
 from core.cache.redis_manager import redis_manager
-from core.rate_limiting import SLIDING_WINDOW_LUA as _CANONICAL_SLIDING_WINDOW_LUA
-from core.rate_limiting import SlidingWindowHits
 from core.config import settings
 from core.monitoring.logging_config import logger
+from core.rate_limiting import SLIDING_WINDOW_LUA as _CANONICAL_SLIDING_WINDOW_LUA
+from core.rate_limiting import SlidingWindowHits
 
 _sys.modules.setdefault("middleware.rate_limiter", _sys.modules[__name__])
 _sys.modules.setdefault("core.middleware.rate_limiter", _sys.modules[__name__])

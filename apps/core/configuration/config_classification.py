@@ -12,13 +12,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
-
 # ── Metadata table + types live in config_specs_data.py ─────────────────────
 # বাংলা: ফাইলটা ৩,৩৪২ → ৪৬ লাইন। ৩,২৭৬ লাইনের টেবিলটা আলাদা, কিন্তু re-export
 # করা হলো যাতে `from core.configuration.config_classification import CONFIG_SPECS` (এবং
 # ConfigSpec/ConfigClass/ConfigSource) আগের মতোই কাজ করে — কোনো call-site
 # বদলাতে হয়নি। নির্ভরতা একমুখী: এই মডিউল → data মডিউল, উল্টোটা নয়।
-from apps.core.configuration.config_specs_data import (  # noqa: E402
+from apps.core.configuration.config_specs_data import (
     CONFIG_SPECS,
     ConfigClass,
     ConfigSource,

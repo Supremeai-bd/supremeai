@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import pytest
-
 from core.services.integration_discovery import (
     SSRFBlockedError,
     _assert_public_host,

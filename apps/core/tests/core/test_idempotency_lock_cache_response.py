@@ -19,7 +19,6 @@ import json
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
 from core.cache.redis_manager import (
     acquire_idempotency_lock,
     cache_response_and_release_lock,

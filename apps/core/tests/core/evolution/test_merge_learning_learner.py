@@ -7,7 +7,6 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
-
 from core.evolution.merge_learning_learner import learn_from_merge_reports
 
 

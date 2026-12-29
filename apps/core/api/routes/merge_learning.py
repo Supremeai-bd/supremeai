@@ -8,9 +8,9 @@ Auth mirrors the CI webhook: shared X-CI-Webhook-Secret header.
 
 import hmac
 
+from core.config import settings
 from fastapi import APIRouter, Header, HTTPException, Query
 
-from core.config import settings
 from models.merge_learning_report import (
     MergeLearningPayload,
     list_merge_learning,

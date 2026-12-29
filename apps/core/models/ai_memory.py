@@ -27,6 +27,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
+from core.db import Base
 from sqlalchemy import (
     DateTime,
     Index,
@@ -36,8 +37,6 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
-
-from core.db import Base
 
 # Canonical embedding dimension — MUST equal the `vector(N)` typmod in
 # backend/database/supabase/ai_memory_phase_c.sql (contract-locked by
@@ -62,7 +61,7 @@ except ModuleNotFoundError:  # pragma: no cover - exercised only in slim envs
 
         cache_ok = True
 
-        def get_col_spec(self, **kw: Any) -> str:  # noqa: ARG002 - SA signature
+        def get_col_spec(self, **kw: Any) -> str:
             return f"vector({EMBEDDING_DIMENSIONS})"
 
     _EMBEDDING_TYPE = _VectorPlaceholder()

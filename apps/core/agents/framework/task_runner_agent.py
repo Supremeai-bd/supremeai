@@ -5,7 +5,11 @@ import traceback
 from dataclasses import dataclass
 from typing import Any
 
-from core.agents.framework.capability_receipts import aggregate_status, evidence_digest, make_receipt
+from core.agents.framework.capability_receipts import (
+    aggregate_status,
+    evidence_digest,
+    make_receipt,
+)
 from core.errors.error_bus import with_error_bus
 from core.monitoring.logging_config import logger
 from core.performance_enhancer import get_performance_optimizer

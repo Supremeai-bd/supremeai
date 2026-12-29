@@ -23,7 +23,7 @@ from typing import Any
 # Re-export PromptAction and ACTION_PATTERNS from the canonical v2 location
 # so legacy imports like `from core.intent_router import PromptAction` keep working.
 from core.routing.intent_router_v2 import (
-    ACTION_PATTERNS,  # noqa: F401
+    ACTION_PATTERNS,
     PromptAction,
     chat_fallback_action,
     score_action_keywords,

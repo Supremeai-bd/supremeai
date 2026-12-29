@@ -23,11 +23,10 @@ except ImportError:
 
 # বাংলা মন্তব্য: GenAI semconv attribute mapping layer (issue #2255) —
 # বাউন্ডেড allowlist-বহির্ভূত key এখানেই drop হয়; semconv লিটারাল কেবল genai_attrs.py-তে।
-from core.observability.genai_attrs import map_genai_attributes
-
 # বাংলা মন্তব্য: span-attribute policy স্তর (issue #1012) — তিনটি ঘোষিত নীতি;
 # trace_span default generic (HTTP/orchestrator key ফিরে আসে), GenAI স্প্যানে strict allowlist।
 from core.observability.attr_policy import apply_policy, sanitize_generic
+from core.observability.genai_attrs import map_genai_attributes
 
 _logger = logging.getLogger(__name__)
 

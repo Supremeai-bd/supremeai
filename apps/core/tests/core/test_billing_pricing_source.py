@@ -45,7 +45,7 @@ def reload_billing_plans(monkeypatch):
         sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
         for mod_name in [m for m in sys.modules if m.endswith("billing_plans")]:
             del sys.modules[mod_name]
-        import services.billing.billing_plans as bp  # noqa: PLC0415 — test-scoped reload
+        import services.billing.billing_plans as bp
 
         module = importlib.reload(bp)
         yield module
@@ -93,7 +93,7 @@ class TestPricingSourceOfTruth:
 class TestQuotaEnforcerScheduler:
     def test_startup_module_registers_quota_enforcer_agent(self):
         """The scheduled supervisor agent exists in startup wiring (#1828)."""
-        import core.startup as startup_pkg  # noqa: F401 — package import sanity
+        import core.startup as startup_pkg
 
         source = Path(startup_pkg.__file__).resolve().parent / "agents.py"
         text = source.read_text(encoding="utf-8")

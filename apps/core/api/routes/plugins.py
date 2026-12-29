@@ -1,4 +1,6 @@
 
+from core.plugins.lifecycle_manager import PluginLifecycleManager
+from core.plugins.manifest_registry import PluginManifestRegistry
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,8 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 # রাউটারটি মাউন্ট করা অসম্ভব ছিল। ক্যানোনিকাল auth dependency ব্যবহার করা হলো
 # এবং user identity JWT payload ('sub') থেকে নেওয়া হয়।
 from api.dependencies import get_current_user_token
-from core.plugins.lifecycle_manager import PluginLifecycleManager
-from core.plugins.manifest_registry import PluginManifestRegistry
 from database.session import get_db_session
 
 router = APIRouter(prefix="/api/v1/plugins", tags=["plugins"])

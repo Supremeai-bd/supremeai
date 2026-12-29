@@ -14,10 +14,10 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx
-
 from core.configuration.config_proxy import DynamicConfigProxy
 from core.health.self_healer import SelfHealerService
 from core.monitoring.logging_config import logger
+
 from utils.firestore_helpers import get_firestore_db
 
 

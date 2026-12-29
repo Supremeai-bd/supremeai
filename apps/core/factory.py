@@ -20,14 +20,14 @@ from typing import Any
 # Structured logging setup
 from core.adaptive_optimizer import AdaptiveOptimizer, get_optimizer
 from core.config import Settings, settings
+from core.evolution.performance_monitor import PerformanceMonitor
 from core.integration_layer import SupremeAIIntegrator
 from core.monitoring.logging_config import logger
 from core.provider_rate_limiter import IntelligentRateLimiter, get_provider_rate_limiter
-from core.self_benchmark import SelfBenchmarkEngine
-from core.task_contract import RiskLevel, TaskBudget, OrchestrationTaskContract, VerificationPolicy
-from core.evolution.performance_monitor import PerformanceMonitor
 from core.runtime.task_context import TaskContext
 from core.runtime.task_runtime import TaskRuntime, get_task_runtime
+from core.self_benchmark import SelfBenchmarkEngine
+from core.task_contract import OrchestrationTaskContract, RiskLevel, TaskBudget, VerificationPolicy
 from core.verification.verifier import VerifierEngine, get_verifier
 
 

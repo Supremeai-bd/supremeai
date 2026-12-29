@@ -367,8 +367,9 @@ class _FakeVectorStore:
 
 @pytest.fixture()
 def conversations_client(monkeypatch):
-    import api.routes.conversations as conv_mod
     from core.security.authentication.rbac import get_current_user_token
+
+    import api.routes.conversations as conv_mod
 
     fake_store = _FakeVectorStore()
     monkeypatch.setattr(conv_mod, "_get_vector_store", lambda: fake_store)

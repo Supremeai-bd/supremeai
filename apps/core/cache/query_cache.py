@@ -25,9 +25,8 @@ from functools import wraps
 from typing import Any
 
 import redis.asyncio as aioredis
-from redis.exceptions import RedisError
-
 from core.monitoring.logging_config import logger
+from redis.exceptions import RedisError
 
 # Configure logging
 

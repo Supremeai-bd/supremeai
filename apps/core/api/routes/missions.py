@@ -20,18 +20,18 @@ import uuid
 from collections.abc import AsyncIterator
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from fastapi.responses import StreamingResponse
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from api.dependencies import get_current_user_token
 from core.bg_tasks import spawn
 from core.missions.models import Mission, MissionTraceEvent
 from core.missions.schemas import MissionCreate, MissionOut, TraceEventOut, TransitionRequest
 from core.missions.service import MissionNotFound, MissionService
 from core.missions.state_machine import STATES, IllegalTransition
 from core.monitoring.logging_config import logger
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import StreamingResponse
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from api.dependencies import get_current_user_token
 from database.session import get_db_session, get_db_session_context
 
 router = APIRouter(prefix="/api/v1/missions", tags=["missions"])
@@ -43,7 +43,7 @@ router = APIRouter(prefix="/api/v1/missions", tags=["missions"])
 EXECUTOR_LANE_LABEL = "llm-gateway-direct"
 
 
-def _llm_assigner(mission: Mission) -> str:  # noqa: ARG001 — hook signature keeps the seam
+def _llm_assigner(mission: Mission) -> str:
     """Real routing decision (#1829): this service executes goals through the
     LLM gateway executor, so the assigned-agent label names that lane."""
     return EXECUTOR_LANE_LABEL
@@ -79,14 +79,14 @@ async def _execute_mission_goal(mission_id: str) -> None:
             async with get_db_session_context() as session:
                 await mission_service.advance_phase(session, mission_id, actor="auto-executor")
         logger.info(f"✅ [missions] mission {mission_id} executed and completed autonomously")
-    except Exception as exc:  # noqa: BLE001 — executor must translate errors to FAILED
+    except Exception as exc:
         logger.error(f"❌ [missions] autonomous execution failed for {mission_id}: {exc}")
         try:
             async with get_db_session_context() as session:
                 await mission_service.fail(
                     session, mission_id, reason=str(exc)[:500], actor="auto-executor"
                 )
-        except Exception as fail_exc:  # noqa: BLE001
+        except Exception as fail_exc:
             logger.error(
                 f"❌ [missions] failed to record FAILED state for {mission_id}: {fail_exc}"
             )

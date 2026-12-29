@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-
 from ..models import DimensionScore, ScoreDimension
 
 # Latency thresholds (ms) for score normalization.

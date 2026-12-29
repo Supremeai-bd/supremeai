@@ -5,14 +5,13 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-
 from core.api.routes.web_ai_proxy import router
 from core.routing.multi_platform_orchestrator import (
     ActionType,
     MultiPlatformOrchestrator,
 )
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 
 def test_parse_claude_or_chatgpt_with_explicit_filepath():

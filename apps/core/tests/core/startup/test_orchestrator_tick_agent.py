@@ -22,7 +22,6 @@ import contextlib
 from types import SimpleNamespace
 
 import pytest
-
 from core.startup.agents import _build_orchestrator_tick_loop
 
 

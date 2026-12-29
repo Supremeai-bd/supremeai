@@ -10,9 +10,8 @@ import os
 from pathlib import Path
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field
-
 from core.tools.mcp import FastMCP
+from pydantic import BaseModel, ConfigDict, Field
 
 mcp = FastMCP("observability_mcp")
 

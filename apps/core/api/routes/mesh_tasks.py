@@ -301,7 +301,7 @@ async def claim_task(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"task_id {task_id!r} not found",
             )
-        got = await router._claim_specific(  # noqa: SLF001 — route is part of the module contract
+        got = await router._claim_specific(
             task_id,
             node_id=payload.node_id,
             lease_seconds=payload.lease_seconds,

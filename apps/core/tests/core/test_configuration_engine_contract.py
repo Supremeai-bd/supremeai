@@ -229,9 +229,8 @@ class TestConfigValidationInvalidValue:
     def test_invalid_env_value_rejected(self, mock_secret_vault, monkeypatch):
         """Given ENV='invalid_env', When Settings instantiated,
         Then ValidationError — env must be one of allowed set।"""
-        from pydantic import ValidationError
-
         from core.config import Settings
+        from pydantic import ValidationError
 
         # বাংলা: validate_env (config_validation.py:120) শুধু {local, staging,
         # production, test} গ্রহণ করে।
@@ -245,9 +244,8 @@ class TestConfigValidationInvalidValue:
     def test_invalid_port_type_rejected(self, mock_secret_vault, monkeypatch):
         """Given PORT='abc' (non-numeric), When Settings instantiated,
         Then ValidationError — port must be int।"""
-        from pydantic import ValidationError
-
         from core.config import Settings
+        from pydantic import ValidationError
 
         monkeypatch.setenv("ENV", "test")
         monkeypatch.setenv("PORT", "abc")
@@ -260,9 +258,8 @@ class TestConfigValidationInvalidValue:
     def test_invalid_max_cost_type_rejected(self, mock_secret_vault, monkeypatch):
         """Given MAX_COST_PER_TASK='abc', When Settings instantiated,
         Then ValidationError — float cast fails।"""
-        from pydantic import ValidationError
-
         from core.config import Settings
+        from pydantic import ValidationError
 
         monkeypatch.setenv("ENV", "test")
         monkeypatch.setenv("MAX_COST_PER_TASK", "abc")
@@ -475,9 +472,8 @@ class TestEnvironmentSpecificConfig:
         """Given ENV=production + DEBUG=true explicitly set, When Settings
         instantiated, Then ValidationError raised — validate_debug_mode
         prohibits explicit DEBUG=true in prod/staging (boundary)।"""
-        from pydantic import ValidationError
-
         from core.config import Settings
+        from pydantic import ValidationError
 
         monkeypatch.setenv("ENV", "production")
         monkeypatch.setenv("DEBUG", "true")

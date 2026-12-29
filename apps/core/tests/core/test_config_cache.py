@@ -1,7 +1,6 @@
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
 from core.cache.config_cache import DEFAULT_CONFIGS, config_cache
 
 

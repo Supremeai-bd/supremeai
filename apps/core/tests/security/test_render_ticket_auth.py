@@ -17,14 +17,13 @@ import time
 from unittest.mock import patch
 
 import pytest
-from fastapi import HTTPException
-
 from core.api.routes.browser import _render_proxy
 from core.api.routes.browser._render_proxy import (
     _consume_ticket,
     _issue_ticket,
     render_proxy,
 )
+from fastapi import HTTPException
 
 
 class _FakeUpstream:

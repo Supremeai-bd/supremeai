@@ -24,7 +24,7 @@ import uuid
 
 import pytest
 import pytest_asyncio
-from core.missions.models import Mission  # noqa: F401 â€” registers missions table
+from core.missions.models import Mission
 from core.models.base import Base
 from core.runs.budgets import BudgetDimension
 from core.runs.models import Run, RunEvent

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 
-from core.services.preview.limits import CDN_SCRIPTS, _JSX_EXTS, PreviewFile
+from core.services.preview.limits import _JSX_EXTS, CDN_SCRIPTS, PreviewFile
 from core.services.preview.resolve import _as_text, _import_map
 
 __all__ = ["_esm_head", "_has_jsx", "_needs_esm", "_umd_scripts"]

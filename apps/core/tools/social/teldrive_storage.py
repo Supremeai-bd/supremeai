@@ -13,10 +13,10 @@ import os
 import time
 from typing import Any
 
-from cryptography.fernet import Fernet
-
 from core.config import settings
 from core.monitoring.logging_config import logger
+from cryptography.fernet import Fernet
+
 from tools.social.telegram_bot import TelegramBotHandler
 
 

@@ -9,9 +9,8 @@ from __future__ import annotations
 import asyncio
 
 import httpx
-
-from core.monitoring.logging_config import logger
 from core.bg_tasks import spawn
+from core.monitoring.logging_config import logger
 
 
 class RuntimeMixin:

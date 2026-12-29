@@ -227,7 +227,7 @@ def register_router(
     global _registration_report
     try:
         mod = importlib.import_module(path)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         if optional:
             _record(path, exc)
             logging.getLogger(__name__).warning("Router import failed for %s: %s", path, exc)
@@ -264,7 +264,7 @@ def register_router(
     try:
         app.include_router(router, **kwargs)
         mounted[mount_key] = mount_dependencies
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         if optional:
             _record(path, exc)
             logging.getLogger(__name__).warning("Router mount failed for %s: %s", path, exc)

@@ -98,7 +98,7 @@ def is_safe_url(url: str) -> bool:
         # One policy call covers: literal blocklist, internal TLD suffixes,
         # private prefixes and IP literals (see core/url_policy.py).
         return not host_literal_is_blocked(hostname)
-    except Exception:  # noqa: BLE001
+    except Exception:
         _logger.debug("is_safe_url: exception suppressed", exc_info=True)
         return False
 

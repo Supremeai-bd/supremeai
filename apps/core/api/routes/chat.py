@@ -1,14 +1,6 @@
 import json
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
-from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel, Field
-
-from api.dependencies import get_tenant_db
-from api.deps import get_current_user_token
-from context_engine import ContextBlock, ContextEngine, Section
-from context_engine.budget import context_engine_enabled
 from core.cache.multi_layer_cache import multi_layer_cache
 from core.i18n.language_directive import (
     build_language_directive,
@@ -22,17 +14,24 @@ from core.llm.llm_gateway.context import InferenceContext
 # মূল chat prompt-এ যুক্ত হয় — শিক্ষা কেবল ফাইলে সীমাবদ্ধ নয়, প্রতিটি উত্তরের
 # আগে মডেল পড়ে। fail-loud: ভাঙা কারিকুলাম থাকলে চুপচাপ ভান নয়।
 from core.services.honesty.curriculum import load_curriculum, prompt_block
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import BaseModel, Field
+
+from api.dependencies import get_tenant_db
+from api.deps import get_current_user_token
+from context_engine import ContextBlock, ContextEngine, Section
+from context_engine.budget import context_engine_enabled
 
 _HONESTY = load_curriculum()
 # বাংলা (owner 2026-11-29): production-এ preset-বহির্ভূত চাহিদার এক উৎস = সিস্টেমের
 # নিজের জমা জ্ঞান (promoted decision records)। recall সৎ: কিছু না পেলে খালি — ভান নয়।
-from core.services.knowledge.recall import recall_insights, render_insights
-
 # বাংলা (2026-12-09 reuse fix): #4054 refine করে knowledge/skills +
 # regression_guards লিখে — কিন্তু কোনো live path পড়ত না (compose unwired)।
 # shared builder (readers-এর সাথে এক মডিউল) main chat prompt-এ refined
 # knowledge inject করে — chat/deep-research/agent-factory তিনটাই এটিই ব্যবহার করে।
 from core.learning.skill_template_writer import render_learned_knowledge_block
+from core.services.knowledge.recall import recall_insights, render_insights
 
 
 async def _augment_prompt(prompt: str) -> str:

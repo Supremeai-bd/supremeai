@@ -30,7 +30,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from core.monitoring.logging_config import logger
-from core.runs.stategraph import StateGraphError, map_graph_final_state
+from core.runs.stategraph import map_graph_final_state
 
 #: বাংলা: একসাথে ট্র্যাক করা active job-সীমা (মেমরি-বাজেট; 512MB compliance)।
 _ACTIVE_MAX = 500

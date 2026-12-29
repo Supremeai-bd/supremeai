@@ -5,10 +5,9 @@ import time
 from unittest.mock import patch
 
 import pytest
+from core.api.routes.integrations import _sign_oauth_state, _verify_oauth_state, router
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-
-from core.api.routes.integrations import _sign_oauth_state, _verify_oauth_state, router
 
 
 @pytest.mark.asyncio

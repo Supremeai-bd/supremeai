@@ -4,9 +4,8 @@
 
 from unittest.mock import AsyncMock, patch
 
-import pytest
-
 import core.playwright_manager as pm
+import pytest
 
 # -------------------- Fixtures --------------------
 

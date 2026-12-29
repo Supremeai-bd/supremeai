@@ -2,14 +2,14 @@ import asyncio
 import json
 import uuid
 
+from core.messaging.pubsub import global_pubsub as theme_pubsub
+from core.monitoring.http_request_context import get_correlation_id
+from core.monitoring.logging_config import logger
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 
 from api.dependencies import get_current_user_token
-from core.messaging.pubsub import global_pubsub as theme_pubsub
-from core.monitoring.logging_config import logger
-from core.monitoring.http_request_context import get_correlation_id
 from database.supabase_client import db
 
 router = APIRouter(
@@ -205,7 +205,7 @@ async def upsert_preferences(
                 cur_rows = cur.data or []
                 if cur_rows and isinstance(cur_rows[0].get("custom_shortcuts"), dict):
                     shortcuts_base = dict(cur_rows[0]["custom_shortcuts"])
-            except Exception as exc:  # noqa: BLE001 — read is best-effort; upsert must proceed
+            except Exception as exc:
                 logger.warning(f"[Preferences] could not read existing custom_shortcuts: {exc}")
         merged_ext = dict(shortcuts_base.get("_extended") or {})
         merged_ext.update(extended)

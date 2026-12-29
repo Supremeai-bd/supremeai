@@ -35,15 +35,6 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
-from pydantic import (
-    BaseModel,
-    Field,
-    SecretStr,
-    ValidationInfo,
-    field_validator,
-    model_validator,
-)
-
 # Issue #542 (BE-10): unify the JWT secret floor with the other validators.
 # Issue #1260 (Wave 3.4): CONFIG_SCHEMA derives from the canonical CONFIG_SPECS.
 from core.configuration.config_classification import get_config_spec
@@ -54,6 +45,14 @@ from core.secret_policy import (
     JWT_SECRET_ENV,
     JWT_SECRET_MIN_LENGTH,
     resolve_jwt_secret_env,
+)
+from pydantic import (
+    BaseModel,
+    Field,
+    SecretStr,
+    ValidationInfo,
+    field_validator,
+    model_validator,
 )
 
 
@@ -68,7 +67,9 @@ class VarType(StrEnum):
 
 
 # error/warning/info are all canonical members — one source now.
-from core.contracts.canonical import Severity  # noqa: F401
+from core.contracts.canonical import Severity
+
+
 @dataclass
 class VarDefinition:
     """Definition of an environment variable to validate."""
@@ -1341,7 +1342,10 @@ def build_config_validation_report(env: str | None = None) -> ConfigValidationRe
 
     # CORS unification check (specs/001): wildcard must never survive.
     try:
-        from core.middleware.cors_policy import resolve_admin_cors_origins, resolve_user_cors_origins
+        from core.middleware.cors_policy import (
+            resolve_admin_cors_origins,
+            resolve_user_cors_origins,
+        )
 
         raw_user = parse_origin_list(os.getenv("ALLOWED_ORIGINS", ""))  # roadmap 1.4 (#1173)
         if not raw_user:

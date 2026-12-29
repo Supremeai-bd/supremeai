@@ -25,7 +25,6 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
-from fastapi import HTTPException
 
 # ---------------------------------------------------------------------------
 # Import-light helpers that do NOT pull the whole app fixture graph
@@ -33,6 +32,7 @@ from fastapi import HTTPException
 from core.middleware.security import RequestValidationMiddleware
 from core.security.protection.ssrf_protection import SSRFProtection
 from core.utils.client_ip import get_client_ip
+from fastapi import HTTPException
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -88,7 +88,6 @@ class TestJWTAlgorithmConfusion:
     @pytest.mark.asyncio
     async def test_tampered_signature_rejected(self, app_secret):
         import jwt
-
         from core.security import verify_token_async
 
         valid = jwt.encode({"sub": "user-1", "exp": 4102444800}, app_secret, algorithm="HS256")
@@ -103,7 +102,6 @@ class TestJWTAlgorithmConfusion:
     @pytest.mark.asyncio
     async def test_expired_token_rejected(self, app_secret):
         import jwt
-
         from core.security import verify_token_async
 
         expired = jwt.encode(

@@ -8,6 +8,7 @@ import datetime
 from typing import Any
 
 from core.monitoring.logging_config import logger
+
 from services.storage.gcp_firestore import GCPFirestoreVerificationQueue
 
 

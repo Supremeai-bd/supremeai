@@ -3,11 +3,11 @@ from __future__ import annotations
 import os
 from typing import Any
 
+from core.monitoring.logging_config import logger
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from api.dependencies import get_current_platform_admin
-from core.monitoring.logging_config import logger
 from tools.code.code_smell_detector import CodeSmellDetector
 from tools.devops.on_premise_deployer import OnPremiseDeployer
 from tools.learning.domain_adapter import DomainAdapter

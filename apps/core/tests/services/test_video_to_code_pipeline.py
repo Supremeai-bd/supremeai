@@ -107,7 +107,7 @@ async def test_process_video_reports_honest_failure_on_error_marker(tmp_path, mo
 
     from unittest.mock import AsyncMock
 
-    from core.services.video_to_code_pipeline import process_video  # noqa: F811
+    from core.services.video_to_code_pipeline import process_video
 
     upload = AsyncMock()
     upload.content_type = "video/mp4"

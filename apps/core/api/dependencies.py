@@ -19,9 +19,6 @@ except ImportError:
 # ব্যবহারকারী route-এ override পৌঁছায় না। উভয় নামে একই module alias।
 import sys as _sys
 
-from fastapi import Depends, HTTPException, Request, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-
 from core.config import settings
 from core.database.tenant_db import TenantAwareFirestore
 from core.errors.error_bus import with_error_bus
@@ -31,6 +28,8 @@ from core.self_evolution.fitness_engine import FitnessEngine
 
 # শেয়ার্ড ইউটিলিটি — টেস্ট এনভায়রনমেন্ট চেক কেন্দ্রীভূত
 from core.utils.environment import is_test_environment
+from fastapi import Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 _sys.modules.setdefault("api.dependencies", _sys.modules[__name__])
 _sys.modules.setdefault("core.api.dependencies", _sys.modules[__name__])
@@ -311,7 +310,7 @@ async def verify_idempotency(request: Request) -> None:
             from core.config import settings as _d3_settings
 
             critical_paths = list(getattr(_d3_settings, "idempotency_critical_paths", None) or [])
-        except Exception:  # noqa: BLE001 - config failure must not open critical paths silently
+        except Exception:
             critical_paths = []
         if request.url.path in critical_paths:
             logger.critical(

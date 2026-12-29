@@ -5,7 +5,6 @@
 # কনফিডেন্স ফাস্ট-পাথ সব কভার করে।
 
 import json
-import os
 import urllib.request
 from unittest.mock import patch
 
@@ -111,7 +110,7 @@ def test_tier0_pypi_search(monkeypatch):
             return json.dumps(fake_payload).encode()
 
     class FakeOpener:
-        def open(self, req, timeout=3):  # noqa: ARG002
+        def open(self, req, timeout=3):
             return FakeResp()
 
     with patch.object(urllib.request, "build_opener", return_value=FakeOpener()):
@@ -125,7 +124,7 @@ def test_tier0_pypi_search_failure_isolated():
     # Issue #1843: failure injected at the post-#1695 boundary (opener.open)
     # — the dispatcher must isolate the failure into an {"error": ...} entry.
     class BoomOpener:
-        def open(self, req, timeout=3):  # noqa: ARG002
+        def open(self, req, timeout=3):
             raise RuntimeError("network down")
 
     with patch.object(urllib.request, "build_opener", return_value=BoomOpener()):

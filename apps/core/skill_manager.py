@@ -26,7 +26,11 @@ import threading
 from typing import Any
 
 from core.monitoring.logging_config import logger
-from core.security.codegen_gate import denied_reason, inprocess_codegen_enabled, warn_inprocess_codegen_boot
+from core.security.codegen_gate import (
+    denied_reason,
+    inprocess_codegen_enabled,
+    warn_inprocess_codegen_boot,
+)
 
 
 def _get_llm_gateway():
@@ -82,7 +86,11 @@ class SkillManager:
             return self._skills[skill_name]
 
         logger.info(f"Skill '{skill_name}' not in local registry. Querying Database...")
-        from core.tools.mcp.mcp_supabase import ExecuteQueryInput, ResponseFormat, supabase_execute_sql
+        from core.tools.mcp.mcp_supabase import (
+            ExecuteQueryInput,
+            ResponseFormat,
+            supabase_execute_sql,
+        )
 
         try:
             query = "SELECT code FROM skills WHERE skill_name = %s AND status = 'active'"
@@ -169,7 +177,7 @@ class SkillManager:
                     "__builtins__": _SAFE_SKILL_BUILTINS,
                     "BaseSkill": BaseSkill,
                 }
-                exec(code_content, exec_globals, local_env)  # noqa: S102 # nosemgrep: semgrep.supremeai-no-raw-eval -- gated by require_in_process_codegen_allowed + AST-vetted
+                exec(code_content, exec_globals, local_env)  # nosemgrep: semgrep.supremeai-no-raw-eval -- gated by require_in_process_codegen_allowed + AST-vetted
 
                 for item in local_env.values():
                     if isinstance(item, type) and issubclass(item, BaseSkill) and item != BaseSkill:

@@ -2,12 +2,12 @@ import uuid
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
+from core.monitoring.logging_config import logger
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.dependencies import get_current_user_token, get_tenant_db
-from core.monitoring.logging_config import logger
 from database.session import get_db_session
 
 try:
@@ -18,6 +18,7 @@ except ImportError:
     except ImportError:
         global_http_client = None
 from core.http_client import get_shared_async_client
+
 from tools.devops.github_agent import GitHubAgent, get_user_github_token
 from tools.repo_discovery_agent import RepoDiscoveryAgent
 
@@ -209,7 +210,6 @@ async def list_connected_repos(
     if not repo:
         return []
 
-    import httpx
 
     GITHUB_API_BASE = "https://api.github.com"
     agent = await _get_agent(user, sql_db)
@@ -252,7 +252,6 @@ async def list_repo_commits(
     if not repo:
         raise HTTPException(status_code=404, detail="No repository connected.")
 
-    import httpx
 
     GITHUB_API_BASE = "https://api.github.com"
     agent = await _get_agent(user, sql_db)

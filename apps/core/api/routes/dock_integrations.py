@@ -1,11 +1,10 @@
 import asyncio
 import uuid
 
+from core.monitoring.logging_config import logger
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from core.monitoring.logging_config import logger
 
 # STABILIZE FIX: PyGithub (`github` package) is an optional dependency.
 # Make it a lazy import so the app boots even when PyGithub is not installed.
@@ -20,9 +19,10 @@ except ImportError:
         """Stub for when PyGithub is not installed."""
 
 
-from api.dependencies import get_current_user_token
 from core.errors.error_bus import with_error_bus
 from core.messaging.pubsub import global_pubsub
+
+from api.dependencies import get_current_user_token
 from database.session import get_db_session
 from tools.devops.github_agent import get_user_github_token
 

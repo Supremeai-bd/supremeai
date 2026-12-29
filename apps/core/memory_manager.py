@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from functools import wraps
 
 import psutil
-
 from core.monitoring.logging_config import logger
 
 

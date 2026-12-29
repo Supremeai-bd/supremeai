@@ -12,6 +12,7 @@ import re
 from core.services.tailwind_constants import _BREAKPOINTS
 from core.services.tailwind_tokens import _COLORS, _SPACING
 
+
 def _cls(selector: str) -> str:
     return "." + re.sub(r"([^\w-])", r"\\\1", selector)
 

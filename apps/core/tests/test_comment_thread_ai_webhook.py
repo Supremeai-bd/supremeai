@@ -8,11 +8,11 @@ import importlib
 from unittest.mock import AsyncMock
 
 import pytest
+from core.tools.comment_thread_ai import _verify_signature, router
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 import tools.comment_thread_ai as ctai
-from core.tools.comment_thread_ai import _verify_signature, router
 
 SECRET = "test-webhook-secret-12345"
 

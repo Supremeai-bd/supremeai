@@ -16,14 +16,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field
-
-from api.dependencies import get_current_admin, get_current_user_token
 from core.circles.bootstrap import get_governance_core
 from core.circles.contracts import CircleName
 from core.circles.envelopes import ExecutionEnvelope
 from core.monitoring.logging_config import logger
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+
+from api.dependencies import get_current_admin, get_current_user_token
 
 router = APIRouter(prefix="/api/v1/circles", tags=["Federated Circles"])
 

@@ -313,7 +313,7 @@ class RequestValidationMiddleware(BaseHTTPMiddleware):
             redis_manager = rm_module.redis_manager
 
             client = await redis_manager.get_client_async()
-        except Exception as exc:  # noqa: BLE001 — any redis failure falls back
+        except Exception as exc:
             logger.debug(f"Security rate limiter Redis error: {exc}")
 
         if client is not None:
@@ -327,7 +327,7 @@ class RequestValidationMiddleware(BaseHTTPMiddleware):
                 rl_key = f"security_rate_limit:{tracking_key}"
                 count = await atomic_window_incr(client, rl_key, window)
                 return count <= limit
-            except Exception as exc:  # noqa: BLE001 — degrade to memory, never 500
+            except Exception as exc:
                 redis_manager.report_failure(exc)
                 self._fallback_warned = True
                 now_mono = time.monotonic()

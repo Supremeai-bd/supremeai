@@ -2,7 +2,6 @@ import os
 from unittest.mock import patch
 
 import pytest
-
 from core.config import settings
 from core.tools.browser.stealth_http_client import StealthHTTPClient
 from core.tools.code.local_code_executor import LocalCodeExecutor

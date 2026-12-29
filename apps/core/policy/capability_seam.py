@@ -24,10 +24,9 @@ def _feature_enabled() -> bool:
 
 import hashlib
 import time
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Optional, Protocol
+from typing import Protocol
 
 
 # ---------------------------------------------------------------- definitions

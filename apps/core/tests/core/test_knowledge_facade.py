@@ -1,7 +1,6 @@
 from unittest.mock import AsyncMock, Mock
 
 import pytest
-
 from core.knowledge_contract import KnowledgeContractError, request_from_user
 from core.knowledge_facade import KnowledgeFacade
 

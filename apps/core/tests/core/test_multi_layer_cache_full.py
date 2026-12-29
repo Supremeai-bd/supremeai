@@ -6,7 +6,6 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
-
 from core.cache import multi_layer_cache as mlc
 
 pytestmark = pytest.mark.asyncio

@@ -29,7 +29,6 @@ from collections.abc import AsyncGenerator
 from typing import Any
 
 import httpx
-
 from core.errors.error_bus import with_error_bus
 from core.llm.telemetry import track_llm_call
 from core.monitoring.logging_config import logger

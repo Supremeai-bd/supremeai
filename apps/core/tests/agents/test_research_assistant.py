@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-
 import pytest
 from core.agents.research_assistant import ResearchAssistant, ResearchSourceError
 from core.api.routes import agents as agents_routes

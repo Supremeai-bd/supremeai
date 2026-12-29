@@ -4,7 +4,7 @@ Preserves legacy imports for 'agents.insight_mage' and 'backend.agents.insight_m
 """
 
 try:
-    from .data_trend_anomaly_agent import (  # noqa: F401
+    from .data_trend_anomaly_agent import (
         ANOMALY_Z_THRESHOLD,
         DEFAULT_WINDOW_DAYS,
         MAX_CACHE_TTL_SECONDS,
@@ -21,7 +21,7 @@ try:
         get_insight_mage,
     )
 except ImportError:
-    from agents.data_trend_anomaly_agent import (  # noqa: F401
+    from agents.data_trend_anomaly_agent import (
         ANOMALY_Z_THRESHOLD,
         DEFAULT_WINDOW_DAYS,
         MAX_CACHE_TTL_SECONDS,

@@ -224,7 +224,11 @@ async def sweep_due_tasks_once(now: datetime | None = None) -> dict[str, Any]:
     }
 
     # বাংলা: লেজি ইমপোর্ট — এই মডিউল core-এ, রুট-স্তরের সাথে সার্কুলার ইমপোর্ট এড়াতে।
-    from core.api.routes.scheduled_tasks import _ensure_schema, _row_to_task, execute_task_and_record
+    from core.api.routes.scheduled_tasks import (
+        _ensure_schema,
+        _row_to_task,
+        execute_task_and_record,
+    )
     from core.database.supabase_client import db as supabase_db
 
     client = supabase_db.client

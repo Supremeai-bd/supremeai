@@ -14,8 +14,6 @@ Admin JWT revocation policy tests — env-aware failure policy (V3 token_budget
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from fastapi import HTTPException
-
 from core.security import (
     _ADMIN_REVOCATION_CACHE,
     _admin_cache_get,
@@ -23,6 +21,7 @@ from core.security import (
     is_token_revoked,
     verify_token_async,
 )
+from fastapi import HTTPException
 
 pytestmark = [pytest.mark.unit, pytest.mark.security]
 

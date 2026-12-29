@@ -17,12 +17,12 @@ from __future__ import annotations
 import os
 from typing import Any
 
+from core.http_client import get_shared_async_client
+from core.monitoring.logging_config import logger
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from api.dependencies import get_current_admin
-from core.http_client import get_shared_async_client
-from core.monitoring.logging_config import logger
 
 router = APIRouter(prefix="/api/admin/ai", tags=["AI Surface Assignment"])
 

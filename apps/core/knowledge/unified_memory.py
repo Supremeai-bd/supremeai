@@ -19,8 +19,8 @@ import os
 import re
 from typing import Any
 
-from core.monitoring.logging_config import logger
 from core.memory.sliding_window import SlidingWindowMemory
+from core.monitoring.logging_config import logger
 
 # Import the underlying services
 from core.services.memory_service import memory_service as global_memory_service

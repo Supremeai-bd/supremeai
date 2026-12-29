@@ -1,7 +1,6 @@
 from datetime import UTC, datetime
 
 import pytest
-
 from core.social_growth import DraftStatus, SocialDraft, SocialGrowthCircle, SocialPlatform
 
 

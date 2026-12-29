@@ -2,11 +2,10 @@ import random
 from typing import Any
 
 import httpx
+from core.brain import cloud_kill_switch
 from core.config import settings
 from core.messaging.upstash_redis_queue import UpstashRedisQueue
 from core.monitoring.logging_config import logger
-
-from core.brain import cloud_kill_switch
 
 
 class ParallelCloudRouter:

@@ -19,11 +19,6 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
-
-from api.deps import get_current_user_token
-
 from core.services.memory_graph import (
     KILL_SWITCH_ENV,
     STORE_DIR_ENV,
@@ -34,6 +29,10 @@ from core.services.memory_graph import (
     morning_briefing,
     wipe_graph,
 )
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+
+from api.deps import get_current_user_token
 
 router = APIRouter(prefix="/api/memory", tags=["User-Memory-Graph"])
 

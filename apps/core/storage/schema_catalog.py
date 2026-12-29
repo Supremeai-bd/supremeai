@@ -20,7 +20,7 @@ def _feature_enabled() -> bool:
     return _os.environ.get(FEATURE_FLAG, "").strip().lower() not in ("0", "false", "no", "off")
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 
 class SchemaError(ValueError):

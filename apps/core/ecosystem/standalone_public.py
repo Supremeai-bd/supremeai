@@ -8,7 +8,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 
 from adaptive_engine._store import get_conn
 from ecosystem import (
@@ -34,7 +34,7 @@ from ecosystem.standalone_deps import (
 from ecosystem.standalone_models import (
     CapabilitySearchRequest,
 )
-from ecosystem.users import User, UserRole
+from ecosystem.users import UserRole
 
 router = APIRouter()
 

@@ -23,7 +23,6 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
-
 from core.degraded_mode import (
     DEFAULT_IN_MEMORY_MAXLEN,
     InMemoryDocumentStore,

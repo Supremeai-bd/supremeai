@@ -8,8 +8,6 @@ these methods would silently lose the retry/degrade wrapper they had in ``Supaba
 
 from typing import Any
 
-from core.monitoring.logging_config import logger
-
 from .supabase_query_helpers import active_rows_by_priority, all_rows, first_row
 from .supabase_retry import _apply_retries_to_public_methods
 

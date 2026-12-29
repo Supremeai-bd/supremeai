@@ -5,9 +5,8 @@ Tests for core/schema_validator.py — SchemaValidator
 from __future__ import annotations
 
 import pytest
-from pydantic import BaseModel
-
 from core.schema_validator import SchemaValidationError, SchemaValidator
+from pydantic import BaseModel
 
 
 # বাংলা (P1-১): নাম ছিল `TestModel` → pytest এটাকে টেস্ট-ক্লাস ভেবে

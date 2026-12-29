@@ -4,9 +4,6 @@ import os
 from decimal import Decimal
 from typing import Annotated, ClassVar
 
-from pydantic import AliasChoices, Field, SecretStr
-from pydantic_settings import NoDecode
-
 # Roadmap 1.4 (issue #1173): the single origin/list parser now lives in the
 # dependency-free leaf module `core.configuration.config_parsers`; re-exported here so the
 # historical `from core.configuration.config_fields import parse_origin_list` path keeps
@@ -18,6 +15,8 @@ from core.configuration.config_parsers import parse_origin_list
 #: module is dependency-free by design, so this import cannot create a cycle or
 #: pull in FastAPI at settings-import time.
 from core.middleware.cors_policy import DEFAULT_USER_ALLOWED_ORIGINS as _DEFAULT_USER_CORS_FLOOR
+from pydantic import AliasChoices, Field, SecretStr
+from pydantic_settings import NoDecode
 
 __all__ = ["SettingsFieldsMixin", "parse_origin_list"]
 

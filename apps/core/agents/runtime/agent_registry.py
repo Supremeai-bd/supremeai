@@ -27,9 +27,8 @@ from pathlib import Path
 from typing import Any
 
 import yaml  # type: ignore  # house pattern (cf. agents/syncguard)
-from pydantic import BaseModel, Field
-
 from core.monitoring.logging_config import logger
+from pydantic import BaseModel, Field
 
 # বাংলা মন্তব্য: canonical YAML আসলে core/config/agent_roles.yaml-এ থাকে; মুভের পর
 # parents[2] = core, তাই পুরোনো ভুল repo-root path-টাও এখানে ঠিক হয়ে গেল।

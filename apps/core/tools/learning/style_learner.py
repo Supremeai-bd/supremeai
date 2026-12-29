@@ -3,11 +3,10 @@ import json
 import os
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
-
 from core.errors.error_bus import with_error_bus
 from core.monitoring.logging_config import logger
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
 
 router = APIRouter(prefix="/style", tags=["style-learner"])
 

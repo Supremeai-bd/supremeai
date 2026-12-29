@@ -1,13 +1,13 @@
 import uuid
 from contextlib import asynccontextmanager
 
+from core.monitoring.logging_config import logger
+from core.tools.devops.gitlab_agent import GitLabAgent, get_user_gitlab_token
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.dependencies import get_current_user_token, get_tenant_db
-from core.monitoring.logging_config import logger
-from core.tools.devops.gitlab_agent import GitLabAgent, get_user_gitlab_token
 from database.session import get_db_session
 
 router = APIRouter(prefix="/gitlab", tags=["gitlab"])

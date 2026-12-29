@@ -19,7 +19,6 @@ import asyncio
 import sys as _sys
 import time
 from collections import defaultdict, deque
-from enum import Enum
 from typing import Any
 
 # counter/gauge/histogram/summary are canonical.

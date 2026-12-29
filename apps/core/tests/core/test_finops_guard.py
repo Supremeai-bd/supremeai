@@ -60,9 +60,9 @@ class FakeRedis:
 
 
 def _install(monkeypatch, *, rpm_ok=True, budget_ok=True, redis=None):
-    from core.finops import guard
     import core.llm.token_budget as tb
     import core.middleware.rate_limiter as rl
+    from core.finops import guard
 
     recorded: list[tuple[str, int]] = []
     seen: dict[str, object] = {}
@@ -195,10 +195,9 @@ def test_metered_stream_records_prompt_plus_delta_text(monkeypatch):
 
 
 def test_enforce_raises_429_with_reason(monkeypatch):
-    from fastapi import HTTPException
-
     from core.api.routes import stream_chat_sse as sse
     from core.finops.guard import Decision
+    from fastapi import HTTPException
 
     async def deny(user_id, payload=None):
         return Decision(False, "user_daily_tokens", 3600, 200_000)

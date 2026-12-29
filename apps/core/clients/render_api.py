@@ -21,7 +21,7 @@ backend package boundary রক্ষা করতে scripts থেকে impor
 from __future__ import annotations
 
 import json
-import urllib.error  # noqa: F401 — re-exported for caller convenience
+import urllib.error
 import urllib.parse
 import urllib.request
 from typing import Any

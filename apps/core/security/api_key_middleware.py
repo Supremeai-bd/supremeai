@@ -8,18 +8,17 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from fastapi import Request
-from fastapi.responses import JSONResponse
-from starlette.middleware.base import BaseHTTPMiddleware
-
 from core.config import settings
-from core.monitoring.logging_config import logger
-from core.resilience.circuit_breaker import CircuitBreaker
-from core.security import API_KEY_PREFIX, hash_api_key, mask_api_key
 from core.database.pgbouncer_pool import get_db_pool
 from core.middleware.rate_limiter import AsyncRateLimiter
 from core.models.api_key import record_api_key_usage
+from core.monitoring.logging_config import logger
+from core.resilience.circuit_breaker import CircuitBreaker
+from core.security import API_KEY_PREFIX, hash_api_key, mask_api_key
 from core.utils.environment import is_test_environment
+from fastapi import Request
+from fastapi.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware
 
 
 def _extract_client_ip(request: Request) -> str:

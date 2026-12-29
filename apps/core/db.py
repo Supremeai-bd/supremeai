@@ -11,6 +11,9 @@ from collections.abc import Generator
 from contextlib import asynccontextmanager
 from functools import lru_cache
 
+from core.config import settings
+from core.monitoring.logging_config import logger
+from core.secret_utils import unwrap_secret
 from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
@@ -18,10 +21,6 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 from sqlalchemy.orm import DeclarativeBase
-
-from core.config import settings
-from core.monitoring.logging_config import logger
-from core.secret_utils import unwrap_secret
 
 # ---------------------------------------------------------------------------
 # Configuration

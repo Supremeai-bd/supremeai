@@ -3,7 +3,7 @@
 
 from evolution.artifact_integrity import ArtifactIntegrityGate
 from evolution.benchmark_runner import get_benchmark_runner
-from evolution.change_proposal import ChangeProposalManager, ChangeType, ChangeProposalState
+from evolution.change_proposal import ChangeProposalManager, ChangeProposalState, ChangeType
 from evolution.fitness_evaluator import get_fitness_evaluator
 
 

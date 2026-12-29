@@ -29,9 +29,8 @@ import time
 from datetime import UTC, datetime
 from typing import Any
 
-from pydantic import BaseModel, Field
-
 from core.monitoring.logging_config import logger
+from pydantic import BaseModel, Field
 
 # ── Constants ────────────────────────────────────────────────────────────────
 # ডিফল্ট stale threshold — ১০ মিনিট (issue spec অনুযায়ী)।
@@ -148,7 +147,7 @@ class PresenceRegistry:
         try:
             payload = record.model_dump_json()
             await self._redis.hset(REDIS_HASH_KEY, record.node_id, payload)
-        except Exception as exc:  # noqa: BLE001 — Redis is best-effort
+        except Exception as exc:
             logger.warning(
                 "presence_registry: redis persist failed (in-memory intact): %s",
                 exc,
@@ -159,7 +158,7 @@ class PresenceRegistry:
             return
         try:
             await self._redis.hdel(REDIS_HASH_KEY, node_id)
-        except Exception as exc:  # noqa: BLE001 — Redis is best-effort
+        except Exception as exc:
             logger.warning(
                 "presence_registry: redis delete failed (in-memory intact): %s",
                 exc,
@@ -374,7 +373,7 @@ async def _maybe_get_redis_client() -> Any | None:
                 )
                 return None
         return client
-    except Exception as exc:  # noqa: BLE001 — backing init must never break boot
+    except Exception as exc:
         logger.info(
             "presence_registry: redis backing disabled (%s) — using in-memory only",
             exc,

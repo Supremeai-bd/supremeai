@@ -5,9 +5,8 @@
 
 from __future__ import annotations
 
-import pytest
-
 import core.security.url_threat_feed as tf
+import pytest
 
 URLHAUS_CSV = """# sample fixture (trimmed URLhaus shape)
 id,date,url,url_status,threat,tags

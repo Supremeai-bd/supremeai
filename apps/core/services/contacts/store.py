@@ -36,7 +36,7 @@ def load_contacts(path: Path | None = None) -> list[dict[str, Any]]:
         raw = json.loads(p.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return []
-    except Exception:  # noqa: BLE001 — ভাঙা স্টোর চ্যাট-ফল ভাঙবে না; শূন্য মানে "কেউ নেই"
+    except Exception:
         return []
     if isinstance(raw, dict):
         raw = raw.get("contacts") or []

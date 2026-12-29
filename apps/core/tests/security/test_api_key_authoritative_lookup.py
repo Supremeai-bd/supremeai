@@ -3,12 +3,11 @@ import json
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from core.cache.redis_manager import redis_manager
+from core.security import api_key_middleware as module
+from core.security import generate_api_key, hash_api_key
 from starlette.requests import Request
 from starlette.responses import JSONResponse
-
-from core.security import generate_api_key, hash_api_key
-from core.security import api_key_middleware as module
-from core.cache.redis_manager import redis_manager
 
 
 def _request(key):

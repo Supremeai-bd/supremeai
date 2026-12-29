@@ -47,10 +47,9 @@ import json
 import time
 import types
 
-import pytest
-
 import core.zero_cost_architecture.zero_cost_patch_phase1_4 as zc
 import core.zero_cost_architecture.zero_cost_redis as zc_redis
+import pytest
 from core.zero_cost_architecture.zero_cost_patch_phase1_4 import (
     AdaptiveCircuitBreaker,
     AdaptiveCircuitBreakerState,

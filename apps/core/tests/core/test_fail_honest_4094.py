@@ -28,7 +28,7 @@ sys.path.insert(0, str(BACKEND))
 # ─────────────────────────────────────────────────── 1: fitness_engine wiring
 def test_fitness_engine_db_is_real_module():
     """db আর None-মাস্কড fallback নয় — canonical SupabaseDB instance wired।"""
-    from core.self_evolution.fitness_engine import db  # noqa: PLC0415
+    from core.self_evolution.fitness_engine import db
 
     assert db is not None, "#4094 regression: db masked to None — persistence dead again"
     assert hasattr(db, "client"), "unexpected db contract (SupabaseDB expected)"
@@ -37,7 +37,7 @@ def test_fitness_engine_db_is_real_module():
 # ─────────────────────────────────────── 2: remediation fail-honest stubs
 def test_remediation_stubs_fail_loud_on_use():
     """HealthChecker/BackupManager স্টাব healthy-state fabricate করতে পারে না।"""
-    from core.self_evolution.digital_twin.remediation_engine import (  # noqa: PLC0415
+    from core.self_evolution.digital_twin.remediation_engine import (
         BackupManager,
         HealthChecker,
     )
@@ -67,8 +67,8 @@ def test_intent_router_dead_unified_router_branch_removed():
 
 def test_intent_router_sync_route_still_works():
     """মৃত ব্রাঞ্চ অপসারণের পরেও legacy sync `route()` অক্ষত।"""
-    from core.routing.intent_router import IntentRouter  # noqa: PLC0415
-    from core.routing.intent_router_v2 import PromptAction  # noqa: PLC0415
+    from core.routing.intent_router import IntentRouter
+    from core.routing.intent_router_v2 import PromptAction
 
     action = IntentRouter().route("please deploy the latest build")
     assert isinstance(action, PromptAction)
@@ -78,7 +78,7 @@ def test_intent_router_sync_route_still_works():
 # ───────────────────────────────────────────── 4: is_running fail-honest
 def test_controller_emits_real_is_running():
     """controller এখন আসল state-derived `is_running` emit করে।"""
-    from evolution.auto_evolution_controller import (  # noqa: PLC0415
+    from evolution.auto_evolution_controller import (
         AutoEvolutionController,
         EvolutionState,
     )

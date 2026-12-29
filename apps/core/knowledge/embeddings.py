@@ -226,7 +226,7 @@ def remote_embed_cf(text: str) -> list[float] | None:
             len(vec) if isinstance(vec, list) else type(vec).__name__,
             _CF_EMBED_DIM,
         )
-    except Exception as exc:  # noqa: BLE001 — provider failures fall through
+    except Exception as exc:
         if not _cf_failed_announced:
             _cf_failed_announced = True
             logger.warning(

@@ -7,9 +7,7 @@
 from __future__ import annotations
 
 import pytest
-
 from core.services.live_preview import build_preview
-
 
 WEATHER_PROJECT: list[dict[str, str]] = [
     {

@@ -2,7 +2,7 @@
 """Tests for OrchestrationTaskContract and ChangeProposal Governance (Audit P0 implementations)."""
 
 import pytest
-from core.task_contract import RiskLevel, OrchestrationTaskContract, TaskStatus, VerificationPolicy
+from core.task_contract import OrchestrationTaskContract, RiskLevel, TaskStatus, VerificationPolicy
 
 from evolution.change_proposal import (
     ChangeType,

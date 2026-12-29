@@ -6,7 +6,6 @@ These tests verify the enhancements made to unify multiple gateways.
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
-
 from core.llm.llm_gateway import LLMGateway, get_llm_gateway
 from core.resilience.circuit_breaker_manager import get_circuit_breaker_manager
 
@@ -160,11 +159,10 @@ def test_gateway_health_endpoint_simulation():
     a fresh app yields a deterministic response — and this now asserts the real
     200 payload contract instead of accepting 401/403 as a pass.
     """
-    from fastapi import FastAPI
-    from fastapi.testclient import TestClient
-
     from core.api.dependencies import get_current_user_token
     from core.api.routes.llm_gateway_routes import router
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
 
     probe = FastAPI()
     probe.include_router(router)

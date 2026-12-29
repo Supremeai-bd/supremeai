@@ -27,11 +27,10 @@ import hmac
 import json
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
-
 from core.config import settings
 from core.monitoring.logging_config import logger
 from core.routing.task_router import TaskRouter, get_task_router
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 
 router = APIRouter(prefix="/api/v1/integrations/github", tags=["github-webhook"])
 

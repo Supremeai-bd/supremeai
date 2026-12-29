@@ -17,7 +17,6 @@ Verifies importability + interface for:
 from __future__ import annotations
 
 
-
 class TestPredictiveCircuitBreaker:
     def test_importable(self):
         from core.resilience.predictive_circuit_breaker import PredictiveCircuitBreaker

@@ -14,7 +14,7 @@ import pytest
 # import error); sibling test গুলোর মতো graceful skip করুন।
 pytest.importorskip("fakeredis", reason="fakeredis not installed (session-flow test needs it)")
 
-import fakeredis.aioredis  # noqa: E402
+import fakeredis.aioredis
 from core import security
 from core.adaptive_engine import _store
 from core.api import dependencies

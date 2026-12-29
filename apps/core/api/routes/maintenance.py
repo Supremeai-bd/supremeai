@@ -1,7 +1,7 @@
+from core.maintenance_pipeline import maintenance_pipeline
 from fastapi import APIRouter, Depends
 
 from api.dependencies import get_current_admin
-from core.maintenance_pipeline import maintenance_pipeline
 
 router = APIRouter(
     prefix="/maintenance",

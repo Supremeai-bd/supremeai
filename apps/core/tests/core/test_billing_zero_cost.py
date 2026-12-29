@@ -9,7 +9,6 @@ from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
 import pytest
-
 from core.services.billing.billing_plans import SUBSCRIPTION_PLANS
 from core.tools.tenant_rate_limiter import TenantRateLimiter
 

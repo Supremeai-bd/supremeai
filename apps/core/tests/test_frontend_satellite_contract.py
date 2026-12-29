@@ -32,12 +32,9 @@ from __future__ import annotations
 
 import json
 import re
-from pathlib import Path
 
 import pytest
-
 from core.tests.test_frontend_build_contract import (
-    CANONICAL_TRIO,
     FRONTEND,
     REPO_ROOT,
     SRC,

@@ -1,13 +1,12 @@
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from fastapi import HTTPException
-
 from core.security.api_key_limiter import (
     API_KEY_LIMIT_PREFIX,
     DEFAULT_MAX_REQUESTS_PER_MINUTE,
     enforce_api_key_rate_limit,
 )
+from fastapi import HTTPException
 
 
 @pytest.mark.asyncio

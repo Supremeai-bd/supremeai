@@ -22,11 +22,11 @@ from core.circles.contracts import (
     CapabilityRequest,
     CircleManifest,
     CircleName,
+    CirclePolicyDecision,
     EventEnvelope,
     ExecutionContext,
     ExecutionResult,
     ExecutionStatus,
-    CirclePolicyDecision,
     RiskLevel,
 )
 from core.circles.envelopes import (

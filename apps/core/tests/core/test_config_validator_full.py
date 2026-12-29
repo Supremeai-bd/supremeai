@@ -11,10 +11,8 @@ import os
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import pytest
-from pydantic import SecretStr
-
 import core.configuration.config_validator as cv
+import pytest
 from core.configuration.config_validator import (
     CONFIG_SCHEMA,
     ConfigValidationResult,
@@ -26,6 +24,7 @@ from core.configuration.config_validator import (
     print_config_summary,
     validate_config,
 )
+from pydantic import SecretStr
 
 JWT_ENV = "SUPREMEAI_JWT_SECRET"
 

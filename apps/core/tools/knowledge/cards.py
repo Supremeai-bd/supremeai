@@ -59,12 +59,12 @@ TAGS: {', '.join(self.tags)}
 
 # বাংলা: কার্ড-ডেটা ক্যাটাগরি অনুযায়ী আলাদা মডিউলে (cards_*.py)। এখান থেকেই
 # re-export — card_builder একটাই sibling ইমপোর্ট করে, ছয়টা নয়।
-from .cards_engine import build_engine_cards  # noqa: E402
-from .cards_evolution import build_evolution_cards  # noqa: E402
-from .cards_memory import build_memory_cards  # noqa: E402
-from .cards_orchestrator import build_orchestrator_cards  # noqa: E402
-from .cards_radar import build_radar_cards  # noqa: E402
-from .cards_shield import build_shield_cards  # noqa: E402
+from .cards_engine import build_engine_cards
+from .cards_evolution import build_evolution_cards
+from .cards_memory import build_memory_cards
+from .cards_orchestrator import build_orchestrator_cards
+from .cards_radar import build_radar_cards
+from .cards_shield import build_shield_cards
 
 __all__ = [
     "ToolKnowledgeCard",

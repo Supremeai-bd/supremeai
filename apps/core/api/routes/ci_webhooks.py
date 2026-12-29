@@ -1,8 +1,8 @@
 import hmac
 
+from core.config import settings
 from fastapi import APIRouter, Header, HTTPException
 
-from core.config import settings
 from models.ci_report import CIReportPayload, create_ci_report
 
 router = APIRouter(prefix="/api/ci", tags=["ci"])

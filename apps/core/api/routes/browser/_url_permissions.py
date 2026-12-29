@@ -8,10 +8,9 @@ Split out of the former single-module api/routes/browser.py verbatim.
 import uuid
 from typing import Any
 
+from core.api.routes.admin_dashboard import require_admin_token
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel
-
-from core.api.routes.admin_dashboard import require_admin_token
 
 from . import router  # বাংলা মন্তব্য (#1580): relative — যে প্যাকেজ-কপি লোড হয় তার router-এই রুট বসে
 

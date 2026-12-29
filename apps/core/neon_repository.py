@@ -6,7 +6,6 @@ from typing import Any
 from uuid import UUID
 
 import asyncpg
-
 from core.config import settings
 from core.secret_utils import unwrap_secret
 

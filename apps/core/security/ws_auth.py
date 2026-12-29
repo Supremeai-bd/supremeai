@@ -14,11 +14,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import WebSocket, status
-from fastapi.websockets import WebSocketDisconnect
-
 from core.monitoring.logging_config import logger
 from core.security import verify_token
+from fastapi import WebSocket, status
+from fastapi.websockets import WebSocketDisconnect
 
 
 async def authenticate_websocket(

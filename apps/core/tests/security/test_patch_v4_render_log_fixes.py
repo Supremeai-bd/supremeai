@@ -21,7 +21,6 @@ import os
 import sys
 from unittest.mock import patch
 
-
 # ─────────────────────────────────────────────────────────────────────────────
 # FIX 1: pooled_pg.execute_ddl exists and routes through the WRITER URL
 # ─────────────────────────────────────────────────────────────────────────────

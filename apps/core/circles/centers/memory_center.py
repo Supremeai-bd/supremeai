@@ -53,7 +53,7 @@ class MemoryCenter(CircleCenter):
             return "content is required for memory.store"
         return None
 
-    def resolve_adapter(self, envelope: ExecutionEnvelope):  # noqa: ANN201
+    def resolve_adapter(self, envelope: ExecutionEnvelope):
         from core.memory.rag_pipeline import RAGPipeline  # local adapter selection
 
         return RAGPipeline()

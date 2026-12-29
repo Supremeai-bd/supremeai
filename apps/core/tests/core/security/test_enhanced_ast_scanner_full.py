@@ -11,9 +11,8 @@ import ast
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-import pytest
-
 import core.security.enhanced_ast_scanner as eas_module
+import pytest
 from core.security.enhanced_ast_scanner import (
     EnhancedASTScanner,
     SecurityIssue,

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 
+
 def render_error_page(message: str, *, title: str = "Preview unavailable") -> str:
     """আনন্দদায়ক, নিরাপদ এরর-পেজ (ইউজারের কোড/stack লিক করে না)।"""
     safe = html.escape(message)

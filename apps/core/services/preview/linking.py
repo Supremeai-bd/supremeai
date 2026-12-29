@@ -24,7 +24,6 @@ from core.services.preview.resolve import (
 )
 from core.services.preview.typescript import _strip_ts_types
 
-
 __all__ = [
     "_RESIDUAL_JSX",
     "_bind_import",

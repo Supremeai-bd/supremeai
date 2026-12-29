@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import pytest
 import pytest_asyncio
-from core.missions.models import Mission  # noqa: F401 â€” registers missions table
+from core.missions.models import Mission
 from core.models.base import Base
 from core.runs.hitl import InMemoryApprovalHook, PendingTaskApprovalHook, _payload_hash
 from core.runs.models import Run, RunEvent

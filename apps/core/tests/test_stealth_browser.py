@@ -7,7 +7,6 @@ Stealth fingerprint layer tests (old plan, Feature 3).
 from unittest.mock import AsyncMock
 
 import pytest
-
 from core.human_behavior import HumanBehaviorSimulators
 
 pytestmark = pytest.mark.unit

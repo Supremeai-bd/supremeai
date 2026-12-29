@@ -14,12 +14,12 @@ from typing import TYPE_CHECKING, Any
 
 from core.integration_layer import SupremeAIIntegrator
 from core.monitoring.logging_config import logger
-from core.task_contract import OrchestrationTaskContract, TaskStatus, VerificationPolicy
 from core.runtime.budget_guard import BudgetExceededError, BudgetGuard
 from core.runtime.planner import CanonicalPlanner, Plan, get_planner
 from core.runtime.task_context import TaskContext
 from core.runtime.task_executor import TaskExecutor
 from core.runtime.task_result import TaskResult, VerificationSummary
+from core.task_contract import OrchestrationTaskContract, TaskStatus, VerificationPolicy
 
 if TYPE_CHECKING:
     # M0-C (AUDIT F5): verification/verifier.py imports runtime.task_result at

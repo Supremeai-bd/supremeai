@@ -11,9 +11,8 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
-import pytest
-
 import core.performance_enhancer as pe
+import pytest
 from core.performance_enhancer import (
     FailureHistoryEntry,
     PerformanceMetrics,

@@ -38,9 +38,9 @@ from core.circles.centers.base import CircleCenter
 from core.circles.contracts import (
     CircleManifest,
     CircleName,
+    CirclePolicyDecision,
     EventEnvelope,
     ExecutionStatus,
-    CirclePolicyDecision,
 )
 from core.circles.envelopes import (
     ExecutionEnvelope,
@@ -300,7 +300,7 @@ class GovernanceCore:
             for subscriber in self._subscribers:
                 try:
                     subscriber(event)
-                except Exception:  # noqa: BLE001 — fan-out must never break routing
+                except Exception:
                     _logger.debug("GovernanceCore._fan_out: exception suppressed", exc_info=True)
                     continue
 

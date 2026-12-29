@@ -8,6 +8,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from core.monitoring.logging_config import logger
+from core.self_evolution.agent_breeder import AgentBreeder, BreederConfig
+from core.self_evolution.auto_skill_creator import AutoSkillCreator
+from core.self_evolution.fitness_engine import FitnessEngine
+from core.self_evolution.performance_oracle import PerformanceOracle
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,11 +21,6 @@ from sqlalchemy.future import select
 from api.dependencies import get_fitness_engine, get_tenant_db
 from api.deps import get_current_user_token
 from api.routes.admin_auth import require_admin_token
-from core.monitoring.logging_config import logger
-from core.self_evolution.agent_breeder import AgentBreeder, BreederConfig
-from core.self_evolution.auto_skill_creator import AutoSkillCreator
-from core.self_evolution.fitness_engine import FitnessEngine
-from core.self_evolution.performance_oracle import PerformanceOracle
 from database.session import get_db_session
 from database.tenant_db import TenantAwareFirestore
 from models.evolution import CodeProposal

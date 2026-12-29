@@ -32,17 +32,16 @@ import time  # - Added for metrics collection
 from contextlib import asynccontextmanager
 
 import httpx
-
 from core import service_container as services
 
 service_container = services
 from core.config import settings
 from core.messaging.event_bus import ErrorContext, ErrorEvent, error_event_bus
 from core.monitoring.logging_config import logger
+from core.monitoring.metrics_collector import metrics_collector
 from core.orchestration.periodic_task_scheduler import Orchestrator
 from core.resilience.reliability_controller import ReliabilityController
 from core.startup_validator import StartupValidator
-from core.monitoring.metrics_collector import metrics_collector
 from core.utils.http_client import set_shared_client
 
 

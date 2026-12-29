@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import time
 
-from core.monitoring.logging_config import logger
 from core.database.pgbouncer_pool import get_db_pool
+from core.monitoring.logging_config import logger
 from core.monitoring.metrics_collector import record_db_operation
 
 

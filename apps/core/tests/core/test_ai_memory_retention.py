@@ -7,7 +7,6 @@ injected fakes; the get_retention_days contract is tested against env values.
 from __future__ import annotations
 
 import pytest
-
 from core.ai_memory import retention
 from core.ai_memory.retention import (
     CleanupResult,

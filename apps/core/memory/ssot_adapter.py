@@ -163,7 +163,7 @@ def save_memory_ssot(
             "kind": resolved_kind,
             "pii_stripped": content != text_raw,
         }
-    except Exception as exc:  # noqa: BLE001 — dual-write must never break primary
+    except Exception as exc:
         logger.warning(f"ssot_adapter.save_memory_ssot failed (fail-open): {exc}")
         return {"success": False, "error": str(exc)}
 

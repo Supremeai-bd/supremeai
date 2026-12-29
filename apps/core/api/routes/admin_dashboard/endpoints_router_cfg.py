@@ -3,8 +3,8 @@
 
 from core.monitoring.logging_config import logger
 
-from ._router import router
 from ._models import RouterOverrideRequest
+from ._router import router
 
 
 @router.get("/model-router")

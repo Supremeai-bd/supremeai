@@ -59,11 +59,11 @@ def test_clear_resets_every_field():
 
 @pytest.fixture
 def client(monkeypatch):
+    import core.llm.llm_gateway as gateway_pkg
+    import core.llm.provider_router as provider_router
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    import core.llm.llm_gateway as gateway_pkg
-    import core.llm.provider_router as provider_router
     from api.dependencies import get_current_admin
     from api.routes.admin_llm import router
 

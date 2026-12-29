@@ -2,9 +2,8 @@
 
 from unittest.mock import MagicMock, patch
 
-import pytest
-
 import core.cache.intelligent_cache as ic
+import pytest
 from core.cache.intelligent_cache import (
     CacheConfig,
     CacheStats,

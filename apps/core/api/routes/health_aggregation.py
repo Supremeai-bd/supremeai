@@ -11,25 +11,25 @@ from datetime import UTC, datetime
 from typing import Any
 
 import httpx
+from core.configuration.deployment_fallback_defaults import (
+    ADMIN_URL_DEFAULT,
+    BACKEND_URL_DEFAULT,
+    SCRAPER_URL_DEFAULT,
+)
+from core.errors.error_handler import safe_error_response
+from core.health.uptime_tracker import (
+    get_history,
+    get_uptime_summary,
+    record_check,
+)
+from core.http_client import get_shared_async_client
+from core.messaging.event_bus import ErrorEvent, error_event_bus
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy import text
 
 from api.dependencies import get_current_admin
 from brain.model_registry import ModelRegistry
-from core.configuration.deployment_fallback_defaults import (
-    ADMIN_URL_DEFAULT,
-    BACKEND_URL_DEFAULT,
-    SCRAPER_URL_DEFAULT,
-)
-from core.health.uptime_tracker import (
-    get_history,
-    get_uptime_summary,
-    record_check,
-)
-from core.errors.error_handler import safe_error_response
-from core.http_client import get_shared_async_client
-from core.messaging.event_bus import ErrorEvent, error_event_bus
 
 router = APIRouter(prefix="/admin-api", tags=["health"], dependencies=[Depends(get_current_admin)])
 

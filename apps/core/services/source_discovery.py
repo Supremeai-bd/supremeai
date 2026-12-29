@@ -9,12 +9,12 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import ipaddress
-import logging
-from html.parser import HTMLParser
 import json
+import logging
 import os
 import re
 import secrets
+from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -208,8 +208,8 @@ def _params(kind: str, query: str, limit: int) -> dict[str, Any]:
 
 async def _load_authoritative_policy(tenant: str):
     """নীতি DB অনুপলব্ধ হলে stale in-memory policy দিয়ে অনুমতি নয়।"""
-    from scout.persistence import _client, _rows
     from scout.models import CrawlPolicy
+    from scout.persistence import _client, _rows
 
     client = _client()
     if client is None:

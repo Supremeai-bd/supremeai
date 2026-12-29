@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Any
 
 from core.monitoring.logging_config import logger
+
 from evolution.change_proposal import (
     ChangeProposalManager,
     ProposalState,

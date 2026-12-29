@@ -83,10 +83,9 @@ class ConfigCache:
         """একমাত্র DB-load পথ — সবসময় বর্তমান event loop-এই চলে, নতুন থ্রেড/লুপ তৈরি করে না।"""
         configs = dict(DEFAULT_CONFIGS)
         try:
-            from sqlalchemy import select
-
             from core.database.session import AsyncSessionLocal
             from core.models.system_config import SystemConfig
+            from sqlalchemy import select
 
             async with AsyncSessionLocal() as session:
                 stmt = select(SystemConfig).where(SystemConfig.is_active)
@@ -178,10 +177,9 @@ class ConfigCache:
         """
         কনফিগ ভ্যালু সেট করে — DB-তেও persist করে + cache update করে।
         """
-        from sqlalchemy import select
-
         from core.database.session import AsyncSessionLocal
         from core.models.system_config import SystemConfig
+        from sqlalchemy import select
 
         try:
             async with AsyncSessionLocal() as session:

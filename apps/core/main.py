@@ -61,7 +61,6 @@ SUPREME_BUILD_TIME = os.getenv("SUPREME_BUILD_TIME", "unknown")
 SUPREME_VERSION = os.getenv("SUPREME_VERSION", "unknown")
 
 import uvicorn
-
 from core.monitoring.logging_config import logger
 
 # বাংলা মন্তব্য: টেস্ট এনভায়রনমেন্টে সম্পূর্ণ অ্যাপ এবং প্রোডাকশনে রোল অনুযায়ী ইউজার/অ্যাডমিন এন্ট্রি পয়েন্ট লোড করা হচ্ছে

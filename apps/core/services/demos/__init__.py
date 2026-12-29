@@ -10,11 +10,10 @@
 
 from __future__ import annotations
 
-from core.services.demos.model import DemoProject, _INDEX  # noqa: F401 — public surface
+from core.services.demos.model import _INDEX, DemoProject  # noqa: F401 — public surface
 from core.services.demos.tasks import TASKS_PROJECT
 from core.services.demos.weather import WEATHER_PROJECT
 from core.services.live_preview import PreviewFile, build_preview
-
 
 DEMOS: dict[str, DemoProject] = {
     "weather": WEATHER_PROJECT,

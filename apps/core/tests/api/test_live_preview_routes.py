@@ -12,13 +12,13 @@ import io
 import zipfile
 
 import pytest
+from core.api.routes import live_preview as routes
+from core.api.routes import preview_public as public_routes
+from core.services.live_preview_store import live_preview_store
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from api.dependencies import get_current_user_token
-from core.api.routes import live_preview as routes
-from core.api.routes import preview_public as public_routes
-from core.services.live_preview_store import live_preview_store
 
 USER = {"sub": "user-42", "role": "user"}
 

@@ -36,7 +36,7 @@ def _trusted_proxy_count() -> int:
         configured = getattr(settings, "trusted_proxy_count", None)
         if configured is not None:
             return max(0, int(configured))
-    except Exception as exc:  # noqa: BLE001 — settings may be unavailable early in boot
+    except Exception as exc:
         import logging
 
         logging.getLogger(__name__).debug(
@@ -48,7 +48,7 @@ def _trusted_proxy_count() -> int:
 
         if settings.is_cloud:
             return 1
-    except Exception as exc:  # noqa: BLE001 — preserve safe local fallback during bootstrap
+    except Exception as exc:
         logger.debug("Unable to determine platform from canonical settings: %s", exc)
 
     # 3) Direct local exposure — trust no header

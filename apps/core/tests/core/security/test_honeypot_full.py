@@ -10,9 +10,8 @@ from __future__ import annotations
 import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import pytest
-
 import core.security.protection.honeypot as hp
+import pytest
 from core.security.protection.honeypot import HoneypotMiddleware
 
 

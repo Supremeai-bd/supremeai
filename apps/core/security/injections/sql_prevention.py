@@ -27,9 +27,6 @@ from typing import Any
 
 from core.monitoring.logging_config import logger
 from core.security.input_sanitizer import (
-    DANGEROUS_SQL_KEYWORDS as _DANGEROUS_SQL_KEYWORDS,
-)
-from core.security.input_sanitizer import (
     InputSanitizer,
 )
 

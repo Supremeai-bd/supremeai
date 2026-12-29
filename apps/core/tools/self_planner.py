@@ -49,10 +49,9 @@ except ImportError:
             return True
 
     nx = _MockNetworkX()
+from core.monitoring.logging_config import logger
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-
-from core.monitoring.logging_config import logger
 
 try:
     from brain.model_router import ModelRouter

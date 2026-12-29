@@ -165,8 +165,8 @@ def test_liveness_accepts_head() -> None:
 def test_app_restart_in_same_process_reclaims_liveness() -> None:
     # বাংলা মন্তব্য (#1580): আগের lifecycle shutdown-এ liveness False রেখে গেলেও নতুন app
     # startup নিজেই liveness দাবি করবে — আগে দ্বিতীয় lifecycle শুরু থেকেই 503 "dead" দিত।
-    from core.app_builder import create_app
     from core.api.routes.health_routes import set_liveness
+    from core.app_builder import create_app
 
     set_liveness(False)  # previous lifecycle's shutdown
     with TestClient(create_app()) as client:

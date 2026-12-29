@@ -5,24 +5,23 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from core.services.preview.document import _document  # noqa: F401 — re-export
 from core.services.preview import limits as _limits
-from core.services.preview.limits import (
-    BuiltPage,
-    MAX_FILE_BYTES,
-    MAX_FILES,
-    MAX_TOTAL_BYTES,
-    PreviewBuildError,
-    PreviewFile,
-    _CSS_EXTS,
-    _IGNORED_EXTS,
-    _REJECTED_EXTS,
-)
-from core.services.preview.assemble import (  # noqa: F401 — re-export for tests
+from core.services.preview.assemble import (
     _assemble_from_html,
     _assemble_from_js,
 )
-from core.services.preview.runtime import _module_link_code  # noqa: F401
+from core.services.preview.document import _document
+from core.services.preview.limits import (
+    _CSS_EXTS,
+    _IGNORED_EXTS,
+    _REJECTED_EXTS,
+    MAX_FILE_BYTES,
+    MAX_FILES,
+    MAX_TOTAL_BYTES,
+    BuiltPage,
+    PreviewBuildError,
+    PreviewFile,
+)
 from core.services.preview.paths import (
     _is_css,
     _is_entry_html,
@@ -37,7 +36,9 @@ from core.services.preview.resolve import (
     _resolve_module,
     _strip_query,
 )
-from core.services.preview.typescript import _strip_ts_types  # noqa: F401
+from core.services.preview.runtime import _module_link_code
+from core.services.preview.typescript import _strip_ts_types
+
 
 def build_preview(
     files: list[PreviewFile] | list[dict[str, Any]],

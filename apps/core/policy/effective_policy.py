@@ -104,7 +104,7 @@ class ConfigurablePolicyStore:
             if isinstance(version, int) and version > 0:
                 self._version = version
             logger.info("effective_policy: loaded persisted store from %s (v%s)", path, self._version)
-        except Exception as exc:  # noqa: BLE001 — fail-safe to defaults, never block boot
+        except Exception as exc:
             logger.warning("effective_policy: persisted load failed (%s); using defaults", exc)
 
     def _persist(self) -> None:
@@ -133,7 +133,7 @@ class ConfigurablePolicyStore:
                 except OSError:
                     pass
                 raise
-        except Exception as exc:  # noqa: BLE001 — disk failure must not break the admin write; loud log
+        except Exception as exc:
             logger.error("effective_policy: persist failed (%s) — change lives in memory only", exc)
 
     def _touch(self) -> None:

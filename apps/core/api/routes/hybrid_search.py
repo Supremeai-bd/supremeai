@@ -1,15 +1,14 @@
 # SupremeAI 2.0 — Hybrid RAG Search API Router
 # বাংলা মন্তব্য: প্রতি-টেন্যান্ট retriever রাখি, যাতে index বা ফল অন্য user-এ না ছড়ায়।
 
-from collections import OrderedDict
 import threading
+from collections import OrderedDict
 from typing import Any
-
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
 
 from core.api.dependencies import get_current_user_token
 from core.rag.hybrid_retriever import HybridRetriever
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 
 router = APIRouter(prefix="/api/v1/rag", tags=["RAG Hybrid Search"])
 

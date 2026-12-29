@@ -15,11 +15,10 @@ import sys
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, Header, HTTPException, Request
-from pydantic import BaseModel
-
 from core.config import settings
 from core.monitoring.logging_config import logger
+from fastapi import APIRouter, Header, HTTPException, Request
+from pydantic import BaseModel
 
 router = APIRouter(prefix="/comment-ai", tags=["comment-thread-ai"])
 

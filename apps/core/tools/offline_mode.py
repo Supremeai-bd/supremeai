@@ -2,9 +2,9 @@ import asyncio
 from typing import Any
 
 import httpx
-
 from core.config import settings
 from core.monitoring.logging_config import logger
+
 from database.supabase_client import db
 
 

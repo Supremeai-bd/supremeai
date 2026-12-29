@@ -23,7 +23,7 @@ _sys.modules.setdefault("core.adaptive_engine", _self)
 _core = _sys.modules.get("core")
 if _core is None:
     try:
-        import core as _core  # noqa: PLC0415 — bridge must run at package import
+        import core as _core
     except ImportError:
         _core = None
 if _core is not None:

@@ -244,7 +244,6 @@ class CodeIndexer:
         """
         try:
             import numpy as np  # local-only, best-effort; repo already vendors numpy
-
             from core.knowledge.embeddings import get_local_encoder, hash_vectorize, local_embed
 
             goal_vec = local_embed(goal) or hash_vectorize(goal)

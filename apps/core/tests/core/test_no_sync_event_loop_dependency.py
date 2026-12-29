@@ -31,7 +31,7 @@ def _in_thread_without_loop(fn):
         asyncio.set_event_loop(None)
         try:
             result["value"] = fn()
-        except BaseException as exc:  # noqa: BLE001 — টেস্টে ব্যর্থতা রেকর্ড করছি
+        except BaseException as exc:
             result["error"] = exc
 
     thread = threading.Thread(target=_run, daemon=True)

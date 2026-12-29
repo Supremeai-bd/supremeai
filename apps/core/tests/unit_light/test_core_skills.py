@@ -3,7 +3,6 @@
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
 from core.skills import core_skills
 from core.skills.base import BaseSkill
 from core.skills.core_skills import (

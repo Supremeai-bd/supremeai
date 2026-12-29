@@ -24,11 +24,10 @@ import shutil
 from datetime import UTC, datetime
 
 import httpx
-from sqlalchemy import select
-
 from core.database.session import AsyncSessionLocal
 from core.models.sentinel import ApiEndpoint, SystemDependency, SystemIncident
 from core.monitoring.logging_config import logger
+from sqlalchemy import select
 
 
 class SentinelAgent:

@@ -7,8 +7,6 @@
 
 from __future__ import annotations
 
-import re
-
 from core.services.jsx_errors import JSXTransformError
 
 __all__ = ["_balanced", "_skip_comment", "_skip_string", "_skip_template"]

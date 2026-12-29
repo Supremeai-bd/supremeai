@@ -3,12 +3,11 @@ import os
 import re
 from typing import Any
 
-from pydantic import BaseModel
-
 from core.config import settings
 from core.errors.error_bus import with_error_bus
 from core.messaging.event_bus import ErrorContext
 from core.monitoring.logging_config import logger
+from pydantic import BaseModel
 
 MAX_AGENT_TOKENS = settings.max_agent_tokens
 MAX_AGENT_ITERATIONS = settings.max_agent_iterations

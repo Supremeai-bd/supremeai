@@ -19,14 +19,13 @@ import asyncio
 import sys
 import types
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
-import pytest
-
-import core.cache.multi_layer_cache as mlc
 import core.cache.intelligent_cache as ic
-from core.cache.multi_layer_cache import MultiLayerCache
+import core.cache.multi_layer_cache as mlc
+import pytest
 from core.cache.intelligent_cache import CacheConfig, CacheTier, IntelligentCache
+from core.cache.multi_layer_cache import MultiLayerCache
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 BRIDGE_ISSUE = 1487

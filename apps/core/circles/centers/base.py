@@ -28,8 +28,6 @@ from collections import deque
 from collections.abc import Awaitable, Callable
 from typing import Any, ClassVar
 
-from pydantic import BaseModel, ConfigDict, Field
-
 from core.circles.contracts import (
     CapabilityRef,
     CapabilityRequest,
@@ -39,6 +37,7 @@ from core.circles.contracts import (
     RiskLevel,
 )
 from core.circles.envelopes import ExecutionEnvelope, ExecutionError, ResultEnvelope
+from pydantic import BaseModel, ConfigDict, Field
 
 CenterHandler = Callable[[CapabilityRequest], Awaitable[Any] | Any]
 
@@ -208,7 +207,7 @@ class CircleCenter:
                     (f"{envelope.capability} exceeded {spec.timeout_ms}ms"),
                 )
                 break  # deadlines are never retried
-            except Exception as exc:  # noqa: BLE001 — center-level failure isolation
+            except Exception as exc:
                 error_code, error_message = "circle_handler_failed", str(exc)
                 if attempt < attempts:
                     await asyncio.sleep(self._retry_policy.backoff_ms / 1000.0)
