@@ -115,14 +115,14 @@ class ResearchAssistant:
         if clean_source == "web":
             try:
                 return _search_web(query, max_results)
-            except Exception as exc:  # noqa: BLE001 — verbatim reason surfaces via HTTP 502
+            except Exception as exc:
                 raise ResearchSourceError(f"web search failed: {exc}") from exc
 
         url = f"{_ARXIV_API}?{urllib.parse.urlencode({'search_query': f'all:{query.strip()}', 'start': 0, 'max_results': max_results})}"
         try:
-            with urllib.request.urlopen(url, timeout=_REQUEST_TIMEOUT_S) as resp:  # noqa: S310 — fixed https endpoint
+            with urllib.request.urlopen(url, timeout=_REQUEST_TIMEOUT_S) as resp:
                 body = resp.read().decode("utf-8", errors="replace")
-        except Exception as exc:  # noqa: BLE001 — verbatim reason surfaces via HTTP 502
+        except Exception as exc:
             raise ResearchSourceError(f"arXiv API request failed: {exc}") from exc
 
         papers: list[dict[str, Any]] = []
