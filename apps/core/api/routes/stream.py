@@ -1,12 +1,12 @@
 import json
 from typing import Any
 
+from core.llm.llm_gateway.errors import GatewayError
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from brain.model_router import ModelRouter
-from core.llm.llm_gateway.errors import GatewayError
 
 router = APIRouter(prefix="/api/stream", tags=["stream"])
 model_router = ModelRouter()
