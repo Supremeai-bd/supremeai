@@ -42,7 +42,7 @@ def _clean_state(monkeypatch):
 
 
 def test_signature_stable_across_messages():
-    a = filer._signature(_event(message=None) if False else _event())  # noqa: F841
+    a = filer._signature(_event(message=None) if False else _event())
     b = filer._signature(_event())
     assert a == b
     c = filer._signature(_event(error_type="DB_DOWN"))
