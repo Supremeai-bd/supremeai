@@ -12,9 +12,8 @@ import time
 from typing import Any
 
 from core.monitoring.logging_config import logger
-from core.task_contract import OrchestrationTaskContract, VerificationPolicy
-
 from core.runtime.task_result import CriterionResult, VerificationSummary
+from core.task_contract import OrchestrationTaskContract, VerificationPolicy
 
 
 class VerifierEngine:
