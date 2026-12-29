@@ -28,9 +28,9 @@ fails.
 
 from __future__ import annotations
 
+import logging
 from ipaddress import IPv4Address, IPv6Address, ip_address, ip_network
 from urllib.parse import urlparse
-import logging
 
 logger = logging.getLogger(__name__)
 
