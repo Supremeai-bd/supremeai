@@ -7,8 +7,12 @@ import hashlib
 import json
 from typing import Any
 
+from core.evolution.change_proposal import (
+    ChangeProposalManager,
+    ChangeProposalState,
+    get_change_manager,
+)
 from core.monitoring.logging_config import logger
-from core.evolution.change_proposal import ChangeProposalManager, ChangeProposalState, get_change_manager
 
 
 def canonical_artifact_hash(code: str, schema: dict[str, Any] | None = None) -> str:
