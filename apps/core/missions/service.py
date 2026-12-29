@@ -24,9 +24,6 @@ import uuid
 from collections.abc import Callable
 from typing import Any
 
-from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from core.missions.models import Mission, MissionTraceEvent
 from core.missions.state_machine import (
     APPROVED,
@@ -42,6 +39,8 @@ from core.missions.state_machine import (
     requires_phase_reset,
 )
 from core.monitoring.logging_config import logger
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 #: Label stamped on missions by the default (no-LLM) assigner stub.
 DEFAULT_AGENT_LABEL = "auto-agent-v1"
@@ -51,7 +50,7 @@ PHASE_IN_PROGRESS = "in_progress"
 PHASE_COMPLETED = "completed"
 
 
-def _default_assigner(mission: Mission) -> str:  # noqa: ARG001 — hook signature
+def _default_assigner(mission: Mission) -> str:
     """Default no-LLM assigner: always labels the mission auto-agent-v1."""
     return DEFAULT_AGENT_LABEL
 
