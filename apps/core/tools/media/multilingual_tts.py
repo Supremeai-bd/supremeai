@@ -4,12 +4,11 @@ import time
 from typing import Any, ClassVar
 
 import httpx
+from core.config import settings
+from core.monitoring.logging_config import logger
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
-
-from core.config import settings
-from core.monitoring.logging_config import logger
 
 router = APIRouter(prefix="/tts", tags=["multilingual-tts"])
 
