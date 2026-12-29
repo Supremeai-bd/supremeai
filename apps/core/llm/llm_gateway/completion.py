@@ -19,7 +19,6 @@ from dataclasses import replace
 from typing import Any
 
 import httpx
-
 from core.errors.error_bus import with_error_bus
 from core.llm.telemetry import track_llm_call
 from core.monitoring.logging_config import logger
@@ -43,8 +42,8 @@ from ..prompt_utils import (
 from .context import InferenceContext, context_from_legacy_user_id
 from .errors import GatewayError
 from .registry import _provider_key_pool, _resolve_litellm_target
-from .train_lane import TrainLaneError
 from .spend_meter import settle_gateway_spend
+from .train_lane import TrainLaneError
 
 UNATTRIBUTED_TENANT: str = "unattributed"
 
@@ -206,7 +205,7 @@ class CompletionMixin:
                 model = await maybe_downgrade_model(
                     tenant_id=tenant_id, tier=tier, current_model=model
                 )
-            except Exception as downgrade_err:  # noqa: BLE001 - inference কখনো ভাঙে না
+            except Exception as downgrade_err:
                 logger.warning(f"[BudgetRouter] downgrade check skipped: {downgrade_err}")
 
         call_chain = self._build_call_chain(model, provider, task_type)
