@@ -28,7 +28,7 @@ fails.
 
 from __future__ import annotations
 
-from ipaddress import IPv4Address, IPv6Address, ip_address, ip_network
+from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network, ip_address, ip_network
 from urllib.parse import urlparse
 import logging
 
@@ -97,7 +97,7 @@ PRIVATE_PREFIXES: tuple[str, ...] = (
 #: literals. Superset of the pre-2026-11 lists: adds CGNAT 100.64/10 (which also
 #: covers Alibaba metadata 100.100.100.200), multicast, benchmarking and the
 #: documentation/reserved ranges (issue #511).
-BLOCKED_V4_NETWORKS: tuple = tuple(
+BLOCKED_V4_NETWORKS: tuple[IPv4Network | IPv6Network, ...] = tuple(
     ip_network(n)
     for n in (
         "0.0.0.0/8",  # unspecified / "this host"
@@ -118,7 +118,7 @@ BLOCKED_V4_NETWORKS: tuple = tuple(
     )
 )
 
-BLOCKED_V6_NETWORKS: tuple = tuple(
+BLOCKED_V6_NETWORKS: tuple[IPv4Network | IPv6Network, ...] = tuple(
     ip_network(n)
     for n in (
         "::/128",  # unspecified

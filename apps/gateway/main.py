@@ -41,6 +41,7 @@ from .provider_chain import (
 from .provider_chain import (
     AttemptFn,
     AttemptResult,
+    Endpoint,
     ProviderChainExhausted,
     _default_attempt,
     execute_chain,
@@ -1380,8 +1381,9 @@ def create_app(
                             r
                             for r in safe
                             if isinstance(r, dict)
-                            and isinstance(r.get("status"), int)
-                            and 200 <= r.get("status", 0) < 300
+                            and (st := r.get("status")) is not None
+                            and isinstance(st, int)
+                            and 200 <= st < 300
                         ]
                     ),
                     "responses": safe,
@@ -1586,7 +1588,7 @@ def create_app(
         )
 
     @app.exception_handler(ProviderChainExhausted)
-    async def chain_exhausted_handler(request: Request, exc: ProviderChainExhausted):
+    async def chain_exhausted_handler(request: Request, exc: ProviderChainExhausted) -> JSONResponse:
         return error_response(
             502,
             err_type="api_error",
@@ -1598,5 +1600,5 @@ def create_app(
     return app
 
 
-async def _noop_attempt(endpoint, payload) -> AttemptResult:  # pragma: no cover
+async def _noop_attempt(endpoint: Endpoint, payload: bytes) -> AttemptResult:  # pragma: no cover
     raise RuntimeError("no provider transport configured")
