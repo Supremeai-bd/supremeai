@@ -13,13 +13,12 @@ import time
 from functools import wraps
 
 import redis.asyncio as aioredis
+from core.monitoring.logging_config import logger
+from core.services.config_service import ConfigService
 from fastapi import HTTPException, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPBearer
 from starlette.middleware.base import BaseHTTPMiddleware
-
-from core.monitoring.logging_config import logger
-from core.services.config_service import ConfigService
 
 # Configure logging
 
@@ -29,7 +28,7 @@ _BOUNDED_CACHE_MAX = int(os.getenv("RATE_LIMIT_FALLBACK_MAX_KEYS", 2000))
 
 # বাংলা মন্তব্য (#2226 C7 L1): bounded-TTL fallback cache নির্মাণ এখন একক উৎস
 # core.rate_limiting.make_bounded_cache (RUNTIME-002 সুরক্ষা অক্ষুণ্ণ)।
-from core.rate_limiting import make_bounded_cache as _make_bounded_cache  # noqa: E402
+from core.rate_limiting import make_bounded_cache as _make_bounded_cache
 
 fallback_cache: dict = _make_bounded_cache(_BOUNDED_CACHE_MAX, 3600)
 
