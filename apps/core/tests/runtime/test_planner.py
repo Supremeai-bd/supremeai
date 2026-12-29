@@ -3,7 +3,7 @@
 
 import pytest
 from core.runtime.planner import StepStatus, get_planner
-from core.task_contract import RiskLevel, OrchestrationTaskContract, VerificationPolicy
+from core.task_contract import OrchestrationTaskContract, RiskLevel, VerificationPolicy
 
 
 @pytest.mark.asyncio
