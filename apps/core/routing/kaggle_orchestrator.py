@@ -22,7 +22,6 @@ from typing import Any
 
 import httpx
 import redis.asyncio as redis
-
 from core.config import settings
 
 # Canonical logging import (post-#2533 deprecation chain, P3 slice of #2564):
