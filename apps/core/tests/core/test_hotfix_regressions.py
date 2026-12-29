@@ -1,7 +1,5 @@
 import os
 
-import pytest
-
 
 # 1. Test SUPABASE_SERVICE_ROLE_KEY check in production
 # বাংলা মন্তব্য (#1580): পুরনো test `Settings().supabase_service_key` থেকে ValueError আশা করত —
