@@ -389,7 +389,7 @@ class UpdatesMixin:
                 "Code খরচ হয়ে গেছে — নতুন code নিয়ে আবার চেষ্টা করুন।",
             )
             return
-        except Exception as exc:  # noqa: BLE001 — honest failure, no fake success
+        except Exception as exc:
             logger.error(f"[telegram_link] /link write failed: {type(exc).__name__}: {exc}")
             await self.send_message(
                 chat_id,
