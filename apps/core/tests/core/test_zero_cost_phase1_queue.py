@@ -23,11 +23,10 @@ import asyncio
 import re
 import time
 
-import pytest
-
 import core.zero_cost_architecture.zero_cost_config as zc_config  # P2 split: singleton home
 import core.zero_cost_architecture.zero_cost_patch_phase1_4 as zc
 import core.zero_cost_architecture.zero_cost_queue as zc_queue
+import pytest
 from core.zero_cost_architecture.zero_cost_patch_phase1_4 import (
     AdaptiveCircuitBreakerState,
     CircuitBreakerOpenError,
