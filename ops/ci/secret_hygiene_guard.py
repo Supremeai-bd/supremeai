@@ -117,20 +117,19 @@ def main():
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--json", action="store_true", help="stdout-এ JSON (agent contract)")
     args = ap.parse_args()
-    dest = sys.stderr if args.json else sys.stdout
-    def _emit(payload: dict) -> None:
-        if args.json:
-            print(json.dumps(payload, ensure_ascii=False, indent=2))
+    out_stream = sys.stderr if args.json else sys.stdout
     if args.self_test:
         ctx = contextlib.redirect_stdout(sys.stderr) if args.json else contextlib.nullcontext()
         with ctx:
             rc = self_test()
-        _emit({"self_test_ok": rc == 0})
+        if args.json:
+            print(json.dumps({"self_test_ok": rc == 0}, ensure_ascii=False))
         return rc
 
     if not args.check:
-        ap.print_help(file=dest)
-        _emit({"mode": "help", "hint": "run with --check for the report"})
+        ap.print_help(file=out_stream)
+        if args.json:
+            print(json.dumps({"mode": "help", "hint": "run with --check for the report"}, ensure_ascii=False))
         return 0
 
     total = 0
