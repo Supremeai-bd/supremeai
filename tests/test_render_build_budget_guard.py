@@ -57,9 +57,11 @@ def test_under_threshold_never_enables_auto_deploy(monkeypatch: pytest.MonkeyPat
     budget = _load(BUDGET_PATH, "budget_guard_no_restore")
     toggles = _one_service_fixture(monkeypatch, budget, auto_deploy="no", measured=120.0)
     results = budget.run_guard(threshold=450.0)
-    assert list(results) == ["api"]
-    assert results["api"] == {
-        "name": "supremeai-api",
+    # বাংলা: blue/green split-এর পর প্রথম কভার-করা role-ই api_blue; env-নির্ভর
+    # resolve-এ বাকি সব সৎ-স্কিপ হয় (fixture শুধু RENDER_API_SERVICE_ID দেয়)।
+    assert list(results) == ["api_blue"]
+    assert results["api_blue"] == {
+        "name": "supremeai-api-blue",
         "minutes_used": 120.0,
         "auto_deploy": "no",
         "action": "none",
@@ -73,16 +75,16 @@ def test_under_threshold_with_enabled_auto_deploy_reports_drift_without_mutation
     budget = _load(BUDGET_PATH, "budget_guard_drift")
     toggles = _one_service_fixture(monkeypatch, budget, auto_deploy="yes", measured=42.5)
     results = budget.run_guard(threshold=450.0)
-    assert results["api"]["action"] == "auto_deploy_drift"
+    assert results["api_blue"]["action"] == "auto_deploy_drift"
     assert toggles == []
-    assert "::warning::[api] supremeai-api has native autoDeploy='yes'" in capsys.readouterr().out
+    assert "::warning::[api_blue] supremeai-api-blue has native autoDeploy='yes'" in capsys.readouterr().out
 
 
 def test_over_threshold_disables_enabled_auto_deploy(monkeypatch: pytest.MonkeyPatch) -> None:
     budget = _load(BUDGET_PATH, "budget_guard_disable")
     toggles = _one_service_fixture(monkeypatch, budget, auto_deploy="yes", measured=450.0)
     results = budget.run_guard(threshold=450.0)
-    assert results["api"]["action"] == "disabled"
+    assert results["api_blue"]["action"] == "disabled"
     assert toggles == [("srv-api-live", False)]
 
 
@@ -90,8 +92,8 @@ def test_api_error_records_unknown_and_skips_mutation(monkeypatch: pytest.Monkey
     budget = _load(BUDGET_PATH, "budget_guard_api_err")
     toggles = _one_service_fixture(monkeypatch, budget, auto_deploy="no", measured=None)
     results = budget.run_guard(threshold=450.0)
-    assert results["api"] == {
-        "name": "supremeai-api",
+    assert results["api_blue"] == {
+        "name": "supremeai-api-blue",
         "minutes_used": None,
         "auto_deploy": "no",
         "action": "skipped_api_error",
@@ -122,14 +124,14 @@ def test_services_cover_all_non_runner_render_roles_and_canonical_id_precedence(
         if spec.get("platform") == "render" and role != "ci-runner"
     }
     assert {entry["role"] for entry in budget.SERVICES} == expected_roles
-    api_entry = next(entry for entry in budget.SERVICES if entry["role"] == "api")
+    api_entry = next(entry for entry in budget.SERVICES if entry["role"] == "api_blue")
     assert api_entry == {
-        "role": "api",
-        "name": "supremeai-api",
+        "role": "api_blue",
+        "name": "supremeai-api-blue",
         "svc_env": "RENDER_API_SERVICE_ID",
         "default_svc": None,
     }
-    core_entry = next(entry for entry in budget.SERVICES if entry["role"] == "core")
+    core_entry = next(entry for entry in budget.SERVICES if entry["role"] == "api_green")
     resolved = budget._resolve_service_id(
         core_entry,
         registry,

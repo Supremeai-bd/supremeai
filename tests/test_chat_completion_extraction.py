@@ -33,8 +33,8 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-APP = REPO_ROOT / "gateway" / "service" / "app.py"
-ENGINE = REPO_ROOT / "gateway" / "service" / "chat_completion"  # E1: now a package (#2081)
+APP = REPO_ROOT / "apps" / "gateway" / "service" / "app.py"
+ENGINE = REPO_ROOT / "apps" / "gateway" / "service" / "chat_completion"  # E1: now a package (#2081)
 
 
 @pytest.fixture(scope="module")
@@ -70,7 +70,7 @@ def test_engine_is_still_a_hotspot_not_a_free_pass():
     # the flat-file budget entry died and was hard-cut (Rule 12). The engine's
     # real hotspot is now the package core slice, budgeted shrink-only at 1118 —
     # pin THAT, not the dead flat path, or the ratchet is unenforceable.
-    assert "gateway/service/chat_completion/core.py" in mod.BUDGETS, (
+    assert "apps/gateway/service/chat_completion/core.py" in mod.BUDGETS, (
         "the extracted engine has no line budget; it can grow back unimpeded"
     )
 

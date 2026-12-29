@@ -114,14 +114,17 @@ class TestResolution:
         rels = [c.relative_to(REPO_ROOT).as_posix() for c in candidates("backend/api")]
         assert rels[0] == "backend/api"
         assert "api" in rels, "the de-prefixed reading must be offered"
-        assert "core/api" in rels, "the segment-for-segment reading must be offered"
+        # বাংলা: monorepo-তে BACKEND_ALIAS = apps/core — segment-for-segment
+        # reading সেই মতো apps/core/api।
+        assert "apps/core/api" in rels, "the segment-for-segment reading must be offered"
 
     def test_backend_prefix_is_dropped_not_nested(self):
         # #2199: config_validation.py moved under core/configuration/, so this asserts
         # the same rule (backend/ prefix dropped, not nested) against a core/ root file.
         found = resolve("backend/core/config.py")
         assert found is not None
-        assert found.relative_to(REPO_ROOT).as_posix() == "core/config.py"
+        # বাংলা: monorepo-তে drop-reading = apps/core/config.py
+        assert found.relative_to(REPO_ROOT).as_posix() == "apps/core/config.py"
 
     def test_alias_resolves_real_subpath(self):
         assert resolve("backend/api/routes") is not None
@@ -153,7 +156,8 @@ class TestDeadReferenceReport:
     def test_reports_the_measured_count(self):
         """The count must match what grep sees, not a number in the source."""
         out = subprocess.run(
-            ["git", "grep", "-l", "backend/", "--", "scripts"],
+            # বাংলা: scripts/ → ops/ consolidation-এর পর grep-ও সেই গাছে।
+            ["git", "grep", "-l", "backend/", "--", "ops"],
             cwd=REPO_ROOT, capture_output=True, text=True,
         ).stdout.strip().splitlines()
         expected = [line for line in out if line.endswith(".py")]
@@ -173,7 +177,8 @@ class TestServiceEndpoints:
     def test_registry_loads(self):
         specs = repo_paths.service_specs()
         assert specs, "config/service_registry.yaml did not load"
-        assert "api" in specs and "mcp" in specs
+        # বাংলা: blue/green split-এর পর role-গুলো api_blue/api_green/mcp_blue/mcp_green।
+        assert "api_blue" in specs and "mcp_blue" in specs
 
     def test_every_served_service_declares_url_or_env(self):
         """A service that serves HTTP must say where it lives.
@@ -197,12 +202,12 @@ class TestServiceEndpoints:
         assert not firebase.get("production_url")
 
     def test_endpoint_resolves_with_health_path(self):
-        url = repo_paths.service_endpoint("api")
+        url = repo_paths.service_endpoint("api_blue")
         assert url and url.startswith("https://")
-        assert url.endswith(repo_paths.service_specs()["api"]["health_path"])
+        assert url.endswith(repo_paths.service_specs()["api_blue"]["health_path"])
 
     def test_endpoint_can_omit_path(self):
-        bare = repo_paths.service_endpoint("mcp", with_path=False)
+        bare = repo_paths.service_endpoint("mcp_blue", with_path=False)
         assert bare and not bare.endswith("/health")
         assert bare.startswith("https://")
 
@@ -210,14 +215,14 @@ class TestServiceEndpoints:
         assert repo_paths.service_endpoint("no_such_service_xyz") is None
 
     def test_env_overrides_registry(self, monkeypatch):
-        spec = repo_paths.service_specs()["api"]
+        spec = repo_paths.service_specs()["api_blue"]
         monkeypatch.setenv(spec["canonical_url_env"], "https://override.example")
-        assert repo_paths.service_endpoint("api", with_path=False) == "https://override.example"
+        assert repo_paths.service_endpoint("api_blue", with_path=False) == "https://override.example"
 
     def test_missing_registry_returns_empty_mapping(self, monkeypatch):
         monkeypatch.setattr(repo_paths, "_SERVICE_REGISTRY", REPO_ROOT / "does_not_exist.yaml")
         assert repo_paths.service_specs() == {}
-        assert repo_paths.service_endpoint("api") is None
+        assert repo_paths.service_endpoint("api_blue") is None
 
     #: Scripts converted from host literals to registry lookups in this change.
     #: Deliberately narrow: `ops/ci` still holds ~30 references, most of

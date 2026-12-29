@@ -43,8 +43,8 @@ def test_classify_pairs_extracts_cross_repo_and_ignores_same_repo() -> None:
     first, second = pairs
     assert (first["repo_a"], first["path_a"]) == ("supremeai", "gateway/service/b.py")
     assert (first["repo_b"], first["path_b"]) == ("supremeai-public", "functions/_lib/a.ts")
-    assert (second["repo_a"], second["path_a"]) == ("supremeai", "ops/s.py")
-    assert second["path_b"] == "ops/t.ts"
+    assert (second["repo_a"], second["path_a"]) == ("supremeai", "scripts/s.py")
+    assert second["path_b"] == "scripts/t.ts"
 
 
 def test_classify_pairs_sorts_sides_canonically() -> None:

@@ -146,7 +146,8 @@ def test_default_roots_are_existing_first_party_trees() -> None:
     """The old defaults (backend/, tools/) no longer exist — a bare run scanned only ops/."""
     for root in ads.DEFAULT_ROOTS:
         assert (REPO_ROOT / root).is_dir(), f"default root {root!r} does not exist"
-    assert {"core", "gateway", "browser", "scripts"} <= set(ads.DEFAULT_ROOTS)
+    # বাংলা: monorepo লেআউটে first-party গাছগুলো apps/* ও ops/ci-এ।
+    assert {"apps/core", "apps/gateway", "apps/browser", "ops/ci"} <= set(ads.DEFAULT_ROOTS)
 
 
 def test_gate_is_wired_into_the_guard_roster() -> None:

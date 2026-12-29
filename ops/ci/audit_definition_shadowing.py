@@ -33,7 +33,7 @@ Modes:
   counts pass and are reported as improvements, with a hint to regenerate the
   baseline via ``--update-baseline``.
 
-Default roots are the first-party Python trees (``core``, ``gateway``,
+Default roots are the first-party Python trees (``apps/core``, ``apps/gateway``,
 ``browser``, ``scripts``, ``skills``, ``infrastructure``, ``.github/scripts``).
 The old defaults (``backend``, ``tools``) no longer exist, so a bare run used
 to scan only ``scripts``.
@@ -51,12 +51,12 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 DEFAULT_ROOTS = (
-    "core",
-    "gateway",
-    "browser",
-    "scripts",
+    "apps/core",
+    "apps/gateway",
+    "apps/browser",
+    "ops/ci",
     "skills",
-    "infrastructure",
+    "infra",
     ".github/scripts",
 )
 EXCLUDED_PARTS = {"tests", "examples", "__pycache__", ".venv", "venv", "node_modules"}
