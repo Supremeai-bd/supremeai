@@ -15,7 +15,6 @@ import httpx
 from core.errors.error_bus import with_error_bus
 from core.monitoring.logging_config import logger
 from core.resilience.circuit_breaker import CircuitBreaker as ResilienceCircuitBreaker
-from core.resilience.circuit_breaker import CircuitBreakerState
 
 from utils.firestore_helpers import get_firestore_db
 
