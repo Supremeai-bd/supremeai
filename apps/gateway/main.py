@@ -522,7 +522,7 @@ def create_app(
                     config.rate_limit_max_requests,
                     redis_url=redis_url,
                 )
-            except Exception:  # noqa: BLE001 - fallback to in-memory sliding window limiter on redis failure
+            except Exception:
                 from .rate_limit import SlidingWindowLimiter
 
                 limiter = SlidingWindowLimiter(
@@ -559,7 +559,7 @@ def create_app(
                     redis_url=_redis_url,
                     prefix="supremeai:guestdaily:",
                 )
-            except Exception:  # noqa: BLE001 - fall back to in-memory limiter
+            except Exception:
                 from .rate_limit import SlidingWindowLimiter
 
                 guest_daily_limiter = SlidingWindowLimiter(86400, guest_daily_max)
@@ -720,7 +720,7 @@ def create_app(
         if memory_store is not None and hasattr(memory_store, "degraded"):
             try:
                 degraded = bool(memory_store.degraded)
-            except Exception:  # noqa: BLE001 - readiness must not raise
+            except Exception:
                 degraded = True
         if degraded or not config.chains:
             return JSONResponse(
@@ -754,7 +754,7 @@ def create_app(
         response = await call_next(request)
         try:
             record_request(request.method, request.url.path, response.status_code, time.time() - start)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             import logging
             logging.getLogger(__name__).debug("Gateway metric recording failed (%s)", type(exc).__name__)
         return response
@@ -792,7 +792,7 @@ def create_app(
         try:
             from .mcp import mcp_control_plane
             count = len(mcp_control_plane.list_tools())
-        except Exception:  # noqa: BLE001 - graceful degradation if mcp control plane is uninitialized
+        except Exception:
             count = 0
         return {"status": "ok", "service": "mcp", "tools_count": count}
 
@@ -801,7 +801,7 @@ def create_app(
         try:
             from .mcp import mcp_control_plane
             tools = mcp_control_plane.list_tools()
-        except Exception:  # noqa: BLE001 - graceful degradation if mcp control plane is uninitialized
+        except Exception:
             tools = []
         return {"status": "ok", "tools": tools}
 
