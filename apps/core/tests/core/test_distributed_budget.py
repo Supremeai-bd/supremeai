@@ -315,3 +315,26 @@ def test_module_exports_dunder_all_safe() -> None:
     mod = load_module()
     assert hasattr(mod, "DistributedTokenBudget")
     assert mod._KEY_PREFIX.startswith("llm:")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Redis unavailable → per-process degrade (২০২৬-১২-২৯ audit Cat15 P2 ফিক্স)
+# আগের "permissive mode" (সবসময় True) বাদ — এখন স্থানীয় counter সীমা বলবৎ করে।
+
+
+async def test_missing_redis_enforces_local_limit(budget_env, monkeypatch) -> None:
+    mod = budget_env["mod"]
+    monkeypatch.setattr(mod, "redis_manager", None)
+    b = DistributedTokenBudget(daily_limit=100)
+    assert await b.check_and_reserve(60, 30) is True  # 90 <= 100
+    assert await b.check_and_reserve(60, 30) is False  # local counter-এ 180 > 100
+    assert await b.used_today() == 90
+
+
+async def test_missing_redis_client_local_count_accumulates(budget_env, monkeypatch) -> None:
+    mod = budget_env["mod"]
+    monkeypatch.setattr(mod, "redis_manager", FakeRedisManager(client=None))
+    b = DistributedTokenBudget(daily_limit=1000)
+    assert await b.check_and_reserve(10, 10) is True
+    assert await b.check_and_reserve(10, 10) is True
+    assert await b.used_today() == 40

@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import urllib.error
@@ -65,14 +66,9 @@ def _probe_url(url: str, timeout: int = 8) -> str:
         return "❌ unreachable"
 
 
-def build_summary_markdown(*, dry_run: bool = False) -> str:
+def _collect_slot_rows(*, dry_run: bool = False) -> list[dict[str, Any]]:
     services = _load_services()
-    lines = [
-        "### 🔀 Active Backend Slot Status (Blue / Slot A vs Green / Slot B)",
-        "",
-        "| Backend Role | Active Slot | Blue (Slot A) | Green (Slot B) |",
-        "|---|---|---|---|",
-    ]
+    rows: list[dict[str, Any]] = []
     for role, slot_a_key, slot_b_key, active_env in SLOT_PAIRS:
         svc_a = services.get(slot_a_key) or {}
         svc_b = services.get(slot_b_key) or {} if slot_b_key else {}
@@ -108,18 +104,61 @@ def build_summary_markdown(*, dry_run: bool = False) -> str:
             else ("dry-run" if dry_run else _probe_url(f"{url_b}{health_b}" if url_b else ""))
         )
 
+        rows.append({
+            "role": role,
+            "active_label": active_label,
+            "slot_a_key": slot_a_key,
+            "status_a": status_a,
+            "slot_b_key": slot_b_key,
+            "status_b": status_b,
+        })
+    return rows
+
+
+def _render_slot_markdown(rows: list[dict[str, Any]]) -> str:
+    lines = [
+        "### 🔀 Active Backend Slot Status (Blue / Slot A vs Green / Slot B)",
+        "",
+        "| Backend Role | Active Slot | Blue (Slot A) | Green (Slot B) |",
+        "|---|---|---|---|",
+    ]
+    for row in rows:
         lines.append(
-            f"| **{role}** | {active_label} | `{slot_a_key}` ({status_a}) | "
-            f"{f'`{slot_b_key}` ({status_b})' if slot_b_key else status_b} |"
+            f"| **{row['role']}** | {row['active_label']} | `{row['slot_a_key']}` ({row['status_a']}) | "
+            f"{f'`{row['slot_b_key']}` ({row['status_b']})' if row['slot_b_key'] else row['status_b']} |"
         )
     lines.append("")
     return "\n".join(lines)
 
 
+def build_summary_markdown(*, dry_run: bool = False) -> str:
+    return _render_slot_markdown(_collect_slot_rows(dry_run=dry_run))
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Report active backend slots to GitHub Step Summary.")
     ap.add_argument("--dry-run", action="store_true", help="Skip live HTTP probes")
+    ap.add_argument("--json", action="store_true",
+                    help="stdout-এ JSON (agent contract); step summary-এ markdown পাঠানো হয় না")
     args = ap.parse_args(argv)
+
+    if args.json:
+        rows = _collect_slot_rows(dry_run=args.dry_run)
+        print(json.dumps({
+            "dry_run": args.dry_run,
+            "slots": [
+                {
+                    "role": r["role"],
+                    "active": r["active_label"].strip("`"),
+                    "slot_a": {"key": r["slot_a_key"], "status": r["status_a"]},
+                    "slot_b": ({"key": r["slot_b_key"], "status": r["status_b"]}
+                             if r["slot_b_key"] else None),
+                }
+                for r in rows
+            ],
+            "markdown": _render_slot_markdown(rows),
+        }, ensure_ascii=False, indent=2))
+        return 0
 
     md = build_summary_markdown(dry_run=args.dry_run)
     print(md)

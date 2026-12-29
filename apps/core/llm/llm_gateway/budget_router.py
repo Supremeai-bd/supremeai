@@ -8,8 +8,8 @@ data দিয়ে model বাছাই বদলায়নি। এই mo
 - দিনের খরচ cap-এর 80% ছাড়ালে (threshold) cheap model-এ নামে; cap পেরুলে যত্নঠিকই তাই;
 - spend data না থাকলে downgrade নয় (keep) — বানানো সংখ্যা দিয়ে সিদ্ধান্ত নয়;
 - already cheap model হলে keep;
-- পুরো downgrade পথ flag-gated (`SUPREMEAI_BUDGET_DOWNGRADE_ENABLED`, default OFF) —
-  OFF থাকলে আচরণ হুবহু আগের মতো; ON হলেও কোনো ত্রুটিতে inference ভাঙে না
+- পুরো downgrade পথ flag-gated (`SUPREMEAI_BUDGET_DOWNGRADE_ENABLED`, default ON —
+  ২০২৬-১২-২৯ audit P1) — explicit off দিলে আচরণ হুবহু আগের মতো; কোনো ত্রুটিতেও inference ভাঙে না
   (hot-path fail-open-keep, তবে ব্যর্থতা warning log-এ দৃশ্যমান)।
 """
 
@@ -79,8 +79,9 @@ def downgrade_decision(
 
 def downgrade_enabled(env: Mapping[str, str] | None = None) -> bool:
     source = os.environ if env is None else env
-    return str(source.get("SUPREMEAI_BUDGET_DOWNGRADE_ENABLED") or "").strip().lower() in (
-        "1", "true", "yes", "on",
+    # বাংলা: default ON (২০২৬-১২-২৯ audit P1) — শুধু explicit off বন্ধ করে।
+    return str(source.get("SUPREMEAI_BUDGET_DOWNGRADE_ENABLED") or "").strip().lower() not in (
+        "0", "false", "no", "off",
     )
 
 

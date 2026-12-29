@@ -14,6 +14,7 @@ exit 2 — নতুন context-হীন কল নিষিদ্ধ; কম�
 from __future__ import annotations
 
 import ast
+import json
 import sys
 from pathlib import Path
 
@@ -81,20 +82,31 @@ def scan() -> tuple[list[str], int]:
     return violations, total_sites
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    raw = list(sys.argv[1:] if argv is None else argv)
+    as_json = "--json" in raw
+    dest = sys.stderr if as_json else sys.stdout
     violations, total_sites = scan()
-    print(f"[gateway-context] scanned inference call-sites: {total_sites}")
-    print(f"[gateway-context] context-less violations: {len(violations)} (baseline {BASELINE})")
+    print(f"[gateway-context] scanned inference call-sites: {total_sites}", file=dest)
+    print(f"[gateway-context] context-less violations: {len(violations)} (baseline {BASELINE})", file=dest)
     for v in violations:
-        print(f"  VIOLATION {v}")
+        print(f"  VIOLATION {v}", file=dest)
+    payload = {"ok": True, "total_sites": total_sites, "violations": violations,
+               "baseline": BASELINE}
     if not total_sites:
-        print("[gateway-context] FAIL — no serving inference call-sites inspected")
-        return 2
-    if len(violations) > BASELINE:
-        print("[gateway-context] FAIL — ratchet exceeded; নতুন কলে context= যোগ করুন")
-        return 2
-    print("[gateway-context] PASS — scanned gateway calls include context=")
-    return 0
+        print("[gateway-context] FAIL — no serving inference call-sites inspected", file=dest)
+        payload.update({"ok": False, "reason": "no serving inference call-sites inspected"})
+        rc = 2
+    elif len(violations) > BASELINE:
+        print("[gateway-context] FAIL — ratchet exceeded; নতুন কলে context= যোগ করুন", file=dest)
+        payload.update({"ok": False, "reason": "ratchet exceeded"})
+        rc = 2
+    else:
+        print("[gateway-context] PASS — scanned gateway calls include context=", file=dest)
+        rc = 0
+    if as_json:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+    return rc
 
 
 if __name__ == "__main__":

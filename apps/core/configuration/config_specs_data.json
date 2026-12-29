@@ -7516,5 +7516,21 @@
     "aliases": [],
     "required_when": "webhook ingest enabled",
     "description": "Authentication secret for the edge-gateway webhook ingest route; classified per roadmap S1 (2026-12-29)."
+  },
+  {
+    "name": "BACKUP_ENCRYPTION_KEY",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ops"
+    ],
+    "aliases": [],
+    "required_when": "automated pg_dump backup and restore verification enabled",
+    "description": "Symmetric encryption key used by ops/backup/restore_verify.py and nightly pg_dump workflows to encrypt/decrypt database backups."
   }
 ]

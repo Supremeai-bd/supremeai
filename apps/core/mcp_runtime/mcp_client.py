@@ -2,11 +2,26 @@
 
 from typing import Any
 
-import httpx
-
 from core.config import settings
 from core.monitoring.logging_config import logger
 from core.plugins.mcp_security import MCPSecurityGuard
+
+
+def _tool_to_dict(tool: Any) -> dict[str, Any]:
+    """SDK Tool object → plain dict (name/description/inputSchema/tags)।"""
+    d: dict[str, Any] = {
+        "name": getattr(tool, "name", ""),
+        "description": getattr(tool, "description", None),
+        "inputSchema": getattr(tool, "inputSchema", None) or {},
+    }
+    annotations = getattr(tool, "annotations", None)
+    tags = getattr(annotations, "tags", None) if annotations else None
+    if tags:
+        d["tags"] = list(tags)
+    # dict আকারে এলে (test fake/traversal) name/tags সরাসরি নেওয়া হয়।
+    if isinstance(tool, dict):
+        d.update({k: tool[k] for k in ("name", "description", "inputSchema", "tags") if k in tool})
+    return d
 
 
 class MCPRegistryClient:
@@ -22,7 +37,15 @@ class MCPRegistryClient:
     async def connect_and_discover(self, mcp_url: str) -> list[dict[str, Any]]:
         """
         Connects to an MCP server URL, validates it for SSRF, and discovers tools.
-        Uses SSE/HTTP standard as defined by Model Context Protocol.
+
+        বাংলা (২০২৬-১২-২৯ audit Cat7 P1 — "Mocking" মন্তব্যের সত্যতা যাচাই):
+        আগের বাস্তবায়ন guessed ``GET {url}/mcp/tools`` REST endpoint-এ httpx
+        মেরে ``{"tools": [...]}`` আশা করত — কোনো আসল MCP server এটা দেয়
+        না, ফলে discovery সবসময় ব্যর্থ/খালি হয়ে fallback-এ পড়ত। এখন
+        official MCP SDK (``mcp>=1.30.0``, ControlTowerClient-এর একই
+        transport) দিয়ে সত্যিকারের ``list_tools()`` করা হয়: streamable
+        HTTP-এ ``/mcp`` path যুক্ত করে, ব্যর্থ হলে SSE fallback-এর চেষ্টা।
+        URL-সমাপনী ``/mcp`` (বা ``/sse``) ইতিমধ্যে থাকলে দ্বিগুণ করা হয় না।
         """
         logger.info(f"MCP Client: Attempting to connect to {mcp_url}")
 
@@ -30,26 +53,37 @@ class MCPRegistryClient:
             logger.error(f"MCP Security blocked connection to {mcp_url}")
             raise ValueError("URL blocked by SSRF / Security policy")
 
-        # Mocking official MCP SDK v2 behavior
-        # In production this would be:
-        # async with mcp.ClientSession(mcp_url) as session:
-        #    return await session.list_tools()
+        from mcp.client.session import ClientSession
 
-        try:
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                # Assuming the MCP server exposes standard /mcp/tools endpoint
-                response = await client.get(f"{mcp_url}/mcp/tools")
-                if response.status_code == 200:
-                    data = response.json()
-                    return data.get("tools", [])
+        base = mcp_url.rstrip("/")
+        http_url = base if base.endswith("/mcp") else f"{base}/mcp"
+        tools: list[dict[str, Any]] | None = None
+        last_error: Exception | None = None
+        for transport in ("streamable_http", "sse"):
+            try:
+                if transport == "streamable_http":
+                    from mcp.client.streamable_http import streamable_http_client
+
+                    ctx = streamable_http_client(http_url)
                 else:
-                    logger.warning(
-                        f"Failed to fetch tools from {mcp_url}. Status: {response.status_code}"
-                    )
-                    return []
-        except Exception as e:
-            logger.error(f"MCP connection error to {mcp_url}: {e}")
-            raise
+                    from mcp.client.sse import sse_client
+
+                    ctx = sse_client(base if base.endswith("/sse") else f"{base}/sse")
+                async with ctx as (read, write):
+                    async with ClientSession(read, write) as session:
+                        await session.initialize()
+                        result = await session.list_tools()
+                        tools = [_tool_to_dict(t) for t in result.tools]
+                break
+            except Exception as e:  # noqa: BLE001 - পরের transport চেষ্টা করা হবে
+                last_error = e
+                logger.warning(
+                    f"MCP {transport} discovery failed for {mcp_url}: {type(e).__name__}: {e}"
+                )
+        if tools is None:
+            logger.error(f"MCP connection error to {mcp_url}: {last_error}")
+            raise last_error  # type: ignore[misc]
+        return tools
 
     async def execute_tool(
         self,
@@ -89,13 +123,27 @@ class MCPRegistryClient:
             risk="medium",  # remote tools default to medium; unregistered callers require identity
         )
 
+        # বাংলা (audit Cat7 P1): guessed REST ``POST /mcp/tools/{name}/execute``
+        # বাদ — official SDK দিয়ে সত্যিকারের session.call_tool()। ফলাফলের
+        # structured content থাকলে সেটাই ফেরত, নইলে text content list।
+        from mcp.client.session import ClientSession
+
+        base = mcp_url.rstrip("/")
+        http_url = base if base.endswith("/mcp") else f"{base}/mcp"
         try:
-            async with httpx.AsyncClient(timeout=30.0) as client:
-                response = await client.post(
-                    f"{mcp_url}/mcp/tools/{tool_name}/execute", json={"params": params}
-                )
-                response.raise_for_status()
-                return response.json()
+            from mcp.client.streamable_http import streamable_http_client
+
+            async with streamable_http_client(http_url) as (read, write):
+                async with ClientSession(read, write) as session:
+                    await session.initialize()
+                    result = await session.call_tool(tool_name, params)
+            structured = getattr(result, "structuredContent", None)
+            if structured is not None:
+                return structured
+            return [
+                {"type": getattr(c, "type", type(c).__name__), "text": getattr(c, "text", str(c))}
+                for c in (getattr(result, "content", None) or [])
+            ]
         except Exception as e:
             logger.error(f"Failed to execute MCP tool {tool_name} at {mcp_url}: {e}")
             raise

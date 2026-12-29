@@ -229,7 +229,7 @@
 | `ops/ci/_arch_baseline_stamp.py` | Helper for architecture_gap_guardian baseline freshness stamping (#2950). | no | - |
 | `ops/ci/_ci_cli_helpers.py` | Shared self-test and violation-CLI helpers for ops/ci guard scripts. | no | - |
 | `ops/ci/_repo_bootstrap.py` | স্ট্যান্ডঅ্যালোন-রান bootstrap — শেয়ার্ড একক-পথ হেল্পার (single-path)। | no | - |
-| `ops/ci/active_slot_status.py` | Active Backend Slot (Slot A Primary vs Slot B Backup) Status Reporter for GitHub Step Summ | no | - |
+| `ops/ci/active_slot_status.py` | Active Backend Slot (Slot A Primary vs Slot B Backup) Status Reporter for GitHub Step Summ | yes | - |
 | `ops/ci/admin_sovereignty_guard.py` | S15 — Admin Sovereignty Guard: authority:admin-only quarantine (issue #528). | no | - |
 | `ops/ci/adoption_ast_tools.py` | Adoption AST tools (Phase 0 fallback generator) — thin CLI wrapper over evaluation modules | no | - |
 | `ops/ci/advisory_fast_preflight.py` | Task 9 Phase 6 (issue #1872) — ADVISORY fast-preflight (পরীক্ষামূলক)। | no | - |
@@ -261,7 +261,7 @@
 | `ops/ci/boundary_sanitization_guard.py` | boundary_sanitization_guard.py — Public/Private Boundary & Proprietary Logic | no | - |
 | `ops/ci/brain_benchmark.py` | Tiny Brain task-success benchmark (P2). | no | - |
 | `ops/ci/brain_pr_triage.py` | Tiny Brain PR-review triage (P0 shadow) — structured-feature prediction, no LLM key. | no | - |
-| `ops/ci/brain_shadow_report.py` | Tiny Brain PR-triage shadow agreement report (P3 evidence tool). | no | yes |
+| `ops/ci/brain_shadow_report.py` | Tiny Brain PR-triage shadow agreement report (P3 evidence tool). | yes | yes |
 | `ops/ci/build_secret_registry.py` | DEPRECATED shim — ইঞ্জিন এখন ops/ci/secret_tools/registry.py-তে (Issue #1092 ফেজ ১)। | no | - |
 | `ops/ci/bump_candidate_probe.py` | bump_candidate_probe.py — dependency freshness probe, report-only (issue #2106 R50 option  | no | - |
 | `ops/ci/cache_pressure_policy.py` | GitHub Actions cache pressure policy (roadmap Plan B) — বিশুদ্ধ সিদ্ধান্ত ইঞ্জিন। | no | - |
@@ -401,7 +401,7 @@
 | `ops/ci/migrate_numbered_keys.py` | Migrate GEMINI/GROQ/OPENROUTER base-key reads to resolve_numbered_key. | yes | - |
 | `ops/ci/migration_contract.py` | Migration contract guard — verifies idempotency and naming conventions of DB migrations. | no | - |
 | `ops/ci/mine_pr_review_dataset.py` | Mine historical AI PR-review verdicts into a Tiny Brain triage dataset (P1). | no | yes |
-| `ops/ci/mirror_drift_guard.py` | mirror_drift_guard.py — drift detection for the pairs declared in mirror_registry.json. | no | - |
+| `ops/ci/mirror_drift_guard.py` | mirror_drift_guard.py — drift detection for the pairs declared in mirror_registry.json. | yes | - |
 | `ops/ci/mirror_pair_policy.py` | mirror_pair_policy.py — is a baseline duplicate pair actually justified? | no | - |
 | `ops/ci/mirror_parent_linker.py` | Mirror-claim issue → parent has-pr linker (#2894). | no | - |
 | `ops/ci/mirror_registry_guard.py` | mirror_registry_guard — unified mirror registry lint (Issue #990 Phase 3 + #996 P1.1 W0). | no | - |
@@ -495,7 +495,7 @@
 | `ops/ci/schema_contract.py` | Schema contract guard — verifies required tables have corresponding migrations. | no | - |
 | `ops/ci/scope_intake.py` | Scope intake — Tower/agent task-এর আগে লিখিত scope, পরে enforce। | yes | yes |
 | `ops/ci/secondary_service_probes.py` | Secondary-service runtime evidence probes (issue #1100). | no | - |
-| `ops/ci/secret_graph_regen.py` | Secret graph regen guard (Phase 6 #30): verify secret_graph_nodes/edges are in sync with a | no | - |
+| `ops/ci/secret_graph_regen.py` | Secret graph regen guard (Phase 6 #30): verify secret_graph_nodes/edges are in sync with a | yes | - |
 | `ops/ci/secret_hygiene_guard.py` | Secret hygiene guard (Phase 6) - report-only by default. | no | - |
 | `ops/ci/secret_naming_guard.py` | DEPRECATED shim — ইঞ্জিন এখন ops/ci/secret_tools/guard.py-তে (Issue #1092 ফেজ ১)। | no | - |
 | `ops/ci/secret_scanner_policy.py` | secret_scanner_policy.py — Guardian gate: scan text/files for leaked secrets. | yes | - |
@@ -554,5 +554,5 @@
 | `ops/ci/wiring_integrity_guard.py` | wiring_integrity_guard.py — wired-but-absent class prevention (#3316). | no | - |
 | `ops/ci/workflow_annotation_summary.py` | Summarize completed-run GitHub annotations without copying untrusted messages. | no | - |
 | `ops/ci/workflow_hardening_census_guard.py` | workflow_hardening_census_guard.py — closure-integrity tripwire for the CI | yes | - |
-| `ops/ci/workflow_job_name_guard.py` | Guard: every job in .github/workflows/*.yml must declare a `name:` field. | no | - |
+| `ops/ci/workflow_job_name_guard.py` | Guard: every job in .github/workflows/*.yml must declare a `name:` field. | yes | - |
 | `ops/ci/workflow_validity_guard.py` | Workflow structural validity guard. | no | - |
