@@ -11,7 +11,7 @@ New code should import from ``core.security.secure_credential_store`` directly.
 
 from __future__ import annotations
 
-from core.security.secure_credential_store import (  # noqa: F401  (re-export)
+from core.security.secure_credential_store import (
     ENCRYPTION_KEY,
     decrypt_token,
     encrypt_token,
