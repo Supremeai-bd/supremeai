@@ -57,7 +57,7 @@ def _check_basic_auth(header_value: str | None) -> bool:
     try:
         decoded = base64.b64decode(header_value.split(" ", 1)[1].strip()).decode("utf-8")
         username, _, password = decoded.partition(":")
-    except Exception as exc:  # noqa: BLE001 — malformed header must never 500
+    except Exception as exc:
         logger.debug(f"Malformed Basic auth header on docs gate rejected: {exc}")
         return False
     expected_user = settings.docs_username or "admin"
