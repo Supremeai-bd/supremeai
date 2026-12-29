@@ -4,13 +4,13 @@ import json
 import time
 from typing import Any
 
-from mcp import types
-from mcp.server import Server
-
 from core.kernel.audit_chain import args_fingerprint, get_audit_chain_store
 from core.mcp_runtime.mcp_audit import audit_tool_call
 from core.mcp_runtime.mcp_policy import evaluate_tool
 from core.monitoring.logging_config import logger
+from mcp import types
+from mcp.server import Server
+
 from tools.graph_service import GraphService
 
 # বাংলা মন্তব্য: নলেজ গ্রাফের জন্য একটি অফিসিয়াল MCP সার্ভার ইনিশিয়ালাইজ করা হচ্ছে
@@ -339,7 +339,7 @@ async def _audit_chain_append(
             result_status=result_status,
             error=error,
         )
-    except Exception as exc:  # noqa: BLE001 — audit failure must not break tool calls
+    except Exception as exc:
         logger.warning(
             f"MCP audit-chain append failed for tool '{tool}': {exc}",
             extra={"mcp_audit_chain_degraded": True},
